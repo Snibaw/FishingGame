@@ -11,6 +11,7 @@ import '../game/scenery.dart';
 import '../game/dive_game.dart';
 import '../state/player.dart';
 import 'dive_screen.dart';
+import 'fx.dart';
 import 'sheets.dart';
 
 const String buildNumber = String.fromEnvironment('BUILD', defaultValue: 'dev');
@@ -42,7 +43,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Future<void> _dive() async {
     final outcome = await Navigator.of(context).push<DiveOutcome>(
       PageRouteBuilder(
-        pageBuilder: (_, _, _) => DiveScreen(stats: player.stats, tutorial: player.dives < 2),
+        pageBuilder: (_, _, _) => DiveScreen(
+          stats: player.stats..cards.variantLuck *= player.debugLuck,
+          tutorial: player.dives < 2,
+        ),
         transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
       ),
     );
@@ -63,7 +67,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           stats.sellMultiplier,
           variant: h.variant,
           mutation: h.mutation,
-          isDaily: h.species.id == daily.id,
+          isDaily: player.dailyActive && h.species.id == daily.id,
           xpMult: stats.cards.xpMult,
           scaleMult: stats.cards.scaleMult,
         )),
@@ -80,18 +84,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         _lastMessage = '${_lastMessage!}\nÉchec : ${outcome.chestsLost > 1 ? '${outcome.chestsLost} coffres perdus' : 'coffre perdu'}, aucun poisson ferré.';
       }
     });
-    for (var i = 0; i < results.length; i++) {
+    for (final c in results) {
       if (!mounted) return;
-      final last = i == results.length - 1;
-      await showCatchDialog(context, results[i], before, last ? player.level : before);
+      await showCatchReveal(context, c);
     }
     if (rewards.isNotEmpty && mounted) await showChestDialog(context, rewards);
+    if (player.level > before && mounted) await showLevelUp(context, player, before, player.level);
     await _pickPendingCards();
   }
 
   Future<void> _pickPendingCards() async {
     while (player.pendingCardPicks > 0 && mounted) {
-      final card = await showCardPickDialog(context, player, _rng);
+      final card = await showCardDraw(context, player, _rng);
       player.pickCard(card);
     }
   }
@@ -177,8 +181,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: Icons.phishing_rounded,
                                     label: 'Canne',
                                     highlight: player.isNew(Feature.canne),
+                                    badge: player.newUpgrades.isNotEmpty,
                                     pulse: _waves,
-                                    onTap: () => _open(Feature.canne, () => showUpgradesSheet(context, player)),
+                                    onTap: () => _open(Feature.canne, () async {
+                                      await showUpgradesSheet(context, player);
+                                      player.markUpgradesSeen();
+                                    }),
                                   )
                                 : const SizedBox(),
                           ),
@@ -192,6 +200,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: Icons.menu_book_rounded,
                                     label: 'Bestiaire',
                                     highlight: player.isNew(Feature.bestiaire),
+                                    badge: player.unclaimedSpecies > 0,
                                     pulse: _waves,
                                     onTap: () => _open(Feature.bestiaire, () => showBestiarySheet(context, player)),
                                   ),
@@ -212,9 +221,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       ),
                       const SizedBox(height: 8),
                       GestureDetector(
+                        onTap: _debugMenu,
                         onLongPress: _confirmReset,
-                        child: Text('build $buildNumber · ${player.dives} plongées',
-                            style: const TextStyle(color: Colors.white30, fontSize: 11)),
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Text('build $buildNumber · ${player.dives} plongées · outils de test',
+                              style: const TextStyle(color: Colors.white38, fontSize: 11)),
+                        ),
                       ),
                     ],
                   ),
@@ -225,6 +238,61 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         },
       ),
     );
+  }
+
+  /// Menu de test (touche le numéro de build en bas de l'écran).
+  Future<void> _debugMenu() async {
+    await showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF0D2740),
+      builder: (ctx) => ListenableBuilder(
+        listenable: player,
+        builder: (ctx, _) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                Text('Outils de test · niveau ${player.level}',
+                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                const SizedBox(width: double.infinity),
+                FilledButton(onPressed: player.debugLevelUp, child: const Text('+1 niveau')),
+                FilledButton(
+                  onPressed: () {
+                    for (var i = 0; i < 5; i++) {
+                      player.debugLevelUp();
+                    }
+                  },
+                  child: const Text('+5 niveaux'),
+                ),
+                FilledButton(onPressed: () => player.debugAdd(gold: 1000), child: const Text('+1000 or')),
+                FilledButton(onPressed: () => player.debugAdd(scales: 100), child: const Text('+100 écailles')),
+                FilledButton(
+                  onPressed: () => setState(() => player.debugLuck = player.debugLuck > 1 ? 1 : 50),
+                  child: Text(player.debugLuck > 1 ? 'Raretés ×50 : ON' : 'Raretés ×50 : OFF'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _pickPendingCards();
+                  },
+                  child: const Text('Tirer les cartes en attente'),
+                ),
+                OutlinedButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _confirmReset();
+                  },
+                  child: const Text('Effacer la sauvegarde'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    setState(() {});
   }
 
   /// Appui long sur le numéro de build : remise à zéro de la sauvegarde (pratique pour tester).
@@ -402,6 +470,7 @@ class _FeatureButton extends StatelessWidget {
     required this.onTap,
     required this.pulse,
     this.highlight = false,
+    this.badge = false,
   });
 
   final IconData icon;
@@ -409,6 +478,9 @@ class _FeatureButton extends StatelessWidget {
   final VoidCallback onTap;
   final Animation<double> pulse;
   final bool highlight;
+
+  /// Point jaune : quelque chose de nouveau à voir à l'intérieur.
+  final bool badge;
 
   @override
   Widget build(BuildContext context) {
@@ -438,7 +510,26 @@ class _FeatureButton extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: Icon(icon, color: Colors.white, size: 28),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Center(child: Icon(icon, color: Colors.white, size: 28)),
+                    if (badge)
+                      Positioned(
+                        right: -2,
+                        top: -2,
+                        child: Container(
+                          width: 16,
+                          height: 16,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFD166),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: const Color(0xFF0B3C5D), width: 2),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               );
             },
           ),

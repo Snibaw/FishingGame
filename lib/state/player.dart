@@ -98,21 +98,25 @@ class Catch {
 }
 
 class BestiaryEntry {
-  BestiaryEntry({this.count = 0, this.bestSize = 0, Set<String>? variants, Set<String>? mutations})
+  BestiaryEntry({this.count = 0, this.bestSize = 0, this.claimed = false, Set<String>? variants, Set<String>? mutations})
       : variants = variants ?? {},
         mutations = mutations ?? {};
 
   int count;
   double bestSize;
 
+  /// Récompense de découverte déjà ramassée dans le bestiaire.
+  bool claimed;
+
   /// Variantes et mutations déjà attrapées pour cette espèce (enregistrées séparément).
   final Set<String> variants;
   final Set<String> mutations;
 
-  Map<String, dynamic> toJson() => {'c': count, 'b': bestSize, 'v': variants.toList(), 'm': mutations.toList()};
+  Map<String, dynamic> toJson() => {'c': count, 'b': bestSize, 'r': claimed, 'v': variants.toList(), 'm': mutations.toList()};
   static BestiaryEntry fromJson(Map<String, dynamic> j) => BestiaryEntry(
         count: j['c'] as int,
         bestSize: (j['b'] as num).toDouble(),
+        claimed: j['r'] as bool? ?? true,
         variants: {...(j['v'] as List<dynamic>? ?? []).cast<String>()},
         mutations: {...(j['m'] as List<dynamic>? ?? []).cast<String>()},
       );
@@ -147,6 +151,57 @@ class Player extends ChangeNotifier {
 
   /// Éléments déjà présentés au joueur (bulle d'explication vue).
   final Set<String> seenFeatures = {};
+
+  /// Améliorations de canne déjà vues dans la boutique (les autres ont un point jaune).
+  final Set<String> seenUpgrades = {};
+
+  List<Upgrade> get newUpgrades =>
+      Upgrade.values.where((u) => level >= u.unlockLevel && !seenUpgrades.contains(u.name)).toList();
+
+  void markUpgradesSeen() {
+    final added = newUpgrades.map((u) => u.name).toList();
+    if (added.isEmpty) return;
+    seenUpgrades.addAll(added);
+    _changed();
+  }
+
+  /// Le poisson du jour ne compte qu'une fois présenté au joueur.
+  bool get dailyActive => seenFeatures.contains(Feature.poissonDuJour.name);
+
+  // --- Bestiaire : récompenses de découverte ---
+
+  static int discoveryReward(Species s) => 20 + s.value * 5;
+
+  int get unclaimedSpecies => bestiary.values.where((e) => !e.claimed).length;
+
+  /// Ramasse la récompense d'une nouvelle espèce. Renvoie l'or gagné (0 si déjà ramassée).
+  int claimSpecies(String id) {
+    final e = bestiary[id];
+    if (e == null || e.claimed) return 0;
+    e.claimed = true;
+    final gold = discoveryReward(speciesById(id));
+    this.gold += gold;
+    _changed();
+    return gold;
+  }
+
+  // --- Outils de test ---
+
+  /// Passe directement au niveau suivant.
+  void debugLevelUp() {
+    final (cur, need) = levelProgress;
+    xp += need - cur;
+    _changed();
+  }
+
+  void debugAdd({int gold = 0, int scales = 0}) {
+    this.gold += gold;
+    this.scales += scales;
+    _changed();
+  }
+
+  /// Chance de variante multipliée pour la prochaine plongée (test des raretés).
+  double debugLuck = 1;
 
   bool unlocked(Feature f) => level >= f.level;
 
@@ -315,6 +370,7 @@ class Player extends ChangeNotifier {
     cards.clear();
     cardPicksDone = 0;
     seenFeatures.clear();
+    seenUpgrades.clear();
     _changed();
   }
 
@@ -326,6 +382,7 @@ class Player extends ChangeNotifier {
         'cards': cards.toList(),
         'cardPicks': cardPicksDone,
         'seen': seenFeatures.toList(),
+        'seenUp': seenUpgrades.toList(),
         'upgrades': {for (final e in upgrades.entries) e.key.name: e.value},
         'bestiary': {for (final e in bestiary.entries) e.key: e.value.toJson()},
       };
@@ -342,6 +399,9 @@ class Player extends ChangeNotifier {
     seenFeatures
       ..clear()
       ..addAll((j['seen'] as List<dynamic>? ?? []).cast<String>());
+    seenUpgrades
+      ..clear()
+      ..addAll((j['seenUp'] as List<dynamic>?)?.cast<String>() ?? Upgrade.values.map((u) => u.name));
     upgrades.clear();
     (j['upgrades'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
       final u = Upgrade.values.where((u) => u.name == k);

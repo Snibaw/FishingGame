@@ -44,7 +44,7 @@ class CardDef {
 const List<CardDef> allCards = [
   // --- Cartes de départ ---
   CardDef('double_crochet', 'Double crochet', CardFamily.gameplay, CardRarity.legendaire,
-      'Un crochet de plus : après un ferrage réussi, la plongée continue pour en attraper un deuxième.',
+      'Un crochet de plus : accroche 2 poissons pendant la descente, puis ferre le plus coriace pour garder les deux.',
       starter: true),
   CardDef('oeil_shiny', 'Œil du shiny', CardFamily.bonus, CardRarity.legendaire,
       'Les variantes rares (argenté, doré, arc-en-ciel…) apparaissent 3 fois plus souvent.',
@@ -63,11 +63,11 @@ const List<CardDef> allCards = [
   CardDef('aimant', 'Aimant', CardFamily.gameplay, CardRarity.rare,
       'Les coffres et bouteilles proches sont attirés vers l\'hameçon.'),
   CardDef('seconde_chance', 'Seconde chance', CardFamily.gameplay, CardRarity.rare,
-      'Le premier poisson qui s\'échappe pendant une plongée ne termine pas la plongée.'),
+      'Si le ferrage rate, tu as droit à un deuxième essai (une fois par plongée).'),
 
   // --- Bonus ---
   CardDef('crochet_sup', 'Crochet supplémentaire', CardFamily.bonus, CardRarity.epique,
-      '+1 crochet : un poisson de plus par plongée.'),
+      '+1 crochet : un poisson de plus accroché à chaque plongée.'),
   CardDef('chance_shiny', 'Chance shiny', CardFamily.bonus, CardRarity.commune,
       '+50 % de chance de variante.'),
   CardDef('poumons_acier', 'Poumons d\'acier', CardFamily.bonus, CardRarity.commune,

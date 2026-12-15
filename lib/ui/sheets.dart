@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/cards.dart';
@@ -57,54 +58,6 @@ class _FishPainter extends CustomPainter {
 }
 
 const _sheetColor = Color(0xFF0D2740);
-
-Future<void> showCatchDialog(BuildContext context, Catch c, int levelBefore, int levelAfter) {
-  return showDialog(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: _sheetColor,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: c.variant != Variant.normal ? c.variant.color : c.species.rarity.color, width: 2),
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (c.isNew) const _Tag('Nouvelle espèce !', Color(0xFFFFD54F)),
-          if (c.isNewVariant) _Tag('Nouvelle variante : ${c.variant.label} !', c.variant.color),
-          if (c.isDaily) const _Tag('Poisson du jour ! Valeur ×3', Color(0xFFFF8A50)),
-          if (c.isRecord) const _Tag('Record de taille !', Color(0xFF7CFC9A)),
-          const SizedBox(height: 8),
-          FishIcon(species: c.species, size: 180, variant: c.variant, mutation: c.mutation),
-          const SizedBox(height: 8),
-          Text(c.species.name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
-          Text(c.species.rarity.label, style: TextStyle(color: c.species.rarity.color, fontWeight: FontWeight.w600)),
-          if (c.variant != Variant.normal || c.mutation != Mutation.aucune)
-            Text(
-              [
-                if (c.variant != Variant.normal) '${c.variant.label} ×${c.variant.valueMult.round()}',
-                if (c.mutation != Mutation.aucune) '${c.mutation.label} ×${_fmt(c.mutation.valueMult)}',
-              ].join('  ·  '),
-              style: TextStyle(color: c.variant != Variant.normal ? c.variant.color : Colors.white70, fontWeight: FontWeight.bold),
-            ),
-          const SizedBox(height: 12),
-          Text('${c.sizeCm.toStringAsFixed(1)} cm', style: const TextStyle(fontSize: 18, color: Colors.white70)),
-          const SizedBox(height: 12),
-          Text('+${c.value} or   ·   +${c.xp} XP   ·   +${c.scales} écailles',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 17, color: Color(0xFFFFD54F), fontWeight: FontWeight.w600)),
-          if (levelAfter > levelBefore) ...[
-            const SizedBox(height: 12),
-            _Tag('Niveau $levelAfter !', const Color(0xFF8BE9FD)),
-          ],
-        ],
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Super')),
-      ],
-    ),
-  );
-}
 
 class _Tag extends StatelessWidget {
   const _Tag(this.text, this.color);
@@ -183,8 +136,14 @@ class _UpgradeTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('${upgrade.label}  ·  niv. $lvl',
-                      style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 16)),
+                  Row(children: [
+                    Text('${upgrade.label}  ·  niv. $lvl',
+                        style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 16)),
+                    if (!player.seenUpgrades.contains(upgrade.name)) ...[
+                      const SizedBox(width: 8),
+                      const _Tag('Nouveau', Color(0xFFFFD166)),
+                    ],
+                  ]),
                   Text(upgrade.description, style: const TextStyle(color: Colors.white60)),
                   const SizedBox(height: 4),
                   Text(
@@ -214,65 +173,177 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
       expand: false,
       initialChildSize: 0.8,
       maxChildSize: 0.95,
-      builder: (ctx, scroll) => GridView.builder(
-        controller: scroll,
-        padding: const EdgeInsets.all(16),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          childAspectRatio: 1.05,
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-        ),
-        itemCount: allSpecies.length,
-        itemBuilder: (ctx, i) {
-          final s = allSpecies[i];
-          final e = player.bestiary[s.id];
-          final known = e != null;
-          return Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: const Color(0xFF14385A),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: known ? s.rarity.color.withValues(alpha: 0.7) : Colors.white12),
+      builder: (ctx, scroll) => ListenableBuilder(
+        listenable: player,
+        builder: (ctx, _) => CustomScrollView(
+          controller: scroll,
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+              sliver: SliverToBoxAdapter(
+                child: Row(children: [
+                  const Text('Bestiaire', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
+                  const Spacer(),
+                  Text('${player.bestiary.length}/${allSpecies.length}', style: const TextStyle(fontSize: 18, color: Colors.white70)),
+                ]),
+              ),
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                FishIcon(species: s, size: 110, silhouette: !known),
-                Text(known ? s.name : '???',
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                Text(s.rarity.label, style: TextStyle(color: s.rarity.color, fontSize: 12)),
-                Text(
-                  known
-                      ? '×${e.count} · record ${e.bestSize.toStringAsFixed(0)} cm'
-                      : '${s.minDepth.round()}–${s.maxDepth.round()} m',
-                  style: const TextStyle(color: Colors.white60, fontSize: 12),
+            if (player.unclaimedSpecies > 0)
+              const SliverPadding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                sliver: SliverToBoxAdapter(
+                  child: Text('Touche les nouvelles espèces (point jaune) pour découvrir leur fiche et gagner de l\'or.',
+                      style: TextStyle(color: Color(0xFFFFD166))),
                 ),
-                if (known)
-                  Row(
+              ),
+            SliverPadding(
+              padding: const EdgeInsets.all(16),
+              sliver: SliverGrid.builder(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  childAspectRatio: 1.0,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                ),
+                itemCount: allSpecies.length,
+                itemBuilder: (ctx, i) => _BestiaryTile(player: player, species: allSpecies[i]),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Case du bestiaire. Une espèce tout juste découverte a un point jaune :
+/// la toucher révèle sa fiche et rapporte de l'or, avec une petite animation.
+class _BestiaryTile extends StatefulWidget {
+  const _BestiaryTile({required this.player, required this.species});
+
+  final Player player;
+  final Species species;
+
+  @override
+  State<_BestiaryTile> createState() => _BestiaryTileState();
+}
+
+class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderStateMixin {
+  late final AnimationController _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300));
+  int _gained = 0;
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  void _tap() {
+    final g = widget.player.claimSpecies(widget.species.id);
+    if (g == 0) return;
+    HapticFeedback.mediumImpact();
+    setState(() => _gained = g);
+    _anim.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.species;
+    final e = widget.player.bestiary[s.id];
+    final known = e != null;
+    final fresh = known && !e.claimed;
+    return GestureDetector(
+      onTap: fresh ? _tap : null,
+      child: AnimatedBuilder(
+        animation: _anim,
+        builder: (context, _) {
+          final t = _anim.value;
+          final bump = t > 0 && t < 1 ? 1 + 0.12 * sin(t * pi) : 1.0;
+          return Transform.scale(
+            scale: bump,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF14385A),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: fresh ? const Color(0xFFFFD166) : (known ? s.rarity.color.withValues(alpha: 0.7) : Colors.white12),
+                      width: fresh ? 2.5 : 1,
+                    ),
+                  ),
+                  child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      for (final v in Variant.values.skip(1))
-                        Padding(
-                          padding: const EdgeInsets.all(2),
-                          child: Icon(
-                            e.variants.contains(v.name) ? Icons.circle : Icons.circle_outlined,
-                            size: 10,
-                            color: e.variants.contains(v.name) ? v.color : Colors.white24,
-                          ),
+                      FishIcon(species: s, size: 110, silhouette: !known || fresh),
+                      Text(known && !fresh ? s.name : (fresh ? 'Nouveau !' : '???'),
+                          style: TextStyle(color: fresh ? const Color(0xFFFFD166) : Colors.white, fontWeight: FontWeight.bold)),
+                      Text(s.rarity.label, style: TextStyle(color: s.rarity.color, fontSize: 12)),
+                      Text(
+                        fresh
+                            ? 'Touche pour découvrir'
+                            : known
+                                ? '×${e.count} · record ${e.bestSize.toStringAsFixed(0)} cm'
+                                : '${s.minDepth.round()}–${s.maxDepth.round()} m',
+                        style: const TextStyle(color: Colors.white60, fontSize: 12),
+                      ),
+                      if (known && !fresh)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            for (final v in Variant.values.skip(1))
+                              Padding(
+                                padding: const EdgeInsets.all(2),
+                                child: Icon(
+                                  e.variants.contains(v.name) ? Icons.circle : Icons.circle_outlined,
+                                  size: 10,
+                                  color: e.variants.contains(v.name) ? v.color : Colors.white24,
+                                ),
+                              ),
+                          ],
                         ),
                     ],
+                  ),
+                ),
+                if (fresh)
+                  Positioned(
+                    right: 6,
+                    top: 6,
+                    child: Container(
+                      width: 14,
+                      height: 14,
+                      decoration: const BoxDecoration(color: Color(0xFFFFD166), shape: BoxShape.circle),
+                    ),
+                  ),
+                if (t > 0 && t < 1)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: Align(
+                        alignment: Alignment(0, -0.2 - t * 1.2),
+                        child: Opacity(
+                          opacity: (1 - t).clamp(0.0, 1.0),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            const Icon(Icons.monetization_on_rounded, color: Color(0xFFFFD166), size: 26),
+                            Text(' +$_gained',
+                                style: const TextStyle(color: Color(0xFFFFD166), fontSize: 26, fontWeight: FontWeight.w900, shadows: [
+                                  Shadow(color: Colors.black, blurRadius: 6),
+                                ])),
+                          ]),
+                        ),
+                      ),
+                    ),
                   ),
               ],
             ),
           );
         },
       ),
-    ),
-  );
+    );
+  }
 }
 
-String _fmt(double v) => v == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(1);
 
 /// Coffres ouverts à la surface.
 Future<void> showChestDialog(BuildContext context, List<ChestReward> rewards) {
@@ -350,56 +421,6 @@ class CardTile extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Choix d'une carte parmi 3 (ou 4). Renvoie la carte choisie.
-Future<CardDef?> showCardPickDialog(BuildContext context, Player player, Random rng) {
-  var choices = player.drawCardChoice(rng);
-  var rerolled = false;
-  final starter = player.nextPickIsStarter;
-  return showDialog<CardDef>(
-    context: context,
-    barrierDismissible: false,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setState) => AlertDialog(
-        backgroundColor: _sheetColor,
-        title: Text(starter ? 'Choisis ta première carte' : 'Nouvelle carte !',
-            textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              Text(
-                starter
-                    ? 'Les cartes changent ta façon de pêcher et se gardent pour toujours. Les deux autres restent trouvables plus tard.'
-                    : 'Une carte se garde pour toujours.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white60),
-              ),
-              const SizedBox(height: 8),
-              for (final c in choices) CardTile(card: c, onTap: () => Navigator.pop(ctx, c)),
-              if (choices.isEmpty)
-                const Text('Tu as déjà toutes les cartes ! +50 écailles à la place.',
-                    textAlign: TextAlign.center, style: TextStyle(color: Colors.white)),
-            ],
-          ),
-        ),
-        actions: [
-          if (player.stats.cards.reroll && !rerolled && !starter && choices.isNotEmpty)
-            TextButton.icon(
-              onPressed: () => setState(() {
-                rerolled = true;
-                choices = player.drawCardChoice(rng);
-              }),
-              icon: const Icon(Icons.casino),
-              label: const Text('Relancer'),
-            ),
-          if (choices.isEmpty) TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
-        ],
-      ),
-    ),
-  );
 }
 
 /// Collection de cartes : possédées en couleur, les autres cachées.
