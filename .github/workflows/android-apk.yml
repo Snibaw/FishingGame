@@ -1,0 +1,89 @@
+name: APK Android (Release GitHub)
+
+# Construit l'APK à chaque push sur main et le publie dans une Release GitHub.
+# Sur le téléphone, Obtainium surveille ces Releases et propose la mise à jour.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "lib/**"
+      - "android/**"
+      - "assets/**"
+      - "test/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".github/workflows/android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Sans la clé fixe, chaque APK aurait une signature différente et Android refuserait la mise à jour.
+      - name: Clé de signature
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Secrets KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS manquants."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/release.jks
+          {
+            echo "storeFile=release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEYSTORE_PASSWORD"
+          } > android/key.properties
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Analyse
+        run: flutter analyze --no-fatal-infos
+
+      - name: Tests
+        run: flutter test
+
+      - name: Build APK
+        run: >
+          flutter build apk --release
+          --build-name=0.1.${{ github.run_number }}
+          --build-number=${{ github.run_number }}
+          --dart-define=BUILD=${{ github.run_number }}
+
+      - name: Renommer
+        run: cp build/app/outputs/flutter-apk/app-release.apk Fishing-Evolved.apk
+
+      # Le message du commit sert de notes de version : il s'affiche dans Obtainium.
+      - name: Notes de version
+        run: git log -1 --pretty=%B > release-notes.md
+
+      - name: Publier la Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Build ${{ github.run_number }}
+          body_path: release-notes.md
+          files: Fishing-Evolved.apk
+          make_latest: true

@@ -1,0 +1,40 @@
+import 'package:flame/game.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../data/upgrades.dart';
+import '../game/dive_game.dart';
+
+/// Écran de plongée : affiche le jeu Flame et lui transmet le doigt.
+/// Se ferme tout seul en renvoyant un [DiveOutcome].
+class DiveScreen extends StatefulWidget {
+  const DiveScreen({super.key, required this.stats});
+
+  final DiveStats stats;
+
+  @override
+  State<DiveScreen> createState() => _DiveScreenState();
+}
+
+class _DiveScreenState extends State<DiveScreen> {
+  late final DiveGame game = DiveGame(
+    stats: widget.stats,
+    onEnd: (outcome) {
+      if (mounted) Navigator.of(context).pop(outcome);
+    },
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (e) => game.pointerDown(e.localPosition),
+        onPointerMove: (e) => game.pointerMove(e.localPosition),
+        onPointerUp: (_) => game.pointerUp(),
+        onPointerCancel: (_) => game.pointerUp(),
+        child: GameWidget(game: game),
+      ),
+    );
+  }
+}
