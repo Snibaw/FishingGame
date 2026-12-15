@@ -18,7 +18,9 @@ Jeu de pêche mobile hors-ligne (Android), Flutter + Flame. Conception : `docs/D
 
 ## Code
 
-- `lib/data/` : tables d'équilibrage (espèces, améliorations). On équilibre ici, pas dans la logique.
+- `lib/data/` : tables d'équilibrage (espèces, améliorations, variantes/mutations/coffres dans `variants.dart`,
+  cartes et paliers de cartes dans `cards.dart`). On équilibre ici, pas dans la logique.
+  Effets des cartes : `CardEffects` (cards.dart), branchés dans `DiveStats.cards`.
 - `lib/state/player.dart` : progression + sauvegarde (`shared_preferences`, clé `save_v1`).
   Changer le format = garder la lecture de l'ancien, ne jamais faire perdre la sauvegarde.
 - `lib/game/dive_game.dart` : la plongée (Flame). Dessin entièrement en code, aucun asset.
@@ -32,3 +34,5 @@ Jeu de pêche mobile hors-ligne (Android), Flutter + Flame. Conception : `docs/D
 Clé fixe dans les secrets GitHub (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`), jamais
 dans le dépôt (il est public). Copie locale : `D:\Github_Projects\FishingGame-signature\`.
 Perdre cette clé = Romain doit désinstaller et réinstaller (sauvegarde perdue).
+L'Action nettoie les secrets collés depuis Windows (BOM, retours chariot, en-têtes certutil)
+et vérifie la clé avec keytool avant le build.
