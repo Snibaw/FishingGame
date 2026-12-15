@@ -21,8 +21,13 @@ const double fishScale = 0.45;
 /// Les poissons nagent sur une zone plus large que l'écran : ils sortent du champ et y reviennent.
 const double roamOutside = 0.45;
 
-/// Secondes de descente sans aucun poisson, le temps de comprendre les commandes.
-const double calmStart = 2.5;
+/// Secondes de descente avant le premier poisson, le temps de comprendre les commandes.
+const double calmStart = 1.0;
+
+/// Rebond de l'hameçon quand il touche le corps d'un poisson : vitesse vers le haut (px/s)
+/// et secondes d'air perdues.
+const double bounceSpeed = 260;
+const double bounceTimeCost = 0.4;
 
 enum DivePhase { descending, reeling, ascending, done }
 
@@ -106,7 +111,7 @@ class DiveGame extends FlameGame {
   // Hameçon (coordonnées du monde : y = profondeur en pixels).
   double hookX = 0, hookY = 0, hookVx = 0, targetX = 0;
   double timeLeft = 0, maxDepthPx = 0;
-  double bumpTimer = 0, bumpFlash = 0;
+  double bumpTimer = 0, bumpFlash = 0, bounceVy = 0, bounceVx = 0;
   bool finger = false;
   double camY = 0;
   double clock = 0;
@@ -173,7 +178,7 @@ class DiveGame extends FlameGame {
     hookY = 0;
     timeLeft = stats.diveTime;
     // Aucun poisson dans les premières secondes : on laisse le temps de comprendre.
-    nextSpawnY = stats.descentSpeed * ppm * calmStart + size.y * 0.66;
+    nextSpawnY = stats.descentSpeed * ppm * calmStart + 30;
     _ready = true;
     if (tutorial) _showBanner('Glisse le doigt pour guider l\'hameçon', 3);
   }
@@ -247,12 +252,16 @@ class DiveGame extends FlameGame {
     if (bumpTimer > 0) bumpTimer -= dt;
     if (bumpFlash > 0) bumpFlash -= dt;
     if (dashTimer > 0) dashTimer -= dt;
-    final speed = stats.descentSpeed * ppm * (bumpTimer > 0 ? 0.3 : 1) * (dashTimer > 0 ? 5 : 1);
-    hookY += speed * dt;
+    final speed = stats.descentSpeed * ppm * (bumpTimer > 0 ? 0 : 1) * (dashTimer > 0 ? 5 : 1);
+    // Après un rebond, l'hameçon remonte un peu puis repart.
+    hookY = max(0, hookY + (speed + bounceVy) * dt);
+    final decay = exp(-5 * dt);
+    bounceVy *= decay;
+    bounceVx *= decay;
     maxDepthPx = max(maxDepthPx, hookY);
 
     final prevX = hookX;
-    hookX += (targetX - hookX) * min(1.0, stats.follow * dt);
+    hookX += (targetX - hookX) * min(1.0, stats.follow * dt * (bumpTimer > 0 ? 0.3 : 1)) + bounceVx * dt;
     hookX = hookX.clamp(14.0, size.x - 14.0);
     hookVx = (hookX - prevX) / dt;
 
@@ -289,21 +298,24 @@ class DiveGame extends FlameGame {
         return;
       }
       if (bumpTimer <= 0 && f.bodyContains(hookX, hookY)) {
-        // Toucher le corps ne ferre pas, mais l'hameçon rebondit et ralentit.
-        bumpTimer = 0.35;
-        bumpFlash = 0.3;
-        hookX += (hookX < f.x ? -1 : 1) * 12;
-        targetX = hookX;
+        // Toucher le corps ne ferre pas : l'hameçon rebondit, et on perd un peu d'air.
+        bumpTimer = 0.45;
+        bumpFlash = 0.35;
+        bounceVy = -bounceSpeed;
+        bounceVx = (hookX < f.x ? -1 : 1) * 140;
+        targetX = (hookX + (hookX < f.x ? -1 : 1) * 30).clamp(14.0, size.x - 14.0);
+        timeLeft = max(0.0, timeLeft - bounceTimeCost);
+        HapticFeedback.lightImpact();
       }
     }
   }
 
   /// Densité de poissons selon la profondeur (0 = eau vide, 1 = zone riche). Fixe pour une profondeur donnée.
   static double densityAt(double depth) =>
-      (0.5 + 0.35 * sin(depth / 17) + 0.25 * cos(depth / 41 + 1.3)).clamp(0.05, 1.0);
+      (0.6 + 0.3 * sin(depth / 17) + 0.2 * cos(depth / 41 + 1.3)).clamp(0.3, 1.0);
 
   /// Espace entre deux apparitions : court dans les zones riches, long dans les zones vides.
-  double _spawnGap(double depth) => ppm * (0.9 + 3.2 * (1 - densityAt(depth))) * (0.7 + rng.nextDouble() * 0.6);
+  double _spawnGap(double depth) => ppm * (0.65 + 1.8 * (1 - densityAt(depth))) * (0.7 + rng.nextDouble() * 0.6);
 
   Species? _pickSpecies(double depth) {
     final pool = allSpecies.where((s) => depth >= s.minDepth && depth <= s.maxDepth).toList();
@@ -331,12 +343,13 @@ class DiveGame extends FlameGame {
     final s = _pickSpecies(depth);
     if (s == null) return;
     final span = size.x * (1 + 2 * roamOutside);
-    final x0 = -size.x * roamOutside + rng.nextDouble() * span;
+    // La plupart apparaissent dans le champ, quelques-uns arrivent de l'extérieur.
+    final x0 = rng.nextDouble() < 0.75 ? size.x * (0.05 + 0.9 * rng.nextDouble()) : -size.x * roamOutside + rng.nextDouble() * span;
     final dir = rng.nextBool() ? 1.0 : -1.0;
     final speed = s.speed * (0.8 + rng.nextDouble() * 0.4);
 
     // Dans les zones riches, les poissons communs nagent souvent en banc.
-    final school = s.rarity.index <= Rarity.peuCommun.index && rng.nextDouble() < densityAt(depth) * 0.45;
+    final school = s.rarity.index <= Rarity.peuCommun.index && rng.nextDouble() < densityAt(depth) * 0.35;
     final count = school ? 4 + rng.nextInt(5) : 1;
     SwimmingFish? f;
     for (var i = 0; i < count; i++) {
