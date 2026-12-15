@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter/services.dart' show HapticFeedback;
+import '../game/feel.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/cards.dart';
@@ -108,7 +108,8 @@ class _CatchRevealState extends State<_CatchReveal> with TickerProviderStateMixi
   @override
   void initState() {
     super.initState();
-    HapticFeedback.mediumImpact();
+    Feel.medium();
+    Feel.play(Sfx.pieces);
   }
 
   @override
@@ -285,7 +286,8 @@ class _LevelUpState extends State<_LevelUp> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    HapticFeedback.heavyImpact();
+    Feel.heavy();
+    Feel.play(Sfx.niveau);
   }
 
   @override
@@ -408,7 +410,11 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
   void _haptics() {
     for (var i = 0; i < choices.length; i++) {
       if (_flipT(i) > 0.5 && _buzzed.add(i)) {
-        choices[i].rarity.index >= CardRarity.legendaire.index ? HapticFeedback.heavyImpact() : HapticFeedback.selectionClick();
+        final r = choices[i].rarity;
+        r.index >= CardRarity.legendaire.index ? Feel.heavy() : Feel.select();
+        Feel.play(r.index >= CardRarity.legendaire.index
+            ? Sfx.legendaire
+            : (r.index >= CardRarity.rare.index || r == CardRarity.depart ? Sfx.carteRare : Sfx.carte));
       }
     }
   }
@@ -427,7 +433,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
   Future<void> _pick(int i) async {
     if (_deal.value < 1 || picked != null) return;
     setState(() => picked = i);
-    HapticFeedback.mediumImpact();
+    Feel.medium();
     await Future<void>.delayed(const Duration(milliseconds: 650));
     if (mounted) Navigator.pop(context, choices[i]);
   }

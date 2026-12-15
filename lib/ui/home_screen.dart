@@ -9,6 +9,7 @@ import '../game/boat_painter.dart';
 import '../game/fish_painter.dart';
 import '../game/scenery.dart';
 import '../game/dive_game.dart';
+import '../game/feel.dart';
 import '../state/player.dart';
 import 'dive_screen.dart';
 import 'fx.dart';
@@ -41,6 +42,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   Future<void> _dive() async {
+    Feel.ambience(Ambience.fond);
     final outcome = await Navigator.of(context).push<DiveOutcome>(
       PageRouteBuilder(
         pageBuilder: (_, _, _) => DiveScreen(
@@ -50,6 +52,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
       ),
     );
+    Feel.ambience(Ambience.surface);
     if (!mounted) return;
     player.registerDive();
     if (outcome == null) {
@@ -102,6 +105,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   /// Tap sur un bouton : on note que l'élément a été vu, puis on ouvre l'écran.
   void _open(Feature f, VoidCallback open) {
+    Feel.play(Sfx.clic);
     player.markSeen(f);
     open();
   }
@@ -145,6 +149,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 color: const Color(0xFF8BE9FD),
                                 progress: cur / need,
                               ),
+                            ),
+                            IconButton(
+                              onPressed: _settings,
+                              icon: const Icon(Icons.settings_rounded, color: Colors.white70),
+                              tooltip: 'Réglages',
                             ),
                           ],
                         ),
@@ -236,6 +245,37 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// Réglages : son et vibrations.
+  Future<void> _settings() async {
+    await showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF0D2740),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Réglages', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+                SwitchListTile(
+                  title: const Text('Son', style: TextStyle(color: Colors.white)),
+                  value: Feel.soundOn,
+                  onChanged: (v) => setSheet(() => Feel.setSound(v)),
+                ),
+                SwitchListTile(
+                  title: const Text('Vibrations', style: TextStyle(color: Colors.white)),
+                  value: Feel.hapticsOn,
+                  onChanged: (v) => setSheet(() => Feel.setHaptics(v)),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

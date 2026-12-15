@@ -133,6 +133,7 @@ class ChestReward {
 /// Toute la progression du joueur, sauvegardée sur le téléphone.
 class Player extends ChangeNotifier {
   static const _key = 'save_v1';
+  static const _backupKey = 'save_v1_secours';
 
   int gold = 0;
   int xp = 0;
@@ -354,8 +355,14 @@ class Player extends ChangeNotifier {
     if (raw == null) return;
     try {
       _fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      // Sauvegarde lue sans problème : on en garde une copie de secours.
+      await prefs.setString(_backupKey, raw);
     } catch (_) {
-      // Sauvegarde illisible : on repart de zéro plutôt que de planter.
+      // Sauvegarde abîmée : on relit la copie de secours, sinon on repart de zéro plutôt que de planter.
+      final backup = prefs.getString(_backupKey);
+      try {
+        if (backup != null) _fromJson(jsonDecode(backup) as Map<String, dynamic>);
+      } catch (_) {}
     }
     notifyListeners();
   }

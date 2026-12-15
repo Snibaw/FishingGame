@@ -3,7 +3,7 @@ import 'dart:ui';
 
 import 'package:flame/game.dart';
 import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle, FontWeight, Shadow;
-import 'package:flutter/services.dart' show HapticFeedback;
+import 'feel.dart';
 
 import '../data/species.dart';
 import '../data/upgrades.dart';
@@ -168,7 +168,7 @@ class DiveGame extends FlameGame {
   double comboFlash = 0;
   final List<_Floater> _floaters = [];
   double dashTimer = 0, lastTap = -1, flash = 0;
-  bool _tutoHookShown = false;
+  bool _tutoHookShown = false, _splashed = false;
 
   /// Bulles qui montent depuis l'hameçon (x, y, âge).
   final List<(double, double, double)> bubbles = [];
@@ -223,7 +223,7 @@ class DiveGame extends FlameGame {
     // Carte « Coup de plomb » : double tap = plongée éclair.
     if (stats.cards.dash && phase == DivePhase.descending && clock - lastTap < 0.3 && dashTimer <= 0) {
       dashTimer = 0.4;
-      HapticFeedback.lightImpact();
+      Feel.light();
     }
     lastTap = clock;
   }
@@ -289,7 +289,8 @@ class DiveGame extends FlameGame {
         f.announceDone = true;
         flash = 0.6;
         _showBanner(f.variant.announced ? 'Un poisson ${f.variant.label.toLowerCase()} approche !' : 'Un poisson légendaire approche !', 2);
-        HapticFeedback.mediumImpact();
+        Feel.medium();
+        Feel.play(Sfx.rarete);
       }
     }
     for (final d in splash) {
@@ -348,6 +349,10 @@ class DiveGame extends FlameGame {
     bounceVy *= decay;
     bounceVx *= decay;
     maxDepthPx = max(maxDepthPx, hookY);
+    if (!_splashed && hookY > ppm * 0.3) {
+      _splashed = true;
+      Feel.play(Sfx.plouf, volume: 0.7);
+    }
 
     final prevX = hookX;
     hookX += (targetX - hookX) * min(1.0, stats.follow * dt * (bumpTimer > 0 ? 0.3 : 1)) + bounceVx * dt;
@@ -374,7 +379,8 @@ class DiveGame extends FlameGame {
       }
       if (d < 30) {
         c.taken = true;
-        HapticFeedback.selectionClick();
+        Feel.select();
+        Feel.play(Sfx.coffre);
         _showBanner('${c.tier.label} !${caught || stats.cards.keepChestsWithoutFish ? '' : ' Ferre un poisson pour le garder'}');
       }
     }
@@ -405,7 +411,8 @@ class DiveGame extends FlameGame {
         bounceVx = (hookX < f.x ? -1 : 1) * 140;
         targetX = (hookX + (hookX < f.x ? -1 : 1) * 30).clamp(14.0, size.x - 14.0);
         timeLeft = max(0.0, timeLeft - bounceTimeCost);
-        HapticFeedback.lightImpact();
+        Feel.light();
+        Feel.play(Sfx.rebond);
       }
     }
   }
@@ -531,7 +538,8 @@ class DiveGame extends FlameGame {
   /// Le ferrage se fait une seule fois, quand les crochets sont pleins ou que l'air manque.
   void _hookFish(SwimmingFish f) {
     caughtFish.add(f);
-    HapticFeedback.mediumImpact();
+    Feel.medium();
+    Feel.play(Sfx.accroche);
     final left = stats.cards.hooks - caughtFish.length;
     if (left > 0 && timeLeft > 1) {
       _showBanner('Accroché ! Encore $left crochet${left > 1 ? 's' : ''}');
@@ -554,10 +562,12 @@ class DiveGame extends FlameGame {
       comboFlash = 0.8;
       timeLeft = min(stats.diveTime, timeLeft + comboAirBonus);
       _floaters.add(_Floater('Esquive parfaite ! +1,5 s', hookX, hookY - 30, const Color(0xFF8BE9FD), big: true));
-      HapticFeedback.mediumImpact();
+      Feel.medium();
+      Feel.play(Sfx.esquive);
     } else {
       _floaters.add(_Floater('+1', hookX + 16, hookY - 18, const Color(0xFFB9F6CA)));
-      HapticFeedback.selectionClick();
+      Feel.select();
+      Feel.play(Sfx.combo);
     }
   }
 
@@ -648,7 +658,7 @@ class DiveGame extends FlameGame {
       reelPhase2 = true;
       pullCooldown = 0.8;
       flash = 0.4;
-      HapticFeedback.heavyImpact();
+      Feel.heavy();
       _showBanner('Il tire de toutes ses forces !', 1.8);
     }
     if (reelPhase2) {
@@ -664,7 +674,7 @@ class DiveGame extends FlameGame {
           pullCooldown = 1.8 + rng.nextDouble() * 1.4;
           reelPending = reelFish < 0.5 ? 0.97 : 0.03;
           reelTell = 0;
-          HapticFeedback.mediumImpact();
+          Feel.medium();
           if (!_pullTaught) {
             _pullTaught = true;
             _showBanner('Il tire ! Laisse-le filer', 1.6);
@@ -695,7 +705,8 @@ class DiveGame extends FlameGame {
 
     if (reelProgress >= 1) {
       hooked = null;
-      HapticFeedback.heavyImpact();
+      Feel.heavy();
+      Feel.play(Sfx.ferre);
       _showBanner(caughtFish.length > 1 ? 'Ferrés : ${caughtFish.length} poissons !' : 'Ferré : ${caughtFish.first.s.name} !');
       phase = DivePhase.ascending;
     } else if (reelProgress <= 0 || tension >= 1) {
@@ -729,7 +740,8 @@ class DiveGame extends FlameGame {
     final n = caughtFish.length;
     caughtFish.clear();
     hooked = null;
-    HapticFeedback.heavyImpact();
+    Feel.heavy();
+    Feel.play(Sfx.echappe);
     _showBanner(lineBroke ? 'Le fil a cassé…' : (n > 1 ? 'Ils se sont tous échappés…' : 'Il s\'est échappé…'));
     phase = DivePhase.ascending;
   }
@@ -750,7 +762,8 @@ class DiveGame extends FlameGame {
       if (caught) {
         // Gerbe d'eau quand la prise sort de l'eau.
         endDelay = 0.9;
-        HapticFeedback.heavyImpact();
+        Feel.heavy();
+        Feel.play(Sfx.plouf);
         for (var i = 0; i < 26; i++) {
           final a = -pi / 2 + (rng.nextDouble() - 0.5) * 2.2;
           final v = 120 + rng.nextDouble() * 220;
@@ -910,25 +923,55 @@ class DiveGame extends FlameGame {
     }
     canvas.restore();
 
-    // Obscurité : un voile noir percé par la lumière de l'hameçon.
+    // Obscurité : un voile bleu nuit percé par la lumière chaude de l'hameçon. Une pénombre
+    // autour du halo laisse deviner la silhouette des poissons.
     final dark = _darknessAt(hookY / ppm);
     if (dark > 0.02) {
       final hookScreen = Offset(hookX, hookY - camY);
+      final r = stats.lightRadius;
       canvas.saveLayer(screen, Paint());
-      canvas.drawRect(screen, Paint()..color = Color.fromRGBO(0, 4, 12, dark));
+      canvas.drawRect(screen, Paint()..color = Color.fromRGBO(2, 10, 30, dark));
       canvas.drawCircle(
         hookScreen,
-        stats.lightRadius,
+        r * 1.9,
         Paint()
           ..blendMode = BlendMode.dstOut
           ..shader = Gradient.radial(
             hookScreen,
-            stats.lightRadius,
-            [const Color(0xFFFFFFFF), const Color(0xCCFFFFFF), const Color(0x00FFFFFF)],
-            [0, 0.55, 1],
+            r * 1.9,
+            [const Color(0xFFFFFFFF), const Color(0xEEFFFFFF), const Color(0x55FFFFFF), const Color(0x00FFFFFF)],
+            [0, 0.28, 0.52, 1],
           ),
       );
       canvas.restore();
+      // Lueur chaude et douce de la lanterne.
+      canvas.drawCircle(
+        hookScreen,
+        r,
+        Paint()
+          ..blendMode = BlendMode.plus
+          ..shader = Gradient.radial(hookScreen, r, [
+            Color.fromRGBO(255, 200, 120, 0.16 * dark),
+            Color.fromRGBO(255, 170, 90, 0.05 * dark),
+            const Color(0x00000000),
+          ], [0, 0.5, 1]),
+      );
+      // Plancton lumineux qui flotte dans le noir.
+      final cell = 46.0;
+      final first = (camY / cell).floor();
+      for (var c = first; c < first + h / cell + 2; c++) {
+        if (c < 0) continue;
+        for (var k = 0; k < 2; k++) {
+          final r1 = _hash(c * 3 + k * 101), r2 = _hash(c * 13 + k * 7 + 5);
+          final tw = (sin(clock * (1 + r2 * 2) + r1 * 20) + 1) / 2;
+          final p = Offset((r1 * w + sin(clock * 0.4 + r2 * 9) * 6) % w, c * cell + r2 * cell - camY);
+          canvas.drawCircle(
+            p,
+            0.8 + r2 * 1.2,
+            Paint()..color = Color.fromRGBO(140, 230, 255, dark * (0.15 + 0.45 * tw)),
+          );
+        }
+      }
 
       // Ce qui brille quand même dans le noir : poissons bioluminescents et éclats des raretés.
       canvas.save();

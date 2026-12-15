@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter/services.dart' show HapticFeedback;
+import '../game/feel.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/cards.dart';
@@ -241,7 +241,8 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
   void _tap() {
     final g = widget.player.claimSpecies(widget.species.id);
     if (g == 0) return;
-    HapticFeedback.mediumImpact();
+    Feel.medium();
+    Feel.play(Sfx.pieces);
     setState(() => _gained = g);
     _anim.forward(from: 0);
   }
@@ -347,6 +348,7 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
 
 /// Coffres ouverts à la surface.
 Future<void> showChestDialog(BuildContext context, List<ChestReward> rewards) {
+  Feel.play(Sfx.coffre);
   final gold = rewards.fold<int>(0, (a, r) => a + r.gold);
   final scales = rewards.fold<int>(0, (a, r) => a + r.scales);
   return showDialog(

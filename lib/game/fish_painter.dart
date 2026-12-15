@@ -173,8 +173,6 @@ Offset fishMouthOffset(Species s, double length) {
 /// Dessine l'image d'un poisson, teintée selon sa variante. Le canevas est déjà centré et orienté.
 void _drawSprite(Canvas canvas, Image img, double length, double wobble, bool silhouette, Variant v) {
   final h = length * img.height / img.width;
-  // Une légère respiration de la nage, faute de queue animée.
-  canvas.scale(1, 1 + sin(wobble) * 0.035);
   final paint = Paint()..filterQuality = FilterQuality.medium;
   if (silhouette) {
     paint.colorFilter = const ColorFilter.mode(Color(0xFF10202E), BlendMode.srcIn);
@@ -211,10 +209,37 @@ void _drawSprite(Canvas canvas, Image img, double length, double wobble, bool si
         ]);
     }
   }
-  canvas.drawImageRect(
-    img,
-    Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
-    Rect.fromCenter(center: Offset.zero, width: length, height: h),
-    paint,
-  );
+  _drawSwimming(canvas, img, length, h, wobble, paint);
+}
+
+/// Nage : le sprite est découpé en bandes verticales qui ondulent, de plus en plus fort vers la queue
+/// (la tête est à droite dans les sprites).
+void _drawSwimming(Canvas canvas, Image img, double length, double h, double wobble, Paint paint) {
+  const strips = 10;
+  final iw = img.width.toDouble(), ih = img.height.toDouble();
+  final scale = length / iw;
+  final sw = iw / strips;
+  final amp = h * 0.11;
+  double wave(double u) => amp * u * u * sin(wobble - u * 2.6);
+  final transforms = <RSTransform>[];
+  final rects = <Rect>[];
+  for (var i = 0; i < strips; i++) {
+    final x0 = i * sw;
+    final xc = x0 + sw / 2;
+    final u = 1 - xc / iw; // 0 à la tête, 1 au bout de la queue.
+    final dy = wave(u);
+    final slope = (wave(u + 0.02) - wave(u - 0.02)) / (0.04 * length);
+    // Les bandes se chevauchent un peu pour ne laisser aucune ligne entre elles.
+    final l = max(0.0, x0 - 3), r = min(iw, x0 + sw + 3);
+    rects.add(Rect.fromLTRB(l, 0, r, ih));
+    transforms.add(RSTransform.fromComponents(
+      rotation: -atan(slope),
+      scale: scale,
+      anchorX: xc - l,
+      anchorY: ih / 2,
+      translateX: -length / 2 + xc * scale,
+      translateY: dy,
+    ));
+  }
+  canvas.drawAtlas(img, transforms, rects, null, null, null, paint);
 }
