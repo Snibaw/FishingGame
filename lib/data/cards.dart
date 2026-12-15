@@ -2,6 +2,8 @@ import 'dart:math';
 import 'dart:ui';
 
 enum CardRarity {
+  /// Les cartes du tout premier choix : une rareté à part, pour que « légendaire » garde son sens.
+  depart('Carte de départ', Color(0xFF4DD0C8), 0),
   commune('Commune', Color(0xFFB0BEC5), 50),
   peuCommune('Peu commune', Color(0xFF81C784), 26),
   rare('Rare', Color(0xFF4FC3F7), 14),
@@ -43,13 +45,13 @@ class CardDef {
 
 const List<CardDef> allCards = [
   // --- Cartes de départ ---
-  CardDef('double_crochet', 'Double crochet', CardFamily.gameplay, CardRarity.legendaire,
+  CardDef('double_crochet', 'Double crochet', CardFamily.gameplay, CardRarity.depart,
       'Un crochet de plus : accroche 2 poissons pendant la descente, puis ferre le plus coriace pour garder les deux.',
       starter: true),
-  CardDef('oeil_shiny', 'Œil du shiny', CardFamily.bonus, CardRarity.legendaire,
+  CardDef('oeil_shiny', 'Œil du shiny', CardFamily.bonus, CardRarity.depart,
       'Les variantes rares (argenté, doré, arc-en-ciel…) apparaissent 3 fois plus souvent.',
       starter: true),
-  CardDef('chasseur_tresors', 'Chasseur de trésors', CardFamily.gameplay, CardRarity.legendaire,
+  CardDef('chasseur_tresors', 'Chasseur de trésors', CardFamily.gameplay, CardRarity.depart,
       'Deux fois plus de coffres, et on les garde même si la plongée finit sans poisson.',
       starter: true),
 
@@ -63,7 +65,7 @@ const List<CardDef> allCards = [
   CardDef('aimant', 'Aimant', CardFamily.gameplay, CardRarity.rare,
       'Les coffres et bouteilles proches sont attirés vers l\'hameçon.'),
   CardDef('seconde_chance', 'Seconde chance', CardFamily.gameplay, CardRarity.rare,
-      'Si le ferrage rate, tu as droit à un deuxième essai (une fois par plongée).'),
+      'Si le combat final rate, seul le plus coriace s\'échappe et tu gardes les autres. Avec un seul poisson : un deuxième essai.'),
 
   // --- Bonus ---
   CardDef('crochet_sup', 'Crochet supplémentaire', CardFamily.bonus, CardRarity.epique,
@@ -111,17 +113,19 @@ const List<int> cardMilestones = [3, 6, 10, 14, 19, 25, 32, 40, 50, 60, 72, 85, 
 
 /// Tire [count] cartes différentes parmi celles qui ne sont pas encore possédées.
 List<CardDef> drawCards(Random rng, Set<String> owned, int count, {bool noCommons = false}) {
-  final pool = allCards.where((c) => !owned.contains(c.id) && !c.starter).toList();
+  // Les cartes de départ non choisies reviennent plus tard, aussi rares qu'une épique.
+  final pool = allCards.where((c) => !owned.contains(c.id)).toList();
+  double weight(CardDef c) => c.starter ? CardRarity.epique.weight : c.rarity.weight;
   if (noCommons && pool.any((c) => c.rarity != CardRarity.commune)) {
     pool.removeWhere((c) => c.rarity == CardRarity.commune);
   }
   final result = <CardDef>[];
   while (result.length < count && pool.isNotEmpty) {
-    final total = pool.fold<double>(0, (a, c) => a + c.rarity.weight);
+    final total = pool.fold<double>(0, (a, c) => a + weight(c));
     var r = rng.nextDouble() * total;
     var pick = pool.last;
     for (final c in pool) {
-      r -= c.rarity.weight;
+      r -= weight(c);
       if (r <= 0) {
         pick = c;
         break;

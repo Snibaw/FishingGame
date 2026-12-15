@@ -16,7 +16,7 @@ class DiveScreen extends StatefulWidget {
   State<DiveScreen> createState() => _DiveScreenState();
 }
 
-class _DiveScreenState extends State<DiveScreen> {
+class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver {
   late final DiveGame game = DiveGame(
     stats: widget.stats,
     tutorial: widget.tutorial,
@@ -24,6 +24,29 @@ class _DiveScreenState extends State<DiveScreen> {
       if (mounted) Navigator.of(context).pop(outcome);
     },
   );
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Pause automatique quand on quitte l'appli (appel, notification…).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      game.pointerUp();
+      game.resumeEngine();
+    } else {
+      game.pauseEngine();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

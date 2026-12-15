@@ -76,7 +76,7 @@ void main() {
     for (var i = 0; i < 200; i++) {
       final draw = drawCards(rng, owned, 4);
       expect(draw.map((c) => c.id).toSet().length, draw.length);
-      expect(draw.any((c) => owned.contains(c.id) || c.starter), isFalse);
+      expect(draw.any((c) => owned.contains(c.id)), isFalse);
     }
     final golden = drawCards(rng, {}, 3, noCommons: true);
     expect(golden.any((c) => c.rarity == CardRarity.commune), isFalse);

@@ -31,6 +31,31 @@ const double calmStart = 1.0;
 const double bounceSpeed = 260;
 const double bounceTimeCost = 0.4;
 
+/// Frein : vitesse de descente quand le doigt est levé.
+const double brakeFactor = 0.4;
+
+/// Combo d'esquive : poissons frôlés sans les toucher pour gagner de l'air.
+const int comboGoal = 5;
+const double comboAirBonus = 1.5;
+
+/// Style du combat final, selon la rareté du poisson.
+enum ReelStyle {
+  simple('Ça mord ! Ferre-le !'),
+  saccades('Il tire par saccades !'),
+  feinte('Attention, il feinte !'),
+  legende('Combat de légende !');
+
+  const ReelStyle(this.intro);
+  final String intro;
+
+  static ReelStyle of(Rarity r) => switch (r) {
+        Rarity.commun || Rarity.peuCommun => simple,
+        Rarity.rare => saccades,
+        Rarity.epique => feinte,
+        Rarity.legendaire => legende,
+      };
+}
+
 enum DivePhase { descending, reeling, ascending, done }
 
 /// Un poisson ferré pendant la plongée.
@@ -89,6 +114,9 @@ class SwimmingFish {
   double turnTimer = 1;
   double fleeTimer = 0;
 
+  /// Combo d'esquive : l'hameçon est passé tout près (frôlé), ou l'a touché.
+  bool grazed = false, touched = false, comboCounted = false;
+
   double get h => len * fishHeightRatio(s);
   Offset get mouth {
     final m = fishMouthOffset(s, len);
@@ -134,6 +162,11 @@ class DiveGame extends FlameGame {
   final List<SwimmingFish> caughtFish = [];
   bool get caught => caughtFish.isNotEmpty;
   bool secondChanceUsed = false;
+
+  /// Combo d'esquive en cours, et petits textes qui s'envolent (« +1 »…).
+  int combo = 0;
+  double comboFlash = 0;
+  final List<_Floater> _floaters = [];
   double dashTimer = 0, lastTap = -1, flash = 0;
   bool _tutoHookShown = false;
 
@@ -167,6 +200,20 @@ class DiveGame extends FlameGame {
   /// Barre de ferrage, en coordonnées écran.
   Rect get reelBar => Rect.fromLTWH(34, 136, size.x - 68, 34);
   double reelDifficulty = 1;
+  ReelStyle reelStyle = ReelStyle.simple;
+
+  /// Vitesse du poisson dans la barre, et petit tremblement qui annonce une saccade.
+  double reelSpeed = 3.2, reelTell = 0, reelPending = 0.5;
+
+  /// Feinte : le poisson part d'un côté puis repart brusquement de l'autre.
+  bool reelFeint = false;
+  double reelFrom = 0.5;
+
+  /// Légendaire, deuxième phase : il tire par moments, et la tension du fil monte
+  /// si on garde la zone sur lui pendant qu'il tire.
+  bool reelPhase2 = false, _pullTaught = false;
+  double tension = 0, pullTime = 0, pullCooldown = 0;
+  bool get pulling => pullTime > 0;
 
   // --- Entrées transmises par le widget ---
 
@@ -195,7 +242,7 @@ class DiveGame extends FlameGame {
     // Aucun poisson dans les premières secondes : on laisse le temps de comprendre.
     nextSpawnY = stats.descentSpeed * ppm * calmStart + 30;
     _ready = true;
-    if (tutorial) _showBanner('Glisse le doigt pour guider l\'hameçon', 3);
+    if (tutorial) _showBanner('Glisse le doigt pour guider l\'hameçon,\nlève-le pour freiner', 3.5);
   }
 
   @override
@@ -230,6 +277,12 @@ class DiveGame extends FlameGame {
     }
 
     if (flash > 0) flash -= dt;
+    if (comboFlash > 0) comboFlash -= dt;
+    for (final f in _floaters) {
+      f.age += dt;
+      f.y -= 40 * dt;
+    }
+    _floaters.removeWhere((f) => f.age > 1.1);
     // Une rareté s'annonce par un éclat de lumière quand elle arrive en bas de l'écran.
     for (final f in fishes) {
       if (f.isAnnounced && !f.announceDone && f.y < camY + size.y + 20 && phase == DivePhase.descending) {
@@ -286,7 +339,9 @@ class DiveGame extends FlameGame {
     if (bumpTimer > 0) bumpTimer -= dt;
     if (bumpFlash > 0) bumpFlash -= dt;
     if (dashTimer > 0) dashTimer -= dt;
-    final speed = stats.descentSpeed * ppm * (bumpTimer > 0 ? 0 : 1) * (dashTimer > 0 ? 5 : 1);
+    // Frein : sans doigt sur l'écran, l'hameçon descend beaucoup plus lentement.
+    final brake = finger || dashTimer > 0 ? 1.0 : brakeFactor;
+    final speed = stats.descentSpeed * ppm * (bumpTimer > 0 ? 0 : 1) * (dashTimer > 0 ? 5 : 1) * brake;
     // Après un rebond, l'hameçon remonte un peu puis repart.
     hookY = max(0, hookY + (speed + bounceVy) * dt);
     final decay = exp(-5 * dt);
@@ -325,7 +380,15 @@ class DiveGame extends FlameGame {
     }
 
     for (final f in fishes) {
-      if ((f.y - hookY).abs() > 120 || caughtFish.contains(f)) continue;
+      if (caughtFish.contains(f)) continue;
+      // Combo d'esquive : un poisson frôlé puis dépassé sans le toucher.
+      if (f.grazed && !f.touched && !f.comboCounted && f.y + f.h < hookY - 8) {
+        f.comboCounted = true;
+        _addCombo(f);
+      }
+      if ((f.y - hookY).abs() > 120) continue;
+      final ex = (hookX - f.x) / (f.len * 0.48), ey = (hookY - f.y) / (f.h * 0.5);
+      if (ex * ex + ey * ey < 3.2) f.grazed = true;
       final mouthHit = (f.mouth - Offset(hookX, hookY)).distance < stats.mouthRadius;
       if (mouthHit || (stats.cards.anyPartHooks && f.bodyContains(hookX, hookY))) {
         _hookFish(f);
@@ -333,6 +396,9 @@ class DiveGame extends FlameGame {
       }
       if (bumpTimer <= 0 && f.bodyContains(hookX, hookY)) {
         // Toucher le corps ne ferre pas : l'hameçon rebondit, et on perd un peu d'air.
+        f.touched = true;
+        if (combo > 0) _floaters.add(_Floater('Combo perdu', hookX, hookY - 20, const Color(0xFFFF8A80)));
+        combo = 0;
         bumpTimer = 0.45;
         bumpFlash = 0.35;
         bounceVy = -bounceSpeed;
@@ -481,16 +547,95 @@ class DiveGame extends FlameGame {
   double _difficultyOf(SwimmingFish f) =>
       f.s.rarity.difficulty * (1 + 0.15 * f.variant.index) * (f.mutation == Mutation.aucune ? 1 : 1.1);
 
+  void _addCombo(SwimmingFish f) {
+    combo++;
+    if (combo >= comboGoal) {
+      combo = 0;
+      comboFlash = 0.8;
+      timeLeft = min(stats.diveTime, timeLeft + comboAirBonus);
+      _floaters.add(_Floater('Esquive parfaite ! +1,5 s', hookX, hookY - 30, const Color(0xFF8BE9FD), big: true));
+      HapticFeedback.mediumImpact();
+    } else {
+      _floaters.add(_Floater('+1', hookX + 16, hookY - 18, const Color(0xFFB9F6CA)));
+      HapticFeedback.selectionClick();
+    }
+  }
+
   void _startFinalReel() {
     final f = _hardest;
     hooked = f;
     phase = DivePhase.reeling;
-    reelDifficulty = _difficultyOf(f);
+    // Plus la grappe est grosse, plus le combat est dur (+10 % par poisson en plus).
+    reelDifficulty = _difficultyOf(f) * (1 + 0.1 * (caughtFish.length - 1));
+    reelStyle = ReelStyle.of(f.s.rarity);
     reelFish = 0.5;
     reelTarget = 0.5;
+    reelRetarget = 0.6;
+    reelSpeed = 3.2;
+    reelTell = 0;
+    reelFeint = false;
+    reelPhase2 = false;
+    tension = 0;
+    pullTime = 0;
+    pullCooldown = 1.2;
     reelZone = ((targetX - reelBar.left) / reelBar.width - stats.reelZone / 2).clamp(0.0, 1 - stats.reelZone);
     reelProgress = 0.35;
-    _showBanner(caughtFish.length > 1 ? 'Ferre le plus coriace : ${f.s.name} !' : 'Ça mord ! Ferre-le !', 2);
+    _showBanner(caughtFish.length > 1 ? 'Ferre le plus coriace : ${f.s.name} !' : reelStyle.intro, 2);
+  }
+
+  /// Comportement du poisson dans la barre : chaque rareté a sa personnalité.
+  void _moveReelFish(double dt) {
+    final style = reelStyle == ReelStyle.legende ? (reelPhase2 ? ReelStyle.saccades : ReelStyle.feinte) : reelStyle;
+    final d = reelDifficulty;
+
+    if (reelTell > 0) {
+      // Il se prépare : petit tremblement, puis il part d'un coup.
+      reelTell -= dt;
+      if (reelTell <= 0) {
+        reelTarget = reelPending;
+        reelSpeed = 11 + 2 * d;
+      }
+    }
+
+    reelRetarget -= dt;
+    if (reelRetarget <= 0 && reelTell <= 0) {
+      switch (style) {
+        case ReelStyle.simple:
+          final jump = 0.3 + 0.4 * min(1.0, d / 2);
+          reelTarget = (reelFish + (rng.nextDouble() * 2 - 1) * jump * 1.6).clamp(0.03, 0.97);
+          reelSpeed = 3.2 * d;
+          reelRetarget = (0.35 + rng.nextDouble() * 0.8) / d;
+        case ReelStyle.saccades:
+          if (rng.nextDouble() < 0.55) {
+            // Saccade : un bond rapide, annoncé par un tremblement.
+            final dir = reelFish < 0.3 ? 1 : (reelFish > 0.7 ? -1 : (rng.nextBool() ? 1 : -1));
+            reelPending = (reelFish + dir * (0.3 + rng.nextDouble() * 0.3)).clamp(0.03, 0.97);
+            reelTell = 0.28;
+            reelRetarget = 0.9 + rng.nextDouble() * 0.5;
+          } else {
+            // Entre deux saccades, il dérive doucement.
+            reelTarget = (reelFish + (rng.nextDouble() - 0.5) * 0.16).clamp(0.03, 0.97);
+            reelSpeed = 1.6;
+            reelRetarget = 0.5 + rng.nextDouble() * 0.4;
+          }
+        case ReelStyle.feinte:
+        case ReelStyle.legende:
+          reelFrom = reelFish;
+          reelTarget = (reelFish + (rng.nextBool() ? 1 : -1) * (0.25 + rng.nextDouble() * 0.35)).clamp(0.03, 0.97);
+          reelSpeed = 2.6 * d;
+          reelFeint = rng.nextDouble() < 0.5;
+          reelRetarget = (0.6 + rng.nextDouble() * 0.7) / sqrt(d);
+      }
+    }
+
+    // Feinte : à mi-chemin, il fait volte-face.
+    if (reelFeint && (reelFish - reelFrom).abs() > (reelTarget - reelFrom).abs() * 0.45) {
+      reelFeint = false;
+      reelTarget = (reelFish - (reelTarget - reelFrom) * 1.3).clamp(0.03, 0.97);
+      reelSpeed = 4.2 * d;
+    }
+
+    reelFish += (reelTarget - reelFish) * min(1.0, dt * reelSpeed);
   }
 
   void _updateReel(double dt) {
@@ -498,14 +643,41 @@ class DiveGame extends FlameGame {
       f.wobble += dt * 16; // Ils se débattent au bout de la ligne.
     }
 
-    reelRetarget -= dt;
-    if (reelRetarget <= 0) {
-      // Le poisson se débat : il saute d'un point à l'autre, plus vite s'il est rare.
-      final jump = 0.3 + 0.4 * min(1.0, reelDifficulty / 2);
-      reelTarget = (reelFish + (rng.nextDouble() * 2 - 1) * jump * 1.6).clamp(0.03, 0.97);
-      reelRetarget = (0.35 + rng.nextDouble() * 0.8) / reelDifficulty;
+    // Légendaire : à 60 %, il passe à la deuxième phase et se met à tirer.
+    if (reelStyle == ReelStyle.legende && !reelPhase2 && reelProgress >= 0.6) {
+      reelPhase2 = true;
+      pullCooldown = 0.8;
+      flash = 0.4;
+      HapticFeedback.heavyImpact();
+      _showBanner('Il tire de toutes ses forces !', 1.8);
     }
-    reelFish += (reelTarget - reelFish) * min(1.0, dt * 3.2 * reelDifficulty);
+    if (reelPhase2) {
+      if (pulling) {
+        pullTime -= dt;
+        // Il fonce vers un bord : il faut le laisser filer.
+        reelTarget = reelPending;
+        reelSpeed = 2.4;
+      } else {
+        pullCooldown -= dt;
+        if (pullCooldown <= 0) {
+          pullTime = 1.1;
+          pullCooldown = 1.8 + rng.nextDouble() * 1.4;
+          reelPending = reelFish < 0.5 ? 0.97 : 0.03;
+          reelTell = 0;
+          HapticFeedback.mediumImpact();
+          if (!_pullTaught) {
+            _pullTaught = true;
+            _showBanner('Il tire ! Laisse-le filer', 1.6);
+          }
+        }
+      }
+    }
+
+    if (pulling) {
+      reelFish += (reelTarget - reelFish) * min(1.0, dt * reelSpeed);
+    } else {
+      _moveReelFish(dt);
+    }
 
     // La zone suit le doigt : on glisse à gauche ou à droite pour garder le poisson dedans.
     final bar = reelBar;
@@ -513,31 +685,59 @@ class DiveGame extends FlameGame {
     reelZone += (want - reelZone) * min(1.0, dt * 18);
 
     final inside = reelFish >= reelZone && reelFish <= reelZone + stats.reelZone;
-    reelProgress += dt * (inside ? 0.34 : -0.2 * sqrt(reelDifficulty));
+    if (pulling) {
+      // Le retenir pendant qu'il tire tend le fil ; le laisser filer le détend.
+      tension = (tension + dt * (inside ? 1.5 : -0.6)).clamp(0.0, 1.0);
+    } else {
+      tension = max(0.0, tension - dt * 0.25);
+      reelProgress += dt * (inside ? 0.34 : -0.2 * sqrt(reelDifficulty));
+    }
+
     if (reelProgress >= 1) {
       hooked = null;
       HapticFeedback.heavyImpact();
       _showBanner(caughtFish.length > 1 ? 'Ferrés : ${caughtFish.length} poissons !' : 'Ferré : ${caughtFish.first.s.name} !');
       phase = DivePhase.ascending;
-    } else if (reelProgress <= 0) {
-      if (stats.cards.secondChance && !secondChanceUsed) {
-        secondChanceUsed = true;
-        reelProgress = 0.35;
-        _showBanner('Seconde chance !');
+    } else if (reelProgress <= 0 || tension >= 1) {
+      _reelFailed(lineBroke: tension >= 1);
+    }
+  }
+
+  void _reelFailed({bool lineBroke = false}) {
+    if (stats.cards.secondChance && !secondChanceUsed) {
+      secondChanceUsed = true;
+      if (caughtFish.length > 1) {
+        // Seconde chance avec une grappe : seul le plus coriace s'échappe.
+        final f = hooked!;
+        caughtFish.remove(f);
+        _release(f);
+        hooked = null;
+        _showBanner('${f.s.name} s\'échappe, tu gardes les autres !', 2);
+        phase = DivePhase.ascending;
         return;
       }
-      // Raté : tous les poissons accrochés s'échappent.
-      for (final f in caughtFish) {
-        f.fleeTimer = 2;
-        f.dir = rng.nextBool() ? 1 : -1;
-        f.y = hookY + 20;
-      }
-      final n = caughtFish.length;
-      caughtFish.clear();
-      hooked = null;
-      _showBanner(n > 1 ? 'Ils se sont tous échappés…' : 'Il s\'est échappé…');
-      phase = DivePhase.ascending;
+      reelProgress = 0.35;
+      tension = 0;
+      pullTime = 0;
+      _showBanner('Seconde chance !');
+      return;
     }
+    // Raté : tous les poissons accrochés s'échappent.
+    for (final f in caughtFish) {
+      _release(f);
+    }
+    final n = caughtFish.length;
+    caughtFish.clear();
+    hooked = null;
+    HapticFeedback.heavyImpact();
+    _showBanner(lineBroke ? 'Le fil a cassé…' : (n > 1 ? 'Ils se sont tous échappés…' : 'Il s\'est échappé…'));
+    phase = DivePhase.ascending;
+  }
+
+  void _release(SwimmingFish f) {
+    f.fleeTimer = 2;
+    f.dir = rng.nextBool() ? 1 : -1;
+    f.y = hookY + 20;
   }
 
   void _updateAscent(double dt) {
@@ -887,6 +1087,23 @@ class DiveGame extends FlameGame {
     if (stats.cards.hooks > 1) {
       _text(canvas, 'Crochets ${caughtFish.length}/${stats.cards.hooks}', Offset(16, 68), size: 12, color: const Color(0xCCFFFFFF));
     }
+    if (phase == DivePhase.descending) {
+      // Combo d'esquive : une perle par poisson frôlé.
+      final x0 = bar.right + 10;
+      for (var i = 0; i < comboGoal; i++) {
+        final on = i < combo || comboFlash > 0;
+        canvas.drawCircle(
+          Offset(x0 + i * 11, bar.center.dy),
+          on ? 4 : 3,
+          Paint()..color = on ? const Color(0xFF8BE9FD) : const Color(0x44FFFFFF),
+        );
+      }
+    }
+    for (final f in _floaters) {
+      final a = (1 - f.age / 1.1).clamp(0.0, 1.0);
+      _text(canvas, f.text, Offset(f.x, f.y - camY), size: f.big ? 18 : 14, bold: true, center: true,
+          color: f.color.withValues(alpha: a));
+    }
 
     if (bannerTime > 0 && banner != null) {
       final a = min(1.0, bannerTime * 2);
@@ -908,14 +1125,35 @@ class DiveGame extends FlameGame {
 
     final bar = reelBar;
     canvas.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(17)), Paint()..color = const Color(0xFF16324F));
+    if (pulling) {
+      // Il tire : la barre clignote en rouge.
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(bar.inflate(3), const Radius.circular(20)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..color = Color.fromRGBO(255, 82, 82, 0.6 + 0.4 * sin(clock * 30)),
+      );
+    }
     final zone = Rect.fromLTWH(bar.left + bar.width * reelZone, bar.top, bar.width * stats.reelZone, bar.height);
     final inside = reelFish >= reelZone && reelFish <= reelZone + stats.reelZone;
     canvas.drawRRect(
       RRect.fromRectAndRadius(zone, const Radius.circular(17)),
       Paint()..color = inside ? const Color(0xCC7CFC9A) : const Color(0x997CB8FC),
     );
-    drawFish(canvas, f.s, Offset(bar.left + bar.width * reelFish, bar.center.dy),
-        length: 30, dir: reelTarget >= reelFish ? 1 : -1, wobble: clock * 12, showMouth: false, variant: f.variant);
+    // Avant une saccade, il tremble : c'est le signal pour se préparer.
+    final shake = reelTell > 0 ? sin(clock * 90) * 3 : 0.0;
+    drawFish(canvas, f.s, Offset(bar.left + bar.width * reelFish + shake, bar.center.dy),
+        length: 30, dir: reelTarget >= reelFish ? 1 : -1, wobble: clock * (pulling ? 30 : 12), showMouth: false, variant: f.variant);
+    if (reelStyle == ReelStyle.legende && reelPhase2) {
+      // Jauge de tension du fil : pleine, le fil casse.
+      final t = Rect.fromLTWH(bar.left, bar.top - 16, bar.width, 6);
+      canvas.drawRRect(RRect.fromRectAndRadius(t, const Radius.circular(3)), Paint()..color = const Color(0x55000000));
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(t.left, t.top, t.width * tension, t.height), const Radius.circular(3)),
+        Paint()..color = Color.lerp(const Color(0xFFFFE082), const Color(0xFFFF5252), tension)!,
+      );
+    }
 
     final prog = Rect.fromLTWH(bar.left, bar.bottom + 14, bar.width, 10);
     canvas.drawRRect(RRect.fromRectAndRadius(prog, const Radius.circular(5)), Paint()..color = const Color(0xFF16324F));
@@ -924,8 +1162,15 @@ class DiveGame extends FlameGame {
           const Radius.circular(5)),
       Paint()..color = const Color(0xFFFFD54F),
     );
-    _text(canvas, 'Glisse le doigt pour garder le poisson dans la zone', Offset(panel.center.dx, prog.bottom + 8),
-        size: 11, center: true, color: const Color(0xAAFFFFFF));
+    _text(
+        canvas,
+        pulling
+            ? 'Il tire : laisse-le filer, sinon le fil casse !'
+            : 'Glisse le doigt pour garder le poisson dans la zone',
+        Offset(panel.center.dx, prog.bottom + 8),
+        size: 11,
+        center: true,
+        color: pulling ? const Color(0xFFFF8A80) : const Color(0xAAFFFFFF));
   }
 
   static double _hash(int n) {
@@ -952,4 +1197,15 @@ class DiveGame extends FlameGame {
     if (alignRight) dx -= tp.width;
     tp.paint(canvas, Offset(dx, at.dy));
   }
+}
+
+/// Petit texte qui s'envole au-dessus de l'hameçon.
+class _Floater {
+  _Floater(this.text, this.x, this.y, this.color, {this.big = false});
+  final String text;
+  final double x;
+  double y;
+  final Color color;
+  final bool big;
+  double age = 0;
 }

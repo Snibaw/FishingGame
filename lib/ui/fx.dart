@@ -389,7 +389,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
   late final bool starter = widget.player.nextPickIsStarter;
 
   /// Rareté la plus haute du tirage : elle donne le ton de l'animation.
-  CardRarity get best => choices.map((c) => c.rarity).fold(CardRarity.commune, (a, b) => b.index > a.index ? b : a);
+  CardRarity get best => choices.map((c) => c.rarity).fold(CardRarity.depart, (a, b) => b.index > a.index ? b : a);
 
   @override
   void initState() {
@@ -444,10 +444,10 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
         animation: Listenable.merge([_deal, _spin]),
         builder: (context, _) {
           final allFlipped = n == 0 || _flipT(n - 1) >= 1;
-          final fx = best.index >= CardRarity.epique.index && allFlipped;
+          final fx = (best.index >= CardRarity.epique.index || starter) && allFlipped;
           return Stack(
             children: [
-              if (fx) Positioned.fill(child: CustomPaint(painter: SunburstPainter(_spin.value * 2 * pi * 6, best.color, rays: 20))),
+              if (fx) Positioned.fill(child: CustomPaint(painter: SunburstPainter(_spin.value * 2 * pi * 6, starter ? CardRarity.depart.color : best.color, rays: 20))),
               for (var i = 0; i < n; i++)
                 if (choices[i].rarity.index >= CardRarity.legendaire.index)
                   Positioned.fill(
