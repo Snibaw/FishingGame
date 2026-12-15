@@ -1,7 +1,10 @@
 import 'dart:math';
 import 'dart:ui';
 
+import 'package:flutter/painting.dart' show HSVColor;
+
 import '../data/species.dart';
+import '../data/variants.dart';
 
 /// Dessine un poisson centré sur [center], tourné vers la droite si [dir] > 0.
 /// La bouche est au bout du museau, en (center.x + dir * length / 2).
@@ -14,14 +17,39 @@ void drawFish(
   double wobble = 0,
   bool silhouette = false,
   bool showMouth = true,
+  Variant variant = Variant.normal,
+  Mutation mutation = Mutation.aucune,
 }) {
   final h = length * s.bodyRatio;
   canvas.save();
   canvas.translate(center.dx, center.dy);
   canvas.scale(dir < 0 ? -1 : 1, 1);
 
-  final dark = silhouette ? const Color(0xFF10202E) : s.color;
-  final light = silhouette ? const Color(0xFF10202E) : s.belly;
+  final (dark, light) = silhouette ? (const Color(0xFF10202E), const Color(0xFF10202E)) : variantColors(s, variant, wobble);
+
+  if (!silhouette && mutation == Mutation.lumineux) {
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: length * 1.4, height: h * 2.2),
+      Paint()
+        ..color = light.withValues(alpha: 0.45)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14),
+    );
+  }
+  if (!silhouette && variant != Variant.normal && variant != Variant.fantome) {
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: length * 1.15, height: h * 1.6),
+      Paint()
+        ..color = variant.color.withValues(alpha: 0.25 + 0.15 * sin(wobble * 0.7))
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+    );
+  }
+  if (!silhouette && mutation == Mutation.deuxTetes) {
+    // Une deuxième tête, juste au-dessus de la première.
+    final head = Offset(length * 0.3, -h * 0.42);
+    canvas.drawCircle(head, h * 0.28, Paint()..color = Color.lerp(dark, light, 0.4)!);
+    canvas.drawCircle(head + Offset(h * 0.06, -h * 0.04), max(2.0, h * 0.08), Paint()..color = const Color(0xFFFFFFFF));
+    canvas.drawCircle(head + Offset(h * 0.08, -h * 0.04), max(1.2, h * 0.045), Paint()..color = const Color(0xFF111111));
+  }
 
   // Queue, qui ondule.
   canvas.save();
@@ -90,4 +118,31 @@ void drawFish(
     }
   }
   canvas.restore();
+}
+
+/// Couleurs (dos, ventre) d'une espèce selon sa variante.
+(Color, Color) variantColors(Species s, Variant v, double t) {
+  switch (v) {
+    case Variant.normal:
+      return (s.color, s.belly);
+    case Variant.argente:
+      return (const Color(0xFF9AA7B5), const Color(0xFFF7FAFC));
+    case Variant.dore:
+      return (const Color(0xFFC9940E), const Color(0xFFFFF1A8));
+    case Variant.arcEnCiel:
+      final hue = (t * 40) % 360;
+      return (
+        HSVColor.fromAHSV(1, hue, 0.75, 0.95).toColor(),
+        HSVColor.fromAHSV(1, (hue + 120) % 360, 0.45, 1).toColor(),
+      );
+    case Variant.fantome:
+      return (const Color(0x88B8F2FF), const Color(0x66FFFFFF));
+    case Variant.shiny:
+      // Couleur alternative : la teinte de l'espèce tournée de 150°.
+      Color rot(Color c) {
+        final hsv = HSVColor.fromColor(c);
+        return hsv.withHue((hsv.hue + 150) % 360).withSaturation(min(1.0, hsv.saturation + 0.35)).toColor();
+      }
+      return (rot(s.color), rot(s.belly));
+  }
 }

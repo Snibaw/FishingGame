@@ -43,17 +43,52 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
     if (!mounted) return;
     player.registerDive();
-    final Species? s = outcome?.species;
-    if (s == null) {
-      setState(() => _lastMessage = outcome == null
-          ? 'Plongée abandonnée.'
-          : 'Rien cette fois… (${outcome.maxDepth.round()} m)');
+    if (outcome == null) {
+      setState(() => _lastMessage = 'Plongée abandonnée.');
       return;
     }
+    final daily = Player.dailySpecies(DateTime.now());
+    final stats = player.stats;
     final before = player.level;
-    final c = player.registerCatch(Catch.roll(s, _rng, player.stats.sellMultiplier));
-    setState(() => _lastMessage = '${s.name}, ${c.sizeCm.toStringAsFixed(0)} cm : +${c.value} or');
-    await showCatchDialog(context, c, before, player.level);
+    final results = [
+      for (final h in outcome.catches)
+        player.registerCatch(Catch.roll(
+          h.species,
+          _rng,
+          stats.sellMultiplier,
+          variant: h.variant,
+          mutation: h.mutation,
+          isDaily: h.species.id == daily.id,
+          xpMult: stats.cards.xpMult,
+          scaleMult: stats.cards.scaleMult,
+        )),
+    ];
+    final rewards = player.openChests([for (final c in outcome.chests) (c.tier, c.depth)]);
+    setState(() {
+      if (results.isEmpty) {
+        _lastMessage = 'Rien cette fois… (${outcome.maxDepth.round()} m)';
+      } else {
+        final gold = results.fold<int>(0, (a, c) => a + c.value);
+        _lastMessage = '${results.map((c) => c.species.name).join(', ')} : +$gold or';
+      }
+      if (outcome.chestsLost > 0) {
+        _lastMessage = '${_lastMessage!}\nÉchec : ${outcome.chestsLost > 1 ? '${outcome.chestsLost} coffres perdus' : 'coffre perdu'}, aucun poisson ferré.';
+      }
+    });
+    for (var i = 0; i < results.length; i++) {
+      if (!mounted) return;
+      final last = i == results.length - 1;
+      await showCatchDialog(context, results[i], before, last ? player.level : before);
+    }
+    if (rewards.isNotEmpty && mounted) await showChestDialog(context, rewards);
+    await _pickPendingCards();
+  }
+
+  Future<void> _pickPendingCards() async {
+    while (player.pendingCardPicks > 0 && mounted) {
+      final card = await showCardPickDialog(context, player, _rng);
+      player.pickCard(card);
+    }
   }
 
   @override
@@ -80,6 +115,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         children: [
                           _Pill(icon: Icons.monetization_on, text: '${player.gold}', color: const Color(0xFFFFD54F)),
                           const SizedBox(width: 8),
+                          _Pill(icon: Icons.hexagon, text: '${player.scales}', color: const Color(0xFF9CE6C9)),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: _Pill(
                               icon: Icons.star,
@@ -90,7 +127,27 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           ),
                         ],
                       ),
+                      const SizedBox(height: 10),
+                      _DailyFish(species: Player.dailySpecies(DateTime.now()), known: player.bestiary.containsKey(Player.dailySpecies(DateTime.now()).id)),
                       const Spacer(),
+                      if (player.pendingCardPicks > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: SizedBox(
+                            width: double.infinity,
+                            height: 52,
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFFBA68C8),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                              ),
+                              onPressed: _pickPendingCards,
+                              icon: const Icon(Icons.style),
+                              label: Text('Choisir une carte (${player.pendingCardPicks})',
+                                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                            ),
+                          ),
+                        ),
                       if (_lastMessage != null)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 12),
@@ -123,11 +180,19 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               onTap: () => showUpgradesSheet(context, player),
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _MenuButton(
+                              icon: Icons.style,
+                              label: 'Cartes ${player.cards.length}',
+                              onTap: () => showCardsSheet(context, player),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: _MenuButton(
                               icon: Icons.menu_book,
-                              label: 'Bestiaire ${player.bestiary.length}/${allSpecies.length}',
+                              label: '${player.bestiary.length}/${allSpecies.length}',
                               onTap: () => showBestiarySheet(context, player),
                             ),
                           ),
@@ -156,7 +221,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Effacer la sauvegarde ?'),
-        content: const Text('Or, niveau, améliorations et bestiaire repartent de zéro.'),
+        content: const Text('Or, écailles, niveau, améliorations, cartes et bestiaire repartent de zéro.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
           TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Effacer')),
@@ -167,6 +232,46 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       await player.reset();
       setState(() => _lastMessage = null);
     }
+  }
+}
+
+/// Le poisson du jour : valeur ×3 et écailles ×2 s'il est pêché avant minuit.
+class _DailyFish extends StatelessWidget {
+  const _DailyFish({required this.species, required this.known});
+
+  final Species species;
+  final bool known;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0x99062033),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0x66FF8A50)),
+      ),
+      child: Row(
+        children: [
+          FishIcon(species: species, size: 56, silhouette: !known),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Poisson du jour', style: TextStyle(color: Color(0xFFFF8A50), fontWeight: FontWeight.bold)),
+                Text(
+                  known
+                      ? '${species.name} : valeur ×3 jusqu\'à minuit'
+                      : 'Espèce inconnue, ${species.minDepth.round()}–${species.maxDepth.round()} m : valeur ×3',
+                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

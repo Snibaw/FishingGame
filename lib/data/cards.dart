@@ -1,0 +1,177 @@
+import 'dart:math';
+import 'dart:ui';
+
+enum CardRarity {
+  commune('Commune', Color(0xFFB0BEC5), 50),
+  peuCommune('Peu commune', Color(0xFF81C784), 26),
+  rare('Rare', Color(0xFF4FC3F7), 14),
+  epique('Épique', Color(0xFFBA68C8), 7),
+  legendaire('Légendaire', Color(0xFFFFD54F), 2.5),
+  mythique('Mythique', Color(0xFFFF5252), 0.6);
+
+  const CardRarity(this.label, this.color, this.weight);
+
+  final String label;
+  final Color color;
+
+  /// Poids de tirage dans un choix de cartes.
+  final double weight;
+}
+
+enum CardFamily {
+  gameplay('Gameplay'),
+  bonus('Bonus'),
+  meta('Méta');
+
+  const CardFamily(this.label);
+  final String label;
+}
+
+/// Une carte. Les effets sont lus par [CardEffects] à partir de l'identifiant.
+class CardDef {
+  const CardDef(this.id, this.name, this.family, this.rarity, this.description, {this.starter = false});
+
+  final String id;
+  final String name;
+  final CardFamily family;
+  final CardRarity rarity;
+  final String description;
+
+  /// Proposée au tout premier choix (vers 5 minutes de jeu).
+  final bool starter;
+}
+
+const List<CardDef> allCards = [
+  // --- Cartes de départ ---
+  CardDef('double_crochet', 'Double crochet', CardFamily.gameplay, CardRarity.legendaire,
+      'Un crochet de plus : après un ferrage réussi, la plongée continue pour en attraper un deuxième.',
+      starter: true),
+  CardDef('oeil_shiny', 'Œil du shiny', CardFamily.bonus, CardRarity.legendaire,
+      'Les variantes rares (argenté, doré, arc-en-ciel…) apparaissent 3 fois plus souvent.',
+      starter: true),
+  CardDef('chasseur_tresors', 'Chasseur de trésors', CardFamily.gameplay, CardRarity.legendaire,
+      'Deux fois plus de coffres, et on les garde même si la plongée finit sans poisson.',
+      starter: true),
+
+  // --- Gameplay ---
+  CardDef('coup_de_plomb', 'Coup de plomb', CardFamily.gameplay, CardRarity.peuCommune,
+      'Double tap : l\'hameçon plonge d\'un coup pour traverser un banc.'),
+  CardDef('hamecon_total', 'Hameçon total', CardFamily.gameplay, CardRarity.epique,
+      'Toucher n\'importe quelle partie d\'un poisson l\'accroche, pas seulement la bouche.'),
+  CardDef('sonar', 'Sonar', CardFamily.gameplay, CardRarity.epique,
+      'Des flèches indiquent les poissons rares et les variantes proches, même dans le noir.'),
+  CardDef('aimant', 'Aimant', CardFamily.gameplay, CardRarity.rare,
+      'Les coffres et bouteilles proches sont attirés vers l\'hameçon.'),
+  CardDef('seconde_chance', 'Seconde chance', CardFamily.gameplay, CardRarity.rare,
+      'Le premier poisson qui s\'échappe pendant une plongée ne termine pas la plongée.'),
+
+  // --- Bonus ---
+  CardDef('crochet_sup', 'Crochet supplémentaire', CardFamily.bonus, CardRarity.epique,
+      '+1 crochet : un poisson de plus par plongée.'),
+  CardDef('chance_shiny', 'Chance shiny', CardFamily.bonus, CardRarity.commune,
+      '+50 % de chance de variante.'),
+  CardDef('poumons_acier', 'Poumons d\'acier', CardFamily.bonus, CardRarity.commune,
+      '+4 secondes sous l\'eau.'),
+  CardDef('sens_marche', 'Sens du marché', CardFamily.bonus, CardRarity.commune,
+      '+20 % au prix de vente.'),
+  CardDef('lampe_frontale', 'Lampe frontale', CardFamily.bonus, CardRarity.commune,
+      '+35 % de lumière autour de l\'hameçon.'),
+  CardDef('lest', 'Lest', CardFamily.bonus, CardRarity.peuCommune,
+      '+20 % de vitesse de descente.'),
+  CardDef('main_sure', 'Main sûre', CardFamily.bonus, CardRarity.peuCommune,
+      'Zone de ferrage plus large.'),
+  CardDef('sagesse', 'Sagesse', CardFamily.bonus, CardRarity.rare,
+      '+30 % d\'XP gagnée.'),
+  CardDef('collectionneur', 'Collectionneur', CardFamily.bonus, CardRarity.epique,
+      '+50 % d\'écailles par poisson.'),
+  CardDef('coffre_chanceux', 'Coffre chanceux', CardFamily.bonus, CardRarity.rare,
+      '+60 % de chance de coffre pendant les plongées, et de meilleurs coffres.'),
+  CardDef('mutagene', 'Mutagène', CardFamily.bonus, CardRarity.rare,
+      'Les mutations (géant, lumineux, à deux têtes…) apparaissent 2 fois plus souvent.'),
+
+  // --- Méta ---
+  CardDef('relance', 'Relance', CardFamily.meta, CardRarity.rare,
+      'Relancer un tirage de cartes, une fois par tirage.'),
+  CardDef('quatrieme_choix', 'Quatrième choix', CardFamily.meta, CardRarity.epique,
+      'Choisir parmi 4 cartes au lieu de 3.'),
+  CardDef('main_doree', 'Main dorée', CardFamily.meta, CardRarity.legendaire,
+      'Plus aucune carte commune proposée : la rareté minimale monte d\'un cran.'),
+];
+
+CardDef? cardById(String id) {
+  for (final c in allCards) {
+    if (c.id == id) return c;
+  }
+  return null;
+}
+
+/// Niveaux auxquels on gagne un choix de carte. Le premier (niveau 3, vers 5 minutes)
+/// propose les 3 cartes de départ. Rythme : 3 à 4 cartes la première heure, puis plus lent.
+const List<int> cardMilestones = [3, 6, 10, 14, 19, 25, 32, 40, 50, 60, 72, 85, 100];
+
+/// Tire [count] cartes différentes parmi celles qui ne sont pas encore possédées.
+List<CardDef> drawCards(Random rng, Set<String> owned, int count, {bool noCommons = false}) {
+  final pool = allCards.where((c) => !owned.contains(c.id) && !c.starter).toList();
+  if (noCommons && pool.any((c) => c.rarity != CardRarity.commune)) {
+    pool.removeWhere((c) => c.rarity == CardRarity.commune);
+  }
+  final result = <CardDef>[];
+  while (result.length < count && pool.isNotEmpty) {
+    final total = pool.fold<double>(0, (a, c) => a + c.rarity.weight);
+    var r = rng.nextDouble() * total;
+    var pick = pool.last;
+    for (final c in pool) {
+      r -= c.rarity.weight;
+      if (r <= 0) {
+        pick = c;
+        break;
+      }
+    }
+    result.add(pick);
+    pool.remove(pick);
+  }
+  return result;
+}
+
+/// Effets cumulés des cartes possédées.
+class CardEffects {
+  CardEffects(Set<String> owned) {
+    bool has(String id) => owned.contains(id);
+    if (has('double_crochet')) hooks++;
+    if (has('crochet_sup')) hooks++;
+    if (has('oeil_shiny')) variantLuck *= 3;
+    if (has('chance_shiny')) variantLuck *= 1.5;
+    if (has('mutagene')) mutationLuck *= 2;
+    if (has('chasseur_tresors')) {
+      chestChance *= 2;
+      keepChestsWithoutFish = true;
+    }
+    if (has('coffre_chanceux')) {
+      chestChance *= 1.6;
+      betterChests = true;
+    }
+    if (has('poumons_acier')) extraDiveTime += 4;
+    if (has('sens_marche')) sellMult *= 1.2;
+    if (has('lampe_frontale')) lightMult *= 1.35;
+    if (has('lest')) descentMult *= 1.2;
+    if (has('main_sure')) reelZoneBonus += 0.06;
+    if (has('sagesse')) xpMult *= 1.3;
+    if (has('collectionneur')) scaleMult *= 1.5;
+    anyPartHooks = has('hamecon_total');
+    sonar = has('sonar');
+    dash = has('coup_de_plomb');
+    magnet = has('aimant');
+    secondChance = has('seconde_chance');
+    reroll = has('relance');
+    fourthChoice = has('quatrieme_choix');
+    noCommons = has('main_doree');
+  }
+
+  int hooks = 1;
+  double variantLuck = 1, mutationLuck = 1, chestChance = 1;
+  double extraDiveTime = 0, sellMult = 1, lightMult = 1, descentMult = 1, reelZoneBonus = 0;
+  double xpMult = 1, scaleMult = 1;
+  bool keepChestsWithoutFish = false, betterChests = false;
+  bool anyPartHooks = false, sonar = false, dash = false, magnet = false, secondChance = false;
+  bool reroll = false, fourthChoice = false, noCommons = false;
+}

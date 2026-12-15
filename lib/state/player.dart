@@ -4,8 +4,10 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/cards.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
+import '../data/variants.dart';
 
 /// Une prise ramenée à la surface.
 class Catch {
@@ -14,7 +16,12 @@ class Catch {
     required this.sizeCm,
     required this.value,
     required this.xp,
+    this.scales = 0,
+    this.variant = Variant.normal,
+    this.mutation = Mutation.aucune,
+    this.isDaily = false,
     this.isNew = false,
+    this.isNewVariant = false,
     this.isRecord = false,
   });
 
@@ -22,29 +29,100 @@ class Catch {
   final double sizeCm;
   final int value;
   final int xp;
+  final int scales;
+  final Variant variant;
+  final Mutation mutation;
+
+  /// C'est le poisson du jour : bonus de valeur et d'écailles.
+  final bool isDaily;
   final bool isNew;
+  final bool isNewVariant;
   final bool isRecord;
 
+  /// Écailles de base par rareté de poisson.
+  static const scalesByRarity = [1, 2, 4, 8, 20];
+  static const dailyValueMult = 3.0;
+
+  /// Nom complet, par exemple « Sardine dorée géante ».
+  String get fullName => [
+        species.name,
+        if (variant != Variant.normal) variant.label.toLowerCase(),
+        if (mutation != Mutation.aucune) mutation.label.toLowerCase(),
+      ].join(' · ');
+
   /// Tire la taille et calcule la valeur d'une prise.
-  static Catch roll(Species s, Random rng, double sellMultiplier) {
+  static Catch roll(
+    Species s,
+    Random rng,
+    double sellMultiplier, {
+    Variant variant = Variant.normal,
+    Mutation mutation = Mutation.aucune,
+    bool isDaily = false,
+    double xpMult = 1,
+    double scaleMult = 1,
+  }) {
     // Taille entre 60 % et 150 % de la moyenne, les grandes tailles étant plus rares.
     final r = rng.nextDouble();
     final factor = 0.6 + 0.9 * pow(r, 2.2);
-    final size = s.sizeCm * factor;
-    final value = (s.value * factor * factor * sellMultiplier).round().clamp(1, 1 << 31);
-    return Catch(species: s, sizeCm: size, value: value, xp: s.xp);
+    final size = s.sizeCm * factor * mutation.sizeMult;
+    final mult = sellMultiplier * variant.valueMult * mutation.valueMult * (isDaily ? dailyValueMult : 1);
+    final value = (s.value * factor * factor * mult).round().clamp(1, 1 << 31);
+    final scales = (scalesByRarity[s.rarity.index] * variant.scaleMult * scaleMult * (isDaily ? 2 : 1)).round();
+    final xp = (s.xp * xpMult * (variant != Variant.normal ? 2 : 1)).round();
+    return Catch(
+      species: s,
+      sizeCm: size,
+      value: value,
+      xp: xp,
+      scales: max(1, scales),
+      variant: variant,
+      mutation: mutation,
+      isDaily: isDaily,
+    );
   }
+
+  Catch annotate({required bool isNew, required bool isNewVariant, required bool isRecord}) => Catch(
+        species: species,
+        sizeCm: sizeCm,
+        value: value,
+        xp: xp,
+        scales: scales,
+        variant: variant,
+        mutation: mutation,
+        isDaily: isDaily,
+        isNew: isNew,
+        isNewVariant: isNewVariant,
+        isRecord: isRecord,
+      );
 }
 
 class BestiaryEntry {
-  BestiaryEntry({this.count = 0, this.bestSize = 0});
+  BestiaryEntry({this.count = 0, this.bestSize = 0, Set<String>? variants, Set<String>? mutations})
+      : variants = variants ?? {},
+        mutations = mutations ?? {};
 
   int count;
   double bestSize;
 
-  Map<String, dynamic> toJson() => {'c': count, 'b': bestSize};
-  static BestiaryEntry fromJson(Map<String, dynamic> j) =>
-      BestiaryEntry(count: j['c'] as int, bestSize: (j['b'] as num).toDouble());
+  /// Variantes et mutations déjà attrapées pour cette espèce (enregistrées séparément).
+  final Set<String> variants;
+  final Set<String> mutations;
+
+  Map<String, dynamic> toJson() => {'c': count, 'b': bestSize, 'v': variants.toList(), 'm': mutations.toList()};
+  static BestiaryEntry fromJson(Map<String, dynamic> j) => BestiaryEntry(
+        count: j['c'] as int,
+        bestSize: (j['b'] as num).toDouble(),
+        variants: {...(j['v'] as List<dynamic>? ?? []).cast<String>()},
+        mutations: {...(j['m'] as List<dynamic>? ?? []).cast<String>()},
+      );
+}
+
+/// Récompense d'un coffre ouvert à la surface.
+class ChestReward {
+  const ChestReward(this.tier, this.gold, this.scales);
+  final ChestTier tier;
+  final int gold;
+  final int scales;
 }
 
 /// Toute la progression du joueur, sauvegardée sur le téléphone.
@@ -54,10 +132,56 @@ class Player extends ChangeNotifier {
   int gold = 0;
   int xp = 0;
   int dives = 0;
+  int scales = 0;
   final Map<Upgrade, int> upgrades = {};
   final Map<String, BestiaryEntry> bestiary = {};
 
-  DiveStats get stats => DiveStats.fromLevels(upgrades);
+  /// Cartes possédées (conservées pour toujours) et nombre de choix de cartes déjà faits.
+  final Set<String> cards = {};
+  int cardPicksDone = 0;
+
+  DiveStats get stats => DiveStats.fromLevels(upgrades, cards);
+
+  // --- Cartes ---
+
+  /// Choix de cartes gagnés (paliers de niveau atteints) et pas encore faits.
+  int get pendingCardPicks => cardMilestones.where((m) => level >= m).length - cardPicksDone;
+
+  /// Le tout premier choix propose les 3 cartes de départ.
+  bool get nextPickIsStarter => cardPicksDone == 0;
+
+  /// Prochain palier qui donnera une carte, ou null s'il n'y en a plus.
+  int? get nextCardLevel {
+    for (final m in cardMilestones) {
+      if (m > level) return m;
+    }
+    return null;
+  }
+
+  List<CardDef> drawCardChoice(Random rng) {
+    if (nextPickIsStarter) return allCards.where((c) => c.starter).toList();
+    final fx = stats.cards;
+    return drawCards(rng, cards, fx.fourthChoice ? 4 : 3, noCommons: fx.noCommons);
+  }
+
+  void pickCard(CardDef? card) {
+    if (card != null) {
+      cards.add(card.id);
+    } else {
+      scales += 50; // Plus aucune carte à gagner.
+    }
+    cardPicksDone++;
+    _changed();
+  }
+
+  // --- Poisson du jour ---
+
+  /// Une espèce tirée chaque jour (la même toute la journée), hors légendaires.
+  static Species dailySpecies(DateTime now) {
+    final pool = allSpecies.where((s) => s.rarity != Rarity.legendaire).toList();
+    final seed = now.year * 10000 + now.month * 100 + now.day;
+    return pool[Random(seed).nextInt(pool.length)];
+  }
 
   int levelOf(Upgrade u) => upgrades[u] ?? 0;
 
@@ -103,19 +227,33 @@ class Player extends ChangeNotifier {
     final isNew = entry == null;
     final isRecord = !isNew && c.sizeCm > entry.bestSize;
     final e = bestiary.putIfAbsent(c.species.id, BestiaryEntry.new);
+    final isNewVariant = c.variant != Variant.normal && e.variants.add(c.variant.name);
+    if (c.mutation != Mutation.aucune) e.mutations.add(c.mutation.name);
     e.count++;
     if (c.sizeCm > e.bestSize) e.bestSize = c.sizeCm;
     gold += c.value;
     xp += c.xp;
+    scales += c.scales;
     _changed();
-    return Catch(
-      species: c.species,
-      sizeCm: c.sizeCm,
-      value: c.value,
-      xp: c.xp,
-      isNew: isNew,
-      isRecord: isRecord,
-    );
+    return c.annotate(isNew: isNew, isNewVariant: isNewVariant, isRecord: isRecord);
+  }
+
+  /// Ouvre les coffres ramenés : or et écailles, plus généreux en profondeur.
+  List<ChestReward> openChests(List<(ChestTier, double)> found) {
+    final rewards = [
+      for (final (tier, depth) in found)
+        ChestReward(
+          tier,
+          (tier.gold * (1 + depth / 60)).round(),
+          (tier.scales * (1 + depth / 150) * stats.cards.scaleMult).round(),
+        ),
+    ];
+    for (final r in rewards) {
+      gold += r.gold;
+      scales += r.scales;
+    }
+    if (rewards.isNotEmpty) _changed();
+    return rewards;
   }
 
   void registerDive() {
@@ -151,8 +289,11 @@ class Player extends ChangeNotifier {
     gold = 0;
     xp = 0;
     dives = 0;
+    scales = 0;
     upgrades.clear();
     bestiary.clear();
+    cards.clear();
+    cardPicksDone = 0;
     _changed();
   }
 
@@ -160,6 +301,9 @@ class Player extends ChangeNotifier {
         'gold': gold,
         'xp': xp,
         'dives': dives,
+        'scales': scales,
+        'cards': cards.toList(),
+        'cardPicks': cardPicksDone,
         'upgrades': {for (final e in upgrades.entries) e.key.name: e.value},
         'bestiary': {for (final e in bestiary.entries) e.key: e.value.toJson()},
       };
@@ -168,6 +312,11 @@ class Player extends ChangeNotifier {
     gold = j['gold'] as int? ?? 0;
     xp = j['xp'] as int? ?? 0;
     dives = j['dives'] as int? ?? 0;
+    scales = j['scales'] as int? ?? 0;
+    cards
+      ..clear()
+      ..addAll((j['cards'] as List<dynamic>? ?? []).cast<String>().where((id) => cardById(id) != null));
+    cardPicksDone = j['cardPicks'] as int? ?? 0;
     upgrades.clear();
     (j['upgrades'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
       final u = Upgrade.values.where((u) => u.name == k);

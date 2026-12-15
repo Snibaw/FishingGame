@@ -3,9 +3,11 @@ import 'dart:ui';
 
 import 'package:flame/game.dart';
 import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle, FontWeight, Shadow;
+import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../data/species.dart';
 import '../data/upgrades.dart';
+import '../data/variants.dart';
 import 'fish_painter.dart';
 
 /// Pixels par mètre de profondeur.
@@ -13,18 +15,54 @@ const double ppm = 22;
 
 enum DivePhase { descending, reeling, ascending, done }
 
-/// Résultat d'une plongée : le poisson ferré, ou rien.
+/// Un poisson ferré pendant la plongée.
+class HookedFish {
+  const HookedFish(this.species, this.variant, this.mutation);
+  final Species species;
+  final Variant variant;
+  final Mutation mutation;
+}
+
+/// Un coffre ou une bouteille ramassé pendant la plongée.
+class ChestFound {
+  const ChestFound(this.tier, this.depth);
+  final ChestTier tier;
+  final double depth;
+}
+
+/// Résultat d'une plongée : les poissons ferrés (souvent un seul, parfois aucun) et les coffres.
 class DiveOutcome {
-  const DiveOutcome({this.species, required this.maxDepth});
-  final Species? species;
+  const DiveOutcome({this.catches = const [], this.chests = const [], required this.maxDepth, this.chestsLost = 0});
+  final List<HookedFish> catches;
+
+  /// Coffres gardés (on ne les garde que si on a ferré un poisson).
+  final List<ChestFound> chests;
+
+  /// Coffres perdus faute de poisson.
+  final int chestsLost;
   final double maxDepth;
 }
 
+class Chest {
+  Chest(this.tier, this.x, this.y);
+  final ChestTier tier;
+  double x, y;
+  bool taken = false;
+  double bob = 0;
+}
+
 class SwimmingFish {
-  SwimmingFish(this.s, this.x, this.y, this.dir, this.speed, this.len);
+  SwimmingFish(this.s, this.x, this.y, this.dir, this.speed, this.len,
+      {this.variant = Variant.normal, this.mutation = Mutation.aucune});
 
   final Species s;
+  final Variant variant;
+  final Mutation mutation;
   double x, y, dir, speed, len;
+
+  /// Assez précieux pour briller dans le noir et apparaître au sonar.
+  bool get precious => s.rarity.index >= Rarity.rare.index || variant != Variant.normal || mutation != Mutation.aucune;
+  Color get sparkleColor => variant != Variant.normal ? variant.color : s.rarity.color;
   double wobble = 0;
   double turnTimer = 1;
   double fleeTimer = 0;
@@ -60,9 +98,15 @@ class DiveGame extends FlameGame {
   double clock = 0;
 
   final List<SwimmingFish> fishes = [];
+  final List<Chest> chests = [];
   double nextSpawnY = 0;
   SwimmingFish? hooked;
-  bool caught = false;
+
+  /// Poissons déjà ferrés pendant cette plongée (plusieurs avec les cartes de crochets).
+  final List<SwimmingFish> caughtFish = [];
+  bool get caught => caughtFish.isNotEmpty;
+  bool secondChanceUsed = false;
+  double dashTimer = 0, lastTap = -1, flash = 0;
 
   String? banner;
   double bannerTime = 0;
@@ -78,6 +122,12 @@ class DiveGame extends FlameGame {
   void pointerDown(Offset p) {
     finger = true;
     targetX = p.dx;
+    // Carte « Coup de plomb » : double tap = plongée éclair.
+    if (stats.cards.dash && phase == DivePhase.descending && clock - lastTap < 0.3 && dashTimer <= 0) {
+      dashTimer = 0.4;
+      HapticFeedback.lightImpact();
+    }
+    lastTap = clock;
   }
 
   void pointerMove(Offset p) => targetX = p.dx;
@@ -115,15 +165,25 @@ class DiveGame extends FlameGame {
         endDelay -= dt;
         if (endDelay <= 0 && !_ended) {
           _ended = true;
-          onEnd(DiveOutcome(species: caught ? hooked?.s : null, maxDepth: maxDepthPx / ppm));
+          final taken = chests.where((c) => c.taken).map((c) => ChestFound(c.tier, c.y / ppm)).toList();
+          final keep = caught || stats.cards.keepChestsWithoutFish;
+          onEnd(DiveOutcome(
+            catches: [for (final f in caughtFish) HookedFish(f.s, f.variant, f.mutation)],
+            chests: keep ? taken : const [],
+            chestsLost: keep ? 0 : taken.length,
+            maxDepth: maxDepthPx / ppm,
+          ));
         }
     }
 
+    if (flash > 0) flash -= dt;
     for (final f in fishes) {
-      if (identical(f, hooked) && phase != DivePhase.descending) continue;
+      if (identical(f, hooked) || caughtFish.contains(f)) continue;
       _updateFish(f, dt);
     }
-    fishes.removeWhere((f) => f.y < camY - 300 && !identical(f, hooked));
+    _updateCarried(dt);
+    fishes.removeWhere((f) => f.y < camY - 300 && !identical(f, hooked) && !caughtFish.contains(f));
+    chests.removeWhere((c) => !c.taken && c.y < camY - 300);
 
     // La caméra garde l'hameçon au tiers haut de l'écran.
     camY = hookY - size.y * 0.36;
@@ -140,7 +200,8 @@ class DiveGame extends FlameGame {
 
     if (bumpTimer > 0) bumpTimer -= dt;
     if (bumpFlash > 0) bumpFlash -= dt;
-    final speed = stats.descentSpeed * ppm * (bumpTimer > 0 ? 0.3 : 1);
+    if (dashTimer > 0) dashTimer -= dt;
+    final speed = stats.descentSpeed * ppm * (bumpTimer > 0 ? 0.3 : 1) * (dashTimer > 0 ? 5 : 1);
     hookY += speed * dt;
     maxDepthPx = max(maxDepthPx, hookY);
 
@@ -154,9 +215,25 @@ class DiveGame extends FlameGame {
       nextSpawnY += ppm * (1.4 + rng.nextDouble() * 1.8);
     }
 
+    // Coffres : on les ramasse en passant dessus (l'aimant les attire).
+    for (final c in chests) {
+      if (c.taken) continue;
+      final d = (Offset(c.x, c.y) - Offset(hookX, hookY)).distance;
+      if (stats.cards.magnet && d < 150) {
+        c.x += (hookX - c.x) * min(1.0, dt * 3);
+        c.y += (hookY - c.y) * min(1.0, dt * 3);
+      }
+      if (d < 30) {
+        c.taken = true;
+        HapticFeedback.selectionClick();
+        _showBanner('${c.tier.label} !${caught || stats.cards.keepChestsWithoutFish ? '' : ' Ferre un poisson pour le garder'}');
+      }
+    }
+
     for (final f in fishes) {
-      if ((f.y - hookY).abs() > 120) continue;
-      if ((f.mouth - Offset(hookX, hookY)).distance < stats.mouthRadius) {
+      if ((f.y - hookY).abs() > 120 || caughtFish.contains(f)) continue;
+      final mouthHit = (f.mouth - Offset(hookX, hookY)).distance < stats.mouthRadius;
+      if (mouthHit || (stats.cards.anyPartHooks && f.bodyContains(hookX, hookY))) {
         _startReel(f);
         return;
       }
@@ -184,11 +261,50 @@ class DiveGame extends FlameGame {
         break;
       }
     }
-    final len = s.length * (0.85 + rng.nextDouble() * 0.3);
+    final variant = Variant.roll(rng, stats.cards.variantLuck);
+    final mutation = Mutation.roll(rng, stats.cards.mutationLuck);
+    final len = (s.length * (0.85 + rng.nextDouble() * 0.3) * mutation.sizeMult).clamp(26.0, size.x * 0.7);
     final dir = rng.nextBool() ? 1.0 : -1.0;
     final speed = s.speed * (0.8 + rng.nextDouble() * 0.4);
-    fishes.add(SwimmingFish(s, len + rng.nextDouble() * (size.x - 2 * len), y, dir, speed, len)
+    fishes.add(SwimmingFish(s, len / 2 + rng.nextDouble() * max(1.0, size.x - len), y, dir, speed, len,
+        variant: variant, mutation: mutation)
       ..wobble = rng.nextDouble() * 6);
+    // Une rareté s'annonce par un éclat de lumière avant d'être visible.
+    if (variant.announced || s.rarity == Rarity.legendaire) {
+      flash = 0.6;
+      _showBanner('Quelque chose brille plus bas…');
+      HapticFeedback.mediumImpact();
+    }
+
+    // Coffres et bouteilles, plus gros en profondeur.
+    if (rng.nextDouble() < 0.035 * stats.cards.chestChance) {
+      final better = stats.cards.betterChests ? 1.6 : 1.0;
+      var tier = ChestTier.bouteille;
+      if (depth >= ChestTier.grosCoffre.minDepth && rng.nextDouble() < 0.25 * better) {
+        tier = ChestTier.grosCoffre;
+      } else if (depth >= ChestTier.coffre.minDepth && rng.nextDouble() < 0.5 * better) {
+        tier = ChestTier.coffre;
+      }
+      chests.add(Chest(tier, 30 + rng.nextDouble() * (size.x - 60), y + ppm * 0.7));
+    }
+  }
+
+  /// Les poissons ferrés et les coffres suivent l'hameçon.
+  void _updateCarried(double dt) {
+    for (var i = 0; i < caughtFish.length; i++) {
+      final f = caughtFish[i];
+      f.wobble += dt * 10;
+      f.x += (hookX + (i.isEven ? -1 : 1) * 10 - f.x) * min(1.0, dt * 8);
+      f.y += (hookY + 16 + f.h * 0.6 + i * 28 - f.y) * min(1.0, dt * 8);
+    }
+    var j = 0;
+    for (final c in chests) {
+      c.bob += dt * 3;
+      if (!c.taken) continue;
+      c.x += (hookX + 22 - c.x) * min(1.0, dt * 8);
+      c.y += (hookY - 18 - j * 22 - c.y) * min(1.0, dt * 8);
+      j++;
+    }
   }
 
   void _updateFish(SwimmingFish f, double dt) {
@@ -263,27 +379,37 @@ class DiveGame extends FlameGame {
     final inside = reelFish >= reelZone && reelFish <= reelZone + stats.reelZone;
     reelProgress += dt * (inside ? 0.34 : -0.2 * sqrt(reelDifficulty));
     if (reelProgress >= 1) {
-      caught = true;
-      _showBanner('Ferré : ${f.s.name} !');
-      phase = DivePhase.ascending;
+      caughtFish.add(f);
+      hooked = null;
+      HapticFeedback.heavyImpact();
+      final left = stats.cards.hooks - caughtFish.length;
+      if (left > 0 && timeLeft > 1) {
+        _showBanner('Ferré ! Encore $left crochet${left > 1 ? 's' : ''}');
+        phase = DivePhase.descending;
+        bumpTimer = 0.6;
+      } else {
+        _showBanner('Ferré : ${f.s.name} !');
+        phase = DivePhase.ascending;
+      }
     } else if (reelProgress <= 0) {
       hooked = null;
       f.fleeTimer = 2;
       f.dir = -f.dir;
-      _showBanner('Il s\'est échappé…');
-      phase = DivePhase.ascending;
+      if (stats.cards.secondChance && !secondChanceUsed && timeLeft > 1) {
+        secondChanceUsed = true;
+        _showBanner('Échappé… Seconde chance !');
+        phase = DivePhase.descending;
+        bumpTimer = 0.6;
+      } else {
+        _showBanner('Il s\'est échappé…');
+        phase = DivePhase.ascending;
+      }
     }
   }
 
   void _updateAscent(double dt) {
     final speed = max(hookY / 1.3, ppm * 30);
     hookY = max(0, hookY - speed * dt);
-    final f = hooked;
-    if (caught && f != null) {
-      f.wobble += dt * 10;
-      f.x = hookX;
-      f.y = hookY + f.len * 0.4;
-    }
     if (hookY <= 0) {
       phase = DivePhase.done;
       endDelay = 0.35;
@@ -370,9 +496,21 @@ class DiveGame extends FlameGame {
       _text(canvas, '${m * 25} m', Offset(22, y - 7), size: 11, color: const Color(0x88FFFFFF));
     }
 
+    for (final c in chests) {
+      if (c.y < camY - 60 || c.y > camY + h + 60) continue;
+      _drawChest(canvas, c);
+    }
+
     for (final f in fishes) {
       if (f.y < camY - 100 || f.y > camY + h + 100) continue;
-      drawFish(canvas, f.s, Offset(f.x, f.y), length: f.len, dir: f.dir, wobble: f.wobble);
+      final carried = caughtFish.contains(f);
+      drawFish(canvas, f.s, Offset(f.x, f.y),
+          length: carried ? min(f.len, 70.0) : f.len,
+          dir: carried ? 1 : f.dir,
+          wobble: f.wobble,
+          variant: f.variant,
+          mutation: f.mutation,
+          showMouth: !carried);
     }
 
     // Ligne et hameçon.
@@ -430,15 +568,85 @@ class DiveGame extends FlameGame {
           }
           canvas.drawCircle(Offset(f.x + f.dir * f.len * 0.3, f.y - f.h * 0.1), 2, Paint()..color = const Color(0xFFFFFFFF));
         }
-        if (f.s.rarity.index >= Rarity.rare.index) {
-          _drawSparkle(canvas, Offset(f.x, f.y), f.s.rarity.color, dark);
+        if (f.precious || f.mutation == Mutation.lumineux) {
+          _drawSparkle(canvas, Offset(f.x, f.y), f.sparkleColor, dark);
         }
+      }
+      for (final c in chests) {
+        if (c.taken || c.y < camY - 50 || c.y > camY + h + 50) continue;
+        _drawSparkle(canvas, Offset(c.x, c.y), c.tier.color, dark * 0.8);
       }
       canvas.restore();
     }
 
+    if (stats.cards.sonar && phase == DivePhase.descending) _drawSonar(canvas, w, h);
+
+    if (flash > 0) {
+      canvas.drawRect(
+        screen,
+        Paint()
+          ..shader = Gradient.linear(Offset(0, h * 0.5), Offset(0, h), [
+            const Color(0x00FFF6C8),
+            Color.fromRGBO(255, 246, 200, flash * 0.7),
+          ]),
+      );
+    }
+
     _drawHud(canvas, w, h);
     if (phase == DivePhase.reeling) _drawReel(canvas, w, h);
+  }
+
+  void _drawChest(Canvas canvas, Chest c) {
+    final p = Offset(c.x, c.y + (c.taken ? 0 : sin(c.bob) * 3));
+    if (c.tier == ChestTier.bouteille) {
+      canvas.save();
+      canvas.translate(p.dx, p.dy);
+      canvas.rotate(0.5 + sin(c.bob * 0.7) * 0.2);
+      final glass = Paint()..color = const Color(0xCC9CE6C9);
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 12, height: 26), const Radius.circular(5)), glass);
+      canvas.drawRect(Rect.fromCenter(center: const Offset(0, -15), width: 6, height: 7), glass);
+      canvas.drawRect(Rect.fromCenter(center: const Offset(0, -19), width: 7, height: 4), Paint()..color = const Color(0xFF8D5A3B));
+      canvas.drawRect(Rect.fromCenter(center: const Offset(0, 2), width: 6, height: 12), Paint()..color = const Color(0xFFF3E7C9));
+      canvas.restore();
+      return;
+    }
+    final big = c.tier == ChestTier.grosCoffre;
+    final wd = big ? 40.0 : 30.0, ht = big ? 28.0 : 21.0;
+    final box = Rect.fromCenter(center: p, width: wd, height: ht);
+    canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(4)), Paint()..color = const Color(0xFF7A4A26));
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(box.left, box.top, wd, ht * 0.38), const Radius.circular(4)),
+      Paint()..color = const Color(0xFF9C6234),
+    );
+    final metal = Paint()..color = big ? const Color(0xFFFFD54F) : const Color(0xFFB0BEC5);
+    canvas.drawRect(Rect.fromLTWH(box.left + wd * 0.18, box.top, 3, ht), metal);
+    canvas.drawRect(Rect.fromLTWH(box.right - wd * 0.18 - 3, box.top, 3, ht), metal);
+    canvas.drawRect(Rect.fromCenter(center: Offset(p.dx, box.top + ht * 0.42), width: 7, height: 8), metal);
+  }
+
+  /// Carte « Sonar » : des flèches vers les poissons précieux proches.
+  void _drawSonar(Canvas canvas, double w, double h) {
+    final hook = Offset(hookX, hookY - camY);
+    for (final f in fishes) {
+      if (!f.precious || caughtFish.contains(f)) continue;
+      final p = Offset(f.x, f.y - camY);
+      final d = (p - hook).distance;
+      if (d < stats.lightRadius * 0.8 || d > 900) continue;
+      final dirV = (p - hook) / d;
+      final r = min(d - 20, stats.lightRadius + 30);
+      final tip = hook + dirV * r;
+      final a = (1 - d / 900).clamp(0.25, 1.0);
+      final paint = Paint()..color = f.sparkleColor.withValues(alpha: a);
+      final side = Offset(-dirV.dy, dirV.dx);
+      canvas.drawPath(
+        Path()
+          ..moveTo(tip.dx, tip.dy)
+          ..lineTo((tip - dirV * 14 + side * 7).dx, (tip - dirV * 14 + side * 7).dy)
+          ..lineTo((tip - dirV * 14 - side * 7).dx, (tip - dirV * 14 - side * 7).dy)
+          ..close(),
+        paint,
+      );
+    }
   }
 
   void _drawSparkle(Canvas canvas, Offset p, Color color, double dark) {
@@ -505,6 +713,9 @@ class DiveGame extends FlameGame {
       Paint()..color = Color.lerp(const Color(0xFFFF6B6B), const Color(0xFF8BE9FD), ratio)!,
     );
     _text(canvas, 'Air', Offset(16, 30), size: 12, color: const Color(0xCCFFFFFF));
+    if (stats.cards.hooks > 1) {
+      _text(canvas, 'Crochets ${caughtFish.length}/${stats.cards.hooks}', Offset(16, 68), size: 12, color: const Color(0xCCFFFFFF));
+    }
 
     if (bannerTime > 0 && banner != null) {
       final a = min(1.0, bannerTime * 2);
@@ -517,8 +728,12 @@ class DiveGame extends FlameGame {
     final panel = Rect.fromLTWH(16, h - 190, w - 32, 150);
     canvas.drawRRect(RRect.fromRectAndRadius(panel, const Radius.circular(18)), Paint()..color = const Color(0xCC08182A));
     final f = hooked!;
-    _text(canvas, '${f.s.name} · ${f.s.rarity.label}', Offset(panel.center.dx, panel.top + 14),
-        size: 15, bold: true, center: true, color: f.s.rarity.color);
+    final extra = [
+      if (f.variant != Variant.normal) f.variant.label,
+      if (f.mutation != Mutation.aucune) f.mutation.label,
+    ].join(' · ');
+    _text(canvas, '${f.s.name} · ${f.s.rarity.label}${extra.isEmpty ? '' : ' · $extra'}', Offset(panel.center.dx, panel.top + 14),
+        size: 15, bold: true, center: true, color: f.variant != Variant.normal ? f.variant.color : f.s.rarity.color);
 
     final bar = Rect.fromLTWH(panel.left + 18, panel.top + 52, panel.width - 36, 34);
     canvas.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(10)), Paint()..color = const Color(0xFF16324F));
@@ -529,7 +744,7 @@ class DiveGame extends FlameGame {
       Paint()..color = inside ? const Color(0xCC7CFC9A) : const Color(0x997CB8FC),
     );
     drawFish(canvas, f.s, Offset(bar.left + bar.width * reelFish, bar.center.dy),
-        length: 30, dir: 1, wobble: clock * 12, showMouth: false);
+        length: 30, dir: 1, wobble: clock * 12, showMouth: false, variant: f.variant);
 
     final prog = Rect.fromLTWH(bar.left, bar.bottom + 14, bar.width, 10);
     canvas.drawRRect(RRect.fromRectAndRadius(prog, const Radius.circular(5)), Paint()..color = const Color(0xFF16324F));

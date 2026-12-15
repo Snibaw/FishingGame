@@ -1,7 +1,9 @@
 import 'dart:math';
 
+import 'package:fishing_evolved/data/cards.dart';
 import 'package:fishing_evolved/data/species.dart';
 import 'package:fishing_evolved/data/upgrades.dart';
+import 'package:fishing_evolved/data/variants.dart';
 import 'package:fishing_evolved/state/player.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -38,5 +40,60 @@ void main() {
     expect(p.level, 1);
     p.xp = 1000;
     expect(p.level, greaterThan(5));
+  });
+
+  test('les variantes restent rares, et la chance les rend plus fréquentes', () {
+    int count(double luck) {
+      final rng = Random(3);
+      var n = 0;
+      for (var i = 0; i < 20000; i++) {
+        if (Variant.roll(rng, luck) != Variant.normal) n++;
+      }
+      return n;
+    }
+
+    final base = count(1);
+    expect(base, lessThan(20000 * 0.1));
+    expect(count(3), greaterThan(base * 2));
+  });
+
+  test('une variante dorée vaut plus qu\'un poisson normal', () {
+    final s = allSpecies.first;
+    final normal = Catch.roll(s, Random(5), 1);
+    final dore = Catch.roll(s, Random(5), 1, variant: Variant.dore);
+    expect(dore.value, greaterThan(normal.value));
+    expect(dore.scales, greaterThan(normal.scales));
+  });
+
+  test('les identifiants de cartes sont uniques et il y a 3 cartes de départ', () {
+    expect(allCards.map((c) => c.id).toSet().length, allCards.length);
+    expect(allCards.where((c) => c.starter).length, 3);
+  });
+
+  test('un tirage de cartes ne propose ni doublon ni carte possédée', () {
+    final rng = Random(7);
+    final owned = {'sonar', 'relance'};
+    for (var i = 0; i < 200; i++) {
+      final draw = drawCards(rng, owned, 4);
+      expect(draw.map((c) => c.id).toSet().length, draw.length);
+      expect(draw.any((c) => owned.contains(c.id) || c.starter), isFalse);
+    }
+    final golden = drawCards(rng, {}, 3, noCommons: true);
+    expect(golden.any((c) => c.rarity == CardRarity.commune), isFalse);
+  });
+
+  test('le premier choix de carte arrive au niveau 3 et propose les cartes de départ', () {
+    final p = Player();
+    expect(p.pendingCardPicks, 0);
+    while (p.level < cardMilestones.first) {
+      p.xp += 5;
+    }
+    expect(p.pendingCardPicks, 1);
+    expect(p.drawCardChoice(Random(1)).every((c) => c.starter), isTrue);
+  });
+
+  test('les cartes de crochets s\'additionnent', () {
+    expect(CardEffects({}).hooks, 1);
+    expect(CardEffects({'double_crochet', 'crochet_sup'}).hooks, 3);
   });
 }

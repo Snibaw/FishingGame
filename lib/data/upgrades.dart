@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'cards.dart';
+
 /// Améliorations de la canne, achetées en or. Équilibrage centralisé ici.
 enum Upgrade {
   poumons('Poumons', 'Temps sous l\'eau', 30, maxLevel: 25),
@@ -51,20 +53,27 @@ class DiveStats {
     required this.reelZone,
     required this.mouthRadius,
     required this.sellMultiplier,
+    required this.cards,
   });
 
-  factory DiveStats.fromLevels(Map<Upgrade, int> levels) {
+  /// Les cartes possédées ([cards]) s'ajoutent aux améliorations de la canne.
+  factory DiveStats.fromLevels(Map<Upgrade, int> levels, [Set<String> cards = const {}]) {
     int l(Upgrade u) => levels[u] ?? 0;
+    final c = CardEffects(cards);
     return DiveStats(
-      diveTime: 14.0 + 2.5 * l(Upgrade.poumons),
-      descentSpeed: 4.5 + 0.55 * l(Upgrade.plomb),
+      diveTime: 14.0 + 2.5 * l(Upgrade.poumons) + c.extraDiveTime,
+      descentSpeed: (4.5 + 0.55 * l(Upgrade.plomb)) * c.descentMult,
       follow: 5.0 + 1.2 * l(Upgrade.moulinet),
-      lightRadius: 120.0 + 18 * l(Upgrade.lanterne),
-      reelZone: 0.24 + 0.022 * l(Upgrade.ferrage),
+      lightRadius: (120.0 + 18 * l(Upgrade.lanterne)) * c.lightMult,
+      reelZone: min(0.8, 0.24 + 0.022 * l(Upgrade.ferrage) + c.reelZoneBonus),
       mouthRadius: 12.0 + 2.5 * l(Upgrade.hamecon),
-      sellMultiplier: 1.0 + 0.12 * l(Upgrade.criee),
+      sellMultiplier: (1.0 + 0.12 * l(Upgrade.criee)) * c.sellMult,
+      cards: c,
     );
   }
+
+  /// Effets des cartes possédées (crochets, chances de variante, sonar…).
+  final CardEffects cards;
 
   /// Secondes avant la fin de la plongée.
   final double diveTime;
