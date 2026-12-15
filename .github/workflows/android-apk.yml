@@ -39,7 +39,15 @@ jobs:
             echo "::error::Secrets KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS manquants."
             exit 1
           fi
-          echo "$KEYSTORE_BASE64" | base64 -d > android/release.jks
+          # Tolère un base64 collé depuis Windows : retours chariot, espaces, sauts de ligne
+          # et en-têtes « -----BEGIN/END----- » ajoutés par certutil -encode.
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '\r' | grep -v -- '-----' | tr -d ' \n\t' | base64 -d > android/release.jks
+          if ! keytool -list -keystore android/release.jks -storepass "$KEYSTORE_PASSWORD" > /dev/null 2>&1; then
+            echo "::error::La clé décodée est illisible ou le mot de passe KEYSTORE_PASSWORD est faux."
+            exit 1
+          fi
+          keytool -list -keystore android/release.jks -storepass "$KEYSTORE_PASSWORD" | grep -E "^$KEY_ALIAS," > /dev/null \
+            || { echo "::error::L'alias KEY_ALIAS n'existe pas dans la clé."; keytool -list -keystore android/release.jks -storepass "$KEYSTORE_PASSWORD"; exit 1; }
           {
             echo "storeFile=release.jks"
             echo "storePassword=$KEYSTORE_PASSWORD"
