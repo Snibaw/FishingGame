@@ -9,6 +9,7 @@ import '../data/upgrades.dart';
 import '../data/variants.dart';
 import '../game/fish_painter.dart';
 import '../state/player.dart';
+import 'theme.dart';
 
 /// Un poisson dessiné, pour les menus.
 class FishIcon extends StatelessWidget {
@@ -57,7 +58,7 @@ class _FishPainter extends CustomPainter {
       old.s != s || old.silhouette != silhouette || old.variant != variant || old.mutation != mutation;
 }
 
-const _sheetColor = Color(0xFF0D2740);
+const _sheetColor = Color(0xFF2A1A0E);
 
 class _Tag extends StatelessWidget {
   const _Tag(this.text, this.color);
@@ -77,7 +78,7 @@ class _Tag extends StatelessWidget {
 }
 
 Future<void> showUpgradesSheet(BuildContext context, Player player) {
-  return showModalBottomSheet(
+  return showWoodSheet(
     context: context,
     backgroundColor: _sheetColor,
     isScrollControlled: true,
@@ -127,7 +128,7 @@ class _UpgradeTile extends StatelessWidget {
     final maxed = lvl >= upgrade.maxLevel;
     final cost = upgrade.costAt(lvl);
     return Card(
-      color: const Color(0xFF14385A),
+      color: const Color(0xB32A1A0E),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Row(
@@ -165,7 +166,7 @@ class _UpgradeTile extends StatelessWidget {
 }
 
 Future<void> showBestiarySheet(BuildContext context, Player player) {
-  return showModalBottomSheet(
+  return showWoodSheet(
     context: context,
     backgroundColor: _sheetColor,
     isScrollControlled: true,
@@ -268,7 +269,7 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF14385A),
+                    color: const Color(0xB32A1A0E),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: fresh ? const Color(0xFFFFD166) : (known ? s.rarity.color.withValues(alpha: 0.7) : Colors.white12),
@@ -397,7 +398,7 @@ class CardTile extends StatelessWidget {
         margin: const EdgeInsets.symmetric(vertical: 5),
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: [c.withValues(alpha: owned ? 0.28 : 0.08), const Color(0xFF0D2740)],
+            colors: [c.withValues(alpha: owned ? 0.28 : 0.08), const Color(0xFF2A1A0E)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -432,7 +433,7 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
       return oa != ob ? oa - ob : b.rarity.index - a.rarity.index;
     });
   final next = player.nextCardLevel;
-  return showModalBottomSheet(
+  return showWoodSheet(
     context: context,
     backgroundColor: _sheetColor,
     isScrollControlled: true,

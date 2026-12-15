@@ -14,6 +14,7 @@ import '../state/player.dart';
 import 'dive_screen.dart';
 import 'fx.dart';
 import 'sheets.dart';
+import 'theme.dart';
 
 const String buildNumber = String.fromEnvironment('BUILD', defaultValue: 'dev');
 
@@ -136,17 +137,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       if (started)
                         Row(
                           children: [
-                            _Pill(icon: Icons.monetization_on_rounded, text: '${player.gold}', color: const Color(0xFFFFD166)),
+                            _Pill(icon: 'coin', text: '${player.gold}'),
                             if (player.scales > 0) ...[
                               const SizedBox(width: 8),
-                              _Pill(icon: Icons.hexagon_rounded, text: '${player.scales}', color: const Color(0xFF9CE6C9)),
+                              _Pill(icon: 'scale', text: '${player.scales}'),
                             ],
                             const SizedBox(width: 8),
                             Expanded(
                               child: _Pill(
-                                icon: Icons.star_rounded,
-                                text: 'Niv. ${player.level}',
-                                color: const Color(0xFF8BE9FD),
+                                icon: 'star',
+                                text: '${player.level}',
                                 progress: cur / need,
                               ),
                             ),
@@ -167,14 +167,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       else if (_lastMessage != null)
                         _Glass(
                           child: Text(_lastMessage!,
-                              textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 15)),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: Sea.ink, fontSize: 15, fontWeight: FontWeight.w600)),
                         ),
                       const SizedBox(height: 14),
                       if (player.pendingCardPicks > 0)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 14),
                           child: _RoundAction(
-                            icon: Icons.style_rounded,
                             label: player.nextPickIsStarter ? 'Carte offerte !' : 'Choisir une carte (${player.pendingCardPicks})',
                             color: const Color(0xFFBA68C8),
                             onTap: () => _open(Feature.cartes, _pickPendingCards),
@@ -187,7 +187,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           Expanded(
                             child: player.unlocked(Feature.canne)
                                 ? _FeatureButton(
-                                    icon: Icons.phishing_rounded,
+                                    icon: 'rod',
                                     label: 'Canne',
                                     highlight: player.isNew(Feature.canne),
                                     badge: player.newUpgrades.isNotEmpty,
@@ -206,7 +206,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               children: [
                                 if (player.unlocked(Feature.bestiaire))
                                   _FeatureButton(
-                                    icon: Icons.menu_book_rounded,
+                                    icon: 'book',
                                     label: 'Bestiaire',
                                     highlight: player.isNew(Feature.bestiaire),
                                     badge: player.unclaimedSpecies > 0,
@@ -217,7 +217,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   const SizedBox(height: 10),
                                 if (player.unlocked(Feature.cartes))
                                   _FeatureButton(
-                                    icon: Icons.style_rounded,
+                                    icon: 'card',
                                     label: 'Cartes',
                                     highlight: player.isNew(Feature.cartes) && player.pendingCardPicks == 0,
                                     pulse: _waves,
@@ -251,9 +251,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   /// Réglages : son et vibrations.
   Future<void> _settings() async {
-    await showModalBottomSheet(
+    await showWoodSheet(
       context: context,
-      backgroundColor: const Color(0xFF0D2740),
+      backgroundColor: const Color(0xFF2A1A0E),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) => SafeArea(
           child: Padding(
@@ -282,9 +282,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   /// Menu de test (touche le numéro de build en bas de l'écran).
   Future<void> _debugMenu() async {
-    await showModalBottomSheet(
+    await showWoodSheet(
       context: context,
-      backgroundColor: const Color(0xFF0D2740),
+      backgroundColor: const Color(0xFF2A1A0E),
       builder: (ctx) => ListenableBuilder(
         listenable: player,
         builder: (ctx, _) => SafeArea(
@@ -365,7 +365,6 @@ class _DailyFish extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _Glass(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Row(
         children: [
           FishIcon(species: species, size: 52, silhouette: !known),
@@ -374,12 +373,12 @@ class _DailyFish extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Poisson du jour', style: TextStyle(color: Color(0xFFFFB37A), fontWeight: FontWeight.bold)),
+                const Text('Poisson du jour', style: TextStyle(color: Color(0xFFB4532A), fontWeight: FontWeight.w900)),
                 Text(
                   known
                       ? '${species.name} : valeur ×3 jusqu\'à minuit'
                       : 'Espèce inconnue, ${species.minDepth.round()}–${species.maxDepth.round()} m',
-                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  style: const TextStyle(color: Sea.ink, fontSize: 13, fontWeight: FontWeight.w600),
                 ),
               ],
             ),
@@ -390,26 +389,14 @@ class _DailyFish extends StatelessWidget {
   }
 }
 
-/// Panneau translucide aux coins arrondis.
+/// Message sur parchemin.
 class _Glass extends StatelessWidget {
-  const _Glass({required this.child, this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 10)});
+  const _Glass({required this.child});
 
   final Widget child;
-  final EdgeInsets padding;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: padding,
-      decoration: BoxDecoration(
-        color: const Color(0x66072238),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0x22FFFFFF)),
-      ),
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) => SizedBox(width: double.infinity, child: Parchment(child: child));
 }
 
 /// Bulle d'explication quand un nouvel élément apparaît.
@@ -421,26 +408,25 @@ class _TipBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-      decoration: BoxDecoration(
-        color: const Color(0xF2FFF6E8),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 16, offset: Offset(0, 6))],
-      ),
+      child: Parchment(
+      padding: const EdgeInsets.fromLTRB(22, 16, 14, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('Nouveau : ${feature.title}',
-              style: const TextStyle(color: Color(0xFFE76F51), fontWeight: FontWeight.w800, fontSize: 16)),
+              style: const TextStyle(color: Color(0xFFB4532A), fontWeight: FontWeight.w800, fontSize: 16)),
           const SizedBox(height: 4),
-          Text(feature.tip, style: const TextStyle(color: Color(0xFF264653), fontSize: 14)),
+          Text(feature.tip, style: const TextStyle(color: Sea.ink, fontSize: 14)),
           Align(
             alignment: Alignment.centerRight,
-            child: TextButton(onPressed: onOk, child: const Text('Compris', style: TextStyle(color: Color(0xFFE76F51)))),
+            child: TextButton(
+                onPressed: onOk,
+                child: const Text('Compris', style: TextStyle(color: Color(0xFFB4532A), fontWeight: FontWeight.w800))),
           ),
         ],
+      ),
       ),
     );
   }
@@ -463,40 +449,26 @@ class _CastButton extends StatelessWidget {
           animation: pulse,
           builder: (_, child) {
             final p = (sin(pulse.value * 2 * pi * 3) + 1) / 2;
-            return Container(
-              width: 128,
-              height: 128,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white.withValues(alpha: 0.15 + 0.25 * p), width: 3 + 3 * p),
+            return Transform.scale(
+              scale: 1 + 0.03 * p,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [BoxShadow(color: Sea.gold.withValues(alpha: 0.25 + 0.3 * p), blurRadius: 14 + 12 * p)],
+                ),
+                child: child,
               ),
-              child: child,
             );
           },
-          child: GestureDetector(
-            onTap: onTap,
-            child: Container(
-              width: 108,
-              height: 108,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFFFFB37A), Color(0xFFE76F51)],
-                ),
-                boxShadow: [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 8))],
-              ),
-              child: const Icon(Icons.phishing_rounded, color: Colors.white, size: 52),
-            ),
-          ),
+          child: RopeButton(label: 'Lancer', icon: 'rod', onTap: onTap, height: 74, fontSize: 24),
         ),
-        const SizedBox(height: 6),
-        Text(firstTime ? 'Touche pour lancer la ligne' : 'Lancer',
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16, shadows: [
-              Shadow(color: Colors.black54, blurRadius: 6),
-            ])),
+        if (firstTime) ...[
+          const SizedBox(height: 6),
+          const Text('Touche pour lancer la ligne',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14, shadows: [
+                Shadow(color: Colors.black54, blurRadius: 6),
+              ])),
+        ],
       ],
     );
   }
@@ -513,7 +485,7 @@ class _FeatureButton extends StatelessWidget {
     this.badge = false,
   });
 
-  final IconData icon;
+  final String icon;
   final String label;
   final VoidCallback onTap;
   final Animation<double> pulse;
@@ -538,10 +510,10 @@ class _FeatureButton extends StatelessWidget {
                 height: 60,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: const Color(0xCC0B3C5D),
+                  gradient: const RadialGradient(colors: [Color(0xFFF6E7C8), Color(0xFFD9BC8C)]),
                   border: Border.all(
-                    color: highlight ? Color.lerp(const Color(0xFFFFD166), Colors.white, p)! : const Color(0x33FFFFFF),
-                    width: highlight ? 3 : 1.5,
+                    color: highlight ? Color.lerp(Sea.gold, Colors.white, p)! : const Color(0xFF7A4E2A),
+                    width: highlight ? 3.5 : 3,
                   ),
                   boxShadow: [
                     BoxShadow(
@@ -553,7 +525,7 @@ class _FeatureButton extends StatelessWidget {
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    Center(child: Icon(icon, color: Colors.white, size: 28)),
+                    Center(child: GameIcon(icon, size: 40)),
                     if (badge)
                       Positioned(
                         right: -2,
@@ -564,7 +536,7 @@ class _FeatureButton extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: const Color(0xFFFFD166),
                             shape: BoxShape.circle,
-                            border: Border.all(color: const Color(0xFF0B3C5D), width: 2),
+                            border: Border.all(color: const Color(0xFF7A4E2A), width: 2),
                           ),
                         ),
                       ),
@@ -574,7 +546,10 @@ class _FeatureButton extends StatelessWidget {
             },
           ),
           const SizedBox(height: 4),
-          Text(label, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+          Text(label,
+              style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700, shadows: [
+                Shadow(color: Colors.black87, blurRadius: 4),
+              ])),
         ],
       ),
     );
@@ -583,9 +558,8 @@ class _FeatureButton extends StatelessWidget {
 
 /// Bouton large pour une action importante (choisir une carte).
 class _RoundAction extends StatelessWidget {
-  const _RoundAction({required this.icon, required this.label, required this.color, required this.onTap, required this.pulse});
+  const _RoundAction({required this.label, required this.color, required this.onTap, required this.pulse});
 
-  final IconData icon;
   final String label;
   final Color color;
   final VoidCallback onTap;
@@ -595,56 +569,39 @@ class _RoundAction extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: pulse,
-      builder: (_, _) {
+      builder: (_, child) {
         final p = (sin(pulse.value * 2 * pi * 4) + 1) / 2;
-        return GestureDetector(
-          onTap: onTap,
-          child: Container(
-            height: 52,
-            padding: const EdgeInsets.symmetric(horizontal: 22),
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(26),
-              boxShadow: [BoxShadow(color: color.withValues(alpha: 0.4 + 0.3 * p), blurRadius: 12 + 10 * p)],
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, color: Colors.white),
-                const SizedBox(width: 8),
-                Text(label, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
-              ],
-            ),
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [BoxShadow(color: color.withValues(alpha: 0.35 + 0.35 * p), blurRadius: 12 + 12 * p)],
           ),
+          child: child,
         );
       },
+      child: RopeButton(label: label, icon: 'card', onTap: onTap, height: 58, fontSize: 18),
     );
   }
 }
 
+/// Compteur sur une étiquette en parchemin (or, écailles, niveau).
 class _Pill extends StatelessWidget {
-  const _Pill({required this.icon, required this.text, required this.color, this.progress});
+  const _Pill({required this.icon, required this.text, this.progress});
 
-  final IconData icon;
+  final String icon;
   final String text;
-  final Color color;
   final double? progress;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: const Color(0x66072238),
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: const Color(0x22FFFFFF)),
-      ),
+    return Parchment(
+      padding: const EdgeInsets.fromLTRB(10, 7, 14, 7),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: color, size: 20),
+          GameIcon(icon, size: 26),
           const SizedBox(width: 6),
-          Text(text, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 16)),
+          Text(text, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 17)),
           if (progress != null) ...[
             const SizedBox(width: 10),
             Expanded(
@@ -652,9 +609,9 @@ class _Pill extends StatelessWidget {
                 borderRadius: BorderRadius.circular(4),
                 child: LinearProgressIndicator(
                   value: progress,
-                  minHeight: 7,
-                  color: color,
-                  backgroundColor: Colors.white12,
+                  minHeight: 8,
+                  color: const Color(0xFFC98A2B),
+                  backgroundColor: const Color(0x334A2E17),
                 ),
               ),
             ),

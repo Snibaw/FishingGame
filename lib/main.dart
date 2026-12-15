@@ -30,7 +30,7 @@ class FishingEvolvedApp extends StatelessWidget {
       title: 'Fishing Evolved',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1F78A8), brightness: Brightness.dark),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFC98A2B), brightness: Brightness.dark),
         useMaterial3: true,
       ),
       home: HomeScreen(player: player),

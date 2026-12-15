@@ -519,10 +519,18 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
     final chosen = picked == i;
     final dismissed = picked != null && !chosen;
     final pulse = (sin(_spin.value * 2 * pi * 10) + 1) / 2;
-    final glow = faceUp ? c.rarity.color : Colors.transparent;
+    final glow = c.rarity.color;
     final big = c.rarity.index >= CardRarity.epique.index;
+    // Face cachée, la rareté se devine : le dos luit (rare), tremble (épique), rayonne (légendaire).
+    final hint = switch (c.rarity) {
+      CardRarity.rare => 0.45,
+      CardRarity.epique => 0.6,
+      CardRarity.legendaire || CardRarity.mythique => 0.6 + 0.35 * pulse,
+      _ => 0.0,
+    };
+    final shake = !faceUp && big && slide >= 1 ? sin(_spin.value * 2 * pi * 140) * (c.rarity.index >= CardRarity.legendaire.index ? 3 : 2) : 0.0;
     return Transform.translate(
-      offset: Offset(0, (1 - slide) * screenH * 0.7 + (dismissed ? screenH : 0)),
+      offset: Offset(shake, (1 - slide) * screenH * 0.7 + (dismissed ? screenH : 0)),
       child: Transform.scale(
         scale: chosen ? 1.18 : 1,
         child: Transform(
@@ -540,7 +548,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
                 borderRadius: BorderRadius.circular(14),
                 boxShadow: [
                   BoxShadow(
-                    color: glow.withValues(alpha: faceUp ? (big ? 0.55 + 0.35 * pulse : 0.4) : 0),
+                    color: glow.withValues(alpha: faceUp ? (big ? 0.55 + 0.35 * pulse : 0.4) : hint),
                     blurRadius: big ? 26 + 16 * pulse : 14,
                     spreadRadius: big ? 2 : 0,
                   ),
@@ -556,13 +564,9 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
     );
   }
 
-  Widget _back(double w) => Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          gradient: const LinearGradient(colors: [Color(0xFF1B6F99), Color(0xFF0B3C5D)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-          border: Border.all(color: const Color(0xFFF4E9D8), width: 3),
-        ),
-        child: Center(child: Icon(Icons.phishing_rounded, color: const Color(0x99F4E9D8), size: w * 0.45)),
+  Widget _back(double w) => ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: Image.asset('assets/ui/cardback.png', fit: BoxFit.fill, filterQuality: FilterQuality.medium),
       );
 
   Widget _face(CardDef c, double w) {
