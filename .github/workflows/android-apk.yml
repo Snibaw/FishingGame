@@ -41,7 +41,24 @@ jobs:
           fi
           # Tolère un base64 collé depuis Windows : retours chariot, espaces, sauts de ligne
           # et en-têtes « -----BEGIN/END----- » ajoutés par certutil -encode.
-          printf '%s' "$KEYSTORE_BASE64" | tr -d '\r' | grep -v -- '-----' | tr -d ' \n\t' | base64 -d > android/release.jks
+          python3 - <<'PY'
+          import base64, os, re, sys
+          raw = os.environ["KEYSTORE_BASE64"]
+          # Diagnostic sans rien révéler de la clé : longueur et caractères hors base64.
+          lines = [l for l in raw.splitlines() if "-----" not in l]
+          text = "".join(lines)
+          bad = len(re.sub(r"[A-Za-z0-9+/=_\-\s]", "", text))
+          print(f"Secret : {len(raw)} caractères, {len(raw.splitlines())} lignes, {bad} caractères hors base64")
+          clean = re.sub(r"[^A-Za-z0-9+/_\-]", "", text).replace("-", "+").replace("_", "/")
+          clean += "=" * (-len(clean) % 4)
+          try:
+              data = base64.b64decode(clean)
+          except Exception as e:
+              print(f"::error::KEYSTORE_BASE64 n'est pas un base64 valide ({e}).")
+              sys.exit(1)
+          print(f"Clé décodée : {len(data)} octets")
+          open("android/release.jks", "wb").write(data)
+          PY
           if ! keytool -list -keystore android/release.jks -storepass "$KEYSTORE_PASSWORD" > /dev/null 2>&1; then
             echo "::error::La clé décodée est illisible ou le mot de passe KEYSTORE_PASSWORD est faux."
             exit 1
