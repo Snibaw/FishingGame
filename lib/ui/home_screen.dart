@@ -2,7 +2,9 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/features.dart';
 import '../data/species.dart';
+import '../game/boat_painter.dart';
 import '../game/dive_game.dart';
 import '../state/player.dart';
 import 'dive_screen.dart';
@@ -37,7 +39,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Future<void> _dive() async {
     final outcome = await Navigator.of(context).push<DiveOutcome>(
       PageRouteBuilder(
-        pageBuilder: (_, _, _) => DiveScreen(stats: player.stats),
+        pageBuilder: (_, _, _) => DiveScreen(stats: player.stats, tutorial: player.dives < 2),
         transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
       ),
     );
@@ -91,6 +93,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
   }
 
+  /// Tap sur un bouton : on note que l'élément a été vu, puis on ouvre l'écran.
+  void _open(Feature f, VoidCallback open) {
+    player.markSeen(f);
+    open();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -98,6 +106,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         listenable: player,
         builder: (context, _) {
           final (cur, need) = player.levelProgress;
+          final started = player.dives > 0;
+          final newFeature = Feature.values.where(player.isNew).firstOrNull;
+          final daily = Player.dailySpecies(DateTime.now());
           return Stack(
             children: [
               Positioned.fill(
@@ -108,101 +119,99 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ),
               SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: Column(
                     children: [
-                      Row(
-                        children: [
-                          _Pill(icon: Icons.monetization_on, text: '${player.gold}', color: const Color(0xFFFFD54F)),
-                          const SizedBox(width: 8),
-                          _Pill(icon: Icons.hexagon, text: '${player.scales}', color: const Color(0xFF9CE6C9)),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _Pill(
-                              icon: Icons.star,
-                              text: 'Niv. ${player.level}',
-                              color: const Color(0xFF8BE9FD),
-                              progress: cur / need,
+                      if (started)
+                        Row(
+                          children: [
+                            _Pill(icon: Icons.monetization_on_rounded, text: '${player.gold}', color: const Color(0xFFFFD166)),
+                            if (player.scales > 0) ...[
+                              const SizedBox(width: 8),
+                              _Pill(icon: Icons.hexagon_rounded, text: '${player.scales}', color: const Color(0xFF9CE6C9)),
+                            ],
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _Pill(
+                                icon: Icons.star_rounded,
+                                text: 'Niv. ${player.level}',
+                                color: const Color(0xFF8BE9FD),
+                                progress: cur / need,
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      _DailyFish(species: Player.dailySpecies(DateTime.now()), known: player.bestiary.containsKey(Player.dailySpecies(DateTime.now()).id)),
+                          ],
+                        ),
+                      if (player.unlocked(Feature.poissonDuJour)) ...[
+                        const SizedBox(height: 10),
+                        _DailyFish(species: daily, known: player.bestiary.containsKey(daily.id)),
+                      ],
                       const Spacer(),
+                      if (newFeature != null)
+                        _TipBubble(feature: newFeature, onOk: () => player.markSeen(newFeature))
+                      else if (_lastMessage != null)
+                        _Glass(
+                          child: Text(_lastMessage!,
+                              textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 15)),
+                        ),
+                      const SizedBox(height: 14),
                       if (player.pendingCardPicks > 0)
                         Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: SizedBox(
-                            width: double.infinity,
-                            height: 52,
-                            child: FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFFBA68C8),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                              ),
-                              onPressed: _pickPendingCards,
-                              icon: const Icon(Icons.style),
-                              label: Text('Choisir une carte (${player.pendingCardPicks})',
-                                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                            ),
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: _RoundAction(
+                            icon: Icons.style_rounded,
+                            label: player.nextPickIsStarter ? 'Carte offerte !' : 'Choisir une carte (${player.pendingCardPicks})',
+                            color: const Color(0xFFBA68C8),
+                            onTap: () => _open(Feature.cartes, _pickPendingCards),
+                            pulse: _waves,
                           ),
                         ),
-                      if (_lastMessage != null)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: Text(_lastMessage!,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: Colors.white, fontSize: 16, shadows: [
-                                Shadow(color: Colors.black54, blurRadius: 6),
-                              ])),
-                        ),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 64,
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFFFF8A50),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                          ),
-                          onPressed: _dive,
-                          icon: const Icon(Icons.arrow_downward, size: 28),
-                          label: const Text('Lancer la ligne', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Expanded(
-                            child: _MenuButton(
-                              icon: Icons.build,
-                              label: 'Canne',
-                              onTap: () => showUpgradesSheet(context, player),
-                            ),
+                            child: player.unlocked(Feature.canne)
+                                ? _FeatureButton(
+                                    icon: Icons.phishing_rounded,
+                                    label: 'Canne',
+                                    highlight: player.isNew(Feature.canne),
+                                    pulse: _waves,
+                                    onTap: () => _open(Feature.canne, () => showUpgradesSheet(context, player)),
+                                  )
+                                : const SizedBox(),
                           ),
-                          const SizedBox(width: 8),
+                          _CastButton(onTap: _dive, pulse: _waves, firstTime: !started),
                           Expanded(
-                            child: _MenuButton(
-                              icon: Icons.style,
-                              label: 'Cartes ${player.cards.length}',
-                              onTap: () => showCardsSheet(context, player),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _MenuButton(
-                              icon: Icons.menu_book,
-                              label: '${player.bestiary.length}/${allSpecies.length}',
-                              onTap: () => showBestiarySheet(context, player),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (player.unlocked(Feature.bestiaire))
+                                  _FeatureButton(
+                                    icon: Icons.menu_book_rounded,
+                                    label: 'Bestiaire',
+                                    highlight: player.isNew(Feature.bestiaire),
+                                    pulse: _waves,
+                                    onTap: () => _open(Feature.bestiaire, () => showBestiarySheet(context, player)),
+                                  ),
+                                if (player.unlocked(Feature.bestiaire) && player.unlocked(Feature.cartes))
+                                  const SizedBox(height: 10),
+                                if (player.unlocked(Feature.cartes))
+                                  _FeatureButton(
+                                    icon: Icons.style_rounded,
+                                    label: 'Cartes',
+                                    highlight: player.isNew(Feature.cartes) && player.pendingCardPicks == 0,
+                                    pulse: _waves,
+                                    onTap: () => _open(Feature.cartes, () => showCardsSheet(context, player)),
+                                  ),
+                              ],
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       GestureDetector(
                         onLongPress: _confirmReset,
                         child: Text('build $buildNumber · ${player.dives} plongées',
-                            style: const TextStyle(color: Colors.white38, fontSize: 11)),
+                            style: const TextStyle(color: Colors.white30, fontSize: 11)),
                       ),
                     ],
                   ),
@@ -244,26 +253,21 @@ class _DailyFish extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return _Glass(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: const Color(0x99062033),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0x66FF8A50)),
-      ),
       child: Row(
         children: [
-          FishIcon(species: species, size: 56, silhouette: !known),
+          FishIcon(species: species, size: 52, silhouette: !known),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Poisson du jour', style: TextStyle(color: Color(0xFFFF8A50), fontWeight: FontWeight.bold)),
+                const Text('Poisson du jour', style: TextStyle(color: Color(0xFFFFB37A), fontWeight: FontWeight.bold)),
                 Text(
                   known
                       ? '${species.name} : valeur ×3 jusqu\'à minuit'
-                      : 'Espèce inconnue, ${species.minDepth.round()}–${species.maxDepth.round()} m : valeur ×3',
+                      : 'Espèce inconnue, ${species.minDepth.round()}–${species.maxDepth.round()} m',
                   style: const TextStyle(color: Colors.white70, fontSize: 13),
                 ),
               ],
@@ -271,6 +275,215 @@ class _DailyFish extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Panneau translucide aux coins arrondis.
+class _Glass extends StatelessWidget {
+  const _Glass({required this.child, this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 10)});
+
+  final Widget child;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: const Color(0x66072238),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0x22FFFFFF)),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Bulle d'explication quand un nouvel élément apparaît.
+class _TipBubble extends StatelessWidget {
+  const _TipBubble({required this.feature, required this.onOk});
+
+  final Feature feature;
+  final VoidCallback onOk;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+      decoration: BoxDecoration(
+        color: const Color(0xF2FFF6E8),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 16, offset: Offset(0, 6))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Nouveau : ${feature.title}',
+              style: const TextStyle(color: Color(0xFFE76F51), fontWeight: FontWeight.w800, fontSize: 16)),
+          const SizedBox(height: 4),
+          Text(feature.tip, style: const TextStyle(color: Color(0xFF264653), fontSize: 14)),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(onPressed: onOk, child: const Text('Compris', style: TextStyle(color: Color(0xFFE76F51)))),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Le gros bouton rond pour plonger.
+class _CastButton extends StatelessWidget {
+  const _CastButton({required this.onTap, required this.pulse, required this.firstTime});
+
+  final VoidCallback onTap;
+  final Animation<double> pulse;
+  final bool firstTime;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AnimatedBuilder(
+          animation: pulse,
+          builder: (_, child) {
+            final p = (sin(pulse.value * 2 * pi * 3) + 1) / 2;
+            return Container(
+              width: 128,
+              height: 128,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white.withValues(alpha: 0.15 + 0.25 * p), width: 3 + 3 * p),
+              ),
+              child: child,
+            );
+          },
+          child: GestureDetector(
+            onTap: onTap,
+            child: Container(
+              width: 108,
+              height: 108,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFFFFB37A), Color(0xFFE76F51)],
+                ),
+                boxShadow: [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 8))],
+              ),
+              child: const Icon(Icons.phishing_rounded, color: Colors.white, size: 52),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(firstTime ? 'Touche pour lancer la ligne' : 'Lancer',
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16, shadows: [
+              Shadow(color: Colors.black54, blurRadius: 6),
+            ])),
+      ],
+    );
+  }
+}
+
+/// Bouton rond d'un écran (canne, cartes, bestiaire). Il pulse tant qu'il est nouveau.
+class _FeatureButton extends StatelessWidget {
+  const _FeatureButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    required this.pulse,
+    this.highlight = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final Animation<double> pulse;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedBuilder(
+            animation: pulse,
+            builder: (_, _) {
+              final p = highlight ? (sin(pulse.value * 2 * pi * 4) + 1) / 2 : 0.0;
+              return Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xCC0B3C5D),
+                  border: Border.all(
+                    color: highlight ? Color.lerp(const Color(0xFFFFD166), Colors.white, p)! : const Color(0x33FFFFFF),
+                    width: highlight ? 3 : 1.5,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: highlight ? const Color(0xFFFFD166).withValues(alpha: 0.5 * p) : const Color(0x44000000),
+                      blurRadius: 12 + 10 * p,
+                    ),
+                  ],
+                ),
+                child: Icon(icon, color: Colors.white, size: 28),
+              );
+            },
+          ),
+          const SizedBox(height: 4),
+          Text(label, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bouton large pour une action importante (choisir une carte).
+class _RoundAction extends StatelessWidget {
+  const _RoundAction({required this.icon, required this.label, required this.color, required this.onTap, required this.pulse});
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  final Animation<double> pulse;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: pulse,
+      builder: (_, _) {
+        final p = (sin(pulse.value * 2 * pi * 4) + 1) / 2;
+        return GestureDetector(
+          onTap: onTap,
+          child: Container(
+            height: 52,
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(26),
+              boxShadow: [BoxShadow(color: color.withValues(alpha: 0.4 + 0.3 * p), blurRadius: 12 + 10 * p)],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, color: Colors.white),
+                const SizedBox(width: 8),
+                Text(label, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -286,8 +499,12 @@ class _Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(color: const Color(0x99062033), borderRadius: BorderRadius.circular(30)),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0x66072238),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: const Color(0x22FFFFFF)),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -301,7 +518,7 @@ class _Pill extends StatelessWidget {
                 borderRadius: BorderRadius.circular(4),
                 child: LinearProgressIndicator(
                   value: progress,
-                  minHeight: 8,
+                  minHeight: 7,
                   color: color,
                   backgroundColor: Colors.white12,
                 ),
@@ -314,32 +531,7 @@ class _Pill extends StatelessWidget {
   }
 }
 
-class _MenuButton extends StatelessWidget {
-  const _MenuButton({required this.icon, required this.label, required this.onTap});
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 54,
-      child: FilledButton.tonalIcon(
-        style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xCC0D2740),
-          foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        ),
-        onPressed: onTap,
-        icon: Icon(icon),
-        label: Text(label),
-      ),
-    );
-  }
-}
-
-/// Décor de la surface : ciel, soleil, mer et barque qui tangue.
+/// Décor de la surface : ciel doux, soleil, nuages, îles au loin, mer et barque qui tangue.
 class _SeaPainter extends CustomPainter {
   _SeaPainter(this.t);
 
@@ -348,67 +540,103 @@ class _SeaPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
-    final horizon = h * 0.42;
+    final horizon = h * 0.44;
+
+    // Ciel.
     canvas.drawRect(
       Rect.fromLTWH(0, 0, w, horizon),
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF7EC8E3), Color(0xFFFFD9B0)],
+          colors: [Color(0xFF6FB7D9), Color(0xFFA8DADC), Color(0xFFFFE3C4)],
+          stops: [0, 0.6, 1],
         ).createShader(Rect.fromLTWH(0, 0, w, horizon)),
     );
-    canvas.drawCircle(Offset(w * 0.78, horizon * 0.45), 34, Paint()..color = const Color(0xFFFFF1C1));
+    // Soleil avec halo.
+    final sun = Offset(w * 0.76, horizon * 0.5);
+    canvas.drawCircle(
+      sun,
+      90,
+      Paint()
+        ..shader = RadialGradient(colors: [const Color(0x88FFF3D6), const Color(0x00FFF3D6)])
+            .createShader(Rect.fromCircle(center: sun, radius: 90)),
+    );
+    canvas.drawCircle(sun, 30, Paint()..color = const Color(0xFFFFF6E0));
+
+    // Nuages qui dérivent lentement.
+    final cloud = Paint()..color = const Color(0xCCFFFFFF);
+    for (var i = 0; i < 3; i++) {
+      final x = ((i * 0.37 + t / (2 * pi) * 0.05 * (i + 1)) % 1.2 - 0.1) * w;
+      final y = horizon * (0.18 + i * 0.16);
+      final s = 0.7 + i * 0.2;
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(x, y), width: 90 * s, height: 22 * s), Radius.circular(11 * s)), cloud);
+      canvas.drawCircle(Offset(x - 12 * s, y - 10 * s), 16 * s, cloud);
+      canvas.drawCircle(Offset(x + 14 * s, y - 8 * s), 12 * s, cloud);
+    }
+
+    // Îles au loin.
+    final island = Paint()..color = const Color(0xFF7FA8A6);
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * 0.02, horizon)
+        ..quadraticBezierTo(w * 0.12, horizon - 34, w * 0.26, horizon)
+        ..close(),
+      island,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * 0.18, horizon)
+        ..quadraticBezierTo(w * 0.26, horizon - 18, w * 0.36, horizon)
+        ..close(),
+      Paint()..color = const Color(0xFF94BDB9),
+    );
+
+    // Mer.
+    final sea = Rect.fromLTWH(0, horizon, w, h - horizon);
     canvas.drawRect(
-      Rect.fromLTWH(0, horizon, w, h - horizon),
+      sea,
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF3FA7D6), Color(0xFF0E4A73), Color(0xFF07263F)],
-        ).createShader(Rect.fromLTWH(0, horizon, w, h - horizon)),
+          colors: [Color(0xFF3FA4C9), Color(0xFF1B6F99), Color(0xFF0B3C5D), Color(0xFF06243A)],
+          stops: [0, 0.25, 0.65, 1],
+        ).createShader(sea),
     );
+    // Reflet du soleil.
+    for (var i = 0; i < 7; i++) {
+      final y = horizon + 8 + i * 9.0;
+      final wd = 50 - i * 5 + sin(t * 2 + i) * 6;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(sun.dx, y), width: wd, height: 2.5), const Radius.circular(2)),
+        Paint()..color = const Color(0x66FFF6E0),
+      );
+    }
     // Vagues.
     for (var i = 0; i < 6; i++) {
-      final y = horizon + 18 + i * 34.0;
+      final y = horizon + 24 + i * 36.0;
       final path = Path()..moveTo(0, y);
       for (double x = 0; x <= w; x += 10) {
-        path.lineTo(x, y + sin(x / 30 + t + i) * 3);
+        path.lineTo(x, y + sin(x / 34 + t + i) * 3);
       }
       canvas.drawPath(
         path,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5
-          ..color = Colors.white.withValues(alpha: 0.18 - i * 0.025),
+          ..color = Colors.white.withValues(alpha: 0.16 - i * 0.022),
       );
     }
-    // Barque.
-    final c = Offset(w / 2, horizon + 6 + sin(t) * 3);
-    canvas.save();
-    canvas.translate(c.dx, c.dy);
-    canvas.rotate(sin(t) * 0.04);
-    final hull = Path()
-      ..moveTo(-70, -20)
-      ..lineTo(70, -20)
-      ..quadraticBezierTo(58, 10, 36, 10)
-      ..lineTo(-40, 10)
-      ..quadraticBezierTo(-60, 8, -70, -20)
-      ..close();
-    canvas.drawPath(hull, Paint()..color = const Color(0xFF8D5A3B));
-    canvas.drawRect(const Rect.fromLTWH(-70, -25, 140, 6), Paint()..color = const Color(0xFFB07A52));
-    final rod = Paint()
-      ..color = const Color(0xFF5D4037)
-      ..strokeWidth = 3;
-    canvas.drawLine(const Offset(10, -25), const Offset(40, -85), rod);
-    canvas.drawLine(
-      const Offset(40, -85),
-      Offset(58, 30 + sin(t * 2) * 4),
-      Paint()
-        ..color = Colors.white54
-        ..strokeWidth = 1,
-    );
-    canvas.restore();
+
+    // Barque, fil et flotteur.
+    final boatC = Offset(w / 2, horizon + 8 + sin(t) * 2.5);
+    final tip = drawBoat(canvas, boatC, tilt: sin(t) * 0.035);
+    final floatP = Offset(tip.dx + 14, horizon + 30 + sin(t * 2) * 2.5);
+    canvas.drawLine(tip, floatP, Paint()..color = Colors.white70..strokeWidth = 1);
+    canvas.drawLine(floatP, floatP + const Offset(0, 60), Paint()..color = Colors.white24..strokeWidth = 1);
+    canvas.drawCircle(floatP, 5, Paint()..color = const Color(0xFFE63946));
+    canvas.drawArc(Rect.fromCircle(center: floatP, radius: 5), pi, pi, true, Paint()..color = Colors.white);
   }
 
   @override

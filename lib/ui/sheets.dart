@@ -144,7 +144,17 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
               Text('${player.gold} or', style: const TextStyle(fontSize: 18, color: Color(0xFFFFD54F))),
             ]),
             const SizedBox(height: 12),
-            for (final u in Upgrade.values) _UpgradeTile(player: player, upgrade: u),
+            for (final u in Upgrade.values)
+              if (player.level >= u.unlockLevel || player.levelOf(u) > 0) _UpgradeTile(player: player, upgrade: u),
+            if (Upgrade.values.any((u) => player.level < u.unlockLevel && player.levelOf(u) == 0))
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  'Nouvelle amélioration au niveau ${Upgrade.values.where((u) => player.level < u.unlockLevel).map((u) => u.unlockLevel).reduce(min)}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white54),
+                ),
+              ),
           ],
         ),
       ),

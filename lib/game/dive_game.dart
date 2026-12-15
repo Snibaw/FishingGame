@@ -8,10 +8,21 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../data/variants.dart';
+import 'boat_painter.dart';
 import 'fish_painter.dart';
 
 /// Pixels par mètre de profondeur.
 const double ppm = 22;
+
+/// Taille des poissons à l'écran par rapport aux longueurs des tables d'espèces.
+/// Des petits poissons donnent l'impression d'une eau vaste.
+const double fishScale = 0.45;
+
+/// Les poissons nagent sur une zone plus large que l'écran : ils sortent du champ et y reviennent.
+const double roamOutside = 0.45;
+
+/// Secondes de descente sans aucun poisson, le temps de comprendre les commandes.
+const double calmStart = 2.5;
 
 enum DivePhase { descending, reeling, ascending, done }
 
@@ -79,9 +90,12 @@ class SwimmingFish {
 
 /// La scène de plongée. Toute la logique et le dessin sont ici ; le widget lui transmet le doigt.
 class DiveGame extends FlameGame {
-  DiveGame({required this.stats, required this.onEnd, int? seed}) : rng = Random(seed);
+  DiveGame({required this.stats, required this.onEnd, this.tutorial = false, int? seed}) : rng = Random(seed);
 
   final DiveStats stats;
+
+  /// Premières plongées : bulles d'aide pour apprendre les commandes.
+  final bool tutorial;
   final void Function(DiveOutcome) onEnd;
   final Random rng;
 
@@ -107,6 +121,20 @@ class DiveGame extends FlameGame {
   bool get caught => caughtFish.isNotEmpty;
   bool secondChanceUsed = false;
   double dashTimer = 0, lastTap = -1, flash = 0;
+  bool _tutoHookShown = false;
+
+  /// Bulles qui montent depuis l'hameçon (x, y, âge).
+  final List<(double, double, double)> bubbles = [];
+  double _bubbleTimer = 0;
+
+  /// Le bateau tangue doucement ; le fil part du bout de la canne (monde : surface en y = 0).
+  double get boatBob => sin(clock * 1.6) * 2;
+  double get boatTilt => sin(clock * 1.1) * 0.03;
+  Offset get rodTip {
+    final t = boatTilt;
+    return Offset(size.x / 2, boatBob) +
+        Offset(boatRodTip.dx * cos(t) - boatRodTip.dy * sin(t), boatRodTip.dx * sin(t) + boatRodTip.dy * cos(t));
+  }
 
   String? banner;
   double bannerTime = 0;
@@ -114,7 +142,10 @@ class DiveGame extends FlameGame {
 
   // Mini-jeu de ferrage : positions en part de la barre (0..1).
   double reelFish = 0.5, reelTarget = 0.5, reelRetarget = 0;
-  double reelZone = 0.35, reelZoneVel = 0, reelProgress = 0.35;
+  double reelZone = 0.35, reelProgress = 0.35;
+
+  /// Barre de ferrage, en coordonnées écran.
+  Rect get reelBar => Rect.fromLTWH(34, size.y - 138, size.x - 68, 34);
   double reelDifficulty = 1;
 
   // --- Entrées transmises par le widget ---
@@ -137,12 +168,14 @@ class DiveGame extends FlameGame {
   // --- Boucle ---
 
   void _init() {
-    hookX = size.x / 2;
+    hookX = rodTip.dx;
     targetX = hookX;
     hookY = 0;
     timeLeft = stats.diveTime;
-    nextSpawnY = ppm * 3;
+    // Aucun poisson dans les premières secondes : on laisse le temps de comprendre.
+    nextSpawnY = stats.descentSpeed * ppm * calmStart + size.y * 0.66;
     _ready = true;
+    if (tutorial) _showBanner('Glisse le doigt pour guider l\'hameçon', 3);
   }
 
   @override
@@ -177,6 +210,19 @@ class DiveGame extends FlameGame {
     }
 
     if (flash > 0) flash -= dt;
+    _bubbleTimer -= dt;
+    if (_bubbleTimer <= 0 && hookY > ppm) {
+      _bubbleTimer = 0.12 + rng.nextDouble() * 0.2;
+      bubbles.add((hookX + (rng.nextDouble() - 0.5) * 8, hookY - 6, 0));
+    }
+    for (var i = bubbles.length - 1; i >= 0; i--) {
+      final (bx, by, age) = bubbles[i];
+      if (age > 1.6) {
+        bubbles.removeAt(i);
+      } else {
+        bubbles[i] = (bx + sin(age * 6 + by) * 0.4, by - 55 * dt, age + dt);
+      }
+    }
     for (final f in fishes) {
       if (identical(f, hooked) || caughtFish.contains(f)) continue;
       _updateFish(f, dt);
@@ -210,9 +256,14 @@ class DiveGame extends FlameGame {
     hookX = hookX.clamp(14.0, size.x - 14.0);
     hookVx = (hookX - prevX) / dt;
 
+    if (tutorial && !_tutoHookShown && fishes.any((f) => (f.y - hookY).abs() < size.y * 0.45)) {
+      _tutoHookShown = true;
+      _showBanner('Touche la bouche d\'un poisson pour l\'accrocher', 3);
+    }
+
     while (nextSpawnY < hookY + size.y * 1.1) {
       _spawn(nextSpawnY);
-      nextSpawnY += ppm * (1.4 + rng.nextDouble() * 1.8);
+      nextSpawnY += _spawnGap(nextSpawnY / ppm);
     }
 
     // Coffres : on les ramasse en passant dessus (l'aimant les attire).
@@ -239,36 +290,65 @@ class DiveGame extends FlameGame {
       }
       if (bumpTimer <= 0 && f.bodyContains(hookX, hookY)) {
         // Toucher le corps ne ferre pas, mais l'hameçon rebondit et ralentit.
-        bumpTimer = 0.45;
+        bumpTimer = 0.35;
         bumpFlash = 0.3;
-        hookX += (hookX < f.x ? -1 : 1) * 18;
+        hookX += (hookX < f.x ? -1 : 1) * 12;
         targetX = hookX;
       }
     }
   }
 
-  void _spawn(double y) {
-    final depth = y / ppm;
+  /// Densité de poissons selon la profondeur (0 = eau vide, 1 = zone riche). Fixe pour une profondeur donnée.
+  static double densityAt(double depth) =>
+      (0.5 + 0.35 * sin(depth / 17) + 0.25 * cos(depth / 41 + 1.3)).clamp(0.05, 1.0);
+
+  /// Espace entre deux apparitions : court dans les zones riches, long dans les zones vides.
+  double _spawnGap(double depth) => ppm * (0.9 + 3.2 * (1 - densityAt(depth))) * (0.7 + rng.nextDouble() * 0.6);
+
+  Species? _pickSpecies(double depth) {
     final pool = allSpecies.where((s) => depth >= s.minDepth && depth <= s.maxDepth).toList();
-    if (pool.isEmpty) return;
+    if (pool.isEmpty) return null;
     final total = pool.fold<double>(0, (a, s) => a + s.rarity.weight);
     var r = rng.nextDouble() * total;
-    var s = pool.first;
     for (final c in pool) {
       r -= c.rarity.weight;
-      if (r <= 0) {
-        s = c;
-        break;
-      }
+      if (r <= 0) return c;
     }
+    return pool.last;
+  }
+
+  SwimmingFish _makeFish(Species s, double x, double y, double dir, double speed) {
     final variant = Variant.roll(rng, stats.cards.variantLuck);
     final mutation = Mutation.roll(rng, stats.cards.mutationLuck);
-    final len = (s.length * (0.85 + rng.nextDouble() * 0.3) * mutation.sizeMult).clamp(26.0, size.x * 0.7);
+    final len = (s.length * fishScale * (0.85 + rng.nextDouble() * 0.3) * mutation.sizeMult).clamp(14.0, size.x * 0.45);
+    final f = SwimmingFish(s, x, y, dir, speed, len, variant: variant, mutation: mutation)..wobble = rng.nextDouble() * 6;
+    fishes.add(f);
+    return f;
+  }
+
+  void _spawn(double y) {
+    final depth = y / ppm;
+    final s = _pickSpecies(depth);
+    if (s == null) return;
+    final span = size.x * (1 + 2 * roamOutside);
+    final x0 = -size.x * roamOutside + rng.nextDouble() * span;
     final dir = rng.nextBool() ? 1.0 : -1.0;
     final speed = s.speed * (0.8 + rng.nextDouble() * 0.4);
-    fishes.add(SwimmingFish(s, len / 2 + rng.nextDouble() * max(1.0, size.x - len), y, dir, speed, len,
-        variant: variant, mutation: mutation)
-      ..wobble = rng.nextDouble() * 6);
+
+    // Dans les zones riches, les poissons communs nagent souvent en banc.
+    final school = s.rarity.index <= Rarity.peuCommun.index && rng.nextDouble() < densityAt(depth) * 0.45;
+    final count = school ? 4 + rng.nextInt(5) : 1;
+    SwimmingFish? f;
+    for (var i = 0; i < count; i++) {
+      f = _makeFish(
+        s,
+        x0 - dir * i * (18 + rng.nextDouble() * 16),
+        y + (rng.nextDouble() - 0.5) * (school ? ppm * 2.2 : 0),
+        dir,
+        speed,
+      );
+    }
+    final variant = f!.variant;
     // Une rareté s'annonce par un éclat de lumière avant d'être visible.
     if (variant.announced || s.rarity == Rarity.legendaire) {
       flash = 0.6;
@@ -294,8 +374,8 @@ class DiveGame extends FlameGame {
     for (var i = 0; i < caughtFish.length; i++) {
       final f = caughtFish[i];
       f.wobble += dt * 10;
-      f.x += (hookX + (i.isEven ? -1 : 1) * 10 - f.x) * min(1.0, dt * 8);
-      f.y += (hookY + 16 + f.h * 0.6 + i * 28 - f.y) * min(1.0, dt * 8);
+      f.x = hookX;
+      f.y = hookY + 20 + i * 30;
     }
     var j = 0;
     for (final c in chests) {
@@ -331,9 +411,10 @@ class DiveGame extends FlameGame {
       }
     }
     f.x += f.dir * speed * dt;
-    final margin = f.len * 0.5;
-    if (f.x < margin && f.dir < 0) f.dir = 1;
-    if (f.x > size.x - margin && f.dir > 0) f.dir = -1;
+    // Ils sortent du champ, puis finissent par faire demi-tour et revenir.
+    final out = size.x * roamOutside;
+    if (f.x < -out && f.dir < 0) f.dir = 1;
+    if (f.x > size.x + out && f.dir > 0) f.dir = -1;
   }
 
   // --- Ferrage ---
@@ -344,8 +425,7 @@ class DiveGame extends FlameGame {
     reelDifficulty = f.s.rarity.difficulty;
     reelFish = 0.5;
     reelTarget = 0.5;
-    reelZone = 0.5 - stats.reelZone / 2;
-    reelZoneVel = 0;
+    reelZone = ((targetX - reelBar.left) / reelBar.width - stats.reelZone / 2).clamp(0.0, 1 - stats.reelZone);
     reelProgress = 0.35;
     _showBanner('Ça mord !');
   }
@@ -358,23 +438,17 @@ class DiveGame extends FlameGame {
 
     reelRetarget -= dt;
     if (reelRetarget <= 0) {
-      final jump = 0.25 + 0.35 * min(1.0, reelDifficulty / 2);
+      // Le poisson se débat : il saute d'un point à l'autre, plus vite s'il est rare.
+      final jump = 0.3 + 0.4 * min(1.0, reelDifficulty / 2);
       reelTarget = (reelFish + (rng.nextDouble() * 2 - 1) * jump * 1.6).clamp(0.03, 0.97);
-      reelRetarget = (0.5 + rng.nextDouble() * 1.1) / reelDifficulty;
+      reelRetarget = (0.35 + rng.nextDouble() * 0.8) / reelDifficulty;
     }
-    reelFish += (reelTarget - reelFish) * min(1.0, dt * 2.2 * reelDifficulty);
+    reelFish += (reelTarget - reelFish) * min(1.0, dt * 3.2 * reelDifficulty);
 
-    final acc = finger ? 2.6 : -2.3;
-    reelZoneVel = (reelZoneVel + acc * dt) * (1 - 0.6 * dt);
-    reelZone += reelZoneVel * dt;
-    final maxZone = 1 - stats.reelZone;
-    if (reelZone < 0) {
-      reelZone = 0;
-      reelZoneVel = -reelZoneVel * 0.3;
-    } else if (reelZone > maxZone) {
-      reelZone = maxZone;
-      reelZoneVel = -reelZoneVel * 0.3;
-    }
+    // La zone suit le doigt : on glisse à gauche ou à droite pour garder le poisson dedans.
+    final bar = reelBar;
+    final want = ((targetX - bar.left) / bar.width - stats.reelZone / 2).clamp(0.0, 1 - stats.reelZone);
+    reelZone += (want - reelZone) * min(1.0, dt * 18);
 
     final inside = reelFish >= reelZone && reelFish <= reelZone + stats.reelZone;
     reelProgress += dt * (inside ? 0.34 : -0.2 * sqrt(reelDifficulty));
@@ -410,15 +484,16 @@ class DiveGame extends FlameGame {
   void _updateAscent(double dt) {
     final speed = max(hookY / 1.3, ppm * 30);
     hookY = max(0, hookY - speed * dt);
+    hookX += (rodTip.dx - hookX) * min(1.0, dt * 2.5);
     if (hookY <= 0) {
       phase = DivePhase.done;
       endDelay = 0.35;
     }
   }
 
-  void _showBanner(String text) {
+  void _showBanner(String text, [double seconds = 1.6]) {
     banner = text;
-    bannerTime = 1.6;
+    bannerTime = seconds;
   }
 
   // --- Dessin ---
@@ -473,7 +548,7 @@ class DiveGame extends FlameGame {
         ..lineTo(0, surface + 10)
         ..close();
       canvas.drawPath(wave, Paint()..color = const Color(0xFF4FB3D9));
-      _drawBoat(canvas, Offset(w / 2, surface));
+      drawBoat(canvas, Offset(w / 2, surface + boatBob), tilt: boatTilt);
     }
 
     canvas.save();
@@ -502,26 +577,47 @@ class DiveGame extends FlameGame {
     }
 
     for (final f in fishes) {
+      if (caughtFish.contains(f)) continue;
       if (f.y < camY - 100 || f.y > camY + h + 100) continue;
-      final carried = caughtFish.contains(f);
       drawFish(canvas, f.s, Offset(f.x, f.y),
-          length: carried ? min(f.len, 70.0) : f.len,
-          dir: carried ? 1 : f.dir,
-          wobble: f.wobble,
-          variant: f.variant,
-          mutation: f.mutation,
-          showMouth: !carried);
+          length: f.len, dir: f.dir, wobble: f.wobble, variant: f.variant, mutation: f.mutation);
+    }
+
+    // Bulles qui remontent de l'hameçon.
+    for (final (bx, by, age) in bubbles) {
+      canvas.drawCircle(
+        Offset(bx, by),
+        1.5 + age * 1.5,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = Color.fromRGBO(255, 255, 255, 0.5 * (1 - age / 1.6)),
+      );
     }
 
     // Ligne et hameçon.
     canvas.drawLine(
-      Offset(w / 2, min(0, camY)),
-      Offset(hookX, hookY - 10),
+      rodTip,
+      Offset(hookX, hookY - 12),
       Paint()
-        ..color = const Color(0xAAFFFFFF)
+        ..color = const Color(0xCCFFFFFF)
         ..strokeWidth = 1.2,
     );
     _drawHook(canvas, Offset(hookX, hookY));
+
+    // Les poissons ferrés pendent à l'hameçon, bouche accrochée, et se balancent.
+    var hangY = hookY + 2;
+    for (var i = 0; i < caughtFish.length; i++) {
+      final f = caughtFish[i];
+      final len = min(f.len, 60.0);
+      canvas.save();
+      canvas.translate(hookX + (i.isOdd ? 6 : 0), hangY);
+      canvas.rotate(-pi / 2 + sin(f.wobble * 0.5) * 0.25);
+      drawFish(canvas, f.s, Offset(-len * 0.47, 0),
+          length: len, wobble: f.wobble, variant: f.variant, mutation: f.mutation, showMouth: false);
+      canvas.restore();
+      hangY += len * 0.85;
+    }
     if (bumpFlash > 0) {
       canvas.drawCircle(
         Offset(hookX, hookY),
@@ -686,20 +782,6 @@ class DiveGame extends FlameGame {
     );
   }
 
-  void _drawBoat(Canvas canvas, Offset surface) {
-    final c = surface + Offset(0, sin(clock * 1.6) * 2);
-    final hull = Path()
-      ..moveTo(c.dx - 60, c.dy - 18)
-      ..lineTo(c.dx + 60, c.dy - 18)
-      ..quadraticBezierTo(c.dx + 50, c.dy + 8, c.dx + 30, c.dy + 8)
-      ..lineTo(c.dx - 34, c.dy + 8)
-      ..quadraticBezierTo(c.dx - 52, c.dy + 6, c.dx - 60, c.dy - 18)
-      ..close();
-    canvas.drawPath(hull, Paint()..color = const Color(0xFF8D5A3B));
-    canvas.drawRect(Rect.fromLTWH(c.dx - 60, c.dy - 22, 120, 5), Paint()..color = const Color(0xFFB07A52));
-    canvas.drawLine(c + const Offset(0, -22), c + const Offset(24, -70), Paint()..color = const Color(0xFF5D4037)..strokeWidth = 3);
-  }
-
   void _drawHud(Canvas canvas, double w, double h) {
     final depth = (hookY / ppm).round();
     _text(canvas, '$depth m', Offset(w - 16, 44), size: 26, bold: true, alignRight: true);
@@ -735,16 +817,16 @@ class DiveGame extends FlameGame {
     _text(canvas, '${f.s.name} · ${f.s.rarity.label}${extra.isEmpty ? '' : ' · $extra'}', Offset(panel.center.dx, panel.top + 14),
         size: 15, bold: true, center: true, color: f.variant != Variant.normal ? f.variant.color : f.s.rarity.color);
 
-    final bar = Rect.fromLTWH(panel.left + 18, panel.top + 52, panel.width - 36, 34);
-    canvas.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(10)), Paint()..color = const Color(0xFF16324F));
+    final bar = reelBar;
+    canvas.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(17)), Paint()..color = const Color(0xFF16324F));
     final zone = Rect.fromLTWH(bar.left + bar.width * reelZone, bar.top, bar.width * stats.reelZone, bar.height);
     final inside = reelFish >= reelZone && reelFish <= reelZone + stats.reelZone;
     canvas.drawRRect(
-      RRect.fromRectAndRadius(zone, const Radius.circular(10)),
+      RRect.fromRectAndRadius(zone, const Radius.circular(17)),
       Paint()..color = inside ? const Color(0xCC7CFC9A) : const Color(0x997CB8FC),
     );
     drawFish(canvas, f.s, Offset(bar.left + bar.width * reelFish, bar.center.dy),
-        length: 30, dir: 1, wobble: clock * 12, showMouth: false, variant: f.variant);
+        length: 30, dir: reelTarget >= reelFish ? 1 : -1, wobble: clock * 12, showMouth: false, variant: f.variant);
 
     final prog = Rect.fromLTWH(bar.left, bar.bottom + 14, bar.width, 10);
     canvas.drawRRect(RRect.fromRectAndRadius(prog, const Radius.circular(5)), Paint()..color = const Color(0xFF16324F));
@@ -753,7 +835,7 @@ class DiveGame extends FlameGame {
           const Radius.circular(5)),
       Paint()..color = const Color(0xFFFFD54F),
     );
-    _text(canvas, 'Maintiens le doigt pour pousser la zone vers la droite', Offset(panel.center.dx, prog.bottom + 8),
+    _text(canvas, 'Glisse le doigt pour garder le poisson dans la zone', Offset(panel.center.dx, prog.bottom + 8),
         size: 11, center: true, color: const Color(0xAAFFFFFF));
   }
 

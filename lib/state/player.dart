@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/cards.dart';
+import '../data/features.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../data/variants.dart';
@@ -142,6 +143,24 @@ class Player extends ChangeNotifier {
 
   DiveStats get stats => DiveStats.fromLevels(upgrades, cards);
 
+  // --- Déblocage progressif ---
+
+  /// Éléments déjà présentés au joueur (bulle d'explication vue).
+  final Set<String> seenFeatures = {};
+
+  bool unlocked(Feature f) => level >= f.level;
+
+  /// Débloqué mais pas encore présenté : on le met en valeur.
+  bool isNew(Feature f) => unlocked(f) && !seenFeatures.contains(f.name);
+
+  void markSeen(Feature f) {
+    if (seenFeatures.add(f.name)) _changed();
+  }
+
+  /// Éléments débloqués entre deux niveaux (pour les annoncer après un gain de niveau).
+  static List<Feature> unlockedBetween(int before, int after) =>
+      Feature.values.where((f) => f.level > before && f.level <= after).toList();
+
   // --- Cartes ---
 
   /// Choix de cartes gagnés (paliers de niveau atteints) et pas encore faits.
@@ -212,7 +231,8 @@ class Player extends ChangeNotifier {
 
   // --- Actions ---
 
-  bool canBuy(Upgrade u) => levelOf(u) < u.maxLevel && gold >= u.costAt(levelOf(u));
+  bool canBuy(Upgrade u) =>
+      (level >= u.unlockLevel || levelOf(u) > 0) && levelOf(u) < u.maxLevel && gold >= u.costAt(levelOf(u));
 
   void buy(Upgrade u) {
     if (!canBuy(u)) return;
@@ -294,6 +314,7 @@ class Player extends ChangeNotifier {
     bestiary.clear();
     cards.clear();
     cardPicksDone = 0;
+    seenFeatures.clear();
     _changed();
   }
 
@@ -304,6 +325,7 @@ class Player extends ChangeNotifier {
         'scales': scales,
         'cards': cards.toList(),
         'cardPicks': cardPicksDone,
+        'seen': seenFeatures.toList(),
         'upgrades': {for (final e in upgrades.entries) e.key.name: e.value},
         'bestiary': {for (final e in bestiary.entries) e.key: e.value.toJson()},
       };
@@ -317,6 +339,9 @@ class Player extends ChangeNotifier {
       ..clear()
       ..addAll((j['cards'] as List<dynamic>? ?? []).cast<String>().where((id) => cardById(id) != null));
     cardPicksDone = j['cardPicks'] as int? ?? 0;
+    seenFeatures
+      ..clear()
+      ..addAll((j['seen'] as List<dynamic>? ?? []).cast<String>());
     upgrades.clear();
     (j['upgrades'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
       final u = Upgrade.values.where((u) => u.name == k);

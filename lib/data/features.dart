@@ -1,0 +1,15 @@
+/// Éléments de l'interface qui se débloquent au fil des niveaux, avec leur bulle d'explication.
+/// Au début, l'écran est presque vide : seulement « Lancer la ligne ».
+enum Feature {
+  canne(2, 'La canne', 'Dépense ton or pour améliorer ta canne. Commence par les poumons : plus de temps sous l\'eau, donc plus profond.'),
+  cartes(3, 'Les cartes', 'Les cartes changent ta façon de pêcher et se gardent pour toujours. La première est offerte !'),
+  bestiaire(4, 'Le bestiaire', 'Chaque espèce et chaque variante que tu attrapes y est notée. Les plus rares vivent tout au fond.'),
+  poissonDuJour(5, 'Le poisson du jour', 'Une espèce par jour vaut 3 fois plus cher jusqu\'à minuit.');
+
+  const Feature(this.level, this.title, this.tip);
+
+  /// Niveau du joueur à partir duquel l'élément apparaît.
+  final int level;
+  final String title;
+  final String tip;
+}

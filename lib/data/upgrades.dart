@@ -4,20 +4,23 @@ import 'cards.dart';
 
 /// Améliorations de la canne, achetées en or. Équilibrage centralisé ici.
 enum Upgrade {
-  poumons('Poumons', 'Temps sous l\'eau', 30, maxLevel: 25),
-  plomb('Plomb', 'Vitesse de descente', 40, maxLevel: 25),
-  moulinet('Moulinet', 'Réactivité au doigt', 25, maxLevel: 15),
-  lanterne('Lanterne', 'Taille de la lumière', 50, maxLevel: 15),
-  ferrage('Ferrage', 'Zone de ferrage plus large', 45, maxLevel: 15),
-  hamecon('Hameçon', 'Zone qui accroche la bouche', 35, maxLevel: 12),
-  criee('Criée', 'Prix de vente', 80, maxLevel: 30);
+  poumons('Poumons', 'Temps sous l\'eau', 30, maxLevel: 25, unlockLevel: 2),
+  plomb('Plomb', 'Vitesse de descente', 40, maxLevel: 25, unlockLevel: 4),
+  hamecon('Hameçon', 'Zone qui accroche la bouche', 35, maxLevel: 12, unlockLevel: 5),
+  criee('Criée', 'Prix de vente', 80, maxLevel: 30, unlockLevel: 6),
+  ferrage('Ferrage', 'Zone de ferrage plus large', 45, maxLevel: 15, unlockLevel: 7),
+  lanterne('Lanterne', 'Taille de la lumière', 50, maxLevel: 15, unlockLevel: 8),
+  moulinet('Moulinet', 'Réactivité au doigt', 25, maxLevel: 15, unlockLevel: 9);
 
-  const Upgrade(this.label, this.description, this.baseCost, {required this.maxLevel});
+  const Upgrade(this.label, this.description, this.baseCost, {required this.maxLevel, required this.unlockLevel});
 
   final String label;
   final String description;
   final int baseCost;
   final int maxLevel;
+
+  /// Niveau du joueur à partir duquel l'amélioration apparaît dans la boutique (une à la fois).
+  final int unlockLevel;
 
   int costAt(int level) => (baseCost * pow(1.55, level)).round();
 
