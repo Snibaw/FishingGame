@@ -5,6 +5,7 @@ import 'package:flutter/painting.dart' show HSVColor;
 
 import '../data/species.dart';
 import '../data/variants.dart';
+import 'sprites.dart';
 
 /// Dessine un poisson centré sur [center], tourné vers la droite si [dir] > 0.
 /// La bouche est au bout du museau, en (center.x + dir * length / 2).
@@ -49,6 +50,13 @@ void drawFish(
     canvas.drawCircle(head, h * 0.28, Paint()..color = Color.lerp(dark, light, 0.4)!);
     canvas.drawCircle(head + Offset(h * 0.06, -h * 0.04), max(2.0, h * 0.08), Paint()..color = const Color(0xFFFFFFFF));
     canvas.drawCircle(head + Offset(h * 0.08, -h * 0.04), max(1.2, h * 0.045), Paint()..color = const Color(0xFF111111));
+  }
+
+  final sprite = Sprites.fish[s.id];
+  if (sprite != null) {
+    _drawSprite(canvas, sprite, length, wobble, silhouette, variant);
+    canvas.restore();
+    return;
   }
 
   // Queue, qui ondule.
@@ -145,4 +153,68 @@ void drawFish(
       }
       return (rot(s.color), rot(s.belly));
   }
+}
+
+/// Hauteur du poisson par rapport à sa longueur (image si elle existe, sinon la table d'espèces).
+double fishHeightRatio(Species s) {
+  final img = Sprites.fish[s.id];
+  return img == null ? s.bodyRatio : img.height / img.width;
+}
+
+/// Position de la bouche par rapport au centre du poisson, quand il regarde vers la droite.
+Offset fishMouthOffset(Species s, double length) {
+  final img = Sprites.fish[s.id];
+  if (img == null) return Offset(length * 0.47, length * s.bodyRatio * 0.08);
+  final m = Sprites.fishMouth[s.id]!;
+  final h = length * img.height / img.width;
+  return Offset((m.dx / img.width - 0.5) * length, (m.dy / img.height - 0.5) * h);
+}
+
+/// Dessine l'image d'un poisson, teintée selon sa variante. Le canevas est déjà centré et orienté.
+void _drawSprite(Canvas canvas, Image img, double length, double wobble, bool silhouette, Variant v) {
+  final h = length * img.height / img.width;
+  // Une légère respiration de la nage, faute de queue animée.
+  canvas.scale(1, 1 + sin(wobble) * 0.035);
+  final paint = Paint()..filterQuality = FilterQuality.medium;
+  if (silhouette) {
+    paint.colorFilter = const ColorFilter.mode(Color(0xFF10202E), BlendMode.srcIn);
+  } else {
+    switch (v) {
+      case Variant.normal:
+        break;
+      case Variant.argente:
+        paint.colorFilter = const ColorFilter.matrix(<double>[
+          0.33, 0.33, 0.33, 0, 40, //
+          0.33, 0.33, 0.33, 0, 45,
+          0.33, 0.33, 0.33, 0, 55,
+          0, 0, 0, 1, 0,
+        ]);
+      case Variant.dore:
+        paint.colorFilter = const ColorFilter.matrix(<double>[
+          0.45, 0.45, 0.2, 0, 70, //
+          0.35, 0.35, 0.15, 0, 40,
+          0.1, 0.1, 0.05, 0, 0,
+          0, 0, 0, 1, 0,
+        ]);
+      case Variant.arcEnCiel:
+        paint.colorFilter = ColorFilter.mode(HSVColor.fromAHSV(1, (wobble * 40) % 360, 0.7, 1).toColor(), BlendMode.modulate);
+      case Variant.fantome:
+        paint.color = const Color(0x77FFFFFF);
+        paint.colorFilter = const ColorFilter.mode(Color(0xFFB8F2FF), BlendMode.modulate);
+      case Variant.shiny:
+        // Rotation de teinte d'environ 150°.
+        paint.colorFilter = const ColorFilter.matrix(<double>[
+          -0.33, 0.67, 0.67, 0, 0, //
+          0.67, -0.33, 0.67, 0, 0,
+          0.67, 0.67, -0.33, 0, 0,
+          0, 0, 0, 1, 0,
+        ]);
+    }
+  }
+  canvas.drawImageRect(
+    img,
+    Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+    Rect.fromCenter(center: Offset.zero, width: length, height: h),
+    paint,
+  );
 }

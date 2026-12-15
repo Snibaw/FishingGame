@@ -1,8 +1,18 @@
 import 'dart:math';
 import 'dart:ui';
 
+import 'sprites.dart';
+
+/// Largeur à l'écran du bateau dessiné à partir de l'image.
+const double boatSpriteWidth = 270;
+
 /// Bout de la canne par rapport au centre de la ligne de flottaison du bateau.
-const Offset boatRodTip = Offset(78, -66);
+Offset get boatRodTip {
+  final img = Sprites.boat;
+  if (img == null) return const Offset(78, -66);
+  final k = boatSpriteWidth / img.width;
+  return Offset((Sprites.boatRodTip.dx - img.width / 2) * k, (Sprites.boatRodTip.dy - Sprites.boatWaterline) * k);
+}
 
 /// Petite barque de pêche, dessinée en formes plates. [c] est le centre à la ligne de flottaison.
 /// Renvoie la position du bout de la canne, d'où part le fil.
@@ -10,6 +20,19 @@ Offset drawBoat(Canvas canvas, Offset c, {double tilt = 0}) {
   canvas.save();
   canvas.translate(c.dx, c.dy);
   canvas.rotate(tilt);
+  final img = Sprites.boat;
+  if (img != null) {
+    final k = boatSpriteWidth / img.width;
+    canvas.drawImageRect(
+      img,
+      Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+      Rect.fromLTWH(-boatSpriteWidth / 2, -Sprites.boatWaterline * k, boatSpriteWidth, img.height * k),
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+    canvas.restore();
+    final t = boatRodTip;
+    return c + Offset(t.dx * cos(tilt) - t.dy * sin(tilt), t.dx * sin(tilt) + t.dy * cos(tilt));
+  }
 
   // Ombre douce sous la coque.
   canvas.drawOval(

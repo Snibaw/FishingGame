@@ -10,6 +10,8 @@ import '../data/upgrades.dart';
 import '../data/variants.dart';
 import 'boat_painter.dart';
 import 'fish_painter.dart';
+import 'scenery.dart';
+import 'sprites.dart';
 
 /// Pixels par mètre de profondeur.
 const double ppm = 22;
@@ -83,8 +85,11 @@ class SwimmingFish {
   double turnTimer = 1;
   double fleeTimer = 0;
 
-  double get h => len * s.bodyRatio;
-  Offset get mouth => Offset(x + dir * len * 0.47, y + h * 0.08);
+  double get h => len * fishHeightRatio(s);
+  Offset get mouth {
+    final m = fishMouthOffset(s, len);
+    return Offset(x + dir * m.dx, y + m.dy);
+  }
 
   bool bodyContains(double px, double py) {
     final dx = (px - x) / (len * 0.48);
@@ -134,10 +139,13 @@ class DiveGame extends FlameGame {
 
   /// Le bateau tangue doucement ; le fil part du bout de la canne (monde : surface en y = 0).
   double get boatBob => sin(clock * 1.6) * 2;
+
+  /// Le bateau est un peu à gauche, pour que la canne tombe au milieu de l'écran.
+  double get boatX => size.x / 2 - (Sprites.boat != null ? 50 : 0);
   double get boatTilt => sin(clock * 1.1) * 0.03;
   Offset get rodTip {
     final t = boatTilt;
-    return Offset(size.x / 2, boatBob) +
+    return Offset(boatX, boatBob) +
         Offset(boatRodTip.dx * cos(t) - boatRodTip.dy * sin(t), boatRodTip.dx * sin(t) + boatRodTip.dy * cos(t));
   }
 
@@ -446,8 +454,9 @@ class DiveGame extends FlameGame {
   void _updateReel(double dt) {
     final f = hooked!;
     f.wobble += dt * 14;
-    f.x = hookX - f.dir * f.len * 0.47;
-    f.y = hookY - f.h * 0.08;
+    final m = fishMouthOffset(f.s, f.len);
+    f.x = hookX - f.dir * m.dx;
+    f.y = hookY - m.dy;
 
     reelRetarget -= dt;
     if (reelRetarget <= 0) {
@@ -513,11 +522,11 @@ class DiveGame extends FlameGame {
 
   static Color _waterAt(double depth) {
     const stops = [
-      (0.0, Color(0xFF4FB3D9)),
-      (40.0, Color(0xFF1F78A8)),
-      (120.0, Color(0xFF0E4A73)),
-      (250.0, Color(0xFF07263F)),
-      (450.0, Color(0xFF020B16)),
+      (0.0, Color(0xFF1E8FB5)),
+      (40.0, Color(0xFF0E5C8C)),
+      (120.0, Color(0xFF06345C)),
+      (250.0, Color(0xFF021A33)),
+      (450.0, Color(0xFF010A16)),
     ];
     if (depth <= stops.first.$1) return stops.first.$2;
     for (var i = 1; i < stops.length; i++) {
@@ -545,23 +554,29 @@ class DiveGame extends FlameGame {
       Paint()..shader = Gradient.linear(Offset.zero, Offset(0, h), [_waterAt(topDepth), _waterAt(bottomDepth)]),
     );
 
-    // Ciel et surface quand on est près du bateau.
+    // Rayons de lumière près de la surface.
+    final surfaceY = -camY;
+    drawLightRays(canvas, Rect.fromLTWH(0, max(0.0, surfaceY), w, h), clock, (1 - topDepth / 60).clamp(0.0, 1.0));
+
+    // Ciel, montagnes et bateau quand on est près de la surface.
     if (camY < 0) {
-      final surface = -camY;
-      canvas.drawRect(
-        Rect.fromLTWH(0, 0, w, surface),
-        Paint()..shader = Gradient.linear(Offset.zero, Offset(0, surface), [const Color(0xFFFFD9B0), const Color(0xFFBFE6F5)]),
-      );
+      final surface = surfaceY;
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(0, 0, w, surface));
+      drawSky(canvas, w, surface, clock);
+      canvas.restore();
       final wave = Path()..moveTo(0, surface);
       for (double x = 0; x <= w; x += 8) {
-        wave.lineTo(x, surface + sin(x / 26 + clock * 2) * 3);
+        wave.lineTo(x, surface + sin(x / 26 + clock * 2) * 2.5);
       }
-      wave
-        ..lineTo(w, surface + 10)
-        ..lineTo(0, surface + 10)
-        ..close();
-      canvas.drawPath(wave, Paint()..color = const Color(0xFF4FB3D9));
-      drawBoat(canvas, Offset(w / 2, surface + boatBob), tilt: boatTilt);
+      canvas.drawPath(
+        wave,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = const Color(0x88E6F6FF),
+      );
+      drawBoat(canvas, Offset(boatX, surface + boatBob), tilt: boatTilt);
     }
 
     canvas.save();
@@ -626,7 +641,8 @@ class DiveGame extends FlameGame {
       canvas.save();
       canvas.translate(hookX + (i.isOdd ? 6 : 0), hangY);
       canvas.rotate(-pi / 2 + sin(f.wobble * 0.5) * 0.25);
-      drawFish(canvas, f.s, Offset(-len * 0.47, 0),
+      final m = fishMouthOffset(f.s, len);
+      drawFish(canvas, f.s, Offset(-m.dx, -m.dy),
           length: len, wobble: f.wobble, variant: f.variant, mutation: f.mutation, showMouth: false);
       canvas.restore();
       hangY += len * 0.85;

@@ -1,10 +1,13 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../data/features.dart';
 import '../data/species.dart';
 import '../game/boat_painter.dart';
+import '../game/fish_painter.dart';
+import '../game/scenery.dart';
 import '../game/dive_game.dart';
 import '../state/player.dart';
 import 'dive_screen.dart';
@@ -531,112 +534,83 @@ class _Pill extends StatelessWidget {
   }
 }
 
-/// Décor de la surface : ciel doux, soleil, nuages, îles au loin, mer et barque qui tangue.
+/// Décor de la surface (style réaliste) : ciel, montagnes, barque, et la mer vue en coupe
+/// avec ses rayons de lumière, quelques poissons et le fond.
 class _SeaPainter extends CustomPainter {
   _SeaPainter(this.t);
 
   final double t;
 
+  static final _ambient = [
+    for (final id in ['sardine', 'maquereau', 'poisson_clown', 'rouget', 'dorade', 'sardine', 'bar'])
+      allSpecies.firstWhere((s) => s.id == id),
+  ];
+
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
-    final horizon = h * 0.44;
+    final horizon = h * 0.34;
 
-    // Ciel.
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, w, horizon),
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF6FB7D9), Color(0xFFA8DADC), Color(0xFFFFE3C4)],
-          stops: [0, 0.6, 1],
-        ).createShader(Rect.fromLTWH(0, 0, w, horizon)),
-    );
-    // Soleil avec halo.
-    final sun = Offset(w * 0.76, horizon * 0.5);
-    canvas.drawCircle(
-      sun,
-      90,
-      Paint()
-        ..shader = RadialGradient(colors: [const Color(0x88FFF3D6), const Color(0x00FFF3D6)])
-            .createShader(Rect.fromCircle(center: sun, radius: 90)),
-    );
-    canvas.drawCircle(sun, 30, Paint()..color = const Color(0xFFFFF6E0));
+    drawSky(canvas, w, horizon, t);
 
-    // Nuages qui dérivent lentement.
-    final cloud = Paint()..color = const Color(0xCCFFFFFF);
-    for (var i = 0; i < 3; i++) {
-      final x = ((i * 0.37 + t / (2 * pi) * 0.05 * (i + 1)) % 1.2 - 0.1) * w;
-      final y = horizon * (0.18 + i * 0.16);
-      final s = 0.7 + i * 0.2;
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(x, y), width: 90 * s, height: 22 * s), Radius.circular(11 * s)), cloud);
-      canvas.drawCircle(Offset(x - 12 * s, y - 10 * s), 16 * s, cloud);
-      canvas.drawCircle(Offset(x + 14 * s, y - 8 * s), 12 * s, cloud);
-    }
-
-    // Îles au loin.
-    final island = Paint()..color = const Color(0xFF7FA8A6);
-    canvas.drawPath(
-      Path()
-        ..moveTo(w * 0.02, horizon)
-        ..quadraticBezierTo(w * 0.12, horizon - 34, w * 0.26, horizon)
-        ..close(),
-      island,
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(w * 0.18, horizon)
-        ..quadraticBezierTo(w * 0.26, horizon - 18, w * 0.36, horizon)
-        ..close(),
-      Paint()..color = const Color(0xFF94BDB9),
-    );
-
-    // Mer.
+    // Mer en coupe : surface sombre puis profondeur.
     final sea = Rect.fromLTWH(0, horizon, w, h - horizon);
     canvas.drawRect(
       sea,
       Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF3FA4C9), Color(0xFF1B6F99), Color(0xFF0B3C5D), Color(0xFF06243A)],
-          stops: [0, 0.25, 0.65, 1],
-        ).createShader(sea),
+        ..shader = ui.Gradient.linear(Offset(0, horizon), Offset(0, h), const [
+          Color(0xFF1E8FB5),
+          Color(0xFF0E5C8C),
+          Color(0xFF06345C),
+          Color(0xFF021A33),
+        ], const [0, 0.3, 0.7, 1]),
     );
-    // Reflet du soleil.
-    for (var i = 0; i < 7; i++) {
-      final y = horizon + 8 + i * 9.0;
-      final wd = 50 - i * 5 + sin(t * 2 + i) * 6;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(sun.dx, y), width: wd, height: 2.5), const Radius.circular(2)),
-        Paint()..color = const Color(0x66FFF6E0),
-      );
-    }
-    // Vagues.
-    for (var i = 0; i < 6; i++) {
-      final y = horizon + 24 + i * 36.0;
-      final path = Path()..moveTo(0, y);
-      for (double x = 0; x <= w; x += 10) {
-        path.lineTo(x, y + sin(x / 34 + t + i) * 3);
-      }
-      canvas.drawPath(
-        path,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5
-          ..color = Colors.white.withValues(alpha: 0.16 - i * 0.022),
-      );
+    drawLightRays(canvas, sea, t, 1);
+
+    // Quelques poissons qui passent, à des profondeurs différentes.
+    for (var i = 0; i < _ambient.length; i++) {
+      final s = _ambient[i];
+      final dir = i.isEven ? 1.0 : -1.0;
+      final speed = 0.03 + (i % 3) * 0.015;
+      var p = (t / (2 * pi) * speed * 6 + i * 0.37) % 1.4 - 0.2;
+      if (dir < 0) p = 1 - p;
+      final y = horizon + (h - horizon) * (0.12 + (i * 0.113) % 0.6);
+      drawFish(canvas, s, Offset(p * w, y), length: s.length * 0.4, dir: dir, wobble: t * 6 + i);
     }
 
-    // Barque, fil et flotteur.
-    final boatC = Offset(w / 2, horizon + 8 + sin(t) * 2.5);
-    final tip = drawBoat(canvas, boatC, tilt: sin(t) * 0.035);
-    final floatP = Offset(tip.dx + 14, horizon + 30 + sin(t * 2) * 2.5);
-    canvas.drawLine(tip, floatP, Paint()..color = Colors.white70..strokeWidth = 1);
-    canvas.drawLine(floatP, floatP + const Offset(0, 60), Paint()..color = Colors.white24..strokeWidth = 1);
-    canvas.drawCircle(floatP, 5, Paint()..color = const Color(0xFFE63946));
-    canvas.drawArc(Rect.fromCircle(center: floatP, radius: 5), pi, pi, true, Paint()..color = Colors.white);
+    drawSeabed(canvas, Rect.fromLTWH(0, h - 220, w, 220), t);
+
+    // Ligne de flottaison et petites vagues.
+    final wave = Path()..moveTo(0, horizon);
+    for (double x = 0; x <= w; x += 8) {
+      wave.lineTo(x, horizon + sin(x / 30 + t * 2) * 2.5);
+    }
+    canvas.drawPath(
+      wave,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = const Color(0x88E6F6FF),
+    );
+
+    // Barque, et le fil qui descend jusqu'à l'hameçon.
+    final boatC = Offset(w * 0.42, horizon + 4 + sin(t) * 2);
+    final tip = drawBoat(canvas, boatC, tilt: sin(t) * 0.02);
+    final hookP = Offset(tip.dx + 6 + sin(t * 0.8) * 6, horizon + (h - horizon) * 0.42);
+    canvas.drawLine(tip, hookP, Paint()..color = const Color(0xBBFFFFFF)..strokeWidth = 1.1);
+    final hook = Path()
+      ..moveTo(hookP.dx, hookP.dy)
+      ..lineTo(hookP.dx, hookP.dy + 11)
+      ..arcToPoint(Offset(hookP.dx - 8, hookP.dy + 8), radius: const Radius.circular(5));
+    canvas.drawPath(
+      hook,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2
+        ..strokeCap = StrokeCap.round
+        ..color = const Color(0xFFD6DEE6),
+    );
+    canvas.drawCircle(hookP, 3.5, Paint()..color = const Color(0xFFE05A47));
   }
 
   @override
