@@ -20,6 +20,9 @@ class Sprites {
   /// Position de la bouche de chaque poisson, en pixels de l'image.
   static final Map<String, ui.Offset> fishMouth = {};
 
+  /// Dangers de zone et mouette (oursin, meduse, anguille, mouette_haut, mouette_bas).
+  static final Map<String, ui.Image> hazards = {};
+
   static Future<void> load() async {
     Map<String, dynamic> meta = {};
     try {
@@ -43,6 +46,10 @@ class Sprites {
       fish[e.key] = img;
       final m = ((e.value as Map<String, dynamic>)['mouth'] as List?)?.cast<num>();
       fishMouth[e.key] = m == null ? ui.Offset(img.width.toDouble(), img.height / 2) : ui.Offset(m[0].toDouble(), m[1].toDouble());
+    }
+    for (final id in (meta['hazards'] as Map<String, dynamic>? ?? {}).keys) {
+      final img = await _image('assets/sprites/hazards/$id.png');
+      if (img != null) hazards[id] = img;
     }
   }
 

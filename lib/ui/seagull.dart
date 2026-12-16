@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../game/sprites.dart';
+
 /// Mouette baladeuse : elle traverse le ciel de temps en temps. Un toucher et elle lâche une bouteille.
 class Seagull extends StatefulWidget {
   const Seagull({super.key, required this.enabled, required this.onCaught});
@@ -82,6 +84,14 @@ class _GullPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.translate(size.width / 2, size.height / 2);
     canvas.scale(dir, 1);
+    final img = Sprites.hazards[sin(flap) > 0 ? 'mouette_haut' : 'mouette_bas'];
+    if (img != null) {
+      const wd = 62.0;
+      final ht = wd * img.height / img.width;
+      canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+          Rect.fromCenter(center: Offset.zero, width: wd, height: ht), Paint()..filterQuality = FilterQuality.medium);
+      return;
+    }
     final w = sin(flap) * 12;
     final wing = Paint()..color = const Color(0xFFF2F4F5);
     final tip = Paint()..color = const Color(0xFF3B4046);

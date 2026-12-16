@@ -51,7 +51,7 @@ class _FishPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final len = min(size.width * 0.78, size.height / max(0.4, s.bodyRatio * 1.3));
+    final len = min(size.width * 0.78, size.height * 0.85 / max(0.3, fishHeightRatio(s)));
     drawFish(canvas, s, Offset(size.width * 0.54, size.height / 2),
         length: len, silhouette: silhouette, showMouth: false, variant: variant, mutation: mutation, wobble: 2);
   }

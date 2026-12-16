@@ -173,7 +173,7 @@ const List<Species> allSpecies = [
   Species(
     id: 'hippocampe', name: 'Hippocampe', minDepth: 5, maxDepth: 40,
     rarity: Rarity.rare, value: 55, xp: 13, sizeCm: 15, speed: 25,
-    length: 40, bodyRatio: 0.9, erratic: true,
+    length: 31, bodyRatio: 0.9, erratic: true,
     color: Color(0xFFE0A030), belly: Color(0xFFF6DDA0),
   ),
   Species(
@@ -197,7 +197,7 @@ const List<Species> allSpecies = [
   Species(
     id: 'raie_manta', name: 'Raie manta', minDepth: 110, maxDepth: 210,
     rarity: Rarity.epique, value: 200, xp: 34, sizeCm: 500, speed: 50,
-    length: 150, bodyRatio: 0.45,
+    length: 110, bodyRatio: 0.45,
     color: Color(0xFF26313D), belly: Color(0xFFE8ECEF),
   ),
   Species(

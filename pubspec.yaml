@@ -24,6 +24,7 @@ flutter:
   assets:
     - assets/sprites/
     - assets/sprites/fish/
+    - assets/sprites/hazards/
     - assets/sounds/
     - assets/ui/
     - assets/ui/icons/

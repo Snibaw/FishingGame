@@ -209,6 +209,13 @@ void _drawSprite(Canvas canvas, Image img, double length, double wobble, bool si
         ]);
     }
   }
+  if (img.height > img.width * 1.2) {
+    // Silhouette verticale (hippocampe, raie vue de dessus) : un léger balancement au lieu de l'ondulation.
+    canvas.rotate(sin(wobble * 0.6) * 0.08);
+    canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+        Rect.fromCenter(center: Offset.zero, width: length, height: h), paint);
+    return;
+  }
   _drawSwimming(canvas, img, length, h, wobble, paint);
 }
 

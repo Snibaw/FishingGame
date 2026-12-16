@@ -688,9 +688,45 @@ class DiveGame extends FlameGame {
     hazards.removeWhere((hz) => hz.y < camY - 300);
   }
 
+  /// Dessine un danger avec son image 3D s'il en a une. Renvoie false sinon.
+  bool _drawHazardSprite(Canvas canvas, HazardObj hz) {
+    final id = switch (hz.kind) {
+      Hazard.oursins => 'oursin',
+      Hazard.meduses => 'meduse',
+      Hazard.anguilles => 'anguille',
+      _ => null,
+    };
+    final img = id == null ? null : Sprites.hazards[id];
+    if (img == null) return false;
+    final (wd, sx, sy) = switch (hz.kind) {
+      Hazard.oursins => (40.0, 1.0, 1.0),
+      Hazard.meduses => (36.0, 1 + sin(hz.phase) * 0.08, 1 - sin(hz.phase) * 0.08),
+      _ => (96.0, 1.0, 1.0),
+    };
+    final ht = wd * img.height / img.width;
+    canvas.save();
+    // L'anguille a la tête à droite : on la place derrière sa tête et on la retourne selon sa direction.
+    final c = hz.kind == Hazard.anguilles ? Offset(hz.x - hz.dir * wd / 2, hz.y) : Offset(hz.x, hz.y);
+    canvas.translate(c.dx, c.dy);
+    if (hz.kind == Hazard.anguilles) canvas.rotate(sin(hz.phase * 2) * 0.06);
+    canvas.scale((hz.kind == Hazard.anguilles ? hz.dir : 1) * sx, sy);
+    canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+        Rect.fromCenter(center: Offset.zero, width: wd, height: ht), Paint()..filterQuality = FilterQuality.medium);
+    canvas.restore();
+    if (hz.kind == Hazard.anguilles) {
+      // Les décharges qui crépitent le long du corps.
+      final a = 0.25 + 0.4 * sin(hz.phase * 4).abs();
+      canvas.drawCircle(c, 14, Paint()
+        ..color = Color.fromRGBO(255, 241, 118, a * 0.5)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
+    }
+    return true;
+  }
+
   void _drawHazards(Canvas canvas, double w, double h) {
     for (final hz in hazards) {
       if (hz.y < camY - 80 || hz.y > camY + h + 80) continue;
+      if (_drawHazardSprite(canvas, hz)) continue;
       switch (hz.kind) {
         case Hazard.oursins:
           final p = Offset(hz.x, hz.y);
