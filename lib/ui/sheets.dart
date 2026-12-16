@@ -9,6 +9,7 @@ import '../data/features.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../data/variants.dart';
+import '../data/zones.dart';
 import '../game/fish_painter.dart';
 import '../state/player.dart';
 import 'theme.dart';
@@ -199,24 +200,44 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
                       style: TextStyle(color: Color(0xFFFFD166))),
                 ),
               ),
-            SliverPadding(
-              padding: const EdgeInsets.all(16),
-              sliver: SliverGrid.builder(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  childAspectRatio: 1.0,
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
+            // Une section par zone : on ne voit le nom d'une zone qu'une fois qu'on l'a atteinte.
+            for (final z in Zone.values) ...[
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Text(
+                    player.bestDepth >= z.top ? '${z.label} · ${z.top.round()} m${z == Zone.abysses ? ' et plus' : '–${z.bottom.round()} m'}' : 'Zone inconnue',
+                    style: const TextStyle(color: Color(0xFFFFD166), fontWeight: FontWeight.w800, fontSize: 16),
+                  ),
                 ),
-                itemCount: allSpecies.length,
-                itemBuilder: (ctx, i) => _BestiaryTile(player: player, species: allSpecies[i]),
               ),
-            ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                sliver: SliverGrid.builder(
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    childAspectRatio: 1.0,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                  ),
+                  itemCount: _speciesOf(z).length,
+                  itemBuilder: (ctx, i) => _BestiaryTile(player: player, species: _speciesOf(z)[i]),
+                ),
+              ),
+            ],
+            const SliverToBoxAdapter(child: SizedBox(height: 16)),
           ],
         ),
       ),
     ),
   );
+}
+
+/// Espèces rangées par zone (selon le haut de leur profondeur), boss à la fin.
+List<Species> _speciesOf(Zone z) {
+  final list = allSpecies.where((s) => Zone.at(s.boss ? s.minDepth - 1 : s.minDepth) == z).toList()
+    ..sort((a, b) => a.boss != b.boss ? (a.boss ? 1 : -1) : a.minDepth.compareTo(b.minDepth));
+  return list;
 }
 
 /// Case du bestiaire. Une espèce tout juste découverte a un point jaune :

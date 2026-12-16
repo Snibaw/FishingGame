@@ -8,6 +8,7 @@ import 'feel.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../data/variants.dart';
+import '../data/zones.dart';
 import 'boat_painter.dart';
 import 'fish_painter.dart';
 import 'scenery.dart';
@@ -158,6 +159,10 @@ class DiveGame extends FlameGame {
   double clock = 0;
 
   final List<SwimmingFish> fishes = [];
+  final List<HazardObj> hazards = [];
+  Zone zone = Zone.lagon;
+  final Set<Zone> _bossSpawned = {};
+  double stunTimer = 0;
   final List<Chest> chests = [];
   double nextSpawnY = 0;
   SwimmingFish? hooked;
@@ -293,7 +298,11 @@ class DiveGame extends FlameGame {
       if (f.isAnnounced && !f.announceDone && f.y < camY + size.y + 20 && phase == DivePhase.descending) {
         f.announceDone = true;
         flash = 0.6;
-        _showBanner(f.variant.announced ? 'Un poisson ${f.variant.label.toLowerCase()} approche !' : 'Un poisson légendaire approche !', 2);
+        _showBanner(
+            f.s.boss
+                ? 'Le boss de la zone : ${f.s.name} !'
+                : (f.variant.announced ? 'Un poisson ${f.variant.label.toLowerCase()} approche !' : 'Un poisson légendaire approche !'),
+            2.4);
         Feel.medium();
         Feel.play(Sfx.rarete);
       }
@@ -345,9 +354,11 @@ class DiveGame extends FlameGame {
     if (bumpTimer > 0) bumpTimer -= dt;
     if (bumpFlash > 0) bumpFlash -= dt;
     if (dashTimer > 0) dashTimer -= dt;
+    if (stunTimer > 0) stunTimer -= dt;
+    _updateZone();
     // Frein : sans doigt sur l'écran, l'hameçon descend beaucoup plus lentement.
     final brake = finger || dashTimer > 0 ? 1.0 : brakeFactor;
-    final speed = stats.descentSpeed * ppm * (bumpTimer > 0 ? 0 : 1) * (dashTimer > 0 ? 5 : 1) * brake;
+    final speed = stats.descentSpeed * ppm * (bumpTimer > 0 || stunTimer > 0 ? 0 : 1) * (dashTimer > 0 ? 5 : 1) * brake;
     // Après un rebond, l'hameçon remonte un peu puis repart.
     hookY = max(0, hookY + (speed + bounceVy) * dt);
     final decay = exp(-5 * dt);
@@ -360,7 +371,8 @@ class DiveGame extends FlameGame {
     }
 
     final prevX = hookX;
-    hookX += (targetX - hookX) * min(1.0, stats.follow * dt * (bumpTimer > 0 ? 0.3 : 1)) + bounceVx * dt;
+    hookX += (targetX - hookX) * min(1.0, stats.follow * dt * (bumpTimer > 0 ? 0.3 : 1) * (stunTimer > 0 ? 0 : 1)) + bounceVx * dt;
+    _updateHazards(dt);
     hookX = hookX.clamp(14.0, size.x - 14.0);
     hookVx = (hookX - prevX) / dt;
 
@@ -430,7 +442,7 @@ class DiveGame extends FlameGame {
   double _spawnGap(double depth) => ppm * (0.65 + 1.8 * (1 - densityAt(depth))) * (0.7 + rng.nextDouble() * 0.6);
 
   Species? _pickSpecies(double depth) {
-    final pool = allSpecies.where((s) => depth >= s.minDepth && depth <= s.maxDepth).toList();
+    final pool = allSpecies.where((s) => !s.boss && depth >= s.minDepth && depth <= s.maxDepth).toList();
     if (pool.isEmpty) return null;
     // Les appâts favorisent les raretés ou une espèce précise.
     final fx = stats.cards;
@@ -479,6 +491,8 @@ class DiveGame extends FlameGame {
     }
     // Une rareté apparaît toujours dans le champ, pour que le joueur la voie.
     if (f!.isAnnounced) f.x = size.x * (0.15 + 0.7 * rng.nextDouble());
+
+    _spawnHazard(y);
 
     // Coffres et bouteilles, plus gros en profondeur.
     if (rng.nextDouble() < 0.035 * stats.cards.chestChance) {
@@ -547,6 +561,13 @@ class DiveGame extends FlameGame {
   /// Le ferrage se fait une seule fois, quand les crochets sont pleins ou que l'air manque.
   void _hookFish(SwimmingFish f) {
     caughtFish.add(f);
+    if (f.s.boss) {
+      // Un boss se combat tout de suite, quels que soient les crochets restants.
+      Feel.play(Sfx.accroche);
+      Feel.heavy();
+      _startFinalReel();
+      return;
+    }
     Feel.medium();
     Feel.play(Sfx.accroche);
     final left = stats.cards.hooks - caughtFish.length;
@@ -562,7 +583,181 @@ class DiveGame extends FlameGame {
   SwimmingFish get _hardest => caughtFish.reduce((a, b) => _difficultyOf(b) > _difficultyOf(a) ? b : a);
 
   double _difficultyOf(SwimmingFish f) =>
-      f.s.rarity.difficulty * (1 + 0.15 * f.variant.index) * (f.mutation == Mutation.aucune ? 1 : 1.1);
+      f.s.rarity.difficulty * (1 + 0.15 * f.variant.index) * (f.mutation == Mutation.aucune ? 1 : 1.1) * (f.s.boss ? 1.25 : 1);
+
+  // --- Zones, boss et dangers ---
+
+  void _updateZone() {
+    final depth = hookY / ppm;
+    final z = Zone.at(depth);
+    if (z != zone) {
+      zone = z;
+      _showBanner('Tu entres dans : ${z.label}', 2.2);
+      if (z.hazard != Hazard.aucun) _floaters.add(_Floater(z.hazardText, size.x / 2, hookY + 60, const Color(0xFFFFE0B2)));
+    }
+    // Le boss attend au fond de la zone, une fois par plongée (le Léviathan, une fois par jour).
+    final bz = Zone.values.where((b) => !_bossSpawned.contains(b) && depth >= b.bossDepth - 9 && depth < b.bossDepth).firstOrNull;
+    if (bz != null) {
+      _bossSpawned.add(bz);
+      if (!stats.cards.bosses || (bz == Zone.abysses && !stats.cards.leviathan)) return;
+      final s = speciesById(bz.bossId);
+      final len = min(s.length * 0.75, size.x * 0.62);
+      final f = SwimmingFish(s, size.x * (0.3 + 0.4 * rng.nextDouble()), bz.bossDepth * ppm, rng.nextBool() ? 1 : -1, s.speed * 0.5, len)
+        ..wobble = 0;
+      fishes.add(f);
+    }
+  }
+
+  void _spawnHazard(double y) {
+    final depth = y / ppm;
+    final z = Zone.at(depth);
+    final w = size.x;
+    switch (z.hazard) {
+      case Hazard.aucun:
+        break;
+      case Hazard.oursins:
+        if (rng.nextDouble() < 0.4) {
+          final left = rng.nextBool();
+          hazards.add(HazardObj(Hazard.oursins, left ? 14 + rng.nextDouble() * 30 : w - 14 - rng.nextDouble() * 30, y));
+        }
+      case Hazard.courants:
+        if (rng.nextDouble() < 0.12) hazards.add(HazardObj(Hazard.courants, 0, y, dir: rng.nextBool() ? 1 : -1));
+      case Hazard.meduses:
+        if (rng.nextDouble() < 0.2) {
+          hazards.add(HazardObj(Hazard.meduses, 30 + rng.nextDouble() * (w - 60), y, vx: (rng.nextDouble() - 0.5) * 30)
+            ..phase = rng.nextDouble() * 6);
+        }
+      case Hazard.anguilles:
+        if (rng.nextDouble() < 0.14) {
+          final dir = rng.nextBool() ? 1.0 : -1.0;
+          hazards.add(HazardObj(Hazard.anguilles, dir > 0 ? -40 : w + 40, y, vx: dir * (120 + rng.nextDouble() * 60), dir: dir));
+        }
+    }
+  }
+
+  void _updateHazards(double dt) {
+    final w = size.x;
+    for (final hz in hazards) {
+      hz.phase += dt * 3;
+      if (hz.cooldown > 0) hz.cooldown -= dt;
+      switch (hz.kind) {
+        case Hazard.meduses:
+          hz.x += hz.vx * dt;
+          hz.y += sin(hz.phase * 0.7) * 10 * dt;
+          if (hz.x < 20 || hz.x > w - 20) hz.vx = -hz.vx;
+        case Hazard.anguilles:
+          hz.x += hz.vx * dt;
+          if ((hz.x < -140 && hz.vx < 0) || (hz.x > w + 140 && hz.vx > 0)) {
+            hz.vx = -hz.vx;
+            hz.dir = -hz.dir;
+          }
+        default:
+          break;
+      }
+      if (!hz.inside(hookX, hookY)) continue;
+      switch (hz.kind) {
+        case Hazard.courants:
+          // Le courant déporte l'hameçon.
+          hookX = (hookX + hz.dir * 110 * dt).clamp(14.0, w - 14.0);
+          targetX += hz.dir * 40 * dt;
+        case Hazard.oursins:
+        case Hazard.meduses:
+          if (hz.cooldown > 0) break;
+          hz.cooldown = 1.2;
+          final cost = hz.kind == Hazard.oursins ? 1.0 : 1.5;
+          timeLeft = max(0.0, timeLeft - cost);
+          bumpFlash = 0.35;
+          if (hz.kind == Hazard.oursins) {
+            bounceVx = (hookX < w / 2 ? 1 : -1) * 200;
+            targetX = (hookX + (hookX < w / 2 ? 50 : -50)).clamp(14.0, w - 14.0);
+          }
+          _floaters.add(_Floater('Aïe ! -${cost.toStringAsFixed(cost == 1 ? 0 : 1).replaceAll('.', ',')} s', hookX, hookY - 24, const Color(0xFFFF8A80)));
+          Feel.play(Sfx.rebond);
+          Feel.medium();
+        case Hazard.anguilles:
+          if (hz.cooldown > 0) break;
+          hz.cooldown = 2;
+          stunTimer = 1;
+          bumpFlash = 0.5;
+          _floaters.add(_Floater('Bzzz ! Paralysé', hookX, hookY - 24, const Color(0xFFFFF176)));
+          Feel.heavy();
+        case Hazard.aucun:
+          break;
+      }
+    }
+    hazards.removeWhere((hz) => hz.y < camY - 300);
+  }
+
+  void _drawHazards(Canvas canvas, double w, double h) {
+    for (final hz in hazards) {
+      if (hz.y < camY - 80 || hz.y > camY + h + 80) continue;
+      switch (hz.kind) {
+        case Hazard.oursins:
+          final p = Offset(hz.x, hz.y);
+          final spike = Paint()
+            ..color = const Color(0xFF1B1024)
+            ..strokeWidth = 1.6
+            ..strokeCap = StrokeCap.round;
+          for (var i = 0; i < 16; i++) {
+            final a = i * pi / 8 + sin(clock + i) * 0.05;
+            canvas.drawLine(p, p + Offset(cos(a), sin(a)) * 19, spike);
+          }
+          canvas.drawCircle(p, 10, Paint()..color = const Color(0xFF3A1F4A));
+          canvas.drawCircle(p - const Offset(3, 3), 3, Paint()..color = const Color(0x55FFFFFF));
+        case Hazard.meduses:
+          final p = Offset(hz.x, hz.y);
+          final pulse = 1 + sin(hz.phase) * 0.12;
+          final tent = Paint()
+            ..color = const Color(0x88F8A5D8)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4;
+          for (var i = -2; i <= 2; i++) {
+            final path = Path()..moveTo(p.dx + i * 5, p.dy + 4);
+            for (var k = 1; k <= 6; k++) {
+              path.lineTo(p.dx + i * 5 + sin(hz.phase + k + i) * 3, p.dy + 4 + k * 5);
+            }
+            canvas.drawPath(path, tent);
+          }
+          canvas.drawArc(Rect.fromCenter(center: p, width: 34 * pulse, height: 26 / pulse), pi, pi, true,
+              Paint()..color = const Color(0xAAF48FC8));
+          canvas.drawArc(Rect.fromCenter(center: p - const Offset(0, 3), width: 18 * pulse, height: 12), pi, pi, true,
+              Paint()..color = const Color(0x55FFFFFF));
+        case Hazard.anguilles:
+          final body = Path()..moveTo(hz.x, hz.y);
+          for (var i = 1; i <= 18; i++) {
+            final x = hz.x - hz.dir * i * 5;
+            body.lineTo(x, hz.y + sin(hz.phase * 2 + i * 0.6) * 5 * (i / 18));
+          }
+          canvas.drawPath(
+              body,
+              Paint()
+                ..color = const Color(0xFF2E3A1E)
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 8
+                ..strokeCap = StrokeCap.round);
+          canvas.drawPath(
+              body,
+              Paint()
+                ..color = Color.fromRGBO(255, 241, 118, 0.35 + 0.35 * sin(hz.phase * 4).abs())
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 2);
+          canvas.drawCircle(Offset(hz.x + hz.dir * 2, hz.y - 2), 1.8, Paint()..color = const Color(0xFFFFF176));
+        case Hazard.courants:
+          final streak = Paint()
+            ..color = const Color(0x33E6F6FF)
+            ..strokeWidth = 2
+            ..strokeCap = StrokeCap.round;
+          for (var i = 0; i < 9; i++) {
+            final yy = hz.y + (i - 4) * ppm * 0.33;
+            final off = ((clock * 160 * hz.dir + i * 97) % (w + 120)) - 60;
+            final x = hz.dir > 0 ? off : w - off;
+            canvas.drawLine(Offset(x, yy), Offset(x - hz.dir * 40, yy), streak);
+          }
+        case Hazard.aucun:
+          break;
+      }
+    }
+  }
 
   void _addCombo(SwimmingFish f) {
     combo++;
@@ -587,7 +782,7 @@ class DiveGame extends FlameGame {
     phase = DivePhase.reeling;
     // Plus la grappe est grosse, plus le combat est dur (+10 % par poisson en plus).
     reelDifficulty = _difficultyOf(f) * (1 + 0.1 * (caughtFish.length - 1));
-    reelStyle = ReelStyle.of(f.s.rarity);
+    reelStyle = f.s.boss ? ReelStyle.legende : ReelStyle.of(f.s.rarity);
     reelFish = 0.5;
     reelTarget = 0.5;
     reelRetarget = 0.6;
@@ -600,7 +795,7 @@ class DiveGame extends FlameGame {
     pullCooldown = 1.2;
     reelZone = ((targetX - reelBar.left) / reelBar.width - stats.reelZone / 2).clamp(0.0, 1 - stats.reelZone);
     reelProgress = 0.35;
-    _showBanner(caughtFish.length > 1 ? 'Ferre le plus coriace : ${f.s.name} !' : reelStyle.intro, 2);
+    _showBanner(f.s.boss ? 'Combat contre ${f.s.name} !' : (caughtFish.length > 1 ? 'Ferre le plus coriace : ${f.s.name} !' : reelStyle.intro), 2);
   }
 
   /// Comportement du poisson dans la barre : chaque rareté a sa personnalité.
@@ -869,6 +1064,18 @@ class DiveGame extends FlameGame {
       _text(canvas, '${m * 25} m', Offset(22, y - 7), size: 11, color: const Color(0x88FFFFFF));
     }
 
+    _drawHazards(canvas, w, h);
+
+    // Record de profondeur : une ligne en pointillés.
+    final rec = stats.cards.recordDepth * ppm;
+    if (rec > ppm * 5 && rec > camY - 10 && rec < camY + h + 10) {
+      for (double x = 0; x < w; x += 18) {
+        canvas.drawLine(Offset(x, rec), Offset(x + 9, rec), Paint()..color = const Color(0x88FFD166)..strokeWidth = 1.5);
+      }
+      _text(canvas, 'Record ${stats.cards.recordDepth.round()} m', Offset(w - 10, rec - 18), size: 11, alignRight: true,
+          color: const Color(0xCCFFD166));
+    }
+
     for (final c in chests) {
       if (c.y < camY - 60 || c.y > camY + h + 60) continue;
       _drawChest(canvas, c);
@@ -1001,6 +1208,12 @@ class DiveGame extends FlameGame {
           _drawSparkle(canvas, Offset(f.x, f.y), f.sparkleColor, dark);
         }
       }
+      // Les méduses et les anguilles luisent un peu : on les voit venir dans le noir.
+      for (final hz in hazards) {
+        if (hz.y < camY - 50 || hz.y > camY + h + 50) continue;
+        if (hz.kind == Hazard.meduses) _drawSparkle(canvas, Offset(hz.x, hz.y), const Color(0xFFF48FC8), dark * 0.8);
+        if (hz.kind == Hazard.anguilles) _drawSparkle(canvas, Offset(hz.x - hz.dir * 40, hz.y), const Color(0xFFFFF176), dark * 0.6);
+      }
       for (final c in chests) {
         if (c.taken || c.y < camY - 50 || c.y > camY + h + 50) continue;
         _drawSparkle(canvas, Offset(c.x, c.y), c.tier.color, dark * 0.8);
@@ -1127,6 +1340,7 @@ class DiveGame extends FlameGame {
   void _drawHud(Canvas canvas, double w, double h) {
     final depth = (hookY / ppm).round();
     _text(canvas, '$depth m', Offset(w - 16, 44), size: 26, bold: true, alignRight: true);
+    _text(canvas, zone.label, Offset(w - 16, 76), size: 12, alignRight: true, color: const Color(0xAAFFFFFF));
 
     // Jauge d'air.
     final ratio = (timeLeft / stats.diveTime).clamp(0.0, 1.0);
@@ -1249,6 +1463,36 @@ class DiveGame extends FlameGame {
     if (center) dx -= tp.width / 2;
     if (alignRight) dx -= tp.width;
     tp.paint(canvas, Offset(dx, at.dy));
+  }
+}
+
+/// Un danger de zone : oursin, méduse, anguille électrique ou courant.
+class HazardObj {
+  HazardObj(this.kind, this.x, this.y, {this.vx = 0, this.dir = 1});
+  final Hazard kind;
+  double x, y, vx, dir;
+  double cooldown = 0, phase = 0;
+
+  /// Rayon de contact (les courants sont des bandes, voir [inside]).
+  double get r => switch (kind) {
+        Hazard.oursins => 13,
+        Hazard.meduses => 16,
+        Hazard.anguilles => 10,
+        _ => 0,
+      };
+
+  bool inside(double px, double py) {
+    switch (kind) {
+      case Hazard.courants:
+        return (py - y).abs() < ppm * 1.6;
+      case Hazard.anguilles:
+        // Corps allongé : un segment de 90 px derrière la tête.
+        final tail = x - dir * 90;
+        final lo = min(x, tail), hi = max(x, tail);
+        return px > lo - 8 && px < hi + 8 && (py - y - sin(phase + (px - x) / 20) * 5).abs() < 10;
+      default:
+        return (Offset(px, py) - Offset(x, y)).distance < r + 6;
+    }
   }
 }
 

@@ -38,6 +38,7 @@ class Species {
     required this.belly,
     this.glows = false,
     this.erratic = false,
+    this.boss = false,
   });
 
   final String id;
@@ -69,6 +70,9 @@ class Species {
 
   /// Change souvent de direction.
   final bool erratic;
+
+  /// Boss de zone : n'apparaît qu'une fois, au fond de sa zone (voir zones.dart).
+  final bool boss;
 
   double get midDepth => (minDepth + maxDepth) / 2;
 }
@@ -157,6 +161,100 @@ const List<Species> allSpecies = [
     rarity: Rarity.legendaire, value: 900, xp: 120, sizeCm: 190, speed: 55,
     length: 140, bodyRatio: 0.34, erratic: true,
     color: Color(0xFF2F4E7A), belly: Color(0xFFD8C27A),
+  ),
+
+  // --- Lot 5 : de nouvelles espèces pour chaque zone ---
+  Species(
+    id: 'girelle', name: 'Girelle paon', minDepth: 2, maxDepth: 40,
+    rarity: Rarity.peuCommun, value: 14, xp: 5, sizeCm: 20, speed: 90,
+    length: 50, bodyRatio: 0.3, erratic: true,
+    color: Color(0xFF2FA37A), belly: Color(0xFFF2C14E),
+  ),
+  Species(
+    id: 'hippocampe', name: 'Hippocampe', minDepth: 5, maxDepth: 40,
+    rarity: Rarity.rare, value: 55, xp: 13, sizeCm: 15, speed: 25,
+    length: 40, bodyRatio: 0.9, erratic: true,
+    color: Color(0xFFE0A030), belly: Color(0xFFF6DDA0),
+  ),
+  Species(
+    id: 'perroquet', name: 'Poisson-perroquet', minDepth: 40, maxDepth: 100,
+    rarity: Rarity.commun, value: 16, xp: 5, sizeCm: 45, speed: 60,
+    length: 78, bodyRatio: 0.42,
+    color: Color(0xFF3BB8A8), belly: Color(0xFFF08BB0),
+  ),
+  Species(
+    id: 'murene', name: 'Murène', minDepth: 45, maxDepth: 110,
+    rarity: Rarity.rare, value: 80, xp: 17, sizeCm: 150, speed: 55,
+    length: 140, bodyRatio: 0.12,
+    color: Color(0xFF5E6B2E), belly: Color(0xFFC9C77A),
+  ),
+  Species(
+    id: 'coryphene', name: 'Coryphène', minDepth: 100, maxDepth: 200,
+    rarity: Rarity.commun, value: 30, xp: 8, sizeCm: 100, speed: 140,
+    length: 100, bodyRatio: 0.3,
+    color: Color(0xFF2E9E5B), belly: Color(0xFFF2D43A),
+  ),
+  Species(
+    id: 'raie_manta', name: 'Raie manta', minDepth: 110, maxDepth: 210,
+    rarity: Rarity.epique, value: 200, xp: 34, sizeCm: 500, speed: 50,
+    length: 150, bodyRatio: 0.45,
+    color: Color(0xFF26313D), belly: Color(0xFFE8ECEF),
+  ),
+  Species(
+    id: 'calmar_luciole', name: 'Calmar luciole', minDepth: 200, maxDepth: 350,
+    rarity: Rarity.commun, value: 40, xp: 10, sizeCm: 7, speed: 80,
+    length: 40, bodyRatio: 0.3, glows: true, erratic: true,
+    color: Color(0xFF2F4FA0), belly: Color(0xFF8FD8FF),
+  ),
+  Species(
+    id: 'requin_lutin', name: 'Requin-lutin', minDepth: 220, maxDepth: 360,
+    rarity: Rarity.epique, value: 320, xp: 45, sizeCm: 350, speed: 60,
+    length: 140, bodyRatio: 0.22,
+    color: Color(0xFFD9A0A8), belly: Color(0xFFF2D6D8),
+  ),
+  Species(
+    id: 'dragon_abysses', name: 'Dragon des abysses', minDepth: 350, maxDepth: 600,
+    rarity: Rarity.rare, value: 220, xp: 30, sizeCm: 40, speed: 70,
+    length: 76, bodyRatio: 0.18, glows: true,
+    color: Color(0xFF141418), belly: Color(0xFF3A3050),
+  ),
+  Species(
+    id: 'grenadier', name: 'Grenadier abyssal', minDepth: 330, maxDepth: 600,
+    rarity: Rarity.commun, value: 90, xp: 16, sizeCm: 80, speed: 50,
+    length: 90, bodyRatio: 0.22,
+    color: Color(0xFF6D6A70), belly: Color(0xFFB4B0B8),
+  ),
+
+  // --- Boss de zone (un par zone, au fond de la zone) ---
+  Species(
+    id: 'boss_dorade', name: 'Dorade royale géante', minDepth: 40, maxDepth: 40,
+    rarity: Rarity.legendaire, value: 250, xp: 50, sizeCm: 120, speed: 50,
+    length: 190, bodyRatio: 0.5, boss: true,
+    color: Color(0xFFC9A64A), belly: Color(0xFFF7E7B0),
+  ),
+  Species(
+    id: 'boss_barracuda', name: 'Barracuda', minDepth: 100, maxDepth: 100,
+    rarity: Rarity.legendaire, value: 900, xp: 110, sizeCm: 190, speed: 120,
+    length: 220, bodyRatio: 0.16, boss: true,
+    color: Color(0xFF5A6C7A), belly: Color(0xFFD8DEE3),
+  ),
+  Species(
+    id: 'boss_espadon', name: 'Espadon', minDepth: 200, maxDepth: 200,
+    rarity: Rarity.legendaire, value: 1800, xp: 180, sizeCm: 400, speed: 130,
+    length: 240, bodyRatio: 0.2, boss: true,
+    color: Color(0xFF2B3E5C), belly: Color(0xFFC6CFDA),
+  ),
+  Species(
+    id: 'boss_calmar', name: 'Calmar géant', minDepth: 350, maxDepth: 350,
+    rarity: Rarity.legendaire, value: 3500, xp: 280, sizeCm: 1200, speed: 60,
+    length: 250, bodyRatio: 0.3, boss: true, glows: true,
+    color: Color(0xFFA8323A), belly: Color(0xFFE8A0A0),
+  ),
+  Species(
+    id: 'boss_leviathan', name: 'Léviathan', minDepth: 500, maxDepth: 500,
+    rarity: Rarity.legendaire, value: 8000, xp: 500, sizeCm: 2500, speed: 70,
+    length: 280, bodyRatio: 0.16, boss: true, glows: true,
+    color: Color(0xFF15202E), belly: Color(0xFF3FD0C0),
   ),
 ];
 

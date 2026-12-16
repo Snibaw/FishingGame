@@ -152,6 +152,7 @@ class _CatchRevealState extends State<_CatchReveal> with TickerProviderStateMixi
                             runSpacing: 6,
                             alignment: WrapAlignment.center,
                             children: [
+                              if (c.species.boss) const _Chip('Boss vaincu !', Color(0xFFFF7043)),
                               if (c.isNew) const _Chip('Nouvelle espèce !', Color(0xFFFFD166)),
                               if (c.isNewVariant) _Chip('Nouvelle variante : ${c.variant.label}', c.variant.color),
                               if (c.isDaily) const _Chip('Poisson du jour ×3', Color(0xFFFF8A50)),

@@ -81,6 +81,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         )),
     ];
     final rewards = player.openChests([for (final c in outcome.chests) (c.tier, c.depth)]);
+    final newBosses = [
+      for (final c in results)
+        if (c.species.boss && player.beatBoss(c.species.id)) c.species.name,
+    ];
     player.recordDiveResults(
         catches: results, maxDepth: outcome.maxDepth, chests: outcome.chests.length, dodges: outcome.perfectDodges);
     setState(() {
@@ -89,6 +93,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       } else {
         final gold = results.fold<int>(0, (a, c) => a + c.value);
         _lastMessage = '${results.map((c) => c.species.name).join(', ')} : +$gold or';
+      }
+      if (newBosses.isNotEmpty) {
+        _lastMessage = '${_lastMessage!}\nPremière victoire contre ${newBosses.join(', ')} : un tirage de carte offert !';
       }
       if (outcome.chestsLost > 0) {
         _lastMessage = '${_lastMessage!}\nÉchec : ${outcome.chestsLost > 1 ? '${outcome.chestsLost} coffres perdus' : 'coffre perdu'}, aucun poisson ferré.';
@@ -108,6 +115,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final st = player.stats;
     final fx = st.cards;
     fx.variantLuck *= player.debugLuck;
+    fx.leviathan = player.leviathanAvailable;
+    // Les boss de zone arrivent une fois les bases acquises.
+    fx.bosses = player.level >= 5;
+    fx.recordDepth = player.bestDepth;
     var sell = st.sellMultiplier;
     final tide = Tide.at(DateTime.now());
     if (tide.active && player.unlocked(Feature.maree)) {

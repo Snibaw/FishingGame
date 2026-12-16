@@ -182,4 +182,8 @@ class CardEffects {
   /// Réglés par les appâts et la marée, pour une plongée.
   double rareWeight = 1, favoredWeight = 1;
   String? favoredSpecies;
+
+  /// Le Léviathan ne se montre qu'une fois par jour ; record de profondeur affiché pendant la plongée.
+  bool leviathan = true, bosses = true;
+  double recordDepth = 0;
 }

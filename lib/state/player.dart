@@ -259,7 +259,7 @@ class Player extends ChangeNotifier {
 
   /// Une espèce tirée chaque jour (la même toute la journée), hors légendaires.
   static Species dailySpecies(DateTime now) {
-    final pool = allSpecies.where((s) => s.rarity != Rarity.legendaire).toList();
+    final pool = allSpecies.where((s) => s.rarity != Rarity.legendaire && !s.boss).toList();
     final seed = now.year * 10000 + now.month * 100 + now.day;
     return pool[Random(seed).nextInt(pool.length)];
   }
@@ -463,6 +463,22 @@ class Player extends ChangeNotifier {
     return true;
   }
 
+  // --- Boss de zone ---
+
+  final Set<String> bossesBeaten = {};
+  String _leviathanDay = '';
+
+  bool get leviathanAvailable => _leviathanDay != _dayKey(DateTime.now());
+
+  /// Un boss ramené : la première victoire donne un tirage de carte. Renvoie true si c'est la première.
+  bool beatBoss(String id) {
+    if (id == 'boss_leviathan') _leviathanDay = _dayKey(DateTime.now());
+    final first = bossesBeaten.add(id);
+    if (first) bonusCardPicks++;
+    _changed();
+    return first;
+  }
+
   /// La mouette baladeuse lâche une bouteille.
   List<ChestReward> gullReward() => openChests([(ChestTier.bouteille, 25 + level * 4.0)]);
 
@@ -511,6 +527,8 @@ class Player extends ChangeNotifier {
     bait = null;
     cardPacksBought = 0;
     bonusCardPicks = 0;
+    bossesBeaten.clear();
+    _leviathanDay = '';
     _challengeDay = '';
     _changed();
   }
@@ -528,6 +546,8 @@ class Player extends ChangeNotifier {
         'bait': bait?.name,
         'packs': cardPacksBought,
         'bonusPicks': bonusCardPicks,
+        'bosses': bossesBeaten.toList(),
+        'leviathan': _leviathanDay,
         'defis': {
           'd': _challengeDay,
           'l': [
@@ -560,6 +580,10 @@ class Player extends ChangeNotifier {
     bait = Bait.values.where((b) => b.name == j['bait']).firstOrNull;
     cardPacksBought = j['packs'] as int? ?? 0;
     bonusCardPicks = j['bonusPicks'] as int? ?? 0;
+    bossesBeaten
+      ..clear()
+      ..addAll((j['bosses'] as List<dynamic>? ?? []).cast<String>());
+    _leviathanDay = j['leviathan'] as String? ?? '';
     final d = j['defis'] as Map<String, dynamic>?;
     if (d != null) {
       try {
