@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flame/game.dart';
 import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle, FontWeight, Shadow;
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'feel.dart';
 
 import '../data/species.dart';
@@ -116,7 +117,7 @@ class SwimmingFish {
 
   /// Rareté annoncée par un éclat de lumière quand elle entre dans le champ.
   bool get isAnnounced => variant.announced || s.rarity == Rarity.legendaire;
-  bool announceDone = false;
+  bool announceDone = false, wantedDone = false;
 
   /// Assez précieux pour briller dans le noir et apparaître au sonar.
   bool get precious => s.rarity.index >= Rarity.rare.index || variant != Variant.normal || mutation != Mutation.aucune;
@@ -143,12 +144,18 @@ class SwimmingFish {
 
 /// La scène de plongée. Toute la logique et le dessin sont ici ; le widget lui transmet le doigt.
 class DiveGame extends FlameGame {
-  DiveGame({required this.stats, required this.onEnd, this.tutorial = false, int? seed}) : rng = Random(seed);
+  DiveGame({required this.stats, required this.onEnd, this.tutorial = false, this.reelTutorial = false, int? seed}) : rng = Random(seed);
 
   final DiveStats stats;
 
   /// Premières plongées : bulles d'aide pour apprendre les commandes.
   final bool tutorial;
+
+  /// Tutoriel du mini-jeu de ferrage (tant que le joueur n'a jamais rien attrapé) :
+  /// le combat attend, un doigt montre le geste, et tout démarre quand le joueur touche l'écran.
+  final bool reelTutorial;
+  bool _reelTuto = false, _reelTutoDone = false;
+  double _reelTutoTime = 0;
   final void Function(DiveOutcome) onEnd;
   final Random rng;
 
@@ -238,6 +245,7 @@ class DiveGame extends FlameGame {
   void pointerDown(Offset p) {
     finger = true;
     targetX = p.dx;
+    if (_reelTuto && _reelTutoTime > 0.6) _endReelTuto();
     // Carte « Coup de plomb » : double tap = plongée éclair.
     if (stats.cards.dash && phase == DivePhase.descending && clock - lastTap < 0.3 && dashTimer <= 0) {
       dashTimer = 0.4;
@@ -246,7 +254,19 @@ class DiveGame extends FlameGame {
     lastTap = clock;
   }
 
-  void pointerMove(Offset p) => targetX = p.dx;
+  void pointerMove(Offset p) {
+    targetX = p.dx;
+    // Doigt resté posé depuis la descente : un vrai glissement suffit à lancer le combat.
+    if (_reelTuto && _reelTutoTime > 0.6 && (p.dx - _reelTutoFrom).abs() > 24) _endReelTuto();
+  }
+
+  double _reelTutoFrom = 0;
+
+  void _endReelTuto() {
+    _reelTuto = false;
+    _reelTutoDone = true;
+    Feel.select();
+  }
 
   void pointerUp() => finger = false;
 
@@ -305,6 +325,14 @@ class DiveGame extends FlameGame {
     _floaters.removeWhere((f) => f.age > 1.1);
     // Une rareté s'annonce par un éclat de lumière quand elle arrive en bas de l'écran.
     for (final f in fishes) {
+      if (f.s.id == stats.cards.wanted && !f.wantedDone && f.y < camY + size.y + 20 && phase == DivePhase.descending) {
+        f.wantedDone = true;
+        if (!f.isAnnounced) {
+          _showBanner('Poisson recherché : ${f.s.name} !', 2);
+          Feel.select();
+          Feel.play(Sfx.rarete);
+        }
+      }
       if (f.isAnnounced && !f.announceDone && f.y < camY + size.y + 20 && phase == DivePhase.descending) {
         f.announceDone = true;
         flash = 0.6;
@@ -843,6 +871,13 @@ class DiveGame extends FlameGame {
     pullCooldown = 1.2;
     reelZone = ((targetX - reelBar.left) / reelBar.width - stats.reelZone / 2).clamp(0.0, 1 - stats.reelZone);
     reelProgress = 0.35;
+    if (reelTutorial && !_reelTutoDone) {
+      _reelTuto = true;
+      _reelTutoTime = 0;
+      _reelTutoFrom = targetX;
+      bannerTime = 0;
+      return;
+    }
     _showBanner(f.s.boss ? 'Combat contre ${f.s.name} !' : (caughtFish.length > 1 ? 'Ferre le plus coriace : ${f.s.name} !' : reelStyle.intro), 2);
   }
 
@@ -904,6 +939,15 @@ class DiveGame extends FlameGame {
   void _updateReel(double dt) {
     for (final f in caughtFish) {
       f.wobble += dt * 16; // Ils se débattent au bout de la ligne.
+    }
+    if (_reelTuto) {
+      // Démonstration : le poisson va et vient, la zone le suit comme si un doigt la guidait.
+      _reelTutoTime += dt;
+      final prev = reelFish;
+      reelFish = 0.5 + 0.28 * sin(_reelTutoTime * 1.6);
+      reelTarget = reelFish + (reelFish - prev);
+      reelZone = (reelFish - stats.reelZone / 2 + 0.04 * sin(_reelTutoTime * 1.6 - 0.9)).clamp(0.0, 1 - stats.reelZone);
+      return;
     }
 
     // Légendaire : à 60 %, il passe à la deuxième phase et se met à tirer.
@@ -1288,6 +1332,14 @@ class DiveGame extends FlameGame {
       // Près de la surface, l'auréole est dessinée derrière le poisson (voir plus haut).
       _drawSparkle(canvas, Offset(f.x, f.y), f.sparkleColor, 0.35);
     }
+    // Le poisson recherché porte un repère doré au-dessus de lui, visible même dans le noir.
+    final wanted = stats.cards.wanted;
+    if (wanted != null && phase == DivePhase.descending) {
+      for (final f in fishes) {
+        if (f.s.id != wanted || caughtFish.contains(f) || f.y < camY - 50 || f.y > camY + h + 50) continue;
+        _drawWantedPin(canvas, Offset(f.x, f.y - f.h * 0.5 - 10));
+      }
+    }
     canvas.restore();
 
     if (stats.cards.sonar && phase == DivePhase.descending) _drawSonar(canvas, w, h);
@@ -1492,6 +1544,47 @@ class DiveGame extends FlameGame {
         size: 11,
         center: true,
         color: pulling ? const Color(0xFFFF8A80) : const Color(0xAAFFFFFF));
+    if (_reelTuto) _renderReelTuto(canvas, panel, bar);
+  }
+
+  /// Le doigt qui montre le geste du mini-jeu, façon tutoriel de jeu de pêche.
+  void _renderReelTuto(Canvas canvas, Rect panel, Rect bar) {
+    final zoneCenter = bar.left + bar.width * (reelZone + stats.reelZone / 2);
+    final top = _tutoTop(bar) + 30;
+    // Fond pour lire le texte.
+    final box = Rect.fromLTWH(bar.left - 8, top - 6, bar.width + 16, 128);
+    canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(14)), Paint()..color = const Color(0xCC0B1A2A));
+    _text(canvas, 'Garde le poisson dans la zone verte', Offset(box.center.dx, top + 4), size: 16, bold: true, center: true);
+    _text(canvas, 'Glisse le doigt à gauche et à droite.\nLa barre jaune se remplit : le poisson est ferré !',
+        Offset(box.center.dx, top + 28), size: 13, center: true, color: const Color(0xDDFFFFFF));
+    final blink = (sin(_reelTutoTime * 5) + 1) / 2;
+    _text(canvas, 'Touche l\'écran pour commencer', Offset(box.center.dx, top + 92),
+        size: 13, bold: true, center: true, color: Color.fromRGBO(255, 209, 102, 0.5 + 0.5 * blink));
+    // Le doigt sous la barre, qui suit la zone.
+    final icon = TextPainter(
+      text: TextSpan(
+        text: String.fromCharCode(Icons.touch_app_rounded.codePoint),
+        style: const TextStyle(
+            fontFamily: 'MaterialIcons', fontSize: 54, color: Color(0xFFFFFFFF), shadows: [Shadow(color: Color(0xCC000000), blurRadius: 8)]),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    icon.paint(canvas, Offset(zoneCenter - icon.width * 0.42, bar.top + 6));
+  }
+
+  double _tutoTop(Rect bar) => bar.bottom + 14 + 10 + 22;
+
+  /// Repère du poisson recherché : une flèche dorée qui rebondit.
+  void _drawWantedPin(Canvas canvas, Offset at) {
+    final y = at.dy - 6 - 4 * sin(clock * 6).abs();
+    final path = Path()
+      ..moveTo(at.dx, y)
+      ..lineTo(at.dx - 8, y - 11)
+      ..lineTo(at.dx + 8, y - 11)
+      ..close();
+    canvas.drawPath(path, Paint()..color = const Color(0xFF000000).withValues(alpha: 0.5)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    canvas.drawPath(path, Paint()..color = const Color(0xFFFFD166));
+    canvas.drawCircle(Offset(at.dx, y - 17), 5, Paint()..color = const Color(0xFFFFD166));
   }
 
   static double _hash(int n) {

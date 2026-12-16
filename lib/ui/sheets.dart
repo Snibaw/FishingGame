@@ -12,6 +12,7 @@ import '../data/variants.dart';
 import '../data/zones.dart';
 import '../game/fish_painter.dart';
 import '../state/player.dart';
+import 'fx.dart' show SizeCompare;
 import 'theme.dart';
 
 /// Un poisson dessiné, pour les menus.
@@ -283,7 +284,7 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
     final known = e != null;
     final fresh = known && !e.claimed;
     return GestureDetector(
-      onTap: fresh ? _tap : null,
+      onTap: fresh ? _tap : (known ? () => showSpeciesSheet(context, widget.player, s) : null),
       child: AnimatedBuilder(
         animation: _anim,
         builder: (context, _) {
@@ -337,6 +338,12 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
                     ],
                   ),
                 ),
+                if (widget.player.wanted == s.id)
+                  const Positioned(
+                    left: 8,
+                    top: 8,
+                    child: Icon(Icons.my_location_rounded, color: Color(0xFFFFD166), size: 20),
+                  ),
                 if (fresh)
                   Positioned(
                     right: 6,
@@ -374,6 +381,107 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
   }
 }
 
+
+/// Fiche détaillée d'une espèce : taille, rareté, profondeurs, variantes, taille comparée,
+/// et le bouton pour la marquer « recherchée » (repère doré pendant la plongée).
+Future<void> showSpeciesSheet(BuildContext context, Player player, Species s) {
+  return showWoodSheet(
+    context: context,
+    backgroundColor: _sheetColor,
+    isScrollControlled: true,
+    builder: (ctx) => ListenableBuilder(
+      listenable: player,
+      builder: (ctx, _) {
+        final e = player.bestiary[s.id]!;
+        final stars = masteryStars(e.count);
+        final zone = Zone.at(s.boss ? s.minDepth - 1 : s.minDepth);
+        final wanted = player.wanted == s.id;
+        Widget row(String k, String v, [Color? c]) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(children: [
+                Text(k, style: const TextStyle(color: Colors.white60, fontSize: 15)),
+                const Spacer(),
+                Text(v, style: TextStyle(color: c ?? Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+              ]),
+            );
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(s.name, style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
+                Text(s.boss ? 'Boss · ${s.rarity.label}' : s.rarity.label,
+                    style: TextStyle(color: s.rarity.color, fontSize: 16, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                FishIcon(species: s, size: 200),
+                if (stars > 0)
+                  Text('★' * stars + '☆' * (3 - stars), style: const TextStyle(color: Color(0xFFFFD166), fontSize: 22)),
+                const SizedBox(height: 8),
+                row('Zone', zone.label),
+                row('Profondeur', '${s.minDepth.round()}–${s.maxDepth.round()} m'),
+                row('Taille moyenne', '${s.sizeCm.round()} cm'),
+                row('Ton record', '${e.bestSize.round()} cm', const Color(0xFFFFD166)),
+                row('Prix moyen', '${s.value} or'),
+                row('Attrapés', '${e.count}'),
+                const SizedBox(height: 12),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Variantes', style: TextStyle(color: Color(0xFFFFD166), fontWeight: FontWeight.w800, fontSize: 16)),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    for (final v in Variant.values.skip(1))
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              color: const Color(0x33000000),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: e.variants.contains(v.name) ? v.color : Colors.white12),
+                            ),
+                            child: FishIcon(species: s, size: 56, variant: v, silhouette: !e.variants.contains(v.name)),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(e.variants.contains(v.name) ? v.label : '???',
+                              style: TextStyle(color: e.variants.contains(v.name) ? v.color : Colors.white38, fontSize: 11)),
+                        ],
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                SizeCompare(species: s, sizeCm: s.sizeCm),
+                const SizedBox(height: 16),
+                RopeButton(
+                  label: wanted ? 'Ne plus rechercher' : 'Rechercher ce poisson',
+                  onTap: () {
+                    Feel.select();
+                    player.toggleWanted(s.id);
+                  },
+                  height: 54,
+                  fontSize: 18,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  wanted
+                      ? 'Pendant la plongée, une flèche dorée le montre dès qu\'il apparaît.'
+                      : 'Une flèche dorée le montrera pendant la plongée.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white60, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
 
 /// Coffres ouverts à la surface.
 Future<void> showChestDialog(BuildContext context, List<ChestReward> rewards) {

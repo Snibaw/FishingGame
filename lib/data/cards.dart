@@ -198,6 +198,9 @@ class CardEffects {
   double rareWeight = 1, favoredWeight = 1;
   String? favoredSpecies;
 
+  /// Espèce marquée « recherchée » dans le bestiaire : signalée pendant la plongée.
+  String? wanted;
+
   /// Le Léviathan ne se montre qu'une fois par jour ; record de profondeur affiché pendant la plongée.
   bool leviathan = true, bosses = true;
   double recordDepth = 0;

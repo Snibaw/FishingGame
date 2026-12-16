@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/daily.dart';
 import '../data/features.dart';
+import 'coach.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../game/boat_painter.dart';
@@ -55,6 +56,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         pageBuilder: (_, _, _) => DiveScreen(
           stats: diveStats,
           tutorial: player.dives < 2,
+          reelTutorial: player.bestiary.isEmpty,
         ),
         // Même ciel, même bateau au même endroit : on passe à la plongée sans changement de plan.
         transitionDuration: const Duration(milliseconds: 250),
@@ -111,7 +113,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
     if (rewards.isNotEmpty && mounted) await showChestDialog(context, rewards);
     if (player.level > before && mounted) await showLevelUp(context, player, before, player.level);
-    await _pickPendingCards();
+    // La première carte attend le tutoriel au doigt sur le bouton.
+    if (!player.isNew(Feature.cartes)) await _pickPendingCards();
   }
 
   /// Statistiques de la plongée : canne et cartes, plus la marée et l'appât du moment.
@@ -123,6 +126,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     // Les boss de zone arrivent une fois les bases acquises.
     fx.bosses = player.level >= 5;
     fx.recordDepth = player.bestDepth;
+    fx.wanted = player.wanted;
     var sell = st.sellMultiplier;
     final tide = Tide.at(DateTime.now());
     if (tide.active && player.unlocked(Feature.maree)) {
@@ -170,6 +174,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   /// Tap sur un bouton : on note que l'élément a été vu, puis on ouvre l'écran.
+  /// Repères des éléments que montrent les tutoriels au doigt.
+  final _coachKeys = {for (final f in Feature.values) f: GlobalKey()};
+
   void _open(Feature f, VoidCallback open) {
     Feel.play(Sfx.clic);
     player.markSeen(f);
@@ -234,9 +241,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
                             if (player.unlocked(Feature.poissonDuJour))
-                              _DailyFish(species: daily, known: player.bestiary.containsKey(daily.id), pulse: _waves),
+                              KeyedSubtree(
+                                key: _coachKeys[Feature.poissonDuJour],
+                                child: _DailyFish(species: daily, known: player.bestiary.containsKey(daily.id), pulse: _waves),
+                              ),
                             const SizedBox(width: 10),
-                            if (player.unlocked(Feature.maree)) Expanded(child: _TideBanner(pulse: _waves)) else const Spacer(),
+                            if (player.unlocked(Feature.maree))
+                              Expanded(child: KeyedSubtree(key: _coachKeys[Feature.maree], child: _TideBanner(pulse: _waves))) else const Spacer(),
                           ],
                         ),
                       ],
@@ -249,9 +260,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         ),
                       ],
                       const Spacer(),
-                      if (newFeature != null)
-                        _TipBubble(feature: newFeature, onOk: () => player.markSeen(newFeature))
-                      else if (_lastMessage != null)
+                      if (_lastMessage != null)
                         _Glass(
                           child: Text(_lastMessage!,
                               textAlign: TextAlign.center,
@@ -262,6 +271,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         Padding(
                           padding: const EdgeInsets.only(bottom: 14),
                           child: _RoundAction(
+                            key: player.isNew(Feature.cartes) ? _coachKeys[Feature.cartes] : null,
                             label: player.nextPickIsStarter ? 'Carte offerte !' : 'Choisir une carte (${player.pendingCardPicks})',
                             color: const Color(0xFFBA68C8),
                             onTap: () => _open(Feature.cartes, _pickPendingCards),
@@ -277,6 +287,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               children: [
                                 if (player.unlocked(Feature.defis)) ...[
                                   _FeatureButton(
+                                    key: _coachKeys[Feature.defis],
                                     icon: 'star',
                                     label: 'Défis',
                                     highlight: player.isNew(Feature.defis),
@@ -288,6 +299,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 ],
                                 if (player.unlocked(Feature.boutique)) ...[
                                   _FeatureButton(
+                                    key: _coachKeys[Feature.boutique],
                                     icon: 'chest',
                                     label: 'Échoppe',
                                     highlight: player.isNew(Feature.boutique),
@@ -301,6 +313,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 ],
                                 if (player.unlocked(Feature.canne))
                                   _FeatureButton(
+                                    key: _coachKeys[Feature.canne],
                                     icon: 'rod',
                                     label: 'Améliorer',
                                     highlight: player.isNew(Feature.canne),
@@ -321,6 +334,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               children: [
                                 if (player.unlocked(Feature.bestiaire))
                                   _FeatureButton(
+                                    key: _coachKeys[Feature.bestiaire],
                                     icon: 'book',
                                     label: 'Bestiaire',
                                     highlight: player.isNew(Feature.bestiaire),
@@ -332,6 +346,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   const SizedBox(height: 10),
                                 if (player.unlocked(Feature.cartes))
                                   _FeatureButton(
+                                    key: player.isNew(Feature.cartes) && player.pendingCardPicks > 0 ? null : _coachKeys[Feature.cartes],
                                     icon: 'card',
                                     label: 'Cartes',
                                     highlight: player.isNew(Feature.cartes) && player.pendingCardPicks == 0,
@@ -365,9 +380,24 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   await showChestDialog(context, rewards);
                 },
               ),
+              if (newFeature != null) _coach(newFeature),
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// Tutoriel au doigt pour l'élément qui vient d'apparaître.
+  Widget _coach(Feature f) {
+    final isButton = f != Feature.poissonDuJour && f != Feature.maree;
+    return Positioned.fill(
+      child: CoachMark(
+        key: ValueKey(f),
+        target: _coachKeys[f]!,
+        title: 'Nouveau : ${f.title}',
+        text: f.tip,
+        onDismiss: isButton ? null : () => player.markSeen(f),
       ),
     );
   }
@@ -588,39 +618,6 @@ class _Glass extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(width: double.infinity, child: Parchment(child: child));
 }
 
-/// Bulle d'explication quand un nouvel élément apparaît.
-class _TipBubble extends StatelessWidget {
-  const _TipBubble({required this.feature, required this.onOk});
-
-  final Feature feature;
-  final VoidCallback onOk;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: Parchment(
-      padding: const EdgeInsets.fromLTRB(22, 16, 14, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Nouveau : ${feature.title}',
-              style: const TextStyle(color: Color(0xFFB4532A), fontWeight: FontWeight.w800, fontSize: 16)),
-          const SizedBox(height: 4),
-          Text(feature.tip, style: const TextStyle(color: Sea.ink, fontSize: 14)),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-                onPressed: onOk,
-                child: const Text('Compris', style: TextStyle(color: Color(0xFFB4532A), fontWeight: FontWeight.w800))),
-          ),
-        ],
-      ),
-      ),
-    );
-  }
-}
-
 /// Le gros bouton rond pour plonger.
 class _CastButton extends StatelessWidget {
   const _CastButton({required this.onTap, required this.pulse, required this.firstTime});
@@ -666,6 +663,7 @@ class _CastButton extends StatelessWidget {
 /// Bouton rond d'un écran (canne, cartes, bestiaire). Il pulse tant qu'il est nouveau.
 class _FeatureButton extends StatelessWidget {
   const _FeatureButton({
+    super.key,
     required this.icon,
     required this.label,
     required this.onTap,
@@ -747,7 +745,7 @@ class _FeatureButton extends StatelessWidget {
 
 /// Bouton large pour une action importante (choisir une carte).
 class _RoundAction extends StatelessWidget {
-  const _RoundAction({required this.label, required this.color, required this.onTap, required this.pulse});
+  const _RoundAction({super.key, required this.label, required this.color, required this.onTap, required this.pulse});
 
   final String label;
   final Color color;

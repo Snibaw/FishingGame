@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/cards.dart';
 import '../data/features.dart';
+import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../data/variants.dart';
 import '../state/player.dart';
 import 'sheets.dart';
+import 'theme.dart';
 
 /// Écrans animés : révélation d'une prise, nouveau niveau, tirage de cartes.
 
@@ -26,15 +28,18 @@ Future<T?> _overlay<T>(BuildContext context, Widget child) {
 
 /// Rayons de lumière qui tournent derrière un objet important.
 class SunburstPainter extends CustomPainter {
-  SunburstPainter(this.t, this.color, {this.rays = 14});
+  SunburstPainter(this.t, this.color, {this.rays = 14, this.center = Alignment.center});
 
   final double t;
+
+  /// Centre des rayons, pour les aligner sur l'objet mis en valeur.
+  final Alignment center;
   final Color color;
   final int rays;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
+    final c = center.alongSize(size);
     final r = size.longestSide * 0.75;
     final p = Paint()
       ..shader = RadialGradient(colors: [color.withValues(alpha: 0.32), color.withValues(alpha: 0)])
@@ -136,81 +141,101 @@ class _CatchRevealState extends State<_CatchReveal> with TickerProviderStateMixi
             final jump = Curves.easeOutCubic.transform((t / 0.45).clamp(0.0, 1.0));
             final textT = ((t - 0.4) / 0.4).clamp(0.0, 1.0);
             final count = Curves.easeOut.transform(((t - 0.5) / 0.5).clamp(0.0, 1.0));
+            final size = MediaQuery.of(context).size;
+            // Le poisson, les rayons et les étincelles partagent le même centre.
+            const fishY = 0.33;
+            final fishCenter = Offset(size.width / 2, size.height * fishY);
+            final fishW = min(280.0, size.width * 0.7);
             return Stack(
               children: [
-                Positioned.fill(child: CustomPaint(painter: SunburstPainter(_spin.value * 2 * pi * 8, _color))),
-                Positioned.fill(child: CustomPaint(painter: BurstPainter(t * 1.4, [_color, Colors.white, const Color(0xFF9CE6C9)]))),
-                SafeArea(
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
+                Positioned.fill(
+                  child: CustomPaint(
+                      painter: SunburstPainter(_spin.value * 2 * pi * 8, _color, center: const Alignment(0, fishY * 2 - 1))),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: fishCenter.dy - size.height / 2,
+                  height: size.height,
+                  child: CustomPaint(painter: BurstPainter(t * 1.4, [_color, Colors.white, const Color(0xFF9CE6C9)])),
+                ),
+                Positioned(
+                  left: fishCenter.dx - fishW / 2,
+                  top: fishCenter.dy - fishW * 0.3 + 220 * (1 - jump),
+                  child: Transform.rotate(
+                    angle: (1 - pop) * 0.6,
+                    child: Transform.scale(
+                      scale: 0.3 + 0.7 * pop,
+                      child: FishIcon(species: c.species, size: fishW, variant: c.variant, mutation: c.mutation),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  top: MediaQuery.of(context).padding.top + 24,
+                  child: Opacity(
+                    opacity: textT,
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      alignment: WrapAlignment.center,
                       children: [
-                        Opacity(
-                          opacity: textT,
-                          child: Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            alignment: WrapAlignment.center,
-                            children: [
-                              if (c.species.boss) const _Chip('Boss vaincu !', Color(0xFFFF7043)),
-                              if (c.isNew) const _Chip('Nouvelle espèce !', Color(0xFFFFD166)),
-                              if (c.isNewVariant) _Chip('Nouvelle variante : ${c.variant.label}', c.variant.color),
-                              if (c.isDaily) const _Chip('Poisson du jour ×3', Color(0xFFFF8A50)),
-                              if (c.isRecord) const _Chip('Record de taille !', Color(0xFF7CFC9A)),
-                              if (c.masteryUp) const _Chip('Maîtrise : une étoile de plus, +10 % de valeur', Color(0xFFFFD54F)),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Transform.translate(
-                          offset: Offset(0, 220 * (1 - jump)),
-                          child: Transform.rotate(
-                            angle: (1 - pop) * 0.6,
-                            child: Transform.scale(
-                              scale: 0.3 + 0.7 * pop,
-                              child: FishIcon(species: c.species, size: 260, variant: c.variant, mutation: c.mutation),
-                            ),
-                          ),
-                        ),
-                        Opacity(
-                          opacity: textT,
-                          child: Column(
-                            children: [
-                              Text(c.species.name,
-                                  style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: Colors.white)),
-                              Text(
-                                [
-                                  c.species.rarity.label,
-                                  if (c.variant != Variant.normal) c.variant.label,
-                                  if (c.mutation != Mutation.aucune) c.mutation.label,
-                                ].join('  ·  '),
-                                style: TextStyle(color: _color, fontWeight: FontWeight.w700, fontSize: 16),
-                              ),
-                              const SizedBox(height: 6),
-                              Text('${c.sizeCm.toStringAsFixed(1)} cm', style: const TextStyle(fontSize: 18, color: Colors.white70)),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 22),
-                        Opacity(
-                          opacity: count > 0 ? 1 : 0,
-                          child: Wrap(
-                            alignment: WrapAlignment.center,
-                            runSpacing: 6,
-                            children: [
-                              _Gain(Icons.monetization_on_rounded, '+${(c.value * count).round()}', const Color(0xFFFFD166)),
-                              _Gain(Icons.star_rounded, '+${(c.xp * count).round()} XP', const Color(0xFF8BE9FD)),
-                              _Gain(Icons.hexagon_rounded, '+${(c.scales * count).round()}', const Color(0xFF9CE6C9)),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 30),
-                        Opacity(
-                          opacity: count,
-                          child: const Text('Touche pour continuer', style: TextStyle(color: Colors.white54)),
-                        ),
+                        if (c.species.boss) const _Chip('Boss vaincu !', Color(0xFFFF7043)),
+                        if (c.isNew) const _Chip('Nouvelle espèce !', Color(0xFFFFD166)),
+                        if (c.isNewVariant) _Chip('Nouvelle variante : ${c.variant.label}', c.variant.color),
+                        if (c.isDaily) const _Chip('Poisson du jour ×3', Color(0xFFFF8A50)),
+                        if (c.isRecord) const _Chip('Record de taille !', Color(0xFF7CFC9A)),
+                        if (c.masteryUp) const _Chip('Maîtrise : une étoile de plus, +10 % de valeur', Color(0xFFFFD54F)),
                       ],
                     ),
+                  ),
+                ),
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  top: fishCenter.dy + fishW * 0.36,
+                  child: Column(
+                    children: [
+                      Opacity(
+                        opacity: textT,
+                        child: Column(
+                          children: [
+                            Text(c.species.name,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: Colors.white)),
+                            Text(
+                              [
+                                c.species.rarity.label,
+                                if (c.variant != Variant.normal) c.variant.label,
+                                if (c.mutation != Mutation.aucune) c.mutation.label,
+                              ].join('  ·  '),
+                              style: TextStyle(color: _color, fontWeight: FontWeight.w700, fontSize: 16),
+                            ),
+                            const SizedBox(height: 10),
+                            SizeCompare(species: c.species, sizeCm: c.sizeCm, t: count),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Opacity(
+                        opacity: count > 0 ? 1 : 0,
+                        child: Wrap(
+                          alignment: WrapAlignment.center,
+                          runSpacing: 6,
+                          children: [
+                            _Gain(Icons.monetization_on_rounded, '+${(c.value * count).round()}', const Color(0xFFFFD166)),
+                            _Gain(Icons.star_rounded, '+${(c.xp * count).round()} XP', const Color(0xFF8BE9FD)),
+                            _Gain(Icons.hexagon_rounded, '+${(c.scales * count).round()}', const Color(0xFF9CE6C9)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      Opacity(
+                        opacity: count,
+                        child: const Text('Touche pour continuer', style: TextStyle(color: Colors.white54)),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -218,6 +243,48 @@ class _CatchRevealState extends State<_CatchReveal> with TickerProviderStateMixi
           },
         ),
       ),
+    );
+  }
+}
+
+/// Taille du poisson comparée à un repère connu (une main, un humain, un bus), avec une petite animation.
+class SizeCompare extends StatelessWidget {
+  const SizeCompare({super.key, required this.species, required this.sizeCm, this.t = 1});
+  final Species species;
+  final double sizeCm;
+  final double t;
+
+  @override
+  Widget build(BuildContext context) {
+    final (refName, refCm, icon) = sizeCm < 30
+        ? ('une main', 19.0, Icons.back_hand_rounded)
+        : sizeCm < 400
+            ? ('un humain', 175.0, Icons.accessibility_new_rounded)
+            : ('un bus', 1200.0, Icons.directions_bus_rounded);
+    const box = 86.0;
+    final k = box / max(refCm, sizeCm);
+    final ratio = sizeCm / refCm;
+    final ratioText = ratio >= 1 ? '${ratio.toStringAsFixed(ratio < 10 ? 1 : 0).replaceAll('.', ',')} fois $refName' : "${(ratio * 100).round()} % d'$refName";
+    return Column(
+      children: [
+        SizedBox(
+          height: box + 4,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Icon(icon, size: max(10.0, refCm * k), color: Colors.white54),
+              const SizedBox(width: 14),
+              SizedBox(
+                width: max(14.0, sizeCm * k * Curves.easeOutBack.transform(t.clamp(0.0, 1.0))),
+                child: FittedBox(fit: BoxFit.contain, child: FishIcon(species: species, size: 120)),
+              ),
+            ],
+          ),
+        ),
+        Text('${sizeCm.toStringAsFixed(sizeCm < 100 ? 1 : 0).replaceAll('.', ',')} cm · $ratioText',
+            style: const TextStyle(fontSize: 16, color: Colors.white70)),
+      ],
     );
   }
 }
@@ -388,12 +455,15 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
   late List<CardDef> choices;
   late AnimationController _deal;
   late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(seconds: 20))..repeat();
+
+  /// Carrousel : carte de face (continu pendant un glissement), animée vers un entier au lâcher.
+  double _pos = 0;
+  late final AnimationController _snap = AnimationController(vsync: this, duration: const Duration(milliseconds: 320))
+    ..addListener(() => setState(() => _pos = _snapFrom + (_snapTo - _snapFrom) * Curves.easeOutCubic.transform(_snap.value)));
+  double _snapFrom = 0, _snapTo = 0;
   bool rerolled = false;
   int? picked;
   late final bool starter = widget.player.nextPickIsStarter;
-
-  /// Rareté la plus haute du tirage : elle donne le ton de l'animation.
-  CardRarity get best => choices.map((c) => c.rarity).fold(CardRarity.depart, (a, b) => b.index > a.index ? b : a);
 
   @override
   void initState() {
@@ -403,10 +473,20 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
 
   void _start() {
     choices = widget.player.drawCardChoice(widget.rng);
-    _deal = AnimationController(vsync: this, duration: Duration(milliseconds: 1200 + 700 * choices.length))
+    _pos = 0;
+    _buzzed.clear();
+    _deal = AnimationController(vsync: this, duration: Duration(milliseconds: _fanEnd + 750))
       ..addListener(_haptics)
       ..forward();
   }
+
+  // Étapes : l'éventail monte (900 ms), les cartes se retournent une à une, puis elles s'écartent en carrousel.
+  int get _fanEnd => 900 + 600 * choices.length + 200;
+  double get _ms => _deal.value * _deal.duration!.inMilliseconds;
+  double _riseT(int i) => ((_ms - i * 120) / 700).clamp(0.0, 1.0);
+  double _flipT(int i) => ((_ms - 900 - i * 600) / 420).clamp(0.0, 1.0);
+  double get _spreadT => Curves.easeInOutCubic.transform(((_ms - _fanEnd) / 700).clamp(0.0, 1.0));
+  bool get _ready => _deal.value >= 1;
 
   final Set<int> _buzzed = {};
   void _haptics() {
@@ -425,84 +505,142 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
   void dispose() {
     _deal.dispose();
     _spin.dispose();
+    _snap.dispose();
     super.dispose();
   }
 
-  double get _ms => _deal.value * _deal.duration!.inMilliseconds;
-  double _slideT(int i) => ((_ms - i * 180) / 550).clamp(0.0, 1.0);
-  double _flipT(int i) => ((_ms - 900 - i * 700) / 450).clamp(0.0, 1.0);
+  int get _front => choices.isEmpty ? 0 : _pos.round() % choices.length;
 
-  Future<void> _pick(int i) async {
-    if (_deal.value < 1 || picked != null) return;
-    setState(() => picked = i);
+  void _goTo(double target) {
+    _snapFrom = _pos;
+    _snapTo = target;
+    _snap.forward(from: 0);
+    Feel.select();
+    Feel.play(Sfx.carte, volume: 0.5);
+  }
+
+  Future<void> _pick() async {
+    if (!_ready || picked != null || choices.isEmpty) return;
+    setState(() => picked = _front);
     Feel.medium();
     await Future<void>.delayed(const Duration(milliseconds: 650));
-    if (mounted) Navigator.pop(context, choices[i]);
+    if (mounted) Navigator.pop(context, choices[picked!]);
+  }
+
+  /// Écart (dans ]-n/2, n/2]) entre la carte [k] et la carte de face.
+  double _rel(int k) {
+    final n = choices.length;
+    var r = (k - _pos) % n;
+    if (r > n / 2) r -= n;
+    return r;
   }
 
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
     final n = choices.length;
-    final cardW = min(150.0, (size.width - 24) / max(1, n) - 10);
-    final cardH = cardW * 1.6;
+    final bigW = min(320.0, size.width * 0.74);
+    final smallW = min(150.0, (size.width - 40) / max(1, n) * 0.95);
     return Material(
       color: const Color(0xEE03111F),
       child: AnimatedBuilder(
         animation: Listenable.merge([_deal, _spin]),
         builder: (context, _) {
-          final allFlipped = n == 0 || _flipT(n - 1) >= 1;
-          final fx = (best.index >= CardRarity.epique.index || starter) && allFlipped;
+          final front = n == 0 ? null : choices[_front];
+          final glow = front != null && _ready && (front.rarity.index >= CardRarity.epique.index || front.rarity == CardRarity.depart);
+          final center = Offset(size.width / 2, size.height * 0.5);
+          // Ordre d'affichage : les cartes de derrière d'abord.
+          final order = [for (var k = 0; k < n; k++) k]..sort((a, b) => cos(_rel(b) * 2 * pi / n).compareTo(cos(_rel(a) * 2 * pi / n)) * -1);
           return Stack(
             children: [
-              if (fx) Positioned.fill(child: CustomPaint(painter: SunburstPainter(_spin.value * 2 * pi * 6, starter ? CardRarity.depart.color : best.color, rays: 20))),
+              // Les rayons tournent sans s'arrêter, derrière la carte de face, dès qu'une carte rare est retournée.
+              if (glow || (n > 0 && !_ready && choices.any((c) => c.rarity.index >= CardRarity.epique.index) && _flipT(n - 1) > 0))
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: SunburstPainter(_spin.value * 2 * pi * 6, (front ?? choices.first).rarity.color,
+                        rays: 20, center: const Alignment(0, 0)),
+                  ),
+                ),
               for (var i = 0; i < n; i++)
                 if (choices[i].rarity.index >= CardRarity.legendaire.index)
                   Positioned.fill(
                     child: CustomPaint(
-                      painter: BurstPainter(((_flipT(i) - 0.5) * 1.2).clamp(0.0, 1.0),
-                          [choices[i].rarity.color, Colors.white], count: 70, seed: i + 7),
+                      painter: BurstPainter(((_flipT(i) - 0.5) * 1.2).clamp(0.0, 1.0), [choices[i].rarity.color, Colors.white],
+                          count: 70, seed: i + 7),
                     ),
                   ),
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onHorizontalDragUpdate: _ready && picked == null && n > 1
+                      ? (d) => setState(() => _pos -= d.delta.dx / (size.width * 0.55))
+                      : null,
+                  onHorizontalDragEnd: _ready && picked == null && n > 1
+                      ? (d) {
+                          final v = -(d.primaryVelocity ?? 0) / 1500;
+                          _goTo((_pos + v.clamp(-1.0, 1.0)).roundToDouble());
+                        }
+                      : null,
+                  child: Stack(
+                    children: [for (final k in order) _card(k, center, smallW, bigW, size)],
+                  ),
+                ),
+              ),
               SafeArea(
-                child: Column(
-                  children: [
-                    const SizedBox(height: 40),
-                    Text(starter ? 'Choisis ta première carte' : 'Nouvelle carte !',
-                        style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
-                    const SizedBox(height: 6),
-                    Text(
-                      starter ? 'Elle se garde pour toujours. Les deux autres restent trouvables plus tard.' : 'Une carte se garde pour toujours.',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white60),
-                    ),
-                    const Spacer(),
-                    if (n == 0)
-                      const Text('Tu as déjà toutes les cartes ! +50 écailles à la place.',
-                          textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 18)),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        for (var i = 0; i < n; i++) _card(i, cardW, cardH, size.height),
+                child: IgnorePointer(
+                  ignoring: false,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 24),
+                      Text(starter ? 'Choisis ta première carte' : 'Nouvelle carte !',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 4),
+                      if (_ready && n > 1)
+                        Text('${_front + 1} / $n', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFFD166), fontSize: 20, fontWeight: FontWeight.w900))
+                      else
+                        const SizedBox(height: 24),
+                      if (_ready && n > 1)
+                        const Text('Glisse à gauche ou à droite pour voir les autres', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)),
+                      const Spacer(),
+                      if (n == 0)
+                        const Text('Tu as déjà toutes les cartes ! +50 écailles à la place.',
+                            textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 18)),
+                      if (_ready && picked == null && n > 0) ...[
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (n > 1)
+                              IconButton(
+                                onPressed: () => _goTo(_pos.roundToDouble() - 1),
+                                icon: const Icon(Icons.chevron_left_rounded, color: Colors.white, size: 40),
+                              ),
+                            const SizedBox(width: 8),
+                            RopeButton(label: 'Choisir', onTap: _pick, height: 60, fontSize: 22),
+                            const SizedBox(width: 8),
+                            if (n > 1)
+                              IconButton(
+                                onPressed: () => _goTo(_pos.roundToDouble() + 1),
+                                icon: const Icon(Icons.chevron_right_rounded, color: Colors.white, size: 40),
+                              ),
+                          ],
+                        ),
+                        if (widget.player.stats.cards.reroll && !rerolled && !starter)
+                          TextButton.icon(
+                            onPressed: () => setState(() {
+                              rerolled = true;
+                              _deal.dispose();
+                              _start();
+                            }),
+                            icon: const Icon(Icons.casino),
+                            label: const Text('Relancer'),
+                          ),
                       ],
-                    ),
-                    const Spacer(),
-                    if (allFlipped && picked == null && n > 0)
-                      const Text('Touche une carte pour la choisir', style: TextStyle(color: Colors.white70, fontSize: 16)),
-                    if (allFlipped && widget.player.stats.cards.reroll && !rerolled && !starter && n > 0 && picked == null)
-                      TextButton.icon(
-                        onPressed: () => setState(() {
-                          rerolled = true;
-                          _deal.dispose();
-                          _buzzed.clear();
-                          _start();
-                        }),
-                        icon: const Icon(Icons.casino),
-                        label: const Text('Relancer'),
-                      ),
-                    if (n == 0) TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK')),
-                    const SizedBox(height: 30),
-                  ],
+                      if (n == 0) TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK')),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -512,17 +650,34 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
     );
   }
 
-  Widget _card(int i, double w, double h, double screenH) {
-    final c = choices[i];
-    final slide = Curves.easeOutBack.transform(_slideT(i));
-    final flip = _flipT(i);
+  /// Une carte : d'abord dans l'éventail (comme tenue en main), puis sur le carrousel.
+  Widget _card(int k, Offset center, double smallW, double bigW, Size screen) {
+    final n = choices.length;
+    final c = choices[k];
+    final mid = (n - 1) / 2;
+
+    // Position dans l'éventail : un peu inclinées, en arc, qui montent du bas.
+    final rise = Curves.easeOutBack.transform(_riseT(k));
+    final fanAngle = (k - mid) * 0.2;
+    final fanPos = center + Offset((k - mid) * smallW * 0.62, (k - mid).abs() * 14 + (1 - rise) * screen.height * 0.8);
+
+    // Position sur le carrousel (un cercle invisible devant nous).
+    final a = _rel(k) * 2 * pi / n;
+    final z = (cos(a) + 1) / 2; // 1 devant, 0 derrière.
+    final carPos = center + Offset(sin(a) * screen.width * 0.42, -20 * z);
+    final carScale = 0.55 + 0.45 * z;
+
+    final t = _spreadT;
+    final pos = Offset.lerp(fanPos, carPos, t)!;
+    final w = smallW + (bigW - smallW) * t;
+    final scale = 1 + (carScale - 1) * t;
+    final tilt = fanAngle * (1 - t);
+    final flip = _flipT(k);
     final faceUp = flip > 0.5;
-    final angle = flip * pi;
-    final chosen = picked == i;
+    final chosen = picked == k;
     final dismissed = picked != null && !chosen;
+    final h = w * 1.45;
     final pulse = (sin(_spin.value * 2 * pi * 10) + 1) / 2;
-    final glow = c.rarity.color;
-    final big = c.rarity.index >= CardRarity.epique.index;
     // Face cachée, la rareté se devine : le dos luit (rare), tremble (épique), rayonne (légendaire).
     final hint = switch (c.rarity) {
       CardRarity.rare => 0.45,
@@ -530,35 +685,57 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
       CardRarity.legendaire || CardRarity.mythique => 0.6 + 0.35 * pulse,
       _ => 0.0,
     };
-    final shake = !faceUp && big && slide >= 1 ? sin(_spin.value * 2 * pi * 140) * (c.rarity.index >= CardRarity.legendaire.index ? 3 : 2) : 0.0;
-    return Transform.translate(
-      offset: Offset(shake, (1 - slide) * screenH * 0.7 + (dismissed ? screenH : 0)),
-      child: Transform.scale(
-        scale: chosen ? 1.18 : 1,
-        child: Transform(
-          alignment: Alignment.center,
-          transform: Matrix4.identity()
-            ..setEntry(3, 2, 0.0012)
-            ..rotateY(angle),
-          child: GestureDetector(
-            onTap: () => _pick(i),
-            child: Container(
-              width: w,
-              height: h,
-              margin: const EdgeInsets.symmetric(horizontal: 5),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
-                boxShadow: [
-                  BoxShadow(
-                    color: glow.withValues(alpha: faceUp ? (big ? 0.55 + 0.35 * pulse : 0.4) : hint),
-                    blurRadius: big ? 26 + 16 * pulse : 14,
-                    spreadRadius: big ? 2 : 0,
+    final big = c.rarity.index >= CardRarity.epique.index;
+    final shake = !faceUp && big && rise >= 1 ? sin(_spin.value * 2 * pi * 140) * 2.5 : 0.0;
+    return Positioned(
+      left: pos.dx - w / 2 + shake,
+      top: pos.dy - h / 2 + (dismissed ? screen.height : 0),
+      child: Opacity(
+        opacity: (0.35 + 0.65 * z) * t + (1 - t),
+        child: Transform.scale(
+          scale: scale * (chosen ? 1.08 : 1),
+          child: Transform.rotate(
+            angle: tilt,
+            child: Transform(
+              alignment: Alignment.center,
+              transform: Matrix4.identity()
+                ..setEntry(3, 2, 0.0012)
+                ..rotateY(flip * pi - a * 0.35 * t),
+              child: GestureDetector(
+                onTap: () {
+                  if (!_ready || picked != null) return;
+                  final r = _rel(k);
+                  if (r.abs() < 0.3) {
+                    _pick();
+                  } else {
+                    _goTo((_pos + r).roundToDouble());
+                  }
+                },
+                child: Container(
+                  width: w,
+                  height: h,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: c.rarity.color.withValues(alpha: faceUp ? (big ? 0.55 + 0.35 * pulse : 0.4) : hint),
+                        blurRadius: big ? 26 + 16 * pulse : 14,
+                        spreadRadius: big ? 2 : 0,
+                      ),
+                    ],
                   ),
-                ],
+                  child: faceUp
+                      ? Transform(
+                          alignment: Alignment.center,
+                          transform: Matrix4.rotationY(pi),
+                          child: CardFace(card: c, width: w, note: _note(c)),
+                        )
+                      : ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: Image.asset('assets/ui/cardback.png', fit: BoxFit.fill, filterQuality: FilterQuality.medium),
+                        ),
+                ),
               ),
-              child: faceUp
-                  ? Transform(alignment: Alignment.center, transform: Matrix4.rotationY(pi), child: _face(c, w))
-                  : _back(w),
             ),
           ),
         ),
@@ -566,32 +743,40 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
     );
   }
 
-  Widget _back(double w) => ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Image.asset('assets/ui/cardback.png', fit: BoxFit.fill, filterQuality: FilterQuality.medium),
-      );
+  String? _note(CardDef c) =>
+      widget.player.cards.contains(c.id) ? 'Doublon : niveau ${widget.player.cardLevel(c.id) + 1} !' : null;
+}
 
-  Widget _face(CardDef c, double w) {
+/// Face d'une carte. Les textes grandissent avec la carte.
+class CardFace extends StatelessWidget {
+  const CardFace({super.key, required this.card, required this.width, this.note});
+  final CardDef card;
+  final double width;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = card;
     final col = c.rarity.color;
+    final k = (width / 150).clamp(0.8, 2.2);
     return Container(
-      padding: const EdgeInsets.all(8),
+      padding: EdgeInsets.all(8 * k),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         gradient: LinearGradient(
-          colors: [Color.lerp(col, Colors.black, 0.25)!, const Color(0xFF0D2740)],
+          colors: [Color.lerp(col, Colors.black, 0.3)!, const Color(0xFF2A1A0E)],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
-        border: Border.all(color: col, width: 3),
+        border: Border.all(color: col, width: 2 + k),
       ),
       child: Column(
         children: [
           Text(c.rarity.label.toUpperCase(),
-              style: TextStyle(color: col, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
-          if (widget.player.cards.contains(c.id))
-            Text('Doublon : niveau ${widget.player.cardLevel(c.id) + 1} !',
-                style: const TextStyle(color: Color(0xFFFFD166), fontSize: 11, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 4),
+              style: TextStyle(color: col, fontSize: 10 * k, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+          if (note != null)
+            Text(note!, style: TextStyle(color: const Color(0xFFFFD166), fontSize: 11 * k, fontWeight: FontWeight.w900)),
+          SizedBox(height: 4 * k),
           Icon(
             switch (c.family) {
               CardFamily.gameplay => Icons.sports_esports_rounded,
@@ -599,20 +784,21 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
               CardFamily.meta => Icons.auto_awesome_rounded,
             },
             color: Colors.white,
-            size: w * 0.28,
+            size: width * 0.24,
           ),
-          const SizedBox(height: 4),
+          SizedBox(height: 4 * k),
           Text(c.name,
               textAlign: TextAlign.center,
               maxLines: 2,
-              style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 4),
+              style: TextStyle(color: Colors.white, fontSize: 14 * k, fontWeight: FontWeight.w800)),
+          SizedBox(height: 6 * k),
           Expanded(
             child: Text(c.description,
                 textAlign: TextAlign.center,
                 overflow: TextOverflow.fade,
-                style: const TextStyle(color: Colors.white70, fontSize: 10.5)),
+                style: TextStyle(color: Colors.white70, fontSize: 10.5 * k, height: 1.25)),
           ),
+          Text(c.family.label, style: TextStyle(color: Colors.white38, fontSize: 9 * k)),
         ],
       ),
     );

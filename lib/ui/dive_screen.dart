@@ -7,10 +7,11 @@ import '../game/dive_game.dart';
 /// Écran de plongée : affiche le jeu Flame et lui transmet le doigt.
 /// Se ferme tout seul en renvoyant un [DiveOutcome].
 class DiveScreen extends StatefulWidget {
-  const DiveScreen({super.key, required this.stats, this.tutorial = false});
+  const DiveScreen({super.key, required this.stats, this.tutorial = false, this.reelTutorial = false});
 
   final DiveStats stats;
   final bool tutorial;
+  final bool reelTutorial;
 
   @override
   State<DiveScreen> createState() => _DiveScreenState();
@@ -20,6 +21,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver {
   late final DiveGame game = DiveGame(
     stats: widget.stats,
     tutorial: widget.tutorial,
+    reelTutorial: widget.reelTutorial,
     onEnd: (outcome) {
       if (mounted) Navigator.of(context).pop(outcome);
     },

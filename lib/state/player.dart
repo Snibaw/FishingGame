@@ -356,6 +356,14 @@ class Player extends ChangeNotifier {
   // --- Défis du jour ---
 
   double bestDepth = 0;
+
+  /// Espèce que le joueur recherche (marquée dans le bestiaire), signalée en plongée.
+  String? wanted;
+
+  void toggleWanted(String id) {
+    wanted = wanted == id ? null : id;
+    _changed();
+  }
   String _challengeDay = '';
   List<Challenge> challenges = [];
   List<int> challengeProgress = [];
@@ -532,6 +540,7 @@ class Player extends ChangeNotifier {
     seenFeatures.clear();
     seenUpgrades.clear();
     bestDepth = 0;
+    wanted = null;
     bait = null;
     cardPacksBought = 0;
     bonusCardPicks = 0;
@@ -552,6 +561,7 @@ class Player extends ChangeNotifier {
         'seen': seenFeatures.toList(),
         'seenUp': seenUpgrades.toList(),
         'bestDepth': bestDepth,
+        'wanted': wanted,
         'bait': bait?.name,
         'packs': cardPacksBought,
         'bonusPicks': bonusCardPicks,
@@ -587,6 +597,7 @@ class Player extends ChangeNotifier {
       ..clear()
       ..addAll((j['seenUp'] as List<dynamic>?)?.cast<String>() ?? Upgrade.values.map((u) => u.name));
     bestDepth = (j['bestDepth'] as num?)?.toDouble() ?? 0;
+    wanted = j['wanted'] as String?;
     bait = Bait.values.where((b) => b.name == j['bait']).firstOrNull;
     cardPacksBought = j['packs'] as int? ?? 0;
     bonusCardPicks = j['bonusPicks'] as int? ?? 0;
