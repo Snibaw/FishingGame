@@ -74,7 +74,8 @@ class Catch {
     final mult = sellMultiplier * variant.valueMult * mutation.valueMult * (isDaily ? dailyValueMult : 1);
     final value = (s.value * factor * factor * mult).round().clamp(1, 1 << 31);
     final scales = (scalesByRarity[s.rarity.index] * variant.scaleMult * scaleMult * (isDaily ? 2 : 1)).round();
-    final xp = (s.xp * xpMult * (variant != Variant.normal ? 2 : 1)).round();
+    // L'XP dépend aussi de la taille (un gros spécimen rapporte plus) et surtout de la variante.
+    final xp = (s.xp * xpMult * variant.xpMult * (0.7 + 0.6 * factor) * (mutation == Mutation.aucune ? 1 : 1.5)).round();
     return Catch(
       species: s,
       sizeCm: size,
@@ -618,6 +619,11 @@ class Player extends ChangeNotifier {
       final u = Upgrade.values.where((u) => u.name == k);
       if (u.isNotEmpty) upgrades[u.first] = v as int;
     });
+    // L'hameçon a été retiré : on rembourse ce qu'il a coûté.
+    final hook = upgrades.remove(Upgrade.hamecon) ?? 0;
+    for (var i = 0; i < hook; i++) {
+      gold += Upgrade.hamecon.legacyCostAt(i);
+    }
     bestiary.clear();
     (j['bestiary'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
       if (allSpecies.any((s) => s.id == k)) {

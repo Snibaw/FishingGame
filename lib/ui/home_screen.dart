@@ -10,6 +10,7 @@ import '../data/upgrades.dart';
 import '../game/boat_painter.dart';
 import '../game/fish_painter.dart';
 import '../game/scenery.dart';
+import '../game/sprites.dart';
 import '../game/dive_game.dart';
 import '../game/feel.dart';
 import '../state/player.dart';
@@ -35,6 +36,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   late final AnimationController _waves =
       AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
   final _rng = Random();
+  final _clock = Stopwatch()..start();
   String? _lastMessage;
 
   Player get player => widget.player;
@@ -54,6 +56,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           stats: diveStats,
           tutorial: player.dives < 2,
         ),
+        // Même ciel, même bateau au même endroit : on passe à la plongée sans changement de plan.
+        transitionDuration: const Duration(milliseconds: 250),
         transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
       ),
     );
@@ -72,11 +76,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         player.registerCatch(Catch.roll(
           h.species,
           _rng,
-          stats.sellMultiplier * player.masteryOf(h.species.id),
+          stats.sellMultiplier * player.masteryOf(h.species.id) * outcome.lootMult,
           variant: h.variant,
           mutation: h.mutation,
           isDaily: player.dailyActive && h.species.id == daily.id,
-          xpMult: stats.cards.xpMult,
+          xpMult: stats.cards.xpMult * outcome.lootMult,
           scaleMult: stats.cards.scaleMult,
         )),
     ];
@@ -185,9 +189,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           return Stack(
             children: [
               Positioned.fill(
-                child: AnimatedBuilder(
+                child: GestureDetector(
+                  // Toucher n'importe où sur la mer (hors boutons) lance aussi la ligne.
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _dive,
+                  child: AnimatedBuilder(
                   animation: _waves,
-                  builder: (_, _) => CustomPaint(painter: _SeaPainter(_waves.value * 2 * pi)),
+                  // Horloge continue : avec la valeur de l'animation (qui reboucle), les poissons sautaient.
+                  builder: (_, _) => CustomPaint(painter: _SeaPainter(_clock.elapsedMilliseconds / 1000 * 2 * pi / 6)),
+                ),
                 ),
               ),
               SafeArea(
@@ -218,13 +228,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             ),
                           ],
                         ),
-                      if (player.unlocked(Feature.poissonDuJour)) ...[
+                      if (player.unlocked(Feature.poissonDuJour) || player.unlocked(Feature.maree)) ...[
                         const SizedBox(height: 10),
-                        _DailyFish(species: daily, known: player.bestiary.containsKey(daily.id)),
-                      ],
-                      if (player.unlocked(Feature.maree)) ...[
-                        const SizedBox(height: 8),
-                        _TideBanner(pulse: _waves),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            if (player.unlocked(Feature.poissonDuJour))
+                              _DailyFish(species: daily, known: player.bestiary.containsKey(daily.id), pulse: _waves),
+                            const SizedBox(width: 10),
+                            if (player.unlocked(Feature.maree)) Expanded(child: _TideBanner(pulse: _waves)) else const Spacer(),
+                          ],
+                        ),
                       ],
                       if (player.bait != null) ...[
                         const SizedBox(height: 8),
@@ -288,7 +302,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 if (player.unlocked(Feature.canne))
                                   _FeatureButton(
                                     icon: 'rod',
-                                    label: 'Canne',
+                                    label: 'Améliorer',
                                     highlight: player.isNew(Feature.canne),
                                     badge: player.newUpgrades.isNotEmpty,
                                     pulse: _waves,
@@ -466,30 +480,61 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
 /// Le poisson du jour : valeur ×3 et écailles ×2 s'il est pêché avant minuit.
 class _DailyFish extends StatelessWidget {
-  const _DailyFish({required this.species, required this.known});
+  const _DailyFish({required this.species, required this.known, required this.pulse});
 
   final Species species;
   final bool known;
+  final Animation<double> pulse;
 
+  /// Poisson du jour en médaillon : le poisson dans un rond, « ×3 » en haut, le temps restant en bas.
   @override
   Widget build(BuildContext context) {
-    return _Glass(
-      child: Row(
+    return SizedBox(
+      width: 84,
+      height: 80,
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          FishIcon(species: species, size: 52, silhouette: !known),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Poisson du jour', style: TextStyle(color: Color(0xFFB4532A), fontWeight: FontWeight.w900)),
-                Text(
-                  known
-                      ? '${species.name} : valeur ×3 jusqu\'à minuit'
-                      : 'Espèce inconnue, ${species.minDepth.round()}–${species.maxDepth.round()} m',
-                  style: const TextStyle(color: Sea.ink, fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-              ],
+          Positioned(
+            left: 0,
+            top: 0,
+            child: Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const RadialGradient(colors: [Color(0xFFF6E7C8), Color(0xFFD9BC8C)]),
+                border: Border.all(color: const Color(0xFFB4532A), width: 3),
+                boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 8)],
+              ),
+              alignment: Alignment.center,
+              child: FishIcon(species: species, size: 60, silhouette: !known),
+            ),
+          ),
+          Positioned(
+            right: 0,
+            top: -4,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              decoration: BoxDecoration(color: const Color(0xFFB4532A), borderRadius: BorderRadius.circular(12)),
+              child: const Text('×3', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
+            ),
+          ),
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: AnimatedBuilder(
+              animation: pulse,
+              builder: (_, _) {
+                final now = DateTime.now();
+                final left = DateTime(now.year, now.month, now.day + 1).difference(now);
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(color: const Color(0xE64A2E17), borderRadius: BorderRadius.circular(10)),
+                  child: Text('${left.inHours}h${(left.inMinutes % 60).toString().padLeft(2, '0')}',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11)),
+                );
+              },
             ),
           ),
         ],
@@ -511,8 +556,8 @@ class _TideBanner extends StatelessWidget {
         final t = Tide.at(DateTime.now());
         final m = t.wait.inMinutes, sec = t.wait.inSeconds % 60;
         final text = t.active
-            ? 'Marée haute : ${t.effect.label} encore $m:${sec.toString().padLeft(2, '0')}'
-            : 'Prochaine marée dans ${m + 1} min : ${t.effect.label}';
+            ? 'Marée haute : ${t.effect.label}\nencore $m:${sec.toString().padLeft(2, '0')}'
+            : 'Marée dans ${m + 1} min\n${t.effect.label}';
         return _Glass(
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -604,11 +649,11 @@ class _CastButton extends StatelessWidget {
               ),
             );
           },
-          child: RopeButton(label: 'Lancer', icon: 'rod', onTap: onTap, height: 74, fontSize: 24),
+          child: RopeButton(label: 'Pêcher', onTap: onTap, height: 74, fontSize: 26),
         ),
         if (firstTime) ...[
           const SizedBox(height: 6),
-          const Text('Touche pour lancer la ligne',
+          const Text('Touche l\'écran pour pêcher',
               style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14, shadows: [
                 Shadow(color: Colors.black54, blurRadius: 6),
               ])),
@@ -781,7 +826,8 @@ class _SeaPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
-    final horizon = h * 0.34;
+    // Même cadrage que le début de la plongée (surface à 36 % de la hauteur, bateau au même endroit).
+    final horizon = h * 0.36;
 
     drawSky(canvas, w, horizon, t);
 
@@ -826,7 +872,7 @@ class _SeaPainter extends CustomPainter {
     );
 
     // Barque, et le fil qui descend jusqu'à l'hameçon.
-    final boatC = Offset(w * 0.42, horizon + 4 + sin(t) * 2);
+    final boatC = Offset(w / 2 - (Sprites.boat != null ? 50 : 0), horizon + sin(t * 1.6) * 2);
     final tip = drawBoat(canvas, boatC, tilt: sin(t) * 0.02);
     final hookP = Offset(tip.dx + 6 + sin(t * 0.8) * 6, horizon + (h - horizon) * 0.42);
     canvas.drawLine(tip, hookP, Paint()..color = const Color(0xBBFFFFFF)..strokeWidth = 1.1);

@@ -17,7 +17,7 @@ class Challenge {
         ChallengeKind.profondeur => 'Descends à $goal m',
         ChallengeKind.prises => 'Ferre $goal poissons',
         ChallengeKind.rares => 'Ferre $goal poisson${goal > 1 ? 's' : ''} rare${goal > 1 ? 's' : ''} ou mieux',
-        ChallengeKind.esquives => 'Réussis $goal esquive${goal > 1 ? 's' : ''} parfaite${goal > 1 ? 's' : ''}',
+        ChallengeKind.esquives => 'Frôle $goal poissons sans les toucher',
         ChallengeKind.coffres => 'Ramène $goal coffre${goal > 1 ? 's' : ''} ou bouteille${goal > 1 ? 's' : ''}',
         ChallengeKind.variante => 'Attrape un poisson argenté ou mieux',
       };
@@ -37,7 +37,7 @@ class Challenge {
           ChallengeKind.profondeur => Challenge(k, max(20, (bestDepth * 0.9 / 10).round() * 10), 20),
           ChallengeKind.prises => Challenge(k, 8 + rng.nextInt(5), 15),
           ChallengeKind.rares => Challenge(k, 1 + rng.nextInt(2), 30),
-          ChallengeKind.esquives => Challenge(k, 2 + rng.nextInt(2), 25),
+          ChallengeKind.esquives => Challenge(k, 8 + rng.nextInt(7), 25),
           ChallengeKind.coffres => Challenge(k, 1 + rng.nextInt(2), 20),
           ChallengeKind.variante => const Challenge(ChallengeKind.variante, 1, 40),
         },

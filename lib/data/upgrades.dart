@@ -4,15 +4,24 @@ import 'cards.dart';
 
 /// Améliorations de la canne, achetées en or. Équilibrage centralisé ici.
 enum Upgrade {
-  poumons('Poumons', 'Temps sous l\'eau', 30, maxLevel: 25, unlockLevel: 2),
-  plomb('Plomb', 'Vitesse de descente', 40, maxLevel: 25, unlockLevel: 4),
-  hamecon('Hameçon', 'Zone qui accroche la bouche', 35, maxLevel: 12, unlockLevel: 5),
-  criee('Criée', 'Prix de vente', 80, maxLevel: 30, unlockLevel: 6),
-  ferrage('Ferrage', 'Zone de ferrage plus large', 45, maxLevel: 15, unlockLevel: 7),
-  lanterne('Lanterne', 'Taille de la lumière', 50, maxLevel: 15, unlockLevel: 8),
-  moulinet('Moulinet', 'Réactivité au doigt', 25, maxLevel: 15, unlockLevel: 9);
+  poumons('Poumons', 'Plus de temps sous l\'eau, donc plus profond', 30, maxLevel: 25, unlockLevel: 2),
+  plomb('Plomb', 'L\'hameçon descend plus vite', 40, maxLevel: 25, unlockLevel: 4),
 
-  const Upgrade(this.label, this.description, this.baseCost, {required this.maxLevel, required this.unlockLevel});
+  /// Retirée (Romain : un gros hameçon accroche tout et empêche de descendre). Gardée pour les sauvegardes.
+  hamecon('Hameçon', 'Retirée', 35, maxLevel: 0, unlockLevel: 9999),
+  criee('Criée', 'Les poissons se vendent plus cher', 80, maxLevel: 30, unlockLevel: 5),
+  ferrage('Ferrage', 'Agrandit la zone verte du mini-jeu de ferrage', 45, maxLevel: 15, unlockLevel: 7),
+  lanterne('Lanterne', 'Plus de lumière autour de l\'hameçon dans le noir', 50, maxLevel: 15, unlockLevel: 8),
+  moulinet('Moulinet', 'L\'hameçon suit ton doigt plus vite', 25, maxLevel: 15, unlockLevel: 9),
+
+  /// Amélioration rare : 5 niveaux seulement, de plus en plus chers.
+  esquive('Esquive', 'Chaque poisson frôlé sans le toucher augmente plus le butin', 600, maxLevel: 5, unlockLevel: 10, growth: 3.2);
+
+  const Upgrade(this.label, this.description, this.baseCost,
+      {required this.maxLevel, required this.unlockLevel, this.growth = 1.32});
+
+  /// Hausse du prix à chaque niveau.
+  final double growth;
 
   final String label;
   final String description;
@@ -22,7 +31,10 @@ enum Upgrade {
   /// Niveau du joueur à partir duquel l'amélioration apparaît dans la boutique (une à la fois).
   final int unlockLevel;
 
-  int costAt(int level) => (baseCost * pow(1.55, level)).round();
+  int costAt(int level) => (baseCost * pow(growth, level)).round();
+
+  /// Ancienne formule de prix, pour rembourser l'hameçon retiré.
+  int legacyCostAt(int level) => (baseCost * pow(1.55, level)).round();
 
   /// Texte de l'effet au niveau donné, pour l'afficher dans la boutique.
   String effectAt(int level) {
@@ -40,6 +52,8 @@ enum Upgrade {
         return '${(s.reelZone * 100).round()} %';
       case Upgrade.hamecon:
         return '${s.mouthRadius.round()} px';
+      case Upgrade.esquive:
+        return '+${(s.dodgeStep * 100).round()} % par poisson';
       case Upgrade.criee:
         return '×${s.sellMultiplier.toStringAsFixed(2)}';
     }
@@ -57,7 +71,11 @@ class DiveStats {
     required this.mouthRadius,
     required this.sellMultiplier,
     required this.cards,
+    this.dodgeStep = 0.05,
   });
+
+  /// Bonus de butin gagné par poisson frôlé sans le toucher (×1,05, ×1,10…).
+  final double dodgeStep;
 
   /// Les cartes possédées ([cards]) s'ajoutent aux améliorations de la canne.
   factory DiveStats.fromLevels(Map<Upgrade, int> levels, [Set<String> cards = const {}, Map<String, int> cardLevels = const {}]) {
@@ -69,7 +87,8 @@ class DiveStats {
       follow: 5.0 + 1.2 * l(Upgrade.moulinet),
       lightRadius: (120.0 + 18 * l(Upgrade.lanterne)) * c.lightMult,
       reelZone: min(0.8, 0.24 + 0.022 * l(Upgrade.ferrage) + c.reelZoneBonus),
-      mouthRadius: 12.0 + 2.5 * l(Upgrade.hamecon),
+      mouthRadius: 13.0,
+      dodgeStep: 0.05 + 0.01 * l(Upgrade.esquive),
       sellMultiplier: (1.0 + 0.12 * l(Upgrade.criee)) * c.sellMult,
       cards: c,
     );

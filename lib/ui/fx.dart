@@ -262,7 +262,7 @@ class _Gain extends StatelessWidget {
 Future<void> showLevelUp(BuildContext context, Player player, int before, int after) {
   final unlocks = <String>[
     for (final f in Feature.values)
-      if (f.level > before && f.level <= after) '${f.title} est disponible !',
+      if (f.level > before && f.level <= after) '${f.title} ${f.title.startsWith('Les ') ? 'sont disponibles' : 'est disponible'} !',
     for (final u in Upgrade.values)
       if (u.unlockLevel > before && u.unlockLevel <= after && u.unlockLevel > Feature.canne.level)
         'Nouvelle amélioration : ${u.label}',

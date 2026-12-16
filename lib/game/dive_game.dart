@@ -35,9 +35,9 @@ const double bounceTimeCost = 0.4;
 /// Frein : vitesse de descente quand le doigt est levé.
 const double brakeFactor = 0.4;
 
-/// Combo d'esquive : poissons frôlés sans les toucher pour gagner de l'air.
-const int comboGoal = 5;
-const double comboAirBonus = 1.5;
+/// Bonus d'esquive : chaque poisson frôlé sans le toucher augmente le butin (×1,05, ×1,10…).
+/// Toucher un poisson en fait perdre la moitié.
+const double dodgeMaxMult = 3;
 
 /// Style du combat final, selon la rareté du poisson.
 enum ReelStyle {
@@ -77,9 +77,15 @@ class ChestFound {
 /// Résultat d'une plongée : les poissons ferrés (souvent un seul, parfois aucun) et les coffres.
 class DiveOutcome {
   const DiveOutcome(
-      {this.catches = const [], this.chests = const [], required this.maxDepth, this.chestsLost = 0, this.perfectDodges = 0});
+      {this.catches = const [],
+      this.chests = const [],
+      required this.maxDepth,
+      this.chestsLost = 0,
+      this.perfectDodges = 0,
+      this.lootMult = 1});
+  final double lootMult;
 
-  /// Combos d'esquive complétés.
+  /// Poissons frôlés sans les toucher, et multiplicateur de butin (or et XP) qu'ils donnent.
   final int perfectDodges;
   final List<HookedFish> catches;
 
@@ -163,6 +169,9 @@ class DiveGame extends FlameGame {
   Zone zone = Zone.lagon;
   final Set<Zone> _bossSpawned = {};
   double stunTimer = 0;
+
+  /// Juste après une touche, on n'en accroche pas un deuxième dans la même seconde.
+  double hookCooldown = 0;
   final List<Chest> chests = [];
   double nextSpawnY = 0;
   SwimmingFish? hooked;
@@ -174,7 +183,7 @@ class DiveGame extends FlameGame {
 
   /// Combo d'esquive en cours, et petits textes qui s'envolent (« +1 »…).
   int combo = 0, perfectDodges = 0;
-  double comboFlash = 0;
+  double comboFlash = 0, lootMult = 1;
   final List<_Floater> _floaters = [];
   double dashTimer = 0, lastTap = -1, flash = 0;
   bool _tutoHookShown = false, _splashed = false;
@@ -282,6 +291,7 @@ class DiveGame extends FlameGame {
             chestsLost: keep ? 0 : taken.length,
             maxDepth: maxDepthPx / ppm,
             perfectDodges: perfectDodges,
+            lootMult: lootMult,
           ));
         }
     }
@@ -355,6 +365,7 @@ class DiveGame extends FlameGame {
     if (bumpFlash > 0) bumpFlash -= dt;
     if (dashTimer > 0) dashTimer -= dt;
     if (stunTimer > 0) stunTimer -= dt;
+    if (hookCooldown > 0) hookCooldown -= dt;
     _updateZone();
     // Frein : sans doigt sur l'écran, l'hameçon descend beaucoup plus lentement.
     final brake = finger || dashTimer > 0 ? 1.0 : brakeFactor;
@@ -413,15 +424,17 @@ class DiveGame extends FlameGame {
       final ex = (hookX - f.x) / (f.len * 0.48), ey = (hookY - f.y) / (f.h * 0.5);
       if (ex * ex + ey * ey < 3.2) f.grazed = true;
       final mouthHit = (f.mouth - Offset(hookX, hookY)).distance < stats.mouthRadius;
-      if (mouthHit || (stats.cards.anyPartHooks && f.bodyContains(hookX, hookY))) {
+      if (hookCooldown <= 0 && (mouthHit || (stats.cards.anyPartHooks && f.bodyContains(hookX, hookY)))) {
         _hookFish(f);
         return;
       }
       if (bumpTimer <= 0 && f.bodyContains(hookX, hookY)) {
         // Toucher le corps ne ferre pas : l'hameçon rebondit, et on perd un peu d'air.
         f.touched = true;
-        if (combo > 0) _floaters.add(_Floater('Combo perdu', hookX, hookY - 20, const Color(0xFFFF8A80)));
-        combo = 0;
+        if (lootMult > 1.001) {
+          lootMult = 1 + (lootMult - 1) / 2;
+          _floaters.add(_Floater('Butin ×${_fmtMult(lootMult)}', hookX, hookY - 20, const Color(0xFFFF8A80)));
+        }
         bumpTimer = 0.45;
         bumpFlash = 0.35;
         bounceVy = -bounceSpeed;
@@ -435,11 +448,14 @@ class DiveGame extends FlameGame {
   }
 
   /// Densité de poissons selon la profondeur (0 = eau vide, 1 = zone riche). Fixe pour une profondeur donnée.
-  static double densityAt(double depth) =>
-      (0.6 + 0.3 * sin(depth / 17) + 0.2 * cos(depth / 41 + 1.3)).clamp(0.3, 1.0);
+  /// La plupart du temps l'eau est calme ; de temps en temps, une zone riche oblige à slalomer.
+  static double densityAt(double depth) {
+    final wave = max(0.0, sin(depth / 16 + 1.5 * cos(depth / 43)));
+    return (0.2 + 0.8 * pow(wave, 4)).clamp(0.2, 1.0);
+  }
 
-  /// Espace entre deux apparitions : court dans les zones riches, long dans les zones vides.
-  double _spawnGap(double depth) => ppm * (0.65 + 1.8 * (1 - densityAt(depth))) * (0.7 + rng.nextDouble() * 0.6);
+  /// Espace entre deux apparitions : court dans les zones riches, long dans les zones calmes.
+  double _spawnGap(double depth) => ppm * (1.4 + 3.6 * (1 - densityAt(depth))) * (0.7 + rng.nextDouble() * 0.6);
 
   Species? _pickSpecies(double depth) {
     final pool = allSpecies.where((s) => !s.boss && depth >= s.minDepth && depth <= s.maxDepth).toList();
@@ -477,8 +493,8 @@ class DiveGame extends FlameGame {
     final speed = s.speed * (0.8 + rng.nextDouble() * 0.4);
 
     // Dans les zones riches, les poissons communs nagent souvent en banc.
-    final school = s.rarity.index <= Rarity.peuCommun.index && rng.nextDouble() < densityAt(depth) * 0.35;
-    final count = school ? 4 + rng.nextInt(5) : 1;
+    final school = s.rarity.index <= Rarity.peuCommun.index && densityAt(depth) > 0.6 && rng.nextDouble() < 0.3;
+    final count = school ? 3 + rng.nextInt(4) : 1;
     SwimmingFish? f;
     for (var i = 0; i < count; i++) {
       f = _makeFish(
@@ -519,8 +535,9 @@ class DiveGame extends FlameGame {
     for (final c in chests) {
       c.bob += dt * 3;
       if (!c.taken) continue;
-      c.x += (hookX + 22 - c.x) * min(1.0, dt * 8);
-      c.y += (hookY - 18 - j * 22 - c.y) * min(1.0, dt * 8);
+      // Accrochés au fil, juste au-dessus de l'hameçon.
+      c.x = hookX + 14;
+      c.y = hookY - 22 - j * 24;
       j++;
     }
   }
@@ -561,6 +578,7 @@ class DiveGame extends FlameGame {
   /// Le ferrage se fait une seule fois, quand les crochets sont pleins ou que l'air manque.
   void _hookFish(SwimmingFish f) {
     caughtFish.add(f);
+    hookCooldown = 0.8;
     if (f.s.boss) {
       // Un boss se combat tout de suite, quels que soient les crochets restants.
       Feel.play(Sfx.accroche);
@@ -796,21 +814,15 @@ class DiveGame extends FlameGame {
   }
 
   void _addCombo(SwimmingFish f) {
-    combo++;
-    if (combo >= comboGoal) {
-      combo = 0;
-      perfectDodges++;
-      comboFlash = 0.8;
-      timeLeft = min(stats.diveTime, timeLeft + comboAirBonus);
-      _floaters.add(_Floater('Esquive parfaite ! +1,5 s', hookX, hookY - 30, const Color(0xFF8BE9FD), big: true));
-      Feel.medium();
-      Feel.play(Sfx.esquive);
-    } else {
-      _floaters.add(_Floater('+1', hookX + 16, hookY - 18, const Color(0xFFB9F6CA)));
-      Feel.select();
-      Feel.play(Sfx.combo);
-    }
+    perfectDodges++;
+    lootMult = min(dodgeMaxMult, lootMult + stats.dodgeStep);
+    comboFlash = 0.35;
+    _floaters.add(_Floater('×${_fmtMult(lootMult)}', hookX + 18, hookY - 18, const Color(0xFFB9F6CA), big: perfectDodges % 10 == 0));
+    Feel.select();
+    Feel.play(perfectDodges % 10 == 0 ? Sfx.esquive : Sfx.combo);
   }
+
+  static String _fmtMult(double m) => m.toStringAsFixed(2).replaceAll('.', ',');
 
   void _startFinalReel() {
     final f = _hardest;
@@ -941,7 +953,8 @@ class DiveGame extends FlameGame {
       tension = (tension + dt * (inside ? 1.5 : -0.6)).clamp(0.0, 1.0);
     } else {
       tension = max(0.0, tension - dt * 0.25);
-      reelProgress += dt * (inside ? 0.34 : -0.2 * sqrt(reelDifficulty));
+      // Plus le poisson est rare, plus le combat est long et plus il pardonne peu.
+      reelProgress += dt * (inside ? 0.4 / (0.55 + 0.45 * reelDifficulty) : -0.17 * reelDifficulty);
     }
 
     if (reelProgress >= 1) {
@@ -1120,6 +1133,10 @@ class DiveGame extends FlameGame {
     for (final f in fishes) {
       if (caughtFish.contains(f)) continue;
       if (f.y < camY - 100 || f.y > camY + h + 100) continue;
+      if (f.isAnnounced || f.variant != Variant.normal) {
+        drawFishGlow(canvas, f.s, Offset(f.x, f.y),
+            length: f.len, dir: f.dir, color: f.sparkleColor, alpha: 0.55 + 0.3 * sin(clock * 3 + f.x));
+      }
       drawFish(canvas, f.s, Offset(f.x, f.y),
           length: f.len, dir: f.dir, wobble: f.wobble, variant: f.variant, mutation: f.mutation);
     }
@@ -1240,8 +1257,13 @@ class DiveGame extends FlameGame {
           }
           canvas.drawCircle(Offset(f.x + f.dir * f.len * 0.3, f.y - f.h * 0.1), 2, Paint()..color = const Color(0xFFFFFFFF));
         }
-        if (f.precious || f.mutation == Mutation.lumineux) {
-          _drawSparkle(canvas, Offset(f.x, f.y), f.sparkleColor, dark);
+        if ((f.precious || f.mutation == Mutation.lumineux) && !caughtFish.contains(f)) {
+          // Dans le noir, un poisson précieux se devine à son contour lumineux.
+          final pulse = 0.75 + 0.25 * sin(clock * 3 + f.x);
+          drawFishGlow(canvas, f.s, Offset(f.x, f.y), length: f.len, dir: f.dir, color: f.sparkleColor, alpha: dark * pulse);
+          if (dark > 0.4) {
+            drawFish(canvas, f.s, Offset(f.x, f.y), length: f.len, dir: f.dir, wobble: f.wobble, silhouette: true, showMouth: false);
+          }
         }
       }
       // Les méduses et les anguilles luisent un peu : on les voit venir dans le noir.
@@ -1262,7 +1284,9 @@ class DiveGame extends FlameGame {
     canvas.translate(0, -camY);
     for (final f in fishes) {
       if (!f.isAnnounced || caughtFish.contains(f) || f.y < camY - 50 || f.y > camY + h + 50) continue;
-      _drawSparkle(canvas, Offset(f.x, f.y), f.sparkleColor, 0.9);
+      if (_darknessAt(f.y / ppm) > 0.4) continue; // Déjà dessiné avec l'obscurité.
+      // Près de la surface, l'auréole est dessinée derrière le poisson (voir plus haut).
+      _drawSparkle(canvas, Offset(f.x, f.y), f.sparkleColor, 0.35);
     }
     canvas.restore();
 
@@ -1390,17 +1414,11 @@ class DiveGame extends FlameGame {
     if (stats.cards.hooks > 1) {
       _text(canvas, 'Crochets ${caughtFish.length}/${stats.cards.hooks}', Offset(16, 68), size: 12, color: const Color(0xCCFFFFFF));
     }
-    if (phase == DivePhase.descending) {
-      // Combo d'esquive : une perle par poisson frôlé.
-      final x0 = bar.right + 10;
-      for (var i = 0; i < comboGoal; i++) {
-        final on = i < combo || comboFlash > 0;
-        canvas.drawCircle(
-          Offset(x0 + i * 11, bar.center.dy),
-          on ? 4 : 3,
-          Paint()..color = on ? const Color(0xFF8BE9FD) : const Color(0x44FFFFFF),
-        );
-      }
+    if (phase != DivePhase.done) {
+      // Multiplicateur de butin gagné en frôlant les poissons.
+      final pop = comboFlash > 0 ? 1 + comboFlash : 1.0;
+      _text(canvas, 'Butin ×${_fmtMult(lootMult)}', Offset(bar.right + 10, bar.top - 4), size: 14 * pop, bold: true,
+          color: lootMult > 1.001 ? const Color(0xFFB9F6CA) : const Color(0x88FFFFFF));
     }
     for (final f in _floaters) {
       final a = (1 - f.age / 1.1).clamp(0.0, 1.0);

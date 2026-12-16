@@ -96,18 +96,18 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
           padding: const EdgeInsets.all(16),
           children: [
             Row(children: [
-              const Text('Canne à pêche', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
+              const Text('Améliorations', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
               const Spacer(),
               Text('${player.gold} or', style: const TextStyle(fontSize: 18, color: Color(0xFFFFD54F))),
             ]),
             const SizedBox(height: 12),
             for (final u in Upgrade.values)
               if (player.level >= u.unlockLevel || player.levelOf(u) > 0) _UpgradeTile(player: player, upgrade: u),
-            if (Upgrade.values.any((u) => player.level < u.unlockLevel && player.levelOf(u) == 0))
+            if (Upgrade.values.any((u) => u.maxLevel > 0 && player.level < u.unlockLevel && player.levelOf(u) == 0))
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: Text(
-                  'Nouvelle amélioration au niveau ${Upgrade.values.where((u) => player.level < u.unlockLevel).map((u) => u.unlockLevel).reduce(min)}',
+                  'Nouvelle amélioration au niveau ${Upgrade.values.where((u) => u.maxLevel > 0 && player.level < u.unlockLevel).map((u) => u.unlockLevel).reduce(min)}',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white54),
                 ),
@@ -140,13 +140,10 @@ class _UpgradeTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(children: [
-                    Text('${upgrade.label}  ·  niv. $lvl',
+                  Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    Text('${upgrade.label}  ·  niv. $lvl/${upgrade.maxLevel}',
                         style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 16)),
-                    if (!player.seenUpgrades.contains(upgrade.name)) ...[
-                      const SizedBox(width: 8),
-                      const _Tag('Nouveau', Color(0xFFFFD166)),
-                    ],
+                    if (!player.seenUpgrades.contains(upgrade.name)) const _Tag('Nouveau', Color(0xFFFFD166)),
                   ]),
                   Text(upgrade.description, style: const TextStyle(color: Colors.white60)),
                   const SizedBox(height: 4),
@@ -157,9 +154,17 @@ class _UpgradeTile extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(width: 8),
             FilledButton(
               onPressed: player.canBuy(upgrade) ? () => player.buy(upgrade) : null,
-              child: Text(maxed ? 'Max' : '$cost or'),
+              style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
+              child: maxed
+                  ? const Text('Max')
+                  : Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(_short(cost)),
+                      const SizedBox(width: 4),
+                      const GameIcon('coin', size: 18),
+                    ]),
             ),
           ],
         ),
@@ -731,4 +736,12 @@ class _ShopTile extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// Nombre court : 1 250 → « 1,3 k », 2 400 000 → « 2,4 M ».
+String _short(int n) {
+  if (n < 10000) return '$n';
+  if (n < 1000000) return '${(n / 1000).toStringAsFixed(n < 100000 ? 1 : 0).replaceAll('.', ',')} k';
+  return '${(n / 1000000).toStringAsFixed(1).replaceAll('.', ',')} M';
 }

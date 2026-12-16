@@ -4,14 +4,17 @@ import 'dart:ui';
 /// Variantes de couleur d'un poisson (façon shiny). Une seule par poisson.
 /// [chance] : probabilité de base à chaque poisson qui apparaît.
 enum Variant {
-  normal('Normal', Color(0xFFFFFFFF), 0, 1, 1),
-  argente('Argenté', Color(0xFFE0E6EE), 0.05, 2, 2),
-  dore('Doré', Color(0xFFFFC93C), 0.015, 5, 4),
-  arcEnCiel('Arc-en-ciel', Color(0xFFFF6BD6), 0.004, 12, 10),
-  fantome('Fantôme', Color(0xFFB8F2FF), 0.0015, 25, 20),
-  shiny('Couleur alternative', Color(0xFF7CFC9A), 0.0005, 60, 50);
+  normal('Normal', Color(0xFFFFFFFF), 0, 1, 1, 1),
+  argente('Argenté', Color(0xFFE0E6EE), 0.025, 2, 2, 3),
+  dore('Doré', Color(0xFFFFC93C), 0.007, 6, 5, 8),
+  arcEnCiel('Arc-en-ciel', Color(0xFFFF6BD6), 0.002, 15, 12, 20),
+  fantome('Fantôme', Color(0xFFB8F2FF), 0.0008, 30, 25, 40),
+  shiny('Couleur alternative', Color(0xFF7CFC9A), 0.0003, 80, 60, 100);
 
-  const Variant(this.label, this.color, this.chance, this.valueMult, this.scaleMult);
+  const Variant(this.label, this.color, this.chance, this.valueMult, this.scaleMult, this.xpMult);
+
+  /// Une variante rapporte beaucoup d'XP : un doré, c'est une fête.
+  final double xpMult;
 
   final String label;
   final Color color;

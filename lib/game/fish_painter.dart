@@ -250,3 +250,24 @@ void _drawSwimming(Canvas canvas, Image img, double length, double h, double wob
   }
   canvas.drawAtlas(img, transforms, rects, null, null, null, paint);
 }
+
+/// Contour lumineux qui épouse la forme du poisson (raretés, variantes), à sa taille.
+void drawFishGlow(Canvas canvas, Species s, Offset center,
+    {required double length, double dir = 1, required Color color, double alpha = 0.8}) {
+  if (alpha <= 0.01) return;
+  final h = length * fishHeightRatio(s);
+  final img = Sprites.fish[s.id];
+  final sigma = max(2.5, min(length, h * 2) * 0.07);
+  final bounds = Rect.fromCenter(center: center, width: length * 1.6 + sigma * 6, height: h * 1.8 + sigma * 6);
+  canvas.saveLayer(bounds, Paint()..imageFilter = ImageFilter.blur(sigmaX: sigma, sigmaY: sigma));
+  canvas.translate(center.dx, center.dy);
+  canvas.scale(dir < 0 ? -1 : 1, 1);
+  final paint = Paint()..colorFilter = ColorFilter.mode(color.withValues(alpha: alpha.clamp(0.0, 1.0)), BlendMode.srcIn);
+  final dst = Rect.fromCenter(center: Offset.zero, width: length * 1.14, height: h * 1.3);
+  if (img != null) {
+    canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), dst, paint);
+  } else {
+    canvas.drawOval(dst, Paint()..color = color.withValues(alpha: alpha.clamp(0.0, 1.0)));
+  }
+  canvas.restore();
+}
