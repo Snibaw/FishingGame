@@ -110,10 +110,14 @@ Future<T?> showWoodSheet<T>({
   required WidgetBuilder builder,
   bool isScrollControlled = false,
   Color? backgroundColor,
+  bool isDismissible = true,
+  bool enableDrag = true,
 }) {
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: isScrollControlled,
+    isDismissible: isDismissible,
+    enableDrag: enableDrag,
     backgroundColor: Colors.transparent,
     builder: (ctx) => WoodPanel(
       dark: true,

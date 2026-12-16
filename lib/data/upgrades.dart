@@ -88,7 +88,7 @@ class DiveStats {
       lightRadius: (120.0 + 18 * l(Upgrade.lanterne)) * c.lightMult,
       reelZone: min(0.8, 0.24 + 0.022 * l(Upgrade.ferrage) + c.reelZoneBonus),
       mouthRadius: 13.0,
-      dodgeStep: 0.05 + 0.01 * l(Upgrade.esquive),
+      dodgeStep: 0.05 + 0.01 * l(Upgrade.esquive) + c.dodgeBonus,
       sellMultiplier: (1.0 + 0.12 * l(Upgrade.criee)) * c.sellMult,
       cards: c,
     );

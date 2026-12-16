@@ -623,7 +623,7 @@ class DiveGame extends FlameGame {
         // Toucher le corps ne ferre pas : l'hameçon rebondit, et on perd un peu d'air.
         f.touched = true;
         if (lootMult > 1.001) {
-          lootMult = 1 + (lootMult - 1) / 2;
+          lootMult = 1 + (lootMult - 1) * (stats.cards.softTouch ? 0.75 : 0.5);
           _floaters.add(_Floater('Butin ×${_fmtMult(lootMult)}', hookX, hookY - 20, const Color(0xFFFF8A80)));
         }
         bumpTimer = 0.45;
@@ -1015,6 +1015,7 @@ class DiveGame extends FlameGame {
     perfectDodges++;
     lootMult = min(dodgeMaxMult, lootMult + stats.dodgeStep);
     comboFlash = 0.35;
+    if (stats.cards.grazeAir > 0 && phase == DivePhase.descending) timeLeft += stats.cards.grazeAir;
     _floaters.add(_Floater('×${_fmtMult(lootMult)}', hookX + 18, hookY - 18, const Color(0xFFB9F6CA), big: perfectDodges % 10 == 0));
     Feel.select();
     Feel.play(perfectDodges % 10 == 0 ? Sfx.esquive : Sfx.combo);

@@ -565,7 +565,7 @@ class CardTile extends StatelessWidget {
                 owned
                     ? card.description +
                         (card.maxLevel > 1
-                            ? (level > 1 ? '\nNiveau $level : effet ×$level.' : '\nUn doublon la fait monter de niveau.')
+                            ? (level > 1 ? '\nNiveau $level/${card.maxLevel} : effet renforcé.' : '')
                             : '')
                     : 'Pas encore trouvée.',
                 style: const TextStyle(color: Colors.white70)),
@@ -605,6 +605,13 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
           ]),
           Text(next == null ? 'Tous les paliers sont atteints.' : 'Prochaine carte au niveau $next.',
               style: const TextStyle(color: Colors.white54)),
+          if (player.pearls > 0 || player.ascensions > 0 || player.cardCopies.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                  'Perles : ${player.pearls}. Une carte s\'améliore avec des doublons et des perles (perles gagnées à l\'ascension).',
+                  style: const TextStyle(color: Color(0xFFE1BEE7))),
+            ),
           if (player.cards.any((id) => cardById(id)?.isPower ?? false))
             Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -620,7 +627,20 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
               card: c,
               owned: player.cards.contains(c.id),
               level: max(1, player.cardLevel(c.id)),
-              action: c.isPower && player.cards.contains(c.id)
+              action: _cardActions(player, c),
+            ),
+        ],
+      ),
+      ),
+    ),
+  );
+}
+
+/// Boutons d'une carte possédée : amélioration (doublons + perles) et, pour un pouvoir, « Équiper ».
+Widget? _cardActions(Player player, CardDef c) {
+  if (!player.cards.contains(c.id)) return null;
+  final cost = player.cardUpgradeCost(c.id);
+  final equip = c.isPower
                   ? (player.equippedPower == c.id
                       ? const Padding(
                           padding: EdgeInsets.only(top: 6),
@@ -633,10 +653,124 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
                           },
                           child: const Text('Équiper', style: TextStyle(color: Color(0xFFFFD166), fontWeight: FontWeight.w800)),
                         ))
-                  : null,
-            ),
-        ],
-      ),
+                  : null;
+  final upgrade = cost == null
+      ? null
+      : Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Niv. ${player.cardLevel(c.id) + 1} : doublons ${player.copiesOf(c.id)}/${cost.$1} · ${cost.$2} perle${cost.$2 > 1 ? 's' : ''}',
+                style: TextStyle(
+                    color: player.canUpgradeCard(c.id) ? const Color(0xFFB9F6CA) : Colors.white54, fontSize: 12)),
+            if (player.canUpgradeCard(c.id))
+              TextButton(
+                onPressed: () {
+                  Feel.medium();
+                  Feel.play(Sfx.niveau);
+                  player.upgradeCard(c.id);
+                },
+                child: const Text('Améliorer', style: TextStyle(color: Color(0xFFB9F6CA), fontWeight: FontWeight.w800)),
+              ),
+          ],
+        );
+  if (equip == null && upgrade == null) return null;
+  return Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
+    ?upgrade,
+    ?equip,
+  ]);
+}
+
+/// L'ascension : ce qu'on gagne, ce qu'on garde, ce qu'on perd.
+Future<void> showAscensionSheet(BuildContext context, Player player) {
+  return showWoodSheet(
+    context: context,
+    backgroundColor: _sheetColor,
+    builder: (ctx) {
+      final gain = player.pearlsForAscension;
+      Widget line(IconData icon, String text, Color color) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(children: [
+              Icon(icon, color: color, size: 20),
+              const SizedBox(width: 10),
+              Expanded(child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 15))),
+            ]),
+          );
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Ascension', style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
+              Text('Ascensions faites : ${player.ascensions} · or ×${player.ascensionGoldMult.toStringAsFixed(2).replaceAll('.', ',')}',
+                  style: const TextStyle(color: Colors.white60)),
+              const SizedBox(height: 12),
+              line(Icons.add_circle_rounded, '+$gain perles (plus tu montes haut, plus tu en gagnes)', const Color(0xFFE1BEE7)),
+              line(Icons.add_circle_rounded, 'Une de tes cartes améliorée, à choisir parmi 3', const Color(0xFFE1BEE7)),
+              line(Icons.add_circle_rounded,
+                  'Or des poissons ×${(player.ascensionGoldMult + 0.25).toStringAsFixed(2).replaceAll('.', ',')} pour toujours', const Color(0xFFE1BEE7)),
+              line(Icons.check_circle_rounded, 'Tu gardes : cartes, doublons, bestiaire, écailles, records', const Color(0xFFB9F6CA)),
+              line(Icons.remove_circle_rounded, 'Tu repars au niveau 1, sans or et avec une canne neuve', const Color(0xFFFF8A80)),
+              line(Icons.style_rounded, 'Les paliers de cartes se regagnent : encore des tirages, donc des doublons', const Color(0xFFFFD166)),
+              const SizedBox(height: 16),
+              RopeButton(
+                label: 'Faire l\'ascension',
+                height: 58,
+                fontSize: 20,
+                onTap: () async {
+                  final ok = await showDialog<bool>(
+                    context: ctx,
+                    builder: (d) => AlertDialog(
+                      title: const Text('Repartir au niveau 1 ?'),
+                      content: Text('Tu gagnes $gain perles. Ton or et ta canne repartent de zéro.'),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Pas encore')),
+                        FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Ascension !')),
+                      ],
+                    ),
+                  );
+                  if (ok == true && ctx.mounted) {
+                    Feel.heavy();
+                    Feel.play(Sfx.niveau);
+                    player.ascend();
+                    Navigator.pop(ctx);
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Après l'ascension : une carte améliorée d'un niveau, à choisir parmi 3.
+Future<CardDef?> showAscensionPick(BuildContext context, List<CardDef> choices) {
+  return showWoodSheet<CardDef?>(
+    context: context,
+    backgroundColor: _sheetColor,
+    isDismissible: false,
+    enableDrag: false,
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Une carte améliorée', textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
+            const Text('Choisis la carte qui gagne un niveau.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)),
+            const SizedBox(height: 8),
+            if (choices.isEmpty) ...[
+              const Text('Toutes tes cartes sont au maximum : +3 perles à la place.',
+                  textAlign: TextAlign.center, style: TextStyle(color: Colors.white)),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+            ],
+            for (final c in choices) CardTile(card: c, onTap: () => Navigator.pop(ctx, c)),
+          ],
+        ),
       ),
     ),
   );

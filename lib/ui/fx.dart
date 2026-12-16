@@ -330,12 +330,12 @@ class _Gain extends StatelessWidget {
 Future<void> showLevelUp(BuildContext context, Player player, int before, int after) {
   final unlocks = <String>[
     for (final f in Feature.values)
-      if (f.level > before && f.level <= after) '${f.title} ${f.title.startsWith('Les ') ? 'sont disponibles' : 'est disponible'} !',
+      if (f.level > before && f.level <= after && player.ascensions == 0) '${f.title} ${f.title.startsWith('Les ') ? 'sont disponibles' : 'est disponible'} !',
     for (final u in Upgrade.values)
       if (u.unlockLevel > before && u.unlockLevel <= after && u.unlockLevel > Feature.canne.level)
         'Nouvelle amélioration : ${u.label}',
     for (final m in cardMilestones)
-      if (m > before && m <= after && m != cardMilestones.first) 'Une nouvelle carte à choisir',
+      if (m > before && m <= after && (m != cardMilestones.first || player.ascensions > 0)) 'Une nouvelle carte à choisir',
   ];
   return _overlay(context, _LevelUp(after, unlocks));
 }
@@ -745,7 +745,9 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
   }
 
   String? _note(CardDef c) =>
-      widget.player.cards.contains(c.id) ? 'Doublon : niveau ${widget.player.cardLevel(c.id) + 1} !' : null;
+      widget.player.cards.contains(c.id)
+          ? (widget.player.cardLevel(c.id) < c.maxLevel ? 'Doublon : pour l\'améliorer' : 'Doublon : +20 écailles')
+          : null;
 }
 
 /// Face d'une carte. Les textes grandissent avec la carte.

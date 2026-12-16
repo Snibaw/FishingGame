@@ -1,6 +1,9 @@
 import 'dart:math';
 import 'dart:ui';
 
+import 'species.dart';
+import 'zones.dart';
+
 enum CardRarity {
   /// Les cartes du tout premier choix : une rareté à part, pour que « légendaire » garde son sens.
   depart('Carte de départ', Color(0xFF4DD0C8), 0),
@@ -45,13 +48,11 @@ class CardDef {
   /// Proposée au tout premier choix (vers 5 minutes de jeu).
   final bool starter;
 
-  /// Cartes dont l'effet est un nombre : un doublon les fait monter de niveau (jusqu'à 3).
-  static const _scalable = {
-    'double_crochet', 'oeil_shiny', 'chasseur_tresors', 'chance_shiny', 'poumons_acier', 'sens_marche',
-    'lampe_frontale', 'lest', 'main_sure', 'sagesse', 'collectionneur', 'coffre_chanceux', 'mutagene',
-  };
+  /// Cartes à effet chiffré : on les améliore (5 niveaux) avec des doublons et des perles.
+  /// Les autres (effet tout ou rien) n'ont qu'un niveau ; leurs doublons deviennent des écailles.
+  static const _fixed = {'coup_de_plomb', 'hamecon_total', 'sonar', 'aimant', 'seconde_chance', 'relance', 'quatrieme_choix', 'main_doree', 'nerfs_acier'};
 
-  int get maxLevel => _scalable.contains(id) || isPower ? 3 : 1;
+  int get maxLevel => _fixed.contains(id) ? 1 : 5;
 
   bool get isPower => family == CardFamily.pouvoir;
 
@@ -116,6 +117,56 @@ const List<CardDef> allCards = [
   CardDef('main_doree', 'Main dorée', CardFamily.meta, CardRarity.legendaire,
       'Plus aucune carte commune proposée : la rareté minimale monte d\'un cran.'),
 
+  // --- Zones : les poissons d'une zone valent plus ---
+  CardDef('roi_lagon', 'Roi du lagon', CardFamily.bonus, CardRarity.commune,
+      'Les poissons du lagon (0 à 40 m) valent +40 %.'),
+  CardDef('gardien_recif', 'Gardien du récif', CardFamily.bonus, CardRarity.commune,
+      'Les poissons du récif (40 à 100 m) valent +40 %.'),
+  CardDef('grand_large', 'Grand large', CardFamily.bonus, CardRarity.peuCommune,
+      'Les poissons du grand bleu (100 à 200 m) valent +40 %.'),
+  CardDef('veilleur_crepuscule', 'Veilleur du crépuscule', CardFamily.bonus, CardRarity.rare,
+      'Les poissons du crépuscule (200 à 350 m) valent +40 %.'),
+  CardDef('seigneur_abysses', 'Seigneur des abysses', CardFamily.bonus, CardRarity.epique,
+      'Les poissons des abysses (350 m et plus) valent +40 %.'),
+
+  // --- Espèces : une famille de poissons vaut le double ---
+  CardDef('sardinier', 'Sardinier', CardFamily.bonus, CardRarity.commune,
+      'Sardines et maquereaux valent 2 fois plus.'),
+  CardDef('petits_tresors', 'Petits trésors', CardFamily.bonus, CardRarity.peuCommune,
+      'Poissons-clowns, girelles et hippocampes valent 2 fois plus.'),
+  CardDef('poissonnier', 'Poissonnier', CardFamily.bonus, CardRarity.commune,
+      'Dorades, bars et rougets valent 2 fois plus.'),
+  CardDef('thonier', 'Thonier', CardFamily.bonus, CardRarity.peuCommune,
+      'Thons et coryphènes valent 2 fois plus.'),
+  CardDef('roche_secrete', 'Roche secrète', CardFamily.bonus, CardRarity.rare,
+      'Mérous, murènes et poissons-perroquets valent 2 fois plus.'),
+  CardDef('lumieres_profondes', 'Lumières profondes', CardFamily.bonus, CardRarity.rare,
+      'Poissons-lanternes, calmars lucioles et poissons-haches valent 2 fois plus.'),
+
+  // --- Esquive ---
+  CardDef('funambule', 'Funambule', CardFamily.gameplay, CardRarity.peuCommune,
+      'Chaque poisson frôlé ajoute +2 % de plus au butin.'),
+  CardDef('nerfs_acier', 'Nerfs d\'acier', CardFamily.gameplay, CardRarity.rare,
+      'Toucher un poisson ne retire plus que le quart du bonus de butin (au lieu de la moitié).'),
+  CardDef('second_souffle', 'Second souffle', CardFamily.gameplay, CardRarity.rare,
+      'Chaque poisson frôlé sans le toucher rend 0,3 s d\'air.'),
+
+  // --- Coffres ---
+  CardDef('pilleur_epaves', 'Pilleur d\'épaves', CardFamily.bonus, CardRarity.peuCommune,
+      'Les coffres et bouteilles donnent +50 % d\'or.'),
+  CardDef('nez_tresor', 'Nez pour les trésors', CardFamily.bonus, CardRarity.commune,
+      '+40 % de coffres pendant les plongées.'),
+  CardDef('coffre_ecailles', 'Coffre à écailles', CardFamily.bonus, CardRarity.rare,
+      'Les coffres et bouteilles donnent +50 % d\'écailles.'),
+
+  // --- Poisson du jour et bestiaire ---
+  CardDef('marche_du_jour', 'Marché du jour', CardFamily.bonus, CardRarity.peuCommune,
+      'Le poisson du jour vaut ×4 au lieu de ×3.'),
+  CardDef('appat_du_jour', 'Flair du jour', CardFamily.bonus, CardRarity.rare,
+      'Le poisson du jour se montre 3 fois plus souvent.'),
+  CardDef('naturaliste', 'Naturaliste', CardFamily.meta, CardRarity.peuCommune,
+      'Les récompenses de découverte du bestiaire sont doublées.'),
+
   // --- Pouvoirs : un bouton en plongée, une utilisation par plongée (deux au niveau 3) ---
   CardDef('gros_hamecon', 'Gros hameçon', CardFamily.pouvoir, CardRarity.rare,
       'Pendant 5 s, l\'hameçon grossit et accroche n\'importe quelle partie d\'un poisson.'),
@@ -155,7 +206,8 @@ const List<int> cardMilestones = [3, 6, 10, 14, 19, 25, 32, 40, 50, 60, 72, 85, 
 List<CardDef> drawCards(Random rng, Set<String> owned, int count,
     {bool noCommons = false, Map<String, int> levels = const {}}) {
   int lvl(String id) => owned.contains(id) ? (levels[id] ?? 1) : 0;
-  // Une carte déjà possédée peut revenir en doublon tant qu'elle n'est pas au niveau maximum.
+  // Une carte déjà possédée peut revenir en doublon tant qu'elle n'est pas au niveau maximum
+  // (les doublons servent à l'améliorer avec des perles).
   final pool = allCards.where((c) => !c.retired && lvl(c.id) < c.maxLevel).toList();
   // Les cartes de départ non choisies reviennent plus tard, aussi rares qu'une épique.
   double weight(CardDef c) => (c.starter ? CardRarity.epique.weight : c.rarity.weight) * (owned.contains(c.id) ? 0.6 : 1);
@@ -184,9 +236,13 @@ List<CardDef> drawCards(Random rng, Set<String> owned, int count,
 class CardEffects {
   CardEffects(Set<String> owned, [Map<String, int> levels = const {}]) {
     bool has(String id) => owned.contains(id);
-    // Niveau d'une carte : 0 si absente, 1 à 3 avec les doublons.
-    int l(String id) => has(id) ? (levels[id] ?? 1) : 0;
-    hooks += l('double_crochet') + l('crochet_sup');
+    // Puissance d'une carte : 0 si absente, 1 à 3 pour les niveaux 1 à 3, puis +0,5 par niveau (4 au niveau 5).
+    double l(String id) {
+      if (!has(id)) return 0;
+      final lv = levels[id] ?? 1;
+      return lv <= 3 ? lv.toDouble() : 3 + 0.5 * (lv - 3);
+    }
+    hooks += (l('double_crochet') + l('crochet_sup')).floor();
     if (has('oeil_shiny')) variantLuck *= 2 + l('oeil_shiny');
     if (has('chance_shiny')) variantLuck *= 1 + 0.5 * l('chance_shiny');
     if (has('mutagene')) mutationLuck *= 1 + l('mutagene');
@@ -213,7 +269,46 @@ class CardEffects {
     reroll = has('relance');
     fourthChoice = has('quatrieme_choix');
     noCommons = has('main_doree');
+
+    zoneValue = {
+      Zone.lagon: 1 + 0.4 * l('roi_lagon'),
+      Zone.recif: 1 + 0.4 * l('gardien_recif'),
+      Zone.grandBleu: 1 + 0.4 * l('grand_large'),
+      Zone.crepuscule: 1 + 0.4 * l('veilleur_crepuscule'),
+      Zone.abysses: 1 + 0.4 * l('seigneur_abysses'),
+    };
+    void fam(String card, List<String> ids) {
+      if (!has(card)) return;
+      for (final id in ids) {
+        speciesValue[id] = (speciesValue[id] ?? 1) * (1 + l(card));
+      }
+    }
+
+    fam('sardinier', ['sardine', 'maquereau']);
+    fam('petits_tresors', ['poisson_clown', 'girelle', 'hippocampe']);
+    fam('poissonnier', ['dorade', 'bar', 'rouget']);
+    fam('thonier', ['thon', 'coryphene']);
+    fam('roche_secrete', ['merou', 'murene', 'perroquet']);
+    fam('lumieres_profondes', ['lanterne', 'calmar_luciole', 'hache']);
+    dodgeBonus = 0.02 * l('funambule');
+    softTouch = has('nerfs_acier');
+    grazeAir = 0.3 * l('second_souffle');
+    chestGoldMult = 1 + 0.5 * l('pilleur_epaves');
+    chestChance *= 1 + 0.4 * l('nez_tresor');
+    chestScaleMult = 1 + 0.5 * l('coffre_ecailles');
+    dailyMult = 1 + l('marche_du_jour') / 3;
+    dailyLure = has('appat_du_jour') ? 1 + 2 * l('appat_du_jour') : 1;
+    discoveryMult = 1 + l('naturaliste');
   }
+
+  /// Valeur d'une espèce selon les cartes de zone et d'espèce, et le poisson du jour.
+  double valueFor(Species s, {bool daily = false}) =>
+      (zoneValue[Zone.at(s.boss ? s.minDepth - 1 : s.minDepth)] ?? 1) * (speciesValue[s.id] ?? 1) * (daily ? dailyMult : 1);
+
+  Map<Zone, double> zoneValue = {};
+  final Map<String, double> speciesValue = {};
+  double dodgeBonus = 0, grazeAir = 0, chestGoldMult = 1, chestScaleMult = 1, dailyMult = 1, dailyLure = 1, discoveryMult = 1;
+  bool softTouch = false;
 
   /// Pouvoir équipé pour la plongée (réglé par le joueur), son niveau et ses utilisations.
   String? power;

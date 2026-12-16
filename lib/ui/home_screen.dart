@@ -78,7 +78,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         player.registerCatch(Catch.roll(
           h.species,
           _rng,
-          stats.sellMultiplier * player.masteryOf(h.species.id) * outcome.lootMult,
+          stats.sellMultiplier *
+              player.masteryOf(h.species.id) *
+              outcome.lootMult *
+              player.ascensionGoldMult *
+              stats.cards.valueFor(h.species, daily: player.dailyActive && h.species.id == daily.id),
           variant: h.variant,
           mutation: h.mutation,
           isDaily: player.dailyActive && h.species.id == daily.id,
@@ -115,6 +119,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (player.level > before && mounted) await showLevelUp(context, player, before, player.level);
     // La première carte attend le tutoriel au doigt sur le bouton.
     if (!player.isNew(Feature.cartes)) await _pickPendingCards();
+    await _pickAscensionCard();
   }
 
   /// Statistiques de la plongée : canne et cartes, plus la marée et l'appât du moment.
@@ -156,6 +161,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       case null:
         break;
     }
+    // Carte « Flair du jour » : le poisson du jour se montre plus souvent (si aucun appât ne vise déjà une espèce).
+    if (fx.dailyLure > 1 && fx.favoredSpecies == null && player.dailyActive) {
+      fx.favoredSpecies = Player.dailySpecies(DateTime.now()).id;
+      fx.favoredWeight = fx.dailyLure;
+    }
     return DiveStats(
       diveTime: st.diveTime,
       descentSpeed: st.descentSpeed,
@@ -166,6 +176,19 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       sellMultiplier: sell,
       cards: fx,
     );
+  }
+
+  /// Écran d'ascension, puis la carte améliorée offerte.
+  Future<void> _ascension() async {
+    await showAscensionSheet(context, player);
+    await _pickAscensionCard();
+  }
+
+  Future<void> _pickAscensionCard() async {
+    if (!player.ascensionPickPending || !mounted) return;
+    final choices = player.ascensionChoices(_rng);
+    final picked = await showAscensionPick(context, choices);
+    player.pickAscensionCard(picked);
   }
 
   Future<void> _pickPendingCards() async {
@@ -346,12 +369,24 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   ),
                                 if (player.unlocked(Feature.bestiaire) && player.unlocked(Feature.cartes))
                                   const SizedBox(height: 10),
+                                if (player.unlocked(Feature.ascension)) ...[
+                                  const SizedBox(height: 10),
+                                  _FeatureButton(
+                                    key: _coachKeys[Feature.ascension],
+                                    icon: 'star',
+                                    label: 'Ascension',
+                                    highlight: player.isNew(Feature.ascension),
+                                    pulse: _waves,
+                                    onTap: () => _open(Feature.ascension, _ascension),
+                                  ),
+                                ],
                                 if (player.unlocked(Feature.cartes))
                                   _FeatureButton(
                                     key: player.isNew(Feature.cartes) && player.pendingCardPicks > 0 ? null : _coachKeys[Feature.cartes],
                                     icon: 'card',
                                     label: 'Cartes',
                                     highlight: player.isNew(Feature.cartes) && player.pendingCardPicks == 0,
+                                    badge: player.upgradableCards > 0,
                                     pulse: _waves,
                                     onTap: () => _open(Feature.cartes, () => showCardsSheet(context, player)),
                                   ),
@@ -463,6 +498,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ),
                 FilledButton(onPressed: () => player.debugAdd(gold: 1000), child: const Text('+1000 or')),
                 FilledButton(onPressed: () => player.debugAdd(scales: 100), child: const Text('+100 écailles')),
+                FilledButton(onPressed: () => player.debugAdd(pearls: 10), child: const Text('+10 perles')),
                 FilledButton(
                   onPressed: () => setState(() => player.debugLuck = player.debugLuck > 1 ? 1 : 50),
                   child: Text(player.debugLuck > 1 ? 'Raretés ×50 : ON' : 'Raretés ×50 : OFF'),

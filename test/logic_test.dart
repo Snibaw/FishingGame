@@ -126,10 +126,10 @@ void main() {
     expect(masteryMult(50), closeTo(1.2, 1e-9));
   });
 
-  test('un doublon fait monter une carte de niveau, jusqu\'au niveau 3', () {
+  test('une carte au niveau maximum ou sans niveaux ne revient plus', () {
     final rng = Random(3);
     for (var i = 0; i < 100; i++) {
-      final draw = drawCards(rng, {'poumons_acier', 'sonar'}, 4, levels: {'poumons_acier': 3});
+      final draw = drawCards(rng, {'poumons_acier', 'sonar'}, 4, levels: {'poumons_acier': 5});
       expect(draw.any((c) => c.id == 'poumons_acier' || c.id == 'sonar' || c.id == 'crochet_sup'), isFalse);
     }
     expect(CardEffects({'poumons_acier'}, {'poumons_acier': 2}).extraDiveTime, 8);
@@ -152,5 +152,44 @@ void main() {
         expect(c.retired, isFalse);
       }
     }
+  });
+
+  test('doublons + perles améliorent une carte ; ascension', () {
+    final p = Player();
+    p.pickCard(cardById('lest'));
+    p.pickCard(cardById('lest'));
+    p.pickCard(cardById('lest'));
+    expect(p.cardLevel('lest'), 1);
+    expect(p.copiesOf('lest'), 2);
+    expect(p.canUpgradeCard('lest'), isFalse);
+    p.pearls = 1;
+    expect(p.canUpgradeCard('lest'), isTrue);
+    p.upgradeCard('lest');
+    expect(p.cardLevel('lest'), 2);
+    expect(p.copiesOf('lest'), 0);
+    expect(p.pearls, 0);
+    while (p.level < Player.ascensionLevel) {
+      p.debugLevelUp();
+    }
+    p.gold = 999;
+    final gain = p.pearlsForAscension;
+    p.ascend();
+    expect(p.level, 1);
+    expect(p.gold, 0);
+    expect(p.pearls, gain);
+    expect(p.cards.contains('lest'), isTrue);
+    expect(p.nextPickIsStarter, isFalse);
+    expect(p.ascensionGoldMult, 1.25);
+    final choices = p.ascensionChoices(Random(1));
+    expect(choices, isNotEmpty);
+    p.pickAscensionCard(choices.first);
+    expect(p.ascensionPickPending, isFalse);
+  });
+
+  test('cartes de zone et d\'espèce', () {
+    final fx = CardEffects({'sardinier', 'roi_lagon'});
+    expect(fx.valueFor(speciesById('sardine')), closeTo(2 * 1.4, 1e-9));
+    expect(fx.valueFor(speciesById('thon')), 1);
+    expect(allCards.where((c) => !c.retired).length, greaterThanOrEqualTo(45));
   });
 }

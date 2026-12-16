@@ -157,6 +157,87 @@ class Player extends ChangeNotifier {
   final Map<String, int> cardLevels = {};
   int cardLevel(String id) => cards.contains(id) ? (cardLevels[id] ?? 1) : 0;
 
+  /// Doublons en réserve pour améliorer chaque carte.
+  final Map<String, int> cardCopies = {};
+  int copiesOf(String id) => cardCopies[id] ?? 0;
+
+  /// Perles d'ascension : elles servent à améliorer les cartes.
+  int pearls = 0;
+  int ascensions = 0;
+
+  /// Une ascension faite, et la carte améliorée offerte pas encore choisie.
+  bool ascensionPickPending = false;
+
+  /// Doublons et perles pour passer du niveau N au niveau N+1 (index N-1).
+  static const upgradeCopies = [2, 3, 5, 8];
+  static const upgradePearls = [1, 2, 4, 7];
+
+  /// Coût pour monter la carte d'un niveau, ou null si elle est au maximum (ou non possédée).
+  (int, int)? cardUpgradeCost(String id) {
+    final c = cardById(id);
+    final lv = cardLevel(id);
+    if (c == null || lv == 0 || lv >= c.maxLevel) return null;
+    return (upgradeCopies[lv - 1], upgradePearls[lv - 1]);
+  }
+
+  bool canUpgradeCard(String id) {
+    final cost = cardUpgradeCost(id);
+    return cost != null && copiesOf(id) >= cost.$1 && pearls >= cost.$2;
+  }
+
+  void upgradeCard(String id) {
+    if (!canUpgradeCard(id)) return;
+    final (copies, cost) = cardUpgradeCost(id)!;
+    cardCopies[id] = copiesOf(id) - copies;
+    pearls -= cost;
+    cardLevels[id] = cardLevel(id) + 1;
+    _changed();
+  }
+
+  /// Nombre de cartes qu'on peut améliorer tout de suite (pastille du bouton Cartes).
+  int get upgradableCards => cards.where(canUpgradeCard).length;
+
+  // --- Ascension ---
+
+  static const ascensionLevel = 25;
+
+  /// Perles gagnées en faisant l'ascension maintenant.
+  int get pearlsForAscension => level < ascensionLevel ? 0 : 5 + (level - ascensionLevel);
+
+  /// Bonus d'or permanent : +25 % par ascension.
+  double get ascensionGoldMult => 1 + 0.25 * ascensions;
+
+  /// Repart au niveau 1 : on perd l'or, l'XP et la canne ; on garde les cartes, le bestiaire et les écailles.
+  void ascend() {
+    if (level < ascensionLevel) return;
+    pearls += pearlsForAscension;
+    ascensions++;
+    final leftover = max(0, pendingCardPicks);
+    xp = 0;
+    gold = 0;
+    upgrades.clear();
+    cardPicksDone = 0;
+    bonusCardPicks = leftover;
+    ascensionPickPending = true;
+    _changed();
+  }
+
+  /// Trois cartes possédées qui peuvent encore monter : l'une sera améliorée gratuitement.
+  List<CardDef> ascensionChoices(Random rng) {
+    final list = cards.map(cardById).whereType<CardDef>().where((c) => cardLevel(c.id) < c.maxLevel).toList()..shuffle(rng);
+    return list.take(3).toList();
+  }
+
+  void pickAscensionCard(CardDef? c) {
+    ascensionPickPending = false;
+    if (c != null && cardLevel(c.id) < c.maxLevel) {
+      cardLevels[c.id] = cardLevel(c.id) + 1;
+    } else {
+      pearls += 3;
+    }
+    _changed();
+  }
+
   /// Pouvoir actif emporté en plongée (une carte « Pouvoir » possédée).
   String? equippedPower;
 
@@ -199,7 +280,7 @@ class Player extends ChangeNotifier {
     final e = bestiary[id];
     if (e == null || e.claimed) return 0;
     e.claimed = true;
-    final gold = discoveryReward(speciesById(id));
+    final gold = (discoveryReward(speciesById(id)) * stats.cards.discoveryMult).round();
     this.gold += gold;
     _changed();
     return gold;
@@ -214,16 +295,17 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
-  void debugAdd({int gold = 0, int scales = 0}) {
+  void debugAdd({int gold = 0, int scales = 0, int pearls = 0}) {
     this.gold += gold;
     this.scales += scales;
+    this.pearls += pearls;
     _changed();
   }
 
   /// Chance de variante multipliée pour la prochaine plongée (test des raretés).
   double debugLuck = 1;
 
-  bool unlocked(Feature f) => level >= f.level;
+  bool unlocked(Feature f) => level >= f.level || (ascensions > 0 && f != Feature.ascension);
 
   /// Débloqué mais pas encore présenté : on le met en valeur.
   bool isNew(Feature f) => unlocked(f) && !seenFeatures.contains(f.name);
@@ -242,7 +324,7 @@ class Player extends ChangeNotifier {
   int get pendingCardPicks => cardMilestones.where((m) => level >= m).length + bonusCardPicks - cardPicksDone;
 
   /// Le tout premier choix propose les 3 cartes de départ.
-  bool get nextPickIsStarter => cardPicksDone == 0;
+  bool get nextPickIsStarter => cardPicksDone == 0 && ascensions == 0;
 
   /// Prochain palier qui donnera une carte, ou null s'il n'y en a plus.
   int? get nextCardLevel {
@@ -260,7 +342,15 @@ class Player extends ChangeNotifier {
 
   void pickCard(CardDef? card) {
     if (card != null) {
-      if (!cards.add(card.id)) cardLevels[card.id] = min(card.maxLevel, cardLevel(card.id) + 1);
+      if (!cards.add(card.id)) {
+        // Doublon : il est mis de côté pour améliorer la carte (avec des perles).
+        // Une carte sans niveaux, ou déjà au maximum, se change en écailles.
+        if (cardLevel(card.id) < card.maxLevel) {
+          cardCopies[card.id] = copiesOf(card.id) + 1;
+        } else {
+          scales += 20;
+        }
+      }
       // Premier pouvoir trouvé : il est équipé tout de suite.
       if (card.isPower && equippedPower == null) equippedPower = card.id;
     } else {
@@ -343,8 +433,8 @@ class Player extends ChangeNotifier {
       for (final (tier, depth) in found)
         ChestReward(
           tier,
-          (tier.gold * (1 + depth / 60)).round(),
-          (tier.scales * (1 + depth / 150) * stats.cards.scaleMult).round(),
+          (tier.gold * (1 + depth / 60) * stats.cards.chestGoldMult).round(),
+          (tier.scales * (1 + depth / 150) * stats.cards.scaleMult * stats.cards.chestScaleMult).round(),
         ),
     ];
     for (final r in rewards) {
@@ -557,6 +647,10 @@ class Player extends ChangeNotifier {
     bossesBeaten.clear();
     cardLevels.clear();
     equippedPower = null;
+    cardCopies.clear();
+    pearls = 0;
+    ascensions = 0;
+    ascensionPickPending = false;
     _leviathanDay = '';
     _challengeDay = '';
     _changed();
@@ -579,6 +673,10 @@ class Player extends ChangeNotifier {
         'bosses': bossesBeaten.toList(),
         'cardLv': cardLevels,
         'power': equippedPower,
+        'copies': cardCopies,
+        'pearls': pearls,
+        'ascensions': ascensions,
+        'ascPick': ascensionPickPending,
         'leviathan': _leviathanDay,
         'defis': {
           'd': _challengeDay,
@@ -621,6 +719,12 @@ class Player extends ChangeNotifier {
       ..addAll((j['bosses'] as List<dynamic>? ?? []).cast<String>());
     _leviathanDay = j['leviathan'] as String? ?? '';
     equippedPower = j['power'] as String?;
+    cardCopies
+      ..clear()
+      ..addAll((j['copies'] as Map<String, dynamic>? ?? {}).map((k, v) => MapEntry(k, v as int)));
+    pearls = j['pearls'] as int? ?? 0;
+    ascensions = j['ascensions'] as int? ?? 0;
+    ascensionPickPending = j['ascPick'] as bool? ?? false;
     // « Hameçon total » est devenu un pouvoir : ceux qui l'avaient reçoivent « Gros hameçon ».
     if (cards.remove('hamecon_total')) {
       cards.add('gros_hamecon');
