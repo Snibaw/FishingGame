@@ -60,9 +60,9 @@ class DiveStats {
   });
 
   /// Les cartes possédées ([cards]) s'ajoutent aux améliorations de la canne.
-  factory DiveStats.fromLevels(Map<Upgrade, int> levels, [Set<String> cards = const {}]) {
+  factory DiveStats.fromLevels(Map<Upgrade, int> levels, [Set<String> cards = const {}, Map<String, int> cardLevels = const {}]) {
     int l(Upgrade u) => levels[u] ?? 0;
-    final c = CardEffects(cards);
+    final c = CardEffects(cards, cardLevels);
     return DiveStats(
       diveTime: 14.0 + 2.5 * l(Upgrade.poumons) + c.extraDiveTime,
       descentSpeed: (4.5 + 0.55 * l(Upgrade.plomb)) * c.descentMult,

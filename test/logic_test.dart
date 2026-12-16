@@ -122,4 +122,14 @@ void main() {
     expect(masteryStars(100), 3);
     expect(masteryMult(50), closeTo(1.2, 1e-9));
   });
+
+  test('un doublon fait monter une carte de niveau, jusqu\'au niveau 3', () {
+    final rng = Random(3);
+    for (var i = 0; i < 100; i++) {
+      final draw = drawCards(rng, {'poumons_acier', 'sonar'}, 4, levels: {'poumons_acier': 3});
+      expect(draw.any((c) => c.id == 'poumons_acier' || c.id == 'sonar' || c.id == 'crochet_sup'), isFalse);
+    }
+    expect(CardEffects({'poumons_acier'}, {'poumons_acier': 2}).extraDiveTime, 8);
+    expect(CardEffects({'double_crochet'}, {'double_crochet': 3}).hooks, 4);
+  });
 }

@@ -152,7 +152,11 @@ class Player extends ChangeNotifier {
   final Set<String> cards = {};
   int cardPicksDone = 0;
 
-  DiveStats get stats => DiveStats.fromLevels(upgrades, cards);
+  /// Niveau des cartes montées par des doublons (absente = niveau 1).
+  final Map<String, int> cardLevels = {};
+  int cardLevel(String id) => cards.contains(id) ? (cardLevels[id] ?? 1) : 0;
+
+  DiveStats get stats => DiveStats.fromLevels(upgrades, cards, cardLevels);
 
   // --- Déblocage progressif ---
 
@@ -242,12 +246,12 @@ class Player extends ChangeNotifier {
   List<CardDef> drawCardChoice(Random rng) {
     if (nextPickIsStarter) return allCards.where((c) => c.starter).toList();
     final fx = stats.cards;
-    return drawCards(rng, cards, fx.fourthChoice ? 4 : 3, noCommons: fx.noCommons);
+    return drawCards(rng, cards, fx.fourthChoice ? 4 : 3, noCommons: fx.noCommons, levels: cardLevels);
   }
 
   void pickCard(CardDef? card) {
     if (card != null) {
-      cards.add(card.id);
+      if (!cards.add(card.id)) cardLevels[card.id] = min(card.maxLevel, cardLevel(card.id) + 1);
     } else {
       scales += 50; // Plus aucune carte à gagner.
     }
@@ -452,10 +456,13 @@ class Player extends ChangeNotifier {
     return b;
   }
 
+  /// Reste-t-il des cartes (ou des niveaux de cartes) à gagner ?
+  bool get canDrawMoreCards => drawCards(Random(0), cards, 1, levels: cardLevels).isNotEmpty;
+
   int get cardPackPrice => (150 * pow(1.5, cardPacksBought) / 10).round() * 10;
 
   bool buyCardPack() {
-    if (scales < cardPackPrice || !unlocked(Feature.cartes)) return false;
+    if (scales < cardPackPrice || !unlocked(Feature.cartes) || !canDrawMoreCards) return false;
     scales -= cardPackPrice;
     cardPacksBought++;
     bonusCardPicks++;
@@ -528,6 +535,7 @@ class Player extends ChangeNotifier {
     cardPacksBought = 0;
     bonusCardPicks = 0;
     bossesBeaten.clear();
+    cardLevels.clear();
     _leviathanDay = '';
     _challengeDay = '';
     _changed();
@@ -547,6 +555,7 @@ class Player extends ChangeNotifier {
         'packs': cardPacksBought,
         'bonusPicks': bonusCardPicks,
         'bosses': bossesBeaten.toList(),
+        'cardLv': cardLevels,
         'leviathan': _leviathanDay,
         'defis': {
           'd': _challengeDay,
@@ -580,6 +589,9 @@ class Player extends ChangeNotifier {
     bait = Bait.values.where((b) => b.name == j['bait']).firstOrNull;
     cardPacksBought = j['packs'] as int? ?? 0;
     bonusCardPicks = j['bonusPicks'] as int? ?? 0;
+    cardLevels
+      ..clear()
+      ..addAll((j['cardLv'] as Map<String, dynamic>? ?? {}).map((k, v) => MapEntry(k, v as int)));
     bossesBeaten
       ..clear()
       ..addAll((j['bosses'] as List<dynamic>? ?? []).cast<String>());

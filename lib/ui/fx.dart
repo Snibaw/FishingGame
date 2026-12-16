@@ -588,6 +588,9 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
         children: [
           Text(c.rarity.label.toUpperCase(),
               style: TextStyle(color: col, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+          if (widget.player.cards.contains(c.id))
+            Text('Doublon : niveau ${widget.player.cardLevel(c.id) + 1} !',
+                style: const TextStyle(color: Color(0xFFFFD166), fontSize: 11, fontWeight: FontWeight.w900)),
           const SizedBox(height: 4),
           Icon(
             switch (c.family) {

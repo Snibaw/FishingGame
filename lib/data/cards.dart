@@ -41,6 +41,17 @@ class CardDef {
 
   /// Proposée au tout premier choix (vers 5 minutes de jeu).
   final bool starter;
+
+  /// Cartes dont l'effet est un nombre : un doublon les fait monter de niveau (jusqu'à 3).
+  static const _scalable = {
+    'double_crochet', 'oeil_shiny', 'chasseur_tresors', 'chance_shiny', 'poumons_acier', 'sens_marche',
+    'lampe_frontale', 'lest', 'main_sure', 'sagesse', 'collectionneur', 'coffre_chanceux', 'mutagene',
+  };
+
+  int get maxLevel => _scalable.contains(id) ? 3 : 1;
+
+  /// Plus proposée dans les tirages (fusionnée avec une autre), mais gardée par ceux qui l'ont.
+  bool get retired => id == 'crochet_sup';
 }
 
 const List<CardDef> allCards = [
@@ -112,10 +123,13 @@ CardDef? cardById(String id) {
 const List<int> cardMilestones = [3, 6, 10, 14, 19, 25, 32, 40, 50, 60, 72, 85, 100];
 
 /// Tire [count] cartes différentes parmi celles qui ne sont pas encore possédées.
-List<CardDef> drawCards(Random rng, Set<String> owned, int count, {bool noCommons = false}) {
+List<CardDef> drawCards(Random rng, Set<String> owned, int count,
+    {bool noCommons = false, Map<String, int> levels = const {}}) {
+  int lvl(String id) => owned.contains(id) ? (levels[id] ?? 1) : 0;
+  // Une carte déjà possédée peut revenir en doublon tant qu'elle n'est pas au niveau maximum.
+  final pool = allCards.where((c) => !c.retired && lvl(c.id) < c.maxLevel).toList();
   // Les cartes de départ non choisies reviennent plus tard, aussi rares qu'une épique.
-  final pool = allCards.where((c) => !owned.contains(c.id)).toList();
-  double weight(CardDef c) => c.starter ? CardRarity.epique.weight : c.rarity.weight;
+  double weight(CardDef c) => (c.starter ? CardRarity.epique.weight : c.rarity.weight) * (owned.contains(c.id) ? 0.6 : 1);
   if (noCommons && pool.any((c) => c.rarity != CardRarity.commune)) {
     pool.removeWhere((c) => c.rarity == CardRarity.commune);
   }
@@ -139,28 +153,29 @@ List<CardDef> drawCards(Random rng, Set<String> owned, int count, {bool noCommon
 
 /// Effets cumulés des cartes possédées.
 class CardEffects {
-  CardEffects(Set<String> owned) {
+  CardEffects(Set<String> owned, [Map<String, int> levels = const {}]) {
     bool has(String id) => owned.contains(id);
-    if (has('double_crochet')) hooks++;
-    if (has('crochet_sup')) hooks++;
-    if (has('oeil_shiny')) variantLuck *= 3;
-    if (has('chance_shiny')) variantLuck *= 1.5;
-    if (has('mutagene')) mutationLuck *= 2;
+    // Niveau d'une carte : 0 si absente, 1 à 3 avec les doublons.
+    int l(String id) => has(id) ? (levels[id] ?? 1) : 0;
+    hooks += l('double_crochet') + l('crochet_sup');
+    if (has('oeil_shiny')) variantLuck *= 2 + l('oeil_shiny');
+    if (has('chance_shiny')) variantLuck *= 1 + 0.5 * l('chance_shiny');
+    if (has('mutagene')) mutationLuck *= 1 + l('mutagene');
     if (has('chasseur_tresors')) {
-      chestChance *= 2;
+      chestChance *= 1 + l('chasseur_tresors');
       keepChestsWithoutFish = true;
     }
     if (has('coffre_chanceux')) {
-      chestChance *= 1.6;
+      chestChance *= 1 + 0.6 * l('coffre_chanceux');
       betterChests = true;
     }
-    if (has('poumons_acier')) extraDiveTime += 4;
-    if (has('sens_marche')) sellMult *= 1.2;
-    if (has('lampe_frontale')) lightMult *= 1.35;
-    if (has('lest')) descentMult *= 1.2;
-    if (has('main_sure')) reelZoneBonus += 0.06;
-    if (has('sagesse')) xpMult *= 1.3;
-    if (has('collectionneur')) scaleMult *= 1.5;
+    extraDiveTime += 4 * l('poumons_acier');
+    sellMult *= 1 + 0.2 * l('sens_marche');
+    lightMult *= 1 + 0.35 * l('lampe_frontale');
+    descentMult *= 1 + 0.2 * l('lest');
+    reelZoneBonus += 0.06 * l('main_sure');
+    xpMult *= 1 + 0.3 * l('sagesse');
+    scaleMult *= 1 + 0.5 * l('collectionneur');
     anyPartHooks = has('hamecon_total');
     sonar = has('sonar');
     dash = has('coup_de_plomb');

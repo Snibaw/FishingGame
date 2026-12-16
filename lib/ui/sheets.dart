@@ -404,9 +404,10 @@ Future<void> showChestDialog(BuildContext context, List<ChestReward> rewards) {
 
 /// Une carte dessinée.
 class CardTile extends StatelessWidget {
-  const CardTile({super.key, required this.card, this.onTap, this.owned = true});
+  const CardTile({super.key, required this.card, this.onTap, this.owned = true, this.level = 1});
 
   final CardDef card;
+  final int level;
   final VoidCallback? onTap;
   final bool owned;
 
@@ -433,7 +434,7 @@ class CardTile extends StatelessWidget {
           children: [
             Row(children: [
               Expanded(
-                child: Text(owned ? card.name : '???',
+                child: Text(owned ? '${card.name}${card.maxLevel > 1 ? '  ${'★' * level}${'☆' * (card.maxLevel - level)}' : ''}' : '???',
                     style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
               ),
               Text(card.rarity.label, style: TextStyle(color: c, fontWeight: FontWeight.w600, fontSize: 12)),
@@ -441,7 +442,14 @@ class CardTile extends StatelessWidget {
             Text(card.family.label + (card.starter ? ' · Départ' : ''),
                 style: const TextStyle(color: Colors.white54, fontSize: 12)),
             const SizedBox(height: 6),
-            Text(owned ? card.description : 'Pas encore trouvée.', style: const TextStyle(color: Colors.white70)),
+            Text(
+                owned
+                    ? card.description +
+                        (card.maxLevel > 1
+                            ? (level > 1 ? '\nNiveau $level : effet ×$level.' : '\nUn doublon la fait monter de niveau.')
+                            : '')
+                    : 'Pas encore trouvée.',
+                style: const TextStyle(color: Colors.white70)),
           ],
         ),
       ),
@@ -476,7 +484,7 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
           Text(next == null ? 'Tous les paliers sont atteints.' : 'Prochaine carte au niveau $next.',
               style: const TextStyle(color: Colors.white54)),
           const SizedBox(height: 8),
-          for (final c in sorted) CardTile(card: c, owned: player.cards.contains(c.id)),
+          for (final c in sorted) CardTile(card: c, owned: player.cards.contains(c.id), level: max(1, player.cardLevel(c.id))),
         ],
       ),
     ),
@@ -653,7 +661,7 @@ Future<void> showShopSheet(BuildContext context, Player player) {
                   player.buyBait(b);
                 },
               ),
-            if (player.unlocked(Feature.cartes) && player.cards.length < allCards.length)
+            if (player.unlocked(Feature.cartes) && player.canDrawMoreCards)
               _ShopTile(
                 icon: 'card',
                 title: 'Paquet de cartes',
