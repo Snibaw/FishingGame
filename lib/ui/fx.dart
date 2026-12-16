@@ -156,6 +156,7 @@ class _CatchRevealState extends State<_CatchReveal> with TickerProviderStateMixi
                               if (c.isNewVariant) _Chip('Nouvelle variante : ${c.variant.label}', c.variant.color),
                               if (c.isDaily) const _Chip('Poisson du jour ×3', Color(0xFFFF8A50)),
                               if (c.isRecord) const _Chip('Record de taille !', Color(0xFF7CFC9A)),
+                              if (c.masteryUp) const _Chip('Maîtrise : une étoile de plus, +10 % de valeur', Color(0xFFFFD54F)),
                             ],
                           ),
                         ),

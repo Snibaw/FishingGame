@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/cards.dart';
+import '../data/daily.dart';
 import '../data/features.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
@@ -24,6 +25,7 @@ class Catch {
     this.isNew = false,
     this.isNewVariant = false,
     this.isRecord = false,
+    this.masteryUp = false,
   });
 
   final Species species;
@@ -39,6 +41,9 @@ class Catch {
   final bool isNew;
   final bool isNewVariant;
   final bool isRecord;
+
+  /// Cette prise fait gagner une étoile de maîtrise sur l'espèce.
+  final bool masteryUp;
 
   /// Écailles de base par rareté de poisson.
   static const scalesByRarity = [1, 2, 4, 8, 20];
@@ -82,7 +87,7 @@ class Catch {
     );
   }
 
-  Catch annotate({required bool isNew, required bool isNewVariant, required bool isRecord}) => Catch(
+  Catch annotate({required bool isNew, required bool isNewVariant, required bool isRecord, bool masteryUp = false}) => Catch(
         species: species,
         sizeCm: sizeCm,
         value: value,
@@ -94,6 +99,7 @@ class Catch {
         isNew: isNew,
         isNewVariant: isNewVariant,
         isRecord: isRecord,
+        masteryUp: masteryUp,
       );
 }
 
@@ -220,7 +226,7 @@ class Player extends ChangeNotifier {
   // --- Cartes ---
 
   /// Choix de cartes gagnés (paliers de niveau atteints) et pas encore faits.
-  int get pendingCardPicks => cardMilestones.where((m) => level >= m).length - cardPicksDone;
+  int get pendingCardPicks => cardMilestones.where((m) => level >= m).length + bonusCardPicks - cardPicksDone;
 
   /// Le tout premier choix propose les 3 cartes de départ.
   bool get nextPickIsStarter => cardPicksDone == 0;
@@ -305,13 +311,15 @@ class Player extends ChangeNotifier {
     final e = bestiary.putIfAbsent(c.species.id, BestiaryEntry.new);
     final isNewVariant = c.variant != Variant.normal && e.variants.add(c.variant.name);
     if (c.mutation != Mutation.aucune) e.mutations.add(c.mutation.name);
+    final starsBefore = masteryStars(e.count);
     e.count++;
     if (c.sizeCm > e.bestSize) e.bestSize = c.sizeCm;
     gold += c.value;
     xp += c.xp;
     scales += c.scales;
     _changed();
-    return c.annotate(isNew: isNew, isNewVariant: isNewVariant, isRecord: isRecord);
+    return c.annotate(
+        isNew: isNew, isNewVariant: isNewVariant, isRecord: isRecord, masteryUp: masteryStars(e.count) > starsBefore);
   }
 
   /// Ouvre les coffres ramenés : or et écailles, plus généreux en profondeur.
@@ -336,6 +344,127 @@ class Player extends ChangeNotifier {
     dives++;
     _changed();
   }
+
+  /// Multiplicateur de valeur dû à la maîtrise de l'espèce.
+  double masteryOf(String id) => masteryMult(bestiary[id]?.count ?? 0);
+
+  // --- Défis du jour ---
+
+  double bestDepth = 0;
+  String _challengeDay = '';
+  List<Challenge> challenges = [];
+  List<int> challengeProgress = [];
+  List<bool> challengeClaimed = [];
+  bool challengeBonusClaimed = false;
+
+  static String _dayKey(DateTime d) => '${d.year}-${d.month}-${d.day}';
+
+  /// Tire les défis du jour s'ils sont d'un autre jour. Renvoie les défis du jour.
+  List<Challenge> todayChallenges([DateTime? now]) {
+    final key = _dayKey(now ?? DateTime.now());
+    if (key != _challengeDay) {
+      _challengeDay = key;
+      challenges = Challenge.forDay(now ?? DateTime.now(), bestiary.keys.toSet(), bestDepth);
+      challengeProgress = List.filled(challenges.length, 0);
+      challengeClaimed = List.filled(challenges.length, false);
+      challengeBonusClaimed = false;
+      save();
+    }
+    return challenges;
+  }
+
+  bool challengeDone(int i) => challengeProgress[i] >= challenges[i].goal;
+
+  /// Défis réussis dont la récompense n'est pas encore ramassée (+1 pour le bonus des trois).
+  int get claimableChallenges {
+    if (!unlocked(Feature.defis)) return 0;
+    todayChallenges();
+    var n = 0;
+    for (var i = 0; i < challenges.length; i++) {
+      if (challengeDone(i) && !challengeClaimed[i]) n++;
+    }
+    if (allChallengesClaimed && !challengeBonusClaimed) n++;
+    return n;
+  }
+
+  bool get allChallengesClaimed => challengeClaimed.isNotEmpty && challengeClaimed.every((c) => c);
+
+  int claimChallenge(int i) {
+    if (!challengeDone(i) || challengeClaimed[i]) return 0;
+    challengeClaimed[i] = true;
+    scales += challenges[i].reward;
+    _changed();
+    return challenges[i].reward;
+  }
+
+  int claimChallengeBonus() {
+    if (!allChallengesClaimed || challengeBonusClaimed) return 0;
+    challengeBonusClaimed = true;
+    scales += Challenge.allDoneBonus;
+    _changed();
+    return Challenge.allDoneBonus;
+  }
+
+  /// Fait avancer les défis et le record de profondeur après une plongée.
+  void recordDiveResults({required List<Catch> catches, required double maxDepth, required int chests, required int dodges}) {
+    bestDepth = max(bestDepth, maxDepth);
+    if (unlocked(Feature.defis)) {
+      todayChallenges();
+      for (var i = 0; i < challenges.length; i++) {
+        final c = challenges[i];
+        final add = switch (c.kind) {
+          ChallengeKind.espece => catches.where((x) => x.species.id == c.speciesId).length,
+          ChallengeKind.profondeur => max(0, maxDepth.floor() - challengeProgress[i]),
+          ChallengeKind.prises => catches.length,
+          ChallengeKind.rares => catches.where((x) => x.species.rarity.index >= Rarity.rare.index).length,
+          ChallengeKind.esquives => dodges,
+          ChallengeKind.coffres => chests,
+          ChallengeKind.variante => catches.where((x) => x.variant != Variant.normal).length,
+        };
+        challengeProgress[i] = min(c.goal, challengeProgress[i] + add);
+      }
+    }
+    _changed();
+  }
+
+  // --- Échoppe (écailles) ---
+
+  /// Appât choisi pour la prochaine plongée.
+  Bait? bait;
+  int cardPacksBought = 0;
+  int bonusCardPicks = 0;
+
+  bool buyBait(Bait b) {
+    if (bait != null || scales < b.price) return false;
+    scales -= b.price;
+    bait = b;
+    _changed();
+    return true;
+  }
+
+  /// L'appât est utilisé : renvoie l'appât de cette plongée.
+  Bait? useBait() {
+    final b = bait;
+    if (b != null) {
+      bait = null;
+      _changed();
+    }
+    return b;
+  }
+
+  int get cardPackPrice => (150 * pow(1.5, cardPacksBought) / 10).round() * 10;
+
+  bool buyCardPack() {
+    if (scales < cardPackPrice || !unlocked(Feature.cartes)) return false;
+    scales -= cardPackPrice;
+    cardPacksBought++;
+    bonusCardPicks++;
+    _changed();
+    return true;
+  }
+
+  /// La mouette baladeuse lâche une bouteille.
+  List<ChestReward> gullReward() => openChests([(ChestTier.bouteille, 25 + level * 4.0)]);
 
   // --- Sauvegarde ---
 
@@ -378,6 +507,11 @@ class Player extends ChangeNotifier {
     cardPicksDone = 0;
     seenFeatures.clear();
     seenUpgrades.clear();
+    bestDepth = 0;
+    bait = null;
+    cardPacksBought = 0;
+    bonusCardPicks = 0;
+    _challengeDay = '';
     _changed();
   }
 
@@ -390,6 +524,19 @@ class Player extends ChangeNotifier {
         'cardPicks': cardPicksDone,
         'seen': seenFeatures.toList(),
         'seenUp': seenUpgrades.toList(),
+        'bestDepth': bestDepth,
+        'bait': bait?.name,
+        'packs': cardPacksBought,
+        'bonusPicks': bonusCardPicks,
+        'defis': {
+          'd': _challengeDay,
+          'l': [
+            for (final c in challenges) {'k': c.kind.name, 'g': c.goal, 'r': c.reward, 's': c.speciesId}
+          ],
+          'p': challengeProgress,
+          'c': challengeClaimed,
+          'b': challengeBonusClaimed,
+        },
         'upgrades': {for (final e in upgrades.entries) e.key.name: e.value},
         'bestiary': {for (final e in bestiary.entries) e.key: e.value.toJson()},
       };
@@ -409,6 +556,27 @@ class Player extends ChangeNotifier {
     seenUpgrades
       ..clear()
       ..addAll((j['seenUp'] as List<dynamic>?)?.cast<String>() ?? Upgrade.values.map((u) => u.name));
+    bestDepth = (j['bestDepth'] as num?)?.toDouble() ?? 0;
+    bait = Bait.values.where((b) => b.name == j['bait']).firstOrNull;
+    cardPacksBought = j['packs'] as int? ?? 0;
+    bonusCardPicks = j['bonusPicks'] as int? ?? 0;
+    final d = j['defis'] as Map<String, dynamic>?;
+    if (d != null) {
+      try {
+        final list = [
+          for (final c in d['l'] as List<dynamic>)
+            Challenge(ChallengeKind.values.byName(c['k'] as String), c['g'] as int, c['r'] as int, speciesId: c['s'] as String?)
+        ];
+        challenges = list;
+        challengeProgress = (d['p'] as List<dynamic>).cast<int>().toList();
+        challengeClaimed = (d['c'] as List<dynamic>).cast<bool>().toList();
+        challengeBonusClaimed = d['b'] as bool? ?? false;
+        _challengeDay = d['d'] as String? ?? '';
+        if (challengeProgress.length != list.length || challengeClaimed.length != list.length) _challengeDay = '';
+      } catch (_) {
+        _challengeDay = '';
+      }
+    }
     upgrades.clear();
     (j['upgrades'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
       final u = Upgrade.values.where((u) => u.name == k);

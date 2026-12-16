@@ -4,6 +4,8 @@ import '../game/feel.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/cards.dart';
+import '../data/daily.dart';
+import '../data/features.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../data/variants.dart';
@@ -287,7 +289,7 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
                         fresh
                             ? 'Touche pour découvrir'
                             : known
-                                ? '×${e.count} · record ${e.bestSize.toStringAsFixed(0)} cm'
+                                ? '${'★' * masteryStars(e.count)}×${e.count} · record ${e.bestSize.toStringAsFixed(0)} cm'
                                 : '${s.minDepth.round()}–${s.maxDepth.round()} m',
                         style: const TextStyle(color: Colors.white60, fontSize: 12),
                       ),
@@ -458,4 +460,246 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
       ),
     ),
   );
+}
+
+
+/// Défis du jour : trois missions, une récompense chacune, et un bonus pour les trois.
+Future<void> showChallengesSheet(BuildContext context, Player player) {
+  return showWoodSheet(
+    context: context,
+    builder: (ctx) => ListenableBuilder(
+      listenable: player,
+      builder: (ctx, _) {
+        final list = player.todayChallenges();
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Défis du jour',
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
+                const Text('Nouveaux défis chaque jour à minuit.', style: TextStyle(color: Colors.white60)),
+                const SizedBox(height: 12),
+                for (var i = 0; i < list.length; i++) _ChallengeTile(player: player, index: i),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: const Color(0xB32A1A0E), borderRadius: BorderRadius.circular(14)),
+                  child: Row(
+                    children: [
+                      const GameIcon('chest', size: 34),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          player.challengeBonusClaimed
+                              ? 'Bonus des trois défis ramassé. À demain !'
+                              : 'Les trois réussis : +${Challenge.allDoneBonus} écailles',
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                      ),
+                      if (player.allChallengesClaimed && !player.challengeBonusClaimed)
+                        FilledButton(
+                          onPressed: () {
+                            Feel.play(Sfx.pieces);
+                            player.claimChallengeBonus();
+                          },
+                          child: const Text('Ramasser'),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+class _ChallengeTile extends StatelessWidget {
+  const _ChallengeTile({required this.player, required this.index});
+  final Player player;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = player.challenges[index];
+    final p = player.challengeProgress[index];
+    final done = player.challengeDone(index);
+    final claimed = player.challengeClaimed[index];
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xB32A1A0E),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: done && !claimed ? const Color(0xFFFFD166) : Colors.transparent, width: 2),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(c.text,
+                    style: TextStyle(
+                        color: claimed ? Colors.white38 : Colors.white,
+                        fontWeight: FontWeight.w700,
+                        decoration: claimed ? TextDecoration.lineThrough : null)),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: p / c.goal,
+                    minHeight: 7,
+                    color: const Color(0xFFFFD166),
+                    backgroundColor: Colors.white12,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text('$p / ${c.goal}', style: const TextStyle(color: Colors.white54, fontSize: 12)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          if (done && !claimed)
+            FilledButton(
+              onPressed: () {
+                Feel.play(Sfx.pieces);
+                player.claimChallenge(index);
+              },
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('+${c.reward}'),
+                const SizedBox(width: 4),
+                const GameIcon('scale', size: 18),
+              ]),
+            )
+          else
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Text('${c.reward}', style: const TextStyle(color: Colors.white70)),
+              const SizedBox(width: 4),
+              const GameIcon('scale', size: 18),
+            ]),
+        ],
+      ),
+    );
+  }
+}
+
+/// L'échoppe : appâts pour la prochaine plongée et paquets de cartes, payés en écailles.
+Future<void> showShopSheet(BuildContext context, Player player) {
+  return showWoodSheet(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.75,
+      maxChildSize: 0.95,
+      builder: (ctx, scroll) => ListenableBuilder(
+        listenable: player,
+        builder: (ctx, _) => ListView(
+          controller: scroll,
+          padding: const EdgeInsets.all(12),
+          children: [
+            Row(children: [
+              const Text('L\'échoppe', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
+              const Spacer(),
+              const GameIcon('scale', size: 22),
+              const SizedBox(width: 4),
+              Text('${player.scales}', style: const TextStyle(fontSize: 18, color: Color(0xFF9CE6C9), fontWeight: FontWeight.bold)),
+            ]),
+            const SizedBox(height: 4),
+            Text(
+              player.bait != null
+                  ? 'Appât prêt pour la prochaine plongée : ${player.bait!.label}.'
+                  : 'Un appât sert pour une seule plongée. Un seul à la fois.',
+              style: const TextStyle(color: Colors.white60),
+            ),
+            const SizedBox(height: 10),
+            for (final b in Bait.values)
+              _ShopTile(
+                icon: 'rod',
+                title: b.label,
+                text: b.description,
+                price: b.price,
+                tag: player.bait == b ? 'Prêt' : null,
+                enabled: player.bait == null && player.scales >= b.price,
+                onBuy: () {
+                  Feel.play(Sfx.pieces);
+                  player.buyBait(b);
+                },
+              ),
+            if (player.unlocked(Feature.cartes) && player.cards.length < allCards.length)
+              _ShopTile(
+                icon: 'card',
+                title: 'Paquet de cartes',
+                text: 'Un tirage de carte de plus, tout de suite. Le prix monte à chaque paquet.',
+                price: player.cardPackPrice,
+                enabled: player.scales >= player.cardPackPrice,
+                onBuy: () {
+                  Feel.play(Sfx.coffre);
+                  player.buyCardPack();
+                  Navigator.pop(ctx);
+                },
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _ShopTile extends StatelessWidget {
+  const _ShopTile(
+      {required this.icon,
+      required this.title,
+      required this.text,
+      required this.price,
+      required this.enabled,
+      required this.onBuy,
+      this.tag});
+  final String icon, title, text;
+  final int price;
+  final bool enabled;
+  final VoidCallback onBuy;
+  final String? tag;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: const Color(0xB32A1A0E), borderRadius: BorderRadius.circular(14)),
+      child: Row(
+        children: [
+          GameIcon(icon, size: 40),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+                Text(text, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (tag != null)
+            _Tag(tag!, const Color(0xFF7CFC9A))
+          else
+            FilledButton(
+              onPressed: enabled ? onBuy : null,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('$price'),
+                const SizedBox(width: 4),
+                const GameIcon('scale', size: 18),
+              ]),
+            ),
+        ],
+      ),
+    );
+  }
 }

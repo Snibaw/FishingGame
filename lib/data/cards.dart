@@ -178,4 +178,8 @@ class CardEffects {
   bool keepChestsWithoutFish = false, betterChests = false;
   bool anyPartHooks = false, sonar = false, dash = false, magnet = false, secondChance = false;
   bool reroll = false, fourthChoice = false, noCommons = false;
+
+  /// Réglés par les appâts et la marée, pour une plongée.
+  double rareWeight = 1, favoredWeight = 1;
+  String? favoredSpecies;
 }

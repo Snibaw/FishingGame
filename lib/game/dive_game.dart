@@ -75,7 +75,11 @@ class ChestFound {
 
 /// Résultat d'une plongée : les poissons ferrés (souvent un seul, parfois aucun) et les coffres.
 class DiveOutcome {
-  const DiveOutcome({this.catches = const [], this.chests = const [], required this.maxDepth, this.chestsLost = 0});
+  const DiveOutcome(
+      {this.catches = const [], this.chests = const [], required this.maxDepth, this.chestsLost = 0, this.perfectDodges = 0});
+
+  /// Combos d'esquive complétés.
+  final int perfectDodges;
   final List<HookedFish> catches;
 
   /// Coffres gardés (on ne les garde que si on a ferré un poisson).
@@ -164,7 +168,7 @@ class DiveGame extends FlameGame {
   bool secondChanceUsed = false;
 
   /// Combo d'esquive en cours, et petits textes qui s'envolent (« +1 »…).
-  int combo = 0;
+  int combo = 0, perfectDodges = 0;
   double comboFlash = 0;
   final List<_Floater> _floaters = [];
   double dashTimer = 0, lastTap = -1, flash = 0;
@@ -272,6 +276,7 @@ class DiveGame extends FlameGame {
             chests: keep ? taken : const [],
             chestsLost: keep ? 0 : taken.length,
             maxDepth: maxDepthPx / ppm,
+            perfectDodges: perfectDodges,
           ));
         }
     }
@@ -427,10 +432,14 @@ class DiveGame extends FlameGame {
   Species? _pickSpecies(double depth) {
     final pool = allSpecies.where((s) => depth >= s.minDepth && depth <= s.maxDepth).toList();
     if (pool.isEmpty) return null;
-    final total = pool.fold<double>(0, (a, s) => a + s.rarity.weight);
+    // Les appâts favorisent les raretés ou une espèce précise.
+    final fx = stats.cards;
+    double weight(Species s) =>
+        s.rarity.weight * (s.rarity.index >= Rarity.rare.index ? fx.rareWeight : 1) * (s.id == fx.favoredSpecies ? fx.favoredWeight : 1);
+    final total = pool.fold<double>(0, (a, s) => a + weight(s));
     var r = rng.nextDouble() * total;
     for (final c in pool) {
-      r -= c.rarity.weight;
+      r -= weight(c);
       if (r <= 0) return c;
     }
     return pool.last;
@@ -559,6 +568,7 @@ class DiveGame extends FlameGame {
     combo++;
     if (combo >= comboGoal) {
       combo = 0;
+      perfectDodges++;
       comboFlash = 0.8;
       timeLeft = min(stats.diveTime, timeLeft + comboAirBonus);
       _floaters.add(_Floater('Esquive parfaite ! +1,5 s', hookX, hookY - 30, const Color(0xFF8BE9FD), big: true));

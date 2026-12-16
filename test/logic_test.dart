@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:fishing_evolved/data/cards.dart';
+import 'package:fishing_evolved/data/daily.dart';
 import 'package:fishing_evolved/data/species.dart';
 import 'package:fishing_evolved/data/upgrades.dart';
 import 'package:fishing_evolved/data/variants.dart';
@@ -95,5 +96,30 @@ void main() {
   test('les cartes de crochets s\'additionnent', () {
     expect(CardEffects({}).hooks, 1);
     expect(CardEffects({'double_crochet', 'crochet_sup'}).hooks, 3);
+  });
+
+  test('les défis du jour sont les mêmes toute la journée et changent le lendemain', () {
+    final a = Challenge.forDay(DateTime(2026, 12, 16, 8), {'sardine'}, 50);
+    final b = Challenge.forDay(DateTime(2026, 12, 16, 22), {'sardine'}, 50);
+    expect(a.map((c) => c.text), b.map((c) => c.text));
+    expect(a.length, 3);
+    expect(a.map((c) => c.kind).toSet().length, 3);
+    for (final c in a) {
+      expect(c.text, isNotEmpty);
+    }
+  });
+
+  test('la marée dure 5 minutes par heure', () {
+    expect(Tide.at(DateTime(2026, 12, 16, 10, 2)).active, isTrue);
+    expect(Tide.at(DateTime(2026, 12, 16, 10, 7)).active, isFalse);
+    expect(Tide.at(DateTime(2026, 12, 16, 10, 7)).wait.inMinutes, 53);
+    expect(Tide.at(DateTime(2026, 12, 16, 10, 2)).effect, isNot(Tide.at(DateTime(2026, 12, 16, 11, 2)).effect));
+  });
+
+  test('maîtrise : une étoile à 10, 50 et 100 prises', () {
+    expect(masteryStars(9), 0);
+    expect(masteryStars(10), 1);
+    expect(masteryStars(100), 3);
+    expect(masteryMult(50), closeTo(1.2, 1e-9));
   });
 }

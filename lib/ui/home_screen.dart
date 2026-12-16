@@ -3,8 +3,10 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/daily.dart';
 import '../data/features.dart';
 import '../data/species.dart';
+import '../data/upgrades.dart';
 import '../game/boat_painter.dart';
 import '../game/fish_painter.dart';
 import '../game/scenery.dart';
@@ -13,6 +15,7 @@ import '../game/feel.dart';
 import '../state/player.dart';
 import 'dive_screen.dart';
 import 'fx.dart';
+import 'seagull.dart';
 import 'sheets.dart';
 import 'theme.dart';
 
@@ -44,10 +47,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   Future<void> _dive() async {
     Feel.ambience(Ambience.fond);
+    final diveStats = _diveStats();
     final outcome = await Navigator.of(context).push<DiveOutcome>(
       PageRouteBuilder(
         pageBuilder: (_, _, _) => DiveScreen(
-          stats: player.stats..cards.variantLuck *= player.debugLuck,
+          stats: diveStats,
           tutorial: player.dives < 2,
         ),
         transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
@@ -61,14 +65,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       return;
     }
     final daily = Player.dailySpecies(DateTime.now());
-    final stats = player.stats;
+    final stats = diveStats;
     final before = player.level;
     final results = [
       for (final h in outcome.catches)
         player.registerCatch(Catch.roll(
           h.species,
           _rng,
-          stats.sellMultiplier,
+          stats.sellMultiplier * player.masteryOf(h.species.id),
           variant: h.variant,
           mutation: h.mutation,
           isDaily: player.dailyActive && h.species.id == daily.id,
@@ -77,6 +81,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         )),
     ];
     final rewards = player.openChests([for (final c in outcome.chests) (c.tier, c.depth)]);
+    player.recordDiveResults(
+        catches: results, maxDepth: outcome.maxDepth, chests: outcome.chests.length, dodges: outcome.perfectDodges);
     setState(() {
       if (results.isEmpty) {
         _lastMessage = 'Rien cette fois… (${outcome.maxDepth.round()} m)';
@@ -95,6 +101,50 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (rewards.isNotEmpty && mounted) await showChestDialog(context, rewards);
     if (player.level > before && mounted) await showLevelUp(context, player, before, player.level);
     await _pickPendingCards();
+  }
+
+  /// Statistiques de la plongée : canne et cartes, plus la marée et l'appât du moment.
+  DiveStats _diveStats() {
+    final st = player.stats;
+    final fx = st.cards;
+    fx.variantLuck *= player.debugLuck;
+    var sell = st.sellMultiplier;
+    final tide = Tide.at(DateTime.now());
+    if (tide.active && player.unlocked(Feature.maree)) {
+      switch (tide.effect) {
+        case TideEffect.or:
+          sell *= 2;
+        case TideEffect.shiny:
+          fx.variantLuck *= 3;
+        case TideEffect.coffres:
+          fx.chestChance *= 3;
+        case TideEffect.xp:
+          fx.xpMult *= 2;
+      }
+    }
+    switch (player.useBait()) {
+      case Bait.shiny:
+        fx.variantLuck *= 3;
+      case Bait.profond:
+        fx.rareWeight *= 3;
+      case Bait.tresor:
+        fx.chestChance *= 3;
+      case Bait.duJour:
+        fx.favoredSpecies = Player.dailySpecies(DateTime.now()).id;
+        fx.favoredWeight = 8;
+      case null:
+        break;
+    }
+    return DiveStats(
+      diveTime: st.diveTime,
+      descentSpeed: st.descentSpeed,
+      follow: st.follow,
+      lightRadius: st.lightRadius,
+      reelZone: st.reelZone,
+      mouthRadius: st.mouthRadius,
+      sellMultiplier: sell,
+      cards: fx,
+    );
   }
 
   Future<void> _pickPendingCards() async {
@@ -161,6 +211,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         const SizedBox(height: 10),
                         _DailyFish(species: daily, known: player.bestiary.containsKey(daily.id)),
                       ],
+                      if (player.unlocked(Feature.maree)) ...[
+                        const SizedBox(height: 8),
+                        _TideBanner(pulse: _waves),
+                      ],
+                      if (player.bait != null) ...[
+                        const SizedBox(height: 8),
+                        _Glass(
+                          child: Text('Appât prêt : ${player.bait!.label}',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w700)),
+                        ),
+                      ],
                       const Spacer(),
                       if (newFeature != null)
                         _TipBubble(feature: newFeature, onOk: () => player.markSeen(newFeature))
@@ -185,8 +247,35 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Expanded(
-                            child: player.unlocked(Feature.canne)
-                                ? _FeatureButton(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (player.unlocked(Feature.defis)) ...[
+                                  _FeatureButton(
+                                    icon: 'star',
+                                    label: 'Défis',
+                                    highlight: player.isNew(Feature.defis),
+                                    badge: player.claimableChallenges > 0,
+                                    pulse: _waves,
+                                    onTap: () => _open(Feature.defis, () => showChallengesSheet(context, player)),
+                                  ),
+                                  const SizedBox(height: 10),
+                                ],
+                                if (player.unlocked(Feature.boutique)) ...[
+                                  _FeatureButton(
+                                    icon: 'chest',
+                                    label: 'Échoppe',
+                                    highlight: player.isNew(Feature.boutique),
+                                    pulse: _waves,
+                                    onTap: () => _open(Feature.boutique, () async {
+                                      await showShopSheet(context, player);
+                                      await _pickPendingCards();
+                                    }),
+                                  ),
+                                  const SizedBox(height: 10),
+                                ],
+                                if (player.unlocked(Feature.canne))
+                                  _FeatureButton(
                                     icon: 'rod',
                                     label: 'Canne',
                                     highlight: player.isNew(Feature.canne),
@@ -196,8 +285,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                       await showUpgradesSheet(context, player);
                                       player.markUpgradesSeen();
                                     }),
-                                  )
-                                : const SizedBox(),
+                                  ),
+                              ],
+                            ),
                           ),
                           _CastButton(onTap: _dive, pulse: _waves, firstTime: !started),
                           Expanded(
@@ -241,6 +331,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     ],
                   ),
                 ),
+              ),
+              Seagull(
+                enabled: player.dives >= 3,
+                onCaught: () async {
+                  Feel.medium();
+                  final rewards = player.gullReward();
+                  await showChestDialog(context, rewards);
+                },
               ),
             ],
           );
@@ -385,6 +483,41 @@ class _DailyFish extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// La marée : bonus en cours, ou temps avant la prochaine.
+class _TideBanner extends StatelessWidget {
+  const _TideBanner({required this.pulse});
+  final Animation<double> pulse;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: pulse,
+      builder: (_, _) {
+        final t = Tide.at(DateTime.now());
+        final m = t.wait.inMinutes, sec = t.wait.inSeconds % 60;
+        final text = t.active
+            ? 'Marée haute : ${t.effect.label} encore $m:${sec.toString().padLeft(2, '0')}'
+            : 'Prochaine marée dans ${m + 1} min : ${t.effect.label}';
+        return _Glass(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.waves_rounded, color: t.active ? const Color(0xFF1F78A8) : Sea.inkSoft),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(text,
+                    style: TextStyle(
+                        color: t.active ? const Color(0xFF1F5F8A) : Sea.ink,
+                        fontWeight: t.active ? FontWeight.w900 : FontWeight.w600)),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
