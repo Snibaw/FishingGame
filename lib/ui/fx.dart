@@ -250,7 +250,8 @@ class _CatchRevealState extends State<_CatchReveal> with TickerProviderStateMixi
 
 /// Taille du poisson comparée à un repère connu (une main, un humain, un bus), avec une petite animation.
 class SizeCompare extends StatelessWidget {
-  const SizeCompare({super.key, required this.species, required this.sizeCm, this.t = 1});
+  const SizeCompare({super.key, required this.species, required this.sizeCm, this.t = 1, this.color = Colors.white70});
+  final Color color;
   final Species species;
   final double sizeCm;
   final double t;
@@ -274,7 +275,7 @@ class SizeCompare extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Icon(icon, size: max(10.0, refCm * k), color: Colors.white54),
+              Icon(icon, size: max(10.0, refCm * k), color: color.withValues(alpha: 0.75)),
               const SizedBox(width: 14),
               SizedBox(
                 width: max(14.0, sizeCm * k * Curves.easeOutBack.transform(t.clamp(0.0, 1.0))),
@@ -284,7 +285,7 @@ class SizeCompare extends StatelessWidget {
           ),
         ),
         Text('${sizeCm.toStringAsFixed(sizeCm < 100 ? 1 : 0).replaceAll('.', ',')} cm · $ratioText',
-            style: const TextStyle(fontSize: 16, color: Colors.white70)),
+            style: TextStyle(fontSize: 16, color: color)),
       ],
     );
   }

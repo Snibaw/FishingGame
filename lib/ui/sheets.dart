@@ -62,7 +62,7 @@ class _FishPainter extends CustomPainter {
       old.s != s || old.silhouette != silhouette || old.variant != variant || old.mutation != mutation;
 }
 
-const _sheetColor = Color(0xFF2A1A0E);
+const _sheetColor = Color(0xFFFFFDF7);
 
 class _Tag extends StatelessWidget {
   const _Tag(this.text, this.color);
@@ -97,9 +97,8 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
           padding: const EdgeInsets.all(16),
           children: [
             Row(children: [
-              const Text('Améliorations', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
-              const Spacer(),
-              Text('${player.gold} or', style: const TextStyle(fontSize: 18, color: Color(0xFFFFD54F))),
+              Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Améliorations', style: Sea.titleStyle))),
+              Text('${player.gold} or', style: const TextStyle(fontSize: 18, color: Color(0xFFCF8806))),
             ]),
             const SizedBox(height: 12),
             for (final u in Upgrade.values)
@@ -110,7 +109,7 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
                 child: Text(
                   'Nouvelle amélioration au niveau ${Upgrade.values.where((u) => u.maxLevel > 0 && player.level < u.unlockLevel).map((u) => u.unlockLevel).reduce(min)}',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white54),
+                  style: const TextStyle(color: Sea.inkSoft),
                 ),
               ),
           ],
@@ -132,7 +131,7 @@ class _UpgradeTile extends StatelessWidget {
     final maxed = lvl >= upgrade.maxLevel;
     final cost = upgrade.costAt(lvl);
     return Card(
-      color: const Color(0xB32A1A0E),
+      color: const Color(0xFFF0FBFB),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Row(
@@ -143,14 +142,14 @@ class _UpgradeTile extends StatelessWidget {
                 children: [
                   Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     Text('${upgrade.label}  ·  niv. $lvl/${upgrade.maxLevel}',
-                        style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 16)),
-                    if (!player.seenUpgrades.contains(upgrade.name)) const _Tag('Nouveau', Color(0xFFFFD166)),
+                        style: const TextStyle(fontWeight: FontWeight.bold, color: Sea.ink, fontSize: 16)),
+                    if (!player.seenUpgrades.contains(upgrade.name)) const _Tag('Nouveau', Color(0xFFE0573A)),
                   ]),
-                  Text(upgrade.description, style: const TextStyle(color: Colors.white60)),
+                  Text(upgrade.description, style: const TextStyle(color: Sea.inkSoft)),
                   const SizedBox(height: 4),
                   Text(
                     maxed ? upgrade.effectAt(lvl) : '${upgrade.effectAt(lvl)}  →  ${upgrade.effectAt(lvl + 1)}',
-                    style: const TextStyle(color: Color(0xFF8BE9FD)),
+                    style: const TextStyle(color: Color(0xFF0F8EA0)),
                   ),
                 ],
               ),
@@ -192,9 +191,8 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
               sliver: SliverToBoxAdapter(
                 child: Row(children: [
-                  const Text('Bestiaire', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
-                  const Spacer(),
-                  Text('${player.bestiary.length}/${allSpecies.length}', style: const TextStyle(fontSize: 18, color: Colors.white70)),
+                  Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Bestiaire', style: Sea.titleStyle))),
+                  Text('${player.bestiary.length}/${allSpecies.length}', style: const TextStyle(fontSize: 18, color: Sea.inkSoft)),
                 ]),
               ),
             ),
@@ -203,7 +201,7 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
                 padding: EdgeInsets.symmetric(horizontal: 16),
                 sliver: SliverToBoxAdapter(
                   child: Text('Touche les nouvelles espèces (point jaune) pour découvrir leur fiche et gagner de l\'or.',
-                      style: TextStyle(color: Color(0xFFFFD166))),
+                      style: TextStyle(color: Color(0xFFE0573A))),
                 ),
               ),
             // Une section par zone : on ne voit le nom d'une zone qu'une fois qu'on l'a atteinte.
@@ -213,7 +211,7 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
                 sliver: SliverToBoxAdapter(
                   child: Text(
                     player.bestDepth >= z.top ? '${z.label} · ${z.top.round()} m${z == Zone.abysses ? ' et plus' : '–${z.bottom.round()} m'}' : 'Zone inconnue',
-                    style: const TextStyle(color: Color(0xFFFFD166), fontWeight: FontWeight.w800, fontSize: 16),
+                    style: const TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w800, fontSize: 16),
                   ),
                 ),
               ),
@@ -298,10 +296,10 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xB32A1A0E),
+                    color: const Color(0xFFF0FBFB),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: fresh ? const Color(0xFFFFD166) : (known ? s.rarity.color.withValues(alpha: 0.7) : Colors.white12),
+                      color: fresh ? const Color(0xFFE0573A) : (known ? s.rarity.color.withValues(alpha: 0.7) : Sea.rowABorder),
                       width: fresh ? 2.5 : 1,
                     ),
                   ),
@@ -310,7 +308,7 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
                     children: [
                       FishIcon(species: s, size: 110, silhouette: !known || fresh),
                       Text(known && !fresh ? s.name : (fresh ? 'Nouveau !' : '???'),
-                          style: TextStyle(color: fresh ? const Color(0xFFFFD166) : Colors.white, fontWeight: FontWeight.bold)),
+                          style: TextStyle(color: fresh ? const Color(0xFFE0573A) : Sea.ink, fontWeight: FontWeight.bold)),
                       Text(s.rarity.label, style: TextStyle(color: s.rarity.color, fontSize: 12)),
                       Text(
                         fresh
@@ -318,7 +316,7 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
                             : known
                                 ? '${'★' * masteryStars(e.count)}×${e.count} · record ${e.bestSize.toStringAsFixed(0)} cm'
                                 : '${s.minDepth.round()}–${s.maxDepth.round()} m',
-                        style: const TextStyle(color: Colors.white60, fontSize: 12),
+                        style: const TextStyle(color: Sea.inkSoft, fontSize: 12),
                       ),
                       if (known && !fresh)
                         Row(
@@ -330,7 +328,7 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
                                 child: Icon(
                                   e.variants.contains(v.name) ? Icons.circle : Icons.circle_outlined,
                                   size: 10,
-                                  color: e.variants.contains(v.name) ? v.color : Colors.white24,
+                                  color: e.variants.contains(v.name) ? v.color : Sea.inkFaint,
                                 ),
                               ),
                           ],
@@ -343,8 +341,8 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
                     left: 8,
                     top: 8,
                     child: Row(children: [
-                      Icon(Icons.my_location_rounded, color: Color(0xFFFFD166), size: 18),
-                      Text(' ×1,5', style: TextStyle(color: Color(0xFFFFD166), fontSize: 11, fontWeight: FontWeight.w800)),
+                      Icon(Icons.my_location_rounded, color: Color(0xFFE0573A), size: 18),
+                      Text(' ×1,5', style: TextStyle(color: Color(0xFFE0573A), fontSize: 11, fontWeight: FontWeight.w800)),
                     ]),
                   ),
                 if (fresh)
@@ -354,7 +352,7 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
                     child: Container(
                       width: 14,
                       height: 14,
-                      decoration: const BoxDecoration(color: Color(0xFFFFD166), shape: BoxShape.circle),
+                      decoration: const BoxDecoration(color: Color(0xFFE0573A), shape: BoxShape.circle),
                     ),
                   ),
                 if (t > 0 && t < 1)
@@ -365,9 +363,9 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
                         child: Opacity(
                           opacity: (1 - t).clamp(0.0, 1.0),
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            const Icon(Icons.monetization_on_rounded, color: Color(0xFFFFD166), size: 26),
+                            const Icon(Icons.monetization_on_rounded, color: Color(0xFFE0573A), size: 26),
                             Text(' +$_gained',
-                                style: const TextStyle(color: Color(0xFFFFD166), fontSize: 26, fontWeight: FontWeight.w900, shadows: [
+                                style: const TextStyle(color: Color(0xFFE0573A), fontSize: 26, fontWeight: FontWeight.w900, shadows: [
                                   Shadow(color: Colors.black, blurRadius: 6),
                                 ])),
                           ]),
@@ -402,9 +400,9 @@ Future<void> showSpeciesSheet(BuildContext context, Player player, Species s) {
         Widget row(String k, String v, [Color? c]) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),
               child: Row(children: [
-                Text(k, style: const TextStyle(color: Colors.white60, fontSize: 15)),
+                Text(k, style: const TextStyle(color: Sea.inkSoft, fontSize: 15)),
                 const Spacer(),
-                Text(v, style: TextStyle(color: c ?? Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+                Text(v, style: TextStyle(color: c ?? Sea.ink, fontSize: 15, fontWeight: FontWeight.w700)),
               ]),
             );
         return SafeArea(
@@ -413,24 +411,24 @@ Future<void> showSpeciesSheet(BuildContext context, Player player, Species s) {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(s.name, style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
+                Text(s.name, style: Sea.titleStyle),
                 Text(s.boss ? 'Boss · ${s.rarity.label}' : s.rarity.label,
                     style: TextStyle(color: s.rarity.color, fontSize: 16, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
                 FishIcon(species: s, size: 200),
                 if (stars > 0)
-                  Text('★' * stars + '☆' * (3 - stars), style: const TextStyle(color: Color(0xFFFFD166), fontSize: 22)),
+                  Text('★' * stars + '☆' * (3 - stars), style: const TextStyle(color: Color(0xFFE0573A), fontSize: 22)),
                 const SizedBox(height: 8),
                 row('Zone', zone.label),
                 row('Profondeur', '${s.minDepth.round()}–${s.maxDepth.round()} m'),
                 row('Taille moyenne', '${s.sizeCm.round()} cm'),
-                row('Ton record', '${e.bestSize.round()} cm', const Color(0xFFFFD166)),
+                row('Ton record', '${e.bestSize.round()} cm', const Color(0xFFE0573A)),
                 row('Prix moyen', '${s.value} or'),
                 row('Attrapés', '${e.count}'),
                 const SizedBox(height: 12),
                 const Align(
                   alignment: Alignment.centerLeft,
-                  child: Text('Variantes', style: TextStyle(color: Color(0xFFFFD166), fontWeight: FontWeight.w800, fontSize: 16)),
+                  child: Text('Variantes', style: TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w800, fontSize: 16)),
                 ),
                 const SizedBox(height: 6),
                 Wrap(
@@ -446,19 +444,19 @@ Future<void> showSpeciesSheet(BuildContext context, Player player, Species s) {
                             decoration: BoxDecoration(
                               color: const Color(0x33000000),
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: e.variants.contains(v.name) ? v.color : Colors.white12),
+                              border: Border.all(color: e.variants.contains(v.name) ? v.color : Sea.rowABorder),
                             ),
                             child: FishIcon(species: s, size: 56, variant: v, silhouette: !e.variants.contains(v.name)),
                           ),
                           const SizedBox(height: 2),
                           Text(e.variants.contains(v.name) ? v.label : '???',
-                              style: TextStyle(color: e.variants.contains(v.name) ? v.color : Colors.white38, fontSize: 11)),
+                              style: TextStyle(color: e.variants.contains(v.name) ? v.color : Sea.inkFaint, fontSize: 11)),
                         ],
                       ),
                   ],
                 ),
                 const SizedBox(height: 14),
-                SizeCompare(species: s, sizeCm: s.sizeCm),
+                SizeCompare(species: s, sizeCm: s.sizeCm, color: Sea.inkSoft),
                 const SizedBox(height: 16),
                 RopeButton(
                   label: wanted ? 'Ne plus rechercher' : 'Rechercher ce poisson',
@@ -475,7 +473,7 @@ Future<void> showSpeciesSheet(BuildContext context, Player player, Species s) {
                       ? 'Recherché : il se montre un peu plus souvent (×1,5), et une flèche dorée le signale en plongée.'
                       : 'Un poisson recherché se montre un peu plus souvent (×1,5), avec une flèche dorée en plongée.',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white60, fontSize: 13),
+                  style: const TextStyle(color: Sea.inkSoft, fontSize: 13),
                 ),
               ],
             ),
@@ -497,10 +495,10 @@ Future<void> showChestDialog(BuildContext context, List<ChestReward> rewards) {
       backgroundColor: _sheetColor,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
-        side: const BorderSide(color: Color(0xFFFFD54F), width: 2),
+        side: const BorderSide(color: Color(0xFFCF8806), width: 2),
       ),
       title: Text(rewards.length > 1 ? '${rewards.length} trésors ouverts !' : '${rewards.first.tier.label} ouvert !',
-          textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
+          textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -510,7 +508,7 @@ Future<void> showChestDialog(BuildContext context, List<ChestReward> rewards) {
             Text('${r.tier.label} : +${r.gold} or, +${r.scales} écailles', style: TextStyle(color: r.tier.color)),
           const SizedBox(height: 8),
           Text('Total : +$gold or  ·  +$scales écailles',
-              style: const TextStyle(color: Color(0xFFFFD54F), fontWeight: FontWeight.bold, fontSize: 16)),
+              style: const TextStyle(color: Color(0xFFCF8806), fontWeight: FontWeight.bold, fontSize: 16)),
         ],
       ),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Super'))],
@@ -541,12 +539,12 @@ class CardTile extends StatelessWidget {
         margin: const EdgeInsets.symmetric(vertical: 5),
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: [c.withValues(alpha: owned ? 0.28 : 0.08), const Color(0xFF2A1A0E)],
+            colors: [c.withValues(alpha: owned ? 0.28 : 0.08), const Color(0xFFFFFDF7)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: owned ? c : Colors.white12, width: 2),
+          border: Border.all(color: owned ? c : Sea.rowABorder, width: 2),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -554,12 +552,12 @@ class CardTile extends StatelessWidget {
             Row(children: [
               Expanded(
                 child: Text(owned ? '${card.name}${card.maxLevel > 1 ? '  ${'★' * level}${'☆' * (card.maxLevel - level)}' : ''}' : '???',
-                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
+                    style: const TextStyle(color: Sea.ink, fontSize: 17, fontWeight: FontWeight.bold)),
               ),
               Text(card.rarity.label, style: TextStyle(color: c, fontWeight: FontWeight.w600, fontSize: 12)),
             ]),
             Text(card.family.label + (card.starter ? ' · Départ' : ''),
-                style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                style: const TextStyle(color: Sea.inkSoft, fontSize: 12)),
             const SizedBox(height: 6),
             Text(
                 owned
@@ -568,7 +566,7 @@ class CardTile extends StatelessWidget {
                             ? (level > 1 ? '\nNiveau $level/${card.maxLevel} : effet renforcé.' : '')
                             : '')
                     : 'Pas encore trouvée.',
-                style: const TextStyle(color: Colors.white70)),
+                style: const TextStyle(color: Sea.inkSoft)),
             if (action != null) Align(alignment: Alignment.centerRight, child: action),
           ],
         ),
@@ -599,18 +597,17 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
         padding: const EdgeInsets.all(16),
         children: [
           Row(children: [
-            const Text('Cartes', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
-            const Spacer(),
-            Text('${player.cards.length}/${allCards.length}', style: const TextStyle(fontSize: 18, color: Colors.white70)),
+            Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Cartes', style: Sea.titleStyle))),
+            Text('${player.cards.length}/${allCards.length}', style: const TextStyle(fontSize: 18, color: Sea.inkSoft)),
           ]),
           Text(next == null ? 'Tous les paliers sont atteints.' : 'Prochaine carte au niveau $next.',
-              style: const TextStyle(color: Colors.white54)),
+              style: const TextStyle(color: Sea.inkSoft)),
           if (player.pearls > 0 || player.ascensions > 0 || player.cardCopies.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                   'Perles : ${player.pearls}. Une carte s\'améliore avec des doublons et des perles (perles gagnées à l\'ascension).',
-                  style: const TextStyle(color: Color(0xFFE1BEE7))),
+                  style: const TextStyle(color: Color(0xFF8E5BB5))),
             ),
           if (player.cards.any((id) => cardById(id)?.isPower ?? false))
             Padding(
@@ -619,7 +616,7 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
                   player.equippedPower == null
                       ? 'Aucun pouvoir équipé : choisis-en un ci-dessous.'
                       : 'Pouvoir équipé : ${cardById(player.equippedPower!)!.name} (bouton rond pendant la plongée).',
-                  style: const TextStyle(color: Color(0xFF80DEEA))),
+                  style: const TextStyle(color: Color(0xFF0F8EA0))),
             ),
           const SizedBox(height: 8),
           for (final c in sorted)
@@ -644,14 +641,14 @@ Widget? _cardActions(Player player, CardDef c) {
                   ? (player.equippedPower == c.id
                       ? const Padding(
                           padding: EdgeInsets.only(top: 6),
-                          child: Text('Équipé', style: TextStyle(color: Color(0xFF80DEEA), fontWeight: FontWeight.w800)),
+                          child: Text('Équipé', style: TextStyle(color: Color(0xFF0F8EA0), fontWeight: FontWeight.w800)),
                         )
                       : TextButton(
                           onPressed: () {
                             Feel.select();
                             player.equipPower(c.id);
                           },
-                          child: const Text('Équiper', style: TextStyle(color: Color(0xFFFFD166), fontWeight: FontWeight.w800)),
+                          child: const Text('Équiper', style: TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w800)),
                         ))
                   : null;
   final upgrade = cost == null
@@ -661,7 +658,7 @@ Widget? _cardActions(Player player, CardDef c) {
           children: [
             Text('Niv. ${player.cardLevel(c.id) + 1} : doublons ${player.copiesOf(c.id)}/${cost.$1} · ${cost.$2} perle${cost.$2 > 1 ? 's' : ''}',
                 style: TextStyle(
-                    color: player.canUpgradeCard(c.id) ? const Color(0xFFB9F6CA) : Colors.white54, fontSize: 12)),
+                    color: player.canUpgradeCard(c.id) ? const Color(0xFF11998D) : Sea.inkSoft, fontSize: 12)),
             if (player.canUpgradeCard(c.id))
               TextButton(
                 onPressed: () {
@@ -669,7 +666,7 @@ Widget? _cardActions(Player player, CardDef c) {
                   Feel.play(Sfx.niveau);
                   player.upgradeCard(c.id);
                 },
-                child: const Text('Améliorer', style: TextStyle(color: Color(0xFFB9F6CA), fontWeight: FontWeight.w800)),
+                child: const Text('Améliorer', style: TextStyle(color: Color(0xFF11998D), fontWeight: FontWeight.w800)),
               ),
           ],
         );
@@ -692,7 +689,7 @@ Future<void> showAscensionSheet(BuildContext context, Player player) {
             child: Row(children: [
               Icon(icon, color: color, size: 20),
               const SizedBox(width: 10),
-              Expanded(child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 15))),
+              Expanded(child: Text(text, style: const TextStyle(color: Sea.ink, fontSize: 15))),
             ]),
           );
       return SafeArea(
@@ -701,17 +698,17 @@ Future<void> showAscensionSheet(BuildContext context, Player player) {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Ascension', style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
+              const Text('Ascension', style: Sea.titleStyle),
               Text('Ascensions faites : ${player.ascensions} · or ×${player.ascensionGoldMult.toStringAsFixed(2).replaceAll('.', ',')}',
-                  style: const TextStyle(color: Colors.white60)),
+                  style: const TextStyle(color: Sea.inkSoft)),
               const SizedBox(height: 12),
-              line(Icons.add_circle_rounded, '+$gain perles (plus tu montes haut, plus tu en gagnes)', const Color(0xFFE1BEE7)),
-              line(Icons.add_circle_rounded, 'Une de tes cartes améliorée, à choisir parmi 3', const Color(0xFFE1BEE7)),
+              line(Icons.add_circle_rounded, '+$gain perles (plus tu montes haut, plus tu en gagnes)', const Color(0xFF8E5BB5)),
+              line(Icons.add_circle_rounded, 'Une de tes cartes améliorée, à choisir parmi 3', const Color(0xFF8E5BB5)),
               line(Icons.add_circle_rounded,
-                  'Or des poissons ×${(player.ascensionGoldMult + 0.25).toStringAsFixed(2).replaceAll('.', ',')} pour toujours', const Color(0xFFE1BEE7)),
-              line(Icons.check_circle_rounded, 'Tu gardes : cartes, doublons, bestiaire, écailles, records', const Color(0xFFB9F6CA)),
-              line(Icons.remove_circle_rounded, 'Tu repars au niveau 1, sans or et avec une canne neuve', const Color(0xFFFF8A80)),
-              line(Icons.style_rounded, 'Les paliers de cartes se regagnent : encore des tirages, donc des doublons', const Color(0xFFFFD166)),
+                  'Or des poissons ×${(player.ascensionGoldMult + 0.25).toStringAsFixed(2).replaceAll('.', ',')} pour toujours', const Color(0xFF8E5BB5)),
+              line(Icons.check_circle_rounded, 'Tu gardes : cartes, doublons, bestiaire, écailles, records', const Color(0xFF11998D)),
+              line(Icons.remove_circle_rounded, 'Tu repars au niveau 1, sans or et avec une canne neuve', const Color(0xFFE0573A)),
+              line(Icons.style_rounded, 'Les paliers de cartes se regagnent : encore des tirages, donc des doublons', const Color(0xFFE0573A)),
               const SizedBox(height: 16),
               RopeButton(
                 label: 'Faire l\'ascension',
@@ -760,12 +757,12 @@ Future<CardDef?> showAscensionPick(BuildContext context, List<CardDef> choices) 
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text('Une carte améliorée', textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
-            const Text('Choisis la carte qui gagne un niveau.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)),
+                style: Sea.titleStyle),
+            const Text('Choisis la carte qui gagne un niveau.', textAlign: TextAlign.center, style: TextStyle(color: Sea.inkSoft)),
             const SizedBox(height: 8),
             if (choices.isEmpty) ...[
               const Text('Toutes tes cartes sont au maximum : +3 perles à la place.',
-                  textAlign: TextAlign.center, style: TextStyle(color: Colors.white)),
+                  textAlign: TextAlign.center, style: TextStyle(color: Sea.ink)),
               TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
             ],
             for (final c in choices) CardTile(card: c, onTap: () => Navigator.pop(ctx, c)),
@@ -793,14 +790,14 @@ Future<void> showChallengesSheet(BuildContext context, Player player) {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text('Défis du jour',
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
-                const Text('Nouveaux défis chaque jour à minuit.', style: TextStyle(color: Colors.white60)),
+                    style: Sea.titleStyle),
+                const Text('Nouveaux défis chaque jour à minuit.', style: TextStyle(color: Sea.inkSoft)),
                 const SizedBox(height: 12),
                 for (var i = 0; i < list.length; i++) _ChallengeTile(player: player, index: i),
                 const SizedBox(height: 6),
                 Container(
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: const Color(0xB32A1A0E), borderRadius: BorderRadius.circular(14)),
+                  decoration: BoxDecoration(color: const Color(0xFFF0FBFB), borderRadius: BorderRadius.circular(14)),
                   child: Row(
                     children: [
                       const GameIcon('chest', size: 34),
@@ -810,7 +807,7 @@ Future<void> showChallengesSheet(BuildContext context, Player player) {
                           player.challengeBonusClaimed
                               ? 'Bonus des trois défis ramassé. À demain !'
                               : 'Les trois réussis : +${Challenge.allDoneBonus} écailles',
-                          style: const TextStyle(color: Colors.white),
+                          style: const TextStyle(color: Sea.ink),
                         ),
                       ),
                       if (player.allChallengesClaimed && !player.challengeBonusClaimed)
@@ -848,9 +845,9 @@ class _ChallengeTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xB32A1A0E),
+        color: const Color(0xFFF0FBFB),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: done && !claimed ? const Color(0xFFFFD166) : Colors.transparent, width: 2),
+        border: Border.all(color: done && !claimed ? const Color(0xFFE0573A) : Colors.transparent, width: 2),
       ),
       child: Row(
         children: [
@@ -860,7 +857,7 @@ class _ChallengeTile extends StatelessWidget {
               children: [
                 Text(c.text,
                     style: TextStyle(
-                        color: claimed ? Colors.white38 : Colors.white,
+                        color: claimed ? Sea.inkFaint : Sea.ink,
                         fontWeight: FontWeight.w700,
                         decoration: claimed ? TextDecoration.lineThrough : null)),
                 const SizedBox(height: 6),
@@ -869,12 +866,12 @@ class _ChallengeTile extends StatelessWidget {
                   child: LinearProgressIndicator(
                     value: p / c.goal,
                     minHeight: 7,
-                    color: const Color(0xFFFFD166),
-                    backgroundColor: Colors.white12,
+                    color: const Color(0xFFE0573A),
+                    backgroundColor: Sea.rowABorder,
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text('$p / ${c.goal}', style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                Text('$p / ${c.goal}', style: const TextStyle(color: Sea.inkSoft, fontSize: 12)),
               ],
             ),
           ),
@@ -893,7 +890,7 @@ class _ChallengeTile extends StatelessWidget {
             )
           else
             Row(mainAxisSize: MainAxisSize.min, children: [
-              Text('${c.reward}', style: const TextStyle(color: Colors.white70)),
+              Text('${c.reward}', style: const TextStyle(color: Sea.inkSoft)),
               const SizedBox(width: 4),
               const GameIcon('scale', size: 18),
             ]),
@@ -919,18 +916,17 @@ Future<void> showShopSheet(BuildContext context, Player player) {
           padding: const EdgeInsets.all(12),
           children: [
             Row(children: [
-              const Text('L\'échoppe', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
-              const Spacer(),
+              Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('L\'échoppe', style: Sea.titleStyle))),
               const GameIcon('scale', size: 22),
               const SizedBox(width: 4),
-              Text('${player.scales}', style: const TextStyle(fontSize: 18, color: Color(0xFF9CE6C9), fontWeight: FontWeight.bold)),
+              Text('${player.scales}', style: const TextStyle(fontSize: 18, color: Color(0xFF11998D), fontWeight: FontWeight.bold)),
             ]),
             const SizedBox(height: 4),
             Text(
               player.bait != null
                   ? 'Appât prêt pour la prochaine plongée : ${player.bait!.label}.'
                   : 'Un appât sert pour une seule plongée. Un seul à la fois.',
-              style: const TextStyle(color: Colors.white60),
+              style: const TextStyle(color: Sea.inkSoft),
             ),
             const SizedBox(height: 10),
             for (final b in Bait.values)
@@ -986,7 +982,7 @@ class _ShopTile extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: const Color(0xB32A1A0E), borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: const Color(0xFFF0FBFB), borderRadius: BorderRadius.circular(14)),
       child: Row(
         children: [
           GameIcon(icon, size: 40),
@@ -995,14 +991,14 @@ class _ShopTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
-                Text(text, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                Text(title, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 16)),
+                Text(text, style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
               ],
             ),
           ),
           const SizedBox(width: 8),
           if (tag != null)
-            _Tag(tag!, const Color(0xFF7CFC9A))
+            _Tag(tag!, const Color(0xFF20C3B5))
           else
             FilledButton(
               onPressed: enabled ? onBuy : null,

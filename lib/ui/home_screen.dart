@@ -242,8 +242,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           children: [
                             _Pill(icon: 'coin', text: '${player.gold}'),
                             if (player.scales > 0) ...[
-                              const SizedBox(width: 8),
+                              const SizedBox(width: 6),
                               _Pill(icon: 'scale', text: '${player.scales}'),
+                            ],
+                            if (player.pearls > 0 || player.ascensions > 0) ...[
+                              const SizedBox(width: 6),
+                              _Pill(icon: 'pearl', text: '${player.pearls}'),
                             ],
                             const SizedBox(width: 8),
                             Expanded(
@@ -303,7 +307,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             pulse: _waves,
                           ),
                         ),
-                      Row(
+                      Padding(
+                        // Barre du bas : 22 px de marge de chaque côté, de l'air entre les boutons.
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Expanded(
@@ -370,7 +377,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 if (player.unlocked(Feature.bestiaire) && player.unlocked(Feature.cartes))
                                   const SizedBox(height: 10),
                                 if (player.unlocked(Feature.ascension)) ...[
-                                  const SizedBox(height: 10),
+                                  const SizedBox(height: 12),
                                   _FeatureButton(
                                     key: _coachKeys[Feature.ascension],
                                     icon: 'star',
@@ -394,6 +401,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             ),
                           ),
                         ],
+                      ),
                       ),
                       const SizedBox(height: 8),
                       GestureDetector(
@@ -443,7 +451,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Future<void> _settings() async {
     await showWoodSheet(
       context: context,
-      backgroundColor: const Color(0xFF2A1A0E),
+      backgroundColor: Sea.cream,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) => SafeArea(
           child: Padding(
@@ -451,14 +459,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('Réglages', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+                const Text('Réglages', style: TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w800)),
                 SwitchListTile(
-                  title: const Text('Son', style: TextStyle(color: Colors.white)),
+                  title: const Text('Son', style: TextStyle(color: Sea.ink)),
                   value: Feel.soundOn,
                   onChanged: (v) => setSheet(() => Feel.setSound(v)),
                 ),
                 SwitchListTile(
-                  title: const Text('Vibrations', style: TextStyle(color: Colors.white)),
+                  title: const Text('Vibrations', style: TextStyle(color: Sea.ink)),
                   value: Feel.hapticsOn,
                   onChanged: (v) => setSheet(() => Feel.setHaptics(v)),
                 ),
@@ -474,7 +482,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Future<void> _debugMenu() async {
     await showWoodSheet(
       context: context,
-      backgroundColor: const Color(0xFF2A1A0E),
+      backgroundColor: Sea.cream,
       builder: (ctx) => ListenableBuilder(
         listenable: player,
         builder: (ctx, _) => SafeArea(
@@ -485,7 +493,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               runSpacing: 8,
               children: [
                 Text('Outils de test · niveau ${player.level}',
-                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                    style: const TextStyle(color: Sea.ink, fontSize: 18, fontWeight: FontWeight.bold)),
                 const SizedBox(width: double.infinity),
                 FilledButton(onPressed: player.debugLevelUp, child: const Text('+1 niveau')),
                 FilledButton(
@@ -571,8 +579,8 @@ class _DailyFish extends StatelessWidget {
               height: 72,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: const RadialGradient(colors: [Color(0xFFF6E7C8), Color(0xFFD9BC8C)]),
-                border: Border.all(color: const Color(0xFFB4532A), width: 3),
+                color: Sea.cream,
+                border: Border.all(color: Sea.border, width: 3),
                 boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 8)],
               ),
               alignment: Alignment.center,
@@ -584,7 +592,7 @@ class _DailyFish extends StatelessWidget {
             top: -4,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-              decoration: BoxDecoration(color: const Color(0xFFB4532A), borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(color: Sea.coral, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white, width: 2)),
               child: const Text('×3', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
             ),
           ),
@@ -598,7 +606,7 @@ class _DailyFish extends StatelessWidget {
                 final left = DateTime(now.year, now.month, now.day + 1).difference(now);
                 return Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(color: const Color(0xE64A2E17), borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(color: Sea.title, borderRadius: BorderRadius.circular(10)),
                   child: Text('${left.inHours}h${(left.inMinutes % 60).toString().padLeft(2, '0')}',
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11)),
                 );
@@ -678,13 +686,13 @@ class _CastButton extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(20),
-                  boxShadow: [BoxShadow(color: Sea.gold.withValues(alpha: 0.25 + 0.3 * p), blurRadius: 14 + 12 * p)],
+                  boxShadow: [BoxShadow(color: Sea.teal.withValues(alpha: 0.25 + 0.3 * p), blurRadius: 14 + 12 * p)],
                 ),
                 child: child,
               ),
             );
           },
-          child: RopeButton(label: 'Pêcher', onTap: onTap, height: 74, fontSize: 26),
+          child: RopeButton.fish(label: 'PÊCHER', onTap: onTap),
         ),
         if (firstTime) ...[
           const SizedBox(height: 6),
@@ -716,66 +724,66 @@ class _FeatureButton extends StatelessWidget {
   final Animation<double> pulse;
   final bool highlight;
 
-  /// Point jaune : quelque chose de nouveau à voir à l'intérieur.
+  /// Pastille : quelque chose de nouveau à voir à l'intérieur.
   final bool badge;
 
+  static const size = 64.0;
+
+  /// Bouton carré arrondi crème (64 px), l'icône en haut et le nom dessous, comme sur la maquette.
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AnimatedBuilder(
-            animation: pulse,
-            builder: (_, _) {
-              final p = highlight ? (sin(pulse.value * 2 * pi * 4) + 1) / 2 : 0.0;
-              return Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const RadialGradient(colors: [Color(0xFFF6E7C8), Color(0xFFD9BC8C)]),
-                  border: Border.all(
-                    color: highlight ? Color.lerp(Sea.gold, Colors.white, p)! : const Color(0xFF7A4E2A),
-                    width: highlight ? 3.5 : 3,
+      child: AnimatedBuilder(
+        animation: pulse,
+        builder: (_, _) {
+          final p = highlight ? (sin(pulse.value * 2 * pi * 4) + 1) / 2 : 0.0;
+          return Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              color: Sea.cream,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: highlight ? Color.lerp(Sea.border, Sea.coral, p)! : Sea.border, width: 3),
+              boxShadow: [
+                BoxShadow(
+                  color: highlight ? Sea.coral.withValues(alpha: 0.5 * p) : const Color(0x40003250),
+                  blurRadius: 8 + 10 * p,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(left: 0, right: 0, top: 4, child: Center(child: GameIcon(icon, size: 36))),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 4,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(label, style: const TextStyle(color: Sea.title, fontSize: 11, fontWeight: FontWeight.w800)),
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: highlight ? const Color(0xFFFFD166).withValues(alpha: 0.5 * p) : const Color(0x44000000),
-                      blurRadius: 12 + 10 * p,
-                    ),
-                  ],
                 ),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Center(child: GameIcon(icon, size: 40)),
-                    if (badge)
-                      Positioned(
-                        right: -2,
-                        top: -2,
-                        child: Container(
-                          width: 16,
-                          height: 16,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFD166),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: const Color(0xFF7A4E2A), width: 2),
-                          ),
-                        ),
+                if (badge)
+                  Positioned(
+                    right: -6,
+                    top: -6,
+                    child: Container(
+                      width: 18,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        color: Sea.coral,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2.5),
                       ),
-                  ],
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 4),
-          Text(label,
-              style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700, shadows: [
-                Shadow(color: Colors.black87, blurRadius: 4),
-              ])),
-        ],
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -820,23 +828,23 @@ class _Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Parchment(
-      padding: const EdgeInsets.fromLTRB(10, 7, 14, 7),
+      padding: const EdgeInsets.fromLTRB(5, 4, 10, 4),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          GameIcon(icon, size: 26),
-          const SizedBox(width: 6),
-          Text(text, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 17)),
+          GameIcon(icon, size: 24),
+          const SizedBox(width: 4),
+          Text(text, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
           if (progress != null) ...[
-            const SizedBox(width: 10),
+            const SizedBox(width: 6),
             Expanded(
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(4),
                 child: LinearProgressIndicator(
                   value: progress,
                   minHeight: 8,
-                  color: const Color(0xFFC98A2B),
-                  backgroundColor: const Color(0x334A2E17),
+                  color: Sea.teal,
+                  backgroundColor: Sea.barBack,
                 ),
               ),
             ),

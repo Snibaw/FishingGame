@@ -5,6 +5,7 @@ import 'game/feel.dart';
 import 'game/sprites.dart';
 import 'state/player.dart';
 import 'ui/home_screen.dart';
+import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,10 +30,7 @@ class FishingEvolvedApp extends StatelessWidget {
     return MaterialApp(
       title: 'Fishing Evolved',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFC98A2B), brightness: Brightness.dark),
-        useMaterial3: true,
-      ),
+      theme: Sea.materialTheme(),
       home: HomeScreen(player: player),
     );
   }
