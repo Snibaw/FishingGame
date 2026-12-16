@@ -10,6 +10,7 @@ import '../data/upgrades.dart';
 import '../data/variants.dart';
 import '../state/player.dart';
 import 'sheets.dart';
+import '../game/dive_game.dart' show powerIcons;
 import 'theme.dart';
 
 /// Écrans animés : révélation d'une prise, nouveau niveau, tirage de cartes.
@@ -782,6 +783,7 @@ class CardFace extends StatelessWidget {
               CardFamily.gameplay => Icons.sports_esports_rounded,
               CardFamily.bonus => Icons.trending_up_rounded,
               CardFamily.meta => Icons.auto_awesome_rounded,
+              CardFamily.pouvoir => powerIcons[c.id] ?? Icons.flash_on_rounded,
             },
             color: Colors.white,
             size: width * 0.24,

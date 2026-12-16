@@ -127,6 +127,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     fx.bosses = player.level >= 5;
     fx.recordDepth = player.bestDepth;
     fx.wanted = player.wanted;
+    fx.power = player.equippedPower;
+    if (fx.power != null) fx.powerLevel = player.cardLevel(fx.power!);
     var sell = st.sellMultiplier;
     final tide = Tide.at(DateTime.now());
     if (tide.active && player.unlocked(Feature.maree)) {

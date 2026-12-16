@@ -157,6 +157,14 @@ class Player extends ChangeNotifier {
   final Map<String, int> cardLevels = {};
   int cardLevel(String id) => cards.contains(id) ? (cardLevels[id] ?? 1) : 0;
 
+  /// Pouvoir actif emporté en plongée (une carte « Pouvoir » possédée).
+  String? equippedPower;
+
+  void equipPower(String? id) {
+    equippedPower = id;
+    _changed();
+  }
+
   DiveStats get stats => DiveStats.fromLevels(upgrades, cards, cardLevels);
 
   // --- Déblocage progressif ---
@@ -253,6 +261,8 @@ class Player extends ChangeNotifier {
   void pickCard(CardDef? card) {
     if (card != null) {
       if (!cards.add(card.id)) cardLevels[card.id] = min(card.maxLevel, cardLevel(card.id) + 1);
+      // Premier pouvoir trouvé : il est équipé tout de suite.
+      if (card.isPower && equippedPower == null) equippedPower = card.id;
     } else {
       scales += 50; // Plus aucune carte à gagner.
     }
@@ -546,6 +556,7 @@ class Player extends ChangeNotifier {
     bonusCardPicks = 0;
     bossesBeaten.clear();
     cardLevels.clear();
+    equippedPower = null;
     _leviathanDay = '';
     _challengeDay = '';
     _changed();
@@ -567,6 +578,7 @@ class Player extends ChangeNotifier {
         'bonusPicks': bonusCardPicks,
         'bosses': bossesBeaten.toList(),
         'cardLv': cardLevels,
+        'power': equippedPower,
         'leviathan': _leviathanDay,
         'defis': {
           'd': _challengeDay,
@@ -608,6 +620,13 @@ class Player extends ChangeNotifier {
       ..clear()
       ..addAll((j['bosses'] as List<dynamic>? ?? []).cast<String>());
     _leviathanDay = j['leviathan'] as String? ?? '';
+    equippedPower = j['power'] as String?;
+    // « Hameçon total » est devenu un pouvoir : ceux qui l'avaient reçoivent « Gros hameçon ».
+    if (cards.remove('hamecon_total')) {
+      cards.add('gros_hamecon');
+      equippedPower ??= 'gros_hamecon';
+    }
+    if (equippedPower != null && !cards.contains(equippedPower)) equippedPower = null;
     final d = j['defis'] as Map<String, dynamic>?;
     if (d != null) {
       try {

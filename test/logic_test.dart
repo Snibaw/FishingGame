@@ -7,8 +7,11 @@ import 'package:fishing_evolved/data/upgrades.dart';
 import 'package:fishing_evolved/data/variants.dart';
 import 'package:fishing_evolved/state/player.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
   test('chaque profondeur jusqu\'à 450 m a au moins une espèce', () {
     for (var d = 0; d <= 450; d += 5) {
       expect(allSpecies.any((s) => d >= s.minDepth && d <= s.maxDepth), isTrue, reason: '$d m');
@@ -131,5 +134,23 @@ void main() {
     }
     expect(CardEffects({'poumons_acier'}, {'poumons_acier': 2}).extraDiveTime, 8);
     expect(CardEffects({'double_crochet'}, {'double_crochet': 3}).hooks, 4);
+  });
+
+  test('pouvoirs : premier pouvoir équipé, cartes retirées jamais tirées', () {
+    final p = Player();
+    p.pickCard(cardById('turbo'));
+    expect(p.equippedPower, 'turbo');
+    p.pickCard(cardById('bouclier'));
+    expect(p.equippedPower, 'turbo');
+    final fx = CardEffects({'turbo'})..power = 'turbo';
+    expect(fx.powerUses, 1);
+    fx.powerLevel = 3;
+    expect(fx.powerUses, 2);
+    final rng = Random(5);
+    for (var i = 0; i < 200; i++) {
+      for (final c in drawCards(rng, {}, 3)) {
+        expect(c.retired, isFalse);
+      }
+    }
   });
 }

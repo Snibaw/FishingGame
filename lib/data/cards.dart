@@ -23,7 +23,10 @@ enum CardRarity {
 enum CardFamily {
   gameplay('Gameplay'),
   bonus('Bonus'),
-  meta('Méta');
+  meta('Méta'),
+
+  /// Pouvoir actif : un bouton rond pendant la plongée, à utiliser au bon moment.
+  pouvoir('Pouvoir');
 
   const CardFamily(this.label);
   final String label;
@@ -48,10 +51,13 @@ class CardDef {
     'lampe_frontale', 'lest', 'main_sure', 'sagesse', 'collectionneur', 'coffre_chanceux', 'mutagene',
   };
 
-  int get maxLevel => _scalable.contains(id) ? 3 : 1;
+  int get maxLevel => _scalable.contains(id) || isPower ? 3 : 1;
 
-  /// Plus proposée dans les tirages (fusionnée avec une autre), mais gardée par ceux qui l'ont.
-  bool get retired => id == 'crochet_sup';
+  bool get isPower => family == CardFamily.pouvoir;
+
+  /// Plus proposée dans les tirages (fusionnée, devenue pouvoir ou inutile avec le carrousel),
+  /// mais gardée par ceux qui l'ont.
+  bool get retired => id == 'crochet_sup' || id == 'hamecon_total' || id == 'quatrieme_choix';
 }
 
 const List<CardDef> allCards = [
@@ -109,7 +115,30 @@ const List<CardDef> allCards = [
       'Choisir parmi 4 cartes au lieu de 3.'),
   CardDef('main_doree', 'Main dorée', CardFamily.meta, CardRarity.legendaire,
       'Plus aucune carte commune proposée : la rareté minimale monte d\'un cran.'),
+
+  // --- Pouvoirs : un bouton en plongée, une utilisation par plongée (deux au niveau 3) ---
+  CardDef('gros_hamecon', 'Gros hameçon', CardFamily.pouvoir, CardRarity.rare,
+      'Pendant 5 s, l\'hameçon grossit et accroche n\'importe quelle partie d\'un poisson.'),
+  CardDef('turbo', 'Turbo', CardFamily.pouvoir, CardRarity.peuCommune,
+      'Pendant 3 s, l\'hameçon descend 3 fois plus vite et traverse les poissons.'),
+  CardDef('ralenti', 'Ralenti', CardFamily.pouvoir, CardRarity.epique,
+      'Pendant 4 s, les poissons et les dangers nagent au ralenti.'),
+  CardDef('pilote_auto', 'Pilote automatique', CardFamily.pouvoir, CardRarity.legendaire,
+      'Pendant 5 s, l\'hameçon esquive seul les poissons (et chaque esquive compte pour le butin).'),
+  CardDef('bulle_air', 'Bulle d\'air', CardFamily.pouvoir, CardRarity.commune,
+      '+5 secondes d\'air, tout de suite.'),
+  CardDef('repulsif', 'Répulsif', CardFamily.pouvoir, CardRarity.rare,
+      'Pendant 4 s, les poissons autour de l\'hameçon s\'écartent.'),
+  CardDef('leurre', 'Leurre lumineux', CardFamily.pouvoir, CardRarity.epique,
+      'Le poisson le plus précieux à l\'écran nage vers l\'hameçon pendant 4 s.'),
+  CardDef('bouclier', 'Bouclier', CardFamily.pouvoir, CardRarity.peuCommune,
+      'Le prochain choc (poisson, oursin, méduse, anguille) ne coûte rien.'),
+  CardDef('coup_filet', 'Coup de filet', CardFamily.pouvoir, CardRarity.rare,
+      'Ramasse tous les coffres et bouteilles visibles à l\'écran.'),
+  CardDef('sonar_flash', 'Sonar flash', CardFamily.pouvoir, CardRarity.peuCommune,
+      'Pendant 3 s, l\'obscurité se lève et les raretés brillent.'),
 ];
+
 
 CardDef? cardById(String id) {
   for (final c in allCards) {
@@ -185,6 +214,14 @@ class CardEffects {
     fourthChoice = has('quatrieme_choix');
     noCommons = has('main_doree');
   }
+
+  /// Pouvoir équipé pour la plongée (réglé par le joueur), son niveau et ses utilisations.
+  String? power;
+  int powerLevel = 1;
+  int get powerUses => power == null ? 0 : (powerLevel >= 3 ? 2 : 1);
+
+  /// Les pouvoirs à durée durent 25 % de plus par niveau.
+  double get powerDurationMult => 1 + 0.25 * (powerLevel - 1);
 
   int hooks = 1;
   double variantLuck = 1, mutationLuck = 1, chestChance = 1;

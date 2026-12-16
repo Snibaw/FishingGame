@@ -342,7 +342,10 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
                   const Positioned(
                     left: 8,
                     top: 8,
-                    child: Icon(Icons.my_location_rounded, color: Color(0xFFFFD166), size: 20),
+                    child: Row(children: [
+                      Icon(Icons.my_location_rounded, color: Color(0xFFFFD166), size: 18),
+                      Text(' ×1,5', style: TextStyle(color: Color(0xFFFFD166), fontSize: 11, fontWeight: FontWeight.w800)),
+                    ]),
                   ),
                 if (fresh)
                   Positioned(
@@ -469,8 +472,8 @@ Future<void> showSpeciesSheet(BuildContext context, Player player, Species s) {
                 const SizedBox(height: 6),
                 Text(
                   wanted
-                      ? 'Pendant la plongée, une flèche dorée le montre dès qu\'il apparaît.'
-                      : 'Une flèche dorée le montrera pendant la plongée.',
+                      ? 'Recherché : il se montre un peu plus souvent (×1,5), et une flèche dorée le signale en plongée.'
+                      : 'Un poisson recherché se montre un peu plus souvent (×1,5), avec une flèche dorée en plongée.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white60, fontSize: 13),
                 ),
@@ -517,9 +520,12 @@ Future<void> showChestDialog(BuildContext context, List<ChestReward> rewards) {
 
 /// Une carte dessinée.
 class CardTile extends StatelessWidget {
-  const CardTile({super.key, required this.card, this.onTap, this.owned = true, this.level = 1});
+  const CardTile({super.key, required this.card, this.onTap, this.owned = true, this.level = 1, this.action});
 
   final CardDef card;
+
+  /// Bouton en bas de la carte (par exemple « Équiper » pour un pouvoir).
+  final Widget? action;
   final int level;
   final VoidCallback? onTap;
   final bool owned;
@@ -563,6 +569,7 @@ class CardTile extends StatelessWidget {
                             : '')
                     : 'Pas encore trouvée.',
                 style: const TextStyle(color: Colors.white70)),
+            if (action != null) Align(alignment: Alignment.centerRight, child: action),
           ],
         ),
       ),
@@ -585,7 +592,9 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
       expand: false,
       initialChildSize: 0.8,
       maxChildSize: 0.95,
-      builder: (ctx, scroll) => ListView(
+      builder: (ctx, scroll) => ListenableBuilder(
+        listenable: player,
+        builder: (ctx, _) => ListView(
         controller: scroll,
         padding: const EdgeInsets.all(16),
         children: [
@@ -596,9 +605,38 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
           ]),
           Text(next == null ? 'Tous les paliers sont atteints.' : 'Prochaine carte au niveau $next.',
               style: const TextStyle(color: Colors.white54)),
+          if (player.cards.any((id) => cardById(id)?.isPower ?? false))
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                  player.equippedPower == null
+                      ? 'Aucun pouvoir équipé : choisis-en un ci-dessous.'
+                      : 'Pouvoir équipé : ${cardById(player.equippedPower!)!.name} (bouton rond pendant la plongée).',
+                  style: const TextStyle(color: Color(0xFF80DEEA))),
+            ),
           const SizedBox(height: 8),
-          for (final c in sorted) CardTile(card: c, owned: player.cards.contains(c.id), level: max(1, player.cardLevel(c.id))),
+          for (final c in sorted)
+            CardTile(
+              card: c,
+              owned: player.cards.contains(c.id),
+              level: max(1, player.cardLevel(c.id)),
+              action: c.isPower && player.cards.contains(c.id)
+                  ? (player.equippedPower == c.id
+                      ? const Padding(
+                          padding: EdgeInsets.only(top: 6),
+                          child: Text('Équipé', style: TextStyle(color: Color(0xFF80DEEA), fontWeight: FontWeight.w800)),
+                        )
+                      : TextButton(
+                          onPressed: () {
+                            Feel.select();
+                            player.equipPower(c.id);
+                          },
+                          child: const Text('Équiper', style: TextStyle(color: Color(0xFFFFD166), fontWeight: FontWeight.w800)),
+                        ))
+                  : null,
+            ),
         ],
+      ),
       ),
     ),
   );
