@@ -1526,7 +1526,11 @@ class DiveGame extends FlameGame {
 
   /// Comportement du poisson dans la barre : chaque rareté a sa personnalité.
   void _moveReelFish(double dt) {
-    final style = reelStyle == ReelStyle.legende ? (reelPhase2 ? ReelStyle.saccades : ReelStyle.feinte) : reelStyle;
+    // Légendaire (sans jauge de tension) : feintes, puis à partir de la moitié, feintes et saccades mêlées.
+    final legend = reelStyle == ReelStyle.legende;
+    final style = legend
+        ? (reelProgress >= 0.5 && rng.nextDouble() < 0.5 ? ReelStyle.saccades : ReelStyle.feinte)
+        : reelStyle;
     final d = reelDifficulty;
 
     if (reelTell > 0) {
@@ -1573,17 +1577,17 @@ class DiveGame extends FlameGame {
         case ReelStyle.legende:
           reelFrom = reelFish;
           reelTarget = (reelFish + (rng.nextBool() ? 1 : -1) * (0.25 + rng.nextDouble() * 0.35)).clamp(0.03, 0.97);
-          reelSpeed = min(9.0, 2.6 * d);
-          reelFeint = rng.nextDouble() < 0.5;
-          reelRetarget = (0.6 + rng.nextDouble() * 0.7) / sqrt(d);
+          reelSpeed = min(legend ? 11.0 : 9.0, (legend ? 3.2 : 2.6) * d);
+          reelFeint = rng.nextDouble() < (legend ? 0.7 : 0.5);
+          reelRetarget = (legend ? 0.45 + rng.nextDouble() * 0.5 : 0.6 + rng.nextDouble() * 0.7) / sqrt(d);
       }
     }
 
     // Feinte : à mi-chemin, il fait volte-face.
     if (reelFeint && (reelFish - reelFrom).abs() > (reelTarget - reelFrom).abs() * 0.45) {
       reelFeint = false;
-      reelTarget = (reelFish - (reelTarget - reelFrom) * 1.3).clamp(0.03, 0.97);
-      reelSpeed = min(12.0, 4.2 * d);
+      reelTarget = (reelFish - (reelTarget - reelFrom) * (legend ? 1.5 : 1.3)).clamp(0.03, 0.97);
+      reelSpeed = min(legend ? 14.0 : 12.0, (legend ? 5.2 : 4.2) * d);
     }
 
     reelFish += (reelTarget - reelFish) * min(1.0, dt * reelSpeed);
@@ -1676,7 +1680,8 @@ class DiveGame extends FlameGame {
     } else {
       tension = max(0.0, tension - dt * 0.25);
       // La jauge se remplit toujours au même rythme : la difficulté vient des mouvements du poisson.
-      reelProgress += dt * (inside ? (reelStyle == ReelStyle.legende ? 0.24 : 0.3) : -0.18);
+      // Légendaire : la barre jaune monte plus lentement et redescend plus vite.
+      reelProgress += dt * (inside ? (reelStyle == ReelStyle.legende ? 0.19 : 0.3) : (reelStyle == ReelStyle.legende ? -0.24 : -0.18));
     }
 
     if (reelProgress >= 1) {
