@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flame/game.dart';
 import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle, FontWeight, Shadow;
+import 'package:flutter/animation.dart' show Curves;
 import 'package:material_ui/material_ui.dart' show Icons, IconData;
 import 'feel.dart';
 
@@ -43,6 +44,8 @@ const double dodgeMaxMult = 3;
 /// Style du combat final, selon la rareté du poisson.
 enum ReelStyle {
   simple('Ça mord ! Ferre-le !'),
+  nerveux('Il est nerveux !'),
+  lent('Lent, mais il ne lâche rien !'),
   saccades('Il tire par saccades !'),
   feinte('Attention, il feinte !'),
   legende('Combat de légende !');
@@ -50,12 +53,12 @@ enum ReelStyle {
   const ReelStyle(this.intro);
   final String intro;
 
-  static ReelStyle of(Rarity r) => switch (r) {
-        Rarity.commun || Rarity.peuCommun => simple,
-        Rarity.rare => saccades,
-        Rarity.epique => feinte,
-        Rarity.legendaire => legende,
-      };
+  /// Chaque espèce a son caractère (table `reelTraits`) ; légendaires et boss livrent un combat de légende.
+  static ReelStyle of(Species s) {
+    if (s.boss || s.rarity == Rarity.legendaire) return legende;
+    final t = reelTraits[s.id];
+    return t == null ? simple : ReelStyle.values.byName(t);
+  }
 }
 
 /// Icône du bouton de chaque pouvoir (constantes, pour que la police d'icônes les garde).
@@ -73,6 +76,13 @@ const Map<String, IconData> powerIcons = {
 };
 
 enum DivePhase { descending, reeling, ascending, done }
+
+/// Poisson de l'écran d'accueil transmis à la plongée (position à l'écran, en pixels).
+class IntroFish {
+  const IntroFish(this.s, this.x, this.y, this.dir, this.len, this.speed);
+  final Species s;
+  final double x, y, dir, len, speed;
+}
 
 /// Un poisson ferré pendant la plongée.
 class HookedFish {
@@ -101,8 +111,12 @@ class DiveOutcome {
       this.chestsLost = 0,
       this.perfectDodges = 0,
       this.lootMult = 1,
-      this.bestCombo = 0});
+      this.bestCombo = 0,
+      this.tensionTaught = false});
   final double lootMult;
+
+  /// La jauge de tension a été expliquée pendant cette plongée.
+  final bool tensionTaught;
 
   /// Plus longue série de poissons frôlés sans en toucher.
   final int bestCombo;
@@ -172,7 +186,12 @@ class SwimmingFish {
 
 /// La scène de plongée. Toute la logique et le dessin sont ici ; le widget lui transmet le doigt.
 class DiveGame extends FlameGame {
-  DiveGame({required this.stats, required this.onEnd, this.tutorial = false, this.reelTutorial = false, int? seed}) : rng = Random(seed);
+  DiveGame(
+      {required this.stats, required this.onEnd, this.tutorial = false, this.reelTutorial = false, this.intro = const [], int? seed})
+      : rng = Random(seed);
+
+  /// Poissons visibles sur l'écran d'accueil au moment de plonger : on les retrouve à la même place.
+  final List<IntroFish> intro;
 
   final DiveStats stats;
 
@@ -285,7 +304,7 @@ class DiveGame extends FlameGame {
   }
 
   String? banner;
-  double bannerTime = 0;
+  double bannerTime = 0, bannerTotal = 1;
   Color bannerColor = const Color(0xFFFFFFFF);
   double endDelay = 0;
 
@@ -297,6 +316,16 @@ class DiveGame extends FlameGame {
   Rect get reelBar => Rect.fromLTWH(34, 136, size.x - 68, 34);
   double reelDifficulty = 1;
   ReelStyle reelStyle = ReelStyle.simple;
+
+  /// Petite pause au début du combat : on voit le poisson et la zone avant que ça parte.
+  double reelStart = 0;
+
+  /// Première fois que la jauge de tension apparaît : le jeu s'arrête pour l'expliquer.
+  bool _tensionTuto = false;
+  double _tensionTutoTime = 0;
+
+  /// Vrai une fois l'explication de la tension montrée (sauvegardé par l'écran d'accueil).
+  bool tensionTutoSeen = false;
 
   /// Vitesse du poisson dans la barre, et petit tremblement qui annonce une saccade.
   double reelSpeed = 3.2, reelTell = 0, reelPending = 0.5;
@@ -323,6 +352,7 @@ class DiveGame extends FlameGame {
     }
     targetX = p.dx;
     if (_reelTuto && _reelTutoTime > 0.8 && !_reelTutoNeedLift) _endReelTuto();
+    if (_tensionTuto && _tensionTutoTime > 1.0) _tensionTuto = false;
     final doubleTap = phase == DivePhase.descending && clock - lastTap < 0.3;
     if (doubleTap && power != null && powerLeft > 0 && powerTimer <= 0) {
       // Double tap n'importe où : déclenche le pouvoir.
@@ -490,6 +520,11 @@ class DiveGame extends FlameGame {
     timeLeft = stats.diveTime;
     // Aucun poisson dans les premières secondes : on laisse le temps de comprendre.
     nextSpawnY = stats.descentSpeed * ppm * calmStart + 30;
+    // Au départ, la surface est à 36 % de la hauteur de l'écran, comme sur l'accueil.
+    final top = -size.y * 0.36;
+    for (final f in intro) {
+      fishes.add(SwimmingFish(f.s, f.x, top + f.y, f.dir, f.speed, f.len)..wobble = rng.nextDouble() * 6);
+    }
     _ready = true;
   }
 
@@ -523,6 +558,7 @@ class DiveGame extends FlameGame {
             perfectDodges: perfectDodges,
             bestCombo: bestCombo,
             lootMult: lootMult,
+            tensionTaught: tensionTutoSeen,
           ));
         }
     }
@@ -544,7 +580,7 @@ class DiveGame extends FlameGame {
           Feel.play(Sfx.rarete);
         }
       }
-      if (f.isAnnounced && !f.announceDone && f.y < camY + size.y + 20 && phase == DivePhase.descending) {
+      if (f.isAnnounced && !f.announceDone && f.y < camY + size.y * 1.6 && phase == DivePhase.descending) {
         f.announceDone = true;
         flash = 0.6;
         _showBanner(
@@ -679,7 +715,8 @@ class DiveGame extends FlameGame {
       if (ex * ex + ey * ey < 3.2) f.grazed = true;
       final big = _powerOn('gros_hamecon');
       final mouthHit = (f.mouth - Offset(hookX, hookY)).distance < stats.mouthRadius * (big ? 2.4 : 1);
-      if (hookCooldown <= 0 && !_ghost && (mouthHit || ((stats.cards.anyPartHooks || big) && f.bodyContains(hookX, hookY)))) {
+      if (hookCooldown <= 0 && !_ghost && (mouthHit || ((stats.cards.anyPartHooks || big || f.s.boss) && f.bodyContains(hookX, hookY)))) {
+        // Les boss (espadon, calmar…) ont la bouche au milieu du corps : on les accroche dès qu'on les touche.
         _hookFish(f);
         return;
       }
@@ -770,8 +807,11 @@ class DiveGame extends FlameGame {
         speed,
       );
     }
-    // Une rareté apparaît toujours dans le champ, pour que le joueur la voie.
-    if (f!.isAnnounced) f.x = size.x * (0.15 + 0.7 * rng.nextDouble());
+    // Une rareté apparaît toujours dans le champ, pour que le joueur la voie, mais plus bas : on a le temps de la voir venir.
+    if (f!.isAnnounced) {
+      f.x = size.x * (0.15 + 0.7 * rng.nextDouble());
+      f.y += size.y * 0.5;
+    }
 
     _spawnHazard(y);
 
@@ -879,8 +919,18 @@ class DiveGame extends FlameGame {
   /// Le plus coriace des poissons accrochés : c'est lui qu'il faut ferrer.
   SwimmingFish get _hardest => caughtFish.reduce((a, b) => _difficultyOf(b) > _difficultyOf(a) ? b : a);
 
-  double _difficultyOf(SwimmingFish f) =>
-      f.s.rarity.difficulty * (1 + 0.15 * f.variant.index) * (f.mutation == Mutation.aucune ? 1 : 1.1) * (f.s.boss ? 1.25 : 1);
+  /// Difficulté du combat : rareté, variante, profondeur et taille. Elle joue sur la vitesse
+  /// et la nervosité du poisson dans la barre, pas sur la vitesse de remplissage de la jauge.
+  double _difficultyOf(SwimmingFish f) {
+    final depth = (f.y / ppm).clamp(0.0, 500.0);
+    final size = (log(f.s.sizeCm * f.mutation.sizeMult / 40) / ln10).clamp(-0.5, 1.5);
+    return f.s.rarity.difficulty *
+        (1 + 0.12 * f.variant.index) *
+        (f.mutation == Mutation.aucune ? 1 : 1.08) *
+        (1 + 0.5 * depth / 500) *
+        (1 + 0.22 * size) *
+        (f.s.boss ? 1.3 : 1);
+  }
 
   // --- Zones, boss et dangers ---
 
@@ -896,10 +946,13 @@ class DiveGame extends FlameGame {
     final bz = Zone.values.where((b) => !_bossSpawned.contains(b) && depth >= b.bossDepth - 9 && depth < b.bossDepth).firstOrNull;
     if (bz != null) {
       _bossSpawned.add(bz);
-      if (!stats.cards.bosses || (bz == Zone.abysses && !stats.cards.leviathan)) return;
+      // Un boss vaincu ne revient plus.
+      if (!stats.cards.bosses || stats.cards.bossesBeaten.contains(bz.bossId)) return;
       final s = speciesById(bz.bossId);
       final len = min(s.length * 0.75, size.x * 0.62);
-      final f = SwimmingFish(s, size.x * (0.3 + 0.4 * rng.nextDouble()), bz.bossDepth * ppm, rng.nextBool() ? 1 : -1, s.speed * 0.5, len)
+      // Il arrive d'en dessous, hors de l'écran : l'annonce laisse le temps de se préparer.
+      final y = max(bz.bossDepth * ppm, camY + size.y * 1.35);
+      final f = SwimmingFish(s, size.x * (0.3 + 0.4 * rng.nextDouble()), y, rng.nextBool() ? 1 : -1, s.speed * 0.5, len)
         ..wobble = 0;
       fishes.add(f);
     }
@@ -1165,7 +1218,7 @@ class DiveGame extends FlameGame {
     if (lootMult <= 1.001 || phase != DivePhase.descending) return;
     final blink = comboTimer < 1.5 ? (sin(clock * 18) > 0 ? 1.0 : 0.25) : 1.0;
     final pop = comboFlash > 0 ? 1 + comboFlash * 0.8 : 1.0;
-    _text(canvas, '×${_fmtMult(lootMult)}', Offset(hookX + 16, hookY - camY - 34), size: 16 * pop, bold: true,
+    _text(canvas, '×${_fmtMult(lootMult)}', Offset(hookX + 16, hookY - camY - 34), size: 17 * pop, outline: true,
         color: comboColor.withValues(alpha: blink));
     // Petit arc qui se vide : le temps qui reste au combo.
     canvas.drawArc(Rect.fromCircle(center: Offset(hookX, hookY - camY), radius: 14), -pi / 2, 2 * pi * (comboTimer / comboLife), false,
@@ -1183,7 +1236,8 @@ class DiveGame extends FlameGame {
     phase = DivePhase.reeling;
     // Plus la grappe est grosse, plus le combat est dur (+10 % par poisson en plus).
     reelDifficulty = _difficultyOf(f) * (1 + 0.1 * (caughtFish.length - 1));
-    reelStyle = f.s.boss ? ReelStyle.legende : ReelStyle.of(f.s.rarity);
+    reelStyle = ReelStyle.of(f.s);
+    reelStart = 1.0;
     reelFish = 0.5;
     reelTarget = 0.5;
     reelRetarget = 0.6;
@@ -1217,7 +1271,7 @@ class DiveGame extends FlameGame {
       reelTell -= dt;
       if (reelTell <= 0) {
         reelTarget = reelPending;
-        reelSpeed = 11 + 2 * d;
+        reelSpeed = min(18.0, 9 + 3 * d);
       }
     }
 
@@ -1227,14 +1281,24 @@ class DiveGame extends FlameGame {
         case ReelStyle.simple:
           final jump = 0.3 + 0.4 * min(1.0, d / 2);
           reelTarget = (reelFish + (rng.nextDouble() * 2 - 1) * jump * 1.6).clamp(0.03, 0.97);
-          reelSpeed = 3.2 * d;
+          reelSpeed = min(10.0, 3.2 * d);
           reelRetarget = (0.35 + rng.nextDouble() * 0.8) / d;
+        case ReelStyle.nerveux:
+          // Petits bonds vifs et fréquents.
+          reelTarget = (reelFish + (rng.nextDouble() * 2 - 1) * (0.12 + 0.1 * min(1.0, d / 2))).clamp(0.03, 0.97);
+          reelSpeed = min(14.0, 6.5 * d);
+          reelRetarget = (0.18 + rng.nextDouble() * 0.3) / sqrt(d);
+        case ReelStyle.lent:
+          // Lent, mais il change de direction sans arrêt.
+          reelTarget = (reelFish + (rng.nextDouble() * 2 - 1) * (0.25 + 0.15 * min(1.0, d / 2))).clamp(0.03, 0.97);
+          reelSpeed = min(4.0, 1.1 * d);
+          reelRetarget = (0.25 + rng.nextDouble() * 0.35) / sqrt(d);
         case ReelStyle.saccades:
           if (rng.nextDouble() < 0.55) {
             // Saccade : un bond rapide, annoncé par un tremblement.
             final dir = reelFish < 0.3 ? 1 : (reelFish > 0.7 ? -1 : (rng.nextBool() ? 1 : -1));
             reelPending = (reelFish + dir * (0.3 + rng.nextDouble() * 0.3)).clamp(0.03, 0.97);
-            reelTell = 0.28;
+            reelTell = max(0.16, 0.32 - 0.05 * d);
             reelRetarget = 0.9 + rng.nextDouble() * 0.5;
           } else {
             // Entre deux saccades, il dérive doucement.
@@ -1246,7 +1310,7 @@ class DiveGame extends FlameGame {
         case ReelStyle.legende:
           reelFrom = reelFish;
           reelTarget = (reelFish + (rng.nextBool() ? 1 : -1) * (0.25 + rng.nextDouble() * 0.35)).clamp(0.03, 0.97);
-          reelSpeed = 2.6 * d;
+          reelSpeed = min(9.0, 2.6 * d);
           reelFeint = rng.nextDouble() < 0.5;
           reelRetarget = (0.6 + rng.nextDouble() * 0.7) / sqrt(d);
       }
@@ -1256,7 +1320,7 @@ class DiveGame extends FlameGame {
     if (reelFeint && (reelFish - reelFrom).abs() > (reelTarget - reelFrom).abs() * 0.45) {
       reelFeint = false;
       reelTarget = (reelFish - (reelTarget - reelFrom) * 1.3).clamp(0.03, 0.97);
-      reelSpeed = 4.2 * d;
+      reelSpeed = min(12.0, 4.2 * d);
     }
 
     reelFish += (reelTarget - reelFish) * min(1.0, dt * reelSpeed);
@@ -1276,13 +1340,34 @@ class DiveGame extends FlameGame {
       return;
     }
 
+    final bar0 = reelBar;
+    final want0 = ((targetX - bar0.left) / bar0.width - stats.reelZone / 2).clamp(0.0, 1 - stats.reelZone);
+    if (reelStart > 0) {
+      // Une seconde pour se placer : le poisson attend, la jauge ne bouge pas.
+      reelStart -= dt;
+      reelZone += (want0 - reelZone) * min(1.0, dt * 18);
+      return;
+    }
+    if (_tensionTuto) {
+      // Première jauge de tension : tout s'arrête le temps de l'expliquer.
+      _tensionTutoTime += dt;
+      return;
+    }
+
     // Légendaire : à 60 %, il passe à la deuxième phase et se met à tirer.
     if (reelStyle == ReelStyle.legende && !reelPhase2 && reelProgress >= 0.6) {
       reelPhase2 = true;
       pullCooldown = 0.8;
       flash = 0.4;
       Feel.heavy();
-      _showBanner('Il tire de toutes ses forces !', 1.8);
+      if (stats.cards.tensionTutorial) {
+        stats.cards.tensionTutorial = false;
+        _tensionTuto = true;
+        _tensionTutoTime = 0;
+        tensionTutoSeen = true;
+      } else {
+        _showBanner('Il tire de toutes ses forces !', 1.8, const Color(0xFFFF8A65));
+      }
     }
     if (reelPhase2) {
       if (pulling) {
@@ -1323,8 +1408,8 @@ class DiveGame extends FlameGame {
       tension = (tension + dt * (inside ? 1.5 : -0.6)).clamp(0.0, 1.0);
     } else {
       tension = max(0.0, tension - dt * 0.25);
-      // Plus le poisson est rare, plus le combat est long et plus il pardonne peu.
-      reelProgress += dt * (inside ? 0.4 / (0.55 + 0.45 * reelDifficulty) : -0.17 * reelDifficulty);
+      // La jauge se remplit toujours au même rythme : la difficulté vient des mouvements du poisson.
+      reelProgress += dt * (inside ? (reelStyle == ReelStyle.legende ? 0.24 : 0.3) : -0.18);
     }
 
     if (reelProgress >= 1) {
@@ -1400,6 +1485,7 @@ class DiveGame extends FlameGame {
   void _showBanner(String text, [double seconds = 1.6, Color color = const Color(0xFFFFFFFF)]) {
     banner = text;
     bannerTime = seconds;
+    bannerTotal = seconds;
     bannerColor = color;
   }
 
@@ -1492,8 +1578,8 @@ class DiveGame extends FlameGame {
       for (double x = 0; x < w; x += 18) {
         canvas.drawLine(Offset(x, rec), Offset(x + 9, rec), Paint()..color = const Color(0x88FFD166)..strokeWidth = 1.5);
       }
-      _text(canvas, 'Record ${stats.cards.recordDepth.round()} m', Offset(w - 10, rec - 18), size: 11, alignRight: true,
-          color: const Color(0xCCFFD166));
+      _text(canvas, 'Record ${stats.cards.recordDepth.round()} m', Offset(w - 10, rec - 18), size: 12, alignRight: true, outline: true,
+          color: const Color(0xFFFFD166));
     }
 
     for (final c in chests) {
@@ -1573,20 +1659,7 @@ class DiveGame extends FlameGame {
       _drawHook(canvas, Offset(hookX, hookY));
     }
 
-    // Les poissons ferrés pendent à l'hameçon, bouche accrochée, et se balancent.
-    var hangY = hookY + 2;
-    for (var i = 0; i < caughtFish.length; i++) {
-      final f = caughtFish[i];
-      final len = min(f.len, 60.0);
-      canvas.save();
-      canvas.translate(hookX + (i.isOdd ? 6 : 0), hangY);
-      canvas.rotate(-pi / 2 + sin(f.wobble * 0.5) * 0.25);
-      final m = fishMouthOffset(f.s, len);
-      drawFish(canvas, f.s, Offset(-m.dx, -m.dy),
-          length: len, wobble: f.wobble, variant: f.variant, mutation: f.mutation, showMouth: false);
-      canvas.restore();
-      hangY += len * 0.85;
-    }
+    _drawCaught(canvas);
     if (bumpFlash > 0) {
       canvas.drawCircle(
         Offset(hookX, hookY),
@@ -1682,6 +1755,8 @@ class DiveGame extends FlameGame {
         if (c.taken || c.y < camY - 50 || c.y > camY + h + 50) continue;
         _drawSparkle(canvas, Offset(c.x, c.y), c.tier.color, dark * 0.8);
       }
+      // Nos prises restent éclairées par la lanterne : on voit ce qu'on remonte.
+      if (caughtFish.isNotEmpty) _drawCaught(canvas);
       canvas.restore();
     }
 
@@ -1790,6 +1865,23 @@ class DiveGame extends FlameGame {
     canvas.drawLine(p - Offset(0, r), p + Offset(0, r), star);
   }
 
+  /// Les poissons ferrés pendent à l'hameçon, bouche accrochée, et se balancent.
+  void _drawCaught(Canvas canvas) {
+    var hangY = hookY + 2;
+    for (var i = 0; i < caughtFish.length; i++) {
+      final f = caughtFish[i];
+      final len = min(f.len, 60.0);
+      canvas.save();
+      canvas.translate(hookX + (i.isOdd ? 6 : 0), hangY);
+      canvas.rotate(-pi / 2 + sin(f.wobble * 0.5) * 0.25);
+      final m = fishMouthOffset(f.s, len);
+      drawFish(canvas, f.s, Offset(-m.dx, -m.dy),
+          length: len, wobble: f.wobble, variant: f.variant, mutation: f.mutation, showMouth: false);
+      canvas.restore();
+      hangY += len * 0.85;
+    }
+  }
+
   void _drawHook(Canvas canvas, Offset p) {
     canvas.drawCircle(
       p,
@@ -1867,46 +1959,97 @@ class DiveGame extends FlameGame {
 
   void _drawHud(Canvas canvas, double w, double h) {
     final depth = (hookY / ppm).round();
-    _text(canvas, '$depth m', Offset(w - 66, 44), size: 26, bold: true, alignRight: true);
-    _text(canvas, zone.label, Offset(w - 66, 76), size: 12, alignRight: true, color: const Color(0xAAFFFFFF));
+    _text(canvas, '$depth m', Offset(w - 66, 40), size: 26, outline: true, alignRight: true);
+    _text(canvas, zone.label, Offset(w - 66, 74), size: 12, outline: true, alignRight: true, color: const Color(0xFFB2EBF2));
 
-    // Jauge d'air.
+    // Jauge d'air : pastille crème bordée, une bulle au bout.
     final ratio = (timeLeft / stats.diveTime).clamp(0.0, 1.0);
-    final bar = Rect.fromLTWH(16, 50, w * 0.5, 12);
-    canvas.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(6)), Paint()..color = const Color(0x55000000));
+    final frame = Rect.fromLTWH(14, 40, w * 0.5 + 16, 26);
+    final frr = RRect.fromRectAndRadius(frame, const Radius.circular(13));
+    canvas.drawRRect(frr.shift(const Offset(0, 3)), Paint()..color = const Color(0x44000000));
+    canvas.drawRRect(frr, Paint()..color = const Color(0xFFFFFDF7));
+    canvas.drawRRect(
+        frr.deflate(1.25),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5
+          ..color = const Color(0xFF8FDCD3));
+    final bar = Rect.fromLTWH(frame.left + 28, frame.top + 7, frame.width - 36, 12);
+    canvas.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(6)), Paint()..color = const Color(0xFFD8EEF0));
+    final low = ratio < 0.25 && sin(clock * 10) > 0;
     canvas.drawRRect(
       RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.top, bar.width * ratio, bar.height), const Radius.circular(6)),
-      Paint()..color = Color.lerp(const Color(0xFFFF6B6B), const Color(0xFF8BE9FD), ratio)!,
+      Paint()..color = low ? const Color(0xFFFF5252) : Color.lerp(const Color(0xFFFF7A59), const Color(0xFF20C3B5), ratio)!,
     );
-    _text(canvas, 'Air', Offset(16, 30), size: 12, color: const Color(0xCCFFFFFF));
+    // Bulle d'air.
+    final bc = Offset(frame.left + 15, frame.center.dy);
+    canvas.drawCircle(bc, 8, Paint()..color = const Color(0xFF8BE9FD));
+    canvas.drawCircle(bc, 8, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = const Color(0xFF0F8EA0));
+    canvas.drawCircle(bc + const Offset(-2.5, -2.5), 2.4, Paint()..color = const Color(0xFFFFFFFF));
     if (stats.cards.hooks > 1) {
-      _text(canvas, 'Crochets ${caughtFish.length}/${stats.cards.hooks}', Offset(16, 68), size: 12, color: const Color(0xCCFFFFFF));
+      _text(canvas, 'Crochets ${caughtFish.length}/${stats.cards.hooks}', Offset(18, 72), size: 13, outline: true);
     }
     _drawCombo(canvas);
+    // Une rareté annoncée arrive d'en dessous : un chevron pulsant au bas de l'écran indique où.
+    if (phase == DivePhase.descending) {
+      for (final f in fishes) {
+        if (!f.announceDone || f.y < camY + h + 10 || f.y > camY + h * 1.8) continue;
+        final col = f.s.boss ? const Color(0xFFFF8A65) : (f.variant.announced ? f.variant.color : f.s.rarity.color);
+        final x = f.x.clamp(30.0, w - 30);
+        final bob = 5 * sin(clock * 7);
+        final y = h - 40 + bob;
+        final path = Path()
+          ..moveTo(x - 14, y - 8)
+          ..lineTo(x, y + 6)
+          ..lineTo(x + 14, y - 8);
+        canvas.drawPath(path, Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 8
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = const Color(0xFF0B2B36));
+        canvas.drawPath(path, Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4.5
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = col);
+      }
+    }
     if (_swipeTuto && phase == DivePhase.descending) _drawSwipeTuto(canvas);
     for (final f in _floaters) {
       final a = (1 - f.age / 1.1).clamp(0.0, 1.0);
-      _text(canvas, f.text, Offset(f.x, f.y - camY), size: f.big ? 18 : 14, bold: true, center: true,
+      final pop = f.age < 0.15 ? 0.7 + 2 * f.age : 1.0;
+      _text(canvas, f.text, Offset(f.x, f.y - camY), size: (f.big ? 20 : 15) * pop, center: true, outline: true,
           color: f.color.withValues(alpha: a));
     }
 
-    if (bannerTime > 0 && banner != null) {
-      final a = min(1.0, bannerTime * 2);
-      _text(canvas, banner!, Offset(w / 2, phase == DivePhase.reeling ? 250 : h * 0.2), size: 22, bold: true, center: true,
-          maxWidth: w - 40, color: bannerColor.withValues(alpha: a));
-    }
+    if (bannerTime > 0 && banner != null) _drawBanner(canvas, w, phase == DivePhase.reeling ? 250 : h * 0.2);
   }
 
   void _drawReel(Canvas canvas, double w, double h) {
     final panel = Rect.fromLTWH(16, 84, w - 32, 150);
-    canvas.drawRRect(RRect.fromRectAndRadius(panel, const Radius.circular(18)), Paint()..color = const Color(0xCC08182A));
+    // Panneau crème bordé de lagon, comme l'interface.
+    final prr = RRect.fromRectAndRadius(panel, const Radius.circular(20));
+    canvas.drawRRect(prr.shift(const Offset(0, 5)), Paint()..color = const Color(0x44000000));
+    canvas.drawRRect(prr, Paint()..color = const Color(0xF2FFFDF7));
+    canvas.drawRRect(
+        prr.deflate(1.5),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..color = const Color(0xFF8FDCD3));
     final f = hooked!;
     final extra = [
       if (f.variant != Variant.normal) f.variant.label,
       if (f.mutation != Mutation.aucune) f.mutation.label,
     ].join(' · ');
-    _text(canvas, '${f.s.name} · ${f.s.rarity.label}${extra.isEmpty ? '' : ' · $extra'}', Offset(panel.center.dx, panel.top + 14),
-        size: 15, bold: true, center: true, color: f.variant != Variant.normal ? f.variant.color : f.s.rarity.color);
+    final name = stats.cards.known.contains(f.s.id) ? f.s.name : '???';
+    _text(canvas, '$name · ${f.s.rarity.label}${extra.isEmpty ? '' : ' · $extra'}', Offset(panel.center.dx, panel.top + 12),
+        size: 16, outline: true, center: true, maxWidth: panel.width - 20, color: f.variant != Variant.normal ? f.variant.color : f.s.rarity.color);
 
     final bar = reelBar;
     canvas.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(17)), Paint()..color = const Color(0xFF16324F));
@@ -1955,8 +2098,17 @@ class DiveGame extends FlameGame {
         Offset(panel.center.dx, prog.bottom + 8),
         size: 11,
         center: true,
-        color: pulling ? const Color(0xFFFF8A80) : const Color(0xAAFFFFFF));
+        bold: pulling,
+        color: pulling ? const Color(0xFFE0573A) : const Color(0xFF4A7A88),
+        shadow: false);
+    if (reelStart > 0 && !_reelTuto) {
+      // Compte à rebours d'une seconde : « Prêt ? » qui grossit.
+      final k = 1 - reelStart;
+      _text(canvas, 'Prêt ?', Offset(bar.center.dx, bar.top - 2 - 6 * k), size: 22 + 8 * k, outline: true, center: true,
+          color: const Color(0xFFFFD166));
+    }
     if (_reelTuto) _renderReelTuto(canvas, panel, bar);
+    if (_tensionTuto) _renderTensionTuto(canvas, panel, bar);
   }
 
   /// Le doigt qui montre le geste du mini-jeu, façon tutoriel de jeu de pêche.
@@ -1965,13 +2117,21 @@ class DiveGame extends FlameGame {
     final top = _tutoTop(bar) + 30;
     // Fond pour lire le texte.
     final box = Rect.fromLTWH(bar.left - 8, top - 6, bar.width + 16, 128);
-    canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(14)), Paint()..color = const Color(0xCC0B1A2A));
-    _text(canvas, 'Garde le poisson dans la zone verte', Offset(box.center.dx, top + 4), size: 16, bold: true, center: true);
+    final brr = RRect.fromRectAndRadius(box, const Radius.circular(16));
+    canvas.drawRRect(brr, Paint()..color = const Color(0xFFFFFDF7));
+    canvas.drawRRect(
+        brr.deflate(1.5),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..color = const Color(0xFF20C3B5));
+    _text(canvas, 'Garde le poisson dans la zone verte', Offset(box.center.dx, top + 4), size: 16, bold: true, center: true,
+        color: const Color(0xFF0F8EA0), shadow: false);
     _text(canvas, 'Glisse le doigt à gauche et à droite.\nLa barre jaune se remplit : le poisson est ferré !',
-        Offset(box.center.dx, top + 28), size: 13, center: true, color: const Color(0xDDFFFFFF));
+        Offset(box.center.dx, top + 28), size: 13, center: true, color: const Color(0xFF123C4C), shadow: false);
     final blink = (sin(_reelTutoTime * 5) + 1) / 2;
     _text(canvas, 'Touche l\'écran pour commencer', Offset(box.center.dx, top + 92),
-        size: 13, bold: true, center: true, color: Color.fromRGBO(255, 209, 102, 0.5 + 0.5 * blink));
+        size: 13, bold: true, center: true, color: Color.fromRGBO(224, 87, 58, 0.5 + 0.5 * blink), shadow: false);
     // Le doigt sous la barre, qui suit la zone.
     final icon = TextPainter(
       text: TextSpan(
@@ -1985,6 +2145,43 @@ class DiveGame extends FlameGame {
   }
 
   double _tutoTop(Rect bar) => bar.bottom + 14 + 10 + 22;
+
+  /// Explication de la jauge de tension, la première fois qu'un poisson de légende tire.
+  void _renderTensionTuto(Canvas canvas, Rect panel, Rect bar) {
+    final top = _tutoTop(bar) + 30;
+    final box = Rect.fromLTWH(bar.left - 8, top - 6, bar.width + 16, 150);
+    final rr = RRect.fromRectAndRadius(box, const Radius.circular(16));
+    canvas.drawRRect(rr, Paint()..color = const Color(0xFFFFFDF7));
+    canvas.drawRRect(
+        rr.deflate(1.5),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..color = const Color(0xFFE0573A));
+    // Flèche vers la jauge rouge au-dessus de la barre.
+    final t = Rect.fromLTWH(bar.left, bar.top - 16, bar.width, 6);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(t.inflate(4), const Radius.circular(6)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5
+          ..color = Color.fromRGBO(255, 209, 102, 0.6 + 0.4 * sin(clock * 6)));
+    _text(canvas, 'Jauge de tension', Offset(box.center.dx, top + 6), size: 17, bold: true, center: true,
+        color: const Color(0xFFE0573A), shadow: false);
+    _text(
+        canvas,
+        'Quand le cadre devient rouge, il tire !\nÉcarte la zone verte et laisse-le filer.\nSi tu le retiens, la jauge se remplit\net le fil casse.',
+        Offset(box.center.dx, top + 30),
+        size: 13,
+        center: true,
+        color: const Color(0xFF123C4C),
+        shadow: false);
+    if (_tensionTutoTime > 1.0) {
+      final blink = (sin(_tensionTutoTime * 5) + 1) / 2;
+      _text(canvas, 'Touche l\'écran pour continuer', Offset(box.center.dx, top + 118),
+          size: 13, bold: true, center: true, color: Color.fromRGBO(224, 87, 58, 0.5 + 0.5 * blink), shadow: false);
+    }
+  }
 
   /// Repère du poisson recherché : une flèche dorée qui rebondit.
   void _drawWantedPin(Canvas canvas, Offset at) {
@@ -2004,25 +2201,81 @@ class DiveGame extends FlameGame {
     return x - x.floorToDouble();
   }
 
+  /// Texte du jeu. [outline] : contour épais sombre, façon jeu (lisible sur tous les fonds).
   void _text(Canvas canvas, String s, Offset at,
-      {double size = 14, Color color = const Color(0xFFFFFFFF), bool bold = false, bool center = false, bool alignRight = false, double? maxWidth}) {
-    final tp = TextPainter(
-      textAlign: center ? TextAlign.center : TextAlign.left,
-      text: TextSpan(
-        text: s,
-        style: TextStyle(
-          fontSize: size,
-          color: color,
-          fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
-          shadows: const [Shadow(color: Color(0x88000000), blurRadius: 4)],
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout(maxWidth: maxWidth ?? double.infinity);
+      {double size = 14,
+      Color color = const Color(0xFFFFFFFF),
+      bool bold = false,
+      bool center = false,
+      bool alignRight = false,
+      double? maxWidth,
+      bool outline = false,
+      bool shadow = true}) {
+    TextPainter make(TextStyle st) => TextPainter(
+          textAlign: center ? TextAlign.center : TextAlign.left,
+          text: TextSpan(text: s, style: st),
+          textDirection: TextDirection.ltr,
+        )..layout(maxWidth: maxWidth ?? double.infinity);
+    final base = TextStyle(
+      fontSize: size,
+      fontWeight: bold || outline ? FontWeight.w900 : FontWeight.w400,
+      letterSpacing: outline ? 0.3 : null,
+    );
+    final tp = make(base.copyWith(
+      color: color,
+      shadows: shadow && !outline ? const [Shadow(color: Color(0x88000000), blurRadius: 4)] : null,
+    ));
     var dx = at.dx;
     if (center) dx -= tp.width / 2;
     if (alignRight) dx -= tp.width;
+    if (outline) {
+      final o = make(base.copyWith(
+        foreground: Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = max(3.0, size * 0.2)
+          ..strokeJoin = StrokeJoin.round
+          ..color = const Color(0xFF0B2B36).withValues(alpha: color.a),
+        shadows: [Shadow(color: const Color(0xFF000000).withValues(alpha: 0.35 * color.a), offset: const Offset(0, 2), blurRadius: 2)],
+      ));
+      o.paint(canvas, Offset(dx, at.dy));
+    }
     tp.paint(canvas, Offset(dx, at.dy));
+  }
+
+  /// Bandeau d'annonce : pastille crème bordée de la couleur de l'annonce, qui apparaît en rebondissant.
+  void _drawBanner(Canvas canvas, double w, double y) {
+    final a = min(1.0, bannerTime * 2.5);
+    final age = bannerTotal - bannerTime;
+    final pop = age < 0.25 ? Curves.easeOutBack.transform((age / 0.25).clamp(0.0, 1.0)) : 1.0;
+    final accent = bannerColor == const Color(0xFFFFFFFF) ? const Color(0xFF20C3B5) : bannerColor;
+    final tp = TextPainter(
+      textAlign: TextAlign.center,
+      text: TextSpan(
+          text: banner,
+          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Color(0xFF123C4C), letterSpacing: 0.2)),
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: w - 80);
+    final r = Rect.fromCenter(center: Offset(w / 2, y + tp.height / 2 + 10), width: tp.width + 44, height: tp.height + 20);
+    canvas.save();
+    canvas.translate(r.center.dx, r.center.dy);
+    canvas.scale(0.6 + 0.4 * pop);
+    canvas.translate(-r.center.dx, -r.center.dy);
+    final rr = RRect.fromRectAndRadius(r, Radius.circular(r.height / 2));
+    canvas.saveLayer(r.inflate(12), Paint()..color = Color.fromRGBO(0, 0, 0, a));
+    canvas.drawRRect(rr.shift(const Offset(0, 4)), Paint()..color = const Color(0x55000000));
+    canvas.drawRRect(rr, Paint()..color = const Color(0xFFFFFDF7));
+    // Liseré de couleur (rareté, variante…) et petit reflet.
+    canvas.drawRRect(
+        rr.deflate(1.5),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..color = accent);
+    canvas.drawCircle(Offset(r.left + 14, r.center.dy), 4, Paint()..color = accent);
+    canvas.drawCircle(Offset(r.right - 14, r.center.dy), 4, Paint()..color = accent);
+    tp.paint(canvas, Offset(r.center.dx - tp.width / 2, r.top + 10));
+    canvas.restore();
+    canvas.restore();
   }
 }
 

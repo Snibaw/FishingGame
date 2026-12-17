@@ -168,6 +168,9 @@ class Player extends ChangeNotifier {
   /// Une ascension faite, et la carte améliorée offerte pas encore choisie.
   bool ascensionPickPending = false;
 
+  /// La jauge de tension (combat de légende) a déjà été expliquée.
+  bool tensionTutoSeen = false;
+
   /// Doublons et perles pour passer du niveau N au niveau N+1 (index N-1).
   static const upgradeCopies = [2, 3, 5, 8];
   static const upgradePearls = [1, 2, 4, 7];
@@ -531,18 +534,27 @@ class Player extends ChangeNotifier {
   }
 
   /// Fait avancer les défis et le record de profondeur après une plongée.
-  void recordDiveResults(
+  /// Enregistre la plongée. Renvoie les records battus (icône, intitulé, nouvelle valeur), hors premières plongées.
+  List<(String, String, String)> recordDiveResults(
       {required List<Catch> catches, required double maxDepth, required int chests, required int dodges, int bestCombo = 0}) {
+    final broken = <(String, String, String)>[];
+    if (bestDepth > 0 && maxDepth > bestDepth + 0.5) broken.add(('rank_depth', 'Plongée la plus profonde', '${maxDepth.round()} m'));
     bestDepth = max(bestDepth, maxDepth);
     final diveGold = catches.fold<int>(0, (a, c) => a + c.value);
     totalGoldEarned += diveGold;
+    if (bestDiveGold > 0 && diveGold > bestDiveGold) broken.add(('rank_dive', 'Meilleure plongée', '$diveGold or'));
     bestDiveGold = max(bestDiveGold, diveGold);
+    if (this.bestCombo > 0 && bestCombo > this.bestCombo) broken.add(('rank_combo', 'Meilleur combo', '×$bestCombo'));
     this.bestCombo = max(this.bestCombo, bestCombo);
+    final biggestBefore = biggestFishCm;
     for (final c in catches) {
       if (c.sizeCm > biggestFishCm) {
         biggestFishCm = c.sizeCm;
         biggestFishId = c.species.id;
       }
+    }
+    if (biggestBefore > 0 && biggestFishCm > biggestBefore) {
+      broken.add(('rank_size', 'Plus gros poisson', '${biggestFishCm.round()} cm'));
     }
     if (unlocked(Feature.defis)) {
       todayChallenges();
@@ -561,6 +573,7 @@ class Player extends ChangeNotifier {
       }
     }
     _changed();
+    return broken;
   }
 
   // --- Échoppe (écailles) ---
@@ -706,6 +719,7 @@ class Player extends ChangeNotifier {
         'pearls': pearls,
         'ascensions': ascensions,
         'ascPick': ascensionPickPending,
+        'tensionTuto': tensionTutoSeen,
         'leviathan': _leviathanDay,
         'defis': {
           'd': _challengeDay,
@@ -760,6 +774,7 @@ class Player extends ChangeNotifier {
     pearls = j['pearls'] as int? ?? 0;
     ascensions = j['ascensions'] as int? ?? 0;
     ascensionPickPending = j['ascPick'] as bool? ?? false;
+    tensionTutoSeen = j['tensionTuto'] as bool? ?? false;
     // « Hameçon total » est devenu un pouvoir : ceux qui l'avaient reçoivent « Gros hameçon ».
     if (cards.remove('hamecon_total')) {
       cards.add('gros_hamecon');

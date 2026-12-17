@@ -336,4 +336,10 @@ class CardEffects {
   /// Le Léviathan ne se montre qu'une fois par jour ; record de profondeur affiché pendant la plongée.
   bool leviathan = true, bosses = true;
   double recordDepth = 0;
+
+  /// Espèces déjà vues au bestiaire (les autres s'affichent « ??? ») et boss déjà vaincus (ils ne reviennent plus).
+  Set<String> known = const {}, bossesBeaten = const {};
+
+  /// Expliquer la jauge de tension la première fois qu'elle apparaît.
+  bool tensionTutorial = false;
 }

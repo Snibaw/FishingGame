@@ -111,17 +111,30 @@ class _CatchRevealState extends State<_CatchReveal> with TickerProviderStateMixi
   late final AnimationController _in = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..forward();
   late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(seconds: 20))..repeat();
 
+  /// Nouvelle espèce : d'abord une silhouette noire, puis elle se révèle en couleur.
+  late final AnimationController _reveal =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1300), value: widget.c.isNew ? 0 : 1);
+
   @override
   void initState() {
     super.initState();
     Feel.medium();
     Feel.play(Sfx.pieces);
+    if (widget.c.isNew) {
+      Future.delayed(const Duration(milliseconds: 750), () {
+        if (!mounted) return;
+        _reveal.forward();
+        Feel.heavy();
+        Feel.play(Sfx.rarete);
+      });
+    }
   }
 
   @override
   void dispose() {
     _in.dispose();
     _spin.dispose();
+    _reveal.dispose();
     super.dispose();
   }
 
@@ -135,7 +148,7 @@ class _CatchRevealState extends State<_CatchReveal> with TickerProviderStateMixi
       child: Material(
         color: const Color(0xDD03111F),
         child: AnimatedBuilder(
-          animation: Listenable.merge([_in, _spin]),
+          animation: Listenable.merge([_in, _spin, _reveal]),
           builder: (context, _) {
             final t = _in.value;
             final pop = Curves.elasticOut.transform((t / 0.6).clamp(0.0, 1.0));
@@ -167,7 +180,20 @@ class _CatchRevealState extends State<_CatchReveal> with TickerProviderStateMixi
                     angle: (1 - pop) * 0.6,
                     child: Transform.scale(
                       scale: 0.3 + 0.7 * pop,
-                      child: FishIcon(species: c.species, size: fishW, variant: c.variant, mutation: c.mutation),
+                      child: Stack(
+                        children: [
+                          // La couleur apparaît sous la silhouette, avec un éclat blanc au moment de la révélation.
+                          Opacity(
+                            opacity: Curves.easeIn.transform(_reveal.value),
+                            child: FishIcon(species: c.species, size: fishW, variant: c.variant, mutation: c.mutation),
+                          ),
+                          if (_reveal.value < 1)
+                            Opacity(
+                              opacity: 1 - Curves.easeOut.transform(_reveal.value),
+                              child: FishIcon(species: c.species, size: fishW, silhouette: true),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -805,6 +831,103 @@ class CardFace extends StatelessWidget {
           ),
           Text(c.family.label, style: TextStyle(color: Colors.white38, fontSize: 9 * k)),
         ],
+      ),
+    );
+  }
+}
+
+/// « Nouveau record ! » : panneau qui rebondit, avec chaque record battu (icône, intitulé, valeur).
+Future<void> showNewRecords(BuildContext context, List<(String, String, String)> records) =>
+    _overlay(context, _NewRecords(records));
+
+class _NewRecords extends StatefulWidget {
+  const _NewRecords(this.records);
+  final List<(String, String, String)> records;
+
+  @override
+  State<_NewRecords> createState() => _NewRecordsState();
+}
+
+class _NewRecordsState extends State<_NewRecords> with TickerProviderStateMixin {
+  late final AnimationController _in = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..forward();
+  late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(seconds: 20))..repeat();
+
+  @override
+  void initState() {
+    super.initState();
+    Feel.heavy();
+    Feel.play(Sfx.rarete);
+  }
+
+  @override
+  void dispose() {
+    _in.dispose();
+    _spin.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => Navigator.pop(context),
+      child: Material(
+        color: const Color(0xB303111F),
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_in, _spin]),
+          builder: (context, _) {
+            final t = _in.value;
+            final pop = Curves.elasticOut.transform((t / 0.8).clamp(0.0, 1.0));
+            return Stack(
+              children: [
+                Positioned.fill(child: CustomPaint(painter: SunburstPainter(_spin.value * 2 * pi * 8, Sea.rare))),
+                Center(
+                  child: Transform.scale(
+                    scale: 0.4 + 0.6 * pop,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 28),
+                      child: WoodPanel(
+                        padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const GameIcon('trophy', size: 64),
+                            const SizedBox(height: 6),
+                            Text(widget.records.length > 1 ? 'Nouveaux records !' : 'Nouveau record !',
+                                style: Sea.titleStyle.copyWith(color: Sea.coralShadow)),
+                            const SizedBox(height: 12),
+                            for (var i = 0; i < widget.records.length; i++)
+                              Opacity(
+                                opacity: ((t - 0.3 - 0.12 * i) / 0.3).clamp(0.0, 1.0),
+                                child: Container(
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  decoration: Sea.row(i, rare: true),
+                                  child: Row(
+                                    children: [
+                                      GameIcon(widget.records[i].$1, size: 34),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(widget.records[i].$2,
+                                            style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w700, fontSize: 15)),
+                                      ),
+                                      Text(widget.records[i].$3,
+                                          style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 18)),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            const SizedBox(height: 4),
+                            const Text('Touche pour continuer', style: TextStyle(color: Sea.inkFaint, fontSize: 12)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

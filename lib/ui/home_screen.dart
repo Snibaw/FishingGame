@@ -55,6 +55,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       PageRouteBuilder(
         pageBuilder: (_, _, _) => DiveScreen(
           stats: diveStats,
+          intro: _SeaPainter.ambientAt(_clock.elapsedMilliseconds / 1000 * 2 * pi / 6, MediaQuery.sizeOf(context)),
           tutorial: player.dives < 2,
           reelTutorial: player.bestiary.isEmpty,
         ),
@@ -70,6 +71,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       setState(() => _lastMessage = 'Plongée abandonnée.');
       return;
     }
+    if (outcome.tensionTaught) player.tensionTutoSeen = true;
     final daily = Player.dailySpecies(DateTime.now());
     final stats = diveStats;
     final before = player.level;
@@ -95,7 +97,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       for (final c in results)
         if (c.species.boss && player.beatBoss(c.species.id)) c.species.name,
     ];
-    player.recordDiveResults(
+    final records = player.recordDiveResults(
         catches: results, maxDepth: outcome.maxDepth, chests: outcome.chests.length, dodges: outcome.perfectDodges, bestCombo: outcome.bestCombo);
     setState(() {
       if (results.isEmpty) {
@@ -116,6 +118,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       await showCatchReveal(context, c);
     }
     if (rewards.isNotEmpty && mounted) await showChestDialog(context, rewards);
+    if (records.isNotEmpty && mounted) await showNewRecords(context, records);
     if (player.level > before && mounted) await showLevelUp(context, player, before, player.level);
     // La première carte attend le tutoriel au doigt sur le bouton.
     if (!player.isNew(Feature.cartes)) await _pickPendingCards();
@@ -131,6 +134,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     // Les boss de zone arrivent une fois les bases acquises.
     fx.bosses = player.level >= 5;
     fx.recordDepth = player.bestDepth;
+    fx.known = player.bestiary.keys.toSet();
+    fx.bossesBeaten = player.bossesBeaten.toSet();
+    fx.tensionTutorial = !player.tensionTutoSeen;
     fx.wanted = player.wanted;
     fx.power = player.equippedPower;
     if (fx.power != null) fx.powerLevel = player.cardLevel(fx.power!);
@@ -871,6 +877,25 @@ class _SeaPainter extends CustomPainter {
       allSpecies.firstWhere((s) => s.id == id),
   ];
 
+  /// Position des poissons de l'accueil à l'instant [t] : la plongée reprend exactement les mêmes.
+  static List<IntroFish> ambientAt(double t, Size size) {
+    final w = size.width, h = size.height;
+    final horizon = h * 0.36;
+    return [
+      for (var i = 0; i < _ambient.length; i++)
+        () {
+          final s = _ambient[i];
+          final dir = i.isEven ? 1.0 : -1.0;
+          final speed = 0.03 + (i % 3) * 0.015;
+          var p = (t / (2 * pi) * speed * 6 + i * 0.37) % 1.4 - 0.2;
+          if (dir < 0) p = 1 - p;
+          final y = horizon + (h - horizon) * (0.12 + (i * 0.113) % 0.6);
+          // Vitesse à l'écran (px/s) : t avance de 2π/6 par seconde.
+          return IntroFish(s, p * w, y, dir, s.length * 0.4, speed * w);
+        }(),
+    ];
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
@@ -894,14 +919,8 @@ class _SeaPainter extends CustomPainter {
     drawLightRays(canvas, sea, t, 1);
 
     // Quelques poissons qui passent, à des profondeurs différentes.
-    for (var i = 0; i < _ambient.length; i++) {
-      final s = _ambient[i];
-      final dir = i.isEven ? 1.0 : -1.0;
-      final speed = 0.03 + (i % 3) * 0.015;
-      var p = (t / (2 * pi) * speed * 6 + i * 0.37) % 1.4 - 0.2;
-      if (dir < 0) p = 1 - p;
-      final y = horizon + (h - horizon) * (0.12 + (i * 0.113) % 0.6);
-      drawFish(canvas, s, Offset(p * w, y), length: s.length * 0.4, dir: dir, wobble: t * 6 + i);
+    for (final f in ambientAt(t, size)) {
+      drawFish(canvas, f.s, Offset(f.x, f.y), length: f.len, dir: f.dir, wobble: t * 6 + f.y);
     }
 
     drawSeabed(canvas, Rect.fromLTWH(0, h - 220, w, 220), t);
