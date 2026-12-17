@@ -358,6 +358,9 @@ class Player extends ChangeNotifier {
 
   static int discoveryReward(Species s) => 20 + s.value * 5;
 
+  /// Score du classement « Espèces et variantes ».
+  int get speciesAndVariants => bestiary.length + bestiary.values.fold<int>(0, (a, e) => a + e.variants.length);
+
   int get unclaimedSpecies => bestiary.values.where((e) => !e.claimed).length;
 
   /// Ramasse la récompense d'une nouvelle espèce. Renvoie l'or gagné (0 si déjà ramassée).

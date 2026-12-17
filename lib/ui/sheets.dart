@@ -1905,7 +1905,8 @@ class _LeaderboardState extends State<_Leaderboard> {
       _Board('rank_gold', 'Or total', p.totalGoldEarned.toDouble(), _short(p.totalGoldEarned), 'or'),
       _Board('rank_depth', 'Profondeur', p.bestDepth, '${p.bestDepth.round()}', 'm'),
       _Board('rank_dive', 'Meilleure plongée', p.bestDiveGold.toDouble(), _short(p.bestDiveGold), 'or'),
-      _Board('rank_species', 'Espèces', p.bestiary.length.toDouble(), '${p.bestiary.length}', 'espèces'),
+      // Espèces et variantes : chaque espèce découverte, plus chaque variante trouvée.
+      _Board('rank_species', 'Espèces et variantes', p.speciesAndVariants.toDouble(), '${p.speciesAndVariants}', 'trouvailles'),
       _Board('rank_size', 'Plus gros poisson', p.biggestFishCm, '${p.biggestFishCm.round()}', 'cm'),
       _Board('rank_combo', 'Combo', p.bestCombo.toDouble(), '${p.bestCombo}', 'esquives'),
       _Board('ascension', 'Ascensions', p.ascensions.toDouble(), '${p.ascensions}', p.ascensions > 1 ? 'ascensions' : 'ascension'),
