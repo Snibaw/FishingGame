@@ -12,7 +12,7 @@ import '../data/variants.dart';
 import '../data/zones.dart';
 import '../game/fish_painter.dart';
 import '../state/player.dart';
-import 'fx.dart' show CardFace, LivelyCard, SizeCompare;
+import 'fx.dart' show CardFace, LivelyCard, SizeCompare, showCardUpgradeFx;
 import 'theme.dart';
 
 /// Un poisson dessiné, pour les menus.
@@ -278,6 +278,10 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
   void _tap() {
     final g = widget.player.claimSpecies(widget.species.id);
     if (g == 0) return;
+    // Les pièces volent de la case vers le compteur d'or.
+    Wallet.hold({'coin': g});
+    final rb = context.findRenderObject() as RenderBox?;
+    if (rb != null) Wallet.fly(context, rb.localToGlobal(rb.size.center(Offset.zero)), {'coin': g});
     Feel.medium();
     Feel.play(Sfx.pieces);
     setState(() => _gained = g);
@@ -342,6 +346,9 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
                                   color: e.variants.contains(v.name) ? v.color : Sea.inkFaint,
                                 ),
                               ),
+                            const SizedBox(width: 3),
+                            Text('${e.variants.length}/${Variant.values.length - 1}',
+                                style: const TextStyle(color: Sea.inkSoft, fontSize: 11, fontWeight: FontWeight.w800)),
                           ],
                         ),
                     ],
@@ -545,6 +552,9 @@ Future<void> showDiveLoot(BuildContext context,
   final gold = catches.fold<int>(0, (a, c) => a + c.value) + chests.fold<int>(0, (a, r) => a + r.gold);
   final scales = catches.fold<int>(0, (a, c) => a + c.scales) + chests.fold<int>(0, (a, r) => a + r.scales);
   final xp = catches.fold<int>(0, (a, c) => a + c.xp);
+  // Les compteurs attendent « Récupérer » : les pièces y voleront à ce moment-là.
+  final gains = {'coin': gold, 'scale': scales, 'xp': xp};
+  Wallet.hold(gains);
   int count(ChestTier t) => chests.where((r) => r.tier == t).length;
   final tiles = <(String, String, int)>[
     if (catches.isNotEmpty) ('fish', catches.length > 1 ? 'Poissons' : 'Poisson', catches.length),
@@ -621,7 +631,19 @@ Future<void> showDiveLoot(BuildContext context,
               ]),
             ),
             const SizedBox(height: 16),
-            RopeButton(label: 'Récupérer', width: 210, height: 58, onTap: () => Navigator.pop(ctx)),
+            Builder(
+              builder: (bctx) => RopeButton(
+                  label: 'Récupérer',
+                  width: 210,
+                  height: 58,
+                  onTap: () {
+                    final rb = bctx.findRenderObject() as RenderBox?;
+                    final from = rb == null ? Offset.zero : rb.localToGlobal(rb.size.center(Offset.zero));
+                    Feel.play(Sfx.pieces);
+                    Wallet.fly(ctx, from, gains);
+                    Navigator.pop(ctx);
+                  }),
+            ),
           ],
         ),
       ),
@@ -784,37 +806,55 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
                   child: Text('Prochaine carte au niveau $next', style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
                 ),
               ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
-              sliver: SliverGrid(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2, mainAxisSpacing: 20, crossAxisSpacing: 18, childAspectRatio: 1 / 1.5),
-                delegate: SliverChildBuilderDelegate(
-                  childCount: sorted.length,
-                  (ctx, i) {
-                    final c = sorted[i];
-                    return LayoutBuilder(builder: (ctx, box) {
-                      if (!player.cards.contains(c.id)) return _UnknownCard(width: box.maxWidth);
-                      final cost = player.cardUpgradeCost(c.id);
-                      return GestureDetector(
-                        onTap: () => _showCardDetail(ctx, player, c),
-                        child: LivelyCard(
-                          rarity: c.rarity,
-                          seed: i,
-                          child: CardFace(
-                            card: c,
-                            width: box.maxWidth,
-                            level: player.cardLevel(c.id),
-                            equipped: player.equippedPower == c.id,
-                            copies: c.maxLevel > 1 ? (player.copiesOf(c.id), cost?.$1) : null,
-                          ),
-                        ),
-                      );
-                    });
-                  },
+            // Les pouvoirs (à équiper) d'abord, pour changer de pouvoir facilement, puis les cartes passives.
+            for (final (title, list) in [
+              ('Pouvoirs à équiper', sorted.where((c) => c.isPower).toList()),
+              ('Cartes passives', sorted.where((c) => !c.isPower).toList()),
+            ]) ...[
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Row(children: [
+                    Text(title, style: const TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w900, fontSize: 18)),
+                    const SizedBox(width: 8),
+                    Text('${list.where((c) => player.cards.contains(c.id)).length}/${list.length}',
+                        style: const TextStyle(color: Sea.inkSoft, fontSize: 14)),
+                  ]),
                 ),
               ),
-            ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+                sliver: SliverGrid(
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2, mainAxisSpacing: 20, crossAxisSpacing: 18, childAspectRatio: 1 / 1.5),
+                  delegate: SliverChildBuilderDelegate(
+                    childCount: list.length,
+                    (ctx, i) {
+                      final c = list[i];
+                      return LayoutBuilder(builder: (ctx, box) {
+                        if (!player.cards.contains(c.id)) return _UnknownCard(width: box.maxWidth);
+                        final cost = player.cardUpgradeCost(c.id);
+                        return GestureDetector(
+                          onTap: () => _showCardDetail(ctx, player, c),
+                          child: LivelyCard(
+                            rarity: c.rarity,
+                            seed: i + (c.isPower ? 0 : 50),
+                            child: CardFace(
+                              card: c,
+                              width: box.maxWidth,
+                              level: player.cardLevel(c.id),
+                              equipped: player.equippedPower == c.id,
+                              copies: c.maxLevel > 1 ? (player.copiesOf(c.id), cost?.$1) : null,
+                            ),
+                          ),
+                        );
+                      });
+                    },
+                  ),
+                ),
+              ),
+            ],
+            const SliverToBoxAdapter(child: SizedBox(height: 16)),
           ],
         ),
       ),
@@ -900,9 +940,10 @@ Future<void> _showCardDetail(BuildContext context, Player player, CardDef c) {
                           ]),
                           onTap: player.canUpgradeCard(c.id)
                               ? () {
-                                  Feel.medium();
-                                  Feel.play(Sfx.niveau);
+                                  final before = player.cardLevel(c.id);
                                   player.upgradeCard(c.id);
+                                  // Même mise en scène que le tirage : la carte se retourne et brille.
+                                  showCardUpgradeFx(ctx, c, before, player.cardLevel(c.id));
                                 }
                               : null,
                         ),
@@ -943,19 +984,30 @@ Future<void> _showCardDetail(BuildContext context, Player player, CardDef c) {
 }
 
 /// L'ascension : ce qu'on gagne, ce qu'on garde, ce qu'on perd.
-Future<void> showAscensionSheet(BuildContext context, Player player) {
-  return showWoodSheet(
+/// Renvoie true si le joueur a fait l'ascension.
+Future<bool> showAscensionSheet(BuildContext context, Player player) async {
+  final done = await showWoodSheet<bool>(
     context: context,
     backgroundColor: _sheetColor,
     builder: (ctx) {
       final gain = player.pearlsForAscension;
-      Widget line(IconData icon, String text, Color color) => Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
+      final now = player.ascensionGoldMult, next = now + 0.25;
+      String x(double m) => '×${m.toStringAsFixed(2).replaceAll('.', ',')}';
+      // Lignes courtes, une icône chacune.
+      Widget line(String icon, String text, {Color color = Sea.ink}) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
             child: Row(children: [
-              Icon(icon, color: color, size: 20),
+              GameIcon(icon, size: 26),
               const SizedBox(width: 10),
-              Expanded(child: Text(text, style: const TextStyle(color: Sea.ink, fontSize: 15))),
+              Expanded(child: Text(text, style: TextStyle(color: color, fontSize: 15, fontWeight: FontWeight.w700))),
             ]),
+          );
+      Widget title(String text, Color color) => Padding(
+            padding: const EdgeInsets.only(top: 10, bottom: 2),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(text, style: TextStyle(color: color, fontSize: 16, fontWeight: FontWeight.w900)),
+            ),
           );
       return SafeArea(
         child: Padding(
@@ -964,38 +1016,46 @@ Future<void> showAscensionSheet(BuildContext context, Player player) {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text('Ascension', style: Sea.titleStyle),
-              Text('Ascensions faites : ${player.ascensions}, or ×${player.ascensionGoldMult.toStringAsFixed(2).replaceAll('.', ',')}',
-                  style: const TextStyle(color: Sea.inkSoft)),
-              const SizedBox(height: 12),
-              line(Icons.add_circle_rounded, '+$gain perles (plus tu montes haut, plus tu en gagnes)', const Color(0xFF8E5BB5)),
-              line(Icons.add_circle_rounded, 'Une de tes cartes améliorée, à choisir parmi 3', const Color(0xFF8E5BB5)),
-              line(Icons.add_circle_rounded,
-                  'Or des poissons ×${(player.ascensionGoldMult + 0.25).toStringAsFixed(2).replaceAll('.', ',')} pour toujours', const Color(0xFF8E5BB5)),
-              line(Icons.check_circle_rounded, 'Tu gardes : cartes, doublons, bestiaire, écailles, records', const Color(0xFF11998D)),
-              line(Icons.remove_circle_rounded, 'Tu repars au niveau 1, sans or et avec une canne neuve', const Color(0xFFE0573A)),
-              line(Icons.style_rounded, 'Les paliers de cartes se regagnent : encore des tirages, donc des doublons', const Color(0xFFE0573A)),
-              const SizedBox(height: 16),
+              Text('Ascensions faites : ${player.ascensions}', style: const TextStyle(color: Sea.inkSoft)),
+              title('Tu gagnes', const Color(0xFF8E5BB5)),
+              line('pearl', '+$gain perles'),
+              line('card', 'Une carte améliorée, au choix parmi 3'),
+              line('coin', 'Toutes les monnaies : ${x(now)} devient ${x(next)}'),
+              line('trophy', 'Les boss reviennent'),
+              title('Tu gardes', const Color(0xFF11998D)),
+              line('card', 'Cartes, doublons et perles'),
+              line('book', 'Bestiaire, écailles et records'),
+              title('Tu repars', const Color(0xFFE0573A)),
+              line('xp', 'Au niveau 1'),
+              line('rod', 'Sans or, avec une canne neuve'),
+              const SizedBox(height: 18),
               RopeButton(
                 label: 'Faire l\'ascension',
+                width: 260,
                 height: 58,
                 fontSize: 20,
                 onTap: () async {
                   final ok = await showDialog<bool>(
                     context: ctx,
-                    builder: (d) => AlertDialog(
-                      title: const Text('Repartir au niveau 1 ?'),
-                      content: Text('Tu gagnes $gain perles. Ton or et ta canne repartent de zéro.'),
-                      actions: [
-                        TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Pas encore')),
-                        FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Ascension !')),
-                      ],
+                    builder: (d) => Dialog(
+                      backgroundColor: Colors.transparent,
+                      child: WoodPanel(
+                        padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          const Text('Repartir au niveau 1 ?', style: TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 8),
+                          Text('Tu gagnes $gain perles. Ton or et ta canne repartent de zéro.',
+                              textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontSize: 15)),
+                          const SizedBox(height: 16),
+                          RopeButton(label: 'Ascension !', width: 220, height: 52, fontSize: 18, onTap: () => Navigator.pop(d, true)),
+                          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Pas encore', style: TextStyle(color: Sea.inkSoft))),
+                        ]),
+                      ),
                     ),
                   );
                   if (ok == true && ctx.mounted) {
-                    Feel.heavy();
-                    Feel.play(Sfx.niveau);
                     player.ascend();
-                    Navigator.pop(ctx);
+                    Navigator.pop(ctx, true);
                   }
                 },
               ),
@@ -1005,6 +1065,7 @@ Future<void> showAscensionSheet(BuildContext context, Player player) {
       );
     },
   );
+  return done == true;
 }
 
 /// Après l'ascension : une carte améliorée d'un niveau, à choisir parmi 3.
@@ -1195,7 +1256,7 @@ Future<void> showShopSheet(BuildContext context, Player player) {
               ),
             if (player.unlocked(Feature.cartes)) ...[
               const SizedBox(height: 14),
-              const _ShopSection(icon: 'card', title: 'Cartes', subtitle: 'Un tirage de plus, tout de suite'),
+              const _ShopSection(icon: 'card', title: 'Cartes', subtitle: 'Un tirage de plus, tout de suite. Plus le paquet est rare, meilleure est la carte garantie'),
             ],
             if (player.unlocked(Feature.cartes) && !player.canDrawMoreCards)
               const Padding(
@@ -1203,18 +1264,19 @@ Future<void> showShopSheet(BuildContext context, Player player) {
                 child: Text('Tu as déjà toutes les cartes.', textAlign: TextAlign.center, style: TextStyle(color: Sea.inkSoft)),
               ),
             if (player.unlocked(Feature.cartes) && player.canDrawMoreCards)
-              _ShopTile(
-                icon: 'card',
-                title: 'Paquet de cartes',
-                text: 'Un tirage de carte de plus, tout de suite. Le prix monte à chaque paquet.',
-                price: player.cardPackPrice,
-                enabled: player.scales >= player.cardPackPrice,
-                onBuy: () {
-                  Feel.play(Sfx.coffre);
-                  player.buyCardPack();
-                  Navigator.pop(ctx);
-                },
-              ),
+              for (final p in CardPack.values)
+                _ShopTile(
+                  icon: 'card',
+                  title: p.label,
+                  text: '${p.description} Le prix monte à chaque achat.',
+                  price: player.packPrice(p),
+                  enabled: player.scales >= player.packPrice(p),
+                  onBuy: () {
+                    Feel.play(Sfx.coffre);
+                    player.buyCardPack(p);
+                    Navigator.pop(ctx);
+                  },
+                ),
           ],
         ),
       ),
@@ -1366,6 +1428,7 @@ class _LeaderboardState extends State<_Leaderboard> {
       _Board('rank_species', 'Espèces', p.bestiary.length.toDouble(), '${p.bestiary.length}', 'espèces'),
       _Board('rank_size', 'Plus gros poisson', p.biggestFishCm, '${p.biggestFishCm.round()}', 'cm'),
       _Board('rank_combo', 'Combo', p.bestCombo.toDouble(), '${p.bestCombo}', 'esquives'),
+      _Board('ascension', 'Ascensions', p.ascensions.toDouble(), '${p.ascensions}', p.ascensions > 1 ? 'ascensions' : 'ascension'),
     ];
   }
 
@@ -1408,7 +1471,7 @@ class _LeaderboardState extends State<_Leaderboard> {
               const SizedBox(height: 10),
               // Catégories.
               SizedBox(
-                height: 86,
+                height: 98,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -1433,10 +1496,13 @@ class _LeaderboardState extends State<_Leaderboard> {
                         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                           GameIcon(_boards[i].icon, size: 38),
                           const SizedBox(height: 2),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
+                          // Les noms longs passent à la ligne au lieu d'être coupés.
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
                             child: Text(_boards[i].title,
-                                style: TextStyle(color: sel ? Sea.ink : Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                style: TextStyle(color: sel ? Sea.ink : Colors.white, fontSize: 11, fontWeight: FontWeight.w800, height: 1.1)),
                           ),
                         ]),
                       ),
@@ -1701,4 +1767,41 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false}) asyn
     ),
   );
   return quit == true;
+}
+
+/// Ascension pas encore débloquée : ce qui attend au niveau 25.
+Future<void> showAscensionTeaser(BuildContext context, Player player) {
+  return showWoodSheet(
+    context: context,
+    backgroundColor: _sheetColor,
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const GameIcon('ascension', size: 70),
+          const Text('Ascension', style: Sea.titleStyle),
+          Text('Se débloque au niveau ${Player.ascensionLevel}',
+              style: const TextStyle(color: Color(0xFF8E5BB5), fontSize: 16, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 12),
+          const Text(
+              'Repars de zéro pour devenir plus fort : des perles pour améliorer tes cartes, une carte améliorée au choix, '
+              'et +25 % sur toutes tes monnaies, pour toujours.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Sea.ink, fontSize: 15)),
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: (player.level / Player.ascensionLevel).clamp(0.0, 1.0),
+              minHeight: 12,
+              color: const Color(0xFF8E5BB5),
+              backgroundColor: Sea.barBack,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text('Niveau ${player.level} / ${Player.ascensionLevel}', style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
+        ]),
+      ),
+    ),
+  );
 }

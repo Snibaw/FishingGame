@@ -1195,3 +1195,235 @@ class _LivelyCardState extends State<LivelyCard> with SingleTickerProviderStateM
     );
   }
 }
+
+/// Ascension : l'écran blanchit, un rayon de lumière monte, l'icône s'élève, puis le nouveau
+/// compteur et les bonus apparaissent.
+Future<void> showAscensionFx(BuildContext context, int ascensions, double mult) =>
+    _overlay(context, _AscensionFx(ascensions, mult));
+
+class _AscensionFx extends StatefulWidget {
+  const _AscensionFx(this.count, this.mult);
+  final int count;
+  final double mult;
+
+  @override
+  State<_AscensionFx> createState() => _AscensionFxState();
+}
+
+class _AscensionFxState extends State<_AscensionFx> with TickerProviderStateMixin {
+  late final AnimationController _in = AnimationController(vsync: this, duration: const Duration(milliseconds: 3200))..forward();
+  late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(seconds: 20))..repeat();
+
+  @override
+  void initState() {
+    super.initState();
+    Feel.heavy();
+    Feel.play(Sfx.legendaire);
+  }
+
+  @override
+  void dispose() {
+    _in.dispose();
+    _spin.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const violet = Color(0xFFB388FF);
+    const gold = Color(0xFFFFD166);
+    return GestureDetector(
+      onTap: () {
+        if (_in.value > 0.75) Navigator.pop(context);
+      },
+      child: Material(
+        color: const Color(0xEE0B0620),
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_in, _spin]),
+          builder: (context, _) {
+            final t = _in.value;
+            final size = MediaQuery.sizeOf(context);
+            // 0–0,15 : éclair blanc. 0,1–0,55 : rayon qui monte et icône qui s'élève. Ensuite : textes.
+            final flash = t < 0.15 ? 1 - t / 0.15 : 0.0;
+            final beam = Curves.easeOut.transform(((t - 0.08) / 0.35).clamp(0.0, 1.0));
+            final rise = Curves.easeOutBack.transform(((t - 0.15) / 0.4).clamp(0.0, 1.0));
+            final texts = ((t - 0.55) / 0.2).clamp(0.0, 1.0);
+            final bonus = ((t - 0.7) / 0.2).clamp(0.0, 1.0);
+            return Stack(
+              children: [
+                Positioned.fill(child: CustomPaint(painter: SunburstPainter(_spin.value * 2 * pi * 4, violet.withValues(alpha: 0.6 * rise), rays: 16))),
+                // Rayon de lumière vertical.
+                Positioned(
+                  left: size.width / 2 - 60,
+                  width: 120,
+                  bottom: 0,
+                  height: size.height * beam,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.bottomCenter,
+                        end: Alignment.topCenter,
+                        colors: [violet.withValues(alpha: 0.0), Colors.white.withValues(alpha: 0.55), violet.withValues(alpha: 0.0)],
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned.fill(child: CustomPaint(painter: BurstPainter(((t - 0.45) * 1.6).clamp(0.0, 1.0), const [gold, Colors.white, violet], count: 70, seed: 7))),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: size.height * (0.75 - 0.45 * rise),
+                  child: Column(children: [
+                    Transform.scale(scale: 0.6 + 0.6 * rise, child: const GameIcon('ascension', size: 110)),
+                    const SizedBox(height: 12),
+                    Opacity(
+                      opacity: texts,
+                      child: Column(children: [
+                        const Text('ASCENSION', style: TextStyle(color: Colors.white70, fontSize: 20, letterSpacing: 6, fontWeight: FontWeight.w800)),
+                        Text('${widget.count}', style: const TextStyle(color: gold, fontSize: 78, fontWeight: FontWeight.w900, height: 1)),
+                      ]),
+                    ),
+                    const SizedBox(height: 18),
+                    Opacity(
+                      opacity: bonus,
+                      child: Transform.translate(
+                        offset: Offset(0, 20 * (1 - bonus)),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: Sea.cream,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: violet, width: 3),
+                          ),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            Text('Toutes tes monnaies ×${widget.mult.toStringAsFixed(2).replaceAll('.', ',')}',
+                                style: const TextStyle(color: Sea.ink, fontSize: 17, fontWeight: FontWeight.w900)),
+                            const SizedBox(height: 6),
+                            const Row(mainAxisSize: MainAxisSize.min, children: [
+                              GameIcon('coin', size: 26),
+                              SizedBox(width: 6),
+                              GameIcon('xp', size: 26),
+                              SizedBox(width: 6),
+                              GameIcon('scale', size: 26),
+                              SizedBox(width: 6),
+                              GameIcon('pearl', size: 26),
+                            ]),
+                          ]),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    if (t > 0.85)
+                      const Text('Touche pour continuer',
+                          style: TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.w700)),
+                  ]),
+                ),
+                if (flash > 0) Positioned.fill(child: ColoredBox(color: Colors.white.withValues(alpha: flash))),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Amélioration d'une carte : elle arrive, se retourne en brillant, puis montre son nouveau niveau.
+Future<void> showCardUpgradeFx(BuildContext context, CardDef card, int before, int after) =>
+    _overlay(context, _CardUpgradeFx(card, before, after));
+
+class _CardUpgradeFx extends StatefulWidget {
+  const _CardUpgradeFx(this.card, this.before, this.after);
+  final CardDef card;
+  final int before, after;
+
+  @override
+  State<_CardUpgradeFx> createState() => _CardUpgradeFxState();
+}
+
+class _CardUpgradeFxState extends State<_CardUpgradeFx> with TickerProviderStateMixin {
+  late final AnimationController _in = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..forward();
+  late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(seconds: 20))..repeat();
+  bool _flipped = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Feel.medium();
+    _in.addListener(() {
+      if (!_flipped && _in.value > 0.45) {
+        _flipped = true;
+        Feel.heavy();
+        Feel.play(Sfx.niveau);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _in.dispose();
+    _spin.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = widget.card.rarity.color;
+    final w = min(MediaQuery.sizeOf(context).width * 0.62, 260.0);
+    return GestureDetector(
+      onTap: () {
+        if (_in.value > 0.7) Navigator.pop(context);
+      },
+      child: Material(
+        color: const Color(0xDD03111F),
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_in, _spin]),
+          builder: (context, _) {
+            final t = _in.value;
+            final enter = Curves.easeOutBack.transform((t / 0.25).clamp(0.0, 1.0));
+            // Demi-tour entre 0,3 et 0,6 : on voit l'ancien niveau, puis le nouveau.
+            final flip = ((t - 0.3) / 0.3).clamp(0.0, 1.0);
+            final angle = pi * Curves.easeInOut.transform(flip);
+            final showNew = flip >= 0.5;
+            final glow = showNew ? (1 - ((t - 0.45) / 0.4).clamp(0.0, 1.0)) : 0.0;
+            final text = ((t - 0.6) / 0.2).clamp(0.0, 1.0);
+            return Stack(
+              children: [
+                Positioned.fill(child: CustomPaint(painter: SunburstPainter(_spin.value * 2 * pi * 5, color.withValues(alpha: 0.5 * enter), rays: 16))),
+                Positioned.fill(child: CustomPaint(painter: BurstPainter(((t - 0.45) * 1.8).clamp(0.0, 1.0), [color, Colors.white, const Color(0xFFFFD166)], count: 50, seed: 11))),
+                Center(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Transform.scale(
+                      scale: 0.5 + 0.5 * enter,
+                      child: Transform(
+                        alignment: Alignment.center,
+                        transform: Matrix4.identity()
+                          ..setEntry(3, 2, 0.0015)
+                          ..rotateY(showNew ? angle - pi : angle),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [BoxShadow(color: Colors.white.withValues(alpha: 0.8 * glow), blurRadius: 40, spreadRadius: 6)],
+                          ),
+                          child: CardFace(card: widget.card, width: w, level: showNew ? widget.after : widget.before),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Opacity(
+                      opacity: text,
+                      child: Column(children: [
+                        const Text('CARTE AMÉLIORÉE', style: TextStyle(color: Colors.white70, fontSize: 16, letterSpacing: 4, fontWeight: FontWeight.w800)),
+                        Text('Niveau ${widget.after}', style: const TextStyle(color: Color(0xFFFFD166), fontSize: 40, fontWeight: FontWeight.w900)),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

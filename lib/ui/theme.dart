@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 /// Thème « lagon » : formes douces de « Sable et corail », couleurs de « Lagon clair »
@@ -186,11 +187,11 @@ class RopeButton extends StatelessWidget {
     final r = height * 0.3;
     return GestureDetector(
       onTap: onTap,
+      // L'ombre épouse le bouton (sans largeur imposée, il prend la taille de son texte).
       child: Container(
-        height: height + height * 0.08,
         width: width,
+        padding: EdgeInsets.only(bottom: height * 0.08),
         decoration: BoxDecoration(color: shadow, borderRadius: BorderRadius.circular(r)),
-        alignment: Alignment.topCenter,
         child: Container(
           height: height,
           width: width,
@@ -259,6 +260,166 @@ Future<T?> showWoodSheet<T>({
 class Wallet {
   static Listenable? listenable;
   static (int gold, int scales, int pearls) Function()? read;
+
+  /// Gains en vol, pas encore arrivés dans les compteurs (ils montent quand les pièces arrivent).
+  static final pending = ValueNotifier<Map<String, int>>(const {});
+
+  /// Compteurs de l'accueil (or, écailles, perles) et barre d'XP : les cibles des pièces qui volent.
+  static final Map<String, GlobalKey> targets = {
+    'coin': GlobalKey(),
+    'scale': GlobalKey(),
+    'pearl': GlobalKey(),
+    'xp': GlobalKey(),
+  };
+
+  static void hold(Map<String, int> gains) {
+    final m = {...pending.value};
+    gains.forEach((k, v) {
+      if (v > 0) m[k] = (m[k] ?? 0) + v;
+    });
+    pending.value = m;
+  }
+
+  static void _land(String k, int v) {
+    final m = {...pending.value};
+    m[k] = max(0, (m[k] ?? 0) - v);
+    pending.value = m;
+  }
+
+  /// Fait voler les gains de [from] (un point de l'écran) vers leurs compteurs, avec « +X ».
+  /// Les montants doivent avoir été mis de côté avec [hold] (sinon les compteurs sont déjà à jour).
+  static void fly(BuildContext context, Offset from, Map<String, int> gains) {
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay == null) {
+      gains.forEach(_land);
+      return;
+    }
+    final box = overlay.context.findRenderObject() as RenderBox?;
+    final targets = <String, Offset>{};
+    for (final k in gains.keys) {
+      final rb = Wallet.targets[k]?.currentContext?.findRenderObject() as RenderBox?;
+      if (rb != null && rb.hasSize && box != null) {
+        targets[k] = box.globalToLocal(rb.localToGlobal(Offset(k == 'xp' ? rb.size.width * 0.5 : 14, rb.size.height / 2)));
+      }
+    }
+    late OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (_) => _GainFlight(
+        from: box == null ? from : box.globalToLocal(from),
+        gains: {for (final e in gains.entries) if (e.value > 0) e.key: e.value},
+        targets: targets,
+        onDone: () => entry.remove(),
+      ),
+    );
+    overlay.insert(entry);
+  }
+}
+
+class _GainFlight extends StatefulWidget {
+  const _GainFlight({required this.from, required this.gains, required this.targets, required this.onDone});
+  final Offset from;
+  final Map<String, int> gains;
+  final Map<String, Offset> targets;
+  final VoidCallback onDone;
+
+  @override
+  State<_GainFlight> createState() => _GainFlightState();
+}
+
+class _GainFlightState extends State<_GainFlight> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1900))..forward();
+  final _rng = Random();
+  late final List<(String, double, Offset)> _bits = [
+    // Une pièce = (monnaie, retard, écart de départ).
+    for (final e in widget.gains.entries)
+      for (var i = 0; i < min(10, max(3, (log(e.value + 1) * 2).round())); i++)
+        (e.key, i * 0.04 + widget.gains.keys.toList().indexOf(e.key) * 0.08,
+            Offset(_rng.nextDouble() * 60 - 30, _rng.nextDouble() * 40 - 20)),
+  ];
+  final Map<String, int> _landed = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _c.addListener(_tick);
+    _c.addStatusListener((s) {
+      if (s == AnimationStatus.completed) {
+        // Ce qui reste arrive d'un coup.
+        widget.gains.forEach((k, v) => Wallet._land(k, v - (_landed[k] ?? 0)));
+        widget.onDone();
+      }
+    });
+  }
+
+  void _tick() {
+    final t = _c.value * 1.9;
+    for (final k in widget.gains.keys) {
+      final mine = _bits.where((b) => b.$1 == k).toList();
+      final arrived = mine.where((b) => t >= b.$2 + 0.75).length;
+      final should = (widget.gains[k]! * arrived / mine.length).round();
+      final done = _landed[k] ?? 0;
+      if (should > done) {
+        Wallet._land(k, should - done);
+        _landed[k] = should;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, _) {
+          final t = _c.value * 1.9;
+          final children = <Widget>[];
+          for (final (k, delay, spread) in _bits) {
+            final to = widget.targets[k];
+            if (to == null) continue;
+            final u = ((t - delay) / 0.75).clamp(0.0, 1.0);
+            if (u <= 0 || u >= 1) continue;
+            final e = Curves.easeInCubic.transform(u);
+            final start = widget.from + spread * Curves.easeOut.transform((u * 4).clamp(0.0, 1.0));
+            // Petite courbe : elles montent d'abord un peu, puis filent vers le compteur.
+            final mid = Offset((start.dx + to.dx) / 2 + 40, min(start.dy, to.dy) - 40);
+            final p = Offset.lerp(Offset.lerp(start, mid, e)!, Offset.lerp(mid, to, e)!, e)!;
+            children.add(Positioned(left: p.dx - 13, top: p.dy - 13, child: GameIcon(k, size: 26)));
+          }
+          // « +X » près de chaque compteur, quand les premières pièces arrivent.
+          for (final e in widget.gains.entries) {
+            final to = widget.targets[e.key];
+            if (to == null) continue;
+            final first = _bits.firstWhere((b) => b.$1 == e.key).$2 + 0.75;
+            final a = ((t - first) / 0.2).clamp(0.0, 1.0) * (1 - ((t - 1.6) / 0.3).clamp(0.0, 1.0));
+            if (a <= 0) continue;
+            children.add(Positioned(
+              left: to.dx - 10,
+              top: to.dy + 16 + 6 * (1 - a),
+              child: Opacity(
+                opacity: a,
+                child: Text(
+                  e.key == 'xp' ? '+${shortNumber(e.value)} XP' : '+${shortNumber(e.value)}',
+                  style: const TextStyle(
+                    color: Color(0xFFFFD166),
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    shadows: [Shadow(color: Color(0xFF0B2B36), blurRadius: 3), Shadow(color: Color(0xFF0B2B36), offset: Offset(0, 2))],
+                  ),
+                ),
+              ),
+            ));
+          }
+          return Stack(children: children);
+        },
+      ),
+    );
+  }
 }
 
 /// Affiche les trois monnaies en haut de l'écran, par-dessus un menu, tant que [route] est ouvert.
@@ -289,23 +450,30 @@ class _WalletOverlay extends StatelessWidget {
 
 /// Or, écailles et perles, toujours à la même taille.
 class WalletRow extends StatelessWidget {
-  const WalletRow({super.key});
+  const WalletRow({super.key, this.targets = false});
+
+  /// La rangée de l'accueil : c'est vers elle que volent les pièces gagnées.
+  final bool targets;
 
   @override
   Widget build(BuildContext context) {
-    final l = Wallet.listenable;
-    Widget row() {
-      final (g, sc, p) = Wallet.read!();
-      return Row(mainAxisSize: MainAxisSize.min, children: [
-        CurrencyPill(icon: 'coin', text: shortNumber(g)),
-        const SizedBox(width: 6),
-        CurrencyPill(icon: 'scale', text: shortNumber(sc)),
-        const SizedBox(width: 6),
-        CurrencyPill(icon: 'pearl', text: shortNumber(p)),
-      ]);
-    }
-
-    return l == null ? row() : ListenableBuilder(listenable: l, builder: (_, _) => row());
+    final l = Listenable.merge([?Wallet.listenable, Wallet.pending]);
+    return ListenableBuilder(
+      listenable: l,
+      builder: (_, _) {
+        final (g, sc, p) = Wallet.read!();
+        final pend = Wallet.pending.value;
+        Widget pill(String icon, int v) => CurrencyPill(
+            key: targets ? Wallet.targets[icon] : null, icon: icon, text: shortNumber(max(0, v - (pend[icon] ?? 0))));
+        return Row(mainAxisSize: MainAxisSize.min, children: [
+          pill('coin', g),
+          const SizedBox(width: 6),
+          pill('scale', sc),
+          const SizedBox(width: 6),
+          pill('pearl', p),
+        ]);
+      },
+    );
   }
 }
 

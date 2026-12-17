@@ -204,7 +204,7 @@ const List<int> cardMilestones = [3, 6, 10, 14, 19, 25, 32, 40, 50, 60, 72, 85, 
 
 /// Tire [count] cartes différentes parmi celles qui ne sont pas encore possédées.
 List<CardDef> drawCards(Random rng, Set<String> owned, int count,
-    {bool noCommons = false, Map<String, int> levels = const {}}) {
+    {bool noCommons = false, Map<String, int> levels = const {}, CardRarity? atLeast}) {
   int lvl(String id) => owned.contains(id) ? (levels[id] ?? 1) : 0;
   // Une carte déjà possédée peut revenir en doublon tant qu'elle n'est pas au niveau maximum
   // (les doublons servent à l'améliorer avec des perles).
@@ -215,6 +215,24 @@ List<CardDef> drawCards(Random rng, Set<String> owned, int count,
     pool.removeWhere((c) => c.rarity == CardRarity.commune);
   }
   final result = <CardDef>[];
+  // Paquet rare ou épique : la première carte est garantie d'au moins cette rareté.
+  if (atLeast != null) {
+    final good = pool.where((c) => !c.starter && c.rarity.index >= atLeast.index).toList();
+    if (good.isNotEmpty) {
+      final total = good.fold<double>(0, (a, c) => a + weight(c));
+      var r = rng.nextDouble() * total;
+      var pick = good.last;
+      for (final c in good) {
+        r -= weight(c);
+        if (r <= 0) {
+          pick = c;
+          break;
+        }
+      }
+      result.add(pick);
+      pool.remove(pick);
+    }
+  }
   while (result.length < count && pool.isNotEmpty) {
     final total = pool.fold<double>(0, (a, c) => a + weight(c));
     var r = rng.nextDouble() * total;

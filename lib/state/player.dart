@@ -223,9 +223,9 @@ class Player extends ChangeNotifier {
   static const ascensionLevel = 25;
 
   /// Perles gagnées en faisant l'ascension maintenant.
-  int get pearlsForAscension => level < ascensionLevel ? 0 : 150 + 15 * (level - ascensionLevel);
+  int get pearlsForAscension => level < ascensionLevel ? 0 : ((150 + 15 * (level - ascensionLevel)) * ascensionGoldMult / 10).round() * 10;
 
-  /// Bonus d'or permanent : +25 % par ascension.
+  /// Bonus permanent sur toutes les monnaies (or, XP, écailles, perles) : +25 % par ascension.
   double get ascensionGoldMult => 1 + 0.25 * ascensions;
 
   /// Repart au niveau 1 : on perd l'or, l'XP et la canne ; on garde les cartes, le bestiaire et les écailles.
@@ -370,7 +370,8 @@ class Player extends ChangeNotifier {
   List<CardDef> drawCardChoice(Random rng) {
     if (nextPickIsStarter) return allCards.where((c) => c.starter).toList();
     final fx = stats.cards;
-    return drawCards(rng, cards, fx.fourthChoice ? 4 : 3, noCommons: fx.noCommons, levels: cardLevels);
+    final min = packMins.isEmpty ? null : CardRarity.values[packMins.first];
+    return drawCards(rng, cards, fx.fourthChoice ? 4 : 3, noCommons: fx.noCommons, levels: cardLevels, atLeast: min);
   }
 
   void pickCard(CardDef? card) {
@@ -390,6 +391,7 @@ class Player extends ChangeNotifier {
       scales += 50; // Plus aucune carte à gagner.
     }
     cardPicksDone++;
+    if (packMins.isNotEmpty) packMins.removeAt(0);
     _changed();
   }
 
@@ -466,8 +468,8 @@ class Player extends ChangeNotifier {
       for (final (tier, depth) in found)
         ChestReward(
           tier,
-          (tier.gold * (1 + depth / 60) * stats.cards.chestGoldMult).round(),
-          (tier.scales * (1 + depth / 150) * stats.cards.scaleMult * stats.cards.chestScaleMult).round(),
+          (tier.gold * (1 + depth / 60) * stats.cards.chestGoldMult * ascensionGoldMult).round(),
+          (tier.scales * (1 + depth / 150) * stats.cards.scaleMult * stats.cards.chestScaleMult * ascensionGoldMult).round(),
         ),
     ];
     for (final r in rewards) {
@@ -634,13 +636,28 @@ class Player extends ChangeNotifier {
   /// Reste-t-il des cartes (ou des niveaux de cartes) à gagner ?
   bool get canDrawMoreCards => drawCards(Random(0), cards, 1, levels: cardLevels).isNotEmpty;
 
-  int get cardPackPrice => (150 * pow(1.5, cardPacksBought) / 10).round() * 10;
+  int get cardPackPrice => packPrice(CardPack.surprise);
 
-  bool buyCardPack() {
-    if (scales < cardPackPrice || !unlocked(Feature.cartes) || !canDrawMoreCards) return false;
-    scales -= cardPackPrice;
+  /// Paquets achetés de chaque sorte (le prix de chacun monte à chaque achat).
+  final Map<CardPack, int> packsBought = {};
+
+  /// Rareté minimale garantie des prochains tirages achetés (index de CardRarity), dans l'ordre.
+  final List<int> packMins = [];
+
+  int packPrice(CardPack p) => (p.basePrice * pow(1.5, packsBought[p] ?? 0) / 10).round() * 10;
+
+  bool buyCardPack([CardPack p = CardPack.surprise]) {
+    final price = packPrice(p);
+    if (scales < price || !unlocked(Feature.cartes) || !canDrawMoreCards) return false;
+    scales -= price;
+    packsBought[p] = (packsBought[p] ?? 0) + 1;
     cardPacksBought++;
     bonusCardPicks++;
+    // Les tirages en attente passent avant : la garantie va au tirage de ce paquet.
+    while (packMins.length < pendingCardPicks - 1) {
+      packMins.add(0);
+    }
+    packMins.add(p.atLeast?.index ?? 0);
     _changed();
     return true;
   }
@@ -714,6 +731,8 @@ class Player extends ChangeNotifier {
     biggestFishId = null;
     bait = null;
     cardPacksBought = 0;
+    packsBought.clear();
+    packMins.clear();
     bonusCardPicks = 0;
     bossesBeaten.clear();
     cardLevels.clear();
@@ -741,6 +760,8 @@ class Player extends ChangeNotifier {
         'rec': {'g': totalGoldEarned, 'd': bestDiveGold, 'c': bestCombo, 'f': biggestFishCm, 'fi': biggestFishId},
         'bait': bait?.name,
         'packs': cardPacksBought,
+        'packsBy': {for (final e in packsBought.entries) e.key.name: e.value},
+        'packMins': packMins,
         'bonusPicks': bonusCardPicks,
         'bosses': bossesBeaten.toList(),
         'cardLv': cardLevels,
@@ -793,6 +814,20 @@ class Player extends ChangeNotifier {
     biggestFishId = rec?['fi'] as String?;
     bait = Bait.values.where((b) => b.name == j['bait']).firstOrNull;
     cardPacksBought = j['packs'] as int? ?? 0;
+    packsBought.clear();
+    final pb = j['packsBy'] as Map<String, dynamic>?;
+    if (pb == null) {
+      // Ancienne sauvegarde : tous les paquets achetés étaient des paquets surprise.
+      if (cardPacksBought > 0) packsBought[CardPack.surprise] = cardPacksBought;
+    } else {
+      for (final e in pb.entries) {
+        final p = CardPack.values.where((v) => v.name == e.key).firstOrNull;
+        if (p != null) packsBought[p] = e.value as int;
+      }
+    }
+    packMins
+      ..clear()
+      ..addAll((j['packMins'] as List<dynamic>? ?? []).cast<int>());
     bonusCardPicks = j['bonusPicks'] as int? ?? 0;
     cardLevels
       ..clear()
@@ -863,4 +898,16 @@ class Player extends ChangeNotifier {
       }
     }
   }
+}
+
+/// Paquets de cartes de l'échoppe.
+enum CardPack {
+  surprise('Paquet surprise', 'Un tirage de carte de plus, tout de suite.', 150, null),
+  rare('Paquet rare', 'Un tirage avec au moins une carte rare ou mieux.', 400, CardRarity.rare),
+  epique('Paquet épique', 'Un tirage avec au moins une carte épique ou mieux.', 1000, CardRarity.epique);
+
+  const CardPack(this.label, this.description, this.basePrice, this.atLeast);
+  final String label, description;
+  final int basePrice;
+  final CardRarity? atLeast;
 }

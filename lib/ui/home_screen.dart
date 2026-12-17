@@ -99,8 +99,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           variant: h.variant,
           mutation: h.mutation,
           isDaily: player.dailyActive && h.species.id == daily.id,
-          xpMult: stats.cards.xpMult * h.mult,
-          scaleMult: stats.cards.scaleMult,
+          // Chaque ascension : +25 % sur toutes les monnaies (or, XP, écailles).
+          xpMult: stats.cards.xpMult * h.mult * player.ascensionGoldMult,
+          scaleMult: stats.cards.scaleMult * player.ascensionGoldMult,
         )),
     ];
     final rewards = player.openChests([for (final c in outcome.chests) (c.tier, c.depth)]);
@@ -211,7 +212,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   /// Écran d'ascension, puis la carte améliorée offerte.
   Future<void> _ascension() async {
-    await showAscensionSheet(context, player);
+    if (player.level < Player.ascensionLevel) {
+      // Pas encore : on montre ce qui attend au niveau 25.
+      await showAscensionTeaser(context, player);
+      return;
+    }
+    final done = await showAscensionSheet(context, player);
+    if (done && mounted) await showAscensionFx(context, player.ascensions, player.ascensionGoldMult);
     await _pickAscensionCard();
   }
 
@@ -273,7 +280,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           children: [
                             // Les trois monnaies, toujours affichées, à leur taille normale
                             // (les grands nombres s'abrègent : 12,4k).
-                            const WalletRow(),
+                            const WalletRow(targets: true),
                             const Spacer(),
                             GestureDetector(
                               onTap: () => showRecordsSheet(context, player),
@@ -416,15 +423,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     pulse: _waves,
                                     onTap: () => _open(Feature.bestiaire, () => showBestiarySheet(context, player)),
                                   ),
-                                if (player.unlocked(Feature.ascension)) ...[
+                                // Visible (verrouillée) dès le bestiaire, pour donner envie d'atteindre le niveau 25.
+                                if (player.unlocked(Feature.bestiaire)) ...[
                                   const SizedBox(height: 10),
                                   _FeatureButton(
                                     key: _coachKeys[Feature.ascension],
                                     icon: 'ascension',
-                                    label: 'Ascension',
+                                    label: player.unlocked(Feature.ascension) ? 'Ascension' : 'Niv. ${Player.ascensionLevel}',
+                                    locked: !player.unlocked(Feature.ascension),
                                     highlight: player.isNew(Feature.ascension),
                                     pulse: _waves,
-                                    onTap: () => _open(Feature.ascension, _ascension),
+                                    onTap: () => player.unlocked(Feature.ascension) ? _open(Feature.ascension, _ascension) : _ascension(),
                                   ),
                                 ],
                                 if (player.unlocked(Feature.bestiaire) && player.unlocked(Feature.cartes))
@@ -791,6 +800,7 @@ class _CastButton extends StatelessWidget {
                     child: Row(children: [
                       Expanded(
                         child: Container(
+                          key: Wallet.targets['xp'],
                           height: 9,
                           decoration: BoxDecoration(
                             color: Sea.tealShadow,
@@ -835,7 +845,11 @@ class _FeatureButton extends StatelessWidget {
     required this.pulse,
     this.highlight = false,
     this.badge = false,
+    this.locked = false,
   });
+
+  /// Grisé avec un cadenas : pas encore débloqué.
+  final bool locked;
 
   final String icon;
   final String label;
@@ -875,7 +889,27 @@ class _FeatureButton extends StatelessWidget {
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                Positioned(left: 0, right: 0, top: 4, child: Center(child: GameIcon(icon, size: 34))),
+                Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 4,
+                    child: Center(
+                        child: locked
+                            ? Opacity(
+                                opacity: 0.45,
+                                child: ColorFiltered(
+                                  colorFilter: const ColorFilter.matrix([
+                                    0.33, 0.33, 0.33, 0, 0, //
+                                    0.33, 0.33, 0.33, 0, 0, //
+                                    0.33, 0.33, 0.33, 0, 0, //
+                                    0, 0, 0, 1, 0,
+                                  ]),
+                                  child: GameIcon(icon, size: 34),
+                                ),
+                              )
+                            : GameIcon(icon, size: 34))),
+                if (locked)
+                  const Positioned(left: 0, right: 0, top: 12, child: Center(child: Icon(Icons.lock_rounded, color: Sea.title, size: 22))),
                 Positioned(
                   left: 0,
                   right: 0,
