@@ -39,8 +39,10 @@ class _BossFight {
   /// Le harpon n'arrive qu'à partir du calmar (350 m).
   bool get hasHarpoon => tier >= 1;
 
-  double hp = 1;
-  int hearts = 3;
+  /// Barre de capture, façon Stardew Valley : elle se vide toute seule, les « Parfait » la remplissent.
+  /// Pleine : il est pris. Vide : il s'échappe. Plus de cœurs ni d'air pendant le combat.
+  double capture = 0.35;
+  double get hp => 1 - capture;
   double t = 0;
   final List<_WeakPoint> points = [];
   double spawnTimer = 0.5;
@@ -70,6 +72,12 @@ class _BossFight {
   int tuto = 0;
   double tutoTime = 0;
 
+  /// La barre se vide de cette part par seconde (plus vite chez les boss profonds et en fin de combat).
+  double get _drain => (0.045 + 0.012 * tier) * const [1.0, 1.15, 1.3][phase - 1];
+
+  /// Ce qu'un « Parfait » rajoute (multiplié par le combo).
+  double get _perfectGain => 0.075 / (1 + 0.2 * tier);
+
   /// Profondeur maximale où il peut nous entraîner (en mètres sous le point de départ).
   static const maxDragM = 50.0;
 
@@ -95,7 +103,6 @@ class _BossFight {
   /// Plongée brusque : mètres d'un coup, et intervalle.
   double get _lungeM => (4.0 + 2.0 * tier) * const [1.0, 1.15, 1.3][phase - 1];
   double get _lungeGap => (3.6 - 0.4 * tier) * const [1.0, 0.9, 0.8][phase - 1];
-  double get _damage => 0.06 / (1 + 0.3 * tier);
 
   // --- Géométrie (coordonnées écran) ---
 
@@ -185,7 +192,8 @@ class _BossFight {
       }
     }
     g.maxDepthPx = max(g.maxDepthPx, g.hookY);
-    // Pendant le combat, l'air est figé (décision de Romain) : seuls les cœurs et la profondeur comptent.
+    // Pendant le combat, l'air est figé : seule la barre de capture compte. Elle se vide toute seule.
+    capture -= _drain * dt;
 
     // Points faibles.
     spawnTimer -= dt;
@@ -239,12 +247,12 @@ class _BossFight {
       }
     }
 
-    if (hp <= 0) {
+    // Il ne peut pas nous entraîner plus bas que maxDragM.
+    g.hookY = min(g.hookY, startY + maxDragM * ppm);
+    if (capture >= 1) {
       _win();
-    } else if (hearts <= 0) {
-      _lose('Le fil a cassé…');
-    } else if (draggedM >= maxDragM) {
-      _lose('Il t\'a entraîné trop profond…');
+    } else if (capture <= 0) {
+      _lose('Il s\'est échappé…');
     }
   }
 
@@ -315,7 +323,7 @@ class _BossFight {
       // Il faut toucher le point montré.
       if ((pointPos(points.first) - p).distance < 60) {
         points.clear();
-        hp -= _damage;
+        capture = min(1.0, capture + _perfectGain);
         hitFlash = 0.3;
         Feel.medium();
         g._floaters.add(_Floater('Touché !', p.dx, p.dy + g.camY - 30, const Color(0xFFFFD166), big: true));
@@ -358,11 +366,11 @@ class _BossFight {
     }
     if (best != null && bestD < 58) {
       points.remove(best);
+      // Seul le moment doré compte : trop tôt, ça ne remplit rien et ça casse le combo.
       final perfect = best.age / best.life >= perfectFrom;
-      final dmg = _damage * (perfect ? 1 : 0.5) * comboMult;
-      hp = max(0, hp - dmg);
-      stagger = 0.5;
-      hitFlash = 0.25;
+      capture = perfect ? min(1.0, capture + _perfectGain * (1 + 0.35 * (comboMult - 1))) : max(0.0, capture - 0.04);
+      stagger = perfect ? 0.5 : 0;
+      hitFlash = perfect ? 0.25 : 0;
       // Chaque coup le fait remonter un peu.
       g.hookY = max(startY, g.hookY - (perfect ? 1.4 : 0.6) * ppm);
       if (perfect) {
@@ -400,7 +408,7 @@ class _BossFight {
 
   void _harpoon() {
     harpoon = 0;
-    hp = max(0, hp - 0.25);
+    capture = min(1.0, capture + 0.25);
     stagger = 1.2;
     hitFlash = 0.5;
     g.flash = 0.5;
@@ -412,13 +420,14 @@ class _BossFight {
 
   void _late(Offset at) {
     streak = 0;
+    capture = max(0.0, capture - 0.04);
     g.hookY += 2 * ppm;
     Feel.light();
     g._floaters.add(_Floater('Trop tard', at.dx, at.dy + g.camY - 30, const Color(0xFFFFCCBC)));
   }
 
   void _miss(String text) {
-    hearts--;
+    capture = max(0.0, capture - 0.1);
     streak = 0;
     harpoon *= 0.5;
     g.hookY += 3 * ppm;
@@ -511,45 +520,24 @@ class _BossFight {
   }
 
   void _drawHud(Canvas canvas, double w, double h) {
-    // Nom et barre de vie (marques des phases à 1/3 et 2/3).
+    // Nom et barre de capture : pleine, il est pris ; vide, il s'échappe.
     final top = 96.0;
     g._text(canvas, fish.s.name, Offset(w / 2, top), size: 16, outline: true, center: true, color: const Color(0xFFFF8A65));
-    final bar = Rect.fromLTWH(24, top + 26, w - 48, 16);
-    canvas.drawRRect(RRect.fromRectAndRadius(bar.inflate(3), const Radius.circular(11)), Paint()..color = const Color(0xFF0B2B36));
-    canvas.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(8)), Paint()..color = const Color(0xFF3A1F24));
+    final bar = Rect.fromLTWH(24, top + 26, w - 48, 18);
+    final k = capture.clamp(0.0, 1.0);
+    final low = k < 0.2 ? (sin(t * 12) + 1) / 2 : 0.0;
+    canvas.drawRRect(RRect.fromRectAndRadius(bar.inflate(3), const Radius.circular(12)),
+        Paint()..color = Color.lerp(const Color(0xFF0B2B36), const Color(0xFFFF5252), low * 0.8)!);
+    canvas.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(9)), Paint()..color = const Color(0xFF16323D));
     canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.top, bar.width * hp.clamp(0.0, 1.0), bar.height), const Radius.circular(8)),
-        Paint()..shader = Gradient.linear(bar.topLeft, bar.bottomLeft, [const Color(0xFFFF8A65), const Color(0xFFE0402A)]));
-    for (final m in [1 / 3, 2 / 3]) {
-      final x = bar.left + bar.width * m;
-      canvas.drawLine(Offset(x, bar.top), Offset(x, bar.bottom), Paint()..color = const Color(0xAA0B2B36)..strokeWidth = 2);
-    }
-    // Cœurs du fil.
-    for (var i = 0; i < 3; i++) {
-      final tp = TextPainter(
-        text: TextSpan(
-            text: String.fromCharCode(Icons.favorite_rounded.codePoint),
-            style: TextStyle(
-                fontFamily: 'MaterialIcons',
-                fontSize: 24,
-                color: i < hearts ? const Color(0xFFFF5A6E) : const Color(0x55FFFFFF),
-                shadows: const [Shadow(color: Color(0xAA000000), blurRadius: 3)])),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, Offset(24 + i * 26, bar.bottom + 8));
-    }
+        RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.top, bar.width * k, bar.height), const Radius.circular(9)),
+        Paint()
+          ..shader = Gradient.linear(bar.topLeft, bar.bottomLeft,
+              k > 0.75 ? [const Color(0xFFFFE08A), const Color(0xFFFFB300)] : [const Color(0xFF9CF0B0), const Color(0xFF3BC46B)]));
+    g._text(canvas, 'Capture', Offset(bar.center.dx, bar.top + 1), size: 13, outline: true, center: true);
     if (comboMult > 1) {
       g._text(canvas, '×$comboMult', Offset(w - 24, bar.bottom + 6), size: 20, outline: true, alignRight: true, color: const Color(0xFFFFD166));
     }
-
-    // Jauge de profondeur : jusqu'où il peut nous entraîner.
-    final depthBar = Rect.fromLTWH(w - 22, h * 0.3, 8, h * 0.4);
-    canvas.drawRRect(RRect.fromRectAndRadius(depthBar, const Radius.circular(4)), Paint()..color = const Color(0x55000000));
-    final k = (draggedM / maxDragM).clamp(0.0, 1.0);
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(depthBar.left, depthBar.top, depthBar.width, depthBar.height * k), const Radius.circular(4)),
-        Paint()..color = Color.lerp(const Color(0xFF80DEEA), const Color(0xFFFF5252), k)!);
-    g._text(canvas, '-${draggedM.round()} m', Offset(w - 18, depthBar.bottom + 6), size: 12, outline: true, center: true);
   }
 
   /// Jauge verticale du harpon, sur le bord gauche : elle se remplit avec les « Parfait ».
@@ -646,8 +634,8 @@ class _BossFight {
 
   void _drawTuto(Canvas canvas, double w, double h) {
     final (title, text) = switch (tuto) {
-      1 => ('Ses points faibles', 'Le cercle se resserre puis devient doré :\ntouche le point à ce moment-là. Parfait !\nTrop tôt, ça compte un peu moins.'),
-      2 => ('Il t\'entraîne au fond', 'Il tire sans arrêt et plonge d\'un coup.\nTaper loin des points te coûte un cœur.\nPlus de cœurs ou trop profond : il fuit.'),
+      1 => ('Ses points faibles', 'Le cercle se resserre puis devient doré :\ntouche le point à ce moment-là. Parfait !\nTrop tôt, ça ne compte pas.'),
+      2 => ('La barre de capture', 'La barre de capture se vide toute seule.\nChaque Parfait la remplit : pleine, il est pris.\nVide, il s\'échappe. Trop tôt ne compte pas !'),
       _ => ('Le harpon est chargé !', 'Tes Parfait ont rempli la jauge à gauche.\nDouble tap pour sortir le harpon,\npuis vise le boss : un seul essai !'),
     };
     final box = Rect.fromLTWH(20, h * 0.25, w - 40, 128);
