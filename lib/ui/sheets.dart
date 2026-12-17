@@ -204,6 +204,13 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
                 child: Row(children: [
                   Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Bestiaire', style: Sea.titleStyle))),
                   Text('${player.bestiary.length}/${allSpecies.length}', style: const TextStyle(fontSize: 18, color: Sea.inkSoft)),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: Sea.teal, padding: const EdgeInsets.symmetric(horizontal: 12)),
+                    onPressed: () => showRegionMap(ctx, player),
+                    icon: const Icon(Icons.map_rounded, size: 18),
+                    label: const Text('Carte'),
+                  ),
                 ]),
               ),
             ),
@@ -2104,4 +2111,129 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false}) asyn
     ),
   );
   return quit == true;
+}
+
+/// Carte des régions : une coupe de l'océan, de la surface à la fosse, avec ce qu'on y a trouvé.
+Future<void> showRegionMap(BuildContext context, Player player) {
+  Feel.play(Sfx.clic);
+  return showWoodSheet(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.85,
+      maxChildSize: 0.95,
+      builder: (ctx, scroll) => ListView(
+        controller: scroll,
+        padding: const EdgeInsets.fromLTRB(14, 16, 14, 24),
+        children: [
+          const Text('Carte des régions', style: Sea.titleStyle),
+          Text('Ton record : ${player.bestDepth.round()} m', style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Column(children: [
+              for (final z in Zone.values) _RegionBand(player: player, zone: z),
+            ]),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _RegionBand extends StatelessWidget {
+  const _RegionBand({required this.player, required this.zone});
+
+  final Player player;
+  final Zone zone;
+
+  @override
+  Widget build(BuildContext context) {
+    final z = zone;
+    final known = player.bestDepth >= z.top || z == Zone.lagon;
+    final species = Player.speciesOfZone(z);
+    final got = species.where((s) => player.bestiary.containsKey(s.id)).length;
+    final bosses = bossLadder.where((b) => Zone.at(b.minDepth - 1) == z).toList();
+    final locked = z == Zone.fosse && player.levelOf(Upgrade.coque) == 0;
+    final light = z.index == 0;
+    final text = light ? Sea.ink : Colors.white;
+    final soft = light ? Sea.inkSoft : const Color(0xCCFFFFFF);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color.lerp(z.color, Colors.white, light ? 0.45 : 0.08)!, Color.lerp(z.color, Colors.black, 0.15)!],
+        ),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            child: Text(known ? z.label : 'Région inconnue',
+                style: TextStyle(color: text, fontWeight: FontWeight.w900, fontSize: 18)),
+          ),
+          Text(z.bottomless ? '${z.top.round()} m et plus' : '${z.top.round()} à ${z.bottom.round()} m',
+              style: TextStyle(color: soft, fontWeight: FontWeight.w800)),
+        ]),
+        if (known) ...[
+          const SizedBox(height: 4),
+          Text(z.hazardText, style: TextStyle(color: soft, fontSize: 13)),
+          if (locked)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                  player.ascensions > 0 ? 'Il faut la coque renforcée pour y entrer.' : 'Fermée pour l\'instant : la pression est trop forte.',
+                  style: const TextStyle(color: Sea.gold, fontWeight: FontWeight.w800, fontSize: 13)),
+            ),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(
+              child: Text('Espèces : $got/${species.length}',
+                  style: TextStyle(color: text, fontWeight: FontWeight.w800, fontSize: 14)),
+            ),
+            for (final b in bosses)
+              Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: Stack(clipBehavior: Clip.none, children: [
+                  Container(
+                    width: 50,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: const Color(0x33FFFFFF),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: player.bossesBeaten.contains(b.id) ? Sea.gold : const Color(0x66FFFFFF), width: 2),
+                    ),
+                    child: Center(
+                      child: FishIcon(species: b, size: 40, silhouette: !player.bestiary.containsKey(b.id)),
+                    ),
+                  ),
+                  Positioned(
+                    right: -4,
+                    bottom: -6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(6)),
+                      child: Text('${b.minDepth.round()} m',
+                          style: const TextStyle(color: Sea.ink, fontSize: 9, fontWeight: FontWeight.w900)),
+                    ),
+                  ),
+                ]),
+              ),
+          ]),
+        ],
+        if (player.bestDepth >= z.top && (z.bottomless || player.bestDepth < z.bottom)) ...[
+          const SizedBox(height: 8),
+          Row(children: [
+            const Icon(Icons.flag_rounded, color: Sea.gold, size: 18),
+            const SizedBox(width: 4),
+            Text('Ton record est ici : ${player.bestDepth.round()} m',
+                style: const TextStyle(color: Sea.gold, fontWeight: FontWeight.w900, fontSize: 13)),
+          ]),
+        ],
+      ]),
+    );
+  }
 }

@@ -295,7 +295,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   child: AnimatedBuilder(
                   animation: _waves,
                   // Horloge continue : avec la valeur de l'animation (qui reboucle), les poissons sautaient.
-                  builder: (_, _) => CustomPaint(painter: _SeaPainter(_clock.elapsedMilliseconds / 1000 * 2 * pi / 6)),
+                  builder: (_, _) => CustomPaint(
+                      painter: _SeaPainter(_clock.elapsedMilliseconds / 1000 * 2 * pi / 6,
+                          hour: DateTime.now().hour + DateTime.now().minute / 60, fleet: player.fleet.length)),
                 ),
                 ),
               ),
@@ -368,7 +370,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         ),
                       if (started && player.pendingCardPicks <= 0 && _goal() != null) ...[
                         const SizedBox(height: 10),
-                        _GoalPill(text: _goal()!),
+                        GestureDetector(onTap: () => showRegionMap(context, player), child: _GoalPill(text: _goal()!)),
                       ],
                       const SizedBox(height: 14),
                       if (player.pendingCardPicks > 0)
@@ -1099,9 +1101,15 @@ class _RoundAction extends StatelessWidget {
 /// Décor de la surface (style réaliste) : ciel, montagnes, barque, et la mer vue en coupe
 /// avec ses rayons de lumière, quelques poissons et le fond.
 class _SeaPainter extends CustomPainter {
-  _SeaPainter(this.t);
+  _SeaPainter(this.t, {this.hour = 12, this.fleet = 0});
 
   final double t;
+
+  /// Heure réelle : la lumière du ciel la suit (matin rosé, soir doré), sans faire la nuit.
+  final double hour;
+
+  /// Bateaux de la flotte : ils passent au loin, sur l'horizon.
+  final int fleet;
 
   static final _ambient = [
     for (final id in ['sardine', 'maquereau', 'poisson_clown', 'rouget', 'dorade', 'sardine', 'bar'])
@@ -1134,6 +1142,8 @@ class _SeaPainter extends CustomPainter {
     final horizon = h * 0.36;
 
     drawSky(canvas, w, horizon, t);
+    _tintSky(canvas, w, horizon);
+    _fleetOnHorizon(canvas, w, horizon);
 
     // Mer en coupe : surface sombre puis profondeur.
     final sea = Rect.fromLTWH(0, horizon, w, h - horizon);
@@ -1187,6 +1197,48 @@ class _SeaPainter extends CustomPainter {
         ..color = const Color(0xFFD6DEE6),
     );
     canvas.drawCircle(hookP, 3.5, Paint()..color = const Color(0xFFE05A47));
+  }
+
+  /// Matin rosé (6 h à 10 h), soir doré (17 h à 21 h) : un voile léger sur le ciel.
+  void _tintSky(Canvas canvas, double w, double horizon) {
+    double bump(double a, double b) {
+      if (hour < a || hour > b) return 0;
+      return sin((hour - a) / (b - a) * pi);
+    }
+
+    final morning = bump(5.5, 10.5), evening = bump(16.5, 21.5);
+    if (morning <= 0 && evening <= 0) return;
+    final rect = Rect.fromLTWH(0, 0, w, horizon);
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = ui.Gradient.linear(Offset(0, 0), Offset(0, horizon), [
+          Color.lerp(const Color(0x00FFB4A0), const Color(0x00FFA040), evening / (morning + evening))!
+              .withValues(alpha: 0.05 * max(morning, evening)),
+          Color.lerp(const Color(0xFFFFB4A0), const Color(0xFFFF9A3C), evening / (morning + evening))!
+              .withValues(alpha: 0.28 * max(morning, evening)),
+        ]),
+    );
+  }
+
+  /// Les bateaux de la flotte, tout petits au loin, qui glissent sur l'horizon.
+  void _fleetOnHorizon(Canvas canvas, double w, double horizon) {
+    for (var i = 0; i < fleet; i++) {
+      final speed = 0.012 + 0.004 * i;
+      final x = ((t * speed + i * 0.31) % 1.2 - 0.1) * w;
+      final y = horizon - 3 + sin(t * 1.3 + i) * 0.8;
+      final k = 0.8 + 0.15 * i;
+      final hull = Path()
+        ..moveTo(x - 13 * k, y - 4 * k)
+        ..lineTo(x + 13 * k, y - 4 * k)
+        ..lineTo(x + 9 * k, y + 1)
+        ..lineTo(x - 10 * k, y + 1)
+        ..close();
+      final col = Paint()..color = const Color(0x99304A5C);
+      canvas.drawPath(hull, col);
+      canvas.drawRect(Rect.fromLTWH(x - 4 * k, y - 10 * k, 7 * k, 6 * k), col);
+      canvas.drawLine(Offset(x + 6 * k, y - 4 * k), Offset(x + 6 * k, y - 16 * k), col..strokeWidth = 1.2);
+    }
   }
 
   @override
