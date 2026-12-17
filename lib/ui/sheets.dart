@@ -12,6 +12,7 @@ import '../data/upgrades.dart';
 import '../data/variants.dart';
 import '../data/zones.dart';
 import '../game/fish_painter.dart';
+import '../game/notifier.dart';
 import '../state/player.dart';
 import 'fx.dart' show CardFace, LivelyCard, SizeCompare, showCardUpgradeFx;
 import 'theme.dart';
@@ -959,7 +960,8 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
             // Les pouvoirs (à équiper) d'abord, pour changer de pouvoir facilement, puis les cartes passives.
             for (final (title, list) in [
               ('Pouvoirs à équiper', sorted.where((c) => c.isPower).toList()),
-              ('Cartes passives', sorted.where((c) => !c.isPower).toList()),
+              ('Cartes passives', sorted.where((c) => !c.isPower && !c.isSailor).toList()),
+              if (player.sailorsUnlocked) ('Marins (à embarquer au port)', sorted.where((c) => c.isSailor).toList()),
             ]) ...[
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
@@ -2073,6 +2075,12 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false}) asyn
                 title: const Text('Vibrations', style: TextStyle(color: Sea.ink)),
                 value: Feel.hapticsOn,
                 onChanged: (v) => setSheet(() => Feel.setHaptics(v)),
+              ),
+              SwitchListTile(
+                title: const Text('Notification de la flotte', style: TextStyle(color: Sea.ink)),
+                subtitle: const Text('Quand une cale est pleine', style: TextStyle(color: Sea.inkSoft)),
+                value: Notifier.fleetOn,
+                onChanged: (v) => setSheet(() => Notifier.setFleet(v)),
               ),
               if (inDive) ...[
                 const SizedBox(height: 10),

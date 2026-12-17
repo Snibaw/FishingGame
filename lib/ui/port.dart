@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/cards.dart';
 import '../data/fleet.dart';
 import '../data/species.dart';
 import '../game/feel.dart';
@@ -174,6 +175,8 @@ class _OwnedBoat extends StatelessWidget {
             ),
           ),
       ]),
+      const SizedBox(height: 8),
+      _SailorRow(player: player, boat: b),
       const SizedBox(height: 10),
       // Cale.
       Row(children: [
@@ -255,6 +258,111 @@ class _OwnedBoat extends StatelessWidget {
       ]),
     ]);
   }
+}
+
+/// Le marin embarqué sur ce bateau.
+class _SailorRow extends StatelessWidget {
+  const _SailorRow({required this.player, required this.boat});
+
+  final Player player;
+  final Boat boat;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = boat.sailor == null ? null : cardById(boat.sailor!);
+    final free = player.freeSailors(boat);
+    if (player.ownedSailors.isEmpty) {
+      return const Text('Pas encore de marin : on en trouve dans les tirages de cartes.',
+          style: TextStyle(color: Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w700));
+    }
+    return GestureDetector(
+      onTap: () => _pick(context, free),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(10, 7, 8, 7),
+        decoration: BoxDecoration(
+          color: card == null ? Sea.rowA : const Color(0xFFF3EEFF),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: card == null ? Sea.border : const Color(0xFFBA68C8), width: 2),
+        ),
+        child: Row(children: [
+          const Icon(Icons.sailing_rounded, color: Sea.title, size: 22),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              card == null ? 'Aucun marin à bord' : '${card.name}, niveau ${player.cardLevel(card.id)}',
+              style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 13),
+            ),
+          ),
+          const Text('Changer', style: TextStyle(color: Sea.coral, fontWeight: FontWeight.w900, fontSize: 13)),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _pick(BuildContext context, List<String> free) async {
+    Feel.play(Sfx.clic);
+    await showWoodSheet(
+      context: context,
+      wallet: false,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Marin de ${boat.type.label.toLowerCase()}', style: Sea.titleStyle),
+            const SizedBox(height: 10),
+            for (final id in free)
+              _SailorChoice(
+                title: '${cardById(id)!.name}, niveau ${player.cardLevel(id)}',
+                text: cardById(id)!.description,
+                selected: boat.sailor == id,
+                onTap: () {
+                  player.setSailor(boat, id);
+                  Navigator.of(ctx).pop();
+                },
+              ),
+            _SailorChoice(
+              title: 'Personne',
+              text: 'Le bateau part sans marin.',
+              selected: boat.sailor == null,
+              onTap: () {
+                player.setSailor(boat, null);
+                Navigator.of(ctx).pop();
+              },
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _SailorChoice extends StatelessWidget {
+  const _SailorChoice({required this.title, required this.text, required this.selected, required this.onTap});
+
+  final String title, text;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: () {
+          Feel.play(Sfx.clic);
+          onTap();
+        },
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFFE6FAF7) : Sea.rowA,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: selected ? Sea.teal : Sea.rowABorder, width: 2),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900)),
+            Text(text, style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
+          ]),
+        ),
+      );
 }
 
 class _ExcursionState extends StatelessWidget {

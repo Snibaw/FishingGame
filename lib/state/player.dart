@@ -379,7 +379,7 @@ class Player extends ChangeNotifier {
     if (nextPickIsStarter) return allCards.where((c) => c.starter).toList();
     final fx = stats.cards;
     final min = packMins.isEmpty ? null : CardRarity.values[packMins.first];
-    return drawCards(rng, cards, fx.fourthChoice ? 4 : 3, noCommons: fx.noCommons, levels: cardLevels, atLeast: min);
+    return drawCards(rng, cards, fx.fourthChoice ? 4 : 3, noCommons: fx.noCommons, levels: cardLevels, atLeast: min, sailors: sailorsUnlocked);
   }
 
   void pickCard(CardDef? card) {
@@ -644,7 +644,10 @@ class Player extends ChangeNotifier {
   }
 
   /// Reste-t-il des cartes (ou des niveaux de cartes) à gagner ?
-  bool get canDrawMoreCards => drawCards(Random(0), cards, 1, levels: cardLevels).isNotEmpty;
+  bool get canDrawMoreCards => drawCards(Random(0), cards, 1, levels: cardLevels, sailors: sailorsUnlocked).isNotEmpty;
+
+  /// Les marins sortent dans les tirages à partir du niveau 15 (le port).
+  bool get sailorsUnlocked => unlocked(Feature.port);
 
   int get cardPackPrice => packPrice(CardPack.surprise);
 
@@ -811,8 +814,29 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
-  double boatHoldHours(Boat b) => b.type.holdHours * (1 + 0.25 * b.level(BoatUpgrade.cale));
-  double boatFishPerHour(Boat b) => fleetFishPerHour * (1 + 0.3 * b.level(BoatUpgrade.filet));
+  /// Niveau du marin [id] s'il est embarqué sur ce bateau (0 sinon).
+  int _crew(Boat b, String id) => b.sailor == id ? cardLevel(id) : 0;
+  double _crewBonus(Boat b, String id, double base, double perLevel) {
+    final lv = _crew(b, id);
+    return lv == 0 ? 0 : base + perLevel * (lv - 1);
+  }
+
+  double boatHoldHours(Boat b) =>
+      b.type.holdHours * (1 + 0.25 * b.level(BoatUpgrade.cale)) + _crewBonus(b, 'marin_cuisinier', 1, 0.5);
+  double boatFishPerHour(Boat b) =>
+      fleetFishPerHour * (1 + 0.3 * b.level(BoatUpgrade.filet)) * (1 + _crewBonus(b, 'marin_mousse', 0.2, 0.1));
+
+  /// Marins possédés, et ceux qui ne sont sur aucun autre bateau.
+  List<String> get ownedSailors => cards.where((id) => cardById(id)?.isSailor ?? false).toList();
+  List<String> freeSailors(Boat b) =>
+      ownedSailors.where((id) => !fleet.values.any((o) => o != b && o.sailor == id)).toList();
+
+  void setSailor(Boat b, String? id) {
+    if (id != null && !freeSailors(b).contains(id)) return;
+    collectBoat(b, save: false);
+    b.sailor = id;
+    _changed();
+  }
 
   /// Heures de pêche accumulées (plafonnées à la cale). Une horloge qui recule repart de zéro.
   double boatHours(Boat b, [DateTime? now]) {
@@ -858,11 +882,12 @@ class Player extends ChangeNotifier {
       if (save) _changed();
       return haul;
     }
-    final sonar = 1 + 0.35 * b.level(BoatUpgrade.sonar) + (b.type == BoatType.sousMarin ? 0.5 : 0);
+    final sonar = (1 + 0.35 * b.level(BoatUpgrade.sonar) + (b.type == BoatType.sousMarin ? 0.5 : 0)) *
+        (1 + _crewBonus(b, 'marin_vigie', 0.4, 0.15));
     double w(Species s) => s.rarity.weight * (s.rarity.index >= Rarity.rare.index ? sonar : 1);
     final total = pool.fold<double>(0, (a, s) => a + w(s));
     final count = (hours * boatFishPerHour(b)).floor();
-    final sell = stats.sellMultiplier * fleetValueShare * ascensionGoldMult;
+    final sell = stats.sellMultiplier * fleetValueShare * ascensionGoldMult * (1 + _crewBonus(b, 'marin_vieux_loup', 0.4, 0.15));
     for (var i = 0; i < count; i++) {
       var r = rng.nextDouble() * total;
       var pick = pool.last;
@@ -915,7 +940,7 @@ class Player extends ChangeNotifier {
     collectBoat(b, now: now, save: false);
     final t = (now ?? DateTime.now()).millisecondsSinceEpoch;
     b.excursion = e;
-    b.excursionEnd = t + (e.hours * 3600000).round();
+    b.excursionEnd = t + (e.hours * 3600000 * (1 - _crewBonus(b, 'marin_timonier', 0.2, 0.05))).round();
     _changed();
   }
 
@@ -927,7 +952,11 @@ class Player extends ChangeNotifier {
     final tier = b.type.index + 1;
     final loot = ExcursionLoot(
       scales: ((30 + 10 * tier) * e.hours * ascensionGoldMult).round(),
-      pearls: ((e == Excursion.courte ? 3 : (e == Excursion.longue ? 12 : 30)) * tier * ascensionGoldMult).round(),
+      pearls: ((e == Excursion.courte ? 3 : (e == Excursion.longue ? 12 : 30)) *
+              tier *
+              ascensionGoldMult *
+              (1 + _crewBonus(b, 'marin_perliere', 0.5, 0.2)))
+          .round(),
       card: unlocked(Feature.cartes) &&
           canDrawMoreCards &&
           (e == Excursion.grande || (e == Excursion.longue && rng.nextDouble() < 0.35)),
@@ -1216,6 +1245,9 @@ class Boat {
   Excursion? excursion;
   int excursionEnd = 0;
 
+  /// Carte de marin embarquée (identifiant), ou null.
+  String? sailor;
+
   int level(BoatUpgrade u) => levels[u] ?? 0;
 
   /// En excursion et pas encore revenu.
@@ -1230,6 +1262,7 @@ class Boat {
         'l': {for (final e in levels.entries) e.key.name: e.value},
         'x': excursion?.name,
         'xe': excursionEnd,
+        'm': sailor,
       };
 
   factory Boat.fromJson(BoatType t, Map<String, dynamic> j) {
@@ -1240,6 +1273,7 @@ class Boat {
     });
     b.excursion = Excursion.values.where((e) => e.name == j['x']).firstOrNull;
     b.excursionEnd = j['xe'] as int? ?? 0;
+    b.sailor = j['m'] as String?;
     return b;
   }
 }

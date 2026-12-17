@@ -29,7 +29,10 @@ enum CardFamily {
   meta('Méta'),
 
   /// Pouvoir actif : un bouton rond pendant la plongée, à utiliser au bon moment.
-  pouvoir('Pouvoir');
+  pouvoir('Pouvoir'),
+
+  /// Marin : s'embarque sur un bateau de la flotte (dès le niveau 15).
+  marin('Marin');
 
   const CardFamily(this.label);
   final String label;
@@ -55,6 +58,7 @@ class CardDef {
   int get maxLevel => _fixed.contains(id) ? 1 : 5;
 
   bool get isPower => family == CardFamily.pouvoir;
+  bool get isSailor => family == CardFamily.marin;
 
   /// Plus proposée dans les tirages (fusionnée, devenue pouvoir ou inutile avec le carrousel),
   /// mais gardée par ceux qui l'ont.
@@ -62,6 +66,20 @@ class CardDef {
 }
 
 const List<CardDef> allCards = [
+  // --- Marins (flotte du port, à partir du niveau 15) ---
+  CardDef('marin_mousse', 'Le mousse', CardFamily.marin, CardRarity.commune,
+      'Embarqué sur un bateau : +20 % de poissons par heure (+10 % par niveau).'),
+  CardDef('marin_cuisinier', 'Le cuisinier', CardFamily.marin, CardRarity.commune,
+      'Embarqué sur un bateau : la cale tient 1 h de plus (+30 min par niveau).'),
+  CardDef('marin_timonier', 'Le timonier', CardFamily.marin, CardRarity.peuCommune,
+      'Embarqué sur un bateau : excursions 20 % plus courtes (+5 % par niveau).'),
+  CardDef('marin_vigie', 'La vigie', CardFamily.marin, CardRarity.rare,
+      'Embarquée sur un bateau : +40 % de poissons rares (+15 % par niveau).'),
+  CardDef('marin_perliere', 'La pêcheuse de perles', CardFamily.marin, CardRarity.rare,
+      'Embarquée sur un bateau : +50 % de perles en excursion (+20 % par niveau).'),
+  CardDef('marin_vieux_loup', 'Le vieux loup', CardFamily.marin, CardRarity.epique,
+      'Embarqué sur un bateau : +40 % d\'or ramené (+15 % par niveau).'),
+
   // --- Cartes de départ ---
   CardDef('double_crochet', 'Double crochet', CardFamily.gameplay, CardRarity.depart,
       'Un crochet de plus : accroche 2 poissons pendant la descente, puis ferre le plus coriace pour garder les deux.',
@@ -204,11 +222,11 @@ const List<int> cardMilestones = [3, 6, 10, 14, 19, 25, 32, 40, 50, 60, 72, 85, 
 
 /// Tire [count] cartes différentes parmi celles qui ne sont pas encore possédées.
 List<CardDef> drawCards(Random rng, Set<String> owned, int count,
-    {bool noCommons = false, Map<String, int> levels = const {}, CardRarity? atLeast}) {
+    {bool noCommons = false, Map<String, int> levels = const {}, CardRarity? atLeast, bool sailors = false}) {
   int lvl(String id) => owned.contains(id) ? (levels[id] ?? 1) : 0;
   // Une carte déjà possédée peut revenir en doublon tant qu'elle n'est pas au niveau maximum
   // (les doublons servent à l'améliorer avec des perles).
-  final pool = allCards.where((c) => !c.retired && lvl(c.id) < c.maxLevel).toList();
+  final pool = allCards.where((c) => !c.retired && lvl(c.id) < c.maxLevel && (sailors || !c.isSailor)).toList();
   // Les cartes de départ non choisies reviennent plus tard, aussi rares qu'une épique.
   double weight(CardDef c) => (c.starter ? CardRarity.epique.weight : c.rarity.weight) * (owned.contains(c.id) ? 0.6 : 1);
   if (noCommons && pool.any((c) => c.rarity != CardRarity.commune)) {

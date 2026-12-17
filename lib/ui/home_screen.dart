@@ -16,6 +16,7 @@ import '../game/sprites.dart';
 import '../game/dive_game.dart';
 import '../game/feel.dart';
 import '../state/player.dart';
+import '../game/notifier.dart';
 import 'dive_screen.dart';
 import 'port.dart';
 import 'fx.dart';
@@ -52,7 +53,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     Wallet.read = () => (widget.player.gold, widget.player.scales, widget.player.pearls);
     WidgetsBinding.instance.addPostFrameCallback((_) => _dailyGift());
     // Retour dans l'appli : cadeau du jour et pêche de la flotte, si on est bien sur l'accueil.
-    _life = AppLifecycleListener(onResume: () {
+    _life = AppLifecycleListener(onPause: () => Notifier.scheduleFleet(player), onResume: () {
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       _awayShown = false;
       _dailyGift();
@@ -457,7 +458,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     badge: player.anyHoldFull || player.anyExcursionBack,
                                     pulse: _waves,
                                     onTap: () => _open(Feature.port, () async {
+                                      final hadBoats = player.fleet.isNotEmpty;
                                       await showPortSheet(context, player);
+                                      if (!hadBoats && player.fleet.isNotEmpty) await Notifier.requestPermission();
                                       await _pickPendingCards();
                                     }),
                                   ),

@@ -907,6 +907,7 @@ class CardFace extends StatelessWidget {
                   CardFamily.bonus => Icons.trending_up_rounded,
                   CardFamily.meta => Icons.auto_awesome_rounded,
                   CardFamily.pouvoir => powerIcons[c.id] ?? Icons.flash_on_rounded,
+                  CardFamily.marin => Icons.sailing_rounded,
                 },
                 color: Colors.white,
                 size: width * (compact ? 0.32 : 0.24),

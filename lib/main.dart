@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'game/feel.dart';
+import 'game/notifier.dart';
 import 'game/sprites.dart';
 import 'state/player.dart';
 import 'ui/home_screen.dart';
@@ -22,6 +23,7 @@ Future<Player> _boot() async {
   await Sprites.load();
   await Feel.init().timeout(const Duration(seconds: 4), onTimeout: () {});
   Feel.ambience(Ambience.surface);
+  await Notifier.init().timeout(const Duration(seconds: 3), onTimeout: () {});
   final player = Player();
   await player.load();
   return player;
