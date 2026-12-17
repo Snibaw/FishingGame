@@ -101,18 +101,23 @@ final List<Achievement> achievements = [
 /// Série de connexion : la récompense de chaque jour (1 à 7). L'or est multiplié par le niveau.
 enum StreakReward {
   or1('Or', 'coin', gold: 60),
-  ecailles1('Écailles', 'scale', scales: 30),
+  carte('Nouvelle carte', 'card', pack: 0),
   or2('Or', 'coin', gold: 120),
-  ecailles2('Écailles', 'scale', scales: 60),
+  ecailles('Écailles', 'scale', scales: 60),
   perles('Perles', 'pearl', pearls: 20),
   or3('Or', 'coin', gold: 250),
-  paquet('Paquet rare', 'card', pack: true);
+  paquet('Carte épique', 'card', pearls: 25, pack: 4);
 
-  const StreakReward(this.label, this.icon, {this.gold = 0, this.scales = 0, this.pearls = 0, this.pack = false});
+  const StreakReward(this.label, this.icon, {this.gold = 0, this.scales = 0, this.pearls = 0, this.pack});
 
   final String label, icon;
   final int gold, scales, pearls;
-  final bool pack;
+
+  /// Tirage de carte offert, avec la rareté minimale garantie (index de CardRarity), ou null.
+  final int? pack;
+
+  /// Les grands jours, mis en valeur : une carte.
+  bool get big => pack != null;
 }
 
 /// Le carnet du papy : une petite histoire en missions, une à la fois, dans l'ordre.

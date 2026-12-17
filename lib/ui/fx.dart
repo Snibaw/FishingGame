@@ -837,7 +837,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
                       ? Transform(
                           alignment: Alignment.center,
                           transform: Matrix4.rotationY(pi),
-                          child: CardFace(card: c, width: w, level: widget.player.cardLevel(c.id), copies: _copies(c)),
+                          child: CardFace(card: c, width: w, level: widget.player.cardLevel(c.id), copies: _copies(c), copyGain: true),
                         )
                       : ClipRRect(
                           borderRadius: BorderRadius.circular(16),
@@ -857,7 +857,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
     final p = widget.player;
     if (!p.cards.contains(c.id)) return null;
     final cost = p.cardUpgradeCost(c.id);
-    return (p.copiesOf(c.id) + 1, cost?.$1);
+    return (p.copiesOf(c.id), cost?.$1);
   }
 }
 
@@ -866,7 +866,10 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
 /// [copies] : jauge de doublons façon Clash Royale (possédés / nécessaires), sans texte.
 class CardFace extends StatelessWidget {
   const CardFace(
-      {super.key, required this.card, required this.width, this.level = 0, this.copies, this.compact = false, this.equipped = false});
+      {super.key, required this.card, required this.width, this.level = 0, this.copies, this.compact = false, this.equipped = false, this.copyGain = false});
+
+  /// Tirage : la jauge montre les doublons actuels et une pastille « +1 » (ce que la carte donnerait).
+  final bool copyGain;
   final CardDef card;
   final double width;
   final int level;
@@ -933,7 +936,7 @@ class CardFace extends StatelessWidget {
                     style: TextStyle(color: Sea.gold, fontSize: 12 * k, letterSpacing: 1)),
               if (copies != null) ...[
                 SizedBox(height: 3 * k),
-                CopiesBar(have: copies!.$1, need: copies!.$2, height: 14 * k),
+                CopiesBar(have: copies!.$1, need: copies!.$2, height: 14 * k, gain: copyGain),
               ],
             ],
           ),
@@ -959,8 +962,9 @@ class CardFace extends StatelessWidget {
 
 /// Jauge de doublons : bleue en cours, verte avec une flèche quand on peut améliorer, « MAX » au niveau maximum.
 class CopiesBar extends StatelessWidget {
-  const CopiesBar({super.key, required this.have, required this.need, this.height = 16});
+  const CopiesBar({super.key, required this.have, required this.need, this.height = 16, this.gain = false});
   final int have;
+  final bool gain;
   final int? need;
   final double height;
 
@@ -1008,6 +1012,22 @@ class CopiesBar extends StatelessWidget {
                     height: 1,
                     shadows: const [Shadow(color: Colors.black, blurRadius: 2, offset: Offset(0, 1))])),
           ),
+          if (gain && n != null)
+            Positioned(
+              right: -height * 0.5,
+              top: -height * 0.25,
+              child: Container(
+                padding: EdgeInsets.symmetric(horizontal: height * 0.3),
+                height: height * 1.5,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF3BC46B),
+                  borderRadius: BorderRadius.circular(height),
+                  border: Border.all(color: Colors.white, width: 1.5),
+                ),
+                child: Text('+1', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: height * 0.8, height: 1)),
+              ),
+            ),
           if (ready)
             Positioned(
               left: -height * 0.4,

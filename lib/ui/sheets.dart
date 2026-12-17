@@ -278,7 +278,7 @@ class _ZoneCollection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final list = Player.speciesOfZone(zone);
-    final got = list.where((s) => player.bestiary.containsKey(s.id)).length;
+    final got = list.where((s) => player.bestiary[s.id]?.claimed ?? false).length;
     final claimed = player.zoneCollections.contains(zone.name);
     final ready = player.zoneCollectionClaimable(zone);
     return Container(
@@ -377,34 +377,51 @@ class _StreakTile extends StatelessWidget {
     final r = StreakReward.values[day - 1];
     final isToday = day == today;
     final past = day < today || (isToday && claimed);
-    final amount = r.gold > 0
-        ? _short((r.gold * player.level * player.ascensionGoldMult).round())
-        : r.scales > 0
-            ? '${(r.scales * player.ascensionGoldMult).round()}'
-            : r.pearls > 0
-                ? '${(r.pearls * player.ascensionGoldMult).round()}'
-                : 'Rare';
+    final m = player.ascensionGoldMult;
+    final amount = r.big
+        ? r.label
+        : r.gold > 0
+            ? _short((r.gold * player.level * m).round())
+            : r.scales > 0
+                ? '${(r.scales * m).round()}'
+                : '${(r.pearls * m).round()}';
+    // Jours 2 et 7 : une carte, en grand, bordure dorée et fond doré.
+    final border = isToday ? Sea.coral : (r.big ? Sea.gold : Sea.border);
     return Container(
-      width: day == 7 ? 150 : 70,
-      height: 84,
+      width: day == 7 ? 152 : 70,
+      height: 96,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: isToday ? const Color(0xFFFFF6EF) : (past ? Sea.rowA : Sea.cream),
+        gradient: r.big && !past
+            ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFF3C4), Color(0xFFFFE08A)])
+            : null,
+        color: r.big && !past ? null : (isToday ? const Color(0xFFFFF6EF) : (past ? Sea.rowA : Sea.cream)),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: isToday ? Sea.coral : (day == 7 ? Sea.rare : Sea.border), width: isToday ? 3 : 2),
+        border: Border.all(color: border, width: isToday || r.big ? 3 : 2),
+        boxShadow: r.big && !past ? [BoxShadow(color: Sea.gold.withValues(alpha: 0.6), blurRadius: 12, spreadRadius: 1)] : null,
       ),
-      child: Stack(children: [
-        Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      child: Stack(alignment: Alignment.center, children: [
+        Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [
           Text('Jour $day', style: TextStyle(color: isToday ? Sea.coral : Sea.inkSoft, fontWeight: FontWeight.w900, fontSize: 12)),
           const SizedBox(height: 4),
-          GameIcon(r.icon, size: 28),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            GameIcon(r.icon, size: r.big ? 34 : 28),
+            if (r.big && r.pearls > 0) ...[
+              const SizedBox(width: 6),
+              const GameIcon('pearl', size: 26),
+            ],
+          ]),
           const SizedBox(height: 2),
-          Text(amount, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(r.big && r.pearls > 0 ? '$amount + ${(r.pearls * m).round()}' : amount,
+                style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: r.big ? 12 : 13)),
+          ),
         ]),
         if (past)
           const Positioned(
-            right: 2,
-            top: 2,
+            right: 0,
+            bottom: 0,
             child: Icon(Icons.check_circle_rounded, color: Sea.teal, size: 20),
           ),
       ]),
@@ -935,6 +952,8 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
       return oa != ob ? oa - ob : b.rarity.index - a.rarity.index;
     });
   final next = player.nextCardLevel;
+  var showMissing = false;
+  List<CardDef> vis(List<CardDef> l) => showMissing ? l : l.where((c) => player.cards.contains(c.id)).toList();
   return showWoodSheet(
     context: context,
     backgroundColor: _sheetColor,
@@ -943,7 +962,7 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
       expand: false,
       initialChildSize: 0.85,
       maxChildSize: 0.95,
-      builder: (ctx, scroll) => ListenableBuilder(
+      builder: (ctx, scroll) => StatefulBuilder(builder: (ctx, setMissing) => ListenableBuilder(
         listenable: player,
         builder: (ctx, _) => CustomScrollView(
           controller: scroll,
@@ -972,11 +991,29 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
                   child: Text('Prochaine carte au niveau $next', style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
                 ),
               ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 16, 0),
+              sliver: SliverToBoxAdapter(
+                child: GestureDetector(
+                  onTap: () => setMissing(() => showMissing = !showMissing),
+                  child: Row(children: [
+                    Checkbox(
+                      value: showMissing,
+                      activeColor: Sea.teal,
+                      onChanged: (v) => setMissing(() => showMissing = v ?? false),
+                    ),
+                    const Text('Afficher les cartes manquantes', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w700)),
+                  ]),
+                ),
+              ),
+            ),
             // Les pouvoirs (à équiper) d'abord, pour changer de pouvoir facilement, puis les cartes passives.
-            for (final (title, list) in [
-              ('Pouvoirs à équiper', sorted.where((c) => c.isPower).toList()),
-              ('Cartes passives', sorted.where((c) => !c.isPower && !c.isSailor).toList()),
-              if (player.sailorsUnlocked) ('Marins (à embarquer au port)', sorted.where((c) => c.isSailor).toList()),
+            for (final (title, list, total) in [
+              ('Pouvoirs', vis(sorted.where((c) => c.isPower).toList()), allCards.where((c) => c.isPower).length),
+              ('Cartes passives', vis(sorted.where((c) => !c.isPower && !c.isSailor).toList()),
+                  allCards.where((c) => !c.isPower && !c.isSailor).length),
+              if (player.sailorsUnlocked)
+                ('Marins', vis(sorted.where((c) => c.isSailor).toList()), allCards.where((c) => c.isSailor).length),
             ]) ...[
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
@@ -984,7 +1021,7 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
                   child: Row(children: [
                     Text(title, style: const TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w900, fontSize: 18)),
                     const SizedBox(width: 8),
-                    Text('${list.where((c) => player.cards.contains(c.id)).length}/${list.length}',
+                    Text('${list.where((c) => player.cards.contains(c.id)).length}/$total',
                         style: const TextStyle(color: Sea.inkSoft, fontSize: 14)),
                     if (title == 'Cartes passives') ...[
                       const Spacer(),
@@ -1041,7 +1078,7 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
             const SliverToBoxAdapter(child: SizedBox(height: 16)),
           ],
         ),
-      ),
+      )),
     ),
   );
 }
@@ -1341,8 +1378,6 @@ Future<void> showChallengesSheet(BuildContext context, Player player, {bool achi
                     else if (tab == 1)
                       _AchievementsList(player: player)
                     else ...[
-                      const Text('Nouvelles quêtes chaque jour à minuit.', style: TextStyle(color: Sea.inkSoft)),
-                      const SizedBox(height: 12),
                       for (var i = 0; i < list.length; i++) _ChallengeTile(player: player, index: i),
                       const SizedBox(height: 6),
                       Container(
@@ -1682,7 +1717,7 @@ Future<void> showShopSheet(BuildContext context, Player player) {
               Text('${player.scales}', style: const TextStyle(fontSize: 18, color: Color(0xFF11998D), fontWeight: FontWeight.bold)),
             ]),
             const SizedBox(height: 10),
-            const _ShopSection(icon: 'rod', title: 'Appâts', subtitle: 'Pour une seule plongée, un à la fois'),
+            const _ShopSection(icon: 'rod', title: 'Appâts'),
             for (final b in Bait.values)
               _ShopTile(
                 icon: 'rod',
@@ -1698,7 +1733,7 @@ Future<void> showShopSheet(BuildContext context, Player player) {
               ),
             if (player.unlocked(Feature.cartes)) ...[
               const SizedBox(height: 14),
-              const _ShopSection(icon: 'card', title: 'Cartes', subtitle: 'Un tirage de plus, tout de suite. Plus le paquet est rare, meilleure est la carte garantie'),
+              const _ShopSection(icon: 'card', title: 'Cartes'),
             ],
             if (player.unlocked(Feature.cartes) && !player.canDrawMoreCards)
               const Padding(
@@ -1710,7 +1745,7 @@ Future<void> showShopSheet(BuildContext context, Player player) {
                 _ShopTile(
                   icon: 'card',
                   title: p.label,
-                  text: '${p.description} Le prix monte à chaque achat.',
+                  text: p.description,
                   price: player.packPrice(p),
                   enabled: player.scales >= player.packPrice(p),
                   onBuy: () {
@@ -1728,8 +1763,8 @@ Future<void> showShopSheet(BuildContext context, Player player) {
 
 /// Titre de catégorie de l'échoppe : icône, nom, petite explication.
 class _ShopSection extends StatelessWidget {
-  const _ShopSection({required this.icon, required this.title, required this.subtitle});
-  final String icon, title, subtitle;
+  const _ShopSection({required this.icon, required this.title});
+  final String icon, title;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -1738,8 +1773,6 @@ class _ShopSection extends StatelessWidget {
           GameIcon(icon, size: 28),
           const SizedBox(width: 8),
           Text(title, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 18)),
-          const SizedBox(width: 10),
-          Expanded(child: Text(subtitle, style: const TextStyle(color: Sea.inkSoft, fontSize: 12))),
         ]),
       );
 }
@@ -2340,4 +2373,73 @@ class _RegionBand extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// Historique : les dernières plongées, des plus récentes aux plus anciennes.
+Future<void> showHistorySheet(BuildContext context, Player player) {
+  String when(DateTime t) {
+    final now = DateTime.now();
+    final hm = '${t.hour}h${t.minute.toString().padLeft(2, '0')}';
+    if (t.year == now.year && t.month == now.month && t.day == now.day) return 'Aujourd\'hui, $hm';
+    final y = now.subtract(const Duration(days: 1));
+    if (t.year == y.year && t.month == y.month && t.day == y.day) return 'Hier, $hm';
+    return '${t.day}/${t.month}, $hm';
+  }
+
+  return showWoodSheet(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.8),
+      child: SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.all(14),
+          children: [
+            const Text('Historique', style: Sea.titleStyle),
+            const SizedBox(height: 10),
+            if (player.history.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(20),
+                child: Text('Aucune plongée pour l\'instant.', textAlign: TextAlign.center, style: TextStyle(color: Sea.inkSoft)),
+              ),
+            for (final h in player.history)
+              Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Sea.rowA,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: Sea.rowABorder, width: 2),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Text(when(h.time), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13)),
+                    const Spacer(),
+                    if (h.depth > 0) ...[
+                      const GameIcon('rank_depth', size: 18),
+                      const SizedBox(width: 3),
+                      Text('${h.depth.round()} m', style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800)),
+                      const SizedBox(width: 12),
+                    ],
+                    if (h.gold > 0) ...[
+                      const GameIcon('coin', size: 18),
+                      const SizedBox(width: 3),
+                      Text('+${_short(h.gold)}', style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800)),
+                    ],
+                  ]),
+                  const SizedBox(height: 4),
+                  Text(
+                    h.fish.isEmpty ? (h.note.isEmpty ? 'Rien cette fois' : h.note) : h.fish.join(', '),
+                    style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w700, fontSize: 15),
+                  ),
+                  if (h.fish.isNotEmpty && h.note.isNotEmpty)
+                    Text(h.note, style: const TextStyle(color: Sea.coral, fontWeight: FontWeight.w700, fontSize: 13)),
+                ]),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

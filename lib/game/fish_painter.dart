@@ -53,6 +53,12 @@ void drawFish(
     canvas.drawCircle(head + Offset(h * 0.08, -h * 0.04), max(1.2, h * 0.045), Paint()..color = const Color(0xFF111111));
   }
 
+  if (s.id == 'boss_crabe') {
+    _drawCrab(canvas, length, wobble, dark, light, silhouette);
+    canvas.restore();
+    return;
+  }
+
   final sprite = Sprites.fish[s.id];
   if (sprite != null) {
     final k = spriteStretch[s.id];
@@ -276,4 +282,114 @@ void drawFishGlow(Canvas canvas, Species s, Offset center,
     canvas.drawOval(dst, Paint()..color = color.withValues(alpha: alpha.clamp(0.0, 1.0)));
   }
   canvas.restore();
+}
+
+
+/// Le crabe géant, vu de face : carapace large, deux grosses pinces levées, huit pattes qui pianotent.
+void _drawCrab(Canvas canvas, double length, double wobble, Color dark, Color light, bool silhouette) {
+  final w = length * 0.62, hh = length * 0.4;
+  final shell = Color.lerp(dark, light, 0.15)!;
+  final deep = silhouette ? dark : Color.lerp(dark, const Color(0xFF000000), 0.35)!;
+  final legPaint = Paint()
+    ..color = deep
+    ..strokeWidth = length * 0.045
+    ..strokeCap = StrokeCap.round
+    ..style = PaintingStyle.stroke;
+
+  // Pattes : quatre de chaque côté, en deux segments, qui bougent chacune à son tour.
+  for (final side in [-1.0, 1.0]) {
+    for (var i = 0; i < 4; i++) {
+      final a = sin(wobble * 1.6 + i * 1.3 + (side > 0 ? 0.7 : 0)) * 0.12;
+      final root = Offset(side * w * 0.38, hh * (-0.05 + i * 0.14));
+      final knee = root + Offset(side * w * (0.32 + 0.04 * i), -hh * (0.22 - i * 0.05) + a * hh);
+      final foot = knee + Offset(side * w * 0.12, hh * (0.45 + 0.05 * i) + a * hh * 0.5);
+      canvas.drawPath(Path()..moveTo(root.dx, root.dy)..lineTo(knee.dx, knee.dy)..lineTo(foot.dx, foot.dy), legPaint);
+    }
+  }
+
+  // Bras et pinces, levés, qui claquent doucement.
+  for (final side in [-1.0, 1.0]) {
+    final snap = (sin(wobble * 0.9 + (side > 0 ? 1.5 : 0)) + 1) / 2;
+    final shoulder = Offset(side * w * 0.3, -hh * 0.25);
+    final elbow = Offset(side * w * 0.62, -hh * 0.55);
+    final wrist = Offset(side * w * 0.5, -hh * 0.95);
+    canvas.drawPath(
+        Path()..moveTo(shoulder.dx, shoulder.dy)..lineTo(elbow.dx, elbow.dy)..lineTo(wrist.dx, wrist.dy),
+        Paint()
+          ..color = deep
+          ..strokeWidth = length * 0.07
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..style = PaintingStyle.stroke);
+    canvas.save();
+    canvas.translate(wrist.dx, wrist.dy);
+    canvas.rotate(side * -0.35);
+    // Paume de la pince.
+    final palm = Rect.fromCenter(center: Offset(0, -hh * 0.18), width: w * 0.36, height: hh * 0.5);
+    canvas.drawOval(palm, Paint()..color = shell);
+    // Doigt fixe et doigt mobile, qui s'ouvre et se ferme.
+    final tip = Offset(0, palm.top);
+    final fixed = Path()
+      ..moveTo(tip.dx - w * 0.14, tip.dy + hh * 0.08)
+      ..quadraticBezierTo(tip.dx - w * 0.12, tip.dy - hh * 0.3, tip.dx - w * 0.01, tip.dy - hh * 0.34)
+      ..quadraticBezierTo(tip.dx - w * 0.04, tip.dy - hh * 0.1, tip.dx - w * 0.02, tip.dy + hh * 0.06)
+      ..close();
+    canvas.drawPath(fixed, Paint()..color = shell);
+    canvas.save();
+    canvas.translate(tip.dx + w * 0.08, tip.dy + hh * 0.06);
+    canvas.rotate(0.15 + 0.35 * snap);
+    final moving = Path()
+      ..moveTo(-w * 0.06, 0)
+      ..quadraticBezierTo(-w * 0.02, -hh * 0.34, -w * 0.08, -hh * 0.36)
+      ..quadraticBezierTo(w * 0.07, -hh * 0.2, w * 0.06, 0)
+      ..close();
+    canvas.drawPath(moving, Paint()..color = deep);
+    canvas.restore();
+    if (!silhouette) {
+      canvas.drawOval(Rect.fromCenter(center: palm.center.translate(-w * 0.05, -hh * 0.05), width: palm.width * 0.35, height: palm.height * 0.3),
+          Paint()..color = const Color(0x55FFFFFF));
+    }
+    canvas.restore();
+  }
+
+  // Carapace : large, bombée, bord dentelé, reflets.
+  final body = Path();
+  const n = 14;
+  for (var i = 0; i <= n; i++) {
+    final t = pi + pi * i / n;
+    final r = (i.isEven ? 1.0 : 0.94);
+    final p = Offset(cos(t) * w * 0.5 * r, sin(t) * hh * 0.55 * r);
+    i == 0 ? body.moveTo(p.dx, p.dy) : body.lineTo(p.dx, p.dy);
+  }
+  body.quadraticBezierTo(w * 0.42, hh * 0.45, 0, hh * 0.42);
+  body.quadraticBezierTo(-w * 0.42, hh * 0.45, -w * 0.5, 0);
+  body.close();
+  canvas.drawPath(
+      body,
+      Paint()
+        ..shader = silhouette
+            ? null
+            : Gradient.radial(Offset(-w * 0.08, -hh * 0.2), w * 0.6, [light, shell, deep], const [0, 0.55, 1])
+        ..color = shell);
+  if (!silhouette) {
+    canvas.drawPath(
+        body,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = length * 0.012
+          ..color = deep);
+    // Taches de la carapace.
+    for (final (x, y, r) in [(-0.2, -0.2, 0.05), (0.18, -0.25, 0.04), (0.02, -0.05, 0.035), (-0.08, 0.12, 0.03), (0.22, 0.05, 0.03)]) {
+      canvas.drawCircle(Offset(w * x, hh * y), w * r, Paint()..color = deep.withValues(alpha: 0.35));
+    }
+  }
+
+  // Yeux sur pédoncules.
+  for (final side in [-1.0, 1.0]) {
+    final base = Offset(side * w * 0.09, -hh * 0.45);
+    final eye = base + Offset(side * w * 0.03, -hh * 0.22);
+    canvas.drawLine(base, eye, Paint()..color = deep..strokeWidth = length * 0.025..strokeCap = StrokeCap.round);
+    canvas.drawCircle(eye, length * 0.032, Paint()..color = silhouette ? dark : const Color(0xFFFFFFFF));
+    if (!silhouette) canvas.drawCircle(eye.translate(side * length * 0.006, 0), length * 0.018, Paint()..color = const Color(0xFF111111));
+  }
 }

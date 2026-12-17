@@ -259,37 +259,37 @@ const List<Species> allSpecies = [
 
   // --- Boss : une échelle de dix, chacun attend à sa profondeur (minDepth) ---
   Species(
-    id: 'boss_crabe', name: 'Crabe géant', minDepth: 20, maxDepth: 20,
+    id: 'boss_crabe', name: 'Crabe géant', minDepth: 50, maxDepth: 50,
     rarity: Rarity.legendaire, value: 300, xp: 100, sizeCm: 90, speed: 30,
     length: 150, bodyRatio: 0.6, boss: true,
     color: Color(0xFFD2452E), belly: Color(0xFFF6B39A),
   ),
   Species(
-    id: 'boss_dorade', name: 'Dorade royale géante', minDepth: 40, maxDepth: 40,
+    id: 'boss_dorade', name: 'Dorade royale géante', minDepth: 100, maxDepth: 100,
     rarity: Rarity.legendaire, value: 700, xp: 200, sizeCm: 120, speed: 50,
     length: 190, bodyRatio: 0.5, boss: true,
     color: Color(0xFFC9A64A), belly: Color(0xFFF7E7B0),
   ),
   Species(
-    id: 'boss_barracuda', name: 'Barracuda', minDepth: 100, maxDepth: 100,
+    id: 'boss_barracuda', name: 'Barracuda', minDepth: 150, maxDepth: 150,
     rarity: Rarity.legendaire, value: 2500, xp: 400, sizeCm: 190, speed: 120,
     length: 220, bodyRatio: 0.16, boss: true,
     color: Color(0xFF5A6C7A), belly: Color(0xFFD8DEE3),
   ),
   Species(
-    id: 'boss_requin', name: 'Requin bouledogue', minDepth: 150, maxDepth: 150,
+    id: 'boss_requin', name: 'Requin bouledogue', minDepth: 200, maxDepth: 200,
     rarity: Rarity.legendaire, value: 3500, xp: 500, sizeCm: 340, speed: 110,
     length: 230, bodyRatio: 0.28, boss: true,
     color: Color(0xFF6E7B86), belly: Color(0xFFE4E8EC),
   ),
   Species(
-    id: 'boss_espadon', name: 'Espadon', minDepth: 200, maxDepth: 200,
+    id: 'boss_espadon', name: 'Espadon', minDepth: 250, maxDepth: 250,
     rarity: Rarity.legendaire, value: 5000, xp: 600, sizeCm: 400, speed: 130,
     length: 240, bodyRatio: 0.2, boss: true,
     color: Color(0xFF2B3E5C), belly: Color(0xFFC6CFDA),
   ),
   Species(
-    id: 'boss_orque', name: 'Orque', minDepth: 280, maxDepth: 280,
+    id: 'boss_orque', name: 'Orque', minDepth: 300, maxDepth: 300,
     rarity: Rarity.legendaire, value: 7000, xp: 700, sizeCm: 700, speed: 100,
     length: 260, bodyRatio: 0.32, boss: true,
     color: Color(0xFF111418), belly: Color(0xFFF4F6F8),

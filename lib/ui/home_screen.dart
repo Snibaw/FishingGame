@@ -41,7 +41,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
   final _rng = Random();
   final _clock = Stopwatch()..start();
-  String? _lastMessage;
 
   Player get player => widget.player;
 
@@ -66,11 +65,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Future<void> _dailyGift() async {
     if (!mounted) return;
     final day = player.checkDailyLogin();
+    setState(() => _gift = true);
     if (day != null) await showStreakSheet(context, player, day);
     if (mounted && !_awayShown) await _awayRecap();
+    if (mounted) setState(() => _gift = false);
   }
 
   bool _awayShown = false;
+
+  /// Cadeau du jour à l'écran : la bulle « Nouveau » attend qu'il soit fermé.
+  bool _gift = false;
 
   /// Au retour dans le jeu : ce que la flotte a pêché.
   Future<void> _awayRecap() async {
@@ -106,7 +110,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (!mounted) return;
     player.registerDive();
     if (outcome == null) {
-      setState(() => _lastMessage = 'Plongée abandonnée.');
+      player.logDive(DiveLog(time: DateTime.now(), depth: 0, gold: 0, fish: const [], note: 'Plongée abandonnée'));
       return;
     }
     if (outcome.tensionTaught) player.tensionTutoSeen = true;
@@ -141,20 +145,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     ];
     final records = player.recordDiveResults(
         catches: results, maxDepth: outcome.maxDepth, chests: outcome.chests.length, dodges: outcome.perfectDodges, bestCombo: outcome.bestCombo);
-    setState(() {
-      if (results.isEmpty) {
-        _lastMessage = 'Rien cette fois… (${outcome.maxDepth.round()} m)';
-      } else {
-        final gold = results.fold<int>(0, (a, c) => a + c.value);
-        _lastMessage = '${results.map((c) => c.species.name).join(', ')} : +$gold or';
-      }
-      if (newBosses.isNotEmpty) {
-        _lastMessage = '${_lastMessage!}\nPremière victoire contre ${newBosses.join(', ')} : un tirage de carte offert !';
-      }
-      if (outcome.chestsLost > 0) {
-        _lastMessage = '${_lastMessage!}\nÉchec : ${outcome.chestsLost > 1 ? '${outcome.chestsLost} coffres perdus' : 'coffre perdu'}, aucun poisson ferré.';
-      }
-    });
+    player.logDive(DiveLog(
+      time: DateTime.now(),
+      depth: outcome.maxDepth,
+      gold: results.fold<int>(0, (a, c) => a + c.value),
+      fish: [for (final c in results) c.species.name],
+      note: [
+        if (newBosses.isNotEmpty) 'Première victoire contre ${newBosses.join(', ')} : un tirage de carte offert',
+        if (outcome.chestsLost > 0) outcome.chestsLost > 1 ? '${outcome.chestsLost} coffres perdus' : 'Coffre perdu',
+      ].join('\n'),
+    ));
     for (final c in results) {
       if (!mounted) return;
       await showCatchReveal(context, c);
@@ -210,20 +210,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           fx.chestChance *= 3;
         case TideEffect.xp:
           fx.xpMult *= 2;
-      }
-    }
-    if (player.unlocked(Feature.maree)) {
-      switch (SeaEvent.of(DateTime.now())) {
-        case SeaEvent.tempete:
-          fx.xpMult *= 1.5;
-        case SeaEvent.migration:
-          fx.rareWeight *= 2;
-        case SeaEvent.pleineLune:
-          fx.variantLuck *= 2;
-        case SeaEvent.epave:
-          fx.chestChance *= 2;
-        case SeaEvent.calme:
-          sell *= 1.25;
       }
     }
     switch (player.useBait()) {
@@ -367,10 +353,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           ],
                         ),
                       ],
-                      if (player.unlocked(Feature.maree)) ...[
-                        const SizedBox(height: 8),
-                        _SeaEventPill(event: SeaEvent.of(DateTime.now())),
-                      ],
                       if (player.bait != null) ...[
                         const SizedBox(height: 8),
                         _Glass(
@@ -380,16 +362,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         ),
                       ],
                       const Spacer(),
-                      if (_lastMessage != null)
-                        _Glass(
-                          child: Text(_lastMessage!,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: Sea.ink, fontSize: 15, fontWeight: FontWeight.w600)),
-                        ),
-                      if (started && player.pendingCardPicks <= 0 && _goal() != null) ...[
-                        const SizedBox(height: 10),
-                        GestureDetector(onTap: () => showRegionMap(context, player), child: _GoalPill(text: _goal()!)),
-                      ],
                       const SizedBox(height: 14),
                       if (player.pendingCardPicks > 0)
                         Padding(
@@ -413,6 +385,26 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                if (started)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                      if (player.pendingCardPicks <= 0 && _goal() != null) ...[
+                                        _SmallRound(
+                                          icon: Icons.track_changes_rounded,
+                                          badge: player.goalSeen != _goal(),
+                                          tooltip: 'Objectif',
+                                          onTap: _showGoal,
+                                        ),
+                                        const SizedBox(width: 8),
+                                      ],
+                                      _SmallRound(
+                                        icon: Icons.history_rounded,
+                                        tooltip: 'Historique',
+                                        onTap: () => showHistorySheet(context, player),
+                                      ),
+                                    ]),
+                                  ),
                                 if (player.unlocked(Feature.defis)) ...[
                                   _FeatureButton(
                                     key: _coachKeys[Feature.defis],
@@ -554,7 +546,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   await showDiveLoot(context, depth: 0, catches: const [], chests: rewards, mult: 1, title: 'Cadeau de la mouette');
                 },
               ),
-              if (newFeature != null) _coach(newFeature),
+              if (newFeature != null && !_gift) _coach(newFeature),
             ],
           );
         },
@@ -577,7 +569,37 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   /// Réglages : son et vibrations.
-  /// Le prochain objectif du joueur, affiché au-dessus de PÊCHER.
+  /// L'objectif en bulle : le texte, et la carte des régions pour s'y retrouver.
+  Future<void> _showGoal() async {
+    final goal = _goal();
+    if (goal == null) return;
+    player.markGoalSeen(goal);
+    await showDialog<void>(
+      context: context,
+      builder: (d) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: WoodPanel(
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            _GoalPill(text: goal),
+            const SizedBox(height: 16),
+            RopeButton(
+              label: 'Voir la carte',
+              width: 220,
+              height: 52,
+              fontSize: 18,
+              onTap: () {
+                Navigator.pop(d);
+                showRegionMap(context, player);
+              },
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// Le prochain objectif du joueur (bouton rond Objectif).
   String? _goal() {
     final record = player.bestDepth;
     final bosses = player.level >= 7 || player.ascensions > 0;
@@ -676,7 +698,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
     if (ok == true) {
       await player.reset();
-      setState(() => _lastMessage = null);
+      setState(() {});
     }
   }
 }
@@ -749,9 +771,9 @@ class _DailyFish extends StatelessWidget {
 /// Médaillon rond de l'accueil (marée, poisson recherché) : contenu au centre, bulle en haut, pastille en bas.
 class _Medallion extends StatelessWidget {
   const _Medallion(
-      {required this.child, required this.badge, required this.badgeColor, this.bottom, this.ring = Sea.border, this.glow = 0, this.onTap});
+      {required this.child, this.badge, this.badgeColor = Sea.coral, this.bottom, this.ring = Sea.border, this.glow = 0, this.onTap});
   final Widget child;
-  final String badge;
+  final String? badge;
   final Color badgeColor;
   final String? bottom;
   final Color ring;
@@ -787,14 +809,14 @@ class _Medallion extends StatelessWidget {
                 child: child,
               ),
             ),
-            Positioned(
+            if (badge != null) Positioned(
               right: 0,
               top: -4,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
                     color: badgeColor, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white, width: 2)),
-                child: Text(badge, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 10)),
+                child: Text(badge!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 10)),
               ),
             ),
             if (bottom != null)
@@ -816,7 +838,7 @@ class _Medallion extends StatelessWidget {
   }
 }
 
-/// La marée en médaillon : l'effet en bulle, le temps avant (ou restant) en bas. Elle s'illumine quand elle est haute.
+/// La marée en médaillon : seulement le temps avant (ou restant) en bas. Elle s'illumine quand elle est haute.
 class _TideBanner extends StatelessWidget {
   const _TideBanner({required this.pulse});
   final Animation<double> pulse;
@@ -832,9 +854,6 @@ class _TideBanner extends StatelessWidget {
         return _Medallion(
           ring: t.active ? Sea.teal : Sea.border,
           glow: glow,
-          badge: t.effect.label,
-          // Même couleur que la bulle du poisson du jour.
-          badgeColor: Sea.coral,
           bottom: t.active ? '$m:${sec.toString().padLeft(2, '0')}' : 'dans ${m + 1} min',
           onTap: () => ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
@@ -857,46 +876,6 @@ class _Glass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(width: double.infinity, child: Parchment(child: child));
-}
-
-/// L'événement du jour en mer : une pastille crème bordée de corail, son icône et son effet.
-class _SeaEventPill extends StatelessWidget {
-  const _SeaEventPill({required this.event});
-  final SeaEvent event;
-
-  static IconData _icon(SeaEvent e) => switch (e) {
-        SeaEvent.tempete => Icons.thunderstorm_rounded,
-        SeaEvent.migration => Icons.waves_rounded,
-        SeaEvent.pleineLune => Icons.nightlight_round,
-        SeaEvent.epave => Icons.anchor_rounded,
-        SeaEvent.calme => Icons.wb_sunny_rounded,
-      };
-
-  @override
-  Widget build(BuildContext context) => Align(
-        alignment: Alignment.centerLeft,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(6, 4, 12, 4),
-          decoration: BoxDecoration(
-            color: Sea.cream,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Sea.coral, width: 2.5),
-            boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 6, offset: Offset(0, 3))],
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: 26,
-              height: 26,
-              decoration: const BoxDecoration(color: Sea.coral, shape: BoxShape.circle),
-              child: Icon(_icon(event), color: Colors.white, size: 17),
-            ),
-            const SizedBox(width: 8),
-            Text(event.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 14)),
-            const SizedBox(width: 8),
-            Text(event.effect, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13)),
-          ]),
-        ),
-      );
 }
 
 /// Pastille « Objectif » : ce qu'il y a à faire ensuite.
@@ -1301,4 +1280,58 @@ class _SeaPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SeaPainter old) => old.t != t;
+}
+
+
+/// Petit bouton rond de l'accueil (Objectif, Historique), avec une pastille corail quand il y a du nouveau.
+class _SmallRound extends StatelessWidget {
+  const _SmallRound({required this.icon, required this.tooltip, required this.onTap, this.badge = false});
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool badge;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tooltip,
+        child: GestureDetector(
+          onTap: () {
+            Feel.select();
+            onTap();
+          },
+          child: SizedBox(
+            width: 50,
+            height: 50,
+            child: Stack(clipBehavior: Clip.none, children: [
+              Container(
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Sea.cream,
+                  border: Border.all(color: Sea.border, width: 3),
+                  boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 8, offset: Offset(0, 3))],
+                ),
+                alignment: Alignment.center,
+                child: Icon(icon, color: Sea.title, size: 28),
+              ),
+              if (badge)
+                Positioned(
+                  right: -2,
+                  top: -2,
+                  child: Container(
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      color: Sea.coral,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 2.5),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      );
 }

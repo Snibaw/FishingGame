@@ -40,16 +40,14 @@ Future<void> showAquarium(BuildContext context, Player player) {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Text('Aquarium', style: Sea.titleStyle),
           const SizedBox(height: 4),
-          Text(
-            fish.isEmpty ? 'Ton aquarium est vide : va pêcher !' : 'Tes ${fish.length} plus belles prises, dans leur plus belle robe.',
-            style: const TextStyle(color: Sea.inkSoft),
-          ),
+          if (fish.isEmpty) const Text('Ton aquarium est vide : va pêcher !', style: TextStyle(color: Sea.inkSoft)),
           const SizedBox(height: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(18),
             child: Container(
               height: MediaQuery.sizeOf(ctx).height * 0.55,
-              decoration: BoxDecoration(
+              // Bordure par-dessus le bac : rien ne déborde.
+              foregroundDecoration: BoxDecoration(
                 border: Border.all(color: Sea.border, width: 4),
                 borderRadius: BorderRadius.circular(18),
               ),
@@ -121,13 +119,14 @@ class _TankPainter extends CustomPainter {
       final rng = Random(f.seed * 31 + 7);
       final len = (40 + 90 * sqrt(f.sizeCm / maxCm)).clamp(40.0, 130.0);
       final speed = 18.0 + rng.nextDouble() * 26;
-      // Aller-retour d'un bord à l'autre : la position suit un triangle, le sens change aux bords.
-      final span = w + len;
+      // Aller-retour entre les deux vitres : le poisson fait demi-tour avant le bord.
+      final minX = len * 0.62 + 10, maxX = w - len * 0.62 - 10;
+      final span = max(1.0, maxX - minX);
       final p = (t * speed + rng.nextDouble() * span * 2) % (span * 2);
       final goingRight = p < span;
-      final x = (goingRight ? p : span * 2 - p) - len / 2;
+      final x = minX + (goingRight ? p : span * 2 - p);
       final band = 0.12 + rng.nextDouble() * 0.6;
-      final y = h * band + sin(t * 0.6 + f.seed) * 12;
+      final y = (h * band + sin(t * 0.6 + f.seed) * 12).clamp(len * 0.4 + 10, h - 100.0);
       drawFish(canvas, f.s, Offset(x, y),
           length: len, dir: goingRight ? 1 : -1, wobble: t * 6 + f.seed, variant: f.variant, showMouth: false);
     }

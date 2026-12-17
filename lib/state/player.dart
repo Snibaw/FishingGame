@@ -547,6 +547,25 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
+  /// Historique des dernières plongées (les plus récentes d'abord), affiché par le bouton Historique.
+  final List<DiveLog> history = [];
+  static const historySize = 20;
+
+  void logDive(DiveLog log) {
+    history.insert(0, log);
+    if (history.length > historySize) history.removeRange(historySize, history.length);
+    _changed();
+  }
+
+  /// Dernier objectif vu par le joueur : une pastille s'allume quand il change.
+  String goalSeen = '';
+
+  void markGoalSeen(String goal) {
+    if (goalSeen == goal) return;
+    goalSeen = goal;
+    _changed();
+  }
+
   /// Multiplicateur de valeur dû à la maîtrise de l'espèce.
   double masteryOf(String id) => masteryMult(bestiary[id]?.count ?? 0);
 
@@ -705,13 +724,14 @@ class Player extends ChangeNotifier {
 
   int get cardPackPrice => packPrice(CardPack.surprise);
 
-  /// Paquets achetés de chaque sorte (le prix de chacun monte à chaque achat).
+  /// Paquets achetés de chaque sorte (pour les statistiques).
   final Map<CardPack, int> packsBought = {};
 
   /// Rareté minimale garantie des prochains tirages achetés (index de CardRarity), dans l'ordre.
   final List<int> packMins = [];
 
-  int packPrice(CardPack p) => (p.basePrice * pow(1.5, packsBought[p] ?? 0) / 10).round() * 10;
+  /// Prix fixe : il ne monte pas après un achat (décision de Romain).
+  int packPrice(CardPack p) => p.basePrice;
 
   bool buyCardPack([CardPack p = CardPack.surprise]) {
     final price = packPrice(p);
@@ -802,7 +822,8 @@ class Player extends ChangeNotifier {
   static List<Species> speciesOfZone(Zone z) =>
       allSpecies.where((s) => !s.boss && Zone.at(s.minDepth) == z).toList();
 
-  bool zoneCollectionDone(Zone z) => speciesOfZone(z).every((s) => bestiary.containsKey(s.id));
+  /// Collection complète : toutes les espèces de la région découvertes ET touchées dans le bestiaire (plus de silhouette).
+  bool zoneCollectionDone(Zone z) => speciesOfZone(z).every((s) => bestiary[s.id]?.claimed ?? false);
   bool zoneCollectionClaimable(Zone z) => zoneCollectionDone(z) && !zoneCollections.contains(z.name);
   int get claimableCollections => Zone.values.where(zoneCollectionClaimable).length;
 
@@ -849,13 +870,13 @@ class Player extends ChangeNotifier {
     gold += (r.gold * level * ascensionGoldMult).round();
     scales += (r.scales * ascensionGoldMult).round();
     pearls += (r.pearls * ascensionGoldMult).round();
-    if (r.pack) {
+    if (r.pack != null) {
       if (unlocked(Feature.cartes) && canDrawMoreCards) {
         bonusCardPicks++;
         while (packMins.length < pendingCardPicks - 1) {
           packMins.add(0);
         }
-        packMins.add(CardRarity.rare.index);
+        packMins.add(r.pack!);
       } else {
         scales += 150;
       }
@@ -1107,6 +1128,8 @@ class Player extends ChangeNotifier {
     bossWins = 0;
     achClaimed.clear();
     carnetStep = 0;
+    history.clear();
+    goalSeen = '';
     zoneCollections.clear();
     fleet.clear();
     streakDay = 0;
@@ -1146,6 +1169,8 @@ class Player extends ChangeNotifier {
         'brakeTuto': brakeTutoSeen,
         'leviathan': _leviathanDay,
         'fleet': {for (final b in fleet.values) b.type.name: b.toJson()},
+        'hist': [for (final h in history) h.toJson()],
+        'goalSeen': goalSeen,
         'ach': {
           'n': totalCatches,
           'ch': totalChests,
@@ -1298,6 +1323,13 @@ class Player extends ChangeNotifier {
     streakDay = ach?['sd'] as int? ?? 0;
     _streakLast = ach?['sl'] as String? ?? '';
     carnetStep = ach?['cp'] as int? ?? 0;
+    history
+      ..clear()
+      ..addAll([
+        for (final h in (j['hist'] as List<dynamic>? ?? []))
+          if (h is Map<String, dynamic>) DiveLog.fromJson(h),
+      ]);
+    goalSeen = j['goalSeen'] as String? ?? '';
     // Anciennes sauvegardes : on reprend les records du bestiaire.
     if (j['rec'] == null) {
       for (final e in bestiary.entries) {
@@ -1382,12 +1414,38 @@ class ExcursionLoot {
 
 /// Paquets de cartes de l'échoppe.
 enum CardPack {
-  surprise('Paquet surprise', 'Un tirage de carte de plus, tout de suite.', 150, null),
-  rare('Paquet rare', 'Un tirage avec au moins une carte rare ou mieux.', 400, CardRarity.rare),
-  epique('Paquet épique', 'Un tirage avec au moins une carte épique ou mieux.', 1000, CardRarity.epique);
+  surprise('Paquet surprise', 'Un tirage de carte de plus, tout de suite.', 400, null),
+  rare('Paquet rare', 'Un tirage avec au moins une carte rare ou mieux.', 1000, CardRarity.rare),
+  epique('Paquet épique', 'Un tirage avec au moins une carte épique ou mieux.', 2500, CardRarity.epique);
 
   const CardPack(this.label, this.description, this.basePrice, this.atLeast);
   final String label, description;
   final int basePrice;
   final CardRarity? atLeast;
+}
+
+
+/// Une plongée de l'historique.
+class DiveLog {
+  DiveLog({required this.time, required this.depth, required this.gold, required this.fish, this.note = ''});
+
+  final DateTime time;
+  final double depth;
+  final int gold;
+
+  /// Noms des poissons ramenés.
+  final List<String> fish;
+
+  /// Ligne en plus : boss battu, coffre perdu, plongée abandonnée…
+  final String note;
+
+  Map<String, dynamic> toJson() => {'t': time.millisecondsSinceEpoch, 'd': depth, 'g': gold, 'f': fish, 'n': note};
+
+  factory DiveLog.fromJson(Map<String, dynamic> j) => DiveLog(
+        time: DateTime.fromMillisecondsSinceEpoch(j['t'] as int? ?? 0),
+        depth: (j['d'] as num? ?? 0).toDouble(),
+        gold: j['g'] as int? ?? 0,
+        fish: (j['f'] as List<dynamic>? ?? []).cast<String>(),
+        note: j['n'] as String? ?? '',
+      );
 }

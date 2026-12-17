@@ -388,6 +388,7 @@ class DiveGame extends FlameGame {
   bool reelPhase2 = false, _pullTaught = false;
   double tension = 0, pullTime = 0, pullCooldown = 0;
   bool get pulling => pullTime > 0;
+  static const _tensionPhase = false;
 
   // --- Entrées transmises par le widget ---
 
@@ -1620,8 +1621,8 @@ class DiveGame extends FlameGame {
       return;
     }
 
-    // Légendaire : à 60 %, il passe à la deuxième phase et se met à tirer.
-    if (reelStyle == ReelStyle.legende && !reelPhase2 && reelProgress >= 0.6) {
+    // Deuxième phase (il tire, jauge de tension) : retirée, Romain la trouvait incompréhensible.
+    if (_tensionPhase && reelStyle == ReelStyle.legende && !reelPhase2 && reelProgress >= 0.6) {
       reelPhase2 = true;
       pullCooldown = 0.8;
       flash = 0.4;
