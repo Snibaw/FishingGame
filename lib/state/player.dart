@@ -173,14 +173,23 @@ class Player extends ChangeNotifier {
 
   /// Doublons et perles pour passer du niveau N au niveau N+1 (index N-1).
   static const upgradeCopies = [2, 3, 5, 8];
-  static const upgradePearls = [1, 2, 4, 7];
+
+  /// Perles : de 60 (commune) à 300 (légendaire), puis de plus en plus cher à chaque niveau.
+  static int pearlBase(CardRarity r) => switch (r) {
+        CardRarity.depart || CardRarity.commune => 60,
+        CardRarity.peuCommune => 100,
+        CardRarity.rare => 150,
+        CardRarity.epique => 220,
+        CardRarity.legendaire || CardRarity.mythique => 300,
+      };
+  static const pearlLevelMult = [1.0, 1.5, 2.25, 3.5];
 
   /// Coût pour monter la carte d'un niveau, ou null si elle est au maximum (ou non possédée).
   (int, int)? cardUpgradeCost(String id) {
     final c = cardById(id);
     final lv = cardLevel(id);
     if (c == null || lv == 0 || lv >= c.maxLevel) return null;
-    return (upgradeCopies[lv - 1], upgradePearls[lv - 1]);
+    return (upgradeCopies[lv - 1], (pearlBase(c.rarity) * pearlLevelMult[lv - 1] / 10).round() * 10);
   }
 
   bool canUpgradeCard(String id) {
@@ -205,7 +214,7 @@ class Player extends ChangeNotifier {
   static const ascensionLevel = 25;
 
   /// Perles gagnées en faisant l'ascension maintenant.
-  int get pearlsForAscension => level < ascensionLevel ? 0 : 5 + (level - ascensionLevel);
+  int get pearlsForAscension => level < ascensionLevel ? 0 : 150 + 15 * (level - ascensionLevel);
 
   /// Bonus d'or permanent : +25 % par ascension.
   double get ascensionGoldMult => 1 + 0.25 * ascensions;
@@ -236,7 +245,7 @@ class Player extends ChangeNotifier {
     if (c != null && cardLevel(c.id) < c.maxLevel) {
       cardLevels[c.id] = cardLevel(c.id) + 1;
     } else {
-      pearls += 3;
+      pearls += 100;
     }
     _changed();
   }
@@ -717,6 +726,7 @@ class Player extends ChangeNotifier {
         'power': equippedPower,
         'copies': cardCopies,
         'pearls': pearls,
+        'pearlsV2': true,
         'ascensions': ascensions,
         'ascPick': ascensionPickPending,
         'tensionTuto': tensionTutoSeen,
@@ -772,6 +782,8 @@ class Player extends ChangeNotifier {
       ..clear()
       ..addAll((j['copies'] as Map<String, dynamic>? ?? {}).map((k, v) => MapEntry(k, v as int)));
     pearls = j['pearls'] as int? ?? 0;
+    // Les perles valent désormais 60 à 300 par amélioration (avant : 1 à 7) : on convertit l'ancien stock.
+    if (j['pearlsV2'] != true) pearls *= 40;
     ascensions = j['ascensions'] as int? ?? 0;
     ascensionPickPending = j['ascPick'] as bool? ?? false;
     tensionTutoSeen = j['tensionTuto'] as bool? ?? false;

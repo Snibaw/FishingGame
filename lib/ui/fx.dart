@@ -275,6 +275,7 @@ class _CatchRevealState extends State<_CatchReveal> with TickerProviderStateMixi
 }
 
 /// Taille du poisson comparée à un repère connu (une main, un humain, un bus), avec une petite animation.
+/// Taille comparée : une silhouette humaine (1,75 m) avec sa règle, et le poisson à la même échelle.
 class SizeCompare extends StatelessWidget {
   const SizeCompare({super.key, required this.species, required this.sizeCm, this.t = 1, this.color = Colors.white70});
   final Color color;
@@ -282,39 +283,93 @@ class SizeCompare extends StatelessWidget {
   final double sizeCm;
   final double t;
 
+  static const humanCm = 175.0;
+
   @override
   Widget build(BuildContext context) {
-    final (refName, refCm, icon) = sizeCm < 30
-        ? ('une main', 19.0, Icons.back_hand_rounded)
-        : sizeCm < 400
-            ? ('un humain', 175.0, Icons.accessibility_new_rounded)
-            : ('un bus', 1200.0, Icons.directions_bus_rounded);
-    const box = 86.0;
-    final k = box / max(refCm, sizeCm);
-    final ratio = sizeCm / refCm;
-    final ratioText = ratio >= 1 ? '${ratio.toStringAsFixed(ratio < 10 ? 1 : 0).replaceAll('.', ',')} fois $refName' : "${(ratio * 100).round()} % d'$refName";
-    return Column(
-      children: [
-        SizedBox(
-          height: box + 4,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Icon(icon, size: max(10.0, refCm * k), color: color.withValues(alpha: 0.75)),
-              const SizedBox(width: 14),
-              SizedBox(
-                width: max(14.0, sizeCm * k * Curves.easeOutBack.transform(t.clamp(0.0, 1.0))),
-                child: FittedBox(fit: BoxFit.contain, child: FishIcon(species: species, size: 120)),
-              ),
-            ],
+    return LayoutBuilder(builder: (context, box) {
+      const maxH = 120.0;
+      final maxW = min(box.maxWidth, 360.0) - 80;
+      final k = min(maxH / humanCm, maxW / max(sizeCm, 1));
+      final humanH = max(10.0, humanCm * k);
+      final fishW = max(16.0, sizeCm * k * Curves.easeOutBack.transform(t.clamp(0.0, 1.0)));
+      final ratio = sizeCm / humanCm;
+      final ratioText = ratio >= 1
+          ? '${ratio.toStringAsFixed(ratio < 10 ? 1 : 0).replaceAll('.', ',')} fois un humain'
+          : "${(ratio * 100).round()} % d'un humain";
+      return Column(
+        children: [
+          SizedBox(
+            height: max(humanH, fishW * 0.6) + 6,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                CustomPaint(size: Size(max(16, humanH * 0.36) + 30, humanH), painter: _HumanRuler(color, humanH > 40)),
+                const SizedBox(width: 12),
+                SizedBox(
+                  width: fishW,
+                  child: FittedBox(fit: BoxFit.contain, child: FishIcon(species: species, size: 120)),
+                ),
+              ],
+            ),
           ),
-        ),
-        Text('${sizeCm.toStringAsFixed(sizeCm < 100 ? 1 : 0).replaceAll('.', ',')} cm · $ratioText',
-            style: TextStyle(fontSize: 16, color: color)),
-      ],
-    );
+          const SizedBox(height: 4),
+          Text('${sizeCm.toStringAsFixed(sizeCm < 100 ? 1 : 0).replaceAll('.', ',')} cm · $ratioText',
+              style: TextStyle(fontSize: 16, color: color)),
+        ],
+      );
+    });
   }
+}
+
+/// Silhouette d'un humain debout, et à sa droite une règle : trait en bas, trait vertical, trait en haut.
+class _HumanRuler extends CustomPainter {
+  _HumanRuler(this.color, this.label);
+  final Color color;
+  final bool label;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final h = size.height;
+    final w = h * 0.36;
+    final p = Paint()..color = color.withValues(alpha: 0.8);
+    final cx = w / 2;
+    // Tête, corps, bras, jambes.
+    canvas.drawCircle(Offset(cx, h * 0.075), h * 0.07, p);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(cx - w * 0.26, h * 0.165, w * 0.52, h * 0.38), Radius.circular(w * 0.18)), p);
+    for (final s in [-1.0, 1.0]) {
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromLTWH(cx + s * w * 0.36 - w * 0.09, h * 0.18, w * 0.18, h * 0.34), Radius.circular(w * 0.09)),
+          p);
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromLTWH(cx + s * w * 0.13 - w * 0.11, h * 0.5, w * 0.22, h * 0.5), Radius.circular(w * 0.1)), p);
+    }
+    // Règle.
+    final rx = w + 10;
+    final line = Paint()
+      ..color = color
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset(rx, 1), Offset(rx, h - 1), line);
+    canvas.drawLine(Offset(rx - 5, 1), Offset(rx + 5, 1), line);
+    canvas.drawLine(Offset(rx - 5, h - 1), Offset(rx + 5, h - 1), line);
+    if (label) {
+      final tp = TextPainter(
+        text: TextSpan(text: '1,75 m', style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      canvas.save();
+      canvas.translate(rx + 4, h / 2 + tp.width / 2);
+      canvas.rotate(-pi / 2);
+      tp.paint(canvas, Offset.zero);
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HumanRuler old) => old.color != color;
 }
 
 class _Chip extends StatelessWidget {
@@ -503,23 +558,23 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
     choices = widget.player.drawCardChoice(widget.rng);
     _pos = 0;
     _buzzed.clear();
-    _deal = AnimationController(vsync: this, duration: Duration(milliseconds: _fanEnd + 750))
+    _deal = AnimationController(vsync: this, duration: Duration(milliseconds: _fanEnd + 600))
       ..addListener(_haptics)
       ..forward();
   }
 
-  // Étapes : l'éventail monte (900 ms), les cartes se retournent une à une, puis elles s'écartent en carrousel.
-  int get _fanEnd => 900 + 600 * choices.length + 200;
+  // Étapes : les trois cartes sont distribuées face visible, puis s'écartent tout de suite en grand carrousel.
+  int get _fanEnd => 450 + 140 * choices.length;
   double get _ms => _deal.value * _deal.duration!.inMilliseconds;
-  double _riseT(int i) => ((_ms - i * 120) / 700).clamp(0.0, 1.0);
-  double _flipT(int i) => ((_ms - 900 - i * 600) / 420).clamp(0.0, 1.0);
-  double get _spreadT => Curves.easeInOutCubic.transform(((_ms - _fanEnd) / 700).clamp(0.0, 1.0));
+  double _riseT(int i) => ((_ms - i * 140) / 480).clamp(0.0, 1.0);
+  double _flipT(int i) => 1.0;
+  double get _spreadT => Curves.easeInOutCubic.transform(((_ms - _fanEnd) / 550).clamp(0.0, 1.0));
   bool get _ready => _deal.value >= 1;
 
   final Set<int> _buzzed = {};
   void _haptics() {
     for (var i = 0; i < choices.length; i++) {
-      if (_flipT(i) > 0.5 && _buzzed.add(i)) {
+      if (_riseT(i) > 0.6 && _buzzed.add(i)) {
         final r = choices[i].rarity;
         r.index >= CardRarity.legendaire.index ? Feel.heavy() : Feel.select();
         Feel.play(r.index >= CardRarity.legendaire.index
@@ -582,7 +637,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
           return Stack(
             children: [
               // Les rayons tournent sans s'arrêter, derrière la carte de face, dès qu'une carte rare est retournée.
-              if (glow || (n > 0 && !_ready && choices.any((c) => c.rarity.index >= CardRarity.epique.index) && _flipT(n - 1) > 0))
+              if (glow || (n > 0 && !_ready && choices.any((c) => c.rarity.index >= CardRarity.epique.index) && _riseT(n - 1) > 0))
                 Positioned.fill(
                   child: CustomPaint(
                     painter: SunburstPainter(_spin.value * 2 * pi * 6, (front ?? choices.first).rarity.color,
@@ -593,7 +648,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
                 if (choices[i].rarity.index >= CardRarity.legendaire.index)
                   Positioned.fill(
                     child: CustomPaint(
-                      painter: BurstPainter(((_flipT(i) - 0.5) * 1.2).clamp(0.0, 1.0), [choices[i].rarity.color, Colors.white],
+                      painter: BurstPainter(((_ms - 140 * i - 300) / 900).clamp(0.0, 1.0), [choices[i].rarity.color, Colors.white],
                           count: 70, seed: i + 7),
                     ),
                   ),
@@ -756,7 +811,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
                       ? Transform(
                           alignment: Alignment.center,
                           transform: Matrix4.rotationY(pi),
-                          child: CardFace(card: c, width: w, note: _note(c)),
+                          child: CardFace(card: c, width: w, level: widget.player.cardLevel(c.id), copies: _copies(c)),
                         )
                       : ClipRRect(
                           borderRadius: BorderRadius.circular(16),
@@ -771,65 +826,172 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
     );
   }
 
-  String? _note(CardDef c) =>
-      widget.player.cards.contains(c.id)
-          ? (widget.player.cardLevel(c.id) < c.maxLevel ? 'Doublon : pour l\'améliorer' : 'Doublon : +20 écailles')
-          : null;
+  /// Doublon : la jauge montre ce que la carte donnerait (un doublon de plus).
+  (int, int?)? _copies(CardDef c) {
+    final p = widget.player;
+    if (!p.cards.contains(c.id)) return null;
+    final cost = p.cardUpgradeCost(c.id);
+    return (p.copiesOf(c.id) + 1, cost?.$1);
+  }
 }
 
 /// Face d'une carte. Les textes grandissent avec la carte.
+/// [compact] : version de la collection (sans la description). [level] : étoiles.
+/// [copies] : jauge de doublons façon Clash Royale (possédés / nécessaires), sans texte.
 class CardFace extends StatelessWidget {
-  const CardFace({super.key, required this.card, required this.width, this.note});
+  const CardFace(
+      {super.key, required this.card, required this.width, this.level = 0, this.copies, this.compact = false, this.equipped = false});
   final CardDef card;
   final double width;
-  final String? note;
+  final int level;
+  final (int, int?)? copies;
+  final bool compact;
+  final bool equipped;
 
   @override
   Widget build(BuildContext context) {
     final c = card;
     final col = c.rarity.color;
-    final k = (width / 150).clamp(0.8, 2.2);
-    return Container(
-      padding: EdgeInsets.all(8 * k),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        gradient: LinearGradient(
-          colors: [Color.lerp(col, Colors.black, 0.3)!, const Color(0xFF2A1A0E)],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
+    final k = (width / 150).clamp(0.7, 2.2);
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: width,
+          height: width * 1.45,
+          padding: EdgeInsets.fromLTRB(7 * k, 8 * k, 7 * k, 7 * k),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14 * k),
+            gradient: LinearGradient(
+              colors: [Color.lerp(col, Colors.black, 0.3)!, const Color(0xFF14303C)],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+            ),
+            border: Border.all(color: equipped ? Sea.gold : col, width: 2 + k),
+          ),
+          child: Column(
+            children: [
+              Text(c.rarity.label.toUpperCase(),
+                  maxLines: 1,
+                  style: TextStyle(color: col, fontSize: 9 * k, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+              SizedBox(height: 4 * k),
+              Icon(
+                switch (c.family) {
+                  CardFamily.gameplay => Icons.sports_esports_rounded,
+                  CardFamily.bonus => Icons.trending_up_rounded,
+                  CardFamily.meta => Icons.auto_awesome_rounded,
+                  CardFamily.pouvoir => powerIcons[c.id] ?? Icons.flash_on_rounded,
+                },
+                color: Colors.white,
+                size: width * (compact ? 0.32 : 0.24),
+              ),
+              SizedBox(height: 4 * k),
+              Text(c.name,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: Colors.white, fontSize: (compact ? 12.5 : 14) * k, fontWeight: FontWeight.w800, height: 1.1)),
+              if (!compact) ...[
+                SizedBox(height: 6 * k),
+                Expanded(
+                  child: Text(c.description,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.fade,
+                      style: TextStyle(color: Colors.white70, fontSize: 10.5 * k, height: 1.25)),
+                ),
+              ] else
+                const Spacer(),
+              if (level > 0 && c.maxLevel > 1)
+                Text('★' * level + '☆' * (c.maxLevel - level),
+                    style: TextStyle(color: Sea.gold, fontSize: 12 * k, letterSpacing: 1)),
+              if (copies != null) ...[
+                SizedBox(height: 3 * k),
+                CopiesBar(have: copies!.$1, need: copies!.$2, height: 14 * k),
+              ],
+            ],
+          ),
         ),
-        border: Border.all(color: col, width: 2 + k),
-      ),
-      child: Column(
+        // Pastille Pouvoir (bouton en plongée) ou Passif (toujours actif).
+        Positioned(
+          left: -5 * k,
+          top: -5 * k,
+          child: Container(
+            padding: EdgeInsets.all(2 * k),
+            decoration: BoxDecoration(
+              color: Sea.cream,
+              shape: BoxShape.circle,
+              border: Border.all(color: c.isPower ? Sea.coral : Sea.teal, width: 2),
+            ),
+            child: GameIcon(c.isPower ? 'power' : 'passive', size: 20 * k),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Jauge de doublons : bleue en cours, verte avec une flèche quand on peut améliorer, « MAX » au niveau maximum.
+class CopiesBar extends StatelessWidget {
+  const CopiesBar({super.key, required this.have, required this.need, this.height = 16});
+  final int have;
+  final int? need;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = need;
+    final ready = n != null && have >= n;
+    final ratio = n == null ? 1.0 : (have / n).clamp(0.0, 1.0);
+    final fill = n == null ? Sea.rare : (ready ? const Color(0xFF3BC46B) : const Color(0xFF3C8FE0));
+    return SizedBox(
+      height: height,
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          Text(c.rarity.label.toUpperCase(),
-              style: TextStyle(color: col, fontSize: 10 * k, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
-          if (note != null)
-            Text(note!, style: TextStyle(color: const Color(0xFFFFD166), fontSize: 11 * k, fontWeight: FontWeight.w900)),
-          SizedBox(height: 4 * k),
-          Icon(
-            switch (c.family) {
-              CardFamily.gameplay => Icons.sports_esports_rounded,
-              CardFamily.bonus => Icons.trending_up_rounded,
-              CardFamily.meta => Icons.auto_awesome_rounded,
-              CardFamily.pouvoir => powerIcons[c.id] ?? Icons.flash_on_rounded,
-            },
-            color: Colors.white,
-            size: width * 0.24,
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xFF0B1E28),
+                borderRadius: BorderRadius.circular(height / 2),
+                border: Border.all(color: const Color(0xFF071219), width: 1.5),
+              ),
+            ),
           ),
-          SizedBox(height: 4 * k),
-          Text(c.name,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              style: TextStyle(color: Colors.white, fontSize: 14 * k, fontWeight: FontWeight.w800)),
-          SizedBox(height: 6 * k),
-          Expanded(
-            child: Text(c.description,
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.fade,
-                style: TextStyle(color: Colors.white70, fontSize: 10.5 * k, height: 1.25)),
+          Positioned.fill(
+            child: FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: ratio,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                      colors: [Color.lerp(fill, Colors.white, 0.25)!, fill],
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter),
+                  borderRadius: BorderRadius.circular(height / 2),
+                ),
+              ),
+            ),
           ),
-          Text(c.family.label, style: TextStyle(color: Colors.white38, fontSize: 9 * k)),
+          Center(
+            child: Text(n == null ? 'MAX' : '$have/$n',
+                style: TextStyle(
+                    color: Colors.white,
+                    fontSize: height * 0.72,
+                    fontWeight: FontWeight.w900,
+                    height: 1,
+                    shadows: const [Shadow(color: Colors.black, blurRadius: 2, offset: Offset(0, 1))])),
+          ),
+          if (ready)
+            Positioned(
+              left: -height * 0.4,
+              top: -height * 0.15,
+              child: Container(
+                width: height * 1.3,
+                height: height * 1.3,
+                decoration: const BoxDecoration(color: Color(0xFF3BC46B), shape: BoxShape.circle),
+                child: Icon(Icons.arrow_upward_rounded, color: Colors.white, size: height),
+              ),
+            ),
         ],
       ),
     );

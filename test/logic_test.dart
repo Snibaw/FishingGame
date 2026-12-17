@@ -162,7 +162,7 @@ void main() {
     expect(p.cardLevel('lest'), 1);
     expect(p.copiesOf('lest'), 2);
     expect(p.canUpgradeCard('lest'), isFalse);
-    p.pearls = 1;
+    p.pearls = p.cardUpgradeCost('lest')!.$2;
     expect(p.canUpgradeCard('lest'), isTrue);
     p.upgradeCard('lest');
     expect(p.cardLevel('lest'), 2);

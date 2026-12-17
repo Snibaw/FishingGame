@@ -117,7 +117,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       if (!mounted) return;
       await showCatchReveal(context, c);
     }
-    if (rewards.isNotEmpty && mounted) await showChestDialog(context, rewards);
+    if ((rewards.isNotEmpty || results.isNotEmpty) && mounted) {
+      await showDiveLoot(context,
+          depth: outcome.maxDepth,
+          catches: results,
+          chests: rewards,
+          mult: outcome.catches.fold<double>(1, (a, h) => max(a, h.mult)));
+    }
     if (records.isNotEmpty && mounted) await showNewRecords(context, records);
     if (player.level > before && mounted) await showLevelUp(context, player, before, player.level);
     // La première carte attend le tutoriel au doigt sur le bouton.
@@ -132,7 +138,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     fx.variantLuck *= player.debugLuck;
     fx.leviathan = player.leviathanAvailable;
     // Les boss de zone arrivent une fois les bases acquises.
-    fx.bosses = player.level >= 5;
+    fx.bosses = player.level >= 7;
     fx.recordDepth = player.bestDepth;
     fx.known = player.bestiary.keys.toSet();
     fx.bossesBeaten = player.bossesBeaten.toSet();
@@ -246,17 +252,27 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       if (started)
                         Row(
                           children: [
-                            _Pill(icon: 'coin', text: '${player.gold}'),
-                            if (player.scales > 0) ...[
-                              const SizedBox(width: 6),
-                              _Pill(icon: 'scale', text: '${player.scales}'),
-                            ],
-                            if (player.pearls > 0 || player.ascensions > 0) ...[
-                              const SizedBox(width: 6),
-                              _Pill(icon: 'pearl', text: '${player.pearls}'),
-                            ],
-                            const SizedBox(width: 8),
-                            Expanded(
+                            // Les monnaies rétrécissent si les nombres deviennent grands.
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                  _Pill(icon: 'coin', text: '${player.gold}'),
+                                  if (player.scales > 0) ...[
+                                    const SizedBox(width: 6),
+                                    _Pill(icon: 'scale', text: '${player.scales}'),
+                                  ],
+                                  if (player.pearls > 0 || player.ascensions > 0) ...[
+                                    const SizedBox(width: 6),
+                                    _Pill(icon: 'pearl', text: '${player.pearls}'),
+                                  ],
+                                ]),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            SizedBox(
+                              width: 96,
                               child: _Pill(
                                 icon: 'xp',
                                 text: '${player.level}',
@@ -274,7 +290,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             ),
                           ],
                         ),
-                      if (player.unlocked(Feature.poissonDuJour) || player.unlocked(Feature.maree)) ...[
+                      if (player.unlocked(Feature.poissonDuJour) || player.unlocked(Feature.maree) || player.wanted != null) ...[
                         const SizedBox(height: 10),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
@@ -286,7 +302,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               ),
                             const SizedBox(width: 10),
                             if (player.unlocked(Feature.maree))
-                              Expanded(child: KeyedSubtree(key: _coachKeys[Feature.maree], child: _TideBanner(pulse: _waves))) else const Spacer(),
+                              KeyedSubtree(key: _coachKeys[Feature.maree], child: _TideBanner(pulse: _waves)),
+                            const Spacer(),
+                            // Poisson recherché : médaillon encadré d'or, bulle ×1,5.
+                            if (player.wanted != null)
+                              _Medallion(
+                                ring: Sea.rare,
+                                badge: '×1,5',
+                                badgeColor: Sea.rare,
+                                bottom: 'Recherché',
+                                onTap: () => showSpeciesSheet(context, player, speciesById(player.wanted!)),
+                                child: FishIcon(species: speciesById(player.wanted!), size: 60),
+                              ),
                           ],
                         ),
                       ],
@@ -432,7 +459,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 onCaught: () async {
                   Feel.medium();
                   final rewards = player.gullReward();
-                  await showChestDialog(context, rewards);
+                  await showDiveLoot(context, depth: 0, catches: const [], chests: rewards, mult: 1, title: 'Cadeau de la mouette');
                 },
               ),
               if (newFeature != null) _coach(newFeature),
@@ -516,7 +543,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ),
                 FilledButton(onPressed: () => player.debugAdd(gold: 1000), child: const Text('+1000 or')),
                 FilledButton(onPressed: () => player.debugAdd(scales: 100), child: const Text('+100 écailles')),
-                FilledButton(onPressed: () => player.debugAdd(pearls: 10), child: const Text('+10 perles')),
+                FilledButton(onPressed: () => player.debugAdd(pearls: 300), child: const Text('+300 perles')),
                 FilledButton(
                   onPressed: () => setState(() => player.debugLuck = player.debugLuck > 1 ? 1 : 50),
                   child: Text(player.debugLuck > 1 ? 'Raretés ×50 : ON' : 'Raretés ×50 : OFF'),
@@ -629,7 +656,75 @@ class _DailyFish extends StatelessWidget {
   }
 }
 
-/// La marée : bonus en cours, ou temps avant la prochaine.
+/// Médaillon rond de l'accueil (marée, poisson recherché) : contenu au centre, bulle en haut, pastille en bas.
+class _Medallion extends StatelessWidget {
+  const _Medallion(
+      {required this.child, required this.badge, required this.badgeColor, this.bottom, this.ring = Sea.border, this.glow = 0, this.onTap});
+  final Widget child;
+  final String badge;
+  final Color badgeColor;
+  final String? bottom;
+  final Color ring;
+  final double glow;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: SizedBox(
+        width: 84,
+        height: 80,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              left: 0,
+              top: 0,
+              child: Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Sea.cream,
+                  border: Border.all(color: ring, width: 3),
+                  boxShadow: [
+                    const BoxShadow(color: Color(0x44000000), blurRadius: 8),
+                    if (glow > 0) BoxShadow(color: ring.withValues(alpha: 0.6 * glow), blurRadius: 18, spreadRadius: 2),
+                  ],
+                ),
+                alignment: Alignment.center,
+                child: child,
+              ),
+            ),
+            Positioned(
+              right: 0,
+              top: -4,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                    color: badgeColor, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white, width: 2)),
+                child: Text(badge, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
+              ),
+            ),
+            if (bottom != null)
+              Positioned(
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(color: Sea.title, borderRadius: BorderRadius.circular(10)),
+                  child: Text(bottom!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11)),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// La marée en médaillon : l'effet en bulle, le temps avant (ou restant) en bas. Elle s'illumine quand elle est haute.
 class _TideBanner extends StatelessWidget {
   const _TideBanner({required this.pulse});
   final Animation<double> pulse;
@@ -641,23 +736,20 @@ class _TideBanner extends StatelessWidget {
       builder: (_, _) {
         final t = Tide.at(DateTime.now());
         final m = t.wait.inMinutes, sec = t.wait.inSeconds % 60;
-        final text = t.active
-            ? 'Marée haute : ${t.effect.label}\nencore $m:${sec.toString().padLeft(2, '0')}'
-            : 'Marée dans ${m + 1} min\n${t.effect.label}';
-        return _Glass(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.waves_rounded, color: t.active ? const Color(0xFF1F78A8) : Sea.inkSoft),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(text,
-                    style: TextStyle(
-                        color: t.active ? const Color(0xFF1F5F8A) : Sea.ink,
-                        fontWeight: t.active ? FontWeight.w900 : FontWeight.w600)),
-              ),
-            ],
-          ),
+        final glow = t.active ? (sin(pulse.value * 2 * pi * 3) + 1) / 2 : 0.0;
+        return _Medallion(
+          ring: t.active ? Sea.teal : Sea.border,
+          glow: glow,
+          badge: t.effect.label,
+          badgeColor: t.active ? Sea.teal : Sea.subtitle,
+          bottom: t.active ? '$m:${sec.toString().padLeft(2, '0')}' : 'dans ${m + 1} min',
+          onTap: () => ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(
+                content: Text(t.active
+                    ? 'Marée haute : ${t.effect.label} pendant encore $m min $sec s.'
+                    : 'Prochaine marée haute dans ${m + 1} min : ${t.effect.label} pendant 5 minutes.'))),
+          child: Opacity(opacity: t.active ? 1 : 0.75, child: const GameIcon('tide', size: 50)),
         );
       },
     );

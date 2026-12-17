@@ -4,18 +4,20 @@ import 'cards.dart';
 
 /// Améliorations de la canne, achetées en or. Équilibrage centralisé ici.
 enum Upgrade {
-  poumons('Poumons', 'Retiens ton souffle plus longtemps pour plonger plus loin', 30, maxLevel: 25, unlockLevel: 2),
-  plomb('Plomb', 'L\'hameçon descend plus vite', 40, maxLevel: 25, unlockLevel: 4),
+  // Ordre de déblocage voulu par Romain : plomb d'abord, puis du moins au plus intéressant.
+  // Plomb et poumons, les plus utiles, coûtent le plus cher et grimpent le plus vite.
+  poumons('Poumons', 'Retiens ton souffle plus longtemps pour plonger plus loin', 150, maxLevel: 25, unlockLevel: 11, growth: 1.42),
+  plomb('Plomb', 'L\'hameçon descend plus vite', 70, maxLevel: 25, unlockLevel: 2, growth: 1.42),
 
   /// Retirée (Romain : un gros hameçon accroche tout et empêche de descendre). Gardée pour les sauvegardes.
   hamecon('Hameçon', 'Retirée', 35, maxLevel: 0, unlockLevel: 9999),
-  criee('Criée', 'Les poissons se vendent plus cher', 80, maxLevel: 30, unlockLevel: 5),
-  ferrage('Ferrage', 'Agrandit la zone verte du mini-jeu de ferrage', 45, maxLevel: 15, unlockLevel: 7),
-  lanterne('Lanterne', 'Plus de lumière autour de l\'hameçon dans le noir', 50, maxLevel: 15, unlockLevel: 8),
-  moulinet('Moulinet', 'L\'hameçon suit ton doigt plus vite', 25, maxLevel: 15, unlockLevel: 9),
+  criee('Criée', 'Les poissons se vendent plus cher', 110, maxLevel: 30, unlockLevel: 9, growth: 1.38),
+  ferrage('Ferrage', 'Agrandit la zone verte du mini-jeu de ferrage', 40, maxLevel: 15, unlockLevel: 3, growth: 1.34),
+  lanterne('Lanterne', 'Plus de lumière autour de l\'hameçon dans le noir', 60, maxLevel: 15, unlockLevel: 7, growth: 1.34),
+  moulinet('Moulinet', 'L\'hameçon suit ton doigt plus vite', 35, maxLevel: 15, unlockLevel: 5, growth: 1.34),
 
   /// Amélioration rare : 5 niveaux seulement, de plus en plus chers.
-  esquive('Esquive', 'Chaque poisson frôlé sans le toucher augmente plus le butin', 600, maxLevel: 5, unlockLevel: 10, growth: 3.2);
+  esquive('Esquive', 'Chaque poisson frôlé sans le toucher augmente plus le butin', 600, maxLevel: 5, unlockLevel: 14, growth: 3.2);
 
   const Upgrade(this.label, this.description, this.baseCost,
       {required this.maxLevel, required this.unlockLevel, this.growth = 1.32});

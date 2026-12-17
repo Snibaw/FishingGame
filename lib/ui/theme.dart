@@ -154,10 +154,16 @@ class RopeButton extends StatelessWidget {
     this.shadow = Sea.coralShadow,
     this.serif = false,
     this.width,
+    this.trailing,
   });
   final String label;
   final String? icon;
-  final VoidCallback onTap;
+
+  /// Élément après le texte (par exemple un prix).
+  final Widget? trailing;
+
+  /// Null : bouton inactif.
+  final VoidCallback? onTap;
   final double height;
   final double fontSize;
   final Color color, shadow;
@@ -167,6 +173,7 @@ class RopeButton extends StatelessWidget {
   /// Variante turquoise du gros bouton « Pêcher ».
   const RopeButton.fish({super.key, required this.label, required this.onTap, this.height = 76, this.fontSize = 34, this.width = 172})
       : icon = null,
+        trailing = null,
         color = Sea.teal,
         shadow = Sea.tealShadow,
         serif = true;
@@ -204,6 +211,7 @@ class RopeButton extends StatelessWidget {
                       )),
                 ),
               ),
+              ?trailing,
             ],
           ),
         ),
