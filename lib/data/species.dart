@@ -225,7 +225,45 @@ const List<Species> allSpecies = [
     color: Color(0xFF6D6A70), belly: Color(0xFFB4B0B8),
   ),
 
-  // --- Boss de zone (un par zone, au fond de la zone) ---
+  // --- La fosse (600 à 1000 m, avec la coque renforcée) ---
+  Species(
+    id: 'lanterne_geante', name: 'Poisson-lanterne géant', minDepth: 600, maxDepth: 1000,
+    rarity: Rarity.commun, value: 180, xp: 30, sizeCm: 30, speed: 70,
+    length: 60, bodyRatio: 0.3, glows: true,
+    color: Color(0xFF1C2A44), belly: Color(0xFF7FE3FF),
+  ),
+  Species(
+    id: 'gulper', name: 'Anguille pélican', minDepth: 620, maxDepth: 1000,
+    rarity: Rarity.peuCommun, value: 260, xp: 38, sizeCm: 75, speed: 55,
+    length: 100, bodyRatio: 0.14, glows: true,
+    color: Color(0xFF0E0E14), belly: Color(0xFFFF6B8A),
+  ),
+  Species(
+    id: 'dumbo', name: 'Pieuvre dumbo', minDepth: 650, maxDepth: 1000,
+    rarity: Rarity.rare, value: 420, xp: 55, sizeCm: 20, speed: 40,
+    length: 56, bodyRatio: 0.7, erratic: true,
+    color: Color(0xFFE59A7A), belly: Color(0xFFFFD6C2),
+  ),
+  Species(
+    id: 'chimere', name: 'Chimère', minDepth: 700, maxDepth: 1000,
+    rarity: Rarity.epique, value: 800, xp: 80, sizeCm: 120, speed: 60,
+    length: 120, bodyRatio: 0.22,
+    color: Color(0xFF8A8FA8), belly: Color(0xFFDCE0F0),
+  ),
+  Species(
+    id: 'vampire', name: 'Calmar vampire', minDepth: 750, maxDepth: 1000,
+    rarity: Rarity.legendaire, value: 2000, xp: 150, sizeCm: 30, speed: 75,
+    length: 70, bodyRatio: 0.35, glows: true, erratic: true,
+    color: Color(0xFF5A0E1E), belly: Color(0xFF3FD0FF),
+  ),
+
+  // --- Boss : une échelle de dix, chacun attend à sa profondeur (minDepth) ---
+  Species(
+    id: 'boss_crabe', name: 'Crabe géant', minDepth: 20, maxDepth: 20,
+    rarity: Rarity.legendaire, value: 300, xp: 100, sizeCm: 90, speed: 30,
+    length: 150, bodyRatio: 0.6, boss: true,
+    color: Color(0xFFD2452E), belly: Color(0xFFF6B39A),
+  ),
   Species(
     id: 'boss_dorade', name: 'Dorade royale géante', minDepth: 40, maxDepth: 40,
     rarity: Rarity.legendaire, value: 700, xp: 200, sizeCm: 120, speed: 50,
@@ -239,10 +277,22 @@ const List<Species> allSpecies = [
     color: Color(0xFF5A6C7A), belly: Color(0xFFD8DEE3),
   ),
   Species(
+    id: 'boss_requin', name: 'Requin bouledogue', minDepth: 150, maxDepth: 150,
+    rarity: Rarity.legendaire, value: 3500, xp: 500, sizeCm: 340, speed: 110,
+    length: 230, bodyRatio: 0.28, boss: true,
+    color: Color(0xFF6E7B86), belly: Color(0xFFE4E8EC),
+  ),
+  Species(
     id: 'boss_espadon', name: 'Espadon', minDepth: 200, maxDepth: 200,
     rarity: Rarity.legendaire, value: 5000, xp: 600, sizeCm: 400, speed: 130,
     length: 240, bodyRatio: 0.2, boss: true,
     color: Color(0xFF2B3E5C), belly: Color(0xFFC6CFDA),
+  ),
+  Species(
+    id: 'boss_orque', name: 'Orque', minDepth: 280, maxDepth: 280,
+    rarity: Rarity.legendaire, value: 7000, xp: 700, sizeCm: 700, speed: 100,
+    length: 260, bodyRatio: 0.32, boss: true,
+    color: Color(0xFF111418), belly: Color(0xFFF4F6F8),
   ),
   Species(
     id: 'boss_calmar', name: 'Calmar géant', minDepth: 350, maxDepth: 350,
@@ -251,10 +301,22 @@ const List<Species> allSpecies = [
     color: Color(0xFFA8323A), belly: Color(0xFFE8A0A0),
   ),
   Species(
-    id: 'boss_leviathan', name: 'Léviathan', minDepth: 500, maxDepth: 500,
-    rarity: Rarity.legendaire, value: 25000, xp: 1300, sizeCm: 2500, speed: 70,
+    id: 'boss_baleine', name: 'Baleine noire', minDepth: 450, maxDepth: 450,
+    rarity: Rarity.legendaire, value: 15000, xp: 1000, sizeCm: 1500, speed: 50,
+    length: 290, bodyRatio: 0.3, boss: true,
+    color: Color(0xFF1E2833), belly: Color(0xFF8A99A8),
+  ),
+  Species(
+    id: 'boss_leviathan', name: 'Léviathan', minDepth: 700, maxDepth: 700,
+    rarity: Rarity.legendaire, value: 25000, xp: 1500, sizeCm: 2500, speed: 70,
     length: 280, bodyRatio: 0.16, boss: true, glows: true,
     color: Color(0xFF15202E), belly: Color(0xFF3FD0C0),
+  ),
+  Species(
+    id: 'boss_kraken', name: 'Kraken', minDepth: 950, maxDepth: 950,
+    rarity: Rarity.legendaire, value: 60000, xp: 2200, sizeCm: 3000, speed: 60,
+    length: 300, bodyRatio: 0.45, boss: true, glows: true,
+    color: Color(0xFF4A0F2A), belly: Color(0xFFFF6B6B),
   ),
 ];
 
@@ -288,8 +350,24 @@ const Map<String, String> reelTraits = {
   'requin_lutin': 'feinte',
   'dragon_abysses': 'saccades',
   'grenadier': 'lent',
+  'lanterne_geante': 'nerveux',
+  'gulper': 'feinte',
+  'dumbo': 'lent',
+  'chimere': 'saccades',
+  'vampire': 'feinte',
 };
 
+/// Les boss, du moins profond au plus profond.
+final List<Species> bossLadder = allSpecies.where((s) => s.boss).toList()..sort((a, b) => a.minDepth.compareTo(b.minDepth));
+
 /// Boss « évolués » : à partir de 200 m, ils se combattent sur leurs points faibles.
-/// Valeur = palier de difficulté (0 espadon, 1 calmar géant, 2 Léviathan).
-const Map<String, int> evolvedBosses = {'boss_espadon': 0, 'boss_calmar': 1, 'boss_leviathan': 2};
+/// Valeur = palier de difficulté (0 : points faibles, 1 : avec le harpon, 2 : les plus durs).
+const Map<String, int> evolvedBosses = {
+  'boss_requin': 0,
+  'boss_espadon': 0,
+  'boss_orque': 0,
+  'boss_calmar': 1,
+  'boss_baleine': 1,
+  'boss_leviathan': 2,
+  'boss_kraken': 2,
+};

@@ -561,12 +561,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   String? _goal() {
     final record = player.bestDepth;
     final bosses = player.level >= 7 || player.ascensions > 0;
+    final hull = player.levelOf(Upgrade.coque) > 0;
     if (bosses) {
-      for (final z in Zone.values) {
-        if (player.bossesBeaten.contains(z.bossId)) continue;
-        final name = speciesById(z.bossId).name;
-        final d = z.bossDepth.round();
-        return record + 5 >= z.bossDepth ? 'Bats le boss : $name ($d m)' : 'Descends à $d m pour trouver $name';
+      for (final b in bossLadder) {
+        if (player.bossesBeaten.contains(b.id)) continue;
+        final d = b.minDepth.round();
+        if (d >= 600 && !hull) {
+          if (player.ascensions > 0) return 'Achète la coque renforcée pour la fosse';
+          break;
+        }
+        return record + 5 >= d ? 'Bats le boss : ${b.name} ($d m)' : 'Descends à $d m pour trouver ${b.name}';
       }
     } else {
       for (final z in Zone.values.skip(1)) {

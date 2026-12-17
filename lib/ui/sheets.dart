@@ -109,12 +109,12 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
             ]),
             const SizedBox(height: 12),
             for (final u in [...Upgrade.values]..sort((a, b) => a.unlockLevel - b.unlockLevel))
-              if (player.level >= u.unlockLevel || player.levelOf(u) > 0) _UpgradeTile(player: player, upgrade: u),
-            if (Upgrade.values.any((u) => u.maxLevel > 0 && player.level < u.unlockLevel && player.levelOf(u) == 0))
+              if (player.upgradeVisible(u) && (player.level >= u.unlockLevel || player.levelOf(u) > 0)) _UpgradeTile(player: player, upgrade: u),
+            if (Upgrade.values.any((u) => player.upgradeVisible(u) && u.maxLevel > 0 && player.level < u.unlockLevel && player.levelOf(u) == 0))
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: Text(
-                  'Nouvelle amélioration au niveau ${Upgrade.values.where((u) => u.maxLevel > 0 && player.level < u.unlockLevel).map((u) => u.unlockLevel).reduce(min)}',
+                  'Nouvelle amélioration au niveau ${Upgrade.values.where((u) => player.upgradeVisible(u) && u.maxLevel > 0 && player.level < u.unlockLevel).map((u) => u.unlockLevel).reduce(min)}',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Sea.inkSoft),
                 ),
@@ -221,7 +221,7 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
                 sliver: SliverToBoxAdapter(
                   child: Text(
-                    player.bestDepth >= z.top ? '${z.label}  (${z.top.round()} m${z == Zone.abysses ? ' et plus' : ' à ${z.bottom.round()} m'})' : 'Zone inconnue',
+                    player.bestDepth >= z.top ? '${z.label}  (${z.top.round()} m${z.bottomless ? ' et plus' : ' à ${z.bottom.round()} m'})' : 'Zone inconnue',
                     style: const TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w800, fontSize: 16),
                   ),
                 ),

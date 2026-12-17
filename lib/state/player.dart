@@ -289,7 +289,10 @@ class Player extends ChangeNotifier {
   final Set<String> seenUpgrades = {};
 
   List<Upgrade> get newUpgrades =>
-      Upgrade.values.where((u) => level >= u.unlockLevel && !seenUpgrades.contains(u.name)).toList();
+      Upgrade.values.where((u) => upgradeVisible(u) && level >= u.unlockLevel && !seenUpgrades.contains(u.name)).toList();
+
+  /// La coque renforcée n'apparaît qu'après la première ascension.
+  bool upgradeVisible(Upgrade u) => u != Upgrade.coque || ascensions > 0;
 
   void markUpgradesSeen() {
     final added = newUpgrades.map((u) => u.name).toList();
@@ -442,6 +445,7 @@ class Player extends ChangeNotifier {
   // --- Actions ---
 
   bool canBuy(Upgrade u) =>
+      upgradeVisible(u) &&
       (level >= u.unlockLevel || levelOf(u) > 0) && levelOf(u) < u.maxLevel && gold >= u.costAt(levelOf(u));
 
   void buy(Upgrade u) {

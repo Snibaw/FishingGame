@@ -17,7 +17,10 @@ enum Upgrade {
   moulinet('Moulinet', 'L\'hameçon suit ton doigt plus vite', 35, maxLevel: 15, unlockLevel: 5, growth: 1.34),
 
   /// Amélioration rare : 5 niveaux seulement, de plus en plus chers.
-  esquive('Esquive', 'Chaque poisson frôlé sans le toucher augmente plus le butin', 600, maxLevel: 5, unlockLevel: 14, growth: 3.2);
+  esquive('Esquive', 'Chaque poisson frôlé sans le toucher augmente plus le butin', 600, maxLevel: 5, unlockLevel: 14, growth: 3.2),
+
+  /// Ouvre la fosse (sous 600 m). Proposée seulement après la première ascension.
+  coque('Coque renforcée', 'Résiste à la pression : ouvre la fosse, sous 600 m', 25000, maxLevel: 1, unlockLevel: 10);
 
   const Upgrade(this.label, this.description, this.baseCost,
       {required this.maxLevel, required this.unlockLevel, this.growth = 1.32});
@@ -59,6 +62,8 @@ enum Upgrade {
         return '+${(s.dodgeStep * 100).round()} % par poisson';
       case Upgrade.criee:
         return '×${s.sellMultiplier.toStringAsFixed(2)}';
+      case Upgrade.coque:
+        return level > 0 ? 'Fosse ouverte' : 'Fosse fermée';
     }
   }
 }
@@ -73,6 +78,7 @@ class DiveStats {
     required this.reelZone,
     required this.mouthRadius,
     required this.sellMultiplier,
+    this.hull = false,
     required this.cards,
     this.dodgeStep = 0.05,
   });
@@ -93,6 +99,7 @@ class DiveStats {
       mouthRadius: 13.0,
       dodgeStep: 0.05 + 0.01 * l(Upgrade.esquive) + c.dodgeBonus,
       sellMultiplier: (1.0 + 0.12 * l(Upgrade.criee)) * c.sellMult,
+      hull: l(Upgrade.coque) > 0,
       cards: c,
     );
   }
@@ -116,4 +123,7 @@ class DiveStats {
   /// Rayon de la zone qui accroche la bouche, en pixels.
   final double mouthRadius;
   final double sellMultiplier;
+
+  /// Coque renforcée : la fosse est ouverte (sinon, un requin géant avale l'hameçon sous 600 m).
+  final bool hull;
 }

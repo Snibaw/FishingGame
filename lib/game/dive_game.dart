@@ -239,7 +239,7 @@ class DiveGame extends FlameGame {
   final List<SwimmingFish> fishes = [];
   final List<HazardObj> hazards = [];
   Zone zone = Zone.lagon;
-  final Set<Zone> _bossSpawned = {};
+  final Set<String> _bossSpawned = {};
   double stunTimer = 0;
 
   /// Explosions d'oursins : position et âge.
@@ -363,6 +363,10 @@ class DiveGame extends FlameGame {
 
   /// Frein volontaire : un 2e doigt bascule entre vitesse lente et normale.
   bool _slowMode = false;
+
+  /// Requin géant de la fosse (-1 : pas là), et l'hameçon avalé.
+  double _shark = -1;
+  bool _hookEaten = false;
 
   /// Ralenti des grosses prises (temps réel restant).
   double _slowMo = 0;
@@ -753,7 +757,29 @@ class DiveGame extends FlameGame {
       _brakeTutoTime += dt;
       return;
     }
-    timeLeft -= dt;
+    // Sous 600 m sans coque renforcée : un requin géant avale l'hameçon, on remonte avec ses prises.
+    if (_shark >= 0) {
+      _shark += dt;
+      if (_shark > 0.95 && !_hookEaten) {
+        _hookEaten = true;
+        flash = 0.5;
+        Feel.heavy();
+        Feel.play(Sfx.echappe);
+      }
+      if (_shark > 2.2) {
+        _showBanner(caught ? 'Trop profond ! Tu gardes tes prises.' : 'Trop profond pour ta coque !', 2.4, const Color(0xFFFF8A65));
+        phase = DivePhase.ascending;
+      }
+      return;
+    }
+    if (!stats.hull && hookY / ppm >= 600) {
+      _shark = 0;
+      _showBanner('Quelque chose d\'énorme approche…', 2, const Color(0xFFFF8A65));
+      Feel.medium();
+      return;
+    }
+    // La pression de la fosse : l'air baisse plus vite.
+    timeLeft -= dt * (zone.hazard == Hazard.pression ? 1.3 : 1);
     if (timeLeft <= 0) {
       timeLeft = 0;
       if (caught) {
@@ -877,8 +903,8 @@ class DiveGame extends FlameGame {
   double _spawnGap(double depth) => ppm * (1.4 + 3.6 * (1 - densityAt(depth))) * (0.7 + rng.nextDouble() * 0.6);
 
   Species? _pickSpecies(double depth) {
-    // Sous 600 m, les espèces des abysses continuent jusqu'au bout.
-    final d = min(depth, 590.0);
+    // Sous 1000 m, les espèces de la fosse continuent jusqu'au bout.
+    final d = min(depth, 990.0);
     final pool = allSpecies.where((s) => !s.boss && d >= s.minDepth && d <= s.maxDepth).toList();
     if (pool.isEmpty) return null;
     // Les appâts favorisent les raretés ou une espèce précise.
@@ -1015,8 +1041,8 @@ class DiveGame extends FlameGame {
   /// Le ferrage se fait une seule fois, quand les crochets sont pleins ou que l'air manque.
   void _hookFish(SwimmingFish f) {
     caughtFish.add(f);
-    // Sous 600 m, chaque tranche de 100 m ajoute +10 % de valeur et d'XP.
-    f.mult = lootMult * (1 + 0.1 * max(0.0, (f.y / ppm - 600) / 100));
+    // Sous 1000 m, chaque tranche de 100 m ajoute +10 % de valeur et d'XP.
+    f.mult = lootMult * (1 + 0.1 * max(0.0, (f.y / ppm - 1000) / 100));
     hookCooldown = 0.8;
     if (f.s.boss || f.s.rarity.index >= Rarity.epique.index || f.variant.announced) {
       _slowMo = _slowMoLen;
@@ -1066,16 +1092,16 @@ class DiveGame extends FlameGame {
       // Nom de la région : un fondu discret, à part des annonces.
       zoneFade = 0;
     }
-    // Le boss attend au fond de la zone, une fois par plongée (le Léviathan, une fois par jour).
-    final bz = Zone.values.where((b) => !_bossSpawned.contains(b) && depth >= b.bossDepth - 9 && depth < b.bossDepth).firstOrNull;
-    if (bz != null) {
-      _bossSpawned.add(bz);
-      // Un boss vaincu ne revient plus.
-      if (!stats.cards.bosses || stats.cards.bossesBeaten.contains(bz.bossId)) return;
-      final s = speciesById(bz.bossId);
+    // Chaque boss attend à sa profondeur, une fois par plongée.
+    final boss = bossLadder.where((b) => !_bossSpawned.contains(b.id) && depth >= b.minDepth - 9 && depth < b.minDepth).firstOrNull;
+    if (boss != null) {
+      _bossSpawned.add(boss.id);
+      // Un boss vaincu ne revient plus (jusqu'à la prochaine ascension).
+      if (!stats.cards.bosses || stats.cards.bossesBeaten.contains(boss.id)) return;
+      final s = boss;
       final len = min(s.length * 0.75, size.x * 0.62);
       // Il arrive d'en dessous, hors de l'écran : l'annonce laisse le temps de se préparer.
-      final y = max(bz.bossDepth * ppm, camY + size.y * 1.35);
+      final y = max(s.minDepth * ppm, camY + size.y * 1.35);
       final f = SwimmingFish(s, size.x * (0.3 + 0.4 * rng.nextDouble()), y, rng.nextBool() ? 1 : -1, s.speed * 0.5, len)
         ..wobble = 0;
       fishes.add(f);
@@ -1088,6 +1114,7 @@ class DiveGame extends FlameGame {
     final w = size.x;
     switch (z.hazard) {
       case Hazard.aucun:
+      case Hazard.pression:
         break;
       case Hazard.oursins:
         if (rng.nextDouble() < 0.4) {
@@ -1173,6 +1200,7 @@ class DiveGame extends FlameGame {
           _floaters.add(_Floater('Bzzz !', hookX, hookY - 24, const Color(0xFFFFF176)));
           Feel.heavy();
         case Hazard.aucun:
+        case Hazard.pression:
           break;
       }
     }
@@ -1280,6 +1308,7 @@ class DiveGame extends FlameGame {
             final x = hz.dir > 0 ? off : w - off;
             canvas.drawLine(Offset(x, yy), Offset(x - hz.dir * 40, yy), streak);
           }
+        case Hazard.pression:
         case Hazard.aucun:
           break;
       }
@@ -1911,7 +1940,7 @@ class DiveGame extends FlameGame {
       canvas.saveLayer(null, Paint()..color = Color.fromRGBO(255, 255, 255, 1 - 0.5 * a));
       _drawHook(canvas, Offset(hookX, hookY));
       canvas.restore();
-    } else {
+    } else if (!_hookEaten) {
       _drawHook(canvas, Offset(hookX, hookY));
     }
 
@@ -2035,6 +2064,7 @@ class DiveGame extends FlameGame {
       );
     }
 
+    if (_shark >= 0 && phase == DivePhase.descending) _drawShark(canvas, w, h);
     _drawHud(canvas, w, h);
     if (power != null && phase == DivePhase.descending) _drawPowerButton(canvas);
     if (phase == DivePhase.reeling) {
@@ -2291,6 +2321,50 @@ class DiveGame extends FlameGame {
     if (bannerTime > 0 && banner != null) _drawBanner(canvas, w, phase == DivePhase.reeling ? 250 : h * 0.2);
   }
 
+  /// La gueule du requin géant : l'écran s'assombrit, une mâchoire énorme traverse et avale l'hameçon.
+  void _drawShark(Canvas canvas, double w, double h) {
+    final t = _shark;
+    final dark = (t / 0.6).clamp(0.0, 1.0) * 0.55;
+    canvas.drawRect(Offset.zero & Size(w, h), Paint()..color = Color.fromRGBO(0, 0, 0, dark));
+    // La gueule arrive de la gauche, passe sur l'hameçon vers 0,95 s et repart à droite.
+    final p = ((t - 0.3) / 1.6).clamp(0.0, 1.0);
+    final cx = -w * 0.9 + p * w * 2.8;
+    final cy = hookY - camY;
+    final r = w * 0.75;
+    final open = t < 0.95 ? 1.0 : max(0.0, 1 - (t - 0.95) * 4);
+    canvas.save();
+    canvas.translate(cx, cy);
+    final body = Paint()..color = const Color(0xFF1A242E);
+    // Le museau et le corps : on ne voit qu'une masse énorme.
+    canvas.drawOval(Rect.fromCenter(center: Offset(-r * 0.7, 0), width: r * 2.6, height: r * 1.5), body);
+    // La gueule ouverte : un grand quartier sombre bordé de dents.
+    final ang = 0.55 * open + 0.04;
+    final mouth = Path()
+      ..moveTo(r * 0.05, 0)
+      ..lineTo(r * 0.62, -r * ang)
+      ..quadraticBezierTo(r * 0.7, 0, r * 0.62, r * ang)
+      ..close();
+    canvas.drawPath(mouth, Paint()..color = const Color(0xFF3A0B12));
+    final tooth = Paint()..color = const Color(0xFFF2EEE4);
+    for (var i = 1; i <= 7; i++) {
+      final k = i / 8;
+      for (final sgn in [-1.0, 1.0]) {
+        final bx = r * (0.05 + 0.57 * k), by = sgn * r * ang * k;
+        canvas.drawPath(
+            Path()
+              ..moveTo(bx - 7, by)
+              ..lineTo(bx + 7, by)
+              ..lineTo(bx, by - sgn * 16)
+              ..close(),
+            tooth);
+      }
+    }
+    // Un œil, petit et froid.
+    canvas.drawCircle(Offset(-r * 0.05, -r * 0.42), 7, Paint()..color = const Color(0xFFE8F0F2));
+    canvas.drawCircle(Offset(-r * 0.05, -r * 0.42), 3.5, Paint()..color = const Color(0xFF000000));
+    canvas.restore();
+  }
+
   /// Jauge de profondeur fine à droite : où on est, le record, les régions et les boss qui attendent.
   void _drawDepthGauge(Canvas canvas, double w, double h) {
     final depth = max(0.0, hookY / ppm);
@@ -2314,9 +2388,9 @@ class DiveGame extends FlameGame {
     }
     // Boss qui attendent encore.
     if (stats.cards.bosses) {
-      for (final z in Zone.values) {
-        if (z.bossDepth > maxD || stats.cards.bossesBeaten.contains(z.bossId)) continue;
-        final c = Offset(x - 11, yOf(z.bossDepth));
+      for (final b in bossLadder) {
+        if (b.minDepth > maxD || stats.cards.bossesBeaten.contains(b.id)) continue;
+        final c = Offset(x - 11, yOf(b.minDepth));
         canvas.drawCircle(c, 4.5, Paint()..color = const Color(0xFF0B2B36));
         canvas.drawCircle(c, 3.2, Paint()..color = const Color(0xFFFF7A59));
       }
