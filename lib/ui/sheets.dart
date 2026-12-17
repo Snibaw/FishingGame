@@ -851,7 +851,7 @@ class _UnknownCard extends StatelessWidget {
 /// Détail d'une carte : la carte en très grand sur fond sombre, « Améliorer » et son coût dessous,
 /// une croix en haut à droite ; toucher à côté de la carte referme.
 Future<void> _showCardDetail(BuildContext context, Player player, CardDef c) {
-  return Navigator.of(context).push(PageRouteBuilder(
+  return withWallet(context, Navigator.of(context).push(PageRouteBuilder(
     opaque: false,
     barrierColor: const Color(0xD903111F),
     barrierDismissible: true,
@@ -945,7 +945,7 @@ Future<void> _showCardDetail(BuildContext context, Player player, CardDef c) {
         );
       },
     ),
-  ));
+  )));
 }
 
 /// L'ascension : ce qu'on gagne, ce qu'on garde, ce qu'on perd.
@@ -1665,6 +1665,7 @@ class SettingsButton extends StatelessWidget {
 Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false}) async {
   final quit = await showWoodSheet<bool>(
     context: context,
+    wallet: !inDive,
     backgroundColor: Sea.cream,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setSheet) => SafeArea(

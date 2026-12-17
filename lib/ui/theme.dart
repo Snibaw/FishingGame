@@ -231,13 +231,19 @@ Future<T?> showWoodSheet<T>({
   Color? backgroundColor,
   bool isDismissible = true,
   bool enableDrag = true,
+  bool wallet = true,
 }) {
-  return showModalBottomSheet<T>(
+  final shown = wallet && Wallet.read != null;
+  final route = showModalBottomSheet<T>(
     context: context,
     isScrollControlled: isScrollControlled,
     isDismissible: isDismissible,
     enableDrag: enableDrag,
     backgroundColor: Colors.transparent,
+    // Le haut de l'écran reste libre pour les monnaies.
+    constraints: shown
+        ? BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height - MediaQuery.paddingOf(context).top - 62)
+        : null,
     builder: (ctx) => Padding(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
       child: WoodPanel(
@@ -246,6 +252,84 @@ Future<T?> showWoodSheet<T>({
       ),
     ),
   );
+  return shown ? withWallet(context, route) : route;
+}
+
+/// Les trois monnaies du joueur, branchées une fois par l'accueil (le thème ne connaît pas le joueur).
+class Wallet {
+  static Listenable? listenable;
+  static (int gold, int scales, int pearls) Function()? read;
+}
+
+/// Affiche les trois monnaies en haut de l'écran, par-dessus un menu, tant que [route] est ouvert.
+Future<T> withWallet<T>(BuildContext context, Future<T> route) {
+  if (Wallet.read == null) return route;
+  final entry = OverlayEntry(builder: (_) => const _WalletOverlay());
+  Overlay.of(context).insert(entry);
+  return route.whenComplete(entry.remove);
+}
+
+class _WalletOverlay extends StatelessWidget {
+  const _WalletOverlay();
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      left: 16,
+      top: MediaQuery.paddingOf(context).top + 12,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 200),
+        builder: (_, a, child) => Opacity(opacity: a, child: child),
+        child: Material(type: MaterialType.transparency, child: WalletRow()),
+      ),
+    );
+  }
+}
+
+/// Or, écailles et perles, toujours à la même taille.
+class WalletRow extends StatelessWidget {
+  const WalletRow({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = Wallet.listenable;
+    Widget row() {
+      final (g, sc, p) = Wallet.read!();
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        CurrencyPill(icon: 'coin', text: shortNumber(g)),
+        const SizedBox(width: 6),
+        CurrencyPill(icon: 'scale', text: shortNumber(sc)),
+        const SizedBox(width: 6),
+        CurrencyPill(icon: 'pearl', text: shortNumber(p)),
+      ]);
+    }
+
+    return l == null ? row() : ListenableBuilder(listenable: l, builder: (_, _) => row());
+  }
+}
+
+/// Compteur sur une étiquette en parchemin (or, écailles, perles).
+class CurrencyPill extends StatelessWidget {
+  const CurrencyPill({super.key, required this.icon, required this.text});
+
+  final String icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Parchment(
+      padding: const EdgeInsets.fromLTRB(5, 4, 10, 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GameIcon(icon, size: 24),
+          const SizedBox(width: 4),
+          Text(text, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+        ],
+      ),
+    );
+  }
 }
 
 /// Nombre court pour les compteurs : 950, 12,4k, 3,2M.

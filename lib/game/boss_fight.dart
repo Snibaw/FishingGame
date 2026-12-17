@@ -1,27 +1,29 @@
 part of 'dive_game.dart';
 
-/// Point faible d'un boss : position à l'écran, figée dès qu'il apparaît (il ne bouge plus, même
-/// quand le boss tourne), durée de vie et âge. Le cercle se resserre jusqu'à la fin de sa vie.
+/// Point faible d'un boss : position sur son corps (en parts de sa longueur et de sa hauteur),
+/// durée de vie et âge. Il suit le boss quand il bouge (sans jamais sauter de côté : le boss ne
+/// se retourne pas). Le cercle se resserre jusqu'à la fin de sa vie.
 class _WeakPoint {
-  _WeakPoint(this.pos, this.life);
-  final Offset pos;
+  _WeakPoint(this.u, this.v, this.life);
+  final double u, v;
   final double life;
   double age = 0;
 
   /// Petit délai de grâce après la fin du cercle : on peut encore le toucher.
-  static const grace = 0.3;
+  static const grace = 0.25;
 }
 
-/// Combat des boss « évolués » (espadon, calmar géant, Léviathan) : le boss entraîne l'hameçon
-/// vers le fond, on touche ses points faibles avant que le cercle se ferme. Les « Parfait »
-/// font monter le combo et la jauge de Harpon (double tap = gros coup). Trois phases ; dans la
-/// dernière, il charge et il faut glisser pour esquiver. Trois cœurs de fil.
+/// Combat des boss « évolués » (espadon 200 m, calmar géant 350 m, Léviathan 500 m).
+/// Le boss tire en continu vers le fond et plonge d'un coup de temps en temps : on descend
+/// vraiment, et il bouge à l'écran. On touche ses points faibles quand leur cercle devient doré
+/// (« Parfait », combo). Calmar et Léviathan ont en plus le Harpon : un bouton doré qui se charge
+/// avec les Parfait. Trois phases ; dans la dernière, il charge et il faut glisser. Trois cœurs.
 class _BossFight {
-  _BossFight(this.g, this.fish, this.tier, {required this.tutorial}) : startY = g.hookY {
+  _BossFight(this.g, this.fish, this.tier, {required this.tutorial, this.harpoonTutorial = false}) : startY = g.hookY {
     if (tutorial) {
       tuto = 1;
       // Premier point faible, figé tant que le tuto l'explique.
-      points.add(_WeakPoint(_onBody(0.1, 0), 99));
+      points.add(_WeakPoint(0.1, 0, 99));
     }
   }
 
@@ -31,70 +33,92 @@ class _BossFight {
   /// 0 espadon, 1 calmar géant, 2 Léviathan : plus profond = plus évolué = plus dur.
   final int tier;
   final bool tutorial;
+  final bool harpoonTutorial;
   final double startY;
+
+  /// Le harpon n'arrive qu'à partir du calmar (350 m).
+  bool get hasHarpoon => tier >= 1;
 
   double hp = 1;
   int hearts = 3;
   double t = 0;
   final List<_WeakPoint> points = [];
-  double spawnTimer = 0.9;
+  double spawnTimer = 0.5;
   int streak = 0;
   double harpoon = 0;
   double stagger = 0, shake = 0, hitFlash = 0;
-  double lastTap = -1, lastMissTap = -9;
+  double lastMissTap = -9;
+
+  /// Plongée brusque : durée restante, et temps avant la prochaine.
+  double lunge = 0, nextLunge = 2.5;
 
   /// Charge de la phase 3 : avertissement en cours (> 0), direction à glisser, prochaine charge.
   double chargeWarn = 0, nextCharge = 2.5;
   int chargeDir = 1;
   double? swipeFrom;
 
-  /// Tuto : 0 terminé, 1 toucher le point, 2 descente et cœurs, 3 Harpon.
+  /// Tuto : 0 aucun, 1 toucher le point, 2 descente et cœurs, 3 harpon chargé.
   int tuto = 0;
   double tutoTime = 0;
 
   /// Profondeur maximale où il peut nous entraîner (en mètres sous le point de départ).
-  static const maxDragM = 40.0;
+  static const maxDragM = 50.0;
 
   int get phase => hp > 0.66 ? 1 : (hp > 0.33 ? 2 : 3);
   int get comboMult => min(3, 1 + streak ~/ 2);
   double get draggedM => (g.hookY - startY) / ppm;
 
-  double get _life => (2.5 - 0.15 * tier) * const [1.0, 0.9, 0.8][phase - 1];
-  double get _gap => (1.1 - 0.1 * tier) * const [1.0, 0.85, 0.75][phase - 1];
+  // --- Réglages (tout ce qui rend le combat plus ou moins dur) ---
+
+  /// Durée d'un cercle : court dès le début, encore plus court ensuite.
+  double get _life => (1.6 - 0.12 * tier) * const [1.0, 0.85, 0.72][phase - 1];
+  double get _gap => (0.75 - 0.07 * tier) * const [1.0, 0.85, 0.7][phase - 1];
+
+  /// Nombre de cercles à la fois.
+  int get _maxPoints => min(4, const [2, 2, 3][phase - 1] + (tier >= 1 && phase >= 2 ? 1 : 0) + (tier >= 2 ? 1 : 0));
 
   /// Le cercle devient doré à partir de cette part de sa vie : c'est le moment « Parfait ».
   static const perfectFrom = 0.55;
-  double get _dragMps => (1.0 + 0.5 * tier) * const [1.0, 1.25, 1.45][phase - 1];
-  double get _damage => 0.075 / (1 + 0.3 * tier);
+
+  /// Traction continue (m/s) ; plus il est profond, plus il tire.
+  double get _dragMps => (1.0 + 0.45 * tier) * const [1.0, 1.25, 1.5][phase - 1];
+
+  /// Plongée brusque : mètres d'un coup, et intervalle.
+  double get _lungeM => (4.0 + 2.0 * tier) * const [1.0, 1.15, 1.3][phase - 1];
+  double get _lungeGap => (3.6 - 0.4 * tier) * const [1.0, 0.9, 0.8][phase - 1];
+  double get _damage => 0.06 / (1 + 0.3 * tier);
 
   // --- Géométrie (coordonnées écran) ---
 
   double get _len => min(g.size.x * 0.8, 300);
+
+  /// Il se balance en continu, de plus en plus fort avec la profondeur et la phase. Il est
+  /// placé sous l'hameçon : quand il plonge, la caméra suit avec retard et on le voit descendre.
   Offset get center {
     final w = g.size.x, h = g.size.y;
-    // Il bouge peu, pour que ses points faibles restent lisibles.
-    final amp = const [0.03, 0.06, 0.08][phase - 1];
-    final sp = 0.4 + 0.15 * phase;
+    final amp = const [0.07, 0.1, 0.13][phase - 1] * (1 + 0.25 * tier);
+    final sp = 0.5 + 0.15 * phase + 0.1 * tier;
     final freeze = tuto > 0 ? 0.0 : 1.0;
-    final s = Offset(sin(t * 3) * 4, cos(t * 2.4) * 3) * (shake > 0 ? shake * 10 : 0);
-    return Offset(w / 2 + sin(t * sp) * w * amp * freeze, h * 0.6 + sin(t * sp * 1.7) * h * 0.05 * freeze) + s;
+    final s = Offset(sin(t * 31) * 4, cos(t * 27) * 3) * (shake > 0 ? shake * 2.5 : 0);
+    final y = g.hookY - g.camY + h * 0.25;
+    return Offset(w / 2 + sin(t * sp) * w * amp * freeze, y + sin(t * sp * 1.7) * h * 0.04 * freeze) + s;
   }
 
-  /// Il ne se retourne jamais pendant le combat (ses points faibles ne sautent pas d'un côté à l'autre).
   double get dir => 1;
 
-  /// Un point du corps (en parts de sa longueur et de sa hauteur), à l'écran.
-  Offset _onBody(double u, double v) {
+  Offset pointPos(_WeakPoint p) {
     final h = _len * fishHeightRatio(fish.s);
-    return center + Offset(u * _len * dir, v * h);
+    return center + Offset(p.u * _len, p.v * h);
   }
-
-  Offset pointPos(_WeakPoint p) => p.pos;
 
   Offset get mouth {
     final m = fishMouthOffset(fish.s, _len);
     return center + Offset(m.dx * dir, m.dy);
   }
+
+  /// Gros bouton rond du harpon, en bas au centre.
+  Offset get harpoonButton => Offset(g.size.x / 2, g.size.y - 96);
+  static const harpoonRadius = 40.0;
 
   // --- Boucle ---
 
@@ -102,8 +126,9 @@ class _BossFight {
     t += dt;
     if (shake > 0) shake -= dt;
     if (hitFlash > 0) hitFlash -= dt;
-    // La caméra suit l'hameçon, que le boss tire vers le bas.
-    g.camY = g.hookY - g.size.y * 0.35;
+    // La caméra suit l'hameçon avec un peu de retard : les plongées se voient.
+    final camTarget = g.hookY - g.size.y * 0.35;
+    g.camY += (camTarget - g.camY) * min(1.0, dt * 2.2);
     g.hookX = mouth.dx;
     for (final f in g.caughtFish) {
       f.wobble += dt * 12;
@@ -113,11 +138,25 @@ class _BossFight {
       return;
     }
 
-    // Il nous entraîne vers le fond, sauf juste après un coup.
+    // Il tire en continu vers le fond (sauf juste après un coup)…
     if (stagger > 0) {
       stagger -= dt;
     } else {
       g.hookY += _dragMps * ppm * dt;
+    }
+    // … et plonge d'un coup de temps en temps.
+    if (lunge > 0) {
+      lunge -= dt;
+      g.hookY += _lungeM / 0.45 * ppm * dt;
+    } else if (chargeWarn <= 0) {
+      nextLunge -= dt;
+      if (nextLunge <= 0) {
+        lunge = 0.45;
+        nextLunge = _lungeGap * (0.8 + g.rng.nextDouble() * 0.4);
+        shake = max(shake, 0.35);
+        Feel.medium();
+        g._floaters.add(_Floater('Il plonge !', g.size.x / 2, g.camY + g.size.y * 0.3, const Color(0xFFFF8A65), big: true));
+      }
     }
     g.maxDepthPx = max(g.maxDepthPx, g.hookY);
     // Le combat essouffle : l'air part plus vite.
@@ -125,13 +164,15 @@ class _BossFight {
 
     // Points faibles.
     spawnTimer -= dt;
-    if (spawnTimer <= 0 && points.length < (phase == 1 ? 1 : 2) && chargeWarn <= 0) {
+    if (spawnTimer <= 0 && points.length < _maxPoints && chargeWarn <= 0) {
       spawnTimer = _gap * (0.8 + g.rng.nextDouble() * 0.4);
+      final h = _len * fishHeightRatio(fish.s);
       // Pas collé à un autre point : on doit pouvoir viser chacun.
       for (var tries = 0; tries < 8; tries++) {
-        final at = _onBody(-0.32 + g.rng.nextDouble() * 0.6, -0.22 + g.rng.nextDouble() * 0.44);
-        if (points.every((o) => (o.pos - at).distance > 80) || tries == 7) {
-          points.add(_WeakPoint(at, _life));
+        final u = -0.34 + g.rng.nextDouble() * 0.64, v = -0.22 + g.rng.nextDouble() * 0.44;
+        final far = points.every((o) => (Offset(o.u * _len, o.v * h) - Offset(u * _len, v * h)).distance > 70);
+        if (far || tries == 7) {
+          points.add(_WeakPoint(u, v, _life));
           break;
         }
       }
@@ -140,10 +181,16 @@ class _BossFight {
       final p = points[i];
       p.age += dt;
       if (p.age >= p.life + _WeakPoint.grace) {
-        // Trop tard : il se dégage un peu, le combo retombe, mais pas de cœur perdu.
+        // Trop tard : il t'entraîne un peu plus bas, le combo retombe, mais pas de cœur perdu.
         points.removeAt(i);
-        _late(p.pos);
+        _late(pointPos(p));
       }
+    }
+
+    // Harpon chargé pour la première fois : on l'explique.
+    if (hasHarpoon && harpoon >= 1 && harpoonTutorial && !g.harpoonTutoSeen) {
+      tuto = 3;
+      tutoTime = 0;
     }
 
     // Phase 3 : il charge. Il faut glisser dans le sens de la flèche.
@@ -180,14 +227,11 @@ class _BossFight {
   // --- Entrées ---
 
   void down(Offset p) {
-    final now = g.clock;
-    final doubleTap = now - lastTap < 0.3;
-    lastTap = now;
     swipeFrom = p.dx;
 
     if (tuto == 1) {
       // Il faut toucher le point montré.
-      if ((pointPos(points.first) - p).distance < 50) {
+      if ((pointPos(points.first) - p).distance < 60) {
         points.clear();
         hp -= _damage;
         hitFlash = 0.3;
@@ -198,16 +242,25 @@ class _BossFight {
       }
       return;
     }
-    if (tuto >= 2) {
+    if (tuto == 2) {
       if (tutoTime < 0.6) return;
-      tuto = tuto == 2 ? 3 : 0;
-      tutoTime = 0;
-      if (tuto == 0) g.bossTutoSeen = true;
+      tuto = 0;
+      g.bossTutoSeen = true;
+      return;
+    }
+    final onHarpoon = hasHarpoon && (p - harpoonButton).distance < harpoonRadius + 14;
+    if (tuto == 3) {
+      // Il faut toucher le bouton doré.
+      if (onHarpoon && tutoTime > 0.4) {
+        tuto = 0;
+        g.harpoonTutoSeen = true;
+        _harpoon();
+      }
       return;
     }
 
-    if (doubleTap && harpoon >= 1) {
-      _harpoon();
+    if (onHarpoon) {
+      if (harpoon >= 1) _harpoon();
       return;
     }
 
@@ -221,27 +274,29 @@ class _BossFight {
         best = w;
       }
     }
-    if (best != null && bestD < 60) {
+    if (best != null && bestD < 58) {
       points.remove(best);
       final perfect = best.age / best.life >= perfectFrom;
-      final dmg = _damage * (perfect ? 1 : 0.6) * comboMult;
+      final dmg = _damage * (perfect ? 1 : 0.5) * comboMult;
       hp = max(0, hp - dmg);
-      stagger = 0.6;
+      stagger = 0.5;
       hitFlash = 0.25;
+      // Chaque coup le fait remonter un peu.
+      g.hookY = max(startY, g.hookY - (perfect ? 1.4 : 0.6) * ppm);
       if (perfect) {
         streak++;
-        harpoon = min(1.0, harpoon + 0.2);
+        if (hasHarpoon) harpoon = min(1.0, harpoon + 0.2);
         Feel.medium();
         Feel.play(Sfx.ferre, volume: 0.6);
       } else {
         streak = 0;
         Feel.light();
       }
-      g._floaters.add(_Floater(perfect ? (comboMult > 1 ? 'Parfait ! ×$comboMult' : 'Parfait !') : 'Bien', p.dx, p.dy + g.camY - 30,
+      g._floaters.add(_Floater(perfect ? (comboMult > 1 ? 'Parfait ! ×$comboMult' : 'Parfait !') : 'Trop tôt', p.dx, p.dy + g.camY - 30,
           perfect ? const Color(0xFFFFD166) : const Color(0xFFFFFFFF),
           big: perfect));
-    } else if (best != null && harpoon < 1 && bestD > 110 && t - lastMissTap > 0.8) {
-      // Taper loin du point faible le fait tirer plus fort (une fois par rafale, pas à chaque doigt).
+    } else if (best != null && bestD > 110 && t - lastMissTap > 0.8) {
+      // Taper loin des points faibles le fait tirer plus fort (une fois par rafale, pas à chaque doigt).
       lastMissTap = t;
       _miss('À côté !');
     }
@@ -263,10 +318,17 @@ class _BossFight {
     stagger = 1.2;
     hitFlash = 0.5;
     g.flash = 0.5;
-    g.hookY = max(startY, g.hookY - 4 * ppm);
+    g.hookY = max(startY, g.hookY - 6 * ppm);
     Feel.heavy();
     Feel.play(Sfx.ferre);
     g._showBanner('Coup de harpon !', 1.2, const Color(0xFFFFD166));
+  }
+
+  void _late(Offset at) {
+    streak = 0;
+    g.hookY += 2 * ppm;
+    Feel.light();
+    g._floaters.add(_Floater('Trop tard', at.dx, at.dy + g.camY - 30, const Color(0xFFFFCCBC)));
   }
 
   void _miss(String text) {
@@ -277,13 +339,6 @@ class _BossFight {
     shake = 0.4;
     Feel.heavy();
     g._floaters.add(_Floater(text, g.size.x / 2, g.camY + g.size.y * 0.45, const Color(0xFFFF8A80), big: true));
-  }
-
-  void _late(Offset at) {
-    streak = 0;
-    g.hookY += 2 * ppm;
-    Feel.light();
-    g._floaters.add(_Floater('Trop tard', at.dx, at.dy + g.camY - 30, const Color(0xFFFFCCBC), big: false));
   }
 
   void _win() {
@@ -313,6 +368,13 @@ class _BossFight {
 
   void render(Canvas canvas, double w, double h) {
     final c = center;
+    // Particules fixes dans l'eau : elles filent vers le haut quand il nous entraîne.
+    final snow = Paint()..color = const Color(0x55E0F7FA);
+    for (var i = 0; i < 28; i++) {
+      final x = (i * 97.3 + sin(i * 1.7) * 40) % w;
+      final y = ((i * 211.7) % h - g.camY + 4000 * h) % h;
+      canvas.drawCircle(Offset((x + sin(t + i) * 6) % w, y), 1.2 + (i % 3) * 0.8, snow);
+    }
     // Voile qui rougit pendant une charge.
     if (chargeWarn > 0) {
       canvas.drawRect(Offset.zero & Size(w, h), Paint()..color = Color.fromRGBO(255, 60, 40, 0.12 + 0.1 * sin(t * 20)));
@@ -321,55 +383,42 @@ class _BossFight {
     final hook = Offset(g.hookX, g.hookY - g.camY);
     canvas.drawLine(hook, mouth, Paint()..color = const Color(0xCCFFFFFF)..strokeWidth = 1.5);
 
-    // Le boss, grand, au centre.
+    // Le boss, grand.
     if (hitFlash > 0 || chargeWarn > 0) {
       drawFishGlow(canvas, fish.s, c,
           length: _len, dir: dir, color: chargeWarn > 0 ? const Color(0xFFFF5252) : const Color(0xFFFFFFFF), alpha: 0.9);
     }
     drawFish(canvas, fish.s, c, length: _len, dir: dir, wobble: t * 8, variant: fish.variant, showMouth: false);
 
-    // Points faibles : un cœur lumineux et un cercle qui se resserre (doré quand c'est le moment parfait).
+    // Points faibles : un cœur lumineux, un anneau doré fixe (la cible) et un cercle qui se resserre.
     for (final p in points) {
       final at = pointPos(p);
       final k = tuto == 1 ? 0.5 + 0.3 * sin(tutoTime * 4) : (p.age / p.life).clamp(0.0, 1.0);
       const r = 18.0;
-      // Apparition en douceur, et clignote pendant le délai de grâce.
-      final appear = Curves.easeOutBack.transform((p.age / 0.2).clamp(0.0, 1.0));
-      if (appear < 1) {
-        canvas.save();
-        canvas.translate(at.dx, at.dy);
-        canvas.scale(max(0.01, appear));
-        canvas.translate(-at.dx, -at.dy);
-      }
+      final appear = Curves.easeOutBack.transform((p.age / 0.15).clamp(0.0, 1.0));
+      canvas.save();
+      canvas.translate(at.dx, at.dy);
+      canvas.scale(max(0.01, tuto == 1 ? 1 : appear));
       final pulse = 0.7 + 0.3 * sin(t * 12);
-      canvas.drawCircle(at, r * 1.6, Paint()
+      canvas.drawCircle(Offset.zero, r * 1.6, Paint()
         ..color = const Color(0xFFFF7A59).withValues(alpha: 0.35 * pulse)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
-      canvas.drawCircle(at, r, Paint()..color = const Color(0xFFFF7A59));
-      canvas.drawCircle(at, r * 0.45, Paint()..color = const Color(0xFFFFF1C1));
+      canvas.drawCircle(Offset.zero, r, Paint()..color = const Color(0xFFFF7A59));
+      canvas.drawCircle(Offset.zero, r * 0.45, Paint()..color = const Color(0xFFFFF1C1));
       final perfect = k >= perfectFrom;
-      // Repère fixe : l'anneau doré à atteindre.
+      canvas.drawCircle(Offset.zero, r + 6, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = const Color(0x88FFD166));
       canvas.drawCircle(
-          at,
-          r + 6,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..color = const Color(0x88FFD166));
-      canvas.drawCircle(
-          at,
+          Offset.zero,
           r + 6 + (1 - k) * r * 2.4,
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = perfect ? 5 : 3
             ..color = perfect ? const Color(0xFFFFD166) : const Color(0xEEFFFFFF));
-      if (perfect && tuto == 0) {
-        g._text(canvas, 'Maintenant !', at + const Offset(0, -r - 40), size: 14, outline: true, center: true, color: const Color(0xFFFFD166));
-      }
-      if (appear < 1) canvas.restore();
+      canvas.restore();
     }
 
     _drawHud(canvas, w, h);
+    if (hasHarpoon) _drawHarpoon(canvas, w, h);
     if (chargeWarn > 0) _drawCharge(canvas, w, h);
     if (tuto > 0) _drawTuto(canvas, w, h);
   }
@@ -414,15 +463,35 @@ class _BossFight {
         RRect.fromRectAndRadius(Rect.fromLTWH(depthBar.left, depthBar.top, depthBar.width, depthBar.height * k), const Radius.circular(4)),
         Paint()..color = Color.lerp(const Color(0xFF80DEEA), const Color(0xFFFF5252), k)!);
     g._text(canvas, '-${draggedM.round()} m', Offset(w - 18, depthBar.bottom + 6), size: 12, outline: true, center: true);
+  }
 
-    // Harpon : se remplit avec les « Parfait ». Plein : double tap.
-    final hb = Rect.fromLTWH(w / 2 - 90, h - 70, 180, 14);
-    canvas.drawRRect(RRect.fromRectAndRadius(hb.inflate(3), const Radius.circular(10)), Paint()..color = const Color(0xFF0B2B36));
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(hb.left, hb.top, hb.width * harpoon, hb.height), const Radius.circular(7)),
-        Paint()..color = harpoon >= 1 ? Color.lerp(const Color(0xFFFFD166), const Color(0xFFFFFFFF), (sin(t * 10) + 1) / 4)! : const Color(0xFFFFB74D));
-    g._text(canvas, harpoon >= 1 ? 'Harpon prêt : double tap !' : 'Harpon', Offset(w / 2, hb.top - 24), size: harpoon >= 1 ? 16 : 13,
-        outline: true, center: true, color: harpoon >= 1 ? const Color(0xFFFFD166) : const Color(0xFFFFFFFF));
+  /// Bouton du harpon : il se remplit avec les « Parfait », puis brille. Un toucher suffit.
+  void _drawHarpoon(Canvas canvas, double w, double h) {
+    final c = harpoonButton;
+    final ready = harpoon >= 1;
+    final pulse = (sin(t * 8) + 1) / 2;
+    if (ready) {
+      canvas.drawCircle(c, harpoonRadius + 8 + 6 * pulse, Paint()
+        ..color = const Color(0xFFFFD166).withValues(alpha: 0.35 + 0.3 * pulse)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10));
+    }
+    canvas.drawCircle(c + const Offset(0, 4), harpoonRadius, Paint()..color = const Color(0x55000000));
+    canvas.drawCircle(c, harpoonRadius, Paint()..color = ready ? const Color(0xFFFFD166) : const Color(0xFFFFFDF7));
+    // Anneau de remplissage.
+    canvas.drawCircle(c, harpoonRadius - 3, Paint()..style = PaintingStyle.stroke..strokeWidth = 6..color = const Color(0x33123C4C));
+    canvas.drawArc(Rect.fromCircle(center: c, radius: harpoonRadius - 3), -pi / 2, 2 * pi * harpoon, false,
+        Paint()..style = PaintingStyle.stroke..strokeWidth = 6..strokeCap = StrokeCap.round..color = const Color(0xFFE0573A));
+    // Pointe de harpon dessinée.
+    final ink = Paint()..color = ready ? const Color(0xFF7A3A12) : const Color(0x88123C4C)..strokeWidth = 4..strokeCap = StrokeCap.round;
+    canvas.drawLine(c + const Offset(-14, 14), c + const Offset(10, -10), ink);
+    final tip = Path()
+      ..moveTo(c.dx + 16, c.dy - 16)
+      ..lineTo(c.dx + 2, c.dy - 12)
+      ..lineTo(c.dx + 12, c.dy - 2)
+      ..close();
+    canvas.drawPath(tip, Paint()..color = ink.color);
+    g._text(canvas, ready ? 'HARPON : touche !' : 'Harpon', Offset(c.dx, c.dy + harpoonRadius + 8), size: ready ? 16 : 13,
+        outline: true, center: true, color: ready ? Color.fromRGBO(255, 209, 102, 0.7 + 0.3 * pulse) : const Color(0xFFFFFFFF));
   }
 
   void _drawCharge(Canvas canvas, double w, double h) {
@@ -445,9 +514,9 @@ class _BossFight {
 
   void _drawTuto(Canvas canvas, double w, double h) {
     final (title, text) = switch (tuto) {
-      1 => ('Ses points faibles', 'Le cercle se resserre puis devient doré :\ntouche le point à ce moment-là. Parfait !\nTrop tôt, ça compte quand même un peu.'),
-      2 => ('Il t\'entraîne au fond', 'Trop tard, il t\'entraîne plus bas.\nTaper loin du point te coûte un cœur.\nPlus de cœurs, d\'air ou trop profond : il fuit.'),
-      _ => ('Le harpon', 'Enchaîne les Parfait pour monter le combo\net remplir le Harpon, puis double tap\npour un énorme coup.'),
+      1 => ('Ses points faibles', 'Le cercle se resserre puis devient doré :\ntouche le point à ce moment-là. Parfait !\nTrop tôt, ça compte un peu moins.'),
+      2 => ('Il t\'entraîne au fond', 'Il tire sans arrêt et plonge d\'un coup.\nTaper loin des points te coûte un cœur.\nPlus de cœurs, d\'air ou trop profond : il fuit.'),
+      _ => ('Le harpon est chargé !', 'Tes Parfait ont rempli le harpon.\nTouche le bouton doré en bas\npour un énorme coup.'),
     };
     final box = Rect.fromLTWH(20, h * 0.25, w - 40, 128);
     final rr = RRect.fromRectAndRadius(box, const Radius.circular(16));
@@ -455,9 +524,9 @@ class _BossFight {
     canvas.drawRRect(rr.deflate(1.5), Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFFFF7A59));
     g._text(canvas, title, Offset(box.center.dx, box.top + 12), size: 17, bold: true, center: true, color: const Color(0xFFE0573A), shadow: false);
     g._text(canvas, text, Offset(box.center.dx, box.top + 38), size: 13, center: true, color: const Color(0xFF123C4C), shadow: false);
-    if (tuto == 1) {
-      // Le doigt qui montre le point.
-      final at = pointPos(points.first);
+    if (tuto == 1 || tuto == 3) {
+      // Le doigt qui montre où toucher.
+      final at = tuto == 1 ? pointPos(points.first) : harpoonButton;
       final tp = TextPainter(
         text: TextSpan(
           text: String.fromCharCode(Icons.touch_app_rounded.codePoint),

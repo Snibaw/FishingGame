@@ -52,10 +52,10 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver {
           Positioned.fill(
             child: Listener(
               behavior: HitTestBehavior.opaque,
-              onPointerDown: (e) => game.pointerDown(e.localPosition),
-              onPointerMove: (e) => game.pointerMove(e.localPosition),
-              onPointerUp: (_) => game.pointerUp(),
-              onPointerCancel: (_) => game.pointerUp(),
+              onPointerDown: (e) => game.pointerDown(e.localPosition, e.pointer),
+              onPointerMove: (e) => game.pointerMove(e.localPosition, e.pointer),
+              onPointerUp: (e) => game.pointerUp(e.pointer),
+              onPointerCancel: (e) => game.pointerUp(e.pointer),
               child: GameWidget(game: game),
             ),
           ),

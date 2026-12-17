@@ -345,4 +345,7 @@ class CardEffects {
 
   /// Expliquer le combat de boss la première fois.
   bool bossTutorial = false;
+
+  /// Expliquer le harpon la première fois que sa jauge est pleine.
+  bool harpoonTutorial = false;
 }

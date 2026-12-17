@@ -115,10 +115,14 @@ class DiveOutcome {
       this.lootMult = 1,
       this.bestCombo = 0,
       this.tensionTaught = false,
-      this.bossTaught = false});
+      this.bossTaught = false,
+      this.harpoonTaught = false});
 
   /// Le tuto du combat de boss a été montré pendant cette plongée.
   final bool bossTaught;
+
+  /// Le harpon a été expliqué pendant cette plongée.
+  final bool harpoonTaught;
   final double lootMult;
 
   /// La jauge de tension a été expliquée pendant cette plongée.
@@ -240,7 +244,11 @@ class DiveGame extends FlameGame {
   // --- Pouvoir actif (carte équipée) ---
   late int powerLeft = stats.cards.powerUses;
   double powerTimer = 0, powerTimerMax = 1;
-  bool shield = false, _fingerOnPower = false;
+  bool shield = false;
+
+  /// Doigt posé sur le bouton du pouvoir : il ne guide pas l'hameçon (même avec un autre doigt posé).
+  int? _powerPointer;
+  final Set<int> _pointers = {};
   String? get power => stats.cards.power;
   bool _powerOn(String id) => power == id && powerTimer > 0;
 
@@ -344,7 +352,7 @@ class DiveGame extends FlameGame {
   _BossFight? _boss;
 
   /// Vrai une fois le tuto du combat de boss montré.
-  bool bossTutoSeen = false;
+  bool bossTutoSeen = false, harpoonTutoSeen = false;
 
   /// Vitesse du poisson dans la barre, et petit tremblement qui annonce une saccade.
   double reelSpeed = 3.2, reelTell = 0, reelPending = 0.5;
@@ -361,7 +369,8 @@ class DiveGame extends FlameGame {
 
   // --- Entrées transmises par le widget ---
 
-  void pointerDown(Offset p) {
+  void pointerDown(Offset p, [int id = 0]) {
+    _pointers.add(id);
     finger = true;
     if (_boss != null) {
       _boss!.down(p);
@@ -369,7 +378,7 @@ class DiveGame extends FlameGame {
     }
     if (power != null && phase == DivePhase.descending && (p - powerButton).distance < powerRadius + 10) {
       // Le doigt reste posé (la descente continue normalement) ; il guide à nouveau dès qu'il quitte le bouton.
-      _fingerOnPower = true;
+      _powerPointer = id;
       _usePower();
       return;
     }
@@ -389,7 +398,7 @@ class DiveGame extends FlameGame {
     lastTap = clock;
   }
 
-  void pointerMove(Offset p) {
+  void pointerMove(Offset p, [int id = 0]) {
     if (_boss != null) {
       _boss!.move(p);
       return;
@@ -398,9 +407,9 @@ class DiveGame extends FlameGame {
       _swipeMoved += (p.dx - targetX).abs();
       if (_swipeMoved > 140) _swipeTuto = false;
     }
-    if (_fingerOnPower) {
+    if (id == _powerPointer) {
       if ((p - powerButton).distance < powerRadius + 30) return;
-      _fingerOnPower = false;
+      _powerPointer = null;
     }
     // Combat en attente : bouger le doigt (après 0,2 s) le lance aussi.
     if (_reelWaitTap && !_reelTuto && phase == DivePhase.reeling && _reelWaitTime >= 0.2) {
@@ -419,10 +428,17 @@ class DiveGame extends FlameGame {
     Feel.select();
   }
 
-  void pointerUp() {
+  /// Sans [id] : tous les doigts sont levés (pause, sortie de l'appli).
+  void pointerUp([int? id]) {
+    if (id == null) {
+      _pointers.clear();
+    } else {
+      _pointers.remove(id);
+    }
+    if (id == null || id == _powerPointer) _powerPointer = null;
+    if (_pointers.isNotEmpty) return;
     finger = false;
     _reelTutoNeedLift = false;
-    _fingerOnPower = false;
   }
 
   /// Déclenche le pouvoir équipé.
@@ -594,6 +610,7 @@ class DiveGame extends FlameGame {
             lootMult: lootMult,
             tensionTaught: tensionTutoSeen,
             bossTaught: bossTutoSeen,
+            harpoonTaught: harpoonTutoSeen,
           ));
         }
     }
@@ -664,8 +681,8 @@ class DiveGame extends FlameGame {
     fishes.removeWhere((f) => f.y < camY - 300 && !identical(f, hooked) && !caughtFish.contains(f));
     chests.removeWhere((c) => !c.taken && c.y < camY - 300);
 
-    // La caméra garde l'hameçon au tiers haut de l'écran.
-    camY = hookY - size.y * 0.36;
+    // La caméra garde l'hameçon au tiers haut de l'écran (pendant un boss, elle suit avec retard).
+    if (_boss == null) camY = hookY - size.y * 0.36;
   }
 
   void _updateDescent(double dt) {
@@ -965,7 +982,7 @@ class DiveGame extends FlameGame {
         (f.mutation == Mutation.aucune ? 1 : 1.08) *
         (1 + 0.5 * depth / 500) *
         (1 + 0.22 * size) *
-        (f.s.boss ? 1.3 : 1);
+        (f.s.boss ? 1.6 : 1);
   }
 
   // --- Zones, boss et dangers ---
@@ -1281,7 +1298,8 @@ class DiveGame extends FlameGame {
     final tier = evolvedBosses[f.s.id];
     if (tier != null) {
       // Les boss profonds ont « évolué » : combat de points faibles.
-      _boss = _BossFight(this, f, tier, tutorial: stats.cards.bossTutorial && !bossTutoSeen);
+      _boss = _BossFight(this, f, tier,
+          tutorial: stats.cards.bossTutorial && !bossTutoSeen, harpoonTutorial: stats.cards.harpoonTutorial && !harpoonTutoSeen);
       _showBanner('Combat de boss !', 1.6, const Color(0xFFFF8A65));
       return;
     }

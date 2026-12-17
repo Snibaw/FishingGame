@@ -43,6 +43,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Player get player => widget.player;
 
   @override
+  void initState() {
+    super.initState();
+    // Les monnaies restent affichées en haut dans tous les menus.
+    Wallet.listenable = widget.player;
+    Wallet.read = () => (widget.player.gold, widget.player.scales, widget.player.pearls);
+  }
+
+  @override
   void dispose() {
     _waves.dispose();
     super.dispose();
@@ -73,6 +81,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
     if (outcome.tensionTaught) player.tensionTutoSeen = true;
     if (outcome.bossTaught) player.bossTutoSeen = true;
+    if (outcome.harpoonTaught) player.harpoonTutoSeen = true;
     final daily = Player.dailySpecies(DateTime.now());
     final stats = diveStats;
     final before = player.level;
@@ -145,6 +154,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     fx.bossesBeaten = player.bossesBeaten.toSet();
     fx.tensionTutorial = !player.tensionTutoSeen;
     fx.bossTutorial = !player.bossTutoSeen;
+    fx.harpoonTutorial = !player.harpoonTutoSeen;
     fx.wanted = player.wanted;
     fx.power = player.equippedPower;
     if (fx.power != null) fx.powerLevel = player.cardLevel(fx.power!);
@@ -256,11 +266,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           children: [
                             // Les trois monnaies, toujours affichées, à leur taille normale
                             // (les grands nombres s'abrègent : 12,4k).
-                            _Pill(icon: 'coin', text: shortNumber(player.gold)),
-                            const SizedBox(width: 6),
-                            _Pill(icon: 'scale', text: shortNumber(player.scales)),
-                            const SizedBox(width: 6),
-                            _Pill(icon: 'pearl', text: shortNumber(player.pearls)),
+                            const WalletRow(),
                             const Spacer(),
                             GestureDetector(
                               onTap: () => showRecordsSheet(context, player),
@@ -272,16 +278,22 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       if (player.unlocked(Feature.poissonDuJour) || player.unlocked(Feature.maree) || player.wanted != null) ...[
                         const SizedBox(height: 10),
                         Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (player.unlocked(Feature.poissonDuJour))
-                              KeyedSubtree(
-                                key: _coachKeys[Feature.poissonDuJour],
-                                child: _DailyFish(species: daily, known: player.bestiary.containsKey(daily.id), pulse: _waves),
-                              ),
-                            const SizedBox(width: 10),
-                            if (player.unlocked(Feature.maree))
-                              KeyedSubtree(key: _coachKeys[Feature.maree], child: _TideBanner(pulse: _waves)),
+                            // Poisson du jour, et la marée juste en dessous.
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (player.unlocked(Feature.poissonDuJour))
+                                  KeyedSubtree(
+                                    key: _coachKeys[Feature.poissonDuJour],
+                                    child: _DailyFish(species: daily, known: player.bestiary.containsKey(daily.id), pulse: _waves),
+                                  ),
+                                if (player.unlocked(Feature.poissonDuJour) && player.unlocked(Feature.maree)) const SizedBox(height: 8),
+                                if (player.unlocked(Feature.maree))
+                                  KeyedSubtree(key: _coachKeys[Feature.maree], child: _TideBanner(pulse: _waves)),
+                              ],
+                            ),
                             const Spacer(),
                             // Poisson recherché : médaillon encadré d'or, bulle ×1,5.
                             if (player.wanted != null)
@@ -477,6 +489,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Future<void> _debugMenu() async {
     await showWoodSheet(
       context: context,
+      wallet: false,
       backgroundColor: Sea.cream,
       builder: (ctx) => ListenableBuilder(
         listenable: player,
@@ -666,14 +679,16 @@ class _Medallion extends StatelessWidget {
               ),
             ),
             if (bottom != null)
+              // Centrée sous le médaillon, pour ne jamais sortir de l'écran.
               Positioned(
-                right: 0,
+                left: -20,
+                width: 90,
                 bottom: 0,
-                child: Container(
+                child: Center(child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(color: Sea.title, borderRadius: BorderRadius.circular(10)),
                   child: Text(bottom!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 10)),
-                ),
+                )),
               ),
           ],
         ),
@@ -912,29 +927,6 @@ class _RoundAction extends StatelessWidget {
         );
       },
       child: RopeButton(label: label, icon: 'card', onTap: onTap, height: 58, fontSize: 18),
-    );
-  }
-}
-
-/// Compteur sur une étiquette en parchemin (or, écailles, niveau).
-class _Pill extends StatelessWidget {
-  const _Pill({required this.icon, required this.text});
-
-  final String icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Parchment(
-      padding: const EdgeInsets.fromLTRB(5, 4, 10, 4),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          GameIcon(icon, size: 24),
-          const SizedBox(width: 4),
-          Text(text, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
-        ],
-      ),
     );
   }
 }

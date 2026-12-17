@@ -174,6 +174,9 @@ class Player extends ChangeNotifier {
   /// Le combat de boss (points faibles) a déjà été expliqué.
   bool bossTutoSeen = false;
 
+  /// Le harpon des boss profonds a déjà été expliqué.
+  bool harpoonTutoSeen = false;
+
   /// Doublons et perles pour passer du niveau N au niveau N+1 (index N-1).
   static const upgradeCopies = [2, 3, 5, 8];
 
@@ -734,6 +737,7 @@ class Player extends ChangeNotifier {
         'ascPick': ascensionPickPending,
         'tensionTuto': tensionTutoSeen,
         'bossTuto': bossTutoSeen,
+        'harpoonTuto': harpoonTutoSeen,
         'leviathan': _leviathanDay,
         'defis': {
           'd': _challengeDay,
@@ -792,6 +796,7 @@ class Player extends ChangeNotifier {
     ascensionPickPending = j['ascPick'] as bool? ?? false;
     tensionTutoSeen = j['tensionTuto'] as bool? ?? false;
     bossTutoSeen = j['bossTuto'] as bool? ?? false;
+    harpoonTutoSeen = j['harpoonTuto'] as bool? ?? false;
     // « Hameçon total » est devenu un pouvoir : ceux qui l'avaient reçoivent « Gros hameçon ».
     if (cards.remove('hamecon_total')) {
       cards.add('gros_hamecon');

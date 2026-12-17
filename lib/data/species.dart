@@ -228,31 +228,31 @@ const List<Species> allSpecies = [
   // --- Boss de zone (un par zone, au fond de la zone) ---
   Species(
     id: 'boss_dorade', name: 'Dorade royale géante', minDepth: 40, maxDepth: 40,
-    rarity: Rarity.legendaire, value: 700, xp: 250, sizeCm: 120, speed: 50,
+    rarity: Rarity.legendaire, value: 700, xp: 200, sizeCm: 120, speed: 50,
     length: 190, bodyRatio: 0.5, boss: true,
     color: Color(0xFFC9A64A), belly: Color(0xFFF7E7B0),
   ),
   Species(
     id: 'boss_barracuda', name: 'Barracuda', minDepth: 100, maxDepth: 100,
-    rarity: Rarity.legendaire, value: 2500, xp: 500, sizeCm: 190, speed: 120,
+    rarity: Rarity.legendaire, value: 2500, xp: 400, sizeCm: 190, speed: 120,
     length: 220, bodyRatio: 0.16, boss: true,
     color: Color(0xFF5A6C7A), belly: Color(0xFFD8DEE3),
   ),
   Species(
     id: 'boss_espadon', name: 'Espadon', minDepth: 200, maxDepth: 200,
-    rarity: Rarity.legendaire, value: 5000, xp: 900, sizeCm: 400, speed: 130,
+    rarity: Rarity.legendaire, value: 5000, xp: 600, sizeCm: 400, speed: 130,
     length: 240, bodyRatio: 0.2, boss: true,
     color: Color(0xFF2B3E5C), belly: Color(0xFFC6CFDA),
   ),
   Species(
     id: 'boss_calmar', name: 'Calmar géant', minDepth: 350, maxDepth: 350,
-    rarity: Rarity.legendaire, value: 10000, xp: 1500, sizeCm: 1200, speed: 60,
+    rarity: Rarity.legendaire, value: 10000, xp: 800, sizeCm: 1200, speed: 60,
     length: 250, bodyRatio: 0.3, boss: true, glows: true,
     color: Color(0xFFA8323A), belly: Color(0xFFE8A0A0),
   ),
   Species(
     id: 'boss_leviathan', name: 'Léviathan', minDepth: 500, maxDepth: 500,
-    rarity: Rarity.legendaire, value: 25000, xp: 3000, sizeCm: 2500, speed: 70,
+    rarity: Rarity.legendaire, value: 25000, xp: 1300, sizeCm: 2500, speed: 70,
     length: 280, bodyRatio: 0.16, boss: true, glows: true,
     color: Color(0xFF15202E), belly: Color(0xFF3FD0C0),
   ),
