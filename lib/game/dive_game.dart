@@ -320,6 +320,12 @@ class DiveGame extends FlameGame {
   /// Petite pause au début du combat : on voit le poisson et la zone avant que ça parte.
   double reelStart = 0;
 
+  /// Le combat attend une touche ; [_reelWaitLift] : le doigt était déjà posé, il faut d'abord le lever.
+  bool _reelWaitTap = false, _reelWaitLift = false;
+
+  /// Temps depuis l'entrée dans la région (fondu de son nom), négatif = rien à afficher.
+  double zoneFade = -1;
+
   /// Première fois que la jauge de tension apparaît : le jeu s'arrête pour l'expliquer.
   bool _tensionTuto = false;
   double _tensionTutoTime = 0;
@@ -353,6 +359,7 @@ class DiveGame extends FlameGame {
     targetX = p.dx;
     if (_reelTuto && _reelTutoTime > 0.8 && !_reelTutoNeedLift) _endReelTuto();
     if (_tensionTuto && _tensionTutoTime > 1.0) _tensionTuto = false;
+    if (_reelWaitTap && !_reelWaitLift && !_reelTuto && phase == DivePhase.reeling) _reelWaitTap = false;
     final doubleTap = phase == DivePhase.descending && clock - lastTap < 0.3;
     if (doubleTap && power != null && powerLeft > 0 && powerTimer <= 0) {
       // Double tap n'importe où : déclenche le pouvoir.
@@ -383,11 +390,13 @@ class DiveGame extends FlameGame {
   void _endReelTuto() {
     _reelTuto = false;
     _reelTutoDone = true;
+    _reelWaitTap = false;
     Feel.select();
   }
 
   void pointerUp() {
     finger = false;
+    _reelWaitLift = false;
     _reelTutoNeedLift = false;
     _fingerOnPower = false;
   }
@@ -536,6 +545,7 @@ class DiveGame extends FlameGame {
     dt = min(dt, 1 / 20);
     clock += dt;
     if (bannerTime > 0) bannerTime -= dt;
+    if (zoneFade >= 0) zoneFade = zoneFade > 4 ? -1 : zoneFade + dt;
 
     switch (phase) {
       case DivePhase.descending:
@@ -712,7 +722,8 @@ class DiveGame extends FlameGame {
       }
       if ((f.y - hookY).abs() > 120) continue;
       final ex = (hookX - f.x) / (f.len * 0.48), ey = (hookY - f.y) / (f.h * 0.5);
-      if (ex * ex + ey * ey < 3.2) f.grazed = true;
+      // En mode fantôme (turbo), on traverse tout : pas d'esquive qui compte.
+      if (!_ghost && ex * ex + ey * ey < 3.2) f.grazed = true;
       final big = _powerOn('gros_hamecon');
       final mouthHit = (f.mouth - Offset(hookX, hookY)).distance < stats.mouthRadius * (big ? 2.4 : 1);
       if (hookCooldown <= 0 && !_ghost && (mouthHit || ((stats.cards.anyPartHooks || big || f.s.boss) && f.bodyContains(hookX, hookY)))) {
@@ -939,8 +950,8 @@ class DiveGame extends FlameGame {
     final z = Zone.at(depth);
     if (z != zone) {
       zone = z;
-      _showBanner(z.label, 2.2, const Color(0xFFB2EBF2));
-      if (z.hazard != Hazard.aucun) _floaters.add(_Floater(z.hazardText, size.x / 2, hookY + 60, const Color(0xFFFFE0B2)));
+      // Nom de la région : un fondu discret, à part des annonces.
+      zoneFade = 0;
     }
     // Le boss attend au fond de la zone, une fois par plongée (le Léviathan, une fois par jour).
     final bz = Zone.values.where((b) => !_bossSpawned.contains(b) && depth >= b.bossDepth - 9 && depth < b.bossDepth).firstOrNull;
@@ -1218,14 +1229,22 @@ class DiveGame extends FlameGame {
     if (lootMult <= 1.001 || phase != DivePhase.descending) return;
     final blink = comboTimer < 1.5 ? (sin(clock * 18) > 0 ? 1.0 : 0.25) : 1.0;
     final pop = comboFlash > 0 ? 1 + comboFlash * 0.8 : 1.0;
-    _text(canvas, '×${_fmtMult(lootMult)}', Offset(hookX + 16, hookY - camY - 34), size: 17 * pop, outline: true,
-        color: comboColor.withValues(alpha: blink));
-    // Petit arc qui se vide : le temps qui reste au combo.
-    canvas.drawArc(Rect.fromCircle(center: Offset(hookX, hookY - camY), radius: 14), -pi / 2, 2 * pi * (comboTimer / comboLife), false,
+    // Le multiplicateur dans un cercle dont le contour se vide : le temps qui reste au combo.
+    final c = Offset(hookX + 34, hookY - camY - 30);
+    const r = 24.0;
+    canvas.drawCircle(c, r, Paint()..color = Color.fromRGBO(11, 43, 54, 0.45 * blink));
+    canvas.drawCircle(c, r, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..color = Color.fromRGBO(255, 255, 255, 0.18 * blink));
+    canvas.drawArc(Rect.fromCircle(center: c, radius: r), -pi / 2, 2 * pi * (comboTimer / comboLife), false,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = comboColor.withValues(alpha: 0.6 * blink));
+          ..strokeWidth = 3.5
+          ..strokeCap = StrokeCap.round
+          ..color = comboColor.withValues(alpha: blink));
+    _text(canvas, '×${_fmtMult(lootMult)}', c - Offset(0, 9 * pop), size: 14 * pop, outline: true, center: true,
+        color: comboColor.withValues(alpha: blink));
   }
 
   static String _fmtMult(double m) => m.toStringAsFixed(2).replaceAll('.', ',');
@@ -1237,7 +1256,9 @@ class DiveGame extends FlameGame {
     // Plus la grappe est grosse, plus le combat est dur (+10 % par poisson en plus).
     reelDifficulty = _difficultyOf(f) * (1 + 0.1 * (caughtFish.length - 1));
     reelStyle = ReelStyle.of(f.s);
-    reelStart = 1.0;
+    reelStart = 0;
+    _reelWaitTap = true;
+    _reelWaitLift = finger;
     reelFish = 0.5;
     reelTarget = 0.5;
     reelRetarget = 0.6;
@@ -1342,9 +1363,8 @@ class DiveGame extends FlameGame {
 
     final bar0 = reelBar;
     final want0 = ((targetX - bar0.left) / bar0.width - stats.reelZone / 2).clamp(0.0, 1 - stats.reelZone);
-    if (reelStart > 0) {
-      // Une seconde pour se placer : le poisson attend, la jauge ne bouge pas.
-      reelStart -= dt;
+    if (_reelWaitTap) {
+      // Le combat attend que le joueur touche l'écran : le poisson attend, la jauge ne bouge pas.
       reelZone += (want0 - reelZone) * min(1.0, dt * 18);
       return;
     }
@@ -2027,6 +2047,14 @@ class DiveGame extends FlameGame {
           color: f.color.withValues(alpha: a));
     }
 
+    if (zoneFade >= 0 && phase == DivePhase.descending) {
+      // Fondu doux : apparaît, reste un instant, s'efface. Transparent et discret, bas de l'écran.
+      final a = zoneFade < 0.8 ? zoneFade / 0.8 : (zoneFade < 2.6 ? 1.0 : max(0.0, 1 - (zoneFade - 2.6) / 1.4));
+      _text(canvas, zone.label, Offset(w / 2, h * 0.8 - 6 * a), size: 22, center: true, shadow: false,
+          color: Color.fromRGBO(220, 245, 250, 0.55 * a));
+      canvas.drawLine(Offset(w / 2 - 60 * a, h * 0.8 + 26), Offset(w / 2 + 60 * a, h * 0.8 + 26),
+          Paint()..color = Color.fromRGBO(220, 245, 250, 0.35 * a)..strokeWidth = 1);
+    }
     if (bannerTime > 0 && banner != null) _drawBanner(canvas, w, phase == DivePhase.reeling ? 250 : h * 0.2);
   }
 
@@ -2046,10 +2074,12 @@ class DiveGame extends FlameGame {
     final extra = [
       if (f.variant != Variant.normal) f.variant.label,
       if (f.mutation != Mutation.aucune) f.mutation.label,
-    ].join(' · ');
+    ].join(', ');
     final name = stats.cards.known.contains(f.s.id) ? f.s.name : '???';
-    _text(canvas, '$name · ${f.s.rarity.label}${extra.isEmpty ? '' : ' · $extra'}', Offset(panel.center.dx, panel.top + 12),
-        size: 16, outline: true, center: true, maxWidth: panel.width - 20, color: f.variant != Variant.normal ? f.variant.color : f.s.rarity.color);
+    _text(canvas, name, Offset(panel.center.dx, panel.top + 10),
+        size: 17, outline: true, center: true, maxWidth: panel.width - 20, color: f.variant != Variant.normal ? f.variant.color : f.s.rarity.color);
+    _text(canvas, extra.isEmpty ? f.s.rarity.label : '${f.s.rarity.label}, ${extra.toLowerCase()}', Offset(panel.center.dx, panel.top + 34),
+        size: 12, bold: true, center: true, shadow: false, color: const Color(0xFF4A7A88));
 
     final bar = reelBar;
     canvas.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(17)), Paint()..color = const Color(0xFF16324F));
@@ -2101,11 +2131,11 @@ class DiveGame extends FlameGame {
         bold: pulling,
         color: pulling ? const Color(0xFFE0573A) : const Color(0xFF4A7A88),
         shadow: false);
-    if (reelStart > 0 && !_reelTuto) {
-      // Compte à rebours d'une seconde : « Prêt ? » qui grossit.
-      final k = 1 - reelStart;
-      _text(canvas, 'Prêt ?', Offset(bar.center.dx, bar.top - 2 - 6 * k), size: 22 + 8 * k, outline: true, center: true,
-          color: const Color(0xFFFFD166));
+    if (_reelWaitTap && !_reelTuto) {
+      // Au milieu de l'écran : ce qu'il faut faire pour lancer le combat.
+      final blink = 0.65 + 0.35 * (sin(clock * 5) + 1) / 2;
+      _text(canvas, _reelWaitLift ? 'Lève le doigt\npuis touche l\'écran' : 'Touche l\'écran', Offset(w / 2, h * 0.5 - 20),
+          size: 24, outline: true, center: true, color: Color.fromRGBO(255, 255, 255, blink));
     }
     if (_reelTuto) _renderReelTuto(canvas, panel, bar);
     if (_tensionTuto) _renderTensionTuto(canvas, panel, bar);

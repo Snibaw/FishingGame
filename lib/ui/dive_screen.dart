@@ -3,8 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/upgrades.dart';
 import '../game/dive_game.dart';
-import '../game/feel.dart';
-import 'theme.dart';
+import 'sheets.dart' show SettingsButton, showSettingsSheet;
 
 /// Écran de plongée : affiche le jeu Flame et lui transmet le doigt.
 /// Se ferme tout seul en renvoyant un [DiveOutcome].
@@ -43,80 +42,60 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  /// Pause automatique quand on quitte l'appli (appel, notification…).
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      game.pointerUp();
-      game.resumeEngine();
-    } else {
-      game.pauseEngine();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      body: Listener(
-        behavior: HitTestBehavior.opaque,
-        onPointerDown: (e) => game.pointerDown(e.localPosition),
-        onPointerMove: (e) => game.pointerMove(e.localPosition),
-        onPointerUp: (_) => game.pointerUp(),
-        onPointerCancel: (_) => game.pointerUp(),
-        child: Stack(
-          children: [
-            GameWidget(game: game),
-            // Bouton pause : reprendre, régler le son, ou remonter au bateau.
-            Positioned(
-              right: 10,
-              top: MediaQuery.paddingOf(context).top + 34,
-              child: GestureDetector(
-                onTap: _pause,
-                child: const GameIcon('pause', size: 46),
-              ),
+      body: Stack(
+        children: [
+          // Le doigt n'est transmis au jeu que sur la zone de jeu (pas sur le bouton réglages).
+          Positioned.fill(
+            child: Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: (e) => game.pointerDown(e.localPosition),
+              onPointerMove: (e) => game.pointerMove(e.localPosition),
+              onPointerUp: (_) => game.pointerUp(),
+              onPointerCancel: (_) => game.pointerUp(),
+              child: GameWidget(game: game),
             ),
-          ],
-        ),
+          ),
+          // Même roue des réglages que sur l'accueil : met en pause.
+          Positioned(
+            right: 4,
+            top: MediaQuery.paddingOf(context).top + 30,
+            child: SettingsButton(onTap: _pause),
+          ),
+        ],
       ),
     );
   }
 
+  bool _paused = false;
+
   Future<void> _pause() async {
+    if (_paused) return;
+    _paused = true;
     game.pointerUp();
     game.pauseEngine();
-    final quit = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setD) => AlertDialog(
-          title: const Text('Pause', textAlign: TextAlign.center, style: Sea.titleStyle),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SwitchListTile(
-                title: const Text('Son'),
-                value: Feel.soundOn,
-                onChanged: (v) => setD(() => Feel.setSound(v)),
-              ),
-              SwitchListTile(
-                title: const Text('Vibrations'),
-                value: Feel.hapticsOn,
-                onChanged: (v) => setD(() => Feel.setHaptics(v)),
-              ),
-              const SizedBox(height: 8),
-              RopeButton(label: 'Reprendre', color: Sea.teal, shadow: Sea.tealShadow, onTap: () => Navigator.pop(ctx, false)),
-              const SizedBox(height: 10),
-              TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Abandonner et remonter')),
-            ],
-          ),
-        ),
-      ),
-    );
+    final quit = await showSettingsSheet(context, inDive: true);
+    _paused = false;
     if (!mounted) return;
-    if (quit == true) {
+    if (quit) {
       Navigator.of(context).pop();
     } else {
+      game.pointerUp();
       game.resumeEngine();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      game.pointerUp();
+      // La pause reste active tant que le menu est ouvert.
+      if (!_paused) game.resumeEngine();
+    } else {
+      game.pauseEngine();
     }
   }
 }

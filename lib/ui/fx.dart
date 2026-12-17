@@ -11,6 +11,7 @@ import '../data/variants.dart';
 import '../state/player.dart';
 import 'sheets.dart';
 import '../game/dive_game.dart' show powerIcons;
+import '../game/fish_painter.dart';
 import 'theme.dart';
 
 /// Écrans animés : révélation d'une prise, nouveau niveau, tirage de cartes.
@@ -236,7 +237,7 @@ class _CatchRevealState extends State<_CatchReveal> with TickerProviderStateMixi
                                 c.species.rarity.label,
                                 if (c.variant != Variant.normal) c.variant.label,
                                 if (c.mutation != Mutation.aucune) c.mutation.label,
-                              ].join('  ·  '),
+                              ].join(', '),
                               style: TextStyle(color: _color, fontWeight: FontWeight.w700, fontSize: 16),
                             ),
                             const SizedBox(height: 10),
@@ -275,7 +276,8 @@ class _CatchRevealState extends State<_CatchReveal> with TickerProviderStateMixi
 }
 
 /// Taille du poisson comparée à un repère connu (une main, un humain, un bus), avec une petite animation.
-/// Taille comparée : une silhouette humaine (1,75 m) avec sa règle, et le poisson à la même échelle.
+/// Taille comparée : un humain debout (1,75 m), puis la taille du poisson écrite à la verticale,
+/// une règle verticale à la taille du poisson, et le poisson dressé à la même hauteur.
 class SizeCompare extends StatelessWidget {
   const SizeCompare({super.key, required this.species, required this.sizeCm, this.t = 1, this.color = Colors.white70});
   final Color color;
@@ -287,55 +289,78 @@ class SizeCompare extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, box) {
-      const maxH = 120.0;
-      final maxW = min(box.maxWidth, 360.0) - 80;
-      final k = min(maxH / humanCm, maxW / max(sizeCm, 1));
-      final humanH = max(10.0, humanCm * k);
-      final fishW = max(16.0, sizeCm * k * Curves.easeOutBack.transform(t.clamp(0.0, 1.0)));
-      final ratio = sizeCm / humanCm;
-      final ratioText = ratio >= 1
-          ? '${ratio.toStringAsFixed(ratio < 10 ? 1 : 0).replaceAll('.', ',')} fois un humain'
-          : "${(ratio * 100).round()} % d'un humain";
-      return Column(
-        children: [
-          SizedBox(
-            height: max(humanH, fishW * 0.6) + 6,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                CustomPaint(size: Size(max(16, humanH * 0.36) + 30, humanH), painter: _HumanRuler(color, humanH > 40)),
-                const SizedBox(width: 12),
-                SizedBox(
-                  width: fishW,
-                  child: FittedBox(fit: BoxFit.contain, child: FishIcon(species: species, size: 120)),
-                ),
-              ],
-            ),
+    const maxH = 130.0;
+    // L'humain garde sa hauteur, sauf si le poisson est plus grand que lui.
+    final k = maxH / max(humanCm, sizeCm);
+    final humanH = humanCm * k;
+    final grow = Curves.easeOutBack.transform(t.clamp(0.0, 1.0));
+    final fishH = max(6.0, sizeCm * k * grow);
+    final ratio = sizeCm / humanCm;
+    final ratioText = ratio >= 1
+        ? '${ratio.toStringAsFixed(ratio < 10 ? 1 : 0).replaceAll('.', ',')} fois un humain'
+        : "${(ratio * 100).round()} % d'un humain";
+    final cm = sizeCm >= 100
+        ? '${(sizeCm / 100).toStringAsFixed(sizeCm < 1000 ? 2 : 1).replaceAll('.', ',')} m'
+        : '${sizeCm.toStringAsFixed(sizeCm < 20 ? 1 : 0).replaceAll('.', ',').replaceAll(',0', '')} cm';
+    final label = Text(cm, style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w800));
+    return Column(
+      children: [
+        SizedBox(
+          height: max(humanH, fishH) + 2,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              CustomPaint(size: Size(humanH * 0.36, humanH), painter: _Human(color)),
+              const SizedBox(width: 18),
+              // La taille, à la verticale, le long de la règle (ou en bas si le poisson est tout petit).
+              fishH > 48 ? SizedBox(height: fishH, child: Center(child: RotatedBox(quarterTurns: 3, child: label))) : label,
+              const SizedBox(width: 4),
+              CustomPaint(size: Size(12, fishH), painter: _Ruler(color)),
+              const SizedBox(width: 8),
+              // Le poisson dressé, tête en haut : sa longueur est exactement celle de la règle.
+              CustomPaint(
+                size: Size(max(8.0, fishH * fishHeightRatio(species)), fishH),
+                painter: _StandingFish(species, fishH),
+              ),
+            ],
           ),
-          const SizedBox(height: 4),
-          Text('${sizeCm.toStringAsFixed(sizeCm < 100 ? 1 : 0).replaceAll('.', ',')} cm · $ratioText',
-              style: TextStyle(fontSize: 16, color: color)),
-        ],
-      );
-    });
+        ),
+        const SizedBox(height: 6),
+        Text(ratioText, style: TextStyle(fontSize: 15, color: color)),
+      ],
+    );
   }
 }
 
-/// Silhouette d'un humain debout, et à sa droite une règle : trait en bas, trait vertical, trait en haut.
-class _HumanRuler extends CustomPainter {
-  _HumanRuler(this.color, this.label);
-  final Color color;
-  final bool label;
+class _StandingFish extends CustomPainter {
+  _StandingFish(this.s, this.length);
+  final Species s;
+  final double length;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final h = size.height;
-    final w = h * 0.36;
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.rotate(-pi / 2);
+    drawFish(canvas, s, Offset.zero, length: length, showMouth: false);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_StandingFish old) => old.length != length || old.s != s;
+}
+
+/// Silhouette d'un humain debout.
+class _Human extends CustomPainter {
+  _Human(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final h = size.height, w = size.width;
     final p = Paint()..color = color.withValues(alpha: 0.8);
     final cx = w / 2;
-    // Tête, corps, bras, jambes.
     canvas.drawCircle(Offset(cx, h * 0.075), h * 0.07, p);
     canvas.drawRRect(
         RRect.fromRectAndRadius(Rect.fromLTWH(cx - w * 0.26, h * 0.165, w * 0.52, h * 0.38), Radius.circular(w * 0.18)), p);
@@ -346,30 +371,31 @@ class _HumanRuler extends CustomPainter {
       canvas.drawRRect(
           RRect.fromRectAndRadius(Rect.fromLTWH(cx + s * w * 0.13 - w * 0.11, h * 0.5, w * 0.22, h * 0.5), Radius.circular(w * 0.1)), p);
     }
-    // Règle.
-    final rx = w + 10;
+  }
+
+  @override
+  bool shouldRepaint(_Human old) => old.color != color;
+}
+
+/// Règle verticale : trait en bas, trait vertical, trait en haut.
+class _Ruler extends CustomPainter {
+  _Ruler(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final h = size.height, x = size.width / 2;
     final line = Paint()
       ..color = color
       ..strokeWidth = 2
       ..strokeCap = StrokeCap.round;
-    canvas.drawLine(Offset(rx, 1), Offset(rx, h - 1), line);
-    canvas.drawLine(Offset(rx - 5, 1), Offset(rx + 5, 1), line);
-    canvas.drawLine(Offset(rx - 5, h - 1), Offset(rx + 5, h - 1), line);
-    if (label) {
-      final tp = TextPainter(
-        text: TextSpan(text: '1,75 m', style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700)),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      canvas.save();
-      canvas.translate(rx + 4, h / 2 + tp.width / 2);
-      canvas.rotate(-pi / 2);
-      tp.paint(canvas, Offset.zero);
-      canvas.restore();
-    }
+    canvas.drawLine(Offset(x, 1), Offset(x, h - 1), line);
+    canvas.drawLine(Offset(x - 6, 1), Offset(x + 6, 1), line);
+    canvas.drawLine(Offset(x - 6, h - 1), Offset(x + 6, h - 1), line);
   }
 
   @override
-  bool shouldRepaint(_HumanRuler old) => old.color != color;
+  bool shouldRepaint(_Ruler old) => old.color != color;
 }
 
 class _Chip extends StatelessWidget {
@@ -1091,6 +1117,78 @@ class _NewRecordsState extends State<_NewRecords> with TickerProviderStateMixin 
           },
         ),
       ),
+    );
+  }
+}
+
+/// Carte « vivante » : elle flotte doucement et un reflet la traverse de temps en temps.
+/// Plus la carte est rare, plus le reflet est vif et fréquent.
+class LivelyCard extends StatefulWidget {
+  const LivelyCard({super.key, required this.child, required this.rarity, this.seed = 0, this.float = true});
+  final Widget child;
+  final CardRarity rarity;
+  final int seed;
+  final bool float;
+
+  @override
+  State<LivelyCard> createState() => _LivelyCardState();
+}
+
+class _LivelyCardState extends State<LivelyCard> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 4200))..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rare = widget.rarity.index >= CardRarity.epique.index;
+    return AnimatedBuilder(
+      animation: _c,
+      child: widget.child,
+      builder: (context, child) {
+        final t = (_c.value + widget.seed * 0.137) % 1.0;
+        final bob = widget.float ? sin(t * 2 * pi) * 3 : 0.0;
+        final tilt = widget.float ? sin(t * 2 * pi + 1) * 0.012 : 0.0;
+        // Le reflet passe pendant une partie du cycle seulement.
+        final sweep = ((t - 0.55) / 0.3).clamp(0.0, 1.0);
+        final shineOn = sweep > 0 && sweep < 1;
+        return Transform.translate(
+          offset: Offset(0, bob),
+          child: Transform.rotate(
+            angle: tilt,
+            child: Stack(
+              children: [
+                child!,
+                if (shineOn)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment(-1.6 + 3.2 * sweep, -1),
+                              end: Alignment(-0.9 + 3.2 * sweep, 1),
+                              colors: [
+                                Colors.white.withValues(alpha: 0),
+                                Colors.white.withValues(alpha: rare ? 0.38 : 0.22),
+                                Colors.white.withValues(alpha: 0),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

@@ -84,8 +84,8 @@ class DiveStats {
     int l(Upgrade u) => levels[u] ?? 0;
     final c = CardEffects(cards, cardLevels);
     return DiveStats(
-      diveTime: 14.0 + 2.5 * l(Upgrade.poumons) + c.extraDiveTime,
-      descentSpeed: (4.5 + 0.55 * l(Upgrade.plomb)) * c.descentMult,
+      diveTime: 14.0 + 4.0 * l(Upgrade.poumons) + c.extraDiveTime,
+      descentSpeed: (4.5 + 0.9 * l(Upgrade.plomb)) * c.descentMult,
       follow: 5.0 + 1.2 * l(Upgrade.moulinet),
       lightRadius: (150.0 + 28 * l(Upgrade.lanterne)) * c.lightMult,
       reelZone: min(0.8, 0.24 + 0.022 * l(Upgrade.ferrage) + c.reelZoneBonus),

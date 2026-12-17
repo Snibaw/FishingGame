@@ -54,7 +54,7 @@ class Catch {
         species.name,
         if (variant != Variant.normal) variant.label.toLowerCase(),
         if (mutation != Mutation.aucune) mutation.label.toLowerCase(),
-      ].join(' · ');
+      ].join(' ');
 
   /// Tire la taille et calcule la valeur d'une prise.
   static Catch roll(
