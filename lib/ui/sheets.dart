@@ -14,6 +14,7 @@ import '../data/zones.dart';
 import '../game/fish_painter.dart';
 import '../game/notifier.dart';
 import '../state/player.dart';
+import 'aquarium.dart';
 import 'fx.dart' show CardFace, LivelyCard, SizeCompare, showCardUpgradeFx;
 import 'theme.dart';
 
@@ -210,6 +211,13 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
                     onPressed: () => showRegionMap(ctx, player),
                     icon: const Icon(Icons.map_rounded, size: 18),
                     label: const Text('Carte'),
+                  ),
+                  const SizedBox(width: 6),
+                  IconButton.filled(
+                    style: IconButton.styleFrom(backgroundColor: Sea.coral),
+                    tooltip: 'Aquarium',
+                    onPressed: () => showAquarium(ctx, player),
+                    icon: const Icon(Icons.water_rounded, size: 20),
                   ),
                 ]),
               ),
@@ -978,6 +986,19 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
                     const SizedBox(width: 8),
                     Text('${list.where((c) => player.cards.contains(c.id)).length}/${list.length}',
                         style: const TextStyle(color: Sea.inkSoft, fontSize: 14)),
+                    if (title == 'Cartes passives') ...[
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Sea.gold.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: Sea.gold, width: 1.5),
+                        ),
+                        child: Text('Équipées ${player.usedSlots}/${player.cardSlots}',
+                            style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 13)),
+                      ),
+                    ],
                   ]),
                 ),
               ),
@@ -993,18 +1014,22 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
                       return LayoutBuilder(builder: (ctx, box) {
                         if (!player.cards.contains(c.id)) return _UnknownCard(width: box.maxWidth);
                         final cost = player.cardUpgradeCost(c.id);
+                        final off = Player.usesSlot(c) && !player.isEquipped(c.id);
                         return GestureDetector(
                           onTap: () => _showCardDetail(ctx, player, c),
-                          child: LivelyCard(
+                          child: Opacity(
+                            opacity: off ? 0.5 : 1,
+                            child: LivelyCard(
                             rarity: c.rarity,
                             seed: i + (c.isPower ? 0 : 50),
                             child: CardFace(
                               card: c,
                               width: box.maxWidth,
                               level: player.cardLevel(c.id),
-                              equipped: player.equippedPower == c.id,
+                              equipped: player.equippedPower == c.id || (Player.usesSlot(c) && player.isEquipped(c.id)),
                               copies: c.maxLevel > 1 ? (player.copiesOf(c.id), cost?.$1) : null,
                             ),
+                          ),
                           ),
                         );
                       });
@@ -1078,7 +1103,7 @@ Future<void> _showCardDetail(BuildContext context, Player player, CardDef c) {
                             card: c,
                             width: w,
                             level: lv,
-                            equipped: player.equippedPower == c.id,
+                            equipped: player.equippedPower == c.id || (Player.usesSlot(c) && player.isEquipped(c.id)),
                             copies: c.maxLevel > 1 ? (player.copiesOf(c.id), cost?.$1) : null,
                           ),
                         ),
@@ -1106,6 +1131,29 @@ Future<void> _showCardDetail(BuildContext context, Player player, CardDef c) {
                                 }
                               : null,
                         ),
+                      if (Player.usesSlot(c)) ...[
+                        const SizedBox(height: 12),
+                        RopeButton(
+                          label: player.isEquipped(c.id)
+                              ? 'Retirer'
+                              : player.usedSlots >= player.cardSlots
+                                  ? 'Emplacements pleins'
+                                  : 'Équiper',
+                          width: 260,
+                          height: 58,
+                          color: player.isEquipped(c.id) || player.usedSlots >= player.cardSlots ? const Color(0xFF7D9BA3) : Sea.teal,
+                          shadow: player.isEquipped(c.id) || player.usedSlots >= player.cardSlots ? const Color(0xFF5E7A82) : Sea.tealShadow,
+                          onTap: player.isEquipped(c.id) || player.usedSlots < player.cardSlots
+                              ? () {
+                                  Feel.select();
+                                  player.toggleEquip(c.id);
+                                }
+                              : null,
+                        ),
+                        const SizedBox(height: 6),
+                        Text('Emplacements ${player.usedSlots}/${player.cardSlots}',
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
+                      ],
                       if (c.isPower) ...[
                         const SizedBox(height: 12),
                         if (player.equippedPower == c.id)
@@ -1262,8 +1310,8 @@ Future<CardDef?> showAscensionPick(BuildContext context, List<CardDef> choices) 
 
 
 /// Défis du jour : trois missions, une récompense chacune, et un bonus pour les trois.
-Future<void> showChallengesSheet(BuildContext context, Player player, {bool achievementsFirst = false}) {
-  var tab = achievementsFirst ? 1 : 0;
+Future<void> showChallengesSheet(BuildContext context, Player player, {bool achievementsFirst = false, int? startTab}) {
+  var tab = startTab ?? (achievementsFirst ? 1 : 0);
   return showWoodSheet(
     context: context,
     isScrollControlled: true,
@@ -1282,13 +1330,15 @@ Future<void> showChallengesSheet(BuildContext context, Player player, {bool achi
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _Tabs(
-                      labels: const ['Quêtes du jour', 'Succès'],
-                      badges: [player.claimableChallenges > 0, player.claimableAchievements > 0],
+                      labels: const ['Quêtes', 'Succès', 'Carnet'],
+                      badges: [player.claimableChallenges > 0, player.claimableAchievements > 0, player.carnetReady],
                       selected: tab,
                       onTap: (i) => setTab(() => tab = i),
                     ),
                     const SizedBox(height: 12),
-                    if (tab == 1)
+                    if (tab == 2)
+                      _Carnet(player: player)
+                    else if (tab == 1)
                       _AchievementsList(player: player)
                     else ...[
                       const Text('Nouvelles quêtes chaque jour à minuit.', style: TextStyle(color: Sea.inkSoft)),
@@ -1409,11 +1459,61 @@ class _AchievementsList extends StatelessWidget {
   }
 }
 
+/// Le carnet du papy : la page en cours en grand, les pages lues au-dessus, la suite cachée.
+class _Carnet extends StatelessWidget {
+  const _Carnet({required this.player});
+  final Player player;
+
+  @override
+  Widget build(BuildContext context) {
+    final page = player.carnetPage;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('Le carnet du papy : ${player.carnetStep}/${carnet.length} pages',
+          style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 10),
+      if (page == null)
+        Parchment(
+          child: const Text('Tu as lu tout le carnet. Le papy n\'a plus rien à t\'apprendre... pour l\'instant.',
+              textAlign: TextAlign.center, style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w700, fontSize: 15)),
+        )
+      else
+        Parchment(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Page ${player.carnetStep + 1} : ${page.title}',
+                style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 17)),
+            const SizedBox(height: 6),
+            Text('« ${page.story} »', style: const TextStyle(color: Sea.ink, fontStyle: FontStyle.italic, fontSize: 14)),
+            const SizedBox(height: 12),
+            _AchievementTile(
+              player: player,
+              a: Achievement('carnet', page.task, 'Mission du papy', page.metric, page.goal, scales: page.scales, pearls: page.pearls),
+              onClaim: () => player.claimCarnet(),
+            ),
+          ]),
+        ),
+      const SizedBox(height: 12),
+      for (var i = player.carnetStep - 1; i >= 0; i--)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(children: [
+            const Icon(Icons.check_circle_rounded, color: Sea.teal, size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text('Page ${i + 1} : ${carnet[i].title}',
+                  style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
+            ),
+          ]),
+        ),
+    ]);
+  }
+}
+
 class _AchievementTile extends StatelessWidget {
-  const _AchievementTile({required this.player, required this.a});
+  const _AchievementTile({required this.player, required this.a, this.onClaim});
 
   final Player player;
   final Achievement a;
+  final VoidCallback? onClaim;
 
   @override
   Widget build(BuildContext context) {
@@ -1457,7 +1557,11 @@ class _AchievementTile extends StatelessWidget {
               ? () {
                   Feel.play(Sfx.pieces);
                   Feel.medium();
-                  player.claimAchievement(a);
+                  if (onClaim != null) {
+                    onClaim!();
+                  } else {
+                    player.claimAchievement(a);
+                  }
                 }
               : null,
         ),

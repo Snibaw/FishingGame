@@ -251,6 +251,8 @@ class Player extends ChangeNotifier {
     cardPicksDone = 0;
     bonusCardPicks = leftover;
     ascensionPickPending = true;
+    // +2 emplacements de cartes : on les remplit tout de suite.
+    _autoEquip();
     _changed();
   }
 
@@ -278,7 +280,53 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
-  DiveStats get stats => DiveStats.fromLevels(upgrades, cards, cardLevels);
+  DiveStats get stats => DiveStats.fromLevels(upgrades, activeCards, cardLevels);
+
+  // --- Emplacements de cartes ---
+
+  /// Cartes qui prennent un emplacement : gameplay et bonus (les pouvoirs, marins et méta restent à part).
+  static bool usesSlot(CardDef c) => c.family == CardFamily.gameplay || c.family == CardFamily.bonus;
+
+  /// Cartes équipées dans les emplacements (null : ancienne sauvegarde, tout est rempli au chargement).
+  final Set<String> equippedCards = {};
+
+  /// 8 emplacements, +2 à chaque ascension.
+  int get cardSlots => 6 + level ~/ 4 + 2 * ascensions;
+  int get usedSlots => equippedCards.where(cards.contains).length;
+
+  /// Les cartes qui agissent vraiment : celles équipées, plus toutes celles qui ne prennent pas d'emplacement.
+  Set<String> get activeCards => {
+        for (final id in cards)
+          if (cardById(id) case final c? when !usesSlot(c) || equippedCards.contains(id)) id,
+      };
+
+  bool isEquipped(String id) => equippedCards.contains(id);
+
+  bool toggleEquip(String id) {
+    final c = cardById(id);
+    if (c == null || !usesSlot(c) || !cards.contains(id)) return false;
+    if (equippedCards.remove(id)) {
+      _changed();
+      return true;
+    }
+    if (usedSlots >= cardSlots) return false;
+    equippedCards.add(id);
+    _changed();
+    return true;
+  }
+
+  /// Remplit les emplacements libres avec les meilleures cartes (rareté puis niveau).
+  void _autoEquip() {
+    final free = cards.map(cardById).whereType<CardDef>().where((c) => usesSlot(c) && !equippedCards.contains(c.id)).toList()
+      ..sort((a, b) {
+        final r = b.rarity.index.compareTo(a.rarity.index);
+        return r != 0 ? r : cardLevel(b.id).compareTo(cardLevel(a.id));
+      });
+    for (final c in free) {
+      if (usedSlots >= cardSlots) break;
+      equippedCards.add(c.id);
+    }
+  }
 
   // --- Déblocage progressif ---
 
@@ -398,6 +446,8 @@ class Player extends ChangeNotifier {
       }
       // Premier pouvoir trouvé : il est équipé tout de suite.
       if (card.isPower && equippedPower == null) equippedPower = card.id;
+      // Une nouvelle carte prend un emplacement libre s'il y en a un.
+      if (usesSlot(card) && usedSlots < cardSlots) equippedCards.add(card.id);
     } else {
       scales += 50; // Plus aucune carte à gagner.
     }
@@ -734,6 +784,20 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
+  /// Carnet du papy : page en cours (les précédentes sont ramassées).
+  int carnetStep = 0;
+  CarnetPage? get carnetPage => carnetStep < carnet.length ? carnet[carnetStep] : null;
+  bool get carnetReady => carnetPage != null && achValue(carnetPage!.metric) >= carnetPage!.goal;
+
+  void claimCarnet() {
+    if (!carnetReady) return;
+    final p = carnetPage!;
+    scales += p.scales;
+    pearls += p.pearls;
+    carnetStep++;
+    _changed();
+  }
+
   /// Espèces (hors boss) d'une région.
   static List<Species> speciesOfZone(Zone z) =>
       allSpecies.where((s) => !s.boss && Zone.at(s.minDepth) == z).toList();
@@ -1031,6 +1095,7 @@ class Player extends ChangeNotifier {
     bossesBeaten.clear();
     cardLevels.clear();
     equippedPower = null;
+    equippedCards.clear();
     cardCopies.clear();
     pearls = 0;
     ascensions = 0;
@@ -1041,6 +1106,7 @@ class Player extends ChangeNotifier {
     totalChests = 0;
     bossWins = 0;
     achClaimed.clear();
+    carnetStep = 0;
     zoneCollections.clear();
     fleet.clear();
     streakDay = 0;
@@ -1068,6 +1134,7 @@ class Player extends ChangeNotifier {
         'bosses': bossesBeaten.toList(),
         'cardLv': cardLevels,
         'power': equippedPower,
+        'equipped': equippedCards.toList(),
         'copies': cardCopies,
         'pearls': pearls,
         'pearlsV2': true,
@@ -1087,6 +1154,7 @@ class Player extends ChangeNotifier {
           'col': zoneCollections.toList(),
           'sd': streakDay,
           'sl': _streakLast,
+          'cp': carnetStep,
         },
         'defis': {
           'd': _challengeDay,
@@ -1167,6 +1235,11 @@ class Player extends ChangeNotifier {
       equippedPower ??= 'gros_hamecon';
     }
     if (equippedPower != null && !cards.contains(equippedPower)) equippedPower = null;
+    equippedCards
+      ..clear()
+      ..addAll((j['equipped'] as List<dynamic>? ?? []).cast<String>());
+    // Ancienne sauvegarde (pas encore d'emplacements) : on équipe les meilleures cartes.
+    if (j['equipped'] == null) _autoEquip();
     final d = j['defis'] as Map<String, dynamic>?;
     if (d != null) {
       try {
@@ -1224,6 +1297,7 @@ class Player extends ChangeNotifier {
       ..addAll((ach?['col'] as List<dynamic>? ?? []).cast<String>());
     streakDay = ach?['sd'] as int? ?? 0;
     _streakLast = ach?['sl'] as String? ?? '';
+    carnetStep = ach?['cp'] as int? ?? 0;
     // Anciennes sauvegardes : on reprend les records du bestiaire.
     if (j['rec'] == null) {
       for (final e in bestiary.entries) {

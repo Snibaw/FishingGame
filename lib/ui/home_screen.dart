@@ -212,6 +212,20 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           fx.xpMult *= 2;
       }
     }
+    if (player.unlocked(Feature.maree)) {
+      switch (SeaEvent.of(DateTime.now())) {
+        case SeaEvent.tempete:
+          fx.xpMult *= 1.5;
+        case SeaEvent.migration:
+          fx.rareWeight *= 2;
+        case SeaEvent.pleineLune:
+          fx.variantLuck *= 2;
+        case SeaEvent.epave:
+          fx.chestChance *= 2;
+        case SeaEvent.calme:
+          sell *= 1.25;
+      }
+    }
     switch (player.useBait()) {
       case Bait.shiny:
         fx.variantLuck *= 3;
@@ -353,6 +367,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           ],
                         ),
                       ],
+                      if (player.unlocked(Feature.maree)) ...[
+                        const SizedBox(height: 8),
+                        _SeaEventPill(event: SeaEvent.of(DateTime.now())),
+                      ],
                       if (player.bait != null) ...[
                         const SizedBox(height: 8),
                         _Glass(
@@ -401,7 +419,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'quest',
                                     label: 'Quêtes',
                                     highlight: player.isNew(Feature.defis),
-                                    badge: player.claimableChallenges > 0 || player.claimableAchievements > 0,
+                                    badge: player.claimableChallenges > 0 || player.claimableAchievements > 0 || player.carnetReady,
                                     pulse: _waves,
                                     onTap: () => _open(Feature.defis, () => showChallengesSheet(context, player)),
                                   ),
@@ -839,6 +857,46 @@ class _Glass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(width: double.infinity, child: Parchment(child: child));
+}
+
+/// L'événement du jour en mer : une pastille crème bordée de corail, son icône et son effet.
+class _SeaEventPill extends StatelessWidget {
+  const _SeaEventPill({required this.event});
+  final SeaEvent event;
+
+  static IconData _icon(SeaEvent e) => switch (e) {
+        SeaEvent.tempete => Icons.thunderstorm_rounded,
+        SeaEvent.migration => Icons.waves_rounded,
+        SeaEvent.pleineLune => Icons.nightlight_round,
+        SeaEvent.epave => Icons.anchor_rounded,
+        SeaEvent.calme => Icons.wb_sunny_rounded,
+      };
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(6, 4, 12, 4),
+          decoration: BoxDecoration(
+            color: Sea.cream,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Sea.coral, width: 2.5),
+            boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 6, offset: Offset(0, 3))],
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 26,
+              height: 26,
+              decoration: const BoxDecoration(color: Sea.coral, shape: BoxShape.circle),
+              child: Icon(_icon(event), color: Colors.white, size: 17),
+            ),
+            const SizedBox(width: 8),
+            Text(event.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 14)),
+            const SizedBox(width: 8),
+            Text(event.effect, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13)),
+          ]),
+        ),
+      );
 }
 
 /// Pastille « Objectif » : ce qu'il y a à faire ensuite.

@@ -101,3 +101,21 @@ enum Bait {
 const masterySteps = [10, 50, 100];
 int masteryStars(int count) => masterySteps.where((s) => count >= s).length;
 double masteryMult(int count) => 1 + 0.1 * masteryStars(count);
+
+/// Événement de la journée en mer : un seul par jour, tiré à partir de la date (dès la marée).
+enum SeaEvent {
+  tempete('Tempête', 'XP ×1,5 toute la journée'),
+  migration('Grande migration', 'Poissons rares ×2'),
+  pleineLune('Pleine lune', 'Variantes ×2'),
+  epave('Épave signalée', 'Coffres ×2'),
+  calme('Mer d\'huile', 'Or ×1,25');
+
+  const SeaEvent(this.label, this.effect);
+  final String label;
+  final String effect;
+
+  static SeaEvent of(DateTime day) {
+    final n = DateTime(day.year, day.month, day.day).difference(DateTime(2026)).inDays;
+    return SeaEvent.values[Random(n * 7919 + 13).nextInt(SeaEvent.values.length)];
+  }
+}
