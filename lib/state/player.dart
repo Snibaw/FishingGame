@@ -313,6 +313,15 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
+  /// Outils de test : les boss vaincus reviennent, et leurs tutos se remontrent.
+  void debugResetBosses() {
+    bossesBeaten.clear();
+    bossTutoSeen = false;
+    harpoonTutoSeen = false;
+    _leviathanDay = '';
+    _changed();
+  }
+
   void debugAdd({int gold = 0, int scales = 0, int pearls = 0}) {
     this.gold += gold;
     this.scales += scales;

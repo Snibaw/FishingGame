@@ -515,6 +515,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 FilledButton(onPressed: () => player.debugAdd(gold: 1000), child: const Text('+1000 or')),
                 FilledButton(onPressed: () => player.debugAdd(scales: 100), child: const Text('+100 écailles')),
                 FilledButton(onPressed: () => player.debugAdd(pearls: 300), child: const Text('+300 perles')),
+                FilledButton(onPressed: player.debugResetBosses, child: const Text('Faire revenir les boss')),
                 FilledButton(
                   onPressed: () => setState(() => player.debugLuck = player.debugLuck > 1 ? 1 : 50),
                   child: Text(player.debugLuck > 1 ? 'Raretés ×50 : ON' : 'Raretés ×50 : OFF'),
