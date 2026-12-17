@@ -72,6 +72,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       return;
     }
     if (outcome.tensionTaught) player.tensionTutoSeen = true;
+    if (outcome.bossTaught) player.bossTutoSeen = true;
     final daily = Player.dailySpecies(DateTime.now());
     final stats = diveStats;
     final before = player.level;
@@ -143,6 +144,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     fx.known = player.bestiary.keys.toSet();
     fx.bossesBeaten = player.bossesBeaten.toSet();
     fx.tensionTutorial = !player.tensionTutoSeen;
+    fx.bossTutorial = !player.bossTutoSeen;
     fx.wanted = player.wanted;
     fx.power = player.equippedPower;
     if (fx.power != null) fx.powerLevel = player.cardLevel(fx.power!);

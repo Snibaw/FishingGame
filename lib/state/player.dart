@@ -171,6 +171,9 @@ class Player extends ChangeNotifier {
   /// La jauge de tension (combat de légende) a déjà été expliquée.
   bool tensionTutoSeen = false;
 
+  /// Le combat de boss (points faibles) a déjà été expliqué.
+  bool bossTutoSeen = false;
+
   /// Doublons et perles pour passer du niveau N au niveau N+1 (index N-1).
   static const upgradeCopies = [2, 3, 5, 8];
 
@@ -730,6 +733,7 @@ class Player extends ChangeNotifier {
         'ascensions': ascensions,
         'ascPick': ascensionPickPending,
         'tensionTuto': tensionTutoSeen,
+        'bossTuto': bossTutoSeen,
         'leviathan': _leviathanDay,
         'defis': {
           'd': _challengeDay,
@@ -787,6 +791,7 @@ class Player extends ChangeNotifier {
     ascensions = j['ascensions'] as int? ?? 0;
     ascensionPickPending = j['ascPick'] as bool? ?? false;
     tensionTutoSeen = j['tensionTuto'] as bool? ?? false;
+    bossTutoSeen = j['bossTuto'] as bool? ?? false;
     // « Hameçon total » est devenu un pouvoir : ceux qui l'avaient reçoivent « Gros hameçon ».
     if (cards.remove('hamecon_total')) {
       cards.add('gros_hamecon');

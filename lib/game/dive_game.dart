@@ -16,6 +16,8 @@ import 'fish_painter.dart';
 import 'scenery.dart';
 import 'sprites.dart';
 
+part 'boss_fight.dart';
+
 /// Pixels par mètre de profondeur.
 const double ppm = 22;
 
@@ -112,7 +114,11 @@ class DiveOutcome {
       this.perfectDodges = 0,
       this.lootMult = 1,
       this.bestCombo = 0,
-      this.tensionTaught = false});
+      this.tensionTaught = false,
+      this.bossTaught = false});
+
+  /// Le tuto du combat de boss a été montré pendant cette plongée.
+  final bool bossTaught;
   final double lootMult;
 
   /// La jauge de tension a été expliquée pendant cette plongée.
@@ -333,6 +339,12 @@ class DiveGame extends FlameGame {
   /// Vrai une fois l'explication de la tension montrée (sauvegardé par l'écran d'accueil).
   bool tensionTutoSeen = false;
 
+  /// Combat de boss évolué en cours (espadon, calmar géant, Léviathan).
+  _BossFight? _boss;
+
+  /// Vrai une fois le tuto du combat de boss montré.
+  bool bossTutoSeen = false;
+
   /// Vitesse du poisson dans la barre, et petit tremblement qui annonce une saccade.
   double reelSpeed = 3.2, reelTell = 0, reelPending = 0.5;
 
@@ -350,6 +362,10 @@ class DiveGame extends FlameGame {
 
   void pointerDown(Offset p) {
     finger = true;
+    if (_boss != null) {
+      _boss!.down(p);
+      return;
+    }
     if (power != null && phase == DivePhase.descending && (p - powerButton).distance < powerRadius + 10) {
       // Le doigt reste posé (la descente continue normalement) ; il guide à nouveau dès qu'il quitte le bouton.
       _fingerOnPower = true;
@@ -373,6 +389,10 @@ class DiveGame extends FlameGame {
   }
 
   void pointerMove(Offset p) {
+    if (_boss != null) {
+      _boss!.move(p);
+      return;
+    }
     if (_swipeTuto) {
       _swipeMoved += (p.dx - targetX).abs();
       if (_swipeMoved > 140) _swipeTuto = false;
@@ -569,6 +589,7 @@ class DiveGame extends FlameGame {
             bestCombo: bestCombo,
             lootMult: lootMult,
             tensionTaught: tensionTutoSeen,
+            bossTaught: bossTutoSeen,
           ));
         }
     }
@@ -1253,6 +1274,13 @@ class DiveGame extends FlameGame {
     final f = _hardest;
     hooked = f;
     phase = DivePhase.reeling;
+    final tier = evolvedBosses[f.s.id];
+    if (tier != null) {
+      // Les boss profonds ont « évolué » : combat de points faibles.
+      _boss = _BossFight(this, f, tier, tutorial: stats.cards.bossTutorial && !bossTutoSeen);
+      _showBanner('Combat de boss !', 1.6, const Color(0xFFFF8A65));
+      return;
+    }
     // Plus la grappe est grosse, plus le combat est dur (+10 % par poisson en plus).
     reelDifficulty = _difficultyOf(f) * (1 + 0.1 * (caughtFish.length - 1));
     reelStyle = ReelStyle.of(f.s);
@@ -1348,6 +1376,10 @@ class DiveGame extends FlameGame {
   }
 
   void _updateReel(double dt) {
+    if (_boss != null) {
+      _boss!.update(dt);
+      return;
+    }
     for (final f in caughtFish) {
       f.wobble += dt * 16; // Ils se débattent au bout de la ligne.
     }
@@ -1814,7 +1846,13 @@ class DiveGame extends FlameGame {
 
     _drawHud(canvas, w, h);
     if (power != null && phase == DivePhase.descending) _drawPowerButton(canvas);
-    if (phase == DivePhase.reeling) _drawReel(canvas, w, h);
+    if (phase == DivePhase.reeling) {
+      if (_boss != null) {
+        _boss!.render(canvas, w, h);
+      } else {
+        _drawReel(canvas, w, h);
+      }
+    }
   }
 
   void _drawChest(Canvas canvas, Chest c) {
@@ -1887,6 +1925,7 @@ class DiveGame extends FlameGame {
 
   /// Les poissons ferrés pendent à l'hameçon, bouche accrochée, et se balancent.
   void _drawCaught(Canvas canvas) {
+    if (_boss != null) return;
     var hangY = hookY + 2;
     for (var i = 0; i < caughtFish.length; i++) {
       final f = caughtFish[i];

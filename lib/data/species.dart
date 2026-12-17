@@ -289,3 +289,7 @@ const Map<String, String> reelTraits = {
   'dragon_abysses': 'saccades',
   'grenadier': 'lent',
 };
+
+/// Boss « évolués » : à partir de 200 m, ils se combattent sur leurs points faibles.
+/// Valeur = palier de difficulté (0 espadon, 1 calmar géant, 2 Léviathan).
+const Map<String, int> evolvedBosses = {'boss_espadon': 0, 'boss_calmar': 1, 'boss_leviathan': 2};

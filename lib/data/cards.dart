@@ -342,4 +342,7 @@ class CardEffects {
 
   /// Expliquer la jauge de tension la première fois qu'elle apparaît.
   bool tensionTutorial = false;
+
+  /// Expliquer le combat de boss la première fois.
+  bool bossTutorial = false;
 }
