@@ -471,6 +471,7 @@ class DiveGame extends FlameGame {
     } else {
       _pointers.remove(id);
     }
+    _boss?.up();
     if (id == null || id == _powerPointer) _powerPointer = null;
     if (id == null || id == _primary) {
       _primary = null;

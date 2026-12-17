@@ -237,6 +237,9 @@ class Player extends ChangeNotifier {
     xp = 0;
     gold = 0;
     upgrades.clear();
+    // Les boss reviennent à chaque ascension.
+    bossesBeaten.clear();
+    _leviathanDay = '';
     cardPicksDone = 0;
     bonusCardPicks = leftover;
     ascensionPickPending = true;

@@ -46,6 +46,15 @@ class _BossFight {
   double spawnTimer = 0.5;
   int streak = 0;
   double harpoon = 0;
+
+  // --- Mini-jeu du harpon ---
+  /// Visée en cours : le boss file sur tout l'écran, on tire une seule fois.
+  bool aiming = false;
+  double aimT = 0, lastTapT = -9;
+  Offset? aimStart, aimNow;
+  Offset? shotPos, shotVel;
+  bool aimTutorial = false;
+  static const aimTime = 7.0;
   double stagger = 0, shake = 0, hitFlash = 0;
   double lastMissTap = -9;
 
@@ -96,6 +105,11 @@ class _BossFight {
   /// placé sous l'hameçon : quand il plonge, la caméra suit avec retard et on le voit descendre.
   Offset get center {
     final w = g.size.x, h = g.size.y;
+    if (aiming) {
+      // Il file partout : haut, bas, gauche, droite.
+      final sp = 1 + 0.2 * tier;
+      return Offset(w / 2 + sin(aimT * 1.3 * sp) * w * 0.3, h * 0.42 + sin(aimT * 0.9 * sp + 1) * h * 0.22);
+    }
     final amp = const [0.07, 0.1, 0.13][phase - 1] * (1 + 0.25 * tier);
     final sp = 0.5 + 0.15 * phase + 0.1 * tier;
     final freeze = tuto > 0 ? 0.0 : 1.0;
@@ -116,9 +130,17 @@ class _BossFight {
     return center + Offset(m.dx * dir, m.dy);
   }
 
-  /// Gros bouton rond du harpon, en bas au centre.
-  Offset get harpoonButton => Offset(g.size.x / 2, g.size.y - 96);
-  static const harpoonRadius = 40.0;
+  /// D'où part le harpon : en bas au centre.
+  Offset get harpoonOrigin => Offset(g.size.x / 2, g.size.y - 110);
+
+  /// Direction du tir, façon lance-pierre : on tire le doigt vers l'arrière, le harpon part à l'opposé.
+  Offset? get aimDir {
+    final a = aimStart, b = aimNow;
+    if (a == null || b == null) return null;
+    final d = a - b;
+    if (d.distance < 25) return null;
+    return d / d.distance;
+  }
 
   // --- Boucle ---
 
@@ -135,6 +157,10 @@ class _BossFight {
     }
     if (tuto > 0) {
       tutoTime += dt;
+      return;
+    }
+    if (aiming) {
+      _updateAim(dt);
       return;
     }
 
@@ -189,6 +215,7 @@ class _BossFight {
 
     // Harpon chargé pour la première fois : on l'explique.
     if (hasHarpoon && harpoon >= 1 && harpoonTutorial && !g.harpoonTutoSeen) {
+      points.clear();
       tuto = 3;
       tutoTime = 0;
     }
@@ -226,8 +253,67 @@ class _BossFight {
 
   // --- Entrées ---
 
+  void _startAim() {
+    aiming = true;
+    aimT = 0;
+    aimStart = aimNow = null;
+    shotPos = shotVel = null;
+    points.clear();
+    chargeWarn = 0;
+    Feel.medium();
+    g._showBanner('Vise-le !', 1.0, const Color(0xFFFFD166));
+  }
+
+  void _updateAim(double dt) {
+    aimT += dt;
+    g.timeLeft -= dt * 0.5;
+    final sp = shotPos, sv = shotVel;
+    if (sp != null && sv != null) {
+      final np = sp + sv * dt;
+      shotPos = np;
+      final c = center;
+      final hh = _len * fishHeightRatio(fish.s);
+      final dx = (np.dx - c.dx) / (_len * 0.48), dy = (np.dy - c.dy) / (hh * 0.55);
+      if (dx * dx + dy * dy <= 1) {
+        aiming = false;
+        shotPos = null;
+        _harpoon();
+        return;
+      }
+      if (np.dx < -40 || np.dx > g.size.x + 40 || np.dy < -40 || np.dy > g.size.y + 40) _aimMiss('Raté !');
+      return;
+    }
+    if (aimT > aimTime) _aimMiss('Trop tard !');
+  }
+
+  void _aimMiss(String text) {
+    aiming = false;
+    shotPos = null;
+    harpoon = 0;
+    Feel.light();
+    g._showBanner(text, 1.0, const Color(0xFFFF8A80));
+  }
+
+  void up() {
+    if (!aiming || shotPos != null) return;
+    final d = aimDir;
+    if (d != null) {
+      shotPos = harpoonOrigin;
+      shotVel = d * 1500;
+      Feel.medium();
+      Feel.play(Sfx.ferre, volume: 0.5);
+    }
+    aimStart = aimNow = null;
+  }
+
   void down(Offset p) {
     swipeFrom = p.dx;
+    final doubleTap = t - lastTapT < 0.3;
+    lastTapT = t;
+    if (aiming) {
+      if (shotPos == null) aimStart = aimNow = p;
+      return;
+    }
 
     if (tuto == 1) {
       // Il faut toucher le point montré.
@@ -248,19 +334,19 @@ class _BossFight {
       g.bossTutoSeen = true;
       return;
     }
-    final onHarpoon = hasHarpoon && (p - harpoonButton).distance < harpoonRadius + 14;
     if (tuto == 3) {
-      // Il faut toucher le bouton doré.
-      if (onHarpoon && tutoTime > 0.4) {
+      // Il faut un double tap.
+      if (doubleTap && tutoTime > 0.4) {
         tuto = 0;
         g.harpoonTutoSeen = true;
-        _harpoon();
+        aimTutorial = true;
+        _startAim();
       }
       return;
     }
 
-    if (onHarpoon) {
-      if (harpoon >= 1) _harpoon();
+    if (hasHarpoon && harpoon >= 1 && doubleTap) {
+      _startAim();
       return;
     }
 
@@ -295,7 +381,7 @@ class _BossFight {
       g._floaters.add(_Floater(perfect ? (comboMult > 1 ? 'Parfait ! ×$comboMult' : 'Parfait !') : 'Trop tôt', p.dx, p.dy + g.camY - 30,
           perfect ? const Color(0xFFFFD166) : const Color(0xFFFFFFFF),
           big: perfect));
-    } else if (best != null && bestD > 110 && t - lastMissTap > 0.8) {
+    } else if (best != null && bestD > 110 && harpoon < 1 && t - lastMissTap > 0.8) {
       // Taper loin des points faibles le fait tirer plus fort (une fois par rafale, pas à chaque doigt).
       lastMissTap = t;
       _miss('À côté !');
@@ -303,6 +389,10 @@ class _BossFight {
   }
 
   void move(Offset p) {
+    if (aiming) {
+      if (aimStart != null) aimNow = p;
+      return;
+    }
     final from = swipeFrom;
     if (chargeWarn > 0 && from != null && (p.dx - from) * chargeDir > 60) {
       chargeWarn = 0;
@@ -419,6 +509,7 @@ class _BossFight {
 
     _drawHud(canvas, w, h);
     if (hasHarpoon) _drawHarpoon(canvas, w, h);
+    if (aiming) _drawAim(canvas, w, h);
     if (chargeWarn > 0) _drawCharge(canvas, w, h);
     if (tuto > 0) _drawTuto(canvas, w, h);
   }
@@ -465,33 +556,78 @@ class _BossFight {
     g._text(canvas, '-${draggedM.round()} m', Offset(w - 18, depthBar.bottom + 6), size: 12, outline: true, center: true);
   }
 
-  /// Bouton du harpon : il se remplit avec les « Parfait », puis brille. Un toucher suffit.
+  /// Jauge verticale du harpon, sur le bord gauche : elle se remplit avec les « Parfait ».
   void _drawHarpoon(Canvas canvas, double w, double h) {
-    final c = harpoonButton;
+    final bar = Rect.fromLTWH(14, h * 0.3, 12, h * 0.4);
     final ready = harpoon >= 1;
     final pulse = (sin(t * 8) + 1) / 2;
-    if (ready) {
-      canvas.drawCircle(c, harpoonRadius + 8 + 6 * pulse, Paint()
+    if (ready && !aiming) {
+      canvas.drawRRect(RRect.fromRectAndRadius(bar.inflate(6 + 3 * pulse), const Radius.circular(12)), Paint()
         ..color = const Color(0xFFFFD166).withValues(alpha: 0.35 + 0.3 * pulse)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10));
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
     }
-    canvas.drawCircle(c + const Offset(0, 4), harpoonRadius, Paint()..color = const Color(0x55000000));
-    canvas.drawCircle(c, harpoonRadius, Paint()..color = ready ? const Color(0xFFFFD166) : const Color(0xFFFFFDF7));
-    // Anneau de remplissage.
-    canvas.drawCircle(c, harpoonRadius - 3, Paint()..style = PaintingStyle.stroke..strokeWidth = 6..color = const Color(0x33123C4C));
-    canvas.drawArc(Rect.fromCircle(center: c, radius: harpoonRadius - 3), -pi / 2, 2 * pi * harpoon, false,
-        Paint()..style = PaintingStyle.stroke..strokeWidth = 6..strokeCap = StrokeCap.round..color = const Color(0xFFE0573A));
-    // Pointe de harpon dessinée.
-    final ink = Paint()..color = ready ? const Color(0xFF7A3A12) : const Color(0x88123C4C)..strokeWidth = 4..strokeCap = StrokeCap.round;
-    canvas.drawLine(c + const Offset(-14, 14), c + const Offset(10, -10), ink);
-    final tip = Path()
-      ..moveTo(c.dx + 16, c.dy - 16)
-      ..lineTo(c.dx + 2, c.dy - 12)
-      ..lineTo(c.dx + 12, c.dy - 2)
-      ..close();
-    canvas.drawPath(tip, Paint()..color = ink.color);
-    g._text(canvas, ready ? 'HARPON : touche !' : 'Harpon', Offset(c.dx, c.dy + harpoonRadius + 8), size: ready ? 16 : 13,
-        outline: true, center: true, color: ready ? Color.fromRGBO(255, 209, 102, 0.7 + 0.3 * pulse) : const Color(0xFFFFFFFF));
+    canvas.drawRRect(RRect.fromRectAndRadius(bar.inflate(3), const Radius.circular(9)), Paint()..color = const Color(0xFF0B2B36));
+    canvas.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(6)), Paint()..color = const Color(0x55FFFFFF));
+    final fill = bar.height * harpoon.clamp(0.0, 1.0);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.bottom - fill, bar.width, fill), const Radius.circular(6)),
+        Paint()..color = ready ? Color.lerp(const Color(0xFFFFD166), const Color(0xFFFFFFFF), pulse * 0.4)! : const Color(0xFFFFB74D));
+    // Petite pointe de harpon au-dessus de la jauge.
+    final tip = Offset(bar.center.dx, bar.top - 18);
+    canvas.drawLine(tip + const Offset(0, 12), tip + const Offset(0, -4),
+        Paint()..color = const Color(0xFFFFFFFF)..strokeWidth = 3..strokeCap = StrokeCap.round);
+    canvas.drawPath(
+        Path()
+          ..moveTo(tip.dx, tip.dy - 12)
+          ..lineTo(tip.dx - 6, tip.dy - 2)
+          ..lineTo(tip.dx + 6, tip.dy - 2)
+          ..close(),
+        Paint()..color = const Color(0xFFFFD166));
+    if (ready && !aiming && tuto == 0) {
+      g._text(canvas, 'Double tap !', Offset(bar.right + 10, bar.center.dy - 10), size: 15, outline: true,
+          color: Color.fromRGBO(255, 209, 102, 0.7 + 0.3 * pulse));
+    }
+  }
+
+  /// Visée du harpon : trajectoire en pointillés depuis le bas de l'écran, puis le tir.
+  void _drawAim(Canvas canvas, double w, double h) {
+    final o = harpoonOrigin;
+    // Temps restant.
+    final left = (1 - aimT / aimTime).clamp(0.0, 1.0);
+    canvas.drawArc(Rect.fromCircle(center: o, radius: 30), -pi / 2, 2 * pi * left, false,
+        Paint()..style = PaintingStyle.stroke..strokeWidth = 4..strokeCap = StrokeCap.round..color = const Color(0xFFFFD166));
+    final sp = shotPos;
+    final d = sp == null ? aimDir : shotVel! / shotVel!.distance;
+    final ang = d == null ? -pi / 2 : atan2(d.dy, d.dx);
+    // Le harpon (au départ ou en vol).
+    final at = sp ?? o;
+    canvas.save();
+    canvas.translate(at.dx, at.dy);
+    canvas.rotate(ang);
+    canvas.drawLine(const Offset(-34, 0), const Offset(14, 0),
+        Paint()..color = const Color(0xFF8D6E63)..strokeWidth = 5..strokeCap = StrokeCap.round);
+    canvas.drawPath(
+        Path()
+          ..moveTo(28, 0)
+          ..lineTo(12, -9)
+          ..lineTo(12, 9)
+          ..close(),
+        Paint()..color = const Color(0xFFCFD8DC));
+    canvas.restore();
+    if (sp == null && d != null) {
+      // Trajectoire en pointillés, comme au billard.
+      final dot = Paint()..color = const Color(0xCCFFFFFF);
+      for (var k = 1; k < 30; k++) {
+        final q = o + d * (k * 26.0);
+        if (q.dx < 0 || q.dx > w || q.dy < 0 || q.dy > h) break;
+        canvas.drawCircle(q, 3.2, dot);
+      }
+    }
+    final hint = aimTutorial
+        ? 'Appuie et tire le doigt vers l\'arrière pour viser.\nLâche pour tirer. Un seul essai !'
+        : (aimStart == null && sp == null ? 'Appuie, tire en arrière, lâche !' : '');
+    if (hint.isNotEmpty) {
+      g._text(canvas, hint, Offset(w / 2, h * 0.2), size: 15, outline: true, center: true, maxWidth: w - 40);
+    }
   }
 
   void _drawCharge(Canvas canvas, double w, double h) {
@@ -516,7 +652,7 @@ class _BossFight {
     final (title, text) = switch (tuto) {
       1 => ('Ses points faibles', 'Le cercle se resserre puis devient doré :\ntouche le point à ce moment-là. Parfait !\nTrop tôt, ça compte un peu moins.'),
       2 => ('Il t\'entraîne au fond', 'Il tire sans arrêt et plonge d\'un coup.\nTaper loin des points te coûte un cœur.\nPlus de cœurs, d\'air ou trop profond : il fuit.'),
-      _ => ('Le harpon est chargé !', 'Tes Parfait ont rempli le harpon.\nTouche le bouton doré en bas\npour un énorme coup.'),
+      _ => ('Le harpon est chargé !', 'Tes Parfait ont rempli la jauge à gauche.\nDouble tap pour sortir le harpon,\npuis vise le boss : un seul essai !'),
     };
     final box = Rect.fromLTWH(20, h * 0.25, w - 40, 128);
     final rr = RRect.fromRectAndRadius(box, const Radius.circular(16));
@@ -526,7 +662,7 @@ class _BossFight {
     g._text(canvas, text, Offset(box.center.dx, box.top + 38), size: 13, center: true, color: const Color(0xFF123C4C), shadow: false);
     if (tuto == 1 || tuto == 3) {
       // Le doigt qui montre où toucher.
-      final at = tuto == 1 ? pointPos(points.first) : harpoonButton;
+      final at = tuto == 1 ? pointPos(points.first) : Offset(w / 2, h * 0.6);
       final tp = TextPainter(
         text: TextSpan(
           text: String.fromCharCode(Icons.touch_app_rounded.codePoint),
