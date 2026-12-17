@@ -45,7 +45,7 @@ class Challenge {
   }
 
   /// Bonus quand les trois défis sont réussis.
-  static const allDoneBonus = 50;
+  static const allDoneBonus = 100;
 }
 
 /// La marée : chaque heure, les 5 premières minutes donnent un bonus qui change d'heure en heure.

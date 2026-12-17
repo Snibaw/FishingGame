@@ -115,10 +115,15 @@ def seamless(x, L):
 
 # Ambiance de surface (boucle de 8 s) : vagues lentes.
 L = int(8 * SR); n = np.arange(L + SR) / SR
-waves = lowpass(rng.standard_normal(len(n)), 500) * (0.55 + 0.45 * np.sin(2 * np.pi * n / 4.0) ** 2)
-save('ambiance_surface', seamless(waves, L), 0.35)
+# Plus doux : bruit très filtré, houle lente (une vague toutes les 8 s), sans aigus.
+waves = lowpass(lowpass(rng.standard_normal(len(n)), 260), 260) * (0.35 + 0.65 * np.sin(np.pi * n / 8.0) ** 4)
+save('ambiance_surface', seamless(waves, L), 0.18)
 
 # Ambiance sous l'eau (boucle de 8 s) : grondement sourd.
-deep = lowpass(lowpass(rng.standard_normal(len(n)), 160), 160) * (0.7 + 0.3 * np.sin(2 * np.pi * n / 8.0))
-save('ambiance_fond', seamless(deep, L), 0.4)
+# Grondement très doux et quelques bulles lointaines.
+deep = lowpass(lowpass(rng.standard_normal(len(n)), 90), 90) * (0.8 + 0.2 * np.sin(2 * np.pi * n / 8.0))
+for k in range(5):
+    at = int((0.7 + k * 1.6) * SR); d = t(0.12)
+    deep[at:at + len(d)] += np.sin(2 * np.pi * (300 + 500 * d / 0.12) * d) * env(len(d), 0.005, 0.08) * 0.25
+save('ambiance_fond', seamless(deep, L), 0.2)
 print('ok')

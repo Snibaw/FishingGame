@@ -789,9 +789,9 @@ Future<void> showChallengesSheet(BuildContext context, Player player) {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('Défis du jour',
+                const Text('Quêtes du jour',
                     style: Sea.titleStyle),
-                const Text('Nouveaux défis chaque jour à minuit.', style: TextStyle(color: Sea.inkSoft)),
+                const Text('Nouvelles quêtes chaque jour à minuit.', style: TextStyle(color: Sea.inkSoft)),
                 const SizedBox(height: 12),
                 for (var i = 0; i < list.length; i++) _ChallengeTile(player: player, index: i),
                 const SizedBox(height: 6),
@@ -805,8 +805,8 @@ Future<void> showChallengesSheet(BuildContext context, Player player) {
                       Expanded(
                         child: Text(
                           player.challengeBonusClaimed
-                              ? 'Bonus des trois défis ramassé. À demain !'
-                              : 'Les trois réussis : +${Challenge.allDoneBonus} écailles',
+                              ? 'Bonus des trois quêtes ramassé. À demain !'
+                              : 'Les trois réussies : +${Challenge.allDoneBonus} écailles et +${_short(player.questBonusGold)} or',
                           style: const TextStyle(color: Sea.ink),
                         ),
                       ),
@@ -882,18 +882,10 @@ class _ChallengeTile extends StatelessWidget {
                 Feel.play(Sfx.pieces);
                 player.claimChallenge(index);
               },
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text('+${c.reward}'),
-                const SizedBox(width: 4),
-                const GameIcon('scale', size: 18),
-              ]),
+              child: _QuestReward(player: player, index: index, color: Colors.white),
             )
           else
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              Text('${c.reward}', style: const TextStyle(color: Sea.inkSoft)),
-              const SizedBox(width: 4),
-              const GameIcon('scale', size: 18),
-            ]),
+            _QuestReward(player: player, index: index, color: Sea.inkSoft),
         ],
       ),
     );
@@ -1020,4 +1012,83 @@ String _short(int n) {
   if (n < 10000) return '$n';
   if (n < 1000000) return '${(n / 1000).toStringAsFixed(n < 100000 ? 1 : 0).replaceAll('.', ',')} k';
   return '${(n / 1000000).toStringAsFixed(1).replaceAll('.', ',')} M';
+}
+
+/// Récompense d'une quête : or et écailles, l'un sous l'autre.
+class _QuestReward extends StatelessWidget {
+  const _QuestReward({required this.player, required this.index, required this.color});
+  final Player player;
+  final int index;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(_short(player.questGold(index)), style: TextStyle(color: color, fontWeight: FontWeight.w800)),
+          const SizedBox(width: 4),
+          const GameIcon('coin', size: 16),
+        ]),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Text('${player.questScales(index)}', style: TextStyle(color: color, fontWeight: FontWeight.w800)),
+          const SizedBox(width: 4),
+          const GameIcon('scale', size: 16),
+        ]),
+      ]);
+}
+
+/// Classements : pour l'instant, les records du joueur dans chaque catégorie
+/// (les rangs viendront avec Google Play Jeux).
+Future<void> showRecordsSheet(BuildContext context, Player player) {
+  Feel.play(Sfx.clic);
+  final big = player.biggestFishId == null ? null : speciesById(player.biggestFishId!);
+  final rows = [
+    ('rank_gold', 'Or gagné au total', _short(player.totalGoldEarned), 'or'),
+    ('rank_depth', 'Plongée la plus profonde', '${player.bestDepth.round()}', 'm'),
+    ('rank_dive', 'Meilleure plongée', _short(player.bestDiveGold), 'or'),
+    ('rank_species', 'Espèces découvertes', '${player.bestiary.length}', '/ ${allSpecies.length}'),
+    ('rank_size', big == null ? 'Plus gros poisson' : 'Plus gros poisson · ${big.name}', '${player.biggestFishCm.round()}', 'cm'),
+    ('rank_combo', 'Meilleur combo d\'esquive', '${player.bestCombo}', 'poissons'),
+  ];
+  return showWoodSheet(
+    context: context,
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              GameIcon('trophy', size: 40),
+              SizedBox(width: 8),
+              Text('Classements', style: Sea.titleStyle),
+            ]),
+            const SizedBox(height: 4),
+            const Text('Tes records. Bientôt, ton rang face aux autres pêcheurs.',
+                textAlign: TextAlign.center, style: TextStyle(color: Sea.subtitle, fontStyle: FontStyle.italic)),
+            const SizedBox(height: 12),
+            for (var i = 0; i < rows.length; i++)
+              Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.fromLTRB(10, 8, 14, 8),
+                decoration: Sea.row(i),
+                child: Row(children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                    child: Center(child: GameIcon(rows[i].$1, size: 34)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(rows[i].$2, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w700, fontSize: 15))),
+                  Text(rows[i].$3, style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w900, fontSize: 20)),
+                  const SizedBox(width: 4),
+                  Text(rows[i].$4, style: const TextStyle(color: Sea.inkSoft, fontSize: 12)),
+                ]),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

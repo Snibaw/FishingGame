@@ -75,6 +75,8 @@ jobs:
             exit 1
           fi
           echo "Clé OK."
+          # Empreintes publiques de la clé (à déclarer dans Google Play Jeux).
+          keytool -list -v -keystore android/release.jks -storepass "$SIGN_PW" -alias "$SIGN_ALIAS" | grep -E "SHA1:|SHA256:" | tee empreintes.txt
 
       - uses: actions/setup-java@v4
         with:
@@ -101,8 +103,17 @@ jobs:
           --build-number=${{ github.run_number }}
           --dart-define=BUILD=${{ github.run_number }}
 
+      - name: Build AAB (Google Play)
+        run: >
+          flutter build appbundle --release
+          --build-name=0.1.${{ github.run_number }}
+          --build-number=${{ github.run_number }}
+          --dart-define=BUILD=${{ github.run_number }}
+
       - name: Renommer
-        run: cp build/app/outputs/flutter-apk/app-release.apk Fishing-Evolved.apk
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk Fishing-Evolved.apk
+          cp build/app/outputs/bundle/release/app-release.aab Fishing-Evolved-GooglePlay.aab
 
       # Le message du commit sert de notes de version : il s'affiche dans Obtainium.
       - name: Notes de version
@@ -114,5 +125,8 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: Build ${{ github.run_number }}
           body_path: release-notes.md
-          files: Fishing-Evolved.apk
+          files: |
+            Fishing-Evolved.apk
+            Fishing-Evolved-GooglePlay.aab
+            empreintes.txt
           make_latest: true

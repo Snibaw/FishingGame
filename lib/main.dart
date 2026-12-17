@@ -10,6 +10,8 @@ import 'ui/theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  // Plein écran : barres du système cachées (un glissement depuis le bord les rappelle).
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   await Sprites.load();
   await Feel.init().timeout(const Duration(seconds: 4), onTimeout: () {});
   Feel.ambience(Ambience.surface);

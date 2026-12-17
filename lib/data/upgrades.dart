@@ -4,7 +4,7 @@ import 'cards.dart';
 
 /// Améliorations de la canne, achetées en or. Équilibrage centralisé ici.
 enum Upgrade {
-  poumons('Poumons', 'Plus de temps sous l\'eau, donc plus profond', 30, maxLevel: 25, unlockLevel: 2),
+  poumons('Poumons', 'Retiens ton souffle plus longtemps pour plonger plus loin', 30, maxLevel: 25, unlockLevel: 2),
   plomb('Plomb', 'L\'hameçon descend plus vite', 40, maxLevel: 25, unlockLevel: 4),
 
   /// Retirée (Romain : un gros hameçon accroche tout et empêche de descendre). Gardée pour les sauvegardes.
@@ -85,7 +85,7 @@ class DiveStats {
       diveTime: 14.0 + 2.5 * l(Upgrade.poumons) + c.extraDiveTime,
       descentSpeed: (4.5 + 0.55 * l(Upgrade.plomb)) * c.descentMult,
       follow: 5.0 + 1.2 * l(Upgrade.moulinet),
-      lightRadius: (120.0 + 18 * l(Upgrade.lanterne)) * c.lightMult,
+      lightRadius: (150.0 + 28 * l(Upgrade.lanterne)) * c.lightMult,
       reelZone: min(0.8, 0.24 + 0.022 * l(Upgrade.ferrage) + c.reelZoneBonus),
       mouthRadius: 13.0,
       dodgeStep: 0.05 + 0.01 * l(Upgrade.esquive) + c.dodgeBonus,

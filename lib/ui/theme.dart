@@ -71,8 +71,22 @@ class GameIcon extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) =>
-      Image.asset('assets/ui/icons/$name.png', width: size, height: size, filterQuality: FilterQuality.medium);
+  Widget build(BuildContext context) => Image.asset('assets/ui/icons/$name.png',
+      width: size,
+      height: size,
+      filterQuality: FilterQuality.medium,
+      // Icône pas encore dessinée : une icône Material de secours.
+      errorBuilder: (_, _, _) => Icon(_fallback[name] ?? Icons.circle, size: size * 0.85, color: Sea.title));
+
+  static const _fallback = {
+    'trophy': Icons.emoji_events_rounded,
+    'rank_gold': Icons.savings_rounded,
+    'rank_depth': Icons.vertical_align_bottom_rounded,
+    'rank_dive': Icons.bolt_rounded,
+    'rank_species': Icons.menu_book_rounded,
+    'rank_size': Icons.straighten_rounded,
+    'rank_combo': Icons.whatshot_rounded,
+  };
 }
 
 /// Panneau crème au liseré blanc et au contour turquoise.

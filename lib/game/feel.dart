@@ -69,7 +69,7 @@ class Feel {
     try {
       await p.stop();
       await p.setSource(AssetSource('sounds/ambiance_${a.name}.wav'));
-      await p.setVolume(a == Ambience.surface ? 0.45 : 0.6);
+      await p.setVolume(a == Ambience.surface ? 0.3 : 0.35);
       if (soundOn && !_paused) await p.resume();
     } catch (_) {}
   }

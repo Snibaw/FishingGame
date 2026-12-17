@@ -67,6 +67,7 @@ class _CoachMarkState extends State<CoachMark> with TickerProviderStateMixin {
         }
         // Le doigt se place du côté où il y a de la place (au-dessus si l'élément est en bas).
         final above = r.center.dy > size.height * 0.5;
+        if (widget.onDismiss != null) return _spotlight(r, size, block);
         return FadeTransition(
           opacity: _fade,
           child: Stack(
@@ -147,6 +148,62 @@ class _CoachMarkState extends State<CoachMark> with TickerProviderStateMixin {
   }
 }
 
+extension on _CoachMarkState {
+  /// Élément qui n'est pas un bouton : un cercle de lumière, un petit texte, et « Touche l'écran » au milieu.
+  Widget _spotlight(Rect r, Size size, VoidCallback onTap) {
+    final c = r.center;
+    final radius = max(r.width, r.height) / 2 + 6;
+    final below = c.dy < size.height * 0.5;
+    return FadeTransition(
+      opacity: _fade,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: AnimatedBuilder(
+                animation: _anim,
+                builder: (_, _) => CustomPaint(painter: _HolePainter(Rect.fromCircle(center: c, radius: radius), _anim.value, circle: true)),
+              ),
+            ),
+            Positioned(
+              left: 30,
+              right: 30,
+              top: below ? c.dy + radius + 14 : null,
+              bottom: below ? null : size.height - (c.dy - radius - 14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(widget.title,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Sea.gold, fontWeight: FontWeight.w900, fontSize: 16)),
+                  const SizedBox(height: 4),
+                  Text(widget.text,
+                      textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.3)),
+                ],
+              ),
+            ),
+            Align(
+              alignment: Alignment.center,
+              child: AnimatedBuilder(
+                animation: _anim,
+                builder: (_, _) => Opacity(
+                  opacity: 0.55 + 0.45 * (sin(_anim.value * 2 * pi) + 1) / 2,
+                  child: const Text('Touche l\'écran',
+                      style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700, shadows: [
+                        Shadow(color: Colors.black87, blurRadius: 8),
+                      ])),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _Blocker extends StatelessWidget {
   const _Blocker(this.onTap);
   final VoidCallback onTap;
@@ -158,13 +215,14 @@ class _Blocker extends StatelessWidget {
 
 /// Voile sombre percé d'un trou arrondi autour de l'élément, avec un halo qui respire.
 class _HolePainter extends CustomPainter {
-  _HolePainter(this.hole, this.t);
+  _HolePainter(this.hole, this.t, {this.circle = false});
   final Rect hole;
   final double t;
+  final bool circle;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rr = RRect.fromRectAndRadius(hole, const Radius.circular(18));
+    final rr = RRect.fromRectAndRadius(hole, Radius.circular(circle ? hole.width / 2 : 18));
     final path = Path()
       ..fillType = PathFillType.evenOdd
       ..addRect(Offset.zero & size)

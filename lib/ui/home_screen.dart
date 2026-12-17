@@ -80,13 +80,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           _rng,
           stats.sellMultiplier *
               player.masteryOf(h.species.id) *
-              outcome.lootMult *
+              h.mult *
               player.ascensionGoldMult *
               stats.cards.valueFor(h.species, daily: player.dailyActive && h.species.id == daily.id),
           variant: h.variant,
           mutation: h.mutation,
           isDaily: player.dailyActive && h.species.id == daily.id,
-          xpMult: stats.cards.xpMult * outcome.lootMult,
+          xpMult: stats.cards.xpMult * h.mult,
           scaleMult: stats.cards.scaleMult,
         )),
     ];
@@ -96,7 +96,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         if (c.species.boss && player.beatBoss(c.species.id)) c.species.name,
     ];
     player.recordDiveResults(
-        catches: results, maxDepth: outcome.maxDepth, chests: outcome.chests.length, dodges: outcome.perfectDodges);
+        catches: results, maxDepth: outcome.maxDepth, chests: outcome.chests.length, dodges: outcome.perfectDodges, bestCombo: outcome.bestCombo);
     setState(() {
       if (results.isEmpty) {
         _lastMessage = 'Rien cette fois… (${outcome.maxDepth.round()} m)';
@@ -252,10 +252,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             const SizedBox(width: 8),
                             Expanded(
                               child: _Pill(
-                                icon: 'star',
+                                icon: 'xp',
                                 text: '${player.level}',
                                 progress: cur / need,
                               ),
+                            ),
+                            GestureDetector(
+                              onTap: () => showRecordsSheet(context, player),
+                              child: const Padding(padding: EdgeInsets.only(left: 6), child: GameIcon('trophy', size: 36)),
                             ),
                             IconButton(
                               onPressed: _settings,
@@ -320,8 +324,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 if (player.unlocked(Feature.defis)) ...[
                                   _FeatureButton(
                                     key: _coachKeys[Feature.defis],
-                                    icon: 'star',
-                                    label: 'Défis',
+                                    icon: 'quest',
+                                    label: 'Quêtes',
                                     highlight: player.isNew(Feature.defis),
                                     badge: player.claimableChallenges > 0,
                                     pulse: _waves,
@@ -332,7 +336,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 if (player.unlocked(Feature.boutique)) ...[
                                   _FeatureButton(
                                     key: _coachKeys[Feature.boutique],
-                                    icon: 'chest',
+                                    icon: 'shop',
                                     label: 'Échoppe',
                                     highlight: player.isNew(Feature.boutique),
                                     pulse: _waves,
@@ -380,7 +384,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   const SizedBox(height: 12),
                                   _FeatureButton(
                                     key: _coachKeys[Feature.ascension],
-                                    icon: 'star',
+                                    icon: 'ascension',
                                     label: 'Ascension',
                                     highlight: player.isNew(Feature.ascension),
                                     pulse: _waves,

@@ -457,6 +457,11 @@ class Player extends ChangeNotifier {
 
   double bestDepth = 0;
 
+  // --- Records (écran Classements) ---
+  int totalGoldEarned = 0, bestDiveGold = 0, bestCombo = 0;
+  double biggestFishCm = 0;
+  String? biggestFishId;
+
   /// Espèce que le joueur recherche (marquée dans le bestiaire), signalée en plongée.
   String? wanted;
 
@@ -502,25 +507,43 @@ class Player extends ChangeNotifier {
 
   bool get allChallengesClaimed => challengeClaimed.isNotEmpty && challengeClaimed.every((c) => c);
 
+  /// Récompenses d'une quête : écailles (doublées) et or qui suit le niveau.
+  int questScales(int i) => challenges[i].reward * 2;
+  int questGold(int i) => (challenges[i].reward * 8 * (1 + level * 0.5)).round();
+  int get questBonusGold => (300 * (1 + level * 0.5)).round();
+
   int claimChallenge(int i) {
     if (!challengeDone(i) || challengeClaimed[i]) return 0;
     challengeClaimed[i] = true;
-    scales += challenges[i].reward;
+    scales += questScales(i);
+    gold += questGold(i);
     _changed();
-    return challenges[i].reward;
+    return questScales(i);
   }
 
   int claimChallengeBonus() {
     if (!allChallengesClaimed || challengeBonusClaimed) return 0;
     challengeBonusClaimed = true;
     scales += Challenge.allDoneBonus;
+    gold += questBonusGold;
     _changed();
     return Challenge.allDoneBonus;
   }
 
   /// Fait avancer les défis et le record de profondeur après une plongée.
-  void recordDiveResults({required List<Catch> catches, required double maxDepth, required int chests, required int dodges}) {
+  void recordDiveResults(
+      {required List<Catch> catches, required double maxDepth, required int chests, required int dodges, int bestCombo = 0}) {
     bestDepth = max(bestDepth, maxDepth);
+    final diveGold = catches.fold<int>(0, (a, c) => a + c.value);
+    totalGoldEarned += diveGold;
+    bestDiveGold = max(bestDiveGold, diveGold);
+    this.bestCombo = max(this.bestCombo, bestCombo);
+    for (final c in catches) {
+      if (c.sizeCm > biggestFishCm) {
+        biggestFishCm = c.sizeCm;
+        biggestFishId = c.species.id;
+      }
+    }
     if (unlocked(Feature.defis)) {
       todayChallenges();
       for (var i = 0; i < challenges.length; i++) {
@@ -641,6 +664,11 @@ class Player extends ChangeNotifier {
     seenUpgrades.clear();
     bestDepth = 0;
     wanted = null;
+    totalGoldEarned = 0;
+    bestDiveGold = 0;
+    bestCombo = 0;
+    biggestFishCm = 0;
+    biggestFishId = null;
     bait = null;
     cardPacksBought = 0;
     bonusCardPicks = 0;
@@ -667,6 +695,7 @@ class Player extends ChangeNotifier {
         'seenUp': seenUpgrades.toList(),
         'bestDepth': bestDepth,
         'wanted': wanted,
+        'rec': {'g': totalGoldEarned, 'd': bestDiveGold, 'c': bestCombo, 'f': biggestFishCm, 'fi': biggestFishId},
         'bait': bait?.name,
         'packs': cardPacksBought,
         'bonusPicks': bonusCardPicks,
@@ -708,6 +737,12 @@ class Player extends ChangeNotifier {
       ..addAll((j['seenUp'] as List<dynamic>?)?.cast<String>() ?? Upgrade.values.map((u) => u.name));
     bestDepth = (j['bestDepth'] as num?)?.toDouble() ?? 0;
     wanted = j['wanted'] as String?;
+    final rec = j['rec'] as Map<String, dynamic>?;
+    totalGoldEarned = rec?['g'] as int? ?? 0;
+    bestDiveGold = rec?['d'] as int? ?? 0;
+    bestCombo = rec?['c'] as int? ?? 0;
+    biggestFishCm = (rec?['f'] as num?)?.toDouble() ?? 0;
+    biggestFishId = rec?['fi'] as String?;
     bait = Bait.values.where((b) => b.name == j['bait']).firstOrNull;
     cardPacksBought = j['packs'] as int? ?? 0;
     bonusCardPicks = j['bonusPicks'] as int? ?? 0;
@@ -764,5 +799,14 @@ class Player extends ChangeNotifier {
         bestiary[k] = BestiaryEntry.fromJson(v as Map<String, dynamic>);
       }
     });
+    // Anciennes sauvegardes : on reprend les records du bestiaire.
+    if (j['rec'] == null) {
+      for (final e in bestiary.entries) {
+        if (e.value.bestSize > biggestFishCm) {
+          biggestFishCm = e.value.bestSize;
+          biggestFishId = e.key;
+        }
+      }
+    }
   }
 }

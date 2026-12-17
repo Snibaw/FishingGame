@@ -5,7 +5,7 @@ enum Feature {
   cartes(3, 'Les cartes', 'Les cartes changent ta façon de pêcher et se gardent pour toujours. La première est offerte !'),
   bestiaire(4, 'Le bestiaire', 'Chaque espèce et chaque variante que tu attrapes y est notée. Les plus rares vivent tout au fond.'),
   poissonDuJour(5, 'Le poisson du jour', 'Une espèce par jour vaut 3 fois plus cher jusqu\'à minuit.'),
-  defis(6, 'Les défis du jour', 'Trois petites missions chaque jour, payées en écailles. Les trois réussies donnent un bonus.'),
+  defis(6, 'Les quêtes du jour', 'Trois petites quêtes chaque jour, payées en or et en écailles. Les trois réussies donnent un bonus.'),
   boutique(7, 'L\'échoppe', 'Dépense tes écailles : des appâts pour la prochaine plongée, et des paquets de cartes.'),
   maree(8, 'La marée', 'Chaque heure, pendant 5 minutes, la marée haute donne un bonus qui change : plus d\'or, plus de shinies, plus de coffres…'),
   ascension(25, 'L\'ascension', 'Repars au niveau 1 en gagnant des perles. Les perles améliorent tes cartes, et chaque ascension donne +25 % d\'or pour toujours.');
