@@ -364,6 +364,10 @@ class DiveGame extends FlameGame {
   /// Frein volontaire : un 2e doigt bascule entre vitesse lente et normale.
   bool _slowMode = false;
 
+  /// Ralenti des grosses prises (temps réel restant).
+  double _slowMo = 0;
+  static const _slowMoLen = 0.7;
+
   /// Tuto du frein : 0 pas encore, 1 affiché (jeu en pause), 2 fini.
   int _brakeTuto = 0;
   double _brakeTutoTime = 0;
@@ -634,6 +638,11 @@ class DiveGame extends FlameGame {
     if (size.x == 0) return;
     if (!_ready) _init();
     dt = min(dt, 1 / 20);
+    // Ralenti des grosses prises : le temps du jeu passe au quart, puis revient en douceur.
+    if (_slowMo > 0) {
+      _slowMo = max(0.0, _slowMo - dt);
+      dt *= 0.25 + 0.75 * pow(1 - _slowMo / _slowMoLen, 2).toDouble();
+    }
     clock += dt;
     if (bannerTime > 0) bannerTime -= dt;
     if (zoneFade >= 0) zoneFade = zoneFade > 4 ? -1 : zoneFade + dt;
@@ -1009,6 +1018,10 @@ class DiveGame extends FlameGame {
     // Sous 600 m, chaque tranche de 100 m ajoute +10 % de valeur et d'XP.
     f.mult = lootMult * (1 + 0.1 * max(0.0, (f.y / ppm - 600) / 100));
     hookCooldown = 0.8;
+    if (f.s.boss || f.s.rarity.index >= Rarity.epique.index || f.variant.announced) {
+      _slowMo = _slowMoLen;
+      flash = max(flash, 0.35);
+    }
     if (f.s.boss) {
       // Un boss se combat tout de suite, quels que soient les crochets restants.
       Feel.play(Sfx.accroche);
@@ -1739,6 +1752,19 @@ class DiveGame extends FlameGame {
   void render(Canvas canvas) {
     super.render(canvas);
     if (!_ready) return;
+    // Grosse prise : léger zoom sur l'hameçon pendant le ralenti.
+    final z = _slowMo > 0 ? sin(pi * (1 - _slowMo / _slowMoLen)) : 0.0;
+    if (z <= 0) return _renderScene(canvas);
+    final c = Offset(hookX, (hookY - camY).clamp(0.0, size.y));
+    canvas.save();
+    canvas.translate(c.dx, c.dy);
+    canvas.scale(1 + 0.12 * z);
+    canvas.translate(-c.dx, -c.dy);
+    _renderScene(canvas);
+    canvas.restore();
+  }
+
+  void _renderScene(Canvas canvas) {
     final w = size.x, h = size.y;
     final screen = Rect.fromLTWH(0, 0, w, h);
 
@@ -2217,6 +2243,7 @@ class DiveGame extends FlameGame {
       _text(canvas, 'Crochets ${caughtFish.length}/${stats.cards.hooks}', Offset(18, 72), size: 13, outline: true);
     }
     _drawCombo(canvas);
+    if (phase != DivePhase.reeling) _drawDepthGauge(canvas, w, h);
     // Une rareté annoncée arrive d'en dessous : un chevron pulsant au bas de l'écran indique où.
     if (phase == DivePhase.descending) {
       for (final f in fishes) {
@@ -2262,6 +2289,53 @@ class DiveGame extends FlameGame {
           Paint()..color = Color.fromRGBO(220, 245, 250, 0.6 * a)..strokeWidth = 1.5);
     }
     if (bannerTime > 0 && banner != null) _drawBanner(canvas, w, phase == DivePhase.reeling ? 250 : h * 0.2);
+  }
+
+  /// Jauge de profondeur fine à droite : où on est, le record, les régions et les boss qui attendent.
+  void _drawDepthGauge(Canvas canvas, double w, double h) {
+    final depth = max(0.0, hookY / ppm);
+    final record = stats.cards.recordDepth;
+    final maxD = max(60.0, max(record, depth) * 1.25);
+    const top = 108.0;
+    final bottom = h * 0.56;
+    final x = w - 13;
+    double yOf(double d) => top + (bottom - top) * (d / maxD).clamp(0.0, 1.0);
+    final track = RRect.fromLTRBR(x - 3, top - 3, x + 3, bottom + 3, const Radius.circular(3));
+    canvas.drawRRect(track.shift(const Offset(0, 2)), Paint()..color = const Color(0x44000000));
+    canvas.drawRRect(track, Paint()..color = const Color(0xCCFFFDF7));
+    // Partie déjà descendue, en lagon.
+    canvas.drawRRect(RRect.fromLTRBR(x - 2, top - 2, x + 2, yOf(depth), const Radius.circular(2)),
+        Paint()..color = const Color(0xFF20C3B5));
+    // Changements de région : petits traits.
+    for (final z in Zone.values.skip(1)) {
+      if (z.top > maxD) break;
+      final y = yOf(z.top);
+      canvas.drawLine(Offset(x - 6, y), Offset(x - 3, y), Paint()..color = const Color(0xCCFFFFFF)..strokeWidth = 1.5);
+    }
+    // Boss qui attendent encore.
+    if (stats.cards.bosses) {
+      for (final z in Zone.values) {
+        if (z.bossDepth > maxD || stats.cards.bossesBeaten.contains(z.bossId)) continue;
+        final c = Offset(x - 11, yOf(z.bossDepth));
+        canvas.drawCircle(c, 4.5, Paint()..color = const Color(0xFF0B2B36));
+        canvas.drawCircle(c, 3.2, Paint()..color = const Color(0xFFFF7A59));
+      }
+    }
+    // Record : un trait doré.
+    if (record > 0) {
+      final y = yOf(record);
+      canvas.drawLine(Offset(x - 8, y), Offset(x + 6, y),
+          Paint()..color = const Color(0xFF0B2B36)..strokeWidth = 4.5..strokeCap = StrokeCap.round);
+      canvas.drawLine(Offset(x - 7, y), Offset(x + 5, y),
+          Paint()..color = const Color(0xFFFFD166)..strokeWidth = 2.5..strokeCap = StrokeCap.round);
+    }
+    // Position de l'hameçon.
+    final c = Offset(x, yOf(depth));
+    canvas.drawCircle(c, 6.5, Paint()..color = const Color(0xFFFFFDF7));
+    canvas.drawCircle(c, 6.5, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..color = const Color(0xFF0F8EA0));
   }
 
   void _drawReel(Canvas canvas, double w, double h) {

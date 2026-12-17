@@ -12,20 +12,23 @@ Future<void> main() async {
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   // Plein écran : barres du système cachées (un glissement depuis le bord les rappelle).
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  // Son coupé quand l'appli passe en arrière-plan.
+  AppLifecycleListener(onStateChange: (s) => Feel.setPaused(s != AppLifecycleState.resumed));
+  runApp(const FishingEvolvedApp());
+}
+
+/// Tout ce qui doit être prêt avant l'accueil.
+Future<Player> _boot() async {
   await Sprites.load();
   await Feel.init().timeout(const Duration(seconds: 4), onTimeout: () {});
   Feel.ambience(Ambience.surface);
-  // Son coupé quand l'appli passe en arrière-plan.
-  AppLifecycleListener(onStateChange: (s) => Feel.setPaused(s != AppLifecycleState.resumed));
   final player = Player();
   await player.load();
-  runApp(FishingEvolvedApp(player: player));
+  return player;
 }
 
 class FishingEvolvedApp extends StatelessWidget {
-  const FishingEvolvedApp({super.key, required this.player});
-
-  final Player player;
+  const FishingEvolvedApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +36,152 @@ class FishingEvolvedApp extends StatelessWidget {
       title: 'Fishing Evolved',
       debugShowCheckedModeBanner: false,
       theme: Sea.materialTheme(),
-      home: HomeScreen(player: player),
+      home: const SplashScreen(),
     );
+  }
+}
+
+/// Écran de démarrage : logo et titre pendant le chargement, puis fondu vers l'accueil.
+class SplashScreen extends StatefulWidget {
+  const SplashScreen({super.key, this.boot});
+
+  /// Remplaçable dans les tests.
+  final Future<Player> Function()? boot;
+
+  @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
+  late final AnimationController _intro =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))..forward();
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  Future<void> _start() async {
+    final results = await Future.wait<Object?>([
+      (widget.boot ?? _boot)(),
+      Future<void>.delayed(const Duration(milliseconds: 1300)),
+    ]);
+    if (!mounted) return;
+    final player = results.first as Player;
+    Navigator.of(context).pushReplacement(PageRouteBuilder<void>(
+      transitionDuration: const Duration(milliseconds: 500),
+      pageBuilder: (_, _, _) => HomeScreen(player: player),
+      transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
+    ));
+  }
+
+  @override
+  void dispose() {
+    _intro.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Sea.title, Color(0xFF0B5F73), Sea.ink],
+          ),
+        ),
+        child: SizedBox.expand(
+          child: AnimatedBuilder(
+            animation: _intro,
+            builder: (context, _) {
+              final t = Curves.easeOutBack.transform(_intro.value.clamp(0.0, 1.0));
+              final fade = Curves.easeOut.transform((_intro.value * 1.6).clamp(0.0, 1.0));
+              final titleT = Curves.easeOut.transform(((_intro.value - 0.35) / 0.65).clamp(0.0, 1.0));
+              return Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Opacity(
+                    opacity: fade,
+                    child: Transform.scale(
+                      scale: 0.6 + 0.4 * t,
+                      child: Container(
+                        width: 190,
+                        height: 190,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(44),
+                          border: Border.all(color: Sea.cream, width: 5),
+                          boxShadow: const [
+                            BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 10)),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(39),
+                          child: Image.asset('assets/ui/logo.png', fit: BoxFit.cover),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  Opacity(
+                    opacity: titleT,
+                    child: Transform.translate(
+                      offset: Offset(0, 16 * (1 - titleT)),
+                      child: const _SplashTitle(),
+                    ),
+                  ),
+                  const SizedBox(height: 40),
+                  Opacity(
+                    opacity: titleT,
+                    child: const SizedBox(
+                      width: 26,
+                      height: 26,
+                      child: CircularProgressIndicator(strokeWidth: 3, color: Sea.gold),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// « Fishing Evolved » en lettres crème bordées d'encre, « Evolved » en or.
+class _SplashTitle extends StatelessWidget {
+  const _SplashTitle();
+
+  Widget _word(String text, Color fill, double size) {
+    final base = TextStyle(
+      fontSize: size,
+      fontWeight: FontWeight.w900,
+      fontFamily: 'serif',
+      letterSpacing: 1.5,
+      height: 1.0,
+      decoration: TextDecoration.none,
+    );
+    return Stack(children: [
+      Text(text,
+          style: base.copyWith(
+              foreground: Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 7
+                ..strokeJoin = StrokeJoin.round
+                ..color = Sea.ink)),
+      Text(text, style: base.copyWith(color: fill)),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(children: [
+      _word('FISHING', Sea.cream, 44),
+      const SizedBox(height: 4),
+      _word('EVOLVED', Sea.gold, 38),
+    ]);
   }
 }

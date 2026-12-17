@@ -8,6 +8,7 @@ import '../data/features.dart';
 import 'coach.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
+import '../data/zones.dart';
 import '../game/boat_painter.dart';
 import '../game/fish_painter.dart';
 import '../game/scenery.dart';
@@ -335,6 +336,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               textAlign: TextAlign.center,
                               style: const TextStyle(color: Sea.ink, fontSize: 15, fontWeight: FontWeight.w600)),
                         ),
+                      if (started && player.pendingCardPicks <= 0 && _goal() != null) ...[
+                        const SizedBox(height: 10),
+                        _GoalPill(text: _goal()!),
+                      ],
                       const SizedBox(height: 14),
                       if (player.pendingCardPicks > 0)
                         Padding(
@@ -376,6 +381,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'shop',
                                     label: 'Échoppe',
                                     highlight: player.isNew(Feature.boutique),
+                                    badge: player.unlocked(Feature.cartes) &&
+                                        player.canDrawMoreCards &&
+                                        player.scales >= player.packPrice(CardPack.surprise),
                                     pulse: _waves,
                                     onTap: () => _open(Feature.boutique, () async {
                                       await showShopSheet(context, player);
@@ -390,7 +398,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'rod',
                                     label: 'Améliorer',
                                     highlight: player.isNew(Feature.canne),
-                                    badge: player.newUpgrades.isNotEmpty,
+                                    badge: player.newUpgrades.isNotEmpty || Upgrade.values.any(player.canBuy),
                                     pulse: _waves,
                                     onTap: () => _open(Feature.canne, () async {
                                       await showUpgradesSheet(context, player);
@@ -429,6 +437,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'ascension',
                                     label: ascOpen ? 'Ascension' : 'Niv. ${Player.ascensionLevel}',
                                     locked: !ascOpen,
+                                    badge: player.level >= Player.ascensionLevel,
                                     highlight: player.isNew(Feature.ascension),
                                     pulse: _waves,
                                     // Verrouillé : rien ne s'ouvre (pas de divulgâchage).
@@ -459,7 +468,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         onLongPress: _confirmReset,
                         child: Padding(
                           padding: const EdgeInsets.all(6),
-                          child: Text('build $buildNumber · ${player.dives} plongées · outils de test',
+                          child: Text('build $buildNumber, ${player.dives} plongées, outils de test',
                               style: const TextStyle(color: Colors.white38, fontSize: 11)),
                         ),
                       ),
@@ -498,6 +507,26 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   /// Réglages : son et vibrations.
+  /// Le prochain objectif du joueur, affiché au-dessus de PÊCHER.
+  String? _goal() {
+    final record = player.bestDepth;
+    final bosses = player.level >= 7 || player.ascensions > 0;
+    if (bosses) {
+      for (final z in Zone.values) {
+        if (player.bossesBeaten.contains(z.bossId)) continue;
+        final name = speciesById(z.bossId).name;
+        final d = z.bossDepth.round();
+        return record + 5 >= z.bossDepth ? 'Bats le boss : $name ($d m)' : 'Descends à $d m pour trouver $name';
+      }
+    } else {
+      for (final z in Zone.values.skip(1)) {
+        if (record < z.top) return 'Descends à ${z.top.round()} m : ${z.label.toLowerCase()}';
+      }
+    }
+    if (player.level < Player.ascensionLevel) return 'Atteins le niveau ${Player.ascensionLevel}';
+    return 'Fais ton ascension';
+  }
+
   Future<void> _settings() => showSettingsSheet(context);
 
   /// Menu de test (touche le numéro de build en bas de l'écran).
@@ -754,6 +783,46 @@ class _Glass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(width: double.infinity, child: Parchment(child: child));
+}
+
+/// Pastille « Objectif » : ce qu'il y a à faire ensuite.
+class _GoalPill extends StatelessWidget {
+  const _GoalPill({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(6, 5, 14, 5),
+        decoration: BoxDecoration(
+          color: Sea.cream,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Sea.border, width: 2.5),
+          boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 6, offset: Offset(0, 3))],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: Sea.coral, borderRadius: BorderRadius.circular(12)),
+              child: const Text('Objectif',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12, decoration: TextDecoration.none)),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 14, decoration: TextDecoration.none)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Le gros bouton rond pour plonger.
