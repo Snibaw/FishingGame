@@ -4,12 +4,14 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/achievements.dart';
 import '../data/cards.dart';
 import '../data/daily.dart';
 import '../data/features.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../data/variants.dart';
+import '../data/zones.dart';
 
 /// Une prise ramenée à la surface.
 class Catch {
@@ -574,6 +576,8 @@ class Player extends ChangeNotifier {
     bestDepth = max(bestDepth, maxDepth);
     final diveGold = catches.fold<int>(0, (a, c) => a + c.value);
     totalGoldEarned += diveGold;
+    totalCatches += catches.length;
+    totalChests += chests;
     if (bestDiveGold > 0 && diveGold > bestDiveGold) broken.add(('rank_dive', 'Meilleure plongée', '$diveGold or'));
     bestDiveGold = max(bestDiveGold, diveGold);
     if (this.bestCombo > 0 && bestCombo > this.bestCombo) broken.add(('rank_combo', 'Meilleur combo', '×$bestCombo'));
@@ -673,6 +677,7 @@ class Player extends ChangeNotifier {
   bool beatBoss(String id) {
     if (id == 'boss_leviathan') _leviathanDay = _dayKey(DateTime.now());
     final first = bossesBeaten.add(id);
+    bossWins++;
     if (first) bonusCardPicks++;
     _changed();
     return first;
@@ -680,6 +685,106 @@ class Player extends ChangeNotifier {
 
   /// La mouette baladeuse lâche une bouteille.
   List<ChestReward> gullReward() => openChests([(ChestTier.bouteille, 25 + level * 4.0)]);
+
+  // --- Succès, collections et série de connexion ---
+
+  int totalCatches = 0, totalChests = 0, bossWins = 0;
+  final Set<String> achClaimed = {};
+  final Set<String> zoneCollections = {};
+
+  /// Série de connexion : jour atteint (1 à 7) et dernier jour vu.
+  int streakDay = 0;
+  String _streakLast = '';
+
+  num achValue(AchMetric m) => switch (m) {
+        AchMetric.prises => totalCatches,
+        AchMetric.profondeur => bestDepth,
+        AchMetric.especes => bestiary.keys.where((k) => !speciesById(k).boss).length,
+        AchMetric.variantes => bestiary.values.fold<int>(0, (a, e) => a + e.variants.length),
+        AchMetric.boss => bossWins,
+        AchMetric.or => totalGoldEarned,
+        AchMetric.combo => bestCombo,
+        AchMetric.coffres => totalChests,
+        AchMetric.niveau => ascensions > 0 ? Player.ascensionLevel : level,
+        AchMetric.ascensions => ascensions,
+        AchMetric.cartes => cards.length,
+        AchMetric.taille => biggestFishCm,
+      };
+
+  bool achDone(Achievement a) => achValue(a.metric) >= a.goal;
+  int get claimableAchievements => achievements.where((a) => achDone(a) && !achClaimed.contains(a.id)).length;
+
+  void claimAchievement(Achievement a) {
+    if (!achDone(a) || !achClaimed.add(a.id)) return;
+    scales += a.scales;
+    pearls += a.pearls;
+    _changed();
+  }
+
+  /// Espèces (hors boss) d'une région.
+  static List<Species> speciesOfZone(Zone z) =>
+      allSpecies.where((s) => !s.boss && Zone.at(s.minDepth) == z).toList();
+
+  bool zoneCollectionDone(Zone z) => speciesOfZone(z).every((s) => bestiary.containsKey(s.id));
+  bool zoneCollectionClaimable(Zone z) => zoneCollectionDone(z) && !zoneCollections.contains(z.name);
+  int get claimableCollections => Zone.values.where(zoneCollectionClaimable).length;
+
+  /// Écailles d'une collection de région (en plus d'un tirage de carte).
+  static int zoneCollectionScales(Zone z) => 80 * (z.index + 1);
+
+  void claimZoneCollection(Zone z) {
+    if (!zoneCollectionClaimable(z)) return;
+    zoneCollections.add(z.name);
+    scales += zoneCollectionScales(z);
+    if (unlocked(Feature.cartes) && canDrawMoreCards) {
+      bonusCardPicks++;
+    } else {
+      scales += 100;
+    }
+    _changed();
+  }
+
+  /// La série de connexion se débloque au niveau 5.
+  static const streakLevel = 5;
+
+  /// Premier passage de la journée : avance la série et renvoie le jour à récompenser, sinon null.
+  /// Un jour manqué ne remet pas tout à zéro : on recule d'un jour seulement.
+  int? checkDailyLogin([DateTime? now]) {
+    if (level < streakLevel && ascensions == 0) return null;
+    now ??= DateTime.now();
+    final today = _dayKey(now);
+    if (_streakLast == today) return null;
+    final yesterday = _dayKey(now.subtract(const Duration(days: 1)));
+    if (_streakLast.isEmpty) {
+      streakDay = 1;
+    } else if (_streakLast == yesterday) {
+      streakDay = streakDay >= 7 ? 1 : streakDay + 1;
+    } else {
+      streakDay = max(1, streakDay - 1);
+    }
+    _streakLast = today;
+    return streakDay;
+  }
+
+  /// Donne la récompense du jour de la série.
+  void claimStreak(int day) {
+    final r = StreakReward.values[(day - 1).clamp(0, 6)];
+    gold += (r.gold * level * ascensionGoldMult).round();
+    scales += (r.scales * ascensionGoldMult).round();
+    pearls += (r.pearls * ascensionGoldMult).round();
+    if (r.pack) {
+      if (unlocked(Feature.cartes) && canDrawMoreCards) {
+        bonusCardPicks++;
+        while (packMins.length < pendingCardPicks - 1) {
+          packMins.add(0);
+        }
+        packMins.add(CardRarity.rare.index);
+      } else {
+        scales += 150;
+      }
+    }
+    _changed();
+  }
 
   // --- Sauvegarde ---
 
@@ -743,6 +848,13 @@ class Player extends ChangeNotifier {
     ascensionPickPending = false;
     _leviathanDay = '';
     _challengeDay = '';
+    totalCatches = 0;
+    totalChests = 0;
+    bossWins = 0;
+    achClaimed.clear();
+    zoneCollections.clear();
+    streakDay = 0;
+    _streakLast = '';
     _changed();
   }
 
@@ -776,6 +888,15 @@ class Player extends ChangeNotifier {
         'harpoonTuto': harpoonTutoSeen,
         'brakeTuto': brakeTutoSeen,
         'leviathan': _leviathanDay,
+        'ach': {
+          'n': totalCatches,
+          'ch': totalChests,
+          'bw': bossWins,
+          'ok': achClaimed.toList(),
+          'col': zoneCollections.toList(),
+          'sd': streakDay,
+          'sl': _streakLast,
+        },
         'defis': {
           'd': _challengeDay,
           'l': [
@@ -888,6 +1009,25 @@ class Player extends ChangeNotifier {
         bestiary[k] = BestiaryEntry.fromJson(v as Map<String, dynamic>);
       }
     });
+    final ach = j['ach'] as Map<String, dynamic>?;
+    if (ach == null) {
+      // Ancienne sauvegarde : on reprend ce qu'on peut (prises du bestiaire, boss déjà battus).
+      totalCatches = bestiary.values.fold<int>(0, (a, e) => a + e.count);
+      totalChests = 0;
+      bossWins = bossesBeaten.length;
+    } else {
+      totalCatches = ach['n'] as int? ?? 0;
+      totalChests = ach['ch'] as int? ?? 0;
+      bossWins = ach['bw'] as int? ?? 0;
+    }
+    achClaimed
+      ..clear()
+      ..addAll((ach?['ok'] as List<dynamic>? ?? []).cast<String>());
+    zoneCollections
+      ..clear()
+      ..addAll((ach?['col'] as List<dynamic>? ?? []).cast<String>());
+    streakDay = ach?['sd'] as int? ?? 0;
+    _streakLast = ach?['sl'] as String? ?? '';
     // Anciennes sauvegardes : on reprend les records du bestiaire.
     if (j['rec'] == null) {
       for (final e in bestiary.entries) {

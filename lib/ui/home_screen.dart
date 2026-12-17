@@ -49,6 +49,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     // Les monnaies restent affichées en haut dans tous les menus.
     Wallet.listenable = widget.player;
     Wallet.read = () => (widget.player.gold, widget.player.scales, widget.player.pearls);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _dailyGift());
+  }
+
+  /// Série de connexion : le cadeau du jour, au premier passage de la journée.
+  Future<void> _dailyGift() async {
+    if (!mounted) return;
+    final day = player.checkDailyLogin();
+    if (day == null) return;
+    await showStreakSheet(context, player, day);
   }
 
   @override
@@ -141,6 +150,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (player.level > before && mounted) await showLevelUp(context, player, before, player.level);
     // La première carte attend le tutoriel au doigt sur le bouton.
     if (!player.isNew(Feature.cartes)) await _pickPendingCards();
+    await _dailyGift();
     await _pickAscensionCard();
   }
 
@@ -369,7 +379,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'quest',
                                     label: 'Quêtes',
                                     highlight: player.isNew(Feature.defis),
-                                    badge: player.claimableChallenges > 0,
+                                    badge: player.claimableChallenges > 0 || player.claimableAchievements > 0,
                                     pulse: _waves,
                                     onTap: () => _open(Feature.defis, () => showChallengesSheet(context, player)),
                                   ),
@@ -425,9 +435,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'book',
                                     label: 'Bestiaire',
                                     highlight: player.isNew(Feature.bestiaire),
-                                    badge: player.unclaimedSpecies > 0,
+                                    badge: player.unclaimedSpecies > 0 || player.claimableCollections > 0,
                                     pulse: _waves,
-                                    onTap: () => _open(Feature.bestiaire, () => showBestiarySheet(context, player)),
+                                    onTap: () => _open(Feature.bestiaire, () async {
+                                      await showBestiarySheet(context, player);
+                                      await _pickPendingCards();
+                                    }),
                                   ),
                                 // Visible (verrouillée) dès le bestiaire, pour donner envie d'atteindre le niveau 25.
                                 if (player.unlocked(Feature.bestiaire)) ...[

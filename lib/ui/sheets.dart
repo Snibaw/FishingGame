@@ -3,6 +3,7 @@ import 'dart:math';
 import '../game/feel.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/achievements.dart';
 import '../data/cards.dart';
 import '../data/daily.dart';
 import '../data/features.dart';
@@ -224,6 +225,11 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
                   ),
                 ),
               ),
+              if (player.bestDepth >= z.top)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                  sliver: SliverToBoxAdapter(child: _ZoneCollection(player: player, zone: z)),
+                ),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                 sliver: SliverGrid.builder(
@@ -244,6 +250,150 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
       ),
     ),
   );
+}
+
+/// Collection d'une région : toutes ses espèces attrapées = écailles et un tirage de carte.
+class _ZoneCollection extends StatelessWidget {
+  const _ZoneCollection({required this.player, required this.zone});
+
+  final Player player;
+  final Zone zone;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = Player.speciesOfZone(zone);
+    final got = list.where((s) => player.bestiary.containsKey(s.id)).length;
+    final claimed = player.zoneCollections.contains(zone.name);
+    final ready = player.zoneCollectionClaimable(zone);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: ready ? const Color(0xFFFFF6EF) : Sea.rowA,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: ready ? Sea.coral : Sea.rowABorder, width: 2),
+      ),
+      child: Row(children: [
+        const GameIcon('chest', size: 26),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            claimed
+                ? 'Collection complète, récompense ramassée'
+                : 'Collection $got/${list.length} : ${Player.zoneCollectionScales(zone)} écailles et un tirage de carte',
+            style: TextStyle(color: claimed ? Sea.inkSoft : Sea.ink, fontWeight: FontWeight.w700, fontSize: 13),
+          ),
+        ),
+        if (ready)
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Sea.coral, padding: const EdgeInsets.symmetric(horizontal: 12)),
+            onPressed: () {
+              Feel.play(Sfx.coffre);
+              Feel.medium();
+              player.claimZoneCollection(zone);
+            },
+            child: const Text('Ramasser'),
+          ),
+      ]),
+    );
+  }
+}
+
+/// Série de connexion : sept jours de récompenses, celle du jour à ramasser.
+Future<void> showStreakSheet(BuildContext context, Player player, int day) {
+  var claimed = false;
+  return showWoodSheet(
+    context: context,
+    isDismissible: false,
+    enableDrag: false,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => PopScope(
+        canPop: claimed,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('Le cadeau du jour', style: Sea.titleStyle, textAlign: TextAlign.center),
+              Text('Jour $day de ta série. Reviens demain pour le suivant !',
+                  textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft)),
+              const SizedBox(height: 14),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (var d = 1; d <= 7; d++) _StreakTile(player: player, day: d, today: day, claimed: claimed),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Center(
+                child: RopeButton(
+                  label: claimed ? 'Merci !' : 'Récupérer',
+                  width: 200,
+                  onTap: () {
+                    if (claimed) {
+                      Navigator.of(ctx).pop();
+                      return;
+                    }
+                    Feel.play(Sfx.pieces);
+                    Feel.medium();
+                    player.claimStreak(day);
+                    set(() => claimed = true);
+                  },
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _StreakTile extends StatelessWidget {
+  const _StreakTile({required this.player, required this.day, required this.today, required this.claimed});
+
+  final Player player;
+  final int day, today;
+  final bool claimed;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = StreakReward.values[day - 1];
+    final isToday = day == today;
+    final past = day < today || (isToday && claimed);
+    final amount = r.gold > 0
+        ? _short((r.gold * player.level * player.ascensionGoldMult).round())
+        : r.scales > 0
+            ? '${(r.scales * player.ascensionGoldMult).round()}'
+            : r.pearls > 0
+                ? '${(r.pearls * player.ascensionGoldMult).round()}'
+                : 'Rare';
+    return Container(
+      width: day == 7 ? 150 : 70,
+      height: 84,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isToday ? const Color(0xFFFFF6EF) : (past ? Sea.rowA : Sea.cream),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: isToday ? Sea.coral : (day == 7 ? Sea.rare : Sea.border), width: isToday ? 3 : 2),
+      ),
+      child: Stack(children: [
+        Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Text('Jour $day', style: TextStyle(color: isToday ? Sea.coral : Sea.inkSoft, fontWeight: FontWeight.w900, fontSize: 12)),
+          const SizedBox(height: 4),
+          GameIcon(r.icon, size: 28),
+          const SizedBox(height: 2),
+          Text(amount, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13)),
+        ]),
+        if (past)
+          const Positioned(
+            right: 2,
+            top: 2,
+            child: Icon(Icons.check_circle_rounded, color: Sea.teal, size: 20),
+          ),
+      ]),
+    );
+  }
 }
 
 /// Espèces rangées par zone (selon le haut de leur profondeur), boss à la fin.
@@ -1103,59 +1253,236 @@ Future<CardDef?> showAscensionPick(BuildContext context, List<CardDef> choices) 
 
 
 /// Défis du jour : trois missions, une récompense chacune, et un bonus pour les trois.
-Future<void> showChallengesSheet(BuildContext context, Player player) {
+Future<void> showChallengesSheet(BuildContext context, Player player, {bool achievementsFirst = false}) {
+  var tab = achievementsFirst ? 1 : 0;
   return showWoodSheet(
     context: context,
-    builder: (ctx) => ListenableBuilder(
-      listenable: player,
-      builder: (ctx, _) {
-        final list = player.todayChallenges();
-        return SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('Quêtes du jour',
-                    style: Sea.titleStyle),
-                const Text('Nouvelles quêtes chaque jour à minuit.', style: TextStyle(color: Sea.inkSoft)),
-                const SizedBox(height: 12),
-                for (var i = 0; i < list.length; i++) _ChallengeTile(player: player, index: i),
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: const Color(0xFFF0FBFB), borderRadius: BorderRadius.circular(14)),
-                  child: Row(
-                    children: [
-                      const GameIcon('chest', size: 34),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          player.challengeBonusClaimed
-                              ? 'Bonus des trois quêtes ramassé. À demain !'
-                              : 'Les trois réussies : +${Challenge.allDoneBonus} écailles et +${_short(player.questBonusGold)} or',
-                          style: const TextStyle(color: Sea.ink),
+    isScrollControlled: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setTab) => ListenableBuilder(
+        listenable: player,
+        builder: (ctx, _) {
+          final list = player.todayChallenges();
+          return ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.85),
+            child: SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _Tabs(
+                      labels: const ['Quêtes du jour', 'Succès'],
+                      badges: [player.claimableChallenges > 0, player.claimableAchievements > 0],
+                      selected: tab,
+                      onTap: (i) => setTab(() => tab = i),
+                    ),
+                    const SizedBox(height: 12),
+                    if (tab == 1)
+                      _AchievementsList(player: player)
+                    else ...[
+                      const Text('Nouvelles quêtes chaque jour à minuit.', style: TextStyle(color: Sea.inkSoft)),
+                      const SizedBox(height: 12),
+                      for (var i = 0; i < list.length; i++) _ChallengeTile(player: player, index: i),
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: const Color(0xFFF0FBFB), borderRadius: BorderRadius.circular(14)),
+                        child: Row(
+                          children: [
+                            const GameIcon('chest', size: 34),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                player.challengeBonusClaimed
+                                    ? 'Bonus des trois quêtes ramassé. À demain !'
+                                    : 'Les trois réussies : +${Challenge.allDoneBonus} écailles et +${_short(player.questBonusGold)} or',
+                                style: const TextStyle(color: Sea.ink),
+                              ),
+                            ),
+                            if (player.allChallengesClaimed && !player.challengeBonusClaimed)
+                              FilledButton(
+                                onPressed: () {
+                                  Feel.play(Sfx.pieces);
+                                  player.claimChallengeBonus();
+                                },
+                                child: const Text('Ramasser'),
+                              ),
+                          ],
                         ),
                       ),
-                      if (player.allChallengesClaimed && !player.challengeBonusClaimed)
-                        FilledButton(
-                          onPressed: () {
-                            Feel.play(Sfx.pieces);
-                            player.claimChallengeBonus();
-                          },
-                          child: const Text('Ramasser'),
-                        ),
                     ],
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     ),
   );
+}
+
+/// Onglets en pastilles (crème et lagon), avec un point corail quand il y a quelque chose à ramasser.
+class _Tabs extends StatelessWidget {
+  const _Tabs({required this.labels, required this.selected, required this.onTap, this.badges = const []});
+
+  final List<String> labels;
+  final List<bool> badges;
+  final int selected;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: Sea.rowA, borderRadius: BorderRadius.circular(22), border: Border.all(color: Sea.border, width: 2)),
+      child: Row(children: [
+        for (var i = 0; i < labels.length; i++)
+          Expanded(
+            child: GestureDetector(
+              onTap: () {
+                Feel.play(Sfx.clic);
+                onTap(i);
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(vertical: 9),
+                decoration: BoxDecoration(color: i == selected ? Sea.teal : Colors.transparent, borderRadius: BorderRadius.circular(18)),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Flexible(
+                    child: Text(labels[i],
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: i == selected ? Colors.white : Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+                  ),
+                  if (i < badges.length && badges[i]) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(color: Sea.coral, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5)),
+                    ),
+                  ],
+                ]),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+/// Liste des succès : ceux à ramasser d'abord, puis le palier en cours de chaque famille.
+class _AchievementsList extends StatelessWidget {
+  const _AchievementsList({required this.player});
+
+  final Player player;
+
+  @override
+  Widget build(BuildContext context) {
+    final claimable = achievements.where((a) => player.achDone(a) && !player.achClaimed.contains(a.id)).toList();
+    final current = <Achievement>[];
+    for (final m in AchMetric.values) {
+      final next = achievements.where((a) => a.metric == m && !player.achDone(a)).firstOrNull;
+      if (next != null) current.add(next);
+    }
+    final done = player.achClaimed.length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('$done succès sur ${achievements.length} ramassés. Ils se gardent pour toujours, même après une ascension.',
+          style: const TextStyle(color: Sea.inkSoft)),
+      const SizedBox(height: 12),
+      for (final a in claimable) _AchievementTile(player: player, a: a),
+      for (final a in current) _AchievementTile(player: player, a: a),
+      if (claimable.isEmpty && current.isEmpty)
+        const Text('Tous les succès sont réussis. Chapeau !', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w700)),
+    ]);
+  }
+}
+
+class _AchievementTile extends StatelessWidget {
+  const _AchievementTile({required this.player, required this.a});
+
+  final Player player;
+  final Achievement a;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = player.achValue(a.metric);
+    final ready = v >= a.goal;
+    String fmt(num n) => n >= 10000 ? _short(n.round()) : '${n.floor()}';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: ready ? const Color(0xFFFFF6EF) : Sea.rowA,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: ready ? Sea.coral : Sea.rowABorder, width: 2),
+      ),
+      child: Row(children: [
+        GameIcon(a.metric.icon, size: 34),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(a.title, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+            Text(a.text, style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: (v / a.goal).clamp(0.0, 1.0).toDouble(),
+                minHeight: 7,
+                color: ready ? Sea.coral : Sea.teal,
+                backgroundColor: Sea.rowABorder,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text('${fmt(min(v, a.goal))} / ${fmt(a.goal)}', style: const TextStyle(color: Sea.inkSoft, fontSize: 12)),
+          ]),
+        ),
+        const SizedBox(width: 10),
+        _RewardChips(
+          scales: a.scales,
+          pearls: a.pearls,
+          onClaim: ready
+              ? () {
+                  Feel.play(Sfx.pieces);
+                  Feel.medium();
+                  player.claimAchievement(a);
+                }
+              : null,
+        ),
+      ]),
+    );
+  }
+}
+
+/// Récompense en écailles et perles ; un bouton « Ramasser » quand c'est prêt.
+class _RewardChips extends StatelessWidget {
+  const _RewardChips({this.scales = 0, this.pearls = 0, this.onClaim});
+
+  final int scales, pearls;
+  final VoidCallback? onClaim;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = onClaim != null ? Colors.white : Sea.inkSoft;
+    final col = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+      for (final (n, icon) in [(scales, 'scale'), (pearls, 'pearl')])
+        if (n > 0)
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(_short(n), style: TextStyle(color: color, fontWeight: FontWeight.w800)),
+            const SizedBox(width: 4),
+            GameIcon(icon, size: 16),
+          ]),
+    ]);
+    if (onClaim == null) return col;
+    return FilledButton(
+      style: FilledButton.styleFrom(backgroundColor: Sea.coral, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+      onPressed: onClaim,
+      child: col,
+    );
+  }
 }
 
 class _ChallengeTile extends StatelessWidget {
