@@ -1375,7 +1375,41 @@ class DiveGame extends FlameGame {
     }
   }
 
-  /// La lumière de la lanterne : cœur chaud, rayons qui tournent lentement, reflets d'eau qui dansent.
+  /// Au départ de la plongée : une planche de bois pendue à une bouée, avec le record gravé dessus.
+  void _drawRecordSign(Canvas canvas, double w) {
+    final record = stats.cards.recordDepth;
+    if (record < 5) return;
+    final y = 7 * ppm;
+    if (y < camY - 120 || y > camY + size.y + 120) return;
+    final x = w * 0.8 + sin(clock * 0.8) * 3;
+    final sway = sin(clock * 1.1) * 0.05;
+    // Corde depuis la surface.
+    canvas.drawLine(Offset(w * 0.8, 0), Offset(x, y - 26), Paint()..color = const Color(0xCCD7C29A)..strokeWidth = 2);
+    canvas.save();
+    canvas.translate(x, y);
+    canvas.rotate(sway);
+    final plank = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 96, height: 52), const Radius.circular(8));
+    canvas.drawRRect(plank.shift(const Offset(0, 4)), Paint()..color = const Color(0x55000000));
+    canvas.drawRRect(
+        plank,
+        Paint()
+          ..shader = Gradient.linear(const Offset(0, -26), const Offset(0, 26), [const Color(0xFFC8925A), const Color(0xFF9A6634)]));
+    // Veines du bois.
+    final grain = Paint()..color = const Color(0x33000000)..strokeWidth = 1.2;
+    for (final gy in [-14.0, 2.0, 16.0]) {
+      canvas.drawLine(Offset(-40, gy), Offset(40, gy + 1.5), grain);
+    }
+    canvas.drawRRect(plank, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.5..color = const Color(0xFF5C3A1B));
+    // Deux clous.
+    for (final nx in [-38.0, 38.0]) {
+      canvas.drawCircle(Offset(nx, -18), 2.6, Paint()..color = const Color(0xFF5C3A1B));
+    }
+    canvas.restore();
+    _text(canvas, 'RECORD', Offset(x, y - 20), size: 11, bold: true, center: true, color: const Color(0xFFFFF1D6), shadow: false);
+    _text(canvas, '${record.round()} m', Offset(x, y - 6), size: 20, bold: true, center: true, color: const Color(0xFF3B2410), shadow: false);
+  }
+
+  /// La lumière de la lanterne : un grand cercle chaud et doux autour de l'hameçon.
   void _drawLanternLight(Canvas canvas, Offset c, double r, double dark) {
     canvas.drawCircle(
       c,
@@ -1389,42 +1423,6 @@ class DiveGame extends FlameGame {
           const Color(0x00000000),
         ], [0, 0.25, 0.6, 1]),
     );
-    canvas.save();
-    canvas.clipPath(Path()..addOval(Rect.fromCircle(center: c, radius: r)));
-    // Rayons : de longs pinceaux clairs qui partent de l'hameçon.
-    const rays = 7;
-    for (var i = 0; i < rays; i++) {
-      final a0 = clock * 0.12 + i * 2 * pi / rays + 0.3 * sin(clock * 0.3 + i);
-      final width = 0.10 + 0.05 * sin(clock * 0.7 + i * 1.3);
-      final path = Path()
-        ..moveTo(c.dx, c.dy)
-        ..lineTo(c.dx + cos(a0 - width) * r, c.dy + sin(a0 - width) * r)
-        ..lineTo(c.dx + cos(a0 + width) * r, c.dy + sin(a0 + width) * r)
-        ..close();
-      canvas.drawPath(
-          path,
-          Paint()
-            ..blendMode = BlendMode.plus
-            ..shader = Gradient.radial(c, r, [Color.fromRGBO(255, 230, 170, 0.10 * dark), const Color(0x00000000)]));
-    }
-    // Reflets d'eau : des traits ondulés qui se déplacent doucement.
-    final caustic = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..blendMode = BlendMode.plus;
-    for (var i = 0; i < 9; i++) {
-      final ang = i * 2.4 + clock * 0.05;
-      final dist = r * (0.2 + 0.6 * _hash(i * 7 + 3));
-      final p = c + Offset(cos(ang) * dist, sin(ang) * dist);
-      final a = (0.5 + 0.5 * sin(clock * 1.4 + i * 2)) * (1 - dist / r) * 0.22 * dark;
-      caustic.color = Color.fromRGBO(255, 240, 200, a);
-      final path = Path()..moveTo(p.dx - 18, p.dy);
-      for (var k = 1; k <= 6; k++) {
-        path.lineTo(p.dx - 18 + k * 6, p.dy + sin(clock * 2 + k + i) * 3);
-      }
-      canvas.drawPath(path, caustic);
-    }
-    canvas.restore();
   }
 
   /// Étoile dorée bordée, qui scintille.
@@ -1867,6 +1865,8 @@ class DiveGame extends FlameGame {
           color: const Color(0xFFFFD166));
     }
 
+    _drawRecordSign(canvas, w);
+
     for (final c in chests) {
       if (c.y < camY - 60 || c.y > camY + h + 60) continue;
       if (c.dropped) {
@@ -2279,7 +2279,6 @@ class DiveGame extends FlameGame {
       _text(canvas, 'Crochets ${caughtFish.length}/${stats.cards.hooks}', Offset(18, 72), size: 13, outline: true);
     }
     _drawCombo(canvas);
-    if (phase != DivePhase.reeling) _drawDepthGauge(canvas, w, h);
     // Une rareté annoncée arrive d'en dessous : un chevron pulsant au bas de l'écran indique où.
     if (phase == DivePhase.descending) {
       for (final f in fishes) {
@@ -2369,53 +2368,6 @@ class DiveGame extends FlameGame {
     canvas.drawCircle(Offset(-r * 0.05, -r * 0.42), 7, Paint()..color = const Color(0xFFE8F0F2));
     canvas.drawCircle(Offset(-r * 0.05, -r * 0.42), 3.5, Paint()..color = const Color(0xFF000000));
     canvas.restore();
-  }
-
-  /// Jauge de profondeur fine à droite : où on est, le record, les régions et les boss qui attendent.
-  void _drawDepthGauge(Canvas canvas, double w, double h) {
-    final depth = max(0.0, hookY / ppm);
-    final record = stats.cards.recordDepth;
-    final maxD = max(60.0, max(record, depth) * 1.25);
-    const top = 108.0;
-    final bottom = h * 0.56;
-    final x = w - 13;
-    double yOf(double d) => top + (bottom - top) * (d / maxD).clamp(0.0, 1.0);
-    final track = RRect.fromLTRBR(x - 3, top - 3, x + 3, bottom + 3, const Radius.circular(3));
-    canvas.drawRRect(track.shift(const Offset(0, 2)), Paint()..color = const Color(0x44000000));
-    canvas.drawRRect(track, Paint()..color = const Color(0xCCFFFDF7));
-    // Partie déjà descendue, en lagon.
-    canvas.drawRRect(RRect.fromLTRBR(x - 2, top - 2, x + 2, yOf(depth), const Radius.circular(2)),
-        Paint()..color = const Color(0xFF20C3B5));
-    // Changements de région : petits traits.
-    for (final z in Zone.values.skip(1)) {
-      if (z.top > maxD) break;
-      final y = yOf(z.top);
-      canvas.drawLine(Offset(x - 6, y), Offset(x - 3, y), Paint()..color = const Color(0xCCFFFFFF)..strokeWidth = 1.5);
-    }
-    // Boss qui attendent encore.
-    if (stats.cards.bosses) {
-      for (final b in bossLadder) {
-        if (b.minDepth > maxD || stats.cards.bossesBeaten.contains(b.id)) continue;
-        final c = Offset(x - 11, yOf(b.minDepth));
-        canvas.drawCircle(c, 4.5, Paint()..color = const Color(0xFF0B2B36));
-        canvas.drawCircle(c, 3.2, Paint()..color = const Color(0xFFFF7A59));
-      }
-    }
-    // Record : un trait doré.
-    if (record > 0) {
-      final y = yOf(record);
-      canvas.drawLine(Offset(x - 8, y), Offset(x + 6, y),
-          Paint()..color = const Color(0xFF0B2B36)..strokeWidth = 4.5..strokeCap = StrokeCap.round);
-      canvas.drawLine(Offset(x - 7, y), Offset(x + 5, y),
-          Paint()..color = const Color(0xFFFFD166)..strokeWidth = 2.5..strokeCap = StrokeCap.round);
-    }
-    // Position de l'hameçon.
-    final c = Offset(x, yOf(depth));
-    canvas.drawCircle(c, 6.5, Paint()..color = const Color(0xFFFFFDF7));
-    canvas.drawCircle(c, 6.5, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..color = const Color(0xFF0F8EA0));
   }
 
   void _drawReel(Canvas canvas, double w, double h) {
