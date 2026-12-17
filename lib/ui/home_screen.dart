@@ -150,7 +150,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     fx.variantLuck *= player.debugLuck;
     fx.leviathan = player.leviathanAvailable;
     // Les boss de zone arrivent une fois les bases acquises.
-    fx.bosses = player.level >= 7;
+    // Après une ascension, ils sont là dès le niveau 1.
+    fx.bosses = player.level >= 7 || player.ascensions > 0;
     fx.recordDepth = player.bestDepth;
     fx.known = player.bestiary.keys.toSet();
     fx.knownVariants = {
