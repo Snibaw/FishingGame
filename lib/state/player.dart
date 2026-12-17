@@ -8,6 +8,7 @@ import '../data/achievements.dart';
 import '../data/cards.dart';
 import '../data/daily.dart';
 import '../data/features.dart';
+import '../data/fleet.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../data/variants.dart';
@@ -241,6 +242,11 @@ class Player extends ChangeNotifier {
     upgrades.clear();
     // Les boss reviennent à chaque ascension.
     bossesBeaten.clear();
+    // Les bateaux restent, leurs améliorations repartent de zéro.
+    collectFleet();
+    for (final b in fleet.values) {
+      b.levels.clear();
+    }
     _leviathanDay = '';
     cardPicksDone = 0;
     bonusCardPicks = leftover;
@@ -786,6 +792,156 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
+  // --- La flotte (idle) ---
+
+  final Map<BoatType, Boat> fleet = {};
+
+  bool boatUnlocked(BoatType b) => b.ascensions > 0 ? ascensions >= b.ascensions : (level >= b.level || ascensions > 0);
+
+  /// Régions où un bateau peut aller : atteintes en plongée et pas plus loin que ce qu'il permet.
+  List<Zone> boatZones(BoatType b) =>
+      Zone.values.where((z) => z.index <= b.maxZone.index && (z.top <= bestDepth || z == Zone.lagon)).toList();
+
+  bool canBuyBoat(BoatType b) => boatUnlocked(b) && !fleet.containsKey(b) && gold >= b.price;
+
+  void buyBoat(BoatType b, [DateTime? now]) {
+    if (!canBuyBoat(b)) return;
+    gold -= b.price;
+    fleet[b] = Boat(b, boatZones(b).last, (now ?? DateTime.now()).millisecondsSinceEpoch);
+    _changed();
+  }
+
+  double boatHoldHours(Boat b) => b.type.holdHours * (1 + 0.25 * b.level(BoatUpgrade.cale));
+  double boatFishPerHour(Boat b) => fleetFishPerHour * (1 + 0.3 * b.level(BoatUpgrade.filet));
+
+  /// Heures de pêche accumulées (plafonnées à la cale). Une horloge qui recule repart de zéro.
+  double boatHours(Boat b, [DateTime? now]) {
+    final t = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    if (t < b.since) b.since = t;
+    return min(boatHoldHours(b), (t - b.since) / 3600000);
+  }
+
+  double boatFill(Boat b, [DateTime? now]) => b.away(now) ? 0 : boatHours(b, now) / boatHoldHours(b);
+
+  int boatUpgradeCost(Boat b, BoatUpgrade u) => u.costAt(b.type, b.level(u));
+  bool canUpgradeBoat(Boat b, BoatUpgrade u) => b.level(u) < BoatUpgrade.maxLevel && gold >= boatUpgradeCost(b, u);
+
+  void upgradeBoat(Boat b, BoatUpgrade u) {
+    if (!canUpgradeBoat(b, u)) return;
+    // On vide la cale d'abord : la nouvelle vitesse compte à partir de maintenant.
+    gold -= boatUpgradeCost(b, u);
+    collectBoat(b, save: false);
+    b.levels[u] = b.level(u) + 1;
+    _changed();
+  }
+
+  /// Change la région d'un bateau. Ce qu'il a déjà pêché est ramassé avant.
+  IdleHaul? sendBoat(Boat b, Zone z, [DateTime? now]) {
+    if (!boatZones(b.type).contains(z) || b.away(now)) return null;
+    final haul = collectBoat(b, now: now, save: false);
+    b.zone = z;
+    _changed();
+    return haul;
+  }
+
+  /// Pêche d'un bateau depuis la dernière fois, tirée d'un coup. La cale est vidée.
+  IdleHaul collectBoat(Boat b, {DateTime? now, Random? rng, bool save = true}) {
+    now ??= DateTime.now();
+    rng ??= Random();
+    final haul = IdleHaul();
+    if (b.away(now)) return haul;
+    final hours = boatHours(b, now);
+    b.since = now.millisecondsSinceEpoch;
+    // Espèces de la région déjà dans le bestiaire (la flotte ne découvre rien).
+    final pool = Player.speciesOfZone(b.zone).where((s) => bestiary.containsKey(s.id)).toList();
+    if (pool.isEmpty || hours <= 0) {
+      if (save) _changed();
+      return haul;
+    }
+    final sonar = 1 + 0.35 * b.level(BoatUpgrade.sonar) + (b.type == BoatType.sousMarin ? 0.5 : 0);
+    double w(Species s) => s.rarity.weight * (s.rarity.index >= Rarity.rare.index ? sonar : 1);
+    final total = pool.fold<double>(0, (a, s) => a + w(s));
+    final count = (hours * boatFishPerHour(b)).floor();
+    final sell = stats.sellMultiplier * fleetValueShare * ascensionGoldMult;
+    for (var i = 0; i < count; i++) {
+      var r = rng.nextDouble() * total;
+      var pick = pool.last;
+      for (final s in pool) {
+        r -= w(s);
+        if (r <= 0) {
+          pick = s;
+          break;
+        }
+      }
+      haul.fish[pick.id] = (haul.fish[pick.id] ?? 0) + 1;
+      haul.gold += pick.value * sell * (0.6 + 0.8 * rng.nextDouble());
+      haul.scales += Catch.scalesByRarity[pick.rarity.index] * 0.5;
+      haul.xp += pick.xp * 0.1;
+      // Le sous-marin ramène parfois une variante (argentée ou dorée).
+      if (b.type == BoatType.sousMarin && rng.nextDouble() < 0.01) {
+        final v = rng.nextDouble() < 0.8 ? Variant.argente : Variant.dore;
+        final e = bestiary[pick.id];
+        if (e != null && e.variants.add(v.name)) haul.newVariants.add('${pick.name} ${v.label.toLowerCase()}');
+        haul.gold += pick.value * sell * (v.valueMult - 1);
+      }
+    }
+    gold += haul.gold.round();
+    scales += (haul.scales * ascensionGoldMult).round();
+    xp += haul.xp.round();
+    if (save) _changed();
+    return haul;
+  }
+
+  /// Vide toutes les cales (au retour dans le jeu ou depuis le port).
+  IdleHaul collectFleet([DateTime? now]) {
+    final all = IdleHaul();
+    for (final b in fleet.values) {
+      all.add(collectBoat(b, now: now, save: false));
+    }
+    _changed();
+    return all;
+  }
+
+  /// Ce que la flotte a pêché, pour le récap « Pendant ton absence ».
+  double fleetFillHours([DateTime? now]) =>
+      fleet.values.where((b) => !b.away(now)).fold<double>(0, (a, b) => a + boatHours(b, now));
+
+  bool get anyHoldFull => fleet.values.any((b) => !b.away() && boatFill(b) >= 1);
+  bool get anyExcursionBack => fleet.values.any((b) => b.excursion != null && !b.away());
+
+  /// Envoie un bateau en excursion : il ne pêche pas, mais ramène un butin rare au retour.
+  void startExcursion(Boat b, Excursion e, [DateTime? now]) {
+    if (b.away(now) || b.excursion != null) return;
+    collectBoat(b, now: now, save: false);
+    final t = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    b.excursion = e;
+    b.excursionEnd = t + (e.hours * 3600000).round();
+    _changed();
+  }
+
+  /// Butin d'une excursion revenue.
+  ExcursionLoot? claimExcursion(Boat b, {DateTime? now, Random? rng}) {
+    final e = b.excursion;
+    if (e == null || b.away(now)) return null;
+    rng ??= Random();
+    final tier = b.type.index + 1;
+    final loot = ExcursionLoot(
+      scales: ((30 + 10 * tier) * e.hours * ascensionGoldMult).round(),
+      pearls: ((e == Excursion.courte ? 3 : (e == Excursion.longue ? 12 : 30)) * tier * ascensionGoldMult).round(),
+      card: unlocked(Feature.cartes) &&
+          canDrawMoreCards &&
+          (e == Excursion.grande || (e == Excursion.longue && rng.nextDouble() < 0.35)),
+    );
+    scales += loot.scales;
+    pearls += loot.pearls;
+    if (loot.card) bonusCardPicks++;
+    b.excursion = null;
+    b.excursionEnd = 0;
+    b.since = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    _changed();
+    return loot;
+  }
+
   // --- Sauvegarde ---
 
   void _changed() {
@@ -853,6 +1009,7 @@ class Player extends ChangeNotifier {
     bossWins = 0;
     achClaimed.clear();
     zoneCollections.clear();
+    fleet.clear();
     streakDay = 0;
     _streakLast = '';
     _changed();
@@ -888,6 +1045,7 @@ class Player extends ChangeNotifier {
         'harpoonTuto': harpoonTutoSeen,
         'brakeTuto': brakeTutoSeen,
         'leviathan': _leviathanDay,
+        'fleet': {for (final b in fleet.values) b.type.name: b.toJson()},
         'ach': {
           'n': totalCatches,
           'ch': totalChests,
@@ -1009,6 +1167,11 @@ class Player extends ChangeNotifier {
         bestiary[k] = BestiaryEntry.fromJson(v as Map<String, dynamic>);
       }
     });
+    fleet.clear();
+    (j['fleet'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
+      final t = BoatType.values.where((b) => b.name == k).firstOrNull;
+      if (t != null) fleet[t] = Boat.fromJson(t, v as Map<String, dynamic>);
+    });
     final ach = j['ach'] as Map<String, dynamic>?;
     if (ach == null) {
       // Ancienne sauvegarde : on reprend ce qu'on peut (prises du bestiaire, boss déjà battus).
@@ -1038,6 +1201,71 @@ class Player extends ChangeNotifier {
       }
     }
   }
+}
+
+/// Un bateau de la flotte.
+class Boat {
+  Boat(this.type, this.zone, this.since);
+
+  final BoatType type;
+  Zone zone;
+
+  /// Début de la pêche en cours (millisecondes).
+  int since;
+  final Map<BoatUpgrade, int> levels = {};
+  Excursion? excursion;
+  int excursionEnd = 0;
+
+  int level(BoatUpgrade u) => levels[u] ?? 0;
+
+  /// En excursion et pas encore revenu.
+  bool away([DateTime? now]) => excursion != null && (now ?? DateTime.now()).millisecondsSinceEpoch < excursionEnd;
+
+  Duration excursionLeft([DateTime? now]) =>
+      Duration(milliseconds: max(0, excursionEnd - (now ?? DateTime.now()).millisecondsSinceEpoch));
+
+  Map<String, dynamic> toJson() => {
+        'z': zone.name,
+        's': since,
+        'l': {for (final e in levels.entries) e.key.name: e.value},
+        'x': excursion?.name,
+        'xe': excursionEnd,
+      };
+
+  factory Boat.fromJson(BoatType t, Map<String, dynamic> j) {
+    final b = Boat(t, Zone.values.where((z) => z.name == j['z']).firstOrNull ?? Zone.lagon, j['s'] as int? ?? 0);
+    (j['l'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
+      final u = BoatUpgrade.values.where((x) => x.name == k).firstOrNull;
+      if (u != null) b.levels[u] = v as int;
+    });
+    b.excursion = Excursion.values.where((e) => e.name == j['x']).firstOrNull;
+    b.excursionEnd = j['xe'] as int? ?? 0;
+    return b;
+  }
+}
+
+/// Pêche ramenée par la flotte.
+class IdleHaul {
+  final Map<String, int> fish = {};
+  double gold = 0, scales = 0, xp = 0;
+  final List<String> newVariants = [];
+
+  int get count => fish.values.fold(0, (a, n) => a + n);
+  bool get isEmpty => fish.isEmpty;
+
+  void add(IdleHaul o) {
+    o.fish.forEach((k, n) => fish[k] = (fish[k] ?? 0) + n);
+    gold += o.gold;
+    scales += o.scales;
+    xp += o.xp;
+    newVariants.addAll(o.newVariants);
+  }
+}
+
+class ExcursionLoot {
+  const ExcursionLoot({required this.scales, required this.pearls, required this.card});
+  final int scales, pearls;
+  final bool card;
 }
 
 /// Paquets de cartes de l'échoppe.

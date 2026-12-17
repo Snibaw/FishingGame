@@ -17,6 +17,7 @@ import '../game/dive_game.dart';
 import '../game/feel.dart';
 import '../state/player.dart';
 import 'dive_screen.dart';
+import 'port.dart';
 import 'fx.dart';
 import 'seagull.dart';
 import 'sheets.dart';
@@ -50,18 +51,36 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     Wallet.listenable = widget.player;
     Wallet.read = () => (widget.player.gold, widget.player.scales, widget.player.pearls);
     WidgetsBinding.instance.addPostFrameCallback((_) => _dailyGift());
+    // Retour dans l'appli : cadeau du jour et pêche de la flotte, si on est bien sur l'accueil.
+    _life = AppLifecycleListener(onResume: () {
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      _awayShown = false;
+      _dailyGift();
+    });
   }
+
+  late final AppLifecycleListener _life;
 
   /// Série de connexion : le cadeau du jour, au premier passage de la journée.
   Future<void> _dailyGift() async {
     if (!mounted) return;
     final day = player.checkDailyLogin();
-    if (day == null) return;
-    await showStreakSheet(context, player, day);
+    if (day != null) await showStreakSheet(context, player, day);
+    if (mounted && !_awayShown) await _awayRecap();
+  }
+
+  bool _awayShown = false;
+
+  /// Au retour dans le jeu : ce que la flotte a pêché.
+  Future<void> _awayRecap() async {
+    _awayShown = true;
+    final worth = player.fleet.values.any((b) => !b.away() && player.boatHours(b) * player.boatFishPerHour(b) >= 10);
+    if (worth && mounted) await showAwayRecap(context, player);
   }
 
   @override
   void dispose() {
+    _life.dispose();
     _waves.dispose();
     super.dispose();
   }
@@ -429,6 +448,21 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
+                                if (player.unlocked(Feature.port)) ...[
+                                  _FeatureButton(
+                                    key: _coachKeys[Feature.port],
+                                    icon: 'port',
+                                    label: 'Port',
+                                    highlight: player.isNew(Feature.port),
+                                    badge: player.anyHoldFull || player.anyExcursionBack,
+                                    pulse: _waves,
+                                    onTap: () => _open(Feature.port, () async {
+                                      await showPortSheet(context, player);
+                                      await _pickPendingCards();
+                                    }),
+                                  ),
+                                  const SizedBox(height: 10),
+                                ],
                                 if (player.unlocked(Feature.bestiaire))
                                   _FeatureButton(
                                     key: _coachKeys[Feature.bestiaire],
