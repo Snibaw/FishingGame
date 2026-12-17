@@ -155,7 +155,7 @@ class RopeButton extends StatelessWidget {
     this.serif = false,
     this.width,
     this.trailing,
-  });
+  }) : labelLift = 0;
   final String label;
   final String? icon;
 
@@ -170,8 +170,11 @@ class RopeButton extends StatelessWidget {
   final bool serif;
   final double? width;
 
+  /// Remonte le texte (place pour une barre incrustée en bas du bouton).
+  final double labelLift;
+
   /// Variante turquoise du gros bouton « Pêcher ».
-  const RopeButton.fish({super.key, required this.label, required this.onTap, this.height = 76, this.fontSize = 34, this.width = 172})
+  const RopeButton.fish({super.key, required this.label, required this.onTap, this.height = 76, this.fontSize = 34, this.width = 172, this.labelLift = 0})
       : icon = null,
         trailing = null,
         color = Sea.teal,
@@ -191,7 +194,7 @@ class RopeButton extends StatelessWidget {
         child: Container(
           height: height,
           width: width,
-          padding: EdgeInsets.symmetric(horizontal: height * 0.4),
+          padding: EdgeInsets.fromLTRB(height * 0.4, 0, height * 0.4, labelLift),
           decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(r)),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -243,4 +246,16 @@ Future<T?> showWoodSheet<T>({
       ),
     ),
   );
+}
+
+/// Nombre court pour les compteurs : 950, 12,4k, 3,2M.
+String shortNumber(int n) {
+  String f(double v, String u) {
+    final t = v >= 100 ? v.toStringAsFixed(0) : v.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '');
+    return '${t.replaceAll('.', ',')}$u';
+  }
+
+  if (n >= 1000000) return f(n / 1000000, 'M');
+  if (n >= 10000) return f(n / 1000, 'k');
+  return '$n';
 }

@@ -254,21 +254,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       if (started)
                         Row(
                           children: [
-                            // Les monnaies rétrécissent si les nombres deviennent grands.
-                            Flexible(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                  // Les trois monnaies, toujours affichées.
-                                  _Pill(icon: 'coin', text: '${player.gold}'),
-                                  const SizedBox(width: 6),
-                                  _Pill(icon: 'scale', text: '${player.scales}'),
-                                  const SizedBox(width: 6),
-                                  _Pill(icon: 'pearl', text: '${player.pearls}'),
-                                ]),
-                              ),
-                            ),
+                            // Les trois monnaies, toujours affichées, à leur taille normale
+                            // (les grands nombres s'abrègent : 12,4k).
+                            _Pill(icon: 'coin', text: shortNumber(player.gold)),
+                            const SizedBox(width: 6),
+                            _Pill(icon: 'scale', text: shortNumber(player.scales)),
+                            const SizedBox(width: 6),
+                            _Pill(icon: 'pearl', text: shortNumber(player.pearls)),
                             const Spacer(),
                             GestureDetector(
                               onTap: () => showRecordsSheet(context, player),
@@ -299,7 +291,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 badgeColor: Sea.rare,
                                 bottom: 'Recherché',
                                 onTap: () => showSpeciesSheet(context, player, speciesById(player.wanted!)),
-                                child: FishIcon(species: speciesById(player.wanted!), size: 48),
+                                child: FishIcon(species: speciesById(player.wanted!), size: 40),
                               ),
                           ],
                         ),
@@ -332,14 +324,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           ),
                         ),
                       Padding(
-                        // Barre du bas : 22 px de marge de chaque côté, de l'air entre les boutons.
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        // Barre du bas : boutons ancrés à gauche et à droite, alignés sur les monnaies du haut.
+                        padding: EdgeInsets.zero,
                         child: Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Expanded(
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 if (player.unlocked(Feature.defis)) ...[
                                   _FeatureButton(
@@ -392,6 +385,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           Expanded(
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 if (player.unlocked(Feature.bestiaire))
                                   _FeatureButton(
@@ -403,10 +397,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     pulse: _waves,
                                     onTap: () => _open(Feature.bestiaire, () => showBestiarySheet(context, player)),
                                   ),
-                                if (player.unlocked(Feature.bestiaire) && player.unlocked(Feature.cartes))
-                                  const SizedBox(height: 10),
                                 if (player.unlocked(Feature.ascension)) ...[
-                                  const SizedBox(height: 12),
+                                  const SizedBox(height: 10),
                                   _FeatureButton(
                                     key: _coachKeys[Feature.ascension],
                                     icon: 'ascension',
@@ -416,6 +408,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     onTap: () => _open(Feature.ascension, _ascension),
                                   ),
                                 ],
+                                if (player.unlocked(Feature.bestiaire) && player.unlocked(Feature.cartes))
+                                  const SizedBox(height: 10),
                                 if (player.unlocked(Feature.cartes))
                                   _FeatureButton(
                                     key: player.isNew(Feature.cartes) && player.pendingCardPicks > 0 ? null : _coachKeys[Feature.cartes],
@@ -567,8 +561,8 @@ class _DailyFish extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 70,
-      height: 66,
+      width: 62,
+      height: 58,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -576,8 +570,8 @@ class _DailyFish extends StatelessWidget {
             left: 0,
             top: 0,
             child: Container(
-              width: 58,
-              height: 58,
+              width: 50,
+              height: 50,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: Sea.cream,
@@ -585,7 +579,7 @@ class _DailyFish extends StatelessWidget {
                 boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 8)],
               ),
               alignment: Alignment.center,
-              child: FishIcon(species: species, size: 48, silhouette: !known),
+              child: FishIcon(species: species, size: 40, silhouette: !known),
             ),
           ),
           Positioned(
@@ -637,8 +631,8 @@ class _Medallion extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: SizedBox(
-        width: 70,
-        height: 66,
+        width: 62,
+        height: 58,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
@@ -646,8 +640,8 @@ class _Medallion extends StatelessWidget {
               left: 0,
               top: 0,
               child: Container(
-                width: 58,
-                height: 58,
+                width: 50,
+                height: 50,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: Sea.cream,
@@ -713,7 +707,7 @@ class _TideBanner extends StatelessWidget {
                 content: Text(t.active
                     ? 'Marée haute : ${t.effect.label} pendant encore $m min $sec s.'
                     : 'Prochaine marée haute dans ${m + 1} min : ${t.effect.label} pendant 5 minutes.'))),
-          child: Opacity(opacity: t.active ? 1 : 0.75, child: const GameIcon('tide', size: 40)),
+          child: Opacity(opacity: t.active ? 1 : 0.75, child: const GameIcon('tide', size: 34)),
         );
       },
     );
@@ -734,7 +728,7 @@ class _Glass extends StatelessWidget {
 class _CastButton extends StatelessWidget {
   const _CastButton({required this.onTap, required this.pulse, required this.firstTime, this.level, this.progress = 0});
 
-  /// Niveau et barre d'XP, discrets, juste au-dessus du bouton.
+  /// Niveau et barre d'XP, incrustés dans le bas du bouton.
   final int? level;
   final double progress;
   final VoidCallback onTap;
@@ -746,35 +740,6 @@ class _CastButton extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (level != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: SizedBox(
-              width: 150,
-              child: Row(children: [
-                Text('$level',
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15, shadows: [
-                      Shadow(color: Color(0x99000000), blurRadius: 4),
-                    ])),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Container(
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: const Color(0x55FFFFFF),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: const Color(0x66FFFFFF)),
-                    ),
-                    child: FractionallySizedBox(
-                      alignment: Alignment.centerLeft,
-                      widthFactor: progress.clamp(0.0, 1.0),
-                      child: Container(decoration: BoxDecoration(color: Sea.gold, borderRadius: BorderRadius.circular(4))),
-                    ),
-                  ),
-                ),
-              ]),
-            ),
-          ),
         AnimatedBuilder(
           animation: pulse,
           builder: (_, child) {
@@ -790,7 +755,40 @@ class _CastButton extends StatelessWidget {
               ),
             );
           },
-          child: RopeButton.fish(label: 'PÊCHER', onTap: onTap, height: 64, fontSize: 28, width: 150),
+          child: Stack(
+            children: [
+              RopeButton.fish(label: 'PÊCHER', onTap: onTap, height: 74, fontSize: 26, width: 164, labelLift: level == null ? 0 : 16),
+              // Barre d'XP incrustée dans le bas du bouton, niveau à droite (façon Dofus).
+              if (level != null)
+                Positioned(
+                  left: 16,
+                  right: 12,
+                  top: 50,
+                  child: IgnorePointer(
+                    child: Row(children: [
+                      Expanded(
+                        child: Container(
+                          height: 9,
+                          decoration: BoxDecoration(
+                            color: Sea.tealShadow,
+                            borderRadius: BorderRadius.circular(5),
+                            border: Border.all(color: const Color(0x88FFFFFF), width: 1.2),
+                          ),
+                          child: FractionallySizedBox(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: progress.clamp(0.0, 1.0),
+                            child: Container(decoration: BoxDecoration(color: Sea.gold, borderRadius: BorderRadius.circular(5))),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text('$level',
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14, height: 1)),
+                    ]),
+                  ),
+                ),
+            ],
+          ),
         ),
         if (firstTime) ...[
           const SizedBox(height: 6),
@@ -825,7 +823,7 @@ class _FeatureButton extends StatelessWidget {
   /// Pastille : quelque chose de nouveau à voir à l'intérieur.
   final bool badge;
 
-  static const size = 54.0;
+  static const size = 64.0;
 
   /// Bouton carré arrondi crème (64 px), l'icône en haut et le nom dessous, comme sur la maquette.
   @override
@@ -854,14 +852,17 @@ class _FeatureButton extends StatelessWidget {
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                Positioned(left: 0, right: 0, top: 3, child: Center(child: GameIcon(icon, size: 30))),
+                Positioned(left: 0, right: 0, top: 4, child: Center(child: GameIcon(icon, size: 34))),
                 Positioned(
                   left: 0,
                   right: 0,
-                  bottom: 3,
+                  bottom: 4,
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(label, style: const TextStyle(color: Sea.title, fontSize: 10, fontWeight: FontWeight.w800)),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(label, style: const TextStyle(color: Sea.title, fontSize: 11, fontWeight: FontWeight.w800)),
+                    ),
                   ),
                 ),
                 if (badge)

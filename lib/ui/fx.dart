@@ -311,9 +311,7 @@ class SizeCompare extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              CustomPaint(size: Size(humanH * 0.36, humanH), painter: _Human(color)),
-              const SizedBox(width: 18),
-              // La taille, à la verticale, le long de la règle (ou en bas si le poisson est tout petit).
+              // Dans l'ordre : la taille, la règle, le poisson, puis l'humain à droite pour comparer.
               fishH > 48 ? SizedBox(height: fishH, child: Center(child: RotatedBox(quarterTurns: 3, child: label))) : label,
               const SizedBox(width: 4),
               CustomPaint(size: Size(12, fishH), painter: _Ruler(color)),
@@ -323,6 +321,8 @@ class SizeCompare extends StatelessWidget {
                 size: Size(max(8.0, fishH * fishHeightRatio(species)), fishH),
                 painter: _StandingFish(species, fishH),
               ),
+              const SizedBox(width: 14),
+              CustomPaint(size: Size(humanH * 0.36, humanH), painter: _Human(color)),
             ],
           ),
         ),
@@ -1154,8 +1154,11 @@ class _LivelyCardState extends State<LivelyCard> with SingleTickerProviderStateM
         final bob = widget.float ? sin(t * 2 * pi) * 3 : 0.0;
         final tilt = widget.float ? sin(t * 2 * pi + 1) * 0.012 : 0.0;
         // Le reflet passe pendant une partie du cycle seulement.
-        final sweep = ((t - 0.55) / 0.3).clamp(0.0, 1.0);
-        final shineOn = sweep > 0 && sweep < 1;
+        // Il apparaît et s'efface en fondu (enveloppe en sinus) : aucun à-coup.
+        final sweep = ((t - 0.5) / 0.4).clamp(0.0, 1.0);
+        final fade = sin(pi * sweep);
+        final shineOn = fade > 0.01;
+        final c = -1.8 + 3.6 * Curves.easeInOut.transform(sweep);
         return Transform.translate(
           offset: Offset(0, bob),
           child: Transform.rotate(
@@ -1171,11 +1174,11 @@ class _LivelyCardState extends State<LivelyCard> with SingleTickerProviderStateM
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
-                              begin: Alignment(-1.6 + 3.2 * sweep, -1),
-                              end: Alignment(-0.9 + 3.2 * sweep, 1),
+                              begin: Alignment(c - 0.55, -0.25),
+                              end: Alignment(c + 0.55, 0.25),
                               colors: [
                                 Colors.white.withValues(alpha: 0),
-                                Colors.white.withValues(alpha: rare ? 0.38 : 0.22),
+                                Colors.white.withValues(alpha: (rare ? 0.38 : 0.22) * fade),
                                 Colors.white.withValues(alpha: 0),
                               ],
                             ),

@@ -1,12 +1,15 @@
 part of 'dive_game.dart';
 
-/// Point faible d'un boss : position sur son corps (en parts de sa longueur et de sa hauteur),
-/// durée de vie, et âge. Le cercle se resserre jusqu'à la fin de sa vie.
+/// Point faible d'un boss : position à l'écran, figée dès qu'il apparaît (il ne bouge plus, même
+/// quand le boss tourne), durée de vie et âge. Le cercle se resserre jusqu'à la fin de sa vie.
 class _WeakPoint {
-  _WeakPoint(this.u, this.v, this.life);
-  final double u, v;
+  _WeakPoint(this.pos, this.life);
+  final Offset pos;
   final double life;
   double age = 0;
+
+  /// Petit délai de grâce après la fin du cercle : on peut encore le toucher.
+  static const grace = 0.3;
 }
 
 /// Combat des boss « évolués » (espadon, calmar géant, Léviathan) : le boss entraîne l'hameçon
@@ -18,7 +21,7 @@ class _BossFight {
     if (tutorial) {
       tuto = 1;
       // Premier point faible, figé tant que le tuto l'explique.
-      points.add(_WeakPoint(0.1, 0, 99));
+      points.add(_WeakPoint(_onBody(0.1, 0), 99));
     }
   }
 
@@ -38,7 +41,7 @@ class _BossFight {
   int streak = 0;
   double harpoon = 0;
   double stagger = 0, shake = 0, hitFlash = 0;
-  double lastTap = -1;
+  double lastTap = -1, lastMissTap = -9;
 
   /// Charge de la phase 3 : avertissement en cours (> 0), direction à glisser, prochaine charge.
   double chargeWarn = 0, nextCharge = 2.5;
@@ -56,8 +59,11 @@ class _BossFight {
   int get comboMult => min(3, 1 + streak ~/ 2);
   double get draggedM => (g.hookY - startY) / ppm;
 
-  double get _life => (1.55 - 0.13 * tier) * const [1.0, 0.82, 0.68][phase - 1];
-  double get _gap => (1.0 - 0.1 * tier) * const [1.0, 0.85, 0.75][phase - 1];
+  double get _life => (2.5 - 0.15 * tier) * const [1.0, 0.9, 0.8][phase - 1];
+  double get _gap => (1.1 - 0.1 * tier) * const [1.0, 0.85, 0.75][phase - 1];
+
+  /// Le cercle devient doré à partir de cette part de sa vie : c'est le moment « Parfait ».
+  static const perfectFrom = 0.55;
   double get _dragMps => (1.0 + 0.5 * tier) * const [1.0, 1.25, 1.45][phase - 1];
   double get _damage => 0.075 / (1 + 0.3 * tier);
 
@@ -66,20 +72,24 @@ class _BossFight {
   double get _len => min(g.size.x * 0.8, 300);
   Offset get center {
     final w = g.size.x, h = g.size.y;
-    final amp = const [0.06, 0.17, 0.22][phase - 1];
-    final sp = 0.55 + 0.25 * phase;
+    // Il bouge peu, pour que ses points faibles restent lisibles.
+    final amp = const [0.03, 0.06, 0.08][phase - 1];
+    final sp = 0.4 + 0.15 * phase;
     final freeze = tuto > 0 ? 0.0 : 1.0;
     final s = Offset(sin(t * 3) * 4, cos(t * 2.4) * 3) * (shake > 0 ? shake * 10 : 0);
     return Offset(w / 2 + sin(t * sp) * w * amp * freeze, h * 0.6 + sin(t * sp * 1.7) * h * 0.05 * freeze) + s;
   }
 
-  double get dir => tuto > 0 ? 1 : (cos(t * (0.55 + 0.25 * phase)) >= 0 ? 1 : -1);
+  /// Il ne se retourne jamais pendant le combat (ses points faibles ne sautent pas d'un côté à l'autre).
+  double get dir => 1;
 
-  Offset pointPos(_WeakPoint p) {
-    final c = center;
+  /// Un point du corps (en parts de sa longueur et de sa hauteur), à l'écran.
+  Offset _onBody(double u, double v) {
     final h = _len * fishHeightRatio(fish.s);
-    return c + Offset(p.u * _len * dir, p.v * h);
+    return center + Offset(u * _len * dir, v * h);
   }
+
+  Offset pointPos(_WeakPoint p) => p.pos;
 
   Offset get mouth {
     final m = fishMouthOffset(fish.s, _len);
@@ -115,16 +125,24 @@ class _BossFight {
 
     // Points faibles.
     spawnTimer -= dt;
-    if (spawnTimer <= 0 && points.length < (phase == 3 ? 3 : 2) && chargeWarn <= 0) {
+    if (spawnTimer <= 0 && points.length < (phase == 1 ? 1 : 2) && chargeWarn <= 0) {
       spawnTimer = _gap * (0.8 + g.rng.nextDouble() * 0.4);
-      points.add(_WeakPoint(-0.32 + g.rng.nextDouble() * 0.6, -0.25 + g.rng.nextDouble() * 0.5, _life));
+      // Pas collé à un autre point : on doit pouvoir viser chacun.
+      for (var tries = 0; tries < 8; tries++) {
+        final at = _onBody(-0.32 + g.rng.nextDouble() * 0.6, -0.22 + g.rng.nextDouble() * 0.44);
+        if (points.every((o) => (o.pos - at).distance > 80) || tries == 7) {
+          points.add(_WeakPoint(at, _life));
+          break;
+        }
+      }
     }
     for (var i = points.length - 1; i >= 0; i--) {
       final p = points[i];
       p.age += dt;
-      if (p.age >= p.life) {
+      if (p.age >= p.life + _WeakPoint.grace) {
+        // Trop tard : il se dégage un peu, le combo retombe, mais pas de cœur perdu.
         points.removeAt(i);
-        _miss('Raté !');
+        _late(p.pos);
       }
     }
 
@@ -203,9 +221,9 @@ class _BossFight {
         best = w;
       }
     }
-    if (best != null && bestD < 46) {
+    if (best != null && bestD < 60) {
       points.remove(best);
-      final perfect = best.age / best.life >= 0.62;
+      final perfect = best.age / best.life >= perfectFrom;
       final dmg = _damage * (perfect ? 1 : 0.6) * comboMult;
       hp = max(0, hp - dmg);
       stagger = 0.6;
@@ -222,8 +240,9 @@ class _BossFight {
       g._floaters.add(_Floater(perfect ? (comboMult > 1 ? 'Parfait ! ×$comboMult' : 'Parfait !') : 'Bien', p.dx, p.dy + g.camY - 30,
           perfect ? const Color(0xFFFFD166) : const Color(0xFFFFFFFF),
           big: perfect));
-    } else if (harpoon < 1 && bestD > 90) {
-      // Taper à côté (loin de tout point faible) le fait tirer plus fort.
+    } else if (best != null && harpoon < 1 && bestD > 110 && t - lastMissTap > 0.8) {
+      // Taper loin du point faible le fait tirer plus fort (une fois par rafale, pas à chaque doigt).
+      lastMissTap = t;
       _miss('À côté !');
     }
   }
@@ -258,6 +277,13 @@ class _BossFight {
     shake = 0.4;
     Feel.heavy();
     g._floaters.add(_Floater(text, g.size.x / 2, g.camY + g.size.y * 0.45, const Color(0xFFFF8A80), big: true));
+  }
+
+  void _late(Offset at) {
+    streak = 0;
+    g.hookY += 2 * ppm;
+    Feel.light();
+    g._floaters.add(_Floater('Trop tard', at.dx, at.dy + g.camY - 30, const Color(0xFFFFCCBC), big: false));
   }
 
   void _win() {
@@ -306,21 +332,41 @@ class _BossFight {
     for (final p in points) {
       final at = pointPos(p);
       final k = tuto == 1 ? 0.5 + 0.3 * sin(tutoTime * 4) : (p.age / p.life).clamp(0.0, 1.0);
-      const r = 16.0;
+      const r = 18.0;
+      // Apparition en douceur, et clignote pendant le délai de grâce.
+      final appear = Curves.easeOutBack.transform((p.age / 0.2).clamp(0.0, 1.0));
+      if (appear < 1) {
+        canvas.save();
+        canvas.translate(at.dx, at.dy);
+        canvas.scale(max(0.01, appear));
+        canvas.translate(-at.dx, -at.dy);
+      }
       final pulse = 0.7 + 0.3 * sin(t * 12);
       canvas.drawCircle(at, r * 1.6, Paint()
         ..color = const Color(0xFFFF7A59).withValues(alpha: 0.35 * pulse)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
       canvas.drawCircle(at, r, Paint()..color = const Color(0xFFFF7A59));
       canvas.drawCircle(at, r * 0.45, Paint()..color = const Color(0xFFFFF1C1));
-      final perfect = k >= 0.62;
+      final perfect = k >= perfectFrom;
+      // Repère fixe : l'anneau doré à atteindre.
       canvas.drawCircle(
           at,
-          r + (1 - k) * r * 2.2,
+          r + 6,
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = perfect ? 4 : 2.5
+            ..strokeWidth = 2
+            ..color = const Color(0x88FFD166));
+      canvas.drawCircle(
+          at,
+          r + 6 + (1 - k) * r * 2.4,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = perfect ? 5 : 3
             ..color = perfect ? const Color(0xFFFFD166) : const Color(0xEEFFFFFF));
+      if (perfect && tuto == 0) {
+        g._text(canvas, 'Maintenant !', at + const Offset(0, -r - 40), size: 14, outline: true, center: true, color: const Color(0xFFFFD166));
+      }
+      if (appear < 1) canvas.restore();
     }
 
     _drawHud(canvas, w, h);
@@ -399,8 +445,8 @@ class _BossFight {
 
   void _drawTuto(Canvas canvas, double w, double h) {
     final (title, text) = switch (tuto) {
-      1 => ('Ses points faibles', 'Touche-les avant que le cercle se referme.\nPile quand il devient doré : Parfait !'),
-      2 => ('Il t\'entraîne au fond', 'Rater un point ou taper à côté te coûte un cœur.\nPlus de cœurs, plus d\'air ou trop profond :\nil s\'échappe.'),
+      1 => ('Ses points faibles', 'Le cercle se resserre puis devient doré :\ntouche le point à ce moment-là. Parfait !\nTrop tôt, ça compte quand même un peu.'),
+      2 => ('Il t\'entraîne au fond', 'Trop tard, il t\'entraîne plus bas.\nTaper loin du point te coûte un cœur.\nPlus de cœurs, d\'air ou trop profond : il fuit.'),
       _ => ('Le harpon', 'Enchaîne les Parfait pour monter le combo\net remplir le Harpon, puis double tap\npour un énorme coup.'),
     };
     final box = Rect.fromLTWH(20, h * 0.25, w - 40, 128);
