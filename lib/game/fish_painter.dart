@@ -17,6 +17,7 @@ void drawFish(
   double dir = 1,
   double wobble = 0,
   bool silhouette = false,
+  Color silhouetteColor = const Color(0xFF10202E),
   bool showMouth = true,
   Variant variant = Variant.normal,
   Mutation mutation = Mutation.aucune,
@@ -26,7 +27,7 @@ void drawFish(
   canvas.translate(center.dx, center.dy);
   canvas.scale(dir < 0 ? -1 : 1, 1);
 
-  final (dark, light) = silhouette ? (const Color(0xFF10202E), const Color(0xFF10202E)) : variantColors(s, variant, wobble);
+  final (dark, light) = silhouette ? (silhouetteColor, silhouetteColor) : variantColors(s, variant, wobble);
 
   if (!silhouette && mutation == Mutation.lumineux) {
     canvas.drawOval(
@@ -54,7 +55,9 @@ void drawFish(
 
   final sprite = Sprites.fish[s.id];
   if (sprite != null) {
-    _drawSprite(canvas, sprite, length, wobble, silhouette, variant);
+    final k = spriteStretch[s.id];
+    if (k != null) canvas.scale(1, k);
+    _drawSprite(canvas, sprite, length, wobble, silhouette, variant, silhouetteColor);
     canvas.restore();
     return;
   }
@@ -158,24 +161,27 @@ void drawFish(
 /// Hauteur du poisson par rapport à sa longueur (image si elle existe, sinon la table d'espèces).
 double fishHeightRatio(Species s) {
   final img = Sprites.fish[s.id];
-  return img == null ? s.bodyRatio : img.height / img.width;
+  return img == null ? s.bodyRatio : img.height / img.width * (spriteStretch[s.id] ?? 1);
 }
+
+/// Sprites étirés en hauteur, en attendant un nouveau dessin (le Léviathan était trop fin).
+const Map<String, double> spriteStretch = {};
 
 /// Position de la bouche par rapport au centre du poisson, quand il regarde vers la droite.
 Offset fishMouthOffset(Species s, double length) {
   final img = Sprites.fish[s.id];
   if (img == null) return Offset(length * 0.47, length * s.bodyRatio * 0.08);
   final m = Sprites.fishMouth[s.id]!;
-  final h = length * img.height / img.width;
+  final h = length * img.height / img.width * (spriteStretch[s.id] ?? 1);
   return Offset((m.dx / img.width - 0.5) * length, (m.dy / img.height - 0.5) * h);
 }
 
 /// Dessine l'image d'un poisson, teintée selon sa variante. Le canevas est déjà centré et orienté.
-void _drawSprite(Canvas canvas, Image img, double length, double wobble, bool silhouette, Variant v) {
+void _drawSprite(Canvas canvas, Image img, double length, double wobble, bool silhouette, Variant v, [Color silhouetteColor = const Color(0xFF10202E)]) {
   final h = length * img.height / img.width;
   final paint = Paint()..filterQuality = FilterQuality.medium;
   if (silhouette) {
-    paint.colorFilter = const ColorFilter.mode(Color(0xFF10202E), BlendMode.srcIn);
+    paint.colorFilter = ColorFilter.mode(silhouetteColor, BlendMode.srcIn);
   } else {
     switch (v) {
       case Variant.normal:

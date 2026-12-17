@@ -340,6 +340,9 @@ class CardEffects {
   /// Espèces déjà vues au bestiaire (les autres s'affichent « ??? ») et boss déjà vaincus (ils ne reviennent plus).
   Set<String> known = const {}, bossesBeaten = const {};
 
+  /// Variantes déjà attrapées, sous la forme « espèce:variante ».
+  Set<String> knownVariants = const {};
+
   /// Expliquer la jauge de tension la première fois qu'elle apparaît.
   bool tensionTutorial = false;
 
@@ -348,4 +351,7 @@ class CardEffects {
 
   /// Expliquer le harpon la première fois que sa jauge est pleine.
   bool harpoonTutorial = false;
+
+  /// Expliquer le frein à deux doigts (plomb niveau 3).
+  bool brakeTutorial = false;
 }

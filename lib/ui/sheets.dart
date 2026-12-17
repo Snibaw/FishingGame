@@ -22,6 +22,7 @@ class FishIcon extends StatelessWidget {
     required this.species,
     this.size = 80,
     this.silhouette = false,
+    this.grey = false,
     this.variant = Variant.normal,
     this.mutation = Mutation.aucune,
   });
@@ -29,6 +30,9 @@ class FishIcon extends StatelessWidget {
   final Species species;
   final double size;
   final bool silhouette;
+
+  /// Silhouette grise : espèce connue, variante pas encore attrapée (le noir = espèce inconnue).
+  final bool grey;
   final Variant variant;
   final Mutation mutation;
 
@@ -37,13 +41,14 @@ class FishIcon extends StatelessWidget {
     return SizedBox(
       width: size,
       height: size * 0.6,
-      child: CustomPaint(painter: _FishPainter(species, silhouette, variant, mutation)),
+      child: CustomPaint(painter: _FishPainter(species, silhouette || grey, variant, mutation, grey: grey)),
     );
   }
 }
 
 class _FishPainter extends CustomPainter {
-  _FishPainter(this.s, this.silhouette, this.variant, this.mutation);
+  _FishPainter(this.s, this.silhouette, this.variant, this.mutation, {this.grey = false});
+  final bool grey;
 
   final Species s;
   final bool silhouette;
@@ -54,12 +59,12 @@ class _FishPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final len = min(size.width * 0.78, size.height * 0.85 / max(0.3, fishHeightRatio(s)));
     drawFish(canvas, s, Offset(size.width * 0.54, size.height / 2),
-        length: len, silhouette: silhouette, showMouth: false, variant: variant, mutation: mutation, wobble: 2);
+        length: len, silhouette: silhouette, silhouetteColor: grey ? const Color(0xFF9DB0BA) : const Color(0xFF10202E), showMouth: false, variant: variant, mutation: mutation, wobble: 2);
   }
 
   @override
   bool shouldRepaint(covariant _FishPainter old) =>
-      old.s != s || old.silhouette != silhouette || old.variant != variant || old.mutation != mutation;
+      old.s != s || old.silhouette != silhouette || old.grey != grey || old.variant != variant || old.mutation != mutation;
 }
 
 const _sheetColor = Color(0xFFFFFDF7);
@@ -456,21 +461,8 @@ Future<void> showSpeciesSheet(BuildContext context, Player player, Species s) {
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(color: e.variants.contains(v.name) ? v.color : Sea.rowABorder),
                             ),
-                            // Variante manquante : le poisson est connu, on le montre délavé (le noir est réservé aux espèces inconnues).
-                            child: e.variants.contains(v.name)
-                                ? FishIcon(species: s, size: 56, variant: v)
-                                : Opacity(
-                                    opacity: 0.3,
-                                    child: ColorFiltered(
-                                      colorFilter: const ColorFilter.matrix([
-                                        0.33, 0.33, 0.33, 0, 20, //
-                                        0.33, 0.33, 0.33, 0, 20, //
-                                        0.33, 0.33, 0.33, 0, 20, //
-                                        0, 0, 0, 1, 0,
-                                      ]),
-                                      child: FishIcon(species: s, size: 56),
-                                    ),
-                                  ),
+                            // Variante manquante : silhouette grise (le noir est réservé aux espèces jamais attrapées).
+                            child: FishIcon(species: s, size: 56, variant: v, grey: !e.variants.contains(v.name)),
                           ),
                           const SizedBox(height: 2),
                           Text(e.variants.contains(v.name) ? v.label : '???',
@@ -572,7 +564,8 @@ Future<void> showDiveLoot(BuildContext context,
   return showDialog(
     context: context,
     barrierDismissible: false,
-    builder: (ctx) => Dialog(
+    // Seul « Récupérer » ferme le butin (ni toucher à côté, ni le geste retour).
+    builder: (ctx) => PopScope(canPop: false, child: Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
       insetPadding: const EdgeInsets.symmetric(horizontal: 22),
@@ -632,7 +625,7 @@ Future<void> showDiveLoot(BuildContext context,
           ],
         ),
       ),
-    ),
+    ),)
   );
 }
 
@@ -860,7 +853,8 @@ Future<void> _showCardDetail(BuildContext context, Player player, CardDef c) {
       opacity: anim,
       child: ScaleTransition(scale: Tween(begin: 0.85, end: 1.0).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutBack)), child: child),
     ),
-    pageBuilder: (ctx, _, _) => ListenableBuilder(
+    // Un Material sous la page : sans lui, tout le texte est souligné deux fois en jaune.
+    pageBuilder: (ctx, _, _) => Material(type: MaterialType.transparency, child: ListenableBuilder(
       listenable: player,
       builder: (ctx, _) {
         final cost = player.cardUpgradeCost(c.id);
@@ -945,7 +939,7 @@ Future<void> _showCardDetail(BuildContext context, Player player, CardDef c) {
         );
       },
     ),
-  )));
+  ))));
 }
 
 /// L'ascension : ce qu'on gagne, ce qu'on garde, ce qu'on perd.

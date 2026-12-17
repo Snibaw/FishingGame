@@ -87,7 +87,7 @@ class DiveStats {
       diveTime: 14.0 + 4.0 * l(Upgrade.poumons) + c.extraDiveTime,
       descentSpeed: (4.5 + 0.9 * l(Upgrade.plomb)) * c.descentMult,
       follow: 5.0 + 1.2 * l(Upgrade.moulinet),
-      lightRadius: (150.0 + 28 * l(Upgrade.lanterne)) * c.lightMult,
+      lightRadius: (170.0 + 30 * l(Upgrade.lanterne)) * c.lightMult,
       reelZone: min(0.8, 0.24 + 0.022 * l(Upgrade.ferrage) + c.reelZoneBonus),
       mouthRadius: 13.0,
       dodgeStep: 0.05 + 0.01 * l(Upgrade.esquive) + c.dodgeBonus,

@@ -22,7 +22,7 @@ Future<T?> _overlay<T>(BuildContext context, Widget child) {
       opaque: false,
       barrierDismissible: false,
       transitionDuration: const Duration(milliseconds: 250),
-      pageBuilder: (_, _, _) => child,
+      pageBuilder: (_, _, _) => Material(type: MaterialType.transparency, child: child),
       transitionsBuilder: (_, anim, _, c) => FadeTransition(opacity: anim, child: c),
     ),
   );

@@ -116,13 +116,17 @@ class DiveOutcome {
       this.bestCombo = 0,
       this.tensionTaught = false,
       this.bossTaught = false,
-      this.harpoonTaught = false});
+      this.harpoonTaught = false,
+      this.brakeTaught = false});
 
   /// Le tuto du combat de boss a été montré pendant cette plongée.
   final bool bossTaught;
 
   /// Le harpon a été expliqué pendant cette plongée.
   final bool harpoonTaught;
+
+  /// Le frein à deux doigts a été expliqué pendant cette plongée.
+  final bool brakeTaught;
   final double lootMult;
 
   /// La jauge de tension a été expliquée pendant cette plongée.
@@ -249,6 +253,9 @@ class DiveGame extends FlameGame {
   /// Doigt posé sur le bouton du pouvoir : il ne guide pas l'hameçon (même avec un autre doigt posé).
   int? _powerPointer;
   final Set<int> _pointers = {};
+
+  /// Le seul doigt qui guide l'hameçon : le premier posé.
+  int? _primary;
   String? get power => stats.cards.power;
   bool _powerOn(String id) => power == id && powerTimer > 0;
 
@@ -352,7 +359,14 @@ class DiveGame extends FlameGame {
   _BossFight? _boss;
 
   /// Vrai une fois le tuto du combat de boss montré.
-  bool bossTutoSeen = false, harpoonTutoSeen = false;
+  bool bossTutoSeen = false, harpoonTutoSeen = false, brakeTutoSeen = false;
+
+  /// Frein volontaire : un 2e doigt bascule entre vitesse lente et normale.
+  bool _slowMode = false;
+
+  /// Tuto du frein : 0 pas encore, 1 affiché (jeu en pause), 2 fini.
+  int _brakeTuto = 0;
+  double _brakeTutoTime = 0;
 
   /// Vitesse du poisson dans la barre, et petit tremblement qui annonce une saccade.
   double reelSpeed = 3.2, reelTell = 0, reelPending = 0.5;
@@ -371,8 +385,9 @@ class DiveGame extends FlameGame {
 
   void pointerDown(Offset p, [int id = 0]) {
     _pointers.add(id);
-    finger = true;
     if (_boss != null) {
+      _primary ??= id;
+      finger = true;
       _boss!.down(p);
       return;
     }
@@ -381,6 +396,17 @@ class DiveGame extends FlameGame {
       _powerPointer = id;
       _usePower();
       return;
+    }
+    if (_primary != null && _primary != id) {
+      // Un 2e doigt ne guide jamais : pendant la descente, il bascule le frein.
+      if (phase == DivePhase.descending) _toggleBrake();
+      return;
+    }
+    _primary = id;
+    finger = true;
+    if (_brakeTuto == 1 && _brakeTutoTime > 4) {
+      _brakeTuto = 2;
+      brakeTutoSeen = true;
     }
     targetX = p.dx;
     if (_reelTuto && _reelTutoTime > 0.8 && !_reelTutoNeedLift) _endReelTuto();
@@ -399,6 +425,11 @@ class DiveGame extends FlameGame {
   }
 
   void pointerMove(Offset p, [int id = 0]) {
+    // Un doigt resté posé pendant une pause ou un tuto : il compte de nouveau comme posé.
+    if (_pointers.add(id) && _primary == null && id != _powerPointer) {
+      _primary = id;
+      finger = true;
+    }
     if (_boss != null) {
       _boss!.move(p);
       return;
@@ -410,7 +441,12 @@ class DiveGame extends FlameGame {
     if (id == _powerPointer) {
       if ((p - powerButton).distance < powerRadius + 30) return;
       _powerPointer = null;
+      if (_primary == null) {
+        _primary = id;
+        finger = true;
+      }
     }
+    if (id != _primary) return;
     // Combat en attente : bouger le doigt (après 0,2 s) le lance aussi.
     if (_reelWaitTap && !_reelTuto && phase == DivePhase.reeling && _reelWaitTime >= 0.2) {
       _reelWaitMoved += (p.dx - targetX).abs();
@@ -436,9 +472,23 @@ class DiveGame extends FlameGame {
       _pointers.remove(id);
     }
     if (id == null || id == _powerPointer) _powerPointer = null;
-    if (_pointers.isNotEmpty) return;
-    finger = false;
-    _reelTutoNeedLift = false;
+    if (id == null || id == _primary) {
+      _primary = null;
+      finger = false;
+      _slowMode = false;
+    }
+    if (_pointers.isEmpty) _reelTutoNeedLift = false;
+  }
+
+  void _toggleBrake() {
+    _slowMode = !_slowMode;
+    if (_brakeTuto == 1) {
+      _brakeTuto = 2;
+      brakeTutoSeen = true;
+    }
+    Feel.select();
+    _floaters.add(_Floater(_slowMode ? 'Frein' : 'Vitesse normale', hookX, hookY - 40,
+        _slowMode ? const Color(0xFF80DEEA) : const Color(0xFFFFFFFF)));
   }
 
   /// Déclenche le pouvoir équipé.
@@ -611,6 +661,7 @@ class DiveGame extends FlameGame {
             tensionTaught: tensionTutoSeen,
             bossTaught: bossTutoSeen,
             harpoonTaught: harpoonTutoSeen,
+            brakeTaught: brakeTutoSeen,
           ));
         }
     }
@@ -686,6 +737,12 @@ class DiveGame extends FlameGame {
   }
 
   void _updateDescent(double dt) {
+    // Tuto du frein : il arrive après quelques secondes de descente et met le jeu en pause.
+    if (_brakeTuto == 0 && stats.cards.brakeTutorial && !brakeTutoSeen && clock > 3 && !_swipeTuto) _brakeTuto = 1;
+    if (_brakeTuto == 1) {
+      _brakeTutoTime += dt;
+      return;
+    }
     timeLeft -= dt;
     if (timeLeft <= 0) {
       timeLeft = 0;
@@ -709,7 +766,7 @@ class DiveGame extends FlameGame {
     // Frein : sans doigt sur l'écran, l'hameçon descend beaucoup plus lentement.
     final turbo = _powerOn('turbo');
     final turboMult = turbo ? 3.0 : (turboTail > 0 ? 1 + 2 * (turboTail / turboTailTime) : 1.0);
-    final brake = finger || dashTimer > 0 || _ghost ? 1.0 : brakeFactor;
+    final brake = (finger && !_slowMode) || dashTimer > 0 || _ghost ? 1.0 : brakeFactor;
     final speed = stats.descentSpeed * ppm * (bumpTimer > 0 || stunTimer > 0 ? 0 : 1) * (dashTimer > 0 ? 5 : 1) * turboMult * brake;
     // Après un rebond, l'hameçon remonte un peu puis repart.
     hookY = max(0, hookY + (speed + bounceVy) * dt);
@@ -768,8 +825,8 @@ class DiveGame extends FlameGame {
       if (!_ghost && ex * ex + ey * ey < 3.2) f.grazed = true;
       final big = _powerOn('gros_hamecon');
       final mouthHit = (f.mouth - Offset(hookX, hookY)).distance < stats.mouthRadius * (big ? 2.4 : 1);
-      if (hookCooldown <= 0 && !_ghost && (mouthHit || ((stats.cards.anyPartHooks || big || f.s.boss) && f.bodyContains(hookX, hookY)))) {
-        // Les boss (espadon, calmar…) ont la bouche au milieu du corps : on les accroche dès qu'on les touche.
+      // Un boss ne s'accroche que par la bouche, quelles que soient les cartes.
+      if (hookCooldown <= 0 && !_ghost && (mouthHit || (!f.s.boss && (stats.cards.anyPartHooks || big) && f.bodyContains(hookX, hookY)))) {
         _hookFish(f);
         return;
       }
@@ -786,10 +843,7 @@ class DiveGame extends FlameGame {
         }
         // Toucher le corps ne ferre pas : l'hameçon rebondit, et on perd un peu d'air.
         f.touched = true;
-        if (lootMult > 1.001) {
-          lootMult = 1 + (lootMult - 1) * (stats.cards.softTouch ? 0.75 : 0.5);
-          comboCount = 0;
-        }
+        _breakCombo();
         bumpTimer = 0.45;
         bumpFlash = 0.35;
         bounceVy = -bounceSpeed;
@@ -813,7 +867,9 @@ class DiveGame extends FlameGame {
   double _spawnGap(double depth) => ppm * (1.4 + 3.6 * (1 - densityAt(depth))) * (0.7 + rng.nextDouble() * 0.6);
 
   Species? _pickSpecies(double depth) {
-    final pool = allSpecies.where((s) => !s.boss && depth >= s.minDepth && depth <= s.maxDepth).toList();
+    // Sous 600 m, les espèces des abysses continuent jusqu'au bout.
+    final d = min(depth, 590.0);
+    final pool = allSpecies.where((s) => !s.boss && d >= s.minDepth && d <= s.maxDepth).toList();
     if (pool.isEmpty) return null;
     // Les appâts favorisent les raretés ou une espèce précise.
     final fx = stats.cards;
@@ -949,7 +1005,8 @@ class DiveGame extends FlameGame {
   /// Le ferrage se fait une seule fois, quand les crochets sont pleins ou que l'air manque.
   void _hookFish(SwimmingFish f) {
     caughtFish.add(f);
-    f.mult = lootMult;
+    // Sous 600 m, chaque tranche de 100 m ajoute +10 % de valeur et d'XP.
+    f.mult = lootMult * (1 + 0.1 * max(0.0, (f.y / ppm - 600) / 100));
     hookCooldown = 0.8;
     if (f.s.boss) {
       // Un boss se combat tout de suite, quels que soient les crochets restants.
@@ -1076,6 +1133,7 @@ class DiveGame extends FlameGame {
           hz.cooldown = 99;
           hz.y = -1e6; // retiré
           booms.add((hookX, hookY, 0.0));
+          _breakCombo();
           timeLeft = max(0.0, timeLeft - 1);
           bounceVy = -bounceSpeed * 3;
           bounceVx = (hookX < w / 2 ? 1 : -1) * 160;
@@ -1087,6 +1145,7 @@ class DiveGame extends FlameGame {
         case Hazard.meduses:
           if (hz.cooldown > 0) break;
           hz.cooldown = 1.2;
+          _breakCombo();
           timeLeft = max(0.0, timeLeft - 1.5);
           bumpFlash = 0.35;
           Feel.play(Sfx.rebond);
@@ -1094,6 +1153,7 @@ class DiveGame extends FlameGame {
         case Hazard.anguilles:
           if (hz.cooldown > 0) break;
           hz.cooldown = 2;
+          _breakCombo();
           stunTimer = 1;
           bumpFlash = 0.5;
           _floaters.add(_Floater('Bzzz !', hookX, hookY - 24, const Color(0xFFFFF176)));
@@ -1227,13 +1287,115 @@ class DiveGame extends FlameGame {
     Feel.play(comboCount % 10 == 0 ? Sfx.esquive : Sfx.combo);
   }
 
-  void _updateCombo(double dt) {
-    if (comboTimer <= 0) return;
-    comboTimer -= dt;
-    if (comboTimer <= 0) {
-      comboCount = 0;
-      lootMult = 1;
+  /// Le combo n'a plus de limite de temps : seul un choc (poisson, danger) le fait retomber.
+  void _updateCombo(double dt) {}
+
+  /// Un choc (corps d'un poisson, oursin, méduse, anguille) fait retomber le combo.
+  void _breakCombo() {
+    if (lootMult <= 1.001) return;
+    lootMult = 1 + (lootMult - 1) * (stats.cards.softTouch ? 0.75 : 0.5);
+    comboCount = 0;
+  }
+
+  /// Tuto du frein : un doigt posé, un 2e doigt qui touche.
+  void _drawBrakeTuto(Canvas canvas, double w, double h) {
+    canvas.drawRect(Offset.zero & Size(w, h), Paint()..color = const Color(0x66000000));
+    final box = Rect.fromLTWH(20, h * 0.22, w - 40, 132);
+    final rr = RRect.fromRectAndRadius(box, const Radius.circular(16));
+    canvas.drawRRect(rr.shift(const Offset(0, 4)), Paint()..color = const Color(0x44000000));
+    canvas.drawRRect(rr, Paint()..color = const Color(0xFFFFFDF7));
+    canvas.drawRRect(rr.deflate(1.5), Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFF20C3B5));
+    _text(canvas, 'Le frein', Offset(box.center.dx, box.top + 12), size: 17, bold: true, center: true, color: const Color(0xFF11998D), shadow: false);
+    _text(canvas, 'Garde un doigt posé pour guider.\nTouche avec un 2e doigt : tu ralentis.\nTouche encore : tu repars à pleine vitesse.',
+        Offset(box.center.dx, box.top + 40), size: 13, center: true, color: const Color(0xFF123C4C), shadow: false);
+    // Deux mains : celle qui guide reste posée, l'autre tapote.
+    TextPainter hand(double size) => TextPainter(
+          text: TextSpan(
+            text: String.fromCharCode(Icons.touch_app_rounded.codePoint),
+            style: TextStyle(fontFamily: 'MaterialIcons', fontSize: size, color: const Color(0xFFFFFFFF),
+                shadows: const [Shadow(color: Color(0xCC000000), blurRadius: 8)]),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+    final y = h * 0.62;
+    hand(54).paint(canvas, Offset(w * 0.3 - 22, y));
+    final tap = (sin(_brakeTutoTime * 6) + 1) / 2;
+    hand(54).paint(canvas, Offset(w * 0.66 - 22, y - 10 + 10 * tap));
+    if (tap > 0.85) {
+      canvas.drawCircle(Offset(w * 0.66, y + 4), 18, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xAAFFFFFF));
     }
+    if (_brakeTutoTime > 4) {
+      final blink = (sin(_brakeTutoTime * 5) + 1) / 2;
+      _text(canvas, 'Ou touche l\'écran pour continuer', Offset(w / 2, box.bottom + 10), size: 14, outline: true, center: true,
+          color: Color.fromRGBO(255, 209, 102, 0.5 + 0.5 * blink));
+    }
+  }
+
+  /// La lumière de la lanterne : cœur chaud, rayons qui tournent lentement, reflets d'eau qui dansent.
+  void _drawLanternLight(Canvas canvas, Offset c, double r, double dark) {
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..blendMode = BlendMode.plus
+        ..shader = Gradient.radial(c, r, [
+          Color.fromRGBO(255, 214, 140, 0.30 * dark),
+          Color.fromRGBO(255, 190, 110, 0.12 * dark),
+          Color.fromRGBO(255, 170, 90, 0.04 * dark),
+          const Color(0x00000000),
+        ], [0, 0.25, 0.6, 1]),
+    );
+    canvas.save();
+    canvas.clipPath(Path()..addOval(Rect.fromCircle(center: c, radius: r)));
+    // Rayons : de longs pinceaux clairs qui partent de l'hameçon.
+    const rays = 7;
+    for (var i = 0; i < rays; i++) {
+      final a0 = clock * 0.12 + i * 2 * pi / rays + 0.3 * sin(clock * 0.3 + i);
+      final width = 0.10 + 0.05 * sin(clock * 0.7 + i * 1.3);
+      final path = Path()
+        ..moveTo(c.dx, c.dy)
+        ..lineTo(c.dx + cos(a0 - width) * r, c.dy + sin(a0 - width) * r)
+        ..lineTo(c.dx + cos(a0 + width) * r, c.dy + sin(a0 + width) * r)
+        ..close();
+      canvas.drawPath(
+          path,
+          Paint()
+            ..blendMode = BlendMode.plus
+            ..shader = Gradient.radial(c, r, [Color.fromRGBO(255, 230, 170, 0.10 * dark), const Color(0x00000000)]));
+    }
+    // Reflets d'eau : des traits ondulés qui se déplacent doucement.
+    final caustic = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..blendMode = BlendMode.plus;
+    for (var i = 0; i < 9; i++) {
+      final ang = i * 2.4 + clock * 0.05;
+      final dist = r * (0.2 + 0.6 * _hash(i * 7 + 3));
+      final p = c + Offset(cos(ang) * dist, sin(ang) * dist);
+      final a = (0.5 + 0.5 * sin(clock * 1.4 + i * 2)) * (1 - dist / r) * 0.22 * dark;
+      caustic.color = Color.fromRGBO(255, 240, 200, a);
+      final path = Path()..moveTo(p.dx - 18, p.dy);
+      for (var k = 1; k <= 6; k++) {
+        path.lineTo(p.dx - 18 + k * 6, p.dy + sin(clock * 2 + k + i) * 3);
+      }
+      canvas.drawPath(path, caustic);
+    }
+    canvas.restore();
+  }
+
+  /// Étoile dorée bordée, qui scintille.
+  void _drawNewStar(Canvas canvas, Offset c) {
+    final r = 7 + 1.2 * sin(clock * 6);
+    final path = Path();
+    for (var i = 0; i < 10; i++) {
+      final a = -pi / 2 + i * pi / 5;
+      final rr = i.isEven ? r : r * 0.45;
+      final p = c + Offset(cos(a) * rr, sin(a) * rr);
+      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+    }
+    path.close();
+    canvas.drawPath(path, Paint()..color = const Color(0xFF0B2B36)..style = PaintingStyle.stroke..strokeWidth = 3..strokeJoin = StrokeJoin.round);
+    canvas.drawPath(path, Paint()..color = const Color(0xFFFFD166));
   }
 
   /// Doigt qui glisse à gauche puis à droite : les seuls gestes du jeu.
@@ -1266,27 +1428,12 @@ class DiveGame extends FlameGame {
     icon.paint(canvas, Offset(cx - icon.width * 0.42, cy - 8));
   }
 
-  /// Multiplicateur à côté de l'hameçon, à la couleur du palier ; il clignote avant de s'éteindre.
+  /// Multiplicateur à côté de l'hameçon, à la couleur du palier (sans limite de temps).
   void _drawCombo(Canvas canvas) {
     if (lootMult <= 1.001 || phase != DivePhase.descending) return;
-    final blink = comboTimer < 1.5 ? (sin(clock * 18) > 0 ? 1.0 : 0.25) : 1.0;
     final pop = comboFlash > 0 ? 1 + comboFlash * 0.8 : 1.0;
-    // Le multiplicateur dans un cercle dont le contour se vide : le temps qui reste au combo.
     final c = Offset(hookX + 34, hookY - camY - 30);
-    const r = 24.0;
-    canvas.drawCircle(c, r, Paint()..color = Color.fromRGBO(11, 43, 54, 0.45 * blink));
-    canvas.drawCircle(c, r, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..color = Color.fromRGBO(255, 255, 255, 0.18 * blink));
-    canvas.drawArc(Rect.fromCircle(center: c, radius: r), -pi / 2, 2 * pi * (comboTimer / comboLife), false,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3.5
-          ..strokeCap = StrokeCap.round
-          ..color = comboColor.withValues(alpha: blink));
-    _text(canvas, '×${_fmtMult(lootMult)}', c - Offset(0, 9 * pop), size: 14 * pop, outline: true, center: true,
-        color: comboColor.withValues(alpha: blink));
+    _text(canvas, '×${_fmtMult(lootMult)}', c - Offset(0, 10 * pop), size: 17 * pop, outline: true, center: true, color: comboColor);
   }
 
   static String _fmtMult(double m) => m.toStringAsFixed(2).replaceAll('.', ',');
@@ -1681,6 +1828,12 @@ class DiveGame extends FlameGame {
       }
       drawFish(canvas, f.s, Offset(f.x, f.y),
           length: f.len, dir: f.dir, wobble: f.wobble, variant: f.variant, mutation: f.mutation);
+      // Petite étoile : variante encore jamais attrapée d'une espèce connue.
+      if (f.variant != Variant.normal &&
+          stats.cards.known.contains(f.s.id) &&
+          !stats.cards.knownVariants.contains('${f.s.id}:${f.variant.name}')) {
+        _drawNewStar(canvas, Offset(f.x + f.len * 0.35, f.y - f.h * 0.6 - 8));
+      }
     }
 
     // Explosions d'oursins : boule de feu qui gonfle, puis anneau de fumée.
@@ -1756,31 +1909,21 @@ class DiveGame extends FlameGame {
       final r = stats.lightRadius;
       canvas.saveLayer(screen, Paint());
       canvas.drawRect(screen, Paint()..color = Color.fromRGBO(2, 10, 30, dark));
+      // Grand cercle de lumière : bien clair jusqu'à mi-chemin, puis un bord doux.
       canvas.drawCircle(
         hookScreen,
-        r * 1.9,
+        r * 1.6,
         Paint()
           ..blendMode = BlendMode.dstOut
           ..shader = Gradient.radial(
             hookScreen,
-            r * 1.9,
-            [const Color(0xFFFFFFFF), const Color(0xEEFFFFFF), const Color(0x55FFFFFF), const Color(0x00FFFFFF)],
-            [0, 0.28, 0.52, 1],
+            r * 1.6,
+            [const Color(0xFFFFFFFF), const Color(0xFFFFFFFF), const Color(0x88FFFFFF), const Color(0x00FFFFFF)],
+            [0, 0.5, 0.75, 1],
           ),
       );
       canvas.restore();
-      // Lueur chaude et douce de la lanterne.
-      canvas.drawCircle(
-        hookScreen,
-        r,
-        Paint()
-          ..blendMode = BlendMode.plus
-          ..shader = Gradient.radial(hookScreen, r, [
-            Color.fromRGBO(255, 200, 120, 0.16 * dark),
-            Color.fromRGBO(255, 170, 90, 0.05 * dark),
-            const Color(0x00000000),
-          ], [0, 0.5, 1]),
-      );
+      _drawLanternLight(canvas, hookScreen, r * 1.6, dark);
       // Plancton lumineux qui flotte dans le noir.
       final cell = 46.0;
       final first = (camY / cell).floor();
@@ -1816,9 +1959,6 @@ class DiveGame extends FlameGame {
           // Dans le noir, un poisson précieux se devine à son contour lumineux.
           final pulse = 0.75 + 0.25 * sin(clock * 3 + f.x);
           drawFishGlow(canvas, f.s, Offset(f.x, f.y), length: f.len, dir: f.dir, color: f.sparkleColor, alpha: dark * pulse);
-          if (dark > 0.4) {
-            drawFish(canvas, f.s, Offset(f.x, f.y), length: f.len, dir: f.dir, wobble: f.wobble, silhouette: true, showMouth: false);
-          }
         }
       }
       // Les méduses et les anguilles luisent un peu : on les voit venir dans le noir.
@@ -2103,6 +2243,7 @@ class DiveGame extends FlameGame {
       }
     }
     if (_swipeTuto && phase == DivePhase.descending) _drawSwipeTuto(canvas);
+    if (_brakeTuto == 1) _drawBrakeTuto(canvas, w, h);
     for (final f in _floaters) {
       final a = (1 - f.age / 1.1).clamp(0.0, 1.0);
       final pop = f.age < 0.15 ? 0.7 + 2 * f.age : 1.0;
