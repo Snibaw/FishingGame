@@ -171,12 +171,7 @@ class _OwnedBoat extends StatelessWidget {
             label: 'Améliorer',
             color: Sea.teal,
             onTap: () => _boatSheet(context, player, b, 'Améliorer', (ctx) => [
-                  Row(children: [
-                    for (final u in BoatUpgrade.values) ...[
-                      Expanded(child: _UpgradeBox(player: player, boat: b, upgrade: u)),
-                      if (u != BoatUpgrade.values.last) const SizedBox(width: 6),
-                    ],
-                  ]),
+                  for (final u in BoatUpgrade.values) _UpgradeBox(player: player, boat: b, upgrade: u),
                 ]),
           ),
         ),
@@ -526,38 +521,76 @@ class _UpgradeBox extends StatelessWidget {
     final lv = boat.level(upgrade);
     final maxed = lv >= BoatUpgrade.maxLevel;
     final can = player.canUpgradeBoat(boat, upgrade);
-    return GestureDetector(
-      onTap: can
-          ? () {
-              Feel.play(Sfx.pieces);
-              player.upgradeBoat(boat, upgrade);
-            }
-          : null,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-        decoration: BoxDecoration(
-          color: can ? const Color(0xFFE6FAF7) : Sea.rowA,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: can ? Sea.teal : Sea.rowABorder, width: 2),
-        ),
-        child: Column(children: [
-          Text('${upgrade.label} $lv', style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13)),
-          const SizedBox(height: 2),
-          if (maxed)
-            const Text('Max', style: TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w900, fontSize: 12))
-          else
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Flexible(
-                child: Text(shortNumber(player.boatUpgradeCost(boat, upgrade)),
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: can ? Sea.ink : Sea.inkFaint, fontWeight: FontWeight.w800, fontSize: 12)),
-              ),
-              const SizedBox(width: 3),
-              const GameIcon('coin', size: 14),
-            ]),
-        ]),
+    final (now, next) = _effect(lv);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Sea.rowA,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: can ? Sea.teal : Sea.rowABorder, width: 2),
       ),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${upgrade.label}, niveau $lv', style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+            const SizedBox(height: 4),
+            // Avant / après, comme pour la canne.
+            Row(children: [
+              Text(now, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 14)),
+              if (!maxed) ...[
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6),
+                  child: Icon(Icons.arrow_forward_rounded, color: Sea.teal, size: 18),
+                ),
+                Text(next, style: const TextStyle(color: Sea.teal, fontWeight: FontWeight.w900, fontSize: 14)),
+              ],
+            ]),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        if (maxed)
+          const Text('Max', style: TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w900, fontSize: 15))
+        else
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Sea.teal, padding: const EdgeInsets.symmetric(horizontal: 12)),
+            onPressed: can
+                ? () {
+                    Feel.play(Sfx.pieces);
+                    player.upgradeBoat(boat, upgrade);
+                  }
+                : null,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(shortNumber(player.boatUpgradeCost(boat, upgrade)), style: const TextStyle(fontWeight: FontWeight.w900)),
+              const SizedBox(width: 4),
+              const GameIcon('coin', size: 16),
+            ]),
+          ),
+      ]),
     );
+  }
+
+  /// Effet au niveau actuel et au suivant (mêmes formules que Player.boatFishPerHour, boatHoldHours et le sonar).
+  (String, String) _effect(int lv) {
+    switch (upgrade) {
+      case BoatUpgrade.filet:
+        final now = player.boatFishPerHour(boat);
+        final next = now * (1 + 0.3 * (lv + 1)) / (1 + 0.3 * lv);
+        return ('${now.round()} poissons/h', '${next.round()} poissons/h');
+      case BoatUpgrade.cale:
+        final now = player.boatHoldHours(boat);
+        final next = now + boat.type.holdHours * 0.25;
+        return ('Cale de ${_hours(now)}', _hours(next));
+      case BoatUpgrade.sonar:
+        final extra = boat.type == BoatType.sousMarin ? 0.5 : 0.0;
+        String f(double x) => 'Rares ×${x.toStringAsFixed(2).replaceAll('.', ',')}';
+        return (f(1 + 0.35 * lv + extra), f(1 + 0.35 * (lv + 1) + extra));
+    }
+  }
+
+  static String _hours(double h) {
+    final m = (h * 60).round();
+    return m % 60 == 0 ? '${m ~/ 60} h' : '${m ~/ 60} h ${(m % 60).toString().padLeft(2, '0')}';
   }
 }
 

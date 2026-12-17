@@ -185,8 +185,7 @@ class _BossFight {
       }
     }
     g.maxDepthPx = max(g.maxDepthPx, g.hookY);
-    // Le combat essouffle : l'air part plus vite.
-    g.timeLeft -= dt * 1.4;
+    // Pendant le combat, l'air est figé (décision de Romain) : seuls les cœurs et la profondeur comptent.
 
     // Points faibles.
     spawnTimer -= dt;
@@ -246,8 +245,6 @@ class _BossFight {
       _lose('Le fil a cassé…');
     } else if (draggedM >= maxDragM) {
       _lose('Il t\'a entraîné trop profond…');
-    } else if (g.timeLeft <= 0) {
-      _lose('Plus d\'air… il s\'échappe');
     }
   }
 
@@ -266,7 +263,6 @@ class _BossFight {
 
   void _updateAim(double dt) {
     aimT += dt;
-    g.timeLeft -= dt * 0.5;
     final sp = shotPos, sv = shotVel;
     if (sp != null && sv != null) {
       final np = sp + sv * dt;
@@ -651,7 +647,7 @@ class _BossFight {
   void _drawTuto(Canvas canvas, double w, double h) {
     final (title, text) = switch (tuto) {
       1 => ('Ses points faibles', 'Le cercle se resserre puis devient doré :\ntouche le point à ce moment-là. Parfait !\nTrop tôt, ça compte un peu moins.'),
-      2 => ('Il t\'entraîne au fond', 'Il tire sans arrêt et plonge d\'un coup.\nTaper loin des points te coûte un cœur.\nPlus de cœurs, d\'air ou trop profond : il fuit.'),
+      2 => ('Il t\'entraîne au fond', 'Il tire sans arrêt et plonge d\'un coup.\nTaper loin des points te coûte un cœur.\nPlus de cœurs ou trop profond : il fuit.'),
       _ => ('Le harpon est chargé !', 'Tes Parfait ont rempli la jauge à gauche.\nDouble tap pour sortir le harpon,\npuis vise le boss : un seul essai !'),
     };
     final box = Rect.fromLTWH(20, h * 0.25, w - 40, 128);

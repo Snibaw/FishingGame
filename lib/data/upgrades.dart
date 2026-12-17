@@ -6,7 +6,7 @@ import 'cards.dart';
 enum Upgrade {
   // Ordre de déblocage voulu par Romain : plomb d'abord, puis du moins au plus intéressant.
   // Plomb et poumons, les plus utiles, coûtent le plus cher et grimpent le plus vite.
-  poumons('Poumons', 'Retiens ton souffle plus longtemps pour plonger plus loin', 150, maxLevel: 25, unlockLevel: 11, growth: 1.42),
+  poumons('Poumons', 'Retiens ton souffle plus longtemps pour plonger plus loin', 150, maxLevel: 25, unlockLevel: 10, growth: 1.42),
   plomb('Plomb', 'L\'hameçon descend plus vite', 70, maxLevel: 25, unlockLevel: 2, growth: 1.42),
 
   /// Retirée (Romain : un gros hameçon accroche tout et empêche de descendre). Gardée pour les sauvegardes.
@@ -20,7 +20,7 @@ enum Upgrade {
   esquive('Esquive', 'Chaque poisson frôlé sans le toucher augmente plus le butin', 600, maxLevel: 5, unlockLevel: 14, growth: 3.2),
 
   /// Ouvre la fosse (sous 600 m). Proposée seulement après la première ascension.
-  coque('Coque renforcée', 'Résiste à la pression : ouvre la fosse, sous 600 m', 25000, maxLevel: 1, unlockLevel: 10);
+  coque('Coque renforcée', 'Résiste à la pression : ouvre la fosse, sous 600 m', 25000, maxLevel: 1, unlockLevel: 11);
 
   const Upgrade(this.label, this.description, this.baseCost,
       {required this.maxLevel, required this.unlockLevel, this.growth = 1.32});
