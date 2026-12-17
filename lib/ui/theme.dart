@@ -407,6 +407,7 @@ class _GainFlightState extends State<_GainFlight> with SingleTickerProviderState
                   e.key == 'xp' ? '+${shortNumber(e.value)} XP' : '+${shortNumber(e.value)}',
                   style: const TextStyle(
                     color: Color(0xFFFFD166),
+                    decoration: TextDecoration.none,
                     fontSize: 18,
                     fontWeight: FontWeight.w900,
                     shadows: [Shadow(color: Color(0xFF0B2B36), blurRadius: 3), Shadow(color: Color(0xFF0B2B36), offset: Offset(0, 2))],

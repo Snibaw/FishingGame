@@ -33,7 +33,8 @@ enum Upgrade {
   /// Niveau du joueur à partir duquel l'amélioration apparaît dans la boutique (une à la fois).
   final int unlockLevel;
 
-  int costAt(int level) => (baseCost * pow(growth, level)).round();
+  /// Le tout premier plomb coûte 1 or : la première amélioration est toujours à portée.
+  int costAt(int level) => this == Upgrade.plomb && level == 0 ? 1 : (baseCost * pow(growth, level)).round();
 
   /// Ancienne formule de prix, pour rembourser l'hameçon retiré.
   int legacyCostAt(int level) => (baseCost * pow(1.55, level)).round();

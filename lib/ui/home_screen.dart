@@ -213,11 +213,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   /// Écran d'ascension, puis la carte améliorée offerte.
   Future<void> _ascension() async {
-    if (player.level < Player.ascensionLevel) {
-      // Pas encore : on montre ce qui attend au niveau 25.
-      await showAscensionTeaser(context, player);
-      return;
-    }
     final done = await showAscensionSheet(context, player);
     if (done && mounted) await showAscensionFx(context, player.ascensions, player.ascensionGoldMult);
     await _pickAscensionCard();
@@ -257,6 +252,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           final started = player.dives > 0;
           final newFeature = Feature.values.where(player.isNew).firstOrNull;
           final daily = Player.dailySpecies(DateTime.now());
+          // Ascension : déverrouillée au niveau 25, puis pour toujours après la première.
+          final ascOpen = player.unlocked(Feature.ascension) || player.ascensions > 0;
           return Stack(
             children: [
               Positioned.fill(
@@ -430,11 +427,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   _FeatureButton(
                                     key: _coachKeys[Feature.ascension],
                                     icon: 'ascension',
-                                    label: player.unlocked(Feature.ascension) ? 'Ascension' : 'Niv. ${Player.ascensionLevel}',
-                                    locked: !player.unlocked(Feature.ascension),
+                                    label: ascOpen ? 'Ascension' : 'Niv. ${Player.ascensionLevel}',
+                                    locked: !ascOpen,
                                     highlight: player.isNew(Feature.ascension),
                                     pulse: _waves,
-                                    onTap: () => player.unlocked(Feature.ascension) ? _open(Feature.ascension, _ascension) : _ascension(),
+                                    // Verrouillé : rien ne s'ouvre (pas de divulgâchage).
+                                    onTap: () => ascOpen ? _open(Feature.ascension, _ascension) : Feel.light(),
                                   ),
                                 ],
                                 if (player.unlocked(Feature.bestiaire) && player.unlocked(Feature.cartes))
@@ -732,7 +730,8 @@ class _TideBanner extends StatelessWidget {
           ring: t.active ? Sea.teal : Sea.border,
           glow: glow,
           badge: t.effect.label,
-          badgeColor: t.active ? Sea.teal : Sea.subtitle,
+          // Même couleur que la bulle du poisson du jour.
+          badgeColor: Sea.coral,
           bottom: t.active ? '$m:${sec.toString().padLeft(2, '0')}' : 'dans ${m + 1} min',
           onTap: () => ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()

@@ -990,7 +990,7 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
     context: context,
     backgroundColor: _sheetColor,
     builder: (ctx) {
-      final gain = player.pearlsForAscension;
+      final gain = max(player.pearlsForAscension, ((150 * player.ascensionGoldMult) / 10).round() * 10);
       final now = player.ascensionGoldMult, next = now + 0.25;
       String x(double m) => '×${m.toStringAsFixed(2).replaceAll('.', ',')}';
       // Lignes courtes, une icône chacune.
@@ -1030,11 +1030,13 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
               line('rod', 'Sans or, avec une canne neuve'),
               const SizedBox(height: 18),
               RopeButton(
-                label: 'Faire l\'ascension',
+                label: player.level < Player.ascensionLevel ? 'Niveau ${Player.ascensionLevel} requis' : 'Faire l\'ascension',
                 width: 260,
                 height: 58,
                 fontSize: 20,
-                onTap: () async {
+                color: player.level < Player.ascensionLevel ? const Color(0xFFB0BEC5) : Sea.coral,
+                shadow: player.level < Player.ascensionLevel ? const Color(0xFF8A9AA3) : Sea.coralShadow,
+                onTap: player.level < Player.ascensionLevel ? null : () async {
                   final ok = await showDialog<bool>(
                     context: ctx,
                     builder: (d) => Dialog(
@@ -1767,41 +1769,4 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false}) asyn
     ),
   );
   return quit == true;
-}
-
-/// Ascension pas encore débloquée : ce qui attend au niveau 25.
-Future<void> showAscensionTeaser(BuildContext context, Player player) {
-  return showWoodSheet(
-    context: context,
-    backgroundColor: _sheetColor,
-    builder: (ctx) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const GameIcon('ascension', size: 70),
-          const Text('Ascension', style: Sea.titleStyle),
-          Text('Se débloque au niveau ${Player.ascensionLevel}',
-              style: const TextStyle(color: Color(0xFF8E5BB5), fontSize: 16, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 12),
-          const Text(
-              'Repars de zéro pour devenir plus fort : des perles pour améliorer tes cartes, une carte améliorée au choix, '
-              'et +25 % sur toutes tes monnaies, pour toujours.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Sea.ink, fontSize: 15)),
-          const SizedBox(height: 14),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: LinearProgressIndicator(
-              value: (player.level / Player.ascensionLevel).clamp(0.0, 1.0),
-              minHeight: 12,
-              color: const Color(0xFF8E5BB5),
-              backgroundColor: Sea.barBack,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text('Niveau ${player.level} / ${Player.ascensionLevel}', style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
-        ]),
-      ),
-    ),
-  );
 }
