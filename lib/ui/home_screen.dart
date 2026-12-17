@@ -320,7 +320,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             SettingsButton(onTap: _settings),
                           ],
                         ),
-                      if (player.unlocked(Feature.poissonDuJour) || player.unlocked(Feature.maree) || player.wanted != null) ...[
+                      if (started || player.unlocked(Feature.poissonDuJour) || player.unlocked(Feature.maree) || player.wanted != null) ...[
                         const SizedBox(height: 10),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -340,16 +340,37 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               ],
                             ),
                             const Spacer(),
-                            // Poisson recherché : médaillon encadré d'or, bulle ×1,5.
-                            if (player.wanted != null)
-                              _Medallion(
-                                ring: Sea.rare,
-                                badge: '×1,5',
-                                badgeColor: Sea.rare,
-                                bottom: 'Recherché',
-                                onTap: () => showSpeciesSheet(context, player, speciesById(player.wanted!)),
-                                child: FishIcon(species: speciesById(player.wanted!), size: 40),
-                              ),
+                            // En haut à droite : Objectif et Historique, puis le poisson recherché dessous.
+                            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                              if (started)
+                                Row(mainAxisSize: MainAxisSize.min, children: [
+                                  if (player.pendingCardPicks <= 0 && _goal() != null) ...[
+                                    _SmallRound(
+                                      icon: Icons.track_changes_rounded,
+                                      badge: player.goalSeen != _goal(),
+                                      tooltip: 'Objectif',
+                                      onTap: _showGoal,
+                                    ),
+                                    const SizedBox(width: 8),
+                                  ],
+                                  _SmallRound(
+                                    icon: Icons.history_rounded,
+                                    tooltip: 'Historique',
+                                    onTap: () => showHistorySheet(context, player),
+                                  ),
+                                ]),
+                              if (started && player.wanted != null) const SizedBox(height: 12),
+                              // Poisson recherché : médaillon encadré d'or, bulle ×1,5.
+                              if (player.wanted != null)
+                                _Medallion(
+                                  ring: Sea.rare,
+                                  badge: '×1,5',
+                                  badgeColor: Sea.rare,
+                                  bottom: 'Recherché',
+                                  onTap: () => showSpeciesSheet(context, player, speciesById(player.wanted!)),
+                                  child: FishIcon(species: speciesById(player.wanted!), size: 40),
+                                ),
+                            ]),
                           ],
                         ),
                       ],
@@ -385,26 +406,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                if (started)
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 10),
-                                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                      if (player.pendingCardPicks <= 0 && _goal() != null) ...[
-                                        _SmallRound(
-                                          icon: Icons.track_changes_rounded,
-                                          badge: player.goalSeen != _goal(),
-                                          tooltip: 'Objectif',
-                                          onTap: _showGoal,
-                                        ),
-                                        const SizedBox(width: 8),
-                                      ],
-                                      _SmallRound(
-                                        icon: Icons.history_rounded,
-                                        tooltip: 'Historique',
-                                        onTap: () => showHistorySheet(context, player),
-                                      ),
-                                    ]),
-                                  ),
                                 if (player.unlocked(Feature.defis)) ...[
                                   _FeatureButton(
                                     key: _coachKeys[Feature.defis],

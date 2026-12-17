@@ -1064,7 +1064,7 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
                               width: box.maxWidth,
                               level: player.cardLevel(c.id),
                               equipped: player.equippedPower == c.id || (Player.usesSlot(c) && player.isEquipped(c.id)),
-                              copies: c.maxLevel > 1 ? (player.copiesOf(c.id), cost?.$1) : null,
+                              copies: c.maxLevel > 1 ? (player.copiesOf(c.id) + 1, cost == null ? null : cost.$1 + 1) : null,
                             ),
                           ),
                           ),
@@ -1129,7 +1129,8 @@ Future<void> _showCardDetail(BuildContext context, Player player, CardDef c) {
             child: Stack(
               children: [
                 Center(
-                  child: Column(
+                  // Les boutons (même grisés) ne ferment pas la carte : seul le fond la ferme.
+                  child: GestureDetector(onTap: () {}, child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       GestureDetector(
@@ -1141,13 +1142,16 @@ Future<void> _showCardDetail(BuildContext context, Player player, CardDef c) {
                             width: w,
                             level: lv,
                             equipped: player.equippedPower == c.id || (Player.usesSlot(c) && player.isEquipped(c.id)),
-                            copies: c.maxLevel > 1 ? (player.copiesOf(c.id), cost?.$1) : null,
+                            copies: c.maxLevel > 1 ? (player.copiesOf(c.id) + 1, cost == null ? null : cost.$1 + 1) : null,
                           ),
                         ),
                       ),
                       const SizedBox(height: 22),
                       if (cost != null)
-                        RopeButton(
+                        // Grisé quand il manque des doublons ou des perles : le toucher ne ferme pas la carte.
+                        GestureDetector(
+                        onTap: () {},
+                        child: RopeButton(
                           label: 'Améliorer',
                           width: 240,
                           height: 58,
@@ -1167,6 +1171,7 @@ Future<void> _showCardDetail(BuildContext context, Player player, CardDef c) {
                                   showCardUpgradeFx(ctx, c, before, player.cardLevel(c.id));
                                 }
                               : null,
+                        ),
                         ),
                       if (Player.usesSlot(c)) ...[
                         const SizedBox(height: 12),
@@ -1208,7 +1213,7 @@ Future<void> _showCardDetail(BuildContext context, Player player, CardDef c) {
                       ],
                     ],
                   ),
-                ),
+                )),
                 Positioned(
                   right: 8,
                   top: 8,

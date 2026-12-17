@@ -184,7 +184,9 @@ class Player extends ChangeNotifier {
   bool brakeTutoSeen = false;
 
   /// Doublons et perles pour passer du niveau N au niveau N+1 (index N-1).
-  static const upgradeCopies = [2, 3, 5, 8];
+  /// Doublons à dépenser pour monter d'un niveau. L'écran compte la carte elle-même :
+  /// une carte neuve s'affiche 1/2, il lui faut 1 doublon pour passer niveau 2.
+  static const upgradeCopies = [1, 2, 4, 7];
 
   /// Perles : de 60 (commune) à 300 (légendaire), puis de plus en plus cher à chaque niveau.
   static int pearlBase(CardRarity r) => switch (r) {

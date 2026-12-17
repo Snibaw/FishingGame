@@ -857,7 +857,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
     final p = widget.player;
     if (!p.cards.contains(c.id)) return null;
     final cost = p.cardUpgradeCost(c.id);
-    return (p.copiesOf(c.id), cost?.$1);
+    return (p.copiesOf(c.id) + 1, cost == null ? null : cost.$1 + 1);
   }
 }
 

@@ -158,9 +158,8 @@ void main() {
     final p = Player();
     p.pickCard(cardById('lest'));
     p.pickCard(cardById('lest'));
-    p.pickCard(cardById('lest'));
     expect(p.cardLevel('lest'), 1);
-    expect(p.copiesOf('lest'), 2);
+    expect(p.copiesOf('lest'), 1);
     expect(p.canUpgradeCard('lest'), isFalse);
     p.pearls = p.cardUpgradeCost('lest')!.$2;
     expect(p.canUpgradeCard('lest'), isTrue);
