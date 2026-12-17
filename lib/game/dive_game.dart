@@ -1375,38 +1375,11 @@ class DiveGame extends FlameGame {
     }
   }
 
-  /// Au départ de la plongée : une planche de bois pendue à une bouée, avec le record gravé dessus.
+  /// Au départ de la plongée : la planche du record, au même endroit que sur l'accueil.
   void _drawRecordSign(Canvas canvas, double w) {
     final record = stats.cards.recordDepth;
-    if (record < 5) return;
-    final y = 7 * ppm;
-    if (y < camY - 120 || y > camY + size.y + 120) return;
-    final x = w * 0.8 + sin(clock * 0.8) * 3;
-    final sway = sin(clock * 1.1) * 0.05;
-    // Corde depuis la surface.
-    canvas.drawLine(Offset(w * 0.8, 0), Offset(x, y - 26), Paint()..color = const Color(0xCCD7C29A)..strokeWidth = 2);
-    canvas.save();
-    canvas.translate(x, y);
-    canvas.rotate(sway);
-    final plank = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 96, height: 52), const Radius.circular(8));
-    canvas.drawRRect(plank.shift(const Offset(0, 4)), Paint()..color = const Color(0x55000000));
-    canvas.drawRRect(
-        plank,
-        Paint()
-          ..shader = Gradient.linear(const Offset(0, -26), const Offset(0, 26), [const Color(0xFFC8925A), const Color(0xFF9A6634)]));
-    // Veines du bois.
-    final grain = Paint()..color = const Color(0x33000000)..strokeWidth = 1.2;
-    for (final gy in [-14.0, 2.0, 16.0]) {
-      canvas.drawLine(Offset(-40, gy), Offset(40, gy + 1.5), grain);
-    }
-    canvas.drawRRect(plank, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.5..color = const Color(0xFF5C3A1B));
-    // Deux clous.
-    for (final nx in [-38.0, 38.0]) {
-      canvas.drawCircle(Offset(nx, -18), 2.6, Paint()..color = const Color(0xFF5C3A1B));
-    }
-    canvas.restore();
-    _text(canvas, 'RECORD', Offset(x, y - 20), size: 11, bold: true, center: true, color: const Color(0xFFFFF1D6), shadow: false);
-    _text(canvas, '${record.round()} m', Offset(x, y - 6), size: 20, bold: true, center: true, color: const Color(0xFF3B2410), shadow: false);
+    if (record < 5 || 7 * ppm > camY + size.y + 120) return;
+    drawRecordSign(canvas, w, 0, record, clock);
   }
 
   /// La lumière de la lanterne : un grand cercle chaud et doux autour de l'hameçon.
@@ -2658,4 +2631,41 @@ class _Floater {
   final Color color;
   final bool big;
   double age = 0;
+}
+
+
+/// La planche du record : pendue par une corde à la surface ([surfaceY]), à 7 m dessous, à 80 % de la largeur.
+/// Dessinée pareil sur l'accueil et en plongée, pour qu'il n'y ait pas de faux raccord.
+void drawRecordSign(Canvas canvas, double w, double surfaceY, double record, double clock) {
+  final y = surfaceY + 7 * ppm;
+  final x = w * 0.8 + sin(clock * 0.8) * 3;
+  final sway = sin(clock * 1.1) * 0.05;
+  canvas.drawLine(Offset(w * 0.8, surfaceY), Offset(x, y - 26), Paint()..color = const Color(0xCCD7C29A)..strokeWidth = 2);
+  canvas.save();
+  canvas.translate(x, y);
+  canvas.rotate(sway);
+  final plank = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 96, height: 52), const Radius.circular(8));
+  canvas.drawRRect(plank.shift(const Offset(0, 4)), Paint()..color = const Color(0x55000000));
+  canvas.drawRRect(
+      plank,
+      Paint()..shader = Gradient.linear(const Offset(0, -26), const Offset(0, 26), [const Color(0xFFC8925A), const Color(0xFF9A6634)]));
+  final grain = Paint()..color = const Color(0x33000000)..strokeWidth = 1.2;
+  for (final gy in [-14.0, 2.0, 16.0]) {
+    canvas.drawLine(Offset(-40, gy), Offset(40, gy + 1.5), grain);
+  }
+  canvas.drawRRect(plank, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.5..color = const Color(0xFF5C3A1B));
+  for (final nx in [-38.0, 38.0]) {
+    canvas.drawCircle(Offset(nx, -18), 2.6, Paint()..color = const Color(0xFF5C3A1B));
+  }
+  void label(String text, double dy, double size, Color color) {
+    final tp = TextPainter(
+      text: TextSpan(text: text, style: TextStyle(fontSize: size, fontWeight: FontWeight.w900, color: color)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, Offset(-tp.width / 2, dy));
+  }
+
+  label('RECORD', -20, 11, const Color(0xFFFFF1D6));
+  label('${record.round()} m', -6, 20, const Color(0xFF3B2410));
+  canvas.restore();
 }

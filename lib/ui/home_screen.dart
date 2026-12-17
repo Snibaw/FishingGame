@@ -297,7 +297,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   // Horloge continue : avec la valeur de l'animation (qui reboucle), les poissons sautaient.
                   builder: (_, _) => CustomPaint(
                       painter: _SeaPainter(_clock.elapsedMilliseconds / 1000 * 2 * pi / 6,
-                          hour: DateTime.now().hour + DateTime.now().minute / 60, fleet: player.fleet.length)),
+                          hour: DateTime.now().hour + DateTime.now().minute / 60,
+                          fleet: player.fleet.length,
+                          record: player.bestDepth)),
                 ),
                 ),
               ),
@@ -1139,7 +1141,10 @@ class _RoundAction extends StatelessWidget {
 /// Décor de la surface (style réaliste) : ciel, montagnes, barque, et la mer vue en coupe
 /// avec ses rayons de lumière, quelques poissons et le fond.
 class _SeaPainter extends CustomPainter {
-  _SeaPainter(this.t, {this.hour = 12, this.fleet = 0});
+  _SeaPainter(this.t, {this.hour = 12, this.fleet = 0, this.record = 0});
+
+  /// Record de profondeur : la même planche qu'au départ de la plongée.
+  final double record;
 
   final double t;
 
@@ -1203,6 +1208,8 @@ class _SeaPainter extends CustomPainter {
     }
 
     drawSeabed(canvas, Rect.fromLTWH(0, h - 220, w, 220), t);
+    // Même horloge qu'en plongée (secondes) : la planche y reprend exactement sa place.
+    if (record >= 5) drawRecordSign(canvas, w, horizon, record, t / (2 * pi / 6));
 
     // Ligne de flottaison et petites vagues.
     final wave = Path()..moveTo(0, horizon);
