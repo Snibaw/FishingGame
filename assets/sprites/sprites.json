@@ -1,12 +1,12 @@
 {
  "boat": {
   "w": 900,
-  "h": 773,
+  "h": 577,
   "rodTip": [
-   877,
-   132
+   897,
+   57
   ],
-  "waterline": 659
+  "waterline": 525
  },
  "fish": {
   "sardine": {
