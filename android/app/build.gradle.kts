@@ -16,7 +16,8 @@ val hasReleaseKey = keyProperties.getProperty("storeFile") != null
 
 android {
     namespace = "com.snibaw.fishingevolved"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications (androidx.core 1.19) demande au moins l'API 37 pour compiler.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
