@@ -187,6 +187,9 @@ class Player extends ChangeNotifier {
   /// Le frein à deux doigts a déjà été expliqué.
   bool brakeTutoSeen = false;
 
+  /// Le requin de 600 m a déjà avalé l'hameçon : la coque renforcée se montre (cadenassée).
+  bool hullHintSeen = false;
+
   /// L'étoile des variantes nouvelles a déjà été expliquée.
   bool starTutoSeen = false;
 
@@ -365,10 +368,13 @@ class Player extends ChangeNotifier {
   final Set<String> seenUpgrades = {};
 
   List<Upgrade> get newUpgrades =>
-      Upgrade.values.where((u) => upgradeVisible(u) && level >= u.unlockLevel && !seenUpgrades.contains(u.name)).toList();
+      Upgrade.values.where((u) => upgradeVisible(u) && upgradeOpen(u) && level >= u.unlockLevel && !seenUpgrades.contains(u.name)).toList();
 
   /// La coque renforcée n'apparaît qu'après la première ascension.
-  bool upgradeVisible(Upgrade u) => u != Upgrade.coque || ascensions > 0;
+  bool upgradeVisible(Upgrade u) => u != Upgrade.coque || ascensions > 0 || hullHintSeen;
+
+  /// Achetable un jour : la coque demande en plus une ascension.
+  bool upgradeOpen(Upgrade u) => u != Upgrade.coque || ascensions > 0;
 
   void markUpgradesSeen() {
     final added = newUpgrades.map((u) => u.name).toList();
@@ -566,6 +572,7 @@ class Player extends ChangeNotifier {
 
   bool canBuy(Upgrade u) =>
       upgradeVisible(u) &&
+      upgradeOpen(u) &&
       (level >= u.unlockLevel || levelOf(u) > 0) && levelOf(u) < u.maxLevel && gold >= u.costAt(levelOf(u));
 
   void buy(Upgrade u) {
@@ -1494,6 +1501,7 @@ class Player extends ChangeNotifier {
         'bossTuto': bossTutoSeen,
         'harpoonTuto': harpoonTutoSeen,
         'brakeTuto': brakeTutoSeen,
+        'hullHint': hullHintSeen,
         'starTuto': starTutoSeen,
         'leviathan': _leviathanDay,
         'fleet': {for (final b in fleet.values) b.type.name: b.toJson()},
@@ -1590,6 +1598,7 @@ class Player extends ChangeNotifier {
     bossTutoSeen = j['bossTuto'] as bool? ?? false;
     harpoonTutoSeen = j['harpoonTuto'] as bool? ?? false;
     brakeTutoSeen = j['brakeTuto'] as bool? ?? false;
+    hullHintSeen = j['hullHint'] as bool? ?? false;
     starTutoSeen = j['starTuto'] as bool? ?? false;
     // « Hameçon total » est devenu un pouvoir : ceux qui l'avaient reçoivent « Gros hameçon ».
     if (cards.remove('hamecon_total')) {

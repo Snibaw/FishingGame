@@ -116,12 +116,13 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
             ]),
             const SizedBox(height: 12),
             for (final u in [...Upgrade.values]..sort((a, b) => a.unlockLevel - b.unlockLevel))
-              if (player.upgradeVisible(u) && (player.level >= u.unlockLevel || player.levelOf(u) > 0)) _UpgradeTile(player: player, upgrade: u),
-            if (Upgrade.values.any((u) => player.upgradeVisible(u) && u.maxLevel > 0 && player.level < u.unlockLevel && player.levelOf(u) == 0))
+              if (player.upgradeVisible(u) && (player.level >= u.unlockLevel || player.levelOf(u) > 0 || u == Upgrade.coque))
+                _UpgradeTile(player: player, upgrade: u),
+            if (Upgrade.values.any((u) => u != Upgrade.coque && player.upgradeVisible(u) && u.maxLevel > 0 && player.level < u.unlockLevel && player.levelOf(u) == 0))
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: Text(
-                  'Nouvelle amélioration au niveau ${Upgrade.values.where((u) => player.upgradeVisible(u) && u.maxLevel > 0 && player.level < u.unlockLevel).map((u) => u.unlockLevel).reduce(min)}',
+                  'Nouvelle amélioration au niveau ${Upgrade.values.where((u) => u != Upgrade.coque && player.upgradeVisible(u) && u.maxLevel > 0 && player.level < u.unlockLevel).map((u) => u.unlockLevel).reduce(min)}',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Sea.inkSoft),
                 ),
@@ -143,6 +144,13 @@ class _UpgradeTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final lvl = player.levelOf(upgrade);
     final maxed = lvl >= upgrade.maxLevel;
+    final lock = lvl > 0
+        ? null
+        : !player.upgradeOpen(upgrade)
+            ? 'Ascension 1'
+            : player.level < upgrade.unlockLevel
+                ? 'Niveau ${upgrade.unlockLevel}'
+                : null;
     final cost = upgrade.costAt(lvl);
     final isNew = !player.seenUpgrades.contains(upgrade.name);
     return Stack(clipBehavior: Clip.none, children: [
@@ -175,6 +183,13 @@ class _UpgradeTile extends StatelessWidget {
               style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
               child: maxed
                   ? const Text('Max')
+                  : lock != null
+                      // Cadenas : ce qui manque pour l'acheter.
+                      ? Row(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.lock_rounded, size: 16),
+                          const SizedBox(width: 4),
+                          Text(lock),
+                        ])
                   : Row(mainAxisSize: MainAxisSize.min, children: [
                       Text(_short(cost)),
                       const SizedBox(width: 4),

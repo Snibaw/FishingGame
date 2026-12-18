@@ -183,6 +183,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (outcome.harpoonTaught) player.harpoonTutoSeen = true;
     if (outcome.brakeTaught) player.brakeTutoSeen = true;
     if (outcome.starTaught) player.starTutoSeen = true;
+    if (outcome.sharkAte) {
+      player.hullHintSeen = true;
+      player.save();
+    }
     final daily = Player.dailySpecies(DateTime.now());
     final stats = diveStats;
     final before = player.level;
@@ -243,6 +247,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
     if (records.isNotEmpty && mounted) await showNewRecords(context, records);
     if (player.level > before && mounted) await showLevelUp(context, player, before, player.level);
+    if (outcome.sharkAte && mounted) await _hullPopup();
     // Une carte débloquée s'ouvre tout de suite : le choix est obligatoire.
     await _pickPendingCards();
     await _dailyGift();
@@ -637,6 +642,25 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   /// Réglages : son et vibrations.
+  /// Le requin de 600 m a gobé l'hameçon : il faut faire évoluer la canne pour aller plus bas.
+  Future<void> _hullPopup() => showDialog<void>(
+        context: context,
+        builder: (d) => Dialog(
+          backgroundColor: Colors.transparent,
+          child: WoodPanel(
+            padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Text('Trop profond !',
+                  textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w900, fontSize: 22)),
+              const SizedBox(height: 10),
+              const _GoalPill(text: 'Fais évoluer ta canne à pêche pour descendre plus bas'),
+              const SizedBox(height: 16),
+              RopeButton(label: 'Compris', width: 200, height: 52, fontSize: 18, onTap: () => Navigator.pop(d)),
+            ]),
+          ),
+        ),
+      );
+
   /// L'objectif en bulle : le texte, et la carte des régions pour s'y retrouver.
   Future<void> _showGoal() async {
     final goal = _goal();

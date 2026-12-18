@@ -276,13 +276,13 @@ class PlayGames extends ChangeNotifier {
   Future<List<gs.LeaderboardScoreData>?> top(String board, {required bool friends, bool images = true}) async {
     if (!signedIn) return null;
     try {
-      return await gs.Leaderboards.loadLeaderboardScores(
-        androidLeaderboardID: boards[board]!,
-        scope: friends ? gs.PlayerScope.friendsOnly : gs.PlayerScope.global,
-        timeScope: gs.TimeScope.allTime,
-        maxResults: 25,
-        ignoreImages: !images,
-      );
+      return await _serial(() => gs.Leaderboards.loadLeaderboardScores(
+            androidLeaderboardID: boards[board]!,
+            scope: friends ? gs.PlayerScope.friendsOnly : gs.PlayerScope.global,
+            timeScope: gs.TimeScope.allTime,
+            maxResults: 25,
+            ignoreImages: !images,
+          ));
     } catch (_) {
       return null;
     }
@@ -424,10 +424,29 @@ class PlayGames extends ChangeNotifier {
     }
   }
 
-  /// Tous les classements, Monde et Amis, en même temps.
-  Future<void> loadAllBoards() => Future.wait([
-        for (final b in boards.keys) ...[loadBoard(b, world: true), loadBoard(b, world: false)],
-      ]);
+  /// Tous les classements, Monde puis Amis, à la suite (Google Play Jeux ne répond qu'à une demande à la fois).
+  Future<void> loadAllBoards() async {
+    for (final world in [true, false]) {
+      for (final b in boards.keys) {
+        await loadBoard(b, world: world);
+      }
+    }
+  }
+
+  /// File d'attente : une seule demande à Google Play Jeux à la fois, et jamais plus de 10 s d'attente.
+  /// (Plusieurs demandes en même temps : le module n'en termine qu'une, les autres attendaient pour toujours.)
+  Future<void> _queue = Future.value();
+  Future<T?> _serial<T>(Future<T?> Function() call) {
+    final c = Completer<T?>();
+    _queue = _queue.then((_) async {
+      try {
+        c.complete(await call().timeout(const Duration(seconds: 10)));
+      } catch (_) {
+        c.complete(null);
+      }
+    });
+    return c.future;
+  }
 
   /// Après la connexion : tous les classements « Monde » sont préchargés en arrière-plan.
   Future<void> prefetchBoards() async {
@@ -451,11 +470,11 @@ class PlayGames extends ChangeNotifier {
   Future<gs.LeaderboardScoreData?> mine(String board, {required bool friends}) async {
     if (!signedIn) return null;
     try {
-      return await gs.Leaderboards.getPlayerScoreObject(
-        androidLeaderboardID: boards[board]!,
-        scope: friends ? gs.PlayerScope.friendsOnly : gs.PlayerScope.global,
-        timeScope: gs.TimeScope.allTime,
-      );
+      return await _serial(() => gs.Leaderboards.getPlayerScoreObject(
+            androidLeaderboardID: boards[board]!,
+            scope: friends ? gs.PlayerScope.friendsOnly : gs.PlayerScope.global,
+            timeScope: gs.TimeScope.allTime,
+          ));
     } catch (_) {
       return null;
     }

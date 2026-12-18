@@ -143,7 +143,11 @@ class DiveOutcome {
       this.harpoonTaught = false,
       this.brakeTaught = false,
       this.starTaught = false,
+      this.sharkAte = false,
       this.chestBonus = 1});
+
+  /// Le requin géant a gobé l'hameçon à 600 m (pas de coque renforcée).
+  final bool sharkAte;
 
   /// Coup de filet : bonus d'or sur les coffres de la plongée.
   final double chestBonus;
@@ -840,6 +844,7 @@ class DiveGame extends FlameGame {
             harpoonTaught: harpoonTutoSeen,
             brakeTaught: brakeTutoSeen,
             starTaught: starTutoSeen,
+            sharkAte: _hookEaten,
           ));
         }
     }
@@ -2638,43 +2643,15 @@ class DiveGame extends FlameGame {
     // L'ombre monte puis se dissipe une fois le requin passé.
     final dark = (t < 1.2 ? (t / 0.5).clamp(0.0, 1.0) : max(0.0, 1 - (t - 1.2) / 0.8)) * 0.55;
     canvas.drawRect(Offset.zero & Size(w, h), Paint()..color = Color.fromRGBO(0, 0, 0, dark));
-    // La gueule fonce de gauche à droite à vitesse constante, gobe l'hameçon au passage (0,95 s) et file sans ralentir.
-    final r = w * 0.75;
-    final cx = hookX - r * 0.4 + w * 3.4 * (t - 0.95);
-    final cy = hookY - camY;
-    if (cx - r * 2 > w) return;
-    final open = t < 0.95 ? 1.0 : max(0.0, 1 - (t - 0.95) * 9);
-    canvas.save();
-    canvas.translate(cx, cy);
-    final body = Paint()..color = const Color(0xFF1A242E);
-    // Le museau et le corps : on ne voit qu'une masse énorme.
-    canvas.drawOval(Rect.fromCenter(center: Offset(-r * 0.7, 0), width: r * 2.6, height: r * 1.5), body);
-    // La gueule ouverte : un grand quartier sombre bordé de dents.
-    final ang = 0.55 * open + 0.04;
-    final mouth = Path()
-      ..moveTo(r * 0.05, 0)
-      ..lineTo(r * 0.62, -r * ang)
-      ..quadraticBezierTo(r * 0.7, 0, r * 0.62, r * ang)
-      ..close();
-    canvas.drawPath(mouth, Paint()..color = const Color(0xFF3A0B12));
-    final tooth = Paint()..color = const Color(0xFFF2EEE4);
-    for (var i = 1; i <= 7; i++) {
-      final k = i / 8;
-      for (final sgn in [-1.0, 1.0]) {
-        final bx = r * (0.05 + 0.57 * k), by = sgn * r * ang * k;
-        canvas.drawPath(
-            Path()
-              ..moveTo(bx - 7, by)
-              ..lineTo(bx + 7, by)
-              ..lineTo(bx, by - sgn * 16)
-              ..close(),
-            tooth);
-      }
-    }
-    // Un œil, petit et froid.
-    canvas.drawCircle(Offset(-r * 0.05, -r * 0.42), 7, Paint()..color = const Color(0xFFE8F0F2));
-    canvas.drawCircle(Offset(-r * 0.05, -r * 0.42), 3.5, Paint()..color = const Color(0xFF000000));
-    canvas.restore();
+    // Le requin bouledogue, en géant : il fonce de gauche à droite à vitesse constante,
+    // gobe l'hameçon au passage (0,95 s) et file sans ralentir.
+    final shark = speciesById('boss_requin');
+    final len = w * 2.4;
+    final m = fishMouthOffset(shark, len);
+    final mouth = Offset(hookX + w * 3.4 * (t - 0.95), hookY - camY);
+    final c = mouth - m;
+    if (c.dx - len / 2 > w || c.dx + len / 2 < 0) return;
+    drawFish(canvas, shark, c, length: len, wobble: t * 5, showMouth: false);
   }
 
   void _drawReel(Canvas canvas, double w, double h) {

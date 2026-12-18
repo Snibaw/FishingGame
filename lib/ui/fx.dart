@@ -440,7 +440,7 @@ Future<void> showLevelUp(BuildContext context, Player player, int before, int af
     for (final f in Feature.values)
       if (f.level > before && f.level <= after && player.ascensions == 0) '${f.title} ${f.title.startsWith('Les ') ? 'sont disponibles' : 'est disponible'} !',
     for (final u in Upgrade.values)
-      if (u.unlockLevel > before && u.unlockLevel <= after && u.unlockLevel > Feature.canne.level && player.upgradeVisible(u))
+      if (u.unlockLevel > before && u.unlockLevel <= after && u.unlockLevel > Feature.canne.level && player.upgradeVisible(u) && player.upgradeOpen(u))
         'Nouvelle amélioration : ${u.label}',
     for (final m in cardMilestones)
       if (m > before && m <= after && (m != cardMilestones.first || player.ascensions > 0)) 'Une nouvelle carte à choisir',
