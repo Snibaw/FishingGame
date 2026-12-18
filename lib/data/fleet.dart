@@ -1,6 +1,6 @@
 import 'zones.dart';
 
-/// La flotte du papy (mode idle) : des bateaux qui pêchent seuls, même appli fermée.
+/// La flotte (mode idle) : des bateaux qui pêchent seuls, même appli fermée.
 /// On équilibre ici.
 enum BoatType {
   barque('La barque', 'Une petite barque à rames pour le lagon et le récif.', 2000, 2, Zone.recif, level: 15),

@@ -11,7 +11,7 @@ import '../state/player.dart';
 import 'sheets.dart' show FishIcon;
 import 'theme.dart';
 
-/// Le port : la flotte du papy (mode idle).
+/// Le port : la flotte (mode idle).
 Future<void> showPortSheet(BuildContext context, Player player) {
   return showWoodSheet(
     context: context,
@@ -249,7 +249,11 @@ Future<void> _boatSheet(BuildContext context, Player player, Boat boat, String t
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(14),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('$title : ${boat.type.label.toLowerCase()}', style: Sea.titleStyle),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text('$title : ${boat.type.label.toLowerCase()}', style: Sea.titleStyle),
+            ),
             const SizedBox(height: 12),
             ...body(ctx),
           ]),
@@ -516,55 +520,107 @@ class _UpgradeBox extends StatelessWidget {
   final Boat boat;
   final BoatUpgrade upgrade;
 
+  IconData get _icon => switch (upgrade) {
+        BoatUpgrade.filet => Icons.set_meal_rounded,
+        BoatUpgrade.cale => Icons.inventory_2_rounded,
+        BoatUpgrade.sonar => Icons.radar_rounded,
+      };
+
   @override
   Widget build(BuildContext context) {
     final lv = boat.level(upgrade);
     final maxed = lv >= BoatUpgrade.maxLevel;
     final can = player.canUpgradeBoat(boat, upgrade);
     final (now, next) = _effect(lv);
+    const valueStyle = TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 16);
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
       decoration: BoxDecoration(
-        color: Sea.rowA,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: can ? Sea.teal : Sea.rowABorder, width: 2),
+        color: Sea.cream,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: can ? Sea.teal : Sea.border, width: 2.5),
       ),
-      child: Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${upgrade.label}, niveau $lv', style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
-            const SizedBox(height: 4),
-            // Avant / après, comme pour la canne.
-            Row(children: [
-              Text(now, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 14)),
-              if (!maxed) ...[
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 6),
-                  child: Icon(Icons.arrow_forward_rounded, color: Sea.teal, size: 18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // Titre : icône, nom, niveau.
+        Row(children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(color: Sea.teal, borderRadius: BorderRadius.circular(14)),
+            child: Icon(_icon, color: Colors.white, size: 28),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(upgrade.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 19)),
+              Text(upgrade.description, style: const TextStyle(color: Sea.inkSoft, fontSize: 14)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Text('Niv. $lv/${BoatUpgrade.maxLevel}',
+              style: const TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w900, fontSize: 15)),
+        ]),
+        const SizedBox(height: 10),
+        // Niveaux : une case par niveau.
+        Row(children: [
+          for (var i = 0; i < BoatUpgrade.maxLevel; i++)
+            Expanded(
+              child: Container(
+                height: 8,
+                margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                decoration: BoxDecoration(
+                  color: i < lv ? Sea.teal : Sea.barBack,
+                  borderRadius: BorderRadius.circular(4),
                 ),
-                Text(next, style: const TextStyle(color: Sea.teal, fontWeight: FontWeight.w900, fontSize: 14)),
-              ],
-            ]),
-          ]),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 12),
+        // Avant / après, comme pour la canne.
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(color: Sea.rowA, borderRadius: BorderRadius.circular(12)),
+          child: maxed
+              ? Text(now, textAlign: TextAlign.center, style: valueStyle.copyWith(color: Sea.teal))
+              : Row(children: [
+                  Expanded(child: Text(now, textAlign: TextAlign.center, style: valueStyle)),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6),
+                    child: Icon(Icons.arrow_forward_rounded, color: Sea.teal, size: 24),
+                  ),
+                  Expanded(
+                    child: Text(next,
+                        textAlign: TextAlign.center, style: valueStyle.copyWith(color: Sea.teal, fontWeight: FontWeight.w900)),
+                  ),
+                ]),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(height: 12),
         if (maxed)
-          const Text('Max', style: TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w900, fontSize: 15))
+          const Center(child: Text('Niveau maximum', style: TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w900, fontSize: 16)))
         else
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Sea.teal, padding: const EdgeInsets.symmetric(horizontal: 12)),
-            onPressed: can
-                ? () {
-                    Feel.play(Sfx.pieces);
-                    player.upgradeBoat(boat, upgrade);
-                  }
-                : null,
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(shortNumber(player.boatUpgradeCost(boat, upgrade)), style: const TextStyle(fontWeight: FontWeight.w900)),
-              const SizedBox(width: 4),
-              const GameIcon('coin', size: 16),
-            ]),
+          SizedBox(
+            height: 50,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Sea.teal,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              onPressed: can
+                  ? () {
+                      Feel.play(Sfx.pieces);
+                      Feel.medium();
+                      player.upgradeBoat(boat, upgrade);
+                    }
+                  : null,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Text('Améliorer', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+                const SizedBox(width: 12),
+                Text(shortNumber(player.boatUpgradeCost(boat, upgrade)), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+                const SizedBox(width: 4),
+                const GameIcon('coin', size: 20),
+              ]),
+            ),
           ),
       ]),
     );
@@ -580,7 +636,7 @@ class _UpgradeBox extends StatelessWidget {
       case BoatUpgrade.cale:
         final now = player.boatHoldHours(boat);
         final next = now + boat.type.holdHours * 0.25;
-        return ('Cale de ${_hours(now)}', _hours(next));
+        return (_hours(now), _hours(next));
       case BoatUpgrade.sonar:
         final extra = boat.type == BoatType.sousMarin ? 0.5 : 0.0;
         String f(double x) => 'Rares ×${x.toStringAsFixed(2).replaceAll('.', ',')}';
@@ -701,13 +757,10 @@ Future<void> showAwayRecap(BuildContext context, Player player) {
               const SizedBox(height: 16),
               Center(
                 child: RopeButton(
-                  label: done ? 'Merci, papy !' : 'Vider les cales',
+                  label: 'Vider les cales',
                   width: 230,
                   onTap: () {
-                    if (done) {
-                      Navigator.of(ctx).pop();
-                      return;
-                    }
+                    if (done) return;
                     final haul = player.collectFleet();
                     Feel.play(Sfx.pieces);
                     Feel.medium();
@@ -715,6 +768,9 @@ Future<void> showAwayRecap(BuildContext context, Player player) {
                     set(() {
                       done = true;
                       got = haul;
+                    });
+                    Future.delayed(const Duration(milliseconds: 900), () {
+                      if (ctx.mounted && Navigator.of(ctx).canPop()) Navigator.of(ctx).pop();
                     });
                   },
                 ),

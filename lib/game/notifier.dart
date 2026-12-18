@@ -76,7 +76,7 @@ class Notifier {
       await _plugin.zonedSchedule(
         id: _id,
         scheduledDate: tz.TZDateTime.from(when, tz.UTC),
-        title: 'La flotte du papy',
+        title: 'Ta flotte',
         body: text,
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails('flotte', 'Flotte du port',

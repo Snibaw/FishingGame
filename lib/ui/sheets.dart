@@ -343,17 +343,18 @@ Future<void> showStreakSheet(BuildContext context, Player player, int day) {
               const SizedBox(height: 16),
               Center(
                 child: RopeButton(
-                  label: claimed ? 'Merci !' : 'Récupérer',
+                  label: 'Récupérer',
                   width: 200,
                   onTap: () {
-                    if (claimed) {
-                      Navigator.of(ctx).pop();
-                      return;
-                    }
+                    if (claimed) return;
                     Feel.play(Sfx.pieces);
                     Feel.medium();
                     player.claimStreak(day);
                     set(() => claimed = true);
+                    // Le temps de voir la case cochée, puis on ferme.
+                    Future.delayed(const Duration(milliseconds: 700), () {
+                      if (ctx.mounted && Navigator.of(ctx).canPop()) Navigator.of(ctx).pop();
+                    });
                   },
                 ),
               ),
@@ -1238,6 +1239,7 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
   final done = await showWoodSheet<bool>(
     context: context,
     backgroundColor: _sheetColor,
+    isScrollControlled: true,
     builder: (ctx) {
       final gain = max(player.pearlsForAscension, ((150 * player.ascensionGoldMult) / 10).round() * 10);
       final now = player.ascensionGoldMult, next = now + 0.25;
@@ -1259,7 +1261,7 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
             ),
           );
       return SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1285,6 +1287,7 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
                 fontSize: 20,
                 color: player.level < Player.ascensionLevel ? const Color(0xFFB0BEC5) : Sea.coral,
                 shadow: player.level < Player.ascensionLevel ? const Color(0xFF8A9AA3) : Sea.coralShadow,
+                trailing: player.level < Player.ascensionLevel ? const Icon(Icons.lock_rounded, color: Colors.white, size: 24) : null,
                 onTap: player.level < Player.ascensionLevel ? null : () async {
                   final ok = await showDialog<bool>(
                     context: ctx,
@@ -1499,7 +1502,7 @@ class _AchievementsList extends StatelessWidget {
   }
 }
 
-/// Le carnet du papy : la page en cours en grand, les pages lues au-dessus, la suite cachée.
+/// Le carnet de bord : la page en cours en grand, les pages lues au-dessus, la suite cachée.
 class _Carnet extends StatelessWidget {
   const _Carnet({required this.player});
   final Player player;
@@ -1508,12 +1511,12 @@ class _Carnet extends StatelessWidget {
   Widget build(BuildContext context) {
     final page = player.carnetPage;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('Le carnet du papy : ${player.carnetStep}/${carnet.length} pages',
+      Text('Carnet de bord : ${player.carnetStep}/${carnet.length} pages',
           style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
       const SizedBox(height: 10),
       if (page == null)
         Parchment(
-          child: const Text('Tu as lu tout le carnet. Le papy n\'a plus rien à t\'apprendre... pour l\'instant.',
+          child: const Text('Tu as rempli tout le carnet. La suite... plus tard.',
               textAlign: TextAlign.center, style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w700, fontSize: 15)),
         )
       else
@@ -1526,7 +1529,7 @@ class _Carnet extends StatelessWidget {
             const SizedBox(height: 12),
             _AchievementTile(
               player: player,
-              a: Achievement('carnet', page.task, 'Mission du papy', page.metric, page.goal, scales: page.scales, pearls: page.pearls),
+              a: Achievement('carnet', page.task, 'Mission du carnet', page.metric, page.goal, scales: page.scales, pearls: page.pearls),
               onClaim: () => player.claimCarnet(),
             ),
           ]),

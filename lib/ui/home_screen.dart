@@ -505,8 +505,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     badge: player.level >= Player.ascensionLevel,
                                     highlight: player.isNew(Feature.ascension),
                                     pulse: _waves,
-                                    // Verrouillé : rien ne s'ouvre (pas de divulgâchage).
-                                    onTap: () => ascOpen ? _open(Feature.ascension, _ascension) : Feel.light(),
+                                    // Verrouillé : on voit les explications, le bouton reste fermé jusqu'au niveau 25.
+                                    onTap: () => ascOpen ? _open(Feature.ascension, _ascension) : _ascension(),
                                   ),
                                 ],
                                 if (player.unlocked(Feature.bestiaire) && player.unlocked(Feature.cartes))

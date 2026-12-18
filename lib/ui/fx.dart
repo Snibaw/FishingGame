@@ -620,6 +620,27 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
 
   int get _front => choices.isEmpty ? 0 : _pos.round() % choices.length;
 
+  /// Relance seulement la carte de face : les autres restent.
+  void _rerollFront() {
+    if (choices.isEmpty) return;
+    final i = _front;
+    final taken = {for (final c in choices) c.id};
+    for (var t = 0; t < 30; t++) {
+      final c = widget.player.drawCardChoice(widget.rng).where((c) => !taken.contains(c.id)).firstOrNull;
+      if (c != null) {
+        Feel.medium();
+        Feel.play(c.rarity.index >= CardRarity.rare.index ? Sfx.carteRare : Sfx.carte);
+        setState(() {
+          rerolled = true;
+          choices = [...choices]..[i] = c;
+        });
+        return;
+      }
+    }
+    // Plus rien d'autre à proposer : la relance reste disponible.
+    Feel.light();
+  }
+
   void _goTo(double target) {
     _snapFrom = _pos;
     _snapTo = target;
@@ -737,13 +758,9 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
                         ),
                         if (widget.player.stats.cards.reroll && !rerolled && !starter)
                           TextButton.icon(
-                            onPressed: () => setState(() {
-                              rerolled = true;
-                              _deal.dispose();
-                              _start();
-                            }),
+                            onPressed: _rerollFront,
                             icon: const Icon(Icons.casino),
-                            label: const Text('Relancer'),
+                            label: const Text('Relancer cette carte'),
                           ),
                       ],
                       if (n == 0) TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK')),
@@ -852,12 +869,12 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
     );
   }
 
-  /// Doublon : la jauge montre ce que la carte donnerait (un doublon de plus).
+  /// Doublon : la jauge montre le compte APRÈS ce choix (la carte elle-même, ses doublons et celui-ci).
   (int, int?)? _copies(CardDef c) {
     final p = widget.player;
     if (!p.cards.contains(c.id)) return null;
     final cost = p.cardUpgradeCost(c.id);
-    return (p.copiesOf(c.id) + 1, cost == null ? null : cost.$1 + 1);
+    return (p.copiesOf(c.id) + 2, cost == null ? null : cost.$1 + 1);
   }
 }
 

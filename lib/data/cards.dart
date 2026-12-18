@@ -129,7 +129,7 @@ const List<CardDef> allCards = [
 
   // --- Méta ---
   CardDef('relance', 'Relance', CardFamily.meta, CardRarity.rare,
-      'Relancer un tirage de cartes, une fois par tirage.'),
+      'Relancer une des cartes proposées, une fois par tirage.'),
   CardDef('quatrieme_choix', 'Quatrième choix', CardFamily.meta, CardRarity.epique,
       'Choisir parmi 4 cartes au lieu de 3.'),
   CardDef('main_doree', 'Main dorée', CardFamily.meta, CardRarity.legendaire,

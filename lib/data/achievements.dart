@@ -120,13 +120,13 @@ enum StreakReward {
   bool get big => pack != null;
 }
 
-/// Le carnet du papy : une petite histoire en missions, une à la fois, dans l'ordre.
+/// Le carnet de bord : une petite histoire en missions, une à la fois, dans l'ordre.
 class CarnetPage {
   const CarnetPage(this.title, this.story, this.task, this.metric, this.goal, {this.scales = 0, this.pearls = 0});
 
   final String title;
 
-  /// Ce que raconte le papy.
+  /// Le récit de la page.
   final String story;
 
   /// La mission, en une phrase.
@@ -137,30 +137,30 @@ class CarnetPage {
 }
 
 const List<CarnetPage> carnet = [
-  CarnetPage('Le vieux carnet', 'J\'ai retrouvé mon carnet de pêche ! Ramène-moi du poisson et je te raconte.',
+  CarnetPage('Le vieux carnet', 'Un vieux carnet de bord traîne dans la cabine. Chaque page a sa mission.',
       'Attrape 20 poissons', AchMetric.prises, 20, scales: 30),
-  CarnetPage('La baie du matin', 'À ton âge, je plongeais déjà jusqu\'aux algues. Va voir plus bas.',
+  CarnetPage('La baie du matin', 'Sous la surface, les algues cachent la vraie pêche. Va voir plus bas.',
       'Descends à 40 m', AchMetric.profondeur, 40, scales: 40),
-  CarnetPage('Le crabe de la jetée', 'Un crabe énorme vivait sous la jetée. Il m\'a pincé trois fois.',
+  CarnetPage('Le crabe de la jetée', 'Un crabe énorme vit sous la jetée. Les pêcheurs du coin le craignent.',
       'Bats ton premier boss', AchMetric.boss, 1, scales: 60),
-  CarnetPage('Mon premier herbier', 'Je dessinais chaque poisson dans ce carnet. Remplis le tien.',
+  CarnetPage('Mon premier herbier', 'Chaque poisson mérite sa page. Remplis ton bestiaire.',
       'Découvre 8 espèces', AchMetric.especes, 8, scales: 80),
-  CarnetPage('Le récif d\'antan', 'Le récif brillait comme un trésor. Il paraît qu\'il brille encore.',
+  CarnetPage('Le récif d\'antan', 'Le récif brille comme un trésor. Il paraît qu\'il cache des merveilles.',
       'Descends à 100 m', AchMetric.profondeur, 100, scales: 100),
-  CarnetPage('Les reflets d\'or', 'Ma plus belle prise ? Une dorade toute en or. Personne ne m\'a cru.',
+  CarnetPage('Les reflets d\'or', 'On raconte qu\'une dorade toute en or nage par ici. Ouvre l\'œil.',
       'Trouve 5 variantes', AchMetric.variantes, 5, scales: 120, pearls: 5),
-  CarnetPage('Le grand bleu', 'Là où la lumière s\'arrête, j\'ai vu passer un espadon plus long que le bateau.',
+  CarnetPage('Le grand bleu', 'Là où la lumière s\'arrête passe un espadon plus long que le bateau.',
       'Descends à 200 m', AchMetric.profondeur, 200, scales: 150, pearls: 5),
-  CarnetPage('Les trois monstres', 'Trois géants, trois nuits blanches. Montre-moi que tu as plus de souffle que moi.',
+  CarnetPage('Les trois monstres', 'Trois géants gardent les profondeurs. Montre qui commande.',
       'Bats 3 boss', AchMetric.boss, 3, scales: 200, pearls: 10),
-  CarnetPage('Le crépuscule', 'Plus bas, les poissons fabriquent leur propre lumière. Je n\'y suis jamais allé.',
+  CarnetPage('Le crépuscule', 'Plus bas, les poissons fabriquent leur propre lumière.',
       'Descends à 350 m', AchMetric.profondeur, 350, scales: 250, pearls: 10),
-  CarnetPage('Recommencer', 'Un vrai marin sait tout reprendre à zéro. Moi, je l\'ai fait trois fois.',
+  CarnetPage('Recommencer', 'Un vrai marin sait tout reprendre à zéro, en plus fort.',
       'Fais ta première ascension', AchMetric.ascensions, 1, scales: 300, pearls: 20),
   CarnetPage('Les abysses', 'Les anciens disaient qu\'un serpent de mer gardait les abysses.',
       'Descends à 500 m', AchMetric.profondeur, 500, scales: 400, pearls: 25),
   CarnetPage('La fosse', 'Sous 600 m, une gueule t\'attend. Renforce ta coque avant d\'y aller.',
       'Descends à 650 m', AchMetric.profondeur, 650, scales: 500, pearls: 30),
-  CarnetPage('La dernière page', 'Le Kraken. Je l\'ai vu une fois, de loin. Ramène-moi sa légende.',
+  CarnetPage('La dernière page', 'Le Kraken. Peu l\'ont vu, personne ne l\'a vaincu. Écris sa légende.',
       'Bats 10 boss', AchMetric.boss, 10, scales: 800, pearls: 50),
 ];

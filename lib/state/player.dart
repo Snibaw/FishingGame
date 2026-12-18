@@ -809,7 +809,7 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
-  /// Carnet du papy : page en cours (les précédentes sont ramassées).
+  /// Carnet de bord : page en cours (les précédentes sont ramassées).
   int carnetStep = 0;
   CarnetPage? get carnetPage => carnetStep < carnet.length ? carnet[carnetStep] : null;
   bool get carnetReady => carnetPage != null && achValue(carnetPage!.metric) >= carnetPage!.goal;
@@ -936,6 +936,11 @@ class Player extends ChangeNotifier {
   double boatHours(Boat b, [DateTime? now]) {
     final t = (now ?? DateTime.now()).millisecondsSinceEpoch;
     if (t < b.since) b.since = t;
+    // Pas de pêche pendant une excursion : on ne compte qu'à partir du retour.
+    if (b.excursion != null) {
+      if (t < b.excursionEnd) return 0;
+      return min(boatHoldHours(b), (t - max(b.since, b.excursionEnd)) / 3600000);
+    }
     return min(boatHoldHours(b), (t - b.since) / 3600000);
   }
 
@@ -1058,9 +1063,10 @@ class Player extends ChangeNotifier {
     scales += loot.scales;
     pearls += loot.pearls;
     if (loot.card) bonusCardPicks++;
+    // La pêche reprend au retour du bateau, pas pendant le voyage.
+    b.since = min((now ?? DateTime.now()).millisecondsSinceEpoch, max(b.since, b.excursionEnd));
     b.excursion = null;
     b.excursionEnd = 0;
-    b.since = (now ?? DateTime.now()).millisecondsSinceEpoch;
     _changed();
     return loot;
   }
