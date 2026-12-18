@@ -945,7 +945,7 @@ class DiveGame extends FlameGame {
         Feel.heavy();
         Feel.play(Sfx.echappe);
       }
-      if (_shark > 2.2) {
+      if (_shark > 2.0) {
         _showBanner(caught ? 'Trop profond ! Tu gardes tes prises.' : 'Trop profond pour ta coque !', 2.4, const Color(0xFFFF8A65));
         phase = DivePhase.ascending;
       }
@@ -2628,14 +2628,15 @@ class DiveGame extends FlameGame {
   /// La gueule du requin géant : l'écran s'assombrit, une mâchoire énorme traverse et avale l'hameçon.
   void _drawShark(Canvas canvas, double w, double h) {
     final t = _shark;
-    final dark = (t / 0.6).clamp(0.0, 1.0) * 0.55;
+    // L'ombre monte puis se dissipe une fois le requin passé.
+    final dark = (t < 1.2 ? (t / 0.5).clamp(0.0, 1.0) : max(0.0, 1 - (t - 1.2) / 0.8)) * 0.55;
     canvas.drawRect(Offset.zero & Size(w, h), Paint()..color = Color.fromRGBO(0, 0, 0, dark));
-    // La gueule arrive de la gauche, passe sur l'hameçon vers 0,95 s et repart à droite.
-    final p = ((t - 0.3) / 1.6).clamp(0.0, 1.0);
-    final cx = -w * 0.9 + p * w * 2.8;
-    final cy = hookY - camY;
+    // La gueule fonce de gauche à droite à vitesse constante, gobe l'hameçon au passage (0,95 s) et file sans ralentir.
     final r = w * 0.75;
-    final open = t < 0.95 ? 1.0 : max(0.0, 1 - (t - 0.95) * 4);
+    final cx = hookX - r * 0.4 + w * 3.4 * (t - 0.95);
+    final cy = hookY - camY;
+    if (cx - r * 2 > w) return;
+    final open = t < 0.95 ? 1.0 : max(0.0, 1 - (t - 0.95) * 9);
     canvas.save();
     canvas.translate(cx, cy);
     final body = Paint()..color = const Color(0xFF1A242E);

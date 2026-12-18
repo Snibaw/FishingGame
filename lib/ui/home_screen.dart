@@ -322,7 +322,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       lightRadius: st.lightRadius,
       reelZone: st.reelZone,
       mouthRadius: st.mouthRadius,
+      dodgeStep: st.dodgeStep,
       sellMultiplier: sell,
+      hull: st.hull,
       cards: fx,
     );
   }
