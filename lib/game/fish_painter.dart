@@ -5,7 +5,6 @@ import 'package:flutter/painting.dart' show HSVColor;
 
 import '../data/species.dart';
 import '../data/variants.dart';
-import 'boss_painter.dart';
 import 'sprites.dart';
 
 /// Dessine un poisson centré sur [center], tourné vers la droite si [dir] > 0.
@@ -54,13 +53,8 @@ void drawFish(
     canvas.drawCircle(head + Offset(h * 0.08, -h * 0.04), max(1.2, h * 0.045), Paint()..color = const Color(0xFF111111));
   }
 
-  if (s.id == 'boss_crabe') {
+  if (s.id == 'boss_crabe' && Sprites.fish[s.id] == null) {
     _drawCrab(canvas, length, wobble, dark, light, silhouette);
-    canvas.restore();
-    return;
-  }
-
-  if (drawVectorBoss(canvas, s.id, length, wobble, dark, light, silhouette)) {
     canvas.restore();
     return;
   }
@@ -70,11 +64,6 @@ void drawFish(
     final k = spriteStretch[s.id];
     if (k != null) canvas.scale(1, k);
     _drawSprite(canvas, sprite, length, wobble, silhouette, variant, silhouetteColor);
-    // La dorade royale géante porte sa couronne.
-    if (s.id == 'boss_dorade') {
-      final hh = length * sprite.height / sprite.width;
-      drawCrown(canvas, Offset(length * 0.2, -hh * 0.25), length * 0.2, silhouette, silhouetteColor);
-    }
     canvas.restore();
     return;
   }
@@ -176,8 +165,8 @@ void drawFish(
 }
 
 /// Hauteur du poisson par rapport à sa longueur (image si elle existe, sinon la table d'espèces).
-/// Image d'une espèce, sauf pour les boss dessinés en code.
-Image? _spriteOf(Species s) => vectorBosses.contains(s.id) ? null : Sprites.fish[s.id];
+/// Image d'une espèce (null : dessin en code).
+Image? _spriteOf(Species s) => Sprites.fish[s.id];
 
 double fishHeightRatio(Species s) {
   final img = _spriteOf(s);
