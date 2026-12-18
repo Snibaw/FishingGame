@@ -46,7 +46,16 @@ enum CardFamily {
 /// [steps] remplace le texte entier, niveau par niveau, pour les effets qui changent de nature.
 class CardDef {
   const CardDef(this.id, this.name, this.family, this.rarity, this.text,
-      {this.v = const [], this.w = const [], this.steps = const [], this.starter = false, this.uses = const [], this.delay = 0});
+      {this.v = const [],
+      this.w = const [],
+      this.steps = const [],
+      this.starter = false,
+      this.uses = const [],
+      this.delay = 0,
+      this.levels});
+
+  /// Nombre de niveaux imposé (sinon : 5, ou 3 pour les légendaires et la mythique).
+  final int? levels;
 
   final String id;
   final String name;
@@ -63,7 +72,7 @@ class CardDef {
   /// Proposée au tout premier choix (vers 5 minutes de jeu).
   final bool starter;
 
-  int get maxLevel => retired ? 1 : (rarity == CardRarity.legendaire || rarity == CardRarity.mythique ? 3 : 5);
+  int get maxLevel => retired ? 1 : levels ?? (rarity == CardRarity.legendaire || rarity == CardRarity.mythique ? 3 : 5);
 
   bool get isPower => family == CardFamily.pouvoir;
   bool get isSailor => family == CardFamily.marin;
@@ -128,6 +137,10 @@ const List<CardDef> allCards = [
   CardDef('double_crochet', 'Double crochet', CardFamily.gameplay, CardRarity.depart,
       '+{v} crochet{s} : accroche plus de poissons pendant la descente, puis ferre le plus coriace pour tous les garder.',
       v: [1, 2, 3, 3, 4], starter: true),
+  // Remplace le Chasseur de trésors au choix de départ (Romain) : 3 niveaux, attente 10 s, 5 s puis aucune.
+  CardDef('verrou_hamecon', 'Hameçon verrouillé', CardFamily.gameplay, CardRarity.depart,
+      'Un bouton cadenas : tant qu\'il est allumé, l\'hameçon n\'accroche plus rien et rebondit sur les poissons. Attente entre deux changements : {v} s.',
+      v: [10, 5, 0], starter: true, levels: 3),
   CardDef('oeil_shiny', 'Œil du shiny', CardFamily.bonus, CardRarity.depart,
       'Les variantes (argenté, doré, arc-en-ciel…) apparaissent ×{v} plus souvent.',
       v: [3, 4, 5, 5.5, 6], starter: true),
@@ -495,6 +508,8 @@ class CardEffects {
     secondChances = v('seconde_chance').round();
     secondChance = secondChances > 0;
     lineCuts = v('coupe_fil').round();
+    hookLock = has('verrou_hamecon');
+    hookLockDelay = v('verrou_hamecon');
     rerolls = v('relance').round();
     reroll = rerolls > 0;
     extraChoices = v('grand_choix').round() + (has('quatrieme_choix') ? 1 : 0);
@@ -581,6 +596,8 @@ class CardEffects {
   double powerDelayMult = 1;
   bool twoPowers = false;
 
+  bool hookLock = false;
+  double hookLockDelay = 0;
   int sonarLevel = 0, secondChances = 0, lineCuts = 0, rerolls = 0, extraChoices = 0, ricochets = 0, flatScales = 0;
   double dashMult = 1, dashCooldown = 4, magnetRange = 0, comboLoss = 0.5, chestCardChance = 0;
   double reelShorter = 0, cleanReelBonus = 0, deepAir = 0, hitCost = 1, schoolBonus = 0, bossPower = 1, comboSpeed = 1;

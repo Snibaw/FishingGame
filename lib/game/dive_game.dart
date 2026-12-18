@@ -296,6 +296,12 @@ class DiveGame extends FlameGame {
   /// Cartes à utilisations limitées par plongée.
   late int secondChancesLeft = stats.cards.secondChances;
   late int cutsLeft = stats.cards.lineCuts;
+
+  /// Hameçon verrouillé (carte de départ) : il n'accroche plus rien et rebondit sur les poissons.
+  bool hookLocked = false;
+  double _lockReadyAt = 0;
+  Offset get lockButton => Offset(44, size.y * 0.64 - (powerRadius * 2 + 18));
+  bool get _lockVisible => stats.cards.hookLock && phase == DivePhase.descending && _boss == null && !_reelTuto;
   late int ricochetsLeft = stats.cards.ricochets;
   late int freeHitsLeft = stats.cards.freeHits;
   double dashReadyAt = 0;
@@ -477,6 +483,16 @@ class DiveGame extends FlameGame {
           return;
         }
       }
+    }
+    if (_lockVisible && (p - lockButton).distance < powerRadius + 10) {
+      _powerPointer = id;
+      if (clock >= _lockReadyAt) {
+        hookLocked = !hookLocked;
+        _lockReadyAt = clock + stats.cards.hookLockDelay;
+        Feel.select();
+        Feel.play(Sfx.clic);
+      }
+      return;
     }
     if (_cutVisible && (p - cutButton).distance < powerRadius + 10) {
       _powerPointer = id;
@@ -1059,7 +1075,7 @@ class DiveGame extends FlameGame {
           stats.mouthRadius * (big ? 2.4 : 1) * (sticky?.value ?? 1) * (f.s.boss ? 1.8 : 1);
       // Un boss se combat dès qu'on le touche. Gros hameçon : n'importe quelle partie accroche.
       final anyPart = stats.cards.anyPartHooks || big || f.s.boss;
-      if (hookCooldown <= 0 && !_ghost && (mouthHit || (anyPart && f.bodyContains(hookX, hookY)))) {
+      if (!hookLocked && hookCooldown <= 0 && !_ghost && (mouthHit || (anyPart && f.bodyContains(hookX, hookY)))) {
         _hookFish(f);
         return;
       }
@@ -2339,6 +2355,7 @@ class DiveGame extends FlameGame {
       _drawPowerAuras(canvas);
     }
     if (_cutVisible) _drawCutButton(canvas);
+    if (_lockVisible) _drawLockButton(canvas);
     if (phase == DivePhase.reeling) {
       if (_boss != null) {
         _boss!.render(canvas, w, h);
@@ -2541,6 +2558,40 @@ class DiveGame extends FlameGame {
             ..style = PaintingStyle.stroke
             ..strokeWidth = 2.5
             ..color = const Color(0xAA80DEEA));
+    }
+  }
+
+  /// Bouton de l'hameçon verrouillé (à gauche, au-dessus du Coupe-fil) : cadenas fermé quand il est allumé.
+  void _drawLockButton(Canvas canvas) {
+    final c = lockButton;
+    final on = hookLocked;
+    canvas.drawCircle(c, powerRadius, Paint()..color = on ? const Color(0xE6C0392B) : const Color(0xE60B2B36));
+    canvas.drawCircle(
+        c,
+        powerRadius,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..color = on ? const Color(0xFFFFD166) : const Color(0xFF8FDCD3));
+    final icon = on ? Icons.lock_rounded : Icons.lock_open_rounded;
+    final tp = TextPainter(
+      text: TextSpan(text: String.fromCharCode(icon.codePoint), style: TextStyle(fontFamily: icon.fontFamily, fontSize: 30, color: const Color(0xFFFFFFFF))),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
+    // Attente avant le prochain changement : un arc qui se vide.
+    final wait = _lockReadyAt - clock;
+    if (wait > 0 && stats.cards.hookLockDelay > 0) {
+      canvas.drawCircle(c, powerRadius, Paint()..color = const Color(0x66000000));
+      canvas.drawArc(
+          Rect.fromCircle(center: c, radius: powerRadius - 4),
+          -pi / 2,
+          2 * pi * wait / stats.cards.hookLockDelay,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 4
+            ..color = const Color(0xFFFFFFFF));
     }
   }
 
