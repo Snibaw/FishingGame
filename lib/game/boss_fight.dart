@@ -166,6 +166,11 @@ class _BossFight {
       tutoTime += dt;
       return;
     }
+    // Barre pleine : il est pris, avant que la barre ne se vide de nouveau.
+    if (capture >= 1) {
+      _win();
+      return;
+    }
     if (aiming) {
       _updateAim(dt);
       return;
