@@ -112,13 +112,6 @@ void main() {
     }
   });
 
-  test('la marée dure 5 minutes par heure', () {
-    expect(Tide.at(DateTime(2026, 12, 16, 10, 2)).active, isTrue);
-    expect(Tide.at(DateTime(2026, 12, 16, 10, 7)).active, isFalse);
-    expect(Tide.at(DateTime(2026, 12, 16, 10, 7)).wait.inMinutes, 53);
-    expect(Tide.at(DateTime(2026, 12, 16, 10, 2)).effect, isNot(Tide.at(DateTime(2026, 12, 16, 11, 2)).effect));
-  });
-
   test('maîtrise : une étoile à 10, 50 et 100 prises', () {
     expect(masteryStars(9), 0);
     expect(masteryStars(10), 1);

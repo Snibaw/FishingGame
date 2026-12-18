@@ -424,6 +424,11 @@ class PlayGames extends ChangeNotifier {
     }
   }
 
+  /// Tous les classements, Monde et Amis, en même temps.
+  Future<void> loadAllBoards() => Future.wait([
+        for (final b in boards.keys) ...[loadBoard(b, world: true), loadBoard(b, world: false)],
+      ]);
+
   /// Après la connexion : tous les classements « Monde » sont préchargés en arrière-plan.
   Future<void> prefetchBoards() async {
     for (final b in boards.keys) {

@@ -599,7 +599,7 @@ class CardEffects {
   bool anyPartHooks = false, sonar = false, dash = false, magnet = false, secondChance = false;
   bool reroll = false, fourthChoice = false, noCommons = false;
 
-  /// Réglés par les appâts et la marée, pour une plongée.
+  /// Réglés par les appâts, pour une plongée.
   double rareWeight = 1, favoredWeight = 1;
   String? favoredSpecies;
 

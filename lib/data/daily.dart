@@ -48,42 +48,6 @@ class Challenge {
   static const allDoneBonus = 100;
 }
 
-/// La marée : chaque heure, les 5 premières minutes donnent un bonus qui change d'heure en heure.
-enum TideEffect {
-  or('×2 or'),
-  shiny('shinies ×3'),
-  coffres('coffres ×3'),
-  xp('×2 XP');
-
-  const TideEffect(this.label);
-  final String label;
-}
-
-class Tide {
-  const Tide(this.effect, this.active, this.wait);
-
-  final TideEffect effect;
-
-  /// Marée haute en ce moment.
-  final bool active;
-
-  /// Temps restant de marée haute, ou temps avant la prochaine.
-  final Duration wait;
-
-  static const minutes = 5;
-
-  static Tide at(DateTime now) {
-    final hourIndex = now.difference(DateTime(2026)).inHours;
-    final active = now.minute < minutes;
-    if (active) {
-      final end = DateTime(now.year, now.month, now.day, now.hour, minutes);
-      return Tide(TideEffect.values[hourIndex % TideEffect.values.length], true, end.difference(now));
-    }
-    final next = DateTime(now.year, now.month, now.day, now.hour + 1);
-    return Tide(TideEffect.values[(hourIndex + 1) % TideEffect.values.length], false, next.difference(now));
-  }
-}
-
 /// Appâts de l'échoppe : un seul à la fois, utilisé à la plongée suivante.
 enum Bait {
   shiny('Appât scintillant', 'Variantes (argenté, doré…) 3 fois plus fréquentes', 30),

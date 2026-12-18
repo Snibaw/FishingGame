@@ -2248,7 +2248,10 @@ class DiveGame extends FlameGame {
       canvas.translate(0, -camY);
       for (final f in fishes) {
         if (f.y < camY - 50 || f.y > camY + h + 50) continue;
-        if (f.s.glows) {
+        if (f.s.glows && Sprites.fish[f.s.id] != null) {
+          // Dessin détaillé : la lueur épouse sa silhouette, au lieu de points placés à côté.
+          drawFishGlow(canvas, f.s, Offset(f.x, f.y), length: f.len, dir: f.dir, color: f.s.belly, alpha: 0.5);
+        } else if (f.s.glows) {
           final p = Paint()
             ..color = f.s.belly.withValues(alpha: 0.85)
             ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
@@ -2418,15 +2421,16 @@ class DiveGame extends FlameGame {
     var hangY = hookY + 2;
     for (var i = 0; i < caughtFish.length; i++) {
       final f = caughtFish[i];
-      final len = min(f.len, 60.0);
+      // Un boss garde sa taille de combat : il pend presque à l'horizontale, la gueule vers l'hameçon.
+      final len = f.s.boss ? min(size.x * 0.8, 300.0) : min(f.len, 60.0);
       canvas.save();
       canvas.translate(hookX + (i.isOdd ? 6 : 0), hangY);
-      canvas.rotate(-pi / 2 + sin(f.wobble * 0.5) * 0.25);
+      canvas.rotate(f.s.boss ? -0.45 + sin(f.wobble * 0.3) * 0.08 : -pi / 2 + sin(f.wobble * 0.5) * 0.25);
       final m = fishMouthOffset(f.s, len);
       drawFish(canvas, f.s, Offset(-m.dx, -m.dy),
           length: len, wobble: f.wobble, variant: f.variant, mutation: f.mutation, showMouth: false);
       canvas.restore();
-      hangY += len * 0.85;
+      hangY += f.s.boss ? len * 0.4 : len * 0.85;
     }
   }
 

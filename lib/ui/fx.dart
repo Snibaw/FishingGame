@@ -586,6 +586,13 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
   late final AnimationController _snap = AnimationController(vsync: this, duration: const Duration(milliseconds: 320))
     ..addListener(() => setState(() => _pos = _snapFrom + (_snapTo - _snapFrom) * Curves.easeOutCubic.transform(_snap.value)));
   double _snapFrom = 0, _snapTo = 0;
+  bool _dragging = false;
+
+  /// Filet de sécurité : jamais arrêté entre deux cartes.
+  void _settle() {
+    if (!mounted || _dragging || _snap.isAnimating) return;
+    if ((_pos - _pos.roundToDouble()).abs() > 0.001) _goTo(_pos.roundToDouble());
+  }
   int rerolls = 0;
   int? picked;
   late final bool starter = widget.player.nextPickIsStarter;
@@ -697,6 +704,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
           final center = Offset(size.width / 2, size.height * 0.5);
           // Ordre d'affichage : les cartes de derrière d'abord.
           final order = [for (var k = 0; k < n; k++) k]..sort((a, b) => cos(_rel(b) * 2 * pi / n).compareTo(cos(_rel(a) * 2 * pi / n)) * -1);
+          WidgetsBinding.instance.addPostFrameCallback((_) => _settle());
           return Stack(
             children: [
               // Les rayons tournent sans s'arrêter, derrière la carte de face, dès qu'une carte rare est retournée.
@@ -718,15 +726,27 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
               Positioned.fill(
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onHorizontalDragUpdate: _ready && picked == null && n > 1
-                      ? (d) => setState(() => _pos -= d.delta.dx / (size.width * 0.55))
-                      : null,
-                  onHorizontalDragEnd: _ready && picked == null && n > 1
-                      ? (d) {
-                          final v = -(d.primaryVelocity ?? 0) / 1500;
-                          _goTo((_pos + v.clamp(-1.0, 1.0)).roundToDouble());
-                        }
-                      : null,
+                  // Les gestes restent branchés en permanence (sinon un glissement coupé en plein vol laisse la carte entre deux).
+                  onHorizontalDragStart: (_) {
+                    if (!(_ready && picked == null && n > 1)) return;
+                    _dragging = true;
+                    _snap.stop();
+                  },
+                  onHorizontalDragUpdate: (d) {
+                    if (!_dragging) return;
+                    setState(() => _pos -= d.delta.dx / (size.width * 0.55));
+                  },
+                  onHorizontalDragEnd: (d) {
+                    if (!_dragging) return;
+                    _dragging = false;
+                    final v = -(d.primaryVelocity ?? 0) / 1500;
+                    _goTo((_pos + v.clamp(-1.0, 1.0)).roundToDouble());
+                  },
+                  // Glissement interrompu : on se recale quand même sur la carte la plus proche.
+                  onHorizontalDragCancel: () {
+                    _dragging = false;
+                    _settle();
+                  },
                   child: Stack(
                     children: [for (final k in order) _card(k, center, smallW, bigW, size)],
                   ),

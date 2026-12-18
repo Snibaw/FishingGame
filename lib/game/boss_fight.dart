@@ -56,12 +56,17 @@ class _BossFight {
   Offset? aimStart, aimNow;
   Offset? shotPos, shotVel;
   bool aimTutorial = false;
-  static const aimTime = 7.0;
-  double stagger = 0, shake = 0, hitFlash = 0;
+  static const aimTime = 5.0;
+  double shake = 0, hitFlash = 0;
+
+  /// Position du boss au moment de sortir le harpon : il part de là, sans saut.
+  Offset? aimFrom;
+
+  /// Après la visée, il revient en douceur à sa place.
+  Offset? backFrom;
+  double backT = 9;
   double lastMissTap = -9;
 
-  /// Plongée brusque : durée restante, et temps avant la prochaine.
-  double lunge = 0, nextLunge = 2.5;
 
   /// Charge de la phase 3 : avertissement en cours (> 0), direction à glisser, prochaine charge.
   double chargeWarn = 0, nextCharge = 2.5;
@@ -91,21 +96,14 @@ class _BossFight {
   // --- Réglages (tout ce qui rend le combat plus ou moins dur) ---
 
   /// Durée d'un cercle : court dès le début, encore plus court ensuite.
-  double get _life => (1.6 - 0.12 * tier) * const [1.0, 0.85, 0.72][phase - 1];
-  double get _gap => (0.75 - 0.07 * tier) * const [1.0, 0.85, 0.7][phase - 1];
+  double get _life => (1.2 - 0.1 * tier) * const [1.0, 0.85, 0.72][phase - 1];
+  double get _gap => (0.5 - 0.05 * tier) * const [1.0, 0.85, 0.7][phase - 1];
 
   /// Nombre de cercles à la fois.
-  int get _maxPoints => min(4, const [2, 2, 3][phase - 1] + (tier >= 1 && phase >= 2 ? 1 : 0) + (tier >= 2 ? 1 : 0));
+  int get _maxPoints => min(5, const [3, 3, 4][phase - 1] + (tier >= 1 && phase >= 2 ? 1 : 0) + (tier >= 2 ? 1 : 0));
 
   /// Le cercle devient doré à partir de cette part de sa vie : c'est le moment « Parfait ».
   static const perfectFrom = 0.55;
-
-  /// Traction continue (m/s) ; plus il est profond, plus il tire.
-  double get _dragMps => (1.0 + 0.45 * tier) * const [1.0, 1.25, 1.5][phase - 1];
-
-  /// Plongée brusque : mètres d'un coup, et intervalle.
-  double get _lungeM => (4.0 + 2.0 * tier) * const [1.0, 1.15, 1.3][phase - 1];
-  double get _lungeGap => (3.6 - 0.4 * tier) * const [1.0, 0.9, 0.8][phase - 1];
 
   // --- Géométrie (coordonnées écran) ---
 
@@ -115,23 +113,26 @@ class _BossFight {
   /// placé sous l'hameçon : quand il plonge, la caméra suit avec retard et on le voit descendre.
   Offset get center {
     final w = g.size.x, h = g.size.y;
-    if (aiming) {
-      // Il file partout : haut, bas, gauche, droite.
-      final sp = 1 + 0.2 * tier;
-      return Offset(w / 2 + sin(aimT * 1.3 * sp) * w * 0.3, h * 0.42 + sin(aimT * 0.9 * sp + 1) * h * 0.22);
-    }
-    final amp = const [0.07, 0.1, 0.13][phase - 1] * (1 + 0.25 * tier);
-    final sp = 0.5 + 0.15 * phase + 0.1 * tier;
-    final freeze = tuto > 0 ? 0.0 : 1.0;
     final s = Offset(sin(t * 31) * 4, cos(t * 27) * 3) * (shake > 0 ? shake * 2.5 : 0);
-    final y = g.hookY - g.camY + h * 0.25;
-    return Offset(w / 2 + sin(t * sp) * w * amp * freeze, y + sin(t * sp * 1.7) * h * 0.04 * freeze) + s;
+    // Au combat, il reste au milieu et ne bouge que de haut en bas, au bout de la corde.
+    final rest = Offset(w / 2, g.hookY - g.camY + h * 0.25);
+    if (aiming) {
+      // Visée du harpon : il file partout, vite et de façon imprévisible. Il part de sa place, sans saut.
+      final sp = 1.5 + 0.35 * tier;
+      final a = aimT * sp;
+      final path = Offset(w / 2 + (sin(a * 1.3) * 0.26 + sin(a * 3.1 + 2) * 0.1) * w,
+          h * 0.42 + (sin(a * 0.9 + 1) * 0.18 + sin(a * 2.3) * 0.08) * h);
+      final k = (aimT / 0.5).clamp(0.0, 1.0);
+      return Offset.lerp(aimFrom ?? rest, path, k)! + s;
+    }
+    if (backFrom != null && backT < 0.5) return Offset.lerp(backFrom, rest, backT / 0.5)! + s;
+    return rest + s;
   }
 
   double get dir => 1;
 
   /// Hauteur de la zone où naissent les points : au moins la moitié de la longueur, pour qu'ils restent espacés.
-  double get _spanH => max(_len * fishHeightRatio(fish.s), _len * 0.5);
+  double get _spanH => max(_len * fishHeightRatio(fish.s), _len * 0.75);
 
   Offset pointPos(_WeakPoint p) => center + Offset(p.u * _len, p.v * _spanH);
 
@@ -141,7 +142,7 @@ class _BossFight {
   }
 
   /// D'où part le harpon : en bas au centre.
-  Offset get harpoonOrigin => Offset(g.size.x / 2, g.size.y - 110);
+  Offset get harpoonOrigin => Offset(g.size.x / 2, g.size.y - 150);
 
   /// Direction du tir, façon lance-pierre : on tire le doigt vers l'arrière, le harpon part à l'opposé.
   Offset? get aimDir {
@@ -158,6 +159,7 @@ class _BossFight {
     t += dt;
     if (shake > 0) shake -= dt;
     if (hitFlash > 0) hitFlash -= dt;
+    backT += dt;
     // La caméra suit l'hameçon avec un peu de retard : les plongées se voient.
     final camTarget = g.hookY - g.size.y * 0.35;
     g.camY += (camTarget - g.camY) * min(1.0, dt * 2.2);
@@ -179,28 +181,9 @@ class _BossFight {
       return;
     }
 
-    // Il tire en continu vers le fond (sauf juste après un coup)…
-    if (stagger > 0) {
-      stagger -= dt;
-    } else {
-      g.hookY += _dragMps * ppm * dt;
-    }
-    // … et plonge d'un coup de temps en temps.
-    if (lunge > 0) {
-      lunge -= dt;
-      g.hookY += _lungeM / 0.45 * ppm * dt;
-    } else if (chargeWarn <= 0) {
-      nextLunge -= dt;
-      if (nextLunge <= 0) {
-        lunge = 0.45;
-        nextLunge = _lungeGap * (0.8 + g.rng.nextDouble() * 0.4);
-        shake = max(shake, 0.35);
-        Feel.medium();
-        g._floaters.add(_Floater('Il plonge !', g.size.x / 2, g.camY + g.size.y * 0.3, const Color(0xFFFF8A65), big: true));
-      }
-    }
+    // Il ne bouge qu'à la corde : il tire quand on rate, on le ramène quand on réussit.
     if (_shift != 0) {
-      final step = _shift.sign * min(_shift.abs(), 5 * dt);
+      final step = _shift.sign * min(_shift.abs(), 6 * dt);
       _shift -= step;
       g.hookY = max(startY, g.hookY + step * ppm);
     }
@@ -215,7 +198,7 @@ class _BossFight {
       final h = _spanH;
       // Jamais deux ronds proches : un seul doigt ne doit pas pouvoir toucher les deux. Sans place, on attend.
       for (var tries = 0; tries < 20; tries++) {
-        final u = -0.34 + g.rng.nextDouble() * 0.64, v = -0.22 + g.rng.nextDouble() * 0.44;
+        final u = -0.42 + g.rng.nextDouble() * 0.84, v = -0.4 + g.rng.nextDouble() * 0.8;
         final far = points.every((o) => (Offset(o.u * _len, o.v * h) - Offset(u * _len, v * h)).distance > 120);
         if (far) {
           points.add(_WeakPoint(u, v, _life));
@@ -273,6 +256,7 @@ class _BossFight {
   // --- Entrées ---
 
   void _startAim() {
+    aimFrom = center;
     aiming = true;
     aimT = 0;
     aimStart = aimNow = null;
@@ -291,9 +275,10 @@ class _BossFight {
       shotPos = np;
       final c = center;
       final hh = _len * fishHeightRatio(fish.s);
-      final dx = (np.dx - c.dx) / (_len * 0.48), dy = (np.dy - c.dy) / (hh * 0.55);
+      // Il faut toucher le cœur du corps, pas le bout d'un tentacule.
+      final dx = (np.dx - c.dx) / (_len * 0.3), dy = (np.dy - c.dy) / (max(hh, 40) * 0.42);
       if (dx * dx + dy * dy <= 1) {
-        aiming = false;
+        _leaveAim();
         shotPos = null;
         _harpoon();
         return;
@@ -304,8 +289,14 @@ class _BossFight {
     if (aimT > aimTime) _aimMiss('Trop tard !');
   }
 
-  void _aimMiss(String text) {
+  void _leaveAim() {
+    backFrom = center;
+    backT = 0;
     aiming = false;
+  }
+
+  void _aimMiss(String text) {
+    _leaveAim();
     shotPos = null;
     harpoon = 0;
     Feel.light();
@@ -317,7 +308,7 @@ class _BossFight {
     final d = aimDir;
     if (d != null) {
       shotPos = harpoonOrigin;
-      shotVel = d * 1500;
+      shotVel = d * 1150;
       Feel.medium();
       Feel.play(Sfx.ferre, volume: 0.5);
     }
@@ -383,7 +374,6 @@ class _BossFight {
       // Seul le moment doré compte : trop tôt, ça ne remplit rien et ça casse le combo.
       final perfect = best.age / best.life >= perfectFrom;
       capture = perfect ? min(1.0, capture + _perfectGain * (1 + 0.35 * (comboMult - 1))) : max(0.0, capture - 0.04);
-      stagger = perfect ? 0.5 : 0;
       hitFlash = perfect ? 0.25 : 0;
       // Chaque coup le fait remonter un peu.
       _shift -= (perfect ? 1.4 : 0.6);
@@ -423,7 +413,6 @@ class _BossFight {
   void _harpoon() {
     harpoon = 0;
     capture = min(1.0, capture + 0.25);
-    stagger = 1.2;
     hitFlash = 0.5;
     g.flash = 0.5;
     _shift -= 6;
@@ -569,17 +558,12 @@ class _BossFight {
     final fill = bar.height * harpoon.clamp(0.0, 1.0);
     canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.bottom - fill, bar.width, fill), const Radius.circular(6)),
         Paint()..color = ready ? Color.lerp(const Color(0xFFFFD166), const Color(0xFFFFFFFF), pulse * 0.4)! : const Color(0xFFFFB74D));
-    // Petite pointe de harpon au-dessus de la jauge.
-    final tip = Offset(bar.center.dx, bar.top - 18);
-    canvas.drawLine(tip + const Offset(0, 12), tip + const Offset(0, -4),
-        Paint()..color = const Color(0xFFFFFFFF)..strokeWidth = 3..strokeCap = StrokeCap.round);
-    canvas.drawPath(
-        Path()
-          ..moveTo(tip.dx, tip.dy - 12)
-          ..lineTo(tip.dx - 6, tip.dy - 2)
-          ..lineTo(tip.dx + 6, tip.dy - 2)
-          ..close(),
-        Paint()..color = const Color(0xFFFFD166));
+    // Le harpon, debout au-dessus de la jauge.
+    canvas.save();
+    canvas.translate(bar.center.dx, bar.top - 56);
+    canvas.rotate(-pi / 2);
+    drawHarpoonShape(canvas, 0.4);
+    canvas.restore();
     if (ready && !aiming && tuto == 0) {
       g._text(canvas, 'Double tap !', Offset(bar.right + 10, bar.center.dy - 10), size: 15, outline: true,
           color: Color.fromRGBO(255, 209, 102, 0.7 + 0.3 * pulse));
@@ -598,18 +582,14 @@ class _BossFight {
     final ang = d == null ? -pi / 2 : atan2(d.dy, d.dx);
     // Le harpon (au départ ou en vol).
     final at = sp ?? o;
+    if (sp != null) {
+      // La corde suit le harpon.
+      canvas.drawLine(o, sp, Paint()..color = const Color(0xFFE8D9B5)..strokeWidth = 2.5);
+    }
     canvas.save();
     canvas.translate(at.dx, at.dy);
     canvas.rotate(ang);
-    canvas.drawLine(const Offset(-34, 0), const Offset(14, 0),
-        Paint()..color = const Color(0xFF8D6E63)..strokeWidth = 5..strokeCap = StrokeCap.round);
-    canvas.drawPath(
-        Path()
-          ..moveTo(28, 0)
-          ..lineTo(12, -9)
-          ..lineTo(12, 9)
-          ..close(),
-        Paint()..color = const Color(0xFFCFD8DC));
+    drawHarpoonShape(canvas, 1.0);
     canvas.restore();
     if (sp == null && d != null) {
       // Trajectoire en pointillés, comme au billard.
@@ -675,4 +655,57 @@ class _BossFight {
           color: Color.fromRGBO(255, 209, 102, 0.5 + 0.5 * blink));
     }
   }
+}
+
+/// Un vrai harpon : long manche de bois cerclé de laiton, pointe d'acier à deux barbillons, anneau de corde.
+/// Dessiné le long de +x, la pointe vers la droite.
+void drawHarpoonShape(Canvas canvas, double k) {
+  canvas.save();
+  canvas.scale(k);
+  final ink = Paint()
+    ..color = const Color(0xFF0B2B36)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 4
+    ..strokeJoin = StrokeJoin.round;
+  // Manche.
+  final shaft = RRect.fromRectAndRadius(const Rect.fromLTRB(-120, -8, 26, 8), const Radius.circular(6));
+  canvas.drawRRect(shaft, Paint()..color = const Color(0xFF8D5A35));
+  canvas.drawRect(const Rect.fromLTRB(-118, -8, 24, -3), Paint()..color = const Color(0xFFB07A4C));
+  canvas.drawRRect(shaft, ink);
+  // Anneau de corde à l'arrière.
+  canvas.drawCircle(const Offset(-128, 0), 9, Paint()..color = const Color(0xFFE8D9B5)..style = PaintingStyle.stroke..strokeWidth = 5);
+  canvas.drawCircle(const Offset(-128, 0), 9, Paint()..color = const Color(0xFF0B2B36)..style = PaintingStyle.stroke..strokeWidth = 1.5);
+  // Bagues de laiton.
+  for (final x in [-96.0, -20.0, 18.0]) {
+    final r = Rect.fromLTRB(x - 5, -11, x + 5, 11);
+    canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(3)), Paint()..color = const Color(0xFFFFC94D));
+    canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(3)), ink..strokeWidth = 3);
+  }
+  // Pointe d'acier à barbillons.
+  final head = Path()
+    ..moveTo(104, 0)
+    ..lineTo(60, -20)
+    ..lineTo(66, -8)
+    ..lineTo(40, -8)
+    ..lineTo(18, -30)
+    ..lineTo(28, -8)
+    ..lineTo(22, 0)
+    ..lineTo(28, 8)
+    ..lineTo(18, 30)
+    ..lineTo(40, 8)
+    ..lineTo(66, 8)
+    ..lineTo(60, 20)
+    ..close();
+  canvas.drawPath(head, Paint()..color = const Color(0xFFCFD8DC));
+  canvas.drawPath(
+      Path()
+        ..moveTo(104, 0)
+        ..lineTo(60, -20)
+        ..lineTo(66, -8)
+        ..lineTo(40, -8)
+        ..lineTo(40, 0)
+        ..close(),
+      Paint()..color = const Color(0xFFFFFFFF));
+  canvas.drawPath(head, ink..strokeWidth = 4);
+  canvas.restore();
 }

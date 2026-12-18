@@ -249,7 +249,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     await _pickAscensionCard();
   }
 
-  /// Statistiques de la plongée : canne et cartes, plus la marée et l'appât du moment.
+  /// Statistiques de la plongée : canne et cartes, plus l'appât du moment.
   DiveStats _diveStats() {
     final st = player.stats;
     final fx = st.cards;
@@ -273,19 +273,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     fx.wanted = player.wanted;
     fx.powers = player.divePowers;
     var sell = st.sellMultiplier;
-    final tide = Tide.at(DateTime.now());
-    if (tide.active && player.unlocked(Feature.maree)) {
-      switch (tide.effect) {
-        case TideEffect.or:
-          sell *= 2;
-        case TideEffect.shiny:
-          fx.variantLuck *= 3;
-        case TideEffect.coffres:
-          fx.chestChance *= 3;
-        case TideEffect.xp:
-          fx.xpMult *= 2;
-      }
-    }
     var bonusAir = 0.0;
     switch (player.useBait()) {
       case Bait.shiny:
@@ -402,12 +389,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             SettingsButton(onTap: _settings),
                           ],
                         ),
-                      if (started || player.unlocked(Feature.poissonDuJour) || player.unlocked(Feature.maree) || player.wanted != null) ...[
+                      if (started || player.unlocked(Feature.poissonDuJour) || player.wanted != null) ...[
                         const SizedBox(height: 10),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Poisson du jour, et la marée juste en dessous.
+                            // Poisson du jour.
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -416,9 +403,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     key: _coachKeys[Feature.poissonDuJour],
                                     child: _DailyFish(species: daily, known: player.bestiary.containsKey(daily.id), pulse: _waves),
                                   ),
-                                if (player.unlocked(Feature.poissonDuJour) && player.unlocked(Feature.maree)) const SizedBox(height: 8),
-                                if (player.unlocked(Feature.maree))
-                                  KeyedSubtree(key: _coachKeys[Feature.maree], child: _TideBanner(pulse: _waves)),
                               ],
                             ),
                             const Spacer(),
@@ -640,7 +624,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   /// Tutoriel au doigt pour l'élément qui vient d'apparaître.
   Widget _coach(Feature f) {
-    final isButton = f != Feature.poissonDuJour && f != Feature.maree;
+    final isButton = f != Feature.poissonDuJour;
     return Positioned.fill(
       child: CoachMark(
         key: ValueKey(f),
@@ -845,16 +829,15 @@ class _DailyFish extends StatelessWidget {
   }
 }
 
-/// Médaillon rond de l'accueil (marée, poisson recherché) : contenu au centre, bulle en haut, pastille en bas.
+/// Médaillon rond de l'accueil (poisson recherché) : contenu au centre, bulle en haut, pastille en bas.
 class _Medallion extends StatelessWidget {
   const _Medallion(
-      {required this.child, this.badge, this.badgeColor = Sea.coral, this.bottom, this.ring = Sea.border, this.glow = 0, this.onTap});
+      {required this.child, this.badge, this.badgeColor = Sea.coral, this.bottom, this.ring = Sea.border, this.onTap});
   final Widget child;
   final String? badge;
   final Color badgeColor;
   final String? bottom;
   final Color ring;
-  final double glow;
   final VoidCallback? onTap;
 
   @override
@@ -879,7 +862,6 @@ class _Medallion extends StatelessWidget {
                   border: Border.all(color: ring, width: 3),
                   boxShadow: [
                     const BoxShadow(color: Color(0x44000000), blurRadius: 8),
-                    if (glow > 0) BoxShadow(color: ring.withValues(alpha: 0.6 * glow), blurRadius: 18, spreadRadius: 2),
                   ],
                 ),
                 alignment: Alignment.center,
@@ -911,36 +893,6 @@ class _Medallion extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// La marée en médaillon : seulement le temps avant (ou restant) en bas. Elle s'illumine quand elle est haute.
-class _TideBanner extends StatelessWidget {
-  const _TideBanner({required this.pulse});
-  final Animation<double> pulse;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: pulse,
-      builder: (_, _) {
-        final t = Tide.at(DateTime.now());
-        final m = t.wait.inMinutes, sec = t.wait.inSeconds % 60;
-        final glow = t.active ? (sin(pulse.value * 2 * pi * 3) + 1) / 2 : 0.0;
-        return _Medallion(
-          ring: t.active ? Sea.teal : Sea.border,
-          glow: glow,
-          bottom: t.active ? '$m:${sec.toString().padLeft(2, '0')}' : 'dans ${m + 1} min',
-          onTap: () => ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(
-                content: Text(t.active
-                    ? 'Marée haute : ${t.effect.label} pendant encore $m min $sec s.'
-                    : 'Prochaine marée haute dans ${m + 1} min : ${t.effect.label} pendant 5 minutes.'))),
-          child: Opacity(opacity: t.active ? 1 : 0.75, child: const GameIcon('tide', size: 34)),
-        );
-      },
     );
   }
 }

@@ -2027,7 +2027,8 @@ class _LeaderboardState extends State<_Leaderboard> {
   void initState() {
     super.initState();
     PlayGames.instance.addListener(_onGames);
-    PlayGames.instance.refreshBoards();
+    // Tous les classements (Monde et Amis) se chargent d'un coup : changer d'onglet est instantané.
+    PlayGames.instance.refreshBoards().then((_) => PlayGames.instance.loadAllBoards());
   }
 
   @override
@@ -2200,6 +2201,20 @@ class _LeaderboardState extends State<_Leaderboard> {
                     ),
                 ]),
               ),
+              // Actualisation en cours : une petite roue, pour que le joueur sache que ça arrive.
+              if (PlayGames.instance.online && PlayGames.instance.boardLoading(key))
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    decoration: BoxDecoration(color: const Color(0x33000000), borderRadius: BorderRadius.circular(14)),
+                    child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                      SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
+                      SizedBox(width: 8),
+                      Text('Actualisation…', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+                    ]),
+                  ),
+                ),
               // Sans réseau ou sans compte Google : tes records seulement, et on le dit.
               if (!PlayGames.instance.online || ((online == null || online.isEmpty) && !PlayGames.instance.boardLoading(key)))
                 Padding(
