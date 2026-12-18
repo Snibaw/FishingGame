@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform, Socket;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:games_services/games_services.dart' as gs;
@@ -10,7 +11,7 @@ import '../data/achievements.dart';
 import 'player.dart';
 
 /// Une ligne de classement.
-typedef BoardRow = ({int rank, String name, int raw, bool me, String? icon});
+typedef BoardRow = ({int rank, String name, int raw, bool me, String? id});
 
 /// Une sauvegarde trouvée dans le cloud Google, plus avancée que celle du téléphone.
 class CloudSave {
@@ -93,7 +94,6 @@ class PlayGames extends ChangeNotifier {
   DateTime? lastCloudSave;
   String? lastError;
 
-  final Map<String, int> _sent = {};
   Timer? _uploadTimer;
   bool _dirty = false;
 
@@ -132,26 +132,23 @@ class PlayGames extends ChangeNotifier {
   }
 
   /// Pseudo et photo demandés à part : le flux de connexion ne les donne pas toujours.
+  /// La photo n'est redemandée que si celle gardée sur le téléphone a plus de 3 jours.
   Future<void> _loadIdentity() async {
     try {
-      playerName ??= await gs.Player.getPlayerName();
-      playerIcon ??= await gs.Player.getPlayerIconImage();
+      playerName ??= await _serial(() => gs.Player.getPlayerName());
+      final id = playerId;
+      if (id != null && !_photoFresh(id)) {
+        final raw = playerIcon ?? await _serial(() => gs.Player.getPlayerIconImage());
+        await _storePhoto(id, raw);
+      }
       notifyListeners();
     } catch (_) {}
-  }
-
-  /// Ouverture des classements : on envoie d'abord ses records, puis on recharge tout de suite.
-  Future<void> refreshBoards() async {
-    if (!signedIn) return;
-    if (playerName == null || playerIcon == null) await _loadIdentity();
-    await submitScores();
-    _boardAt.clear();
-    notifyListeners();
   }
 
   Future<void> _afterSignIn(Future<bool> Function(CloudSave cloud) onConflict) async {
     final p = _player;
     if (p == null) return;
+    await _readSentCache();
     await _loadIdentity();
     final cloud = await _readCloud();
     if (cloud != null && cloud.totalGold > p.totalGoldEarned) {
@@ -161,8 +158,9 @@ class PlayGames extends ChangeNotifier {
       }
     }
     await uploadNow();
+    // Envoie seulement les records et succès que Google n'a pas encore.
     await submitScores();
-    prefetchBoards();
+    refreshBoards();
   }
 
   Future<CloudSave?> _readCloud() async {
@@ -190,11 +188,11 @@ class PlayGames extends ChangeNotifier {
     _uploadTimer ??= Timer(const Duration(seconds: 45), () {
       _uploadTimer = null;
       if (_dirty) uploadNow();
-      submitScores();
     });
   }
 
-  /// L'appli passe en arrière-plan : on envoie tout de suite ce qui a changé.
+  /// L'appli passe en arrière-plan : on envoie tout de suite ce qui a changé
+  /// (records et succès seulement s'ils sont nouveaux, donc souvent rien).
   void onPause() {
     if (_dirty) uploadNow();
     submitScores();
@@ -232,7 +230,7 @@ class PlayGames extends ChangeNotifier {
     }
   }
 
-  /// Les 7 records du joueur, envoyés seulement s'ils ont changé.
+  /// Les 7 records du joueur.
   Map<String, int> scoresOf(Player p) => {
         'rank_gold': p.totalGoldEarned,
         'rank_depth': p.bestDepth.round(),
@@ -243,56 +241,116 @@ class PlayGames extends ChangeNotifier {
         'ascension': p.ascensions,
       };
 
+  // --- Records et succès déjà envoyés (gardés sur le téléphone, par compte Google) ---
+
+  /// Dernier score envoyé à Google, par classement.
+  final Map<String, int> _sent = {};
+
+  /// Succès déjà débloqués chez Google (ids du jeu).
+  final Set<String> _unlocked = {};
+  String? _sentFor;
+  bool _submitting = false;
+
+  Future<void> _readSentCache() async {
+    final id = playerId;
+    if (id == null || _sentFor == id) return;
+    _sent.clear();
+    _unlocked.clear();
+    var knownAch = false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final s = prefs.getString('gpg_sent_$id');
+      if (s != null) (jsonDecode(s) as Map<String, dynamic>).forEach((k, v) => _sent[k] = v as int);
+      final a = prefs.getStringList('gpg_ach_$id');
+      if (a != null) {
+        _unlocked.addAll(a);
+        knownAch = true;
+      }
+    } catch (_) {}
+    _sentFor = id;
+    // Première fois sur ce téléphone : on demande une seule fois à Google les succès déjà obtenus.
+    if (!knownAch) {
+      final list = await _serial(() => gs.Achievements.loadAchievements(ignoreImages: true));
+      if (list != null) {
+        final back = {for (final e in achievementIds.entries) e.value: e.key};
+        for (final a in list) {
+          final mine = back[a.id];
+          if (a.unlocked && mine != null) _unlocked.add(mine);
+        }
+        await _writeSentCache();
+      }
+    }
+  }
+
+  Future<void> _writeSentCache() async {
+    final id = _sentFor;
+    if (id == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('gpg_sent_$id', jsonEncode(_sent));
+      await prefs.setStringList('gpg_ach_$id', _unlocked.toList());
+    } catch (_) {}
+  }
+
+  /// Fin de plongée, ascension, sortie de l'appli : on envoie seulement les records battus
+  /// et les succès nouveaux. Rien n'est envoyé à l'ouverture des classements.
   Future<void> submitScores() async {
     final p = _player;
-    if (p == null || !signedIn) return;
-    for (final e in scoresOf(p).entries) {
-      if (e.value <= 0 || _sent[e.key] == e.value) continue;
-      try {
-        await gs.Leaderboards.submitScore(score: gs.Score(androidLeaderboardID: boards[e.key], value: e.value));
-        _sent[e.key] = e.value;
-      } catch (_) {}
-    }
-    await syncAchievements();
-  }
-
-  final Set<String> _unlocked = {};
-
-  /// Débloque dans Google Play les succès atteints dans le jeu.
-  Future<void> syncAchievements() async {
-    final p = _player;
-    if (p == null || !signedIn || achievementIds.isEmpty) return;
-    for (final a in achievements) {
-      final id = achievementIds[a.id];
-      if (id == null || _unlocked.contains(a.id) || !p.achDone(a)) continue;
-      try {
-        await gs.Achievements.unlock(achievement: gs.Achievement(androidID: id));
-        _unlocked.add(a.id);
-      } catch (_) {}
-    }
-  }
-
-  /// Les meilleurs scores d'un classement (monde ou amis). Null si indisponible.
-  Future<List<gs.LeaderboardScoreData>?> top(String board, {required bool friends, bool images = true}) async {
-    if (!signedIn) return null;
+    if (p == null || !signedIn || _submitting) return;
+    _submitting = true;
     try {
-      return await _serial(() => gs.Leaderboards.loadLeaderboardScores(
-            androidLeaderboardID: boards[board]!,
-            scope: friends ? gs.PlayerScope.friendsOnly : gs.PlayerScope.global,
-            timeScope: gs.TimeScope.allTime,
-            maxResults: 25,
-            ignoreImages: !images,
-          ));
-    } catch (_) {
-      return null;
+      await _readSentCache();
+      var changed = false;
+      for (final e in scoresOf(p).entries) {
+        if (e.value <= (_sent[e.key] ?? 0)) continue;
+        final ok = await _serial(() async {
+          await gs.Leaderboards.submitScore(score: gs.Score(androidLeaderboardID: boards[e.key], value: e.value));
+          return true;
+        });
+        if (ok == true) {
+          _sent[e.key] = e.value;
+          changed = true;
+        }
+      }
+      for (final a in achievements) {
+        final id = achievementIds[a.id];
+        if (id == null || _unlocked.contains(a.id) || !p.achDone(a)) continue;
+        final ok = await _serial(() async {
+          await gs.Achievements.unlock(achievement: gs.Achievement(androidID: id));
+          return true;
+        });
+        if (ok == true) {
+          _unlocked.add(a.id);
+          changed = true;
+        }
+      }
+      if (changed) await _writeSentCache();
+    } finally {
+      _submitting = false;
     }
   }
 
-  /// Scores gardés en mémoire, par « classement/monde ». L'écran les affiche tout de suite.
+  // --- Classements ---
+
+  /// Scores gardés sur le téléphone, par classement. L'écran les affiche tout de suite.
   final Map<String, List<BoardRow>> boardRows = {};
+
+  /// Ton rang quand tu n'es pas dans le top 25.
   final Map<String, int> boardRank = {};
-  final Map<String, DateTime> _boardAt = {};
+
+  /// Dernière actualisation réussie (tous les classements ensemble).
+  DateTime? boardsAt;
+
+  /// Classements pas encore rechargés pendant l'actualisation en cours.
   final Set<String> _boardLoading = {};
+  bool boardLoading(String board) => _boardLoading.contains(board);
+  bool get refreshing => _refreshing != null;
+
+  /// L'onglet regardé : il passe toujours en premier.
+  String? focus;
+
+  Future<void>? _refreshing;
+  Completer<void>? _focusDone;
 
   /// Vrai réseau (Google renvoie son cache sans prévenir quand on est hors ligne).
   bool online = true;
@@ -315,120 +373,236 @@ class PlayGames extends ChangeNotifier {
     return ok;
   }
 
-  static const _cacheKey = 'boards_cache';
+  /// Ouverture de l'écran : on recharge seulement si la dernière actualisation date de plus d'une minute.
+  void openBoards(String visible) {
+    focus = visible;
+    final at = boardsAt;
+    if (at == null || DateTime.now().difference(at).inSeconds >= 60) {
+      refreshBoards();
+    } else if (available && !signedIn) {
+      checkOnline();
+    }
+  }
+
+  /// Recharge tous les classements : l'onglet regardé d'abord, puis les autres en fond.
+  /// Le futur rendu se termine quand l'onglet regardé est prêt (pour le glisser vers le bas).
+  Future<void> refreshBoards() {
+    if (!signedIn) return available ? checkOnline() : Future.value();
+    if (_refreshing == null) {
+      final done = _focusDone = Completer<void>();
+      _refreshing = _refreshAll().whenComplete(() {
+        _refreshing = null;
+        if (!done.isCompleted) done.complete();
+        _boardLoading.clear();
+        notifyListeners();
+      });
+    }
+    return _focusDone!.future;
+  }
+
+  Future<void> _refreshAll() async {
+    if (!await checkOnline()) return; // Hors ligne : on garde le dernier classement connu.
+    final todo = boards.keys.toList();
+    _boardLoading
+      ..clear()
+      ..addAll(todo);
+    notifyListeners();
+    var any = false;
+    while (todo.isNotEmpty) {
+      final b = todo.contains(focus) ? focus! : todo.first;
+      todo.remove(b);
+      final ok = await _loadList(b);
+      any |= ok;
+      _boardLoading.remove(b);
+      if (ok) {
+        boardsAt = DateTime.now();
+        notifyListeners();
+      }
+      // L'onglet regardé est prêt : la roue du glisser vers le bas s'arrête.
+      if (b == focus && !_focusDone!.isCompleted) _focusDone!.complete();
+      if (ok) await _loadPhotos(b);
+    }
+    if (any) _saveBoardCache();
+  }
+
+  /// La liste seule, sans photos, en demandant à Google des données fraîches (pas son cache).
+  Future<bool> _loadList(String board) async {
+    final l = await _serial(() => gs.Leaderboards.loadLeaderboardScores(
+          androidLeaderboardID: boards[board]!,
+          scope: gs.PlayerScope.global,
+          timeScope: gs.TimeScope.allTime,
+          maxResults: 25,
+          forceRefresh: true,
+          ignoreImages: true,
+        ));
+    if (l == null) return false;
+    final rows = [
+      for (final e in l)
+        (
+          rank: e.rank,
+          name: e.scoreHolder.displayName,
+          raw: e.rawScore,
+          me: e.scoreHolder.playerID == playerId,
+          id: e.scoreHolder.playerID,
+        ),
+    ];
+    boardRows[board] = rows;
+    notifyListeners();
+    // Ton rang est dans la liste si tu es dans le top 25 ; sinon, une demande de plus.
+    if (!rows.any((r) => r.me)) {
+      final r = await _serial(() => gs.Leaderboards.getPlayerScoreObject(
+            androidLeaderboardID: boards[board]!,
+            scope: gs.PlayerScope.global,
+            timeScope: gs.TimeScope.allTime,
+          ));
+      if (r != null && r.rank > 0) {
+        boardRank[board] = r.rank;
+        notifyListeners();
+      }
+    }
+    return true;
+  }
+
+  // --- Photos : une par joueur, réduites, partagées entre tous les classements ---
+
+  static const _photoSize = 96;
+  static const _photoMaxAge = Duration(days: 3);
+  static const _photoMax = 120;
+
+  /// Photo réduite (PNG en base64, vide si le joueur n'en a pas) et date de chargement, par joueur.
+  final Map<String, ({String img, int at})> _photos = {};
+
+  static String photoKey(String? id, String name) => id ?? 'n:$name';
+
+  /// Photo d'une ligne de classement, ou null.
+  String? photoOf(BoardRow r) {
+    final img = _photos[photoKey(r.id, r.name)]?.img;
+    return img == null || img.isEmpty ? (r.me ? myPhoto : null) : img;
+  }
+
+  /// Ta photo Google Play.
+  String? get myPhoto {
+    final id = playerId;
+    final img = id == null ? null : _photos[id]?.img;
+    return img != null && img.isNotEmpty ? img : playerIcon;
+  }
+
+  bool _photoFresh(String key) {
+    final p = _photos[key];
+    return p != null && DateTime.now().millisecondsSinceEpoch - p.at < _photoMaxAge.inMilliseconds;
+  }
+
+  /// Ne demande que les photos des joueurs qu'on n'a pas encore (ou vieilles de plus de 3 jours),
+  /// et seulement jusqu'au dernier d'entre eux dans la liste.
+  Future<void> _loadPhotos(String board) async {
+    final rows = boardRows[board] ?? const [];
+    var last = -1;
+    for (var i = 0; i < rows.length; i++) {
+      if (!_photoFresh(photoKey(rows[i].id, rows[i].name))) last = i;
+    }
+    if (last < 0) return;
+    final l = await _serial(() => gs.Leaderboards.loadLeaderboardScores(
+          androidLeaderboardID: boards[board]!,
+          scope: gs.PlayerScope.global,
+          timeScope: gs.TimeScope.allTime,
+          maxResults: last + 1,
+          ignoreImages: false,
+        ));
+    if (l == null) return;
+    for (final e in l) {
+      final key = photoKey(e.scoreHolder.playerID, e.scoreHolder.displayName);
+      if (_photoFresh(key)) continue;
+      await _storePhoto(key, e.scoreHolder.iconImage);
+    }
+    notifyListeners();
+    _savePhotos();
+  }
+
+  /// Réduit la photo (96 px) avant de la garder : plus légère en mémoire et sur le téléphone.
+  Future<void> _storePhoto(String key, String? raw) async {
+    var img = '';
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final bytes = base64Decode(raw.contains(',') ? raw.substring(raw.indexOf(',') + 1) : raw);
+        final codec = await ui.instantiateImageCodec(bytes, targetWidth: _photoSize, targetHeight: _photoSize);
+        final frame = await codec.getNextFrame();
+        final data = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+        frame.image.dispose();
+        codec.dispose();
+        if (data != null) img = base64Encode(data.buffer.asUint8List());
+      } catch (_) {}
+    }
+    _photos[key] = (img: img, at: DateTime.now().millisecondsSinceEpoch);
+    if (_photos.length > _photoMax) {
+      // Trop de photos : on oublie les plus anciennes.
+      final old = _photos.entries.toList()..sort((a, b) => a.value.at - b.value.at);
+      for (final e in old.take(_photos.length - _photoMax)) {
+        _photos.remove(e.key);
+      }
+    }
+  }
+
+  static const _cacheKey = 'boards_cache_v2';
+  static const _photosKey = 'boards_photos_v1';
 
   Future<void> _readBoardCache() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      // Ancien cache (photos en pleine taille) : trop lourd, on le jette.
+      if (prefs.containsKey('boards_cache')) await prefs.remove('boards_cache');
       final raw = prefs.getString(_cacheKey);
-      if (raw == null) return;
-      final j = jsonDecode(raw) as Map<String, dynamic>;
-      final icons = (j['icons'] as Map<String, dynamic>? ?? {}).cast<String, String>();
-      (j['rows'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
-        boardRows[k] = [
-          for (final r in (v as List).cast<Map<String, dynamic>>())
-            (rank: r['k'] as int, name: r['n'] as String, raw: r['s'] as int, me: r['m'] as bool, icon: icons[r['n']]),
-        ];
-      });
-      (j['rank'] as Map<String, dynamic>? ?? {}).forEach((k, v) => boardRank[k] = v as int);
+      if (raw != null) {
+        final j = jsonDecode(raw) as Map<String, dynamic>;
+        (j['rows'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
+          boardRows[k] = [
+            for (final r in (v as List).cast<Map<String, dynamic>>())
+              (rank: r['k'] as int, name: r['n'] as String, raw: r['s'] as int, me: r['m'] as bool, id: r['i'] as String?),
+          ];
+        });
+        (j['rank'] as Map<String, dynamic>? ?? {}).forEach((k, v) => boardRank[k] = v as int);
+        final at = j['at'] as int?;
+        if (at != null) boardsAt = DateTime.fromMillisecondsSinceEpoch(at);
+      }
+      final ph = prefs.getString(_photosKey);
+      if (ph != null) {
+        (jsonDecode(ph) as Map<String, dynamic>).forEach((k, v) {
+          final m = v as Map<String, dynamic>;
+          _photos[k] = (img: m['p'] as String, at: m['t'] as int);
+        });
+      }
       notifyListeners();
     } catch (_) {}
   }
 
-  Timer? _cacheTimer;
+  void _saveBoardCache() async {
+    final data = jsonEncode({
+      'rows': {
+        for (final e in boardRows.entries)
+          e.key: [for (final r in e.value) {'k': r.rank, 'n': r.name, 's': r.raw, 'm': r.me, 'i': r.id}],
+      },
+      'rank': boardRank,
+      'at': boardsAt?.millisecondsSinceEpoch,
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_cacheKey, data);
+    } catch (_) {}
+  }
 
-  /// Écrit les classements sur le téléphone (regroupé, au plus une fois toutes les 3 secondes).
-  void _saveBoardCache() {
-    _cacheTimer?.cancel();
-    _cacheTimer = Timer(const Duration(seconds: 3), () async {
-      final icons = <String, String>{};
-      for (final l in boardRows.values) {
-        for (final r in l) {
-          if (r.icon != null && r.icon!.isNotEmpty && icons.length < 80) icons[r.name] = r.icon!;
-        }
-      }
+  Timer? _photoTimer;
+
+  /// Écrit les photos sur le téléphone (regroupé, au plus une fois toutes les 3 secondes).
+  void _savePhotos() {
+    _photoTimer?.cancel();
+    _photoTimer = Timer(const Duration(seconds: 3), () async {
       final data = jsonEncode({
-        'rows': {
-          for (final e in boardRows.entries)
-            e.key: [for (final r in e.value) {'k': r.rank, 'n': r.name, 's': r.raw, 'm': r.me}],
-        },
-        'rank': boardRank,
-        'icons': icons,
+        for (final e in _photos.entries) e.key: {'p': e.value.img, 't': e.value.at},
       });
       try {
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(_cacheKey, data);
+        await prefs.setString(_photosKey, data);
       } catch (_) {}
     });
-  }
-
-  static String boardKey(String board, bool world) => '$board/$world';
-  bool boardLoading(String key) => _boardLoading.contains(key);
-
-  /// Charge un classement : d'abord sans photos (rapide), le rang à part, puis les photos.
-  Future<void> loadBoard(String board, {required bool world}) async {
-    final key = boardKey(board, world);
-    final at = _boardAt[key];
-    if (!signedIn) {
-      // Pas de compte : on sait au moins dire si on est hors ligne.
-      if (available) await checkOnline();
-      return;
-    }
-    if (_boardLoading.contains(key) || (at != null && DateTime.now().difference(at).inSeconds < 60)) return;
-    _boardLoading.add(key);
-    notifyListeners();
-    try {
-      if (!await checkOnline()) {
-        // Hors ligne : on garde le dernier classement connu, on réessaiera plus tard.
-        _boardAt[key] = DateTime.now().subtract(const Duration(seconds: 40));
-        return;
-      }
-      List<BoardRow> rows(List<gs.LeaderboardScoreData> l, {List<BoardRow>? old}) => [
-            for (final e in l)
-              (
-                rank: e.rank,
-                name: e.scoreHolder.displayName,
-                raw: e.rawScore,
-                me: e.scoreHolder.playerID == playerId,
-                // Les photos déjà chargées restent pendant la mise à jour.
-                icon: e.scoreHolder.iconImage ??
-                    old?.where((o) => o.name == e.scoreHolder.displayName).firstOrNull?.icon,
-              ),
-          ];
-      final rankF = mine(board, friends: !world);
-      final fast = await top(board, friends: !world, images: false);
-      if (fast != null) {
-        boardRows[key] = rows(fast, old: boardRows[key]);
-        _boardAt[key] = DateTime.now();
-        notifyListeners();
-      }
-      final r = await rankF;
-      if (r != null && r.rank > 0) {
-        boardRank[key] = r.rank;
-        notifyListeners();
-      }
-      if (fast == null) {
-        // Pas de réseau : on réessaiera dans 15 secondes, pas à chaque image.
-        _boardAt[key] = DateTime.now().subtract(const Duration(seconds: 45));
-        return;
-      }
-      final full = await top(board, friends: !world);
-      if (full != null) {
-        boardRows[key] = rows(full, old: boardRows[key]);
-        notifyListeners();
-      }
-      _saveBoardCache();
-    } finally {
-      _boardLoading.remove(key);
-      notifyListeners();
-    }
-  }
-
-  /// Tous les classements mondiaux, à la suite (Google Play Jeux ne répond qu'à une demande à la fois).
-  Future<void> loadAllBoards() async {
-    for (final b in boards.keys) {
-      await loadBoard(b, world: true);
-    }
   }
 
   /// File d'attente : une seule demande à Google Play Jeux à la fois, et jamais plus de 10 s d'attente.
@@ -446,13 +620,6 @@ class PlayGames extends ChangeNotifier {
     return c.future;
   }
 
-  /// Après la connexion : tous les classements « Monde » sont préchargés en arrière-plan.
-  Future<void> prefetchBoards() async {
-    for (final b in boards.keys) {
-      await loadBoard(b, world: true);
-    }
-  }
-
   /// Page Google Play Jeux des succès.
   Future<void> showAchievements() async {
     if (!signedIn) {
@@ -462,19 +629,5 @@ class PlayGames extends ChangeNotifier {
     try {
       await gs.Achievements.showAchievements();
     } catch (_) {}
-  }
-
-  /// Le rang du joueur dans un classement.
-  Future<gs.LeaderboardScoreData?> mine(String board, {required bool friends}) async {
-    if (!signedIn) return null;
-    try {
-      return await _serial(() => gs.Leaderboards.getPlayerScoreObject(
-            androidLeaderboardID: boards[board]!,
-            scope: friends ? gs.PlayerScope.friendsOnly : gs.PlayerScope.global,
-            timeScope: gs.TimeScope.allTime,
-          ));
-    } catch (_) {
-      return null;
-    }
   }
 }

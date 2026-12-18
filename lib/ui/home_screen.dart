@@ -224,6 +224,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     ];
     final records = player.recordDiveResults(
         catches: results, maxDepth: outcome.maxDepth, chests: outcome.chests.length, dodges: outcome.perfectDodges, bestCombo: outcome.bestCombo);
+    // Records battus et succès nouveaux : envoyés à Google en fin de plongée (rien sinon).
+    PlayGames.instance.submitScores();
     player.logDive(DiveLog(
       time: DateTime.now(),
       depth: outcome.maxDepth,

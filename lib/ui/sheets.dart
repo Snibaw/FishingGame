@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
@@ -1349,6 +1350,8 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
                   );
                   if (ok == true && ctx.mounted) {
                     player.ascend();
+                    // Nouveau record d'ascensions : envoyé tout de suite à Google.
+                    PlayGames.instance.submitScores();
                     Navigator.pop(ctx, true);
                   }
                 },
@@ -2040,24 +2043,39 @@ class _Leaderboard extends StatefulWidget {
 
 class _LeaderboardState extends State<_Leaderboard> {
   int _cat = 0;
-  /// Classement mondial seulement (plus d'onglet Amis).
-  static const _world = true;
 
-  // Connexion Google qui arrive pendant qu'on regarde : on recharge.
+  // Connexion Google ou classement qui arrive pendant qu'on regarde : on redessine.
   void _onGames() => mounted ? setState(() {}) : null;
+
+  /// Fait vivre « mis à jour il y a X min ».
+  Timer? _clock;
 
   @override
   void initState() {
     super.initState();
     PlayGames.instance.addListener(_onGames);
-    // Tous les classements (Monde et Amis) se chargent d'un coup : changer d'onglet est instantané.
-    PlayGames.instance.refreshBoards().then((_) => PlayGames.instance.loadAllBoards());
+    // Rien n'est envoyé à l'ouverture. On recharge seulement si le classement a plus d'une minute :
+    // l'onglet regardé d'abord, puis les autres en fond.
+    PlayGames.instance.openBoards(_boards[_cat].icon);
+    _clock = Timer.periodic(const Duration(seconds: 20), (_) => _onGames());
   }
 
   @override
   void dispose() {
+    _clock?.cancel();
     PlayGames.instance.removeListener(_onGames);
     super.dispose();
+  }
+
+  /// « Mis à jour il y a 3 min ».
+  static String _ago(DateTime at) {
+    final m = DateTime.now().difference(at).inMinutes;
+    if (m < 1) return 'Mis à jour à l\'instant';
+    if (m < 60) return 'Mis à jour il y a $m min';
+    final h = m ~/ 60;
+    if (h < 24) return 'Mis à jour il y a $h h';
+    final d = h ~/ 24;
+    return 'Mis à jour il y a $d jour${d > 1 ? 's' : ''}';
   }
 
   List<_Board> get _boards {
@@ -2079,15 +2097,13 @@ class _LeaderboardState extends State<_Leaderboard> {
   @override
   Widget build(BuildContext context) {
     final b = _boards[_cat];
-    final key = PlayGames.boardKey(b.icon, _world);
-    // Après l'image (le chargement prévient l'écran, jamais pendant sa construction).
-    WidgetsBinding.instance.addPostFrameCallback((_) => PlayGames.instance.loadBoard(b.icon, world: _world));
+    final key = b.icon;
     final online = PlayGames.instance.boardRows[key];
     // Avec Google Play Jeux : les vrais joueurs. Sinon (ou en attendant) : toi seul.
     final g = PlayGames.instance;
     // Ton pseudo et ta photo Google Play quand tu es connecté.
     final onlineMe = online?.where((e) => e.me).firstOrNull;
-    final meEntry = (name: g.playerName ?? onlineMe?.name ?? 'Toi', score: b.text, me: true, icon: g.playerIcon ?? onlineMe?.icon);
+    final meEntry = (name: g.playerName ?? onlineMe?.name ?? 'Toi', score: b.text, me: true, icon: g.myPhoto);
     // Ton record local passe avant un score Google pas encore à jour : le haut et le bas concordent.
     final localRaw = g.scoresOf(widget.player)[b.icon] ?? 0;
     final sorted = online == null
@@ -2097,7 +2113,7 @@ class _LeaderboardState extends State<_Leaderboard> {
         ? [meEntry]
         : [
             for (final e in sorted)
-              (name: e.row.name, score: _fmt(b.icon, e.raw), me: e.row.me, icon: e.row.icon ?? (e.row.me ? meEntry.icon : null))
+              (name: e.row.name, score: _fmt(b.icon, e.raw), me: e.row.me, icon: g.photoOf(e.row))
           ];
     final meIndex = sorted?.indexWhere((e) => e.row.me) ?? -1;
     final myRank = sorted == null || sorted.isEmpty
@@ -2171,6 +2187,8 @@ class _LeaderboardState extends State<_Leaderboard> {
                       onTap: () {
                         Feel.select();
                         setState(() => _cat = i);
+                        // Actualisation en cours : cet onglet passe devant les autres.
+                        PlayGames.instance.focus = _boards[i].icon;
                       },
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 200),
@@ -2200,6 +2218,20 @@ class _LeaderboardState extends State<_Leaderboard> {
               ),
               const SizedBox(height: 12),
               // Actualisation en cours : une petite roue, pour que le joueur sache que ça arrive.
+              // Sinon : l'âge du classement affiché.
+              if (PlayGames.instance.online && !PlayGames.instance.boardLoading(key) && PlayGames.instance.signedIn && PlayGames.instance.boardsAt != null && online != null && online.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    decoration: BoxDecoration(color: const Color(0x33000000), borderRadius: BorderRadius.circular(14)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.update_rounded, color: Colors.white, size: 16),
+                      const SizedBox(width: 6),
+                      Text(_ago(PlayGames.instance.boardsAt!), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+                    ]),
+                  ),
+                ),
               if (PlayGames.instance.online && PlayGames.instance.boardLoading(key))
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -2253,12 +2285,21 @@ class _LeaderboardState extends State<_Leaderboard> {
                     color: Sea.cream,
                     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                   ),
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
-                    children: [
-                      for (var i = 0; i < entries.length; i++) _RankRow(rank: i + 1, entry: entries[i], unit: b.unit),
-                      for (var i = entries.length; i < 6; i++) _RankRow(rank: i + 1, entry: null, unit: b.unit),
-                    ],
+                  // Glisser vers le bas : actualisation tout de suite, même avant la minute.
+                  child: RefreshIndicator(
+                    color: Sea.coral,
+                    onRefresh: () {
+                      PlayGames.instance.focus = b.icon;
+                      return PlayGames.instance.refreshBoards();
+                    },
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
+                      children: [
+                        for (var i = 0; i < entries.length; i++) _RankRow(rank: i + 1, entry: entries[i], unit: b.unit),
+                        for (var i = entries.length; i < 6; i++) _RankRow(rank: i + 1, entry: null, unit: b.unit),
+                      ],
+                    ),
                   ),
                 ),
               ),
