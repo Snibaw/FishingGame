@@ -15,6 +15,7 @@ import '../game/scenery.dart';
 import '../game/sprites.dart';
 import '../game/dive_game.dart';
 import '../game/feel.dart';
+import '../state/play_games.dart';
 import '../state/player.dart';
 import '../game/notifier.dart';
 import 'dive_screen.dart';
@@ -51,6 +52,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     Wallet.listenable = widget.player;
     Wallet.read = () => (widget.player.gold, widget.player.scales, widget.player.pearls);
     WidgetsBinding.instance.addPostFrameCallback((_) => _dailyGift());
+    // Google Play Jeux : connexion automatique, classements et sauvegarde dans le cloud.
+    PlayGames.instance.start(widget.player, onConflict: _askCloudSave);
     // Retour dans l'appli : cadeau du jour et pêche de la flotte, si on est bien sur l'accueil.
     _life = AppLifecycleListener(onPause: () => Notifier.scheduleFleet(player), onResume: () {
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
@@ -60,6 +63,31 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   late final AppLifecycleListener _life;
+
+  /// Une sauvegarde Google plus avancée existe : on demande avant de remplacer quoi que ce soit.
+  Future<bool> _askCloudSave(CloudSave cloud) async {
+    if (!mounted) return false;
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (d) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: WoodPanel(
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Sauvegarde Google trouvée', textAlign: TextAlign.center, style: TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 10),
+            Text('Sur ton compte : niveau ${cloud.level}, ${shortNumber(cloud.totalGold)} or gagnés.\nIci : niveau ${player.level}, ${shortNumber(player.totalGoldEarned)} or gagnés.',
+                textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontSize: 15, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 16),
+            RopeButton(label: 'Récupérer', width: 230, height: 54, fontSize: 19, onTap: () => Navigator.pop(d, true)),
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Garder la partie de ce téléphone', style: TextStyle(color: Sea.inkSoft))),
+          ]),
+        ),
+      ),
+    );
+    return ok == true;
+  }
 
   /// Série de connexion : le cadeau du jour, au premier passage de la journée.
   Future<void> _dailyGift() async {

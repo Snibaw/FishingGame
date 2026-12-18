@@ -1083,6 +1083,29 @@ class Player extends ChangeNotifier {
     await prefs.setString(_key, jsonEncode(_toJson()));
   }
 
+  /// La partie entière, pour la sauvegarde Google.
+  String exportSave() => jsonEncode(_toJson());
+
+  /// Remplace la partie par une sauvegarde Google. L'ancienne reste en copie de secours.
+  Future<bool> importSave(String raw) async {
+    final prefs = await SharedPreferences.getInstance();
+    final before = prefs.getString(_key);
+    try {
+      _fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      if (before != null) {
+        try {
+          _fromJson(jsonDecode(before) as Map<String, dynamic>);
+        } catch (_) {}
+      }
+      return false;
+    }
+    if (before != null) await prefs.setString(_backupKey, before);
+    await prefs.setString(_key, raw);
+    notifyListeners();
+    return true;
+  }
+
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_key);

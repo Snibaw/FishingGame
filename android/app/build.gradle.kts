@@ -67,4 +67,6 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Google Play Jeux (même version que le plugin games_services).
+    implementation("com.google.android.gms:play-services-games-v2:21.0.0")
 }

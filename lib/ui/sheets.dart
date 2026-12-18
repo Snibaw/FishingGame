@@ -13,6 +13,7 @@ import '../data/variants.dart';
 import '../data/zones.dart';
 import '../game/fish_painter.dart';
 import '../game/notifier.dart';
+import '../state/play_games.dart';
 import '../state/player.dart';
 import 'aquarium.dart';
 import 'fx.dart' show CardFace, LivelyCard, SizeCompare, showCardUpgradeFx;
@@ -1889,7 +1890,7 @@ class _Board {
 }
 
 /// Écran Classements, version finale : catégories, Amis / Monde, podium, liste des rangs,
-/// et ta position collée en bas. Pour l'instant, le seul participant, c'est toi.
+/// et ta position collée en bas. Scores de Google Play Jeux quand on est connecté, sinon toi seul.
 class _Leaderboard extends StatefulWidget {
   const _Leaderboard({required this.player});
   final Player player;
@@ -1901,6 +1902,32 @@ class _Leaderboard extends StatefulWidget {
 class _LeaderboardState extends State<_Leaderboard> {
   int _cat = 0;
   bool _world = false;
+
+  /// Scores Google Play Jeux, par classement et portée (monde / amis).
+  final Map<String, List<({int rank, String name, int raw, bool me})>> _online = {};
+  final Map<String, int> _myRank = {};
+  final Set<String> _loading = {};
+
+  String _fmt(String board, int raw) => board == 'rank_gold' || board == 'rank_dive' ? _short(raw) : '$raw';
+
+  Future<void> _fetch(String board, bool world) async {
+    final g = PlayGames.instance;
+    final key = '$board/$world';
+    if (!g.signedIn || _online.containsKey(key) || !_loading.add(key)) return;
+    // Nos records partent d'abord, pour qu'on se retrouve bien dans la liste.
+    await g.submitScores();
+    final top = await g.top(board, friends: !world);
+    final mine = await g.mine(board, friends: !world);
+    _loading.remove(key);
+    if (!mounted || top == null) return;
+    setState(() {
+      _online[key] = [
+        for (final e in top)
+          (rank: e.rank, name: e.scoreHolder.displayName, raw: e.rawScore, me: e.scoreHolder.playerID == g.playerId),
+      ];
+      if (mine != null && mine.rank > 0) _myRank[key] = mine.rank;
+    });
+  }
 
   List<_Board> get _boards {
     final p = widget.player;
@@ -1919,8 +1946,14 @@ class _LeaderboardState extends State<_Leaderboard> {
   @override
   Widget build(BuildContext context) {
     final b = _boards[_cat];
-    // Les participants : seulement le joueur pour l'instant (Google Play Jeux plus tard).
-    final entries = [(name: 'Toi', score: b.text, me: true)];
+    final key = '${b.icon}/$_world';
+    _fetch(b.icon, _world);
+    final online = _online[key];
+    // Avec Google Play Jeux : les vrais joueurs. Sinon (ou en attendant) : toi seul.
+    final entries = online == null || online.isEmpty
+        ? [(name: 'Toi', score: b.text, me: true)]
+        : [for (final e in online) (name: e.me ? 'Toi' : e.name, score: _fmt(b.icon, e.raw), me: e.me)];
+    final myRank = online == null || online.isEmpty ? 1 : (_myRank[key] ?? (online.where((e) => e.me).firstOrNull?.rank ?? 0));
     return Scaffold(
       backgroundColor: const Color(0xFF0E5C8C),
       body: Container(
@@ -2062,7 +2095,7 @@ class _LeaderboardState extends State<_Leaderboard> {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
-                  child: _RankRow(rank: 1, entry: entries.first, unit: b.unit, sticky: true),
+                  child: _RankRow(rank: myRank, entry: (name: 'Toi', score: b.text, me: true), unit: b.unit, sticky: true),
                 ),
               ),
             ],
@@ -2137,7 +2170,7 @@ class _Podium extends StatelessWidget {
             ),
             alignment: Alignment.topCenter,
             padding: const EdgeInsets.only(top: 6),
-            child: Text('$rank',
+            child: Text(rank > 0 ? '$rank' : '-',
                 style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900, shadows: [
                   Shadow(color: Color(0x55000000), blurRadius: 4),
                 ])),
@@ -2170,7 +2203,7 @@ class _RankRow extends StatelessWidget {
       child: Row(children: [
         SizedBox(
           width: 34,
-          child: Text('$rank',
+          child: Text(rank > 0 ? '$rank' : '-',
               textAlign: TextAlign.center,
               style: TextStyle(color: rank <= 3 && e != null ? Sea.rareShadow : Sea.inkSoft, fontWeight: FontWeight.w900, fontSize: 18)),
         ),
@@ -2235,6 +2268,7 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false}) asyn
                 value: Notifier.fleetOn,
                 onChanged: (v) => setSheet(() => Notifier.setFleet(v)),
               ),
+              if (!inDive && PlayGames.instance.available) const _PlayGamesBox(),
               if (inDive) ...[
                 const SizedBox(height: 10),
                 RopeButton(
@@ -2257,6 +2291,103 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false}) asyn
     ),
   );
   return quit == true;
+}
+
+/// Réglages : compte Google Play Jeux et sauvegarde dans le cloud.
+class _PlayGamesBox extends StatelessWidget {
+  const _PlayGamesBox();
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: PlayGames.instance,
+        builder: (context, _) {
+          final g = PlayGames.instance;
+          final last = g.lastCloudSave;
+          String ago() {
+            if (last == null) return 'pas encore';
+            final m = DateTime.now().difference(last).inMinutes;
+            return m < 1 ? 'à l\'instant' : 'il y a $m min';
+          }
+
+          return Container(
+            margin: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Sea.rowA,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Sea.rowABorder, width: 2),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                const Icon(Icons.sports_esports_rounded, color: Sea.teal, size: 26),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(g.signedIn ? 'Google Play Jeux : ${g.playerName ?? 'connecté'}' : 'Google Play Jeux',
+                      style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+                ),
+              ]),
+              const SizedBox(height: 6),
+              if (!g.signedIn)
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: Sea.teal),
+                  onPressed: g.signIn,
+                  child: const Text('Se connecter', style: TextStyle(fontWeight: FontWeight.w900)),
+                )
+              else ...[
+                Text('Sauvegarde Google : ${ago()}', style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                Row(children: [
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: Sea.teal, padding: const EdgeInsets.symmetric(horizontal: 6)),
+                      onPressed: g.busy ? null : () => g.uploadNow(),
+                      child: const FittedBox(child: Text('Sauvegarder', style: TextStyle(fontWeight: FontWeight.w900))),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: g.busy ? null : () => _restore(context),
+                      child: const FittedBox(child: Text('Récupérer', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900))),
+                    ),
+                  ),
+                ]),
+              ],
+            ]),
+          );
+        },
+      );
+
+  Future<void> _restore(BuildContext context) async {
+    final g = PlayGames.instance;
+    final cloud = await g.readCloud();
+    if (!context.mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: WoodPanel(
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(cloud == null ? 'Aucune sauvegarde Google' : 'Récupérer la sauvegarde Google ?',
+                textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            if (cloud != null)
+              Text('Niveau ${cloud.level}, ${shortNumber(cloud.totalGold)} or gagnés. Elle remplace la partie de ce téléphone.',
+                  textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontSize: 15)),
+            const SizedBox(height: 16),
+            if (cloud != null)
+              RopeButton(label: 'Récupérer', width: 220, height: 52, fontSize: 18, onTap: () => Navigator.pop(d, true)),
+            TextButton(onPressed: () => Navigator.pop(d, false), child: Text(cloud == null ? 'OK' : 'Annuler', style: const TextStyle(color: Sea.inkSoft))),
+          ]),
+        ),
+      ),
+    );
+    if (ok == true && cloud != null) {
+      final p = g.player;
+      if (p != null) await p.importSave(cloud.raw);
+    }
+  }
 }
 
 /// Carte des régions : une coupe de l'océan, de la surface à la fosse, avec ce qu'on y a trouvé.

@@ -1,0 +1,216 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart';
+import 'package:games_services/games_services.dart' as gs;
+
+import 'player.dart';
+
+/// Une sauvegarde trouvée dans le cloud Google, plus avancée que celle du téléphone.
+class CloudSave {
+  const CloudSave({required this.raw, required this.level, required this.totalGold, required this.savedAt});
+  final String raw;
+  final int level, totalGold, savedAt;
+}
+
+/// Google Play Jeux : connexion, classements mondiaux et sauvegarde dans le cloud.
+/// Tout est facultatif : sans connexion (ou hors Android), le jeu marche comme avant.
+class PlayGames extends ChangeNotifier {
+  PlayGames._();
+  static final PlayGames instance = PlayGames._();
+
+  /// Identifiants des classements (Play Console, projet 385860946645).
+  static const boards = {
+    'rank_gold': 'CgkI1ZXruJ0LEAIQAQ',
+    'rank_depth': 'CgkI1ZXruJ0LEAIQAg',
+    'rank_dive': 'CgkI1ZXruJ0LEAIQAw',
+    'rank_species': 'CgkI1ZXruJ0LEAIQBA',
+    'rank_size': 'CgkI1ZXruJ0LEAIQBQ',
+    'rank_combo': 'CgkI1ZXruJ0LEAIQBg',
+    'ascension': 'CgkI1ZXruJ0LEAIQBw',
+  };
+
+  static const _saveName = 'fishing_evolved_save';
+
+  bool get available => !kIsWeb && Platform.isAndroid;
+
+  Player? _player;
+  Player? get player => _player;
+  String? playerId, playerName;
+  bool get signedIn => playerId != null;
+  bool busy = false;
+
+  /// Dernier envoi au cloud réussi.
+  DateTime? lastCloudSave;
+  String? lastError;
+
+  final Map<String, int> _sent = {};
+  Timer? _uploadTimer;
+  bool _dirty = false;
+
+  /// Appelée par l'accueil. [onConflict] demande au joueur s'il veut récupérer une sauvegarde plus avancée.
+  Future<void> start(Player player, {required Future<bool> Function(CloudSave cloud) onConflict}) async {
+    _player = player;
+    if (!available) return;
+    player.addListener(_onPlayerChanged);
+    gs.GameAuth.player.listen((p) {
+      final was = playerId;
+      playerId = p?.playerID;
+      playerName = p?.displayName;
+      notifyListeners();
+      if (was == null && playerId != null) _afterSignIn(onConflict);
+    }, onError: (_) {});
+    try {
+      await gs.GameAuth.signIn(ignoreImages: true);
+    } catch (e) {
+      lastError = '$e';
+      notifyListeners();
+    }
+  }
+
+  /// Bouton « Se connecter » des réglages.
+  Future<void> signIn() async {
+    if (!available) return;
+    try {
+      await gs.GameAuth.signIn(ignoreImages: true);
+    } catch (e) {
+      lastError = '$e';
+      notifyListeners();
+    }
+  }
+
+  Future<void> _afterSignIn(Future<bool> Function(CloudSave cloud) onConflict) async {
+    final p = _player;
+    if (p == null) return;
+    final cloud = await _readCloud();
+    if (cloud != null && cloud.totalGold > p.totalGoldEarned) {
+      final take = await onConflict(cloud);
+      if (take) {
+        await p.importSave(cloud.raw);
+      }
+    }
+    await uploadNow();
+    await submitScores();
+  }
+
+  Future<CloudSave?> _readCloud() async {
+    try {
+      final s = await gs.SaveGame.loadGame(name: _saveName);
+      if (s == null || s.isEmpty) return null;
+      final j = jsonDecode(s) as Map<String, dynamic>;
+      return CloudSave(
+        raw: jsonEncode(j['data']),
+        level: j['lvl'] as int? ?? 0,
+        totalGold: j['gold'] as int? ?? 0,
+        savedAt: j['at'] as int? ?? 0,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Récupère la sauvegarde du cloud (réglages), si elle existe.
+  Future<CloudSave?> readCloud() => signedIn ? _readCloud() : Future.value(null);
+
+  void _onPlayerChanged() {
+    _dirty = true;
+    // Une sauvegarde dans le cloud au plus toutes les 45 secondes.
+    _uploadTimer ??= Timer(const Duration(seconds: 45), () {
+      _uploadTimer = null;
+      if (_dirty) uploadNow();
+      submitScores();
+    });
+  }
+
+  /// L'appli passe en arrière-plan : on envoie tout de suite ce qui a changé.
+  void onPause() {
+    if (_dirty) uploadNow();
+    submitScores();
+  }
+
+  /// Envoie la partie dans le cloud (aussi quand l'appli passe en arrière-plan).
+  Future<bool> uploadNow() async {
+    final p = _player;
+    if (p == null || !signedIn || busy) return false;
+    busy = true;
+    _dirty = false;
+    try {
+      final blob = jsonEncode({
+        'v': 1,
+        'at': DateTime.now().millisecondsSinceEpoch,
+        'lvl': p.level,
+        'gold': p.totalGoldEarned,
+        'data': jsonDecode(p.exportSave()),
+      });
+      await gs.SaveGame.saveGame(
+        data: blob,
+        name: _saveName,
+        description: 'Niveau ${p.level}, record ${p.bestDepth.round()} m',
+      );
+      lastCloudSave = DateTime.now();
+      lastError = null;
+      return true;
+    } catch (e) {
+      lastError = '$e';
+      _dirty = true;
+      return false;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Les 7 records du joueur, envoyés seulement s'ils ont changé.
+  Map<String, int> scoresOf(Player p) => {
+        'rank_gold': p.totalGoldEarned,
+        'rank_depth': p.bestDepth.round(),
+        'rank_dive': p.bestDiveGold,
+        'rank_species': p.speciesAndVariants,
+        'rank_size': p.biggestFishCm.round(),
+        'rank_combo': p.bestCombo,
+        'ascension': p.ascensions,
+      };
+
+  Future<void> submitScores() async {
+    final p = _player;
+    if (p == null || !signedIn) return;
+    for (final e in scoresOf(p).entries) {
+      if (e.value <= 0 || _sent[e.key] == e.value) continue;
+      try {
+        await gs.Leaderboards.submitScore(score: gs.Score(androidLeaderboardID: boards[e.key], value: e.value));
+        _sent[e.key] = e.value;
+      } catch (_) {}
+    }
+  }
+
+  /// Les meilleurs scores d'un classement (monde ou amis). Null si indisponible.
+  Future<List<gs.LeaderboardScoreData>?> top(String board, {required bool friends}) async {
+    if (!signedIn) return null;
+    try {
+      return await gs.Leaderboards.loadLeaderboardScores(
+        androidLeaderboardID: boards[board]!,
+        scope: friends ? gs.PlayerScope.friendsOnly : gs.PlayerScope.global,
+        timeScope: gs.TimeScope.allTime,
+        maxResults: 25,
+        ignoreImages: true,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Le rang du joueur dans un classement.
+  Future<gs.LeaderboardScoreData?> mine(String board, {required bool friends}) async {
+    if (!signedIn) return null;
+    try {
+      return await gs.Leaderboards.getPlayerScoreObject(
+        androidLeaderboardID: boards[board]!,
+        scope: friends ? gs.PlayerScope.friendsOnly : gs.PlayerScope.global,
+        timeScope: gs.TimeScope.allTime,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+}

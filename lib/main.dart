@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'game/feel.dart';
 import 'game/notifier.dart';
 import 'game/sprites.dart';
+import 'state/play_games.dart';
 import 'state/player.dart';
 import 'ui/home_screen.dart';
 import 'ui/theme.dart';
@@ -14,7 +15,10 @@ Future<void> main() async {
   // Plein écran : barres du système cachées (un glissement depuis le bord les rappelle).
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   // Son coupé quand l'appli passe en arrière-plan.
-  AppLifecycleListener(onStateChange: (s) => Feel.setPaused(s != AppLifecycleState.resumed));
+  AppLifecycleListener(onStateChange: (s) {
+    Feel.setPaused(s != AppLifecycleState.resumed);
+    if (s == AppLifecycleState.paused) PlayGames.instance.onPause();
+  });
   runApp(const FishingEvolvedApp());
 }
 
