@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter/painting.dart' show HSVColor;
@@ -37,7 +38,7 @@ void drawFish(
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14),
     );
   }
-  if (!silhouette && variant != Variant.normal && variant != Variant.fantome) {
+  if (!silhouette && variant != Variant.normal && variant != Variant.fantome && _spriteOf(s) == null) {
     canvas.drawOval(
       Rect.fromCenter(center: Offset.zero, width: length * 1.15, height: h * 1.6),
       Paint()
@@ -189,49 +190,112 @@ Offset fishMouthOffset(Species s, double length) {
 void _drawSprite(Canvas canvas, Image img, double length, double wobble, bool silhouette, Variant v, [Color silhouetteColor = const Color(0xFF10202E)]) {
   final h = length * img.height / img.width;
   final paint = Paint()..filterQuality = FilterQuality.medium;
-  if (silhouette) {
-    paint.colorFilter = ColorFilter.mode(silhouetteColor, BlendMode.srcIn);
-  } else {
-    switch (v) {
-      case Variant.normal:
-        break;
-      case Variant.argente:
-        paint.colorFilter = const ColorFilter.matrix(<double>[
-          0.33, 0.33, 0.33, 0, 40, //
-          0.33, 0.33, 0.33, 0, 45,
-          0.33, 0.33, 0.33, 0, 55,
-          0, 0, 0, 1, 0,
-        ]);
-      case Variant.dore:
-        paint.colorFilter = const ColorFilter.matrix(<double>[
-          0.45, 0.45, 0.2, 0, 70, //
-          0.35, 0.35, 0.15, 0, 40,
-          0.1, 0.1, 0.05, 0, 0,
-          0, 0, 0, 1, 0,
-        ]);
-      case Variant.arcEnCiel:
-        paint.colorFilter = ColorFilter.mode(HSVColor.fromAHSV(1, (wobble * 40) % 360, 0.7, 1).toColor(), BlendMode.modulate);
-      case Variant.fantome:
-        paint.color = const Color(0x77FFFFFF);
-        paint.colorFilter = const ColorFilter.mode(Color(0xFFB8F2FF), BlendMode.modulate);
-      case Variant.shiny:
-        // Rotation de teinte d'environ 150°.
-        paint.colorFilter = const ColorFilter.matrix(<double>[
-          -0.33, 0.67, 0.67, 0, 0, //
-          0.67, -0.33, 0.67, 0, 0,
-          0.67, 0.67, -0.33, 0, 0,
-          0, 0, 0, 1, 0,
-        ]);
+  final vertical = img.height > img.width * 1.2;
+  void draw(Paint p) {
+    if (vertical) {
+      canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+          Rect.fromCenter(center: Offset.zero, width: length, height: h), p);
+    } else {
+      _drawSwimming(canvas, img, length, h, wobble, p);
     }
   }
-  if (img.height > img.width * 1.2) {
-    // Silhouette verticale (hippocampe, raie vue de dessus) : un léger balancement au lieu de l'ondulation.
+
+  if (vertical) {
+    // Silhouette verticale (hippocampe) : un léger balancement au lieu de l'ondulation.
     canvas.rotate(sin(wobble * 0.6) * 0.08);
-    canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
-        Rect.fromCenter(center: Offset.zero, width: length, height: h), paint);
+  }
+  if (silhouette) {
+    paint.colorFilter = ColorFilter.mode(silhouetteColor, BlendMode.srcIn);
+    draw(paint);
     return;
   }
-  _drawSwimming(canvas, img, length, h, wobble, paint);
+  if (v != Variant.normal) _variantOutline(canvas, length, h, wobble, v, draw);
+  if (v == Variant.fantome) {
+    // Fantomatique : le poisson lui-même devient translucide et bleuté (d'un seul bloc, sans bandes).
+    paint.colorFilter = const ColorFilter.matrix(<double>[
+      0.8, 0, 0, 0, 30, //
+      0, 0.85, 0, 0, 40,
+      0, 0, 0.9, 0, 55,
+      0, 0, 0, 1, 0,
+    ]);
+    canvas.saveLayer(Rect.fromCenter(center: Offset.zero, width: length * 1.4, height: h * 1.8), Paint()..color = const Color(0x80FFFFFF));
+    draw(paint);
+    canvas.restore();
+  } else {
+    draw(paint);
+  }
+  if (v == Variant.dore || v == Variant.arcEnCiel || v == Variant.shiny) _sparkles(canvas, length, h, wobble, v);
+}
+
+/// Contour coloré autour du sprite (au lieu de teinter tout le poisson) : doré, argenté,
+/// arc-en-ciel qui tourne, fantôme pâle, shiny rose et bleu.
+void _variantOutline(Canvas canvas, double length, double h, double wobble, Variant v, void Function(Paint) draw) {
+  final r = max(1.6, length * 0.016);
+  final bounds = Rect.fromCenter(center: Offset.zero, width: length * 1.3 + r * 8, height: h * 1.6 + r * 8);
+  final pulse = 0.75 + 0.25 * sin(wobble * 0.8);
+  // Halo doux, puis contour net : les deux prennent la couleur de la variante.
+  for (final (blur, alpha, reach) in [(r * 1.6, 0.55 * pulse, 1.9), (0.0, 1.0, 1.0)]) {
+    canvas.saveLayer(bounds, Paint()..imageFilter = blur > 0 ? ImageFilter.blur(sigmaX: blur, sigmaY: blur) : null);
+    final white = Paint()..colorFilter = const ColorFilter.mode(Color(0xFFFFFFFF), BlendMode.srcIn);
+    for (var i = 0; i < 8; i++) {
+      final a = i * pi / 4;
+      canvas.save();
+      canvas.translate(cos(a) * r * reach, sin(a) * r * reach);
+      draw(white);
+      canvas.restore();
+    }
+    final Shader shader = switch (v) {
+      Variant.dore => Gradient.linear(Offset(0, -h / 2), Offset(0, h / 2),
+          [const Color(0xFFFFF59D), const Color(0xFFFFC107), const Color(0xFFFF8F00)], [0, 0.5, 1]),
+      Variant.argente => Gradient.linear(Offset(-length / 2, -h / 2), Offset(length / 2, h / 2),
+          [const Color(0xFFFFFFFF), const Color(0xFFB0BEC5), const Color(0xFFECEFF1), const Color(0xFF90A4AE)], [0, 0.35, 0.65, 1]),
+      Variant.arcEnCiel => Gradient.sweep(Offset.zero, const [
+          Color(0xFFFF5252), Color(0xFFFFD740), Color(0xFF69F0AE), Color(0xFF40C4FF), Color(0xFFE040FB), Color(0xFFFF5252),
+        ], const [0, 0.2, 0.4, 0.6, 0.8, 1], TileMode.clamp, 0, 2 * pi, _rotZ(wobble * 0.9)),
+      Variant.fantome => Gradient.linear(Offset(0, -h / 2), Offset(0, h / 2), [const Color(0xFFE0FFFF), const Color(0xFF80DEEA)]),
+      Variant.shiny => Gradient.linear(Offset(-length / 2, 0), Offset(length / 2, 0),
+          [const Color(0xFFFF80AB), const Color(0xFFEA80FC), const Color(0xFF80D8FF)], [0, 0.5, 1]),
+      Variant.normal => Gradient.linear(Offset.zero, const Offset(1, 0), [const Color(0x00000000), const Color(0x00000000)]),
+    };
+    canvas.drawRect(bounds, Paint()
+      ..shader = shader
+      ..blendMode = BlendMode.srcIn
+      ..color = Color.fromRGBO(255, 255, 255, alpha));
+    canvas.restore();
+  }
+}
+
+Float64List _rotZ(double a) => Float64List.fromList([cos(a), sin(a), 0, 0, -sin(a), cos(a), 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+
+/// Petites étincelles qui scintillent autour des variantes précieuses.
+void _sparkles(Canvas canvas, double length, double h, double wobble, Variant v) {
+  final color = switch (v) {
+    Variant.dore => const Color(0xFFFFF8E1),
+    Variant.shiny => const Color(0xFFFFE0F0),
+    _ => const Color(0xFFFFFFFF),
+  };
+  for (var i = 0; i < 4; i++) {
+    final phase = (wobble * 0.5 + i * 0.27) % 1.0;
+    final a = sin(phase * pi);
+    if (a <= 0.05) continue;
+    final x = (((i * 0.37 + 0.11) % 1.0) - 0.5) * length * 0.8;
+    final y = (((i * 0.61 + 0.3) % 1.0) - 0.5) * h * 0.8;
+    final s = max(2.0, length * 0.03) * a;
+    final col = v == Variant.arcEnCiel
+        ? HSVColor.fromAHSV(1, (i * 90 + wobble * 60) % 360, 0.5, 1).toColor()
+        : color;
+    final star = Path()
+      ..moveTo(x, y - s)
+      ..lineTo(x + s * 0.25, y - s * 0.25)
+      ..lineTo(x + s, y)
+      ..lineTo(x + s * 0.25, y + s * 0.25)
+      ..lineTo(x, y + s)
+      ..lineTo(x - s * 0.25, y + s * 0.25)
+      ..lineTo(x - s, y)
+      ..lineTo(x - s * 0.25, y - s * 0.25)
+      ..close();
+    canvas.drawPath(star, Paint()..color = col.withValues(alpha: a));
+  }
 }
 
 /// Nage : le sprite est découpé en bandes verticales qui ondulent, de plus en plus fort vers la queue
