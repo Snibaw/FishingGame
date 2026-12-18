@@ -51,41 +51,58 @@ enum Upgrade {
   int legacyCostAt(int level) => (baseCost * pow(1.55, level)).round();
 
   /// Texte de l'effet au niveau donné, pour l'afficher dans la boutique.
-  String effectAt(int level) {
+  String effectAt(int level) => '${effectValue(level)}$effectUnit';
+
+  /// Effet chiffré, sans son unité (l'écran Améliorer écrit « avant → après unité »).
+  String effectValue(int level) {
     final s = DiveStats.fromLevels({this: level});
     switch (this) {
       case Upgrade.poumons:
-        return '${s.diveTime.toStringAsFixed(0)} s';
+        return s.diveTime.toStringAsFixed(0);
       case Upgrade.plomb:
-        return '${s.descentSpeed.toStringAsFixed(1)} m/s';
+        return s.descentSpeed.toStringAsFixed(1).replaceAll('.', ',');
       case Upgrade.moulinet:
         return '${(s.follow * 10).round()} %';
       case Upgrade.lanterne:
-        return '${s.lightRadius.round()} px';
+        return '${s.lightRadius.round()}';
       case Upgrade.ferrage:
         return '${(s.reelZone * 100).round()} %';
       case Upgrade.hamecon:
-        return '${s.mouthRadius.round()} px';
+        return '${s.mouthRadius.round()}';
       case Upgrade.esquive:
-        return '+${(s.dodgeStep * 100).round()} % par poisson';
+        return '+${(s.dodgeStep * 100).round()} %';
       case Upgrade.criee:
-        return '×${s.sellMultiplier.toStringAsFixed(2)}';
+        return '×${s.sellMultiplier.toStringAsFixed(2).replaceAll('.', ',')}';
       case Upgrade.coque:
         return level > 0 ? 'Fosse ouverte' : 'Fosse fermée';
       case Upgrade.epuisette:
         return '${2 * level} %';
       case Upgrade.flotteur:
-        return '+${4 * level} % d\'XP';
+        return '+${4 * level} %';
       case Upgrade.grattoir:
-        return '+${5 * level} % d\'écailles';
+        return '+${5 * level} %';
       case Upgrade.combinaison:
-        return '-${3 * level} % par choc';
+        return '-${3 * level} %';
       case Upgrade.cuillere:
-        return '+${6 * level} % de variantes';
+        return '+${6 * level} %';
       case Upgrade.boiteAppats:
-        return '${1 + level} plongée${level > 0 ? 's' : ''} par appât';
+        return '${1 + level}';
     }
   }
+
+  /// Unité, écrite une seule fois à la fin.
+  String get effectUnit => switch (this) {
+        Upgrade.poumons => ' s',
+        Upgrade.plomb => ' m/s',
+        Upgrade.lanterne || Upgrade.hamecon => ' px',
+        Upgrade.esquive => ' par poisson',
+        Upgrade.flotteur => ' d\'XP',
+        Upgrade.grattoir => ' d\'écailles',
+        Upgrade.combinaison => ' par choc',
+        Upgrade.cuillere => ' de variantes',
+        Upgrade.boiteAppats => ' plongées par appât',
+        _ => '',
+      };
 }
 
 /// Caractéristiques d'une plongée, calculées à partir des niveaux d'amélioration.

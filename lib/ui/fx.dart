@@ -1367,7 +1367,7 @@ class _AscensionFxState extends State<_AscensionFx> with TickerProviderStateMixi
                             border: Border.all(color: violet, width: 3),
                           ),
                           child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            Text('Toutes tes monnaies ×${widget.mult.toStringAsFixed(2).replaceAll('.', ',')}',
+                            Text('Or, XP, écailles et perles ×${widget.mult.toStringAsFixed(2).replaceAll('.', ',')}',
                                 style: const TextStyle(color: Sea.ink, fontSize: 17, fontWeight: FontWeight.w900)),
                             const SizedBox(height: 6),
                             const Row(mainAxisSize: MainAxisSize.min, children: [

@@ -1,5 +1,4 @@
 import 'dart:math';
-import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter/painting.dart' show HSVColor;
@@ -209,7 +208,7 @@ void _drawSprite(Canvas canvas, Image img, double length, double wobble, bool si
     draw(paint);
     return;
   }
-  if (v != Variant.normal) _variantOutline(canvas, length, h, wobble, v, draw);
+  if (v != Variant.normal) _variantOutline(canvas, img, '${img.hashCode}', length, h, wobble, v, draw);
   if (v == Variant.fantome) {
     // Fantomatique : le poisson lui-même devient translucide et bleuté (d'un seul bloc, sans bandes).
     paint.colorFilter = const ColorFilter.matrix(<double>[
@@ -227,45 +226,37 @@ void _drawSprite(Canvas canvas, Image img, double length, double wobble, bool si
   if (v == Variant.dore || v == Variant.arcEnCiel || v == Variant.shiny) _sparkles(canvas, length, h, wobble, v);
 }
 
-/// Contour coloré autour du sprite (au lieu de teinter tout le poisson) : doré, argenté,
-/// arc-en-ciel qui tourne, fantôme pâle, shiny rose et bleu.
-void _variantOutline(Canvas canvas, double length, double h, double wobble, Variant v, void Function(Paint) draw) {
-  final r = max(1.6, length * 0.016);
-  final bounds = Rect.fromCenter(center: Offset.zero, width: length * 1.3 + r * 8, height: h * 1.6 + r * 8);
-  final pulse = 0.75 + 0.25 * sin(wobble * 0.8);
-  // Halo doux, puis contour net : les deux prennent la couleur de la variante.
-  for (final (blur, alpha, reach) in [(r * 1.6, 0.55 * pulse, 1.9), (0.0, 1.0, 1.0)]) {
-    canvas.saveLayer(bounds, Paint()..imageFilter = blur > 0 ? ImageFilter.blur(sigmaX: blur, sigmaY: blur) : null);
-    final white = Paint()..colorFilter = const ColorFilter.mode(Color(0xFFFFFFFF), BlendMode.srcIn);
-    for (var i = 0; i < 8; i++) {
-      final a = i * pi / 4;
-      canvas.save();
-      canvas.translate(cos(a) * r * reach, sin(a) * r * reach);
-      draw(white);
-      canvas.restore();
-    }
-    final Shader shader = switch (v) {
-      Variant.dore => Gradient.linear(Offset(0, -h / 2), Offset(0, h / 2),
-          [const Color(0xFFFFF59D), const Color(0xFFFFC107), const Color(0xFFFF8F00)], [0, 0.5, 1]),
-      Variant.argente => Gradient.linear(Offset(-length / 2, -h / 2), Offset(length / 2, h / 2),
-          [const Color(0xFFFFFFFF), const Color(0xFFB0BEC5), const Color(0xFFECEFF1), const Color(0xFF90A4AE)], [0, 0.35, 0.65, 1]),
-      Variant.arcEnCiel => Gradient.sweep(Offset.zero, const [
-          Color(0xFFFF5252), Color(0xFFFFD740), Color(0xFF69F0AE), Color(0xFF40C4FF), Color(0xFFE040FB), Color(0xFFFF5252),
-        ], const [0, 0.2, 0.4, 0.6, 0.8, 1], TileMode.clamp, 0, 2 * pi, _rotZ(wobble * 0.9)),
-      Variant.fantome => Gradient.linear(Offset(0, -h / 2), Offset(0, h / 2), [const Color(0xFFE0FFFF), const Color(0xFF80DEEA)]),
-      Variant.shiny => Gradient.linear(Offset(-length / 2, 0), Offset(length / 2, 0),
-          [const Color(0xFFFF80AB), const Color(0xFFEA80FC), const Color(0xFF80D8FF)], [0, 0.5, 1]),
-      Variant.normal => Gradient.linear(Offset.zero, const Offset(1, 0), [const Color(0x00000000), const Color(0x00000000)]),
+/// Couleur du contour d'une variante (l'arc-en-ciel change de teinte en continu).
+Color _outlineColor(Variant v, double wobble) => switch (v) {
+      Variant.dore => const Color(0xFFFFC107),
+      Variant.argente => const Color(0xFFE3EAF0),
+      // 12 teintes seulement : chaque halo flou est préparé une fois puis réutilisé.
+      Variant.arcEnCiel => HSVColor.fromAHSV(1, ((wobble * 50) % 360 / 30).floor() * 30.0, 0.8, 1).toColor(),
+      Variant.fantome => const Color(0xFFB8F2FF),
+      Variant.shiny => const Color(0xFFFF80CF),
+      Variant.normal => const Color(0x00000000),
     };
-    canvas.drawRect(bounds, Paint()
-      ..shader = shader
-      ..blendMode = BlendMode.srcIn
-      ..color = Color.fromRGBO(255, 255, 255, alpha));
+
+/// Contour coloré autour du sprite (au lieu de teinter tout le poisson) : un halo doux déjà flouté
+/// (préparé une fois, voir drawFishGlow), puis un liseré net qui suit la nage.
+void _variantOutline(Canvas canvas, Image img, String id, double length, double h, double wobble, Variant v, void Function(Paint) draw) {
+  final col = _outlineColor(v, wobble);
+  final glow = _glowImage(id, img, col);
+  canvas.drawImageRect(glow, Rect.fromLTWH(0, 0, glow.width.toDouble(), glow.height.toDouble()),
+      Rect.fromCenter(center: Offset.zero, width: length * _glowW, height: h * _glowH),
+      Paint()
+        ..color = Color.fromRGBO(255, 255, 255, 0.55 + 0.2 * sin(wobble * 0.8))
+        ..filterQuality = FilterQuality.low);
+  final r = max(1.4, length * 0.014);
+  final edge = Paint()..colorFilter = ColorFilter.mode(col, BlendMode.srcIn);
+  for (var i = 0; i < 8; i++) {
+    final a = i * pi / 4;
+    canvas.save();
+    canvas.translate(cos(a) * r, sin(a) * r);
+    draw(edge);
     canvas.restore();
   }
 }
-
-Float64List _rotZ(double a) => Float64List.fromList([cos(a), sin(a), 0, 0, -sin(a), cos(a), 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
 /// Petites étincelles qui scintillent autour des variantes précieuses.
 void _sparkles(Canvas canvas, double length, double h, double wobble, Variant v) {
@@ -300,7 +291,7 @@ void _sparkles(Canvas canvas, double length, double h, double wobble, Variant v)
 
 /// Nage : le sprite est découpé en bandes verticales qui ondulent, de plus en plus fort vers la queue
 /// (la tête est à droite dans les sprites).
-void _drawSwimming(Canvas canvas, Image img, double length, double h, double wobble, Paint paint) {
+void _drawSwimming(Canvas canvas, Image img, double length, double h, double wobble, Paint paint, {double overlap = 3}) {
   const strips = 10;
   final iw = img.width.toDouble(), ih = img.height.toDouble();
   final scale = length / iw;
@@ -316,7 +307,7 @@ void _drawSwimming(Canvas canvas, Image img, double length, double h, double wob
     final dy = wave(u);
     final slope = (wave(u + 0.02) - wave(u - 0.02)) / (0.04 * length);
     // Les bandes se chevauchent un peu pour ne laisser aucune ligne entre elles.
-    final l = max(0.0, x0 - 3), r = min(iw, x0 + sw + 3);
+    final l = max(0.0, x0 - overlap), r = min(iw, x0 + sw + overlap);
     rects.add(Rect.fromLTRB(l, 0, r, ih));
     transforms.add(RSTransform.fromComponents(
       rotation: -atan(slope),
@@ -330,23 +321,58 @@ void _drawSwimming(Canvas canvas, Image img, double length, double h, double wob
   canvas.drawAtlas(img, transforms, rects, null, null, null, paint);
 }
 
+/// Halos déjà flous, préparés une fois par espèce et par couleur : le flou en direct coûtait trop cher
+/// quand beaucoup de poissons brillaient à l'écran.
+final Map<String, Image> _glowCache = {};
+
+/// Image du halo : le sprite teint de [color], 1,14 × 1,3 fois plus grand, flouté, avec la marge du flou.
+/// Le halo fait [_glowW] × [_glowH] fois la taille du sprite.
+const double _glowW = 1.6, _glowH = 2.0;
+
+Image _glowImage(String id, Image img, Color color) {
+  final key = '$id|${color.toARGB32()}';
+  final cached = _glowCache[key];
+  if (cached != null) return cached;
+  // Petite résolution : un halo flou n'a pas besoin de détails.
+  final k = min(1.0, 160 / img.width);
+  final w = img.width * k, h = img.height * k;
+  final cw = (w * _glowW).ceilToDouble(), ch = (h * _glowH).ceilToDouble();
+  final sigma = max(2.0, min(w, h * 2) * 0.07);
+  final rec = PictureRecorder();
+  final c = Canvas(rec);
+  c.saveLayer(Rect.fromLTWH(0, 0, cw, ch), Paint()..imageFilter = ImageFilter.blur(sigmaX: sigma, sigmaY: sigma));
+  c.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+      Rect.fromCenter(center: Offset(cw / 2, ch / 2), width: w * 1.14, height: h * 1.3),
+      Paint()..colorFilter = ColorFilter.mode(color, BlendMode.srcIn));
+  c.restore();
+  final out = rec.endRecording().toImageSync(cw.round(), ch.round());
+  _glowCache[key] = out;
+  return out;
+}
+
 /// Contour lumineux qui épouse la forme du poisson (raretés, variantes), à sa taille.
 void drawFishGlow(Canvas canvas, Species s, Offset center,
     {required double length, double dir = 1, required Color color, double alpha = 0.8}) {
   if (alpha <= 0.01) return;
   final h = length * fishHeightRatio(s);
   final img = _spriteOf(s);
-  final sigma = max(2.5, min(length, h * 2) * 0.07);
-  final bounds = Rect.fromCenter(center: center, width: length * 1.6 + sigma * 6, height: h * 1.8 + sigma * 6);
-  canvas.saveLayer(bounds, Paint()..imageFilter = ImageFilter.blur(sigmaX: sigma, sigmaY: sigma));
+  final a = alpha.clamp(0.0, 1.0);
+  canvas.save();
   canvas.translate(center.dx, center.dy);
   canvas.scale(dir < 0 ? -1 : 1, 1);
-  final paint = Paint()..colorFilter = ColorFilter.mode(color.withValues(alpha: alpha.clamp(0.0, 1.0)), BlendMode.srcIn);
-  final dst = Rect.fromCenter(center: Offset.zero, width: length * 1.14, height: h * 1.3);
   if (img != null) {
-    canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), dst, paint);
+    final glow = _glowImage(s.id, img, color.withValues(alpha: 1));
+    canvas.drawImageRect(glow, Rect.fromLTWH(0, 0, glow.width.toDouble(), glow.height.toDouble()),
+        Rect.fromCenter(center: Offset.zero, width: length * _glowW, height: h * _glowH),
+        Paint()
+          ..color = Color.fromRGBO(255, 255, 255, a)
+          ..filterQuality = FilterQuality.low);
   } else {
-    canvas.drawOval(dst, Paint()..color = color.withValues(alpha: alpha.clamp(0.0, 1.0)));
+    final sigma = max(2.5, min(length, h * 2) * 0.07);
+    canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: length * 1.14, height: h * 1.3),
+        Paint()
+          ..color = color.withValues(alpha: a)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, sigma));
   }
   canvas.restore();
 }

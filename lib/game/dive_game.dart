@@ -908,7 +908,11 @@ class DiveGame extends FlameGame {
       _updateFish(f, fishDt);
     }
     _updateCarried(dt);
-    fishes.removeWhere((f) => f.y < camY - 300 && !identical(f, hooked) && !caughtFish.contains(f));
+    // On oublie les poissons loin de l'écran (au-dessus, très en dessous ou partis sur les côtés).
+    fishes.removeWhere((f) =>
+        !identical(f, hooked) &&
+        !caughtFish.contains(f) &&
+        (f.y < camY - 300 || (!f.s.boss && (f.y > camY + size.y * 3 || f.x < -size.x || f.x > size.x * 2))));
     chests.removeWhere((c) => !c.taken && c.y < camY - 300);
 
     // La caméra garde l'hameçon au tiers haut de l'écran (pendant un boss, elle suit avec retard).
@@ -1005,7 +1009,8 @@ class DiveGame extends FlameGame {
     }
 
     while (nextSpawnY < hookY + size.y * 1.1) {
-      _spawn(nextSpawnY);
+      // Garde-fou pour les performances : au-delà de 70 poissons, on attend que la place se libère.
+      if (fishes.length < 70) _spawn(nextSpawnY);
       nextSpawnY += _spawnGap(nextSpawnY / ppm);
     }
 
@@ -2117,7 +2122,8 @@ class DiveGame extends FlameGame {
     for (final f in fishes) {
       if (caughtFish.contains(f)) continue;
       if (f.y < camY - 100 || f.y > camY + h + 100) continue;
-      if (f.isAnnounced || f.variant != Variant.normal) {
+      // Pas de halo doré autour des boss : on les prenait pour des variantes.
+      if ((f.isAnnounced && !f.s.boss) || f.variant != Variant.normal) {
         drawFishGlow(canvas, f.s, Offset(f.x, f.y),
             length: f.len, dir: f.dir, color: f.sparkleColor, alpha: 0.55 + 0.3 * sin(clock * 3 + f.x));
       }
@@ -2248,7 +2254,7 @@ class DiveGame extends FlameGame {
           }
           canvas.drawCircle(Offset(f.x + f.dir * f.len * 0.3, f.y - f.h * 0.1), 2, Paint()..color = const Color(0xFFFFFFFF));
         }
-        if ((f.precious || f.mutation == Mutation.lumineux) && !caughtFish.contains(f)) {
+        if ((f.precious || f.mutation == Mutation.lumineux) && !f.s.boss && !caughtFish.contains(f)) {
           // Dans le noir, un poisson précieux se devine à son contour lumineux.
           final pulse = 0.75 + 0.25 * sin(clock * 3 + f.x);
           drawFishGlow(canvas, f.s, Offset(f.x, f.y), length: f.len, dir: f.dir, color: f.sparkleColor, alpha: dark * pulse);

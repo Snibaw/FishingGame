@@ -1213,7 +1213,7 @@ class Player extends ChangeNotifier {
     haul.xp *= (1 + _crewV(b, 'marin_apprentie') / 100) * cap;
     gold += haul.gold.round();
     scales += (haul.scales * ascensionGoldMult).round();
-    xp += haul.xp.round();
+    xp += (haul.xp * ascensionGoldMult).round();
     pearls += haul.pearls;
     bonusCardPicks += haul.cards;
     if (save) _changed();
@@ -1231,7 +1231,7 @@ class Player extends ChangeNotifier {
       final g = all.gold * chef, sc = all.scales * chef, x = all.xp * chef;
       gold += g.round();
       scales += (sc * ascensionGoldMult).round();
-      xp += x.round();
+      xp += (x * ascensionGoldMult).round();
       all.gold += g;
       all.scales += sc;
       all.xp += x;

@@ -83,6 +83,9 @@ class _BossFight {
 
   int get phase => hp > 0.66 ? 1 : (hp > 0.33 ? 2 : 3);
   int get comboMult => min(3, 1 + streak ~/ 2);
+  /// Déplacements dus aux coups (en mètres), appliqués en douceur : le boss glisse, il ne saute jamais.
+  double _shift = 0;
+
   double get draggedM => (g.hookY - startY) / ppm;
 
   // --- Réglages (tout ce qui rend le combat plus ou moins dur) ---
@@ -196,13 +199,18 @@ class _BossFight {
         g._floaters.add(_Floater('Il plonge !', g.size.x / 2, g.camY + g.size.y * 0.3, const Color(0xFFFF8A65), big: true));
       }
     }
+    if (_shift != 0) {
+      final step = _shift.sign * min(_shift.abs(), 5 * dt);
+      _shift -= step;
+      g.hookY = max(startY, g.hookY + step * ppm);
+    }
     g.maxDepthPx = max(g.maxDepthPx, g.hookY);
     // Pendant le combat, l'air est figé : seule la barre de capture compte. Elle se vide toute seule.
     capture -= _drain * dt;
 
     // Points faibles.
     spawnTimer -= dt;
-    if (spawnTimer <= 0 && points.length < _maxPoints && chargeWarn <= 0) {
+    if (spawnTimer <= 0 && points.length < _maxPoints && chargeWarn <= 0 && !(phase == 3 && nextCharge <= 0)) {
       spawnTimer = _gap * (0.8 + g.rng.nextDouble() * 0.4);
       final h = _len * fishHeightRatio(fish.s);
       // Pas collé à un autre point : on doit pouvoir viser chacun.
@@ -242,7 +250,8 @@ class _BossFight {
         }
       } else {
         nextCharge -= dt;
-        if (nextCharge <= 0) {
+        // Il ne charge que quand aucun rond n'est affiché : on sait toujours quoi faire.
+        if (nextCharge <= 0 && points.isEmpty) {
           chargeWarn = 1.1 - 0.12 * tier;
           chargeDir = g.rng.nextBool() ? 1 : -1;
           swipeFrom = null;
@@ -377,7 +386,7 @@ class _BossFight {
       stagger = perfect ? 0.5 : 0;
       hitFlash = perfect ? 0.25 : 0;
       // Chaque coup le fait remonter un peu.
-      g.hookY = max(startY, g.hookY - (perfect ? 1.4 : 0.6) * ppm);
+      _shift -= (perfect ? 1.4 : 0.6);
       if (perfect) {
         streak++;
         if (hasHarpoon) harpoon = min(1.0, harpoon + 0.2);
@@ -417,7 +426,7 @@ class _BossFight {
     stagger = 1.2;
     hitFlash = 0.5;
     g.flash = 0.5;
-    g.hookY = max(startY, g.hookY - 6 * ppm);
+    _shift -= 6;
     Feel.heavy();
     Feel.play(Sfx.ferre);
     g._showBanner('Coup de harpon !', 1.2, const Color(0xFFFFD166));
@@ -426,7 +435,7 @@ class _BossFight {
   void _late(Offset at) {
     streak = 0;
     capture = max(0.0, capture - 0.04);
-    g.hookY += 2 * ppm;
+    _shift += 2;
     Feel.light();
     g._floaters.add(_Floater('Trop tard', at.dx, at.dy + g.camY - 30, const Color(0xFFFFCCBC)));
   }
@@ -435,7 +444,7 @@ class _BossFight {
     capture = max(0.0, capture - 0.1);
     streak = 0;
     harpoon *= 0.5;
-    g.hookY += 3 * ppm;
+    _shift += 3;
     shake = 0.4;
     Feel.heavy();
     g._floaters.add(_Floater(text, g.size.x / 2, g.camY + g.size.y * 0.45, const Color(0xFFFF8A80), big: true));

@@ -163,7 +163,7 @@ class _UpgradeTile extends StatelessWidget {
                   Text(upgrade.description, style: const TextStyle(color: Sea.inkSoft)),
                   const SizedBox(height: 4),
                   Text(
-                    maxed ? upgrade.effectAt(lvl) : '${upgrade.effectAt(lvl)}  →  ${upgrade.effectAt(lvl + 1)}',
+                    maxed ? upgrade.effectAt(lvl) : '${upgrade.effectValue(lvl)}  →  ${upgrade.effectValue(lvl + 1)}${upgrade.effectUnit}',
                     style: const TextStyle(color: Color(0xFF0F8EA0)),
                   ),
                 ],
@@ -940,8 +940,7 @@ class CardTile extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
                 owned
-                    ? card.describe(level) +
-                        (card.nextStep(level) != null ? '\nNiveau suivant : ${card.nextStep(level)}' : '')
+                    ? card.describe(level)
                     : 'Pas encore trouvée.',
                 style: const TextStyle(color: Sea.inkSoft)),
             if (action != null) Align(alignment: Alignment.centerRight, child: action),
@@ -1128,7 +1127,7 @@ Future<void> _showCardDetail(BuildContext context, Player player, CardDef c) {
         final cost = player.cardUpgradeCost(c.id);
         final lv = player.cardLevel(c.id);
         final size = MediaQuery.sizeOf(ctx);
-        final w = min(size.width * 0.82, (size.height - 340) / 1.45);
+        final w = min(size.width * 0.82, (size.height - 270) / 1.45);
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => Navigator.pop(ctx),
@@ -1154,21 +1153,6 @@ Future<void> _showCardDetail(BuildContext context, Player player, CardDef c) {
                         ),
                       ),
                       const SizedBox(height: 14),
-                      if (c.nextStep(lv) != null)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: const Color(0x33FFFFFF),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: Sea.gold, width: 1.5),
-                            ),
-                            child: Text('Niveau ${lv + 1} : ${c.nextStep(lv)}',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
-                          ),
-                        ),
                       if (cost != null)
                         // Grisé quand il manque des doublons ou des perles : le toucher ne ferme pas la carte.
                         GestureDetector(
@@ -1306,7 +1290,7 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
               title('Tu gagnes', const Color(0xFF8E5BB5)),
               line('pearl', '+$gain perles'),
               line('card', 'Une carte améliorée, au choix parmi 3'),
-              line('coin', 'Toutes les monnaies : ${x(now)} devient ${x(next)}'),
+              line('coin', 'Or, écailles, perles et XP : ${x(now)} devient ${x(next)}'),
               line('trophy', 'Les boss reviennent'),
               title('Tu gardes', const Color(0xFF11998D)),
               line('card', 'Cartes, doublons et perles'),
