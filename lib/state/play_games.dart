@@ -273,6 +273,7 @@ class PlayGames extends ChangeNotifier {
   final Set<String> _boardLoading = {};
 
   static String boardKey(String board, bool world) => '$board/$world';
+  bool boardLoading(String key) => _boardLoading.contains(key);
 
   /// Charge un classement : d'abord sans photos (rapide), le rang à part, puis les photos.
   Future<void> loadBoard(String board, {required bool world}) async {
@@ -280,6 +281,7 @@ class PlayGames extends ChangeNotifier {
     final at = _boardAt[key];
     if (!signedIn || _boardLoading.contains(key) || (at != null && DateTime.now().difference(at).inSeconds < 60)) return;
     _boardLoading.add(key);
+    notifyListeners();
     try {
       List<BoardRow> rows(List<gs.LeaderboardScoreData> l, {List<BoardRow>? old}) => [
             for (final e in l)
@@ -305,6 +307,11 @@ class PlayGames extends ChangeNotifier {
         boardRank[key] = r.rank;
         notifyListeners();
       }
+      if (fast == null) {
+        // Pas de réseau : on réessaiera dans 15 secondes, pas à chaque image.
+        _boardAt[key] = DateTime.now().subtract(const Duration(seconds: 45));
+        return;
+      }
       final full = await top(board, friends: !world);
       if (full != null) {
         boardRows[key] = rows(full, old: boardRows[key]);
@@ -312,6 +319,7 @@ class PlayGames extends ChangeNotifier {
       }
     } finally {
       _boardLoading.remove(key);
+      notifyListeners();
     }
   }
 

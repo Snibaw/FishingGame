@@ -1940,7 +1940,8 @@ class _LeaderboardState extends State<_Leaderboard> {
   Widget build(BuildContext context) {
     final b = _boards[_cat];
     final key = PlayGames.boardKey(b.icon, _world);
-    PlayGames.instance.loadBoard(b.icon, world: _world);
+    // Après l'image (le chargement prévient l'écran, jamais pendant sa construction).
+    WidgetsBinding.instance.addPostFrameCallback((_) => PlayGames.instance.loadBoard(b.icon, world: _world));
     final online = PlayGames.instance.boardRows[key];
     // Avec Google Play Jeux : les vrais joueurs. Sinon (ou en attendant) : toi seul.
     final g = PlayGames.instance;
@@ -2075,6 +2076,21 @@ class _LeaderboardState extends State<_Leaderboard> {
                     ),
                 ]),
               ),
+              // Sans réseau ou sans compte Google : tes records seulement, et on le dit.
+              if ((online == null || online.isEmpty) && !PlayGames.instance.boardLoading(key))
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    decoration: BoxDecoration(color: const Color(0x33000000), borderRadius: BorderRadius.circular(14)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.cloud_off_rounded, color: Colors.white, size: 18),
+                      const SizedBox(width: 6),
+                      Text(PlayGames.instance.signedIn ? 'Hors ligne : tes records seulement' : 'Non connecté : tes records seulement',
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+                    ]),
+                  ),
+                ),
               const SizedBox(height: 14),
               // Podium : 2e, 1er, 3e.
               SizedBox(
