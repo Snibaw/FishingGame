@@ -258,7 +258,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     fx.leviathan = player.leviathanAvailable;
     // Les boss de zone arrivent une fois les bases acquises.
     // Après une ascension, ils sont là dès le niveau 1.
-    fx.bosses = player.level >= 7 || player.ascensions > 0;
+    fx.bosses = player.level >= 4 || player.ascensions > 0;
     fx.recordDepth = player.bestDepth;
     fx.known = player.bestiary.keys.toSet();
     fx.knownVariants = {
@@ -688,7 +688,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   /// Le prochain objectif du joueur (bouton rond Objectif).
   String? _goal() {
     final record = player.bestDepth;
-    final bosses = player.level >= 7 || player.ascensions > 0;
+    final bosses = player.level >= 4 || player.ascensions > 0;
     final hull = player.levelOf(Upgrade.coque) > 0;
     if (bosses) {
       for (final b in bossLadder) {
