@@ -1048,12 +1048,21 @@ class _ExcursionCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 6),
-            Wrap(spacing: 10, runSpacing: 4, children: [
-              for (var i = 0; i < 5; i++)
-                if (split[i] > 0)
-                  Text('${_rarities[i].label} ${CardDef.fmt((split[i] * 10).round() / 10)} %',
-                      style: TextStyle(color: _rarities[i].color, fontWeight: FontWeight.w900, fontSize: 12)),
-            ]),
+            // Une petite carte de couleur par rareté, et sa chance : tout tient sur une ligne.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(children: [
+                for (var i = 0; i < 5; i++)
+                  if (split[i] > 0) ...[
+                    CardLogo(_rarities[i].color, size: 20),
+                    const SizedBox(width: 4),
+                    Text('${CardDef.fmt((split[i] * 10).round() / 10)} %',
+                        style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13)),
+                    const SizedBox(width: 12),
+                  ],
+              ]),
+            ),
           ],
         ],
         const SizedBox(height: 12),

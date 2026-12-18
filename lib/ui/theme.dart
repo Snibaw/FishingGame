@@ -66,6 +66,26 @@ class Sea {
 }
 
 /// Icône dessinée (pièce, écaille, carte, livre, canne, coffre, étoile).
+/// Petite carte à jouer de la couleur d'une rareté : remplace « Commune », « Rare »… là où la place manque.
+class CardLogo extends StatelessWidget {
+  const CardLogo(this.color, {super.key, this.size = 18});
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size * 0.74,
+        height: size,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(size * 0.16),
+          border: Border.all(color: const Color(0xFF0B2B36), width: max(1.2, size * 0.08)),
+        ),
+        alignment: Alignment.center,
+        child: Icon(Icons.star_rounded, size: size * 0.5, color: const Color(0xEEFFFFFF)),
+      );
+}
+
 class GameIcon extends StatelessWidget {
   const GameIcon(this.name, {super.key, this.size = 24});
   final String name;

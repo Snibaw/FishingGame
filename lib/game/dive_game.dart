@@ -2253,6 +2253,8 @@ class DiveGame extends FlameGame {
       canvas.translate(0, -camY);
       for (final f in fishes) {
         if (f.y < camY - 50 || f.y > camY + h + 50) continue;
+        // Un poisson pris pend à l'hameçon, tête en haut : sa lueur se dessine avec lui, pas ici.
+        if (caughtFish.contains(f)) continue;
         if (f.s.glows && Sprites.fish[f.s.id] != null) {
           // Dessin détaillé : la lueur épouse sa silhouette, au lieu de points placés à côté.
           drawFishGlow(canvas, f.s, Offset(f.x, f.y), length: f.len, dir: f.dir, color: f.s.belly, alpha: 0.5);

@@ -1791,8 +1791,9 @@ Future<void> showShopSheet(BuildContext context, Player player) {
             if (player.unlocked(Feature.cartes) && player.dailyShopCard != null)
               _ShopTile(
                 icon: 'card',
+                leading: CardLogo(player.dailyShopCard!.rarity.color, size: 36),
                 title: 'Carte du jour : ${player.dailyShopCard!.name}',
-                text: '${player.dailyShopCard!.rarity.label}. ${player.dailyShopCard!.describe(max(1, player.cardLevel(player.dailyShopCard!.id)))}',
+                text: player.dailyShopCard!.describe(max(1, player.cardLevel(player.dailyShopCard!.id))),
                 price: Player.dailyCardPrice(player.dailyShopCard!.rarity),
                 tag: player.dailyCardBought ? 'Achetée' : null,
                 enabled: player.scales >= Player.dailyCardPrice(player.dailyShopCard!.rarity),
@@ -1835,6 +1836,8 @@ Future<void> showShopSheet(BuildContext context, Player player) {
                 if (p != CardPack.marins || player.sailorsUnlocked)
                 _ShopTile(
                   icon: 'card',
+                  // La carte de couleur de la rareté garantie.
+                  leading: CardLogo((p.atLeast ?? (p == CardPack.marins ? CardRarity.rare : CardRarity.commune)).color, size: 36),
                   title: p.label,
                   text: p.description,
                   price: player.packPrice(p),
@@ -1926,8 +1929,12 @@ class _ShopTile extends StatelessWidget {
       required this.price,
       required this.enabled,
       required this.onBuy,
-      this.tag});
+      this.tag,
+      this.leading});
   final String icon, title, text;
+
+  /// Remplace l'icône : par exemple la petite carte de couleur d'un paquet.
+  final Widget? leading;
   final int price;
   final bool enabled;
   final VoidCallback onBuy;
@@ -1941,7 +1948,7 @@ class _ShopTile extends StatelessWidget {
       decoration: BoxDecoration(color: const Color(0xFFF0FBFB), borderRadius: BorderRadius.circular(14)),
       child: Row(
         children: [
-          GameIcon(icon, size: 40),
+          SizedBox(width: 40, height: 40, child: Center(child: leading ?? GameIcon(icon, size: 40))),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
