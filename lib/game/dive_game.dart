@@ -1046,8 +1046,8 @@ class DiveGame extends FlameGame {
       // La bouche d'un boss est plus grande, à sa taille.
       final mouthHit = (f.mouth - Offset(hookX, hookY)).distance <
           stats.mouthRadius * (big ? 2.4 : 1) * (sticky?.value ?? 1) * (f.s.boss ? 1.8 : 1);
-      // Gros hameçon (ou Hameçon total) : n'importe quelle partie accroche, boss compris.
-      final anyPart = stats.cards.anyPartHooks || big;
+      // Un boss se combat dès qu'on le touche. Gros hameçon : n'importe quelle partie accroche.
+      final anyPart = stats.cards.anyPartHooks || big || f.s.boss;
       if (hookCooldown <= 0 && !_ghost && (mouthHit || (anyPart && f.bodyContains(hookX, hookY)))) {
         _hookFish(f);
         return;

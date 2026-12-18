@@ -130,10 +130,10 @@ class _BossFight {
 
   double get dir => 1;
 
-  Offset pointPos(_WeakPoint p) {
-    final h = _len * fishHeightRatio(fish.s);
-    return center + Offset(p.u * _len, p.v * h);
-  }
+  /// Hauteur de la zone où naissent les points : au moins la moitié de la longueur, pour qu'ils restent espacés.
+  double get _spanH => max(_len * fishHeightRatio(fish.s), _len * 0.5);
+
+  Offset pointPos(_WeakPoint p) => center + Offset(p.u * _len, p.v * _spanH);
 
   Offset get mouth {
     final m = fishMouthOffset(fish.s, _len);
@@ -212,12 +212,12 @@ class _BossFight {
     spawnTimer -= dt;
     if (spawnTimer <= 0 && points.length < _maxPoints && chargeWarn <= 0 && !(phase == 3 && nextCharge <= 0)) {
       spawnTimer = _gap * (0.8 + g.rng.nextDouble() * 0.4);
-      final h = _len * fishHeightRatio(fish.s);
-      // Pas collé à un autre point : on doit pouvoir viser chacun.
-      for (var tries = 0; tries < 8; tries++) {
+      final h = _spanH;
+      // Jamais deux ronds proches : un seul doigt ne doit pas pouvoir toucher les deux. Sans place, on attend.
+      for (var tries = 0; tries < 20; tries++) {
         final u = -0.34 + g.rng.nextDouble() * 0.64, v = -0.22 + g.rng.nextDouble() * 0.44;
-        final far = points.every((o) => (Offset(o.u * _len, o.v * h) - Offset(u * _len, v * h)).distance > 70);
-        if (far || tries == 7) {
+        final far = points.every((o) => (Offset(o.u * _len, o.v * h) - Offset(u * _len, v * h)).distance > 120);
+        if (far) {
           points.add(_WeakPoint(u, v, _life));
           break;
         }
