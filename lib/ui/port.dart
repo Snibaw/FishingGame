@@ -713,11 +713,19 @@ void _flyHaul(BuildContext context, IdleHaul haul) {
   Wallet.fly(context, from, gains);
 }
 
-/// Récap « Pendant ton absence » : ce que la flotte a pêché, à ramasser.
+/// Récap « Pendant ton absence » : les poissons de la cale tout de suite, un seul clic pour tout ramasser.
 Future<void> showAwayRecap(BuildContext context, Player player) {
   var done = false;
-  IdleHaul? got;
   final hours = player.fleetFillHours();
+  // La pêche est comptée tout de suite (rien ne se perd si l'appli se ferme), mais les compteurs
+  // attendent le clic : c'est là que l'or, les écailles et l'XP s'envolent vers eux.
+  final haul = player.collectFleet();
+  final gains = {
+    'coin': haul.gold.round(),
+    'scale': (haul.scales * player.ascensionGoldMult).round(),
+    'xp': haul.xp.round(),
+  };
+  Wallet.hold(gains);
   return showWoodSheet(
     context: context,
     isDismissible: false,
@@ -736,52 +744,27 @@ Future<void> showAwayRecap(BuildContext context, Player player) {
                 style: const TextStyle(color: Sea.inkSoft),
               ),
               const SizedBox(height: 14),
-              if (got != null) ...[
-                HaulFish(haul: got!),
-                const SizedBox(height: 10),
-                Text('${got!.count} poissons : +${shortNumber(got!.gold.round())} or, +${shortNumber(got!.scales.round())} écailles',
-                    textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800)),
-              ] else
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                for (final b in player.fleet.values.where((b) => !b.away()))
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Column(children: [
-                      BoatPicture(type: b.type, width: 70),
-                      const SizedBox(height: 4),
-                      SizedBox(
-                        width: 70,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: LinearProgressIndicator(
-                            value: player.boatFill(b).clamp(0.0, 1.0),
-                            minHeight: 7,
-                            color: Sea.teal,
-                            backgroundColor: Sea.barBack,
-                          ),
-                        ),
-                      ),
-                    ]),
-                  ),
+              HaulFish(haul: haul),
+              const SizedBox(height: 12),
+              Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+                if (gains['coin']! > 0) _LootChip(icon: 'coin', text: '+${shortNumber(gains['coin']!)}'),
+                if (gains['scale']! > 0) _LootChip(icon: 'scale', text: '+${shortNumber(gains['scale']!)}'),
+                if (gains['xp']! > 0) _LootChip(icon: 'xp', text: '+${shortNumber(gains['xp']!)}'),
               ]),
               const SizedBox(height: 16),
               Center(
                 child: RopeButton(
-                  label: 'Vider les cales',
+                  label: 'Récupérer',
                   width: 230,
                   onTap: () {
                     if (done) return;
-                    final haul = player.collectFleet();
+                    done = true;
                     Feel.play(Sfx.pieces);
                     Feel.medium();
-                    _flyHaul(ctx, haul);
-                    set(() {
-                      done = true;
-                      got = haul;
-                    });
-                    Future.delayed(const Duration(milliseconds: 900), () {
-                      if (ctx.mounted && Navigator.of(ctx).canPop()) Navigator.of(ctx).pop();
-                    });
+                    final box = ctx.findRenderObject() as RenderBox?;
+                    final from = box == null ? Offset.zero : box.localToGlobal(box.size.center(Offset.zero));
+                    Wallet.fly(ctx, from, gains);
+                    Navigator.of(ctx).pop();
                   },
                 ),
               ),

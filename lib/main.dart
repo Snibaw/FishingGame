@@ -5,6 +5,7 @@ import 'game/feel.dart';
 import 'game/notifier.dart';
 import 'game/sprites.dart';
 import 'state/play_games.dart';
+import 'state/updates.dart';
 import 'state/player.dart';
 import 'ui/home_screen.dart';
 import 'ui/theme.dart';
@@ -24,6 +25,8 @@ Future<void> main() async {
 
 /// Tout ce qui doit être prêt avant l'accueil.
 Future<Player> _boot() async {
+  // Nouvelle version ? La question part tout de suite, la réponse attend l'accueil.
+  Updates.start();
   await Sprites.load();
   await Feel.init().timeout(const Duration(seconds: 4), onTimeout: () {});
   Feel.ambience(Ambience.surface);

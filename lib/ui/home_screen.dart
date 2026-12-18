@@ -15,8 +15,6 @@ import '../game/scenery.dart';
 import '../game/sprites.dart';
 import '../game/dive_game.dart';
 import '../game/feel.dart';
-import 'package:url_launcher/url_launcher.dart';
-
 import '../state/play_games.dart';
 import '../state/updates.dart';
 import '../state/player.dart';
@@ -58,9 +56,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     // Google Play Jeux : connexion automatique, classements et sauvegarde dans le cloud.
     PlayGames.instance.start(widget.player, onConflict: _askCloudSave);
     // Nouvelle version sur GitHub ? On propose, le joueur choisit.
-    Future.delayed(const Duration(seconds: 4), _checkUpdate);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpdate());
     // Retour dans l'appli : cadeau du jour et pêche de la flotte, si on est bien sur l'accueil.
     _life = AppLifecycleListener(onPause: () => Notifier.scheduleFleet(player), onResume: () {
+      // Retour dans l'appli : on regarde à nouveau s'il y a une nouvelle version.
+      Updates.start();
+      _checkUpdate();
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       _awayShown = false;
       _dailyGift();
@@ -69,46 +70,31 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   late final AppLifecycleListener _life;
 
+  bool _updateOpen = false;
+  NewVersion? _updateWaiting;
+
+  /// Nouvelle version : la fenêtre s'ouvre dès l'accueil, même par-dessus un menu.
+  /// Seule une plongée la repousse (elle s'affiche au retour à la surface).
   Future<void> _checkUpdate() async {
-    final v = await Updates.check();
-    if (v == null || !mounted) return;
-    // Pas par-dessus un menu ou le cadeau du jour : on réessaie un peu plus tard.
-    if (_gift || ModalRoute.of(context)?.isCurrent != true) {
-      Future.delayed(const Duration(seconds: 20), _checkUpdate);
+    final f = Updates.pending;
+    if (f == null) return;
+    final r = await f;
+    final v = r.version;
+    if (v == null || !mounted || await Updates.skipped(v.build)) return;
+    if (Updates.diving) {
+      _updateWaiting = v;
       return;
     }
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (d) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: WoodPanel(
-          padding: const EdgeInsets.fromLTRB(18, 20, 18, 14),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.system_update_rounded, color: Sea.teal, size: 44),
-            const SizedBox(height: 6),
-            const Text('Nouvelle version disponible', textAlign: TextAlign.center, style: TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
-            Text('Build ${v.build} (tu as le build $buildNumber)', style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
-            if (v.notes.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Container(
-                constraints: const BoxConstraints(maxHeight: 160),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: Sea.rowA, borderRadius: BorderRadius.circular(12)),
-                child: SingleChildScrollView(child: Text(v.notes, style: const TextStyle(color: Sea.ink, fontSize: 13))),
-              ),
-            ],
-            const SizedBox(height: 14),
-            RopeButton(label: 'Télécharger', width: 220, height: 54, fontSize: 19, onTap: () => Navigator.pop(d, true)),
-            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Plus tard', style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700))),
-          ]),
-        ),
-      ),
-    );
-    if (go == true) {
-      await launchUrl(Uri.parse(v.url), mode: LaunchMode.externalApplication);
-    } else {
-      await Updates.skip(v.build);
-    }
+    await _showUpdate(v);
+  }
+
+  Future<void> _showUpdate(NewVersion v) async {
+    if (_updateOpen || !mounted) return;
+    _updateOpen = true;
+    _updateWaiting = null;
+    final go = await showUpdateDialog(context, v);
+    _updateOpen = false;
+    if (go != true) await Updates.skip(v.build);
   }
 
   /// Une sauvegarde Google plus avancée existe : on demande avant de remplacer quoi que ce soit.
@@ -168,6 +154,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Future<void> _dive() async {
     Feel.ambience(Ambience.fond);
     final diveStats = _diveStats();
+    Updates.diving = true;
     final outcome = await Navigator.of(context).push<DiveOutcome>(
       PageRouteBuilder(
         pageBuilder: (_, _, _) => DiveScreen(
@@ -181,6 +168,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
       ),
     );
+    // De retour à la surface : la nouvelle version qui attendait peut s'afficher.
+    Updates.diving = false;
+    final waiting = _updateWaiting;
+    if (waiting != null) Future.delayed(const Duration(milliseconds: 1500), () => _showUpdate(waiting));
     Feel.ambience(Ambience.surface);
     if (!mounted) return;
     player.registerDive();

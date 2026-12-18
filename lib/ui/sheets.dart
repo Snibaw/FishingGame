@@ -15,7 +15,10 @@ import '../data/variants.dart';
 import '../data/zones.dart';
 import '../game/fish_painter.dart';
 import '../game/notifier.dart';
+import 'package:url_launcher/url_launcher.dart';
+
 import '../state/play_games.dart';
+import '../state/updates.dart';
 import '../state/player.dart';
 import 'aquarium.dart';
 import 'fx.dart' show CardFace, LivelyCard, SizeCompare, showCardUpgradeFx;
@@ -2310,9 +2313,10 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false}) asyn
     context: context,
     wallet: !inDive,
     backgroundColor: Sea.cream,
+    isScrollControlled: true,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setSheet) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -2335,6 +2339,7 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false}) asyn
                 onChanged: (v) => setSheet(() => Notifier.setFleet(v)),
               ),
               if (!inDive && PlayGames.instance.available) const _PlayGamesBox(),
+              if (!inDive && Updates.enabled) const _UpdateBox(),
               if (inDive) ...[
                 const SizedBox(height: 10),
                 RopeButton(
@@ -2357,6 +2362,91 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false}) asyn
     ),
   );
   return quit == true;
+}
+
+/// Fenêtre « Nouvelle version disponible ». Renvoie true si le joueur télécharge.
+Future<bool?> showUpdateDialog(BuildContext context, NewVersion v) async {
+  final go = await showDialog<bool>(
+    context: context,
+    builder: (d) => Dialog(
+      backgroundColor: Colors.transparent,
+      child: WoodPanel(
+        padding: const EdgeInsets.fromLTRB(18, 20, 18, 14),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.system_update_rounded, color: Sea.teal, size: 44),
+          const SizedBox(height: 6),
+          const Text('Nouvelle version disponible',
+              textAlign: TextAlign.center, style: TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
+          Text('Build ${v.build} (tu as le build ${Updates.installed})',
+              style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
+          if (v.notes.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              constraints: const BoxConstraints(maxHeight: 160),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: Sea.rowA, borderRadius: BorderRadius.circular(12)),
+              child: SingleChildScrollView(child: Text(v.notes, style: const TextStyle(color: Sea.ink, fontSize: 13))),
+            ),
+          ],
+          const SizedBox(height: 14),
+          RopeButton(label: 'Télécharger', width: 220, height: 54, fontSize: 19, onTap: () => Navigator.pop(d, true)),
+          TextButton(
+              onPressed: () => Navigator.pop(d, false),
+              child: const Text('Plus tard', style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700))),
+        ]),
+      ),
+    ),
+  );
+  // Lien direct vers l'APK : le téléphone le télécharge, il n'y a plus qu'à l'ouvrir.
+  if (go == true) await launchUrl(Uri.parse(v.url), mode: LaunchMode.externalApplication);
+  return go;
+}
+
+/// Réglages : vérifier soi-même s'il existe une nouvelle version.
+class _UpdateBox extends StatefulWidget {
+  const _UpdateBox();
+
+  @override
+  State<_UpdateBox> createState() => _UpdateBoxState();
+}
+
+class _UpdateBoxState extends State<_UpdateBox> {
+  bool _busy = false;
+  String? _msg;
+
+  Future<void> _check() async {
+    setState(() {
+      _busy = true;
+      _msg = null;
+    });
+    final r = await Updates.check();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _msg = r.error ?? (r.upToDate ? 'Tu as la dernière version (build ${Updates.installed}).' : null);
+    });
+    final v = r.version;
+    if (v != null) await showUpdateDialog(context, v);
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _check,
+            icon: _busy
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5))
+                : const Icon(Icons.system_update_rounded, color: Sea.teal),
+            label: const Text('Vérifier les mises à jour', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900)),
+          ),
+          if (_msg != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(_msg!, textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
+            ),
+        ]),
+      );
 }
 
 /// Réglages : compte Google Play Jeux et sauvegarde dans le cloud.
