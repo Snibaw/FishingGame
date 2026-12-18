@@ -713,7 +713,7 @@ class DiveGame extends FlameGame {
   /// Le poisson le plus précieux à l'écran (pour le leurre).
   SwimmingFish? _lureTarget() {
     SwimmingFish? best;
-    double score(SwimmingFish f) => f.s.value * f.variant.valueMult;
+    double score(SwimmingFish f) => variantValue(f.s, f.variant);
     for (final f in fishes) {
       if (caughtFish.contains(f) || f.y < camY + 40 || f.y > camY + size.y) continue;
       if (best == null || score(f) > score(best)) best = f;

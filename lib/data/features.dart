@@ -8,7 +8,7 @@ enum Feature {
   defis(8, 'Les quêtes du jour', 'Trois petites quêtes chaque jour, payées en or et en écailles. Les trois réussies donnent un bonus.'),
   boutique(10, 'L\'échoppe', 'Dépense tes écailles : des appâts pour la prochaine plongée, et des paquets de cartes.'),
   port(15, 'Le port', 'Achète des bateaux qui pêchent pour toi, même quand le jeu est fermé. Reviens vider leur cale !'),
-  ascension(25, 'L\'ascension', 'Repars au niveau 1 en gagnant des perles. Les perles améliorent tes cartes, et chaque ascension donne +25 % sur toutes tes monnaies, pour toujours.');
+  ascension(25, 'L\'ascension', 'Repars au niveau 1 en gagnant des perles. Les perles améliorent tes cartes, et chaque ascension donne +50 % d\'or et d\'XP, et +25 % d\'écailles et de perles, pour toujours.');
 
   const Feature(this.level, this.title, this.tip);
 

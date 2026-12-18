@@ -171,7 +171,8 @@ void main() {
     expect(p.pearls, gain);
     expect(p.cards.contains('lest'), isTrue);
     expect(p.nextPickIsStarter, isFalse);
-    expect(p.ascensionGoldMult, 1.25);
+    expect(p.ascensionGoldMult, 1.5);
+    expect(p.ascensionScaleMult, 1.25);
     final choices = p.ascensionChoices(Random(1));
     expect(choices, isNotEmpty);
     p.pickAscensionCard(choices.first);

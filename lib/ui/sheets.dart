@@ -400,14 +400,14 @@ class _StreakTile extends StatelessWidget {
     final r = StreakReward.values[day - 1];
     final isToday = day == today;
     final past = day < today || (isToday && claimed);
-    final m = player.ascensionGoldMult;
+    final m = player.ascensionGoldMult, ms = player.ascensionScaleMult;
     final amount = r.big
         ? r.label
         : r.gold > 0
             ? _short((r.gold * player.level * m).round())
             : r.scales > 0
-                ? '${(r.scales * m).round()}'
-                : '${(r.pearls * m).round()}';
+                ? '${(r.scales * ms).round()}'
+                : '${(r.pearls * ms).round()}';
     // Jours 2 et 7 : une carte, en grand, bordure dorée et fond doré.
     final border = isToday ? Sea.coral : (r.big ? Sea.gold : Sea.border);
     return Container(
@@ -1282,8 +1282,9 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
     backgroundColor: _sheetColor,
     isScrollControlled: true,
     builder: (ctx) {
-      final gain = max(player.pearlsForAscension, ((150 * player.ascensionGoldMult) / 10).round() * 10);
-      final now = player.ascensionGoldMult, next = now + 0.25;
+      final gain = max(player.pearlsForAscension, ((150 * player.ascensionScaleMult) / 10).round() * 10);
+      final now = player.ascensionGoldMult, next = now + 0.5;
+      final nowS = player.ascensionScaleMult, nextS = nowS + 0.25;
       String x(double m) => '×${m.toStringAsFixed(2).replaceAll('.', ',')}';
       // Lignes courtes, une icône chacune.
       Widget line(String icon, String text, {Color color = Sea.ink}) => Padding(
@@ -1312,7 +1313,8 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
               title('Tu gagnes', const Color(0xFF8E5BB5)),
               line('pearl', '+$gain perles'),
               line('card', 'Une carte améliorée, au choix parmi 3'),
-              line('coin', 'Or, écailles, perles et XP : ${x(now)} devient ${x(next)}'),
+              line('coin', 'Or et XP : ${x(now)} devient ${x(next)}'),
+              line('scale', 'Écailles et perles : ${x(nowS)} devient ${x(nextS)}'),
               line('trophy', 'Les boss reviennent'),
               title('Tu gardes', const Color(0xFF11998D)),
               line('card', 'Cartes, doublons et perles'),
@@ -1366,37 +1368,6 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
 }
 
 /// Après l'ascension : une carte améliorée d'un niveau, à choisir parmi 3.
-Future<CardDef?> showAscensionPick(BuildContext context, List<CardDef> choices) {
-  return showWoodSheet<CardDef?>(
-    context: context,
-    backgroundColor: _sheetColor,
-    isDismissible: false,
-    enableDrag: false,
-    builder: (ctx) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('Une carte améliorée', textAlign: TextAlign.center,
-                style: Sea.titleStyle),
-            const Text('Choisis la carte qui gagne un niveau.', textAlign: TextAlign.center, style: TextStyle(color: Sea.inkSoft)),
-            const SizedBox(height: 8),
-            if (choices.isEmpty) ...[
-              const Text('Toutes tes cartes sont au maximum : +100 perles à la place.',
-                  textAlign: TextAlign.center, style: TextStyle(color: Sea.ink)),
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
-            ],
-            for (final c in choices) CardTile(card: c, onTap: () => Navigator.pop(ctx, c)),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-
 /// Défis du jour : trois missions, une récompense chacune, et un bonus pour les trois.
 Future<void> showChallengesSheet(BuildContext context, Player player, {bool achievementsFirst = false, int? startTab}) {
   var tab = startTab ?? (achievementsFirst ? 1 : 0);

@@ -371,3 +371,6 @@ int? bossTier(Species s) {
   if (s.minDepth < 400) return 0;
   return s.minDepth >= 700 ? 2 : 1;
 }
+
+/// Le dernier boss qu'on croise au-dessus d'une espèce (le crabe pour les eaux de surface).
+Species bossAbove(Species s) => bossLadder.lastWhere((b) => b.minDepth <= s.minDepth, orElse: () => bossLadder.first);

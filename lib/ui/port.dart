@@ -735,7 +735,7 @@ Future<void> showAwayRecap(BuildContext context, Player player) {
   final haul = player.collectFleet();
   final gains = {
     'coin': haul.gold.round(),
-    'scale': (haul.scales * player.ascensionGoldMult).round(),
+    'scale': (haul.scales * player.ascensionScaleMult).round(),
     'xp': haul.xp.round(),
     if (haul.pearls > 0) 'pearl': haul.pearls,
   };

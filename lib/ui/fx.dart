@@ -567,10 +567,18 @@ Future<void> drawPendingCards(BuildContext context, Player player, Random rng) a
   }
 }
 
+/// Choisir une carte à améliorer, avec le même écran que le tirage.
+Future<CardDef?> showCardUpgradePick(BuildContext context, Player player, List<CardDef> choices) => _overlay<CardDef?>(
+    context, PopScope(canPop: false, child: _CardDraw(player, Random(), preset: choices)));
+
 class _CardDraw extends StatefulWidget {
-  const _CardDraw(this.player, this.rng);
+  const _CardDraw(this.player, this.rng, {this.preset});
   final Player player;
   final Random rng;
+
+  /// Cartes imposées (amélioration) : pas de tirage ni de relance.
+  final List<CardDef>? preset;
+  bool get upgrade => preset != null;
 
   @override
   State<_CardDraw> createState() => _CardDrawState();
@@ -595,7 +603,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
   }
   int rerolls = 0;
   int? picked;
-  late final bool starter = widget.player.nextPickIsStarter;
+  late final bool starter = !widget.upgrade && widget.player.nextPickIsStarter;
 
   @override
   void initState() {
@@ -604,7 +612,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
   }
 
   void _start() {
-    choices = widget.player.drawCardChoice(widget.rng);
+    choices = widget.preset ?? widget.player.drawCardChoice(widget.rng);
     _pos = 0;
     _buzzed.clear();
     _deal = AnimationController(vsync: this, duration: Duration(milliseconds: _fanEnd + 600))
@@ -759,9 +767,15 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const SizedBox(height: 24),
-                      Text(starter ? 'Choisis ta première carte' : 'Nouvelle carte !',
+                      Text(widget.upgrade ? 'Carte à améliorer' : (starter ? 'Choisis ta première carte' : 'Nouvelle carte !'),
                           textAlign: TextAlign.center,
                           style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
+                      if (widget.upgrade)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 4),
+                          child: Text('Celle que tu choisis gagne un niveau.',
+                              textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFFFD166), fontSize: 16, fontWeight: FontWeight.w800)),
+                        ),
                       const SizedBox(height: 4),
                       if (_ready && n > 1)
                         Text('${_front + 1} / $n', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFFD166), fontSize: 20, fontWeight: FontWeight.w900))
@@ -771,7 +785,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
                         const Text('Glisse à gauche ou à droite pour voir les autres', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)),
                       const Spacer(),
                       if (n == 0)
-                        const Text('Tu as déjà toutes les cartes ! +50 écailles à la place.',
+                        Text(widget.upgrade ? 'Toutes tes cartes sont au maximum : +100 perles à la place.' : 'Tu as déjà toutes les cartes ! +50 écailles à la place.',
                             textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 18)),
                       if (_ready && picked == null && n > 0) ...[
                         Row(
@@ -792,7 +806,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
                               ),
                           ],
                         ),
-                        if (widget.player.stats.cards.rerolls > rerolls && !starter)
+                        if (widget.player.stats.cards.rerolls > rerolls && !starter && !widget.upgrade)
                           TextButton.icon(
                             onPressed: _rerollFront,
                             icon: const Icon(Icons.casino, color: Sea.gold),
@@ -891,7 +905,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
                       ? Transform(
                           alignment: Alignment.center,
                           transform: Matrix4.rotationY(pi),
-                          child: CardFace(card: c, width: w, level: widget.player.cardLevel(c.id), copies: _copies(c), copyGain: true),
+                          child: CardFace(card: c, width: w, level: widget.player.cardLevel(c.id), copies: widget.upgrade ? null : _copies(c), copyGain: !widget.upgrade),
                         )
                       : ClipRRect(
                           borderRadius: BorderRadius.circular(16),
@@ -1289,13 +1303,13 @@ class _LivelyCardState extends State<LivelyCard> with SingleTickerProviderStateM
 
 /// Ascension : l'écran blanchit, un rayon de lumière monte, l'icône s'élève, puis le nouveau
 /// compteur et les bonus apparaissent.
-Future<void> showAscensionFx(BuildContext context, int ascensions, double mult) =>
-    _overlay(context, _AscensionFx(ascensions, mult));
+Future<void> showAscensionFx(BuildContext context, int ascensions, double mult, double scaleMult) =>
+    _overlay(context, _AscensionFx(ascensions, mult, scaleMult));
 
 class _AscensionFx extends StatefulWidget {
-  const _AscensionFx(this.count, this.mult);
+  const _AscensionFx(this.count, this.mult, this.scaleMult);
   final int count;
-  final double mult;
+  final double mult, scaleMult;
 
   @override
   State<_AscensionFx> createState() => _AscensionFxState();
@@ -1387,8 +1401,10 @@ class _AscensionFxState extends State<_AscensionFx> with TickerProviderStateMixi
                             border: Border.all(color: violet, width: 3),
                           ),
                           child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            Text('Or, XP, écailles et perles ×${widget.mult.toStringAsFixed(2).replaceAll('.', ',')}',
+                            Text('Or et XP ×${widget.mult.toStringAsFixed(2).replaceAll('.', ',')}',
                                 style: const TextStyle(color: Sea.ink, fontSize: 17, fontWeight: FontWeight.w900)),
+                            Text('Écailles et perles ×${widget.scaleMult.toStringAsFixed(2).replaceAll('.', ',')}',
+                                style: const TextStyle(color: Sea.ink, fontSize: 15, fontWeight: FontWeight.w800)),
                             const SizedBox(height: 6),
                             const Row(mainAxisSize: MainAxisSize.min, children: [
                               GameIcon('coin', size: 26),

@@ -1,17 +1,22 @@
 import 'dart:math';
 import 'dart:ui';
 
+import 'species.dart';
+
 /// Variantes de couleur d'un poisson (façon shiny). Une seule par poisson.
 /// [chance] : probabilité de base à chaque poisson qui apparaît.
 enum Variant {
-  normal('Normal', Color(0xFFFFFFFF), 0, 1, 1, 1),
-  argente('Argenté', Color(0xFFE0E6EE), 0.025, 2, 2, 3),
-  dore('Doré', Color(0xFFFFC93C), 0.007, 6, 5, 8),
-  arcEnCiel('Arc-en-ciel', Color(0xFFFF6BD6), 0.002, 15, 12, 20),
-  fantome('Fantôme', Color(0xFFB8F2FF), 0.0008, 30, 25, 40),
-  shiny('Couleur alternative', Color(0xFF7CFC9A), 0.0003, 80, 60, 100);
+  normal('Normal', Color(0xFFFFFFFF), 0, 1, 1, 1, 0),
+  argente('Argenté', Color(0xFFE0E6EE), 0.025, 2, 2, 3, 0.03),
+  dore('Doré', Color(0xFFFFC93C), 0.007, 6, 5, 8, 0.08),
+  arcEnCiel('Arc-en-ciel', Color(0xFFFF6BD6), 0.002, 15, 12, 20, 0.15),
+  fantome('Fantôme', Color(0xFFB8F2FF), 0.0008, 30, 25, 40, 0.25),
+  shiny('Couleur alternative', Color(0xFF7CFC9A), 0.0003, 80, 60, 100, 1 / 3);
 
-  const Variant(this.label, this.color, this.chance, this.valueMult, this.scaleMult, this.xpMult);
+  const Variant(this.label, this.color, this.chance, this.valueMult, this.scaleMult, this.xpMult, this.bossShare);
+
+  /// Part du dernier boss croisé au-dessus du poisson (or, XP) : le tiers au plus, pour la plus rare.
+  final double bossShare;
 
   /// Une variante rapporte beaucoup d'XP : un doré, c'est une fête.
   final double xpMult;
@@ -84,3 +89,23 @@ enum ChestTier {
   final int gold;
   final int scales;
 }
+
+/// Valeur de base (en or, avant taille et bonus) d'une espèce dans une variante : une part du boss au-dessus,
+/// jamais moins que l'ancien multiplicateur (on ne baisse jamais un gain).
+double variantValue(Species s, Variant v) =>
+    v == Variant.normal || s.boss ? s.value.toDouble() : max(bossAbove(s).value * v.bossShare, s.value * v.valueMult);
+
+/// Même principe pour l'XP.
+double variantXp(Species s, Variant v) =>
+    v == Variant.normal || s.boss ? s.xp.toDouble() : max(bossAbove(s).xp * v.bossShare, s.xp * v.xpMult);
+
+/// Écailles d'un boss : 200, plus 1 par mètre de profondeur.
+double bossScales(Species b) => 200.0 + b.minDepth;
+
+/// Écailles d'une espèce (de base [normal]) dans une variante : une part des écailles du boss au-dessus,
+/// jamais moins que l'ancien multiplicateur.
+double variantScales(Species s, Variant v, int normal) => s.boss
+    ? bossScales(s)
+    : v == Variant.normal
+        ? normal.toDouble()
+        : max(bossScales(bossAbove(s)) * v.bossShare, normal * v.scaleMult);

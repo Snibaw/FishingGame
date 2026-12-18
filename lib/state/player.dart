@@ -75,11 +75,15 @@ class Catch {
     final r = rng.nextDouble();
     final factor = 0.6 + 0.9 * pow(r, 2.2);
     final size = s.sizeCm * factor * mutation.sizeMult;
-    final mult = sellMultiplier * variant.valueMult * mutation.valueMult * (isDaily ? dailyValueMult : 1);
-    final value = (s.value * factor * factor * mult).round().clamp(1, 1 << 31);
-    final scales = (scalesByRarity[s.rarity.index] * variant.scaleMult * scaleMult * (isDaily ? 2 : 1)).round();
+    final mult = sellMultiplier * mutation.valueMult * (isDaily ? dailyValueMult : 1);
+    // Une variante vaut une part du boss au-dessus : sa taille compte moins que pour un poisson normal.
+    final base = variant == Variant.normal
+        ? s.value * factor * factor
+        : max(variantValue(s, variant) * (0.8 + 0.2 * factor), s.value * factor * factor * variant.valueMult);
+    final value = (base * mult).round().clamp(1, 1 << 31);
+    final scales = (variantScales(s, variant, scalesByRarity[s.rarity.index]) * scaleMult * (isDaily ? 2 : 1)).round();
     // L'XP dépend aussi de la taille (un gros spécimen rapporte plus) et surtout de la variante.
-    final xp = (s.xp * xpMult * variant.xpMult * (0.7 + 0.6 * factor) * (mutation == Mutation.aucune ? 1 : 1.5)).round();
+    final xp = (variantXp(s, variant) * xpMult * (0.7 + 0.6 * factor) * (mutation == Mutation.aucune ? 1 : 1.5)).round();
     return Catch(
       species: s,
       sizeCm: size,
@@ -238,10 +242,13 @@ class Player extends ChangeNotifier {
   static const ascensionLevel = 25;
 
   /// Perles gagnées en faisant l'ascension maintenant.
-  int get pearlsForAscension => level < ascensionLevel ? 0 : ((150 + 15 * (level - ascensionLevel)) * ascensionGoldMult / 10).round() * 10;
+  int get pearlsForAscension => level < ascensionLevel ? 0 : ((150 + 15 * (level - ascensionLevel)) * ascensionScaleMult / 10).round() * 10;
 
-  /// Bonus permanent sur toutes les monnaies (or, XP, écailles, perles) : +25 % par ascension.
-  double get ascensionGoldMult => 1 + 0.25 * ascensions;
+  /// Bonus permanent sur l'or et l'XP : +50 % par ascension.
+  double get ascensionGoldMult => 1 + 0.5 * ascensions;
+
+  /// Bonus permanent sur les écailles et les perles : +25 % par ascension.
+  double get ascensionScaleMult => 1 + 0.25 * ascensions;
 
   /// Repart au niveau 1 : on perd l'or, l'XP et la canne ; on garde les cartes, le bestiaire et les écailles.
   void ascend() {
@@ -610,7 +617,7 @@ class Player extends ChangeNotifier {
         ChestReward(
           tier,
           (tier.gold * (1 + depth / 60) * fx.chestGoldMult * goldBonus * ascensionGoldMult).round(),
-          (tier.scales * (1 + depth / 150) * fx.scaleMult * fx.chestScaleMult * ascensionGoldMult).round(),
+          (tier.scales * (1 + depth / 150) * fx.scaleMult * fx.chestScaleMult * ascensionScaleMult).round(),
           unlocked(Feature.cartes) && canDrawMoreCards && rng.nextDouble() < fx.chestCardChance,
         ),
     ];
@@ -1040,8 +1047,8 @@ class Player extends ChangeNotifier {
   void claimStreak(int day) {
     final r = StreakReward.values[(day - 1).clamp(0, 6)];
     gold += (r.gold * level * ascensionGoldMult).round();
-    scales += (r.scales * ascensionGoldMult).round();
-    pearls += (r.pearls * ascensionGoldMult).round();
+    scales += (r.scales * ascensionScaleMult).round();
+    pearls += (r.pearls * ascensionScaleMult).round();
     if (r.pack != null) {
       if (unlocked(Feature.cartes) && canDrawMoreCards) {
         bonusCardPicks++;
@@ -1195,7 +1202,7 @@ class Player extends ChangeNotifier {
         final v = rng.nextDouble() < 0.8 ? Variant.argente : Variant.dore;
         final e = bestiary[pick.id];
         if (e != null && e.variants.add(v.name)) haul.newVariants.add('${pick.name} ${v.label.toLowerCase()}');
-        haul.gold += pick.value * sell * (v.valueMult - 1);
+        haul.gold += (variantValue(pick, v) - pick.value) * sell;
       }
     }
     // Tirages par heure pleine : coffres (plongeur), gros poissons (harponneur), perles (mouettes).
@@ -1219,7 +1226,7 @@ class Player extends ChangeNotifier {
     haul.scales *= (1 + _crewV(b, 'marin_contrebandier') / 100) * (1 + 0.06 * b.level(BoatUpgrade.vivier)) * cap;
     haul.xp *= (1 + _crewV(b, 'marin_apprentie') / 100) * cap;
     gold += haul.gold.round();
-    scales += (haul.scales * ascensionGoldMult).round();
+    scales += (haul.scales * ascensionScaleMult).round();
     xp += (haul.xp * ascensionGoldMult).round();
     pearls += haul.pearls;
     bonusCardPicks += haul.cards;
@@ -1237,7 +1244,7 @@ class Player extends ChangeNotifier {
     if (chef > 0 && !all.isEmpty) {
       final g = all.gold * chef, sc = all.scales * chef, x = all.xp * chef;
       gold += g.round();
-      scales += (sc * ascensionGoldMult).round();
+      scales += (sc * ascensionScaleMult).round();
       xp += (x * ascensionGoldMult).round();
       all.gold += g;
       all.scales += sc;

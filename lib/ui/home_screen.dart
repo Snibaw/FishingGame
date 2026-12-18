@@ -210,9 +210,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           variant: h.variant,
           mutation: h.mutation,
           isDaily: player.dailyActive && h.species.id == daily.id,
-          // Chaque ascension : +25 % sur toutes les monnaies (or, XP, écailles).
+          // Chaque ascension : +50 % d'or et d'XP, +25 % d'écailles.
           xpMult: fx.xpMult * h.mult * player.ascensionGoldMult * soul,
-          scaleMult: fx.scaleMult * player.ascensionGoldMult * soul * (h.species.boss ? fx.bossLoot : 1),
+          scaleMult: fx.scaleMult * player.ascensionScaleMult * soul * (h.species.boss ? fx.bossLoot : 1),
           extraScales: fx.flatScales,
         )),
     ];
@@ -324,14 +324,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   /// Écran d'ascension, puis la carte améliorée offerte.
   Future<void> _ascension() async {
     final done = await showAscensionSheet(context, player);
-    if (done && mounted) await showAscensionFx(context, player.ascensions, player.ascensionGoldMult);
+    if (done && mounted) await showAscensionFx(context, player.ascensions, player.ascensionGoldMult, player.ascensionScaleMult);
     await _pickAscensionCard();
   }
 
   Future<void> _pickAscensionCard() async {
     if (!player.ascensionPickPending || !mounted) return;
     final choices = player.ascensionChoices(_rng);
-    final picked = await showAscensionPick(context, choices);
+    final picked = await showCardUpgradePick(context, player, choices);
     player.pickAscensionCard(picked);
   }
 
