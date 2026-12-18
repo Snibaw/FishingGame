@@ -76,7 +76,7 @@ class _BossFight {
   double get _drain => (0.045 + 0.012 * tier) * const [1.0, 1.15, 1.3][phase - 1];
 
   /// Ce qu'un « Parfait » rajoute (multiplié par le combo).
-  double get _perfectGain => 0.075 / (1 + 0.2 * tier);
+  double get _perfectGain => 0.075 / (1 + 0.2 * tier) * g.stats.cards.bossPower;
 
   /// Profondeur maximale où il peut nous entraîner (en mètres sous le point de départ).
   static const maxDragM = 50.0;

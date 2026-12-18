@@ -570,7 +570,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
   late final AnimationController _snap = AnimationController(vsync: this, duration: const Duration(milliseconds: 320))
     ..addListener(() => setState(() => _pos = _snapFrom + (_snapTo - _snapFrom) * Curves.easeOutCubic.transform(_snap.value)));
   double _snapFrom = 0, _snapTo = 0;
-  bool rerolled = false;
+  int rerolls = 0;
   int? picked;
   late final bool starter = widget.player.nextPickIsStarter;
 
@@ -631,7 +631,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
         Feel.medium();
         Feel.play(c.rarity.index >= CardRarity.rare.index ? Sfx.carteRare : Sfx.carte);
         setState(() {
-          rerolled = true;
+          rerolls++;
           choices = [...choices]..[i] = c;
         });
         return;
@@ -756,11 +756,12 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
                               ),
                           ],
                         ),
-                        if (widget.player.stats.cards.reroll && !rerolled && !starter)
+                        if (widget.player.stats.cards.rerolls > rerolls && !starter)
                           TextButton.icon(
                             onPressed: _rerollFront,
-                            icon: const Icon(Icons.casino),
-                            label: const Text('Relancer cette carte'),
+                            icon: const Icon(Icons.casino, color: Sea.gold),
+                            label: Text('Relancer cette carte (${widget.player.stats.cards.rerolls - rerolls})',
+                                style: const TextStyle(color: Sea.gold, fontWeight: FontWeight.w800)),
                           ),
                       ],
                       if (n == 0) TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK')),
@@ -941,7 +942,7 @@ class CardFace extends StatelessWidget {
               if (!compact) ...[
                 SizedBox(height: 6 * k),
                 Expanded(
-                  child: Text(c.description,
+                  child: Text(c.describe(level < 1 ? 1 : level),
                       textAlign: TextAlign.center,
                       overflow: TextOverflow.fade,
                       style: TextStyle(color: Colors.white70, fontSize: 10.5 * k, height: 1.25)),

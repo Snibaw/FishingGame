@@ -20,7 +20,15 @@ enum Upgrade {
   esquive('Esquive', 'Chaque poisson frôlé sans le toucher augmente plus le butin', 600, maxLevel: 5, unlockLevel: 14, growth: 3.2),
 
   /// Ouvre la fosse (sous 600 m). Proposée seulement après la première ascension.
-  coque('Coque renforcée', 'Résiste à la pression : ouvre la fosse, sous 600 m', 25000, maxLevel: 1, unlockLevel: 11);
+  coque('Coque renforcée', 'Résiste à la pression : ouvre la fosse, sous 600 m', 25000, maxLevel: 1, unlockLevel: 11),
+
+  // Améliorations ajoutées après la criée, débloquées une à une.
+  epuisette('Épuisette', 'Chance de garder un poisson quand le combat final rate', 500, maxLevel: 10, unlockLevel: 12, growth: 1.5),
+  flotteur('Flotteur', 'Plus d\'XP à chaque plongée', 300, maxLevel: 20, unlockLevel: 13, growth: 1.3),
+  grattoir('Grattoir', 'Plus d\'écailles par poisson', 400, maxLevel: 20, unlockLevel: 16, growth: 1.3),
+  combinaison('Combinaison', 'Les chocs coûtent moins d\'air', 700, maxLevel: 10, unlockLevel: 18, growth: 1.45),
+  batterie('Batterie', 'Une utilisation de pouvoir en plus aux niveaux 5 et 10', 1500, maxLevel: 10, unlockLevel: 20, growth: 1.6),
+  boiteAppats('Boîte à appâts', 'Un appât acheté dure une plongée de plus par niveau', 2000, maxLevel: 5, unlockLevel: 22, growth: 2.5);
 
   const Upgrade(this.label, this.description, this.baseCost,
       {required this.maxLevel, required this.unlockLevel, this.growth = 1.32});
@@ -64,6 +72,18 @@ enum Upgrade {
         return '×${s.sellMultiplier.toStringAsFixed(2)}';
       case Upgrade.coque:
         return level > 0 ? 'Fosse ouverte' : 'Fosse fermée';
+      case Upgrade.epuisette:
+        return '${2 * level} %';
+      case Upgrade.flotteur:
+        return '+${4 * level} % d\'XP';
+      case Upgrade.grattoir:
+        return '+${5 * level} % d\'écailles';
+      case Upgrade.combinaison:
+        return '-${3 * level} % par choc';
+      case Upgrade.batterie:
+        return '+${level ~/ 5} utilisation${level >= 10 ? 's' : ''}';
+      case Upgrade.boiteAppats:
+        return '${1 + level} plongée${level > 0 ? 's' : ''} par appât';
     }
   }
 }
@@ -87,9 +107,23 @@ class DiveStats {
   final double dodgeStep;
 
   /// Les cartes possédées ([cards]) s'ajoutent aux améliorations de la canne.
-  factory DiveStats.fromLevels(Map<Upgrade, int> levels, [Set<String> cards = const {}, Map<String, int> cardLevels = const {}]) {
+  factory DiveStats.fromLevels(Map<Upgrade, int> levels,
+      [Set<String> cards = const {}, Map<String, int> cardLevels = const {}, Map<String, int> crew = const {}]) {
     int l(Upgrade u) => levels[u] ?? 0;
     final c = CardEffects(cards, cardLevels);
+    // Marins embarqués qui aident en plongée.
+    double m(String id) => crew.containsKey(id) ? (cardById(id)?.vAt(crew[id]!) ?? 0) : 0;
+    c.extraDiveTime += m('marin_nageur');
+    c.xpMult *= 1 + m('marin_conteuse') / 100;
+    c.descentMult *= 1 + m('marin_pilote') / 100;
+    c.freeHits += m('marin_soigneuse').round();
+    c.sellMult *= 1 + m('marin_tresorier') / 100;
+    c.reelZoneBonus += m('marin_ligne') / 100;
+    c.netChance += 0.02 * l(Upgrade.epuisette);
+    c.xpMult *= 1 + 0.04 * l(Upgrade.flotteur);
+    c.scaleMult *= 1 + 0.05 * l(Upgrade.grattoir);
+    c.hitCost *= 1 - 0.03 * l(Upgrade.combinaison);
+    c.extraPowerUses += l(Upgrade.batterie) ~/ 5;
     return DiveStats(
       diveTime: 14.0 + 4.0 * l(Upgrade.poumons) + c.extraDiveTime,
       descentSpeed: (4.5 + 0.9 * l(Upgrade.plomb)) * c.descentMult,

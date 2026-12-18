@@ -264,8 +264,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     fx.brakeTutorial = !player.brakeTutoSeen && player.levelOf(Upgrade.plomb) >= 3;
     fx.starTutorial = !player.starTutoSeen;
     fx.wanted = player.wanted;
-    fx.power = player.equippedPower;
-    if (fx.power != null) fx.powerLevel = player.cardLevel(fx.power!);
+    fx.powers = player.divePowers;
     var sell = st.sellMultiplier;
     final tide = Tide.at(DateTime.now());
     if (tide.active && player.unlocked(Feature.maree)) {
@@ -280,6 +279,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           fx.xpMult *= 2;
       }
     }
+    var bonusAir = 0.0;
     switch (player.useBait()) {
       case Bait.shiny:
         fx.variantLuck *= 3;
@@ -290,6 +290,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       case Bait.duJour:
         fx.favoredSpecies = Player.dailySpecies(DateTime.now()).id;
         fx.favoredWeight = 8;
+      case Bait.experience:
+        fx.xpMult *= 1.5;
+      case Bait.boss:
+        fx.bossLoot *= 1.5;
+      case Bait.oxygene:
+        bonusAir += 10;
+      case Bait.pile:
+        fx.extraPowerUses += 1;
       case null:
         break;
     }
@@ -299,7 +307,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       fx.favoredWeight = fx.dailyLure;
     }
     return DiveStats(
-      diveTime: st.diveTime,
+      diveTime: st.diveTime + bonusAir,
       descentSpeed: st.descentSpeed,
       follow: st.follow,
       lightRadius: st.lightRadius,
@@ -327,7 +335,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Future<void> _pickPendingCards() async {
     while (player.pendingCardPicks > 0 && mounted) {
       final card = await showCardDraw(context, player, _rng);
-      player.pickCard(card);
+      player.pickCard(card, _rng);
+      if (player.lastPickBonusCopy && mounted) {
+        Feel.play(Sfx.carteRare);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text('Doublon ! Un exemplaire de plus de ${card?.name ?? 'cette carte'}.')));
+      }
     }
   }
 
@@ -611,6 +625,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ),
               Seagull(
                 enabled: player.dives >= 3,
+                rate: player.stats.cards.seagullRate,
                 onCaught: () async {
                   Feel.medium();
                   final rewards = player.gullReward();

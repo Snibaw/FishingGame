@@ -89,7 +89,11 @@ enum Bait {
   shiny('Appât scintillant', 'Variantes (argenté, doré…) 3 fois plus fréquentes', 30),
   profond('Appât des profondeurs', 'Poissons rares, épiques et légendaires 3 fois plus fréquents', 40),
   tresor('Appât à trésors', 'Trois fois plus de coffres et de bouteilles', 25),
-  duJour('Appât du jour', 'Le poisson du jour se montre beaucoup plus souvent', 20);
+  duJour('Appât du jour', 'Le poisson du jour se montre beaucoup plus souvent', 20),
+  experience('Appât d\'expérience', '+50 % d\'XP pendant la plongée', 25),
+  boss('Appât de boss', 'Le prochain boss battu donne +50 % de butin', 60),
+  oxygene('Bouteille d\'oxygène', '+10 s d\'air pour la plongée', 30),
+  pile('Pile', 'Une utilisation de pouvoir en plus pendant la plongée', 40);
 
   const Bait(this.label, this.description, this.price);
   final String label;

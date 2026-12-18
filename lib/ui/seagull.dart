@@ -7,10 +7,13 @@ import '../game/sprites.dart';
 
 /// Mouette baladeuse : elle traverse le ciel de temps en temps. Un toucher et elle lâche une bouteille.
 class Seagull extends StatefulWidget {
-  const Seagull({super.key, required this.enabled, required this.onCaught});
+  const Seagull({super.key, required this.enabled, required this.onCaught, this.rate = 1});
 
   final bool enabled;
   final VoidCallback onCaught;
+
+  /// Passages plus fréquents (carte Mouette apprivoisée).
+  final double rate;
 
   @override
   State<Seagull> createState() => _SeagullState();
@@ -45,7 +48,7 @@ class _SeagullState extends State<Seagull> with SingleTickerProviderStateMixin {
 
   void _reset() {
     _t = -1;
-    _wait = 40 + _rng.nextDouble() * 50;
+    _wait = (40 + _rng.nextDouble() * 50) / widget.rate;
   }
 
   @override

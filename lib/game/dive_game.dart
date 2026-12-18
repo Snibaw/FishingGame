@@ -7,6 +7,7 @@ import 'package:flutter/animation.dart' show Curves;
 import 'package:material_ui/material_ui.dart' show Icons, IconData;
 import 'feel.dart';
 
+import '../data/cards.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../data/variants.dart';
@@ -75,7 +76,29 @@ const Map<String, IconData> powerIcons = {
   'bouclier': Icons.shield_rounded,
   'coup_filet': Icons.grid_on_rounded,
   'sonar_flash': Icons.radar_rounded,
+  'hamecon_collant': Icons.adjust_rounded,
+  'souffle_profond': Icons.bubble_chart_rounded,
+  'grappin': Icons.anchor_rounded,
+  'onde_choc': Icons.flare_rounded,
+  'remontee': Icons.north_rounded,
+  'gel': Icons.ac_unit_rounded,
+  'appat_dore': Icons.star_rounded,
+  'jumeau': Icons.content_copy_rounded,
+  'banc_or': Icons.auto_awesome_rounded,
 };
+
+/// Un pouvoir emporté en plongée : ses utilisations, sa durée qui s'écoule et son délai avant la suivante.
+class PowerSlot {
+  PowerSlot(this.id, this.level, this.uses, this.delay);
+  final String id;
+  final int level;
+  int uses;
+  final double delay;
+  double timer = 0, timerMax = 1, cooldown = 0;
+  CardDef get card => cardById(id)!;
+  double get value => card.vAt(level);
+  bool get ready => uses > 0 && timer <= 0 && cooldown <= 0;
+}
 
 enum DivePhase { descending, reeling, ascending, done }
 
@@ -118,7 +141,11 @@ class DiveOutcome {
       this.bossTaught = false,
       this.harpoonTaught = false,
       this.brakeTaught = false,
-      this.starTaught = false});
+      this.starTaught = false,
+      this.chestBonus = 1});
+
+  /// Coup de filet : bonus d'or sur les coffres de la plongée.
+  final double chestBonus;
 
   /// L'étoile des variantes nouvelles a été expliquée pendant cette plongée.
   final bool starTaught;
@@ -168,7 +195,10 @@ class SwimmingFish {
       {this.variant = Variant.normal, this.mutation = Mutation.aucune});
 
   final Species s;
-  final Variant variant;
+  Variant variant;
+
+  /// Pouvoir « Jumeau » : ramené en double.
+  bool twin = false;
   final Mutation mutation;
   double x, y, dir, speed, len;
 
@@ -250,9 +280,28 @@ class DiveGame extends FlameGame {
   final List<(double, double, double)> booms = [];
 
   // --- Pouvoir actif (carte équipée) ---
-  late int powerLeft = stats.cards.powerUses;
-  double powerTimer = 0, powerTimerMax = 1;
+  late final List<PowerSlot> slots = [
+    for (final (id, lv) in stats.cards.powers)
+      if (cardById(id) != null)
+        PowerSlot(id, lv, cardById(id)!.usesAt(lv) + stats.cards.extraPowerUses, cardById(id)!.delay * stats.cards.powerDelayMult),
+  ];
   bool shield = false;
+  double shieldAir = 0;
+
+  /// Cartes à utilisations limitées par plongée.
+  late int secondChancesLeft = stats.cards.secondChances;
+  late int cutsLeft = stats.cards.lineCuts;
+  late int ricochetsLeft = stats.cards.ricochets;
+  late int freeHitsLeft = stats.cards.freeHits;
+  double dashReadyAt = 0;
+
+  /// Pouvoirs en attente du prochain poisson accroché.
+  double _goldenNext = 0;
+  bool _twinNext = false;
+  double chestBonus = 1;
+
+  /// Le combat final n'a jamais laissé filer le poisson (Expert du ferrage).
+  bool _cleanReel = true;
 
   /// Doigt posé sur le bouton du pouvoir : il ne guide pas l'hameçon (même avec un autre doigt posé).
   int? _powerPointer;
@@ -260,14 +309,21 @@ class DiveGame extends FlameGame {
 
   /// Le seul doigt qui guide l'hameçon : le premier posé.
   int? _primary;
-  String? get power => stats.cards.power;
-  bool _powerOn(String id) => power == id && powerTimer > 0;
+  String? get power => slots.isEmpty ? null : slots.first.id;
+  bool _powerOn(String id) => slots.any((p) => p.id == id && p.timer > 0);
 
   /// Après le turbo, on ralentit doucement en restant fantôme un instant.
   double turboTail = 0;
   static const turboTailTime = 0.9;
   bool get _ghost => _powerOn('turbo') || turboTail > 0;
   Offset get powerButton => Offset(size.x - 44, size.y * 0.64);
+  Offset powerButtonOf(int i) => Offset(size.x - 44, size.y * 0.64 - i * (powerRadius * 2 + 18));
+  Offset get cutButton => Offset(44, size.y * 0.64);
+  bool get _cutVisible =>
+      cutsLeft > 0 &&
+      _boss == null &&
+      !_reelTuto &&
+      ((phase == DivePhase.descending && caughtFish.isNotEmpty) || (phase == DivePhase.reeling && hooked != null && !hooked!.s.boss));
   static const powerRadius = 32.0;
 
   /// Juste après une touche, on n'en accroche pas un deuxième dans la même seconde.
@@ -407,10 +463,19 @@ class DiveGame extends FlameGame {
       _boss!.down(p);
       return;
     }
-    if (power != null && phase == DivePhase.descending && (p - powerButton).distance < powerRadius + 10) {
-      // Le doigt reste posé (la descente continue normalement) ; il guide à nouveau dès qu'il quitte le bouton.
+    if (phase == DivePhase.descending) {
+      for (var i = 0; i < slots.length; i++) {
+        if ((p - powerButtonOf(i)).distance < powerRadius + 10) {
+          // Le doigt reste posé (la descente continue normalement) ; il guide à nouveau dès qu'il quitte le bouton.
+          _powerPointer = id;
+          _usePower(slots[i]);
+          return;
+        }
+      }
+    }
+    if (_cutVisible && (p - cutButton).distance < powerRadius + 10) {
       _powerPointer = id;
-      _usePower();
+      _cutLine();
       return;
     }
     if (_primary != null && _primary != id) {
@@ -429,12 +494,14 @@ class DiveGame extends FlameGame {
     if (_tensionTuto && _tensionTutoTime > 1.0) _tensionTuto = false;
     if (_reelWaitTap && !_reelTuto && phase == DivePhase.reeling && _reelWaitTime >= 0.2) _reelWaitTap = false;
     final doubleTap = phase == DivePhase.descending && clock - lastTap < 0.3;
-    if (doubleTap && power != null && powerLeft > 0 && powerTimer <= 0) {
-      // Double tap n'importe où : déclenche le pouvoir.
-      _usePower();
-    } else if (doubleTap && stats.cards.dash && dashTimer <= 0) {
+    final readySlot = slots.where((s) => s.ready).firstOrNull;
+    if (doubleTap && readySlot != null) {
+      // Double tap n'importe où : déclenche le premier pouvoir prêt.
+      _usePower(readySlot);
+    } else if (doubleTap && stats.cards.dash && dashTimer <= 0 && clock >= dashReadyAt) {
       // Carte « Coup de plomb » : double tap = plongée éclair.
-      dashTimer = 0.4;
+      dashTimer = 0.4 * stats.cards.dashMult;
+      dashReadyAt = clock + stats.cards.dashCooldown;
       Feel.light();
     }
     lastTap = clock;
@@ -455,7 +522,10 @@ class DiveGame extends FlameGame {
       if (_swipeMoved > 140) _swipeTuto = false;
     }
     if (id == _powerPointer) {
-      if ((p - powerButton).distance < powerRadius + 30) return;
+      if (Iterable.generate(slots.length).any((i) => (p - powerButtonOf(i)).distance < powerRadius + 30) ||
+          (p - cutButton).distance < powerRadius + 30) {
+        return;
+      }
       _powerPointer = null;
       if (_primary == null) {
         _primary = id;
@@ -508,39 +578,31 @@ class DiveGame extends FlameGame {
         _slowMode ? const Color(0xFF80DEEA) : const Color(0xFFFFFFFF)));
   }
 
-  /// Déclenche le pouvoir équipé.
-  void _usePower() {
-    if (powerLeft <= 0 || powerTimer > 0) {
+  /// Déclenche un pouvoir emporté.
+  void _usePower(PowerSlot slot) {
+    if (!slot.ready) {
       Feel.light();
       return;
     }
-    final id = power!;
-    final k = stats.cards.powerDurationMult;
+    final id = slot.id;
+    final v = slot.value;
+    final btn = powerButtonOf(slots.indexOf(slot));
+    void nothing(String text) => _floaters.add(_Floater(text, btn.dx - 40, camY + btn.dy - 50, const Color(0xFFFFFFFF)));
     double dur = 0;
     switch (id) {
-      case 'gros_hamecon':
-        dur = 5 * k;
-      case 'turbo':
-        dur = 3 * k;
-      case 'ralenti':
-        dur = 4 * k;
-      case 'pilote_auto':
-        dur = 5 * k;
-      case 'repulsif':
-        dur = 4 * k;
-      case 'sonar_flash':
-        dur = 3 * k;
+      case 'gros_hamecon' || 'turbo' || 'ralenti' || 'pilote_auto' || 'repulsif' || 'sonar_flash' || 'souffle_profond' || 'gel':
+        dur = v;
+      case 'hamecon_collant':
+        dur = 5;
       case 'leurre':
-        dur = 4 * k;
-        if (_lureTarget() == null) {
-          _floaters.add(_Floater('Aucun poisson à attirer', powerButton.dx - 40, camY + powerButton.dy - 50, const Color(0xFFFFFFFF)));
-          return;
-        }
+        dur = v;
+        if (_lureTarget() == null) return nothing('Aucun poisson à attirer');
       case 'bulle_air':
-        timeLeft += 5 * k;
-        _floaters.add(_Floater('+${(5 * k).round()} s d\'air', hookX, hookY - 24, const Color(0xFF80DEEA), big: true));
+        timeLeft += v;
+        _floaters.add(_Floater('+${CardDef.fmt(v)} s d\'air', hookX, hookY - 24, const Color(0xFF80DEEA), big: true));
       case 'bouclier':
         shield = true;
+        shieldAir = v;
       case 'coup_filet':
         var n = 0;
         for (final c in chests) {
@@ -549,19 +611,100 @@ class DiveGame extends FlameGame {
             n++;
           }
         }
-        if (n == 0) {
-          _floaters.add(_Floater('Aucun coffre en vue', powerButton.dx - 40, camY + powerButton.dy - 50, const Color(0xFFFFFFFF)));
-          return;
-        }
+        if (n == 0) return nothing('Aucun coffre en vue');
+        chestBonus = max(chestBonus, 1 + v / 100);
         Feel.play(Sfx.coffre);
         _showBanner(n > 1 ? 'Coup de filet : $n coffres !' : 'Coup de filet : un coffre !');
+      case 'grappin':
+        SwimmingFish? best;
+        var bestD = v * ppm;
+        for (final f in fishes) {
+          if (caughtFish.contains(f) || f.s.boss) continue;
+          final d = (Offset(f.x, f.y) - Offset(hookX, hookY)).distance;
+          if (d < bestD) {
+            bestD = d;
+            best = f;
+          }
+        }
+        if (best == null) return nothing('Aucun poisson à portée');
+        _spend(slot, 0);
+        _hookFish(best);
+        return;
+      case 'onde_choc':
+        var n = 0;
+        for (final hz in hazards) {
+          if (hz.kind != Hazard.oursins && hz.kind != Hazard.meduses) continue;
+          if ((Offset(hz.x, hz.y) - Offset(hookX, hookY)).distance < v * ppm) {
+            booms.add((hz.x, hz.y, 0.0));
+            hz.y = -1e6;
+            n++;
+          }
+        }
+        if (n == 0) return nothing('Aucun danger autour');
+        flash = 0.3;
+        Feel.heavy();
+      case 'appat_dore':
+        _goldenNext = v / 100;
+        _showBanner('Appât doré : accroche vite un poisson !', 1.6, const Color(0xFFFFD166));
+      case 'jumeau':
+        _twinNext = true;
+        _showBanner('Jumeau : le prochain poisson compte double !', 1.6, const Color(0xFFFFD166));
+      case 'remontee':
+        // Remontée express : on garde tout, sans combat, avec un bonus de butin.
+        for (final f in caughtFish) {
+          f.mult *= 1 + v / 100;
+        }
+        _spend(slot, 0);
+        hooked = null;
+        _showBanner(caught ? 'Remontée express !' : 'Remontée express', 1.6, const Color(0xFF80DEEA));
+        phase = DivePhase.ascending;
+        return;
+      case 'banc_or':
+        final pool = allSpecies.where((sp) => !sp.boss && hookY / ppm >= sp.minDepth && hookY / ppm <= sp.maxDepth).toList()
+          ..sort((a, b) => a.rarity.index - b.rarity.index);
+        if (pool.isEmpty) return nothing('Pas de banc ici');
+        final sp = pool.first;
+        final dir = rng.nextBool() ? 1.0 : -1.0;
+        final x0 = size.x * (0.2 + 0.6 * rng.nextDouble());
+        for (var i = 0; i < v.round(); i++) {
+          final f = _makeFish(sp, x0 - dir * i * 22, hookY + size.y * 0.35 + (rng.nextDouble() - 0.5) * ppm * 2, dir, sp.speed * 0.8);
+          f.variant = Variant.dore;
+        }
+        _showBanner('Un banc d\'or !', 1.8, const Color(0xFFFFD166));
     }
-    powerLeft--;
-    powerTimer = dur;
-    powerTimerMax = max(dur, 0.001);
+    _spend(slot, dur);
+  }
+
+  void _spend(PowerSlot slot, double dur) {
+    slot.uses--;
+    slot.timer = dur;
+    slot.timerMax = max(dur, 0.001);
+    slot.cooldown = slot.uses > 0 ? dur + slot.delay : 0;
     flash = 0.25;
     Feel.medium();
     Feel.play(Sfx.combo);
+  }
+
+  /// Coupe-fil : décroche un poisson et la plongée continue.
+  void _cutLine() {
+    if (!_cutVisible) return;
+    cutsLeft--;
+    final SwimmingFish f;
+    if (phase == DivePhase.reeling) {
+      f = hooked!;
+      hooked = null;
+      reelProgress = 0.35;
+      tension = 0;
+      phase = DivePhase.descending;
+      if (timeLeft < 2) timeLeft = 2;
+    } else {
+      f = caughtFish.last;
+    }
+    caughtFish.remove(f);
+    _release(f);
+    hookCooldown = 1;
+    _showBanner('Poisson décroché, la plongée continue', 1.6, const Color(0xFF80DEEA));
+    Feel.medium();
   }
 
   /// Le poisson le plus précieux à l'écran (pour le leurre).
@@ -580,10 +723,18 @@ class DiveGame extends FlameGame {
   /// Effets continus des pouvoirs à durée.
   void _updatePower(double dt) {
     if (turboTail > 0) turboTail -= dt;
-    if (powerTimer <= 0) return;
-    powerTimer -= dt;
-    if (powerTimer <= 0 && power == 'turbo') turboTail = turboTailTime;
-    switch (power) {
+    for (final p in slots) {
+      if (p.cooldown > 0) p.cooldown -= dt;
+      if (p.timer <= 0) continue;
+      p.timer -= dt;
+      if (p.timer <= 0 && p.id == 'turbo') turboTail = turboTailTime;
+      if (p.timer <= 0 && p.id == 'leurre') _lured = null;
+      _powerEffect(p.id, dt);
+    }
+  }
+
+  void _powerEffect(String id, double dt) {
+    switch (id) {
       case 'pilote_auto':
         // L'hameçon vise l'espace libre : il contourne le poisson qui arrive sous lui.
         for (final f in fishes) {
@@ -623,7 +774,6 @@ class DiveGame extends FlameGame {
       default:
         break;
     }
-    if (powerTimer <= 0) _lured = null;
   }
 
 
@@ -673,7 +823,13 @@ class DiveGame extends FlameGame {
           final taken = chests.where((c) => c.taken && !c.dropped).map((c) => ChestFound(c.tier, c.y / ppm)).toList();
           final keep = caught || stats.cards.keepChestsWithoutFish;
           onEnd(DiveOutcome(
-            catches: [for (final f in caughtFish) HookedFish(f.s, f.variant, f.mutation, f.mult)],
+            catches: [
+              for (final f in caughtFish) ...[
+                HookedFish(f.s, f.variant, f.mutation, f.mult * (f.twin && f.s.boss ? 2 : 1)),
+                if (f.twin && !f.s.boss) HookedFish(f.s, f.variant, f.mutation, f.mult),
+              ],
+            ],
+            chestBonus: chestBonus,
             chests: keep ? taken : const [],
             chestsLost: keep ? 0 : chests.where((c) => c.dropped).length,
             maxDepth: maxDepthPx / ppm,
@@ -747,7 +903,7 @@ class DiveGame extends FlameGame {
         bubbles[i] = (bx + sin(age * 6 + by) * 0.4, by - 55 * dt, age + dt);
       }
     }
-    final fishDt = _powerOn('ralenti') ? dt * 0.3 : dt;
+    final fishDt = _powerOn('gel') ? 0.0 : (_powerOn('ralenti') ? dt * 0.3 : dt);
     for (final f in fishes) {
       if (identical(f, hooked) || caughtFish.contains(f)) continue;
       _updateFish(f, fishDt);
@@ -763,7 +919,7 @@ class DiveGame extends FlameGame {
   void _updateDescent(double dt) {
     // Tuto du frein : il arrive après quelques secondes de descente et met le jeu en pause.
     // Première variante nouvelle à l'écran : on explique l'étoile.
-    if (stats.cards.starTutorial && !starTutoSeen && phase == DivePhase.descending) {
+    if (stats.cards.starTutorial && stats.cards.sonarLevel >= 2 && !starTutoSeen && phase == DivePhase.descending) {
       for (final f in fishes) {
         if (_isNewVariant(f) && f.y > camY + 40 && f.y < camY + size.y - 40) {
           starTutoSeen = true;
@@ -799,7 +955,9 @@ class DiveGame extends FlameGame {
       return;
     }
     // La pression de la fosse : l'air baisse plus vite.
-    timeLeft -= dt * (zone.hazard == Hazard.pression ? 1.3 : 1);
+    if (!_powerOn('souffle_profond')) {
+      timeLeft -= dt * (zone.hazard == Hazard.pression ? 1.3 : 1) * (hookY / ppm > 200 ? 1 - stats.cards.deepAir : 1);
+    }
     if (timeLeft <= 0) {
       timeLeft = 0;
       if (caught) {
@@ -837,7 +995,7 @@ class DiveGame extends FlameGame {
 
     final prevX = hookX;
     hookX += (targetX - hookX) * min(1.0, stats.follow * dt * (bumpTimer > 0 ? 0.3 : 1) * (stunTimer > 0 ? 0 : 1)) + bounceVx * dt;
-    _updateHazards(_powerOn('ralenti') ? dt * 0.3 : dt);
+    _updateHazards(_powerOn('gel') ? 0.0 : (_powerOn('ralenti') ? dt * 0.3 : dt));
     hookX = hookX.clamp(14.0, size.x - 14.0);
     hookVx = (hookX - prevX) / dt;
 
@@ -856,7 +1014,7 @@ class DiveGame extends FlameGame {
     for (final c in chests) {
       if (c.taken) continue;
       final d = (Offset(c.x, c.y) - Offset(hookX, hookY)).distance;
-      if (stats.cards.magnet && d < 150) {
+      if (stats.cards.magnet && d < stats.cards.magnetRange * ppm) {
         c.x += (hookX - c.x) * min(1.0, dt * 3);
         c.y += (hookY - c.y) * min(1.0, dt * 3);
       }
@@ -880,7 +1038,8 @@ class DiveGame extends FlameGame {
       // En mode fantôme (turbo), on traverse tout : pas d'esquive qui compte.
       if (!_ghost && ex * ex + ey * ey < 3.2) f.grazed = true;
       final big = _powerOn('gros_hamecon');
-      final mouthHit = (f.mouth - Offset(hookX, hookY)).distance < stats.mouthRadius * (big ? 2.4 : 1);
+      final sticky = slots.where((p) => p.id == 'hamecon_collant' && p.timer > 0).firstOrNull;
+      final mouthHit = (f.mouth - Offset(hookX, hookY)).distance < stats.mouthRadius * (big ? 2.4 : 1) * (sticky?.value ?? 1);
       // Un boss ne s'accroche que par la bouche, quelles que soient les cartes.
       if (hookCooldown <= 0 && !_ghost && (mouthHit || (!f.s.boss && (stats.cards.anyPartHooks || big) && f.bodyContains(hookX, hookY)))) {
         _hookFish(f);
@@ -889,11 +1048,9 @@ class DiveGame extends FlameGame {
       if (bumpTimer <= 0 && f.bodyContains(hookX, hookY)) {
         // Turbo et pilote automatique : on traverse sans choc.
         if (_ghost || _powerOn('pilote_auto')) continue;
-        if (shield) {
-          shield = false;
+        if (_absorbHit()) {
           bumpTimer = 0.45;
           f.touched = true;
-          _floaters.add(_Floater('Bouclier !', hookX, hookY - 24, const Color(0xFF80DEEA)));
           Feel.light();
           continue;
         }
@@ -905,7 +1062,7 @@ class DiveGame extends FlameGame {
         bounceVy = -bounceSpeed;
         bounceVx = (hookX < f.x ? -1 : 1) * 140;
         targetX = (hookX + (hookX < f.x ? -1 : 1) * 30).clamp(14.0, size.x - 14.0);
-        timeLeft = max(0.0, timeLeft - bounceTimeCost);
+        timeLeft = max(0.0, timeLeft - bounceTimeCost * stats.cards.hitCost);
         Feel.light();
         Feel.play(Sfx.rebond);
       }
@@ -961,7 +1118,7 @@ class DiveGame extends FlameGame {
 
     // Dans les zones riches, les poissons communs nagent souvent en banc.
     final school = s.rarity.index <= Rarity.peuCommun.index && densityAt(depth) > 0.6 && rng.nextDouble() < 0.3;
-    final count = school ? 3 + rng.nextInt(4) : 1;
+    final count = school ? ((3 + rng.nextInt(4)) * (1 + stats.cards.schoolBonus)).round() : 1;
     SwimmingFish? f;
     for (var i = 0; i < count; i++) {
       f = _makeFish(
@@ -1061,6 +1218,18 @@ class DiveGame extends FlameGame {
   /// Le ferrage se fait une seule fois, quand les crochets sont pleins ou que l'air manque.
   void _hookFish(SwimmingFish f) {
     caughtFish.add(f);
+    if (_goldenNext > 0) {
+      if (!f.s.boss && f.variant.index < Variant.dore.index && rng.nextDouble() < _goldenNext) {
+        f.variant = Variant.dore;
+        _floaters.add(_Floater('Doré !', hookX, hookY - 40, const Color(0xFFFFD166), big: true));
+      }
+      _goldenNext = 0;
+    }
+    if (_twinNext) {
+      _twinNext = false;
+      f.twin = true;
+      _floaters.add(_Floater('×2 !', hookX, hookY - 40, const Color(0xFFFFD166), big: true));
+    }
     // Sous 1000 m, chaque tranche de 100 m ajoute +10 % de valeur et d'XP.
     f.mult = lootMult * (1 + 0.1 * max(0.0, (f.y / ppm - 1000) / 100));
     hookCooldown = 0.8;
@@ -1190,10 +1359,18 @@ class DiveGame extends FlameGame {
           break;
       }
       if (!hz.inside(hookX, hookY)) continue;
-      if (shield && hz.kind != Hazard.courants && hz.cooldown <= 0) {
-        shield = false;
+      if (hz.kind == Hazard.oursins && hz.cooldown <= 0 && ricochetsLeft > 0) {
+        // Ricochet : on rebondit sur l'oursin sans le faire exploser.
+        ricochetsLeft--;
+        hz.cooldown = 1.2;
+        bounceVy = -bounceSpeed * 1.5;
+        bounceVx = (hookX < hz.x ? -1 : 1) * 160;
+        _floaters.add(_Floater('Ricochet !', hookX, hookY - 24, const Color(0xFF80DEEA)));
+        Feel.light();
+        continue;
+      }
+      if (hz.kind != Hazard.courants && hz.cooldown <= 0 && _absorbHit()) {
         hz.cooldown = 1.5;
-        _floaters.add(_Floater('Bouclier !', hookX, hookY - 24, const Color(0xFF80DEEA)));
         Feel.light();
         continue;
       }
@@ -1209,7 +1386,7 @@ class DiveGame extends FlameGame {
           hz.y = -1e6; // retiré
           booms.add((hookX, hookY, 0.0));
           _breakCombo();
-          timeLeft = max(0.0, timeLeft - 1);
+          timeLeft = max(0.0, timeLeft - 1 * stats.cards.hitCost);
           bounceVy = -bounceSpeed * 3;
           bounceVx = (hookX < w / 2 ? 1 : -1) * 160;
           stunTimer = 0.55;
@@ -1221,7 +1398,7 @@ class DiveGame extends FlameGame {
           if (hz.cooldown > 0) break;
           hz.cooldown = 1.2;
           _breakCombo();
-          timeLeft = max(0.0, timeLeft - 1.5);
+          timeLeft = max(0.0, timeLeft - 1.5 * stats.cards.hitCost);
           bumpFlash = 0.35;
           Feel.play(Sfx.rebond);
           Feel.medium();
@@ -1349,12 +1526,28 @@ class DiveGame extends FlameGame {
     }
   }
 
+  /// Un choc est absorbé par le bouclier ou par un choc gratuit (la soigneuse).
+  bool _absorbHit() {
+    if (shield) {
+      shield = false;
+      if (shieldAir > 0) timeLeft += shieldAir;
+      _floaters.add(_Floater(shieldAir > 0 ? 'Bouclier ! +${CardDef.fmt(shieldAir)} s' : 'Bouclier !', hookX, hookY - 24, const Color(0xFF80DEEA)));
+      return true;
+    }
+    if (freeHitsLeft > 0) {
+      freeHitsLeft--;
+      _floaters.add(_Floater('Choc évité', hookX, hookY - 24, const Color(0xFF80DEEA)));
+      return true;
+    }
+    return false;
+  }
+
   void _addCombo(SwimmingFish f) {
     perfectDodges++;
     comboCount++;
     bestCombo = max(bestCombo, comboCount);
     comboTimer = comboLife;
-    lootMult = min(dodgeMaxMult, lootMult + stats.dodgeStep);
+    lootMult = min(dodgeMaxMult, lootMult + stats.dodgeStep * stats.cards.comboSpeed);
     comboFlash = 0.35;
     comboShow = 1.4;
     if (stats.cards.grazeAir > 0 && phase == DivePhase.descending) timeLeft += stats.cards.grazeAir;
@@ -1371,7 +1564,7 @@ class DiveGame extends FlameGame {
   /// Un choc (corps d'un poisson, oursin, méduse, anguille) fait retomber le combo.
   void _breakCombo() {
     if (lootMult <= 1.001) return;
-    lootMult = 1 + (lootMult - 1) * (stats.cards.softTouch ? 0.75 : 0.5);
+    lootMult = 1 + (lootMult - 1) * (1 - stats.cards.comboLoss);
     comboCount = 0;
     comboShow = 1.4;
   }
@@ -1492,6 +1685,7 @@ class DiveGame extends FlameGame {
   static String _fmtMult(double m) => m.toStringAsFixed(2).replaceAll('.', ',');
 
   void _startFinalReel() {
+    _cleanReel = true;
     final f = _hardest;
     hooked = f;
     phase = DivePhase.reeling;
@@ -1693,10 +1887,18 @@ class DiveGame extends FlameGame {
       tension = max(0.0, tension - dt * 0.25);
       // La jauge se remplit toujours au même rythme : la difficulté vient des mouvements du poisson.
       // Légendaire : la barre jaune monte plus lentement et redescend plus vite.
-      reelProgress += dt * (inside ? (reelStyle == ReelStyle.legende ? 0.19 : 0.3) : (reelStyle == ReelStyle.legende ? -0.24 : -0.18));
+      if (!inside) _cleanReel = false;
+      final fill = 1 / (1 - stats.cards.reelShorter);
+      reelProgress += dt * (inside ? (reelStyle == ReelStyle.legende ? 0.19 : 0.3) * fill : (reelStyle == ReelStyle.legende ? -0.24 : -0.18));
     }
 
     if (reelProgress >= 1) {
+      if (_cleanReel && stats.cards.cleanReelBonus > 0) {
+        for (final f in caughtFish) {
+          f.mult *= 1 + stats.cards.cleanReelBonus;
+        }
+        _floaters.add(_Floater('Sans faute ! +${(stats.cards.cleanReelBonus * 100).round()} %', hookX, hookY - 50, const Color(0xFFFFD166), big: true));
+      }
       hooked = null;
       Feel.heavy();
       Feel.play(Sfx.ferre);
@@ -1708,7 +1910,8 @@ class DiveGame extends FlameGame {
   }
 
   void _reelFailed({bool lineBroke = false}) {
-    if (stats.cards.secondChance && !secondChanceUsed) {
+    if (secondChancesLeft > 0) {
+      secondChancesLeft--;
       secondChanceUsed = true;
       if (caughtFish.length > 1) {
         // Seconde chance avec une grappe : seul le plus coriace s'échappe.
@@ -1724,6 +1927,20 @@ class DiveGame extends FlameGame {
       tension = 0;
       pullTime = 0;
       _showBanner('Seconde chance !');
+      return;
+    }
+    // Épuisette : chaque poisson a une petite chance d'être rattrapé.
+    final saved = [for (final f in caughtFish) if (!f.s.boss && rng.nextDouble() < stats.cards.netChance) f];
+    if (saved.isNotEmpty) {
+      for (final f in caughtFish.where((f) => !saved.contains(f)).toList()) {
+        _release(f);
+      }
+      caughtFish
+        ..clear()
+        ..addAll(saved);
+      hooked = null;
+      _showBanner(saved.length > 1 ? 'L\'épuisette en rattrape ${saved.length} !' : 'L\'épuisette en rattrape un !', 2);
+      phase = DivePhase.ascending;
       return;
     }
     // Raté : tous les poissons accrochés s'échappent.
@@ -1905,7 +2122,7 @@ class DiveGame extends FlameGame {
       drawFish(canvas, f.s, Offset(f.x, f.y),
           length: f.len, dir: f.dir, wobble: f.wobble, variant: f.variant, mutation: f.mutation);
       // Petite étoile : variante encore jamais attrapée d'une espèce connue.
-      if (_isNewVariant(f)) {
+      if (stats.cards.sonarLevel >= 2 && _isNewVariant(f)) {
         _drawNewStar(canvas, Offset(f.x + f.len * 0.35, f.y - f.h * 0.6 - 8));
       }
     }
@@ -2084,7 +2301,13 @@ class DiveGame extends FlameGame {
 
     if (_shark >= 0 && phase == DivePhase.descending) _drawShark(canvas, w, h);
     _drawHud(canvas, w, h);
-    if (power != null && phase == DivePhase.descending) _drawPowerButton(canvas);
+    if (phase == DivePhase.descending) {
+      for (var i = 0; i < slots.length; i++) {
+        _drawPowerButton(canvas, slots[i], powerButtonOf(i));
+      }
+      _drawPowerAuras(canvas);
+    }
+    if (_cutVisible) _drawCutButton(canvas);
     if (phase == DivePhase.reeling) {
       if (_boss != null) {
         _boss!.render(canvas, w, h);
@@ -2127,16 +2350,30 @@ class DiveGame extends FlameGame {
     final hook = Offset(hookX, hookY - camY);
     for (final f in fishes) {
       if (caughtFish.contains(f)) continue;
-      final missing = !stats.cards.known.contains(f.s.id) || _isNewVariant(f);
+      final lv = stats.cards.sonarLevel;
+      final missing = !stats.cards.known.contains(f.s.id) || (lv >= 2 && _isNewVariant(f));
       if (!missing) continue;
-      final p = Offset(f.x, f.y - camY);
+      _sonarArrow(canvas, hook, Offset(f.x, f.y - camY), lv >= 4 ? f.sparkleColor : const Color(0xFF80DEEA));
+    }
+    // Niveau 5 : les coffres aussi.
+    if (stats.cards.sonarLevel >= 5) {
+      for (final c in chests) {
+        if (c.taken) continue;
+        _sonarArrow(canvas, hook, Offset(c.x, c.y - camY), const Color(0xFFFFD166));
+      }
+    }
+  }
+
+  void _sonarArrow(Canvas canvas, Offset hook, Offset p, Color color) {
+    {
+      final range = stats.cards.sonarLevel >= 3 ? 1350.0 : 900.0;
       final d = (p - hook).distance;
-      if (d < stats.lightRadius * 0.8 || d > 900) continue;
+      if (d < stats.lightRadius * 0.8 || d > range) return;
       final dirV = (p - hook) / d;
       final r = min(d - 20, stats.lightRadius + 30);
       final tip = hook + dirV * r;
-      final a = (1 - d / 900).clamp(0.25, 1.0);
-      final paint = Paint()..color = f.sparkleColor.withValues(alpha: a);
+      final a = (1 - d / range).clamp(0.25, 1.0);
+      final paint = Paint()..color = color.withValues(alpha: a);
       final side = Offset(-dirV.dy, dirV.dx);
       canvas.drawPath(
         Path()
@@ -2204,11 +2441,11 @@ class DiveGame extends FlameGame {
     );
   }
 
-  /// Bouton rond du pouvoir équipé, avec ses utilisations restantes et sa durée qui s'écoule.
-  void _drawPowerButton(Canvas canvas) {
-    final c = powerButton;
-    final ready = powerLeft > 0 && powerTimer <= 0;
-    final active = powerTimer > 0;
+  /// Bouton rond d'un pouvoir, avec ses utilisations restantes, sa durée qui s'écoule et son délai.
+  void _drawPowerButton(Canvas canvas, PowerSlot slot, Offset c) {
+    final ready = slot.ready;
+    final active = slot.timer > 0;
+    final waiting = !active && slot.cooldown > 0 && slot.uses > 0;
     final pulse = (sin(clock * 4) + 1) / 2;
     if (ready) {
       canvas.drawCircle(c, powerRadius + 4 + 3 * pulse,
@@ -2224,14 +2461,23 @@ class DiveGame extends FlameGame {
           ..color = ready ? const Color(0xFFFFD166) : const Color(0x66FFFFFF));
     if (active) {
       // Arc qui se vide pendant que le pouvoir agit.
-      canvas.drawArc(Rect.fromCircle(center: c, radius: powerRadius + 5), -pi / 2, 2 * pi * (powerTimer / powerTimerMax), false,
+      canvas.drawArc(Rect.fromCircle(center: c, radius: powerRadius + 5), -pi / 2, 2 * pi * (slot.timer / slot.timerMax), false,
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = 5
             ..strokeCap = StrokeCap.round
             ..color = const Color(0xFF80DEEA));
+    } else if (waiting && slot.delay > 0) {
+      // Délai avant la prochaine utilisation : un arc qui se remplit.
+      canvas.drawArc(Rect.fromCircle(center: c, radius: powerRadius + 5), -pi / 2, 2 * pi * (1 - slot.cooldown / slot.delay).clamp(0.0, 1.0),
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 4
+            ..strokeCap = StrokeCap.round
+            ..color = const Color(0x99FFD166));
     }
-    final icon = powerIcons[power] ?? Icons.bolt_rounded;
+    final icon = powerIcons[slot.id] ?? Icons.bolt_rounded;
     final tp = TextPainter(
       text: TextSpan(
         text: String.fromCharCode(icon.codePoint),
@@ -2242,19 +2488,50 @@ class DiveGame extends FlameGame {
     tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
     // Pastille : utilisations restantes.
     final b = c + const Offset(powerRadius * 0.72, -powerRadius * 0.72);
-    canvas.drawCircle(b, 11, Paint()..color = powerLeft > 0 ? const Color(0xFFFFD166) : const Color(0xFF555555));
-    _text(canvas, '$powerLeft', b - const Offset(0, 9), size: 13, bold: true, center: true, color: const Color(0xFF4A2E17));
+    canvas.drawCircle(b, 11, Paint()..color = slot.uses > 0 ? const Color(0xFFFFD166) : const Color(0xFF555555));
+    _text(canvas, '${slot.uses}', b - const Offset(0, 9), size: 13, bold: true, center: true, color: const Color(0xFF4A2E17));
+  }
+
+  /// Halos des pouvoirs actifs autour de l'hameçon, et le bouclier.
+  void _drawPowerAuras(Canvas canvas) {
+    final pulse = (sin(clock * 4) + 1) / 2;
+    final hook = Offset(hookX, hookY - camY);
     if (_powerOn('gros_hamecon')) {
-      canvas.drawCircle(Offset(hookX, hookY - camY), stats.mouthRadius * 2.4,
-          Paint()..color = Color.fromRGBO(255, 209, 102, 0.18 + 0.1 * pulse));
+      canvas.drawCircle(hook, stats.mouthRadius * 2.4, Paint()..color = Color.fromRGBO(255, 209, 102, 0.18 + 0.1 * pulse));
+    }
+    final sticky = slots.where((p) => p.id == 'hamecon_collant' && p.timer > 0).firstOrNull;
+    if (sticky != null) {
+      canvas.drawCircle(hook, stats.mouthRadius * sticky.value, Paint()..color = Color.fromRGBO(128, 222, 234, 0.18 + 0.1 * pulse));
     }
     if (shield) {
-      canvas.drawCircle(Offset(hookX, hookY - camY), 20,
+      canvas.drawCircle(hook, 20,
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = 2.5
             ..color = const Color(0xAA80DEEA));
     }
+  }
+
+  /// Bouton du Coupe-fil (à gauche) : décroche un poisson, la plongée continue.
+  void _drawCutButton(Canvas canvas) {
+    final c = cutButton;
+    canvas.drawCircle(c, powerRadius, Paint()..color = const Color(0xE64A2E17));
+    canvas.drawCircle(
+        c,
+        powerRadius,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..color = const Color(0xFFFF8A65));
+    const icon = Icons.content_cut_rounded;
+    final tp = TextPainter(
+      text: TextSpan(text: String.fromCharCode(icon.codePoint), style: TextStyle(fontFamily: icon.fontFamily, fontSize: 30, color: const Color(0xFFFFFFFF))),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
+    final b = c + const Offset(powerRadius * 0.72, -powerRadius * 0.72);
+    canvas.drawCircle(b, 11, Paint()..color = const Color(0xFFFF8A65));
+    _text(canvas, '$cutsLeft', b - const Offset(0, 9), size: 13, bold: true, center: true, color: const Color(0xFF4A2E17));
   }
 
   void _drawHud(Canvas canvas, double w, double h) {
@@ -2401,7 +2678,7 @@ class DiveGame extends FlameGame {
       if (f.variant != Variant.normal) f.variant.label,
       if (f.mutation != Mutation.aucune) f.mutation.label,
     ].join(', ');
-    final name = stats.cards.known.contains(f.s.id) ? f.s.name : '???';
+    final name = f.s.name;
     _text(canvas, name, Offset(panel.center.dx, panel.top + 10),
         size: 17, outline: true, center: true, maxWidth: panel.width - 20, color: f.variant != Variant.normal ? f.variant.color : f.s.rarity.color);
     _text(canvas, extra.isEmpty ? f.s.rarity.label : '${f.s.rarity.label}, ${extra.toLowerCase()}', Offset(panel.center.dx, panel.top + 34),

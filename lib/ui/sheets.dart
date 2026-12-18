@@ -938,10 +938,8 @@ class CardTile extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
                 owned
-                    ? card.description +
-                        (card.maxLevel > 1
-                            ? (level > 1 ? '\nNiveau $level/${card.maxLevel} : effet renforcé.' : '')
-                            : '')
+                    ? card.describe(level) +
+                        (card.nextStep(level) != null ? '\nNiveau suivant : ${card.nextStep(level)}' : '')
                     : 'Pas encore trouvée.',
                 style: const TextStyle(color: Sea.inkSoft)),
             if (action != null) Align(alignment: Alignment.centerRight, child: action),
@@ -1070,7 +1068,7 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
                               card: c,
                               width: box.maxWidth,
                               level: player.cardLevel(c.id),
-                              equipped: player.equippedPower == c.id || (Player.usesSlot(c) && player.isEquipped(c.id)),
+                              equipped: player.equippedPower == c.id || player.equippedPower2 == c.id || (Player.usesSlot(c) && player.isEquipped(c.id)),
                               copies: c.maxLevel > 1 ? (player.copiesOf(c.id) + 1, cost == null ? null : cost.$1 + 1) : null,
                             ),
                           ),
@@ -1148,12 +1146,27 @@ Future<void> _showCardDetail(BuildContext context, Player player, CardDef c) {
                             card: c,
                             width: w,
                             level: lv,
-                            equipped: player.equippedPower == c.id || (Player.usesSlot(c) && player.isEquipped(c.id)),
+                            equipped: player.equippedPower == c.id || player.equippedPower2 == c.id || (Player.usesSlot(c) && player.isEquipped(c.id)),
                             copies: c.maxLevel > 1 ? (player.copiesOf(c.id) + 1, cost == null ? null : cost.$1 + 1) : null,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 22),
+                      const SizedBox(height: 14),
+                      if (c.nextStep(lv) != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: const Color(0x33FFFFFF),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: Sea.gold, width: 1.5),
+                            ),
+                            child: Text('Niveau ${lv + 1} : ${c.nextStep(lv)}',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                          ),
+                        ),
                       if (cost != null)
                         // Grisé quand il manque des doublons ou des perles : le toucher ne ferme pas la carte.
                         GestureDetector(
@@ -1207,9 +1220,11 @@ Future<void> _showCardDetail(BuildContext context, Player player, CardDef c) {
                         const SizedBox(height: 12),
                         if (player.equippedPower == c.id)
                           const Text('Équipé', style: TextStyle(color: Sea.gold, fontWeight: FontWeight.w900, fontSize: 20))
+                        else if (player.equippedPower2 == c.id)
+                          const Text('Équipé en deuxième pouvoir', style: TextStyle(color: Sea.gold, fontWeight: FontWeight.w900, fontSize: 18))
                         else
                           RopeButton(
-                            label: 'Équiper',
+                            label: player.stats.cards.twoPowers ? 'Pouvoir 1' : 'Équiper',
                             width: 240,
                             height: 58,
                             onTap: () {
@@ -1217,6 +1232,18 @@ Future<void> _showCardDetail(BuildContext context, Player player, CardDef c) {
                               player.equipPower(c.id);
                             },
                           ),
+                        if (player.stats.cards.twoPowers && player.equippedPower != c.id && player.equippedPower2 != c.id) ...[
+                          const SizedBox(height: 8),
+                          RopeButton(
+                            label: 'Pouvoir 2',
+                            width: 240,
+                            height: 58,
+                            onTap: () {
+                              Feel.select();
+                              player.equipPower2(c.id);
+                            },
+                          ),
+                        ],
                       ],
                     ],
                   ),
@@ -1738,7 +1765,7 @@ Future<void> showShopSheet(BuildContext context, Player player) {
                 title: b.label,
                 text: b.description,
                 price: b.price,
-                tag: player.bait == b ? 'Prêt' : null,
+                tag: player.bait == b ? (player.baitDives > 1 ? 'Prêt (${player.baitDives})' : 'Prêt') : null,
                 enabled: player.bait == null && player.scales >= b.price,
                 onBuy: () {
                   Feel.play(Sfx.pieces);
@@ -1754,8 +1781,32 @@ Future<void> showShopSheet(BuildContext context, Player player) {
                 padding: EdgeInsets.all(12),
                 child: Text('Tu as déjà toutes les cartes.', textAlign: TextAlign.center, style: TextStyle(color: Sea.inkSoft)),
               ),
+            if (player.unlocked(Feature.cartes) && player.dailyShopCard != null)
+              _ShopTile(
+                icon: 'card',
+                title: 'Carte du jour : ${player.dailyShopCard!.name}',
+                text: '${player.dailyShopCard!.rarity.label}. ${player.dailyShopCard!.describe(max(1, player.cardLevel(player.dailyShopCard!.id)))}',
+                price: Player.dailyCardPrice(player.dailyShopCard!.rarity),
+                tag: player.dailyCardBought ? 'Achetée' : null,
+                enabled: player.scales >= Player.dailyCardPrice(player.dailyShopCard!.rarity),
+                onBuy: () {
+                  Feel.play(Sfx.carteRare);
+                  player.buyDailyCard();
+                },
+              ),
+            if (player.unlocked(Feature.cartes) && player.doublonTargets.isNotEmpty)
+              _ShopTile(
+                icon: 'card',
+                title: 'Doublon au choix',
+                text: 'Un exemplaire de plus de la carte de ton choix, une fois par jour.',
+                price: Player.doublonPrice,
+                tag: player.doublonBought ? 'Acheté' : null,
+                enabled: player.scales >= Player.doublonPrice,
+                onBuy: () => _pickDoublon(ctx, player),
+              ),
             if (player.unlocked(Feature.cartes) && player.canDrawMoreCards)
               for (final p in CardPack.values)
+                if (p != CardPack.marins || player.sailorsUnlocked)
                 _ShopTile(
                   icon: 'card',
                   title: p.label,
@@ -1770,6 +1821,56 @@ Future<void> showShopSheet(BuildContext context, Player player) {
                 ),
           ],
         ),
+      ),
+    ),
+  );
+}
+
+/// Choix de la carte qui reçoit le doublon acheté.
+Future<void> _pickDoublon(BuildContext context, Player player) {
+  Feel.play(Sfx.clic);
+  final targets = [...player.doublonTargets]..sort((a, b) => b.rarity.index - a.rarity.index);
+  return showWoodSheet(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.7,
+      maxChildSize: 0.95,
+      builder: (ctx, scroll) => ListView(
+        controller: scroll,
+        padding: const EdgeInsets.all(12),
+        children: [
+          const Text('Quelle carte ?', style: Sea.titleStyle),
+          const SizedBox(height: 10),
+          for (final c in targets)
+            GestureDetector(
+              onTap: () {
+                if (player.buyDoublon(c.id)) {
+                  Feel.play(Sfx.carteRare);
+                  Navigator.pop(ctx);
+                }
+              },
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: [c.rarity.color.withValues(alpha: 0.28), const Color(0xFFFFFDF7)]),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: c.rarity.color, width: 2),
+                ),
+                child: Row(children: [
+                  Expanded(
+                    child: Text(c.name, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+                  ),
+                  Text('Niveau ${player.cardLevel(c.id)}/${c.maxLevel}',
+                      style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
+                  const SizedBox(width: 10),
+                  Text('${player.copiesOf(c.id)} en réserve', style: const TextStyle(color: Sea.inkSoft, fontSize: 12)),
+                ]),
+              ),
+            ),
+        ],
       ),
     ),
   );

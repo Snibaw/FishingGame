@@ -69,6 +69,7 @@ class Catch {
     bool isDaily = false,
     double xpMult = 1,
     double scaleMult = 1,
+    int extraScales = 0,
   }) {
     // Taille entre 60 % et 150 % de la moyenne, les grandes tailles étant plus rares.
     final r = rng.nextDouble();
@@ -84,7 +85,7 @@ class Catch {
       sizeCm: size,
       value: value,
       xp: xp,
-      scales: max(1, scales),
+      scales: max(1, scales) + extraScales,
       variant: variant,
       mutation: mutation,
       isDaily: isDaily,
@@ -134,10 +135,13 @@ class BestiaryEntry {
 
 /// Récompense d'un coffre ouvert à la surface.
 class ChestReward {
-  const ChestReward(this.tier, this.gold, this.scales);
+  const ChestReward(this.tier, this.gold, this.scales, [this.card = false]);
   final ChestTier tier;
   final int gold;
   final int scales;
+
+  /// Chasseur de trésors : ce coffre contenait une carte (un tirage offert).
+  final bool card;
 }
 
 /// Toute la progression du joueur, sauvegardée sur le téléphone.
@@ -158,7 +162,7 @@ class Player extends ChangeNotifier {
 
   /// Niveau des cartes montées par des doublons (absente = niveau 1).
   final Map<String, int> cardLevels = {};
-  int cardLevel(String id) => cards.contains(id) ? (cardLevels[id] ?? 1) : 0;
+  int cardLevel(String id) => cards.contains(id) ? min(cardLevels[id] ?? 1, cardById(id)?.maxLevel ?? 5) : 0;
 
   /// Doublons en réserve pour améliorer chaque carte.
   final Map<String, int> cardCopies = {};
@@ -280,12 +284,28 @@ class Player extends ChangeNotifier {
   /// Pouvoir actif emporté en plongée (une carte « Pouvoir » possédée).
   String? equippedPower;
 
+  /// Deuxième pouvoir (carte « Deux mains »).
+  String? equippedPower2;
+
   void equipPower(String? id) {
     equippedPower = id;
+    if (equippedPower2 == id) equippedPower2 = null;
     _changed();
   }
 
-  DiveStats get stats => DiveStats.fromLevels(upgrades, activeCards, cardLevels);
+  void equipPower2(String? id) {
+    equippedPower2 = id == equippedPower ? null : id;
+    _changed();
+  }
+
+  /// Pouvoirs emportés en plongée, avec leur niveau.
+  List<(String, int)> get divePowers => [
+        if (equippedPower != null && cards.contains(equippedPower)) (equippedPower!, cardLevel(equippedPower!)),
+        if (stats.cards.twoPowers && equippedPower2 != null && cards.contains(equippedPower2) && equippedPower2 != equippedPower)
+          (equippedPower2!, cardLevel(equippedPower2!)),
+      ];
+
+  DiveStats get stats => DiveStats.fromLevels(upgrades, activeCards, cardLevels, crewOnBoard);
 
   // --- Emplacements de cartes ---
 
@@ -395,6 +415,13 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
+  /// Perles trouvées dans les poissons (carte Perlier).
+  void addPearls(int n) {
+    if (n <= 0) return;
+    pearls += n;
+    _changed();
+  }
+
   void debugAdd({int gold = 0, int scales = 0, int pearls = 0}) {
     this.gold += gold;
     this.scales += scales;
@@ -437,11 +464,36 @@ class Player extends ChangeNotifier {
   List<CardDef> drawCardChoice(Random rng) {
     if (nextPickIsStarter) return allCards.where((c) => c.starter).toList();
     final fx = stats.cards;
-    final min = packMins.isEmpty ? null : CardRarity.values[packMins.first];
-    return drawCards(rng, cards, fx.fourthChoice ? 4 : 3, noCommons: fx.noCommons, levels: cardLevels, atLeast: min, sailors: sailorsUnlocked);
+    final first = packMins.isEmpty ? 0 : packMins.first;
+    // -1 : paquet de marins (que des marins).
+    final onlySailors = first == -1 && sailorsUnlocked;
+    final atLeast = first <= 0 ? null : CardRarity.values[first];
+    final list = drawCards(rng, cards, 3 + fx.extraChoices,
+        noCommons: fx.noCommons,
+        noUncommons: fx.noUncommons,
+        rareBoost: fx.rareBoost,
+        levels: cardLevels,
+        atLeast: onlySailors ? CardRarity.rare : atLeast,
+        sailors: sailorsUnlocked,
+        onlySailors: onlySailors);
+    return list.isEmpty && onlySailors
+        ? drawCards(rng, cards, 3 + fx.extraChoices, levels: cardLevels, sailors: sailorsUnlocked)
+        : list;
   }
 
-  void pickCard(CardDef? card) {
+  /// Carte « Doublon » : parfois un doublon en plus de la carte choisie.
+  bool _bonusCopy(CardDef card, Random rng) {
+    final chance = stats.cards.doublonChance;
+    if (chance <= 0 || rng.nextDouble() >= chance || cardLevel(card.id) >= card.maxLevel) return false;
+    cardCopies[card.id] = copiesOf(card.id) + 1;
+    return true;
+  }
+
+  /// Dernier tirage : un doublon en plus a été donné (pour l'afficher).
+  bool lastPickBonusCopy = false;
+
+  void pickCard(CardDef? card, [Random? rng]) {
+    lastPickBonusCopy = false;
     if (card != null) {
       if (!cards.add(card.id)) {
         // Doublon : il est mis de côté pour améliorer la carte (avec des perles).
@@ -452,8 +504,13 @@ class Player extends ChangeNotifier {
           scales += 20;
         }
       }
-      // Premier pouvoir trouvé : il est équipé tout de suite.
-      if (card.isPower && equippedPower == null) equippedPower = card.id;
+      lastPickBonusCopy = _bonusCopy(card, rng ?? Random());
+      // Premier pouvoir trouvé : il est équipé tout de suite (le 2e aussi avec « Deux mains »).
+      if (card.isPower && equippedPower == null) {
+        equippedPower = card.id;
+      } else if (card.isPower && equippedPower2 == null && equippedPower != card.id && stats.cards.twoPowers) {
+        equippedPower2 = card.id;
+      }
       // Une nouvelle carte prend un emplacement libre s'il y en a un.
       if (usesSlot(card) && usedSlots < cardSlots) equippedCards.add(card.id);
     } else {
@@ -533,18 +590,22 @@ class Player extends ChangeNotifier {
   }
 
   /// Ouvre les coffres ramenés : or et écailles, plus généreux en profondeur.
-  List<ChestReward> openChests(List<(ChestTier, double)> found) {
+  List<ChestReward> openChests(List<(ChestTier, double)> found, [Random? rng, double goldBonus = 1]) {
+    rng ??= Random();
+    final fx = stats.cards;
     final rewards = [
       for (final (tier, depth) in found)
         ChestReward(
           tier,
-          (tier.gold * (1 + depth / 60) * stats.cards.chestGoldMult * ascensionGoldMult).round(),
-          (tier.scales * (1 + depth / 150) * stats.cards.scaleMult * stats.cards.chestScaleMult * ascensionGoldMult).round(),
+          (tier.gold * (1 + depth / 60) * fx.chestGoldMult * goldBonus * ascensionGoldMult).round(),
+          (tier.scales * (1 + depth / 150) * fx.scaleMult * fx.chestScaleMult * ascensionGoldMult).round(),
+          unlocked(Feature.cartes) && canDrawMoreCards && rng.nextDouble() < fx.chestCardChance,
         ),
     ];
     for (final r in rewards) {
       gold += r.gold;
       scales += r.scales;
+      if (r.card) bonusCardPicks++;
     }
     if (rewards.isNotEmpty) _changed();
     return rewards;
@@ -706,10 +767,14 @@ class Player extends ChangeNotifier {
   int cardPacksBought = 0;
   int bonusCardPicks = 0;
 
+  /// Plongées restantes pour l'appât en cours (Boîte à appâts : il dure plus longtemps).
+  int baitDives = 0;
+
   bool buyBait(Bait b) {
     if (bait != null || scales < b.price) return false;
     scales -= b.price;
     bait = b;
+    baitDives = 1 + levelOf(Upgrade.boiteAppats);
     _changed();
     return true;
   }
@@ -718,10 +783,81 @@ class Player extends ChangeNotifier {
   Bait? useBait() {
     final b = bait;
     if (b != null) {
-      bait = null;
+      baitDives--;
+      if (baitDives <= 0) {
+        bait = null;
+        baitDives = 0;
+      }
       _changed();
     }
     return b;
+  }
+
+  // --- Carte du jour et doublon au choix (échoppe) ---
+
+  /// Une carte précise en vente chaque jour (la même toute la journée).
+  CardDef? get dailyShopCard {
+    final pool = allCards.where((c) => !c.retired && !c.starter && (sailorsUnlocked || !c.isSailor) && cardLevel(c.id) < c.maxLevel).toList()
+      ..sort((a, b) => a.id.compareTo(b.id));
+    if (pool.isEmpty) return null;
+    final now = DateTime.now();
+    return pool[Random(now.year * 10000 + now.month * 100 + now.day + 7).nextInt(pool.length)];
+  }
+
+  static int dailyCardPrice(CardRarity r) => switch (r) {
+        CardRarity.depart || CardRarity.commune => 300,
+        CardRarity.peuCommune => 500,
+        CardRarity.rare => 900,
+        CardRarity.epique => 1800,
+        CardRarity.legendaire => 4000,
+        CardRarity.mythique => 8000,
+      };
+
+  String _dailyCardDay = '', _doublonDay = '';
+  bool get dailyCardBought => _dailyCardDay == _dayKey(DateTime.now());
+  bool get doublonBought => _doublonDay == _dayKey(DateTime.now());
+  static const doublonPrice = 600;
+
+  bool buyDailyCard() {
+    final c = dailyShopCard;
+    if (c == null || dailyCardBought || scales < dailyCardPrice(c.rarity) || !unlocked(Feature.cartes)) return false;
+    scales -= dailyCardPrice(c.rarity);
+    _dailyCardDay = _dayKey(DateTime.now());
+    if (!cards.add(c.id)) {
+      cardCopies[c.id] = copiesOf(c.id) + 1;
+    } else {
+      if (usesSlot(c) && usedSlots < cardSlots) equippedCards.add(c.id);
+      if (c.isPower && equippedPower == null) equippedPower = c.id;
+    }
+    _changed();
+    return true;
+  }
+
+  /// Cartes qui peuvent recevoir un doublon (possédées, pas au maximum).
+  List<CardDef> get doublonTargets =>
+      cards.map(cardById).whereType<CardDef>().where((c) => !c.retired && cardLevel(c.id) < c.maxLevel).toList();
+
+  bool buyDoublon(String id) {
+    final c = cardById(id);
+    if (c == null || doublonBought || scales < doublonPrice || !doublonTargets.contains(c)) return false;
+    scales -= doublonPrice;
+    _doublonDay = _dayKey(DateTime.now());
+    cardCopies[id] = copiesOf(id) + 1;
+    _changed();
+    return true;
+  }
+
+  // --- Premier lancer (première plongée de chaque heure) ---
+
+  String _lastDiveHour = '';
+
+  /// Multiplicateur d'or de cette plongée : la première de l'heure profite de « Premier lancer ».
+  double takeFirstDiveBonus(double mult) {
+    final now = DateTime.now();
+    final key = '${_dayKey(now)}-${now.hour}';
+    final first = key != _lastDiveHour;
+    _lastDiveHour = key;
+    return first ? mult : 1;
   }
 
   /// Reste-t-il des cartes (ou des niveaux de cartes) à gagner ?
@@ -752,7 +888,7 @@ class Player extends ChangeNotifier {
     while (packMins.length < pendingCardPicks - 1) {
       packMins.add(0);
     }
-    packMins.add(p.atLeast?.index ?? 0);
+    packMins.add(p == CardPack.marins ? -1 : (p.atLeast?.index ?? 0));
     _changed();
     return true;
   }
@@ -775,7 +911,7 @@ class Player extends ChangeNotifier {
   }
 
   /// La mouette baladeuse lâche une bouteille.
-  List<ChestReward> gullReward() => openChests([(ChestTier.bouteille, 25 + level * 4.0)]);
+  List<ChestReward> gullReward() => openChests([(ChestTier.bouteille, 25 + level * 4.0)], null, stats.cards.seagullLoot);
 
   // --- Succès, collections et série de connexion ---
 
@@ -911,17 +1047,28 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
-  /// Niveau du marin [id] s'il est embarqué sur ce bateau (0 sinon).
-  int _crew(Boat b, String id) => b.sailor == id ? cardLevel(id) : 0;
-  double _crewBonus(Boat b, String id, double base, double perLevel) {
-    final lv = _crew(b, id);
-    return lv == 0 ? 0 : base + perLevel * (lv - 1);
-  }
+  /// Valeur de la carte du marin [id] s'il est sur ce bateau (0 sinon).
+  double _crewV(Boat b, String id) => b.sailor == id ? (cardById(id)?.vAt(cardLevel(id)) ?? 0) : 0;
+  double _crewW(Boat b, String id) => b.sailor == id ? (cardById(id)?.wAt(cardLevel(id)) ?? 0) : 0;
 
-  double boatHoldHours(Boat b) =>
-      b.type.holdHours * (1 + 0.25 * b.level(BoatUpgrade.cale)) + _crewBonus(b, 'marin_cuisinier', 1, 0.5);
+  /// Marins embarqués sur un bateau (n'importe lequel), avec leur niveau : ceux qui aident en plongée.
+  Map<String, int> get crewOnBoard => {
+        for (final b in fleet.values)
+          if (b.sailor != null && cards.contains(b.sailor)) b.sailor!: cardLevel(b.sailor!),
+      };
+
+  /// Valeur la plus forte d'un marin embarqué n'importe où (bosco, chef de quai…).
+  double _fleetV(String id) => fleet.values.fold<double>(0, (a, b) => max(a, _crewV(b, id)));
+
+  double boatHoldHours(Boat b) => b.type.holdHours * (1 + 0.25 * b.level(BoatUpgrade.cale)) + _crewV(b, 'marin_cuisinier');
   double boatFishPerHour(Boat b) =>
-      fleetFishPerHour * (1 + 0.3 * b.level(BoatUpgrade.filet)) * (1 + _crewBonus(b, 'marin_mousse', 0.2, 0.1));
+      fleetFishPerHour *
+      (1 + 0.3 * b.level(BoatUpgrade.filet)) *
+      (1 + _crewV(b, 'marin_mousse') / 100) *
+      (1 + _fleetV('marin_bosco') / 100);
+
+  /// Bonus du capitaine sur tout ce que ramène son bateau.
+  double _captain(Boat b) => 1 + _crewV(b, 'marin_capitaine') / 100;
 
   /// Marins possédés, et ceux qui ne sont sur aucun autre bateau.
   List<String> get ownedSailors => cards.where((id) => cardById(id)?.isSailor ?? false).toList();
@@ -984,24 +1131,35 @@ class Player extends ChangeNotifier {
       if (save) _changed();
       return haul;
     }
+    haul.hours = hours;
+    haul.full = hours >= boatHoldHours(b) - 0.01;
     final sonar = (1 + 0.35 * b.level(BoatUpgrade.sonar) + (b.type == BoatType.sousMarin ? 0.5 : 0)) *
-        (1 + _crewBonus(b, 'marin_vigie', 0.4, 0.15));
+        (1 + _crewV(b, 'marin_vigie') / 100);
     double w(Species s) => s.rarity.weight * (s.rarity.index >= Rarity.rare.index ? sonar : 1);
     final total = pool.fold<double>(0, (a, s) => a + w(s));
     final count = (hours * boatFishPerHour(b)).floor();
-    final sell = stats.sellMultiplier * fleetValueShare * ascensionGoldMult * (1 + _crewBonus(b, 'marin_vieux_loup', 0.4, 0.15));
-    for (var i = 0; i < count; i++) {
-      var r = rng.nextDouble() * total;
-      var pick = pool.last;
+    final cap = _captain(b);
+    final sell = stats.sellMultiplier *
+        fleetValueShare *
+        ascensionGoldMult *
+        (1 + _crewV(b, 'marin_vieux_loup') / 100) *
+        (1 + 0.06 * b.level(BoatUpgrade.treuil)) *
+        cap;
+    final daily = dailyActive ? Player.dailySpecies(now).id : null;
+    final dailyMult = b.sailor == 'marin_mareyeur' ? _crewV(b, 'marin_mareyeur') : 1.0;
+    Species pickOne() {
+      var r = rng!.nextDouble() * total;
       for (final s in pool) {
         r -= w(s);
-        if (r <= 0) {
-          pick = s;
-          break;
-        }
+        if (r <= 0) return s;
       }
+      return pool.last;
+    }
+
+    for (var i = 0; i < count; i++) {
+      final pick = pickOne();
       haul.fish[pick.id] = (haul.fish[pick.id] ?? 0) + 1;
-      haul.gold += pick.value * sell * (0.6 + 0.8 * rng.nextDouble());
+      haul.gold += pick.value * sell * (0.6 + 0.8 * rng.nextDouble()) * (pick.id == daily ? dailyMult : 1);
       haul.scales += Catch.scalesByRarity[pick.rarity.index] * 0.5;
       haul.xp += pick.xp * 0.1;
       // Le sous-marin ramène parfois une variante (argentée ou dorée).
@@ -1012,18 +1170,50 @@ class Player extends ChangeNotifier {
         haul.gold += pick.value * sell * (v.valueMult - 1);
       }
     }
+    // Tirages par heure pleine : coffres (plongeur), gros poissons (harponneur), perles (mouettes).
+    final whole = hours.floor();
+    for (var h = 0; h < whole; h++) {
+      if (rng.nextDouble() < _crewV(b, 'marin_plongeur') / 100) {
+        haul.chests++;
+        haul.gold += 150 * (1 + b.type.index) * ascensionGoldMult * cap;
+        haul.scales += 25 * (1 + b.type.index);
+        if (rng.nextDouble() < stats.cards.chestCardChance && canDrawMoreCards) haul.cards++;
+      }
+      if (rng.nextDouble() < _crewV(b, 'marin_harponneur') / 100) {
+        final big = pickOne();
+        haul.bigFish++;
+        haul.gold += big.value * sell * 10;
+      }
+      if (rng.nextDouble() < _crewV(b, 'marin_dresseur') / 100) {
+        haul.pearls += (1 + rng.nextInt(3)) * (1 + b.type.index);
+      }
+    }
+    haul.scales *= (1 + _crewV(b, 'marin_contrebandier') / 100) * (1 + 0.06 * b.level(BoatUpgrade.vivier)) * cap;
+    haul.xp *= (1 + _crewV(b, 'marin_apprentie') / 100) * cap;
     gold += haul.gold.round();
     scales += (haul.scales * ascensionGoldMult).round();
     xp += haul.xp.round();
+    pearls += haul.pearls;
+    bonusCardPicks += haul.cards;
     if (save) _changed();
     return haul;
   }
 
-  /// Vide toutes les cales (au retour dans le jeu ou depuis le port).
+  /// Vide toutes les cales (au retour dans le jeu ou depuis le port). Le chef de quai ajoute son bonus.
   IdleHaul collectFleet([DateTime? now]) {
     final all = IdleHaul();
     for (final b in fleet.values) {
       all.add(collectBoat(b, now: now, save: false));
+    }
+    final chef = _fleetV('marin_chef_quai') / 100;
+    if (chef > 0 && !all.isEmpty) {
+      final g = all.gold * chef, sc = all.scales * chef, x = all.xp * chef;
+      gold += g.round();
+      scales += (sc * ascensionGoldMult).round();
+      xp += x.round();
+      all.gold += g;
+      all.scales += sc;
+      all.xp += x;
     }
     _changed();
     return all;
@@ -1031,10 +1221,69 @@ class Player extends ChangeNotifier {
 
   /// Ce que la flotte a pêché, pour le récap « Pendant ton absence ».
   double fleetFillHours([DateTime? now]) =>
-      fleet.values.where((b) => !b.away(now)).fold<double>(0, (a, b) => a + boatHours(b, now));
+      fleet.values.where((b) => !b.away(now)).fold<double>(0, (a, b) => max(a, boatHours(b, now)));
+
+  /// Bateaux dont la cale est pleine (pour le récap d'absence).
+  List<Boat> fullBoats([DateTime? now]) => fleet.values.where((b) => !b.away(now) && boatFill(b, now) >= 1).toList();
+
+  /// Durée de la dernière absence (depuis la dernière sauvegarde de la session précédente).
+  Duration lastAbsence = Duration.zero;
+  int _lastSeen = 0;
 
   bool get anyHoldFull => fleet.values.any((b) => !b.away() && boatFill(b) >= 1);
   bool get anyExcursionBack => fleet.values.any((b) => b.excursion != null && !b.away());
+
+  /// Durée réelle d'une excursion pour ce bateau (timonier et moteur la raccourcissent).
+  double excursionHours(Boat b, Excursion e) =>
+      e.hours * (1 - _crewV(b, 'marin_timonier') / 100) * (1 - 0.03 * b.level(BoatUpgrade.moteur));
+
+  /// Chance (0 à 1) de tirer une carte en excursion.
+  double excursionCardChanceOf(Boat b, Excursion e) {
+    final base = excursionCardChance[b.type]![e.index];
+    final c = base + (base > 0 ? _crewW(b, 'marin_vigie') + b.level(BoatUpgrade.radio) : 0);
+    return (c / 100).clamp(0.0, 1.0);
+  }
+
+  /// Répartition des raretés de la carte d'excursion (commune → légendaire), en %, avec les marins.
+  List<double> excursionRarity(Boat b) {
+    final r = [...excursionCardRarity[b.type]!];
+    r[1] += _crewV(b, 'marin_matelot');
+    r[2] += _crewV(b, 'marin_second');
+    r[3] += _crewV(b, 'marin_cartographe');
+    r[4] += _crewV(b, 'marin_amiral');
+    final j = _crewV(b, 'marin_joueur');
+    for (var i = 1; i < 5; i++) {
+      r[i] += j;
+    }
+    // Ce qui est gagné sur les raretés est pris sur les communes (puis peu communes).
+    final over = r.fold<double>(0, (a, x) => a + x) - 100;
+    r[0] -= over;
+    if (r[0] < 0) {
+      r[1] += r[0];
+      r[0] = 0;
+    }
+    return r;
+  }
+
+  /// Butin prévu d'une excursion (pour l'écran Excursions).
+  ExcursionLoot excursionPreview(Boat b, Excursion e) {
+    final tier = b.type.index + 1;
+    final cap = _captain(b);
+    return ExcursionLoot(
+      gold: (b.type.price * 0.02 * e.hours * ascensionGoldMult * (1 + _crewV(b, 'marin_epaves') / 100) * (1 + 0.06 * b.level(BoatUpgrade.treuil)) * cap)
+          .round(),
+      scales: ((30 + 10 * tier) * e.hours * ascensionGoldMult * (1 + 0.08 * b.level(BoatUpgrade.filet)) * (1 + 0.06 * b.level(BoatUpgrade.vivier)) * cap)
+          .round(),
+      pearls: ((e == Excursion.courte ? 3 : (e == Excursion.longue ? 12 : 30)) *
+              tier *
+              ascensionGoldMult *
+              (1 + _crewV(b, 'marin_perliere') / 100) *
+              (1 + 0.08 * b.level(BoatUpgrade.cale)) *
+              cap)
+          .round(),
+      card: null,
+    );
+  }
 
   /// Envoie un bateau en excursion : il ne pêche pas, mais ramène un butin rare au retour.
   void startExcursion(Boat b, Excursion e, [DateTime? now]) {
@@ -1042,30 +1291,41 @@ class Player extends ChangeNotifier {
     collectBoat(b, now: now, save: false);
     final t = (now ?? DateTime.now()).millisecondsSinceEpoch;
     b.excursion = e;
-    b.excursionEnd = t + (e.hours * 3600000 * (1 - _crewBonus(b, 'marin_timonier', 0.2, 0.05))).round();
+    b.excursionEnd = t + (excursionHours(b, e) * 3600000).round();
     _changed();
   }
 
-  /// Butin d'une excursion revenue.
+  /// Butin d'une excursion revenue. La carte n'est jamais garantie : elle dépend du bateau et de l'équipage.
   ExcursionLoot? claimExcursion(Boat b, {DateTime? now, Random? rng}) {
     final e = b.excursion;
     if (e == null || b.away(now)) return null;
     rng ??= Random();
-    final tier = b.type.index + 1;
-    final loot = ExcursionLoot(
-      scales: ((30 + 10 * tier) * e.hours * ascensionGoldMult).round(),
-      pearls: ((e == Excursion.courte ? 3 : (e == Excursion.longue ? 12 : 30)) *
-              tier *
-              ascensionGoldMult *
-              (1 + _crewBonus(b, 'marin_perliere', 0.5, 0.2)))
-          .round(),
-      card: unlocked(Feature.cartes) &&
-          canDrawMoreCards &&
-          (e == Excursion.grande || (e == Excursion.longue && rng.nextDouble() < 0.35)),
-    );
+    final p = excursionPreview(b, e);
+    CardRarity? card;
+    if (unlocked(Feature.cartes) && canDrawMoreCards && rng.nextDouble() < excursionCardChanceOf(b, e)) {
+      final split = excursionRarity(b);
+      var r = rng.nextDouble() * 100;
+      var idx = 0;
+      for (var i = 0; i < split.length; i++) {
+        r -= split[i];
+        if (r <= 0) {
+          idx = i;
+          break;
+        }
+      }
+      card = CardRarity.values[CardRarity.commune.index + idx];
+    }
+    final loot = ExcursionLoot(gold: p.gold, scales: p.scales, pearls: p.pearls, card: card);
+    gold += loot.gold;
     scales += loot.scales;
     pearls += loot.pearls;
-    if (loot.card) bonusCardPicks++;
+    if (card != null) {
+      bonusCardPicks++;
+      while (packMins.length < pendingCardPicks - 1) {
+        packMins.add(0);
+      }
+      packMins.add(card.index);
+    }
     // La pêche reprend au retour du bateau, pas pendant le voyage.
     b.since = min((now ?? DateTime.now()).millisecondsSinceEpoch, max(b.since, b.excursionEnd));
     b.excursion = null;
@@ -1153,6 +1413,7 @@ class Player extends ChangeNotifier {
     bossesBeaten.clear();
     cardLevels.clear();
     equippedPower = null;
+    equippedPower2 = null;
     equippedCards.clear();
     cardCopies.clear();
     pearls = 0;
@@ -1175,6 +1436,12 @@ class Player extends ChangeNotifier {
   }
 
   Map<String, dynamic> _toJson() => {
+        'seenAt': DateTime.now().millisecondsSinceEpoch,
+        'power2': equippedPower2,
+        'baitDives': baitDives,
+        'dailyCardDay': _dailyCardDay,
+        'doublonDay': _doublonDay,
+        'lastDiveHour': _lastDiveHour,
         'gold': gold,
         'xp': xp,
         'dives': dives,
@@ -1233,6 +1500,13 @@ class Player extends ChangeNotifier {
       };
 
   void _fromJson(Map<String, dynamic> j) {
+    _lastSeen = j['seenAt'] as int? ?? 0;
+    lastAbsence = _lastSeen == 0 ? Duration.zero : Duration(milliseconds: max(0, DateTime.now().millisecondsSinceEpoch - _lastSeen));
+    equippedPower2 = j['power2'] as String?;
+    baitDives = j['baitDives'] as int? ?? 1;
+    _dailyCardDay = j['dailyCardDay'] as String? ?? '';
+    _doublonDay = j['doublonDay'] as String? ?? '';
+    _lastDiveHour = j['lastDiveHour'] as String? ?? '';
     gold = j['gold'] as int? ?? 0;
     xp = j['xp'] as int? ?? 0;
     dives = j['dives'] as int? ?? 0;
@@ -1299,6 +1573,7 @@ class Player extends ChangeNotifier {
       equippedPower ??= 'gros_hamecon';
     }
     if (equippedPower != null && !cards.contains(equippedPower)) equippedPower = null;
+    if (equippedPower2 != null && !cards.contains(equippedPower2)) equippedPower2 = null;
     equippedCards
       ..clear()
       ..addAll((j['equipped'] as List<dynamic>? ?? []).cast<String>());
@@ -1431,6 +1706,11 @@ class Boat {
 class IdleHaul {
   final Map<String, int> fish = {};
   double gold = 0, scales = 0, xp = 0;
+  int pearls = 0, chests = 0, bigFish = 0, cards = 0;
+
+  /// Heures de pêche (la plus longue des cales) et cale pleine.
+  double hours = 0;
+  bool full = false;
   final List<String> newVariants = [];
 
   int get count => fish.values.fold(0, (a, n) => a + n);
@@ -1441,21 +1721,30 @@ class IdleHaul {
     gold += o.gold;
     scales += o.scales;
     xp += o.xp;
+    pearls += o.pearls;
+    chests += o.chests;
+    bigFish += o.bigFish;
+    cards += o.cards;
+    hours = max(hours, o.hours);
+    full = full || o.full;
     newVariants.addAll(o.newVariants);
   }
 }
 
 class ExcursionLoot {
-  const ExcursionLoot({required this.scales, required this.pearls, required this.card});
-  final int scales, pearls;
-  final bool card;
+  const ExcursionLoot({this.gold = 0, required this.scales, required this.pearls, required this.card});
+  final int gold, scales, pearls;
+
+  /// Rareté minimale de la carte gagnée (null : pas de carte).
+  final CardRarity? card;
 }
 
 /// Paquets de cartes de l'échoppe.
 enum CardPack {
   surprise('Paquet surprise', 'Un tirage de carte de plus, tout de suite.', 400, null),
   rare('Paquet rare', 'Un tirage avec au moins une carte rare ou mieux.', 1000, CardRarity.rare),
-  epique('Paquet épique', 'Un tirage avec au moins une carte épique ou mieux.', 2500, CardRarity.epique);
+  epique('Paquet épique', 'Un tirage avec au moins une carte épique ou mieux.', 2500, CardRarity.epique),
+  marins('Paquet de marins', 'Un tirage de marins, dont un rare ou mieux.', 800, null);
 
   const CardPack(this.label, this.description, this.basePrice, this.atLeast);
   final String label, description;

@@ -27,9 +27,13 @@ enum BoatType {
 
 /// Améliorations d'un bateau (payées en or, remises à zéro à l'ascension).
 enum BoatUpgrade {
-  filet('Filet', 'Plus de poissons par heure'),
-  cale('Cale', 'Pêche plus longtemps avant d\'être pleine'),
-  sonar('Sonar', 'Plus de chances de poissons rares');
+  filet('Filet', 'Plus de poissons par heure, +8 % d\'écailles en excursion par niveau'),
+  cale('Cale', 'Pêche plus longtemps avant d\'être pleine, +8 % de perles en excursion par niveau'),
+  sonar('Sonar', 'Plus de chances de poissons rares'),
+  radio('Radio', 'Plus de chances de tirer une carte en excursion'),
+  moteur('Moteur', 'Excursions plus courtes'),
+  treuil('Treuil', 'Plus d\'or ramené'),
+  vivier('Vivier', 'Plus d\'écailles ramenées');
 
   const BoatUpgrade(this.label, this.description);
 
@@ -44,6 +48,21 @@ enum BoatUpgrade {
         BoatUpgrade.filet => 1.0,
         BoatUpgrade.cale => 0.8,
         BoatUpgrade.sonar => 1.4,
+        BoatUpgrade.radio => 1.6,
+        BoatUpgrade.moteur => 1.2,
+        BoatUpgrade.treuil => 1.1,
+        BoatUpgrade.vivier => 1.0,
+      };
+
+  /// Effet au niveau donné, pour l'écran d'amélioration (avant → après).
+  String effectAt(BoatType b, int level) => switch (this) {
+        BoatUpgrade.filet => '+${30 * level} % de poissons/h',
+        BoatUpgrade.cale => '+${25 * level} % de cale',
+        BoatUpgrade.sonar => '+${35 * level} % de rares',
+        BoatUpgrade.radio => '+$level % de tirage',
+        BoatUpgrade.moteur => '-${3 * level} % de durée',
+        BoatUpgrade.treuil => '+${6 * level} % d\'or',
+        BoatUpgrade.vivier => '+${6 * level} % d\'écailles',
       };
 
   static double _pow(double a, int n) {
@@ -63,9 +82,9 @@ const double fleetValueShare = 0.5;
 
 /// Excursions : le bateau part un temps fixe et ramène un butin rare au lieu de pêcher.
 enum Excursion {
-  courte('Courte', 1, 'Écailles et un peu de perles'),
-  longue('Longue', 4, 'Écailles, perles, parfois un tirage de carte'),
-  grande('Grande expédition', 8, 'Un tirage de carte garanti, perles et écailles');
+  courte('Courte', 1, 'Écailles, un peu d\'or et de perles'),
+  longue('Longue', 4, 'Écailles, or, perles, et une chance de carte'),
+  grande('Grande expédition', 8, 'Beaucoup d\'écailles et de perles, meilleure chance de carte');
 
   const Excursion(this.label, this.hours, this.description);
 
@@ -73,3 +92,19 @@ enum Excursion {
   final double hours;
   final String description;
 }
+
+/// Chance de tirer une carte en excursion, en %, selon le bateau (courte, longue, grande).
+const Map<BoatType, List<double>> excursionCardChance = {
+  BoatType.barque: [0, 6, 15],
+  BoatType.chalutier: [1, 9, 21],
+  BoatType.palangrier: [2, 12, 27],
+  BoatType.sousMarin: [4, 15, 34],
+};
+
+/// Rareté de la carte tirée en excursion, en % : commune, peu commune, rare, épique, légendaire.
+const Map<BoatType, List<double>> excursionCardRarity = {
+  BoatType.barque: [40, 35, 22, 3, 0],
+  BoatType.chalutier: [33, 32, 28, 7, 0],
+  BoatType.palangrier: [27, 28, 33, 11, 1],
+  BoatType.sousMarin: [20, 25, 38, 15, 2],
+};

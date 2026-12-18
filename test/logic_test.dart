@@ -78,7 +78,7 @@ void main() {
     final rng = Random(7);
     final owned = {'sonar', 'relance'};
     for (var i = 0; i < 200; i++) {
-      final draw = drawCards(rng, owned, 4);
+      final draw = drawCards(rng, owned, 4, levels: {'sonar': 5, 'relance': 5});
       expect(draw.map((c) => c.id).toSet().length, draw.length);
       expect(draw.any((c) => owned.contains(c.id)), isFalse);
     }
@@ -129,7 +129,7 @@ void main() {
   test('une carte au niveau maximum ou sans niveaux ne revient plus', () {
     final rng = Random(3);
     for (var i = 0; i < 100; i++) {
-      final draw = drawCards(rng, {'poumons_acier', 'sonar'}, 4, levels: {'poumons_acier': 5});
+      final draw = drawCards(rng, {'poumons_acier', 'sonar'}, 4, levels: {'poumons_acier': 5, 'sonar': 5});
       expect(draw.any((c) => c.id == 'poumons_acier' || c.id == 'sonar' || c.id == 'crochet_sup'), isFalse);
     }
     expect(CardEffects({'poumons_acier'}, {'poumons_acier': 2}).extraDiveTime, 8);
@@ -142,10 +142,10 @@ void main() {
     expect(p.equippedPower, 'turbo');
     p.pickCard(cardById('bouclier'));
     expect(p.equippedPower, 'turbo');
-    final fx = CardEffects({'turbo'})..power = 'turbo';
-    expect(fx.powerUses, 1);
-    fx.powerLevel = 3;
-    expect(fx.powerUses, 2);
+    final turbo = cardById('turbo')!;
+    expect(turbo.usesAt(1), greaterThanOrEqualTo(1));
+    expect(turbo.usesAt(turbo.maxLevel), greaterThanOrEqualTo(turbo.usesAt(1)));
+    expect(p.divePowers.first.$1, 'turbo');
     final rng = Random(5);
     for (var i = 0; i < 200; i++) {
       for (final c in drawCards(rng, {}, 3)) {

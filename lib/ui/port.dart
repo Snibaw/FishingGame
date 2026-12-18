@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/cards.dart';
+import '../data/features.dart';
 import '../data/fleet.dart';
 import '../data/species.dart';
 import '../game/feel.dart';
@@ -200,34 +201,19 @@ class _OwnedBoat extends StatelessWidget {
             icon: Icons.explore_rounded,
             label: 'Excursion',
             color: Sea.coral,
-            onTap: () => _boatSheet(context, player, b, 'Excursion', (ctx) => [
+            onTap: () => _boatSheet(context, player, b, 'Excursions', (ctx) => [
                   for (final e in Excursion.values)
-                    GestureDetector(
-                      onTap: () {
+                    _ExcursionCard(
+                      player: player,
+                      boat: b,
+                      excursion: e,
+                      onGo: () {
                         Feel.play(Sfx.plouf);
                         final haul = player.collectBoat(b, save: false);
                         player.startExcursion(b, e);
                         Navigator.of(ctx).pop();
                         if (!haul.isEmpty) _flyHaul(context, haul);
                       },
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Sea.rowB,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: Sea.rowBBorder, width: 2),
-                        ),
-                        child: Row(children: [
-                          Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(e.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
-                              Text(e.description, style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
-                            ]),
-                          ),
-                          Text('${e.hours.round()} h', style: const TextStyle(color: Sea.coral, fontWeight: FontWeight.w900, fontSize: 17)),
-                        ]),
-                      ),
                     ),
                 ]),
           ),
@@ -431,7 +417,8 @@ class _SailorRow extends StatelessWidget {
             for (final id in free)
               _SailorChoice(
                 title: '${cardById(id)!.name}, niveau ${player.cardLevel(id)}',
-                text: cardById(id)!.description,
+                text: cardById(id)!.describe(player.cardLevel(id)),
+                rarity: cardById(id)!.rarity,
                 selected: boat.sailor == id,
                 onTap: () {
                   player.setSailor(boat, id);
@@ -455,9 +442,10 @@ class _SailorRow extends StatelessWidget {
 }
 
 class _SailorChoice extends StatelessWidget {
-  const _SailorChoice({required this.title, required this.text, required this.selected, required this.onTap});
+  const _SailorChoice({required this.title, required this.text, this.rarity, required this.selected, required this.onTap});
 
   final String title, text;
+  final CardRarity? rarity;
   final bool selected;
   final VoidCallback onTap;
 
@@ -471,12 +459,24 @@ class _SailorChoice extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 8),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: selected ? const Color(0xFFE6FAF7) : Sea.rowA,
+            gradient: LinearGradient(
+              colors: [(rarity?.color ?? Sea.rowA).withValues(alpha: 0.25), selected ? const Color(0xFFE6FAF7) : Sea.rowA],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: selected ? Sea.teal : Sea.rowABorder, width: 2),
+            border: Border.all(color: selected ? Sea.teal : rarity?.color ?? Sea.rowABorder, width: 2),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900)),
+            Row(children: [
+              Expanded(child: Text(title, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900))),
+              if (rarity != null)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(color: rarity!.color, borderRadius: BorderRadius.circular(10)),
+                child: Text(rarity!.label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11)),
+              ),
+            ]),
             Text(text, style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
           ]),
         ),
@@ -534,6 +534,10 @@ class _UpgradeBox extends StatelessWidget {
         BoatUpgrade.filet => Icons.set_meal_rounded,
         BoatUpgrade.cale => Icons.inventory_2_rounded,
         BoatUpgrade.sonar => Icons.radar_rounded,
+        BoatUpgrade.radio => Icons.cell_tower_rounded,
+        BoatUpgrade.moteur => Icons.speed_rounded,
+        BoatUpgrade.treuil => Icons.precision_manufacturing_rounded,
+        BoatUpgrade.vivier => Icons.water_rounded,
       };
 
   @override
@@ -651,6 +655,11 @@ class _UpgradeBox extends StatelessWidget {
         final extra = boat.type == BoatType.sousMarin ? 0.5 : 0.0;
         String f(double x) => 'Rares ×${x.toStringAsFixed(2).replaceAll('.', ',')}';
         return (f(1 + 0.35 * lv + extra), f(1 + 0.35 * (lv + 1) + extra));
+      case BoatUpgrade.radio:
+      case BoatUpgrade.moteur:
+      case BoatUpgrade.treuil:
+      case BoatUpgrade.vivier:
+        return (upgrade.effectAt(boat.type, lv), upgrade.effectAt(boat.type, lv + 1));
     }
   }
 
@@ -716,7 +725,9 @@ void _flyHaul(BuildContext context, IdleHaul haul) {
 /// Récap « Pendant ton absence » : les poissons de la cale tout de suite, un seul clic pour tout ramasser.
 Future<void> showAwayRecap(BuildContext context, Player player) {
   var done = false;
-  final hours = player.fleetFillHours();
+  // Vraie durée d'absence (et non la somme des heures de chaque bateau), et les cales pleines.
+  final away = player.lastAbsence;
+  final full = player.fullBoats().map((b) => b.type.label).toList();
   // La pêche est comptée tout de suite (rien ne se perd si l'appli se ferme), mais les compteurs
   // attendent le clic : c'est là que l'or, les écailles et l'XP s'envolent vers eux.
   final haul = player.collectFleet();
@@ -724,6 +735,7 @@ Future<void> showAwayRecap(BuildContext context, Player player) {
     'coin': haul.gold.round(),
     'scale': (haul.scales * player.ascensionGoldMult).round(),
     'xp': haul.xp.round(),
+    if (haul.pearls > 0) 'pearl': haul.pearls,
   };
   Wallet.hold(gains);
   return showWoodSheet(
@@ -739,10 +751,19 @@ Future<void> showAwayRecap(BuildContext context, Player player) {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const Text('Pendant ton absence', style: Sea.titleStyle, textAlign: TextAlign.center),
               Text(
-                'Ta flotte a pêché pendant ${_duration(Duration(minutes: (hours * 60).round()))} au total.',
+                'Tu es parti ${_duration(away)}.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Sea.inkSoft),
               ),
+              if (full.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    full.length == 1 ? 'Cale pleine : ${full.first}' : 'Cales pleines : ${full.join(', ')}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Sea.coral, fontWeight: FontWeight.w800),
+                  ),
+                ),
               const SizedBox(height: 14),
               HaulFish(haul: haul),
               const SizedBox(height: 12),
@@ -750,6 +771,8 @@ Future<void> showAwayRecap(BuildContext context, Player player) {
                 if (gains['coin']! > 0) _LootChip(icon: 'coin', text: '+${shortNumber(gains['coin']!)}'),
                 if (gains['scale']! > 0) _LootChip(icon: 'scale', text: '+${shortNumber(gains['scale']!)}'),
                 if (gains['xp']! > 0) _LootChip(icon: 'xp', text: '+${shortNumber(gains['xp']!)}'),
+                if (haul.pearls > 0) _LootChip(icon: 'pearl', text: '+${haul.pearls}'),
+                if (haul.cards > 0) _LootChip(icon: 'card', text: haul.cards > 1 ? '${haul.cards} cartes' : 'Une carte'),
               ]),
               const SizedBox(height: 16),
               Center(
@@ -787,14 +810,21 @@ Future<void> showExcursionLoot(BuildContext context, ExcursionLoot loot) {
           const Text('Butin d\'excursion', style: Sea.titleStyle),
           const SizedBox(height: 14),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            if (loot.gold > 0) ...[
+              _LootChip(icon: 'coin', text: '+${shortNumber(loot.gold)}'),
+              const SizedBox(width: 10),
+            ],
             _LootChip(icon: 'scale', text: '+${shortNumber(loot.scales)}'),
             const SizedBox(width: 10),
             _LootChip(icon: 'pearl', text: '+${shortNumber(loot.pearls)}'),
-            if (loot.card) ...[
-              const SizedBox(width: 10),
-              const _LootChip(icon: 'card', text: 'Une carte'),
-            ],
           ]),
+          if (loot.card != null) ...[
+            const SizedBox(height: 10),
+            _LootChip(icon: 'card', text: 'Une carte ${loot.card!.label.toLowerCase()} ou mieux !'),
+          ] else ...[
+            const SizedBox(height: 10),
+            const Text('Pas de carte cette fois.', style: TextStyle(color: Sea.inkSoft)),
+          ],
           const SizedBox(height: 16),
           RopeButton(label: 'Super !', width: 200, onTap: () => Navigator.of(ctx).pop()),
         ]),
@@ -936,5 +966,97 @@ class HaulFish extends StatelessWidget {
           Text('×${e.value}', style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900)),
         ]),
     ]);
+  }
+}
+
+
+/// Durée lisible : « 3 h », « 3 h 36 ».
+String _hoursText(double h) {
+  final m = (h * 60).round();
+  if (m < 60) return '$m min';
+  return m % 60 == 0 ? '${m ~/ 60} h' : '${m ~/ 60} h ${(m % 60).toString().padLeft(2, '0')}';
+}
+
+/// Une excursion en grand : durée, butin prévu, chance de carte et raretés, bouton Partir.
+class _ExcursionCard extends StatelessWidget {
+  const _ExcursionCard({required this.player, required this.boat, required this.excursion, required this.onGo});
+
+  final Player player;
+  final Boat boat;
+  final Excursion excursion;
+  final VoidCallback onGo;
+
+  static const _rarities = [CardRarity.commune, CardRarity.peuCommune, CardRarity.rare, CardRarity.epique, CardRarity.legendaire];
+
+  @override
+  Widget build(BuildContext context) {
+    final loot = player.excursionPreview(boat, excursion);
+    final chance = player.excursionCardChanceOf(boat, excursion);
+    final split = player.excursionRarity(boat);
+    final cards = player.unlocked(Feature.cartes);
+    Widget chip(String icon, int n) => Row(mainAxisSize: MainAxisSize.min, children: [
+          GameIcon(icon, size: 24),
+          const SizedBox(width: 4),
+          Text(shortNumber(n), style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 17)),
+        ]);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Sea.rowB,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Sea.rowBBorder, width: 2),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text(excursion.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 19))),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(color: Sea.coral, borderRadius: BorderRadius.circular(12)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.schedule_rounded, color: Colors.white, size: 18),
+              const SizedBox(width: 4),
+              Text(_hoursText(player.excursionHours(boat, excursion)),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        Wrap(spacing: 16, runSpacing: 6, children: [
+          if (loot.gold > 0) chip('coin', loot.gold),
+          if (loot.scales > 0) chip('scale', loot.scales),
+          if (loot.pearls > 0) chip('pearl', loot.pearls),
+        ]),
+        if (cards) ...[
+          const SizedBox(height: 10),
+          Text(
+            chance <= 0 ? 'Pas de carte sur une excursion si courte.' : 'Carte : ${CardDef.fmt((chance * 1000).round() / 10)} % de chance',
+            style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 14),
+          ),
+          if (chance > 0) ...[
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: SizedBox(
+                height: 12,
+                child: Row(children: [
+                  for (var i = 0; i < 5; i++)
+                    if (split[i] > 0) Expanded(flex: (split[i] * 10).round().clamp(1, 1000), child: Container(color: _rarities[i].color)),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(spacing: 10, runSpacing: 4, children: [
+              for (var i = 0; i < 5; i++)
+                if (split[i] > 0)
+                  Text('${_rarities[i].label} ${CardDef.fmt((split[i] * 10).round() / 10)} %',
+                      style: TextStyle(color: _rarities[i].color, fontWeight: FontWeight.w900, fontSize: 12)),
+            ]),
+          ],
+        ],
+        const SizedBox(height: 12),
+        RopeButton(label: 'Partir', onTap: onGo, height: 54, fontSize: 19),
+      ]),
+    );
   }
 }
