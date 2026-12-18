@@ -39,10 +39,34 @@ class Feel {
   static Ambience? _ambience;
   static bool _paused = false;
 
+  /// Annonces en plongée (clé, intitulé). Le joueur choisit lesquelles s'affichent.
+  static const announceKinds = [
+    ('argente', 'Poisson argenté'),
+    ('dore', 'Poisson doré'),
+    ('arcEnCiel', 'Poisson arc-en-ciel'),
+    ('fantome', 'Poisson fantôme'),
+    ('shiny', 'Couleur alternative'),
+    ('legendaire', 'Poisson légendaire'),
+    ('boss', 'Boss'),
+    ('recherche', 'Poisson recherché'),
+  ];
+
+  /// Toutes allumées sauf l'argenté (trop fréquent : il n'était pas annoncé avant).
+  static Set<String> announces = {for (final k in announceKinds) if (k.$1 != 'argente') k.$1};
+
+  static bool announce(String kind) => announces.contains(kind);
+
+  static void setAnnounce(String kind, bool on) {
+    on ? announces.add(kind) : announces.remove(kind);
+    SharedPreferences.getInstance().then((p) => p.setStringList('reglage_annonces', announces.toList()));
+  }
+
   static Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     soundOn = prefs.getBool('reglage_son') ?? true;
     hapticsOn = prefs.getBool('reglage_vibration') ?? true;
+    final ann = prefs.getStringList('reglage_annonces');
+    if (ann != null) announces = ann.toSet();
     try {
       await AudioPlayer.global.setAudioContext(AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers).build());
       for (final s in Sfx.values) {

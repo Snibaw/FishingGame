@@ -2489,6 +2489,21 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false}) asyn
                 value: Notifier.fleetOn,
                 onChanged: (v) => setSheet(() => Notifier.setFleet(v)),
               ),
+              // Annonces en plongée : un interrupteur par type de message.
+              ExpansionTile(
+                title: const Text('Annonces en plongée', style: TextStyle(color: Sea.ink)),
+                subtitle: Text('${Feel.announces.length} sur ${Feel.announceKinds.length} affichées',
+                    style: const TextStyle(color: Sea.inkSoft)),
+                children: [
+                  for (final (key, label) in Feel.announceKinds)
+                    SwitchListTile(
+                      dense: true,
+                      title: Text(label, style: const TextStyle(color: Sea.ink)),
+                      value: Feel.announce(key),
+                      onChanged: (v) => setSheet(() => Feel.setAnnounce(key, v)),
+                    ),
+                ],
+              ),
               if (!inDive && PlayGames.instance.available) const _PlayGamesBox(),
               if (!inDive && Updates.enabled) const _UpdateBox(),
               if (inDive) ...[

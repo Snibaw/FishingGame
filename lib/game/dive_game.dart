@@ -861,14 +861,20 @@ class DiveGame extends FlameGame {
     for (final f in fishes) {
       if (f.s.id == stats.cards.wanted && !f.wantedDone && f.y < camY + size.y + 20 && phase == DivePhase.descending) {
         f.wantedDone = true;
-        if (!f.isAnnounced) {
+        if (!f.isAnnounced && Feel.announce('recherche')) {
           _showBanner('Poisson recherché !', 2, const Color(0xFFFFD166));
           Feel.select();
           Feel.play(Sfx.rarete);
         }
       }
-      if (f.isAnnounced && !f.announceDone && f.y < camY + size.y * 1.6 && phase == DivePhase.descending) {
+      if ((f.isAnnounced || f.variant == Variant.argente) &&
+          !f.announceDone &&
+          f.y < camY + size.y * 1.6 &&
+          phase == DivePhase.descending) {
         f.announceDone = true;
+        // Le joueur choisit dans les réglages quelles annonces il veut voir.
+        final kind = f.s.boss ? 'boss' : (f.variant != Variant.normal ? f.variant.name : 'legendaire');
+        if (!Feel.announce(kind)) continue;
         flash = 0.6;
         _showBanner(
             f.s.boss

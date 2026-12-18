@@ -409,10 +409,14 @@ class _SailorRow extends StatelessWidget {
     await showWoodSheet(
       context: context,
       wallet: false,
+      // Beaucoup de marins : la liste défile au lieu d'être coupée en bas de l'écran.
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(14),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('Marin de ${boat.type.label.toLowerCase()}', style: Sea.titleStyle),
             const SizedBox(height: 10),
             for (final id in free)
@@ -436,6 +440,7 @@ class _SailorRow extends StatelessWidget {
               },
             ),
           ]),
+          ),
         ),
       ),
     );
