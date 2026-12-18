@@ -1374,6 +1374,8 @@ class DiveGame extends FlameGame {
           break;
       }
       if (!hz.inside(hookX, hookY)) continue;
+      // Turbo (mode fantôme) : on traverse oursins, méduses et anguilles sans rien sentir.
+      if (_ghost && hz.kind != Hazard.courants) continue;
       if (hz.kind == Hazard.oursins && hz.cooldown <= 0 && ricochetsLeft > 0) {
         // Ricochet : on rebondit sur l'oursin sans le faire exploser.
         ricochetsLeft--;
