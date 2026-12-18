@@ -27,7 +27,7 @@ enum Upgrade {
   flotteur('Flotteur', 'Plus d\'XP à chaque plongée', 300, maxLevel: 20, unlockLevel: 13, growth: 1.3),
   grattoir('Grattoir', 'Plus d\'écailles par poisson', 400, maxLevel: 20, unlockLevel: 16, growth: 1.3),
   combinaison('Combinaison', 'Les chocs coûtent moins d\'air', 700, maxLevel: 10, unlockLevel: 18, growth: 1.45),
-  batterie('Batterie', 'Une utilisation de pouvoir en plus aux niveaux 5 et 10', 1500, maxLevel: 10, unlockLevel: 20, growth: 1.6),
+  cuillere('Cuillère scintillante', 'Les variantes (argentées, dorées…) sortent plus souvent', 1500, maxLevel: 10, unlockLevel: 20, growth: 1.6),
   boiteAppats('Boîte à appâts', 'Un appât acheté dure une plongée de plus par niveau', 2000, maxLevel: 5, unlockLevel: 22, growth: 2.5);
 
   const Upgrade(this.label, this.description, this.baseCost,
@@ -80,8 +80,8 @@ enum Upgrade {
         return '+${5 * level} % d\'écailles';
       case Upgrade.combinaison:
         return '-${3 * level} % par choc';
-      case Upgrade.batterie:
-        return '+${level ~/ 5} utilisation${level >= 10 ? 's' : ''}';
+      case Upgrade.cuillere:
+        return '+${6 * level} % de variantes';
       case Upgrade.boiteAppats:
         return '${1 + level} plongée${level > 0 ? 's' : ''} par appât';
     }
@@ -123,7 +123,7 @@ class DiveStats {
     c.xpMult *= 1 + 0.04 * l(Upgrade.flotteur);
     c.scaleMult *= 1 + 0.05 * l(Upgrade.grattoir);
     c.hitCost *= 1 - 0.03 * l(Upgrade.combinaison);
-    c.extraPowerUses += l(Upgrade.batterie) ~/ 5;
+    c.variantLuck *= 1 + 0.06 * l(Upgrade.cuillere);
     return DiveStats(
       diveTime: 14.0 + 4.0 * l(Upgrade.poumons) + c.extraDiveTime,
       descentSpeed: (4.5 + 0.9 * l(Upgrade.plomb)) * c.descentMult,

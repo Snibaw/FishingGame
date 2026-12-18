@@ -74,6 +74,9 @@ class Species {
   /// Boss de zone : n'apparaît qu'une fois, au fond de sa zone (voir zones.dart).
   final bool boss;
 
+  /// Les boss n'ont pas de variantes (ni dans la mer, ni dans le bestiaire).
+  bool get hasVariants => !boss;
+
   double get midDepth => (minDepth + maxDepth) / 2;
 }
 
@@ -360,14 +363,11 @@ const Map<String, String> reelTraits = {
 /// Les boss, du moins profond au plus profond.
 final List<Species> bossLadder = allSpecies.where((s) => s.boss).toList()..sort((a, b) => a.minDepth.compareTo(b.minDepth));
 
-/// Boss « évolués » : à partir de 200 m, ils se combattent sur leurs points faibles.
-/// Valeur = palier de difficulté (0 : points faibles, 1 : avec le harpon, 2 : les plus durs).
-const Map<String, int> evolvedBosses = {
-  'boss_requin': 0,
-  'boss_espadon': 0,
-  'boss_orque': 0,
-  'boss_calmar': 1,
-  'boss_baleine': 1,
-  'boss_leviathan': 2,
-  'boss_kraken': 2,
-};
+/// Mode de combat d'un boss selon sa profondeur (règle de Romain) :
+/// 100 m ou moins = mini-jeu classique (null) ; 150 à 350 m = points faibles (0) ;
+/// 400 m et plus = points faibles + harpon (1), les deux derniers étant les plus durs (2).
+int? bossTier(Species s) {
+  if (!s.boss || s.minDepth <= 100) return null;
+  if (s.minDepth < 400) return 0;
+  return s.minDepth >= 700 ? 2 : 1;
+}

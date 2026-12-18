@@ -79,7 +79,7 @@ class CardDef {
   int usesAt(int level) => uses.isEmpty ? 1 : _at(uses, level);
 
   /// Texte de la carte à un niveau, avec les valeurs de ce niveau.
-  String describe(int level) {
+  String describe(int level, {bool stats = true}) {
     final lv = level.clamp(1, maxLevel);
     var t = steps.isNotEmpty ? _at(steps, lv) : text;
     if (v.isNotEmpty) {
@@ -87,7 +87,7 @@ class CardDef {
       t = t.replaceAll('{v}', fmt(x)).replaceAll('{s}', x > 1 ? 's' : '');
     }
     if (w.isNotEmpty) t = t.replaceAll('{w}', fmt(wAt(lv)));
-    if (isPower) {
+    if (isPower && stats) {
       final u = usesAt(lv);
       t += uses.isEmpty || delay == 0 ? '' : '\n$u fois par plongée, ${fmt(delay)} s entre deux.';
     }
@@ -240,9 +240,8 @@ const List<CardDef> allCards = [
       'Embarqué sur un bateau : zone de ferrage +{v} %.', v: [5, 8, 11, 13, 15]),
 
   // --- Pêche et plongée ---
-  CardDef('coup_de_plomb', 'Coup de plomb', CardFamily.gameplay, CardRarity.peuCommune,
-      'Double tap : l\'hameçon plonge d\'un coup (distance ×{v}), une fois toutes les {w} s.',
-      v: [1, 1.25, 1.5, 1.75, 2], w: [4, 3.5, 3, 2.5, 2]),
+  CardDef('coup_de_plomb', 'Coup de plomb', CardFamily.pouvoir, CardRarity.peuCommune,
+      'L\'hameçon plonge d\'un coup (distance ×{v}).', v: [1, 1.25, 1.5, 1.75, 2], uses: [3, 4, 5, 6, 8], delay: 4),
   CardDef('aimant', 'Aimant', CardFamily.gameplay, CardRarity.rare,
       'Les coffres et bouteilles à moins de {v} m sont attirés vers l\'hameçon.', v: [7, 9, 11, 13, 15]),
   CardDef('seconde_chance', 'Seconde chance', CardFamily.gameplay, CardRarity.rare,
@@ -489,9 +488,6 @@ class CardEffects {
     anyPartHooks = has('hamecon_total');
     sonarLevel = lv('sonar');
     sonar = sonarLevel > 0;
-    dash = has('coup_de_plomb');
-    dashMult = has('coup_de_plomb') ? v('coup_de_plomb') : 1;
-    dashCooldown = has('coup_de_plomb') ? w('coup_de_plomb') : 4;
     magnet = has('aimant');
     magnetRange = v('aimant');
     secondChances = v('seconde_chance').round();

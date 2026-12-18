@@ -317,7 +317,10 @@ class Player extends ChangeNotifier {
 
   /// 8 emplacements, +2 à chaque ascension.
   int get cardSlots => 6 + level ~/ 4 + 2 * ascensions;
-  int get usedSlots => equippedCards.where(cards.contains).length;
+  int get usedSlots => equippedCards.where((id) {
+        final c = cardById(id);
+        return cards.contains(id) && c != null && usesSlot(c);
+      }).length;
 
   /// Les cartes qui agissent vraiment : celles équipées, plus toutes celles qui ne prennent pas d'emplacement.
   Set<String> get activeCards => {
@@ -518,6 +521,8 @@ class Player extends ChangeNotifier {
     }
     cardPicksDone++;
     if (packMins.isNotEmpty) packMins.removeAt(0);
+    // Une légendaire (ou mieux) remet le compteur de pity à zéro.
+    if (card != null && card.rarity.index >= CardRarity.legendaire.index) packPity = 0;
     _changed();
   }
 
@@ -888,10 +893,26 @@ class Player extends ChangeNotifier {
     while (packMins.length < pendingCardPicks - 1) {
       packMins.add(0);
     }
-    packMins.add(p == CardPack.marins ? -1 : (p.atLeast?.index ?? 0));
+    var min = p == CardPack.marins ? -1 : (p.atLeast?.index ?? 0);
+    // Pity : après [pityPacks] paquets sans légendaire, le suivant en garantit une.
+    if (p != CardPack.marins) {
+      packPity++;
+      if (packPity >= pityPacks) {
+        min = CardRarity.legendaire.index;
+        packPity = 0;
+      }
+    }
+    packMins.add(min);
     _changed();
     return true;
   }
+
+  /// Paquets achetés depuis la dernière légendaire (paquets de marins exclus).
+  int packPity = 0;
+  static const pityPacks = 10;
+
+  /// Paquets restants avant la légendaire garantie (1 = le prochain).
+  int get packsBeforePity => pityPacks - packPity;
 
   // --- Boss de zone ---
 
@@ -1409,6 +1430,7 @@ class Player extends ChangeNotifier {
     cardPacksBought = 0;
     packsBought.clear();
     packMins.clear();
+    packPity = 0;
     bonusCardPicks = 0;
     bossesBeaten.clear();
     cardLevels.clear();
@@ -1457,6 +1479,7 @@ class Player extends ChangeNotifier {
         'packs': cardPacksBought,
         'packsBy': {for (final e in packsBought.entries) e.key.name: e.value},
         'packMins': packMins,
+        'pity': packPity,
         'bonusPicks': bonusCardPicks,
         'bosses': bossesBeaten.toList(),
         'cardLv': cardLevels,
@@ -1546,6 +1569,7 @@ class Player extends ChangeNotifier {
       ..clear()
       ..addAll((j['packMins'] as List<dynamic>? ?? []).cast<int>());
     bonusCardPicks = j['bonusPicks'] as int? ?? 0;
+    packPity = j['pity'] as int? ?? 0;
     cardLevels
       ..clear()
       ..addAll((j['cardLv'] as Map<String, dynamic>? ?? {}).map((k, v) => MapEntry(k, v as int)));

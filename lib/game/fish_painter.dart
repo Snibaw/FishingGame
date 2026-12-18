@@ -5,6 +5,7 @@ import 'package:flutter/painting.dart' show HSVColor;
 
 import '../data/species.dart';
 import '../data/variants.dart';
+import 'boss_painter.dart';
 import 'sprites.dart';
 
 /// Dessine un poisson centré sur [center], tourné vers la droite si [dir] > 0.
@@ -59,11 +60,21 @@ void drawFish(
     return;
   }
 
-  final sprite = Sprites.fish[s.id];
+  if (drawVectorBoss(canvas, s.id, length, wobble, dark, light, silhouette)) {
+    canvas.restore();
+    return;
+  }
+
+  final sprite = _spriteOf(s);
   if (sprite != null) {
     final k = spriteStretch[s.id];
     if (k != null) canvas.scale(1, k);
     _drawSprite(canvas, sprite, length, wobble, silhouette, variant, silhouetteColor);
+    // La dorade royale géante porte sa couronne.
+    if (s.id == 'boss_dorade') {
+      final hh = length * sprite.height / sprite.width;
+      drawCrown(canvas, Offset(length * 0.2, -hh * 0.25), length * 0.2, silhouette, silhouetteColor);
+    }
     canvas.restore();
     return;
   }
@@ -165,8 +176,11 @@ void drawFish(
 }
 
 /// Hauteur du poisson par rapport à sa longueur (image si elle existe, sinon la table d'espèces).
+/// Image d'une espèce, sauf pour les boss dessinés en code.
+Image? _spriteOf(Species s) => vectorBosses.contains(s.id) ? null : Sprites.fish[s.id];
+
 double fishHeightRatio(Species s) {
-  final img = Sprites.fish[s.id];
+  final img = _spriteOf(s);
   return img == null ? s.bodyRatio : img.height / img.width * (spriteStretch[s.id] ?? 1);
 }
 
@@ -175,7 +189,7 @@ const Map<String, double> spriteStretch = {};
 
 /// Position de la bouche par rapport au centre du poisson, quand il regarde vers la droite.
 Offset fishMouthOffset(Species s, double length) {
-  final img = Sprites.fish[s.id];
+  final img = _spriteOf(s);
   if (img == null) return Offset(length * 0.47, length * s.bodyRatio * 0.08);
   final m = Sprites.fishMouth[s.id]!;
   final h = length * img.height / img.width * (spriteStretch[s.id] ?? 1);
@@ -268,7 +282,7 @@ void drawFishGlow(Canvas canvas, Species s, Offset center,
     {required double length, double dir = 1, required Color color, double alpha = 0.8}) {
   if (alpha <= 0.01) return;
   final h = length * fishHeightRatio(s);
-  final img = Sprites.fish[s.id];
+  final img = _spriteOf(s);
   final sigma = max(2.5, min(length, h * 2) * 0.07);
   final bounds = Rect.fromCenter(center: center, width: length * 1.6 + sigma * 6, height: h * 1.8 + sigma * 6);
   canvas.saveLayer(bounds, Paint()..imageFilter = ImageFilter.blur(sigmaX: sigma, sigmaY: sigma));

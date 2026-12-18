@@ -187,6 +187,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final daily = Player.dailySpecies(DateTime.now());
     final stats = diveStats;
     final before = player.level;
+    final fx = stats.cards;
+    // Bonus de cartes sur toute la plongée : premier lancer de l'heure, série de connexion, âme ancienne.
+    final soul = 1 + fx.ancientSoul * player.ascensions;
+    final diveGold = player.takeFirstDiveBonus(fx.firstDiveMult) * (1 + min(fx.loyalCap, 0.02 * player.streakDay)) * soul;
     final results = [
       for (final h in outcome.catches)
         player.registerCatch(Catch.roll(
@@ -196,16 +200,21 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               player.masteryOf(h.species.id) *
               h.mult *
               player.ascensionGoldMult *
-              stats.cards.valueFor(h.species, daily: player.dailyActive && h.species.id == daily.id),
+              diveGold *
+              (h.species.boss ? fx.bossLoot : 1) *
+              (_rng.nextDouble() < fx.luckyChance ? 5 : 1) *
+              fx.valueFor(h.species, daily: player.dailyActive && h.species.id == daily.id),
           variant: h.variant,
           mutation: h.mutation,
           isDaily: player.dailyActive && h.species.id == daily.id,
           // Chaque ascension : +25 % sur toutes les monnaies (or, XP, écailles).
-          xpMult: stats.cards.xpMult * h.mult * player.ascensionGoldMult,
-          scaleMult: stats.cards.scaleMult * player.ascensionGoldMult,
+          xpMult: fx.xpMult * h.mult * player.ascensionGoldMult * soul,
+          scaleMult: fx.scaleMult * player.ascensionGoldMult * soul * (h.species.boss ? fx.bossLoot : 1),
+          extraScales: fx.flatScales,
         )),
     ];
-    final rewards = player.openChests([for (final c in outcome.chests) (c.tier, c.depth)]);
+    player.addPearls([for (final _ in results) if (_rng.nextDouble() < fx.pearlChance) 1].length);
+    final rewards = player.openChests([for (final c in outcome.chests) (c.tier, c.depth)], _rng, outcome.chestBonus);
     final newBosses = [
       for (final c in results)
         if (c.species.boss && player.beatBoss(c.species.id)) c.species.name,
@@ -235,8 +244,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
     if (records.isNotEmpty && mounted) await showNewRecords(context, records);
     if (player.level > before && mounted) await showLevelUp(context, player, before, player.level);
-    // La première carte attend le tutoriel au doigt sur le bouton.
-    if (!player.isNew(Feature.cartes)) await _pickPendingCards();
+    // Une carte débloquée s'ouvre tout de suite : le choix est obligatoire.
+    await _pickPendingCards();
     await _dailyGift();
     await _pickAscensionCard();
   }
@@ -332,18 +341,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     player.pickAscensionCard(picked);
   }
 
-  Future<void> _pickPendingCards() async {
-    while (player.pendingCardPicks > 0 && mounted) {
-      final card = await showCardDraw(context, player, _rng);
-      player.pickCard(card, _rng);
-      if (player.lastPickBonusCopy && mounted) {
-        Feel.play(Sfx.carteRare);
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text('Doublon ! Un exemplaire de plus de ${card?.name ?? 'cette carte'}.')));
-      }
-    }
-  }
+  Future<void> _pickPendingCards() => drawPendingCards(context, player, _rng);
 
   /// Tap sur un bouton : on note que l'élément a été vu, puis on ouvre l'écran.
   /// Repères des éléments que montrent les tutoriels au doigt.

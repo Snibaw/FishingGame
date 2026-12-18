@@ -548,8 +548,24 @@ class _LevelUpState extends State<_LevelUp> with TickerProviderStateMixin {
 
 /// Les cartes sortent du bas de l'écran, face cachée, puis se retournent une à une.
 /// Plus elles sont rares, plus la révélation est spectaculaire. Renvoie la carte choisie.
+/// Pas de retour arrière : il faut choisir une carte.
 Future<CardDef?> showCardDraw(BuildContext context, Player player, Random rng) =>
-    _overlay<CardDef?>(context, _CardDraw(player, rng));
+    _overlay<CardDef?>(context, PopScope(canPop: false, child: _CardDraw(player, rng)));
+
+/// Tire toutes les cartes en attente par-dessus l'écran courant (Échoppe, Port…), qui reste ouvert ensuite.
+Future<void> drawPendingCards(BuildContext context, Player player, Random rng) async {
+  player.markSeen(Feature.cartes);
+  while (player.pendingCardPicks > 0 && context.mounted) {
+    final card = await showCardDraw(context, player, rng);
+    player.pickCard(card, rng);
+    if (player.lastPickBonusCopy && context.mounted) {
+      Feel.play(Sfx.carteRare);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('Doublon ! Un exemplaire de plus de ${card?.name ?? 'cette carte'}.')));
+    }
+  }
+}
 
 class _CardDraw extends StatefulWidget {
   const _CardDraw(this.player, this.rng);
@@ -942,11 +958,27 @@ class CardFace extends StatelessWidget {
               if (!compact) ...[
                 SizedBox(height: 6 * k),
                 Expanded(
-                  child: Text(c.describe(level < 1 ? 1 : level),
+                  child: Text(c.describe(level < 1 ? 1 : level, stats: false),
                       textAlign: TextAlign.center,
                       overflow: TextOverflow.fade,
                       style: TextStyle(color: Colors.white70, fontSize: 10.5 * k, height: 1.25)),
                 ),
+                // Pouvoir : utilisations et recharge en icônes.
+                if (c.isPower)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: 3 * k),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Icon(Icons.bolt_rounded, color: Sea.gold, size: 15 * k),
+                      Text('×${c.usesAt(level < 1 ? 1 : level)}',
+                          style: TextStyle(color: Colors.white, fontSize: 12 * k, fontWeight: FontWeight.w900)),
+                      if (c.delay > 0) ...[
+                        SizedBox(width: 10 * k),
+                        Icon(Icons.hourglass_bottom_rounded, color: const Color(0xFF80DEEA), size: 14 * k),
+                        Text('${CardDef.fmt(c.delay)} s',
+                            style: TextStyle(color: Colors.white, fontSize: 12 * k, fontWeight: FontWeight.w900)),
+                      ],
+                    ]),
+                  ),
               ] else
                 const Spacer(),
               if (level > 0 && c.maxLevel > 1)

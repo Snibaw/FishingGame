@@ -66,6 +66,7 @@ enum ReelStyle {
 
 /// Icône du bouton de chaque pouvoir (constantes, pour que la police d'icônes les garde).
 const Map<String, IconData> powerIcons = {
+  'coup_de_plomb': Icons.arrow_downward_rounded,
   'gros_hamecon': Icons.phishing_rounded,
   'turbo': Icons.bolt_rounded,
   'ralenti': Icons.hourglass_bottom_rounded,
@@ -498,11 +499,6 @@ class DiveGame extends FlameGame {
     if (doubleTap && readySlot != null) {
       // Double tap n'importe où : déclenche le premier pouvoir prêt.
       _usePower(readySlot);
-    } else if (doubleTap && stats.cards.dash && dashTimer <= 0 && clock >= dashReadyAt) {
-      // Carte « Coup de plomb » : double tap = plongée éclair.
-      dashTimer = 0.4 * stats.cards.dashMult;
-      dashReadyAt = clock + stats.cards.dashCooldown;
-      Feel.light();
     }
     lastTap = clock;
   }
@@ -597,6 +593,9 @@ class DiveGame extends FlameGame {
       case 'leurre':
         dur = v;
         if (_lureTarget() == null) return nothing('Aucun poisson à attirer');
+      case 'coup_de_plomb':
+        if (phase != DivePhase.descending) return nothing('Seulement à la descente');
+        dashTimer = 0.4 * v;
       case 'bulle_air':
         timeLeft += v;
         _floaters.add(_Floater('+${CardDef.fmt(v)} s d\'air', hookX, hookY - 24, const Color(0xFF80DEEA), big: true));
@@ -1098,8 +1097,9 @@ class DiveGame extends FlameGame {
   }
 
   SwimmingFish _makeFish(Species s, double x, double y, double dir, double speed) {
-    final variant = Variant.roll(rng, stats.cards.variantLuck);
-    final mutation = Mutation.roll(rng, stats.cards.mutationLuck);
+    // Les boss n'ont ni variante ni mutation.
+    final variant = s.boss ? Variant.normal : Variant.roll(rng, stats.cards.variantLuck);
+    final mutation = s.boss ? Mutation.aucune : Mutation.roll(rng, stats.cards.mutationLuck);
     final len = (s.length * fishScale * (0.85 + rng.nextDouble() * 0.3) * mutation.sizeMult).clamp(14.0, size.x * 0.45);
     final f = SwimmingFish(s, x, y, dir, speed, len, variant: variant, mutation: mutation)..wobble = rng.nextDouble() * 6;
     fishes.add(f);
@@ -1264,6 +1264,8 @@ class DiveGame extends FlameGame {
 
   /// Une variante passe toujours devant un poisson normal (plus rare), puis la difficulté départage.
   SwimmingFish get _hardest => caughtFish.reduce((a, b) {
+        // Un boss accroché passe toujours en premier : c'est lui qu'on combat.
+        if (a.s.boss != b.s.boss) return b.s.boss ? b : a;
         if (a.variant.index != b.variant.index) return b.variant.index > a.variant.index ? b : a;
         return _difficultyOf(b) > _difficultyOf(a) ? b : a;
       });
@@ -1689,7 +1691,7 @@ class DiveGame extends FlameGame {
     final f = _hardest;
     hooked = f;
     phase = DivePhase.reeling;
-    final tier = evolvedBosses[f.s.id];
+    final tier = bossTier(f.s);
     if (tier != null) {
       // Les boss profonds ont « évolué » : combat de points faibles.
       _boss = _BossFight(this, f, tier,

@@ -21,7 +21,7 @@ import '../state/play_games.dart';
 import '../state/updates.dart';
 import '../state/player.dart';
 import 'aquarium.dart';
-import 'fx.dart' show CardFace, LivelyCard, SizeCompare, showCardUpgradeFx;
+import 'fx.dart' show CardFace, LivelyCard, SizeCompare, drawPendingCards, showCardUpgradeFx;
 import 'theme.dart';
 
 /// Un poisson dessiné, pour les menus.
@@ -523,7 +523,7 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
                                 : '${s.minDepth.round()}–${s.maxDepth.round()} m',
                         style: const TextStyle(color: Sea.inkSoft, fontSize: 12),
                       ),
-                      if (known && !fresh)
+                      if (known && !fresh && s.hasVariants)
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -637,6 +637,7 @@ Future<void> showSpeciesSheet(BuildContext context, Player player, Species s) {
                 row('Ton record', '${e.bestSize.round()} cm', const Color(0xFFE0573A)),
                 row('Prix moyen', '${s.value} or'),
                 row('Attrapés', '${e.count}'),
+                if (s.hasVariants) ...[
                 const SizedBox(height: 12),
                 const Align(
                   alignment: Alignment.centerLeft,
@@ -668,6 +669,7 @@ Future<void> showSpeciesSheet(BuildContext context, Player player, Species s) {
                       ),
                   ],
                 ),
+                ],
                 const SizedBox(height: 14),
                 SizeCompare(species: s, sizeCm: s.sizeCm, color: Sea.inkSoft),
                 const SizedBox(height: 16),
@@ -1126,7 +1128,7 @@ Future<void> _showCardDetail(BuildContext context, Player player, CardDef c) {
         final cost = player.cardUpgradeCost(c.id);
         final lv = player.cardLevel(c.id);
         final size = MediaQuery.sizeOf(ctx);
-        final w = min(size.width * 0.82, (size.height - 260) / 1.45);
+        final w = min(size.width * 0.82, (size.height - 340) / 1.45);
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => Navigator.pop(ctx),
@@ -1805,6 +1807,25 @@ Future<void> showShopSheet(BuildContext context, Player player) {
                 onBuy: () => _pickDoublon(ctx, player),
               ),
             if (player.unlocked(Feature.cartes) && player.canDrawMoreCards)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: CardRarity.legendaire.color.withValues(alpha: 0.25),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: CardRarity.legendaire.color, width: 2),
+                  ),
+                  child: Text(
+                    player.packsBeforePity <= 1
+                        ? 'Légendaire garantie au prochain paquet'
+                        : 'Légendaire garantie dans ${player.packsBeforePity} paquets',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 14),
+                  ),
+                ),
+              ),
+            if (player.unlocked(Feature.cartes) && player.canDrawMoreCards)
               for (final p in CardPack.values)
                 if (p != CardPack.marins || player.sailorsUnlocked)
                 _ShopTile(
@@ -1815,8 +1836,8 @@ Future<void> showShopSheet(BuildContext context, Player player) {
                   enabled: player.scales >= player.packPrice(p),
                   onBuy: () {
                     Feel.play(Sfx.coffre);
-                    player.buyCardPack(p);
-                    Navigator.pop(ctx);
+                    // Le tirage s'ouvre par-dessus l'échoppe, qui reste ouverte ensuite.
+                    if (player.buyCardPack(p)) drawPendingCards(ctx, player, Random());
                   },
                 ),
           ],
@@ -2016,6 +2037,7 @@ class _LeaderboardState extends State<_Leaderboard> {
   void initState() {
     super.initState();
     PlayGames.instance.addListener(_onGames);
+    PlayGames.instance.refreshBoards();
   }
 
   @override
@@ -2050,11 +2072,23 @@ class _LeaderboardState extends State<_Leaderboard> {
     // Avec Google Play Jeux : les vrais joueurs. Sinon (ou en attendant) : toi seul.
     final g = PlayGames.instance;
     // Ton pseudo et ta photo Google Play quand tu es connecté.
-    final meEntry = (name: g.playerName ?? 'Toi', score: b.text, me: true, icon: g.playerIcon);
-    final entries = online == null || online.isEmpty
+    final onlineMe = online?.where((e) => e.me).firstOrNull;
+    final meEntry = (name: g.playerName ?? onlineMe?.name ?? 'Toi', score: b.text, me: true, icon: g.playerIcon ?? onlineMe?.icon);
+    // Ton record local passe avant un score Google pas encore à jour : le haut et le bas concordent.
+    final localRaw = g.scoresOf(widget.player)[b.icon] ?? 0;
+    final sorted = online == null
+        ? null
+        : ([for (final e in online) (row: e, raw: e.me ? max(e.raw, localRaw) : e.raw)]..sort((a, c) => c.raw - a.raw));
+    final entries = sorted == null || sorted.isEmpty
         ? [meEntry]
-        : [for (final e in online) (name: e.name, score: _fmt(b.icon, e.raw), me: e.me, icon: e.icon ?? (e.me ? g.playerIcon : null))];
-    final myRank = online == null || online.isEmpty ? 1 : (PlayGames.instance.boardRank[key] ?? (online.where((e) => e.me).firstOrNull?.rank ?? 0));
+        : [
+            for (final e in sorted)
+              (name: e.row.name, score: _fmt(b.icon, e.raw), me: e.row.me, icon: e.row.icon ?? (e.row.me ? meEntry.icon : null))
+          ];
+    final meIndex = sorted?.indexWhere((e) => e.row.me) ?? -1;
+    final myRank = sorted == null || sorted.isEmpty
+        ? 1
+        : (meIndex >= 0 ? meIndex + 1 : (PlayGames.instance.boardRank[key] ?? 0));
     return Scaffold(
       backgroundColor: const Color(0xFF0E5C8C),
       body: Container(

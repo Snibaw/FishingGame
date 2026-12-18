@@ -131,9 +131,28 @@ class PlayGames extends ChangeNotifier {
     }
   }
 
+  /// Pseudo et photo demandés à part : le flux de connexion ne les donne pas toujours.
+  Future<void> _loadIdentity() async {
+    try {
+      playerName ??= await gs.Player.getPlayerName();
+      playerIcon ??= await gs.Player.getPlayerIconImage();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  /// Ouverture des classements : on envoie d'abord ses records, puis on recharge tout de suite.
+  Future<void> refreshBoards() async {
+    if (!signedIn) return;
+    if (playerName == null || playerIcon == null) await _loadIdentity();
+    await submitScores();
+    _boardAt.clear();
+    notifyListeners();
+  }
+
   Future<void> _afterSignIn(Future<bool> Function(CloudSave cloud) onConflict) async {
     final p = _player;
     if (p == null) return;
+    await _loadIdentity();
     final cloud = await _readCloud();
     if (cloud != null && cloud.totalGold > p.totalGoldEarned) {
       final take = await onConflict(cloud);

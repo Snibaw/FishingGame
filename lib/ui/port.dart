@@ -9,6 +9,7 @@ import '../data/fleet.dart';
 import '../data/species.dart';
 import '../game/feel.dart';
 import '../state/player.dart';
+import 'fx.dart' show drawPendingCards;
 import 'sheets.dart' show FishIcon;
 import 'theme.dart';
 
@@ -516,6 +517,7 @@ class _ExcursionState extends StatelessWidget {
           Feel.play(Sfx.coffre);
           Feel.heavy();
           await showExcursionLoot(context, loot);
+          if (context.mounted) await drawPendingCards(context, player, Random());
         },
         child: const Text('Ouvrir'),
       ),
