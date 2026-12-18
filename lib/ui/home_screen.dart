@@ -8,7 +8,6 @@ import '../data/features.dart';
 import 'coach.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
-import '../data/zones.dart';
 import '../game/boat_painter.dart';
 import '../game/fish_painter.dart';
 import '../game/scenery.dart';
@@ -256,9 +255,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final fx = st.cards;
     fx.variantLuck *= player.debugLuck;
     fx.leviathan = player.leviathanAvailable;
-    // Les boss de zone arrivent une fois les bases acquises.
-    // Après une ascension, ils sont là dès le niveau 1.
-    fx.bosses = player.level >= 4 || player.ascensions > 0;
+    // Chaque boss attend à sa profondeur, dès qu'on l'atteint.
+    fx.bosses = true;
     fx.recordDepth = player.bestDepth;
     fx.known = player.bestiary.keys.toSet();
     fx.knownVariants = {
@@ -688,22 +686,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   /// Le prochain objectif du joueur (bouton rond Objectif).
   String? _goal() {
     final record = player.bestDepth;
-    final bosses = player.level >= 4 || player.ascensions > 0;
     final hull = player.levelOf(Upgrade.coque) > 0;
-    if (bosses) {
-      for (final b in bossLadder) {
-        if (player.bossesBeaten.contains(b.id)) continue;
-        final d = b.minDepth.round();
-        if (d >= 600 && !hull) {
-          if (player.ascensions > 0) return 'Achète la coque renforcée pour la fosse';
-          break;
-        }
-        return record + 5 >= d ? 'Bats le boss : ${b.name} ($d m)' : 'Descends à $d m pour trouver ${b.name}';
+    for (final b in bossLadder) {
+      if (player.bossesBeaten.contains(b.id)) continue;
+      final d = b.minDepth.round();
+      if (d >= 600 && !hull) {
+        if (player.ascensions > 0) return 'Achète la coque renforcée pour la fosse';
+        break;
       }
-    } else {
-      for (final z in Zone.values.skip(1)) {
-        if (record < z.top) return 'Descends à ${z.top.round()} m : ${z.label.toLowerCase()}';
-      }
+      return record + 5 >= d ? 'Bats le boss : ${b.name} ($d m)' : 'Descends à $d m pour trouver ${b.name}';
     }
     if (player.level < Player.ascensionLevel) return 'Atteins le niveau ${Player.ascensionLevel}';
     return 'Fais ton ascension';
