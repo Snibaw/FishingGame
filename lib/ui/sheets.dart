@@ -1780,22 +1780,7 @@ Future<void> showShopSheet(BuildContext context, Player player) {
               Text('${player.scales}', style: const TextStyle(fontSize: 18, color: Color(0xFF11998D), fontWeight: FontWeight.bold)),
             ]),
             const SizedBox(height: 10),
-            const _ShopSection(icon: 'rod', title: 'Appâts'),
-            for (final b in Bait.values)
-              _ShopTile(
-                icon: 'rod',
-                title: b.label,
-                text: b.description,
-                price: b.price,
-                tag: player.bait == b ? (player.baitDives > 1 ? 'Prêt (${player.baitDives})' : 'Prêt') : null,
-                enabled: player.bait == null && player.scales >= b.price,
-                onBuy: () {
-                  Feel.play(Sfx.pieces);
-                  player.buyBait(b);
-                },
-              ),
             if (player.unlocked(Feature.cartes)) ...[
-              const SizedBox(height: 14),
               const _ShopSection(icon: 'card', title: 'Cartes'),
             ],
             if (player.unlocked(Feature.cartes) && !player.canDrawMoreCards)
@@ -1852,7 +1837,11 @@ Future<void> showShopSheet(BuildContext context, Player player) {
                 _ShopTile(
                   icon: 'card',
                   // La carte de couleur de la rareté garantie.
-                  leading: CardLogo((p.atLeast ?? (p == CardPack.marins ? CardRarity.rare : CardRarity.commune)).color, size: 36),
+                  leading: CardLogo((p.atLeast ?? (p == CardPack.marins ? CardRarity.rare : CardRarity.commune)).color,
+                      size: 36,
+                      symbol: p == CardPack.marins
+                          ? Icons.anchor_rounded
+                          : (p == CardPack.legendaire ? Icons.workspace_premium_rounded : Icons.star_rounded)),
                   title: p.label,
                   text: p.description,
                   price: player.packPrice(p),
@@ -1863,6 +1852,22 @@ Future<void> showShopSheet(BuildContext context, Player player) {
                     if (player.buyCardPack(p)) drawPendingCards(ctx, player, Random());
                   },
                 ),
+            // Appâts en bas : les cartes passent en premier (Romain).
+            if (player.unlocked(Feature.cartes)) const SizedBox(height: 14),
+            const _ShopSection(icon: 'rod', title: 'Appâts'),
+            for (final b in Bait.values)
+              _ShopTile(
+                icon: 'rod',
+                title: b.label,
+                text: b.description,
+                price: b.price,
+                tag: player.bait == b ? (player.baitDives > 1 ? 'Prêt (${player.baitDives})' : 'Prêt') : null,
+                enabled: player.bait == null && player.scales >= b.price,
+                onBuy: () {
+                  Feel.play(Sfx.pieces);
+                  player.buyBait(b);
+                },
+              ),
           ],
         ),
       ),

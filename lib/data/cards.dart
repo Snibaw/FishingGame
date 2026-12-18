@@ -131,9 +131,11 @@ const List<CardDef> allCards = [
   CardDef('oeil_shiny', 'Œil du shiny', CardFamily.bonus, CardRarity.depart,
       'Les variantes (argenté, doré, arc-en-ciel…) apparaissent ×{v} plus souvent.',
       v: [3, 4, 5, 5.5, 6], starter: true),
-  CardDef('chasseur_tresors', 'Chasseur de trésors', CardFamily.gameplay, CardRarity.depart,
+  // Ancienne carte de départ, devenue légendaire (Romain) : 3 niveaux, sans jamais baisser
+  // pour ceux qui l'avaient déjà montée au niveau 5.
+  CardDef('chasseur_tresors', 'Chasseur de trésors', CardFamily.gameplay, CardRarity.legendaire,
       'Coffres ×{v}, gardés même sans poisson. {w} % des coffres contiennent une carte (ceux de la flotte aussi).',
-      v: [2, 3, 4, 4.5, 5], w: [2, 3, 4, 5, 6], starter: true),
+      v: [3, 4, 5], w: [3, 4.5, 6]),
 
   // --- Pouvoirs : un bouton en plongée ---
   CardDef('bulle_air', 'Bulle d\'air', CardFamily.pouvoir, CardRarity.commune, '+{v} s d\'air, tout de suite.',

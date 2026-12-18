@@ -68,9 +68,12 @@ class Sea {
 /// Icône dessinée (pièce, écaille, carte, livre, canne, coffre, étoile).
 /// Petite carte à jouer de la couleur d'une rareté : remplace « Commune », « Rare »… là où la place manque.
 class CardLogo extends StatelessWidget {
-  const CardLogo(this.color, {super.key, this.size = 18});
+  const CardLogo(this.color, {super.key, this.size = 18, this.symbol = Icons.star_rounded});
   final Color color;
   final double size;
+
+  /// Dessin au centre : étoile par défaut, ancre pour les marins, couronne pour les légendaires.
+  final IconData symbol;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -82,7 +85,7 @@ class CardLogo extends StatelessWidget {
           border: Border.all(color: const Color(0xFF0B2B36), width: max(1.2, size * 0.08)),
         ),
         alignment: Alignment.center,
-        child: Icon(Icons.star_rounded, size: size * 0.5, color: const Color(0xEEFFFFFF)),
+        child: Icon(symbol, size: size * 0.5, color: const Color(0xEEFFFFFF)),
       );
 }
 

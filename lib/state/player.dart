@@ -1828,6 +1828,7 @@ enum CardPack {
   surprise('Paquet surprise', 'Un tirage de carte de plus, tout de suite.', 400, null),
   rare('Paquet rare', 'Un tirage avec au moins une carte rare ou mieux.', 1000, CardRarity.rare),
   epique('Paquet épique', 'Un tirage avec au moins une carte épique ou mieux.', 2500, CardRarity.epique),
+  legendaire('Paquet légendaire', 'Un tirage avec au moins une carte légendaire.', 6000, CardRarity.legendaire),
   marins('Paquet de marins', 'Un tirage de marins, dont un rare ou mieux.', 800, null);
 
   const CardPack(this.label, this.description, this.basePrice, this.atLeast);
