@@ -22,7 +22,7 @@ import '../state/play_games.dart';
 import '../state/updates.dart';
 import '../state/player.dart';
 import 'aquarium.dart';
-import 'fx.dart' show CardFace, LivelyCard, SizeCompare, drawPendingCards, showCardUpgradeFx;
+import 'fx.dart' show CardFace, LivelyCard, SizeCompare, drawPendingCards, showCardUpgradeFx, showCardUpgradePick;
 import 'theme.dart';
 
 /// Un poisson dessiné, pour les menus.
@@ -1830,53 +1830,13 @@ Future<void> showShopSheet(BuildContext context, Player player) {
 }
 
 /// Choix de la carte qui reçoit le doublon acheté.
-Future<void> _pickDoublon(BuildContext context, Player player) {
+Future<void> _pickDoublon(BuildContext context, Player player) async {
   Feel.play(Sfx.clic);
   final targets = [...player.doublonTargets]..sort((a, b) => b.rarity.index - a.rarity.index);
-  return showWoodSheet(
-    context: context,
-    isScrollControlled: true,
-    builder: (ctx) => DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.7,
-      maxChildSize: 0.95,
-      builder: (ctx, scroll) => ListView(
-        controller: scroll,
-        padding: const EdgeInsets.all(12),
-        children: [
-          const Text('Quelle carte ?', style: Sea.titleStyle),
-          const SizedBox(height: 10),
-          for (final c in targets)
-            GestureDetector(
-              onTap: () {
-                if (player.buyDoublon(c.id)) {
-                  Feel.play(Sfx.carteRare);
-                  Navigator.pop(ctx);
-                }
-              },
-              child: Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: [c.rarity.color.withValues(alpha: 0.28), const Color(0xFFFFFDF7)]),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: c.rarity.color, width: 2),
-                ),
-                child: Row(children: [
-                  Expanded(
-                    child: Text(c.name, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16)),
-                  ),
-                  Text('Niveau ${player.cardLevel(c.id)}/${c.maxLevel}',
-                      style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
-                  const SizedBox(width: 10),
-                  Text('${player.copiesOf(c.id)} en réserve', style: const TextStyle(color: Sea.inkSoft, fontSize: 12)),
-                ]),
-              ),
-            ),
-        ],
-      ),
-    ),
-  );
+  // Même écran que le tirage : on fait défiler ses cartes et on choisit celle qui reçoit l'exemplaire.
+  final c = await showCardUpgradePick(context, player, targets,
+      title: 'Doublon au choix', subtitle: 'Celle que tu choisis reçoit un exemplaire.', copies: true, canCancel: true);
+  if (c != null && player.buyDoublon(c.id)) Feel.play(Sfx.carteRare);
 }
 
 /// Titre de catégorie de l'échoppe : icône, nom, petite explication.

@@ -568,13 +568,20 @@ Future<void> drawPendingCards(BuildContext context, Player player, Random rng) a
 }
 
 /// Choisir une carte à améliorer, avec le même écran que le tirage.
-Future<CardDef?> showCardUpgradePick(BuildContext context, Player player, List<CardDef> choices) => _overlay<CardDef?>(
-    context, PopScope(canPop: false, child: _CardDraw(player, Random(), preset: choices)));
+Future<CardDef?> showCardUpgradePick(BuildContext context, Player player, List<CardDef> choices,
+        {String title = 'Carte à améliorer', String subtitle = 'Celle que tu choisis gagne un niveau.', bool copies = false, bool canCancel = false}) =>
+    _overlay<CardDef?>(
+        context,
+        PopScope(
+            canPop: canCancel,
+            child: _CardDraw(player, Random(), preset: choices, title: title, subtitle: subtitle, showCopies: copies, canCancel: canCancel)));
 
 class _CardDraw extends StatefulWidget {
-  const _CardDraw(this.player, this.rng, {this.preset});
+  const _CardDraw(this.player, this.rng, {this.preset, this.title, this.subtitle, this.showCopies = false, this.canCancel = false});
   final Player player;
   final Random rng;
+  final String? title, subtitle;
+  final bool showCopies, canCancel;
 
   /// Cartes imposées (amélioration) : pas de tirage ni de relance.
   final List<CardDef>? preset;
@@ -767,14 +774,14 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const SizedBox(height: 24),
-                      Text(widget.upgrade ? 'Carte à améliorer' : (starter ? 'Choisis ta première carte' : 'Nouvelle carte !'),
+                      Text(widget.title ?? (starter ? 'Choisis ta première carte' : 'Nouvelle carte !'),
                           textAlign: TextAlign.center,
                           style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
-                      if (widget.upgrade)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 4),
-                          child: Text('Celle que tu choisis gagne un niveau.',
-                              textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFFFD166), fontSize: 16, fontWeight: FontWeight.w800)),
+                      if (widget.subtitle != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(widget.subtitle!,
+                              textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFFD166), fontSize: 16, fontWeight: FontWeight.w800)),
                         ),
                       const SizedBox(height: 4),
                       if (_ready && n > 1)
@@ -815,6 +822,8 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
                           ),
                       ],
                       if (n == 0) TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK')),
+                      if (widget.canCancel && n > 0 && picked == null)
+                        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler', style: TextStyle(color: Colors.white70))),
                       const SizedBox(height: 24),
                     ],
                   ),
@@ -905,7 +914,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
                       ? Transform(
                           alignment: Alignment.center,
                           transform: Matrix4.rotationY(pi),
-                          child: CardFace(card: c, width: w, level: widget.player.cardLevel(c.id), copies: widget.upgrade ? null : _copies(c), copyGain: !widget.upgrade),
+                          child: CardFace(card: c, width: w, level: widget.player.cardLevel(c.id), copies: widget.upgrade && !widget.showCopies ? null : _copies(c), copyGain: !widget.upgrade || widget.showCopies),
                         )
                       : ClipRRect(
                           borderRadius: BorderRadius.circular(16),

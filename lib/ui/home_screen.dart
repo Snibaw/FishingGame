@@ -332,7 +332,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (!player.ascensionPickPending || !mounted) return;
     final choices = player.ascensionChoices(_rng);
     final picked = await showCardUpgradePick(context, player, choices);
+    final before = picked == null ? 0 : player.cardLevel(picked.id);
     player.pickAscensionCard(picked);
+    // Comme le bouton Améliorer : la carte se retourne sur son nouveau niveau.
+    if (picked != null && mounted && player.cardLevel(picked.id) > before) {
+      await showCardUpgradeFx(context, picked, before, player.cardLevel(picked.id));
+    }
   }
 
   Future<void> _pickPendingCards() => drawPendingCards(context, player, _rng);
