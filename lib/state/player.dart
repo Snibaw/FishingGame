@@ -137,7 +137,7 @@ class BestiaryEntry {
         bestSize: (j['b'] as num).toDouble(),
         claimed: j['r'] as bool? ?? true,
         variants: {...(j['v'] as List<dynamic>? ?? []).cast<String>()},
-        mutations: {...(j['m'] as List<dynamic>? ?? []).cast<String>()},
+        mutations: {...(j['m'] as List<dynamic>? ?? []).cast<String>().map(Mutation.migrate)},
       );
 }
 

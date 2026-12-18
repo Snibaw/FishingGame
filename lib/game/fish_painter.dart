@@ -45,14 +45,6 @@ void drawFish(
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
     );
   }
-  if (!silhouette && mutation == Mutation.deuxTetes) {
-    // Une deuxième tête, juste au-dessus de la première.
-    final head = Offset(length * 0.3, -h * 0.42);
-    canvas.drawCircle(head, h * 0.28, Paint()..color = Color.lerp(dark, light, 0.4)!);
-    canvas.drawCircle(head + Offset(h * 0.06, -h * 0.04), max(2.0, h * 0.08), Paint()..color = const Color(0xFFFFFFFF));
-    canvas.drawCircle(head + Offset(h * 0.08, -h * 0.04), max(1.2, h * 0.045), Paint()..color = const Color(0xFF111111));
-  }
-
   if (s.id == 'boss_crabe' && Sprites.fish[s.id] == null) {
     _drawCrab(canvas, length, wobble, dark, light, silhouette);
     canvas.restore();
@@ -63,7 +55,7 @@ void drawFish(
   if (sprite != null) {
     final k = spriteStretch[s.id];
     if (k != null) canvas.scale(1, k);
-    _drawSprite(canvas, sprite, length, wobble, silhouette, variant, silhouetteColor);
+    _drawSprite(canvas, sprite, length, wobble, silhouette, variant, silhouetteColor, mutation, s.id.hashCode);
     canvas.restore();
     return;
   }
@@ -186,7 +178,8 @@ Offset fishMouthOffset(Species s, double length) {
 }
 
 /// Dessine l'image d'un poisson, teintée selon sa variante. Le canevas est déjà centré et orienté.
-void _drawSprite(Canvas canvas, Image img, double length, double wobble, bool silhouette, Variant v, [Color silhouetteColor = const Color(0xFF10202E)]) {
+void _drawSprite(Canvas canvas, Image img, double length, double wobble, bool silhouette, Variant v,
+    [Color silhouetteColor = const Color(0xFF10202E), Mutation mutation = Mutation.aucune, int seed = 0]) {
   final h = length * img.height / img.width;
   final paint = Paint()..filterQuality = FilterQuality.medium;
   final vertical = img.height > img.width * 1.2;
@@ -223,7 +216,43 @@ void _drawSprite(Canvas canvas, Image img, double length, double wobble, bool si
   } else {
     draw(paint);
   }
+  if (mutation.patterned) _patternOverlay(canvas, length, h, mutation, seed, draw);
   if (v == Variant.dore || v == Variant.arcEnCiel || v == Variant.shiny) _sparkles(canvas, length, h, wobble, v);
+}
+
+/// Rayures (zébré) ou taches (tacheté) posées sur le poisson, découpées exactement à sa forme :
+/// le sprite sert de masque dans un calque, et le motif ne s'y pose que là où il y a le poisson.
+void _patternOverlay(Canvas canvas, double length, double h, Mutation m, int seed, void Function(Paint) draw) {
+  final bounds = Rect.fromCenter(center: Offset.zero, width: length * 1.3, height: h * 1.6);
+  canvas.saveLayer(bounds, Paint()..color = const Color(0xB0FFFFFF));
+  draw(Paint());
+  canvas.saveLayer(bounds, Paint()..blendMode = BlendMode.srcIn);
+  final ink = Paint()..color = const Color(0xFF1A1426);
+  if (m == Mutation.zebre) {
+    // Rayures obliques, régulières, sur toute la longueur.
+    final step = length * 0.11, wd = length * 0.045, slant = h * 0.3;
+    // Le visage (à droite) reste propre : on voit toujours ses yeux.
+    for (var x = -length * 0.75; x < length * 0.22; x += step) {
+      canvas.drawPath(
+          Path()
+            ..moveTo(x, -h)
+            ..lineTo(x + wd, -h)
+            ..lineTo(x + wd + slant, h)
+            ..lineTo(x + slant, h)
+            ..close(),
+          ink);
+    }
+  } else {
+    // Taches façon léopard, toujours les mêmes pour une espèce.
+    final rng = Random(seed);
+    for (var i = 0; i < 34; i++) {
+      final c = Offset((rng.nextDouble() * 0.78 - 0.5) * length, (rng.nextDouble() - 0.5) * h);
+      final r = h * (0.05 + rng.nextDouble() * 0.06);
+      canvas.drawOval(Rect.fromCenter(center: c, width: r * 2.3, height: r * 1.9), ink);
+    }
+  }
+  canvas.restore();
+  canvas.restore();
 }
 
 /// Couleur du contour d'une variante (l'arc-en-ciel change de teinte en continu).

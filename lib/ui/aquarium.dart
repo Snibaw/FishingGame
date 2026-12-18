@@ -1,75 +1,88 @@
 import 'dart:math';
-import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../data/species.dart';
 import '../data/variants.dart';
 import '../game/fish_painter.dart';
-import '../game/scenery.dart';
 import '../state/player.dart';
 import 'theme.dart';
 
-/// Un poisson de l'aquarium : l'espèce, sa plus belle variante et sa plus grande taille.
-class _TankFish {
-  _TankFish(this.s, this.variant, this.sizeCm, this.seed);
-  final Species s;
+/// Une case de l'exemple : la forme montrée, sa rareté et ce qu'elle rapporte.
+class _Form {
+  const _Form(this.label, this.chance, this.gain, {this.variant = Variant.normal, this.mutation = Mutation.aucune});
+  final String label;
+  final double chance;
+  final double gain;
   final Variant variant;
-  final double sizeCm;
-  final int seed;
+  final Mutation mutation;
 }
 
-/// L'aquarium : les plus belles prises du joueur nagent dans un bac, chacune dans sa plus belle robe.
+String _mult(double m) => m >= 10 ? '×${m.round()}' : '×${m.toStringAsFixed(1).replaceAll('.0', '').replaceAll('.', ',')}';
+
+/// « Exemple d'espèce et de variante » (à la place de l'ancien aquarium) : une seule espèce, la sardine,
+/// montrée dans toutes ses variantes et toutes ses mutations, pour savoir quoi chercher en plongée.
+/// Une seule espèce, pour ne rien dévoiler des autres.
 Future<void> showAquarium(BuildContext context, Player player) {
-  final fish = <_TankFish>[];
-  final entries = player.bestiary.entries.where((e) => !speciesById(e.key).boss).toList()
-    ..sort((a, b) => b.value.bestSize.compareTo(a.value.bestSize));
-  for (final (i, e) in entries.take(14).indexed) {
-    var v = Variant.normal;
-    for (final x in Variant.values) {
-      if (e.value.variants.contains(x.name)) v = x;
-    }
-    fish.add(_TankFish(speciesById(e.key), v, e.value.bestSize, i));
-  }
+  final s = allSpecies.first;
+  final forms = [
+    for (final v in Variant.values)
+      _Form(v.label, v == Variant.normal ? 1 : v.chance, variantValue(s, v) / s.value, variant: v),
+  ];
+  final mutations = [
+    const _Form('Normale', 1, 1),
+    for (final m in Mutation.values.where((m) => m != Mutation.aucune)) _Form(m.label, m.chance, m.valueMult, mutation: m),
+  ];
+  Widget grid(List<_Form> list) => GridView.count(
+        crossAxisCount: 2,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        childAspectRatio: 1.25,
+        children: [for (final f in list) _FormTile(species: s, form: f)],
+      );
   return showWoodSheet(
     context: context,
     isScrollControlled: true,
     builder: (ctx) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Aquarium', style: Sea.titleStyle),
-          const SizedBox(height: 4),
-          if (fish.isEmpty) const Text('Ton aquarium est vide : va pêcher !', style: TextStyle(color: Sea.inkSoft)),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: Container(
-              height: MediaQuery.sizeOf(ctx).height * 0.55,
-              // Bordure par-dessus le bac : rien ne déborde.
-              foregroundDecoration: BoxDecoration(
-                border: Border.all(color: Sea.border, width: 4),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: _Tank(fish: fish),
-            ),
-          ),
-        ]),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.88),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(14),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const FittedBox(fit: BoxFit.scaleDown, child: Text('Exemple d\'espèce et de variante', style: Sea.titleStyle)),
+            const SizedBox(height: 4),
+            const Text('Toutes les formes qu\'un poisson peut prendre, ici sur une sardine. La chance est celle de chaque poisson qui apparaît.',
+                style: TextStyle(color: Sea.inkSoft)),
+            const SizedBox(height: 12),
+            const Text('Variantes', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Sea.title)),
+            const SizedBox(height: 6),
+            grid(forms),
+            const SizedBox(height: 14),
+            const Text('Mutations', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Sea.title)),
+            const SizedBox(height: 2),
+            const Text('Elles se cumulent avec une variante.', style: TextStyle(color: Sea.inkSoft)),
+            const SizedBox(height: 6),
+            grid(mutations),
+          ]),
+        ),
       ),
     ),
   );
 }
 
-class _Tank extends StatefulWidget {
-  const _Tank({required this.fish});
-  final List<_TankFish> fish;
+class _FormTile extends StatefulWidget {
+  const _FormTile({required this.species, required this.form});
+  final Species species;
+  final _Form form;
 
   @override
-  State<_Tank> createState() => _TankState();
+  State<_FormTile> createState() => _FormTileState();
 }
 
-class _TankState extends State<_Tank> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 600))..repeat();
+class _FormTileState extends State<_FormTile> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 60))..repeat();
 
   @override
   void dispose() {
@@ -78,60 +91,48 @@ class _TankState extends State<_Tank> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-        animation: _c,
-        builder: (_, _) => CustomPaint(size: Size.infinite, painter: _TankPainter(widget.fish, _c.value * 600)),
-      );
+  Widget build(BuildContext context) {
+    final f = widget.form;
+    final rare = f.chance < 1;
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF0E5C7E),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Sea.border, width: 2),
+      ),
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+      child: Column(children: [
+        Text(f.label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+        Expanded(
+          child: AnimatedBuilder(
+            animation: _c,
+            builder: (_, _) => CustomPaint(size: Size.infinite, painter: _FormPainter(widget.species, f, _c.value * 60)),
+          ),
+        ),
+        Text(rare ? '1 poisson sur ${(1 / f.chance).round()}' : 'Le plus courant',
+            style: const TextStyle(color: Color(0xFFCFEFF3), fontSize: 12)),
+        if (rare) Text('${_mult(f.gain)} or', style: const TextStyle(color: Sea.gold, fontWeight: FontWeight.w800, fontSize: 13)),
+      ]),
+    );
+  }
 }
 
-class _TankPainter extends CustomPainter {
-  _TankPainter(this.fish, this.t);
-  final List<_TankFish> fish;
+class _FormPainter extends CustomPainter {
+  _FormPainter(this.s, this.f, this.t);
+  final Species s;
+  final _Form f;
   final double t;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    final rect = Offset.zero & size;
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = ui.Gradient.linear(Offset.zero, Offset(0, h), const [Color(0xFF3FC1D6), Color(0xFF1886A8), Color(0xFF0C5478)], const [0, 0.5, 1]),
-    );
-    drawLightRays(canvas, rect, t, 1);
-    drawSeabed(canvas, Rect.fromLTWH(0, h - 90, w, 90), t);
-
-    // Bulles qui montent.
-    final bubble = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..color = const Color(0x99FFFFFF);
-    for (var i = 0; i < 14; i++) {
-      final speed = 30.0 + (i * 37) % 40;
-      final y = h - ((t * speed + i * 97) % (h + 20));
-      final x = (i * 71.0) % w + sin(t * 2 + i) * 6;
-      canvas.drawCircle(Offset(x, y), 2.0 + i % 3, bubble);
-    }
-
-    if (fish.isEmpty) return;
-    final maxCm = fish.map((f) => f.sizeCm).fold<double>(1, max);
-    for (final f in fish) {
-      final rng = Random(f.seed * 31 + 7);
-      final len = (40 + 90 * sqrt(f.sizeCm / maxCm)).clamp(40.0, 130.0);
-      final speed = 18.0 + rng.nextDouble() * 26;
-      // Aller-retour entre les deux vitres : le poisson fait demi-tour avant le bord.
-      final minX = len * 0.62 + 10, maxX = w - len * 0.62 - 10;
-      final span = max(1.0, maxX - minX);
-      final p = (t * speed + rng.nextDouble() * span * 2) % (span * 2);
-      final goingRight = p < span;
-      final x = minX + (goingRight ? p : span * 2 - p);
-      final band = 0.12 + rng.nextDouble() * 0.6;
-      final y = (h * band + sin(t * 0.6 + f.seed) * 12).clamp(len * 0.4 + 10, h - 100.0);
-      drawFish(canvas, f.s, Offset(x, y),
-          length: len, dir: goingRight ? 1 : -1, wobble: t * 6 + f.seed, variant: f.variant, showMouth: false);
-    }
+    final c = size.center(Offset.zero);
+    // Taille à l'échelle : un minuscule est petit, un géant déborde presque de la case.
+    final base = min(size.width * 0.45, size.height * 1.4);
+    final len = base * switch (f.mutation) { Mutation.geant => 1.75, Mutation.minuscule => 0.5, _ => 1.0 };
+    drawFish(canvas, s, c + Offset(0, sin(t * 1.5) * 2),
+        length: len, dir: 1, wobble: t * 6, variant: f.variant, mutation: f.mutation, showMouth: false);
   }
 
   @override
-  bool shouldRepaint(_TankPainter old) => old.t != t;
+  bool shouldRepaint(_FormPainter old) => old.t != t;
 }

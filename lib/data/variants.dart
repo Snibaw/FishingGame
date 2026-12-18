@@ -49,7 +49,14 @@ enum Mutation {
   geant('Géant', 0.025, 2.2, 8),
   minuscule('Minuscule', 0.025, 0.45, 4),
   lumineux('Lumineux', 0.012, 1, 6),
-  deuxTetes('À deux têtes', 0.003, 1, 25);
+  tachete('Tacheté', 0.005, 1, 12),
+  zebre('Zébré', 0.003, 1, 25);
+
+  /// Ancien nom d'une mutation retirée, pour relire les vieilles sauvegardes.
+  static String migrate(String name) => name == 'deuxTetes' ? 'zebre' : name;
+
+  /// Motif posé sur le sprite (rayures ou taches), sans redessiner l'image.
+  bool get patterned => this == tachete || this == zebre;
 
   /// Une mutation rapporte aussi plus d'XP et d'écailles.
   static const xpMult = 3.0, scaleMult = 2.0;

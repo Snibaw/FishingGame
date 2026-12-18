@@ -237,7 +237,7 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
                   const SizedBox(width: 6),
                   IconButton.filled(
                     style: IconButton.styleFrom(backgroundColor: Sea.coral),
-                    tooltip: 'Aquarium',
+                    tooltip: 'Exemple d\'espèce et de variante',
                     onPressed: () => showAquarium(ctx, player),
                     icon: const Icon(Icons.water_rounded, size: 20),
                   ),

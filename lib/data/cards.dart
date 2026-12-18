@@ -320,7 +320,7 @@ const List<CardDef> allCards = [
   // --- Variantes et mutations ---
   CardDef('chance_shiny', 'Chance shiny', CardFamily.bonus, CardRarity.epique, '+{v} % de chance de variante.', v: _pctBig),
   CardDef('mutagene', 'Mutagène', CardFamily.bonus, CardRarity.legendaire,
-      'Les mutations (géant, lumineux, à deux têtes…) apparaissent ×{v} plus souvent.', v: [2, 3.5, 5]),
+      'Les mutations (géant, lumineux, zébré…) apparaissent ×{v} plus souvent.', v: [2, 3.5, 5]),
 
   // --- Zones : les poissons d'une zone valent plus ---
   CardDef('roi_lagon', 'Roi du lagon', CardFamily.bonus, CardRarity.commune, 'Les poissons du lagon (0 à 40 m) valent +{v} %.',
