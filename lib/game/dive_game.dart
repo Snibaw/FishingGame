@@ -1044,8 +1044,9 @@ class DiveGame extends FlameGame {
       final big = _powerOn('gros_hamecon');
       final sticky = slots.where((p) => p.id == 'hamecon_collant' && p.timer > 0).firstOrNull;
       final mouthHit = (f.mouth - Offset(hookX, hookY)).distance < stats.mouthRadius * (big ? 2.4 : 1) * (sticky?.value ?? 1);
-      // Un boss ne s'accroche que par la bouche, quelles que soient les cartes.
-      if (hookCooldown <= 0 && !_ghost && (mouthHit || (!f.s.boss && (stats.cards.anyPartHooks || big) && f.bodyContains(hookX, hookY)))) {
+      // Hameçon total : n'importe quelle partie accroche, boss compris. Gros hameçon : pas les boss.
+      final anyPart = stats.cards.anyPartHooks || (big && !f.s.boss);
+      if (hookCooldown <= 0 && !_ghost && (mouthHit || (anyPart && f.bodyContains(hookX, hookY)))) {
         _hookFish(f);
         return;
       }

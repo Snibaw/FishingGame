@@ -513,6 +513,9 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
                     children: [
                       FishIcon(species: s, size: 110, silhouette: !known || fresh),
                       Text(known && !fresh ? s.name : (fresh ? 'Nouveau !' : '???'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
                           style: TextStyle(color: fresh ? const Color(0xFFE0573A) : Sea.ink, fontWeight: FontWeight.bold)),
                       Text(s.rarity.label, style: TextStyle(color: s.rarity.color, fontSize: 12)),
                       Text(
@@ -521,6 +524,9 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
                             : known
                                 ? '${'★' * masteryStars(e.count)} ×${e.count}, record ${e.bestSize.toStringAsFixed(0)} cm'
                                 : '${s.minDepth.round()}–${s.maxDepth.round()} m',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
                         style: const TextStyle(color: Sea.inkSoft, fontSize: 12),
                       ),
                       if (known && !fresh && s.hasVariants)
