@@ -46,10 +46,13 @@ enum Variant {
 /// Mutations, cumulables avec une variante. Une seule par poisson.
 enum Mutation {
   aucune('', 0, 1, 1),
-  geant('Géant', 0.025, 2.2, 3),
-  minuscule('Minuscule', 0.025, 0.45, 1.5),
-  lumineux('Lumineux', 0.012, 1, 2.5),
-  deuxTetes('À deux têtes', 0.003, 1, 8);
+  geant('Géant', 0.025, 2.2, 8),
+  minuscule('Minuscule', 0.025, 0.45, 4),
+  lumineux('Lumineux', 0.012, 1, 6),
+  deuxTetes('À deux têtes', 0.003, 1, 25);
+
+  /// Une mutation rapporte aussi plus d'XP et d'écailles.
+  static const xpMult = 3.0, scaleMult = 2.0;
 
   const Mutation(this.label, this.chance, this.sizeMult, this.valueMult);
 

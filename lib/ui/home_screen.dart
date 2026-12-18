@@ -326,6 +326,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final done = await showAscensionSheet(context, player);
     if (done && mounted) await showAscensionFx(context, player.ascensions, player.ascensionGoldMult, player.ascensionScaleMult);
     await _pickAscensionCard();
+    // Le tirage de palier (classique, rare, épique ou légendaire selon le niveau atteint).
+    if (done && mounted) await _pickPendingCards();
   }
 
   Future<void> _pickAscensionCard() async {

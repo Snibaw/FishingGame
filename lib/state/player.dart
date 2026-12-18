@@ -81,9 +81,13 @@ class Catch {
         ? s.value * factor * factor
         : max(variantValue(s, variant) * (0.8 + 0.2 * factor), s.value * factor * factor * variant.valueMult);
     final value = (base * mult).round().clamp(1, 1 << 31);
-    final scales = (variantScales(s, variant, scalesByRarity[s.rarity.index]) * scaleMult * (isDaily ? 2 : 1)).round();
+    final scales = (variantScales(s, variant, scalesByRarity[s.rarity.index]) *
+            scaleMult *
+            (isDaily ? 2 : 1) *
+            (mutation == Mutation.aucune ? 1 : Mutation.scaleMult))
+        .round();
     // L'XP dépend aussi de la taille (un gros spécimen rapporte plus) et surtout de la variante.
-    final xp = (variantXp(s, variant) * xpMult * (0.7 + 0.6 * factor) * (mutation == Mutation.aucune ? 1 : 1.5)).round();
+    final xp = (variantXp(s, variant) * xpMult * (0.7 + 0.6 * factor) * (mutation == Mutation.aucune ? 1 : Mutation.xpMult)).round();
     return Catch(
       species: s,
       sizeCm: size,
@@ -242,10 +246,27 @@ class Player extends ChangeNotifier {
   static const ascensionLevel = 25;
 
   /// Perles gagnées en faisant l'ascension maintenant.
-  int get pearlsForAscension => level < ascensionLevel ? 0 : ((150 + 15 * (level - ascensionLevel)) * ascensionScaleMult / 10).round() * 10;
+  int get pearlsForAscension => pearlsAt(level);
 
-  /// Bonus permanent sur l'or et l'XP : +50 % par ascension.
-  double get ascensionGoldMult => 1 + 0.5 * ascensions;
+  /// Bonus permanent sur l'or et l'XP : +50 % par ascension, plus 5 % par boss vaincu avant chaque ascension.
+  double get ascensionGoldMult => 1 + 0.5 * ascensions + ascensionBossBonus;
+
+  /// Cumul des +5 % gagnés par boss vaincu au moment des ascensions.
+  double ascensionBossBonus = 0;
+
+  /// Paliers d'ascension : plus on attend, meilleur est le tirage offert.
+  static const ascensionTiers = [25, 35, 45, 55];
+  static const ascensionTierNames = ['Tirage classique', 'Tirage rare', 'Tirage épique', 'Tirage légendaire'];
+  static const ascensionTierMins = [CardRarity.commune, CardRarity.rare, CardRarity.epique, CardRarity.legendaire];
+
+  /// Palier atteint à un niveau (-1 avant le niveau 25).
+  static int ascensionTierAt(int lvl) => ascensionTiers.lastIndexWhere((t) => lvl >= t);
+
+  /// Niveau du prochain palier, ou null au dernier.
+  int? get nextAscensionTier => ascensionTiers.where((t) => t > level).firstOrNull;
+
+  /// Perles gagnées en faisant l'ascension à ce niveau.
+  int pearlsAt(int lvl) => lvl < ascensionLevel ? 0 : ((500 + 15 * (lvl - ascensionLevel)) * ascensionScaleMult / 10).round() * 10;
 
   /// Bonus permanent sur les écailles et les perles : +25 % par ascension.
   double get ascensionScaleMult => 1 + 0.25 * ascensions;
@@ -254,6 +275,10 @@ class Player extends ChangeNotifier {
   void ascend() {
     if (level < ascensionLevel) return;
     pearls += pearlsForAscension;
+    // Tirage de palier, selon le niveau atteint.
+    final tier = ascensionTierAt(level);
+    // Chaque boss vaincu pendant ce cycle : +5 % pour toujours.
+    ascensionBossBonus += 0.05 * bossesBeaten.length;
     ascensions++;
     final leftover = max(0, pendingCardPicks);
     xp = 0;
@@ -269,6 +294,13 @@ class Player extends ChangeNotifier {
     _leviathanDay = '';
     cardPicksDone = 0;
     bonusCardPicks = leftover;
+    if (tier >= 0 && unlocked(Feature.cartes) && canDrawMoreCards) {
+      bonusCardPicks++;
+      while (packMins.length < pendingCardPicks - 1) {
+        packMins.add(0);
+      }
+      packMins.add(ascensionTierMins[tier].index);
+    }
     ascensionPickPending = true;
     // +2 emplacements de cartes : on les remplit tout de suite.
     _autoEquip();
@@ -315,7 +347,7 @@ class Player extends ChangeNotifier {
           (equippedPower2!, cardLevel(equippedPower2!)),
       ];
 
-  DiveStats get stats => DiveStats.fromLevels(upgrades, activeCards, cardLevels, crewOnBoard);
+  DiveStats get stats => DiveStats.fromLevels(upgrades, activeCards, cardLevels, crewOnBoard, {for (final u in BoatUpgrade.values) u: fleetLevel(u)});
 
   // --- Emplacements de cartes ---
 
@@ -739,6 +771,9 @@ class Player extends ChangeNotifier {
   List<(String, String, String)> recordDiveResults(
       {required List<Catch> catches, required double maxDepth, required int chests, required int dodges, int bestCombo = 0}) {
     final broken = <(String, String, String)>[];
+    // Radios de la flotte : petite chance d'un tirage de carte en fin de plongée.
+    final radio = 0.005 * fleetLevel(BoatUpgrade.radio);
+    if (radio > 0 && unlocked(Feature.cartes) && canDrawMoreCards && Random().nextDouble() < radio) bonusCardPicks++;
     if (bestDepth > 0 && maxDepth > bestDepth + 0.5) broken.add(('rank_depth', 'Plongée la plus profonde', '${maxDepth.round()} m'));
     bestDepth = max(bestDepth, maxDepth);
     final diveGold = catches.fold<int>(0, (a, c) => a + c.value);
@@ -1095,10 +1130,10 @@ class Player extends ChangeNotifier {
   /// Valeur la plus forte d'un marin embarqué n'importe où (bosco, chef de quai…).
   double _fleetV(String id) => fleet.values.fold<double>(0, (a, b) => max(a, _crewV(b, id)));
 
-  double boatHoldHours(Boat b) => b.type.holdHours * (1 + 0.25 * b.level(BoatUpgrade.cale)) + _crewV(b, 'marin_cuisinier');
+  double boatHoldHours(Boat b) => b.type.holdHours * (1 + 0.4 * b.level(BoatUpgrade.cale)) + _crewV(b, 'marin_cuisinier');
   double boatFishPerHour(Boat b) =>
       fleetFishPerHour *
-      (1 + 0.3 * b.level(BoatUpgrade.filet)) *
+      (1 + 0.4 * b.level(BoatUpgrade.filet)) *
       (1 + _crewV(b, 'marin_mousse') / 100) *
       (1 + _fleetV('marin_bosco') / 100);
 
@@ -1132,12 +1167,18 @@ class Player extends ChangeNotifier {
   double boatFill(Boat b, [DateTime? now]) => b.away(now) ? 0 : boatHours(b, now) / boatHoldHours(b);
 
   int boatUpgradeCost(Boat b, BoatUpgrade u) => u.costAt(b.type, b.level(u));
-  bool canUpgradeBoat(Boat b, BoatUpgrade u) => b.level(u) < BoatUpgrade.maxLevel && gold >= boatUpgradeCost(b, u);
+  int boatUpgradePearls(Boat b, BoatUpgrade u) => BoatUpgrade.pearlsAt(b.level(u));
+  bool canUpgradeBoat(Boat b, BoatUpgrade u) =>
+      b.level(u) < BoatUpgrade.maxLevel && gold >= boatUpgradeCost(b, u) && pearls >= boatUpgradePearls(b, u);
+
+  /// Somme des niveaux d'une amélioration sur toute la flotte (bonus de plongée).
+  int fleetLevel(BoatUpgrade u) => fleet.values.fold(0, (a, b) => a + b.level(u));
 
   void upgradeBoat(Boat b, BoatUpgrade u) {
     if (!canUpgradeBoat(b, u)) return;
     // On vide la cale d'abord : la nouvelle vitesse compte à partir de maintenant.
     gold -= boatUpgradeCost(b, u);
+    pearls -= boatUpgradePearls(b, u);
     collectBoat(b, save: false);
     b.levels[u] = b.level(u) + 1;
     _changed();
@@ -1168,7 +1209,7 @@ class Player extends ChangeNotifier {
     }
     haul.hours = hours;
     haul.full = hours >= boatHoldHours(b) - 0.01;
-    final sonar = (1 + 0.35 * b.level(BoatUpgrade.sonar) + (b.type == BoatType.sousMarin ? 0.5 : 0)) *
+    final sonar = (1 + 0.5 * b.level(BoatUpgrade.sonar) + (b.type == BoatType.sousMarin ? 0.5 : 0)) *
         (1 + _crewV(b, 'marin_vigie') / 100);
     double w(Species s) => s.rarity.weight * (s.rarity.index >= Rarity.rare.index ? sonar : 1);
     final total = pool.fold<double>(0, (a, s) => a + w(s));
@@ -1178,7 +1219,7 @@ class Player extends ChangeNotifier {
         fleetValueShare *
         ascensionGoldMult *
         (1 + _crewV(b, 'marin_vieux_loup') / 100) *
-        (1 + 0.06 * b.level(BoatUpgrade.treuil)) *
+        (1 + 0.25 * b.level(BoatUpgrade.treuil)) *
         cap;
     final daily = dailyActive ? Player.dailySpecies(now).id : null;
     final dailyMult = b.sailor == 'marin_mareyeur' ? _crewV(b, 'marin_mareyeur') : 1.0;
@@ -1223,7 +1264,7 @@ class Player extends ChangeNotifier {
         haul.pearls += (1 + rng.nextInt(3)) * (1 + b.type.index);
       }
     }
-    haul.scales *= (1 + _crewV(b, 'marin_contrebandier') / 100) * (1 + 0.06 * b.level(BoatUpgrade.vivier)) * cap;
+    haul.scales *= (1 + _crewV(b, 'marin_contrebandier') / 100) * (1 + 0.25 * b.level(BoatUpgrade.vivier)) * cap;
     haul.xp *= (1 + _crewV(b, 'marin_apprentie') / 100) * cap;
     gold += haul.gold.round();
     scales += (haul.scales * ascensionScaleMult).round();
@@ -1270,12 +1311,12 @@ class Player extends ChangeNotifier {
 
   /// Durée réelle d'une excursion pour ce bateau (timonier et moteur la raccourcissent).
   double excursionHours(Boat b, Excursion e) =>
-      e.hours * (1 - _crewV(b, 'marin_timonier') / 100) * (1 - 0.03 * b.level(BoatUpgrade.moteur));
+      e.hours * (1 - _crewV(b, 'marin_timonier') / 100) * (1 - 0.06 * b.level(BoatUpgrade.moteur));
 
   /// Chance (0 à 1) de tirer une carte en excursion.
   double excursionCardChanceOf(Boat b, Excursion e) {
     final base = excursionCardChance[b.type]![e.index];
-    final c = base + (base > 0 ? _crewW(b, 'marin_vigie') + b.level(BoatUpgrade.radio) : 0);
+    final c = base + (base > 0 ? _crewW(b, 'marin_vigie') + 2 * b.level(BoatUpgrade.radio) : 0);
     return (c / 100).clamp(0.0, 1.0);
   }
 
@@ -1305,9 +1346,9 @@ class Player extends ChangeNotifier {
     final tier = b.type.index + 1;
     final cap = _captain(b);
     return ExcursionLoot(
-      gold: (b.type.price * 0.02 * e.hours * ascensionGoldMult * (1 + _crewV(b, 'marin_epaves') / 100) * (1 + 0.06 * b.level(BoatUpgrade.treuil)) * cap)
+      gold: (b.type.price * 0.02 * e.hours * ascensionGoldMult * (1 + _crewV(b, 'marin_epaves') / 100) * (1 + 0.25 * b.level(BoatUpgrade.treuil)) * cap)
           .round(),
-      scales: ((30 + 10 * tier) * e.hours * ascensionGoldMult * (1 + 0.08 * b.level(BoatUpgrade.filet)) * (1 + 0.06 * b.level(BoatUpgrade.vivier)) * cap)
+      scales: ((30 + 10 * tier) * e.hours * ascensionGoldMult * (1 + 0.08 * b.level(BoatUpgrade.filet)) * (1 + 0.25 * b.level(BoatUpgrade.vivier)) * cap)
           .round(),
       pearls: ((e == Excursion.courte ? 3 : (e == Excursion.longue ? 12 : 30)) *
               tier *
@@ -1445,6 +1486,7 @@ class Player extends ChangeNotifier {
     packsBought.clear();
     packMins.clear();
     packPity = 0;
+    ascensionBossBonus = 0;
     bonusCardPicks = 0;
     bossesBeaten.clear();
     cardLevels.clear();
@@ -1494,6 +1536,7 @@ class Player extends ChangeNotifier {
         'packsBy': {for (final e in packsBought.entries) e.key.name: e.value},
         'packMins': packMins,
         'pity': packPity,
+        'ascBoss': ascensionBossBonus,
         'bonusPicks': bonusCardPicks,
         'bosses': bossesBeaten.toList(),
         'cardLv': cardLevels,
@@ -1585,6 +1628,7 @@ class Player extends ChangeNotifier {
       ..addAll((j['packMins'] as List<dynamic>? ?? []).cast<int>());
     bonusCardPicks = j['bonusPicks'] as int? ?? 0;
     packPity = j['pity'] as int? ?? 0;
+    ascensionBossBonus = (j['ascBoss'] as num?)?.toDouble() ?? 0;
     cardLevels
       ..clear()
       ..addAll((j['cardLv'] as Map<String, dynamic>? ?? {}).map((k, v) => MapEntry(k, v as int)));

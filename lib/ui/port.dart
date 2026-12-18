@@ -611,6 +611,9 @@ class _UpgradeBox extends StatelessWidget {
                   ),
                 ]),
         ),
+        const SizedBox(height: 8),
+        // Bonus en plongée : chaque niveau, sur toute la flotte, aide aussi le joueur.
+        _diveBonus(maxed),
         const SizedBox(height: 12),
         if (maxed)
           const Center(child: Text('Niveau maximum', style: TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w900, fontSize: 16)))
@@ -635,9 +638,40 @@ class _UpgradeBox extends StatelessWidget {
                 Text(shortNumber(player.boatUpgradeCost(boat, upgrade)), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
                 const SizedBox(width: 4),
                 const GameIcon('coin', size: 20),
+                if (player.boatUpgradePearls(boat, upgrade) > 0) ...[
+                  const SizedBox(width: 10),
+                  Text('+ ${player.boatUpgradePearls(boat, upgrade)}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+                  const SizedBox(width: 4),
+                  const GameIcon('pearl', size: 20),
+                ],
               ]),
             ),
           ),
+      ]),
+    );
+  }
+
+  Widget _diveBonus(bool maxed) {
+    final total = player.fleetLevel(upgrade);
+    const base = TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 14);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(color: Sea.rowB, borderRadius: BorderRadius.circular(12)),
+      child: Column(children: [
+        const Text('En plongée (toute la flotte)', style: TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w900, fontSize: 13)),
+        const SizedBox(height: 2),
+        Text.rich(
+          TextSpan(style: base, children: [
+            TextSpan(text: BoatUpgrade.diveEffect(upgrade, total)),
+            if (!maxed) ...[
+              const TextSpan(text: ' >> '),
+              TextSpan(
+                  text: BoatUpgrade.diveEffect(upgrade, total + 1),
+                  style: const TextStyle(color: Sea.teal, fontWeight: FontWeight.w900)),
+            ],
+          ]),
+          textAlign: TextAlign.center,
+        ),
       ]),
     );
   }
@@ -647,16 +681,16 @@ class _UpgradeBox extends StatelessWidget {
     switch (upgrade) {
       case BoatUpgrade.filet:
         final now = player.boatFishPerHour(boat);
-        final next = now * (1 + 0.3 * (lv + 1)) / (1 + 0.3 * lv);
+        final next = now * (1 + 0.4 * (lv + 1)) / (1 + 0.4 * lv);
         return ('${now.round()} poissons/h', '${next.round()} poissons/h');
       case BoatUpgrade.cale:
         final now = player.boatHoldHours(boat);
-        final next = now + boat.type.holdHours * 0.25;
+        final next = now + boat.type.holdHours * 0.4;
         return (_hours(now), _hours(next));
       case BoatUpgrade.sonar:
         final extra = boat.type == BoatType.sousMarin ? 0.5 : 0.0;
         String f(double x) => 'Rares ×${x.toStringAsFixed(2).replaceAll('.', ',')}';
-        return (f(1 + 0.35 * lv + extra), f(1 + 0.35 * (lv + 1) + extra));
+        return (f(1 + 0.5 * lv + extra), f(1 + 0.5 * (lv + 1) + extra));
       case BoatUpgrade.radio:
       case BoatUpgrade.moteur:
       case BoatUpgrade.treuil:

@@ -56,14 +56,32 @@ enum BoatUpgrade {
 
   /// Effet au niveau donné, pour l'écran d'amélioration (avant → après).
   String effectAt(BoatType b, int level) => switch (this) {
-        BoatUpgrade.filet => '+${30 * level} % de poissons/h',
-        BoatUpgrade.cale => '+${25 * level} % de cale',
-        BoatUpgrade.sonar => '+${35 * level} % de rares',
-        BoatUpgrade.radio => '+$level % de tirage',
-        BoatUpgrade.moteur => '-${3 * level} % de durée',
-        BoatUpgrade.treuil => '+${6 * level} % d\'or',
-        BoatUpgrade.vivier => '+${6 * level} % d\'écailles',
+        BoatUpgrade.filet => '+${40 * level} % de poissons/h',
+        BoatUpgrade.cale => '+${40 * level} % de cale',
+        BoatUpgrade.sonar => '+${50 * level} % de rares',
+        BoatUpgrade.radio => '+${2 * level} % de tirage',
+        BoatUpgrade.moteur => '-${6 * level} % de durée',
+        BoatUpgrade.treuil => '+${25 * level} % d\'or',
+        BoatUpgrade.vivier => '+${25 * level} % d\'écailles',
       };
+
+  /// Perles demandées pour passer du niveau [level] au suivant (niveaux 6 à 10).
+  static const pearlSteps = [10, 20, 35, 50, 75];
+  static int pearlsAt(int level) => level >= 5 && level < 10 ? pearlSteps[level - 5] : 0;
+
+  /// Bonus en plongée par niveau, cumulé sur toute la flotte.
+  static String diveEffect(BoatUpgrade u, int total) {
+    String n(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1).replaceAll('.', ',');
+    return switch (u) {
+      BoatUpgrade.filet => '+${n(1.0 * total)} % de garder un poisson raté',
+      BoatUpgrade.cale => '+${n(0.3 * total)} s d\'air',
+      BoatUpgrade.sonar => '+${n(2.0 * total)} % de variantes',
+      BoatUpgrade.radio => '+${n(0.5 * total)} % de tirage en fin de plongée',
+      BoatUpgrade.moteur => '+${n(1.0 * total)} % de vitesse de descente',
+      BoatUpgrade.treuil => '+${n(2.0 * total)} % d\'or des prises',
+      BoatUpgrade.vivier => '+${n(2.0 * total)} % d\'écailles des prises',
+    };
+  }
 
   static double _pow(double a, int n) {
     var r = 1.0;

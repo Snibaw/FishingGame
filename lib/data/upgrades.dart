@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'cards.dart';
+import 'fleet.dart';
 
 /// Améliorations de la canne, achetées en or. Équilibrage centralisé ici.
 enum Upgrade {
@@ -125,9 +126,20 @@ class DiveStats {
 
   /// Les cartes possédées ([cards]) s'ajoutent aux améliorations de la canne.
   factory DiveStats.fromLevels(Map<Upgrade, int> levels,
-      [Set<String> cards = const {}, Map<String, int> cardLevels = const {}, Map<String, int> crew = const {}]) {
+      [Set<String> cards = const {},
+      Map<String, int> cardLevels = const {},
+      Map<String, int> crew = const {},
+      Map<BoatUpgrade, int> fleet = const {}]) {
     int l(Upgrade u) => levels[u] ?? 0;
     final c = CardEffects(cards, cardLevels);
+    // Améliorations des bateaux : leurs niveaux cumulés sur la flotte aident aussi en plongée.
+    int f(BoatUpgrade u) => fleet[u] ?? 0;
+    c.sellMult *= 1 + 0.02 * f(BoatUpgrade.treuil);
+    c.scaleMult *= 1 + 0.02 * f(BoatUpgrade.vivier);
+    c.extraDiveTime += 0.3 * f(BoatUpgrade.cale);
+    c.descentMult *= 1 + 0.01 * f(BoatUpgrade.moteur);
+    c.variantLuck *= 1 + 0.02 * f(BoatUpgrade.sonar);
+    c.netChance += 0.01 * f(BoatUpgrade.filet);
     // Marins embarqués qui aident en plongée.
     double m(String id) => crew.containsKey(id) ? (cardById(id)?.vAt(crew[id]!) ?? 0) : 0;
     c.extraDiveTime += m('marin_nageur');

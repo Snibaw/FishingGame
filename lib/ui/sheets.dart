@@ -1282,8 +1282,29 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
     backgroundColor: _sheetColor,
     isScrollControlled: true,
     builder: (ctx) {
-      final gain = max(player.pearlsForAscension, ((150 * player.ascensionScaleMult) / 10).round() * 10);
-      final now = player.ascensionGoldMult, next = now + 0.5;
+      final gain = max(player.pearlsForAscension, ((500 * player.ascensionScaleMult) / 10).round() * 10);
+      final bosses = player.bossesBeaten.length;
+      final now = player.ascensionGoldMult, next = now + 0.5 + 0.05 * bosses;
+      // Palier atteint et prochain palier : à gauche ce qu'on a, à droite ce qu'on aurait en attendant.
+      final tier = Player.ascensionTierAt(max(player.level, Player.ascensionLevel));
+      final nextTier = player.nextAscensionTier;
+      const later = Color(0xFFE0573A);
+      Widget cmp(String icon, String left, [String? right]) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(children: [
+              GameIcon(icon, size: 26),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text.rich(TextSpan(children: [
+                  TextSpan(text: left),
+                  if (right != null && right != left) ...[
+                    const TextSpan(text: '  >>  ', style: TextStyle(color: Sea.inkSoft)),
+                    TextSpan(text: right, style: const TextStyle(color: later)),
+                  ],
+                ]), style: const TextStyle(color: Sea.ink, fontSize: 15, fontWeight: FontWeight.w800)),
+              ),
+            ]),
+          );
       final nowS = player.ascensionScaleMult, nextS = nowS + 0.25;
       String x(double m) => '×${m.toStringAsFixed(2).replaceAll('.', ',')}';
       // Lignes courtes, une icône chacune.
@@ -1310,9 +1331,29 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
             children: [
               const Text('Ascension', style: Sea.titleStyle),
               Text('Ascensions faites : ${player.ascensions}', style: const TextStyle(color: Sea.inkSoft)),
+              // Niveau actuel  >>  prochain palier (dans une autre couleur).
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: 'Niveau ${player.level}'),
+                    if (nextTier != null) ...[
+                      const TextSpan(text: '  >>  ', style: TextStyle(color: Sea.inkSoft)),
+                      TextSpan(text: '$nextTier', style: const TextStyle(color: later)),
+                    ],
+                  ]),
+                  style: const TextStyle(color: Sea.ink, fontSize: 24, fontWeight: FontWeight.w900),
+                ),
+              ),
+              if (nextTier != null)
+                const Text('À gauche, ce que tu as. À droite, ce que tu aurais au prochain palier.',
+                    textAlign: TextAlign.center, style: TextStyle(color: Sea.inkSoft, fontSize: 13)),
               title('Tu gagnes', const Color(0xFF8E5BB5)),
-              line('pearl', '+$gain perles'),
+              cmp('pearl', '+$gain perles', nextTier == null ? null : '+${player.pearlsAt(nextTier)} perles'),
+              cmp('card', Player.ascensionTierNames[max(0, tier)],
+                  nextTier == null ? null : Player.ascensionTierNames[Player.ascensionTierAt(nextTier)]),
               line('card', 'Une carte améliorée, au choix parmi 3'),
+              line('trophy', 'Boss vaincus : $bosses, soit +${5 * bosses} % de bonus en plus'),
               line('coin', 'Or et XP : ${x(now)} devient ${x(next)}'),
               line('scale', 'Écailles et perles : ${x(nowS)} devient ${x(nextS)}'),
               line('trophy', 'Les boss reviennent'),

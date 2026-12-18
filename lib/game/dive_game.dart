@@ -1320,7 +1320,9 @@ class DiveGame extends FlameGame {
       final len = min(s.length * 0.75, size.x * 0.62);
       // Il arrive d'en dessous, hors de l'écran : l'annonce laisse le temps de se préparer.
       final y = max(s.minDepth * ppm, camY + size.y * 1.35);
-      final f = SwimmingFish(s, size.x * (0.3 + 0.4 * rng.nextDouble()), y, rng.nextBool() ? 1 : -1, s.speed * 0.5, len)
+      // Un boss peut porter une mutation : elle reste cachée pendant le combat et se révèle à la capture.
+      final f = SwimmingFish(s, size.x * (0.3 + 0.4 * rng.nextDouble()), y, rng.nextBool() ? 1 : -1, s.speed * 0.5, len,
+          mutation: Mutation.roll(rng, stats.cards.mutationLuck))
         ..wobble = 0;
       fishes.add(f);
     }
@@ -2138,7 +2140,7 @@ class DiveGame extends FlameGame {
             length: f.len, dir: f.dir, color: f.sparkleColor, alpha: 0.55 + 0.3 * sin(clock * 3 + f.x));
       }
       drawFish(canvas, f.s, Offset(f.x, f.y),
-          length: f.len, dir: f.dir, wobble: f.wobble, variant: f.variant, mutation: f.mutation);
+          length: f.len, dir: f.dir, wobble: f.wobble, variant: f.variant, mutation: f.s.boss ? Mutation.aucune : f.mutation);
       // Petite étoile : variante encore jamais attrapée d'une espèce connue.
       if (stats.cards.sonarLevel >= 2 && _isNewVariant(f)) {
         _drawNewStar(canvas, Offset(f.x + f.len * 0.35, f.y - f.h * 0.6 - 8));
