@@ -13,11 +13,20 @@ class _WeakPoint {
   static const grace = 0.25;
 }
 
+/// Rond numéroté de la rafale : à toucher dans l'ordre (1, 2, 3…) avant qu'il ne disparaisse.
+class _Numbered {
+  _Numbered(this.u, this.v, this.n, this.life);
+  final double u, v;
+  final int n;
+  final double life;
+}
+
 /// Combat des boss « évolués » (espadon 200 m, calmar géant 350 m, Léviathan 500 m).
 /// Le boss tire en continu vers le fond et plonge d'un coup de temps en temps : on descend
 /// vraiment, et il bouge à l'écran. On touche ses points faibles quand leur cercle devient doré
-/// (« Parfait », combo). Calmar et Léviathan ont en plus le Harpon : un bouton doré qui se charge
-/// avec les Parfait. Trois phases ; dans la dernière, il charge et il faut glisser. Trois cœurs.
+/// (« Parfait », combo). Calmar et Léviathan ont en plus la Rafale (à la place de l'ancien harpon) :
+/// une jauge qui se charge avec les Parfait ; pleine, plein de ronds numérotés apparaissent d'un coup
+/// et il faut les toucher dans l'ordre, très vite. Trois phases ; dans la dernière, il charge et il faut glisser.
 class _BossFight {
   _BossFight(this.g, this.fish, this.tier, {required this.tutorial, this.harpoonTutorial = false}) : startY = g.hookY {
     if (tutorial) {
@@ -36,8 +45,14 @@ class _BossFight {
   final bool harpoonTutorial;
   final double startY;
 
-  /// Le harpon n'arrive qu'à partir du calmar (350 m).
+  /// La rafale n'arrive qu'à partir du calmar (350 m).
   bool get hasHarpoon => tier >= 1;
+
+  /// Rafale en cours : les ronds numérotés, le prochain à toucher et le temps écoulé.
+  final List<_Numbered> salvo = [];
+  int salvoNext = 1;
+  double salvoT = 0;
+  bool get inSalvo => salvo.isNotEmpty;
 
   /// Barre de capture, façon Stardew Valley : elle se vide toute seule, les « Parfait » la remplissent.
   /// Pleine : il est pris. Vide : il s'échappe. Plus de cœurs ni d'air pendant le combat.
@@ -49,31 +64,15 @@ class _BossFight {
   int streak = 0;
   double harpoon = 0;
 
-  // --- Mini-jeu du harpon ---
-  /// Visée en cours : le boss file sur tout l'écran, on tire une seule fois.
-  bool aiming = false;
-  double aimT = 0, lastTapT = -9;
-  Offset? aimStart, aimNow;
-  Offset? shotPos, shotVel;
-  bool aimTutorial = false;
-  static const aimTime = 5.0;
   double shake = 0, hitFlash = 0;
-
-  /// Position du boss au moment de sortir le harpon : il part de là, sans saut.
-  Offset? aimFrom;
-
-  /// Après la visée, il revient en douceur à sa place.
-  Offset? backFrom;
-  double backT = 9;
-  double lastMissTap = -9;
-
+  double lastMissTap = -9, lastTapT = -9;
 
   /// Charge de la phase 3 : avertissement en cours (> 0), direction à glisser, prochaine charge.
   double chargeWarn = 0, nextCharge = 2.5;
   int chargeDir = 1;
   double? swipeFrom;
 
-  /// Tuto : 0 aucun, 1 toucher le point, 2 descente et cœurs, 3 harpon chargé.
+  /// Tuto : 0 aucun, 1 toucher le point, 2 descente et cœurs, 3 rafale chargée.
   int tuto = 0;
   double tutoTime = 0;
 
@@ -116,16 +115,6 @@ class _BossFight {
     final s = Offset(sin(t * 31) * 4, cos(t * 27) * 3) * (shake > 0 ? shake * 2.5 : 0);
     // Au combat, il reste au milieu et ne bouge que de haut en bas, au bout de la corde.
     final rest = Offset(w / 2, g.hookY - g.camY + h * 0.25);
-    if (aiming) {
-      // Visée du harpon : il file partout, vite et de façon imprévisible. Il part de sa place, sans saut.
-      final sp = 1.5 + 0.35 * tier;
-      final a = aimT * sp;
-      final path = Offset(w / 2 + (sin(a * 1.3) * 0.26 + sin(a * 3.1 + 2) * 0.1) * w,
-          h * 0.42 + (sin(a * 0.9 + 1) * 0.18 + sin(a * 2.3) * 0.08) * h);
-      final k = (aimT / 0.5).clamp(0.0, 1.0);
-      return Offset.lerp(aimFrom ?? rest, path, k)! + s;
-    }
-    if (backFrom != null && backT < 0.5) return Offset.lerp(backFrom, rest, backT / 0.5)! + s;
     return rest + s;
   }
 
@@ -141,25 +130,12 @@ class _BossFight {
     return center + Offset(m.dx * dir, m.dy);
   }
 
-  /// D'où part le harpon : en bas au centre.
-  Offset get harpoonOrigin => Offset(g.size.x / 2, g.size.y - 150);
-
-  /// Direction du tir, façon lance-pierre : on tire le doigt vers l'arrière, le harpon part à l'opposé.
-  Offset? get aimDir {
-    final a = aimStart, b = aimNow;
-    if (a == null || b == null) return null;
-    final d = a - b;
-    if (d.distance < 25) return null;
-    return d / d.distance;
-  }
-
   // --- Boucle ---
 
   void update(double dt) {
     t += dt;
     if (shake > 0) shake -= dt;
     if (hitFlash > 0) hitFlash -= dt;
-    backT += dt;
     // La caméra suit l'hameçon avec un peu de retard : les plongées se voient.
     final camTarget = g.hookY - g.size.y * 0.35;
     g.camY += (camTarget - g.camY) * min(1.0, dt * 2.2);
@@ -176,8 +152,8 @@ class _BossFight {
       _win();
       return;
     }
-    if (aiming) {
-      _updateAim(dt);
+    if (inSalvo) {
+      _updateSalvo(dt);
       return;
     }
 
@@ -216,11 +192,16 @@ class _BossFight {
       }
     }
 
-    // Harpon chargé pour la première fois : on l'explique.
-    if (hasHarpoon && harpoon >= 1 && harpoonTutorial && !g.harpoonTutoSeen) {
+    // Rafale chargée : la première fois on l'explique, ensuite elle part toute seule.
+    if (hasHarpoon && harpoon >= 1 && chargeWarn <= 0) {
       points.clear();
-      tuto = 3;
-      tutoTime = 0;
+      if (harpoonTutorial && !g.harpoonTutoSeen) {
+        tuto = 3;
+        tutoTime = 0;
+      } else {
+        _startSalvo();
+      }
+      return;
     }
 
     // Phase 3 : il charge. Il faut glisser dans le sens de la flèche.
@@ -255,72 +236,83 @@ class _BossFight {
 
   // --- Entrées ---
 
-  void _startAim() {
-    aimFrom = center;
-    aiming = true;
-    aimT = 0;
-    aimStart = aimNow = null;
-    shotPos = shotVel = null;
+  /// Nombre de ronds d'une rafale : plus le boss est profond et le combat avancé, plus il y en a.
+  int get _salvoCount => 4 + tier + (phase >= 2 ? 1 : 0);
+
+  /// Temps de vie du premier rond, puis de chaque suivant en plus : il faut aller très vite.
+  double get _salvoLife => 1.15 - 0.12 * tier;
+  double get _salvoStep => 0.42 - 0.05 * tier;
+
+  void _startSalvo() {
     points.clear();
     chargeWarn = 0;
+    salvo.clear();
+    salvoNext = 1;
+    salvoT = 0;
+    final w = g.size.x, h = g.size.y;
+    // Les ronds se placent sur et autour du boss, sans jamais se toucher (un doigt = un rond).
+    final area = Rect.fromCenter(center: center, width: min(w - 70, max(_len, w * 0.8)), height: min(h * 0.42, max(_spanH, h * 0.32)));
+    var minDist = 100.0;
+    for (var i = 1; i <= _salvoCount; i++) {
+      for (var tries = 0; tries < 80; tries++) {
+        if (tries == 60) minDist *= 0.85;
+        final p = Offset(area.left + g.rng.nextDouble() * area.width, area.top + g.rng.nextDouble() * area.height);
+        final u = (p.dx - center.dx) / _len, v = (p.dy - center.dy) / _spanH;
+        if (salvo.every((o) => (_salvoPos(o) - p).distance > minDist)) {
+          salvo.add(_Numbered(u, v, i, _salvoLife + _salvoStep * (i - 1)));
+          break;
+        }
+      }
+    }
     Feel.medium();
-    g._showBanner('Vise-le !', 1.0, const Color(0xFFFFD166));
+    g._showBanner('Rafale ! Dans l\'ordre !', 1.0, const Color(0xFFFFD166));
   }
 
-  void _updateAim(double dt) {
-    aimT += dt;
-    final sp = shotPos, sv = shotVel;
-    if (sp != null && sv != null) {
-      final np = sp + sv * dt;
-      shotPos = np;
-      final c = center;
-      final hh = _len * fishHeightRatio(fish.s);
-      // Il faut toucher le cœur du corps, pas le bout d'un tentacule.
-      final dx = (np.dx - c.dx) / (_len * 0.3), dy = (np.dy - c.dy) / (max(hh, 40) * 0.42);
-      if (dx * dx + dy * dy <= 1) {
-        _leaveAim();
-        shotPos = null;
-        _harpoon();
-        return;
+  Offset _salvoPos(_Numbered n) => center + Offset(n.u * _len, n.v * _spanH);
+
+  void _updateSalvo(double dt) {
+    salvoT += dt;
+    // Un rond s'éteint avant d'être touché : la rafale est ratée.
+    if (salvo.any((n) => salvoT > n.life + _WeakPoint.grace)) _salvoFail('Trop lent !');
+  }
+
+  void _salvoFail(String text) {
+    salvo.clear();
+    harpoon = 0;
+    _miss(text);
+  }
+
+  void _salvoTap(Offset p) {
+    _Numbered? best;
+    var bestD = double.infinity;
+    for (final n in salvo) {
+      final d = (_salvoPos(n) - p).distance;
+      if (d < bestD) {
+        bestD = d;
+        best = n;
       }
-      if (np.dx < -40 || np.dx > g.size.x + 40 || np.dy < -40 || np.dy > g.size.y + 40) _aimMiss('Raté !');
+    }
+    if (best == null || bestD > 56) return;
+    if (best.n != salvoNext) {
+      _salvoFail('Pas dans l\'ordre !');
       return;
     }
-    if (aimT > aimTime) _aimMiss('Trop tard !');
-  }
-
-  void _leaveAim() {
-    backFrom = center;
-    backT = 0;
-    aiming = false;
-  }
-
-  void _aimMiss(String text) {
-    _leaveAim();
-    shotPos = null;
-    harpoon = 0;
+    salvo.remove(best);
+    salvoNext++;
+    capture = min(1.0, capture + 0.02);
     Feel.light();
-    g._showBanner(text, 1.0, const Color(0xFFFF8A80));
+    Feel.play(Sfx.ferre, volume: 0.4);
+    g._floaters.add(_Floater('${best.n}', p.dx, p.dy + g.camY - 30, const Color(0xFFFFD166), big: true));
+    if (salvo.isEmpty) _harpoon();
   }
 
-  void up() {
-    if (!aiming || shotPos != null) return;
-    final d = aimDir;
-    if (d != null) {
-      shotPos = harpoonOrigin;
-      shotVel = d * 1150;
-      Feel.medium();
-      Feel.play(Sfx.ferre, volume: 0.5);
-    }
-    aimStart = aimNow = null;
-  }
+  void up() {}
 
   void down(Offset p) {
     swipeFrom = p.dx;
-    final doubleTap = t - lastTapT < 0.3;
     lastTapT = t;
-    if (aiming) {
-      if (shotPos == null) aimStart = aimNow = p;
+    if (inSalvo) {
+      _salvoTap(p);
       return;
     }
 
@@ -344,18 +336,11 @@ class _BossFight {
       return;
     }
     if (tuto == 3) {
-      // Il faut un double tap.
-      if (doubleTap && tutoTime > 0.4) {
+      if (tutoTime > 0.6) {
         tuto = 0;
         g.harpoonTutoSeen = true;
-        aimTutorial = true;
-        _startAim();
+        _startSalvo();
       }
-      return;
-    }
-
-    if (hasHarpoon && harpoon >= 1 && doubleTap) {
-      _startAim();
       return;
     }
 
@@ -397,10 +382,7 @@ class _BossFight {
   }
 
   void move(Offset p) {
-    if (aiming) {
-      if (aimStart != null) aimNow = p;
-      return;
-    }
+    if (inSalvo) return;
     final from = swipeFrom;
     if (chargeWarn > 0 && from != null && (p.dx - from) * chargeDir > 60) {
       chargeWarn = 0;
@@ -418,7 +400,7 @@ class _BossFight {
     _shift -= 6;
     Feel.heavy();
     Feel.play(Sfx.ferre);
-    g._showBanner('Coup de harpon !', 1.2, const Color(0xFFFFD166));
+    g._showBanner('Rafale parfaite !', 1.2, const Color(0xFFFFD166));
   }
 
   void _late(Offset at) {
@@ -517,7 +499,7 @@ class _BossFight {
 
     _drawHud(canvas, w, h);
     if (hasHarpoon) _drawHarpoon(canvas, w, h);
-    if (aiming) _drawAim(canvas, w, h);
+    if (inSalvo) _drawSalvo(canvas);
     if (chargeWarn > 0) _drawCharge(canvas, w, h);
     if (tuto > 0) _drawTuto(canvas, w, h);
   }
@@ -543,12 +525,12 @@ class _BossFight {
     }
   }
 
-  /// Jauge verticale du harpon, sur le bord gauche : elle se remplit avec les « Parfait ».
+  /// Jauge verticale de la rafale, sur le bord gauche : elle se remplit avec les « Parfait ».
   void _drawHarpoon(Canvas canvas, double w, double h) {
     final bar = Rect.fromLTWH(14, h * 0.3, 12, h * 0.4);
     final ready = harpoon >= 1;
     final pulse = (sin(t * 8) + 1) / 2;
-    if (ready && !aiming) {
+    if (ready) {
       canvas.drawRRect(RRect.fromRectAndRadius(bar.inflate(6 + 3 * pulse), const Radius.circular(12)), Paint()
         ..color = const Color(0xFFFFD166).withValues(alpha: 0.35 + 0.3 * pulse)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
@@ -558,53 +540,32 @@ class _BossFight {
     final fill = bar.height * harpoon.clamp(0.0, 1.0);
     canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.bottom - fill, bar.width, fill), const Radius.circular(6)),
         Paint()..color = ready ? Color.lerp(const Color(0xFFFFD166), const Color(0xFFFFFFFF), pulse * 0.4)! : const Color(0xFFFFB74D));
-    // Le harpon, debout au-dessus de la jauge.
-    canvas.save();
-    canvas.translate(bar.center.dx, bar.top - 56);
-    canvas.rotate(-pi / 2);
-    drawHarpoonShape(canvas, 0.4);
-    canvas.restore();
-    if (ready && !aiming && tuto == 0) {
-      g._text(canvas, 'Double tap !', Offset(bar.right + 10, bar.center.dy - 10), size: 15, outline: true,
-          color: Color.fromRGBO(255, 209, 102, 0.7 + 0.3 * pulse));
-    }
+    // Un rond numéroté au-dessus de la jauge : c'est la rafale.
+    final icon = Offset(bar.center.dx, bar.top - 22);
+    canvas.drawCircle(icon, 13, Paint()..color = const Color(0xFFFF7A59));
+    canvas.drawCircle(icon, 13, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = const Color(0xFFFFD166));
+    g._text(canvas, '1', icon - const Offset(0, 9), size: 14, bold: true, outline: true, center: true);
   }
 
-  /// Visée du harpon : trajectoire en pointillés depuis le bas de l'écran, puis le tir.
-  void _drawAim(Canvas canvas, double w, double h) {
-    final o = harpoonOrigin;
-    // Temps restant.
-    final left = (1 - aimT / aimTime).clamp(0.0, 1.0);
-    canvas.drawArc(Rect.fromCircle(center: o, radius: 30), -pi / 2, 2 * pi * left, false,
-        Paint()..style = PaintingStyle.stroke..strokeWidth = 4..strokeCap = StrokeCap.round..color = const Color(0xFFFFD166));
-    final sp = shotPos;
-    final d = sp == null ? aimDir : shotVel! / shotVel!.distance;
-    final ang = d == null ? -pi / 2 : atan2(d.dy, d.dx);
-    // Le harpon (au départ ou en vol).
-    final at = sp ?? o;
-    if (sp != null) {
-      // La corde suit le harpon.
-      canvas.drawLine(o, sp, Paint()..color = const Color(0xFFE8D9B5)..strokeWidth = 2.5);
-    }
-    canvas.save();
-    canvas.translate(at.dx, at.dy);
-    canvas.rotate(ang);
-    drawHarpoonShape(canvas, 1.0);
-    canvas.restore();
-    if (sp == null && d != null) {
-      // Trajectoire en pointillés, comme au billard.
-      final dot = Paint()..color = const Color(0xCCFFFFFF);
-      for (var k = 1; k < 30; k++) {
-        final q = o + d * (k * 26.0);
-        if (q.dx < 0 || q.dx > w || q.dy < 0 || q.dy > h) break;
-        canvas.drawCircle(q, 3.2, dot);
+  /// Les ronds de la rafale : chacun rétrécit tout de suite, son numéro au centre. Le prochain brille.
+  void _drawSalvo(Canvas canvas) {
+    for (final n in salvo.reversed) {
+      final at = _salvoPos(n);
+      final k = (salvoT / n.life).clamp(0.0, 1.0);
+      final next = n.n == salvoNext;
+      final appear = Curves.easeOutBack.transform((salvoT / 0.15).clamp(0.0, 1.0));
+      final r = (16 + 22 * (1 - k)) * max(0.01, appear);
+      if (next) {
+        canvas.drawCircle(at, r + 10, Paint()
+          ..color = const Color(0x88FFD166)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
       }
-    }
-    final hint = aimTutorial
-        ? 'Appuie et tire le doigt vers l\'arrière pour viser.\nLâche pour tirer. Un seul essai !'
-        : (aimStart == null && sp == null ? 'Appuie, tire en arrière, lâche !' : '');
-    if (hint.isNotEmpty) {
-      g._text(canvas, hint, Offset(w / 2, h * 0.2), size: 15, outline: true, center: true, maxWidth: w - 40);
+      canvas.drawCircle(at, r, Paint()..color = next ? const Color(0xFFFF7A59) : const Color(0xFFB2533F));
+      canvas.drawCircle(at, r, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = next ? const Color(0xFFFFD166) : const Color(0xCCFFFFFF));
+      g._text(canvas, '${n.n}', at - const Offset(0, 12), size: 20, bold: true, outline: true, center: true);
     }
   }
 
@@ -630,7 +591,7 @@ class _BossFight {
     final (title, text) = switch (tuto) {
       1 => ('Ses points faibles', 'Le cercle se resserre puis devient doré :\ntouche le point à ce moment-là. Parfait !\nTrop tôt, ça ne compte pas.'),
       2 => ('La barre de capture', 'La barre de capture se vide toute seule.\nChaque Parfait la remplit : pleine, il est pris.\nVide, il s\'échappe. Trop tôt ne compte pas !'),
-      _ => ('Le harpon est chargé !', 'Tes Parfait ont rempli la jauge à gauche.\nDouble tap pour sortir le harpon,\npuis vise le boss : un seul essai !'),
+      _ => ('La rafale est chargée !', 'Plein de ronds numérotés vont apparaître.\nTouche-les dans l\'ordre : 1, 2, 3…\nVite, ils rétrécissent et disparaissent !'),
     };
     final box = Rect.fromLTWH(20, h * 0.25, w - 40, 128);
     final rr = RRect.fromRectAndRadius(box, const Radius.circular(16));
@@ -638,9 +599,9 @@ class _BossFight {
     canvas.drawRRect(rr.deflate(1.5), Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFFFF7A59));
     g._text(canvas, title, Offset(box.center.dx, box.top + 12), size: 17, bold: true, center: true, color: const Color(0xFFE0573A), shadow: false);
     g._text(canvas, text, Offset(box.center.dx, box.top + 38), size: 13, center: true, color: const Color(0xFF123C4C), shadow: false);
-    if (tuto == 1 || tuto == 3) {
+    if (tuto == 1) {
       // Le doigt qui montre où toucher.
-      final at = tuto == 1 ? pointPos(points.first) : Offset(w / 2, h * 0.6);
+      final at = pointPos(points.first);
       final tp = TextPainter(
         text: TextSpan(
           text: String.fromCharCode(Icons.touch_app_rounded.codePoint),
@@ -655,57 +616,4 @@ class _BossFight {
           color: Color.fromRGBO(255, 209, 102, 0.5 + 0.5 * blink));
     }
   }
-}
-
-/// Un vrai harpon : long manche de bois cerclé de laiton, pointe d'acier à deux barbillons, anneau de corde.
-/// Dessiné le long de +x, la pointe vers la droite.
-void drawHarpoonShape(Canvas canvas, double k) {
-  canvas.save();
-  canvas.scale(k);
-  final ink = Paint()
-    ..color = const Color(0xFF0B2B36)
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 4
-    ..strokeJoin = StrokeJoin.round;
-  // Manche.
-  final shaft = RRect.fromRectAndRadius(const Rect.fromLTRB(-120, -8, 26, 8), const Radius.circular(6));
-  canvas.drawRRect(shaft, Paint()..color = const Color(0xFF8D5A35));
-  canvas.drawRect(const Rect.fromLTRB(-118, -8, 24, -3), Paint()..color = const Color(0xFFB07A4C));
-  canvas.drawRRect(shaft, ink);
-  // Anneau de corde à l'arrière.
-  canvas.drawCircle(const Offset(-128, 0), 9, Paint()..color = const Color(0xFFE8D9B5)..style = PaintingStyle.stroke..strokeWidth = 5);
-  canvas.drawCircle(const Offset(-128, 0), 9, Paint()..color = const Color(0xFF0B2B36)..style = PaintingStyle.stroke..strokeWidth = 1.5);
-  // Bagues de laiton.
-  for (final x in [-96.0, -20.0, 18.0]) {
-    final r = Rect.fromLTRB(x - 5, -11, x + 5, 11);
-    canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(3)), Paint()..color = const Color(0xFFFFC94D));
-    canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(3)), ink..strokeWidth = 3);
-  }
-  // Pointe d'acier à barbillons.
-  final head = Path()
-    ..moveTo(104, 0)
-    ..lineTo(60, -20)
-    ..lineTo(66, -8)
-    ..lineTo(40, -8)
-    ..lineTo(18, -30)
-    ..lineTo(28, -8)
-    ..lineTo(22, 0)
-    ..lineTo(28, 8)
-    ..lineTo(18, 30)
-    ..lineTo(40, 8)
-    ..lineTo(66, 8)
-    ..lineTo(60, 20)
-    ..close();
-  canvas.drawPath(head, Paint()..color = const Color(0xFFCFD8DC));
-  canvas.drawPath(
-      Path()
-        ..moveTo(104, 0)
-        ..lineTo(60, -20)
-        ..lineTo(66, -8)
-        ..lineTo(40, -8)
-        ..lineTo(40, 0)
-        ..close(),
-      Paint()..color = const Color(0xFFFFFFFF));
-  canvas.drawPath(head, ink..strokeWidth = 4);
-  canvas.restore();
 }

@@ -1549,7 +1549,7 @@ class Player extends ChangeNotifier {
         'ascPick': ascensionPickPending,
         'tensionTuto': tensionTutoSeen,
         'bossTuto': bossTutoSeen,
-        'harpoonTuto': harpoonTutoSeen,
+        'salvoTuto': harpoonTutoSeen,
         'brakeTuto': brakeTutoSeen,
         'hullHint': hullHintSeen,
         'starTuto': starTutoSeen,
@@ -1647,7 +1647,8 @@ class Player extends ChangeNotifier {
     ascensionPickPending = j['ascPick'] as bool? ?? false;
     tensionTutoSeen = j['tensionTuto'] as bool? ?? false;
     bossTutoSeen = j['bossTuto'] as bool? ?? false;
-    harpoonTutoSeen = j['harpoonTuto'] as bool? ?? false;
+    // La rafale (ronds numérotés) remplace le harpon : son explication est nouvelle pour tout le monde.
+    harpoonTutoSeen = j['salvoTuto'] as bool? ?? false;
     brakeTutoSeen = j['brakeTuto'] as bool? ?? false;
     hullHintSeen = j['hullHint'] as bool? ?? false;
     starTutoSeen = j['starTuto'] as bool? ?? false;
