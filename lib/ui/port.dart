@@ -249,11 +249,21 @@ Future<void> _boatSheet(BuildContext context, Player player, Boat boat, String t
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(14),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text('$title : ${boat.type.label.toLowerCase()}', style: Sea.titleStyle),
-            ),
+            Row(children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text('$title : ${boat.type.label.toLowerCase()}', style: Sea.titleStyle),
+                ),
+              ),
+              // Croix pour fermer.
+              IconButton.filled(
+                style: IconButton.styleFrom(backgroundColor: Sea.coral),
+                onPressed: () => Navigator.of(ctx).pop(),
+                icon: const Icon(Icons.close_rounded, color: Colors.white),
+              ),
+            ]),
             const SizedBox(height: 12),
             ...body(ctx),
           ]),

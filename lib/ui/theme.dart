@@ -398,19 +398,44 @@ class _GainFlightState extends State<_GainFlight> with SingleTickerProviderState
             final first = _bits.firstWhere((b) => b.$1 == e.key).$2 + 0.75;
             final a = ((t - first) / 0.2).clamp(0.0, 1.0) * (1 - ((t - 1.6) / 0.3).clamp(0.0, 1.0));
             if (a <= 0) continue;
+            // Pastille de la couleur de la monnaie, avec son icône : bien lisible par-dessus tout.
+            final (fill, edge) = switch (e.key) {
+              'coin' => (const Color(0xFFFFC93C), const Color(0xFFC98A00)),
+              'scale' => (const Color(0xFF2EC9C0), const Color(0xFF0E8C84)),
+              'pearl' => (const Color(0xFFB98CF0), const Color(0xFF7A4DB8)),
+              _ => (const Color(0xFF5BC0F8), const Color(0xFF1F7FC0)),
+            };
             children.add(Positioned(
-              left: to.dx - 10,
-              top: to.dy + 16 + 6 * (1 - a),
+              left: to.dx - 12,
+              top: to.dy + 20 + 8 * (1 - a),
               child: Opacity(
                 opacity: a,
-                child: Text(
-                  e.key == 'xp' ? '+${shortNumber(e.value)} XP' : '+${shortNumber(e.value)}',
-                  style: const TextStyle(
-                    color: Color(0xFFFFD166),
-                    decoration: TextDecoration.none,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900,
-                    shadows: [Shadow(color: Color(0xFF0B2B36), blurRadius: 3), Shadow(color: Color(0xFF0B2B36), offset: Offset(0, 2))],
+                child: Transform.scale(
+                  scale: 0.8 + 0.2 * Curves.easeOutBack.transform(a),
+                  alignment: Alignment.topLeft,
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(3, 2, 8, 2),
+                    decoration: BoxDecoration(
+                      color: fill,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.white, width: 2),
+                      boxShadow: [BoxShadow(color: edge, offset: const Offset(0, 3)), const BoxShadow(color: Color(0x44000000), blurRadius: 6, offset: Offset(0, 3))],
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      GameIcon(e.key, size: 17),
+                      const SizedBox(width: 3),
+                      Text(
+                        e.key == 'xp' ? '+${shortNumber(e.value)} XP' : '+${shortNumber(e.value)}',
+                        style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                          color: Colors.white,
+                          decoration: TextDecoration.none,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                          height: 1.1,
+                          shadows: [Shadow(color: edge, offset: const Offset(0, 1.5)), Shadow(color: edge, blurRadius: 2)],
+                        ),
+                      ),
+                    ]),
                   ),
                 ),
               ),
@@ -436,9 +461,18 @@ class _WalletOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Exactement à la place des compteurs de l'accueil (sinon on voit un petit saut à l'ouverture).
+    var left = 16.0, top = MediaQuery.paddingOf(context).top + 12;
+    final rb = Wallet.targets['coin']?.currentContext?.findRenderObject() as RenderBox?;
+    final ob = Overlay.maybeOf(context)?.context.findRenderObject() as RenderBox?;
+    if (rb != null && rb.attached && rb.hasSize && ob != null) {
+      final o = ob.globalToLocal(rb.localToGlobal(Offset.zero));
+      left = o.dx;
+      top = o.dy;
+    }
     return Positioned(
-      left: 16,
-      top: MediaQuery.paddingOf(context).top + 12,
+      left: left,
+      top: top,
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: 1),
         duration: const Duration(milliseconds: 200),

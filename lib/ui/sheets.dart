@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import '../game/feel.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1901,10 +1903,25 @@ class _Leaderboard extends StatefulWidget {
 
 class _LeaderboardState extends State<_Leaderboard> {
   int _cat = 0;
-  bool _world = false;
+  bool _world = true;
+
+  // Connexion Google qui arrive pendant qu'on regarde : on recharge.
+  void _onGames() => mounted ? setState(() {}) : null;
+
+  @override
+  void initState() {
+    super.initState();
+    PlayGames.instance.addListener(_onGames);
+  }
+
+  @override
+  void dispose() {
+    PlayGames.instance.removeListener(_onGames);
+    super.dispose();
+  }
 
   /// Scores Google Play Jeux, par classement et portée (monde / amis).
-  final Map<String, List<({int rank, String name, int raw, bool me})>> _online = {};
+  final Map<String, List<({int rank, String name, int raw, bool me, String? icon})>> _online = {};
   final Map<String, int> _myRank = {};
   final Set<String> _loading = {};
 
@@ -1923,7 +1940,13 @@ class _LeaderboardState extends State<_Leaderboard> {
     setState(() {
       _online[key] = [
         for (final e in top)
-          (rank: e.rank, name: e.scoreHolder.displayName, raw: e.rawScore, me: e.scoreHolder.playerID == g.playerId),
+          (
+            rank: e.rank,
+            name: e.scoreHolder.displayName,
+            raw: e.rawScore,
+            me: e.scoreHolder.playerID == g.playerId,
+            icon: e.scoreHolder.iconImage,
+          ),
       ];
       if (mine != null && mine.rank > 0) _myRank[key] = mine.rank;
     });
@@ -1950,9 +1973,12 @@ class _LeaderboardState extends State<_Leaderboard> {
     _fetch(b.icon, _world);
     final online = _online[key];
     // Avec Google Play Jeux : les vrais joueurs. Sinon (ou en attendant) : toi seul.
+    final g = PlayGames.instance;
+    // Ton pseudo et ta photo Google Play quand tu es connecté.
+    final meEntry = (name: g.playerName ?? 'Toi', score: b.text, me: true, icon: g.playerIcon);
     final entries = online == null || online.isEmpty
-        ? [(name: 'Toi', score: b.text, me: true)]
-        : [for (final e in online) (name: e.me ? 'Toi' : e.name, score: _fmt(b.icon, e.raw), me: e.me)];
+        ? [meEntry]
+        : [for (final e in online) (name: e.name, score: _fmt(b.icon, e.raw), me: e.me, icon: e.icon ?? (e.me ? g.playerIcon : null))];
     final myRank = online == null || online.isEmpty ? 1 : (_myRank[key] ?? (online.where((e) => e.me).firstOrNull?.rank ?? 0));
     return Scaffold(
       backgroundColor: const Color(0xFF0E5C8C),
@@ -2034,7 +2060,7 @@ class _LeaderboardState extends State<_Leaderboard> {
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(color: const Color(0x33000000), borderRadius: BorderRadius.circular(22)),
                 child: Row(children: [
-                  for (final w in [false, true])
+                  for (final w in [true, false])
                     Expanded(
                       child: GestureDetector(
                         onTap: () => setState(() => _world = w),
@@ -2095,7 +2121,7 @@ class _LeaderboardState extends State<_Leaderboard> {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
-                  child: _RankRow(rank: myRank, entry: (name: 'Toi', score: b.text, me: true), unit: b.unit, sticky: true),
+                  child: _RankRow(rank: myRank, entry: meEntry, unit: b.unit, sticky: true),
                 ),
               ),
             ],
@@ -2108,13 +2134,42 @@ class _LeaderboardState extends State<_Leaderboard> {
 
 /// Avatar rond du joueur (initiale sur fond corail).
 class _Avatar extends StatelessWidget {
-  const _Avatar({required this.name, this.size = 40, this.me = false});
+  const _Avatar({required this.name, this.size = 40, this.me = false, this.icon});
   final String name;
   final double size;
   final bool me;
 
+  /// Photo Google Play (PNG en base64), décodée une seule fois.
+  final String? icon;
+  static final Map<int, Uint8List> _decoded = {};
+
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final raw = icon;
+    if (raw != null && raw.isNotEmpty) {
+      final bytes = _decoded[raw.hashCode] ??= () {
+        try {
+          return base64Decode(raw.contains(',') ? raw.substring(raw.indexOf(',') + 1) : raw);
+        } catch (_) {
+          return Uint8List(0);
+        }
+      }();
+      if (bytes.isNotEmpty) {
+        return Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: me ? Sea.coral : Colors.white, width: 2.5),
+            image: DecorationImage(image: MemoryImage(bytes), fit: BoxFit.cover),
+          ),
+        );
+      }
+    }
+    return _letter();
+  }
+
+  Widget _letter() => Container(
         width: size,
         height: size,
         decoration: BoxDecoration(
@@ -2127,7 +2182,7 @@ class _Avatar extends StatelessWidget {
           border: Border.all(color: Colors.white, width: 2.5),
         ),
         alignment: Alignment.center,
-        child: Text(name.characters.first.toUpperCase(),
+        child: Text(name.isEmpty ? '?' : name.characters.first.toUpperCase(),
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: size * 0.45)),
       );
 }
@@ -2136,7 +2191,7 @@ class _Podium extends StatelessWidget {
   const _Podium({required this.rank, required this.height, required this.entry, required this.unit});
   final int rank;
   final double height;
-  final ({String name, String score, bool me})? entry;
+  final ({String name, String score, bool me, String? icon})? entry;
   final String unit;
 
   @override
@@ -2150,7 +2205,7 @@ class _Podium extends StatelessWidget {
         children: [
           if (rank == 1) const Icon(Icons.workspace_premium_rounded, color: Sea.gold, size: 30),
           if (e != null) ...[
-            _Avatar(name: e.name, size: rank == 1 ? 58 : 46, me: e.me),
+            _Avatar(name: e.name, size: rank == 1 ? 58 : 46, me: e.me, icon: e.icon),
             const SizedBox(height: 4),
             Text(e.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
             Text('${e.score} $unit',
@@ -2184,7 +2239,7 @@ class _Podium extends StatelessWidget {
 class _RankRow extends StatelessWidget {
   const _RankRow({required this.rank, required this.entry, required this.unit, this.sticky = false});
   final int rank;
-  final ({String name, String score, bool me})? entry;
+  final ({String name, String score, bool me, String? icon})? entry;
   final String unit;
   final bool sticky;
 
@@ -2208,7 +2263,7 @@ class _RankRow extends StatelessWidget {
               style: TextStyle(color: rank <= 3 && e != null ? Sea.rareShadow : Sea.inkSoft, fontWeight: FontWeight.w900, fontSize: 18)),
         ),
         const SizedBox(width: 8),
-        if (e != null) _Avatar(name: e.name, size: 36, me: me) else const SizedBox(width: 36),
+        if (e != null) _Avatar(name: e.name, size: 36, me: me, icon: e.icon) else const SizedBox(width: 36),
         const SizedBox(width: 10),
         Expanded(
           child: Text(e?.name ?? '—',

@@ -5,6 +5,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:games_services/games_services.dart' as gs;
 
+import '../data/achievements.dart';
 import 'player.dart';
 
 /// Une sauvegarde trouvée dans le cloud Google, plus avancée que celle du téléphone.
@@ -31,13 +32,17 @@ class PlayGames extends ChangeNotifier {
     'ascension': 'CgkI1ZXruJ0LEAIQBw',
   };
 
+  /// Succès Google Play : id du jeu (achievements.dart) vers id Play Console (CgkI...).
+  /// À remplir une fois les succès importés dans Play Console.
+  static const achievementIds = <String, String>{};
+
   static const _saveName = 'fishing_evolved_save';
 
   bool get available => !kIsWeb && Platform.isAndroid;
 
   Player? _player;
   Player? get player => _player;
-  String? playerId, playerName;
+  String? playerId, playerName, playerIcon;
   bool get signedIn => playerId != null;
   bool busy = false;
 
@@ -58,11 +63,12 @@ class PlayGames extends ChangeNotifier {
       final was = playerId;
       playerId = p?.playerID;
       playerName = p?.displayName;
+      playerIcon = p?.iconImage;
       notifyListeners();
       if (was == null && playerId != null) _afterSignIn(onConflict);
     }, onError: (_) {});
     try {
-      await gs.GameAuth.signIn(ignoreImages: true);
+      await gs.GameAuth.signIn();
     } catch (e) {
       lastError = '$e';
       notifyListeners();
@@ -73,7 +79,7 @@ class PlayGames extends ChangeNotifier {
   Future<void> signIn() async {
     if (!available) return;
     try {
-      await gs.GameAuth.signIn(ignoreImages: true);
+      await gs.GameAuth.signIn();
     } catch (e) {
       lastError = '$e';
       notifyListeners();
@@ -182,6 +188,23 @@ class PlayGames extends ChangeNotifier {
         _sent[e.key] = e.value;
       } catch (_) {}
     }
+    await syncAchievements();
+  }
+
+  final Set<String> _unlocked = {};
+
+  /// Débloque dans Google Play les succès atteints dans le jeu.
+  Future<void> syncAchievements() async {
+    final p = _player;
+    if (p == null || !signedIn || achievementIds.isEmpty) return;
+    for (final a in achievements) {
+      final id = achievementIds[a.id];
+      if (id == null || _unlocked.contains(a.id) || !p.achDone(a)) continue;
+      try {
+        await gs.Achievements.unlock(achievement: gs.Achievement(androidID: id));
+        _unlocked.add(a.id);
+      } catch (_) {}
+    }
   }
 
   /// Les meilleurs scores d'un classement (monde ou amis). Null si indisponible.
@@ -193,7 +216,6 @@ class PlayGames extends ChangeNotifier {
         scope: friends ? gs.PlayerScope.friendsOnly : gs.PlayerScope.global,
         timeScope: gs.TimeScope.allTime,
         maxResults: 25,
-        ignoreImages: true,
       );
     } catch (_) {
       return null;
