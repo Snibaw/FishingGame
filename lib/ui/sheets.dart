@@ -1992,18 +1992,14 @@ class _LeaderboardState extends State<_Leaderboard> {
                         PlayGames.instance.showAchievements();
                       },
                       child: Container(
-                        padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                         decoration: BoxDecoration(
                           color: Sea.cream,
                           borderRadius: BorderRadius.circular(22),
                           border: Border.all(color: Sea.rare, width: 2.5),
                           boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 6, offset: Offset(0, 2))],
                         ),
-                        child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                          GameIcon('star', size: 26),
-                          SizedBox(width: 4),
-                          Text('Succès Google', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 14)),
-                        ]),
+                        child: const Text('Succès', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
                       ),
                     ),
                 ]),
@@ -2077,7 +2073,7 @@ class _LeaderboardState extends State<_Leaderboard> {
                 ]),
               ),
               // Sans réseau ou sans compte Google : tes records seulement, et on le dit.
-              if ((online == null || online.isEmpty) && !PlayGames.instance.boardLoading(key))
+              if (!PlayGames.instance.online || ((online == null || online.isEmpty) && !PlayGames.instance.boardLoading(key)))
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Container(
@@ -2086,7 +2082,10 @@ class _LeaderboardState extends State<_Leaderboard> {
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       const Icon(Icons.cloud_off_rounded, color: Colors.white, size: 18),
                       const SizedBox(width: 6),
-                      Text(PlayGames.instance.signedIn ? 'Hors ligne : tes records seulement' : 'Non connecté : tes records seulement',
+                      Text(
+                          !PlayGames.instance.online
+                              ? (online == null || online.isEmpty ? 'Hors ligne : tes records seulement' : 'Hors ligne : dernier classement connu')
+                              : (PlayGames.instance.signedIn ? 'Classement indisponible : tes records seulement' : 'Non connecté : tes records seulement'),
                           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
                     ]),
                   ),

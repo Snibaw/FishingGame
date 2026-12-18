@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show Platform;
+import 'dart:io' show Platform, Socket;
 
 import 'package:flutter/foundation.dart';
 import 'package:games_services/games_services.dart' as gs;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/achievements.dart';
 import 'player.dart';
@@ -100,6 +101,8 @@ class PlayGames extends ChangeNotifier {
   Future<void> start(Player player, {required Future<bool> Function(CloudSave cloud) onConflict}) async {
     _player = player;
     if (!available) return;
+    // Derniers classements connus : affichés tout de suite, même hors ligne.
+    await _readBoardCache();
     player.addListener(_onPlayerChanged);
     gs.GameAuth.player.listen((p) {
       final was = playerId;
@@ -272,6 +275,74 @@ class PlayGames extends ChangeNotifier {
   final Map<String, DateTime> _boardAt = {};
   final Set<String> _boardLoading = {};
 
+  /// Vrai réseau (Google renvoie son cache sans prévenir quand on est hors ligne).
+  bool online = true;
+  DateTime? _onlineAt;
+
+  Future<bool> checkOnline() async {
+    final at = _onlineAt;
+    if (at != null && DateTime.now().difference(at).inSeconds < 20) return online;
+    var ok = false;
+    try {
+      final sock = await Socket.connect('www.google.com', 443, timeout: const Duration(seconds: 3));
+      sock.destroy();
+      ok = true;
+    } catch (_) {}
+    _onlineAt = DateTime.now();
+    if (ok != online) {
+      online = ok;
+      notifyListeners();
+    }
+    return ok;
+  }
+
+  static const _cacheKey = 'boards_cache';
+
+  Future<void> _readBoardCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_cacheKey);
+      if (raw == null) return;
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      final icons = (j['icons'] as Map<String, dynamic>? ?? {}).cast<String, String>();
+      (j['rows'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
+        boardRows[k] = [
+          for (final r in (v as List).cast<Map<String, dynamic>>())
+            (rank: r['k'] as int, name: r['n'] as String, raw: r['s'] as int, me: r['m'] as bool, icon: icons[r['n']]),
+        ];
+      });
+      (j['rank'] as Map<String, dynamic>? ?? {}).forEach((k, v) => boardRank[k] = v as int);
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Timer? _cacheTimer;
+
+  /// Écrit les classements sur le téléphone (regroupé, au plus une fois toutes les 3 secondes).
+  void _saveBoardCache() {
+    _cacheTimer?.cancel();
+    _cacheTimer = Timer(const Duration(seconds: 3), () async {
+      final icons = <String, String>{};
+      for (final l in boardRows.values) {
+        for (final r in l) {
+          if (r.icon != null && r.icon!.isNotEmpty && icons.length < 80) icons[r.name] = r.icon!;
+        }
+      }
+      final data = jsonEncode({
+        'rows': {
+          for (final e in boardRows.entries)
+            e.key: [for (final r in e.value) {'k': r.rank, 'n': r.name, 's': r.raw, 'm': r.me}],
+        },
+        'rank': boardRank,
+        'icons': icons,
+      });
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_cacheKey, data);
+      } catch (_) {}
+    });
+  }
+
   static String boardKey(String board, bool world) => '$board/$world';
   bool boardLoading(String key) => _boardLoading.contains(key);
 
@@ -279,10 +350,20 @@ class PlayGames extends ChangeNotifier {
   Future<void> loadBoard(String board, {required bool world}) async {
     final key = boardKey(board, world);
     final at = _boardAt[key];
-    if (!signedIn || _boardLoading.contains(key) || (at != null && DateTime.now().difference(at).inSeconds < 60)) return;
+    if (!signedIn) {
+      // Pas de compte : on sait au moins dire si on est hors ligne.
+      if (available) await checkOnline();
+      return;
+    }
+    if (_boardLoading.contains(key) || (at != null && DateTime.now().difference(at).inSeconds < 60)) return;
     _boardLoading.add(key);
     notifyListeners();
     try {
+      if (!await checkOnline()) {
+        // Hors ligne : on garde le dernier classement connu, on réessaiera plus tard.
+        _boardAt[key] = DateTime.now().subtract(const Duration(seconds: 40));
+        return;
+      }
       List<BoardRow> rows(List<gs.LeaderboardScoreData> l, {List<BoardRow>? old}) => [
             for (final e in l)
               (
@@ -317,6 +398,7 @@ class PlayGames extends ChangeNotifier {
         boardRows[key] = rows(full, old: boardRows[key]);
         notifyListeners();
       }
+      _saveBoardCache();
     } finally {
       _boardLoading.remove(key);
       notifyListeners();
