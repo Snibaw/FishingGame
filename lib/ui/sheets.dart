@@ -2033,7 +2033,8 @@ class _Leaderboard extends StatefulWidget {
 
 class _LeaderboardState extends State<_Leaderboard> {
   int _cat = 0;
-  bool _world = true;
+  /// Classement mondial seulement (plus d'onglet Amis).
+  static const _world = true;
 
   // Connexion Google qui arrive pendant qu'on regarde : on recharge.
   void _onGames() => mounted ? setState(() {}) : null;
@@ -2191,31 +2192,6 @@ class _LeaderboardState extends State<_Leaderboard> {
                 ),
               ),
               const SizedBox(height: 12),
-              // Amis / Monde.
-              Container(
-                width: 230,
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(color: const Color(0x33000000), borderRadius: BorderRadius.circular(22)),
-                child: Row(children: [
-                  for (final w in [true, false])
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => setState(() => _world = w),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          decoration: BoxDecoration(
-                            color: _world == w ? Sea.coral : Colors.transparent,
-                            borderRadius: BorderRadius.circular(18),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(w ? 'Monde' : 'Amis',
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15)),
-                        ),
-                      ),
-                    ),
-                ]),
-              ),
               // Actualisation en cours : une petite roue, pour que le joueur sache que ça arrive.
               if (PlayGames.instance.online && PlayGames.instance.boardLoading(key))
                 Padding(

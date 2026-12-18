@@ -424,12 +424,10 @@ class PlayGames extends ChangeNotifier {
     }
   }
 
-  /// Tous les classements, Monde puis Amis, à la suite (Google Play Jeux ne répond qu'à une demande à la fois).
+  /// Tous les classements mondiaux, à la suite (Google Play Jeux ne répond qu'à une demande à la fois).
   Future<void> loadAllBoards() async {
-    for (final world in [true, false]) {
-      for (final b in boards.keys) {
-        await loadBoard(b, world: world);
-      }
+    for (final b in boards.keys) {
+      await loadBoard(b, world: true);
     }
   }
 
