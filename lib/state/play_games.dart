@@ -33,8 +33,47 @@ class PlayGames extends ChangeNotifier {
   };
 
   /// Succès Google Play : id du jeu (achievements.dart) vers id Play Console (CgkI...).
-  /// À remplir une fois les succès importés dans Play Console.
-  static const achievementIds = <String, String>{};
+  /// Créés par l'API Games Configuration (18/12), même ordre que achievements.dart.
+  static const achievementIds = <String, String>{
+    'prises_0': 'CgkI1ZXruJ0LEAIQCQ',
+    'prises_1': 'CgkI1ZXruJ0LEAIQCg',
+    'prises_2': 'CgkI1ZXruJ0LEAIQCw',
+    'prises_3': 'CgkI1ZXruJ0LEAIQDA',
+    'prof_0': 'CgkI1ZXruJ0LEAIQDQ',
+    'prof_1': 'CgkI1ZXruJ0LEAIQDg',
+    'prof_2': 'CgkI1ZXruJ0LEAIQDw',
+    'prof_3': 'CgkI1ZXruJ0LEAIQEA',
+    'prof_4': 'CgkI1ZXruJ0LEAIQEQ',
+    'esp_0': 'CgkI1ZXruJ0LEAIQEg',
+    'esp_1': 'CgkI1ZXruJ0LEAIQEw',
+    'esp_2': 'CgkI1ZXruJ0LEAIQFA',
+    'var_0': 'CgkI1ZXruJ0LEAIQFQ',
+    'var_1': 'CgkI1ZXruJ0LEAIQFg',
+    'var_2': 'CgkI1ZXruJ0LEAIQFw',
+    'boss_0': 'CgkI1ZXruJ0LEAIQGA',
+    'boss_1': 'CgkI1ZXruJ0LEAIQGQ',
+    'boss_2': 'CgkI1ZXruJ0LEAIQGg',
+    'or_0': 'CgkI1ZXruJ0LEAIQGw',
+    'or_1': 'CgkI1ZXruJ0LEAIQHA',
+    'or_2': 'CgkI1ZXruJ0LEAIQHQ',
+    'or_3': 'CgkI1ZXruJ0LEAIQHg',
+    'combo_0': 'CgkI1ZXruJ0LEAIQHw',
+    'combo_1': 'CgkI1ZXruJ0LEAIQIA',
+    'combo_2': 'CgkI1ZXruJ0LEAIQIQ',
+    'coffres_0': 'CgkI1ZXruJ0LEAIQIg',
+    'coffres_1': 'CgkI1ZXruJ0LEAIQIw',
+    'coffres_2': 'CgkI1ZXruJ0LEAIQJA',
+    'niv_0': 'CgkI1ZXruJ0LEAIQJQ',
+    'niv_1': 'CgkI1ZXruJ0LEAIQJg',
+    'niv_2': 'CgkI1ZXruJ0LEAIQJw',
+    'asc_0': 'CgkI1ZXruJ0LEAIQKA',
+    'asc_1': 'CgkI1ZXruJ0LEAIQKQ',
+    'cartes_0': 'CgkI1ZXruJ0LEAIQKg',
+    'cartes_1': 'CgkI1ZXruJ0LEAIQKw',
+    'cartes_2': 'CgkI1ZXruJ0LEAIQLA',
+    'taille_0': 'CgkI1ZXruJ0LEAIQLQ',
+    'taille_1': 'CgkI1ZXruJ0LEAIQLg',
+  };
 
   static const _saveName = 'fishing_evolved_save';
 
