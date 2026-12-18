@@ -145,6 +145,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (outcome.bossTaught) player.bossTutoSeen = true;
     if (outcome.harpoonTaught) player.harpoonTutoSeen = true;
     if (outcome.brakeTaught) player.brakeTutoSeen = true;
+    if (outcome.starTaught) player.starTutoSeen = true;
     final daily = Player.dailySpecies(DateTime.now());
     final stats = diveStats;
     final before = player.level;
@@ -223,6 +224,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     fx.harpoonTutorial = !player.harpoonTutoSeen;
     // Le frein à deux doigts s'explique quand le plomb rend la descente rapide.
     fx.brakeTutorial = !player.brakeTutoSeen && player.levelOf(Upgrade.plomb) >= 3;
+    fx.starTutorial = !player.starTutoSeen;
     fx.wanted = player.wanted;
     fx.power = player.equippedPower;
     if (fx.power != null) fx.powerLevel = player.cardLevel(fx.power!);

@@ -1920,38 +1920,6 @@ class _LeaderboardState extends State<_Leaderboard> {
     super.dispose();
   }
 
-  /// Scores Google Play Jeux, par classement et portée (monde / amis).
-  final Map<String, List<({int rank, String name, int raw, bool me, String? icon})>> _online = {};
-  final Map<String, int> _myRank = {};
-  final Set<String> _loading = {};
-
-  String _fmt(String board, int raw) => board == 'rank_gold' || board == 'rank_dive' ? _short(raw) : '$raw';
-
-  Future<void> _fetch(String board, bool world) async {
-    final g = PlayGames.instance;
-    final key = '$board/$world';
-    if (!g.signedIn || _online.containsKey(key) || !_loading.add(key)) return;
-    // Nos records partent d'abord, pour qu'on se retrouve bien dans la liste.
-    await g.submitScores();
-    final top = await g.top(board, friends: !world);
-    final mine = await g.mine(board, friends: !world);
-    _loading.remove(key);
-    if (!mounted || top == null) return;
-    setState(() {
-      _online[key] = [
-        for (final e in top)
-          (
-            rank: e.rank,
-            name: e.scoreHolder.displayName,
-            raw: e.rawScore,
-            me: e.scoreHolder.playerID == g.playerId,
-            icon: e.scoreHolder.iconImage,
-          ),
-      ];
-      if (mine != null && mine.rank > 0) _myRank[key] = mine.rank;
-    });
-  }
-
   List<_Board> get _boards {
     final p = widget.player;
     return [
@@ -1966,12 +1934,14 @@ class _LeaderboardState extends State<_Leaderboard> {
     ];
   }
 
+  String _fmt(String board, int raw) => board == 'rank_gold' || board == 'rank_dive' ? _short(raw) : '$raw';
+
   @override
   Widget build(BuildContext context) {
     final b = _boards[_cat];
-    final key = '${b.icon}/$_world';
-    _fetch(b.icon, _world);
-    final online = _online[key];
+    final key = PlayGames.boardKey(b.icon, _world);
+    PlayGames.instance.loadBoard(b.icon, world: _world);
+    final online = PlayGames.instance.boardRows[key];
     // Avec Google Play Jeux : les vrais joueurs. Sinon (ou en attendant) : toi seul.
     final g = PlayGames.instance;
     // Ton pseudo et ta photo Google Play quand tu es connecté.
@@ -1979,7 +1949,7 @@ class _LeaderboardState extends State<_Leaderboard> {
     final entries = online == null || online.isEmpty
         ? [meEntry]
         : [for (final e in online) (name: e.name, score: _fmt(b.icon, e.raw), me: e.me, icon: e.icon ?? (e.me ? g.playerIcon : null))];
-    final myRank = online == null || online.isEmpty ? 1 : (_myRank[key] ?? (online.where((e) => e.me).firstOrNull?.rank ?? 0));
+    final myRank = online == null || online.isEmpty ? 1 : (PlayGames.instance.boardRank[key] ?? (online.where((e) => e.me).firstOrNull?.rank ?? 0));
     return Scaffold(
       backgroundColor: const Color(0xFF0E5C8C),
       body: Container(
@@ -2004,11 +1974,37 @@ class _LeaderboardState extends State<_Leaderboard> {
                   const GameIcon('trophy', size: 34),
                   const SizedBox(width: 8),
                   const Expanded(
-                    child: Text('Classements',
-                        style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900, fontFamily: 'serif', shadows: [
-                          Shadow(color: Color(0x66000000), blurRadius: 8, offset: Offset(0, 2)),
-                        ])),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text('Classements',
+                          style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900, fontFamily: 'serif', shadows: [
+                            Shadow(color: Color(0x66000000), blurRadius: 8, offset: Offset(0, 2)),
+                          ])),
+                    ),
                   ),
+                  // Succès Google : ouvre directement la page Google Play Jeux des succès.
+                  if (PlayGames.instance.available)
+                    GestureDetector(
+                      onTap: () {
+                        Feel.play(Sfx.clic);
+                        PlayGames.instance.showAchievements();
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
+                        decoration: BoxDecoration(
+                          color: Sea.cream,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: Sea.rare, width: 2.5),
+                          boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 6, offset: Offset(0, 2))],
+                        ),
+                        child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                          GameIcon('star', size: 26),
+                          SizedBox(width: 4),
+                          Text('Succès Google', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 14)),
+                        ]),
+                      ),
+                    ),
                 ]),
               ),
               const SizedBox(height: 10),

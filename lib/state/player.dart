@@ -183,6 +183,9 @@ class Player extends ChangeNotifier {
   /// Le frein à deux doigts a déjà été expliqué.
   bool brakeTutoSeen = false;
 
+  /// L'étoile des variantes nouvelles a déjà été expliquée.
+  bool starTutoSeen = false;
+
   /// Doublons et perles pour passer du niveau N au niveau N+1 (index N-1).
   /// Doublons à dépenser pour monter d'un niveau. L'écran compte la carte elle-même :
   /// une carte neuve s'affiche 1/2, il lui faut 1 doublon pour passer niveau 2.
@@ -1201,6 +1204,7 @@ class Player extends ChangeNotifier {
         'bossTuto': bossTutoSeen,
         'harpoonTuto': harpoonTutoSeen,
         'brakeTuto': brakeTutoSeen,
+        'starTuto': starTutoSeen,
         'leviathan': _leviathanDay,
         'fleet': {for (final b in fleet.values) b.type.name: b.toJson()},
         'hist': [for (final h in history) h.toJson()],
@@ -1288,6 +1292,7 @@ class Player extends ChangeNotifier {
     bossTutoSeen = j['bossTuto'] as bool? ?? false;
     harpoonTutoSeen = j['harpoonTuto'] as bool? ?? false;
     brakeTutoSeen = j['brakeTuto'] as bool? ?? false;
+    starTutoSeen = j['starTuto'] as bool? ?? false;
     // « Hameçon total » est devenu un pouvoir : ceux qui l'avaient reçoivent « Gros hameçon ».
     if (cards.remove('hamecon_total')) {
       cards.add('gros_hamecon');

@@ -8,6 +8,9 @@ import 'package:games_services/games_services.dart' as gs;
 import '../data/achievements.dart';
 import 'player.dart';
 
+/// Une ligne de classement.
+typedef BoardRow = ({int rank, String name, int raw, bool me, String? icon});
+
 /// Une sauvegarde trouvée dans le cloud Google, plus avancée que celle du téléphone.
 class CloudSave {
   const CloudSave({required this.raw, required this.level, required this.totalGold, required this.savedAt});
@@ -137,6 +140,7 @@ class PlayGames extends ChangeNotifier {
     }
     await uploadNow();
     await submitScores();
+    prefetchBoards();
   }
 
   Future<CloudSave?> _readCloud() async {
@@ -247,7 +251,7 @@ class PlayGames extends ChangeNotifier {
   }
 
   /// Les meilleurs scores d'un classement (monde ou amis). Null si indisponible.
-  Future<List<gs.LeaderboardScoreData>?> top(String board, {required bool friends}) async {
+  Future<List<gs.LeaderboardScoreData>?> top(String board, {required bool friends, bool images = true}) async {
     if (!signedIn) return null;
     try {
       return await gs.Leaderboards.loadLeaderboardScores(
@@ -255,10 +259,78 @@ class PlayGames extends ChangeNotifier {
         scope: friends ? gs.PlayerScope.friendsOnly : gs.PlayerScope.global,
         timeScope: gs.TimeScope.allTime,
         maxResults: 25,
+        ignoreImages: !images,
       );
     } catch (_) {
       return null;
     }
+  }
+
+  /// Scores gardés en mémoire, par « classement/monde ». L'écran les affiche tout de suite.
+  final Map<String, List<BoardRow>> boardRows = {};
+  final Map<String, int> boardRank = {};
+  final Map<String, DateTime> _boardAt = {};
+  final Set<String> _boardLoading = {};
+
+  static String boardKey(String board, bool world) => '$board/$world';
+
+  /// Charge un classement : d'abord sans photos (rapide), le rang à part, puis les photos.
+  Future<void> loadBoard(String board, {required bool world}) async {
+    final key = boardKey(board, world);
+    final at = _boardAt[key];
+    if (!signedIn || _boardLoading.contains(key) || (at != null && DateTime.now().difference(at).inSeconds < 60)) return;
+    _boardLoading.add(key);
+    try {
+      List<BoardRow> rows(List<gs.LeaderboardScoreData> l, {List<BoardRow>? old}) => [
+            for (final e in l)
+              (
+                rank: e.rank,
+                name: e.scoreHolder.displayName,
+                raw: e.rawScore,
+                me: e.scoreHolder.playerID == playerId,
+                // Les photos déjà chargées restent pendant la mise à jour.
+                icon: e.scoreHolder.iconImage ??
+                    old?.where((o) => o.name == e.scoreHolder.displayName).firstOrNull?.icon,
+              ),
+          ];
+      final rankF = mine(board, friends: !world);
+      final fast = await top(board, friends: !world, images: false);
+      if (fast != null) {
+        boardRows[key] = rows(fast, old: boardRows[key]);
+        _boardAt[key] = DateTime.now();
+        notifyListeners();
+      }
+      final r = await rankF;
+      if (r != null && r.rank > 0) {
+        boardRank[key] = r.rank;
+        notifyListeners();
+      }
+      final full = await top(board, friends: !world);
+      if (full != null) {
+        boardRows[key] = rows(full, old: boardRows[key]);
+        notifyListeners();
+      }
+    } finally {
+      _boardLoading.remove(key);
+    }
+  }
+
+  /// Après la connexion : tous les classements « Monde » sont préchargés en arrière-plan.
+  Future<void> prefetchBoards() async {
+    for (final b in boards.keys) {
+      await loadBoard(b, world: true);
+    }
+  }
+
+  /// Page Google Play Jeux des succès.
+  Future<void> showAchievements() async {
+    if (!signedIn) {
+      await signIn();
+      if (!signedIn) return;
+    }
+    try {
+      await gs.Achievements.showAchievements();
+    } catch (_) {}
   }
 
   /// Le rang du joueur dans un classement.

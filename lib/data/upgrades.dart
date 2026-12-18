@@ -6,7 +6,7 @@ import 'cards.dart';
 enum Upgrade {
   // Ordre de déblocage voulu par Romain : plomb d'abord, puis du moins au plus intéressant.
   // Plomb et poumons, les plus utiles, coûtent le plus cher et grimpent le plus vite.
-  poumons('Poumons', 'Retiens ton souffle plus longtemps pour plonger plus loin', 150, maxLevel: 25, unlockLevel: 10, growth: 1.42),
+  poumons('Poumons', 'Retiens ton souffle plus longtemps pour plonger plus loin', 90, maxLevel: 25, unlockLevel: 6, growth: 1.42),
   plomb('Plomb', 'L\'hameçon descend plus vite', 70, maxLevel: 25, unlockLevel: 2, growth: 1.42),
 
   /// Retirée (Romain : un gros hameçon accroche tout et empêche de descendre). Gardée pour les sauvegardes.

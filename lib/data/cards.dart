@@ -97,7 +97,7 @@ const List<CardDef> allCards = [
   CardDef('hamecon_total', 'Hameçon total', CardFamily.gameplay, CardRarity.epique,
       'Toucher n\'importe quelle partie d\'un poisson l\'accroche, pas seulement la bouche.'),
   CardDef('sonar', 'Sonar', CardFamily.gameplay, CardRarity.epique,
-      'Des flèches indiquent les poissons rares et les variantes proches, même dans le noir.'),
+      'Des flèches indiquent les poissons qui manquent à ton bestiaire (espèce ou variante), même dans le noir.'),
   CardDef('aimant', 'Aimant', CardFamily.gameplay, CardRarity.rare,
       'Les coffres et bouteilles proches sont attirés vers l\'hameçon.'),
   CardDef('seconde_chance', 'Seconde chance', CardFamily.gameplay, CardRarity.rare,
@@ -390,4 +390,7 @@ class CardEffects {
 
   /// Expliquer le frein à deux doigts (plomb niveau 3).
   bool brakeTutorial = false;
+
+  /// Expliquer l'étoile des variantes pas encore attrapées.
+  bool starTutorial = false;
 }

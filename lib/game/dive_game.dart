@@ -117,7 +117,11 @@ class DiveOutcome {
       this.tensionTaught = false,
       this.bossTaught = false,
       this.harpoonTaught = false,
-      this.brakeTaught = false});
+      this.brakeTaught = false,
+      this.starTaught = false});
+
+  /// L'étoile des variantes nouvelles a été expliquée pendant cette plongée.
+  final bool starTaught;
 
   /// Le tuto du combat de boss a été montré pendant cette plongée.
   final bool bossTaught;
@@ -281,6 +285,9 @@ class DiveGame extends FlameGame {
   int combo = 0, perfectDodges = 0;
   double comboFlash = 0, lootMult = 1;
 
+  /// Temps d'affichage restant du multiplicateur (il apparaît à chaque esquive, puis s'efface).
+  double comboShow = 0;
+
   /// Le combo s'éteint après [comboLife] secondes sans nouveau poisson frôlé (il clignote avant).
   static const comboLife = 5.0;
   double comboTimer = 0;
@@ -359,7 +366,7 @@ class DiveGame extends FlameGame {
   _BossFight? _boss;
 
   /// Vrai une fois le tuto du combat de boss montré.
-  bool bossTutoSeen = false, harpoonTutoSeen = false, brakeTutoSeen = false;
+  bool bossTutoSeen = false, harpoonTutoSeen = false, brakeTutoSeen = false, starTutoSeen = false;
 
   /// Frein volontaire : un 2e doigt bascule entre vitesse lente et normale.
   bool _slowMode = false;
@@ -677,12 +684,14 @@ class DiveGame extends FlameGame {
             bossTaught: bossTutoSeen,
             harpoonTaught: harpoonTutoSeen,
             brakeTaught: brakeTutoSeen,
+            starTaught: starTutoSeen,
           ));
         }
     }
 
     if (flash > 0) flash -= dt;
     if (comboFlash > 0) comboFlash -= dt;
+    if (comboShow > 0) comboShow -= dt;
     for (final f in _floaters) {
       f.age += dt;
       f.y -= 40 * dt;
@@ -753,6 +762,16 @@ class DiveGame extends FlameGame {
 
   void _updateDescent(double dt) {
     // Tuto du frein : il arrive après quelques secondes de descente et met le jeu en pause.
+    // Première variante nouvelle à l'écran : on explique l'étoile.
+    if (stats.cards.starTutorial && !starTutoSeen && phase == DivePhase.descending) {
+      for (final f in fishes) {
+        if (_isNewVariant(f) && f.y > camY + 40 && f.y < camY + size.y - 40) {
+          starTutoSeen = true;
+          _showBanner('L\'étoile : une variante que tu n\'as pas encore. Attrape-la !', 3.5, const Color(0xFFFFD54F));
+          break;
+        }
+      }
+    }
     if (_brakeTuto == 0 && stats.cards.brakeTutorial && !brakeTutoSeen && clock > 3 && !_swipeTuto) _brakeTuto = 1;
     if (_brakeTuto == 1) {
       _brakeTutoTime += dt;
@@ -1068,15 +1087,29 @@ class DiveGame extends FlameGame {
   }
 
   /// Le plus coriace des poissons accrochés : c'est lui qu'il faut ferrer.
-  SwimmingFish get _hardest => caughtFish.reduce((a, b) => _difficultyOf(b) > _difficultyOf(a) ? b : a);
+  /// Variante encore jamais attrapée d'une espèce connue (marquée d'une étoile).
+  bool _isNewVariant(SwimmingFish f) =>
+      f.variant != Variant.normal &&
+      stats.cards.known.contains(f.s.id) &&
+      !stats.cards.knownVariants.contains('${f.s.id}:${f.variant.name}');
+
+  /// Une variante passe toujours devant un poisson normal (plus rare), puis la difficulté départage.
+  SwimmingFish get _hardest => caughtFish.reduce((a, b) {
+        if (a.variant.index != b.variant.index) return b.variant.index > a.variant.index ? b : a;
+        return _difficultyOf(b) > _difficultyOf(a) ? b : a;
+      });
 
   /// Difficulté du combat : rareté, variante, profondeur et taille. Elle joue sur la vitesse
   /// et la nervosité du poisson dans la barre, pas sur la vitesse de remplissage de la jauge.
   double _difficultyOf(SwimmingFish f) {
     final depth = (f.y / ppm).clamp(0.0, 500.0);
     final size = (log(f.s.sizeCm * f.mutation.sizeMult / 40) / ln10).clamp(-0.5, 1.5);
-    return f.s.rarity.difficulty *
-        (1 + 0.12 * f.variant.index) *
+    // Une variante compte comme des rangs de rareté en plus : argenté +1, doré +2, arc-en-ciel +3...
+    final rank = f.s.rarity.index + f.variant.index;
+    final rarityDiff = rank < Rarity.values.length
+        ? Rarity.values[rank].difficulty
+        : Rarity.legendaire.difficulty * pow(1.3, rank - Rarity.values.length + 1);
+    return rarityDiff *
         (f.mutation == Mutation.aucune ? 1 : 1.08) *
         (1 + 0.5 * depth / 500) *
         (1 + 0.22 * size) *
@@ -1323,6 +1356,7 @@ class DiveGame extends FlameGame {
     comboTimer = comboLife;
     lootMult = min(dodgeMaxMult, lootMult + stats.dodgeStep);
     comboFlash = 0.35;
+    comboShow = 1.4;
     if (stats.cards.grazeAir > 0 && phase == DivePhase.descending) timeLeft += stats.cards.grazeAir;
     for (final (n, name, col) in comboTiers) {
       if (comboCount == n) _floaters.add(_Floater(name, hookX, hookY - 40, col, big: true));
@@ -1339,6 +1373,7 @@ class DiveGame extends FlameGame {
     if (lootMult <= 1.001) return;
     lootMult = 1 + (lootMult - 1) * (stats.cards.softTouch ? 0.75 : 0.5);
     comboCount = 0;
+    comboShow = 1.4;
   }
 
   /// Tuto du frein : un doigt posé, un 2e doigt qui touche.
@@ -1443,12 +1478,15 @@ class DiveGame extends FlameGame {
     icon.paint(canvas, Offset(cx - icon.width * 0.42, cy - 8));
   }
 
-  /// Multiplicateur à côté de l'hameçon, à la couleur du palier (sans limite de temps).
+  /// Multiplicateur à côté de l'hameçon, à la couleur du palier : il surgit à chaque esquive puis s'efface,
+  /// comme un combo (la valeur reste et continue de monter).
   void _drawCombo(Canvas canvas) {
-    if (lootMult <= 1.001 || phase != DivePhase.descending) return;
+    if (lootMult <= 1.001 || phase != DivePhase.descending || comboShow <= 0) return;
     final pop = comboFlash > 0 ? 1 + comboFlash * 0.8 : 1.0;
-    final c = Offset(hookX + 34, hookY - camY - 30);
-    _text(canvas, '×${_fmtMult(lootMult)}', c - Offset(0, 10 * pop), size: 17 * pop, outline: true, center: true, color: comboColor);
+    final fade = (comboShow / 0.4).clamp(0.0, 1.0);
+    final c = Offset(hookX + 34, hookY - camY - 30 - 8 * (1 - fade));
+    _text(canvas, '×${_fmtMult(lootMult)}', c - Offset(0, 10 * pop), size: 17 * pop, outline: true, center: true,
+        color: comboColor.withValues(alpha: fade));
   }
 
   static String _fmtMult(double m) => m.toStringAsFixed(2).replaceAll('.', ',');
@@ -1492,7 +1530,10 @@ class DiveGame extends FlameGame {
       bannerTime = 0;
       return;
     }
-    _showBanner(f.s.boss ? 'Combat de boss !' : (caughtFish.length > 1 ? 'Ferre le plus coriace !' : reelStyle.intro), 2);
+    // La feinte se comprend toute seule : pas de texte pour elle.
+    if (f.s.boss || caughtFish.length > 1 || reelStyle != ReelStyle.feinte) {
+      _showBanner(f.s.boss ? 'Combat de boss !' : (caughtFish.length > 1 ? 'Ferre le plus coriace !' : reelStyle.intro), 2);
+    }
   }
 
   /// Comportement du poisson dans la barre : chaque rareté a sa personnalité.
@@ -1864,9 +1905,7 @@ class DiveGame extends FlameGame {
       drawFish(canvas, f.s, Offset(f.x, f.y),
           length: f.len, dir: f.dir, wobble: f.wobble, variant: f.variant, mutation: f.mutation);
       // Petite étoile : variante encore jamais attrapée d'une espèce connue.
-      if (f.variant != Variant.normal &&
-          stats.cards.known.contains(f.s.id) &&
-          !stats.cards.knownVariants.contains('${f.s.id}:${f.variant.name}')) {
+      if (_isNewVariant(f)) {
         _drawNewStar(canvas, Offset(f.x + f.len * 0.35, f.y - f.h * 0.6 - 8));
       }
     }
@@ -2083,11 +2122,13 @@ class DiveGame extends FlameGame {
     canvas.drawRect(Rect.fromCenter(center: Offset(p.dx, box.top + ht * 0.42), width: 7, height: 8), metal);
   }
 
-  /// Carte « Sonar » : des flèches vers les poissons précieux proches.
+  /// Carte « Sonar » : des flèches vers les poissons qui manquent au bestiaire (espèce ou variante).
   void _drawSonar(Canvas canvas, double w, double h) {
     final hook = Offset(hookX, hookY - camY);
     for (final f in fishes) {
-      if (!f.precious || caughtFish.contains(f)) continue;
+      if (caughtFish.contains(f)) continue;
+      final missing = !stats.cards.known.contains(f.s.id) || _isNewVariant(f);
+      if (!missing) continue;
       final p = Offset(f.x, f.y - camY);
       final d = (p - hook).distance;
       if (d < stats.lightRadius * 0.8 || d > 900) continue;
