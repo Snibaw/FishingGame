@@ -25,7 +25,7 @@ enum BoatType {
   String get unlockText => ascensions > 0 ? 'Après $ascensions ascension${ascensions > 1 ? 's' : ''}' : 'Niveau $level';
 }
 
-/// Améliorations d'un bateau (payées en or, remises à zéro à l'ascension).
+/// Améliorations d'un bateau (payées en or, gardées à l'ascension : décision de Romain).
 enum BoatUpgrade {
   filet('Filet', 'Plus de poissons par heure, +8 % d\'écailles en excursion par niveau'),
   cale('Cale', 'Pêche plus longtemps avant d\'être pleine, +8 % de perles en excursion par niveau'),
@@ -33,7 +33,10 @@ enum BoatUpgrade {
   radio('Radio', 'Plus de chances de tirer une carte en excursion'),
   moteur('Moteur', 'Excursions plus courtes'),
   treuil('Treuil', 'Plus d\'or ramené'),
-  vivier('Vivier', 'Plus d\'écailles ramenées');
+  vivier('Vivier', 'Plus d\'écailles ramenées'),
+
+  /// Amélioration de prestige (idée de Romain) : très chère en or ET en perles.
+  nacre('Coffre de nacre', 'Chance de ramener une récolte ou une excursion doublée, et plus de perles pour toi');
 
   const BoatUpgrade(this.label, this.description);
 
@@ -42,7 +45,9 @@ enum BoatUpgrade {
   static const maxLevel = 10;
 
   /// Prix du niveau suivant, selon le prix du bateau.
-  int costAt(BoatType b, int level) => ((b.price * 0.2 * _base) * _pow(1.55, level) / 10).round() * 10;
+  int costAt(BoatType b, int level) => this == BoatUpgrade.nacre
+      ? (1000000 * _pow(1.8, level)).round()
+      : ((b.price * 0.2 * _base) * _pow(1.55, level) / 10).round() * 10;
 
   double get _base => switch (this) {
         BoatUpgrade.filet => 1.0,
@@ -52,6 +57,7 @@ enum BoatUpgrade {
         BoatUpgrade.moteur => 1.2,
         BoatUpgrade.treuil => 1.1,
         BoatUpgrade.vivier => 1.0,
+        BoatUpgrade.nacre => 1.0,
       };
 
   /// Effet au niveau donné, pour l'écran d'amélioration (avant → après).
@@ -63,11 +69,22 @@ enum BoatUpgrade {
         BoatUpgrade.moteur => '-${6 * level} % de durée',
         BoatUpgrade.treuil => '+${25 * level} % d\'or',
         BoatUpgrade.vivier => '+${25 * level} % d\'écailles',
+        BoatUpgrade.nacre => '${nacreDouble(level)} % de butin ×2',
       };
+
+  /// Coffre de nacre : chance (en %) qu'une récolte ou une excursion soit doublée.
+  static int nacreDouble(int level) => 5 * level;
+
+  /// Coffre de nacre : perles en plus pour le joueur, par niveau cumulé sur la flotte (en %).
+  static const nacrePearlPct = 3.0;
 
   /// Perles demandées pour passer du niveau [level] au suivant (niveaux 6 à 10).
   static const pearlSteps = [10, 20, 35, 50, 75];
   static int pearlsAt(int level) => level >= 5 && level < 10 ? pearlSteps[level - 5] : 0;
+
+  /// Coffre de nacre : des perles dès le niveau 1.
+  static const nacrePearls = [10, 15, 25, 35, 50, 70, 95, 125, 160, 200];
+  int pearlsFor(int level) => this == BoatUpgrade.nacre ? nacrePearls[level.clamp(0, 9)] : pearlsAt(level);
 
   /// Bonus en plongée par niveau, cumulé sur toute la flotte.
   static String diveEffect(BoatUpgrade u, int total) {
@@ -80,6 +97,7 @@ enum BoatUpgrade {
       BoatUpgrade.moteur => '+${n(1.0 * total)} % de vitesse de descente',
       BoatUpgrade.treuil => '+${n(2.0 * total)} % d\'or des prises',
       BoatUpgrade.vivier => '+${n(2.0 * total)} % d\'écailles des prises',
+      BoatUpgrade.nacre => '+${n(nacrePearlPct * total)} % de perles gagnées',
     };
   }
 

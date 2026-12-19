@@ -298,7 +298,7 @@ class Player extends ChangeNotifier {
   static const ascensionLevel = 25;
 
   /// Perles gagnées en faisant l'ascension maintenant.
-  int get pearlsForAscension => pearlsAt(level);
+  int get pearlsForAscension => (pearlsAt(level) * pearlGainMult).round();
 
   /// Bonus permanent sur l'or et l'XP : +50 % par ascension, plus 5 % par boss vaincu avant chaque ascension.
   double get ascensionGoldMult => 1 + 0.5 * ascensions + ascensionBossBonus;
@@ -342,11 +342,8 @@ class Player extends ChangeNotifier {
     world = 0;
     // Les boss reviennent à chaque ascension.
     bossesBeaten.clear();
-    // Les bateaux restent, leurs améliorations repartent de zéro.
+    // Les bateaux et leurs améliorations restent (Romain : sinon les perles partent dans le vide).
     collectFleet();
-    for (final b in fleet.values) {
-      b.levels.clear();
-    }
     _leviathanDay = '';
     cardPicksDone = 0;
     bonusCardPicks = leftover;
@@ -533,7 +530,7 @@ class Player extends ChangeNotifier {
   /// Perles trouvées dans les poissons (carte Perlier).
   void addPearls(int n) {
     if (n <= 0) return;
-    pearls += n;
+    pearls += _boostPearls(n);
     _changed();
   }
 
@@ -1264,7 +1261,20 @@ class Player extends ChangeNotifier {
   double boatFill(Boat b, [DateTime? now]) => b.away(now) ? 0 : boatHours(b, now) / boatHoldHours(b);
 
   int boatUpgradeCost(Boat b, BoatUpgrade u) => u.costAt(b.type, b.level(u));
-  int boatUpgradePearls(Boat b, BoatUpgrade u) => BoatUpgrade.pearlsAt(b.level(u));
+  int boatUpgradePearls(Boat b, BoatUpgrade u) => u.pearlsFor(b.level(u));
+
+  /// Coffre de nacre : multiplicateur des perles gagnées (toute la flotte).
+  double get pearlGainMult => 1 + BoatUpgrade.nacrePearlPct / 100 * fleetLevel(BoatUpgrade.nacre);
+
+  /// Arrondi au hasard : 1,3 perle donne 1 perle, ou 2 une fois sur trois.
+  int _boostPearls(num n, [Random? rng]) {
+    final x = n * pearlGainMult;
+    final base = x.floor();
+    return base + ((rng ?? Random()).nextDouble() < x - base ? 1 : 0);
+  }
+
+  /// Coffre de nacre d'un bateau : la récolte ou l'excursion est doublée ?
+  bool _nacreRoll(Boat b, Random rng) => rng.nextDouble() * 100 < BoatUpgrade.nacreDouble(b.level(BoatUpgrade.nacre));
   bool canUpgradeBoat(Boat b, BoatUpgrade u) =>
       b.level(u) < BoatUpgrade.maxLevel && gold0 >= boatUpgradeCost(b, u) && pearls >= boatUpgradePearls(b, u);
 
@@ -1363,6 +1373,13 @@ class Player extends ChangeNotifier {
     }
     haul.scales *= (1 + _crewV(b, 'marin_contrebandier') / 100) * (1 + 0.25 * b.level(BoatUpgrade.vivier)) * cap;
     haul.xp *= (1 + _crewV(b, 'marin_apprentie') / 100) * cap;
+    haul.pearls = _boostPearls(haul.pearls, rng);
+    if (_nacreRoll(b, rng)) {
+      haul.doubled = true;
+      haul.gold *= 2;
+      haul.scales *= 2;
+      haul.pearls *= 2;
+    }
     gold0 += haul.gold.round();
     scales += (haul.scales * ascensionScaleMult).round();
     xp += (haul.xp * ascensionGoldMult).round();
@@ -1488,7 +1505,8 @@ class Player extends ChangeNotifier {
       }
       card = CardRarity.values[CardRarity.commune.index + idx];
     }
-    final loot = ExcursionLoot(gold: p.gold, scales: p.scales, pearls: p.pearls, card: card);
+    final k = _nacreRoll(b, rng) ? 2 : 1;
+    final loot = ExcursionLoot(gold: p.gold * k, scales: p.scales * k, pearls: _boostPearls(p.pearls, rng) * k, card: card, doubled: k == 2);
     gold0 += loot.gold;
     scales += loot.scales;
     pearls += loot.pearls;
@@ -1920,6 +1938,9 @@ class IdleHaul {
   /// Heures de pêche (la plus longue des cales) et cale pleine.
   double hours = 0;
   bool full = false;
+
+  /// Coffre de nacre : au moins une récolte doublée.
+  bool doubled = false;
   final List<String> newVariants = [];
 
   int get count => fish.values.fold(0, (a, n) => a + n);
@@ -1931,6 +1952,7 @@ class IdleHaul {
     scales += o.scales;
     xp += o.xp;
     pearls += o.pearls;
+    doubled |= o.doubled;
     chests += o.chests;
     bigFish += o.bigFish;
     cards += o.cards;
@@ -1941,8 +1963,11 @@ class IdleHaul {
 }
 
 class ExcursionLoot {
-  const ExcursionLoot({this.gold = 0, required this.scales, required this.pearls, required this.card});
+  const ExcursionLoot({this.gold = 0, required this.scales, required this.pearls, required this.card, this.doubled = false});
   final int gold, scales, pearls;
+
+  /// Coffre de nacre : butin doublé.
+  final bool doubled;
 
   /// Rareté minimale de la carte gagnée (null : pas de carte).
   final CardRarity? card;

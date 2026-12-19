@@ -577,6 +577,7 @@ class _UpgradeBox extends StatelessWidget {
         BoatUpgrade.moteur => Icons.speed_rounded,
         BoatUpgrade.treuil => Icons.precision_manufacturing_rounded,
         BoatUpgrade.vivier => Icons.water_rounded,
+        BoatUpgrade.nacre => Icons.diamond_rounded,
       };
 
   @override
@@ -732,6 +733,7 @@ class _UpgradeBox extends StatelessWidget {
       case BoatUpgrade.moteur:
       case BoatUpgrade.treuil:
       case BoatUpgrade.vivier:
+      case BoatUpgrade.nacre:
         return (upgrade.effectAt(boat.type, lv), upgrade.effectAt(boat.type, lv + 1));
     }
   }
@@ -886,7 +888,7 @@ Future<void> showExcursionLoot(BuildContext context, ExcursionLoot loot) {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Butin d\'excursion', style: Sea.titleStyle),
+          Text(loot.doubled ? 'Butin d\'excursion ×2 !' : 'Butin d\'excursion', style: Sea.titleStyle),
           const SizedBox(height: 14),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             if (loot.gold > 0) ...[
@@ -1039,6 +1041,12 @@ class HaulFish extends StatelessWidget {
   Widget build(BuildContext context) {
     final list = haul.fish.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     return Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
+      if (haul.doubled)
+        const SizedBox(
+          width: double.infinity,
+          child: Text('Coffre de nacre : récolte ×2 !',
+              textAlign: TextAlign.center, style: TextStyle(color: Sea.gold, fontWeight: FontWeight.w900, fontSize: 17)),
+        ),
       for (final e in list.take(min(8, list.length)))
         Column(mainAxisSize: MainAxisSize.min, children: [
           FishIcon(species: speciesById(e.key), size: 44),
