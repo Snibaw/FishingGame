@@ -113,12 +113,20 @@ class IntroFish {
 }
 
 /// Un poisson ferré pendant la plongée.
+/// Jumeau sur un boss : multiplicateurs d'or et d'XP selon le niveau de la carte.
+double twinBossGold(int lv) => const [2.0, 2.3, 2.4, 2.5, 2.5][lv.clamp(1, 5) - 1];
+double twinBossXp(int lv) => const [2.0, 2.3, 2.3, 2.5, 2.5][lv.clamp(1, 5) - 1];
+
 class HookedFish {
-  const HookedFish(this.species, this.variant, this.mutation, [this.mult = 1]);
+  const HookedFish(this.species, this.variant, this.mutation, [this.mult = 1, double? xpMult]) : _xpMult = xpMult;
   final Species species;
 
   /// Multiplicateur d'esquive au moment où il a été accroché.
   final double mult;
+
+  /// Multiplicateur d'XP, s'il diffère de celui de l'or (Jumeau sur un boss).
+  final double? _xpMult;
+  double get xpMult => _xpMult ?? mult;
   final Variant variant;
   final Mutation mutation;
 }
@@ -205,7 +213,8 @@ class SwimmingFish {
   Variant variant;
 
   /// Pouvoir « Jumeau » : ramené en double.
-  bool twin = false;
+  /// Niveau du Jumeau posé sur ce poisson (0 : aucun).
+  int twin = 0;
   Mutation mutation;
 
   // --- Mer préhistorique ---
@@ -336,7 +345,7 @@ class DiveGame extends FlameGame {
 
   /// Pouvoirs en attente du prochain poisson accroché.
   double _goldenNext = 0;
-  bool _twinNext = false;
+  int _twinNext = 0;
   double chestBonus = 1;
 
   /// Le combat final n'a jamais laissé filer le poisson (Expert du ferrage).
@@ -733,7 +742,7 @@ class DiveGame extends FlameGame {
         _goldenNext = v / 100;
         _showBanner('Appât doré : accroche vite un poisson !', 1.6, const Color(0xFFFFD166));
       case 'jumeau':
-        _twinNext = true;
+        _twinNext = slot.level;
         _showBanner('Jumeau : le prochain poisson compte double !', 1.6, const Color(0xFFFFD166));
       case 'remontee':
         // Remontée express : on garde tout, sans combat, avec un bonus de butin.
@@ -911,8 +920,11 @@ class DiveGame extends FlameGame {
           onEnd(DiveOutcome(
             catches: [
               for (final f in caughtFish) ...[
-                HookedFish(f.s, f.variant, f.mutation, f.mult * (f.twin && f.s.boss ? 2 : 1)),
-                if (f.twin && !f.s.boss) HookedFish(f.s, f.variant, f.mutation, f.mult),
+                if (f.twin > 0 && f.s.boss)
+                  HookedFish(f.s, f.variant, f.mutation, f.mult * twinBossGold(f.twin), f.mult * twinBossXp(f.twin))
+                else
+                  HookedFish(f.s, f.variant, f.mutation, f.mult),
+                if (f.twin > 0 && !f.s.boss) HookedFish(f.s, f.variant, f.mutation, f.mult),
               ],
             ],
             chestBonus: chestBonus,
@@ -1584,9 +1596,9 @@ class DiveGame extends FlameGame {
       }
       _goldenNext = 0;
     }
-    if (_twinNext) {
-      _twinNext = false;
-      f.twin = true;
+    if (_twinNext > 0) {
+      f.twin = _twinNext;
+      _twinNext = 0;
       _floaters.add(_Floater('×2 !', hookX, hookY - 40, const Color(0xFFFFD166), big: true));
     }
     // Sous 1000 m, chaque tranche de 100 m ajoute +10 % de valeur et d'XP.

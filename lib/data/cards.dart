@@ -191,8 +191,14 @@ const List<CardDef> allCards = [
       v: [2, 2.5, 3, 3.5, 4], uses: _u11122, delay: 40),
   CardDef('appat_dore', 'Appât doré', CardFamily.pouvoir, CardRarity.epique,
       'Le prochain poisson accroché a {v} % de chance de devenir doré.', v: [30, 40, 50, 60, 70], uses: _u11122, delay: 30),
-  CardDef('jumeau', 'Jumeau', CardFamily.pouvoir, CardRarity.epique,
-      'Le prochain poisson accroché est ramené en double. Sur un boss, le butin est doublé.', uses: [1, 1, 1, 1, 2], delay: 40),
+  // Sur un boss : or et XP ×2 au niveau 1, puis +30 %/+30 %, +40 %/+30 %, +50 %/+50 % (idée de Romain).
+  CardDef('jumeau', 'Jumeau', CardFamily.pouvoir, CardRarity.epique, '', steps: [
+    'Le prochain poisson accroché est ramené en double. Sur un boss : or et XP ×2.',
+    'Le prochain poisson accroché est ramené en double. Sur un boss : or ×2,3 et XP ×2,3.',
+    'Le prochain poisson accroché est ramené en double. Sur un boss : or ×2,4 et XP ×2,3.',
+    'Le prochain poisson accroché est ramené en double. Sur un boss : or ×2,5 et XP ×2,5.',
+    'Le prochain poisson accroché est ramené en double. Sur un boss : or ×2,5 et XP ×2,5.',
+  ], uses: [1, 1, 1, 1, 2], delay: 40),
   CardDef('pilote_auto', 'Pilote automatique', CardFamily.pouvoir, CardRarity.legendaire,
       'Pendant {v} s, l\'hameçon esquive seul les poissons (et chaque esquive compte pour le butin).', v: [4, 6, 8], uses: [1, 1, 2], delay: 40),
   CardDef('banc_or', 'Banc d\'or', CardFamily.pouvoir, CardRarity.legendaire,
@@ -434,12 +440,13 @@ List<CardDef> drawCards(Random rng, Set<String> owned, int count,
     CardRarity? atLeast,
     bool sailors = false,
     bool onlySailors = false,
-    int world = 0}) {
+    int world = 0,
+    Set<String> full = const {}}) {
   int lvl(String id) => owned.contains(id) ? (levels[id] ?? 1) : 0;
   // Une carte déjà possédée peut revenir en doublon tant qu'elle n'est pas au niveau maximum
   // (les doublons servent à l'améliorer avec des perles).
   final pool = allCards
-      .where((c) => !c.retired && lvl(c.id) < c.maxLevel && (sailors || !c.isSailor) && (!onlySailors || c.isSailor) && (c.world == null || c.world == world))
+      .where((c) => !c.retired && lvl(c.id) < c.maxLevel && !full.contains(c.id) && (sailors || !c.isSailor) && (!onlySailors || c.isSailor) && (c.world == null || c.world == world))
       .toList();
   // Les cartes de départ non choisies reviennent plus tard, aussi rares qu'une épique.
   double weight(CardDef c) =>

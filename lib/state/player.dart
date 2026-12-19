@@ -249,22 +249,23 @@ class Player extends ChangeNotifier {
   /// (doublons en réserve / doublons à dépenser) : 4/1 devient 3/2 après l'amélioration.
   static const upgradeCopies = [1, 2, 4, 7];
 
-  /// Perles : de 30 (commune) à 280 (légendaire), puis de plus en plus cher à chaque niveau.
-  static int pearlBase(CardRarity r) => switch (r) {
-        CardRarity.depart || CardRarity.commune => 30,
-        CardRarity.peuCommune => 50,
-        CardRarity.rare => 80,
-        CardRarity.epique => 140,
-        CardRarity.legendaire || CardRarity.mythique => 280,
+  /// Perles par amélioration (index = niveau actuel - 1). Décision de Romain : commune de 100 à 300,
+  /// légendaire (3 niveaux, donc 2 améliorations) de 250 à 800, les autres entre les deux.
+  static List<int> pearlCosts(CardRarity r) => switch (r) {
+        CardRarity.depart || CardRarity.commune => const [100, 150, 220, 300],
+        CardRarity.peuCommune => const [120, 180, 270, 400],
+        CardRarity.rare => const [150, 230, 340, 500],
+        CardRarity.epique => const [200, 300, 450, 650],
+        CardRarity.legendaire || CardRarity.mythique => const [250, 800],
       };
-  static const pearlLevelMult = [1.0, 1.5, 2.25, 3.5];
 
   /// Coût pour monter la carte d'un niveau, ou null si elle est au maximum (ou non possédée).
   (int, int)? cardUpgradeCost(String id) {
     final c = cardById(id);
     final lv = cardLevel(id);
     if (c == null || lv == 0 || lv >= c.maxLevel) return null;
-    return (upgradeCopies[lv - 1], (pearlBase(c.rarity) * pearlLevelMult[lv - 1] / 10).round() * 10);
+    final p = pearlCosts(c.rarity);
+    return (upgradeCopies[lv - 1], p[min(lv - 1, p.length - 1)]);
   }
 
   bool canUpgradeCard(String id) {
@@ -582,9 +583,10 @@ class Player extends ChangeNotifier {
         atLeast: onlySailors ? CardRarity.rare : atLeast,
         sailors: sailorsUnlocked,
         onlySailors: onlySailors,
-        world: world);
+        world: world,
+        full: fullCards);
     return list.isEmpty && onlySailors
-        ? drawCards(rng, cards, 3 + fx.extraChoices, levels: cardLevels, sailors: sailorsUnlocked, world: world)
+        ? drawCards(rng, cards, 3 + fx.extraChoices, levels: cardLevels, sailors: sailorsUnlocked, world: world, full: fullCards)
         : list;
   }
 
@@ -959,9 +961,24 @@ class Player extends ChangeNotifier {
     return true;
   }
 
-  /// Cartes qui peuvent recevoir un doublon (possédées, pas au maximum).
+  /// Cartes qui peuvent recevoir un doublon (possédées, pas au maximum, et pas déjà assez de doublons).
   List<CardDef> get doublonTargets =>
-      cards.map(cardById).whereType<CardDef>().where((c) => !c.retired && cardLevel(c.id) < c.maxLevel).toList();
+      cards.map(cardById).whereType<CardDef>().where((c) => !c.retired && !cardFull(c.id)).toList();
+
+  /// Doublons qu'il faut encore pour amener la carte au niveau maximum.
+  int copiesToMax(String id) {
+    final c = cardById(id);
+    if (c == null) return 0;
+    var n = 0;
+    for (var lv = max(1, cardLevel(id)); lv < c.maxLevel; lv++) {
+      n += upgradeCopies[min(lv - 1, upgradeCopies.length - 1)];
+    }
+    return n;
+  }
+
+  /// Carte au maximum, ou qui a déjà assez de doublons pour y arriver : plus proposée (idée de Romain).
+  bool cardFull(String id) => cards.contains(id) && copiesOf(id) >= copiesToMax(id);
+  Set<String> get fullCards => {for (final id in cards) if (cardFull(id)) id};
 
   bool buyDoublon(String id) {
     final c = cardById(id);
@@ -987,7 +1004,7 @@ class Player extends ChangeNotifier {
   }
 
   /// Reste-t-il des cartes (ou des niveaux de cartes) à gagner ?
-  bool get canDrawMoreCards => drawCards(Random(0), cards, 1, levels: cardLevels, sailors: sailorsUnlocked).isNotEmpty;
+  bool get canDrawMoreCards => drawCards(Random(0), cards, 1, levels: cardLevels, sailors: sailorsUnlocked, full: fullCards).isNotEmpty;
 
   /// Les marins sortent dans les tirages à partir du niveau 15 (le port).
   bool get sailorsUnlocked => unlocked(Feature.port);

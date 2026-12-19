@@ -217,7 +217,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           mutation: h.mutation,
           isDaily: player.dailyActive && h.species.id == daily.id,
           // Chaque ascension : +50 % d'or et d'XP, +25 % d'écailles.
-          xpMult: fx.xpMult * h.mult * player.ascensionGoldMult * soul,
+          xpMult: fx.xpMult * h.xpMult * player.ascensionGoldMult * soul,
           scaleMult: fx.scaleMult * player.ascensionScaleMult * soul * (h.species.boss ? fx.bossLoot : 1),
           extraScales: fx.flatScales,
         )),
