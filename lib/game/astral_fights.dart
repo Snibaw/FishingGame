@@ -159,6 +159,8 @@ class _AstralEclipseFight extends _HuntFight {
   double _angle = 0;
   Offset? _star;
   int _hits = 0;
+  bool _armed = false;
+  double _invuln = 0;
   final List<Offset> _obstacles = [];
 
   int get _rank => ((fish.s.minDepth - 200) / 50).round().clamp(0, 3);
@@ -209,32 +211,42 @@ class _AstralEclipseFight extends _HuntFight {
   void update(double dt) {
     _common(dt);
     g.camY = camY0;
+    if (!_armed) {
+      g.hookX = hook.dx;
+      g.hookY = camY0 + hook.dy;
+      return;
+    }
+    if (_invuln > 0) _invuln = max(0, _invuln - dt);
     hook += (target - hook) * min(1.0, dt * 14);
     hook = Offset(hook.dx.clamp(18, g.size.x - 18), hook.dy.clamp(160, g.size.y - 30));
     g.hookX = hook.dx;
     g.hookY = camY0 + hook.dy;
 
     final dir = _hits % 2 == 0 ? 1.0 : -1.0;
-    _angle += dt * (0.95 + 0.22 * _rank + 0.06 * _hits) * (g.stats.apexMode ? 1.45 : 1.0) * dir;
-    final dist = (hook - _center).distance;
-    final ang = atan2(hook.dy - _center.dy, hook.dx - _center.dx);
-    if (dist > 36) {
-      for (var i = 0; i < _beams; i++) {
-        final ba = _angle + i * (2 * pi / _beams);
-        var d = (ang - ba).abs() % (2 * pi);
-        if (d > pi) d = 2 * pi - d;
-        if (d * dist < 11) {
-          capture = 0;
-          _bitten('Éclipsé !');
-          break;
+    _angle += dt * (0.78 + 0.16 * _rank + 0.05 * _hits) * (g.stats.apexMode ? 1.35 : 1.0) * dir;
+    if (_invuln <= 0) {
+      final dist = (hook - _center).distance;
+      final ang = atan2(hook.dy - _center.dy, hook.dx - _center.dx);
+      if (dist > 36) {
+        for (var i = 0; i < _beams; i++) {
+          final ba = _angle + i * (2 * pi / _beams);
+          var d = (ang - ba).abs() % (2 * pi);
+          if (d > pi) d = 2 * pi - d;
+          if (d * dist < 11) {
+            _invuln = 1.0;
+            _bitten('Éclipsé !');
+            break;
+          }
         }
       }
     }
-    for (final o in _obstacles) {
-      if ((hook - o).distance < 21) {
-        capture = 0;
-        _bitten('Faille !');
-        break;
+    if (_invuln <= 0) {
+      for (final o in _obstacles) {
+        if ((hook - o).distance < 21) {
+          _invuln = 1.0;
+          _bitten('Faille !');
+          break;
+        }
       }
     }
     if (_star != null && (hook - _star!).distance < 32) {
@@ -246,10 +258,21 @@ class _AstralEclipseFight extends _HuntFight {
   }
 
   @override
-  void down(Offset p) => target = p;
+  void down(Offset p) {
+    if (!_armed) {
+      _armed = true;
+      target = p;
+      Feel.light();
+      return;
+    }
+    target = p;
+  }
 
   @override
-  void move(Offset p) => target = p;
+  void move(Offset p) {
+    if (!_armed) return;
+    target = p;
+  }
 
   @override
   void render(Canvas canvas, double w, double h) {
@@ -281,7 +304,13 @@ class _AstralEclipseFight extends _HuntFight {
       canvas.drawCircle(_star!, 24 * sPulse, Paint()..color = const Color(0x55FFD54F));
       canvas.drawCircle(_star!, 12 * sPulse, Paint()..color = const Color(0xFFFFD54F));
     }
+    if (_invuln > 0) {
+      canvas.drawCircle(hook, 20, Paint()..color = const Color(0x55FFFFFF));
+    }
     drawFish(canvas, fish.s, c, length: min(w * 0.28, 108.0), dir: 1, wobble: t * 7, showMouth: false);
+    if (!_armed) {
+      g._text(canvas, 'APPUIE POUR COMMENCER', Offset(w / 2, h * 0.84), size: 15, outline: true, center: true, color: const Color(0xFFFFFFFF));
+    }
     _drawBar(canvas, w, 'Évite les rayons & failles, attrape les étoiles !');
   }
 }
@@ -301,6 +330,8 @@ class _AstralSingularityFight extends _HuntFight {
   double _orbit = 0;
   Offset? _shard;
   int _count = 0;
+  bool _armed = false;
+  double _invuln = 0;
 
   int get _rank => fish.s.minDepth >= 900 ? 2 : (fish.s.minDepth >= 650 ? 1 : 0);
   Offset get _center => Offset(g.size.x / 2, g.size.y * 0.55);
@@ -320,42 +351,66 @@ class _AstralSingularityFight extends _HuntFight {
   void update(double dt) {
     _common(dt);
     g.camY = camY0;
+    if (!_armed) {
+      g.hookX = hook.dx;
+      g.hookY = camY0 + hook.dy;
+      return;
+    }
+    if (_invuln > 0) _invuln = max(0, _invuln - dt);
     final toC = _center - hook;
     final dC = max(1.0, toC.distance);
-    final force = (_pulling ? 55.0 : -45.0) * (1 - g.stats.gravityControl * 0.65) * (g.stats.apexMode ? 1.55 : 1.0);
+    final force = (_pulling ? 48.0 : -40.0) * (1 - g.stats.gravityControl * 0.65) * (g.stats.apexMode ? 1.35 : 1.0);
     hook += (target - hook) * min(1.0, dt * 13) + (toC / dC) * force * dt;
     hook = Offset(hook.dx.clamp(18, g.size.x - 18), hook.dy.clamp(160, g.size.y - 30));
     g.hookX = hook.dx;
     g.hookY = camY0 + hook.dy;
 
-    _orbit += dt * (1.2 + 0.25 * _rank + 0.03 * _count) * (g.stats.apexMode ? 1.42 : 1.0);
+    _orbit += dt * (0.78 + 0.14 * _rank + 0.02 * _count) * (g.stats.apexMode ? 1.30 : 1.0);
     final ringR = min(g.size.x * 0.28, 108.0);
-    for (var i = 0; i < _rocks; i++) {
-      final a = _orbit + i * (2 * pi / _rocks);
-      final rock = _center + Offset(cos(a) * ringR, sin(a) * ringR);
-      if ((hook - rock).distance < 22) {
-        capture = 0;
-        _bitten('Astéroïde !');
-        break;
+    if (_invuln <= 0) {
+      for (var i = 0; i < _rocks; i++) {
+        final a = _orbit + i * (2 * pi / _rocks);
+        final rock = _center + Offset(cos(a) * ringR, sin(a) * ringR);
+        if ((hook - rock).distance < 21) {
+          _invuln = 1.0;
+          _bitten('Astéroïde !');
+          break;
+        }
       }
     }
-    if (dC < 26) {
-      capture = 0;
+    if (_invuln <= 0 && dC < 26) {
+      _invuln = 1.0;
       _bitten('Singularité !');
+      // Repousse l'hameçon hors du cœur pour éviter de rester bloqué dedans.
+      final push = (hook - _center);
+      final dir = push.distance > 1 ? push / push.distance : const Offset(0, 1);
+      hook = _center + dir * 70;
+      target = hook;
     }
     if (_shard != null && (hook - _shard!).distance < 32) {
       _count++;
-      _gain(0.082 - 0.008 * _rank, 'Supernova !', _shard!);
+      _gain(0.085 - 0.006 * _rank, 'Supernova !', _shard!);
       _spawnShard();
     }
     _checkEnd();
   }
 
   @override
-  void down(Offset p) => target = p;
+  void down(Offset p) {
+    if (!_armed) {
+      _armed = true;
+      target = p;
+      Feel.light();
+      return;
+    }
+    target = p;
+  }
 
   @override
-  void move(Offset p) => target = p;
+  void move(Offset p) {
+    if (!_armed) return;
+    target = p;
+  }
 
   @override
   void render(Canvas canvas, double w, double h) {
@@ -398,6 +453,12 @@ class _AstralSingularityFight extends _HuntFight {
       final pulse = 1 + 0.14 * sin(t * 10);
       canvas.drawCircle(_shard!, 22 * pulse, Paint()..color = const Color(0x66FFD54F));
       canvas.drawCircle(_shard!, 11 * pulse, Paint()..color = const Color(0xFFFFF59D));
+    }
+    if (_invuln > 0) {
+      canvas.drawCircle(hook, 20, Paint()..color = const Color(0x55FFFFFF));
+    }
+    if (!_armed) {
+      g._text(canvas, 'APPUIE POUR COMMENCER', Offset(w / 2, h * 0.84), size: 15, outline: true, center: true, color: const Color(0xFFFFFFFF));
     }
     _drawBar(canvas, w, _pulling ? 'Attraction ! Attrape les éclats dorés' : 'Répulsion ! Évite les astéroïdes');
   }
