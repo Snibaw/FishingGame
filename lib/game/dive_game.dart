@@ -3254,29 +3254,32 @@ class DiveGame extends FlameGame {
         }
       }
 
-      // Ce qui brille quand même dans le noir : poissons bioluminescents et éclats des raretés.
+      // Ce qui brille quand même dans le noir (sauf avec le défi Nuit noire, où tout reste vraiment caché).
+      final nuitNoire = stats.curses.contains('nuitNoire');
       canvas.save();
       canvas.translate(0, -camY);
-      for (final f in fishes) {
-        if (f.y < camY - 50 || f.y > camY + h + 50) continue;
-        // Un poisson pris pend à l'hameçon, tête en haut : sa lueur se dessine avec lui, pas ici.
-        if (caughtFish.contains(f)) continue;
-        if (f.s.glows && Sprites.fish[f.s.id] != null) {
-          // Dessin détaillé : la lueur épouse sa silhouette, au lieu de points placés à côté.
-          drawFishGlow(canvas, f.s, Offset(f.x, f.y), length: f.len, dir: f.dir, color: f.s.belly, alpha: 0.5);
-        } else if (f.s.glows) {
-          final p = Paint()
-            ..color = f.s.belly.withValues(alpha: 0.85)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
-          for (var i = 0; i < 4; i++) {
-            canvas.drawCircle(Offset(f.x + f.dir * (-f.len * 0.25 + i * f.len * 0.15), f.y + f.h * 0.28), 2.6, p);
+      if (!nuitNoire) {
+        for (final f in fishes) {
+          if (f.y < camY - 50 || f.y > camY + h + 50) continue;
+          // Un poisson pris pend à l'hameçon, tête en haut : sa lueur se dessine avec lui, pas ici.
+          if (caughtFish.contains(f)) continue;
+          if (f.s.glows && Sprites.fish[f.s.id] != null) {
+            // Dessin détaillé : la lueur épouse sa silhouette, au lieu de points placés à côté.
+            drawFishGlow(canvas, f.s, Offset(f.x, f.y), length: f.len, dir: f.dir, color: f.s.belly, alpha: 0.45);
+          } else if (f.s.glows) {
+            final p = Paint()
+              ..color = f.s.belly.withValues(alpha: 0.85)
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+            for (var i = 0; i < 4; i++) {
+              canvas.drawCircle(Offset(f.x + f.dir * (-f.len * 0.25 + i * f.len * 0.15), f.y + f.h * 0.28), 2.6, p);
+            }
+            canvas.drawCircle(Offset(f.x + f.dir * f.len * 0.3, f.y - f.h * 0.1), 2, Paint()..color = const Color(0xFFFFFFFF));
           }
-          canvas.drawCircle(Offset(f.x + f.dir * f.len * 0.3, f.y - f.h * 0.1), 2, Paint()..color = const Color(0xFFFFFFFF));
-        }
-        if ((f.precious || f.mutation == Mutation.lumineux) && !f.s.boss && !caughtFish.contains(f)) {
-          // Dans le noir, un poisson précieux se devine à son contour lumineux.
-          final pulse = 0.75 + 0.25 * sin(clock * 3 + f.x);
-          drawFishGlow(canvas, f.s, Offset(f.x, f.y), length: f.len, dir: f.dir, color: f.sparkleColor, alpha: dark * pulse);
+          // Seule la mutation lumineuse révèle un petit éclat (on ne révèle plus la silhouette des shiny/dorés dans le noir).
+          if (f.mutation == Mutation.lumineux && !f.s.boss) {
+            final pulse = 0.7 + 0.3 * sin(clock * 3 + f.x);
+            _drawSparkle(canvas, Offset(f.x, f.y), f.sparkleColor, dark * pulse * 0.65);
+          }
         }
       }
       // Les méduses et les anguilles luisent un peu : on les voit venir dans le noir.
@@ -3294,13 +3297,12 @@ class DiveGame extends FlameGame {
       canvas.restore();
     }
 
-    // Les raretés annoncées scintillent même près de la surface.
+    // Les raretés annoncées scintillent près de la surface (pas à travers le noir).
     canvas.save();
     canvas.translate(0, -camY);
     for (final f in fishes) {
       if (!f.isAnnounced || caughtFish.contains(f) || f.y < camY - 50 || f.y > camY + h + 50) continue;
-      if (_darknessAt(f.y / ppm) > 0.4) continue; // Déjà dessiné avec l'obscurité.
-      // Près de la surface, l'auréole est dessinée derrière le poisson (voir plus haut).
+      if (dark > 0.4) continue;
       _drawSparkle(canvas, Offset(f.x, f.y), f.sparkleColor, 0.35);
     }
     // Le poisson recherché porte un repère doré au-dessus de lui, visible même dans le noir.
