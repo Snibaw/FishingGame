@@ -348,7 +348,7 @@ const List<Species> allSpecies = [
   Species(
     id: 'opabinia', name: 'Opabinia', minDepth: 10, maxDepth: 60, world: 1,
     rarity: Rarity.rare, value: 180, xp: 40, sizeCm: 7, speed: 50,
-    length: 56, bodyRatio: 0.35, erratic: true,
+    length: 56, bodyRatio: 0.35,
     color: Color(0xFFE39A86), belly: Color(0xFFF6D3C6),
   ),
   Species(
@@ -372,7 +372,7 @@ const List<Species> allSpecies = [
   Species(
     id: 'eurypteride', name: 'Euryptéride', minDepth: 50, maxDepth: 120, world: 1,
     rarity: Rarity.rare, value: 350, xp: 60, sizeCm: 60, speed: 45,
-    length: 80, bodyRatio: 0.5, erratic: true,
+    length: 80, bodyRatio: 0.5,
     color: Color(0xFF4B5576), belly: Color(0xFFA9B2CF),
   ),
   Species(
@@ -420,7 +420,7 @@ const List<Species> allSpecies = [
   Species(
     id: 'belemnite', name: 'Bélemnite', minDepth: 200, maxDepth: 360, world: 1,
     rarity: Rarity.commun, value: 500, xp: 70, sizeCm: 30, speed: 90,
-    length: 70, bodyRatio: 0.3, erratic: true,
+    length: 70, bodyRatio: 0.3,
     color: Color(0xFFD7957E), belly: Color(0xFFF5D5C8),
   ),
   Species(

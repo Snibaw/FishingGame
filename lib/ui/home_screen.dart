@@ -178,7 +178,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       player.logDive(DiveLog(time: DateTime.now(), depth: 0, gold: 0, fish: const [], note: 'Plongée abandonnée'));
       return;
     }
-    if (outcome.tensionTaught) player.tensionTutoSeen = true;
+    if (outcome.tensionTaught) {
+      if (player.world == 1) {
+        player.invertTutoSeen = true;
+      } else {
+        player.tensionTutoSeen = true;
+      }
+    }
     if (outcome.bossTaught) player.bossTutoSeen = true;
     if (outcome.harpoonTaught) player.harpoonTutoSeen = true;
     if (outcome.brakeTaught) player.brakeTutoSeen = true;
@@ -271,7 +277,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         for (final v in e.value.variants) '${e.key}:$v',
     };
     fx.bossesBeaten = player.bossesBeaten.toSet();
-    fx.tensionTutorial = !player.tensionTutoSeen;
+    fx.tensionTutorial = !(player.world == 1 ? player.invertTutoSeen : player.tensionTutoSeen);
     fx.bossTutorial = !player.bossTutoSeen;
     fx.harpoonTutorial = !player.harpoonTutoSeen;
     // Le frein à deux doigts s'explique quand le plomb rend la descente rapide.

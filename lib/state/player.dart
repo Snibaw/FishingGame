@@ -157,7 +157,11 @@ class Player extends ChangeNotifier {
   static const _key = 'save_v1';
   static const _backupKey = 'save_v1_secours';
 
-  int gold = 0;
+  /// Or de la mer et or de la mer préhistorique : même monnaie, mais chaque monde a sa bourse
+  /// (on ne peut pas faire passer l'or d'un monde à l'autre).
+  int gold0 = 0, gold2 = 0;
+  int get gold => world == 1 ? gold2 : gold0;
+  set gold(int v) => world == 1 ? gold2 = v : gold0 = v;
   int xp = 0;
   int dives = 0;
   int scales = 0;
@@ -214,6 +218,9 @@ class Player extends ChangeNotifier {
 
   /// La jauge de tension (combat de légende) a déjà été expliquée.
   bool tensionTutoSeen = false;
+
+  /// Tuto du ferrage inversé (mer préhistorique).
+  bool invertTutoSeen = false;
 
   /// Le combat de boss (points faibles) a déjà été expliqué.
   bool bossTutoSeen = false;
@@ -311,7 +318,8 @@ class Player extends ChangeNotifier {
     ascensions++;
     final leftover = max(0, pendingCardPicks);
     xp = 0;
-    gold = 0;
+    gold0 = 0;
+    gold2 = 0;
     upgrades.clear();
     upgrades2.clear();
     // On repart dans la mer : les mondes ouverts le restent.
@@ -1155,11 +1163,11 @@ class Player extends ChangeNotifier {
   List<Zone> boatZones(BoatType b) =>
       Zone.of(0).where((z) => z.index <= b.maxZone.index && (z.top <= bestDepth || z == Zone.lagon)).toList();
 
-  bool canBuyBoat(BoatType b) => boatUnlocked(b) && !fleet.containsKey(b) && gold >= b.price;
+  bool canBuyBoat(BoatType b) => boatUnlocked(b) && !fleet.containsKey(b) && gold0 >= b.price;
 
   void buyBoat(BoatType b, [DateTime? now]) {
     if (!canBuyBoat(b)) return;
-    gold -= b.price;
+    gold0 -= b.price;
     fleet[b] = Boat(b, boatZones(b).last, (now ?? DateTime.now()).millisecondsSinceEpoch);
     _changed();
   }
@@ -1216,7 +1224,7 @@ class Player extends ChangeNotifier {
   int boatUpgradeCost(Boat b, BoatUpgrade u) => u.costAt(b.type, b.level(u));
   int boatUpgradePearls(Boat b, BoatUpgrade u) => BoatUpgrade.pearlsAt(b.level(u));
   bool canUpgradeBoat(Boat b, BoatUpgrade u) =>
-      b.level(u) < BoatUpgrade.maxLevel && gold >= boatUpgradeCost(b, u) && pearls >= boatUpgradePearls(b, u);
+      b.level(u) < BoatUpgrade.maxLevel && gold0 >= boatUpgradeCost(b, u) && pearls >= boatUpgradePearls(b, u);
 
   /// Somme des niveaux d'une amélioration sur toute la flotte (bonus de plongée).
   int fleetLevel(BoatUpgrade u) => fleet.values.fold(0, (a, b) => a + b.level(u));
@@ -1224,7 +1232,7 @@ class Player extends ChangeNotifier {
   void upgradeBoat(Boat b, BoatUpgrade u) {
     if (!canUpgradeBoat(b, u)) return;
     // On vide la cale d'abord : la nouvelle vitesse compte à partir de maintenant.
-    gold -= boatUpgradeCost(b, u);
+    gold0 -= boatUpgradeCost(b, u);
     pearls -= boatUpgradePearls(b, u);
     collectBoat(b, save: false);
     b.levels[u] = b.level(u) + 1;
@@ -1313,7 +1321,7 @@ class Player extends ChangeNotifier {
     }
     haul.scales *= (1 + _crewV(b, 'marin_contrebandier') / 100) * (1 + 0.25 * b.level(BoatUpgrade.vivier)) * cap;
     haul.xp *= (1 + _crewV(b, 'marin_apprentie') / 100) * cap;
-    gold += haul.gold.round();
+    gold0 += haul.gold.round();
     scales += (haul.scales * ascensionScaleMult).round();
     xp += (haul.xp * ascensionGoldMult).round();
     pearls += haul.pearls;
@@ -1331,7 +1339,7 @@ class Player extends ChangeNotifier {
     final chef = _fleetV('marin_chef_quai') / 100;
     if (chef > 0 && !all.isEmpty) {
       final g = all.gold * chef, sc = all.scales * chef, x = all.xp * chef;
-      gold += g.round();
+      gold0 += g.round();
       scales += (sc * ascensionScaleMult).round();
       xp += (x * ascensionGoldMult).round();
       all.gold += g;
@@ -1439,7 +1447,7 @@ class Player extends ChangeNotifier {
       card = CardRarity.values[CardRarity.commune.index + idx];
     }
     final loot = ExcursionLoot(gold: p.gold, scales: p.scales, pearls: p.pearls, card: card);
-    gold += loot.gold;
+    gold0 += loot.gold;
     scales += loot.scales;
     pearls += loot.pearls;
     if (card != null) {
@@ -1511,7 +1519,8 @@ class Player extends ChangeNotifier {
   }
 
   Future<void> reset() async {
-    gold = 0;
+    gold0 = 0;
+    gold2 = 0;
     xp = 0;
     dives = 0;
     scales = 0;
@@ -1570,7 +1579,8 @@ class Player extends ChangeNotifier {
         'dailyCardDay': _dailyCardDay,
         'doublonDay': _doublonDay,
         'lastDiveHour': _lastDiveHour,
-        'gold': gold,
+        'gold': gold0,
+        'gold2': gold2,
         'xp': xp,
         'dives': dives,
         'scales': scales,
@@ -1598,7 +1608,8 @@ class Player extends ChangeNotifier {
         'pearlsV2': true,
         'ascensions': ascensions,
         'ascPick': ascensionPickPending,
-        'tensionTuto': tensionTutoSeen,
+        'edgeTuto': tensionTutoSeen,
+        'invertTuto': invertTutoSeen,
         'bossTuto': bossTutoSeen,
         'salvoTuto': harpoonTutoSeen,
         'brakeTuto': brakeTutoSeen,
@@ -1641,7 +1652,8 @@ class Player extends ChangeNotifier {
     _dailyCardDay = j['dailyCardDay'] as String? ?? '';
     _doublonDay = j['doublonDay'] as String? ?? '';
     _lastDiveHour = j['lastDiveHour'] as String? ?? '';
-    gold = j['gold'] as int? ?? 0;
+    gold0 = j['gold'] as int? ?? 0;
+    gold2 = j['gold2'] as int? ?? 0;
     xp = j['xp'] as int? ?? 0;
     dives = j['dives'] as int? ?? 0;
     scales = j['scales'] as int? ?? 0;
@@ -1699,7 +1711,9 @@ class Player extends ChangeNotifier {
     if (j['pearlsV2'] != true) pearls *= 40;
     ascensions = j['ascensions'] as int? ?? 0;
     ascensionPickPending = j['ascPick'] as bool? ?? false;
-    tensionTutoSeen = j['tensionTuto'] as bool? ?? false;
+    // Nouvelle clé : tout le monde voit le tuto des bords électrifiés une fois.
+    tensionTutoSeen = j['edgeTuto'] as bool? ?? false;
+    invertTutoSeen = j['invertTuto'] as bool? ?? false;
     bossTutoSeen = j['bossTuto'] as bool? ?? false;
     // La rafale (ronds numérotés) remplace le harpon : son explication est nouvelle pour tout le monde.
     harpoonTutoSeen = j['salvoTuto'] as bool? ?? false;

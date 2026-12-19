@@ -493,6 +493,40 @@ class DiveGame extends FlameGame {
 
   /// Mer préhistorique : ferrage inversé, le poisson veut entrer dans la zone verte et il faut l'en tenir à l'écart.
   bool _inverted = false;
+
+  /// Bords électrifiés du mini-jeu : toucher un bord bloque la zone 0,5 s.
+  double _shock = 0, _shockCd = 0;
+
+  /// Déplace la zone vers le doigt, sauf pendant un choc. Touche un bord : électrocuté.
+  void _moveZone(double dt, double want, double zw) {
+    if (_shockCd > 0) _shockCd -= dt;
+    if (_shock > 0) {
+      _shock -= dt;
+      if (_shock <= 0) _shockCd = 0.3;
+      return;
+    }
+    reelZone += (want - reelZone) * min(1.0, dt * 18);
+    if (_shockCd <= 0 && (reelZone <= 0.004 || reelZone >= 1 - zw - 0.004)) {
+      _shock = 0.5;
+      _cleanReel = false;
+      bumpFlash = 0.3;
+      Feel.heavy();
+      Feel.play(Sfx.rebond, volume: 0.6);
+      final bar = reelBar;
+      _floaters.add(_Floater('Bzzz !', bar.left + bar.width * (reelZone + zw / 2), camY + bar.bottom + 30, const Color(0xFFFFF176), big: true));
+    }
+  }
+
+  /// Premier mini-jeu (de chaque monde) : on explique les règles avant de commencer.
+  void _maybeReelRulesTuto() {
+    if (!stats.cards.tensionTutorial) return;
+    stats.cards.tensionTutorial = false;
+    tensionTutoSeen = true;
+    _tensionTuto = true;
+    _tensionTutoTime = 0;
+    _reelWaitTap = false;
+    bannerTime = 0;
+  }
   static const _tensionPhase = false;
 
   // --- Entrées transmises par le widget ---
@@ -2200,12 +2234,15 @@ class DiveGame extends FlameGame {
     pullCooldown = 1.2;
     reelZone = ((targetX - reelBar.left) / reelBar.width - stats.reelZone / 2).clamp(0.0, 1 - stats.reelZone);
     reelProgress = 0.35;
+    _shock = 0;
+    _shockCd = 0.6;
     if (_inverted) {
       // Il part d'un bord, la zone de l'autre.
       reelFish = reelZone + stats.reelZone / 2 < 0.5 ? 0.92 : 0.08;
       reelSpeed = 1;
       if (f.s.boss) reelDifficulty *= 1.35;
       _showBanner(f.s.boss ? 'Combat de boss ! Il te chasse !' : 'Il te chasse ! Garde-le hors de la zone !', 2, const Color(0xFFFF8A65));
+      _maybeReelRulesTuto();
       return;
     }
     if (reelTutorial && !_reelTutoDone) {
@@ -2216,6 +2253,8 @@ class DiveGame extends FlameGame {
       bannerTime = 0;
       return;
     }
+    _maybeReelRulesTuto();
+    if (_tensionTuto) return;
     // La feinte se comprend toute seule : pas de texte pour elle.
     if (f.s.boss || caughtFish.length > 1 || reelStyle != ReelStyle.feinte) {
       _showBanner(f.s.boss ? 'Combat de boss !' : (caughtFish.length > 1 ? 'Ferre le plus coriace !' : reelStyle.intro), 2);
@@ -2374,7 +2413,7 @@ class DiveGame extends FlameGame {
     // La zone suit le doigt : on glisse à gauche ou à droite pour garder le poisson dedans.
     final bar = reelBar;
     final want = ((targetX - bar.left) / bar.width - stats.reelZone / 2).clamp(0.0, 1 - stats.reelZone);
-    reelZone += (want - reelZone) * min(1.0, dt * 18);
+    _moveZone(dt, want, stats.reelZone);
 
     final inside = reelFish >= reelZone && reelFish <= reelZone + stats.reelZone;
     if (pulling) {
@@ -2403,7 +2442,7 @@ class DiveGame extends FlameGame {
     final zw = stats.reelZone;
     final bar = reelBar;
     final want = ((targetX - bar.left) / bar.width - zw / 2).clamp(0.0, 1 - zw);
-    reelZone += (want - reelZone) * min(1.0, dt * 18);
+    _moveZone(dt, want, zw);
     final center = reelZone + zw / 2;
     // Il vise la zone avec un temps de retard, et bondit de temps en temps.
     reelRetarget -= dt;
@@ -3297,6 +3336,16 @@ class DiveGame extends FlameGame {
             ? (inside ? Color.fromRGBO(255, 82, 82, 0.6 + 0.3 * sin(clock * 25)) : const Color(0xCC7CFC9A))
             : (inside ? const Color(0xCC7CFC9A) : const Color(0x997CB8FC)),
     );
+    _drawElectricEdges(canvas, bar);
+    if (_shock > 0) {
+      // Électrocuté : la zone grésille, bloquée.
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(zone.inflate(2), const Radius.circular(18)),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 4
+            ..color = Color.fromRGBO(255, 241, 118, 0.6 + 0.4 * sin(clock * 60)));
+    }
     // Avant une saccade, il tremble : c'est le signal pour se préparer.
     final shake = reelTell > 0 ? sin(clock * 90) * 3 : 0.0;
     drawFish(canvas, f.s, Offset(bar.left + bar.width * reelFish + shake, bar.center.dy),
@@ -3337,6 +3386,24 @@ class DiveGame extends FlameGame {
     }
     if (_reelTuto) _renderReelTuto(canvas, panel, bar);
     if (_tensionTuto) _renderTensionTuto(canvas, panel, bar);
+  }
+
+  /// Bords électrifiés de la barre : petits éclairs jaunes qui crépitent.
+  void _drawElectricEdges(Canvas canvas, Rect bar) {
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..strokeCap = StrokeCap.round
+      ..color = Color.fromRGBO(255, 241, 118, 0.55 + 0.45 * sin(clock * 23).abs());
+    for (final side in [-1.0, 1.0]) {
+      final x = side < 0 ? bar.left + 3 : bar.right - 3;
+      final path = Path()..moveTo(x, bar.top + 2);
+      for (var i = 1; i <= 5; i++) {
+        final jitter = sin(clock * 40 + i * 2.1 + side) * 4;
+        path.lineTo(x - side * (4 + jitter.abs()) * (i.isOdd ? 1 : 0.2), bar.top + 2 + i * (bar.height - 4) / 5);
+      }
+      canvas.drawPath(path, paint);
+    }
   }
 
   /// Le doigt qui montre le geste du mini-jeu, façon tutoriel de jeu de pêche.
@@ -3386,19 +3453,21 @@ class DiveGame extends FlameGame {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 3
           ..color = const Color(0xFFE0573A));
-    // Flèche vers la jauge rouge au-dessus de la barre.
-    final t = Rect.fromLTWH(bar.left, bar.top - 16, bar.width, 6);
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(t.inflate(4), const Radius.circular(6)),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
-          ..color = Color.fromRGBO(255, 209, 102, 0.6 + 0.4 * sin(clock * 6)));
-    _text(canvas, 'Jauge de tension', Offset(box.center.dx, top + 6), size: 17, bold: true, center: true,
+    // Les deux bords électrifiés clignotent.
+    for (final x in [bar.left, bar.right]) {
+      canvas.drawCircle(Offset(x, bar.center.dy), 24,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..color = Color.fromRGBO(255, 241, 118, 0.5 + 0.5 * sin(clock * 8)));
+    }
+    _text(canvas, 'Le mini-jeu', Offset(box.center.dx, top + 6), size: 17, bold: true, center: true,
         color: const Color(0xFFE0573A), shadow: false);
     _text(
         canvas,
-        'Quand le cadre devient rouge, il tire !\nÉcarte la zone verte et laisse-le filer.\nSi tu le retiens, la jauge se remplit\net le fil casse.',
+        _inverted
+            ? 'Ici, il te chasse : garde le poisson HORS\nde la zone verte pour remplir la jauge.\nLes bords sont électrifiés : les toucher\nte bloque une demi-seconde !'
+            : 'Garde le poisson DANS la zone verte\npour remplir la jauge jaune.\nLes bords sont électrifiés : les toucher\nte bloque une demi-seconde !',
         Offset(box.center.dx, top + 30),
         size: 13,
         center: true,

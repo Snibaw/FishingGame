@@ -189,6 +189,12 @@ class DiveStats {
     c.scaleMult *= 1 + 0.05 * l(Upgrade.grattoir);
     c.hitCost *= 1 - 0.03 * l(Upgrade.combinaison);
     c.variantLuck *= 1 + 0.06 * l(Upgrade.cuillere);
+    // La mer préhistorique rapporte nettement plus (or et écailles).
+    if (world == 1) {
+      c.sellMult *= 1.5;
+      c.scaleMult *= 3;
+      c.chestGoldMult *= 2;
+    }
     return DiveStats(
       diveTime: 14.0 + 4.0 * l(Upgrade.poumons) + c.extraDiveTime,
       descentSpeed: (4.5 + 0.9 * l(Upgrade.plomb)) * c.descentMult,
