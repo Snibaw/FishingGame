@@ -1669,7 +1669,9 @@ class DiveGame extends FlameGame {
     f.cocoon = null;
     final fx = stats.cards;
     if (fx.bossEvolve > 0 && fx.bosses && rng.nextDouble() < fx.bossEvolve) {
-      final bosses = bossLadderOf(realm).where((b) => !fx.bossesBeaten.contains(b.id) && !_bossSpawned.contains(b.id)).toList();
+      final bosses = bossLadderOf(realm)
+          .where((b) => (stats.apexMode || !fx.bossesBeaten.contains(b.id)) && !_bossSpawned.contains(b.id))
+          .toList();
       if (bosses.isNotEmpty) {
         final b = bosses[rng.nextInt(bosses.length)];
         _bossSpawned.add(b.id);
@@ -1803,16 +1805,20 @@ class DiveGame extends FlameGame {
     final boss = _realmBosses.where((b) => !_bossSpawned.contains(b.id) && prev < b.minDepth && depth >= b.minDepth - 9).firstOrNull;
     if (boss != null) {
       _bossSpawned.add(boss.id);
-      // Un boss vaincu ne revient plus (jusqu'à la prochaine ascension).
-      if (!stats.cards.bosses || stats.cards.bossesBeaten.contains(boss.id)) return;
+      // Un boss vaincu ne revient plus (jusqu'à la prochaine ascension), sauf en Mode Boss Apex.
+      if (!stats.cards.bosses || (!stats.apexMode && stats.cards.bossesBeaten.contains(boss.id))) return;
       final s = boss;
       final len = min(s.length * 0.75, size.x * 0.62);
       // Il arrive d'en dessous, hors de l'écran : l'annonce laisse le temps de se préparer.
       final y = max(s.minDepth * ppm, camY + size.y * 1.35);
       // Un boss peut porter une mutation : elle reste cachée pendant le combat et se révèle à la capture.
-      final f = SwimmingFish(s, size.x * (0.3 + 0.4 * rng.nextDouble()), y, rng.nextBool() ? 1 : -1, s.speed * 0.5, len,
+      final f = SwimmingFish(s, size.x * (0.3 + 0.4 * rng.nextDouble()), y, rng.nextBool() ? 1 : -1,
+          s.speed * (stats.apexMode ? 0.68 : 0.5), len,
           mutation: Mutation.roll(rng, stats.cards.mutationLuck))
         ..wobble = 0;
+      if (stats.apexMode) {
+        _floaters.add(_Floater('Boss Apex : ${s.name} !', size.x / 2, camY + size.y * 0.35, const Color(0xFFFFD166), big: true));
+      }
       fishes.add(f);
     }
   }

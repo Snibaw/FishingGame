@@ -244,6 +244,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       for (final c in results)
         if (c.species.boss && player.beatBoss(c.species.id)) c.species.name,
     ];
+    final apexCount = player.apexMode ? results.where((c) => c.species.boss).length : 0;
     final records = player.recordDiveResults(
         catches: results, maxDepth: outcome.maxDepth, chests: outcome.chests.length, dodges: outcome.perfectDodges, bestCombo: outcome.bestCombo);
     // Records battus et succès nouveaux : envoyés à Google en fin de plongée (rien sinon).
@@ -255,6 +256,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       fish: [for (final c in results) c.species.name],
       note: [
         if (newBosses.isNotEmpty) 'Première victoire contre ${newBosses.join(', ')} : un tirage de carte offert',
+        if (apexCount > 0) 'Boss Apex vaincu${apexCount > 1 ? 's' : ''} ($apexCount) : bonus de perles',
         if (outcome.chestsLost > 0) outcome.chestsLost > 1 ? '${outcome.chestsLost} coffres perdus' : 'Coffre perdu',
       ].join('\n'),
     ));

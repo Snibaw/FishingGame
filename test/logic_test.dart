@@ -444,4 +444,17 @@ void main() {
     expect(r.constellationStars, 4);
     expect(r.bestAscensionLevel, 45);
   });
+
+  test('mode boss apex : donne +25 perles par boss vaincu', () {
+    final p = Player()..ascensions = 7;
+    for (final b in bossLadderOf(0)) {
+      p.bossesBeaten.add(b.id);
+    }
+    expect(p.apexUnlocked, isTrue);
+    p.toggleApex();
+    expect(p.apexMode, isTrue);
+    final before = p.pearls;
+    p.beatBoss(bossLadderOf(0).first.id);
+    expect(p.pearls, greaterThanOrEqualTo(before + Player.apexBossPearls));
+  });
 }

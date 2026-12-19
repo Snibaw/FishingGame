@@ -1401,13 +1401,15 @@ class Player extends ChangeNotifier {
 
   bool get leviathanAvailable => _leviathanDay != _dayKey(DateTime.now());
 
+  static const apexBossPearls = 25;
+
   /// Un boss ramené : la première victoire donne un tirage de carte. Renvoie true si c'est la première.
   bool beatBoss(String id) {
     if (id == 'boss_leviathan') _leviathanDay = _dayKey(DateTime.now());
     final first = bossesBeaten.add(id);
     bossWins++;
     if (first) bonusCardPicks++;
-    final bp = constellationBonuses.bossPearls;
+    final bp = constellationBonuses.bossPearls + (apexMode ? apexBossPearls : 0);
     if (bp > 0) pearls += _boostPearls(bp);
     _changed();
     return first;
