@@ -189,6 +189,7 @@ class DiveStats {
     this.startDepth = 0,
     this.curses = const {},
     this.apexMode = false,
+    this.apexBossesBeaten = const {},
     this.lure,
     this.mascot,
     this.mascotLevel = 0,
@@ -217,6 +218,7 @@ class DiveStats {
   /// Malédictions actives, mode Boss Apex, leurre et mascotte.
   final Set<String> curses;
   final bool apexMode;
+  final Set<String> apexBossesBeaten;
   final String? lure;
   final String? mascot;
   final int mascotLevel;

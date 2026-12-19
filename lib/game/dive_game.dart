@@ -1670,7 +1670,7 @@ class DiveGame extends FlameGame {
     final fx = stats.cards;
     if (fx.bossEvolve > 0 && fx.bosses && rng.nextDouble() < fx.bossEvolve) {
       final bosses = bossLadderOf(realm)
-          .where((b) => (stats.apexMode || !fx.bossesBeaten.contains(b.id)) && !_bossSpawned.contains(b.id))
+          .where((b) => (stats.apexMode ? !stats.apexBossesBeaten.contains(b.id) : !fx.bossesBeaten.contains(b.id)) && !_bossSpawned.contains(b.id))
           .toList();
       if (bosses.isNotEmpty) {
         final b = bosses[rng.nextInt(bosses.length)];
@@ -1805,8 +1805,9 @@ class DiveGame extends FlameGame {
     final boss = _realmBosses.where((b) => !_bossSpawned.contains(b.id) && prev < b.minDepth && depth >= b.minDepth - 9).firstOrNull;
     if (boss != null) {
       _bossSpawned.add(boss.id);
-      // Un boss vaincu ne revient plus (jusqu'à la prochaine ascension), sauf en Mode Boss Apex.
-      if (!stats.cards.bosses || (!stats.apexMode && stats.cards.bossesBeaten.contains(boss.id))) return;
+      // En mode normal : le boss ne revient plus après victoire. En mode Apex : il revient une 2e fois puis reste vaincu.
+      final alreadyBeaten = stats.apexMode ? stats.apexBossesBeaten.contains(boss.id) : stats.cards.bossesBeaten.contains(boss.id);
+      if (!stats.cards.bosses || alreadyBeaten) return;
       final s = boss;
       final len = min(s.length * 0.75, size.x * 0.62);
       // Il arrive d'en dessous, hors de l'écran : l'annonce laisse le temps de se préparer.

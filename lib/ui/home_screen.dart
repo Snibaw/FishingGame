@@ -226,14 +226,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               h.mult *
               player.ascensionGoldMult *
               diveGold *
-              (h.species.boss ? fx.bossLoot * (player.apexMode ? 4 : 1) : 1) *
+              (h.species.boss ? fx.bossLoot * (player.apexMode ? 2.5 : 1) : 1) *
               (_rng.nextDouble() < fx.luckyChance ? 5 : 1) *
               fx.valueFor(h.species, daily: player.dailyActive && h.species.id == daily.id),
           variant: h.variant,
           mutation: h.mutation,
           isDaily: player.dailyActive && h.species.id == daily.id,
-          // Chaque ascension : +50 % d'or et d'XP, +25 % d'écailles. Boss Apex : ×4 XP.
-          xpMult: fx.xpMult * h.xpMult * player.ascensionGoldMult * soul * (h.species.boss && player.apexMode ? 4 : 1),
+          // Chaque ascension : +50 % d'or et d'XP, +25 % d'écailles. Boss Apex : +150 % XP.
+          xpMult: fx.xpMult * h.xpMult * player.ascensionGoldMult * soul * (h.species.boss && player.apexMode ? 2.5 : 1),
           scaleMult: fx.scaleMult * player.ascensionScaleMult * soul * (h.species.boss ? fx.bossLoot : 1),
           extraScales: fx.flatScales,
         )),
@@ -408,6 +408,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       startDepth: player.startDepth,
       curses: player.activeCurses.map((c) => c.name).toSet(),
       apexMode: player.apexMode,
+      apexBossesBeaten: player.apexBossesBeaten.toSet(),
       lure: lure?.name,
       mascot: player.activeMascot?.name,
       mascotLevel: player.activeMascot == null ? 0 : player.mascotLevel(player.activeMascot!),

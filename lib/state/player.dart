@@ -394,7 +394,8 @@ class Player extends ChangeNotifier {
     upgrades4.clear();
     mysteryBoxBuys = 0;
     startDepth = 0;
-    apexMode = false;
+    apexWorlds.clear();
+    apexBossesBeaten.clear();
     // On repart dans la mer : les mondes ouverts le restent.
     world = 0;
     // Les boss reviennent à chaque ascension.
@@ -1233,12 +1234,30 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
-  // --- Boss Apex (Ascension 7) ---
-  bool apexMode = false;
+  // --- Boss Apex (Ascension 7+, lié au monde) ---
+  /// Mondes où le mode Boss Apex est actuellement activé.
+  final Set<int> apexWorlds = {};
+  /// Boss déjà vaincus en mode Apex dans ce cycle (ne réapparaissent plus avant la prochaine ascension).
+  final Set<String> apexBossesBeaten = {};
+
+  bool apexActiveIn(int w) => apexWorlds.contains(w);
+  bool get apexMode => apexActiveIn(world);
+
+  int apexTotalIn(int w) => bossLadderOf(w).length;
+  int apexRemainingIn(int w) => bossLadderOf(w).where((b) => !apexBossesBeaten.contains(b.id)).length;
+  int get apexTotal => apexTotalIn(world);
+  int get apexRemaining => apexRemainingIn(world);
+
   bool get apexUnlocked => ascensions >= 7 && bossLadderOf(world).every((b) => bossesBeaten.contains(b.id));
+  bool get canToggleApex => apexMode || apexUnlocked;
+
   void toggleApex() {
+    if (apexWorlds.remove(world)) {
+      _changed();
+      return;
+    }
     if (!apexUnlocked) return;
-    apexMode = !apexMode;
+    apexWorlds.add(world);
     _changed();
   }
 
@@ -1409,7 +1428,8 @@ class Player extends ChangeNotifier {
     final first = bossesBeaten.add(id);
     bossWins++;
     if (first) bonusCardPicks++;
-    final bp = constellationBonuses.bossPearls + (apexMode ? apexBossPearls : 0);
+    final firstApex = apexMode && apexBossesBeaten.add(id);
+    final bp = constellationBonuses.bossPearls + (firstApex ? apexBossPearls : 0);
     if (bp > 0) pearls += _boostPearls(bp);
     _changed();
     return first;
@@ -1982,7 +2002,8 @@ class Player extends ChangeNotifier {
         'ascBestLv': bestAscensionLevel,
         'ascLastStars': lastAscensionStars,
         'curses': activeCurses.map((c) => c.name).toList(),
-        'apex': apexMode,
+        'apexWorlds': apexWorlds.toList(),
+        'apexBeaten': apexBossesBeaten.toList(),
         'mascot': activeMascot?.name,
         'mascotLv': {for (final e in mascotLevels.entries) e.key.name: e.value},
         'ctDay': _contractDay,
@@ -2116,7 +2137,12 @@ class Player extends ChangeNotifier {
       ..addAll((j['curses'] as List<dynamic>? ?? [])
           .map((n) => Curse.values.where((c) => c.name == n).firstOrNull)
           .whereType<Curse>());
-    apexMode = j['apex'] as bool? ?? false;
+    apexWorlds
+      ..clear()
+      ..addAll((j['apexWorlds'] as List<dynamic>? ?? const []).whereType<int>());
+    apexBossesBeaten
+      ..clear()
+      ..addAll((j['apexBeaten'] as List<dynamic>? ?? const []).whereType<String>());
     activeMascot = Mascot.values.where((m) => m.name == j['mascot']).firstOrNull;
     mascotLevels.clear();
     (j['mascotLv'] as Map<String, dynamic>? ?? {}).forEach((k, v) {

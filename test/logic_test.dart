@@ -445,16 +445,47 @@ void main() {
     expect(r.bestAscensionLevel, 45);
   });
 
-  test('mode boss apex : donne +25 perles par boss vaincu', () {
+  test('mode boss apex : lié au monde, 1 seule victoire Apex par boss et sauvegarde', () async {
     final p = Player()..ascensions = 7;
-    for (final b in bossLadderOf(0)) {
+    final ladder0 = bossLadderOf(0);
+    for (final b in ladder0) {
       p.bossesBeaten.add(b.id);
     }
     expect(p.apexUnlocked, isTrue);
+    expect(p.apexRemaining, ladder0.length);
     p.toggleApex();
     expect(p.apexMode, isTrue);
+    // Changer de monde désactive la vue Apex (lié au monde).
+    p.world = 1;
+    expect(p.apexMode, isFalse);
+    expect(p.apexActiveIn(0), isTrue);
+    p.world = 0;
+    expect(p.apexMode, isTrue);
+
+    // Battre un boss en Apex le retire définitivement du compteur et donne les perles une seule fois.
     final before = p.pearls;
-    p.beatBoss(bossLadderOf(0).first.id);
+    p.beatBoss(ladder0.first.id);
     expect(p.pearls, greaterThanOrEqualTo(before + Player.apexBossPearls));
+    expect(p.apexRemaining, ladder0.length - 1);
+
+    // Désactiver puis réactiver ne réinitialise pas le compteur.
+    p.toggleApex();
+    expect(p.apexMode, isFalse);
+    p.toggleApex();
+    expect(p.apexMode, isTrue);
+    expect(p.apexRemaining, ladder0.length - 1);
+
+    // Le re-battre une 2e fois en Apex ne redonne pas les perles Apex.
+    final afterFirst = p.pearls;
+    p.beatBoss(ladder0.first.id);
+    expect(p.pearls, afterFirst);
+
+    // Sauvegarde / rechargement conserve apexWorlds et apexBossesBeaten.
+    final saved = p.exportSave();
+    final r = Player();
+    expect(await r.importSave(saved), isTrue);
+    expect(r.apexActiveIn(0), isTrue);
+    expect(r.apexBossesBeaten, contains(ladder0.first.id));
+    expect(r.apexRemainingIn(0), ladder0.length - 1);
   });
 }

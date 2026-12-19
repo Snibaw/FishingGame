@@ -1708,8 +1708,8 @@ class _AltarPanel extends StatelessWidget {
                         children: [
                           const Text('Boss Apex (A7+)', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
                           Text(
-                            p.apexUnlocked
-                                ? 'Boss beaucoup plus forts : ×4 or, ×4 XP et +${Player.apexBossPearls} perles'
+                            p.canToggleApex
+                                ? '+150 % or & XP · +${Player.apexBossPearls} perles (${p.apexRemaining}/${p.apexTotal} restants)'
                                 : 'Bats tous les boss du monde (A7+)',
                             style: const TextStyle(color: Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w700),
                           ),
@@ -1718,7 +1718,7 @@ class _AltarPanel extends StatelessWidget {
                     ),
                     Switch(
                       value: p.apexMode,
-                      onChanged: p.apexUnlocked ? (_) => p.toggleApex() : null,
+                      onChanged: p.canToggleApex ? (_) => p.toggleApex() : null,
                     ),
                   ],
                 ),
