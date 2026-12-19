@@ -811,13 +811,12 @@ Future<void> showAwayRecap(BuildContext context, Player player) {
     if (haul.pearls > 0) 'pearl': haul.pearls,
   };
   Wallet.hold(gains);
+  // Toucher à côté ferme aussi le récapitulatif : les gains volent quand même vers les compteurs.
   return showWoodSheet(
     context: context,
-    isDismissible: false,
-    enableDrag: false,
     builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
       return PopScope(
-        canPop: done,
+        canPop: true,
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -869,7 +868,14 @@ Future<void> showAwayRecap(BuildContext context, Player player) {
         ),
       );
     }),
-  );
+  ).then((_) {
+    if (done) return;
+    done = true;
+    Feel.play(Sfx.pieces);
+    if (!context.mounted) return Wallet.release(gains);
+    final size = MediaQuery.sizeOf(context);
+    Wallet.fly(context, Offset(size.width / 2, size.height / 2), gains);
+  });
 }
 
 /// Butin d'une excursion.

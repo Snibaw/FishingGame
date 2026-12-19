@@ -260,19 +260,19 @@ Future<T?> showWoodSheet<T>({
   final shown = wallet && Wallet.read != null;
   final route = showModalBottomSheet<T>(
     context: context,
-    isScrollControlled: isScrollControlled,
+    // Toujours limité à l'écran : un petit menu trop haut (petit téléphone) défile au lieu de déborder.
+    isScrollControlled: true,
     isDismissible: isDismissible,
     enableDrag: enableDrag,
     backgroundColor: Colors.transparent,
     // Le haut de l'écran reste libre pour les monnaies.
-    constraints: shown
-        ? BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height - MediaQuery.paddingOf(context).top - 62)
-        : null,
+    constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height - MediaQuery.paddingOf(context).top - (shown ? 62 : 16)),
     builder: (ctx) => Padding(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
       child: WoodPanel(
         padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
-        child: builder(ctx),
+        child: isScrollControlled ? builder(ctx) : SingleChildScrollView(child: builder(ctx)),
       ),
     ),
   );
@@ -311,6 +311,9 @@ class Wallet {
 
   /// Fait voler les gains de [from] (un point de l'écran) vers leurs compteurs, avec « +X ».
   /// Les montants doivent avoir été mis de côté avec [hold] (sinon les compteurs sont déjà à jour).
+  /// Gains gardés en attente qui arrivent sans animation (écran déjà fermé).
+  static void release(Map<String, int> gains) => gains.forEach(_land);
+
   static void fly(BuildContext context, Offset from, Map<String, int> gains) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) {

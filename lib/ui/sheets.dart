@@ -348,13 +348,12 @@ class _ZoneCollection extends StatelessWidget {
 /// Série de connexion : sept jours de récompenses, celle du jour à ramasser.
 Future<void> showStreakSheet(BuildContext context, Player player, int day) {
   var claimed = false;
+  // Toucher à côté ferme aussi le cadeau : il est alors ramassé quand même.
   return showWoodSheet(
     context: context,
-    isDismissible: false,
-    enableDrag: false,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, set) => PopScope(
-        canPop: claimed,
+        canPop: true,
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -394,7 +393,11 @@ Future<void> showStreakSheet(BuildContext context, Player player, int day) {
         ),
       ),
     ),
-  );
+  ).then((_) {
+    if (claimed) return;
+    Feel.play(Sfx.pieces);
+    player.claimStreak(day);
+  });
 }
 
 class _StreakTile extends StatelessWidget {
@@ -794,11 +797,12 @@ Future<void> showDiveLoot(BuildContext context,
           Text(value, style: const TextStyle(color: Sea.ink, fontSize: 18, fontWeight: FontWeight.w900)),
         ]),
       );
+  var flown = false;
+  // Toucher à côté ferme aussi le butin : les gains volent quand même vers les compteurs.
   return showDialog(
     context: context,
-    barrierDismissible: false,
-    // Seul « Récupérer » ferme le butin (ni toucher à côté, ni le geste retour).
-    builder: (ctx) => PopScope(canPop: false, child: Dialog(
+    barrierDismissible: true,
+    builder: (ctx) => PopScope(canPop: true, child: Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
       insetPadding: const EdgeInsets.symmetric(horizontal: 22),
@@ -863,6 +867,7 @@ Future<void> showDiveLoot(BuildContext context,
                     final rb = bctx.findRenderObject() as RenderBox?;
                     final from = rb == null ? Offset.zero : rb.localToGlobal(rb.size.center(Offset.zero));
                     Feel.play(Sfx.pieces);
+                    flown = true;
                     Wallet.fly(ctx, from, gains);
                     Navigator.pop(ctx);
                   }),
@@ -871,7 +876,13 @@ Future<void> showDiveLoot(BuildContext context,
         ),
       ),
     ),)
-  );
+  ).then((_) {
+    if (flown) return;
+    if (!context.mounted) return Wallet.release(gains);
+    Feel.play(Sfx.pieces);
+    final size = MediaQuery.sizeOf(context);
+    Wallet.fly(context, Offset(size.width / 2, size.height / 2), gains);
+  });
 }
 
 class _LootTile extends StatelessWidget {
