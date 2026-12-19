@@ -1977,20 +1977,34 @@ Future<void> showShopSheet(BuildContext context, Player player) {
                 ),
             // Appâts en bas : les cartes passent en premier (Romain).
             if (player.unlocked(Feature.cartes)) const SizedBox(height: 14),
-            const _ShopSection(icon: 'rod', title: 'Appâts'),
+            _ShopSection(
+              icon: 'rod',
+              title: player.doubleBaitUnlocked
+                  ? 'Appâts (${(player.bait != null ? 1 : 0) + (player.bait2 != null ? 1 : 0)}/2)'
+                  : 'Appâts',
+            ),
             for (final b in Bait.values)
-              _ShopTile(
-                icon: 'rod',
-                title: b.label,
-                text: b.description,
-                price: b.price,
-                tag: player.bait == b ? (player.baitDives > 1 ? 'Prêt (${player.baitDives})' : 'Prêt') : null,
-                enabled: player.bait == null && player.scales >= b.price,
-                onBuy: () {
-                  Feel.play(Sfx.pieces);
-                  player.buyBait(b);
-                },
-              ),
+              Builder(builder: (_) {
+                final in1 = player.bait == b;
+                final in2 = player.bait2 == b;
+                final canSlot1 = player.bait == null;
+                final canSlot2 = player.doubleBaitUnlocked && player.bait != null && player.bait2 == null && !in1;
+                final tag = in1
+                    ? (player.baitDives > 1 ? 'Prêt (${player.baitDives})' : 'Prêt')
+                    : (in2 ? (player.bait2Dives > 1 ? 'Prêt 2 (${player.bait2Dives})' : 'Prêt 2') : null);
+                return _ShopTile(
+                  icon: 'rod',
+                  title: b.label,
+                  text: b.description,
+                  price: b.price,
+                  tag: tag,
+                  enabled: (canSlot1 || canSlot2) && player.scales >= b.price,
+                  onBuy: () {
+                    Feel.play(Sfx.pieces);
+                    player.buyBait(b, slot2: !canSlot1 && canSlot2);
+                  },
+                );
+              }),
           ],
         ),
       ),

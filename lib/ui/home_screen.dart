@@ -661,12 +661,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           ),
                         ),
                       ],
-                      if (player.bait != null) ...[
+                      if (player.bait != null || player.bait2 != null) ...[
                         const SizedBox(height: 8),
                         _Glass(
-                          child: Text('Appât prêt : ${player.bait!.label}',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w700)),
+                          child: Text(
+                            player.bait != null && player.bait2 != null
+                                ? 'Appâts prêts : ${player.bait!.label} · ${player.bait2!.label}'
+                                : 'Appât prêt : ${(player.bait ?? player.bait2)!.label}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w700),
+                          ),
                         ),
                       ],
                       const Spacer(),
