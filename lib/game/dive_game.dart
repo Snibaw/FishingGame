@@ -493,6 +493,7 @@ class DiveGame extends FlameGame {
 
   /// Mer préhistorique : ferrage inversé, le poisson veut entrer dans la zone verte et il faut l'en tenir à l'écart.
   bool _inverted = false;
+  double _invT = 0;
 
   /// Bords électrifiés du mini-jeu : toucher un bord bloque la zone 0,5 s.
   double _shock = 0, _shockCd = 0;
@@ -2241,7 +2242,8 @@ class DiveGame extends FlameGame {
       // Il part d'un bord, la zone de l'autre.
       reelFish = reelZone + stats.reelZone / 2 < 0.5 ? 0.92 : 0.08;
       reelSpeed = 1;
-      if (f.s.boss) reelDifficulty *= 1.35;
+      _invT = 0;
+      if (f.s.boss) reelDifficulty *= 1.2;
       _showBanner(f.s.boss ? 'Combat de boss ! Il te chasse !' : 'Il te chasse ! Garde-le hors de la zone !', 2, const Color(0xFFFF8A65));
       _maybeReelRulesTuto();
       return;
@@ -2439,7 +2441,9 @@ class DiveGame extends FlameGame {
   /// Ferrage inversé : le poisson fonce vers la zone, on la déplace pour l'esquiver.
   /// La jauge monte tant qu'il reste dehors, et descend dès qu'il y entre.
   void _updateInvertedReel(double dt) {
-    final d = reelDifficulty;
+    _invT += dt;
+    // Boss : progressif, tranquille au début puis de plus en plus déchaîné (jusqu'à ×2).
+    final d = reelDifficulty * (hooked?.s.boss ?? false ? 1 + min(1.0, _invT / 25) : 1);
     final zw = stats.reelZone;
     final bar = reelBar;
     final want = ((targetX - bar.left) / bar.width - zw / 2).clamp(0.0, 1 - zw);

@@ -119,10 +119,17 @@ class _ChaseFight extends _HuntFight {
   bool checked = false;
   int lunges = 0;
 
+  /// Charge double : il rebondit tout de suite d'en dessous, sous l'hameçon.
+  bool _again = false;
+
   double get _hookScreenY => g.size.y * 0.42;
   double get _restY => g.size.y + _len * 0.12;
-  double get _warn => max(0.32, 0.85 - 0.06 * lunges);
-  double get _lungeSpeed => g.size.y * (2.2 + 0.18 * lunges);
+
+  // Lent au début pour comprendre, puis de plus en plus vite : à la fin, la colonne rouge
+  // apparaît quand il est déjà en train de charger.
+  double get _warn => max(0.08, 0.85 - 0.1 * lunges);
+  double get _lungeSpeed => g.size.y * min(8.0, 2.2 + 0.55 * lunges);
+  double get _rest => max(0.12, 1.3 - 0.16 * lunges);
   double get _hitHalf => _thick * 0.5 + 12;
 
   @override
@@ -137,9 +144,9 @@ class _ChaseFight extends _HuntFight {
     switch (state) {
       case 0:
         // Il suit l'hameçon par en dessous, avec retard.
-        bossX += (g.hookX - bossX) * min(1.0, dt * 2.2);
+        bossX += (g.hookX - bossX) * min(1.0, dt * (2.2 + 0.6 * lunges));
         bossY = _restY + sin(t * 2) * 10;
-        if (stateT > max(0.5, 1.3 - 0.07 * lunges)) {
+        if (stateT > _rest) {
           state = 1;
           stateT = 0;
           lockX = bossX;
@@ -163,14 +170,26 @@ class _ChaseFight extends _HuntFight {
             _bitten('Croqué !');
           } else {
             lunges++;
-            _gain(0.12, 'Esquivé !', Offset(g.hookX, _hookScreenY - 40));
+            _gain(0.065, 'Esquivé !', Offset(g.hookX, _hookScreenY - 40));
+            // Plus tard dans le combat, il enchaîne parfois une deuxième charge tout de suite.
+            if (!_again && lunges >= 4 && g.rng.nextDouble() < min(0.7, 0.15 * (lunges - 3))) _again = true;
           }
         }
         if (bossY + _len / 2 < -40) {
-          state = 3;
-          stateT = 0;
-          bossY = h + _len * 0.7;
-          bossX = g.size.x * (0.15 + 0.7 * g.rng.nextDouble());
+          if (_again && capture < 1 && capture > 0) {
+            _again = false;
+            state = 1;
+            stateT = 0;
+            bossY = _restY;
+            lockX = g.hookX;
+            bossX = lockX;
+          } else {
+            _again = false;
+            state = 3;
+            stateT = 0;
+            bossY = h + _len * 0.7;
+            bossX = g.size.x * (0.15 + 0.7 * g.rng.nextDouble());
+          }
         }
       case 3:
         bossY += (_restY - bossY) * min(1.0, dt * 3);
@@ -179,7 +198,8 @@ class _ChaseFight extends _HuntFight {
           stateT = 0;
         }
     }
-    _checkEnd();
+    // Jamais de fin de combat au milieu d'une charge : on attend qu'il soit reparti.
+    if (state == 0 || state == 3 || capture <= 0) _checkEnd();
   }
 
   @override
@@ -220,16 +240,18 @@ class _ChaseFight extends _HuntFight {
   }
 }
 
-/// Une zone rouge : là où il va mordre.
+/// Une zone rouge : là où il va mordre. Un cercle blanc se referme dessus ; quand il touche le bord rouge, il mord.
 class _RedZone {
-  _RedZone(this.c, this.r);
+  _RedZone(this.c, this.r, this.born, this.bite);
   final Offset c;
-  final double r;
+  final double r, born, bite;
+  bool done = false;
 }
 
-/// Boss profonds (450 m et plus), les plus durs : de grosses zones rouges couvrent l'écran,
-/// l'hameçon doit en sortir avant que les mâchoires ne claquent. Ensuite le boss reste sonné
-/// un court instant : on le touche pour le capturer.
+/// Boss profonds (450 m et plus), les plus durs : de grandes zones rouges, d'abord plusieurs d'un coup
+/// puis l'une après l'autre, chacune avec son cercle qui se referme. Il faut timer : se cacher dans une zone
+/// qui mordra plus tard, puis en sortir à temps. Mordu une seule fois : il s'échappe. Après chaque vague,
+/// il reste sonné à sa place un court instant : on le touche pour le capturer.
 class _RedZoneFight extends _HuntFight {
   _RedZoneFight(super.g, super.fish) {
     hook = Offset(g.size.x / 2, g.size.y * 0.55);
@@ -240,17 +262,23 @@ class _RedZoneFight extends _HuntFight {
   late Offset hook, target;
   late double camY0;
 
-  /// 0 il tourne, 1 zones affichées, 2 mâchoires qui claquent, 3 sonné.
+  /// 0 il tourne, 1 vague de zones, 2 sonné.
   int state = 0;
   double stateT = 0;
   int waves = 0;
   final List<_RedZone> zones = [];
-  Offset stunAt = Offset.zero;
+  final List<(Offset, double, double)> _bites = [];
   bool tapped = false;
+  Offset bossAt = Offset.zero;
 
-  double get _warn => max(0.55, 1.25 - 0.07 * waves);
-  double get _stunLife => max(0.7, 1.2 - 0.04 * waves);
+  double get _stunLife => max(0.75, 1.3 - 0.06 * waves);
   Rect get _area => Rect.fromLTRB(20, 170, g.size.x - 20, g.size.y - 40);
+
+  /// Temps entre l'apparition d'une zone et sa morsure (de plus en plus court).
+  double get _fuse => max(1.0, 2.0 - 0.12 * waves);
+
+  /// Où il nage, à sa place (il ne se téléporte jamais).
+  Offset get _bossPos => Offset(g.size.x / 2 + sin(t * 0.6) * g.size.x * 0.25, g.size.y * 0.62 + sin(t * 1.1) * g.size.y * 0.1);
 
   @override
   void update(double dt) {
@@ -261,68 +289,81 @@ class _RedZoneFight extends _HuntFight {
     g.hookX = hook.dx;
     g.hookY = camY0 + hook.dy;
     stateT += dt;
+    for (var i = _bites.length - 1; i >= 0; i--) {
+      final (c, r, a) = _bites[i];
+      if (a + dt > 0.35) {
+        _bites.removeAt(i);
+      } else {
+        _bites[i] = (c, r, a + dt);
+      }
+    }
+    if (state != 2) bossAt = _bossPos;
     switch (state) {
       case 0:
-        if (stateT > max(0.35, 0.9 - 0.05 * waves)) _spawnZones();
+        if (stateT > max(0.3, 0.8 - 0.05 * waves)) _startWave();
       case 1:
-        if (stateT >= _warn) {
+        for (final z in zones) {
+          if (z.done || stateT < z.bite) continue;
+          z.done = true;
+          _bites.add((z.c, z.r, 0));
+          Feel.medium();
+          if ((hook - z.c).distance < z.r) {
+            // Mordu une seule fois : il s'échappe.
+            capture = 0;
+            _bitten('Croqué !');
+            break;
+          }
+        }
+        if (capture > 0 && zones.every((z) => z.done)) {
+          zones.clear();
+          capture += 0.06;
           state = 2;
           stateT = 0;
-          Feel.heavy();
-          final hit = zones.any((z) => (hook - z.c).distance < z.r);
-          if (hit) {
-            _bitten('Croqué !');
-          } else {
-            capture += 0.05;
-          }
-          final z = zones[g.rng.nextInt(zones.length)].c;
-          final m = _len * 0.3 + 10;
-          stunAt = Offset(z.dx.clamp(m, g.size.x - m), z.dy.clamp(_area.top + 30, _area.bottom - 30));
-          if (hit) stunAt = Offset.infinite;
-        }
-      case 2:
-        if (stateT >= 0.28) {
-          zones.clear();
-          stateT = 0;
           tapped = false;
-          state = stunAt.isFinite ? 3 : 0;
           waves++;
         }
-      case 3:
+      case 2:
         if (tapped || stateT >= _stunLife) {
           state = 0;
           stateT = 0;
         }
     }
-    _checkEnd();
+    if (state != 1 || capture <= 0) _checkEnd();
   }
 
-  void _spawnZones() {
+  /// Une vague : plusieurs grandes zones d'un coup, puis d'autres l'une après l'autre.
+  void _startWave() {
     state = 1;
     stateT = 0;
     zones.clear();
     final a = _area;
-    // Un coin sûr, caché parmi les zones : il y a toujours un endroit où se mettre.
-    final safe = Offset(a.left + 50 + g.rng.nextDouble() * (a.width - 100), a.top + 50 + g.rng.nextDouble() * (a.height - 100));
-    final n = min(7, 4 + waves ~/ 2);
-    for (var tries = 0; zones.length < n && tries < 80; tries++) {
-      final r = 62 + g.rng.nextDouble() * 38;
-      final c = Offset(a.left + g.rng.nextDouble() * a.width, a.top + g.rng.nextDouble() * a.height);
-      if ((c - safe).distance < r + 55) continue;
-      zones.add(_RedZone(c, r));
-    }
-    // L'une d'elles vise toujours l'hameçon : il faut bouger.
-    if (zones.isEmpty || (hook - safe).distance > 120 && !zones.any((z) => (hook - z.c).distance < z.r)) {
-      zones.add(_RedZone(hook, 70));
+    final first = min(4, 2 + waves ~/ 2);
+    final later = min(7, 2 + waves);
+    final gap = max(0.28, 0.55 - 0.03 * waves);
+    var bite = _fuse;
+    for (var i = 0; i < first + later; i++) {
+      final born = i < first ? 0.0 : (i - first + 1) * gap;
+      // Celles du début mordent l'une après l'autre, les suivantes après leur propre mèche.
+      bite = i < first ? _fuse + i * gap : max(bite + gap, born + _fuse);
+      final r = min(a.width * 0.42, 95 + g.rng.nextDouble() * 55);
+      Offset c = Offset.zero;
+      for (var tries = 0; tries < 30; tries++) {
+        c = Offset(a.left + g.rng.nextDouble() * a.width, a.top + g.rng.nextDouble() * a.height);
+        // Pas deux zones presque au même endroit qui mordent presque en même temps.
+        if (zones.every((z) => (z.bite - bite).abs() > 0.25 || (z.c - c).distance > (z.r + r) * 0.6)) break;
+      }
+      // Une sur trois vise l'hameçon là où il est : il faut bouger.
+      if (i % 3 == 1) c = Offset(hook.dx.clamp(a.left, a.right), hook.dy.clamp(a.top, a.bottom));
+      zones.add(_RedZone(c, r, born, bite));
     }
     Feel.light();
   }
 
   @override
   void down(Offset p) {
-    if (state == 3 && !tapped && (p - stunAt).distance < max(60.0, _len * 0.28)) {
+    if (state == 2 && !tapped && (p - bossAt).distance < max(70.0, _len * 0.3)) {
       tapped = true;
-      _gain(0.18, 'Touché !', p - const Offset(0, 40));
+      _gain(0.14, 'Touché !', p - const Offset(0, 40));
       shake = 0.3;
       return;
     }
@@ -334,67 +375,47 @@ class _RedZoneFight extends _HuntFight {
 
   @override
   void render(Canvas canvas, double w, double h) {
-    // Le boss tourne au loin, dans l'ombre, entre deux attaques.
-    if (state <= 1) {
-      final c = Offset(w / 2 + sin(t * 0.7) * w * 0.3, h * 0.6 + sin(t * 1.3) * h * 0.15);
+    final stunned = state == 2;
+    final s = shake > 0 ? Offset(sin(t * 60) * 5 * shake, 0) : Offset.zero;
+    if (stunned) {
+      drawFishGlow(canvas, fish.s, bossAt + s, length: _len * 0.8, dir: 1, color: const Color(0xFFFFD166), alpha: 0.7);
+      drawFish(canvas, fish.s, bossAt + s, length: _len * 0.8, dir: 1, wobble: 0, showMouth: false);
+      for (var i = 0; i < 3; i++) {
+        final a = t * 4 + i * 2 * pi / 3;
+        canvas.drawCircle(bossAt + Offset(cos(a) * 34, -_len * 0.16 - 18 + sin(a) * 8), 5, Paint()..color = const Color(0xFFFFF59D));
+      }
+    } else {
+      // Il tourne dans l'ombre, toujours à sa place.
       canvas.saveLayer(null, Paint()..color = const Color(0x66FFFFFF));
-      drawFish(canvas, fish.s, c, length: _len * 0.8, dir: cos(t * 0.7) >= 0 ? 1 : -1, wobble: t * 6, showMouth: false);
+      drawFish(canvas, fish.s, bossAt, length: _len * 0.8, dir: cos(t * 0.6) >= 0 ? 1 : -1, wobble: t * 6, showMouth: false);
       canvas.restore();
     }
     for (final z in zones) {
-      final k = state == 1 ? (stateT / _warn).clamp(0.0, 1.0) : 1.0;
-      canvas.drawCircle(z.c, z.r, Paint()..color = Color.fromRGBO(255, 50, 40, 0.18 + 0.22 * k));
+      if (z.done || stateT < z.born) continue;
+      final k = ((stateT - z.born) / max(0.01, z.bite - z.born)).clamp(0.0, 1.0);
+      final appear = Curves.easeOutBack.transform(((stateT - z.born) / 0.15).clamp(0.0, 1.0));
+      canvas.drawCircle(z.c, z.r * appear, Paint()..color = Color.fromRGBO(255, 50, 40, 0.16 + 0.2 * k));
       canvas.drawCircle(
           z.c,
-          z.r,
+          z.r * appear,
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = 3
-            ..color = Color.fromRGBO(255, 82, 82, 0.7 + 0.3 * sin(t * 20)));
-      // Anneau qui se resserre : quand il touche le bord, ça claque.
-      if (state == 1) {
-        canvas.drawCircle(
-            z.c,
-            z.r + (1 - k) * 60,
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 2
-              ..color = const Color(0xCCFFFFFF));
-      }
-      if (state == 2) _drawJaws(canvas, z, (stateT / 0.28).clamp(0.0, 1.0));
+            ..color = Color.fromRGBO(255, 82, 82, k > 0.8 ? 0.6 + 0.4 * sin(t * 30) : 0.9));
+      // Cercle extérieur qui se referme : quand il touche le rouge, ça mord.
+      canvas.drawCircle(
+          z.c,
+          z.r + (1 - k) * z.r * 1.1,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..color = const Color(0xDDFFFFFF));
     }
-    if (state == 3) {
-      final s = shake > 0 ? Offset(sin(t * 60) * 5 * shake, 0) : Offset.zero;
-      drawFishGlow(canvas, fish.s, stunAt + s, length: _len * 0.6, dir: 1, color: const Color(0xFFFFD166), alpha: 0.7);
-      drawFish(canvas, fish.s, stunAt + s, length: _len * 0.6, dir: 1, wobble: 0, showMouth: false);
-      // Étoiles de sonné.
-      for (var i = 0; i < 3; i++) {
-        final a = t * 4 + i * 2 * pi / 3;
-        final p = stunAt + Offset(cos(a) * 34, -_len * 0.12 - 18 + sin(a) * 8);
-        canvas.drawCircle(p, 5, Paint()..color = const Color(0xFFFFF59D));
-      }
+    // Morsure : un éclair rouge qui s'efface.
+    for (final (c, r, a) in _bites) {
+      final k = a / 0.35;
+      canvas.drawCircle(c, r * (1 + 0.15 * k), Paint()..color = Color.fromRGBO(255, 40, 30, 0.55 * (1 - k)));
     }
-    _drawBar(canvas, w, state == 3 ? 'Il est sonné : touche-le !' : 'Sors des zones rouges avant qu\'il morde !');
-  }
-
-  /// Deux rangées de dents qui se referment sur la zone.
-  void _drawJaws(Canvas canvas, _RedZone z, double k) {
-    final gap = z.r * (1 - k);
-    final tooth = Paint()..color = const Color(0xFFFFF8E1);
-    final jaw = Paint()..color = const Color(0xFF4E1A1A);
-    for (final sgn in [-1.0, 1.0]) {
-      final y = z.c.dy + sgn * gap;
-      canvas.drawRect(Rect.fromLTRB(z.c.dx - z.r, sgn < 0 ? y - 14 : y, z.c.dx + z.r, sgn < 0 ? y : y + 14), jaw);
-      for (var i = 0; i < 6; i++) {
-        final x = z.c.dx - z.r + (i + 0.5) * z.r / 3;
-        canvas.drawPath(
-            Path()
-              ..moveTo(x - 9, y)
-              ..lineTo(x + 9, y)
-              ..lineTo(x, y - sgn * 16)
-              ..close(),
-            tooth);
-      }
-    }
+    _drawBar(canvas, w, stunned ? 'Il est sonné : touche-le !' : 'Sors des zones rouges avant que le cercle blanc les touche !');
   }
 }
