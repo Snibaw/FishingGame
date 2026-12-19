@@ -725,7 +725,7 @@ List<ConstellationNode> _buildConstellationTree() {
 /// --- Plongées Maudites (Ascension 6) ---
 enum Curse {
   nuitNoire('Nuit noire', 'Lumière réduite de 55 %', '+40 % écailles & variantes'),
-  eauxDechainees('Eaux déchaînées', 'Poissons plus vifs, chocs plus coûteux', '+50 % or & XP'),
+  eauxDechainees('Eaux déchaînées', 'Poissons plus vifs, moins nombreux et chocs plus coûteux', '+50 % or & XP'),
   sansFilet('Sans filet', 'Aucun pouvoir actif pendant la plongée', '+50 % perles boss & coffres'),
   pressionMortelle('Pression mortelle', 'Temps d\'air réduit de 35 %', '+75 % poissons rares+');
 

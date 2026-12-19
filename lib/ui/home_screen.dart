@@ -753,24 +753,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                       ),
                                       boxShadow: const [BoxShadow(color: Color(0x33003250), blurRadius: 6, offset: Offset(0, 2))],
                                     ),
-                                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                      Icon(
-                                        Icons.whatshot_rounded,
-                                        color: player.activeCurses.isNotEmpty ? Colors.white : Sea.title,
-                                        size: 15,
+                                    child: Text(
+                                      player.activeCurses.isNotEmpty
+                                          ? 'Défi (${player.activeCurses.length})'
+                                          : 'Défi',
+                                      style: TextStyle(
+                                        color: player.activeCurses.isNotEmpty ? Colors.white : Sea.ink,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w900,
                                       ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        player.activeCurses.isNotEmpty
-                                            ? 'Défi (${player.activeCurses.length})'
-                                            : 'Défi',
-                                        style: TextStyle(
-                                          color: player.activeCurses.isNotEmpty ? Colors.white : Sea.ink,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w900,
-                                        ),
-                                      ),
-                                    ]),
+                                    ),
                                   ),
                                 ),
                               ],

@@ -87,23 +87,6 @@ Widget _topBar(BuildContext context, String title, {Widget? trailing}) {
         child: Text(title, style: Sea.titleStyle.copyWith(fontSize: 24)),
       ),
       ?trailing,
-      const SizedBox(width: 4),
-      GestureDetector(
-        onTap: () {
-          Feel.play(Sfx.clic);
-          Navigator.of(context).pop();
-        },
-        child: Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            color: Sea.rowA,
-            shape: BoxShape.circle,
-            border: Border.all(color: Sea.border, width: 2),
-          ),
-          child: const Icon(Icons.close_rounded, color: Sea.title, size: 19),
-        ),
-      ),
     ]),
   );
 }
@@ -484,15 +467,59 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
         final selCanBuy = p.canBuyConstellationNode(sel.id);
         final selColor = sel.isCore ? Sea.rare : Color(sel.sector.colorValue);
         final activeCount = max(0, unlocked.length - 1);
-        final totalCount = constellationTree.length - 1;
         return Column(children: [
           _topBar(
             context,
             'Constellations',
             trailing: TextButton(
-              onPressed: activeCount > 0 ? () => p.resetConstellations() : null,
+              onPressed: activeCount > 0
+                  ? () async {
+                      final cost = Player.constellationResetCost;
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (d) => AlertDialog(
+                          backgroundColor: Sea.cream,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(22),
+                            side: const BorderSide(color: Sea.border, width: 3),
+                          ),
+                          title: const Text('Réinitialiser ?', style: TextStyle(color: Sea.title, fontWeight: FontWeight.w900)),
+                          content: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text('Coût : ', style: TextStyle(color: Sea.ink, fontSize: 15, fontWeight: FontWeight.w700)),
+                              const GameIcon('pearl', size: 20),
+                              Text(' $cost', style: const TextStyle(color: Sea.ink, fontSize: 16, fontWeight: FontWeight.w900)),
+                            ],
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.of(d).pop(false),
+                              child: const Text('Annuler', style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800)),
+                            ),
+                            FilledButton(
+                              style: FilledButton.styleFrom(backgroundColor: Sea.coral, foregroundColor: Colors.white),
+                              onPressed: p.pearls >= cost ? () => Navigator.of(d).pop(true) : null,
+                              child: const Text('Confirmer', style: TextStyle(fontWeight: FontWeight.w900)),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (ok == true) {
+                        Feel.play(Sfx.clic);
+                        p.resetConstellations();
+                      }
+                    }
+                  : null,
               style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8), minimumSize: const Size(0, 32)),
-              child: const Text('Reset', style: TextStyle(color: Sea.coral, fontWeight: FontWeight.w800, fontSize: 13)),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Reset ', style: TextStyle(color: Sea.coral, fontWeight: FontWeight.w800, fontSize: 13)),
+                  GameIcon('pearl', size: 15),
+                  Text(' ${Player.constellationResetCost}', style: TextStyle(color: Sea.coral, fontWeight: FontWeight.w900, fontSize: 12)),
+                ],
+              ),
             ),
           ),
           Padding(
@@ -511,7 +538,7 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
                     const SizedBox(width: 5),
                     Flexible(
                       child: Text(
-                        '${p.ascStarsFree} libres  ·  $activeCount/$totalCount',
+                        '${p.ascStarsFree} / ${Player.maxConstellationStars} étoiles',
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13),
                       ),
@@ -541,16 +568,7 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
               ),
             ]),
           ),
-          const SizedBox(height: 4),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Text(
-              '1 ★ tous les 10 niveaux à l\'Ascension (record : niv. ${p.bestAscensionLevel} · prochaine : niv. ${p.nextStarLevel}${p.starsIfAscendNow > 0 ? ' · +${p.starsIfAscendNow} ★ si tu montes' : ''})',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Sea.inkSoft, fontSize: 11, fontWeight: FontWeight.w700),
-            ),
-          ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           // Toile radiale interactive sur fond lagon clair
           Expanded(
             child: ClipRRect(
@@ -1637,12 +1655,12 @@ class _AltarPanel extends StatelessWidget {
                                 Text(c.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '− ${c.penalty}',
+                                  c.penalty,
                                   style: const TextStyle(color: Color(0xFFC6472B), fontWeight: FontWeight.w700, fontSize: 12.5),
                                 ),
                                 for (final r in _rewardsOf(c))
                                   Text(
-                                    '+ $r',
+                                    r,
                                     style: const TextStyle(color: Sea.tealShadow, fontWeight: FontWeight.w800, fontSize: 12.5),
                                   ),
                               ],

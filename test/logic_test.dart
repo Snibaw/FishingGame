@@ -396,8 +396,13 @@ void main() {
     expect(loaded.constellationNodes, containsAll(['core', 's0_n0', 's0_n1', 's0_n5']));
     expect(loaded.constellationStars, 12);
 
-    // Reset complet (garde uniquement 'core').
-    loaded.resetConstellations();
+    // Reset complet (coûte 100 perles, garde uniquement 'core').
+    loaded.pearls = 50;
+    expect(loaded.resetConstellations(), isFalse);
+    expect(loaded.constellationNodes.length, 4);
+    loaded.pearls = 150;
+    expect(loaded.resetConstellations(), isTrue);
+    expect(loaded.pearls, 50);
     expect(loaded.constellationNodes, {'core'});
     expect(loaded.ascStarsSpent, 0);
 

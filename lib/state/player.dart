@@ -1208,12 +1208,21 @@ class Player extends ChangeNotifier {
     return true;
   }
 
-  void resetConstellations() {
-    if (constellationNodes.length <= 1) return;
+  static const constellationResetCost = 100;
+
+  bool get canResetConstellations => constellationNodes.length > 1 && pearls >= constellationResetCost;
+
+  bool resetConstellations({bool free = false}) {
+    if (constellationNodes.length <= 1) return false;
+    if (!free) {
+      if (pearls < constellationResetCost) return false;
+      pearls -= constellationResetCost;
+    }
     constellationNodes
       ..clear()
       ..add('core');
     _changed();
+    return true;
   }
 
   // --- Plongées Maudites (Ascension 6) ---
