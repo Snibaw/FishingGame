@@ -327,7 +327,13 @@ void main() {
     expect(p.buyConstellationNode('depart_150'), isTrue);
     expect(p.buyConstellationNode('depart_400'), isTrue);
     expect(p.buyConstellationNode('depart_600'), isTrue);
+    // Record d'avant l'ascension ne suffit pas : il faut atteindre la profondeur dans ce cycle et ce monde.
+    expect(p.availableStartDepths, [0.0]);
+    p.cycleBestDepth[0] = 700;
     expect(p.availableStartDepths, containsAll([0.0, 150.0, 400.0, 600.0]));
+    p.world = 1;
+    expect(p.availableStartDepths, [0.0]);
+    p.world = 0;
     p.setStartDepth(400);
     expect(p.startDepth, 400);
     p.setStartDepth(0);

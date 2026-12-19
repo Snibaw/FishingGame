@@ -394,6 +394,7 @@ class Player extends ChangeNotifier {
     upgrades4.clear();
     mysteryBoxBuys = 0;
     startDepth = 0;
+    cycleBestDepth.clear();
     apexWorlds.clear();
     apexBossesBeaten.clear();
     // On repart dans la mer : les mondes ouverts le restent.
@@ -886,6 +887,7 @@ class Player extends ChangeNotifier {
     // Radios de la flotte : petite chance d'un tirage de carte en fin de plongée.
     final radio = 0.005 * fleetLevel(BoatUpgrade.radio);
     if (radio > 0 && unlocked(Feature.cartes) && canDrawMoreCards && Random().nextDouble() < radio) bonusCardPicks++;
+    cycleBestDepth[world] = max(cycleBestDepth[world] ?? 0, maxDepth);
     switch (world) {
       case 1:
         if (bestDepth2 > 0 && maxDepth > bestDepth2 + 0.5) broken.add(('rank_depth', 'Record de la mer préhistorique', '${maxDepth.round()} m'));
@@ -1005,13 +1007,19 @@ class Player extends ChangeNotifier {
 
   // --- Départ en profondeur (débloqué via les Constellations, désactivable : 0 m) ---
   double startDepth = 0;
+  /// Meilleure profondeur atteinte dans l'ascension en cours, par monde.
+  final Map<int, double> cycleBestDepth = {};
+  double cycleBestDepthOf(int w) => cycleBestDepth[w] ?? 0;
+  double get worldCycleBest => cycleBestDepthOf(world);
+
   List<double> get availableStartDepths {
     final unlocked = constellationBonuses.startDepths;
+    final depth = worldCycleBest;
     return [
       0,
-      if (worldBest >= 150 && unlocked.contains(150)) 150,
-      if (worldBest >= 400 && unlocked.contains(400)) 400,
-      if (worldBest >= 600 && unlocked.contains(600)) 600,
+      if (depth >= 150 && unlocked.contains(150)) 150,
+      if (depth >= 400 && unlocked.contains(400)) 400,
+      if (depth >= 600 && unlocked.contains(600)) 600,
     ];
   }
 
@@ -2030,6 +2038,7 @@ class Player extends ChangeNotifier {
         'bestDepth2': bestDepth2,
         'bestDepth3': bestDepth3,
         'bestDepth4': bestDepth4,
+        'cycleBestDepth': {for (final e in cycleBestDepth.entries) '${e.key}': e.value},
         'wanted': wanted,
         'rec': {'g': totalGoldEarned, 'd': bestDiveGold, 'c': bestCombo, 'f': biggestFishCm, 'fi': biggestFishId},
         'bait': bait?.name,
@@ -2184,6 +2193,11 @@ class Player extends ChangeNotifier {
     bestDepth2 = (j['bestDepth2'] as num?)?.toDouble() ?? 0;
     bestDepth3 = (j['bestDepth3'] as num?)?.toDouble() ?? 0;
     bestDepth4 = (j['bestDepth4'] as num?)?.toDouble() ?? 0;
+    cycleBestDepth.clear();
+    (j['cycleBestDepth'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
+      final w = int.tryParse(k);
+      if (w != null && v is num) cycleBestDepth[w] = v.toDouble();
+    });
     wanted = j['wanted'] as String?;
     final rec = j['rec'] as Map<String, dynamic>?;
     totalGoldEarned = rec?['g'] as int? ?? 0;
