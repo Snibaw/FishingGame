@@ -1112,7 +1112,7 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
                               width: box.maxWidth,
                               level: player.cardLevel(c.id),
                               equipped: player.equippedPower == c.id || player.equippedPower2 == c.id || (Player.usesSlot(c) && player.isEquipped(c.id)),
-                              copies: c.maxLevel > 1 ? (player.copiesOf(c.id) + 1, cost == null ? null : cost.$1 + 1) : null,
+                              copies: c.maxLevel > 1 ? (player.copiesOf(c.id), cost?.$1) : null,
                             ),
                           ),
                           ),
@@ -1191,7 +1191,7 @@ Future<void> showCardDetail(BuildContext context, Player player, CardDef c, {Str
                             width: w,
                             level: lv,
                             equipped: player.equippedPower == c.id || player.equippedPower2 == c.id || (Player.usesSlot(c) && player.isEquipped(c.id)),
-                            copies: c.maxLevel > 1 ? (player.copiesOf(c.id) + 1, cost == null ? null : cost.$1 + 1) : null,
+                            copies: c.maxLevel > 1 ? (player.copiesOf(c.id), cost?.$1) : null,
                           ),
                         ),
                       ),
@@ -1256,6 +1256,23 @@ Future<void> showCardDetail(BuildContext context, Player player, CardDef c, {Str
                         ),
                         const SizedBox(height: 6),
                         Text('Emplacements ${player.usedSlots}/${player.cardSlots}',
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
+                      ],
+                      if (Player.canSwitchOff(c) && player.cards.contains(c.id)) ...[
+                        const SizedBox(height: 12),
+                        RopeButton(
+                          label: player.disabledCards.contains(c.id) ? 'Activer' : 'Désactiver',
+                          width: 260,
+                          height: 58,
+                          color: player.disabledCards.contains(c.id) ? Sea.teal : const Color(0xFF7D9BA3),
+                          shadow: player.disabledCards.contains(c.id) ? Sea.tealShadow : const Color(0xFF5E7A82),
+                          onTap: () {
+                            Feel.select();
+                            player.toggleCardOff(c.id);
+                          },
+                        ),
+                        const SizedBox(height: 6),
+                        Text(player.disabledCards.contains(c.id) ? 'Carte désactivée : les communes reviennent.' : 'Carte active.',
                             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
                       ],
                       if (c.isPower) ...[

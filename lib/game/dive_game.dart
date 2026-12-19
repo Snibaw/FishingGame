@@ -1239,9 +1239,10 @@ class DiveGame extends FlameGame {
   /// Mécaniques de la mer préhistorique, réglées à l'apparition.
   void _setupPrehistoric(SwimmingFish f) {
     final id = f.s.id;
-    f.angry = angrySpecies.contains(id);
+    // Seuls certains prédateurs se fâchent (Romain trouvait qu'il y en avait trop).
+    f.angry = angrySpecies.contains(id) && rng.nextDouble() < 0.45;
     f.calm = f.angry && rng.nextDouble() < stats.cards.truceChance;
-    f.chargeCd = 1 + rng.nextDouble() * 2;
+    f.chargeCd = 2 + rng.nextDouble() * 3;
     f.shell = armoredSpecies.contains(id) ? stats.shellHits : 0;
     f.cocoon = evolutions.containsKey(id) && rng.nextDouble() < 0.22 ? 0 : null;
   }
@@ -1467,7 +1468,7 @@ class DiveGame extends FlameGame {
       f.dir = toHook.dx >= 0 ? 1 : -1;
       f.wobble += dt * 14;
       if ((f.mouth - Offset(hookX, hookY)).distance < 24) _predatorBite(f);
-      if (f.charge <= 0) f.chargeCd = 3;
+      if (f.charge <= 0) f.chargeCd = 5;
       return true;
     }
     if (f.windup > 0) {
@@ -1477,7 +1478,7 @@ class DiveGame extends FlameGame {
       if (f.windup <= 0) f.charge = 1.5;
       return true;
     }
-    if (f.chargeCd <= 0 && dist < 220 && caughtFish.any((p) => !p.s.boss)) {
+    if (f.chargeCd <= 0 && dist < 170 && caughtFish.any((p) => !p.s.boss)) {
       f.windup = 0.6;
       Feel.light();
       return true;
@@ -1488,7 +1489,7 @@ class DiveGame extends FlameGame {
   /// Un prédateur arrive à l'hameçon : il croque la dernière prise (sauf si la cage tient).
   void _predatorBite(SwimmingFish f) {
     f.charge = 0;
-    f.chargeCd = 4;
+    f.chargeCd = 7;
     f.dir = -f.dir;
     f.fleeTimer = 1.2;
     final prey = caughtFish.where((p) => !p.s.boss).lastOrNull;

@@ -238,17 +238,17 @@ class Player extends ChangeNotifier {
   bool starTutoSeen = false;
 
   /// Doublons et perles pour passer du niveau N au niveau N+1 (index N-1).
-  /// Doublons à dépenser pour monter d'un niveau. L'écran compte la carte elle-même :
-  /// une carte neuve s'affiche 1/2, il lui faut 1 doublon pour passer niveau 2.
+  /// Doublons à dépenser pour monter d'un niveau. L'écran montre exactement ces nombres
+  /// (doublons en réserve / doublons à dépenser) : 4/1 devient 3/2 après l'amélioration.
   static const upgradeCopies = [1, 2, 4, 7];
 
-  /// Perles : de 60 (commune) à 300 (légendaire), puis de plus en plus cher à chaque niveau.
+  /// Perles : de 30 (commune) à 280 (légendaire), puis de plus en plus cher à chaque niveau.
   static int pearlBase(CardRarity r) => switch (r) {
-        CardRarity.depart || CardRarity.commune => 60,
-        CardRarity.peuCommune => 100,
-        CardRarity.rare => 150,
-        CardRarity.epique => 220,
-        CardRarity.legendaire || CardRarity.mythique => 300,
+        CardRarity.depart || CardRarity.commune => 30,
+        CardRarity.peuCommune => 50,
+        CardRarity.rare => 80,
+        CardRarity.epique => 140,
+        CardRarity.legendaire || CardRarity.mythique => 280,
       };
   static const pearlLevelMult = [1.0, 1.5, 2.25, 3.5];
 
@@ -405,11 +405,21 @@ class Player extends ChangeNotifier {
         return cards.contains(id) && c != null && usesSlot(c);
       }).length;
 
-  /// Les cartes qui agissent vraiment : celles équipées, plus toutes celles qui ne prennent pas d'emplacement.
+  /// Les cartes qui agissent vraiment : celles équipées, plus toutes celles qui ne prennent pas d'emplacement
+  /// (sauf celles que le joueur a désactivées).
   Set<String> get activeCards => {
         for (final id in cards)
-          if (cardById(id) case final c? when !usesSlot(c) || equippedCards.contains(id)) id,
+          if (cardById(id) case final c? when (!usesSlot(c) || equippedCards.contains(id)) && !disabledCards.contains(id)) id,
       };
+
+  /// Cartes sans emplacement que le joueur peut couper (Main dorée : pour retrouver les communes).
+  static const switchableCards = {'main_doree'};
+  static bool canSwitchOff(CardDef c) => switchableCards.contains(c.id);
+  final Set<String> disabledCards = {};
+  void toggleCardOff(String id) {
+    if (!disabledCards.remove(id)) disabledCards.add(id);
+    _changed();
+  }
 
   bool isEquipped(String id) => equippedCards.contains(id);
 
@@ -1552,6 +1562,7 @@ class Player extends ChangeNotifier {
     equippedPower = null;
     equippedPower2 = null;
     equippedCards.clear();
+    disabledCards.clear();
     cardCopies.clear();
     pearls = 0;
     ascensions = 0;
@@ -1603,6 +1614,7 @@ class Player extends ChangeNotifier {
         'cardLv': cardLevels,
         'power': equippedPower,
         'equipped': equippedCards.toList(),
+        'cardsOff': disabledCards.toList(),
         'copies': cardCopies,
         'pearls': pearls,
         'pearlsV2': true,
@@ -1730,6 +1742,9 @@ class Player extends ChangeNotifier {
     equippedCards
       ..clear()
       ..addAll((j['equipped'] as List<dynamic>? ?? []).cast<String>());
+    disabledCards
+      ..clear()
+      ..addAll((j['cardsOff'] as List<dynamic>? ?? []).cast<String>());
     // Ancienne sauvegarde (pas encore d'emplacements) : on équipe les meilleures cartes.
     if (j['equipped'] == null) _autoEquip();
     final d = j['defis'] as Map<String, dynamic>?;

@@ -938,12 +938,12 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
     );
   }
 
-  /// Doublon : la jauge montre le compte APRÈS ce choix (la carte elle-même, ses doublons et celui-ci).
+  /// Doublon : la jauge montre le compte APRÈS ce choix (ses doublons et celui-ci, la carte elle-même ne compte pas).
   (int, int?)? _copies(CardDef c) {
     final p = widget.player;
     if (!p.cards.contains(c.id)) return null;
     final cost = p.cardUpgradeCost(c.id);
-    return (p.copiesOf(c.id) + 2, cost == null ? null : cost.$1 + 1);
+    return (p.copiesOf(c.id) + 1, cost?.$1);
   }
 }
 
