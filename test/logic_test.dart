@@ -153,12 +153,15 @@ void main() {
     p.pickCard(cardById('lest'));
     expect(p.cardLevel('lest'), 1);
     expect(p.copiesOf('lest'), 1);
+    expect(p.copiesShown('lest'), (2, 2));
     expect(p.canUpgradeCard('lest'), isFalse);
     p.pearls = p.cardUpgradeCost('lest')!.$2;
     expect(p.canUpgradeCard('lest'), isTrue);
     p.upgradeCard('lest');
     expect(p.cardLevel('lest'), 2);
     expect(p.copiesOf('lest'), 0);
+    expect(p.copiesShown('lest'), (0, 3));
+    expect(p.copiesToMax('lest'), 12);
     expect(p.pearls, 0);
     while (p.level < Player.ascensionLevel) {
       p.debugLevelUp();

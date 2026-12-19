@@ -1098,7 +1098,6 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
                       final c = list[i];
                       return LayoutBuilder(builder: (ctx, box) {
                         if (!player.cards.contains(c.id)) return _UnknownCard(width: box.maxWidth);
-                        final cost = player.cardUpgradeCost(c.id);
                         final off = Player.usesSlot(c) && !player.isEquipped(c.id);
                         return GestureDetector(
                           onTap: () => showCardDetail(ctx, player, c),
@@ -1112,7 +1111,7 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
                               width: box.maxWidth,
                               level: player.cardLevel(c.id),
                               equipped: player.equippedPower == c.id || player.equippedPower2 == c.id || (Player.usesSlot(c) && player.isEquipped(c.id)),
-                              copies: c.maxLevel > 1 ? (player.copiesOf(c.id), cost?.$1) : null,
+                              copies: c.maxLevel > 1 ? player.copiesShown(c.id) : null,
                             ),
                           ),
                           ),
@@ -1191,7 +1190,7 @@ Future<void> showCardDetail(BuildContext context, Player player, CardDef c, {Str
                             width: w,
                             level: lv,
                             equipped: player.equippedPower == c.id || player.equippedPower2 == c.id || (Player.usesSlot(c) && player.isEquipped(c.id)),
-                            copies: c.maxLevel > 1 ? (player.copiesOf(c.id), cost?.$1) : null,
+                            copies: c.maxLevel > 1 ? player.copiesShown(c.id) : null,
                           ),
                         ),
                       ),

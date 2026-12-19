@@ -245,9 +245,17 @@ class Player extends ChangeNotifier {
   bool starTutoSeen = false;
 
   /// Doublons et perles pour passer du niveau N au niveau N+1 (index N-1).
-  /// Doublons à dépenser pour monter d'un niveau. L'écran montre exactement ces nombres
-  /// (doublons en réserve / doublons à dépenser) : 4/1 devient 3/2 après l'amélioration.
-  static const upgradeCopies = [1, 2, 4, 7];
+  /// Doublons à dépenser pour monter d'un niveau (règle de Romain). Au niveau 1, la carte elle-même
+  /// compte : l'écran montre 1/2 et un seul doublon suffit. Ensuite 0/3, 0/4, 0/5.
+  /// Total pour le maximum : 5 exemplaires pour une légendaire, 14 pour une carte à 5 niveaux.
+  static const upgradeCopies = [1, 3, 4, 5];
+
+  /// Jauge affichée (possédés, nécessaires) : au niveau 1, la carte elle-même compte.
+  (int, int?) copiesShown(String id, {int extra = 0}) {
+    final cost = cardUpgradeCost(id);
+    final self = cardLevel(id) <= 1 ? 1 : 0;
+    return (copiesOf(id) + extra + self, cost == null ? null : cost.$1 + self);
+  }
 
   /// Perles par amélioration (index = niveau actuel - 1). Décision de Romain : commune de 100 à 300,
   /// légendaire (3 niveaux, donc 2 améliorations) de 250 à 800, les autres entre les deux.
@@ -593,7 +601,7 @@ class Player extends ChangeNotifier {
   /// Carte « Doublon » : parfois un doublon en plus de la carte choisie.
   bool _bonusCopy(CardDef card, Random rng) {
     final chance = stats.cards.doublonChance;
-    if (chance <= 0 || rng.nextDouble() >= chance || cardLevel(card.id) >= card.maxLevel) return false;
+    if (chance <= 0 || rng.nextDouble() >= chance || cardFull(card.id)) return false;
     cardCopies[card.id] = copiesOf(card.id) + 1;
     return true;
   }
@@ -606,8 +614,8 @@ class Player extends ChangeNotifier {
     if (card != null) {
       if (!cards.add(card.id)) {
         // Doublon : il est mis de côté pour améliorer la carte (avec des perles).
-        // Une carte sans niveaux, ou déjà au maximum, se change en écailles.
-        if (cardLevel(card.id) < card.maxLevel) {
+        // Une carte sans niveaux, au maximum ou avec déjà assez de doublons se change en écailles.
+        if (!cardFull(card.id)) {
           cardCopies[card.id] = copiesOf(card.id) + 1;
         } else {
           scales += 20;
@@ -925,7 +933,7 @@ class Player extends ChangeNotifier {
 
   /// Une carte précise en vente chaque jour (la même toute la journée).
   CardDef? get dailyShopCard {
-    final pool = allCards.where((c) => !c.retired && !c.starter && (sailorsUnlocked || !c.isSailor) && c.world == null && cardLevel(c.id) < c.maxLevel).toList()
+    final pool = allCards.where((c) => !c.retired && !c.starter && (sailorsUnlocked || !c.isSailor) && c.world == null && !cardFull(c.id)).toList()
       ..sort((a, b) => a.id.compareTo(b.id));
     if (pool.isEmpty) return null;
     final now = DateTime.now();
