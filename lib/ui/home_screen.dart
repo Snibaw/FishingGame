@@ -42,6 +42,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
   final _rng = Random();
   final _clock = Stopwatch()..start();
+  bool _atelierOpen = false;
 
   Player get player => widget.player;
 
@@ -451,6 +452,37 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     open();
   }
 
+  Widget _menuDropItem({
+    required IconData icon,
+    required String label,
+    int? badge,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: Sea.cream,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Sea.border, width: 2),
+              boxShadow: const [BoxShadow(color: Color(0x33003250), blurRadius: 6, offset: Offset(0, 2))],
+            ),
+            child: Text(
+              label,
+              style: const TextStyle(color: Sea.ink, fontSize: 12, fontWeight: FontWeight.w900),
+            ),
+          ),
+          const SizedBox(width: 6),
+          _SmallRound(icon: icon, count: badge ?? 0, tooltip: label, onTap: onTap),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -559,50 +591,58 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 ),
                             ]),
                             const Spacer(),
-                            // En haut à droite : bouton Atelier (ouvre Constellations, Monuments, Aquarium, Compagnons).
+                            // En haut à droite : bouton rond 3 barres (sans texte) qui déroule les 4 accès en dessous.
                             if (player.ascensions >= 3)
-                              GestureDetector(
-                                onTap: () => showAtelierSheet(context, player),
-                                child: Stack(
-                                  clipBehavior: Clip.none,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                      decoration: BoxDecoration(
-                                        gradient: const LinearGradient(
-                                          begin: Alignment.topLeft,
-                                          end: Alignment.bottomRight,
-                                          colors: [Color(0xFF284759), Color(0xFF152934)],
-                                        ),
-                                        borderRadius: BorderRadius.circular(16),
-                                        border: Border.all(color: Sea.gold.withValues(alpha: 0.9), width: 2),
-                                        boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 8, offset: Offset(0, 3))],
-                                      ),
-                                      child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                                        Icon(Icons.holiday_village_rounded, color: Sea.gold, size: 18),
-                                        SizedBox(width: 6),
-                                        Text('Atelier', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900)),
-                                      ]),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _SmallRound(
+                                    icon: _atelierOpen ? Icons.close_rounded : Icons.menu_rounded,
+                                    count: (!_atelierOpen && player.ascStarsFree > 0) ? player.ascStarsFree : 0,
+                                    tooltip: 'Menu',
+                                    onTap: () => setState(() => _atelierOpen = !_atelierOpen),
+                                  ),
+                                  if (_atelierOpen) ...[
+                                    const SizedBox(height: 8),
+                                    _menuDropItem(
+                                      icon: Icons.auto_awesome_rounded,
+                                      label: 'Constellations',
+                                      badge: player.ascStarsFree > 0 ? player.ascStarsFree : null,
+                                      onTap: () {
+                                        setState(() => _atelierOpen = false);
+                                        showConstellationsSheet(context, player);
+                                      },
                                     ),
-                                    if (player.ascStarsFree > 0)
-                                      Positioned(
-                                        right: -5,
-                                        top: -6,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: Sea.coral,
-                                            borderRadius: BorderRadius.circular(10),
-                                            border: Border.all(color: Colors.white, width: 1.5),
-                                          ),
-                                          child: Text(
-                                            '${player.ascStarsFree} ★',
-                                            style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900),
-                                          ),
-                                        ),
-                                      ),
+                                    const SizedBox(height: 6),
+                                    _menuDropItem(
+                                      icon: Icons.account_balance_rounded,
+                                      label: 'Monuments',
+                                      onTap: () {
+                                        setState(() => _atelierOpen = false);
+                                        showMonumentsSheet(context, player);
+                                      },
+                                    ),
+                                    const SizedBox(height: 6),
+                                    _menuDropItem(
+                                      icon: Icons.water_rounded,
+                                      label: 'Aquarium',
+                                      onTap: () {
+                                        setState(() => _atelierOpen = false);
+                                        showAquariumSheet(context, player);
+                                      },
+                                    ),
+                                    const SizedBox(height: 6),
+                                    _menuDropItem(
+                                      icon: Icons.pets_rounded,
+                                      label: 'Compagnons',
+                                      onTap: () {
+                                        setState(() => _atelierOpen = false);
+                                        showCompanionsSheet(context, player);
+                                      },
+                                    ),
                                   ],
-                                ),
+                                ],
                               ),
                           ],
                         ),
@@ -703,31 +743,32 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   onTap: () => showAltarPanel(context, player),
                                   child: Container(
                                     margin: const EdgeInsets.only(bottom: 6),
-                                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                                     decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        colors: player.activeCurses.isNotEmpty
-                                            ? const [Color(0xFF6A1B9A), Color(0xFF4A148C)]
-                                            : const [Color(0xDD271546), Color(0xDD170B2B)],
-                                      ),
+                                      color: player.activeCurses.isNotEmpty ? Sea.coral : Sea.cream,
                                       borderRadius: BorderRadius.circular(14),
                                       border: Border.all(
-                                        color: player.activeCurses.isNotEmpty ? const Color(0xFFFFD54F) : const Color(0x99BA68C8),
-                                        width: player.activeCurses.isNotEmpty ? 2 : 1.3,
+                                        color: player.activeCurses.isNotEmpty ? Sea.coralShadow : Sea.border,
+                                        width: 2,
                                       ),
+                                      boxShadow: const [BoxShadow(color: Color(0x33003250), blurRadius: 6, offset: Offset(0, 2))],
                                     ),
                                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                                       Icon(
                                         Icons.whatshot_rounded,
-                                        color: player.activeCurses.isNotEmpty ? const Color(0xFFFFD54F) : const Color(0xFFCE93D8),
-                                        size: 14,
+                                        color: player.activeCurses.isNotEmpty ? Colors.white : Sea.title,
+                                        size: 15,
                                       ),
                                       const SizedBox(width: 4),
                                       Text(
                                         player.activeCurses.isNotEmpty
-                                            ? 'Autel (${player.activeCurses.length})'
-                                            : 'Autel',
-                                        style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800),
+                                            ? 'Défi (${player.activeCurses.length})'
+                                            : 'Défi',
+                                        style: TextStyle(
+                                          color: player.activeCurses.isNotEmpty ? Colors.white : Sea.ink,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w900,
+                                        ),
                                       ),
                                     ]),
                                   ),

@@ -18,214 +18,93 @@ String _fmt(num n) {
   return n.round().toString();
 }
 
-/// Ouvre le menu « Atelier » avec ses 4 accès rapides : Constellations, Monuments, Aquarium, Compagnons.
-Future<void> showAtelierSheet(BuildContext context, Player player) {
+/// Ouvre les Constellations dans un grand panneau lagon clair (monnaies visibles en haut).
+Future<void> showConstellationsSheet(BuildContext context, Player player) {
   Feel.play(Sfx.clic);
-  return showModalBottomSheet<void>(
+  return showWoodSheet<void>(
     context: context,
-    backgroundColor: Colors.transparent,
-    builder: (ctx) => ListenableBuilder(
-      listenable: player,
-      builder: (_, _) => SafeArea(
-        child: Container(
-          margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFFFFF8EC), Color(0xFFF3E4C8)],
-            ),
-            borderRadius: BorderRadius.circular(26),
-            border: Border.all(color: Sea.border, width: 3),
-            boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 18, offset: Offset(0, 8))],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text('Atelier du Port', style: TextStyle(color: Sea.ink, fontSize: 21, fontWeight: FontWeight.w900)),
-                  ),
-                  const FittedBox(fit: BoxFit.scaleDown, child: WalletRow()),
-                ],
-              ),
-              const SizedBox(height: 14),
-              GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 1.55,
-                children: [
-                  _atelierTile(
-                    icon: Icons.auto_awesome_rounded,
-                    color: const Color(0xFF4F54B8),
-                    title: 'Constellations',
-                    subtitle: '${player.ascStarsFree} ★ libres',
-                    badge: player.ascStarsFree > 0 ? '${player.ascStarsFree}' : null,
-                    onTap: () {
-                      Navigator.of(ctx).pop();
-                      _pushScreen(context, _ConstellationTreeScreen(player: player));
-                    },
-                  ),
-                  _atelierTile(
-                    icon: Icons.account_balance_rounded,
-                    color: const Color(0xFF1565C0),
-                    title: 'Monuments',
-                    subtitle: '${player.monuments.length}/${Monument.values.length} bâtis',
-                    onTap: () {
-                      Navigator.of(ctx).pop();
-                      _pushScreen(context, _MerchantScreen(player: player));
-                    },
-                  ),
-                  _atelierTile(
-                    icon: Icons.water_rounded,
-                    color: const Color(0xFF00838F),
-                    title: 'Aquarium',
-                    subtitle: '${player.aquariumLevels.where((l) => l > 0).length}/6 bassins',
-                    onTap: () {
-                      Navigator.of(ctx).pop();
-                      _pushScreen(context, _AquariumScreen(player: player));
-                    },
-                  ),
-                  _atelierTile(
-                    icon: Icons.pets_rounded,
-                    color: const Color(0xFF2E7D32),
-                    title: 'Compagnons',
-                    subtitle: player.activeMascot?.label ?? 'Aucun actif',
-                    onTap: () {
-                      Navigator.of(ctx).pop();
-                      _pushScreen(context, _CompanionsScreen(player: player));
-                    },
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+    isScrollControlled: true,
+    builder: (ctx) => SizedBox(
+      height: MediaQuery.sizeOf(ctx).height * 0.86,
+      child: _ConstellationTreeScreen(player: player),
     ),
   );
 }
 
-Widget _atelierTile({
-  required IconData icon,
-  required Color color,
-  required String title,
-  required String subtitle,
-  String? badge,
-  required VoidCallback onTap,
-}) {
-  return GestureDetector(
-    onTap: onTap,
-    child: Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Container(
-          width: double.infinity,
-          height: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [color, Color.lerp(color, Colors.black, 0.30)!],
-            ),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFFFF3D1), width: 2.2),
-            boxShadow: const [BoxShadow(color: Color(0x28000000), blurRadius: 8, offset: Offset(0, 4))],
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, color: Colors.white, size: 30),
-              const SizedBox(height: 5),
-              Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
-              Text(subtitle, style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w700, fontSize: 11)),
-            ],
-          ),
-        ),
-        if (badge != null)
-          Positioned(
-            right: -4,
-            top: -5,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: Sea.coral,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.white, width: 1.5),
-              ),
-              child: Text(badge, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
-            ),
-          ),
-      ],
+/// Ouvre les Monuments du Port dans un grand panneau lagon clair (monnaies visibles en haut).
+Future<void> showMonumentsSheet(BuildContext context, Player player) {
+  Feel.play(Sfx.clic);
+  return showWoodSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => SizedBox(
+      height: MediaQuery.sizeOf(ctx).height * 0.82,
+      child: _MerchantScreen(player: player),
     ),
   );
 }
 
-/// Ouvre le petit panneau rapide de l'Autel des Abysses (malédictions / défis ON-OFF).
+/// Ouvre l'Aquarium dans un grand panneau lagon clair (monnaies visibles en haut).
+Future<void> showAquariumSheet(BuildContext context, Player player) {
+  Feel.play(Sfx.clic);
+  return showWoodSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => SizedBox(
+      height: MediaQuery.sizeOf(ctx).height * 0.86,
+      child: _AquariumScreen(player: player),
+    ),
+  );
+}
+
+/// Ouvre les Compagnons dans un grand panneau lagon clair (monnaies visibles en haut).
+Future<void> showCompanionsSheet(BuildContext context, Player player) {
+  Feel.play(Sfx.clic);
+  return showWoodSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => SizedBox(
+      height: MediaQuery.sizeOf(ctx).height * 0.84,
+      child: _CompanionsScreen(player: player),
+    ),
+  );
+}
+
+/// Ouvre le panneau « Défi » (ex-Autel des Abysses) dans le même panneau lagon clair que les autres menus.
 Future<void> showAltarPanel(BuildContext context, Player player) {
   Feel.play(Sfx.clic);
-  return showModalBottomSheet<void>(
+  return showWoodSheet<void>(
     context: context,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: true,
     builder: (ctx) => _AltarPanel(player: player),
   );
 }
 
-void _pushScreen(BuildContext context, Widget screen) {
-  Feel.play(Sfx.clic);
-  Navigator.of(context).push<void>(
-    PageRouteBuilder(
-      pageBuilder: (_, _, _) => screen,
-      transitionDuration: const Duration(milliseconds: 220),
-      transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
-    ),
-  );
-}
-
-Widget _topBar(BuildContext context, String title, {Widget? trailing, bool dark = false}) {
-  return SafeArea(
-    bottom: false,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-      child: Row(children: [
-        GestureDetector(
-          onTap: () {
-            Feel.play(Sfx.clic);
-            Navigator.of(context).pop();
-          },
-          child: Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: dark ? const Color(0x88111936) : const Color(0xCCFFF8EC),
-              shape: BoxShape.circle,
-              border: Border.all(color: dark ? Colors.white30 : Sea.border, width: 2),
-            ),
-            child: Icon(Icons.arrow_back_rounded, color: dark ? Colors.white : Sea.ink),
+Widget _topBar(BuildContext context, String title, {Widget? trailing}) {
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
+    child: Row(children: [
+      Expanded(
+        child: Text(title, style: Sea.titleStyle.copyWith(fontSize: 24)),
+      ),
+      ?trailing,
+      const SizedBox(width: 4),
+      GestureDetector(
+        onTap: () {
+          Feel.play(Sfx.clic);
+          Navigator.of(context).pop();
+        },
+        child: Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: Sea.rowA,
+            shape: BoxShape.circle,
+            border: Border.all(color: Sea.border, width: 2),
           ),
+          child: const Icon(Icons.close_rounded, color: Sea.title, size: 19),
         ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            title,
-            style: TextStyle(
-              color: dark ? Colors.white : Sea.ink,
-              fontSize: 22,
-              fontWeight: FontWeight.w900,
-              shadows: dark ? const [Shadow(color: Colors.black54, blurRadius: 6)] : null,
-            ),
-          ),
-        ),
-        ?trailing,
-      ]),
-    ),
+      ),
+    ]),
   );
 }
 
@@ -251,17 +130,18 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
   @override
   Widget build(BuildContext context) {
     final p = widget.player;
-    return Scaffold(
-      backgroundColor: Sea.cream,
-      body: ListenableBuilder(
-        listenable: p,
-        builder: (context, _) {
-          final bonusGold = ((p.aquariumGoldMult - 1) * 100).round();
-          final bonusVar = ((p.aquariumVariantMult - 1) * 100).round();
-          return Column(children: [
-            // Grand bassin vitré animé
-            Expanded(
-              flex: 52,
+    return ListenableBuilder(
+      listenable: p,
+      builder: (context, _) {
+        final bonusGold = ((p.aquariumGoldMult - 1) * 100).round();
+        final bonusVar = ((p.aquariumVariantMult - 1) * 100).round();
+        return Column(children: [
+          _topBar(context, 'Aquarium'),
+          // Grand bassin vitré animé
+          Expanded(
+            flex: 48,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(18),
               child: Stack(children: [
                 Positioned.fill(
                   child: AnimatedBuilder(
@@ -270,23 +150,6 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                       painter: _LiveTankPainter(_anim.value * 12, p),
                     ),
                   ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    _topBar(context, 'Aquarium Vivant', dark: true),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: const Color(0x9906283D),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: const Color(0x6680DEEA), width: 1.2),
-                      ),
-                      child: const FittedBox(fit: BoxFit.scaleDown, child: WalletRow()),
-                    ),
-                  ]),
                 ),
                 Positioned(
                   left: 16,
@@ -307,6 +170,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                   ),
                 ),
               ]),
+            ),
             ),
             // Dock bois en bas : gestion des 6 bassins
             Expanded(
@@ -407,8 +271,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
             ),
           ]);
         },
-      ),
-    );
+      );
   }
 }
 
@@ -572,28 +435,28 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
     showDialog<void>(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: const Color(0xFF141134),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Color(0x88FFD54F), width: 2)),
-        title: const Text('Bonus des Constellations', style: TextStyle(color: Color(0xFFFFE082), fontWeight: FontWeight.w900)),
+        backgroundColor: Sea.cream,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: const BorderSide(color: Sea.border, width: 3)),
+        title: const Text('Bonus des Constellations', style: TextStyle(color: Sea.title, fontWeight: FontWeight.w900)),
         content: items.isEmpty
-            ? const Text('Aucun nœud actif pour le moment.\nChoisis une première étoile autour du centre !', style: TextStyle(color: Colors.white70))
+            ? const Text('Aucun nœud actif pour le moment.\nChoisis une première étoile autour du centre !', style: TextStyle(color: Sea.inkSoft))
             : SizedBox(
                 width: 300,
                 child: ListView.separated(
                   shrinkWrap: true,
                   itemCount: items.length,
-                  separatorBuilder: (_, _) => const Divider(color: Colors.white12, height: 10),
+                  separatorBuilder: (_, _) => const Divider(color: Sea.rowABorder, height: 10),
                   itemBuilder: (_, i) {
                     final (k, v, col) = items[i];
                     return Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                      Text(k, style: const TextStyle(color: Colors.white70, fontSize: 13)),
-                      Text(v, style: TextStyle(color: col, fontWeight: FontWeight.w900, fontSize: 14)),
+                      Text(k, style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w700)),
+                      Text(v, style: TextStyle(color: col == const Color(0xFFFFE082) || col == const Color(0xFFFFD54F) ? Sea.rareShadow : Sea.tealShadow, fontWeight: FontWeight.w900, fontSize: 14)),
                     ]);
                   },
                 ),
               ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Fermer', style: TextStyle(color: Colors.white))),
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Fermer', style: TextStyle(color: Sea.title, fontWeight: FontWeight.w900))),
         ],
       ),
     );
@@ -611,97 +474,97 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
   @override
   Widget build(BuildContext context) {
     final p = widget.player;
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(0, -0.05),
-            radius: 1.05,
-            colors: [Color(0xFF1A164A), Color(0xFF0D0B2B), Color(0xFF060618)],
+    return ListenableBuilder(
+      listenable: p,
+      builder: (context, _) {
+        final unlocked = p.constellationNodes;
+        final sel = _selected;
+        final selOwned = unlocked.contains(sel.id);
+        final selAdjacent = sel.neighbors.any(unlocked.contains);
+        final selCanBuy = p.canBuyConstellationNode(sel.id);
+        final selColor = sel.isCore ? Sea.rare : Color(sel.sector.colorValue);
+        final activeCount = max(0, unlocked.length - 1);
+        final totalCount = constellationTree.length - 1;
+        return Column(children: [
+          _topBar(
+            context,
+            'Constellations',
+            trailing: TextButton(
+              onPressed: activeCount > 0 ? () => p.resetConstellations() : null,
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8), minimumSize: const Size(0, 32)),
+              child: const Text('Reset', style: TextStyle(color: Sea.coral, fontWeight: FontWeight.w800, fontSize: 13)),
+            ),
           ),
-        ),
-        child: ListenableBuilder(
-          listenable: p,
-          builder: (context, _) {
-            final unlocked = p.constellationNodes;
-            final sel = _selected;
-            final selOwned = unlocked.contains(sel.id);
-            final selAdjacent = sel.neighbors.any(unlocked.contains);
-            final selCanBuy = p.canBuyConstellationNode(sel.id);
-            final selColor = sel.isCore ? const Color(0xFFFFD54F) : Color(sel.sector.colorValue);
-            final activeCount = max(0, unlocked.length - 1);
-            final totalCount = constellationTree.length - 1;
-            return Column(children: [
-              _topBar(
-                context,
-                'Constellations',
-                dark: true,
-                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  TextButton(
-                    onPressed: activeCount > 0 ? () => p.resetConstellations() : null,
-                    style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8), minimumSize: const Size(0, 36)),
-                    child: const Text('Reset', style: TextStyle(color: Color(0xFFFFD54F), fontWeight: FontWeight.w800, fontSize: 13)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(children: [
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: Sea.rowA,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Sea.border, width: 2),
                   ),
-                ]),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(children: [
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: const Color(0xAA1C184A),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0x88FFD54F), width: 1.5),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    const Icon(Icons.star_rounded, color: Sea.rare, size: 18),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        '${p.ascStarsFree} libres  ·  $activeCount/$totalCount',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13),
                       ),
-                      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        const Icon(Icons.star_rounded, color: Color(0xFFFFD54F), size: 18),
-                        const SizedBox(width: 5),
-                        Flexible(
-                          child: Text(
-                            '${p.ascStarsFree} libres  ·  $activeCount/$totalCount',
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Color(0xFFFFE082), fontWeight: FontWeight.w900, fontSize: 13),
-                          ),
-                        ),
-                      ]),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: () {
-                      Feel.play(Sfx.clic);
-                      _showBonusSummary(context, p);
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: const Color(0xAA253066),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: Colors.white30, width: 1.5),
-                      ),
-                      child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.bar_chart_rounded, color: Colors.white, size: 16),
-                        SizedBox(width: 4),
-                        Text('Bonus', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
-                      ]),
-                    ),
-                  ),
-                ]),
-              ),
-              const SizedBox(height: 4),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Text(
-                  '1 ★ tous les 10 niveaux à l\'Ascension (record : niv. ${p.bestAscensionLevel} · prochaine : niv. ${p.nextStarLevel}${p.starsIfAscendNow > 0 ? ' · +${p.starsIfAscendNow} ★ si tu montes' : ''})',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Color(0xCCFFE082), fontSize: 10.5, fontWeight: FontWeight.w700),
+                  ]),
                 ),
               ),
-              const SizedBox(height: 5),
-              // Toile radiale interactive (zoom / déplacement au doigt)
-              Expanded(
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: () {
+                  Feel.play(Sfx.clic);
+                  _showBonusSummary(context, p);
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: Sea.rowB,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Sea.rowBBorder, width: 2),
+                  ),
+                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.bar_chart_rounded, color: Sea.title, size: 16),
+                    SizedBox(width: 4),
+                    Text('Bonus', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 13)),
+                  ]),
+                ),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Text(
+              '1 ★ tous les 10 niveaux à l\'Ascension (record : niv. ${p.bestAscensionLevel} · prochaine : niv. ${p.nextStarLevel}${p.starsIfAscendNow > 0 ? ' · +${p.starsIfAscendNow} ★ si tu montes' : ''})',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Sea.inkSoft, fontSize: 11, fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(height: 6),
+          // Toile radiale interactive sur fond lagon clair
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: const RadialGradient(
+                    center: Alignment(0, 0),
+                    radius: 1.0,
+                    colors: [Color(0xFFFFFFFF), Color(0xFFEAF7F7), Color(0xFFD5EEEC)],
+                  ),
+                  border: Border.all(color: Sea.border, width: 2),
+                  borderRadius: BorderRadius.circular(18),
+                ),
                 child: LayoutBuilder(builder: (context, constraints) {
                   final vp = Size(constraints.maxWidth, constraints.maxHeight);
                   if (!_centered && vp.width > 0 && vp.height > 0) {
@@ -715,7 +578,7 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
                       transformationController: _view,
                       constrained: false,
                       boundaryMargin: const EdgeInsets.all(240),
-                      minScale: 0.34,
+                      minScale: 0.28,
                       maxScale: 2.2,
                       child: SizedBox(
                         width: _canvasSize,
@@ -740,7 +603,7 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
                     ),
                     // Bouton de recentrage
                     Positioned(
-                      right: 12,
+                      right: 10,
                       bottom: 10,
                       child: GestureDetector(
                         onTap: () {
@@ -748,130 +611,121 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
                           _recenter(vp);
                         },
                         child: Container(
-                          width: 40,
-                          height: 40,
+                          width: 38,
+                          height: 38,
                           decoration: BoxDecoration(
-                            color: const Color(0xCC16143A),
+                            color: Sea.cream,
                             shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white30, width: 1.5),
+                            border: Border.all(color: Sea.border, width: 2),
                           ),
-                          child: const Icon(Icons.my_location_rounded, color: Colors.white, size: 20),
+                          child: const Icon(Icons.my_location_rounded, color: Sea.title, size: 19),
                         ),
                       ),
                     ),
-                    // Astuce navigation
                     Positioned(
-                      left: 12,
-                      bottom: 14,
+                      left: 10,
+                      bottom: 12,
                       child: IgnorePointer(
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: const Color(0x990D0B28),
+                            color: Sea.cream.withValues(alpha: 0.9),
                             borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: Sea.border, width: 1.5),
                           ),
                           child: const Text('Glisse & pince pour explorer',
-                              style: TextStyle(color: Colors.white54, fontSize: 11, fontWeight: FontWeight.w700)),
+                              style: TextStyle(color: Sea.inkSoft, fontSize: 11, fontWeight: FontWeight.w700)),
                         ),
                       ),
                     ),
                   ]);
                 }),
               ),
-              // Panneau de détail du nœud sélectionné
-              SafeArea(
-                top: false,
-                child: Container(
-                  margin: const EdgeInsets.fromLTRB(12, 6, 12, 12),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xE616133D),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: selColor.withValues(alpha: selOwned ? 0.9 : 0.45), width: 2),
-                    boxShadow: [BoxShadow(color: selColor.withValues(alpha: 0.22), blurRadius: 16)],
-                  ),
-                  child: Row(children: [
+            ),
+          ),
+          // Panneau de détail du nœud sélectionné (style lagon clair)
+          Container(
+            margin: const EdgeInsets.fromLTRB(4, 8, 4, 6),
+            padding: const EdgeInsets.all(12),
+            decoration: Sea.row(0).copyWith(
+              border: Border.all(color: selOwned ? selColor : Sea.border, width: 2.2),
+            ),
+            child: Row(children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: selOwned ? selColor : selColor.withValues(alpha: 0.14),
+                  border: Border.all(color: selColor, width: 2),
+                ),
+                child: Icon(sel.isCore ? Icons.wb_sunny_rounded : _sectorIcon(sel.sector), color: selOwned ? Colors.white : selColor, size: 22),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Row(children: [
                     Container(
-                      width: 46,
-                      height: 46,
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: selColor.withValues(alpha: selOwned ? 0.35 : 0.16),
-                        border: Border.all(color: selColor, width: 2),
+                        color: selColor.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(6),
                       ),
-                      child: Icon(sel.isCore ? Icons.wb_sunny_rounded : _sectorIcon(sel.sector), color: selOwned ? Colors.white : selColor, size: 24),
+                      child: Text(
+                        switch (sel.tier) {
+                          ConstellationTier.core => 'ORIGINE',
+                          ConstellationTier.minor => 'PASSIF',
+                          ConstellationTier.notable => 'NOTABLE',
+                          ConstellationTier.keystone => 'CLÉ DE VOÛTE',
+                        },
+                        style: TextStyle(color: selColor, fontWeight: FontWeight.w900, fontSize: 9, letterSpacing: 0.5),
+                      ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                        Row(children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: selColor.withValues(alpha: 0.22),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              switch (sel.tier) {
-                                ConstellationTier.core => 'ORIGINE',
-                                ConstellationTier.minor => 'PASSIF',
-                                ConstellationTier.notable => 'NOTABLE',
-                                ConstellationTier.keystone => 'CLÉ DE VOÛTE',
-                              },
-                              style: TextStyle(color: selColor, fontWeight: FontWeight.w900, fontSize: 9, letterSpacing: 0.5),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          if (!sel.isCore)
-                            Flexible(
-                              child: Text(sel.sector.label, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white54, fontSize: 10, fontWeight: FontWeight.w700)),
-                            ),
-                        ]),
-                        const SizedBox(height: 3),
-                        Text(sel.label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
-                        Text(sel.description, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                        if (!selOwned && !selAdjacent)
-                          const Padding(
-                            padding: EdgeInsets.only(top: 3),
-                            child: Text('Relie d\'abord une étoile voisine', style: TextStyle(color: Color(0xFFFFAB91), fontSize: 11, fontWeight: FontWeight.w700)),
-                          ),
-                      ]),
-                    ),
-                    const SizedBox(width: 8),
-                    if (selOwned)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: selColor.withValues(alpha: 0.22),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: selColor, width: 1.5),
-                        ),
-                        child: const Text('Actif ✓', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
-                      )
-                    else
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFFFB300),
-                          foregroundColor: Colors.black,
-                          disabledBackgroundColor: Colors.white12,
-                          disabledForegroundColor: Colors.white38,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        ),
-                        onPressed: selCanBuy
-                            ? () {
-                                Feel.play(sel.isKeystone ? Sfx.legendaire : (sel.isNotable ? Sfx.coffre : Sfx.pieces));
-                                p.buyConstellationNode(sel.id);
-                              }
-                            : null,
-                        child: Text('Illuminer\n${sel.cost}\u00A0★', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, height: 1.15)),
+                    const SizedBox(width: 6),
+                    if (!sel.isCore)
+                      Flexible(
+                        child: Text(sel.sector.label, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Sea.inkSoft, fontSize: 10.5, fontWeight: FontWeight.w700)),
                       ),
                   ]),
-                ),
+                  const SizedBox(height: 2),
+                  Text(sel.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+                  Text(sel.description, style: const TextStyle(color: Sea.inkSoft, fontSize: 12)),
+                  if (!selOwned && !selAdjacent)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2),
+                      child: Text('Relie d\'abord une étoile voisine', style: TextStyle(color: Sea.coralShadow, fontSize: 11, fontWeight: FontWeight.w700)),
+                    ),
+                ]),
               ),
-            ]);
-          },
-        ),
-      ),
+              const SizedBox(width: 8),
+              if (selOwned)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: Sea.teal,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Text('Actif ✓', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+                )
+              else
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Sea.coral,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                  ),
+                  onPressed: selCanBuy
+                      ? () {
+                          Feel.play(sel.isKeystone ? Sfx.legendaire : (sel.isNotable ? Sfx.coffre : Sfx.pieces));
+                          p.buyConstellationNode(sel.id);
+                        }
+                      : null,
+                  child: Text('Activer\n${sel.cost}\u00A0★', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, height: 1.15)),
+                ),
+            ]),
+          ),
+        ]);
+      },
     );
   }
 
@@ -911,42 +765,42 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
               shape: node.isKeystone ? BoxShape.rectangle : BoxShape.circle,
               borderRadius: node.isKeystone ? BorderRadius.circular(14) : null,
               gradient: owned
-                  ? RadialGradient(colors: [Colors.white.withValues(alpha: 0.9), baseColor, baseColor.withValues(alpha: 0.65)])
+                  ? RadialGradient(colors: [Colors.white.withValues(alpha: 0.92), baseColor, baseColor.withValues(alpha: 0.78)])
                   : RadialGradient(colors: [
-                      adjacent ? baseColor.withValues(alpha: affordable ? 0.35 : 0.18) : const Color(0xFF1F234A),
-                      const Color(0xFF0E1028),
+                      adjacent ? baseColor.withValues(alpha: affordable ? 0.25 : 0.14) : const Color(0xFFF3FAFA),
+                      adjacent ? Colors.white : const Color(0xFFE0EFEF),
                     ]),
               border: Border.all(
                 color: selected
-                    ? Colors.white
+                    ? Sea.ink
                     : owned
-                        ? const Color(0xFFFFF5CC)
+                        ? baseColor
                         : affordable
                             ? baseColor.withValues(alpha: 0.65 + pulse * 0.35)
                             : adjacent
-                                ? baseColor.withValues(alpha: 0.45)
-                                : Colors.white24,
+                                ? baseColor.withValues(alpha: 0.55)
+                                : const Color(0xFFB5D8D6),
                 width: selected ? 3.5 : (node.isCore || node.isKeystone ? 2.8 : (node.isNotable ? 2.4 : 1.7)),
               ),
               boxShadow: owned
-                  ? [BoxShadow(color: baseColor.withValues(alpha: 0.78), blurRadius: node.isKeystone ? 20 : 12, spreadRadius: node.isCore ? 3 : 1)]
+                  ? [BoxShadow(color: baseColor.withValues(alpha: 0.45), blurRadius: node.isKeystone ? 14 : 8, spreadRadius: node.isCore ? 2 : 0)]
                   : (affordable
-                      ? [BoxShadow(color: baseColor.withValues(alpha: 0.35 + pulse * 0.3), blurRadius: 10 + pulse * 6)]
-                      : (selected ? [BoxShadow(color: Colors.white.withValues(alpha: 0.5), blurRadius: 12)] : null)),
+                      ? [BoxShadow(color: baseColor.withValues(alpha: 0.25 + pulse * 0.2), blurRadius: 8 + pulse * 4)]
+                      : (selected ? [BoxShadow(color: Sea.ink.withValues(alpha: 0.22), blurRadius: 10)] : null)),
             ),
             child: Center(
               child: node.isCore
-                  ? const Icon(Icons.wb_sunny_rounded, color: Color(0xFF3E2723), size: 30)
+                  ? const Icon(Icons.wb_sunny_rounded, color: Color(0xFF5D4037), size: 30)
                   : node.isKeystone
-                      ? Icon(_sectorIcon(node.sector), color: owned ? const Color(0xFF1A1030) : baseColor, size: 28)
+                      ? Icon(_sectorIcon(node.sector), color: owned ? Colors.white : baseColor, size: 28)
                       : node.isNotable
-                          ? Icon(_sectorIcon(node.sector), color: owned ? const Color(0xFF1A1030) : baseColor.withValues(alpha: adjacent ? 0.95 : 0.7), size: 22)
+                          ? Icon(_sectorIcon(node.sector), color: owned ? Colors.white : baseColor.withValues(alpha: adjacent ? 0.95 : 0.7), size: 22)
                           : Container(
                               width: owned ? 10 : 7,
                               height: owned ? 10 : 7,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: owned ? Colors.white : (adjacent ? baseColor : Colors.white24),
+                                color: owned ? Colors.white : (adjacent ? baseColor : const Color(0xFF9AC4C1)),
                               ),
                             ),
             ),
@@ -967,7 +821,7 @@ class _ConstellationEdgesPainter extends CustomPainter {
   static List<(double, double, double, double)> _genStars() {
     final rng = Random(77);
     return [
-      for (var i = 0; i < 260; i++) (rng.nextDouble() * 2000, rng.nextDouble() * 2000, 0.8 + rng.nextDouble() * 2.0, rng.nextDouble() * pi * 2),
+      for (var i = 0; i < 260; i++) (rng.nextDouble() * 2000, rng.nextDouble() * 2000, 0.9 + rng.nextDouble() * 2.2, rng.nextDouble() * pi * 2),
     ];
   }
 
@@ -975,19 +829,19 @@ class _ConstellationEdgesPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final c = Offset(center, center);
 
-    // Étoiles de fond
+    // Petites bulles/étincelles turquoise très douces sur le fond clair
     final starP = Paint();
     for (final (sx, sy, sr, ph) in _stars) {
-      final a = 0.25 + 0.45 * (0.5 + 0.5 * sin(ph + pulse * pi));
-      starP.color = Color.fromRGBO(220, 230, 255, a);
+      final a = 0.08 + 0.14 * (0.5 + 0.5 * sin(ph + pulse * pi));
+      starP.color = Color.fromRGBO(15, 142, 160, a);
       canvas.drawCircle(Offset(sx, sy), sr, starP);
     }
 
-    // Cercles guides concentriques façon carte céleste
+    // Cercles guides concentriques turquoise
     final ringP = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0
-      ..color = Colors.white.withValues(alpha: 0.06);
+      ..strokeWidth = 1.2
+      ..color = const Color(0x220F8EA0);
     for (final r in const [95.0, 175.0, 260.0, 345.0, 430.0, 520.0, 620.0, 705.0, 780.0, 865.0]) {
       canvas.drawCircle(c, r, ringP);
     }
@@ -1000,7 +854,7 @@ class _ConstellationEdgesPainter extends CustomPainter {
         c,
         c + Offset(cos(rad) * 900, sin(rad) * 900),
         Paint()
-          ..color = sCol.withValues(alpha: 0.09)
+          ..color = sCol.withValues(alpha: 0.14)
           ..strokeWidth = 2,
       );
       canvas.drawCircle(
@@ -1014,7 +868,7 @@ class _ConstellationEdgesPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: s.label.toUpperCase(),
-          style: TextStyle(color: sCol.withValues(alpha: 0.85), fontWeight: FontWeight.w900, fontSize: 18, letterSpacing: 1.6),
+          style: TextStyle(color: sCol, fontWeight: FontWeight.w900, fontSize: 18, letterSpacing: 1.6),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -1049,7 +903,7 @@ class _ConstellationEdgesPainter extends CustomPainter {
             pa,
             pb,
             Paint()
-              ..color = const Color(0xFFFFF3C4)
+              ..color = col
               ..strokeWidth = 2.6
               ..strokeCap = StrokeCap.round,
           );
@@ -1060,8 +914,8 @@ class _ConstellationEdgesPainter extends CustomPainter {
             pa,
             pb,
             Paint()
-              ..color = col.withValues(alpha: 0.28 + pulse * 0.38)
-              ..strokeWidth = 2.4
+              ..color = col.withValues(alpha: 0.35 + pulse * 0.40)
+              ..strokeWidth = 2.6
               ..strokeCap = StrokeCap.round,
           );
         } else {
@@ -1069,8 +923,8 @@ class _ConstellationEdgesPainter extends CustomPainter {
             pa,
             pb,
             Paint()
-              ..color = Colors.white.withValues(alpha: 0.14)
-              ..strokeWidth = 1.4,
+              ..color = const Color(0x4475ABA7)
+              ..strokeWidth = 1.6,
           );
         }
       }
@@ -1113,29 +967,23 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
   @override
   Widget build(BuildContext context) {
     final p = widget.player;
-    return Scaffold(
-      body: Stack(children: [
-        // Ciel + coucher de soleil + pont en bois
-        Positioned.fill(
-          child: CustomPaint(painter: _CompanionStagePainter()),
-        ),
-        ListenableBuilder(
-          listenable: p,
-          builder: (context, _) {
-            final lv = p.mascotLevel(_view);
-            final unlocked = p.ascensions >= _view.ascensions;
-            final active = p.activeMascot == _view;
-            return Column(children: [
-              _topBar(context, 'Compagnons', dark: true),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0x663E1408),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: const Color(0x55FFE0B2), width: 1.2),
-                ),
-                child: const FittedBox(fit: BoxFit.scaleDown, child: WalletRow()),
-              ),
+    return Column(children: [
+      _topBar(context, 'Compagnons'),
+      Expanded(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: Stack(children: [
+            // Ciel + coucher de soleil + pont en bois
+            Positioned.fill(
+              child: CustomPaint(painter: _CompanionStagePainter()),
+            ),
+            ListenableBuilder(
+              listenable: p,
+              builder: (context, _) {
+                final lv = p.mascotLevel(_view);
+                final unlocked = p.ascensions >= _view.ascensions;
+                final active = p.activeMascot == _view;
+                return Column(children: [
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -1338,7 +1186,9 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
           },
         ),
       ]),
-    );
+      ),
+      ),
+    ]);
   }
 
   Widget _mascotFallback(Mascot m, double size) {
@@ -1432,162 +1282,42 @@ class _MerchantScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = player;
-    return Scaffold(
-      backgroundColor: const Color(0xFFF6ECDB),
-      body: ListenableBuilder(
-        listenable: p,
-        builder: (context, _) {
-          final builtCount = p.monuments.length;
-          final totalCount = Monument.values.length;
-          return Column(children: [
-            _MerchantHeader(context: context),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-                children: [
-                  Row(children: [
-                    Container(
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(colors: [Color(0xFF1E88E5), Color(0xFF1565C0)]),
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: const Icon(Icons.account_balance_rounded, color: Colors.white, size: 19),
-                    ),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Text(
-                        'Monuments du Port',
-                        style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 19),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: builtCount == totalCount ? Sea.gold : const Color(0xFF1565C0),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        '$builtCount/$totalCount bâtis',
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12),
-                      ),
-                    ),
-                  ]),
-                  const SizedBox(height: 12),
-                  for (final m in Monument.values) ...[
-                    _MonumentCard(player: p, monument: m),
-                    const SizedBox(height: 14),
-                  ],
-                ],
+    return ListenableBuilder(
+      listenable: p,
+      builder: (context, _) {
+        final builtCount = p.monuments.length;
+        final totalCount = Monument.values.length;
+        return Column(children: [
+          _topBar(
+            context,
+            'Monuments',
+            trailing: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: builtCount == totalCount ? Sea.rare : Sea.teal,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                '$builtCount/$totalCount bâtis',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12),
               ),
             ),
-          ]);
-        },
-      ),
-    );
-  }
-}
-
-class _MerchantHeader extends StatelessWidget {
-  const _MerchantHeader({required this.context});
-  final BuildContext context;
-
-  @override
-  Widget build(BuildContext _) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFFC63B1A), Color(0xFFE05A2B)],
-        ),
-        boxShadow: [BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 3))],
-      ),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Row(children: [
-                GestureDetector(
-                  onTap: () {
-                    Feel.play(Sfx.clic);
-                    Navigator.of(context).pop();
-                  },
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: const Color(0x553E1408),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xAAFFE0B2), width: 2),
-                    ),
-                    child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 22),
-                  ),
-                ),
-                const Expanded(
-                  child: Center(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 8),
-                        child: Text(
-                          'Place du Marchand',
-                          maxLines: 1,
-                          style: TextStyle(
-                            color: Color(0xFFFFF8E1),
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            shadows: [Shadow(color: Color(0x66000000), blurRadius: 4, offset: Offset(0, 2))],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 40),
-              ]),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: const Color(0x403E1408),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: const Color(0x55FFE0B2), width: 1.2),
-                ),
-                child: const FittedBox(fit: BoxFit.scaleDown, child: WalletRow()),
-              ),
-            ]),
           ),
-        ),
-        const SizedBox(
-          height: 18,
-          width: double.infinity,
-          child: CustomPaint(painter: _MarketAwningPainter()),
-        ),
-      ]),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 16),
+              children: [
+                for (final m in Monument.values) ...[
+                  _MonumentCard(player: p, monument: m),
+                  const SizedBox(height: 12),
+                ],
+              ],
+            ),
+          ),
+        ]);
+      },
     );
   }
-}
-
-class _MarketAwningPainter extends CustomPainter {
-  const _MarketAwningPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const stripes = 10;
-    final sw = size.width / stripes;
-    for (var i = 0; i < stripes; i++) {
-      final col = i.isEven ? const Color(0xFFFFF5E1) : const Color(0xFFB92E14);
-      final rect = Rect.fromLTWH(i * sw, 0, sw + 0.5, size.height - 6);
-      canvas.drawRect(rect, Paint()..color = col);
-      canvas.drawCircle(Offset(i * sw + sw / 2, size.height - 6), sw / 2 + 0.3, Paint()..color = col);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _MonumentCard extends StatelessWidget {
@@ -1822,6 +1552,13 @@ class _AltarPanel extends StatelessWidget {
         Curse.pressionMortelle => Icons.compress_rounded,
       };
 
+  static List<String> _rewardsOf(Curse c) => switch (c) {
+        Curse.nuitNoire => const ['+40 % écailles', '+40 % variantes'],
+        Curse.eauxDechainees => const ['+50 % or', '+50 % XP'],
+        Curse.sansFilet => const ['+50 % perles boss & coffres'],
+        Curse.pressionMortelle => const ['+75 % poissons rares+'],
+      };
+
   @override
   Widget build(BuildContext context) {
     final p = player;
@@ -1830,204 +1567,143 @@ class _AltarPanel extends StatelessWidget {
       builder: (context, _) {
         final ok = p.ascensions >= 6;
         final activeCount = p.activeCurses.length;
-        return SafeArea(
-          child: Container(
-            margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF1F0F3E), Color(0xFF33145C), Color(0xFF130826)],
-              ),
-              borderRadius: BorderRadius.circular(26),
-              border: Border.all(
-                color: activeCount > 0 ? const Color(0xFFE0A3FF) : const Color(0x66B388FF),
-                width: 2.5,
-              ),
-              boxShadow: const [BoxShadow(color: Color(0x88000000), blurRadius: 24, offset: Offset(0, 8))],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Poignée + titre
-                Container(
-                  width: 42,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 10),
-                  decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(4)),
-                ),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(colors: [Color(0xFFAB47BC), Color(0xFF6A1B9A)]),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(Icons.whatshot_rounded, color: Color(0xFFFFE082), size: 20),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Autel des Abysses',
-                            style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900),
-                          ),
-                          Text(
-                            ok
-                                ? (activeCount == 0 ? 'Aucun défi actif' : '$activeCount défi${activeCount > 1 ? 's' : ''} actif${activeCount > 1 ? 's' : ''}')
-                                : 'Débloqué à l\'Ascension 6',
-                            style: TextStyle(
-                              color: activeCount > 0 ? const Color(0xFFFFE082) : Colors.white60,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (ok && activeCount > 0)
-                      TextButton(
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _topBar(
+                context,
+                'Défi',
+                trailing: (ok && activeCount > 0)
+                    ? TextButton(
                         onPressed: () {
                           Feel.play(Sfx.clic);
                           for (final c in [...p.activeCurses]) {
                             p.toggleCurse(c);
                           }
                         },
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          minimumSize: Size.zero,
+                        child: const Text('Tout couper', style: TextStyle(color: Sea.coral, fontWeight: FontWeight.w800, fontSize: 12)),
+                      )
+                    : null,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                child: Text(
+                  ok
+                      ? (activeCount == 0 ? 'Active un ou plusieurs défis pour multiplier tes gains.' : '$activeCount défi${activeCount > 1 ? 's' : ''} actif${activeCount > 1 ? 's' : ''}.')
+                      : 'Débloqué à l\'Ascension 6.',
+                  style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+              ),
+              for (var i = 0; i < Curse.values.length; i++) ...[
+                Builder(builder: (_) {
+                  final c = Curse.values[i];
+                  final on = p.activeCurses.contains(c);
+                  return GestureDetector(
+                    onTap: ok
+                        ? () {
+                            Feel.play(Sfx.clic);
+                            p.toggleCurse(c);
+                          }
+                        : null,
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                      decoration: Sea.row(i).copyWith(
+                        border: Border.all(
+                          color: on ? Sea.teal : (i.isEven ? Sea.rowABorder : Sea.rowBBorder),
+                          width: on ? 2.6 : 2,
                         ),
-                        child: const Text('Tout off', style: TextStyle(color: Color(0xFFFFAB91), fontWeight: FontWeight.w800, fontSize: 12)),
                       ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: on ? Sea.teal : const Color(0xFFDCEEEF),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(_curseIcon(c), color: on ? Colors.white : Sea.title, size: 22),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(c.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '− ${c.penalty}',
+                                  style: const TextStyle(color: Color(0xFFC6472B), fontWeight: FontWeight.w700, fontSize: 12.5),
+                                ),
+                                for (final r in _rewardsOf(c))
+                                  Text(
+                                    '+ $r',
+                                    style: const TextStyle(color: Sea.tealShadow, fontWeight: FontWeight.w800, fontSize: 12.5),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          if (ok)
+                            Switch(
+                              value: on,
+                              onChanged: (_) {
+                                Feel.play(Sfx.clic);
+                                p.toggleCurse(c);
+                              },
+                            )
+                          else
+                            const Padding(
+                              padding: EdgeInsets.only(right: 8),
+                              child: Icon(Icons.lock_rounded, color: Sea.inkSoft, size: 20),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+              ],
+              // Mode Boss Apex
+              Container(
+                margin: const EdgeInsets.only(top: 2),
+                padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                decoration: Sea.row(0, rare: p.apexMode),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: p.apexMode ? Sea.rare : const Color(0xFFFFE5B8),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(Icons.local_fire_department_rounded, color: p.apexMode ? Colors.white : Sea.rareShadow, size: 22),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Boss Apex (A7+)', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+                          Text(
+                            p.apexUnlocked ? 'Boss renforcés pour des perles' : 'Bats tous les boss du monde (A7+)',
+                            style: const TextStyle(color: Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Switch(
+                      value: p.apexMode,
+                      onChanged: p.apexUnlocked ? (_) => p.toggleApex() : null,
+                    ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                // Liste compacte de interrupteurs rapides ON/OFF
-                for (final c in Curse.values) ...[
-                  Builder(builder: (_) {
-                    final on = p.activeCurses.contains(c);
-                    return GestureDetector(
-                      onTap: ok
-                          ? () {
-                              Feel.play(Sfx.clic);
-                              p.toggleCurse(c);
-                            }
-                          : null,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 160),
-                        margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                        decoration: BoxDecoration(
-                          color: on ? const Color(0xFF5E2B97) : const Color(0x5522123E),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: on ? const Color(0xFFFFD54F) : Colors.white12,
-                            width: on ? 2 : 1.2,
-                          ),
-                          boxShadow: on ? const [BoxShadow(color: Color(0x44BA68C8), blurRadius: 10)] : null,
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: on ? const Color(0x33FFD54F) : const Color(0x22FFFFFF),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Icon(
-                                _curseIcon(c),
-                                color: on ? const Color(0xFFFFD54F) : (ok ? Colors.white60 : Colors.white24),
-                                size: 20,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    c.label,
-                                    style: TextStyle(
-                                      color: ok ? Colors.white : Colors.white54,
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 13.5,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${c.penalty}  ·  ${c.reward}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: on ? const Color(0xFFFFE082) : Colors.white54,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: on ? const Color(0xFFFFD54F) : const Color(0x33FFFFFF),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                ok ? (on ? 'ON' : 'OFF') : 'A6',
-                                style: TextStyle(
-                                  color: on ? const Color(0xFF281048) : Colors.white60,
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }),
-                ],
-                const SizedBox(height: 4),
-                // Mode Boss Apex compact
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: p.apexMode ? const Color(0xFF6A1B9A) : const Color(0x5522123E),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: p.apexMode ? Sea.gold : Colors.white12, width: 1.5),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.local_fire_department_rounded, color: Color(0xFFFFAB40), size: 22),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('Boss Apex (A7+)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5)),
-                            Text(
-                              p.apexUnlocked ? 'Boss renforcés pour des perles' : 'Bats tous les boss du monde (A7+)',
-                              style: const TextStyle(color: Colors.white60, fontSize: 10.5),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Switch(
-                        value: p.apexMode,
-                        activeThumbColor: const Color(0xFFFFD54F),
-                        onChanged: p.apexUnlocked ? (_) => p.toggleApex() : null,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       },
