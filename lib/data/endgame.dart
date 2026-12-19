@@ -99,6 +99,7 @@ class ConstellationNode {
     this.extraChoices = 0,
     this.doubleBait = false,
     this.interWorldFleet = false,
+    this.startDepthUnlock = 0,
   });
 
   final String id;
@@ -128,6 +129,7 @@ class ConstellationNode {
   final int extraChoices;
   final bool doubleBait;
   final bool interWorldFleet;
+  final double startDepthUnlock;
 
   bool get isCore => tier == ConstellationTier.core;
   bool get isNotable => tier == ConstellationTier.notable;
@@ -153,6 +155,7 @@ class ConstellationBonuses {
     this.extraChoices = 0,
     this.doubleBait = false,
     this.interWorldFleet = false,
+    this.startDepths = const {},
   });
 
   final double goldPct;
@@ -172,6 +175,7 @@ class ConstellationBonuses {
   final int extraChoices;
   final bool doubleBait;
   final bool interWorldFleet;
+  final Set<double> startDepths;
 
   bool get isEmpty =>
       goldPct == 0 &&
@@ -190,7 +194,8 @@ class ConstellationBonuses {
       cardSlots == 0 &&
       extraChoices == 0 &&
       !doubleBait &&
-      !interWorldFleet;
+      !interWorldFleet &&
+      startDepths.isEmpty;
 }
 
 ConstellationNode? constellationNodeById(String id) => _constellationById[id];
@@ -201,6 +206,7 @@ ConstellationBonuses computeConstellationBonuses(Set<String> unlocked) {
   var variant = 0.0, mutation = 0.0;
   var freeHits = 0, bossPearls = 0, extraPower = 0, slots = 0, choices = 0;
   var doubleBait = false, interWorld = false;
+  final startDepths = <double>{};
   for (final id in unlocked) {
     final n = _constellationById[id];
     if (n == null) continue;
@@ -221,6 +227,7 @@ ConstellationBonuses computeConstellationBonuses(Set<String> unlocked) {
     choices += n.extraChoices;
     if (n.doubleBait) doubleBait = true;
     if (n.interWorldFleet) interWorld = true;
+    if (n.startDepthUnlock > 0) startDepths.add(n.startDepthUnlock);
   }
   return ConstellationBonuses(
     goldPct: gold,
@@ -240,6 +247,7 @@ ConstellationBonuses computeConstellationBonuses(Set<String> unlocked) {
     extraChoices: choices,
     doubleBait: doubleBait,
     interWorldFleet: interWorld,
+    startDepths: startDepths,
   );
 }
 
@@ -582,6 +590,60 @@ List<ConstellationNode> _buildConstellationTree() {
       }
     }
   }
+
+  // Branche spéciale « Départs en profondeur » (150 m, 400 m, 600 m) entre Chasse & Flotte.
+  const deepRad = 60.0 * pi / 180.0;
+  final coreIdx = nodes.indexWhere((n) => n.id == 'core');
+  final coreNode = nodes[coreIdx];
+  nodes[coreIdx] = ConstellationNode(
+    id: coreNode.id,
+    label: coreNode.label,
+    description: coreNode.description,
+    sector: coreNode.sector,
+    tier: coreNode.tier,
+    x: coreNode.x,
+    y: coreNode.y,
+    cost: coreNode.cost,
+    neighbors: [...coreNode.neighbors, 'depart_150'],
+  );
+  nodes.addAll([
+    ConstellationNode(
+      id: 'depart_150',
+      label: 'Départ 150\u00A0m',
+      description: 'Débloque le départ différé à 150\u00A0m (si profondeur atteinte)',
+      sector: ConstellationSector.plongee,
+      tier: ConstellationTier.notable,
+      x: cos(deepRad) * 155,
+      y: sin(deepRad) * 155,
+      cost: 1,
+      neighbors: const ['core', 'depart_400'],
+      startDepthUnlock: 150,
+    ),
+    ConstellationNode(
+      id: 'depart_400',
+      label: 'Départ 400\u00A0m',
+      description: 'Débloque le départ différé à 400\u00A0m (si profondeur atteinte)',
+      sector: ConstellationSector.plongee,
+      tier: ConstellationTier.notable,
+      x: cos(deepRad) * 295,
+      y: sin(deepRad) * 295,
+      cost: 2,
+      neighbors: const ['depart_150', 'depart_600'],
+      startDepthUnlock: 400,
+    ),
+    ConstellationNode(
+      id: 'depart_600',
+      label: 'Départ 600\u00A0m',
+      description: 'Débloque le départ différé à 600\u00A0m (si profondeur atteinte)',
+      sector: ConstellationSector.plongee,
+      tier: ConstellationTier.keystone,
+      x: cos(deepRad) * 465,
+      y: sin(deepRad) * 465,
+      cost: 3,
+      neighbors: const ['depart_400'],
+      startDepthUnlock: 600,
+    ),
+  ]);
   return nodes;
 }
 

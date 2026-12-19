@@ -623,6 +623,7 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
       if (b.mutationPct > 0) ('Chance de mutation', '+${b.mutationPct.round()} %', const Color(0xFFCE93D8)),
       if (b.cardSlots > 0) ('Emplacements carte', '+${b.cardSlots}', const Color(0xFFE1BEE7)),
       if (b.extraChoices > 0) ('Choix de carte', '+${b.extraChoices}', const Color(0xFFE1BEE7)),
+      if (b.startDepths.isNotEmpty) ('Départs différés', b.startDepths.map((d) => '${d.round()}\u00A0m').join(', '), const Color(0xFF4FC3F7)),
     ];
     showDialog<void>(
       context: context,

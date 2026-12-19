@@ -322,9 +322,13 @@ void main() {
     p.ascend(); // just test increment via level up
     p.ascensions = 5;
     p.bestDepth = 700;
-    expect(p.availableStartDepths, containsAll([0.0, 150.0, 350.0, 600.0]));
-    p.setStartDepth(350);
-    expect(p.startDepth, 350);
+    expect(p.availableStartDepths, [0.0]);
+    expect(p.buyConstellationNode('depart_150'), isTrue);
+    expect(p.buyConstellationNode('depart_400'), isTrue);
+    expect(p.buyConstellationNode('depart_600'), isTrue);
+    expect(p.availableStartDepths, containsAll([0.0, 150.0, 400.0, 600.0]));
+    p.setStartDepth(400);
+    expect(p.startDepth, 400);
     p.setStartDepth(0);
     expect(p.startDepth, 0);
 
@@ -347,12 +351,12 @@ void main() {
     expect(r.aquariumFish[0], 'sardine');
   });
 
-  test('arbre radial des constellations : 103 nœuds connectés, prérequis, reset et sauvegarde', () async {
-    expect(constellationTree.length, 103);
+  test('arbre radial des constellations : 106 nœuds connectés, prérequis, reset et sauvegarde', () async {
+    expect(constellationTree.length, 106);
     final ids = constellationTree.map((n) => n.id).toSet();
     expect(ids.length, constellationTree.length);
-    expect(constellationTree.where((n) => n.isNotable).length, 6);
-    expect(constellationTree.where((n) => n.isKeystone).length, 6);
+    expect(constellationTree.where((n) => n.isNotable).length, 8);
+    expect(constellationTree.where((n) => n.isKeystone).length, 7);
 
     // Tous les nœuds doivent être atteignables depuis le cœur 'core' et chaque arête symétrique.
     final visited = <String>{'core'};

@@ -121,6 +121,36 @@ def remove_white_bg(img: Image.Image) -> Image.Image:
     return rgba
 
 
+def find_grid_seams(img: Image.Image, cols: int = 3, rows: int = 3):
+    rgb = img.convert("RGB")
+    w, h = rgb.size
+    px = rgb.load()
+    row_cnt = [sum(1 for x in range(w) if min(px[x, y]) < 232 or max(px[x, y]) - min(px[x, y]) > 18) for y in range(h)]
+    col_cnt = [sum(1 for y in range(h) if min(px[x, y]) < 232 or max(px[x, y]) - min(px[x, y]) > 18) for x in range(w)]
+
+    def best_seam(arr, frac):
+        lo = int(len(arr) * (frac - 0.12))
+        hi = int(len(arr) * (frac + 0.12))
+        mn = min(arr[lo:hi])
+        # Center inside the widest contiguous run of minimum-content rows/cols.
+        best_start = best_len = 0
+        cur_start = cur_len = 0
+        for i in range(lo, hi):
+            if arr[i] == mn:
+                if cur_len == 0:
+                    cur_start = i
+                cur_len += 1
+                if cur_len > best_len:
+                    best_start, best_len = cur_start, cur_len
+            else:
+                cur_len = 0
+        return best_start + best_len // 2
+
+    xs = [0] + [best_seam(col_cnt, i / cols) for i in range(1, cols)] + [w]
+    ys = [0] + [best_seam(row_cnt, i / rows) for i in range(1, rows)] + [h]
+    return xs, ys
+
+
 def slice_all():
     os.makedirs(OUT_DIR, exist_ok=True)
     with open(META_PATH, "r", encoding="utf-8") as f:
@@ -131,14 +161,14 @@ def slice_all():
     for filename, ids in SHEETS:
         path = os.path.join(ARTIFACT_DIR, filename)
         sheet = Image.open(path).convert("RGBA")
-        sw, sh = sheet.size
-        cw, ch = sw // 3, sh // 3
+        xs, ys = find_grid_seams(sheet, 3, 3)
+        print(f"{filename}: X={xs} Y={ys}")
         for idx, fish_id in enumerate(ids):
             if not fish_id:
                 continue
             col = idx % 3
             row = idx // 3
-            cell = sheet.crop((col * cw, row * ch, (col + 1) * cw, (row + 1) * ch))
+            cell = sheet.crop((xs[col], ys[row], xs[col + 1], ys[row + 1]))
             clean = remove_white_bg(cell)
             bbox = clean.getbbox()
             if not bbox:
@@ -157,12 +187,12 @@ def slice_all():
 
             # Estimate mouth y near the rightmost opaque pixels.
             px = cropped.load()
-            ys = []
+            my_list = []
             for x in range(max(0, w - 8), w):
                 for y in range(h):
                     if px[x, y][3] > 120:
-                        ys.append(y)
-            mouth_y = round(sum(ys) / len(ys)) if ys else h // 2
+                        my_list.append(y)
+            mouth_y = round(sum(my_list) / len(my_list)) if my_list else h // 2
             fish_meta[fish_id] = {"w": w, "h": h, "mouth": [max(0, w - 3), mouth_y]}
             count += 1
 

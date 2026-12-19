@@ -979,14 +979,17 @@ class Player extends ChangeNotifier {
     return list.isEmpty ? null : list.first;
   }
 
-  // --- Départ en profondeur (désactivable : 0 m) ---
+  // --- Départ en profondeur (débloqué via les Constellations, désactivable : 0 m) ---
   double startDepth = 0;
-  List<double> get availableStartDepths => [
-        0,
-        if (worldBest >= 150) 150,
-        if (worldBest >= 350) 350,
-        if (worldBest >= 600) 600,
-      ];
+  List<double> get availableStartDepths {
+    final unlocked = constellationBonuses.startDepths;
+    return [
+      0,
+      if (worldBest >= 150 && unlocked.contains(150)) 150,
+      if (worldBest >= 400 && unlocked.contains(400)) 400,
+      if (worldBest >= 600 && unlocked.contains(600)) 600,
+    ];
+  }
 
   void setStartDepth(double d) {
     startDepth = availableStartDepths.contains(d) ? d : 0;
