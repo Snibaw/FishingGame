@@ -9,8 +9,8 @@ import '../data/fleet.dart';
 import '../data/species.dart';
 import '../game/feel.dart';
 import '../state/player.dart';
-import 'fx.dart' show drawPendingCards;
-import 'sheets.dart' show FishIcon;
+import 'fx.dart' show drawPendingCards, CardFace, LivelyCard;
+import 'sheets.dart' show FishIcon, showCardDetail;
 import 'theme.dart';
 
 /// Le port : la flotte (mode idle).
@@ -224,17 +224,22 @@ class _OwnedBoat extends StatelessWidget {
   }
 }
 
-/// Petite fenêtre d'un bateau (Améliorer, Gérer, Excursion), mise à jour en direct.
+/// Grand menu d'un bateau (Améliorer, Gérer, Excursion), comme les autres menus, mis à jour en direct.
 Future<void> _boatSheet(BuildContext context, Player player, Boat boat, String title, List<Widget> Function(BuildContext) body) {
   Feel.play(Sfx.clic);
   return showWoodSheet(
     context: context,
     isScrollControlled: true,
-    builder: (ctx) => ListenableBuilder(
+    builder: (ctx) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.85,
+      maxChildSize: 0.95,
+      builder: (ctx, scroll) => ListenableBuilder(
       listenable: player,
       builder: (ctx, _) => SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(14),
+          controller: scroll,
+          padding: const EdgeInsets.all(16),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Expanded(
@@ -256,6 +261,7 @@ Future<void> _boatSheet(BuildContext context, Player player, Boat boat, String t
           ]),
         ),
       ),
+    ),
     ),
   );
 }
@@ -404,89 +410,115 @@ class _SailorRow extends StatelessWidget {
     );
   }
 
+  /// Choix du marin : les cartes comme dans l'écran Cartes. Le marin actuel en haut, pour voir son bonus ;
+  /// on touche une carte pour la voir en grand, puis « Embarquer ».
   Future<void> _pick(BuildContext context, List<String> free) async {
     Feel.play(Sfx.clic);
     await showWoodSheet(
       context: context,
-      wallet: false,
-      // Beaucoup de marins : la liste défile au lieu d'être coupée en bas de l'écran.
       isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(14),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Marin de ${boat.type.label.toLowerCase()}', style: Sea.titleStyle),
-            const SizedBox(height: 10),
-            for (final id in free)
-              _SailorChoice(
-                title: '${cardById(id)!.name}, niveau ${player.cardLevel(id)}',
-                text: cardById(id)!.describe(player.cardLevel(id)),
-                rarity: cardById(id)!.rarity,
-                selected: boat.sailor == id,
-                onTap: () {
-                  player.setSailor(boat, id);
-                  Navigator.of(ctx).pop();
-                },
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.85,
+        maxChildSize: 0.95,
+        builder: (ctx, scroll) => ListenableBuilder(
+          listenable: player,
+          builder: (ctx, _) {
+            final current = boat.sailor == null ? null : cardById(boat.sailor!);
+            final others = player.freeSailors(boat).where((id) => id != boat.sailor).toList()
+              ..sort((a, b) => cardById(b)!.rarity.index - cardById(a)!.rarity.index);
+            final width = MediaQuery.sizeOf(ctx).width;
+            Widget card(CardDef c, double w, int seed) => LivelyCard(
+                  rarity: c.rarity,
+                  seed: seed,
+                  child: CardFace(card: c, width: w, level: player.cardLevel(c.id), equipped: boat.sailor == c.id),
+                );
+            return CustomScrollView(controller: scroll, slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+                sliver: SliverToBoxAdapter(
+                  child: Row(children: [
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text('Marin : ${boat.type.label.toLowerCase()}', style: Sea.titleStyle),
+                      ),
+                    ),
+                    IconButton.filled(
+                      style: IconButton.styleFrom(backgroundColor: Sea.coral),
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      icon: const Icon(Icons.close_rounded, color: Colors.white),
+                    ),
+                  ]),
+                ),
               ),
-            _SailorChoice(
-              title: 'Personne',
-              text: 'Le bateau part sans marin.',
-              selected: boat.sailor == null,
-              onTap: () {
-                player.setSailor(boat, null);
-                Navigator.of(ctx).pop();
-              },
-            ),
-          ]),
-          ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Column(children: [
+                    const Text('Marin actuel', style: TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w900, fontSize: 18)),
+                    const SizedBox(height: 10),
+                    if (current != null) ...[
+                      GestureDetector(
+                        onTap: () => showCardDetail(ctx, player, current),
+                        child: card(current, min(width * 0.5, 210), 0),
+                      ),
+                      const SizedBox(height: 10),
+                      RopeButton(
+                        label: 'Débarquer',
+                        width: 220,
+                        height: 52,
+                        color: const Color(0xFF7D9BA3),
+                        shadow: const Color(0xFF5E7A82),
+                        onTap: () {
+                          Feel.select();
+                          player.setSailor(boat, null);
+                        },
+                      ),
+                    ] else
+                      const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: Text('Aucun marin à bord.', style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 15)),
+                      ),
+                  ]),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(18, 22, 18, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Text(others.isEmpty ? 'Aucun autre marin libre' : 'Marins libres',
+                      style: const TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w900, fontSize: 18)),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+                sliver: SliverGrid(
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2, mainAxisSpacing: 20, crossAxisSpacing: 18, childAspectRatio: 1 / 1.5),
+                  delegate: SliverChildBuilderDelegate(
+                    childCount: others.length,
+                    (ctx, i) {
+                      final c = cardById(others[i])!;
+                      return LayoutBuilder(
+                        builder: (ctx, box) => GestureDetector(
+                          onTap: () => showCardDetail(ctx, player, c, selectLabel: 'Embarquer', onSelect: () {
+                            player.setSailor(boat, c.id);
+                            Feel.medium();
+                          }),
+                          child: card(c, box.maxWidth, i + 1),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ]);
+          },
         ),
       ),
     );
   }
-}
-
-class _SailorChoice extends StatelessWidget {
-  const _SailorChoice({required this.title, required this.text, this.rarity, required this.selected, required this.onTap});
-
-  final String title, text;
-  final CardRarity? rarity;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: () {
-          Feel.play(Sfx.clic);
-          onTap();
-        },
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [(rarity?.color ?? Sea.rowA).withValues(alpha: 0.25), selected ? const Color(0xFFE6FAF7) : Sea.rowA],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: selected ? Sea.teal : rarity?.color ?? Sea.rowABorder, width: 2),
-          ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(child: Text(title, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900))),
-              if (rarity != null)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(color: rarity!.color, borderRadius: BorderRadius.circular(10)),
-                child: Text(rarity!.label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11)),
-              ),
-            ]),
-            Text(text, style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
-          ]),
-        ),
-      );
 }
 
 class _ExcursionState extends StatelessWidget {

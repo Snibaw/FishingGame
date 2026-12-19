@@ -1090,7 +1090,7 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
                         final cost = player.cardUpgradeCost(c.id);
                         final off = Player.usesSlot(c) && !player.isEquipped(c.id);
                         return GestureDetector(
-                          onTap: () => _showCardDetail(ctx, player, c),
+                          onTap: () => showCardDetail(ctx, player, c),
                           child: Opacity(
                             opacity: off ? 0.5 : 1,
                             child: LivelyCard(
@@ -1141,7 +1141,8 @@ class _UnknownCard extends StatelessWidget {
 
 /// Détail d'une carte : la carte en très grand sur fond sombre, « Améliorer » et son coût dessous,
 /// une croix en haut à droite ; toucher à côté de la carte referme.
-Future<void> _showCardDetail(BuildContext context, Player player, CardDef c) {
+/// Carte en grand. Avec [selectLabel] et [onSelect] : un bouton de choix en plus (ex. embarquer un marin).
+Future<void> showCardDetail(BuildContext context, Player player, CardDef c, {String? selectLabel, VoidCallback? onSelect}) {
   return withWallet(context, Navigator.of(context).push(PageRouteBuilder(
     opaque: false,
     barrierColor: const Color(0xD903111F),
@@ -1184,6 +1185,19 @@ Future<void> _showCardDetail(BuildContext context, Player player, CardDef c) {
                         ),
                       ),
                       const SizedBox(height: 14),
+                      if (onSelect != null) ...[
+                        RopeButton(
+                          label: selectLabel ?? 'Sélectionner',
+                          width: 260,
+                          height: 58,
+                          onTap: () {
+                            Feel.select();
+                            Navigator.pop(ctx);
+                            onSelect();
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       if (cost != null)
                         // Grisé quand il manque des doublons ou des perles : le toucher ne ferme pas la carte.
                         GestureDetector(
