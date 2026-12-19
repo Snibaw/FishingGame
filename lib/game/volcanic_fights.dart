@@ -87,12 +87,14 @@ void _drawRingTimer(
 /// avec chronomètre au centre (bonus de temps sur réussite, malus sur erreur/surchauffe).
 class _ThermalForgeFight extends _HuntFight {
   _ThermalForgeFight(super.g, super.fish) {
+    final apex = g.stats.apexMode && fish.s.boss;
     capture = fish.s.boss ? 0.12 : 0.20;
-    _maxTimer = fish.s.boss ? 14.0 : 12.0;
+    _maxTimer = apex ? 10.5 : (fish.s.boss ? 14.0 : 12.0);
     _timer = _maxTimer;
-    _goalHits = fish.s.boss
-        ? (fish.s.minDepth >= 140 ? 8 : (fish.s.minDepth >= 90 ? 7 : 6))
-        : (fish.s.rarity.index >= Rarity.rare.index ? 4 : 3);
+    _goalHits = (fish.s.boss
+            ? (fish.s.minDepth >= 140 ? 8 : (fish.s.minDepth >= 90 ? 7 : 6))
+            : (fish.s.rarity.index >= Rarity.rare.index ? 4 : 3)) +
+        (apex ? 3 : 0);
     _pickZone();
   }
 
@@ -107,17 +109,19 @@ class _ThermalForgeFight extends _HuntFight {
   late double _timer;
   bool _armed = false;
 
+  bool get _apex => g.stats.apexMode && fish.s.boss;
   int get _phase => _hits >= (_goalHits * 0.6).ceil() ? 2 : 1;
 
-  double get _baseZone => (g.stats.thermalZone * (fish.s.boss ? 0.72 : 0.90)).clamp(0.18, 0.34);
+  double get _baseZone => (g.stats.thermalZone * (_apex ? 0.56 : (fish.s.boss ? 0.72 : 0.90))).clamp(0.14, 0.34);
   double get _zoneWidth {
-    final shrink = fish.s.boss ? 0.025 : 0.032;
-    final minW = fish.s.boss ? 0.068 : 0.105;
+    final shrink = fish.s.boss ? (_apex ? 0.028 : 0.025) : 0.032;
+    final minW = fish.s.boss ? (_apex ? 0.052 : 0.068) : 0.105;
     return (_baseZone - _hits * shrink).clamp(minW, 0.34);
   }
 
   double get _heatSpeed =>
-      (fish.s.boss ? 0.72 : (0.52 + 0.06 * fish.s.rarity.index)) + (fish.s.boss ? 0.055 : 0.04) * _hits;
+      ((fish.s.boss ? 0.72 : (0.52 + 0.06 * fish.s.rarity.index)) + (fish.s.boss ? 0.055 : 0.04) * _hits) *
+      (_apex ? 1.38 : 1.0);
 
   void _pickZone() {
     _zoneStart = 0.24 + g.rng.nextDouble() * (0.94 - 0.24 - _zoneWidth);
@@ -266,13 +270,15 @@ class _ThermalForgeFight extends _HuntFight {
 /// À chaque appui, la rotation accélère ; à chaque réussite, la zone rétrécit et se déplace.
 class _VolcanicPulseRingFight extends _HuntFight {
   _VolcanicPulseRingFight(super.g, super.fish) {
+    final apex = g.stats.apexMode;
     capture = 0.0;
-    _goalHits = fish.s.minDepth >= 340
-        ? 11
-        : (fish.s.minDepth >= 290 ? 10 : (fish.s.minDepth >= 240 ? 9 : 8));
-    _maxTimer = 15.0;
-    _timer = 12.5;
-    _baseSpeed = 0.48 + ((fish.s.minDepth - 200) / 150).clamp(0.0, 1.0) * 0.14;
+    _goalHits = (fish.s.minDepth >= 340
+            ? 11
+            : (fish.s.minDepth >= 290 ? 10 : (fish.s.minDepth >= 240 ? 9 : 8))) +
+        (apex ? 4 : 0);
+    _maxTimer = apex ? 11.5 : 15.0;
+    _timer = apex ? 10.0 : 12.5;
+    _baseSpeed = (0.48 + ((fish.s.minDepth - 200) / 150).clamp(0.0, 1.0) * 0.14) * (apex ? 1.35 : 1.0);
     _speed = _baseSpeed;
     _pickZone();
   }
@@ -291,11 +297,12 @@ class _VolcanicPulseRingFight extends _HuntFight {
   int _lastPhase = 1;
   bool _armed = false;
 
+  bool get _apex => g.stats.apexMode;
   int get _phase => _hits >= (_goalHits * 0.6).ceil() ? 2 : 1;
 
   double get _zoneWidth {
-    final startW = (g.stats.thermalZone * 0.72).clamp(0.19, 0.24);
-    return (startW - _hits * 0.016).clamp(0.064, 0.24);
+    final startW = (g.stats.thermalZone * (_apex ? 0.56 : 0.72)).clamp(0.14, 0.24);
+    return (startW - _hits * (_apex ? 0.018 : 0.016)).clamp(_apex ? 0.048 : 0.064, 0.24);
   }
 
   void _pickZone() {
@@ -428,11 +435,12 @@ class _VolcanicPulseRingFight extends _HuntFight {
 /// La zone dorée se déplace en permanence et rétrécit à chaque réussite.
 class _VolcanicReverseRingFight extends _HuntFight {
   _VolcanicReverseRingFight(super.g, super.fish) {
+    final apex = g.stats.apexMode;
     capture = 0.0;
-    _goalHits = fish.s.minDepth >= 450 ? 12 : 10;
-    _maxTimer = 16.5;
-    _timer = 13.5;
-    _baseSpeed = 0.44 + ((fish.s.minDepth - 400) / 100).clamp(0.0, 1.0) * 0.10;
+    _goalHits = (fish.s.minDepth >= 450 ? 12 : 10) + (apex ? 4 : 0);
+    _maxTimer = apex ? 12.5 : 16.5;
+    _timer = apex ? 10.5 : 13.5;
+    _baseSpeed = (0.44 + ((fish.s.minDepth - 400) / 100).clamp(0.0, 1.0) * 0.10) * (apex ? 1.35 : 1.0);
     _speed = _baseSpeed;
     _zoneStart = 0.48;
   }
@@ -453,11 +461,12 @@ class _VolcanicReverseRingFight extends _HuntFight {
   int _lastPhase = 1;
   bool _armed = false;
 
+  bool get _apex => g.stats.apexMode;
   int get _phase => _hits >= (_goalHits * 0.7).ceil() ? 3 : (_hits >= (_goalHits * 0.35).ceil() ? 2 : 1);
 
   double get _zoneWidth {
-    final startW = (g.stats.thermalZone * 0.70).clamp(0.18, 0.23);
-    return (startW - _hits * 0.012).clamp(0.062, 0.23);
+    final startW = (g.stats.thermalZone * (_apex ? 0.54 : 0.70)).clamp(0.14, 0.23);
+    return (startW - _hits * (_apex ? 0.014 : 0.012)).clamp(_apex ? 0.048 : 0.062, 0.23);
   }
 
   @override

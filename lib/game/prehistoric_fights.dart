@@ -22,8 +22,10 @@ abstract class _HuntFight implements _Fight {
 
   double get _len => min(g.size.x * 0.8, 320);
 
+  bool get _isApex => fish.s.boss && g.stats.apexMode;
+
   void _common(double dt) {
-    t += dt;
+    t += _isApex ? dt * 1.32 : dt;
     if (shake > 0) shake -= dt;
     for (final f in g.caughtFish) {
       f.wobble += dt * 12;
@@ -31,13 +33,13 @@ abstract class _HuntFight implements _Fight {
   }
 
   void _gain(double x, String text, Offset at) {
-    capture += x;
+    capture += _isApex ? x * 0.78 : x;
     g._floaters.add(_Floater(text, at.dx, at.dy + g.camY, const Color(0xFFFFD166), big: true));
     Feel.medium();
   }
 
   void _bitten(String text) {
-    capture -= 0.2;
+    capture -= _isApex ? 0.30 : 0.20;
     shake = 0.5;
     g.flash = max(g.flash, 0.3);
     g._floaters.add(_Floater(text, g.hookX, g.hookY - 30, const Color(0xFFFF5252), big: true));

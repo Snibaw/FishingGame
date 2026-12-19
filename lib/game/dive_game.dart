@@ -1813,7 +1813,7 @@ class DiveGame extends FlameGame {
       final y = max(s.minDepth * ppm, camY + size.y * 1.35);
       // Un boss peut porter une mutation : elle reste cachée pendant le combat et se révèle à la capture.
       final f = SwimmingFish(s, size.x * (0.3 + 0.4 * rng.nextDouble()), y, rng.nextBool() ? 1 : -1,
-          s.speed * (stats.apexMode ? 0.68 : 0.5), len,
+          s.speed * (stats.apexMode ? 0.92 : 0.5), len,
           mutation: Mutation.roll(rng, stats.cards.mutationLuck))
         ..wobble = 0;
       if (stats.apexMode) {
@@ -3118,6 +3118,25 @@ class DiveGame extends FlameGame {
         canvas.clipRect(f.dir > 0
             ? Rect.fromLTRB(f.x - f.len, f.y - f.len, cut, f.y + f.len)
             : Rect.fromLTRB(cut, f.y - f.len, f.x + f.len, f.y + f.len));
+      }
+      if (f.s.boss && stats.apexMode) {
+        final pulse = 0.92 + 0.14 * sin(clock * 6 + f.x);
+        final r = f.len * 0.56 * pulse;
+        canvas.drawCircle(
+          Offset(f.x, f.y),
+          r,
+          Paint()
+            ..color = const Color(0x66FF1744)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
+        );
+        canvas.drawCircle(
+          Offset(f.x, f.y),
+          r * 0.72,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..color = const Color(0xCCFF5252),
+        );
       }
       drawFish(canvas, f.s, Offset(f.x, f.y),
           length: f.len, dir: f.dir, wobble: closed ? 0 : f.wobble, variant: f.variant, mutation: f.s.boss ? Mutation.aucune : f.mutation);

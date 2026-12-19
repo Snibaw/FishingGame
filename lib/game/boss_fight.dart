@@ -139,6 +139,7 @@ class _BossFight implements _Fight {
 
   @override
   void update(double dt) {
+    if (g.stats.apexMode) dt *= 1.38;
     t += dt;
     if (shake > 0) shake -= dt;
     if (hitFlash > 0) hitFlash -= dt;

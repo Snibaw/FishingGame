@@ -1709,7 +1709,7 @@ class _AltarPanel extends StatelessWidget {
                           const Text('Boss Apex (A7+)', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
                           Text(
                             p.apexUnlocked
-                                ? 'Boss de retour et plus rapides : +${Player.apexBossPearls} perles'
+                                ? 'Boss beaucoup plus forts : ×4 or, ×4 XP et +${Player.apexBossPearls} perles'
                                 : 'Bats tous les boss du monde (A7+)',
                             style: const TextStyle(color: Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w700),
                           ),

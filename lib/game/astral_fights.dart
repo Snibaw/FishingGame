@@ -14,13 +14,14 @@ class _ConstellationFight extends _HuntFight {
   double _timer = 4.5;
   double _maxTimer = 4.5;
 
-  int get _nodeCount => fish.s.boss ? 5 : (3 + fish.s.rarity.index ~/ 2).clamp(3, 5);
+  int get _nodeCount => (fish.s.boss ? 5 : (3 + fish.s.rarity.index ~/ 2).clamp(3, 5)) + (fish.s.boss && g.stats.apexMode ? 1 : 0);
 
   void _spawnSet() {
     _nodes.clear();
     _traps.clear();
     _next = 0;
-    _maxTimer = (g.stats.constellationTime * (fish.s.boss ? 0.92 : 1.0)).clamp(3.2, 8.0);
+    final apex = fish.s.boss && g.stats.apexMode;
+    _maxTimer = (g.stats.constellationTime * (fish.s.boss ? (apex ? 0.68 : 0.92) : 1.0)).clamp(2.4, 8.0);
     _timer = _maxTimer;
     final left = 44.0, right = g.size.x - 44.0;
     final top = 210.0, bottom = g.size.y - 110.0;
@@ -38,7 +39,7 @@ class _ConstellationFight extends _HuntFight {
       _nodes.add(chosen);
     }
     if (fish.s.boss) {
-      final trapCount = fish.s.minDepth >= 100 ? 2 : 1;
+      final trapCount = (fish.s.minDepth >= 100 ? 2 : 1) + (apex ? 2 : 0);
       for (var i = 0; i < trapCount; i++) {
         for (var tries = 0; tries < 40; tries++) {
           final p = Offset(left + g.rng.nextDouble() * (right - left), top + g.rng.nextDouble() * (bottom - top));
@@ -162,8 +163,8 @@ class _AstralEclipseFight extends _HuntFight {
 
   int get _rank => ((fish.s.minDepth - 200) / 50).round().clamp(0, 3);
   Offset get _center => Offset(g.size.x / 2, g.size.y * 0.52);
-  int get _beams => 2 + (_rank >= 2 ? 2 : _rank);
-  int get _obstacleCount => 3 + (_rank >= 2 ? 2 : _rank);
+  int get _beams => 2 + (_rank >= 2 ? 2 : _rank) + (g.stats.apexMode ? 1 : 0);
+  int get _obstacleCount => 3 + (_rank >= 2 ? 2 : _rank) + (g.stats.apexMode ? 2 : 0);
 
   void _spawnObstacles() {
     _obstacles.clear();
@@ -214,7 +215,7 @@ class _AstralEclipseFight extends _HuntFight {
     g.hookY = camY0 + hook.dy;
 
     final dir = _hits % 2 == 0 ? 1.0 : -1.0;
-    _angle += dt * (0.95 + 0.22 * _rank + 0.06 * _hits) * dir;
+    _angle += dt * (0.95 + 0.22 * _rank + 0.06 * _hits) * (g.stats.apexMode ? 1.45 : 1.0) * dir;
     final dist = (hook - _center).distance;
     final ang = atan2(hook.dy - _center.dy, hook.dx - _center.dx);
     if (dist > 36) {
@@ -304,7 +305,7 @@ class _AstralSingularityFight extends _HuntFight {
   int get _rank => fish.s.minDepth >= 900 ? 2 : (fish.s.minDepth >= 650 ? 1 : 0);
   Offset get _center => Offset(g.size.x / 2, g.size.y * 0.55);
   bool get _pulling => ((t / 3.5).floor() % 2 == 0);
-  int get _rocks => 4 + _rank * 2;
+  int get _rocks => 4 + _rank * 2 + (g.stats.apexMode ? 2 : 0);
 
   void _spawnShard() {
     final ang = g.rng.nextDouble() * 2 * pi;
@@ -321,13 +322,13 @@ class _AstralSingularityFight extends _HuntFight {
     g.camY = camY0;
     final toC = _center - hook;
     final dC = max(1.0, toC.distance);
-    final force = (_pulling ? 55.0 : -45.0) * (1 - g.stats.gravityControl * 0.65);
+    final force = (_pulling ? 55.0 : -45.0) * (1 - g.stats.gravityControl * 0.65) * (g.stats.apexMode ? 1.55 : 1.0);
     hook += (target - hook) * min(1.0, dt * 13) + (toC / dC) * force * dt;
     hook = Offset(hook.dx.clamp(18, g.size.x - 18), hook.dy.clamp(160, g.size.y - 30));
     g.hookX = hook.dx;
     g.hookY = camY0 + hook.dy;
 
-    _orbit += dt * (1.2 + 0.25 * _rank + 0.03 * _count);
+    _orbit += dt * (1.2 + 0.25 * _rank + 0.03 * _count) * (g.stats.apexMode ? 1.42 : 1.0);
     final ringR = min(g.size.x * 0.28, 108.0);
     for (var i = 0; i < _rocks; i++) {
       final a = _orbit + i * (2 * pi / _rocks);

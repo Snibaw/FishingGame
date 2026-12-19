@@ -226,14 +226,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               h.mult *
               player.ascensionGoldMult *
               diveGold *
-              (h.species.boss ? fx.bossLoot : 1) *
+              (h.species.boss ? fx.bossLoot * (player.apexMode ? 4 : 1) : 1) *
               (_rng.nextDouble() < fx.luckyChance ? 5 : 1) *
               fx.valueFor(h.species, daily: player.dailyActive && h.species.id == daily.id),
           variant: h.variant,
           mutation: h.mutation,
           isDaily: player.dailyActive && h.species.id == daily.id,
-          // Chaque ascension : +50 % d'or et d'XP, +25 % d'écailles.
-          xpMult: fx.xpMult * h.xpMult * player.ascensionGoldMult * soul,
+          // Chaque ascension : +50 % d'or et d'XP, +25 % d'écailles. Boss Apex : ×4 XP.
+          xpMult: fx.xpMult * h.xpMult * player.ascensionGoldMult * soul * (h.species.boss && player.apexMode ? 4 : 1),
           scaleMult: fx.scaleMult * player.ascensionScaleMult * soul * (h.species.boss ? fx.bossLoot : 1),
           extraScales: fx.flatScales,
         )),
