@@ -302,14 +302,15 @@ class _MajorSpec {
 }
 
 List<ConstellationNode> _buildConstellationTree() {
-  // Géométrie polaire par secteur : 17 nœuds × 6 secteurs (tous les 60°) + 1 cœur = 103 nœuds.
+  // Géométrie polaire par secteur : 32 nœuds × 6 secteurs (tous les 60°) + 1 cœur + 7 nœuds Départs = 200 nœuds.
   const layout = <(double r, double off)>[
+    // Anneau intérieur (identique à la v1 : ids s{s}_n0..n16 conservés)
     (95, 0), // 0: porte du secteur
     (175, -13), // 1: fourche gauche
     (175, 13), // 2: fourche droite
     (255, -21), // 3: pont intérieur gauche
     (255, 21), // 4: pont intérieur droit
-    (265, 0), // 5: NOTABLE (2 ★)
+    (265, 0), // 5: NOTABLE 1 (2 ★)
     (345, -22), // 6: aile gauche
     (350, -7), // 7: cœur gauche
     (350, 7), // 8: cœur droit
@@ -318,9 +319,25 @@ List<ConstellationNode> _buildConstellationTree() {
     (435, -9), // 11: approche gauche
     (435, 9), // 12: approche droite
     (430, 22), // 13: pont extérieur droit
-    (500, -14), // 14: étoile haute gauche
-    (500, 14), // 15: étoile haute droite
-    (540, 0), // 16: CLÉ DE VOÛTE (3 ★)
+    (505, -14), // 14: étoile haute gauche
+    (505, 14), // 15: étoile haute droite
+    (545, 0), // 16: NOTABLE 2 (2 ★) — ancienne clé de voûte, désormais relais vers l'anneau céleste
+    // Anneau céleste (n17..n31)
+    (615, -22), // 17: aile céleste gauche
+    (620, -9), // 18: sentier gauche
+    (620, 9), // 19: sentier droit
+    (615, 22), // 20: aile céleste droite
+    (695, -23), // 21: pont astral gauche
+    (700, -11), // 22: nef gauche
+    (700, 11), // 23: nef droite
+    (695, 23), // 24: pont astral droit
+    (705, 0), // 25: NOTABLE 3 (2 ★)
+    (775, -19), // 26: corne gauche
+    (780, -7), // 27: approche stellaire gauche
+    (780, 7), // 28: approche stellaire droite
+    (775, 19), // 29: corne droite
+    (835, -11), // 30: seuil gauche
+    (865, 0), // 31: CLÉ DE VOÛTE (3 ★)
   ];
 
   // Liens internes au secteur (bidirectionnels).
@@ -332,6 +349,12 @@ List<ConstellationNode> _buildConstellationTree() {
     (6, 10), (6, 11), (7, 11), (8, 12), (9, 12), (9, 13),
     (10, 14), (11, 14), (12, 15), (13, 15),
     (11, 16), (12, 16), (14, 16), (15, 16),
+    // Extension anneau céleste
+    (10, 17), (14, 17), (14, 18), (16, 18), (16, 19), (15, 19), (15, 20), (13, 20),
+    (17, 21), (18, 22), (18, 25), (19, 25), (19, 23), (20, 24),
+    (21, 22), (23, 24),
+    (21, 26), (22, 27), (25, 27), (25, 28), (23, 28), (24, 29),
+    (26, 30), (27, 30), (27, 31), (28, 31), (29, 31), (30, 31),
   ];
 
   String nid(int s, int idx) => 's${s}_n$idx';
@@ -353,9 +376,10 @@ List<ConstellationNode> _buildConstellationTree() {
     final next = (s + 1) % 6;
     link(nid(s, 4), nid(next, 3));
     link(nid(s, 13), nid(next, 10));
+    link(nid(s, 24), nid(next, 21));
   }
 
-  // Petits bonus passifs par secteur (15 emplacements : indices != 5 et != 16).
+  // Petits bonus passifs par secteur (15 modèles de base, étendus à 28 emplacements).
   const minorPools = <ConstellationSector, List<_MinorSpec>>{
     ConstellationSector.fortune: [
       _MinorSpec('Pièce brillante', '+3 % d\'or de vente', gold: 3),
@@ -470,6 +494,24 @@ List<ConstellationNode> _buildConstellationTree() {
     ConstellationSector.collection: _MajorSpec('Œil avisé', '+1 choix de carte et +10 % variantes', extraChoices: 1, variant: 10),
   };
 
+  const notables2 = <ConstellationSector, _MajorSpec>{
+    ConstellationSector.fortune: _MajorSpec('Veine royale', '+20 % d\'or de vente et +8 % écailles', gold: 20, scale: 8),
+    ConstellationSector.plongee: _MajorSpec('Nageoire d\'acier', '+6 s d\'air et +6 % descente', air: 6, descent: 6),
+    ConstellationSector.chasse: _MajorSpec('Marque du Léviathan', '+2 perles boss et +20 % butin boss', bossPearls: 2, bossLoot: 20),
+    ConstellationSector.flotte: _MajorSpec('Route marchande', '+25 % d\'or de la flotte et +6 % perles', fleet: 25, pearl: 6),
+    ConstellationSector.tresors: _MajorSpec('Mine de nacre', '+20 % écailles et +10 % perles', scale: 20, pearl: 10),
+    ConstellationSector.collection: _MajorSpec('Chroma astral', '+15 % variantes et +15 % mutations', variant: 15, mutation: 15),
+  };
+
+  const notables3 = <ConstellationSector, _MajorSpec>{
+    ConstellationSector.fortune: _MajorSpec('Trésor du zénith', '+25 % d\'or et +15 % d\'XP', gold: 25, xp: 15),
+    ConstellationSector.plongee: _MajorSpec('Cœur des fosses', '+8 s d\'air et +8 % descente', air: 8, descent: 8),
+    ConstellationSector.chasse: _MajorSpec('Chasse céleste', '+3 perles boss et +25 % butin boss', bossPearls: 3, bossLoot: 25),
+    ConstellationSector.flotte: _MajorSpec('Escadre stellaire', '+30 % d\'or de la flotte et +10 % or', fleet: 30, gold: 10),
+    ConstellationSector.tresors: _MajorSpec('Gisement divin', '+25 % écailles et +12 % perles', scale: 25, pearl: 12),
+    ConstellationSector.collection: _MajorSpec('Constellation rare', '+20 % variantes et +20 % mutations', variant: 20, mutation: 20),
+  };
+
   const keystones = <ConstellationSector, _MajorSpec>{
     ConstellationSector.fortune: _MajorSpec('Cœur d\'or', '+35 % d\'or, +15 % perles et +15 % écailles', gold: 35, pearl: 15, scale: 15),
     ConstellationSector.plongee: _MajorSpec('Maître des abysses', '+1 choc ignoré, +8 s d\'air et +10 % descente', freeHits: 1, air: 8, descent: 10),
@@ -478,6 +520,36 @@ List<ConstellationNode> _buildConstellationTree() {
     ConstellationSector.tresors: _MajorSpec('Écho de chance', '+30 % écailles, +15 % perles et +10 % d\'or', scale: 30, pearl: 15, gold: 10),
     ConstellationSector.collection: _MajorSpec('Étoile éternelle', '+1 choix de carte, +25 % var., +25 % mut. et +1 place', extraChoices: 1, variant: 25, mutation: 25, cardSlots: 1),
   };
+
+  ConstellationNode makeMajor(String id, _MajorSpec m, ConstellationSector sector, ConstellationTier tier, double x, double y, int cost, List<String> nb) =>
+      ConstellationNode(
+        id: id,
+        label: m.label,
+        description: m.desc,
+        sector: sector,
+        tier: tier,
+        x: x,
+        y: y,
+        cost: cost,
+        neighbors: nb,
+        goldPct: m.gold,
+        xpPct: m.xp,
+        scalePct: m.scale,
+        pearlPct: m.pearl,
+        airSec: m.air,
+        descentPct: m.descent,
+        freeHits: m.freeHits,
+        bossLootPct: m.bossLoot,
+        bossPearls: m.bossPearls,
+        fleetPct: m.fleet,
+        variantPct: m.variant,
+        mutationPct: m.mutation,
+        extraPowerUses: m.extraPower,
+        cardSlots: m.cardSlots,
+        extraChoices: m.extraChoices,
+        doubleBait: m.doubleBait,
+        interWorldFleet: m.interWorld,
+      );
 
   final nodes = <ConstellationNode>[
     ConstellationNode(
@@ -496,8 +568,6 @@ List<ConstellationNode> _buildConstellationTree() {
   for (var s = 0; s < 6; s++) {
     final sector = ConstellationSector.values[s];
     final pool = minorPools[sector]!;
-    final notable = notables[sector]!;
-    final keystone = keystones[sector]!;
     var minorIdx = 0;
     for (var i = 0; i < layout.length; i++) {
       final (r, off) = layout[i];
@@ -507,92 +577,46 @@ List<ConstellationNode> _buildConstellationTree() {
       final id = nid(s, i);
       final nb = neighbors[id]!.toList();
       if (i == 5) {
-        nodes.add(ConstellationNode(
-          id: id,
-          label: notable.label,
-          description: notable.desc,
-          sector: sector,
-          tier: ConstellationTier.notable,
-          x: x,
-          y: y,
-          cost: 2,
-          neighbors: nb,
-          goldPct: notable.gold,
-          xpPct: notable.xp,
-          scalePct: notable.scale,
-          pearlPct: notable.pearl,
-          airSec: notable.air,
-          descentPct: notable.descent,
-          freeHits: notable.freeHits,
-          bossLootPct: notable.bossLoot,
-          bossPearls: notable.bossPearls,
-          fleetPct: notable.fleet,
-          variantPct: notable.variant,
-          mutationPct: notable.mutation,
-          extraPowerUses: notable.extraPower,
-          cardSlots: notable.cardSlots,
-          extraChoices: notable.extraChoices,
-          doubleBait: notable.doubleBait,
-          interWorldFleet: notable.interWorld,
-        ));
+        nodes.add(makeMajor(id, notables[sector]!, sector, ConstellationTier.notable, x, y, 2, nb));
       } else if (i == 16) {
-        nodes.add(ConstellationNode(
-          id: id,
-          label: keystone.label,
-          description: keystone.desc,
-          sector: sector,
-          tier: ConstellationTier.keystone,
-          x: x,
-          y: y,
-          cost: 3,
-          neighbors: nb,
-          goldPct: keystone.gold,
-          xpPct: keystone.xp,
-          scalePct: keystone.scale,
-          pearlPct: keystone.pearl,
-          airSec: keystone.air,
-          descentPct: keystone.descent,
-          freeHits: keystone.freeHits,
-          bossLootPct: keystone.bossLoot,
-          bossPearls: keystone.bossPearls,
-          fleetPct: keystone.fleet,
-          variantPct: keystone.variant,
-          mutationPct: keystone.mutation,
-          extraPowerUses: keystone.extraPower,
-          cardSlots: keystone.cardSlots,
-          extraChoices: keystone.extraChoices,
-          doubleBait: keystone.doubleBait,
-          interWorldFleet: keystone.interWorld,
-        ));
+        nodes.add(makeMajor(id, notables2[sector]!, sector, ConstellationTier.notable, x, y, 2, nb));
+      } else if (i == 25) {
+        nodes.add(makeMajor(id, notables3[sector]!, sector, ConstellationTier.notable, x, y, 2, nb));
+      } else if (i == 31) {
+        nodes.add(makeMajor(id, keystones[sector]!, sector, ConstellationTier.keystone, x, y, 3, nb));
       } else {
-        final spec = pool[minorIdx++];
+        final idx = minorIdx++;
+        final spec = pool[idx % pool.length];
+        final outer = idx >= pool.length;
         nodes.add(ConstellationNode(
           id: id,
-          label: spec.label,
-          description: spec.desc,
+          label: outer ? '${spec.label} II' : spec.label,
+          description: outer ? '${spec.desc} (renforcé)' : spec.desc,
           sector: sector,
           tier: ConstellationTier.minor,
           x: x,
           y: y,
-          cost: 1,
+          cost: outer ? 2 : 1,
           neighbors: nb,
-          goldPct: spec.gold,
-          xpPct: spec.xp,
-          scalePct: spec.scale,
-          pearlPct: spec.pearl,
-          airSec: spec.air,
-          descentPct: spec.descent,
-          bossLootPct: spec.bossLoot,
-          fleetPct: spec.fleet,
-          variantPct: spec.variant,
-          mutationPct: spec.mutation,
+          goldPct: outer ? spec.gold * 1.5 : spec.gold,
+          xpPct: outer ? spec.xp * 1.5 : spec.xp,
+          scalePct: outer ? spec.scale * 1.5 : spec.scale,
+          pearlPct: outer ? spec.pearl * 1.5 : spec.pearl,
+          airSec: outer ? spec.air * 1.4 : spec.air,
+          descentPct: outer ? spec.descent * 1.5 : spec.descent,
+          bossLootPct: outer ? spec.bossLoot * 1.5 : spec.bossLoot,
+          fleetPct: outer ? spec.fleet * 1.5 : spec.fleet,
+          variantPct: outer ? spec.variant * 1.5 : spec.variant,
+          mutationPct: outer ? spec.mutation * 1.5 : spec.mutation,
         ));
       }
     }
   }
 
-  // Branche spéciale « Départs en profondeur » (150 m, 400 m, 600 m) entre Chasse & Flotte.
+  // Branche spéciale « Départs & Profondeurs » (7 nœuds) entre Chasse & Flotte (60°).
   const deepRad = 60.0 * pi / 180.0;
+  const deepLeft = 53.0 * pi / 180.0;
+  const deepRight = 67.0 * pi / 180.0;
   final coreIdx = nodes.indexWhere((n) => n.id == 'core');
   final coreNode = nodes[coreIdx];
   nodes[coreIdx] = ConstellationNode(
@@ -613,11 +637,35 @@ List<ConstellationNode> _buildConstellationTree() {
       description: 'Débloque le départ différé à 150\u00A0m (si profondeur atteinte)',
       sector: ConstellationSector.plongee,
       tier: ConstellationTier.notable,
-      x: cos(deepRad) * 155,
-      y: sin(deepRad) * 155,
+      x: cos(deepRad) * 160,
+      y: sin(deepRad) * 160,
       cost: 1,
-      neighbors: const ['core', 'depart_400'],
+      neighbors: const ['core', 'depart_air', 'depart_descente', 'depart_400'],
       startDepthUnlock: 150,
+    ),
+    ConstellationNode(
+      id: 'depart_air',
+      label: 'Bulle de départ',
+      description: '+3 s d\'air dès le début de la plongée',
+      sector: ConstellationSector.plongee,
+      tier: ConstellationTier.minor,
+      x: cos(deepLeft) * 245,
+      y: sin(deepLeft) * 245,
+      cost: 1,
+      neighbors: const ['depart_150', 'depart_400'],
+      airSec: 3,
+    ),
+    ConstellationNode(
+      id: 'depart_descente',
+      label: 'Lest céleste',
+      description: '+5 % de vitesse de descente',
+      sector: ConstellationSector.plongee,
+      tier: ConstellationTier.minor,
+      x: cos(deepRight) * 245,
+      y: sin(deepRight) * 245,
+      cost: 1,
+      neighbors: const ['depart_150', 'depart_400'],
+      descentPct: 5,
     ),
     ConstellationNode(
       id: 'depart_400',
@@ -625,11 +673,24 @@ List<ConstellationNode> _buildConstellationTree() {
       description: 'Débloque le départ différé à 400\u00A0m (si profondeur atteinte)',
       sector: ConstellationSector.plongee,
       tier: ConstellationTier.notable,
-      x: cos(deepRad) * 295,
-      y: sin(deepRad) * 295,
+      x: cos(deepRad) * 320,
+      y: sin(deepRad) * 320,
       cost: 2,
-      neighbors: const ['depart_150', 'depart_600'],
+      neighbors: const ['depart_150', 'depart_air', 'depart_descente', 'depart_pression', 'depart_600'],
       startDepthUnlock: 400,
+    ),
+    ConstellationNode(
+      id: 'depart_pression',
+      label: 'Coque de plongée',
+      description: '+4 s d\'air et +4 % de descente',
+      sector: ConstellationSector.plongee,
+      tier: ConstellationTier.minor,
+      x: cos(deepRad) * 405,
+      y: sin(deepRad) * 405,
+      cost: 1,
+      neighbors: const ['depart_400', 'depart_600'],
+      airSec: 4,
+      descentPct: 4,
     ),
     ConstellationNode(
       id: 'depart_600',
@@ -637,11 +698,25 @@ List<ConstellationNode> _buildConstellationTree() {
       description: 'Débloque le départ différé à 600\u00A0m (si profondeur atteinte)',
       sector: ConstellationSector.plongee,
       tier: ConstellationTier.keystone,
-      x: cos(deepRad) * 465,
-      y: sin(deepRad) * 465,
+      x: cos(deepRad) * 490,
+      y: sin(deepRad) * 490,
       cost: 3,
-      neighbors: const ['depart_400'],
+      neighbors: const ['depart_400', 'depart_pression', 'depart_sondes'],
       startDepthUnlock: 600,
+    ),
+    ConstellationNode(
+      id: 'depart_sondes',
+      label: 'Sonde abyssale',
+      description: '+15 % d\'or, +10 % d\'écailles et +5 % descente',
+      sector: ConstellationSector.plongee,
+      tier: ConstellationTier.notable,
+      x: cos(deepRad) * 590,
+      y: sin(deepRad) * 590,
+      cost: 2,
+      neighbors: const ['depart_600'],
+      goldPct: 15,
+      scalePct: 10,
+      descentPct: 5,
     ),
   ]);
   return nodes;
@@ -660,10 +735,12 @@ enum Curse {
 
 /// --- Mascottes du bateau (améliorables en or) ---
 enum Mascot {
-  mouette('Mouette', 'Ramasse automatiquement les coffres proches', 0, 500000),
-  phoque('Phoque', 'Sauve la première prise perdue de la plongée', 2, 2000000),
+  mouette('Mouette', '+15 % d\'XP de pêche par niveau', 0, 500000),
+  phoque('Phoque', '+3 s d\'air par niveau', 2, 2000000),
   crabe('Crabe doré', '+15 % d\'or de vente par niveau', 4, 10000000),
-  dragonnet('Dragonnet', '+10 % de chance de variante par niveau', 6, 50000000);
+  dragonnet('Dragonnet', '+10 % de chance de variante par niveau', 6, 50000000),
+  narval('Narval', '+15 % d\'écailles gagnées par niveau', 8, 180000000),
+  pieuvre('Pieuvre astrale', '+10 % perles et +10 % butin boss par niveau', 10, 600000000);
 
   const Mascot(this.label, this.description, this.ascensions, this.baseCost);
   final String label, description;

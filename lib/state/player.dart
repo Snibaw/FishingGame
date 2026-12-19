@@ -315,6 +315,13 @@ class Player extends ChangeNotifier {
   // --- Ascension ---
 
   static const ascensionLevel = 25;
+  static const ascensionStep = 20;
+
+  /// Niveau requis pour effectuer l'ascension après `asc` ascensions déjà faites (25, 45, 65…).
+  static int ascensionLevelFor(int asc) => ascensionLevel + ascensionStep * asc;
+
+  /// Niveau requis pour la prochaine ascension du joueur.
+  int get currentAscensionLevel => ascensionLevelFor(ascensions);
 
   /// Perles gagnées en faisant l'ascension maintenant.
   int get pearlsForAscension => (pearlsAt(level) * pearlGainMult).round();
@@ -325,19 +332,32 @@ class Player extends ChangeNotifier {
   /// Cumul des +5 % gagnés par boss vaincu au moment des ascensions.
   double ascensionBossBonus = 0;
 
-  /// Paliers d'ascension : plus on attend, meilleur est le tirage offert.
-  static const ascensionTiers = [25, 35, 45, 55];
+  /// Paliers d'ascension : plus on attend au-delà du niveau requis, meilleur est le tirage offert.
+  static const ascensionTierOffsets = [0, 10, 20, 30];
   static const ascensionTierNames = ['Tirage classique', 'Tirage rare', 'Tirage épique', 'Tirage légendaire'];
   static const ascensionTierMins = [CardRarity.commune, CardRarity.rare, CardRarity.epique, CardRarity.legendaire];
 
-  /// Palier atteint à un niveau (-1 avant le niveau 25).
-  static int ascensionTierAt(int lvl) => ascensionTiers.lastIndexWhere((t) => lvl >= t);
+  /// Paliers de niveau pour un nombre d'ascensions donné.
+  static List<int> ascensionTiersFor(int asc) {
+    final base = ascensionLevelFor(asc);
+    return [for (final off in ascensionTierOffsets) base + off];
+  }
+
+  /// Paliers de niveau de la prochaine ascension du joueur.
+  List<int> get currentAscensionTiers => ascensionTiersFor(ascensions);
+
+  /// Palier atteint à un niveau pour un nombre d'ascensions donné (-1 avant le niveau requis).
+  static int ascensionTierAtFor(int lvl, int asc) => ascensionTiersFor(asc).lastIndexWhere((t) => lvl >= t);
+
+  /// Palier atteint pour la prochaine ascension du joueur.
+  int ascensionTierAt(int lvl) => ascensionTierAtFor(lvl, ascensions);
 
   /// Niveau du prochain palier, ou null au dernier.
-  int? get nextAscensionTier => ascensionTiers.where((t) => t > level).firstOrNull;
+  int? get nextAscensionTier => currentAscensionTiers.where((t) => t > level).firstOrNull;
 
   /// Perles gagnées en faisant l'ascension à ce niveau.
-  int pearlsAt(int lvl) => lvl < ascensionLevel ? 0 : ((500 + 15 * (lvl - ascensionLevel)) * ascensionScaleMult / 10).round() * 10;
+  int pearlsAt(int lvl) =>
+      lvl < currentAscensionLevel ? 0 : ((500 + 15 * (lvl - currentAscensionLevel)) * ascensionScaleMult / 10).round() * 10;
 
   /// Bonus permanent sur les écailles et les perles : +25 % par ascension.
   double get ascensionScaleMult => 1 + 0.25 * ascensions;
@@ -349,12 +369,15 @@ class Player extends ChangeNotifier {
 
   /// Repart au niveau 1 : on perd l'or, l'XP et la canne ; on garde les cartes, le bestiaire, les monuments et l'aquarium.
   void ascend() {
-    if (level < ascensionLevel) return;
+    if (level < currentAscensionLevel) return;
     lastCycleDepth = max(max(bestDepth, bestDepth2), max(bestDepth3, bestDepth4));
     lastCycleGold = max(max(gold0, gold2), max(gold3, gold4));
     lastCycleBosses = bossesBeaten.length;
+    lastAscensionStars = starsIfAscendNow;
+    constellationStars = min(maxConstellationStars, constellationStars + lastAscensionStars);
+    bestAscensionLevel = max(bestAscensionLevel, level);
     pearls += pearlsForAscension;
-    // Tirage de palier, selon le niveau atteint.
+    // Tirage de palier, selon le niveau atteint par rapport au seuil de cette ascension.
     final tier = ascensionTierAt(level);
     // Chaque boss vaincu pendant ce cycle : +5 % pour toujours.
     ascensionBossBonus += 0.05 * bossesBeaten.length;
@@ -1155,10 +1178,20 @@ class Player extends ChangeNotifier {
     return true;
   }
 
-  // --- Arbre d'Ascension : Constellations Marines (103 nœuds radiaux) ---
+  // --- Arbre d'Ascension : Constellations Marines (200 nœuds radiaux) ---
   final Set<String> constellationNodes = {'core'};
   ConstellationBonuses get constellationBonuses => computeConstellationBonuses(constellationNodes);
-  int get ascStarsTotal => ascensions * 3 + (level ~/ 10) + (bossesBeaten.length ~/ 4);
+  /// Étoiles de Constellation : gagnées uniquement lors d'une Ascension,
+  /// 1 ★ tous les 10 niveaux au-delà du meilleur niveau d'ascension (record). 100 ★ au niveau 1000.
+  static const maxConstellationStars = 100;
+  int constellationStars = 0;
+  int bestAscensionLevel = 0;
+  int lastAscensionStars = 0;
+  int get starsIfAscendNow =>
+      max(0, min(maxConstellationStars, level ~/ 10) - min(maxConstellationStars, bestAscensionLevel ~/ 10));
+  /// Prochain niveau qui rapporterait une étoile supplémentaire à l'ascension.
+  int get nextStarLevel => (max(level, bestAscensionLevel) ~/ 10 + 1) * 10;
+  int get ascStarsTotal => constellationStars;
   int get ascStarsSpent => constellationNodes.fold(0, (a, id) => a + (constellationNodeById(id)?.cost ?? 0));
   int get ascStarsFree => max(0, ascStarsTotal - ascStarsSpent);
 
@@ -1576,7 +1609,8 @@ class Player extends ChangeNotifier {
   double get pearlGainMult =>
       (1 + BoatUpgrade.nacrePearlPct / 100 * fleetLevel(BoatUpgrade.nacre)) *
       (monuments.contains(Monument.phareOr) ? 1.15 : 1.0) *
-      (1 + constellationBonuses.pearlPct / 100);
+      (1 + constellationBonuses.pearlPct / 100) *
+      (activeMascot == Mascot.pieuvre ? 1 + 0.10 * mascotLevel(Mascot.pieuvre) : 1.0);
 
   /// Arrondi au hasard : 1,3 perle donne 1 perle, ou 2 une fois sur trois.
   int _boostPearls(num n, [Random? rng]) {
@@ -1933,6 +1967,9 @@ class Player extends ChangeNotifier {
         'monuments': monuments.map((m) => m.name).toList(),
         'mBox': mysteryBoxBuys,
         'cNodes': constellationNodes.toList(),
+        'cStars': constellationStars,
+        'ascBestLv': bestAscensionLevel,
+        'ascLastStars': lastAscensionStars,
         'curses': activeCurses.map((c) => c.name).toList(),
         'apex': apexMode,
         'mascot': activeMascot?.name,
@@ -2048,6 +2085,20 @@ class Player extends ChangeNotifier {
       if (id is String && constellationNodeById(id) != null) {
         constellationNodes.add(id);
       }
+    }
+    lastAscensionStars = j['ascLastStars'] as int? ?? 0;
+    if (j['cStars'] is int) {
+      constellationStars = j['cStars'] as int;
+      bestAscensionLevel = j['ascBestLv'] as int? ?? 0;
+    } else {
+      // Anciennes sauvegardes : on estime un record cohérent (3 ★ par ascension passée, max 30).
+      constellationStars = min(30, (j['ascensions'] as int? ?? 0) * 3);
+      bestAscensionLevel = constellationStars * 10;
+    }
+    if (ascStarsSpent > ascStarsTotal) {
+      constellationNodes
+        ..clear()
+        ..add('core');
     }
     activeCurses
       ..clear()

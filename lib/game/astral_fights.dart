@@ -142,13 +142,14 @@ class _ConstellationFight extends _HuntFight {
   }
 }
 
-/// Boss moyens de la mer astrale (200–350 m) : faisceaux d'éclipse rotatifs + étoiles dorées à attraper.
+/// Boss moyens de la mer astrale (200–350 m) : faisceaux d'éclipse rotatifs + obstacles fixes + étoiles dorées.
 class _AstralEclipseFight extends _HuntFight {
   _AstralEclipseFight(super.g, super.fish) {
     capture = 0.20;
-    hook = Offset(g.size.x / 2, g.size.y * 0.72);
+    hook = Offset(g.size.x / 2, g.size.y * 0.78);
     target = hook;
     camY0 = g.hookY - g.size.y * 0.5;
+    _spawnObstacles();
     _spawnStar();
   }
 
@@ -157,18 +158,50 @@ class _AstralEclipseFight extends _HuntFight {
   double _angle = 0;
   Offset? _star;
   int _hits = 0;
+  final List<Offset> _obstacles = [];
 
   int get _rank => ((fish.s.minDepth - 200) / 50).round().clamp(0, 3);
   Offset get _center => Offset(g.size.x / 2, g.size.y * 0.52);
   int get _beams => 2 + (_rank >= 2 ? 2 : _rank);
+  int get _obstacleCount => 3 + (_rank >= 2 ? 2 : _rank);
+
+  void _spawnObstacles() {
+    _obstacles.clear();
+    final c = _center;
+    final minR = 78.0;
+    final maxR = min(g.size.x * 0.39, 148.0);
+    for (var i = 0; i < _obstacleCount; i++) {
+      for (var tries = 0; tries < 40; tries++) {
+        final ang = (i * (2 * pi / _obstacleCount)) + (g.rng.nextDouble() - 0.5) * 0.55;
+        final r = minR + g.rng.nextDouble() * max(10.0, maxR - minR);
+        final p = Offset(
+          (c.dx + cos(ang) * r).clamp(40, g.size.x - 40),
+          (c.dy + sin(ang) * r).clamp(185, g.size.y - 55),
+        );
+        final farFromHook = (p - hook).distance > 70;
+        final farFromOthers = _obstacles.every((o) => (o - p).distance > 58);
+        if (farFromHook && farFromOthers) {
+          _obstacles.add(p);
+          break;
+        }
+      }
+    }
+  }
 
   void _spawnStar() {
-    final ang = g.rng.nextDouble() * 2 * pi;
-    final r = min(g.size.x * 0.34, 110.0) + g.rng.nextDouble() * 40;
-    _star = Offset(
-      (_center.dx + cos(ang) * r).clamp(36, g.size.x - 36),
-      (_center.dy + sin(ang) * r).clamp(180, g.size.y - 50),
-    );
+    for (var tries = 0; tries < 40; tries++) {
+      final ang = g.rng.nextDouble() * 2 * pi;
+      final r = min(g.size.x * 0.34, 108.0) + g.rng.nextDouble() * 38;
+      final p = Offset(
+        (_center.dx + cos(ang) * r).clamp(36, g.size.x - 36),
+        (_center.dy + sin(ang) * r).clamp(185, g.size.y - 50),
+      );
+      if (_obstacles.every((o) => (o - p).distance > 46)) {
+        _star = p;
+        return;
+      }
+    }
+    _star = _center + const Offset(0, -110);
   }
 
   @override
@@ -181,7 +214,7 @@ class _AstralEclipseFight extends _HuntFight {
     g.hookY = camY0 + hook.dy;
 
     final dir = _hits % 2 == 0 ? 1.0 : -1.0;
-    _angle += dt * (0.55 + 0.14 * _rank + 0.04 * _hits) * dir;
+    _angle += dt * (0.95 + 0.22 * _rank + 0.06 * _hits) * dir;
     final dist = (hook - _center).distance;
     final ang = atan2(hook.dy - _center.dy, hook.dx - _center.dx);
     if (dist > 36) {
@@ -194,6 +227,13 @@ class _AstralEclipseFight extends _HuntFight {
           _bitten('Éclipsé !');
           break;
         }
+      }
+    }
+    for (final o in _obstacles) {
+      if ((hook - o).distance < 21) {
+        capture = 0;
+        _bitten('Faille !');
+        break;
       }
     }
     if (_star != null && (hook - _star!).distance < 32) {
@@ -220,13 +260,28 @@ class _AstralEclipseFight extends _HuntFight {
       canvas.drawLine(c, end, Paint()..strokeWidth = 18..color = const Color(0x557C4DFF));
       canvas.drawLine(c, end, Paint()..strokeWidth = 5..color = const Color(0xEE80D8FF));
     }
-    if (_star != null) {
-      final pulse = 1 + 0.15 * sin(t * 9);
-      canvas.drawCircle(_star!, 24 * pulse, Paint()..color = const Color(0x55FFD54F));
-      canvas.drawCircle(_star!, 12 * pulse, Paint()..color = const Color(0xFFFFD54F));
+    // Obstacles fixes (mines astrales rouges/violettes).
+    final pulse = 0.92 + 0.08 * sin(t * 7);
+    for (final o in _obstacles) {
+      canvas.drawCircle(o, 22 * pulse, Paint()..color = const Color(0x44FF1744));
+      canvas.drawCircle(o, 15, Paint()..color = const Color(0xFF280614));
+      canvas.drawCircle(
+        o,
+        15,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..color = const Color(0xFFFF5252),
+      );
+      canvas.drawCircle(o, 6, Paint()..color = const Color(0xFFFF8A80));
     }
-    drawFish(canvas, fish.s, c, length: _len * 0.58, dir: 1, wobble: t * 7, showMouth: false);
-    _drawBar(canvas, w, 'Évite les rayons d\'éclipse et touche les étoiles dorées !');
+    if (_star != null) {
+      final sPulse = 1 + 0.15 * sin(t * 9);
+      canvas.drawCircle(_star!, 24 * sPulse, Paint()..color = const Color(0x55FFD54F));
+      canvas.drawCircle(_star!, 12 * sPulse, Paint()..color = const Color(0xFFFFD54F));
+    }
+    drawFish(canvas, fish.s, c, length: min(w * 0.28, 108.0), dir: 1, wobble: t * 7, showMouth: false);
+    _drawBar(canvas, w, 'Évite les rayons & failles, attrape les étoiles !');
   }
 }
 
@@ -247,7 +302,7 @@ class _AstralSingularityFight extends _HuntFight {
   int _count = 0;
 
   int get _rank => fish.s.minDepth >= 900 ? 2 : (fish.s.minDepth >= 650 ? 1 : 0);
-  Offset get _center => Offset(g.size.x / 2, g.size.y * 0.53);
+  Offset get _center => Offset(g.size.x / 2, g.size.y * 0.55);
   bool get _pulling => ((t / 3.5).floor() % 2 == 0);
   int get _rocks => 4 + _rank * 2;
 
@@ -256,7 +311,7 @@ class _AstralSingularityFight extends _HuntFight {
     final r = min(g.size.x * 0.36, 120.0);
     _shard = Offset(
       (_center.dx + cos(ang) * r).clamp(32, g.size.x - 32),
-      (_center.dy + sin(ang) * r).clamp(175, g.size.y - 46),
+      (_center.dy + sin(ang) * r).clamp(195, g.size.y - 46),
     );
   }
 
@@ -305,6 +360,16 @@ class _AstralSingularityFight extends _HuntFight {
   void render(Canvas canvas, double w, double h) {
     final c = _center;
     final ringR = min(w * 0.28, 108.0);
+    // Boss placé plus petit au-dessus de l'arène pour ne jamais masquer la singularité ni les astéroïdes.
+    drawFish(
+      canvas,
+      fish.s,
+      Offset(w / 2, max(130.0, c.dy - ringR - 44)),
+      length: min(w * 0.24, 96.0),
+      dir: cos(t * 0.9) >= 0 ? 1 : -1,
+      wobble: t * 8,
+      showMouth: false,
+    );
     canvas.drawCircle(
       c,
       ringR,
@@ -333,7 +398,6 @@ class _AstralSingularityFight extends _HuntFight {
       canvas.drawCircle(_shard!, 22 * pulse, Paint()..color = const Color(0x66FFD54F));
       canvas.drawCircle(_shard!, 11 * pulse, Paint()..color = const Color(0xFFFFF59D));
     }
-    drawFish(canvas, fish.s, c - const Offset(0, 74), length: _len * 0.56, dir: cos(t * 0.9) >= 0 ? 1 : -1, wobble: t * 8, showMouth: false);
     _drawBar(canvas, w, _pulling ? 'Attraction ! Attrape les éclats dorés' : 'Répulsion ! Évite les astéroïdes');
   }
 }

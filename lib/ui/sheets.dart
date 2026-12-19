@@ -1403,8 +1403,10 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
       final bosses = player.bossesBeaten.length;
       final now = player.ascensionGoldMult, next = now + 0.5 + 0.05 * bosses;
       // Palier atteint et prochain palier : à gauche ce qu'on a, à droite ce qu'on aurait en attendant.
-      final tier = Player.ascensionTierAt(max(player.level, Player.ascensionLevel));
+      final reqLv = player.currentAscensionLevel;
+      final tier = player.ascensionTierAt(max(player.level, reqLv));
       final nextTier = player.nextAscensionTier;
+      final starsGain = player.starsIfAscendNow;
       const later = Color(0xFFE0573A);
       Widget cmp(String icon, String left, [String? right]) => Padding(
             padding: const EdgeInsets.symmetric(vertical: 5),
@@ -1469,7 +1471,10 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
               cmp('pearl', '+$gain perles',
                   nextTier == null ? null : '+${(player.pearlsAt(nextTier) * player.pearlGainMult).round()} perles'),
               cmp('card', Player.ascensionTierNames[max(0, tier)],
-                  nextTier == null ? null : Player.ascensionTierNames[Player.ascensionTierAt(nextTier)]),
+                  nextTier == null ? null : Player.ascensionTierNames[player.ascensionTierAt(nextTier)]),
+              line('star', starsGain > 0
+                  ? '+$starsGain ★ de Constellation (record : niv. ${player.bestAscensionLevel})'
+                  : '0 ★ (prochaine étoile au niv. ${player.nextStarLevel}, record : ${player.bestAscensionLevel})'),
               line('card', 'Une carte améliorée, au choix parmi 3'),
               line('trophy', 'Boss vaincus : $bosses, soit +${5 * bosses} % de bonus en plus'),
               line('coin', 'Or et XP : ${x(now)} devient ${x(next)}'),
@@ -1483,14 +1488,14 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
               line('rod', 'Sans or, avec une canne neuve'),
               const SizedBox(height: 18),
               RopeButton(
-                label: player.level < Player.ascensionLevel ? 'Niveau ${Player.ascensionLevel} requis' : 'Faire l\'ascension',
+                label: player.level < reqLv ? 'Niveau $reqLv requis' : 'Faire l\'ascension',
                 width: 260,
                 height: 58,
                 fontSize: 20,
-                color: player.level < Player.ascensionLevel ? const Color(0xFFB0BEC5) : Sea.coral,
-                shadow: player.level < Player.ascensionLevel ? const Color(0xFF8A9AA3) : Sea.coralShadow,
-                trailing: player.level < Player.ascensionLevel ? const Icon(Icons.lock_rounded, color: Colors.white, size: 24) : null,
-                onTap: player.level < Player.ascensionLevel ? null : () async {
+                color: player.level < reqLv ? const Color(0xFFB0BEC5) : Sea.coral,
+                shadow: player.level < reqLv ? const Color(0xFF8A9AA3) : Sea.coralShadow,
+                trailing: player.level < reqLv ? const Icon(Icons.lock_rounded, color: Colors.white, size: 24) : null,
+                onTap: player.level < reqLv ? null : () async {
                   final ok = await showDialog<bool>(
                     context: ctx,
                     builder: (d) => Dialog(

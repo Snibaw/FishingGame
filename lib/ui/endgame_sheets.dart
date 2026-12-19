@@ -18,15 +18,163 @@ String _fmt(num n) {
   return n.round().toString();
 }
 
-/// Ouvre la carte interactive de l'Île du Port (remplace l'ancien menu texte « Atelier »).
+/// Ouvre le menu « Atelier » avec ses 4 accès rapides : Constellations, Monuments, Aquarium, Compagnons.
 Future<void> showAtelierSheet(BuildContext context, Player player) {
   Feel.play(Sfx.clic);
-  return Navigator.of(context).push<void>(
-    PageRouteBuilder(
-      pageBuilder: (_, _, _) => _VillageScreen(player: player),
-      transitionDuration: const Duration(milliseconds: 220),
-      transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
+  return showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) => ListenableBuilder(
+      listenable: player,
+      builder: (_, _) => SafeArea(
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFFFF8EC), Color(0xFFF3E4C8)],
+            ),
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: Sea.border, width: 3),
+            boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 18, offset: Offset(0, 8))],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text('Atelier du Port', style: TextStyle(color: Sea.ink, fontSize: 21, fontWeight: FontWeight.w900)),
+                  ),
+                  const FittedBox(fit: BoxFit.scaleDown, child: WalletRow()),
+                ],
+              ),
+              const SizedBox(height: 14),
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: 1.55,
+                children: [
+                  _atelierTile(
+                    icon: Icons.auto_awesome_rounded,
+                    color: const Color(0xFF4F54B8),
+                    title: 'Constellations',
+                    subtitle: '${player.ascStarsFree} ★ libres',
+                    badge: player.ascStarsFree > 0 ? '${player.ascStarsFree}' : null,
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      _pushScreen(context, _ConstellationTreeScreen(player: player));
+                    },
+                  ),
+                  _atelierTile(
+                    icon: Icons.account_balance_rounded,
+                    color: const Color(0xFF1565C0),
+                    title: 'Monuments',
+                    subtitle: '${player.monuments.length}/${Monument.values.length} bâtis',
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      _pushScreen(context, _MerchantScreen(player: player));
+                    },
+                  ),
+                  _atelierTile(
+                    icon: Icons.water_rounded,
+                    color: const Color(0xFF00838F),
+                    title: 'Aquarium',
+                    subtitle: '${player.aquariumLevels.where((l) => l > 0).length}/6 bassins',
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      _pushScreen(context, _AquariumScreen(player: player));
+                    },
+                  ),
+                  _atelierTile(
+                    icon: Icons.pets_rounded,
+                    color: const Color(0xFF2E7D32),
+                    title: 'Compagnons',
+                    subtitle: player.activeMascot?.label ?? 'Aucun actif',
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      _pushScreen(context, _CompanionsScreen(player: player));
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     ),
+  );
+}
+
+Widget _atelierTile({
+  required IconData icon,
+  required Color color,
+  required String title,
+  required String subtitle,
+  String? badge,
+  required VoidCallback onTap,
+}) {
+  return GestureDetector(
+    onTap: onTap,
+    child: Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: double.infinity,
+          height: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [color, Color.lerp(color, Colors.black, 0.30)!],
+            ),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFFFF3D1), width: 2.2),
+            boxShadow: const [BoxShadow(color: Color(0x28000000), blurRadius: 8, offset: Offset(0, 4))],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: Colors.white, size: 30),
+              const SizedBox(height: 5),
+              Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
+              Text(subtitle, style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w700, fontSize: 11)),
+            ],
+          ),
+        ),
+        if (badge != null)
+          Positioned(
+            right: -4,
+            top: -5,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: Sea.coral,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.white, width: 1.5),
+              ),
+              child: Text(badge, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// Ouvre le petit panneau rapide de l'Autel des Abysses (malédictions / défis ON-OFF).
+Future<void> showAltarPanel(BuildContext context, Player player) {
+  Feel.play(Sfx.clic);
+  return showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    isScrollControlled: true,
+    builder: (ctx) => _AltarPanel(player: player),
   );
 }
 
@@ -81,246 +229,6 @@ Widget _topBar(BuildContext context, String title, {Widget? trailing, bool dark 
   );
 }
 
-// ---------------------------------------------------------------------------
-// 1. CARTE INTERACTIVE : L'ÎLE DU PORT
-// ---------------------------------------------------------------------------
-class _VillageScreen extends StatefulWidget {
-  const _VillageScreen({required this.player});
-  final Player player;
-
-  @override
-  State<_VillageScreen> createState() => _VillageScreenState();
-}
-
-class _VillageScreenState extends State<_VillageScreen> with SingleTickerProviderStateMixin {
-  late final AnimationController _anim = AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
-
-  @override
-  void dispose() {
-    _anim.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = widget.player;
-    return Scaffold(
-      body: ListenableBuilder(
-        listenable: p,
-        builder: (context, _) {
-          final size = MediaQuery.sizeOf(context);
-          final w = size.width;
-          final h = size.height;
-          return Stack(children: [
-            Positioned.fill(
-              child: AnimatedBuilder(
-                animation: _anim,
-                builder: (_, _) => CustomPaint(
-                  painter: _IslandPainter(_anim.value * 2 * pi, p.monuments),
-                ),
-              ),
-            ),
-            // Hotspots des 5 lieux cliquables
-            _landmark(
-              left: w * 0.12,
-              top: h * 0.28,
-              icon: Icons.auto_awesome_rounded,
-              color: const Color(0xFF5C6BC0),
-              title: 'Observatoire',
-              badge: p.ascStarsFree > 0 ? '${p.ascStarsFree} ★' : null,
-              onTap: () => _pushScreen(context, _ConstellationTreeScreen(player: p)),
-            ),
-            _landmark(
-              left: w * 0.56,
-              top: h * 0.29,
-              icon: Icons.whatshot_rounded,
-              color: const Color(0xFF7B1FA2),
-              title: 'Autel des Abysses',
-              badge: p.activeCurses.isNotEmpty ? '${p.activeCurses.length}' : null,
-              onTap: () => _pushScreen(context, _AltarScreen(player: p)),
-            ),
-            _landmark(
-              left: w * 0.34,
-              top: h * 0.45,
-              icon: Icons.water_rounded,
-              color: const Color(0xFF0097A7),
-              title: 'Aquarium',
-              badge: '${p.aquariumLevels.where((l) => l > 0).length}/6',
-              onTap: () => _pushScreen(context, _AquariumScreen(player: p)),
-            ),
-            _landmark(
-              left: w * 0.08,
-              top: h * 0.61,
-              icon: Icons.storefront_rounded,
-              color: const Color(0xFFE65100),
-              title: 'Marchand',
-              onTap: () => _pushScreen(context, _MerchantScreen(player: p)),
-            ),
-            _landmark(
-              left: w * 0.56,
-              top: h * 0.63,
-              icon: Icons.pets_rounded,
-              color: const Color(0xFF2E7D32),
-              title: 'Compagnons',
-              badge: p.activeMascot != null ? 'ON' : null,
-              onTap: () => _pushScreen(context, _CompanionsScreen(player: p)),
-            ),
-            // Barre supérieure + bourse centrée dessous
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                _topBar(context, 'L\'Île du Port', dark: true),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0x990B2B36),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: Colors.white30, width: 1.2),
-                  ),
-                  child: const FittedBox(fit: BoxFit.scaleDown, child: WalletRow()),
-                ),
-              ]),
-            ),
-          ]);
-        },
-      ),
-    );
-  }
-
-  Widget _landmark({
-    required double left,
-    required double top,
-    required IconData icon,
-    required Color color,
-    required String title,
-    String? badge,
-    required VoidCallback onTap,
-  }) {
-    return Positioned(
-      left: left,
-      top: top,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Stack(clipBehavior: Clip.none, children: [
-          Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: 78,
-              height: 78,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [color, Color.lerp(color, Colors.black, 0.35)!],
-                ),
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFFFF3D1), width: 3.5),
-                boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 10, offset: Offset(0, 5))],
-              ),
-              child: Icon(icon, color: Colors.white, size: 38),
-            ),
-            const SizedBox(height: 5),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-              decoration: BoxDecoration(
-                color: const Color(0xEE5D3A1E),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFD6A86E), width: 1.5),
-              ),
-              child: Text(
-                title,
-                style: const TextStyle(color: Color(0xFFFFF8E7), fontWeight: FontWeight.w900, fontSize: 12),
-              ),
-            ),
-          ]),
-          if (badge != null)
-            Positioned(
-              right: -2,
-              top: -4,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Sea.coral,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.white, width: 1.5),
-                ),
-                child: Text(badge, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
-              ),
-            ),
-        ]),
-      ),
-    );
-  }
-}
-
-class _IslandPainter extends CustomPainter {
-  _IslandPainter(this.t, this.monuments);
-  final double t;
-  final Set<Monument> monuments;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    // Ciel et mer turquoise autour de l'île.
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF1565A0), Color(0xFF1E9BB8), Color(0xFF0E6C8C)],
-        ).createShader(Offset.zero & size),
-    );
-    // Vagues douces.
-    final waveP = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..color = const Color(0x33FFFFFF);
-    for (var i = 0; i < 10; i++) {
-      final y = h * (0.08 + i * 0.095);
-      final x = (i * 97.0 + sin(t + i) * 18) % w;
-      canvas.drawArc(Rect.fromCenter(center: Offset(x, y), width: 70, height: 14), 0.2, pi - 0.4, false, waveP);
-    }
-    // Écume et plage.
-    final islandRect = Rect.fromCenter(center: Offset(w * 0.5, h * 0.50), width: w * 0.90, height: h * 0.64);
-    canvas.drawOval(islandRect.inflate(14 + sin(t) * 3), Paint()..color = const Color(0x44FFFFFF));
-    canvas.drawOval(islandRect, Paint()..color = const Color(0xFFEBD29B));
-    // Herbe centrale.
-    canvas.drawOval(islandRect.deflate(22), Paint()..color = const Color(0xFF5FB04F));
-    canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.48, h * 0.41), width: w * 0.68, height: h * 0.36),
-        Paint()..color = const Color(0xFF75C45F));
-    // Chemins reliant les lieux.
-    final pathP = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 14
-      ..strokeCap = StrokeCap.round
-      ..color = const Color(0xFFD9B87A);
-    final c = Offset(w * 0.46, h * 0.50);
-    canvas.drawLine(Offset(w * 0.23, h * 0.34), c, pathP);
-    canvas.drawLine(Offset(w * 0.69, h * 0.35), c, pathP);
-    canvas.drawLine(Offset(w * 0.20, h * 0.65), c, pathP);
-    canvas.drawLine(Offset(w * 0.68, h * 0.67), c, pathP);
-    // Ponton en bois en bas.
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(w * 0.5, h * 0.85), width: 64, height: 110), const Radius.circular(6)),
-      Paint()..color = const Color(0xFF8C5A32),
-    );
-    // Monuments construits visibles sur l'île !
-    if (monuments.contains(Monument.phareOr)) {
-      canvas.drawCircle(Offset(w * 0.82, h * 0.48), 16, Paint()..color = const Color(0xFFFFD54F));
-      canvas.drawCircle(Offset(w * 0.82, h * 0.48), 28 + sin(t * 2) * 5, Paint()..color = const Color(0x33FFD54F));
-    }
-    if (monuments.contains(Monument.statueKraken)) {
-      canvas.drawCircle(Offset(w * 0.16, h * 0.47), 14, Paint()..color = const Color(0xFFBA68C8));
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _IslandPainter old) => old.t != t || old.monuments.length != monuments.length;
-}
-
-// ---------------------------------------------------------------------------
 // 2. AQUARIUM VIVANT (Grand bassin animé avec tes poissons qui nagent)
 // ---------------------------------------------------------------------------
 class _AquariumScreen extends StatefulWidget {
@@ -615,7 +523,7 @@ class _ConstellationTreeScreen extends StatefulWidget {
 }
 
 class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with SingleTickerProviderStateMixin {
-  static const double _canvasSize = 1360;
+  static const double _canvasSize = 2000;
   static const double _center = _canvasSize / 2;
 
   late final TransformationController _view = TransformationController();
@@ -631,7 +539,7 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
   }
 
   void _recenter(Size viewport) {
-    final scale = (min(viewport.width, viewport.height) / 760).clamp(0.45, 0.95);
+    final scale = (min(viewport.width, viewport.height) / 1080).clamp(0.32, 0.90);
     final tx = viewport.width / 2 - _center * scale;
     final ty = viewport.height / 2 - _center * scale;
     _view.value = Matrix4.identity()
@@ -782,7 +690,16 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
                   ),
                 ]),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Text(
+                  '1 ★ tous les 10 niveaux à l\'Ascension (record : niv. ${p.bestAscensionLevel} · prochaine : niv. ${p.nextStarLevel}${p.starsIfAscendNow > 0 ? ' · +${p.starsIfAscendNow} ★ si tu montes' : ''})',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Color(0xCCFFE082), fontSize: 10.5, fontWeight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(height: 5),
               // Toile radiale interactive (zoom / déplacement au doigt)
               Expanded(
                 child: LayoutBuilder(builder: (context, constraints) {
@@ -1050,7 +967,7 @@ class _ConstellationEdgesPainter extends CustomPainter {
   static List<(double, double, double, double)> _genStars() {
     final rng = Random(77);
     return [
-      for (var i = 0; i < 160; i++) (rng.nextDouble() * 1360, rng.nextDouble() * 1360, 0.8 + rng.nextDouble() * 2.0, rng.nextDouble() * pi * 2),
+      for (var i = 0; i < 260; i++) (rng.nextDouble() * 2000, rng.nextDouble() * 2000, 0.8 + rng.nextDouble() * 2.0, rng.nextDouble() * pi * 2),
     ];
   }
 
@@ -1071,7 +988,7 @@ class _ConstellationEdgesPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0
       ..color = Colors.white.withValues(alpha: 0.06);
-    for (final r in const [95.0, 175.0, 260.0, 345.0, 430.0, 520.0]) {
+    for (final r in const [95.0, 175.0, 260.0, 345.0, 430.0, 520.0, 620.0, 705.0, 780.0, 865.0]) {
       canvas.drawCircle(c, r, ringP);
     }
 
@@ -1081,28 +998,28 @@ class _ConstellationEdgesPainter extends CustomPainter {
       final sCol = Color(s.colorValue);
       canvas.drawLine(
         c,
-        c + Offset(cos(rad) * 585, sin(rad) * 585),
+        c + Offset(cos(rad) * 900, sin(rad) * 900),
         Paint()
           ..color = sCol.withValues(alpha: 0.09)
           ..strokeWidth = 2,
       );
       canvas.drawCircle(
-        c + Offset(cos(rad) * 320, sin(rad) * 320),
-        195,
+        c + Offset(cos(rad) * 480, sin(rad) * 480),
+        310,
         Paint()
-          ..shader = RadialGradient(colors: [sCol.withValues(alpha: 0.09), Colors.transparent])
-              .createShader(Rect.fromCircle(center: c + Offset(cos(rad) * 320, sin(rad) * 320), radius: 195)),
+          ..shader = RadialGradient(colors: [sCol.withValues(alpha: 0.08), Colors.transparent])
+              .createShader(Rect.fromCircle(center: c + Offset(cos(rad) * 480, sin(rad) * 480), radius: 310)),
       );
       // Libellé du secteur en bordure extérieure
       final tp = TextPainter(
         text: TextSpan(
           text: s.label.toUpperCase(),
-          style: TextStyle(color: sCol.withValues(alpha: 0.85), fontWeight: FontWeight.w900, fontSize: 15, letterSpacing: 1.4),
+          style: TextStyle(color: sCol.withValues(alpha: 0.85), fontWeight: FontWeight.w900, fontSize: 18, letterSpacing: 1.6),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      final lx = center + cos(rad) * 608 - tp.width / 2;
-      final ly = center + sin(rad) * 608 - tp.height / 2;
+      final lx = center + cos(rad) * 945 - tp.width / 2;
+      final ly = center + sin(rad) * 945 - tp.height / 2;
       tp.paint(canvas, Offset(lx, ly));
     }
 
@@ -1269,7 +1186,11 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                             colorFilter: unlocked
                                 ? const ColorFilter.mode(Colors.transparent, BlendMode.dst)
                                 : const ColorFilter.mode(Color(0xBB1C2B33), BlendMode.srcATop),
-                            child: Image.asset(_spritePath(_view), fit: BoxFit.contain),
+                            child: Image.asset(
+                              _spritePath(_view),
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, _, _) => _mascotFallback(_view, 110),
+                            ),
                           ),
                         ),
                         if (!unlocked)
@@ -1355,11 +1276,13 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
               ),
               SafeArea(
                 top: false,
-                child: Padding(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
                   child: Row(children: [
                     for (final m in Mascot.values)
-                      Expanded(
+                      SizedBox(
+                        width: 82,
                         child: GestureDetector(
                           onTap: () {
                             Feel.play(Sfx.clic);
@@ -1385,7 +1308,11 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                                   colorFilter: p.ascensions >= m.ascensions
                                       ? const ColorFilter.mode(Colors.transparent, BlendMode.dst)
                                       : const ColorFilter.mode(Color(0xAA263238), BlendMode.srcATop),
-                                  child: Image.asset(_spritePath(m), fit: BoxFit.contain),
+                                  child: Image.asset(
+                                    _spritePath(m),
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (_, _, _) => _mascotFallback(m, 34),
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 2),
@@ -1411,6 +1338,33 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
           },
         ),
       ]),
+    );
+  }
+
+  Widget _mascotFallback(Mascot m, double size) {
+    final (icon, col) = switch (m) {
+      Mascot.mouette => (Icons.air_rounded, const Color(0xFF90CAF9)),
+      Mascot.phoque => (Icons.waves_rounded, const Color(0xFF4FC3F7)),
+      Mascot.crabe => (Icons.monetization_on_rounded, const Color(0xFFFFB74D)),
+      Mascot.dragonnet => (Icons.local_fire_department_rounded, const Color(0xFFFF8A65)),
+      Mascot.narval => (Icons.diamond_rounded, const Color(0xFF80DEEA)),
+      Mascot.pieuvre => (Icons.auto_awesome_rounded, const Color(0xFFCE93D8)),
+    };
+    return Center(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [col, Color.lerp(col, Colors.black, 0.35)!],
+          ),
+          border: Border.all(color: Colors.white70, width: 2),
+        ),
+        child: Icon(icon, color: Colors.white, size: size * 0.56),
+      ),
     );
   }
 }
@@ -1471,150 +1425,66 @@ class _CompanionStagePainter extends CustomPainter {
 // ---------------------------------------------------------------------------
 // 5. PLACE DU MARCHAND & MONUMENTS (étal illustré + parchemins)
 // ---------------------------------------------------------------------------
-class _MerchantScreen extends StatefulWidget {
+class _MerchantScreen extends StatelessWidget {
   const _MerchantScreen({required this.player});
   final Player player;
 
   @override
-  State<_MerchantScreen> createState() => _MerchantScreenState();
-}
-
-class _MerchantScreenState extends State<_MerchantScreen> {
-  final _rng = Random();
-  String? _boxMsg;
-
-  @override
   Widget build(BuildContext context) {
-    final p = widget.player;
-    final contracts = p.todayContracts();
+    final p = player;
     return Scaffold(
-      backgroundColor: const Color(0xFFF9EFE0),
+      backgroundColor: const Color(0xFFF6ECDB),
       body: ListenableBuilder(
         listenable: p,
-        builder: (context, _) => Column(children: [
-          // Bannière d'étal illustrée avec auvent rayé et titre centré sur une ligne
-          _MerchantHeader(context: context),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
-              children: [
-                // Caisse mystère illustrée
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFFFFF8E1), Color(0xFFFFE7B3)],
+        builder: (context, _) {
+          final builtCount = p.monuments.length;
+          final totalCount = Monument.values.length;
+          return Column(children: [
+            _MerchantHeader(context: context),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                children: [
+                  Row(children: [
+                    Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(colors: [Color(0xFF1E88E5), Color(0xFF1565C0)]),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: const Icon(Icons.account_balance_rounded, color: Colors.white, size: 19),
                     ),
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: const Color(0xFFD08C34), width: 3),
-                    boxShadow: const [BoxShadow(color: Color(0x286B3E14), blurRadius: 10, offset: Offset(0, 4))],
-                  ),
-                  child: Row(children: [
-                    const SizedBox(
-                      width: 82,
-                      height: 82,
-                      child: CustomPaint(painter: _TreasureChestPainter()),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'Monuments du Port',
+                        style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 19),
+                      ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Row(children: [
-                          const Flexible(
-                            child: Text('Caisse mystère', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 18)),
-                          ),
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(color: Sea.coral, borderRadius: BorderRadius.circular(8)),
-                            child: const Text('LOOT', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
-                          ),
-                        ]),
-                        const SizedBox(height: 4),
-                        Text(
-                          _boxMsg ?? 'Écailles, perles ou carte bonus.\nPrix ×2 à chaque achat.',
-                          style: TextStyle(
-                            color: _boxMsg != null ? const Color(0xFFBF360C) : Sea.inkSoft,
-                            fontWeight: _boxMsg != null ? FontWeight.w800 : FontWeight.w600,
-                            fontSize: 12,
-                            height: 1.3,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        SizedBox(
-                          height: 36,
-                          child: FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: Sea.coral,
-                              foregroundColor: Colors.white,
-                              disabledBackgroundColor: const Color(0x558D6E63),
-                              padding: const EdgeInsets.symmetric(horizontal: 14),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                            ),
-                            onPressed: p.gold >= p.mysteryBoxCost
-                                ? () {
-                                    final r = p.buyMysteryBox(_rng);
-                                    if (r != null) {
-                                      Feel.play(Sfx.coffre);
-                                      setState(() => _boxMsg = r);
-                                    }
-                                  }
-                                : null,
-                            icon: const GameIcon('coin', size: 18),
-                            label: Text('Ouvrir · ${_fmt(p.mysteryBoxCost)}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
-                          ),
-                        ),
-                      ]),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: builtCount == totalCount ? Sea.gold : const Color(0xFF1565C0),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '$builtCount/$totalCount bâtis',
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12),
+                      ),
                     ),
                   ]),
-                ),
-                const SizedBox(height: 18),
-                // Titre Monuments
-                _sectionRibbon('Monuments du Port', Icons.account_balance_rounded, const Color(0xFF1565C0)),
-                const SizedBox(height: 10),
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: 0.92,
-                  children: [
-                    for (final m in Monument.values)
-                      _MonumentCard(player: p, monument: m),
+                  const SizedBox(height: 12),
+                  for (final m in Monument.values) ...[
+                    _MonumentCard(player: p, monument: m),
+                    const SizedBox(height: 14),
                   ],
-                ),
-                const SizedBox(height: 18),
-                // Titre Contrats
-                _sectionRibbon(
-                  p.ascensions >= 4 ? 'Contrats du jour' : 'Contrats du jour (A4+)',
-                  Icons.history_edu_rounded,
-                  const Color(0xFF9C3D18),
-                ),
-                const SizedBox(height: 10),
-                for (var i = 0; i < contracts.length; i++)
-                  _ContractCard(player: p, index: i, contract: contracts[i]),
-              ],
+                ],
+              ),
             ),
-          ),
-        ]),
+          ]);
+        },
       ),
     );
-  }
-
-  Widget _sectionRibbon(String title, IconData icon, Color color) {
-    return Row(children: [
-      Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(10)),
-        child: Icon(icon, color: Colors.white, size: 18),
-      ),
-      const SizedBox(width: 8),
-      Text(title, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 17)),
-      const SizedBox(width: 8),
-      const Expanded(child: Divider(color: Color(0x337D4E24), thickness: 2)),
-    ]);
   }
 }
 
@@ -1720,138 +1590,135 @@ class _MarketAwningPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-class _TreasureChestPainter extends CustomPainter {
-  const _TreasureChestPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = Offset(size.width / 2, size.height / 2);
-    // Halo lumineux
-    canvas.drawCircle(
-      c,
-      size.width * 0.48,
-      Paint()
-        ..shader = const RadialGradient(colors: [Color(0x99FFD54F), Color(0x00FFD54F)])
-            .createShader(Rect.fromCircle(center: c, radius: size.width * 0.48)),
-    );
-    // Corps en bois
-    final body = RRect.fromRectAndRadius(Rect.fromCenter(center: c + const Offset(0, 10), width: 62, height: 34), const Radius.circular(6));
-    canvas.drawRRect(body, Paint()..color = const Color(0xFF8D4E21));
-    canvas.drawRRect(body, Paint()..color = const Color(0xFF4A250C)..style = PaintingStyle.stroke..strokeWidth = 2.5);
-    // Couvercle bombé
-    final lid = RRect.fromRectAndCorners(
-      Rect.fromCenter(center: c + const Offset(0, -10), width: 66, height: 22),
-      topLeft: const Radius.circular(14),
-      topRight: const Radius.circular(14),
-      bottomLeft: const Radius.circular(3),
-      bottomRight: const Radius.circular(3),
-    );
-    canvas.drawRRect(lid, Paint()..color = const Color(0xFFA95F28));
-    canvas.drawRRect(lid, Paint()..color = const Color(0xFF4A250C)..style = PaintingStyle.stroke..strokeWidth = 2.5);
-    // Bandes dorées
-    final goldP = Paint()..color = const Color(0xFFFFC107);
-    canvas.drawRect(Rect.fromCenter(center: c + const Offset(-18, 0), width: 7, height: 48), goldP);
-    canvas.drawRect(Rect.fromCenter(center: c + const Offset(18, 0), width: 7, height: 48), goldP);
-    // Serrure centrale
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromCenter(center: c + const Offset(0, 0), width: 16, height: 18), const Radius.circular(4)),
-      Paint()..color = const Color(0xFFFFD54F),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromCenter(center: c + const Offset(0, 0), width: 16, height: 18), const Radius.circular(4)),
-      Paint()..color = const Color(0xFF6D4C00)..style = PaintingStyle.stroke..strokeWidth = 2,
-    );
-    canvas.drawCircle(c + const Offset(0, -1), 3, Paint()..color = const Color(0xFF4A250C));
-    // Petites étincelles
-    final sp = Paint()..color = Colors.white;
-    canvas.drawCircle(c + const Offset(-28, -24), 2.5, sp);
-    canvas.drawCircle(c + const Offset(28, -20), 3, sp);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
 class _MonumentCard extends StatelessWidget {
   const _MonumentCard({required this.player, required this.monument});
   final Player player;
   final Monument monument;
 
+  static String _assetPath(Monument m) => switch (m) {
+        Monument.phareOr => 'assets/ui/monument_phare.png',
+        Monument.statueKraken => 'assets/ui/monument_kraken.png',
+        Monument.observatoire => 'assets/ui/monument_observatoire.png',
+        Monument.grandQuai => 'assets/ui/monument_quai.png',
+      };
+
   @override
   Widget build(BuildContext context) {
     final built = player.monuments.contains(monument);
     final canBuy = !built && player.gold >= monument.cost;
+    final tint = switch (monument) {
+      Monument.phareOr => const Color(0xFF1E88E5),
+      Monument.statueKraken => const Color(0xFF7B1FA2),
+      Monument.observatoire => const Color(0xFF283593),
+      Monument.grandQuai => const Color(0xFF00838F),
+    };
     return Container(
-      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
           colors: built
-              ? const [Color(0xFFFFF8D6), Color(0xFFFFE596)]
-              : const [Color(0xFFFFFFFF), Color(0xFFEBF5F7)],
+              ? const [Color(0xFFFFFBE0), Color(0xFFFFE7A0)]
+              : const [Color(0xFFFFFFFF), Color(0xFFF0F6F8)],
         ),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: built ? Sea.gold : const Color(0xFFB3CFD4), width: built ? 3 : 2),
-        boxShadow: const [BoxShadow(color: Color(0x1E0E3B4A), blurRadius: 8, offset: Offset(0, 3))],
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: built ? Sea.gold : tint.withValues(alpha: 0.45), width: built ? 3.2 : 2.2),
+        boxShadow: [
+          BoxShadow(
+            color: built ? const Color(0x44FFB300) : const Color(0x1E0E3B4A),
+            blurRadius: built ? 16 : 10,
+            offset: const Offset(0, 5),
+          ),
+        ],
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          SizedBox(
-            width: 68,
-            height: 62,
-            child: CustomPaint(painter: _MonumentArtPainter(monument, built: built)),
-          ),
-          Text(
-            monument.label,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13, height: 1.1),
-          ),
-          Text(
-            monument.description,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            style: const TextStyle(color: Sea.inkSoft, fontSize: 10.5, fontWeight: FontWeight.w600, height: 1.15),
-          ),
-          if (built)
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            // Grande vitrine visuelle du monument
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              width: 118,
+              height: 118,
+              padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Sea.teal,
-                borderRadius: BorderRadius.circular(12),
+                gradient: RadialGradient(
+                  colors: built
+                      ? const [Color(0xFFFFF8D6), Color(0xFFFFE082)]
+                      : [tint.withValues(alpha: 0.14), tint.withValues(alpha: 0.04)],
+                ),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: built ? Sea.gold : tint.withValues(alpha: 0.25), width: 2),
               ),
-              child: const Text('Construit ✓', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11)),
-            )
-          else
-            SizedBox(
-              height: 30,
-              width: double.infinity,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: canBuy ? const Color(0xFF1565C0) : const Color(0x5578909C),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                ),
-                onPressed: canBuy
-                    ? () {
-                        Feel.play(Sfx.legendaire);
-                        player.buyMonument(monument);
-                      }
-                    : null,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const GameIcon('coin', size: 15),
-                    const SizedBox(width: 4),
-                    Text(_fmt(monument.cost), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
-                  ]),
-                ),
+              child: Image.asset(
+                _assetPath(monument),
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => CustomPaint(painter: _MonumentArtPainter(monument, built: built)),
               ),
             ),
-        ],
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(children: [
+                    Expanded(
+                      child: Text(
+                        monument.label,
+                        style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 18, height: 1.1),
+                      ),
+                    ),
+                    if (built)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(color: Sea.teal, borderRadius: BorderRadius.circular(10)),
+                        child: const Text('Bâti ✓', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11)),
+                      ),
+                  ]),
+                  const SizedBox(height: 6),
+                  Text(
+                    monument.description,
+                    style: const TextStyle(color: Sea.inkSoft, fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.25),
+                  ),
+                  const SizedBox(height: 12),
+                  if (built)
+                    const Text(
+                      'Bonus permanent actif',
+                      style: TextStyle(color: Color(0xFF11998D), fontWeight: FontWeight.w900, fontSize: 12),
+                    )
+                  else
+                    SizedBox(
+                      height: 40,
+                      width: double.infinity,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: canBuy ? tint : const Color(0x5578909C),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                        ),
+                        onPressed: canBuy
+                            ? () {
+                                Feel.play(Sfx.legendaire);
+                                player.buyMonument(monument);
+                              }
+                            : null,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            const Text('Construire · ', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900)),
+                            const GameIcon('coin', size: 17),
+                            const SizedBox(width: 4),
+                            Text(_fmt(monument.cost), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                          ]),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1941,193 +1808,229 @@ class _MonumentArtPainter extends CustomPainter {
   bool shouldRepaint(covariant _MonumentArtPainter old) => old.m != m || old.built != built;
 }
 
-class _ContractCard extends StatelessWidget {
-  const _ContractCard({required this.player, required this.index, required this.contract});
-  final Player player;
-  final int index;
-  final MerchantContract contract;
-
-  @override
-  Widget build(BuildContext context) {
-    final prog = index < player.contractProgress.length ? player.contractProgress[index] : 0;
-    final claimed = index < player.contractClaimed.length && player.contractClaimed[index];
-    final ready = !claimed && prog >= contract.goal && player.ascensions >= 4;
-    final ratio = (prog / contract.goal).clamp(0.0, 1.0);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: claimed ? const Color(0xFFF0EDE5) : const Color(0xFFFFF8EA),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: ready ? Sea.gold : const Color(0xFFD7B892), width: ready ? 2.5 : 2),
-        boxShadow: const [BoxShadow(color: Color(0x185D3A1E), blurRadius: 6, offset: Offset(0, 3))],
-      ),
-      child: Row(children: [
-        // Sceau en cire
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: claimed ? Sea.teal : (ready ? const Color(0xFFFFB300) : const Color(0xFFB73A1D)),
-            boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(0, 2))],
-          ),
-          child: Icon(
-            claimed ? Icons.check_rounded : (ready ? Icons.card_giftcard_rounded : Icons.anchor_rounded),
-            color: Colors.white,
-            size: 22,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(contract.text, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13.5, height: 1.2)),
-            const SizedBox(height: 6),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: LinearProgressIndicator(
-                value: ratio,
-                minHeight: 7,
-                backgroundColor: const Color(0x287D4E24),
-                valueColor: AlwaysStoppedAnimation(claimed ? Sea.teal : (ready ? Sea.gold : Sea.coral)),
-              ),
-            ),
-            const SizedBox(height: 5),
-            Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              Text('$prog/${contract.goal}', style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 11.5)),
-              _rewardMini('pearl', '${contract.pearls}', const Color(0xFF0288D1)),
-              _rewardMini('scale', '${contract.scales}', const Color(0xFFE65100)),
-            ]),
-          ]),
-        ),
-        const SizedBox(width: 8),
-        if (claimed)
-          const Icon(Icons.verified_rounded, color: Sea.teal, size: 28)
-        else
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: ready ? Sea.teal : const Color(0x448D6E63),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: ready
-                ? () {
-                    Feel.play(Sfx.pieces);
-                    player.claimContract(index);
-                  }
-                : null,
-            child: const Text('Prendre', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
-          ),
-      ]),
-    );
-  }
-
-  Widget _rewardMini(String icon, String value, Color color) => Row(mainAxisSize: MainAxisSize.min, children: [
-        GameIcon(icon, size: 16),
-        const SizedBox(width: 3),
-        Text(value, style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 12)),
-      ]);
-}
-
 // ---------------------------------------------------------------------------
 // 6. AUTEL DES ABYSSES (Plongées maudites & Boss Apex)
 // ---------------------------------------------------------------------------
-class _AltarScreen extends StatelessWidget {
-  const _AltarScreen({required this.player});
+class _AltarPanel extends StatelessWidget {
+  const _AltarPanel({required this.player});
   final Player player;
+
+  static IconData _curseIcon(Curse c) => switch (c) {
+        Curse.nuitNoire => Icons.dark_mode_rounded,
+        Curse.eauxDechainees => Icons.tsunami_rounded,
+        Curse.sansFilet => Icons.block_rounded,
+        Curse.pressionMortelle => Icons.compress_rounded,
+      };
 
   @override
   Widget build(BuildContext context) {
     final p = player;
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF140B29), Color(0xFF2B124C), Color(0xFF0E061A)],
-          ),
-        ),
-        child: ListenableBuilder(
-          listenable: p,
-          builder: (context, _) => Column(children: [
-            _topBar(context, 'Autel des Abysses', dark: true),
-            Expanded(
-              child: ListView(padding: const EdgeInsets.all(14), children: [
-                Text(
-                  p.ascensions >= 6 ? 'Active des sceaux maudits pour multiplier tes gains :' : 'Sceaux maudits débloqués à l\'Ascension 6.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+    return ListenableBuilder(
+      listenable: p,
+      builder: (context, _) {
+        final ok = p.ascensions >= 6;
+        final activeCount = p.activeCurses.length;
+        return SafeArea(
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF1F0F3E), Color(0xFF33145C), Color(0xFF130826)],
+              ),
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(
+                color: activeCount > 0 ? const Color(0xFFE0A3FF) : const Color(0x66B388FF),
+                width: 2.5,
+              ),
+              boxShadow: const [BoxShadow(color: Color(0x88000000), blurRadius: 24, offset: Offset(0, 8))],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Poignée + titre
+                Container(
+                  width: 42,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 10),
+                  decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(4)),
                 ),
-                const SizedBox(height: 12),
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: 1.0,
+                Row(
                   children: [
-                    for (final c in Curse.values)
-                      Builder(builder: (_) {
-                        final on = p.activeCurses.contains(c);
-                        final ok = p.ascensions >= 6;
-                        return GestureDetector(
-                          onTap: ok
-                              ? () {
-                                  Feel.play(Sfx.clic);
-                                  p.toggleCurse(c);
-                                }
-                              : null,
-                          child: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: on ? const Color(0xFF512DA8) : const Color(0xFF1E1338),
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: on ? const Color(0xFFFFD54F) : Colors.white24, width: on ? 3 : 2),
-                              boxShadow: on ? [const BoxShadow(color: Color(0x99BA68C8), blurRadius: 16)] : null,
-                            ),
-                            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                              Icon(on ? Icons.brightness_high_rounded : Icons.brightness_2_rounded,
-                                  color: on ? const Color(0xFFFFD54F) : Colors.white54, size: 32),
-                              const SizedBox(height: 6),
-                              Text(c.label, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
-                              const SizedBox(height: 4),
-                              Text(c.penalty, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60, fontSize: 10)),
-                              const SizedBox(height: 4),
-                              Text(c.reward, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFFE082), fontWeight: FontWeight.w800, fontSize: 11)),
-                            ]),
+                    Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(colors: [Color(0xFFAB47BC), Color(0xFF6A1B9A)]),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(Icons.whatshot_rounded, color: Color(0xFFFFE082), size: 20),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Autel des Abysses',
+                            style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900),
                           ),
-                        );
-                      }),
+                          Text(
+                            ok
+                                ? (activeCount == 0 ? 'Aucun défi actif' : '$activeCount défi${activeCount > 1 ? 's' : ''} actif${activeCount > 1 ? 's' : ''}')
+                                : 'Débloqué à l\'Ascension 6',
+                            style: TextStyle(
+                              color: activeCount > 0 ? const Color(0xFFFFE082) : Colors.white60,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (ok && activeCount > 0)
+                      TextButton(
+                        onPressed: () {
+                          Feel.play(Sfx.clic);
+                          for (final c in [...p.activeCurses]) {
+                            p.toggleCurse(c);
+                          }
+                        },
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          minimumSize: Size.zero,
+                        ),
+                        child: const Text('Tout off', style: TextStyle(color: Color(0xFFFFAB91), fontWeight: FontWeight.w800, fontSize: 12)),
+                      ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
+                // Liste compacte de interrupteurs rapides ON/OFF
+                for (final c in Curse.values) ...[
+                  Builder(builder: (_) {
+                    final on = p.activeCurses.contains(c);
+                    return GestureDetector(
+                      onTap: ok
+                          ? () {
+                              Feel.play(Sfx.clic);
+                              p.toggleCurse(c);
+                            }
+                          : null,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                        decoration: BoxDecoration(
+                          color: on ? const Color(0xFF5E2B97) : const Color(0x5522123E),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: on ? const Color(0xFFFFD54F) : Colors.white12,
+                            width: on ? 2 : 1.2,
+                          ),
+                          boxShadow: on ? const [BoxShadow(color: Color(0x44BA68C8), blurRadius: 10)] : null,
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: on ? const Color(0x33FFD54F) : const Color(0x22FFFFFF),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(
+                                _curseIcon(c),
+                                color: on ? const Color(0xFFFFD54F) : (ok ? Colors.white60 : Colors.white24),
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    c.label,
+                                    style: TextStyle(
+                                      color: ok ? Colors.white : Colors.white54,
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 13.5,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${c.penalty}  ·  ${c.reward}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: on ? const Color(0xFFFFE082) : Colors.white54,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: on ? const Color(0xFFFFD54F) : const Color(0x33FFFFFF),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                ok ? (on ? 'ON' : 'OFF') : 'A6',
+                                style: TextStyle(
+                                  color: on ? const Color(0xFF281048) : Colors.white60,
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+                const SizedBox(height: 4),
+                // Mode Boss Apex compact
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   decoration: BoxDecoration(
-                    color: p.apexMode ? const Color(0xFF6A1B9A) : const Color(0xFF1E1338),
+                    color: p.apexMode ? const Color(0xFF6A1B9A) : const Color(0x5522123E),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: p.apexMode ? Sea.gold : Colors.white24, width: 2),
+                    border: Border.all(color: p.apexMode ? Sea.gold : Colors.white12, width: 1.5),
                   ),
-                  child: SwitchListTile(
-                    title: const Text('Mode Boss Apex (A7+)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
-                    subtitle: Text(
-                      p.apexUnlocked
-                          ? 'Rejouer les boss renforcés pour des perles'
-                          : 'Bats tous les boss du monde actuel à l\'Ascension 7+',
-                      style: const TextStyle(color: Colors.white70, fontSize: 12),
-                    ),
-                    value: p.apexMode,
-                    onChanged: p.apexUnlocked ? (_) => p.toggleApex() : null,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.local_fire_department_rounded, color: Color(0xFFFFAB40), size: 22),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Boss Apex (A7+)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5)),
+                            Text(
+                              p.apexUnlocked ? 'Boss renforcés pour des perles' : 'Bats tous les boss du monde (A7+)',
+                              style: const TextStyle(color: Colors.white60, fontSize: 10.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch(
+                        value: p.apexMode,
+                        activeThumbColor: const Color(0xFFFFD54F),
+                        onChanged: p.apexUnlocked ? (_) => p.toggleApex() : null,
+                      ),
+                    ],
                   ),
                 ),
-              ]),
+              ],
             ),
-          ]),
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

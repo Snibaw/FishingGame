@@ -321,6 +321,7 @@ void main() {
     p.ascend();
     p.ascend(); // just test increment via level up
     p.ascensions = 5;
+    p.constellationStars = 10;
     p.bestDepth = 700;
     expect(p.availableStartDepths, [0.0]);
     expect(p.buyConstellationNode('depart_150'), isTrue);
@@ -351,11 +352,11 @@ void main() {
     expect(r.aquariumFish[0], 'sardine');
   });
 
-  test('arbre radial des constellations : 106 nœuds connectés, prérequis, reset et sauvegarde', () async {
-    expect(constellationTree.length, 106);
+  test('arbre radial des constellations : 200 nœuds connectés, prérequis, reset et sauvegarde', () async {
+    expect(constellationTree.length, 200);
     final ids = constellationTree.map((n) => n.id).toSet();
     expect(ids.length, constellationTree.length);
-    expect(constellationTree.where((n) => n.isNotable).length, 8);
+    expect(constellationTree.where((n) => n.isNotable).length, 21);
     expect(constellationTree.where((n) => n.isKeystone).length, 7);
 
     // Tous les nœuds doivent être atteignables depuis le cœur 'core' et chaque arête symétrique.
@@ -372,7 +373,9 @@ void main() {
     }
     expect(visited.length, constellationTree.length);
 
-    final p = Player()..ascensions = 4;
+    final p = Player()
+      ..ascensions = 4
+      ..constellationStars = 12;
     expect(p.constellationNodes, contains('core'));
     // Impossible d'acheter un nœud éloigné avant son voisin.
     expect(p.canBuyConstellationNode('s0_n5'), isFalse);
@@ -391,6 +394,7 @@ void main() {
     final loaded = Player();
     expect(await loaded.importSave(saved), isTrue);
     expect(loaded.constellationNodes, containsAll(['core', 's0_n0', 's0_n1', 's0_n5']));
+    expect(loaded.constellationStars, 12);
 
     // Reset complet (garde uniquement 'core').
     loaded.resetConstellations();
@@ -399,5 +403,40 @@ void main() {
 
     // Contrats : espace insécable avant « m ».
     expect(const MerchantContract(ContractKind.prisesProfondes, 3, 35, 100).text, contains('400\u00A0m'));
+  });
+
+  test('étoiles d\'ascension : 1 ★ par 10 niveaux au-delà du record et seuils +20 niveaux', () async {
+    expect(Player.ascensionLevelFor(0), 25);
+    expect(Player.ascensionLevelFor(1), 45);
+    expect(Player.ascensionLevelFor(2), 65);
+    expect(Player.ascensionTiersFor(1), [45, 55, 65, 75]);
+
+    final p = Player();
+    while (p.level < 35) {
+      final (cur, need) = p.levelProgress;
+      p.xp += need - cur;
+    }
+    expect(p.starsIfAscendNow, 3);
+    p.ascend();
+    expect(p.constellationStars, 3);
+    expect(p.bestAscensionLevel, 35);
+    expect(p.currentAscensionLevel, 45);
+
+    // Refaire l'ascension au niveau 25 (sous le record) ne doit rien rapporter (et est bloqué avant niv. 45).
+    while (p.level < 45) {
+      final (cur, need) = p.levelProgress;
+      p.xp += need - cur;
+    }
+    expect(p.starsIfAscendNow, 1);
+    p.ascend();
+    expect(p.constellationStars, 4);
+    expect(p.bestAscensionLevel, 45);
+
+    // Sauvegarde / rechargement conserve cStars et ascBestLv.
+    final raw = p.exportSave();
+    final r = Player();
+    expect(await r.importSave(raw), isTrue);
+    expect(r.constellationStars, 4);
+    expect(r.bestAscensionLevel, 45);
   });
 }

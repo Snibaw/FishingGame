@@ -319,8 +319,22 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     fx.freeHits += cb.freeHits;
     fx.bossLoot *= 1 + cb.bossLootPct / 100;
     fx.extraPowerUses += cb.extraPowerUses;
-    if (player.activeMascot == Mascot.crabe) sell *= 1 + 0.15 * player.mascotLevel(Mascot.crabe);
-    if (player.activeMascot == Mascot.dragonnet) fx.variantLuck *= 1 + 0.10 * player.mascotLevel(Mascot.dragonnet);
+    switch (player.activeMascot) {
+      case Mascot.mouette:
+        fx.xpMult *= 1 + 0.15 * player.mascotLevel(Mascot.mouette);
+      case Mascot.phoque:
+        bonusAir += 3.0 * player.mascotLevel(Mascot.phoque);
+      case Mascot.crabe:
+        sell *= 1 + 0.15 * player.mascotLevel(Mascot.crabe);
+      case Mascot.dragonnet:
+        fx.variantLuck *= 1 + 0.10 * player.mascotLevel(Mascot.dragonnet);
+      case Mascot.narval:
+        fx.scaleMult *= 1 + 0.15 * player.mascotLevel(Mascot.narval);
+      case Mascot.pieuvre:
+        fx.bossLoot *= 1 + 0.10 * player.mascotLevel(Mascot.pieuvre);
+      case null:
+        break;
+    }
     for (final b in player.useBaits()) {
       switch (b) {
         case Bait.shiny:
@@ -446,7 +460,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           final (cur, need) = player.levelProgress;
           final started = player.dives > 0;
           final newFeature = Feature.values.where(player.isNew).firstOrNull;
-          final daily = Player.dailySpecies(DateTime.now());
           // Ascension : déverrouillée au niveau 25, puis pour toujours après la première.
           final ascOpen = player.unlocked(Feature.ascension) || player.ascensions > 0;
           return Stack(
@@ -491,25 +504,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             SettingsButton(onTap: _settings),
                           ],
                         ),
-                      if (started || player.unlocked(Feature.poissonDuJour) || player.wanted != null) ...[
+                      if (started || player.wanted != null || player.ascensions >= 3) ...[
                         const SizedBox(height: 10),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Poisson du jour.
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (player.unlocked(Feature.poissonDuJour))
-                                  KeyedSubtree(
-                                    key: _coachKeys[Feature.poissonDuJour],
-                                    child: _DailyFish(species: daily, known: player.bestiary.containsKey(daily.id), pulse: _waves),
-                                  ),
-                              ],
-                            ),
-                            const Spacer(),
-                            // En haut à droite : Objectif et Historique, puis le poisson recherché dessous.
-                            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                            // En haut à gauche : Objectif, Mondes, Carte, Historique, puis le poisson recherché dessous.
+                            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               if (started)
                                 Row(mainAxisSize: MainAxisSize.min, children: [
                                   if (player.pendingCardPicks <= 0 && _goal() != null) ...[
@@ -557,6 +558,52 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   child: FishIcon(species: speciesById(player.wanted!), size: 40),
                                 ),
                             ]),
+                            const Spacer(),
+                            // En haut à droite : bouton Atelier (ouvre Constellations, Monuments, Aquarium, Compagnons).
+                            if (player.ascensions >= 3)
+                              GestureDetector(
+                                onTap: () => showAtelierSheet(context, player),
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                      decoration: BoxDecoration(
+                                        gradient: const LinearGradient(
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                          colors: [Color(0xFF284759), Color(0xFF152934)],
+                                        ),
+                                        borderRadius: BorderRadius.circular(16),
+                                        border: Border.all(color: Sea.gold.withValues(alpha: 0.9), width: 2),
+                                        boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 8, offset: Offset(0, 3))],
+                                      ),
+                                      child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                                        Icon(Icons.holiday_village_rounded, color: Sea.gold, size: 18),
+                                        SizedBox(width: 6),
+                                        Text('Atelier', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900)),
+                                      ]),
+                                    ),
+                                    if (player.ascStarsFree > 0)
+                                      Positioned(
+                                        right: -5,
+                                        top: -6,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: Sea.coral,
+                                            borderRadius: BorderRadius.circular(10),
+                                            border: Border.all(color: Colors.white, width: 1.5),
+                                          ),
+                                          child: Text(
+                                            '${player.ascStarsFree} ★',
+                                            style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
                           ],
                         ),
                       ],
@@ -651,21 +698,37 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              if (player.ascensions >= 3) ...[
+                              if (player.ascensions >= 6) ...[
                                 GestureDetector(
-                                  onTap: () => showAtelierSheet(context, player),
+                                  onTap: () => showAltarPanel(context, player),
                                   child: Container(
                                     margin: const EdgeInsets.only(bottom: 6),
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xDD1A2E38),
+                                      gradient: LinearGradient(
+                                        colors: player.activeCurses.isNotEmpty
+                                            ? const [Color(0xFF6A1B9A), Color(0xFF4A148C)]
+                                            : const [Color(0xDD271546), Color(0xDD170B2B)],
+                                      ),
                                       borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(color: Sea.gold.withValues(alpha: 0.8), width: 1.5),
+                                      border: Border.all(
+                                        color: player.activeCurses.isNotEmpty ? const Color(0xFFFFD54F) : const Color(0x99BA68C8),
+                                        width: player.activeCurses.isNotEmpty ? 2 : 1.3,
+                                      ),
                                     ),
-                                    child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                                      Icon(Icons.holiday_village_rounded, color: Sea.gold, size: 15),
-                                      SizedBox(width: 4),
-                                      Text('L\'Île', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                      Icon(
+                                        Icons.whatshot_rounded,
+                                        color: player.activeCurses.isNotEmpty ? const Color(0xFFFFD54F) : const Color(0xFFCE93D8),
+                                        size: 14,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        player.activeCurses.isNotEmpty
+                                            ? 'Autel (${player.activeCurses.length})'
+                                            : 'Autel',
+                                        style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800),
+                                      ),
                                     ]),
                                   ),
                                 ),
@@ -742,9 +805,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   _FeatureButton(
                                     key: _coachKeys[Feature.ascension],
                                     icon: 'ascension',
-                                    label: ascOpen ? 'Ascension' : 'Niv. ${Player.ascensionLevel}',
+                                    label: ascOpen ? 'Ascension' : 'Niv. ${player.currentAscensionLevel}',
                                     locked: !ascOpen,
-                                    badge: player.level >= Player.ascensionLevel,
+                                    badge: player.level >= player.currentAscensionLevel,
                                     highlight: player.isNew(Feature.ascension),
                                     pulse: _waves,
                                     // Verrouillé : on voit les explications, le bouton reste fermé jusqu'au niveau 25.
@@ -873,71 +936,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   Future<void> _settings() => showSettingsSheet(context, player: player);
-}
-
-/// Le poisson du jour : valeur ×3 et écailles ×2 s'il est pêché avant minuit.
-class _DailyFish extends StatelessWidget {
-  const _DailyFish({required this.species, required this.known, required this.pulse});
-
-  final Species species;
-  final bool known;
-  final Animation<double> pulse;
-
-  /// Poisson du jour en médaillon : le poisson dans un rond, « ×3 » en haut, le temps restant en bas.
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 62,
-      height: 58,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(
-            left: 0,
-            top: 0,
-            child: Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Sea.cream,
-                border: Border.all(color: Sea.border, width: 3),
-                boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 8)],
-              ),
-              alignment: Alignment.center,
-              child: FishIcon(species: species, size: 40, silhouette: !known),
-            ),
-          ),
-          Positioned(
-            right: 0,
-            top: -4,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-              decoration: BoxDecoration(color: Sea.coral, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white, width: 2)),
-              child: const Text('×3', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
-            ),
-          ),
-          Positioned(
-            right: 0,
-            bottom: 0,
-            child: AnimatedBuilder(
-              animation: pulse,
-              builder: (_, _) {
-                final now = DateTime.now();
-                final left = DateTime(now.year, now.month, now.day + 1).difference(now);
-                return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(color: Sea.title, borderRadius: BorderRadius.circular(10)),
-                  child: Text('${left.inHours}h${(left.inMinutes % 60).toString().padLeft(2, '0')}',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 10)),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// Médaillon rond de l'accueil (poisson recherché) : contenu au centre, bulle en haut, pastille en bas.

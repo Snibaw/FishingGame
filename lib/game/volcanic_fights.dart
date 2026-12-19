@@ -105,6 +105,7 @@ class _ThermalForgeFight extends _HuntFight {
   late final int _goalHits;
   late final double _maxTimer;
   late double _timer;
+  bool _armed = false;
 
   int get _phase => _hits >= (_goalHits * 0.6).ceil() ? 2 : 1;
 
@@ -134,6 +135,7 @@ class _ThermalForgeFight extends _HuntFight {
   void update(double dt) {
     _common(dt);
     if (_flash > 0) _flash = max(0, _flash - dt * 3);
+    if (fish.s.boss && !_armed) return;
     if (_pause > 0) {
       _pause -= dt;
       _checkEnd();
@@ -160,6 +162,11 @@ class _ThermalForgeFight extends _HuntFight {
 
   @override
   void down(Offset p) {
+    if (fish.s.boss && !_armed) {
+      _armed = true;
+      Feel.light();
+      return;
+    }
     if (_pause > 0) return;
     _holding = true;
     Feel.light();
@@ -170,6 +177,7 @@ class _ThermalForgeFight extends _HuntFight {
 
   @override
   void up() {
+    if (fish.s.boss && !_armed) return;
     if (!_holding) return;
     _holding = false;
     final inZone = _inArc(_heat, _zoneStart, _zoneWidth);
@@ -240,12 +248,14 @@ class _ThermalForgeFight extends _HuntFight {
     _drawRingTimer(canvas, g, c, r, timer: _timer, maxTimer: _maxTimer, hits: _hits, goalHits: _goalHits, phase: _phase, flash: _flash > 0.3);
     g._text(
       canvas,
-      _holding ? 'RELÂCHE DANS L\'OR !' : 'MAINTIENS POUR CHAUFFER',
+      (fish.s.boss && !_armed)
+          ? 'APPUIE POUR COMMENCER'
+          : (_holding ? 'RELÂCHE DANS L\'OR !' : 'MAINTIENS POUR CHAUFFER'),
       Offset(w / 2, c.dy + r + 32),
       size: 14,
       outline: true,
       center: true,
-      color: const Color(0xFFFFE082),
+      color: (fish.s.boss && !_armed) ? const Color(0xFFFFFFFF) : const Color(0xFFFFE082),
     );
     _drawBar(canvas, w, 'Maintiens et relâche dans l\'or · zone rétrécit');
   }
@@ -279,6 +289,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
   int _hits = 0;
   int _taps = 0;
   int _lastPhase = 1;
+  bool _armed = false;
 
   int get _phase => _hits >= (_goalHits * 0.6).ceil() ? 2 : 1;
 
@@ -303,6 +314,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
   void update(double dt) {
     _common(dt);
     if (_flash > 0) _flash = max(0, _flash - dt * 3);
+    if (!_armed) return;
     if (_pause > 0) {
       _pause -= dt;
       _checkEnd();
@@ -321,6 +333,11 @@ class _VolcanicPulseRingFight extends _HuntFight {
 
   @override
   void down(Offset p) {
+    if (!_armed) {
+      _armed = true;
+      Feel.light();
+      return;
+    }
     if (_pause > 0) return;
     _taps++;
     // Accélération à chaque appui !
@@ -395,12 +412,12 @@ class _VolcanicPulseRingFight extends _HuntFight {
     _drawRingTimer(canvas, g, c, r, timer: _timer, maxTimer: _maxTimer, hits: _hits, goalHits: _goalHits, phase: _phase, flash: _flash > 0.3);
     g._text(
       canvas,
-      'TAPE DANS LA ZONE DORÉE !',
+      !_armed ? 'APPUIE POUR COMMENCER' : 'TAPE DANS LA ZONE DORÉE !',
       Offset(w / 2, c.dy + r + 32),
       size: 14,
       outline: true,
       center: true,
-      color: const Color(0xFFFFE082),
+      color: !_armed ? const Color(0xFFFFFFFF) : const Color(0xFFFFE082),
     );
     _drawBar(canvas, w, 'Rotation continue · accélère à chaque appui');
   }
@@ -434,6 +451,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
   int _hits = 0;
   int _taps = 0;
   int _lastPhase = 1;
+  bool _armed = false;
 
   int get _phase => _hits >= (_goalHits * 0.7).ceil() ? 3 : (_hits >= (_goalHits * 0.35).ceil() ? 2 : 1);
 
@@ -446,6 +464,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
   void update(double dt) {
     _common(dt);
     if (_flash > 0) _flash = max(0, _flash - dt * 3);
+    if (!_armed) return;
     if (_pause > 0) {
       _pause -= dt;
       _checkEnd();
@@ -466,6 +485,11 @@ class _VolcanicReverseRingFight extends _HuntFight {
 
   @override
   void down(Offset p) {
+    if (!_armed) {
+      _armed = true;
+      Feel.light();
+      return;
+    }
     if (_pause > 0) return;
     _taps++;
     // Inversion du sens + accélération à chaque appui !
@@ -545,12 +569,16 @@ class _VolcanicReverseRingFight extends _HuntFight {
     _drawRingTimer(canvas, g, c, r, timer: _timer, maxTimer: _maxTimer, hits: _hits, goalHits: _goalHits, phase: _phase, flash: _flash > 0.3);
     g._text(
       canvas,
-      _dir > 0 ? 'SENS HORAIRE ↻ · INVERSE AU CLIC' : 'SENS INVERSE ↺ · INVERSE AU CLIC',
+      !_armed
+          ? 'APPUIE POUR COMMENCER'
+          : (_dir > 0 ? 'SENS HORAIRE ↻ · INVERSE AU CLIC' : 'SENS INVERSE ↺ · INVERSE AU CLIC'),
       Offset(w / 2, c.dy + r + 32),
       size: 13,
       outline: true,
       center: true,
-      color: _dir > 0 ? const Color(0xFF81D4FA) : const Color(0xFFFF80AB),
+      color: !_armed
+          ? const Color(0xFFFFFFFF)
+          : (_dir > 0 ? const Color(0xFF81D4FA) : const Color(0xFFFF80AB)),
     );
     _drawBar(canvas, w, 'Cible mobile · chaque clic inverse le sens');
   }

@@ -1902,6 +1902,38 @@ class DiveGame extends FlameGame {
         default:
           break;
       }
+      if (hz.kind == Hazard.trouNoir) {
+        final toX = hz.x - hookX;
+        final toY = hz.y - hookY;
+        final d = sqrt(toX * toX + toY * toY);
+        if (d < 155 && !_ghost) {
+          final safeD = max(14.0, d);
+          final strength = (1 - stats.gravityControl * 0.75) * (1 - d / 155);
+          final pull = 220 * strength;
+          hookX = (hookX + (toX / safeD) * pull * dt).clamp(14.0, w - 14.0);
+          hookY += (toY / safeD) * pull * 0.55 * dt;
+          targetX = (targetX + (toX / safeD) * pull * 0.35 * dt).clamp(14.0, w - 14.0);
+          if (d < 24 && hz.cooldown <= 0) {
+            if (_absorbHit()) {
+              hz.cooldown = 1.6;
+              Feel.light();
+            } else {
+              hz.cooldown = 1.5;
+              _breakCombo();
+              timeLeft = max(0.0, timeLeft - 1.4 * (1 - stats.gravityControl * 0.5) * stats.cards.hitCost);
+              stunTimer = 0.35;
+              bumpFlash = 0.45;
+              flash = 0.25;
+              bounceVy = -bounceSpeed * 1.4;
+              bounceVx = (hookX < hz.x ? -1 : 1) * 140;
+              _spawnFloater('Aspiré !', hookX, hookY - 24, const Color(0xFFEA80FC));
+              Feel.heavy();
+              Feel.play(Sfx.rebond);
+            }
+          }
+        }
+        continue;
+      }
       if (!hz.inside(hookX, hookY)) continue;
       // Bulles et algues ne blessent pas : pas de bouclier ni de ricochet.
       if (hz.kind == Hazard.bulles) {
@@ -2083,9 +2115,18 @@ class DiveGame extends FlameGame {
           break;
         case Hazard.trouNoir:
           final p = Offset(hz.x, hz.y);
+          final pulse = 0.85 + 0.15 * sin(clock * 4 + hz.phase);
+          canvas.drawCircle(p, 58 * pulse, Paint()..color = const Color(0x229C27B0));
+          canvas.drawCircle(
+              p,
+              52 * pulse,
+              Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 1.5
+                ..color = const Color(0x55EA80FC));
           canvas.drawCircle(p, 24, Paint()..color = const Color(0xEE080412));
           canvas.drawCircle(
-              p, 26, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xAAEA80FC));
+              p, 26, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xCCEA80FC));
         case Hazard.oursins:
           final p = Offset(hz.x, hz.y);
           final spike = Paint()
