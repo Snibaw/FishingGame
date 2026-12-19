@@ -165,17 +165,23 @@ class _VillageScreenState extends State<_VillageScreen> with SingleTickerProvide
               badge: p.activeMascot != null ? 'ON' : null,
               onTap: () => _pushScreen(context, _CompanionsScreen(player: p)),
             ),
-            // Barre supérieure
+            // Barre supérieure + bourse centrée dessous
             Positioned(
               left: 0,
               right: 0,
               top: 0,
-              child: _topBar(
-                context,
-                'L\'Île du Port',
-                dark: true,
-                trailing: const WalletRow(),
-              ),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                _topBar(context, 'L\'Île du Port', dark: true),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0x990B2B36),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: Colors.white30, width: 1.2),
+                  ),
+                  child: const FittedBox(fit: BoxFit.scaleDown, child: WalletRow()),
+                ),
+              ]),
             ),
           ]);
         },
@@ -357,7 +363,23 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                     ),
                   ),
                 ),
-                Positioned(left: 0, right: 0, top: 0, child: _topBar(context, 'Aquarium Vivant', dark: true)),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    _topBar(context, 'Aquarium Vivant', dark: true),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0x9906283D),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: const Color(0x6680DEEA), width: 1.2),
+                      ),
+                      child: const FittedBox(fit: BoxFit.scaleDown, child: WalletRow()),
+                    ),
+                  ]),
+                ),
                 Positioned(
                   left: 16,
                   right: 16,
@@ -1174,6 +1196,15 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
             final active = p.activeMascot == _view;
             return Column(children: [
               _topBar(context, 'Compagnons', dark: true),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0x663E1408),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0x55FFE0B2), width: 1.2),
+                ),
+                child: const FittedBox(fit: BoxFit.scaleDown, child: WalletRow()),
+              ),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
