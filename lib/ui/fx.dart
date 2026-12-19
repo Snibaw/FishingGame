@@ -252,9 +252,9 @@ class _CatchRevealState extends State<_CatchReveal> with TickerProviderStateMixi
                           alignment: WrapAlignment.center,
                           runSpacing: 6,
                           children: [
-                            _Gain(Icons.monetization_on_rounded, '+${(c.value * count).round()}', const Color(0xFFFFD166)),
-                            _Gain(Icons.star_rounded, '+${(c.xp * count).round()} XP', const Color(0xFF8BE9FD)),
-                            _Gain(Icons.hexagon_rounded, '+${(c.scales * count).round()}', const Color(0xFF9CE6C9)),
+                            _Gain('coin', '+${(c.value * count).round()}', const Color(0xFFFFD166)),
+                            _Gain('xp', '+${(c.xp * count).round()} XP', const Color(0xFF8BE9FD)),
+                            _Gain('scale', '+${(c.scales * count).round()}', const Color(0xFF9CE6C9)),
                           ],
                         ),
                       ),
@@ -417,7 +417,7 @@ class _Chip extends StatelessWidget {
 
 class _Gain extends StatelessWidget {
   const _Gain(this.icon, this.text, this.color);
-  final IconData icon;
+  final String icon;
   final String text;
   final Color color;
 
@@ -425,7 +425,7 @@ class _Gain extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, color: color, size: 22),
+          GameIcon(icon, size: 24),
           const SizedBox(width: 4),
           Text(text, style: TextStyle(color: color, fontSize: 20, fontWeight: FontWeight.w800)),
         ]),

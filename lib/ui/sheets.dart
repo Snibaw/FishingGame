@@ -671,7 +671,7 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
                         child: Opacity(
                           opacity: (1 - t).clamp(0.0, 1.0),
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            const Icon(Icons.monetization_on_rounded, color: Color(0xFFE0573A), size: 26),
+                            const GameIcon('coin', size: 26),
                             Text(' +$_gained',
                                 style: const TextStyle(color: Color(0xFFE0573A), fontSize: 26, fontWeight: FontWeight.w900, shadows: [
                                   Shadow(color: Colors.black, blurRadius: 6),

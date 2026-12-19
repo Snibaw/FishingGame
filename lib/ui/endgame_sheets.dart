@@ -449,14 +449,21 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                               height: 28,
                               width: double.infinity,
                               child: FilledButton(
-                                style: FilledButton.styleFrom(padding: EdgeInsets.zero),
+                                style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6)),
                                 onPressed: p.gold >= aquariumUnlockCosts[i]
                                     ? () {
                                         Feel.play(Sfx.pieces);
                                         p.unlockTank(i);
                                       }
                                     : null,
-                                child: Text(_fmt(aquariumUnlockCosts[i]), style: const TextStyle(fontSize: 12)),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                    const GameIcon('coin', size: 15),
+                                    const SizedBox(width: 4),
+                                    Text(_fmt(aquariumUnlockCosts[i]), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+                                  ]),
+                                ),
                               ),
                             )
                           else if (lv < 5)
@@ -464,14 +471,21 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                               height: 28,
                               width: double.infinity,
                               child: FilledButton(
-                                style: FilledButton.styleFrom(backgroundColor: Sea.coral, padding: EdgeInsets.zero),
+                                style: FilledButton.styleFrom(backgroundColor: Sea.coral, padding: const EdgeInsets.symmetric(horizontal: 6)),
                                 onPressed: p.gold >= aquariumUpgradeCost(i, lv)
                                     ? () {
                                         Feel.play(Sfx.pieces);
                                         p.upgradeTank(i);
                                       }
                                     : null,
-                                child: Text('Améliorer ${_fmt(aquariumUpgradeCost(i, lv))}', style: const TextStyle(fontSize: 11)),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                    const GameIcon('coin', size: 15),
+                                    const SizedBox(width: 4),
+                                    Text('Améliorer ${_fmt(aquariumUpgradeCost(i, lv))}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                                  ]),
+                                ),
                               ),
                             )
                           else
@@ -1327,7 +1341,7 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                                       p.buyOrUpgradeMascot(_view);
                                     }
                                   : null,
-                              icon: const Icon(Icons.monetization_on_rounded, size: 18),
+                              icon: const GameIcon('coin', size: 18),
                               label: Text(
                                 lv == 0 ? 'Adopter · ${_fmt(_view.costAt(lv))}' : 'Niv. ${lv + 1} · ${_fmt(_view.costAt(lv))}',
                                 style: const TextStyle(fontWeight: FontWeight.w900),
@@ -1547,7 +1561,7 @@ class _MerchantScreenState extends State<_MerchantScreen> {
                                     }
                                   }
                                 : null,
-                            icon: const Icon(Icons.monetization_on_rounded, size: 17),
+                            icon: const GameIcon('coin', size: 18),
                             label: Text('Ouvrir · ${_fmt(p.mysteryBoxCost)}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
                           ),
                         ),
@@ -1830,7 +1844,7 @@ class _MonumentCard extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.monetization_on_rounded, size: 14),
+                    const GameIcon('coin', size: 15),
                     const SizedBox(width: 4),
                     Text(_fmt(monument.cost), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
                   ]),
@@ -1981,8 +1995,8 @@ class _ContractCard extends StatelessWidget {
             const SizedBox(height: 5),
             Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
               Text('$prog/${contract.goal}', style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 11.5)),
-              _rewardMini(Icons.bubble_chart_rounded, '${contract.pearls}', const Color(0xFF0288D1)),
-              _rewardMini(Icons.hexagon_rounded, '${contract.scales}', const Color(0xFFE65100)),
+              _rewardMini('pearl', '${contract.pearls}', const Color(0xFF0288D1)),
+              _rewardMini('scale', '${contract.scales}', const Color(0xFFE65100)),
             ]),
           ]),
         ),
@@ -2009,10 +2023,10 @@ class _ContractCard extends StatelessWidget {
     );
   }
 
-  Widget _rewardMini(IconData icon, String value, Color color) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, color: color, size: 13),
-        const SizedBox(width: 2),
-        Text(value, style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 11.5)),
+  Widget _rewardMini(String icon, String value, Color color) => Row(mainAxisSize: MainAxisSize.min, children: [
+        GameIcon(icon, size: 16),
+        const SizedBox(width: 3),
+        Text(value, style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 12)),
       ]);
 }
 
