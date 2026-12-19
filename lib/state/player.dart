@@ -398,8 +398,8 @@ class Player extends ChangeNotifier {
   /// Cartes équipées dans les emplacements (null : ancienne sauvegarde, tout est rempli au chargement).
   final Set<String> equippedCards = {};
 
-  /// 8 emplacements, +2 à chaque ascension.
-  int get cardSlots => 6 + level ~/ 4 + 2 * ascensions;
+  /// 15 emplacements, toujours (décision de Romain : ils ne baissent plus après une ascension).
+  int get cardSlots => 15;
   int get usedSlots => equippedCards.where((id) {
         final c = cardById(id);
         return cards.contains(id) && c != null && usesSlot(c);
