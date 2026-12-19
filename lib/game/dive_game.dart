@@ -153,6 +153,7 @@ class DiveOutcome {
       this.harpoonTaught = false,
       this.brakeTaught = false,
       this.starTaught = false,
+      this.predatorTaught = false,
       this.sharkAte = false,
       this.chestBonus = 1});
 
@@ -164,6 +165,9 @@ class DiveOutcome {
 
   /// L'étoile des variantes nouvelles a été expliquée pendant cette plongée.
   final bool starTaught;
+
+  /// Le tuto d'esquive des prédateurs du monde 2 a été montré.
+  final bool predatorTaught;
 
   /// Le tuto du combat de boss a été montré pendant cette plongée.
   final bool bossTaught;
@@ -218,9 +222,10 @@ class SwimmingFish {
   Mutation mutation;
 
   // --- Mer préhistorique ---
-  /// Prédateur en colère : il fonce sur l'hameçon pour manger une prise ([calm] : Trêve).
+  /// Prédateur en colère : il fonce en ligne droite sur l'hameçon pour manger une prise ([calm] : Trêve).
   bool angry = false, calm = false;
   double windup = 0, charge = 0, chargeCd = 0;
+  double chargeVx = 0, chargeVy = 0;
 
   /// Coups de harpon d'os restants avant de pouvoir l'accrocher (0 = pas de carapace).
   int shell = 0;
@@ -256,6 +261,45 @@ class SwimmingFish {
 
   /// Combo d'esquive : l'hameçon est passé tout près (frôlé), ou l'a touché.
   bool grazed = false, touched = false, comboCounted = false;
+
+  /// Remet à zéro un poisson recyclé depuis le pool.
+  void reset(Species s, double x, double y, double dir, double speed, double len,
+      {Variant variant = Variant.normal, Mutation mutation = Mutation.aucune}) {
+    this.s = s;
+    this.x = x;
+    this.y = y;
+    this.dir = dir;
+    this.speed = speed;
+    this.len = len;
+    this.variant = variant;
+    this.mutation = mutation;
+    twin = 0;
+    angry = false;
+    calm = false;
+    windup = 0;
+    charge = 0;
+    chargeCd = 0;
+    chargeVx = 0;
+    chargeVy = 0;
+    shell = 0;
+    crack = 0;
+    closedT = 0;
+    cocoon = null;
+    carrier = null;
+    rideDx = 0;
+    lureT = 0;
+    lureX = 0;
+    lureY = 0;
+    announceDone = false;
+    wantedDone = false;
+    mult = 1;
+    wobble = 0;
+    turnTimer = 1;
+    fleeTimer = 0;
+    grazed = false;
+    touched = false;
+    comboCounted = false;
+  }
 
   double get h => len * fishHeightRatio(s);
   Offset get mouth {
@@ -470,7 +514,7 @@ class DiveGame extends FlameGame {
   _Fight? _boss;
 
   /// Vrai une fois le tuto du combat de boss montré.
-  bool bossTutoSeen = false, harpoonTutoSeen = false, brakeTutoSeen = false, starTutoSeen = false;
+  bool bossTutoSeen = false, harpoonTutoSeen = false, brakeTutoSeen = false, starTutoSeen = false, predatorTutoSeen = false;
 
   /// Frein volontaire : un 2e doigt bascule entre vitesse lente et normale.
   bool _slowMode = false;
@@ -615,7 +659,8 @@ class DiveGame extends FlameGame {
     }
     if (id == _powerPointer) {
       if (Iterable.generate(slots.length).any((i) => (p - powerButtonOf(i)).distance < powerRadius + 30) ||
-          (p - cutButton).distance < powerRadius + 30) {
+          (p - cutButton).distance < powerRadius + 30 ||
+          (_lockVisible && (p - lockButton).distance < powerRadius + 30)) {
         return;
       }
       _powerPointer = null;
@@ -893,8 +938,17 @@ class DiveGame extends FlameGame {
   void update(double dt) {
     super.update(dt);
     if (size.x == 0) return;
-    if (!_ready) _init();
-    dt = min(dt, 1 / 20);
+    if (!_ready) {
+      _init();
+      _frameDirty = true;
+    } else {
+      final minStep = 1.0 / Feel.targetFps;
+      _frameAccum += dt;
+      if (_frameAccum < minStep) return;
+      dt = min(_frameAccum, 1 / 15);
+      _frameAccum = 0;
+      _frameDirty = true;
+    }
     // Ralenti des grosses prises : le temps du jeu passe au quart, puis revient en douceur.
     if (_slowMo > 0) {
       _slowMo = max(0.0, _slowMo - dt);
@@ -939,6 +993,7 @@ class DiveGame extends FlameGame {
             harpoonTaught: harpoonTutoSeen,
             brakeTaught: brakeTutoSeen,
             starTaught: starTutoSeen,
+            predatorTaught: predatorTutoSeen,
             sharkAte: _hookEaten,
           ));
         }
@@ -947,11 +1002,15 @@ class DiveGame extends FlameGame {
     if (flash > 0) flash -= dt;
     if (comboFlash > 0) comboFlash -= dt;
     if (comboShow > 0) comboShow -= dt;
-    for (final f in _floaters) {
+    for (var i = _floaters.length - 1; i >= 0; i--) {
+      final f = _floaters[i];
       f.age += dt;
       f.y -= 40 * dt;
+      if (f.age > 1.1) {
+        _floaters.removeAt(i);
+        if (_floaterPool.length < _maxFloaterPool) _floaterPool.add(f);
+      }
     }
-    _floaters.removeWhere((f) => f.age > 1.1);
     // Une rareté s'annonce par un éclat de lumière quand elle arrive en bas de l'écran.
     for (final f in fishes) {
       if (f.s.id == stats.cards.wanted && !f.wantedDone && f.y < camY + size.y + 20 && phase == DivePhase.descending) {
@@ -1014,11 +1073,23 @@ class DiveGame extends FlameGame {
       _updateFish(f, fishDt);
     }
     _updateCarried(dt);
-    // On oublie les poissons loin de l'écran (au-dessus, très en dessous ou partis sur les côtés).
-    fishes.removeWhere((f) =>
-        !identical(f, hooked) &&
-        !caughtFish.contains(f) &&
-        (f.y < camY - 300 || (!f.s.boss && (f.y > camY + size.y * 3 || f.x < -size.x || f.x > size.x * 2))));
+    // On recycle les poissons loin de l'écran (au-dessus, très en dessous ou partis sur les côtés).
+    for (var i = fishes.length - 1; i >= 0; i--) {
+      final f = fishes[i];
+      if (!identical(f, hooked) &&
+          !caughtFish.contains(f) &&
+          (f.y < camY - 300 || (!f.s.boss && (f.y > camY + size.y * 3 || f.x < -size.x || f.x > size.x * 2)))) {
+        fishes.removeAt(i);
+        if (f.s.id == platformSpecies) {
+          for (final o in fishes) {
+            if (identical(o.carrier, f)) o.carrier = null;
+          }
+        }
+        if (!f.s.boss && !identical(_lured, f) && _fishPool.length < _maxFishPool) {
+          _fishPool.add(f);
+        }
+      }
+    }
     chests.removeWhere((c) => !c.taken && c.y < camY - 300);
 
     // La caméra garde l'hameçon au tiers haut de l'écran (pendant un boss, elle suit avec retard).
@@ -1237,12 +1308,34 @@ class DiveGame extends FlameGame {
     return pool.last;
   }
 
+  final List<SwimmingFish> _fishPool = [];
+  static const int _maxFishPool = 40;
+
+  final List<_Floater> _floaterPool = [];
+  static const int _maxFloaterPool = 30;
+
+  void _spawnFloater(String text, double x, double y, Color color, {bool big = false}) {
+    if (_floaterPool.isNotEmpty) {
+      final fl = _floaterPool.removeLast()..reset(text, x, y, color, big: big);
+      _floaters.add(fl);
+    } else {
+      _floaters.add(_Floater(text, x, y, color, big: big));
+    }
+  }
+
   SwimmingFish _makeFish(Species s, double x, double y, double dir, double speed) {
     // Les boss n'ont ni variante ni mutation.
     final variant = s.boss ? Variant.normal : Variant.roll(rng, stats.cards.variantLuck);
     final mutation = s.boss ? Mutation.aucune : Mutation.roll(rng, stats.cards.mutationLuck);
     final len = (s.length * fishScale * (0.85 + rng.nextDouble() * 0.3) * mutation.sizeMult).clamp(14.0, size.x * 0.45);
-    final f = SwimmingFish(s, x, y, dir, speed, len, variant: variant, mutation: mutation)..wobble = rng.nextDouble() * 6;
+    final SwimmingFish f;
+    if (_fishPool.isNotEmpty) {
+      f = _fishPool.removeLast()
+        ..reset(s, x, y, dir, speed, len, variant: variant, mutation: mutation)
+        ..wobble = rng.nextDouble() * 6;
+    } else {
+      f = SwimmingFish(s, x, y, dir, speed, len, variant: variant, mutation: mutation)..wobble = rng.nextDouble() * 6;
+    }
     if (prehistoric && !s.boss) _setupPrehistoric(f);
     fishes.add(f);
     return f;
@@ -1251,8 +1344,8 @@ class DiveGame extends FlameGame {
   /// Mécaniques de la mer préhistorique, réglées à l'apparition.
   void _setupPrehistoric(SwimmingFish f) {
     final id = f.s.id;
-    // Seuls certains prédateurs se fâchent (Romain trouvait qu'il y en avait trop).
-    f.angry = angrySpecies.contains(id) && rng.nextDouble() < 0.45;
+    // Prédateurs moins fréquents pour laisser le joueur pêcher et esquiver.
+    f.angry = angrySpecies.contains(id) && rng.nextDouble() < 0.22;
     f.calm = f.angry && rng.nextDouble() < stats.cards.truceChance;
     f.chargeCd = 2 + rng.nextDouble() * 3;
     f.shell = armoredSpecies.contains(id) ? stats.shellHits : 0;
@@ -1469,45 +1562,70 @@ class DiveGame extends FlameGame {
       f.wobble += dt * 8;
       return true;
     }
-    // Prédateur en colère : il repère l'hameçon chargé, se fâche, puis fonce dessus pour manger une prise.
+    // Prédateur en colère : il repère l'hameçon chargé, se fâche, puis fonce en ligne droite (esquivable).
     if (!f.angry || f.calm || !descending) return false;
     if (f.chargeCd > 0) f.chargeCd -= dt;
     if (f.charge > 0) {
       f.charge -= dt;
-      final v = toHook / max(1.0, dist) * (250 + f.speed);
-      f.x += v.dx * dt;
-      f.y += v.dy * dt;
-      f.dir = toHook.dx >= 0 ? 1 : -1;
+      f.x += f.chargeVx * dt;
+      f.y += f.chargeVy * dt;
+      f.dir = f.chargeVx >= 0 ? 1 : -1;
       f.wobble += dt * 14;
-      if ((f.mouth - Offset(hookX, hookY)).distance < 24) _predatorBite(f);
-      if (f.charge <= 0) f.chargeCd = 5;
+      if ((f.mouth - Offset(hookX, hookY)).distance < 22) {
+        _predatorBite(f);
+        return true;
+      }
+      // Trop haut, trop loin ou attaque ratée : il abandonne définitivement et s'en va.
+      if (f.y < camY + 36 || f.y < hookY - 75 || dist > 250 || f.charge <= 0) {
+        f
+          ..angry = false
+          ..charge = 0
+          ..fleeTimer = 2.0
+          ..dir = f.x >= hookX ? 1 : -1;
+        _spawnFloater('Esquivé !', hookX, hookY - 30, const Color(0xFF80DEEA));
+        Feel.light();
+      }
       return true;
     }
     if (f.windup > 0) {
       f.windup -= dt;
       f.dir = toHook.dx >= 0 ? 1 : -1;
       f.wobble += dt * 10;
-      if (f.windup <= 0) f.charge = 1.5;
+      if (f.windup <= 0) {
+        final d = max(1.0, dist);
+        final spd = 155 + f.speed * 0.6;
+        f
+          ..charge = 0.95
+          ..chargeVx = toHook.dx / d * spd
+          ..chargeVy = toHook.dy / d * spd;
+      }
       return true;
     }
-    if (f.chargeCd <= 0 && dist < 170 && caughtFish.any((p) => !p.s.boss)) {
-      f.windup = 0.6;
+    final otherAttacking = fishes.any((o) => !identical(o, f) && (o.windup > 0 || o.charge > 0));
+    if (!otherAttacking && f.chargeCd <= 0 && dist < 170 && f.y > camY + 50 && caughtFish.any((p) => !p.s.boss)) {
+      f.windup = 0.65;
+      if (stats.cards.predatorTutorial && !predatorTutoSeen) {
+        predatorTutoSeen = true;
+        _showBanner('Prédateur ! Glisse sur le côté pour l\'esquiver : s\'il rate, il s\'en va !', 3.5, const Color(0xFFFFD166));
+      }
       Feel.light();
       return true;
     }
     return false;
   }
 
-  /// Un prédateur arrive à l'hameçon : il croque la dernière prise (sauf si la cage tient).
+  /// Un prédateur arrive à l'hameçon : il croque la dernière prise (sauf si la cage tient), puis s'en va.
   void _predatorBite(SwimmingFish f) {
-    f.charge = 0;
-    f.chargeCd = 7;
-    f.dir = -f.dir;
-    f.fleeTimer = 1.2;
+    f
+      ..angry = false
+      ..charge = 0
+      ..chargeCd = 7
+      ..dir = -f.dir
+      ..fleeTimer = 2.0;
     final prey = caughtFish.where((p) => !p.s.boss).lastOrNull;
     if (prey == null) return;
     if (rng.nextDouble() < stats.cageChance) {
-      _floaters.add(_Floater('La cage tient !', hookX, hookY - 30, const Color(0xFF80DEEA), big: true));
+      _spawnFloater('La cage tient !', hookX, hookY - 30, const Color(0xFF80DEEA), big: true);
       Feel.medium();
       return;
     }
@@ -1516,7 +1634,7 @@ class DiveGame extends FlameGame {
     _breakCombo();
     bumpFlash = 0.4;
     flash = max(flash, 0.2);
-    _floaters.add(_Floater('Croqué ! ${prey.s.name}', hookX, hookY - 30, const Color(0xFFFF5252), big: true));
+    _spawnFloater('Croqué ! ${prey.s.name}', hookX, hookY - 30, const Color(0xFFFF5252), big: true);
     Feel.heavy();
     Feel.play(Sfx.rebond);
   }
@@ -1660,16 +1778,21 @@ class DiveGame extends FlameGame {
 
   // --- Zones, boss et dangers ---
 
+  late final List<Species> _realmBosses = bossLadderOf(realm);
+  double _prevDepth = 0;
+
   void _updateZone() {
     final depth = hookY / ppm;
+    final prev = _prevDepth;
+    _prevDepth = depth;
     final z = Zone.at(depth, realm);
     if (z != zone) {
       zone = z;
       // Nom de la région : un fondu discret, à part des annonces.
       zoneFade = 0;
     }
-    // Chaque boss attend à sa profondeur, une fois par plongée.
-    final boss = bossLadderOf(realm).where((b) => !_bossSpawned.contains(b.id) && depth >= b.minDepth - 9 && depth < b.minDepth).firstOrNull;
+    // Chaque boss attend à sa profondeur, une fois par plongée (fenêtre vérifiée sur l'intervalle parcouru).
+    final boss = _realmBosses.where((b) => !_bossSpawned.contains(b.id) && prev < b.minDepth && depth >= b.minDepth - 9).firstOrNull;
     if (boss != null) {
       _bossSpawned.add(boss.id);
       // Un boss vaincu ne revient plus (jusqu'à la prochaine ascension).
@@ -1961,14 +2084,23 @@ class DiveGame extends FlameGame {
     }
   }
 
-  /// Halo du cocon, sous le poisson.
+  /// Halo du cocon, sous le poisson (dégradé radial sans flou GPU).
   void _drawCocoonGlow(Canvas canvas, SwimmingFish f) {
     final pulse = 0.5 + 0.5 * sin(clock * 4 + f.x);
-    canvas.drawOval(Rect.fromCenter(center: Offset(f.x, f.y), width: f.len * 1.25, height: f.h * 1.9 + 10),
-        Paint()
-          ..color = Color.fromRGBO(197, 225, 165, 0.25 + 0.2 * pulse)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10));
+    final r = max(f.len * 0.65, f.h);
+    final c = Offset(f.x, f.y);
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..shader = Gradient.radial(c, r, [
+          Color.fromRGBO(197, 225, 165, 0.32 + 0.18 * pulse),
+          const Color(0x00C5E1A5),
+        ]),
+    );
   }
+
+  final Map<int, TextPainter> _shellTp = {};
 
   /// Cocon, carapace et colère : les signes des mécaniques de la mer préhistorique.
   void _drawPrehistoricMarks(Canvas canvas, SwimmingFish f) {
@@ -2008,15 +2140,18 @@ class DiveGame extends FlameGame {
             ..color = const Color(0xFF6D4C41)
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.6);
-      final tp = TextPainter(
-          text: TextSpan(text: '${f.shell}', style: const TextStyle(color: Color(0xFF4E342E), fontSize: 11, fontWeight: FontWeight.w900)),
-          textDirection: TextDirection.ltr)
-        ..layout();
+      final tp = _shellTp.putIfAbsent(
+        f.shell,
+        () => TextPainter(
+            text: TextSpan(text: '${f.shell}', style: const TextStyle(color: Color(0xFF4E342E), fontSize: 11, fontWeight: FontWeight.w900)),
+            textDirection: TextDirection.ltr)
+          ..layout(),
+      );
       tp.paint(canvas, p - Offset(tp.width / 2, tp.height / 2));
     }
     if (f.crack > 0) {
       canvas.drawCircle(Offset(f.x, f.y), f.h * 0.6 + 6,
-          Paint()..color = Color.fromRGBO(255, 255, 255, f.crack * 1.2)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+          Paint()..color = Color.fromRGBO(255, 255, 255, f.crack * 0.85));
     }
     // Symbole de colère : quand le prédateur repère un hameçon chargé, se fâche ou fonce.
     final near = (Offset(f.x, f.y) - Offset(hookX, hookY)).distance < 260 && caughtFish.isNotEmpty;
@@ -2618,20 +2753,51 @@ class DiveGame extends FlameGame {
 
   static double _darknessAt(double depth) => (depth / 260).clamp(0.0, 0.93);
 
+  Picture? _cachedFrame;
+  bool _frameDirty = true;
+  double _frameAccum = 0;
+
+  @override
+  void onRemove() {
+    _cachedFrame?.dispose();
+    _cachedFrame = null;
+    for (final p in _tpCache.values) {
+      p.$1.dispose();
+      p.$2?.dispose();
+    }
+    _tpCache.clear();
+    for (final tp in _shellTp.values) {
+      tp.dispose();
+    }
+    _shellTp.clear();
+    super.onRemove();
+  }
+
   @override
   void render(Canvas canvas) {
     super.render(canvas);
-    if (!_ready) return;
-    // Grosse prise : léger zoom sur l'hameçon pendant le ralenti.
-    final z = _slowMo > 0 ? sin(pi * (1 - _slowMo / _slowMoLen)) : 0.0;
-    if (z <= 0) return _renderScene(canvas);
-    final c = Offset(hookX, (hookY - camY).clamp(0.0, size.y));
-    canvas.save();
-    canvas.translate(c.dx, c.dy);
-    canvas.scale(1 + 0.12 * z);
-    canvas.translate(-c.dx, -c.dy);
-    _renderScene(canvas);
-    canvas.restore();
+    if (!_ready || size.x == 0 || size.y == 0) return;
+    if (_cachedFrame == null || _frameDirty) {
+      _frameDirty = false;
+      final rec = PictureRecorder();
+      final c = Canvas(rec);
+      // Grosse prise : léger zoom sur l'hameçon pendant le ralenti.
+      final z = _slowMo > 0 ? sin(pi * (1 - _slowMo / _slowMoLen)) : 0.0;
+      if (z <= 0) {
+        _renderScene(c);
+      } else {
+        final center = Offset(hookX, (hookY - camY).clamp(0.0, size.y));
+        c.save();
+        c.translate(center.dx, center.dy);
+        c.scale(1 + 0.12 * z);
+        c.translate(-center.dx, -center.dy);
+        _renderScene(c);
+        c.restore();
+      }
+      _cachedFrame?.dispose();
+      _cachedFrame = rec.endRecording();
+    }
+    canvas.drawPicture(_cachedFrame!);
   }
 
   void _renderScene(Canvas canvas) {
@@ -2738,8 +2904,11 @@ class DiveGame extends FlameGame {
     for (final f in fishes) {
       if (caughtFish.contains(f)) continue;
       if (f.y < camY - 100 || f.y > camY + h + 100) continue;
-      // Pas de halo doré autour des boss : on les prenait pour des variantes.
-      if ((f.isAnnounced && !f.s.boss) || f.variant != Variant.normal) {
+      // Pas de halo doré autour des boss ; les variantes à sprite dessinent déjà leur halo dans _drawSprite.
+      if (f.isAnnounced && !f.s.boss && !(Sprites.fish[f.s.id] != null && f.variant != Variant.normal)) {
+        drawFishGlow(canvas, f.s, Offset(f.x, f.y),
+            length: f.len, dir: f.dir, color: f.sparkleColor, alpha: 0.55 + 0.3 * sin(clock * 3 + f.x));
+      } else if (f.variant != Variant.normal && Sprites.fish[f.s.id] == null) {
         drawFishGlow(canvas, f.s, Offset(f.x, f.y),
             length: f.len, dir: f.dir, color: f.sparkleColor, alpha: 0.55 + 0.3 * sin(clock * 3 + f.x));
       }
@@ -2802,15 +2971,13 @@ class DiveGame extends FlameGame {
         ..strokeWidth = 1.2,
     );
     if (_ghost) {
-      // Turbo : l'hameçon devient fantôme (traverse tout), avec une traînée bleutée.
+      // Turbo : l'hameçon devient fantôme (traverse tout), avec une traînée bleutée (sans saveLayer plein écran).
       final a = _powerOn('turbo') ? 1.0 : turboTail / turboTailTime;
       for (var k = 1; k <= 4; k++) {
         canvas.drawCircle(Offset(hookX, hookY - k * 16), 10 - k * 1.6,
             Paint()..color = const Color(0xFF80DEEA).withValues(alpha: 0.35 * a * (1 - k / 5)));
       }
-      canvas.saveLayer(null, Paint()..color = Color.fromRGBO(255, 255, 255, 1 - 0.5 * a));
-      _drawHook(canvas, Offset(hookX, hookY));
-      canvas.restore();
+      _drawHook(canvas, Offset(hookX, hookY), alpha: 1 - 0.5 * a);
     } else if (!_hookEaten) {
       _drawHook(canvas, Offset(hookX, hookY));
     }
@@ -2828,28 +2995,26 @@ class DiveGame extends FlameGame {
     }
     canvas.restore();
 
-    // Obscurité : un voile bleu nuit percé par la lumière chaude de l'hameçon. Une pénombre
-    // autour du halo laisse deviner la silhouette des poissons.
+    // Obscurité : dégradé radial direct percé autour de l'hameçon (sans saveLayer plein écran).
     final dark = _darknessAt(hookY / ppm) * (_powerOn('sonar_flash') ? 0.15 : 1);
     if (dark > 0.02) {
       final hookScreen = Offset(hookX, hookY - camY);
       final r = stats.lightRadius;
-      canvas.saveLayer(screen, Paint());
-      canvas.drawRect(screen, Paint()..color = Color.fromRGBO(2, 10, 30, dark));
-      // Grand cercle de lumière : bien clair jusqu'à mi-chemin, puis un bord doux.
-      canvas.drawCircle(
-        hookScreen,
-        r * 1.6,
+      canvas.drawRect(
+        screen,
         Paint()
-          ..blendMode = BlendMode.dstOut
           ..shader = Gradient.radial(
             hookScreen,
             r * 1.6,
-            [const Color(0xFFFFFFFF), const Color(0xFFFFFFFF), const Color(0x88FFFFFF), const Color(0x00FFFFFF)],
+            [
+              const Color(0x00020A1E),
+              const Color(0x00020A1E),
+              Color.fromRGBO(2, 10, 30, dark * 0.47),
+              Color.fromRGBO(2, 10, 30, dark),
+            ],
             [0, 0.5, 0.75, 1],
           ),
       );
-      canvas.restore();
       _drawLanternLight(canvas, hookScreen, r * 1.6, dark);
       // Plancton lumineux qui flotte dans le noir.
       final cell = 46.0;
@@ -3062,12 +3227,13 @@ class DiveGame extends FlameGame {
     }
   }
 
-  void _drawHook(Canvas canvas, Offset p) {
+  void _drawHook(Canvas canvas, Offset p, {double alpha = 1.0}) {
+    final a = alpha.clamp(0.0, 1.0);
     canvas.drawCircle(
       p,
       10,
       Paint()
-        ..color = const Color(0x66FFF3C4)
+        ..color = Color.fromRGBO(255, 243, 196, 0.4 * a)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
     );
     final hook = Path()
@@ -3077,7 +3243,7 @@ class DiveGame extends FlameGame {
     canvas.drawPath(
       hook,
       Paint()
-        ..color = const Color(0xFFE0E0E0)
+        ..color = Color.fromRGBO(224, 224, 224, a)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.2
         ..strokeCap = StrokeCap.round,
@@ -3517,6 +3683,9 @@ class DiveGame extends FlameGame {
     return x - x.floorToDouble();
   }
 
+  final Map<String, (TextPainter, TextPainter?)> _tpCache = {};
+  static const int _maxTpCache = 120;
+
   /// Texte du jeu. [outline] : contour épais sombre, façon jeu (lisible sur tous les fonds).
   void _text(Canvas canvas, String s, Offset at,
       {double size = 14,
@@ -3527,34 +3696,49 @@ class DiveGame extends FlameGame {
       double? maxWidth,
       bool outline = false,
       bool shadow = true}) {
-    TextPainter make(TextStyle st) => TextPainter(
-          textAlign: center ? TextAlign.center : TextAlign.left,
-          text: TextSpan(text: s, style: st),
-          textDirection: TextDirection.ltr,
-        )..layout(maxWidth: maxWidth ?? double.infinity);
-    final base = TextStyle(
-      fontSize: size,
-      fontWeight: bold || outline ? FontWeight.w900 : FontWeight.w400,
-      letterSpacing: outline ? 0.3 : null,
-    );
-    final tp = make(base.copyWith(
-      color: color,
-      shadows: shadow && !outline ? const [Shadow(color: Color(0x88000000), blurRadius: 4)] : null,
-    ));
+    final alpha = color.a;
+    final key = '$s|$size|${color.toARGB32()}|$bold|$center|$alignRight|$maxWidth|$outline|$shadow';
+    var pair = _tpCache[key];
+    if (pair == null) {
+      TextPainter make(TextStyle st) => TextPainter(
+            textAlign: center ? TextAlign.center : TextAlign.left,
+            text: TextSpan(text: s, style: st),
+            textDirection: TextDirection.ltr,
+          )..layout(maxWidth: maxWidth ?? double.infinity);
+      final base = TextStyle(
+        fontSize: size,
+        fontWeight: bold || outline ? FontWeight.w900 : FontWeight.w400,
+        letterSpacing: outline ? 0.3 : null,
+      );
+      final tp = make(base.copyWith(
+        color: color,
+        shadows: shadow && !outline ? const [Shadow(color: Color(0x88000000), blurRadius: 4)] : null,
+      ));
+      TextPainter? o;
+      if (outline) {
+        o = make(base.copyWith(
+          foreground: Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = max(3.0, size * 0.2)
+            ..strokeJoin = StrokeJoin.round
+            ..color = const Color(0xFF0B2B36).withValues(alpha: alpha),
+          shadows: [Shadow(color: const Color(0xFF000000).withValues(alpha: 0.35 * alpha), offset: const Offset(0, 2), blurRadius: 2)],
+        ));
+      }
+      pair = (tp, o);
+      if (_tpCache.length >= _maxTpCache) {
+        final oldest = _tpCache.keys.first;
+        final evicted = _tpCache.remove(oldest);
+        evicted?.$1.dispose();
+        evicted?.$2?.dispose();
+      }
+      _tpCache[key] = pair;
+    }
+    final (tp, o) = pair;
     var dx = at.dx;
     if (center) dx -= tp.width / 2;
     if (alignRight) dx -= tp.width;
-    if (outline) {
-      final o = make(base.copyWith(
-        foreground: Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = max(3.0, size * 0.2)
-          ..strokeJoin = StrokeJoin.round
-          ..color = const Color(0xFF0B2B36).withValues(alpha: color.a),
-        shadows: [Shadow(color: const Color(0xFF000000).withValues(alpha: 0.35 * color.a), offset: const Offset(0, 2), blurRadius: 2)],
-      ));
-      o.paint(canvas, Offset(dx, at.dy));
-    }
+    o?.paint(canvas, Offset(dx, at.dy));
     tp.paint(canvas, Offset(dx, at.dy));
   }
 
@@ -3630,12 +3814,20 @@ class HazardObj {
 /// Petit texte qui s'envole au-dessus de l'hameçon.
 class _Floater {
   _Floater(this.text, this.x, this.y, this.color, {this.big = false});
-  final String text;
-  final double x;
-  double y;
-  final Color color;
-  final bool big;
+  String text;
+  double x, y;
+  Color color;
+  bool big;
   double age = 0;
+
+  void reset(String text, double x, double y, Color color, {bool big = false}) {
+    this.text = text;
+    this.x = x;
+    this.y = y;
+    this.color = color;
+    this.big = big;
+    age = 0;
+  }
 }
 
 

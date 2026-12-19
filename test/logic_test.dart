@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:fishing_evolved/data/cards.dart';
 import 'package:fishing_evolved/data/daily.dart';
+import 'package:fishing_evolved/data/fleet.dart';
 import 'package:fishing_evolved/data/species.dart';
 import 'package:fishing_evolved/data/upgrades.dart';
 import 'package:fishing_evolved/data/variants.dart';
@@ -163,8 +164,13 @@ void main() {
     expect(p.copiesShown('lest'), (0, 3));
     expect(p.copiesToMax('lest'), 12);
     expect(p.pearls, 0);
+    void levelUp(Player p) {
+      final (cur, need) = p.levelProgress;
+      p.xp += need - cur;
+    }
+
     while (p.level < Player.ascensionLevel) {
-      p.debugLevelUp();
+      levelUp(p);
     }
     p.gold = 999;
     final gain = p.pearlsForAscension;
@@ -187,5 +193,108 @@ void main() {
     expect(fx.valueFor(speciesById('sardine')), closeTo(2 * 1.4, 1e-9));
     expect(fx.valueFor(speciesById('thon')), 1);
     expect(allCards.where((c) => !c.retired).length, greaterThanOrEqualTo(45));
+  });
+
+  test('ascension : remet à zéro les deux mondes et vide les cales sans créditer or/XP', () {
+    final p = Player();
+    while (p.level < Player.ascensionLevel) {
+      final (cur, need) = p.levelProgress;
+      p.xp += need - cur;
+    }
+    p.gold0 = 50000;
+    p.gold2 = 75000;
+    final boatType = BoatType.values.first;
+    final twoHoursAgo = DateTime.now().subtract(const Duration(hours: 2));
+    p.buyBoat(boatType, twoHoursAgo);
+    expect(p.fleet.containsKey(boatType), isTrue);
+
+    p.ascend();
+    expect(p.gold0, 0);
+    expect(p.gold2, 0);
+    expect(p.xp, 0);
+    expect(p.level, 1);
+    expect(p.fleet.containsKey(boatType), isTrue);
+    expect(p.boatHours(p.fleet[boatType]!), lessThan(0.05));
+  });
+
+  test('port monde 2 : achat bateau déduit gold2 et récoltes créditent gold2', () {
+    final p = Player();
+    while (p.level < 16) {
+      final (cur, need) = p.levelProgress;
+      p.xp += need - cur;
+    }
+    p.world = 1;
+    p.gold0 = 100;
+    p.gold2 = 500000;
+    p.registerCatch(Catch.roll(speciesById('sardine'), Random(1), 1));
+    p.gold0 = 100;
+    p.gold2 = 500000;
+    final boatType = BoatType.values.first;
+    final twoHoursAgo = DateTime.now().subtract(const Duration(hours: 2));
+
+    expect(p.canBuyBoat(boatType), isTrue);
+    p.buyBoat(boatType, twoHoursAgo);
+    expect(p.gold0, 100);
+    expect(p.gold2, 500000 - boatType.price);
+
+    final goldBefore = p.gold2;
+    final haul = p.collectBoat(p.fleet[boatType]!);
+    expect(haul.gold, greaterThan(0));
+    expect(p.gold0, 100);
+    expect(p.gold2, greaterThan(goldBefore));
+
+    // Récolte flotte en monde 2.
+    p.fleet[boatType]!.since = DateTime.now().subtract(const Duration(hours: 1)).millisecondsSinceEpoch;
+    final beforeFleet = p.gold2;
+    final fleetHaul = p.collectFleet();
+    expect(fleetHaul.gold, greaterThan(0));
+    expect(p.gold0, 100);
+    expect(p.gold2, greaterThan(beforeFleet));
+  });
+
+  test('buyCardPack met la garantie devant les tirages en attente et starter ne consomme pas packMins', () {
+    final p = Player();
+    while (p.level < 5) {
+      final (cur, need) = p.levelProgress;
+      p.xp += need - cur;
+    }
+    p.bonusCardPicks = 2;
+    p.scales = 10000;
+    expect(p.nextPickIsStarter, isTrue);
+
+    expect(p.buyCardPack(CardPack.epique), isTrue);
+    expect(p.packMins.first, CardRarity.epique.index);
+
+    // Le choix de départ ne doit pas consommer la garantie du paquet acheté.
+    final starter = allCards.firstWhere((c) => c.starter);
+    p.pickCard(starter, Random(1));
+    expect(p.packMins.first, CardRarity.epique.index);
+  });
+
+  test('canDrawMoreCards tient compte du monde actif', () {
+    final p = Player();
+    // Possède et maximise toutes les cartes disponibles dans le monde 0 (y compris les cartes communes aux mondes).
+    for (final c in allCards.where((c) => !c.retired && (c.world == null || c.world == 0))) {
+      p.cards.add(c.id);
+      p.cardLevels[c.id] = c.maxLevel;
+    }
+    p.world = 0;
+    expect(p.canDrawMoreCards, isFalse);
+    p.world = 1;
+    expect(p.canDrawMoreCards, isTrue);
+  });
+
+  test('sauvegarde et restauration conservent predTuto', () async {
+    final p = Player()
+      ..gold0 = 123
+      ..gold2 = 456
+      ..predatorTutoSeen = true;
+    final data = p.exportSave();
+
+    final restored = Player();
+    expect(await restored.importSave(data), isTrue);
+    expect(restored.gold0, 123);
+    expect(restored.gold2, 456);
+    expect(restored.predatorTutoSeen, isTrue);
   });
 }

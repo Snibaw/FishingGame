@@ -191,7 +191,7 @@ class DiveStats {
     c.variantLuck *= 1 + 0.06 * l(Upgrade.cuillere);
     // La mer préhistorique rapporte nettement plus (or et écailles).
     if (world == 1) {
-      c.sellMult *= 1.5;
+      c.sellMult *= 2.5;
       c.scaleMult *= 3;
       c.chestGoldMult *= 2;
     }

@@ -522,13 +522,13 @@ const List<Species> allSpecies = [
   ),
   Species(
     id: 'boss_mosasaure', name: 'Mosasaure', minDepth: 700, maxDepth: 700, world: 1,
-    rarity: Rarity.legendaire, value: 125000, xp: 6500, sizeCm: 1700, speed: 90,
+    rarity: Rarity.legendaire, value: 250000, xp: 6500, sizeCm: 1700, speed: 90,
     length: 280, bodyRatio: 0.2, boss: true,
     color: Color(0xFF2F4A72), belly: Color(0xFFD5DCE6),
   ),
   Species(
     id: 'boss_megalodon', name: 'Mégalodon', minDepth: 950, maxDepth: 950, world: 1,
-    rarity: Rarity.legendaire, value: 300000, xp: 10000, sizeCm: 1800, speed: 100,
+    rarity: Rarity.legendaire, value: 600000, xp: 10000, sizeCm: 1800, speed: 100,
     length: 300, bodyRatio: 0.3, boss: true,
     color: Color(0xFF51657F), belly: Color(0xFFEEF1F5),
   ),

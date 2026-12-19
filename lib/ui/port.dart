@@ -71,7 +71,7 @@ class _PortState extends State<_Port> {
                         final haul = p.collectFleet();
                         Feel.play(Sfx.pieces);
                         Feel.medium();
-                        if (!haul.isEmpty) _flyHaul(ctx, haul);
+                        if (!haul.isEmpty) _flyHaul(ctx, haul, p);
                       }
                     : null,
                 icon: const Icon(Icons.inventory_2_rounded, size: 18),
@@ -213,7 +213,7 @@ class _OwnedBoat extends StatelessWidget {
                         final haul = player.collectBoat(b, save: false);
                         player.startExcursion(b, e);
                         Navigator.of(ctx).pop();
-                        if (!haul.isEmpty) _flyHaul(context, haul);
+                        if (!haul.isEmpty) _flyHaul(context, haul, player);
                       },
                     ),
                 ]),
@@ -303,7 +303,7 @@ class _ZoneChips extends StatelessWidget {
                 : () {
                     Feel.play(Sfx.clic);
                     final haul = player.sendBoat(boat, z);
-                    if (haul != null && !haul.isEmpty) _flyHaul(context, haul);
+                    if (haul != null && !haul.isEmpty) _flyHaul(context, haul, player);
                   },
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -362,7 +362,7 @@ class _HoldBar extends StatelessWidget {
                   final haul = player.collectBoat(b);
                   Feel.play(Sfx.pieces);
                   Feel.medium();
-                  _flyHaul(context, haul);
+                  _flyHaul(context, haul, player);
                 },
           child: const Text('Récolter'),
         ),
@@ -786,12 +786,12 @@ class _Pill extends StatelessWidget {
 }
 
 /// Fait voler l'or, les écailles et l'XP de la pêche vers les compteurs.
-void _flyHaul(BuildContext context, IdleHaul haul) {
+void _flyHaul(BuildContext context, IdleHaul haul, Player player) {
   final box = context.findRenderObject() as RenderBox?;
   final from = box == null ? Offset.zero : box.localToGlobal(box.size.center(Offset.zero));
   final gains = {
     'coin': haul.gold.round(),
-    'scale': haul.scales.round(),
+    'scale': (haul.scales * player.ascensionScaleMult).round(),
   };
   Wallet.hold(gains);
   Wallet.fly(context, from, gains);
@@ -809,7 +809,7 @@ Future<void> showAwayRecap(BuildContext context, Player player) {
   final gains = {
     'coin': haul.gold.round(),
     'scale': (haul.scales * player.ascensionScaleMult).round(),
-    'xp': haul.xp.round(),
+    'xp': (haul.xp * player.ascensionGoldMult).round(),
     if (haul.pearls > 0) 'pearl': haul.pearls,
   };
   Wallet.hold(gains);

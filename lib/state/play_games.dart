@@ -151,13 +151,16 @@ class PlayGames extends ChangeNotifier {
     await _readSentCache();
     await _loadIdentity();
     final cloud = await _readCloud();
+    var skipUpload = false;
     if (cloud != null && cloud.totalGold > p.totalGoldEarned) {
       final take = await onConflict(cloud);
       if (take) {
         await p.importSave(cloud.raw);
+      } else {
+        skipUpload = true;
       }
     }
-    await uploadNow();
+    if (!skipUpload) await uploadNow();
     // Envoie seulement les records et succès que Google n'a pas encore.
     await submitScores();
     refreshBoards();

@@ -135,11 +135,54 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
   );
 }
 
-class _UpgradeTile extends StatelessWidget {
+class _UpgradeTile extends StatefulWidget {
   const _UpgradeTile({required this.player, required this.upgrade});
 
   final Player player;
   final Upgrade upgrade;
+
+  @override
+  State<_UpgradeTile> createState() => _UpgradeTileState();
+}
+
+class _UpgradeTileState extends State<_UpgradeTile> {
+  Timer? _delay;
+  Timer? _repeat;
+
+  Player get player => widget.player;
+  Upgrade get upgrade => widget.upgrade;
+
+  void _buyOnce() {
+    if (!player.canBuy(upgrade)) {
+      _stopRepeat();
+      return;
+    }
+    player.buy(upgrade);
+    Feel.select();
+    Feel.play(Sfx.clic, volume: 0.4);
+  }
+
+  void _startRepeat() {
+    _stopRepeat();
+    if (!player.canBuy(upgrade)) return;
+    _delay = Timer(const Duration(milliseconds: 350), () {
+      _buyOnce();
+      _repeat = Timer.periodic(const Duration(milliseconds: 90), (_) => _buyOnce());
+    });
+  }
+
+  void _stopRepeat() {
+    _delay?.cancel();
+    _delay = null;
+    _repeat?.cancel();
+    _repeat = null;
+  }
+
+  @override
+  void dispose() {
+    _stopRepeat();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -154,6 +197,7 @@ class _UpgradeTile extends StatelessWidget {
                 : null;
     final cost = player.upgradeCost(upgrade);
     final isNew = !player.seenUpgrades.contains(upgrade.name);
+    final canBuy = player.canBuy(upgrade);
     return Stack(clipBehavior: Clip.none, children: [
       Card(
       color: const Color(0xFFF0FBFB),
@@ -179,23 +223,28 @@ class _UpgradeTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            FilledButton(
-              onPressed: player.canBuy(upgrade) ? () => player.buy(upgrade) : null,
-              style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
-              child: maxed
-                  ? const Text('Max')
-                  : lock != null
-                      // Cadenas : ce qui manque pour l'acheter.
-                      ? Row(mainAxisSize: MainAxisSize.min, children: [
-                          const Icon(Icons.lock_rounded, size: 16),
-                          const SizedBox(width: 4),
-                          Text(lock),
-                        ])
-                  : Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text(_short(cost)),
-                      const SizedBox(width: 4),
-                      const GameIcon('coin', size: 18),
-                    ]),
+            Listener(
+              onPointerDown: canBuy ? (_) => _startRepeat() : null,
+              onPointerUp: (_) => _stopRepeat(),
+              onPointerCancel: (_) => _stopRepeat(),
+              child: FilledButton(
+                onPressed: canBuy ? _buyOnce : null,
+                style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
+                child: maxed
+                    ? const Text('Max')
+                    : lock != null
+                        // Cadenas : ce qui manque pour l'acheter.
+                        ? Row(mainAxisSize: MainAxisSize.min, children: [
+                            const Icon(Icons.lock_rounded, size: 16),
+                            const SizedBox(width: 4),
+                            Text(lock),
+                          ])
+                    : Row(mainAxisSize: MainAxisSize.min, children: [
+                        Text(_short(cost)),
+                        const SizedBox(width: 4),
+                        const GameIcon('coin', size: 18),
+                      ]),
+              ),
             ),
           ],
         ),
@@ -449,7 +498,7 @@ class _StreakTile extends StatelessWidget {
           const SizedBox(height: 2),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(r.big && r.pearls > 0 ? '$amount + ${(r.pearls * m).round()}' : amount,
+            child: Text(r.big && r.pearls > 0 ? '$amount + ${(r.pearls * ms).round()}' : amount,
                 style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: r.big ? 12 : 13)),
           ),
         ]),
@@ -637,7 +686,7 @@ Future<void> showSpeciesSheet(BuildContext context, Player player, Species s) {
       builder: (ctx, _) {
         final e = player.bestiary[s.id]!;
         final stars = masteryStars(e.count);
-        final zone = Zone.at(s.boss ? s.minDepth - 1 : s.minDepth);
+        final zone = Zone.at(s.boss ? s.minDepth - 1 : s.minDepth, s.world);
         final wanted = player.wanted == s.id;
         Widget row(String k, String v, [Color? c]) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),
@@ -995,7 +1044,8 @@ class CardTile extends StatelessWidget {
 
 /// Collection de cartes : une grille de cartes (possédées d'abord, puis par rareté), les autres en « ??? ».
 Future<void> showCardsSheet(BuildContext context, Player player) {
-  final sorted = [...allCards]..sort((a, b) {
+  final catalog = allCards.where((c) => !c.retired || player.cards.contains(c.id)).toList();
+  final sorted = [...catalog]..sort((a, b) {
       final oa = player.cards.contains(a.id) ? 0 : 1, ob = player.cards.contains(b.id) ? 0 : 1;
       return oa != ob ? oa - ob : b.rarity.index - a.rarity.index;
     });
@@ -1028,7 +1078,7 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
                     Text('${player.pearls}', style: const TextStyle(fontSize: 16, color: Sea.ink, fontWeight: FontWeight.w800)),
                     const SizedBox(width: 14),
                   ],
-                  Text('${player.cards.length}/${allCards.length}', style: const TextStyle(fontSize: 18, color: Sea.inkSoft)),
+                  Text('${player.cards.length}/${catalog.length}', style: const TextStyle(fontSize: 18, color: Sea.inkSoft)),
                 ]),
               ),
             ),
@@ -1057,11 +1107,11 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
             ),
             // Les pouvoirs (à équiper) d'abord, pour changer de pouvoir facilement, puis les cartes passives.
             for (final (title, list, total) in [
-              ('Pouvoirs', vis(sorted.where((c) => c.isPower).toList()), allCards.where((c) => c.isPower).length),
+              ('Pouvoirs', vis(sorted.where((c) => c.isPower).toList()), catalog.where((c) => c.isPower).length),
               ('Cartes passives', vis(sorted.where((c) => !c.isPower && !c.isSailor).toList()),
-                  allCards.where((c) => !c.isPower && !c.isSailor).length),
+                  catalog.where((c) => !c.isPower && !c.isSailor).length),
               if (player.sailorsUnlocked)
-                ('Marins', vis(sorted.where((c) => c.isSailor).toList()), allCards.where((c) => c.isSailor).length),
+                ('Marins', vis(sorted.where((c) => c.isSailor).toList()), catalog.where((c) => c.isSailor).length),
             ]) ...[
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
@@ -1399,7 +1449,8 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
                 const Text('À gauche, ce que tu as. À droite, ce que tu aurais au prochain palier.',
                     textAlign: TextAlign.center, style: TextStyle(color: Sea.inkSoft, fontSize: 13)),
               title('Tu gagnes', const Color(0xFF8E5BB5)),
-              cmp('pearl', '+$gain perles', nextTier == null ? null : '+${player.pearlsAt(nextTier)} perles'),
+              cmp('pearl', '+$gain perles',
+                  nextTier == null ? null : '+${(player.pearlsAt(nextTier) * player.pearlGainMult).round()} perles'),
               cmp('card', Player.ascensionTierNames[max(0, tier)],
                   nextTier == null ? null : Player.ascensionTierNames[Player.ascensionTierAt(nextTier)]),
               line('card', 'Une carte améliorée, au choix parmi 3'),
@@ -1899,7 +1950,7 @@ Future<void> showShopSheet(BuildContext context, Player player) {
                   onBuy: () {
                     Feel.play(Sfx.coffre);
                     // Le tirage s'ouvre par-dessus l'échoppe, qui reste ouverte ensuite.
-                    if (player.buyCardPack(p)) drawPendingCards(ctx, player, Random());
+                    if (player.buyCardPack(p)) drawPendingCards(ctx, player, Random(), one: true);
                   },
                 ),
             // Appâts en bas : les cartes passent en premier (Romain).
@@ -2539,6 +2590,13 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
                 onChanged: (v) => setSheet(() => Feel.setHaptics(v)),
               ),
               SwitchListTile(
+                title: const Text('Mode 60 FPS', style: TextStyle(color: Sea.ink)),
+                subtitle: const Text('Plus fluide, consomme plus de batterie (30 FPS par défaut)',
+                    style: TextStyle(color: Sea.inkSoft)),
+                value: Feel.targetFps >= 60,
+                onChanged: (v) => setSheet(() => Feel.setTargetFps(v ? 60 : 30)),
+              ),
+              SwitchListTile(
                 title: const Text('Notification de la flotte', style: TextStyle(color: Sea.ink)),
                 subtitle: const Text('Quand une cale est pleine', style: TextStyle(color: Sea.inkSoft)),
                 value: Notifier.fleetOn,
@@ -2568,6 +2626,12 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
               ),
               if (!inDive && PlayGames.instance.available) const _PlayGamesBox(),
               if (!inDive && Updates.enabled) const _UpdateBox(),
+              if (!inDive)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text('Version : build $buildNumber',
+                      style: const TextStyle(color: Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w700)),
+                ),
               if (inDive) ...[
                 const SizedBox(height: 10),
                 RopeButton(

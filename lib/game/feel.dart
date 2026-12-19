@@ -33,6 +33,7 @@ enum Ambience { surface, fond }
 class Feel {
   static bool soundOn = true;
   static bool hapticsOn = true;
+  static int targetFps = 30;
 
   static final Map<Sfx, AudioPool> _pools = {};
   static AudioPlayer? _ambient;
@@ -65,6 +66,8 @@ class Feel {
     final prefs = await SharedPreferences.getInstance();
     soundOn = prefs.getBool('reglage_son') ?? true;
     hapticsOn = prefs.getBool('reglage_vibration') ?? true;
+    final fps = prefs.getInt('reglage_fps') ?? 30;
+    targetFps = fps >= 60 ? 60 : 30;
     final ann = prefs.getStringList('reglage_annonces');
     if (ann != null) announces = ann.toSet();
     try {
@@ -113,6 +116,11 @@ class Feel {
   static void setHaptics(bool on) {
     hapticsOn = on;
     SharedPreferences.getInstance().then((p) => p.setBool('reglage_vibration', on));
+  }
+
+  static void setTargetFps(int fps) {
+    targetFps = fps >= 60 ? 60 : 30;
+    SharedPreferences.getInstance().then((p) => p.setInt('reglage_fps', targetFps));
   }
 
   static void _refreshAmbient() {

@@ -25,8 +25,6 @@ import 'seagull.dart';
 import 'sheets.dart';
 import 'theme.dart';
 
-const String buildNumber = String.fromEnvironment('BUILD', defaultValue: 'dev');
-
 /// La surface : le bateau, l'or, le niveau, et le bouton pour plonger.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.player});
@@ -57,7 +55,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     // Nouvelle version sur GitHub ? On propose, le joueur choisit.
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpdate());
     // Retour dans l'appli : cadeau du jour et pêche de la flotte, si on est bien sur l'accueil.
-    _life = AppLifecycleListener(onPause: () => Notifier.scheduleFleet(player), onResume: () {
+    _life = AppLifecycleListener(
+        onPause: () {
+          player.flushSave();
+          Notifier.scheduleFleet(player);
+        },
+        onResume: () {
       // Retour dans l'appli : on regarde à nouveau s'il y a une nouvelle version.
       Updates.start();
       _checkUpdate();
@@ -150,25 +153,34 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     super.dispose();
   }
 
+  bool _diving = false;
+
   Future<void> _dive() async {
+    if (_diving) return;
+    _diving = true;
     Feel.ambience(Ambience.fond);
     final diveStats = _diveStats();
     Updates.diving = true;
-    final outcome = await Navigator.of(context).push<DiveOutcome>(
-      PageRouteBuilder(
-        pageBuilder: (_, _, _) => DiveScreen(
-          stats: diveStats,
-          intro: _SeaPainter.ambientAt(_clock.elapsedMilliseconds / 1000 * 2 * pi / 6, MediaQuery.sizeOf(context), world: player.world),
-          tutorial: player.dives < 2,
-          reelTutorial: player.bestiary.isEmpty,
+    DiveOutcome? outcome;
+    try {
+      outcome = await Navigator.of(context).push<DiveOutcome>(
+        PageRouteBuilder(
+          pageBuilder: (_, _, _) => DiveScreen(
+            stats: diveStats,
+            intro: _SeaPainter.ambientAt(_clock.elapsedMilliseconds / 1000 * 2 * pi / 6, MediaQuery.sizeOf(context), world: player.world),
+            tutorial: player.dives < 2,
+            reelTutorial: player.bestiary.isEmpty,
+          ),
+          // Même ciel, même bateau au même endroit : on passe à la plongée sans changement de plan.
+          transitionDuration: const Duration(milliseconds: 250),
+          transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
         ),
-        // Même ciel, même bateau au même endroit : on passe à la plongée sans changement de plan.
-        transitionDuration: const Duration(milliseconds: 250),
-        transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
-      ),
-    );
-    // De retour à la surface : la nouvelle version qui attendait peut s'afficher.
-    Updates.diving = false;
+      );
+    } finally {
+      _diving = false;
+      // De retour à la surface : la nouvelle version qui attendait peut s'afficher.
+      Updates.diving = false;
+    }
     final waiting = _updateWaiting;
     if (waiting != null) Future.delayed(const Duration(milliseconds: 1500), () => _showUpdate(waiting));
     Feel.ambience(Ambience.surface);
@@ -189,6 +201,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (outcome.harpoonTaught) player.harpoonTutoSeen = true;
     if (outcome.brakeTaught) player.brakeTutoSeen = true;
     if (outcome.starTaught) player.starTutoSeen = true;
+    if (outcome.predatorTaught) player.predatorTutoSeen = true;
     if (outcome.sharkAte) {
       player.hullHintSeen = true;
       player.save();
@@ -266,7 +279,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   DiveStats _diveStats() {
     final st = player.stats;
     final fx = st.cards;
-    fx.variantLuck *= player.debugLuck;
+    fx.predatorTutorial = player.world == 1 && !player.predatorTutoSeen;
     fx.leviathan = player.leviathanAvailable;
     // Chaque boss attend à sa profondeur, dès qu'on l'atteint.
     fx.bosses = true;
@@ -392,12 +405,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   child: AnimatedBuilder(
                   animation: _waves,
                   // Horloge continue : avec la valeur de l'animation (qui reboucle), les poissons sautaient.
-                  builder: (_, _) => CustomPaint(
-                      painter: _SeaPainter(_clock.elapsedMilliseconds / 1000 * 2 * pi / 6,
-                          hour: DateTime.now().hour + DateTime.now().minute / 60,
-                          fleet: player.fleet.length,
-                          record: player.worldBest,
-                          world: player.world)),
+                  builder: (_, _) {
+                    final step = 1000 / Feel.targetFps;
+                    final ms = (_clock.elapsedMilliseconds ~/ step) * step;
+                    return CustomPaint(
+                        painter: _SeaPainter(ms / 1000 * 2 * pi / 6,
+                            hour: DateTime.now().hour + DateTime.now().minute / 60,
+                            fleet: player.fleet.length,
+                            record: player.worldBest,
+                            world: player.world));
+                  },
                 ),
                 ),
               ),
@@ -651,16 +668,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         ],
                       ),
                       ),
-                      const SizedBox(height: 8),
-                      GestureDetector(
-                        onTap: _debugMenu,
-                        onLongPress: _confirmReset,
-                        child: Padding(
-                          padding: const EdgeInsets.all(6),
-                          child: Text('build $buildNumber, ${player.dives} plongées, outils de test',
-                              style: const TextStyle(color: Colors.white38, fontSize: 11)),
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -765,83 +772,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   Future<void> _settings() => showSettingsSheet(context, player: player);
-
-  /// Menu de test (touche le numéro de build en bas de l'écran).
-  Future<void> _debugMenu() async {
-    await showWoodSheet(
-      context: context,
-      wallet: false,
-      backgroundColor: Sea.cream,
-      builder: (ctx) => ListenableBuilder(
-        listenable: player,
-        builder: (ctx, _) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                Text('Outils de test · niveau ${player.level}',
-                    style: const TextStyle(color: Sea.ink, fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(width: double.infinity),
-                FilledButton(onPressed: player.debugLevelUp, child: const Text('+1 niveau')),
-                FilledButton(
-                  onPressed: () {
-                    for (var i = 0; i < 5; i++) {
-                      player.debugLevelUp();
-                    }
-                  },
-                  child: const Text('+5 niveaux'),
-                ),
-                FilledButton(onPressed: () => player.debugAdd(gold: 1000), child: const Text('+1000 or')),
-                FilledButton(onPressed: () => player.debugAdd(scales: 100), child: const Text('+100 écailles')),
-                FilledButton(onPressed: () => player.debugAdd(pearls: 300), child: const Text('+300 perles')),
-                FilledButton(onPressed: player.debugResetBosses, child: const Text('Faire revenir les boss')),
-                FilledButton(
-                  onPressed: () => setState(() => player.debugLuck = player.debugLuck > 1 ? 1 : 50),
-                  child: Text(player.debugLuck > 1 ? 'Raretés ×50 : ON' : 'Raretés ×50 : OFF'),
-                ),
-                FilledButton(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    drawPendingCards(context, player, _rng);
-                  },
-                  child: const Text('Tirer les cartes en attente'),
-                ),
-                OutlinedButton(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    _confirmReset();
-                  },
-                  child: const Text('Effacer la sauvegarde'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    setState(() {});
-  }
-
-  /// Appui long sur le numéro de build : remise à zéro de la sauvegarde (pratique pour tester).
-  Future<void> _confirmReset() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Effacer la sauvegarde ?'),
-        content: const Text('Or, écailles, niveau, améliorations, cartes et bestiaire repartent de zéro.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Effacer')),
-        ],
-      ),
-    );
-    if (ok == true) {
-      await player.reset();
-      setState(() {});
-    }
-  }
 }
 
 /// Le poisson du jour : valeur ×3 et écailles ×2 s'il est pêché avant minuit.

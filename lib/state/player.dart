@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -244,6 +245,9 @@ class Player extends ChangeNotifier {
   /// L'étoile des variantes nouvelles a déjà été expliquée.
   bool starTutoSeen = false;
 
+  /// Le tutoriel d'esquive des prédateurs (monde 2) a déjà été montré.
+  bool predatorTutoSeen = false;
+
   /// Doublons et perles pour passer du niveau N au niveau N+1 (index N-1).
   /// Doublons à dépenser pour monter d'un niveau (règle de Romain). Au niveau 1, la carte elle-même
   /// compte : l'écran montre 1/2 et un seul doublon suffit. Ensuite 0/3, 0/4, 0/5.
@@ -342,8 +346,12 @@ class Player extends ChangeNotifier {
     world = 0;
     // Les boss reviennent à chaque ascension.
     bossesBeaten.clear();
-    // Les bateaux et leurs améliorations restent (Romain : sinon les perles partent dans le vide).
-    collectFleet();
+    // Les bateaux et leurs améliorations restent (Romain : sinon les perles partent dans le vide),
+    // mais on vide leurs cales non récoltées sans créditer l'or ni l'XP au nouveau cycle.
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    for (final b in fleet.values) {
+      if (b.excursion == null) b.since = nowMs;
+    }
     _leviathanDay = '';
     cardPicksDone = 0;
     bonusCardPicks = leftover;
@@ -400,7 +408,8 @@ class Player extends ChangeNotifier {
           (equippedPower2!, cardLevel(equippedPower2!)),
       ];
 
-  DiveStats get stats =>
+  DiveStats? _cachedStats;
+  DiveStats get stats => _cachedStats ??=
       DiveStats.fromLevels(canne, activeCards, cardLevels, crewOnBoard, {for (final u in BoatUpgrade.values) u: fleetLevel(u)}, world);
 
   // --- Emplacements de cartes ---
@@ -509,40 +518,12 @@ class Player extends ChangeNotifier {
     return gold;
   }
 
-  // --- Outils de test ---
-
-  /// Passe directement au niveau suivant.
-  void debugLevelUp() {
-    final (cur, need) = levelProgress;
-    xp += need - cur;
-    _changed();
-  }
-
-  /// Outils de test : les boss vaincus reviennent, et leurs tutos se remontrent.
-  void debugResetBosses() {
-    bossesBeaten.clear();
-    bossTutoSeen = false;
-    harpoonTutoSeen = false;
-    _leviathanDay = '';
-    _changed();
-  }
-
   /// Perles trouvées dans les poissons (carte Perlier).
   void addPearls(int n) {
     if (n <= 0) return;
     pearls += _boostPearls(n);
     _changed();
   }
-
-  void debugAdd({int gold = 0, int scales = 0, int pearls = 0}) {
-    this.gold += gold;
-    this.scales += scales;
-    this.pearls += pearls;
-    _changed();
-  }
-
-  /// Chance de variante multipliée pour la prochaine plongée (test des raretés).
-  double debugLuck = 1;
 
   bool unlocked(Feature f) => level >= f.level || (ascensions > 0 && f != Feature.ascension);
 
@@ -607,6 +588,7 @@ class Player extends ChangeNotifier {
   bool lastPickBonusCopy = false;
 
   void pickCard(CardDef? card, [Random? rng]) {
+    final wasStarter = nextPickIsStarter;
     lastPickBonusCopy = false;
     if (card != null) {
       if (!cards.add(card.id)) {
@@ -631,7 +613,7 @@ class Player extends ChangeNotifier {
       scales += 50; // Plus aucune carte à gagner.
     }
     cardPicksDone++;
-    if (packMins.isNotEmpty) packMins.removeAt(0);
+    if (!wasStarter && packMins.isNotEmpty) packMins.removeAt(0);
     // Une légendaire (ou mieux) remet le compteur de pity à zéro.
     if (card != null && card.rarity.index >= CardRarity.legendaire.index) packPity = 0;
     _changed();
@@ -1009,7 +991,7 @@ class Player extends ChangeNotifier {
   }
 
   /// Reste-t-il des cartes (ou des niveaux de cartes) à gagner ?
-  bool get canDrawMoreCards => drawCards(Random(0), cards, 1, levels: cardLevels, sailors: sailorsUnlocked, full: fullCards).isNotEmpty;
+  bool get canDrawMoreCards => drawCards(Random(0), cards, 1, levels: cardLevels, sailors: sailorsUnlocked, world: world, full: fullCards).isNotEmpty;
 
   /// Les marins sortent dans les tirages à partir du niveau 15 (le port).
   bool get sailorsUnlocked => unlocked(Feature.port);
@@ -1032,10 +1014,6 @@ class Player extends ChangeNotifier {
     packsBought[p] = (packsBought[p] ?? 0) + 1;
     cardPacksBought++;
     bonusCardPicks++;
-    // Les tirages en attente passent avant : la garantie va au tirage de ce paquet.
-    while (packMins.length < pendingCardPicks - 1) {
-      packMins.add(0);
-    }
     var min = p == CardPack.marins ? -1 : (p.atLeast?.index ?? 0);
     // Pity : après [pityPacks] paquets sans légendaire, le suivant en garantit une.
     if (p != CardPack.marins) {
@@ -1045,7 +1023,8 @@ class Player extends ChangeNotifier {
         packPity = 0;
       }
     }
-    packMins.add(min);
+    // Ce paquet s'ouvre tout de suite : sa garantie passe devant les tirages en attente.
+    packMins.insert(0, min);
     _changed();
     return true;
   }
@@ -1202,11 +1181,11 @@ class Player extends ChangeNotifier {
   List<Zone> boatZones(BoatType b) =>
       Zone.of(0).where((z) => z.index <= b.maxZone.index && (z.top <= bestDepth || z == Zone.lagon)).toList();
 
-  bool canBuyBoat(BoatType b) => boatUnlocked(b) && !fleet.containsKey(b) && gold0 >= b.price;
+  bool canBuyBoat(BoatType b) => boatUnlocked(b) && !fleet.containsKey(b) && gold >= b.price;
 
   void buyBoat(BoatType b, [DateTime? now]) {
     if (!canBuyBoat(b)) return;
-    gold0 -= b.price;
+    gold -= b.price;
     fleet[b] = Boat(b, boatZones(b).last, (now ?? DateTime.now()).millisecondsSinceEpoch);
     _changed();
   }
@@ -1380,7 +1359,7 @@ class Player extends ChangeNotifier {
       haul.scales *= 2;
       haul.pearls *= 2;
     }
-    gold0 += haul.gold.round();
+    gold += haul.gold.round();
     scales += (haul.scales * ascensionScaleMult).round();
     xp += (haul.xp * ascensionGoldMult).round();
     pearls += haul.pearls;
@@ -1398,7 +1377,7 @@ class Player extends ChangeNotifier {
     final chef = _fleetV('marin_chef_quai') / 100;
     if (chef > 0 && !all.isEmpty) {
       final g = all.gold * chef, sc = all.scales * chef, x = all.xp * chef;
-      gold0 += g.round();
+      gold += g.round();
       scales += (sc * ascensionScaleMult).round();
       xp += (x * ascensionGoldMult).round();
       all.gold += g;
@@ -1462,11 +1441,11 @@ class Player extends ChangeNotifier {
     return ExcursionLoot(
       gold: (b.type.price * 0.02 * e.hours * ascensionGoldMult * (1 + _crewV(b, 'marin_epaves') / 100) * (1 + 0.25 * b.level(BoatUpgrade.treuil)) * cap)
           .round(),
-      scales: ((30 + 10 * tier) * e.hours * ascensionGoldMult * (1 + 0.08 * b.level(BoatUpgrade.filet)) * (1 + 0.25 * b.level(BoatUpgrade.vivier)) * cap)
+      scales: ((30 + 10 * tier) * e.hours * ascensionScaleMult * (1 + 0.08 * b.level(BoatUpgrade.filet)) * (1 + 0.25 * b.level(BoatUpgrade.vivier)) * cap)
           .round(),
       pearls: ((e == Excursion.courte ? 3 : (e == Excursion.longue ? 12 : 30)) *
               tier *
-              ascensionGoldMult *
+              ascensionScaleMult *
               (1 + _crewV(b, 'marin_perliere') / 100) *
               (1 + 0.08 * b.level(BoatUpgrade.cale)) *
               cap)
@@ -1507,7 +1486,7 @@ class Player extends ChangeNotifier {
     }
     final k = _nacreRoll(b, rng) ? 2 : 1;
     final loot = ExcursionLoot(gold: p.gold * k, scales: p.scales * k, pearls: _boostPearls(p.pearls, rng) * k, card: card, doubled: k == 2);
-    gold0 += loot.gold;
+    gold += loot.gold;
     scales += loot.scales;
     pearls += loot.pearls;
     if (card != null) {
@@ -1527,14 +1506,36 @@ class Player extends ChangeNotifier {
 
   // --- Sauvegarde ---
 
+  Timer? _saveTimer;
+  Future<void> _saveQueue = Future.value();
+
   void _changed() {
+    _cachedStats = null;
     notifyListeners();
-    save();
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 150), () {
+      _saveTimer = null;
+      save();
+    });
   }
 
-  Future<void> save() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_key, jsonEncode(_toJson()));
+  /// Écrit tout de suite si une sauvegarde était en attente (ex. passage en arrière-plan).
+  Future<void> flushSave() {
+    if (_saveTimer != null) {
+      _saveTimer!.cancel();
+      _saveTimer = null;
+      return save();
+    }
+    return _saveQueue;
+  }
+
+  Future<void> save() {
+    final payload = jsonEncode(_toJson());
+    _saveQueue = _saveQueue.then((_) async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_key, payload);
+    }).catchError((_) {});
+    return _saveQueue;
   }
 
   /// La partie entière, pour la sauvegarde Google.
@@ -1542,14 +1543,18 @@ class Player extends ChangeNotifier {
 
   /// Remplace la partie par une sauvegarde Google. L'ancienne reste en copie de secours.
   Future<bool> importSave(String raw) async {
+    _saveTimer?.cancel();
+    _saveTimer = null;
     final prefs = await SharedPreferences.getInstance();
     final before = prefs.getString(_key);
     try {
       _fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      _cachedStats = null;
     } catch (_) {
       if (before != null) {
         try {
           _fromJson(jsonDecode(before) as Map<String, dynamic>);
+          _cachedStats = null;
         } catch (_) {}
       }
       return false;
@@ -1575,62 +1580,8 @@ class Player extends ChangeNotifier {
         if (backup != null) _fromJson(jsonDecode(backup) as Map<String, dynamic>);
       } catch (_) {}
     }
+    _cachedStats = null;
     notifyListeners();
-  }
-
-  Future<void> reset() async {
-    gold0 = 0;
-    gold2 = 0;
-    xp = 0;
-    dives = 0;
-    scales = 0;
-    upgrades.clear();
-    upgrades2.clear();
-    world = 0;
-    bestiary.clear();
-    cards.clear();
-    cardPicksDone = 0;
-    seenFeatures.clear();
-    seenUpgrades.clear();
-    bestDepth = 0;
-    bestDepth2 = 0;
-    wanted = null;
-    totalGoldEarned = 0;
-    bestDiveGold = 0;
-    bestCombo = 0;
-    biggestFishCm = 0;
-    biggestFishId = null;
-    bait = null;
-    cardPacksBought = 0;
-    packsBought.clear();
-    packMins.clear();
-    packPity = 0;
-    ascensionBossBonus = 0;
-    bonusCardPicks = 0;
-    bossesBeaten.clear();
-    cardLevels.clear();
-    equippedPower = null;
-    equippedPower2 = null;
-    equippedCards.clear();
-    disabledCards.clear();
-    cardCopies.clear();
-    pearls = 0;
-    ascensions = 0;
-    ascensionPickPending = false;
-    _leviathanDay = '';
-    _challengeDay = '';
-    totalCatches = 0;
-    totalChests = 0;
-    bossWins = 0;
-    achClaimed.clear();
-    carnetStep = 0;
-    history.clear();
-    goalSeen = '';
-    zoneCollections.clear();
-    fleet.clear();
-    streakDay = 0;
-    _streakLast = '';
-    _changed();
   }
 
   Map<String, dynamic> _toJson() => {
@@ -1678,6 +1629,7 @@ class Player extends ChangeNotifier {
         'brakeTuto': brakeTutoSeen,
         'hullHint': hullHintSeen,
         'starTuto': starTutoSeen,
+        'predTuto': predatorTutoSeen,
         'leviathan': _leviathanDay,
         'fleet': {for (final b in fleet.values) b.type.name: b.toJson()},
         'hist': [for (final h in history) h.toJson()],
@@ -1783,6 +1735,7 @@ class Player extends ChangeNotifier {
     brakeTutoSeen = j['brakeTuto'] as bool? ?? false;
     hullHintSeen = j['hullHint'] as bool? ?? false;
     starTutoSeen = j['starTuto'] as bool? ?? false;
+    predatorTutoSeen = j['predTuto'] as bool? ?? false;
     // « Hameçon total » est devenu un pouvoir : ceux qui l'avaient reçoivent « Gros hameçon ».
     if (cards.remove('hamecon_total')) {
       cards.add('gros_hamecon');

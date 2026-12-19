@@ -22,6 +22,8 @@ class UpdateCheck {
   bool get upToDate => version == null && error == null;
 }
 
+const String buildNumber = String.fromEnvironment('BUILD', defaultValue: 'dev');
+
 /// Vérifie s'il existe une version plus récente que celle installée.
 /// Seulement pour l'APK des Releases : la version Play Store se met à jour toute seule.
 class Updates {

@@ -552,6 +552,12 @@ class CardEffects {
       Zone.crepuscule: 1 + pct('veilleur_crepuscule'),
       Zone.abysses: 1 + pct('seigneur_abysses'),
       Zone.fosse: 1 + pct('maitre_fosse'),
+      Zone.primitives: 1 + pct('roi_lagon'),
+      Zone.lysDeMer: 1 + pct('gardien_recif'),
+      Zone.cuirassee: 1 + pct('grand_large'),
+      Zone.reptiles: 1 + pct('veilleur_crepuscule'),
+      Zone.cimetiere: 1 + pct('seigneur_abysses'),
+      Zone.primordiale: 1 + pct('maitre_fosse'),
     };
     void fam(String card, List<String> ids) {
       if (!has(card)) return;
@@ -684,4 +690,7 @@ class CardEffects {
 
   /// Expliquer l'étoile des variantes pas encore attrapées.
   bool starTutorial = false;
+
+  /// Expliquer comment esquiver les prédateurs en colère du monde 2.
+  bool predatorTutorial = false;
 }
