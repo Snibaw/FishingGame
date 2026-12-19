@@ -628,16 +628,23 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
   }
 
   // Étapes : les trois cartes sont distribuées face visible, puis s'écartent tout de suite en grand carrousel.
-  int get _fanEnd => 450 + 140 * choices.length;
+  // Beaucoup de cartes (doublon au choix) : seules les 7 premières sont distribuées une à une.
+  int get _fanEnd => 450 + 140 * min(choices.length, _fanMax);
+  static const _fanMax = 7;
   double get _ms => _deal.value * _deal.duration!.inMilliseconds;
-  double _riseT(int i) => ((_ms - i * 140) / 480).clamp(0.0, 1.0);
+  double _riseT(int i) => ((_ms - min(i, _fanMax - 1) * 140) / 480).clamp(0.0, 1.0);
+
+  /// Angle d'une carte sur le carrousel. Au-delà de 12 cartes, l'écart reste fixe et on ne dessine
+  /// que les voisines de la carte de face (sinon 60 cartes animées font tomber l'image à 2 par seconde).
+  double _angle(int k) => _rel(k) * max(2 * pi / max(1, choices.length), 0.5);
+  bool _shown(int k) => choices.length <= 12 || _rel(k).abs() <= 3.5;
   double _flipT(int i) => 1.0;
   double get _spreadT => Curves.easeInOutCubic.transform(((_ms - _fanEnd) / 550).clamp(0.0, 1.0));
   bool get _ready => _deal.value >= 1;
 
   final Set<int> _buzzed = {};
   void _haptics() {
-    for (var i = 0; i < choices.length; i++) {
+    for (var i = 0; i < min(choices.length, _fanMax); i++) {
       if (_riseT(i) > 0.6 && _buzzed.add(i)) {
         final r = choices[i].rarity;
         r.index >= CardRarity.legendaire.index ? Feel.heavy() : Feel.select();
@@ -708,7 +715,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
     final size = MediaQuery.of(context).size;
     final n = choices.length;
     final bigW = min(320.0, size.width * 0.74);
-    final smallW = min(150.0, (size.width - 40) / max(1, n) * 0.95);
+    final smallW = min(150.0, (size.width - 40) / max(1, min(n, _fanMax)) * 0.95);
     return Material(
       color: const Color(0xEE03111F),
       child: AnimatedBuilder(
@@ -718,7 +725,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
           final glow = front != null && _ready && (front.rarity.index >= CardRarity.epique.index || front.rarity == CardRarity.depart);
           final center = Offset(size.width / 2, size.height * 0.5);
           // Ordre d'affichage : les cartes de derrière d'abord.
-          final order = [for (var k = 0; k < n; k++) k]..sort((a, b) => cos(_rel(b) * 2 * pi / n).compareTo(cos(_rel(a) * 2 * pi / n)) * -1);
+          final order = [for (var k = 0; k < n; k++) if (_shown(k)) k]..sort((a, b) => cos(_angle(b)).compareTo(cos(_angle(a))) * -1);
           WidgetsBinding.instance.addPostFrameCallback((_) => _settle());
           return Stack(
             children: [
@@ -730,7 +737,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
                         rays: 20, center: const Alignment(0, 0)),
                   ),
                 ),
-              for (var i = 0; i < n; i++)
+              for (var i = 0; i < min(n, _fanMax); i++)
                 if (choices[i].rarity.index >= CardRarity.legendaire.index)
                   Positioned.fill(
                     child: CustomPaint(
@@ -840,15 +847,17 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
   Widget _card(int k, Offset center, double smallW, double bigW, Size screen) {
     final n = choices.length;
     final c = choices[k];
-    final mid = (n - 1) / 2;
+    final fanN = min(n, _fanMax);
+    final mid = (fanN - 1) / 2;
+    final fk = min(k, fanN - 1).toDouble();
 
     // Position dans l'éventail : un peu inclinées, en arc, qui montent du bas.
     final rise = Curves.easeOutBack.transform(_riseT(k));
-    final fanAngle = (k - mid) * 0.2;
-    final fanPos = center + Offset((k - mid) * smallW * 0.62, (k - mid).abs() * 14 + (1 - rise) * screen.height * 0.8);
+    final fanAngle = (fk - mid) * 0.2;
+    final fanPos = center + Offset((fk - mid) * smallW * 0.62, (fk - mid).abs() * 14 + (1 - rise) * screen.height * 0.8);
 
     // Position sur le carrousel (un cercle invisible devant nous).
-    final a = _rel(k) * 2 * pi / n;
+    final a = _angle(k);
     final z = (cos(a) + 1) / 2; // 1 devant, 0 derrière.
     final carPos = center + Offset(sin(a) * screen.width * 0.42, -20 * z);
     final carScale = 0.55 + 0.45 * z;

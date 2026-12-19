@@ -14,11 +14,13 @@ class _WeakPoint {
 }
 
 /// Rond numéroté de la rafale : à toucher dans l'ordre (1, 2, 3…) avant qu'il ne disparaisse.
+/// Les ronds apparaissent dans le désordre ([born]) : le 1 peut arriver après le 3.
+/// [life] : moment où il disparaît (depuis le début de la rafale).
 class _Numbered {
-  _Numbered(this.u, this.v, this.n, this.life);
+  _Numbered(this.u, this.v, this.n, this.life, [this.born = 0]);
   final double u, v;
   final int n;
-  final double life;
+  final double life, born;
 }
 
 /// Combat des boss « évolués » (espadon 200 m, calmar géant 350 m, Léviathan 500 m).
@@ -77,10 +79,13 @@ class _BossFight implements _Fight {
   double tutoTime = 0;
 
   /// La barre se vide de cette part par seconde (plus vite chez les boss profonds et en fin de combat).
-  double get _drain => (0.045 + 0.012 * tier) * const [1.0, 1.15, 1.3][phase - 1];
+  double get _drain => (0.045 + 0.012 * tier) * const [1.0, 1.15, 1.3][phase - 1] * (0.85 + 0.15 * _rush);
+
+  /// Le combat accélère avec le temps : les cercles durent moins et arrivent plus vite (jusqu'à ×2,2).
+  double get _rush => 1 + min(1.2, t / 30);
 
   /// Ce qu'un « Parfait » rajoute (multiplié par le combo).
-  double get _perfectGain => 0.075 / (1 + 0.2 * tier) * g.stats.cards.bossPower;
+  double get _perfectGain => 0.042 / (1 + 0.2 * tier) * g.stats.cards.bossPower;
 
   /// Profondeur maximale où il peut nous entraîner (en mètres sous le point de départ).
   static const maxDragM = 50.0;
@@ -95,11 +100,11 @@ class _BossFight implements _Fight {
   // --- Réglages (tout ce qui rend le combat plus ou moins dur) ---
 
   /// Durée d'un cercle : court dès le début, encore plus court ensuite.
-  double get _life => (1.2 - 0.1 * tier) * const [1.0, 0.85, 0.72][phase - 1];
-  double get _gap => (0.5 - 0.05 * tier) * const [1.0, 0.85, 0.7][phase - 1];
+  double get _life => max(0.42, (1.2 - 0.1 * tier) * const [1.0, 0.85, 0.72][phase - 1] / _rush);
+  double get _gap => max(0.16, (0.5 - 0.05 * tier) * const [1.0, 0.85, 0.7][phase - 1] / _rush);
 
   /// Nombre de cercles à la fois.
-  int get _maxPoints => min(5, const [3, 3, 4][phase - 1] + (tier >= 1 && phase >= 2 ? 1 : 0) + (tier >= 2 ? 1 : 0));
+  int get _maxPoints => min(6, const [3, 3, 4][phase - 1] + (tier >= 1 && phase >= 2 ? 1 : 0) + (tier >= 2 ? 1 : 0) + (t > 25 ? 1 : 0));
 
   /// Le cercle devient doré à partir de cette part de sa vie : c'est le moment « Parfait ».
   static const perfectFrom = 0.55;
@@ -238,11 +243,13 @@ class _BossFight implements _Fight {
   // --- Entrées ---
 
   /// Nombre de ronds d'une rafale : plus le boss est profond et le combat avancé, plus il y en a.
-  int get _salvoCount => 4 + tier + (phase >= 2 ? 1 : 0);
+  int get _salvoCount => 6 + tier + (phase >= 2 ? 1 : 0) + (phase >= 3 ? 1 : 0);
 
-  /// Temps de vie du premier rond, puis de chaque suivant en plus : il faut aller très vite.
-  double get _salvoLife => 1.15 - 0.12 * tier;
-  double get _salvoStep => 0.42 - 0.05 * tier;
+  /// Temps pour toucher un rond une fois qu'il est le prochain (et visible) : il faut aller très vite.
+  double get _salvoWindow => max(0.38, 0.62 - 0.06 * tier - 0.04 * (phase - 1));
+
+  /// Délai entre deux apparitions : les ronds arrivent l'un après l'autre, dans le désordre.
+  double get _salvoAppear => 0.16 - 0.02 * tier;
 
   void _startSalvo() {
     points.clear();
@@ -254,13 +261,20 @@ class _BossFight implements _Fight {
     // Les ronds se placent sur et autour du boss, sans jamais se toucher (un doigt = un rond).
     final area = Rect.fromCenter(center: center, width: min(w - 70, max(_len, w * 0.8)), height: min(h * 0.42, max(_spanH, h * 0.32)));
     var minDist = 100.0;
-    for (var i = 1; i <= _salvoCount; i++) {
+    // Ordre d'apparition mélangé : le premier rond qui arrive n'est pas forcément le 1.
+    final count = _salvoCount;
+    final order = List.generate(count, (i) => i)..shuffle(g.rng);
+    var deadline = 0.0;
+    for (var i = 1; i <= count; i++) {
+      final born = 0.25 + order[i - 1] * _salvoAppear;
+      // Il faut le toucher peu après qu'il est devenu le prochain (et qu'il est apparu).
+      deadline = max(deadline, born) + _salvoWindow + (i == 1 ? 0.35 : 0);
       for (var tries = 0; tries < 80; tries++) {
         if (tries == 60) minDist *= 0.85;
         final p = Offset(area.left + g.rng.nextDouble() * area.width, area.top + g.rng.nextDouble() * area.height);
         final u = (p.dx - center.dx) / _len, v = (p.dy - center.dy) / _spanH;
         if (salvo.every((o) => (_salvoPos(o) - p).distance > minDist)) {
-          salvo.add(_Numbered(u, v, i, _salvoLife + _salvoStep * (i - 1)));
+          salvo.add(_Numbered(u, v, i, deadline, born));
           break;
         }
       }
@@ -287,6 +301,7 @@ class _BossFight implements _Fight {
     _Numbered? best;
     var bestD = double.infinity;
     for (final n in salvo) {
+      if (salvoT < n.born) continue; // Pas encore apparu.
       final d = (_salvoPos(n) - p).distance;
       if (d < bestD) {
         bestD = d;
@@ -555,10 +570,11 @@ class _BossFight implements _Fight {
   /// Les ronds de la rafale : chacun rétrécit tout de suite, son numéro au centre. Le prochain brille.
   void _drawSalvo(Canvas canvas) {
     for (final n in salvo.reversed) {
+      if (salvoT < n.born) continue; // Pas encore apparu.
       final at = _salvoPos(n);
-      final k = (salvoT / n.life).clamp(0.0, 1.0);
+      final k = ((salvoT - n.born) / max(0.01, n.life - n.born)).clamp(0.0, 1.0);
       final next = n.n == salvoNext;
-      final appear = Curves.easeOutBack.transform((salvoT / 0.15).clamp(0.0, 1.0));
+      final appear = Curves.easeOutBack.transform(((salvoT - n.born) / 0.15).clamp(0.0, 1.0));
       final r = (16 + 22 * (1 - k)) * max(0.01, appear);
       if (next) {
         canvas.drawCircle(at, r + 10, Paint()
@@ -596,7 +612,7 @@ class _BossFight implements _Fight {
     final (title, text) = switch (tuto) {
       1 => ('Ses points faibles', 'Le cercle se resserre puis devient doré :\ntouche le point à ce moment-là. Parfait !\nTrop tôt, ça ne compte pas.'),
       2 => ('La barre de capture', 'La barre de capture se vide toute seule.\nChaque Parfait la remplit : pleine, il est pris.\nVide, il s\'échappe. Trop tôt ne compte pas !'),
-      _ => ('La rafale est chargée !', 'Plein de ronds numérotés vont apparaître.\nTouche-les dans l\'ordre : 1, 2, 3…\nVite, ils rétrécissent et disparaissent !'),
+      _ => ('La rafale est chargée !', 'Plein de ronds numérotés vont apparaître.\nIls arrivent dans le désordre : touche-les\ndans l\'ordre, 1, 2, 3…\nVite, ils rétrécissent et disparaissent !'),
     };
     final box = Rect.fromLTWH(20, h * 0.25, w - 40, 128);
     final rr = RRect.fromRectAndRadius(box, const Radius.circular(16));
