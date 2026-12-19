@@ -277,7 +277,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         for (final v in e.value.variants) '${e.key}:$v',
     };
     fx.bossesBeaten = player.bossesBeaten.toSet();
-    fx.tensionTutorial = !(player.world == 1 ? player.invertTutoSeen : player.tensionTutoSeen);
+    fx.tensionTutorial = player.world == 1 && !player.invertTutoSeen;
     fx.bossTutorial = !player.bossTutoSeen;
     fx.harpoonTutorial = !player.harpoonTutoSeen;
     // Le frein à deux doigts s'explique quand le plomb rend la descente rapide.

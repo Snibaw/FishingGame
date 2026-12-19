@@ -506,7 +506,8 @@ class DiveGame extends FlameGame {
       return;
     }
     reelZone += (want - reelZone) * min(1.0, dt * 18);
-    if (_shockCd <= 0 && (reelZone <= 0.004 || reelZone >= 1 - zw - 0.004)) {
+    // Bords électrifiés : seulement dans la mer préhistorique.
+    if (prehistoric && _shockCd <= 0 && (reelZone <= 0.004 || reelZone >= 1 - zw - 0.004)) {
       _shock = 0.5;
       _cleanReel = false;
       bumpFlash = 0.3;
@@ -3336,7 +3337,7 @@ class DiveGame extends FlameGame {
             ? (inside ? Color.fromRGBO(255, 82, 82, 0.6 + 0.3 * sin(clock * 25)) : const Color(0xCC7CFC9A))
             : (inside ? const Color(0xCC7CFC9A) : const Color(0x997CB8FC)),
     );
-    _drawElectricEdges(canvas, bar);
+    if (prehistoric) _drawElectricEdges(canvas, bar);
     if (_shock > 0) {
       // Électrocuté : la zone grésille, bloquée.
       canvas.drawRRect(
