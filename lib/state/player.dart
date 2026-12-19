@@ -162,6 +162,35 @@ class Player extends ChangeNotifier {
   int dives = 0;
   int scales = 0;
   final Map<Upgrade, int> upgrades = {};
+
+  /// Canne en os de la mer préhistorique : chaque monde a sa canne et ses améliorations.
+  final Map<Upgrade, int> upgrades2 = {};
+
+  // --- Mondes ---
+
+  /// Monde où l'on pêche : 0 la mer, 1 la mer préhistorique.
+  int world = 0;
+
+  /// Ascension qui ouvre chaque monde (les mondes 3 et 4 arriveront plus tard).
+  static const worldAscensions = [0, 2, 5, 10];
+  static const worldNames = ['La mer', 'La mer préhistorique', 'Monde 3', 'Monde 4'];
+
+  /// Mondes vraiment jouables dans cette version.
+  static const playableWorlds = 2;
+
+  bool worldUnlocked(int w) => w < playableWorlds && ascensions >= worldAscensions[w];
+
+  void setWorld(int w) {
+    if (!worldUnlocked(w) || w == world) return;
+    world = w;
+    _changed();
+  }
+
+  /// La canne du monde en cours.
+  Map<Upgrade, int> get canne => world == 1 ? upgrades2 : upgrades;
+
+  /// La canne en os coûte plus cher : la mer préhistorique rapporte beaucoup plus.
+  int upgradeCost(Upgrade u) => (u.costAt(levelOf(u)) * (world == 1 ? 6 : 1));
   final Map<String, BestiaryEntry> bestiary = {};
 
   /// Cartes possédées (conservées pour toujours) et nombre de choix de cartes déjà faits.
@@ -284,6 +313,9 @@ class Player extends ChangeNotifier {
     xp = 0;
     gold = 0;
     upgrades.clear();
+    upgrades2.clear();
+    // On repart dans la mer : les mondes ouverts le restent.
+    world = 0;
     // Les boss reviennent à chaque ascension.
     bossesBeaten.clear();
     // Les bateaux restent, leurs améliorations repartent de zéro.
@@ -347,7 +379,8 @@ class Player extends ChangeNotifier {
           (equippedPower2!, cardLevel(equippedPower2!)),
       ];
 
-  DiveStats get stats => DiveStats.fromLevels(upgrades, activeCards, cardLevels, crewOnBoard, {for (final u in BoatUpgrade.values) u: fleetLevel(u)});
+  DiveStats get stats =>
+      DiveStats.fromLevels(canne, activeCards, cardLevels, crewOnBoard, {for (final u in BoatUpgrade.values) u: fleetLevel(u)}, world);
 
   // --- Emplacements de cartes ---
 
@@ -410,7 +443,7 @@ class Player extends ChangeNotifier {
       Upgrade.values.where((u) => upgradeVisible(u) && upgradeOpen(u) && level >= u.unlockLevel && !seenUpgrades.contains(u.name)).toList();
 
   /// La coque renforcée n'apparaît qu'après la première ascension.
-  bool upgradeVisible(Upgrade u) => u != Upgrade.coque || ascensions > 0 || hullHintSeen;
+  bool upgradeVisible(Upgrade u) => u.worlds.contains(world) && (u != Upgrade.coque || ascensions > 0 || hullHintSeen);
 
   /// Achetable un jour : la coque demande en plus une ascension.
   bool upgradeOpen(Upgrade u) => u != Upgrade.coque || ascensions > 0;
@@ -523,9 +556,10 @@ class Player extends ChangeNotifier {
         levels: cardLevels,
         atLeast: onlySailors ? CardRarity.rare : atLeast,
         sailors: sailorsUnlocked,
-        onlySailors: onlySailors);
+        onlySailors: onlySailors,
+        world: world);
     return list.isEmpty && onlySailors
-        ? drawCards(rng, cards, 3 + fx.extraChoices, levels: cardLevels, sailors: sailorsUnlocked)
+        ? drawCards(rng, cards, 3 + fx.extraChoices, levels: cardLevels, sailors: sailorsUnlocked, world: world)
         : list;
   }
 
@@ -575,12 +609,12 @@ class Player extends ChangeNotifier {
 
   /// Une espèce tirée chaque jour (la même toute la journée), hors légendaires.
   static Species dailySpecies(DateTime now) {
-    final pool = allSpecies.where((s) => s.rarity != Rarity.legendaire && !s.boss).toList();
+    final pool = allSpecies.where((s) => s.rarity != Rarity.legendaire && !s.boss && s.world == 0).toList();
     final seed = now.year * 10000 + now.month * 100 + now.day;
     return pool[Random(seed).nextInt(pool.length)];
   }
 
-  int levelOf(Upgrade u) => upgrades[u] ?? 0;
+  int levelOf(Upgrade u) => canne[u] ?? 0;
 
   // --- Niveaux ---
 
@@ -612,12 +646,12 @@ class Player extends ChangeNotifier {
   bool canBuy(Upgrade u) =>
       upgradeVisible(u) &&
       upgradeOpen(u) &&
-      (level >= u.unlockLevel || levelOf(u) > 0) && levelOf(u) < u.maxLevel && gold >= u.costAt(levelOf(u));
+      (level >= u.unlockLevel || levelOf(u) > 0) && levelOf(u) < u.maxLevel && gold >= upgradeCost(u);
 
   void buy(Upgrade u) {
     if (!canBuy(u)) return;
-    gold -= u.costAt(levelOf(u));
-    upgrades[u] = levelOf(u) + 1;
+    gold -= upgradeCost(u);
+    canne[u] = levelOf(u) + 1;
     _changed();
   }
 
@@ -692,6 +726,13 @@ class Player extends ChangeNotifier {
   // --- Défis du jour ---
 
   double bestDepth = 0;
+
+  /// Record de profondeur dans la mer préhistorique.
+  double bestDepth2 = 0;
+
+  /// Record du monde choisi.
+  double get worldBest => world == 1 ? bestDepth2 : bestDepth;
+  double bestDepthOf(int w) => w == 1 ? bestDepth2 : bestDepth;
 
   // --- Records (écran Classements) ---
   int totalGoldEarned = 0, bestDiveGold = 0, bestCombo = 0;
@@ -774,8 +815,14 @@ class Player extends ChangeNotifier {
     // Radios de la flotte : petite chance d'un tirage de carte en fin de plongée.
     final radio = 0.005 * fleetLevel(BoatUpgrade.radio);
     if (radio > 0 && unlocked(Feature.cartes) && canDrawMoreCards && Random().nextDouble() < radio) bonusCardPicks++;
-    if (bestDepth > 0 && maxDepth > bestDepth + 0.5) broken.add(('rank_depth', 'Plongée la plus profonde', '${maxDepth.round()} m'));
-    bestDepth = max(bestDepth, maxDepth);
+    if (world == 1) {
+      // Mer préhistorique : son propre record (il ne dévoile pas les régions de la mer).
+      if (bestDepth2 > 0 && maxDepth > bestDepth2 + 0.5) broken.add(('rank_depth', 'Record de la mer préhistorique', '${maxDepth.round()} m'));
+      bestDepth2 = max(bestDepth2, maxDepth);
+    } else {
+      if (bestDepth > 0 && maxDepth > bestDepth + 0.5) broken.add(('rank_depth', 'Plongée la plus profonde', '${maxDepth.round()} m'));
+      bestDepth = max(bestDepth, maxDepth);
+    }
     final diveGold = catches.fold<int>(0, (a, c) => a + c.value);
     totalGoldEarned += diveGold;
     totalCatches += catches.length;
@@ -851,7 +898,7 @@ class Player extends ChangeNotifier {
 
   /// Une carte précise en vente chaque jour (la même toute la journée).
   CardDef? get dailyShopCard {
-    final pool = allCards.where((c) => !c.retired && !c.starter && (sailorsUnlocked || !c.isSailor) && cardLevel(c.id) < c.maxLevel).toList()
+    final pool = allCards.where((c) => !c.retired && !c.starter && (sailorsUnlocked || !c.isSailor) && c.world == null && cardLevel(c.id) < c.maxLevel).toList()
       ..sort((a, b) => a.id.compareTo(b.id));
     if (pool.isEmpty) return null;
     final now = DateTime.now();
@@ -1034,7 +1081,7 @@ class Player extends ChangeNotifier {
 
   /// Espèces (hors boss) d'une région.
   static List<Species> speciesOfZone(Zone z) =>
-      allSpecies.where((s) => !s.boss && Zone.at(s.minDepth) == z).toList();
+      allSpecies.where((s) => !s.boss && s.world == z.world && Zone.at(s.minDepth, s.world) == z).toList();
 
   /// Collection complète : toutes les espèces de la région découvertes ET touchées dans le bestiaire (plus de silhouette).
   bool zoneCollectionDone(Zone z) => speciesOfZone(z).every((s) => bestiary[s.id]?.claimed ?? false);
@@ -1106,7 +1153,7 @@ class Player extends ChangeNotifier {
 
   /// Régions où un bateau peut aller : atteintes en plongée et pas plus loin que ce qu'il permet.
   List<Zone> boatZones(BoatType b) =>
-      Zone.values.where((z) => z.index <= b.maxZone.index && (z.top <= bestDepth || z == Zone.lagon)).toList();
+      Zone.of(0).where((z) => z.index <= b.maxZone.index && (z.top <= bestDepth || z == Zone.lagon)).toList();
 
   bool canBuyBoat(BoatType b) => boatUnlocked(b) && !fleet.containsKey(b) && gold >= b.price;
 
@@ -1469,12 +1516,15 @@ class Player extends ChangeNotifier {
     dives = 0;
     scales = 0;
     upgrades.clear();
+    upgrades2.clear();
+    world = 0;
     bestiary.clear();
     cards.clear();
     cardPicksDone = 0;
     seenFeatures.clear();
     seenUpgrades.clear();
     bestDepth = 0;
+    bestDepth2 = 0;
     wanted = null;
     totalGoldEarned = 0;
     bestDiveGold = 0;
@@ -1529,6 +1579,7 @@ class Player extends ChangeNotifier {
         'seen': seenFeatures.toList(),
         'seenUp': seenUpgrades.toList(),
         'bestDepth': bestDepth,
+        'bestDepth2': bestDepth2,
         'wanted': wanted,
         'rec': {'g': totalGoldEarned, 'd': bestDiveGold, 'c': bestCombo, 'f': biggestFishCm, 'fi': biggestFishId},
         'bait': bait?.name,
@@ -1577,6 +1628,8 @@ class Player extends ChangeNotifier {
           'b': challengeBonusClaimed,
         },
         'upgrades': {for (final e in upgrades.entries) e.key.name: e.value},
+        'upgrades2': {for (final e in upgrades2.entries) e.key.name: e.value},
+        'world': world,
         'bestiary': {for (final e in bestiary.entries) e.key: e.value.toJson()},
       };
 
@@ -1603,6 +1656,7 @@ class Player extends ChangeNotifier {
       ..clear()
       ..addAll((j['seenUp'] as List<dynamic>?)?.cast<String>() ?? Upgrade.values.map((u) => u.name));
     bestDepth = (j['bestDepth'] as num?)?.toDouble() ?? 0;
+    bestDepth2 = (j['bestDepth2'] as num?)?.toDouble() ?? 0;
     wanted = j['wanted'] as String?;
     final rec = j['rec'] as Map<String, dynamic>?;
     totalGoldEarned = rec?['g'] as int? ?? 0;
@@ -1686,6 +1740,13 @@ class Player extends ChangeNotifier {
       final u = Upgrade.values.where((u) => u.name == k);
       if (u.isNotEmpty) upgrades[u.first] = v as int;
     });
+    upgrades2.clear();
+    (j['upgrades2'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
+      final u = Upgrade.values.where((u) => u.name == k);
+      if (u.isNotEmpty) upgrades2[u.first] = v as int;
+    });
+    world = j['world'] as int? ?? 0;
+    if (world < 0 || world >= playableWorlds) world = 0;
     // L'hameçon a été retiré : on rembourse ce qu'il a coûté.
     final hook = upgrades.remove(Upgrade.hamecon) ?? 0;
     for (var i = 0; i < hook; i++) {

@@ -27,7 +27,7 @@ class _Numbered {
 /// (« Parfait », combo). Calmar et Léviathan ont en plus la Rafale (à la place de l'ancien harpon) :
 /// une jauge qui se charge avec les Parfait ; pleine, plein de ronds numérotés apparaissent d'un coup
 /// et il faut les toucher dans l'ordre, très vite. Trois phases ; dans la dernière, il charge et il faut glisser.
-class _BossFight {
+class _BossFight implements _Fight {
   _BossFight(this.g, this.fish, this.tier, {required this.tutorial, this.harpoonTutorial = false}) : startY = g.hookY {
     if (tutorial) {
       tuto = 1;
@@ -132,6 +132,7 @@ class _BossFight {
 
   // --- Boucle ---
 
+  @override
   void update(double dt) {
     t += dt;
     if (shake > 0) shake -= dt;
@@ -306,8 +307,10 @@ class _BossFight {
     if (salvo.isEmpty) _harpoon();
   }
 
+  @override
   void up() {}
 
+  @override
   void down(Offset p) {
     swipeFrom = p.dx;
     lastTapT = t;
@@ -381,6 +384,7 @@ class _BossFight {
     }
   }
 
+  @override
   void move(Offset p) {
     if (inSalvo) return;
     final from = swipeFrom;
@@ -446,6 +450,7 @@ class _BossFight {
 
   // --- Dessin (écran) ---
 
+  @override
   void render(Canvas canvas, double w, double h) {
     final c = center;
     // Particules fixes dans l'eau : elles filent vers le haut quand il nous entraîne.

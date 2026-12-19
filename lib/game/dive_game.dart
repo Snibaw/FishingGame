@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flame/game.dart';
 import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle, FontWeight, Shadow;
 import 'package:flutter/animation.dart' show Curves;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:material_ui/material_ui.dart' show Icons, IconData;
 import 'feel.dart';
 
@@ -18,6 +19,7 @@ import 'scenery.dart';
 import 'sprites.dart';
 
 part 'boss_fight.dart';
+part 'prehistoric_fights.dart';
 
 /// Pixels par mètre de profondeur.
 const double ppm = 22;
@@ -199,12 +201,34 @@ class SwimmingFish {
   SwimmingFish(this.s, this.x, this.y, this.dir, this.speed, this.len,
       {this.variant = Variant.normal, this.mutation = Mutation.aucune});
 
-  final Species s;
+  Species s;
   Variant variant;
 
   /// Pouvoir « Jumeau » : ramené en double.
   bool twin = false;
-  final Mutation mutation;
+  Mutation mutation;
+
+  // --- Mer préhistorique ---
+  /// Prédateur en colère : il fonce sur l'hameçon pour manger une prise ([calm] : Trêve).
+  bool angry = false, calm = false;
+  double windup = 0, charge = 0, chargeCd = 0;
+
+  /// Coups de harpon d'os restants avant de pouvoir l'accrocher (0 = pas de carapace).
+  int shell = 0;
+  double crack = 0;
+
+  /// Ammonite rentrée dans sa coquille (secondes restantes).
+  double closedT = 0;
+
+  /// Cocon : progression de l'évolution (null = pas de cocon).
+  double? cocoon;
+
+  /// Petit poisson porté par le géant plateforme.
+  SwimmingFish? carrier;
+  double rideDx = 0;
+
+  /// Attiré par l'écho d'une carapace percée.
+  double lureT = 0, lureX = 0, lureY = 0;
   double x, y, dir, speed, len;
 
   /// Rareté annoncée par un éclat de lumière quand elle entre dans le champ.
@@ -270,7 +294,7 @@ class DiveGame extends FlameGame {
   // Hameçon (coordonnées du monde : y = profondeur en pixels).
   double hookX = 0, hookY = 0, hookVx = 0, targetX = 0;
   double timeLeft = 0, maxDepthPx = 0;
-  double bumpTimer = 0, bumpFlash = 0, bounceVy = 0, bounceVx = 0;
+  double bumpTimer = 0, bumpFlash = 0, bounceVy = 0, bounceVx = 0, algaeTimer = 0;
   bool finger = false;
   double camY = 0;
   double clock = 0;
@@ -278,6 +302,10 @@ class DiveGame extends FlameGame {
   final List<SwimmingFish> fishes = [];
   final List<HazardObj> hazards = [];
   Zone zone = Zone.lagon;
+
+  /// Monde de la plongée (0 = la mer, 1 = la mer préhistorique).
+  int get realm => stats.world;
+  bool get prehistoric => realm == 1;
   final Set<String> _bossSpawned = {};
   double stunTimer = 0;
 
@@ -430,7 +458,7 @@ class DiveGame extends FlameGame {
   bool tensionTutoSeen = false;
 
   /// Combat de boss évolué en cours (espadon, calmar géant, Léviathan).
-  _BossFight? _boss;
+  _Fight? _boss;
 
   /// Vrai une fois le tuto du combat de boss montré.
   bool bossTutoSeen = false, harpoonTutoSeen = false, brakeTutoSeen = false, starTutoSeen = false;
@@ -462,6 +490,9 @@ class DiveGame extends FlameGame {
   bool reelPhase2 = false, _pullTaught = false;
   double tension = 0, pullTime = 0, pullCooldown = 0;
   bool get pulling => pullTime > 0;
+
+  /// Mer préhistorique : ferrage inversé, le poisson veut entrer dans la zone verte et il faut l'en tenir à l'écart.
+  bool _inverted = false;
   static const _tensionPhase = false;
 
   // --- Entrées transmises par le widget ---
@@ -679,7 +710,7 @@ class DiveGame extends FlameGame {
         phase = DivePhase.ascending;
         return;
       case 'banc_or':
-        final pool = allSpecies.where((sp) => !sp.boss && hookY / ppm >= sp.minDepth && hookY / ppm <= sp.maxDepth).toList()
+        final pool = allSpecies.where((sp) => !sp.boss && sp.world == realm && hookY / ppm >= sp.minDepth && hookY / ppm <= sp.maxDepth).toList()
           ..sort((a, b) => a.rarity.index - b.rarity.index);
         if (pool.isEmpty) return nothing('Pas de banc ici');
         final sp = pool.first;
@@ -1003,6 +1034,7 @@ class DiveGame extends FlameGame {
     if (bumpFlash > 0) bumpFlash -= dt;
     if (dashTimer > 0) dashTimer -= dt;
     if (stunTimer > 0) stunTimer -= dt;
+    if (algaeTimer > 0) algaeTimer -= dt;
     if (hookCooldown > 0) hookCooldown -= dt;
     _updateCombo(dt);
     _updatePower(dt);
@@ -1011,7 +1043,7 @@ class DiveGame extends FlameGame {
     final turbo = _powerOn('turbo');
     final turboMult = turbo ? 3.0 : (turboTail > 0 ? 1 + 2 * (turboTail / turboTailTime) : 1.0);
     final brake = (finger && !_slowMode) || dashTimer > 0 || _ghost ? 1.0 : brakeFactor;
-    final speed = stats.descentSpeed * ppm * (bumpTimer > 0 || stunTimer > 0 ? 0 : 1) * (dashTimer > 0 ? 5 : 1) * turboMult * brake;
+    final speed = stats.descentSpeed * ppm * (bumpTimer > 0 || stunTimer > 0 ? 0 : 1) * (dashTimer > 0 ? 5 : 1) * turboMult * brake * (algaeTimer > 0 ? 0.45 : 1);
     // Après un rebond, l'hameçon remonte un peu puis repart.
     hookY = max(0, hookY + (speed + bounceVy) * dt);
     final decay = exp(-5 * dt);
@@ -1024,7 +1056,7 @@ class DiveGame extends FlameGame {
     }
 
     final prevX = hookX;
-    hookX += (targetX - hookX) * min(1.0, stats.follow * dt * (bumpTimer > 0 ? 0.3 : 1) * (stunTimer > 0 ? 0 : 1)) + bounceVx * dt;
+    hookX += (targetX - hookX) * min(1.0, stats.follow * dt * (bumpTimer > 0 ? 0.3 : 1) * (stunTimer > 0 ? 0 : 1) * (algaeTimer > 0 ? 0.6 : 1)) + bounceVx * dt;
     _updateHazards(_powerOn('gel') ? 0.0 : (_powerOn('ralenti') ? dt * 0.3 : dt));
     hookX = hookX.clamp(14.0, size.x - 14.0);
     hookVx = (hookX - prevX) / dt;
@@ -1075,6 +1107,32 @@ class DiveGame extends FlameGame {
           stats.mouthRadius * (big ? 2.4 : 1) * (sticky?.value ?? 1) * (f.s.boss ? 1.8 : 1);
       // Un boss se combat dès qu'on le touche. Gros hameçon : n'importe quelle partie accroche.
       final anyPart = stats.cards.anyPartHooks || big || f.s.boss;
+      if (prehistoric) {
+        // Un prédateur qui fonce ne se laisse pas accrocher : il mord.
+        if (f.charge > 0 || f.windup > 0) continue;
+        final touching = mouthHit || f.bodyContains(hookX, hookY);
+        if (touching && hookCooldown <= 0 && !_ghost && (f.closedT > 0 || f.shell > 0)) {
+          hookCooldown = 0.45;
+          bounceVy = -bounceSpeed * 0.8;
+          bounceVx = (hookX < f.x ? -1 : 1) * 120;
+          f.touched = true;
+          if (f.closedT > 0) {
+            _floaters.add(_Floater('Fermée !', hookX, hookY - 24, const Color(0xFFFFCC80)));
+            Feel.light();
+          } else {
+            f.shell--;
+            f.crack = 0.4;
+            if (f.shell == 0) {
+              _floaters.add(_Floater('Carapace percée !', hookX, hookY - 28, const Color(0xFFFFF3E0), big: true));
+              _shellEcho(f);
+            } else {
+              _floaters.add(_Floater('Crac ! Encore ${f.shell}', hookX, hookY - 24, const Color(0xFFFFF3E0)));
+            }
+            Feel.medium();
+          }
+          continue;
+        }
+      }
       if (!hookLocked && hookCooldown <= 0 && !_ghost && (mouthHit || (anyPart && f.bodyContains(hookX, hookY)))) {
         _hookFish(f);
         return;
@@ -1116,7 +1174,7 @@ class DiveGame extends FlameGame {
   Species? _pickSpecies(double depth) {
     // Sous 1000 m, les espèces de la fosse continuent jusqu'au bout.
     final d = min(depth, 990.0);
-    final pool = allSpecies.where((s) => !s.boss && d >= s.minDepth && d <= s.maxDepth).toList();
+    final pool = allSpecies.where((s) => !s.boss && s.world == realm && d >= s.minDepth && d <= s.maxDepth).toList();
     if (pool.isEmpty) return null;
     // Les appâts favorisent les raretés ou une espèce précise.
     final fx = stats.cards;
@@ -1137,8 +1195,47 @@ class DiveGame extends FlameGame {
     final mutation = s.boss ? Mutation.aucune : Mutation.roll(rng, stats.cards.mutationLuck);
     final len = (s.length * fishScale * (0.85 + rng.nextDouble() * 0.3) * mutation.sizeMult).clamp(14.0, size.x * 0.45);
     final f = SwimmingFish(s, x, y, dir, speed, len, variant: variant, mutation: mutation)..wobble = rng.nextDouble() * 6;
+    if (prehistoric && !s.boss) _setupPrehistoric(f);
     fishes.add(f);
     return f;
+  }
+
+  /// Mécaniques de la mer préhistorique, réglées à l'apparition.
+  void _setupPrehistoric(SwimmingFish f) {
+    final id = f.s.id;
+    f.angry = angrySpecies.contains(id);
+    f.calm = f.angry && rng.nextDouble() < stats.cards.truceChance;
+    f.chargeCd = 1 + rng.nextDouble() * 2;
+    f.shell = armoredSpecies.contains(id) ? stats.shellHits : 0;
+    f.cocoon = evolutions.containsKey(id) && rng.nextDouble() < 0.22 ? 0 : null;
+  }
+
+  /// Le géant plateforme porte quelques petits poissons sur son dos, à cueillir un par un.
+  void _spawnRiders(SwimmingFish giant) {
+    final depth = giant.y / ppm;
+    final pool = allSpecies
+        .where((s) =>
+            s.world == realm &&
+            !s.boss &&
+            s.rarity.index <= Rarity.rare.index &&
+            s.id != platformSpecies &&
+            !angrySpecies.contains(s.id) &&
+            !armoredSpecies.contains(s.id) &&
+            s.length < 120 &&
+            depth >= s.minDepth - 60 &&
+            depth <= s.maxDepth + 60)
+        .toList();
+    if (pool.isEmpty) return;
+    final n = 3 + rng.nextInt(3);
+    for (var i = 0; i < n; i++) {
+      final sp = pool[rng.nextInt(pool.length)];
+      final r = _makeFish(sp, giant.x, giant.y, giant.dir, 0);
+      r
+        ..carrier = giant
+        ..len = max(r.len, 36)
+        ..cocoon = null
+        ..rideDx = giant.len * (-0.32 + 0.6 * (i + 0.5) / n);
+    }
   }
 
   void _spawn(double y) {
@@ -1168,6 +1265,13 @@ class DiveGame extends FlameGame {
     if (f!.isAnnounced) {
       f.x = size.x * (0.15 + 0.7 * rng.nextDouble());
       f.y += size.y * 0.5;
+    }
+    if (prehistoric && s.id == platformSpecies) {
+      // Le géant passe lentement dans le champ, ses passagers sur le dos.
+      f.x = f.dir > 0 ? -f.len * 0.3 : size.x + f.len * 0.3;
+      f.speed = min(f.speed, 30);
+      f.len = size.x * 0.85;
+      _spawnRiders(f);
     }
 
     _spawnHazard(y);
@@ -1218,8 +1322,9 @@ class DiveGame extends FlameGame {
   }
 
   void _updateFish(SwimmingFish f, double dt) {
+    if (prehistoric && _updatePrehistoric(f, dt)) return;
     f.wobble += dt * (4 + f.speed / 30);
-    var speed = f.speed;
+    var speed = f.speed * (f.cocoon != null ? 0.35 : 1) * (f.closedT > 0 ? 0.25 : 1);
     if (f.fleeTimer > 0) {
       f.fleeTimer -= dt;
       speed *= 2.2;
@@ -1245,6 +1350,188 @@ class DiveGame extends FlameGame {
     final out = f.isAnnounced ? -f.len * 0.6 : size.x * roamOutside;
     if (f.x < -out && f.dir < 0) f.dir = 1;
     if (f.x > size.x + out && f.dir > 0) f.dir = -1;
+  }
+
+  // --- Mer préhistorique ---
+
+  /// Pour les tests : fait apparaître une espèce près de l'hameçon.
+  @visibleForTesting
+  SwimmingFish debugSpawn(Species s, double dx, double dy) {
+    final f = _makeFish(s, hookX + dx, hookY + dy, 1, 0);
+    if (s.id == platformSpecies) {
+      f.len = size.x * 0.85;
+      _spawnRiders(f);
+    }
+    return f;
+  }
+
+  /// Pour les tests : lance tout de suite le combat contre ce boss.
+  @visibleForTesting
+  void debugFight(Species s) {
+    if (!_ready) _init();
+    hookY = s.minDepth * ppm;
+    camY = hookY - size.y * 0.36;
+    final f = SwimmingFish(s, hookX, hookY + 30, 1, s.speed * 0.5, min(s.length * 0.75, size.x * 0.62));
+    fishes.add(f);
+    _hookFish(f);
+  }
+
+  /// Renvoie true si le poisson a déjà bougé (porté, attiré, en colère).
+  bool _updatePrehistoric(SwimmingFish f, double dt) {
+    if (f.crack > 0) f.crack -= dt;
+    // Passager du géant plateforme : il suit son dos.
+    final c = f.carrier;
+    if (c != null) {
+      if (!fishes.contains(c) || caughtFish.contains(c)) {
+        f.carrier = null;
+        f.speed = 40 + rng.nextDouble() * 30;
+      } else {
+        f.dir = c.dir;
+        f.x = c.x + c.dir * f.rideDx;
+        f.y = c.y - c.h * 0.5 - f.h * 0.3;
+        f.wobble += dt * 2;
+        return true;
+      }
+    }
+    final toHook = Offset(hookX - f.x, hookY - f.y);
+    final dist = toHook.distance;
+    final descending = phase == DivePhase.descending;
+    // L'ammonite rentre dans sa coquille quand l'hameçon arrive par devant.
+    if (shellSpecies.contains(f.s.id)) {
+      if (f.closedT > 0) f.closedT -= dt;
+      if (descending && toHook.dx * f.dir > 0 && dist < f.len * 0.5 + 70) f.closedT = 1.1;
+    }
+    // Cocon : il évolue si l'hameçon reste près de lui (le frein aide).
+    if (f.cocoon != null) {
+      final near = descending && dist < f.len * 0.5 + 75;
+      f.cocoon = (f.cocoon! + (near ? dt * stats.cards.catalyst / 3.2 : -dt * 0.08)).clamp(0.0, 1.0);
+      if (f.cocoon! >= 1) _evolve(f);
+    }
+    // Écho d'une carapace percée : les poissons voisins viennent voir.
+    if (f.lureT > 0) {
+      f.lureT -= dt;
+      final d = Offset(f.lureX - f.x, f.lureY - f.y);
+      if (d.distance > 6) {
+        final v = d / d.distance * 110;
+        f.x += v.dx * dt;
+        f.y += v.dy * dt;
+        f.dir = d.dx >= 0 ? 1 : -1;
+      }
+      f.wobble += dt * 8;
+      return true;
+    }
+    // Prédateur en colère : il repère l'hameçon chargé, se fâche, puis fonce dessus pour manger une prise.
+    if (!f.angry || f.calm || !descending) return false;
+    if (f.chargeCd > 0) f.chargeCd -= dt;
+    if (f.charge > 0) {
+      f.charge -= dt;
+      final v = toHook / max(1.0, dist) * (250 + f.speed);
+      f.x += v.dx * dt;
+      f.y += v.dy * dt;
+      f.dir = toHook.dx >= 0 ? 1 : -1;
+      f.wobble += dt * 14;
+      if ((f.mouth - Offset(hookX, hookY)).distance < 24) _predatorBite(f);
+      if (f.charge <= 0) f.chargeCd = 3;
+      return true;
+    }
+    if (f.windup > 0) {
+      f.windup -= dt;
+      f.dir = toHook.dx >= 0 ? 1 : -1;
+      f.wobble += dt * 10;
+      if (f.windup <= 0) f.charge = 1.5;
+      return true;
+    }
+    if (f.chargeCd <= 0 && dist < 220 && caughtFish.any((p) => !p.s.boss)) {
+      f.windup = 0.6;
+      Feel.light();
+      return true;
+    }
+    return false;
+  }
+
+  /// Un prédateur arrive à l'hameçon : il croque la dernière prise (sauf si la cage tient).
+  void _predatorBite(SwimmingFish f) {
+    f.charge = 0;
+    f.chargeCd = 4;
+    f.dir = -f.dir;
+    f.fleeTimer = 1.2;
+    final prey = caughtFish.where((p) => !p.s.boss).lastOrNull;
+    if (prey == null) return;
+    if (rng.nextDouble() < stats.cageChance) {
+      _floaters.add(_Floater('La cage tient !', hookX, hookY - 30, const Color(0xFF80DEEA), big: true));
+      Feel.medium();
+      return;
+    }
+    caughtFish.remove(prey);
+    prey.y = -1e6; // retiré
+    _breakCombo();
+    bumpFlash = 0.4;
+    flash = max(flash, 0.2);
+    _floaters.add(_Floater('Croqué ! ${prey.s.name}', hookX, hookY - 30, const Color(0xFFFF5252), big: true));
+    Feel.heavy();
+    Feel.play(Sfx.rebond);
+  }
+
+  /// Carapace percée : avec l'Écho de coquille, les poissons voisins viennent vers l'hameçon.
+  void _shellEcho(SwimmingFish f) {
+    final r = stats.cards.echoRange * ppm;
+    if (r <= 0) return;
+    var n = 0;
+    for (final o in fishes) {
+      if (identical(o, f) || o.s.boss || caughtFish.contains(o) || o.carrier != null) continue;
+      if ((Offset(o.x, o.y) - Offset(f.x, f.y)).distance > r) continue;
+      o
+        ..lureT = 2.5
+        ..lureX = f.x + (rng.nextDouble() - 0.5) * 40
+        ..lureY = f.y + (rng.nextDouble() - 0.5) * 30;
+      n++;
+    }
+    if (n > 0) _floaters.add(_Floater('Écho !', f.x, f.y - 40, const Color(0xFFB2EBF2)));
+  }
+
+  /// Le cocon s'ouvre : le poisson devient l'espèce suivante (ou un boss, avec l'Évolution légendaire).
+  void _evolve(SwimmingFish f) {
+    f.cocoon = null;
+    final fx = stats.cards;
+    if (fx.bossEvolve > 0 && fx.bosses && rng.nextDouble() < fx.bossEvolve) {
+      final bosses = bossLadderOf(realm).where((b) => !fx.bossesBeaten.contains(b.id) && !_bossSpawned.contains(b.id)).toList();
+      if (bosses.isNotEmpty) {
+        final b = bosses[rng.nextInt(bosses.length)];
+        _bossSpawned.add(b.id);
+        f
+          ..s = b
+          ..len = min(b.length * 0.75, size.x * 0.62)
+          ..variant = Variant.normal
+          ..angry = false
+          ..shell = 0
+          ..wobble = 0;
+        flash = max(flash, 0.5);
+        _floaters.add(_Floater('Évolution légendaire ! ${b.name}', f.x, f.y - 40, const Color(0xFFFFD166), big: true));
+        Feel.heavy();
+        return;
+      }
+    }
+    final id = evolutions[f.s.id];
+    if (id == null) return;
+    final next = speciesById(id);
+    final old = f.s;
+    f.s = next;
+    f.len = (f.len * next.length / max(1.0, old.length)).clamp(14.0, size.x * 0.45);
+    _setupPrehistoric(f);
+    f.cocoon = null;
+    var extra = '';
+    if (f.mutation == Mutation.aucune && rng.nextDouble() < fx.sizeCocoon) {
+      f.mutation = rng.nextBool() ? Mutation.geant : Mutation.minuscule;
+      f.len = (f.len * f.mutation.sizeMult).clamp(14.0, size.x * 0.6);
+      extra = ' ${f.mutation.label}';
+    }
+    if (rng.nextDouble() < fx.mutantCocoon) {
+      f.variant = Variant.values[1 + rng.nextInt(Variant.values.length - 1)];
+      extra += ' ${f.variant.label}';
+    }
+    flash = max(flash, 0.25);
+    _floaters.add(_Floater('Évolution ! ${next.name}$extra', f.x, f.y - 40, const Color(0xFFC5E1A5), big: true));
+    Feel.medium();
   }
 
   // --- Ferrage ---
@@ -1326,14 +1613,14 @@ class DiveGame extends FlameGame {
 
   void _updateZone() {
     final depth = hookY / ppm;
-    final z = Zone.at(depth);
+    final z = Zone.at(depth, realm);
     if (z != zone) {
       zone = z;
       // Nom de la région : un fondu discret, à part des annonces.
       zoneFade = 0;
     }
     // Chaque boss attend à sa profondeur, une fois par plongée.
-    final boss = bossLadder.where((b) => !_bossSpawned.contains(b.id) && depth >= b.minDepth - 9 && depth < b.minDepth).firstOrNull;
+    final boss = bossLadderOf(realm).where((b) => !_bossSpawned.contains(b.id) && depth >= b.minDepth - 9 && depth < b.minDepth).firstOrNull;
     if (boss != null) {
       _bossSpawned.add(boss.id);
       // Un boss vaincu ne revient plus (jusqu'à la prochaine ascension).
@@ -1352,7 +1639,7 @@ class DiveGame extends FlameGame {
 
   void _spawnHazard(double y) {
     final depth = y / ppm;
-    final z = Zone.at(depth);
+    final z = Zone.at(depth, realm);
     final w = size.x;
     switch (z.hazard) {
       case Hazard.aucun:
@@ -1375,6 +1662,12 @@ class DiveGame extends FlameGame {
           final dir = rng.nextBool() ? 1.0 : -1.0;
           hazards.add(HazardObj(Hazard.anguilles, dir > 0 ? -40 : w + 40, y, vx: dir * (120 + rng.nextDouble() * 60), dir: dir));
         }
+      case Hazard.bulles:
+        // Colonne de bulles de gaz qui monte : elle repousse l'hameçon vers le haut.
+        if (rng.nextDouble() < 0.12) hazards.add(HazardObj(Hazard.bulles, 30 + rng.nextDouble() * (w - 60), y)..phase = rng.nextDouble() * 6);
+      case Hazard.algues:
+        // Nappe d'algues flottantes (avec modération) : l'hameçon s'y englue un peu.
+        if (rng.nextDouble() < 0.10) hazards.add(HazardObj(Hazard.algues, 40 + rng.nextDouble() * (w - 80), y)..phase = rng.nextDouble() * 6);
     }
   }
 
@@ -1394,10 +1687,29 @@ class DiveGame extends FlameGame {
             hz.vx = -hz.vx;
             hz.dir = -hz.dir;
           }
+        case Hazard.bulles:
+          hz.y -= 18 * dt;
+        case Hazard.algues:
+          hz.x += sin(hz.phase * 0.4) * 6 * dt;
         default:
           break;
       }
       if (!hz.inside(hookX, hookY)) continue;
+      // Bulles et algues ne blessent pas : pas de bouclier ni de ricochet.
+      if (hz.kind == Hazard.bulles) {
+        if (_ghost || hz.cooldown > 0) continue;
+        hz.cooldown = 0.8;
+        bounceVy = -bounceSpeed * 0.9;
+        _floaters.add(_Floater('Blop !', hookX, hookY - 24, const Color(0xFFB2EBF2)));
+        Feel.light();
+        continue;
+      }
+      if (hz.kind == Hazard.algues) {
+        if (_ghost) continue;
+        if (algaeTimer <= 0) _floaters.add(_Floater('Englué !', hookX, hookY - 24, const Color(0xFFAED581)));
+        algaeTimer = 0.35;
+        continue;
+      }
       // Turbo (mode fantôme) : on traverse oursins, méduses et anguilles sans rien sentir.
       if (_ghost && hz.kind != Hazard.courants) continue;
       if (hz.kind == Hazard.oursins && hz.cooldown <= 0 && ricochetsLeft > 0) {
@@ -1453,6 +1765,8 @@ class DiveGame extends FlameGame {
           Feel.heavy();
         case Hazard.aucun:
         case Hazard.pression:
+        case Hazard.bulles:
+        case Hazard.algues:
           break;
       }
     }
@@ -1560,10 +1874,132 @@ class DiveGame extends FlameGame {
             final x = hz.dir > 0 ? off : w - off;
             canvas.drawLine(Offset(x, yy), Offset(x - hz.dir * 40, yy), streak);
           }
+        case Hazard.bulles:
+          // Colonne de bulles irisées qui montent sans fin.
+          final rim = Paint()
+            ..color = const Color(0xAAE0F7FA)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.3;
+          for (var i = 0; i < 9; i++) {
+            final t = ((clock * 0.7 + i / 9) % 1.0);
+            final by = hz.y + ppm * 1.5 - t * ppm * 3;
+            final bx = hz.x + sin(hz.phase + i * 1.7 + clock * 2) * 9;
+            final r = 3.0 + (i * 7 % 5) + t * 3;
+            canvas.drawCircle(Offset(bx, by), r, Paint()..color = const Color(0x2280DEEA));
+            canvas.drawCircle(Offset(bx, by), r, rim);
+            canvas.drawCircle(Offset(bx - r * 0.35, by - r * 0.35), r * 0.25, Paint()..color = const Color(0x99FFFFFF));
+          }
+        case Hazard.algues:
+          // Nappe d'algues brunes qui ondulent.
+          for (var i = 0; i < 7; i++) {
+            final x0 = hz.x - 30 + i * 10;
+            final path = Path()..moveTo(x0, hz.y - ppm * 2.2);
+            for (var k = 1; k <= 8; k++) {
+              path.lineTo(x0 + sin(hz.phase + k * 0.8 + i) * 6, hz.y - ppm * 2.2 + k * ppm * 0.55);
+            }
+            canvas.drawPath(
+                path,
+                Paint()
+                  ..color = i.isEven ? const Color(0xCC6B8E23) : const Color(0xCC8D6E3F)
+                  ..style = PaintingStyle.stroke
+                  ..strokeWidth = 5
+                  ..strokeCap = StrokeCap.round);
+          }
         case Hazard.pression:
         case Hazard.aucun:
           break;
       }
+    }
+  }
+
+  /// Halo du cocon, sous le poisson.
+  void _drawCocoonGlow(Canvas canvas, SwimmingFish f) {
+    final pulse = 0.5 + 0.5 * sin(clock * 4 + f.x);
+    canvas.drawOval(Rect.fromCenter(center: Offset(f.x, f.y), width: f.len * 1.25, height: f.h * 1.9 + 10),
+        Paint()
+          ..color = Color.fromRGBO(197, 225, 165, 0.25 + 0.2 * pulse)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10));
+  }
+
+  /// Cocon, carapace et colère : les signes des mécaniques de la mer préhistorique.
+  void _drawPrehistoricMarks(Canvas canvas, SwimmingFish f) {
+    final top = Offset(f.x, f.y - f.h * 0.6 - 12);
+    if (f.cocoon != null) {
+      // Enveloppe translucide et anneau de progression.
+      final rect = Rect.fromCenter(center: Offset(f.x, f.y), width: f.len * 1.1, height: f.h * 1.6 + 8);
+      canvas.drawOval(rect, Paint()..color = const Color(0x40E6EE9C));
+      canvas.drawOval(
+          rect,
+          Paint()
+            ..color = const Color(0xAAF0F4C3)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.6);
+      final ring = Rect.fromCircle(center: top, radius: 9);
+      canvas.drawCircle(top, 9, Paint()..color = const Color(0x88213A1F));
+      canvas.drawArc(
+          ring,
+          -pi / 2,
+          2 * pi * f.cocoon!,
+          false,
+          Paint()
+            ..color = const Color(0xFFC5E1A5)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..strokeCap = StrokeCap.round);
+    }
+    final hookNear = (Offset(f.x, f.y) - Offset(hookX, hookY)).distance < 230;
+    if (f.shell > 0 && (hookNear || f.shell < stats.shellHits)) {
+      // Pastille couleur os : coups de harpon restants.
+      final p = top + Offset(f.cocoon != null ? 22 : 0, 0);
+      canvas.drawCircle(p, 9, Paint()..color = const Color(0xFFF3E5C8));
+      canvas.drawCircle(
+          p,
+          9,
+          Paint()
+            ..color = const Color(0xFF6D4C41)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.6);
+      final tp = TextPainter(
+          text: TextSpan(text: '${f.shell}', style: const TextStyle(color: Color(0xFF4E342E), fontSize: 11, fontWeight: FontWeight.w900)),
+          textDirection: TextDirection.ltr)
+        ..layout();
+      tp.paint(canvas, p - Offset(tp.width / 2, tp.height / 2));
+    }
+    if (f.crack > 0) {
+      canvas.drawCircle(Offset(f.x, f.y), f.h * 0.6 + 6,
+          Paint()..color = Color.fromRGBO(255, 255, 255, f.crack * 1.2)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+    }
+    // Symbole de colère : quand le prédateur repère un hameçon chargé, se fâche ou fonce.
+    final near = (Offset(f.x, f.y) - Offset(hookX, hookY)).distance < 260 && caughtFish.isNotEmpty;
+    if (f.angry && !f.calm && (f.windup > 0 || f.charge > 0 || near)) {
+      final head = Offset(f.x + f.dir * f.len * 0.25, f.y - f.h * 0.6 - 14);
+      final k = f.windup > 0 ? 1.25 + 0.25 * sin(clock * 30) : (f.charge > 0 ? 1.2 : 0.9);
+      drawAnger(canvas, head, 13 * k);
+    }
+  }
+
+  /// Le « 💢 » des dessins animés : quatre crochets rouges en croix.
+  static void drawAnger(Canvas canvas, Offset c, double r) {
+    final paint = Paint()
+      ..color = const Color(0xFFE53935)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = r * 0.34
+      ..strokeCap = StrokeCap.round;
+    final halo = Paint()
+      ..color = const Color(0xFFFFFFFF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = r * 0.34 + 3
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < 4; i++) {
+      final a = pi / 4 + i * pi / 2;
+      final dir = Offset(cos(a), sin(a));
+      final perp = Offset(-dir.dy, dir.dx);
+      final mid = c + dir * r * 0.75;
+      final path = Path()
+        ..moveTo((mid + perp * r * 0.45).dx, (mid + perp * r * 0.45).dy)
+        ..quadraticBezierTo((c + dir * r * 0.25).dx, (c + dir * r * 0.25).dy, (mid - perp * r * 0.45).dx, (mid - perp * r * 0.45).dy);
+      canvas.drawPath(path, halo);
+      canvas.drawPath(path, paint);
     }
   }
 
@@ -1731,6 +2167,13 @@ class DiveGame extends FlameGame {
     hooked = f;
     phase = DivePhase.reeling;
     final tier = bossTier(f.s);
+    _inverted = prehistoric && (!f.s.boss || prehistoricFight(f.s) == 0);
+    if (prehistoric && f.s.boss && !_inverted) {
+      _boss = prehistoricFight(f.s) == 1 ? _ChaseFight(this, f) : _RedZoneFight(this, f);
+      _showBanner(prehistoricFight(f.s) == 1 ? 'Il te poursuit ! Esquive ses charges' : 'Sors des zones rouges avant qu\'il morde !', 2.2,
+          const Color(0xFFFF8A65));
+      return;
+    }
     if (tier != null) {
       // Les boss profonds ont « évolué » : combat de points faibles.
       _boss = _BossFight(this, f, tier,
@@ -1757,6 +2200,14 @@ class DiveGame extends FlameGame {
     pullCooldown = 1.2;
     reelZone = ((targetX - reelBar.left) / reelBar.width - stats.reelZone / 2).clamp(0.0, 1 - stats.reelZone);
     reelProgress = 0.35;
+    if (_inverted) {
+      // Il part d'un bord, la zone de l'autre.
+      reelFish = reelZone + stats.reelZone / 2 < 0.5 ? 0.92 : 0.08;
+      reelSpeed = 1;
+      if (f.s.boss) reelDifficulty *= 1.35;
+      _showBanner(f.s.boss ? 'Combat de boss ! Il te chasse !' : 'Il te chasse ! Garde-le hors de la zone !', 2, const Color(0xFFFF8A65));
+      return;
+    }
     if (reelTutorial && !_reelTutoDone) {
       _reelTuto = true;
       _reelTutoTime = 0;
@@ -1872,6 +2323,11 @@ class DiveGame extends FlameGame {
       return;
     }
 
+    if (_inverted) {
+      _updateInvertedReel(dt);
+      return;
+    }
+
     // Deuxième phase (il tire, jauge de tension) : retirée, Romain la trouvait incompréhensible.
     if (_tensionPhase && reelStyle == ReelStyle.legende && !reelPhase2 && reelProgress >= 0.6) {
       reelPhase2 = true;
@@ -1934,6 +2390,52 @@ class DiveGame extends FlameGame {
     }
 
     if (reelProgress >= 1) {
+      _reelSuccess();
+    } else if (reelProgress <= 0 || tension >= 1) {
+      _reelFailed(lineBroke: tension >= 1);
+    }
+  }
+
+  /// Ferrage inversé : le poisson fonce vers la zone, on la déplace pour l'esquiver.
+  /// La jauge monte tant qu'il reste dehors, et descend dès qu'il y entre.
+  void _updateInvertedReel(double dt) {
+    final d = reelDifficulty;
+    final zw = stats.reelZone;
+    final bar = reelBar;
+    final want = ((targetX - bar.left) / bar.width - zw / 2).clamp(0.0, 1 - zw);
+    reelZone += (want - reelZone) * min(1.0, dt * 18);
+    final center = reelZone + zw / 2;
+    // Il vise la zone avec un temps de retard, et bondit de temps en temps.
+    reelRetarget -= dt;
+    if (reelTell > 0) {
+      reelTell -= dt;
+      if (reelTell <= 0) reelSpeed = 2.8;
+    }
+    if (reelRetarget <= 0 && reelTell <= 0) {
+      reelTarget = center;
+      reelRetarget = max(0.12, 0.45 - 0.06 * d) * (0.7 + rng.nextDouble() * 0.6);
+      if (reelSpeed > 1.5) {
+        reelSpeed = 1;
+      } else if (rng.nextDouble() < min(0.5, 0.18 + 0.06 * d)) {
+        reelTell = max(0.18, 0.34 - 0.04 * d);
+      }
+    }
+    final vmax = min(1.7, 0.32 + 0.2 * d) * reelSpeed;
+    final step = (reelTarget - reelFish).clamp(-vmax * dt, vmax * dt);
+    reelFish = (reelFish + step).clamp(0.02, 0.98);
+    final inside = reelFish >= reelZone && reelFish <= reelZone + zw;
+    if (inside) _cleanReel = false;
+    final fill = 1 / (1 - stats.cards.reelShorter);
+    reelProgress += dt * (inside ? -0.32 : 0.24 * fill);
+    if (reelProgress >= 1) {
+      _reelSuccess();
+    } else if (reelProgress <= 0) {
+      _reelFailed();
+    }
+  }
+
+  void _reelSuccess() {
+    {
       if (_cleanReel && stats.cards.cleanReelBonus > 0) {
         for (final f in caughtFish) {
           f.mult *= 1 + stats.cards.cleanReelBonus;
@@ -1945,8 +2447,6 @@ class DiveGame extends FlameGame {
       Feel.play(Sfx.ferre);
       _showBanner(caughtFish.length > 1 ? '${caughtFish.length} poissons ferrés !' : 'Ferré !');
       phase = DivePhase.ascending;
-    } else if (reelProgress <= 0 || tension >= 1) {
-      _reelFailed(lineBroke: tension >= 1);
     }
   }
 
@@ -2033,8 +2533,15 @@ class DiveGame extends FlameGame {
 
   // --- Dessin ---
 
-  static Color _waterAt(double depth) {
-    const stops = [
+  static Color _waterAt(double depth, [int world = 0]) {
+    const old = [
+      (0.0, Color(0xFF2A9E8F)),
+      (40.0, Color(0xFF1C6E62)),
+      (120.0, Color(0xFF0F4740)),
+      (250.0, Color(0xFF07261F)),
+      (450.0, Color(0xFF020E0C)),
+    ];
+    final stops = world == 1 ? old : const [
       (0.0, Color(0xFF1E8FB5)),
       (40.0, Color(0xFF0E5C8C)),
       (120.0, Color(0xFF06345C)),
@@ -2077,7 +2584,7 @@ class DiveGame extends FlameGame {
     final topDepth = max(0.0, camY / ppm), bottomDepth = max(0.0, (camY + h) / ppm);
     canvas.drawRect(
       screen,
-      Paint()..shader = Gradient.linear(Offset.zero, Offset(0, h), [_waterAt(topDepth), _waterAt(bottomDepth)]),
+      Paint()..shader = Gradient.linear(Offset.zero, Offset(0, h), [_waterAt(topDepth, realm), _waterAt(bottomDepth, realm)]),
     );
 
     // Rayons de lumière près de la surface.
@@ -2089,7 +2596,11 @@ class DiveGame extends FlameGame {
       final surface = surfaceY;
       canvas.save();
       canvas.clipRect(Rect.fromLTWH(0, 0, w, surface));
-      drawSky(canvas, w, surface, clock);
+      if (prehistoric) {
+        drawPrehistoricSky(canvas, w, surface, clock);
+      } else {
+        drawSky(canvas, w, surface, clock);
+      }
       canvas.restore();
       final wave = Path()..moveTo(0, surface);
       for (double x = 0; x <= w; x += 8) {
@@ -2103,6 +2614,19 @@ class DiveGame extends FlameGame {
           ..color = const Color(0x88E6F6FF),
       );
       drawBoat(canvas, Offset(boatX, surface + boatBob), tilt: boatTilt);
+    }
+
+    // Mer préhistorique : fougères, crinoïdes et ossements dérivent au loin (défilement plus lent).
+    if (prehistoric) {
+      final par = camY * 0.55;
+      final cell = 260.0;
+      final first = (par / cell).floor();
+      for (var c = first; c < first + h / cell + 2; c++) {
+        if (c < 1) continue;
+        final r1 = _hash(c * 13 + 1), r2 = _hash(c * 5 + 9), r3 = _hash(c * 3 + 17);
+        if (r3 < 0.35) continue;
+        drawPrehistoricDrift(canvas, (r2 * 3).floor(), Offset(r1 * w, c * cell + r2 * cell - par), 0.8 + r3 * 0.6, clock, 0.35);
+      }
     }
 
     canvas.save();
@@ -2161,8 +2685,20 @@ class DiveGame extends FlameGame {
         drawFishGlow(canvas, f.s, Offset(f.x, f.y),
             length: f.len, dir: f.dir, color: f.sparkleColor, alpha: 0.55 + 0.3 * sin(clock * 3 + f.x));
       }
+      if (f.cocoon != null) _drawCocoonGlow(canvas, f);
+      final closed = f.closedT > 0;
+      if (closed) {
+        // Ammonite rentrée : on ne voit plus que la coquille (les tentacules sont côté tête).
+        canvas.save();
+        final cut = f.x + f.dir * f.len * 0.1;
+        canvas.clipRect(f.dir > 0
+            ? Rect.fromLTRB(f.x - f.len, f.y - f.len, cut, f.y + f.len)
+            : Rect.fromLTRB(cut, f.y - f.len, f.x + f.len, f.y + f.len));
+      }
       drawFish(canvas, f.s, Offset(f.x, f.y),
-          length: f.len, dir: f.dir, wobble: f.wobble, variant: f.variant, mutation: f.s.boss ? Mutation.aucune : f.mutation);
+          length: f.len, dir: f.dir, wobble: closed ? 0 : f.wobble, variant: f.variant, mutation: f.s.boss ? Mutation.aucune : f.mutation);
+      if (closed) canvas.restore();
+      if (prehistoric) _drawPrehistoricMarks(canvas, f);
       // Petite étoile : variante encore jamais attrapée d'une espèce connue.
       if (stats.cards.sonarLevel >= 2 && _isNewVariant(f)) {
         _drawNewStar(canvas, Offset(f.x + f.len * 0.35, f.y - f.h * 0.6 - 8));
@@ -2756,7 +3292,10 @@ class DiveGame extends FlameGame {
     final inside = reelFish >= reelZone && reelFish <= reelZone + stats.reelZone;
     canvas.drawRRect(
       RRect.fromRectAndRadius(zone, const Radius.circular(17)),
-      Paint()..color = inside ? const Color(0xCC7CFC9A) : const Color(0x997CB8FC),
+      Paint()
+        ..color = _inverted
+            ? (inside ? Color.fromRGBO(255, 82, 82, 0.6 + 0.3 * sin(clock * 25)) : const Color(0xCC7CFC9A))
+            : (inside ? const Color(0xCC7CFC9A) : const Color(0x997CB8FC)),
     );
     // Avant une saccade, il tremble : c'est le signal pour se préparer.
     final shake = reelTell > 0 ? sin(clock * 90) * 3 : 0.0;
@@ -2783,7 +3322,7 @@ class DiveGame extends FlameGame {
         canvas,
         pulling
             ? 'Il tire : laisse-le filer, sinon le fil casse !'
-            : 'Glisse le doigt pour garder le poisson dans la zone',
+            : (_inverted ? 'Il te chasse : garde-le hors de la zone verte !' : 'Glisse le doigt pour garder le poisson dans la zone'),
         Offset(panel.center.dx, prog.bottom + 8),
         size: 11,
         center: true,
@@ -2985,6 +3524,10 @@ class HazardObj {
     switch (kind) {
       case Hazard.courants:
         return (py - y).abs() < ppm * 1.6;
+      case Hazard.bulles:
+        return (px - x).abs() < 22 && (py - y).abs() < ppm * 1.5;
+      case Hazard.algues:
+        return (px - x).abs() < 35 && (py - y).abs() < ppm * 2.5;
       case Hazard.anguilles:
         // Corps allongé : un segment de 90 px derrière la tête.
         final tail = x - dir * 90;

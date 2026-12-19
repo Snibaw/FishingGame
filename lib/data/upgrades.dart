@@ -3,19 +3,21 @@ import 'dart:math';
 import 'cards.dart';
 import 'fleet.dart';
 
+const Set<int> _first = {0}, _second = {1}, _both = {0, 1};
+
 /// Améliorations de la canne, achetées en or. Équilibrage centralisé ici.
 enum Upgrade {
   // Ordre de déblocage voulu par Romain : plomb d'abord, puis du moins au plus intéressant.
   // Plomb et poumons, les plus utiles, coûtent le plus cher et grimpent le plus vite.
-  poumons('Poumons', 'Retiens ton souffle plus longtemps pour plonger plus loin', 90, maxLevel: 25, unlockLevel: 6, growth: 1.42),
-  plomb('Plomb', 'L\'hameçon descend plus vite', 70, maxLevel: 25, unlockLevel: 2, growth: 1.42),
+  poumons('Poumons', 'Retiens ton souffle plus longtemps pour plonger plus loin', 90, maxLevel: 25, unlockLevel: 6, growth: 1.42, worlds: _both),
+  plomb('Plomb', 'L\'hameçon descend plus vite', 70, maxLevel: 25, unlockLevel: 2, growth: 1.42, worlds: _both),
 
   /// Retirée (Romain : un gros hameçon accroche tout et empêche de descendre). Gardée pour les sauvegardes.
   hamecon('Hameçon', 'Retirée', 35, maxLevel: 0, unlockLevel: 9999),
-  criee('Criée', 'Les poissons se vendent plus cher', 110, maxLevel: 30, unlockLevel: 9, growth: 1.38),
+  criee('Criée', 'Les poissons se vendent plus cher', 110, maxLevel: 30, unlockLevel: 9, growth: 1.38, worlds: _both),
   ferrage('Ferrage', 'Agrandit la zone verte du mini-jeu de ferrage', 40, maxLevel: 15, unlockLevel: 3, growth: 1.34),
-  lanterne('Lanterne', 'Plus de lumière autour de l\'hameçon dans le noir', 60, maxLevel: 15, unlockLevel: 7, growth: 1.34),
-  moulinet('Moulinet', 'L\'hameçon suit ton doigt plus vite', 35, maxLevel: 15, unlockLevel: 5, growth: 1.34),
+  lanterne('Lanterne', 'Plus de lumière autour de l\'hameçon dans le noir', 60, maxLevel: 15, unlockLevel: 7, growth: 1.34, worlds: _both),
+  moulinet('Moulinet', 'L\'hameçon suit ton doigt plus vite', 35, maxLevel: 15, unlockLevel: 5, growth: 1.34, worlds: _both),
 
   /// Amélioration rare : 5 niveaux seulement, de plus en plus chers.
   esquive('Esquive', 'Chaque poisson frôlé sans le toucher augmente plus le butin', 600, maxLevel: 5, unlockLevel: 14, growth: 3.2),
@@ -29,10 +31,22 @@ enum Upgrade {
   grattoir('Grattoir', 'Plus d\'écailles par poisson', 400, maxLevel: 20, unlockLevel: 16, growth: 1.3),
   combinaison('Combinaison', 'Les chocs coûtent moins d\'air', 700, maxLevel: 10, unlockLevel: 18, growth: 1.45),
   cuillere('Cuillère scintillante', 'Les variantes (argentées, dorées…) sortent plus souvent', 1500, maxLevel: 10, unlockLevel: 20, growth: 1.6),
-  boiteAppats('Boîte à appâts', 'Un appât acheté dure une plongée de plus par niveau', 2000, maxLevel: 5, unlockLevel: 22, growth: 2.5);
+  boiteAppats('Boîte à appâts', 'Un appât acheté dure une plongée de plus par niveau', 2000, maxLevel: 5, unlockLevel: 22, growth: 2.5),
+
+  // --- Canne en os de la mer préhistorique ---
+  /// Le ferrage y est inversé : une zone plus petite aide (le poisson veut y entrer).
+  discretion('Discrétion', 'Rétrécit la zone verte du ferrage : le poisson qui te chasse a plus de mal à y entrer', 60,
+      maxLevel: 15, unlockLevel: 3, growth: 1.34, worlds: _second),
+  harponOs('Harpon d\'os', 'Perce la coquille des carapacés : 3 coups, puis 2, puis 1', 4000,
+      maxLevel: 3, unlockLevel: 4, growth: 4, worlds: _second),
+  cage('Cage à prises', 'Chance de garder ta prise quand un prédateur en colère la mord', 700,
+      maxLevel: 10, unlockLevel: 8, growth: 1.5, worlds: _second);
 
   const Upgrade(this.label, this.description, this.baseCost,
-      {required this.maxLevel, required this.unlockLevel, this.growth = 1.32});
+      {required this.maxLevel, required this.unlockLevel, this.growth = 1.32, this.worlds = _first});
+
+  /// Mondes où l'amélioration fait partie de la canne (chaque monde a sa canne).
+  final Set<int> worlds;
 
   /// Hausse du prix à chaque niveau.
   final double growth;
@@ -88,6 +102,12 @@ enum Upgrade {
         return '+${6 * level} %';
       case Upgrade.boiteAppats:
         return '${1 + level}';
+      case Upgrade.discretion:
+        return '${(DiveStats.prehistoricZone(level) * 100).round()} %';
+      case Upgrade.harponOs:
+        return level == 0 ? 'Aucun' : '${4 - level} coup${level < 3 ? 's' : ''}';
+      case Upgrade.cage:
+        return '${(DiveStats.cageChanceAt(level) * 100).round()} %';
     }
   }
 
@@ -102,6 +122,7 @@ enum Upgrade {
         Upgrade.combinaison => ' par choc',
         Upgrade.cuillere => ' de variantes',
         Upgrade.boiteAppats => ' plongées par appât',
+        Upgrade.cage => ' de garder la prise',
         _ => '',
       };
 }
@@ -119,7 +140,21 @@ class DiveStats {
     this.hull = false,
     required this.cards,
     this.dodgeStep = 0.05,
+    this.world = 0,
+    this.shellHits = 4,
+    this.cageChance = 0,
   });
+
+  /// Monde de la plongée (0 : la mer, 1 : la mer préhistorique).
+  final int world;
+
+  /// Coups pour percer la coquille d'un carapacé (harpon d'os), et chance de garder sa prise face à un prédateur.
+  final int shellHits;
+  final double cageChance;
+
+  /// Zone de ferrage inversé : plus elle est petite, plus c'est facile (amélioration Discrétion).
+  static double prehistoricZone(int level) => max(0.12, 0.34 - 0.014 * level);
+  static double cageChanceAt(int level) => 0.06 * level;
 
   /// Bonus de butin gagné par poisson frôlé sans le toucher (×1,05, ×1,10…).
   final double dodgeStep;
@@ -129,7 +164,8 @@ class DiveStats {
       [Set<String> cards = const {},
       Map<String, int> cardLevels = const {},
       Map<String, int> crew = const {},
-      Map<BoatUpgrade, int> fleet = const {}]) {
+      Map<BoatUpgrade, int> fleet = const {},
+      int world = 0]) {
     int l(Upgrade u) => levels[u] ?? 0;
     final c = CardEffects(cards, cardLevels);
     // Améliorations des bateaux : leurs niveaux cumulés sur la flotte aident aussi en plongée.
@@ -158,12 +194,17 @@ class DiveStats {
       descentSpeed: (4.5 + 0.9 * l(Upgrade.plomb)) * c.descentMult,
       follow: 5.0 + 1.2 * l(Upgrade.moulinet),
       lightRadius: (170.0 + 30 * l(Upgrade.lanterne)) * c.lightMult,
-      reelZone: min(0.8, 0.24 + 0.022 * l(Upgrade.ferrage) + c.reelZoneBonus),
+      reelZone: world == 1
+          ? max(0.1, prehistoricZone(l(Upgrade.discretion)) - c.reelZoneBonus * 0.5)
+          : min(0.8, 0.24 + 0.022 * l(Upgrade.ferrage) + c.reelZoneBonus),
       mouthRadius: 13.0,
       dodgeStep: 0.05 + 0.01 * l(Upgrade.esquive) + c.dodgeBonus,
       sellMultiplier: (1.0 + 0.12 * l(Upgrade.criee)) * c.sellMult,
-      hull: l(Upgrade.coque) > 0,
+      hull: world == 1 || l(Upgrade.coque) > 0,
       cards: c,
+      world: world,
+      shellHits: 4 - l(Upgrade.harponOs),
+      cageChance: cageChanceAt(l(Upgrade.cage)),
     );
   }
 

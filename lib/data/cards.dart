@@ -52,7 +52,11 @@ class CardDef {
       this.starter = false,
       this.uses = const [],
       this.delay = 0,
-      this.levels});
+      this.levels,
+      this.world});
+
+  /// Carte propre à un monde : gagnable seulement en plongeant dans ce monde (null = tous).
+  final int? world;
 
   /// Nombre de niveaux imposé (sinon : 5, ou 3 pour les légendaires et la mythique).
   final int? levels;
@@ -319,6 +323,20 @@ const List<CardDef> allCards = [
 
   // --- Variantes et mutations ---
   CardDef('chance_shiny', 'Chance shiny', CardFamily.bonus, CardRarity.epique, '+{v} % de chance de variante.', v: _pctBig),
+  // --- Monde 2 : la mer préhistorique (gagnables seulement là-bas) ---
+  CardDef('treve', 'Trêve', CardFamily.gameplay, CardRarity.rare,
+      'Mer préhistorique : {v} % de chance qu\'un prédateur en colère te laisse tranquille.', v: [50, 60, 70, 85, 100], world: 1),
+  CardDef('catalyseur', 'Catalyseur', CardFamily.gameplay, CardRarity.rare,
+      'Mer préhistorique : les cocons évoluent +{v} % plus vite.', v: [30, 60, 90, 120, 150], world: 1),
+  CardDef('echo_coquille', 'Écho de coquille', CardFamily.gameplay, CardRarity.rare,
+      'Mer préhistorique : percer une carapace attire les poissons à {v} m autour vers l\'hameçon.', v: [4, 5, 6, 7, 8], world: 1),
+  CardDef('cocon_taille', 'Cocon de taille', CardFamily.bonus, CardRarity.epique,
+      'Mer préhistorique : un poisson qui évolue a {v} % de chance de devenir minuscule ou géant.', v: [15, 25, 35, 42, 50], world: 1),
+  CardDef('cocon_mutant', 'Cocon mutant', CardFamily.bonus, CardRarity.legendaire,
+      'Mer préhistorique : un poisson qui évolue a {v} % de chance de prendre une variante au hasard.', v: [10, 18, 25], world: 1),
+  CardDef('evolution_legendaire', 'Évolution légendaire', CardFamily.bonus, CardRarity.legendaire,
+      'Mer préhistorique : un poisson qui évolue a {v} % de chance de devenir un boss.', v: [3, 5, 8], world: 1),
+
   CardDef('mutagene', 'Mutagène', CardFamily.bonus, CardRarity.legendaire,
       'Les mutations (géant, lumineux, zébré…) apparaissent ×{v} plus souvent.', v: [2, 3.5, 5]),
 
@@ -415,12 +433,13 @@ List<CardDef> drawCards(Random rng, Set<String> owned, int count,
     Map<String, int> levels = const {},
     CardRarity? atLeast,
     bool sailors = false,
-    bool onlySailors = false}) {
+    bool onlySailors = false,
+    int world = 0}) {
   int lvl(String id) => owned.contains(id) ? (levels[id] ?? 1) : 0;
   // Une carte déjà possédée peut revenir en doublon tant qu'elle n'est pas au niveau maximum
   // (les doublons servent à l'améliorer avec des perles).
   final pool = allCards
-      .where((c) => !c.retired && lvl(c.id) < c.maxLevel && (sailors || !c.isSailor) && (!onlySailors || c.isSailor))
+      .where((c) => !c.retired && lvl(c.id) < c.maxLevel && (sailors || !c.isSailor) && (!onlySailors || c.isSailor) && (c.world == null || c.world == world))
       .toList();
   // Les cartes de départ non choisies reviennent plus tard, aussi rares qu'une épique.
   double weight(CardDef c) =>
@@ -571,7 +590,16 @@ class CardEffects {
     ancientSoul = pct('ame_ancienne');
     seagullRate = has('mouette_apprivoisee') ? v('mouette_apprivoisee') : 1;
     seagullLoot = 1 + w('mouette_apprivoisee') / 100;
+    truceChance = pct('treve');
+    catalyst = 1 + pct('catalyseur');
+    echoRange = v('echo_coquille');
+    sizeCocoon = pct('cocon_taille');
+    mutantCocoon = pct('cocon_mutant');
+    bossEvolve = pct('evolution_legendaire');
   }
+
+  /// Cartes de la mer préhistorique.
+  double truceChance = 0, catalyst = 1, echoRange = 0, sizeCocoon = 0, mutantCocoon = 0, bossEvolve = 0;
 
   late int Function(String) _lv;
 
@@ -580,7 +608,7 @@ class CardEffects {
 
   /// Valeur d'une espèce selon les cartes de zone et d'espèce, et le poisson du jour.
   double valueFor(Species s, {bool daily = false}) =>
-      (zoneValue[Zone.at(s.boss ? s.minDepth - 1 : s.minDepth)] ?? 1) * (speciesValue[s.id] ?? 1) * (daily ? dailyMult : 1);
+      (zoneValue[Zone.at(s.boss ? s.minDepth - 1 : s.minDepth, s.world)] ?? 1) * (speciesValue[s.id] ?? 1) * (daily ? dailyMult : 1);
 
   Map<Zone, double> zoneValue = {};
   final Map<String, double> speciesValue = {};

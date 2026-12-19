@@ -39,7 +39,11 @@ class Species {
     this.glows = false,
     this.erratic = false,
     this.boss = false,
+    this.world = 0,
   });
+
+  /// Monde de l'espèce : 0 la mer, 1 la mer préhistorique.
+  final int world;
 
   final String id;
   final String name;
@@ -321,6 +325,213 @@ const List<Species> allSpecies = [
     length: 300, bodyRatio: 0.45, boss: true, glows: true,
     color: Color(0xFF4A0F2A), belly: Color(0xFFFF6B6B),
   ),
+
+  // --- Monde 2 : la mer préhistorique (dessins de Romain) ---
+  Species(
+    id: 'trilobite', name: 'Trilobite', minDepth: 0, maxDepth: 45, world: 1,
+    rarity: Rarity.commun, value: 20, xp: 8, sizeCm: 10, speed: 45,
+    length: 50, bodyRatio: 0.45,
+    color: Color(0xFF9A5B3A), belly: Color(0xFFD9A57B),
+  ),
+  Species(
+    id: 'pikaia', name: 'Pikaia', minDepth: 0, maxDepth: 45, world: 1,
+    rarity: Rarity.commun, value: 25, xp: 9, sizeCm: 5, speed: 80,
+    length: 48, bodyRatio: 0.2,
+    color: Color(0xFF6E8FB5), belly: Color(0xFFE3ECF5),
+  ),
+  Species(
+    id: 'sacabambaspis', name: 'Sacabambaspis', minDepth: 5, maxDepth: 60, world: 1,
+    rarity: Rarity.peuCommun, value: 60, xp: 18, sizeCm: 25, speed: 55,
+    length: 62, bodyRatio: 0.45,
+    color: Color(0xFF7A6A58), belly: Color(0xFFE6DCCB),
+  ),
+  Species(
+    id: 'opabinia', name: 'Opabinia', minDepth: 10, maxDepth: 60, world: 1,
+    rarity: Rarity.rare, value: 180, xp: 40, sizeCm: 7, speed: 50,
+    length: 56, bodyRatio: 0.35, erratic: true,
+    color: Color(0xFFE39A86), belly: Color(0xFFF6D3C6),
+  ),
+  Species(
+    id: 'ammonite', name: 'Ammonite', minDepth: 40, maxDepth: 110, world: 1,
+    rarity: Rarity.peuCommun, value: 120, xp: 30, sizeCm: 30, speed: 35,
+    length: 66, bodyRatio: 0.8,
+    color: Color(0xFFC98B4F), belly: Color(0xFFF1D2A2),
+  ),
+  Species(
+    id: 'dipterus', name: 'Dipterus', minDepth: 40, maxDepth: 110, world: 1,
+    rarity: Rarity.commun, value: 80, xp: 20, sizeCm: 35, speed: 70,
+    length: 72, bodyRatio: 0.3,
+    color: Color(0xFF7C8FA0), belly: Color(0xFFDDE5EA),
+  ),
+  Species(
+    id: 'bothriolepis', name: 'Bothriolepis', minDepth: 45, maxDepth: 120, world: 1,
+    rarity: Rarity.peuCommun, value: 140, xp: 32, sizeCm: 40, speed: 50,
+    length: 70, bodyRatio: 0.35,
+    color: Color(0xFF9B8463), belly: Color(0xFFE2D3B4),
+  ),
+  Species(
+    id: 'eurypteride', name: 'Euryptéride', minDepth: 50, maxDepth: 120, world: 1,
+    rarity: Rarity.rare, value: 350, xp: 60, sizeCm: 60, speed: 45,
+    length: 80, bodyRatio: 0.5, erratic: true,
+    color: Color(0xFF4B5576), belly: Color(0xFFA9B2CF),
+  ),
+  Species(
+    id: 'cladoselache', name: 'Cladoselache', minDepth: 100, maxDepth: 200, world: 1,
+    rarity: Rarity.commun, value: 250, xp: 45, sizeCm: 180, speed: 120,
+    length: 90, bodyRatio: 0.3,
+    color: Color(0xFF4F6C99), belly: Color(0xFFDCE6F2),
+  ),
+  Species(
+    id: 'stethacanthus', name: 'Stethacanthus', minDepth: 100, maxDepth: 210, world: 1,
+    rarity: Rarity.peuCommun, value: 400, xp: 60, sizeCm: 200, speed: 110,
+    length: 95, bodyRatio: 0.4,
+    color: Color(0xFF7B7F88), belly: Color(0xFFE6E8EC),
+  ),
+  Species(
+    id: 'xiphactinus', name: 'Xiphactinus', minDepth: 110, maxDepth: 220, world: 1,
+    rarity: Rarity.rare, value: 800, xp: 100, sizeCm: 500, speed: 140,
+    length: 110, bodyRatio: 0.35,
+    color: Color(0xFF5E86A8), belly: Color(0xFFE6EEF5),
+  ),
+  Species(
+    id: 'leedsichthys', name: 'Leedsichthys', minDepth: 120, maxDepth: 220, world: 1,
+    rarity: Rarity.epique, value: 2000, xp: 200, sizeCm: 1600, speed: 22,
+    length: 300, bodyRatio: 0.35,
+    color: Color(0xFF6E9CC4), belly: Color(0xFFE1ECF5),
+  ),
+  Species(
+    id: 'ichtyosaure', name: 'Ichtyosaure', minDepth: 200, maxDepth: 360, world: 1,
+    rarity: Rarity.commun, value: 600, xp: 80, sizeCm: 300, speed: 130,
+    length: 110, bodyRatio: 0.3,
+    color: Color(0xFF4A6A9A), belly: Color(0xFFDCE3EE),
+  ),
+  Species(
+    id: 'plesiosaure', name: 'Plésiosaure', minDepth: 210, maxDepth: 360, world: 1,
+    rarity: Rarity.peuCommun, value: 900, xp: 110, sizeCm: 400, speed: 70,
+    length: 120, bodyRatio: 0.5,
+    color: Color(0xFF4F78A0), belly: Color(0xFFE8E1C6),
+  ),
+  Species(
+    id: 'onchopristis', name: 'Onchopristis', minDepth: 220, maxDepth: 370, world: 1,
+    rarity: Rarity.rare, value: 1600, xp: 170, sizeCm: 800, speed: 90,
+    length: 115, bodyRatio: 0.35,
+    color: Color(0xFF8E8C7E), belly: Color(0xFFE0DDD0),
+  ),
+  Species(
+    id: 'belemnite', name: 'Bélemnite', minDepth: 200, maxDepth: 360, world: 1,
+    rarity: Rarity.commun, value: 500, xp: 70, sizeCm: 30, speed: 90,
+    length: 70, bodyRatio: 0.3, erratic: true,
+    color: Color(0xFFD7957E), belly: Color(0xFFF5D5C8),
+  ),
+  Species(
+    id: 'edestus', name: 'Edestus', minDepth: 350, maxDepth: 620, world: 1,
+    rarity: Rarity.commun, value: 1500, xp: 160, sizeCm: 700, speed: 120,
+    length: 120, bodyRatio: 0.3,
+    color: Color(0xFF4D6A93), belly: Color(0xFFDDE5EF),
+  ),
+  Species(
+    id: 'basilosaurus', name: 'Basilosaurus', minDepth: 360, maxDepth: 620, world: 1,
+    rarity: Rarity.peuCommun, value: 2200, xp: 210, sizeCm: 1800, speed: 70,
+    length: 170, bodyRatio: 0.25,
+    color: Color(0xFF3E5578), belly: Color(0xFFC9D2DF),
+  ),
+  Species(
+    id: 'tanystropheus', name: 'Tanystropheus', minDepth: 370, maxDepth: 620, world: 1,
+    rarity: Rarity.rare, value: 3500, xp: 300, sizeCm: 600, speed: 55,
+    length: 140, bodyRatio: 0.6,
+    color: Color(0xFF3F6B8F), belly: Color(0xFFD5E0E6),
+  ),
+  Species(
+    id: 'elasmosaure', name: 'Élasmosaure', minDepth: 380, maxDepth: 620, world: 1,
+    rarity: Rarity.epique, value: 6000, xp: 450, sizeCm: 1400, speed: 60,
+    length: 150, bodyRatio: 0.7,
+    color: Color(0xFF365F94), belly: Color(0xFFC7D4E6),
+  ),
+  Species(
+    id: 'livyatan', name: 'Livyatan', minDepth: 600, maxDepth: 1000, world: 1,
+    rarity: Rarity.commun, value: 4000, xp: 350, sizeCm: 1700, speed: 70,
+    length: 180, bodyRatio: 0.4,
+    color: Color(0xFF3D4D6E), belly: Color(0xFFE6E9EF),
+  ),
+  Species(
+    id: 'shonisaurus', name: 'Shonisaurus', minDepth: 620, maxDepth: 1000, world: 1,
+    rarity: Rarity.peuCommun, value: 5500, xp: 420, sizeCm: 2100, speed: 80,
+    length: 170, bodyRatio: 0.35,
+    color: Color(0xFF4A6585), belly: Color(0xFFD6DEE6),
+  ),
+  Species(
+    id: 'ammonite_geante', name: 'Ammonite géante', minDepth: 650, maxDepth: 1000, world: 1,
+    rarity: Rarity.rare, value: 9000, xp: 600, sizeCm: 200, speed: 30,
+    length: 100, bodyRatio: 0.8, glows: true,
+    color: Color(0xFFC98B4F), belly: Color(0xFFF1D2A2),
+  ),
+  Species(
+    id: 'requin_fantome', name: 'Requin-fantôme primitif', minDepth: 700, maxDepth: 1000, world: 1,
+    rarity: Rarity.legendaire, value: 20000, xp: 900, sizeCm: 300, speed: 110,
+    length: 110, bodyRatio: 0.5, glows: true,
+    color: Color(0xFFA9B8D0), belly: Color(0xFFEEF3FA),
+  ),
+  // Boss du monde 2 : bas (ferrage inversé), moyens (course-poursuite), profonds (zones rouges).
+  Species(
+    id: 'boss_anomalocaris', name: 'Anomalocaris', minDepth: 50, maxDepth: 50, world: 1,
+    rarity: Rarity.legendaire, value: 2000, xp: 500, sizeCm: 100, speed: 90,
+    length: 170, bodyRatio: 0.45, boss: true,
+    color: Color(0xFFC86A5A), belly: Color(0xFFF2C6B2),
+  ),
+  Species(
+    id: 'boss_scorpion', name: 'Scorpion de mer géant', minDepth: 100, maxDepth: 100, world: 1,
+    rarity: Rarity.legendaire, value: 4500, xp: 900, sizeCm: 250, speed: 70,
+    length: 200, bodyRatio: 0.4, boss: true,
+    color: Color(0xFF6B5641), belly: Color(0xFFC9A57A),
+  ),
+  Species(
+    id: 'boss_dunkleosteus', name: 'Dunkleosteus', minDepth: 150, maxDepth: 150, world: 1,
+    rarity: Rarity.legendaire, value: 12000, xp: 1500, sizeCm: 900, speed: 80,
+    length: 220, bodyRatio: 0.4, boss: true,
+    color: Color(0xFF5D6B80), belly: Color(0xFFD9DEE5),
+  ),
+  Species(
+    id: 'boss_orthocone', name: 'Orthocône géant', minDepth: 200, maxDepth: 200, world: 1,
+    rarity: Rarity.legendaire, value: 18000, xp: 2000, sizeCm: 1100, speed: 50,
+    length: 260, bodyRatio: 0.2, boss: true,
+    color: Color(0xFFB9A27F), belly: Color(0xFFE07A62),
+  ),
+  Species(
+    id: 'boss_archelon', name: 'Archelon', minDepth: 250, maxDepth: 250, world: 1,
+    rarity: Rarity.legendaire, value: 25000, xp: 2500, sizeCm: 460, speed: 60,
+    length: 240, bodyRatio: 0.4, boss: true,
+    color: Color(0xFF4F6E95), belly: Color(0xFFE3D3AE),
+  ),
+  Species(
+    id: 'boss_liopleurodon', name: 'Liopleurodon', minDepth: 300, maxDepth: 300, world: 1,
+    rarity: Rarity.legendaire, value: 35000, xp: 3000, sizeCm: 1000, speed: 90,
+    length: 260, bodyRatio: 0.25, boss: true,
+    color: Color(0xFF3E5A80), belly: Color(0xFFD8DEE8),
+  ),
+  Species(
+    id: 'boss_kronosaure', name: 'Kronosaure', minDepth: 350, maxDepth: 350, world: 1,
+    rarity: Rarity.legendaire, value: 50000, xp: 3500, sizeCm: 1100, speed: 90,
+    length: 270, bodyRatio: 0.2, boss: true,
+    color: Color(0xFF34507A), belly: Color(0xFFD2DAE6),
+  ),
+  Species(
+    id: 'boss_helicoprion', name: 'Hélicoprion', minDepth: 450, maxDepth: 450, world: 1,
+    rarity: Rarity.legendaire, value: 75000, xp: 4500, sizeCm: 800, speed: 100,
+    length: 260, bodyRatio: 0.3, boss: true,
+    color: Color(0xFF4E6585), belly: Color(0xFFDDE3EA),
+  ),
+  Species(
+    id: 'boss_mosasaure', name: 'Mosasaure', minDepth: 700, maxDepth: 700, world: 1,
+    rarity: Rarity.legendaire, value: 125000, xp: 6500, sizeCm: 1700, speed: 90,
+    length: 280, bodyRatio: 0.2, boss: true,
+    color: Color(0xFF2F4A72), belly: Color(0xFFD5DCE6),
+  ),
+  Species(
+    id: 'boss_megalodon', name: 'Mégalodon', minDepth: 950, maxDepth: 950, world: 1,
+    rarity: Rarity.legendaire, value: 300000, xp: 10000, sizeCm: 1800, speed: 100,
+    length: 300, bodyRatio: 0.3, boss: true,
+    color: Color(0xFF51657F), belly: Color(0xFFEEF1F5),
+  ),
 ];
 
 Species speciesById(String id) => allSpecies.firstWhere((s) => s.id == id);
@@ -358,19 +569,93 @@ const Map<String, String> reelTraits = {
   'dumbo': 'lent',
   'chimere': 'saccades',
   'vampire': 'feinte',
+  'trilobite': 'lent',
+  'pikaia': 'nerveux',
+  'sacabambaspis': 'simple',
+  'opabinia': 'feinte',
+  'ammonite': 'lent',
+  'dipterus': 'simple',
+  'bothriolepis': 'saccades',
+  'eurypteride': 'feinte',
+  'cladoselache': 'nerveux',
+  'stethacanthus': 'saccades',
+  'xiphactinus': 'feinte',
+  'leedsichthys': 'lent',
+  'ichtyosaure': 'nerveux',
+  'plesiosaure': 'lent',
+  'onchopristis': 'saccades',
+  'belemnite': 'nerveux',
+  'edestus': 'saccades',
+  'basilosaurus': 'lent',
+  'tanystropheus': 'feinte',
+  'elasmosaure': 'lent',
+  'livyatan': 'saccades',
+  'shonisaurus': 'nerveux',
+  'ammonite_geante': 'lent',
 };
 
-/// Les boss, du moins profond au plus profond.
-final List<Species> bossLadder = allSpecies.where((s) => s.boss).toList()..sort((a, b) => a.minDepth.compareTo(b.minDepth));
+/// Les boss de la mer, du moins profond au plus profond.
+final List<Species> bossLadder = bossLadderOf(0);
+
+/// Les boss d'un monde, du moins profond au plus profond.
+List<Species> bossLadderOf(int world) =>
+    allSpecies.where((s) => s.boss && s.world == world).toList()..sort((a, b) => a.minDepth.compareTo(b.minDepth));
+
+/// Espèces d'un monde (hors boss).
+List<Species> speciesOfWorld(int world) => allSpecies.where((s) => !s.boss && s.world == world).toList();
+
+/// --- Mécaniques de la mer préhistorique ---
+
+/// Prédateurs en colère : dès qu'ils voient l'hameçon, ils foncent dessus pour manger une prise.
+const Set<String> angrySpecies = {'cladoselache', 'stethacanthus', 'xiphactinus', 'onchopristis', 'edestus', 'livyatan'};
+
+/// Carapacés : il faut percer leur coquille (harpon d'os) avant de pouvoir les accrocher.
+const Set<String> armoredSpecies = {'trilobite', 'bothriolepis', 'ammonite', 'ammonite_geante'};
+
+/// Rentrent dans leur coquille quand l'hameçon arrive par devant (les tentacules sont à droite du dessin).
+const Set<String> shellSpecies = {'ammonite', 'ammonite_geante'};
+
+/// Évolution en direct : un poisson dans un cocon devient l'espèce suivante s'il reste près de l'hameçon.
+const Map<String, String> evolutions = {
+  'trilobite': 'opabinia',
+  'pikaia': 'sacabambaspis',
+  'sacabambaspis': 'opabinia',
+  'dipterus': 'bothriolepis',
+  'bothriolepis': 'eurypteride',
+  'cladoselache': 'stethacanthus',
+  'stethacanthus': 'xiphactinus',
+  'belemnite': 'ichtyosaure',
+  'ichtyosaure': 'plesiosaure',
+  'plesiosaure': 'onchopristis',
+  'edestus': 'basilosaurus',
+  'basilosaurus': 'tanystropheus',
+  'tanystropheus': 'elasmosaure',
+  'livyatan': 'shonisaurus',
+  'shonisaurus': 'requin_fantome',
+};
+
+/// Le géant plateforme : il porte de petits poissons sur son dos.
+const String platformSpecies = 'leedsichthys';
 
 /// Mode de combat d'un boss selon sa profondeur (règle de Romain) :
 /// 100 m ou moins = mini-jeu classique (null) ; 150 à 350 m = points faibles (0) ;
 /// 400 m et plus = points faibles + harpon (1), les deux derniers étant les plus durs (2).
 int? bossTier(Species s) {
-  if (!s.boss || s.minDepth <= 100) return null;
+  if (!s.boss || s.minDepth <= 100 || s.world != 0) return null;
   if (s.minDepth < 400) return 0;
   return s.minDepth >= 700 ? 2 : 1;
 }
 
 /// Le dernier boss qu'on croise au-dessus d'une espèce (le crabe pour les eaux de surface).
-Species bossAbove(Species s) => bossLadder.lastWhere((b) => b.minDepth <= s.minDepth, orElse: () => bossLadder.first);
+Species bossAbove(Species s) {
+  final ladder = bossLadderOf(s.world);
+  return ladder.lastWhere((b) => b.minDepth <= s.minDepth, orElse: () => ladder.first);
+}
+
+/// Combat d'un boss de la mer préhistorique : 0 ferrage inversé (jusqu'à 150 m),
+/// 1 course-poursuite (200 à 350 m), 2 zones rouges (450 m et plus). Null hors de ce monde.
+int? prehistoricFight(Species s) {
+  if (!s.boss || s.world != 1) return null;
+  if (s.minDepth <= 150) return 0;
+  return s.minDepth < 400 ? 1 : 2;
+}

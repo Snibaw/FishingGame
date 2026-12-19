@@ -151,3 +151,104 @@ void drawSeabed(Canvas canvas, Rect area, double t) {
     );
   }
 }
+
+/// Ciel de la mer préhistorique : couchant orangé, volcans fumants à l'horizon, ptérosaures au loin.
+void drawPrehistoricSky(Canvas canvas, double w, double horizon, double t) {
+  canvas.drawRect(
+      Rect.fromLTWH(0, 0, w, horizon),
+      Paint()
+        ..shader = Gradient.linear(Offset(0, horizon - 520), Offset(0, horizon),
+            const [Color(0xFF5B3A52), Color(0xFFD9764A), Color(0xFFF6C27A)], [0, 0.65, 1]));
+  // Soleil voilé.
+  canvas.drawCircle(Offset(w * 0.72, horizon - 150), 34, Paint()..color = const Color(0xCCFFE0A3));
+  canvas.drawCircle(Offset(w * 0.72, horizon - 150), 60,
+      Paint()..color = const Color(0x55FFD08A)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 22));
+  // Volcans : silhouettes violettes, cratère rougeoyant, panache de fumée.
+  void volcano(double cx, double base, double hw, double ht, Color col) {
+    final top = base - ht;
+    final path = Path()
+      ..moveTo(cx - hw, base)
+      ..quadraticBezierTo(cx - hw * 0.35, top + ht * 0.25, cx - hw * 0.14, top)
+      ..lineTo(cx + hw * 0.14, top)
+      ..quadraticBezierTo(cx + hw * 0.35, top + ht * 0.25, cx + hw, base)
+      ..close();
+    canvas.drawPath(path, Paint()..color = col);
+    canvas.drawOval(Rect.fromCenter(center: Offset(cx, top + 2), width: hw * 0.3, height: 8),
+        Paint()..color = Color.fromRGBO(255, 120, 40, 0.75 + 0.2 * sin(t * 3 + cx))..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+    for (var i = 0; i < 6; i++) {
+      final k = ((t * 0.12 + i / 6) % 1.0);
+      canvas.drawCircle(Offset(cx + sin(k * 4 + i) * 10 + k * 40, top - 10 - k * 120), 10 + k * 26,
+          Paint()..color = Color.fromRGBO(70, 55, 65, 0.45 * (1 - k)));
+    }
+  }
+
+  volcano(w * 0.22, horizon, w * 0.3, 120, const Color(0xFF4A2F45));
+  volcano(w * 0.86, horizon, w * 0.22, 78, const Color(0xFF5C3A4E));
+  // Ptérosaures qui planent.
+  final wing = Paint()
+    ..color = const Color(0xFF3B2638)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2.2
+    ..strokeCap = StrokeCap.round;
+  for (var i = 0; i < 3; i++) {
+    final x = ((t * (14 + i * 5) + i * 160) % (w + 80)) - 40;
+    final y = horizon - 230 + i * 34 + sin(t + i) * 6;
+    final flap = sin(t * 2.5 + i) * 4;
+    canvas.drawPath(
+        Path()
+          ..moveTo(x - 14, y - flap)
+          ..quadraticBezierTo(x - 6, y - 6, x, y)
+          ..quadraticBezierTo(x + 6, y - 6, x + 14, y - flap),
+        wing);
+  }
+  // Ligne d'horizon brumeuse.
+  canvas.drawRect(Rect.fromLTWH(0, horizon - 14, w, 14),
+      Paint()..shader = Gradient.linear(Offset(0, horizon - 14), Offset(0, horizon), const [Color(0x00F6C27A), Color(0xAAF6C27A)]));
+}
+
+/// Débris flottants de la mer préhistorique (pas de fond : tout dérive) — fougères, crinoïdes, ossements.
+void drawPrehistoricDrift(Canvas canvas, int kind, Offset c, double s, double t, double alpha) {
+  final col = Color.fromRGBO(20, 45, 35, alpha);
+  final stroke = Paint()
+    ..color = col
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 3 * s
+    ..strokeCap = StrokeCap.round;
+  switch (kind) {
+    case 0: // Fronde de fougère
+      final sway = sin(t * 0.8 + c.dx) * 0.15;
+      canvas.save();
+      canvas.translate(c.dx, c.dy);
+      canvas.rotate(-0.6 + sway);
+      canvas.drawLine(Offset.zero, Offset(0, -70 * s), stroke);
+      for (var i = 1; i < 9; i++) {
+        final y = -i * 8.0 * s;
+        final l = (22 - i * 2) * s;
+        canvas.drawLine(Offset(0, y), Offset(-l, y - 6 * s), stroke..strokeWidth = 2 * s);
+        canvas.drawLine(Offset(0, y), Offset(l, y - 6 * s), stroke);
+      }
+      canvas.restore();
+    case 1: // Crinoïde (lys de mer) arraché qui dérive
+      final path = Path()..moveTo(c.dx, c.dy + 50 * s);
+      for (var k = 1; k <= 6; k++) {
+        path.lineTo(c.dx + sin(t + k) * 4 * s, c.dy + 50 * s - k * 9 * s);
+      }
+      canvas.drawPath(path, stroke);
+      for (var i = 0; i < 7; i++) {
+        final a = -pi / 2 + (i - 3) * 0.35 + sin(t * 1.2 + i) * 0.08;
+        final tip = Offset(c.dx, c.dy - 4 * s) + Offset(cos(a), sin(a)) * 26 * s;
+        canvas.drawLine(Offset(c.dx, c.dy - 4 * s), tip, stroke..strokeWidth = 2 * s);
+      }
+    default: // Os : vertèbres et côtes
+      canvas.save();
+      canvas.translate(c.dx, c.dy);
+      canvas.rotate(sin(t * 0.3 + c.dy) * 0.2);
+      final fill = Paint()..color = col;
+      for (var i = 0; i < 5; i++) {
+        canvas.drawOval(Rect.fromCenter(center: Offset(i * 13.0 * s, 0), width: 10 * s, height: 7 * s), fill);
+        canvas.drawArc(Rect.fromCenter(center: Offset(i * 13.0 * s, 18 * s), width: 14 * s, height: 36 * s), -pi, pi * 0.9, false,
+            stroke..strokeWidth = 2.2 * s);
+      }
+      canvas.restore();
+  }
+}

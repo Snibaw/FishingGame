@@ -158,7 +158,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       PageRouteBuilder(
         pageBuilder: (_, _, _) => DiveScreen(
           stats: diveStats,
-          intro: _SeaPainter.ambientAt(_clock.elapsedMilliseconds / 1000 * 2 * pi / 6, MediaQuery.sizeOf(context)),
+          intro: _SeaPainter.ambientAt(_clock.elapsedMilliseconds / 1000 * 2 * pi / 6, MediaQuery.sizeOf(context), world: player.world),
           tutorial: player.dives < 2,
           reelTutorial: player.bestiary.isEmpty,
         ),
@@ -264,7 +264,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     fx.leviathan = player.leviathanAvailable;
     // Chaque boss attend à sa profondeur, dès qu'on l'atteint.
     fx.bosses = true;
-    fx.recordDepth = player.bestDepth;
+    fx.recordDepth = player.worldBest;
     fx.known = player.bestiary.keys.toSet();
     fx.knownVariants = {
       for (final e in player.bestiary.entries)
@@ -318,6 +318,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       sellMultiplier: sell,
       hull: st.hull,
       cards: fx,
+      world: st.world,
+      shellHits: st.shellHits,
+      cageChance: st.cageChance,
     );
   }
 
@@ -380,7 +383,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       painter: _SeaPainter(_clock.elapsedMilliseconds / 1000 * 2 * pi / 6,
                           hour: DateTime.now().hour + DateTime.now().minute / 60,
                           fleet: player.fleet.length,
-                          record: player.bestDepth)),
+                          record: player.worldBest,
+                          world: player.world)),
                 ),
                 ),
               ),
@@ -433,6 +437,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     ),
                                     const SizedBox(width: 8),
                                   ],
+                                  if (player.ascensions > 0) ...[
+                                    _SmallRound(
+                                      icon: Icons.public_rounded,
+                                      badge: player.worldUnlocked(1) && player.bestDepth2 == 0 && player.world == 0,
+                                      tooltip: 'Mondes',
+                                      onTap: () => showWorldsSheet(context, player),
+                                    ),
+                                    const SizedBox(width: 8),
+                                  ],
                                   _SmallRound(
                                     icon: Icons.history_rounded,
                                     tooltip: 'Historique',
@@ -452,6 +465,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 ),
                             ]),
                           ],
+                        ),
+                      ],
+                      if (player.world == 1) ...[
+                        const SizedBox(height: 8),
+                        GestureDetector(
+                          onTap: () => showWorldsSheet(context, player),
+                          child: const _Glass(
+                            child: Text('La mer préhistorique',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: Color(0xFF1C6E62), fontWeight: FontWeight.w900)),
+                          ),
                         ),
                       ],
                       if (player.bait != null) ...[
@@ -702,9 +726,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   /// Le prochain objectif du joueur (bouton rond Objectif).
   String? _goal() {
-    final record = player.bestDepth;
-    final hull = player.levelOf(Upgrade.coque) > 0;
-    for (final b in bossLadder) {
+    final record = player.worldBest;
+    final hull = player.levelOf(Upgrade.coque) > 0 || player.world == 1;
+    for (final b in bossLadderOf(player.world)) {
       if (player.bossesBeaten.contains(b.id)) continue;
       final d = b.minDepth.round();
       if (d >= 600 && !hull) {
@@ -713,6 +737,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       }
       return record + 5 >= d ? 'Bats le boss : ${b.name} ($d m)' : 'Descends à $d m pour trouver ${b.name}';
     }
+    if (player.worldUnlocked(1) && player.bestDepth2 == 0) return 'Plonge dans la mer préhistorique (bouton Mondes)';
     if (player.level < Player.ascensionLevel) return 'Atteins le niveau ${Player.ascensionLevel}';
     return 'Fais ton ascension';
   }
@@ -1200,7 +1225,10 @@ class _RoundAction extends StatelessWidget {
 /// Décor de la surface (style réaliste) : ciel, montagnes, barque, et la mer vue en coupe
 /// avec ses rayons de lumière, quelques poissons et le fond.
 class _SeaPainter extends CustomPainter {
-  _SeaPainter(this.t, {this.hour = 12, this.fleet = 0, this.record = 0});
+  _SeaPainter(this.t, {this.hour = 12, this.fleet = 0, this.record = 0, this.world = 0});
+
+  /// Monde choisi : la mer préhistorique a son ciel de volcans et ses propres poissons.
+  final int world;
 
   /// Record de profondeur : la même planche qu'au départ de la plongée.
   final double record;
@@ -1217,15 +1245,20 @@ class _SeaPainter extends CustomPainter {
     for (final id in ['sardine', 'maquereau', 'poisson_clown', 'rouget', 'dorade', 'sardine', 'bar'])
       allSpecies.firstWhere((s) => s.id == id),
   ];
+  static final _ambient2 = [
+    for (final id in ['pikaia', 'trilobite', 'sacabambaspis', 'dipterus', 'pikaia', 'opabinia', 'sacabambaspis'])
+      allSpecies.firstWhere((s) => s.id == id),
+  ];
 
   /// Position des poissons de l'accueil à l'instant [t] : la plongée reprend exactement les mêmes.
-  static List<IntroFish> ambientAt(double t, Size size) {
+  static List<IntroFish> ambientAt(double t, Size size, {int world = 0}) {
     final w = size.width, h = size.height;
     final horizon = h * 0.36;
+    final list = world == 1 ? _ambient2 : _ambient;
     return [
-      for (var i = 0; i < _ambient.length; i++)
+      for (var i = 0; i < list.length; i++)
         () {
-          final s = _ambient[i];
+          final s = list[i];
           final dir = i.isEven ? 1.0 : -1.0;
           final speed = 0.03 + (i % 3) * 0.015;
           var p = (t / (2 * pi) * speed * 6 + i * 0.37) % 1.4 - 0.2;
@@ -1243,30 +1276,42 @@ class _SeaPainter extends CustomPainter {
     // Même cadrage que le début de la plongée (surface à 36 % de la hauteur, bateau au même endroit).
     final horizon = h * 0.36;
 
-    drawSky(canvas, w, horizon, t);
-    _tintSky(canvas, w, horizon);
-    _fleetOnHorizon(canvas, w, horizon);
+    final old = world == 1;
+    if (old) {
+      drawPrehistoricSky(canvas, w, horizon, t);
+    } else {
+      drawSky(canvas, w, horizon, t);
+      _tintSky(canvas, w, horizon);
+      _fleetOnHorizon(canvas, w, horizon);
+    }
 
     // Mer en coupe : surface sombre puis profondeur.
     final sea = Rect.fromLTWH(0, horizon, w, h - horizon);
     canvas.drawRect(
       sea,
       Paint()
-        ..shader = ui.Gradient.linear(Offset(0, horizon), Offset(0, h), const [
-          Color(0xFF1E8FB5),
-          Color(0xFF0E5C8C),
-          Color(0xFF06345C),
-          Color(0xFF021A33),
-        ], const [0, 0.3, 0.7, 1]),
+        ..shader = ui.Gradient.linear(
+            Offset(0, horizon),
+            Offset(0, h),
+            old
+                ? const [Color(0xFF2A9E8F), Color(0xFF1C6E62), Color(0xFF0F4740), Color(0xFF07261F)]
+                : const [Color(0xFF1E8FB5), Color(0xFF0E5C8C), Color(0xFF06345C), Color(0xFF021A33)],
+            const [0, 0.3, 0.7, 1]),
     );
     drawLightRays(canvas, sea, t, 1);
+    if (old) {
+      // Pas de fond dans la mer préhistorique : des débris dérivent.
+      for (var i = 0; i < 5; i++) {
+        drawPrehistoricDrift(canvas, i % 3, Offset(w * (0.1 + 0.2 * i), horizon + (h - horizon) * (0.35 + 0.12 * (i % 3))), 1.0, t / 2, 0.3);
+      }
+    }
 
     // Quelques poissons qui passent, à des profondeurs différentes.
-    for (final f in ambientAt(t, size)) {
+    for (final f in ambientAt(t, size, world: world)) {
       drawFish(canvas, f.s, Offset(f.x, f.y), length: f.len, dir: f.dir, wobble: t * 6 + f.y);
     }
 
-    drawSeabed(canvas, Rect.fromLTWH(0, h - 220, w, 220), t);
+    if (!old) drawSeabed(canvas, Rect.fromLTWH(0, h - 220, w, 220), t);
     // Même horloge qu'en plongée (secondes) : la planche y reprend exactement sa place.
     if (record >= 5) drawRecordSign(canvas, w, horizon, record, t / (2 * pi / 6));
 

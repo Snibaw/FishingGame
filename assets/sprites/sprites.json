@@ -320,6 +320,278 @@
     281,
     121
    ]
+  },
+  "trilobite": {
+   "w": 360,
+   "h": 187,
+   "mouth": [
+    356,
+    86
+   ]
+  },
+  "pikaia": {
+   "w": 360,
+   "h": 112,
+   "mouth": [
+    357,
+    38
+   ]
+  },
+  "sacabambaspis": {
+   "w": 360,
+   "h": 167,
+   "mouth": [
+    356,
+    87
+   ]
+  },
+  "opabinia": {
+   "w": 360,
+   "h": 135,
+   "mouth": [
+    357,
+    99
+   ]
+  },
+  "ammonite": {
+   "w": 360,
+   "h": 295,
+   "mouth": [
+    355,
+    221
+   ]
+  },
+  "dipterus": {
+   "w": 360,
+   "h": 158,
+   "mouth": [
+    356,
+    79
+   ]
+  },
+  "bothriolepis": {
+   "w": 360,
+   "h": 163,
+   "mouth": [
+    356,
+    97
+   ]
+  },
+  "eurypteride": {
+   "w": 360,
+   "h": 220,
+   "mouth": [
+    357,
+    87
+   ]
+  },
+  "cladoselache": {
+   "w": 360,
+   "h": 169,
+   "mouth": [
+    356,
+    101
+   ]
+  },
+  "stethacanthus": {
+   "w": 360,
+   "h": 191,
+   "mouth": [
+    356,
+    95
+   ]
+  },
+  "xiphactinus": {
+   "w": 360,
+   "h": 136,
+   "mouth": [
+    357,
+    39
+   ]
+  },
+  "leedsichthys": {
+   "w": 560,
+   "h": 189,
+   "mouth": [
+    556,
+    91
+   ]
+  },
+  "ichtyosaure": {
+   "w": 360,
+   "h": 143,
+   "mouth": [
+    357,
+    62
+   ]
+  },
+  "plesiosaure": {
+   "w": 360,
+   "h": 182,
+   "mouth": [
+    357,
+    38
+   ]
+  },
+  "onchopristis": {
+   "w": 360,
+   "h": 141,
+   "mouth": [
+    357,
+    68
+   ]
+  },
+  "belemnite": {
+   "w": 360,
+   "h": 104,
+   "mouth": [
+    357,
+    44
+   ]
+  },
+  "edestus": {
+   "w": 360,
+   "h": 116,
+   "mouth": [
+    357,
+    45
+   ]
+  },
+  "basilosaurus": {
+   "w": 360,
+   "h": 96,
+   "mouth": [
+    358,
+    20
+   ]
+  },
+  "tanystropheus": {
+   "w": 360,
+   "h": 218,
+   "mouth": [
+    356,
+    24
+   ]
+  },
+  "elasmosaure": {
+   "w": 360,
+   "h": 250,
+   "mouth": [
+    357,
+    19
+   ]
+  },
+  "livyatan": {
+   "w": 360,
+   "h": 147,
+   "mouth": [
+    357,
+    40
+   ]
+  },
+  "shonisaurus": {
+   "w": 360,
+   "h": 159,
+   "mouth": [
+    357,
+    12
+   ]
+  },
+  "ammonite_geante": {
+   "w": 360,
+   "h": 315,
+   "mouth": [
+    355,
+    213
+   ]
+  },
+  "requin_fantome": {
+   "w": 360,
+   "h": 273,
+   "mouth": [
+    356,
+    28
+   ]
+  },
+  "boss_anomalocaris": {
+   "w": 560,
+   "h": 225,
+   "mouth": [
+    556,
+    160
+   ]
+  },
+  "boss_scorpion": {
+   "w": 560,
+   "h": 224,
+   "mouth": [
+    556,
+    163
+   ]
+  },
+  "boss_dunkleosteus": {
+   "w": 560,
+   "h": 209,
+   "mouth": [
+    557,
+    95
+   ]
+  },
+  "boss_orthocone": {
+   "w": 560,
+   "h": 129,
+   "mouth": [
+    558,
+    69
+   ]
+  },
+  "boss_archelon": {
+   "w": 560,
+   "h": 200,
+   "mouth": [
+    557,
+    89
+   ]
+  },
+  "boss_liopleurodon": {
+   "w": 560,
+   "h": 140,
+   "mouth": [
+    558,
+    61
+   ]
+  },
+  "boss_kronosaure": {
+   "w": 560,
+   "h": 127,
+   "mouth": [
+    558,
+    27
+   ]
+  },
+  "boss_helicoprion": {
+   "w": 560,
+   "h": 190,
+   "mouth": [
+    557,
+    64
+   ]
+  },
+  "boss_mosasaure": {
+   "w": 560,
+   "h": 141,
+   "mouth": [
+    558,
+    35
+   ]
+  },
+  "boss_megalodon": {
+   "w": 560,
+   "h": 181,
+   "mouth": [
+    558,
+    68
+   ]
   }
  },
  "hazards": {

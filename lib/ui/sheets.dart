@@ -112,7 +112,7 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
           padding: const EdgeInsets.all(16),
           children: [
             Row(children: [
-              Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Améliorations', style: Sea.titleStyle))),
+              Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(player.world == 1 ? 'Canne en os' : 'Améliorations', style: Sea.titleStyle))),
               Text('${player.gold} or', style: const TextStyle(fontSize: 18, color: Color(0xFFCF8806))),
             ]),
             const SizedBox(height: 12),
@@ -152,7 +152,7 @@ class _UpgradeTile extends StatelessWidget {
             : player.level < upgrade.unlockLevel
                 ? 'Niveau ${upgrade.unlockLevel}'
                 : null;
-    final cost = upgrade.costAt(lvl);
+    final cost = player.upgradeCost(upgrade);
     final isNew = !player.seenUpgrades.contains(upgrade.name);
     return Stack(clipBehavior: Clip.none, children: [
       Card(
@@ -226,7 +226,7 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
               sliver: SliverToBoxAdapter(
                 child: Row(children: [
                   Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Bestiaire', style: Sea.titleStyle))),
-                  Text('${player.bestiary.length}/${allSpecies.length}', style: const TextStyle(fontSize: 18, color: Sea.inkSoft)),
+                  Text('${player.bestiary.length}/${allSpecies.where((s) => s.world == 0 || player.worldUnlocked(s.world)).length}', style: const TextStyle(fontSize: 18, color: Sea.inkSoft)),
                   const SizedBox(width: 8),
                   FilledButton.icon(
                     style: FilledButton.styleFrom(backgroundColor: Sea.teal, padding: const EdgeInsets.symmetric(horizontal: 12)),
@@ -253,17 +253,26 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
                 ),
               ),
             // Une section par zone : on ne voit le nom d'une zone qu'une fois qu'on l'a atteinte.
-            for (final z in Zone.values) ...[
+            // Les mondes ouverts se suivent, celui où l'on pêche en premier.
+            for (final z in [
+              for (final w in [player.world, for (var o = 0; o < Player.playableWorlds; o++) if (o != player.world) o])
+                if (player.worldUnlocked(w)) ...Zone.of(w)
+            ]) ...[
+              if (z == Zone.of(z.world).first && player.worldUnlocked(1))
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+                  sliver: SliverToBoxAdapter(child: Text(Player.worldNames[z.world], style: Sea.titleStyle)),
+                ),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
                 sliver: SliverToBoxAdapter(
                   child: Text(
-                    player.bestDepth >= z.top ? '${z.label}  (${z.top.round()} m${z.bottomless ? ' et plus' : ' à ${z.bottom.round()} m'})' : 'Zone inconnue',
+                    player.bestDepthOf(z.world) >= z.top ? '${z.label}  (${z.top.round()} m${z.bottomless ? ' et plus' : ' à ${z.bottom.round()} m'})' : 'Zone inconnue',
                     style: const TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w800, fontSize: 16),
                   ),
                 ),
               ),
-              if (player.bestDepth >= z.top)
+              if (player.bestDepthOf(z.world) >= z.top)
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
                   sliver: SliverToBoxAdapter(child: _ZoneCollection(player: player, zone: z)),
@@ -454,7 +463,7 @@ class _StreakTile extends StatelessWidget {
 
 /// Espèces rangées par zone (selon le haut de leur profondeur), boss à la fin.
 List<Species> _speciesOf(Zone z) {
-  final list = allSpecies.where((s) => Zone.at(s.boss ? s.minDepth - 1 : s.minDepth) == z).toList()
+  final list = allSpecies.where((s) => s.world == z.world && Zone.at(s.boss ? s.minDepth - 1 : s.minDepth, s.world) == z).toList()
     ..sort((a, b) => a.boss != b.boss ? (a.boss ? 1 : -1) : a.minDepth.compareTo(b.minDepth));
   return list;
 }
@@ -2732,12 +2741,13 @@ Future<void> showRegionMap(BuildContext context, Player player) {
         padding: const EdgeInsets.fromLTRB(14, 16, 14, 24),
         children: [
           const Text('Carte des régions', style: Sea.titleStyle),
-          Text('Ton record : ${player.bestDepth.round()} m', style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
+          Text('${Player.worldNames[player.world]}, ton record : ${player.worldBest.round()} m',
+              style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(18),
             child: Column(children: [
-              for (final z in Zone.values) _RegionBand(player: player, zone: z),
+              for (final z in Zone.of(player.world)) _RegionBand(player: player, zone: z),
             ]),
           ),
         ],
@@ -2755,12 +2765,13 @@ class _RegionBand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final z = zone;
-    final known = player.bestDepth >= z.top || z == Zone.lagon;
+    final best = player.bestDepthOf(z.world);
+    final known = best >= z.top || z == Zone.of(z.world).first;
     final species = Player.speciesOfZone(z);
     final got = species.where((s) => player.bestiary.containsKey(s.id)).length;
-    final bosses = bossLadder.where((b) => Zone.at(b.minDepth - 1) == z).toList();
+    final bosses = bossLadderOf(z.world).where((b) => Zone.at(b.minDepth - 1, z.world) == z).toList();
     final locked = z == Zone.fosse && player.levelOf(Upgrade.coque) == 0;
-    final light = z.index == 0;
+    final light = z == Zone.of(z.world).first;
     final text = light ? Sea.ink : Colors.white;
     final soft = light ? Sea.inkSoft : const Color(0xCCFFFFFF);
     return Container(
@@ -2828,12 +2839,12 @@ class _RegionBand extends StatelessWidget {
               ),
           ]),
         ],
-        if (player.bestDepth >= z.top && (z.bottomless || player.bestDepth < z.bottom)) ...[
+        if (best >= z.top && (z.bottomless || best < z.bottom)) ...[
           const SizedBox(height: 8),
           Row(children: [
             const Icon(Icons.flag_rounded, color: Sea.gold, size: 18),
             const SizedBox(width: 4),
-            Text('Ton record est ici : ${player.bestDepth.round()} m',
+            Text('Ton record est ici : ${best.round()} m',
                 style: const TextStyle(color: Sea.gold, fontWeight: FontWeight.w900, fontSize: 13)),
           ]),
         ],
@@ -2904,6 +2915,88 @@ Future<void> showHistorySheet(BuildContext context, Player player) {
                     Text(h.note, style: const TextStyle(color: Sea.coral, fontWeight: FontWeight.w700, fontSize: 13)),
                 ]),
               ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Choix du monde : la mer, puis la mer préhistorique (ascension 2). Les mondes 3 et 4 sont annoncés, verrouillés.
+Future<void> showWorldsSheet(BuildContext context, Player player) {
+  Feel.play(Sfx.clic);
+  const blurbs = [
+    'La mer du papy : du lagon à la fosse.',
+    'On y est chassé : prédateurs en colère, cocons qui évoluent, carapaces à percer. Sa propre canne en os.',
+    'Bientôt.',
+    'Bientôt.',
+  ];
+  const icons = ['sardine', 'ammonite', null, null];
+  const colors = [Color(0xFF1E8FB5), Color(0xFF2A9E8F), Color(0xFF7E57C2), Color(0xFF455A64)];
+  return showWoodSheet(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => ListenableBuilder(
+      listenable: player,
+      builder: (ctx, _) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.all(14),
+          children: [
+            const Text('Mondes', style: Sea.titleStyle),
+            const SizedBox(height: 10),
+            for (var w = 0; w < Player.worldNames.length; w++)
+              Builder(builder: (_) {
+                final open = player.worldUnlocked(w);
+                final soon = w >= Player.playableWorlds;
+                final chosen = player.world == w;
+                final icon = icons[w];
+                return GestureDetector(
+                  onTap: open
+                      ? () {
+                          Feel.play(Sfx.clic);
+                          player.setWorld(w);
+                          Navigator.of(ctx).pop();
+                        }
+                      : null,
+                  child: Opacity(
+                    opacity: open ? 1 : 0.6,
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(colors: [colors[w], Color.lerp(colors[w], Colors.black, 0.35)!]),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: chosen ? Sea.gold : Colors.white24, width: chosen ? 3 : 2),
+                      ),
+                      child: Row(children: [
+                        SizedBox(
+                          width: 56,
+                          height: 44,
+                          child: icon != null && (open || w == 1)
+                              ? FishIcon(species: speciesById(icon), size: 44)
+                              : const Icon(Icons.lock_rounded, color: Colors.white70, size: 30),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(soon && !open ? '???' : Player.worldNames[w],
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17)),
+                            const SizedBox(height: 2),
+                            Text(
+                                open
+                                    ? blurbs[w]
+                                    : 'Ascension ${Player.worldAscensions[w]} requise${soon ? '' : ' (tu en as ${player.ascensions})'}',
+                                style: const TextStyle(color: Color(0xDDFFFFFF), fontWeight: FontWeight.w600)),
+                          ]),
+                        ),
+                        if (chosen) const Icon(Icons.check_circle_rounded, color: Sea.gold, size: 28),
+                        if (!open) const Icon(Icons.lock_rounded, color: Colors.white70),
+                      ]),
+                    ),
+                  ),
+                );
+              }),
           ],
         ),
       ),
