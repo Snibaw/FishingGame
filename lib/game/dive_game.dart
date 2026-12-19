@@ -1074,7 +1074,8 @@ class DiveGame extends FlameGame {
         bubbles[i] = (bx + sin(age * 6 + by) * 0.4, by - 55 * dt, age + dt);
       }
     }
-    final fishDt = _powerOn('gel') ? 0.0 : (_powerOn('ralenti') ? dt * 0.3 : dt);
+    final baseFishDt = _powerOn('gel') ? 0.0 : (_powerOn('ralenti') ? dt * 0.3 : dt);
+    final fishDt = baseFishDt * (stats.curses.contains('eauxDechainees') ? 1.4 : 1.0);
     for (final f in fishes) {
       if (identical(f, hooked) || caughtFish.contains(f)) continue;
       _updateFish(f, fishDt);
@@ -2459,10 +2460,20 @@ class DiveGame extends FlameGame {
           const Color(0xFFFF8A65));
       return;
     }
+    if (realm == 2 && (!f.s.boss || volcanicFight(f.s) == 0)) {
+      _boss = _ThermalForgeFight(this, f);
+      _showBanner('Forge thermique : maintiens et relâche dans la zone dorée !', 2.2, const Color(0xFFFFD54F));
+      return;
+    }
     if (f.s.boss && realm == 2 && (volcanicFight(f.s) ?? 0) >= 1) {
       _boss = volcanicFight(f.s) == 1 ? _VolcanicGeyserFight(this, f) : _VolcanicCraterFight(this, f);
       _showBanner(volcanicFight(f.s) == 1 ? 'Évite les geysers de magma !' : 'Passe dans la brèche des ondes !', 2.2,
           const Color(0xFFFFAB40));
+      return;
+    }
+    if (realm == 3 && (!f.s.boss || astralFight(f.s) == 0)) {
+      _boss = _ConstellationFight(this, f);
+      _showBanner('Constellation : relie les étoiles dans l\'ordre (1, 2, 3…) !', 2.2, const Color(0xFF80D8FF));
       return;
     }
     if (f.s.boss && realm == 3 && (astralFight(f.s) ?? 0) >= 1) {
@@ -2951,7 +2962,11 @@ class DiveGame extends FlameGame {
       final surface = surfaceY;
       canvas.save();
       canvas.clipRect(Rect.fromLTWH(0, 0, w, surface));
-      if (prehistoric) {
+      if (realm == 2) {
+        drawVolcanicSky(canvas, w, surface, clock);
+      } else if (realm == 3) {
+        drawAstralSky(canvas, w, surface, clock);
+      } else if (prehistoric) {
         drawPrehistoricSky(canvas, w, surface, clock);
       } else {
         drawSky(canvas, w, surface, clock);
@@ -3127,7 +3142,11 @@ class DiveGame extends FlameGame {
     canvas.restore();
 
     // Obscurité : dégradé radial direct percé autour de l'hameçon (sans saveLayer plein écran).
-    final dark = _darknessAt(hookY / ppm) * (_powerOn('sonar_flash') ? 0.15 : 1);
+    final inEclipse = realm == 3 && zone.hazard == Hazard.eclipse && ((clock / 5).floor() % 2 == 1);
+    var baseDark = _darknessAt(hookY / ppm);
+    if (stats.curses.contains('nuitNoire')) baseDark = max(0.88, baseDark);
+    if (inEclipse) baseDark = max(0.72, baseDark);
+    final dark = baseDark * (_powerOn('sonar_flash') ? 0.15 : 1);
     if (dark > 0.02) {
       final hookScreen = Offset(hookX, hookY - camY);
       final r = stats.lightRadius;

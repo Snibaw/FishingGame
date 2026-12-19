@@ -338,6 +338,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final lure = player.consumeLure();
     if (lure == Lure.aimantCoffres) fx.magnetRange += 90;
     if (lure == Lure.profond) fx.rareWeight *= 1.5;
+    if (player.activeCurses.contains(Curse.sansFilet)) {
+      fx.powers = const [];
+    }
     if (player.activeCurses.contains(Curse.nuitNoire)) {
       fx.scaleMult *= 1.4;
       fx.variantLuck *= 1.4;
@@ -345,6 +348,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (player.activeCurses.contains(Curse.eauxDechainees)) {
       sell *= 1.5;
       fx.xpMult *= 1.5;
+      fx.hitCost *= 1.45;
+    }
+    if (player.activeCurses.contains(Curse.pressionMortelle)) {
+      fx.rareWeight *= 1.75;
     }
     // Carte « Flair du jour » : le poisson du jour se montre plus souvent (si aucun appât ne vise déjà une espèce).
     if (fx.dailyLure > 1 && fx.favoredSpecies == null && player.dailyActive) {
@@ -649,9 +656,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                       border: Border.all(color: Sea.gold.withValues(alpha: 0.8), width: 1.5),
                                     ),
                                     child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                                      Icon(Icons.auto_awesome_rounded, color: Sea.gold, size: 15),
+                                      Icon(Icons.holiday_village_rounded, color: Sea.gold, size: 15),
                                       SizedBox(width: 4),
-                                      Text('Atelier', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                                      Text('L\'Île', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
                                     ]),
                                   ),
                                 ),

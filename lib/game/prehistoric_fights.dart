@@ -52,8 +52,8 @@ abstract class _HuntFight implements _Fight {
       g.hooked = null;
       g.flash = 0.8;
       Feel.heavy();
-      Feel.play(Sfx.legendaire);
-      g._showBanner('Boss vaincu !', 2.4, const Color(0xFFFFD166));
+      Feel.play(fish.s.boss ? Sfx.legendaire : Sfx.ferre);
+      g._showBanner(fish.s.boss ? 'Boss vaincu !' : 'Ferré !', fish.s.boss ? 2.4 : 1.4, const Color(0xFFFFD166));
       g.phase = DivePhase.ascending;
       return true;
     }

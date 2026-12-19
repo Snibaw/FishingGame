@@ -1,5 +1,147 @@
 part of 'dive_game.dart';
 
+/// Mécanique de capture du Monde 4 (poissons de base + boss 50/100/150 m) :
+/// Constellation — relie les étoiles numérotées 1, 2, 3… dans l'ordre avant qu'elles s'éteignent !
+class _ConstellationFight extends _HuntFight {
+  _ConstellationFight(super.g, super.fish) {
+    capture = fish.s.boss ? 0.25 : 0.35;
+    _spawnSet();
+  }
+
+  final List<Offset> _nodes = [];
+  final List<Offset> _traps = [];
+  int _next = 0;
+  double _timer = 4.5;
+  double _maxTimer = 4.5;
+
+  int get _nodeCount => fish.s.boss ? 5 : (3 + fish.s.rarity.index ~/ 2).clamp(3, 5);
+
+  void _spawnSet() {
+    _nodes.clear();
+    _traps.clear();
+    _next = 0;
+    _maxTimer = (g.stats.constellationTime * (fish.s.boss ? 0.92 : 1.0)).clamp(3.2, 8.0);
+    _timer = _maxTimer;
+    final left = 44.0, right = g.size.x - 44.0;
+    final top = 210.0, bottom = g.size.y - 110.0;
+    bool ok(Offset p, double minDist) =>
+        _nodes.every((o) => (o - p).distance >= minDist) && _traps.every((o) => (o - p).distance >= minDist);
+    for (var i = 0; i < _nodeCount; i++) {
+      Offset chosen = Offset((left + right) / 2, top + i * 50);
+      for (var tries = 0; tries < 50; tries++) {
+        final p = Offset(left + g.rng.nextDouble() * (right - left), top + g.rng.nextDouble() * (bottom - top));
+        if (ok(p, 74)) {
+          chosen = p;
+          break;
+        }
+      }
+      _nodes.add(chosen);
+    }
+    if (fish.s.boss) {
+      final trapCount = fish.s.minDepth >= 100 ? 2 : 1;
+      for (var i = 0; i < trapCount; i++) {
+        for (var tries = 0; tries < 40; tries++) {
+          final p = Offset(left + g.rng.nextDouble() * (right - left), top + g.rng.nextDouble() * (bottom - top));
+          if (ok(p, 68)) {
+            _traps.add(p);
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  void _checkTouch(Offset p) {
+    for (final trap in _traps) {
+      if ((p - trap).distance < 26) {
+        capture -= 0.22;
+        _bitten('Étoile piège !');
+        _spawnSet();
+        return;
+      }
+    }
+    if (_next < _nodes.length && (p - _nodes[_next]).distance < 36) {
+      Feel.play(Sfx.clic);
+      Feel.light();
+      _next++;
+      if (_next >= _nodes.length) {
+        _gain(fish.s.boss ? 0.20 : 0.34, 'Constellation !', _nodes.last);
+        _spawnSet();
+      }
+    }
+  }
+
+  @override
+  void update(double dt) {
+    _common(dt);
+    _timer -= dt;
+    if (_timer <= 0) {
+      capture -= fish.s.boss ? 0.22 : 0.16;
+      _bitten('Éteinte !');
+      _spawnSet();
+    }
+    _checkEnd();
+  }
+
+  @override
+  void down(Offset p) => _checkTouch(p);
+
+  @override
+  void move(Offset p) => _checkTouch(p);
+
+  @override
+  void render(Canvas canvas, double w, double h) {
+    // Silhouette du poisson en fond.
+    drawFish(canvas, fish.s, Offset(w / 2, h * 0.56), length: _len * 0.55, dir: sin(t * 1.4) >= 0 ? 1 : -1, wobble: t * 6, showMouth: false);
+    // Fils dorés reliant les étoiles déjà touchées.
+    final lineP = Paint()
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round
+      ..color = const Color(0xFFFFD54F);
+    for (var i = 1; i < _next; i++) {
+      canvas.drawLine(_nodes[i - 1], _nodes[i], lineP);
+    }
+    // Étoiles pièges rouges (boss).
+    for (final trap in _traps) {
+      canvas.drawCircle(trap, 22, Paint()..color = const Color(0x55FF1744));
+      canvas.drawCircle(trap, 12, Paint()..color = const Color(0xFFFF5252));
+      g._text(canvas, '×', trap - const Offset(0, 9), size: 15, outline: true, center: true);
+    }
+    // Étoiles numérotées.
+    final ratio = (_timer / _maxTimer).clamp(0.0, 1.0);
+    for (var i = 0; i < _nodes.length; i++) {
+      final p = _nodes[i];
+      final done = i < _next;
+      final active = i == _next;
+      if (active) {
+        canvas.drawCircle(
+          p,
+          24 + 14 * ratio,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..color = const Color(0xCC80D8FF),
+        );
+      }
+      canvas.drawCircle(
+        p,
+        done ? 16 : (active ? 22 : 18),
+        Paint()..color = done ? const Color(0xFFFFD54F) : (active ? const Color(0xFF40C4FF) : const Color(0xFF3F51B5)),
+      );
+      canvas.drawCircle(
+        p,
+        done ? 16 : (active ? 22 : 18),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5
+          ..color = const Color(0xFFFFFFFF),
+      );
+      g._text(canvas, '${i + 1}', p - const Offset(0, 9), size: 15, outline: true, center: true);
+    }
+    _drawBar(canvas, w, 'Relie les étoiles dans l\'ordre (1 → 2 → 3…) !');
+  }
+}
+
 /// Boss moyens de la mer astrale (200–350 m) : faisceaux d'éclipse rotatifs + étoiles dorées à attraper.
 class _AstralEclipseFight extends _HuntFight {
   _AstralEclipseFight(super.g, super.fish) {

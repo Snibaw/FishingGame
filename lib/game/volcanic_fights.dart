@@ -1,5 +1,138 @@
 part of 'dive_game.dart';
 
+/// Mécanique de capture du Monde 3 (poissons de base + boss 50/100/150 m) :
+/// Forge Thermique — maintiens pour chauffer la jauge circulaire et relâche dans la zone dorée (« Clac ! »).
+class _ThermalForgeFight extends _HuntFight {
+  _ThermalForgeFight(super.g, super.fish) {
+    capture = fish.s.boss ? 0.25 : 0.35;
+    _pickZone();
+  }
+
+  double _heat = 0;
+  bool _holding = false;
+  double _zoneStart = 0.55;
+  double _flash = 0;
+  int _hits = 0;
+
+  double get _zoneWidth =>
+      (g.stats.thermalZone * (fish.s.boss ? 0.78 : 1.0)).clamp(0.14, 0.42);
+  double get _heatSpeed =>
+      (fish.s.boss ? 0.78 : (0.52 + 0.08 * fish.s.rarity.index)) + 0.03 * _hits;
+
+  void _pickZone() {
+    _zoneStart = 0.28 + g.rng.nextDouble() * (0.94 - 0.28 - _zoneWidth);
+  }
+
+  @override
+  void update(double dt) {
+    _common(dt);
+    if (_flash > 0) _flash = max(0, _flash - dt * 3);
+    capture -= (fish.s.boss ? 0.022 : 0.015) * dt;
+    if (_holding) {
+      _heat += _heatSpeed * dt;
+      if (_heat >= 1.0) {
+        _holding = false;
+        _heat = 0;
+        capture -= fish.s.boss ? 0.20 : 0.16;
+        _bitten('Surchauffe !');
+        _pickZone();
+      }
+    } else if (_heat > 0) {
+      _heat = max(0, _heat - 0.85 * dt);
+    }
+    _checkEnd();
+  }
+
+  @override
+  void down(Offset p) {
+    _holding = true;
+    Feel.light();
+  }
+
+  @override
+  void move(Offset p) {}
+
+  @override
+  void up() {
+    if (!_holding) return;
+    _holding = false;
+    final inZone = _heat >= _zoneStart && _heat <= _zoneStart + _zoneWidth;
+    if (inZone) {
+      _hits++;
+      _flash = 1.0;
+      _heat = 0;
+      Feel.play(Sfx.pieces);
+      _gain(fish.s.boss ? 0.18 : 0.34, 'Trempe parfaite !', Offset(g.size.x / 2, g.size.y * 0.42));
+      _pickZone();
+    } else if (_heat > 0.12) {
+      _heat = 0;
+      capture -= fish.s.boss ? 0.16 : 0.12;
+      _bitten('Raté !');
+      _pickZone();
+    }
+  }
+
+  @override
+  void render(Canvas canvas, double w, double h) {
+    final c = Offset(w / 2, h * 0.56);
+    final r = min(w * 0.34, 126.0);
+    final rect = Rect.fromCircle(center: c, radius: r);
+    // Poisson pris au centre de la forge.
+    drawFish(canvas, fish.s, c, length: min(r * 1.4, 160), dir: sin(t * 2.2) >= 0 ? 1 : -1, wobble: t * 8, showMouth: false);
+    // Anneau de fond.
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 22
+        ..color = const Color(0xAA26120E),
+    );
+    // Arc doré (zone idéale de relâchement).
+    const startBase = -pi / 2;
+    canvas.drawArc(
+      rect,
+      startBase + _zoneStart * 2 * pi,
+      _zoneWidth * 2 * pi,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 22
+        ..strokeCap = StrokeCap.round
+        ..color = _flash > 0 ? const Color(0xFFFFFFFF) : const Color(0xFFFFD54F),
+    );
+    // Arc de chauffe actif.
+    if (_heat > 0.01) {
+      canvas.drawArc(
+        rect,
+        startBase,
+        _heat * 2 * pi,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 10
+          ..strokeCap = StrokeCap.round
+          ..color = Color.lerp(const Color(0xFFFF9800), const Color(0xFFFF1744), _heat)!,
+      );
+    }
+    // Aiguille.
+    final ang = startBase + _heat * 2 * pi;
+    final tip = c + Offset(cos(ang) * r, sin(ang) * r);
+    canvas.drawCircle(tip, 13, Paint()..color = const Color(0xFFFFFFFF));
+    canvas.drawCircle(tip, 8, Paint()..color = _holding ? const Color(0xFFFF5722) : const Color(0xFFFFC107));
+    g._text(
+      canvas,
+      _holding ? 'RELÂCHE DANS L\'OR !' : 'MAINTIENS POUR CHAUFFER',
+      Offset(w / 2, c.dy + r + 32),
+      size: 14,
+      outline: true,
+      center: true,
+      color: const Color(0xFFFFE082),
+    );
+    _drawBar(canvas, w, 'Forge thermique : maintiens et relâche dans la zone dorée !');
+  }
+}
+
 /// Boss moyens des mers volcaniques (200–350 m) : colonnes de magma/vapeur + orbes de refroidissement bleus.
 class _VolcanicGeyserFight extends _HuntFight {
   _VolcanicGeyserFight(super.g, super.fish) {
