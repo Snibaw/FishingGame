@@ -1913,26 +1913,31 @@ class DiveGame extends FlameGame {
         final toX = hz.x - hookX;
         final toY = hz.y - hookY;
         final d = sqrt(toX * toX + toY * toY);
-        if (d < 155 && !_ghost) {
+        const radius = 210.0;
+        if (d < radius && !_ghost) {
           final safeD = max(14.0, d);
-          final strength = (1 - stats.gravityControl * 0.75) * (1 - d / 155);
-          final pull = 220 * strength;
-          hookX = (hookX + (toX / safeD) * pull * dt).clamp(14.0, w - 14.0);
-          hookY += (toY / safeD) * pull * 0.55 * dt;
-          targetX = (targetX + (toX / safeD) * pull * 0.35 * dt).clamp(14.0, w - 14.0);
-          if (d < 24 && hz.cooldown <= 0) {
+          final falloff = 0.35 + 0.65 * (1 - d / radius);
+          final strength = (1 - stats.gravityControl * 0.45) * falloff;
+          final pull = 460 * strength;
+          final dx = (toX / safeD) * pull * dt;
+          final dy = (toY / safeD) * pull * 0.35 * dt;
+          hookX = (hookX + dx).clamp(14.0, w - 14.0);
+          hookY += dy;
+          // Tire aussi targetX pour que le suivi rapide de la canne n'annule pas l'attraction.
+          targetX = (targetX + dx * 0.85).clamp(14.0, w - 14.0);
+          if (d < 28 && hz.cooldown <= 0) {
             if (_absorbHit()) {
               hz.cooldown = 1.6;
               Feel.light();
             } else {
               hz.cooldown = 1.5;
               _breakCombo();
-              timeLeft = max(0.0, timeLeft - 1.4 * (1 - stats.gravityControl * 0.5) * stats.cards.hitCost);
+              timeLeft = max(0.0, timeLeft - 1.4 * (1 - stats.gravityControl * 0.45) * stats.cards.hitCost);
               stunTimer = 0.35;
               bumpFlash = 0.45;
               flash = 0.25;
               bounceVy = -bounceSpeed * 1.4;
-              bounceVx = (hookX < hz.x ? -1 : 1) * 140;
+              bounceVx = (hookX < hz.x ? -1 : 1) * 180;
               _spawnFloater('Aspiré !', hookX, hookY - 24, const Color(0xFFEA80FC));
               Feel.heavy();
               Feel.play(Sfx.rebond);
@@ -2122,18 +2127,31 @@ class DiveGame extends FlameGame {
           break;
         case Hazard.trouNoir:
           final p = Offset(hz.x, hz.y);
-          final pulse = 0.85 + 0.15 * sin(clock * 4 + hz.phase);
-          canvas.drawCircle(p, 58 * pulse, Paint()..color = const Color(0x229C27B0));
+          final pulse = 0.88 + 0.12 * sin(clock * 4 + hz.phase);
+          final hOff = Offset(hookX, hookY);
+          final hd = (hOff - p).distance;
+          canvas.drawCircle(p, 115 * pulse, Paint()..color = const Color(0x189C27B0));
           canvas.drawCircle(
               p,
-              52 * pulse,
+              105 * pulse,
               Paint()
                 ..style = PaintingStyle.stroke
-                ..strokeWidth = 1.5
-                ..color = const Color(0x55EA80FC));
-          canvas.drawCircle(p, 24, Paint()..color = const Color(0xEE080412));
+                ..strokeWidth = 1.4
+                ..color = const Color(0x44EA80FC));
+          canvas.drawCircle(p, 58 * pulse, Paint()..color = const Color(0x2E9C27B0));
+          if (hd < 210 && !_ghost) {
+            final a = ((1 - hd / 210) * 0.75).clamp(0.15, 0.75);
+            canvas.drawLine(
+              p,
+              hOff,
+              Paint()
+                ..strokeWidth = 2.6
+                ..color = Color.fromRGBO(234, 128, 252, a),
+            );
+          }
+          canvas.drawCircle(p, 26, Paint()..color = const Color(0xEE080412));
           canvas.drawCircle(
-              p, 26, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xCCEA80FC));
+              p, 28, Paint()..style = PaintingStyle.stroke..strokeWidth = 3.2..color = const Color(0xCCEA80FC));
         case Hazard.oursins:
           final p = Offset(hz.x, hz.y);
           final spike = Paint()
