@@ -20,6 +20,8 @@ import 'sprites.dart';
 
 part 'boss_fight.dart';
 part 'prehistoric_fights.dart';
+part 'volcanic_fights.dart';
+part 'astral_fights.dart';
 
 /// Pixels par mètre de profondeur.
 const double ppm = 22;
@@ -922,14 +924,19 @@ class DiveGame extends FlameGame {
   void _init() {
     hookX = rodTip.dx;
     targetX = hookX;
-    hookY = 0;
-    timeLeft = stats.diveTime;
+    hookY = stats.startDepth * ppm;
+    maxDepthPx = hookY;
+    _prevDepth = stats.startDepth;
+    zone = Zone.at(stats.startDepth, realm);
+    timeLeft = stats.diveTime * (stats.curses.contains('pressionMortelle') ? 0.65 : 1.0);
     // Aucun poisson dans les premières secondes : on laisse le temps de comprendre.
-    nextSpawnY = stats.descentSpeed * ppm * calmStart + 30;
+    nextSpawnY = hookY + stats.descentSpeed * ppm * (stats.startDepth > 0 ? 0.6 : calmStart) + 30;
     // Au départ, la surface est à 36 % de la hauteur de l'écran, comme sur l'accueil.
     final top = -size.y * 0.36;
-    for (final f in intro) {
-      fishes.add(SwimmingFish(f.s, f.x, top + f.y, f.dir, f.speed, f.len)..wobble = rng.nextDouble() * 6);
+    if (stats.startDepth <= 0) {
+      for (final f in intro) {
+        fishes.add(SwimmingFish(f.s, f.x, top + f.y, f.dir, f.speed, f.len)..wobble = rng.nextDouble() * 6);
+      }
     }
     _ready = true;
   }
@@ -1160,7 +1167,7 @@ class DiveGame extends FlameGame {
     _updateZone();
     // Frein : sans doigt sur l'écran, l'hameçon descend beaucoup plus lentement.
     final turbo = _powerOn('turbo');
-    final turboMult = turbo ? 3.0 : (turboTail > 0 ? 1 + 2 * (turboTail / turboTailTime) : 1.0);
+    final turboMult = turbo ? 2.0 : (turboTail > 0 ? 1 + (turboTail / turboTailTime) : 1.0);
     final brake = (finger && !_slowMode) || dashTimer > 0 || _ghost ? 1.0 : brakeFactor;
     final speed = stats.descentSpeed * ppm * (bumpTimer > 0 || stunTimer > 0 ? 0 : 1) * (dashTimer > 0 ? 5 : 1) * turboMult * brake * (algaeTimer > 0 ? 0.45 : 1);
     // Après un rebond, l'hameçon remonte un peu puis repart.
@@ -1187,8 +1194,8 @@ class DiveGame extends FlameGame {
     }
 
     while (nextSpawnY < hookY + size.y * 1.1) {
-      // Garde-fou pour les performances : au-delà de 70 poissons, on attend que la place se libère.
-      if (fishes.length < 70) _spawn(nextSpawnY);
+      // Densité maîtrisée : au-delà de 42 poissons actifs, on laisse l'écran respirer.
+      if (fishes.length < 42) _spawn(nextSpawnY);
       nextSpawnY += _spawnGap(nextSpawnY / ppm);
     }
 
@@ -1287,8 +1294,8 @@ class DiveGame extends FlameGame {
     return (0.2 + 0.8 * pow(wave, 4)).clamp(0.2, 1.0);
   }
 
-  /// Espace entre deux apparitions : court dans les zones riches, long dans les zones calmes.
-  double _spawnGap(double depth) => ppm * (1.4 + 3.6 * (1 - densityAt(depth))) * (0.7 + rng.nextDouble() * 0.6);
+  /// Espace entre deux apparitions : légèrement élargi pour garder la scène lisible.
+  double _spawnGap(double depth) => ppm * (2.0 + 4.2 * (1 - densityAt(depth))) * (0.75 + rng.nextDouble() * 0.6);
 
   Species? _pickSpecies(double depth) {
     // Sous 1000 m, les espèces de la fosse continuent jusqu'au bout.
@@ -1817,6 +1824,34 @@ class DiveGame extends FlameGame {
       case Hazard.aucun:
       case Hazard.pression:
         break;
+      case Hazard.geysers:
+        if (rng.nextDouble() < 0.20) {
+          hazards.add(HazardObj(Hazard.geysers, 24 + rng.nextDouble() * (w - 48), y, dir: rng.nextBool() ? 1 : -1));
+        }
+      case Hazard.cendres:
+        if (rng.nextDouble() < 0.16) {
+          hazards.add(HazardObj(Hazard.cendres, 40 + rng.nextDouble() * (w - 80), y));
+        }
+      case Hazard.lave:
+        if (rng.nextDouble() < 0.18) {
+          final left = rng.nextBool();
+          hazards.add(HazardObj(Hazard.lave, left ? 18 + rng.nextDouble() * 34 : w - 18 - rng.nextDouble() * 34, y));
+        }
+      case Hazard.meteores:
+        if (rng.nextDouble() < 0.18) {
+          final dir = rng.nextBool() ? 1.0 : -1.0;
+          hazards.add(HazardObj(Hazard.meteores, dir > 0 ? -30 : w + 30, y, vx: dir * 135, dir: dir));
+        }
+      case Hazard.portails:
+        if (rng.nextDouble() < 0.12) {
+          hazards.add(HazardObj(Hazard.portails, 36 + rng.nextDouble() * (w - 72), y));
+        }
+      case Hazard.eclipse:
+        break;
+      case Hazard.trouNoir:
+        if (rng.nextDouble() < 0.14) {
+          hazards.add(HazardObj(Hazard.trouNoir, 48 + rng.nextDouble() * (w - 96), y));
+        }
       case Hazard.oursins:
         if (rng.nextDouble() < 0.4) {
           final left = rng.nextBool();
@@ -1900,6 +1935,46 @@ class DiveGame extends FlameGame {
         continue;
       }
       switch (hz.kind) {
+        case Hazard.geysers:
+          hookX = (hookX + hz.dir * 85 * (1 - stats.heatResist * 0.5) * dt).clamp(14.0, w - 14.0);
+        case Hazard.cendres:
+          break;
+        case Hazard.lave:
+          if (hz.cooldown <= 0 && (Offset(hookX, hookY) - Offset(hz.x, hz.y)).distance < 26) {
+            hz.cooldown = 1.2;
+            timeLeft = max(0.0, timeLeft - 1.1 * (1 - stats.heatResist) * stats.cards.hitCost);
+            bumpFlash = 0.4;
+            Feel.medium();
+            Feel.play(Sfx.rebond);
+          }
+        case Hazard.meteores:
+          if (hz.cooldown <= 0 && (Offset(hookX, hookY) - Offset(hz.x, hz.y)).distance < 24) {
+            hz.cooldown = 1.2;
+            _breakCombo();
+            timeLeft = max(0.0, timeLeft - 1.0 * stats.cards.hitCost);
+            stunTimer = 0.45;
+            bumpFlash = 0.4;
+            Feel.heavy();
+            Feel.play(Sfx.rebond);
+          }
+        case Hazard.portails:
+          if (hz.cooldown <= 0 && (Offset(hookX, hookY) - Offset(hz.x, hz.y)).distance < 28) {
+            hz.cooldown = 99;
+            hookY += ppm * 22;
+            maxDepthPx = max(maxDepthPx, hookY);
+            flash = 0.25;
+            _spawnFloater('Portail ! +22 m', hookX, hookY - 24, const Color(0xFFB388FF));
+            Feel.medium();
+          }
+        case Hazard.eclipse:
+          break;
+        case Hazard.trouNoir:
+          final to = Offset(hz.x - hookX, hz.y - hookY);
+          final d = max(12.0, to.distance);
+          if (d < 120) {
+            final pull = (1 - stats.gravityControl) * (1 - d / 120) * 140;
+            hookX = (hookX + (to.dx / d) * pull * dt).clamp(14.0, w - 14.0);
+          }
         case Hazard.courants:
           // Le courant déporte l'hameçon.
           hookX = (hookX + hz.dir * 110 * dt).clamp(14.0, w - 14.0);
@@ -1985,6 +2060,31 @@ class DiveGame extends FlameGame {
       if (hz.y < camY - 80 || hz.y > camY + h + 80) continue;
       if (_drawHazardSprite(canvas, hz)) continue;
       switch (hz.kind) {
+        case Hazard.geysers:
+          canvas.drawCircle(Offset(hz.x, hz.y), 20, Paint()..color = const Color(0x55FFAB40));
+          canvas.drawCircle(Offset(hz.x, hz.y), 10, Paint()..color = const Color(0xAAFFE0B2));
+        case Hazard.cendres:
+          canvas.drawCircle(Offset(hz.x, hz.y), 38, Paint()..color = const Color(0x44424242));
+        case Hazard.lave:
+          final p = Offset(hz.x, hz.y);
+          canvas.drawCircle(p, 22, Paint()..color = const Color(0xAAFF5722));
+          canvas.drawCircle(p, 11, Paint()..color = const Color(0xEEFFEB3B));
+        case Hazard.meteores:
+          final p = Offset(hz.x, hz.y);
+          canvas.drawLine(p - Offset(hz.dir * 28, 0), p, Paint()..strokeWidth = 6..color = const Color(0x88FFAB40));
+          canvas.drawCircle(p, 11, Paint()..color = const Color(0xFF90CAF9));
+        case Hazard.portails:
+          final p = Offset(hz.x, hz.y);
+          canvas.drawCircle(p, 22, Paint()..color = const Color(0x557C4DFF));
+          canvas.drawCircle(
+              p, 18, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFF80D8FF));
+        case Hazard.eclipse:
+          break;
+        case Hazard.trouNoir:
+          final p = Offset(hz.x, hz.y);
+          canvas.drawCircle(p, 24, Paint()..color = const Color(0xEE080412));
+          canvas.drawCircle(
+              p, 26, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xAAEA80FC));
         case Hazard.oursins:
           final p = Offset(hz.x, hz.y);
           final spike = Paint()
@@ -2208,7 +2308,7 @@ class DiveGame extends FlameGame {
     comboCount++;
     bestCombo = max(bestCombo, comboCount);
     comboTimer = comboLife;
-    lootMult = min(dodgeMaxMult, lootMult + stats.dodgeStep * stats.cards.comboSpeed);
+    lootMult = min(stats.dodgeCap, lootMult + stats.dodgeStep * stats.cards.comboSpeed);
     comboFlash = 0.35;
     comboShow = 1.4;
     if (stats.cards.grazeAir > 0 && phase == DivePhase.descending) timeLeft += stats.cards.grazeAir;
@@ -2353,10 +2453,22 @@ class DiveGame extends FlameGame {
     final tier = bossTier(f.s);
     _inverted = prehistoric && (!f.s.boss || prehistoricFight(f.s) == 0);
     if (prehistoric && f.s.boss && !_inverted) {
-      // Romain : boss moyens = zones rondes (plus simples), boss profonds = charges en lignes (plus dures).
+      // Romain : boss moyens = zones rondes, boss profonds = charges en lignes (plus dures).
       _boss = prehistoricFight(f.s) == 1 ? _RedZoneFight(this, f) : _LaneFight(this, f);
       _showBanner(prehistoricFight(f.s) == 1 ? 'Sors des zones rouges avant qu\'il morde !' : 'Il charge ! Sors des lignes rouges', 2.2,
           const Color(0xFFFF8A65));
+      return;
+    }
+    if (f.s.boss && realm == 2 && (volcanicFight(f.s) ?? 0) >= 1) {
+      _boss = volcanicFight(f.s) == 1 ? _VolcanicGeyserFight(this, f) : _VolcanicCraterFight(this, f);
+      _showBanner(volcanicFight(f.s) == 1 ? 'Évite les geysers de magma !' : 'Passe dans la brèche des ondes !', 2.2,
+          const Color(0xFFFFAB40));
+      return;
+    }
+    if (f.s.boss && realm == 3 && (astralFight(f.s) ?? 0) >= 1) {
+      _boss = astralFight(f.s) == 1 ? _AstralEclipseFight(this, f) : _AstralSingularityFight(this, f);
+      _showBanner(astralFight(f.s) == 1 ? 'Attrape les étoiles dorées !' : 'Dompte la singularité !', 2.2,
+          const Color(0xFFB388FF));
       return;
     }
     if (tier != null) {
@@ -2734,13 +2846,32 @@ class DiveGame extends FlameGame {
       (250.0, Color(0xFF07261F)),
       (450.0, Color(0xFF020E0C)),
     ];
-    final stops = world == 1 ? old : const [
-      (0.0, Color(0xFF1E8FB5)),
-      (40.0, Color(0xFF0E5C8C)),
-      (120.0, Color(0xFF06345C)),
-      (250.0, Color(0xFF021A33)),
-      (450.0, Color(0xFF010A16)),
+    const volc = [
+      (0.0, Color(0xFFC97B2E)),
+      (40.0, Color(0xFF9C4B26)),
+      (120.0, Color(0xFF6B2D1F)),
+      (250.0, Color(0xFF331410)),
+      (450.0, Color(0xFF1A0706)),
     ];
+    const astral = [
+      (0.0, Color(0xFF3F51B5)),
+      (40.0, Color(0xFF31358C)),
+      (120.0, Color(0xFF4A2570)),
+      (250.0, Color(0xFF150E36)),
+      (450.0, Color(0xFF070516)),
+    ];
+    final stops = switch (world) {
+      1 => old,
+      2 => volc,
+      3 => astral,
+      _ => const [
+          (0.0, Color(0xFF1E8FB5)),
+          (40.0, Color(0xFF0E5C8C)),
+          (120.0, Color(0xFF06345C)),
+          (250.0, Color(0xFF021A33)),
+          (450.0, Color(0xFF010A16)),
+        ],
+    };
     if (depth <= stops.first.$1) return stops.first.$2;
     for (var i = 1; i < stops.length; i++) {
       if (depth <= stops[i].$1) {

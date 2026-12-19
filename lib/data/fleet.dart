@@ -6,7 +6,10 @@ enum BoatType {
   barque('La barque', 'Une petite barque à rames pour le lagon et le récif.', 2000, 2, Zone.recif, level: 15),
   chalutier('Le chalutier', 'Un vrai bateau de pêche, jusqu\'au grand bleu.', 15000, 4, Zone.grandBleu, level: 20),
   palangrier('Le palangrier', 'Ses longues lignes descendent jusqu\'au crépuscule.', 60000, 8, Zone.crepuscule, ascensions: 1),
-  sousMarin('Le sous-marin', 'Il explore les abysses et ramène parfois des variantes.', 250000, 12, Zone.abysses, ascensions: 3);
+  sousMarin('Le sous-marin', 'Il explore les abysses et ramène parfois des variantes.', 250000, 12, Zone.abysses, ascensions: 3),
+  briseGlace('Le brise-glace', 'Taillé pour les hautes mers et les grandes expéditions.', 25000000, 16, Zone.fosse, ascensions: 5),
+  galionAbysses('Le galion des abysses', 'Un navire légendaire aux cales immenses.', 250000000, 20, Zone.fosse, ascensions: 8),
+  vaisseauAstral('Le vaisseau astral', 'Il sillonne tous les mondes connus.', 2000000000, 24, Zone.fosse, ascensions: 10);
 
   const BoatType(this.label, this.description, this.price, this.holdHours, this.maxZone, {this.level = 0, this.ascensions = 0});
 
@@ -135,6 +138,9 @@ const Map<BoatType, List<double>> excursionCardChance = {
   BoatType.chalutier: [1, 9, 21],
   BoatType.palangrier: [2, 12, 27],
   BoatType.sousMarin: [4, 15, 34],
+  BoatType.briseGlace: [6, 19, 42],
+  BoatType.galionAbysses: [9, 24, 50],
+  BoatType.vaisseauAstral: [12, 30, 60],
 };
 
 /// Rareté de la carte tirée en excursion, en % : commune, peu commune, rare, épique, légendaire.
@@ -143,4 +149,7 @@ const Map<BoatType, List<double>> excursionCardRarity = {
   BoatType.chalutier: [33, 32, 28, 7, 0],
   BoatType.palangrier: [27, 28, 33, 11, 1],
   BoatType.sousMarin: [20, 25, 38, 15, 2],
+  BoatType.briseGlace: [14, 22, 40, 20, 4],
+  BoatType.galionAbysses: [10, 18, 40, 25, 7],
+  BoatType.vaisseauAstral: [6, 14, 38, 30, 12],
 };

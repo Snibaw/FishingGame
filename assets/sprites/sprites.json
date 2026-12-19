@@ -592,6 +592,494 @@
     558,
     68
    ]
+  },
+  "gobie_soufre": {
+   "w": 271,
+   "h": 185,
+   "mouth": [
+    268,
+    108
+   ]
+  },
+  "crevette_braise": {
+   "w": 275,
+   "h": 208,
+   "mouth": [
+    272,
+    71
+   ]
+  },
+  "blennie_cendre": {
+   "w": 280,
+   "h": 171,
+   "mouth": [
+    277,
+    88
+   ]
+  },
+  "hippocampe_pyro": {
+   "w": 152,
+   "h": 289,
+   "mouth": [
+    149,
+    112
+   ]
+  },
+  "perche_basalte": {
+   "w": 290,
+   "h": 207,
+   "mouth": [
+    287,
+    118
+   ]
+  },
+  "crabe_fumeur": {
+   "w": 272,
+   "h": 237,
+   "mouth": [
+    269,
+    161
+   ]
+  },
+  "poisson_scorie": {
+   "w": 274,
+   "h": 213,
+   "mouth": [
+    271,
+    122
+   ]
+  },
+  "rascasse_braise": {
+   "w": 291,
+   "h": 251,
+   "mouth": [
+    288,
+    158
+   ]
+  },
+  "anguille_vapeur": {
+   "w": 269,
+   "h": 243,
+   "mouth": [
+    266,
+    65
+   ]
+  },
+  "ver_pompei": {
+   "w": 254,
+   "h": 270,
+   "mouth": [
+    251,
+    116
+   ]
+  },
+  "raie_obsidienne": {
+   "w": 279,
+   "h": 192,
+   "mouth": [
+    276,
+    79
+   ]
+  },
+  "meduse_lanterne_feu": {
+   "w": 234,
+   "h": 266,
+   "mouth": [
+    231,
+    92
+   ]
+  },
+  "carpe_orichalque": {
+   "w": 285,
+   "h": 199,
+   "mouth": [
+    282,
+    109
+   ]
+  },
+  "nautile_cuivre": {
+   "w": 275,
+   "h": 222,
+   "mouth": [
+    272,
+    146
+   ]
+  },
+  "murene_solaire": {
+   "w": 275,
+   "h": 246,
+   "mouth": [
+    272,
+    66
+   ]
+  },
+  "tortue_forge": {
+   "w": 280,
+   "h": 192,
+   "mouth": [
+    277,
+    51
+   ]
+  },
+  "barracuda_lave": {
+   "w": 307,
+   "h": 130,
+   "mouth": [
+    304,
+    76
+   ]
+  },
+  "requin_charbon": {
+   "w": 296,
+   "h": 164,
+   "mouth": [
+    293,
+    84
+   ]
+  },
+  "baudroie_fournaise": {
+   "w": 310,
+   "h": 217,
+   "mouth": [
+    307,
+    58
+   ]
+  },
+  "salamandre_abyssale": {
+   "w": 299,
+   "h": 211,
+   "mouth": [
+    296,
+    80
+   ]
+  },
+  "dragonnet_magma": {
+   "w": 272,
+   "h": 222,
+   "mouth": [
+    269,
+    99
+   ]
+  },
+  "pieuvre_basalte": {
+   "w": 281,
+   "h": 270,
+   "mouth": [
+    278,
+    162
+   ]
+  },
+  "serpent_soufre": {
+   "w": 301,
+   "h": 273,
+   "mouth": [
+    298,
+    83
+   ]
+  },
+  "phenix_abysses": {
+   "w": 293,
+   "h": 249,
+   "mouth": [
+    290,
+    133
+   ]
+  },
+  "boss_crabe_volcan": {
+   "w": 300,
+   "h": 280,
+   "mouth": [
+    297,
+    191
+   ]
+  },
+  "boss_homard_braise": {
+   "w": 312,
+   "h": 256,
+   "mouth": [
+    309,
+    189
+   ]
+  },
+  "boss_murene_fumeuse": {
+   "w": 299,
+   "h": 244,
+   "mouth": [
+    296,
+    94
+   ]
+  },
+  "boss_tortue_caldeira": {
+   "w": 291,
+   "h": 250,
+   "mouth": [
+    288,
+    127
+   ]
+  },
+  "boss_raie_cendre": {
+   "w": 305,
+   "h": 173,
+   "mouth": [
+    302,
+    135
+   ]
+  },
+  "boss_golem_orichalque": {
+   "w": 308,
+   "h": 184,
+   "mouth": [
+    305,
+    105
+   ]
+  },
+  "boss_requin_obsidienne": {
+   "w": 310,
+   "h": 181,
+   "mouth": [
+    307,
+    86
+   ]
+  },
+  "boss_hydre_soufre": {
+   "w": 307,
+   "h": 247,
+   "mouth": [
+    304,
+    111
+   ]
+  },
+  "boss_kraken_lave": {
+   "w": 291,
+   "h": 254,
+   "mouth": [
+    288,
+    36
+   ]
+  },
+  "boss_ignis_leviathan": {
+   "w": 311,
+   "h": 250,
+   "mouth": [
+    308,
+    78
+   ]
+  },
+  "vairon_etoile": {
+   "w": 253,
+   "h": 129,
+   "mouth": [
+    250,
+    69
+   ]
+  },
+  "anchois_aurore": {
+   "w": 287,
+   "h": 119,
+   "mouth": [
+    284,
+    62
+   ]
+  },
+  "papillon_lune": {
+   "w": 252,
+   "h": 207,
+   "mouth": [
+    249,
+    114
+   ]
+  },
+  "hippocampe_comete": {
+   "w": 224,
+   "h": 272,
+   "mouth": [
+    221,
+    84
+   ]
+  },
+  "exocet_meteore": {
+   "w": 305,
+   "h": 224,
+   "mouth": [
+    302,
+    117
+   ]
+  },
+  "crabe_cratere": {
+   "w": 252,
+   "h": 179,
+   "mouth": [
+    249,
+    104
+   ]
+  },
+  "etoile_filante": {
+   "w": 260,
+   "h": 187,
+   "mouth": [
+    257,
+    72
+   ]
+  },
+  "poisson_saturne": {
+   "w": 307,
+   "h": 196,
+   "mouth": [
+    304,
+    51
+   ]
+  },
+  "meduse_nebuleuse": {
+   "w": 255,
+   "h": 248,
+   "mouth": [
+    252,
+    103
+   ]
+  },
+  "calmar_prisme": {
+   "w": 273,
+   "h": 243,
+   "mouth": [
+    270,
+    159
+   ]
+  },
+  "raie_voile": {
+   "w": 284,
+   "h": 198,
+   "mouth": [
+    281,
+    154
+   ]
+  },
+  "ange_astral": {
+   "w": 269,
+   "h": 238,
+   "mouth": [
+    266,
+    117
+   ]
+  },
+  "carpe_zodiaque": {
+   "w": 289,
+   "h": 188,
+   "mouth": [
+    286,
+    107
+   ]
+  },
+  "espadon_lyre": {
+   "w": 313,
+   "h": 149,
+   "mouth": [
+    310,
+    77
+   ]
+  },
+  "murene_voie_lactee": {
+   "w": 291,
+   "h": 196,
+   "mouth": [
+    288,
+    41
+   ]
+  },
+  "tortue_astrolabe": {
+   "w": 287,
+   "h": 207,
+   "mouth": [
+    284,
+    57
+   ]
+  },
+  "requin_croissant": {
+   "w": 302,
+   "h": 166,
+   "mouth": [
+    299,
+    86
+   ]
+  },
+  "pieuvre_ombre": {
+   "w": 286,
+   "h": 273,
+   "mouth": [
+    283,
+    166
+   ]
+  },
+  "narval_eclipse": {
+   "w": 295,
+   "h": 183,
+   "mouth": [
+    292,
+    8
+   ]
+  },
+  "manta_solstice": {
+   "w": 303,
+   "h": 163,
+   "mouth": [
+    300,
+    139
+   ]
+  },
+  "anguille_vortex": {
+   "w": 292,
+   "h": 200,
+   "mouth": [
+    289,
+    66
+   ]
+  },
+  "nautile_temps": {
+   "w": 285,
+   "h": 221,
+   "mouth": [
+    282,
+    137
+   ]
+  },
+  "dragon_pulsar": {
+   "w": 294,
+   "h": 269,
+   "mouth": [
+    291,
+    84
+   ]
+  },
+  "koi_celeste": {
+   "w": 283,
+   "h": 194,
+   "mouth": [
+    280,
+    112
+   ]
+  },
+  "boss_meduse_aurore": {
+   "w": 276,
+   "h": 271,
+   "mouth": [
+    273,
+    38
+   ]
+  },
+  "boss_crabe_cancer": {
+   "w": 285,
+   "h": 206,
+   "mouth": [
+    282,
+    84
+   ]
+  },
+  "boss_narval_comete": {
+   "w": 317,
+   "h": 198,
+   "mouth": [
+    314,
+    18
+   ]
   }
  },
  "hazards": {

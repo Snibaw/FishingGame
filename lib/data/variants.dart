@@ -7,11 +7,11 @@ import 'species.dart';
 /// [chance] : probabilité de base à chaque poisson qui apparaît.
 enum Variant {
   normal('Normal', Color(0xFFFFFFFF), 0, 1, 1, 1, 0),
-  argente('Argenté', Color(0xFFE0E6EE), 0.025, 2, 2, 3, 0.03),
-  dore('Doré', Color(0xFFFFC93C), 0.007, 6, 5, 8, 0.08),
-  arcEnCiel('Arc-en-ciel', Color(0xFFFF6BD6), 0.002, 15, 12, 20, 0.15),
-  fantome('Fantôme', Color(0xFFB8F2FF), 0.0008, 30, 25, 40, 0.25),
-  shiny('Couleur alternative', Color(0xFF7CFC9A), 0.0003, 80, 60, 100, 1 / 3);
+  argente('Argenté', Color(0xFFE0E6EE), 0.025, 1.8, 2, 3, 0.03),
+  dore('Doré', Color(0xFFFFC93C), 0.007, 4, 5, 8, 0.08),
+  arcEnCiel('Arc-en-ciel', Color(0xFFFF6BD6), 0.002, 8, 12, 20, 0.15),
+  fantome('Fantôme', Color(0xFFB8F2FF), 0.0008, 15, 25, 40, 0.25),
+  shiny('Couleur alternative', Color(0xFF7CFC9A), 0.0003, 30, 60, 100, 1 / 3);
 
   const Variant(this.label, this.color, this.chance, this.valueMult, this.scaleMult, this.xpMult, this.bossShare);
 
@@ -46,11 +46,11 @@ enum Variant {
 /// Mutations, cumulables avec une variante. Une seule par poisson.
 enum Mutation {
   aucune('', 0, 1, 1),
-  geant('Géant', 0.025, 2.2, 8),
-  minuscule('Minuscule', 0.025, 0.45, 4),
-  lumineux('Lumineux', 0.012, 1, 6),
-  tachete('Tacheté', 0.005, 1, 12),
-  zebre('Zébré', 0.003, 1, 25);
+  geant('Géant', 0.025, 2.2, 4),
+  minuscule('Minuscule', 0.025, 0.45, 2),
+  lumineux('Lumineux', 0.012, 1, 3),
+  tachete('Tacheté', 0.005, 1, 6),
+  zebre('Zébré', 0.003, 1, 10);
 
   /// Ancien nom d'une mutation retirée, pour relire les vieilles sauvegardes.
   static String migrate(String name) => name == 'deuxTetes' ? 'zebre' : name;

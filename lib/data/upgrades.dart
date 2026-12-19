@@ -3,44 +3,59 @@ import 'dart:math';
 import 'cards.dart';
 import 'fleet.dart';
 
-const Set<int> _first = {0}, _second = {1}, _both = {0, 1};
+const Set<int> _first = {0}, _second = {1}, _third = {2}, _fourth = {3}, _all = {0, 1, 2, 3};
 
 /// Améliorations de la canne, achetées en or. Équilibrage centralisé ici.
 enum Upgrade {
   // Ordre de déblocage voulu par Romain : plomb d'abord, puis du moins au plus intéressant.
   // Plomb et poumons, les plus utiles, coûtent le plus cher et grimpent le plus vite.
-  poumons('Poumons', 'Retiens ton souffle plus longtemps pour plonger plus loin', 90, maxLevel: 25, unlockLevel: 6, growth: 1.42, worlds: _both),
-  plomb('Plomb', 'L\'hameçon descend plus vite', 70, maxLevel: 25, unlockLevel: 2, growth: 1.42, worlds: _both),
+  poumons('Poumons', 'Retiens ton souffle plus longtemps pour plonger plus loin', 90, maxLevel: 25, unlockLevel: 6, growth: 1.44, worlds: _all),
+  plomb('Plomb', 'L\'hameçon descend plus vite (plafonné pour garder du contrôle)', 70, maxLevel: 25, unlockLevel: 2, growth: 1.44, worlds: _all),
 
   /// Retirée (Romain : un gros hameçon accroche tout et empêche de descendre). Gardée pour les sauvegardes.
   hamecon('Hameçon', 'Retirée', 35, maxLevel: 0, unlockLevel: 9999),
-  criee('Criée', 'Les poissons se vendent plus cher', 110, maxLevel: 30, unlockLevel: 9, growth: 1.38, worlds: _both),
-  ferrage('Ferrage', 'Agrandit la zone verte du mini-jeu de ferrage', 40, maxLevel: 15, unlockLevel: 3, growth: 1.34),
-  lanterne('Lanterne', 'Plus de lumière autour de l\'hameçon dans le noir', 60, maxLevel: 15, unlockLevel: 7, growth: 1.34, worlds: _both),
-  moulinet('Moulinet', 'L\'hameçon suit ton doigt plus vite', 35, maxLevel: 15, unlockLevel: 5, growth: 1.34, worlds: _both),
+  criee('Criée', 'Les poissons se vendent plus cher', 110, maxLevel: 30, unlockLevel: 9, growth: 1.40, worlds: _all),
+  ferrage('Ferrage', 'Agrandit la zone verte du mini-jeu de ferrage', 40, maxLevel: 15, unlockLevel: 3, growth: 1.36),
+  lanterne('Lanterne', 'Plus de lumière autour de l\'hameçon dans le noir', 60, maxLevel: 15, unlockLevel: 7, growth: 1.36, worlds: _all),
+  moulinet('Moulinet', 'L\'hameçon suit ton doigt plus vite', 35, maxLevel: 15, unlockLevel: 5, growth: 1.36, worlds: _all),
 
-  /// Amélioration rare : 5 niveaux seulement, de plus en plus chers.
-  esquive('Esquive', 'Chaque poisson frôlé sans le toucher augmente plus le butin', 600, maxLevel: 5, unlockLevel: 14, growth: 3.2),
+  /// Amélioration rare : 5 niveaux de base + surcharge possible.
+  esquive('Esquive', 'Augmente le bonus et le plafond par poisson frôlé sans le toucher', 600, maxLevel: 5, unlockLevel: 14, growth: 3.2, worlds: _all),
 
   /// Ouvre la fosse (sous 600 m). Proposée seulement après la première ascension.
   coque('Coque renforcée', 'Résiste à la pression : ouvre la fosse, sous 600 m', 25000, maxLevel: 1, unlockLevel: 11),
 
-  // Améliorations ajoutées après la criée, débloquées une à une.
-  epuisette('Épuisette', 'Chance de garder un poisson quand le combat final rate', 500, maxLevel: 10, unlockLevel: 12, growth: 1.5),
-  flotteur('Flotteur', 'Plus d\'XP à chaque plongée', 300, maxLevel: 20, unlockLevel: 13, growth: 1.3),
-  grattoir('Grattoir', 'Plus d\'écailles par poisson', 400, maxLevel: 20, unlockLevel: 16, growth: 1.3),
-  combinaison('Combinaison', 'Les chocs coûtent moins d\'air', 700, maxLevel: 10, unlockLevel: 18, growth: 1.45),
-  cuillere('Cuillère scintillante', 'Les variantes (argentées, dorées…) sortent plus souvent', 1500, maxLevel: 10, unlockLevel: 20, growth: 1.6),
-  boiteAppats('Boîte à appâts', 'Un appât acheté dure une plongée de plus par niveau', 2000, maxLevel: 5, unlockLevel: 22, growth: 2.5),
+  // Améliorations transversales, disponibles dans tous les mondes.
+  epuisette('Épuisette', 'Chance de garder un poisson quand le combat final rate', 500, maxLevel: 10, unlockLevel: 12, growth: 1.5, worlds: _all),
+  flotteur('Flotteur', 'Plus d\'XP à chaque plongée', 300, maxLevel: 20, unlockLevel: 13, growth: 1.35, worlds: _all),
+  grattoir('Grattoir', 'Plus d\'écailles par poisson', 400, maxLevel: 20, unlockLevel: 16, growth: 1.35, worlds: _all),
+  combinaison('Combinaison', 'Les chocs coûtent moins d\'air', 700, maxLevel: 10, unlockLevel: 18, growth: 1.45, worlds: _all),
+  cuillere('Cuillère scintillante', 'Les variantes (argentées, dorées…) sortent plus souvent', 1500, maxLevel: 10, unlockLevel: 20, growth: 1.6, worlds: _all),
+  boiteAppats('Boîte à appâts', 'Un appât acheté dure une plongée de plus par niveau', 2000, maxLevel: 10, unlockLevel: 10, growth: 2.6, worlds: _all),
 
-  // --- Canne en os de la mer préhistorique ---
-  /// Le ferrage y est inversé : une zone plus petite aide (le poisson veut y entrer).
-  discretion('Discrétion', 'Rétrécit la zone verte du ferrage : le poisson qui te chasse a plus de mal à y entrer', 60,
-      maxLevel: 15, unlockLevel: 3, growth: 1.34, worlds: _second),
-  harponOs('Harpon d\'os', 'Perce la coquille des carapacés : 3 coups, puis 2, puis 1', 4000,
-      maxLevel: 3, unlockLevel: 4, growth: 4, worlds: _second),
-  cage('Cage à prises', 'Chance de garder ta prise quand un prédateur en colère la mord', 700,
-      maxLevel: 10, unlockLevel: 8, growth: 1.5, worlds: _second);
+  // --- Canne en os de la mer préhistorique (Monde 2) ---
+  discretion('Discrétion', 'Rétrécit la zone verte du ferrage : le poisson qui te chasse a plus de mal à y entrer', 8000,
+      maxLevel: 20, unlockLevel: 3, growth: 1.50, worlds: _second),
+  harponOs('Harpon d\'os', 'Perce la coquille des carapacés plus vite et augmente le butin', 25000,
+      maxLevel: 5, unlockLevel: 4, growth: 4.5, worlds: _second),
+  cage('Cage à prises', 'Chance de garder ta prise quand un prédateur en colère la mord', 15000,
+      maxLevel: 15, unlockLevel: 8, growth: 1.60, worlds: _second),
+
+  // --- Canne d'obsidienne des mers volcaniques (Monde 3) ---
+  refroidisseur('Refroidisseur', 'La ligne chauffe moins vite et refroidit plus vite', 40000,
+      maxLevel: 15, unlockLevel: 3, growth: 1.50, worlds: _third),
+  trempeDoree('Trempe dorée', 'Augmente le bonus d\'or quand la ligne est chaude (50–85 %)', 60000,
+      maxLevel: 15, unlockLevel: 6, growth: 1.55, worlds: _third),
+  pinceThermique('Pince thermique', 'Agrandit la fenêtre idéale de trempe pendant le ferrage', 50000,
+      maxLevel: 15, unlockLevel: 9, growth: 1.50, worlds: _third),
+
+  // --- Canne stellaire de la mer astrale (Monde 4) ---
+  ancreGravite('Ancre gravitationnelle', 'Stabilise l\'hameçon dans les puits de gravité et trous noirs', 120000,
+      maxLevel: 15, unlockLevel: 3, growth: 1.55, worlds: _fourth),
+  prismeAstral('Prisme astral', 'Prolonge la visibilité des poissons en phase et les comètes', 150000,
+      maxLevel: 15, unlockLevel: 6, growth: 1.55, worlds: _fourth),
+  filConstellation('Fil de constellation', 'Donne plus de temps pour relier les étoiles au ferrage', 130000,
+      maxLevel: 15, unlockLevel: 9, growth: 1.55, worlds: _fourth);
 
   const Upgrade(this.label, this.description, this.baseCost,
       {required this.maxLevel, required this.unlockLevel, this.growth = 1.32, this.worlds = _first});
@@ -56,11 +71,20 @@ enum Upgrade {
   final int baseCost;
   final int maxLevel;
 
-  /// Niveau du joueur à partir duquel l'amélioration apparaît dans la boutique (une à la fois).
+  /// Peut recevoir des niveaux de surcharge infinis une fois le max atteint.
+  bool get canOvercharge => maxLevel > 1;
+
+  /// Niveau du joueur à partir duquel l'amélioration apparaît dans la boutique.
   final int unlockLevel;
 
   /// Le tout premier plomb coûte 1 or : la première amélioration est toujours à portée.
-  int costAt(int level) => this == Upgrade.plomb && level == 0 ? 1 : (baseCost * pow(growth, level)).round();
+  /// Au-delà de maxLevel, la surcharge coûte de plus en plus cher (×2,1 par niveau).
+  int costAt(int level) {
+    if (this == Upgrade.plomb && level == 0) return 1;
+    if (level < maxLevel) return (baseCost * pow(growth, level)).round();
+    final over = level - maxLevel;
+    return (baseCost * pow(growth, maxLevel) * pow(2.1, over)).round();
+  }
 
   /// Ancienne formule de prix, pour rembourser l'hameçon retiré.
   int legacyCostAt(int level) => (baseCost * pow(1.55, level)).round();
@@ -85,19 +109,19 @@ enum Upgrade {
       case Upgrade.hamecon:
         return '${s.mouthRadius.round()}';
       case Upgrade.esquive:
-        return '+${(s.dodgeStep * 100).round()} %';
+        return '+${(s.dodgeStep * 100).round()} % (max ×${s.dodgeCap.toStringAsFixed(1).replaceAll('.', ',')})';
       case Upgrade.criee:
         return '×${s.sellMultiplier.toStringAsFixed(2).replaceAll('.', ',')}';
       case Upgrade.coque:
         return level > 0 ? 'Fosse ouverte' : 'Fosse fermée';
       case Upgrade.epuisette:
-        return '${2 * level} %';
+        return '${(min(60, 2 * level))} %';
       case Upgrade.flotteur:
         return '+${4 * level} %';
       case Upgrade.grattoir:
         return '+${5 * level} %';
       case Upgrade.combinaison:
-        return '-${3 * level} %';
+        return '-${min(65, 3 * level)} %';
       case Upgrade.cuillere:
         return '+${6 * level} %';
       case Upgrade.boiteAppats:
@@ -105,9 +129,21 @@ enum Upgrade {
       case Upgrade.discretion:
         return '${(DiveStats.prehistoricZone(level) * 100).round()} %';
       case Upgrade.harponOs:
-        return level == 0 ? 'Aucun' : '${4 - level} coup${level < 3 ? 's' : ''}';
+        return level == 0 ? '4 coups' : '${max(1, 4 - level)} coup${4 - level > 1 ? 's' : ''}${level >= 4 ? ' (+${20 * (level - 3)} %)' : ''}';
       case Upgrade.cage:
         return '${(DiveStats.cageChanceAt(level) * 100).round()} %';
+      case Upgrade.refroidisseur:
+        return '-${min(65, 4 * level)} % chaleur';
+      case Upgrade.trempeDoree:
+        return '+${(30 + 6 * level)} % or';
+      case Upgrade.pinceThermique:
+        return '+${3 * level} % zone';
+      case Upgrade.ancreGravite:
+        return '-${min(70, 5 * level)} % dérive';
+      case Upgrade.prismeAstral:
+        return '+${5 * level} % durée';
+      case Upgrade.filConstellation:
+        return '+${(0.35 * level).toStringAsFixed(1).replaceAll('.', ',')} s';
     }
   }
 
@@ -140,24 +176,61 @@ class DiveStats {
     this.hull = false,
     required this.cards,
     this.dodgeStep = 0.05,
+    this.dodgeCap = 3.0,
     this.world = 0,
     this.shellHits = 4,
     this.cageChance = 0,
+    this.heatResist = 0,
+    this.temperBonus = 0.30,
+    this.thermalZone = 0.24,
+    this.gravityControl = 0,
+    this.astralWindow = 1.0,
+    this.constellationTime = 4.5,
+    this.startDepth = 0,
+    this.curses = const {},
+    this.apexMode = false,
+    this.lure,
+    this.mascot,
+    this.mascotLevel = 0,
+    this.shellLootMult = 1.0,
   });
 
-  /// Monde de la plongée (0 : la mer, 1 : la mer préhistorique).
+  /// Monde de la plongée (0 mer, 1 préhistoire, 2 volcanique, 3 astrale).
   final int world;
 
   /// Coups pour percer la coquille d'un carapacé (harpon d'os), et chance de garder sa prise face à un prédateur.
   final int shellHits;
   final double cageChance;
+  final double shellLootMult;
+
+  /// Bonus spécifiques Monde 3 (Volcanique) et Monde 4 (Astral).
+  final double heatResist;
+  final double temperBonus;
+  final double thermalZone;
+  final double gravityControl;
+  final double astralWindow;
+  final double constellationTime;
+
+  /// Départ en profondeur (0 m = désactivé).
+  final double startDepth;
+
+  /// Malédictions actives, mode Boss Apex, leurre et mascotte.
+  final Set<String> curses;
+  final bool apexMode;
+  final String? lure;
+  final String? mascot;
+  final int mascotLevel;
 
   /// Zone de ferrage inversé : plus elle est petite, plus c'est facile (amélioration Discrétion).
-  static double prehistoricZone(int level) => max(0.12, 0.34 - 0.014 * level);
-  static double cageChanceAt(int level) => 0.06 * level;
+  static double prehistoricZone(int level) => max(0.10, 0.34 - 0.012 * level);
+  static double cageChanceAt(int level) => min(0.75, 0.05 * level);
 
-  /// Bonus de butin gagné par poisson frôlé sans le toucher (×1,05, ×1,10…).
+  /// Bonus de butin gagné par poisson frôlé sans le toucher, et plafond par plongée.
   final double dodgeStep;
+  final double dodgeCap;
+
+  /// Plafond strict de vitesse de descente (demande joueur : 14–16 m/s max).
+  static const double maxDescentSpeed = 15.5;
 
   /// Les cartes possédées ([cards]) s'ajoutent aux améliorations de la canne.
   factory DiveStats.fromLevels(Map<Upgrade, int> levels,
@@ -173,7 +246,7 @@ class DiveStats {
     c.sellMult *= 1 + 0.02 * f(BoatUpgrade.treuil);
     c.scaleMult *= 1 + 0.02 * f(BoatUpgrade.vivier);
     c.extraDiveTime += 0.3 * f(BoatUpgrade.cale);
-    c.descentMult *= 1 + 0.01 * f(BoatUpgrade.moteur);
+    c.descentMult *= 1 + 0.008 * f(BoatUpgrade.moteur);
     c.variantLuck *= 1 + 0.02 * f(BoatUpgrade.sonar);
     c.netChance += 0.01 * f(BoatUpgrade.filet);
     // Marins embarqués qui aident en plongée.
@@ -184,33 +257,51 @@ class DiveStats {
     c.freeHits += m('marin_soigneuse').round();
     c.sellMult *= 1 + m('marin_tresorier') / 100;
     c.reelZoneBonus += m('marin_ligne') / 100;
-    c.netChance += 0.02 * l(Upgrade.epuisette);
+    c.netChance = min(0.60, c.netChance + 0.02 * l(Upgrade.epuisette));
     c.xpMult *= 1 + 0.04 * l(Upgrade.flotteur);
     c.scaleMult *= 1 + 0.05 * l(Upgrade.grattoir);
-    c.hitCost *= 1 - 0.03 * l(Upgrade.combinaison);
+    c.hitCost *= max(0.35, 1 - 0.03 * l(Upgrade.combinaison));
     c.variantLuck *= 1 + 0.06 * l(Upgrade.cuillere);
-    // La mer préhistorique rapporte nettement plus (or et écailles).
-    if (world == 1) {
-      c.sellMult *= 2.5;
-      c.scaleMult *= 3;
-      c.chestGoldMult *= 2;
+    // Multiplicateurs par monde : progression lissée pour éviter l'inflation incontrôlée.
+    switch (world) {
+      case 1:
+        c.sellMult *= 1.5;
+        c.scaleMult *= 2.5;
+        c.chestGoldMult *= 2;
+      case 2:
+        c.sellMult *= 3.0;
+        c.scaleMult *= 4.0;
+        c.chestGoldMult *= 3;
+      case 3:
+        c.sellMult *= 6.0;
+        c.scaleMult *= 6.0;
+        c.chestGoldMult *= 4;
     }
+    final harponLv = l(Upgrade.harponOs);
     return DiveStats(
       diveTime: 14.0 + 4.0 * l(Upgrade.poumons) + c.extraDiveTime,
-      descentSpeed: (4.5 + 0.9 * l(Upgrade.plomb)) * c.descentMult,
-      follow: 5.0 + 1.2 * l(Upgrade.moulinet),
-      lightRadius: (170.0 + 30 * l(Upgrade.lanterne)) * c.lightMult,
+      descentSpeed: min(maxDescentSpeed, (4.0 + 0.44 * l(Upgrade.plomb)) * c.descentMult),
+      follow: 5.0 + 1.1 * l(Upgrade.moulinet),
+      lightRadius: (170.0 + 28 * l(Upgrade.lanterne)) * c.lightMult,
       reelZone: world == 1
-          ? max(0.1, prehistoricZone(l(Upgrade.discretion)) - c.reelZoneBonus * 0.5)
-          : min(0.8, 0.24 + 0.022 * l(Upgrade.ferrage) + c.reelZoneBonus),
+          ? max(0.10, prehistoricZone(l(Upgrade.discretion)) - c.reelZoneBonus * 0.5)
+          : min(0.80, 0.24 + 0.022 * l(Upgrade.ferrage) + c.reelZoneBonus),
       mouthRadius: 13.0,
       dodgeStep: 0.05 + 0.01 * l(Upgrade.esquive) + c.dodgeBonus,
+      dodgeCap: 3.0 + 0.6 * l(Upgrade.esquive),
       sellMultiplier: (1.0 + 0.12 * l(Upgrade.criee)) * c.sellMult,
-      hull: world == 1 || l(Upgrade.coque) > 0,
+      hull: world >= 1 || l(Upgrade.coque) > 0,
       cards: c,
       world: world,
-      shellHits: 4 - l(Upgrade.harponOs),
+      shellHits: max(1, 4 - harponLv),
+      shellLootMult: harponLv >= 4 ? 1.0 + 0.2 * (harponLv - 3) : 1.0,
       cageChance: cageChanceAt(l(Upgrade.cage)),
+      heatResist: min(0.65, 0.04 * l(Upgrade.refroidisseur)),
+      temperBonus: 0.30 + 0.06 * l(Upgrade.trempeDoree),
+      thermalZone: min(0.55, 0.24 + 0.03 * l(Upgrade.pinceThermique)),
+      gravityControl: min(0.70, 0.05 * l(Upgrade.ancreGravite)),
+      astralWindow: 1.0 + 0.05 * l(Upgrade.prismeAstral),
+      constellationTime: 4.5 + 0.35 * l(Upgrade.filConstellation),
     );
   }
 
@@ -220,7 +311,7 @@ class DiveStats {
   /// Secondes avant la fin de la plongée.
   final double diveTime;
 
-  /// Mètres par seconde.
+  /// Mètres par seconde (plafonné à maxDescentSpeed).
   final double descentSpeed;
 
   /// Vitesse à laquelle l'hameçon rejoint le doigt.

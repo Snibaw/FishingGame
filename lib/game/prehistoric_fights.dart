@@ -106,6 +106,7 @@ class _RedZone {
 /// Chaque vague esquivée fait monter la barre de capture (plus besoin de toucher le boss sonné).
 class _RedZoneFight extends _HuntFight {
   _RedZoneFight(super.g, super.fish) {
+    capture = (0.22 - 0.04 * _depthRank).clamp(0.10, 0.22);
     hook = Offset(g.size.x / 2, g.size.y * 0.55);
     target = hook;
     camY0 = g.hookY - g.size.y * 0.55;
@@ -128,7 +129,7 @@ class _RedZoneFight extends _HuntFight {
   Rect get _area => Rect.fromLTRB(20, 170, g.size.x - 20, g.size.y - 40);
 
   /// Temps entre l'apparition d'une zone et sa morsure (plus court en profondeur et au fil des vagues).
-  double get _fuse => max(0.75, 1.55 - 0.12 * _depthRank - 0.08 * waves);
+  double get _fuse => max(0.58, 1.35 - 0.11 * _depthRank - 0.06 * waves);
 
   /// Où il nage, à sa place (il ne se téléporte jamais).
   Offset get _bossPos => Offset(g.size.x / 2 + sin(t * 0.65) * g.size.x * 0.25, g.size.y * 0.62 + sin(t * 1.15) * g.size.y * 0.1);
@@ -153,7 +154,7 @@ class _RedZoneFight extends _HuntFight {
     bossAt = _bossPos;
     switch (state) {
       case 0:
-        if (stateT > max(0.2, 0.55 - 0.06 * _depthRank - 0.04 * waves)) _startWave();
+        if (stateT > max(0.14, 0.45 - 0.05 * _depthRank - 0.03 * waves)) _startWave();
       case 1:
         for (final z in zones) {
           if (z.done || stateT < z.bite) continue;
@@ -170,7 +171,7 @@ class _RedZoneFight extends _HuntFight {
         if (capture > 0 && zones.every((z) => z.done)) {
           zones.clear();
           waves++;
-          _gain(0.085, 'Vague esquivée !', hook - const Offset(0, 50));
+          _gain(max(0.052, 0.075 - 0.006 * _depthRank), 'Vague esquivée !', hook - const Offset(0, 50));
           state = 0;
           stateT = 0;
         }
@@ -178,31 +179,28 @@ class _RedZoneFight extends _HuntFight {
     if (state == 0 || capture <= 0) _checkEnd();
   }
 
-  /// Une vague : plusieurs grandes zones d'un coup, puis d'autres l'une après l'autre.
+  /// Une vague : salves denses, cercles qui s'enchaînent vers le doigt, toujours avec une zone libre.
   void _startWave() {
     state = 1;
     stateT = 0;
     zones.clear();
     final a = _area;
-    final first = min(4, 2 + (waves + _depthRank) ~/ 2);
-    final later = min(9, 3 + waves + _depthRank);
-    final gap = max(0.2, 0.42 - 0.03 * _depthRank - 0.025 * waves);
+    final maxSimul = min(7, 4 + _depthRank);
+    final first = min(maxSimul, 3 + (waves + _depthRank) ~/ 2);
+    final later = min(12, 5 + waves + _depthRank * 2);
+    final gap = max(0.16, 0.34 - 0.025 * _depthRank - 0.018 * waves);
     var bite = _fuse;
     for (var i = 0; i < first + later; i++) {
       final born = i < first ? 0.0 : (i - first + 1) * gap;
-      // Celles du début mordent l'une après l'autre, les suivantes après leur propre mèche.
-      bite = i < first ? _fuse + i * gap : max(bite + gap, born + _fuse);
-      final r = min(a.width * 0.28, 72 + g.rng.nextDouble() * 38);
-      // Zones bien séparées : jamais deux zones présentes en même temps qui se touchent,
-      // et au plus 4 simultanées pour toujours laisser une place libre.
-      bool fits(Offset c) => zones.where((z) => z.born < bite && born < z.bite).every((z) => (z.c - c).distance > z.r + r + 24);
+      bite = i < first ? _fuse + i * gap * 0.7 : max(bite + gap, born + _fuse);
+      final r = min(a.width * 0.22, 52 + g.rng.nextDouble() * 30);
+      bool fits(Offset c) => zones.where((z) => z.born < bite && born < z.bite).every((z) => (z.c - c).distance > z.r + r + 18);
       final alive = zones.where((z) => z.born < bite && born < z.bite).length;
-      if (alive >= 4) continue;
+      if (alive >= maxSimul) continue;
       Offset? c;
-      // Une sur trois vise l'hameçon là où il est : il faut bouger.
       final aim = Offset(hook.dx.clamp(a.left, a.right), hook.dy.clamp(a.top, a.bottom));
-      if (i % 3 == 1 && fits(aim)) c = aim;
-      for (var tries = 0; c == null && tries < 50; tries++) {
+      if (i % 2 == 0 && fits(aim)) c = aim;
+      for (var tries = 0; c == null && tries < 60; tries++) {
         final p = Offset(a.left + r * 0.6 + g.rng.nextDouble() * (a.width - r * 1.2), a.top + r * 0.6 + g.rng.nextDouble() * (a.height - r * 1.2));
         if (fits(p)) c = p;
       }
@@ -274,7 +272,7 @@ class _Lane {
 /// une place libre. Mordu une fois : il s'échappe. Chaque vague esquivée le fatigue.
 class _LaneFight extends _HuntFight {
   _LaneFight(super.g, super.fish) {
-    capture = 0.18;
+    capture = (0.15 - 0.03 * _depthRank).clamp(0.08, 0.15);
     hook = Offset(g.size.x / 2, g.size.y * 0.55);
     target = hook;
     camY0 = g.hookY - g.size.y * 0.55;
@@ -291,16 +289,17 @@ class _LaneFight extends _HuntFight {
 
   /// Rang de profondeur : 0 Hélicoprion (450 m), 1 Mosasaure (700 m), 2 Mégalodon (950 m).
   int get _depthRank => fish.s.minDepth >= 900 ? 2 : (fish.s.minDepth >= 650 ? 1 : 0);
+  bool get _frenzy => capture >= 0.72;
 
   Rect get _area => Rect.fromLTRB(16, 160, g.size.x - 16, g.size.y - 30);
   double get _bodyLen => min(g.size.x * 0.55, 220);
-  double get _band => max(56.0, _bodyLen * fishHeightRatio(fish.s)) + 22;
+  double get _band => max(56.0, _bodyLen * fishHeightRatio(fish.s)) + 20;
 
-  /// Progressif mais plus nerveux dès le départ, selon la profondeur du boss.
-  double get _warn => max(0.42, (1.25 - 0.10 * _depthRank) - 0.10 * waves);
-  double get _speed => g.size.y * min(6.5, 1.8 + 0.25 * _depthRank + 0.45 * waves);
-  double get _rest => max(0.10, 0.55 - 0.06 * waves);
-  int get _count => min(4, 1 + (waves + 1 + _depthRank) ~/ 2);
+  /// Progressif et tendu dès la vague 2, selon la profondeur du boss.
+  double get _warn => max(0.38, (1.05 - 0.09 * _depthRank) - 0.075 * waves - (_frenzy ? 0.06 : 0));
+  double get _speed => g.size.y * min(7.2, 2.0 + 0.30 * _depthRank + 0.38 * waves + (_frenzy ? 0.6 : 0));
+  double get _rest => max(0.08, 0.42 - 0.045 * waves - (_frenzy ? 0.08 : 0));
+  int get _count => min(5, 2 + (waves + _depthRank) ~/ 2 + (_frenzy ? 1 : 0));
 
   @override
   void update(double dt) {
@@ -339,7 +338,7 @@ class _LaneFight extends _HuntFight {
         }
         if (capture > 0 && allOut) {
           waves++;
-          _gain(0.032 + 0.008 * lanes.length, 'Esquivé !', hook - const Offset(0, 50));
+          _gain((0.026 + 0.006 * lanes.length) - 0.003 * _depthRank, 'Esquivé !', hook - const Offset(0, 50));
           lanes.clear();
           state = 0;
           stateT = 0;
@@ -348,34 +347,42 @@ class _LaneFight extends _HuntFight {
     if (state == 0 || capture <= 0) _checkEnd();
   }
 
-  /// Une vague : toutes les lignes dans le même sens (horizontales ou verticales), séparées,
-  /// avec toujours au moins une bande libre.
+  /// Une vague : lignes parallèles au début, puis grilles croisées (horizontales + verticales) !
   void _startWave() {
     state = 1;
     stateT = 0;
     lanes.clear();
-    final vertical = g.rng.nextBool();
     final a = _area;
-    final lo = vertical ? a.left : a.top, hi = vertical ? a.right : a.bottom;
-    final slots = max(2, ((hi - lo) / _band).floor());
-    final slotW = (hi - lo) / slots;
-    final free = List.generate(slots, (i) => i)..shuffle(g.rng);
-    final taken = <int>[];
-    // D'abord des cases sans voisine prise (bien séparées), sinon n'importe laquelle, en laissant une case libre.
-    for (final pass in [true, false]) {
-      for (final i in free) {
-        if (taken.length >= min(_count, slots - 1) || taken.contains(i)) continue;
-        if (pass && (taken.contains(i - 1) || taken.contains(i + 1))) continue;
-        taken.add(i);
+    void addAxis(bool vertical, int maxCount, bool aimHook) {
+      final lo = vertical ? a.left : a.top, hi = vertical ? a.right : a.bottom;
+      final slots = max(2, ((hi - lo) / _band).floor());
+      final slotW = (hi - lo) / slots;
+      final free = List.generate(slots, (i) => i)..shuffle(g.rng);
+      final taken = <int>[];
+      for (final pass in [true, false]) {
+        for (final i in free) {
+          if (taken.length >= min(maxCount, slots - 1) || taken.contains(i)) continue;
+          if (pass && (taken.contains(i - 1) || taken.contains(i + 1))) continue;
+          taken.add(i);
+        }
+      }
+      if (aimHook && taken.isNotEmpty) {
+        final hookSlot = (((vertical ? hook.dx : hook.dy) - lo) / slotW).floor().clamp(0, slots - 1);
+        if (!taken.contains(hookSlot)) taken[0] = hookSlot;
+      }
+      for (final i in taken) {
+        lanes.add(_Lane(vertical, lo + (i + 0.5) * slotW, g.rng.nextBool() ? 1 : -1));
       }
     }
-    // Une ligne sur l'hameçon au début de chaque vague : il faut bouger.
-    final hookSlot = (((vertical ? hook.dx : hook.dy) - lo) / slotW).floor().clamp(0, slots - 1);
-    if (!taken.contains(hookSlot) && taken.isNotEmpty) taken[0] = hookSlot;
-    for (final i in taken) {
-      final l = _Lane(vertical, lo + (i + 0.5) * slotW, g.rng.nextBool() ? 1 : -1);
-      l.head = 0;
-      lanes.add(l);
+
+    final crossed = (waves >= 3 && _depthRank >= 1) || (waves >= 4) || _frenzy;
+    if (crossed) {
+      final hCount = max(1, _count ~/ 2);
+      final vCount = max(1, _count - hCount);
+      addAxis(false, hCount, true);
+      addAxis(true, vCount, g.rng.nextBool());
+    } else {
+      addAxis(g.rng.nextBool(), _count, true);
     }
     Feel.light();
   }

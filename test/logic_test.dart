@@ -297,4 +297,52 @@ void main() {
     expect(restored.gold2, 456);
     expect(restored.predatorTutoSeen, isTrue);
   });
+
+  test('mondes 3 et 4 : couverture jusqu\'à 450 m, 10 boss chacun, vitesse plafonnée', () {
+    for (final w in [2, 3]) {
+      expect(bossLadderOf(w).length, 10);
+      for (var d = 0.0; d <= 450; d += 10) {
+        expect(allSpecies.any((s) => !s.boss && s.world == w && d >= s.minDepth && d <= s.maxDepth), isTrue,
+            reason: 'monde $w à $d m');
+      }
+    }
+    final maxRod = DiveStats.fromLevels({for (final u in Upgrade.values) u: u.maxLevel});
+    expect(maxRod.descentSpeed, lessThanOrEqualTo(DiveStats.maxDescentSpeed));
+    expect(Upgrade.boiteAppats.worlds.containsAll([0, 1, 2, 3]), isTrue);
+  });
+
+  test('surcharge, départ en profondeur, aquarium, monuments et arbre d\'ascension', () async {
+    final p = Player();
+    while (p.level < Player.ascensionLevel) {
+      final (cur, need) = p.levelProgress;
+      p.xp += need - cur;
+    }
+    p.ascend();
+    p.ascend(); // just test increment via level up
+    p.ascensions = 5;
+    p.bestDepth = 700;
+    expect(p.availableStartDepths, containsAll([0.0, 150.0, 350.0, 600.0]));
+    p.setStartDepth(350);
+    expect(p.startDepth, 350);
+    p.setStartDepth(0);
+    expect(p.startDepth, 0);
+
+    // Surcharge
+    p.upgrades[Upgrade.criee] = Upgrade.criee.maxLevel;
+    p.gold0 = 1000000000000;
+    expect(p.canBuy(Upgrade.criee), isTrue);
+    p.buy(Upgrade.criee);
+    expect(p.levelOf(Upgrade.criee), Upgrade.criee.maxLevel + 1);
+
+    // Aquarium + Monument permanents à l'ascension
+    p.registerCatch(Catch.roll(speciesById('sardine'), Random(1), 1));
+    expect(p.unlockTank(0), isTrue);
+    p.setTankFish(0, 'sardine');
+    expect(p.aquariumGoldMult, greaterThan(1));
+    final data = p.exportSave();
+    final r = Player();
+    expect(await r.importSave(data), isTrue);
+    expect(r.aquariumLevels[0], 1);
+    expect(r.aquariumFish[0], 'sardine');
+  });
 }

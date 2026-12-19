@@ -343,6 +343,34 @@ const List<CardDef> allCards = [
   CardDef('evolution_legendaire', 'Évolution légendaire', CardFamily.bonus, CardRarity.legendaire,
       'Mer préhistorique : un poisson qui évolue a {v} % de chance de devenir un boss.', v: [3, 5, 8], world: 1),
 
+  // --- Monde 3 : les mers volcaniques ---
+  CardDef('coeur_froid', 'Cœur froid', CardFamily.gameplay, CardRarity.rare,
+      'Mers volcaniques : la ligne chauffe -{v} % moins vite.', v: [20, 30, 40, 50, 60], world: 2),
+  CardDef('maitre_trempe', 'Maître de trempe', CardFamily.bonus, CardRarity.rare,
+      'Mers volcaniques : +{v} % d\'or en plus quand la ligne est chaude.', v: [25, 45, 65, 85, 110], world: 2),
+  CardDef('pare_geyser', 'Pare-geyser', CardFamily.gameplay, CardRarity.peuCommune,
+      'Mers volcaniques : les geysers et cendres gênent -{v} % moins.', v: [25, 40, 55, 70, 85], world: 2),
+  CardDef('forgeron_abysses', 'Forgeron des abysses', CardFamily.gameplay, CardRarity.epique,
+      'Mers volcaniques : la fenêtre de trempe est +{v} % plus large.', v: [15, 25, 35, 45, 55], world: 2),
+  CardDef('ecaille_braise', 'Écaille de braise', CardFamily.bonus, CardRarity.epique,
+      'Mers volcaniques : +{v} % d\'écailles sur les poissons d\'obsidienne et boss.', v: [30, 55, 80, 110, 140], world: 2),
+  CardDef('sang_magma', 'Sang de magma', CardFamily.bonus, CardRarity.legendaire,
+      'Mers volcaniques : ×{v} d\'or et d\'XP sous 350 m.', v: [1.5, 2.0, 2.6], world: 2),
+
+  // --- Monde 4 : la mer astrale ---
+  CardDef('stabilisateur', 'Stabilisateur', CardFamily.gameplay, CardRarity.rare,
+      'Mer astrale : les trous noirs et gravités dévient -{v} % moins l\'hameçon.', v: [25, 40, 55, 70, 85], world: 3),
+  CardDef('oeil_etoiles', 'Œil des étoiles', CardFamily.gameplay, CardRarity.rare,
+      'Mer astrale : +{v} % de temps pour relier chaque constellation.', v: [20, 35, 50, 65, 80], world: 3),
+  CardDef('comete_doree', 'Comète dorée', CardFamily.bonus, CardRarity.epique,
+      'Mer astrale : les comètes durent +{v} % plus longtemps.', v: [30, 55, 80, 110, 140], world: 3),
+  CardDef('chasseur_eclipse', 'Chasseur d\'éclipse', CardFamily.bonus, CardRarity.epique,
+      'Mer astrale : +{v} % de valeur pendant les éclipses.', v: [40, 75, 110, 150, 190], world: 3),
+  CardDef('lien_celeste', 'Lien céleste', CardFamily.gameplay, CardRarity.peuCommune,
+      'Mer astrale : les poissons en phase restent +{v} % plus longtemps visibles.', v: [25, 45, 65, 85, 105], world: 3),
+  CardDef('ame_cosmos', 'Âme du cosmos', CardFamily.bonus, CardRarity.legendaire,
+      'Mer astrale : +{v} % de chance de variante et d\'or cosmique.', v: [35, 60, 90], world: 3),
+
   CardDef('mutagene', 'Mutagène', CardFamily.bonus, CardRarity.legendaire,
       'Les mutations (géant, lumineux, zébré…) apparaissent ×{v} plus souvent.', v: [2, 3.5, 5]),
 
@@ -558,6 +586,18 @@ class CardEffects {
       Zone.reptiles: 1 + pct('veilleur_crepuscule'),
       Zone.cimetiere: 1 + pct('seigneur_abysses'),
       Zone.primordiale: 1 + pct('maitre_fosse'),
+      Zone.eauxSoufrees: 1 + pct('roi_lagon'),
+      Zone.recifsBasalte: 1 + pct('gardien_recif'),
+      Zone.chemineesNoires: 1 + pct('grand_large'),
+      Zone.ruinesOrichalque: 1 + pct('veilleur_crepuscule'),
+      Zone.failleMagma: 1 + pct('seigneur_abysses'),
+      Zone.coeurVolcan: 1 + pct('maitre_fosse'),
+      Zone.surfaceAurore: 1 + pct('roi_lagon'),
+      Zone.merCometes: 1 + pct('gardien_recif'),
+      Zone.nebuleuseViolette: 1 + pct('grand_large'),
+      Zone.merConstellations: 1 + pct('veilleur_crepuscule'),
+      Zone.merEclipse: 1 + pct('seigneur_abysses'),
+      Zone.horizonEvenements: 1 + pct('maitre_fosse'),
     };
     void fam(String card, List<String> ids) {
       if (!has(card)) return;

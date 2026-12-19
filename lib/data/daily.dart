@@ -65,8 +65,11 @@ enum Bait {
   final int price;
 }
 
-/// Maîtrise d'une espèce : une étoile à 10, 50 et 100 prises, +10 % de valeur par étoile.
-const masterySteps = [10, 50, 100];
+/// Maîtrise d'une espèce : une étoile à 10, 50, 100, 250 et 500 prises.
+/// ★1-3 : +10 % d'or par étoile ; ★4 : +15 % écailles ; ★5 : chance de variante ×2 sur l'espèce.
+const masterySteps = [10, 50, 100, 250, 500];
 int masteryStars(int count) => masterySteps.where((s) => count >= s).length;
-double masteryMult(int count) => 1 + 0.1 * masteryStars(count);
+double masteryMult(int count) => 1 + 0.1 * (masteryStars(count) > 3 ? 3 : masteryStars(count));
+double masteryScaleMult(int count) => masteryStars(count) >= 4 ? 1.15 : 1.0;
+double masteryVariantMult(int count) => masteryStars(count) >= 5 ? 2.0 : 1.0;
 

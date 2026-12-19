@@ -961,6 +961,21 @@ class BoatPicture extends StatelessWidget {
       case BoatType.barque:
       case BoatType.sousMarin:
         return CustomPaint(size: Size(width, h), painter: _BoatPainter(type));
+      case BoatType.briseGlace:
+        return ColorFiltered(
+          colorFilter: const ColorFilter.mode(Color(0x6680DEEA), BlendMode.srcATop),
+          child: Image.asset('assets/sprites/boat.png', width: width, height: h, fit: BoxFit.contain),
+        );
+      case BoatType.galionAbysses:
+        return ColorFiltered(
+          colorFilter: const ColorFilter.mode(Color(0x66FF8A65), BlendMode.srcATop),
+          child: Image.asset('assets/sprites/boat.png', width: width, height: h, fit: BoxFit.contain),
+        );
+      case BoatType.vaisseauAstral:
+        return ColorFiltered(
+          colorFilter: const ColorFilter.mode(Color(0x66B388FF), BlendMode.srcATop),
+          child: Image.asset('assets/sprites/boat.png', width: width, height: h, fit: BoxFit.contain),
+        );
     }
   }
 }

@@ -112,7 +112,21 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
           padding: const EdgeInsets.all(16),
           children: [
             Row(children: [
-              Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(player.world == 1 ? 'Canne en os' : 'Améliorations', style: Sea.titleStyle))),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    switch (player.world) {
+                      1 => 'Canne en os',
+                      2 => 'Canne d\'obsidienne',
+                      3 => 'Canne stellaire',
+                      _ => 'Améliorations',
+                    },
+                    style: Sea.titleStyle,
+                  ),
+                ),
+              ),
               Text('${player.gold} or', style: const TextStyle(fontSize: 18, color: Color(0xFFCF8806))),
             ]),
             const SizedBox(height: 12),
@@ -187,7 +201,8 @@ class _UpgradeTileState extends State<_UpgradeTile> {
   @override
   Widget build(BuildContext context) {
     final lvl = player.levelOf(upgrade);
-    final maxed = lvl >= upgrade.maxLevel;
+    final over = upgrade.canOvercharge && lvl >= upgrade.maxLevel;
+    final maxed = !upgrade.canOvercharge && lvl >= upgrade.maxLevel;
     final lock = lvl > 0
         ? null
         : !player.upgradeOpen(upgrade)
@@ -200,7 +215,7 @@ class _UpgradeTileState extends State<_UpgradeTile> {
     final canBuy = player.canBuy(upgrade);
     return Stack(clipBehavior: Clip.none, children: [
       Card(
-      color: const Color(0xFFF0FBFB),
+      color: over ? const Color(0xFFFFF8E1) : const Color(0xFFF0FBFB),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Row(
@@ -211,7 +226,9 @@ class _UpgradeTileState extends State<_UpgradeTile> {
                 children: [
                   Text.rich(TextSpan(children: [
                     TextSpan(text: upgrade.label, style: const TextStyle(fontWeight: FontWeight.bold, color: Sea.ink, fontSize: 16)),
-                    TextSpan(text: '   niv. $lvl/${upgrade.maxLevel}', style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
+                    TextSpan(
+                        text: over ? '   Surcharge +${lvl - upgrade.maxLevel}' : '   niv. $lvl/${upgrade.maxLevel}',
+                        style: TextStyle(color: over ? Sea.coral : Sea.inkSoft, fontSize: 13, fontWeight: over ? FontWeight.w800 : FontWeight.normal)),
                   ])),
                   Text(upgrade.description, style: const TextStyle(color: Sea.inkSoft)),
                   const SizedBox(height: 4),
@@ -3040,11 +3057,11 @@ Future<void> showWorldsSheet(BuildContext context, Player player) {
   const blurbs = [
     'La mer du papy : du lagon à la fosse.',
     'On y est chassé : prédateurs en colère, cocons qui évoluent, carapaces à percer. Sa propre canne en os.',
-    'Bientôt.',
-    'Bientôt.',
+    'Chaleur, geysers de magma et ruines d\'orichalque. Canne d\'obsidienne.',
+    'Gravité variable, météores, éclipses et constellations. Canne stellaire.',
   ];
-  const icons = ['sardine', 'ammonite', null, null];
-  const colors = [Color(0xFF1E8FB5), Color(0xFF2A9E8F), Color(0xFF7E57C2), Color(0xFF455A64)];
+  const icons = ['sardine', 'ammonite', 'hippocampe_pyro', 'poisson_saturne'];
+  const colors = [Color(0xFF1E8FB5), Color(0xFF2A9E8F), Color(0xFFB84A27), Color(0xFF3F3D9E)];
   return showWoodSheet(
     context: context,
     isScrollControlled: true,
@@ -3085,7 +3102,7 @@ Future<void> showWorldsSheet(BuildContext context, Player player) {
                         SizedBox(
                           width: 56,
                           height: 44,
-                          child: icon != null && (open || w == 1)
+                          child: (open || w == 1)
                               ? FishIcon(species: speciesById(icon), size: 44)
                               : const Icon(Icons.lock_rounded, color: Colors.white70, size: 30),
                         ),

@@ -4,8 +4,10 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/daily.dart';
+import '../data/endgame.dart';
 import '../data/features.dart';
 import 'coach.dart';
+import 'endgame_sheets.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../game/boat_painter.dart';
@@ -298,48 +300,86 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     fx.starTutorial = !player.starTutoSeen;
     fx.wanted = player.wanted;
     fx.powers = player.divePowers;
-    var sell = st.sellMultiplier;
+    var sell = st.sellMultiplier * player.aquariumGoldMult;
     var bonusAir = 0.0;
-    switch (player.useBait()) {
-      case Bait.shiny:
-        fx.variantLuck *= 3;
-      case Bait.profond:
-        fx.rareWeight *= 3;
-      case Bait.tresor:
-        fx.chestChance *= 3;
-      case Bait.duJour:
-        fx.favoredSpecies = Player.dailySpecies(DateTime.now()).id;
-        fx.favoredWeight = 8;
-      case Bait.experience:
-        fx.xpMult *= 1.5;
-      case Bait.boss:
-        fx.bossLoot *= 1.5;
-      case Bait.oxygene:
-        bonusAir += 10;
-      case Bait.pile:
-        fx.extraPowerUses += 1;
-      case null:
-        break;
+    fx.variantLuck *= player.aquariumVariantMult;
+    if (player.monuments.contains(Monument.observatoire)) fx.variantLuck *= 1.2;
+    final syn = computeSynergies(player.activeCards);
+    sell *= syn.goldMult;
+    fx.scaleMult *= syn.scaleMult;
+    fx.variantLuck *= syn.variantLuck;
+    bonusAir += syn.extraAir;
+    bonusAir += player.ascLevel(AscNode.airBonus) * 6.0;
+    fx.freeHits += player.ascLevel(AscNode.bouclierChoc);
+    fx.bossLoot *= 1 + 0.2 * player.ascLevel(AscNode.butinBoss);
+    if (player.activeMascot == Mascot.crabe) sell *= 1 + 0.15 * player.mascotLevel(Mascot.crabe);
+    if (player.activeMascot == Mascot.dragonnet) fx.variantLuck *= 1 + 0.10 * player.mascotLevel(Mascot.dragonnet);
+    for (final b in player.useBaits()) {
+      switch (b) {
+        case Bait.shiny:
+          fx.variantLuck *= 3;
+        case Bait.profond:
+          fx.rareWeight *= 3;
+        case Bait.tresor:
+          fx.chestChance *= 3;
+        case Bait.duJour:
+          fx.favoredSpecies = Player.dailySpecies(DateTime.now()).id;
+          fx.favoredWeight = 8;
+        case Bait.experience:
+          fx.xpMult *= 1.5;
+        case Bait.boss:
+          fx.bossLoot *= 1.5;
+        case Bait.oxygene:
+          bonusAir += 10;
+        case Bait.pile:
+          fx.extraPowerUses += 1;
+      }
+    }
+    final lure = player.consumeLure();
+    if (lure == Lure.aimantCoffres) fx.magnetRange += 90;
+    if (lure == Lure.profond) fx.rareWeight *= 1.5;
+    if (player.activeCurses.contains(Curse.nuitNoire)) {
+      fx.scaleMult *= 1.4;
+      fx.variantLuck *= 1.4;
+    }
+    if (player.activeCurses.contains(Curse.eauxDechainees)) {
+      sell *= 1.5;
+      fx.xpMult *= 1.5;
     }
     // Carte « Flair du jour » : le poisson du jour se montre plus souvent (si aucun appât ne vise déjà une espèce).
     if (fx.dailyLure > 1 && fx.favoredSpecies == null && player.dailyActive) {
       fx.favoredSpecies = Player.dailySpecies(DateTime.now()).id;
       fx.favoredWeight = fx.dailyLure;
     }
+    final descMult = 1 + 0.08 * player.ascLevel(AscNode.descenteRapide);
     return DiveStats(
       diveTime: st.diveTime + bonusAir,
-      descentSpeed: st.descentSpeed,
+      descentSpeed: min(DiveStats.maxDescentSpeed, st.descentSpeed * descMult),
       follow: st.follow,
-      lightRadius: st.lightRadius,
+      lightRadius: player.activeCurses.contains(Curse.nuitNoire) ? st.lightRadius * 0.45 : st.lightRadius,
       reelZone: st.reelZone,
       mouthRadius: st.mouthRadius,
       dodgeStep: st.dodgeStep,
+      dodgeCap: st.dodgeCap,
       sellMultiplier: sell,
       hull: st.hull,
       cards: fx,
       world: st.world,
       shellHits: st.shellHits,
+      shellLootMult: st.shellLootMult,
       cageChance: st.cageChance,
+      heatResist: st.heatResist,
+      temperBonus: st.temperBonus,
+      thermalZone: st.thermalZone,
+      gravityControl: st.gravityControl,
+      astralWindow: st.astralWindow,
+      constellationTime: st.constellationTime,
+      startDepth: player.startDepth,
+      curses: player.activeCurses.map((c) => c.name).toSet(),
+      apexMode: player.apexMode,
+      lure: lure?.name,
+      mascot: player.activeMascot?.name,
+      mascotLevel: player.activeMascot == null ? 0 : player.mascotLevel(player.activeMascot!),
     );
   }
 
@@ -594,12 +634,59 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               ],
                             ),
                           ),
-                          _CastButton(
-                              onTap: _dive,
-                              pulse: _waves,
-                              firstTime: !started,
-                              level: started ? player.level : null,
-                              progress: cur / need),
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (player.ascensions >= 3) ...[
+                                GestureDetector(
+                                  onTap: () => showAtelierSheet(context, player),
+                                  child: Container(
+                                    margin: const EdgeInsets.only(bottom: 6),
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xDD1A2E38),
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(color: Sea.gold.withValues(alpha: 0.8), width: 1.5),
+                                    ),
+                                    child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                                      Icon(Icons.auto_awesome_rounded, color: Sea.gold, size: 15),
+                                      SizedBox(width: 4),
+                                      Text('Atelier', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                                    ]),
+                                  ),
+                                ),
+                              ],
+                              if (player.availableStartDepths.length > 1) ...[
+                                GestureDetector(
+                                  onTap: () {
+                                    Feel.play(Sfx.clic);
+                                    final list = player.availableStartDepths;
+                                    final idx = list.indexOf(player.startDepth);
+                                    player.setStartDepth(list[(idx + 1) % list.length]);
+                                  },
+                                  child: Container(
+                                    margin: const EdgeInsets.only(bottom: 6),
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: player.startDepth > 0 ? Sea.coral : const Color(0xBB0B2B36),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(color: Colors.white38, width: 1),
+                                    ),
+                                    child: Text(
+                                      player.startDepth > 0 ? 'Départ : ${player.startDepth.round()} m' : 'Départ : 0 m',
+                                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              _CastButton(
+                                  onTap: _dive,
+                                  pulse: _waves,
+                                  firstTime: !started,
+                                  level: started ? player.level : null,
+                                  progress: cur / need),
+                            ],
+                          ),
                           Expanded(
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
@@ -1229,7 +1316,11 @@ class _SeaPainter extends CustomPainter {
     final horizon = h * 0.36;
 
     final old = world == 1;
-    if (old) {
+    if (world == 2) {
+      drawVolcanicSky(canvas, w, horizon, t);
+    } else if (world == 3) {
+      drawAstralSky(canvas, w, horizon, t);
+    } else if (old) {
       drawPrehistoricSky(canvas, w, horizon, t);
     } else {
       drawSky(canvas, w, horizon, t);
@@ -1239,15 +1330,19 @@ class _SeaPainter extends CustomPainter {
 
     // Mer en coupe : surface sombre puis profondeur.
     final sea = Rect.fromLTWH(0, horizon, w, h - horizon);
+    final seaColors = switch (world) {
+      1 => const [Color(0xFF2A9E8F), Color(0xFF1C6E62), Color(0xFF0F4740), Color(0xFF07261F)],
+      2 => const [Color(0xFFC97B2E), Color(0xFF9C4B26), Color(0xFF6B2D1F), Color(0xFF331410)],
+      3 => const [Color(0xFF3F51B5), Color(0xFF31358C), Color(0xFF4A2570), Color(0xFF150E36)],
+      _ => const [Color(0xFF1E8FB5), Color(0xFF0E5C8C), Color(0xFF06345C), Color(0xFF021A33)],
+    };
     canvas.drawRect(
       sea,
       Paint()
         ..shader = ui.Gradient.linear(
             Offset(0, horizon),
             Offset(0, h),
-            old
-                ? const [Color(0xFF2A9E8F), Color(0xFF1C6E62), Color(0xFF0F4740), Color(0xFF07261F)]
-                : const [Color(0xFF1E8FB5), Color(0xFF0E5C8C), Color(0xFF06345C), Color(0xFF021A33)],
+            seaColors,
             const [0, 0.3, 0.7, 1]),
     );
     drawLightRays(canvas, sea, t, 1);

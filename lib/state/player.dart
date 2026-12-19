@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/achievements.dart';
 import '../data/cards.dart';
 import '../data/daily.dart';
+import '../data/endgame.dart';
 import '../data/features.dart';
 import '../data/fleet.dart';
 import '../data/species.dart';
@@ -158,44 +159,58 @@ class Player extends ChangeNotifier {
   static const _key = 'save_v1';
   static const _backupKey = 'save_v1_secours';
 
-  /// Or de la mer et or de la mer préhistorique : même monnaie, mais chaque monde a sa bourse
-  /// (on ne peut pas faire passer l'or d'un monde à l'autre).
-  int gold0 = 0, gold2 = 0;
-  int get gold => world == 1 ? gold2 : gold0;
-  set gold(int v) => world == 1 ? gold2 = v : gold0 = v;
+  /// Or par monde : chaque monde a sa propre bourse.
+  int gold0 = 0, gold2 = 0, gold3 = 0, gold4 = 0;
+  int get gold => switch (world) { 1 => gold2, 2 => gold3, 3 => gold4, _ => gold0 };
+  set gold(int v) {
+    switch (world) {
+      case 1:
+        gold2 = v;
+      case 2:
+        gold3 = v;
+      case 3:
+        gold4 = v;
+      default:
+        gold0 = v;
+    }
+  }
   int xp = 0;
   int dives = 0;
   int scales = 0;
   final Map<Upgrade, int> upgrades = {};
 
-  /// Canne en os de la mer préhistorique : chaque monde a sa canne et ses améliorations.
+  /// Cannes propres aux mondes 2, 3 et 4.
   final Map<Upgrade, int> upgrades2 = {};
+  final Map<Upgrade, int> upgrades3 = {};
+  final Map<Upgrade, int> upgrades4 = {};
 
   // --- Mondes ---
 
-  /// Monde où l'on pêche : 0 la mer, 1 la mer préhistorique.
+  /// Monde où l'on pêche : 0 mer, 1 préhistoire, 2 volcanique, 3 astrale.
   int world = 0;
 
-  /// Ascension qui ouvre chaque monde (les mondes 3 et 4 arriveront plus tard).
+  /// Ascension qui ouvre chaque monde.
   static const worldAscensions = [0, 2, 5, 10];
-  static const worldNames = ['La mer', 'La mer préhistorique', 'Monde 3', 'Monde 4'];
+  static const worldNames = ['La mer', 'La mer préhistorique', 'Les mers volcaniques', 'La mer astrale'];
 
-  /// Mondes vraiment jouables dans cette version.
-  static const playableWorlds = 2;
+  /// Mondes jouables.
+  static const playableWorlds = 4;
 
   bool worldUnlocked(int w) => w < playableWorlds && ascensions >= worldAscensions[w];
 
   void setWorld(int w) {
     if (!worldUnlocked(w) || w == world) return;
     world = w;
+    if (startDepth > worldBest) startDepth = 0;
     _changed();
   }
 
   /// La canne du monde en cours.
-  Map<Upgrade, int> get canne => world == 1 ? upgrades2 : upgrades;
+  Map<Upgrade, int> get canne => switch (world) { 1 => upgrades2, 2 => upgrades3, 3 => upgrades4, _ => upgrades };
 
-  /// La canne en os coûte plus cher : la mer préhistorique rapporte beaucoup plus.
-  int upgradeCost(Upgrade u) => (u.costAt(levelOf(u)) * (world == 1 ? 6 : 1));
+  /// Multiplicateur du coût des améliorations selon le monde.
+  static const _worldCostMult = [1, 25, 350, 5000];
+  int upgradeCost(Upgrade u) => u.costAt(levelOf(u)) * _worldCostMult[world.clamp(0, 3)];
   final Map<String, BestiaryEntry> bestiary = {};
 
   /// Cartes possédées (conservées pour toujours) et nombre de choix de cartes déjà faits.
@@ -327,9 +342,17 @@ class Player extends ChangeNotifier {
   /// Bonus permanent sur les écailles et les perles : +25 % par ascension.
   double get ascensionScaleMult => 1 + 0.25 * ascensions;
 
-  /// Repart au niveau 1 : on perd l'or, l'XP et la canne ; on garde les cartes, le bestiaire et les écailles.
+  /// Bilan du dernier cycle avant ascension.
+  double lastCycleDepth = 0;
+  int lastCycleGold = 0;
+  int lastCycleBosses = 0;
+
+  /// Repart au niveau 1 : on perd l'or, l'XP et la canne ; on garde les cartes, le bestiaire, les monuments et l'aquarium.
   void ascend() {
     if (level < ascensionLevel) return;
+    lastCycleDepth = max(max(bestDepth, bestDepth2), max(bestDepth3, bestDepth4));
+    lastCycleGold = max(max(gold0, gold2), max(gold3, gold4));
+    lastCycleBosses = bossesBeaten.length;
     pearls += pearlsForAscension;
     // Tirage de palier, selon le niveau atteint.
     final tier = ascensionTierAt(level);
@@ -340,8 +363,15 @@ class Player extends ChangeNotifier {
     xp = 0;
     gold0 = 0;
     gold2 = 0;
+    gold3 = 0;
+    gold4 = 0;
     upgrades.clear();
     upgrades2.clear();
+    upgrades3.clear();
+    upgrades4.clear();
+    mysteryBoxBuys = 0;
+    startDepth = 0;
+    apexMode = false;
     // On repart dans la mer : les mondes ouverts le restent.
     world = 0;
     // Les boss reviennent à chaque ascension.
@@ -420,8 +450,8 @@ class Player extends ChangeNotifier {
   /// Cartes équipées dans les emplacements (null : ancienne sauvegarde, tout est rempli au chargement).
   final Set<String> equippedCards = {};
 
-  /// 10 emplacements, +2 par ascension, quel que soit le niveau (décision de Romain).
-  int get cardSlots => 10 + 2 * ascensions;
+  /// 10 emplacements, +2 par ascension (+1 avec la Statue du Kraken).
+  int get cardSlots => 10 + 2 * ascensions + (monuments.contains(Monument.statueKraken) ? 1 : 0);
   int get usedSlots => equippedCards.where((id) {
         final c = cardById(id);
         return cards.contains(id) && c != null && usesSlot(c);
@@ -660,7 +690,9 @@ class Player extends ChangeNotifier {
   bool canBuy(Upgrade u) =>
       upgradeVisible(u) &&
       upgradeOpen(u) &&
-      (level >= u.unlockLevel || levelOf(u) > 0) && levelOf(u) < u.maxLevel && gold >= upgradeCost(u);
+      (level >= u.unlockLevel || levelOf(u) > 0) &&
+      (levelOf(u) < u.maxLevel || u.canOvercharge) &&
+      gold >= upgradeCost(u);
 
   void buy(Upgrade u) {
     if (!canBuy(u)) return;
@@ -741,12 +773,12 @@ class Player extends ChangeNotifier {
 
   double bestDepth = 0;
 
-  /// Record de profondeur dans la mer préhistorique.
-  double bestDepth2 = 0;
+  /// Records de profondeur par monde.
+  double bestDepth2 = 0, bestDepth3 = 0, bestDepth4 = 0;
 
   /// Record du monde choisi.
-  double get worldBest => world == 1 ? bestDepth2 : bestDepth;
-  double bestDepthOf(int w) => w == 1 ? bestDepth2 : bestDepth;
+  double get worldBest => bestDepthOf(world);
+  double bestDepthOf(int w) => switch (w) { 1 => bestDepth2, 2 => bestDepth3, 3 => bestDepth4, _ => bestDepth };
 
   // --- Records (écran Classements) ---
   int totalGoldEarned = 0, bestDiveGold = 0, bestCombo = 0;
@@ -829,14 +861,21 @@ class Player extends ChangeNotifier {
     // Radios de la flotte : petite chance d'un tirage de carte en fin de plongée.
     final radio = 0.005 * fleetLevel(BoatUpgrade.radio);
     if (radio > 0 && unlocked(Feature.cartes) && canDrawMoreCards && Random().nextDouble() < radio) bonusCardPicks++;
-    if (world == 1) {
-      // Mer préhistorique : son propre record (il ne dévoile pas les régions de la mer).
-      if (bestDepth2 > 0 && maxDepth > bestDepth2 + 0.5) broken.add(('rank_depth', 'Record de la mer préhistorique', '${maxDepth.round()} m'));
-      bestDepth2 = max(bestDepth2, maxDepth);
-    } else {
-      if (bestDepth > 0 && maxDepth > bestDepth + 0.5) broken.add(('rank_depth', 'Plongée la plus profonde', '${maxDepth.round()} m'));
-      bestDepth = max(bestDepth, maxDepth);
+    switch (world) {
+      case 1:
+        if (bestDepth2 > 0 && maxDepth > bestDepth2 + 0.5) broken.add(('rank_depth', 'Record de la mer préhistorique', '${maxDepth.round()} m'));
+        bestDepth2 = max(bestDepth2, maxDepth);
+      case 2:
+        if (bestDepth3 > 0 && maxDepth > bestDepth3 + 0.5) broken.add(('rank_depth', 'Record des mers volcaniques', '${maxDepth.round()} m'));
+        bestDepth3 = max(bestDepth3, maxDepth);
+      case 3:
+        if (bestDepth4 > 0 && maxDepth > bestDepth4 + 0.5) broken.add(('rank_depth', 'Record de la mer astrale', '${maxDepth.round()} m'));
+        bestDepth4 = max(bestDepth4, maxDepth);
+      default:
+        if (bestDepth > 0 && maxDepth > bestDepth + 0.5) broken.add(('rank_depth', 'Plongée la plus profonde', '${maxDepth.round()} m'));
+        bestDepth = max(bestDepth, maxDepth);
     }
+    _advanceContracts(catches, maxDepth);
     final diveGold = catches.fold<int>(0, (a, c) => a + c.value);
     totalGoldEarned += diveGold;
     totalCatches += catches.length;
@@ -877,35 +916,300 @@ class Player extends ChangeNotifier {
 
   // --- Échoppe (écailles) ---
 
-  /// Appât choisi pour la prochaine plongée.
+  /// Appât choisi pour la prochaine plongée (et 2e emplacement débloqué à l'Ascension 4+).
   Bait? bait;
+  Bait? bait2;
   int cardPacksBought = 0;
   int bonusCardPicks = 0;
 
   /// Plongées restantes pour l'appât en cours (Boîte à appâts : il dure plus longtemps).
   int baitDives = 0;
+  int bait2Dives = 0;
 
-  bool buyBait(Bait b) {
-    if (bait != null || scales < b.price) return false;
-    scales -= b.price;
-    bait = b;
-    baitDives = 1 + levelOf(Upgrade.boiteAppats);
+  bool get doubleBaitUnlocked => ascensions >= 4 || ascLevel(AscNode.doubleAppat) > 0;
+  int get maxBaitCharges => 1 + levelOf(Upgrade.boiteAppats);
+
+  bool buyBait(Bait b, {int charges = 1, bool slot2 = false}) {
+    if (slot2 && !doubleBaitUnlocked) return false;
+    final cur = slot2 ? bait2 : bait;
+    final curDives = slot2 ? bait2Dives : baitDives;
+    if (cur != null && cur != b) return false;
+    final add = min(charges, max(0, maxBaitCharges - curDives));
+    if (add <= 0) return false;
+    final totalPrice = b.price * add;
+    if (scales < totalPrice) return false;
+    scales -= totalPrice;
+    if (slot2) {
+      bait2 = b;
+      bait2Dives += add;
+    } else {
+      bait = b;
+      baitDives += add;
+    }
     _changed();
     return true;
   }
 
-  /// L'appât est utilisé : renvoie l'appât de cette plongée.
-  Bait? useBait() {
-    final b = bait;
-    if (b != null) {
+  /// Les appâts actifs sont utilisés : renvoie la liste des appâts de cette plongée.
+  List<Bait> useBaits() {
+    final used = <Bait>[];
+    if (bait != null) {
+      used.add(bait!);
       baitDives--;
       if (baitDives <= 0) {
         bait = null;
         baitDives = 0;
       }
+    }
+    if (bait2 != null) {
+      used.add(bait2!);
+      bait2Dives--;
+      if (bait2Dives <= 0) {
+        bait2 = null;
+        bait2Dives = 0;
+      }
+    }
+    if (used.isNotEmpty) _changed();
+    return used;
+  }
+
+  Bait? useBait() {
+    final list = useBaits();
+    return list.isEmpty ? null : list.first;
+  }
+
+  // --- Départ en profondeur (désactivable : 0 m) ---
+  double startDepth = 0;
+  List<double> get availableStartDepths => [
+        0,
+        if (worldBest >= 150) 150,
+        if (worldBest >= 350) 350,
+        if (worldBest >= 600) 600,
+      ];
+
+  void setStartDepth(double d) {
+    startDepth = availableStartDepths.contains(d) ? d : 0;
+    _changed();
+  }
+
+  // --- Leurres forgés ---
+  Lure? activeLure;
+  bool buyLure(Lure l) {
+    if (activeLure != null || gold < l.goldCost || scales < l.scaleCost) return false;
+    gold -= l.goldCost;
+    scales -= l.scaleCost;
+    activeLure = l;
+    _changed();
+    return true;
+  }
+
+  Lure? consumeLure() {
+    final l = activeLure;
+    if (l != null) {
+      activeLure = null;
       _changed();
     }
-    return b;
+    return l;
+  }
+
+  // --- Aquarium vivant (Ascension 3) ---
+  final List<String?> aquariumFish = List<String?>.filled(6, null);
+  final List<int> aquariumLevels = List<int>.filled(6, 0);
+
+  bool unlockTank(int i) {
+    if (i < 0 || i >= 6 || aquariumLevels[i] > 0 || gold < aquariumUnlockCosts[i]) return false;
+    gold -= aquariumUnlockCosts[i];
+    aquariumLevels[i] = 1;
+    _changed();
+    return true;
+  }
+
+  bool upgradeTank(int i) {
+    if (i < 0 || i >= 6 || aquariumLevels[i] <= 0 || aquariumLevels[i] >= 5) return false;
+    final cost = aquariumUpgradeCost(i, aquariumLevels[i]);
+    if (gold < cost) return false;
+    gold -= cost;
+    aquariumLevels[i]++;
+    _changed();
+    return true;
+  }
+
+  void setTankFish(int i, String? speciesId) {
+    if (i < 0 || i >= 6 || aquariumLevels[i] <= 0) return;
+    if (speciesId != null && !bestiary.containsKey(speciesId)) return;
+    aquariumFish[i] = speciesId;
+    _changed();
+  }
+
+  double get aquariumGoldMult {
+    var pct = 0.0;
+    for (var i = 0; i < 6; i++) {
+      final id = aquariumFish[i];
+      if (id == null || aquariumLevels[i] <= 0) continue;
+      final e = bestiary[id];
+      if (e == null) continue;
+      final bestVar = e.variants.isEmpty
+          ? Variant.normal
+          : e.variants.map((n) => Variant.values.where((v) => v.name == n).firstOrNull ?? Variant.normal).reduce((a, b) => a.index > b.index ? a : b);
+      pct += aquariumGoldPct(speciesById(id), bestVar, Mutation.aucune, aquariumLevels[i]);
+    }
+    return 1 + pct / 100;
+  }
+
+  double get aquariumVariantMult {
+    var pct = 0.0;
+    for (var i = 0; i < 6; i++) {
+      final id = aquariumFish[i];
+      if (id == null || aquariumLevels[i] <= 0) continue;
+      final e = bestiary[id];
+      if (e == null) continue;
+      final bestVar = e.variants.isEmpty
+          ? Variant.normal
+          : e.variants.map((n) => Variant.values.where((v) => v.name == n).firstOrNull ?? Variant.normal).reduce((a, b) => a.index > b.index ? a : b);
+      pct += aquariumVariantPct(speciesById(id), bestVar, aquariumLevels[i]);
+    }
+    return 1 + pct / 100;
+  }
+
+  // --- Monuments du Port & Caisse Mystère ---
+  final Set<Monument> monuments = {};
+  int mysteryBoxBuys = 0;
+  int get mysteryBoxCost => (1000000 * pow(2, mysteryBoxBuys)).round();
+
+  bool buyMonument(Monument m) {
+    if (monuments.contains(m) || gold < m.cost) return false;
+    gold -= m.cost;
+    monuments.add(m);
+    _autoEquip();
+    _changed();
+    return true;
+  }
+
+  String? buyMysteryBox(Random rng) {
+    final cost = mysteryBoxCost;
+    if (gold < cost) return null;
+    gold -= cost;
+    mysteryBoxBuys++;
+    final roll = rng.nextDouble();
+    String msg;
+    if (roll < 0.45) {
+      final s = (80 + rng.nextInt(120)) * (1 + ascensions ~/ 2);
+      scales += s;
+      msg = '+$s écailles !';
+    } else if (roll < 0.85) {
+      final p = (25 + rng.nextInt(45)) * (1 + ascensions ~/ 3);
+      pearls += p;
+      msg = '+$p perles !';
+    } else {
+      bonusCardPicks++;
+      msg = '+1 tirage de carte offert !';
+    }
+    _changed();
+    return msg;
+  }
+
+  // --- Contrats du Marchand ---
+  String _contractDay = '';
+  List<MerchantContract> contracts = [];
+  List<int> contractProgress = [];
+  List<bool> contractClaimed = [];
+
+  List<MerchantContract> todayContracts([DateTime? now]) {
+    final key = _dayKey(now ?? DateTime.now());
+    if (key != _contractDay) {
+      _contractDay = key;
+      contracts = MerchantContract.forDay(now ?? DateTime.now());
+      contractProgress = List.filled(contracts.length, 0);
+      contractClaimed = List.filled(contracts.length, false);
+    }
+    return contracts;
+  }
+
+  void _advanceContracts(List<Catch> catches, double maxDepth) {
+    if (ascensions < 4) return;
+    todayContracts();
+    for (var i = 0; i < contracts.length; i++) {
+      final c = contracts[i];
+      final add = switch (c.kind) {
+        ContractKind.epiqueProfond => maxDepth >= 250 ? catches.where((x) => x.species.rarity.index >= Rarity.epique.index).length : 0,
+        ContractKind.bossSansTouche => catches.where((x) => x.species.boss).length,
+        ContractKind.poissonMute => catches.where((x) => x.mutation != Mutation.aucune).length,
+        ContractKind.prisesProfondes => maxDepth >= 400 ? catches.length : 0,
+      };
+      contractProgress[i] = min(c.goal, contractProgress[i] + add);
+    }
+  }
+
+  bool claimContract(int i) {
+    todayContracts();
+    if (i < 0 || i >= contracts.length || contractClaimed[i]) return false;
+    if (contractProgress[i] < contracts[i].goal) return false;
+    contractClaimed[i] = true;
+    pearls += contracts[i].pearls;
+    scales += contracts[i].scales;
+    _changed();
+    return true;
+  }
+
+  // --- Arbre d'Ascension : Constellations Marines ---
+  final Map<AscNode, int> ascTree = {};
+  int ascLevel(AscNode n) => ascTree[n] ?? 0;
+  int get ascStarsTotal => ascensions + (level >= 40 ? 1 : 0) + (level >= 60 ? 1 : 0);
+  int get ascStarsSpent => ascTree.entries.fold(0, (a, e) => a + e.key.cost * e.value);
+  int get ascStarsFree => max(0, ascStarsTotal - ascStarsSpent);
+
+  bool buyAscNode(AscNode n) {
+    if (ascLevel(n) >= n.maxLevel || ascStarsFree < n.cost) return false;
+    ascTree[n] = ascLevel(n) + 1;
+    _changed();
+    return true;
+  }
+
+  void resetAscTree() {
+    if (ascTree.isEmpty) return;
+    ascTree.clear();
+    _changed();
+  }
+
+  // --- Plongées Maudites (Ascension 6) ---
+  final Set<Curse> activeCurses = {};
+  void toggleCurse(Curse c) {
+    if (ascensions < 6) return;
+    if (!activeCurses.remove(c)) activeCurses.add(c);
+    _changed();
+  }
+
+  // --- Boss Apex (Ascension 7) ---
+  bool apexMode = false;
+  bool get apexUnlocked => ascensions >= 7 && bossLadderOf(world).every((b) => bossesBeaten.contains(b.id));
+  void toggleApex() {
+    if (!apexUnlocked) return;
+    apexMode = !apexMode;
+    _changed();
+  }
+
+  // --- Mascottes ---
+  Mascot? activeMascot;
+  final Map<Mascot, int> mascotLevels = {};
+  int mascotLevel(Mascot m) => mascotLevels[m] ?? 0;
+
+  bool buyOrUpgradeMascot(Mascot m) {
+    if (ascensions < m.ascensions) return false;
+    final lv = mascotLevel(m);
+    if (lv >= 5) return false;
+    final cost = m.costAt(lv);
+    if (gold < cost) return false;
+    gold -= cost;
+    mascotLevels[m] = lv + 1;
+    activeMascot ??= m;
+    _changed();
+    return true;
+  }
+
+  void selectMascot(Mascot? m) {
+    if (m != null && mascotLevel(m) <= 0) return;
+    activeMascot = m;
+    _changed();
   }
 
   // --- Carte du jour et doublon au choix (échoppe) ---
@@ -1242,8 +1546,10 @@ class Player extends ChangeNotifier {
   int boatUpgradeCost(Boat b, BoatUpgrade u) => u.costAt(b.type, b.level(u));
   int boatUpgradePearls(Boat b, BoatUpgrade u) => u.pearlsFor(b.level(u));
 
-  /// Coffre de nacre : multiplicateur des perles gagnées (toute la flotte).
-  double get pearlGainMult => 1 + BoatUpgrade.nacrePearlPct / 100 * fleetLevel(BoatUpgrade.nacre);
+  /// Coffre de nacre + Phare d'or : multiplicateur des perles gagnées.
+  double get pearlGainMult =>
+      (1 + BoatUpgrade.nacrePearlPct / 100 * fleetLevel(BoatUpgrade.nacre)) *
+      (monuments.contains(Monument.phareOr) ? 1.15 : 1.0);
 
   /// Arrondi au hasard : 1,3 perle donne 1 perle, ou 2 une fois sur trois.
   int _boostPearls(num n, [Random? rng]) {
@@ -1588,11 +1894,32 @@ class Player extends ChangeNotifier {
         'seenAt': DateTime.now().millisecondsSinceEpoch,
         'power2': equippedPower2,
         'baitDives': baitDives,
+        'bait2': bait2?.name,
+        'bait2Dives': bait2Dives,
+        'startDepth': startDepth,
+        'lure': activeLure?.name,
+        'aqFish': aquariumFish,
+        'aqLv': aquariumLevels,
+        'monuments': monuments.map((m) => m.name).toList(),
+        'mBox': mysteryBoxBuys,
+        'ascTree': {for (final e in ascTree.entries) e.key.name: e.value},
+        'curses': activeCurses.map((c) => c.name).toList(),
+        'apex': apexMode,
+        'mascot': activeMascot?.name,
+        'mascotLv': {for (final e in mascotLevels.entries) e.key.name: e.value},
+        'ctDay': _contractDay,
+        'ctProg': contractProgress,
+        'ctClaim': contractClaimed,
+        'lcDepth': lastCycleDepth,
+        'lcGold': lastCycleGold,
+        'lcBoss': lastCycleBosses,
         'dailyCardDay': _dailyCardDay,
         'doublonDay': _doublonDay,
         'lastDiveHour': _lastDiveHour,
         'gold': gold0,
         'gold2': gold2,
+        'gold3': gold3,
+        'gold4': gold4,
         'xp': xp,
         'dives': dives,
         'scales': scales,
@@ -1602,6 +1929,8 @@ class Player extends ChangeNotifier {
         'seenUp': seenUpgrades.toList(),
         'bestDepth': bestDepth,
         'bestDepth2': bestDepth2,
+        'bestDepth3': bestDepth3,
+        'bestDepth4': bestDepth4,
         'wanted': wanted,
         'rec': {'g': totalGoldEarned, 'd': bestDiveGold, 'c': bestCombo, 'f': biggestFishCm, 'fi': biggestFishId},
         'bait': bait?.name,
@@ -1655,6 +1984,8 @@ class Player extends ChangeNotifier {
         },
         'upgrades': {for (final e in upgrades.entries) e.key.name: e.value},
         'upgrades2': {for (final e in upgrades2.entries) e.key.name: e.value},
+        'upgrades3': {for (final e in upgrades3.entries) e.key.name: e.value},
+        'upgrades4': {for (final e in upgrades4.entries) e.key.name: e.value},
         'world': world,
         'bestiary': {for (final e in bestiary.entries) e.key: e.value.toJson()},
       };
@@ -1664,11 +1995,57 @@ class Player extends ChangeNotifier {
     lastAbsence = _lastSeen == 0 ? Duration.zero : Duration(milliseconds: max(0, DateTime.now().millisecondsSinceEpoch - _lastSeen));
     equippedPower2 = j['power2'] as String?;
     baitDives = j['baitDives'] as int? ?? 1;
+    bait2 = Bait.values.where((b) => b.name == j['bait2']).firstOrNull;
+    bait2Dives = j['bait2Dives'] as int? ?? 0;
+    startDepth = (j['startDepth'] as num?)?.toDouble() ?? 0;
+    activeLure = Lure.values.where((l) => l.name == j['lure']).firstOrNull;
+    final aqF = j['aqFish'] as List<dynamic>?;
+    final aqL = j['aqLv'] as List<dynamic>?;
+    for (var i = 0; i < 6; i++) {
+      aquariumFish[i] = (aqF != null && i < aqF.length) ? aqF[i] as String? : null;
+      aquariumLevels[i] = (aqL != null && i < aqL.length) ? (aqL[i] as int? ?? 0) : 0;
+    }
+    monuments
+      ..clear()
+      ..addAll((j['monuments'] as List<dynamic>? ?? [])
+          .map((n) => Monument.values.where((m) => m.name == n).firstOrNull)
+          .whereType<Monument>());
+    mysteryBoxBuys = j['mBox'] as int? ?? 0;
+    ascTree.clear();
+    (j['ascTree'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
+      final n = AscNode.values.where((x) => x.name == k).firstOrNull;
+      if (n != null) ascTree[n] = v as int;
+    });
+    activeCurses
+      ..clear()
+      ..addAll((j['curses'] as List<dynamic>? ?? [])
+          .map((n) => Curse.values.where((c) => c.name == n).firstOrNull)
+          .whereType<Curse>());
+    apexMode = j['apex'] as bool? ?? false;
+    activeMascot = Mascot.values.where((m) => m.name == j['mascot']).firstOrNull;
+    mascotLevels.clear();
+    (j['mascotLv'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
+      final m = Mascot.values.where((x) => x.name == k).firstOrNull;
+      if (m != null) mascotLevels[m] = v as int;
+    });
+    _contractDay = j['ctDay'] as String? ?? '';
+    if (_contractDay.isNotEmpty) {
+      contracts = MerchantContract.forDay(DateTime.now());
+      final cp = j['ctProg'] as List<dynamic>?;
+      final cc = j['ctClaim'] as List<dynamic>?;
+      contractProgress = (cp != null && cp.length == contracts.length) ? cp.cast<int>().toList() : List.filled(contracts.length, 0);
+      contractClaimed = (cc != null && cc.length == contracts.length) ? cc.cast<bool>().toList() : List.filled(contracts.length, false);
+    }
+    lastCycleDepth = (j['lcDepth'] as num?)?.toDouble() ?? 0;
+    lastCycleGold = j['lcGold'] as int? ?? 0;
+    lastCycleBosses = j['lcBoss'] as int? ?? 0;
     _dailyCardDay = j['dailyCardDay'] as String? ?? '';
     _doublonDay = j['doublonDay'] as String? ?? '';
     _lastDiveHour = j['lastDiveHour'] as String? ?? '';
     gold0 = j['gold'] as int? ?? 0;
     gold2 = j['gold2'] as int? ?? 0;
+    gold3 = j['gold3'] as int? ?? 0;
+    gold4 = j['gold4'] as int? ?? 0;
     xp = j['xp'] as int? ?? 0;
     dives = j['dives'] as int? ?? 0;
     scales = j['scales'] as int? ?? 0;
@@ -1684,6 +2061,8 @@ class Player extends ChangeNotifier {
       ..addAll((j['seenUp'] as List<dynamic>?)?.cast<String>() ?? Upgrade.values.map((u) => u.name));
     bestDepth = (j['bestDepth'] as num?)?.toDouble() ?? 0;
     bestDepth2 = (j['bestDepth2'] as num?)?.toDouble() ?? 0;
+    bestDepth3 = (j['bestDepth3'] as num?)?.toDouble() ?? 0;
+    bestDepth4 = (j['bestDepth4'] as num?)?.toDouble() ?? 0;
     wanted = j['wanted'] as String?;
     final rec = j['rec'] as Map<String, dynamic>?;
     totalGoldEarned = rec?['g'] as int? ?? 0;
@@ -1778,6 +2157,16 @@ class Player extends ChangeNotifier {
     (j['upgrades2'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
       final u = Upgrade.values.where((u) => u.name == k);
       if (u.isNotEmpty) upgrades2[u.first] = v as int;
+    });
+    upgrades3.clear();
+    (j['upgrades3'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
+      final u = Upgrade.values.where((u) => u.name == k);
+      if (u.isNotEmpty) upgrades3[u.first] = v as int;
+    });
+    upgrades4.clear();
+    (j['upgrades4'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
+      final u = Upgrade.values.where((u) => u.name == k);
+      if (u.isNotEmpty) upgrades4[u.first] = v as int;
     });
     world = j['world'] as int? ?? 0;
     if (world < 0 || world >= playableWorlds) world = 0;

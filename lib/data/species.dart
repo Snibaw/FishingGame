@@ -532,6 +532,80 @@ const List<Species> allSpecies = [
     length: 300, bodyRatio: 0.3, boss: true,
     color: Color(0xFF51657F), belly: Color(0xFFEEF1F5),
   ),
+
+  // --- Monde 3 : les mers volcaniques ---
+  Species(id: 'gobie_soufre', name: 'Gobie soufré', minDepth: 0, maxDepth: 45, world: 2, rarity: Rarity.commun, value: 65, xp: 24, sizeCm: 14, speed: 75, length: 50, bodyRatio: 0.4, glows: true, color: Color(0xFFF2C94C), belly: Color(0xFFFFF2B2)),
+  Species(id: 'crevette_braise', name: 'Crevette braise', minDepth: 0, maxDepth: 50, world: 2, rarity: Rarity.commun, value: 80, xp: 28, sizeCm: 12, speed: 95, length: 48, bodyRatio: 0.38, glows: true, color: Color(0xFFFF7A29), belly: Color(0xFFFFD1A3)),
+  Species(id: 'blennie_cendre', name: 'Blennie de cendre', minDepth: 5, maxDepth: 60, world: 2, rarity: Rarity.peuCommun, value: 180, xp: 52, sizeCm: 22, speed: 60, length: 58, bodyRatio: 0.42, color: Color(0xFF4F4B4A), belly: Color(0xFFE09A48)),
+  Species(id: 'hippocampe_pyro', name: 'Hippocampe pyro', minDepth: 10, maxDepth: 60, world: 2, rarity: Rarity.rare, value: 520, xp: 110, sizeCm: 18, speed: 30, length: 40, bodyRatio: 0.85, glows: true, erratic: true, color: Color(0xFFE04826), belly: Color(0xFFFFC95C)),
+  Species(id: 'perche_basalte', name: 'Perche de basalte', minDepth: 40, maxDepth: 110, world: 2, rarity: Rarity.commun, value: 240, xp: 60, sizeCm: 42, speed: 65, length: 74, bodyRatio: 0.46, color: Color(0xFF4D5259), belly: Color(0xFF9AA0A6)),
+  Species(id: 'crabe_fumeur', name: 'Crabe fumeur', minDepth: 40, maxDepth: 115, world: 2, rarity: Rarity.peuCommun, value: 360, xp: 85, sizeCm: 35, speed: 42, length: 66, bodyRatio: 0.62, color: Color(0xFF9A4C38), belly: Color(0xFFD99A7E)),
+  Species(id: 'poisson_scorie', name: 'Poisson-scorie', minDepth: 45, maxDepth: 120, world: 2, rarity: Rarity.peuCommun, value: 420, xp: 95, sizeCm: 38, speed: 50, length: 68, bodyRatio: 0.5, color: Color(0xFF7B6F67), belly: Color(0xFFCF9E56)),
+  Species(id: 'rascasse_braise', name: 'Rascasse de braise', minDepth: 50, maxDepth: 125, world: 2, rarity: Rarity.rare, value: 980, xp: 165, sizeCm: 48, speed: 58, length: 82, bodyRatio: 0.55, glows: true, erratic: true, color: Color(0xFFD94A29), belly: Color(0xFFFFB266)),
+  Species(id: 'anguille_vapeur', name: 'Anguille vapeur', minDepth: 100, maxDepth: 210, world: 2, rarity: Rarity.commun, value: 750, xp: 130, sizeCm: 110, speed: 105, length: 110, bodyRatio: 0.25, color: Color(0xFF8C979E), belly: Color(0xFFE3E8EB)),
+  Species(id: 'ver_pompei', name: 'Ver de Pompéi géant', minDepth: 100, maxDepth: 210, world: 2, rarity: Rarity.peuCommun, value: 1150, xp: 180, sizeCm: 85, speed: 35, length: 86, bodyRatio: 0.55, color: Color(0xFFD93B43), belly: Color(0xFFEAE2DA)),
+  Species(id: 'raie_obsidienne', name: 'Raie d\'obsidienne', minDepth: 110, maxDepth: 220, world: 2, rarity: Rarity.rare, value: 2400, xp: 290, sizeCm: 240, speed: 75, length: 112, bodyRatio: 0.52, glows: true, color: Color(0xFF232328), belly: Color(0xFFFF7A26)),
+  Species(id: 'meduse_lanterne_feu', name: 'Méduse brasier', minDepth: 120, maxDepth: 225, world: 2, rarity: Rarity.epique, value: 5800, xp: 520, sizeCm: 95, speed: 40, length: 88, bodyRatio: 0.85, glows: true, color: Color(0xFFFF8C24), belly: Color(0xFFFFE57F)),
+  Species(id: 'carpe_orichalque', name: 'Carpe d\'orichalque', minDepth: 200, maxDepth: 360, world: 2, rarity: Rarity.commun, value: 1800, xp: 240, sizeCm: 95, speed: 80, length: 92, bodyRatio: 0.44, color: Color(0xFFC27A3A), belly: Color(0xFFF0C678)),
+  Species(id: 'nautile_cuivre', name: 'Nautile de cuivre', minDepth: 205, maxDepth: 360, world: 2, rarity: Rarity.peuCommun, value: 2700, xp: 310, sizeCm: 55, speed: 42, length: 78, bodyRatio: 0.72, color: Color(0xFFB38642), belly: Color(0xFF5FA68E)),
+  Species(id: 'murene_solaire', name: 'Murène solaire', minDepth: 215, maxDepth: 370, world: 2, rarity: Rarity.rare, value: 4900, xp: 480, sizeCm: 210, speed: 95, length: 132, bodyRatio: 0.3, glows: true, erratic: true, color: Color(0xFFAD2323), belly: Color(0xFFFFC145)),
+  Species(id: 'tortue_forge', name: 'Tortue de la forge', minDepth: 225, maxDepth: 370, world: 2, rarity: Rarity.epique, value: 11000, xp: 820, sizeCm: 190, speed: 42, length: 118, bodyRatio: 0.56, glows: true, color: Color(0xFF423A36), belly: Color(0xFFFFA534)),
+  Species(id: 'barracuda_lave', name: 'Barracuda de lave', minDepth: 350, maxDepth: 620, world: 2, rarity: Rarity.commun, value: 4200, xp: 440, sizeCm: 240, speed: 135, length: 126, bodyRatio: 0.24, glows: true, color: Color(0xFF1E1E22), belly: Color(0xFFFF6D1F)),
+  Species(id: 'requin_charbon', name: 'Requin-charbon', minDepth: 360, maxDepth: 620, world: 2, rarity: Rarity.peuCommun, value: 6400, xp: 600, sizeCm: 360, speed: 110, length: 148, bodyRatio: 0.32, glows: true, color: Color(0xFF33363B), belly: Color(0xFFE65124)),
+  Species(id: 'baudroie_fournaise', name: 'Baudroie fournaise', minDepth: 370, maxDepth: 620, world: 2, rarity: Rarity.rare, value: 10500, xp: 840, sizeCm: 130, speed: 50, length: 104, bodyRatio: 0.62, glows: true, color: Color(0xFF28201E), belly: Color(0xFFFF9E2C)),
+  Species(id: 'salamandre_abyssale', name: 'Salamandre abyssale', minDepth: 380, maxDepth: 620, world: 2, rarity: Rarity.epique, value: 18500, xp: 1250, sizeCm: 180, speed: 75, length: 128, bodyRatio: 0.36, glows: true, color: Color(0xFF1B191E), belly: Color(0xFFFF7024)),
+  Species(id: 'dragonnet_magma', name: 'Dragonnet de magma', minDepth: 600, maxDepth: 1000, world: 2, rarity: Rarity.commun, value: 11000, xp: 920, sizeCm: 160, speed: 95, length: 112, bodyRatio: 0.52, glows: true, erratic: true, color: Color(0xFFB3281E), belly: Color(0xFFFFC14D)),
+  Species(id: 'pieuvre_basalte', name: 'Pieuvre de basalte', minDepth: 620, maxDepth: 1000, world: 2, rarity: Rarity.peuCommun, value: 16000, xp: 1150, sizeCm: 220, speed: 65, length: 120, bodyRatio: 0.65, glows: true, color: Color(0xFF363231), belly: Color(0xFFFFB73B)),
+  Species(id: 'serpent_soufre', name: 'Serpent de soufre', minDepth: 650, maxDepth: 1000, world: 2, rarity: Rarity.rare, value: 26000, xp: 1650, sizeCm: 480, speed: 95, length: 146, bodyRatio: 0.42, glows: true, color: Color(0xFFF2A922), belly: Color(0xFFFFE066)),
+  Species(id: 'phenix_abysses', name: 'Phénix des abysses', minDepth: 700, maxDepth: 1000, world: 2, rarity: Rarity.legendaire, value: 58000, xp: 2600, sizeCm: 340, speed: 105, length: 136, bodyRatio: 0.62, glows: true, erratic: true, color: Color(0xFFFF7A1A), belly: Color(0xFFFFE680)),
+  // Boss du Monde 3
+  Species(id: 'boss_crabe_volcan', name: 'Crabe-volcan', minDepth: 50, maxDepth: 50, world: 2, rarity: Rarity.legendaire, value: 7500, xp: 1500, sizeCm: 240, speed: 45, length: 185, bodyRatio: 0.68, boss: true, glows: true, color: Color(0xFF4F3E3A), belly: Color(0xFFFF7A29)),
+  Species(id: 'boss_homard_braise', name: 'Homard de braise', minDepth: 100, maxDepth: 100, world: 2, rarity: Rarity.legendaire, value: 16000, xp: 2500, sizeCm: 320, speed: 65, length: 210, bodyRatio: 0.46, boss: true, glows: true, color: Color(0xFFC93B26), belly: Color(0xFF2B2626)),
+  Species(id: 'boss_murene_fumeuse', name: 'Murène des cheminées', minDepth: 150, maxDepth: 150, world: 2, rarity: Rarity.legendaire, value: 38000, xp: 4000, sizeCm: 650, speed: 85, length: 230, bodyRatio: 0.48, boss: true, glows: true, color: Color(0xFF3A3636), belly: Color(0xFFFF8C32)),
+  Species(id: 'boss_tortue_caldeira', name: 'Tortue Caldeira', minDepth: 200, maxDepth: 200, world: 2, rarity: Rarity.legendaire, value: 58000, xp: 5200, sizeCm: 900, speed: 45, length: 240, bodyRatio: 0.58, boss: true, glows: true, color: Color(0xFF4A3D36), belly: Color(0xFFFF701F)),
+  Species(id: 'boss_raie_cendre', name: 'Raie de cendre', minDepth: 250, maxDepth: 250, world: 2, rarity: Rarity.legendaire, value: 85000, xp: 6500, sizeCm: 800, speed: 80, length: 250, bodyRatio: 0.5, boss: true, glows: true, color: Color(0xFF26262B), belly: Color(0xFFFF6E24)),
+  Species(id: 'boss_golem_orichalque', name: 'Gardien d\'orichalque', minDepth: 300, maxDepth: 300, world: 2, rarity: Rarity.legendaire, value: 120000, xp: 8000, sizeCm: 750, speed: 60, length: 245, bodyRatio: 0.48, boss: true, glows: true, color: Color(0xFFB37D3E), belly: Color(0xFFE63946)),
+  Species(id: 'boss_requin_obsidienne', name: 'Requin d\'obsidienne', minDepth: 350, maxDepth: 350, world: 2, rarity: Rarity.legendaire, value: 175000, xp: 9500, sizeCm: 1100, speed: 105, length: 265, bodyRatio: 0.36, boss: true, glows: true, color: Color(0xFF1A1A20), belly: Color(0xFFFF6A1A)),
+  Species(id: 'boss_hydre_soufre', name: 'Hydre de soufre', minDepth: 450, maxDepth: 450, world: 2, rarity: Rarity.legendaire, value: 260000, xp: 12000, sizeCm: 1500, speed: 80, length: 270, bodyRatio: 0.56, boss: true, glows: true, color: Color(0xFFE07A1F), belly: Color(0xFFFFDA66)),
+  Species(id: 'boss_kraken_lave', name: 'Kraken de magma', minDepth: 700, maxDepth: 700, world: 2, rarity: Rarity.legendaire, value: 780000, xp: 16500, sizeCm: 2600, speed: 65, length: 285, bodyRatio: 0.62, boss: true, glows: true, color: Color(0xFF2B2020), belly: Color(0xFFFF6B1A)),
+  Species(id: 'boss_ignis_leviathan', name: 'Ignis, Cœur du Volcan', minDepth: 950, maxDepth: 950, world: 2, rarity: Rarity.legendaire, value: 1800000, xp: 22000, sizeCm: 3200, speed: 95, length: 300, bodyRatio: 0.58, boss: true, glows: true, color: Color(0xFF8C2618), belly: Color(0xFFFFC145)),
+
+  // --- Monde 4 : la mer astrale ---
+  Species(id: 'vairon_etoile', name: 'Vairon d\'étoile', minDepth: 0, maxDepth: 45, world: 3, rarity: Rarity.commun, value: 200, xp: 60, sizeCm: 12, speed: 85, length: 52, bodyRatio: 0.34, glows: true, color: Color(0xFF1F3A70), belly: Color(0xFFDCEBFF)),
+  Species(id: 'anchois_aurore', name: 'Anchois d\'aurore', minDepth: 0, maxDepth: 50, world: 3, rarity: Rarity.commun, value: 240, xp: 68, sizeCm: 16, speed: 100, length: 58, bodyRatio: 0.28, glows: true, color: Color(0xFF3FD0B8), belly: Color(0xFFF2A6D9)),
+  Species(id: 'papillon_lune', name: 'Papillon lunaire', minDepth: 5, maxDepth: 60, world: 3, rarity: Rarity.peuCommun, value: 520, xp: 125, sizeCm: 28, speed: 60, length: 66, bodyRatio: 0.68, glows: true, color: Color(0xFF5C6BA8), belly: Color(0xFFFFF3B0)),
+  Species(id: 'hippocampe_comete', name: 'Hippocampe comète', minDepth: 10, maxDepth: 60, world: 3, rarity: Rarity.rare, value: 1500, xp: 260, sizeCm: 20, speed: 32, length: 48, bodyRatio: 0.85, glows: true, erratic: true, color: Color(0xFFE0B848), belly: Color(0xFFFFF2B8)),
+  Species(id: 'exocet_meteore', name: 'Exocet météore', minDepth: 40, maxDepth: 110, world: 3, rarity: Rarity.commun, value: 720, xp: 150, sizeCm: 40, speed: 120, length: 82, bodyRatio: 0.45, glows: true, color: Color(0xFF28B5E8), belly: Color(0xFFE6C2FF)),
+  Species(id: 'crabe_cratere', name: 'Crabe lunaire', minDepth: 40, maxDepth: 115, world: 3, rarity: Rarity.peuCommun, value: 1100, xp: 210, sizeCm: 36, speed: 45, length: 68, bodyRatio: 0.6, color: Color(0xFFB5BAC9), belly: Color(0xFFF0F3FA)),
+  Species(id: 'etoile_filante', name: 'Étoile filante marine', minDepth: 45, maxDepth: 120, world: 3, rarity: Rarity.peuCommun, value: 1300, xp: 230, sizeCm: 28, speed: 95, length: 66, bodyRatio: 0.68, glows: true, erratic: true, color: Color(0xFFFFC93C), belly: Color(0xFFFFF4B8)),
+  Species(id: 'poisson_saturne', name: 'Poisson-Saturne', minDepth: 50, maxDepth: 125, world: 3, rarity: Rarity.rare, value: 2900, xp: 400, sizeCm: 45, speed: 55, length: 78, bodyRatio: 0.62, glows: true, color: Color(0xFFD9C0A3), belly: Color(0xFFF5E6C8)),
+  Species(id: 'meduse_nebuleuse', name: 'Méduse nébuleuse', minDepth: 100, maxDepth: 210, world: 3, rarity: Rarity.commun, value: 2200, xp: 330, sizeCm: 90, speed: 45, length: 84, bodyRatio: 0.85, glows: true, color: Color(0xFF9B6AD9), belly: Color(0xFFF2B8E8)),
+  Species(id: 'calmar_prisme', name: 'Calmar prisme', minDepth: 100, maxDepth: 210, world: 3, rarity: Rarity.peuCommun, value: 3400, xp: 450, sizeCm: 110, speed: 85, length: 96, bodyRatio: 0.52, glows: true, erratic: true, color: Color(0xFF6CD6FF), belly: Color(0xFFE0A8FF)),
+  Species(id: 'raie_voile', name: 'Raie des voiles', minDepth: 110, maxDepth: 220, world: 3, rarity: Rarity.rare, value: 7000, xp: 720, sizeCm: 280, speed: 70, length: 116, bodyRatio: 0.52, glows: true, color: Color(0xFF5D48A8), belly: Color(0xFF7CF0E6)),
+  Species(id: 'ange_astral', name: 'Ange astral', minDepth: 120, maxDepth: 225, world: 3, rarity: Rarity.epique, value: 16500, xp: 1250, sizeCm: 80, speed: 55, length: 92, bodyRatio: 0.72, glows: true, color: Color(0xFF28489E), belly: Color(0xFFFFD86B)),
+  Species(id: 'carpe_zodiaque', name: 'Carpe du zodiaque', minDepth: 200, maxDepth: 360, world: 3, rarity: Rarity.commun, value: 5200, xp: 580, sizeCm: 110, speed: 80, length: 96, bodyRatio: 0.44, glows: true, color: Color(0xFF313478), belly: Color(0xFFFFD466)),
+  Species(id: 'espadon_lyre', name: 'Espadon-lyre', minDepth: 205, maxDepth: 360, world: 3, rarity: Rarity.peuCommun, value: 7800, xp: 780, sizeCm: 360, speed: 120, length: 132, bodyRatio: 0.28, glows: true, color: Color(0xFF2C4A82), belly: Color(0xFFFFDF78)),
+  Species(id: 'murene_voie_lactee', name: 'Murène lactée', minDepth: 215, maxDepth: 370, world: 3, rarity: Rarity.rare, value: 14500, xp: 1180, sizeCm: 240, speed: 85, length: 130, bodyRatio: 0.42, glows: true, erratic: true, color: Color(0xFF21336E), belly: Color(0xFFDDE8FF)),
+  Species(id: 'tortue_astrolabe', name: 'Tortue astrolabe', minDepth: 225, maxDepth: 370, world: 3, rarity: Rarity.epique, value: 32000, xp: 1950, sizeCm: 210, speed: 42, length: 118, bodyRatio: 0.62, glows: true, color: Color(0xFF2D3C5E), belly: Color(0xFFFFCC5C)),
+  Species(id: 'requin_croissant', name: 'Requin-croissant', minDepth: 350, maxDepth: 620, world: 3, rarity: Rarity.commun, value: 12500, xp: 1050, sizeCm: 380, speed: 115, length: 144, bodyRatio: 0.34, glows: true, color: Color(0xFF29325C), belly: Color(0xFFFFDF6B)),
+  Species(id: 'pieuvre_ombre', name: 'Pieuvre d\'éclipse', minDepth: 360, maxDepth: 620, world: 3, rarity: Rarity.peuCommun, value: 19000, xp: 1450, sizeCm: 240, speed: 60, length: 120, bodyRatio: 0.66, glows: true, color: Color(0xFF171326), belly: Color(0xFFFFCF54)),
+  Species(id: 'narval_eclipse', name: 'Narval d\'éclipse', minDepth: 370, maxDepth: 620, world: 3, rarity: Rarity.rare, value: 31000, xp: 2050, sizeCm: 480, speed: 90, length: 150, bodyRatio: 0.36, glows: true, color: Color(0xFF472F75), belly: Color(0xFFFFDF70)),
+  Species(id: 'manta_solstice', name: 'Manta du solstice', minDepth: 380, maxDepth: 620, world: 3, rarity: Rarity.epique, value: 56000, xp: 3000, sizeCm: 560, speed: 65, length: 146, bodyRatio: 0.48, glows: true, color: Color(0xFF233266), belly: Color(0xFFFFCE54)),
+  Species(id: 'anguille_vortex', name: 'Anguille-vortex', minDepth: 600, maxDepth: 1000, world: 3, rarity: Rarity.commun, value: 32000, xp: 2200, sizeCm: 260, speed: 100, length: 126, bodyRatio: 0.46, glows: true, erratic: true, color: Color(0xFF2D195E), belly: Color(0xFFC26BFF)),
+  Species(id: 'nautile_temps', name: 'Nautile du temps', minDepth: 620, maxDepth: 1000, world: 3, rarity: Rarity.peuCommun, value: 48000, xp: 2800, sizeCm: 140, speed: 38, length: 102, bodyRatio: 0.68, glows: true, color: Color(0xFF3E3578), belly: Color(0xFFFFD866)),
+  Species(id: 'dragon_pulsar', name: 'Dragon pulsar', minDepth: 650, maxDepth: 1000, world: 3, rarity: Rarity.rare, value: 78000, xp: 4000, sizeCm: 520, speed: 95, length: 148, bodyRatio: 0.56, glows: true, color: Color(0xFF2A9EC7), belly: Color(0xFFB599FF)),
+  Species(id: 'koi_celeste', name: 'Koï céleste', minDepth: 700, maxDepth: 1000, world: 3, rarity: Rarity.legendaire, value: 180000, xp: 6400, sizeCm: 290, speed: 80, length: 138, bodyRatio: 0.52, glows: true, color: Color(0xFFEDEFF7), belly: Color(0xFFFFC947)),
+  // Boss du Monde 4
+  Species(id: 'boss_meduse_aurore', name: 'Reine d\'Aurore', minDepth: 50, maxDepth: 50, world: 3, rarity: Rarity.legendaire, value: 22000, xp: 3600, sizeCm: 360, speed: 55, length: 205, bodyRatio: 0.78, boss: true, glows: true, color: Color(0xFF5AD6B8), belly: Color(0xFFFFD666)),
+  Species(id: 'boss_crabe_cancer', name: 'Crabe du Zodiaque', minDepth: 100, maxDepth: 100, world: 3, rarity: Rarity.legendaire, value: 46000, xp: 5800, sizeCm: 480, speed: 50, length: 215, bodyRatio: 0.64, boss: true, glows: true, color: Color(0xFF2A3E78), belly: Color(0xFFFFD25A)),
+  Species(id: 'boss_narval_comete', name: 'Narval-Comète', minDepth: 150, maxDepth: 150, world: 3, rarity: Rarity.legendaire, value: 110000, xp: 9200, sizeCm: 900, speed: 95, length: 245, bodyRatio: 0.42, boss: true, glows: true, color: Color(0xFF1E3266), belly: Color(0xFFFFE070)),
+  Species(id: 'boss_raie_nebuleuse', name: 'Manta Nébuleuse', minDepth: 200, maxDepth: 200, world: 3, rarity: Rarity.legendaire, value: 170000, xp: 12000, sizeCm: 1200, speed: 70, length: 255, bodyRatio: 0.5, boss: true, glows: true, color: Color(0xFF6B3FA0), belly: Color(0xFF6CE5FF)),
+  Species(id: 'boss_pieuvre_astrolabe', name: 'Pieuvre Astrolabe', minDepth: 250, maxDepth: 250, world: 3, rarity: Rarity.legendaire, value: 250000, xp: 15000, sizeCm: 1400, speed: 60, length: 255, bodyRatio: 0.65, boss: true, glows: true, color: Color(0xFF2F2859), belly: Color(0xFFFFCE54)),
+  Species(id: 'boss_requin_eclipse', name: 'Requin d\'Éclipse', minDepth: 300, maxDepth: 300, world: 3, rarity: Rarity.legendaire, value: 360000, xp: 18000, sizeCm: 1600, speed: 110, length: 270, bodyRatio: 0.34, boss: true, glows: true, color: Color(0xFF141122), belly: Color(0xFFFFC13B)),
+  Species(id: 'boss_hydre_constellation', name: 'Serpent des Étoiles', minDepth: 350, maxDepth: 350, world: 3, rarity: Rarity.legendaire, value: 520000, xp: 21500, sizeCm: 1900, speed: 90, length: 275, bodyRatio: 0.42, boss: true, glows: true, color: Color(0xFF25357A), belly: Color(0xFFFFDF78)),
+  Species(id: 'boss_calmar_quasar', name: 'Calmar Quasar', minDepth: 450, maxDepth: 450, world: 3, rarity: Rarity.legendaire, value: 780000, xp: 26000, sizeCm: 2400, speed: 80, length: 280, bodyRatio: 0.56, boss: true, glows: true, color: Color(0xFF5D26A6), belly: Color(0xFF5CF2FF)),
+  Species(id: 'boss_dragon_cosmos', name: 'Dragon du Cosmos', minDepth: 700, maxDepth: 700, world: 3, rarity: Rarity.legendaire, value: 2200000, xp: 34000, sizeCm: 3200, speed: 95, length: 295, bodyRatio: 0.48, boss: true, glows: true, color: Color(0xFF1C2D6E), belly: Color(0xFFFFCE4F)),
+  Species(id: 'boss_baleine_galactique', name: 'La Baleine Galactique', minDepth: 950, maxDepth: 950, world: 3, rarity: Rarity.legendaire, value: 5000000, xp: 45000, sizeCm: 4500, speed: 75, length: 320, bodyRatio: 0.44, boss: true, glows: true, color: Color(0xFF161D4A), belly: Color(0xFF9E7CFF)),
 ];
 
 Species speciesById(String id) => allSpecies.firstWhere((s) => s.id == id);
@@ -592,6 +666,52 @@ const Map<String, String> reelTraits = {
   'livyatan': 'saccades',
   'shonisaurus': 'nerveux',
   'ammonite_geante': 'lent',
+  'gobie_soufre': 'nerveux',
+  'crevette_braise': 'nerveux',
+  'blennie_cendre': 'simple',
+  'hippocampe_pyro': 'lent',
+  'perche_basalte': 'simple',
+  'crabe_fumeur': 'lent',
+  'poisson_scorie': 'saccades',
+  'rascasse_braise': 'feinte',
+  'anguille_vapeur': 'nerveux',
+  'ver_pompei': 'lent',
+  'raie_obsidienne': 'feinte',
+  'meduse_lanterne_feu': 'lent',
+  'carpe_orichalque': 'simple',
+  'nautile_cuivre': 'lent',
+  'murene_solaire': 'saccades',
+  'tortue_forge': 'lent',
+  'barracuda_lave': 'nerveux',
+  'requin_charbon': 'saccades',
+  'baudroie_fournaise': 'feinte',
+  'salamandre_abyssale': 'feinte',
+  'dragonnet_magma': 'nerveux',
+  'pieuvre_basalte': 'lent',
+  'serpent_soufre': 'saccades',
+  'vairon_etoile': 'nerveux',
+  'anchois_aurore': 'nerveux',
+  'papillon_lune': 'simple',
+  'hippocampe_comete': 'lent',
+  'exocet_meteore': 'nerveux',
+  'crabe_cratere': 'lent',
+  'etoile_filante': 'saccades',
+  'poisson_saturne': 'simple',
+  'meduse_nebuleuse': 'lent',
+  'calmar_prisme': 'saccades',
+  'raie_voile': 'lent',
+  'ange_astral': 'feinte',
+  'carpe_zodiaque': 'simple',
+  'espadon_lyre': 'saccades',
+  'murene_voie_lactee': 'feinte',
+  'tortue_astrolabe': 'lent',
+  'requin_croissant': 'saccades',
+  'pieuvre_ombre': 'feinte',
+  'narval_eclipse': 'saccades',
+  'manta_solstice': 'lent',
+  'anguille_vortex': 'nerveux',
+  'nautile_temps': 'lent',
+  'dragon_pulsar': 'feinte',
 };
 
 /// Les boss de la mer, du moins profond au plus profond.
@@ -614,6 +734,14 @@ const Set<String> armoredSpecies = {'trilobite', 'bothriolepis', 'ammonite', 'am
 
 /// Rentrent dans leur coquille quand l'hameçon arrive par devant (les tentacules sont à droite du dessin).
 const Set<String> shellSpecies = {'ammonite', 'ammonite_geante'};
+
+/// --- Mécaniques des mers volcaniques (Monde 3) ---
+const Set<String> emberSpecies = {'crevette_braise', 'rascasse_braise', 'anguille_vapeur', 'barracuda_lave', 'dragonnet_magma'};
+const Set<String> obsidianSpecies = {'raie_obsidienne', 'requin_charbon', 'tortue_forge', 'salamandre_abyssale'};
+
+/// --- Mécaniques de la mer astrale (Monde 4) ---
+const Set<String> phaseSpecies = {'ange_astral', 'calmar_prisme', 'pieuvre_ombre', 'dragon_pulsar'};
+const Set<String> constellationSpecies = {'carpe_zodiaque', 'espadon_lyre', 'murene_voie_lactee', 'etoile_filante'};
 
 /// Évolution en direct : un poisson dans un cocon devient l'espèce suivante s'il reste près de l'hameçon.
 const Map<String, String> evolutions = {
@@ -652,10 +780,26 @@ Species bossAbove(Species s) {
   return ladder.lastWhere((b) => b.minDepth <= s.minDepth, orElse: () => ladder.first);
 }
 
-/// Combat d'un boss de la mer préhistorique : 0 ferrage inversé (jusqu'à 150 m),
-/// 1 course-poursuite (200 à 350 m), 2 zones rouges (450 m et plus). Null hors de ce monde.
+/// Combat d'un boss de la mer préhistorique : 0 ferrage inversé (<=150 m),
+/// 1 zones rouges (200-350 m), 2 lignes de charge (450 m+).
 int? prehistoricFight(Species s) {
   if (!s.boss || s.world != 1) return null;
+  if (s.minDepth <= 150) return 0;
+  return s.minDepth < 400 ? 1 : 2;
+}
+
+/// Combat d'un boss des mers volcaniques : 0 forge thermique (<=150 m),
+/// 1 geysers (200-350 m), 2 cratère en éruption (450 m+).
+int? volcanicFight(Species s) {
+  if (!s.boss || s.world != 2) return null;
+  if (s.minDepth <= 150) return 0;
+  return s.minDepth < 400 ? 1 : 2;
+}
+
+/// Combat d'un boss de la mer astrale : 0 constellation (<=150 m),
+/// 1 éclipses & rayons (200-350 m), 2 singularité (450 m+).
+int? astralFight(Species s) {
+  if (!s.boss || s.world != 3) return null;
   if (s.minDepth <= 150) return 0;
   return s.minDepth < 400 ? 1 : 2;
 }

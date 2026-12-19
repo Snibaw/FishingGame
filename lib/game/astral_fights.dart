@@ -1,0 +1,197 @@
+part of 'dive_game.dart';
+
+/// Boss moyens de la mer astrale (200–350 m) : faisceaux d'éclipse rotatifs + étoiles dorées à attraper.
+class _AstralEclipseFight extends _HuntFight {
+  _AstralEclipseFight(super.g, super.fish) {
+    capture = 0.20;
+    hook = Offset(g.size.x / 2, g.size.y * 0.72);
+    target = hook;
+    camY0 = g.hookY - g.size.y * 0.5;
+    _spawnStar();
+  }
+
+  late Offset hook, target;
+  late double camY0;
+  double _angle = 0;
+  Offset? _star;
+  int _hits = 0;
+
+  int get _rank => ((fish.s.minDepth - 200) / 50).round().clamp(0, 3);
+  Offset get _center => Offset(g.size.x / 2, g.size.y * 0.52);
+  int get _beams => 2 + (_rank >= 2 ? 2 : _rank);
+
+  void _spawnStar() {
+    final ang = g.rng.nextDouble() * 2 * pi;
+    final r = min(g.size.x * 0.34, 110.0) + g.rng.nextDouble() * 40;
+    _star = Offset(
+      (_center.dx + cos(ang) * r).clamp(36, g.size.x - 36),
+      (_center.dy + sin(ang) * r).clamp(180, g.size.y - 50),
+    );
+  }
+
+  @override
+  void update(double dt) {
+    _common(dt);
+    g.camY = camY0;
+    hook += (target - hook) * min(1.0, dt * 14);
+    hook = Offset(hook.dx.clamp(18, g.size.x - 18), hook.dy.clamp(160, g.size.y - 30));
+    g.hookX = hook.dx;
+    g.hookY = camY0 + hook.dy;
+
+    final dir = _hits % 2 == 0 ? 1.0 : -1.0;
+    _angle += dt * (0.55 + 0.14 * _rank + 0.04 * _hits) * dir;
+    final dist = (hook - _center).distance;
+    final ang = atan2(hook.dy - _center.dy, hook.dx - _center.dx);
+    if (dist > 36) {
+      for (var i = 0; i < _beams; i++) {
+        final ba = _angle + i * (2 * pi / _beams);
+        var d = (ang - ba).abs() % (2 * pi);
+        if (d > pi) d = 2 * pi - d;
+        if (d * dist < 11) {
+          capture = 0;
+          _bitten('Éclipsé !');
+          break;
+        }
+      }
+    }
+    if (_star != null && (hook - _star!).distance < 32) {
+      _hits++;
+      _gain(0.095 - 0.008 * _rank, 'Étoile !', _star!);
+      _spawnStar();
+    }
+    _checkEnd();
+  }
+
+  @override
+  void down(Offset p) => target = p;
+
+  @override
+  void move(Offset p) => target = p;
+
+  @override
+  void render(Canvas canvas, double w, double h) {
+    final c = _center;
+    final maxR = max(w, h) * 0.65;
+    for (var i = 0; i < _beams; i++) {
+      final ba = _angle + i * (2 * pi / _beams);
+      final end = c + Offset(cos(ba) * maxR, sin(ba) * maxR);
+      canvas.drawLine(c, end, Paint()..strokeWidth = 18..color = const Color(0x557C4DFF));
+      canvas.drawLine(c, end, Paint()..strokeWidth = 5..color = const Color(0xEE80D8FF));
+    }
+    if (_star != null) {
+      final pulse = 1 + 0.15 * sin(t * 9);
+      canvas.drawCircle(_star!, 24 * pulse, Paint()..color = const Color(0x55FFD54F));
+      canvas.drawCircle(_star!, 12 * pulse, Paint()..color = const Color(0xFFFFD54F));
+    }
+    drawFish(canvas, fish.s, c, length: _len * 0.58, dir: 1, wobble: t * 7, showMouth: false);
+    _drawBar(canvas, w, 'Évite les rayons d\'éclipse et touche les étoiles dorées !');
+  }
+}
+
+/// Boss profonds de la mer astrale (450–950 m) : singularité gravitationnelle + astéroïdes orbitaux.
+class _AstralSingularityFight extends _HuntFight {
+  _AstralSingularityFight(super.g, super.fish) {
+    capture = 0.12;
+    hook = Offset(g.size.x / 2, g.size.y * 0.78);
+    target = hook;
+    camY0 = g.hookY - g.size.y * 0.5;
+    _spawnShard();
+  }
+
+  late Offset hook, target;
+  late double camY0;
+  double _orbit = 0;
+  Offset? _shard;
+  int _count = 0;
+
+  int get _rank => fish.s.minDepth >= 900 ? 2 : (fish.s.minDepth >= 650 ? 1 : 0);
+  Offset get _center => Offset(g.size.x / 2, g.size.y * 0.53);
+  bool get _pulling => ((t / 3.5).floor() % 2 == 0);
+  int get _rocks => 4 + _rank * 2;
+
+  void _spawnShard() {
+    final ang = g.rng.nextDouble() * 2 * pi;
+    final r = min(g.size.x * 0.36, 120.0);
+    _shard = Offset(
+      (_center.dx + cos(ang) * r).clamp(32, g.size.x - 32),
+      (_center.dy + sin(ang) * r).clamp(175, g.size.y - 46),
+    );
+  }
+
+  @override
+  void update(double dt) {
+    _common(dt);
+    g.camY = camY0;
+    final toC = _center - hook;
+    final dC = max(1.0, toC.distance);
+    final force = (_pulling ? 55.0 : -45.0) * (1 - g.stats.gravityControl * 0.65);
+    hook += (target - hook) * min(1.0, dt * 13) + (toC / dC) * force * dt;
+    hook = Offset(hook.dx.clamp(18, g.size.x - 18), hook.dy.clamp(160, g.size.y - 30));
+    g.hookX = hook.dx;
+    g.hookY = camY0 + hook.dy;
+
+    _orbit += dt * (1.2 + 0.25 * _rank + 0.03 * _count);
+    final ringR = min(g.size.x * 0.28, 108.0);
+    for (var i = 0; i < _rocks; i++) {
+      final a = _orbit + i * (2 * pi / _rocks);
+      final rock = _center + Offset(cos(a) * ringR, sin(a) * ringR);
+      if ((hook - rock).distance < 22) {
+        capture = 0;
+        _bitten('Astéroïde !');
+        break;
+      }
+    }
+    if (dC < 26) {
+      capture = 0;
+      _bitten('Singularité !');
+    }
+    if (_shard != null && (hook - _shard!).distance < 32) {
+      _count++;
+      _gain(0.082 - 0.008 * _rank, 'Supernova !', _shard!);
+      _spawnShard();
+    }
+    _checkEnd();
+  }
+
+  @override
+  void down(Offset p) => target = p;
+
+  @override
+  void move(Offset p) => target = p;
+
+  @override
+  void render(Canvas canvas, double w, double h) {
+    final c = _center;
+    final ringR = min(w * 0.28, 108.0);
+    canvas.drawCircle(
+      c,
+      ringR,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = _pulling ? const Color(0x55B388FF) : const Color(0x5540C4FF),
+    );
+    canvas.drawCircle(c, 34, Paint()..color = const Color(0xAA0A061A));
+    canvas.drawCircle(
+      c,
+      34,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = _pulling ? const Color(0xFFEA80FC) : const Color(0xFF80D8FF),
+    );
+    for (var i = 0; i < _rocks; i++) {
+      final a = _orbit + i * (2 * pi / _rocks);
+      final rock = c + Offset(cos(a) * ringR, sin(a) * ringR);
+      canvas.drawCircle(rock, 14, Paint()..color = const Color(0xFF7E57C2));
+      canvas.drawCircle(rock, 10, Paint()..color = const Color(0xFFD1C4E9));
+    }
+    if (_shard != null) {
+      final pulse = 1 + 0.14 * sin(t * 10);
+      canvas.drawCircle(_shard!, 22 * pulse, Paint()..color = const Color(0x66FFD54F));
+      canvas.drawCircle(_shard!, 11 * pulse, Paint()..color = const Color(0xFFFFF59D));
+    }
+    drawFish(canvas, fish.s, c - const Offset(0, 74), length: _len * 0.56, dir: cos(t * 0.9) >= 0 ? 1 : -1, wobble: t * 8, showMouth: false);
+    _drawBar(canvas, w, _pulling ? 'Attraction ! Attrape les éclats dorés' : 'Répulsion ! Évite les astéroïdes');
+  }
+}
