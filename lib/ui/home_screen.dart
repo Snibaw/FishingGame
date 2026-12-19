@@ -309,9 +309,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     fx.scaleMult *= syn.scaleMult;
     fx.variantLuck *= syn.variantLuck;
     bonusAir += syn.extraAir;
-    bonusAir += player.ascLevel(AscNode.airBonus) * 6.0;
-    fx.freeHits += player.ascLevel(AscNode.bouclierChoc);
-    fx.bossLoot *= 1 + 0.2 * player.ascLevel(AscNode.butinBoss);
+    final cb = player.constellationBonuses;
+    sell *= 1 + cb.goldPct / 100;
+    fx.xpMult *= 1 + cb.xpPct / 100;
+    fx.scaleMult *= 1 + cb.scalePct / 100;
+    fx.variantLuck *= 1 + cb.variantPct / 100;
+    fx.mutationLuck *= 1 + cb.mutationPct / 100;
+    bonusAir += cb.airSec;
+    fx.freeHits += cb.freeHits;
+    fx.bossLoot *= 1 + cb.bossLootPct / 100;
+    fx.extraPowerUses += cb.extraPowerUses;
     if (player.activeMascot == Mascot.crabe) sell *= 1 + 0.15 * player.mascotLevel(Mascot.crabe);
     if (player.activeMascot == Mascot.dragonnet) fx.variantLuck *= 1 + 0.10 * player.mascotLevel(Mascot.dragonnet);
     for (final b in player.useBaits()) {
@@ -358,7 +365,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       fx.favoredSpecies = Player.dailySpecies(DateTime.now()).id;
       fx.favoredWeight = fx.dailyLure;
     }
-    final descMult = 1 + 0.08 * player.ascLevel(AscNode.descenteRapide);
+    final descMult = 1 + cb.descentPct / 100;
     return DiveStats(
       diveTime: st.diveTime + bonusAir,
       descentSpeed: min(DiveStats.maxDescentSpeed, st.descentSpeed * descMult),

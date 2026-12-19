@@ -451,7 +451,7 @@ class Player extends ChangeNotifier {
   final Set<String> equippedCards = {};
 
   /// 10 emplacements, +2 par ascension (+1 avec la Statue du Kraken).
-  int get cardSlots => 10 + 2 * ascensions + (monuments.contains(Monument.statueKraken) ? 1 : 0);
+  int get cardSlots => 10 + 2 * ascensions + (monuments.contains(Monument.statueKraken) ? 1 : 0) + constellationBonuses.cardSlots;
   int get usedSlots => equippedCards.where((id) {
         final c = cardById(id);
         return cards.contains(id) && c != null && usesSlot(c);
@@ -591,7 +591,8 @@ class Player extends ChangeNotifier {
     // -1 : paquet de marins (que des marins).
     final onlySailors = first == -1 && sailorsUnlocked;
     final atLeast = first <= 0 ? null : CardRarity.values[first];
-    final list = drawCards(rng, cards, 3 + fx.extraChoices,
+    final choiceCount = 3 + fx.extraChoices + constellationBonuses.extraChoices;
+    final list = drawCards(rng, cards, choiceCount,
         noCommons: fx.noCommons,
         noUncommons: fx.noUncommons,
         rareBoost: fx.rareBoost,
@@ -602,7 +603,7 @@ class Player extends ChangeNotifier {
         world: world,
         full: fullCards);
     return list.isEmpty && onlySailors
-        ? drawCards(rng, cards, 3 + fx.extraChoices, levels: cardLevels, sailors: sailorsUnlocked, world: world, full: fullCards)
+        ? drawCards(rng, cards, choiceCount, levels: cardLevels, sailors: sailorsUnlocked, world: world, full: fullCards)
         : list;
   }
 
@@ -926,7 +927,7 @@ class Player extends ChangeNotifier {
   int baitDives = 0;
   int bait2Dives = 0;
 
-  bool get doubleBaitUnlocked => ascensions >= 4 || ascLevel(AscNode.doubleAppat) > 0;
+  bool get doubleBaitUnlocked => ascensions >= 4 || constellationBonuses.doubleBait;
   int get maxBaitCharges => 1 + levelOf(Upgrade.boiteAppats);
 
   bool buyBait(Bait b, {int charges = 1, bool slot2 = false}) {
@@ -1151,23 +1152,31 @@ class Player extends ChangeNotifier {
     return true;
   }
 
-  // --- Arbre d'Ascension : Constellations Marines ---
-  final Map<AscNode, int> ascTree = {};
-  int ascLevel(AscNode n) => ascTree[n] ?? 0;
-  int get ascStarsTotal => ascensions + (level >= 40 ? 1 : 0) + (level >= 60 ? 1 : 0);
-  int get ascStarsSpent => ascTree.entries.fold(0, (a, e) => a + e.key.cost * e.value);
+  // --- Arbre d'Ascension : Constellations Marines (103 nœuds radiaux) ---
+  final Set<String> constellationNodes = {'core'};
+  ConstellationBonuses get constellationBonuses => computeConstellationBonuses(constellationNodes);
+  int get ascStarsTotal => ascensions * 3 + (level ~/ 10) + (bossesBeaten.length ~/ 4);
+  int get ascStarsSpent => constellationNodes.fold(0, (a, id) => a + (constellationNodeById(id)?.cost ?? 0));
   int get ascStarsFree => max(0, ascStarsTotal - ascStarsSpent);
 
-  bool buyAscNode(AscNode n) {
-    if (ascLevel(n) >= n.maxLevel || ascStarsFree < n.cost) return false;
-    ascTree[n] = ascLevel(n) + 1;
+  bool canBuyConstellationNode(String id) {
+    final n = constellationNodeById(id);
+    if (n == null || constellationNodes.contains(id) || ascStarsFree < n.cost) return false;
+    return n.neighbors.any(constellationNodes.contains);
+  }
+
+  bool buyConstellationNode(String id) {
+    if (!canBuyConstellationNode(id)) return false;
+    constellationNodes.add(id);
     _changed();
     return true;
   }
 
-  void resetAscTree() {
-    if (ascTree.isEmpty) return;
-    ascTree.clear();
+  void resetConstellations() {
+    if (constellationNodes.length <= 1) return;
+    constellationNodes
+      ..clear()
+      ..add('core');
     _changed();
   }
 
@@ -1353,6 +1362,8 @@ class Player extends ChangeNotifier {
     final first = bossesBeaten.add(id);
     bossWins++;
     if (first) bonusCardPicks++;
+    final bp = constellationBonuses.bossPearls;
+    if (bp > 0) pearls += _boostPearls(bp);
     _changed();
     return first;
   }
@@ -1482,8 +1493,20 @@ class Player extends ChangeNotifier {
   bool boatUnlocked(BoatType b) => b.ascensions > 0 ? ascensions >= b.ascensions : (level >= b.level || ascensions > 0);
 
   /// Régions où un bateau peut aller : atteintes en plongée et pas plus loin que ce qu'il permet.
-  List<Zone> boatZones(BoatType b) =>
-      Zone.of(0).where((z) => z.index <= b.maxZone.index && (z.top <= bestDepth || z == Zone.lagon)).toList();
+  List<Zone> boatZones(BoatType b) {
+    final maxIdx = b.maxZone.index;
+    final out = <Zone>[];
+    final maxWorld = constellationBonuses.interWorldFleet ? playableWorlds : 1;
+    for (var w = 0; w < maxWorld; w++) {
+      if (w > 0 && !worldUnlocked(w)) continue;
+      final zones = Zone.of(w);
+      final depth = bestDepthOf(w);
+      for (var i = 0; i < zones.length; i++) {
+        if (i <= maxIdx && (zones[i].top <= depth || i == 0)) out.add(zones[i]);
+      }
+    }
+    return out;
+  }
 
   bool canBuyBoat(BoatType b) => boatUnlocked(b) && !fleet.containsKey(b) && gold >= b.price;
 
@@ -1549,7 +1572,8 @@ class Player extends ChangeNotifier {
   /// Coffre de nacre + Phare d'or : multiplicateur des perles gagnées.
   double get pearlGainMult =>
       (1 + BoatUpgrade.nacrePearlPct / 100 * fleetLevel(BoatUpgrade.nacre)) *
-      (monuments.contains(Monument.phareOr) ? 1.15 : 1.0);
+      (monuments.contains(Monument.phareOr) ? 1.15 : 1.0) *
+      (1 + constellationBonuses.pearlPct / 100);
 
   /// Arrondi au hasard : 1,3 perle donne 1 perle, ou 2 une fois sur trois.
   int _boostPearls(num n, [Random? rng]) {
@@ -1612,6 +1636,9 @@ class Player extends ChangeNotifier {
         ascensionGoldMult *
         (1 + _crewV(b, 'marin_vieux_loup') / 100) *
         (1 + 0.25 * b.level(BoatUpgrade.treuil)) *
+        (1 + constellationBonuses.fleetPct / 100) *
+        (1 + constellationBonuses.goldPct / 100) *
+        (monuments.contains(Monument.grandQuai) ? 1.25 : 1.0) *
         cap;
     final daily = dailyActive ? Player.dailySpecies(now).id : null;
     final dailyMult = b.sailor == 'marin_mareyeur' ? _crewV(b, 'marin_mareyeur') : 1.0;
@@ -1902,7 +1929,7 @@ class Player extends ChangeNotifier {
         'aqLv': aquariumLevels,
         'monuments': monuments.map((m) => m.name).toList(),
         'mBox': mysteryBoxBuys,
-        'ascTree': {for (final e in ascTree.entries) e.key.name: e.value},
+        'cNodes': constellationNodes.toList(),
         'curses': activeCurses.map((c) => c.name).toList(),
         'apex': apexMode,
         'mascot': activeMascot?.name,
@@ -2011,11 +2038,14 @@ class Player extends ChangeNotifier {
           .map((n) => Monument.values.where((m) => m.name == n).firstOrNull)
           .whereType<Monument>());
     mysteryBoxBuys = j['mBox'] as int? ?? 0;
-    ascTree.clear();
-    (j['ascTree'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
-      final n = AscNode.values.where((x) => x.name == k).firstOrNull;
-      if (n != null) ascTree[n] = v as int;
-    });
+    constellationNodes
+      ..clear()
+      ..add('core');
+    for (final id in (j['cNodes'] as List<dynamic>? ?? [])) {
+      if (id is String && constellationNodeById(id) != null) {
+        constellationNodes.add(id);
+      }
+    }
     activeCurses
       ..clear()
       ..addAll((j['curses'] as List<dynamic>? ?? [])

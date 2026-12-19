@@ -54,29 +54,535 @@ enum Monument {
   final int cost;
 }
 
-/// --- Arbre d'Ascension : Constellations Marines (Ascension 4) ---
-enum AscBranch { plongeur, chasseur, armateur, collectionneur }
+/// --- Arbre d'Ascension : Constellations Marines (style radial, 103 nœuds) ---
+enum ConstellationSector {
+  fortune('Or & Vente', -90, 0xFFFFD54F),
+  plongee('Plongée & Air', -30, 0xFF4FC3F7),
+  chasse('Chasse & Boss', 30, 0xFFFF7043),
+  flotte('Flotte & Port', 90, 0xFF66BB6A),
+  tresors('Écailles & Trésors', 150, 0xFFFFCA28),
+  collection('Variantes & Cartes', 210, 0xFFBA68C8);
 
-enum AscNode {
-  // Plongeur
-  descenteRapide('Élan des abysses', '+8 % de vitesse de descente (dans la limite du plafond)', AscBranch.plongeur, 3, 1),
-  airBonus('Souffle stellaire', '+6 s d\'air par niveau', AscBranch.plongeur, 5, 1),
-  bouclierChoc('Peau de corail', '1 choc ignoré de plus par plongée', AscBranch.plongeur, 2, 2),
-  // Chasseur
-  butinBoss('Trophées royaux', '+20 % d\'or et d\'écailles sur les boss', AscBranch.chasseur, 5, 1),
-  perlesBoss('Perles des géants', '+3 perles par boss vaincu', AscBranch.chasseur, 3, 2),
-  // Armateur
-  flotteMondes('Navigation inter-mondes', 'La flotte peut pêcher dans les mondes débloqués', AscBranch.armateur, 1, 2),
-  flotteRiche('Cales dorées', '+20 % d\'or de la flotte par niveau', AscBranch.armateur, 5, 1),
-  // Collectionneur
-  doubleAppat('Double appât', 'Débloque un 2e emplacement d\'appât actif', AscBranch.collectionneur, 1, 2),
-  chanceMut('Gène rare', '+15 % de chance de mutation par niveau', AscBranch.collectionneur, 5, 1),
-  plusChoix('Œil avisé', '+1 choix de carte supplémentaire (si dispo)', AscBranch.collectionneur, 2, 3);
+  const ConstellationSector(this.label, this.angleDeg, this.colorValue);
+  final String label;
+  final double angleDeg;
+  final int colorValue;
+}
 
-  const AscNode(this.label, this.description, this.branch, this.maxLevel, this.cost);
-  final String label, description;
-  final AscBranch branch;
-  final int maxLevel, cost;
+enum ConstellationTier { core, minor, notable, keystone }
+
+class ConstellationNode {
+  const ConstellationNode({
+    required this.id,
+    required this.label,
+    required this.description,
+    required this.sector,
+    required this.tier,
+    required this.x,
+    required this.y,
+    required this.cost,
+    required this.neighbors,
+    this.goldPct = 0,
+    this.xpPct = 0,
+    this.scalePct = 0,
+    this.pearlPct = 0,
+    this.airSec = 0,
+    this.descentPct = 0,
+    this.freeHits = 0,
+    this.bossLootPct = 0,
+    this.bossPearls = 0,
+    this.fleetPct = 0,
+    this.variantPct = 0,
+    this.mutationPct = 0,
+    this.extraPowerUses = 0,
+    this.cardSlots = 0,
+    this.extraChoices = 0,
+    this.doubleBait = false,
+    this.interWorldFleet = false,
+  });
+
+  final String id;
+  final String label;
+  final String description;
+  final ConstellationSector sector;
+  final ConstellationTier tier;
+  final double x;
+  final double y;
+  final int cost;
+  final List<String> neighbors;
+
+  final double goldPct;
+  final double xpPct;
+  final double scalePct;
+  final double pearlPct;
+  final double airSec;
+  final double descentPct;
+  final int freeHits;
+  final double bossLootPct;
+  final int bossPearls;
+  final double fleetPct;
+  final double variantPct;
+  final double mutationPct;
+  final int extraPowerUses;
+  final int cardSlots;
+  final int extraChoices;
+  final bool doubleBait;
+  final bool interWorldFleet;
+
+  bool get isCore => tier == ConstellationTier.core;
+  bool get isNotable => tier == ConstellationTier.notable;
+  bool get isKeystone => tier == ConstellationTier.keystone;
+}
+
+class ConstellationBonuses {
+  const ConstellationBonuses({
+    this.goldPct = 0,
+    this.xpPct = 0,
+    this.scalePct = 0,
+    this.pearlPct = 0,
+    this.airSec = 0,
+    this.descentPct = 0,
+    this.freeHits = 0,
+    this.bossLootPct = 0,
+    this.bossPearls = 0,
+    this.fleetPct = 0,
+    this.variantPct = 0,
+    this.mutationPct = 0,
+    this.extraPowerUses = 0,
+    this.cardSlots = 0,
+    this.extraChoices = 0,
+    this.doubleBait = false,
+    this.interWorldFleet = false,
+  });
+
+  final double goldPct;
+  final double xpPct;
+  final double scalePct;
+  final double pearlPct;
+  final double airSec;
+  final double descentPct;
+  final int freeHits;
+  final double bossLootPct;
+  final int bossPearls;
+  final double fleetPct;
+  final double variantPct;
+  final double mutationPct;
+  final int extraPowerUses;
+  final int cardSlots;
+  final int extraChoices;
+  final bool doubleBait;
+  final bool interWorldFleet;
+
+  bool get isEmpty =>
+      goldPct == 0 &&
+      xpPct == 0 &&
+      scalePct == 0 &&
+      pearlPct == 0 &&
+      airSec == 0 &&
+      descentPct == 0 &&
+      freeHits == 0 &&
+      bossLootPct == 0 &&
+      bossPearls == 0 &&
+      fleetPct == 0 &&
+      variantPct == 0 &&
+      mutationPct == 0 &&
+      extraPowerUses == 0 &&
+      cardSlots == 0 &&
+      extraChoices == 0 &&
+      !doubleBait &&
+      !interWorldFleet;
+}
+
+ConstellationNode? constellationNodeById(String id) => _constellationById[id];
+
+ConstellationBonuses computeConstellationBonuses(Set<String> unlocked) {
+  var gold = 0.0, xp = 0.0, scale = 0.0, pearl = 0.0;
+  var air = 0.0, descent = 0.0, bossLoot = 0.0, fleet = 0.0;
+  var variant = 0.0, mutation = 0.0;
+  var freeHits = 0, bossPearls = 0, extraPower = 0, slots = 0, choices = 0;
+  var doubleBait = false, interWorld = false;
+  for (final id in unlocked) {
+    final n = _constellationById[id];
+    if (n == null) continue;
+    gold += n.goldPct;
+    xp += n.xpPct;
+    scale += n.scalePct;
+    pearl += n.pearlPct;
+    air += n.airSec;
+    descent += n.descentPct;
+    freeHits += n.freeHits;
+    bossLoot += n.bossLootPct;
+    bossPearls += n.bossPearls;
+    fleet += n.fleetPct;
+    variant += n.variantPct;
+    mutation += n.mutationPct;
+    extraPower += n.extraPowerUses;
+    slots += n.cardSlots;
+    choices += n.extraChoices;
+    if (n.doubleBait) doubleBait = true;
+    if (n.interWorldFleet) interWorld = true;
+  }
+  return ConstellationBonuses(
+    goldPct: gold,
+    xpPct: xp,
+    scalePct: scale,
+    pearlPct: pearl,
+    airSec: air,
+    descentPct: descent,
+    freeHits: freeHits,
+    bossLootPct: bossLoot,
+    bossPearls: bossPearls,
+    fleetPct: fleet,
+    variantPct: variant,
+    mutationPct: mutation,
+    extraPowerUses: extraPower,
+    cardSlots: slots,
+    extraChoices: choices,
+    doubleBait: doubleBait,
+    interWorldFleet: interWorld,
+  );
+}
+
+final List<ConstellationNode> constellationTree = _buildConstellationTree();
+final Map<String, ConstellationNode> _constellationById = {for (final n in constellationTree) n.id: n};
+
+class _MinorSpec {
+  const _MinorSpec(
+    this.label,
+    this.desc, {
+    this.gold = 0,
+    this.xp = 0,
+    this.scale = 0,
+    this.pearl = 0,
+    this.air = 0,
+    this.descent = 0,
+    this.bossLoot = 0,
+    this.fleet = 0,
+    this.variant = 0,
+    this.mutation = 0,
+  });
+  final String label, desc;
+  final double gold, xp, scale, pearl, air, descent, bossLoot, fleet, variant, mutation;
+}
+
+class _MajorSpec {
+  const _MajorSpec(
+    this.label,
+    this.desc, {
+    this.gold = 0,
+    this.xp = 0,
+    this.scale = 0,
+    this.pearl = 0,
+    this.air = 0,
+    this.descent = 0,
+    this.freeHits = 0,
+    this.bossLoot = 0,
+    this.bossPearls = 0,
+    this.fleet = 0,
+    this.variant = 0,
+    this.mutation = 0,
+    this.extraPower = 0,
+    this.cardSlots = 0,
+    this.extraChoices = 0,
+    this.doubleBait = false,
+    this.interWorld = false,
+  });
+  final String label, desc;
+  final double gold, xp, scale, pearl, air, descent, bossLoot, fleet, variant, mutation;
+  final int freeHits, bossPearls, extraPower, cardSlots, extraChoices;
+  final bool doubleBait, interWorld;
+}
+
+List<ConstellationNode> _buildConstellationTree() {
+  // Géométrie polaire par secteur : 17 nœuds × 6 secteurs (tous les 60°) + 1 cœur = 103 nœuds.
+  const layout = <(double r, double off)>[
+    (95, 0), // 0: porte du secteur
+    (175, -13), // 1: fourche gauche
+    (175, 13), // 2: fourche droite
+    (255, -21), // 3: pont intérieur gauche
+    (255, 21), // 4: pont intérieur droit
+    (265, 0), // 5: NOTABLE (2 ★)
+    (345, -22), // 6: aile gauche
+    (350, -7), // 7: cœur gauche
+    (350, 7), // 8: cœur droit
+    (345, 22), // 9: aile droite
+    (430, -22), // 10: pont extérieur gauche
+    (435, -9), // 11: approche gauche
+    (435, 9), // 12: approche droite
+    (430, 22), // 13: pont extérieur droit
+    (500, -14), // 14: étoile haute gauche
+    (500, 14), // 15: étoile haute droite
+    (540, 0), // 16: CLÉ DE VOÛTE (3 ★)
+  ];
+
+  // Liens internes au secteur (bidirectionnels).
+  const localEdges = <(int, int)>[
+    (0, 1), (0, 2),
+    (1, 3), (1, 5), (2, 4), (2, 5),
+    (3, 6), (5, 7), (5, 8), (4, 9),
+    (6, 7), (8, 9),
+    (6, 10), (6, 11), (7, 11), (8, 12), (9, 12), (9, 13),
+    (10, 14), (11, 14), (12, 15), (13, 15),
+    (11, 16), (12, 16), (14, 16), (15, 16),
+  ];
+
+  String nid(int s, int idx) => 's${s}_n$idx';
+
+  final neighbors = <String, Set<String>>{
+    'core': {for (var s = 0; s < 6; s++) nid(s, 0)},
+  };
+  void link(String a, String b) {
+    (neighbors[a] ??= {}).add(b);
+    (neighbors[b] ??= {}).add(a);
+  }
+
+  for (var s = 0; s < 6; s++) {
+    link('core', nid(s, 0));
+    for (final (a, b) in localEdges) {
+      link(nid(s, a), nid(s, b));
+    }
+    // Ponts circulaires vers le secteur voisin (pour traverser entre deux branches).
+    final next = (s + 1) % 6;
+    link(nid(s, 4), nid(next, 3));
+    link(nid(s, 13), nid(next, 10));
+  }
+
+  // Petits bonus passifs par secteur (15 emplacements : indices != 5 et != 16).
+  const minorPools = <ConstellationSector, List<_MinorSpec>>{
+    ConstellationSector.fortune: [
+      _MinorSpec('Pièce brillante', '+3 % d\'or de vente', gold: 3),
+      _MinorSpec('Sillage doré', '+2 % d\'XP de pêche', xp: 2),
+      _MinorSpec('Reflet d\'or', '+3 % d\'or de vente', gold: 3),
+      _MinorSpec('Écu du port', '+4 % d\'or de vente', gold: 4),
+      _MinorSpec('Brise prospère', '+2 % d\'XP et +2 % d\'or', gold: 2, xp: 2),
+      _MinorSpec('Trésor marin', '+4 % d\'or de vente', gold: 4),
+      _MinorSpec('Courant d\'ambre', '+3 % d\'or de vente', gold: 3),
+      _MinorSpec('Balance juste', '+3 % d\'XP de pêche', xp: 3),
+      _MinorSpec('Filon abyssal', '+4 % d\'or de vente', gold: 4),
+      _MinorSpec('Éclat marchand', '+3 % d\'or et +1 % perles', gold: 3, pearl: 1),
+      _MinorSpec('Lingot englouti', '+5 % d\'or de vente', gold: 5),
+      _MinorSpec('Vague de fortune', '+4 % d\'or de vente', gold: 4),
+      _MinorSpec('Prime du large', '+2 % d\'XP et +3 % d\'or', gold: 3, xp: 2),
+      _MinorSpec('Couronne marine', '+5 % d\'or de vente', gold: 5),
+      _MinorSpec('Zénith d\'or', '+5 % d\'or de vente', gold: 5),
+    ],
+    ConstellationSector.plongee: [
+      _MinorSpec('Bouffée marine', '+1,5 s d\'air', air: 1.5),
+      _MinorSpec('Palme agile', '+2 % vitesse de descente', descent: 2),
+      _MinorSpec('Souffle calme', '+1,5 s d\'air', air: 1.5),
+      _MinorSpec('Bulle pure', '+2 s d\'air', air: 2),
+      _MinorSpec('Élan fluide', '+3 % vitesse de descente', descent: 3),
+      _MinorSpec('Poumon profond', '+2 s d\'air', air: 2),
+      _MinorSpec('Glisse soyeuse', '+2 % vitesse et +1 s d\'air', descent: 2, air: 1),
+      _MinorSpec('Courant portant', '+3 % vitesse de descente', descent: 3),
+      _MinorSpec('Réserve claire', '+2,5 s d\'air', air: 2.5),
+      _MinorSpec('Sillage rapide', '+3 % vitesse de descente', descent: 3),
+      _MinorSpec('Souffle boréal', '+2,5 s d\'air', air: 2.5),
+      _MinorSpec('Plongée vive', '+3 % vitesse et +1 s d\'air', descent: 3, air: 1),
+      _MinorSpec('Poumon des abysses', '+3 s d\'air', air: 3),
+      _MinorSpec('Foudre marine', '+4 % vitesse de descente', descent: 4),
+      _MinorSpec('Air éternel', '+3 s d\'air', air: 3),
+    ],
+    ConstellationSector.chasse: [
+      _MinorSpec('Œil affûté', '+4 % de butin des boss', bossLoot: 4),
+      _MinorSpec('Griffe d\'écume', '+2 % d\'XP de pêche', xp: 2),
+      _MinorSpec('Flair marin', '+4 % de butin des boss', bossLoot: 4),
+      _MinorSpec('Pointe de harpon', '+5 % de butin des boss', bossLoot: 5),
+      _MinorSpec('Cri du large', '+3 % d\'XP et +2 % boss', xp: 3, bossLoot: 2),
+      _MinorSpec('Trophée naissant', '+5 % de butin des boss', bossLoot: 5),
+      _MinorSpec('Dent de requin', '+5 % de butin des boss', bossLoot: 5),
+      _MinorSpec('Trace du géant', '+3 % d\'XP de pêche', xp: 3),
+      _MinorSpec('Écaille royale', '+6 % de butin des boss', bossLoot: 6),
+      _MinorSpec('Chasse vive', '+4 % boss et +2 % écailles', bossLoot: 4, scale: 2),
+      _MinorSpec('Sceau du titan', '+6 % de butin des boss', bossLoot: 6),
+      _MinorSpec('Traque abyssale', '+6 % de butin des boss', bossLoot: 6),
+      _MinorSpec('Rage maîtrisée', '+4 % boss et +3 % XP', bossLoot: 4, xp: 3),
+      _MinorSpec('Trophée d\'or', '+7 % de butin des boss', bossLoot: 7),
+      _MinorSpec('Fléau des géants', '+7 % de butin des boss', bossLoot: 7),
+    ],
+    ConstellationSector.flotte: [
+      _MinorSpec('Voile tendue', '+4 % d\'or de la flotte', fleet: 4),
+      _MinorSpec('Gouvernail sûr', '+1 % de perles gagnées', pearl: 1),
+      _MinorSpec('Coque lustrée', '+5 % d\'or de la flotte', fleet: 5),
+      _MinorSpec('Cale rangée', '+5 % d\'or de la flotte', fleet: 5),
+      _MinorSpec('Vent favorable', '+4 % flotte et +1 % perles', fleet: 4, pearl: 1),
+      _MinorSpec('Pavillon haut', '+6 % d\'or de la flotte', fleet: 6),
+      _MinorSpec('Rame cadencée', '+5 % d\'or de la flotte', fleet: 5),
+      _MinorSpec('Compas d\'argent', '+2 % de perles gagnées', pearl: 2),
+      _MinorSpec('Pont élargi', '+6 % d\'or de la flotte', fleet: 6),
+      _MinorSpec('Marée amie', '+5 % flotte et +2 % or', fleet: 5, gold: 2),
+      _MinorSpec('Convoi fidèle', '+7 % d\'or de la flotte', fleet: 7),
+      _MinorSpec('Mât renforcé', '+7 % d\'or de la flotte', fleet: 7),
+      _MinorSpec('Nacre fine', '+2 % de perles gagnées', pearl: 2),
+      _MinorSpec('Armada dorée', '+8 % d\'or de la flotte', fleet: 8),
+      _MinorSpec('Horizon libre', '+8 % d\'or de la flotte', fleet: 8),
+    ],
+    ConstellationSector.tresors: [
+      _MinorSpec('Écaille vive', '+3 % d\'écailles gagnées', scale: 3),
+      _MinorSpec('Nacre douce', '+1 % de perles gagnées', pearl: 1),
+      _MinorSpec('Miroir d\'onde', '+3 % d\'écailles gagnées', scale: 3),
+      _MinorSpec('Coffre enfoui', '+4 % d\'écailles gagnées', scale: 4),
+      _MinorSpec('Poussière de perle', '+2 % perles', pearl: 2),
+      _MinorSpec('Reflet d\'opale', '+4 % d\'écailles gagnées', scale: 4),
+      _MinorSpec('Brillant du fond', '+3 % écailles et +1 % perles', scale: 3, pearl: 1),
+      _MinorSpec('Joyau corallien', '+2 % de perles gagnées', pearl: 2),
+      _MinorSpec('Trésor englouti', '+5 % d\'écailles gagnées', scale: 5),
+      _MinorSpec('Source nacrée', '+2 % perles et +2 % écailles', pearl: 2, scale: 2),
+      _MinorSpec('Coffre royal', '+5 % d\'écailles gagnées', scale: 5),
+      _MinorSpec('Filon de nacre', '+2 % de perles gagnées', pearl: 2),
+      _MinorSpec('Vague de gemmes', '+5 % d\'écailles gagnées', scale: 5),
+      _MinorSpec('Lueur d\'abysse', '+3 % de perles gagnées', pearl: 3),
+      _MinorSpec('Éclat divin', '+6 % d\'écailles gagnées', scale: 6),
+    ],
+    ConstellationSector.collection: [
+      _MinorSpec('Éclat rare', '+2 % chance de variante', variant: 2),
+      _MinorSpec('Gène vif', '+3 % chance de mutation', mutation: 3),
+      _MinorSpec('Paillette fine', '+2 % chance de variante', variant: 2),
+      _MinorSpec('Nuance secrète', '+3 % chance de variante', variant: 3),
+      _MinorSpec('Spore marine', '+4 % chance de mutation', mutation: 4),
+      _MinorSpec('Prisme d\'eau', '+3 % chance de variante', variant: 3),
+      _MinorSpec('Marque sauvage', '+4 % chance de mutation', mutation: 4),
+      _MinorSpec('Aura stellaire', '+2 % var. et +2 % mut.', variant: 2, mutation: 2),
+      _MinorSpec('Halo nacré', '+4 % chance de variante', variant: 4),
+      _MinorSpec('Séquence rare', '+5 % chance de mutation', mutation: 5),
+      _MinorSpec('Reflet cosmique', '+4 % chance de variante', variant: 4),
+      _MinorSpec('Écho chromé', '+4 % var. et +3 % mut.', variant: 4, mutation: 3),
+      _MinorSpec('Veine d\'iris', '+5 % chance de variante', variant: 5),
+      _MinorSpec('Chimère douce', '+6 % chance de mutation', mutation: 6),
+      _MinorSpec('Aurore rare', '+5 % chance de variante', variant: 5),
+    ],
+  };
+
+  const notables = <ConstellationSector, _MajorSpec>{
+    ConstellationSector.fortune: _MajorSpec('Bourse scintillante', '+15 % d\'or de vente et +10 % d\'XP', gold: 15, xp: 10),
+    ConstellationSector.plongee: _MajorSpec('Peau de corail', '1 choc ignoré de plus et +4 s d\'air', freeHits: 1, air: 4),
+    ConstellationSector.chasse: _MajorSpec('Perles des géants', '+3 perles par boss vaincu et +15 % butin boss', bossPearls: 3, bossLoot: 15),
+    ConstellationSector.flotte: _MajorSpec('Navigation inter-mondes', 'La flotte peut pêcher dans les mondes débloqués', interWorld: true),
+    ConstellationSector.tresors: _MajorSpec('Double appât', 'Débloque un 2e emplacement d\'appât actif', doubleBait: true),
+    ConstellationSector.collection: _MajorSpec('Œil avisé', '+1 choix de carte et +10 % variantes', extraChoices: 1, variant: 10),
+  };
+
+  const keystones = <ConstellationSector, _MajorSpec>{
+    ConstellationSector.fortune: _MajorSpec('Cœur d\'or', '+35 % d\'or, +15 % perles et +15 % écailles', gold: 35, pearl: 15, scale: 15),
+    ConstellationSector.plongee: _MajorSpec('Maître des abysses', '+1 choc ignoré, +8 s d\'air et +10 % descente', freeHits: 1, air: 8, descent: 10),
+    ConstellationSector.chasse: _MajorSpec('Instinct de chasseur', '+5 perles par boss, +30 % butin boss et +1 pouvoir', bossPearls: 5, bossLoot: 30, extraPower: 1),
+    ConstellationSector.flotte: _MajorSpec('Cales sans fond', '+40 % d\'or de la flotte et +1 emplacement de carte', fleet: 40, cardSlots: 1),
+    ConstellationSector.tresors: _MajorSpec('Écho de chance', '+30 % écailles, +15 % perles et +10 % d\'or', scale: 30, pearl: 15, gold: 10),
+    ConstellationSector.collection: _MajorSpec('Étoile éternelle', '+1 choix de carte, +25 % var., +25 % mut. et +1 place', extraChoices: 1, variant: 25, mutation: 25, cardSlots: 1),
+  };
+
+  final nodes = <ConstellationNode>[
+    ConstellationNode(
+      id: 'core',
+      label: 'Étoile du Port',
+      description: 'Point de départ des Constellations. Choisis une des 6 voies.',
+      sector: ConstellationSector.fortune,
+      tier: ConstellationTier.core,
+      x: 0,
+      y: 0,
+      cost: 0,
+      neighbors: neighbors['core']!.toList(),
+    ),
+  ];
+
+  for (var s = 0; s < 6; s++) {
+    final sector = ConstellationSector.values[s];
+    final pool = minorPools[sector]!;
+    final notable = notables[sector]!;
+    final keystone = keystones[sector]!;
+    var minorIdx = 0;
+    for (var i = 0; i < layout.length; i++) {
+      final (r, off) = layout[i];
+      final rad = (sector.angleDeg + off) * pi / 180.0;
+      final x = cos(rad) * r;
+      final y = sin(rad) * r;
+      final id = nid(s, i);
+      final nb = neighbors[id]!.toList();
+      if (i == 5) {
+        nodes.add(ConstellationNode(
+          id: id,
+          label: notable.label,
+          description: notable.desc,
+          sector: sector,
+          tier: ConstellationTier.notable,
+          x: x,
+          y: y,
+          cost: 2,
+          neighbors: nb,
+          goldPct: notable.gold,
+          xpPct: notable.xp,
+          scalePct: notable.scale,
+          pearlPct: notable.pearl,
+          airSec: notable.air,
+          descentPct: notable.descent,
+          freeHits: notable.freeHits,
+          bossLootPct: notable.bossLoot,
+          bossPearls: notable.bossPearls,
+          fleetPct: notable.fleet,
+          variantPct: notable.variant,
+          mutationPct: notable.mutation,
+          extraPowerUses: notable.extraPower,
+          cardSlots: notable.cardSlots,
+          extraChoices: notable.extraChoices,
+          doubleBait: notable.doubleBait,
+          interWorldFleet: notable.interWorld,
+        ));
+      } else if (i == 16) {
+        nodes.add(ConstellationNode(
+          id: id,
+          label: keystone.label,
+          description: keystone.desc,
+          sector: sector,
+          tier: ConstellationTier.keystone,
+          x: x,
+          y: y,
+          cost: 3,
+          neighbors: nb,
+          goldPct: keystone.gold,
+          xpPct: keystone.xp,
+          scalePct: keystone.scale,
+          pearlPct: keystone.pearl,
+          airSec: keystone.air,
+          descentPct: keystone.descent,
+          freeHits: keystone.freeHits,
+          bossLootPct: keystone.bossLoot,
+          bossPearls: keystone.bossPearls,
+          fleetPct: keystone.fleet,
+          variantPct: keystone.variant,
+          mutationPct: keystone.mutation,
+          extraPowerUses: keystone.extraPower,
+          cardSlots: keystone.cardSlots,
+          extraChoices: keystone.extraChoices,
+          doubleBait: keystone.doubleBait,
+          interWorldFleet: keystone.interWorld,
+        ));
+      } else {
+        final spec = pool[minorIdx++];
+        nodes.add(ConstellationNode(
+          id: id,
+          label: spec.label,
+          description: spec.desc,
+          sector: sector,
+          tier: ConstellationTier.minor,
+          x: x,
+          y: y,
+          cost: 1,
+          neighbors: nb,
+          goldPct: spec.gold,
+          xpPct: spec.xp,
+          scalePct: spec.scale,
+          pearlPct: spec.pearl,
+          airSec: spec.air,
+          descentPct: spec.descent,
+          bossLootPct: spec.bossLoot,
+          fleetPct: spec.fleet,
+          variantPct: spec.variant,
+          mutationPct: spec.mutation,
+        ));
+      }
+    }
+  }
+  return nodes;
 }
 
 /// --- Plongées Maudites (Ascension 6) ---
@@ -113,10 +619,10 @@ class MerchantContract {
   final int goal, pearls, scales;
 
   String get text => switch (kind) {
-        ContractKind.epiqueProfond => 'Attrape $goal poisson${goal > 1 ? 's' : ''} épique${goal > 1 ? 's' : ''} sous 250 m',
+        ContractKind.epiqueProfond => 'Attrape $goal poisson${goal > 1 ? 's' : ''} épique${goal > 1 ? 's' : ''} sous 250\u00A0m',
         ContractKind.bossSansTouche => 'Bats $goal boss',
         ContractKind.poissonMute => 'Attrape $goal poisson${goal > 1 ? 's' : ''} muté${goal > 1 ? 's' : ''}',
-        ContractKind.prisesProfondes => 'Ramène $goal prise${goal > 1 ? 's' : ''} sous 400 m',
+        ContractKind.prisesProfondes => 'Ramène $goal prise${goal > 1 ? 's' : ''} sous 400\u00A0m',
       };
 
   static List<MerchantContract> forDay(DateTime day) {

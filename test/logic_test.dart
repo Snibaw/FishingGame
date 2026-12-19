@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:fishing_evolved/data/cards.dart';
 import 'package:fishing_evolved/data/daily.dart';
+import 'package:fishing_evolved/data/endgame.dart';
 import 'package:fishing_evolved/data/fleet.dart';
 import 'package:fishing_evolved/data/species.dart';
 import 'package:fishing_evolved/data/upgrades.dart';
@@ -344,5 +345,55 @@ void main() {
     expect(await r.importSave(data), isTrue);
     expect(r.aquariumLevels[0], 1);
     expect(r.aquariumFish[0], 'sardine');
+  });
+
+  test('arbre radial des constellations : 103 nœuds connectés, prérequis, reset et sauvegarde', () async {
+    expect(constellationTree.length, 103);
+    final ids = constellationTree.map((n) => n.id).toSet();
+    expect(ids.length, constellationTree.length);
+    expect(constellationTree.where((n) => n.isNotable).length, 6);
+    expect(constellationTree.where((n) => n.isKeystone).length, 6);
+
+    // Tous les nœuds doivent être atteignables depuis le cœur 'core' et chaque arête symétrique.
+    final visited = <String>{'core'};
+    final queue = <String>['core'];
+    while (queue.isNotEmpty) {
+      final cur = constellationNodeById(queue.removeLast())!;
+      for (final nbId in cur.neighbors) {
+        final nb = constellationNodeById(nbId);
+        expect(nb, isNotNull, reason: 'voisin inconnu $nbId');
+        expect(nb!.neighbors, contains(cur.id), reason: 'arête asymétrique ${cur.id} -> $nbId');
+        if (visited.add(nbId)) queue.add(nbId);
+      }
+    }
+    expect(visited.length, constellationTree.length);
+
+    final p = Player()..ascensions = 4;
+    expect(p.constellationNodes, contains('core'));
+    // Impossible d'acheter un nœud éloigné avant son voisin.
+    expect(p.canBuyConstellationNode('s0_n5'), isFalse);
+    expect(p.buyConstellationNode('s0_n5'), isFalse);
+
+    // Chemin valide jusqu'au notable Or & Vente.
+    expect(p.buyConstellationNode('s0_n0'), isTrue);
+    expect(p.buyConstellationNode('s0_n1'), isTrue);
+    expect(p.buyConstellationNode('s0_n5'), isTrue);
+    expect(p.constellationBonuses.goldPct, greaterThan(15));
+    final spent = p.ascStarsSpent;
+    expect(spent, 4);
+
+    // Sauvegarde / rechargement.
+    final saved = p.exportSave();
+    final loaded = Player();
+    expect(await loaded.importSave(saved), isTrue);
+    expect(loaded.constellationNodes, containsAll(['core', 's0_n0', 's0_n1', 's0_n5']));
+
+    // Reset complet (garde uniquement 'core').
+    loaded.resetConstellations();
+    expect(loaded.constellationNodes, {'core'});
+    expect(loaded.ascStarsSpent, 0);
+
+    // Contrats : espace insécable avant « m ».
+    expect(const MerchantContract(ContractKind.prisesProfondes, 3, 35, 100).text, contains('400\u00A0m'));
   });
 }
