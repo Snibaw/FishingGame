@@ -269,15 +269,21 @@ class _BossFight implements _Fight {
       final born = 0.25 + order[i - 1] * _salvoAppear;
       // Il faut le toucher peu après qu'il est devenu le prochain (et qu'il est apparu).
       deadline = max(deadline, born) + _salvoWindow + (i == 1 ? 0.35 : 0);
+      // Jamais de numéro manquant : sans place libre, on garde l'endroit le plus éloigné des autres.
+      Offset? best;
+      var bestD = -1.0;
       for (var tries = 0; tries < 80; tries++) {
         if (tries == 60) minDist *= 0.85;
         final p = Offset(area.left + g.rng.nextDouble() * area.width, area.top + g.rng.nextDouble() * area.height);
-        final u = (p.dx - center.dx) / _len, v = (p.dy - center.dy) / _spanH;
-        if (salvo.every((o) => (_salvoPos(o) - p).distance > minDist)) {
-          salvo.add(_Numbered(u, v, i, deadline, born));
-          break;
+        final d = salvo.isEmpty ? double.infinity : salvo.map((o) => (_salvoPos(o) - p).distance).reduce(min);
+        if (d > bestD) {
+          bestD = d;
+          best = p;
         }
+        if (d > minDist) break;
       }
+      final p = best!;
+      salvo.add(_Numbered((p.dx - center.dx) / _len, (p.dy - center.dy) / _spanH, i, deadline, born));
     }
     Feel.medium();
     g._showBanner('Rafale ! Dans l\'ordre !', 1.0, const Color(0xFFFFD166));
