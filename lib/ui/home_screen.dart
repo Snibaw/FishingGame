@@ -351,7 +351,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
   }
 
-  Future<void> _pickPendingCards() => drawPendingCards(context, player, _rng);
+  /// Tirages en attente. Avec le réglage « Tirages plus tard », seuls la carte offerte et un tirage
+  /// demandé (bouton carte de l'accueil, un à la fois) s'ouvrent.
+  Future<void> _pickPendingCards() async {
+    if (player.deferCardDraws && !player.nextPickIsStarter) return;
+    await drawPendingCards(context, player, _rng);
+  }
+
+  bool get _cardsDeferred => player.deferCardDraws && !player.nextPickIsStarter && player.pendingCardPicks > 0;
 
   /// Tap sur un bouton : on note que l'élément a été vu, puis on ouvre l'écran.
   /// Repères des éléments que montrent les tutoriels au doigt.
@@ -452,6 +459,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     ),
                                     const SizedBox(width: 8),
                                   ],
+                                  if (_cardsDeferred) ...[
+                                    _SmallRound(
+                                      icon: Icons.style_rounded,
+                                      count: player.pendingCardPicks,
+                                      tooltip: 'Tirer une carte',
+                                      onTap: () => _open(Feature.cartes, () => drawPendingCards(context, player, _rng, one: true)),
+                                    ),
+                                    const SizedBox(width: 8),
+                                  ],
                                   _SmallRound(
                                     icon: Icons.history_rounded,
                                     tooltip: 'Historique',
@@ -494,7 +510,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       ],
                       const Spacer(),
                       const SizedBox(height: 14),
-                      if (player.pendingCardPicks > 0)
+                      if (player.pendingCardPicks > 0 && !_cardsDeferred)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 14),
                           child: _RoundAction(
@@ -748,7 +764,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     return 'Fais ton ascension';
   }
 
-  Future<void> _settings() => showSettingsSheet(context);
+  Future<void> _settings() => showSettingsSheet(context, player: player);
 
   /// Menu de test (touche le numéro de build en bas de l'écran).
   Future<void> _debugMenu() async {
@@ -788,7 +804,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 FilledButton(
                   onPressed: () {
                     Navigator.pop(ctx);
-                    _pickPendingCards();
+                    drawPendingCards(context, player, _rng);
                   },
                   child: const Text('Tirer les cartes en attente'),
                 ),
@@ -1403,12 +1419,15 @@ class _SeaPainter extends CustomPainter {
 
 /// Petit bouton rond de l'accueil (Objectif, Historique), avec une pastille corail quand il y a du nouveau.
 class _SmallRound extends StatelessWidget {
-  const _SmallRound({required this.icon, required this.tooltip, required this.onTap, this.badge = false});
+  const _SmallRound({required this.icon, required this.tooltip, required this.onTap, this.badge = false, this.count = 0});
 
   final IconData icon;
   final String tooltip;
   final VoidCallback onTap;
   final bool badge;
+
+  /// Nombre affiché dans une pastille (0 : pas de pastille).
+  final int count;
 
   @override
   Widget build(BuildContext context) => Tooltip(
@@ -1446,6 +1465,23 @@ class _SmallRound extends StatelessWidget {
                       shape: BoxShape.circle,
                       border: Border.all(color: Colors.white, width: 2.5),
                     ),
+                  ),
+                ),
+              if (count > 0)
+                Positioned(
+                  right: -6,
+                  top: -6,
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 24),
+                    height: 24,
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Sea.coral,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.white, width: 2.5),
+                    ),
+                    child: Text('$count', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13, height: 1)),
                   ),
                 ),
             ]),

@@ -2515,7 +2515,7 @@ class SettingsButton extends StatelessWidget {
 
 /// Réglages (son, vibrations). En plongée, [inDive] ajoute « Reprendre » et « Abandonner et remonter ».
 /// Renvoie true si le joueur abandonne la plongée.
-Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false}) async {
+Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Player? player}) async {
   final quit = await showWoodSheet<bool>(
     context: context,
     wallet: !inDive,
@@ -2545,6 +2545,13 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false}) asyn
                 value: Notifier.fleetOn,
                 onChanged: (v) => setSheet(() => Notifier.setFleet(v)),
               ),
+              if (player != null && player.unlocked(Feature.cartes))
+                SwitchListTile(
+                  title: const Text('Tirages de cartes plus tard', style: TextStyle(color: Sea.ink)),
+                  subtitle: const Text('Ils attendent sur le bouton carte de l\'accueil', style: TextStyle(color: Sea.inkSoft)),
+                  value: player.deferCardDraws,
+                  onChanged: (v) => setSheet(() => player.setDeferCardDraws(v)),
+                ),
               // Annonces en plongée : un interrupteur par type de message.
               ExpansionTile(
                 title: const Text('Annonces en plongée', style: TextStyle(color: Sea.ink)),

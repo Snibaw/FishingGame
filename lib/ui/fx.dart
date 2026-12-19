@@ -553,9 +553,11 @@ Future<CardDef?> showCardDraw(BuildContext context, Player player, Random rng) =
     _overlay<CardDef?>(context, PopScope(canPop: false, child: _CardDraw(player, rng)));
 
 /// Tire toutes les cartes en attente par-dessus l'écran courant (Échoppe, Port…), qui reste ouvert ensuite.
-Future<void> drawPendingCards(BuildContext context, Player player, Random rng) async {
+/// [one] : un seul tirage (bouton carte de l'accueil, quand les tirages sont gardés pour plus tard).
+Future<void> drawPendingCards(BuildContext context, Player player, Random rng, {bool one = false}) async {
   player.markSeen(Feature.cartes);
-  while (player.pendingCardPicks > 0 && context.mounted) {
+  var left = one ? 1 : 1 << 30;
+  while (player.pendingCardPicks > 0 && context.mounted && left-- > 0) {
     final card = await showCardDraw(context, player, rng);
     player.pickCard(card, rng);
     if (player.lastPickBonusCopy && context.mounted) {
@@ -938,12 +940,12 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
     );
   }
 
-  /// Doublon : la jauge montre le compte APRÈS ce choix (ses doublons et celui-ci, la carte elle-même ne compte pas).
+  /// Doublon : la jauge montre les doublons déjà en réserve (le « +1 » vert dit ce que ce choix ajoute).
   (int, int?)? _copies(CardDef c) {
     final p = widget.player;
     if (!p.cards.contains(c.id)) return null;
     final cost = p.cardUpgradeCost(c.id);
-    return (p.copiesOf(c.id) + 1, cost?.$1);
+    return (p.copiesOf(c.id), cost?.$1);
   }
 }
 

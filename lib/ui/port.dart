@@ -554,7 +554,7 @@ class _ExcursionState extends StatelessWidget {
           Feel.play(Sfx.coffre);
           Feel.heavy();
           await showExcursionLoot(context, loot);
-          if (context.mounted) await drawPendingCards(context, player, Random());
+          if (context.mounted && (!player.deferCardDraws || player.nextPickIsStarter)) await drawPendingCards(context, player, Random());
         },
         child: const Text('Ouvrir'),
       ),

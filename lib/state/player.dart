@@ -234,6 +234,13 @@ class Player extends ChangeNotifier {
   /// Le requin de 600 m a déjà avalé l'hameçon : la coque renforcée se montre (cadenassée).
   bool hullHintSeen = false;
 
+  /// Réglage : les tirages de cartes ne s'ouvrent plus seuls, ils attendent sur le bouton carte de l'accueil.
+  bool deferCardDraws = false;
+  void setDeferCardDraws(bool v) {
+    deferCardDraws = v;
+    _changed();
+  }
+
   /// L'étoile des variantes nouvelles a déjà été expliquée.
   bool starTutoSeen = false;
 
@@ -1615,6 +1622,7 @@ class Player extends ChangeNotifier {
         'power': equippedPower,
         'equipped': equippedCards.toList(),
         'cardsOff': disabledCards.toList(),
+        'deferDraws': deferCardDraws,
         'copies': cardCopies,
         'pearls': pearls,
         'pearlsV2': true,
@@ -1742,6 +1750,7 @@ class Player extends ChangeNotifier {
     equippedCards
       ..clear()
       ..addAll((j['equipped'] as List<dynamic>? ?? []).cast<String>());
+    deferCardDraws = j['deferDraws'] as bool? ?? false;
     disabledCards
       ..clear()
       ..addAll((j['cardsOff'] as List<dynamic>? ?? []).cast<String>());
