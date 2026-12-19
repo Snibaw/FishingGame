@@ -2218,8 +2218,9 @@ class DiveGame extends FlameGame {
     final tier = bossTier(f.s);
     _inverted = prehistoric && (!f.s.boss || prehistoricFight(f.s) == 0);
     if (prehistoric && f.s.boss && !_inverted) {
-      _boss = prehistoricFight(f.s) == 1 ? _ChaseFight(this, f) : _RedZoneFight(this, f);
-      _showBanner(prehistoricFight(f.s) == 1 ? 'Il te poursuit ! Esquive ses charges' : 'Sors des zones rouges avant qu\'il morde !', 2.2,
+      // Romain : boss moyens = zones rondes (plus simples), boss profonds = charges en lignes (plus dures).
+      _boss = prehistoricFight(f.s) == 1 ? _RedZoneFight(this, f) : _LaneFight(this, f);
+      _showBanner(prehistoricFight(f.s) == 1 ? 'Sors des zones rouges avant qu\'il morde !' : 'Il charge ! Sors des lignes rouges', 2.2,
           const Color(0xFFFF8A65));
       return;
     }

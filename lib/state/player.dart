@@ -1276,7 +1276,7 @@ class Player extends ChangeNotifier {
   /// Coffre de nacre d'un bateau : la récolte ou l'excursion est doublée ?
   bool _nacreRoll(Boat b, Random rng) => rng.nextDouble() * 100 < BoatUpgrade.nacreDouble(b.level(BoatUpgrade.nacre));
   bool canUpgradeBoat(Boat b, BoatUpgrade u) =>
-      b.level(u) < BoatUpgrade.maxLevel && gold0 >= boatUpgradeCost(b, u) && pearls >= boatUpgradePearls(b, u);
+      b.level(u) < BoatUpgrade.maxLevel && gold >= boatUpgradeCost(b, u) && pearls >= boatUpgradePearls(b, u);
 
   /// Somme des niveaux d'une amélioration sur toute la flotte (bonus de plongée).
   int fleetLevel(BoatUpgrade u) => fleet.values.fold(0, (a, b) => a + b.level(u));
@@ -1284,7 +1284,7 @@ class Player extends ChangeNotifier {
   void upgradeBoat(Boat b, BoatUpgrade u) {
     if (!canUpgradeBoat(b, u)) return;
     // On vide la cale d'abord : la nouvelle vitesse compte à partir de maintenant.
-    gold0 -= boatUpgradeCost(b, u);
+    gold -= boatUpgradeCost(b, u); // L'or du monde où l'on est (Romain : les deux ors servent au port).
     pearls -= boatUpgradePearls(b, u);
     collectBoat(b, save: false);
     b.levels[u] = b.level(u) + 1;

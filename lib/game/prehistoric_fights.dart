@@ -21,7 +21,6 @@ abstract class _HuntFight implements _Fight {
   double t = 0, shake = 0;
 
   double get _len => min(g.size.x * 0.8, 320);
-  double get _thick => max(46.0, _len * fishHeightRatio(fish.s));
 
   void _common(double dt) {
     t += dt;
@@ -90,154 +89,8 @@ abstract class _HuntFight implements _Fight {
     g._text(canvas, hint, Offset(w / 2, bar.bottom + 10), size: 13, outline: true, center: true, maxWidth: w - 40);
   }
 
-  /// Le boss dessiné verticalement, la gueule vers le haut.
-  void _drawUpright(Canvas canvas, Offset c, {Color? glow}) {
-    canvas.save();
-    canvas.translate(c.dx, c.dy);
-    canvas.rotate(-pi / 2);
-    if (glow != null) drawFishGlow(canvas, fish.s, Offset.zero, length: _len, dir: 1, color: glow, alpha: 0.9);
-    drawFish(canvas, fish.s, Offset.zero, length: _len, dir: 1, wobble: t * 8, variant: fish.variant, showMouth: false);
-    canvas.restore();
-  }
-
   @override
   void up() {}
-}
-
-/// Boss moyens (200 à 350 m) : il rôde sous l'hameçon, se prépare (lueur rouge, colonne de danger),
-/// puis bondit vers le haut. On esquive en glissant sur le côté ; chaque bond esquivé le fatigue.
-/// Ses bonds sont de plus en plus rapides.
-class _ChaseFight extends _HuntFight {
-  _ChaseFight(super.g, super.fish) {
-    bossX = g.hookX;
-    g.targetX = g.hookX;
-  }
-
-  /// 0 rôde, 1 se prépare, 2 bondit, 3 redescend.
-  int state = 0;
-  double stateT = 0, bossX = 0, bossY = 0, lockX = 0;
-  bool checked = false;
-  int lunges = 0;
-
-  /// Charge double : il rebondit tout de suite d'en dessous, sous l'hameçon.
-  bool _again = false;
-
-  double get _hookScreenY => g.size.y * 0.42;
-  double get _restY => g.size.y + _len * 0.12;
-
-  // Lent au début pour comprendre, puis de plus en plus vite : à la fin, la colonne rouge
-  // apparaît quand il est déjà en train de charger.
-  double get _warn => max(0.08, 0.85 - 0.1 * lunges);
-  double get _lungeSpeed => g.size.y * min(8.0, 2.2 + 0.55 * lunges);
-  double get _rest => max(0.12, 1.3 - 0.16 * lunges);
-  double get _hitHalf => _thick * 0.5 + 12;
-
-  @override
-  void update(double dt) {
-    _common(dt);
-    final h = g.size.y;
-    g.hookY = startY;
-    g.camY = g.hookY - _hookScreenY;
-    g.hookX += (g.targetX - g.hookX) * min(1.0, dt * 14);
-    g.hookX = g.hookX.clamp(14.0, g.size.x - 14.0);
-    stateT += dt;
-    switch (state) {
-      case 0:
-        // Il suit l'hameçon par en dessous, avec retard.
-        bossX += (g.hookX - bossX) * min(1.0, dt * (2.2 + 0.6 * lunges));
-        bossY = _restY + sin(t * 2) * 10;
-        if (stateT > _rest) {
-          state = 1;
-          stateT = 0;
-          lockX = bossX;
-          Feel.light();
-        }
-      case 1:
-        bossX += (lockX - bossX) * min(1.0, dt * 8);
-        bossY = _restY - 20 * (stateT / _warn);
-        if (stateT >= _warn) {
-          state = 2;
-          stateT = 0;
-          checked = false;
-          Feel.medium();
-        }
-      case 2:
-        bossY -= _lungeSpeed * dt;
-        // La gueule passe la ligne de l'hameçon : touché ou esquivé.
-        if (!checked && bossY - _len / 2 < _hookScreenY) {
-          checked = true;
-          if ((g.hookX - lockX).abs() < _hitHalf) {
-            _bitten('Croqué !');
-          } else {
-            lunges++;
-            _gain(0.065, 'Esquivé !', Offset(g.hookX, _hookScreenY - 40));
-            // Plus tard dans le combat, il enchaîne parfois une deuxième charge tout de suite.
-            if (!_again && lunges >= 4 && g.rng.nextDouble() < min(0.7, 0.15 * (lunges - 3))) _again = true;
-          }
-        }
-        if (bossY + _len / 2 < -40) {
-          if (_again && capture < 1 && capture > 0) {
-            _again = false;
-            state = 1;
-            stateT = 0;
-            bossY = _restY;
-            lockX = g.hookX;
-            bossX = lockX;
-          } else {
-            _again = false;
-            state = 3;
-            stateT = 0;
-            bossY = h + _len * 0.7;
-            bossX = g.size.x * (0.15 + 0.7 * g.rng.nextDouble());
-          }
-        }
-      case 3:
-        bossY += (_restY - bossY) * min(1.0, dt * 3);
-        if ((bossY - _restY).abs() < 8) {
-          state = 0;
-          stateT = 0;
-        }
-    }
-    // Jamais de fin de combat au milieu d'une charge : on attend qu'il soit reparti.
-    if (state == 0 || state == 3 || capture <= 0) _checkEnd();
-  }
-
-  @override
-  void down(Offset p) => g.targetX = p.dx;
-
-  @override
-  void move(Offset p) => g.targetX = p.dx;
-
-  @override
-  void render(Canvas canvas, double w, double h) {
-    if (state == 1) {
-      // Colonne de danger : c'est là qu'il va bondir.
-      final k = stateT / _warn;
-      final col = Rect.fromLTWH(lockX - _hitHalf, 0, _hitHalf * 2, h);
-      canvas.drawRect(
-          col,
-          Paint()
-            ..shader = Gradient.linear(col.bottomCenter, col.topCenter,
-                [Color.fromRGBO(255, 60, 40, 0.15 + 0.3 * k), Color.fromRGBO(255, 60, 40, 0.0)]));
-      final arrow = Paint()
-        ..color = Color.fromRGBO(255, 82, 82, 0.6 + 0.4 * sin(t * 25))
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 5
-        ..strokeCap = StrokeCap.round;
-      for (var i = 0; i < 2; i++) {
-        final y = h * 0.62 - i * 26 - k * 30;
-        canvas.drawPath(
-            Path()
-              ..moveTo(lockX - 18, y + 12)
-              ..lineTo(lockX, y)
-              ..lineTo(lockX + 18, y + 12),
-            arrow);
-      }
-    }
-    final s = shake > 0 ? Offset(sin(t * 60) * 6 * shake, 0) : Offset.zero;
-    _drawUpright(canvas, Offset(bossX, bossY) + s, glow: state == 1 ? const Color(0xFFFF5252) : null);
-    _drawBar(canvas, w, 'Il bondit d\'en dessous : glisse sur le côté !');
-  }
 }
 
 /// Une zone rouge : là où il va mordre. Un cercle blanc se referme dessus ; quand il touche le bord rouge, il mord.
@@ -248,7 +101,7 @@ class _RedZone {
   bool done = false;
 }
 
-/// Boss profonds (450 m et plus), les plus durs : de grandes zones rouges, d'abord plusieurs d'un coup
+/// Boss moyens (200 à 350 m) : des zones rouges rondes, d'abord plusieurs d'un coup
 /// puis l'une après l'autre, chacune avec son cercle qui se referme. Il faut timer : se cacher dans une zone
 /// qui mordra plus tard, puis en sortir à temps. Mordu une seule fois : il s'échappe. Après chaque vague,
 /// il reste sonné à sa place un court instant : on le touche pour le capturer.
@@ -345,15 +198,21 @@ class _RedZoneFight extends _HuntFight {
       final born = i < first ? 0.0 : (i - first + 1) * gap;
       // Celles du début mordent l'une après l'autre, les suivantes après leur propre mèche.
       bite = i < first ? _fuse + i * gap : max(bite + gap, born + _fuse);
-      final r = min(a.width * 0.42, 95 + g.rng.nextDouble() * 55);
-      Offset c = Offset.zero;
-      for (var tries = 0; tries < 30; tries++) {
-        c = Offset(a.left + g.rng.nextDouble() * a.width, a.top + g.rng.nextDouble() * a.height);
-        // Pas deux zones presque au même endroit qui mordent presque en même temps.
-        if (zones.every((z) => (z.bite - bite).abs() > 0.25 || (z.c - c).distance > (z.r + r) * 0.6)) break;
-      }
+      final r = min(a.width * 0.3, 80 + g.rng.nextDouble() * 40);
+      // Zones bien séparées (Romain) : jamais deux zones présentes en même temps qui se touchent,
+      // et jamais plus de 3 à la fois, pour toujours laisser une place libre.
+      bool fits(Offset c) => zones.where((z) => z.born < bite && born < z.bite).every((z) => (z.c - c).distance > z.r + r + 16);
+      final alive = zones.where((z) => z.born < bite && born < z.bite).length;
+      if (alive >= 3) continue;
+      Offset? c;
       // Une sur trois vise l'hameçon là où il est : il faut bouger.
-      if (i % 3 == 1) c = Offset(hook.dx.clamp(a.left, a.right), hook.dy.clamp(a.top, a.bottom));
+      final aim = Offset(hook.dx.clamp(a.left, a.right), hook.dy.clamp(a.top, a.bottom));
+      if (i % 3 == 1 && fits(aim)) c = aim;
+      for (var tries = 0; c == null && tries < 40; tries++) {
+        final p = Offset(a.left + r * 0.6 + g.rng.nextDouble() * (a.width - r * 1.2), a.top + r * 0.6 + g.rng.nextDouble() * (a.height - r * 1.2));
+        if (fits(p)) c = p;
+      }
+      if (c == null) continue;
       zones.add(_RedZone(c, r, born, bite));
     }
     Feel.light();
@@ -417,5 +276,180 @@ class _RedZoneFight extends _HuntFight {
       canvas.drawCircle(c, r * (1 + 0.15 * k), Paint()..color = Color.fromRGBO(255, 40, 30, 0.55 * (1 - k)));
     }
     _drawBar(canvas, w, stunned ? 'Il est sonné : touche-le !' : 'Sors des zones rouges avant que le cercle blanc les touche !');
+  }
+}
+
+
+/// Une ligne de charge : bande horizontale ou verticale que le boss traverse d'un bord à l'autre.
+class _Lane {
+  _Lane(this.vertical, this.pos, this.dir);
+  final bool vertical;
+
+  /// Centre de la bande (x si verticale, y si horizontale) et sens de la charge (+1 ou -1).
+  final double pos, dir;
+  double head = 0;
+  bool hit = false;
+}
+
+/// Boss profonds (450 m et plus), les plus durs (choix de Romain) : il charge en ligne droite, d'en haut,
+/// d'en bas, de gauche ou de droite. La ligne rouge s'affiche avant (0,5 s minimum à la fin), le boss
+/// attend au bord, puis traverse. D'abord une ligne, puis 2, 3, 4 à la fois, toujours séparées et avec
+/// une place libre. Mordu une fois : il s'échappe. Chaque vague esquivée le fatigue.
+class _LaneFight extends _HuntFight {
+  _LaneFight(super.g, super.fish) {
+    hook = Offset(g.size.x / 2, g.size.y * 0.55);
+    target = hook;
+    camY0 = g.hookY - g.size.y * 0.55;
+  }
+
+  late Offset hook, target;
+  late double camY0;
+
+  /// 0 repos, 1 lignes affichées, 2 charge.
+  int state = 0;
+  double stateT = 0;
+  int waves = 0;
+  final List<_Lane> lanes = [];
+
+  Rect get _area => Rect.fromLTRB(16, 160, g.size.x - 16, g.size.y - 30);
+  double get _bodyLen => min(g.size.x * 0.55, 220);
+  double get _band => max(56.0, _bodyLen * fishHeightRatio(fish.s)) + 22;
+
+  /// Progressif : lent et long au début, 0,5 s minimum de préavis à la fin.
+  double get _warn => max(0.5, 1.5 - 0.09 * waves);
+  double get _speed => g.size.y * min(6.0, 1.4 + 0.35 * waves);
+  double get _rest => max(0.15, 0.9 - 0.07 * waves);
+  int get _count => min(4, 1 + waves ~/ 3);
+
+  @override
+  void update(double dt) {
+    _common(dt);
+    g.camY = camY0;
+    hook += (target - hook) * min(1.0, dt * 14);
+    hook = Offset(hook.dx.clamp(_area.left, _area.right), hook.dy.clamp(_area.top, _area.bottom));
+    g.hookX = hook.dx;
+    g.hookY = camY0 + hook.dy;
+    stateT += dt;
+    switch (state) {
+      case 0:
+        if (stateT > _rest) _startWave();
+      case 1:
+        if (stateT >= _warn) {
+          state = 2;
+          stateT = 0;
+          Feel.medium();
+        }
+      case 2:
+        var allOut = true;
+        for (final l in lanes) {
+          l.head += _speed * dt;
+          final span = l.vertical ? g.size.y : g.size.x;
+          if (l.head - _bodyLen < span + 40) allOut = false;
+          if (l.hit) continue;
+          // Position de la gueule et de la queue le long de la bande.
+          final along = l.vertical ? hook.dy : hook.dx;
+          final across = l.vertical ? hook.dx : hook.dy;
+          final a = l.dir > 0 ? along : span - along;
+          if ((across - l.pos).abs() < _band / 2 && a < l.head && a > l.head - _bodyLen) {
+            l.hit = true;
+            capture = 0;
+            _bitten('Croqué !');
+          }
+        }
+        if (capture > 0 && allOut) {
+          waves++;
+          _gain(0.045 + 0.015 * lanes.length, 'Esquivé !', hook - const Offset(0, 50));
+          lanes.clear();
+          state = 0;
+          stateT = 0;
+        }
+    }
+    if (state == 0 || capture <= 0) _checkEnd();
+  }
+
+  /// Une vague : toutes les lignes dans le même sens (horizontales ou verticales), séparées,
+  /// avec toujours au moins une bande libre.
+  void _startWave() {
+    state = 1;
+    stateT = 0;
+    lanes.clear();
+    final vertical = g.rng.nextBool();
+    final a = _area;
+    final lo = vertical ? a.left : a.top, hi = vertical ? a.right : a.bottom;
+    final slots = max(2, ((hi - lo) / _band).floor());
+    final slotW = (hi - lo) / slots;
+    final free = List.generate(slots, (i) => i)..shuffle(g.rng);
+    final taken = <int>[];
+    // D'abord des cases sans voisine prise (bien séparées), sinon n'importe laquelle, en laissant une case libre.
+    for (final pass in [true, false]) {
+      for (final i in free) {
+        if (taken.length >= min(_count, slots - 1) || taken.contains(i)) continue;
+        if (pass && (taken.contains(i - 1) || taken.contains(i + 1))) continue;
+        taken.add(i);
+      }
+    }
+    // Une ligne sur l'hameçon au début de chaque vague : il faut bouger.
+    final hookSlot = (((vertical ? hook.dx : hook.dy) - lo) / slotW).floor().clamp(0, slots - 1);
+    if (!taken.contains(hookSlot) && taken.isNotEmpty) taken[0] = hookSlot;
+    for (final i in taken) {
+      final l = _Lane(vertical, lo + (i + 0.5) * slotW, g.rng.nextBool() ? 1 : -1);
+      l.head = 0;
+      lanes.add(l);
+    }
+    Feel.light();
+  }
+
+  @override
+  void down(Offset p) => target = p;
+
+  @override
+  void move(Offset p) => target = p;
+
+  /// Point sur l'écran à une distance [d] du bord de départ de la ligne.
+  Offset _at(_Lane l, double d) {
+    final span = l.vertical ? g.size.y : g.size.x;
+    final along = l.dir > 0 ? d : span - d;
+    return l.vertical ? Offset(l.pos, along) : Offset(along, l.pos);
+  }
+
+  @override
+  void render(Canvas canvas, double w, double h) {
+    for (final l in lanes) {
+      final k = state == 1 ? (stateT / _warn).clamp(0.0, 1.0) : 1.0;
+      final band = l.vertical
+          ? Rect.fromCenter(center: Offset(l.pos, h / 2), width: _band, height: h)
+          : Rect.fromCenter(center: Offset(w / 2, l.pos), width: w, height: _band);
+      canvas.drawRect(band, Paint()..color = Color.fromRGBO(255, 50, 40, state == 2 ? 0.18 : 0.14 + 0.22 * k));
+      final edge = Paint()
+        ..color = Color.fromRGBO(255, 82, 82, state == 1 && k > 0.7 ? 0.6 + 0.4 * sin(t * 30) : 0.85)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3;
+      canvas.drawRect(band, edge);
+      // Flèches dans le sens de la charge.
+      if (state == 1) {
+        final arrow = Paint()
+          ..color = Color.fromRGBO(255, 120, 100, 0.9)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5
+          ..strokeCap = StrokeCap.round;
+        final span = l.vertical ? h : w;
+        for (var i = 1; i < 4; i++) {
+          final c = _at(l, span * i / 4 + ((t * 120) % 40));
+          final f = Offset(l.vertical ? 0 : l.dir * 12.0, l.vertical ? l.dir * 12.0 : 0);
+          final side = Offset(l.vertical ? 14 : 0, l.vertical ? 0 : 14);
+          canvas.drawPath(Path()..moveTo((c - f + side).dx, (c - f + side).dy)..lineTo(c.dx, c.dy)..lineTo((c - f - side).dx, (c - f - side).dy), arrow);
+        }
+      }
+      // Le boss : au bord pendant le préavis (on le voit arriver), puis il traverse.
+      final head = state == 1 ? _bodyLen * 0.45 * Curves.easeOut.transform(k) : l.head;
+      final centre = _at(l, head - _bodyLen / 2);
+      canvas.save();
+      canvas.translate(centre.dx, centre.dy);
+      if (l.vertical) canvas.rotate(l.dir > 0 ? pi / 2 : -pi / 2);
+      drawFish(canvas, fish.s, Offset.zero,
+          length: _bodyLen, dir: l.vertical ? 1 : (l.dir > 0 ? 1 : -1), wobble: t * 10, variant: fish.variant, showMouth: false);
+      canvas.restore();
+    }
+    _drawBar(canvas, w, 'Il charge en ligne droite : sors des lignes rouges !');
   }
 }
