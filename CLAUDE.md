@@ -12,8 +12,10 @@ Jeu de pêche mobile hors-ligne (Android), Flutter + Flame. Conception : `docs/D
 - On pousse sur `main` ; la GitHub Action `android-apk.yml` analyse, teste, construit et publie
   une Release `build-N`. Le message du commit devient les notes de version : l'écrire en français,
   lisible par Romain (ce qui change dans le jeu, pas dans le code).
-- Si l'Action échoue : `gh run list -R Snibaw/FishingGame -L 3`, puis
-  `gh run view <id> -R Snibaw/FishingGame --log-failed`, corriger et repousser sans attendre Romain.
+- **Ne jamais vérifier ni surveiller la CI** : pousser sur `main` pour lancer le build, puis s'arrêter là
+  (ne lancer `gh run list` / `gh run view` que si Romain le demande explicitement).
+- **Répondre toujours aux questions avant de travailler** : si Romain pose une question, y répondre d'abord
+  avant de modifier du code ou d'exécuter une tâche.
 - Être force de proposition : proposer des idées de gameplay, signaler les écarts avec le document.
 
 ## Code
