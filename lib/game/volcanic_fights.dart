@@ -1,10 +1,98 @@
 part of 'dive_game.dart';
 
-/// Mécanique de capture du Monde 3 (poissons de base + boss 50/100/150 m) :
-/// Forge Thermique — maintiens pour chauffer la jauge circulaire et relâche dans la zone dorée (« Clac ! »).
+bool _inArc(double pos, double start, double width) {
+  final p = ((pos % 1.0) + 1.0) % 1.0;
+  final s = ((start % 1.0) + 1.0) % 1.0;
+  final d = ((p - s) % 1.0 + 1.0) % 1.0;
+  return d <= width;
+}
+
+/// Chronomètre bien visible au milieu du cercle + jauge de temps + compteur de coups.
+void _drawRingTimer(
+  Canvas canvas,
+  DiveGame g,
+  Offset c,
+  double r, {
+  required double timer,
+  required double maxTimer,
+  required int hits,
+  required int goalHits,
+  required int phase,
+  required bool flash,
+}) {
+  final ratio = (timer / maxTimer).clamp(0.0, 1.0);
+  final innerR = r * 0.54;
+  // Médaillon sombre semi-transparent pour garder le chrono lisible par-dessus le poisson.
+  canvas.drawCircle(
+    c,
+    innerR,
+    Paint()..color = flash ? const Color(0xBB3E2723) : const Color(0xB8140C10),
+  );
+  // Anneau de chronomètre coloré (vert -> orange -> rouge pulsant).
+  final timerCol = ratio > 0.55
+      ? const Color(0xFF4ADE80)
+      : (ratio > 0.25 ? const Color(0xFFFFB74D) : const Color(0xFFFF5252));
+  canvas.drawCircle(
+    c,
+    innerR,
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 7
+      ..color = const Color(0x44FFFFFF),
+  );
+  canvas.drawArc(
+    Rect.fromCircle(center: c, radius: innerR),
+    -pi / 2,
+    ratio * 2 * pi,
+    false,
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 7
+      ..strokeCap = StrokeCap.round
+      ..color = timerCol,
+  );
+  // Temps restant en gros chiffre au centre.
+  final secText = '${timer.clamp(0.0, 99.9).toStringAsFixed(1).replaceAll('.', ',')}\u00A0s';
+  g._text(
+    canvas,
+    secText,
+    c + const Offset(0, -18),
+    size: 24,
+    outline: true,
+    center: true,
+    color: ratio <= 0.25 ? const Color(0xFFFF8A80) : const Color(0xFFFFFFFF),
+  );
+  // Petite barre horizontale de temps sous le chiffre.
+  final bw = innerR * 1.18;
+  final bar = Rect.fromCenter(center: c + const Offset(0, 10), width: bw, height: 7);
+  canvas.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(4)), Paint()..color = const Color(0x66000000));
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.top, bar.width * ratio, bar.height), const Radius.circular(4)),
+    Paint()..color = timerCol,
+  );
+  // Compteur de coups + phase.
+  g._text(
+    canvas,
+    phase > 1 ? '$hits/$goalHits · P$phase' : '$hits/$goalHits',
+    c + const Offset(0, 20),
+    size: 13,
+    outline: true,
+    center: true,
+    color: const Color(0xFFFFE082),
+  );
+}
+
+/// Mécanique de capture du Monde 3 (poissons de base + boss type 1 : 50/100/150 m) :
+/// Forge Thermique — maintiens pour chauffer, relâche dans la zone dorée qui rétrécit à chaque coup,
+/// avec chronomètre au centre (bonus de temps sur réussite, malus sur erreur/surchauffe).
 class _ThermalForgeFight extends _HuntFight {
   _ThermalForgeFight(super.g, super.fish) {
-    capture = fish.s.boss ? 0.25 : 0.35;
+    capture = fish.s.boss ? 0.12 : 0.20;
+    _maxTimer = fish.s.boss ? 14.0 : 12.0;
+    _timer = _maxTimer;
+    _goalHits = fish.s.boss
+        ? (fish.s.minDepth >= 140 ? 8 : (fish.s.minDepth >= 90 ? 7 : 6))
+        : (fish.s.rarity.index >= Rarity.rare.index ? 4 : 3);
     _pickZone();
   }
 
@@ -12,39 +100,67 @@ class _ThermalForgeFight extends _HuntFight {
   bool _holding = false;
   double _zoneStart = 0.55;
   double _flash = 0;
+  double _pause = 0;
   int _hits = 0;
+  late final int _goalHits;
+  late final double _maxTimer;
+  late double _timer;
 
-  double get _zoneWidth =>
-      (g.stats.thermalZone * (fish.s.boss ? 0.78 : 1.0)).clamp(0.14, 0.42);
+  int get _phase => _hits >= (_goalHits * 0.6).ceil() ? 2 : 1;
+
+  double get _baseZone => (g.stats.thermalZone * (fish.s.boss ? 0.72 : 0.90)).clamp(0.18, 0.34);
+  double get _zoneWidth {
+    final shrink = fish.s.boss ? 0.025 : 0.032;
+    final minW = fish.s.boss ? 0.068 : 0.105;
+    return (_baseZone - _hits * shrink).clamp(minW, 0.34);
+  }
+
   double get _heatSpeed =>
-      (fish.s.boss ? 0.78 : (0.52 + 0.08 * fish.s.rarity.index)) + 0.03 * _hits;
+      (fish.s.boss ? 0.72 : (0.52 + 0.06 * fish.s.rarity.index)) + (fish.s.boss ? 0.055 : 0.04) * _hits;
 
   void _pickZone() {
-    _zoneStart = 0.28 + g.rng.nextDouble() * (0.94 - 0.28 - _zoneWidth);
+    _zoneStart = 0.24 + g.rng.nextDouble() * (0.94 - 0.24 - _zoneWidth);
+  }
+
+  void _miss(String msg) {
+    _heat = 0;
+    _timer = max(0, _timer - (fish.s.boss ? 3.2 : 2.6));
+    capture = max(0.02, capture - (fish.s.boss ? 0.08 : 0.06));
+    _bitten(msg);
+    _pickZone();
   }
 
   @override
   void update(double dt) {
     _common(dt);
     if (_flash > 0) _flash = max(0, _flash - dt * 3);
-    capture -= (fish.s.boss ? 0.022 : 0.015) * dt;
+    if (_pause > 0) {
+      _pause -= dt;
+      _checkEnd();
+      return;
+    }
+    _timer -= dt;
+    if (_timer <= 0) {
+      _timer = 0;
+      capture = 0;
+      _checkEnd();
+      return;
+    }
     if (_holding) {
       _heat += _heatSpeed * dt;
       if (_heat >= 1.0) {
         _holding = false;
-        _heat = 0;
-        capture -= fish.s.boss ? 0.20 : 0.16;
-        _bitten('Surchauffe !');
-        _pickZone();
+        _miss('Surchauffe ! -3s');
       }
     } else if (_heat > 0) {
-      _heat = max(0, _heat - 0.85 * dt);
+      _heat = max(0, _heat - 0.90 * dt);
     }
     _checkEnd();
   }
 
   @override
   void down(Offset p) {
+    if (_pause > 0) return;
     _holding = true;
     Feel.light();
   }
@@ -56,39 +172,40 @@ class _ThermalForgeFight extends _HuntFight {
   void up() {
     if (!_holding) return;
     _holding = false;
-    final inZone = _heat >= _zoneStart && _heat <= _zoneStart + _zoneWidth;
+    final inZone = _inArc(_heat, _zoneStart, _zoneWidth);
     if (inZone) {
       _hits++;
       _flash = 1.0;
+      _pause = 0.26;
       _heat = 0;
+      _timer = min(_maxTimer, _timer + (fish.s.boss ? 1.8 : 1.6));
+      capture = min(1.0, _hits / _goalHits);
       Feel.play(Sfx.pieces);
-      _gain(fish.s.boss ? 0.18 : 0.34, 'Trempe parfaite !', Offset(g.size.x / 2, g.size.y * 0.42));
-      _pickZone();
-    } else if (_heat > 0.12) {
-      _heat = 0;
-      capture -= fish.s.boss ? 0.16 : 0.12;
-      _bitten('Raté !');
-      _pickZone();
+      final done = _hits >= _goalHits;
+      _gain(0, done ? 'Parfait !' : 'Trempe ! +1,8s', Offset(g.size.x / 2, g.size.y * 0.36));
+      if (!done) _pickZone();
+    } else if (_heat > 0.10) {
+      _miss('Raté !');
     }
   }
 
   @override
   void render(Canvas canvas, double w, double h) {
     final c = Offset(w / 2, h * 0.56);
-    final r = min(w * 0.34, 126.0);
+    final r = min(w * 0.36, 134.0);
     final rect = Rect.fromCircle(center: c, radius: r);
-    // Poisson pris au centre de la forge.
-    drawFish(canvas, fish.s, c, length: min(r * 1.4, 160), dir: sin(t * 2.2) >= 0 ? 1 : -1, wobble: t * 8, showMouth: false);
+    // Poisson pris au centre.
+    drawFish(canvas, fish.s, c, length: min(r * 1.4, 155), dir: sin(t * 2.2) >= 0 ? 1 : -1, wobble: t * 8, showMouth: false);
     // Anneau de fond.
     canvas.drawCircle(
       c,
       r,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 22
-        ..color = const Color(0xAA26120E),
+        ..strokeWidth = 24
+        ..color = const Color(0xCC26120E),
     );
-    // Arc doré (zone idéale de relâchement).
+    // Zone dorée (rétrécit à chaque coup réussi).
     const startBase = -pi / 2;
     canvas.drawArc(
       rect,
@@ -97,7 +214,7 @@ class _ThermalForgeFight extends _HuntFight {
       false,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 22
+        ..strokeWidth = 24
         ..strokeCap = StrokeCap.round
         ..color = _flash > 0 ? const Color(0xFFFFFFFF) : const Color(0xFFFFD54F),
     );
@@ -118,8 +235,9 @@ class _ThermalForgeFight extends _HuntFight {
     // Aiguille.
     final ang = startBase + _heat * 2 * pi;
     final tip = c + Offset(cos(ang) * r, sin(ang) * r);
-    canvas.drawCircle(tip, 13, Paint()..color = const Color(0xFFFFFFFF));
-    canvas.drawCircle(tip, 8, Paint()..color = _holding ? const Color(0xFFFF5722) : const Color(0xFFFFC107));
+    canvas.drawCircle(tip, 14, Paint()..color = const Color(0xFFFFFFFF));
+    canvas.drawCircle(tip, 8.5, Paint()..color = _holding ? const Color(0xFFFF5722) : const Color(0xFFFFC107));
+    _drawRingTimer(canvas, g, c, r, timer: _timer, maxTimer: _maxTimer, hits: _hits, goalHits: _goalHits, phase: _phase, flash: _flash > 0.3);
     g._text(
       canvas,
       _holding ? 'RELÂCHE DANS L\'OR !' : 'MAINTIENS POUR CHAUFFER',
@@ -129,11 +247,317 @@ class _ThermalForgeFight extends _HuntFight {
       center: true,
       color: const Color(0xFFFFE082),
     );
-    _drawBar(canvas, w, 'Forge thermique : maintiens et relâche dans la zone dorée !');
+    _drawBar(canvas, w, 'Maintiens et relâche dans l\'or · zone rétrécit');
   }
 }
 
-/// Boss moyens des mers volcaniques (200–350 m) : colonnes de magma/vapeur + orbes de refroidissement bleus.
+/// Boss moyens du Monde 3 (200–350 m) :
+/// L'aiguille tourne en continu. Tape quand elle passe dans la zone dorée.
+/// À chaque appui, la rotation accélère ; à chaque réussite, la zone rétrécit et se déplace.
+class _VolcanicPulseRingFight extends _HuntFight {
+  _VolcanicPulseRingFight(super.g, super.fish) {
+    capture = 0.0;
+    _goalHits = fish.s.minDepth >= 340
+        ? 11
+        : (fish.s.minDepth >= 290 ? 10 : (fish.s.minDepth >= 240 ? 9 : 8));
+    _maxTimer = 15.0;
+    _timer = 12.5;
+    _baseSpeed = 0.48 + ((fish.s.minDepth - 200) / 150).clamp(0.0, 1.0) * 0.14;
+    _speed = _baseSpeed;
+    _pickZone();
+  }
+
+  late final int _goalHits;
+  late final double _maxTimer;
+  late double _timer;
+  late final double _baseSpeed;
+  double _speed = 0.50;
+  double _pos = 0;
+  double _zoneStart = 0.45;
+  double _flash = 0;
+  double _pause = 0;
+  int _hits = 0;
+  int _taps = 0;
+  int _lastPhase = 1;
+
+  int get _phase => _hits >= (_goalHits * 0.6).ceil() ? 2 : 1;
+
+  double get _zoneWidth {
+    final startW = (g.stats.thermalZone * 0.72).clamp(0.19, 0.24);
+    return (startW - _hits * 0.016).clamp(0.064, 0.24);
+  }
+
+  void _pickZone() {
+    for (var i = 0; i < 20; i++) {
+      final candidate = g.rng.nextDouble();
+      final dist = (((candidate + _zoneWidth / 2 - _pos) % 1.0) + 1.0) % 1.0;
+      if (dist >= 0.26 && dist <= 0.85) {
+        _zoneStart = candidate;
+        return;
+      }
+    }
+    _zoneStart = (_pos + 0.45) % 1.0;
+  }
+
+  @override
+  void update(double dt) {
+    _common(dt);
+    if (_flash > 0) _flash = max(0, _flash - dt * 3);
+    if (_pause > 0) {
+      _pause -= dt;
+      _checkEnd();
+      return;
+    }
+    _timer -= dt;
+    if (_timer <= 0) {
+      _timer = 0;
+      capture = 0;
+      _checkEnd();
+      return;
+    }
+    _pos = (_pos + _speed * dt) % 1.0;
+    _checkEnd();
+  }
+
+  @override
+  void down(Offset p) {
+    if (_pause > 0) return;
+    _taps++;
+    // Accélération à chaque appui !
+    _speed = min(1.28, _baseSpeed + _taps * 0.042);
+    if (_inArc(_pos, _zoneStart, _zoneWidth)) {
+      _hits++;
+      _flash = 1.0;
+      _pause = 0.24;
+      _timer = min(_maxTimer, _timer + 1.5);
+      capture = min(1.0, _hits / _goalHits);
+      Feel.play(Sfx.pieces);
+      if (_phase > _lastPhase) {
+        _lastPhase = _phase;
+        g._showBanner('Phase 2 ! Plus vite !', 1.4, const Color(0xFFFF8A65));
+      }
+      final done = _hits >= _goalHits;
+      _gain(0, done ? 'Brisé !' : 'Touché ! +1,5s', Offset(g.size.x / 2, g.size.y * 0.36));
+      if (!done) _pickZone();
+    } else {
+      _timer = max(0, _timer - 2.8);
+      _bitten('Raté ! -2,8s');
+    }
+  }
+
+  @override
+  void move(Offset p) {}
+
+  @override
+  void render(Canvas canvas, double w, double h) {
+    final c = Offset(w / 2, h * 0.56);
+    final r = min(w * 0.36, 134.0);
+    final rect = Rect.fromCircle(center: c, radius: r);
+    drawFish(canvas, fish.s, c, length: min(r * 1.4, 155), dir: sin(t * 2.6) >= 0 ? 1 : -1, wobble: t * 9, showMouth: false);
+    // Anneau principal.
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 24
+        ..color = _phase > 1 ? const Color(0xCC3B130B) : const Color(0xCC26120E),
+    );
+    const startBase = -pi / 2;
+    // Zone cible dorée (se déplace et rétrécit).
+    canvas.drawArc(
+      rect,
+      startBase + _zoneStart * 2 * pi,
+      _zoneWidth * 2 * pi,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 24
+        ..strokeCap = StrokeCap.round
+        ..color = _flash > 0 ? const Color(0xFFFFFFFF) : (_phase > 1 ? const Color(0xFFFF9800) : const Color(0xFFFFD54F)),
+    );
+    // Traînée derrière l'aiguille pour la lisibilité du sens horaire.
+    canvas.drawArc(
+      rect,
+      startBase + (_pos - 0.12) * 2 * pi,
+      0.12 * 2 * pi,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 10
+        ..strokeCap = StrokeCap.round
+        ..color = const Color(0x99FF5722),
+    );
+    final ang = startBase + _pos * 2 * pi;
+    final tip = c + Offset(cos(ang) * r, sin(ang) * r);
+    canvas.drawCircle(tip, 14, Paint()..color = const Color(0xFFFFFFFF));
+    canvas.drawCircle(tip, 8.5, Paint()..color = const Color(0xFFFF3D00));
+    _drawRingTimer(canvas, g, c, r, timer: _timer, maxTimer: _maxTimer, hits: _hits, goalHits: _goalHits, phase: _phase, flash: _flash > 0.3);
+    g._text(
+      canvas,
+      'TAPE DANS LA ZONE DORÉE !',
+      Offset(w / 2, c.dy + r + 32),
+      size: 14,
+      outline: true,
+      center: true,
+      color: const Color(0xFFFFE082),
+    );
+    _drawBar(canvas, w, 'Rotation continue · accélère à chaque appui');
+  }
+}
+
+/// Boss profonds du Monde 3 (400 m+) :
+/// L'aiguille tourne en continu et INVERSE SON SENS à chaque clic !
+/// La zone dorée se déplace en permanence et rétrécit à chaque réussite.
+class _VolcanicReverseRingFight extends _HuntFight {
+  _VolcanicReverseRingFight(super.g, super.fish) {
+    capture = 0.0;
+    _goalHits = fish.s.minDepth >= 450 ? 12 : 10;
+    _maxTimer = 16.5;
+    _timer = 13.5;
+    _baseSpeed = 0.44 + ((fish.s.minDepth - 400) / 100).clamp(0.0, 1.0) * 0.10;
+    _speed = _baseSpeed;
+    _zoneStart = 0.48;
+  }
+
+  late final int _goalHits;
+  late final double _maxTimer;
+  late double _timer;
+  late final double _baseSpeed;
+  double _speed = 0.45;
+  double _pos = 0;
+  double _dir = 1; // +1 horaire, -1 antihoraire (s'inverse à chaque clic).
+  double _zoneStart = 0.48;
+  double _zoneVel = 0.09;
+  double _flash = 0;
+  double _pause = 0;
+  int _hits = 0;
+  int _taps = 0;
+  int _lastPhase = 1;
+
+  int get _phase => _hits >= (_goalHits * 0.7).ceil() ? 3 : (_hits >= (_goalHits * 0.35).ceil() ? 2 : 1);
+
+  double get _zoneWidth {
+    final startW = (g.stats.thermalZone * 0.70).clamp(0.18, 0.23);
+    return (startW - _hits * 0.012).clamp(0.062, 0.23);
+  }
+
+  @override
+  void update(double dt) {
+    _common(dt);
+    if (_flash > 0) _flash = max(0, _flash - dt * 3);
+    if (_pause > 0) {
+      _pause -= dt;
+      _checkEnd();
+      return;
+    }
+    _timer -= dt;
+    if (_timer <= 0) {
+      _timer = 0;
+      capture = 0;
+      _checkEnd();
+      return;
+    }
+    _pos = ((_pos + _dir * _speed * dt) % 1.0 + 1.0) % 1.0;
+    final zoneSpeedMult = _phase == 3 ? 1.55 : (_phase == 2 ? 1.25 : 0.9);
+    _zoneStart = ((_zoneStart + _zoneVel * zoneSpeedMult * dt) % 1.0 + 1.0) % 1.0;
+    _checkEnd();
+  }
+
+  @override
+  void down(Offset p) {
+    if (_pause > 0) return;
+    _taps++;
+    // Inversion du sens + accélération à chaque appui !
+    _dir = -_dir;
+    _speed = min(1.22, _baseSpeed + _taps * 0.038);
+    if (_inArc(_pos, _zoneStart, _zoneWidth)) {
+      _hits++;
+      _flash = 1.0;
+      _pause = 0.24;
+      _timer = min(_maxTimer, _timer + 1.6);
+      capture = min(1.0, _hits / _goalHits);
+      // Change parfois le sens de dérive de la cible dorée pour corser le rythme.
+      if (_hits % 2 == 0) _zoneVel = -_zoneVel;
+      Feel.play(Sfx.pieces);
+      if (_phase > _lastPhase) {
+        _lastPhase = _phase;
+        g._showBanner('Phase $_phase ! La forge s\'emballe !', 1.4, const Color(0xFFFF5252));
+      }
+      final done = _hits >= _goalHits;
+      _gain(0, done ? 'Vaincu !' : 'Revers ! +1,6s', Offset(g.size.x / 2, g.size.y * 0.36));
+    } else {
+      _timer = max(0, _timer - 3.0);
+      _bitten('Raté ! -3,0s');
+    }
+  }
+
+  @override
+  void move(Offset p) {}
+
+  @override
+  void render(Canvas canvas, double w, double h) {
+    final c = Offset(w / 2, h * 0.56);
+    final r = min(w * 0.36, 134.0);
+    final rect = Rect.fromCircle(center: c, radius: r);
+    drawFish(canvas, fish.s, c, length: min(r * 1.4, 155), dir: _dir >= 0 ? 1 : -1, wobble: t * 10, showMouth: false);
+    // Anneau principal.
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 24
+        ..color = _phase >= 3 ? const Color(0xCC4A0E0E) : const Color(0xCC26120E),
+    );
+    const startBase = -pi / 2;
+    // Zone mobile dorée.
+    canvas.drawArc(
+      rect,
+      startBase + _zoneStart * 2 * pi,
+      _zoneWidth * 2 * pi,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 24
+        ..strokeCap = StrokeCap.round
+        ..color = _flash > 0
+            ? const Color(0xFFFFFFFF)
+            : (_phase >= 3 ? const Color(0xFFFF6D00) : const Color(0xFFFFD54F)),
+    );
+    // Traînée indiquant le sens actuel.
+    final tailLen = 0.13 * _dir;
+    canvas.drawArc(
+      rect,
+      startBase + (_pos - tailLen) * 2 * pi,
+      tailLen * 2 * pi,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 10
+        ..strokeCap = StrokeCap.round
+        ..color = _dir > 0 ? const Color(0xAA4FC3F7) : const Color(0xAAFF4081),
+    );
+    final ang = startBase + _pos * 2 * pi;
+    final tip = c + Offset(cos(ang) * r, sin(ang) * r);
+    canvas.drawCircle(tip, 14, Paint()..color = const Color(0xFFFFFFFF));
+    canvas.drawCircle(tip, 8.5, Paint()..color = _dir > 0 ? const Color(0xFF00B0FF) : const Color(0xFFFF1744));
+    _drawRingTimer(canvas, g, c, r, timer: _timer, maxTimer: _maxTimer, hits: _hits, goalHits: _goalHits, phase: _phase, flash: _flash > 0.3);
+    g._text(
+      canvas,
+      _dir > 0 ? 'SENS HORAIRE ↻ · INVERSE AU CLIC' : 'SENS INVERSE ↺ · INVERSE AU CLIC',
+      Offset(w / 2, c.dy + r + 32),
+      size: 13,
+      outline: true,
+      center: true,
+      color: _dir > 0 ? const Color(0xFF81D4FA) : const Color(0xFFFF80AB),
+    );
+    _drawBar(canvas, w, 'Cible mobile · chaque clic inverse le sens');
+  }
+}
+
+/// Conservé pour un futur monde : colonnes de magma/vapeur + orbes de refroidissement bleus.
+// ignore: unused_element
 class _VolcanicGeyserFight extends _HuntFight {
   _VolcanicGeyserFight(super.g, super.fish) {
     capture = 0.20;
@@ -256,6 +680,8 @@ class _VolcanicGeyserFight extends _HuntFight {
 }
 
 /// Boss profonds des mers volcaniques (450–950 m) : ondes circulaires à brèche + rayons de lave rotatifs.
+/// Conservé pour un futur monde : ondes de cratère avec brèche à traverser.
+// ignore: unused_element
 class _VolcanicCraterFight extends _HuntFight {
   _VolcanicCraterFight(super.g, super.fish) {
     capture = 0.14;

@@ -2466,8 +2466,12 @@ class DiveGame extends FlameGame {
       return;
     }
     if (f.s.boss && realm == 2 && (volcanicFight(f.s) ?? 0) >= 1) {
-      _boss = volcanicFight(f.s) == 1 ? _VolcanicGeyserFight(this, f) : _VolcanicCraterFight(this, f);
-      _showBanner(volcanicFight(f.s) == 1 ? 'Évite les geysers de magma !' : 'Passe dans la brèche des ondes !', 2.2,
+      _boss = volcanicFight(f.s) == 1 ? _VolcanicPulseRingFight(this, f) : _VolcanicReverseRingFight(this, f);
+      _showBanner(
+          volcanicFight(f.s) == 1
+              ? 'Tape quand l\'aiguille passe dans l\'or !'
+              : 'Cible mobile : chaque clic inverse le sens !',
+          2.2,
           const Color(0xFFFFAB40));
       return;
     }
