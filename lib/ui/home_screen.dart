@@ -650,26 +650,23 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           ],
                         ),
                       ],
-                      if (player.world == 1) ...[
-                        const SizedBox(height: 8),
-                        GestureDetector(
-                          onTap: () => showWorldsSheet(context, player),
-                          child: const _Glass(
-                            child: Text('La mer préhistorique',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(color: Color(0xFF1C6E62), fontWeight: FontWeight.w900)),
-                          ),
-                        ),
-                      ],
                       if (player.bait != null || player.bait2 != null) ...[
-                        const SizedBox(height: 8),
-                        _Glass(
-                          child: Text(
-                            player.bait != null && player.bait2 != null
-                                ? 'Appâts prêts : ${player.bait!.label} · ${player.bait2!.label}'
-                                : 'Appât prêt : ${(player.bait ?? player.bait2)!.label}',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w700),
+                        const SizedBox(height: 6),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: Sea.cream.withValues(alpha: 0.90),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: Sea.border, width: 1.5),
+                            ),
+                            child: Text(
+                              player.bait != null && player.bait2 != null
+                                  ? '${player.bait!.label} · ${player.bait2!.label}'
+                                  : (player.bait ?? player.bait2)!.label,
+                              style: const TextStyle(color: Sea.inkSoft, fontSize: 10.5, fontWeight: FontWeight.w800),
+                            ),
                           ),
                         ),
                       ],
@@ -1044,16 +1041,6 @@ class _Medallion extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Message sur parchemin.
-class _Glass extends StatelessWidget {
-  const _Glass({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(width: double.infinity, child: Parchment(child: child));
 }
 
 /// Pastille « Objectif » : ce qu'il y a à faire ensuite.
