@@ -2353,6 +2353,7 @@ class Player extends ChangeNotifier {
         'packMins': packMins,
         'pity': packPity,
         'ascBoss': ascensionBossBonus,
+        'econV2': true,
         'bonusPicks': bonusCardPicks,
         'bosses': bossesBeaten.toList(),
         'cardLv': cardLevels,
@@ -2703,6 +2704,19 @@ class Player extends ChangeNotifier {
           biggestFishId = e.key;
         }
       }
+    }
+    // Trophées permanents : remplit avec les boss du bestiaire et du cycle en cours.
+    for (final id in bestiary.keys) {
+      if (speciesById(id).boss) trophyBosses.add(id);
+    }
+    trophyBosses.addAll(bossesBeaten);
+    trophyApexBosses.addAll(apexBossesBeaten);
+    // Migration économie v2 : recalcule le bonus de boss d'ascension des anciennes sauvegardes
+    // avec la nouvelle formule douce (+5 % par boss unique, +0,5 % estimé par cycle répété).
+    if (j['econV2'] != true) {
+      final uniqueBosses = trophyBosses.length;
+      final repeatBonus = 0.005 * max(0, ascensions - 1) * min(uniqueBosses, 20);
+      ascensionBossBonus = 0.05 * uniqueBosses + repeatBonus;
     }
   }
 }
