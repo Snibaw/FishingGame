@@ -92,6 +92,8 @@ enum Monument {
 
 /// Étapes du Bathyscaphe (0 → 4), payées respectivement avec l'or des mondes 1, 2, 3 et 4.
 const List<int> bathyscapheGoldCosts = [5000000000, 500000000000, 20000000000000, 500000000000000];
+const List<int> bathyscapheScaleCosts = [25000, 150000, 600000, 2000000];
+const List<int> bathyscaphePearlCosts = [250, 1000, 3000, 7500];
 const List<int> bathyscapheNacreCosts = [0, 40, 120, 280];
 const List<int> bathyscapheMinAsc = [15, 20, 25, 30];
 

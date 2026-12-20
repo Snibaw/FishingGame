@@ -1995,27 +1995,31 @@ Future<void> showShopSheet(BuildContext context, Player player) {
                   border: Border.all(color: Sea.gold, width: 2),
                 ),
                 child: Row(children: [
-                  const GameIcon('pearl', size: 28),
+                  const GameIcon('coin', size: 28),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Changeur du port (+${player.exchangerPearls} perles)',
+                      Text('Changeur du port (+${shortNumber(player.exchangerGoldReward)} or)',
                           style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 14)),
-                      Text('Échange quotidien (${player.exchangerBuys} fait${player.exchangerBuys > 1 ? 's' : ''}, taux ×1,5)',
+                      Text('Échange d\'écailles quotidien (${player.exchangerBuys} fait${player.exchangerBuys > 1 ? 's' : ''}, coût ×1,5)',
                           style: const TextStyle(color: Sea.inkSoft, fontSize: 11.5, fontWeight: FontWeight.w700)),
                     ]),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
                     style: FilledButton.styleFrom(backgroundColor: Sea.coral, padding: const EdgeInsets.symmetric(horizontal: 10)),
-                    onPressed: player.gold >= player.exchangerCost()
+                    onPressed: player.scales >= player.exchangerCost()
                         ? () {
                             Feel.play(Sfx.pieces);
-                            player.buyExchangerPearls();
+                            player.buyExchangerGold();
                           }
                         : null,
-                    child: Text(shortNumber(player.exchangerCost()),
-                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const GameIcon('scale', size: 14),
+                      const SizedBox(width: 3),
+                      Text(shortNumber(player.exchangerCost()),
+                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                    ]),
                   ),
                 ]),
               ),
@@ -2039,13 +2043,21 @@ Future<void> showShopSheet(BuildContext context, Player player) {
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: CardRarity.legendaire.color, width: 2),
                   ),
-                  child: Text(
-                    player.packsBeforePity <= 1
-                        ? 'Légendaire garantie au prochain paquet'
-                        : 'Légendaire garantie dans ${player.packsBeforePity} paquets',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 14),
-                  ),
+                  child: Column(children: [
+                    Text(
+                      player.packsBeforePity <= 1
+                          ? 'Légendaire garantie au prochain paquet'
+                          : 'Légendaire garantie dans ${player.packsBeforePity} paquets',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 14),
+                    ),
+                    if (player.scales > Player.packScaleThreshold)
+                      const Text(
+                        'Prix indexé sur tes écailles (> 10 000)',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 11),
+                      ),
+                  ]),
                 ),
               ),
             if (player.unlocked(Feature.cartes) && player.canDrawMoreCards)
@@ -3239,14 +3251,40 @@ Future<void> showWorldsSheet(BuildContext context, Player player) {
                                     ? blurbs[w]
                                     : 'Ascension ${Player.worldAscensions[w]} requise${soon ? '' : ' (tu en as ${player.ascensions})'}',
                                 style: const TextStyle(color: Color(0xDDFFFFFF), fontWeight: FontWeight.w600)),
-                            if (open) ...[
+                            if (open && player.ascensions >= 10 && w <= player.bathyscapheStage) ...[
                               const SizedBox(height: 6),
                               Builder(builder: (_) {
+                                if (w == player.bathyscapheStage) {
+                                  return Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0x66000000),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: Colors.white30, width: 1),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.lock_rounded, color: Color(0xFFFFD54F), size: 13),
+                                        const SizedBox(width: 5),
+                                        Flexible(
+                                          child: Text(
+                                            'Abysses · Nécessite Bathyscaphe niv. ${w + 1}',
+                                            style: const TextStyle(
+                                              color: Color(0xFFFFECB3),
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }
                                 final abOpen = player.abyssUnlockedOf(w);
                                 final (bDone, bNeed, needApex) = player.abyssBossProgress(w);
                                 final oc = player.rodOverchargeOf(w);
                                 final reqAsc = bathyscapheMinAsc[w];
-                                final bathyOk = player.bathyscapheStage > w;
                                 return Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                   decoration: BoxDecoration(
@@ -3257,7 +3295,7 @@ Future<void> showWorldsSheet(BuildContext context, Player player) {
                                   child: Text(
                                     abOpen
                                         ? 'Abysses 1000–2000 m : OUVERTS ✓'
-                                        : 'Abysses (1000–2000 m) : P$reqAsc · ${needApex ? 'Apex' : 'Boss'} $bDone/$bNeed (1 asc.) · Bathy. ${bathyOk ? '✓' : 'ét.${w + 1}'} · Surch. $oc/10',
+                                        : 'Abysses (1000–2000 m) : P$reqAsc · ${needApex ? 'Apex' : 'Boss'} $bDone/$bNeed (1 asc.) · Surch. $oc/10',
                                     style: TextStyle(
                                       color: abOpen ? const Color(0xFFA7F3D0) : const Color(0xFFE2E8F0),
                                       fontSize: 11,

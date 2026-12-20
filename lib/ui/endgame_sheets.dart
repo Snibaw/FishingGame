@@ -1423,8 +1423,6 @@ class _MerchantScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 16),
               children: [
-                _bathyscapheCard(p),
-                const SizedBox(height: 12),
                 for (final m in Monument.values) ...[
                   _MonumentCard(player: p, monument: m),
                   const SizedBox(height: 12),
@@ -1436,84 +1434,425 @@ class _MerchantScreen extends StatelessWidget {
       },
     );
   }
-  Widget _bathyscapheCard(Player p) {
-    final stage = p.bathyscapheStage;
-    final maxed = stage >= 4;
-    final nextAsc = maxed ? 0 : bathyscapheMinAsc[stage];
-    final nextGold = maxed ? 0 : bathyscapheGoldCosts[stage];
-    final nextNacre = maxed ? 0 : bathyscapheNacreCosts[stage];
-    final canBuy = p.canBuyBathyscaphe();
-    final worldLabel = maxed ? '' : Player.worldNames[stage];
+}
+
+/// Ouvre le menu dédié du Bathyscaphe des Abysses (disponible à partir de P10).
+Future<void> showBathyscapheSheet(BuildContext context, Player player) {
+  Feel.play(Sfx.clic);
+  player.markBathyscapheSeen();
+  return showWoodSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => SizedBox(
+      height: MediaQuery.sizeOf(ctx).height * 0.84,
+      child: _BathyscapheScreen(player: player),
+    ),
+  );
+}
+
+class _BathyscapheScreen extends StatefulWidget {
+  const _BathyscapheScreen({required this.player});
+  final Player player;
+
+  @override
+  State<_BathyscapheScreen> createState() => _BathyscapheScreenState();
+}
+
+class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTickerProviderStateMixin {
+  late final AnimationController _anim;
+
+  @override
+  void initState() {
+    super.initState();
+    _anim = AnimationController(vsync: this, duration: const Duration(seconds: 4))..repeat();
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  Widget _reqRow({
+    required bool ok,
+    required String label,
+    required String value,
+    String? icon,
+  }) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: maxed
-              ? const [Color(0xFFE8EAF6), Color(0xFFC5CAE9)]
-              : const [Color(0xFFF3E5F5), Color(0xFFE1F5FE)],
+        color: ok ? const Color(0xFFE8F5E9) : const Color(0xFFFFF3E0),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: ok ? const Color(0xFF66BB6A) : const Color(0xFFFFB74D),
+          width: 1.5,
         ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFF4527A0), width: 2.2),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            const GameIcon('bathyscaphe', size: 28),
-            const SizedBox(width: 8),
-            const Expanded(
-              child: Text('Bathyscaphe des Abysses',
-                  style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16)),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(color: const Color(0xFF4527A0), borderRadius: BorderRadius.circular(10)),
-              child: Text('Étape $stage/4', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11)),
-            ),
-          ]),
-          const SizedBox(height: 6),
-          Text(
-            maxed
-                ? 'Toutes les étapes sont bâties : 1000–2000 m ouverts dans les 4 mondes (avec Surcharge de canne 10).'
-                : 'Ouvre les Abysses (1000–2000 m) pour $worldLabel · requis : P$nextAsc.',
-            style: const TextStyle(color: Sea.inkSoft, fontSize: 12.5, fontWeight: FontWeight.w700),
+      child: Row(children: [
+        Icon(
+          ok ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+          color: ok ? const Color(0xFF2E7D32) : const Color(0xFFE65100),
+          size: 18,
+        ),
+        const SizedBox(width: 8),
+        if (icon != null) ...[
+          GameIcon(icon, size: 16),
+          const SizedBox(width: 5),
+        ],
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 12.5),
           ),
-          if (!maxed) ...[
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              height: 38,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: canBuy ? const Color(0xFF4527A0) : const Color(0x5578909C),
-                  foregroundColor: Colors.white,
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            color: ok ? const Color(0xFF2E7D32) : const Color(0xFFBF360C),
+            fontWeight: FontWeight.w900,
+            fontSize: 12.5,
+          ),
+        ),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: widget.player,
+      builder: (context, _) {
+        final p = widget.player;
+        final stage = p.bathyscapheStage;
+        final maxed = stage >= 4;
+        final nextAsc = maxed ? 0 : bathyscapheMinAsc[stage];
+        final nextGold = maxed ? 0 : bathyscapheGoldCosts[stage];
+        final nextScales = maxed ? 0 : bathyscapheScaleCosts[stage];
+        final nextPearls = maxed ? 0 : bathyscaphePearlCosts[stage];
+        final nextNacre = maxed ? 0 : bathyscapheNacreCosts[stage];
+        final wallet = maxed
+            ? 0
+            : switch (stage) { 1 => p.gold2, 2 => p.gold3, 3 => p.gold4, _ => p.gold0 };
+        final (bDone, bNeed, needApex) = maxed ? (0, 0, false) : p.abyssBossProgress(stage);
+        final canBuy = p.canBuyBathyscaphe();
+        final worldLabel = maxed ? '' : Player.worldNames[stage];
+        final depthMeters = stage * 500;
+
+        return Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+            child: Row(children: [
+              const GameIcon('bathyscaphe', size: 28),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(
+                    'Bathyscaphe des Abysses',
+                    style: TextStyle(color: Sea.ink, fontSize: 19, fontWeight: FontWeight.w900),
+                  ),
+                  Text(
+                    'Descends dans les profondeurs pour ouvrir les mondes étendus.',
+                    style: TextStyle(color: Sea.inkSoft, fontSize: 11.5, fontWeight: FontWeight.w700),
+                  ),
+                ]),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF4527A0),
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                onPressed: canBuy
-                    ? () {
-                        Feel.play(Sfx.legendaire);
-                        p.buyBathyscaphe();
-                      }
-                    : null,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text('Construire étape ${stage + 1} · ', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
-                    const GameIcon('coin', size: 14),
-                    const SizedBox(width: 3),
-                    Text('${_fmt(nextGold)} (M${stage + 1})', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
-                    if (nextNacre > 0) ...[
-                      const SizedBox(width: 6),
-                      const GameIcon('black_nacre', size: 14),
-                      const SizedBox(width: 2),
-                      Text('$nextNacre', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
-                    ],
-                  ]),
+                child: Text(
+                  'Niv. $stage/4',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12),
                 ),
               ),
+            ]),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(10, 4, 10, 16),
+              children: [
+                // Cuve animée : le bathyscaphe flotte doucement et descend selon son niveau (0 → 2000 m).
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: SizedBox(
+                    height: 190,
+                    child: AnimatedBuilder(
+                      animation: _anim,
+                      builder: (context, _) {
+                        final t = _anim.value;
+                        final bob = sin(t * 2 * pi) * 7.0;
+                        final tilt = cos(t * 2 * pi) * 0.04;
+                        final targetFrac = 0.14 + (stage / 4.0) * 0.56;
+                        return Stack(fit: StackFit.expand, children: [
+                          const DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Color(0xFF4FC3F7),
+                                  Color(0xFF0288D1),
+                                  Color(0xFF01579B),
+                                  Color(0xFF1A237E),
+                                  Color(0xFF0D0B2B),
+                                ],
+                              ),
+                            ),
+                          ),
+                          // Lignes de profondeur.
+                          for (var i = 1; i <= 4; i++)
+                            Positioned(
+                              left: 10,
+                              right: 10,
+                              top: 190.0 * (0.14 + (i / 4.0) * 0.66),
+                              child: Row(children: [
+                                Text(
+                                  '${i * 500} m',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: i <= stage ? 0.85 : 0.35),
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Container(
+                                    height: 1,
+                                    color: Colors.white.withValues(alpha: i <= stage ? 0.35 : 0.12),
+                                  ),
+                                ),
+                              ]),
+                            ),
+                          // Bulles qui montent en continu.
+                          for (var i = 0; i < 9; i++)
+                            Builder(builder: (_) {
+                              final bt = (t + i * 0.113) % 1.0;
+                              final bx = 36.0 + (i * 39) % 260;
+                              final by = 185.0 * (1.0 - bt);
+                              final r = 3.0 + (i % 3) * 2.2;
+                              return Positioned(
+                                left: bx,
+                                top: by,
+                                child: Container(
+                                  width: r * 2,
+                                  height: r * 2,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: Colors.white.withValues(alpha: (1.0 - bt) * 0.35),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(alpha: (1.0 - bt) * 0.55),
+                                      width: 1,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }),
+                          // Bathyscaphe animé qui flotte.
+                          AnimatedAlign(
+                            duration: const Duration(milliseconds: 700),
+                            curve: Curves.easeInOutCubic,
+                            alignment: Alignment(0, -1.0 + targetFrac * 2.0),
+                            child: Transform.translate(
+                              offset: Offset(0, bob),
+                              child: Transform.rotate(
+                                angle: tilt,
+                                child: Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: const Color(0xFF80DEEA).withValues(alpha: 0.45),
+                                        blurRadius: 18,
+                                        spreadRadius: 2,
+                                      ),
+                                    ],
+                                  ),
+                                  child: const GameIcon('bathyscaphe', size: 74),
+                                ),
+                              ),
+                            ),
+                          ),
+                          // Badge profondeur actuelle.
+                          Positioned(
+                            right: 10,
+                            top: 10,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: const Color(0x88000000),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: Colors.white30),
+                              ),
+                              child: Text(
+                                maxed ? 'Profondeur max : 2000 m' : 'Profondeur : $depthMeters m',
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11.5),
+                              ),
+                            ),
+                          ),
+                        ]);
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                // Aperçu des 4 niveaux.
+                Row(
+                  children: [
+                    for (var i = 0; i < 4; i++) ...[
+                      if (i > 0) const SizedBox(width: 6),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                            color: i < stage
+                                ? const Color(0xFFE8F5E9)
+                                : (i == stage ? const Color(0xFFEDE7F6) : const Color(0xFFF1F5F9)),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: i < stage
+                                  ? const Color(0xFF43A047)
+                                  : (i == stage ? const Color(0xFF5E35B1) : const Color(0xFFCBD5E1)),
+                              width: i == stage ? 2 : 1.2,
+                            ),
+                          ),
+                          child: Column(children: [
+                            Icon(
+                              i < stage ? Icons.check_circle_rounded : Icons.lock_rounded,
+                              size: 16,
+                              color: i < stage
+                                  ? const Color(0xFF2E7D32)
+                                  : (i == stage ? const Color(0xFF4527A0) : const Color(0xFF94A3B8)),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Niv. ${i + 1}',
+                              style: TextStyle(
+                                color: i < stage
+                                    ? const Color(0xFF2E7D32)
+                                    : (i == stage ? const Color(0xFF4527A0) : const Color(0xFF64748B)),
+                                fontWeight: FontWeight.w900,
+                                fontSize: 11,
+                              ),
+                            ),
+                            Text(
+                              'M${i + 1}',
+                              style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 10),
+                            ),
+                          ]),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (maxed)
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE8F5E9),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFF43A047), width: 2),
+                    ),
+                    child: const Text(
+                      'Bathyscaphe complet ! Les Abysses (1000–2000 m) sont ouverts pour les 4 mondes (avec Surcharge de canne 10).',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Color(0xFF1B5E20), fontWeight: FontWeight.w900, fontSize: 13),
+                    ),
+                  )
+                else ...[
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: Sea.border, width: 2),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Prochaine amélioration : Niveau ${stage + 1}',
+                          style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Débloque les Abysses (1000–2000 m) pour $worldLabel.',
+                          style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 12),
+                        ),
+                        const SizedBox(height: 10),
+                        _reqRow(
+                          ok: p.ascensions >= nextAsc,
+                          label: 'Ascension minimale',
+                          value: 'P${p.ascensions} / P$nextAsc',
+                        ),
+                        _reqRow(
+                          ok: bDone >= bNeed,
+                          label: needApex ? 'Boss Apex (en 1 ascension)' : 'Boss vaincus (en 1 ascension)',
+                          value: '$bDone / $bNeed',
+                        ),
+                        _reqRow(
+                          ok: wallet >= nextGold,
+                          icon: 'coin',
+                          label: 'Or du monde ${stage + 1}',
+                          value: '${_fmt(wallet)} / ${_fmt(nextGold)}',
+                        ),
+                        _reqRow(
+                          ok: p.scales >= nextScales,
+                          icon: 'scale',
+                          label: 'Écailles',
+                          value: '${_fmt(p.scales)} / ${_fmt(nextScales)}',
+                        ),
+                        _reqRow(
+                          ok: p.pearls >= nextPearls,
+                          icon: 'pearl',
+                          label: 'Perles',
+                          value: '${_fmt(p.pearls)} / ${_fmt(nextPearls)}',
+                        ),
+                        if (nextNacre > 0)
+                          _reqRow(
+                            ok: p.blackNacre >= nextNacre,
+                            icon: 'black_nacre',
+                            label: 'Nacre noire',
+                            value: '${p.blackNacre} / $nextNacre',
+                          ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 44,
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: canBuy ? const Color(0xFF4527A0) : const Color(0x6678909C),
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            ),
+                            onPressed: canBuy
+                                ? () {
+                                    Feel.play(Sfx.legendaire);
+                                    p.buyBathyscaphe();
+                                  }
+                                : null,
+                            child: Text(
+                              canBuy
+                                  ? 'Améliorer au niveau ${stage + 1}'
+                                  : 'Conditions non remplies',
+                              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
             ),
-          ],
-        ],
-      ),
+          ),
+        ]);
+      },
     );
   }
 }

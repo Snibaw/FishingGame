@@ -247,6 +247,14 @@ class Player extends ChangeNotifier {
   /// Étape du Bathyscaphe (0..4) : chaque étape ouvre l'accès abyssal d'un monde.
   int bathyscapheStage = 0;
 
+  /// Vrai dès que le joueur a ouvert le menu Bathyscaphe au moins une fois.
+  bool seenBathyscaphe = false;
+  void markBathyscapheSeen() {
+    if (seenBathyscaphe) return;
+    seenBathyscaphe = true;
+    _changed();
+  }
+
   bool rodAllMaxed([int? w]) {
     final target = w ?? world;
     final map = switch (target) { 1 => upgrades2, 2 => upgrades3, 3 => upgrades4, _ => upgrades };
@@ -331,8 +339,13 @@ class Player extends ChangeNotifier {
     if (bathyscapheStage >= 4) return false;
     final next = bathyscapheStage;
     if (ascensions < bathyscapheMinAsc[next]) return false;
+    final (bDone, bNeed, _) = abyssBossProgress(next);
+    if (bDone < bNeed) return false;
     final wallet = switch (next) { 1 => gold2, 2 => gold3, 3 => gold4, _ => gold0 };
-    return wallet >= bathyscapheGoldCosts[next] && blackNacre >= bathyscapheNacreCosts[next];
+    return wallet >= bathyscapheGoldCosts[next] &&
+        scales >= bathyscapheScaleCosts[next] &&
+        pearls >= bathyscaphePearlCosts[next] &&
+        blackNacre >= bathyscapheNacreCosts[next];
   }
 
   bool buyBathyscaphe() {
@@ -349,6 +362,8 @@ class Player extends ChangeNotifier {
       default:
         gold0 -= cost;
     }
+    scales -= bathyscapheScaleCosts[next];
+    pearls -= bathyscaphePearlCosts[next];
     blackNacre -= bathyscapheNacreCosts[next];
     bathyscapheStage++;
     _changed();
@@ -362,7 +377,7 @@ class Player extends ChangeNotifier {
     gold = sum >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : sum.round();
   }
 
-  /// Changeur du port : échange de l'or contre des perles (taux ×1,5/jour, reset quotidien).
+  /// Changeur du port : échange des écailles contre de l'or (coût ×1,5/jour, reset quotidien).
   String _exchangerDay = '';
   int exchangerBuys = 0;
   void _syncExchangerDay([DateTime? now]) {
@@ -375,20 +390,25 @@ class Player extends ChangeNotifier {
 
   int exchangerCost([DateTime? now]) {
     _syncExchangerDay(now);
-    final base = max(50000, bestDiveGold * 2);
+    final base = 2500 + min(50000, ascensions * 1000);
     final raw = base * pow(1.5, exchangerBuys);
     if (!raw.isFinite || raw >= Upgrade.maxSafeGold) return Upgrade.maxSafeGold;
     return raw.round();
   }
 
-  int get exchangerPearls => 5 + min(25, ascensions);
+  int get exchangerGoldReward {
+    final base = max(50000, bestDiveGold * 3);
+    final scaled = base.toDouble() * (1.0 + world * 0.25);
+    if (!scaled.isFinite || scaled >= Upgrade.maxSafeGold) return Upgrade.maxSafeGold;
+    return scaled.round();
+  }
 
-  bool buyExchangerPearls([DateTime? now]) {
+  bool buyExchangerGold([DateTime? now]) {
     final cost = exchangerCost(now);
-    if (gold < cost) return false;
-    gold -= cost;
+    if (scales < cost) return false;
+    scales -= cost;
     exchangerBuys++;
-    pearls += exchangerPearls;
+    _addGold(exchangerGoldReward);
     _changed();
     return true;
   }
@@ -1746,8 +1766,24 @@ class Player extends ChangeNotifier {
   /// Rareté minimale garantie des prochains tirages achetés (index de CardRarity), dans l'ordre.
   final List<int> packMins = [];
 
-  /// Prix fixe : il ne monte pas après un achat (décision de Romain).
-  int packPrice(CardPack p) => p.basePrice;
+  /// Seuil à partir duquel les paquets de cartes sont majorés d'un % du surplus d'écailles.
+  static const int packScaleThreshold = 10000;
+
+  /// Prix de base jusqu'à 10 000 écailles, puis + un pourcentage du surplus (plus élevé sur les paquets rares/dorés).
+  int packPrice(CardPack p) {
+    final excess = scales > packScaleThreshold ? scales - packScaleThreshold : 0;
+    if (excess <= 0) return p.basePrice;
+    final pct = switch (p) {
+      CardPack.surprise => 0.02,
+      CardPack.marins => 0.03,
+      CardPack.rare => 0.04,
+      CardPack.epique => 0.06,
+      CardPack.legendaire => 0.12,
+    };
+    final raw = p.basePrice + excess * pct;
+    if (!raw.isFinite || raw >= Upgrade.maxSafeGold) return Upgrade.maxSafeGold;
+    return raw.round();
+  }
 
   bool buyCardPack([CardPack p = CardPack.surprise]) {
     final price = packPrice(p);
@@ -2369,6 +2405,7 @@ class Player extends ChangeNotifier {
         'monuments': monuments.map((m) => m.name).toList(),
         'monLv': {for (final e in monumentLevels.entries) e.key.name: e.value},
         'bathy': bathyscapheStage,
+        'seenBathy': seenBathyscaphe,
         'nacre': blackNacre,
         'rodOc': rodOvercharge,
         'trBoss': trophyBosses.toList(),
@@ -2510,6 +2547,7 @@ class Player extends ChangeNotifier {
       }
     }
     bathyscapheStage = (j['bathy'] as int? ?? 0).clamp(0, 4);
+    seenBathyscaphe = j['seenBathy'] as bool? ?? false;
     blackNacre = max(0, j['nacre'] as int? ?? 0);
     final rawOc = j['rodOc'] as List<dynamic>?;
     for (var i = 0; i < 4; i++) {

@@ -472,9 +472,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   Widget _menuDropItem({
-    required IconData icon,
+    IconData? icon,
+    Widget? leading,
     required String label,
     int? badge,
+    bool alertDot = false,
     required VoidCallback onTap,
   }) {
     return GestureDetector(
@@ -496,7 +498,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ),
           ),
           const SizedBox(width: 6),
-          _SmallRound(icon: icon, count: badge ?? 0, tooltip: label, onTap: onTap),
+          _SmallRound(
+            icon: icon ?? Icons.circle,
+            leading: leading,
+            count: badge ?? 0,
+            alertDot: alertDot,
+            tooltip: label,
+            onTap: onTap,
+          ),
         ],
       ),
     );
@@ -629,6 +638,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   _SmallRound(
                                     icon: _atelierOpen ? Icons.close_rounded : Icons.menu_rounded,
                                     count: (!_atelierOpen && player.ascStarsFree > 0) ? player.ascStarsFree : 0,
+                                    alertDot: !_atelierOpen &&
+                                        player.ascStarsFree == 0 &&
+                                        player.ascensions >= 10 &&
+                                        (!player.seenBathyscaphe || player.canBuyBathyscaphe()),
                                     tooltip: 'Menu',
                                     onTap: () => setState(() => _atelierOpen = !_atelierOpen),
                                   ),
@@ -670,6 +683,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                         showCompanionsSheet(context, player);
                                       },
                                     ),
+                                    if (player.ascensions >= 10) ...[
+                                      const SizedBox(height: 6),
+                                      _menuDropItem(
+                                        leading: const GameIcon('bathyscaphe', size: 28),
+                                        label: 'Bathyscaphe',
+                                        alertDot: !player.seenBathyscaphe || player.canBuyBathyscaphe(),
+                                        onTap: () {
+                                          setState(() => _atelierOpen = false);
+                                          showBathyscapheSheet(context, player);
+                                        },
+                                      ),
+                                    ],
                                   ],
                                 ],
                               ),
@@ -1511,12 +1536,22 @@ class _SeaPainter extends CustomPainter {
 
 /// Petit bouton rond de l'accueil (Objectif, Historique), avec une pastille corail quand il y a du nouveau.
 class _SmallRound extends StatelessWidget {
-  const _SmallRound({required this.icon, required this.tooltip, required this.onTap, this.badge = false, this.count = 0});
+  const _SmallRound({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.leading,
+    this.badge = false,
+    this.alertDot = false,
+    this.count = 0,
+  });
 
   final IconData icon;
+  final Widget? leading;
   final String tooltip;
   final VoidCallback onTap;
   final bool badge;
+  final bool alertDot;
 
   /// Nombre affiché dans une pastille (0 : pas de pastille).
   final int count;
@@ -1543,7 +1578,7 @@ class _SmallRound extends StatelessWidget {
                   boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 8, offset: Offset(0, 3))],
                 ),
                 alignment: Alignment.center,
-                child: Icon(icon, color: Sea.title, size: 28),
+                child: leading ?? Icon(icon, color: Sea.title, size: 28),
               ),
               if (badge)
                 Positioned(
@@ -1556,6 +1591,25 @@ class _SmallRound extends StatelessWidget {
                       color: Sea.coral,
                       shape: BoxShape.circle,
                       border: Border.all(color: Colors.white, width: 2.5),
+                    ),
+                  ),
+                ),
+              if (alertDot && count <= 0)
+                Positioned(
+                  right: -5,
+                  top: -5,
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE53935),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 2.5),
+                    ),
+                    child: const Text(
+                      '!',
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13, height: 1),
                     ),
                   ),
                 ),
