@@ -325,7 +325,7 @@ class Player extends ChangeNotifier {
       0 => {...classic},
       1 => {...m1Abyss},
       2 => {...classic, ...m1Abyss},
-      _ => {...classic, ...m1Abyss, ...m3Abyss},
+      _ => {...m3Abyss},
     };
     final needApex = idx >= 2;
     final pool = needApex ? apexBossesBeaten : bossesBeaten;
