@@ -97,9 +97,11 @@ abstract class _HuntFight implements _Fight {
 
 /// Une zone rouge : là où il va mordre. Un cercle blanc se referme dessus ; quand il touche le bord rouge, il mord.
 class _RedZone {
-  _RedZone(this.c, this.r, this.born, this.bite);
-  final Offset c;
+  _RedZone(this.c, this.r, this.born, this.bite, {this.aimPlayer = false});
+  Offset c;
   final double r, born, bite;
+  final bool aimPlayer;
+  bool spawned = false;
   bool done = false;
 }
 
@@ -108,7 +110,7 @@ class _RedZone {
 /// Chaque vague esquivée fait monter la barre de capture (plus besoin de toucher le boss sonné).
 class _RedZoneFight extends _HuntFight {
   _RedZoneFight(super.g, super.fish) {
-    capture = (0.22 - 0.04 * _depthRank).clamp(0.10, 0.22);
+    capture = (0.26 - 0.03 * _depthRank).clamp(0.17, 0.26);
     hook = Offset(g.size.x / 2, g.size.y * 0.55);
     target = hook;
     camY0 = g.hookY - g.size.y * 0.55;
@@ -130,8 +132,8 @@ class _RedZoneFight extends _HuntFight {
 
   Rect get _area => Rect.fromLTRB(20, 170, g.size.x - 20, g.size.y - 40);
 
-  /// Temps entre l'apparition d'une zone et sa morsure (plus dynamique en profondeur et au fil des vagues).
-  double get _fuse => max(0.48, 1.05 - 0.09 * _depthRank - 0.055 * waves);
+  /// Temps entre l'apparition d'une zone et sa morsure (dynamique mais jouable).
+  double get _fuse => max(0.68, 1.18 - 0.07 * _depthRank - 0.04 * waves);
 
   /// Où il nage, à sa place (il ne se téléporte jamais).
   Offset get _bossPos => Offset(g.size.x / 2 + sin(t * 0.65) * g.size.x * 0.25, g.size.y * 0.62 + sin(t * 1.15) * g.size.y * 0.1);
@@ -156,9 +158,16 @@ class _RedZoneFight extends _HuntFight {
     bossAt = _bossPos;
     switch (state) {
       case 0:
-        if (stateT > max(0.10, 0.30 - 0.04 * _depthRank - 0.025 * waves)) _startWave();
+        if (stateT > max(0.14, 0.34 - 0.03 * _depthRank - 0.02 * waves)) _startWave();
       case 1:
         for (final z in zones) {
+          if (!z.spawned && stateT >= z.born) {
+            z.spawned = true;
+            if (z.aimPlayer) {
+              // Met à jour la position du joueur au moment exact où le cercle apparaît.
+              z.c = Offset(hook.dx.clamp(_area.left, _area.right), hook.dy.clamp(_area.top, _area.bottom));
+            }
+          }
           if (z.done || stateT < z.bite) continue;
           z.done = true;
           _bites.add((z.c, z.r, 0));
@@ -173,7 +182,7 @@ class _RedZoneFight extends _HuntFight {
         if (capture > 0 && zones.every((z) => z.done)) {
           zones.clear();
           waves++;
-          _gain(max(0.058, 0.085 - 0.006 * _depthRank), 'Vague esquivée !', hook - const Offset(0, 50));
+          _gain(max(0.15, 0.21 - 0.015 * _depthRank), 'Vague esquivée !', hook - const Offset(0, 50));
           state = 0;
           stateT = 0;
         }
@@ -181,16 +190,16 @@ class _RedZoneFight extends _HuntFight {
     if (state == 0 || capture <= 0) _checkEnd();
   }
 
-  /// Une vague : salves plus rapides, tailles variées (petit / moyen / grand) et 1 cercle sur 2 sur le joueur.
+  /// Une vague : plus courte, tailles variées (petit / moyen / grand) et 1 cercle sur 2 visant la position réelle du joueur à son apparition.
   void _startWave() {
     state = 1;
     stateT = 0;
     zones.clear();
     final a = _area;
-    final maxSimul = min(8, 4 + _depthRank);
-    final first = min(maxSimul, 3 + (waves + _depthRank) ~/ 2);
-    final later = min(14, 6 + waves + _depthRank * 2);
-    final gap = max(0.12, 0.26 - 0.022 * _depthRank - 0.015 * waves);
+    final maxSimul = min(6, 3 + _depthRank);
+    final first = min(maxSimul, 2 + (waves + _depthRank) ~/ 2);
+    final later = min(8, 4 + waves + _depthRank);
+    final gap = max(0.18, 0.30 - 0.02 * _depthRank - 0.012 * waves);
     var bite = _fuse;
     for (var i = 0; i < first + later; i++) {
       final born = i < first ? 0.0 : (i - first + 1) * gap;
@@ -198,27 +207,26 @@ class _RedZoneFight extends _HuntFight {
       // Tailles variées : petit, moyen ou grand cercle selon le rang dans la vague.
       final sizeTier = (i + waves) % 3;
       final rawR = switch (sizeTier) {
-        0 => 38 + g.rng.nextDouble() * 14,
-        1 => 60 + g.rng.nextDouble() * 16,
-        _ => 86 + g.rng.nextDouble() * 20,
+        0 => 36 + g.rng.nextDouble() * 10,
+        1 => 54 + g.rng.nextDouble() * 12,
+        _ => 72 + g.rng.nextDouble() * 14,
       };
-      final r = min(a.width * 0.27, rawR);
-      bool fits(Offset c, {double pad = 14}) =>
+      final r = min(a.width * 0.23, rawR);
+      bool fits(Offset c, {double pad = 16}) =>
           zones.where((z) => z.born < bite && born < z.bite).every((z) => (z.c - c).distance > z.r + r + pad);
       final alive = zones.where((z) => z.born < bite && born < z.bite).length;
       if (alive >= maxSimul) continue;
+      final aimPlayer = i % 2 == 0;
       Offset? c;
-      final aim = Offset(hook.dx.clamp(a.left, a.right), hook.dy.clamp(a.top, a.bottom));
-      // Un cercle rouge sur deux vise systématiquement la position du joueur.
-      if (i % 2 == 0) {
-        c = aim;
+      if (aimPlayer) {
+        c = Offset(hook.dx.clamp(a.left, a.right), hook.dy.clamp(a.top, a.bottom));
       }
       for (var tries = 0; c == null && tries < 60; tries++) {
         final p = Offset(a.left + r * 0.6 + g.rng.nextDouble() * (a.width - r * 1.2), a.top + r * 0.6 + g.rng.nextDouble() * (a.height - r * 1.2));
         if (fits(p)) c = p;
       }
       if (c == null) continue;
-      zones.add(_RedZone(c, r, born, bite));
+      zones.add(_RedZone(c, r, born, bite, aimPlayer: aimPlayer));
     }
     Feel.light();
   }
