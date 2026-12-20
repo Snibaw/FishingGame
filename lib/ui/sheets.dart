@@ -1451,11 +1451,14 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
     backgroundColor: _sheetColor,
     isScrollControlled: true,
     builder: (ctx) {
-      final gain = max(player.pearlsForAscension, ((500 * player.ascensionScaleMult) / 10).round() * 10);
-      final bosses = player.bossesBeaten.length;
-      final now = player.ascensionGoldMult, next = now + 0.5 + 0.05 * bosses;
-      // Palier atteint et prochain palier : à gauche ce qu'on a, à droite ce qu'on aurait en attendant.
       final reqLv = player.currentAscensionLevel;
+      final belowBest = player.belowBestAscension;
+      final fullGain = max(player.pearlsForAscension, ((500 * player.ascensionScaleMult) / (belowBest ? 20 : 10)).round() * 10);
+      final gain = player.level >= reqLv ? player.pearlsForAscension : fullGain;
+      final bosses = player.bossesBeaten.length;
+      final bossBonus = player.pendingAscensionBossBonus;
+      final now = player.ascensionGoldMult, next = now + 0.5 + bossBonus;
+      // Palier atteint et prochain palier : à gauche ce qu'on a, à droite ce qu'on aurait en attendant.
       final tier = player.ascensionTierAt(max(player.level, reqLv));
       final nextTier = player.nextAscensionTier;
       final starsGain = player.starsIfAscendNow;
@@ -1517,18 +1520,22 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
                 ),
               ),
               if (nextTier != null)
-                const Text('À gauche, ce que tu as. À droite, ce que tu aurais au prochain palier.',
-                    textAlign: TextAlign.center, style: TextStyle(color: Sea.inkSoft, fontSize: 13)),
+                Text(
+                    belowBest
+                        ? 'Sous ton record (niv. ${player.bestAscensionLevel}) : perles ÷ 2 et tirage classique. Atteins niv. $nextTier pour le butin complet.'
+                        : 'À gauche, ce que tu as. À droite, ce que tu aurais au prochain palier.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
               title('Tu gagnes', const Color(0xFF8E5BB5)),
               cmp('pearl', '+$gain perles',
                   nextTier == null ? null : '+${(player.pearlsAt(nextTier) * player.pearlGainMult).round()} perles'),
               cmp('card', Player.ascensionTierNames[max(0, tier)],
-                  nextTier == null ? null : Player.ascensionTierNames[player.ascensionTierAt(nextTier)]),
+                  nextTier == null ? null : Player.ascensionTierNames[max(0, player.ascensionTierAt(nextTier))]),
               line('star', starsGain > 0
                   ? '+$starsGain ★ de Constellation (record : niv. ${player.bestAscensionLevel})'
                   : '0 ★ (prochaine étoile au niv. ${player.nextStarLevel}, record : ${player.bestAscensionLevel})'),
               line('card', 'Une carte améliorée, au choix parmi 3'),
-              line('trophy', 'Boss vaincus : $bosses, soit +${5 * bosses} % de bonus en plus'),
+              line('trophy', 'Boss vaincus : $bosses, soit +${(bossBonus * 100).toStringAsFixed(1).replaceAll('.', ',').replaceAll(',0', '')} % de bonus en plus'),
               line('coin', 'Or et XP : ${x(now)} devient ${x(next)}'),
               line('scale', 'Écailles et perles : ${x(nowS)} devient ${x(nextS)}'),
               line('trophy', 'Les boss reviennent'),

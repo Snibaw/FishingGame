@@ -496,15 +496,41 @@ class Player extends ChangeNotifier {
   /// Palier atteint à un niveau pour un nombre d'ascensions donné (-1 avant le niveau requis).
   static int ascensionTierAtFor(int lvl, int asc) => ascensionTiersFor(asc).lastIndexWhere((t) => lvl >= t);
 
-  /// Palier atteint pour la prochaine ascension du joueur.
-  int ascensionTierAt(int lvl) => ascensionTierAtFor(lvl, ascensions);
+  /// Vrai si le joueur n'a pas encore dépassé son meilleur niveau d'ascension (récompenses réduites).
+  bool get belowBestAscension => bestAscensionLevel > 0 && level <= bestAscensionLevel;
+
+  /// Niveau à atteindre pour retrouver les récompenses complètes (record + 1).
+  int get ascensionFullRewardLevel => bestAscensionLevel > 0 ? bestAscensionLevel + 1 : currentAscensionLevel;
+
+  /// Bonus de boss qui sera réellement ajouté à la prochaine ascension (formule douce).
+  double get pendingAscensionBossBonus {
+    var b = 0.0;
+    for (final id in bossesBeaten) {
+      b += trophyBosses.contains(id) ? 0.005 : 0.05;
+    }
+    return b;
+  }
+
+  /// Palier atteint pour la prochaine ascension du joueur (forcé en classique tant que record non dépassé).
+  int ascensionTierAt(int lvl) {
+    if (lvl < currentAscensionLevel) return -1;
+    if (bestAscensionLevel > 0 && lvl <= bestAscensionLevel) return 0;
+    return ascensionTierAtFor(lvl, ascensions);
+  }
 
   /// Niveau du prochain palier, ou null au dernier.
-  int? get nextAscensionTier => currentAscensionTiers.where((t) => t > level).firstOrNull;
+  /// Tant qu'on n'a pas dépassé le record, la cible affichée est `bestAscensionLevel + 1`.
+  int? get nextAscensionTier {
+    if (belowBestAscension) return max(currentAscensionLevel, bestAscensionLevel + 1);
+    return currentAscensionTiers.where((t) => t > level).firstOrNull;
+  }
 
-  /// Perles gagnées en faisant l'ascension à ce niveau.
-  int pearlsAt(int lvl) =>
-      lvl < currentAscensionLevel ? 0 : ((500 + 15 * (lvl - currentAscensionLevel)) * ascensionScaleMult / 10).round() * 10;
+  /// Perles gagnées en faisant l'ascension à ce niveau (÷ 2 tant que l'ancien record n'est pas dépassé).
+  int pearlsAt(int lvl) {
+    if (lvl < currentAscensionLevel) return 0;
+    final raw = ((500 + 15 * (lvl - currentAscensionLevel)) * ascensionScaleMult / 10).round() * 10;
+    return (bestAscensionLevel > 0 && lvl <= bestAscensionLevel) ? (raw / 2).round() : raw;
+  }
 
   /// Bonus permanent sur les écailles et les perles : +25 % par ascension.
   double get ascensionScaleMult => 1 + 0.25 * ascensions;
@@ -522,10 +548,10 @@ class Player extends ChangeNotifier {
     lastCycleBosses = bossesBeaten.length;
     lastAscensionStars = starsIfAscendNow;
     constellationStars = min(maxConstellationStars, constellationStars + lastAscensionStars);
-    bestAscensionLevel = max(bestAscensionLevel, level);
     pearls += pearlsForAscension;
-    // Tirage de palier, selon le niveau atteint par rapport au seuil de cette ascension.
+    // Tirage de palier, selon le niveau atteint par rapport au seuil et à l'ancien record.
     final tier = ascensionTierAt(level);
+    bestAscensionLevel = max(bestAscensionLevel, level);
     // Option douce : +5 % par nouveau boss (trophée permanent), +0,5 % si déjà vaincu.
     for (final b in bossesBeaten) {
       ascensionBossBonus += trophyBosses.add(b) ? 0.05 : 0.005;
