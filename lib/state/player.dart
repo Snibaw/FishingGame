@@ -82,14 +82,25 @@ class Catch {
     final base = variant == Variant.normal
         ? s.value * factor * factor
         : max(variantValue(s, variant) * (0.8 + 0.2 * factor), s.value * factor * factor * variant.valueMult);
-    final value = (base * mult).round().clamp(1, 1 << 31);
+    final rawValue = base * mult;
+    final value = !rawValue.isFinite || rawValue >= Upgrade.maxSafeGold
+        ? Upgrade.maxSafeGold
+        : max(1, rawValue.round());
     final scales = (variantScales(s, variant, scalesByRarity[s.rarity.index]) *
             scaleMult *
             (isDaily ? 2 : 1) *
             (mutation == Mutation.aucune ? 1 : Mutation.scaleMult))
         .round();
-    // L'XP dépend aussi de la taille (un gros spécimen rapporte plus) et surtout de la variante.
-    final xp = (variantXp(s, variant) * xpMult * (0.7 + 0.6 * factor) * (mutation == Mutation.aucune ? 1 : Mutation.xpMult)).round();
+    // L'XP dépend aussi de la taille et de la variante, avec réduction d'équilibrage dans les mondes 3 et 4.
+    final worldXpFactor = switch (s.world) { 2 => 0.45, 3 => 0.25, _ => 1.0 };
+    final rawXp = variantXp(s, variant) *
+        xpMult *
+        worldXpFactor *
+        (0.7 + 0.6 * factor) *
+        (mutation == Mutation.aucune ? 1 : Mutation.xpMult);
+    final xp = !rawXp.isFinite || rawXp >= Upgrade.maxSafeGold
+        ? Upgrade.maxSafeGold
+        : max(1, rawXp.round());
     return Catch(
       species: s,
       sizeCm: size,
@@ -312,7 +323,7 @@ class Player extends ChangeNotifier {
     final m3Abyss = bossLadderOf(2).where((b) => b.minDepth >= 1000).map((b) => b.id);
     final needIds = switch (idx) {
       0 => {...classic},
-      1 => {...classic, ...m1Abyss},
+      1 => {...m1Abyss},
       2 => {...classic, ...m1Abyss},
       _ => {...classic, ...m1Abyss, ...m3Abyss},
     };
