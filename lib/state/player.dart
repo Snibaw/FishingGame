@@ -1468,7 +1468,7 @@ class Player extends ChangeNotifier {
   }
 
   // --- Aquarium vivant (Ascension 3) : 10 bassins (7-10 abyssaux), niv. max 15 ---
-  static const int aquariumMaxUses = 2;
+  static const int aquariumMaxUses = 1;
   static const Duration aquariumCooldown = Duration(hours: 2);
   final List<String?> aquariumFish = List<String?>.filled(aquariumMaxTanks, null);
   final List<String?> aquariumVariants = List<String?>.filled(aquariumMaxTanks, null);
@@ -1644,7 +1644,7 @@ class Player extends ChangeNotifier {
       if (!bestiary.containsKey(id)) continue;
       pct += aquariumGoldPct(speciesById(id), tankVariant(i), tankMutation(i), aquariumLevels[i]);
     }
-    final feedBonus = 1.0 + aquariumFeedUsesActive * 0.05; // +5% / +10%
+    final feedBonus = aquariumFeedUsesActive > 0 ? 1.2 : 1.0;
     final bonus = (1 + aquariumDecor * 0.01) * feedBonus;
     return 1 + (pct / 100) * bonus;
   }
@@ -1657,7 +1657,7 @@ class Player extends ChangeNotifier {
       if (!bestiary.containsKey(id)) continue;
       pct += aquariumVariantPct(speciesById(id), tankVariant(i), aquariumLevels[i]);
     }
-    final decorActiveBonus = 1.0 + aquariumDecorUsesActive * 0.01; // +1% / +2%
+    final decorActiveBonus = aquariumDecorUsesActive > 0 ? 1.1 : 1.0;
     final bonus = (1 + aquariumDecor * 0.01) * decorActiveBonus;
     return 1 + (pct / 100) * bonus;
   }

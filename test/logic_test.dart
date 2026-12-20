@@ -557,17 +557,15 @@ void main() {
     p.maxScalesHeld = 1000;
     expect(p.exchangerRateOf(0), closeTo(1000.0, 0.01));
 
-    // Aquarium : 2 utilisations max par action avant recharge.
-    expect(p.feedAquarium(), isTrue);
+    // Aquarium : 1 utilisation max par action toutes les 2 h.
     expect(p.feedAquarium(), isTrue);
     expect(p.feedAquarium(), isFalse);
-    expect(p.aquariumFeedUsesActive, 2);
+    expect(p.aquariumFeedUsesActive, 1);
     expect(p.aquariumFeedRemaining > Duration.zero, isTrue);
 
     expect(p.buyAquariumDecor(), isTrue);
-    expect(p.buyAquariumDecor(), isTrue);
     expect(p.buyAquariumDecor(), isFalse);
-    expect(p.aquariumDecorUsesActive, 2);
+    expect(p.aquariumDecorUsesActive, 1);
     expect(p.aquariumDecorRemaining > Duration.zero, isTrue);
   });
 }

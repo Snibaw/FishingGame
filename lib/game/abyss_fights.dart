@@ -157,39 +157,39 @@ class _AbyssSonarFight extends _HuntFight {
 }
 
 // ---------------------------------------------------------------------------
-// MONDE 1 B (1500–2000 m) : Pression écrasante
-// La zone verte rétrécit continuellement sous la pression ; les bulles d'air
-// montantes rechargent la zone. Phase 2 : gravité inversée par rafales de 2 s.
+// MONDE 1 B (1500–2000 m) : Pression écrasante (barre horizontale)
+// Glisse le curseur sur la barre horizontale pour rester dans la zone verte
+// qui rétrécit et attraper les bulles d'air qui arrivent sur la longueur.
 // ---------------------------------------------------------------------------
 class _AbyssPressureFight extends _HuntFight {
   _AbyssPressureFight(super.g, super.fish) {
-    capture = 0.28;
+    capture = 0.25;
   }
 
   final _rng = Random();
   double _target = 0.5;
-  double _targetVel = 0.22;
+  double _targetVel = 0.24;
   double _cursor = 0.5;
-  bool _holding = false;
-  double _zoneHalf = 0.17;
+  double _zoneHalf = 0.16;
   double _invertTimer = 0.0;
-  double _nextInvert = 6.0;
-  final List<double> _bubbles = [0.82];
-  double _bubbleSpawn = 1.6;
+  double _nextInvert = 7.0;
+  // (xNorm sur la barre 0..1, progression verticale 0 = haut -> 1 = sur la barre)
+  final List<(double x, double prog)> _bubbles = [];
+  double _bubbleSpawn = 1.0;
 
   bool get _inverted => _invertTimer > 0;
-  int get _phase => capture < 0.42 ? 1 : (capture < 0.76 ? 2 : 3);
+  int get _phase => capture < 0.40 ? 1 : (capture < 0.74 ? 2 : 3);
 
   @override
   void update(double dt) {
     t += dt;
     shake = max(0, shake - dt * 2.5);
 
-    // La zone verte rétrécit en continu sous la pression.
-    final shrinkRate = _phase == 3 ? 0.019 : (_isApex ? 0.022 : 0.015);
+    // La zone verte rétrécit continuellement sous la pression.
+    final shrinkRate = _phase == 3 ? 0.024 : (_isApex ? 0.028 : 0.019);
     _zoneHalf = max(0.055, _zoneHalf - shrinkRate * dt);
 
-    // Phase 2+ : inversions de gravité de 2 s.
+    // Phase 2+ : brèves inversions gauche/droite (2 s).
     if (_phase >= 2) {
       if (_invertTimer > 0) {
         _invertTimer -= dt;
@@ -197,47 +197,54 @@ class _AbyssPressureFight extends _HuntFight {
         _nextInvert -= dt;
         if (_nextInvert <= 0) {
           _invertTimer = 2.0;
-          _nextInvert = 5.5 + _rng.nextDouble() * 2.5;
-          g._showBanner('Gravité inversée !', 1.4, const Color(0xFFFF8A65));
+          _nextInvert = 6.5 + _rng.nextDouble() * 2.5;
+          g._showBanner('Contrôles inversés !', 1.4, const Color(0xFFFF8A65));
         }
       }
     }
 
-    // Bulles d'air montantes qui regonflent la zone verte.
+    // Bulles d'air descendant vers des positions aléatoires le long de la barre.
     _bubbleSpawn -= dt;
-    if (_bubbleSpawn <= 0) {
-      _bubbleSpawn = 2.2 + _rng.nextDouble() * 1.4;
-      _bubbles.add(0.95);
+    if (_bubbleSpawn <= 0 && _bubbles.length < 3) {
+      _bubbleSpawn = _isApex ? 1.55 : 1.9;
+      final bx = 0.10 + _rng.nextDouble() * 0.80;
+      _bubbles.add((bx, 0.0));
     }
     for (var i = _bubbles.length - 1; i >= 0; i--) {
-      _bubbles[i] -= dt * 0.26;
-      if ((_bubbles[i] - _cursor).abs() < 0.065) {
-        _zoneHalf = min(0.19, _zoneHalf + 0.055);
+      final (bx, prog) = _bubbles[i];
+      final np = prog + dt * (_isApex ? 0.48 : 0.40);
+      if (np >= 0.88 && np <= 1.08 && (bx - _cursor).abs() <= 0.095) {
+        _zoneHalf = min(0.18, _zoneHalf + 0.055);
+        capture = min(1.0, capture + 0.075);
         _bubbles.removeAt(i);
         Feel.light();
         continue;
       }
-      if (_bubbles[i] < 0.02) _bubbles.removeAt(i);
+      if (np > 1.12) {
+        _bubbles.removeAt(i);
+      } else {
+        _bubbles[i] = (bx, np);
+      }
     }
 
-    // Mouvement de la zone.
-    _target += _targetVel * dt;
-    if (_target < 0.14) {
-      _target = 0.14;
+    // Mouvement horizontal de la zone verte (plus vif à chaque phase).
+    final speedMult = _phase == 3 ? 1.45 : (_phase == 2 ? 1.2 : 1.0);
+    _target += _targetVel * speedMult * dt;
+    if (_target < 0.12) {
+      _target = 0.12;
       _targetVel = _targetVel.abs();
-    } else if (_target > 0.86) {
-      _target = 0.86;
+    } else if (_target > 0.88) {
+      _target = 0.88;
       _targetVel = -_targetVel.abs();
     }
-    if (_rng.nextDouble() < dt * 0.85) _targetVel = -_targetVel;
+    if (_rng.nextDouble() < dt * 0.9) _targetVel = -_targetVel;
 
-    final dir = _inverted ? (_holding ? 1.0 : -1.0) : (_holding ? -1.0 : 1.0);
-    _cursor = (_cursor + dir * 0.66 * dt).clamp(0.06, 0.94);
-
-    if ((_cursor - _target).abs() <= _zoneHalf) {
-      capture += dt * (_phase == 3 ? 0.19 : 0.155);
+    // Impossible de gagner sans jouer : hors zone verte, la capture baisse nettement.
+    final inZone = (_cursor - _target).abs() <= _zoneHalf;
+    if (inZone) {
+      capture += dt * (_phase == 3 ? 0.175 : 0.145);
     } else {
-      capture -= dt * (_isApex ? 0.095 : 0.068);
+      capture -= dt * (_isApex ? 0.145 : 0.115);
     }
 
     fish.y = startY - 30;
@@ -247,11 +254,31 @@ class _AbyssPressureFight extends _HuntFight {
 
   @override
   void render(Canvas canvas, double w, double h) {
-    final barW = 40.0;
-    final barH = min(390.0, h * 0.52);
+    final barW = min(330.0, w - 40);
+    const barH = 44.0;
     final barX = w / 2 - barW / 2;
-    final barY = h * 0.27;
-    final rect = RRect.fromRectAndRadius(Rect.fromLTWH(barX, barY, barW, barH), const Radius.circular(20));
+    final barY = h * 0.56;
+    final rect = RRect.fromRectAndRadius(Rect.fromLTWH(barX, barY, barW, barH), const Radius.circular(22));
+
+    // Trajectoire des bulles d'air descendant sur la barre.
+    final dropTop = barY - 150;
+    for (final (bx, prog) in _bubbles) {
+      final px = barX + bx * barW;
+      final py = dropTop + (barY + barH / 2 - dropTop) * prog.clamp(0.0, 1.0);
+      // Cercle cible discret sur la barre à l'endroit d'impact.
+      canvas.drawCircle(
+        Offset(px, barY + barH / 2),
+        10 + (1 - prog.clamp(0.0, 1.0)) * 8,
+        Paint()
+          ..color = const Color(0xFF80DEEA).withValues(alpha: 0.25 + prog.clamp(0.0, 1.0) * 0.45)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+      canvas.drawCircle(Offset(px, py), 12, Paint()..color = const Color(0xFF80DEEA));
+      canvas.drawCircle(Offset(px - 3, py - 3), 3.5, Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.9));
+    }
+
+    // Barre horizontale de pression.
     canvas.drawRRect(rect, Paint()..color = const Color(0xCC0A1828));
     canvas.drawRRect(
         rect,
@@ -261,47 +288,50 @@ class _AbyssPressureFight extends _HuntFight {
           ..strokeWidth = 3);
 
     // Zone verte qui rétrécit.
-    final ty = barY + _target * barH;
+    final tx = barX + _target * barW;
+    final zw = _zoneHalf * 2 * barW;
     canvas.drawRRect(
-      RRect.fromRectAndRadius(
-          Rect.fromLTWH(barX + 4, ty - _zoneHalf * barH, barW - 8, _zoneHalf * 2 * barH), const Radius.circular(12)),
-      Paint()..color = const Color(0xFF4CAF50).withValues(alpha: 0.78),
+      RRect.fromRectAndRadius(Rect.fromLTWH(tx - zw / 2, barY + 4, zw, barH - 8), const Radius.circular(14)),
+      Paint()..color = const Color(0xFF4CAF50).withValues(alpha: 0.80),
     );
 
-    // Bulles d'air (rechargent la zone).
-    for (final b in _bubbles) {
-      final by = barY + b * barH;
-      canvas.drawCircle(Offset(w / 2, by), 10, Paint()..color = const Color(0xFF80DEEA));
-      canvas.drawCircle(Offset(w / 2 - 3, by - 3), 3, Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.85));
-    }
-
-    // Curseur.
-    final cy = barY + _cursor * barH;
+    // Curseur du joueur.
+    final cx = barX + _cursor * barW;
+    final inZone = (_cursor - _target).abs() <= _zoneHalf;
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(barX - 9, cy - 8, barW + 18, 16), const Radius.circular(8)),
-      Paint()..color = _inverted ? const Color(0xFFFFAB91) : const Color(0xFFFFD54F),
+      RRect.fromRectAndRadius(Rect.fromLTWH(cx - 10, barY - 8, 20, barH + 16), const Radius.circular(9)),
+      Paint()..color = _inverted ? const Color(0xFFFFAB91) : (inZone ? const Color(0xFF69F0AE) : const Color(0xFFFFD54F)),
     );
 
     _drawBar(canvas, w, '');
     g._text(
       canvas,
-      _inverted ? 'PRESSION INVERSÉE · Phase $_phase/3' : 'Pression · Attrape les bulles',
-      Offset(w / 2, barY - 24),
-      size: 15.5,
+      _inverted ? 'CONTRÔLES INVERSÉS · Phase $_phase/3' : 'Glisse sur la barre · Attrape les bulles',
+      Offset(w / 2, barY + barH + 26),
+      size: 14.5,
       outline: true,
       center: true,
       color: _inverted ? const Color(0xFFFFAB91) : const Color(0xFF80DEEA),
     );
   }
 
-  @override
-  void down(Offset p) => _holding = true;
+  void _setCursorFrom(Offset p) {
+    final w = g.size.x;
+    final barW = min(330.0, w - 40);
+    final barX = w / 2 - barW / 2;
+    var norm = ((p.dx - barX) / barW).clamp(0.04, 0.96);
+    if (_inverted) norm = 1.0 - norm;
+    _cursor = norm;
+  }
 
   @override
-  void move(Offset p) {}
+  void down(Offset p) => _setCursorFrom(p);
 
   @override
-  void up() => _holding = false;
+  void move(Offset p) => _setCursorFrom(p);
+
+  @override
+  void up() {}
 }
 
 // ---------------------------------------------------------------------------

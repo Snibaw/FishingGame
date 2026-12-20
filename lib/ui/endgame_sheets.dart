@@ -212,7 +212,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                       )),
                                 ]),
                                 const SizedBox(height: 2),
-                                const Text('+5% or / charge',
+                                const Text('×1,2 or pendant 2 h',
                                     style: TextStyle(color: Color(0xFF6D4C41), fontSize: 9.5, fontWeight: FontWeight.w700)),
                                 const SizedBox(height: 4),
                                 FilledButton(
@@ -266,7 +266,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                       )),
                                 ]),
                                 const SizedBox(height: 2),
-                                Text('+${p.aquariumDecor}% perm. · +1% var./ch.',
+                                Text('+${p.aquariumDecor}% perm. · ×1,1 var. (2 h)',
                                     style: const TextStyle(color: Color(0xFF00695C), fontSize: 9.5, fontWeight: FontWeight.w700),
                                     overflow: TextOverflow.ellipsis),
                                 const SizedBox(height: 4),
