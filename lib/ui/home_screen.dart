@@ -497,7 +497,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           final newFeature = Feature.values.where(player.isNew).firstOrNull;
           // Ascension : déverrouillée au niveau 25, puis pour toujours après la première.
           final ascOpen = player.unlocked(Feature.ascension) || player.ascensions > 0;
-          return Stack(
+          return ValueListenableBuilder<bool>(
+            valueListenable: Feel.hideUi,
+            builder: (context, hidden, _) => Stack(
             children: [
               Positioned.fill(
                 child: GestureDetector(
@@ -520,17 +522,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ),
                 ),
               ),
-              ValueListenableBuilder<bool>(
-                valueListenable: Feel.hideUi,
-                builder: (context, hidden, child) => hidden
-                    ? Positioned.fill(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.translucent,
-                          onDoubleTap: () => Feel.setHideUi(false),
-                        ),
-                      )
-                    : child!,
-                child: SafeArea(
+              if (hidden)
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onDoubleTap: () => Feel.setHideUi(false),
+                  ),
+                )
+              else
+                SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: Column(
@@ -883,11 +883,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   ),
                 ),
               ),
-              ),
-              ValueListenableBuilder<bool>(
-                valueListenable: Feel.hideUi,
-                builder: (_, hidden, child) => hidden ? const SizedBox.shrink() : child!,
-                child: Seagull(
+              if (!hidden)
+                Seagull(
                   enabled: player.dives >= 3,
                   rate: player.stats.cards.seagullRate,
                   onCaught: () async {
@@ -896,12 +893,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     await showDiveLoot(context, depth: 0, catches: const [], chests: rewards, mult: 1, title: 'Cadeau de la mouette');
                   },
                 ),
-              ),
-              ValueListenableBuilder<bool>(
-                valueListenable: Feel.hideUi,
-                builder: (_, hidden, _) => (!hidden && newFeature != null && !_gift) ? _coach(newFeature) : const SizedBox.shrink(),
-              ),
+              if (!hidden && newFeature != null && !_gift) _coach(newFeature),
             ],
+            ),
           );
         },
       ),
