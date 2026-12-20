@@ -203,7 +203,7 @@ class _RedZoneFight extends _HuntFight {
         if (capture > 0 && zones.every((z) => z.done)) {
           zones.clear();
           waves++;
-          _gain(max(0.15, 0.21 - 0.015 * _depthRank), 'Vague esquivée !', hook - const Offset(0, 50));
+          _gain(max(0.24, 0.30 - 0.015 * _depthRank), 'Vague esquivée !', hook - const Offset(0, 50));
           state = 0;
           stateT = 0;
         }
@@ -211,20 +211,20 @@ class _RedZoneFight extends _HuntFight {
     if (state == 0 || capture <= 0) _checkEnd();
   }
 
-  /// Une vague : plus courte, tailles variées (petit / moyen / grand) et 1 cercle sur 2 visant la position réelle du joueur à son apparition.
+  /// Une vague : 10 à 15 ronds de tailles variées, 1 sur 2 visant la position réelle du joueur à son apparition.
   void _startWave() {
     state = 1;
     stateT = 0;
     zones.clear();
     final a = _area;
-    final maxSimul = min(6, 3 + _depthRank);
-    final first = min(maxSimul, 2 + (waves + _depthRank) ~/ 2);
-    final later = min(8, 4 + waves + _depthRank);
-    final gap = max(0.18, 0.30 - 0.02 * _depthRank - 0.012 * waves);
+    final total = (10 + _depthRank + min(4, waves)).clamp(10, 15);
+    final maxSimul = min(9, 6 + _depthRank);
+    final first = min(maxSimul, 3 + _depthRank ~/ 2);
+    final gap = max(0.11, 0.19 - 0.015 * _depthRank - 0.008 * waves);
     var bite = _fuse;
-    for (var i = 0; i < first + later; i++) {
+    for (var i = 0; i < total; i++) {
       final born = i < first ? 0.0 : (i - first + 1) * gap;
-      bite = i < first ? _fuse + i * gap * 0.65 : max(bite + gap, born + _fuse);
+      bite = i < first ? _fuse + i * gap * 0.55 : max(bite + gap * 0.85, born + _fuse);
       // Tailles variées : petit, moyen ou grand cercle selon le rang dans la vague.
       final sizeTier = (i + waves) % 3;
       final rawR = switch (sizeTier) {
@@ -233,10 +233,8 @@ class _RedZoneFight extends _HuntFight {
         _ => 72 + g.rng.nextDouble() * 14,
       };
       final r = min(a.width * 0.23, rawR);
-      bool fits(Offset c, {double pad = 16}) =>
+      bool fits(Offset c, {double pad = 8}) =>
           zones.where((z) => z.born < bite && born < z.bite).every((z) => (z.c - c).distance > z.r + r + pad);
-      final alive = zones.where((z) => z.born < bite && born < z.bite).length;
-      if (alive >= maxSimul) continue;
       final aimPlayer = i % 2 == 0;
       Offset? c;
       if (aimPlayer) {
@@ -246,7 +244,8 @@ class _RedZoneFight extends _HuntFight {
         final p = Offset(a.left + r * 0.6 + g.rng.nextDouble() * (a.width - r * 1.2), a.top + r * 0.6 + g.rng.nextDouble() * (a.height - r * 1.2));
         if (fits(p)) c = p;
       }
-      if (c == null) continue;
+      // Si l'arène est très dense, on relâche la contrainte d'espacement pour garantir 10–15 ronds.
+      c ??= Offset(a.left + r * 0.6 + g.rng.nextDouble() * (a.width - r * 1.2), a.top + r * 0.6 + g.rng.nextDouble() * (a.height - r * 1.2));
       zones.add(_RedZone(c, r, born, bite, aimPlayer: aimPlayer));
     }
     Feel.light();
@@ -399,7 +398,9 @@ class _LaneFight extends _HuntFight {
     if (state == 0 || capture <= 0) _checkEnd();
   }
 
-  /// Une vague : lignes parallèles au début, puis grilles croisées (horizontales + verticales) !
+  int _lastPattern = -1;
+
+  /// Une vague : les 3-4 premières sont progressives (parallèles), puis tirage aléatoire parmi 4 patterns équivalents.
   void _startWave() {
     state = 1;
     stateT = 0;
@@ -427,14 +428,40 @@ class _LaneFight extends _HuntFight {
       }
     }
 
-    final crossed = (waves >= 3 && _depthRank >= 1) || (waves >= 4) || _frenzy;
-    if (crossed) {
-      final hCount = max(1, _count ~/ 2);
-      final vCount = max(1, _count - hCount);
-      addAxis(false, hCount, true);
-      addAxis(true, vCount, g.rng.nextBool());
+    final introWaves = _depthRank >= 1 ? 3 : 4;
+    if (waves < introWaves && !_frenzy) {
+      // Début progressif : lignes parallèles sur un seul axe.
+      addAxis(waves.isOdd, _count, true);
     } else {
-      addAxis(g.rng.nextBool(), _count, true);
+      // Ensuite : tirage aléatoire parmi 4 patterns de difficulté équivalente (sans répétition immédiate).
+      var pattern = g.rng.nextInt(4);
+      if (pattern == _lastPattern) pattern = (pattern + 1 + g.rng.nextInt(3)) % 4;
+      _lastPattern = pattern;
+      switch (pattern) {
+        case 0:
+          // Grille croisée équilibrée.
+          final hCount = max(1, _count ~/ 2);
+          final vCount = max(1, _count - hCount);
+          addAxis(false, hCount, true);
+          addAxis(true, vCount, g.rng.nextBool());
+        case 1:
+          // Assaut parallèle dense sur un seul axe.
+          addAxis(g.rng.nextBool(), min(5, _count + 1), true);
+        case 2:
+          // Croisement asymétrique (1 ligne d'un axe + rafale de l'autre).
+          final mainVert = g.rng.nextBool();
+          addAxis(mainVert, max(2, _count - 1), true);
+          addAxis(!mainVert, 1, g.rng.nextBool());
+        default:
+          // Étau sur les deux bords + ligne ciblant l'hameçon.
+          final vert = g.rng.nextBool();
+          final lo = vert ? a.left : a.top, hi = vert ? a.right : a.bottom;
+          final slots = max(3, ((hi - lo) / _band).floor());
+          final slotW = (hi - lo) / slots;
+          lanes.add(_Lane(vert, lo + 0.5 * slotW, g.rng.nextBool() ? 1 : -1));
+          lanes.add(_Lane(vert, lo + (slots - 0.5) * slotW, g.rng.nextBool() ? 1 : -1));
+          addAxis(!vert, max(1, _count - 2), true);
+      }
     }
     Feel.light();
   }
