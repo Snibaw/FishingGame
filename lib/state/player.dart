@@ -371,10 +371,15 @@ class Player extends ChangeNotifier {
   }
 
   /// Ajoute de l'or en évitant tout débordement 64 bits.
-  void _addGold(int amount) {
+  /// Par défaut, incrémente aussi [totalGoldEarned] (tout or confondu).
+  void _addGold(int amount, {bool countTotal = true}) {
     if (amount <= 0) return;
     final sum = gold.toDouble() + amount.toDouble();
     gold = sum >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : sum.round();
+    if (countTotal) {
+      final tot = totalGoldEarned.toDouble() + amount.toDouble();
+      totalGoldEarned = tot >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : tot.round();
+    }
   }
 
   /// Changeur du port : échange des écailles contre de l'or (coût ×1,5/jour, reset quotidien).
@@ -852,7 +857,7 @@ class Player extends ChangeNotifier {
     if (e == null || e.claimed) return 0;
     e.claimed = true;
     final gold = (discoveryReward(speciesById(id)) * stats.cards.discoveryMult).round();
-    this.gold += gold;
+    _addGold(gold);
     _changed();
     return gold;
   }
@@ -1022,7 +1027,7 @@ class Player extends ChangeNotifier {
     final starsBefore = masteryStars(e.count);
     e.count++;
     if (c.sizeCm > e.bestSize) e.bestSize = c.sizeCm;
-    _addGold(c.value);
+    _addGold(c.value, countTotal: false);
     xp += c.xp;
     scales += c.scales;
     if (c.species.minDepth >= 1000) {
@@ -1053,7 +1058,7 @@ class Player extends ChangeNotifier {
         ),
     ];
     for (final r in rewards) {
-      gold += r.gold;
+      _addGold(r.gold);
       scales += r.scales;
       if (r.card) bonusCardPicks++;
     }
@@ -1158,7 +1163,7 @@ class Player extends ChangeNotifier {
     if (!challengeDone(i) || challengeClaimed[i]) return 0;
     challengeClaimed[i] = true;
     scales += questScales(i);
-    gold += questGold(i);
+    _addGold(questGold(i));
     _changed();
     return questScales(i);
   }
@@ -1167,7 +1172,7 @@ class Player extends ChangeNotifier {
     if (!allChallengesClaimed || challengeBonusClaimed) return 0;
     challengeBonusClaimed = true;
     scales += Challenge.allDoneBonus;
-    gold += questBonusGold;
+    _addGold(questBonusGold);
     _changed();
     return Challenge.allDoneBonus;
   }
@@ -1959,7 +1964,7 @@ class Player extends ChangeNotifier {
   /// Donne la récompense du jour de la série.
   void claimStreak(int day) {
     final r = StreakReward.values[(day - 1).clamp(0, 6)];
-    gold += (r.gold * level * ascensionGoldMult).round();
+    _addGold((r.gold * level * ascensionGoldMult).round());
     scales += (r.scales * ascensionScaleMult).round();
     pearls += (r.pearls * ascensionScaleMult).round();
     if (r.pack != null) {
@@ -2186,7 +2191,7 @@ class Player extends ChangeNotifier {
       haul.scales *= 2;
       haul.pearls *= 2;
     }
-    gold += haul.gold.round();
+    _addGold(haul.gold.round());
     scales += (haul.scales * ascensionScaleMult).round();
     xp += (haul.xp * ascensionGoldMult).round();
     pearls += haul.pearls;
@@ -2204,7 +2209,7 @@ class Player extends ChangeNotifier {
     final chef = _fleetV('marin_chef_quai') / 100;
     if (chef > 0 && !all.isEmpty) {
       final g = all.gold * chef, sc = all.scales * chef, x = all.xp * chef;
-      gold += g.round();
+      _addGold(g.round());
       scales += (sc * ascensionScaleMult).round();
       xp += (x * ascensionGoldMult).round();
       all.gold += g;
@@ -2313,7 +2318,7 @@ class Player extends ChangeNotifier {
     }
     final k = _nacreRoll(b, rng) ? 2 : 1;
     final loot = ExcursionLoot(gold: p.gold * k, scales: p.scales * k, pearls: _boostPearls(p.pearls, rng) * k, card: card, doubled: k == 2);
-    gold += loot.gold;
+    _addGold(loot.gold);
     scales += loot.scales;
     pearls += loot.pearls;
     if (card != null) {
