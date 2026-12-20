@@ -343,9 +343,10 @@ class PlayGames extends ChangeNotifier {
     return ok;
   }
 
-  /// Ouverture de l'écran : on recharge seulement si la dernière actualisation date de plus d'une minute.
+  /// Ouverture de l'écran : pousse d'abord tout record local dépassé puis recharge si > 60 s.
   void openBoards(String visible) {
     focus = visible;
+    if (signedIn) submitScores();
     final at = boardsAt;
     if (at == null || DateTime.now().difference(at).inSeconds >= 60) {
       refreshBoards();
@@ -358,6 +359,7 @@ class PlayGames extends ChangeNotifier {
   /// Le futur rendu se termine quand l'onglet regardé est prêt (pour le glisser vers le bas).
   Future<void> refreshBoards() {
     if (!signedIn) return available ? checkOnline() : Future.value();
+    submitScores();
     if (_refreshing == null) {
       final done = _focusDone = Completer<void>();
       _refreshing = _refreshAll().whenComplete(() {
