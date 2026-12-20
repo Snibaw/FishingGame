@@ -360,6 +360,13 @@ class _UpgradeTileState extends State<_UpgradeTile> {
 }
 
 Future<void> showBestiarySheet(BuildContext context, Player player) {
+  const shortWorldNames = ['La mer', 'Préhistoire', 'Volcanique', 'Astrale'];
+  final unlockedWorlds = [
+    for (var w = 0; w < Player.playableWorlds; w++)
+      if (w == 0 || player.ascensions >= Player.worldAscensions[w] || player.bestiary.keys.any((id) => speciesById(id).world == w)) w,
+  ];
+  var selectedWorld = unlockedWorlds.contains(player.world) ? player.world : 0;
+
   return showWoodSheet(
     context: context,
     backgroundColor: _sheetColor,
@@ -368,96 +375,162 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
       expand: false,
       initialChildSize: 0.8,
       maxChildSize: 0.95,
-      builder: (ctx, scroll) => ListenableBuilder(
-        listenable: player,
-        builder: (ctx, _) => CustomScrollView(
-          controller: scroll,
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(children: [
-                      const Expanded(
-                        child: Text('Bestiaire', style: Sea.titleStyle),
-                      ),
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(backgroundColor: Sea.teal, padding: const EdgeInsets.symmetric(horizontal: 12)),
-                        onPressed: () => showRegionMap(ctx, player),
-                        icon: const Icon(Icons.map_rounded, size: 18),
-                        label: const Text('Carte'),
-                      ),
-                      const SizedBox(width: 6),
-                      IconButton.filled(
-                        style: IconButton.styleFrom(backgroundColor: Sea.coral),
-                        tooltip: 'Exemple d\'espèce et de variante',
-                        onPressed: () => showAquarium(ctx, player),
-                        icon: const Icon(Icons.water_rounded, size: 20),
-                      ),
-                    ]),
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Sea.rowA,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
+      builder: (ctx, scroll) => StatefulBuilder(
+        builder: (ctx, setSheet) => ListenableBuilder(
+          listenable: player,
+          builder: (ctx, _) {
+            bool hasUnclaimed(int w) => player.bestiary.entries.any((e) {
+                  if (e.value.claimed) return false;
+                  final s = speciesById(e.key);
+                  return s.world == w && (s.minDepth < 1000 || player.abyssUnlockedOf(w));
+                });
+            final worldSpecies = allSpecies
+                .where((s) => s.world == selectedWorld && (s.minDepth < 1000 || player.abyssUnlockedOf(selectedWorld)))
+                .toList();
+            final worldGot = worldSpecies.where((s) => player.bestiary.containsKey(s.id)).length;
+            final zones = Zone.of(selectedWorld).where((z) => z.top < 1000 || player.abyssUnlockedOf(selectedWorld)).toList();
+
+            return CustomScrollView(
+              controller: scroll,
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          const Expanded(
+                            child: Text('Bestiaire', style: Sea.titleStyle),
+                          ),
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(backgroundColor: Sea.teal, padding: const EdgeInsets.symmetric(horizontal: 12)),
+                            onPressed: () => showRegionMap(ctx, player),
+                            icon: const Icon(Icons.map_rounded, size: 18),
+                            label: const Text('Carte'),
+                          ),
+                          const SizedBox(width: 6),
+                          IconButton.filled(
+                            style: IconButton.styleFrom(backgroundColor: Sea.coral),
+                            tooltip: 'Exemple d\'espèce et de variante',
+                            onPressed: () => showAquarium(ctx, player),
+                            icon: const Icon(Icons.water_rounded, size: 20),
+                          ),
+                        ]),
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Sea.rowA,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '$worldGot / ${worldSpecies.length} espèces découvertes',
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Sea.inkSoft),
+                          ),
+                        ),
+                        if (unlockedWorlds.length > 1) ...[
+                          const SizedBox(height: 10),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                for (final w in unlockedWorlds)
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: GestureDetector(
+                                      onTap: () {
+                                        Feel.select();
+                                        setSheet(() => selectedWorld = w);
+                                        if (scroll.hasClients) scroll.jumpTo(0);
+                                      },
+                                      child: Stack(
+                                        clipBehavior: Clip.none,
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                            decoration: BoxDecoration(
+                                              color: selectedWorld == w ? Sea.teal : Sea.rowA,
+                                              borderRadius: BorderRadius.circular(14),
+                                              border: Border.all(
+                                                color: selectedWorld == w ? Sea.title : Sea.border,
+                                                width: 1.5,
+                                              ),
+                                            ),
+                                            child: Text(
+                                              shortWorldNames[w],
+                                              style: TextStyle(
+                                                color: selectedWorld == w ? Colors.white : Sea.ink,
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 13,
+                                              ),
+                                            ),
+                                          ),
+                                          if (hasUnclaimed(w))
+                                            Positioned(
+                                              right: -3,
+                                              top: -3,
+                                              child: Container(
+                                                width: 12,
+                                                height: 12,
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0xFFE53935),
+                                                  shape: BoxShape.circle,
+                                                  border: Border.all(color: Colors.white, width: 1.8),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                // Une section par zone du monde sélectionné : on ne voit le nom d'une zone qu'une fois qu'on l'a atteinte.
+                for (final z in zones) ...[
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                    sliver: SliverToBoxAdapter(
                       child: Text(
-                        '${player.bestiary.length} / ${allSpecies.where((s) => (s.world == 0 || player.worldUnlocked(s.world)) && (s.minDepth < 1000 || player.abyssUnlockedOf(s.world))).length} espèces découvertes',
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Sea.inkSoft),
+                        player.bestDepthOf(z.world) >= z.top
+                            ? '${z.label}  (${z.top.round()} m${z.bottomless ? ' et plus' : ' à ${z.bottom.round()} m'})'
+                            : 'Zone inconnue',
+                        style: const TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w800, fontSize: 16),
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ),
-            // Une section par zone : on ne voit le nom d'une zone qu'une fois qu'on l'a atteinte.
-            // Les mondes ouverts se suivent, celui où l'on pêche en premier.
-            for (final z in [
-              for (final w in [player.world, for (var o = 0; o < Player.playableWorlds; o++) if (o != player.world) o])
-                if (player.worldUnlocked(w))
-                  ...Zone.of(w).where((z) => z.top < 1000 || player.abyssUnlockedOf(w))
-            ]) ...[
-              if (z == Zone.of(z.world).first && player.worldUnlocked(1))
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-                  sliver: SliverToBoxAdapter(child: Text(Player.worldNames[z.world], style: Sea.titleStyle)),
-                ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                sliver: SliverToBoxAdapter(
-                  child: Text(
-                    player.bestDepthOf(z.world) >= z.top ? '${z.label}  (${z.top.round()} m${z.bottomless ? ' et plus' : ' à ${z.bottom.round()} m'})' : 'Zone inconnue',
-                    style: const TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w800, fontSize: 16),
                   ),
-                ),
-              ),
-              if (player.bestDepthOf(z.world) >= z.top)
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-                  sliver: SliverToBoxAdapter(child: _ZoneCollection(player: player, zone: z)),
-                ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                sliver: SliverGrid.builder(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    childAspectRatio: 1.0,
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 10,
+                  if (player.bestDepthOf(z.world) >= z.top)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                      sliver: SliverToBoxAdapter(child: _ZoneCollection(player: player, zone: z)),
+                    ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                    sliver: SliverGrid.builder(
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        childAspectRatio: 1.0,
+                        mainAxisSpacing: 10,
+                        crossAxisSpacing: 10,
+                      ),
+                      itemCount: _speciesOf(z).where((s) => s.minDepth < 1000 || player.abyssUnlockedOf(z.world)).length,
+                      itemBuilder: (ctx, i) {
+                        final list = _speciesOf(z).where((s) => s.minDepth < 1000 || player.abyssUnlockedOf(z.world)).toList();
+                        return _BestiaryTile(player: player, species: list[i]);
+                      },
+                    ),
                   ),
-                  itemCount: _speciesOf(z).where((s) => s.minDepth < 1000 || player.abyssUnlockedOf(z.world)).length,
-                  itemBuilder: (ctx, i) {
-                    final list = _speciesOf(z).where((s) => s.minDepth < 1000 || player.abyssUnlockedOf(z.world)).toList();
-                    return _BestiaryTile(player: player, species: list[i]);
-                  },
-                ),
-              ),
-            ],
-            const SliverToBoxAdapter(child: SizedBox(height: 16)),
-          ],
+                ],
+                const SliverToBoxAdapter(child: SizedBox(height: 16)),
+              ],
+            );
+          },
         ),
       ),
     ),
