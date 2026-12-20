@@ -1165,10 +1165,9 @@ class DiveGame extends FlameGame {
       return;
     }
     if (!stats.abyssOpen && hookY / ppm >= 1000) {
-      hookY = 999 * ppm;
-      _showBanner('Abysses verrouillées : Bathyscaphe & Surcharge 10', 2.4, const Color(0xFFFF8A65));
+      _shark = 0;
+      _showBanner('Quelque chose d\'abyssal approche…', 2.2, const Color(0xFFFF8A65));
       Feel.medium();
-      phase = DivePhase.ascending;
       return;
     }
     // La pression de la fosse (et la pression abyssale progressive sous 1000 m) : l'air baisse plus vite.
@@ -1835,7 +1834,13 @@ class DiveGame extends FlameGame {
       zoneFade = 0;
     }
     // Chaque boss attend à sa profondeur, une fois par plongée (fenêtre vérifiée sur l'intervalle parcouru).
-    final boss = _realmBosses.where((b) => !_bossSpawned.contains(b.id) && prev < b.minDepth && depth >= b.minDepth - 9).firstOrNull;
+    final boss = _realmBosses
+        .where((b) =>
+            (b.minDepth < 1000 || stats.abyssOpen) &&
+            !_bossSpawned.contains(b.id) &&
+            prev < b.minDepth &&
+            depth >= b.minDepth - 9)
+        .firstOrNull;
     if (boss != null) {
       _bossSpawned.add(boss.id);
       // En mode normal : le boss ne revient plus après victoire. En mode Apex : il revient une 2e fois puis reste vaincu.
@@ -3122,7 +3127,7 @@ class DiveGame extends FlameGame {
         if (c < 1) continue;
         final r1 = _hash(c * 13 + 1), r2 = _hash(c * 5 + 9), r3 = _hash(c * 3 + 17);
         if (r3 < 0.35) continue;
-        drawPrehistoricDrift(canvas, (r2 * 3).floor(), Offset(r1 * w, c * cell + r2 * cell - par), 0.8 + r3 * 0.6, clock, 0.35);
+        drawPrehistoricDrift(canvas, (r2 * 2).floor(), Offset(r1 * w, c * cell + r2 * cell - par), 0.8 + r3 * 0.6, clock, 0.35);
       }
     }
 

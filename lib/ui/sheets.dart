@@ -374,41 +374,51 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
           controller: scroll,
           slivers: [
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
               sliver: SliverToBoxAdapter(
-                child: Row(children: [
-                  Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: const Text('Bestiaire', style: Sea.titleStyle))),
-                  Text('${player.bestiary.length}/${allSpecies.where((s) => s.world == 0 || player.worldUnlocked(s.world)).length}', style: const TextStyle(fontSize: 18, color: Sea.inkSoft)),
-                  const SizedBox(width: 8),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(backgroundColor: Sea.teal, padding: const EdgeInsets.symmetric(horizontal: 12)),
-                    onPressed: () => showRegionMap(ctx, player),
-                    icon: const Icon(Icons.map_rounded, size: 18),
-                    label: const Text('Carte'),
-                  ),
-                  const SizedBox(width: 6),
-                  IconButton.filled(
-                    style: IconButton.styleFrom(backgroundColor: Sea.coral),
-                    tooltip: 'Exemple d\'espèce et de variante',
-                    onPressed: () => showAquarium(ctx, player),
-                    icon: const Icon(Icons.water_rounded, size: 20),
-                  ),
-                ]),
-              ),
-            ),
-            if (player.unclaimedSpecies > 0)
-              const SliverPadding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                sliver: SliverToBoxAdapter(
-                  child: Text('Touche les nouvelles espèces (point jaune) pour découvrir leur fiche et gagner de l\'or.',
-                      style: TextStyle(color: Color(0xFFE0573A))),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      const Expanded(
+                        child: Text('Bestiaire', style: Sea.titleStyle),
+                      ),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(backgroundColor: Sea.teal, padding: const EdgeInsets.symmetric(horizontal: 12)),
+                        onPressed: () => showRegionMap(ctx, player),
+                        icon: const Icon(Icons.map_rounded, size: 18),
+                        label: const Text('Carte'),
+                      ),
+                      const SizedBox(width: 6),
+                      IconButton.filled(
+                        style: IconButton.styleFrom(backgroundColor: Sea.coral),
+                        tooltip: 'Exemple d\'espèce et de variante',
+                        onPressed: () => showAquarium(ctx, player),
+                        icon: const Icon(Icons.water_rounded, size: 20),
+                      ),
+                    ]),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Sea.rowA,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '${player.bestiary.length} / ${allSpecies.where((s) => (s.world == 0 || player.worldUnlocked(s.world)) && (s.minDepth < 1000 || player.abyssUnlockedOf(s.world))).length} espèces découvertes',
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Sea.inkSoft),
+                      ),
+                    ),
+                  ],
                 ),
               ),
+            ),
             // Une section par zone : on ne voit le nom d'une zone qu'une fois qu'on l'a atteinte.
             // Les mondes ouverts se suivent, celui où l'on pêche en premier.
             for (final z in [
               for (final w in [player.world, for (var o = 0; o < Player.playableWorlds; o++) if (o != player.world) o])
-                if (player.worldUnlocked(w)) ...Zone.of(w)
+                if (player.worldUnlocked(w))
+                  ...Zone.of(w).where((z) => z.top < 1000 || player.abyssUnlockedOf(w))
             ]) ...[
               if (z == Zone.of(z.world).first && player.worldUnlocked(1))
                 SliverPadding(
@@ -438,8 +448,11 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
                     mainAxisSpacing: 10,
                     crossAxisSpacing: 10,
                   ),
-                  itemCount: _speciesOf(z).length,
-                  itemBuilder: (ctx, i) => _BestiaryTile(player: player, species: _speciesOf(z)[i]),
+                  itemCount: _speciesOf(z).where((s) => s.minDepth < 1000 || player.abyssUnlockedOf(z.world)).length,
+                  itemBuilder: (ctx, i) {
+                    final list = _speciesOf(z).where((s) => s.minDepth < 1000 || player.abyssUnlockedOf(z.world)).toList();
+                    return _BestiaryTile(player: player, species: list[i]);
+                  },
                 ),
               ),
             ],
@@ -2766,7 +2779,7 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
               ),
               SwitchListTile(
                 title: const Text('Mode 60 FPS', style: TextStyle(color: Sea.ink)),
-                subtitle: const Text('Plus fluide, consomme plus de batterie (30 FPS par défaut)',
+                subtitle: const Text('Plus fluide, consomme plus de batterie (60 FPS par défaut)',
                     style: TextStyle(color: Sea.inkSoft)),
                 value: Feel.targetFps >= 60,
                 onChanged: (v) => setSheet(() => Feel.setTargetFps(v ? 60 : 30)),
@@ -3043,7 +3056,8 @@ Future<void> showRegionMap(BuildContext context, Player player) {
           ClipRRect(
             borderRadius: BorderRadius.circular(18),
             child: Column(children: [
-              for (final z in Zone.of(player.world)) _RegionBand(player: player, zone: z),
+              for (final z in Zone.of(player.world).where((z) => z.top < 1000 || player.abyssUnlockedOf(player.world)))
+                _RegionBand(player: player, zone: z),
             ]),
           ),
         ],

@@ -1,3 +1,4 @@
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -45,7 +46,92 @@ class FishingEvolvedApp extends StatelessWidget {
       title: 'Fishing Evolved',
       debugShowCheckedModeBanner: false,
       theme: Sea.materialTheme(),
+      builder: (context, child) => Stack(
+        fit: StackFit.expand,
+        children: [
+          ?child,
+          const _FpsBadge(),
+        ],
+      ),
       home: const SplashScreen(),
+    );
+  }
+}
+
+/// Compteur de FPS discret en haut à droite (masqué en mode capture d'écran).
+class _FpsBadge extends StatefulWidget {
+  const _FpsBadge();
+
+  @override
+  State<_FpsBadge> createState() => _FpsBadgeState();
+}
+
+class _FpsBadgeState extends State<_FpsBadge> {
+  final ValueNotifier<int> _fps = ValueNotifier<int>(60);
+  int _frames = 0;
+  DateTime _windowStart = DateTime.now();
+
+  void _onTimings(List<FrameTiming> timings) {
+    _frames += timings.length;
+    final now = DateTime.now();
+    final ms = now.difference(_windowStart).inMilliseconds;
+    if (ms >= 500) {
+      final val = (_frames * 1000 / ms).round().clamp(1, 240);
+      if (mounted && _fps.value != val) _fps.value = val;
+      _frames = 0;
+      _windowStart = now;
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    SchedulerBinding.instance.addTimingsCallback(_onTimings);
+  }
+
+  @override
+  void dispose() {
+    SchedulerBinding.instance.removeTimingsCallback(_onTimings);
+    _fps.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: Feel.hideUi,
+      builder: (context, hidden, _) {
+        if (hidden) return const SizedBox.shrink();
+        return IgnorePointer(
+          child: SafeArea(
+            child: Align(
+              alignment: Alignment.topRight,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 4, right: 6),
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _fps,
+                  builder: (_, v, _) => Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0x88000000),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      '$v FPS',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        decoration: TextDecoration.none,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

@@ -228,7 +228,7 @@ void drawPrehistoricDrift(Canvas canvas, int kind, Offset c, double s, double t,
         canvas.drawLine(Offset(0, y), Offset(l, y - 6 * s), stroke);
       }
       canvas.restore();
-    case 1: // Crinoïde (lys de mer) arraché qui dérive
+    default: // Crinoïde (lys de mer) arraché qui dérive
       final path = Path()..moveTo(c.dx, c.dy + 50 * s);
       for (var k = 1; k <= 6; k++) {
         path.lineTo(c.dx + sin(t + k) * 4 * s, c.dy + 50 * s - k * 9 * s);
@@ -239,17 +239,6 @@ void drawPrehistoricDrift(Canvas canvas, int kind, Offset c, double s, double t,
         final tip = Offset(c.dx, c.dy - 4 * s) + Offset(cos(a), sin(a)) * 26 * s;
         canvas.drawLine(Offset(c.dx, c.dy - 4 * s), tip, stroke..strokeWidth = 2 * s);
       }
-    default: // Os : vertèbres et côtes
-      canvas.save();
-      canvas.translate(c.dx, c.dy);
-      canvas.rotate(sin(t * 0.3 + c.dy) * 0.2);
-      final fill = Paint()..color = col;
-      for (var i = 0; i < 5; i++) {
-        canvas.drawOval(Rect.fromCenter(center: Offset(i * 13.0 * s, 0), width: 10 * s, height: 7 * s), fill);
-        canvas.drawArc(Rect.fromCenter(center: Offset(i * 13.0 * s, 18 * s), width: 14 * s, height: 36 * s), -pi, pi * 0.9, false,
-            stroke..strokeWidth = 2.2 * s);
-      }
-      canvas.restore();
   }
 }
 

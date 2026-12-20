@@ -34,7 +34,7 @@ enum Ambience { surface, fond }
 class Feel {
   static bool soundOn = true;
   static bool hapticsOn = true;
-  static int targetFps = 30;
+  static int targetFps = 60;
   /// Masque toute l'interface (accueil & plongée) pour prendre des captures propres.
   static final hideUi = ValueNotifier<bool>(false);
   static void setHideUi(bool on) => hideUi.value = on;
@@ -70,7 +70,7 @@ class Feel {
     final prefs = await SharedPreferences.getInstance();
     soundOn = prefs.getBool('reglage_son') ?? true;
     hapticsOn = prefs.getBool('reglage_vibration') ?? true;
-    final fps = prefs.getInt('reglage_fps') ?? 30;
+    final fps = prefs.getInt('reglage_fps') ?? 60;
     targetFps = fps >= 60 ? 60 : 30;
     final ann = prefs.getStringList('reglage_annonces');
     if (ann != null) announces = ann.toSet();
