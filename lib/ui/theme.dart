@@ -110,6 +110,9 @@ class GameIcon extends StatelessWidget {
     'rank_species': Icons.menu_book_rounded,
     'rank_size': Icons.straighten_rounded,
     'rank_combo': Icons.whatshot_rounded,
+    'rank_level': Icons.trending_up_rounded,
+    'rank_boss': Icons.shield_rounded,
+    'rank_worlds': Icons.public_rounded,
   };
 }
 

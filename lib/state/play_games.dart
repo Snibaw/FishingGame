@@ -35,6 +35,9 @@ class PlayGames extends ChangeNotifier {
     'rank_size': 'CgkI1ZXruJ0LEAIQBQ',
     'rank_combo': 'CgkI1ZXruJ0LEAIQBg',
     'ascension': 'CgkI1ZXruJ0LEAIQBw',
+    'rank_level': 'CgkI1ZXruJ0LEAIQLw',
+    'rank_boss': 'CgkI1ZXruJ0LEAIQMA',
+    'rank_worlds': 'CgkI1ZXruJ0LEAIQMQ',
   };
 
   /// Succès Google Play : id du jeu (achievements.dart) vers id Play Console (CgkI...).
@@ -194,7 +197,7 @@ class PlayGames extends ChangeNotifier {
     }
   }
 
-  /// Les 7 records du joueur.
+  /// Les 10 records du joueur.
   Map<String, int> scoresOf(Player p) => {
         'rank_gold': p.totalGoldEarned,
         'rank_depth': p.bestDepth.round(),
@@ -203,6 +206,9 @@ class PlayGames extends ChangeNotifier {
         'rank_size': p.biggestFishCm.round(),
         'rank_combo': p.bestCombo,
         'ascension': p.ascensions,
+        'rank_level': p.bestAscensionLevel > p.level ? p.bestAscensionLevel : p.level,
+        'rank_boss': p.bossWins,
+        'rank_worlds': (p.bestDepthOf(0) + p.bestDepthOf(1) + p.bestDepthOf(2) + p.bestDepthOf(3)).round(),
       };
 
   // --- Records et succès déjà envoyés (gardés sur le téléphone, par compte Google) ---

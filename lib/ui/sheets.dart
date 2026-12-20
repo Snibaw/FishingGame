@@ -2293,6 +2293,15 @@ class _LeaderboardState extends State<_Leaderboard> {
       _Board('rank_size', 'Plus gros poisson', p.biggestFishCm, '${p.biggestFishCm.round()}', 'cm'),
       _Board('rank_combo', 'Combo', p.bestCombo.toDouble(), '${p.bestCombo}', 'esquives'),
       _Board('ascension', 'Ascensions', p.ascensions.toDouble(), '${p.ascensions}', p.ascensions > 1 ? 'ascensions' : 'ascension'),
+      _Board('rank_level', 'Niveau maximum', (p.bestAscensionLevel > p.level ? p.bestAscensionLevel : p.level).toDouble(),
+          '${p.bestAscensionLevel > p.level ? p.bestAscensionLevel : p.level}', 'niv.'),
+      _Board('rank_boss', 'Boss vaincus', p.bossWins.toDouble(), '${p.bossWins}', 'boss'),
+      _Board(
+          'rank_worlds',
+          'Mondes',
+          (p.bestDepthOf(0) + p.bestDepthOf(1) + p.bestDepthOf(2) + p.bestDepthOf(3)),
+          '${(p.bestDepthOf(0) + p.bestDepthOf(1) + p.bestDepthOf(2) + p.bestDepthOf(3)).round()}',
+          'm'),
     ];
   }
 
