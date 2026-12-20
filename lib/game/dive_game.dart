@@ -3333,7 +3333,7 @@ class DiveGame extends FlameGame {
     }
     canvas.restore();
 
-    if (stats.cards.sonar && phase == DivePhase.descending) _drawSonar(canvas, w, h);
+    if (!Feel.hideUi.value && stats.cards.sonar && phase == DivePhase.descending) _drawSonar(canvas, w, h);
 
     if (flash > 0) {
       canvas.drawRect(
@@ -3346,16 +3346,18 @@ class DiveGame extends FlameGame {
       );
     }
 
-    if (_shark >= 0 && phase == DivePhase.descending) _drawShark(canvas, w, h);
+    if (!Feel.hideUi.value && _shark >= 0 && phase == DivePhase.descending) _drawShark(canvas, w, h);
     _drawHud(canvas, w, h);
     if (phase == DivePhase.descending) {
-      for (var i = 0; i < slots.length; i++) {
-        _drawPowerButton(canvas, slots[i], powerButtonOf(i));
+      if (!Feel.hideUi.value) {
+        for (var i = 0; i < slots.length; i++) {
+          _drawPowerButton(canvas, slots[i], powerButtonOf(i));
+        }
       }
       _drawPowerAuras(canvas);
     }
-    if (_cutVisible) _drawCutButton(canvas);
-    if (_lockVisible) _drawLockButton(canvas);
+    if (!Feel.hideUi.value && _cutVisible) _drawCutButton(canvas);
+    if (!Feel.hideUi.value && _lockVisible) _drawLockButton(canvas);
     if (phase == DivePhase.reeling) {
       if (_boss != null) {
         _boss!.render(canvas, w, h);

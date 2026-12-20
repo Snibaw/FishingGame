@@ -89,7 +89,7 @@ class _ThermalForgeFight extends _HuntFight {
   _ThermalForgeFight(super.g, super.fish) {
     final apex = g.stats.apexMode && fish.s.boss;
     capture = fish.s.boss ? 0.12 : 0.20;
-    _maxTimer = apex ? 10.5 : (fish.s.boss ? 14.0 : 12.0);
+    _maxTimer = apex ? 12.0 : (fish.s.boss ? 15.0 : 12.0);
     _timer = _maxTimer;
     _goalHits = (fish.s.boss
             ? (fish.s.minDepth >= 140 ? 8 : (fish.s.minDepth >= 90 ? 7 : 6))
@@ -129,7 +129,7 @@ class _ThermalForgeFight extends _HuntFight {
 
   void _miss(String msg) {
     _heat = 0;
-    _timer = max(0, _timer - (fish.s.boss ? 3.2 : 2.6));
+    _timer = max(0, _timer - (fish.s.boss ? 3.0 : 2.6));
     capture = max(0.02, capture - (fish.s.boss ? 0.08 : 0.06));
     _bitten(msg);
     _pickZone();
@@ -190,14 +190,14 @@ class _ThermalForgeFight extends _HuntFight {
       _flash = 1.0;
       _pause = 0.26;
       _heat = 0;
-      _timer = min(_maxTimer, _timer + (fish.s.boss ? 1.8 : 1.6));
+      if (!fish.s.boss) _timer = min(_maxTimer, _timer + 1.6);
       capture = min(1.0, _hits / _goalHits);
       Feel.play(Sfx.pieces);
       final done = _hits >= _goalHits;
-      _gain(0, done ? 'Parfait !' : 'Trempe ! +1,8s', Offset(g.size.x / 2, g.size.y * 0.36));
+      _gain(0, done ? 'Parfait !' : (fish.s.boss ? 'Trempe !' : 'Trempe ! +1,6s'), Offset(g.size.x / 2, g.size.y * 0.36));
       if (!done) _pickZone();
     } else if (_heat > 0.10) {
-      _miss('Raté !');
+      _miss(fish.s.boss ? 'Raté ! -3s' : 'Raté !');
     }
   }
 
@@ -276,8 +276,8 @@ class _VolcanicPulseRingFight extends _HuntFight {
             ? 11
             : (fish.s.minDepth >= 290 ? 10 : (fish.s.minDepth >= 240 ? 9 : 8))) +
         (apex ? 4 : 0);
-    _maxTimer = apex ? 11.5 : 15.0;
-    _timer = apex ? 10.0 : 12.5;
+    _maxTimer = apex ? 12.0 : 15.0;
+    _timer = _maxTimer;
     _baseSpeed = (0.48 + ((fish.s.minDepth - 200) / 150).clamp(0.0, 1.0) * 0.14) * (apex ? 1.35 : 1.0);
     _speed = _baseSpeed;
     _pickZone();
@@ -353,7 +353,6 @@ class _VolcanicPulseRingFight extends _HuntFight {
       _hits++;
       _flash = 1.0;
       _pause = 0.24;
-      _timer = min(_maxTimer, _timer + 1.5);
       capture = min(1.0, _hits / _goalHits);
       Feel.play(Sfx.pieces);
       if (_phase > _lastPhase) {
@@ -361,11 +360,11 @@ class _VolcanicPulseRingFight extends _HuntFight {
         g._showBanner('Phase 2 ! Plus vite !', 1.4, const Color(0xFFFF8A65));
       }
       final done = _hits >= _goalHits;
-      _gain(0, done ? 'Brisé !' : 'Touché ! +1,5s', Offset(g.size.x / 2, g.size.y * 0.36));
+      _gain(0, done ? 'Brisé !' : 'Touché !', Offset(g.size.x / 2, g.size.y * 0.36));
       if (!done) _pickZone();
     } else {
-      _timer = max(0, _timer - 2.8);
-      _bitten('Raté ! -2,8s');
+      _timer = max(0, _timer - 2.5);
+      _bitten('Raté ! -2,5s');
     }
   }
 
@@ -438,8 +437,8 @@ class _VolcanicReverseRingFight extends _HuntFight {
     final apex = g.stats.apexMode;
     capture = 0.0;
     _goalHits = (fish.s.minDepth >= 450 ? 12 : 10) + (apex ? 4 : 0);
-    _maxTimer = apex ? 12.5 : 16.5;
-    _timer = apex ? 10.5 : 13.5;
+    _maxTimer = apex ? 12.0 : 15.0;
+    _timer = _maxTimer;
     _baseSpeed = (0.44 + ((fish.s.minDepth - 400) / 100).clamp(0.0, 1.0) * 0.10) * (apex ? 1.35 : 1.0);
     _speed = _baseSpeed;
     _zoneStart = 0.48;
@@ -508,7 +507,6 @@ class _VolcanicReverseRingFight extends _HuntFight {
       _hits++;
       _flash = 1.0;
       _pause = 0.24;
-      _timer = min(_maxTimer, _timer + 1.6);
       capture = min(1.0, _hits / _goalHits);
       // Change parfois le sens de dérive de la cible dorée pour corser le rythme.
       if (_hits % 2 == 0) _zoneVel = -_zoneVel;
@@ -518,7 +516,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
         g._showBanner('Phase $_phase ! La forge s\'emballe !', 1.4, const Color(0xFFFF5252));
       }
       final done = _hits >= _goalHits;
-      _gain(0, done ? 'Vaincu !' : 'Revers ! +1,6s', Offset(g.size.x / 2, g.size.y * 0.36));
+      _gain(0, done ? 'Vaincu !' : 'Revers !', Offset(g.size.x / 2, g.size.y * 0.36));
     } else {
       _timer = max(0, _timer - 3.0);
       _bitten('Raté ! -3,0s');
