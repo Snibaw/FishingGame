@@ -79,8 +79,6 @@ class _PortState extends State<_Port> {
                 label: const Text('Tout récolter'),
               ),
           ]),
-          const SizedBox(height: 10),
-          _PortExchangerBanner(player: p),
           const SizedBox(height: 12),
           for (final t in BoatType.values) _BoatCard(player: p, type: t),
         ],
@@ -89,64 +87,8 @@ class _PortState extends State<_Port> {
   }
 }
 
-/// Bannière indépendante du changeur de monnaie en haut du port (taux dynamique par monde).
-class _PortExchangerBanner extends StatelessWidget {
-  const _PortExchangerBanner({required this.player});
-  final Player player;
-
-  @override
-  Widget build(BuildContext context) {
-    final w = player.world;
-    final rate = player.exchangerRateOf(w);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE8F7FA),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Sea.teal, width: 2),
-      ),
-      child: Row(children: [
-        const Icon(Icons.currency_exchange_rounded, color: Sea.teal, size: 22),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Changeur · Monde ${w + 1}',
-                  style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13.5)),
-              Text(
-                rate > 0 ? '1 écaille ≈ ${shortNumber(rate.round())} or' : 'Cours en initialisation',
-                style: const TextStyle(color: Color(0xFF00695C), fontWeight: FontWeight.w700, fontSize: 11.5),
-              ),
-            ],
-          ),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: Sea.teal,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            minimumSize: const Size(0, 34),
-          ),
-          onPressed: () => _showExchangerSheet(context, player, initialChart: false),
-          child: const Text('Convertir', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
-        ),
-        const SizedBox(width: 6),
-        OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: Sea.teal,
-            side: const BorderSide(color: Sea.teal, width: 1.5),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            minimumSize: const Size(0, 34),
-          ),
-          onPressed: () => _showExchangerSheet(context, player, initialChart: true),
-          child: const Text('Voir le cours', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
-        ),
-      ]),
-    );
-  }
-}
-
-Future<void> _showExchangerSheet(BuildContext context, Player player, {bool initialChart = false}) {
+/// Ouvre la feuille du changeur dynamique (Convertir + graphique Voir le cours).
+Future<void> showExchangerSheet(BuildContext context, Player player, {bool initialChart = false}) {
   Feel.play(Sfx.clic);
   return showWoodSheet<void>(
     context: context,

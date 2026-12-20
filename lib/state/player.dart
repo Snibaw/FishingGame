@@ -1443,6 +1443,8 @@ class Player extends ChangeNotifier {
   static const int aquariumMaxUses = 2;
   static const Duration aquariumCooldown = Duration(hours: 2);
   final List<String?> aquariumFish = List<String?>.filled(aquariumMaxTanks, null);
+  final List<String?> aquariumVariants = List<String?>.filled(aquariumMaxTanks, null);
+  final List<String?> aquariumMutations = List<String?>.filled(aquariumMaxTanks, null);
   final List<int> aquariumLevels = List<int>.filled(aquariumMaxTanks, 0);
   int aquariumDecor = 0;
   int aquariumFedUntil = 0; // timestamp ms fin de période Nourrir
@@ -1526,14 +1528,54 @@ class Player extends ChangeNotifier {
     return true;
   }
 
-  void setTankFish(int i, String? speciesId) {
+  Variant tankVariant(int i) {
+    final id = (i >= 0 && i < aquariumMaxTanks) ? aquariumFish[i] : null;
+    if (id == null) return Variant.normal;
+    final e = bestiary[id];
+    if (e == null) return Variant.normal;
+    final chosenName = aquariumVariants[i];
+    if (chosenName != null && (chosenName == Variant.normal.name || e.variants.contains(chosenName))) {
+      return Variant.values.where((v) => v.name == chosenName).firstOrNull ?? Variant.normal;
+    }
+    if (e.variants.isEmpty) return Variant.normal;
+    return e.variants
+        .map((n) => Variant.values.where((v) => v.name == n).firstOrNull ?? Variant.normal)
+        .reduce((a, b) => a.index > b.index ? a : b);
+  }
+
+  Mutation tankMutation(int i) {
+    final id = (i >= 0 && i < aquariumMaxTanks) ? aquariumFish[i] : null;
+    if (id == null) return Mutation.aucune;
+    final e = bestiary[id];
+    if (e == null) return Mutation.aucune;
+    final chosenName = aquariumMutations[i];
+    if (chosenName != null && (chosenName == Mutation.aucune.name || e.mutations.contains(chosenName))) {
+      return Mutation.values.where((m) => m.name == chosenName).firstOrNull ?? Mutation.aucune;
+    }
+    return Mutation.aucune;
+  }
+
+  void setTankFish(int i, String? speciesId, {Variant? variant, Mutation? mutation}) {
     if (i < 0 || i >= aquariumMaxTanks || aquariumLevels[i] <= 0) return;
     if (speciesId != null) {
-      if (!bestiary.containsKey(speciesId)) return;
+      final e = bestiary[speciesId];
+      if (e == null) return;
       final sp = speciesById(speciesId);
       if (i >= 6 && sp.minDepth < 1000) return;
+      final validVar = variant != null && (variant == Variant.normal || e.variants.contains(variant.name))
+          ? variant.name
+          : null;
+      final validMut = mutation != null && (mutation == Mutation.aucune || e.mutations.contains(mutation.name))
+          ? mutation.name
+          : null;
+      aquariumFish[i] = speciesId;
+      aquariumVariants[i] = validVar;
+      aquariumMutations[i] = validMut;
+    } else {
+      aquariumFish[i] = null;
+      aquariumVariants[i] = null;
+      aquariumMutations[i] = null;
     }
-    aquariumFish[i] = speciesId;
     _changed();
   }
 
@@ -1571,12 +1613,8 @@ class Player extends ChangeNotifier {
     for (var i = 0; i < aquariumMaxTanks; i++) {
       final id = aquariumFish[i];
       if (id == null || aquariumLevels[i] <= 0) continue;
-      final e = bestiary[id];
-      if (e == null) continue;
-      final bestVar = e.variants.isEmpty
-          ? Variant.normal
-          : e.variants.map((n) => Variant.values.where((v) => v.name == n).firstOrNull ?? Variant.normal).reduce((a, b) => a.index > b.index ? a : b);
-      pct += aquariumGoldPct(speciesById(id), bestVar, Mutation.aucune, aquariumLevels[i]);
+      if (!bestiary.containsKey(id)) continue;
+      pct += aquariumGoldPct(speciesById(id), tankVariant(i), tankMutation(i), aquariumLevels[i]);
     }
     final feedBonus = 1.0 + aquariumFeedUsesActive * 0.50; // +50% / +100% (×2)
     final bonus = (1 + aquariumDecor * 0.01) * feedBonus;
@@ -1588,12 +1626,8 @@ class Player extends ChangeNotifier {
     for (var i = 0; i < aquariumMaxTanks; i++) {
       final id = aquariumFish[i];
       if (id == null || aquariumLevels[i] <= 0) continue;
-      final e = bestiary[id];
-      if (e == null) continue;
-      final bestVar = e.variants.isEmpty
-          ? Variant.normal
-          : e.variants.map((n) => Variant.values.where((v) => v.name == n).firstOrNull ?? Variant.normal).reduce((a, b) => a.index > b.index ? a : b);
-      pct += aquariumVariantPct(speciesById(id), bestVar, aquariumLevels[i]);
+      if (!bestiary.containsKey(id)) continue;
+      pct += aquariumVariantPct(speciesById(id), tankVariant(i), aquariumLevels[i]);
     }
     final decorActiveBonus = 1.0 + aquariumDecorUsesActive * 0.25; // +25% / +50%
     final bonus = (1 + aquariumDecor * 0.01) * decorActiveBonus;
@@ -2571,6 +2605,8 @@ class Player extends ChangeNotifier {
         'startDepth': startDepth,
         'lure': activeLure?.name,
         'aqFish': aquariumFish,
+        'aqVar': aquariumVariants,
+        'aqMut': aquariumMutations,
         'aqLv': aquariumLevels,
         'aqDecor': aquariumDecor,
         'aqFed': aquariumFedUntil,
@@ -2697,9 +2733,13 @@ class Player extends ChangeNotifier {
     startDepth = (j['startDepth'] as num?)?.toDouble() ?? 0;
     activeLure = Lure.values.where((l) => l.name == j['lure']).firstOrNull;
     final aqF = j['aqFish'] as List<dynamic>?;
+    final aqV = j['aqVar'] as List<dynamic>?;
+    final aqM = j['aqMut'] as List<dynamic>?;
     final aqL = j['aqLv'] as List<dynamic>?;
     for (var i = 0; i < aquariumMaxTanks; i++) {
       aquariumFish[i] = (aqF != null && i < aqF.length) ? aqF[i] as String? : null;
+      aquariumVariants[i] = (aqV != null && i < aqV.length) ? aqV[i] as String? : null;
+      aquariumMutations[i] = (aqM != null && i < aqM.length) ? aqM[i] as String? : null;
       aquariumLevels[i] = (aqL != null && i < aqL.length) ? (aqL[i] as int? ?? 0) : 0;
     }
     aquariumDecor = j['aqDecor'] as int? ?? 0;

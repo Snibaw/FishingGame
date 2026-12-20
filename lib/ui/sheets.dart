@@ -24,6 +24,7 @@ import '../state/updates.dart';
 import '../state/player.dart';
 import 'aquarium.dart';
 import 'fx.dart' show CardFace, LivelyCard, SizeCompare, drawPendingCards, showCardUpgradeFx, showCardUpgradePick;
+import 'port.dart' show showExchangerSheet;
 import 'theme.dart';
 
 /// Un poisson dessiné, pour les menus.
@@ -2083,6 +2084,116 @@ Future<void> showShopSheet(BuildContext context, Player player) {
               Text(shortNumber(player.scales), style: const TextStyle(fontSize: 18, color: Color(0xFF11998D), fontWeight: FontWeight.bold)),
             ]),
             const SizedBox(height: 10),
+            Builder(builder: (_) {
+              final w = player.world;
+              final rate = player.exchangerRateOf(w);
+              return Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFEAF9FC), Color(0xFFFFFFFF)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: Sea.teal, width: 2.2),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x1800695C), blurRadius: 8, offset: Offset(0, 3)),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(children: [
+                      Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
+                          color: Sea.teal.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(Icons.currency_exchange_rounded, color: Sea.teal, size: 22),
+                      ),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text(
+                          'Changeur du port',
+                          style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Sea.teal,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          'MONDE ${w + 1}',
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11),
+                        ),
+                      ),
+                    ]),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF3FBFC),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFB2DFDB), width: 1.2),
+                      ),
+                      child: rate > 0
+                          ? Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Text('Cours actuel : ',
+                                    style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                                const Text('1 ', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13.5)),
+                                const GameIcon('scale', size: 15),
+                                const Text('  ≈  ', style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 13)),
+                                Text('${shortNumber(rate.round())} ',
+                                    style: const TextStyle(color: Color(0xFF00695C), fontWeight: FontWeight.w900, fontSize: 13.5)),
+                                const GameIcon('coin', size: 15),
+                              ],
+                            )
+                          : const Text(
+                              'Cours en cours d\'initialisation',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 12.5),
+                            ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Sea.teal,
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          onPressed: () => showExchangerSheet(ctx, player, initialChart: false),
+                          icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                          label: const Text('Convertir', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Sea.teal,
+                            side: const BorderSide(color: Sea.teal, width: 1.8),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          onPressed: () => showExchangerSheet(ctx, player, initialChart: true),
+                          icon: const Icon(Icons.show_chart_rounded, size: 18),
+                          label: const Text('Voir le cours', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                        ),
+                      ),
+                    ]),
+                  ],
+                ),
+              );
+            }),
             if (player.unlocked(Feature.cartes)) ...[
               const _ShopSection(icon: 'card', title: 'Cartes'),
             ],

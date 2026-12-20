@@ -342,7 +342,31 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                               onTap: lv > 0 ? () => _pickAquariumFish(ctx, p, i) : null,
                               child: Center(
                                 child: sp != null
-                                    ? FishIcon(species: sp, size: 46)
+                                    ? Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          FishIcon(species: sp, size: 40),
+                                          Builder(builder: (_) {
+                                            final v = p.tankVariant(i);
+                                            final m = p.tankMutation(i);
+                                            final tags = [
+                                              if (v != Variant.normal) v.label,
+                                              if (m != Mutation.aucune) m.label,
+                                            ];
+                                            if (tags.isEmpty) return const SizedBox.shrink();
+                                            return Text(
+                                              tags.join(' + '),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: v != Variant.normal ? const Color(0xFFB8860B) : Sea.inkSoft,
+                                                fontSize: 9.5,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            );
+                                          }),
+                                        ],
+                                      )
                                     : Icon(lv > 0 ? Icons.add_circle_outline_rounded : Icons.lock_rounded,
                                         color: Sea.inkSoft, size: 32),
                               ),
@@ -487,35 +511,233 @@ class _LiveTankPainter extends CustomPainter {
 }
 
 Future<void> _pickAquariumFish(BuildContext ctx, Player player, int tankIdx) async {
-  final owned = player.bestiary.keys.map(speciesById).toList()..sort((a, b) => b.value.compareTo(a.value));
   await showWoodSheet(
     context: ctx,
     backgroundColor: Sea.cream,
     isScrollControlled: true,
     builder: (d) => DraggableScrollableSheet(
       expand: false,
-      initialChildSize: 0.7,
-      builder: (d, sc) => ListView(
-        controller: sc,
-        padding: const EdgeInsets.all(14),
-        children: [
-          const Text('Choisir un poisson', style: Sea.titleStyle),
-          const SizedBox(height: 8),
-          for (final s in owned)
-            ListTile(
-              leading: FishIcon(species: s, size: 38),
-              title: Text(s.name, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800)),
-              subtitle: Text('Rareté : ${s.rarity.label}', style: const TextStyle(color: Sea.inkSoft)),
-              onTap: () {
-                Feel.play(Sfx.clic);
-                player.setTankFish(tankIdx, s.id);
-                Navigator.pop(d);
-              },
-            ),
-        ],
-      ),
+      initialChildSize: 0.78,
+      maxChildSize: 0.94,
+      builder: (d, sc) => _AquariumFishPicker(player: player, tankIdx: tankIdx, scroll: sc),
     ),
   );
+}
+
+class _AquariumFishPicker extends StatefulWidget {
+  const _AquariumFishPicker({required this.player, required this.tankIdx, required this.scroll});
+  final Player player;
+  final int tankIdx;
+  final ScrollController scroll;
+
+  @override
+  State<_AquariumFishPicker> createState() => _AquariumFishPickerState();
+}
+
+class _AquariumFishPickerState extends State<_AquariumFishPicker> {
+  final _searchCtrl = TextEditingController();
+  String _query = '';
+  Species? _selected;
+  Variant _variant = Variant.normal;
+  Mutation _mutation = Mutation.aucune;
+
+  @override
+  void initState() {
+    super.initState();
+    final curId = widget.player.aquariumFish[widget.tankIdx];
+    if (curId != null && widget.player.bestiary.containsKey(curId)) {
+      _selected = speciesById(curId);
+      _variant = widget.player.tankVariant(widget.tankIdx);
+      _mutation = widget.player.tankMutation(widget.tankIdx);
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  void _selectSpecies(Species s) {
+    final e = widget.player.bestiary[s.id];
+    final bestVar = (e == null || e.variants.isEmpty)
+        ? Variant.normal
+        : e.variants
+            .map((n) => Variant.values.where((v) => v.name == n).firstOrNull ?? Variant.normal)
+            .reduce((a, b) => a.index > b.index ? a : b);
+    final firstMut = (e == null || e.mutations.isEmpty)
+        ? Mutation.aucune
+        : (e.mutations
+            .map((n) => Mutation.values.where((m) => m.name == n).firstOrNull ?? Mutation.aucune)
+            .firstOrNull ?? Mutation.aucune);
+    setState(() {
+      _selected = s;
+      _variant = bestVar;
+      _mutation = firstMut;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.player;
+    final isAbyssTank = widget.tankIdx >= 6;
+    final q = _query.trim().toLowerCase();
+    final owned = p.bestiary.keys
+        .map(speciesById)
+        .where((s) => !isAbyssTank || s.minDepth >= 1000)
+        .where((s) => q.isEmpty || s.name.toLowerCase().contains(q))
+        .toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+
+    final sel = _selected;
+    final selEntry = sel == null ? null : p.bestiary[sel.id];
+    final availVariants = <Variant>[
+      Variant.normal,
+      if (selEntry != null)
+        for (final v in Variant.values)
+          if (v != Variant.normal && selEntry.variants.contains(v.name)) v,
+    ];
+    final availMutations = <Mutation>[
+      Mutation.aucune,
+      if (selEntry != null)
+        for (final m in Mutation.values)
+          if (m != Mutation.aucune && selEntry.mutations.contains(m.name)) m,
+    ];
+
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('Choisir un poisson', style: Sea.titleStyle),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _searchCtrl,
+            onChanged: (v) => setState(() => _query = v),
+            decoration: InputDecoration(
+              hintText: 'Rechercher une espèce…',
+              prefixIcon: const Icon(Icons.search_rounded, color: Sea.teal),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () {
+                        _searchCtrl.clear();
+                        setState(() => _query = '');
+                      },
+                    ),
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: Sea.border, width: 1.5),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: Sea.border, width: 1.5),
+              ),
+            ),
+          ),
+          if (sel != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Sea.teal, width: 2),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  FishIcon(species: sel, size: 36),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(sel.name, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 14)),
+                      Text(
+                        [
+                          if (_variant != Variant.normal) _variant.label else 'Normal',
+                          if (_mutation != Mutation.aucune) _mutation.label,
+                        ].join(' + '),
+                        style: const TextStyle(color: Color(0xFF00695C), fontWeight: FontWeight.w800, fontSize: 12),
+                      ),
+                    ]),
+                  ),
+                  FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: Sea.teal, padding: const EdgeInsets.symmetric(horizontal: 12)),
+                    onPressed: () {
+                      Feel.play(Sfx.clic);
+                      p.setTankFish(widget.tankIdx, sel.id, variant: _variant, mutation: _mutation);
+                      Navigator.pop(context);
+                    },
+                    child: const Text('Placer', style: TextStyle(fontWeight: FontWeight.w900)),
+                  ),
+                ]),
+                const SizedBox(height: 8),
+                const Text('Variante pêchée', style: TextStyle(color: Sea.inkSoft, fontSize: 11, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Wrap(spacing: 6, runSpacing: 4, children: [
+                  for (final v in availVariants)
+                    ChoiceChip(
+                      label: Text(v.label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                      selected: _variant == v,
+                      selectedColor: v.color.withValues(alpha: 0.35),
+                      onSelected: (_) => setState(() => _variant = v),
+                    ),
+                ]),
+                const SizedBox(height: 6),
+                const Text('Mutation pêchée', style: TextStyle(color: Sea.inkSoft, fontSize: 11, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Wrap(spacing: 6, runSpacing: 4, children: [
+                  for (final m in availMutations)
+                    ChoiceChip(
+                      label: Text(m == Mutation.aucune ? 'Aucune' : m.label,
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                      selected: _mutation == m,
+                      selectedColor: const Color(0xFFFFD54F).withValues(alpha: 0.45),
+                      onSelected: (_) => setState(() => _mutation = m),
+                    ),
+                ]),
+              ]),
+            ),
+          ],
+        ]),
+      ),
+      Expanded(
+        child: owned.isEmpty
+            ? const Center(
+                child: Text('Aucun poisson trouvé.', style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
+              )
+            : ListView.builder(
+                controller: widget.scroll,
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+                itemCount: owned.length,
+                itemBuilder: (_, idx) {
+                  final s = owned[idx];
+                  final e = p.bestiary[s.id];
+                  final isSel = _selected?.id == s.id;
+                  final subParts = <String>[
+                    'Rareté : ${s.rarity.label}',
+                    if (e != null && e.variants.isNotEmpty) '${e.variants.length} var.',
+                    if (e != null && e.mutations.isNotEmpty) '${e.mutations.length} mut.',
+                  ];
+                  return ListTile(
+                    selected: isSel,
+                    selectedTileColor: Sea.teal.withValues(alpha: 0.12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    leading: FishIcon(species: s, size: 38),
+                    title: Text(s.name, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800)),
+                    subtitle: Text(subParts.join(' · '), style: const TextStyle(color: Sea.inkSoft, fontSize: 12)),
+                    onTap: () {
+                      Feel.play(Sfx.clic);
+                      _selectSpecies(s);
+                    },
+                  );
+                },
+              ),
+      ),
+    ]);
+  }
 }
 
 // ---------------------------------------------------------------------------
