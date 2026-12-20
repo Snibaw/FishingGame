@@ -376,6 +376,7 @@ class Player extends ChangeNotifier {
     if (amount <= 0) return;
     final sum = gold.toDouble() + amount.toDouble();
     gold = sum >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : sum.round();
+    if (gold > maxGoldHeld) maxGoldHeld = gold;
     if (countTotal) {
       final tot = totalGoldEarned.toDouble() + amount.toDouble();
       totalGoldEarned = tot >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : tot.round();
@@ -1105,7 +1106,7 @@ class Player extends ChangeNotifier {
   double bestDepthOf(int w) => switch (w) { 1 => bestDepth2, 2 => bestDepth3, 3 => bestDepth4, _ => bestDepth };
 
   // --- Records (écran Classements) ---
-  int totalGoldEarned = 0, bestDiveGold = 0, bestCombo = 0;
+  int totalGoldEarned = 0, maxGoldHeld = 0, bestDiveGold = 0, bestCombo = 0;
   double biggestFishCm = 0;
   String? biggestFishId;
 
@@ -2475,7 +2476,7 @@ class Player extends ChangeNotifier {
         'bestDepth4': bestDepth4,
         'cycleBestDepth': {for (final e in cycleBestDepth.entries) '${e.key}': e.value},
         'wanted': wanted,
-        'rec': {'g': totalGoldEarned, 'd': bestDiveGold, 'c': bestCombo, 'f': biggestFishCm, 'fi': biggestFishId},
+        'rec': {'g': totalGoldEarned, 'mg': maxGoldHeld, 'd': bestDiveGold, 'c': bestCombo, 'f': biggestFishCm, 'fi': biggestFishId},
         'bait': bait?.name,
         'packs': cardPacksBought,
         'packsBy': {for (final e in packsBought.entries) e.key.name: e.value},
@@ -2680,6 +2681,7 @@ class Player extends ChangeNotifier {
     wanted = j['wanted'] as String?;
     final rec = j['rec'] as Map<String, dynamic>?;
     totalGoldEarned = rec?['g'] as int? ?? 0;
+    maxGoldHeld = max(rec?['mg'] as int? ?? 0, max(max(gold0, gold2), max(gold3, gold4)));
     bestDiveGold = rec?['d'] as int? ?? 0;
     bestCombo = rec?['c'] as int? ?? 0;
     biggestFishCm = (rec?['f'] as num?)?.toDouble() ?? 0;

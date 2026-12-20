@@ -2343,7 +2343,7 @@ class _LeaderboardState extends State<_Leaderboard> {
   List<_Board> get _boards {
     final p = widget.player;
     return [
-      _Board('rank_gold', 'Or total', p.totalGoldEarned.toDouble(), _short(p.totalGoldEarned), 'or'),
+      _Board('rank_gold', 'Or max', p.maxGoldHeld.toDouble(), _short(p.maxGoldHeld), 'or'),
       _Board('rank_depth', 'Profondeur', p.bestDepth, '${p.bestDepth.round()}', 'm'),
       _Board('rank_dive', 'Meilleure plongée', p.bestDiveGold.toDouble(), _short(p.bestDiveGold), 'or'),
       // Espèces et variantes : chaque espèce découverte, plus chaque variante trouvée.

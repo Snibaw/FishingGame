@@ -199,7 +199,7 @@ class PlayGames extends ChangeNotifier {
 
   /// Les 10 records du joueur.
   Map<String, int> scoresOf(Player p) => {
-        'rank_gold': p.totalGoldEarned,
+        'rank_gold': p.maxGoldHeld,
         'rank_depth': p.bestDepth.round(),
         'rank_dive': p.bestDiveGold,
         'rank_species': p.speciesAndVariants,
