@@ -84,12 +84,12 @@ void _drawRingTimer(
 
 /// Mécanique de capture du Monde 3 (poissons de base + boss type 1 : 50/100/150 m) :
 /// Forge Thermique — maintiens pour chauffer, relâche dans la zone dorée qui rétrécit à chaque coup,
-/// avec chronomètre au centre (bonus de temps sur réussite, malus sur erreur/surchauffe).
+/// avec chronomètre au centre qui ne fait que descendre (malus sur erreur/surchauffe).
 class _ThermalForgeFight extends _HuntFight {
   _ThermalForgeFight(super.g, super.fish) {
     final apex = g.stats.apexMode && fish.s.boss;
     capture = fish.s.boss ? 0.12 : 0.20;
-    _maxTimer = apex ? 12.0 : (fish.s.boss ? 15.0 : 12.0);
+    _maxTimer = apex ? 12.0 : 15.0;
     _timer = _maxTimer;
     _goalHits = (fish.s.boss
             ? (fish.s.minDepth >= 140 ? 8 : (fish.s.minDepth >= 90 ? 7 : 6))
@@ -190,14 +190,13 @@ class _ThermalForgeFight extends _HuntFight {
       _flash = 1.0;
       _pause = 0.26;
       _heat = 0;
-      if (!fish.s.boss) _timer = min(_maxTimer, _timer + 1.6);
       capture = min(1.0, _hits / _goalHits);
       Feel.play(Sfx.pieces);
       final done = _hits >= _goalHits;
-      _gain(0, done ? 'Parfait !' : (fish.s.boss ? 'Trempe !' : 'Trempe ! +1,6s'), Offset(g.size.x / 2, g.size.y * 0.36));
+      _gain(0, done ? 'Parfait !' : 'Trempe !', Offset(g.size.x / 2, g.size.y * 0.36));
       if (!done) _pickZone();
     } else if (_heat > 0.10) {
-      _miss(fish.s.boss ? 'Raté ! -3s' : 'Raté !');
+      _miss(fish.s.boss ? 'Raté ! -3s' : 'Raté ! -2,6s');
     }
   }
 
