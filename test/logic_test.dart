@@ -323,11 +323,22 @@ void main() {
     final p = Player()..ascensions = 15..bathyscapheStage = 1;
     expect(p.abyssUnlockedOf(0), isFalse);
     p.rodOvercharge[0] = 10;
+    // Sans les 40 boss classiques battus dans cette ascension, M1 étendu reste verrouillé.
+    expect(p.abyssUnlockedOf(0), isFalse);
+    for (var m = 0; m < 4; m++) {
+      for (final b in bossLadderOf(m).where((b) => b.minDepth < 1000)) {
+        p.bossesBeaten.add(b.id);
+      }
+    }
     expect(p.abyssUnlockedOf(0), isTrue);
     expect(p.abyssUnlockedOf(1), isFalse);
     p.ascensions = 20;
     p.bathyscapheStage = 2;
     p.rodOvercharge[1] = 10;
+    expect(p.abyssUnlockedOf(1), isFalse);
+    for (final b in bossLadderOf(0).where((b) => b.minDepth >= 1000)) {
+      p.bossesBeaten.add(b.id);
+    }
     expect(p.abyssUnlockedOf(1), isTrue);
     expect(DiveStats.abyssPressureMult(1000, 0), closeTo(1.5, 0.01));
     expect(DiveStats.abyssPressureMult(2000, 0), closeTo(4.0, 0.01));

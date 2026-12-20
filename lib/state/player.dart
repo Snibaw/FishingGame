@@ -278,13 +278,37 @@ class Player extends ChangeNotifier {
     return true;
   }
 
+  /// Boss requis dans LA MÊME ascension pour ouvrir les Abysses (1000–2000 m) du monde [w].
+  /// Renvoie `(faits, requis, apexRequis)`.
+  (int, int, bool) abyssBossProgress(int w) {
+    final idx = w.clamp(0, 3);
+    final classic = [
+      for (var m = 0; m < 4; m++)
+        ...bossLadderOf(m).where((b) => b.minDepth < 1000).map((b) => b.id),
+    ];
+    final m1Abyss = bossLadderOf(0).where((b) => b.minDepth >= 1000).map((b) => b.id);
+    final m3Abyss = bossLadderOf(2).where((b) => b.minDepth >= 1000).map((b) => b.id);
+    final needIds = switch (idx) {
+      0 => {...classic},
+      1 => {...classic, ...m1Abyss},
+      2 => {...classic, ...m1Abyss},
+      _ => {...classic, ...m1Abyss, ...m3Abyss},
+    };
+    final needApex = idx >= 2;
+    final pool = needApex ? apexBossesBeaten : bossesBeaten;
+    final done = needIds.where(pool.contains).length;
+    return (done, needIds.length, needApex);
+  }
+
   /// Accès 1000–2000 m dans le monde [w] :
-  /// M1 à P15, M2 à P20, M3 à P25, M4 à P30 + Bathyscaphe étape w+1 + Surcharge de canne 10 ce cycle.
+  /// M1 à P15, M2 à P20, M3 à P25, M4 à P30 + boss requis en 1 ascension + Bathyscaphe étape w+1 + Surcharge 10 ce cycle.
   bool abyssUnlockedOf(int w) {
     final idx = w.clamp(0, 3);
     if (ascensions < bathyscapheMinAsc[idx]) return false;
     if (bathyscapheStage <= idx) return false;
-    return rodOverchargeOf(idx) >= 10;
+    if (rodOverchargeOf(idx) < 10) return false;
+    final (done, need, _) = abyssBossProgress(idx);
+    return done >= need;
   }
 
   bool get abyssUnlocked => abyssUnlockedOf(world);

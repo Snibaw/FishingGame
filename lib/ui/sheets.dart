@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/achievements.dart';
 import '../data/cards.dart';
 import '../data/daily.dart';
+import '../data/endgame.dart';
 import '../data/features.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
@@ -3234,6 +3235,34 @@ Future<void> showWorldsSheet(BuildContext context, Player player) {
                                     ? blurbs[w]
                                     : 'Ascension ${Player.worldAscensions[w]} requise${soon ? '' : ' (tu en as ${player.ascensions})'}',
                                 style: const TextStyle(color: Color(0xDDFFFFFF), fontWeight: FontWeight.w600)),
+                            if (open) ...[
+                              const SizedBox(height: 6),
+                              Builder(builder: (_) {
+                                final abOpen = player.abyssUnlockedOf(w);
+                                final (bDone, bNeed, needApex) = player.abyssBossProgress(w);
+                                final oc = player.rodOverchargeOf(w);
+                                final reqAsc = bathyscapheMinAsc[w];
+                                final bathyOk = player.bathyscapheStage > w;
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: abOpen ? const Color(0x6611998D) : const Color(0x55000000),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: abOpen ? const Color(0xFF4ADE80) : Colors.white24, width: 1),
+                                  ),
+                                  child: Text(
+                                    abOpen
+                                        ? 'Abysses 1000–2000 m : OUVERTS ✓'
+                                        : 'Abysses (1000–2000 m) : P$reqAsc · ${needApex ? 'Apex' : 'Boss'} $bDone/$bNeed (1 asc.) · Bathy. ${bathyOk ? '✓' : 'ét.${w + 1}'} · Surch. $oc/10',
+                                    style: TextStyle(
+                                      color: abOpen ? const Color(0xFFA7F3D0) : const Color(0xFFE2E8F0),
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                );
+                              }),
+                            ],
                           ]),
                         ),
                         if (chosen) const Icon(Icons.check_circle_rounded, color: Sea.gold, size: 28),
