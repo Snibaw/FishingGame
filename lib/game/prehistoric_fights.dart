@@ -130,8 +130,8 @@ class _RedZoneFight extends _HuntFight {
 
   Rect get _area => Rect.fromLTRB(20, 170, g.size.x - 20, g.size.y - 40);
 
-  /// Temps entre l'apparition d'une zone et sa morsure (plus court en profondeur et au fil des vagues).
-  double get _fuse => max(0.58, 1.35 - 0.11 * _depthRank - 0.06 * waves);
+  /// Temps entre l'apparition d'une zone et sa morsure (plus dynamique en profondeur et au fil des vagues).
+  double get _fuse => max(0.48, 1.05 - 0.09 * _depthRank - 0.055 * waves);
 
   /// Où il nage, à sa place (il ne se téléporte jamais).
   Offset get _bossPos => Offset(g.size.x / 2 + sin(t * 0.65) * g.size.x * 0.25, g.size.y * 0.62 + sin(t * 1.15) * g.size.y * 0.1);
@@ -156,7 +156,7 @@ class _RedZoneFight extends _HuntFight {
     bossAt = _bossPos;
     switch (state) {
       case 0:
-        if (stateT > max(0.14, 0.45 - 0.05 * _depthRank - 0.03 * waves)) _startWave();
+        if (stateT > max(0.10, 0.30 - 0.04 * _depthRank - 0.025 * waves)) _startWave();
       case 1:
         for (final z in zones) {
           if (z.done || stateT < z.bite) continue;
@@ -173,7 +173,7 @@ class _RedZoneFight extends _HuntFight {
         if (capture > 0 && zones.every((z) => z.done)) {
           zones.clear();
           waves++;
-          _gain(max(0.052, 0.075 - 0.006 * _depthRank), 'Vague esquivée !', hook - const Offset(0, 50));
+          _gain(max(0.058, 0.085 - 0.006 * _depthRank), 'Vague esquivée !', hook - const Offset(0, 50));
           state = 0;
           stateT = 0;
         }
@@ -181,27 +181,38 @@ class _RedZoneFight extends _HuntFight {
     if (state == 0 || capture <= 0) _checkEnd();
   }
 
-  /// Une vague : salves denses, cercles qui s'enchaînent vers le doigt, toujours avec une zone libre.
+  /// Une vague : salves plus rapides, tailles variées (petit / moyen / grand) et 1 cercle sur 2 sur le joueur.
   void _startWave() {
     state = 1;
     stateT = 0;
     zones.clear();
     final a = _area;
-    final maxSimul = min(7, 4 + _depthRank);
+    final maxSimul = min(8, 4 + _depthRank);
     final first = min(maxSimul, 3 + (waves + _depthRank) ~/ 2);
-    final later = min(12, 5 + waves + _depthRank * 2);
-    final gap = max(0.16, 0.34 - 0.025 * _depthRank - 0.018 * waves);
+    final later = min(14, 6 + waves + _depthRank * 2);
+    final gap = max(0.12, 0.26 - 0.022 * _depthRank - 0.015 * waves);
     var bite = _fuse;
     for (var i = 0; i < first + later; i++) {
       final born = i < first ? 0.0 : (i - first + 1) * gap;
-      bite = i < first ? _fuse + i * gap * 0.7 : max(bite + gap, born + _fuse);
-      final r = min(a.width * 0.22, 52 + g.rng.nextDouble() * 30);
-      bool fits(Offset c) => zones.where((z) => z.born < bite && born < z.bite).every((z) => (z.c - c).distance > z.r + r + 18);
+      bite = i < first ? _fuse + i * gap * 0.65 : max(bite + gap, born + _fuse);
+      // Tailles variées : petit, moyen ou grand cercle selon le rang dans la vague.
+      final sizeTier = (i + waves) % 3;
+      final rawR = switch (sizeTier) {
+        0 => 38 + g.rng.nextDouble() * 14,
+        1 => 60 + g.rng.nextDouble() * 16,
+        _ => 86 + g.rng.nextDouble() * 20,
+      };
+      final r = min(a.width * 0.27, rawR);
+      bool fits(Offset c, {double pad = 14}) =>
+          zones.where((z) => z.born < bite && born < z.bite).every((z) => (z.c - c).distance > z.r + r + pad);
       final alive = zones.where((z) => z.born < bite && born < z.bite).length;
       if (alive >= maxSimul) continue;
       Offset? c;
       final aim = Offset(hook.dx.clamp(a.left, a.right), hook.dy.clamp(a.top, a.bottom));
-      if (i % 2 == 0 && fits(aim)) c = aim;
+      // Un cercle rouge sur deux vise systématiquement la position du joueur.
+      if (i % 2 == 0) {
+        c = aim;
+      }
       for (var tries = 0; c == null && tries < 60; tries++) {
         final p = Offset(a.left + r * 0.6 + g.rng.nextDouble() * (a.width - r * 1.2), a.top + r * 0.6 + g.rng.nextDouble() * (a.height - r * 1.2));
         if (fits(p)) c = p;
@@ -297,8 +308,11 @@ class _LaneFight extends _HuntFight {
   double get _bodyLen => min(g.size.x * 0.55, 220);
   double get _band => max(56.0, _bodyLen * fishHeightRatio(fish.s)) + 20;
 
-  /// Progressif et tendu dès la vague 2, selon la profondeur du boss.
-  double get _warn => max(0.38, (1.05 - 0.09 * _depthRank) - 0.075 * waves - (_frenzy ? 0.06 : 0));
+  /// Préavis lisible et réactif : au moins 0,72 s en normal, un peu plus court (0,55 s min) en Apex.
+  double get _warn {
+    final base = 1.22 - 0.08 * _depthRank - 0.045 * waves - (_frenzy ? 0.04 : 0);
+    return _isApex ? max(0.55, base - 0.14) : max(0.72, base);
+  }
   double get _speed => g.size.y * min(7.2, 2.0 + 0.30 * _depthRank + 0.38 * waves + (_frenzy ? 0.6 : 0));
   double get _rest => max(0.08, 0.42 - 0.045 * waves - (_frenzy ? 0.08 : 0));
   int get _count => min(5, 2 + (waves + _depthRank) ~/ 2 + (_frenzy ? 1 : 0));

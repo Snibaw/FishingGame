@@ -22,8 +22,8 @@ enum Upgrade {
   /// Amélioration rare : 5 niveaux de base + surcharge possible.
   esquive('Esquive', 'Augmente le bonus et le plafond par poisson frôlé sans le toucher', 600, maxLevel: 5, unlockLevel: 14, growth: 3.2, worlds: _all),
 
-  /// Ouvre la fosse (sous 600 m). Proposée seulement après la première ascension.
-  coque('Coque renforcée', 'Résiste à la pression : ouvre la fosse, sous 600 m', 25000, maxLevel: 1, unlockLevel: 11),
+  /// Ouvre la fosse (sous 600 m). Proposée seulement après la première ascension, dans tous les mondes.
+  coque('Coque renforcée', 'Résiste à la pression : ouvre la fosse, sous 600 m', 25000, maxLevel: 1, unlockLevel: 11, worlds: _all),
 
   // Améliorations transversales, disponibles dans tous les mondes.
   epuisette('Épuisette', 'Chance de garder un poisson quand le combat final rate', 500, maxLevel: 10, unlockLevel: 12, growth: 1.5, worlds: _all),
@@ -324,7 +324,7 @@ class DiveStats {
       dodgeStep: 0.05 + 0.01 * l(Upgrade.esquive) + c.dodgeBonus,
       dodgeCap: 3.0 + 0.6 * l(Upgrade.esquive),
       sellMultiplier: (1.0 + 0.12 * l(Upgrade.criee)) * c.sellMult,
-      hull: world >= 1 || l(Upgrade.coque) > 0,
+      hull: l(Upgrade.coque) > 0,
       cards: c,
       world: world,
       shellHits: max(1, 4 - harponLv),

@@ -131,57 +131,90 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
               Text('${shortNumber(player.gold)} or', style: const TextStyle(fontSize: 18, color: Color(0xFFCF8806))),
             ]),
             const SizedBox(height: 12),
-            if (player.ascensions >= 15 || player.currentRodOvercharge > 0 || player.rodAllMaxed())
+            if (player.bathyscapheStage > player.world && player.ascensions >= bathyscapheMinAsc[player.world])
               Container(
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(colors: [Color(0xFFE8EAF6), Color(0xFFE1F5FE)]),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFF4527A0), width: 2),
+                  border: Border.all(
+                    color: player.rodAllMaxed() ? const Color(0xFF4527A0) : const Color(0xFF90A4AE),
+                    width: 2,
+                  ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(children: [
-                      const Expanded(
-                        child: Text('Surcharge de canne',
-                            style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
-                      ),
-                      Text('${player.currentRodOvercharge}/10',
-                          style: const TextStyle(color: Color(0xFF4527A0), fontWeight: FontWeight.w900, fontSize: 14)),
-                    ]),
-                    const SizedBox(height: 4),
-                    Text(
-                      player.currentRodOvercharge >= 10
-                          ? 'Active ce cycle : +30 % or, air & vitesse · 1000–2000 m ouverts (si Bathyscaphe bâti).'
-                          : player.rodAllMaxed()
-                              ? '+3 % or, air & vitesse / niv. · niv. 10 ouvre 1000–2000 m ce cycle.'
-                              : 'Monte toutes les améliorations de cette canne au max pour débloquer.',
-                      style: const TextStyle(color: Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w700),
-                    ),
-                    if (player.currentRodOvercharge < 10 && player.rodAllMaxed()) ...[
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 36,
-                        child: FilledButton(
-                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF4527A0)),
-                          onPressed: player.gold >= player.rodOverchargeCost()
-                              ? () {
-                                  Feel.play(Sfx.legendaire);
-                                  player.buyRodOvercharge();
-                                }
-                              : null,
-                          child: Text(
-                            'Surcharger · ${shortNumber(player.rodOverchargeCost())} or',
-                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
+                child: player.rodAllMaxed()
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(children: [
+                            const Expanded(
+                              child: Text('Surcharge de canne',
+                                  style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+                            ),
+                            Text('${player.currentRodOvercharge}/10',
+                                style: const TextStyle(color: Color(0xFF4527A0), fontWeight: FontWeight.w900, fontSize: 14)),
+                          ]),
+                          const SizedBox(height: 6),
+                          for (final line in [
+                            player.currentRodOvercharge >= 10
+                                ? '+30 % d\'or'
+                                : '+3 % d\'or par niveau (+${player.currentRodOvercharge * 3} %)',
+                            player.currentRodOvercharge >= 10
+                                ? '+30 % d\'air'
+                                : '+3 % d\'air par niveau (+${player.currentRodOvercharge * 3} %)',
+                            player.currentRodOvercharge >= 10
+                                ? '+30 % de vitesse'
+                                : '+3 % de vitesse par niveau (+${player.currentRodOvercharge * 3} %)',
+                            player.currentRodOvercharge >= 10
+                                ? 'Abysses 1000–2000 m ouverts'
+                                : 'Niv. 10 : ouvre 1000–2000 m',
+                          ])
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 2),
+                              child: Text(
+                                line,
+                                style: const TextStyle(
+                                  color: Color(0xFF2E7D32),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          if (player.currentRodOvercharge < 10) ...[
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 36,
+                              child: FilledButton(
+                                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF4527A0)),
+                                onPressed: player.gold >= player.rodOverchargeCost()
+                                    ? () {
+                                        Feel.play(Sfx.legendaire);
+                                        player.buyRodOvercharge();
+                                      }
+                                    : null,
+                                child: Text(
+                                  'Surcharger · ${shortNumber(player.rodOverchargeCost())} or',
+                                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      )
+                    : const Row(
+                        children: [
+                          Icon(Icons.lock_rounded, color: Color(0xFF607D8B), size: 22),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Surcharge de canne',
+                              style: TextStyle(color: Color(0xFF546E7A), fontWeight: FontWeight.w900, fontSize: 15),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                    ],
-                  ],
-                ),
               ),
             for (final u in [...Upgrade.values]..sort((a, b) => a.unlockLevel - b.unlockLevel))
               if (player.upgradeVisible(u) && (player.level >= u.unlockLevel || player.levelOf(u) > 0 || u == Upgrade.coque))
@@ -3249,7 +3282,14 @@ Future<void> showWorldsSheet(BuildContext context, Player player) {
                             Text(
                                 open
                                     ? blurbs[w]
-                                    : 'Ascension ${Player.worldAscensions[w]} requise${soon ? '' : ' (tu en as ${player.ascensions})'}',
+                                    : soon
+                                        ? 'Ascension ${Player.worldAscensions[w]} requise'
+                                        : [
+                                            if (player.ascensions < Player.worldAscensions[w])
+                                              'Ascension ${Player.worldAscensions[w]} requise (${player.ascensions}/${Player.worldAscensions[w]})',
+                                            if (player.level < Player.worldMinLevels[w])
+                                              'Niv. ${Player.worldMinLevels[w]} requis (${player.level}/${Player.worldMinLevels[w]})',
+                                          ].join(' · '),
                                 style: const TextStyle(color: Color(0xDDFFFFFF), fontWeight: FontWeight.w600)),
                             if (open && player.ascensions >= 10 && w <= player.bathyscapheStage) ...[
                               const SizedBox(height: 6),

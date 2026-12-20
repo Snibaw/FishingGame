@@ -189,19 +189,21 @@ class Player extends ChangeNotifier {
   /// Monde où l'on pêche : 0 mer, 1 préhistoire, 2 volcanique, 3 astrale.
   int world = 0;
 
-  /// Ascension qui ouvre chaque monde.
+  /// Ascension et niveau qui ouvrent chaque monde.
   static const worldAscensions = [0, 2, 5, 10];
+  static const worldMinLevels = [1, 50, 100, 250];
   static const worldNames = ['La mer', 'La mer préhistorique', 'Les mers volcaniques', 'La mer astrale'];
 
   /// Mondes jouables.
   static const playableWorlds = 4;
 
-  bool worldUnlocked(int w) => w < playableWorlds && ascensions >= worldAscensions[w];
+  bool worldUnlocked(int w) =>
+      w < playableWorlds && ascensions >= worldAscensions[w] && level >= worldMinLevels[w];
 
   void setWorld(int w) {
     if (!worldUnlocked(w) || w == world) return;
     world = w;
-    if (startDepth > worldBest) startDepth = 0;
+    if (!availableStartDepths.contains(startDepth)) startDepth = 0;
     _changed();
   }
 
@@ -232,7 +234,7 @@ class Player extends ChangeNotifier {
   int get unlockedWorldsScore {
     var total = 0;
     for (var w = 0; w < playableWorlds; w++) {
-      if (worldUnlocked(w)) total++;
+      if (ascensions >= worldAscensions[w]) total++;
       if (abyssUnlockedOf(w)) total++;
     }
     return total;
@@ -260,7 +262,6 @@ class Player extends ChangeNotifier {
     final map = switch (target) { 1 => upgrades2, 2 => upgrades3, 3 => upgrades4, _ => upgrades };
     for (final u in Upgrade.values) {
       if (u.maxLevel <= 0 || !u.worlds.contains(target)) continue;
-      if (u == Upgrade.coque && target > 0) continue;
       if (u == Upgrade.scaphandre) continue;
       if ((map[u] ?? 0) < u.maxLevel) return false;
     }
@@ -273,7 +274,6 @@ class Player extends ChangeNotifier {
     var sum = 0.0;
     for (final u in Upgrade.values) {
       if (u.maxLevel <= 0 || !u.worlds.contains(target)) continue;
-      if (u == Upgrade.coque && target > 0) continue;
       if (u == Upgrade.scaphandre) continue;
       for (var lv = 0; lv < u.maxLevel; lv++) {
         sum += u.costAt(lv) * mult;
@@ -818,8 +818,11 @@ class Player extends ChangeNotifier {
   List<Upgrade> get newUpgrades =>
       Upgrade.values.where((u) => upgradeVisible(u) && upgradeOpen(u) && level >= u.unlockLevel && !seenUpgrades.contains(u.name)).toList();
 
-  /// La coque renforcée n'apparaît qu'après la première ascension.
-  bool upgradeVisible(Upgrade u) => u.worlds.contains(world) && (u != Upgrade.coque || ascensions > 0 || hullHintSeen);
+  /// La coque renforcée n'apparaît qu'après la première ascension ; le scaphandre seulement si les Abysses du monde sont ouverts.
+  bool upgradeVisible(Upgrade u) =>
+      u.worlds.contains(world) &&
+      (u != Upgrade.coque || ascensions > 0 || hullHintSeen) &&
+      (u != Upgrade.scaphandre || abyssUnlocked);
 
   /// Achetable un jour : la coque demande en plus une ascension.
   bool upgradeOpen(Upgrade u) => u != Upgrade.coque || ascensions > 0;
@@ -1246,14 +1249,15 @@ class Player extends ChangeNotifier {
   bool get doubleBaitUnlocked => ascensions >= 4 || constellationBonuses.doubleBait;
   int get maxBaitCharges => 1 + levelOf(Upgrade.boiteAppats);
 
-  bool buyBait(Bait b, {int charges = 1, bool slot2 = false}) {
+  bool buyBait(Bait b, {int? charges, bool slot2 = false}) {
     if (slot2 && !doubleBaitUnlocked) return false;
     final cur = slot2 ? bait2 : bait;
     final curDives = slot2 ? bait2Dives : baitDives;
     if (cur != null && cur != b) return false;
-    final add = min(charges, max(0, maxBaitCharges - curDives));
+    final want = charges ?? maxBaitCharges;
+    final add = min(want, max(0, maxBaitCharges - curDives));
     if (add <= 0) return false;
-    final totalPrice = baitPrice(b) * add;
+    final totalPrice = baitPrice(b);
     if (scales < totalPrice) return false;
     scales -= totalPrice;
     if (slot2) {
