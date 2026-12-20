@@ -1114,7 +1114,7 @@ class _GoalPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Container(
-        padding: const EdgeInsets.fromLTRB(6, 5, 14, 5),
+        padding: const EdgeInsets.fromLTRB(8, 8, 14, 8),
         decoration: BoxDecoration(
           color: Sea.cream,
           borderRadius: BorderRadius.circular(20),
@@ -1133,8 +1133,7 @@ class _GoalPill extends StatelessWidget {
             const SizedBox(width: 8),
             Flexible(
               child: Text(text,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                  softWrap: true,
                   style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 14, decoration: TextDecoration.none)),
             ),
           ],
