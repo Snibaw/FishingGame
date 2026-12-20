@@ -2102,9 +2102,9 @@ Future<void> showShopSheet(BuildContext context, Player player) {
                   icon: 'rod',
                   title: b.label,
                   text: b.description,
-                  price: b.price,
+                  price: player.baitPrice(b),
                   tag: tag,
-                  enabled: (canSlot1 || canSlot2) && player.scales >= b.price,
+                  enabled: (canSlot1 || canSlot2) && player.scales >= player.baitPrice(b),
                   onBuy: () {
                     Feel.play(Sfx.pieces);
                     player.buyBait(b, slot2: !canSlot1 && canSlot2);
@@ -2189,7 +2189,7 @@ class _ShopTile extends StatelessWidget {
             FilledButton(
               onPressed: enabled ? onBuy : null,
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text('$price'),
+                Text(shortNumber(price)),
                 const SizedBox(width: 4),
                 const GameIcon('scale', size: 18),
               ]),

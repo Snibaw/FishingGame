@@ -449,11 +449,12 @@ void main() {
     expect(const MerchantContract(ContractKind.prisesProfondes, 3, 35, 100).text, contains('400\u00A0m'));
   });
 
-  test('étoiles d\'ascension : 1 ★ par 10 niveaux au-delà du record et seuils +20 niveaux', () async {
+  test('étoiles d\'ascension : 1 ★ par 10 niveaux au-delà du record et seuils +25 niveaux / moitié du record', () async {
     expect(Player.ascensionLevelFor(0), 25);
-    expect(Player.ascensionLevelFor(1), 45);
-    expect(Player.ascensionLevelFor(2), 65);
-    expect(Player.ascensionTiersFor(1), [45, 55, 65, 75]);
+    expect(Player.ascensionLevelFor(1), 50);
+    expect(Player.ascensionLevelFor(2), 75);
+    expect(Player.ascensionLevelFor(10), 275);
+    expect(Player.ascensionTiersFor(1), [50, 60, 70, 80]);
 
     final p = Player();
     while (p.level < 35) {
@@ -464,24 +465,43 @@ void main() {
     p.ascend();
     expect(p.constellationStars, 3);
     expect(p.bestAscensionLevel, 35);
-    expect(p.currentAscensionLevel, 45);
+    expect(p.currentAscensionLevel, 50);
 
-    // Refaire l'ascension au niveau 25 (sous le record) ne doit rien rapporter (et est bloqué avant niv. 45).
-    while (p.level < 45) {
+    // Refaire l'ascension au niveau 50 rapporte +1 ★ (nouveau record 50).
+    while (p.level < 50) {
       final (cur, need) = p.levelProgress;
       p.xp += need - cur;
     }
-    expect(p.starsIfAscendNow, 1);
+    expect(p.starsIfAscendNow, 2);
     p.ascend();
-    expect(p.constellationStars, 4);
-    expect(p.bestAscensionLevel, 45);
+    expect(p.constellationStars, 5);
+    expect(p.bestAscensionLevel, 50);
+
+    // Règle max(25 + 25×asc, record÷2) : à asc 10, record 275 -> 275, record 1000 -> 500.
+    p.ascensions = 10;
+    p.bestAscensionLevel = 275;
+    expect(p.currentAscensionLevel, 275);
+    p.bestAscensionLevel = 1000;
+    expect(p.currentAscensionLevel, 500);
+
+    // Arrondi des prix en écailles (cartes et appâts).
+    expect(Player.roundNiceScalePrice(18530), 19000);
+    expect(Player.roundNiceScalePrice(35842921), 36000000);
+    p.scales = 10000;
+    expect(p.packPrice(CardPack.surprise), 400);
+    expect(p.baitPrice(Bait.shiny), Bait.shiny.price);
+    p.scales = 1000000;
+    expect(p.baitPrice(Bait.shiny) % 1000, 0);
+    expect(p.baitPrice(Bait.shiny), greaterThan(Bait.shiny.price));
 
     // Sauvegarde / rechargement conserve cStars et ascBestLv.
+    p.ascensions = 2;
+    p.bestAscensionLevel = 50;
     final raw = p.exportSave();
     final r = Player();
     expect(await r.importSave(raw), isTrue);
-    expect(r.constellationStars, 4);
-    expect(r.bestAscensionLevel, 45);
+    expect(r.constellationStars, 5);
+    expect(r.bestAscensionLevel, 50);
   });
 
   test('mode boss apex : lié au monde, 1 seule victoire Apex par boss et sauvegarde', () async {

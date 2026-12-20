@@ -520,13 +520,14 @@ class Player extends ChangeNotifier {
   // --- Ascension ---
 
   static const ascensionLevel = 25;
-  static const ascensionStep = 20;
+  static const ascensionStep = 25;
 
-  /// Niveau requis pour effectuer l'ascension après `asc` ascensions déjà faites (25, 45, 65…).
+  /// Niveau requis selon le nombre d'ascensions déjà faites (25, 50, 75…, 275 à asc. 10).
   static int ascensionLevelFor(int asc) => ascensionLevel + ascensionStep * asc;
 
-  /// Niveau requis pour la prochaine ascension du joueur.
-  int get currentAscensionLevel => ascensionLevelFor(ascensions);
+  /// Niveau requis pour la prochaine ascension : le plus élevé entre
+  /// `25 + 25 × ascensions` et la moitié du meilleur niveau d'ascension atteint.
+  int get currentAscensionLevel => max(ascensionLevelFor(ascensions), (bestAscensionLevel / 2).ceil());
 
   /// Perles gagnées en faisant l'ascension maintenant.
   int get pearlsForAscension => (pearlsAt(level) * pearlGainMult).round();
@@ -1252,7 +1253,7 @@ class Player extends ChangeNotifier {
     if (cur != null && cur != b) return false;
     final add = min(charges, max(0, maxBaitCharges - curDives));
     if (add <= 0) return false;
-    final totalPrice = b.price * add;
+    final totalPrice = baitPrice(b) * add;
     if (scales < totalPrice) return false;
     scales -= totalPrice;
     if (slot2) {
@@ -1766,10 +1767,21 @@ class Player extends ChangeNotifier {
   /// Rareté minimale garantie des prochains tirages achetés (index de CardRarity), dans l'ordre.
   final List<int> packMins = [];
 
-  /// Seuil à partir duquel les paquets de cartes sont majorés d'un % du surplus d'écailles.
+  /// Seuil à partir duquel les paquets de cartes et les appâts sont majorés d'un % du surplus d'écailles.
   static const int packScaleThreshold = 10000;
 
-  /// Prix de base jusqu'à 10 000 écailles, puis + un pourcentage du surplus (plus élevé sur les paquets rares/dorés).
+  /// Arrondit un prix en écailles vers le haut sur un chiffre rond (ex. 18 530 → 19 000, 35 842 921 → 36 000 000).
+  static int roundNiceScalePrice(num raw) {
+    if (!raw.isFinite || raw <= 0) return 0;
+    if (raw >= Upgrade.maxSafeGold) return Upgrade.maxSafeGold;
+    final v = raw.ceil();
+    if (v < 1000) return v;
+    if (v < 1000000) return ((v + 999) ~/ 1000) * 1000;
+    if (v < 1000000000) return ((v + 999999) ~/ 1000000) * 1000000;
+    return ((v + 999999999) ~/ 1000000000) * 1000000000;
+  }
+
+  /// Prix de base jusqu'à 10 000 écailles, puis + un pourcentage du surplus arrondi au chiffre rond.
   int packPrice(CardPack p) {
     final excess = scales > packScaleThreshold ? scales - packScaleThreshold : 0;
     if (excess <= 0) return p.basePrice;
@@ -1780,9 +1792,14 @@ class Player extends ChangeNotifier {
       CardPack.epique => 0.06,
       CardPack.legendaire => 0.12,
     };
-    final raw = p.basePrice + excess * pct;
-    if (!raw.isFinite || raw >= Upgrade.maxSafeGold) return Upgrade.maxSafeGold;
-    return raw.round();
+    return roundNiceScalePrice(p.basePrice + excess * pct);
+  }
+
+  /// Prix d'un appât : base jusqu'à 10 000 écailles, puis +1 % du surplus arrondi au chiffre rond.
+  int baitPrice(Bait b) {
+    final excess = scales > packScaleThreshold ? scales - packScaleThreshold : 0;
+    if (excess <= 0) return b.price;
+    return roundNiceScalePrice(b.price + excess * 0.01);
   }
 
   bool buyCardPack([CardPack p = CardPack.surprise]) {
