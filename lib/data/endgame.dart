@@ -88,6 +88,30 @@ enum Monument {
 
   /// Nacre noire requise à partir de ★6.
   int nacreAt(int star) => star < 5 ? 0 : (star - 4) * 20;
+
+  /// Texte avec le bonus déjà calculé au niveau [star], puis le gain par étoile restante.
+  String descriptionAt(int star) {
+    final maxed = star >= maxStars;
+    switch (this) {
+      case Monument.phareOr:
+        if (star <= 0) return '+15 % de perles, puis +5 % / ★';
+        final cur = 15 + 5 * (star - 1);
+        return maxed ? '+$cur % de perles' : '+$cur % de perles (+5 % / ★)';
+      case Monument.statueKraken:
+        if (star <= 0) return '+1 emplacement de carte (+1 toutes les 3 ★)';
+        final cur = 1 + (star ~/ 3);
+        final plur = cur > 1 ? 's' : '';
+        return maxed ? '+$cur emplacement$plur de carte' : '+$cur emplacement$plur de carte (+1 toutes les 3 ★)';
+      case Monument.observatoire:
+        if (star <= 0) return '+20 % de variantes, puis +5 % / ★';
+        final cur = 20 + 5 * (star - 1);
+        return maxed ? '+$cur % de variantes' : '+$cur % de variantes (+5 % / ★)';
+      case Monument.grandQuai:
+        if (star <= 0) return '+25 % de production de la flotte, puis +8 % / ★';
+        final cur = 25 + 8 * (star - 1);
+        return maxed ? '+$cur % de production de la flotte' : '+$cur % de production de la flotte (+8 % / ★)';
+    }
+  }
 }
 
 /// Étapes du Bathyscaphe (0 → 4), payées respectivement avec l'or des mondes 1, 2, 3 et 4.
@@ -803,6 +827,26 @@ enum Mascot {
 
   /// Éveil tous les 5 niveaux : demande de la Nacre noire.
   int nacreAt(int level) => (level > 0 && (level + 1) % 5 == 0) ? ((level + 1) ~/ 5) * 15 : 0;
+
+  /// Texte avec le bonus déjà calculé au niveau [lv], puis le gain par niveau restant.
+  String descriptionAt(int lv) {
+    final maxed = lv >= maxLevel;
+    final per = switch (this) {
+      Mascot.mouette => ('+', 15, ' % d\'XP de pêche', '+15 % / niv.'),
+      Mascot.phoque => ('+', 3, ' s d\'air', '+3 s / niv.'),
+      Mascot.crabe => ('+', 15, ' % d\'or de vente', '+15 % / niv.'),
+      Mascot.dragonnet => ('+', 10, ' % de chance de variante', '+10 % / niv.'),
+      Mascot.narval => ('+', 15, ' % d\'écailles gagnées', '+15 % / niv.'),
+      Mascot.pieuvre => ('+', 10, ' % perles et butin boss', '+10 % / niv.'),
+      Mascot.cachalot => ('-', 2, ' % de pression abyssale', '-2 % / niv.'),
+      Mascot.ophthalmosaure => ('+', 12, ' % de lumière et vision abyssale', '+12 % / niv.'),
+      Mascot.salamandre => ('-', 3, ' % de chauffe de la ligne', '-3 % / niv.'),
+      Mascot.ouroboros => ('+', 2, ' % de temps en combat de boss', '+2 % / niv.'),
+    };
+    if (lv <= 0) return description;
+    final cur = '${per.$1}${per.$2 * lv}${per.$3}';
+    return maxed ? cur : '$cur (${per.$4})';
+  }
 }
 
 /// --- Contrats du Marchand Itinérant ---

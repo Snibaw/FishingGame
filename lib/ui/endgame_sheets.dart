@@ -1167,7 +1167,7 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                         ]),
                         const SizedBox(height: 4),
                         Text(
-                          unlocked ? _view.description : 'Débloqué à l\'Ascension\u00A0${_view.ascensions}',
+                          unlocked ? _view.descriptionAt(lv) : 'Débloqué à l\'Ascension\u00A0${_view.ascensions}',
                           textAlign: TextAlign.center,
                           style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w700),
                         ),
@@ -1948,7 +1948,7 @@ class _MonumentCard extends StatelessWidget {
                   ]),
                   const SizedBox(height: 6),
                   Text(
-                    monument.description,
+                    monument.descriptionAt(lv),
                     style: const TextStyle(color: Sea.inkSoft, fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.25),
                   ),
                   const SizedBox(height: 12),

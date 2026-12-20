@@ -159,13 +159,13 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
                           for (final line in [
                             player.currentRodOvercharge >= 10
                                 ? '+30 % d\'or'
-                                : '+3 % d\'or par niveau (+${player.currentRodOvercharge * 3} %)',
+                                : '+${player.currentRodOvercharge * 3} % d\'or (+3 % / niv.)',
                             player.currentRodOvercharge >= 10
                                 ? '+30 % d\'air'
-                                : '+3 % d\'air par niveau (+${player.currentRodOvercharge * 3} %)',
+                                : '+${player.currentRodOvercharge * 3} % d\'air (+3 % / niv.)',
                             player.currentRodOvercharge >= 10
                                 ? '+30 % de vitesse'
-                                : '+3 % de vitesse par niveau (+${player.currentRodOvercharge * 3} %)',
+                                : '+${player.currentRodOvercharge * 3} % de vitesse (+3 % / niv.)',
                             player.currentRodOvercharge >= 10
                                 ? 'Abysses 1000–2000 m ouverts'
                                 : 'Niv. 10 : ouvre 1000–2000 m',
