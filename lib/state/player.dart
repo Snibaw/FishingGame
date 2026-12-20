@@ -1777,7 +1777,6 @@ class Player extends ChangeNotifier {
   bool beatBoss(String id) {
     if (id == 'boss_leviathan') _leviathanDay = _dayKey(DateTime.now());
     final first = bossesBeaten.add(id);
-    trophyBosses.add(id);
     bossWins++;
     if (first) bonusCardPicks++;
     final firstApex = apexMode && apexBossesBeaten.add(id);
@@ -2762,15 +2761,14 @@ class Player extends ChangeNotifier {
         }
       }
     }
-    // Trophées permanents : remplit avec les boss du bestiaire et du cycle en cours.
-    for (final id in bestiary.keys) {
-      if (speciesById(id).boss) trophyBosses.add(id);
-    }
-    trophyBosses.addAll(bossesBeaten);
-    trophyApexBosses.addAll(apexBossesBeaten);
-    // Migration économie v2 : recalcule le bonus de boss d'ascension des anciennes sauvegardes
+    // Migration économie v2 : remplit les trophées permanents et recalcule le bonus de boss
     // avec la nouvelle formule douce (+5 % par boss unique, +0,5 % estimé par cycle répété).
     if (j['econV2'] != true) {
+      for (final id in bestiary.keys) {
+        if (speciesById(id).boss) trophyBosses.add(id);
+      }
+      trophyBosses.addAll(bossesBeaten);
+      trophyApexBosses.addAll(apexBossesBeaten);
       final uniqueBosses = trophyBosses.length;
       final repeatBonus = 0.005 * max(0, ascensions - 1) * min(uniqueBosses, 20);
       ascensionBossBonus = 0.05 * uniqueBosses + repeatBonus;
