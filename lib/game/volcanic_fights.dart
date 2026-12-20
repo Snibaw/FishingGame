@@ -89,12 +89,12 @@ class _ThermalForgeFight extends _HuntFight {
   _ThermalForgeFight(super.g, super.fish) {
     final apex = g.stats.apexMode && fish.s.boss;
     capture = fish.s.boss ? 0.12 : 0.20;
-    _maxTimer = apex ? 12.0 : 15.0;
+    _maxTimer = apex ? 34.0 : (fish.s.boss ? 40.0 : 15.0);
     _timer = _maxTimer;
     _goalHits = (fish.s.boss
-            ? (fish.s.minDepth >= 140 ? 8 : (fish.s.minDepth >= 90 ? 7 : 6))
+            ? (fish.s.minDepth >= 140 ? 16 : (fish.s.minDepth >= 90 ? 14 : 12))
             : (fish.s.rarity.index >= Rarity.rare.index ? 4 : 3)) +
-        (apex ? 3 : 0);
+        (apex ? 4 : 0);
     _pickZone();
   }
 
@@ -104,24 +104,27 @@ class _ThermalForgeFight extends _HuntFight {
   double _flash = 0;
   double _pause = 0;
   int _hits = 0;
+  int _lastPhase = 1;
   late final int _goalHits;
   late final double _maxTimer;
   late double _timer;
   bool _armed = false;
 
   bool get _apex => g.stats.apexMode && fish.s.boss;
-  int get _phase => _hits >= (_goalHits * 0.6).ceil() ? 2 : 1;
+  int get _phase => !fish.s.boss
+      ? 1
+      : (_hits >= (_goalHits * 0.7).ceil() ? 3 : (_hits >= (_goalHits * 0.35).ceil() ? 2 : 1));
 
-  double get _baseZone => (g.stats.thermalZone * (_apex ? 0.56 : (fish.s.boss ? 0.72 : 0.90))).clamp(0.14, 0.34);
+  double get _baseZone => (g.stats.thermalZone * (_apex ? 0.56 : (fish.s.boss ? 0.74 : 0.90))).clamp(0.14, 0.34);
   double get _zoneWidth {
-    final shrink = fish.s.boss ? (_apex ? 0.028 : 0.025) : 0.032;
+    final shrink = fish.s.boss ? (_apex ? 0.011 : 0.010) : 0.032;
     final minW = fish.s.boss ? (_apex ? 0.052 : 0.068) : 0.105;
     return (_baseZone - _hits * shrink).clamp(minW, 0.34);
   }
 
   double get _heatSpeed =>
-      ((fish.s.boss ? 0.72 : (0.52 + 0.06 * fish.s.rarity.index)) + (fish.s.boss ? 0.055 : 0.04) * _hits) *
-      (_apex ? 1.38 : 1.0);
+      ((fish.s.boss ? 0.68 : (0.52 + 0.06 * fish.s.rarity.index)) + (fish.s.boss ? 0.022 : 0.04) * _hits) *
+      (_apex ? 1.32 : 1.0);
 
   void _pickZone() {
     _zoneStart = 0.24 + g.rng.nextDouble() * (0.94 - 0.24 - _zoneWidth);
@@ -192,6 +195,10 @@ class _ThermalForgeFight extends _HuntFight {
       _heat = 0;
       capture = min(1.0, _hits / _goalHits);
       Feel.play(Sfx.pieces);
+      if (fish.s.boss && _phase > _lastPhase) {
+        _lastPhase = _phase;
+        g._showBanner('Phase $_phase ! La forge s\'embrase !', 1.4, const Color(0xFFFF8A65));
+      }
       final done = _hits >= _goalHits;
       _gain(0, done ? 'Parfait !' : 'Trempe !', Offset(g.size.x / 2, g.size.y * 0.36));
       if (!done) _pickZone();
@@ -272,12 +279,12 @@ class _VolcanicPulseRingFight extends _HuntFight {
     final apex = g.stats.apexMode;
     capture = 0.0;
     _goalHits = (fish.s.minDepth >= 340
-            ? 11
-            : (fish.s.minDepth >= 290 ? 10 : (fish.s.minDepth >= 240 ? 9 : 8))) +
+            ? 22
+            : (fish.s.minDepth >= 290 ? 20 : (fish.s.minDepth >= 240 ? 18 : 16))) +
         (apex ? 4 : 0);
-    _maxTimer = apex ? 12.0 : 15.0;
+    _maxTimer = apex ? 34.0 : 40.0;
     _timer = _maxTimer;
-    _baseSpeed = (0.48 + ((fish.s.minDepth - 200) / 150).clamp(0.0, 1.0) * 0.14) * (apex ? 1.35 : 1.0);
+    _baseSpeed = (0.46 + ((fish.s.minDepth - 200) / 150).clamp(0.0, 1.0) * 0.14) * (apex ? 1.32 : 1.0);
     _speed = _baseSpeed;
     _pickZone();
   }
@@ -297,11 +304,11 @@ class _VolcanicPulseRingFight extends _HuntFight {
   bool _armed = false;
 
   bool get _apex => g.stats.apexMode;
-  int get _phase => _hits >= (_goalHits * 0.6).ceil() ? 2 : 1;
+  int get _phase => _hits >= (_goalHits * 0.7).ceil() ? 3 : (_hits >= (_goalHits * 0.35).ceil() ? 2 : 1);
 
   double get _zoneWidth {
-    final startW = (g.stats.thermalZone * (_apex ? 0.56 : 0.72)).clamp(0.14, 0.24);
-    return (startW - _hits * (_apex ? 0.018 : 0.016)).clamp(_apex ? 0.048 : 0.064, 0.24);
+    final startW = (g.stats.thermalZone * (_apex ? 0.56 : 0.74)).clamp(0.14, 0.24);
+    return (startW - _hits * (_apex ? 0.009 : 0.008)).clamp(_apex ? 0.048 : 0.064, 0.24);
   }
 
   void _pickZone() {
@@ -347,7 +354,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
     if (_pause > 0) return;
     _taps++;
     // Accélération à chaque appui !
-    _speed = min(1.28, _baseSpeed + _taps * 0.042);
+    _speed = min(1.28, _baseSpeed + _taps * 0.025);
     if (_inArc(_pos, _zoneStart, _zoneWidth)) {
       _hits++;
       _flash = 1.0;
@@ -356,7 +363,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
       Feel.play(Sfx.pieces);
       if (_phase > _lastPhase) {
         _lastPhase = _phase;
-        g._showBanner('Phase 2 ! Plus vite !', 1.4, const Color(0xFFFF8A65));
+        g._showBanner('Phase $_phase ! Plus vite !', 1.4, const Color(0xFFFF8A65));
       }
       final done = _hits >= _goalHits;
       _gain(0, done ? 'Brisé !' : 'Touché !', Offset(g.size.x / 2, g.size.y * 0.36));
@@ -435,10 +442,10 @@ class _VolcanicReverseRingFight extends _HuntFight {
   _VolcanicReverseRingFight(super.g, super.fish) {
     final apex = g.stats.apexMode;
     capture = 0.0;
-    _goalHits = (fish.s.minDepth >= 450 ? 12 : 10) + (apex ? 4 : 0);
-    _maxTimer = apex ? 12.0 : 15.0;
+    _goalHits = (fish.s.minDepth >= 450 ? 22 : 18) + (apex ? 4 : 0);
+    _maxTimer = apex ? 34.0 : 40.0;
     _timer = _maxTimer;
-    _baseSpeed = (0.44 + ((fish.s.minDepth - 400) / 100).clamp(0.0, 1.0) * 0.10) * (apex ? 1.35 : 1.0);
+    _baseSpeed = (0.42 + ((fish.s.minDepth - 400) / 100).clamp(0.0, 1.0) * 0.10) * (apex ? 1.32 : 1.0);
     _speed = _baseSpeed;
     _zoneStart = 0.48;
   }
@@ -463,8 +470,8 @@ class _VolcanicReverseRingFight extends _HuntFight {
   int get _phase => _hits >= (_goalHits * 0.7).ceil() ? 3 : (_hits >= (_goalHits * 0.35).ceil() ? 2 : 1);
 
   double get _zoneWidth {
-    final startW = (g.stats.thermalZone * (_apex ? 0.54 : 0.70)).clamp(0.14, 0.23);
-    return (startW - _hits * (_apex ? 0.014 : 0.012)).clamp(_apex ? 0.048 : 0.062, 0.23);
+    final startW = (g.stats.thermalZone * (_apex ? 0.54 : 0.72)).clamp(0.14, 0.23);
+    return (startW - _hits * (_apex ? 0.008 : 0.007)).clamp(_apex ? 0.048 : 0.062, 0.23);
   }
 
   @override
@@ -501,7 +508,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
     _taps++;
     // Inversion du sens + accélération à chaque appui !
     _dir = -_dir;
-    _speed = min(1.22, _baseSpeed + _taps * 0.038);
+    _speed = min(1.22, _baseSpeed + _taps * 0.022);
     if (_inArc(_pos, _zoneStart, _zoneWidth)) {
       _hits++;
       _flash = 1.0;
