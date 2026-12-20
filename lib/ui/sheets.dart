@@ -2638,6 +2638,15 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
                 value: Notifier.fleetOn,
                 onChanged: (v) => setSheet(() => Notifier.setFleet(v)),
               ),
+              SwitchListTile(
+                title: const Text('Masquer l\'interface (captures)', style: TextStyle(color: Sea.ink)),
+                subtitle: const Text('Double-tape l\'écran pour tout réafficher', style: TextStyle(color: Sea.inkSoft)),
+                value: Feel.hideUi.value,
+                onChanged: (v) {
+                  setSheet(() => Feel.setHideUi(v));
+                  if (v) Navigator.pop(ctx, false);
+                },
+              ),
               if (player != null && player.unlocked(Feature.cartes))
                 SwitchListTile(
                   title: const Text('Tirages de cartes plus tard', style: TextStyle(color: Sea.ink)),

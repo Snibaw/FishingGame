@@ -1,4 +1,5 @@
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -34,6 +35,9 @@ class Feel {
   static bool soundOn = true;
   static bool hapticsOn = true;
   static int targetFps = 30;
+  /// Masque toute l'interface (accueil & plongée) pour prendre des captures propres.
+  static final hideUi = ValueNotifier<bool>(false);
+  static void setHideUi(bool on) => hideUi.value = on;
 
   static final Map<Sfx, AudioPool> _pools = {};
   static AudioPlayer? _ambient;

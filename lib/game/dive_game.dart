@@ -3619,6 +3619,7 @@ class DiveGame extends FlameGame {
   }
 
   void _drawHud(Canvas canvas, double w, double h) {
+    if (Feel.hideUi.value) return;
     final depth = (hookY / ppm).round();
     _text(canvas, '$depth m', Offset(w - 66, 40), size: 26, outline: true, alignRight: true);
     _text(canvas, zone.label, Offset(w - 66, 74), size: 12, outline: true, alignRight: true, color: const Color(0xFFB2EBF2));

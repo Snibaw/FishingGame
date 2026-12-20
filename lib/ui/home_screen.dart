@@ -520,7 +520,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ),
                 ),
               ),
-              SafeArea(
+              ValueListenableBuilder<bool>(
+                valueListenable: Feel.hideUi,
+                builder: (context, hidden, child) => hidden
+                    ? Positioned.fill(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.translucent,
+                          onDoubleTap: () => Feel.setHideUi(false),
+                        ),
+                      )
+                    : child!,
+                child: SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: Column(
@@ -873,16 +883,24 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   ),
                 ),
               ),
-              Seagull(
-                enabled: player.dives >= 3,
-                rate: player.stats.cards.seagullRate,
-                onCaught: () async {
-                  Feel.medium();
-                  final rewards = player.gullReward();
-                  await showDiveLoot(context, depth: 0, catches: const [], chests: rewards, mult: 1, title: 'Cadeau de la mouette');
-                },
               ),
-              if (newFeature != null && !_gift) _coach(newFeature),
+              ValueListenableBuilder<bool>(
+                valueListenable: Feel.hideUi,
+                builder: (_, hidden, child) => hidden ? const SizedBox.shrink() : child!,
+                child: Seagull(
+                  enabled: player.dives >= 3,
+                  rate: player.stats.cards.seagullRate,
+                  onCaught: () async {
+                    Feel.medium();
+                    final rewards = player.gullReward();
+                    await showDiveLoot(context, depth: 0, catches: const [], chests: rewards, mult: 1, title: 'Cadeau de la mouette');
+                  },
+                ),
+              ),
+              ValueListenableBuilder<bool>(
+                valueListenable: Feel.hideUi,
+                builder: (_, hidden, _) => (!hidden && newFeature != null && !_gift) ? _coach(newFeature) : const SizedBox.shrink(),
+              ),
             ],
           );
         },
