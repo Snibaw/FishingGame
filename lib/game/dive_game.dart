@@ -976,6 +976,14 @@ class DiveGame extends FlameGame {
       dt = min(_frameAccum, 1 / 15);
       _frameAccum = 0;
       _frameDirty = true;
+      _fpsFrames++;
+      _fpsTimer += dt;
+      if (_fpsTimer >= 0.5) {
+        final v = (_fpsFrames / _fpsTimer).round().clamp(1, 240);
+        if (Feel.currentFps.value != v) Feel.currentFps.value = v;
+        _fpsFrames = 0;
+        _fpsTimer = 0;
+      }
     }
     // Ralenti des grosses prises : le temps du jeu passe au quart, puis revient en douceur.
     if (_slowMo > 0) {
@@ -3030,6 +3038,8 @@ class DiveGame extends FlameGame {
   Picture? _cachedFrame;
   bool _frameDirty = true;
   double _frameAccum = 0;
+  int _fpsFrames = 0;
+  double _fpsTimer = 0;
 
   @override
   void onRemove() {

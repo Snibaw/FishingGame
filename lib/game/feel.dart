@@ -35,6 +35,7 @@ class Feel {
   static bool soundOn = true;
   static bool hapticsOn = true;
   static int targetFps = 60;
+  static final currentFps = ValueNotifier<int>(60);
   /// Masque toute l'interface (accueil & plongée) pour prendre des captures propres.
   static final hideUi = ValueNotifier<bool>(false);
   static void setHideUi(bool on) => hideUi.value = on;
@@ -124,6 +125,7 @@ class Feel {
 
   static void setTargetFps(int fps) {
     targetFps = fps >= 60 ? 60 : 30;
+    currentFps.value = targetFps;
     SharedPreferences.getInstance().then((p) => p.setInt('reglage_fps', targetFps));
   }
 

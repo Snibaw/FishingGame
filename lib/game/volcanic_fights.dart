@@ -88,7 +88,7 @@ void _drawRingTimer(
 class _ThermalForgeFight extends _HuntFight {
   _ThermalForgeFight(super.g, super.fish) {
     final apex = g.stats.apexMode && fish.s.boss;
-    capture = fish.s.boss ? 0.12 : 0.20;
+    capture = 0.0;
     _maxTimer = apex ? 34.0 : (fish.s.boss ? 40.0 : 15.0);
     _timer = _maxTimer;
     _goalHits = (fish.s.boss
@@ -103,6 +103,7 @@ class _ThermalForgeFight extends _HuntFight {
   double _zoneStart = 0.55;
   double _flash = 0;
   double _pause = 0;
+  double _armDelay = 0.28;
   int _hits = 0;
   int _lastPhase = 1;
   late final int _goalHits;
@@ -133,8 +134,12 @@ class _ThermalForgeFight extends _HuntFight {
   void _miss(String msg) {
     _heat = 0;
     _timer = max(0, _timer - (fish.s.boss ? 3.0 : 2.6));
-    capture = max(0.02, capture - (fish.s.boss ? 0.08 : 0.06));
-    _bitten(msg);
+    // La barre de capture reflète strictement _hits / _goalHits (ne baisse pas sur une erreur).
+    shake = 0.4;
+    g.flash = max(g.flash, 0.25);
+    g._floaters.add(_Floater(msg, g.hookX, g.hookY - 30, const Color(0xFFFF5252), big: true));
+    Feel.heavy();
+    Feel.play(Sfx.rebond);
     _pickZone();
   }
 
@@ -147,6 +152,7 @@ class _ThermalForgeFight extends _HuntFight {
   void update(double dt) {
     _common(dt);
     if (_flash > 0) _flash = max(0, _flash - dt * 3);
+    if (_armDelay > 0) _armDelay = max(0, _armDelay - dt);
     if (fish.s.boss && !_armed) return;
     if (_pause > 0) {
       _pause -= dt;
@@ -175,6 +181,7 @@ class _ThermalForgeFight extends _HuntFight {
   @override
   void down(Offset p) {
     if (fish.s.boss && !_armed) {
+      if (_armDelay > 0) return;
       _armed = true;
       Feel.light();
       return;
@@ -196,7 +203,7 @@ class _ThermalForgeFight extends _HuntFight {
     if (inZone) {
       _hits++;
       _flash = 1.0;
-      _pause = 0.26;
+      _pause = 0.06;
       _heat = 0;
       capture = min(1.0, _hits / _goalHits);
       Feel.play(Sfx.pieces);
@@ -306,6 +313,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
   int _hits = 0;
   int _taps = 0;
   int _lastPhase = 1;
+  double _armDelay = 0.28;
   bool _armed = false;
 
   bool get _apex => g.stats.apexMode;
@@ -337,6 +345,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
   void update(double dt) {
     _common(dt);
     if (_flash > 0) _flash = max(0, _flash - dt * 3);
+    if (_armDelay > 0) _armDelay = max(0, _armDelay - dt);
     if (!_armed) return;
     if (_pause > 0) {
       _pause -= dt;
@@ -357,6 +366,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
   @override
   void down(Offset p) {
     if (!_armed) {
+      if (_armDelay > 0) return;
       _armed = true;
       Feel.light();
       return;
@@ -368,7 +378,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
     if (_inArc(_pos, _zoneStart, _zoneWidth)) {
       _hits++;
       _flash = 1.0;
-      _pause = 0.24;
+      _pause = 0.08;
       capture = min(1.0, _hits / _goalHits);
       Feel.play(Sfx.pieces);
       if (_phase > _lastPhase) {
@@ -380,7 +390,12 @@ class _VolcanicPulseRingFight extends _HuntFight {
       if (!done) _pickZone();
     } else {
       _timer = max(0, _timer - 2.5);
-      _bitten('Raté ! -2,5s');
+      // La barre de capture reflète strictement _hits / _goalHits (ne baisse pas sur une erreur).
+      shake = 0.4;
+      g.flash = max(g.flash, 0.25);
+      g._floaters.add(_Floater('Raté ! -2,5s', g.hookX, g.hookY - 30, const Color(0xFFFF5252), big: true));
+      Feel.heavy();
+      Feel.play(Sfx.rebond);
     }
   }
 
@@ -468,9 +483,9 @@ class _VolcanicReverseRingFight extends _HuntFight {
   double _pos = 0;
   double _dir = 1; // +1 horaire, -1 antihoraire (s'inverse à chaque clic).
   double _zoneStart = 0.48;
-  double _zoneVel = 0.09;
   double _flash = 0;
   double _pause = 0;
+  double _armDelay = 0.28;
   int _hits = 0;
   int _taps = 0;
   int _lastPhase = 1;
@@ -484,6 +499,24 @@ class _VolcanicReverseRingFight extends _HuntFight {
     return (startW - _hits * (_apex ? 0.008 : 0.007)).clamp(_apex ? 0.048 : 0.062, 0.23);
   }
 
+  /// Téléporte instantanément la zone dorée à un tout autre endroit du cercle (loin de l'ancienne et de l'aiguille).
+  void _teleportZone() {
+    for (var i = 0; i < 24; i++) {
+      final candidate = g.rng.nextDouble();
+      final center = (candidate + _zoneWidth / 2) % 1.0;
+      final oldCenter = (_zoneStart + _zoneWidth / 2) % 1.0;
+      final dOld = (center - oldCenter).abs();
+      final distOld = min(dOld, 1.0 - dOld);
+      final dPos = (center - _pos).abs();
+      final distPos = min(dPos, 1.0 - dPos);
+      if (distOld >= 0.28 && distPos >= 0.24) {
+        _zoneStart = candidate;
+        return;
+      }
+    }
+    _zoneStart = (_zoneStart + 0.48) % 1.0;
+  }
+
   @override
   void onSecondChance() {
     _timer = min(_maxTimer, max(_timer, 10.0));
@@ -493,6 +526,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
   void update(double dt) {
     _common(dt);
     if (_flash > 0) _flash = max(0, _flash - dt * 3);
+    if (_armDelay > 0) _armDelay = max(0, _armDelay - dt);
     if (!_armed) return;
     if (_pause > 0) {
       _pause -= dt;
@@ -507,14 +541,13 @@ class _VolcanicReverseRingFight extends _HuntFight {
       return;
     }
     _pos = ((_pos + _dir * _speed * dt) % 1.0 + 1.0) % 1.0;
-    final zoneSpeedMult = _phase == 3 ? 1.55 : (_phase == 2 ? 1.25 : 0.9);
-    _zoneStart = ((_zoneStart + _zoneVel * zoneSpeedMult * dt) % 1.0 + 1.0) % 1.0;
     _checkEnd();
   }
 
   @override
   void down(Offset p) {
     if (!_armed) {
+      if (_armDelay > 0) return;
       _armed = true;
       Feel.light();
       return;
@@ -527,10 +560,8 @@ class _VolcanicReverseRingFight extends _HuntFight {
     if (_inArc(_pos, _zoneStart, _zoneWidth)) {
       _hits++;
       _flash = 1.0;
-      _pause = 0.24;
+      _pause = 0.08;
       capture = min(1.0, _hits / _goalHits);
-      // Change parfois le sens de dérive de la cible dorée pour corser le rythme.
-      if (_hits % 2 == 0) _zoneVel = -_zoneVel;
       Feel.play(Sfx.pieces);
       if (_phase > _lastPhase) {
         _lastPhase = _phase;
@@ -538,9 +569,15 @@ class _VolcanicReverseRingFight extends _HuntFight {
       }
       final done = _hits >= _goalHits;
       _gain(0, done ? 'Vaincu !' : 'Revers !', Offset(g.size.x / 2, g.size.y * 0.36));
+      if (!done) _teleportZone();
     } else {
       _timer = max(0, _timer - 3.0);
-      _bitten('Raté ! -3,0s');
+      // La barre de capture reflète strictement _hits / _goalHits (ne baisse pas sur une erreur).
+      shake = 0.4;
+      g.flash = max(g.flash, 0.25);
+      g._floaters.add(_Floater('Raté ! -3,0s', g.hookX, g.hookY - 30, const Color(0xFFFF5252), big: true));
+      Feel.heavy();
+      Feel.play(Sfx.rebond);
     }
   }
 
