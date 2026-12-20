@@ -82,12 +82,16 @@ class Catch {
     final base = variant == Variant.normal
         ? s.value * factor * factor
         : max(variantValue(s, variant) * (0.8 + 0.2 * factor), s.value * factor * factor * variant.valueMult);
-    final rawValue = base * mult;
+    final isAbyss = s.minDepth >= 1000;
+    final abyssGoldBonus = isAbyss ? (s.world == 0 ? 4.0 : 1.8) * (s.boss ? 1.5 : 1.0) : 1.0;
+    final abyssScaleBonus = isAbyss ? (s.boss ? 3.0 : 2.2) : 1.0;
+    final rawValue = base * mult * abyssGoldBonus;
     final value = !rawValue.isFinite || rawValue >= Upgrade.maxSafeGold
         ? Upgrade.maxSafeGold
         : max(1, rawValue.round());
     final scales = (variantScales(s, variant, scalesByRarity[s.rarity.index]) *
             scaleMult *
+            abyssScaleBonus *
             (isDaily ? 2 : 1) *
             (mutation == Mutation.aucune ? 1 : Mutation.scaleMult))
         .round();
@@ -392,9 +396,63 @@ class Player extends ChangeNotifier {
       final tot = totalGoldEarned.toDouble() + amount.toDouble();
       totalGoldEarned = tot >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : tot.round();
     }
+    _syncExchangerRecords();
   }
 
-  /// Changeur du port : échange des écailles contre de l'or (coût ×1,5/jour, reset quotidien).
+  /// Changeur du port : taux dynamique par monde basé sur les records personnels.
+  /// Taux(monde) = maxGoldByWorld[monde] / maxScalesHeld.
+  final List<int> maxGoldByWorld = List<int>.filled(4, 0);
+  int maxScalesHeld = 0;
+  final List<List<double>> exchangerHistory = List.generate(4, (_) => <double>[]);
+  static const int _maxHistoryPts = 60;
+
+  void _pushExchangerPoint(int w) {
+    if (w < 0 || w >= 4) return;
+    final r = exchangerRateOf(w);
+    if (r <= 0) return;
+    final hist = exchangerHistory[w];
+    if (hist.isNotEmpty && (hist.last - r).abs() / max(1.0, hist.last) < 0.0005) return;
+    hist.add(r);
+    if (hist.length > _maxHistoryPts) {
+      hist.removeRange(0, hist.length - _maxHistoryPts);
+    }
+  }
+
+  void _syncExchangerRecords() {
+    var scalesUp = false;
+    if (scales > maxScalesHeld) {
+      maxScalesHeld = scales;
+      scalesUp = true;
+    }
+    final w = world.clamp(0, 3);
+    final wg = gold;
+    var worldUp = false;
+    if (wg > maxGoldByWorld[w]) {
+      maxGoldByWorld[w] = wg;
+      worldUp = true;
+    }
+    if (scalesUp) {
+      for (var i = 0; i < 4; i++) {
+        if (maxGoldByWorld[i] > 0) _pushExchangerPoint(i);
+      }
+    } else if (worldUp) {
+      _pushExchangerPoint(w);
+    }
+  }
+
+  /// Taux de conversion du monde [w] : nombre d'or par écaille.
+  double exchangerRateOf(int w) {
+    final wi = w.clamp(0, 3);
+    final mg = maxGoldByWorld[wi];
+    final ms = maxScalesHeld;
+    if (mg <= 0) return 0;
+    if (ms <= 0) return max(1.0, mg.toDouble());
+    return max(1.0, mg / ms);
+  }
+
+  double get currentExchangerRate => exchangerRateOf(world);
+
+  /// Anciennes propriétés conservées pour compatibilité de sauvegarde.
   String _exchangerDay = '';
   int exchangerBuys = 0;
   void _syncExchangerDay([DateTime? now]) {
@@ -407,28 +465,48 @@ class Player extends ChangeNotifier {
 
   int exchangerCost([DateTime? now]) {
     _syncExchangerDay(now);
-    final base = 2500 + min(50000, ascensions * 1000);
-    final raw = base * pow(1.5, exchangerBuys);
-    if (!raw.isFinite || raw >= Upgrade.maxSafeGold) return Upgrade.maxSafeGold;
-    return raw.round();
+    _syncExchangerRecords();
+    final base = max(1000, (maxScalesHeld * 0.05).round());
+    return min(Upgrade.maxSafeGold, base);
   }
 
   int get exchangerGoldReward {
-    final base = max(50000, bestDiveGold * 3);
-    final scaled = base.toDouble() * (1.0 + world * 0.25);
-    if (!scaled.isFinite || scaled >= Upgrade.maxSafeGold) return Upgrade.maxSafeGold;
-    return scaled.round();
+    final cost = max(1, exchangerCost());
+    final rate = max(1.0, currentExchangerRate);
+    final raw = cost * rate;
+    if (!raw.isFinite || raw >= Upgrade.maxSafeGold) return Upgrade.maxSafeGold;
+    return max(1, raw.round());
   }
 
-  bool buyExchangerGold([DateTime? now]) {
-    final cost = exchangerCost(now);
-    if (scales < cost) return false;
-    scales -= cost;
+  bool exchangeScalesForGold(int scalesAmount) {
+    if (scalesAmount <= 0 || scales < scalesAmount) return false;
+    _syncExchangerRecords();
+    final rate = max(1.0, currentExchangerRate);
+    final gainRaw = scalesAmount * rate;
+    final gain = (!gainRaw.isFinite || gainRaw >= Upgrade.maxSafeGold) ? Upgrade.maxSafeGold : max(1, gainRaw.round());
+    scales -= scalesAmount;
+    _addGold(gain, countTotal: false);
     exchangerBuys++;
-    _addGold(exchangerGoldReward);
     _changed();
     return true;
   }
+
+  bool exchangeGoldForScales(int goldAmount) {
+    if (goldAmount <= 0 || gold < goldAmount) return false;
+    _syncExchangerRecords();
+    final rate = max(1.0, currentExchangerRate);
+    final gainRaw = goldAmount / rate;
+    final gain = (!gainRaw.isFinite || gainRaw >= Upgrade.maxSafeGold) ? Upgrade.maxSafeGold : gainRaw.floor();
+    if (gain <= 0) return false;
+    gold -= goldAmount;
+    scales += gain;
+    _syncExchangerRecords();
+    exchangerBuys++;
+    _changed();
+    return true;
+  }
+
+  bool buyExchangerGold([DateTime? now]) => exchangeScalesForGold(exchangerCost(now));
 
   final Map<String, BestiaryEntry> bestiary = {};
 
@@ -1331,8 +1409,8 @@ class Player extends ChangeNotifier {
       if (depth >= 150 && unlocked.contains(150)) 150,
       if (depth >= 400 && unlocked.contains(400)) 400,
       if (depth >= 600 && unlocked.contains(600)) 600,
-      if (depth >= 1000 && abyssUnlocked) 1000,
-      if (depth >= 1500 && abyssUnlocked) 1500,
+      if (depth >= 1000 && abyssUnlocked && unlocked.contains(1000)) 1000,
+      if (depth >= 1500 && abyssUnlocked && unlocked.contains(1500)) 1500,
     ];
   }
 
@@ -1362,12 +1440,55 @@ class Player extends ChangeNotifier {
   }
 
   // --- Aquarium vivant (Ascension 3) : 10 bassins (7-10 abyssaux), niv. max 15 ---
+  static const int aquariumMaxUses = 2;
+  static const Duration aquariumCooldown = Duration(hours: 2);
   final List<String?> aquariumFish = List<String?>.filled(aquariumMaxTanks, null);
   final List<int> aquariumLevels = List<int>.filled(aquariumMaxTanks, 0);
   int aquariumDecor = 0;
-  int aquariumFedUntil = 0; // timestamp ms
+  int aquariumFedUntil = 0; // timestamp ms fin de période Nourrir
+  int aquariumFeedUses = 0; // 0..2 utilisations dans la période courante
+  int aquariumDecorUntil = 0; // timestamp ms fin de période Décoration
+  int aquariumDecorUses = 0; // 0..2 utilisations dans la période courante
 
-  bool get aquariumIsFed => DateTime.now().millisecondsSinceEpoch < aquariumFedUntil;
+  void _syncAquariumTimers() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (aquariumFedUntil > 0 && now >= aquariumFedUntil) {
+      aquariumFedUntil = 0;
+      aquariumFeedUses = 0;
+    }
+    if (aquariumDecorUntil > 0 && now >= aquariumDecorUntil) {
+      aquariumDecorUntil = 0;
+      aquariumDecorUses = 0;
+    }
+  }
+
+  int get aquariumFeedUsesActive {
+    _syncAquariumTimers();
+    return aquariumFeedUses;
+  }
+
+  int get aquariumDecorUsesActive {
+    _syncAquariumTimers();
+    return aquariumDecorUses;
+  }
+
+  Duration get aquariumFeedRemaining {
+    _syncAquariumTimers();
+    if (aquariumFedUntil <= 0) return Duration.zero;
+    final ms = aquariumFedUntil - DateTime.now().millisecondsSinceEpoch;
+    return ms > 0 ? Duration(milliseconds: ms) : Duration.zero;
+  }
+
+  Duration get aquariumDecorRemaining {
+    _syncAquariumTimers();
+    if (aquariumDecorUntil <= 0) return Duration.zero;
+    final ms = aquariumDecorUntil - DateTime.now().millisecondsSinceEpoch;
+    return ms > 0 ? Duration(milliseconds: ms) : Duration.zero;
+  }
+
+  bool get aquariumIsFed => aquariumFeedUsesActive > 0;
+  bool get aquariumCanFeed => aquariumFeedUsesActive < aquariumMaxUses && gold >= aquariumFeedCost;
+  bool get aquariumCanDecor => aquariumDecorUsesActive < aquariumMaxUses && gold >= aquariumDecorGoldCost;
   int get aquariumDecorGoldCost => aquariumDecorCost(aquariumDecor) * worldCostMult;
   int get aquariumFeedCost => max(100000, (gold * 0.05).round());
 
@@ -1417,20 +1538,30 @@ class Player extends ChangeNotifier {
   }
 
   bool buyAquariumDecor() {
+    _syncAquariumTimers();
+    if (aquariumDecorUses >= aquariumMaxUses) return false;
     final cost = aquariumDecorGoldCost;
     if (gold < cost) return false;
     gold -= cost;
     aquariumDecor++;
+    aquariumDecorUses++;
+    if (aquariumDecorUntil <= 0) {
+      aquariumDecorUntil = DateTime.now().millisecondsSinceEpoch + aquariumCooldown.inMilliseconds;
+    }
     _changed();
     return true;
   }
 
   bool feedAquarium() {
-    if (aquariumIsFed || gold <= 0) return false;
+    _syncAquariumTimers();
+    if (aquariumFeedUses >= aquariumMaxUses || gold <= 0) return false;
     final cost = aquariumFeedCost;
     if (gold < cost) return false;
     gold -= cost;
-    aquariumFedUntil = DateTime.now().millisecondsSinceEpoch + const Duration(hours: 2).inMilliseconds;
+    aquariumFeedUses++;
+    if (aquariumFedUntil <= 0) {
+      aquariumFedUntil = DateTime.now().millisecondsSinceEpoch + aquariumCooldown.inMilliseconds;
+    }
     _changed();
     return true;
   }
@@ -1447,7 +1578,8 @@ class Player extends ChangeNotifier {
           : e.variants.map((n) => Variant.values.where((v) => v.name == n).firstOrNull ?? Variant.normal).reduce((a, b) => a.index > b.index ? a : b);
       pct += aquariumGoldPct(speciesById(id), bestVar, Mutation.aucune, aquariumLevels[i]);
     }
-    final bonus = (1 + aquariumDecor * 0.01) * (aquariumIsFed ? 2.0 : 1.0);
+    final feedBonus = 1.0 + aquariumFeedUsesActive * 0.50; // +50% / +100% (×2)
+    final bonus = (1 + aquariumDecor * 0.01) * feedBonus;
     return 1 + (pct / 100) * bonus;
   }
 
@@ -1463,7 +1595,8 @@ class Player extends ChangeNotifier {
           : e.variants.map((n) => Variant.values.where((v) => v.name == n).firstOrNull ?? Variant.normal).reduce((a, b) => a.index > b.index ? a : b);
       pct += aquariumVariantPct(speciesById(id), bestVar, aquariumLevels[i]);
     }
-    final bonus = (1 + aquariumDecor * 0.01) * (aquariumIsFed ? 2.0 : 1.0);
+    final decorActiveBonus = 1.0 + aquariumDecorUsesActive * 0.25; // +25% / +50%
+    final bonus = (1 + aquariumDecor * 0.01) * decorActiveBonus;
     return 1 + (pct / 100) * bonus;
   }
 
@@ -2354,6 +2487,7 @@ class Player extends ChangeNotifier {
   Future<void> _saveQueue = Future.value();
 
   void _changed() {
+    _syncExchangerRecords();
     _cachedStats = null;
     notifyListeners();
     _saveTimer?.cancel();
@@ -2440,6 +2574,9 @@ class Player extends ChangeNotifier {
         'aqLv': aquariumLevels,
         'aqDecor': aquariumDecor,
         'aqFed': aquariumFedUntil,
+        'aqFeedUses': aquariumFeedUses,
+        'aqDecorUntil': aquariumDecorUntil,
+        'aqDecorUses': aquariumDecorUses,
         'monuments': monuments.map((m) => m.name).toList(),
         'monLv': {for (final e in monumentLevels.entries) e.key.name: e.value},
         'bathy': bathyscapheStage,
@@ -2450,6 +2587,9 @@ class Player extends ChangeNotifier {
         'trApex': trophyApexBosses.toList(),
         'exDay': _exchangerDay,
         'exBuys': exchangerBuys,
+        'exMaxGold': maxGoldByWorld,
+        'exMaxScales': maxScalesHeld,
+        'exHist': exchangerHistory,
         'mBox': mysteryBoxBuys,
         'cNodes': constellationNodes.toList(),
         'cStars': constellationStars,
@@ -2564,6 +2704,9 @@ class Player extends ChangeNotifier {
     }
     aquariumDecor = j['aqDecor'] as int? ?? 0;
     aquariumFedUntil = j['aqFed'] as int? ?? 0;
+    aquariumFeedUses = j['aqFeedUses'] as int? ?? (aquariumFedUntil > DateTime.now().millisecondsSinceEpoch ? 1 : 0);
+    aquariumDecorUntil = j['aqDecorUntil'] as int? ?? 0;
+    aquariumDecorUses = j['aqDecorUses'] as int? ?? 0;
     monuments
       ..clear()
       ..addAll((j['monuments'] as List<dynamic>? ?? [])
@@ -2599,6 +2742,25 @@ class Player extends ChangeNotifier {
       ..addAll((j['trApex'] as List<dynamic>? ?? []).whereType<String>());
     _exchangerDay = j['exDay'] as String? ?? '';
     exchangerBuys = j['exBuys'] as int? ?? 0;
+    final rawExGold = j['exMaxGold'] as List<dynamic>?;
+    for (var i = 0; i < 4; i++) {
+      final saved = (rawExGold != null && i < rawExGold.length) ? ((rawExGold[i] as num?)?.toInt() ?? 0) : 0;
+      final wallet = switch (i) { 1 => gold2, 2 => gold3, 3 => gold4, _ => gold0 };
+      maxGoldByWorld[i] = max(saved, wallet);
+    }
+    maxScalesHeld = max(j['exMaxScales'] as int? ?? 0, scales);
+    final rawExHist = j['exHist'] as List<dynamic>?;
+    for (var i = 0; i < 4; i++) {
+      exchangerHistory[i].clear();
+      if (rawExHist != null && i < rawExHist.length && rawExHist[i] is List) {
+        for (final v in rawExHist[i] as List) {
+          if (v is num && v.isFinite && v > 0) exchangerHistory[i].add(v.toDouble());
+        }
+      }
+      if (exchangerHistory[i].isEmpty && maxGoldByWorld[i] > 0) {
+        _pushExchangerPoint(i);
+      }
+    }
     mysteryBoxBuys = j['mBox'] as int? ?? 0;
     constellationNodes
       ..clear()

@@ -344,6 +344,7 @@ class _AstralSingularityFight extends _HuntFight {
   late double camY0;
   double _orbit = 0;
   Offset? _shard;
+  bool _shardInside = true; // Alterne intérieur (centre) et extérieur du cercle.
   int _count = 0;
   bool _armed = false;
   double _invuln = 0;
@@ -351,15 +352,22 @@ class _AstralSingularityFight extends _HuntFight {
   int get _rank => fish.s.minDepth >= 900 ? 2 : (fish.s.minDepth >= 650 ? 1 : 0);
   Offset get _center => Offset(g.size.x / 2, g.size.y * 0.55);
   bool get _pulling => ((t / 3.5).floor() % 2 == 0);
+  // 1re rencontre : 4 boules, 2e : 6 boules, 3e : 8 boules (+2 en Apex).
   int get _rocks => 4 + _rank * 2 + (g.stats.apexMode ? 2 : 0);
 
   void _spawnShard() {
-    final ang = g.rng.nextDouble() * 2 * pi;
-    final r = min(g.size.x * 0.36, 120.0);
-    _shard = Offset(
-      (_center.dx + cos(ang) * r).clamp(32, g.size.x - 32),
-      (_center.dy + sin(ang) * r).clamp(195, g.size.y - 46),
-    );
+    if (_shardInside) {
+      // Boule jaune au centre : le joueur doit traverser la couronne de boules pour y entrer.
+      _shard = _center;
+    } else {
+      // Objectif à l'extérieur du cercle : le joueur doit ressortir entre les boules.
+      final ang = g.rng.nextDouble() * 2 * pi;
+      final r = min(g.size.x * 0.40, 148.0);
+      _shard = Offset(
+        (_center.dx + cos(ang) * r).clamp(32, g.size.x - 32),
+        (_center.dy + sin(ang) * r).clamp(195, g.size.y - 46),
+      );
+    }
   }
 
   @override
@@ -380,7 +388,7 @@ class _AstralSingularityFight extends _HuntFight {
     g.hookX = hook.dx;
     g.hookY = camY0 + hook.dy;
 
-    _orbit += dt * (0.78 + 0.14 * _rank + 0.02 * _count) * (g.stats.apexMode ? 1.30 : 1.0);
+    _orbit += dt * (0.90 + 0.16 * _rank + 0.022 * _count) * (g.stats.apexMode ? 1.30 : 1.0);
     final ringR = min(g.size.x * 0.28, 108.0);
     if (_invuln <= 0) {
       for (var i = 0; i < _rocks; i++) {
@@ -393,10 +401,10 @@ class _AstralSingularityFight extends _HuntFight {
         }
       }
     }
-    if (_invuln <= 0 && dC < 26) {
+    // La singularité ne blesse plus quand l'objectif jaune est au centre (on doit pouvoir l'atteindre).
+    if (!_shardInside && _invuln <= 0 && dC < 26) {
       _invuln = 1.0;
       _bitten('Singularité !');
-      // Repousse l'hameçon hors du cœur pour éviter de rester bloqué dedans.
       final push = (hook - _center);
       final dir = push.distance > 1 ? push / push.distance : const Offset(0, 1);
       hook = _center + dir * 70;
@@ -404,7 +412,8 @@ class _AstralSingularityFight extends _HuntFight {
     }
     if (_shard != null && (hook - _shard!).distance < 32) {
       _count++;
-      _gain(0.085 - 0.006 * _rank, 'Supernova !', _shard!);
+      _gain(0.085 - 0.006 * _rank, _shardInside ? 'Noyau pris !' : 'Supernova !', _shard!);
+      _shardInside = !_shardInside;
       _spawnShard();
     }
     _checkEnd();
@@ -456,7 +465,9 @@ class _AstralSingularityFight extends _HuntFight {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3
-        ..color = _pulling ? const Color(0xFFEA80FC) : const Color(0xFF80D8FF),
+        ..color = _shardInside
+            ? const Color(0xFFFFD54F)
+            : (_pulling ? const Color(0xFFEA80FC) : const Color(0xFF80D8FF)),
     );
     for (var i = 0; i < _rocks; i++) {
       final a = _orbit + i * (2 * pi / _rocks);
@@ -475,6 +486,6 @@ class _AstralSingularityFight extends _HuntFight {
     if (!_armed) {
       g._text(canvas, 'APPUIE POUR COMMENCER', Offset(w / 2, h * 0.84), size: 15, outline: true, center: true, color: const Color(0xFFFFFFFF));
     }
-    _drawBar(canvas, w, _pulling ? 'Attraction ! Attrape les éclats dorés' : 'Répulsion ! Évite les astéroïdes');
+    _drawBar(canvas, w, _shardInside ? 'Entre dans le cercle pour la boule jaune !' : 'Ressors du cercle vers l\'objectif doré !');
   }
 }

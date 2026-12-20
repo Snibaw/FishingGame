@@ -50,7 +50,7 @@ enum BoatUpgrade {
 
   /// Prix du niveau suivant, selon le prix du bateau.
   int costAt(BoatType b, int level) => this == BoatUpgrade.nacre
-      ? (1000000 * _pow(1.8, level)).round()
+      ? ((b.price * 0.55 < 1000000 ? 1000000 : b.price * 0.55) * _pow(1.75, level)).round()
       : ((b.price * 0.2 * _base) * _pow(1.55, level) / 10).round() * 10;
 
   double get _base => switch (this) {

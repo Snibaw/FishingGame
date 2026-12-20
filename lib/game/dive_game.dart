@@ -22,6 +22,7 @@ part 'boss_fight.dart';
 part 'prehistoric_fights.dart';
 part 'volcanic_fights.dart';
 part 'astral_fights.dart';
+part 'abyss_fights.dart';
 
 /// Pixels par mètre de profondeur.
 const double ppm = 22;
@@ -942,13 +943,27 @@ class DiveGame extends FlameGame {
 
   // --- Boucle ---
 
+  double _fastDropT = 0;
+  double _fastDropDur = 0;
+
   void _init() {
     hookX = rodTip.dx;
     targetX = hookX;
-    hookY = stats.startDepth * ppm;
-    maxDepthPx = hookY;
-    _prevDepth = stats.startDepth;
-    zone = Zone.at(stats.startDepth, realm);
+    if (stats.startDepth > 0) {
+      hookY = 0;
+      _fastDropT = 0;
+      _fastDropDur = 2.0;
+      maxDepthPx = 0;
+      _prevDepth = 0;
+      zone = Zone.at(0, realm);
+    } else {
+      hookY = 0;
+      _fastDropT = 0;
+      _fastDropDur = 0;
+      maxDepthPx = 0;
+      _prevDepth = 0;
+      zone = Zone.at(0, realm);
+    }
     timeLeft = stats.diveTime * (stats.curses.contains('pressionMortelle') ? 0.65 : 1.0);
     // Aucun poisson dans les premières secondes : on laisse le temps de comprendre.
     nextSpawnY = hookY + stats.descentSpeed * ppm * (stats.startDepth > 0 ? 0.6 : calmStart) + 30;
@@ -1000,6 +1015,10 @@ class DiveGame extends FlameGame {
       case DivePhase.reeling:
         _updateReel(dt);
       case DivePhase.ascending:
+        if (_shark >= 0) {
+          _shark += dt;
+          if (_shark > 2.2) _shark = -1;
+        }
         _updateAscent(dt);
       case DivePhase.done:
         endDelay -= dt;
@@ -1135,6 +1154,24 @@ class DiveGame extends FlameGame {
   }
 
   void _updateDescent(double dt) {
+    // Descente accélérée fluide (2 s) pour les départs à 150/350/400/600/1000/1500 m :
+    // aucune capture, aucun boss et aucune perte d'air pendant la transition.
+    if (_fastDropT < _fastDropDur) {
+      _fastDropT = min(_fastDropDur, _fastDropT + dt);
+      final k = Curves.easeInOutCubic.transform(_fastDropT / _fastDropDur);
+      hookY = stats.startDepth * ppm * k;
+      camY = hookY - size.y * 0.42;
+      _prevDepth = hookY / ppm;
+      maxDepthPx = max(maxDepthPx, hookY);
+      if (_fastDropT >= _fastDropDur) {
+        hookY = stats.startDepth * ppm;
+        _prevDepth = stats.startDepth;
+        maxDepthPx = max(maxDepthPx, hookY);
+        zone = Zone.at(stats.startDepth, realm);
+        nextSpawnY = hookY + stats.descentSpeed * ppm * 0.6 + 30;
+      }
+      return;
+    }
     // Tuto du frein : il arrive après quelques secondes de descente et met le jeu en pause.
     // Première variante nouvelle à l'écran : on explique l'étoile.
     if (stats.cards.starTutorial && stats.cards.sonarLevel >= 2 && !starTutoSeen && phase == DivePhase.descending) {
@@ -1151,16 +1188,15 @@ class DiveGame extends FlameGame {
       _brakeTutoTime += dt;
       return;
     }
-    // Sous 600 m sans coque renforcée : un requin géant avale l'hameçon, on remonte avec ses prises.
+    // Sous 600 m sans coque renforcée (ou 1000 m sans Abysses) : le requin Éclipse géant avale l'hameçon,
+    // et la remontée démarre dès que la moitié du requin atteint l'hameçon (0,95 s).
     if (_shark >= 0) {
       _shark += dt;
-      if (_shark > 0.95 && !_hookEaten) {
+      if (_shark >= 0.95 && !_hookEaten) {
         _hookEaten = true;
-        flash = 0.5;
+        flash = 0.65;
         Feel.heavy();
         Feel.play(Sfx.echappe);
-      }
-      if (_shark > 2.0) {
         _showBanner(caught ? 'Trop profond ! Tu gardes tes prises.' : 'Trop profond pour ta coque !', 2.4, const Color(0xFFFF8A65));
         phase = DivePhase.ascending;
       }
@@ -1231,7 +1267,7 @@ class DiveGame extends FlameGame {
     if (_swipeTuto && hookY > ppm * 25) _swipeTuto = false;
     if (tutorial && !_tutoHookShown && fishes.any((f) => (f.y - hookY).abs() < size.y * 0.45)) {
       _tutoHookShown = true;
-      _showBanner('Touche la bouche d\'un poisson pour l\'accrocher', 3);
+      _showBanner('Place l\'hameçon DANS LA BOUCHE du poisson !', 4.5, const Color(0xFFFFD54F));
     }
 
     while (nextSpawnY < hookY + size.y * 1.1) {
@@ -1339,9 +1375,14 @@ class DiveGame extends FlameGame {
   double _spawnGap(double depth) => ppm * (2.0 + 4.2 * (1 - densityAt(depth))) * (0.75 + rng.nextDouble() * 0.6);
 
   Species? _pickSpecies(double depth) {
-    // Sous 1000 m, les espèces de la fosse continuent jusqu'au bout.
-    final d = min(depth, 990.0);
-    final pool = allSpecies.where((s) => !s.boss && s.world == realm && d >= s.minDepth && d <= s.maxDepth).toList();
+    final inAbyss = depth >= 1000 && stats.abyssOpen;
+    final d = inAbyss ? min(depth, 2040.0) : min(depth, 990.0);
+    var pool = allSpecies
+        .where((s) => !s.boss && s.world == realm && (inAbyss ? s.minDepth >= 1000 : s.minDepth < 1000) && d >= s.minDepth && d <= s.maxDepth)
+        .toList();
+    if (pool.isEmpty && inAbyss) {
+      pool = allSpecies.where((s) => !s.boss && s.world == realm && s.minDepth >= 1000).toList();
+    }
     if (pool.isEmpty) return null;
     // Les appâts favorisent les raretés ou une espèce précise.
     final fx = stats.cards;
@@ -1769,8 +1810,11 @@ class DiveGame extends FlameGame {
       _twinNext = 0;
       _floaters.add(_Floater('×2 !', hookX, hookY - 40, const Color(0xFFFFD166), big: true));
     }
-    // Sous 1000 m, chaque tranche de 100 m ajoute +10 % de valeur et d'XP.
-    f.mult = lootMult * (1 + 0.1 * max(0.0, (f.y / ppm - 1000) / 100));
+    // Sous 1000 m (Abysses / monde étendu) : multiplicateur nettement supérieur au monde 4.
+    final abyssDepth = max(0.0, f.y / ppm - 1000);
+    final abyssWorldBoost = abyssDepth > 0 && realm == 0 ? 4.0 : 1.0;
+    final abyssMult = abyssDepth > 0 ? (2.5 + 0.40 * (abyssDepth / 100)) * abyssWorldBoost : 1.0;
+    f.mult = lootMult * abyssMult;
     hookCooldown = 0.8;
     if (f.s.boss || f.s.rarity.index >= Rarity.epique.index || f.variant.announced) {
       _slowMo = _slowMoLen;
@@ -2564,6 +2608,33 @@ class DiveGame extends FlameGame {
     hooked = f;
     phase = DivePhase.reeling;
     final tier = bossTier(f.s);
+    if (f.s.boss && f.s.minDepth >= 1000 && realm != 2) {
+      _inverted = false;
+      final deep = f.s.minDepth >= 1500;
+      if (realm == 0) {
+        _boss = deep ? _AbyssPressureFight(this, f) : _AbyssSonarFight(this, f);
+        _showBossTuto(deep ? 'abyss_pressure' : 'abyss_sonar');
+        _showBanner(
+            deep ? 'Pression écrasante : attrape les bulles d\'air !' : 'Sonar aveugle : suis les échos du ping !',
+            2.2,
+            const Color(0xFF4DD0E1));
+      } else if (realm == 1) {
+        _boss = deep ? _AbyssEvolutionFight(this, f) : _AbyssShellFight(this, f);
+        _showBossTuto(deep ? 'abyss_evo' : 'abyss_shell');
+        _showBanner(
+            deep ? 'Évolution : il change 2 fois de forme !' : 'Brise les 3 éclats de carapace !',
+            2.2,
+            const Color(0xFFFFB74D));
+      } else {
+        _boss = deep ? _AbyssBigCrunchFight(this, f) : _AbyssMemoryConstellationFight(this, f);
+        _showBossTuto(deep ? 'abyss_crunch' : 'abyss_memory');
+        _showBanner(
+            deep ? 'Expansion et Big Crunch : éloigne-toi du cœur !' : 'Mémorise la constellation puis relie-la !',
+            2.2,
+            const Color(0xFF80D8FF));
+      }
+      return;
+    }
     _inverted = prehistoric && (!f.s.boss || prehistoricFight(f.s) == 0);
     if (prehistoric && f.s.boss && !_inverted) {
       // Romain : boss moyens = zones rondes, boss profonds = charges en lignes (plus dures).
@@ -3426,7 +3497,34 @@ class DiveGame extends FlameGame {
       );
     }
 
-    if (!Feel.hideUi.value && _shark >= 0 && phase == DivePhase.descending) _drawShark(canvas, w, h);
+    if (!Feel.hideUi.value && tutorial && phase == DivePhase.descending && caughtFish.isEmpty) {
+      SwimmingFish? best;
+      var bestD = double.infinity;
+      for (final f in fishes) {
+        if (f.y < camY + 60 || f.y > camY + h - 60) continue;
+        final d = (f.y - hookY).abs();
+        if (d < bestD) {
+          bestD = d;
+          best = f;
+        }
+      }
+      if (best != null) {
+        final mo = fishMouthOffset(best.s, best.len);
+        final mp = Offset(best.x + best.dir * mo.dx, best.y - camY + mo.dy);
+        final pulse = 1 + 0.18 * sin(clock * 10);
+        canvas.drawCircle(mp, 19 * pulse, Paint()..color = const Color(0x44FFD54F));
+        canvas.drawCircle(
+          mp,
+          17 * pulse,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..color = const Color(0xFFFFD54F),
+        );
+        _text(canvas, 'BOUCHE', mp - const Offset(0, 28), size: 11, outline: true, center: true, color: const Color(0xFFFFD54F));
+      }
+    }
+    if (!Feel.hideUi.value && _shark >= 0 && _shark <= 2.2) _drawShark(canvas, w, h);
     _drawHud(canvas, w, h);
     if (phase == DivePhase.descending) {
       if (!Feel.hideUi.value) {
@@ -3778,6 +3876,26 @@ class DiveGame extends FlameGame {
     final depth = (hookY / ppm).round();
     _text(canvas, '$depth m', Offset(w - 66, 40), size: 26, outline: true, alignRight: true);
     _text(canvas, zone.label, Offset(w - 66, 74), size: 12, outline: true, alignRight: true, color: const Color(0xFFB2EBF2));
+    final inAbyssHud = depth >= 1000 && stats.abyssOpen;
+    final zoneFish = allSpecies
+        .where((s) => !s.boss && s.world == realm && (inAbyssHud ? s.minDepth >= 1000 : s.minDepth < 1000) && s.minDepth <= zone.bottom && s.maxDepth >= zone.top)
+        .toList();
+    final fishCaught = zoneFish.where((s) => stats.cards.known.contains(s.id)).length;
+    final zoneBosses = allSpecies
+        .where((s) => s.boss && s.world == realm && (inAbyssHud ? s.minDepth >= 1000 : s.minDepth < 1000))
+        .toList();
+    final bossBeaten = zoneBosses
+        .where((b) => stats.apexMode ? stats.apexBossesBeaten.contains(b.id) : stats.cards.bossesBeaten.contains(b.id))
+        .length;
+    _text(
+      canvas,
+      '$fishCaught/${zoneFish.length} PÊCHÉS / $bossBeaten/${zoneBosses.length} BOSS',
+      Offset(w - 66, 90),
+      size: 10,
+      outline: true,
+      alignRight: true,
+      color: const Color(0xFFE0F7FA),
+    );
 
     // Jauge d'air : pastille crème bordée, une bulle au bout.
     final ratio = (timeLeft / stats.diveTime).clamp(0.0, 1.0);
@@ -3857,21 +3975,20 @@ class DiveGame extends FlameGame {
     if (bannerTime > 0 && banner != null) _drawBanner(canvas, w, phase == DivePhase.reeling ? 250 : h * 0.2);
   }
 
-  /// La gueule du requin géant : l'écran s'assombrit, une mâchoire énorme traverse et avale l'hameçon.
+  /// La gueule du requin Éclipse géant : l'écran s'assombrit, un monstre colossal traverse et avale l'hameçon.
   void _drawShark(Canvas canvas, double w, double h) {
     final t = _shark;
-    // L'ombre monte puis se dissipe une fois le requin passé.
-    final dark = (t < 1.2 ? (t / 0.5).clamp(0.0, 1.0) : max(0.0, 1 - (t - 1.2) / 0.8)) * 0.55;
+    // L'ombre monte fortement puis se dissipe une fois le monstre passé.
+    final dark = (t < 1.25 ? (t / 0.45).clamp(0.0, 1.0) : max(0.0, 1 - (t - 1.25) / 0.85)) * 0.72;
     canvas.drawRect(Offset.zero & Size(w, h), Paint()..color = Color.fromRGBO(0, 0, 0, dark));
-    // Le requin bouledogue, en géant : il fonce de gauche à droite à vitesse constante,
-    // gobe l'hameçon au passage (0,95 s) et file sans ralentir.
-    final shark = speciesById('boss_requin');
-    final len = w * 2.4;
+    // Le requin Éclipse, gigantesque : sa tête et sa gueule occupent une grande partie de l'écran.
+    final shark = speciesById('boss_requin_eclipse');
+    final len = w * 3.8;
     final m = fishMouthOffset(shark, len);
-    final mouth = Offset(hookX + w * 3.4 * (t - 0.95), hookY - camY);
+    final mouth = Offset(hookX + w * 4.2 * (t - 0.95), hookY - camY);
     final c = mouth - m;
     if (c.dx - len / 2 > w || c.dx + len / 2 < 0) return;
-    drawFish(canvas, shark, c, length: len, wobble: t * 5, showMouth: false);
+    drawFish(canvas, shark, c, length: len, wobble: t * 4.5, showMouth: false);
   }
 
   void _drawReel(Canvas canvas, double w, double h) {

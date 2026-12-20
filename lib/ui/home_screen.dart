@@ -57,7 +57,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     PlayGames.instance.start(widget.player, onConflict: _askCloudSave);
     // Nouvelle version sur GitHub ? On propose, le joueur choisit.
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpdate());
-    // Retour dans l'appli : cadeau du jour et pêche de la flotte, si on est bien sur l'accueil.
+    // Retour dans l'appli : vérification de mise à jour et cadeau du jour (sans vider la cale automatiquement).
     _life = AppLifecycleListener(
         onPause: () {
           player.flushSave();
@@ -68,7 +68,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       Updates.start();
       _checkUpdate();
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-      _awayShown = false;
       _dailyGift();
     });
   }
@@ -128,26 +127,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   /// Série de connexion : le cadeau du jour, au premier passage de la journée.
+  /// La cale de la flotte n'est plus jamais récupérée automatiquement au retour dans l'appli.
   Future<void> _dailyGift() async {
     if (!mounted) return;
     final day = player.checkDailyLogin();
     setState(() => _gift = true);
     if (day != null) await showStreakSheet(context, player, day);
-    if (mounted && !_awayShown) await _awayRecap();
     if (mounted) setState(() => _gift = false);
   }
 
-  bool _awayShown = false;
-
   /// Cadeau du jour à l'écran : la bulle « Nouveau » attend qu'il soit fermé.
   bool _gift = false;
-
-  /// Au retour dans le jeu : ce que la flotte a pêché.
-  Future<void> _awayRecap() async {
-    _awayShown = true;
-    final worth = player.fleet.values.any((b) => !b.away() && player.boatHours(b) * player.boatFishPerHour(b) >= 10);
-    if (worth && mounted) await showAwayRecap(context, player);
-  }
 
   @override
   void dispose() {

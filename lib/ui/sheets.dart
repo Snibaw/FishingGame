@@ -433,6 +433,7 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
                           const SizedBox(height: 10),
                           SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.only(top: 4, right: 4),
                             child: Row(
                               children: [
                                 for (final w in unlockedWorlds)
@@ -468,15 +469,15 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
                                           ),
                                           if (hasUnclaimed(w))
                                             Positioned(
-                                              right: -3,
-                                              top: -3,
+                                              right: 2,
+                                              top: 2,
                                               child: Container(
-                                                width: 12,
-                                                height: 12,
+                                                width: 11,
+                                                height: 11,
                                                 decoration: BoxDecoration(
                                                   color: const Color(0xFFE53935),
                                                   shape: BoxShape.circle,
-                                                  border: Border.all(color: Colors.white, width: 1.8),
+                                                  border: Border.all(color: Colors.white, width: 1.6),
                                                 ),
                                               ),
                                             ),
@@ -907,7 +908,7 @@ Future<void> showSpeciesSheet(BuildContext context, Player player, Species s) {
                 row('Profondeur', '${s.minDepth.round()}–${s.maxDepth.round()} m'),
                 row('Taille moyenne', '${s.sizeCm.round()} cm'),
                 row('Ton record', '${e.bestSize.round()} cm', const Color(0xFFE0573A)),
-                row('Prix moyen', '${s.value} or'),
+                row('Prix moyen', '${shortNumber(s.value)} or'),
                 row('Attrapés', '${e.count}'),
                 if (s.hasVariants) ...[
                 const SizedBox(height: 12),
@@ -2103,44 +2104,6 @@ Future<void> showShopSheet(BuildContext context, Player player) {
                   Feel.play(Sfx.carteRare);
                   player.buyDailyCard();
                 },
-              ),
-            if (player.ascensions >= 1)
-              Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF8E1),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Sea.gold, width: 2),
-                ),
-                child: Row(children: [
-                  const GameIcon('coin', size: 28),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Changeur du port (+${shortNumber(player.exchangerGoldReward)} or)',
-                          style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 14)),
-                      Text('Échange d\'écailles quotidien (${player.exchangerBuys} fait${player.exchangerBuys > 1 ? 's' : ''}, coût ×1,5)',
-                          style: const TextStyle(color: Sea.inkSoft, fontSize: 11.5, fontWeight: FontWeight.w700)),
-                    ]),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: Sea.coral, padding: const EdgeInsets.symmetric(horizontal: 10)),
-                    onPressed: player.scales >= player.exchangerCost()
-                        ? () {
-                            Feel.play(Sfx.pieces);
-                            player.buyExchangerGold();
-                          }
-                        : null,
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      const GameIcon('scale', size: 14),
-                      const SizedBox(width: 3),
-                      Text(shortNumber(player.exchangerCost()),
-                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
-                    ]),
-                  ),
-                ]),
               ),
             if (player.unlocked(Feature.cartes) && player.doublonTargets.isNotEmpty)
               _ShopTile(
@@ -3396,53 +3359,58 @@ Future<void> showWorldsSheet(BuildContext context, Player player) {
                             if (open && player.ascensions >= 10 && w <= player.bathyscapheStage) ...[
                               const SizedBox(height: 6),
                               Builder(builder: (_) {
-                                if (w == player.bathyscapheStage) {
-                                  return Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0x66000000),
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: Colors.white30, width: 1),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(Icons.lock_rounded, color: Color(0xFFFFD54F), size: 13),
-                                        const SizedBox(width: 5),
-                                        Flexible(
-                                          child: Text(
-                                            'Abysses · Nécessite Bathyscaphe niv. ${w + 1}',
-                                            style: const TextStyle(
-                                              color: Color(0xFFFFECB3),
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                }
-                                final abOpen = player.abyssUnlockedOf(w);
-                                final (bDone, bNeed, needApex) = player.abyssBossProgress(w);
-                                final oc = player.rodOverchargeOf(w);
                                 final reqAsc = bathyscapheMinAsc[w];
+                                final abOpen = player.abyssUnlockedOf(w);
+                                final (bDone, bNeed, _) = player.abyssBossProgress(w);
+                                final oc = player.rodOverchargeOf(w);
+                                String msg;
+                                var isLock = true;
+                                if (abOpen) {
+                                  isLock = false;
+                                  msg = 'SCAPHANDRE DÉBLOQUÉ · SURCHARGE $oc / 10';
+                                } else if (player.ascensions < reqAsc) {
+                                  msg = 'PRESTIGE NÉCESSAIRE : $reqAsc';
+                                } else if (player.bathyscapheStage <= w) {
+                                  msg = 'NÉCESSITE BATHYSCAPHE NIVEAU ${w + 1}';
+                                } else if (bDone < bNeed) {
+                                  final targetLabel = switch (w) {
+                                    1 => 'MONDE 1 ÉTENDU',
+                                    2 => 'MONDES 1–4 (APEX)',
+                                    3 => 'MONDE 3 ÉTENDU (APEX)',
+                                    _ => 'MONDES 1–4',
+                                  };
+                                  msg = 'BOSS VAINCUS : $targetLabel ($bDone / $bNeed)';
+                                } else {
+                                  msg = 'SURCHARGE $oc / 10';
+                                }
                                 return Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                   decoration: BoxDecoration(
-                                    color: abOpen ? const Color(0x6611998D) : const Color(0x55000000),
+                                    color: abOpen ? const Color(0x6611998D) : const Color(0x66000000),
                                     borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: abOpen ? const Color(0xFF4ADE80) : Colors.white24, width: 1),
-                                  ),
-                                  child: Text(
-                                    abOpen
-                                        ? 'Abysses 1000–2000 m : OUVERTS ✓'
-                                        : 'Abysses (1000–2000 m) : P$reqAsc · ${needApex ? 'Apex' : 'Boss'} $bDone/$bNeed (1 asc.) · Surch. $oc/10',
-                                    style: TextStyle(
-                                      color: abOpen ? const Color(0xFFA7F3D0) : const Color(0xFFE2E8F0),
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
+                                    border: Border.all(
+                                      color: abOpen ? const Color(0xFF4ADE80) : Colors.white30,
+                                      width: 1,
                                     ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (isLock) ...[
+                                        const Icon(Icons.lock_rounded, color: Color(0xFFFFD54F), size: 13),
+                                        const SizedBox(width: 5),
+                                      ],
+                                      Flexible(
+                                        child: Text(
+                                          msg,
+                                          style: TextStyle(
+                                            color: abOpen ? const Color(0xFFA7F3D0) : const Color(0xFFFFECB3),
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 );
                               }),

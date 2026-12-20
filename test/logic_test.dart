@@ -340,9 +340,9 @@ void main() {
       p.bossesBeaten.add(b.id);
     }
     expect(p.abyssUnlockedOf(1), isTrue);
-    expect(DiveStats.abyssPressureMult(1000, 0), closeTo(1.5, 0.01));
-    expect(DiveStats.abyssPressureMult(2000, 0), closeTo(4.0, 0.01));
-    expect(DiveStats.abyssPressureMult(2000, 0.5), closeTo(2.5, 0.01));
+    expect(DiveStats.abyssPressureMult(1000, 0), closeTo(3.0, 0.01));
+    expect(DiveStats.abyssPressureMult(2000, 0), closeTo(8.0, 0.01));
+    expect(DiveStats.abyssPressureMult(2000, 0.5), closeTo(4.5, 0.01));
   });
 
   test('surcharge, départ en profondeur, aquarium, monuments et arbre d\'ascension', () async {
@@ -391,12 +391,12 @@ void main() {
     expect(r.aquariumFish[0], 'sardine');
   });
 
-  test('arbre radial des constellations : 200 nœuds connectés, prérequis, reset et sauvegarde', () async {
-    expect(constellationTree.length, 200);
+  test('arbre radial des constellations : 202 nœuds connectés, prérequis, reset et sauvegarde', () async {
+    expect(constellationTree.length, 202);
     final ids = constellationTree.map((n) => n.id).toSet();
     expect(ids.length, constellationTree.length);
     expect(constellationTree.where((n) => n.isNotable).length, 21);
-    expect(constellationTree.where((n) => n.isKeystone).length, 7);
+    expect(constellationTree.where((n) => n.isKeystone).length, 9);
 
     // Tous les nœuds doivent être atteignables depuis le cœur 'core' et chaque arête symétrique.
     final visited = <String>{'core'};
@@ -546,5 +546,28 @@ void main() {
     expect(r.apexActiveIn(0), isTrue);
     expect(r.apexBossesBeaten, contains(ladder0.first.id));
     expect(r.apexRemainingIn(0), ladder0.length - 1);
+  });
+
+  test('changeur dynamique par monde et limites aquarium', () {
+    final p = Player();
+    p.world = 0;
+    p.gold0 = 1000000000;
+    p.scales = 1000;
+    p.maxGoldByWorld[0] = 1000000;
+    p.maxScalesHeld = 1000;
+    expect(p.exchangerRateOf(0), closeTo(1000.0, 0.01));
+
+    // Aquarium : 2 utilisations max par action avant recharge.
+    expect(p.feedAquarium(), isTrue);
+    expect(p.feedAquarium(), isTrue);
+    expect(p.feedAquarium(), isFalse);
+    expect(p.aquariumFeedUsesActive, 2);
+    expect(p.aquariumFeedRemaining > Duration.zero, isTrue);
+
+    expect(p.buyAquariumDecor(), isTrue);
+    expect(p.buyAquariumDecor(), isTrue);
+    expect(p.buyAquariumDecor(), isFalse);
+    expect(p.aquariumDecorUsesActive, 2);
+    expect(p.aquariumDecorRemaining > Duration.zero, isTrue);
   });
 }

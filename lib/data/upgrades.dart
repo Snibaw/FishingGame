@@ -231,16 +231,16 @@ class DiveStats {
   final int leadOvercharge;
   final bool abyssOpen;
 
-  /// Multiplicateur de perte d'air sous 1000 m : progressif (×1,5 → ×4,0), réduit par le Scaphandre.
+  /// Multiplicateur de perte d'air sous 1000 m : ×3,0 minimum dès 1000 m, progressif jusqu'à ×8,0 à 2000 m.
   static double abyssPressureMult(double depth, double pressureResist) {
     if (depth < 1000) return 1.0;
     final raw = depth < 1250
-        ? 1.5 + (depth - 1000) / 250 * 0.5
+        ? 3.0 + (depth - 1000) / 250 * 1.0
         : depth < 1500
-            ? 2.0 + (depth - 1250) / 250 * 0.5
+            ? 4.0 + (depth - 1250) / 250 * 1.2
             : depth < 1750
-                ? 2.5 + (depth - 1500) / 250 * 0.7
-                : min(4.0, 3.2 + (depth - 1750) / 250 * 0.8);
+                ? 5.2 + (depth - 1500) / 250 * 1.4
+                : min(8.0, 6.6 + (depth - 1750) / 250 * 1.4);
     return max(1.0, 1.0 + (raw - 1.0) * (1.0 - pressureResist.clamp(0.0, 0.75)));
   }
 

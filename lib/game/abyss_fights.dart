@@ -1,0 +1,813 @@
+part of 'dive_game.dart';
+
+/// Mécaniques propres aux boss des Abysses (1000–2000 m), conformément à
+/// `abysses_2000m_et_economie.md` Section 5.
+
+// ---------------------------------------------------------------------------
+// MONDE 1 A (1000–1500 m) : Sonar aveugle
+// Le poisson est invisible ; un ping sonar révèle sa position 0,25 s toutes
+// les 1,2 s. Maintenir déplace le curseur vers le haut ; vibration légère
+// dans la zone verte. Phase 2 : faux échos. Phase 3 : sauts après chaque ping.
+// ---------------------------------------------------------------------------
+class _AbyssSonarFight extends _HuntFight {
+  _AbyssSonarFight(super.g, super.fish) {
+    capture = 0.25;
+  }
+
+  final _rng = Random();
+  double _target = 0.5;
+  double _targetVel = 0.26;
+  double _cursor = 0.5;
+  bool _holding = false;
+  double _pingTimer = 0.2;
+  double _pingAge = 9.0;
+  double _vibTimer = 0.0;
+  final List<double> _falseEchoes = [];
+
+  int get _phase => capture < 0.40 ? 1 : (capture < 0.72 ? 2 : 3);
+  double get _zoneHalf => _isApex ? 0.095 : 0.12;
+  double get _revealDur => _phase == 1 ? 0.30 : 0.25;
+
+  @override
+  void update(double dt) {
+    t += dt;
+    shake = max(0, shake - dt * 2.5);
+    _pingAge += dt;
+    _pingTimer -= dt;
+    _vibTimer -= dt;
+
+    if (_pingTimer <= 0) {
+      _pingTimer = _phase == 3 ? 1.05 : 1.2;
+      _pingAge = 0;
+      Feel.light();
+      _falseEchoes.clear();
+      if (_phase >= 2) {
+        final count = _phase == 2 ? 1 : 2;
+        for (var i = 0; i < count; i++) {
+          _falseEchoes.add(0.15 + _rng.nextDouble() * 0.7);
+        }
+      }
+      if (_phase == 3) {
+        // Phase 3 : après le ping, le boss saute à une nouvelle position.
+        _target = (0.14 + _rng.nextDouble() * 0.72);
+      }
+    }
+
+    // Déplacement continu de la cible cachée.
+    _target += _targetVel * dt * (_phase == 3 ? 1.35 : 1.0);
+    if (_target < 0.12) {
+      _target = 0.12;
+      _targetVel = _targetVel.abs();
+    } else if (_target > 0.88) {
+      _target = 0.88;
+      _targetVel = -_targetVel.abs();
+    }
+    if (_rng.nextDouble() < dt * 0.7) _targetVel = -_targetVel;
+
+    // Curseur du joueur (maintenir = monter, relâcher = descendre).
+    final speed = _isApex ? 0.72 : 0.65;
+    _cursor = (_cursor + (_holding ? -speed : speed * 0.82) * dt).clamp(0.06, 0.94);
+
+    final inZone = (_cursor - _target).abs() <= _zoneHalf;
+    if (inZone) {
+      capture += dt * (_isApex ? 0.14 : 0.175);
+      if (_vibTimer <= 0) {
+        _vibTimer = 0.18;
+        Feel.light();
+      }
+    } else {
+      capture -= dt * (_isApex ? 0.085 : 0.06);
+    }
+
+    // Le poisson reste tapissé dans le noir.
+    fish.y = startY - 30;
+    fish.x = g.size.x / 2 + sin(t * 0.9) * g.size.x * 0.14;
+    _checkEnd();
+  }
+
+  @override
+  void render(Canvas canvas, double w, double h) {
+    // Obscurité abyssale et onde sonar.
+    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = const Color(0x88020A14));
+    final barW = 36.0;
+    final barH = min(380.0, h * 0.50);
+    final barX = w / 2 - barW / 2;
+    final barY = h * 0.28;
+    final rect = RRect.fromRectAndRadius(Rect.fromLTWH(barX, barY, barW, barH), const Radius.circular(18));
+    canvas.drawRRect(rect, Paint()..color = const Color(0xCC061C2B));
+    canvas.drawRRect(rect, Paint()..color = const Color(0xFF4DD0E1)..style = PaintingStyle.stroke..strokeWidth = 2.5);
+
+    // Onde circulaire du ping sonar.
+    if (_pingAge < 0.9) {
+      final p = _pingAge / 0.9;
+      final cy = barY + _target * barH;
+      canvas.drawCircle(
+        Offset(w / 2, cy),
+        18 + p * 170,
+        Paint()
+          ..color = const Color(0xFF4DD0E1).withValues(alpha: (1 - p) * 0.55)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3 * (1 - p * 0.5),
+      );
+    }
+
+    // Faux échos (phase 2+).
+    if (_pingAge < _revealDur * 1.4) {
+      final a = (1 - _pingAge / (_revealDur * 1.4)).clamp(0.0, 1.0) * 0.45;
+      for (final fe in _falseEchoes) {
+        final y = barY + fe * barH;
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromLTWH(barX + 5, y - _zoneHalf * barH, barW - 10, _zoneHalf * 2 * barH), const Radius.circular(10)),
+          Paint()..color = const Color(0xFF90A4AE).withValues(alpha: a),
+        );
+      }
+    }
+
+    // Vraie cible visible uniquement pendant 0,25 s au ping.
+    if (_pingAge < _revealDur) {
+      final a = (1 - _pingAge / _revealDur).clamp(0.0, 1.0);
+      final y = barY + _target * barH;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(barX + 4, y - _zoneHalf * barH, barW - 8, _zoneHalf * 2 * barH), const Radius.circular(10)),
+        Paint()..color = const Color(0xFF4CAF50).withValues(alpha: 0.35 + a * 0.55),
+      );
+    }
+
+    // Curseur du joueur.
+    final cy = barY + _cursor * barH;
+    final inZone = (_cursor - _target).abs() <= _zoneHalf;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(barX - 8, cy - 8, barW + 16, 16), const Radius.circular(8)),
+      Paint()..color = inZone ? const Color(0xFF69F0AE) : const Color(0xFFFFD54F),
+    );
+
+    _drawBar(canvas, w, '');
+    g._text(canvas, 'Sonar · Phase $_phase/3', Offset(w / 2, barY - 24),
+        size: 16, outline: true, center: true, color: const Color(0xFF80DEEA));
+  }
+
+  @override
+  void down(Offset p) => _holding = true;
+
+  @override
+  void move(Offset p) {}
+
+  @override
+  void up() => _holding = false;
+}
+
+// ---------------------------------------------------------------------------
+// MONDE 1 B (1500–2000 m) : Pression écrasante
+// La zone verte rétrécit continuellement sous la pression ; les bulles d'air
+// montantes rechargent la zone. Phase 2 : gravité inversée par rafales de 2 s.
+// ---------------------------------------------------------------------------
+class _AbyssPressureFight extends _HuntFight {
+  _AbyssPressureFight(super.g, super.fish) {
+    capture = 0.28;
+  }
+
+  final _rng = Random();
+  double _target = 0.5;
+  double _targetVel = 0.22;
+  double _cursor = 0.5;
+  bool _holding = false;
+  double _zoneHalf = 0.17;
+  double _invertTimer = 0.0;
+  double _nextInvert = 6.0;
+  final List<double> _bubbles = [0.82];
+  double _bubbleSpawn = 1.6;
+
+  bool get _inverted => _invertTimer > 0;
+  int get _phase => capture < 0.42 ? 1 : (capture < 0.76 ? 2 : 3);
+
+  @override
+  void update(double dt) {
+    t += dt;
+    shake = max(0, shake - dt * 2.5);
+
+    // La zone verte rétrécit en continu sous la pression.
+    final shrinkRate = _phase == 3 ? 0.019 : (_isApex ? 0.022 : 0.015);
+    _zoneHalf = max(0.055, _zoneHalf - shrinkRate * dt);
+
+    // Phase 2+ : inversions de gravité de 2 s.
+    if (_phase >= 2) {
+      if (_invertTimer > 0) {
+        _invertTimer -= dt;
+      } else {
+        _nextInvert -= dt;
+        if (_nextInvert <= 0) {
+          _invertTimer = 2.0;
+          _nextInvert = 5.5 + _rng.nextDouble() * 2.5;
+          g._showBanner('Gravité inversée !', 1.4, const Color(0xFFFF8A65));
+        }
+      }
+    }
+
+    // Bulles d'air montantes qui regonflent la zone verte.
+    _bubbleSpawn -= dt;
+    if (_bubbleSpawn <= 0) {
+      _bubbleSpawn = 2.2 + _rng.nextDouble() * 1.4;
+      _bubbles.add(0.95);
+    }
+    for (var i = _bubbles.length - 1; i >= 0; i--) {
+      _bubbles[i] -= dt * 0.26;
+      if ((_bubbles[i] - _cursor).abs() < 0.065) {
+        _zoneHalf = min(0.19, _zoneHalf + 0.055);
+        _bubbles.removeAt(i);
+        Feel.light();
+        continue;
+      }
+      if (_bubbles[i] < 0.02) _bubbles.removeAt(i);
+    }
+
+    // Mouvement de la zone.
+    _target += _targetVel * dt;
+    if (_target < 0.14) {
+      _target = 0.14;
+      _targetVel = _targetVel.abs();
+    } else if (_target > 0.86) {
+      _target = 0.86;
+      _targetVel = -_targetVel.abs();
+    }
+    if (_rng.nextDouble() < dt * 0.85) _targetVel = -_targetVel;
+
+    final dir = _inverted ? (_holding ? 1.0 : -1.0) : (_holding ? -1.0 : 1.0);
+    _cursor = (_cursor + dir * 0.66 * dt).clamp(0.06, 0.94);
+
+    if ((_cursor - _target).abs() <= _zoneHalf) {
+      capture += dt * (_phase == 3 ? 0.19 : 0.155);
+    } else {
+      capture -= dt * (_isApex ? 0.095 : 0.068);
+    }
+
+    fish.y = startY - 30;
+    fish.x = g.size.x / 2 + sin(t * 1.1) * g.size.x * 0.15;
+    _checkEnd();
+  }
+
+  @override
+  void render(Canvas canvas, double w, double h) {
+    final barW = 40.0;
+    final barH = min(390.0, h * 0.52);
+    final barX = w / 2 - barW / 2;
+    final barY = h * 0.27;
+    final rect = RRect.fromRectAndRadius(Rect.fromLTWH(barX, barY, barW, barH), const Radius.circular(20));
+    canvas.drawRRect(rect, Paint()..color = const Color(0xCC0A1828));
+    canvas.drawRRect(
+        rect,
+        Paint()
+          ..color = _inverted ? const Color(0xFFFF7043) : const Color(0xFF4DD0E1)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3);
+
+    // Zone verte qui rétrécit.
+    final ty = barY + _target * barH;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+          Rect.fromLTWH(barX + 4, ty - _zoneHalf * barH, barW - 8, _zoneHalf * 2 * barH), const Radius.circular(12)),
+      Paint()..color = const Color(0xFF4CAF50).withValues(alpha: 0.78),
+    );
+
+    // Bulles d'air (rechargent la zone).
+    for (final b in _bubbles) {
+      final by = barY + b * barH;
+      canvas.drawCircle(Offset(w / 2, by), 10, Paint()..color = const Color(0xFF80DEEA));
+      canvas.drawCircle(Offset(w / 2 - 3, by - 3), 3, Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.85));
+    }
+
+    // Curseur.
+    final cy = barY + _cursor * barH;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(barX - 9, cy - 8, barW + 18, 16), const Radius.circular(8)),
+      Paint()..color = _inverted ? const Color(0xFFFFAB91) : const Color(0xFFFFD54F),
+    );
+
+    _drawBar(canvas, w, '');
+    g._text(
+      canvas,
+      _inverted ? 'PRESSION INVERSÉE · Phase $_phase/3' : 'Pression · Attrape les bulles',
+      Offset(w / 2, barY - 24),
+      size: 15.5,
+      outline: true,
+      center: true,
+      color: _inverted ? const Color(0xFFFFAB91) : const Color(0xFF80DEEA),
+    );
+  }
+
+  @override
+  void down(Offset p) => _holding = true;
+
+  @override
+  void move(Offset p) {}
+
+  @override
+  void up() => _holding = false;
+}
+
+// ---------------------------------------------------------------------------
+// MONDE 2 A (1000–1500 m) : Briser la carapace
+// Le boss fuit (3 éclats à toucher pour armer le harpon qui brise la carapace),
+// puis phase vulnérable de 8 s en moulinet direct.
+// ---------------------------------------------------------------------------
+class _AbyssShellFight extends _HuntFight {
+  _AbyssShellFight(super.g, super.fish) {
+    capture = 0.25;
+    _spawnShards();
+  }
+
+  final _rng = Random();
+  bool _vulnerable = false;
+  double _vulnTimer = 0;
+  int _shardsHit = 0;
+  bool _holding = false;
+  final List<Offset> _shards = [];
+  final List<Offset> _shardVel = [];
+
+  void _spawnShards() {
+    _shards.clear();
+    _shardVel.clear();
+    _shardsHit = 0;
+    final w = g.size.x, h = g.size.y;
+    for (var i = 0; i < 3; i++) {
+      final a = i * (2 * pi / 3) + _rng.nextDouble() * 0.5;
+      _shards.add(Offset(w / 2 + cos(a) * 95, h * 0.48 + sin(a) * 75));
+      _shardVel.add(Offset((_rng.nextDouble() - 0.5) * 90, (_rng.nextDouble() - 0.5) * 90));
+    }
+  }
+
+  @override
+  void update(double dt) {
+    t += dt;
+    shake = max(0, shake - dt * 2.5);
+    final w = g.size.x, h = g.size.y;
+    if (_vulnerable) {
+      _vulnTimer -= dt;
+      capture += dt * (_holding ? 0.26 : -0.05);
+      if (_vulnTimer <= 0) {
+        _vulnerable = false;
+        _spawnShards();
+        g._showBanner('La carapace se reforme !', 1.5, const Color(0xFFFFB74D));
+      }
+    } else {
+      capture -= dt * (_isApex ? 0.045 : 0.032);
+      for (var i = 0; i < _shards.length; i++) {
+        var p = _shards[i] + _shardVel[i] * dt;
+        var v = _shardVel[i];
+        if (p.dx < 45 || p.dx > w - 45) v = Offset(-v.dx, v.dy);
+        if (p.dy < h * 0.22 || p.dy > h * 0.78) v = Offset(v.dx, -v.dy);
+        _shards[i] = Offset(p.dx.clamp(45, w - 45), p.dy.clamp(h * 0.22, h * 0.78));
+        _shardVel[i] = v;
+      }
+    }
+
+    fish.y = startY - 30;
+    fish.x = w / 2 + sin(t * (_vulnerable ? 2.5 : 1.1)) * w * 0.14;
+    _checkEnd();
+  }
+
+  @override
+  void render(Canvas canvas, double w, double h) {
+    _drawBar(canvas, w, '');
+    if (_vulnerable) {
+      g._text(canvas, 'CARAPACE BRISÉE ! Maintiens (${_vulnTimer.ceil()} s)', Offset(w / 2, h * 0.25),
+          size: 16, outline: true, center: true, color: const Color(0xFFFFD54F));
+      final barW = min(240.0, w * 0.68);
+      final r = Rect.fromLTWH(w / 2 - barW / 2, h * 0.52, barW, 24);
+      canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(12)), Paint()..color = const Color(0xAA000000));
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(r.left, r.top, r.width * (_vulnTimer / 8.0).clamp(0.0, 1.0), r.height),
+            const Radius.circular(12)),
+        Paint()..color = const Color(0xFF4CAF50),
+      );
+    } else {
+      g._text(canvas, 'Brise les 3 éclats de carapace ($_shardsHit/3)', Offset(w / 2, h * 0.24),
+          size: 15.5, outline: true, center: true, color: const Color(0xFFFFCC80));
+      for (final s in _shards) {
+        canvas.drawCircle(s, 26, Paint()..color = const Color(0xFFFF9800).withValues(alpha: 0.9));
+        canvas.drawCircle(s, 26, Paint()..color = const Color(0xFFFFFFFF)..style = PaintingStyle.stroke..strokeWidth = 3);
+      }
+    }
+  }
+
+  @override
+  void down(Offset p) {
+    _holding = true;
+    if (_vulnerable) return;
+    for (var i = _shards.length - 1; i >= 0; i--) {
+      if ((p - _shards[i]).distance <= 40) {
+        _shards.removeAt(i);
+        _shardVel.removeAt(i);
+        _shardsHit++;
+        capture = min(0.95, capture + 0.08);
+        Feel.medium();
+        if (_shards.isEmpty) {
+          _vulnerable = true;
+          _vulnTimer = 8.0;
+          g._showBanner('Harpon ! Maintiens pour mouliner !', 1.8, const Color(0xFF69F0AE));
+        }
+        break;
+      }
+    }
+  }
+
+  @override
+  void move(Offset p) {}
+
+  @override
+  void up() => _holding = false;
+}
+
+// ---------------------------------------------------------------------------
+// MONDE 2 B (1500–2000 m) : Évolution en direct
+// Le boss évolue 2 fois : Jeune (barre inversée) → Adulte (barre rapide) →
+// Ultime (icônes bleues à attraper / rouges à esquiver).
+// ---------------------------------------------------------------------------
+class _AbyssEvolutionFight extends _HuntFight {
+  _AbyssEvolutionFight(super.g, super.fish) {
+    capture = 0.28;
+  }
+
+  final _rng = Random();
+  bool _holding = false;
+  double _cursor = 0.5;
+  double _target = 0.5;
+  double _targetVel = 0.30;
+  int _lastStage = 0;
+  final List<(Offset pos, Offset vel, bool good)> _orbs = [];
+  double _orbTimer = 0.6;
+
+  int get _stage => capture < 0.36 ? 0 : (capture < 0.68 ? 1 : 2);
+
+  @override
+  void update(double dt) {
+    t += dt;
+    shake = max(0, shake - dt * 2.5);
+    final w = g.size.x, h = g.size.y;
+
+    final st = _stage;
+    if (st != _lastStage) {
+      _lastStage = st;
+      Feel.heavy();
+      g._showBanner(
+        st == 1 ? 'Évolution : Forme Adulte !' : 'Évolution : Forme Ultime !',
+        1.7,
+        const Color(0xFFFFD54F),
+      );
+      if (st == 2) {
+        _orbs.clear();
+        _orbTimer = 0.4;
+      }
+    }
+
+    if (st < 2) {
+      final inv = st == 0;
+      final dir = inv ? (_holding ? 1.0 : -1.0) : (_holding ? -1.0 : 1.0);
+      _cursor = (_cursor + dir * (st == 1 ? 0.78 : 0.62) * dt).clamp(0.06, 0.94);
+      _target += _targetVel * dt * (st == 1 ? 1.35 : 1.0);
+      if (_target < 0.14 || _target > 0.86) _targetVel = -_targetVel;
+      _target = _target.clamp(0.14, 0.86);
+      if ((_cursor - _target).abs() <= 0.13) {
+        capture += dt * 0.18;
+      } else {
+        capture -= dt * (_isApex ? 0.08 : 0.055);
+      }
+    } else {
+      capture -= dt * (_isApex ? 0.05 : 0.032);
+      _orbTimer -= dt;
+      if (_orbTimer <= 0 && _orbs.length < 7) {
+        _orbTimer = 0.85;
+        final good = _rng.nextDouble() < 0.55;
+        final side = _rng.nextBool();
+        _orbs.add((
+          Offset(side ? 24 : w - 24, h * (0.28 + _rng.nextDouble() * 0.45)),
+          Offset((side ? 1 : -1) * (105 + _rng.nextDouble() * 65), (_rng.nextDouble() - 0.5) * 40),
+          good,
+        ));
+      }
+      for (var i = _orbs.length - 1; i >= 0; i--) {
+        final (pos, vel, good) = _orbs[i];
+        final np = pos + vel * dt;
+        if (np.dx < -40 || np.dx > w + 40) {
+          _orbs.removeAt(i);
+        } else {
+          _orbs[i] = (np, vel, good);
+        }
+      }
+    }
+
+    fish.y = startY - 30;
+    fish.x = w / 2 + sin(t * (1 + st * 0.6)) * w * 0.14;
+    _checkEnd();
+  }
+
+  @override
+  void render(Canvas canvas, double w, double h) {
+    _drawBar(canvas, w, '');
+    final st = _stage;
+    if (st < 2) {
+      final barW = 38.0;
+      final barH = min(360.0, h * 0.48);
+      final barX = w / 2 - barW / 2;
+      final barY = h * 0.28;
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromLTWH(barX, barY, barW, barH), const Radius.circular(18)),
+          Paint()..color = const Color(0xCC0D1B2A));
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+            Rect.fromLTWH(barX + 4, barY + (_target - 0.13) * barH, barW - 8, 0.26 * barH), const Radius.circular(12)),
+        Paint()..color = const Color(0xFF4CAF50).withValues(alpha: 0.78),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(barX - 8, barY + _cursor * barH - 8, barW + 16, 16), const Radius.circular(8)),
+        Paint()..color = st == 0 ? const Color(0xFFFFAB91) : const Color(0xFFFFD54F),
+      );
+      g._text(
+        canvas,
+        st == 0 ? 'Forme 1/3 : Jeune (inversé)' : 'Forme 2/3 : Adulte (rapide)',
+        Offset(w / 2, barY - 24),
+        size: 15.5,
+        outline: true,
+        center: true,
+        color: const Color(0xFFFFFFFF),
+      );
+    } else {
+      g._text(canvas, 'Forme 3/3 : Touche le BLEU, évite le ROUGE', Offset(w / 2, h * 0.22),
+          size: 15, outline: true, center: true, color: const Color(0xFF80D8FF));
+      for (final (pos, _, good) in _orbs) {
+        canvas.drawCircle(pos, 24, Paint()..color = good ? const Color(0xFF29B6F6) : const Color(0xFFEF5350));
+        canvas.drawCircle(pos, 24, Paint()..color = const Color(0xFFFFFFFF)..style = PaintingStyle.stroke..strokeWidth = 2.5);
+      }
+    }
+  }
+
+  @override
+  void down(Offset p) {
+    _holding = true;
+    if (_stage < 2) return;
+    for (var i = _orbs.length - 1; i >= 0; i--) {
+      final (pos, _, good) = _orbs[i];
+      if ((p - pos).distance <= 38) {
+        _orbs.removeAt(i);
+        if (good) {
+          capture = min(1.0, capture + 0.11);
+          Feel.light();
+        } else {
+          capture = max(0.0, capture - 0.12);
+          shake = 0.7;
+          Feel.heavy();
+        }
+        break;
+      }
+    }
+  }
+
+  @override
+  void move(Offset p) {}
+
+  @override
+  void up() => _holding = false;
+}
+
+// ---------------------------------------------------------------------------
+// MONDE 4 A (1000–1500 m) : Constellation de mémoire
+// Les étoiles numérotées s'affichent 2 s puis disparaissent ; relier dans
+// l'ordre de mémoire. Phase 2 : clignotement. Phase 3 : ordre miroir.
+// ---------------------------------------------------------------------------
+class _AbyssMemoryConstellationFight extends _HuntFight {
+  _AbyssMemoryConstellationFight(super.g, super.fish) {
+    capture = 0.2;
+    _newWave();
+  }
+
+  final _rng = Random();
+  final List<Offset> _stars = [];
+  int _nextIdx = 0;
+  double _revealTimer = 2.0;
+  int _wave = 0;
+
+  int get _phase => _wave < 1 ? 1 : (_wave < 2 ? 2 : 3);
+  int get _count => min(6, 4 + _wave);
+
+  void _newWave() {
+    _stars.clear();
+    _nextIdx = 0;
+    _revealTimer = _phase == 1 ? 2.0 : 1.7;
+    final w = g.size.x, h = g.size.y;
+    for (var i = 0; i < _count; i++) {
+      final a = (i / _count) * 2 * pi + _rng.nextDouble() * 0.4;
+      final r = min(w * 0.30, 125.0) * (0.65 + _rng.nextDouble() * 0.4);
+      _stars.add(Offset(w / 2 + cos(a) * r, h * 0.50 + sin(a) * r));
+    }
+  }
+
+  @override
+  void update(double dt) {
+    t += dt;
+    shake = max(0, shake - dt * 2.5);
+    if (_revealTimer > 0) _revealTimer -= dt;
+    capture -= dt * (_revealTimer > 0 ? 0.01 : (_isApex ? 0.036 : 0.022));
+    fish.y = startY - 30;
+    fish.x = g.size.x / 2 + sin(t * 0.8) * g.size.x * 0.12;
+    _checkEnd();
+  }
+
+  @override
+  void render(Canvas canvas, double w, double h) {
+    _drawBar(canvas, w, '');
+    final showNumbers = _revealTimer > 0;
+    g._text(
+      canvas,
+      showNumbers
+          ? 'Mémorise la constellation (${_revealTimer.toStringAsFixed(1)} s)'
+          : 'Relie de mémoire : étoile ${_nextIdx + 1}/${_stars.length}',
+      Offset(w / 2, h * 0.24),
+      size: 15.5,
+      outline: true,
+      center: true,
+      color: const Color(0xFF80D8FF),
+    );
+    for (var i = 0; i < _stars.length; i++) {
+      final s = _stars[i];
+      final done = i < _nextIdx;
+      final blinkHide = _phase == 2 && showNumbers && (sin(t * 14 + i) < -0.2);
+      canvas.drawCircle(
+        s,
+        done ? 14 : 22,
+        Paint()..color = done ? const Color(0xFF4CAF50) : const Color(0xFF1A237E).withValues(alpha: 0.9),
+      );
+      canvas.drawCircle(
+        s,
+        done ? 14 : 22,
+        Paint()
+          ..color = done ? const Color(0xFF69F0AE) : const Color(0xFFFFD54F)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5,
+      );
+      if ((showNumbers && !blinkHide) || done) {
+        final label = _phase == 3 ? '${_stars.length - i}' : '${i + 1}';
+        g._text(canvas, label, s, size: 16, outline: true, center: true, color: const Color(0xFFFFFFFF));
+      }
+    }
+  }
+
+  @override
+  void down(Offset p) {
+    if (_revealTimer > 0) return;
+    final targetIdx = _phase == 3 ? (_stars.length - 1 - _nextIdx) : _nextIdx;
+    if (targetIdx < 0 || targetIdx >= _stars.length) return;
+    if ((p - _stars[targetIdx]).distance <= 40) {
+      _nextIdx++;
+      capture = min(1.0, capture + 0.12);
+      Feel.light();
+      if (_nextIdx >= _stars.length) {
+        _wave++;
+        capture = min(1.0, capture + 0.12);
+        if (capture < 1.0) _newWave();
+      }
+    } else {
+      capture = max(0.0, capture - 0.10);
+      shake = 0.6;
+      Feel.heavy();
+    }
+  }
+
+  @override
+  void move(Offset p) {}
+
+  @override
+  void up() {}
+}
+
+// ---------------------------------------------------------------------------
+// MONDE 4 B (1500–2000 m) : Expansion et Big Crunch
+// Alterne Expansion (étoiles s'écartent vers l'extérieur) et Big Crunch
+// (gravité attire tout vers le centre : esquive et collecte).
+// ---------------------------------------------------------------------------
+class _AbyssBigCrunchFight extends _HuntFight {
+  _AbyssBigCrunchFight(super.g, super.fish) {
+    capture = 0.25;
+  }
+
+  final _rng = Random();
+  bool _crunch = false;
+  double _phaseTimer = 4.2;
+  double _playerAngle = 0;
+  double _playerDist = 110;
+  Offset? _dragPos;
+  final List<(double angle, double dist, bool hazard)> _bodies = [];
+  double _spawnT = 0.3;
+
+  @override
+  void update(double dt) {
+    t += dt;
+    shake = max(0, shake - dt * 2.5);
+    final w = g.size.x, h = g.size.y;
+    final center = Offset(w / 2, h * 0.50);
+
+    _phaseTimer -= dt;
+    if (_phaseTimer <= 0) {
+      _crunch = !_crunch;
+      _phaseTimer = _crunch ? 3.8 : 4.2;
+      g._showBanner(
+        _crunch ? 'BIG CRUNCH ! Éloigne-toi du cœur' : 'EXPANSION ! Attrape les étoiles',
+        1.5,
+        _crunch ? const Color(0xFFFF7043) : const Color(0xFF80D8FF),
+      );
+    }
+
+    if (_dragPos != null) {
+      final d = _dragPos! - center;
+      _playerAngle = atan2(d.dy, d.dx);
+      _playerDist = d.distance.clamp(28.0, min(w * 0.43, 175.0));
+    } else if (_crunch) {
+      // Gravité du Big Crunch qui attire doucement vers le cœur.
+      _playerDist = max(24.0, _playerDist - 36 * dt);
+    }
+
+    final playerPos = center + Offset(cos(_playerAngle), sin(_playerAngle)) * _playerDist;
+    if (_playerDist < 36) {
+      capture -= dt * 0.22;
+      shake = 0.4;
+    }
+
+    _spawnT -= dt;
+    if (_spawnT <= 0 && _bodies.length < 10) {
+      _spawnT = _isApex ? 0.55 : 0.72;
+      final hazard = _rng.nextDouble() < (_crunch ? 0.55 : 0.35);
+      _bodies.add((_rng.nextDouble() * 2 * pi, _crunch ? 165.0 : 40.0, hazard));
+    }
+
+    for (var i = _bodies.length - 1; i >= 0; i--) {
+      final (a, d, haz) = _bodies[i];
+      final nd = _crunch ? d - 78 * dt : d + 72 * dt;
+      final na = a + (haz ? 0.9 : 0.4) * dt;
+      final bp = center + Offset(cos(na), sin(na)) * nd;
+      if ((bp - playerPos).distance < 28) {
+        _bodies.removeAt(i);
+        if (haz) {
+          capture = max(0.0, capture - 0.14);
+          shake = 0.8;
+          Feel.heavy();
+        } else {
+          capture = min(1.0, capture + 0.13);
+          Feel.light();
+        }
+        continue;
+      }
+      if (nd < 20 || nd > 205) {
+        _bodies.removeAt(i);
+      } else {
+        _bodies[i] = (na, nd, haz);
+      }
+    }
+
+    fish.y = startY - 30;
+    fish.x = w / 2 + sin(t) * w * 0.12;
+    _checkEnd();
+  }
+
+  @override
+  void render(Canvas canvas, double w, double h) {
+    _drawBar(canvas, w, '');
+    final center = Offset(w / 2, h * 0.50);
+    // Singularité centrale.
+    canvas.drawCircle(
+      center,
+      _crunch ? 34 + sin(t * 10) * 4 : 26,
+      Paint()..color = _crunch ? const Color(0xFFD50000) : const Color(0xFF4A148C),
+    );
+    canvas.drawCircle(
+      center,
+      _crunch ? 34 : 26,
+      Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.7)..style = PaintingStyle.stroke..strokeWidth = 2.5,
+    );
+
+    for (final (a, d, haz) in _bodies) {
+      final bp = center + Offset(cos(a), sin(a)) * d;
+      canvas.drawCircle(bp, haz ? 13 : 12, Paint()..color = haz ? const Color(0xFFFF5252) : const Color(0xFFFFD54F));
+    }
+
+    final playerPos = center + Offset(cos(_playerAngle), sin(_playerAngle)) * _playerDist;
+    canvas.drawCircle(playerPos, 15, Paint()..color = const Color(0xFF4FC3F7));
+    canvas.drawCircle(playerPos, 15, Paint()..color = const Color(0xFFFFFFFF)..style = PaintingStyle.stroke..strokeWidth = 2.5);
+
+    g._text(
+      canvas,
+      _crunch ? 'BIG CRUNCH (${_phaseTimer.ceil()} s)' : 'EXPANSION (${_phaseTimer.ceil()} s)',
+      Offset(w / 2, h * 0.23),
+      size: 16,
+      outline: true,
+      center: true,
+      color: _crunch ? const Color(0xFFFFAB91) : const Color(0xFF80D8FF),
+    );
+  }
+
+  @override
+  void down(Offset p) => _dragPos = p;
+
+  @override
+  void move(Offset p) => _dragPos = p;
+
+  @override
+  void up() => _dragPos = null;
+}

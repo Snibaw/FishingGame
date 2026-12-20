@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
@@ -11,12 +12,7 @@ import '../state/player.dart';
 import 'sheets.dart' show FishIcon;
 import 'theme.dart';
 
-String _fmt(num n) {
-  if (n >= 1e9) return '${(n / 1e9).toStringAsFixed(1).replaceAll('.', ',')}Md';
-  if (n >= 1e6) return '${(n / 1e6).toStringAsFixed(1).replaceAll('.', ',')}M';
-  if (n >= 1e3) return '${(n / 1e3).toStringAsFixed(1).replaceAll('.', ',')}k';
-  return n.round().toString();
-}
+String _fmt(num n) => shortNumber(n.round());
 
 /// Ouvre les Constellations dans un grand panneau lagon clair (monnaies visibles en haut).
 Future<void> showConstellationsSheet(BuildContext context, Player player) {
@@ -103,9 +99,19 @@ class _AquariumScreen extends StatefulWidget {
 
 class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProviderStateMixin {
   late final AnimationController _anim = AnimationController(vsync: this, duration: const Duration(seconds: 12))..repeat();
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
 
   @override
   void dispose() {
+    _tick?.cancel();
     _anim.dispose();
     super.dispose();
   }
@@ -165,46 +171,131 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                 ),
                 child: Column(children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                    child: Row(children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(backgroundColor: Sea.teal, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
-                          onPressed: p.gold >= p.aquariumDecorGoldCost
-                              ? () {
-                                  Feel.play(Sfx.pieces);
-                                  p.buyAquariumDecor();
-                                }
-                              : null,
-                          icon: const Icon(Icons.spa_rounded, size: 16),
-                          label: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text('Déco +${p.aquariumDecor}% · ${_fmt(p.aquariumDecorGoldCost)}',
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                    child: Builder(builder: (_) {
+                      String fmtDur(Duration d) {
+                        if (d <= Duration.zero) return 'Prêt';
+                        final h = d.inHours;
+                        final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+                        final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+                        return h > 0 ? '${h}h$m' : '$m:$s';
+                      }
+
+                      final feedUses = p.aquariumFeedUsesActive;
+                      final decorUses = p.aquariumDecorUsesActive;
+                      final feedRem = p.aquariumFeedRemaining;
+                      final decorRem = p.aquariumDecorRemaining;
+                      return Row(children: [
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFF3E0),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: Sea.coral, width: 1.5),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(children: [
+                                  const Icon(Icons.restaurant_rounded, size: 14, color: Sea.coral),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text('Nourrir · $feedUses/${Player.aquariumMaxUses}',
+                                        style: const TextStyle(color: Sea.ink, fontSize: 11, fontWeight: FontWeight.w900)),
+                                  ),
+                                  Text(fmtDur(feedRem),
+                                      style: TextStyle(
+                                        color: feedRem > Duration.zero ? Sea.coral : const Color(0xFF2E7D32),
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w900,
+                                      )),
+                                ]),
+                                const SizedBox(height: 2),
+                                const Text('+50% or / charge',
+                                    style: TextStyle(color: Color(0xFF6D4C41), fontSize: 9.5, fontWeight: FontWeight.w700)),
+                                const SizedBox(height: 4),
+                                FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: feedUses >= Player.aquariumMaxUses ? const Color(0xFF2E7D32) : Sea.coral,
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                    minimumSize: const Size(0, 30),
+                                  ),
+                                  onPressed: p.aquariumCanFeed
+                                      ? () {
+                                          Feel.play(Sfx.pieces);
+                                          p.feedAquarium();
+                                        }
+                                      : null,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      feedUses >= Player.aquariumMaxUses ? 'Max (${fmtDur(feedRem)})' : 'Nourrir · ${_fmt(p.aquariumFeedCost)}',
+                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                              backgroundColor: p.aquariumIsFed ? const Color(0xFF2E7D32) : Sea.coral,
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
-                          onPressed: !p.aquariumIsFed && p.gold >= p.aquariumFeedCost
-                              ? () {
-                                  Feel.play(Sfx.pieces);
-                                  p.feedAquarium();
-                                }
-                              : null,
-                          icon: const Icon(Icons.restaurant_rounded, size: 16),
-                          label: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(p.aquariumIsFed ? 'Nourris ×2 ✓' : 'Nourrir ×2 · ${_fmt(p.aquariumFeedCost)}',
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE0F7FA),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: Sea.teal, width: 1.5),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(children: [
+                                  const Icon(Icons.spa_rounded, size: 14, color: Sea.teal),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text('Déco · $decorUses/${Player.aquariumMaxUses}',
+                                        style: const TextStyle(color: Sea.ink, fontSize: 11, fontWeight: FontWeight.w900)),
+                                  ),
+                                  Text(fmtDur(decorRem),
+                                      style: TextStyle(
+                                        color: decorRem > Duration.zero ? Sea.teal : const Color(0xFF2E7D32),
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w900,
+                                      )),
+                                ]),
+                                const SizedBox(height: 2),
+                                Text('+${p.aquariumDecor}% perm. · +25% var./ch.',
+                                    style: const TextStyle(color: Color(0xFF00695C), fontSize: 9.5, fontWeight: FontWeight.w700),
+                                    overflow: TextOverflow.ellipsis),
+                                const SizedBox(height: 4),
+                                FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: decorUses >= Player.aquariumMaxUses ? const Color(0xFF2E7D32) : Sea.teal,
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                    minimumSize: const Size(0, 30),
+                                  ),
+                                  onPressed: p.aquariumCanDecor
+                                      ? () {
+                                          Feel.play(Sfx.pieces);
+                                          p.buyAquariumDecor();
+                                        }
+                                      : null,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      decorUses >= Player.aquariumMaxUses ? 'Max (${fmtDur(decorRem)})' : 'Décorer · ${_fmt(p.aquariumDecorGoldCost)}',
+                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    ]),
+                      ]);
+                    }),
                   ),
                   Expanded(
                     child: GridView.builder(
@@ -1781,18 +1872,23 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Débloque les Abysses (1000–2000 m) pour $worldLabel.',
-                          style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 12),
+                          'PROFONDEUR : 1000 – 2000 M · $worldLabel',
+                          style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 12),
                         ),
                         const SizedBox(height: 10),
                         _reqRow(
                           ok: p.ascensions >= nextAsc,
-                          label: 'Ascension minimale',
+                          label: 'PRESTIGE NÉCESSAIRE',
                           value: 'P${p.ascensions} / P$nextAsc',
                         ),
                         _reqRow(
                           ok: bDone >= bNeed,
-                          label: needApex ? 'Boss Apex (en 1 ascension)' : 'Boss vaincus (en 1 ascension)',
+                          label: switch (stage) {
+                            1 => 'BOSS VAINCUS : MONDE 1 ÉTENDU',
+                            2 => 'BOSS VAINCUS (APEX) : MONDES 1–4',
+                            3 => 'BOSS VAINCUS (APEX) : MONDE 3 ÉTENDU',
+                            _ => 'BOSS VAINCUS : MONDES 1–4',
+                          },
                           value: '$bDone / $bNeed',
                         ),
                         _reqRow(
