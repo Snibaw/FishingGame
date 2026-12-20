@@ -55,10 +55,17 @@ enum Upgrade {
   prismeAstral('Prisme astral', 'Prolonge la visibilité des poissons en phase et les comètes', 150000,
       maxLevel: 15, unlockLevel: 6, growth: 1.55, worlds: _fourth),
   filConstellation('Fil de constellation', 'Donne plus de temps pour relier les étoiles au ferrage', 130000,
-      maxLevel: 15, unlockLevel: 9, growth: 1.55, worlds: _fourth);
+      maxLevel: 15, unlockLevel: 9, growth: 1.55, worlds: _fourth),
+
+  // --- Abysse (1000–2000 m), disponible dans les 4 mondes ---
+  scaphandre('Scaphandre abyssal', 'Réduit la perte d\'air due à la pression sous 1000 m', 500000,
+      maxLevel: 15, unlockLevel: 15, growth: 1.55, worlds: _all);
 
   const Upgrade(this.label, this.description, this.baseCost,
       {required this.maxLevel, required this.unlockLevel, this.growth = 1.32, this.worlds = _first});
+
+  /// Plafond sûr pour éviter les débordements d'entiers 64 bits.
+  static const int maxSafeGold = 9000000000000000000;
 
   /// Mondes où l'amélioration fait partie de la canne (chaque monde a sa canne).
   final Set<int> worlds;
@@ -81,9 +88,11 @@ enum Upgrade {
   /// Au-delà de maxLevel, la surcharge coûte de plus en plus cher (×2,1 par niveau).
   int costAt(int level) {
     if (this == Upgrade.plomb && level == 0) return 1;
-    if (level < maxLevel) return (baseCost * pow(growth, level)).round();
-    final over = level - maxLevel;
-    return (baseCost * pow(growth, maxLevel) * pow(2.1, over)).round();
+    final raw = level < maxLevel
+        ? baseCost * pow(growth, level)
+        : baseCost * pow(growth, maxLevel) * pow(2.1, level - maxLevel);
+    if (!raw.isFinite || raw >= maxSafeGold) return maxSafeGold;
+    return raw.round();
   }
 
   /// Ancienne formule de prix, pour rembourser l'hameçon retiré.
@@ -144,6 +153,8 @@ enum Upgrade {
         return '+${5 * level} % durée';
       case Upgrade.filConstellation:
         return '+${(0.35 * level).toStringAsFixed(1).replaceAll('.', ',')} s';
+      case Upgrade.scaphandre:
+        return '-${min(60, 4 * level)} % pression';
     }
   }
 
@@ -186,6 +197,9 @@ class DiveStats {
     this.gravityControl = 0,
     this.astralWindow = 1.0,
     this.constellationTime = 4.5,
+    this.pressureResist = 0,
+    this.leadOvercharge = 0,
+    this.abyssOpen = false,
     this.startDepth = 0,
     this.curses = const {},
     this.apexMode = false,
@@ -211,6 +225,24 @@ class DiveStats {
   final double gravityControl;
   final double astralWindow;
   final double constellationTime;
+
+  /// Résistance à la pression abyssale (0..0.60), surcharges de Plomb (> niv. 25), et accès 1000–2000 m.
+  final double pressureResist;
+  final int leadOvercharge;
+  final bool abyssOpen;
+
+  /// Multiplicateur de perte d'air sous 1000 m : progressif (×1,5 → ×4,0), réduit par le Scaphandre.
+  static double abyssPressureMult(double depth, double pressureResist) {
+    if (depth < 1000) return 1.0;
+    final raw = depth < 1250
+        ? 1.5 + (depth - 1000) / 250 * 0.5
+        : depth < 1500
+            ? 2.0 + (depth - 1250) / 250 * 0.5
+            : depth < 1750
+                ? 2.5 + (depth - 1500) / 250 * 0.7
+                : min(4.0, 3.2 + (depth - 1750) / 250 * 0.8);
+    return max(1.0, 1.0 + (raw - 1.0) * (1.0 - pressureResist.clamp(0.0, 0.75)));
+  }
 
   /// Départ en profondeur (0 m = désactivé).
   final double startDepth;
@@ -304,6 +336,8 @@ class DiveStats {
       gravityControl: min(0.70, 0.05 * l(Upgrade.ancreGravite)),
       astralWindow: 1.0 + 0.05 * l(Upgrade.prismeAstral),
       constellationTime: 4.5 + 0.35 * l(Upgrade.filConstellation),
+      pressureResist: min(0.60, 0.04 * l(Upgrade.scaphandre)),
+      leadOvercharge: max(0, l(Upgrade.plomb) - Upgrade.plomb.maxLevel),
     );
   }
 

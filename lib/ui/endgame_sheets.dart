@@ -155,7 +155,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
               ]),
             ),
             ),
-            // Dock bois en bas : gestion des 6 bassins
+            // Dock bois en bas : gestion des 10 bassins + déco / nourrir
             Expanded(
               flex: 48,
               child: Container(
@@ -163,7 +163,51 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                   color: Sea.cream,
                   border: Border(top: BorderSide(color: Sea.border, width: 4)),
                 ),
-                child: GridView.builder(
+                child: Column(children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                    child: Row(children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(backgroundColor: Sea.teal, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
+                          onPressed: p.gold >= p.aquariumDecorGoldCost
+                              ? () {
+                                  Feel.play(Sfx.pieces);
+                                  p.buyAquariumDecor();
+                                }
+                              : null,
+                          icon: const Icon(Icons.spa_rounded, size: 16),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('Déco +${p.aquariumDecor}% · ${_fmt(p.aquariumDecorGoldCost)}',
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                              backgroundColor: p.aquariumIsFed ? const Color(0xFF2E7D32) : Sea.coral,
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
+                          onPressed: !p.aquariumIsFed && p.gold >= p.aquariumFeedCost
+                              ? () {
+                                  Feel.play(Sfx.pieces);
+                                  p.feedAquarium();
+                                }
+                              : null,
+                          icon: const Icon(Icons.restaurant_rounded, size: 16),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(p.aquariumIsFed ? 'Nourris ×2 ✓' : 'Nourrir ×2 · ${_fmt(p.aquariumFeedCost)}',
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                          ),
+                        ),
+                      ),
+                    ]),
+                  ),
+                  Expanded(
+                    child: GridView.builder(
                   padding: const EdgeInsets.all(12),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
@@ -171,23 +215,37 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                     crossAxisSpacing: 10,
                     childAspectRatio: 1.25,
                   ),
-                  itemCount: 6,
+                  itemCount: aquariumMaxTanks,
                   itemBuilder: (ctx, i) {
                     final lv = p.aquariumLevels[i];
                     final fishId = p.aquariumFish[i];
                     final sp = fishId == null ? null : speciesById(fishId);
+                    final isAbyss = i >= 6;
+                    final unlockGold = p.tankUnlockCost(i);
+                    final unlockNacre = aquariumNacreCost(i, 0);
+                    final upGold = p.tankUpgradeCost(i);
+                    final upNacre = aquariumNacreCost(i, lv);
                     return Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: lv > 0 ? const Color(0xFFE0F7FA) : const Color(0xFFEFECE6),
+                        color: lv > 0
+                            ? (isAbyss ? const Color(0xFFD6EEF8) : const Color(0xFFE0F7FA))
+                            : const Color(0xFFEFECE6),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: lv > 0 ? Sea.teal : Colors.black26, width: 2),
+                        border: Border.all(
+                          color: lv > 0 ? (isAbyss ? const Color(0xFF4527A0) : Sea.teal) : Colors.black26,
+                          width: 2,
+                        ),
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(lv > 0 ? 'Bassin ${i + 1} · niv. $lv/5' : 'Bassin ${i + 1}',
-                              style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13)),
+                          Text(
+                            lv > 0
+                                ? '${isAbyss ? 'Abysses ' : 'Bassin '}${i + 1} · $lv/$aquariumMaxLevel'
+                                : (isAbyss ? 'Abysses ${i + 1} (≥1000m)' : 'Bassin ${i + 1}'),
+                            style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 12),
+                          ),
                           Expanded(
                             child: GestureDetector(
                               onTap: lv > 0 ? () => _pickAquariumFish(ctx, p, i) : null,
@@ -205,7 +263,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                               width: double.infinity,
                               child: FilledButton(
                                 style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6)),
-                                onPressed: p.gold >= aquariumUnlockCosts[i]
+                                onPressed: p.gold >= unlockGold && p.blackNacre >= unlockNacre
                                     ? () {
                                         Feel.play(Sfx.pieces);
                                         p.unlockTank(i);
@@ -214,20 +272,24 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                    const GameIcon('coin', size: 15),
-                                    const SizedBox(width: 4),
-                                    Text(_fmt(aquariumUnlockCosts[i]), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+                                    const GameIcon('coin', size: 14),
+                                    const SizedBox(width: 3),
+                                    Text(_fmt(unlockGold), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                                    if (unlockNacre > 0) ...[
+                                      const SizedBox(width: 4),
+                                      Text('· $unlockNacre ◈', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                                    ],
                                   ]),
                                 ),
                               ),
                             )
-                          else if (lv < 5)
+                          else if (lv < aquariumMaxLevel)
                             SizedBox(
                               height: 28,
                               width: double.infinity,
                               child: FilledButton(
                                 style: FilledButton.styleFrom(backgroundColor: Sea.coral, padding: const EdgeInsets.symmetric(horizontal: 6)),
-                                onPressed: p.gold >= aquariumUpgradeCost(i, lv)
+                                onPressed: p.gold >= upGold && p.blackNacre >= upNacre
                                     ? () {
                                         Feel.play(Sfx.pieces);
                                         p.upgradeTank(i);
@@ -236,9 +298,13 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                    const GameIcon('coin', size: 15),
-                                    const SizedBox(width: 4),
-                                    Text('Améliorer ${_fmt(aquariumUpgradeCost(i, lv))}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                                    const GameIcon('coin', size: 14),
+                                    const SizedBox(width: 3),
+                                    Text(_fmt(upGold), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                                    if (upNacre > 0) ...[
+                                      const SizedBox(width: 4),
+                                      Text('· $upNacre ◈', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                                    ],
                                   ]),
                                 ),
                               ),
@@ -250,6 +316,8 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                     );
                   },
                 ),
+                  ),
+                ]),
               ),
             ),
           ]);
@@ -1119,10 +1187,10 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                               icon: Icon(active ? Icons.check_circle_rounded : Icons.sailing_rounded, size: 18),
                               label: Text(active ? 'Embarqué' : 'Embarquer', style: const TextStyle(fontWeight: FontWeight.w900)),
                             ),
-                          if (lv < 5 && unlocked)
+                          if (lv < Mascot.maxLevel && unlocked)
                             FilledButton.icon(
                               style: FilledButton.styleFrom(backgroundColor: Sea.coral, foregroundColor: Colors.white),
-                              onPressed: p.gold >= _view.costAt(lv)
+                              onPressed: p.gold >= p.mascotCost(_view) && p.blackNacre >= p.mascotNacre(_view)
                                   ? () {
                                       Feel.play(Sfx.pieces);
                                       p.buyOrUpgradeMascot(_view);
@@ -1130,7 +1198,7 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                                   : null,
                               icon: const GameIcon('coin', size: 18),
                               label: Text(
-                                lv == 0 ? 'Adopter · ${_fmt(_view.costAt(lv))}' : 'Niv. ${lv + 1} · ${_fmt(_view.costAt(lv))}',
+                                '${lv == 0 ? 'Adopter' : 'Niv. ${lv + 1}'} · ${_fmt(p.mascotCost(_view))}${p.mascotNacre(_view) > 0 ? ' · ${p.mascotNacre(_view)} ◈' : ''}',
                                 style: const TextStyle(fontWeight: FontWeight.w900),
                               ),
                             ),
@@ -1161,8 +1229,8 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                               color: _view == m ? const Color(0xFFFFF8E1) : const Color(0xCC5D3A1E),
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                color: p.activeMascot == m ? Sea.gold : (_view == m ? const Color(0xFF7D4E24) : Colors.white30),
-                                width: p.activeMascot == m ? 3 : 2,
+                                color: p.activeMascots.contains(m) ? Sea.gold : (_view == m ? const Color(0xFF7D4E24) : Colors.white30),
+                                width: p.activeMascots.contains(m) ? 3 : 2,
                               ),
                               boxShadow: _view == m ? const [BoxShadow(color: Color(0x55FFD54F), blurRadius: 8)] : null,
                             ),
@@ -1217,6 +1285,10 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
       Mascot.dragonnet => (Icons.local_fire_department_rounded, const Color(0xFFFF8A65)),
       Mascot.narval => (Icons.diamond_rounded, const Color(0xFF80DEEA)),
       Mascot.pieuvre => (Icons.auto_awesome_rounded, const Color(0xFFCE93D8)),
+      Mascot.cachalot => (Icons.water_rounded, const Color(0xFF5C6BC0)),
+      Mascot.ophthalmosaure => (Icons.visibility_rounded, const Color(0xFF26A69A)),
+      Mascot.salamandre => (Icons.whatshot_rounded, const Color(0xFFFF7043)),
+      Mascot.ouroboros => (Icons.all_inclusive_rounded, const Color(0xFFAB47BC)),
     };
     return Center(
       child: Container(
@@ -1309,22 +1381,34 @@ class _MerchantScreen extends StatelessWidget {
           _topBar(
             context,
             'Monuments',
-            trailing: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: builtCount == totalCount ? Sea.rare : Sea.teal,
-                borderRadius: BorderRadius.circular(12),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (p.blackNacre > 0 || p.ascensions >= 15) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(color: const Color(0xFF311B92), borderRadius: BorderRadius.circular(12)),
+                  child: Text('${p.blackNacre} ◈', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+                ),
+                const SizedBox(width: 6),
+              ],
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: builtCount == totalCount ? Sea.rare : Sea.teal,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  '$builtCount/$totalCount bâtis',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12),
+                ),
               ),
-              child: Text(
-                '$builtCount/$totalCount bâtis',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12),
-              ),
-            ),
+            ]),
           ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 16),
               children: [
+                _bathyscapheCard(p),
+                const SizedBox(height: 12),
                 for (final m in Monument.values) ...[
                   _MonumentCard(player: p, monument: m),
                   const SizedBox(height: 12),
@@ -1334,6 +1418,78 @@ class _MerchantScreen extends StatelessWidget {
           ),
         ]);
       },
+    );
+  }
+  Widget _bathyscapheCard(Player p) {
+    final stage = p.bathyscapheStage;
+    final maxed = stage >= 4;
+    final nextAsc = maxed ? 0 : bathyscapheMinAsc[stage];
+    final nextGold = maxed ? 0 : bathyscapheGoldCosts[stage];
+    final nextNacre = maxed ? 0 : bathyscapheNacreCosts[stage];
+    final canBuy = p.canBuyBathyscaphe();
+    final worldLabel = maxed ? '' : Player.worldNames[stage];
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: maxed
+              ? const [Color(0xFFE8EAF6), Color(0xFFC5CAE9)]
+              : const [Color(0xFFF3E5F5), Color(0xFFE1F5FE)],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFF4527A0), width: 2.2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const Icon(Icons.explore_rounded, color: Color(0xFF4527A0), size: 24),
+            const SizedBox(width: 8),
+            const Expanded(
+              child: Text('Bathyscaphe des Abysses',
+                  style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: const Color(0xFF4527A0), borderRadius: BorderRadius.circular(10)),
+              child: Text('Étape $stage/4', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11)),
+            ),
+          ]),
+          const SizedBox(height: 6),
+          Text(
+            maxed
+                ? 'Toutes les étapes sont bâties : 1000–2000 m ouverts dans les 4 mondes (avec Surcharge de canne 10).'
+                : 'Ouvre les Abysses (1000–2000 m) pour $worldLabel · requis : P$nextAsc.',
+            style: const TextStyle(color: Sea.inkSoft, fontSize: 12.5, fontWeight: FontWeight.w700),
+          ),
+          if (!maxed) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              height: 38,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: canBuy ? const Color(0xFF4527A0) : const Color(0x5578909C),
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: canBuy
+                    ? () {
+                        Feel.play(Sfx.legendaire);
+                        p.buyBathyscaphe();
+                      }
+                    : null,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Construire étape ${stage + 1} · ${_fmt(nextGold)} or (M${stage + 1})${nextNacre > 0 ? ' · $nextNacre ◈' : ''}',
+                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -1352,8 +1508,12 @@ class _MonumentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final built = player.monuments.contains(monument);
-    final canBuy = !built && player.gold >= monument.cost;
+    final lv = player.monumentLevel(monument);
+    final built = lv > 0;
+    final maxed = lv >= Monument.maxStars;
+    final cost = player.monumentUpgradeCost(monument);
+    final nacre = player.monumentUpgradeNacre(monument);
+    final canBuy = !maxed && player.gold >= cost && player.blackNacre >= nacre;
     final tint = switch (monument) {
       Monument.phareOr => const Color(0xFF1E88E5),
       Monument.statueKraken => const Color(0xFF7B1FA2),
@@ -1420,7 +1580,7 @@ class _MonumentCard extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(color: Sea.teal, borderRadius: BorderRadius.circular(10)),
-                        child: const Text('Bâti ✓', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11)),
+                        child: Text('★$lv/${Monument.maxStars}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11)),
                       ),
                   ]),
                   const SizedBox(height: 6),
@@ -1429,9 +1589,9 @@ class _MonumentCard extends StatelessWidget {
                     style: const TextStyle(color: Sea.inkSoft, fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.25),
                   ),
                   const SizedBox(height: 12),
-                  if (built)
+                  if (maxed)
                     const Text(
-                      'Bonus permanent actif',
+                      'Monument au maximum ★10',
                       style: TextStyle(color: Color(0xFF11998D), fontWeight: FontWeight.w900, fontSize: 12),
                     )
                   else
@@ -1454,10 +1614,14 @@ class _MonumentCard extends StatelessWidget {
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            const Text('Construire · ', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900)),
+                            Text(built ? '★${lv + 1} · ' : 'Construire · ', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900)),
                             const GameIcon('coin', size: 17),
                             const SizedBox(width: 4),
-                            Text(_fmt(monument.cost), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                            Text(_fmt(cost), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                            if (nacre > 0) ...[
+                              const SizedBox(width: 6),
+                              Text('· $nacre ◈', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+                            ],
                           ]),
                         ),
                       ),

@@ -127,9 +127,61 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
                   ),
                 ),
               ),
-              Text('${player.gold} or', style: const TextStyle(fontSize: 18, color: Color(0xFFCF8806))),
+              Text('${shortNumber(player.gold)} or', style: const TextStyle(fontSize: 18, color: Color(0xFFCF8806))),
             ]),
             const SizedBox(height: 12),
+            if (player.ascensions >= 15 || player.currentRodOvercharge > 0 || player.rodAllMaxed())
+              Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFFE8EAF6), Color(0xFFE1F5FE)]),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFF4527A0), width: 2),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      const Expanded(
+                        child: Text('Surcharge de canne',
+                            style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+                      ),
+                      Text('${player.currentRodOvercharge}/10',
+                          style: const TextStyle(color: Color(0xFF4527A0), fontWeight: FontWeight.w900, fontSize: 14)),
+                    ]),
+                    const SizedBox(height: 4),
+                    Text(
+                      player.currentRodOvercharge >= 10
+                          ? 'Active ce cycle : +30 % or, air & vitesse · 1000–2000 m ouverts (si Bathyscaphe bâti).'
+                          : player.rodAllMaxed()
+                              ? '+3 % or, air & vitesse / niv. · niv. 10 ouvre 1000–2000 m ce cycle.'
+                              : 'Monte toutes les améliorations de cette canne au max pour débloquer.',
+                      style: const TextStyle(color: Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                    if (player.currentRodOvercharge < 10 && player.rodAllMaxed()) ...[
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 36,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF4527A0)),
+                          onPressed: player.gold >= player.rodOverchargeCost()
+                              ? () {
+                                  Feel.play(Sfx.legendaire);
+                                  player.buyRodOvercharge();
+                                }
+                              : null,
+                          child: Text(
+                            'Surcharger · ${shortNumber(player.rodOverchargeCost())} or',
+                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             for (final u in [...Upgrade.values]..sort((a, b) => a.unlockLevel - b.unlockLevel))
               if (player.upgradeVisible(u) && (player.level >= u.unlockLevel || player.levelOf(u) > 0 || u == Upgrade.coque))
                 _UpgradeTile(player: player, upgrade: u),
@@ -1925,6 +1977,40 @@ Future<void> showShopSheet(BuildContext context, Player player) {
                   player.buyDailyCard();
                 },
               ),
+            if (player.ascensions >= 1)
+              Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF8E1),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Sea.gold, width: 2),
+                ),
+                child: Row(children: [
+                  const GameIcon('pearl', size: 28),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Changeur du port (+${player.exchangerPearls} perles)',
+                          style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 14)),
+                      Text('Échange quotidien (${player.exchangerBuys} fait${player.exchangerBuys > 1 ? 's' : ''}, taux ×1,5)',
+                          style: const TextStyle(color: Sea.inkSoft, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                    ]),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: Sea.coral, padding: const EdgeInsets.symmetric(horizontal: 10)),
+                    onPressed: player.gold >= player.exchangerCost()
+                        ? () {
+                            Feel.play(Sfx.pieces);
+                            player.buyExchangerPearls();
+                          }
+                        : null,
+                    child: Text(shortNumber(player.exchangerCost()),
+                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                  ),
+                ]),
+              ),
             if (player.unlocked(Feature.cartes) && player.doublonTargets.isNotEmpty)
               _ShopTile(
                 icon: 'card',
@@ -2095,12 +2181,8 @@ class _ShopTile extends StatelessWidget {
 }
 
 
-/// Nombre court : 1 250 → « 1,3 k », 2 400 000 → « 2,4 M ».
-String _short(int n) {
-  if (n < 10000) return '$n';
-  if (n < 1000000) return '${(n / 1000).toStringAsFixed(n < 100000 ? 1 : 0).replaceAll('.', ',')} k';
-  return '${(n / 1000000).toStringAsFixed(1).replaceAll('.', ',')} M';
-}
+/// Nombre court : 1 250 → « 1,3 k », 2 400 000 → « 2,4 M », 5 000 000 000 → « 5 Md ».
+String _short(int n) => shortNumber(n);
 
 /// Récompense d'une quête : or et écailles, l'un sous l'autre.
 class _QuestReward extends StatelessWidget {

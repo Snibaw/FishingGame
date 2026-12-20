@@ -299,10 +299,10 @@ void main() {
     expect(restored.predatorTutoSeen, isTrue);
   });
 
-  test('mondes 3 et 4 : couverture jusqu\'à 450 m, 10 boss chacun, vitesse plafonnée', () {
+  test('mondes 3 et 4 : couverture jusqu\'à 450 m, 16 boss chacun (10 + 6 abysses), vitesse plafonnée', () {
     for (final w in [2, 3]) {
-      expect(bossLadderOf(w).length, 10);
-      for (var d = 0.0; d <= 450; d += 10) {
+      expect(bossLadderOf(w).length, 16);
+      for (var d = 0.0; d <= 2000; d += 25) {
         expect(allSpecies.any((s) => !s.boss && s.world == w && d >= s.minDepth && d <= s.maxDepth), isTrue,
             reason: 'monde $w à $d m');
       }
@@ -310,6 +310,28 @@ void main() {
     final maxRod = DiveStats.fromLevels({for (final u in Upgrade.values) u: u.maxLevel});
     expect(maxRod.descentSpeed, lessThanOrEqualTo(DiveStats.maxDescentSpeed));
     expect(Upgrade.boiteAppats.worlds.containsAll([0, 1, 2, 3]), isTrue);
+  });
+
+  test('abysses 1000-2000 m : couverture des 4 mondes, déblocages P15/P20/P25/P30, surcharge de canne et trophées', () {
+    for (var w = 0; w < 4; w++) {
+      expect(bossLadderOf(w).where((b) => b.minDepth >= 1000).length, 6);
+      for (var d = 1000.0; d <= 2000; d += 50) {
+        expect(allSpecies.any((s) => !s.boss && s.world == w && d >= s.minDepth && d <= s.maxDepth), isTrue,
+            reason: 'monde $w abysses à $d m');
+      }
+    }
+    final p = Player()..ascensions = 15..bathyscapheStage = 1;
+    expect(p.abyssUnlockedOf(0), isFalse);
+    p.rodOvercharge[0] = 10;
+    expect(p.abyssUnlockedOf(0), isTrue);
+    expect(p.abyssUnlockedOf(1), isFalse);
+    p.ascensions = 20;
+    p.bathyscapheStage = 2;
+    p.rodOvercharge[1] = 10;
+    expect(p.abyssUnlockedOf(1), isTrue);
+    expect(DiveStats.abyssPressureMult(1000, 0), closeTo(1.5, 0.01));
+    expect(DiveStats.abyssPressureMult(2000, 0), closeTo(4.0, 0.01));
+    expect(DiveStats.abyssPressureMult(2000, 0.5), closeTo(2.5, 0.01));
   });
 
   test('surcharge, départ en profondeur, aquarium, monuments et arbre d\'ascension', () async {

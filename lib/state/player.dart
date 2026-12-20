@@ -210,7 +210,151 @@ class Player extends ChangeNotifier {
 
   /// Multiplicateur du coût des améliorations selon le monde.
   static const _worldCostMult = [1, 25, 350, 5000];
-  int upgradeCost(Upgrade u) => u.costAt(levelOf(u)) * _worldCostMult[world.clamp(0, 3)];
+  static int worldCostMultOf(int w) => _worldCostMult[w.clamp(0, 3)];
+  int get worldCostMult => worldCostMultOf(world);
+  int upgradeCost(Upgrade u) {
+    final raw = u.costAt(levelOf(u)) * worldCostMult;
+    return raw < 0 || raw > Upgrade.maxSafeGold ? Upgrade.maxSafeGold : raw;
+  }
+
+  /// Nacre noire : monnaie des Abysses (gagnée sous 1000 m, conservée à l'ascension).
+  int blackNacre = 0;
+
+  /// Trophées permanents (jamais effacés à l'ascension) : servent au +5 % / +0,5 % et aux déblocages Abysses.
+  final Set<String> trophyBosses = {};
+  final Set<String> trophyApexBosses = {};
+
+  /// Surcharge de canne par monde (0..10), remise à 0 à chaque ascension.
+  /// Niveau 10 débloque 1000–2000 m dans ce monde pour le reste du cycle.
+  final List<int> rodOvercharge = [0, 0, 0, 0];
+  int rodOverchargeOf(int w) => rodOvercharge[w.clamp(0, 3)];
+  int get currentRodOvercharge => rodOverchargeOf(world);
+
+  /// Étape du Bathyscaphe (0..4) : chaque étape ouvre l'accès abyssal d'un monde.
+  int bathyscapheStage = 0;
+
+  bool rodAllMaxed([int? w]) {
+    final target = w ?? world;
+    final map = switch (target) { 1 => upgrades2, 2 => upgrades3, 3 => upgrades4, _ => upgrades };
+    for (final u in Upgrade.values) {
+      if (u.maxLevel <= 0 || !u.worlds.contains(target)) continue;
+      if (u == Upgrade.coque && target > 0) continue;
+      if (u == Upgrade.scaphandre) continue;
+      if ((map[u] ?? 0) < u.maxLevel) return false;
+    }
+    return true;
+  }
+
+  int rodFullCost([int? w]) {
+    final target = w ?? world;
+    final mult = worldCostMultOf(target);
+    var sum = 0.0;
+    for (final u in Upgrade.values) {
+      if (u.maxLevel <= 0 || !u.worlds.contains(target)) continue;
+      if (u == Upgrade.coque && target > 0) continue;
+      if (u == Upgrade.scaphandre) continue;
+      for (var lv = 0; lv < u.maxLevel; lv++) {
+        sum += u.costAt(lv) * mult;
+      }
+    }
+    return sum >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : max(1000000, sum.round());
+  }
+
+  int rodOverchargeCost([int? w]) {
+    final target = w ?? world;
+    final lv = rodOverchargeOf(target);
+    final raw = rodFullCost(target) * pow(2.2, lv);
+    if (!raw.isFinite || raw >= Upgrade.maxSafeGold) return Upgrade.maxSafeGold;
+    return raw.round();
+  }
+
+  bool buyRodOvercharge() {
+    if (currentRodOvercharge >= 10 || !rodAllMaxed()) return false;
+    final cost = rodOverchargeCost();
+    if (gold < cost) return false;
+    gold -= cost;
+    rodOvercharge[world] = currentRodOvercharge + 1;
+    _changed();
+    return true;
+  }
+
+  /// Accès 1000–2000 m dans le monde [w] :
+  /// M1 à P15, M2 à P20, M3 à P25, M4 à P30 + Bathyscaphe étape w+1 + Surcharge de canne 10 ce cycle.
+  bool abyssUnlockedOf(int w) {
+    final idx = w.clamp(0, 3);
+    if (ascensions < bathyscapheMinAsc[idx]) return false;
+    if (bathyscapheStage <= idx) return false;
+    return rodOverchargeOf(idx) >= 10;
+  }
+
+  bool get abyssUnlocked => abyssUnlockedOf(world);
+
+  bool canBuyBathyscaphe() {
+    if (bathyscapheStage >= 4) return false;
+    final next = bathyscapheStage;
+    if (ascensions < bathyscapheMinAsc[next]) return false;
+    final wallet = switch (next) { 1 => gold2, 2 => gold3, 3 => gold4, _ => gold0 };
+    return wallet >= bathyscapheGoldCosts[next] && blackNacre >= bathyscapheNacreCosts[next];
+  }
+
+  bool buyBathyscaphe() {
+    if (!canBuyBathyscaphe()) return false;
+    final next = bathyscapheStage;
+    final cost = bathyscapheGoldCosts[next];
+    switch (next) {
+      case 1:
+        gold2 -= cost;
+      case 2:
+        gold3 -= cost;
+      case 3:
+        gold4 -= cost;
+      default:
+        gold0 -= cost;
+    }
+    blackNacre -= bathyscapheNacreCosts[next];
+    bathyscapheStage++;
+    _changed();
+    return true;
+  }
+
+  /// Ajoute de l'or en évitant tout débordement 64 bits.
+  void _addGold(int amount) {
+    if (amount <= 0) return;
+    final sum = gold.toDouble() + amount.toDouble();
+    gold = sum >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : sum.round();
+  }
+
+  /// Changeur du port : échange de l'or contre des perles (taux ×1,5/jour, reset quotidien).
+  String _exchangerDay = '';
+  int exchangerBuys = 0;
+  void _syncExchangerDay([DateTime? now]) {
+    final k = _dayKey(now ?? DateTime.now());
+    if (_exchangerDay != k) {
+      _exchangerDay = k;
+      exchangerBuys = 0;
+    }
+  }
+
+  int exchangerCost([DateTime? now]) {
+    _syncExchangerDay(now);
+    final base = max(50000, bestDiveGold * 2);
+    final raw = base * pow(1.5, exchangerBuys);
+    if (!raw.isFinite || raw >= Upgrade.maxSafeGold) return Upgrade.maxSafeGold;
+    return raw.round();
+  }
+
+  int get exchangerPearls => 5 + min(25, ascensions);
+
+  bool buyExchangerPearls([DateTime? now]) {
+    final cost = exchangerCost(now);
+    if (gold < cost) return false;
+    gold -= cost;
+    exchangerBuys++;
+    pearls += exchangerPearls;
+    _changed();
+    return true;
+  }
+
   final Map<String, BestiaryEntry> bestiary = {};
 
   /// Cartes possédées (conservées pour toujours) et nombre de choix de cartes déjà faits.
@@ -379,8 +523,10 @@ class Player extends ChangeNotifier {
     pearls += pearlsForAscension;
     // Tirage de palier, selon le niveau atteint par rapport au seuil de cette ascension.
     final tier = ascensionTierAt(level);
-    // Chaque boss vaincu pendant ce cycle : +5 % pour toujours.
-    ascensionBossBonus += 0.05 * bossesBeaten.length;
+    // Option douce : +5 % par nouveau boss (trophée permanent), +0,5 % si déjà vaincu.
+    for (final b in bossesBeaten) {
+      ascensionBossBonus += trophyBosses.add(b) ? 0.05 : 0.005;
+    }
     ascensions++;
     final leftover = max(0, pendingCardPicks);
     xp = 0;
@@ -392,6 +538,9 @@ class Player extends ChangeNotifier {
     upgrades2.clear();
     upgrades3.clear();
     upgrades4.clear();
+    for (var i = 0; i < 4; i++) {
+      rodOvercharge[i] = 0;
+    }
     mysteryBoxBuys = 0;
     startDepth = 0;
     cycleBestDepth.clear();
@@ -464,8 +613,48 @@ class Player extends ChangeNotifier {
       ];
 
   DiveStats? _cachedStats;
-  DiveStats get stats => _cachedStats ??=
-      DiveStats.fromLevels(canne, activeCards, cardLevels, crewOnBoard, {for (final u in BoatUpgrade.values) u: fleetLevel(u)}, world);
+  DiveStats get stats => _cachedStats ??= (() {
+        final base = DiveStats.fromLevels(
+            canne, activeCards, cardLevels, crewOnBoard, {for (final u in BoatUpgrade.values) u: fleetLevel(u)}, world);
+        final oc = currentRodOvercharge;
+        final ocMult = 1 + 0.03 * oc;
+        final cachalot = activeMascots.contains(Mascot.cachalot) ? 0.02 * mascotLevel(Mascot.cachalot) : 0.0;
+        final ophthalmo = activeMascots.contains(Mascot.ophthalmosaure) ? 1 + 0.12 * mascotLevel(Mascot.ophthalmosaure) : 1.0;
+        final sala = activeMascots.contains(Mascot.salamandre) ? 0.03 * mascotLevel(Mascot.salamandre) : 0.0;
+        return DiveStats(
+          diveTime: base.diveTime * ocMult,
+          descentSpeed: min(DiveStats.maxDescentSpeed + base.leadOvercharge * 0.4, base.descentSpeed * ocMult),
+          follow: base.follow,
+          lightRadius: base.lightRadius * ophthalmo,
+          reelZone: base.reelZone,
+          mouthRadius: base.mouthRadius,
+          sellMultiplier: base.sellMultiplier * ocMult,
+          hull: base.hull,
+          cards: base.cards,
+          dodgeStep: base.dodgeStep,
+          dodgeCap: base.dodgeCap,
+          world: base.world,
+          shellHits: base.shellHits,
+          cageChance: base.cageChance,
+          heatResist: min(0.85, base.heatResist + sala),
+          temperBonus: base.temperBonus,
+          thermalZone: base.thermalZone,
+          gravityControl: base.gravityControl,
+          astralWindow: base.astralWindow,
+          constellationTime: base.constellationTime,
+          pressureResist: min(0.75, base.pressureResist + cachalot),
+          leadOvercharge: base.leadOvercharge,
+          abyssOpen: abyssUnlocked,
+          startDepth: startDepth,
+          curses: activeCurses.map((c) => c.name).toSet(),
+          apexMode: apexMode,
+          apexBossesBeaten: apexBossesBeaten,
+          lure: activeLure?.name,
+          mascot: activeMascot?.name,
+          mascotLevel: activeMascot != null ? mascotLevel(activeMascot!) : 0,
+          shellLootMult: base.shellLootMult,
+        );
+      })();
 
   // --- Emplacements de cartes ---
 
@@ -475,8 +664,12 @@ class Player extends ChangeNotifier {
   /// Cartes équipées dans les emplacements (null : ancienne sauvegarde, tout est rempli au chargement).
   final Set<String> equippedCards = {};
 
-  /// 10 emplacements, +2 par ascension (+1 avec la Statue du Kraken).
-  int get cardSlots => 10 + 2 * ascensions + (monuments.contains(Monument.statueKraken) ? 1 : 0) + constellationBonuses.cardSlots;
+  /// 10 emplacements, +2 par ascension (+1 avec la Statue du Kraken, +1 toutes les 3 ★).
+  int get cardSlots {
+    final k = monumentLevel(Monument.statueKraken);
+    final krakenBonus = k <= 0 ? 0 : 1 + (k - 1) ~/ 3;
+    return 10 + 2 * ascensions + krakenBonus + constellationBonuses.cardSlots;
+  }
   int get usedSlots => equippedCards.where((id) {
         final c = cardById(id);
         return cards.contains(id) && c != null && usesSlot(c);
@@ -738,9 +931,18 @@ class Player extends ChangeNotifier {
     final starsBefore = masteryStars(e.count);
     e.count++;
     if (c.sizeCm > e.bestSize) e.bestSize = c.sizeCm;
-    gold += c.value;
+    _addGold(c.value);
     xp += c.xp;
     scales += c.scales;
+    if (c.species.minDepth >= 1000) {
+      if (c.species.boss) {
+        final n = (c.species.minDepth >= 1500 ? 15 : 8) * (apexMode ? 2 : 1);
+        blackNacre += n;
+      } else {
+        final chance = c.species.rarity == Rarity.legendaire ? 0.12 : 0.025;
+        if (Random().nextDouble() < chance) blackNacre += 1;
+      }
+    }
     _changed();
     return c.annotate(
         isNew: isNew, isNewVariant: isNewVariant, isRecord: isRecord, masteryUp: masteryStars(e.count) > starsBefore);
@@ -1020,6 +1222,8 @@ class Player extends ChangeNotifier {
       if (depth >= 150 && unlocked.contains(150)) 150,
       if (depth >= 400 && unlocked.contains(400)) 400,
       if (depth >= 600 && unlocked.contains(600)) 600,
+      if (depth >= 1000 && abyssUnlocked) 1000,
+      if (depth >= 1500 && abyssUnlocked) 1500,
     ];
   }
 
@@ -1048,38 +1252,83 @@ class Player extends ChangeNotifier {
     return l;
   }
 
-  // --- Aquarium vivant (Ascension 3) ---
-  final List<String?> aquariumFish = List<String?>.filled(6, null);
-  final List<int> aquariumLevels = List<int>.filled(6, 0);
+  // --- Aquarium vivant (Ascension 3) : 10 bassins (7-10 abyssaux), niv. max 15 ---
+  final List<String?> aquariumFish = List<String?>.filled(aquariumMaxTanks, null);
+  final List<int> aquariumLevels = List<int>.filled(aquariumMaxTanks, 0);
+  int aquariumDecor = 0;
+  int aquariumFedUntil = 0; // timestamp ms
+
+  bool get aquariumIsFed => DateTime.now().millisecondsSinceEpoch < aquariumFedUntil;
+  int get aquariumDecorGoldCost => aquariumDecorCost(aquariumDecor) * worldCostMult;
+  int get aquariumFeedCost => max(100000, (gold * 0.05).round());
+
+  int tankUnlockCost(int i) {
+    final raw = aquariumUnlockCosts[i.clamp(0, aquariumMaxTanks - 1)] * worldCostMult;
+    return raw < 0 || raw > Upgrade.maxSafeGold ? Upgrade.maxSafeGold : raw;
+  }
+
+  int tankUpgradeCost(int i) {
+    final raw = aquariumUpgradeCost(i, aquariumLevels[i]) * worldCostMult;
+    return raw < 0 || raw > Upgrade.maxSafeGold ? Upgrade.maxSafeGold : raw;
+  }
 
   bool unlockTank(int i) {
-    if (i < 0 || i >= 6 || aquariumLevels[i] > 0 || gold < aquariumUnlockCosts[i]) return false;
-    gold -= aquariumUnlockCosts[i];
+    if (i < 0 || i >= aquariumMaxTanks || aquariumLevels[i] > 0) return false;
+    final cost = tankUnlockCost(i);
+    final nacre = aquariumNacreCost(i, 0);
+    if (gold < cost || blackNacre < nacre) return false;
+    gold -= cost;
+    blackNacre -= nacre;
     aquariumLevels[i] = 1;
     _changed();
     return true;
   }
 
   bool upgradeTank(int i) {
-    if (i < 0 || i >= 6 || aquariumLevels[i] <= 0 || aquariumLevels[i] >= 5) return false;
-    final cost = aquariumUpgradeCost(i, aquariumLevels[i]);
-    if (gold < cost) return false;
+    if (i < 0 || i >= aquariumMaxTanks || aquariumLevels[i] <= 0 || aquariumLevels[i] >= aquariumMaxLevel) return false;
+    final cost = tankUpgradeCost(i);
+    final nacre = aquariumNacreCost(i, aquariumLevels[i]);
+    if (gold < cost || blackNacre < nacre) return false;
     gold -= cost;
+    blackNacre -= nacre;
     aquariumLevels[i]++;
     _changed();
     return true;
   }
 
   void setTankFish(int i, String? speciesId) {
-    if (i < 0 || i >= 6 || aquariumLevels[i] <= 0) return;
-    if (speciesId != null && !bestiary.containsKey(speciesId)) return;
+    if (i < 0 || i >= aquariumMaxTanks || aquariumLevels[i] <= 0) return;
+    if (speciesId != null) {
+      if (!bestiary.containsKey(speciesId)) return;
+      final sp = speciesById(speciesId);
+      if (i >= 6 && sp.minDepth < 1000) return;
+    }
     aquariumFish[i] = speciesId;
     _changed();
   }
 
+  bool buyAquariumDecor() {
+    final cost = aquariumDecorGoldCost;
+    if (gold < cost) return false;
+    gold -= cost;
+    aquariumDecor++;
+    _changed();
+    return true;
+  }
+
+  bool feedAquarium() {
+    if (aquariumIsFed || gold <= 0) return false;
+    final cost = aquariumFeedCost;
+    if (gold < cost) return false;
+    gold -= cost;
+    aquariumFedUntil = DateTime.now().millisecondsSinceEpoch + const Duration(hours: 2).inMilliseconds;
+    _changed();
+    return true;
+  }
+
   double get aquariumGoldMult {
     var pct = 0.0;
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0; i < aquariumMaxTanks; i++) {
       final id = aquariumFish[i];
       if (id == null || aquariumLevels[i] <= 0) continue;
       final e = bestiary[id];
@@ -1089,12 +1338,13 @@ class Player extends ChangeNotifier {
           : e.variants.map((n) => Variant.values.where((v) => v.name == n).firstOrNull ?? Variant.normal).reduce((a, b) => a.index > b.index ? a : b);
       pct += aquariumGoldPct(speciesById(id), bestVar, Mutation.aucune, aquariumLevels[i]);
     }
-    return 1 + pct / 100;
+    final bonus = (1 + aquariumDecor * 0.01) * (aquariumIsFed ? 2.0 : 1.0);
+    return 1 + (pct / 100) * bonus;
   }
 
   double get aquariumVariantMult {
     var pct = 0.0;
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0; i < aquariumMaxTanks; i++) {
       final id = aquariumFish[i];
       if (id == null || aquariumLevels[i] <= 0) continue;
       final e = bestiary[id];
@@ -1104,18 +1354,30 @@ class Player extends ChangeNotifier {
           : e.variants.map((n) => Variant.values.where((v) => v.name == n).firstOrNull ?? Variant.normal).reduce((a, b) => a.index > b.index ? a : b);
       pct += aquariumVariantPct(speciesById(id), bestVar, aquariumLevels[i]);
     }
-    return 1 + pct / 100;
+    final bonus = (1 + aquariumDecor * 0.01) * (aquariumIsFed ? 2.0 : 1.0);
+    return 1 + (pct / 100) * bonus;
   }
 
-  // --- Monuments du Port & Caisse Mystère ---
+  // --- Monuments du Port (★1 → ★10) & Caisse Mystère ---
   final Set<Monument> monuments = {};
+  final Map<Monument, int> monumentLevels = {};
+  int monumentLevel(Monument m) => monumentLevels[m] ?? (monuments.contains(m) ? 1 : 0);
   int mysteryBoxBuys = 0;
   int get mysteryBoxCost => (1000000 * pow(2, mysteryBoxBuys)).round();
 
+  int monumentUpgradeCost(Monument m) => m.costAt(monumentLevel(m));
+  int monumentUpgradeNacre(Monument m) => m.nacreAt(monumentLevel(m));
+
   bool buyMonument(Monument m) {
-    if (monuments.contains(m) || gold < m.cost) return false;
-    gold -= m.cost;
+    final lv = monumentLevel(m);
+    if (lv >= Monument.maxStars) return false;
+    final cost = monumentUpgradeCost(m);
+    final nacre = monumentUpgradeNacre(m);
+    if (gold < cost || blackNacre < nacre) return false;
+    gold -= cost;
+    blackNacre -= nacre;
     monuments.add(m);
+    monumentLevels[m] = lv + 1;
     _autoEquip();
     _changed();
     return true;
@@ -1269,27 +1531,55 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
-  // --- Mascottes ---
+  // --- Mascottes (niv. max 25, Éveil en Nacre noire, 2e slot à P15, 3e à P25) ---
   Mascot? activeMascot;
+  final List<Mascot> activeMascots = [];
   final Map<Mascot, int> mascotLevels = {};
   int mascotLevel(Mascot m) => mascotLevels[m] ?? 0;
+  int get maxActiveMascots => ascensions >= 25 ? 3 : (ascensions >= 15 ? 2 : 1);
+
+  int mascotCost(Mascot m) {
+    final raw = m.costAt(mascotLevel(m)) * worldCostMult;
+    return raw < 0 || raw > Upgrade.maxSafeGold ? Upgrade.maxSafeGold : raw;
+  }
+
+  int mascotNacre(Mascot m) => m.nacreAt(mascotLevel(m));
 
   bool buyOrUpgradeMascot(Mascot m) {
     if (ascensions < m.ascensions) return false;
     final lv = mascotLevel(m);
-    if (lv >= 5) return false;
-    final cost = m.costAt(lv);
-    if (gold < cost) return false;
+    if (lv >= Mascot.maxLevel) return false;
+    final cost = mascotCost(m);
+    final nacre = mascotNacre(m);
+    if (gold < cost || blackNacre < nacre) return false;
     gold -= cost;
+    blackNacre -= nacre;
     mascotLevels[m] = lv + 1;
+    if (!activeMascots.contains(m) && activeMascots.length < maxActiveMascots) {
+      activeMascots.add(m);
+    }
     activeMascot ??= m;
     _changed();
     return true;
   }
 
   void selectMascot(Mascot? m) {
-    if (m != null && mascotLevel(m) <= 0) return;
-    activeMascot = m;
+    if (m == null) {
+      activeMascots.clear();
+      activeMascot = null;
+      _changed();
+      return;
+    }
+    if (mascotLevel(m) <= 0) return;
+    if (activeMascots.contains(m)) {
+      activeMascots.remove(m);
+    } else {
+      if (activeMascots.length >= maxActiveMascots) {
+        activeMascots.removeAt(0);
+      }
+      activeMascots.add(m);
+    }
+    activeMascot = activeMascots.isEmpty ? null : activeMascots.last;
     _changed();
   }
 
@@ -1434,9 +1724,11 @@ class Player extends ChangeNotifier {
   bool beatBoss(String id) {
     if (id == 'boss_leviathan') _leviathanDay = _dayKey(DateTime.now());
     final first = bossesBeaten.add(id);
+    trophyBosses.add(id);
     bossWins++;
     if (first) bonusCardPicks++;
     final firstApex = apexMode && apexBossesBeaten.add(id);
+    if (firstApex) trophyApexBosses.add(id);
     final bp = constellationBonuses.bossPearls + (firstApex ? apexBossPearls : 0);
     if (bp > 0) pearls += _boostPearls(bp);
     _changed();
@@ -1645,11 +1937,14 @@ class Player extends ChangeNotifier {
   int boatUpgradePearls(Boat b, BoatUpgrade u) => u.pearlsFor(b.level(u));
 
   /// Coffre de nacre + Phare d'or : multiplicateur des perles gagnées.
-  double get pearlGainMult =>
-      (1 + BoatUpgrade.nacrePearlPct / 100 * fleetLevel(BoatUpgrade.nacre)) *
-      (monuments.contains(Monument.phareOr) ? 1.15 : 1.0) *
-      (1 + constellationBonuses.pearlPct / 100) *
-      (activeMascot == Mascot.pieuvre ? 1 + 0.10 * mascotLevel(Mascot.pieuvre) : 1.0);
+  double get pearlGainMult {
+    final phare = monumentLevel(Monument.phareOr);
+    final phareMult = phare <= 0 ? 1.0 : 1.15 + 0.05 * (phare - 1);
+    return (1 + BoatUpgrade.nacrePearlPct / 100 * fleetLevel(BoatUpgrade.nacre)) *
+        phareMult *
+        (1 + constellationBonuses.pearlPct / 100) *
+        (activeMascots.contains(Mascot.pieuvre) ? 1 + 0.10 * mascotLevel(Mascot.pieuvre) : 1.0);
+  }
 
   /// Arrondi au hasard : 1,3 perle donne 1 perle, ou 2 une fois sur trois.
   int _boostPearls(num n, [Random? rng]) {
@@ -1714,7 +2009,7 @@ class Player extends ChangeNotifier {
         (1 + 0.25 * b.level(BoatUpgrade.treuil)) *
         (1 + constellationBonuses.fleetPct / 100) *
         (1 + constellationBonuses.goldPct / 100) *
-        (monuments.contains(Monument.grandQuai) ? 1.25 : 1.0) *
+        (monumentLevel(Monument.grandQuai) <= 0 ? 1.0 : 1.25 + 0.08 * (monumentLevel(Monument.grandQuai) - 1)) *
         cap;
     final daily = dailyActive ? Player.dailySpecies(now).id : null;
     final dailyMult = b.sailor == 'marin_mareyeur' ? _crewV(b, 'marin_mareyeur') : 1.0;
@@ -2003,7 +2298,17 @@ class Player extends ChangeNotifier {
         'lure': activeLure?.name,
         'aqFish': aquariumFish,
         'aqLv': aquariumLevels,
+        'aqDecor': aquariumDecor,
+        'aqFed': aquariumFedUntil,
         'monuments': monuments.map((m) => m.name).toList(),
+        'monLv': {for (final e in monumentLevels.entries) e.key.name: e.value},
+        'bathy': bathyscapheStage,
+        'nacre': blackNacre,
+        'rodOc': rodOvercharge,
+        'trBoss': trophyBosses.toList(),
+        'trApex': trophyApexBosses.toList(),
+        'exDay': _exchangerDay,
+        'exBuys': exchangerBuys,
         'mBox': mysteryBoxBuys,
         'cNodes': constellationNodes.toList(),
         'cStars': constellationStars,
@@ -2013,6 +2318,7 @@ class Player extends ChangeNotifier {
         'apexWorlds': apexWorlds.toList(),
         'apexBeaten': apexBossesBeaten.toList(),
         'mascot': activeMascot?.name,
+        'mascots': activeMascots.map((m) => m.name).toList(),
         'mascotLv': {for (final e in mascotLevels.entries) e.key.name: e.value},
         'ctDay': _contractDay,
         'ctProg': contractProgress,
@@ -2109,15 +2415,46 @@ class Player extends ChangeNotifier {
     activeLure = Lure.values.where((l) => l.name == j['lure']).firstOrNull;
     final aqF = j['aqFish'] as List<dynamic>?;
     final aqL = j['aqLv'] as List<dynamic>?;
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0; i < aquariumMaxTanks; i++) {
       aquariumFish[i] = (aqF != null && i < aqF.length) ? aqF[i] as String? : null;
       aquariumLevels[i] = (aqL != null && i < aqL.length) ? (aqL[i] as int? ?? 0) : 0;
     }
+    aquariumDecor = j['aqDecor'] as int? ?? 0;
+    aquariumFedUntil = j['aqFed'] as int? ?? 0;
     monuments
       ..clear()
       ..addAll((j['monuments'] as List<dynamic>? ?? [])
           .map((n) => Monument.values.where((m) => m.name == n).firstOrNull)
           .whereType<Monument>());
+    monumentLevels.clear();
+    final rawMonLv = j['monLv'] as Map<String, dynamic>?;
+    if (rawMonLv != null) {
+      rawMonLv.forEach((k, v) {
+        final m = Monument.values.where((m) => m.name == k).firstOrNull;
+        if (m != null && v is num) {
+          monumentLevels[m] = v.toInt();
+          if (v > 0) monuments.add(m);
+        }
+      });
+    } else {
+      for (final m in monuments) {
+        monumentLevels[m] = 1;
+      }
+    }
+    bathyscapheStage = (j['bathy'] as int? ?? 0).clamp(0, 4);
+    blackNacre = max(0, j['nacre'] as int? ?? 0);
+    final rawOc = j['rodOc'] as List<dynamic>?;
+    for (var i = 0; i < 4; i++) {
+      rodOvercharge[i] = (rawOc != null && i < rawOc.length) ? ((rawOc[i] as num?)?.toInt() ?? 0).clamp(0, 10) : 0;
+    }
+    trophyBosses
+      ..clear()
+      ..addAll((j['trBoss'] as List<dynamic>? ?? []).whereType<String>());
+    trophyApexBosses
+      ..clear()
+      ..addAll((j['trApex'] as List<dynamic>? ?? []).whereType<String>());
+    _exchangerDay = j['exDay'] as String? ?? '';
+    exchangerBuys = j['exBuys'] as int? ?? 0;
     mysteryBoxBuys = j['mBox'] as int? ?? 0;
     constellationNodes
       ..clear()
@@ -2153,6 +2490,16 @@ class Player extends ChangeNotifier {
       ..clear()
       ..addAll((j['apexBeaten'] as List<dynamic>? ?? const []).whereType<String>());
     activeMascot = Mascot.values.where((m) => m.name == j['mascot']).firstOrNull;
+    activeMascots.clear();
+    final rawMascots = j['mascots'] as List<dynamic>?;
+    if (rawMascots != null) {
+      for (final n in rawMascots) {
+        final m = Mascot.values.where((m) => m.name == n).firstOrNull;
+        if (m != null && !activeMascots.contains(m)) activeMascots.add(m);
+      }
+    } else if (activeMascot != null) {
+      activeMascots.add(activeMascot!);
+    }
     mascotLevels.clear();
     (j['mascotLv'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
       final m = Mascot.values.where((x) => x.name == k).firstOrNull;

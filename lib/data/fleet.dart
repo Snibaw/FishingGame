@@ -9,7 +9,8 @@ enum BoatType {
   sousMarin('Le sous-marin', 'Il explore les abysses et ramène parfois des variantes.', 250000, 12, Zone.abysses, ascensions: 3),
   briseGlace('Le brise-glace', 'Taillé pour les hautes mers et les grandes expéditions.', 25000000, 16, Zone.fosse, ascensions: 5),
   galionAbysses('Le galion des abysses', 'Un navire légendaire aux cales immenses.', 250000000, 20, Zone.fosse, ascensions: 8),
-  vaisseauAstral('Le vaisseau astral', 'Il sillonne tous les mondes connus.', 2000000000, 24, Zone.fosse, ascensions: 10);
+  vaisseauAstral('Le vaisseau astral', 'Il sillonne tous les mondes connus.', 2000000000, 24, Zone.fosse, ascensions: 10),
+  bathyscapheMere('Le bathyscaphe-mère', 'Le seul navire capable d\'explorer 1000 à 2000 m et ramener de la Nacre noire.', 25000000000, 30, Zone.fosse, ascensions: 15);
 
   const BoatType(this.label, this.description, this.price, this.holdHours, this.maxZone, {this.level = 0, this.ascensions = 0});
 
@@ -45,7 +46,7 @@ enum BoatUpgrade {
 
   final String label, description;
 
-  static const maxLevel = 10;
+  static const maxLevel = 20;
 
   /// Prix du niveau suivant, selon le prix du bateau.
   int costAt(BoatType b, int level) => this == BoatUpgrade.nacre
@@ -81,13 +82,13 @@ enum BoatUpgrade {
   /// Coffre de nacre : perles en plus pour le joueur, par niveau cumulé sur la flotte (en %).
   static const nacrePearlPct = 3.0;
 
-  /// Perles demandées pour passer du niveau [level] au suivant (niveaux 6 à 10).
-  static const pearlSteps = [10, 20, 35, 50, 75];
-  static int pearlsAt(int level) => level >= 5 && level < 10 ? pearlSteps[level - 5] : 0;
+  /// Perles demandées pour passer du niveau [level] au suivant (niveaux 6 à 20).
+  static const pearlSteps = [10, 20, 35, 50, 75, 100, 130, 165, 205, 250, 300, 360, 430, 510, 600];
+  static int pearlsAt(int level) => level >= 5 && level < maxLevel ? pearlSteps[level - 5] : 0;
 
   /// Coffre de nacre : des perles dès le niveau 1.
-  static const nacrePearls = [10, 15, 25, 35, 50, 70, 95, 125, 160, 200];
-  int pearlsFor(int level) => this == BoatUpgrade.nacre ? nacrePearls[level.clamp(0, 9)] : pearlsAt(level);
+  static const nacrePearls = [10, 15, 25, 35, 50, 70, 95, 125, 160, 200, 250, 310, 380, 460, 550, 650, 760, 880, 1010, 1150];
+  int pearlsFor(int level) => this == BoatUpgrade.nacre ? nacrePearls[level.clamp(0, maxLevel - 1)] : pearlsAt(level);
 
   /// Bonus en plongée par niveau, cumulé sur toute la flotte.
   static String diveEffect(BoatUpgrade u, int total) {
@@ -141,6 +142,7 @@ const Map<BoatType, List<double>> excursionCardChance = {
   BoatType.briseGlace: [6, 19, 42],
   BoatType.galionAbysses: [9, 24, 50],
   BoatType.vaisseauAstral: [12, 30, 60],
+  BoatType.bathyscapheMere: [16, 38, 70],
 };
 
 /// Rareté de la carte tirée en excursion, en % : commune, peu commune, rare, épique, légendaire.
@@ -152,4 +154,5 @@ const Map<BoatType, List<double>> excursionCardRarity = {
   BoatType.briseGlace: [14, 22, 40, 20, 4],
   BoatType.galionAbysses: [10, 18, 40, 25, 7],
   BoatType.vaisseauAstral: [6, 14, 38, 30, 12],
+  BoatType.bathyscapheMere: [4, 10, 34, 34, 18],
 };

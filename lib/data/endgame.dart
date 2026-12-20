@@ -3,7 +3,9 @@ import 'dart:math';
 import 'species.dart';
 import 'variants.dart';
 
-/// --- Aquarium vivant (Ascension 3) ---
+/// --- Aquarium vivant (Ascension 3) : 10 bassins (7-10 pour les espèces ≥ 1000 m), niv. max 15 ---
+const int aquariumMaxTanks = 10;
+const int aquariumMaxLevel = 15;
 const List<int> aquariumUnlockCosts = [
   5000000,
   25000000,
@@ -11,9 +13,31 @@ const List<int> aquariumUnlockCosts = [
   500000000,
   2000000000,
   10000000000,
+  50000000000,
+  250000000000,
+  1000000000000,
+  5000000000000,
 ];
 
-int aquariumUpgradeCost(int tankIdx, int level) => (aquariumUnlockCosts[tankIdx.clamp(0, 5)] * 0.5 * pow(2.2, level)).round();
+int aquariumUpgradeCost(int tankIdx, int level) {
+  final raw = aquariumUnlockCosts[tankIdx.clamp(0, aquariumMaxTanks - 1)] * 0.5 * pow(2.2, level);
+  if (!raw.isFinite || raw >= 9e18) return 9000000000000000000;
+  return raw.round();
+}
+
+/// Nacre noire demandée pour passer du niveau [level] au suivant dans un bassin (à partir du niv. 10).
+int aquariumNacreCost(int tankIdx, int level) {
+  if (tankIdx >= 6 && level == 0) return 15 + (tankIdx - 6) * 15;
+  if (level < 9) return 0;
+  return 10 + (level - 9) * 12;
+}
+
+/// Coût d'une décoration d'aquarium (×1,6 par déco, +1 % au bonus par déco).
+int aquariumDecorCost(int owned) {
+  final raw = 10000000.0 * pow(1.6, owned);
+  if (!raw.isFinite || raw >= 9e18) return 9000000000000000000;
+  return raw.round();
+}
 
 /// Bonus d'or (en %) offert par un poisson exposé dans un bassin.
 double aquariumGoldPct(Species? s, Variant v, Mutation m, int level) {
@@ -42,17 +66,34 @@ enum Lure {
   final int goldCost, scaleCost;
 }
 
-/// --- Monuments du Port (permanents, gros puits d'or) ---
+/// --- Monuments du Port (permanents, ★1 → ★10) ---
 enum Monument {
-  phareOr('Phare d\'or', '+15 % de perles gagnées pour toujours', 10000000),
-  statueKraken('Statue du Kraken', '+1 emplacement de carte pour toujours', 100000000),
-  observatoire('Observatoire marin', '+20 % de chance de variantes pour toujours', 1000000000),
-  grandQuai('Grand Quai', '+25 % de production de la flotte pour toujours', 10000000000);
+  phareOr('Phare d\'or', '+15 % de perles, puis +5 % par étoile', 10000000),
+  statueKraken('Statue du Kraken', '+1 emplacement de carte (et +1 toutes les 3 ★)', 100000000),
+  observatoire('Observatoire marin', '+20 % de variantes, puis +5 % par étoile', 1000000000),
+  grandQuai('Grand Quai', '+25 % de production de la flotte, puis +8 % par étoile', 10000000000);
 
   const Monument(this.label, this.description, this.cost);
   final String label, description;
   final int cost;
+
+  static const int maxStars = 10;
+
+  /// Prix pour passer de [star] à [star]+1 (×6 par étoile).
+  int costAt(int star) {
+    final raw = cost * pow(6.0, star);
+    if (!raw.isFinite || raw >= 9e18) return 9000000000000000000;
+    return raw.round();
+  }
+
+  /// Nacre noire requise à partir de ★6.
+  int nacreAt(int star) => star < 5 ? 0 : (star - 4) * 20;
 }
+
+/// Étapes du Bathyscaphe (0 → 4), payées respectivement avec l'or des mondes 1, 2, 3 et 4.
+const List<int> bathyscapheGoldCosts = [5000000000, 500000000000, 20000000000000, 500000000000000];
+const List<int> bathyscapheNacreCosts = [0, 40, 120, 280];
+const List<int> bathyscapheMinAsc = [15, 20, 25, 30];
 
 /// --- Arbre d'Ascension : Constellations Marines (style radial, 103 nœuds) ---
 enum ConstellationSector {
@@ -733,20 +774,33 @@ enum Curse {
   final String label, penalty, reward;
 }
 
-/// --- Mascottes du bateau (améliorables en or) ---
+/// --- Mascottes du bateau (améliorables en or + Nacre noire à chaque Éveil) ---
 enum Mascot {
   mouette('Mouette', '+15 % d\'XP de pêche par niveau', 0, 500000),
   phoque('Phoque', '+3 s d\'air par niveau', 2, 2000000),
   crabe('Crabe doré', '+15 % d\'or de vente par niveau', 4, 10000000),
   dragonnet('Dragonnet', '+10 % de chance de variante par niveau', 6, 50000000),
   narval('Narval', '+15 % d\'écailles gagnées par niveau', 8, 180000000),
-  pieuvre('Pieuvre astrale', '+10 % perles et +10 % butin boss par niveau', 10, 600000000);
+  pieuvre('Pieuvre astrale', '+10 % perles et +10 % butin boss par niveau', 10, 600000000),
+  cachalot('Bébé cachalot', '-2 % de pression abyssale par niveau', 15, 3000000000),
+  ophthalmosaure('Petit Ophthalmosaure', '+12 % de lumière et vision abyssale par niveau', 20, 15000000000),
+  salamandre('Salamandre de poche', '-3 % de chauffe de la ligne par niveau', 25, 80000000000),
+  ouroboros('Mini-Ouroboros', '+2 % de temps dans les combats de boss par niveau', 30, 400000000000);
 
   const Mascot(this.label, this.description, this.ascensions, this.baseCost);
   final String label, description;
   final int ascensions, baseCost;
 
-  int costAt(int level) => (baseCost * pow(2.8, level)).round();
+  static const int maxLevel = 25;
+
+  int costAt(int level) {
+    final raw = baseCost * pow(2.15, level);
+    if (!raw.isFinite || raw >= 9e18) return 9000000000000000000;
+    return raw.round();
+  }
+
+  /// Éveil tous les 5 niveaux : demande de la Nacre noire.
+  int nacreAt(int level) => (level > 0 && (level + 1) % 5 == 0) ? ((level + 1) ~/ 5) * 15 : 0;
 }
 
 /// --- Contrats du Marchand Itinérant ---

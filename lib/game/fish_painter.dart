@@ -53,9 +53,10 @@ void drawFish(
 
   final sprite = _spriteOf(s);
   if (sprite != null) {
-    final k = spriteStretch[s.id];
+    final key = s.spriteId ?? s.id;
+    final k = spriteStretch[key];
     if (k != null) canvas.scale(1, k);
-    _drawSprite(canvas, s.id, sprite, length, wobble, silhouette, variant, silhouetteColor, mutation, s.id.hashCode);
+    _drawSprite(canvas, key, sprite, length, wobble, silhouette, variant, silhouetteColor, mutation, s.id.hashCode);
     canvas.restore();
     return;
   }
@@ -158,11 +159,12 @@ void drawFish(
 
 /// Hauteur du poisson par rapport à sa longueur (image si elle existe, sinon la table d'espèces).
 /// Image d'une espèce (null : dessin en code).
-Image? _spriteOf(Species s) => Sprites.fish[s.id];
+Image? _spriteOf(Species s) => Sprites.fish[s.spriteId ?? s.id];
 
 double fishHeightRatio(Species s) {
+  final key = s.spriteId ?? s.id;
   final img = _spriteOf(s);
-  return img == null ? s.bodyRatio : img.height / img.width * (spriteStretch[s.id] ?? 1);
+  return img == null ? s.bodyRatio : img.height / img.width * (spriteStretch[key] ?? 1);
 }
 
 /// Sprites étirés en hauteur, en attendant un nouveau dessin (le Léviathan était trop fin).
@@ -170,10 +172,11 @@ const Map<String, double> spriteStretch = {};
 
 /// Position de la bouche par rapport au centre du poisson, quand il regarde vers la droite.
 Offset fishMouthOffset(Species s, double length) {
+  final key = s.spriteId ?? s.id;
   final img = _spriteOf(s);
   if (img == null) return Offset(length * 0.47, length * s.bodyRatio * 0.08);
-  final m = Sprites.fishMouth[s.id]!;
-  final h = length * img.height / img.width * (spriteStretch[s.id] ?? 1);
+  final m = Sprites.fishMouth[key]!;
+  final h = length * img.height / img.width * (spriteStretch[key] ?? 1);
   return Offset((m.dx / img.width - 0.5) * length, (m.dy / img.height - 0.5) * h);
 }
 

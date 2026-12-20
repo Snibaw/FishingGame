@@ -306,7 +306,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     var sell = st.sellMultiplier * player.aquariumGoldMult;
     var bonusAir = 0.0;
     fx.variantLuck *= player.aquariumVariantMult;
-    if (player.monuments.contains(Monument.observatoire)) fx.variantLuck *= 1.2;
+    final obsLv = player.monumentLevel(Monument.observatoire);
+    if (obsLv > 0) fx.variantLuck *= 1.2 + 0.05 * (obsLv - 1);
     final syn = computeSynergies(player.activeCards);
     sell *= syn.goldMult;
     fx.scaleMult *= syn.scaleMult;
@@ -322,21 +323,28 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     fx.freeHits += cb.freeHits;
     fx.bossLoot *= 1 + cb.bossLootPct / 100;
     fx.extraPowerUses += cb.extraPowerUses;
-    switch (player.activeMascot) {
-      case Mascot.mouette:
-        fx.xpMult *= 1 + 0.15 * player.mascotLevel(Mascot.mouette);
-      case Mascot.phoque:
-        bonusAir += 3.0 * player.mascotLevel(Mascot.phoque);
-      case Mascot.crabe:
-        sell *= 1 + 0.15 * player.mascotLevel(Mascot.crabe);
-      case Mascot.dragonnet:
-        fx.variantLuck *= 1 + 0.10 * player.mascotLevel(Mascot.dragonnet);
-      case Mascot.narval:
-        fx.scaleMult *= 1 + 0.15 * player.mascotLevel(Mascot.narval);
-      case Mascot.pieuvre:
-        fx.bossLoot *= 1 + 0.10 * player.mascotLevel(Mascot.pieuvre);
-      case null:
-        break;
+    for (final m in player.activeMascots) {
+      final mlv = player.mascotLevel(m);
+      if (mlv <= 0) continue;
+      switch (m) {
+        case Mascot.mouette:
+          fx.xpMult *= 1 + 0.15 * mlv;
+        case Mascot.phoque:
+          bonusAir += 3.0 * mlv;
+        case Mascot.crabe:
+          sell *= 1 + 0.15 * mlv;
+        case Mascot.dragonnet:
+          fx.variantLuck *= 1 + 0.10 * mlv;
+        case Mascot.narval:
+          fx.scaleMult *= 1 + 0.15 * mlv;
+        case Mascot.pieuvre:
+          fx.bossLoot *= 1 + 0.10 * mlv;
+        case Mascot.cachalot:
+        case Mascot.ophthalmosaure:
+        case Mascot.salamandre:
+        case Mascot.ouroboros:
+          break;
+      }
     }
     for (final b in player.useBaits()) {
       switch (b) {
@@ -383,9 +391,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       fx.favoredWeight = fx.dailyLure;
     }
     final descMult = 1 + cb.descentPct / 100;
+    final ouroBonus = player.activeMascots.contains(Mascot.ouroboros)
+        ? 1 + 0.02 * player.mascotLevel(Mascot.ouroboros)
+        : 1.0;
     return DiveStats(
       diveTime: st.diveTime + bonusAir,
-      descentSpeed: min(DiveStats.maxDescentSpeed, st.descentSpeed * descMult),
+      descentSpeed: min(DiveStats.maxDescentSpeed + st.leadOvercharge * 0.4, st.descentSpeed * descMult),
       follow: st.follow,
       lightRadius: player.activeCurses.contains(Curse.nuitNoire) ? st.lightRadius * 0.45 : st.lightRadius,
       reelZone: st.reelZone,
@@ -404,7 +415,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       thermalZone: st.thermalZone,
       gravityControl: st.gravityControl,
       astralWindow: st.astralWindow,
-      constellationTime: st.constellationTime,
+      constellationTime: st.constellationTime * ouroBonus,
+      pressureResist: st.pressureResist,
+      leadOvercharge: st.leadOvercharge,
+      abyssOpen: st.abyssOpen,
       startDepth: player.startDepth,
       curses: player.activeCurses.map((c) => c.name).toSet(),
       apexMode: player.apexMode,

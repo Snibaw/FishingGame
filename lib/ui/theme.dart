@@ -561,14 +561,20 @@ class CurrencyPill extends StatelessWidget {
   }
 }
 
-/// Nombre court pour les compteurs : 950, 12,4k, 3,2M.
+/// Nombre court pour les compteurs : 950, 12,4k, 3,2M, 4,5Md, 1,2T, 8Qa, 3Qi.
 String shortNumber(int n) {
   String f(double v, String u) {
     final t = v >= 100 ? v.toStringAsFixed(0) : v.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '');
     return '${t.replaceAll('.', ',')}$u';
   }
 
-  if (n >= 1000000) return f(n / 1000000, 'M');
-  if (n >= 10000) return f(n / 1000, 'k');
+  final abs = n.abs();
+  final sign = n < 0 ? '-' : '';
+  if (abs >= 1e18) return '$sign${f(abs / 1e18, 'Qi')}';
+  if (abs >= 1e15) return '$sign${f(abs / 1e15, 'Qa')}';
+  if (abs >= 1e12) return '$sign${f(abs / 1e12, 'T')}';
+  if (abs >= 1e9) return '$sign${f(abs / 1e9, 'Md')}';
+  if (abs >= 1e6) return '$sign${f(abs / 1e6, 'M')}';
+  if (abs >= 10000) return '$sign${f(abs / 1000, 'k')}';
   return '$n';
 }

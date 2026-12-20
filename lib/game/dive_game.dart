@@ -1142,9 +1142,20 @@ class DiveGame extends FlameGame {
       Feel.medium();
       return;
     }
-    // La pression de la fosse : l'air baisse plus vite.
+    if (!stats.abyssOpen && hookY / ppm >= 1000) {
+      hookY = 999 * ppm;
+      _showBanner('Abysses verrouillées : Bathyscaphe & Surcharge 10', 2.4, const Color(0xFFFF8A65));
+      Feel.medium();
+      phase = DivePhase.ascending;
+      return;
+    }
+    // La pression de la fosse (et la pression abyssale progressive sous 1000 m) : l'air baisse plus vite.
     if (!_powerOn('souffle_profond')) {
-      timeLeft -= dt * (zone.hazard == Hazard.pression ? 1.3 : 1) * (hookY / ppm > 200 ? 1 - stats.cards.deepAir : 1);
+      final depthM = hookY / ppm;
+      final pressMult = depthM >= 1000
+          ? DiveStats.abyssPressureMult(depthM, stats.pressureResist)
+          : (zone.hazard == Hazard.pression ? 1.3 : 1.0);
+      timeLeft -= dt * pressMult * (depthM > 200 ? 1 - stats.cards.deepAir : 1);
     }
     if (timeLeft <= 0) {
       timeLeft = 0;
@@ -1281,7 +1292,7 @@ class DiveGame extends FlameGame {
         bounceVy = -bounceSpeed;
         bounceVx = (hookX < f.x ? -1 : 1) * 140;
         targetX = (hookX + (hookX < f.x ? -1 : 1) * 30).clamp(14.0, size.x - 14.0);
-        timeLeft = max(0.0, timeLeft - bounceTimeCost * stats.cards.hitCost);
+        timeLeft = max(0.0, timeLeft - bounceTimeCost * stats.cards.hitCost * (hookY / ppm >= 1500 ? 2.0 : 1.0));
         Feel.light();
         Feel.play(Sfx.rebond);
       }
@@ -2531,6 +2542,16 @@ class DiveGame extends FlameGame {
       _showBanner('Forge thermique : maintiens et relâche dans la zone dorée !', 2.2, const Color(0xFFFFD54F));
       return;
     }
+    if (f.s.boss && realm == 2 && f.s.minDepth >= 1000) {
+      if (f.s.minDepth >= 1500) {
+        _boss = _VolcanicCraterFight(this, f);
+        _showBanner('Cratère en éruption : traverse les brèches !', 2.2, const Color(0xFFFF6D00));
+      } else {
+        _boss = _VolcanicGeyserFight(this, f);
+        _showBanner('Geysers : esquive la lave, touche les orbes bleus !', 2.2, const Color(0xFF4FC3F7));
+      }
+      return;
+    }
     if (f.s.boss && realm == 2 && (volcanicFight(f.s) ?? 0) >= 1) {
       _boss = volcanicFight(f.s) == 1 ? _VolcanicPulseRingFight(this, f) : _VolcanicReverseRingFight(this, f);
       _showBanner(
@@ -3238,7 +3259,7 @@ class DiveGame extends FlameGame {
     final dark = baseDark * (_powerOn('sonar_flash') ? 0.15 : 1);
     if (dark > 0.02) {
       final hookScreen = Offset(hookX, hookY - camY);
-      final r = stats.lightRadius;
+      final r = hookY / ppm >= 1000 ? stats.lightRadius * 0.6 : stats.lightRadius;
       canvas.drawRect(
         screen,
         Paint()

@@ -960,6 +960,7 @@ class BoatPicture extends StatelessWidget {
         );
       case BoatType.barque:
       case BoatType.sousMarin:
+      case BoatType.bathyscapheMere:
         return CustomPaint(size: Size(width, h), painter: _BoatPainter(type));
       case BoatType.briseGlace:
         return ColorFiltered(
