@@ -160,6 +160,7 @@ class _AstralEclipseFight extends _HuntFight {
   Offset? _star;
   int _hits = 0;
   bool _armed = false;
+  double _beamWarmup = 1.0;
   double _invuln = 0;
   final List<Offset> _obstacles = [];
 
@@ -216,6 +217,7 @@ class _AstralEclipseFight extends _HuntFight {
       g.hookY = camY0 + hook.dy;
       return;
     }
+    if (_beamWarmup > 0) _beamWarmup = max(0, _beamWarmup - dt);
     if (_invuln > 0) _invuln = max(0, _invuln - dt);
     hook += (target - hook) * min(1.0, dt * 14);
     hook = Offset(hook.dx.clamp(18, g.size.x - 18), hook.dy.clamp(160, g.size.y - 30));
@@ -224,7 +226,7 @@ class _AstralEclipseFight extends _HuntFight {
 
     final dir = _hits % 2 == 0 ? 1.0 : -1.0;
     _angle += dt * (0.78 + 0.16 * _rank + 0.05 * _hits) * (g.stats.apexMode ? 1.35 : 1.0) * dir;
-    if (_invuln <= 0) {
+    if (_invuln <= 0 && _beamWarmup <= 0) {
       final dist = (hook - _center).distance;
       final ang = atan2(hook.dy - _center.dy, hook.dx - _center.dx);
       if (dist > 36) {
@@ -278,11 +280,24 @@ class _AstralEclipseFight extends _HuntFight {
   void render(Canvas canvas, double w, double h) {
     final c = _center;
     final maxR = max(w, h) * 0.65;
+    final beamsActive = _armed && _beamWarmup <= 0;
     for (var i = 0; i < _beams; i++) {
       final ba = _angle + i * (2 * pi / _beams);
       final end = c + Offset(cos(ba) * maxR, sin(ba) * maxR);
-      canvas.drawLine(c, end, Paint()..strokeWidth = 18..color = const Color(0x557C4DFF));
-      canvas.drawLine(c, end, Paint()..strokeWidth = 5..color = const Color(0xEE80D8FF));
+      canvas.drawLine(
+        c,
+        end,
+        Paint()
+          ..strokeWidth = beamsActive ? 18 : 8
+          ..color = beamsActive ? const Color(0x557C4DFF) : const Color(0x287C4DFF),
+      );
+      canvas.drawLine(
+        c,
+        end,
+        Paint()
+          ..strokeWidth = beamsActive ? 5 : 2
+          ..color = beamsActive ? const Color(0xEE80D8FF) : const Color(0x6680D8FF),
+      );
     }
     // Obstacles fixes (mines astrales rouges/violettes).
     final pulse = 0.92 + 0.08 * sin(t * 7);

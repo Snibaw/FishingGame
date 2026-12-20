@@ -205,6 +205,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (outcome.brakeTaught) player.brakeTutoSeen = true;
     if (outcome.starTaught) player.starTutoSeen = true;
     if (outcome.predatorTaught) player.predatorTutoSeen = true;
+    if (outcome.bossTutosTaught.isNotEmpty) player.bossTutosSeen.addAll(outcome.bossTutosTaught);
     if (outcome.sharkAte) {
       player.hullHintSeen = true;
       player.save();
@@ -301,6 +302,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     // Le frein à deux doigts s'explique quand le plomb rend la descente rapide.
     fx.brakeTutorial = !player.brakeTutoSeen && player.levelOf(Upgrade.plomb) >= 3;
     fx.starTutorial = !player.starTutoSeen;
+    fx.bossTutosSeen = player.bossTutosSeen.toSet();
     fx.wanted = player.wanted;
     fx.powers = player.divePowers;
     var sell = st.sellMultiplier * player.aquariumGoldMult;

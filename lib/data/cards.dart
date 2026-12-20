@@ -733,4 +733,7 @@ class CardEffects {
 
   /// Expliquer comment esquiver les prédateurs en colère du monde 2.
   bool predatorTutorial = false;
+
+  /// Clés des tutoriels de boss déjà vus par le joueur.
+  Set<String> bossTutosSeen = {};
 }

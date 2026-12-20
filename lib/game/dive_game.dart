@@ -156,8 +156,12 @@ class DiveOutcome {
       this.brakeTaught = false,
       this.starTaught = false,
       this.predatorTaught = false,
+      this.bossTutosTaught = const {},
       this.sharkAte = false,
       this.chestBonus = 1});
+
+  /// Tutoriels des mécaniques de boss découverts pendant cette plongée.
+  final Set<String> bossTutosTaught;
 
   /// Le requin géant a gobé l'hameçon à 600 m (pas de coque renforcée).
   final bool sharkAte;
@@ -517,6 +521,16 @@ class DiveGame extends FlameGame {
 
   /// Vrai une fois le tuto du combat de boss montré.
   bool bossTutoSeen = false, harpoonTutoSeen = false, brakeTutoSeen = false, starTutoSeen = false, predatorTutoSeen = false;
+  final Set<String> _bossTutosTaught = {};
+  String? _bossTutoKey;
+  double _bossTutoTime = 0;
+
+  void _showBossTuto(String key) {
+    if (stats.cards.bossTutosSeen.contains(key) || _bossTutosTaught.contains(key)) return;
+    _bossTutosTaught.add(key);
+    _bossTutoKey = key;
+    _bossTutoTime = 0;
+  }
 
   /// Frein volontaire : un 2e doigt bascule entre vitesse lente et normale.
   bool _slowMode = false;
@@ -593,6 +607,13 @@ class DiveGame extends FlameGame {
     if (_boss != null) {
       _primary ??= id;
       finger = true;
+      if (_bossTutoKey != null) {
+        if (_bossTutoTime > 0.45) {
+          _bossTutoKey = null;
+          Feel.light();
+        }
+        return;
+      }
       _boss!.down(p);
       return;
     }
@@ -1001,6 +1022,7 @@ class DiveGame extends FlameGame {
             brakeTaught: brakeTutoSeen,
             starTaught: starTutoSeen,
             predatorTaught: predatorTutoSeen,
+            bossTutosTaught: _bossTutosTaught,
             sharkAte: _hookEaten,
           ));
         }
@@ -2532,30 +2554,37 @@ class DiveGame extends FlameGame {
     _inverted = prehistoric && (!f.s.boss || prehistoricFight(f.s) == 0);
     if (prehistoric && f.s.boss && !_inverted) {
       // Romain : boss moyens = zones rondes, boss profonds = charges en lignes (plus dures).
-      _boss = prehistoricFight(f.s) == 1 ? _RedZoneFight(this, f) : _LaneFight(this, f);
-      _showBanner(prehistoricFight(f.s) == 1 ? 'Sors des zones rouges avant qu\'il morde !' : 'Il charge ! Sors des lignes rouges', 2.2,
+      final kind = prehistoricFight(f.s);
+      _boss = kind == 1 ? _RedZoneFight(this, f) : _LaneFight(this, f);
+      _showBossTuto(kind == 1 ? 'preh_zone' : 'preh_lane');
+      _showBanner(kind == 1 ? 'Sors des zones rouges avant qu\'il morde !' : 'Il charge ! Sors des lignes rouges', 2.2,
           const Color(0xFFFF8A65));
       return;
     }
     if (realm == 2 && (!f.s.boss || volcanicFight(f.s) == 0)) {
       _boss = _ThermalForgeFight(this, f);
+      if (f.s.boss) _showBossTuto('volc_forge');
       _showBanner('Forge thermique : maintiens et relâche dans la zone dorée !', 2.2, const Color(0xFFFFD54F));
       return;
     }
     if (f.s.boss && realm == 2 && f.s.minDepth >= 1000) {
       if (f.s.minDepth >= 1500) {
         _boss = _VolcanicCraterFight(this, f);
+        _showBossTuto('volc_crater');
         _showBanner('Cratère en éruption : traverse les brèches !', 2.2, const Color(0xFFFF6D00));
       } else {
         _boss = _VolcanicGeyserFight(this, f);
+        _showBossTuto('volc_geyser');
         _showBanner('Geysers : esquive la lave, touche les orbes bleus !', 2.2, const Color(0xFF4FC3F7));
       }
       return;
     }
     if (f.s.boss && realm == 2 && (volcanicFight(f.s) ?? 0) >= 1) {
-      _boss = volcanicFight(f.s) == 1 ? _VolcanicPulseRingFight(this, f) : _VolcanicReverseRingFight(this, f);
+      final kind = volcanicFight(f.s);
+      _boss = kind == 1 ? _VolcanicPulseRingFight(this, f) : _VolcanicReverseRingFight(this, f);
+      _showBossTuto(kind == 1 ? 'volc_pulse' : 'volc_reverse');
       _showBanner(
-          volcanicFight(f.s) == 1
+          kind == 1
               ? 'Tape quand l\'aiguille passe dans l\'or !'
               : 'Cible mobile : chaque clic inverse le sens !',
           2.2,
@@ -2564,12 +2593,15 @@ class DiveGame extends FlameGame {
     }
     if (realm == 3 && (!f.s.boss || astralFight(f.s) == 0)) {
       _boss = _ConstellationFight(this, f);
+      if (f.s.boss) _showBossTuto('astral_const');
       _showBanner('Constellation : relie les étoiles dans l\'ordre (1, 2, 3…) !', 2.2, const Color(0xFF80D8FF));
       return;
     }
     if (f.s.boss && realm == 3 && (astralFight(f.s) ?? 0) >= 1) {
-      _boss = astralFight(f.s) == 1 ? _AstralEclipseFight(this, f) : _AstralSingularityFight(this, f);
-      _showBanner(astralFight(f.s) == 1 ? 'Attrape les étoiles dorées !' : 'Dompte la singularité !', 2.2,
+      final kind = astralFight(f.s);
+      _boss = kind == 1 ? _AstralEclipseFight(this, f) : _AstralSingularityFight(this, f);
+      _showBossTuto(kind == 1 ? 'astral_eclipse' : 'astral_sing');
+      _showBanner(kind == 1 ? 'Attrape les étoiles dorées !' : 'Dompte la singularité !', 2.2,
           const Color(0xFFB388FF));
       return;
     }
@@ -2698,6 +2730,10 @@ class DiveGame extends FlameGame {
 
   void _updateReel(double dt) {
     if (_boss != null) {
+      if (_bossTutoKey != null) {
+        _bossTutoTime += dt;
+        return;
+      }
       _boss!.update(dt);
       return;
     }
@@ -3138,14 +3174,19 @@ class DiveGame extends FlameGame {
       }
     }
 
+    final inBossFight = _boss != null;
+    if (inBossFight) {
+      canvas.saveLayer(null, Paint()..color = const Color(0x33FFFFFF));
+    }
     for (final f in fishes) {
       if (caughtFish.contains(f)) continue;
+      if (inBossFight && f == hooked) continue;
       if (f.y < camY - 100 || f.y > camY + h + 100) continue;
       // Pas de halo doré autour des boss ; les variantes à sprite dessinent déjà leur halo dans _drawSprite.
-      if (f.isAnnounced && !f.s.boss && !(Sprites.fish[f.s.id] != null && f.variant != Variant.normal)) {
+      if (!inBossFight && f.isAnnounced && !f.s.boss && !(Sprites.fish[f.s.id] != null && f.variant != Variant.normal)) {
         drawFishGlow(canvas, f.s, Offset(f.x, f.y),
             length: f.len, dir: f.dir, color: f.sparkleColor, alpha: 0.55 + 0.3 * sin(clock * 3 + f.x));
-      } else if (f.variant != Variant.normal && Sprites.fish[f.s.id] == null) {
+      } else if (!inBossFight && f.variant != Variant.normal && Sprites.fish[f.s.id] == null) {
         drawFishGlow(canvas, f.s, Offset(f.x, f.y),
             length: f.len, dir: f.dir, color: f.sparkleColor, alpha: 0.55 + 0.3 * sin(clock * 3 + f.x));
       }
@@ -3181,11 +3222,14 @@ class DiveGame extends FlameGame {
       drawFish(canvas, f.s, Offset(f.x, f.y),
           length: f.len, dir: f.dir, wobble: closed ? 0 : f.wobble, variant: f.variant, mutation: f.s.boss ? Mutation.aucune : f.mutation);
       if (closed) canvas.restore();
-      if (prehistoric) _drawPrehistoricMarks(canvas, f);
+      if (prehistoric && !inBossFight) _drawPrehistoricMarks(canvas, f);
       // Petite étoile : variante encore jamais attrapée d'une espèce connue.
-      if (stats.cards.sonarLevel >= 2 && _isNewVariant(f)) {
+      if (!inBossFight && stats.cards.sonarLevel >= 2 && _isNewVariant(f)) {
         _drawNewStar(canvas, Offset(f.x + f.len * 0.35, f.y - f.h * 0.6 - 8));
       }
+    }
+    if (inBossFight) {
+      canvas.restore();
     }
 
     // Explosions d'oursins : boule de feu qui gonfle, puis anneau de fumée.
@@ -3297,7 +3341,7 @@ class DiveGame extends FlameGame {
       final nuitNoire = stats.curses.contains('nuitNoire');
       canvas.save();
       canvas.translate(0, -camY);
-      if (!nuitNoire) {
+      if (!nuitNoire && !inBossFight) {
         for (final f in fishes) {
           if (f.y < camY - 50 || f.y > camY + h + 50) continue;
           // Un poisson pris pend à l'hameçon, tête en haut : sa lueur se dessine avec lui, pas ici.
@@ -3381,10 +3425,83 @@ class DiveGame extends FlameGame {
     if (!Feel.hideUi.value && _lockVisible) _drawLockButton(canvas);
     if (phase == DivePhase.reeling) {
       if (_boss != null) {
+        canvas.drawRect(screen, Paint()..color = const Color(0x6604101C));
         _boss!.render(canvas, w, h);
+        if (_bossTutoKey != null) _drawBossTutoOverlay(canvas, w, h);
       } else {
         _drawReel(canvas, w, h);
       }
+    }
+  }
+
+  void _drawBossTutoOverlay(Canvas canvas, double w, double h) {
+    final (title, text) = switch (_bossTutoKey) {
+      'preh_zone' => (
+          'Zones de morsure',
+          'Le boss vise des cercles rouges.\nDéplace ton doigt pour en sortir avant qu\'il morde !\nÉvite les morsures pour le capturer.'
+        ),
+      'preh_lane' => (
+          'Charges en ligne',
+          'Des couloirs rouges annoncent une charge.\nGlisse vite dans un couloir libre pour esquiver !\nTiens bon pour épuiser le boss.'
+        ),
+      'volc_forge' => (
+          'Forge thermique',
+          'Maintiens le doigt pour chauffer la jauge.\nRelâche quand l\'aiguille est dans la zone dorée !\nLa zone rétrécit et le chrono ne fait que descendre.'
+        ),
+      'volc_pulse' => (
+          'Anneau de braise',
+          'L\'aiguille tourne sans arrêt.\nTape quand elle passe dans la zone dorée !\nChaque appui accélère et chaque raté coûte du temps.'
+        ),
+      'volc_reverse' => (
+          'Forge inversée',
+          'La zone dorée bouge sans arrêt.\nÀ chaque clic, l\'aiguille change de sens et accélère !\nReste précis : le chrono ne remonte jamais.'
+        ),
+      'volc_geyser' => (
+          'Geysers du magma',
+          'Des colonnes de lave et de vapeur surgissent.\nEsquive les jets et touche les orbes bleus\npour refroidir la ligne et capturer le boss !'
+        ),
+      'volc_crater' => (
+          'Cratère en éruption',
+          'Des ondes brûlantes s\'étendent autour du cratère.\nPasse par la brèche et évite les rayons de lave !\nTiens le rythme jusqu\'à la capture.'
+        ),
+      'astral_const' => (
+          'Constellation',
+          'Des étoiles numérotées apparaissent.\nRelie-les dans l\'ordre (1, 2, 3…) avec ton doigt\navant la fin du temps imparti !'
+        ),
+      'astral_eclipse' => (
+          'Éclipse astrale',
+          'Touche l\'écran pour démarrer.\nEsquive les rayons et les obstacles fixes tout en\nattrapant les étoiles dorées !'
+        ),
+      _ => (
+          'Singularité',
+          'Touche l\'écran pour démarrer.\nL\'anneau se resserre : traverse les ouvertures\npour dompter la singularité et éviter les chocs !'
+        ),
+    };
+    final box = Rect.fromLTWH(20, h * 0.25, w - 40, 134);
+    final rr = RRect.fromRectAndRadius(box, const Radius.circular(16));
+    canvas.drawRRect(rr, Paint()..color = const Color(0xFFFFFDF7));
+    canvas.drawRRect(
+      rr.deflate(1.5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = const Color(0xFFFF7A59),
+    );
+    _text(canvas, title, Offset(box.center.dx, box.top + 14),
+        size: 17, bold: true, center: true, color: const Color(0xFFE0573A), shadow: false);
+    _text(canvas, text, Offset(box.center.dx, box.top + 42),
+        size: 13, center: true, color: const Color(0xFF123C4C), shadow: false);
+    if (_bossTutoTime > 0.45) {
+      final blink = (sin(_bossTutoTime * 5) + 1) / 2;
+      _text(
+        canvas,
+        'Touche l\'écran pour continuer',
+        Offset(box.center.dx, box.bottom + 12),
+        size: 14,
+        outline: true,
+        center: true,
+        color: Color.fromRGBO(255, 209, 102, 0.5 + 0.5 * blink),
+      );
     }
   }
 

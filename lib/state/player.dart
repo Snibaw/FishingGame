@@ -407,6 +407,9 @@ class Player extends ChangeNotifier {
   /// Le tutoriel d'esquive des prédateurs (monde 2) a déjà été montré.
   bool predatorTutoSeen = false;
 
+  /// Tutoriels des mécaniques de boss déjà vus (M2, M3, M4 et Abysses).
+  final Set<String> bossTutosSeen = {};
+
   /// Doublons et perles pour passer du niveau N au niveau N+1 (index N-1).
   /// Doublons à dépenser pour monter d'un niveau (règle de Romain). Au niveau 1, la carte elle-même
   /// compte : l'écran montre 1/2 et un seul doublon suffit. Ensuite 0/3, 0/4, 0/5.
@@ -2374,6 +2377,7 @@ class Player extends ChangeNotifier {
         'hullHint': hullHintSeen,
         'starTuto': starTutoSeen,
         'predTuto': predatorTutoSeen,
+        'bossTutos': bossTutosSeen.toList(),
         'leviathan': _leviathanDay,
         'fleet': {for (final b in fleet.values) b.type.name: b.toJson()},
         'hist': [for (final h in history) h.toJson()],
@@ -2598,6 +2602,9 @@ class Player extends ChangeNotifier {
     hullHintSeen = j['hullHint'] as bool? ?? false;
     starTutoSeen = j['starTuto'] as bool? ?? false;
     predatorTutoSeen = j['predTuto'] as bool? ?? false;
+    bossTutosSeen
+      ..clear()
+      ..addAll((j['bossTutos'] as List<dynamic>? ?? const []).whereType<String>());
     // « Hameçon total » est devenu un pouvoir : ceux qui l'avaient reçoivent « Gros hameçon ».
     if (cards.remove('hamecon_total')) {
       cards.add('gros_hamecon');
