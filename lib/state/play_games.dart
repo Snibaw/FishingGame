@@ -207,8 +207,8 @@ class PlayGames extends ChangeNotifier {
         'rank_combo': p.bestCombo,
         'ascension': p.ascensions,
         'rank_level': p.bestAscensionLevel > p.level ? p.bestAscensionLevel : p.level,
-        'rank_boss': p.bossWins,
-        'rank_worlds': (p.bestDepthOf(0) + p.bestDepthOf(1) + p.bestDepthOf(2) + p.bestDepthOf(3)).round(),
+        'rank_boss': p.uniqueBossesScore,
+        'rank_worlds': p.unlockedWorldsScore,
       };
 
   // --- Records et succès déjà envoyés (gardés sur le téléphone, par compte Google) ---

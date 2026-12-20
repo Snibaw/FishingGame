@@ -224,6 +224,20 @@ class Player extends ChangeNotifier {
   final Set<String> trophyBosses = {};
   final Set<String> trophyApexBosses = {};
 
+  /// Score « Boss vaincus » : 1 par boss unique + 1 par boss Apex unique (max = nb boss × 2).
+  int get uniqueBossesScore =>
+      {...trophyBosses, ...bossesBeaten}.length + {...trophyApexBosses, ...apexBossesBeaten}.length;
+
+  /// Score « Mondes » : mondes de base débloqués + mondes étendus débloqués (max = 8).
+  int get unlockedWorldsScore {
+    var total = 0;
+    for (var w = 0; w < playableWorlds; w++) {
+      if (worldUnlocked(w)) total++;
+      if (abyssUnlockedOf(w)) total++;
+    }
+    return total;
+  }
+
   /// Surcharge de canne par monde (0..10), remise à 0 à chaque ascension.
   /// Niveau 10 débloque 1000–2000 m dans ce monde pour le reste du cycle.
   final List<int> rodOvercharge = [0, 0, 0, 0];
