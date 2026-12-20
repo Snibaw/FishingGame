@@ -2448,18 +2448,10 @@ class Player extends ChangeNotifier {
     return e.hours * (crewMult * motorMult).clamp(0.20, 1.0);
   }
 
-  /// Part de nacre noir ramenée en excursion (1/100 du record max pour 2 h sur le dernier sous-marin).
+  /// Part de nacre noir ramenée en excursion (uniquement le Bathyscaphe-Mère : 1/100 du record max pour 2 h, mini 1).
   int excursionNacrePreview(Boat b, Excursion e) {
-    final ratio = switch (b.type) {
-      BoatType.bathyscapheMere => 1.0,
-      BoatType.vaisseauAstral => 0.7,
-      BoatType.galionAbysses => 0.45,
-      BoatType.briseGlace => 0.25,
-      BoatType.sousMarin => 0.15,
-      _ => 0.0,
-    };
-    if (ratio <= 0) return 0;
-    final raw = maxBlackNacreHeld * 0.01 * (e.hours / 2.0) * ratio;
+    if (b.type != BoatType.bathyscapheMere) return 0;
+    final raw = maxBlackNacreHeld * 0.01 * (e.hours / 2.0);
     return max(1, raw.round());
   }
 
