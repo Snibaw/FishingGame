@@ -1140,14 +1140,11 @@ Future<void> showExcursionLoot(BuildContext context, ExcursionLoot loot) {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(loot.doubled ? 'Butin d\'excursion ×2 !' : 'Butin d\'excursion', style: Sea.titleStyle),
           const SizedBox(height: 14),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            if (loot.gold > 0) ...[
-              _LootChip(icon: 'coin', text: '+${shortNumber(loot.gold)}'),
-              const SizedBox(width: 10),
-            ],
+          Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 8, children: [
+            if (loot.gold > 0) _LootChip(icon: 'coin', text: '+${shortNumber(loot.gold)}'),
             _LootChip(icon: 'scale', text: '+${shortNumber(loot.scales)}'),
-            const SizedBox(width: 10),
             _LootChip(icon: 'pearl', text: '+${shortNumber(loot.pearls)}'),
+            if (loot.blackNacre > 0) _LootChip(icon: 'black_nacre', text: '+${shortNumber(loot.blackNacre)}'),
           ]),
           if (loot.card != null) ...[
             const SizedBox(height: 10),
@@ -1379,6 +1376,7 @@ class _ExcursionCard extends StatelessWidget {
           if (loot.gold > 0) chip('coin', loot.gold),
           if (loot.scales > 0) chip('scale', loot.scales),
           if (loot.pearls > 0) chip('pearl', loot.pearls),
+          if (loot.blackNacre > 0) chip('black_nacre', loot.blackNacre),
         ]),
         if (cards) ...[
           const SizedBox(height: 10),

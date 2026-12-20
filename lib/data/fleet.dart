@@ -70,7 +70,7 @@ enum BoatUpgrade {
         BoatUpgrade.cale => '+${40 * level} % de cale',
         BoatUpgrade.sonar => '+${50 * level} % de rares',
         BoatUpgrade.radio => '+${2 * level} % de tirage',
-        BoatUpgrade.moteur => '-${6 * level} % de durée',
+        BoatUpgrade.moteur => '-${3 * level} % de durée',
         BoatUpgrade.treuil => '+${25 * level} % d\'or',
         BoatUpgrade.vivier => '+${25 * level} % d\'écailles',
         BoatUpgrade.nacre => '${nacreDouble(level)} % de butin ×2',

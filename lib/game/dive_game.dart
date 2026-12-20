@@ -1810,10 +1810,9 @@ class DiveGame extends FlameGame {
       _twinNext = 0;
       _floaters.add(_Floater('×2 !', hookX, hookY - 40, const Color(0xFFFFD166), big: true));
     }
-    // Sous 1000 m (Abysses / monde étendu) : multiplicateur nettement supérieur au monde 4.
+    // Sous 1000 m (Abysses / monde étendu) : bonus de profondeur mesuré.
     final abyssDepth = max(0.0, f.y / ppm - 1000);
-    final abyssWorldBoost = abyssDepth > 0 && realm == 0 ? 4.0 : 1.0;
-    final abyssMult = abyssDepth > 0 ? (2.5 + 0.40 * (abyssDepth / 100)) * abyssWorldBoost : 1.0;
+    final abyssMult = abyssDepth > 0 ? 1.0 + 0.12 * (abyssDepth / 100) : 1.0;
     f.mult = lootMult * abyssMult;
     hookCooldown = 0.8;
     if (f.s.boss || f.s.rarity.index >= Rarity.epique.index || f.variant.announced) {

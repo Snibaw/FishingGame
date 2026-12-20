@@ -252,9 +252,9 @@ class _CatchRevealState extends State<_CatchReveal> with TickerProviderStateMixi
                           alignment: WrapAlignment.center,
                           runSpacing: 6,
                           children: [
-                            _Gain('coin', '+${(c.value * count).round()}', const Color(0xFFFFD166)),
-                            _Gain('xp', '+${(c.xp * count).round()} XP', const Color(0xFF8BE9FD)),
-                            _Gain('scale', '+${(c.scales * count).round()}', const Color(0xFF9CE6C9)),
+                            _Gain('coin', '+${shortNumber((c.value * count).round())}', const Color(0xFFFFD166)),
+                            _Gain('xp', '+${shortNumber((c.xp * count).round())} XP', const Color(0xFF8BE9FD)),
+                            _Gain('scale', '+${shortNumber((c.scales * count).round())}', const Color(0xFF9CE6C9)),
                           ],
                         ),
                       ),

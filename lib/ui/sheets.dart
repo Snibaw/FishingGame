@@ -1649,8 +1649,8 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
               title('Tu gagnes', const Color(0xFF8E5BB5)),
-              cmp('pearl', '+$gain perles',
-                  nextTier == null ? null : '+${(player.pearlsAt(nextTier) * player.pearlGainMult).round()} perles'),
+              cmp('pearl', '+${shortNumber(gain)} perles',
+                  nextTier == null ? null : '+${shortNumber((player.pearlsAt(nextTier) * player.pearlGainMult).round())} perles'),
               cmp('card', Player.ascensionTierNames[max(0, tier)],
                   nextTier == null ? null : Player.ascensionTierNames[max(0, player.ascensionTierAt(nextTier))]),
               line('star', starsGain > 0
@@ -2494,18 +2494,18 @@ class _LeaderboardState extends State<_Leaderboard> {
       _Board('rank_depth', 'Profondeur', p.bestDepth, '${p.bestDepth.round()}', 'm'),
       _Board('rank_dive', 'Meilleure plongée', p.bestDiveGold.toDouble(), _short(p.bestDiveGold), 'or'),
       // Espèces et variantes : chaque espèce découverte, plus chaque variante trouvée.
-      _Board('rank_species', 'Espèces et variantes', p.speciesAndVariants.toDouble(), '${p.speciesAndVariants}', 'trouvailles'),
-      _Board('rank_size', 'Plus gros poisson', p.biggestFishCm, '${p.biggestFishCm.round()}', 'cm'),
-      _Board('rank_combo', 'Combo', p.bestCombo.toDouble(), '${p.bestCombo}', 'esquives'),
-      _Board('ascension', 'Ascensions', p.ascensions.toDouble(), '${p.ascensions}', p.ascensions > 1 ? 'ascensions' : 'ascension'),
+      _Board('rank_species', 'Espèces et variantes', p.speciesAndVariants.toDouble(), _short(p.speciesAndVariants), 'trouvailles'),
+      _Board('rank_size', 'Plus gros poisson', p.biggestFishCm, _short(p.biggestFishCm.round()), 'cm'),
+      _Board('rank_combo', 'Combo', p.bestCombo.toDouble(), _short(p.bestCombo), 'esquives'),
+      _Board('ascension', 'Ascensions', p.ascensions.toDouble(), _short(p.ascensions), p.ascensions > 1 ? 'ascensions' : 'ascension'),
       _Board('rank_level', 'Niveau maximum', (p.bestAscensionLevel > p.level ? p.bestAscensionLevel : p.level).toDouble(),
-          '${p.bestAscensionLevel > p.level ? p.bestAscensionLevel : p.level}', 'niv.'),
-      _Board('rank_boss', 'Boss vaincus', p.uniqueBossesScore.toDouble(), '${p.uniqueBossesScore}', 'boss'),
+          _short(p.bestAscensionLevel > p.level ? p.bestAscensionLevel : p.level), 'niv.'),
+      _Board('rank_boss', 'Boss vaincus', p.uniqueBossesScore.toDouble(), _short(p.uniqueBossesScore), 'boss'),
       _Board('rank_worlds', 'Mondes', p.unlockedWorldsScore.toDouble(), '${p.unlockedWorldsScore}', '/ 8'),
     ];
   }
 
-  String _fmt(String board, int raw) => board == 'rank_gold' || board == 'rank_dive' ? _short(raw) : '$raw';
+  String _fmt(String board, int raw) => board == 'rank_depth' || board == 'rank_worlds' ? '$raw' : _short(raw);
 
   @override
   Widget build(BuildContext context) {

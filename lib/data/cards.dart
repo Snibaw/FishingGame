@@ -234,7 +234,7 @@ const List<CardDef> allCards = [
       'Embarqué sur un bateau : +{v} % sur tout ce qu\'il ramène.', v: [20, 30, 40]),
   // --- Marins : excursions ---
   CardDef('marin_timonier', 'Le timonier', CardFamily.marin, CardRarity.peuCommune,
-      'Embarqué sur un bateau : excursions {v} % plus courtes.', v: [20, 25, 30, 32, 35]),
+      'Embarqué sur un bateau : excursions {v} % plus courtes.', v: [10, 12.5, 15, 16, 17.5]),
   CardDef('marin_perliere', 'La pêcheuse de perles', CardFamily.marin, CardRarity.rare,
       'Embarquée sur un bateau : +{v} % de perles en excursion.', v: [50, 70, 90, 100, 110]),
   CardDef('marin_epaves', 'Le pêcheur d\'épaves', CardFamily.marin, CardRarity.peuCommune,

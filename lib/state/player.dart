@@ -83,8 +83,8 @@ class Catch {
         ? s.value * factor * factor
         : max(variantValue(s, variant) * (0.8 + 0.2 * factor), s.value * factor * factor * variant.valueMult);
     final isAbyss = s.minDepth >= 1000;
-    final abyssGoldBonus = isAbyss ? (s.world == 0 ? 4.0 : 1.8) * (s.boss ? 1.5 : 1.0) : 1.0;
-    final abyssScaleBonus = isAbyss ? (s.boss ? 3.0 : 2.2) : 1.0;
+    final abyssGoldBonus = isAbyss ? (s.world == 0 ? 1.5 : 1.2) * (s.boss ? 1.25 : 1.0) : 1.0;
+    final abyssScaleBonus = isAbyss ? (s.boss ? 1.5 : 1.25) : 1.0;
     final rawValue = base * mult * abyssGoldBonus;
     final value = !rawValue.isFinite || rawValue >= Upgrade.maxSafeGold
         ? Upgrade.maxSafeGold
@@ -403,6 +403,7 @@ class Player extends ChangeNotifier {
   /// Taux(monde) = maxGoldByWorld[monde] / maxScalesHeld.
   final List<int> maxGoldByWorld = List<int>.filled(4, 0);
   int maxScalesHeld = 0;
+  int maxBlackNacreHeld = 0;
   final List<List<double>> exchangerHistory = List.generate(4, (_) => <double>[]);
   static const int _maxHistoryPts = 60;
 
@@ -423,6 +424,9 @@ class Player extends ChangeNotifier {
     if (scales > maxScalesHeld) {
       maxScalesHeld = scales;
       scalesUp = true;
+    }
+    if (blackNacre > maxBlackNacreHeld) {
+      maxBlackNacreHeld = blackNacre;
     }
     final w = world.clamp(0, 3);
     final wg = gold;
@@ -1199,8 +1203,16 @@ class Player extends ChangeNotifier {
   double biggestFishCm = 0;
   String? biggestFishId;
 
-  /// Espèce que le joueur recherche (marquée dans le bestiaire), signalée en plongée.
-  String? wanted;
+  /// Espèce recherchée par monde (marquée dans le bestiaire), signalée en plongée.
+  final Map<int, String> wantedByWorld = {};
+  String? get wanted => wantedByWorld[world];
+  set wanted(String? id) {
+    if (id == null) {
+      wantedByWorld.remove(world);
+    } else {
+      wantedByWorld[world] = id;
+    }
+  }
 
   void toggleWanted(String id) {
     wanted = wanted == id ? null : id;
@@ -1269,6 +1281,22 @@ class Player extends ChangeNotifier {
 
   /// Fait avancer les défis et le record de profondeur après une plongée.
   /// Enregistre la plongée. Renvoie les records battus (icône, intitulé, nouvelle valeur), hors premières plongées.
+  static String _shortAmt(int n) {
+    String f(double v, String u) {
+      final t = v >= 100 ? v.toStringAsFixed(0) : v.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '');
+      return '${t.replaceAll('.', ',')}$u';
+    }
+    final abs = n.abs();
+    final sign = n < 0 ? '-' : '';
+    if (abs >= 1e18) return '$sign${f(abs / 1e18, 'Qi')}';
+    if (abs >= 1e15) return '$sign${f(abs / 1e15, 'Qa')}';
+    if (abs >= 1e12) return '$sign${f(abs / 1e12, 'T')}';
+    if (abs >= 1e9) return '$sign${f(abs / 1e9, 'Md')}';
+    if (abs >= 1e6) return '$sign${f(abs / 1e6, 'M')}';
+    if (abs >= 10000) return '$sign${f(abs / 1000, 'k')}';
+    return '$n';
+  }
+
   List<(String, String, String)> recordDiveResults(
       {required List<Catch> catches, required double maxDepth, required int chests, required int dodges, int bestCombo = 0}) {
     final broken = <(String, String, String)>[];
@@ -1295,7 +1323,7 @@ class Player extends ChangeNotifier {
     totalGoldEarned += diveGold;
     totalCatches += catches.length;
     totalChests += chests;
-    if (bestDiveGold > 0 && diveGold > bestDiveGold) broken.add(('rank_dive', 'Meilleure plongée', '$diveGold or'));
+    if (bestDiveGold > 0 && diveGold > bestDiveGold) broken.add(('rank_dive', 'Meilleure plongée', '${_shortAmt(diveGold)} or'));
     bestDiveGold = max(bestDiveGold, diveGold);
     if (this.bestCombo > 0 && bestCombo > this.bestCombo) broken.add(('rank_combo', 'Meilleur combo', '×$bestCombo'));
     this.bestCombo = max(this.bestCombo, bestCombo);
@@ -1616,7 +1644,7 @@ class Player extends ChangeNotifier {
       if (!bestiary.containsKey(id)) continue;
       pct += aquariumGoldPct(speciesById(id), tankVariant(i), tankMutation(i), aquariumLevels[i]);
     }
-    final feedBonus = 1.0 + aquariumFeedUsesActive * 0.50; // +50% / +100% (×2)
+    final feedBonus = 1.0 + aquariumFeedUsesActive * 0.05; // +5% / +10%
     final bonus = (1 + aquariumDecor * 0.01) * feedBonus;
     return 1 + (pct / 100) * bonus;
   }
@@ -1629,7 +1657,7 @@ class Player extends ChangeNotifier {
       if (!bestiary.containsKey(id)) continue;
       pct += aquariumVariantPct(speciesById(id), tankVariant(i), aquariumLevels[i]);
     }
-    final decorActiveBonus = 1.0 + aquariumDecorUsesActive * 0.25; // +25% / +50%
+    final decorActiveBonus = 1.0 + aquariumDecorUsesActive * 0.01; // +1% / +2%
     final bonus = (1 + aquariumDecor * 0.01) * decorActiveBonus;
     return 1 + (pct / 100) * bonus;
   }
@@ -2413,9 +2441,27 @@ class Player extends ChangeNotifier {
   bool get anyHoldFull => fleet.values.any((b) => !b.away() && boatFill(b) >= 1);
   bool get anyExcursionBack => fleet.values.any((b) => b.excursion != null && !b.away());
 
-  /// Durée réelle d'une excursion pour ce bateau (timonier et moteur la raccourcissent).
-  double excursionHours(Boat b, Excursion e) =>
-      e.hours * (1 - _crewV(b, 'marin_timonier') / 100) * (1 - 0.06 * b.level(BoatUpgrade.moteur));
+  /// Durée réelle d'une excursion pour ce bateau (bonus timonier et moteur divisés par 2, plancher 20 %).
+  double excursionHours(Boat b, Excursion e) {
+    final crewMult = (1 - _crewV(b, 'marin_timonier') / 100).clamp(0.35, 1.0);
+    final motorMult = (1 - 0.03 * b.level(BoatUpgrade.moteur)).clamp(0.35, 1.0);
+    return e.hours * (crewMult * motorMult).clamp(0.20, 1.0);
+  }
+
+  /// Part de nacre noir ramenée en excursion (1/100 du record max pour 2 h sur le dernier sous-marin).
+  int excursionNacrePreview(Boat b, Excursion e) {
+    final ratio = switch (b.type) {
+      BoatType.bathyscapheMere => 1.0,
+      BoatType.vaisseauAstral => 0.7,
+      BoatType.galionAbysses => 0.45,
+      BoatType.briseGlace => 0.25,
+      BoatType.sousMarin => 0.15,
+      _ => 0.0,
+    };
+    if (ratio <= 0) return 0;
+    final raw = maxBlackNacreHeld * 0.01 * (e.hours / 2.0) * ratio;
+    return max(1, raw.round());
+  }
 
   /// Chance (0 à 1) de tirer une carte en excursion.
   double excursionCardChanceOf(Boat b, Excursion e) {
@@ -2461,6 +2507,7 @@ class Player extends ChangeNotifier {
               (1 + 0.08 * b.level(BoatUpgrade.cale)) *
               cap)
           .round(),
+      blackNacre: excursionNacrePreview(b, e),
       card: null,
     );
   }
@@ -2496,10 +2543,17 @@ class Player extends ChangeNotifier {
       card = CardRarity.values[CardRarity.commune.index + idx];
     }
     final k = _nacreRoll(b, rng) ? 2 : 1;
-    final loot = ExcursionLoot(gold: p.gold * k, scales: p.scales * k, pearls: _boostPearls(p.pearls, rng) * k, card: card, doubled: k == 2);
+    final loot = ExcursionLoot(
+        gold: p.gold * k,
+        scales: p.scales * k,
+        pearls: _boostPearls(p.pearls, rng) * k,
+        blackNacre: p.blackNacre * k,
+        card: card,
+        doubled: k == 2);
     _addGold(loot.gold);
     scales += loot.scales;
     pearls += loot.pearls;
+    blackNacre += loot.blackNacre;
     if (card != null) {
       bonusCardPicks++;
       while (packMins.length < pendingCardPicks - 1) {
@@ -2625,6 +2679,7 @@ class Player extends ChangeNotifier {
         'exBuys': exchangerBuys,
         'exMaxGold': maxGoldByWorld,
         'exMaxScales': maxScalesHeld,
+        'exMaxNacre': maxBlackNacreHeld,
         'exHist': exchangerHistory,
         'mBox': mysteryBoxBuys,
         'cNodes': constellationNodes.toList(),
@@ -2663,6 +2718,7 @@ class Player extends ChangeNotifier {
         'bestDepth4': bestDepth4,
         'cycleBestDepth': {for (final e in cycleBestDepth.entries) '${e.key}': e.value},
         'wanted': wanted,
+        'wantedByWorld': {for (final e in wantedByWorld.entries) '${e.key}': e.value},
         'rec': {'g': totalGoldEarned, 'mg': maxGoldHeld, 'd': bestDiveGold, 'c': bestCombo, 'f': biggestFishCm, 'fi': biggestFishId},
         'bait': bait?.name,
         'packs': cardPacksBought,
@@ -2789,6 +2845,7 @@ class Player extends ChangeNotifier {
       maxGoldByWorld[i] = max(saved, wallet);
     }
     maxScalesHeld = max(j['exMaxScales'] as int? ?? 0, scales);
+    maxBlackNacreHeld = max(j['exMaxNacre'] as int? ?? 0, blackNacre);
     final rawExHist = j['exHist'] as List<dynamic>?;
     for (var i = 0; i < 4; i++) {
       exchangerHistory[i].clear();
@@ -2891,7 +2948,20 @@ class Player extends ChangeNotifier {
       final w = int.tryParse(k);
       if (w != null && v is num) cycleBestDepth[w] = v.toDouble();
     });
-    wanted = j['wanted'] as String?;
+    wantedByWorld.clear();
+    final rawWanted = j['wantedByWorld'] as Map<String, dynamic>?;
+    if (rawWanted != null) {
+      rawWanted.forEach((k, v) {
+        final wi = int.tryParse(k);
+        if (wi != null && v is String && v.isNotEmpty) wantedByWorld[wi] = v;
+      });
+    } else {
+      final legacy = j['wanted'] as String?;
+      if (legacy != null && legacy.isNotEmpty) {
+        final sp = allSpecies.where((s) => s.id == legacy).firstOrNull;
+        if (sp != null) wantedByWorld[sp.world] = legacy;
+      }
+    }
     final rec = j['rec'] as Map<String, dynamic>?;
     totalGoldEarned = rec?['g'] as int? ?? 0;
     maxGoldHeld = max(rec?['mg'] as int? ?? 0, max(max(gold0, gold2), max(gold3, gold4)));
@@ -3149,8 +3219,8 @@ class IdleHaul {
 }
 
 class ExcursionLoot {
-  const ExcursionLoot({this.gold = 0, required this.scales, required this.pearls, required this.card, this.doubled = false});
-  final int gold, scales, pearls;
+  const ExcursionLoot({this.gold = 0, required this.scales, required this.pearls, this.blackNacre = 0, required this.card, this.doubled = false});
+  final int gold, scales, pearls, blackNacre;
 
   /// Coffre de nacre : butin doublé.
   final bool doubled;
