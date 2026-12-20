@@ -286,15 +286,17 @@ Future<T?> showWoodSheet<T>({
 class Wallet {
   static Listenable? listenable;
   static (int gold, int scales, int pearls) Function()? read;
+  static int Function()? readNacre;
 
   /// Gains en vol, pas encore arrivés dans les compteurs (ils montent quand les pièces arrivent).
   static final pending = ValueNotifier<Map<String, int>>(const {});
 
-  /// Compteurs de l'accueil (or, écailles, perles) et barre d'XP : les cibles des pièces qui volent.
+  /// Compteurs de l'accueil (or, écailles, perles, nacre noir) et barre d'XP : les cibles des pièces qui volent.
   static final Map<String, GlobalKey> targets = {
     'coin': GlobalKey(),
     'scale': GlobalKey(),
     'pearl': GlobalKey(),
+    'black_nacre': GlobalKey(),
     'xp': GlobalKey(),
   };
 
@@ -526,38 +528,48 @@ class WalletRow extends StatelessWidget {
       listenable: l,
       builder: (_, _) {
         final (g, sc, p) = Wallet.read!();
+        final nacre = Wallet.readNacre?.call() ?? 0;
         final pend = Wallet.pending.value;
+        final showNacre = nacre > 0;
         Widget pill(String icon, int v) => CurrencyPill(
-            key: targets ? Wallet.targets[icon] : null, icon: icon, text: shortNumber(max(0, v - (pend[icon] ?? 0))));
+            key: targets ? Wallet.targets[icon] : null,
+            icon: icon,
+            text: shortNumber(max(0, v - (pend[icon] ?? 0))),
+            compact: showNacre);
         return Row(mainAxisSize: MainAxisSize.min, children: [
           pill('coin', g),
-          const SizedBox(width: 6),
+          SizedBox(width: showNacre ? 4 : 6),
           pill('scale', sc),
-          const SizedBox(width: 6),
+          SizedBox(width: showNacre ? 4 : 6),
           pill('pearl', p),
+          if (showNacre) ...[
+            const SizedBox(width: 4),
+            pill('black_nacre', nacre),
+          ],
         ]);
       },
     );
   }
 }
 
-/// Compteur sur une étiquette en parchemin (or, écailles, perles).
+/// Compteur sur une étiquette en parchemin (or, écailles, perles, nacre noir).
 class CurrencyPill extends StatelessWidget {
-  const CurrencyPill({super.key, required this.icon, required this.text});
+  const CurrencyPill({super.key, required this.icon, required this.text, this.compact = false});
 
   final String icon;
   final String text;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     return Parchment(
-      padding: const EdgeInsets.fromLTRB(5, 4, 10, 4),
+      padding: EdgeInsets.fromLTRB(compact ? 4 : 5, 4, compact ? 7 : 10, 4),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          GameIcon(icon, size: 24),
-          const SizedBox(width: 4),
-          Text(text, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+          GameIcon(icon, size: compact ? 20 : 24),
+          SizedBox(width: compact ? 3 : 4),
+          Text(text, style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: compact ? 13 : 15)),
         ],
       ),
     );

@@ -3881,17 +3881,11 @@ class DiveGame extends FlameGame {
         .where((s) => !s.boss && s.world == realm && (inAbyssHud ? s.minDepth >= 1000 : s.minDepth < 1000) && s.minDepth <= zone.bottom && s.maxDepth >= zone.top)
         .toList();
     final fishCaught = zoneFish.where((s) => stats.cards.known.contains(s.id)).length;
-    final zoneBosses = allSpecies
-        .where((s) => s.boss && s.world == realm && (inAbyssHud ? s.minDepth >= 1000 : s.minDepth < 1000))
-        .toList();
-    final bossBeaten = zoneBosses
-        .where((b) => stats.apexMode ? stats.apexBossesBeaten.contains(b.id) : stats.cards.bossesBeaten.contains(b.id))
-        .length;
     _text(
       canvas,
-      '$fishCaught/${zoneFish.length} PÊCHÉS / $bossBeaten/${zoneBosses.length} BOSS',
-      Offset(w - 66, 90),
-      size: 10,
+      '$fishCaught/${zoneFish.length} espèces',
+      Offset(w - 66, 91),
+      size: 11,
       outline: true,
       alignRight: true,
       color: const Color(0xFFE0F7FA),
@@ -3981,11 +3975,11 @@ class DiveGame extends FlameGame {
     // L'ombre monte fortement puis se dissipe une fois le monstre passé.
     final dark = (t < 1.25 ? (t / 0.45).clamp(0.0, 1.0) : max(0.0, 1 - (t - 1.25) / 0.85)) * 0.72;
     canvas.drawRect(Offset.zero & Size(w, h), Paint()..color = Color.fromRGBO(0, 0, 0, dark));
-    // Le requin Éclipse, gigantesque : sa tête et sa gueule occupent une grande partie de l'écran.
+    // Le requin Éclipse, colossal (~×1,9 plus grand) et passant au milieu de l'écran.
     final shark = speciesById('boss_requin_eclipse');
-    final len = w * 3.8;
+    final len = w * 7.2;
     final m = fishMouthOffset(shark, len);
-    final mouth = Offset(hookX + w * 4.2 * (t - 0.95), hookY - camY);
+    final mouth = Offset(w * 0.5 + w * 7.6 * (t - 0.95), h * 0.5);
     final c = mouth - m;
     if (c.dx - len / 2 > w || c.dx + len / 2 < 0) return;
     drawFish(canvas, shark, c, length: len, wobble: t * 4.5, showMouth: false);

@@ -52,6 +52,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     // Les monnaies restent affichées en haut dans tous les menus.
     Wallet.listenable = widget.player;
     Wallet.read = () => (widget.player.gold, widget.player.scales, widget.player.pearls);
+    Wallet.readNacre = () => widget.player.blackNacre;
     WidgetsBinding.instance.addPostFrameCallback((_) => _dailyGift());
     // Google Play Jeux : connexion automatique, classements et sauvegarde dans le cloud.
     PlayGames.instance.start(widget.player, onConflict: _askCloudSave);
@@ -264,7 +265,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
     if (records.isNotEmpty && mounted) await showNewRecords(context, records);
     if (player.level > before && mounted) await showLevelUp(context, player, before, player.level);
-    if (outcome.sharkAte && mounted) await _hullPopup();
+    if (outcome.sharkAte && mounted) await _hullPopup(outcome.maxDepth);
     // Une carte débloquée s'ouvre tout de suite : le choix est obligatoire.
     await _pickPendingCards();
     await _dailyGift();
@@ -691,26 +692,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           ],
                         ),
                       ],
-                      if (player.bait != null || player.bait2 != null) ...[
-                        const SizedBox(height: 6),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: Sea.cream.withValues(alpha: 0.90),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: Sea.border, width: 1.5),
-                            ),
-                            child: Text(
-                              player.bait != null && player.bait2 != null
-                                  ? '${player.bait!.label} · ${player.bait2!.label}'
-                                  : (player.bait ?? player.bait2)!.label,
-                              style: const TextStyle(color: Sea.inkSoft, fontSize: 10.5, fontWeight: FontWeight.w800),
-                            ),
-                          ),
-                        ),
-                      ],
                       const Spacer(),
                       const SizedBox(height: 14),
                       if (player.pendingCardPicks > 0 && !_cardsDeferred)
@@ -834,6 +815,24 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   ),
                                 ),
                               ],
+                              if (player.bait != null || player.bait2 != null) ...[
+                                Container(
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: Sea.cream.withValues(alpha: 0.92),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: Sea.border, width: 1.5),
+                                  ),
+                                  child: Text(
+                                    player.bait != null && player.bait2 != null
+                                        ? 'Appât : ${player.bait!.label} et ${player.bait2!.label}'
+                                        : 'Appât : ${(player.bait ?? player.bait2)!.label}',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(color: Sea.ink, fontSize: 11, fontWeight: FontWeight.w800),
+                                  ),
+                                ),
+                              ],
                               _CastButton(
                                   onTap: _dive,
                                   pulse: _waves,
@@ -948,24 +947,43 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   /// Réglages : son et vibrations.
-  /// Le requin de 600 m a gobé l'hameçon : il faut faire évoluer la canne pour aller plus bas.
-  Future<void> _hullPopup() => showDialog<void>(
-        context: context,
-        builder: (d) => Dialog(
-          backgroundColor: Colors.transparent,
-          child: WoodPanel(
-            padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Text('Trop profond !',
-                  textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w900, fontSize: 22)),
-              const SizedBox(height: 10),
-              const _GoalPill(text: 'Fais évoluer ta canne à pêche pour descendre plus bas'),
-              const SizedBox(height: 16),
-              RopeButton(label: 'Compris', width: 200, height: 52, fontSize: 18, onTap: () => Navigator.pop(d)),
-            ]),
-          ),
+  /// Le monstre a gobé l'hameçon (600 m ou 1000 m) : on affiche le véritable prérequis bloquant.
+  Future<void> _hullPopup(double maxDepth) {
+    final w = player.world;
+    final String msg;
+    if (maxDepth >= 1000 && !player.abyssUnlocked) {
+      final minAsc = bathyscapheMinAsc[w.clamp(0, bathyscapheMinAsc.length - 1)];
+      if (player.ascensions < minAsc) {
+        msg = 'Prestige $minAsc nécessaire pour descendre sous 1000 m';
+      } else if (player.bathyscapheStage <= w) {
+        msg = 'Bathyscaphe niveau ${w + 1} nécessaire pour descendre sous 1000 m';
+      } else {
+        final (bDone, bNeed, isApex) = player.abyssBossProgress(w);
+        msg = 'Boss vaincus : $bDone / $bNeed ${isApex ? 'Apex ' : ''}pour descendre sous 1000 m';
+      }
+    } else if (player.levelOf(Upgrade.coque) <= 0) {
+      msg = 'Achète la Coque renforcée pour descendre sous 600 m';
+    } else {
+      msg = 'Améliore ta canne à pêche pour descendre plus bas';
+    }
+    return showDialog<void>(
+      context: context,
+      builder: (d) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: WoodPanel(
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Trop profond !',
+                textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w900, fontSize: 22)),
+            const SizedBox(height: 10),
+            _GoalPill(text: msg),
+            const SizedBox(height: 16),
+            RopeButton(label: 'Compris', width: 200, height: 52, fontSize: 18, onTap: () => Navigator.pop(d)),
+          ]),
         ),
-      );
+      ),
+    );
+  }
 
   /// L'objectif en bulle : le texte, et la carte des régions pour s'y retrouver.
   Future<void> _showGoal() async {
