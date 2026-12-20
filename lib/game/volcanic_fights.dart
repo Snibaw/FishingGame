@@ -139,6 +139,11 @@ class _ThermalForgeFight extends _HuntFight {
   }
 
   @override
+  void onSecondChance() {
+    _timer = min(_maxTimer, max(_timer, 10.0));
+  }
+
+  @override
   void update(double dt) {
     _common(dt);
     if (_flash > 0) _flash = max(0, _flash - dt * 3);
@@ -324,6 +329,11 @@ class _VolcanicPulseRingFight extends _HuntFight {
   }
 
   @override
+  void onSecondChance() {
+    _timer = min(_maxTimer, max(_timer, 10.0));
+  }
+
+  @override
   void update(double dt) {
     _common(dt);
     if (_flash > 0) _flash = max(0, _flash - dt * 3);
@@ -475,6 +485,11 @@ class _VolcanicReverseRingFight extends _HuntFight {
   }
 
   @override
+  void onSecondChance() {
+    _timer = min(_maxTimer, max(_timer, 10.0));
+  }
+
+  @override
   void update(double dt) {
     _common(dt);
     if (_flash > 0) _flash = max(0, _flash - dt * 3);
@@ -619,6 +634,14 @@ class _VolcanicGeyserFight extends _HuntFight {
   double get _colW => max(42.0, g.size.x * 0.14);
   double get _warn => max(0.55, 1.15 - 0.10 * _rank - 0.05 * _waves);
   double get _erupt => 0.75;
+
+  @override
+  void onSecondChance() {
+    _cols.clear();
+    _orb = null;
+    _state = 0;
+    _stateT = 0;
+  }
 
   @override
   void update(double dt) {

@@ -47,6 +47,9 @@ abstract class _HuntFight implements _Fight {
     Feel.play(Sfx.rebond);
   }
 
+  /// Réinitialise les dangers en cours lorsqu'une Seconde chance sauve le joueur.
+  void onSecondChance() {}
+
   /// Fin du combat : renvoie true si c'est terminé.
   bool _checkEnd() {
     if (capture >= 1) {
@@ -60,6 +63,16 @@ abstract class _HuntFight implements _Fight {
       return true;
     }
     if (capture <= 0) {
+      if (g.secondChancesLeft > 0) {
+        g.secondChancesLeft--;
+        g.secondChanceUsed = true;
+        capture = 0.45;
+        onSecondChance();
+        Feel.heavy();
+        Feel.play(Sfx.ferre);
+        g._showBanner('Seconde chance !', 1.8, const Color(0xFFFFD166));
+        return false;
+      }
       g._boss = null;
       for (final f in g.caughtFish) {
         g._release(f);
@@ -137,6 +150,14 @@ class _RedZoneFight extends _HuntFight {
 
   /// Où il nage, à sa place (il ne se téléporte jamais).
   Offset get _bossPos => Offset(g.size.x / 2 + sin(t * 0.65) * g.size.x * 0.25, g.size.y * 0.62 + sin(t * 1.15) * g.size.y * 0.1);
+
+  @override
+  void onSecondChance() {
+    zones.clear();
+    _bites.clear();
+    state = 0;
+    stateT = 0;
+  }
 
   @override
   void update(double dt) {
@@ -324,6 +345,13 @@ class _LaneFight extends _HuntFight {
   double get _speed => g.size.y * min(7.2, 2.0 + 0.30 * _depthRank + 0.38 * waves + (_frenzy ? 0.6 : 0));
   double get _rest => max(0.08, 0.42 - 0.045 * waves - (_frenzy ? 0.08 : 0));
   int get _count => min(5, 2 + (waves + _depthRank) ~/ 2 + (_frenzy ? 1 : 0));
+
+  @override
+  void onSecondChance() {
+    lanes.clear();
+    state = 0;
+    stateT = 0;
+  }
 
   @override
   void update(double dt) {

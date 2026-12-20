@@ -458,6 +458,19 @@ class _BossFight implements _Fight {
   }
 
   void _lose(String text) {
+    if (g.secondChancesLeft > 0) {
+      g.secondChancesLeft--;
+      g.secondChanceUsed = true;
+      capture = 0.45;
+      points.clear();
+      chargeWarn = 0;
+      nextCharge = 2.5;
+      spawnTimer = 0.6;
+      Feel.heavy();
+      Feel.play(Sfx.ferre);
+      g._showBanner('Seconde chance !', 1.8, const Color(0xFFFFD166));
+      return;
+    }
     g._boss = null;
     for (final f in g.caughtFish) {
       g._release(f);
