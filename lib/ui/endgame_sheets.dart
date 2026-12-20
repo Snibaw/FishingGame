@@ -277,7 +277,9 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                     Text(_fmt(unlockGold), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
                                     if (unlockNacre > 0) ...[
                                       const SizedBox(width: 4),
-                                      Text('· $unlockNacre ◈', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                                      const GameIcon('black_nacre', size: 13),
+                                      const SizedBox(width: 2),
+                                      Text('$unlockNacre', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
                                     ],
                                   ]),
                                 ),
@@ -303,7 +305,9 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                     Text(_fmt(upGold), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
                                     if (upNacre > 0) ...[
                                       const SizedBox(width: 4),
-                                      Text('· $upNacre ◈', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                                      const GameIcon('black_nacre', size: 13),
+                                      const SizedBox(width: 2),
+                                      Text('$upNacre', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
                                     ],
                                   ]),
                                 ),
@@ -1197,10 +1201,18 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                                     }
                                   : null,
                               icon: const GameIcon('coin', size: 18),
-                              label: Text(
-                                '${lv == 0 ? 'Adopter' : 'Niv. ${lv + 1}'} · ${_fmt(p.mascotCost(_view))}${p.mascotNacre(_view) > 0 ? ' · ${p.mascotNacre(_view)} ◈' : ''}',
-                                style: const TextStyle(fontWeight: FontWeight.w900),
-                              ),
+                              label: Row(mainAxisSize: MainAxisSize.min, children: [
+                                Text(
+                                  '${lv == 0 ? 'Adopter' : 'Niv. ${lv + 1}'} · ${_fmt(p.mascotCost(_view))}',
+                                  style: const TextStyle(fontWeight: FontWeight.w900),
+                                ),
+                                if (p.mascotNacre(_view) > 0) ...[
+                                  const SizedBox(width: 5),
+                                  const GameIcon('black_nacre', size: 16),
+                                  const SizedBox(width: 2),
+                                  Text('${p.mascotNacre(_view)}', style: const TextStyle(fontWeight: FontWeight.w900)),
+                                ],
+                              ]),
                             ),
                         ]),
                       ]),
@@ -1386,7 +1398,11 @@ class _MerchantScreen extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(color: const Color(0xFF311B92), borderRadius: BorderRadius.circular(12)),
-                  child: Text('${p.blackNacre} ◈', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const GameIcon('black_nacre', size: 14),
+                    const SizedBox(width: 4),
+                    Text('${p.blackNacre}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+                  ]),
                 ),
                 const SizedBox(width: 6),
               ],
@@ -1443,7 +1459,7 @@ class _MerchantScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            const Icon(Icons.explore_rounded, color: Color(0xFF4527A0), size: 24),
+            const GameIcon('bathyscaphe', size: 28),
             const SizedBox(width: 8),
             const Expanded(
               child: Text('Bathyscaphe des Abysses',
@@ -1480,10 +1496,18 @@ class _MerchantScreen extends StatelessWidget {
                     : null,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(
-                    'Construire étape ${stage + 1} · ${_fmt(nextGold)} or (M${stage + 1})${nextNacre > 0 ? ' · $nextNacre ◈' : ''}',
-                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
-                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text('Construire étape ${stage + 1} · ', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
+                    const GameIcon('coin', size: 14),
+                    const SizedBox(width: 3),
+                    Text('${_fmt(nextGold)} (M${stage + 1})', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
+                    if (nextNacre > 0) ...[
+                      const SizedBox(width: 6),
+                      const GameIcon('black_nacre', size: 14),
+                      const SizedBox(width: 2),
+                      Text('$nextNacre', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
+                    ],
+                  ]),
                 ),
               ),
             ),
@@ -1620,7 +1644,9 @@ class _MonumentCard extends StatelessWidget {
                             Text(_fmt(cost), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
                             if (nacre > 0) ...[
                               const SizedBox(width: 6),
-                              Text('· $nacre ◈', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+                              const GameIcon('black_nacre', size: 14),
+                              const SizedBox(width: 2),
+                              Text('$nacre', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
                             ],
                           ]),
                         ),
