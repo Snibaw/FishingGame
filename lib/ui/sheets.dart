@@ -3135,6 +3135,21 @@ class _RegionBand extends StatelessWidget {
                       child: FishIcon(species: b, size: 40, silhouette: !player.bestiary.containsKey(b.id)),
                     ),
                   ),
+                  if (player.bossesBeaten.contains(b.id))
+                    Positioned(
+                      right: -5,
+                      top: -5,
+                      child: Container(
+                        width: 17,
+                        height: 17,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF22C55E),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 1.5),
+                        ),
+                        child: const Icon(Icons.check_rounded, color: Colors.white, size: 11),
+                      ),
+                    ),
                   Positioned(
                     right: -4,
                     bottom: -6,
