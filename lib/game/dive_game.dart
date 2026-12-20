@@ -2612,7 +2612,7 @@ class DiveGame extends FlameGame {
       final deep = f.s.minDepth >= 1500;
       if (realm == 0) {
         _boss = deep ? _AbyssPressureFight(this, f) : _AbyssSonarFight(this, f);
-        _showBossTuto(deep ? 'abyss_pressure' : 'abyss_sonar');
+        _showBossTuto(deep ? 'abyss_pressure_v2' : 'abyss_sonar');
         _showBanner(
             deep ? 'Pression écrasante : attrape les bulles d\'air !' : 'Sonar aveugle : suis les échos du ping !',
             2.2,
@@ -3583,6 +3583,30 @@ class DiveGame extends FlameGame {
       'astral_eclipse' => (
           'Éclipse astrale',
           'Touche l\'écran pour démarrer.\nEsquive les rayons et les obstacles fixes tout en\nattrapant les étoiles dorées !'
+        ),
+      'abyss_sonar' => (
+          'Sonar aveugle',
+          'Le boss est invisible dans le noir.\nUn ping sonar révèle sa position un court instant !\nMaintiens pour suivre les échos et évite les faux signaux.'
+        ),
+      'abyss_pressure' || 'abyss_pressure_v2' => (
+          'Pression écrasante',
+          'Glisse ton doigt sur la barre horizontale pour rester\ndans la zone verte qui rétrécit continuellement.\nAttrape les bulles d\'air pour regonfler la zone !'
+        ),
+      'abyss_shell' => (
+          'Carapace blindée',
+          'Touche les 3 éclats de carapace qui dérivent\npour armer le harpon et briser sa défense.\nMaintiens ensuite pour mouliner pendant la faille !'
+        ),
+      'abyss_evo' => (
+          'Évolution en direct',
+          'Le boss évolue deux fois pendant le combat !\nJeune (inversé), Adulte (rapide), puis Ultime :\ntouche les orbes bleus et évite les rouges.'
+        ),
+      'abyss_memory' => (
+          'Constellation de mémoire',
+          'Mémorise l\'ordre des étoiles (1, 2, 3…)\navant qu\'elles ne disparaissent !\nEn phase 3, l\'ordre est inversé.'
+        ),
+      'abyss_crunch' => (
+          'Expansion et Big Crunch',
+          'Glisse autour du cœur pour attraper les étoiles dorées\net esquiver les boules rouges. Pendant le Big Crunch,\nla gravité t\'attire vers le centre : éloigne-toi !'
         ),
       _ => (
           'Singularité',
