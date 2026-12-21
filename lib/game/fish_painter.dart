@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter/painting.dart' show HSVColor;
@@ -21,6 +22,7 @@ void drawFish(
   bool showMouth = true,
   Variant variant = Variant.normal,
   Mutation mutation = Mutation.aucune,
+  bool closed = false,
 }) {
   final h = length * s.bodyRatio;
   canvas.save();
@@ -51,12 +53,15 @@ void drawFish(
     return;
   }
 
-  final sprite = _spriteOf(s);
+  // Rentré dans sa coquille : un dessin entier à part, de mêmes dimensions que le poisson ouvert.
+  final baseKey = s.spriteId ?? s.id;
+  final closedSprite = closed ? Sprites.fish['${baseKey}_ferme'] : null;
+  final sprite = closedSprite ?? _spriteOf(s);
   if (sprite != null) {
-    final key = s.spriteId ?? s.id;
-    final k = spriteStretch[key];
+    final key = closedSprite != null ? '${baseKey}_ferme' : baseKey;
+    final k = spriteStretch[baseKey];
     if (k != null) canvas.scale(1, k);
-    _drawSprite(canvas, key, sprite, length, wobble, silhouette, variant, silhouetteColor, mutation, s.id.hashCode);
+    _drawSprite(canvas, key, sprite, length, wobble, silhouette, variant, silhouetteColor, mutation, s.id.hashCode, closedSprite != null);
     canvas.restore();
     return;
   }
@@ -182,7 +187,7 @@ Offset fishMouthOffset(Species s, double length) {
 
 /// Dessine l'image d'un poisson, teintée selon sa variante. Le canevas est déjà centré et orienté.
 void _drawSprite(Canvas canvas, String id, Image img, double length, double wobble, bool silhouette, Variant v,
-    [Color silhouetteColor = const Color(0xFF10202E), Mutation mutation = Mutation.aucune, int seed = 0]) {
+    [Color silhouetteColor = const Color(0xFF10202E), Mutation mutation = Mutation.aucune, int seed = 0, bool rigid = false]) {
   final h = length * img.height / img.width;
   final paint = Paint()..filterQuality = FilterQuality.medium;
   final vertical = img.height > img.width * 1.2;
@@ -190,7 +195,7 @@ void _drawSprite(Canvas canvas, String id, Image img, double length, double wobb
   final activeSrc = activeImg == img ? null : activeImg;
   void draw(Paint p, [Image? override]) {
     final src = override ?? img;
-    if (vertical || length < 38) {
+    if (vertical || rigid || length < 38) {
       canvas.drawImageRect(src, Rect.fromLTWH(0, 0, src.width.toDouble(), src.height.toDouble()),
           Rect.fromCenter(center: Offset.zero, width: length, height: h), p);
     } else {
@@ -330,40 +335,46 @@ void _sparkles(Canvas canvas, double length, double h, double wobble, Variant v)
   }
 }
 
-/// Buffers réutilisés pour éviter les allocations à chaque poisson dessiné.
-final List<RSTransform> _swimTransforms = [];
-final List<Rect> _swimRects = [];
+/// Nage : le sprite est posé sur un maillage continu qui ondule, de plus en plus fort vers la queue
+/// (la tête est à droite dans les sprites). Comme les colonnes partagent leurs sommets, le dessin
+/// n'est jamais découpé : aucun trou ni décalage visible, même sur un boss en grand.
+const int _swimColumns = 18;
+final Float32List _swimPos = Float32List((_swimColumns + 1) * 4);
+final Float32List _swimTex = Float32List((_swimColumns + 1) * 4);
+final Uint16List _swimIdx = Uint16List.fromList([
+  for (var i = 0; i < _swimColumns; i++) ...[i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2],
+]);
 
-/// Nage : le sprite est découpé en bandes verticales qui ondulent, de plus en plus fort vers la queue
-/// (la tête est à droite dans les sprites).
-void _drawSwimming(Canvas canvas, Image img, double length, double h, double wobble, Paint paint, {double overlap = 3}) {
-  const strips = 6;
+/// Un shader par image, libéré avec elle.
+final Expando<ImageShader> _swimShaders = Expando();
+final Float64List _identity = Float64List.fromList([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+
+void _drawSwimming(Canvas canvas, Image img, double length, double h, double wobble, Paint paint) {
   final iw = img.width.toDouble(), ih = img.height.toDouble();
-  final scale = length / iw;
-  final sw = iw / strips;
   final amp = h * 0.11;
   double wave(double u) => amp * u * u * sin(wobble - u * 2.6);
-  _swimTransforms.clear();
-  _swimRects.clear();
-  for (var i = 0; i < strips; i++) {
-    final x0 = i * sw;
-    final xc = x0 + sw / 2;
-    final u = 1 - xc / iw; // 0 à la tête, 1 au bout de la queue.
+  for (var i = 0; i <= _swimColumns; i++) {
+    final v = i / _swimColumns;
+    final u = 1 - v; // 0 à la tête, 1 au bout de la queue.
     final dy = wave(u);
-    final slope = (wave(u + 0.02) - wave(u - 0.02)) / (0.04 * length);
-    // Les bandes se chevauchent un peu pour ne laisser aucune ligne entre elles.
-    final l = max(0.0, x0 - overlap), r = min(iw, x0 + sw + overlap);
-    _swimRects.add(Rect.fromLTRB(l, 0, r, ih));
-    _swimTransforms.add(RSTransform.fromComponents(
-      rotation: -atan(slope),
-      scale: scale,
-      anchorX: xc - l,
-      anchorY: ih / 2,
-      translateX: -length / 2 + xc * scale,
-      translateY: dy,
-    ));
+    // Chaque tranche reste perpendiculaire au corps : les nageoires suivent la courbe.
+    final lean = (wave(u + 0.02) - wave(u - 0.02)) / (0.04 * length) * h / 2 * 0.6;
+    final x = (v - 0.5) * length;
+    final k = i * 4;
+    _swimPos[k] = x - lean;
+    _swimPos[k + 1] = dy - h / 2;
+    _swimPos[k + 2] = x + lean;
+    _swimPos[k + 3] = dy + h / 2;
+    _swimTex[k] = _swimTex[k + 2] = v * iw;
+    _swimTex[k + 1] = 0;
+    _swimTex[k + 3] = ih;
   }
-  canvas.drawAtlas(img, _swimTransforms, _swimRects, null, null, null, paint);
+  final mesh = Vertices.raw(VertexMode.triangles, _swimPos, textureCoordinates: _swimTex, indices: _swimIdx);
+  paint.shader = _swimShaders[img] ??=
+      ImageShader(img, TileMode.clamp, TileMode.clamp, _identity, filterQuality: FilterQuality.medium);
+  canvas.drawVertices(mesh, BlendMode.srcOver, paint);
+  paint.shader = null;
+  mesh.dispose();
 }
 
 /// Halos blancs pré-calculés une seule fois par espèce (unifié, borné, teinté à l'affichage via ColorFilter).

@@ -17,7 +17,7 @@ void drawSky(Canvas canvas, double w, double horizon, double t) {
     canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
         Rect.fromLTWH(0, horizon - img.height * k, w, img.height * k), Paint()..filterQuality = FilterQuality.medium);
     if (horizon - img.height * k > 0) {
-      canvas.drawRect(Rect.fromLTWH(0, 0, w, horizon - img.height * k + 1), Paint()..color = skyColors.first);
+      canvas.drawRect(Rect.fromLTWH(0, 0, w, horizon - img.height * k + 1), Paint()..color = const Color(0xFF0062DD));
     }
     return;
   }

@@ -2212,12 +2212,13 @@ class DiveGame extends FlameGame {
     final (wd, sx, sy) = switch (hz.kind) {
       Hazard.oursins => (40.0, 1.0, 1.0),
       Hazard.meduses => (36.0, 1 + sin(hz.phase) * 0.08, 1 - sin(hz.phase) * 0.08),
-      _ => (96.0, 1.0, 1.0),
+      _ => (84.0, 1.0, 1.0),
     };
     final ht = wd * img.height / img.width;
     canvas.save();
-    // L'anguille a la tête à droite : on la place derrière sa tête et on la retourne selon sa direction.
-    final c = hz.kind == Hazard.anguilles ? Offset(hz.x - hz.dir * wd / 2, hz.y) : Offset(hz.x, hz.y);
+    // L'anguille a la tête à droite : on la place derrière sa tête, le haut du corps sur la zone de contact,
+    // et on la retourne selon sa direction.
+    final c = hz.kind == Hazard.anguilles ? Offset(hz.x - hz.dir * wd / 2, hz.y + ht * 0.22) : Offset(hz.x, hz.y);
     canvas.translate(c.dx, c.dy);
     if (hz.kind == Hazard.anguilles) canvas.rotate(sin(hz.phase * 2) * 0.06);
     canvas.scale((hz.kind == Hazard.anguilles ? hz.dir : 1) * sx, sy);
@@ -3377,8 +3378,9 @@ class DiveGame extends FlameGame {
       if (caughtFish.contains(f)) continue;
       if (inBossFight && f == hooked) continue;
       if (f.y < camY - 100 || f.y > camY + h + 100) continue;
+      final closed = f.closedT > 0;
       // Pas de halo doré autour des boss ; les variantes à sprite dessinent déjà leur halo dans _drawSprite.
-      if (!inBossFight && f.isAnnounced && !f.s.boss && !(Sprites.fish[f.s.id] != null && f.variant != Variant.normal)) {
+      if (!inBossFight && !closed && f.isAnnounced && !f.s.boss && !(Sprites.fish[f.s.id] != null && f.variant != Variant.normal)) {
         drawFishGlow(canvas, f.s, Offset(f.x, f.y),
             length: f.len, dir: f.dir, color: f.sparkleColor, alpha: 0.55 + 0.3 * sin(clock * 3 + f.x));
       } else if (!inBossFight && f.variant != Variant.normal && Sprites.fish[f.s.id] == null) {
@@ -3386,15 +3388,6 @@ class DiveGame extends FlameGame {
             length: f.len, dir: f.dir, color: f.sparkleColor, alpha: 0.55 + 0.3 * sin(clock * 3 + f.x));
       }
       if (f.cocoon != null) _drawCocoonGlow(canvas, f);
-      final closed = f.closedT > 0;
-      if (closed) {
-        // Ammonite rentrée : on ne voit plus que la coquille (les tentacules sont côté tête).
-        canvas.save();
-        final cut = f.x + f.dir * f.len * 0.1;
-        canvas.clipRect(f.dir > 0
-            ? Rect.fromLTRB(f.x - f.len, f.y - f.len, cut, f.y + f.len)
-            : Rect.fromLTRB(cut, f.y - f.len, f.x + f.len, f.y + f.len));
-      }
       if (f.wanderer) {
         final pulse = 0.95 + 0.1 * sin(clock * 4);
         canvas.drawCircle(Offset(f.x, f.y), f.len * 0.6 * pulse, _wandererGlow);
@@ -3419,8 +3412,7 @@ class DiveGame extends FlameGame {
         );
       }
       drawFish(canvas, f.s, Offset(f.x, f.y),
-          length: f.len, dir: f.dir, wobble: closed ? 0 : f.wobble, variant: f.variant, mutation: f.s.boss ? Mutation.aucune : f.mutation);
-      if (closed) canvas.restore();
+          length: f.len, dir: f.dir, wobble: f.wobble, closed: closed, variant: f.variant, mutation: f.s.boss ? Mutation.aucune : f.mutation);
       if (prehistoric && !inBossFight) _drawPrehistoricMarks(canvas, f);
       // Petite étoile : variante encore jamais attrapée d'une espèce connue.
       if (!inBossFight && stats.cards.sonarLevel >= 2 && _isNewVariant(f)) {
