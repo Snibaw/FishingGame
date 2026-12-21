@@ -1626,7 +1626,7 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text('Ascension', style: Sea.titleStyle),
-              Text('Prestige : ${player.ascensions}', style: const TextStyle(color: Sea.inkSoft)),
+              Text('Ascension : ${player.ascensions}', style: const TextStyle(color: Sea.inkSoft)),
               // Niveau actuel  >>  prochain palier (dans une autre couleur).
               Padding(
                 padding: const EdgeInsets.only(top: 8),

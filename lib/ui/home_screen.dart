@@ -977,7 +977,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (maxDepth >= 1000 && !player.abyssUnlocked) {
       final minAsc = bathyscapheMinAsc[w.clamp(0, bathyscapheMinAsc.length - 1)];
       if (player.ascensions < minAsc) {
-        msg = 'Prestige $minAsc nécessaire pour descendre sous 1000 m';
+        msg = 'Ascension $minAsc nécessaire pour descendre sous 1000 m';
       } else if (player.bathyscapheStage <= w) {
         msg = 'Bathyscaphe niveau ${w + 1} nécessaire pour descendre sous 1000 m';
       } else {

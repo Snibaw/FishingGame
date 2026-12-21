@@ -2107,7 +2107,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                         const SizedBox(height: 10),
                         _reqRow(
                           ok: p.ascensions >= nextAsc,
-                          label: 'PRESTIGE NÉCESSAIRE',
+                          label: 'ASCENSION NÉCESSAIRE',
                           value: 'P${p.ascensions} / P$nextAsc',
                         ),
                         _reqRow(
