@@ -730,7 +730,8 @@ class Player extends ChangeNotifier {
   double lastCycleDepth = 0;
   int lastCycleGold = 0;
   int lastCycleBosses = 0;
-  Oath? lastOathWon;
+  /// Défi qui vient d'être tenu, avec son rang avant et après l'ascension (null : pas de défi).
+  (Oath, int, int)? lastOathResult;
 
   /// Or gagné pendant le cycle en cours, et meilleure plongée du cycle dans chaque monde.
   /// Les quêtes et les cadeaux suivent ces montants : ils restent intéressants à tout moment du jeu.
@@ -758,9 +759,14 @@ class Player extends ChangeNotifier {
     for (final b in bossesBeaten) {
       ascensionBossBonus += trophyBosses.add(b) ? 0.05 : 0.005;
     }
-    // Défi tenu jusqu'au bout : son bonus permanent grimpe d'un cran.
-    lastOathWon = oath;
-    if (oath case final o? when oathWinsOf(o) < Oath.maxWins) oathWins[o] = oathWinsOf(o) + 1;
+    // Défi tenu jusqu'au bout : le niveau atteint donne son rang.
+    lastOathResult = null;
+    if (oath case final o?) {
+      final before = oathRankOf(o);
+      oathRanks[o] = max(before, Oath.rankAt(level));
+      oathCycles++;
+      lastOathResult = (o, before, oathRankOf(o));
+    }
     oath = nextOath;
     nextOath = null;
     ascensions++;
@@ -1557,7 +1563,11 @@ class Player extends ChangeNotifier {
   double cycleBestDepthOf(int w) => cycleBestDepth[w] ?? 0;
   double get worldCycleBest => cycleBestDepthOf(world);
 
+  /// Le défi « Souffle court » oblige à partir de la surface.
+  bool get startDepthForbidden => oath == Oath.souffleCourt;
+
   List<double> get availableStartDepths {
+    if (startDepthForbidden) return const [0];
     final unlocked = constellationBonuses.startDepths;
     final depth = worldCycleBest;
     return [
@@ -1850,9 +1860,19 @@ class Player extends ChangeNotifier {
 
   /// Défi du cycle en cours, défi choisi pour le prochain, et réussites de chacun.
   Oath? oath, nextOath;
-  final Map<Oath, int> oathWins = {};
+  final Map<Oath, int> oathRanks = {};
+  int oathRankOf(Oath o) => oathRanks[o] ?? 0;
+
+  /// Ascensions faites en tenant un défi, quel que soit le rang.
+  int oathCycles = 0;
+
+  /// Réussites d'avant les rangs (+10 % ou +3 s chacune) : elles restent acquises, en plus des rangs.
+  final Map<Oath, int> oathLegacy = {};
+
+  /// Bonus permanent d'un défi, tous rangs compris (en % ou en secondes d'air).
+  int oathBonus(Oath o) =>
+      o.rankGains.take(oathRankOf(o)).fold(0, (a, b) => a + b) + (oathLegacy[o] ?? 0) * (o == Oath.souffleCourt ? 3 : 10);
   static const oathMinAscension = 3;
-  int oathWinsOf(Oath o) => oathWins[o] ?? 0;
 
   void chooseNextOath(Oath? o) {
     nextOath = nextOath == o ? null : o;
@@ -1927,9 +1947,9 @@ class Player extends ChangeNotifier {
       switch (s.goalKind) {
         SkinGoal.aucun => 0,
         SkinGoal.succes => achClaimed.length,
-        SkinGoal.medailles => weeklyGolds,
-        SkinGoal.defis => oathWins.values.fold(0, (a, b) => a + b),
-        SkinGoal.tousDefis => oathWins.values.where((n) => n > 0).length,
+        SkinGoal.defi => oathCycles,
+        SkinGoal.rangMax => oathRanks.values.fold(0, max),
+        SkinGoal.tousRangMax => oathRanks.values.where((r) => r >= Oath.maxRank).length,
       });
   bool skinUnlocked(BoatSkin s) => skinProgress(s) >= s.goal;
   void wearSkin(BoatSkin s) {
@@ -2936,7 +2956,9 @@ class Player extends ChangeNotifier {
         'cyGold': cycleGoldEarned,
         'oath': oath?.name,
         'oathNext': nextOath?.name,
-        'oathWins': {for (final e in oathWins.entries) e.key.name: e.value},
+        'oathRanks': {for (final e in oathRanks.entries) e.key.name: e.value},
+        'oathCycles': oathCycles,
+        'oathWins': {for (final e in oathLegacy.entries) e.key.name: e.value},
         'week': {'k': _weeklyKey, 'b': _weeklyBest, 'm': _weeklyMedals, 'g': weeklyGolds},
         'skin': boatSkin.name,
         'wander': wanderersBeaten,
@@ -3172,13 +3194,20 @@ class Player extends ChangeNotifier {
     lastCycleDepth = (j['lcDepth'] as num?)?.toDouble() ?? 0;
     lastCycleGold = j['lcGold'] as int? ?? 0;
     lastCycleBosses = j['lcBoss'] as int? ?? 0;
-    oath = Oath.values.where((o) => o.name == j['oath']).firstOrNull;
-    nextOath = Oath.values.where((o) => o.name == j['oathNext']).firstOrNull;
-    oathWins.clear();
-    (j['oathWins'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
-      final o = Oath.values.where((x) => x.name == k).firstOrNull;
-      if (o != null) oathWins[o] = v as int;
+    oath = Oath.byName(j['oath']);
+    nextOath = Oath.byName(j['oathNext']);
+    if (startDepthForbidden) startDepth = 0;
+    oathLegacy.clear();
+    oathRanks.clear();
+    (j['oathRanks'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
+      final o = Oath.byName(k);
+      if (o != null) oathRanks[o] = v as int;
     });
+    (j['oathWins'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
+      final o = Oath.byName(k);
+      if (o != null) oathLegacy[o] = v as int;
+    });
+    oathCycles = j['oathCycles'] as int? ?? oathLegacy.values.fold<int>(0, (a, b) => a + b);
     final week = j['week'] as Map<String, dynamic>?;
     _weeklyKey = week?['k'] as String? ?? '';
     _weeklyBest = week?['b'] as int? ?? 0;

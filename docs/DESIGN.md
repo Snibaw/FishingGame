@@ -120,10 +120,13 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Échangeur :** écailles vers or uniquement. L'or échangé ne compte ni dans les records ni dans les quêtes.
 - **Quêtes :** trois par jour plus un bonus ; elles remplacent aussi les contrats. Les récompenses suivent la
   meilleure plongée du cycle dans le monde en cours.
-- **Défis d'ascension (dès la troisième) :** une contrainte pour tout un cycle, un bonus permanent s'il est tenu.
+- **Défis d'ascension (dès la troisième) :** une contrainte pour tout un cycle (sans pouvoirs, 30 % d'air en moins
+  sans départ différé, jeu 1,3 fois plus vite, 10 cartes). Le niveau atteint donne le rang : 100, 250, 600, 1500, 4000.
+  Un cycle peut valider plusieurs rangs, et chaque rang ajoute un bonus permanent.
 - **Plongée de la semaine :** même mer et même canne pour tous, trois médailles.
 - **Boss errant :** un boss rare qui traverse la mer, avec un butin multiplié.
-- **Apparences du bateau :** gagnées par les succès, les médailles et les défis. Jamais vendues.
+- **Apparences du bateau :** 30 succès, une ascension avec un défi, un défi au rang V, les quatre au rang V.
+  Jamais vendues.
 - **Musique :** composée par `tool/make_music.py`, une ambiance par monde, une pour les abysses, une pour les boss.
 - **Images :** les dessins sont des sprites (`assets/sprites/`, `assets/ui/`), avec un repli dessiné en code.
 

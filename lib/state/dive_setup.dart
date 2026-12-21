@@ -118,12 +118,11 @@ extension DiveSetup on Player {
       fx.favoredWeight = fx.dailyLure;
     }
     // Défis d'ascension : la contrainte du cycle, et les bonus gagnés pour toujours.
-    fx.xpMult *= 1 + 0.10 * oathWinsOf(Oath.mainsNues);
-    sell *= 1 + 0.10 * oathWinsOf(Oath.merAgitee);
-    fx.scaleMult *= 1 + 0.10 * oathWinsOf(Oath.mainLegere);
-    bonusAir += 3.0 * oathWinsOf(Oath.souffleCourt);
+    fx.xpMult *= 1 + oathBonus(Oath.mainsNues) / 100;
+    sell *= 1 + oathBonus(Oath.plein) / 100;
+    fx.scaleMult *= 1 + oathBonus(Oath.mainLegere) / 100;
+    bonusAir += oathBonus(Oath.souffleCourt);
     if (oath == Oath.mainsNues) fx.powers = const [];
-    if (oath == Oath.merAgitee) fx.hitCost *= 1.5;
     // La vitesse de descente est plafonnée : ce qui dépasse devient un peu d'or.
     final descMult = 1 + cb.descentPct / 100;
     final wish = (4.0 + 0.44 * levelOf(Upgrade.plomb)) * fx.descentMult * (1 + 0.03 * currentRodOvercharge) * descMult;
@@ -136,7 +135,8 @@ extension DiveSetup on Player {
     };
     final wanderer = rng == null ? null : _rollWanderer(rng);
     return st.copyWith(
-      diveTime: (st.diveTime + bonusAir) * (oath == Oath.souffleCourt ? 0.75 : 1),
+      diveTime: (st.diveTime + bonusAir) * (oath == Oath.souffleCourt ? Oath.airMult : 1),
+      gameSpeed: oath == Oath.plein ? Oath.speed : 1,
       descentSpeed: min(cap, st.descentSpeed * descMult),
       lightRadius: activeCurses.contains(Curse.nuitNoire) ? st.lightRadius * 0.45 : st.lightRadius,
       sellMultiplier: sell,

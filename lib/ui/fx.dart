@@ -4,6 +4,7 @@ import '../game/feel.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/cards.dart';
+import '../data/endgame.dart' show Oath;
 import '../data/features.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
@@ -1434,11 +1435,13 @@ class _LivelyCardState extends State<LivelyCard> with SingleTickerProviderStateM
 
 /// Ascension : l'écran blanchit, un rayon de lumière monte, l'icône s'élève, puis le nouveau
 /// compteur et les bonus apparaissent.
-Future<void> showAscensionFx(BuildContext context, int ascensions, double mult, double scaleMult) =>
-    _overlay(context, _AscensionFx(ascensions, mult, scaleMult));
+/// [oath] : défi tenu pendant le cycle, avec son rang avant et après.
+Future<void> showAscensionFx(BuildContext context, int ascensions, double mult, double scaleMult, {(Oath, int, int)? oath}) =>
+    _overlay(context, _AscensionFx(ascensions, mult, scaleMult, oath));
 
 class _AscensionFx extends StatefulWidget {
-  const _AscensionFx(this.count, this.mult, this.scaleMult);
+  const _AscensionFx(this.count, this.mult, this.scaleMult, this.oath);
+  final (Oath, int, int)? oath;
   final int count;
   final double mult, scaleMult;
 
@@ -1546,6 +1549,15 @@ class _AscensionFxState extends State<_AscensionFx> with TickerProviderStateMixi
                               SizedBox(width: 6),
                               GameIcon('pearl', size: 26),
                             ]),
+                            if (widget.oath case (final o, final before, final after)) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                  after > before
+                                      ? '${o.label} : rang ${Oath.rankNames[after - 1]}, +${o.rankGains.sublist(before, after).fold(0, (a, b) => a + b)}${o.unit} ${o.gain}'
+                                      : '${o.label} tenu, sans nouveau rang',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(color: Color(0xFF7A4DB8), fontSize: 15, fontWeight: FontWeight.w900)),
+                            ],
                           ]),
                         ),
                       ),

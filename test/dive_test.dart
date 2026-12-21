@@ -61,6 +61,12 @@ void main() {
     });
   }
 
+  test('« Pleine vitesse » : tous les boss se jouent jusqu\'au bout à 1,3', () {
+    for (final b in allSpecies.where((s) => s.boss)) {
+      expect(playDive(rod(b.world).copyWith(gameSpeed: 1.3), 5, boss: b), isNotNull, reason: b.id);
+    }
+  });
+
   test('le boss errant se montre une fois à sa profondeur', () {
     final id = allSpecies.firstWhere((s) => s.boss && s.world == 0).id;
     var seen = false;

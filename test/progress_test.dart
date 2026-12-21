@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:fishing_evolved/data/cards.dart';
@@ -5,6 +6,7 @@ import 'package:fishing_evolved/data/endgame.dart';
 import 'package:fishing_evolved/data/fleet.dart';
 import 'package:fishing_evolved/data/species.dart';
 import 'package:fishing_evolved/data/upgrades.dart';
+import 'package:fishing_evolved/state/dive_setup.dart';
 import 'package:fishing_evolved/state/player.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -62,10 +64,50 @@ void main() {
     p.ascend();
     expect(p.scales, greaterThan(scales));
     expect(p.gold0, 0);
-    expect(p.oathWinsOf(Oath.mainsNues), 1);
+    expect(p.oathCycles, 1);
+    expect(p.lastOathResult, (Oath.mainsNues, 0, 0));
     expect(p.oath, Oath.souffleCourt);
     p.dropOath();
-    expect(p.oathWinsOf(Oath.souffleCourt), 0);
+    expect(p.oath, isNull);
+    expect(p.oathCycles, 1);
+  });
+
+  test('défis : le niveau atteint donne le rang, plusieurs d\'un coup, et un rang gagné ne se perd pas', () {
+    final p = playerAt(600)..oath = Oath.plein;
+    p.ascend();
+    expect(p.lastOathResult, (Oath.plein, 0, 3));
+    expect(p.oathBonus(Oath.plein), 10 + 15 + 25);
+    p.xp = playerAt(120).xp;
+    p.oath = Oath.plein;
+    p.ascend();
+    expect(p.oathRankOf(Oath.plein), 3);
+  });
+
+  test('défis : air réduit et départ à la surface, jeu plus vite, seulement avec le bon défi', () {
+    final p = playerAt(30);
+    final air = p.prepareDive().diveTime;
+    expect(p.prepareDive().gameSpeed, 1);
+    p.oath = Oath.plein;
+    expect(p.prepareDive().gameSpeed, 1.3);
+    p.oath = Oath.souffleCourt;
+    expect(p.prepareDive().diveTime, closeTo(air * 0.7, 1e-6));
+    expect(p.availableStartDepths, [0]);
+    p.setStartDepth(400);
+    expect(p.startDepth, 0);
+  });
+
+  test('défis : les réussites d\'avant les rangs restent acquises, y compris sur « Mer agitée »', () async {
+    final j = jsonDecode(playerAt(20).exportSave()) as Map<String, dynamic>
+      ..remove('oathRanks')
+      ..remove('oathCycles')
+      ..['oath'] = 'merAgitee'
+      ..['oathWins'] = {'merAgitee': 1, 'souffleCourt': 2};
+    final p = Player();
+    expect(await p.importSave(jsonEncode(j)), isTrue);
+    expect(p.oath, Oath.plein);
+    expect(p.oathBonus(Oath.plein), 10);
+    expect(p.oathBonus(Oath.souffleCourt), 6);
+    expect(p.oathCycles, 3);
   });
 
   test('plongée de la semaine : chaque médaille n\'est payée qu\'une fois', () {
@@ -83,12 +125,18 @@ void main() {
     final p = Player()..wearSkin(BoatSkin.banquise);
     expect(p.boatSkin, BoatSkin.classique);
     p
-      ..weeklyGolds = 3
+      ..oathCycles = 1
       ..wearSkin(BoatSkin.banquise);
     expect(p.boatSkin, BoatSkin.banquise);
-    p.oathWins[Oath.merAgitee] = 4;
+    p.oathRanks[Oath.plein] = 4;
+    expect(p.skinUnlocked(BoatSkin.volcan), isFalse);
+    p.oathRanks[Oath.plein] = 5;
     expect(p.skinUnlocked(BoatSkin.volcan), isTrue);
     expect(p.skinUnlocked(BoatSkin.astral), isFalse);
+    for (final o in Oath.values) {
+      p.oathRanks[o] = 5;
+    }
+    expect(p.skinUnlocked(BoatSkin.astral), isTrue);
   });
 
   test('« Tout découvrir » paie autant que les espèces une par une', () {
@@ -123,7 +171,7 @@ void main() {
 
     final rich = playerAt(20)
       ..scales = 4321
-      ..weeklyGolds = 3
+      ..oathCycles = 1
       ..wearSkin(BoatSkin.banquise)
       ..seenDots['shop'] = 'vu';
     final good = rich.exportSave();

@@ -113,7 +113,11 @@ List<Widget> _journey(Player p) => [
         if (p.ascensions >= 3) ('Étoiles de constellation', '${p.constellationStars} sur ${Player.maxConstellationStars}'),
         if (p.ascensions >= 10) ('Bathyscaphe', '${p.bathyscapheStage} sur 4'),
       ]),
-      if (p.oathWins.isNotEmpty) _Block('Défis d\'ascension tenus', [for (final e in p.oathWins.entries) (e.key.label, '${e.value} sur ${Oath.maxWins}')]),
+      if (p.oathCycles > 0 || p.oathLegacy.isNotEmpty)
+        _Block('Défis d\'ascension', [
+          for (final o in Oath.values)
+            (o.label, '${p.oathRankOf(o) == 0 ? 'Aucun rang' : 'Rang ${Oath.rankNames[p.oathRankOf(o) - 1]}'}${p.oathBonus(o) > 0 ? ', +${p.oathBonus(o)}${o.unit} ${o.gain}' : ''}'),
+        ]),
     ];
 
 List<Widget> _dives(Player p) {
