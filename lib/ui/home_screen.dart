@@ -598,15 +598,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     ),
                                     const SizedBox(width: 8),
                                   ],
-                                  if (player.ascensions > 0) ...[
-                                    _SmallRound(
-                                      icon: Icons.public_rounded,
-                                      badge: player.worldUnlocked(1) && player.bestDepth2 == 0 && player.world == 0,
-                                      tooltip: 'Mondes',
-                                      onTap: () => showWorldsSheet(context, player),
-                                    ),
-                                    const SizedBox(width: 8),
-                                  ],
                                   if (_cardsDeferred) ...[
                                     _SmallRound(
                                       icon: Icons.style_rounded,
@@ -614,13 +605,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                       tooltip: 'Tirer une carte',
                                       onTap: () => _open(Feature.cartes, () => drawPendingCards(context, player, _rng, one: true)),
                                     ),
-                                    const SizedBox(width: 8),
                                   ],
-                                  _SmallRound(
-                                    icon: Icons.history_rounded,
-                                    tooltip: 'Historique',
-                                    onTap: () => showHistorySheet(context, player),
-                                  ),
                                 ]),
                               if (started && player.wanted != null) const SizedBox(height: 12),
                               // Poisson recherché : médaillon encadré d'or, bulle ×1,5.
@@ -731,6 +716,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                if (player.ascensions > 0) ...[
+                                  _FeatureButton(
+                                    icon: 'globe',
+                                    iconData: Icons.public_rounded,
+                                    label: 'Mondes',
+                                    badge: player.worldUnlocked(1) && player.bestDepth2 == 0 && player.world == 0,
+                                    pulse: _waves,
+                                    onTap: () => showWorldsSheet(context, player),
+                                  ),
+                                  const SizedBox(height: 10),
+                                ],
                                 if (player.unlocked(Feature.defis)) ...[
                                   _FeatureButton(
                                     key: _coachKeys[Feature.defis],
@@ -1257,6 +1253,7 @@ class _FeatureButton extends StatelessWidget {
   const _FeatureButton({
     super.key,
     required this.icon,
+    this.iconData,
     required this.label,
     required this.onTap,
     required this.pulse,
@@ -1269,6 +1266,7 @@ class _FeatureButton extends StatelessWidget {
   final bool locked;
 
   final String icon;
+  final IconData? iconData;
   final String label;
   final VoidCallback onTap;
   final Animation<double> pulse;
@@ -1311,20 +1309,22 @@ class _FeatureButton extends StatelessWidget {
                     right: 0,
                     top: 4,
                     child: Center(
-                        child: locked
-                            ? Opacity(
-                                opacity: 0.45,
-                                child: ColorFiltered(
-                                  colorFilter: const ColorFilter.matrix([
-                                    0.33, 0.33, 0.33, 0, 0, //
-                                    0.33, 0.33, 0.33, 0, 0, //
-                                    0.33, 0.33, 0.33, 0, 0, //
-                                    0, 0, 0, 1, 0,
-                                  ]),
-                                  child: GameIcon(icon, size: 34),
-                                ),
-                              )
-                            : GameIcon(icon, size: 34))),
+                        child: iconData != null
+                            ? Icon(iconData, size: 32, color: locked ? const Color(0xFF90A4AE) : Sea.title)
+                            : locked
+                                ? Opacity(
+                                    opacity: 0.45,
+                                    child: ColorFiltered(
+                                      colorFilter: const ColorFilter.matrix([
+                                        0.33, 0.33, 0.33, 0, 0, //
+                                        0.33, 0.33, 0.33, 0, 0, //
+                                        0.33, 0.33, 0.33, 0, 0, //
+                                        0, 0, 0, 1, 0,
+                                      ]),
+                                      child: GameIcon(icon, size: 34),
+                                    ),
+                                  )
+                                : GameIcon(icon, size: 34))),
                 if (locked)
                   const Positioned(left: 0, right: 0, top: 12, child: Center(child: Icon(Icons.lock_rounded, color: Sea.title, size: 22))),
                 Positioned(

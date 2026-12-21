@@ -2422,6 +2422,131 @@ class _QuestReward extends StatelessWidget {
       ]);
 }
 
+/// Écran Statistiques globales : toutes les stats utiles du joueur qui ne sont pas dans les classements.
+Future<void> showStatsSheet(BuildContext context, Player player) {
+  Feel.play(Sfx.clic);
+  String x(double m) => '×${m.toStringAsFixed(2).replaceAll('.', ',')}';
+  String pct(double p) => '+${p.round()} %';
+  String sec(double s) => '${s.toStringAsFixed(s % 1 == 0 ? 0 : 1).replaceAll('.', ',')} s';
+
+  final fx = player.stats.cards;
+  final cb = player.constellationBonuses;
+  final totalGoldMult = player.stats.sellMultiplier * player.ascensionGoldMult;
+  final totalXpMult = fx.xpMult * player.ascensionGoldMult;
+  final totalScaleMult = fx.scaleMult * player.ascensionScaleMult;
+  final totalPearlMult = player.pearlGainMult;
+  final totalNacreMult = 1.0 + cb.nacrePct / 100.0;
+  final bonusAirSec = fx.extraDiveTime + cb.airSec;
+  final variantPct = (fx.variantLuck - 1.0) * 100.0;
+  final mutationPct = (fx.mutationLuck - 1.0) * 100.0;
+  final startDepths = cb.startDepths.toList()..sort();
+  final depthsLabel = startDepths.isEmpty
+      ? 'Aucun'
+      : startDepths.map((d) => '${d.round()}\u00A0m').join(', ');
+
+  final rows = <(String, String)>[
+    ('— Multiplicateurs —', ''),
+    ('Or de pêche', x(totalGoldMult)),
+    ('XP de pêche', x(totalXpMult)),
+    ('Écailles', x(totalScaleMult)),
+    ('Perles', x(totalPearlMult)),
+    ('Nacre noire', x(totalNacreMult)),
+    ('Or de la flotte', x(1.0 + cb.fleetPct / 100.0)),
+    ('Ascension (or & XP)', x(player.ascensionGoldMult)),
+    ('Ascension (écailles)', x(player.ascensionScaleMult)),
+    ('Bonus trophées boss', pct(player.ascensionBossBonus * 100)),
+    ('— Plongée (hors canne) —', ''),
+    ('Respiration bonus', '+${sec(bonusAirSec)}'),
+    ('Vitesse de descente', x(fx.descentMult * (1.0 + cb.descentPct / 100.0))),
+    ('Crochets', '${1 + fx.hooks}'),
+    ('Chocs ignorés', '${cb.freeHits}'),
+    ('Secondes chances', '${fx.secondChances}'),
+    ('Pouvoirs bonus', '+${cb.extraPowerUses}'),
+    ('Départs accélérés', depthsLabel),
+    ('— Rareté & Butin —', ''),
+    ('Variantes', pct(max(0, variantPct))),
+    ('Mutations', pct(max(0, mutationPct))),
+    ('Butin des boss', x(fx.bossLoot * (1.0 + cb.bossLootPct / 100.0))),
+    ('Perles par boss', '+${cb.bossPearls}'),
+    ('Chance de coffre', x(fx.chestChance)),
+    ('— Progression —', ''),
+    ('Poissons pêchés', _short(player.totalCatches)),
+    ('Coffres ouverts', _short(player.totalChests)),
+    ('Victoires sur boss', _short(player.bossWins)),
+    ('Cartes équipées max', '${player.cardSlots}'),
+    ('Choix par tirage', '${3 + fx.extraChoices + cb.extraChoices}'),
+    ('Étoiles Constellation', '${player.constellationStars} / ${Player.maxConstellationStars}'),
+    ('Bathyscaphe', 'Niv. ${player.bathyscapheStage} / 4'),
+  ];
+
+  return showWoodSheet<void>(
+    context: context,
+    backgroundColor: _sheetColor,
+    isScrollControlled: true,
+    builder: (ctx) => SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.78),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Statistiques', style: Sea.titleStyle),
+              const SizedBox(height: 10),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: rows.length,
+                  separatorBuilder: (_, i) => rows[i].$2.isEmpty
+                      ? const SizedBox.shrink()
+                      : const Divider(color: Sea.rowABorder, height: 10),
+                  itemBuilder: (_, i) {
+                    final (label, val) = rows[i];
+                    if (val.isEmpty) {
+                      return Padding(
+                        padding: EdgeInsets.only(top: i == 0 ? 2 : 12, bottom: 4),
+                        child: Text(
+                          label.replaceAll('—', '').trim(),
+                          style: const TextStyle(
+                            color: Sea.tealShadow,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            label,
+                            style: const TextStyle(color: Sea.inkSoft, fontSize: 14, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
+                            val,
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(color: Sea.ink, fontSize: 14.5, fontWeight: FontWeight.w900),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 /// Classements : pour l'instant, les records du joueur dans chaque catégorie
 /// (les rangs viendront avec Google Play Jeux).
 Future<void> showRecordsSheet(BuildContext context, Player player) {
@@ -2568,8 +2693,26 @@ class _LeaderboardState extends State<_Leaderboard> {
                           ])),
                     ),
                   ),
-                  // Succès Google : ouvre directement la page Google Play Jeux des succès.
-                  if (PlayGames.instance.available)
+                  // Statistiques globales du joueur (hors classements Google Play).
+                  GestureDetector(
+                    onTap: () {
+                      Feel.play(Sfx.clic);
+                      showStatsSheet(context, widget.player);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: Sea.cream,
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: Sea.border, width: 2.5),
+                        boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 6, offset: Offset(0, 2))],
+                      ),
+                      child: const Text('Stats', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+                    ),
+                  ),
+                  if (PlayGames.instance.available) ...[
+                    const SizedBox(width: 6),
+                    // Succès Google : ouvre directement la page Google Play Jeux des succès.
                     GestureDetector(
                       onTap: () {
                         Feel.play(Sfx.clic);
@@ -2586,6 +2729,7 @@ class _LeaderboardState extends State<_Leaderboard> {
                         child: const Text('Succès', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
                       ),
                     ),
+                  ],
                 ]),
               ),
               const SizedBox(height: 10),

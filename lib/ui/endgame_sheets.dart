@@ -2625,43 +2625,62 @@ class _AltarPanel extends StatelessWidget {
                 }),
               ],
               // Mode Boss Apex
-              Container(
-                margin: const EdgeInsets.only(top: 2),
-                padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-                decoration: Sea.row(0, rare: p.apexMode),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: p.apexMode ? Sea.rare : const Color(0xFFFFE5B8),
-                        borderRadius: BorderRadius.circular(12),
+              Builder(builder: (_) {
+                final unlocked = p.canToggleApex;
+                final ascOk = p.ascensions >= 7;
+                final (cDone, cNeed) = p.apexClassicProgressIn(p.world);
+                return Container(
+                  margin: const EdgeInsets.only(top: 2),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                  decoration: Sea.row(0, rare: p.apexMode),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: !unlocked
+                              ? const Color(0xFFCFD8DC)
+                              : (p.apexMode ? Sea.rare : const Color(0xFFFFE5B8)),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          unlocked ? Icons.local_fire_department_rounded : Icons.lock_rounded,
+                          color: !unlocked ? const Color(0xFF546E7A) : (p.apexMode ? Colors.white : Sea.rareShadow),
+                          size: 22,
+                        ),
                       ),
-                      child: Icon(Icons.local_fire_department_rounded, color: p.apexMode ? Colors.white : Sea.rareShadow, size: 22),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Boss Apex (A7+)', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
-                          Text(
-                            p.canToggleApex
-                                ? '+150 % or & XP / +${Player.apexBossPearls} perles (${p.apexRemaining}/${p.apexTotal} restants)'
-                                : 'Bats tous les boss du monde (A7+)',
-                            style: const TextStyle(color: Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w700),
-                          ),
-                        ],
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Boss Apex', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+                            Text(
+                              unlocked
+                                  ? '+150 % or, XP et nacre / +${Player.apexBossPearls} perles (${p.apexRemaining}/${p.apexTotal} restants)'
+                                  : (!ascOk
+                                      ? 'Ascension 7 requise (A${p.ascensions}/A7)'
+                                      : 'Bats tous les boss du monde ($cDone/$cNeed)'),
+                              style: const TextStyle(color: Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    Switch(
-                      value: p.apexMode,
-                      onChanged: p.canToggleApex ? (_) => p.toggleApex() : null,
-                    ),
-                  ],
-                ),
-              ),
+                      if (unlocked)
+                        Switch(
+                          value: p.apexMode,
+                          onChanged: (_) => p.toggleApex(),
+                        )
+                      else
+                        const Padding(
+                          padding: EdgeInsets.only(right: 10),
+                          child: Icon(Icons.lock_rounded, color: Color(0xFF78909C), size: 22),
+                        ),
+                    ],
+                  ),
+                );
+              }),
             ],
           ),
         );

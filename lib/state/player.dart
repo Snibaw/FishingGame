@@ -752,8 +752,9 @@ class Player extends ChangeNotifier {
     mysteryBoxBuys = 0;
     startDepth = 0;
     cycleBestDepth.clear();
-    // Mémoriser les étapes boss du Bathyscaphe réussies dans cette ascension.
+    // Mémoriser les étapes boss du Bathyscaphe et de l'Apex réussies dans cette ascension.
     _checkBathyBossSteps();
+    _checkApexBossUnlocks();
     apexWorlds.clear();
     apexBossesBeaten.clear();
     // On réinitialise les appâts actifs à l'ascension.
@@ -1156,7 +1157,7 @@ class Player extends ChangeNotifier {
     if (c.species.minDepth >= 1000) {
       final nMult = 1.0 + constellationBonuses.nacrePct / 100;
       if (c.species.boss) {
-        final n = ((c.species.minDepth >= 1500 ? 15 : 8) * (apexMode ? 2 : 1) * nMult).round();
+        final n = ((c.species.minDepth >= 1500 ? 15 : 8) * (apexMode ? 2.5 : 1.0) * nMult).round();
         nacreEarned = max(1, n);
         blackNacre += nacreEarned;
       } else {
@@ -1849,6 +1850,9 @@ class Player extends ChangeNotifier {
   final Set<int> apexWorlds = {};
   /// Boss déjà vaincus en mode Apex dans ce cycle (ne réapparaissent plus avant la prochaine ascension).
   final Set<String> apexBossesBeaten = {};
+  /// Mondes dont l'étape boss (hors engloutis) a été réussie en une seule ascension.
+  /// Reste acquis définitivement pour débloquer le mode Apex dès l'ascension 7.
+  final Set<int> apexBossUnlockWorlds = {};
 
   bool apexActiveIn(int w) => apexWorlds.contains(w);
   bool get apexMode => apexActiveIn(world);
@@ -1858,7 +1862,32 @@ class Player extends ChangeNotifier {
   int get apexTotal => apexTotalIn(world);
   int get apexRemaining => apexRemainingIn(world);
 
-  bool get apexUnlocked => ascensions >= 7 && bossLadderOf(world).every((b) => bossesBeaten.contains(b.id));
+  /// Progression sur les boss classiques (hors mondes engloutis) d'un monde.
+  (int, int) apexClassicProgressIn(int w) {
+    final classic = bossLadderOf(w).where((b) => b.minDepth < 1000).toList();
+    if (apexBossStepDoneIn(w)) return (classic.length, classic.length);
+    return (classic.where((b) => bossesBeaten.contains(b.id)).length, classic.length);
+  }
+
+  /// Vrai si tous les boss hors engloutis du monde ont déjà été battus en une ascension
+  /// (ou si le bathyscaphe est au moins niveau 1, ce qui exige déjà tous les boss 1–4).
+  bool apexBossStepDoneIn(int w) {
+    if (bathyscapheStage >= 1 || apexBossUnlockWorlds.contains(w)) return true;
+    final classic = bossLadderOf(w).where((b) => b.minDepth < 1000);
+    return classic.isNotEmpty && classic.every((b) => bossesBeaten.contains(b.id));
+  }
+
+  void _checkApexBossUnlocks() {
+    for (var w = 0; w < 4; w++) {
+      if (apexBossUnlockWorlds.contains(w)) continue;
+      final classic = bossLadderOf(w).where((b) => b.minDepth < 1000);
+      if (classic.isNotEmpty && classic.every((b) => bossesBeaten.contains(b.id))) {
+        apexBossUnlockWorlds.add(w);
+      }
+    }
+  }
+
+  bool get apexUnlocked => ascensions >= 7 && apexBossStepDoneIn(world);
   bool get canToggleApex => apexMode || apexUnlocked;
 
   void toggleApex() {
@@ -2103,6 +2132,7 @@ class Player extends ChangeNotifier {
     final bp = constellationBonuses.bossPearls + (firstApex ? apexBossPearls : 0);
     if (bp > 0) pearls += _boostPearls(bp);
     _checkBathyBossSteps();
+    _checkApexBossUnlocks();
     _changed();
     return first;
   }
@@ -2704,6 +2734,7 @@ class Player extends ChangeNotifier {
         'monLv': {for (final e in monumentLevels.entries) e.key.name: e.value},
         'bathy': bathyscapheStage,
         'bathyBossDone': bathyBossStepsDone.toList(),
+        'apexBossOk': apexBossUnlockWorlds.toList(),
         'seenBathy': seenBathyscaphe,
         'nacre': blackNacre,
         'rodOc': rodOvercharge,
@@ -2861,6 +2892,9 @@ class Player extends ChangeNotifier {
     bathyBossStepsDone
       ..clear()
       ..addAll((j['bathyBossDone'] as List<dynamic>? ?? []).whereType<num>().map((e) => e.toInt()).where((e) => e >= 0 && e < 4));
+    apexBossUnlockWorlds
+      ..clear()
+      ..addAll((j['apexBossOk'] as List<dynamic>? ?? []).whereType<num>().map((e) => e.toInt()).where((e) => e >= 0 && e < 4));
     seenBathyscaphe = j['seenBathy'] as bool? ?? false;
     blackNacre = max(0, j['nacre'] as int? ?? 0);
     final rawOc = j['rodOc'] as List<dynamic>?;

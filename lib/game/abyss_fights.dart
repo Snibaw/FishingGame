@@ -1055,46 +1055,46 @@ class _AbyssLabyrinthFight extends _HuntFight {
   static const int _cols = 9;
   static const int _rows = 11;
 
-  // 3 labyrinthes pré-générés spacieux et garantis solvables.
+  // 3 labyrinthes pré-générés plus complexes avec la sortie dorée (E) à l'opposé du départ (S).
   static const List<List<String>> _mazes = [
     [
-      'S...#...E',
+      '....#...E',
+      '.##.#.##.',
       '.#..#..#.',
-      '.#.....#.',
-      '....#....',
-      '##.###.##',
-      '....B....',
-      '.##...##.',
-      '....#....',
       '.#.###.#.',
-      '.#.....#.',
-      '.........',
+      '....B..#.',
+      '###.#.##.',
+      '..#.#....',
+      '.##.###.#',
+      '..#...#.#',
+      '.###.##..',
+      'S........',
     ],
     [
-      'E..#....S',
-      '.#.#.##..',
-      '.#....#..',
-      '###.#....',
-      '....#.###',
-      '..B.#....',
-      '.##...##.',
-      '....#....',
+      'E...#....',
       '.#.##.##.',
       '.#....#..',
-      '.........',
+      '.####.#.#',
+      '...#..B.#',
+      '#.##.##.#',
+      '#..#.#...',
+      '##.#.###.',
+      '...#...#.',
+      '.#####.#.',
+      '........S',
     ],
     [
-      'S...#...E',
-      '.##.#.##.',
-      '.........',
-      '.#..#..#.',
-      '.#.###.#.',
-      '....B....',
-      '.#.#.#.#.',
+      '..#.....E',
+      '.#..####.',
+      '.#.#.....',
+      '.#.#.###.',
       '...#.#...',
-      '##.....##',
-      '....#....',
-      '.........',
+      '##..B..#.',
+      '.#.##.##.',
+      '.#...#.#.',
+      '.###.#...',
+      '.....#.##',
+      'S..#.....',
     ],
   ];
 
@@ -1104,9 +1104,9 @@ class _AbyssLabyrinthFight extends _HuntFight {
   double _wallBlinkT = 0;
   double _timer = 26.0;
   double _maxTimer = 26.0;
-  Offset _playerGrid = const Offset(0.5, 0.5);
-  Offset _lastSafeGrid = const Offset(0.5, 0.5);
-  Offset _bossGrid = const Offset(4.5, 5.5);
+  Offset _playerGrid = const Offset(0.5, 10.5);
+  Offset _lastSafeGrid = const Offset(0.5, 10.5);
+  Offset _bossGrid = const Offset(4.5, 4.5);
   Offset _exitGrid = const Offset(8.5, 0.5);
   Offset? _dragPos;
 
@@ -1125,7 +1125,7 @@ class _AbyssLabyrinthFight extends _HuntFight {
     return cycle < 2.6;
   }
 
-  double get _bossSpeed => (_isApex ? 1.55 : 1.20) * (_phase == 3 ? 1.42 : (_phase == 2 ? 1.12 : 1.0));
+  double get _bossSpeed => (_isApex ? 2.40 : 1.88) * (_phase == 3 ? 1.42 : (_phase == 2 ? 1.12 : 1.0));
 
   Rect _boardRect(double w, double h) {
     final top = 165.0;
