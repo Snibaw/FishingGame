@@ -1,14 +1,17 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'game/feel.dart';
 import 'game/notifier.dart';
 import 'game/sprites.dart';
+import 'state/online.dart';
 import 'state/play_games.dart';
 import 'state/updates.dart';
 import 'state/player.dart';
 import 'ui/home_screen.dart';
 import 'ui/theme.dart';
+import 'ui/web_fonts.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,7 +22,11 @@ Future<void> main() async {
   AppLifecycleListener(onStateChange: (s) {
     Feel.setPaused(s != AppLifecycleState.resumed);
     if (s == AppLifecycleState.paused) PlayGames.instance.onPause();
+    // « hidden » : le seul signal donné par un navigateur quand on change d'onglet ou d'appli.
+    if (s == AppLifecycleState.hidden) Online.instance.flush();
+    if (s == AppLifecycleState.resumed) Online.instance.sync();
   });
+  if (kIsWeb) await loadWebFonts();
   runApp(const FishingEvolvedApp());
 }
 
@@ -29,6 +36,8 @@ Future<Player> _boot() async {
   Updates.start();
   final player = Player();
   await player.load();
+  // La partie jouée sur un autre appareil arrive avant l'accueil.
+  await Online.instance.start(player);
   await Sprites.load(world: player.world);
   await Feel.init().timeout(const Duration(seconds: 4), onTimeout: () {});
   Feel.ambience(Ambience.surface);

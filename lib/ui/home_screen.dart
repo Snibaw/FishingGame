@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/daily.dart';
 import '../data/endgame.dart';
 import '../data/features.dart';
+import 'account_sheet.dart';
 import 'coach.dart';
 import 'endgame_sheets.dart';
 import '../data/species.dart';
@@ -18,6 +19,7 @@ import '../game/scenery.dart';
 import '../game/sprites.dart';
 import '../game/dive_game.dart';
 import '../game/feel.dart';
+import '../state/online.dart';
 import '../state/play_games.dart';
 import '../state/updates.dart';
 import '../state/dive_setup.dart';
@@ -59,6 +61,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   void didChangeDependencies() {
     super.didChangeDependencies();
     final front = ModalRoute.isCurrentOf(context) ?? true;
+    if (front) _askSaveConflict();
     if (front == _waves.isAnimating) return;
     if (front) {
       _clock.start();
@@ -76,14 +79,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     Wallet.listenable = widget.player;
     Wallet.read = () => (widget.player.gold, widget.player.scales, widget.player.pearls);
     Wallet.readNacre = () => widget.player.blackNacre;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _dailyGift());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _dailyGift();
+      if (mounted) await showOnlineInvite(context, player);
+    });
+    Online.instance.addListener(_askSaveConflict);
     // Google Play Jeux : connexion automatique, classements et sauvegarde dans le cloud.
     PlayGames.instance.start(widget.player, onConflict: _askCloudSave);
     // Nouvelle version sur GitHub ? On propose, le joueur choisit.
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpdate());
     // Retour dans l'appli : vérification de mise à jour et cadeau du jour (sans vider la cale automatiquement).
     _life = AppLifecycleListener(
-        onPause: () {
+        onHide: () {
           player.flushSave();
           Notifier.scheduleFleet(player);
         },
@@ -97,6 +104,19 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   late final AppLifecycleListener _life;
+
+  bool _conflictOpen = false;
+
+  /// La partie a avancé sur deux appareils : la question attend que l'accueil soit devant.
+  void _askSaveConflict() {
+    if (Online.instance.conflict == null || _conflictOpen) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || _conflictOpen || _diving || ModalRoute.of(context)?.isCurrent != true) return;
+      _conflictOpen = true;
+      await showSaveConflict(context, player);
+      _conflictOpen = false;
+    });
+  }
 
   bool _updateOpen = false;
   NewVersion? _updateWaiting;
@@ -142,7 +162,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontSize: 15, fontWeight: FontWeight.w700)),
             const SizedBox(height: 16),
             RopeButton(label: 'Récupérer', width: 230, height: 54, fontSize: 19, onTap: () => Navigator.pop(d, true)),
-            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Garder la partie de ce téléphone', style: TextStyle(color: Sea.inkSoft))),
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Garder la partie de cet appareil', style: TextStyle(color: Sea.inkSoft))),
           ]),
         ),
       ),
@@ -165,6 +185,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   @override
   void dispose() {
+    Online.instance.removeListener(_askSaveConflict);
     _life.dispose();
     _waves.dispose();
     super.dispose();
@@ -302,6 +323,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         catches: results, maxDepth: outcome.maxDepth, chests: outcome.chests.length, dodges: outcome.perfectDodges, bestCombo: outcome.bestCombo);
     // Records battus et succès nouveaux : envoyés à Google en fin de plongée (rien sinon).
     PlayGames.instance.submitScores();
+    Online.instance.flush();
     player.logDive(DiveLog(
       time: DateTime.now(),
       depth: outcome.maxDepth,

@@ -1,0 +1,85 @@
+name: Jeu sur internet (Cloudflare)
+
+# Construit la version navigateur à chaque push sur main et la met en ligne avec son serveur.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "lib/**"
+      - "assets/**"
+      - "web/**"
+      - "server/**"
+      - "test/**"
+      - "tool/finish_web.mjs"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".github/workflows/web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Jamais deux mises en ligne à la fois, et jamais interrompue au milieu.
+concurrency:
+  group: web
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - name: Accès Cloudflare présent ?
+        id: access
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$TOKEN" ] && [ -n "$ACCOUNT" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Secrets CLOUDFLARE_API_TOKEN et CLOUDFLARE_ACCOUNT_ID absents : rien n'est mis en ligne."
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.access.outputs.ok
+
+      - uses: actions/setup-node@v4
+        if: steps.access.outputs.ok
+        with:
+          node-version: 22
+
+      - uses: subosito/flutter-action@v2
+        if: steps.access.outputs.ok
+        with:
+          channel: stable
+          cache: true
+
+      - name: Analyse et tests du jeu
+        if: steps.access.outputs.ok
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test
+
+      - name: Tests du serveur
+        if: steps.access.outputs.ok
+        working-directory: server
+        run: |
+          npm ci
+          npm test
+
+      - name: Version navigateur
+        if: steps.access.outputs.ok
+        run: |
+          flutter build web --release --no-web-resources-cdn --no-wasm-dry-run --dart-define=BUILD=web-${{ github.run_number }}
+          node tool/finish_web.mjs
+
+      - name: Mise en ligne
+        if: steps.access.outputs.ok
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node server/deploy.mjs
+          echo "Jeu en ligne : $(server/address.sh)" | tee -a "$GITHUB_STEP_SUMMARY"

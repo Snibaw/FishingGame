@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show gzip;
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:archive/archive.dart' show GZipDecoder, GZipEncoder;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/achievements.dart';
@@ -187,6 +187,10 @@ class ChestReward {
 /// Toute la progression du joueur, sauvegardée sur le téléphone.
 class Player extends ChangeNotifier {
   static const _key = 'save_v1';
+
+  /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
+  /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
+  static const saveFormat = 1;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -2786,10 +2790,10 @@ class Player extends ChangeNotifier {
     return _saveQueue;
   }
 
-  /// La partie entière, pour la sauvegarde Google.
+  /// La partie entière, pour les sauvegardes en ligne.
   String exportSave() => jsonEncode(_toJson());
 
-  /// Remplace la partie par une sauvegarde Google. L'ancienne reste en copie de secours.
+  /// Remplace la partie par une autre sauvegarde. L'ancienne reste en copie de secours.
   Future<bool> importSave(String raw) async {
     _saveTimer?.cancel();
     _saveTimer = null;
@@ -2820,7 +2824,7 @@ class Player extends ChangeNotifier {
   /// Sauvegarde illisible, mise de côté sans jamais être écrasée par une partie neuve.
   static const brokenKey = 'save_v1_illisible';
 
-  /// Sauvegarde Google refusée par le joueur : gardée au cas où il change d'avis.
+  /// Sauvegarde en ligne ou Google écartée par le joueur : gardée au cas où il change d'avis.
   static const refusedKey = 'save_google_refusee';
 
   /// Message à montrer une fois à l'accueil quand la sauvegarde principale était abîmée.
@@ -2863,21 +2867,21 @@ class Player extends ChangeNotifier {
       if (!found) _fromJson(const {});
       loadProblem = found
           ? 'Ta sauvegarde était abîmée. Une copie récente a été remise en place.'
-          : 'Ta sauvegarde est illisible, et ses copies aussi. Elle a été mise de côté : récupère ta partie avec la sauvegarde Google ou une partie exportée (Réglages).';
+          : 'Ta sauvegarde est illisible, et ses copies aussi. Elle a été mise de côté : récupère ta partie avec ton compte, la sauvegarde Google ou une partie exportée (Réglages).';
     }
     _cachedStats = null;
     notifyListeners();
   }
 
   /// La partie en un texte compact, à garder où on veut (note, message…).
-  String exportCode() => 'FE1:${base64Url.encode(gzip.encode(utf8.encode(exportSave())))}';
+  String exportCode() => 'FE1:${base64Url.encode(GZipEncoder().encode(utf8.encode(exportSave())))}';
 
   /// Remet une partie exportée. Renvoie false si le texte n'est pas une sauvegarde valide.
   Future<bool> importCode(String code) async {
     try {
       final clean = code.replaceAll(RegExp(r'\s'), '');
       if (!clean.startsWith('FE1:')) return false;
-      final raw = utf8.decode(gzip.decode(base64Url.decode(clean.substring(4))));
+      final raw = utf8.decode(GZipDecoder().decodeBytes(base64Url.decode(clean.substring(4))));
       final j = jsonDecode(raw);
       if (j is! Map<String, dynamic> || !j.containsKey('xp') || !j.containsKey('bestiary')) return false;
       return await importSave(raw);

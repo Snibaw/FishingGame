@@ -13,6 +13,7 @@ class Notifier {
   static const _id = 1;
 
   static Future<void> init() async {
+    if (kIsWeb) return;
     try {
       final prefs = await SharedPreferences.getInstance();
       fleetOn = prefs.getBool('reglage_notif_flotte') ?? true;

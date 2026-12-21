@@ -1,4 +1,6 @@
 import 'package:flame/game.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/upgrades.dart';
@@ -23,7 +25,7 @@ class DiveScreen extends StatefulWidget {
   State<DiveScreen> createState() => _DiveScreenState();
 }
 
-class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver {
+class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   late final DiveGame game = DiveGame(
     stats: widget.stats,
     tutorial: widget.tutorial,
@@ -39,11 +41,14 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_onKey);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    _steer.dispose();
     super.dispose();
   }
 
@@ -83,11 +88,74 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver {
     );
   }
 
+  // --- Clavier (ordinateur) : les flèches guident comme un doigt posé, Espace touche, Échap met en pause. ---
+
+  static const _keyFinger = -1;
+  static final _left = {LogicalKeyboardKey.arrowLeft, LogicalKeyboardKey.keyA, LogicalKeyboardKey.keyQ};
+  static final _right = {LogicalKeyboardKey.arrowRight, LogicalKeyboardKey.keyD};
+
+  late final Ticker _steer = createTicker(_steerTick);
+  Duration _steerLast = Duration.zero;
+  double _keyX = 0;
+
+  /// Assez haut pour ne jamais tomber sur un bouton de pouvoir.
+  Offset get _keyPoint => Offset(_keyX, game.size.y * 0.3);
+
+  int get _keyDirection {
+    final held = HardwareKeyboard.instance.logicalKeysPressed;
+    return (held.any(_right.contains) ? 1 : 0) - (held.any(_left.contains) ? 1 : 0);
+  }
+
+  bool _onKey(KeyEvent e) {
+    if (!mounted || _paused || ModalRoute.of(context)?.isCurrent != true || e is KeyRepeatEvent) return false;
+    final key = e.logicalKey, down = e is KeyDownEvent;
+    if (_left.contains(key) || _right.contains(key)) {
+      if (down && !_steer.isActive) {
+        _keyX = game.targetX;
+        _steerLast = Duration.zero;
+        game.pointerDown(_keyPoint, _keyFinger);
+        _steer.start();
+      } else if (_keyDirection == 0) {
+        _releaseKeys();
+      }
+      return true;
+    }
+    if (key == LogicalKeyboardKey.space) {
+      if (down) {
+        final ready = game.phase == DivePhase.descending ? game.slots.indexWhere((s) => s.ready) : -1;
+        if (!_steer.isActive) _keyX = game.targetX;
+        game.pointerDown(ready >= 0 ? game.powerButtonOf(ready) : _keyPoint, _keyFinger - 1);
+      } else {
+        game.pointerUp(_keyFinger - 1);
+      }
+      return true;
+    }
+    if (key == LogicalKeyboardKey.escape && down) {
+      _pause();
+      return true;
+    }
+    return false;
+  }
+
+  void _steerTick(Duration t) {
+    final dt = (t - _steerLast).inMicroseconds / 1e6;
+    _steerLast = t;
+    _keyX = (_keyX + _keyDirection * dt * game.size.x * 1.3).clamp(14.0, game.size.x - 14.0);
+    game.pointerMove(_keyPoint, _keyFinger);
+  }
+
+  void _releaseKeys() {
+    if (!_steer.isActive) return;
+    _steer.stop();
+    game.pointerUp(_keyFinger);
+  }
+
   bool _paused = false;
 
   Future<void> _pause() async {
     if (_paused) return;
     _paused = true;
+    _releaseKeys();
     game.pointerUp();
     game.pauseEngine();
     final quit = await showSettingsSheet(context, inDive: true);
