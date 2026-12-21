@@ -28,6 +28,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Analyse
+        run: flutter analyze --no-fatal-infos
+
+      - name: Tests
+        run: flutter test
+
+      # Posée seulement après l'analyse et les tests, pour rester le moins longtemps possible sur la machine.
       # Sans la clé fixe, chaque APK aurait une signature différente et Android refuserait la mise à jour.
       - name: Clé de signature
         env:
@@ -53,17 +72,19 @@ jobs:
           kind = "JKS" if data[:4] == bytes.fromhex("feedfeed") else ("PKCS12" if data[:1] == b"\x30" else "inconnu")
           print(f"Clé décodée : {len(data)} octets, format {kind}")
           open("android/release.jks", "wb").write(data)
+          # Masqué avant toute autre chose : jamais lisible dans les journaux.
+          for secret in {clean(os.environ["KEYSTORE_PASSWORD"]), os.environ["KEYSTORE_PASSWORD"].strip()}:
+              if secret:
+                  print(f"::add-mask::{secret}")
           pw, alias = clean(os.environ["KEYSTORE_PASSWORD"]), clean(os.environ["KEY_ALIAS"])
-          print(f"Mot de passe : {len(pw)} caractères (secret brut : {len(os.environ['KEYSTORE_PASSWORD'])})")
           with open("android/key.properties", "w") as f:
               f.write(f"storeFile=release.jks\nstorePassword={pw}\nkeyAlias={alias}\nkeyPassword={pw}\n")
-          with open(os.environ["GITHUB_ENV"], "a") as f:
-              f.write(f"SIGN_PW={pw}\nSIGN_ALIAS={alias}\n")
           PY
 
       - name: Vérifier la clé
         run: |
-          echo "::add-mask::$SIGN_PW"
+          SIGN_PW=$(sed -n 's/^storePassword=//p' android/key.properties)
+          SIGN_ALIAS=$(sed -n 's/^keyAlias=//p' android/key.properties)
           if ! keytool -list -keystore android/release.jks -storepass "$SIGN_PW" > /tmp/keys.txt 2>&1; then
             echo "::error::Impossible d'ouvrir la clé avec KEYSTORE_PASSWORD."
             grep -i "error" /tmp/keys.txt | head -3
@@ -77,24 +98,6 @@ jobs:
           echo "Clé OK."
           # Empreintes publiques de la clé (à déclarer dans Google Play Jeux).
           keytool -list -v -keystore android/release.jks -storepass "$SIGN_PW" -alias "$SIGN_ALIAS" | grep -E "SHA1:|SHA256:" | tee empreintes.txt
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-
-      - run: flutter pub get
-
-      - name: Analyse
-        run: flutter analyze --no-fatal-infos
-
-      - name: Tests
-        run: flutter test
 
       - name: Build APK
         run: >
@@ -120,14 +123,20 @@ jobs:
       - name: Notes de version
         run: git log -1 --pretty=%B > release-notes.md
 
+      - name: Retirer la clé
+        if: always()
+        run: rm -f android/release.jks android/key.properties
+
+      # L'outil officiel de GitHub, plutôt qu'une action tierce qui aurait le droit d'écrire dans le dépôt.
       - name: Publier la Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: build-${{ github.run_number }}
-          name: Build ${{ github.run_number }}
-          body_path: release-notes.md
-          files: |
-            Fishing-Evolved.apk
-            Fishing-Evolved-GooglePlay.aab
-            empreintes.txt
-          make_latest: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: build-${{ github.run_number }}
+        run: |
+          files="Fishing-Evolved.apk Fishing-Evolved-GooglePlay.aab empreintes.txt"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" $files --clobber
+          else
+            gh release create "$TAG" $files --target "$GITHUB_SHA" --latest \
+              --title "Build ${{ github.run_number }}" --notes-file release-notes.md
+          fi

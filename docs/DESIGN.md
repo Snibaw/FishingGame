@@ -108,28 +108,30 @@ Repart à zéro : or, niveau, XP, canne, bateau, flotte. Conservé : cartes, éc
 Gagné : des perles selon le niveau atteint et des multiplicateurs permanents d'XP et d'or (×1,5 à ×2).
 La première ascension doit valoir le coup vers 1 heure de jeu.
 
-## Ordre de développement
+## État du jeu au 21/12/2026
 
-1. Plongée : descente au doigt, temps limité, poissons, accroche par la bouche. **Fait (build 1).**
-2. Ferrage façon Stardew Valley, remontée, vente. **Fait (build 1).**
-3. Améliorations de la canne, sauvegarde. **Fait (build 1)** ; bateau à venir.
-4. Variantes, mutations, coffres sous l'eau, bestiaire (fait), poisson du jour.
-5. XP (fait), niveaux (fait), cartes, emplacements, coffres de cartes en écailles.
-6. Flotte et gains hors-ligne.
-7. Ascension, perles, amélioration des cartes.
+Ce qui précède est la vision de départ. Là où elle diffère de cette partie, c'est cette partie qui a raison.
 
-## Points ouverts
+- **Mondes :** la mer, la mer préhistorique, les mers volcaniques, la mer astrale. Chacun a ses poissons, ses
+  boss, sa canne et son or. Aucun autre monde n'est prévu. Après une ascension, les mondes 2, 3 et 4 se
+  rouvrent aux niveaux 50, 100 et 250.
+- **Cartes :** cinq niveaux au plus, montés avec des doublons et des perles. 10 emplacements, plus 2 par ascension.
+  Une carte de zone ou de famille sert dans les quatre mondes.
+- **Échangeur :** écailles vers or uniquement. L'or échangé ne compte ni dans les records ni dans les quêtes.
+- **Quêtes :** trois par jour plus un bonus ; elles remplacent aussi les contrats. Les récompenses suivent la
+  meilleure plongée du cycle dans le monde en cours.
+- **Défis d'ascension (dès la troisième) :** une contrainte pour tout un cycle, un bonus permanent s'il est tenu.
+- **Plongée de la semaine :** même mer et même canne pour tous, trois médailles.
+- **Boss errant :** un boss rare qui traverse la mer, avec un butin multiplié.
+- **Apparences du bateau :** gagnées par les succès, les médailles et les défis. Jamais vendues.
+- **Musique :** composée par `tool/make_music.py`, une ambiance par monde, une pour les abysses, une pour les boss.
+- **Images :** les dessins sont des sprites (`assets/sprites/`, `assets/ui/`), avec un repli dessiné en code.
 
-- [ ] Doublons de cartes : des fragments qui améliorent cette carte ?
-- [ ] Nombre et types d'emplacements de cartes.
-- [ ] Plafond des gains hors-ligne de la flotte.
-- [ ] Valeurs d'équilibrage, à régler en jouant.
+## Règles à tenir
 
-## Écarts et propositions
-
-| Sujet | Document | Ce qui est fait | Pourquoi |
-| --- | --- | --- | --- |
-| Clé de signature | Versionnée dans le dépôt | Secrets GitHub + copie locale hors dépôt | Le dépôt est public : n'importe qui pourrait signer un faux APK |
-| Toucher le corps | Ne fait rien | L'hameçon rebondit et ralentit 0,45 s | Donne un sens à « descendre proprement » ; facile à retirer si ça déplaît |
-| Améliorations | 11 listées | 7 pour commencer (air, plomb, moulinet, lanterne, ferrage, hameçon, criée) | Les autres dépendent de systèmes pas encore faits |
-| Annonce des raretés | Éclat + son | Éclat seulement, visible dans le noir | Pas encore de sons |
+- Ne jamais réduire les gains : rendre plus dur et mieux récompenser.
+- Un boss est toujours progressif, simple au début et très dur à la fin. Aucune carte ne le facilite.
+- Tous les menus sont grands, défilent et se ferment en touchant à côté.
+- Un niveau vendu a toujours un effet (vérifié par `test/progress_test.dart`).
+- Une sauvegarde abîmée n'est jamais écrasée : copie de secours, copies des deux derniers jours, mise de côté.
+- La clé de signature vit dans les secrets GitHub, jamais dans le dépôt, qui est public.

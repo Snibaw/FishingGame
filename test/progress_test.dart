@@ -1,0 +1,164 @@
+import 'dart:math';
+
+import 'package:fishing_evolved/data/cards.dart';
+import 'package:fishing_evolved/data/endgame.dart';
+import 'package:fishing_evolved/data/fleet.dart';
+import 'package:fishing_evolved/data/species.dart';
+import 'package:fishing_evolved/data/upgrades.dart';
+import 'package:fishing_evolved/state/player.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Joueur au niveau demandé, avec un peu de tout.
+Player playerAt(int level) {
+  final p = Player();
+  while (p.level < level) {
+    final (cur, need) = p.levelProgress;
+    p.xp += need - cur;
+  }
+  return p;
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('chaque niveau d\'amélioration vendu a un effet', () {
+    for (final u in Upgrade.values) {
+      for (var l = 0; l < u.maxLevel; l++) {
+        expect(u.effectAt(l + 1), isNot(u.effectAt(l)), reason: '${u.name} niveau ${l + 1}');
+      }
+    }
+  });
+
+  test('échangeur : seulement écailles vers or, et l\'or échangé ne compte pas comme pêché', () {
+    final p = playerAt(12)..scales = 1000;
+    final total = p.totalGoldEarned, gain = p.exchangeGain(400);
+    expect(p.exchangeScalesForGold(400), isTrue);
+    expect(p.scales, 600);
+    expect(p.gold, gain);
+    expect(p.totalGoldEarned, total);
+    expect(p.exchangeScalesForGold(601), isFalse);
+    expect(p.exchangeScalesForGold(0), isFalse);
+    expect(p.scales, 600);
+  });
+
+  test('les quêtes suivent la meilleure plongée du cycle', () {
+    final p = playerAt(12)..todayChallenges();
+    final small = p.questGold(0);
+    p.cycleBestGold[0] = 1000000;
+    expect(p.questGold(0), greaterThan(max(small, 100000)));
+    p.cycleBestGold[0] = 0;
+    expect(p.questGold(0), small);
+  });
+
+  test('ascension : les cales comptent dans le cycle qui finit, le défi tenu paie, le suivant commence', () {
+    final p = playerAt(Player.ascensionLevel)..gold0 = 50000000;
+    p.buyBoat(BoatType.values.first, DateTime.now().subtract(const Duration(hours: 3)));
+    p.bestiary['sardine'] = BestiaryEntry(count: 5, claimed: true);
+    p.oath = Oath.mainsNues;
+    p.chooseNextOath(Oath.souffleCourt);
+    final scales = p.scales;
+    p.ascend();
+    expect(p.scales, greaterThan(scales));
+    expect(p.gold0, 0);
+    expect(p.oathWinsOf(Oath.mainsNues), 1);
+    expect(p.oath, Oath.souffleCourt);
+    p.dropOath();
+    expect(p.oathWinsOf(Oath.souffleCourt), 0);
+  });
+
+  test('plongée de la semaine : chaque médaille n\'est payée qu\'une fois', () {
+    final p = playerAt(12)..ascensions = 1;
+    expect(p.recordWeekly(weeklyMedalPoints[0]), [0]);
+    expect(p.recordWeekly(weeklyMedalPoints[0]), isEmpty);
+    expect(p.recordWeekly(weeklyMedalPoints[2] + 1), [1, 2]);
+    expect(p.weeklyGolds, 1);
+    final scales = p.scales;
+    expect(p.recordWeekly(weeklyMedalPoints[2] + 1), isEmpty);
+    expect(p.scales, scales);
+  });
+
+  test('apparences du bateau : gagnées, jamais portées avant', () {
+    final p = Player()..wearSkin(BoatSkin.banquise);
+    expect(p.boatSkin, BoatSkin.classique);
+    p
+      ..weeklyGolds = 3
+      ..wearSkin(BoatSkin.banquise);
+    expect(p.boatSkin, BoatSkin.banquise);
+    p.oathWins[Oath.merAgitee] = 4;
+    expect(p.skinUnlocked(BoatSkin.volcan), isTrue);
+    expect(p.skinUnlocked(BoatSkin.astral), isFalse);
+  });
+
+  test('« Tout découvrir » paie autant que les espèces une par une', () {
+    Player fresh() => Player()
+      ..bestiary['sardine'] = BestiaryEntry(count: 1)
+      ..bestiary['thon'] = BestiaryEntry(count: 1);
+    final a = fresh(), b = fresh();
+    final all = a.claimAllSpecies();
+    expect(all, b.claimSpecies('sardine') + b.claimSpecies('thon'));
+    expect(a.gold, b.gold);
+    expect(a.claimAllSpecies(), 0);
+  });
+
+  test('cartes de zone et de famille : elles servent dans les quatre mondes, jusqu\'au fond', () {
+    final deep = CardEffects({'maitre_fosse'});
+    for (final s in allSpecies.where((s) => !s.boss)) {
+      expect(deep.valueFor(s), s.minDepth >= 600 ? greaterThan(1) : 1, reason: s.id);
+    }
+    for (final MapEntry(key: card, value: ids) in cardSpecies.entries) {
+      expect(ids.map((id) => speciesById(id).world).toSet(), {0, 1, 2, 3}, reason: card);
+      expect(ids.every((id) => CardEffects({card}).valueFor(speciesById(id)) > 1), isTrue, reason: card);
+    }
+  });
+
+  group('sauvegarde', () {
+    Future<Player> saved(Map<String, Object> prefs) async {
+      SharedPreferences.setMockInitialValues(prefs);
+      final p = Player();
+      await p.load();
+      return p;
+    }
+
+    final rich = playerAt(20)
+      ..scales = 4321
+      ..weeklyGolds = 3
+      ..wearSkin(BoatSkin.banquise)
+      ..seenDots['shop'] = 'vu';
+    final good = rich.exportSave();
+
+    test('relue à l\'identique', () async {
+      final p = await saved({'save_v1': good});
+      expect(p.level, 20);
+      expect(p.scales, 4321);
+      expect(p.boatSkin, BoatSkin.banquise);
+      expect(p.seenDots['shop'], 'vu');
+      expect(p.loadProblem, isNull);
+    });
+
+    test('abîmée : la copie de secours revient, l\'original est mis de côté', () async {
+      final p = await saved({'save_v1': '{"xp": 12, coupée', 'save_v1_secours': good});
+      expect(p.scales, 4321);
+      expect(p.loadProblem, isNotNull);
+      expect((await SharedPreferences.getInstance()).getString(Player.brokenKey), '{"xp": 12, coupée');
+    });
+
+    test('abîmée, secours aussi : la copie du jour prend le relais', () async {
+      final p = await saved({'save_v1': 'x', 'save_v1_secours': 'y', 'save_v1_jour_a': good});
+      expect(p.scales, 4321);
+    });
+
+    test('exportée en texte puis remise ailleurs ; un texte quelconque est refusé', () async {
+      final code = rich.exportCode();
+      final p = Player()..scales = 7;
+      expect(await p.importCode('bonjour'), isFalse);
+      expect(await p.importCode(code.substring(0, code.length ~/ 2)), isFalse);
+      expect(p.scales, 7);
+      // Les retours à la ligne ajoutés par une messagerie ne gênent pas.
+      expect(await p.importCode('${code.substring(0, 40)}\n ${code.substring(40)}'), isTrue);
+      expect(p.scales, 4321);
+      expect(p.level, 20);
+    });
+  });
+}

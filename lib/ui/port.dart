@@ -6,12 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import '../data/cards.dart';
 import '../data/features.dart';
 import '../data/fleet.dart';
-import '../data/species.dart';
 import '../game/feel.dart';
 import '../game/sprites.dart';
 import '../state/player.dart';
 import 'fx.dart' show drawPendingCards, CardFace, LivelyCard;
-import 'sheets.dart' show FishIcon, showCardDetail;
+import 'sheets.dart' show showCardDetail;
 import 'theme.dart';
 
 /// Le port : la flotte (mode idle).
@@ -809,89 +808,6 @@ void _flyHaul(BuildContext context, IdleHaul haul, Player player) {
   Wallet.fly(context, from, gains);
 }
 
-/// Récap « Pendant ton absence » : les poissons de la cale tout de suite, un seul clic pour tout ramasser.
-Future<void> showAwayRecap(BuildContext context, Player player) {
-  var done = false;
-  // Vraie durée d'absence (et non la somme des heures de chaque bateau), et les cales pleines.
-  final away = player.lastAbsence;
-  final full = player.fullBoats().map((b) => b.type.label).toList();
-  // La pêche est comptée tout de suite (rien ne se perd si l'appli se ferme), mais les compteurs
-  // attendent le clic : c'est là que l'or, les écailles et l'XP s'envolent vers eux.
-  final haul = player.collectFleet();
-  final gains = {
-    'coin': haul.gold.round(),
-    'scale': (haul.scales * player.ascensionScaleMult).round(),
-    'xp': (haul.xp * player.ascensionGoldMult).round(),
-    if (haul.pearls > 0) 'pearl': haul.pearls,
-  };
-  Wallet.hold(gains);
-  // Toucher à côté ferme aussi le récapitulatif : les gains volent quand même vers les compteurs.
-  return showWoodSheet(
-    context: context,
-    builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
-      return PopScope(
-        canPop: true,
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('Pendant ton absence', style: Sea.titleStyle, textAlign: TextAlign.center),
-              Text(
-                'Tu es parti ${_duration(away)}.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Sea.inkSoft),
-              ),
-              if (full.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    full.length == 1 ? 'Cale pleine : ${full.first}' : 'Cales pleines : ${full.join(', ')}',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Sea.coral, fontWeight: FontWeight.w800),
-                  ),
-                ),
-              const SizedBox(height: 14),
-              HaulFish(haul: haul),
-              const SizedBox(height: 12),
-              Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-                if (gains['coin']! > 0) _LootChip(icon: 'coin', text: '+${shortNumber(gains['coin']!)}'),
-                if (gains['scale']! > 0) _LootChip(icon: 'scale', text: '+${shortNumber(gains['scale']!)}'),
-                if (gains['xp']! > 0) _LootChip(icon: 'xp', text: '+${shortNumber(gains['xp']!)}'),
-                if (haul.pearls > 0) _LootChip(icon: 'pearl', text: '+${haul.pearls}'),
-                if (haul.cards > 0) _LootChip(icon: 'card', text: haul.cards > 1 ? '${haul.cards} cartes' : 'Une carte'),
-              ]),
-              const SizedBox(height: 16),
-              Center(
-                child: RopeButton(
-                  label: 'Récupérer',
-                  width: 230,
-                  onTap: () {
-                    if (done) return;
-                    done = true;
-                    Feel.play(Sfx.pieces);
-                    Feel.medium();
-                    final box = ctx.findRenderObject() as RenderBox?;
-                    final from = box == null ? Offset.zero : box.localToGlobal(box.size.center(Offset.zero));
-                    Wallet.fly(ctx, from, gains);
-                    Navigator.of(ctx).pop();
-                  },
-                ),
-              ),
-            ]),
-          ),
-        ),
-      );
-    }),
-  ).then((_) {
-    if (done) return;
-    done = true;
-    Feel.play(Sfx.pieces);
-    if (!context.mounted) return Wallet.release(gains);
-    final size = MediaQuery.sizeOf(context);
-    Wallet.fly(context, Offset(size.width / 2, size.height / 2), gains);
-  });
-}
-
 /// Butin d'une excursion.
 Future<void> showExcursionLoot(BuildContext context, ExcursionLoot loot) {
   return showWoodSheet(
@@ -1058,31 +974,6 @@ class _BoatPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BoatPainter old) => old.type != type;
-}
-
-/// Petits poissons de la pêche (pour un futur récap détaillé).
-class HaulFish extends StatelessWidget {
-  const HaulFish({super.key, required this.haul});
-
-  final IdleHaul haul;
-
-  @override
-  Widget build(BuildContext context) {
-    final list = haul.fish.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-    return Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-      if (haul.doubled)
-        const SizedBox(
-          width: double.infinity,
-          child: Text('Coffre de nacre : récolte ×2 !',
-              textAlign: TextAlign.center, style: TextStyle(color: Sea.gold, fontWeight: FontWeight.w900, fontSize: 17)),
-        ),
-      for (final e in list.take(min(8, list.length)))
-        Column(mainAxisSize: MainAxisSize.min, children: [
-          FishIcon(species: speciesById(e.key), size: 44),
-          Text('×${e.value}', style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900)),
-        ]),
-    ]);
-  }
 }
 
 

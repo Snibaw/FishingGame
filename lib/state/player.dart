@@ -2599,16 +2599,13 @@ class Player extends ChangeNotifier {
     return all;
   }
 
-  /// Ce que la flotte a pêché, pour le récap « Pendant ton absence ».
-  double fleetFillHours([DateTime? now]) =>
-      fleet.values.where((b) => !b.away(now)).fold<double>(0, (a, b) => max(a, boatHours(b, now)));
+  /// Pastilles rouges déjà vues sur l'accueil (échoppe, ascension, cartes) : elles ne reviennent pas au redémarrage.
+  final Map<String, String> seenDots = {};
 
-  /// Bateaux dont la cale est pleine (pour le récap d'absence).
-  List<Boat> fullBoats([DateTime? now]) => fleet.values.where((b) => !b.away(now) && boatFill(b, now) >= 1).toList();
-
-  /// Durée de la dernière absence (depuis la dernière sauvegarde de la session précédente).
-  Duration lastAbsence = Duration.zero;
-  int _lastSeen = 0;
+  void seeDot(String button, String state) {
+    seenDots[button] = state;
+    _changed();
+  }
 
   bool get anyHoldFull => fleet.values.any((b) => !b.away() && boatFill(b) >= 1);
   bool get anyExcursionBack => fleet.values.any((b) => b.excursion != null && !b.away());
@@ -2891,6 +2888,7 @@ class Player extends ChangeNotifier {
 
   Map<String, dynamic> _toJson() => {
         'seenAt': DateTime.now().millisecondsSinceEpoch,
+        'seenDots': seenDots,
         'power2': equippedPower2,
         'baitDives': baitDives,
         'bait2': bait2?.name,
@@ -3033,8 +3031,10 @@ class Player extends ChangeNotifier {
   }
 
   void _fromJson(Map<String, dynamic> j) {
-    _lastSeen = j['seenAt'] as int? ?? 0;
-    lastAbsence = _lastSeen == 0 ? Duration.zero : Duration(milliseconds: max(0, DateTime.now().millisecondsSinceEpoch - _lastSeen));
+    seenDots.clear();
+    if (j['seenDots'] case final Map dots) {
+      seenDots.addAll({for (final e in dots.entries) '${e.key}': '${e.value}'});
+    }
     equippedPower2 = j['power2'] as String?;
     baitDives = j['baitDives'] as int? ?? 1;
     bait2 = Bait.values.where((b) => b.name == j['bait2']).firstOrNull;

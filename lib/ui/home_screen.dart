@@ -45,9 +45,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
   final _rng = Random();
   final _clock = Stopwatch()..start();
-  String _seenShopDay = '';
-  int _seenAscensionAt = -1;
-  int _seenCardsCount = 0;
 
   String get _todayKey {
     final now = DateTime.now();
@@ -55,6 +52,21 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   Player get player => widget.player;
+
+  /// La mer s'arrête dès qu'un menu ou une plongée passe devant : rien à dessiner, batterie épargnée.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final front = ModalRoute.isCurrentOf(context) ?? true;
+    if (front == _waves.isAnimating) return;
+    if (front) {
+      _clock.start();
+      _waves.repeat();
+    } else {
+      _clock.stop();
+      _waves.stop();
+    }
+  }
 
   @override
   void initState() {
@@ -555,14 +567,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'shop',
                                     label: 'Échoppe',
                                     highlight: player.isNew(Feature.boutique),
-                                    badge: _seenShopDay != _todayKey &&
+                                    badge: player.seenDots['shop'] != _todayKey &&
                                         player.unlocked(Feature.cartes) &&
                                         ((player.dailyShopCard != null && !player.dailyCardBought) ||
                                             (player.doublonTargets.isNotEmpty && !player.doublonBought) ||
                                             (player.canDrawMoreCards && player.scales >= player.packPrice(CardPack.surprise))),
                                     pulse: _waves,
                                     onTap: () => _open(Feature.boutique, () async {
-                                      setState(() => _seenShopDay = _todayKey);
+                                      player.seeDot('shop', _todayKey);
                                       await showShopSheet(context, player);
                                       await _pickPendingCards();
                                     }),
@@ -665,13 +677,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'ascension',
                                     label: ascOpen ? 'Ascension' : 'Niv. ${player.currentAscensionLevel}',
                                     locked: !ascOpen,
-                                    badge: player.level >= player.currentAscensionLevel && _seenAscensionAt != player.ascensions,
+                                    badge: player.level >= player.currentAscensionLevel && player.seenDots['ascension'] != '${player.ascensions}',
                                     highlight: player.isNew(Feature.ascension),
                                     pulse: _waves,
                                     // Verrouillé : on voit les explications, le bouton reste fermé jusqu'au niveau 25.
                                     onTap: () {
                                       if (player.level >= player.currentAscensionLevel) {
-                                        setState(() => _seenAscensionAt = player.ascensions);
+                                        player.seeDot('ascension', '${player.ascensions}');
                                       }
                                       if (ascOpen) {
                                         _open(Feature.ascension, _ascension);
@@ -689,10 +701,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'card',
                                     label: 'Cartes',
                                     highlight: player.isNew(Feature.cartes) && player.pendingCardPicks == 0,
-                                    badge: player.upgradableCards > _seenCardsCount,
+                                    badge: player.upgradableCards > (int.tryParse(player.seenDots['cards'] ?? '') ?? 0),
                                     pulse: _waves,
                                     onTap: () => _open(Feature.cartes, () async {
-                                      setState(() => _seenCardsCount = player.upgradableCards);
+                                      player.seeDot('cards', '${player.upgradableCards}');
                                       await showCardsSheet(context, player);
                                     }),
                                   ),
