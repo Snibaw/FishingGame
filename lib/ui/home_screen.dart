@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../lang.dart';
 import '../data/daily.dart';
 import '../data/endgame.dart';
 import '../data/features.dart';
@@ -158,13 +159,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         child: WoodPanel(
           padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('Ancienne partie trouvée', textAlign: TextAlign.center, style: TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
+            Text(tr('Ancienne partie trouvée', 'Older game found'), textAlign: TextAlign.center, style: TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
             const SizedBox(height: 10),
-            Text('Sur Google Play Jeux : niveau ${cloud.level}, ${shortNumber(cloud.totalGold)} or gagnés.\nIci : niveau ${player.level}, ${shortNumber(player.totalGoldEarned)} or gagnés.',
+            Text(tr('Sur Google Play Jeux : niveau ${cloud.level}, ${shortNumber(cloud.totalGold)} or gagnés.\nIci : niveau ${player.level}, ${shortNumber(player.totalGoldEarned)} or gagnés.', 'On Google Play Games: level ${cloud.level}, ${shortNumber(cloud.totalGold)} gold earned.\nHere: level ${player.level}, ${shortNumber(player.totalGoldEarned)} gold earned.'),
                 textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontSize: 15, fontWeight: FontWeight.w700)),
             const SizedBox(height: 16),
-            RopeButton(label: 'Récupérer', width: 230, height: 54, fontSize: 19, onTap: () => Navigator.pop(d, true)),
-            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Garder la partie de cet appareil', style: TextStyle(color: Sea.inkSoft))),
+            RopeButton(label: tr('Récupérer', 'Recover'), width: 230, height: 54, fontSize: 19, onTap: () => Navigator.pop(d, true)),
+            TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Garder la partie de cet appareil', 'Keep this device\'s game'), style: TextStyle(color: Sea.inkSoft))),
           ]),
         ),
       ),
@@ -258,7 +259,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (outcome == null) {
       // Abandon : rien n'est ramené, mais les appâts reviennent.
       player.refundBaits(baits);
-      player.logDive(DiveLog(time: DateTime.now(), depth: 0, gold: 0, fish: const [], note: 'Plongée abandonnée'));
+      player.logDive(DiveLog(time: DateTime.now(), depth: 0, gold: 0, fish: const [], note: tr('Plongée abandonnée', 'Dive abandoned')));
       return;
     }
     if (outcome.tensionTaught) {
@@ -330,10 +331,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       gold: results.fold<int>(0, (a, c) => a + c.value),
       fish: [for (final c in results) c.species.name],
       note: [
-        if (newBosses.isNotEmpty) 'Première victoire contre ${newBosses.join(', ')} : un tirage de carte offert',
-        if (wandererPearls > 0) 'Boss errant vaincu : +$wandererPearls perles',
-        if (apexCount > 0) 'Boss Apex vaincu${apexCount > 1 ? 's' : ''} ($apexCount) : bonus de perles',
-        if (outcome.chestsLost > 0) outcome.chestsLost > 1 ? '${outcome.chestsLost} coffres perdus' : 'Coffre perdu',
+        if (newBosses.isNotEmpty) tr('Première victoire contre ${newBosses.join(', ')} : un tirage de carte offert', 'First win against ${newBosses.join(', ')}: a free card draw'),
+        if (wandererPearls > 0) tr('Boss errant vaincu : +$wandererPearls perles', 'Roaming boss beaten: +$wandererPearls pearls'),
+        if (apexCount > 0) tr('Boss Apex vaincu${apexCount > 1 ? 's' : ''} ($apexCount) : bonus de perles', 'Apex boss${apexCount > 1 ? 'es' : ''} beaten ($apexCount): bonus pearls'),
+        if (outcome.chestsLost > 0) outcome.chestsLost > 1 ? tr('${outcome.chestsLost} coffres perdus', '${outcome.chestsLost} chests lost') : tr('Coffre perdu', 'Chest lost'),
       ].join('\n'),
     ));
     // Mise en scène pour les belles prises seulement : le reste est dans le butin de plongée.
@@ -408,12 +409,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (!depths && p.ascensions < 6 && baits.isEmpty && p.oath == null) return null;
     final n = p.activeCurses.length;
     final parts = [
-      if (depths) 'Départ ${p.startDepth.round()} m',
-      if (n > 0) '$n défi${n > 1 ? 's' : ''}',
+      if (depths) tr('Départ ${p.startDepth.round()} m', 'Start ${p.startDepth.round()} m'),
+      if (n > 0) tr('$n défi${n > 1 ? 's' : ''}', '$n challenge${n > 1 ? 's' : ''}'),
       if (p.apexMode) 'Apex',
       for (final b in baits) b.shortLabel,
     ];
-    return parts.isEmpty ? 'Préparer' : parts.join(', ');
+    return parts.isEmpty ? tr('Préparer', 'Prepare') : parts.join(', ');
   }
 
   @override
@@ -489,7 +490,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             SettingsButton(onTap: _settings),
                           ],
                         ),
-                      if (player.loadProblem ?? (player.saveFailing ? 'Le téléphone refuse d\'enregistrer ta partie. Libère un peu de place.' : null) case final msg?)
+                      if (player.loadProblem ?? (player.saveFailing ? tr('Le téléphone refuse d\'enregistrer ta partie. Libère un peu de place.', 'Your phone won\'t save your game. Free up some space.') : null) case final msg?)
                         _SaveWarning(text: msg, onClose: player.loadProblem == null ? null : () => setState(() => player.loadProblem = null)),
                       if (started || player.wanted != null || player.ascensions >= 3) ...[
                         const SizedBox(height: 10),
@@ -505,7 +506,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                       icon: Icons.track_changes_rounded,
                                       leading: const GameIcon('target', size: 32),
                                       badge: player.goalSeen != _goal(),
-                                      tooltip: 'Objectif',
+                                      tooltip: tr('Objectif', 'Goal'),
                                       onTap: _showGoal,
                                     ),
                                     const SizedBox(width: 8),
@@ -514,7 +515,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     _SmallRound(
                                       icon: Icons.style_rounded,
                                       count: player.pendingCardPicks,
-                                      tooltip: 'Tirer une carte',
+                                      tooltip: tr('Tirer une carte', 'Draw a card'),
                                       onTap: () => _open(Feature.cartes, () => drawPendingCards(context, player, _rng, one: true)),
                                     ),
                                   ],
@@ -526,7 +527,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   ring: Sea.rare,
                                   badge: '×1,5',
                                   badgeColor: Sea.rare,
-                                  bottom: 'Recherché',
+                                  bottom: tr('Recherché', 'Wanted'),
                                   onTap: () => showSpeciesSheet(context, player, speciesById(player.wanted!)),
                                   child: FishIcon(species: speciesById(player.wanted!), size: 40),
                                 ),
@@ -536,7 +537,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             if (player.ascensions >= 3)
                               _FeatureButton(
                                 icon: 'monument',
-                                label: 'Domaine',
+                                label: tr('Domaine', 'Estate'),
                                 badge: player.ascStarsFree > 0 ||
                                     (player.ascensions >= 10 && (!player.seenBathyscaphe || player.canBuyBathyscaphe())),
                                 pulse: _waves,
@@ -552,7 +553,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           padding: const EdgeInsets.only(bottom: 14),
                           child: _RoundAction(
                             key: player.isNew(Feature.cartes) ? _coachKeys[Feature.cartes] : null,
-                            label: player.nextPickIsStarter ? 'Carte offerte !' : 'Choisir une carte (${player.pendingCardPicks})',
+                            label: player.nextPickIsStarter ? tr('Carte offerte !', 'Free card!') : tr('Choisir une carte (${player.pendingCardPicks})', 'Choose a card (${player.pendingCardPicks})'),
                             color: const Color(0xFFBA68C8),
                             onTap: () => _open(Feature.cartes, _pickPendingCards),
                             pulse: _waves,
@@ -572,7 +573,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 if (player.ascensions > 0) ...[
                                   _FeatureButton(
                                     icon: 'globe',
-                                    label: 'Mondes',
+                                    label: tr('Mondes', 'Worlds'),
                                     badge: player.worldUnlocked(1) && player.bestDepth2 == 0 && player.world == 0,
                                     pulse: _waves,
                                     onTap: () => showWorldsSheet(context, player),
@@ -583,7 +584,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   _FeatureButton(
                                     key: _coachKeys[Feature.defis],
                                     icon: 'quest',
-                                    label: 'Quêtes',
+                                    label: tr('Quêtes', 'Quests'),
                                     highlight: player.isNew(Feature.defis),
                                     badge: player.claimableChallenges > 0 || player.claimableAchievements > 0 || player.carnetReady,
                                     pulse: _waves,
@@ -595,7 +596,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   _FeatureButton(
                                     key: _coachKeys[Feature.boutique],
                                     icon: 'shop',
-                                    label: 'Échoppe',
+                                    label: tr('Échoppe', 'Shop'),
                                     highlight: player.isNew(Feature.boutique),
                                     badge: player.seenDots['shop'] != _todayKey &&
                                         player.unlocked(Feature.cartes) &&
@@ -615,7 +616,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   _FeatureButton(
                                     key: _coachKeys[Feature.canne],
                                     icon: 'rod',
-                                    label: 'Améliorer',
+                                    label: tr('Améliorer', 'Upgrades'),
                                     highlight: player.isNew(Feature.canne),
                                     badge: player.newUpgrades.isNotEmpty,
                                     pulse: _waves,
@@ -690,7 +691,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   _FeatureButton(
                                     key: _coachKeys[Feature.bestiaire],
                                     icon: 'book',
-                                    label: 'Bestiaire',
+                                    label: tr('Bestiaire', 'Bestiary'),
                                     highlight: player.isNew(Feature.bestiaire),
                                     badge: player.unclaimedSpecies > 0 || player.claimableCollections > 0,
                                     pulse: _waves,
@@ -705,7 +706,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   _FeatureButton(
                                     key: _coachKeys[Feature.ascension],
                                     icon: 'ascension',
-                                    label: ascOpen ? 'Ascension' : 'Niv. ${player.currentAscensionLevel}',
+                                    label: ascOpen ? 'Ascension' : tr('Niv. ${player.currentAscensionLevel}', 'Lv. ${player.currentAscensionLevel}'),
                                     locked: !ascOpen,
                                     badge: player.level >= player.currentAscensionLevel && player.seenDots['ascension'] != '${player.ascensions}',
                                     highlight: player.isNew(Feature.ascension),
@@ -729,7 +730,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   _FeatureButton(
                                     key: player.isNew(Feature.cartes) && player.pendingCardPicks > 0 ? null : _coachKeys[Feature.cartes],
                                     icon: 'card',
-                                    label: 'Cartes',
+                                    label: tr('Cartes', 'Cards'),
                                     highlight: player.isNew(Feature.cartes) && player.pendingCardPicks == 0,
                                     badge: player.upgradableCards > (int.tryParse(player.seenDots['cards'] ?? '') ?? 0),
                                     pulse: _waves,
@@ -755,7 +756,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   onCaught: () async {
                     Feel.medium();
                     final rewards = player.gullReward();
-                    await showDiveLoot(context, depth: 0, catches: const [], chests: rewards, mult: 1, title: 'Cadeau de la mouette');
+                    await showDiveLoot(context, depth: 0, catches: const [], chests: rewards, mult: 1, title: tr('Cadeau de la mouette', 'Seagull\'s gift'));
                   },
                 ),
               if (!hidden && newFeature != null && !_gift) _coach(newFeature),
@@ -774,7 +775,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       child: CoachMark(
         key: ValueKey(f),
         target: _coachKeys[f]!,
-        title: 'Nouveau : ${f.title}',
+        title: tr('Nouveau : ${f.title}', 'New: ${f.title}'),
         text: f.tip,
         onDismiss: isButton ? null : () => player.markSeen(f),
       ),
@@ -789,17 +790,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (maxDepth >= 1000 && !player.abyssUnlocked) {
       final minAsc = bathyscapheMinAsc[w.clamp(0, bathyscapheMinAsc.length - 1)];
       if (player.ascensions < minAsc) {
-        msg = 'Ascension $minAsc nécessaire pour descendre sous 1000 m';
+        msg = tr('Ascension $minAsc nécessaire pour descendre sous 1000 m', 'Ascension $minAsc needed to go below 1000 m');
       } else if (player.bathyscapheStage <= w) {
-        msg = 'Bathyscaphe niveau ${w + 1} nécessaire pour descendre sous 1000 m';
+        msg = tr('Bathyscaphe niveau ${w + 1} nécessaire pour descendre sous 1000 m', 'Bathyscaphe level ${w + 1} needed to go below 1000 m');
       } else {
         final (bDone, bNeed, isApex) = player.abyssBossProgress(w);
-        msg = 'Boss vaincus : $bDone / $bNeed ${isApex ? 'Apex ' : ''}pour descendre sous 1000 m';
+        msg = tr('Boss vaincus : $bDone / $bNeed ${isApex ? 'Apex ' : ''}pour descendre sous 1000 m', '${isApex ? 'Apex bosses' : 'Bosses'} beaten: $bDone / $bNeed to go below 1000 m');
       }
     } else if (player.levelOf(Upgrade.coque) <= 0) {
-      msg = 'Achète la Coque renforcée pour descendre sous 600 m';
+      msg = tr('Achète la Coque renforcée pour descendre sous 600 m', 'Buy the Reinforced hull to go below 600 m');
     } else {
-      msg = 'Améliore ta canne à pêche pour descendre plus bas';
+      msg = tr('Améliore ta canne à pêche pour descendre plus bas', 'Upgrade your fishing rod to go deeper');
     }
     return showDialog<void>(
       context: context,
@@ -808,12 +809,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         child: WoodPanel(
           padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('Trop profond !',
+            Text(tr('Trop profond !', 'Too deep!'),
                 textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w900, fontSize: 22)),
             const SizedBox(height: 10),
             _GoalPill(text: msg),
             const SizedBox(height: 16),
-            RopeButton(label: 'Compris', width: 200, height: 52, fontSize: 18, onTap: () => Navigator.pop(d)),
+            RopeButton(label: tr('Compris', 'Got it'), width: 200, height: 52, fontSize: 18, onTap: () => Navigator.pop(d)),
           ]),
         ),
       ),
@@ -835,7 +836,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             _GoalPill(text: goal),
             const SizedBox(height: 16),
             RopeButton(
-              label: 'Voir la carte',
+              label: tr('Voir la carte', 'See the card'),
               width: 220,
               height: 52,
               fontSize: 18,
@@ -858,30 +859,30 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       if (player.bossesBeaten.contains(b.id)) continue;
       final d = b.minDepth.round();
       if (d >= 600 && !hull) {
-        if (player.ascensions > 0) return 'Achète la coque renforcée pour la fosse';
+        if (player.ascensions > 0) return tr('Achète la coque renforcée pour la fosse', 'Buy the reinforced hull for the trench');
         break;
       }
-      return record + 5 >= d ? 'Bats le boss : ${b.name} ($d m)' : 'Descends à $d m pour trouver ${b.name}';
+      return record + 5 >= d ? tr('Bats le boss : ${b.name} ($d m)', 'Beat the boss: ${b.name} ($d m)') : tr('Descends à $d m pour trouver ${b.name}', 'Dive to $d m to find ${b.name}');
     }
     for (var w = 1; w < Player.playableWorlds; w++) {
-      if (player.worldUnlocked(w) && player.bestDepthOf(w) == 0) return 'Plonge dans ce nouveau monde : ${Player.worldNames[w]}';
+      if (player.worldUnlocked(w) && player.bestDepthOf(w) == 0) return tr('Plonge dans ce nouveau monde : ${Player.worldNames[w]}', 'Dive into this new world: ${Player.worldNames[w]}');
     }
-    if (player.level >= player.currentAscensionLevel) return 'Fais ton ascension';
-    if (player.ascensions >= 10 && player.canBuyBathyscaphe()) return 'Améliore ton bathyscaphe (Domaine)';
-    if (player.abyssUnlocked && record < 2000) return 'Descends à 2000 m dans les grands fonds';
+    if (player.level >= player.currentAscensionLevel) return tr('Fais ton ascension', 'Do your ascension');
+    if (player.ascensions >= 10 && player.canBuyBathyscaphe()) return tr('Améliore ton bathyscaphe (Domaine)', 'Upgrade your bathyscaphe (Estate)');
+    if (player.abyssUnlocked && record < 2000) return tr('Descends à 2000 m dans les grands fonds', 'Dive to 2000 m in the deep');
     if (player.apexMode && player.apexRemaining > 0) {
-      return 'Bats les boss Apex : encore ${player.apexRemaining}';
+      return tr('Bats les boss Apex : encore ${player.apexRemaining}', 'Beat the Apex bosses: ${player.apexRemaining} left');
     }
     for (var w = 1; w < Player.playableWorlds; w++) {
       if (player.ascensions >= Player.worldAscensions[w] && player.level < Player.worldMinLevels[w] && Player.worldMinLevels[w] < player.currentAscensionLevel) {
-        return 'Atteins le niveau ${Player.worldMinLevels[w]} pour ouvrir ${Player.worldNames[w].replaceFirst('La ', 'la ').replaceFirst('Les ', 'les ')}';
+        return tr('Atteins le niveau ${Player.worldMinLevels[w]} pour ouvrir ${Player.worldNames[w].replaceFirst('La ', 'la ').replaceFirst('Les ', 'les ')}', 'Reach level ${Player.worldMinLevels[w]} to open ${Player.worldNames[w].replaceFirst('The ', 'the ')}');
       }
     }
     if (player.ascensions >= 3) {
       final m = Monument.values.where((m) => player.monumentLevel(m) == 0).firstOrNull;
-      if (m != null && player.gold >= player.monumentUpgradeCost(m)) return 'Bâtis ton monument : ${m.label} (Domaine)';
+      if (m != null && player.gold >= player.monumentUpgradeCost(m)) return tr('Bâtis ton monument : ${m.label} (Domaine)', 'Build your monument: ${m.label} (Estate)');
     }
-    return 'Atteins le niveau ${player.currentAscensionLevel} pour ton ascension';
+    return tr('Atteins le niveau ${player.currentAscensionLevel} pour ton ascension', 'Reach level ${player.currentAscensionLevel} for your ascension');
   }
 
   Future<void> _settings() => showSettingsSheet(context, player: player);
@@ -1002,7 +1003,7 @@ class _GoalPill extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(color: Sea.coral, borderRadius: BorderRadius.circular(12)),
-              child: const Text('Objectif',
+              child: Text(tr('Objectif', 'Goal'),
                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12, decoration: TextDecoration.none)),
             ),
             const SizedBox(width: 8),
@@ -1051,7 +1052,7 @@ class _CastButton extends StatelessWidget {
           },
           child: Stack(
             children: [
-              RopeButton.fish(label: 'PÊCHER', onTap: onTap, height: 74, fontSize: 26, width: 164, labelLift: level == null ? 0 : 16),
+              RopeButton.fish(label: tr('PÊCHER', 'FISH'), onTap: onTap, height: 74, fontSize: 26, width: 164, labelLift: level == null ? 0 : 16),
               // Barre d'XP incrustée dans le bas du bouton, niveau à droite (façon Dofus).
               if (level != null)
                 Positioned(
@@ -1091,7 +1092,7 @@ class _CastButton extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             decoration: BoxDecoration(color: const Color(0xCC062B3D), borderRadius: BorderRadius.circular(14)),
-            child: const Text('Touche l\'écran pour pêcher',
+            child: Text(tr('Touche l\'écran pour pêcher', 'Tap the screen to fish'),
                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
           ),
         ],

@@ -1,3 +1,4 @@
+
 part of 'dive_game.dart';
 
 bool _inArc(double pos, double start, double width) {
@@ -52,7 +53,7 @@ void _drawRingTimer(
       ..color = timerCol,
   );
   // Temps restant en gros chiffre au centre.
-  final secText = '${timer.clamp(0.0, 99.9).toStringAsFixed(1).replaceAll('.', ',')}\u00A0s';
+  final secText = '${timer.clamp(0.0, 99.9).toStringAsFixed(1).dec}\u00A0s';
   g._text(
     canvas,
     secText,
@@ -170,7 +171,7 @@ class _ThermalForgeFight extends _HuntFight {
       _heat += _heatSpeed * dt;
       if (_heat >= 1.0) {
         _holding = false;
-        _miss('Surchauffe ! -3s');
+        _miss(tr('Surchauffe ! -3s', 'Overheating! -3s'));
       }
     } else if (_heat > 0) {
       _heat = max(0, _heat - 0.90 * dt);
@@ -209,13 +210,13 @@ class _ThermalForgeFight extends _HuntFight {
       Feel.play(Sfx.pieces);
       if (fish.s.boss && _phase > _lastPhase) {
         _lastPhase = _phase;
-        g._showBanner('Phase $_phase ! La forge s\'embrase !', 1.4, const Color(0xFFFF8A65));
+        g._showBanner(tr('Phase $_phase ! La forge s\'embrase !', 'Phase $_phase! The forge ignites!'), 1.4, const Color(0xFFFF8A65));
       }
       final done = _hits >= _goalHits;
-      _gain(0, done ? 'Parfait !' : 'Trempe !', Offset(g.size.x / 2, g.size.y * 0.36));
+      _gain(0, done ? tr('Parfait !', 'Perfect!') : tr('Trempe !', 'Quenched!'), Offset(g.size.x / 2, g.size.y * 0.36));
       if (!done) _pickZone();
     } else if (_heat > 0.10) {
-      _miss(fish.s.boss ? 'Raté ! -3s' : 'Raté ! -2,6s');
+      _miss(fish.s.boss ? tr('Raté ! -3s', 'Missed! -3s') : tr('Raté ! -2,6s', 'Missed! -2.6s'));
     }
   }
 
@@ -271,15 +272,15 @@ class _ThermalForgeFight extends _HuntFight {
     g._text(
       canvas,
       (fish.s.boss && !_armed)
-          ? 'APPUIE POUR COMMENCER'
-          : (_holding ? 'RELÂCHE DANS L\'OR !' : 'MAINTIENS POUR CHAUFFER'),
+          ? tr('APPUIE POUR COMMENCER', 'TAP TO START')
+          : (_holding ? tr('RELÂCHE DANS L\'OR !', 'RELEASE IN THE GOLD!') : tr('MAINTIENS POUR CHAUFFER', 'HOLD TO HEAT UP')),
       Offset(w / 2, c.dy + r + 32),
       size: 14,
       outline: true,
       center: true,
       color: (fish.s.boss && !_armed) ? const Color(0xFFFFFFFF) : const Color(0xFFFFE082),
     );
-    _drawBar(canvas, w, 'Maintiens et relâche dans l\'or - zone rétrécit');
+    _drawBar(canvas, w, tr('Maintiens et relâche dans l\'or - zone rétrécit', 'Hold and release in the gold - the zone shrinks'));
   }
 }
 
@@ -383,17 +384,17 @@ class _VolcanicPulseRingFight extends _HuntFight {
       Feel.play(Sfx.pieces);
       if (_phase > _lastPhase) {
         _lastPhase = _phase;
-        g._showBanner('Phase $_phase ! Plus vite !', 1.4, const Color(0xFFFF8A65));
+        g._showBanner(tr('Phase $_phase ! Plus vite !', 'Phase $_phase! Faster!'), 1.4, const Color(0xFFFF8A65));
       }
       final done = _hits >= _goalHits;
-      _gain(0, done ? 'Brisé !' : 'Touché !', Offset(g.size.x / 2, g.size.y * 0.36));
+      _gain(0, done ? tr('Brisé !', 'Broken!') : tr('Touché !', 'Hit!'), Offset(g.size.x / 2, g.size.y * 0.36));
       if (!done) _pickZone();
     } else {
       _timer = max(0, _timer - 2.5);
       // La barre de capture reflète strictement _hits / _goalHits (ne baisse pas sur une erreur).
       shake = 0.4;
       g.flash = max(g.flash, 0.25);
-      g._floaters.add(_Floater('Raté ! -2,5s', g.hookX, g.hookY - 30, const Color(0xFFFF5252), big: true));
+      g._floaters.add(_Floater(tr('Raté ! -2,5s', 'Missed! -2.5s'), g.hookX, g.hookY - 30, const Color(0xFFFF5252), big: true));
       Feel.heavy();
       Feel.play(Sfx.rebond);
     }
@@ -449,14 +450,14 @@ class _VolcanicPulseRingFight extends _HuntFight {
     _drawRingTimer(canvas, g, c, r, timer: _timer, maxTimer: _maxTimer, hits: _hits, goalHits: _goalHits, phase: _phase, flash: _flash > 0.3);
     g._text(
       canvas,
-      !_armed ? 'APPUIE POUR COMMENCER' : 'TAPE DANS LA ZONE DORÉE !',
+      !_armed ? tr('APPUIE POUR COMMENCER', 'TAP TO START') : tr('TAPE DANS LA ZONE DORÉE !', 'TAP IN THE GOLDEN ZONE!'),
       Offset(w / 2, c.dy + r + 32),
       size: 14,
       outline: true,
       center: true,
       color: !_armed ? const Color(0xFFFFFFFF) : const Color(0xFFFFE082),
     );
-    _drawBar(canvas, w, 'Rotation continue - accélère à chaque appui');
+    _drawBar(canvas, w, tr('Rotation continue - accélère à chaque appui', 'Constant spin - each tap speeds it up'));
   }
 }
 
@@ -565,17 +566,17 @@ class _VolcanicReverseRingFight extends _HuntFight {
       Feel.play(Sfx.pieces);
       if (_phase > _lastPhase) {
         _lastPhase = _phase;
-        g._showBanner('Phase $_phase ! La forge s\'emballe !', 1.4, const Color(0xFFFF5252));
+        g._showBanner(tr('Phase $_phase ! La forge s\'emballe !', 'Phase $_phase! The forge goes wild!'), 1.4, const Color(0xFFFF5252));
       }
       final done = _hits >= _goalHits;
-      _gain(0, done ? 'Vaincu !' : 'Revers !', Offset(g.size.x / 2, g.size.y * 0.36));
+      _gain(0, done ? tr('Vaincu !', 'Beaten!') : tr('Revers !', 'Reversed!'), Offset(g.size.x / 2, g.size.y * 0.36));
       if (!done) _teleportZone();
     } else {
       _timer = max(0, _timer - 3.0);
       // La barre de capture reflète strictement _hits / _goalHits (ne baisse pas sur une erreur).
       shake = 0.4;
       g.flash = max(g.flash, 0.25);
-      g._floaters.add(_Floater('Raté ! -3,0s', g.hookX, g.hookY - 30, const Color(0xFFFF5252), big: true));
+      g._floaters.add(_Floater(tr('Raté ! -3,0s', 'Missed! -3.0s'), g.hookX, g.hookY - 30, const Color(0xFFFF5252), big: true));
       Feel.heavy();
       Feel.play(Sfx.rebond);
     }
@@ -635,8 +636,8 @@ class _VolcanicReverseRingFight extends _HuntFight {
     g._text(
       canvas,
       !_armed
-          ? 'APPUIE POUR COMMENCER'
-          : (_dir > 0 ? 'SENS HORAIRE ↻ - INVERSE AU CLIC' : 'SENS INVERSE ↺ - INVERSE AU CLIC'),
+          ? tr('APPUIE POUR COMMENCER', 'TAP TO START')
+          : (_dir > 0 ? tr('SENS HORAIRE ↻ - INVERSE AU CLIC', 'CLOCKWISE ↻ - REVERSES ON TAP') : tr('SENS INVERSE ↺ - INVERSE AU CLIC', 'COUNTERCLOCKWISE ↺ - REVERSES ON TAP')),
       Offset(w / 2, c.dy + r + 32),
       size: 13,
       outline: true,
@@ -645,7 +646,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
           ? const Color(0xFFFFFFFF)
           : (_dir > 0 ? const Color(0xFF81D4FA) : const Color(0xFFFF80AB)),
     );
-    _drawBar(canvas, w, 'Cible mobile - chaque clic inverse le sens');
+    _drawBar(canvas, w, tr('Cible mobile - chaque clic inverse le sens', 'Moving target - each tap reverses direction'));
   }
 }
 
@@ -704,17 +705,17 @@ class _VolcanicGeyserFight extends _HuntFight {
         for (final cx in _cols) {
           if ((hook.dx - cx).abs() < _colW * 0.46) {
             capture = 0;
-            _bitten('Brûlé !');
+            _bitten(tr('Brûlé !', 'Burned!'));
             break;
           }
         }
         if (_orb != null && (hook - _orb!).distance < 34) {
           _orb = null;
-          _gain(0.11, 'Refroidi !', hook - const Offset(0, 45));
+          _gain(0.11, tr('Refroidi !', 'Cooled down!'), hook - const Offset(0, 45));
         }
         if (capture > 0 && _stateT >= _erupt) {
           _waves++;
-          _gain(0.055, 'Esquivé !', hook - const Offset(0, 45));
+          _gain(0.055, tr('Esquivé !', 'Dodged!'), hook - const Offset(0, 45));
           _cols.clear();
           _orb = null;
           _state = 0;
@@ -776,7 +777,7 @@ class _VolcanicGeyserFight extends _HuntFight {
       canvas.drawCircle(_orb!, 13 * pulse, Paint()..color = const Color(0xFF4FC3F7));
       canvas.drawCircle(_orb!, 6, Paint()..color = const Color(0xFFFFFFFF));
     }
-    _drawBar(canvas, w, 'Évite les geysers de magma et touche l\'orbe bleu !');
+    _drawBar(canvas, w, tr('Évite les geysers de magma et touche l\'orbe bleu !', 'Avoid the magma geysers and touch the blue orb!'));
   }
 }
 
@@ -827,7 +828,7 @@ class _VolcanicCraterFight extends _HuntFight {
       if (diff > 0.52) {
         _ringHit = true;
         capture = 0;
-        _bitten('Onde de choc !');
+        _bitten(tr('Onde de choc !', 'Shockwave!'));
       }
     }
 
@@ -840,7 +841,7 @@ class _VolcanicCraterFight extends _HuntFight {
         if (d > pi) d = 2 * pi - d;
         if (d * dist < 10) {
           capture = 0;
-          _bitten('Rayon de lave !');
+          _bitten(tr('Rayon de lave !', 'Lava beam!'));
           break;
         }
       }
@@ -851,7 +852,7 @@ class _VolcanicCraterFight extends _HuntFight {
       _ringHit = false;
       _gapAngle = g.rng.nextDouble() * 2 * pi;
       _waves++;
-      _gain(0.062 - 0.008 * _rank, 'Vague franchie !', hook - const Offset(0, 42));
+      _gain(0.062 - 0.008 * _rank, tr('Vague franchie !', 'Wave cleared!'), hook - const Offset(0, 42));
     }
     _checkEnd();
   }
@@ -887,6 +888,6 @@ class _VolcanicCraterFight extends _HuntFight {
       arcPaint,
     );
     drawFish(canvas, fish.s, c, length: _len * 0.56, dir: 1, wobble: t * 8, showMouth: false);
-    _drawBar(canvas, w, 'Passe dans la brèche et évite les rayons de lave !');
+    _drawBar(canvas, w, tr('Passe dans la brèche et évite les rayons de lave !', 'Go through the gap and avoid the lava beams!'));
   }
 }

@@ -16,8 +16,8 @@
 </head>
 <body>
   <h1>Supprimer mon compte Fishing Evolved</h1>
-  <p>Ton pseudo, ta partie en ligne, ses copies et tes records seront effacés. C'est définitif. La partie gardée sur ton appareil n'est pas touchée.</p>
-  <p>Ton code secret est dans le jeu : Réglages, Sauvegarde, « Voir mon code secret » (ou « Créer un code secret »). Tu peux aussi supprimer ton compte au même endroit.</p>
+  <p id="effet">Ton pseudo, ta partie en ligne, ses copies et tes records seront effacés. C'est définitif. La partie gardée sur ton appareil n'est pas touchée.</p>
+  <p id="aide">Ton code secret est dans le jeu : Réglages, Sauvegarde, « Voir mon code secret » (ou « Créer un code secret »). Tu peux aussi supprimer ton compte au même endroit.</p>
   <form id="demande">
     <label for="pseudo">Pseudo</label>
     <input id="pseudo" autocomplete="off" required>
@@ -26,13 +26,30 @@
     <button>Supprimer définitivement</button>
   </form>
   <p id="etat" role="status"></p>
-  <p><a href="/confidentialite">Confidentialité</a></p>
+  <p><a id="regles" href="/confidentialite">Confidentialité</a></p>
   <script>
+    const anglais = !navigator.language.startsWith('fr');
+    const dit = (fr, en) => (anglais ? en : fr);
+    if (anglais) {
+      document.documentElement.lang = 'en';
+      document.title = 'Delete my account, Fishing Evolved';
+      const textes = {
+        h1: 'Delete my Fishing Evolved account',
+        '#effet': 'Your nickname, your online game, its copies and your records will be erased. This is permanent. The game kept on your device is not affected.',
+        '#aide': 'Your secret code is in the game: Settings, Save, “See my secret code” (or “Create a secret code”). You can also delete your account in the same place.',
+        'label[for=pseudo]': 'Nickname',
+        'label[for=code]': 'Secret code',
+        button: 'Delete permanently',
+        '#regles': 'Privacy',
+      };
+      for (const [ou, texte] of Object.entries(textes)) document.querySelector(ou).textContent = texte;
+      document.getElementById('regles').href = '/confidentialite#en';
+    }
     const etat = document.getElementById('etat');
     const appel = async (methode, chemin, corps, jeton) => {
       const r = await fetch(`/api/${chemin}`, {
         method: methode,
-        headers: jeton ? { authorization: `Bearer ${jeton}` } : {},
+        headers: { 'accept-language': dit('fr', 'en'), ...(jeton && { authorization: `Bearer ${jeton}` }) },
         body: corps && JSON.stringify(corps),
       });
       const j = await r.json();
@@ -44,18 +61,18 @@
       e.preventDefault();
       const bouton = e.target.querySelector('button');
       bouton.disabled = true;
-      etat.textContent = 'Un instant…';
+      etat.textContent = dit('Un instant…', 'One moment…');
       try {
         const compte = await appel('POST', 'login', { code: document.getElementById('code').value, device: 'Suppression' });
         if (simple(compte.name) !== simple(document.getElementById('pseudo').value)) {
           await appel('POST', 'logout', {}, compte.token);
-          throw new Error('Ce pseudo ne correspond pas à ce code.');
+          throw new Error(dit('Ce pseudo ne correspond pas à ce code.', 'This nickname doesn\'t match this code.'));
         }
         await appel('DELETE', 'account', null, compte.token);
-        etat.textContent = 'Ton compte est supprimé.';
+        etat.textContent = dit('Ton compte est supprimé.', 'Your account has been deleted.');
         e.target.remove();
       } catch (err) {
-        etat.textContent = err instanceof TypeError ? 'Pas de connexion. Réessaie dans un instant.' : err.message;
+        etat.textContent = err instanceof TypeError ? dit('Pas de connexion. Réessaie dans un instant.', 'No connection. Try again in a moment.') : err.message;
         bouton.disabled = false;
       }
     });

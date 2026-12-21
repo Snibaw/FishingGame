@@ -45,8 +45,18 @@
   <div id="jeu">
     <div id="attente"><img src="icons/icon-192.png" alt=""><span id="message">Chargement…</span></div>
   </div>
-  <noscript>Active JavaScript pour jouer.</noscript>
+  <noscript>Active JavaScript pour jouer. / Turn on JavaScript to play.</noscript>
   <script>
+    // Même règle que lib/lang.dart : le choix fait dans le jeu, sinon la langue de l'appareil.
+    let langue = null;
+    try { langue = JSON.parse(localStorage.getItem('flutter.lang')); } catch {}
+    const anglais = langue ? langue === 'en' : !navigator.language.startsWith('fr');
+    const pasDeConnexion = anglais ? 'No connection. Try again in a moment.' : 'Pas de connexion. Réessaie dans un instant.';
+    if (anglais) {
+      document.documentElement.lang = 'en';
+      document.getElementById('message').textContent = 'Loading…';
+      document.getElementById('aide').innerHTML = 'Mouse, or arrow keys<br>Space: tap or power<br>Esc: pause';
+    }
     const bulles = document.getElementById('bulles');
     for (let i = 0; i < 26; i++) {
       const b = document.createElement('i'), t = 8 + Math.random() * 30;
@@ -69,7 +79,7 @@
     function lancer() {
       const s = document.createElement('script');
       s.src = 'flutter_bootstrap.js';
-      s.onerror = () => { document.getElementById('message').textContent = 'Pas de connexion. Réessaie dans un instant.'; };
+      s.onerror = () => { document.getElementById('message').textContent = pasDeConnexion; };
       document.body.append(s);
     }
     versionPrete().catch(() => {}).then(lancer);

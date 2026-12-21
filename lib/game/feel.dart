@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../lang.dart';
 import 'audio/audio.dart';
 
 /// Bruitages du jeu (fichiers de assets/sounds, fabriqués par tool/make_sounds.py).
@@ -81,15 +82,15 @@ class Feel {
   static bool _paused = false;
 
   /// Annonces en plongée (clé, intitulé). Le joueur choisit lesquelles s'affichent.
-  static const announceKinds = [
-    ('argente', 'Poisson argenté'),
-    ('dore', 'Poisson doré'),
-    ('arcEnCiel', 'Poisson arc-en-ciel'),
-    ('fantome', 'Poisson fantôme'),
-    ('shiny', 'Couleur alternative'),
-    ('legendaire', 'Poisson légendaire'),
+  static List<(String, String)> get announceKinds => [
+    ('argente', tr('Poisson argenté', 'Silver fish')),
+    ('dore', tr('Poisson doré', 'Golden fish')),
+    ('arcEnCiel', tr('Poisson arc-en-ciel', 'Rainbow fish')),
+    ('fantome', tr('Poisson fantôme', 'Ghost fish')),
+    ('shiny', tr('Couleur alternative', 'Alternate color')),
+    ('legendaire', tr('Poisson légendaire', 'Legendary fish')),
     ('boss', 'Boss'),
-    ('recherche', 'Poisson recherché'),
+    ('recherche', tr('Poisson recherché', 'Wanted fish')),
   ];
 
   /// Toutes allumées sauf l'argenté (trop fréquent : il n'était pas annoncé avant).

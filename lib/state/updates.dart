@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../lang.dart';
+
 /// Une version plus récente publiée sur GitHub (Releases).
 class NewVersion {
   const NewVersion(this.build, this.url, this.notes);
@@ -44,14 +46,14 @@ class Updates {
   }
 
   static Future<UpdateCheck> check() async {
-    if (!enabled) return const UpdateCheck(error: 'Version Play Store : elle se met à jour toute seule.');
+    if (!enabled) return UpdateCheck(error: tr('Version Play Store : elle se met à jour toute seule.', 'Play Store version: it updates on its own.'));
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 6);
     try {
       final req = await client.getUrl(Uri.parse('https://api.github.com/repos/Snibaw/FishingGame/releases/latest'));
       req.headers.set(HttpHeaders.acceptHeader, 'application/vnd.github+json');
       req.headers.set(HttpHeaders.userAgentHeader, 'FishingEvolved');
       final res = await req.close().timeout(const Duration(seconds: 8));
-      if (res.statusCode != 200) return UpdateCheck(error: 'GitHub ne répond pas (code ${res.statusCode}).');
+      if (res.statusCode != 200) return UpdateCheck(error: tr('GitHub ne répond pas (code ${res.statusCode}).', 'GitHub isn\'t responding (code ${res.statusCode}).'));
       final j = jsonDecode(await res.transform(utf8.decoder).join()) as Map<String, dynamic>;
       final tag = j['tag_name'] as String? ?? '';
       final n = int.tryParse(tag.replaceFirst('build-', '')) ?? 0;
@@ -69,9 +71,9 @@ class Updates {
       return UpdateCheck(
           version: NewVersion(n, apk ?? j['html_url'] as String? ?? 'https://github.com/Snibaw/FishingGame/releases/latest', body));
     } on SocketException {
-      return const UpdateCheck(error: 'Pas de connexion internet.');
+      return UpdateCheck(error: tr('Pas de connexion internet.', 'No internet connection.'));
     } catch (e) {
-      return const UpdateCheck(error: 'Vérification impossible pour le moment.');
+      return UpdateCheck(error: tr('Vérification impossible pour le moment.', 'Can\'t check right now.'));
     } finally {
       client.close();
     }

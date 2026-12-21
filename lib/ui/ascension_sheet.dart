@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../lang.dart';
 import '../data/endgame.dart';
 import '../game/feel.dart';
 import '../state/player.dart';
@@ -45,7 +46,7 @@ class _Ascension extends StatelessWidget {
     final next = ready ? p.nextAscensionTier : null;
     final now = p.ascensionGoldMult, after = now + 0.5 + p.pendingAscensionBossBonus;
     final nowS = p.ascensionScaleMult;
-    String x(double m) => '×${m.toStringAsFixed(2).replaceAll('.', ',')}';
+    String x(double m) => '×${m.toStringAsFixed(2).dec}';
     final relocked = [for (var w = 1; w < Player.playableWorlds; w++) if (p.ascensions >= Player.worldAscensions[w]) w];
     return Column(children: [
       Expanded(
@@ -59,36 +60,36 @@ class _Ascension extends StatelessWidget {
             const SizedBox(height: 14),
             // Les gains, en grand.
             Row(children: [
-              _Prize(icon: 'pearl', value: '+${shortNumber(pearls)}', label: 'perles'),
+              _Prize(icon: 'pearl', value: '+${shortNumber(pearls)}', label: tr('perles', 'pearls')),
               const SizedBox(width: 8),
-              _Prize(icon: 'star', value: '+${p.starsIfAscendNow}', label: p.starsIfAscendNow > 1 ? 'étoiles' : 'étoile'),
+              _Prize(icon: 'star', value: '+${p.starsIfAscendNow}', label: p.starsIfAscendNow > 1 ? tr('étoiles', 'stars') : tr('étoile', 'star')),
               const SizedBox(width: 8),
-              const _Prize(icon: 'card', value: '+1 niveau', label: 'carte au choix'),
+              _Prize(icon: 'card', value: tr('+1 niveau', '+1 level'), label: tr('carte au choix', 'card of your choice')),
             ]),
             const SizedBox(height: 10),
             _Box(
               children: [
                 _Change('card', Player.ascensionTierNames[tier]),
-                _Change('coin', 'Or et XP', x(now), x(after)),
-                _Change('scale', 'Écailles et perles', x(nowS), x(nowS + 0.25)),
+                _Change('coin', tr('Or et XP', 'Gold and XP'), x(now), x(after)),
+                _Change('scale', tr('Écailles et perles', 'Scales and pearls'), x(nowS), x(nowS + 0.25)),
                 if (next != null)
-                  _Change('trophy', 'Au niveau $next',
-                      '', '${Player.ascensionTierNames[max(0, p.ascensionTierAt(next))]}, +${shortNumber((p.pearlsAt(next) * p.pearlGainMult).round())} perles'),
+                  _Change('trophy', tr('Au niveau $next', 'At level $next'),
+                      '', tr('${Player.ascensionTierNames[max(0, p.ascensionTierAt(next))]}, +${shortNumber((p.pearlsAt(next) * p.pearlGainMult).round())} perles', '${Player.ascensionTierNames[max(0, p.ascensionTierAt(next))]}, +${shortNumber((p.pearlsAt(next) * p.pearlGainMult).round())} pearls')),
                 if (p.belowBestAscension)
-                  _Change('trophy', 'Au-delà du niveau ${p.bestAscensionLevel} (ton record)', '', 'récompenses entières'),
+                  _Change('trophy', tr('Au-delà du niveau ${p.bestAscensionLevel} (ton record)', 'Past level ${p.bestAscensionLevel} (your record)'), '', tr('récompenses entières', 'full rewards')),
               ],
             ),
-            const _Title('Tu gardes', Color(0xFF11998D), Icons.verified_rounded),
+            _Title(tr('Tu gardes', 'You keep'), Color(0xFF11998D), Icons.verified_rounded),
             _Chips([
-              'Cartes et doublons',
-              'Écailles et perles',
-              'Bestiaire et succès',
-              if (p.fleet.isNotEmpty) 'Bateaux et marins',
-              if (p.ascensions >= 3) ...['Monuments', 'Aquarium', 'Compagnons', 'Étoiles'],
+              tr('Cartes et doublons', 'Cards and duplicates'),
+              tr('Écailles et perles', 'Scales and pearls'),
+              tr('Bestiaire et succès', 'Bestiary and achievements'),
+              if (p.fleet.isNotEmpty) tr('Bateaux et marins', 'Boats and sailors'),
+              if (p.ascensions >= 3) ...['Monuments', 'Aquarium', tr('Compagnons', 'Companions'), tr('Étoiles', 'Stars')],
               if (p.bathyscapheStage > 0) 'Bathyscaphe',
             ], const Color(0xFFDFF6F2), const Color(0xFF0B6F66)),
-            const _Title('Ça repart de zéro', Sea.coralShadow, Icons.refresh_rounded),
-            const _Chips(['Niveau', 'Or', 'Canne à pêche', 'Appâts', 'Boss (ils reviennent)'], Color(0xFFFFE9E1), Color(0xFFA83F22)),
+            _Title(tr('Ça repart de zéro', 'Starts from scratch'), Sea.coralShadow, Icons.refresh_rounded),
+            _Chips([tr('Niveau', 'Level'), tr('Or', 'Gold'), tr('Canne à pêche', 'Fishing rod'), tr('Appâts', 'Bait'), tr('Boss (ils reviennent)', 'Bosses (they come back)')], Color(0xFFFFE9E1), Color(0xFFA83F22)),
             if (relocked.isNotEmpty) ...[
               const SizedBox(height: 10),
               for (final w in relocked)
@@ -98,7 +99,7 @@ class _Ascension extends StatelessWidget {
                     const Icon(Icons.lock_clock_rounded, color: Sea.coralShadow, size: 20),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text('${Player.worldNames[w]} : de nouveau au niveau ${Player.worldMinLevels[w]}',
+                      child: Text(tr('${Player.worldNames[w]} : de nouveau au niveau ${Player.worldMinLevels[w]}', '${Player.worldNames[w]}: again at level ${Player.worldMinLevels[w]}'),
                           style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w700, fontSize: 14)),
                     ),
                   ]),
@@ -106,12 +107,12 @@ class _Ascension extends StatelessWidget {
             ],
             if (p.fleet.isNotEmpty) ...[
               const SizedBox(height: 8),
-              const Text('Les cales de tes bateaux sont récoltées juste avant.',
+              Text(tr('Les cales de tes bateaux sont récoltées juste avant.', 'Your boats\' holds are collected right before.'),
                   style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13.5)),
             ],
             if (p.oath case final o?) _CurrentOath(player: p, oath: o),
             if (p.ascensions >= Player.oathMinAscension - 1) ...[
-              const _Title('Défi du prochain cycle', _violet, Icons.local_fire_department_rounded),
+              _Title(tr('Défi du prochain cycle', 'Challenge for the next cycle'), _violet, Icons.local_fire_department_rounded),
               for (final o in Oath.values) _OathTile(player: p, oath: o),
             ],
           ],
@@ -122,7 +123,7 @@ class _Ascension extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
           child: RopeButton(
-            label: ready ? 'Faire l\'ascension' : 'Niveau $need requis',
+            label: ready ? tr('Faire l\'ascension', 'Ascend') : tr('Niveau $need requis', 'Level $need required'),
             width: 280,
             height: 58,
             fontSize: 20,
@@ -145,18 +146,18 @@ class _Ascension extends StatelessWidget {
         child: WoodPanel(
           padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('Repartir au niveau 1 ?', style: TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
+            Text(tr('Repartir au niveau 1 ?', 'Start again at level 1?'), style: TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
             const SizedBox(height: 8),
-            Text('Tu gagnes ${shortNumber(pearls)} perles. Ton or et ta canne repartent de zéro.',
+            Text(tr('Tu gagnes ${shortNumber(pearls)} perles. Ton or et ta canne repartent de zéro.', 'You earn ${shortNumber(pearls)} pearls. Your gold and rod start from scratch.'),
                 textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontSize: 15)),
             if (o != null) ...[
               const SizedBox(height: 8),
-              Text('Défi ${o.label} : ${o.penalty.toLowerCase()}, pendant tout le cycle.',
+              Text(tr('Défi ${o.label} : ${o.penalty.toLowerCase()}, pendant tout le cycle.', '${o.label} challenge: ${o.penalty.toLowerCase()}, for the whole cycle.'),
                   textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF7A4DB8), fontSize: 15, fontWeight: FontWeight.w800)),
             ],
             const SizedBox(height: 16),
-            RopeButton(label: 'Ascension !', width: 220, height: 52, fontSize: 18, onTap: () => Navigator.pop(d, true)),
-            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Pas encore', style: TextStyle(color: Sea.inkSoft))),
+            RopeButton(label: tr('Ascension !', 'Ascend!'), width: 220, height: 52, fontSize: 18, onTap: () => Navigator.pop(d, true)),
+            TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Pas encore', 'Not yet'), style: TextStyle(color: Sea.inkSoft))),
           ]),
         ),
       ),
@@ -191,8 +192,8 @@ class _Climb extends StatelessWidget {
           const GameIcon('ascension', size: 40),
           const SizedBox(width: 10),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Niveau ${player.level}', style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900, height: 1.05)),
-            Text(player.ascensions == 0 ? 'Première ascension' : 'Déjà ${player.ascensions} faite${player.ascensions > 1 ? 's' : ''}',
+            Text(tr('Niveau ${player.level}', 'Level ${player.level}'), style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900, height: 1.05)),
+            Text(player.ascensions == 0 ? tr('Première ascension', 'First ascension') : tr('Déjà ${player.ascensions} faite${player.ascensions > 1 ? 's' : ''}', 'Already done ${player.ascensions} time${player.ascensions > 1 ? 's' : ''}'),
                 style: const TextStyle(color: Color(0xDDFFFFFF), fontSize: 14, fontWeight: FontWeight.w700)),
           ]),
         ]),
@@ -365,7 +366,7 @@ class _Ranks extends StatelessWidget {
               child: Column(children: [
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text('Niv. ${Oath.rankLevels[i]}',
+                  child: Text(tr('Niv. ${Oath.rankLevels[i]}', 'Lv. ${Oath.rankLevels[i]}'),
                       style: TextStyle(color: i < rank ? const Color(0xDDFFFFFF) : Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 12)),
                 ),
                 Text('+${oath.rankGains[i]}${oath.unit}',
@@ -388,7 +389,7 @@ class _CurrentOath extends StatelessWidget {
     final rank = player.oathRankOf(oath), reached = Oath.rankAt(player.level);
     final next = max(rank, reached);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const _Title('Défi en cours', _violet, Icons.local_fire_department_rounded),
+      _Title(tr('Défi en cours', 'Current challenge'), _violet, Icons.local_fire_department_rounded),
       Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
@@ -398,15 +399,15 @@ class _CurrentOath extends StatelessWidget {
             Expanded(child: Text(oath.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15.5))),
             TextButton(
               onPressed: player.dropOath,
-              child: const Text('Abandonner', style: TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800)),
+              child: Text(tr('Abandonner', 'Give up'), style: TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800)),
             ),
           ]),
           Text(
               reached > rank
-                  ? 'Rang ${Oath.rankNames[reached - 1]} gagné si tu fais l\'ascension maintenant.'
+                  ? tr('Rang ${Oath.rankNames[reached - 1]} gagné si tu fais l\'ascension maintenant.', 'Rank ${Oath.rankNames[reached - 1]} earned if you ascend now.')
                   : next < Oath.maxRank
-                      ? 'Rang ${Oath.rankNames[next]} au niveau ${Oath.rankLevels[next]}.'
-                      : 'Tous les rangs sont gagnés.',
+                      ? tr('Rang ${Oath.rankNames[next]} au niveau ${Oath.rankLevels[next]}.', 'Rank ${Oath.rankNames[next]} at level ${Oath.rankLevels[next]}.')
+                      : tr('Tous les rangs sont gagnés.', 'Every rank is earned.'),
               style: const TextStyle(color: _gain, fontWeight: FontWeight.w800, fontSize: 13.5)),
           const SizedBox(height: 8),
           _Ranks(oath: oath, rank: rank, reached: reached),
@@ -446,7 +447,7 @@ class _OathTile extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(oath.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15.5)),
                 Text(oath.penalty, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w700, fontSize: 13.5)),
-                Text(bonus > 0 ? 'Bonus gagné : +$bonus${oath.unit} ${oath.gain}' : 'Chaque rang donne plus ${oath.gain}, pour toujours',
+                Text(bonus > 0 ? tr('Bonus gagné : +$bonus${oath.unit} ${oath.gain}', 'Bonus earned: +$bonus${oath.unit} ${oath.gain}') : tr('Chaque rang donne plus ${oath.gain}, pour toujours', 'Each rank gives more ${oath.gain.replaceFirst('of ', '')}, forever'),
                     style: const TextStyle(color: _gain, fontWeight: FontWeight.w800, fontSize: 13.5)),
               ]),
             ),

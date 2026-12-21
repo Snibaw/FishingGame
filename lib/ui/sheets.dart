@@ -16,6 +16,7 @@ import '../data/zones.dart';
 import '../game/fish_painter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../lang.dart';
 import '../state/boards.dart';
 import '../state/online.dart';
 import '../state/updates.dart';
@@ -129,10 +130,10 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     switch (player.world) {
-                      1 => 'Canne en os',
-                      2 => 'Canne d\'obsidienne',
-                      3 => 'Canne stellaire',
-                      _ => 'Améliorations',
+                      1 => tr('Canne en os', 'Bone rod'),
+                      2 => tr('Canne d\'obsidienne', 'Obsidian rod'),
+                      3 => tr('Canne stellaire', 'Stellar rod'),
+                      _ => tr('Améliorations', 'Upgrades'),
                     },
                     style: Sea.titleStyle,
                   ),
@@ -157,8 +158,8 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(children: [
-                            const Expanded(
-                              child: Text('Surcharge de canne',
+                            Expanded(
+                              child: Text(tr('Surcharge de canne', 'Rod overcharge'),
                                   style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
                             ),
                             Text('${player.currentRodOvercharge}/10',
@@ -167,17 +168,17 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
                           const SizedBox(height: 6),
                           for (final line in [
                             player.currentRodOvercharge >= 10
-                                ? '+30 % d\'or'
-                                : '+${player.currentRodOvercharge * 3} % d\'or (+3 % / niv.)',
+                                ? tr('+30 % d\'or', '+30% gold')
+                                : tr('+${player.currentRodOvercharge * 3} % d\'or (+3 % / niv.)', '+${player.currentRodOvercharge * 3}% gold (+3% / lv.)'),
                             player.currentRodOvercharge >= 10
-                                ? '+30 % d\'air'
-                                : '+${player.currentRodOvercharge * 3} % d\'air (+3 % / niv.)',
+                                ? tr('+30 % d\'air', '+30% air')
+                                : tr('+${player.currentRodOvercharge * 3} % d\'air (+3 % / niv.)', '+${player.currentRodOvercharge * 3}% air (+3% / lv.)'),
                             player.currentRodOvercharge >= 10
-                                ? '+30 % de vitesse'
-                                : '+${player.currentRodOvercharge * 3} % de vitesse (+3 % / niv.)',
+                                ? tr('+30 % de vitesse', '+30% speed')
+                                : tr('+${player.currentRodOvercharge * 3} % de vitesse (+3 % / niv.)', '+${player.currentRodOvercharge * 3}% speed (+3% / lv.)'),
                             player.currentRodOvercharge >= 10
-                                ? 'Abysses 1000–2000 m ouverts'
-                                : 'Niv. 10 : ouvre 1000–2000 m',
+                                ? tr('Abysses 1000–2000 m ouverts', 'Abyss 1000–2000 m open')
+                                : tr('Niv. 10 : ouvre 1000–2000 m', 'Lv. 10: opens 1000–2000 m'),
                           ])
                             Padding(
                               padding: const EdgeInsets.only(bottom: 2),
@@ -204,7 +205,7 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
                                       }
                                     : null,
                                 child: Text(
-                                  'Surcharger : ${shortNumber(player.rodOverchargeCost())} or',
+                                  tr('Surcharger : ${shortNumber(player.rodOverchargeCost())} or', 'Overcharge: ${shortNumber(player.rodOverchargeCost())} gold'),
                                   style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
                                 ),
                               ),
@@ -212,13 +213,13 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
                           ],
                         ],
                       )
-                    : const Row(
+                    : Row(
                         children: [
                           Icon(Icons.lock_rounded, color: Color(0xFF607D8B), size: 22),
                           SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'Surcharge de canne',
+                              tr('Surcharge de canne', 'Rod overcharge'),
                               style: TextStyle(color: Color(0xFF546E7A), fontWeight: FontWeight.w900, fontSize: 15),
                             ),
                           ),
@@ -232,7 +233,7 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: Text(
-                  'Nouvelle amélioration au niveau ${Upgrade.values.where((u) => u != Upgrade.coque && player.upgradeVisible(u) && u.maxLevel > 0 && player.level < u.unlockLevel).map((u) => u.unlockLevel).reduce(min)}',
+                  tr('Nouvelle amélioration au niveau ${Upgrade.values.where((u) => u != Upgrade.coque && player.upgradeVisible(u) && u.maxLevel > 0 && player.level < u.unlockLevel).map((u) => u.unlockLevel).reduce(min)}', 'New upgrade at level ${Upgrade.values.where((u) => u != Upgrade.coque && player.upgradeVisible(u) && u.maxLevel > 0 && player.level < u.unlockLevel).map((u) => u.unlockLevel).reduce(min)}'),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Sea.inkSoft),
                 ),
@@ -335,7 +336,7 @@ class _UpgradeTileState extends State<_UpgradeTile> {
         : !player.upgradeOpen(upgrade)
             ? 'Ascension 1'
             : player.level < upgrade.unlockLevel
-                ? 'Niveau ${upgrade.unlockLevel}'
+                ? tr('Niveau ${upgrade.unlockLevel}', 'Level ${upgrade.unlockLevel}')
                 : null;
     final cost = player.upgradeCost(upgrade);
     final isNew = !player.seenUpgrades.contains(upgrade.name);
@@ -367,7 +368,7 @@ class _UpgradeTileState extends State<_UpgradeTile> {
                   Text.rich(TextSpan(children: [
                     TextSpan(text: upgrade.label, style: const TextStyle(fontWeight: FontWeight.bold, color: Sea.ink, fontSize: 16)),
                     TextSpan(
-                        text: over ? '   Surcharge +${lvl - upgrade.maxLevel}' : '   niv. $lvl/${upgrade.maxLevel}',
+                        text: over ? tr('   Surcharge +${lvl - upgrade.maxLevel}', '   Overcharge +${lvl - upgrade.maxLevel}') : tr('   niv. $lvl/${upgrade.maxLevel}', '   lv. $lvl/${upgrade.maxLevel}'),
                         style: TextStyle(color: over ? Sea.coral : Sea.inkSoft, fontSize: 13, fontWeight: over ? FontWeight.w800 : FontWeight.normal)),
                   ])),
                   Text(upgrade.description, style: const TextStyle(color: Sea.inkSoft)),
@@ -408,13 +409,13 @@ class _UpgradeTileState extends State<_UpgradeTile> {
       ),
       ),
       // « Nouveau » toujours dans le coin en haut à droite de la carte.
-      if (isNew) const Positioned(right: 2, top: -4, child: _Tag('Nouveau', Sea.coralShadow, solid: true)),
+      if (isNew) Positioned(right: 2, top: -4, child: _Tag(tr('Nouveau', 'New'), Sea.coralShadow, solid: true)),
     ]);
   }
 }
 
 Future<void> showBestiarySheet(BuildContext context, Player player) {
-  const shortWorldNames = ['La mer', 'Préhistoire', 'Volcanique', 'Astrale'];
+  final shortWorldNames = [tr('La mer', 'The Sea'), tr('Préhistoire', 'Prehistory'), tr('Volcanique', 'Volcanic'), tr('Astrale', 'Astral')];
   final unlockedWorlds = [
     for (var w = 0; w < Player.playableWorlds; w++)
       if (w == 0 || player.ascensions >= Player.worldAscensions[w] || player.bestiary.keys.any((id) => speciesById(id).world == w)) w,
@@ -454,19 +455,19 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(children: [
-                          const Expanded(
-                            child: Text('Bestiaire', style: Sea.titleStyle),
+                          Expanded(
+                            child: Text(tr('Bestiaire', 'Bestiary'), style: Sea.titleStyle),
                           ),
                           FilledButton.icon(
                             style: FilledButton.styleFrom(backgroundColor: Sea.teal, padding: const EdgeInsets.symmetric(horizontal: 12)),
                             onPressed: () => showRegionMap(ctx, player),
                             icon: const Icon(Icons.map_rounded, size: 18),
-                            label: const Text('Carte'),
+                            label: Text(tr('Carte', 'Map')),
                           ),
                           const SizedBox(width: 6),
                           IconButton.filled(
                             style: IconButton.styleFrom(backgroundColor: Sea.coral),
-                            tooltip: 'Exemple d\'espèce et de variante',
+                            tooltip: tr('Exemple d\'espèce et de variante', 'Species and variant example'),
                             onPressed: () => showAquarium(ctx, player),
                             icon: const Icon(Icons.water_rounded, size: 20),
                           ),
@@ -479,7 +480,7 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
-                            '$worldGot / ${worldSpecies.length} espèces découvertes',
+                            tr('$worldGot / ${worldSpecies.length} espèces découvertes', '$worldGot / ${worldSpecies.length} species discovered'),
                             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Sea.inkSoft),
                           ),
                         ),
@@ -487,7 +488,7 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
                           const SizedBox(height: 10),
                           Builder(
                             builder: (btn) => RopeButton(
-                              label: 'Tout découvrir (${player.unclaimedSpecies})',
+                              label: tr('Tout découvrir (${player.unclaimedSpecies})', 'Reveal all (${player.unclaimedSpecies})'),
                               height: 46,
                               fontSize: 17,
                               onTap: () {
@@ -576,8 +577,8 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
                     sliver: SliverToBoxAdapter(
                       child: Text(
                         player.bestDepthOf(z.world) >= z.top
-                            ? '${z.label}  (${z.top.round()} m${z.bottomless ? ' et plus' : ' à ${z.bottom.round()} m'})'
-                            : 'Zone inconnue',
+                            ? tr('${z.label}  (${z.top.round()} m${z.bottomless ? ' et plus' : ' à ${z.bottom.round()} m'})', '${z.label}  (${z.top.round()} m${z.bottomless ? ' and more' : ' to ${z.bottom.round()} m'})')
+                            : tr('Zone inconnue', 'Unknown area'),
                         style: const TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w800, fontSize: 16),
                       ),
                     ),
@@ -640,8 +641,8 @@ class _ZoneCollection extends StatelessWidget {
         Expanded(
           child: Text(
             claimed
-                ? 'Collection complète, récompense ramassée'
-                : 'Collection $got/${list.length} : ${Player.zoneCollectionScales(zone)} écailles et un tirage de carte',
+                ? tr('Collection complète, récompense ramassée', 'Collection complete, reward collected')
+                : tr('Collection $got/${list.length} : ${Player.zoneCollectionScales(zone)} écailles et un tirage de carte', 'Collection $got/${list.length}: ${Player.zoneCollectionScales(zone)} scales and a card draw'),
             style: TextStyle(color: claimed ? Sea.inkSoft : Sea.ink, fontWeight: FontWeight.w700, fontSize: 13),
           ),
         ),
@@ -653,7 +654,7 @@ class _ZoneCollection extends StatelessWidget {
               Feel.medium();
               player.claimZoneCollection(zone);
             },
-            child: const Text('Ramasser'),
+            child: Text(tr('Ramasser', 'Collect')),
           ),
       ]),
     );
@@ -673,8 +674,8 @@ Future<void> showStreakSheet(BuildContext context, Player player, int day) {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('Le cadeau du jour', style: Sea.titleStyle, textAlign: TextAlign.center),
-              Text('Jour $day de ta série. Reviens demain pour le suivant !',
+              Text(tr('Le cadeau du jour', 'Gift of the day'), style: Sea.titleStyle, textAlign: TextAlign.center),
+              Text(tr('Jour $day de ta série. Reviens demain pour le suivant !', 'Day $day of your streak. Come back tomorrow for the next one!'),
                   textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft)),
               const SizedBox(height: 14),
               Wrap(
@@ -688,7 +689,7 @@ Future<void> showStreakSheet(BuildContext context, Player player, int day) {
               const SizedBox(height: 16),
               Center(
                 child: RopeButton(
-                  label: 'Récupérer',
+                  label: tr('Récupérer', 'Collect'),
                   width: 200,
                   onTap: () {
                     if (claimed) return;
@@ -752,7 +753,7 @@ class _StreakTile extends StatelessWidget {
       ),
       child: Stack(alignment: Alignment.center, children: [
         Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [
-          Text('Jour $day', style: TextStyle(color: isToday ? Sea.coral : Sea.inkSoft, fontWeight: FontWeight.w900, fontSize: 12)),
+          Text(tr('Jour $day', 'Day $day'), style: TextStyle(color: isToday ? Sea.coral : Sea.inkSoft, fontWeight: FontWeight.w900, fontSize: 12)),
           const SizedBox(height: 4),
           Row(mainAxisSize: MainAxisSize.min, children: [
             GameIcon(r.icon, size: r.big ? 34 : 28),
@@ -855,7 +856,7 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       FishIcon(species: s, size: 100, silhouette: !known || fresh),
-                      Text(known && !fresh ? s.name : (fresh ? 'Nouveau !' : '???'),
+                      Text(known && !fresh ? s.name : (fresh ? tr('Nouveau !', 'New!') : '???'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
@@ -863,9 +864,9 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
                       Text(s.rarity.label, style: TextStyle(color: s.rarity.color, fontSize: 12)),
                       Text(
                         fresh
-                            ? 'Touche pour découvrir'
+                            ? tr('Touche pour découvrir', 'Tap to reveal')
                             : known
-                                ? '${e.count} prise${e.count > 1 ? 's' : ''}, ${e.bestSize.toStringAsFixed(0)} cm'
+                                ? tr('${e.count} prise${e.count > 1 ? 's' : ''}, ${e.bestSize.toStringAsFixed(0)} cm', '${e.count} caught, ${e.bestSize.toStringAsFixed(0)} cm')
                                 : '${s.minDepth.round()}–${s.maxDepth.round()} m',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -974,24 +975,24 @@ Future<void> showSpeciesSheet(BuildContext context, Player player, Species s) {
                   padding: const EdgeInsets.symmetric(horizontal: 36),
                   child: FittedBox(fit: BoxFit.scaleDown, child: Text(s.name, style: Sea.titleStyle)),
                 ),
-                Text(s.boss ? 'Boss ${s.rarity.label.toLowerCase()}' : s.rarity.label,
+                Text(s.boss ? tr('Boss ${s.rarity.label.toLowerCase()}', '${s.rarity.label} boss') : s.rarity.label,
                     style: TextStyle(color: s.rarity.color, fontSize: 16, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
                 FishIcon(species: s, size: 200),
                 if (stars > 0)
                   Text('★' * stars + '☆' * (3 - stars), style: const TextStyle(color: Color(0xFFE0573A), fontSize: 22)),
                 const SizedBox(height: 8),
-                row('Zone', zone.label),
-                row('Profondeur', '${s.minDepth.round()}–${s.maxDepth.round()} m'),
-                row('Taille moyenne', '${s.sizeCm.round()} cm'),
-                row('Ton record', '${e.bestSize.round()} cm', const Color(0xFFE0573A)),
-                row('Prix moyen', '${shortNumber(s.value)} or'),
-                row('Attrapés', '${e.count}'),
+                row(tr('Zone', 'Area'), zone.label),
+                row(tr('Profondeur', 'Depth'), '${s.minDepth.round()}–${s.maxDepth.round()} m'),
+                row(tr('Taille moyenne', 'Average size'), '${s.sizeCm.round()} cm'),
+                row(tr('Ton record', 'Your record'), '${e.bestSize.round()} cm', const Color(0xFFE0573A)),
+                row(tr('Prix moyen', 'Average price'), tr('${shortNumber(s.value)} or', '${shortNumber(s.value)} gold')),
+                row(tr('Attrapés', 'Caught'), '${e.count}'),
                 if (s.hasVariants) ...[
                 const SizedBox(height: 12),
-                const Align(
+                Align(
                   alignment: Alignment.centerLeft,
-                  child: Text('Variantes', style: TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w800, fontSize: 16)),
+                  child: Text(tr('Variantes', 'Variants'), style: TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w800, fontSize: 16)),
                 ),
                 const SizedBox(height: 6),
                 Wrap(
@@ -1034,7 +1035,7 @@ Future<void> showSpeciesSheet(BuildContext context, Player player, Species s) {
                         border: Border.all(color: wanted ? Sea.rare : Colors.transparent, width: 3),
                       ),
                       child: RopeButton(
-                        label: wanted ? 'Recherché' : 'Rechercher',
+                        label: wanted ? tr('Recherché', 'Wanted') : tr('Rechercher', 'Set as wanted'),
                         icon: 'wanted',
                         color: wanted ? Sea.teal : Sea.coral,
                         shadow: wanted ? Sea.tealShadow : Sea.coralShadow,
@@ -1073,7 +1074,7 @@ Future<void> showSpeciesSheet(BuildContext context, Player player, Species s) {
             child: IconButton(
               onPressed: () => Navigator.pop(ctx),
               icon: const Icon(Icons.close_rounded, color: Sea.inkSoft, size: 30),
-              tooltip: 'Fermer',
+              tooltip: tr('Fermer', 'Close'),
             ),
           ),
           ]),
@@ -1090,7 +1091,8 @@ Future<void> showDiveLoot(BuildContext context,
     required List<ChestReward> chests,
     required double mult,
     int pearls = 0,
-    String title = 'Butin de plongée'}) {
+    String? title}) {
+  final lootTitle = title ?? tr('Butin de plongée', 'Dive loot');
   if (chests.isNotEmpty) Feel.play(Sfx.coffre);
   final gold = catches.fold<int>(0, (a, c) => a + c.value) + chests.fold<int>(0, (a, r) => a + r.gold);
   final scales = catches.fold<int>(0, (a, c) => a + c.scales) + chests.fold<int>(0, (a, r) => a + r.scales);
@@ -1101,10 +1103,10 @@ Future<void> showDiveLoot(BuildContext context,
   Wallet.hold(gains);
   int count(ChestTier t) => chests.where((r) => r.tier == t).length;
   final tiles = <(String, String, int)>[
-    if (catches.isNotEmpty) ('fish', catches.length > 1 ? 'Poissons' : 'Poisson', catches.length),
-    if (count(ChestTier.bouteille) > 0) ('bottle', count(ChestTier.bouteille) > 1 ? 'Bouteilles' : 'Bouteille', count(ChestTier.bouteille)),
-    if (count(ChestTier.coffre) > 0) ('chest', count(ChestTier.coffre) > 1 ? 'Coffres' : 'Coffre', count(ChestTier.coffre)),
-    if (count(ChestTier.grosCoffre) > 0) ('chest', 'Gros coffre', count(ChestTier.grosCoffre)),
+    if (catches.isNotEmpty) ('fish', catches.length > 1 ? tr('Poissons', 'Fish') : tr('Poisson', 'Fish'), catches.length),
+    if (count(ChestTier.bouteille) > 0) ('bottle', count(ChestTier.bouteille) > 1 ? tr('Bouteilles', 'Bottles') : tr('Bouteille', 'Bottle'), count(ChestTier.bouteille)),
+    if (count(ChestTier.coffre) > 0) ('chest', count(ChestTier.coffre) > 1 ? tr('Coffres', 'Chests') : tr('Coffre', 'Chest'), count(ChestTier.coffre)),
+    if (count(ChestTier.grosCoffre) > 0) ('chest', tr('Gros coffre', 'Big chest'), count(ChestTier.grosCoffre)),
   ];
   Widget line(String icon, String label, String value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
@@ -1129,10 +1131,10 @@ Future<void> showDiveLoot(BuildContext context,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            FittedBox(fit: BoxFit.scaleDown, child: Text(title, style: Sea.titleStyle)),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(lootTitle, style: Sea.titleStyle)),
             if (depth > 0) ...[
               const SizedBox(height: 4),
-              Text('REMONTÉ DE ${depth.round()} M',
+              Text(tr('REMONTÉ DE ${depth.round()} M', 'BACK FROM ${depth.round()} M'),
                   style: const TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w800, letterSpacing: 1.5, fontSize: 13)),
             ],
             const SizedBox(height: 14),
@@ -1157,9 +1159,9 @@ Future<void> showDiveLoot(BuildContext context,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   child: Row(children: [
-                    const Expanded(
-                        child: Text('Esquives', style: TextStyle(color: Sea.title, fontWeight: FontWeight.w800, fontSize: 17))),
-                    Text('×${mult.toStringAsFixed(1).replaceAll('.', ',')}',
+                    Expanded(
+                        child: Text(tr('Esquives', 'Dodges'), style: TextStyle(color: Sea.title, fontWeight: FontWeight.w800, fontSize: 17))),
+                    Text('×${mult.toStringAsFixed(1).dec}',
                         style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w900, fontSize: 26)),
                   ]),
                 ),
@@ -1170,17 +1172,17 @@ Future<void> showDiveLoot(BuildContext context,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: Sea.row(0),
               child: Column(children: [
-                line('coin', 'Or', '+${shortNumber(gold)}'),
-                if (scales > 0) line('scale', 'Écailles', '+${shortNumber(scales)}'),
-                if (pearls > 0) line('pearl', 'Boss errant', '+${shortNumber(pearls)}'),
-                if (nacre > 0) line('black_nacre', 'Nacre noire', '+${shortNumber(nacre)}'),
+                line('coin', tr('Or', 'Gold'), '+${shortNumber(gold)}'),
+                if (scales > 0) line('scale', tr('Écailles', 'Scales'), '+${shortNumber(scales)}'),
+                if (pearls > 0) line('pearl', tr('Boss errant', 'Roaming boss'), '+${shortNumber(pearls)}'),
+                if (nacre > 0) line('black_nacre', tr('Nacre noire', 'Black nacre'), '+${shortNumber(nacre)}'),
                 if (xp > 0) line('xp', 'XP', '+${shortNumber(xp)}'),
               ]),
             ),
             const SizedBox(height: 16),
             Builder(
               builder: (bctx) => RopeButton(
-                  label: 'Récupérer',
+                  label: tr('Récupérer', 'Collect'),
                   width: 210,
                   height: 58,
                   onTap: () {
@@ -1279,7 +1281,7 @@ Future<void> showChallengesSheet(BuildContext context, Player player, {bool achi
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Tabs(
-                      labels: const ['Quêtes', 'Succès', 'Carnet'],
+                      labels: [tr('Quêtes', 'Quests'), tr('Succès', 'Achievements'), tr('Carnet', 'Logbook')],
                       badges: [player.claimableChallenges > 0, player.claimableAchievements > 0, player.carnetReady],
                       selected: tab,
                       onTap: (i) => setTab(() => tab = i),
@@ -1292,7 +1294,7 @@ Future<void> showChallengesSheet(BuildContext context, Player player, {bool achi
                         Padding(
                           padding: const EdgeInsets.only(bottom: 10),
                           child: RopeButton(
-                            label: 'Bateaux gagnés : $got sur $all',
+                            label: tr('Bateaux gagnés : $got sur $all', 'Boats earned: $got of $all'),
                             height: 46,
                             fontSize: 16,
                             color: Sea.title,
@@ -1322,8 +1324,8 @@ Future<void> showChallengesSheet(BuildContext context, Player player, {bool achi
                             Expanded(
                               child: Text(
                                 player.challengeBonusClaimed
-                                    ? 'Bonus des trois quêtes ramassé. À demain !'
-                                    : 'Les trois réussies : +${_short(player.questBonusScales)} écailles et +${_short(player.questBonusGold)} or',
+                                    ? tr('Bonus des trois quêtes ramassé. À demain !', 'Three-quest bonus collected. See you tomorrow!')
+                                    : tr('Les trois réussies : +${_short(player.questBonusScales)} écailles et +${_short(player.questBonusGold)} or', 'All three done: +${_short(player.questBonusScales)} scales and +${_short(player.questBonusGold)} gold'),
                                 style: const TextStyle(color: Sea.ink),
                               ),
                             ),
@@ -1333,7 +1335,7 @@ Future<void> showChallengesSheet(BuildContext context, Player player, {bool achi
                                   Feel.play(Sfx.pieces);
                                   player.claimChallengeBonus();
                                 },
-                                child: const Text('Ramasser'),
+                                child: Text(tr('Ramasser', 'Collect')),
                               ),
                           ],
                         ),
@@ -1378,9 +1380,11 @@ class Tabs extends StatelessWidget {
                 decoration: BoxDecoration(color: i == selected ? Sea.teal : Colors.transparent, borderRadius: BorderRadius.circular(18)),
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Flexible(
-                    child: Text(labels[i],
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: i == selected ? Colors.white : Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(labels[i],
+                          style: TextStyle(color: i == selected ? Colors.white : Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+                    ),
                   ),
                   if (i < badges.length && badges[i]) ...[
                     const SizedBox(width: 6),
@@ -1415,13 +1419,13 @@ class _AchievementsList extends StatelessWidget {
     }
     final done = player.achClaimed.length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('$done succès sur ${achievements.length} ramassés. Ils se gardent pour toujours, même après une ascension.',
+      Text(tr('$done succès sur ${achievements.length} ramassés. Ils se gardent pour toujours, même après une ascension.', '$done of ${achievements.length} achievements collected. They are yours forever, even after an ascension.'),
           style: const TextStyle(color: Sea.inkSoft)),
       const SizedBox(height: 12),
       for (final a in claimable) _AchievementTile(player: player, a: a),
       for (final a in current) _AchievementTile(player: player, a: a),
       if (claimable.isEmpty && current.isEmpty)
-        const Text('Tous les succès sont réussis. Chapeau !', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w700)),
+        Text(tr('Tous les succès sont réussis. Chapeau !', 'Every achievement is complete. Hats off!'), style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w700)),
     ]);
   }
 }
@@ -1435,25 +1439,25 @@ class _Carnet extends StatelessWidget {
   Widget build(BuildContext context) {
     final page = player.carnetPage;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('Carnet de bord : ${player.carnetStep}/${carnet.length} pages',
+      Text(tr('Carnet de bord : ${player.carnetStep}/${carnet.length} pages', 'Logbook: ${player.carnetStep}/${carnet.length} pages'),
           style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
       const SizedBox(height: 10),
       if (page == null)
         Parchment(
-          child: const Text('Tu as rempli tout le carnet. La suite... plus tard.',
+          child: Text(tr('Tu as rempli tout le carnet. La suite... plus tard.', 'You have filled the whole logbook. To be continued... later.'),
               textAlign: TextAlign.center, style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w700, fontSize: 15)),
         )
       else
         Parchment(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Page ${player.carnetStep + 1} : ${page.title}',
+            Text(tr('Page ${player.carnetStep + 1} : ${page.title}', 'Page ${player.carnetStep + 1}: ${page.title}'),
                 style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 17)),
             const SizedBox(height: 6),
-            Text('« ${page.story} »', style: const TextStyle(color: Sea.ink, fontStyle: FontStyle.italic, fontSize: 14)),
+            Text(tr('« ${page.story} »', '“${page.story}”'), style: const TextStyle(color: Sea.ink, fontStyle: FontStyle.italic, fontSize: 14)),
             const SizedBox(height: 12),
             _AchievementTile(
               player: player,
-              a: Achievement('carnet', page.task, 'Mission du carnet', page.metric, page.goal, scales: page.scales, pearls: page.pearls),
+              a: Achievement('carnet', Tr.same(page.task), const Tr('Mission du carnet', 'Logbook mission'), page.metric, page.goal, scales: page.scales, pearls: page.pearls),
               onClaim: () => player.claimCarnet(),
             ),
           ]),
@@ -1466,7 +1470,7 @@ class _Carnet extends StatelessWidget {
             const Icon(Icons.check_circle_rounded, color: Sea.teal, size: 20),
             const SizedBox(width: 8),
             Expanded(
-              child: Text('Page ${i + 1} : ${carnet[i].title}',
+              child: Text(tr('Page ${i + 1} : ${carnet[i].title}', 'Page ${i + 1}: ${carnet[i].title}'),
                   style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
             ),
           ]),
@@ -1719,29 +1723,29 @@ class _LeaderboardState extends State<_Leaderboard> {
   /// « Mis à jour il y a 3 min ».
   static String _ago(DateTime at) {
     final m = DateTime.now().difference(at).inMinutes;
-    if (m < 1) return 'Mis à jour à l\'instant';
-    if (m < 60) return 'Mis à jour il y a $m min';
+    if (m < 1) return tr('Mis à jour à l\'instant', 'Updated just now');
+    if (m < 60) return tr('Mis à jour il y a $m min', 'Updated $m min ago');
     final h = m ~/ 60;
-    if (h < 24) return 'Mis à jour il y a $h h';
+    if (h < 24) return tr('Mis à jour il y a $h h', 'Updated $h h ago');
     final d = h ~/ 24;
-    return 'Mis à jour il y a $d jour${d > 1 ? 's' : ''}';
+    return tr('Mis à jour il y a $d jour${d > 1 ? 's' : ''}', 'Updated $d day${d > 1 ? 's' : ''} ago');
   }
 
   List<_Board> get _boards {
     final p = widget.player;
     return [
-      _Board('rank_gold', 'Or max', p.maxGoldHeld.toDouble(), _short(p.maxGoldHeld), 'or'),
-      _Board('rank_depth', 'Profondeur', p.bestDepth, '${p.bestDepth.round()}', 'm'),
-      _Board('rank_dive', 'Meilleure plongée', p.bestDiveGold.toDouble(), _short(p.bestDiveGold), 'or'),
+      _Board('rank_gold', tr('Or max', 'Max gold'), p.maxGoldHeld.toDouble(), _short(p.maxGoldHeld), tr('or', 'gold')),
+      _Board('rank_depth', tr('Profondeur', 'Depth'), p.bestDepth, '${p.bestDepth.round()}', 'm'),
+      _Board('rank_dive', tr('Meilleure plongée', 'Best dive'), p.bestDiveGold.toDouble(), _short(p.bestDiveGold), tr('or', 'gold')),
       // Espèces et variantes : chaque espèce découverte, plus chaque variante trouvée.
-      _Board('rank_species', 'Espèces et variantes', p.speciesAndVariants.toDouble(), _short(p.speciesAndVariants), 'trouvailles'),
-      _Board('rank_size', 'Plus gros poisson', p.biggestFishCm, _short(p.biggestFishCm.round()), 'cm'),
-      _Board('rank_combo', 'Combo', p.bestCombo.toDouble(), _short(p.bestCombo), 'esquives'),
+      _Board('rank_species', tr('Espèces et variantes', 'Species and variants'), p.speciesAndVariants.toDouble(), _short(p.speciesAndVariants), tr('trouvailles', 'finds')),
+      _Board('rank_size', tr('Plus gros poisson', 'Biggest fish'), p.biggestFishCm, _short(p.biggestFishCm.round()), 'cm'),
+      _Board('rank_combo', 'Combo', p.bestCombo.toDouble(), _short(p.bestCombo), tr('esquives', 'dodges')),
       _Board('ascension', 'Ascensions', p.ascensions.toDouble(), _short(p.ascensions), p.ascensions > 1 ? 'ascensions' : 'ascension'),
-      _Board('rank_level', 'Niveau maximum', (p.bestAscensionLevel > p.level ? p.bestAscensionLevel : p.level).toDouble(),
-          _short(p.bestAscensionLevel > p.level ? p.bestAscensionLevel : p.level), 'niv.'),
-      _Board('rank_boss', 'Boss vaincus', p.uniqueBossesScore.toDouble(), _short(p.uniqueBossesScore), 'boss'),
-      _Board('rank_worlds', 'Mondes', p.unlockedWorldsScore.toDouble(), '${p.unlockedWorldsScore}', '/ 8'),
+      _Board('rank_level', tr('Niveau maximum', 'Highest level'), (p.bestAscensionLevel > p.level ? p.bestAscensionLevel : p.level).toDouble(),
+          _short(p.bestAscensionLevel > p.level ? p.bestAscensionLevel : p.level), tr('niv.', 'lv.')),
+      _Board('rank_boss', tr('Boss vaincus', 'Bosses beaten'), p.uniqueBossesScore.toDouble(), _short(p.uniqueBossesScore), tr('boss', 'bosses')),
+      _Board('rank_worlds', tr('Mondes', 'Worlds'), p.unlockedWorldsScore.toDouble(), '${p.unlockedWorldsScore}', '/ 8'),
     ];
   }
 
@@ -1756,7 +1760,7 @@ class _LeaderboardState extends State<_Leaderboard> {
     final g = _src;
     // Ton pseudo quand tu es connecté.
     final onlineMe = online?.where((e) => e.me).firstOrNull;
-    final meEntry = (name: g.playerName ?? onlineMe?.name ?? 'Toi', score: b.text, me: true, icon: g.myPhoto);
+    final meEntry = (name: g.playerName ?? onlineMe?.name ?? tr('Toi', 'You'), score: b.text, me: true, icon: g.myPhoto);
     // Ton record local passe avant un score en ligne pas encore à jour : le haut et le bas concordent.
     final localRaw = Online.scoresOf(widget.player)[b.icon] ?? 0;
     final sorted = online == null
@@ -1793,11 +1797,11 @@ class _LeaderboardState extends State<_Leaderboard> {
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 28),
                   ),
-                  const Expanded(
+                  Expanded(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
-                      child: Text('Classements',
+                      child: Text(tr('Classements', 'Leaderboards'),
                           style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900, fontFamily: 'serif', shadows: [
                             Shadow(color: Color(0x66000000), blurRadius: 8, offset: Offset(0, 2)),
                           ])),
@@ -1888,10 +1892,10 @@ class _LeaderboardState extends State<_Leaderboard> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                     decoration: BoxDecoration(color: const Color(0x33000000), borderRadius: BorderRadius.circular(14)),
-                    child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
                       SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
                       SizedBox(width: 8),
-                      Text('Actualisation…', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+                      Text(tr('Actualisation…', 'Updating…'), style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
                     ]),
                   ),
                 ),
@@ -1907,8 +1911,8 @@ class _LeaderboardState extends State<_Leaderboard> {
                       const SizedBox(width: 6),
                       Text(
                           !_src.online
-                              ? (online == null || online.isEmpty ? 'Hors ligne : tes records seulement' : 'Hors ligne : dernier classement connu')
-                              : (_src.signedIn ? 'Classement indisponible : tes records seulement' : 'Non connecté : tes records seulement'),
+                              ? (online == null || online.isEmpty ? tr('Hors ligne : tes records seulement', 'Offline: your records only') : tr('Hors ligne : dernier classement connu', 'Offline: last known leaderboard'))
+                              : (_src.signedIn ? tr('Classement indisponible : tes records seulement', 'Leaderboard unavailable: your records only') : tr('Non connecté : tes records seulement', 'Not signed in: your records only')),
                           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
                     ]),
                   ),
@@ -2133,9 +2137,9 @@ Future<bool?> showUpdateDialog(BuildContext context, NewVersion v) async {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.system_update_rounded, color: Sea.teal, size: 44),
           const SizedBox(height: 6),
-          const Text('Nouvelle version disponible',
+          Text(tr('Nouvelle version disponible', 'New version available'),
               textAlign: TextAlign.center, style: TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
-          Text('Build ${v.build} (tu as le build ${Updates.installed})',
+          Text(tr('Build ${v.build} (tu as le build ${Updates.installed})', 'Build ${v.build} (you have build ${Updates.installed})'),
               style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
           if (v.notes.isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -2147,10 +2151,10 @@ Future<bool?> showUpdateDialog(BuildContext context, NewVersion v) async {
             ),
           ],
           const SizedBox(height: 14),
-          RopeButton(label: 'Télécharger', width: 220, height: 54, fontSize: 19, onTap: () => Navigator.pop(d, true)),
+          RopeButton(label: tr('Télécharger', 'Download'), width: 220, height: 54, fontSize: 19, onTap: () => Navigator.pop(d, true)),
           TextButton(
               onPressed: () => Navigator.pop(d, false),
-              child: const Text('Plus tard', style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700))),
+              child: Text(tr('Plus tard', 'Later'), style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700))),
         ]),
       ),
     ),
@@ -2174,8 +2178,8 @@ Future<void> showRegionMap(BuildContext context, Player player) {
         controller: scroll,
         padding: const EdgeInsets.fromLTRB(14, 16, 14, 24),
         children: [
-          const Text('Carte des régions', style: Sea.titleStyle),
-          Text('${Player.worldNames[player.world]}, ton record : ${player.worldBest.round()} m',
+          Text(tr('Carte des régions', 'Map of the regions'), style: Sea.titleStyle),
+          Text(tr('${Player.worldNames[player.world]}, ton record : ${player.worldBest.round()} m', '${Player.worldNames[player.world]}, your record: ${player.worldBest.round()} m'),
               style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
           ClipRRect(
@@ -2222,10 +2226,10 @@ class _RegionBand extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(
-            child: Text(known ? z.label : 'Région inconnue',
+            child: Text(known ? z.label : tr('Région inconnue', 'Unknown region'),
                 style: TextStyle(color: text, fontWeight: FontWeight.w900, fontSize: 18)),
           ),
-          Text(z.bottomless ? '${z.top.round()} m et plus' : '${z.top.round()} à ${z.bottom.round()} m',
+          Text(z.bottomless ? tr('${z.top.round()} m et plus', '${z.top.round()} m and more') : tr('${z.top.round()} à ${z.bottom.round()} m', '${z.top.round()} to ${z.bottom.round()} m'),
               style: TextStyle(color: soft, fontWeight: FontWeight.w800)),
         ]),
         if (known) ...[
@@ -2235,13 +2239,13 @@ class _RegionBand extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                  player.ascensions > 0 ? 'Il faut la coque renforcée pour y entrer.' : 'Fermée pour l\'instant : la pression est trop forte.',
+                  player.ascensions > 0 ? tr('Il faut la coque renforcée pour y entrer.', 'You need the reinforced hull to enter.') : tr('Fermée pour l\'instant : la pression est trop forte.', 'Closed for now: the pressure is too strong.'),
                   style: const TextStyle(color: Sea.gold, fontWeight: FontWeight.w800, fontSize: 13)),
             ),
           const SizedBox(height: 8),
           Row(children: [
             Expanded(
-              child: Text('Espèces : $got/${species.length}',
+              child: Text(tr('Espèces : $got/${species.length}', 'Species: $got/${species.length}'),
                   style: TextStyle(color: text, fontWeight: FontWeight.w800, fontSize: 14)),
             ),
             for (final b in bosses)
@@ -2294,7 +2298,7 @@ class _RegionBand extends StatelessWidget {
           Row(children: [
             const Icon(Icons.flag_rounded, color: Sea.gold, size: 18),
             const SizedBox(width: 4),
-            Text('Ton record est ici : ${best.round()} m',
+            Text(tr('Ton record est ici : ${best.round()} m', 'Your record is here: ${best.round()} m'),
                 style: const TextStyle(color: Sea.gold, fontWeight: FontWeight.w900, fontSize: 13)),
           ]),
         ],
@@ -2306,11 +2310,11 @@ class _RegionBand extends StatelessWidget {
 /// Choix du monde : la mer, puis la mer préhistorique (ascension 2). Les mondes 3 et 4 sont annoncés, verrouillés.
 Future<void> showWorldsSheet(BuildContext context, Player player) {
   Feel.play(Sfx.clic);
-  const blurbs = [
-    'Du lagon à la fosse.',
-    'On y est chassé : prédateurs en colère, cocons qui évoluent, carapaces à percer. Sa propre canne en os.',
-    'Chaleur, geysers de magma et ruines d\'orichalque. Canne d\'obsidienne.',
-    'Gravité variable, météores, éclipses et constellations. Canne stellaire.',
+  final blurbs = [
+    tr('Du lagon à la fosse.', 'From the lagoon to the trench.'),
+    tr('On y est chassé : prédateurs en colère, cocons qui évoluent, carapaces à percer. Sa propre canne en os.', 'Here you are hunted: angry predators, evolving cocoons, shells to break. It has its own bone rod.'),
+    tr('Chaleur, geysers de magma et ruines d\'orichalque. Canne d\'obsidienne.', 'Heat, magma geysers and orichalcum ruins. Obsidian rod.'),
+    tr('Gravité variable, météores, éclipses et constellations. Canne stellaire.', 'Shifting gravity, meteors, eclipses and constellations. Stellar rod.'),
   ];
   const icons = ['sardine', 'ammonite', 'hippocampe_pyro', 'poisson_saturne'];
   const colors = [Color(0xFF1E8FB5), Color(0xFF2A9E8F), Color(0xFFB84A27), Color(0xFF3F3D9E)];
@@ -2324,7 +2328,7 @@ Future<void> showWorldsSheet(BuildContext context, Player player) {
           shrinkWrap: true,
           padding: const EdgeInsets.all(14),
           children: [
-            const Text('Mondes', style: Sea.titleStyle),
+            Text(tr('Mondes', 'Worlds'), style: Sea.titleStyle),
             const SizedBox(height: 10),
             for (var w = 0; w < Player.worldNames.length; w++)
               Builder(builder: (_) {
@@ -2368,12 +2372,12 @@ Future<void> showWorldsSheet(BuildContext context, Player player) {
                                 open
                                     ? blurbs[w]
                                     : soon
-                                        ? 'Ascension ${Player.worldAscensions[w]} requise'
+                                        ? tr('Ascension ${Player.worldAscensions[w]} requise', 'Ascension ${Player.worldAscensions[w]} required')
                                         : [
                                             if (player.ascensions < Player.worldAscensions[w])
-                                              'Ascension ${Player.worldAscensions[w]} requise (${player.ascensions}/${Player.worldAscensions[w]})',
+                                              tr('Ascension ${Player.worldAscensions[w]} requise (${player.ascensions}/${Player.worldAscensions[w]})', 'Ascension ${Player.worldAscensions[w]} required (${player.ascensions}/${Player.worldAscensions[w]})'),
                                             if (player.level < Player.worldMinLevels[w])
-                                              'Niv. ${Player.worldMinLevels[w]} requis (${player.level}/${Player.worldMinLevels[w]})',
+                                              tr('Niv. ${Player.worldMinLevels[w]} requis (${player.level}/${Player.worldMinLevels[w]})', 'Lv. ${Player.worldMinLevels[w]} required (${player.level}/${Player.worldMinLevels[w]})'),
                                           ].join(' / '),
                                 style: const TextStyle(color: Color(0xDDFFFFFF), fontWeight: FontWeight.w600)),
                             if (open && player.ascensions >= 10 && w <= player.bathyscapheStage) ...[
@@ -2382,8 +2386,8 @@ Future<void> showWorldsSheet(BuildContext context, Player player) {
                                 final abOpen = player.abyssUnlockedOf(w);
                                 final oc = player.rodOverchargeOf(w);
                                 final msg = abOpen
-                                    ? 'Surcharge $oc/10'
-                                    : 'Nécessite Bathyscaphe niveau ${w + 1}';
+                                    ? tr('Surcharge $oc/10', 'Overcharge $oc/10')
+                                    : tr('Nécessite Bathyscaphe niveau ${w + 1}', 'Requires Bathyscaphe level ${w + 1}');
                                 return Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                   decoration: BoxDecoration(

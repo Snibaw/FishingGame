@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../lang.dart';
 import '../data/cards.dart';
 import '../data/features.dart';
 import '../data/fleet.dart';
@@ -62,7 +63,7 @@ class _PortState extends State<_Port> {
         padding: const EdgeInsets.fromLTRB(14, 16, 14, 24),
         children: [
           Row(children: [
-            const Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('Le port', style: Sea.titleStyle))),
+            Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(tr('Le port', 'The Port'), style: Sea.titleStyle))),
             if (p.fleet.isNotEmpty)
               FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: Sea.coral),
@@ -75,7 +76,7 @@ class _PortState extends State<_Port> {
                       }
                     : null,
                 icon: const Icon(Icons.inventory_2_rounded, size: 18),
-                label: const Text('Tout récolter'),
+                label: Text(tr('Tout récolter', 'Collect all')),
               ),
           ]),
           const SizedBox(height: 12),
@@ -87,7 +88,9 @@ class _PortState extends State<_Port> {
 }
 
 /// « Le récif » devient « au récif », « Les abysses » devient « aux abysses ».
-String _au(String label) => label.startsWith('Les ')
+String _au(String label) => Lang.en
+    ? label.replaceFirst('The ', 'the ')
+    : label.startsWith('Les ')
     ? 'aux ${label.substring(4)}'
     : label.startsWith('Le ')
         ? 'au ${label.substring(3)}'
@@ -127,7 +130,7 @@ class _BoatCard extends StatelessWidget {
               Text(type.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 17)),
               Text(type.description, style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
               const SizedBox(height: 2),
-              Text('Cale de ${type.holdHours.round()} h, va jusqu\'${_au(type.maxZone.label)}',
+              Text(tr('Cale de ${type.holdHours.round()} h, va jusqu\'${_au(type.maxZone.label)}', 'Hold of ${type.holdHours.round()} h, goes to ${_au(type.maxZone.label)}'),
                   style: const TextStyle(color: Sea.subtitle, fontSize: 12, fontWeight: FontWeight.w700)),
             ]),
           ),
@@ -137,7 +140,7 @@ class _BoatCard extends StatelessWidget {
           _Pill(text: type.unlockText, icon: Icons.lock_rounded, color: Sea.inkSoft)
         else if (owned == null)
           _BuyButton(
-            label: 'Acheter',
+            label: tr('Acheter', 'Buy'),
             cost: type.price,
             enabled: player.canBuyBoat(type),
             onTap: () {
@@ -170,9 +173,9 @@ class _OwnedBoat extends StatelessWidget {
         Expanded(
           child: _BoatAction(
             icon: Icons.upgrade_rounded,
-            label: 'Améliorer',
+            label: tr('Améliorer', 'Upgrade'),
             color: Sea.teal,
-            onTap: () => _boatSheet(context, player, b, 'Améliorer', (ctx) => [
+            onTap: () => _boatSheet(context, player, b, tr('Améliorer', 'Upgrade'), (ctx) => [
                   for (final u in BoatUpgrade.values) _UpgradeBox(player: player, boat: b, upgrade: u),
                 ]),
           ),
@@ -181,14 +184,14 @@ class _OwnedBoat extends StatelessWidget {
         Expanded(
           child: _BoatAction(
             icon: Icons.tune_rounded,
-            label: 'Gérer',
+            label: tr('Gérer', 'Manage'),
             color: Sea.title,
-            onTap: () => _boatSheet(context, player, b, 'Gérer', (ctx) => [
-                  const Text('Zone de pêche', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900)),
+            onTap: () => _boatSheet(context, player, b, tr('Gérer', 'Manage'), (ctx) => [
+                  Text(tr('Zone de pêche', 'Fishing area'), style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 6),
                   _ZoneChips(player: player, boat: b),
                   const SizedBox(height: 12),
-                  const Text('Marin', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900)),
+                  Text(tr('Marin', 'Sailor'), style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 6),
                   _SailorRow(player: player, boat: b),
                   const SizedBox(height: 12),
@@ -200,9 +203,9 @@ class _OwnedBoat extends StatelessWidget {
         Expanded(
           child: _BoatAction(
             icon: Icons.explore_rounded,
-            label: 'Excursion',
+            label: tr('Excursion', 'Expedition'),
             color: Sea.coral,
-            onTap: () => _boatSheet(context, player, b, 'Excursions', (ctx) => [
+            onTap: () => _boatSheet(context, player, b, tr('Excursions', 'Expeditions'), (ctx) => [
                   for (final e in Excursion.values)
                     _ExcursionCard(
                       player: player,
@@ -347,7 +350,7 @@ class _HoldBar extends StatelessWidget {
           ),
           const SizedBox(height: 3),
           Text(
-            fill >= 1 ? 'Cale pleine !' : 'Cale ${(fill * 100).floor()} %, pleine dans ${_duration(left)}',
+            fill >= 1 ? tr('Cale pleine !', 'Hold full!') : tr('Cale ${(fill * 100).floor()} %, pleine dans ${_duration(left)}', 'Hold ${(fill * 100).floor()}%, full in ${_duration(left)}'),
             style: TextStyle(color: fill >= 1 ? Sea.coral : Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w700),
           ),
         ]),
@@ -364,7 +367,7 @@ class _HoldBar extends StatelessWidget {
                   Feel.medium();
                   _flyHaul(context, haul, player);
                 },
-          child: const Text('Récolter'),
+          child: Text(tr('Récolter', 'Collect')),
         ),
       ],
     ]);
@@ -383,7 +386,7 @@ class _SailorRow extends StatelessWidget {
     final card = boat.sailor == null ? null : cardById(boat.sailor!);
     final free = player.freeSailors(boat);
     if (player.ownedSailors.isEmpty) {
-      return const Text('Aucun marin pour l\'instant.',
+      return Text(tr('Aucun marin pour l\'instant.', 'No sailor yet.'),
           style: TextStyle(color: Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w700));
     }
     return GestureDetector(
@@ -411,11 +414,11 @@ class _SailorRow extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              card == null ? 'Aucun marin à bord' : '${card.name}, niveau ${player.cardLevel(card.id)}',
+              card == null ? tr('Aucun marin à bord', 'No sailor aboard') : tr('${card.name}, niveau ${player.cardLevel(card.id)}', '${card.name}, level ${player.cardLevel(card.id)}'),
               style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 13),
             ),
           ),
-          const Text('Changer', style: TextStyle(color: Sea.coral, fontWeight: FontWeight.w900, fontSize: 13)),
+          Text(tr('Changer', 'Change'), style: TextStyle(color: Sea.coral, fontWeight: FontWeight.w900, fontSize: 13)),
         ]),
       ),
     );
@@ -453,7 +456,7 @@ class _SailorRow extends StatelessWidget {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
-                        child: Text('Marin : ${boat.type.label.toLowerCase()}', style: Sea.titleStyle),
+                        child: Text(tr('Marin : ${boat.type.label.toLowerCase()}', 'Sailor: ${boat.type.label.toLowerCase()}'), style: Sea.titleStyle),
                       ),
                     ),
                     IconButton.filled(
@@ -468,7 +471,7 @@ class _SailorRow extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
                 sliver: SliverToBoxAdapter(
                   child: Column(children: [
-                    const Text('Marin actuel', style: TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w900, fontSize: 18)),
+                    Text(tr('Marin actuel', 'Current sailor'), style: TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w900, fontSize: 18)),
                     const SizedBox(height: 10),
                     if (current != null) ...[
                       GestureDetector(
@@ -477,7 +480,7 @@ class _SailorRow extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
                       RopeButton(
-                        label: 'Débarquer',
+                        label: tr('Débarquer', 'Send ashore'),
                         width: 220,
                         height: 52,
                         color: const Color(0xFF7D9BA3),
@@ -488,9 +491,9 @@ class _SailorRow extends StatelessWidget {
                         },
                       ),
                     ] else
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.all(12),
-                        child: Text('Aucun marin à bord.', style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 15)),
+                        child: Text(tr('Aucun marin à bord.', 'No sailor aboard.'), style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 15)),
                       ),
                   ]),
                 ),
@@ -498,7 +501,7 @@ class _SailorRow extends StatelessWidget {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(18, 22, 18, 0),
                 sliver: SliverToBoxAdapter(
-                  child: Text(others.isEmpty ? 'Aucun autre marin libre' : 'Marins libres',
+                  child: Text(others.isEmpty ? tr('Aucun autre marin libre', 'No other free sailor') : tr('Marins libres', 'Free sailors'),
                       style: const TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w900, fontSize: 18)),
                 ),
               ),
@@ -513,7 +516,7 @@ class _SailorRow extends StatelessWidget {
                       final c = cardById(others[i])!;
                       return LayoutBuilder(
                         builder: (ctx, box) => GestureDetector(
-                          onTap: () => showCardDetail(ctx, player, c, selectLabel: 'Embarquer', onSelect: () {
+                          onTap: () => showCardDetail(ctx, player, c, selectLabel: tr('Embarquer', 'Take aboard'), onSelect: () {
                             player.setSailor(boat, c.id);
                             Feel.medium();
                           }),
@@ -546,7 +549,7 @@ class _ExcursionState extends StatelessWidget {
         const Icon(Icons.sailing_rounded, color: Sea.title, size: 28),
         const SizedBox(width: 8),
         Expanded(
-          child: Text('${e.label} en cours : retour dans ${_duration(boat.excursionLeft())}',
+          child: Text(tr('${e.label} en cours : retour dans ${_duration(boat.excursionLeft())}', '${e.label} in progress: back in ${_duration(boat.excursionLeft())}'),
               style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800)),
         ),
       ]);
@@ -554,8 +557,8 @@ class _ExcursionState extends StatelessWidget {
     return Row(children: [
       const GameIcon('chest', size: 34),
       const SizedBox(width: 8),
-      const Expanded(
-        child: Text('Le bateau est rentré de son excursion !', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w800)),
+      Expanded(
+        child: Text(tr('Le bateau est rentré de son excursion !', 'The boat is back from its expedition!'), style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w800)),
       ),
       FilledButton(
         style: FilledButton.styleFrom(backgroundColor: Sea.coral),
@@ -567,7 +570,7 @@ class _ExcursionState extends StatelessWidget {
           await showExcursionLoot(context, loot);
           if (context.mounted && (!player.deferCardDraws || player.nextPickIsStarter)) await drawPendingCards(context, player, Random());
         },
-        child: const Text('Ouvrir'),
+        child: Text(tr('Ouvrir', 'Open')),
       ),
     ]);
   }
@@ -623,7 +626,7 @@ class _UpgradeBox extends StatelessWidget {
             ]),
           ),
           const SizedBox(width: 8),
-          Text('Niv. $lv/${BoatUpgrade.maxLevel}',
+          Text(tr('Niv. $lv/${BoatUpgrade.maxLevel}', 'Lv. $lv/${BoatUpgrade.maxLevel}'),
               style: const TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w900, fontSize: 15)),
         ]),
         const SizedBox(height: 10),
@@ -665,7 +668,7 @@ class _UpgradeBox extends StatelessWidget {
         _diveBonus(maxed),
         const SizedBox(height: 12),
         if (maxed)
-          const Center(child: Text('Niveau maximum', style: TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w900, fontSize: 16)))
+          Center(child: Text(tr('Niveau maximum', 'Max level'), style: TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w900, fontSize: 16)))
         else
           SizedBox(
             height: 50,
@@ -682,7 +685,7 @@ class _UpgradeBox extends StatelessWidget {
                     }
                   : null,
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const Text('Améliorer', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+                Text(tr('Améliorer', 'Upgrade'), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
                 const SizedBox(width: 12),
                 Text(shortNumber(player.boatUpgradeCost(boat, upgrade)), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
                 const SizedBox(width: 4),
@@ -707,7 +710,7 @@ class _UpgradeBox extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(color: Sea.rowB, borderRadius: BorderRadius.circular(12)),
       child: Column(children: [
-        const Text('En plongée (toute la flotte)', style: TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w900, fontSize: 13)),
+        Text(tr('En plongée (toute la flotte)', 'When diving (whole fleet)'), style: TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w900, fontSize: 13)),
         const SizedBox(height: 2),
         Text.rich(
           TextSpan(style: base, children: [
@@ -731,14 +734,14 @@ class _UpgradeBox extends StatelessWidget {
       case BoatUpgrade.filet:
         final now = player.boatFishPerHour(boat);
         final next = now * (1 + 0.4 * (lv + 1)) / (1 + 0.4 * lv);
-        return ('${now.round()} poissons/h', '${next.round()} poissons/h');
+        return (tr('${now.round()} poissons/h', '${now.round()} fish/h'), tr('${next.round()} poissons/h', '${next.round()} fish/h'));
       case BoatUpgrade.cale:
         final now = player.boatHoldHours(boat);
         final next = now + boat.type.holdHours * 0.4;
         return (_hours(now), _hours(next));
       case BoatUpgrade.sonar:
         final extra = boat.type == BoatType.sousMarin ? 0.5 : 0.0;
-        String f(double x) => 'Rares ×${x.toStringAsFixed(2).replaceAll('.', ',')}';
+        String f(double x) => tr('Rares ×${x.toStringAsFixed(2).dec}', 'Rares ×${x.toStringAsFixed(2)}');
         return (f(1 + 0.5 * lv + extra), f(1 + 0.5 * (lv + 1) + extra));
       case BoatUpgrade.radio:
       case BoatUpgrade.moteur:
@@ -816,7 +819,7 @@ Future<void> showExcursionLoot(BuildContext context, ExcursionLoot loot) {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(loot.doubled ? 'Butin d\'excursion ×2 !' : 'Butin d\'excursion', style: Sea.titleStyle),
+          Text(loot.doubled ? tr('Butin d\'excursion ×2 !', 'Expedition loot ×2!') : tr('Butin d\'excursion', 'Expedition loot'), style: Sea.titleStyle),
           const SizedBox(height: 14),
           Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 8, children: [
             if (loot.gold > 0) _LootChip(icon: 'coin', text: '+${shortNumber(loot.gold)}'),
@@ -826,13 +829,13 @@ Future<void> showExcursionLoot(BuildContext context, ExcursionLoot loot) {
           ]),
           if (loot.card != null) ...[
             const SizedBox(height: 10),
-            _LootChip(icon: 'card', text: 'Une carte ${loot.card!.label.toLowerCase()} ou mieux !'),
+            _LootChip(icon: 'card', text: tr('Une carte ${loot.card!.label.toLowerCase()} ou mieux !', 'A ${loot.card!.label.toLowerCase()} or better card!')),
           ] else ...[
             const SizedBox(height: 10),
-            const Text('Pas de carte cette fois.', style: TextStyle(color: Sea.inkSoft)),
+            Text(tr('Pas de carte cette fois.', 'No card this time.'), style: TextStyle(color: Sea.inkSoft)),
           ],
           const SizedBox(height: 16),
-          RopeButton(label: 'Super !', width: 200, onTap: () => Navigator.of(ctx).pop()),
+          RopeButton(label: tr('Super !', 'Great!'), width: 200, onTap: () => Navigator.of(ctx).pop()),
         ]),
       ),
     ),
@@ -1038,7 +1041,7 @@ class _ExcursionCard extends StatelessWidget {
         if (cards) ...[
           const SizedBox(height: 10),
           Text(
-            chance <= 0 ? 'Pas de carte sur une excursion si courte.' : 'Carte : ${CardDef.fmt((chance * 1000).round() / 10)} % de chance',
+            chance <= 0 ? tr('Pas de carte sur une excursion si courte.', 'No card on such a short expedition.') : tr('Carte : ${CardDef.fmt((chance * 1000).round() / 10)} % de chance', 'Card: ${CardDef.fmt((chance * 1000).round() / 10)}% chance'),
             style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 14),
           ),
           if (chance > 0) ...[
@@ -1063,7 +1066,7 @@ class _ExcursionCard extends StatelessWidget {
                   if (split[i] > 0) ...[
                     CardLogo(_rarities[i].color, size: 20),
                     const SizedBox(width: 4),
-                    Text('${CardDef.fmt((split[i] * 10).round() / 10)} %',
+                    Text('${CardDef.fmt((split[i] * 10).round() / 10)}$pct',
                         style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13)),
                     const SizedBox(width: 12),
                   ],
@@ -1072,7 +1075,7 @@ class _ExcursionCard extends StatelessWidget {
           ],
         ],
         const SizedBox(height: 12),
-        RopeButton(label: 'Partir', onTap: onGo, height: 54, fontSize: 19),
+        RopeButton(label: tr('Partir', 'Set off'), onTap: onGo, height: 54, fontSize: 19),
       ]),
     );
   }

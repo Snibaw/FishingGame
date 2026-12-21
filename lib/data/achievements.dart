@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 /// Succès permanents : des objectifs à long terme, payés en écailles et en perles.
 /// On équilibre ici (paliers et récompenses).
 enum AchMetric {
@@ -21,124 +23,129 @@ enum AchMetric {
 }
 
 class Achievement {
-  const Achievement(this.id, this.title, this.text, this.metric, this.goal, {this.scales = 0, this.pearls = 0});
+  const Achievement(this.id, this._title, this._text, this.metric, this.goal, {this.scales = 0, this.pearls = 0});
 
-  final String id, title, text;
+  final String id;
+  final Tr _title, _text;
+  String get title => _title.text;
+  String get text => _text.text;
   final AchMetric metric;
   final num goal;
   final int scales, pearls;
 }
 
-List<Achievement> _tiers(AchMetric m, String id, List<(String, String, num, int, int)> t) => [
+List<Achievement> _tiers(AchMetric m, String id, List<(Tr, Tr, num, int, int)> t) => [
       for (var i = 0; i < t.length; i++) Achievement('${id}_$i', t[i].$1, t[i].$2, m, t[i].$3, scales: t[i].$4, pearls: t[i].$5),
     ];
 
 final List<Achievement> achievements = [
   ..._tiers(AchMetric.prises, 'prises', [
-    ('Premières prises', 'Attrape 10 poissons', 10, 20, 0),
-    ('Pêcheur du dimanche', 'Attrape 100 poissons', 100, 60, 0),
-    ('Pêcheur confirmé', 'Attrape 500 poissons', 500, 150, 20),
-    ('Loup de mer', 'Attrape 1 000 poissons', 1000, 300, 60),
-    ('Filet d\'or', 'Attrape 2 000 poissons', 2000, 3000, 200),
+    (Tr('Premières prises', 'First Catches'), Tr('Attrape 10 poissons', 'Catch 10 fish'), 10, 20, 0),
+    (Tr('Pêcheur du dimanche', 'Sunday Fisher'), Tr('Attrape 100 poissons', 'Catch 100 fish'), 100, 60, 0),
+    (Tr('Pêcheur confirmé', 'Seasoned Fisher'), Tr('Attrape 500 poissons', 'Catch 500 fish'), 500, 150, 20),
+    (Tr('Loup de mer', 'Sea Dog'), Tr('Attrape 1 000 poissons', 'Catch 1,000 fish'), 1000, 300, 60),
+    (Tr('Filet d\'or', 'Golden Net'), Tr('Attrape 2 000 poissons', 'Catch 2,000 fish'), 2000, 3000, 200),
   ]),
   ..._tiers(AchMetric.profondeur, 'prof', [
-    ('Tête sous l\'eau', 'Descends à 50 m', 50, 20, 0),
-    ('Grand bleu', 'Descends à 100 m', 100, 50, 0),
-    ('Plongeur', 'Descends à 200 m', 200, 100, 10),
-    ('Crépuscule', 'Descends à 350 m', 350, 150, 30),
-    ('Abysses', 'Descends à 500 m', 500, 250, 60),
-    ('Gueule de la fosse', 'Descends à 800 m', 800, 1500, 120),
-    ('Sous la limite', 'Descends à 1 200 m', 1200, 8000, 300),
-    ('Le vrai fond', 'Descends à 1 900 m', 1900, 30000, 600),
+    (Tr('Tête sous l\'eau', 'Head Underwater'), Tr('Descends à 50 m', 'Dive to 50 m'), 50, 20, 0),
+    (Tr('Grand bleu', 'Big Blue'), Tr('Descends à 100 m', 'Dive to 100 m'), 100, 50, 0),
+    (Tr('Plongeur', 'Diver'), Tr('Descends à 200 m', 'Dive to 200 m'), 200, 100, 10),
+    (Tr('Crépuscule', 'Twilight'), Tr('Descends à 350 m', 'Dive to 350 m'), 350, 150, 30),
+    (Tr('Abysses', 'Abyss'), Tr('Descends à 500 m', 'Dive to 500 m'), 500, 250, 60),
+    (Tr('Gueule de la fosse', 'Maw of the Trench'), Tr('Descends à 800 m', 'Dive to 800 m'), 800, 1500, 120),
+    (Tr('Sous la limite', 'Beyond the Limit'), Tr('Descends à 1 200 m', 'Dive to 1,200 m'), 1200, 8000, 300),
+    (Tr('Le vrai fond', 'The True Bottom'), Tr('Descends à 1 900 m', 'Dive to 1,900 m'), 1900, 30000, 600),
   ]),
   ..._tiers(AchMetric.especes, 'esp', [
-    ('Curieux', 'Découvre 5 espèces', 5, 30, 0),
-    ('Naturaliste', 'Découvre 12 espèces', 12, 80, 10),
-    ('Savant', 'Découvre 20 espèces', 20, 200, 40),
-    ('Conservateur', 'Découvre 60 espèces', 60, 2000, 150),
-    ('Encyclopédie', 'Découvre 100 espèces', 100, 6000, 300),
-    ('Tout le bestiaire', 'Découvre 157 espèces', 157, 25000, 800),
+    (Tr('Curieux', 'Curious'), Tr('Découvre 5 espèces', 'Discover 5 species'), 5, 30, 0),
+    (Tr('Naturaliste', 'Naturalist'), Tr('Découvre 12 espèces', 'Discover 12 species'), 12, 80, 10),
+    (Tr('Savant', 'Scholar'), Tr('Découvre 20 espèces', 'Discover 20 species'), 20, 200, 40),
+    (Tr('Conservateur', 'Curator'), Tr('Découvre 60 espèces', 'Discover 60 species'), 60, 2000, 150),
+    (Tr('Encyclopédie', 'Encyclopedia'), Tr('Découvre 100 espèces', 'Discover 100 species'), 100, 6000, 300),
+    (Tr('Tout le bestiaire', 'The Whole Bestiary'), Tr('Découvre 157 espèces', 'Discover 157 species'), 157, 25000, 800),
   ]),
   ..._tiers(AchMetric.variantes, 'var', [
-    ('Ça brille !', 'Attrape une première variante', 1, 30, 0),
-    ('Collectionneur', 'Trouve 10 variantes différentes', 10, 120, 20),
-    ('Chasseur de reflets', 'Trouve 25 variantes différentes', 25, 250, 60),
-    ('Galerie de reflets', 'Trouve 75 variantes différentes', 75, 3000, 200),
-    ('Arc-en-ciel complet', 'Trouve 200 variantes différentes', 200, 15000, 500),
+    (Tr('Ça brille !', 'It\'s Shiny!'), Tr('Attrape une première variante', 'Catch your first variant'), 1, 30, 0),
+    (Tr('Collectionneur', 'Collector'), Tr('Trouve 10 variantes différentes', 'Find 10 different variants'), 10, 120, 20),
+    (Tr('Chasseur de reflets', 'Shimmer Hunter'), Tr('Trouve 25 variantes différentes', 'Find 25 different variants'), 25, 250, 60),
+    (Tr('Galerie de reflets', 'Shimmer Gallery'), Tr('Trouve 75 variantes différentes', 'Find 75 different variants'), 75, 3000, 200),
+    (Tr('Arc-en-ciel complet', 'Full Rainbow'), Tr('Trouve 200 variantes différentes', 'Find 200 different variants'), 200, 15000, 500),
   ]),
   ..._tiers(AchMetric.boss, 'boss', [
-    ('Premier trophée', 'Bats un boss', 1, 50, 10),
-    ('Chasseur de monstres', 'Bats 3 boss', 3, 120, 30),
-    ('Légende des mers', 'Bats 10 boss', 10, 300, 80),
-    ('Fléau des géants', 'Bats 40 boss', 40, 3000, 200),
-    ('Dernier des titans', 'Bats 100 boss', 100, 10000, 400),
-    ('Roi des abysses', 'Bats 250 boss', 250, 30000, 800),
+    (Tr('Premier trophée', 'First Trophy'), Tr('Bats un boss', 'Beat a boss'), 1, 50, 10),
+    (Tr('Chasseur de monstres', 'Monster Hunter'), Tr('Bats 3 boss', 'Beat 3 bosses'), 3, 120, 30),
+    (Tr('Légende des mers', 'Legend of the Seas'), Tr('Bats 10 boss', 'Beat 10 bosses'), 10, 300, 80),
+    (Tr('Fléau des géants', 'Bane of Giants'), Tr('Bats 40 boss', 'Beat 40 bosses'), 40, 3000, 200),
+    (Tr('Dernier des titans', 'Last of the Titans'), Tr('Bats 100 boss', 'Beat 100 bosses'), 100, 10000, 400),
+    (Tr('Roi des abysses', 'King of the Abyss'), Tr('Bats 250 boss', 'Beat 250 bosses'), 250, 30000, 800),
   ]),
   ..._tiers(AchMetric.or, 'or', [
-    ('Petite bourse', 'Gagne 1 000 or au total', 1000, 20, 0),
-    ('Bonne affaire', 'Gagne 20 000 or au total', 20000, 80, 0),
-    ('Armateur', 'Gagne 250 000 or au total', 250000, 200, 30),
-    ('Magnat de la criée', 'Gagne 2 000 000 or au total', 2000000, 400, 80),
-    ('Milliardaire', 'Gagne 1 milliard d\'or au total', 1000000000, 4000, 200),
-    ('Banque des océans', 'Gagne 1 000 milliards d\'or au total', 1000000000000, 12000, 400),
-    ('Plus riche que la mer', 'Gagne 1 million de milliards d\'or au total', 1000000000000000, 40000, 900),
+    (Tr('Petite bourse', 'Small Purse'), Tr('Gagne 1 000 or au total', 'Earn 1,000 gold in total'), 1000, 20, 0),
+    (Tr('Bonne affaire', 'Good Deal'), Tr('Gagne 20 000 or au total', 'Earn 20,000 gold in total'), 20000, 80, 0),
+    (Tr('Armateur', 'Shipowner'), Tr('Gagne 250 000 or au total', 'Earn 250,000 gold in total'), 250000, 200, 30),
+    (Tr('Magnat de la criée', 'Market Tycoon'), Tr('Gagne 2 000 000 or au total', 'Earn 2,000,000 gold in total'), 2000000, 400, 80),
+    (Tr('Milliardaire', 'Billionaire'), Tr('Gagne 1 milliard d\'or au total', 'Earn 1 billion gold in total'), 1000000000, 4000, 200),
+    (Tr('Banque des océans', 'Bank of the Oceans'), Tr('Gagne 1 000 milliards d\'or au total', 'Earn 1 trillion gold in total'), 1000000000000, 12000, 400),
+    (Tr('Plus riche que la mer', 'Richer than the Sea'), Tr('Gagne 1 million de milliards d\'or au total', 'Earn 1 quadrillion gold in total'), 1000000000000000, 40000, 900),
   ]),
   ..._tiers(AchMetric.combo, 'combo', [
-    ('Enchaînement', 'Fais un combo de 5', 5, 30, 0),
-    ('Virtuose', 'Fais un combo de 15', 15, 100, 10),
-    ('Intouchable', 'Fais un combo de 30', 30, 250, 40),
-    ('Danse avec les bancs', 'Fais un combo de 60', 60, 3000, 150),
-    ('Fantôme', 'Fais un combo de 100', 100, 10000, 400),
+    (Tr('Enchaînement', 'Chain'), Tr('Fais un combo de 5', 'Reach a combo of 5'), 5, 30, 0),
+    (Tr('Virtuose', 'Virtuoso'), Tr('Fais un combo de 15', 'Reach a combo of 15'), 15, 100, 10),
+    (Tr('Intouchable', 'Untouchable'), Tr('Fais un combo de 30', 'Reach a combo of 30'), 30, 250, 40),
+    (Tr('Danse avec les bancs', 'Dancing with Shoals'), Tr('Fais un combo de 60', 'Reach a combo of 60'), 60, 3000, 150),
+    (Tr('Fantôme', 'Ghost'), Tr('Fais un combo de 100', 'Reach a combo of 100'), 100, 10000, 400),
   ]),
   ..._tiers(AchMetric.coffres, 'coffres', [
-    ('Trésor !', 'Remonte 5 coffres', 5, 30, 0),
-    ('Chercheur d\'épaves', 'Remonte 40 coffres', 40, 120, 10),
-    ('Pilleur des fonds', 'Remonte 150 coffres', 150, 250, 40),
-    ('Trésorier des abysses', 'Remonte 500 coffres', 500, 5000, 250),
+    (Tr('Trésor !', 'Treasure!'), Tr('Remonte 5 coffres', 'Bring up 5 chests'), 5, 30, 0),
+    (Tr('Chercheur d\'épaves', 'Wreck Seeker'), Tr('Remonte 40 coffres', 'Bring up 40 chests'), 40, 120, 10),
+    (Tr('Pilleur des fonds', 'Seabed Raider'), Tr('Remonte 150 coffres', 'Bring up 150 chests'), 150, 250, 40),
+    (Tr('Trésorier des abysses', 'Treasurer of the Abyss'), Tr('Remonte 500 coffres', 'Bring up 500 chests'), 500, 5000, 250),
   ]),
   ..._tiers(AchMetric.niveau, 'niv', [
-    ('Apprenti', 'Atteins le niveau 10', 10, 40, 0),
-    ('Matelot', 'Atteins le niveau 20', 20, 100, 10),
-    ('Capitaine', 'Atteins le niveau 25', 25, 150, 30),
-    ('Amiral', 'Atteins le niveau 100', 100, 2000, 100),
-    ('Vieux loup', 'Atteins le niveau 300', 300, 6000, 250),
-    ('Légende vivante', 'Atteins le niveau 1 000', 1000, 20000, 600),
+    (Tr('Apprenti', 'Apprentice'), Tr('Atteins le niveau 10', 'Reach level 10'), 10, 40, 0),
+    (Tr('Matelot', 'Deckhand'), Tr('Atteins le niveau 20', 'Reach level 20'), 20, 100, 10),
+    (Tr('Capitaine', 'Captain'), Tr('Atteins le niveau 25', 'Reach level 25'), 25, 150, 30),
+    (Tr('Amiral', 'Admiral'), Tr('Atteins le niveau 100', 'Reach level 100'), 100, 2000, 100),
+    (Tr('Vieux loup', 'Old Salt'), Tr('Atteins le niveau 300', 'Reach level 300'), 300, 6000, 250),
+    (Tr('Légende vivante', 'Living Legend'), Tr('Atteins le niveau 1 000', 'Reach level 1,000'), 1000, 20000, 600),
   ]),
   ..._tiers(AchMetric.ascensions, 'asc', [
-    ('Renaissance', 'Fais une ascension', 1, 200, 50),
-    ('Vieux sage', 'Fais 3 ascensions', 3, 400, 120),
-    ('Habitué du recommencement', 'Fais 7 ascensions', 7, 2500, 200),
-    ('Maître du temps', 'Fais 15 ascensions', 15, 10000, 400),
-    ('Au-delà des mers', 'Fais 25 ascensions', 25, 30000, 800),
-    ('Éternel', 'Fais 30 ascensions', 30, 60000, 1500),
+    (Tr('Renaissance', 'Rebirth'), Tr('Fais une ascension', 'Ascend once'), 1, 200, 50),
+    (Tr('Vieux sage', 'Old Sage'), Tr('Fais 3 ascensions', 'Ascend 3 times'), 3, 400, 120),
+    (Tr('Habitué du recommencement', 'Used to Starting Over'), Tr('Fais 7 ascensions', 'Ascend 7 times'), 7, 2500, 200),
+    (Tr('Maître du temps', 'Master of Time'), Tr('Fais 15 ascensions', 'Ascend 15 times'), 15, 10000, 400),
+    (Tr('Au-delà des mers', 'Beyond the Seas'), Tr('Fais 25 ascensions', 'Ascend 25 times'), 25, 30000, 800),
+    (Tr('Éternel', 'Eternal'), Tr('Fais 30 ascensions', 'Ascend 30 times'), 30, 60000, 1500),
   ]),
   ..._tiers(AchMetric.cartes, 'cartes', [
-    ('Premier paquet', 'Possède 10 cartes', 10, 40, 0),
-    ('Joueur de cartes', 'Possède 25 cartes', 25, 120, 20),
-    ('Grand collectionneur', 'Possède 40 cartes', 40, 300, 60),
-    ('Main pleine', 'Possède 80 cartes', 80, 4000, 200),
-    ('Le jeu complet', 'Possède 120 cartes', 120, 15000, 600),
+    (Tr('Premier paquet', 'First Pack'), Tr('Possède 10 cartes', 'Own 10 cards'), 10, 40, 0),
+    (Tr('Joueur de cartes', 'Card Player'), Tr('Possède 25 cartes', 'Own 25 cards'), 25, 120, 20),
+    (Tr('Grand collectionneur', 'Great Collector'), Tr('Possède 40 cartes', 'Own 40 cards'), 40, 300, 60),
+    (Tr('Main pleine', 'Full Hand'), Tr('Possède 80 cartes', 'Own 80 cards'), 80, 4000, 200),
+    (Tr('Le jeu complet', 'The Complete Deck'), Tr('Possède 120 cartes', 'Own 120 cards'), 120, 15000, 600),
   ]),
   ..._tiers(AchMetric.taille, 'taille', [
-    ('Belle bête', 'Attrape un poisson de plus d\'1 m', 100, 40, 0),
-    ('Monstre marin', 'Attrape un poisson de plus de 3 m', 300, 150, 20),
-    ('Plus long que le bateau', 'Attrape un poisson de plus de 15 m', 1500, 4000, 200),
+    (Tr('Belle bête', 'What a Beast'), Tr('Attrape un poisson de plus d\'1 m', 'Catch a fish over 1 m long'), 100, 40, 0),
+    (Tr('Monstre marin', 'Sea Monster'), Tr('Attrape un poisson de plus de 3 m', 'Catch a fish over 3 m long'), 300, 150, 20),
+    (Tr('Plus long que le bateau', 'Longer than the Boat'), Tr('Attrape un poisson de plus de 15 m', 'Catch a fish over 15 m long'), 1500, 4000, 200),
   ]),
 ];
 
 /// Série de connexion : la récompense de chaque jour (1 à 7). L'or est multiplié par le niveau.
 enum StreakReward {
-  or1('Or', 'coin', gold: 60),
-  carte('Nouvelle carte', 'card', pack: 0),
-  or2('Or', 'coin', gold: 120),
-  ecailles('Écailles', 'scale', scales: 60),
-  perles('Perles', 'pearl', pearls: 20),
-  or3('Or', 'coin', gold: 250),
-  paquet('Carte épique', 'card', pearls: 25, pack: 4);
+  or1(Tr('Or', 'Gold'), 'coin', gold: 60),
+  carte(Tr('Nouvelle carte', 'New card'), 'card', pack: 0),
+  or2(Tr('Or', 'Gold'), 'coin', gold: 120),
+  ecailles(Tr('Écailles', 'Scales'), 'scale', scales: 60),
+  perles(Tr('Perles', 'Pearls'), 'pearl', pearls: 20),
+  or3(Tr('Or', 'Gold'), 'coin', gold: 250),
+  paquet(Tr('Carte épique', 'Epic card'), 'card', pearls: 25, pack: 4);
 
-  const StreakReward(this.label, this.icon, {this.gold = 0, this.scales = 0, this.pearls = 0, this.pack});
+  const StreakReward(this._label, this.icon, {this.gold = 0, this.scales = 0, this.pearls = 0, this.pack});
 
-  final String label, icon;
+  final String icon;
+  final Tr _label;
+  String get label => _label.text;
   final int gold, scales, pearls;
 
   /// Tirage de carte offert, avec la rareté minimale garantie (index de CardRarity), ou null.
@@ -150,75 +157,78 @@ enum StreakReward {
 
 /// Le carnet de bord : une petite histoire en missions, une à la fois, dans l'ordre.
 class CarnetPage {
-  const CarnetPage(this.title, this.story, this.task, this.metric, this.goal, {this.scales = 0, this.pearls = 0});
+  const CarnetPage(this._title, this._story, this._task, this.metric, this.goal, {this.scales = 0, this.pearls = 0});
 
-  final String title;
+  final Tr _title;
+  String get title => _title.text;
 
   /// Le récit de la page.
-  final String story;
+  final Tr _story;
+  String get story => _story.text;
 
   /// La mission, en une phrase.
-  final String task;
+  final Tr _task;
+  String get task => _task.text;
   final AchMetric metric;
   final num goal;
   final int scales, pearls;
 }
 
 const List<CarnetPage> carnet = [
-  CarnetPage('Le vieux carnet', 'Un vieux carnet de bord traîne dans la cabine. Chaque page a sa mission.',
-      'Attrape 20 poissons', AchMetric.prises, 20, scales: 30),
-  CarnetPage('La baie du matin', 'Sous la surface, les algues cachent la vraie pêche. Va voir plus bas.',
-      'Descends à 40 m', AchMetric.profondeur, 40, scales: 40),
-  CarnetPage('Le crabe de la jetée', 'Un crabe énorme vit sous la jetée. Les pêcheurs du coin le craignent.',
-      'Bats ton premier boss', AchMetric.boss, 1, scales: 60),
-  CarnetPage('Mon premier herbier', 'Chaque poisson mérite sa page. Remplis ton bestiaire.',
-      'Découvre 8 espèces', AchMetric.especes, 8, scales: 80),
-  CarnetPage('Le récif d\'antan', 'Le récif brille comme un trésor. Il paraît qu\'il cache des merveilles.',
-      'Descends à 100 m', AchMetric.profondeur, 100, scales: 100),
-  CarnetPage('Les reflets d\'or', 'On raconte qu\'une dorade toute en or nage par ici. Ouvre l\'œil.',
-      'Trouve 5 variantes', AchMetric.variantes, 5, scales: 120, pearls: 5),
-  CarnetPage('Le grand bleu', 'Là où la lumière s\'arrête passe un espadon plus long que le bateau.',
-      'Descends à 200 m', AchMetric.profondeur, 200, scales: 150, pearls: 5),
-  CarnetPage('Les trois monstres', 'Trois géants gardent les profondeurs. Montre qui commande.',
-      'Bats 3 boss', AchMetric.boss, 3, scales: 200, pearls: 10),
-  CarnetPage('Le crépuscule', 'Plus bas, les poissons fabriquent leur propre lumière.',
-      'Descends à 350 m', AchMetric.profondeur, 350, scales: 250, pearls: 10),
-  CarnetPage('Recommencer', 'Un vrai marin sait tout reprendre à zéro, en plus fort.',
-      'Fais ta première ascension', AchMetric.ascensions, 1, scales: 300, pearls: 20),
-  CarnetPage('Les abysses', 'Les anciens disaient qu\'un serpent de mer gardait les abysses.',
-      'Descends à 500 m', AchMetric.profondeur, 500, scales: 400, pearls: 25),
-  CarnetPage('La fosse', 'Sous 600 m, une gueule t\'attend. Renforce ta coque avant d\'y aller.',
-      'Descends à 650 m', AchMetric.profondeur, 650, scales: 500, pearls: 30),
-  CarnetPage('La dernière page', 'Le Kraken. Peu l\'ont vu, personne ne l\'a vaincu. Écris sa légende.',
-      'Bats 10 boss', AchMetric.boss, 10, scales: 800, pearls: 50),
-  CarnetPage('Vers de nouveaux horizons', 'Les océans sont vastes : chaque renaissance te mène plus loin.',
-      'Fais 3 ascensions', AchMetric.ascensions, 3, scales: 1000, pearls: 60),
-  CarnetPage('L\'écho des profondeurs', 'De nouvelles espèces peuplent les mers que tu viens de découvrir.',
-      'Découvre 40 espèces', AchMetric.especes, 40, scales: 1200, pearls: 70),
-  CarnetPage('Reflets de légende', 'Les poissons rares scintillent dans l\'obscurité.',
-      'Trouve 40 variantes', AchMetric.variantes, 40, scales: 1500, pearls: 80),
-  CarnetPage('Chasseur de titans', 'Les monstres s\'éveillent les uns après les autres.',
-      'Bats 20 boss', AchMetric.boss, 20, scales: 1800, pearls: 100),
-  CarnetPage('Le cercle des cartes', 'Une collection complète transforme n\'importe quel pêcheur en légende.',
-      'Possède 35 cartes', AchMetric.cartes, 35, scales: 2000, pearls: 100),
-  CarnetPage('La fortune du capitaine', 'Les criées du port parlent désormais de toi avec respect.',
-      'Gagne 10 000 000 or au total', AchMetric.or, 10000000, scales: 2500, pearls: 120),
-  CarnetPage('L\'éveil des étoiles', 'Ton nom brille jusque dans les Constellations marines.',
-      'Fais 6 ascensions', AchMetric.ascensions, 6, scales: 3000, pearls: 150),
-  CarnetPage('L\'archiviste des mers', 'Rares sont les marins capables d\'identifier tant de créatures.',
-      'Découvre 80 espèces', AchMetric.especes, 80, scales: 3500, pearls: 175),
-  CarnetPage('L\'épreuve des mondes', 'À la dixième ascension, la Mer Astrale et le Bathyscaphe t\'attendent.',
-      'Fais 10 ascensions', AchMetric.ascensions, 10, scales: 4500, pearls: 200),
-  CarnetPage('Maître des flots', 'Des centaines de prises, toujours la même précision.',
-      'Attrape 750 poissons', AchMetric.prises, 750, scales: 5000, pearls: 220),
-  CarnetPage('Le tueur de légendes', 'Plus aucun monstre marin n\'ose croiser ton hameçon.',
-      'Bats 40 boss', AchMetric.boss, 40, scales: 6000, pearls: 250),
-  CarnetPage('Cap sur les Abysses', 'Les profondeurs de 1000 à 2000 m s\'ouvrent aux plus tenaces.',
-      'Fais 15 ascensions', AchMetric.ascensions, 15, scales: 8000, pearls: 300),
-  CarnetPage('L\'encyclopédie vivante', 'Ton herbier rivalise avec les plus grands musées du monde.',
-      'Découvre 120 espèces', AchMetric.especes, 120, scales: 10000, pearls: 350),
-  CarnetPage('La couronne des océans', 'Classiques ou Apex, tous les gardiens s\'inclinent.',
-      'Bats 60 boss', AchMetric.boss, 60, scales: 12000, pearls: 400),
-  CarnetPage('Légende éternelle', 'Ton sillage restera gravé dans la mémoire de chaque port.',
-      'Fais 25 ascensions', AchMetric.ascensions, 25, scales: 15000, pearls: 500),
+  CarnetPage(Tr('Le vieux carnet', 'The Old Logbook'), Tr('Un vieux carnet de bord traîne dans la cabine. Chaque page a sa mission.', 'An old logbook lies around in the cabin. Every page holds a mission.'),
+      Tr('Attrape 20 poissons', 'Catch 20 fish'), AchMetric.prises, 20, scales: 30),
+  CarnetPage(Tr('La baie du matin', 'Morning Bay'), Tr('Sous la surface, les algues cachent la vraie pêche. Va voir plus bas.', 'Below the surface, seaweed hides the real fishing. Go look deeper.'),
+      Tr('Descends à 40 m', 'Dive to 40 m'), AchMetric.profondeur, 40, scales: 40),
+  CarnetPage(Tr('Le crabe de la jetée', 'The Crab of the Pier'), Tr('Un crabe énorme vit sous la jetée. Les pêcheurs du coin le craignent.', 'A huge crab lives under the pier. The local fishers fear it.'),
+      Tr('Bats ton premier boss', 'Beat your first boss'), AchMetric.boss, 1, scales: 60),
+  CarnetPage(Tr('Mon premier herbier', 'My First Field Guide'), Tr('Chaque poisson mérite sa page. Remplis ton bestiaire.', 'Every fish deserves its page. Fill your bestiary.'),
+      Tr('Découvre 8 espèces', 'Discover 8 species'), AchMetric.especes, 8, scales: 80),
+  CarnetPage(Tr('Le récif d\'antan', 'The Reef of Old'), Tr('Le récif brille comme un trésor. Il paraît qu\'il cache des merveilles.', 'The reef glitters like treasure. They say it hides wonders.'),
+      Tr('Descends à 100 m', 'Dive to 100 m'), AchMetric.profondeur, 100, scales: 100),
+  CarnetPage(Tr('Les reflets d\'or', 'Glints of Gold'), Tr('On raconte qu\'une dorade toute en or nage par ici. Ouvre l\'œil.', 'Rumor has it a solid gold sea bream swims around here. Keep your eyes open.'),
+      Tr('Trouve 5 variantes', 'Find 5 variants'), AchMetric.variantes, 5, scales: 120, pearls: 5),
+  CarnetPage(Tr('Le grand bleu', 'The Big Blue'), Tr('Là où la lumière s\'arrête passe un espadon plus long que le bateau.', 'Where the light ends roams a swordfish longer than the boat.'),
+      Tr('Descends à 200 m', 'Dive to 200 m'), AchMetric.profondeur, 200, scales: 150, pearls: 5),
+  CarnetPage(Tr('Les trois monstres', 'The Three Monsters'), Tr('Trois géants gardent les profondeurs. Montre qui commande.', 'Three giants guard the depths. Show them who\'s in charge.'),
+      Tr('Bats 3 boss', 'Beat 3 bosses'), AchMetric.boss, 3, scales: 200, pearls: 10),
+  CarnetPage(Tr('Le crépuscule', 'Twilight'), Tr('Plus bas, les poissons fabriquent leur propre lumière.', 'Further down, fish make their own light.'),
+      Tr('Descends à 350 m', 'Dive to 350 m'), AchMetric.profondeur, 350, scales: 250, pearls: 10),
+  CarnetPage(Tr('Recommencer', 'Starting Over'), Tr('Un vrai marin sait tout reprendre à zéro, en plus fort.', 'A true sailor can start again from nothing, only stronger.'),
+      Tr('Fais ta première ascension', 'Ascend for the first time'), AchMetric.ascensions, 1, scales: 300, pearls: 20),
+  CarnetPage(Tr('Les abysses', 'The Abyss'), Tr('Les anciens disaient qu\'un serpent de mer gardait les abysses.', 'The elders said a sea serpent guarded the abyss.'),
+      Tr('Descends à 500 m', 'Dive to 500 m'), AchMetric.profondeur, 500, scales: 400, pearls: 25),
+  CarnetPage(Tr('La fosse', 'The Trench'), Tr('Sous 600 m, une gueule t\'attend. Renforce ta coque avant d\'y aller.', 'Below 600 m, a gaping maw awaits you. Reinforce your hull before you go.'),
+      Tr('Descends à 650 m', 'Dive to 650 m'), AchMetric.profondeur, 650, scales: 500, pearls: 30),
+  CarnetPage(Tr('La dernière page', 'The Last Page'), Tr('Le Kraken. Peu l\'ont vu, personne ne l\'a vaincu. Écris sa légende.', 'The Kraken. Few have seen it, no one has beaten it. Write its legend.'),
+      Tr('Bats 10 boss', 'Beat 10 bosses'), AchMetric.boss, 10, scales: 800, pearls: 50),
+  CarnetPage(Tr('Vers de nouveaux horizons', 'Toward New Horizons'), Tr('Les océans sont vastes : chaque renaissance te mène plus loin.', 'The oceans are vast: every rebirth takes you further.'),
+      Tr('Fais 3 ascensions', 'Ascend 3 times'), AchMetric.ascensions, 3, scales: 1000, pearls: 60),
+  CarnetPage(Tr('L\'écho des profondeurs', 'Echo of the Deep'), Tr('De nouvelles espèces peuplent les mers que tu viens de découvrir.', 'New species live in the seas you have just discovered.'),
+      Tr('Découvre 40 espèces', 'Discover 40 species'), AchMetric.especes, 40, scales: 1200, pearls: 70),
+  CarnetPage(Tr('Reflets de légende', 'Legendary Shimmers'), Tr('Les poissons rares scintillent dans l\'obscurité.', 'Rare fish sparkle in the dark.'),
+      Tr('Trouve 40 variantes', 'Find 40 variants'), AchMetric.variantes, 40, scales: 1500, pearls: 80),
+  CarnetPage(Tr('Chasseur de titans', 'Titan Hunter'), Tr('Les monstres s\'éveillent les uns après les autres.', 'The monsters are waking up one after another.'),
+      Tr('Bats 20 boss', 'Beat 20 bosses'), AchMetric.boss, 20, scales: 1800, pearls: 100),
+  CarnetPage(Tr('Le cercle des cartes', 'The Circle of Cards'), Tr('Une collection complète transforme n\'importe quel pêcheur en légende.', 'A full collection turns any fisher into a legend.'),
+      Tr('Possède 35 cartes', 'Own 35 cards'), AchMetric.cartes, 35, scales: 2000, pearls: 100),
+  CarnetPage(Tr('La fortune du capitaine', 'The Captain\'s Fortune'), Tr('Les criées du port parlent désormais de toi avec respect.', 'The port\'s fish markets now speak of you with respect.'),
+      Tr('Gagne 10 000 000 or au total', 'Earn 10,000,000 gold in total'), AchMetric.or, 10000000, scales: 2500, pearls: 120),
+  CarnetPage(Tr('L\'éveil des étoiles', 'Awakening of the Stars'), Tr('Ton nom brille jusque dans les Constellations marines.', 'Your name shines all the way to the Sea Constellations.'),
+      Tr('Fais 6 ascensions', 'Ascend 6 times'), AchMetric.ascensions, 6, scales: 3000, pearls: 150),
+  CarnetPage(Tr('L\'archiviste des mers', 'Archivist of the Seas'), Tr('Rares sont les marins capables d\'identifier tant de créatures.', 'Few sailors can identify so many creatures.'),
+      Tr('Découvre 80 espèces', 'Discover 80 species'), AchMetric.especes, 80, scales: 3500, pearls: 175),
+  CarnetPage(Tr('L\'épreuve des mondes', 'The Trial of Worlds'), Tr('À la dixième ascension, la Mer Astrale et le Bathyscaphe t\'attendent.', 'At the tenth ascension, the Astral Sea and the Bathyscaphe await you.'),
+      Tr('Fais 10 ascensions', 'Ascend 10 times'), AchMetric.ascensions, 10, scales: 4500, pearls: 200),
+  CarnetPage(Tr('Maître des flots', 'Master of the Waves'), Tr('Des centaines de prises, toujours la même précision.', 'Hundreds of catches, always the same precision.'),
+      Tr('Attrape 750 poissons', 'Catch 750 fish'), AchMetric.prises, 750, scales: 5000, pearls: 220),
+  CarnetPage(Tr('Le tueur de légendes', 'The Legend Slayer'), Tr('Plus aucun monstre marin n\'ose croiser ton hameçon.', 'No sea monster dares cross your hook anymore.'),
+      Tr('Bats 40 boss', 'Beat 40 bosses'), AchMetric.boss, 40, scales: 6000, pearls: 250),
+  CarnetPage(Tr('Cap sur les Abysses', 'Bound for the Abyss'), Tr('Les profondeurs de 1000 à 2000 m s\'ouvrent aux plus tenaces.', 'The depths from 1000 to 2000 m open to the most stubborn.'),
+      Tr('Fais 15 ascensions', 'Ascend 15 times'), AchMetric.ascensions, 15, scales: 8000, pearls: 300),
+  CarnetPage(Tr('L\'encyclopédie vivante', 'The Living Encyclopedia'), Tr('Ton herbier rivalise avec les plus grands musées du monde.', 'Your field guide rivals the world\'s greatest museums.'),
+      Tr('Découvre 120 espèces', 'Discover 120 species'), AchMetric.especes, 120, scales: 10000, pearls: 350),
+  CarnetPage(Tr('La couronne des océans', 'Crown of the Oceans'), Tr('Classiques ou Apex, tous les gardiens s\'inclinent.', 'Classic or Apex, every guardian bows.'),
+      Tr('Bats 60 boss', 'Beat 60 bosses'), AchMetric.boss, 60, scales: 12000, pearls: 400),
+  CarnetPage(Tr('Légende éternelle', 'Eternal Legend'), Tr('Ton sillage restera gravé dans la mémoire de chaque port.', 'Your wake will live on in the memory of every port.'),
+      Tr('Fais 25 ascensions', 'Ascend 25 times'), AchMetric.ascensions, 25, scales: 15000, pearls: 500),
 ];

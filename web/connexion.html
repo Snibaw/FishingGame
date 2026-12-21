@@ -14,6 +14,12 @@
   <h1>Retour au jeu…</h1>
   <p><a id="retour" href="/">Revenir au jeu</a></p>
   <script>
+    if (!navigator.language.startsWith('fr')) {
+      document.documentElement.lang = 'en';
+      document.title = 'Sign-in, Fishing Evolved';
+      document.querySelector('h1').textContent = 'Back to the game…';
+      document.getElementById('retour').textContent = 'Return to the game';
+    }
     // Réponse de Google, après le « # » : elle ne passe par aucun serveur. Le jeu vérifie « state ».
     const reponse = location.hash.slice(1);
     let suite = '/';

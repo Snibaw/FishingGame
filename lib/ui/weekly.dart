@@ -1,12 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../lang.dart';
 import '../data/endgame.dart';
 import '../state/dive_setup.dart';
 import '../state/player.dart';
 import 'theme.dart';
 
 const _medalColors = [Color(0xFFC98249), Color(0xFFAEBFC8), Color(0xFFF2B632)];
-const _medalNames = ['Bronze', 'Argent', 'Or'];
+List<String> get _medalNames => ['Bronze', tr('Argent', 'Silver'), tr('Or', 'Gold')];
 
 /// Médaille dessinée en code : ruban et pièce, grisée tant qu'elle n'est pas gagnée.
 class Medal extends StatelessWidget {
@@ -79,18 +80,18 @@ class WeeklyCard extends StatelessWidget {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          const Expanded(
+          Expanded(
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text('Plongée de la semaine', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
+              child: Text(tr('Plongée de la semaine', 'Dive of the week'), style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
             ),
           ),
           const SizedBox(width: 8),
-          Text(left <= 0 ? 'Dernier jour' : 'Encore $left j', style: const TextStyle(color: Color(0xDDFFFFFF), fontWeight: FontWeight.w800, fontSize: 13)),
+          Text(left <= 0 ? tr('Dernier jour', 'Last day') : tr('Encore $left j', '$left days left'), style: const TextStyle(color: Color(0xDDFFFFFF), fontWeight: FontWeight.w800, fontSize: 13)),
         ]),
         const SizedBox(height: 2),
-        Text('${Player.worldNames[p.weeklyWorld()]}, avec une canne prêtée et sans tes cartes',
+        Text(tr('${Player.worldNames[p.weeklyWorld()]}, avec une canne prêtée et sans tes cartes', '${Player.worldNames[p.weeklyWorld()]}, with a borrowed rod and without your cards'),
             style: const TextStyle(color: Color(0xEEFFFFFF), fontWeight: FontWeight.w600, fontSize: 13.5)),
         const SizedBox(height: 12),
         Row(children: [
@@ -119,10 +120,10 @@ class WeeklyCard extends StatelessWidget {
         const SizedBox(height: 12),
         Row(children: [
           Expanded(
-            child: Text(p.weeklyBest > 0 ? 'Ton record : ${p.weeklyBest} pts' : 'Pas encore tentée',
+            child: Text(p.weeklyBest > 0 ? tr('Ton record : ${p.weeklyBest} pts', 'Your record: ${p.weeklyBest} pts') : tr('Pas encore tentée', 'Not tried yet'),
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
           ),
-          RopeButton(label: p.weeklyBest > 0 ? 'Rejouer' : 'Plonger', height: 44, fontSize: 17, onTap: onDive),
+          RopeButton(label: p.weeklyBest > 0 ? tr('Rejouer', 'Play again') : tr('Plonger', 'Dive'), height: 44, fontSize: 17, onTap: onDive),
         ]),
       ]),
     );
@@ -164,11 +165,11 @@ Future<void> showWeeklyResult(BuildContext context, Player player, {required int
       child: WoodPanel(
         padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Plongée de la semaine', textAlign: TextAlign.center, style: TextStyle(color: Sea.title, fontSize: 20, fontWeight: FontWeight.w900)),
+          Text(tr('Plongée de la semaine', 'Dive of the week'), textAlign: TextAlign.center, style: TextStyle(color: Sea.title, fontSize: 20, fontWeight: FontWeight.w900)),
           const SizedBox(height: 10),
           Text('$points pts', style: const TextStyle(color: Sea.ink, fontSize: 38, fontWeight: FontWeight.w900, height: 1)),
           const SizedBox(height: 4),
-          Text(points > before && before > 0 ? 'Nouveau record !' : (points > before ? 'Premier score de la semaine' : 'Record : $before pts'),
+          Text(points > before && before > 0 ? tr('Nouveau record !', 'New record!') : (points > before ? tr('Premier score de la semaine', 'First score of the week') : tr('Record : $before pts', 'Record: $before pts')),
               style: TextStyle(color: points > before ? Sea.coralShadow : Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 15)),
           const SizedBox(height: 14),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -189,14 +190,14 @@ Future<void> showWeeklyResult(BuildContext context, Player player, {required int
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(
-                  '${_medalNames[i]} : +${shortNumber(player.weeklyReward(i).$1)} écailles, +${shortNumber(player.weeklyReward(i).$2)} perles${i == 2 ? ', une carte' : ''}',
+                  tr('${_medalNames[i]} : +${shortNumber(player.weeklyReward(i).$1)} écailles, +${shortNumber(player.weeklyReward(i).$2)} perles${i == 2 ? ', une carte' : ''}', '${_medalNames[i]}: +${shortNumber(player.weeklyReward(i).$1)} scales, +${shortNumber(player.weeklyReward(i).$2)} pearls${i == 2 ? ', one card' : ''}'),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 14)),
             ),
           if (won.isEmpty && next != null)
-            Text('Prochaine médaille à $next pts', style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 14)),
+            Text(tr('Prochaine médaille à $next pts', 'Next medal at $next pts'), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 14)),
           const SizedBox(height: 14),
-          RopeButton(label: 'Continuer', width: 200, height: 52, fontSize: 18, onTap: () => Navigator.pop(d)),
+          RopeButton(label: tr('Continuer', 'Continue'), width: 200, height: 52, fontSize: 18, onTap: () => Navigator.pop(d)),
         ]),
       ),
     ),

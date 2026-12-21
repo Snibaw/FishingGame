@@ -6,6 +6,8 @@ import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle, Fo
 import 'package:flutter/animation.dart' show Curves;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:material_ui/material_ui.dart' show Icons, IconData;
+
+import '../lang.dart';
 import 'feel.dart';
 
 import '../data/cards.dart';
@@ -47,19 +49,20 @@ const double brakeFactor = 0.4;
 
 /// Bonus d'esquive : chaque poisson frôlé sans le toucher augmente le butin (×1,05, ×1,10…).
 /// Toucher un poisson en fait perdre la moitié.
-const double dodgeMaxMult = 3;
+double dodgeMaxMult = 3;
 
 /// Style du combat final, selon la rareté du poisson.
 enum ReelStyle {
-  simple('Ça mord ! Ferre-le !'),
-  nerveux('Il est nerveux !'),
-  lent('Lent, mais il ne lâche rien !'),
-  saccades('Il tire par saccades !'),
-  feinte('Attention, il feinte !'),
-  legende('Combat de légende !');
+  simple(Tr('Ça mord ! Ferre-le !', 'A bite! Reel it in!')),
+  nerveux(Tr('Il est nerveux !', 'It\'s a nervous one!')),
+  lent(Tr('Lent, mais il ne lâche rien !', 'Slow, but it won\'t let go!')),
+  saccades(Tr('Il tire par saccades !', 'It pulls in jerks!')),
+  feinte(Tr('Attention, il feinte !', 'Careful, it feints!')),
+  legende(Tr('Combat de légende !', 'A legendary fight!'));
 
-  const ReelStyle(this.intro);
-  final String intro;
+  const ReelStyle(this._intro);
+  final Tr _intro;
+  String get intro => _intro.text;
 
   /// Chaque espèce a son caractère (table `reelTraits`) ; légendaires et boss livrent un combat de légende.
   static ReelStyle of(Species s) {
@@ -464,11 +467,11 @@ class DiveGame extends FlameGame {
   int comboCount = 0, bestCombo = 0;
 
   /// Paliers du combo : nom et couleur.
-  static const comboTiers = [
-    (5, 'Joli !', Color(0xFF80DEEA)),
-    (10, 'Super !', Color(0xFFFFD166)),
-    (20, 'Génial !', Color(0xFFFF9E5E)),
-    (30, 'Incroyable !', Color(0xFFFF6BD6)),
+  static List<(int, String, Color)> get comboTiers => [
+    (5, tr('Joli !', 'Nice!'), const Color(0xFF80DEEA)),
+    (10, tr('Super !', 'Great!'), const Color(0xFFFFD166)),
+    (20, tr('Génial !', 'Awesome!'), const Color(0xFFFF9E5E)),
+    (30, tr('Incroyable !', 'Incredible!'), const Color(0xFFFF6BD6)),
   ];
 
   Color get comboColor {
@@ -600,7 +603,7 @@ class DiveGame extends FlameGame {
       Feel.heavy();
       Feel.play(Sfx.rebond, volume: 0.6);
       final bar = reelBar;
-      _floaters.add(_Floater('Bzzz !', bar.left + bar.width * (reelZone + zw / 2), camY + bar.bottom + 30, const Color(0xFFFFF176), big: true));
+      _floaters.add(_Floater(tr('Bzzz !', 'Bzzz!'), bar.left + bar.width * (reelZone + zw / 2), camY + bar.bottom + 30, const Color(0xFFFFF176), big: true));
     }
   }
 
@@ -750,7 +753,7 @@ class DiveGame extends FlameGame {
       brakeTutoSeen = true;
     }
     Feel.select();
-    _floaters.add(_Floater(_slowMode ? 'Frein' : 'Vitesse normale', hookX, hookY - 40,
+    _floaters.add(_Floater(_slowMode ? tr('Frein', 'Brake') : tr('Vitesse normale', 'Normal speed'), hookX, hookY - 40,
         _slowMode ? const Color(0xFF80DEEA) : const Color(0xFFFFFFFF)));
   }
 
@@ -772,13 +775,13 @@ class DiveGame extends FlameGame {
         dur = 5;
       case 'leurre':
         dur = v;
-        if (_lureTarget() == null) return nothing('Aucun poisson à attirer');
+        if (_lureTarget() == null) return nothing(tr('Aucun poisson à attirer', 'No fish to attract'));
       case 'coup_de_plomb':
-        if (phase != DivePhase.descending) return nothing('Seulement à la descente');
+        if (phase != DivePhase.descending) return nothing(tr('Seulement à la descente', 'Only on the way down'));
         dashTimer = 0.4 * v;
       case 'bulle_air':
         timeLeft += v;
-        _floaters.add(_Floater('+${CardDef.fmt(v)} s d\'air', hookX, hookY - 24, const Color(0xFF80DEEA), big: true));
+        _floaters.add(_Floater(tr('+${CardDef.fmt(v)} s d\'air', '+${CardDef.fmt(v)} s of air'), hookX, hookY - 24, const Color(0xFF80DEEA), big: true));
       case 'bouclier':
         shield = true;
         shieldAir = v;
@@ -790,10 +793,10 @@ class DiveGame extends FlameGame {
             n++;
           }
         }
-        if (n == 0) return nothing('Aucun coffre en vue');
+        if (n == 0) return nothing(tr('Aucun coffre en vue', 'No chest in sight'));
         chestBonus = max(chestBonus, 1 + v / 100);
         Feel.play(Sfx.coffre);
-        _showBanner(n > 1 ? 'Coup de filet : $n coffres !' : 'Coup de filet : un coffre !');
+        _showBanner(n > 1 ? tr('Coup de filet : $n coffres !', 'Net sweep: $n chests!') : tr('Coup de filet : un coffre !', 'Net sweep: one chest!'));
       case 'grappin':
         SwimmingFish? best;
         var bestD = v * ppm;
@@ -805,7 +808,7 @@ class DiveGame extends FlameGame {
             best = f;
           }
         }
-        if (best == null) return nothing('Aucun poisson à portée');
+        if (best == null) return nothing(tr('Aucun poisson à portée', 'No fish in range'));
         _spend(slot, 0);
         _hookFish(best);
         return;
@@ -819,15 +822,15 @@ class DiveGame extends FlameGame {
             n++;
           }
         }
-        if (n == 0) return nothing('Aucun danger autour');
+        if (n == 0) return nothing(tr('Aucun danger autour', 'No danger nearby'));
         flash = 0.3;
         Feel.heavy();
       case 'appat_dore':
         _goldenNext = v / 100;
-        _showBanner('Appât doré : accroche vite un poisson !', 1.6, const Color(0xFFFFD166));
+        _showBanner(tr('Appât doré : accroche vite un poisson !', 'Golden bait: quick, hook a fish!'), 1.6, const Color(0xFFFFD166));
       case 'jumeau':
         _twinNext = slot.level;
-        _showBanner('Jumeau : le prochain poisson compte double !', 1.6, const Color(0xFFFFD166));
+        _showBanner(tr('Jumeau : le prochain poisson compte double !', 'Twin: the next fish counts double!'), 1.6, const Color(0xFFFFD166));
       case 'remontee':
         // Remontée express : on garde tout, sans combat, avec un bonus de butin.
         for (final f in caughtFish) {
@@ -835,13 +838,13 @@ class DiveGame extends FlameGame {
         }
         _spend(slot, 0);
         hooked = null;
-        _showBanner(caught ? 'Remontée express !' : 'Remontée express', 1.6, const Color(0xFF80DEEA));
+        _showBanner(caught ? tr('Remontée express !', 'Express ascent!') : tr('Remontée express', 'Express ascent'), 1.6, const Color(0xFF80DEEA));
         phase = DivePhase.ascending;
         return;
       case 'banc_or':
         final pool = allSpecies.where((sp) => !sp.boss && sp.world == realm && hookY / ppm >= sp.minDepth && hookY / ppm <= sp.maxDepth).toList()
           ..sort((a, b) => a.rarity.index - b.rarity.index);
-        if (pool.isEmpty) return nothing('Pas de banc ici');
+        if (pool.isEmpty) return nothing(tr('Pas de banc ici', 'No shoal here'));
         final sp = pool.first;
         final dir = rng.nextBool() ? 1.0 : -1.0;
         final x0 = size.x * (0.2 + 0.6 * rng.nextDouble());
@@ -849,7 +852,7 @@ class DiveGame extends FlameGame {
           final f = _makeFish(sp, x0 - dir * i * 22, hookY + size.y * 0.35 + (rng.nextDouble() - 0.5) * ppm * 2, dir, sp.speed * 0.8);
           f.variant = Variant.dore;
         }
-        _showBanner('Un banc d\'or !', 1.8, const Color(0xFFFFD166));
+        _showBanner(tr('Un banc d\'or !', 'A golden shoal!'), 1.8, const Color(0xFFFFD166));
     }
     _spend(slot, dur);
   }
@@ -882,7 +885,7 @@ class DiveGame extends FlameGame {
     caughtFish.remove(f);
     _release(f);
     hookCooldown = 1;
-    _showBanner('Poisson décroché, la plongée continue', 1.6, const Color(0xFF80DEEA));
+    _showBanner(tr('Poisson décroché, la plongée continue', 'Fish released, the dive goes on'), 1.6, const Color(0xFF80DEEA));
     Feel.medium();
   }
 
@@ -1092,7 +1095,7 @@ class DiveGame extends FlameGame {
       if (f.s.id == stats.cards.wanted && !f.wantedDone && f.y < camY + size.y + 20 && phase == DivePhase.descending) {
         f.wantedDone = true;
         if (!f.isAnnounced && Feel.announce('recherche')) {
-          _showBanner('Poisson recherché !', 2, const Color(0xFFFFD166));
+          _showBanner(tr('Poisson recherché !', 'Wanted fish!'), 2, const Color(0xFFFFD166));
           Feel.select();
           Feel.play(Sfx.rarete);
         }
@@ -1108,8 +1111,8 @@ class DiveGame extends FlameGame {
         flash = 0.6;
         _showBanner(
             f.s.boss
-                ? 'Un boss apparaît !'
-                : (f.variant.announced ? 'Un poisson ${f.variant.label.toLowerCase()} approche !' : 'Un poisson légendaire approche !'),
+                ? tr('Un boss apparaît !', 'A boss appears!')
+                : (f.variant.announced ? tr('Un poisson ${f.variant.label.toLowerCase()} approche !', 'A ${f.variant.label.toLowerCase()} fish is coming!') : tr('Un poisson légendaire approche !', 'A legendary fish is coming!')),
             2.4,
             f.s.boss ? const Color(0xFFFF8A65) : (f.variant.announced ? f.variant.color : f.s.rarity.color));
         Feel.medium();
@@ -1198,7 +1201,7 @@ class DiveGame extends FlameGame {
       for (final f in fishes) {
         if (_isNewVariant(f) && f.y > camY + 40 && f.y < camY + size.y - 40) {
           starTutoSeen = true;
-          _showBanner('L\'étoile : une variante que tu n\'as pas encore. Attrape-la !', 3.5, const Color(0xFFFFD54F));
+          _showBanner(tr('L\'étoile : une variante que tu n\'as pas encore. Attrape-la !', 'The star: a variant you don\'t have yet. Catch it!'), 3.5, const Color(0xFFFFD54F));
           break;
         }
       }
@@ -1217,20 +1220,20 @@ class DiveGame extends FlameGame {
         flash = 0.65;
         Feel.heavy();
         Feel.play(Sfx.echappe);
-        _showBanner(caught ? 'Trop profond ! Tu gardes tes prises.' : 'Trop profond pour ta coque !', 2.4, const Color(0xFFFF8A65));
+        _showBanner(caught ? tr('Trop profond ! Tu gardes tes prises.', 'Too deep! You keep your catches.') : tr('Trop profond pour ta coque !', 'Too deep for your hull!'), 2.4, const Color(0xFFFF8A65));
         phase = DivePhase.ascending;
       }
       return;
     }
     if (!stats.hull && hookY / ppm >= 600) {
       _shark = 0;
-      _showBanner('Quelque chose d\'énorme approche…', 2, const Color(0xFFFF8A65));
+      _showBanner(tr('Quelque chose d\'énorme approche…', 'Something huge is coming…'), 2, const Color(0xFFFF8A65));
       Feel.medium();
       return;
     }
     if (!stats.abyssOpen && hookY / ppm >= 1000) {
       _shark = 0;
-      _showBanner('Quelque chose d\'abyssal approche…', 2.2, const Color(0xFFFF8A65));
+      _showBanner(tr('Quelque chose d\'abyssal approche…', 'Something abyssal is coming…'), 2.2, const Color(0xFFFF8A65));
       Feel.medium();
       return;
     }
@@ -1247,7 +1250,7 @@ class DiveGame extends FlameGame {
       if (caught) {
         _startFinalReel();
       } else {
-        _showBanner('Plus d\'air…');
+        _showBanner(tr('Plus d\'air…', 'Out of air…'));
         phase = DivePhase.ascending;
       }
       return;
@@ -1287,7 +1290,7 @@ class DiveGame extends FlameGame {
     if (_swipeTuto && hookY > ppm * 25) _swipeTuto = false;
     if (tutorial && !_tutoHookShown && fishes.any((f) => (f.y - hookY).abs() < size.y * 0.45)) {
       _tutoHookShown = true;
-      _showBanner('Place l\'hameçon DANS LA BOUCHE du poisson !', 4.5, const Color(0xFFFFD54F));
+      _showBanner(tr('Place l\'hameçon DANS LA BOUCHE du poisson !', 'Place the hook IN THE fish\'s MOUTH!'), 4.5, const Color(0xFFFFD54F));
     }
 
     while (nextSpawnY < hookY + size.y * 1.1) {
@@ -1353,16 +1356,16 @@ class DiveGame extends FlameGame {
           bounceVx = (hookX < f.x ? -1 : 1) * 120;
           f.touched = true;
           if (f.closedT > 0) {
-            _floaters.add(_Floater('Fermée !', hookX, hookY - 24, const Color(0xFFFFCC80)));
+            _floaters.add(_Floater(tr('Fermée !', 'Closed!'), hookX, hookY - 24, const Color(0xFFFFCC80)));
             Feel.light();
           } else {
             f.shell--;
             f.crack = 0.4;
             if (f.shell == 0) {
-              _floaters.add(_Floater('Carapace percée !', hookX, hookY - 28, const Color(0xFFFFF3E0), big: true));
+              _floaters.add(_Floater(tr('Carapace percée !', 'Shell broken!'), hookX, hookY - 28, const Color(0xFFFFF3E0), big: true));
               _shellEcho(f);
             } else {
-              _floaters.add(_Floater('Crac ! Encore ${f.shell}', hookX, hookY - 24, const Color(0xFFFFF3E0)));
+              _floaters.add(_Floater(tr('Crac ! Encore ${f.shell}', 'Crack! ${f.shell} to go'), hookX, hookY - 24, const Color(0xFFFFF3E0)));
             }
             Feel.medium();
           }
@@ -1570,7 +1573,7 @@ class DiveGame extends FlameGame {
         // Sans poisson, les trésors se décrochent : on voit qu'on remonte bredouille.
         c.dropped = true;
         c.vy = -60;
-        _floaters.add(_Floater('Décroché !', c.x, c.y - 10, const Color(0xFFFF8A65)));
+        _floaters.add(_Floater(tr('Décroché !', 'Unhooked!'), c.x, c.y - 10, const Color(0xFFFF8A65)));
       }
       if (c.dropped) {
         c.vy += 520 * dt;
@@ -1704,7 +1707,7 @@ class DiveGame extends FlameGame {
           ..charge = 0
           ..fleeTimer = 2.0
           ..dir = f.x >= hookX ? 1 : -1;
-        _spawnFloater('Esquivé !', hookX, hookY - 30, const Color(0xFF80DEEA));
+        _spawnFloater(tr('Esquivé !', 'Dodged!'), hookX, hookY - 30, const Color(0xFF80DEEA));
         Feel.light();
       }
       return true;
@@ -1728,7 +1731,7 @@ class DiveGame extends FlameGame {
       f.windup = 0.65;
       if (stats.cards.predatorTutorial && !predatorTutoSeen) {
         predatorTutoSeen = true;
-        _showBanner('Prédateur ! Glisse sur le côté pour l\'esquiver : s\'il rate, il s\'en va !', 3.5, const Color(0xFFFFD166));
+        _showBanner(tr('Prédateur ! Glisse sur le côté pour l\'esquiver : s\'il rate, il s\'en va !', 'Predator! Slide sideways to dodge it: if it misses, it leaves!'), 3.5, const Color(0xFFFFD166));
       }
       Feel.light();
       return true;
@@ -1747,7 +1750,7 @@ class DiveGame extends FlameGame {
     final prey = caughtFish.where((p) => !p.s.boss).lastOrNull;
     if (prey == null) return;
     if (rng.nextDouble() < stats.cageChance) {
-      _spawnFloater('La cage tient !', hookX, hookY - 30, const Color(0xFF80DEEA), big: true);
+      _spawnFloater(tr('La cage tient !', 'The cage holds!'), hookX, hookY - 30, const Color(0xFF80DEEA), big: true);
       Feel.medium();
       return;
     }
@@ -1756,7 +1759,7 @@ class DiveGame extends FlameGame {
     _breakCombo();
     bumpFlash = 0.4;
     flash = max(flash, 0.2);
-    _spawnFloater('Croqué ! ${prey.s.name}', hookX, hookY - 30, const Color(0xFFFF5252), big: true);
+    _spawnFloater(tr('Croqué ! ${prey.s.name}', 'Eaten! ${prey.s.name}'), hookX, hookY - 30, const Color(0xFFFF5252), big: true);
     Feel.heavy();
     Feel.play(Sfx.rebond);
   }
@@ -1775,7 +1778,7 @@ class DiveGame extends FlameGame {
         ..lureY = f.y + (rng.nextDouble() - 0.5) * 30;
       n++;
     }
-    if (n > 0) _floaters.add(_Floater('Écho !', f.x, f.y - 40, const Color(0xFFB2EBF2)));
+    if (n > 0) _floaters.add(_Floater(tr('Écho !', 'Echo!'), f.x, f.y - 40, const Color(0xFFB2EBF2)));
   }
 
   /// Le cocon s'ouvre : le poisson devient l'espèce suivante (ou un boss, avec l'Évolution légendaire).
@@ -1797,7 +1800,7 @@ class DiveGame extends FlameGame {
           ..shell = 0
           ..wobble = 0;
         flash = max(flash, 0.5);
-        _floaters.add(_Floater('Évolution légendaire ! ${b.name}', f.x, f.y - 40, const Color(0xFFFFD166), big: true));
+        _floaters.add(_Floater(tr('Évolution légendaire ! ${b.name}', 'Legendary evolution! ${b.name}'), f.x, f.y - 40, const Color(0xFFFFD166), big: true));
         Feel.heavy();
         return;
       }
@@ -1821,7 +1824,7 @@ class DiveGame extends FlameGame {
       extra += ' ${f.variant.label}';
     }
     flash = max(flash, 0.25);
-    _floaters.add(_Floater('Évolution ! ${next.name}$extra', f.x, f.y - 40, const Color(0xFFC5E1A5), big: true));
+    _floaters.add(_Floater(tr('Évolution ! ${next.name}$extra', 'Evolution! ${next.name}$extra'), f.x, f.y - 40, const Color(0xFFC5E1A5), big: true));
     Feel.medium();
   }
 
@@ -1834,7 +1837,7 @@ class DiveGame extends FlameGame {
     if (_goldenNext > 0) {
       if (!f.s.boss && f.variant.index < Variant.dore.index && rng.nextDouble() < _goldenNext) {
         f.variant = Variant.dore;
-        _floaters.add(_Floater('Doré !', hookX, hookY - 40, const Color(0xFFFFD166), big: true));
+        _floaters.add(_Floater(tr('Doré !', 'Golden!'), hookX, hookY - 40, const Color(0xFFFFD166), big: true));
       }
       _goldenNext = 0;
     }
@@ -1863,7 +1866,7 @@ class DiveGame extends FlameGame {
     Feel.play(Sfx.accroche);
     final left = stats.cards.hooks - caughtFish.length;
     if (left > 0 && timeLeft > 1) {
-      _showBanner('Accroché ! Encore $left crochet${left > 1 ? 's' : ''}');
+      _showBanner(tr('Accroché ! Encore $left crochet${left > 1 ? 's' : ''}', 'Hooked! $left hook${left > 1 ? 's' : ''} left'));
       bumpTimer = 0.4;
     } else {
       _startFinalReel();
@@ -1929,7 +1932,7 @@ class DiveGame extends FlameGame {
       fishes.add(SwimmingFish(s, size.x * (0.3 + 0.4 * rng.nextDouble()), camY + size.y * 1.35, rng.nextBool() ? 1 : -1,
           s.speed * 0.6, min(s.length * 0.75, size.x * 0.62))
         ..wanderer = true);
-      _showBanner('Boss errant : ${s.name} !', 2.4, const Color(0xFFFFD166));
+      _showBanner(tr('Boss errant : ${s.name} !', 'Roaming boss: ${s.name}!'), 2.4, const Color(0xFFFFD166));
       Feel.play(Sfx.legendaire);
       Feel.heavy();
     }
@@ -1956,7 +1959,7 @@ class DiveGame extends FlameGame {
           mutation: Mutation.roll(rng, stats.cards.mutationLuck))
         ..wobble = 0;
       if (stats.apexMode) {
-        _floaters.add(_Floater('Boss Apex : ${s.name} !', size.x / 2, camY + size.y * 0.35, const Color(0xFFFFD166), big: true));
+        _floaters.add(_Floater(tr('Boss Apex : ${s.name} !', 'Apex boss: ${s.name}!'), size.x / 2, camY + size.y * 0.35, const Color(0xFFFFD166), big: true));
       }
       fishes.add(f);
     }
@@ -2076,7 +2079,7 @@ class DiveGame extends FlameGame {
               flash = 0.25;
               bounceVy = -bounceSpeed * 1.4;
               bounceVx = (hookX < hz.x ? -1 : 1) * 180;
-              _spawnFloater('Aspiré !', hookX, hookY - 24, const Color(0xFFEA80FC));
+              _spawnFloater(tr('Aspiré !', 'Sucked in!'), hookX, hookY - 24, const Color(0xFFEA80FC));
               Feel.heavy();
               Feel.play(Sfx.rebond);
             }
@@ -2090,13 +2093,13 @@ class DiveGame extends FlameGame {
         if (_ghost || hz.cooldown > 0) continue;
         hz.cooldown = 0.8;
         bounceVy = -bounceSpeed * 0.9;
-        _floaters.add(_Floater('Blop !', hookX, hookY - 24, const Color(0xFFB2EBF2)));
+        _floaters.add(_Floater(tr('Blop !', 'Blop!'), hookX, hookY - 24, const Color(0xFFB2EBF2)));
         Feel.light();
         continue;
       }
       if (hz.kind == Hazard.algues) {
         if (_ghost) continue;
-        if (algaeTimer <= 0) _floaters.add(_Floater('Englué !', hookX, hookY - 24, const Color(0xFFAED581)));
+        if (algaeTimer <= 0) _floaters.add(_Floater(tr('Englué !', 'Stuck!'), hookX, hookY - 24, const Color(0xFFAED581)));
         algaeTimer = 0.35;
         continue;
       }
@@ -2108,7 +2111,7 @@ class DiveGame extends FlameGame {
         hz.cooldown = 1.2;
         bounceVy = -bounceSpeed * 1.5;
         bounceVx = (hookX < hz.x ? -1 : 1) * 160;
-        _floaters.add(_Floater('Ricochet !', hookX, hookY - 24, const Color(0xFF80DEEA)));
+        _floaters.add(_Floater(tr('Ricochet !', 'Ricochet!'), hookX, hookY - 24, const Color(0xFF80DEEA)));
         Feel.light();
         continue;
       }
@@ -2146,7 +2149,7 @@ class DiveGame extends FlameGame {
             hookY += ppm * 22;
             maxDepthPx = max(maxDepthPx, hookY);
             flash = 0.25;
-            _spawnFloater('Portail ! +22 m', hookX, hookY - 24, const Color(0xFFB388FF));
+            _spawnFloater(tr('Portail ! +22 m', 'Portal! +22 m'), hookX, hookY - 24, const Color(0xFFB388FF));
             Feel.medium();
           }
         case Hazard.eclipse:
@@ -2191,7 +2194,7 @@ class DiveGame extends FlameGame {
           _breakCombo();
           stunTimer = 1;
           bumpFlash = 0.5;
-          _floaters.add(_Floater('Bzzz !', hookX, hookY - 24, const Color(0xFFFFF176)));
+          _floaters.add(_Floater(tr('Bzzz !', 'Bzzz!'), hookX, hookY - 24, const Color(0xFFFFF176)));
           Feel.heavy();
         case Hazard.aucun:
         case Hazard.pression:
@@ -2530,12 +2533,12 @@ class DiveGame extends FlameGame {
     if (shield) {
       shield = false;
       if (shieldAir > 0) timeLeft += shieldAir;
-      _floaters.add(_Floater(shieldAir > 0 ? 'Bouclier ! +${CardDef.fmt(shieldAir)} s' : 'Bouclier !', hookX, hookY - 24, const Color(0xFF80DEEA)));
+      _floaters.add(_Floater(shieldAir > 0 ? tr('Bouclier ! +${CardDef.fmt(shieldAir)} s', 'Shield! +${CardDef.fmt(shieldAir)} s') : tr('Bouclier !', 'Shield!'), hookX, hookY - 24, const Color(0xFF80DEEA)));
       return true;
     }
     if (freeHitsLeft > 0) {
       freeHitsLeft--;
-      _floaters.add(_Floater('Choc évité', hookX, hookY - 24, const Color(0xFF80DEEA)));
+      _floaters.add(_Floater(tr('Choc évité', 'Hit avoided'), hookX, hookY - 24, const Color(0xFF80DEEA)));
       return true;
     }
     return false;
@@ -2576,8 +2579,8 @@ class DiveGame extends FlameGame {
     canvas.drawRRect(rr.shift(const Offset(0, 4)), Paint()..color = const Color(0x44000000));
     canvas.drawRRect(rr, Paint()..color = const Color(0xFFFFFDF7));
     canvas.drawRRect(rr.deflate(1.5), Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFF20C3B5));
-    _text(canvas, 'Le frein', Offset(box.center.dx, box.top + 12), size: 17, bold: true, center: true, color: const Color(0xFF11998D), shadow: false);
-    _text(canvas, 'Garde un doigt posé pour guider.\nTouche avec un 2e doigt : tu ralentis.\nTouche encore : tu repars à pleine vitesse.',
+    _text(canvas, tr('Le frein', 'The brake'), Offset(box.center.dx, box.top + 12), size: 17, bold: true, center: true, color: const Color(0xFF11998D), shadow: false);
+    _text(canvas, tr('Garde un doigt posé pour guider.\nTouche avec un 2e doigt : tu ralentis.\nTouche encore : tu repars à pleine vitesse.', 'Keep one finger down to steer.\nTap with a 2nd finger: you slow down.\nTap again: back to full speed.'),
         Offset(box.center.dx, box.top + 40), size: 13, center: true, color: const Color(0xFF123C4C), shadow: false);
     // Deux mains : celle qui guide reste posée, l'autre tapote.
     TextPainter hand(double size) => TextPainter(
@@ -2597,7 +2600,7 @@ class DiveGame extends FlameGame {
     }
     if (_brakeTutoTime > 4) {
       final blink = (sin(_brakeTutoTime * 5) + 1) / 2;
-      _text(canvas, 'Ou touche l\'écran pour continuer', Offset(w / 2, box.bottom + 10), size: 14, outline: true, center: true,
+      _text(canvas, tr('Ou touche l\'écran pour continuer', 'Or tap the screen to continue'), Offset(w / 2, box.bottom + 10), size: 14, outline: true, center: true,
           color: Color.fromRGBO(255, 209, 102, 0.5 + 0.5 * blink));
     }
   }
@@ -2681,7 +2684,7 @@ class DiveGame extends FlameGame {
         color: comboColor.withValues(alpha: fade));
   }
 
-  static String _fmtMult(double m) => m.toStringAsFixed(2).replaceAll('.', ',');
+  static String _fmtMult(double m) => m.toStringAsFixed(2).dec;
 
   void _startFinalReel() {
     _cleanReel = true;
@@ -2696,21 +2699,21 @@ class DiveGame extends FlameGame {
         _boss = deep ? _AbyssPressureFight(this, f) : _AbyssSonarFight(this, f);
         _showBossTuto(deep ? 'abyss_pressure_v2' : 'abyss_sonar');
         _showBanner(
-            deep ? 'Pression écrasante : attrape les bulles d\'air !' : 'Sonar aveugle : suis les échos du ping !',
+            deep ? tr('Pression écrasante : attrape les bulles d\'air !', 'Crushing pressure: catch the air bubbles!') : tr('Sonar aveugle : suis les échos du ping !', 'Blind sonar: follow the ping echoes!'),
             2.2,
             const Color(0xFF4DD0E1));
       } else if (realm == 1) {
         _boss = deep ? _AbyssLabyrinthFight(this, f) : _AbyssShellFight(this, f);
         _showBossTuto(deep ? 'abyss_labyrinth' : 'abyss_shell');
         _showBanner(
-            deep ? 'Labyrinthe : rejoins la sortie dorée !' : 'Ferme la porte au bon moment !',
+            deep ? tr('Labyrinthe : rejoins la sortie dorée !', 'Labyrinth: reach the golden exit!') : tr('Ferme la porte au bon moment !', 'Close the door at the right time!'),
             2.2,
             deep ? const Color(0xFFFFD54F) : const Color(0xFFFFB74D));
       } else {
         _boss = deep ? _AbyssBigCrunchFight(this, f) : _AbyssMemoryConstellationFight(this, f);
         _showBossTuto(deep ? 'abyss_crunch' : 'abyss_memory');
         _showBanner(
-            deep ? 'Expansion et Big Crunch : éloigne-toi du cœur !' : 'Mémorise la constellation puis relie-la !',
+            deep ? tr('Expansion et Big Crunch : éloigne-toi du cœur !', 'Expansion and Big Crunch: get away from the core!') : tr('Mémorise la constellation puis relie-la !', 'Memorize the constellation, then link it!'),
             2.2,
             const Color(0xFF80D8FF));
       }
@@ -2722,25 +2725,25 @@ class DiveGame extends FlameGame {
       final kind = prehistoricFight(f.s);
       _boss = kind == 1 ? _RedZoneFight(this, f) : _LaneFight(this, f);
       _showBossTuto(kind == 1 ? 'preh_zone' : 'preh_lane');
-      _showBanner(kind == 1 ? 'Sors des zones rouges avant qu\'il morde !' : 'Il charge ! Sors des lignes rouges', 2.2,
+      _showBanner(kind == 1 ? tr('Sors des zones rouges avant qu\'il morde !', 'Leave the red zones before it bites!') : tr('Il charge ! Sors des lignes rouges', 'It charges! Leave the red lines'), 2.2,
           const Color(0xFFFF8A65));
       return;
     }
     if (realm == 2 && (!f.s.boss || volcanicFight(f.s) == 0)) {
       _boss = _ThermalForgeFight(this, f);
       if (f.s.boss) _showBossTuto('volc_forge');
-      _showBanner('Forge thermique : maintiens et relâche dans la zone dorée !', 2.2, const Color(0xFFFFD54F));
+      _showBanner(tr('Forge thermique : maintiens et relâche dans la zone dorée !', 'Thermal forge: hold, then release in the golden zone!'), 2.2, const Color(0xFFFFD54F));
       return;
     }
     if (f.s.boss && realm == 2 && f.s.minDepth >= 1000) {
       if (f.s.minDepth >= 1500) {
         _boss = _VolcanicCraterFight(this, f);
         _showBossTuto('volc_crater');
-        _showBanner('Cratère en éruption : traverse les brèches !', 2.2, const Color(0xFFFF6D00));
+        _showBanner(tr('Cratère en éruption : traverse les brèches !', 'Erupting crater: go through the gaps!'), 2.2, const Color(0xFFFF6D00));
       } else {
         _boss = _VolcanicGeyserFight(this, f);
         _showBossTuto('volc_geyser');
-        _showBanner('Geysers : esquive la lave, touche les orbes bleus !', 2.2, const Color(0xFF4FC3F7));
+        _showBanner(tr('Geysers : esquive la lave, touche les orbes bleus !', 'Geysers: dodge the lava, touch the blue orbs!'), 2.2, const Color(0xFF4FC3F7));
       }
       return;
     }
@@ -2750,8 +2753,8 @@ class DiveGame extends FlameGame {
       _showBossTuto(kind == 1 ? 'volc_pulse' : 'volc_reverse');
       _showBanner(
           kind == 1
-              ? 'Tape quand l\'aiguille passe dans l\'or !'
-              : 'Cible mobile : chaque clic inverse le sens !',
+              ? tr('Tape quand l\'aiguille passe dans l\'or !', 'Tap when the needle is in the gold!')
+              : tr('Cible mobile : chaque clic inverse le sens !', 'Moving target: each tap reverses direction!'),
           2.2,
           const Color(0xFFFFAB40));
       return;
@@ -2759,14 +2762,14 @@ class DiveGame extends FlameGame {
     if (realm == 3 && (!f.s.boss || astralFight(f.s) == 0)) {
       _boss = _ConstellationFight(this, f);
       if (f.s.boss) _showBossTuto('astral_const');
-      _showBanner('Constellation : relie les étoiles dans l\'ordre (1, 2, 3…) !', 2.2, const Color(0xFF80D8FF));
+      _showBanner(tr('Constellation : relie les étoiles dans l\'ordre (1, 2, 3…) !', 'Constellation: link the stars in order (1, 2, 3…)!'), 2.2, const Color(0xFF80D8FF));
       return;
     }
     if (f.s.boss && realm == 3 && (astralFight(f.s) ?? 0) >= 1) {
       final kind = astralFight(f.s);
       _boss = kind == 1 ? _AstralEclipseFight(this, f) : _AstralSingularityFight(this, f);
       _showBossTuto(kind == 1 ? 'astral_eclipse' : 'astral_sing');
-      _showBanner(kind == 1 ? 'Attrape les étoiles dorées !' : 'Dompte la singularité !', 2.2,
+      _showBanner(kind == 1 ? tr('Attrape les étoiles dorées !', 'Catch the golden stars!') : tr('Dompte la singularité !', 'Tame the singularity!'), 2.2,
           const Color(0xFFB388FF));
       return;
     }
@@ -2774,7 +2777,7 @@ class DiveGame extends FlameGame {
       // Les boss profonds ont « évolué » : combat de points faibles.
       _boss = _BossFight(this, f, tier,
           tutorial: stats.cards.bossTutorial && !bossTutoSeen, harpoonTutorial: stats.cards.harpoonTutorial && !harpoonTutoSeen);
-      _showBanner('Combat de boss !', 1.6, const Color(0xFFFF8A65));
+      _showBanner(tr('Combat de boss !', 'Boss fight!'), 1.6, const Color(0xFFFF8A65));
       return;
     }
     // Plus la grappe est grosse, plus le combat est dur (+10 % par poisson en plus).
@@ -2804,7 +2807,7 @@ class DiveGame extends FlameGame {
       reelSpeed = 1;
       _invT = 0;
       if (f.s.boss) reelDifficulty *= 1.2;
-      _showBanner(f.s.boss ? 'Combat de boss ! Il te chasse !' : 'Il te chasse ! Garde-le hors de la zone !', 2, const Color(0xFFFF8A65));
+      _showBanner(f.s.boss ? tr('Combat de boss ! Il te chasse !', 'Boss fight! It hunts you!') : tr('Il te chasse ! Garde-le hors de la zone !', 'It hunts you! Keep it out of the zone!'), 2, const Color(0xFFFF8A65));
       _maybeReelRulesTuto();
       return;
     }
@@ -2820,7 +2823,7 @@ class DiveGame extends FlameGame {
     if (_tensionTuto) return;
     // La feinte se comprend toute seule : pas de texte pour elle.
     if (f.s.boss || caughtFish.length > 1 || reelStyle != ReelStyle.feinte) {
-      _showBanner(f.s.boss ? 'Combat de boss !' : (caughtFish.length > 1 ? 'Ferre le plus coriace !' : reelStyle.intro), 2);
+      _showBanner(f.s.boss ? tr('Combat de boss !', 'Boss fight!') : (caughtFish.length > 1 ? tr('Ferre le plus coriace !', 'Reel in the toughest one!') : reelStyle.intro), 2);
     }
   }
 
@@ -2946,7 +2949,7 @@ class DiveGame extends FlameGame {
         _tensionTutoTime = 0;
         tensionTutoSeen = true;
       } else {
-        _showBanner('Il tire de toutes ses forces !', 1.8, const Color(0xFFFF8A65));
+        _showBanner(tr('Il tire de toutes ses forces !', 'It pulls with all its strength!'), 1.8, const Color(0xFFFF8A65));
       }
     }
     if (reelPhase2) {
@@ -2965,7 +2968,7 @@ class DiveGame extends FlameGame {
           Feel.medium();
           if (!_pullTaught) {
             _pullTaught = true;
-            _showBanner('Il tire ! Laisse-le filer', 1.6);
+            _showBanner(tr('Il tire ! Laisse-le filer', 'It pulls! Let it run'), 1.6);
           }
         }
       }
@@ -3048,12 +3051,12 @@ class DiveGame extends FlameGame {
         for (final f in caughtFish) {
           f.mult *= 1 + stats.cards.cleanReelBonus;
         }
-        _floaters.add(_Floater('Sans faute ! +${(stats.cards.cleanReelBonus * 100).round()} %', hookX, hookY - 50, const Color(0xFFFFD166), big: true));
+        _floaters.add(_Floater(tr('Sans faute ! +${(stats.cards.cleanReelBonus * 100).round()} %', 'Flawless! +${(stats.cards.cleanReelBonus * 100).round()}%'), hookX, hookY - 50, const Color(0xFFFFD166), big: true));
       }
       hooked = null;
       Feel.heavy();
       Feel.play(Sfx.ferre);
-      _showBanner(caughtFish.length > 1 ? '${caughtFish.length} poissons ferrés !' : 'Ferré !');
+      _showBanner(caughtFish.length > 1 ? tr('${caughtFish.length} poissons ferrés !', '${caughtFish.length} fish caught!') : tr('Ferré !', 'Caught!'));
       phase = DivePhase.ascending;
     }
   }
@@ -3068,14 +3071,14 @@ class DiveGame extends FlameGame {
         caughtFish.remove(f);
         _release(f);
         hooked = null;
-        _showBanner('Le plus coriace s\'échappe, tu gardes les autres !', 2);
+        _showBanner(tr('Le plus coriace s\'échappe, tu gardes les autres !', 'The toughest one gets away, you keep the others!'), 2);
         phase = DivePhase.ascending;
         return;
       }
       reelProgress = 0.35;
       tension = 0;
       pullTime = 0;
-      _showBanner('Seconde chance !');
+      _showBanner(tr('Seconde chance !', 'Second chance!'));
       return;
     }
     // Épuisette : chaque poisson a une petite chance d'être rattrapé.
@@ -3088,7 +3091,7 @@ class DiveGame extends FlameGame {
         ..clear()
         ..addAll(saved);
       hooked = null;
-      _showBanner(saved.length > 1 ? 'L\'épuisette en rattrape ${saved.length} !' : 'L\'épuisette en rattrape un !', 2);
+      _showBanner(saved.length > 1 ? tr('L\'épuisette en rattrape ${saved.length} !', 'The landing net saves ${saved.length}!') : tr('L\'épuisette en rattrape un !', 'The landing net saves one!'), 2);
       phase = DivePhase.ascending;
       return;
     }
@@ -3101,7 +3104,7 @@ class DiveGame extends FlameGame {
     hooked = null;
     Feel.heavy();
     Feel.play(Sfx.echappe);
-    _showBanner(lineBroke ? 'Le fil a cassé…' : (n > 1 ? 'Ils se sont tous échappés…' : 'Il s\'est échappé…'));
+    _showBanner(lineBroke ? tr('Le fil a cassé…', 'The line snapped…') : (n > 1 ? tr('Ils se sont tous échappés…', 'They all got away…') : tr('Il s\'est échappé…', 'It got away…')));
     phase = DivePhase.ascending;
   }
 
@@ -3630,7 +3633,7 @@ class DiveGame extends FlameGame {
             ..strokeWidth = 3
             ..color = const Color(0xFFFFD54F),
         );
-        _text(canvas, 'BOUCHE', mp - const Offset(0, 28), size: 11, outline: true, center: true, color: const Color(0xFFFFD54F));
+        _text(canvas, tr('BOUCHE', 'MOUTH'), mp - const Offset(0, 28), size: 11, outline: true, center: true, color: const Color(0xFFFFD54F));
       }
     }
     if (!Feel.hideUi.value && _shark >= 0 && _shark <= 2.2) _drawShark(canvas, w, h);
@@ -3659,72 +3662,72 @@ class DiveGame extends FlameGame {
   void _drawBossTutoOverlay(Canvas canvas, double w, double h) {
     final (title, text) = switch (_bossTutoKey) {
       'preh_zone' => (
-          'Zones de morsure',
-          'Le boss vise des cercles rouges.\nDéplace ton doigt pour en sortir avant qu\'il morde !\nÉvite les morsures pour le capturer.'
+          tr('Zones de morsure', 'Bite zones'),
+          tr('Le boss vise des cercles rouges.\nDéplace ton doigt pour en sortir avant qu\'il morde !\nÉvite les morsures pour le capturer.', 'The boss aims red circles.\nMove your finger out before it bites!\nAvoid the bites to capture it.')
         ),
       'preh_lane' => (
-          'Charges en ligne',
-          'Des couloirs rouges annoncent une charge.\nGlisse vite dans un couloir libre pour esquiver !\nTiens bon pour épuiser le boss.'
+          tr('Charges en ligne', 'Line charges'),
+          tr('Des couloirs rouges annoncent une charge.\nGlisse vite dans un couloir libre pour esquiver !\nTiens bon pour épuiser le boss.', 'Red lanes announce a charge.\nSlide quickly into a free lane to dodge!\nHold on to wear the boss out.')
         ),
       'volc_forge' => (
-          'Forge thermique',
-          'Maintiens le doigt pour chauffer la jauge.\nRelâche quand l\'aiguille est dans la zone dorée !\nLa zone rétrécit et le chrono ne fait que descendre.'
+          tr('Forge thermique', 'Thermal forge'),
+          tr('Maintiens le doigt pour chauffer la jauge.\nRelâche quand l\'aiguille est dans la zone dorée !\nLa zone rétrécit et le chrono ne fait que descendre.', 'Hold your finger down to heat the gauge.\nRelease when the needle is in the golden zone!\nThe zone shrinks and the timer only goes down.')
         ),
       'volc_pulse' => (
-          'Anneau de braise',
-          'L\'aiguille tourne sans arrêt.\nTape quand elle passe dans la zone dorée !\nChaque appui accélère et chaque raté coûte du temps.'
+          tr('Anneau de braise', 'Ember ring'),
+          tr('L\'aiguille tourne sans arrêt.\nTape quand elle passe dans la zone dorée !\nChaque appui accélère et chaque raté coûte du temps.', 'The needle never stops spinning.\nTap when it passes through the golden zone!\nEach tap speeds it up and each miss costs time.')
         ),
       'volc_reverse' => (
-          'Forge inversée',
-          'La zone dorée bouge sans arrêt.\nÀ chaque clic, l\'aiguille change de sens et accélère !\nReste précis : le chrono ne remonte jamais.'
+          tr('Forge inversée', 'Reversed forge'),
+          tr('La zone dorée bouge sans arrêt.\nÀ chaque clic, l\'aiguille change de sens et accélère !\nReste précis : le chrono ne remonte jamais.', 'The golden zone never stops moving.\nOn each tap, the needle reverses and speeds up!\nBe precise: the timer never goes back up.')
         ),
       'volc_geyser' => (
-          'Geysers du magma',
-          'Des colonnes de lave et de vapeur surgissent.\nEsquive les jets et touche les orbes bleus\npour refroidir la ligne et capturer le boss !'
+          tr('Geysers du magma', 'Magma geysers'),
+          tr('Des colonnes de lave et de vapeur surgissent.\nEsquive les jets et touche les orbes bleus\npour refroidir la ligne et capturer le boss !', 'Columns of lava and steam burst out.\nDodge the jets and touch the blue orbs\nto cool the line and capture the boss!')
         ),
       'volc_crater' => (
-          'Cratère en éruption',
-          'Des ondes brûlantes s\'étendent autour du cratère.\nPasse par la brèche et évite les rayons de lave !\nTiens le rythme jusqu\'à la capture.'
+          tr('Cratère en éruption', 'Erupting crater'),
+          tr('Des ondes brûlantes s\'étendent autour du cratère.\nPasse par la brèche et évite les rayons de lave !\nTiens le rythme jusqu\'à la capture.', 'Burning waves spread around the crater.\nGo through the gap and avoid the lava beams!\nKeep the pace until the capture.')
         ),
       'astral_const' => (
           'Constellation',
-          'Des étoiles numérotées apparaissent.\nRelie-les dans l\'ordre (1, 2, 3…) avec ton doigt\navant la fin du temps imparti !'
+          tr('Des étoiles numérotées apparaissent.\nRelie-les dans l\'ordre (1, 2, 3…) avec ton doigt\navant la fin du temps imparti !', 'Numbered stars appear.\nLink them in order (1, 2, 3…) with your finger\nbefore time runs out!')
         ),
       'astral_eclipse' => (
-          'Éclipse astrale',
-          'Touche l\'écran pour démarrer.\nEsquive les rayons et les obstacles fixes tout en\nattrapant les étoiles dorées !'
+          tr('Éclipse astrale', 'Astral eclipse'),
+          tr('Touche l\'écran pour démarrer.\nEsquive les rayons et les obstacles fixes tout en\nattrapant les étoiles dorées !', 'Tap the screen to start.\nDodge the rays and fixed obstacles while\ncatching the golden stars!')
         ),
       'abyss_sonar' => (
-          'Sonar aveugle',
-          'Le boss est invisible dans le noir.\nUn ping sonar révèle la zone verte un court instant !\nEn phase 2, la zone verte devient nettement plus petite.'
+          tr('Sonar aveugle', 'Blind sonar'),
+          tr('Le boss est invisible dans le noir.\nUn ping sonar révèle la zone verte un court instant !\nEn phase 2, la zone verte devient nettement plus petite.', 'The boss is invisible in the dark.\nA sonar ping reveals the green zone for a moment!\nIn phase 2, the green zone gets much smaller.')
         ),
       'abyss_pressure' || 'abyss_pressure_v2' => (
-          'Pression écrasante',
-          'Glisse ton doigt sur la barre horizontale pour suivre\nla zone verte et intercepter les bulles montantes.\nPhase 2 : contrôles inversés. Phase 3 : plus rapide !'
+          tr('Pression écrasante', 'Crushing pressure'),
+          tr('Glisse ton doigt sur la barre horizontale pour suivre\nla zone verte et intercepter les bulles montantes.\nPhase 2 : contrôles inversés. Phase 3 : plus rapide !', 'Slide your finger on the horizontal bar to follow\nthe green zone and catch the rising bubbles.\nPhase 2: reversed controls. Phase 3: faster!')
         ),
       'abyss_shell' => (
-          'La Porte',
-          'Le boss fonce vers la porte blindée !\nPhase 1 : ferme quand le chrono atteint 0 (il accélère).\nPhase 2 : le chrono disparaît, garde le rythme !'
+          tr('La Porte', 'The Door'),
+          tr('Le boss fonce vers la porte blindée !\nPhase 1 : ferme quand le chrono atteint 0 (il accélère).\nPhase 2 : le chrono disparaît, garde le rythme !', 'The boss rushes at the armored door!\nPhase 1: close when the timer hits 0 (it speeds up).\nPhase 2: the timer disappears, keep the rhythm!')
         ),
       'abyss_labyrinth' => (
-          'Grand Labyrinthe',
-          'Glisse ton doigt pour rejoindre la sortie dorée\nen évitant les murs et le boss qui te pourchasse.\nPhase 2 : les murs disparaissent. Phase 3 : plus rapide !'
+          tr('Grand Labyrinthe', 'Great Labyrinth'),
+          tr('Glisse ton doigt pour rejoindre la sortie dorée\nen évitant les murs et le boss qui te pourchasse.\nPhase 2 : les murs disparaissent. Phase 3 : plus rapide !', 'Slide your finger to reach the golden exit\nwhile avoiding walls and the boss chasing you.\nPhase 2: the walls disappear. Phase 3: faster!')
         ),
       'abyss_evo' => (
-          'Évolution en direct',
-          'Le boss évolue deux fois pendant le combat !\nJeune (inversé), Adulte (rapide), puis Ultime :\ntouche les orbes bleus et évite les rouges.'
+          tr('Évolution en direct', 'Live evolution'),
+          tr('Le boss évolue deux fois pendant le combat !\nJeune (inversé), Adulte (rapide), puis Ultime :\ntouche les orbes bleus et évite les rouges.', 'The boss evolves twice during the fight!\nYoung (reversed), Adult (fast), then Ultimate:\ntouch the blue orbs and avoid the red ones.')
         ),
       'abyss_memory' => (
-          'Constellation de mémoire',
-          'Mémorise l\'ordre des étoiles (1, 2, 3…)\navant qu\'elles ne disparaissent !\nEn phase 3, l\'ordre est inversé.'
+          tr('Constellation de mémoire', 'Constellation from memory'),
+          tr('Mémorise l\'ordre des étoiles (1, 2, 3…)\navant qu\'elles ne disparaissent !\nEn phase 3, l\'ordre est inversé.', 'Memorize the order of the stars (1, 2, 3…)\nbefore they disappear!\nIn phase 3, the order is reversed.')
         ),
       'abyss_crunch' => (
-          'Expansion et Big Crunch',
-          'Glisse autour du cœur pour attraper les étoiles dorées\net esquiver les boules rouges. Pendant le Big Crunch,\nla gravité t\'attire vers le centre : éloigne-toi !'
+          tr('Expansion et Big Crunch', 'Expansion and Big Crunch'),
+          tr('Glisse autour du cœur pour attraper les étoiles dorées\net esquiver les boules rouges. Pendant le Big Crunch,\nla gravité t\'attire vers le centre : éloigne-toi !', 'Slide around the core to catch the golden stars\nand dodge the red orbs. During the Big Crunch,\ngravity pulls you to the center: get away!')
         ),
       _ => (
-          'Singularité',
-          'Touche l\'écran pour démarrer.\nL\'anneau se resserre : traverse les ouvertures\npour dompter la singularité et éviter les chocs !'
+          tr('Singularité', 'Singularity'),
+          tr('Touche l\'écran pour démarrer.\nL\'anneau se resserre : traverse les ouvertures\npour dompter la singularité et éviter les chocs !', 'Tap the screen to start.\nThe ring closes in: go through the openings\nto tame the singularity and avoid hits!')
         ),
     };
     final box = Rect.fromLTWH(20, h * 0.25, w - 40, 134);
@@ -3745,7 +3748,7 @@ class DiveGame extends FlameGame {
       final blink = (sin(_bossTutoTime * 5) + 1) / 2;
       _text(
         canvas,
-        'Touche l\'écran pour continuer',
+        tr('Touche l\'écran pour continuer', 'Tap the screen to continue'),
         Offset(box.center.dx, box.bottom + 12),
         size: 14,
         outline: true,
@@ -4020,7 +4023,7 @@ class DiveGame extends FlameGame {
     final fishCaught = zoneFish.where((s) => stats.cards.known.contains(s.id)).length;
     _text(
       canvas,
-      '$fishCaught/${zoneFish.length} espèces',
+      tr('$fishCaught/${zoneFish.length} espèces', '$fishCaught/${zoneFish.length} species'),
       Offset(w - 66, 91),
       size: 11,
       outline: true,
@@ -4056,7 +4059,7 @@ class DiveGame extends FlameGame {
       ..color = const Color(0xFF0F8EA0));
     canvas.drawCircle(bc + const Offset(-2.5, -2.5), 2.4, Paint()..color = const Color(0xFFFFFFFF));
     if (stats.cards.hooks > 1) {
-      _text(canvas, 'Crochets ${caughtFish.length}/${stats.cards.hooks}', Offset(18, 72), size: 13, outline: true);
+      _text(canvas, tr('Crochets ${caughtFish.length}/${stats.cards.hooks}', 'Hooks ${caughtFish.length}/${stats.cards.hooks}'), Offset(18, 72), size: 13, outline: true);
     }
     _drawCombo(canvas);
     // Une rareté annoncée arrive d'en dessous : un chevron pulsant au bas de l'écran indique où.
@@ -4200,8 +4203,8 @@ class DiveGame extends FlameGame {
     _text(
         canvas,
         pulling
-            ? 'Il tire : laisse-le filer, sinon le fil casse !'
-            : (_inverted ? 'Il te chasse : garde-le hors de la zone verte !' : 'Glisse le doigt pour garder le poisson dans la zone'),
+            ? tr('Il tire : laisse-le filer, sinon le fil casse !', 'It pulls: let it run or the line snaps!')
+            : (_inverted ? tr('Il te chasse : garde-le hors de la zone verte !', 'It hunts you: keep it out of the green zone!') : tr('Glisse le doigt pour garder le poisson dans la zone', 'Slide your finger to keep the fish in the zone')),
         Offset(panel.center.dx, prog.bottom + 8),
         size: 11,
         center: true,
@@ -4211,7 +4214,7 @@ class DiveGame extends FlameGame {
     if (_reelWaitTap && !_reelTuto && _reelWaitTime >= 0.2) {
       // Au milieu de l'écran : ce qu'il faut faire pour lancer le combat.
       final blink = 0.65 + 0.35 * (sin(clock * 5) + 1) / 2;
-      _text(canvas, finger ? 'Glisse le doigt' : 'Touche l\'écran', Offset(w / 2, h * 0.5 - 20),
+      _text(canvas, finger ? tr('Glisse le doigt', 'Slide your finger') : tr('Touche l\'écran', 'Tap the screen'), Offset(w / 2, h * 0.5 - 20),
           size: 24, outline: true, center: true, color: Color.fromRGBO(255, 255, 255, blink));
     }
     if (_reelTuto) _renderReelTuto(canvas, panel, bar);
@@ -4250,12 +4253,12 @@ class DiveGame extends FlameGame {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 3
           ..color = const Color(0xFF20C3B5));
-    _text(canvas, 'Garde le poisson dans la zone verte', Offset(box.center.dx, top + 4), size: 16, bold: true, center: true,
+    _text(canvas, tr('Garde le poisson dans la zone verte', 'Keep the fish in the green zone'), Offset(box.center.dx, top + 4), size: 16, bold: true, center: true,
         color: const Color(0xFF0F8EA0), shadow: false);
-    _text(canvas, 'Glisse le doigt à gauche et à droite.\nLa barre jaune se remplit : le poisson est ferré !',
+    _text(canvas, tr('Glisse le doigt à gauche et à droite.\nLa barre jaune se remplit : le poisson est ferré !', 'Slide your finger left and right.\nThe yellow bar fills up: the fish is caught!'),
         Offset(box.center.dx, top + 28), size: 13, center: true, color: const Color(0xFF123C4C), shadow: false);
     final blink = (sin(_reelTutoTime * 5) + 1) / 2;
-    _text(canvas, 'Touche l\'écran pour commencer', Offset(box.center.dx, top + 92),
+    _text(canvas, tr('Touche l\'écran pour commencer', 'Tap the screen to start'), Offset(box.center.dx, top + 92),
         size: 13, bold: true, center: true, color: Color.fromRGBO(224, 87, 58, 0.5 + 0.5 * blink), shadow: false);
     // Le doigt sous la barre, qui suit la zone.
     final icon = TextPainter(
@@ -4291,13 +4294,13 @@ class DiveGame extends FlameGame {
             ..strokeWidth = 3
             ..color = Color.fromRGBO(255, 241, 118, 0.5 + 0.5 * sin(clock * 8)));
     }
-    _text(canvas, 'Le mini-jeu', Offset(box.center.dx, top + 6), size: 17, bold: true, center: true,
+    _text(canvas, tr('Le mini-jeu', 'The mini-game'), Offset(box.center.dx, top + 6), size: 17, bold: true, center: true,
         color: const Color(0xFFE0573A), shadow: false);
     _text(
         canvas,
         _inverted
-            ? 'Ici, il te chasse : garde le poisson HORS\nde la zone verte pour remplir la jauge.\nLes bords sont électrifiés : les toucher\nte bloque une demi-seconde !'
-            : 'Garde le poisson DANS la zone verte\npour remplir la jauge jaune.\nLes bords sont électrifiés : les toucher\nte bloque une demi-seconde !',
+            ? tr('Ici, il te chasse : garde le poisson HORS\nde la zone verte pour remplir la jauge.\nLes bords sont électrifiés : les toucher\nte bloque une demi-seconde !', 'Here, it hunts you: keep the fish OUT\nof the green zone to fill the gauge.\nThe edges are electrified: touching them\nstuns you for half a second!')
+            : tr('Garde le poisson DANS la zone verte\npour remplir la jauge jaune.\nLes bords sont électrifiés : les toucher\nte bloque une demi-seconde !', 'Keep the fish IN the green zone\nto fill the yellow gauge.\nThe edges are electrified: touching them\nstuns you for half a second!'),
         Offset(box.center.dx, top + 30),
         size: 13,
         center: true,
@@ -4305,7 +4308,7 @@ class DiveGame extends FlameGame {
         shadow: false);
     if (_tensionTutoTime > 1.0) {
       final blink = (sin(_tensionTutoTime * 5) + 1) / 2;
-      _text(canvas, 'Touche l\'écran pour continuer', Offset(box.center.dx, top + 118),
+      _text(canvas, tr('Touche l\'écran pour continuer', 'Tap the screen to continue'), Offset(box.center.dx, top + 118),
           size: 13, bold: true, center: true, color: Color.fromRGBO(224, 87, 58, 0.5 + 0.5 * blink), shadow: false);
     }
   }

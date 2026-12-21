@@ -3,6 +3,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../lang.dart';
 import '../state/player.dart';
 
 /// Notification locale (sans internet) : « Ta cale est pleine » quand un bateau de la flotte a fini.
@@ -61,11 +62,11 @@ class Notifier {
       String what;
       if (b.excursion != null) {
         t = DateTime.fromMillisecondsSinceEpoch(b.excursionEnd);
-        what = '${b.type.label} est rentré d\'excursion avec son butin.';
+        what = tr('${b.type.label} est rentré d\'excursion avec son butin.', '${b.type.label} is back from its expedition with loot.');
       } else {
         final left = p.boatHoldHours(b) - p.boatHours(b, now);
         t = now.add(Duration(seconds: (left * 3600).round()));
-        what = 'La cale de ${b.type.label.toLowerCase()} est pleine : viens la vider !';
+        what = tr('La cale de ${b.type.label.toLowerCase()} est pleine : viens la vider !', 'The hold of ${b.type.label.toLowerCase()} is full: come and empty it!');
       }
       if (t.isAfter(now.add(const Duration(minutes: 1))) && (when == null || t.isBefore(when))) {
         when = t;
@@ -77,11 +78,11 @@ class Notifier {
       await _plugin.zonedSchedule(
         id: _id,
         scheduledDate: tz.TZDateTime.from(when, tz.UTC),
-        title: 'Ta flotte',
+        title: tr('Ta flotte', 'Your fleet'),
         body: text,
-        notificationDetails: const NotificationDetails(
-          android: AndroidNotificationDetails('flotte', 'Flotte du port',
-              channelDescription: 'Quand un bateau a fini de pêcher', importance: Importance.defaultImportance),
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails('flotte', tr('Flotte du port', 'Port fleet'),
+              channelDescription: tr('Quand un bateau a fini de pêcher', 'When a boat has finished fishing'), importance: Importance.defaultImportance),
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       );

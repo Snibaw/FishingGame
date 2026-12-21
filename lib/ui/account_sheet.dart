@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../lang.dart';
 import '../state/online.dart';
 import '../state/player.dart';
 import 'theme.dart';
@@ -34,7 +35,7 @@ Future<bool> _sure(BuildContext context, String title, String text, String yes) 
           Text(text, textAlign: TextAlign.center, style: _text),
           const SizedBox(height: 16),
           RopeButton(label: yes, width: 230, height: 52, fontSize: 18, onTap: () => Navigator.pop(d, true)),
-          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler', style: _text)),
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Annuler', 'Cancel'), style: _text)),
         ]) ==
     true;
 
@@ -105,11 +106,11 @@ class _AskState extends State<_Ask> {
               final t = await Clipboard.getData('text/plain');
               if (t?.text != null) _field.text = t!.text!;
             },
-            child: const Text('Coller', style: TextStyle(color: Sea.title, fontWeight: FontWeight.w900)),
+            child: Text(tr('Coller', 'Paste'), style: TextStyle(color: Sea.title, fontWeight: FontWeight.w900)),
           ),
         const SizedBox(height: 8),
-        RopeButton(label: _busy ? 'Un instant…' : widget.button, width: 220, height: 52, fontSize: 18, onTap: _busy ? null : _go),
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler', style: _text)),
+        RopeButton(label: _busy ? tr('Un instant…', 'One moment…') : widget.button, width: 220, height: 52, fontSize: 18, onTap: _busy ? null : _go),
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Annuler', 'Cancel'), style: _text)),
       ]);
 }
 
@@ -146,7 +147,7 @@ Future<void> continueWithGoogle(BuildContext context) async {
     // Même nom dans AndroidManifest.xml et web/connexion.html.
     back = await FlutterWebAuth2.authenticate(url: '$url', callbackUrlScheme: 'fishingevolved');
   } on PlatformException catch (e) {
-    if (e.code != 'CANCELED' && context.mounted) await _tell(context, 'Google ne répond pas', 'Réessaie dans un instant.');
+    if (e.code != 'CANCELED' && context.mounted) await _tell(context, tr('Google ne répond pas', 'Google isn\'t responding'), tr('Réessaie dans un instant.', 'Try again in a moment.'));
     return;
   }
   if (context.mounted) await _finishGoogle(context, Uri.parse(back).queryParameters);
@@ -163,18 +164,18 @@ Future<void> _finishGoogle(BuildContext context, Map<String, String> answer) asy
   var known = true;
   final error = await _try(() async => known = await Online.instance.googleFinish(answer));
   if (!context.mounted) return;
-  if (error != null) return _tell(context, 'Connexion Google', error);
+  if (error != null) return _tell(context, tr('Connexion Google', 'Google sign-in'), error);
   if (known) {
-    return _tell(context, linking ? 'Partie reliée à Google' : 'Content de te revoir, ${Online.instance.playerName} !',
-        linking ? 'Sur un nouvel appareil, touche « Continuer avec Google » pour tout retrouver.' : 'Ta partie est sauvegardée en ligne.');
+    return _tell(context, linking ? tr('Partie reliée à Google', 'Game linked to Google') : tr('Content de te revoir, ${Online.instance.playerName} !', 'Good to see you again, ${Online.instance.playerName}!'),
+        linking ? tr('Sur un nouvel appareil, touche « Continuer avec Google » pour tout retrouver.', 'On a new device, tap “Continue with Google” to get everything back.') : tr('Ta partie est sauvegardée en ligne.', 'Your game is saved online.'));
   }
   await _ask(
     context,
     _Ask(
-      title: 'Choisis ton pseudo',
-      text: 'Il s\'affichera dans les classements. Ta partie sera reliée à ton compte Google.',
-      hint: 'Ton pseudo',
-      button: 'C\'est parti',
+      title: tr('Choisis ton pseudo', 'Choose your nickname'),
+      text: tr('Il s\'affichera dans les classements. Ta partie sera reliée à ton compte Google.', 'It will show in the leaderboards. Your game will be linked to your Google account.'),
+      hint: tr('Ton pseudo', 'Your nickname'),
+      button: tr('C\'est parti', 'Let\'s go'),
       maxLength: 16,
       send: (v) => _try(() => Online.instance.googleFinish(answer, name: v)),
     ),
@@ -183,8 +184,8 @@ Future<void> _finishGoogle(BuildContext context, Map<String, String> answer) asy
 
 /// Bouton blanc avec le logo, comme Google le demande.
 class GoogleButton extends StatelessWidget {
-  const GoogleButton({super.key, required this.onTap, this.label = 'Continuer avec Google'});
-  final String label;
+  const GoogleButton({super.key, required this.onTap, this.label});
+  final String? label;
   final VoidCallback onTap;
 
   @override
@@ -200,7 +201,7 @@ class GoogleButton extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Image.asset('assets/ui/google.png', width: 22, height: 22),
             const SizedBox(width: 10),
-            Text(label, style: const TextStyle(color: Color(0xFF1F1F1F), fontSize: 16, fontWeight: FontWeight.w700)),
+            Text(label ?? tr('Continuer avec Google', 'Continue with Google'), style: const TextStyle(color: Color(0xFF1F1F1F), fontSize: 16, fontWeight: FontWeight.w700)),
           ]),
         ),
       );
@@ -211,10 +212,10 @@ Future<bool> showCreateAccount(BuildContext context) async {
   final ok = await _ask(
     context,
     _Ask(
-      title: 'Choisis ton pseudo',
-      text: 'Il s\'affichera dans les classements.',
-      hint: 'Ton pseudo',
-      button: 'Créer mon compte',
+      title: tr('Choisis ton pseudo', 'Choose your nickname'),
+      text: tr('Il s\'affichera dans les classements.', 'It will show in the leaderboards.'),
+      hint: tr('Ton pseudo', 'Your nickname'),
+      button: tr('Créer mon compte', 'Create my account'),
       maxLength: 16,
       send: (v) => _try(() => Online.instance.register(v)),
     ),
@@ -228,14 +229,14 @@ Future<bool> showCreateAccount(BuildContext context) async {
 Future<bool> showLogin(BuildContext context, Player player) => _ask(
       context,
       _Ask(
-        title: 'Reprendre ma partie',
-        text: 'Le code secret est dans les réglages du jeu, sur l\'appareil où tu joues déjà.',
+        title: tr('Reprendre ma partie', 'Resume my game'),
+        text: tr('Le code secret est dans les réglages du jeu, sur l\'appareil où tu joues déjà.', 'The secret code is in the game settings, on the device where you already play.'),
         hint: 'ABCD-EFGH-JKMN-PQRS',
-        button: 'Reprendre',
+        button: tr('Reprendre', 'Resume'),
         paste: true,
         send: (v) async {
           if (v.trimLeft().startsWith('FE1:')) {
-            return await player.importCode(v) ? null : 'Ce code n\'est pas une partie valide.';
+            return await player.importCode(v) ? null : tr('Ce code n\'est pas une partie valide.', 'This code isn\'t a valid game.');
           }
           return _try(() => Online.instance.login(v));
         },
@@ -245,15 +246,15 @@ Future<bool> showLogin(BuildContext context, Player player) => _ask(
 /// Le code secret du compte. Entré avec Google, l'appareil ne le connaît pas : on en fait un nouveau.
 Future<void> showAccountCode(BuildContext context) async {
   if (Online.instance.code == null) {
-    if (!await _sure(context, 'Créer un code secret ?', 'Il ouvre ton compte sans passer par Google. Si tu avais déjà un code, il ne marchera plus.', 'Créer le code')) return;
+    if (!await _sure(context, tr('Créer un code secret ?', 'Create a secret code?'), tr('Il ouvre ton compte sans passer par Google. Si tu avais déjà un code, il ne marchera plus.', 'It opens your account without going through Google. If you already had a code, it will stop working.'), tr('Créer le code', 'Create the code'))) return;
     final error = await _try(Online.instance.renewCode);
     if (!context.mounted) return;
-    if (error != null) return _tell(context, 'Code non créé', error);
+    if (error != null) return _tell(context, tr('Code non créé', 'Code not created'), error);
   }
   await _panel<void>(context, (d) => [
-      const Text('Ton code secret', style: _title),
+      Text(tr('Ton code secret', 'Your secret code'), style: _title),
       const SizedBox(height: 8),
-      const Text('Entre-le sur un autre appareil pour y retrouver ta partie. Garde-le pour toi : il donne accès à ton compte.',
+      Text(tr('Entre-le sur un autre appareil pour y retrouver ta partie. Garde-le pour toi : il donne accès à ton compte.', 'Enter it on another device to find your game there. Keep it to yourself: it gives access to your account.'),
           textAlign: TextAlign.center, style: _text),
       const SizedBox(height: 14),
       Container(
@@ -265,7 +266,7 @@ Future<void> showAccountCode(BuildContext context) async {
       ),
       const SizedBox(height: 14),
       _CopyButton(text: Online.instance.code ?? ''),
-      TextButton(onPressed: () => Navigator.pop(d), child: const Text('Fermer', style: _text)),
+      TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Fermer', 'Close'), style: _text)),
     ]);
 }
 
@@ -282,7 +283,7 @@ class _CopyButtonState extends State<_CopyButton> {
 
   @override
   Widget build(BuildContext context) => RopeButton(
-        label: _done ? 'Copié !' : 'Copier le code',
+        label: _done ? tr('Copié !', 'Copied!') : tr('Copier le code', 'Copy the code'),
         width: 220,
         height: 52,
         fontSize: 18,
@@ -310,17 +311,17 @@ Future<void> showOnlineInvite(BuildContext context, Player player) async {
     context,
     dismissible: !fresh,
     (d) => [
-      Text(fresh ? 'Bienvenue à bord !' : 'Ta partie partout', textAlign: TextAlign.center, style: _title),
+      Text(fresh ? tr('Bienvenue à bord !', 'Welcome aboard!') : tr('Ta partie partout', 'Your game everywhere'), textAlign: TextAlign.center, style: _title),
       const SizedBox(height: 8),
       Text(
           fresh
-              ? 'Tu as déjà une partie ? Retrouve-la ici.'
-              : 'Relie ta partie à Google : tu la retrouves si tu changes de téléphone, et tu peux la continuer sur navigateur.',
+              ? tr('Tu as déjà une partie ? Retrouve-la ici.', 'Already have a game? Get it back here.')
+              : tr('Relie ta partie à Google : tu la retrouves si tu changes de téléphone, et tu peux la continuer sur navigateur.', 'Link your game to Google: you keep it if you change phones, and you can continue it in a browser.'),
           textAlign: TextAlign.center,
           style: _text),
       const SizedBox(height: 16),
       if (fresh) ...[
-        RopeButton(label: 'Commencer à pêcher', width: 240, height: 54, fontSize: 18, onTap: () => Navigator.pop(d)),
+        RopeButton(label: tr('Commencer à pêcher', 'Start fishing'), width: 240, height: 54, fontSize: 18, onTap: () => Navigator.pop(d)),
         const SizedBox(height: 10),
       ],
       GoogleButton(onTap: () => Navigator.pop(d, 'google')),
@@ -328,8 +329,8 @@ Future<void> showOnlineInvite(BuildContext context, Player player) async {
       if (!linked)
         TextButton(
             onPressed: () => Navigator.pop(d, fresh ? 'code' : 'creer'),
-            child: Text(fresh ? 'J\'ai un code secret' : 'Créer un compte sans Google', style: _text)),
-      if (!fresh) TextButton(onPressed: () => Navigator.pop(d), child: const Text('Plus tard', style: _text)),
+            child: Text(fresh ? tr('J\'ai un code secret', 'I have a secret code') : tr('Créer un compte sans Google', 'Create an account without Google'), style: _text)),
+      if (!fresh) TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Plus tard', 'Later'), style: _text)),
     ],
   );
   if (!context.mounted) return;
@@ -347,7 +348,7 @@ Future<void> showSaveConflict(BuildContext context, Player player) async {
   final online = Online.instance.conflict;
   if (online == null) return;
   String line(int level, int gold, int asc) =>
-      'Niveau $level, ${shortNumber(gold)} or gagnés${asc > 0 ? ', $asc ascension${asc > 1 ? 's' : ''}' : ''}';
+      tr('Niveau $level, ${shortNumber(gold)} or gagnés${asc > 0 ? ', $asc ascension${asc > 1 ? 's' : ''}' : ''}', 'Level $level, ${shortNumber(gold)} gold earned${asc > 0 ? ', $asc ascension${asc > 1 ? 's' : ''}' : ''}');
   Widget card(String title, String text, String button, Color color, Color shadow, VoidCallback onTap) => Container(
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(12),
@@ -363,13 +364,13 @@ Future<void> showSaveConflict(BuildContext context, Player player) async {
     context,
     dismissible: false,
     (d) => [
-      const Text('Quelle partie garder ?', textAlign: TextAlign.center, style: _title),
+      Text(tr('Quelle partie garder ?', 'Which game do you want to keep?'), textAlign: TextAlign.center, style: _title),
       const SizedBox(height: 6),
-      const Text('Tu as joué sur deux appareils. L\'autre partie reste récupérable dans les réglages.', textAlign: TextAlign.center, style: _text),
+      Text(tr('Tu as joué sur deux appareils. L\'autre partie reste récupérable dans les réglages.', 'You played on two devices. The other game can still be recovered in the settings.'), textAlign: TextAlign.center, style: _text),
       const SizedBox(height: 12),
-      card('Partie en ligne (${online.device}, ${_ago(online.at)})', line(online.level, online.gold, online.ascensions), 'Garder celle-ci', Sea.coral,
+      card(tr('Partie en ligne (${online.device}, ${_ago(online.at)})', 'Online game (${online.device}, ${_ago(online.at)})'), line(online.level, online.gold, online.ascensions), tr('Garder celle-ci', 'Keep this one'), Sea.coral,
           Sea.coralShadow, () => Navigator.pop(d, true)),
-      card('Partie de cet appareil', line(player.level, player.totalGoldEarned, player.ascensions), 'Garder celle-ci', Sea.teal, Sea.tealShadow,
+      card(tr('Partie de cet appareil', 'This device\'s game'), line(player.level, player.totalGoldEarned, player.ascensions), tr('Garder celle-ci', 'Keep this one'), Sea.teal, Sea.tealShadow,
           () => Navigator.pop(d, false)),
     ],
   );
@@ -378,10 +379,10 @@ Future<void> showSaveConflict(BuildContext context, Player player) async {
 
 String _ago(DateTime at) {
   final d = DateTime.now().difference(at);
-  if (d.inMinutes < 1) return 'à l\'instant';
-  if (d.inHours < 1) return 'il y a ${d.inMinutes} min';
-  if (d.inDays < 1) return 'il y a ${d.inHours} h';
-  return 'il y a ${d.inDays} jour${d.inDays > 1 ? 's' : ''}';
+  if (d.inMinutes < 1) return tr('à l\'instant', 'just now');
+  if (d.inHours < 1) return tr('il y a ${d.inMinutes} min', '${d.inMinutes} min ago');
+  if (d.inDays < 1) return tr('il y a ${d.inHours} h', '${d.inHours} h ago');
+  return tr('il y a ${d.inDays} jour${d.inDays > 1 ? 's' : ''}', '${d.inDays} day${d.inDays > 1 ? 's' : ''} ago');
 }
 
 /// Réglages : le compte Fishing Evolved.
@@ -395,8 +396,8 @@ class OnlineBox extends StatelessWidget {
         builder: (context, _) {
           final o = Online.instance;
           final state = o.tooOld
-              ? 'Mets le jeu à jour pour continuer la sauvegarde en ligne.'
-              : o.lastError ?? (o.lastSync == null ? 'Pas encore sauvegardée en ligne' : 'Sauvegardée en ligne ${_ago(o.lastSync!)}');
+              ? tr('Mets le jeu à jour pour continuer la sauvegarde en ligne.', 'Update the game to keep saving online.')
+              : o.lastError ?? (o.lastSync == null ? tr('Pas encore sauvegardée en ligne', 'Not saved online yet') : tr('Sauvegardée en ligne ${_ago(o.lastSync!)}', 'Saved online ${_ago(o.lastSync!)}'));
           return Container(
             margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.all(12),
@@ -405,29 +406,29 @@ class OnlineBox extends StatelessWidget {
               Row(children: [
                 const Icon(Icons.cloud_done_rounded, color: Sea.teal, size: 26),
                 const SizedBox(width: 8),
-                Expanded(child: Text(o.signedIn ? 'Compte : ${o.playerName}' : 'Compte Fishing Evolved', style: _strong.copyWith(fontSize: 15))),
+                Expanded(child: Text(o.signedIn ? tr('Compte : ${o.playerName}', 'Account: ${o.playerName}') : tr('Compte Fishing Evolved', 'Fishing Evolved account'), style: _strong.copyWith(fontSize: 15))),
               ]),
               const SizedBox(height: 4),
-              Text(o.signedIn ? state : o.lastError ?? 'La même partie sur téléphone et sur navigateur, et ta place au classement.',
+              Text(o.signedIn ? state : o.lastError ?? tr('La même partie sur téléphone et sur navigateur, et ta place au classement.', 'The same game on phone and browser, and your place in the leaderboard.'),
                   style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
               const SizedBox(height: 8),
               if (!o.google) ...[
-                GoogleButton(label: o.signedIn ? 'Relier à Google' : 'Continuer avec Google', onTap: () => continueWithGoogle(context)),
+                GoogleButton(label: o.signedIn ? tr('Relier à Google', 'Link to Google') : tr('Continuer avec Google', 'Continue with Google'), onTap: () => continueWithGoogle(context)),
                 const SizedBox(height: 4),
               ],
               if (!o.signedIn)
                 Wrap(alignment: WrapAlignment.center, children: [
-                  _link('Créer un compte sans Google', () => showCreateAccount(context)),
-                  _link('J\'ai un code secret', () => showLogin(context, player)),
+                  _link(tr('Créer un compte sans Google', 'Create an account without Google'), () => showCreateAccount(context)),
+                  _link(tr('J\'ai un code secret', 'I have a secret code'), () => showLogin(context, player)),
                 ])
               else ...[
-                _fill('Sauvegarder maintenant', o.sync),
+                _fill(tr('Sauvegarder maintenant', 'Save now'), o.sync),
                 Wrap(alignment: WrapAlignment.center, children: [
-                  _link(o.code == null ? 'Créer un code secret' : 'Voir mon code secret', () => showAccountCode(context)),
-                  if (o.google) _link('Ne plus relier à Google', () => _unlink(context)),
-                  _link('Changer de pseudo', () => _rename(context)),
-                  _link('Se déconnecter', () => _logout(context)),
-                  _link('Supprimer le compte', () => _delete(context)),
+                  _link(o.code == null ? tr('Créer un code secret', 'Create a secret code') : tr('Voir mon code secret', 'See my secret code'), () => showAccountCode(context)),
+                  if (o.google) _link(tr('Ne plus relier à Google', 'Unlink from Google'), () => _unlink(context)),
+                  _link(tr('Changer de pseudo', 'Change nickname'), () => _rename(context)),
+                  _link(tr('Se déconnecter', 'Sign out'), () => _logout(context)),
+                  _link(tr('Supprimer le compte', 'Delete account'), () => _delete(context)),
                 ]),
               ],
             ]),
@@ -446,39 +447,39 @@ class OnlineBox extends StatelessWidget {
   void _rename(BuildContext context) => unawaited(_ask(
       context,
       _Ask(
-          title: 'Nouveau pseudo',
-          text: 'Il s\'affichera dans les classements.',
+          title: tr('Nouveau pseudo', 'New nickname'),
+          text: tr('Il s\'affichera dans les classements.', 'It will show in the leaderboards.'),
           hint: Online.instance.playerName ?? '',
-          button: 'Changer',
+          button: tr('Changer', 'Change'),
           maxLength: 16,
           send: (v) => _try(() => Online.instance.rename(v)))));
 
   /// Sans Google, il ne reste que le code : le joueur doit l'avoir vu avant.
   Future<void> _unlink(BuildContext context) async {
-    if (!await _sure(context, 'Ne plus relier à Google ?', 'Il te faudra ton code secret pour retrouver ta partie sur un autre appareil.', 'Continuer')) return;
+    if (!await _sure(context, tr('Ne plus relier à Google ?', 'Unlink from Google?'), tr('Il te faudra ton code secret pour retrouver ta partie sur un autre appareil.', 'You will need your secret code to get your game back on another device.'), tr('Continuer', 'Continue'))) return;
     if (!context.mounted) return;
     await showAccountCode(context);
     if (Online.instance.code == null) return;
     final error = await _try(Online.instance.googleUnlink);
-    if (error != null && context.mounted) await _tell(context, 'Toujours relié à Google', error);
+    if (error != null && context.mounted) await _tell(context, tr('Toujours relié à Google', 'Still linked to Google'), error);
   }
 
   Future<void> _logout(BuildContext context) async {
     final o = Online.instance;
-    final back = o.google ? 'Pour la retrouver ailleurs, touche « Continuer avec Google ».' : 'Garde ton code secret pour te reconnecter : ${o.code ?? ''}';
-    if (await _sure(context, 'Se déconnecter ?', 'Ta partie reste sur cet appareil. $back', 'Se déconnecter')) {
+    final back = o.google ? tr('Pour la retrouver ailleurs, touche « Continuer avec Google ».', 'To get it back elsewhere, tap “Continue with Google”.') : tr('Garde ton code secret pour te reconnecter : ${o.code ?? ''}', 'Keep your secret code to sign in again: ${o.code ?? ''}');
+    if (await _sure(context, tr('Se déconnecter ?', 'Sign out?'), tr('Ta partie reste sur cet appareil. $back', 'Your game stays on this device. $back'), tr('Se déconnecter', 'Sign out'))) {
       await Online.instance.logout();
     }
   }
 
   Future<void> _delete(BuildContext context) async {
-    if (!await _sure(context, 'Supprimer le compte ?',
-        'La sauvegarde en ligne et ta place au classement sont effacées pour toujours. La partie de cet appareil reste.', 'Supprimer')) {
+    if (!await _sure(context, tr('Supprimer le compte ?', 'Delete the account?'),
+        tr('La sauvegarde en ligne et ta place au classement sont effacées pour toujours. La partie de cet appareil reste.', 'The online save and your place in the leaderboard are erased forever. The game on this device stays.'), tr('Supprimer', 'Delete'))) {
       return;
     }
     final error = await _try(Online.instance.deleteAccount);
     if (error != null && context.mounted) {
-      await _tell(context, 'Compte non supprimé', error);
+      await _tell(context, tr('Compte non supprimé', 'Account not deleted'), error);
     }
   }
 }

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../lang.dart';
 import '../data/species.dart';
 import '../data/variants.dart';
 import '../game/fish_painter.dart';
@@ -18,7 +19,7 @@ class _Form {
   final Mutation mutation;
 }
 
-String _mult(double m) => m >= 10 ? '×${m.round()}' : '×${m.toStringAsFixed(1).replaceAll('.0', '').replaceAll('.', ',')}';
+String _mult(double m) => m >= 10 ? '×${m.round()}' : '×${m.toStringAsFixed(1).replaceAll('.0', '').dec}';
 
 /// « Exemple d'espèce et de variante » (à la place de l'ancien aquarium) : une seule espèce, la sardine,
 /// montrée dans toutes ses variantes et toutes ses mutations, pour savoir quoi chercher en plongée.
@@ -30,7 +31,7 @@ Future<void> showAquarium(BuildContext context, Player player) {
       _Form(v.label, v == Variant.normal ? 1 : v.chance, variantValue(s, v) / s.value, variant: v),
   ];
   final mutations = [
-    const _Form('Normale', 1, 1),
+    _Form(tr('Normale', 'Normal'), 1, 1),
     for (final m in Mutation.values.where((m) => m != Mutation.aucune)) _Form(m.label, m.chance, m.valueMult, mutation: m),
   ];
   Widget grid(List<_Form> list) => GridView.count(
@@ -51,18 +52,18 @@ Future<void> showAquarium(BuildContext context, Player player) {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(14),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const FittedBox(fit: BoxFit.scaleDown, child: Text('Exemple d\'espèce et de variante', style: Sea.titleStyle)),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Exemple d\'espèce et de variante', 'Species and variant example'), style: Sea.titleStyle)),
             const SizedBox(height: 4),
-            const Text('Toutes les formes qu\'un poisson peut prendre, ici sur une sardine. La chance est celle de chaque poisson qui apparaît.',
+            Text(tr('Toutes les formes qu\'un poisson peut prendre, ici sur une sardine. La chance est celle de chaque poisson qui apparaît.', 'Every form a fish can take, shown here on a sardine. The odds are for each fish that appears.'),
                 style: TextStyle(color: Sea.inkSoft)),
             const SizedBox(height: 12),
-            const Text('Variantes', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Sea.title)),
+            Text(tr('Variantes', 'Variants'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Sea.title)),
             const SizedBox(height: 6),
             grid(forms),
             const SizedBox(height: 14),
             const Text('Mutations', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Sea.title)),
             const SizedBox(height: 2),
-            const Text('Elles se cumulent avec une variante.', style: TextStyle(color: Sea.inkSoft)),
+            Text(tr('Elles se cumulent avec une variante.', 'They stack with a variant.'), style: TextStyle(color: Sea.inkSoft)),
             const SizedBox(height: 6),
             grid(mutations),
           ]),
@@ -109,9 +110,9 @@ class _FormTileState extends State<_FormTile> with SingleTickerProviderStateMixi
             builder: (_, _) => CustomPaint(size: Size.infinite, painter: _FormPainter(widget.species, f, _c.value * 60)),
           ),
         ),
-        Text(rare ? '1 poisson sur ${(1 / f.chance).round()}' : 'Le plus courant',
+        Text(rare ? tr('1 poisson sur ${(1 / f.chance).round()}', '1 in ${(1 / f.chance).round()} fish') : tr('Le plus courant', 'The most common'),
             style: const TextStyle(color: Color(0xFFCFEFF3), fontSize: 12)),
-        if (rare) Text('${_mult(f.gain)} or', style: const TextStyle(color: Sea.gold, fontWeight: FontWeight.w800, fontSize: 13)),
+        if (rare) Text(tr('${_mult(f.gain)} or', '${_mult(f.gain)} gold'), style: const TextStyle(color: Sea.gold, fontWeight: FontWeight.w800, fontSize: 13)),
       ]),
     );
   }

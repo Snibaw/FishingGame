@@ -3,6 +3,7 @@ import 'dart:math';
 import '../game/feel.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../lang.dart';
 import '../data/cards.dart';
 import '../data/endgame.dart' show Oath;
 import '../data/features.dart';
@@ -210,12 +211,12 @@ class _CatchRevealState extends State<_CatchReveal> with TickerProviderStateMixi
                       runSpacing: 6,
                       alignment: WrapAlignment.center,
                       children: [
-                        if (c.species.boss) const _Chip('Boss vaincu !', Color(0xFFFF7043)),
-                        if (c.isNew) const _Chip('Nouvelle espèce !', Color(0xFFFFD166)),
-                        if (c.isNewVariant) _Chip('Nouvelle variante : ${c.variant.label}', c.variant.color),
-                        if (c.isDaily) const _Chip('Poisson du jour ×3', Color(0xFFFF8A50)),
-                        if (c.isRecord) const _Chip('Record de taille !', Color(0xFF7CFC9A)),
-                        if (c.masteryUp) const _Chip('Maîtrise : une étoile de plus, +10 % de valeur', Color(0xFFFFD54F)),
+                        if (c.species.boss) _Chip(tr('Boss vaincu !', 'Boss beaten!'), Color(0xFFFF7043)),
+                        if (c.isNew) _Chip(tr('Nouvelle espèce !', 'New species!'), Color(0xFFFFD166)),
+                        if (c.isNewVariant) _Chip(tr('Nouvelle variante : ${c.variant.label}', 'New variant: ${c.variant.label}'), c.variant.color),
+                        if (c.isDaily) _Chip(tr('Poisson du jour ×3', 'Fish of the day ×3'), Color(0xFFFF8A50)),
+                        if (c.isRecord) _Chip(tr('Record de taille !', 'Size record!'), Color(0xFF7CFC9A)),
+                        if (c.masteryUp) _Chip(tr('Maîtrise : une étoile de plus, +10 % de valeur', 'Mastery: one more star, +10% value'), Color(0xFFFFD54F)),
                       ],
                     ),
                   ),
@@ -273,7 +274,7 @@ class _CatchRevealState extends State<_CatchReveal> with TickerProviderStateMixi
                       const SizedBox(height: 18),
                       Opacity(
                         opacity: count,
-                        child: const Text('Touche pour continuer', style: TextStyle(color: Colors.white54)),
+                        child: Text(tr('Touche pour continuer', 'Tap to continue'), style: TextStyle(color: Colors.white54)),
                       ),
                     ],
                   ),
@@ -309,11 +310,11 @@ class SizeCompare extends StatelessWidget {
     final fishH = max(6.0, sizeCm * k * grow);
     final ratio = sizeCm / humanCm;
     final ratioText = ratio >= 1
-        ? '${ratio.toStringAsFixed(ratio < 10 ? 1 : 0).replaceAll('.', ',')} fois un humain'
-        : "${(ratio * 100).round()} % d'un humain";
+        ? tr('${ratio.toStringAsFixed(ratio < 10 ? 1 : 0).dec} fois un humain', '${ratio.toStringAsFixed(ratio < 10 ? 1 : 0)} times a human')
+        : tr("${(ratio * 100).round()} % d'un humain", '${(ratio * 100).round()}% of a human');
     final cm = sizeCm >= 100
-        ? '${(sizeCm / 100).toStringAsFixed(sizeCm < 1000 ? 2 : 1).replaceAll('.', ',')} m'
-        : '${sizeCm.toStringAsFixed(sizeCm < 20 ? 1 : 0).replaceAll('.', ',').replaceAll(',0', '')} cm';
+        ? '${(sizeCm / 100).toStringAsFixed(sizeCm < 1000 ? 2 : 1).dec} m'
+        : '${sizeCm.toStringAsFixed(sizeCm < 20 ? 1 : 0).replaceAll('.0', '').dec} cm';
     final label = Text(cm, style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w800));
     return Column(
       children: [
@@ -450,12 +451,12 @@ class _Gain extends StatelessWidget {
 Future<void> showLevelUp(BuildContext context, Player player, int before, int after) {
   final unlocks = <String>[
     for (final f in Feature.values)
-      if (f.level > before && f.level <= after && player.ascensions == 0) '${f.title} ${f.title.startsWith('Les ') ? 'sont disponibles' : 'est disponible'} !',
+      if (f.level > before && f.level <= after && player.ascensions == 0) tr('${f.title} ${f.title.startsWith('Les ') ? 'sont disponibles' : 'est disponible'} !', 'Unlocked: ${f.title}!'),
     for (final u in Upgrade.values)
       if (u.unlockLevel > before && u.unlockLevel <= after && u.unlockLevel > Feature.canne.level && player.upgradeVisible(u) && player.upgradeOpen(u))
-        'Nouvelle amélioration : ${u.label}',
+        tr('Nouvelle amélioration : ${u.label}', 'New upgrade: ${u.label}'),
     for (final m in cardMilestones)
-      if (m > before && m <= after && (m != cardMilestones.first || player.ascensions > 0)) 'Une nouvelle carte à choisir',
+      if (m > before && m <= after && (m != cardMilestones.first || player.ascensions > 0)) tr('Une nouvelle carte à choisir', 'A new card to choose'),
   ];
   return _overlay(context, _LevelUp(after, unlocks));
 }
@@ -511,7 +512,7 @@ class _LevelUpState extends State<_LevelUp> with TickerProviderStateMixin {
                         scale: pop,
                         child: Column(children: [
                           const Icon(Icons.star_rounded, color: gold, size: 90),
-                          const Text('NIVEAU', style: TextStyle(color: Colors.white70, fontSize: 20, letterSpacing: 6, fontWeight: FontWeight.w700)),
+                          Text(tr('NIVEAU', 'LEVEL'), style: TextStyle(color: Colors.white70, fontSize: 20, letterSpacing: 6, fontWeight: FontWeight.w700)),
                           Text('${widget.level}',
                               style: const TextStyle(color: gold, fontSize: 80, fontWeight: FontWeight.w900, height: 1)),
                         ]),
@@ -542,7 +543,7 @@ class _LevelUpState extends State<_LevelUp> with TickerProviderStateMixin {
                           );
                         }),
                       const SizedBox(height: 26),
-                      Opacity(opacity: (t - 0.7).clamp(0.0, 0.3) / 0.3, child: const Text('Touche pour continuer', style: TextStyle(color: Colors.white54))),
+                      Opacity(opacity: (t - 0.7).clamp(0.0, 0.3) / 0.3, child: Text(tr('Touche pour continuer', 'Tap to continue'), style: TextStyle(color: Colors.white54))),
                     ],
                   ),
                 ),
@@ -576,19 +577,23 @@ Future<void> drawPendingCards(BuildContext context, Player player, Random rng, {
       Feel.play(Sfx.carteRare);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('Doublon ! Un exemplaire de plus de ${card?.name ?? 'cette carte'}.')));
+        ..showSnackBar(SnackBar(content: Text(tr('Doublon ! Un exemplaire de plus de ${card?.name ?? 'cette carte'}.', 'Duplicate! One more copy of ${card?.name ?? 'this card'}.'))));
     }
   }
 }
 
 /// Choisir une carte à améliorer, avec le même écran que le tirage.
 Future<CardDef?> showCardUpgradePick(BuildContext context, Player player, List<CardDef> choices,
-        {String title = 'Carte à améliorer', String subtitle = 'Celle que tu choisis gagne un niveau.', bool copies = false, bool canCancel = false}) =>
+        {String? title, String? subtitle, bool copies = false, bool canCancel = false}) =>
     _overlay<CardDef?>(
         context,
         PopScope(
             canPop: canCancel,
-            child: _CardDraw(player, Random(), preset: choices, title: title, subtitle: subtitle, showCopies: copies, canCancel: canCancel)));
+            child: _CardDraw(player, Random(), 
+                preset: choices,
+                title: title ?? tr('Carte à améliorer', 'Card to upgrade'),
+                subtitle: subtitle ?? tr('Celle que tu choisis gagne un niveau.', 'The one you choose gains a level.'),
+                showCopies: copies, canCancel: canCancel)));
 
 class _CardDraw extends StatefulWidget {
   const _CardDraw(this.player, this.rng, {this.preset, this.title, this.subtitle, this.showCopies = false, this.canCancel = false});
@@ -795,7 +800,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const SizedBox(height: 24),
-                      Text(widget.title ?? (starter ? 'Choisis ta première carte' : 'Nouvelle carte !'),
+                      Text(widget.title ?? (starter ? tr('Choisis ta première carte', 'Choose your first card') : tr('Nouvelle carte !', 'New card!')),
                           textAlign: TextAlign.center,
                           style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
                       if (widget.subtitle != null)
@@ -810,10 +815,10 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
                       else
                         const SizedBox(height: 24),
                       if (_ready && n > 1)
-                        const Text('Glisse à gauche ou à droite pour voir les autres', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)),
+                        Text(tr('Glisse à gauche ou à droite pour voir les autres', 'Swipe left or right to see the others'), textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)),
                       const Spacer(),
                       if (n == 0)
-                        Text(widget.upgrade ? 'Toutes tes cartes sont au maximum : +100 perles à la place.' : 'Tu as déjà toutes les cartes ! +50 écailles à la place.',
+                        Text(widget.upgrade ? tr('Toutes tes cartes sont au maximum : +100 perles à la place.', 'All your cards are at max level: +100 pearls instead.') : tr('Tu as déjà toutes les cartes ! +50 écailles à la place.', 'You already have every card! +50 scales instead.'),
                             textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 18)),
                       if (_ready && picked == null && n > 0) ...[
                         Row(
@@ -825,7 +830,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
                                 icon: const Icon(Icons.chevron_left_rounded, color: Colors.white, size: 40),
                               ),
                             const SizedBox(width: 8),
-                            RopeButton(label: 'Choisir', onTap: _pick, height: 60, fontSize: 22),
+                            RopeButton(label: tr('Choisir', 'Choose'), onTap: _pick, height: 60, fontSize: 22),
                             const SizedBox(width: 8),
                             if (n > 1)
                               IconButton(
@@ -838,13 +843,13 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
                           TextButton.icon(
                             onPressed: _rerollFront,
                             icon: const Icon(Icons.casino, color: Sea.gold),
-                            label: Text('Relancer cette carte (${widget.player.stats.cards.rerolls - rerolls})',
+                            label: Text(tr('Relancer cette carte (${widget.player.stats.cards.rerolls - rerolls})', 'Reroll this card (${widget.player.stats.cards.rerolls - rerolls})'),
                                 style: const TextStyle(color: Sea.gold, fontWeight: FontWeight.w800)),
                           ),
                       ],
                       if (n == 0) TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK')),
                       if (widget.canCancel && n > 0 && picked == null)
-                        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler', style: TextStyle(color: Colors.white70))),
+                        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Annuler', 'Cancel'), style: TextStyle(color: Colors.white70))),
                       const SizedBox(height: 24),
                     ],
                   ),
@@ -1317,7 +1322,7 @@ class _NewRecordsState extends State<_NewRecords> with TickerProviderStateMixin 
                           children: [
                             const GameIcon('trophy', size: 64),
                             const SizedBox(height: 6),
-                            Text(widget.records.length > 1 ? 'Nouveaux records !' : 'Nouveau record !',
+                            Text(widget.records.length > 1 ? tr('Nouveaux records !', 'New records!') : tr('Nouveau record !', 'New record!'),
                                 style: Sea.titleStyle.copyWith(color: Sea.coralShadow)),
                             const SizedBox(height: 12),
                             for (var i = 0; i < widget.records.length; i++)
@@ -1342,7 +1347,7 @@ class _NewRecordsState extends State<_NewRecords> with TickerProviderStateMixin 
                                 ),
                               ),
                             const SizedBox(height: 4),
-                            const Text('Touche pour continuer', style: TextStyle(color: Sea.inkFaint, fontSize: 12)),
+                            Text(tr('Touche pour continuer', 'Tap to continue'), style: TextStyle(color: Sea.inkFaint, fontSize: 12)),
                           ],
                         ),
                       ),
@@ -1535,9 +1540,9 @@ class _AscensionFxState extends State<_AscensionFx> with TickerProviderStateMixi
                             border: Border.all(color: violet, width: 3),
                           ),
                           child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            Text('Or et XP ×${widget.mult.toStringAsFixed(2).replaceAll('.', ',')}',
+                            Text(tr('Or et XP ×${widget.mult.toStringAsFixed(2).dec}', 'Gold and XP ×${widget.mult.toStringAsFixed(2)}'),
                                 style: const TextStyle(color: Sea.ink, fontSize: 17, fontWeight: FontWeight.w900)),
-                            Text('Écailles et perles ×${widget.scaleMult.toStringAsFixed(2).replaceAll('.', ',')}',
+                            Text(tr('Écailles et perles ×${widget.scaleMult.toStringAsFixed(2).dec}', 'Scales and pearls ×${widget.scaleMult.toStringAsFixed(2)}'),
                                 style: const TextStyle(color: Sea.ink, fontSize: 15, fontWeight: FontWeight.w800)),
                             const SizedBox(height: 6),
                             const Row(mainAxisSize: MainAxisSize.min, children: [
@@ -1553,8 +1558,8 @@ class _AscensionFxState extends State<_AscensionFx> with TickerProviderStateMixi
                               const SizedBox(height: 8),
                               Text(
                                   after > before
-                                      ? '${o.label} : rang ${Oath.rankNames[after - 1]}, +${o.rankGains.sublist(before, after).fold(0, (a, b) => a + b)}${o.unit} ${o.gain}'
-                                      : '${o.label} tenu, sans nouveau rang',
+                                      ? tr('${o.label} : rang ${Oath.rankNames[after - 1]}, +${o.rankGains.sublist(before, after).fold(0, (a, b) => a + b)}${o.unit} ${o.gain}', '${o.label}: rank ${Oath.rankNames[after - 1]}, +${o.rankGains.sublist(before, after).fold(0, (a, b) => a + b)}${o.unit} ${o.gain}')
+                                      : tr('${o.label} tenu, sans nouveau rang', '${o.label} held, no new rank'),
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(color: Color(0xFF7A4DB8), fontSize: 15, fontWeight: FontWeight.w900)),
                             ],
@@ -1564,7 +1569,7 @@ class _AscensionFxState extends State<_AscensionFx> with TickerProviderStateMixi
                     ),
                     const SizedBox(height: 18),
                     if (t > 0.85)
-                      const Text('Touche pour continuer',
+                      Text(tr('Touche pour continuer', 'Tap to continue'),
                           style: TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.w700)),
                   ]),
                 ),
@@ -1663,8 +1668,8 @@ class _CardUpgradeFxState extends State<_CardUpgradeFx> with TickerProviderState
                     Opacity(
                       opacity: text,
                       child: Column(children: [
-                        const Text('CARTE AMÉLIORÉE', style: TextStyle(color: Colors.white70, fontSize: 16, letterSpacing: 4, fontWeight: FontWeight.w800)),
-                        Text('Niveau ${widget.after}', style: const TextStyle(color: Color(0xFFFFD166), fontSize: 40, fontWeight: FontWeight.w900)),
+                        Text(tr('CARTE AMÉLIORÉE', 'CARD UPGRADED'), style: TextStyle(color: Colors.white70, fontSize: 16, letterSpacing: 4, fontWeight: FontWeight.w800)),
+                        Text(tr('Niveau ${widget.after}', 'Level ${widget.after}'), style: const TextStyle(color: Color(0xFFFFD166), fontSize: 40, fontWeight: FontWeight.w900)),
                       ]),
                     ),
                   ]),

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'lang.dart';
 import 'game/feel.dart';
 import 'game/notifier.dart';
 import 'game/sprites.dart';
@@ -26,6 +27,8 @@ Future<void> main() async {
     if (s == AppLifecycleState.hidden) Online.instance.flush();
     if (s == AppLifecycleState.resumed) Online.instance.sync();
   });
+  WidgetsBinding.instance.platformDispatcher.onLocaleChanged = Lang.onDeviceChange;
+  await Lang.init();
   if (kIsWeb) await loadWebFonts();
   runApp(const FishingEvolvedApp());
 }
@@ -89,7 +92,7 @@ class _FpsBadge extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      '${Feel.currentFps.value} images/s',
+                      tr('${Feel.currentFps.value} images/s', '${Feel.currentFps.value} fps'),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12,

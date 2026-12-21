@@ -1,3 +1,4 @@
+
 part of 'dive_game.dart';
 
 /// Mécaniques propres aux boss des Abysses (1000–2000 m), conformément à
@@ -138,7 +139,7 @@ class _AbyssSonarFight extends _HuntFight {
       Paint()..color = inZone ? const Color(0xFF69F0AE) : const Color(0xFFFFD54F),
     );
 
-    _drawBar(canvas, w, 'Suis les échos du sonar');
+    _drawBar(canvas, w, tr('Suis les échos du sonar', 'Follow the sonar echoes'));
   }
 
   @override
@@ -367,8 +368,8 @@ class _AbyssPressureFight extends _HuntFight {
       canvas,
       w,
       _phase == 3
-          ? 'Contrôles inversés - Plus rapide !'
-          : (_phase == 2 ? 'Contrôles inversés' : 'Suis la zone verte et attrape les bulles'),
+          ? tr('Contrôles inversés - Plus rapide !', 'Reversed controls - Faster!')
+          : (_phase == 2 ? tr('Contrôles inversés', 'Reversed controls') : tr('Suis la zone verte et attrape les bulles', 'Follow the green zone and catch the bubbles')),
     );
   }
 
@@ -509,7 +510,7 @@ class _AbyssShellFight extends _HuntFight {
 
     // Fenêtre d'échec si la porte n'est pas fermée à temps.
     if (_timer < -_lateWin) {
-      _triggerFail('TROP TARD ! Il a forcé la porte !');
+      _triggerFail(tr('TROP TARD ! Il a forcé la porte !', 'TOO LATE! It broke through the door!'));
     }
   }
 
@@ -552,7 +553,7 @@ class _AbyssShellFight extends _HuntFight {
       final shown = max(0.0, _timer);
       g._text(
         canvas,
-        shown <= 0.38 ? 'FERME !' : '${shown.toStringAsFixed(1).replaceAll('.', ',')} s',
+        shown <= 0.38 ? tr('FERME !', 'CLOSE!') : '${shown.toStringAsFixed(1).dec} s',
         Offset(w / 2, doorY - 4),
         size: shown <= 0.38 ? 36 : 32,
         outline: true,
@@ -562,7 +563,7 @@ class _AbyssShellFight extends _HuntFight {
     } else {
       g._text(
         canvas,
-        'COMPTE DANS TA TÊTE !',
+        tr('COMPTE DANS TA TÊTE !', 'COUNT IN YOUR HEAD!'),
         Offset(w / 2, doorY - 2),
         size: 16,
         outline: true,
@@ -575,7 +576,7 @@ class _AbyssShellFight extends _HuntFight {
     final btn = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(w / 2, h * 0.78), width: 215, height: 58), const Radius.circular(18));
     canvas.drawRRect(btn, Paint()..color = closed ? const Color(0xFF2E7D32) : const Color(0xFFD84315));
     canvas.drawRRect(btn, Paint()..color = const Color(0xFFFFFFFF)..style = PaintingStyle.stroke..strokeWidth = 2.5);
-    g._text(canvas, 'FERMER LA PORTE', Offset(w / 2, h * 0.78 - 2), size: 17, outline: true, center: true, color: const Color(0xFFFFFFFF));
+    g._text(canvas, tr('FERMER LA PORTE', 'CLOSE THE DOOR'), Offset(w / 2, h * 0.78 - 2), size: 17, outline: true, center: true, color: const Color(0xFFFFFFFF));
 
     // Gros flash rouge bien visible quand on se loupe !
     if (_failFlash > 0.02 || _failed) {
@@ -591,8 +592,8 @@ class _AbyssShellFight extends _HuntFight {
       canvas,
       w,
       _showTimer
-          ? 'Phase 1 : ferme quand le chrono atteint 0 !'
-          : 'Phase 2 : sans chrono, garde le rythme !',
+          ? tr('Phase 1 : ferme quand le chrono atteint 0 !', 'Phase 1: close when the timer hits 0!')
+          : tr('Phase 2 : sans chrono, garde le rythme !', 'Phase 2: no timer, keep the rhythm!'),
     );
   }
 
@@ -608,7 +609,7 @@ class _AbyssShellFight extends _HuntFight {
       shake = 0.55;
       Feel.heavy();
       Feel.play(Sfx.rebond);
-      g._floaters.add(_Floater('Bloquée !', g.size.x / 2, g.size.y * 0.52, const Color(0xFF69F0AE), big: true));
+      g._floaters.add(_Floater(tr('Bloquée !', 'Blocked!'), g.size.x / 2, g.size.y * 0.52, const Color(0xFF69F0AE), big: true));
       if (_hits >= _phaseGoal) {
         if (_phase == 1) {
           _phase = 2;
@@ -627,7 +628,7 @@ class _AbyssShellFight extends _HuntFight {
       }
       _timer = _period;
     } else {
-      _triggerFail(_timer > _earlyWin ? 'TROP TÔT !' : 'TROP TARD !');
+      _triggerFail(_timer > _earlyWin ? tr('TROP TÔT !', 'TOO EARLY!') : tr('TROP TARD !', 'TOO LATE!'));
     }
   }
 
@@ -671,7 +672,7 @@ class _AbyssEvolutionFight extends _HuntFight {
       _lastStage = st;
       Feel.heavy();
       g._showBanner(
-        st == 1 ? 'Évolution : Forme Adulte !' : 'Évolution : Forme Ultime !',
+        st == 1 ? tr('Évolution : Forme Adulte !', 'Evolution: Adult Form!') : tr('Évolution : Forme Ultime !', 'Evolution: Ultimate Form!'),
         1.7,
         const Color(0xFFFFD54F),
       );
@@ -745,7 +746,7 @@ class _AbyssEvolutionFight extends _HuntFight {
       );
       g._text(
         canvas,
-        st == 0 ? 'Forme 1/3 : Jeune (inversé)' : 'Forme 2/3 : Adulte (rapide)',
+        st == 0 ? tr('Forme 1/3 : Jeune (inversé)', 'Form 1/3: Young (reversed)') : tr('Forme 2/3 : Adulte (rapide)', 'Form 2/3: Adult (fast)'),
         Offset(w / 2, barY - 24),
         size: 15.5,
         outline: true,
@@ -753,7 +754,7 @@ class _AbyssEvolutionFight extends _HuntFight {
         color: const Color(0xFFFFFFFF),
       );
     } else {
-      g._text(canvas, 'Forme 3/3 : Touche le BLEU, évite le ROUGE', Offset(w / 2, h * 0.22),
+      g._text(canvas, tr('Forme 3/3 : Touche le BLEU, évite le ROUGE', 'Form 3/3: Touch BLUE, avoid RED'), Offset(w / 2, h * 0.22),
           size: 15, outline: true, center: true, color: const Color(0xFF80D8FF));
       for (final (pos, _, good) in _orbs) {
         canvas.drawCircle(pos, 24, Paint()..color = good ? const Color(0xFF29B6F6) : const Color(0xFFEF5350));
@@ -840,8 +841,8 @@ class _AbyssMemoryConstellationFight extends _HuntFight {
     g._text(
       canvas,
       showNumbers
-          ? 'Mémorise la constellation (${_revealTimer.toStringAsFixed(1)} s)'
-          : 'Relie de mémoire : étoile ${_nextIdx + 1}/${_stars.length}',
+          ? tr('Mémorise la constellation (${_revealTimer.toStringAsFixed(1)} s)', 'Memorize the constellation (${_revealTimer.toStringAsFixed(1)} s)')
+          : tr('Relie de mémoire : étoile ${_nextIdx + 1}/${_stars.length}', 'Link from memory: star ${_nextIdx + 1}/${_stars.length}'),
       Offset(w / 2, h * 0.24),
       size: 15.5,
       outline: true,
@@ -931,7 +932,7 @@ class _AbyssBigCrunchFight extends _HuntFight {
       _crunch = !_crunch;
       _phaseTimer = _crunch ? 3.8 : 4.2;
       g._showBanner(
-        _crunch ? 'BIG CRUNCH ! Éloigne-toi du cœur' : 'EXPANSION ! Attrape les étoiles',
+        _crunch ? tr('BIG CRUNCH ! Éloigne-toi du cœur', 'BIG CRUNCH! Get away from the core') : tr('EXPANSION ! Attrape les étoiles', 'EXPANSION! Catch the stars'),
         1.5,
         _crunch ? const Color(0xFFFF7043) : const Color(0xFF80D8FF),
       );
@@ -1217,7 +1218,7 @@ class _AbyssLabyrinthFight extends _HuntFight {
         final nx = next.dx.floor().clamp(0, _cols - 1);
         final ny = next.dy.floor().clamp(0, _rows - 1);
         if (_isWall(nx, ny)) {
-          _takeHit('Mur ! -50 % vie');
+          _takeHit(tr('Mur ! -50 % vie', 'Wall! -50% life'));
         } else {
           _playerGrid = next;
           _lastSafeGrid = Offset(nx + 0.5, ny + 0.5);
@@ -1250,7 +1251,7 @@ class _AbyssLabyrinthFight extends _HuntFight {
 
     // Collision joueur / boss.
     if ((_playerGrid - _bossGrid).distance < 0.58) {
-      _takeHit('Touché ! -50 % vie');
+      _takeHit(tr('Touché ! -50 % vie', 'Hit! -50% life'));
     }
 
     // Arrivée à la sortie !
@@ -1326,7 +1327,7 @@ class _AbyssLabyrinthFight extends _HuntFight {
     }
 
     // Barre de vie (2 vies).
-    final hpText = _hp >= 2 ? 'Vie : 100 %' : 'Vie : 50 %';
+    final hpText = _hp >= 2 ? tr('Vie : 100 %', 'Life: 100%') : tr('Vie : 50 %', 'Life: 50%');
     g._text(
       canvas,
       '$hpText  -  ${_timer.ceil()} s',
@@ -1341,8 +1342,8 @@ class _AbyssLabyrinthFight extends _HuntFight {
       canvas,
       w,
       _phase == 3
-          ? 'Murs cachés + Boss rapide ! Rejoins l\'or'
-          : (_phase == 2 ? 'Mémorise les murs ! Rejoins la sortie dorée' : 'Glisse jusqu\'à la sortie dorée'),
+          ? tr('Murs cachés + Boss rapide ! Rejoins l\'or', 'Hidden walls + Fast boss! Reach the gold')
+          : (_phase == 2 ? tr('Mémorise les murs ! Rejoins la sortie dorée', 'Memorize the walls! Reach the golden exit') : tr('Glisse jusqu\'à la sortie dorée', 'Slide to the golden exit')),
     );
   }
 

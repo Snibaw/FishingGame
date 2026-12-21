@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../lang.dart';
 import 'boards.dart';
 import 'player.dart';
 import 'updates.dart';
@@ -108,16 +109,18 @@ class Online extends ChangeNotifier implements BoardSource {
 
   static String get deviceName => kIsWeb
       ? switch (defaultTargetPlatform) {
-          TargetPlatform.iOS => 'iPhone ou iPad',
-          TargetPlatform.android => 'Navigateur Android',
-          _ => 'Ordinateur',
+          TargetPlatform.iOS => tr('iPhone ou iPad', 'iPhone or iPad'),
+          TargetPlatform.android => tr('Navigateur Android', 'Android browser'),
+          _ => tr('Ordinateur', 'Computer'),
         }
-      : 'Appli Android';
+      : tr('Appli Android', 'Android app');
 
   // --- Échanges ---
 
   Future<Map<String, dynamic>> _call(String method, String path, [Map<String, dynamic>? body]) async {
     final req = http.Request(method, _server.resolve('/api/$path'));
+    // Le serveur répond ses messages dans cette langue.
+    req.headers['accept-language'] = Lang.code;
     final token = _token;
     if (token != null) req.headers['authorization'] = 'Bearer $token';
     if (body != null) {
@@ -129,16 +132,16 @@ class Online extends ChangeNotifier implements BoardSource {
       res = await http.Response.fromStream(await _client.send(req)).timeout(const Duration(seconds: 15));
     } catch (_) {
       online = false;
-      throw const OnlineError(0, 'Pas de connexion au serveur.');
+      throw OnlineError(0, tr('Pas de connexion au serveur.', 'Can\'t connect to the server.'));
     }
     online = true;
     Map<String, dynamic> j;
     try {
       j = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
     } catch (_) {
-      throw OnlineError(res.statusCode, 'Le serveur ne répond pas correctement.');
+      throw OnlineError(res.statusCode, tr('Le serveur ne répond pas correctement.', 'The server isn\'t responding properly.'));
     }
-    if (res.statusCode >= 300) throw OnlineError(res.statusCode, j['error'] as String? ?? 'Le serveur a refusé.', j);
+    if (res.statusCode >= 300) throw OnlineError(res.statusCode, j['error'] as String? ?? tr('Le serveur a refusé.', 'The server refused.'), j);
     return j;
   }
 
@@ -241,10 +244,10 @@ class Online extends ChangeNotifier implements BoardSource {
   Future<bool> googleFinish(Map<String, String> answer, {String? name}) async {
     final asked = jsonDecode(_prefs.getString(_googleKey) ?? '{}') as Map<String, dynamic>;
     if (asked['state'] == null || answer['state'] != asked['state']) {
-      throw const OnlineError(400, 'Cette connexion a expiré. Recommence.');
+      throw OnlineError(400, tr('Cette connexion a expiré. Recommence.', 'This sign-in has expired. Try again.'));
     }
     final token = answer['id_token'];
-    if (token == null) throw const OnlineError(400, 'Connexion Google annulée.');
+    if (token == null) throw OnlineError(400, tr('Connexion Google annulée.', 'Google sign-in canceled.'));
     final linking = signedIn;
     final j = await _call('POST', 'google', {'secret': asked['secret'], 'idToken': token, 'name': ?name, 'device': deviceName});
     if (j['unknown'] == true) return false;
@@ -411,7 +414,7 @@ class Online extends ChangeNotifier implements BoardSource {
     try {
       final data = remote.data;
       if (data == null || !await _player!.importSave(data)) {
-        lastError = 'La partie en ligne est illisible.';
+        lastError = tr('La partie en ligne est illisible.', 'The online save can\'t be read.');
         return false;
       }
     } finally {

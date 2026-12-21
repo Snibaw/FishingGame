@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../lang.dart';
 import '../data/cards.dart';
 import '../data/endgame.dart';
 import '../game/feel.dart';
@@ -84,16 +85,16 @@ class _CardsBodyState extends State<_CardsBody> {
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                 sliver: SliverList.list(children: [
                   Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    const Text('Cartes', style: Sea.titleStyle),
+                    Text(tr('Cartes', 'Cards'), style: Sea.titleStyle),
                     const Spacer(),
                     Padding(
                       padding: const EdgeInsets.only(bottom: 4),
-                      child: Text('${p.cards.length} sur ${catalog.length}',
+                      child: Text(tr('${p.cards.length} sur ${catalog.length}', '${p.cards.length} of ${catalog.length}'),
                           style: const TextStyle(fontSize: 15, color: Sea.inkSoft, fontWeight: FontWeight.w800)),
                     ),
                   ]),
                   if (next != null)
-                    Text('Prochaine carte au niveau $next',
+                    Text(tr('Prochaine carte au niveau $next', 'Next card at level $next'),
                         style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 10),
                   _deck(),
@@ -103,21 +104,21 @@ class _CardsBodyState extends State<_CardsBody> {
                   SizedBox(
                     height: 38,
                     child: ListView(scrollDirection: Axis.horizontal, clipBehavior: Clip.none, children: [
-                      _chip('Toutes', _Show.toutes),
-                      if (up > 0) _chip('À améliorer', _Show.ameliorer, count: up),
-                      _chip('Pouvoirs', _Show.pouvoirs),
+                      _chip(tr('Toutes', 'All'), _Show.toutes),
+                      if (up > 0) _chip(tr('À améliorer', 'Upgradable'), _Show.ameliorer, count: up),
+                      _chip(tr('Pouvoirs', 'Powers'), _Show.pouvoirs),
                       _chip('Passives', _Show.passives),
-                      if (p.sailorsUnlocked) _chip('Marins', _Show.marins),
-                      if (missing > 0) _chip('Manquantes', _Show.manquantes, count: missing, quiet: true),
+                      if (p.sailorsUnlocked) _chip(tr('Marins', 'Sailors'), _Show.marins),
+                      if (missing > 0) _chip(tr('Manquantes', 'Missing'), _Show.manquantes, count: missing, quiet: true),
                     ]),
                   ),
                 ]),
               ),
               if (list.isEmpty)
-                const SliverToBoxAdapter(
+                SliverToBoxAdapter(
                   child: Padding(
                     padding: EdgeInsets.all(28),
-                    child: Text('Aucune carte ici pour l\'instant.',
+                    child: Text(tr('Aucune carte ici pour l\'instant.', 'No cards here yet.'),
                         textAlign: TextAlign.center, style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
                   ),
                 ),
@@ -170,7 +171,7 @@ class _CardsBodyState extends State<_CardsBody> {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          const Text('En plongée', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+          Text(tr('En plongée', 'Diving'), style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
           const Spacer(),
           if (free > 0 && spare)
             GestureDetector(
@@ -182,7 +183,7 @@ class _CardsBodyState extends State<_CardsBody> {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                 margin: const EdgeInsets.only(right: 8),
                 decoration: BoxDecoration(color: Sea.coral, borderRadius: BorderRadius.circular(14)),
-                child: const Text('Remplir', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
+                child: Text(tr('Remplir', 'Fill'), style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
               ),
             ),
           Text('${worn.length} / ${p.cardSlots}',
@@ -438,14 +439,14 @@ Future<void> showCardDetail(BuildContext context, Player player, CardDef c, {Str
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                           decoration: BoxDecoration(color: const Color(0xFFFFF3C9), borderRadius: BorderRadius.circular(16)),
                           child: Text(
-                              'Combo ${t.label} (${min(countCardTags(player.activeCards)[t] ?? 0, CardTag.needed)}/${CardTag.needed}) : ${t.bonus}',
+                              tr('Combo ${t.label} (${min(countCardTags(player.activeCards)[t] ?? 0, CardTag.needed)}/${CardTag.needed}) : ${t.bonus}', '${t.label} combo (${min(countCardTags(player.activeCards)[t] ?? 0, CardTag.needed)}/${CardTag.needed}): ${t.bonus}'),
                               style: const TextStyle(color: Color(0xFF9A6400), fontWeight: FontWeight.w900, fontSize: 14)),
                         ),
                         const SizedBox(height: 12),
                       ],
                       if (onSelect != null) ...[
                         RopeButton(
-                          label: selectLabel ?? 'Sélectionner',
+                          label: selectLabel ?? tr('Sélectionner', 'Select'),
                           width: 260,
                           height: 58,
                           onTap: () {
@@ -461,7 +462,7 @@ Future<void> showCardDetail(BuildContext context, Player player, CardDef c, {Str
                         GestureDetector(
                         onTap: () {},
                         child: RopeButton(
-                          label: 'Améliorer',
+                          label: tr('Améliorer', 'Upgrade'),
                           width: 240,
                           height: 58,
                           color: player.canUpgradeCard(c.id) ? Sea.teal : const Color(0xFF7D9BA3),
@@ -486,10 +487,10 @@ Future<void> showCardDetail(BuildContext context, Player player, CardDef c, {Str
                         const SizedBox(height: 12),
                         RopeButton(
                           label: player.isEquipped(c.id)
-                              ? 'Retirer'
+                              ? tr('Retirer', 'Remove')
                               : player.usedSlots >= player.cardSlots
-                                  ? 'Emplacements pleins'
-                                  : 'Équiper',
+                                  ? tr('Emplacements pleins', 'Slots full')
+                                  : tr('Équiper', 'Equip'),
                           width: 260,
                           height: 58,
                           color: player.isEquipped(c.id) || player.usedSlots >= player.cardSlots ? const Color(0xFF7D9BA3) : Sea.teal,
@@ -502,13 +503,13 @@ Future<void> showCardDetail(BuildContext context, Player player, CardDef c, {Str
                               : null,
                         ),
                         const SizedBox(height: 6),
-                        Text('Emplacements ${player.usedSlots}/${player.cardSlots}',
+                        Text(tr('Emplacements ${player.usedSlots}/${player.cardSlots}', 'Slots ${player.usedSlots}/${player.cardSlots}'),
                             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
                       ],
                       if (Player.canSwitchOff(c) && player.cards.contains(c.id)) ...[
                         const SizedBox(height: 12),
                         RopeButton(
-                          label: player.disabledCards.contains(c.id) ? 'Activer' : 'Désactiver',
+                          label: player.disabledCards.contains(c.id) ? tr('Activer', 'Turn on') : tr('Désactiver', 'Turn off'),
                           width: 260,
                           height: 58,
                           color: player.disabledCards.contains(c.id) ? Sea.teal : const Color(0xFF7D9BA3),
@@ -519,18 +520,18 @@ Future<void> showCardDetail(BuildContext context, Player player, CardDef c, {Str
                           },
                         ),
                         const SizedBox(height: 6),
-                        Text(player.disabledCards.contains(c.id) ? 'Carte désactivée : les communes reviennent.' : 'Carte active.',
+                        Text(player.disabledCards.contains(c.id) ? tr('Carte désactivée : les communes reviennent.', 'Card turned off: common cards are back.') : tr('Carte active.', 'Card active.'),
                             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
                       ],
                       if (c.isPower) ...[
                         const SizedBox(height: 12),
                         if (player.equippedPower == c.id)
-                          const Text('Équipé', style: TextStyle(color: Sea.gold, fontWeight: FontWeight.w900, fontSize: 20))
+                          Text(tr('Équipé', 'Equipped'), style: TextStyle(color: Sea.gold, fontWeight: FontWeight.w900, fontSize: 20))
                         else if (player.equippedPower2 == c.id)
-                          const Text('Équipé en deuxième pouvoir', style: TextStyle(color: Sea.gold, fontWeight: FontWeight.w900, fontSize: 18))
+                          Text(tr('Équipé en deuxième pouvoir', 'Equipped as second power'), style: TextStyle(color: Sea.gold, fontWeight: FontWeight.w900, fontSize: 18))
                         else
                           RopeButton(
-                            label: player.stats.cards.twoPowers ? 'Pouvoir 1' : 'Équiper',
+                            label: player.stats.cards.twoPowers ? tr('Pouvoir 1', 'Power 1') : tr('Équiper', 'Equip'),
                             width: 240,
                             height: 58,
                             onTap: () {
@@ -541,7 +542,7 @@ Future<void> showCardDetail(BuildContext context, Player player, CardDef c, {Str
                         if (player.stats.cards.twoPowers && player.equippedPower != c.id && player.equippedPower2 != c.id) ...[
                           const SizedBox(height: 8),
                           RopeButton(
-                            label: 'Pouvoir 2',
+                            label: tr('Pouvoir 2', 'Power 2'),
                             width: 240,
                             height: 58,
                             onTap: () {
@@ -560,7 +561,7 @@ Future<void> showCardDetail(BuildContext context, Player player, CardDef c, {Str
                   child: IconButton(
                     onPressed: () => Navigator.pop(ctx),
                     icon: const Icon(Icons.close_rounded, color: Colors.white, size: 34),
-                    tooltip: 'Fermer',
+                    tooltip: tr('Fermer', 'Close'),
                   ),
                 ),
               ],

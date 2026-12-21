@@ -20,6 +20,9 @@ Jeu de pêche mobile hors-ligne (Android), Flutter + Flame. Conception : `docs/D
 
 ## Code
 
+- `lib/lang.dart` : le jeu est en français et en anglais. Tout texte affiché s'écrit dans les deux langues :
+  `tr('Le port', 'The Port')` dans le code, `Tr('…', '…')` dans une table `const`. Pourcentages : `$pct`, décimales : `.dec`.
+  `test/lang_test.dart` refuse un texte français laissé seul. Messages du serveur : `server/src/messages.js`.
 - `lib/data/` : tables d'équilibrage (espèces, améliorations, variantes/mutations/coffres dans `variants.dart`,
   cartes et paliers de cartes dans `cards.dart`). On équilibre ici, pas dans la logique.
   Effets des cartes : `CardEffects` (cards.dart), branchés dans `DiveStats.cards`.

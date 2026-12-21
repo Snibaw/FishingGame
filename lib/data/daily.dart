@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../lang.dart';
 import 'species.dart';
 
 /// Défis du jour : 3 petites missions tirées chaque jour, payées en écailles.
@@ -33,17 +34,17 @@ class Challenge {
   final int pearls;
 
   String get text => switch (kind) {
-        ChallengeKind.espece => 'Ferre $goal ${speciesById(speciesId!).name.toLowerCase()}${goal > 1 ? 's' : ''}',
-        ChallengeKind.profondeur => 'Descends à $goal m',
-        ChallengeKind.prises => 'Ferre $goal poissons',
-        ChallengeKind.rares => 'Ferre $goal poisson${goal > 1 ? 's' : ''} rare${goal > 1 ? 's' : ''} ou mieux',
-        ChallengeKind.esquives => 'Frôle $goal poissons sans les toucher',
-        ChallengeKind.coffres => 'Ramène $goal coffre${goal > 1 ? 's' : ''} ou bouteille${goal > 1 ? 's' : ''}',
-        ChallengeKind.variante => 'Attrape un poisson argenté ou mieux',
-        ChallengeKind.epiqueProfond => 'Attrape $goal poisson${goal > 1 ? 's' : ''} épique${goal > 1 ? 's' : ''} en allant sous 250\u00A0m',
-        ChallengeKind.boss => 'Bats un boss',
-        ChallengeKind.mute => 'Attrape un poisson muté',
-        ChallengeKind.prisesProfondes => 'Ramène $goal prises en allant sous 400\u00A0m',
+        ChallengeKind.espece => tr('Ferre $goal ${speciesById(speciesId!).name.toLowerCase()}${goal > 1 ? 's' : ''}', 'Catch $goal ${speciesById(speciesId!).name.toLowerCase()}'),
+        ChallengeKind.profondeur => tr('Descends à $goal m', 'Dive to $goal m'),
+        ChallengeKind.prises => tr('Ferre $goal poissons', 'Catch $goal fish'),
+        ChallengeKind.rares => tr('Ferre $goal poisson${goal > 1 ? 's' : ''} rare${goal > 1 ? 's' : ''} ou mieux', 'Catch $goal rare or better fish'),
+        ChallengeKind.esquives => tr('Frôle $goal poissons sans les toucher', 'Graze $goal fish without touching them'),
+        ChallengeKind.coffres => tr('Ramène $goal coffre${goal > 1 ? 's' : ''} ou bouteille${goal > 1 ? 's' : ''}', 'Bring back $goal chest${goal > 1 ? 's' : ''} or bottle${goal > 1 ? 's' : ''}'),
+        ChallengeKind.variante => tr('Attrape un poisson argenté ou mieux', 'Catch a silver or better fish'),
+        ChallengeKind.epiqueProfond => tr('Attrape $goal poisson${goal > 1 ? 's' : ''} épique${goal > 1 ? 's' : ''} en allant sous 250\u00A0m', 'Catch $goal epic fish while diving below 250\u00A0m'),
+        ChallengeKind.boss => tr('Bats un boss', 'Beat a boss'),
+        ChallengeKind.mute => tr('Attrape un poisson muté', 'Catch a mutated fish'),
+        ChallengeKind.prisesProfondes => tr('Ramène $goal prises en allant sous 400\u00A0m', 'Bring back $goal catches while diving below 400\u00A0m'),
       };
 
   /// Les défis du jour, toujours les mêmes pour une date donnée.
@@ -80,30 +81,32 @@ class Challenge {
 
 /// Appâts de l'échoppe : un seul à la fois, utilisé à la plongée suivante.
 enum Bait {
-  shiny('Appât scintillant', 'Variantes (argenté, doré…) 3 fois plus fréquentes', 30),
-  profond('Appât des profondeurs', 'Poissons rares, épiques et légendaires 3 fois plus fréquents', 40),
-  tresor('Appât à trésors', 'Trois fois plus de coffres et de bouteilles', 25),
-  duJour('Appât du jour', 'Le poisson du jour se montre beaucoup plus souvent', 20),
-  experience('Appât d\'expérience', '+50 % d\'XP pendant la plongée', 25),
-  boss('Appât de boss', 'Le prochain boss battu donne +50 % de butin', 60),
-  oxygene('Bouteille d\'oxygène', '+10 s d\'air pour la plongée', 30),
-  pile('Pile', 'Une utilisation de pouvoir en plus pendant la plongée', 40);
+  shiny(Tr('Appât scintillant', 'Shimmering bait'), Tr('Variantes (argenté, doré…) 3 fois plus fréquentes', 'Variants (silver, golden…) are 3 times more common'), 30),
+  profond(Tr('Appât des profondeurs', 'Deep-sea bait'), Tr('Poissons rares, épiques et légendaires 3 fois plus fréquents', 'Rare, epic and legendary fish are 3 times more common'), 40),
+  tresor(Tr('Appât à trésors', 'Treasure bait'), Tr('Trois fois plus de coffres et de bouteilles', 'Three times more chests and bottles'), 25),
+  duJour(Tr('Appât du jour', 'Bait of the day'), Tr('Le poisson du jour se montre beaucoup plus souvent', 'The fish of the day shows up much more often'), 20),
+  experience(Tr('Appât d\'expérience', 'Experience bait'), Tr('+50 % d\'XP pendant la plongée', '+50% XP during the dive'), 25),
+  boss(Tr('Appât de boss', 'Boss bait'), Tr('Le prochain boss battu donne +50 % de butin', 'The next boss you beat drops +50% loot'), 60),
+  oxygene(Tr('Bouteille d\'oxygène', 'Oxygen tank'), Tr('+10 s d\'air pour la plongée', '+10 s of air for the dive'), 30),
+  pile(Tr('Pile', 'Battery'), Tr('Une utilisation de pouvoir en plus pendant la plongée', 'One more power use during the dive'), 40);
 
-  const Bait(this.label, this.description, this.price);
-  final String label;
-  final String description;
+  const Bait(this._label, this._description, this.price);
+  final Tr _label;
+  String get label => _label.text;
+  final Tr _description;
+  String get description => _description.text;
   final int price;
 
   /// Nom court utilisé après le préfixe « Appât : ».
   String get shortLabel => switch (this) {
-        Bait.shiny => 'Scintillant',
-        Bait.profond => 'Profondeurs',
-        Bait.tresor => 'Trésors',
-        Bait.duJour => 'Du jour',
-        Bait.experience => 'Expérience',
+        Bait.shiny => tr('Scintillant', 'Shimmering'),
+        Bait.profond => tr('Profondeurs', 'Deep sea'),
+        Bait.tresor => tr('Trésors', 'Treasure'),
+        Bait.duJour => tr('Du jour', 'Of the day'),
+        Bait.experience => tr('Expérience', 'Experience'),
         Bait.boss => 'Boss',
-        Bait.oxygene => 'Oxygène',
-        Bait.pile => 'Pile',
+        Bait.oxygene => tr('Oxygène', 'Oxygen'),
+        Bait.pile => tr('Pile', 'Battery'),
       };
 }
 
