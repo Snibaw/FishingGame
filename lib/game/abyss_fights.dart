@@ -24,13 +24,16 @@ class _AbyssSonarFight extends _HuntFight {
   double _vibTimer = 0.0;
   double _evadeCd = 0.0;
 
-  int get _phase => capture < 0.45 ? 1 : (capture < 0.75 ? 2 : 3);
-  double get _zoneHalf {
-    final base = _isApex ? 0.112 : 0.132;
-    final shrink = (_phase - 1) * (_isApex ? 0.018 : 0.020);
-    return base - shrink;
-  }
-  double get _revealDur => _phase == 1 ? 0.28 : 0.24;
+  int _phase = 1;
+  @override
+  int get _currentPhase => _phase;
+  @override
+  int get _totalPhases => 2;
+  @override
+  double get _barFill => capture;
+
+  double get _zoneHalf => _phase == 1 ? (_isApex ? 0.130 : 0.155) : (_isApex ? 0.062 : 0.075);
+  double get _revealDur => _phase == 1 ? 0.30 : 0.23;
 
   @override
   void update(double dt) {
@@ -42,13 +45,13 @@ class _AbyssSonarFight extends _HuntFight {
     _evadeCd -= dt;
 
     if (_pingTimer <= 0) {
-      _pingTimer = _phase == 3 ? 0.90 : (_phase == 2 ? 1.0 : 1.1);
+      _pingTimer = _phase == 2 ? 0.92 : 1.08;
       _pingAge = 0;
       Feel.light();
     }
 
     // Oscillation haut/bas alternée qui accélère et décélère de temps en temps (ne fuit plus le curseur).
-    final baseSpeed = (_isApex ? 0.40 : 0.32) * (_phase == 3 ? 1.25 : (_phase == 2 ? 1.12 : 1.0));
+    final baseSpeed = (_isApex ? 0.40 : 0.32) * (_phase == 2 ? 1.24 : 1.0);
     final tempo = 0.55 + 0.85 * ((sin(t * 1.45) + 1) / 2); // décélère / accélère cycliquement
     if (_evadeCd <= 0) {
       _evadeCd = 1.1 + _rng.nextDouble() * 1.4;
@@ -72,13 +75,20 @@ class _AbyssSonarFight extends _HuntFight {
 
     final inZone = (_cursor - _target).abs() <= _zoneHalf;
     if (inZone) {
-      capture += dt * (_isApex ? 0.11 : 0.135);
+      capture += dt * (_isApex ? 0.21 : 0.25);
       if (_vibTimer <= 0) {
         _vibTimer = 0.16;
         Feel.light();
       }
     } else {
-      capture -= dt * (_isApex ? 0.075 : 0.055);
+      capture -= dt * (_isApex ? 0.085 : 0.062);
+    }
+
+    // Fin de la phase 1 : la barre revient à 25 % en changeant de couleur (orange).
+    if (_phase == 1 && capture >= 1.0) {
+      _phase = 2;
+      capture = 0.25;
+      _triggerPhaseAnim(2);
     }
 
     // Le poisson reste tapissé dans le noir.
@@ -131,9 +141,7 @@ class _AbyssSonarFight extends _HuntFight {
       Paint()..color = inZone ? const Color(0xFF69F0AE) : const Color(0xFFFFD54F),
     );
 
-    _drawBar(canvas, w, '');
-    g._text(canvas, 'Sonar - Phase $_phase/3', Offset(w / 2, barY - 22),
-        size: 16, outline: true, center: true, color: const Color(0xFF80DEEA));
+    _drawBar(canvas, w, 'Suis les échos du sonar');
   }
 
   @override
@@ -178,24 +186,27 @@ class _AbyssPressureFight extends _HuntFight {
   double _target = 0.5;
   double _targetVel = 0.36;
   double _cursor = 0.5;
-  double _zoneHalf = 0.095;
   int _phase = 1;
   double _evadeCd = 0.0;
   final List<_PressureBubble> _bubbles = [];
   final List<_BubblePop> _pops = [];
   double _bubbleSpawn = 0.9;
 
-  bool get _inverted => _phase == 2;
+  bool get _inverted => _phase >= 2;
+  double get _zoneHalf => _isApex ? 0.080 : 0.095; // taille constante
+
+  @override
+  int get _currentPhase => _phase;
+  @override
+  int get _totalPhases => 3;
+  @override
+  double get _barFill => capture;
 
   @override
   void update(double dt) {
     t += dt;
     shake = max(0, shake - dt * 2.5);
     _evadeCd -= dt;
-
-    // La zone verte est étroite et rétrécit continuellement sous la pression.
-    final shrinkRate = _phase == 2 ? 0.011 : (_isApex ? 0.013 : 0.0085);
-    _zoneHalf = max(_isApex ? 0.036 : 0.042, _zoneHalf - shrinkRate * dt);
 
     // Bulles : se forment en bas, montent rapidement à travers la barre, explosent au-dessus si manquées.
     _bubbleSpawn -= dt;
@@ -212,8 +223,7 @@ class _AbyssPressureFight extends _HuntFight {
       b.prog += dt * (_isApex ? 1.15 : 0.95);
       // Attraper la bulle quand elle traverse la barre.
       if (b.prog >= 0.85 && b.prog <= 1.15 && (b.x - _cursor).abs() <= 0.105) {
-        _zoneHalf = min(0.115, _zoneHalf + 0.038);
-        capture = min(1.0, capture + 0.09);
+        capture = min(1.0, capture + 0.12);
         _pops.add(_BubblePop(b.x, true));
         _bubbles.removeAt(i);
         Feel.light();
@@ -222,7 +232,6 @@ class _AbyssPressureFight extends _HuntFight {
       // Manquée : elle explose au-dessus de la barre et fait perdre de la capture.
       if (b.prog >= 1.55) {
         capture = max(0.0, capture - (_isApex ? 0.10 : 0.07));
-        _zoneHalf = max(_isApex ? 0.038 : 0.045, _zoneHalf - 0.010);
         shake = 0.55;
         _pops.add(_BubblePop(b.x, false));
         _bubbles.removeAt(i);
@@ -235,8 +244,9 @@ class _AbyssPressureFight extends _HuntFight {
       if (_pops[i].age > 0.45) _pops.removeAt(i);
     }
 
-    // La zone verte esquive activement le curseur.
-    final baseSpeed = (_isApex ? 0.52 : 0.40) * (_phase == 2 ? 1.18 : 1.0);
+    // La zone verte esquive activement le curseur. Phase 3 : la barre accélère !
+    final phaseSpeed = _phase == 3 ? 1.48 : (_phase == 2 ? 1.10 : 1.0);
+    final baseSpeed = (_isApex ? 0.50 : 0.40) * phaseSpeed;
     final diff = _target - _cursor;
     if (diff.abs() < 0.22 && _evadeCd <= 0) {
       _evadeCd = 0.38 + _rng.nextDouble() * 0.25;
@@ -258,22 +268,19 @@ class _AbyssPressureFight extends _HuntFight {
       _targetVel = -baseSpeed * 1.15;
     }
 
-    // Progression plus généreuse dans la zone verte et sur les bulles.
     final inZone = (_cursor - _target).abs() <= _zoneHalf;
     if (inZone) {
-      capture += dt * (_isApex ? 0.078 : 0.095);
+      capture += dt * (_isApex ? 0.18 : 0.22);
     } else {
       capture -= dt * (_isApex ? 0.085 : 0.062);
     }
 
-    // Fin de la phase 1 : la barre retombe à la moitié et les contrôles s'inversent pour toute la phase 2.
-    if (_phase == 1 && capture >= 1.0) {
-      _phase = 2;
-      capture = 0.50;
-      _cursor = 1.0 - _cursor;
-      shake = 0.65;
-      Feel.heavy();
-      g._showBanner('Phase 2 ! Contrôles inversés !', 2.0, const Color(0xFFFF8A65));
+    // Transitions de phase : on garde la position actuelle du curseur et on recharge la barre à 25 %.
+    if (_phase < 3 && capture >= 1.0) {
+      _phase++;
+      capture = 0.25;
+      shake = 0.55;
+      _triggerPhaseAnim(_phase);
     }
 
     fish.y = startY - 30;
@@ -334,16 +341,16 @@ class _AbyssPressureFight extends _HuntFight {
       );
     }
 
-    // Barre horizontale de pression.
-    canvas.drawRRect(rect, Paint()..color = const Color(0xCC0A1828));
+    // Barre horizontale de pression : la zone de jeu devient rouge en phase 2 & 3.
+    canvas.drawRRect(rect, Paint()..color = _inverted ? const Color(0xCC3B0D12) : const Color(0xCC0A1828));
     canvas.drawRRect(
         rect,
         Paint()
-          ..color = _inverted ? const Color(0xFFFF7043) : const Color(0xFF4DD0E1)
+          ..color = _inverted ? const Color(0xFFFF5252) : const Color(0xFF4DD0E1)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 3);
 
-    // Zone verte étroite et fuyante.
+    // Zone verte de taille constante.
     final tx = barX + _target * barW;
     final zw = _zoneHalf * 2 * barW;
     canvas.drawRRect(
@@ -351,23 +358,20 @@ class _AbyssPressureFight extends _HuntFight {
       Paint()..color = const Color(0xFF4CAF50).withValues(alpha: 0.82),
     );
 
-    // Curseur du joueur.
+    // Curseur du joueur : garde toujours les mêmes couleurs (vert en zone, jaune dehors).
     final cx = barX + _cursor * barW;
     final inZone = (_cursor - _target).abs() <= _zoneHalf;
     canvas.drawRRect(
       RRect.fromRectAndRadius(Rect.fromLTWH(cx - 9, barY - 8, 18, barH + 16), const Radius.circular(9)),
-      Paint()..color = _inverted ? const Color(0xFFFFAB91) : (inZone ? const Color(0xFF69F0AE) : const Color(0xFFFFD54F)),
+      Paint()..color = inZone ? const Color(0xFF69F0AE) : const Color(0xFFFFD54F),
     );
 
-    _drawBar(canvas, w, '');
-    g._text(
+    _drawBar(
       canvas,
-      _inverted ? 'CONTRÔLES INVERSÉS - Phase 2/2' : 'Phase 1/2 - Intercepte les bulles',
-      Offset(w / 2, barY + barH + 26),
-      size: 14,
-      outline: true,
-      center: true,
-      color: _inverted ? const Color(0xFFFFAB91) : const Color(0xFF80DEEA),
+      w,
+      _phase == 3
+          ? 'Contrôles inversés - Plus rapide !'
+          : (_phase == 2 ? 'Contrôles inversés' : 'Suis la zone verte et attrape les bulles'),
     );
   }
 
@@ -395,104 +399,183 @@ class _AbyssPressureFight extends _HuntFight {
 // Le boss fuit (3 éclats à toucher pour armer le harpon qui brise la carapace),
 // puis phase vulnérable de 8 s en moulinet direct.
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// MONDE 2 A (1000–1500 m) : La Porte (2 phases)
+// Le boss (taille ×3) attaque de l'autre côté d'une porte blindée.
+// Les 3 premiers assauts affichent le compte à rebours (3 s → 0 s), puis le
+// chrono disparaît : il faut fermer la porte en rythme !
+// Phase 2 : le rythme accélère à chaque coup réussi. Si on se loupe : perdu.
+// ---------------------------------------------------------------------------
 class _AbyssShellFight extends _HuntFight {
   _AbyssShellFight(super.g, super.fish) {
-    capture = 0.25;
-    _spawnShards();
+    capture = 0.0;
+    _period = _isApex ? 2.5 : 3.0;
+    _timer = _period;
   }
 
-  final _rng = Random();
-  bool _vulnerable = false;
-  double _vulnTimer = 0;
-  int _shardsHit = 0;
-  bool _holding = false;
-  final List<Offset> _shards = [];
-  final List<Offset> _shardVel = [];
+  int _phase = 1;
+  int _hits = 0;
+  int get _phaseGoal => 4;
+  double _period = 3.0;
+  double _timer = 3.0;
+  double _doorCloseAnim = 0.0;
+  double _bossLunge = 0.0;
+  bool _failed = false;
+  double _failAnim = 0.0;
+  double _openDelay = 0.45; // courte attente au lancement pour éviter les clics accidentels
 
-  void _spawnShards() {
-    _shards.clear();
-    _shardVel.clear();
-    _shardsHit = 0;
-    final w = g.size.x, h = g.size.y;
-    for (var i = 0; i < 3; i++) {
-      final a = i * (2 * pi / 3) + _rng.nextDouble() * 0.5;
-      _shards.add(Offset(w / 2 + cos(a) * 95, h * 0.48 + sin(a) * 75));
-      _shardVel.add(Offset((_rng.nextDouble() - 0.5) * 90, (_rng.nextDouble() - 0.5) * 90));
-    }
+  bool get _showTimer => _phase == 1 && _hits < 3;
+
+  @override
+  int get _currentPhase => _phase;
+  @override
+  int get _totalPhases => 2;
+  @override
+  double get _barFill => (_hits / _phaseGoal).clamp(0.0, 1.0);
+
+  @override
+  void onSecondChance() {
+    _failed = false;
+    _failAnim = 0;
+    _bossLunge = 0;
+    _timer = _period;
+    _openDelay = 0.4;
+  }
+
+  void _triggerFail(String msg) {
+    if (_failed) return;
+    _failed = true;
+    _failAnim = 0.55;
+    _bossLunge = 1.0;
+    shake = 1.0;
+    Feel.heavy();
+    Feel.play(Sfx.echappe);
+    g._showBanner(msg, 1.5, const Color(0xFFFF5252));
   }
 
   @override
   void update(double dt) {
     t += dt;
     shake = max(0, shake - dt * 2.5);
-    final w = g.size.x, h = g.size.y;
-    if (_vulnerable) {
-      _vulnTimer -= dt;
-      capture += dt * (_holding ? 0.26 : -0.05);
-      if (_vulnTimer <= 0) {
-        _vulnerable = false;
-        _spawnShards();
-        g._showBanner('La carapace se reforme !', 1.5, const Color(0xFFFFB74D));
+    if (_doorCloseAnim > 0) _doorCloseAnim = max(0, _doorCloseAnim - dt * 2.6);
+    if (_bossLunge > 0 && !_failed) _bossLunge = max(0, _bossLunge - dt * 2.2);
+    if (_openDelay > 0) {
+      _openDelay -= dt;
+      return;
+    }
+    if (_failed) {
+      _failAnim -= dt;
+      if (_failAnim <= 0) {
+        capture = 0;
+        _checkEnd();
       }
-    } else {
-      capture -= dt * (_isApex ? 0.045 : 0.032);
-      for (var i = 0; i < _shards.length; i++) {
-        var p = _shards[i] + _shardVel[i] * dt;
-        var v = _shardVel[i];
-        if (p.dx < 45 || p.dx > w - 45) v = Offset(-v.dx, v.dy);
-        if (p.dy < h * 0.22 || p.dy > h * 0.78) v = Offset(v.dx, -v.dy);
-        _shards[i] = Offset(p.dx.clamp(45, w - 45), p.dy.clamp(h * 0.22, h * 0.78));
-        _shardVel[i] = v;
-      }
+      return;
     }
 
-    fish.y = startY - 30;
-    fish.x = w / 2 + sin(t * (_vulnerable ? 2.5 : 1.1)) * w * 0.14;
-    _checkEnd();
+    _timer -= dt;
+    // Fenêtre d'échec si le joueur n'a pas fermé la porte à temps.
+    final lateWindow = _isApex ? 0.36 : 0.48;
+    if (_timer < -lateWindow) {
+      _triggerFail('Trop tard ! Il a forcé la porte !');
+    }
   }
 
   @override
   void render(Canvas canvas, double w, double h) {
-    _drawBar(canvas, w, '');
-    if (_vulnerable) {
-      g._text(canvas, 'CARAPACE BRISÉE ! Maintiens (${_vulnTimer.ceil()} s)', Offset(w / 2, h * 0.25),
-          size: 16, outline: true, center: true, color: const Color(0xFFFFD54F));
-      final barW = min(240.0, w * 0.68);
-      final r = Rect.fromLTWH(w / 2 - barW / 2, h * 0.52, barW, 24);
-      canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(12)), Paint()..color = const Color(0xAA000000));
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(r.left, r.top, r.width * (_vulnTimer / 8.0).clamp(0.0, 1.0), r.height),
-            const Radius.circular(12)),
-        Paint()..color = const Color(0xFF4CAF50),
+    final doorY = h * 0.57;
+    final bossScale = 1.0 + _bossLunge * 0.35;
+    final bossY = h * 0.35 + _bossLunge * (doorY - h * 0.35 - 10);
+
+    // Arrière-plan sombre de la porte.
+    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = const Color(0x66060D12));
+
+    // Boss ÉNORME (×3) de l'autre côté de la porte !
+    canvas.save();
+    canvas.translate(w / 2 + sin(t * 2.2) * 8, bossY);
+    canvas.scale(bossScale);
+    drawFish(canvas, fish.s, Offset.zero, length: min(w * 1.12, 430), dir: 1, wobble: t * 5, showMouth: true);
+    canvas.restore();
+
+    // Porte blindée horizontale : ouverte (écartée) ou claquée (fermée).
+    final closed = _doorCloseAnim > 0.1;
+    final gap = closed ? 0.0 : (w * 0.36);
+    final doorPaint = Paint()..color = closed ? const Color(0xFFFFD54F) : const Color(0xFF455A64);
+    final strokePaint = Paint()
+      ..color = closed ? const Color(0xFFFFFFFF) : const Color(0xFF90A4AE)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3;
+    final leftDoor = Rect.fromLTWH(-6, doorY - 18, w / 2 - gap + 6, 36);
+    final rightDoor = Rect.fromLTWH(w / 2 + gap, doorY - 18, w / 2 - gap + 6, 36);
+    canvas.drawRRect(RRect.fromRectAndRadius(leftDoor, const Radius.circular(8)), doorPaint);
+    canvas.drawRRect(RRect.fromRectAndRadius(leftDoor, const Radius.circular(8)), strokePaint);
+    canvas.drawRRect(RRect.fromRectAndRadius(rightDoor, const Radius.circular(8)), doorPaint);
+    canvas.drawRRect(RRect.fromRectAndRadius(rightDoor, const Radius.circular(8)), strokePaint);
+
+    // Zone de frappe / signal lumineux quand le timing est bon.
+    final inWindow = _timer <= (_isApex ? 0.48 : 0.60) && _timer >= -(_isApex ? 0.36 : 0.48);
+    final pulse = 0.5 + 0.5 * sin(t * 14);
+    if (_showTimer) {
+      final shown = max(0.0, _timer);
+      g._text(
+        canvas,
+        shown <= 0.45 ? 'FERME !' : '${shown.toStringAsFixed(1).replaceAll('.', ',')} s',
+        Offset(w / 2, doorY - 4),
+        size: shown <= 0.45 ? 36 : 32,
+        outline: true,
+        center: true,
+        color: inWindow ? const Color(0xFFFFEB3B) : const Color(0xFFFFFFFF),
       );
     } else {
-      g._text(canvas, 'Brise les 3 éclats de carapace ($_shardsHit/3)', Offset(w / 2, h * 0.24),
-          size: 15.5, outline: true, center: true, color: const Color(0xFFFFCC80));
-      for (final s in _shards) {
-        canvas.drawCircle(s, 26, Paint()..color = const Color(0xFFFF9800).withValues(alpha: 0.9));
-        canvas.drawCircle(s, 26, Paint()..color = const Color(0xFFFFFFFF)..style = PaintingStyle.stroke..strokeWidth = 3);
-      }
+      g._text(
+        canvas,
+        _phase == 2 ? 'EN RYTHME (accélère !)' : 'COMPTE DANS TA TÊTE',
+        Offset(w / 2, doorY - 2),
+        size: 16,
+        outline: true,
+        center: true,
+        color: const Color(0xFFFFCC80).withValues(alpha: 0.75 + pulse * 0.25),
+      );
     }
+
+    // Bouton visuel côté joueur (bas).
+    final btn = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(w / 2, h * 0.78), width: 210, height: 58), const Radius.circular(18));
+    canvas.drawRRect(btn, Paint()..color = closed ? const Color(0xFF2E7D32) : const Color(0xFFD84315));
+    canvas.drawRRect(btn, Paint()..color = const Color(0xFFFFFFFF)..style = PaintingStyle.stroke..strokeWidth = 2.5);
+    g._text(canvas, 'FERMER LA PORTE', Offset(w / 2, h * 0.78 - 2), size: 17, outline: true, center: true, color: const Color(0xFFFFFFFF));
+
+    _drawBar(canvas, w, _showTimer ? 'Appuie quand le chrono atteint 0 !' : 'Garde le rythme et ferme la porte !');
   }
 
   @override
   void down(Offset p) {
-    _holding = true;
-    if (_vulnerable) return;
-    for (var i = _shards.length - 1; i >= 0; i--) {
-      if ((p - _shards[i]).distance <= 40) {
-        _shards.removeAt(i);
-        _shardVel.removeAt(i);
-        _shardsHit++;
-        capture = min(0.95, capture + 0.08);
-        Feel.medium();
-        if (_shards.isEmpty) {
-          _vulnerable = true;
-          _vulnTimer = 8.0;
-          g._showBanner('Harpon ! Maintiens pour mouliner !', 1.8, const Color(0xFF69F0AE));
+    if (_openDelay > 0 || _failed) return;
+    _doorCloseAnim = 1.0;
+    final earlyWindow = _isApex ? 0.50 : 0.62;
+    final lateWindow = _isApex ? 0.36 : 0.48;
+    if (_timer <= earlyWindow && _timer >= -lateWindow) {
+      _hits++;
+      _bossLunge = 0.85;
+      shake = 0.45;
+      Feel.heavy();
+      Feel.play(Sfx.rebond);
+      g._floaters.add(_Floater('Bloquée !', g.size.x / 2, g.size.y * 0.52, const Color(0xFF69F0AE), big: true));
+      if (_hits >= _phaseGoal) {
+        if (_phase == 1) {
+          _phase = 2;
+          _hits = 0;
+          _period = _isApex ? 2.2 : 2.6;
+          _triggerPhaseAnim(2);
+        } else {
+          capture = 1.0;
+          _checkEnd();
+          return;
         }
-        break;
+      } else if (_phase == 2) {
+        _period = max(_isApex ? 1.25 : 1.50, _period - 0.25);
       }
+      _timer = _period;
+    } else {
+      _triggerFail('Trop tôt ! Il a forcé la porte !');
     }
   }
 
@@ -500,7 +583,7 @@ class _AbyssShellFight extends _HuntFight {
   void move(Offset p) {}
 
   @override
-  void up() => _holding = false;
+  void up() {}
 }
 
 // ---------------------------------------------------------------------------
@@ -885,6 +968,328 @@ class _AbyssBigCrunchFight extends _HuntFight {
       outline: true,
       center: true,
       color: _crunch ? const Color(0xFFFFAB91) : const Color(0xFF80D8FF),
+    );
+  }
+
+  @override
+  void down(Offset p) => _dragPos = p;
+
+  @override
+  void move(Offset p) => _dragPos = p;
+
+  @override
+  void up() => _dragPos = null;
+}
+
+// ---------------------------------------------------------------------------
+// MONDE 3 B (1500–2000 m) : Grand Labyrinthe (3 phases, style Pac-Man)
+// 3 labyrinthes pré-générés spacieux. Le joueur guide l'hameçon jusqu'à la
+// sortie dorée en évitant les murs (1 choc = -50 % PV) et le petit boss qui
+// le pourchasse.
+// Phase 1 : labyrinthe visible.
+// Phase 2 : le labyrinthe disparaît par moments (le boss reste visible).
+// Phase 3 : même principe, mais le boss va nettement plus vite.
+// ---------------------------------------------------------------------------
+class _AbyssLabyrinthFight extends _HuntFight {
+  _AbyssLabyrinthFight(super.g, super.fish) {
+    capture = 0.0;
+    _loadPhase(1);
+  }
+
+  static const int _cols = 9;
+  static const int _rows = 11;
+
+  // 3 labyrinthes pré-générés spacieux et garantis solvables.
+  static const List<List<String>> _mazes = [
+    [
+      'S...#...E',
+      '.#..#..#.',
+      '.#.....#.',
+      '....#....',
+      '##.###.##',
+      '....B....',
+      '.##...##.',
+      '....#....',
+      '.#.###.#.',
+      '.#.....#.',
+      '.........',
+    ],
+    [
+      'E..#....S',
+      '.#.#.##..',
+      '.#....#..',
+      '###.#....',
+      '....#.###',
+      '..B.#....',
+      '.##...##.',
+      '....#....',
+      '.#.##.##.',
+      '.#....#..',
+      '.........',
+    ],
+    [
+      'S...#...E',
+      '.##.#.##.',
+      '.........',
+      '.#..#..#.',
+      '.#.###.#.',
+      '....B....',
+      '.#.#.#.#.',
+      '...#.#...',
+      '##.....##',
+      '....#....',
+      '.........',
+    ],
+  ];
+
+  int _phase = 1;
+  int _hp = 2; // 2 vies -> toucher un mur ou le boss retire la moitié de la vie
+  double _invuln = 0;
+  double _wallBlinkT = 0;
+  double _timer = 26.0;
+  double _maxTimer = 26.0;
+  Offset _playerGrid = const Offset(0.5, 0.5);
+  Offset _lastSafeGrid = const Offset(0.5, 0.5);
+  Offset _bossGrid = const Offset(4.5, 5.5);
+  Offset _exitGrid = const Offset(8.5, 0.5);
+  Offset? _dragPos;
+
+  @override
+  int get _currentPhase => _phase;
+  @override
+  int get _totalPhases => 3;
+  @override
+  double get _barFill => (_timer / _maxTimer).clamp(0.0, 1.0);
+
+  List<String> get _grid => _mazes[(_phase - 1).clamp(0, _mazes.length - 1)];
+
+  bool get _wallsVisible {
+    if (_phase == 1) return true;
+    final cycle = _wallBlinkT % 4.6;
+    return cycle < 2.6;
+  }
+
+  double get _bossSpeed => (_isApex ? 1.55 : 1.20) * (_phase == 3 ? 1.42 : (_phase == 2 ? 1.12 : 1.0));
+
+  Rect _boardRect(double w, double h) {
+    final top = 165.0;
+    final bottomPad = 36.0;
+    final availH = max(240.0, h - top - bottomPad);
+    final availW = max(220.0, w - 28.0);
+    final cell = min(availW / _cols, availH / _rows);
+    final bw = cell * _cols;
+    final bh = cell * _rows;
+    return Rect.fromLTWH((w - bw) / 2, top + (availH - bh) / 2, bw, bh);
+  }
+
+  bool _isWall(int gx, int gy) {
+    if (gx < 0 || gx >= _cols || gy < 0 || gy >= _rows) return true;
+    return _grid[gy][gx] == '#';
+  }
+
+  void _loadPhase(int phase) {
+    _phase = phase;
+    _hp = 2;
+    _invuln = 0.8;
+    _wallBlinkT = 0;
+    _maxTimer = _isApex ? 22.0 : 28.0;
+    _timer = _maxTimer;
+    final gmap = _grid;
+    for (var y = 0; y < _rows; y++) {
+      for (var x = 0; x < _cols; x++) {
+        final ch = gmap[y][x];
+        if (ch == 'S') {
+          _playerGrid = Offset(x + 0.5, y + 0.5);
+          _lastSafeGrid = _playerGrid;
+        } else if (ch == 'B') {
+          _bossGrid = Offset(x + 0.5, y + 0.5);
+        } else if (ch == 'E') {
+          _exitGrid = Offset(x + 0.5, y + 0.5);
+        }
+      }
+    }
+  }
+
+  @override
+  void onSecondChance() {
+    _hp = 2;
+    _invuln = 1.2;
+    _timer = max(_timer, 12.0);
+    _playerGrid = _lastSafeGrid;
+  }
+
+  void _takeHit(String msg) {
+    if (_invuln > 0) return;
+    _hp--;
+    _invuln = 1.05;
+    shake = 0.7;
+    Feel.heavy();
+    Feel.play(Sfx.rebond);
+    g._floaters.add(_Floater(msg, g.size.x / 2, g.size.y * 0.45, const Color(0xFFFF5252), big: true));
+    _playerGrid = _lastSafeGrid;
+    if (_hp <= 0) {
+      capture = 0;
+      _checkEnd();
+    }
+  }
+
+  @override
+  void update(double dt) {
+    t += dt;
+    shake = max(0, shake - dt * 2.5);
+    if (_invuln > 0) _invuln = max(0, _invuln - dt);
+    _wallBlinkT += dt;
+    _timer -= dt;
+    if (_timer <= 0) {
+      _timer = 0;
+      capture = 0;
+      _checkEnd();
+      return;
+    }
+
+    final board = _boardRect(g.size.x, g.size.y);
+    final cell = board.width / _cols;
+
+    // Déplacement du joueur vers le doigt.
+    if (_dragPos != null) {
+      final targetG = Offset(
+        ((_dragPos!.dx - board.left) / cell).clamp(0.25, _cols - 0.25),
+        ((_dragPos!.dy - board.top) / cell).clamp(0.25, _rows - 0.25),
+      );
+      final delta = targetG - _playerGrid;
+      final dist = delta.distance;
+      if (dist > 0.04) {
+        final step = min(dist, 4.4 * dt);
+        final next = _playerGrid + delta * (step / dist);
+        final nx = next.dx.floor().clamp(0, _cols - 1);
+        final ny = next.dy.floor().clamp(0, _rows - 1);
+        if (_isWall(nx, ny)) {
+          _takeHit('Mur ! -50 % vie');
+        } else {
+          _playerGrid = next;
+          _lastSafeGrid = Offset(nx + 0.5, ny + 0.5);
+        }
+      }
+    }
+
+    // Déplacement du boss qui pourchasse le joueur (axe le plus long libre).
+    final toP = _playerGrid - _bossGrid;
+    final bStep = _bossSpeed * dt;
+    if (toP.distance > 0.05) {
+      final dir = toP / toP.distance;
+      final tryX = _bossGrid + Offset(dir.dx * bStep, 0);
+      final tryY = _bossGrid + Offset(0, dir.dy * bStep);
+      final canX = !_isWall(tryX.dx.floor(), tryX.dy.floor());
+      final canY = !_isWall(tryY.dx.floor(), tryY.dy.floor());
+      if (canX && canY) {
+        final both = _bossGrid + dir * bStep;
+        if (!_isWall(both.dx.floor(), both.dy.floor())) {
+          _bossGrid = both;
+        } else {
+          _bossGrid = dir.dx.abs() >= dir.dy.abs() ? tryX : tryY;
+        }
+      } else if (canX) {
+        _bossGrid = tryX;
+      } else if (canY) {
+        _bossGrid = tryY;
+      }
+    }
+
+    // Collision joueur / boss.
+    if ((_playerGrid - _bossGrid).distance < 0.58) {
+      _takeHit('Touché ! -50 % vie');
+    }
+
+    // Arrivée à la sortie !
+    if ((_playerGrid - _exitGrid).distance < 0.65) {
+      if (_phase < 3) {
+        _loadPhase(_phase + 1);
+        _triggerPhaseAnim(_phase);
+      } else {
+        capture = 1.0;
+        _checkEnd();
+        return;
+      }
+    }
+
+    fish.y = startY - 30;
+    fish.x = g.size.x / 2 + sin(t * 1.1) * g.size.x * 0.14;
+  }
+
+  @override
+  void render(Canvas canvas, double w, double h) {
+    final board = _boardRect(w, h);
+    final cell = board.width / _cols;
+
+    // Fond du labyrinthe.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(board.inflate(6), const Radius.circular(14)),
+      Paint()..color = const Color(0xDD110A0C),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(board.inflate(6), const Radius.circular(14)),
+      Paint()
+        ..color = _phase == 3 ? const Color(0xFFFF5252) : (_phase == 2 ? const Color(0xFFFFA726) : const Color(0xFF4ADE80))
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5,
+    );
+
+    // Murs (peuvent disparaître en phase 2 & 3).
+    final showWalls = _wallsVisible;
+    final wallPaint = Paint()..color = const Color(0xFF5D2A1E);
+    final wallBorder = Paint()
+      ..color = const Color(0xFFFF8A65).withValues(alpha: 0.7)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    if (showWalls) {
+      for (var y = 0; y < _rows; y++) {
+        for (var x = 0; x < _cols; x++) {
+          if (_grid[y][x] == '#') {
+            final r = Rect.fromLTWH(board.left + x * cell + 2, board.top + y * cell + 2, cell - 4, cell - 4);
+            canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(6)), wallPaint);
+            canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(6)), wallBorder);
+          }
+        }
+      }
+    }
+
+    // Sortie dorée lumineuse.
+    final exitPos = Offset(board.left + _exitGrid.dx * cell, board.top + _exitGrid.dy * cell);
+    final ep = 0.85 + 0.15 * sin(t * 7);
+    canvas.drawCircle(exitPos, cell * 0.42 * ep, Paint()..color = const Color(0x55FFD54F));
+    canvas.drawCircle(exitPos, cell * 0.28, Paint()..color = const Color(0xFFFFD54F));
+    canvas.drawCircle(exitPos, cell * 0.14, Paint()..color = const Color(0xFFFFFFFF));
+
+    // Boss miniature qui nous pourchasse (toujours visible même quand les murs disparaissent).
+    final bossPos = Offset(board.left + _bossGrid.dx * cell, board.top + _bossGrid.dy * cell);
+    drawFish(canvas, fish.s, bossPos, length: cell * 1.15, dir: _playerGrid.dx >= _bossGrid.dx ? 1 : -1, wobble: t * 9, showMouth: true);
+
+    // Joueur.
+    final pPos = Offset(board.left + _playerGrid.dx * cell, board.top + _playerGrid.dy * cell);
+    final blink = _invuln > 0 && ((t * 16).floor() % 2 == 0);
+    if (!blink) {
+      canvas.drawCircle(pPos, cell * 0.30, Paint()..color = const Color(0xFF4FC3F7));
+      canvas.drawCircle(pPos, cell * 0.30, Paint()..color = const Color(0xFFFFFFFF)..style = PaintingStyle.stroke..strokeWidth = 2.5);
+    }
+
+    // Barre de vie (2 vies).
+    final hpText = _hp >= 2 ? 'Vie : 100 %' : 'Vie : 50 %';
+    g._text(
+      canvas,
+      '$hpText  -  ${_timer.ceil()} s',
+      Offset(w / 2, board.top - 16),
+      size: 13.5,
+      outline: true,
+      center: true,
+      color: _hp >= 2 ? const Color(0xFF81D4FA) : const Color(0xFFFF8A80),
+    );
+
+    _drawBar(
+      canvas,
+      w,
+      _phase == 3
+          ? 'Murs cachés + Boss rapide ! Rejoins l\'or'
+          : (_phase == 2 ? 'Mémorise les murs ! Rejoins la sortie dorée' : 'Glisse jusqu\'à la sortie dorée'),
     );
   }
 

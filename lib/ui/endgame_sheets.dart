@@ -1806,6 +1806,8 @@ class _BathyscapheScreen extends StatefulWidget {
 
 class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTickerProviderStateMixin {
   late final AnimationController _anim;
+  String? _unlockedWorldMsg;
+  int _unlockSeq = 0;
 
   @override
   void initState() {
@@ -1817,6 +1819,19 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
   void dispose() {
     _anim.dispose();
     super.dispose();
+  }
+
+  void _triggerUnlockAnim(int newStage) {
+    final wName = Player.worldNames[(newStage - 1).clamp(0, Player.worldNames.length - 1)];
+    final seq = ++_unlockSeq;
+    setState(() {
+      _unlockedWorldMsg = 'Monde $newStage englouti débloqué\n$wName (1000–2000 m)';
+    });
+    Future.delayed(const Duration(milliseconds: 2600), () {
+      if (mounted && _unlockSeq == seq) {
+        setState(() => _unlockedWorldMsg = null);
+      }
+    });
   }
 
   Widget _reqRow({
@@ -2040,6 +2055,48 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                               ),
                             ),
                           ),
+                          // Animation lors de l'amélioration vers un nouveau monde englouti.
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 420),
+                            transitionBuilder: (child, anim) => FadeTransition(
+                              opacity: anim,
+                              child: ScaleTransition(
+                                scale: Tween<double>(begin: 0.85, end: 1.0).animate(
+                                  CurvedAnimation(parent: anim, curve: Curves.easeOutBack),
+                                ),
+                                child: child,
+                              ),
+                            ),
+                            child: _unlockedWorldMsg == null
+                                ? const SizedBox.shrink()
+                                : Container(
+                                    key: ValueKey(_unlockSeq),
+                                    color: const Color(0x99081426),
+                                    alignment: Alignment.center,
+                                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF1A237E).withValues(alpha: 0.92),
+                                        borderRadius: BorderRadius.circular(18),
+                                        border: Border.all(color: const Color(0xFF80DEEA), width: 2.5),
+                                        boxShadow: const [
+                                          BoxShadow(color: Color(0xAA4DD0E1), blurRadius: 22, spreadRadius: 2),
+                                        ],
+                                      ),
+                                      child: Text(
+                                        _unlockedWorldMsg!,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w900,
+                                          height: 1.3,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                          ),
                         ]);
                       },
                     ),
@@ -2184,7 +2241,9 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                             onPressed: canBuy
                                 ? () {
                                     Feel.play(Sfx.legendaire);
-                                    p.buyBathyscaphe();
+                                    if (p.buyBathyscaphe()) {
+                                      _triggerUnlockAnim(p.bathyscapheStage);
+                                    }
                                   }
                                 : null,
                             child: Text(

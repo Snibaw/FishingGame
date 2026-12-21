@@ -2621,7 +2621,7 @@ class DiveGame extends FlameGame {
         _boss = deep ? _AbyssEvolutionFight(this, f) : _AbyssShellFight(this, f);
         _showBossTuto(deep ? 'abyss_evo' : 'abyss_shell');
         _showBanner(
-            deep ? 'Évolution : il change 2 fois de forme !' : 'Brise les 3 éclats de carapace !',
+            deep ? 'Évolution : il change 2 fois de forme !' : 'Ferme la porte au bon moment !',
             2.2,
             const Color(0xFFFFB74D));
       } else {
@@ -2652,9 +2652,9 @@ class DiveGame extends FlameGame {
     }
     if (f.s.boss && realm == 2 && f.s.minDepth >= 1000) {
       if (f.s.minDepth >= 1500) {
-        _boss = _VolcanicCraterFight(this, f);
-        _showBossTuto('volc_crater');
-        _showBanner('Cratère en éruption : traverse les brèches !', 2.2, const Color(0xFFFF6D00));
+        _boss = _AbyssLabyrinthFight(this, f);
+        _showBossTuto('abyss_labyrinth');
+        _showBanner('Labyrinthe : rejoins la sortie dorée !', 2.2, const Color(0xFFFFD54F));
       } else {
         _boss = _VolcanicGeyserFight(this, f);
         _showBossTuto('volc_geyser');
@@ -3586,15 +3586,19 @@ class DiveGame extends FlameGame {
         ),
       'abyss_sonar' => (
           'Sonar aveugle',
-          'Le boss est invisible dans le noir.\nUn ping sonar révèle sa position un court instant !\nMaintiens pour suivre les échos et évite les faux signaux.'
+          'Le boss est invisible dans le noir.\nUn ping sonar révèle la zone verte un court instant !\nEn phase 2, la zone verte devient nettement plus petite.'
         ),
       'abyss_pressure' || 'abyss_pressure_v2' => (
           'Pression écrasante',
-          'Glisse ton doigt sur la barre horizontale pour suivre\nla zone verte qui rétrécit et t\'esquive.\nIntercepte les bulles montantes avant qu\'elles explosent !'
+          'Glisse ton doigt sur la barre horizontale pour suivre\nla zone verte et intercepter les bulles montantes.\nPhase 2 : contrôles inversés. Phase 3 : plus rapide !'
         ),
       'abyss_shell' => (
-          'Carapace blindée',
-          'Touche les 3 éclats de carapace qui dérivent\npour armer le harpon et briser sa défense.\nMaintiens ensuite pour mouliner pendant la faille !'
+          'La Porte',
+          'Le boss charge derrière la porte blindée.\nFerme la porte quand le chrono atteint 0 !\nAprès 3 assauts, le chrono disparaît : garde le rythme.'
+        ),
+      'abyss_labyrinth' => (
+          'Grand Labyrinthe',
+          'Glisse ton doigt pour rejoindre la sortie dorée\nen évitant les murs et le boss qui te pourchasse.\nPhase 2 : les murs disparaissent. Phase 3 : plus rapide !'
         ),
       'abyss_evo' => (
           'Évolution en direct',

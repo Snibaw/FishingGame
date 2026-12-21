@@ -88,19 +88,81 @@ abstract class _HuntFight implements _Fight {
     return false;
   }
 
+  double _lastShownPhase = 1;
+  double _phaseFlash = 0;
+
+  /// Phase courante (1.._totalPhases) et nombre total de phases du boss.
+  int get _currentPhase => 1;
+  int get _totalPhases => 1;
+
+  /// Remplissage affiché sur la barre (0..1). Par défaut identique à [capture].
+  double get _barFill => capture;
+
+  static List<Color> phaseGradient(int phase) => switch (phase) {
+        1 => const [Color(0xFF86EFAC), Color(0xFF22C55E)], // Phase 1 : Vert
+        2 => const [Color(0xFFFCD34D), Color(0xFFF97316)], // Phase 2 : Orange
+        _ => const [Color(0xFFFCA5A5), Color(0xFFEF4444)], // Phase 3 : Rouge
+      };
+
+  static Color phaseAccent(int phase) => switch (phase) {
+        1 => const Color(0xFF4ADE80),
+        2 => const Color(0xFFFFA726),
+        _ => const Color(0xFFFF5252),
+      };
+
+  void _triggerPhaseAnim(int newPhase) {
+    _lastShownPhase = newPhase.toDouble();
+    _phaseFlash = 1.0;
+    g._showBanner('Phase $newPhase / $_totalPhases', 1.25, phaseAccent(newPhase));
+    Feel.medium();
+  }
+
   void _drawBar(Canvas canvas, double w, String hint) {
     const top = 96.0;
-    g._text(canvas, fish.s.name, Offset(w / 2, top), size: 16, outline: true, center: true, color: const Color(0xFFFF8A65));
+    final p = _currentPhase.clamp(1, max(1, _totalPhases)).toInt();
+    if (p.toDouble() != _lastShownPhase && _totalPhases > 1) {
+      if (p > _lastShownPhase) {
+        _phaseFlash = 1.0;
+      }
+      _lastShownPhase = p.toDouble();
+    }
+    if (_phaseFlash > 0) _phaseFlash = max(0, _phaseFlash - 0.032);
+
+    final accent = phaseAccent(p);
+    g._text(canvas, fish.s.name, Offset(w / 2, top), size: 16, outline: true, center: true, color: accent);
+
+    // Badge de phase unifié, toujours au même endroit au-dessus de la barre.
+    if (_totalPhases > 1) {
+      final scale = 1.0 + _phaseFlash * 0.25;
+      canvas.save();
+      canvas.translate(w - 60, top + 9);
+      canvas.scale(scale);
+      final badge = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 72, height: 20), const Radius.circular(10));
+      canvas.drawRRect(badge, Paint()..color = accent.withValues(alpha: 0.28 + _phaseFlash * 0.45));
+      canvas.drawRRect(badge, Paint()..color = accent..style = PaintingStyle.stroke..strokeWidth = 1.5);
+      g._text(canvas, 'Phase $p/$_totalPhases', const Offset(0, -1), size: 11, outline: true, center: true, color: const Color(0xFFFFFFFF));
+      canvas.restore();
+    }
+
     final bar = Rect.fromLTWH(24, top + 26, w - 48, 18);
-    final k = capture.clamp(0.0, 1.0);
+    final k = _barFill.clamp(0.0, 1.0);
     canvas.drawRRect(RRect.fromRectAndRadius(bar.inflate(3), const Radius.circular(12)), Paint()..color = const Color(0xFF0B2B36));
     canvas.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(9)), Paint()..color = const Color(0xFF16323D));
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.top, bar.width * k, bar.height), const Radius.circular(9)),
+    if (k > 0.002) {
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.top, bar.width * k, bar.height), const Radius.circular(9)),
+          Paint()..shader = Gradient.linear(bar.topLeft, bar.bottomLeft, phaseGradient(p)));
+    }
+    if (_phaseFlash > 0.05) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(bar.inflate(3 + _phaseFlash * 4), const Radius.circular(12)),
         Paint()
-          ..shader = Gradient.linear(bar.topLeft, bar.bottomLeft,
-              k > 0.75 ? [const Color(0xFFFFE08A), const Color(0xFFFFB300)] : [const Color(0xFF9CF0B0), const Color(0xFF3BC46B)]));
-    g._text(canvas, 'Capture', Offset(bar.center.dx, bar.top + 1), size: 13, outline: true, center: true);
+          ..color = accent.withValues(alpha: _phaseFlash * 0.7)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3,
+      );
+    }
+    g._text(canvas, _totalPhases > 1 ? 'Phase $p' : 'Capture', Offset(bar.center.dx, bar.top + 1), size: 12.5, outline: true, center: true);
     g._text(canvas, hint, Offset(w / 2, bar.bottom + 10), size: 13, outline: true, center: true, maxWidth: w - 40);
   }
 

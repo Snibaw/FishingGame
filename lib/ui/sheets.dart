@@ -1017,9 +1017,10 @@ Future<void> showDiveLoot(BuildContext context,
   if (chests.isNotEmpty) Feel.play(Sfx.coffre);
   final gold = catches.fold<int>(0, (a, c) => a + c.value) + chests.fold<int>(0, (a, r) => a + r.gold);
   final scales = catches.fold<int>(0, (a, c) => a + c.scales) + chests.fold<int>(0, (a, r) => a + r.scales);
+  final nacre = catches.fold<int>(0, (a, c) => a + c.blackNacre);
   final xp = catches.fold<int>(0, (a, c) => a + c.xp);
   // Les compteurs attendent « Récupérer » : les pièces y voleront à ce moment-là.
-  final gains = {'coin': gold, 'scale': scales, 'xp': xp};
+  final gains = {'coin': gold, 'scale': scales, 'xp': xp, if (nacre > 0) 'black_nacre': nacre};
   Wallet.hold(gains);
   int count(ChestTier t) => chests.where((r) => r.tier == t).length;
   final tiles = <(String, String, int)>[
@@ -1094,6 +1095,7 @@ Future<void> showDiveLoot(BuildContext context,
               child: Column(children: [
                 line('coin', 'Or', '+${shortNumber(gold)}'),
                 if (scales > 0) line('scale', 'Écailles', '+${shortNumber(scales)}'),
+                if (nacre > 0) line('black_nacre', 'Nacre noire', '+${shortNumber(nacre)}'),
                 if (xp > 0) line('xp', 'XP', '+${shortNumber(xp)}'),
               ]),
             ),
@@ -1574,15 +1576,15 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
     isScrollControlled: true,
     builder: (ctx) {
       final reqLv = player.currentAscensionLevel;
+      final belowReq = player.level < reqLv;
       final belowBest = player.belowBestAscension;
-      final fullGain = max(player.pearlsForAscension, ((500 * player.ascensionScaleMult) / (belowBest ? 20 : 10)).round() * 10);
-      final gain = player.level >= reqLv ? player.pearlsForAscension : fullGain;
+      final gain = belowReq ? 0 : player.pearlsForAscension;
       final bosses = player.bossesBeaten.length;
       final bossBonus = player.pendingAscensionBossBonus;
       final now = player.ascensionGoldMult, next = now + 0.5 + bossBonus;
-      // Palier atteint et prochain palier : à gauche ce qu'on a, à droite ce qu'on aurait en attendant.
-      final tier = player.ascensionTierAt(max(player.level, reqLv));
-      final nextTier = player.nextAscensionTier;
+      // Palier atteint et prochain palier : si sous le niveau requis, à droite on montre les gains au niveau minimum requis.
+      final tier = player.ascensionTierAt(belowReq ? player.level : max(player.level, reqLv));
+      final nextTier = belowReq ? reqLv : player.nextAscensionTier;
       final starsGain = player.starsIfAscendNow;
       const later = Color(0xFFE0573A);
       Widget cmp(String icon, String left, [String? right]) => Padding(

@@ -206,40 +206,72 @@ void drawPrehistoricSky(Canvas canvas, double w, double horizon, double t) {
       Paint()..shader = Gradient.linear(Offset(0, horizon - 14), Offset(0, horizon), const [Color(0x00F6C27A), Color(0xAAF6C27A)]));
 }
 
-/// Débris flottants de la mer préhistorique (pas de fond : tout dérive) — fougères, crinoïdes, ossements.
+/// Débris flottants de la mer préhistorique (pas de fond : tout dérive) — fougères et crinoïdes fondus dans l'eau.
 void drawPrehistoricDrift(Canvas canvas, int kind, Offset c, double s, double t, double alpha) {
-  final col = Color.fromRGBO(20, 45, 35, alpha);
+  final colTop = Color.fromRGBO(16, 42, 34, 0);
+  final colMid = Color.fromRGBO(18, 48, 38, alpha * 0.85);
+  final colBot = Color.fromRGBO(16, 42, 34, 0);
   final stroke = Paint()
-    ..color = col
     ..style = PaintingStyle.stroke
-    ..strokeWidth = 3 * s
-    ..strokeCap = StrokeCap.round;
+    ..strokeCap = StrokeCap.round
+    ..isAntiAlias = true;
+  canvas.save();
+  canvas.translate(c.dx, c.dy);
   switch (kind) {
-    case 0: // Fronde de fougère
-      final sway = sin(t * 0.8 + c.dx) * 0.15;
-      canvas.save();
-      canvas.translate(c.dx, c.dy);
-      canvas.rotate(-0.6 + sway);
-      canvas.drawLine(Offset.zero, Offset(0, -70 * s), stroke);
-      for (var i = 1; i < 9; i++) {
-        final y = -i * 8.0 * s;
-        final l = (22 - i * 2) * s;
-        canvas.drawLine(Offset(0, y), Offset(-l, y - 6 * s), stroke..strokeWidth = 2 * s);
-        canvas.drawLine(Offset(0, y), Offset(l, y - 6 * s), stroke);
+    case 0: // Grande fronde de fougère étirée avec fondu doux en haut et en bas
+      final sway = sin(t * 0.65 + c.dx * 0.01) * 0.10;
+      canvas.rotate(-0.22 + sway);
+      final h = 155.0 * s;
+      stroke
+        ..strokeWidth = 3.2 * s
+        ..shader = Gradient.linear(Offset(0, h * 0.45), Offset(0, -h * 0.55), [colBot, colMid, colTop], [0, 0.48, 1]);
+      canvas.drawLine(Offset(0, h * 0.45), Offset(0, -h * 0.55), stroke);
+      for (var i = -5; i <= 7; i++) {
+        final f = 1.0 - (i.abs() / 8.5);
+        final y = -i * 12.0 * s;
+        final l = (38.0 * f + 6.0) * s;
+        final leafCol = Color.fromRGBO(18, 48, 38, alpha * 0.72 * f.clamp(0.1, 1.0));
+        final lp = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.4 * s
+          ..strokeCap = StrokeCap.round
+          ..shader = Gradient.linear(
+            Offset(-l, y),
+            Offset(l, y),
+            [leafCol.withValues(alpha: 0), leafCol, leafCol, leafCol.withValues(alpha: 0)],
+            [0.0, 0.25, 0.75, 1.0],
+          );
+        canvas.drawLine(Offset(-l, y - 5 * s), Offset(l, y - 5 * s), lp);
       }
-      canvas.restore();
-    default: // Crinoïde (lys de mer) arraché qui dérive
-      final path = Path()..moveTo(c.dx, c.dy + 50 * s);
-      for (var k = 1; k <= 6; k++) {
-        path.lineTo(c.dx + sin(t + k) * 4 * s, c.dy + 50 * s - k * 9 * s);
+    default: // Crinoïde / algue longue élargie avec fondu haut/bas et latéral
+      final h = 175.0 * s;
+      final path = Path()..moveTo(0, h * 0.48);
+      for (var k = 1; k <= 10; k++) {
+        final frac = k / 10.0;
+        path.lineTo(sin(t * 0.8 + k * 0.7 + c.dx * 0.01) * 14 * s, h * 0.48 - frac * h);
       }
+      stroke
+        ..strokeWidth = 3.4 * s
+        ..shader = Gradient.linear(Offset(0, h * 0.48), Offset(0, -h * 0.52), [colBot, colMid, colTop], [0, 0.5, 1]);
       canvas.drawPath(path, stroke);
-      for (var i = 0; i < 7; i++) {
-        final a = -pi / 2 + (i - 3) * 0.35 + sin(t * 1.2 + i) * 0.08;
-        final tip = Offset(c.dx, c.dy - 4 * s) + Offset(cos(a), sin(a)) * 26 * s;
-        canvas.drawLine(Offset(c.dx, c.dy - 4 * s), tip, stroke..strokeWidth = 2 * s);
+      for (var i = 0; i < 9; i++) {
+        final frac = i / 8.0;
+        final fade = sin(frac * pi);
+        final a = -pi / 2 + (i - 4) * 0.28 + sin(t * 1.1 + i) * 0.07;
+        final tip = Offset(0, -h * 0.08) + Offset(cos(a), sin(a)) * (44.0 * s * (0.65 + 0.35 * fade));
+        final lp = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.0 * s
+          ..strokeCap = StrokeCap.round
+          ..shader = Gradient.linear(
+            Offset(0, -h * 0.08),
+            tip,
+            [Color.fromRGBO(18, 48, 38, alpha * 0.75 * fade), const Color(0x00123026)],
+          );
+        canvas.drawLine(Offset(0, -h * 0.08), tip, lp);
       }
   }
+  canvas.restore();
 }
 
 /// Ciel des mers volcaniques (Monde 3) : ciel ambré/braise, volcans actifs et cendres dorées.
