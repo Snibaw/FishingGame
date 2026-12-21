@@ -477,7 +477,7 @@ void main() {
     p.bestAscensionLevel = 275;
     expect(p.currentAscensionLevel, Player.ascensionLevelFor(10)); // 575
     p.bestAscensionLevel = 2000;
-    expect(p.currentAscensionLevel, 1000);
+    expect(p.currentAscensionLevel, Player.ascensionLevelFor(10)); // plus de record ÷ 2
 
     // Arrondi des prix en écailles (cartes et appâts).
     expect(Player.roundNiceScalePrice(18530), 19000);

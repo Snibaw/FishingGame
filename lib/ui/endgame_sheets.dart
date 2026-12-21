@@ -1092,7 +1092,14 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
                   ]),
                   const SizedBox(height: 2),
                   Text(sel.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
-                  Text(sel.description, style: const TextStyle(color: Sea.inkSoft, fontSize: 12)),
+                  if (sel.bonusLines.isEmpty)
+                    Text(sel.description, style: const TextStyle(color: Sea.inkSoft, fontSize: 12))
+                  else
+                    for (final bLine in sel.bonusLines)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1),
+                        child: Text(bLine, style: const TextStyle(color: Sea.inkSoft, fontSize: 12)),
+                      ),
                   if (!selOwned && !selAdjacent)
                     const Padding(
                       padding: EdgeInsets.only(top: 2),

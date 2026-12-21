@@ -207,6 +207,39 @@ class ConstellationNode {
   bool get isCore => tier == ConstellationTier.core;
   bool get isNotable => tier == ConstellationTier.notable;
   bool get isKeystone => tier == ConstellationTier.keystone;
+
+  /// Une ligne lisible par bonus, utilisée dans la carte de détail de l'étoile.
+  List<String> get bonusLines {
+    String n(double v) => v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1).replaceAll('.', ',');
+    final out = <String>[];
+    if (goldPct > 0) out.add('+${n(goldPct)} % d\'or de vente');
+    if (xpPct > 0) out.add('+${n(xpPct)} % d\'XP');
+    if (scalePct > 0) out.add('+${n(scalePct)} % d\'écailles');
+    if (nacrePct > 0) out.add('+${n(nacrePct)} % de nacre noir');
+    if (pearlPct > 0) out.add('+${n(pearlPct)} % de perles');
+    if (airSec > 0) out.add('+${n(airSec)} s d\'air');
+    if (descentPct > 0) out.add('+${n(descentPct)} % de vitesse de descente');
+    if (freeHits > 0) out.add('+$freeHits choc${freeHits > 1 ? 's' : ''} ignoré${freeHits > 1 ? 's' : ''}');
+    if (bossLootPct > 0) out.add('+${n(bossLootPct)} % de butin des boss');
+    if (bossPearls > 0) out.add('+$bossPearls perle${bossPearls > 1 ? 's' : ''} par boss vaincu');
+    if (fleetPct > 0) out.add('+${n(fleetPct)} % d\'or de la flotte');
+    if (variantPct > 0) out.add('+${n(variantPct)} % de chance de variante');
+    if (mutationPct > 0) out.add('+${n(mutationPct)} % de chance de mutation');
+    if (extraPowerUses > 0) out.add('+$extraPowerUses utilisation${extraPowerUses > 1 ? 's' : ''} de pouvoir');
+    if (cardSlots > 0) out.add('+$cardSlots emplacement${cardSlots > 1 ? 's' : ''} de carte');
+    if (extraChoices > 0) out.add('+$extraChoices choix de carte');
+    if (doubleBait) out.add('Débloque un 2e emplacement d\'appât actif');
+    if (interWorldFleet) out.add('La flotte peut pêcher dans les mondes débloqués');
+    if (allBoatsNacre) out.add('Les excursions donnent du nacre noir pour tous les bateaux');
+    final depths = <double>[
+      if (startDepthUnlock > 0) startDepthUnlock,
+      ...startDepthUnlocks,
+    ];
+    for (final d in depths) {
+      out.add('Débloque le départ différé à ${d.round()}\u00A0m');
+    }
+    return out;
+  }
 }
 
 class ConstellationBonuses {
@@ -458,11 +491,6 @@ List<ConstellationNode> _buildConstellationTree() {
     for (final (a, b) in localEdges) {
       link(nid(s, a), nid(s, b));
     }
-    // Ponts circulaires vers le secteur voisin (pour traverser entre deux branches).
-    final next = (s + 1) % 6;
-    link(nid(s, 4), nid(next, 3));
-    link(nid(s, 13), nid(next, 10));
-    link(nid(s, 24), nid(next, 21));
   }
 
   // Petits bonus passifs par secteur (15 modèles de base, étendus à 28 emplacements).
@@ -704,19 +732,19 @@ List<ConstellationNode> _buildConstellationTree() {
     }
   }
 
-  // 6 nœuds passerelles hybrides au milieu des branches (relient deux secteurs voisins sans repasser par le centre).
+  // 6 nœuds hybrides au milieu des branches (seule liaison entre deux secteurs voisins hors centre).
   final bridges = <_MajorSpec>[
-    const _MajorSpec('Courant doré', 'Passerelle Or & Plongée : +25 % d\'or, +8 s d\'air et +8 % descente',
+    const _MajorSpec('Courant doré', '+25 % d\'or de vente\n+8 s d\'air\n+8 % de vitesse de descente',
         gold: 25, air: 8, descent: 8),
-    const _MajorSpec('Harpon des profondeurs', 'Passerelle Plongée & Chasse : +8 s d\'air, +8 % descente et +25 % boss',
+    const _MajorSpec('Harpon des profondeurs', '+8 s d\'air\n+8 % de vitesse de descente\n+25 % de butin des boss',
         air: 8, descent: 8, bossLoot: 25),
-    const _MajorSpec('Chasseurs du large', 'Passerelle Chasse & Flotte : +25 % boss, +30 % flotte et +2 perles boss',
-        bossLoot: 25, fleet: 30, bossPearls: 2),
-    const _MajorSpec('Convoi de nacre', 'Passerelle Flotte & Trésors : +30 % flotte, +25 % écailles et +8 % perles',
+    const _MajorSpec('Chasseurs du large', '+25 % de butin des boss\n+30 % d\'or de la flotte\n+10 % de perles',
+        bossLoot: 25, fleet: 30, pearl: 10),
+    const _MajorSpec('Convoi de nacre', '+30 % d\'or de la flotte\n+25 % d\'écailles\n+8 % de perles',
         fleet: 30, scale: 25, pearl: 8),
-    const _MajorSpec('Trésor prismatique', 'Passerelle Trésors & Collection : +25 % écailles, +8 % perles, +15 % var. et +15 % mut.',
+    const _MajorSpec('Trésor prismatique', '+25 % d\'écailles\n+8 % de perles\n+15 % de chance de variante\n+15 % de chance de mutation',
         scale: 25, pearl: 8, variant: 15, mutation: 15),
-    const _MajorSpec('Collection royale', 'Passerelle Collection & Or : +25 % d\'or, +15 % var. et +15 % mut.',
+    const _MajorSpec('Collection royale', '+25 % d\'or de vente\n+15 % de chance de variante\n+15 % de chance de mutation',
         gold: 25, variant: 15, mutation: 15),
   ];
 

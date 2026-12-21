@@ -620,9 +620,8 @@ class Player extends ChangeNotifier {
   /// 25 + somme(10 * n) pour n = 1..asc (ex. 1re : 25, 2e : 35, 3e : 55, 16e : 1225).
   static int ascensionLevelFor(int asc) => ascensionLevel + ascensionStep * asc * (asc + 1) ~/ 2;
 
-  /// Niveau requis pour la prochaine ascension : le plus élevé entre
-  /// la formule triangulaire et la moitié du meilleur niveau d'ascension atteint.
-  int get currentAscensionLevel => max(ascensionLevelFor(ascensions), (bestAscensionLevel / 2).ceil());
+  /// Niveau requis pour la prochaine ascension : 25 + somme(10 * n) pour n = 1..asc.
+  int get currentAscensionLevel => ascensionLevelFor(ascensions);
 
   /// Perles gagnées en faisant l'ascension maintenant.
   int get pearlsForAscension => (pearlsAt(level) * pearlGainMult).round();

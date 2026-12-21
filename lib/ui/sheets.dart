@@ -1626,7 +1626,7 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text('Ascension', style: Sea.titleStyle),
-              Text('Ascensions faites : ${player.ascensions}', style: const TextStyle(color: Sea.inkSoft)),
+              Text('Prestige : ${player.ascensions}', style: const TextStyle(color: Sea.inkSoft)),
               // Niveau actuel  >>  prochain palier (dans une autre couleur).
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -1641,21 +1641,25 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
                   style: const TextStyle(color: Sea.ink, fontSize: 24, fontWeight: FontWeight.w900),
                 ),
               ),
-              if (nextTier != null)
-                Text(
-                    belowBest
-                        ? 'Sous ton record (niv. ${player.bestAscensionLevel}) : perles ÷ 2 et tirage classique. Atteins niv. $nextTier pour le butin complet.'
-                        : 'À gauche, ce que tu as. À droite, ce que tu aurais au prochain palier.',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
+              if (nextTier != null && !belowBest)
+                const Text(
+                  'À gauche, ce que tu as. À droite, ce que tu aurais au prochain palier.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Sea.inkSoft, fontSize: 13),
+                ),
               title('Tu gagnes', const Color(0xFF8E5BB5)),
               cmp('pearl', '+${shortNumber(gain)} perles',
                   nextTier == null ? null : '+${shortNumber((player.pearlsAt(nextTier) * player.pearlGainMult).round())} perles'),
               cmp('card', Player.ascensionTierNames[max(0, tier)],
                   nextTier == null ? null : Player.ascensionTierNames[max(0, player.ascensionTierAt(nextTier))]),
-              line('star', starsGain > 0
-                  ? '+$starsGain ★ de Constellation (record : niv. ${player.bestAscensionLevel})'
-                  : '0 ★ (prochaine étoile au niv. ${player.nextStarLevel}, record : ${player.bestAscensionLevel})'),
+              line(
+                'star',
+                player.bestAscensionLevel >= Player.maxConstellationStars * 10 && starsGain == 0
+                    ? '0 ★ (maximum d\'étoiles atteint)'
+                    : starsGain > 0
+                        ? '+$starsGain ★ de Constellation (record : niv. ${player.bestAscensionLevel})'
+                        : '0 ★ (prochaine étoile au niv. ${player.nextStarLevel}, record : ${player.bestAscensionLevel})',
+              ),
               line('card', 'Une carte améliorée, au choix parmi 3'),
               line('trophy', 'Boss vaincus : $bosses, soit +${(bossBonus * 100).toStringAsFixed(1).replaceAll('.', ',').replaceAll(',0', '')} % de bonus en plus'),
               line('coin', 'Or et XP : ${x(now)} devient ${x(next)}'),
@@ -1664,10 +1668,7 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
               title('Tu gardes', const Color(0xFF11998D)),
               line('card', 'Cartes, doublons et perles'),
               line('book', 'Bestiaire, écailles et records'),
-              title('Tu repars', const Color(0xFFE0573A)),
-              line('xp', 'Au niveau 1'),
-              line('rod', 'Sans or, avec une canne neuve'),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               RopeButton(
                 label: player.level < reqLv ? 'Niveau $reqLv requis' : 'Faire l\'ascension',
                 width: 260,
