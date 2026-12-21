@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../lang.dart';
 import '../state/online.dart';
+import '../state/play_games.dart';
 import '../state/player.dart';
 import 'theme.dart';
 
@@ -385,9 +386,15 @@ String _ago(DateTime at) {
   return tr('il y a ${d.inDays} jour${d.inDays > 1 ? 's' : ''}', '${d.inDays} day${d.inDays > 1 ? 's' : ''} ago');
 }
 
-/// Réglages : le compte Fishing Evolved.
-class OnlineBox extends StatelessWidget {
-  const OnlineBox({super.key, required this.player});
+String get _syncState {
+  final o = Online.instance;
+  if (o.tooOld) return tr('Mets le jeu à jour pour continuer la sauvegarde en ligne.', 'Update the game to keep saving online.');
+  return o.lastError ?? (o.lastSync == null ? tr('Pas encore sauvegardée en ligne', 'Not saved online yet') : tr('Sauvegardée en ligne ${_ago(o.lastSync!)}', 'Saved online ${_ago(o.lastSync!)}'));
+}
+
+/// Réglages : où en est la sauvegarde, et un bouton vers tout le reste.
+class SaveGroup extends StatelessWidget {
+  const SaveGroup({super.key, required this.player});
   final Player player;
 
   @override
@@ -395,54 +402,192 @@ class OnlineBox extends StatelessWidget {
         listenable: Online.instance,
         builder: (context, _) {
           final o = Online.instance;
-          final state = o.tooOld
-              ? tr('Mets le jeu à jour pour continuer la sauvegarde en ligne.', 'Update the game to keep saving online.')
-              : o.lastError ?? (o.lastSync == null ? tr('Pas encore sauvegardée en ligne', 'Not saved online yet') : tr('Sauvegardée en ligne ${_ago(o.lastSync!)}', 'Saved online ${_ago(o.lastSync!)}'));
-          return Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.all(12),
-            decoration: Sea.row(0),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                const Icon(Icons.cloud_done_rounded, color: Sea.teal, size: 26),
-                const SizedBox(width: 8),
-                Expanded(child: Text(o.signedIn ? tr('Compte : ${o.playerName}', 'Account: ${o.playerName}') : tr('Compte Fishing Evolved', 'Fishing Evolved account'), style: _strong.copyWith(fontSize: 15))),
-              ]),
-              const SizedBox(height: 4),
-              Text(o.signedIn ? state : o.lastError ?? tr('La même partie sur téléphone et sur navigateur, et ta place au classement.', 'The same game on phone and browser, and your place in the leaderboard.'),
-                  style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
-              const SizedBox(height: 8),
-              if (!o.google) ...[
-                GoogleButton(label: o.signedIn ? tr('Relier à Google', 'Link to Google') : tr('Continuer avec Google', 'Continue with Google'), onTap: () => continueWithGoogle(context)),
-                const SizedBox(height: 4),
-              ],
-              if (!o.signedIn)
-                Wrap(alignment: WrapAlignment.center, children: [
-                  _link(tr('Créer un compte sans Google', 'Create an account without Google'), () => showCreateAccount(context)),
-                  _link(tr('J\'ai un code secret', 'I have a secret code'), () => showLogin(context, player)),
-                ])
-              else ...[
-                _fill(tr('Sauvegarder maintenant', 'Save now'), o.sync),
-                Wrap(alignment: WrapAlignment.center, children: [
-                  _link(o.code == null ? tr('Créer un code secret', 'Create a secret code') : tr('Voir mon code secret', 'See my secret code'), () => showAccountCode(context)),
-                  if (o.google) _link(tr('Ne plus relier à Google', 'Unlink from Google'), () => _unlink(context)),
-                  _link(tr('Changer de pseudo', 'Change nickname'), () => _rename(context)),
-                  _link(tr('Se déconnecter', 'Sign out'), () => _logout(context)),
-                  _link(tr('Supprimer le compte', 'Delete account'), () => _delete(context)),
+          final signedIn = o.signedIn;
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _Heading(tr('Sauvegarde', 'Save')),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: Sea.row(0),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Icon(signedIn ? Icons.cloud_done_rounded : Icons.cloud_off_rounded, color: signedIn ? Sea.teal : Sea.inkFaint, size: 28),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(signedIn ? o.playerName ?? '' : tr('Seulement sur cet appareil', 'Only on this device'), style: _strong.copyWith(fontSize: 16)),
+                      Text(signedIn ? _syncState : o.lastError ?? tr('Relie ta partie pour la retrouver partout et entrer au classement.', 'Link your game to get it back anywhere and enter the leaderboard.'), style: _hint),
+                    ]),
+                  ),
                 ]),
-              ],
-            ]),
-          );
+                const SizedBox(height: 10),
+                if (!o.google) ...[
+                  GoogleButton(label: signedIn ? tr('Relier à Google', 'Link to Google') : tr('Continuer avec Google', 'Continue with Google'), onTap: () => continueWithGoogle(context)),
+                  const SizedBox(height: 8),
+                ],
+                OutlinedButton(
+                  onPressed: () => showAccountSheet(context, player),
+                  child: Text(signedIn ? tr('Gérer le compte', 'Manage account') : tr('Autres options', 'Other options'), style: _strong),
+                ),
+              ]),
+            ),
+          ]);
         },
       );
+}
 
-  Widget _fill(String label, VoidCallback onTap) => FilledButton(
-      style: FilledButton.styleFrom(backgroundColor: Sea.teal, padding: const EdgeInsets.symmetric(horizontal: 6)),
-      onPressed: onTap,
-      child: FittedBox(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w900))));
+const _hint = TextStyle(color: Sea.inkSoft, fontSize: 13);
 
-  Widget _link(String label, VoidCallback onTap) =>
-      TextButton(onPressed: onTap, child: Text(label, style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w800)));
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
+        child: Text(text, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 16)),
+      );
+}
+
+/// Tout ce qu'on peut faire de son compte et de sa partie.
+Future<void> showAccountSheet(BuildContext context, Player player) => showWoodSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => SafeArea(
+        child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 12), child: _Account(player: player)),
+      ),
+    );
+
+class _Account extends StatefulWidget {
+  const _Account({required this.player});
+  final Player player;
+
+  @override
+  State<_Account> createState() => _AccountState();
+}
+
+class _AccountState extends State<_Account> {
+  /// La partie écartée par le joueur quand il a dû choisir.
+  String? _aside;
+  bool _copied = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Online.instance.addListener(_readAside);
+    _readAside();
+  }
+
+  @override
+  void dispose() {
+    Online.instance.removeListener(_readAside);
+    super.dispose();
+  }
+
+  Future<void> _readAside() async {
+    final raw = (await SharedPreferences.getInstance()).getString(Player.refusedKey);
+    if (mounted) setState(() => _aside = raw);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final o = Online.instance;
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(o.signedIn ? o.playerName ?? '' : tr('Mon compte', 'My account'), textAlign: TextAlign.center, style: Sea.titleStyle),
+      if (o.signedIn) Text(_syncState, textAlign: TextAlign.center, style: _hint),
+      _group(tr('Compte', 'Account'), [
+        if (o.signedIn) ...[
+          _row(Icons.edit_rounded, tr('Changer de pseudo', 'Change nickname'), () => _rename(context)),
+          if (o.google)
+            _row(Icons.link_off_rounded, tr('Ne plus relier à Google', 'Unlink from Google'), () => _unlink(context))
+          else
+            _row(Icons.link_rounded, tr('Relier à Google', 'Link to Google'), () => continueWithGoogle(context)),
+          _row(Icons.key_rounded, o.code == null ? tr('Créer un code secret', 'Create a secret code') : tr('Voir mon code secret', 'See my secret code'), () => showAccountCode(context),
+              hint: tr('Pour entrer sans Google', 'To sign in without Google')),
+          _row(Icons.logout_rounded, tr('Se déconnecter', 'Sign out'), () => _logout(context)),
+        ] else ...[
+          _row(Icons.link_rounded, tr('Continuer avec Google', 'Continue with Google'), () => continueWithGoogle(context)),
+          _row(Icons.key_rounded, tr('J\'ai un code secret', 'I have a secret code'), () => showLogin(context, widget.player)),
+          _row(Icons.person_add_rounded, tr('Créer un compte sans Google', 'Create an account without Google'), () => showCreateAccount(context)),
+        ],
+      ]),
+      _group(tr('Copie de secours', 'Backup copy'), [
+        _row(Icons.copy_rounded, _copied ? tr('Copié !', 'Copied!') : tr('Copier ma partie', 'Copy my game'), () async {
+          await Clipboard.setData(ClipboardData(text: widget.player.exportCode()));
+          if (mounted) setState(() => _copied = true);
+        }, hint: tr('Un long code à coller dans une note', 'A long code to paste in a note')),
+        _row(Icons.content_paste_rounded, tr('Remettre une partie copiée', 'Restore a copied game'), _import),
+        if (_aside != null) _row(Icons.history_rounded, tr('Reprendre la partie mise de côté', 'Resume the game set aside'), _takeAside),
+        if (PlayGames.instance.available) _row(Icons.sports_esports_rounded, tr('Ancienne sauvegarde Play Jeux', 'Old Play Games save'), _oldSave),
+      ]),
+      if (o.signedIn)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: TextButton(
+            onPressed: () => _delete(context),
+            child: Text(tr('Supprimer le compte', 'Delete account'), style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800, fontSize: 15)),
+          ),
+        ),
+    ]);
+  }
+
+  Widget _group(String title, List<Widget> rows) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _Heading(title),
+        Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: Sea.row(0),
+          child: Material(type: MaterialType.transparency, child: Column(children: rows)),
+        ),
+      ]);
+
+  Widget _row(IconData icon, String label, VoidCallback onTap, {String? hint}) => InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+            child: Row(children: [
+              Icon(icon, color: Sea.title, size: 24),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 15)),
+                  if (hint != null) Text(hint, style: _hint),
+                ]),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: Sea.inkFaint),
+            ]),
+          ),
+        ),
+      );
+
+  Future<void> _import() => _ask(
+        context,
+        _Ask(
+          title: tr('Remettre une partie copiée', 'Restore a copied game'),
+          text: tr('Elle remplace la partie de cet appareil.', 'It replaces the game on this device.'),
+          hint: 'FE1:…',
+          button: tr('Remettre', 'Restore'),
+          paste: true,
+          send: (v) async => await widget.player.importCode(v) ? null : tr('Ce code n\'est pas une partie valide.', 'This code isn\'t a valid game.'),
+        ),
+      );
+
+  Future<void> _takeAside() async {
+    if (!await _sure(context, tr('Reprendre la partie mise de côté ?', 'Resume the game set aside?'), tr('Elle remplace la partie de cet appareil.', 'It replaces the game on this device.'), tr('Reprendre', 'Resume'))) return;
+    if (!await widget.player.importSave(_aside!)) return;
+    await (await SharedPreferences.getInstance()).remove(Player.refusedKey);
+    await _readAside();
+  }
+
+  Future<void> _oldSave() async {
+    final cloud = await PlayGames.instance.readCloud();
+    if (!mounted) return;
+    if (cloud == null) return _tell(context, tr('Aucune sauvegarde trouvée', 'No save found'), tr('Google Play Jeux n\'a pas de partie pour ce compte.', 'Google Play Games has no save for this account.'));
+    if (await _sure(context, tr('Récupérer cette partie ?', 'Recover this game?'),
+        tr('Niveau ${cloud.level}, ${shortNumber(cloud.totalGold)} or gagnés. Elle remplace la partie de cet appareil.', 'Level ${cloud.level}, ${shortNumber(cloud.totalGold)} gold earned. It replaces the game on this device.'), tr('Récupérer', 'Recover'))) {
+      await widget.player.importSave(cloud.raw);
+    }
+  }
 
   void _rename(BuildContext context) => unawaited(_ask(
       context,
