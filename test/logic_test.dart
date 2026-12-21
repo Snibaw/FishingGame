@@ -348,9 +348,10 @@ void main() {
     p.constellationStars = 10;
     p.bestDepth = 700;
     expect(p.availableStartDepths, [0.0]);
-    expect(p.buyConstellationNode('depart_150'), isTrue);
-    expect(p.buyConstellationNode('depart_400'), isTrue);
-    expect(p.buyConstellationNode('depart_600'), isTrue);
+    p.constellationStars = 20;
+    for (final id in ['s1_n0', 's1_n1', 's1_n5', 's1_n7', 's1_n11', 's1_n16']) {
+      expect(p.buyConstellationNode(id), isTrue, reason: 'achat de $id');
+    }
     // Record d'avant l'ascension ne suffit pas : il faut atteindre la profondeur dans ce cycle et ce monde.
     expect(p.availableStartDepths, [0.0]);
     p.cycleBestDepth[0] = 700;
@@ -382,12 +383,12 @@ void main() {
     expect(r.aquariumFish[0], 'sardine');
   });
 
-  test('arbre radial des constellations : 202 nœuds connectés, prérequis, reset et sauvegarde', () async {
-    expect(constellationTree.length, 202);
+  test('arbre radial des constellations : 199 nœuds connectés, prérequis, reset et sauvegarde', () async {
+    expect(constellationTree.length, 199);
     final ids = constellationTree.map((n) => n.id).toSet();
     expect(ids.length, constellationTree.length);
-    expect(constellationTree.where((n) => n.isNotable).length, 21);
-    expect(constellationTree.where((n) => n.isKeystone).length, 9);
+    expect(constellationTree.where((n) => n.isNotable).length, 24);
+    expect(constellationTree.where((n) => n.isKeystone).length, 6);
     expect(constellationTree.where((n) => n.nacrePct > 0).length, 2);
 
     // Tous les nœuds doivent être atteignables depuis le cœur 'core' et chaque arête symétrique.
@@ -418,7 +419,7 @@ void main() {
     expect(p.buyConstellationNode('s0_n5'), isTrue);
     expect(p.constellationBonuses.goldPct, greaterThan(15));
     final spent = p.ascStarsSpent;
-    expect(spent, 4);
+    expect(spent, 5);
 
     // Sauvegarde / rechargement.
     final saved = p.exportSave();
