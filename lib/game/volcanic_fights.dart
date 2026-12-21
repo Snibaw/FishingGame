@@ -767,7 +767,7 @@ class _VolcanicGeyserFight extends _HuntFight {
             r,
             Paint()
               ..shader = Gradient.linear(r.topCenter, r.bottomCenter,
-                  [const Color(0xCCFFEB3B), const Color(0xEEFF5722), const Color(0xFFB71C1C)]));
+                  [const Color(0xCCFFEB3B), const Color(0xEEFF5722), const Color(0xFFB71C1C)], const [0, 0.45, 1]));
       }
     }
     if (_orb != null) {

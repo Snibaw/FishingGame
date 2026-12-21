@@ -108,12 +108,16 @@ void drawLightRays(Canvas canvas, Rect area, double t, double strength) {
 }
 
 /// Fond marin : sable, rochers et algues, posé sur le bas de [area].
-void drawSeabed(Canvas canvas, Rect area, double t) {
+void drawSeabed(Canvas canvas, Rect area, double t, {int world = 0}) {
   final img = Sprites.seabed;
   if (img != null) {
     final k = area.width / img.width;
+    final paint = Paint()..filterQuality = FilterQuality.medium;
+    // Le même fond, à la lumière du monde : braise dans les mers volcaniques, nuit violette dans la mer astrale.
+    final tint = switch (world) { 2 => const Color(0xFFC9705A), 3 => const Color(0xFF8E86E0), _ => null };
+    if (tint != null) paint.colorFilter = ColorFilter.mode(tint, BlendMode.modulate);
     canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
-        Rect.fromLTWH(area.left, area.bottom - img.height * k, area.width, img.height * k), Paint()..filterQuality = FilterQuality.medium);
+        Rect.fromLTWH(area.left, area.bottom - img.height * k, area.width, img.height * k), paint);
     return;
   }
   final w = area.width, b = area.bottom;
@@ -152,6 +156,25 @@ void drawSeabed(Canvas canvas, Rect area, double t) {
   }
 }
 
+/// Volcan : silhouette, cratère rougeoyant, panache de fumée.
+void _volcano(Canvas canvas, double t, double cx, double base, double hw, double ht, Color col) {
+  final top = base - ht;
+  final path = Path()
+    ..moveTo(cx - hw, base)
+    ..quadraticBezierTo(cx - hw * 0.35, top + ht * 0.25, cx - hw * 0.14, top)
+    ..lineTo(cx + hw * 0.14, top)
+    ..quadraticBezierTo(cx + hw * 0.35, top + ht * 0.25, cx + hw, base)
+    ..close();
+  canvas.drawPath(path, Paint()..color = col);
+  canvas.drawOval(Rect.fromCenter(center: Offset(cx, top + 2), width: hw * 0.3, height: 8),
+      Paint()..color = Color.fromRGBO(255, 120, 40, 0.75 + 0.2 * sin(t * 3 + cx))..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+  for (var i = 0; i < 6; i++) {
+    final k = ((t * 0.12 + i / 6) % 1.0);
+    canvas.drawCircle(Offset(cx + sin(k * 4 + i) * 10 + k * 40, top - 10 - k * 120), 10 + k * 26,
+        Paint()..color = Color.fromRGBO(70, 55, 65, 0.45 * (1 - k)));
+  }
+}
+
 /// Ciel de la mer préhistorique : couchant orangé, volcans fumants à l'horizon, ptérosaures au loin.
 void drawPrehistoricSky(Canvas canvas, double w, double horizon, double t) {
   canvas.drawRect(
@@ -163,27 +186,8 @@ void drawPrehistoricSky(Canvas canvas, double w, double horizon, double t) {
   canvas.drawCircle(Offset(w * 0.72, horizon - 150), 34, Paint()..color = const Color(0xCCFFE0A3));
   canvas.drawCircle(Offset(w * 0.72, horizon - 150), 60,
       Paint()..color = const Color(0x55FFD08A)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 22));
-  // Volcans : silhouettes violettes, cratère rougeoyant, panache de fumée.
-  void volcano(double cx, double base, double hw, double ht, Color col) {
-    final top = base - ht;
-    final path = Path()
-      ..moveTo(cx - hw, base)
-      ..quadraticBezierTo(cx - hw * 0.35, top + ht * 0.25, cx - hw * 0.14, top)
-      ..lineTo(cx + hw * 0.14, top)
-      ..quadraticBezierTo(cx + hw * 0.35, top + ht * 0.25, cx + hw, base)
-      ..close();
-    canvas.drawPath(path, Paint()..color = col);
-    canvas.drawOval(Rect.fromCenter(center: Offset(cx, top + 2), width: hw * 0.3, height: 8),
-        Paint()..color = Color.fromRGBO(255, 120, 40, 0.75 + 0.2 * sin(t * 3 + cx))..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
-    for (var i = 0; i < 6; i++) {
-      final k = ((t * 0.12 + i / 6) % 1.0);
-      canvas.drawCircle(Offset(cx + sin(k * 4 + i) * 10 + k * 40, top - 10 - k * 120), 10 + k * 26,
-          Paint()..color = Color.fromRGBO(70, 55, 65, 0.45 * (1 - k)));
-    }
-  }
-
-  volcano(w * 0.22, horizon, w * 0.3, 120, const Color(0xFF4A2F45));
-  volcano(w * 0.86, horizon, w * 0.22, 78, const Color(0xFF5C3A4E));
+  _volcano(canvas, t, w * 0.22, horizon, w * 0.3, 120, const Color(0xFF4A2F45));
+  _volcano(canvas, t, w * 0.86, horizon, w * 0.22, 78, const Color(0xFF5C3A4E));
   // Ptérosaures qui planent.
   final wing = Paint()
     ..color = const Color(0xFF3B2638)
@@ -294,19 +298,9 @@ void drawVolcanicSky(Canvas canvas, double w, double horizon, double t) {
     Paint()..shader = Gradient.radial(glow, w * 0.48, const [Color(0x66FF8F33), Color(0x00FF5722)]),
   );
   // Silhouettes de volcans.
-  final rock = Paint()..color = const Color(0xFF291210);
-  final path = Path()
-    ..moveTo(0, horizon)
-    ..lineTo(w * 0.14, horizon - 55)
-    ..lineTo(w * 0.28, horizon - 18)
-    ..lineTo(w * 0.44, horizon - 115)
-    ..lineTo(w * 0.54, horizon - 115)
-    ..lineTo(w * 0.72, horizon - 22)
-    ..lineTo(w * 0.88, horizon - 72)
-    ..lineTo(w, horizon - 18)
-    ..lineTo(w, horizon)
-    ..close();
-  canvas.drawPath(path, rock);
+  _volcano(canvas, t, w * 0.1, horizon, w * 0.26, 70, const Color(0xFF4A1D17));
+  _volcano(canvas, t, w * 0.92, horizon, w * 0.3, 96, const Color(0xFF3A1613));
+  _volcano(canvas, t, w * 0.5, horizon, w * 0.36, 170, const Color(0xFF291210));
   // Braises flottantes.
   final ember = Paint()..color = const Color(0xCCFFD166);
   for (var i = 0; i < 14; i++) {
@@ -328,28 +322,38 @@ void drawAstralSky(Canvas canvas, double w, double horizon, double t) {
         const [0, 0.45, 0.78, 1],
       ),
   );
-  // Ruban d'aurore.
-  final aurora = Path()..moveTo(0, horizon * 0.42);
-  for (double x = 0; x <= w; x += 24) {
-    aurora.lineTo(x, horizon * 0.42 + sin(x / 65 + t * 0.6) * 24);
+  // Aurore : deux voiles ondulants qui se fondent vers le haut.
+  for (final (y0, tall, speed, color) in [
+    (horizon * 0.52, 110.0, 0.45, const Color(0xFF9C7CF2)),
+    (horizon * 0.4, 90.0, 0.6, const Color(0xFF40FFD9)),
+  ]) {
+    double wave(double x) => y0 + sin(x / 65 + t * speed) * 20 + sin(x / 31 + t * speed * 1.7) * 6;
+    final veil = Path()..moveTo(-10, wave(-10));
+    for (double x = 0; x <= w + 12; x += 12) {
+      veil.lineTo(x, wave(x));
+    }
+    for (double x = w + 12; x >= -12; x -= 12) {
+      veil.lineTo(x, wave(x) - tall);
+    }
+    veil.close();
+    canvas.drawPath(
+        veil,
+        Paint()
+          ..shader = Gradient.linear(Offset(0, y0 - tall), Offset(0, y0 + 26),
+              [color.withValues(alpha: 0), color.withValues(alpha: 0.42), color.withValues(alpha: 0.10)], const [0, 0.75, 1])
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14));
   }
-  canvas.drawPath(
-    aurora,
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 28
-      ..color = const Color(0x3340FFD9),
-  );
-  // Planète à anneau.
+  // Planète à anneau : l'arrière de l'anneau passe derrière elle.
   final p = Offset(w * 0.76, horizon * 0.28);
-  canvas.drawCircle(p, 26, Paint()..color = const Color(0xFF9C7CF2));
-  canvas.drawOval(
-    Rect.fromCenter(center: p, width: 84, height: 18),
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.5
-      ..color = const Color(0xCCFFE08A),
-  );
+  final ringBox = Rect.fromCenter(center: p, width: 88, height: 20);
+  final ring = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 3.5
+    ..color = const Color(0xCCFFE08A);
+  canvas.drawArc(ringBox, pi, pi, false, ring);
+  canvas.drawCircle(
+      p, 26, Paint()..shader = Gradient.radial(p - const Offset(9, 10), 40, const [Color(0xFFD9C6FF), Color(0xFF9C7CF2), Color(0xFF4B3A94)], const [0, 0.5, 1]));
+  canvas.drawArc(ringBox, 0, pi, false, ring);
   // Étoiles scintillantes.
   for (var i = 0; i < 28; i++) {
     final x = (i * 59.0) % w;

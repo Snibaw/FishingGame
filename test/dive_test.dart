@@ -54,7 +54,9 @@ void main() {
 
     test('monde ${w + 1} : chaque combat de boss se termine', () {
       for (final b in allSpecies.where((s) => s.boss && s.world == w)) {
-        expect(playDive(rod(w), 7, boss: b), isNotNull, reason: b.id);
+        for (var seed = 0; seed < 3; seed++) {
+          expect(playDive(rod(w), seed, boss: b), isNotNull, reason: '${b.id}, graine $seed');
+        }
       }
     });
   }

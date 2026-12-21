@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'data/species.dart';
 import 'game/feel.dart';
 import 'game/notifier.dart';
 import 'game/sprites.dart';
@@ -30,8 +29,7 @@ Future<Player> _boot() async {
   Updates.start();
   final player = Player();
   await player.load();
-  // Les poissons du monde en cours d'abord ; ceux des autres mondes arrivent ensuite, sans faire attendre.
-  await Sprites.load(first: {for (final s in allSpecies) if (s.world == player.world) s.spriteId ?? s.id});
+  await Sprites.load(world: player.world);
   await Feel.init().timeout(const Duration(seconds: 4), onTimeout: () {});
   Feel.ambience(Ambience.surface);
   await Notifier.init().timeout(const Duration(seconds: 3), onTimeout: () {});

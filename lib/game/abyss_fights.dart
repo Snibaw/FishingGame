@@ -14,7 +14,7 @@ class _AbyssSonarFight extends _HuntFight {
     capture = 0.25;
   }
 
-  final _rng = Random();
+  late final _rng = g.rng;
   double _target = 0.5;
   double _targetVel = 0.42;
   double _cursor = 0.5;
@@ -179,7 +179,7 @@ class _AbyssPressureFight extends _HuntFight {
     capture = 0.25;
   }
 
-  final _rng = Random();
+  late final _rng = g.rng;
   double _target = 0.5;
   double _targetVel = 0.36;
   double _cursor = 0.5;
@@ -649,7 +649,7 @@ class _AbyssEvolutionFight extends _HuntFight {
     capture = 0.28;
   }
 
-  final _rng = Random();
+  late final _rng = g.rng;
   bool _holding = false;
   double _cursor = 0.5;
   double _target = 0.5;
@@ -801,7 +801,7 @@ class _AbyssMemoryConstellationFight extends _HuntFight {
     _newWave();
   }
 
-  final _rng = Random();
+  late final _rng = g.rng;
   final List<Offset> _stars = [];
   int _nextIdx = 0;
   double _revealTimer = 2.0;
@@ -910,7 +910,7 @@ class _AbyssBigCrunchFight extends _HuntFight {
     capture = 0.25;
   }
 
-  final _rng = Random();
+  late final _rng = g.rng;
   bool _crunch = false;
   double _phaseTimer = 4.2;
   double _playerAngle = 0;

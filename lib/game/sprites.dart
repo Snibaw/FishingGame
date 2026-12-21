@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart' show rootBundle;
 
+import '../data/species.dart';
+
 /// Images du jeu (style 2, rendues en 3D), chargées au démarrage.
 /// Si une image manque, le jeu dessine la version vectorielle à la place.
 class Sprites {
@@ -31,8 +33,63 @@ class Sprites {
   /// Repères des habillages : bout de la canne et ligne de flottaison, en pixels de l'image.
   static final Map<String, (ui.Offset, double)> skinMarks = {};
 
-  /// [first] : poissons à attendre tout de suite. Les autres se chargent derrière (null : on attend tout).
-  static Future<void> load({Set<String>? first}) async {
+  /// Largeur des poissons des autres mondes : assez pour le bestiaire et l'aquarium.
+  static const _smallWidth = 256;
+
+  /// Monde dont les poissons sont en pleine définition. Tout garder en grand prendrait près de 170 Mo.
+  static int? _focus;
+  static Map<String, dynamic> _fishMeta = const {};
+
+  /// Image de poisson : les mondes où elle sert (une coquille fermée suit son espèce).
+  static final Map<String, Set<int>> _worldsOf = () {
+    final m = <String, Set<int>>{};
+    for (final s in allSpecies) {
+      (m[s.spriteId ?? s.id] ??= {}).add(s.world);
+    }
+    return m;
+  }();
+  static bool _inWorld(String key, int world) =>
+      _worldsOf[key.endsWith('_ferme') ? key.substring(0, key.length - 6) : key]?.contains(world) ?? false;
+
+  /// Passe les poissons de [world] en pleine définition, puis réduit tous les autres derrière, sans faire attendre.
+  static Future<void> focus(int world) async {
+    if (_focus == world) return;
+    _focus = world;
+    final here = <String>[], away = <String>[];
+    for (final MapEntry(key: k, value: e) in _fishMeta.entries) {
+      final width = fish[k]?.width, full = ((e as Map<String, dynamic>)['w'] as num?)?.toInt() ?? 0;
+      if (_inWorld(k, world)) {
+        if (width == null || width < full) here.add(k);
+      } else if (width == null || width > _smallWidth) {
+        away.add(k);
+      }
+    }
+    await _batch(here, world);
+    unawaited(_batch(away, world));
+  }
+
+  // Huit à la fois : plus rapide qu'une par une, sans tout décoder d'un coup.
+  static Future<void> _batch(List<String> keys, int world) async {
+    for (var i = 0; i < keys.length; i += 8) {
+      if (_focus != world) return; // Monde changé entre-temps : l'autre appel prend la suite.
+      await Future.wait(keys.sublist(i, i + 8 > keys.length ? keys.length : i + 8).map((k) => _fish(k, world)));
+    }
+  }
+
+  static Future<void> _fish(String key, int world) async {
+    final e = _fishMeta[key] as Map<String, dynamic>;
+    final full = (e['w'] as num?)?.toDouble();
+    final small = !_inWorld(key, world) && full != null && full > _smallWidth;
+    final img = await _image('assets/sprites/fish/$key.png', width: small ? _smallWidth : null);
+    if (img == null || _focus != world) return;
+    final m = (e['mouth'] as List?)?.cast<num>();
+    final k = full == null ? 1.0 : img.width / full;
+    fishMouth[key] = m == null ? ui.Offset(img.width.toDouble(), img.height / 2) : ui.Offset(m[0] * k, m[1] * k);
+    fish[key] = img;
+  }
+
+  /// Charge tout ; les poissons de [world] d'abord, les autres arrivent derrière sans faire attendre.
+  static Future<void> load({int world = 0}) async {
     Map<String, dynamic> meta = {};
     try {
       meta = jsonDecode(await rootBundle.loadString('assets/sprites/sprites.json')) as Map<String, dynamic>;
@@ -59,35 +116,18 @@ class Sprites {
       final tip = (m['rodTip'] as List).cast<num>();
       skinMarks[k] = (ui.Offset(tip[0].toDouble(), tip[1].toDouble()), (m['waterline'] as num).toDouble());
     });
-    final f = meta['fish'] as Map<String, dynamic>? ?? {};
-    Future<void> one(MapEntry<String, dynamic> e) async {
-      final img = await _image('assets/sprites/fish/${e.key}.png');
-      if (img == null) return;
-      final m = ((e.value as Map<String, dynamic>)['mouth'] as List?)?.cast<num>();
-      fishMouth[e.key] = m == null ? ui.Offset(img.width.toDouble(), img.height / 2) : ui.Offset(m[0].toDouble(), m[1].toDouble());
-      fish[e.key] = img;
-    }
-
-    // Huit à la fois : plus rapide qu'une par une, sans tout décoder d'un coup.
-    Future<void> batch(List<MapEntry<String, dynamic>> l) async {
-      for (var i = 0; i < l.length; i += 8) {
-        await Future.wait(l.sublist(i, i + 8 > l.length ? l.length : i + 8).map(one));
-      }
-    }
-
-    final later = [for (final e in f.entries) if (first != null && !first.contains(e.key)) e];
-    await batch([for (final e in f.entries) if (first == null || first.contains(e.key)) e]);
-    if (later.isNotEmpty) unawaited(batch(later));
+    _fishMeta = meta['fish'] as Map<String, dynamic>? ?? const {};
+    await focus(world);
     for (final id in (meta['hazards'] as Map<String, dynamic>? ?? {}).keys) {
       final img = await _image('assets/sprites/hazards/$id.png');
       if (img != null) hazards[id] = img;
     }
   }
 
-  static Future<ui.Image?> _image(String path) async {
+  static Future<ui.Image?> _image(String path, {int? width}) async {
     try {
       final data = await rootBundle.load(path);
-      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List(), targetWidth: width);
       return (await codec.getNextFrame()).image;
     } catch (_) {
       return null;

@@ -50,8 +50,14 @@ abstract class _HuntFight implements _Fight {
   /// Réinitialise les dangers en cours lorsqu'une Seconde chance sauve le joueur.
   void onSecondChance() {}
 
+  /// Au bout de deux minutes le boss s'enrage : la barre fuit de plus en plus, le combat finit toujours.
+  static const _rageAfter = 120.0;
+  double _rageT = 0;
+
   /// Fin du combat : renvoie true si c'est terminé.
   bool _checkEnd() {
+    if (t > _rageAfter && capture < 1) capture -= max(0, t - _rageT) * 0.0008 * (t - _rageAfter);
+    _rageT = t;
     if (capture >= 1) {
       g._boss = null;
       g.hooked = null;

@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:math';
 import 'dart:ui' as ui;
 
@@ -177,6 +178,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     _diving = true;
     Updates.diving = true;
     final stats = player.weeklyDive();
+    await Sprites.focus(stats.world);
+    if (!mounted) return;
     Feel.ambience(Ambience.fond, world: stats.world);
     DiveOutcome? outcome;
     try {
@@ -187,6 +190,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       Updates.diving = false;
     }
     Feel.ambience(Ambience.surface, world: player.world);
+    unawaited(Sprites.focus(player.world));
     if (outcome == null || !mounted) return;
     final points = DiveSetup.weeklyScore(
         outcome.maxDepth, outcome.catches.map((h) => (h.species.rarity, h.variant != Variant.normal, h.mutation != Mutation.aucune)));
@@ -395,6 +399,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         listenable: player,
         builder: (context, _) {
           boatSkinName = player.boatSkin.name;
+          // Monde changé (ascension, carte des mondes, partie importée) : ses poissons passent en pleine définition.
+          if (!_diving) unawaited(Sprites.focus(player.world));
           final (cur, need) = player.levelProgress;
           final started = player.dives > 0;
           final newFeature = Feature.values.where(player.isNew).firstOrNull;
@@ -1057,10 +1063,13 @@ class _CastButton extends StatelessWidget {
         ),
         if (firstTime) ...[
           const SizedBox(height: 6),
-          const Text('Touche l\'écran pour pêcher',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14, shadows: [
-                Shadow(color: Colors.black54, blurRadius: 6),
-              ])),
+          // Sur une pastille : le fond marin est trop coloré pour lire un texte posé dessus.
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            decoration: BoxDecoration(color: const Color(0xCC062B3D), borderRadius: BorderRadius.circular(14)),
+            child: const Text('Touche l\'écran pour pêcher',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
+          ),
         ],
       ],
     );
@@ -1224,20 +1233,22 @@ class _SeaPainter extends CustomPainter {
   /// Bateaux de la flotte : ils passent au loin, sur l'horizon.
   final int fleet;
 
+  /// Sept petits poissons par monde.
   static final _ambient = [
-    for (final id in ['sardine', 'maquereau', 'poisson_clown', 'rouget', 'dorade', 'sardine', 'bar'])
-      allSpecies.firstWhere((s) => s.id == id),
-  ];
-  static final _ambient2 = [
-    for (final id in ['pikaia', 'trilobite', 'sacabambaspis', 'dipterus', 'pikaia', 'opabinia', 'sacabambaspis'])
-      allSpecies.firstWhere((s) => s.id == id),
+    for (final ids in const [
+      ['sardine', 'maquereau', 'poisson_clown', 'rouget', 'dorade', 'sardine', 'bar'],
+      ['pikaia', 'trilobite', 'sacabambaspis', 'dipterus', 'pikaia', 'opabinia', 'sacabambaspis'],
+      ['gobie_soufre', 'crevette_braise', 'blennie_cendre', 'perche_basalte', 'gobie_soufre', 'hippocampe_pyro', 'blennie_cendre'],
+      ['vairon_etoile', 'anchois_aurore', 'papillon_lune', 'exocet_meteore', 'vairon_etoile', 'hippocampe_comete', 'anchois_aurore'],
+    ])
+      [for (final id in ids) allSpecies.firstWhere((s) => s.id == id)],
   ];
 
   /// Position des poissons de l'accueil à l'instant [t] : la plongée reprend exactement les mêmes.
   static List<IntroFish> ambientAt(double t, Size size, {int world = 0}) {
     final w = size.width, h = size.height;
     final horizon = h * 0.36;
-    final list = world == 1 ? _ambient2 : _ambient;
+    final list = _ambient[world.clamp(0, 3)];
     return [
       for (var i = 0; i < list.length; i++)
         () {
@@ -1302,7 +1313,7 @@ class _SeaPainter extends CustomPainter {
       drawFish(canvas, f.s, Offset(f.x, f.y), length: f.len, dir: f.dir, wobble: t * 6 + f.y);
     }
 
-    if (!old) drawSeabed(canvas, Rect.fromLTWH(0, h - 220, w, 220), t);
+    if (!old) drawSeabed(canvas, Rect.fromLTWH(0, h - 220, w, 220), t, world: world);
     // Même horloge qu'en plongée (secondes) : la planche y reprend exactement sa place.
     if (record >= 5) drawRecordSign(canvas, w, horizon, record, t / (2 * pi / 6));
 
