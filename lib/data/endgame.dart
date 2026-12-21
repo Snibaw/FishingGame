@@ -794,26 +794,46 @@ enum Curse {
 }
 
 /// Défis d'ascension : choisis avant de repartir au niveau 1, tenus jusqu'à l'ascension suivante.
-/// Chaque réussite donne un bonus permanent, jusqu'à [maxWins] fois par défi.
+/// Le niveau atteint au moment de l'ascension donne le rang : un cycle long en valide plusieurs d'un coup.
+/// Chaque rang ajoute un bonus permanent.
 enum Oath {
-  mainsNues('Mains nues', 'Aucun pouvoir en plongée', '+10 % d\'XP pour toujours'),
-  souffleCourt('Souffle court', '25 % d\'air en moins', '+3 s d\'air pour toujours'),
-  merAgitee('Mer agitée', 'Chaque choc coûte 50 % d\'air en plus', '+10 % d\'or pour toujours'),
-  mainLegere('Main légère', '10 cartes équipées au maximum', '+10 % d\'écailles pour toujours');
+  mainsNues('Mains nues', 'Aucun pouvoir en plongée', 'd\'XP'),
+  souffleCourt('Souffle court', '30 % d\'air en moins, départ différé interdit', 'd\'air'),
+  plein('Pleine vitesse', 'Tout le jeu va 1,3 fois plus vite, boss compris', 'd\'or'),
+  mainLegere('Main légère', '10 cartes équipées au maximum', 'd\'écailles');
 
-  const Oath(this.label, this.penalty, this.reward);
-  final String label, penalty, reward;
+  const Oath(this.label, this.penalty, this.gain);
 
-  static const maxWins = 5;
+  /// [gain] : ce que le bonus augmente (« d'or »…).
+  final String label, penalty, gain;
+
+  static const airMult = 0.7, speed = 1.3;
+
+  /// Niveau à atteindre pour chaque rang, le même pour tous les défis et tous les joueurs.
+  static const rankLevels = [100, 250, 600, 1500, 4000];
+  static const rankNames = ['I', 'II', 'III', 'IV', 'V'];
+  static int get maxRank => rankLevels.length;
+  static const _percent = [10, 15, 25, 40, 75];
+  static const _seconds = [3, 5, 7, 10, 15];
+
+  /// Ce qu'ajoute chaque rang : des pour cent, ou des secondes pour l'air.
+  List<int> get rankGains => this == souffleCourt ? _seconds : _percent;
+  String get unit => this == souffleCourt ? ' s' : ' %';
+
+  /// Rang obtenu en faisant l'ascension au niveau [level] (0 : aucun).
+  static int rankAt(int level) => rankLevels.where((l) => level >= l).length;
+
+  /// Défi enregistré sous ce nom. « Mer agitée » (les chocs) est devenu « Pleine vitesse ».
+  static Oath? byName(Object? name) => name == 'merAgitee' ? plein : values.where((o) => o.name == name).firstOrNull;
 }
 
 /// Habillages du bateau principal, gagnés par les succès et les défis. Rien à acheter, rien à perdre.
 enum BoatSkin {
   classique('Le chalutier', 'Le bateau de toujours', SkinGoal.aucun, 0),
   pirate('Le pirate', 'Ramasse 30 succès', SkinGoal.succes, 30),
-  banquise('La banquise', 'Gagne 3 médailles d\'or à la plongée de la semaine', SkinGoal.medailles, 3),
-  volcan('Le volcan', 'Tiens 3 défis d\'ascension', SkinGoal.defis, 3),
-  astral('L\'astral', 'Tiens chacun des 4 défis d\'ascension', SkinGoal.tousDefis, 4);
+  banquise('La banquise', 'Fais une ascension avec un défi', SkinGoal.defi, 1),
+  volcan('Le volcan', 'Monte un défi d\'ascension au rang V', SkinGoal.rangMax, 5),
+  astral('L\'astral', 'Monte les 4 défis d\'ascension au rang V', SkinGoal.tousRangMax, 4);
 
   const BoatSkin(this.label, this.how, this.goalKind, this.goal);
   final String label, how;
@@ -821,7 +841,7 @@ enum BoatSkin {
   final int goal;
 }
 
-enum SkinGoal { aucun, succes, medailles, defis, tousDefis }
+enum SkinGoal { aucun, succes, defi, rangMax, tousRangMax }
 
 /// Points à atteindre pour le bronze, l'argent et l'or de la plongée de la semaine.
 const weeklyMedalPoints = [100, 220, 400];

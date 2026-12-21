@@ -1015,6 +1015,7 @@ class DiveGame extends FlameGame {
         _fpsTimer = 0;
       }
     }
+    dt *= stats.gameSpeed;
     // Ralenti des grosses prises : le temps du jeu passe au quart, puis revient en douceur.
     if (_slowMo > 0) {
       _slowMo = max(0.0, _slowMo - dt);

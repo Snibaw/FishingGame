@@ -85,6 +85,18 @@ Future<void> showPrepareSheet(BuildContext context, Player player, {required Voi
           padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Text('Préparer la plongée', style: Sea.titleStyle, textAlign: TextAlign.center),
+            if (player.oath case final o?)
+              Container(
+                margin: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1E8FB),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFF7A4DB8), width: 2),
+                ),
+                child: Text('Défi du cycle, ${o.label} : ${o.penalty.toLowerCase()}.',
+                    style: const TextStyle(color: Color(0xFF5B3593), fontWeight: FontWeight.w800, fontSize: 14.5)),
+              ),
             if (depths.length > 1) ...[
               const _PrepTitle('Départ'),
               Wrap(spacing: 8, runSpacing: 8, children: [

@@ -32,6 +32,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          # Garde les bibliothèques Android d'un build à l'autre : moins de téléchargements, moins de refus.
+          cache: gradle
 
       - uses: subosito/flutter-action@v2
         with:
@@ -99,12 +101,17 @@ jobs:
           # Empreintes publiques de la clé (à déclarer dans Google Play Jeux).
           keytool -list -v -keystore android/release.jks -storepass "$SIGN_PW" -alias "$SIGN_ALIAS" | grep -E "SHA1:|SHA256:" | tee empreintes.txt
 
+      # Le serveur de bibliothèques refuse parfois (« Too Many Requests ») : trois essais, de plus en plus espacés.
       - name: Build APK
-        run: >
-          flutter build apk --release --target-platform android-arm64
-          --build-name=0.1.${{ github.run_number }}
-          --build-number=${{ github.run_number }}
-          --dart-define=BUILD=${{ github.run_number }}
+        run: |
+          for essai in 1 2 3; do
+            flutter build apk --release --target-platform android-arm64 \
+              --build-name=0.1.${{ github.run_number }} \
+              --build-number=${{ github.run_number }} \
+              --dart-define=BUILD=${{ github.run_number }} && exit 0
+            [ "$essai" = 3 ] || sleep $((essai * 60))
+          done
+          exit 1
 
       - name: Build AAB (Google Play)
         run: >

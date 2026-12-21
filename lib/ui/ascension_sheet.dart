@@ -110,22 +110,10 @@ class _Ascension extends StatelessWidget {
               const Text('Les cales de tes bateaux sont récoltées juste avant.',
                   style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13.5)),
             ],
+            if (p.oath case final o?) _CurrentOath(player: p, oath: o),
             if (p.ascensions >= Player.oathMinAscension - 1) ...[
-              const _Title('Défi du prochain cycle', Color(0xFF7A4DB8), Icons.local_fire_department_rounded),
+              const _Title('Défi du prochain cycle', _violet, Icons.local_fire_department_rounded),
               for (final o in Oath.values) _OathTile(player: p, oath: o),
-            ],
-            if (p.oath case final o?) ...[
-              const SizedBox(height: 4),
-              Row(children: [
-                Expanded(
-                  child: Text('Défi en cours : ${o.label}. Il est gagné en faisant l\'ascension.',
-                      style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w700, fontSize: 13.5)),
-                ),
-                TextButton(
-                  onPressed: p.dropOath,
-                  child: const Text('Abandonner', style: TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800)),
-                ),
-              ]),
             ],
           ],
         ),
@@ -355,6 +343,82 @@ class _Chips extends StatelessWidget {
       ]);
 }
 
+const _violet = Color(0xFF7A4DB8);
+
+/// Les cinq rangs d'un défi : le niveau à atteindre et ce qu'il ajoute. Un rang gagné est plein.
+class _Ranks extends StatelessWidget {
+  const _Ranks({required this.oath, required this.rank, this.reached = 0});
+  final Oath oath;
+
+  /// Rang déjà gagné, et rang qu'on gagnerait en faisant l'ascension maintenant.
+  final int rank, reached;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        for (var i = 0; i < Oath.maxRank; i++) ...[
+          if (i > 0) const SizedBox(width: 4),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              decoration: BoxDecoration(
+                color: i < rank ? _violet : (i < reached ? const Color(0xFFFFE7A6) : const Color(0xFFF1E8FB)),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: i >= rank && i < reached ? Sea.rare : Colors.transparent, width: 2),
+              ),
+              child: Column(children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Niv. ${Oath.rankLevels[i]}',
+                      style: TextStyle(color: i < rank ? const Color(0xDDFFFFFF) : Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 12)),
+                ),
+                Text('+${oath.rankGains[i]}${oath.unit}',
+                    style: TextStyle(color: i < rank ? Colors.white : Sea.ink, fontWeight: FontWeight.w900, fontSize: 14)),
+              ]),
+            ),
+          ),
+        ],
+      ]);
+}
+
+/// Le défi en cours : le rang visé, et le bouton pour abandonner.
+class _CurrentOath extends StatelessWidget {
+  const _CurrentOath({required this.player, required this.oath});
+  final Player player;
+  final Oath oath;
+
+  @override
+  Widget build(BuildContext context) {
+    final rank = player.oathRankOf(oath), reached = Oath.rankAt(player.level);
+    final next = max(rank, reached);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const _Title('Défi en cours', _violet, Icons.local_fire_department_rounded),
+      Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+            color: Sea.cream, borderRadius: BorderRadius.circular(16), border: Border.all(color: _violet, width: 3)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(child: Text(oath.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15.5))),
+            TextButton(
+              onPressed: player.dropOath,
+              child: const Text('Abandonner', style: TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800)),
+            ),
+          ]),
+          Text(
+              reached > rank
+                  ? 'Rang ${Oath.rankNames[reached - 1]} gagné si tu fais l\'ascension maintenant.'
+                  : next < Oath.maxRank
+                      ? 'Rang ${Oath.rankNames[next]} au niveau ${Oath.rankLevels[next]}.'
+                      : 'Tous les rangs sont gagnés.',
+              style: const TextStyle(color: _gain, fontWeight: FontWeight.w800, fontSize: 13.5)),
+          const SizedBox(height: 8),
+          _Ranks(oath: oath, rank: rank, reached: reached),
+        ]),
+      ),
+    ]);
+  }
+}
+
 class _OathTile extends StatelessWidget {
   const _OathTile({required this.player, required this.oath});
   final Player player;
@@ -363,7 +427,7 @@ class _OathTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final on = player.nextOath == oath;
-    final wins = player.oathWinsOf(oath);
+    final bonus = player.oathBonus(oath);
     return GestureDetector(
       onTap: () {
         Feel.select();
@@ -375,28 +439,23 @@ class _OathTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: on ? const Color(0xFFF1E8FB) : Sea.cream,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: on ? const Color(0xFF7A4DB8) : const Color(0xFFDCCFEA), width: on ? 3 : 2),
+          border: Border.all(color: on ? _violet : const Color(0xFFDCCFEA), width: on ? 3 : 2),
         ),
-        child: Row(children: [
-          Icon(on ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: const Color(0xFF7A4DB8), size: 26),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(oath.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15.5)),
-              Text(oath.penalty, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w700, fontSize: 13.5)),
-              Text(wins >= Oath.maxWins ? 'Bonus au maximum' : oath.reward,
-                  style: const TextStyle(color: _gain, fontWeight: FontWeight.w800, fontSize: 13.5)),
-            ]),
-          ),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            for (var i = 0; i < Oath.maxWins; i++)
-              Container(
-                width: 9,
-                height: 9,
-                margin: const EdgeInsets.only(left: 3),
-                decoration: BoxDecoration(shape: BoxShape.circle, color: i < wins ? const Color(0xFF7A4DB8) : const Color(0xFFDCCFEA)),
-              ),
+        child: Column(children: [
+          Row(children: [
+            Icon(on ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: _violet, size: 26),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(oath.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15.5)),
+                Text(oath.penalty, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w700, fontSize: 13.5)),
+                Text(bonus > 0 ? 'Bonus gagné : +$bonus${oath.unit} ${oath.gain}' : 'Chaque rang donne plus ${oath.gain}, pour toujours',
+                    style: const TextStyle(color: _gain, fontWeight: FontWeight.w800, fontSize: 13.5)),
+              ]),
+            ),
           ]),
+          const SizedBox(height: 8),
+          _Ranks(oath: oath, rank: player.oathRankOf(oath)),
         ]),
       ),
     );

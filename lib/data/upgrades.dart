@@ -226,6 +226,7 @@ class DiveStats {
     this.leadOvercharge = 0,
     this.abyssOpen = false,
     this.startDepth = 0,
+    this.gameSpeed = 1,
     this.curses = const {},
     this.apexMode = false,
     this.apexBossesBeaten = const {},
@@ -262,6 +263,7 @@ class DiveStats {
     int? leadOvercharge,
     bool? abyssOpen,
     double? startDepth,
+    double? gameSpeed,
     Set<String>? curses,
     bool? apexMode,
     Set<String>? apexBossesBeaten,
@@ -297,6 +299,7 @@ class DiveStats {
         leadOvercharge: leadOvercharge ?? this.leadOvercharge,
         abyssOpen: abyssOpen ?? this.abyssOpen,
         startDepth: startDepth ?? this.startDepth,
+        gameSpeed: gameSpeed ?? this.gameSpeed,
         curses: curses ?? this.curses,
         apexMode: apexMode ?? this.apexMode,
         apexBossesBeaten: apexBossesBeaten ?? this.apexBossesBeaten,
@@ -350,6 +353,9 @@ class DiveStats {
 
   /// Départ en profondeur (0 m = désactivé).
   final double startDepth;
+
+  /// Vitesse de toute la plongée, combats compris (défi « Pleine vitesse »).
+  final double gameSpeed;
 
   /// Malédictions actives, mode Boss Apex et mascotte.
   final Set<String> curses;
