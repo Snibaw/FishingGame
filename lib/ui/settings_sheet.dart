@@ -3,6 +3,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../lang.dart';
 import '../data/features.dart';
 import '../game/feel.dart';
 import '../game/notifier.dart';
@@ -24,7 +25,7 @@ class SettingsButton extends StatelessWidget {
         onPressed: onTap,
         icon: const Icon(Icons.settings_rounded,
             color: Colors.white, size: 30, shadows: [Shadow(color: Color(0x88003250), blurRadius: 6, offset: Offset(0, 2))]),
-        tooltip: 'Réglages',
+        tooltip: tr('Réglages', 'Settings'),
       );
 }
 
@@ -42,12 +43,12 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(inDive ? 'Pause' : 'Réglages', style: Sea.titleStyle, textAlign: TextAlign.center),
+              Text(inDive ? 'Pause' : tr('Réglages', 'Settings'), style: Sea.titleStyle, textAlign: TextAlign.center),
               if (inDive) ...[
                 const SizedBox(height: 10),
                 Center(
                   child: RopeButton(
-                      label: 'Reprendre',
+                      label: tr('Reprendre', 'Resume'),
                       width: 240,
                       height: 56,
                       color: Sea.teal,
@@ -55,9 +56,9 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
                       onTap: () => Navigator.pop(ctx, false)),
                 ),
               ],
-              _Group('Son', [
+              _Group(tr('Son', 'Sound'), [
                 _Volume(
-                  label: 'Musique',
+                  label: tr('Musique', 'Music'),
                   icon: Icons.music_note_rounded,
                   on: Feel.musicOn,
                   value: Feel.musicVolume,
@@ -65,7 +66,7 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
                   onChanged: (v) => set(() => Feel.setMusicVolume(v)),
                 ),
                 _Volume(
-                  label: 'Bruitages',
+                  label: tr('Bruitages', 'Effects'),
                   icon: Icons.volume_up_rounded,
                   on: Feel.soundOn,
                   value: Feel.soundVolume,
@@ -73,32 +74,33 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
                   onChanged: (v) => set(() => Feel.setSoundVolume(v)),
                   onEnd: () => Feel.play(Sfx.pieces),
                 ),
-                if (!kIsWeb) _Toggle('Vibrations', Icons.vibration_rounded, Feel.hapticsOn, (v) => set(() => Feel.setHaptics(v))),
+                if (!kIsWeb) _Toggle(tr('Vibrations', 'Vibration'), Icons.vibration_rounded, Feel.hapticsOn, (v) => set(() => Feel.setHaptics(v))),
               ]),
-              _Group('Affichage', [
-                _Toggle('60 images par seconde', Icons.speed_rounded, Feel.targetFps >= 60, (v) => set(() => Feel.setTargetFps(v ? 60 : 30)),
-                    hint: 'Coupé : 30, la batterie dure plus longtemps'),
-                _Toggle('Effets doux', Icons.blur_on_rounded, Feel.calmEffects, (v) => set(() => Feel.setCalmEffects(v)),
-                    hint: 'Moins de flashs et de secousses'),
-                _Toggle('Compteur d\'images', Icons.timer_rounded, Feel.showFps, (v) => set(() => Feel.setShowFps(v))),
-                _Toggle('Masquer l\'interface', Icons.photo_camera_rounded, Feel.hideUi.value, (v) {
+              _Group(tr('Affichage', 'Display'), [
+                _Toggle(tr('60 images par seconde', '60 frames per second'), Icons.speed_rounded, Feel.targetFps >= 60, (v) => set(() => Feel.setTargetFps(v ? 60 : 30)),
+                    hint: tr('Coupé : 30, la batterie dure plus longtemps', 'Off: 30, the battery lasts longer')),
+                _Toggle(tr('Effets doux', 'Soft effects'), Icons.blur_on_rounded, Feel.calmEffects, (v) => set(() => Feel.setCalmEffects(v)),
+                    hint: tr('Moins de flashs et de secousses', 'Fewer flashes and shakes')),
+                _Toggle(tr('Compteur d\'images', 'Frame counter'), Icons.timer_rounded, Feel.showFps, (v) => set(() => Feel.setShowFps(v))),
+                _Toggle(tr('Masquer l\'interface', 'Hide the interface'), Icons.photo_camera_rounded, Feel.hideUi.value, (v) {
                   set(() => Feel.setHideUi(v));
                   if (v) Navigator.pop(ctx, false);
-                }, hint: 'Pour une capture. Double-tape l\'écran pour tout revoir'),
+                }, hint: tr('Pour une capture. Double-tape l\'écran pour tout revoir', 'For a screenshot. Double-tap the screen to bring it back')),
               ]),
-              _Group('Jeu', [
+              if (!inDive) _Group(tr('Langue', 'Language'), const [_LanguagePicker()]),
+              _Group(tr('Jeu', 'Game'), [
                 if (player != null && player.unlocked(Feature.cartes))
-                  _Toggle('Tirages de cartes plus tard', Icons.style_rounded, player.deferCardDraws, (v) => set(() => player.setDeferCardDraws(v)),
-                      hint: 'Ils attendent sur le bouton carte de l\'accueil'),
+                  _Toggle(tr('Tirages de cartes plus tard', 'Card draws later'), Icons.style_rounded, player.deferCardDraws, (v) => set(() => player.setDeferCardDraws(v)),
+                      hint: tr('Ils attendent sur le bouton carte de l\'accueil', 'They wait on the home screen card button')),
                 if (!inDive && !kIsWeb)
-                  _Toggle('Prévenir quand une cale est pleine', Icons.notifications_rounded, Notifier.fleetOn, (v) => set(() => Notifier.setFleet(v))),
+                  _Toggle(tr('Prévenir quand une cale est pleine', 'Tell me when a hold is full'), Icons.notifications_rounded, Notifier.fleetOn, (v) => set(() => Notifier.setFleet(v))),
                 Theme(
                   data: Theme.of(ctx).copyWith(dividerColor: Colors.transparent),
                   child: ExpansionTile(
                     tilePadding: const EdgeInsets.symmetric(horizontal: 12),
                     leading: const Icon(Icons.campaign_rounded, color: Sea.title),
-                    title: const Text('Annonces en plongée', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 15)),
-                    subtitle: Text('${Feel.announces.length} sur ${Feel.announceKinds.length} affichées',
+                    title: Text(tr('Annonces en plongée', 'Dive announcements'), style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 15)),
+                    subtitle: Text(tr('${Feel.announces.length} sur ${Feel.announceKinds.length} affichées', '${Feel.announces.length} of ${Feel.announceKinds.length} shown'),
                         style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
                     children: [
                       for (final (key, label) in Feel.announceKinds)
@@ -120,7 +122,7 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
                   padding: const EdgeInsets.only(top: 8),
                   child: TextButton(
                     onPressed: () => Navigator.pop(ctx, true),
-                    child: const Text('Abandonner et tout perdre', style: TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800, fontSize: 15)),
+                    child: Text(tr('Abandonner et tout perdre', 'Give up and lose everything'), style: TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800, fontSize: 15)),
                   ),
                 ),
             ],
@@ -130,6 +132,43 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
     ),
   );
   return quit == true;
+}
+
+/// Langue du jeu : celle de l'appareil, ou un choix du joueur. Tout change tout de suite.
+class _LanguagePicker extends StatelessWidget {
+  const _LanguagePicker();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.all(8),
+        child: Row(children: [
+          for (final (code, label) in [(null, tr('Automatique', 'Automatic')), ('fr', 'Français'), ('en', 'English')])
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: Lang.choice == code,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => Lang.choose(code),
+                  child: Container(
+                    height: 48,
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Lang.choice == code ? Sea.teal : Sea.barBack,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: FittedBox(
+                      child: Text(label,
+                          style: TextStyle(color: Lang.choice == code ? Colors.white : Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      );
 }
 
 class _Group extends StatelessWidget {
@@ -234,17 +273,17 @@ class _SaveGroupState extends State<_SaveGroup> {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(4, 14, 4, 6),
-          child: Text('Sauvegarde', style: TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 16)),
+          child: Text(tr('Sauvegarde', 'Save'), style: TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 16)),
         ),
         if (Online.enabled) OnlineBox(player: widget.player),
         Container(
           padding: const EdgeInsets.all(12),
           decoration: Sea.row(0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Ta partie dans un code', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
-            const Text('Colle-le dans une note : il remet tout, même sur un autre appareil.', style: TextStyle(color: Sea.inkSoft, fontSize: 13)),
+            Text(tr('Ta partie dans un code', 'Your game in a code'), style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+            Text(tr('Colle-le dans une note : il remet tout, même sur un autre appareil.', 'Paste it in a note: it restores everything, even on another device.'), style: TextStyle(color: Sea.inkSoft, fontSize: 13)),
             const SizedBox(height: 8),
             Row(children: [
               Expanded(
@@ -254,14 +293,14 @@ class _SaveGroupState extends State<_SaveGroup> {
                     await Clipboard.setData(ClipboardData(text: widget.player.exportCode()));
                     if (mounted) setState(() => _copied = true);
                   },
-                  child: FittedBox(child: Text(_copied ? 'Copié !' : 'Copier le code')),
+                  child: FittedBox(child: Text(_copied ? tr('Copié !', 'Copied!') : tr('Copier le code', 'Copy the code'))),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton(
                   onPressed: _import,
-                  child: const FittedBox(child: Text('Remettre un code', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900))),
+                  child: FittedBox(child: Text(tr('Remettre un code', 'Restore a code'), style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900))),
                 ),
               ),
             ]),
@@ -269,14 +308,14 @@ class _SaveGroupState extends State<_SaveGroup> {
               const SizedBox(height: 8),
               OutlinedButton(
                 onPressed: () async {
-                  final ok = await _confirm('Reprendre la partie mise de côté ?', 'Elle remplace la partie de cet appareil.');
+                  final ok = await _confirm(tr('Reprendre la partie mise de côté ?', 'Resume the game set aside?'), tr('Elle remplace la partie de cet appareil.', 'It replaces the game on this device.'));
                   if (!ok) return;
                   await widget.player.importSave(_refused!);
                   (await SharedPreferences.getInstance()).remove(Player.refusedKey);
                   if (mounted) setState(() => _refused = null);
                 },
-                child: const FittedBox(
-                    child: Text('Reprendre la partie mise de côté', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900))),
+                child: FittedBox(
+                    child: Text(tr('Reprendre la partie mise de côté', 'Resume the game set aside'), style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900))),
               ),
             ],
           ]),
@@ -296,8 +335,8 @@ class _SaveGroupState extends State<_SaveGroup> {
               const SizedBox(height: 8),
               Text(text, textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontSize: 15)),
               const SizedBox(height: 16),
-              RopeButton(label: 'Oui', width: 200, height: 52, fontSize: 18, onTap: () => Navigator.pop(d, true)),
-              TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler', style: TextStyle(color: Sea.inkSoft))),
+              RopeButton(label: tr('Oui', 'Yes'), width: 200, height: 52, fontSize: 18, onTap: () => Navigator.pop(d, true)),
+              TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Annuler', 'Cancel'), style: TextStyle(color: Sea.inkSoft))),
             ]),
           ),
         ),
@@ -315,9 +354,9 @@ class _SaveGroupState extends State<_SaveGroup> {
           child: WoodPanel(
             padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Text('Remettre un code', style: TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
+              Text(tr('Remettre un code', 'Restore a code'), style: TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
               const SizedBox(height: 6),
-              const Text('Il remplace la partie de cet appareil.', style: TextStyle(color: Sea.inkSoft, fontSize: 15)),
+              Text(tr('Il remplace la partie de cet appareil.', 'It replaces the game on this device.'), style: TextStyle(color: Sea.inkSoft, fontSize: 15)),
               const SizedBox(height: 10),
               Material(
                 type: MaterialType.transparency,
@@ -338,10 +377,10 @@ class _SaveGroupState extends State<_SaveGroup> {
                   final t = await Clipboard.getData('text/plain');
                   if (t?.text != null) field.text = t!.text!;
                 },
-                child: const Text('Coller', style: TextStyle(color: Sea.title, fontWeight: FontWeight.w900)),
+                child: Text(tr('Coller', 'Paste'), style: TextStyle(color: Sea.title, fontWeight: FontWeight.w900)),
               ),
               RopeButton(
-                label: 'Remettre',
+                label: tr('Remettre', 'Restore'),
                 width: 200,
                 height: 52,
                 fontSize: 18,
@@ -351,7 +390,7 @@ class _SaveGroupState extends State<_SaveGroup> {
                   if (ok) {
                     Navigator.pop(d);
                   } else {
-                    set(() => error = 'Ce code n\'est pas une partie valide.');
+                    set(() => error = tr('Ce code n\'est pas une partie valide.', 'This code isn\'t a valid game.'));
                   }
                 },
               ),
@@ -385,7 +424,7 @@ class _UpdateBoxState extends State<_UpdateBox> {
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _msg = r.error ?? (r.upToDate ? 'Tu as la dernière version (build ${Updates.installed}).' : null);
+      _msg = r.error ?? (r.upToDate ? tr('Tu as la dernière version (build ${Updates.installed}).', 'You have the latest version (build ${Updates.installed}).') : null);
     });
     final v = r.version;
     if (v != null) await showUpdateDialog(context, v);
@@ -400,7 +439,7 @@ class _UpdateBoxState extends State<_UpdateBox> {
             icon: _busy
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5))
                 : const Icon(Icons.system_update_rounded, color: Sea.teal),
-            label: const Text('Vérifier les mises à jour', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900)),
+            label: Text(tr('Vérifier les mises à jour', 'Check for updates'), style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900)),
           ),
           if (_msg != null)
             Padding(
@@ -419,7 +458,7 @@ class _OldSaveLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TextButton(
         onPressed: () => _restore(context),
-        child: const Text('Récupérer mon ancienne sauvegarde Play Jeux',
+        child: Text(tr('Récupérer mon ancienne sauvegarde Play Jeux', 'Recover my old Play Games save'),
             textAlign: TextAlign.center, style: TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w800)),
       );
 
@@ -433,16 +472,16 @@ class _OldSaveLink extends StatelessWidget {
         child: WoodPanel(
           padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(cloud == null ? 'Aucune sauvegarde Play Jeux trouvée' : 'Récupérer cette partie ?',
+            Text(cloud == null ? tr('Aucune sauvegarde Play Jeux trouvée', 'No Play Games save found') : tr('Récupérer cette partie ?', 'Recover this game?'),
                 textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
             const SizedBox(height: 8),
             if (cloud != null)
-              Text('Niveau ${cloud.level}, ${shortNumber(cloud.totalGold)} or gagnés. Elle remplace la partie de cet appareil.',
+              Text(tr('Niveau ${cloud.level}, ${shortNumber(cloud.totalGold)} or gagnés. Elle remplace la partie de cet appareil.', 'Level ${cloud.level}, ${shortNumber(cloud.totalGold)} gold earned. It replaces the game on this device.'),
                   textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontSize: 15)),
             const SizedBox(height: 16),
             if (cloud != null)
-              RopeButton(label: 'Récupérer', width: 220, height: 52, fontSize: 18, onTap: () => Navigator.pop(d, true)),
-            TextButton(onPressed: () => Navigator.pop(d, false), child: Text(cloud == null ? 'OK' : 'Annuler', style: const TextStyle(color: Sea.inkSoft))),
+              RopeButton(label: tr('Récupérer', 'Recover'), width: 220, height: 52, fontSize: 18, onTap: () => Navigator.pop(d, true)),
+            TextButton(onPressed: () => Navigator.pop(d, false), child: Text(cloud == null ? 'OK' : tr('Annuler', 'Cancel'), style: const TextStyle(color: Sea.inkSoft))),
           ]),
         ),
       ),

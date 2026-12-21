@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../lang.dart';
 import '../data/cards.dart';
 import '../data/daily.dart';
 import '../data/features.dart';
@@ -35,15 +36,15 @@ Future<void> showShopSheet(BuildContext context, Player player) {
                 if (player.doublonTargets.isNotEmpty)
                   _WideOffer(
                     leading: const Icon(Icons.filter_none_rounded, color: Colors.white, size: 26),
-                    title: 'Doublon au choix',
-                    text: 'Un exemplaire de la carte que tu veux',
+                    title: tr('Doublon au choix', 'Duplicate of your choice'),
+                    text: tr('Un exemplaire de la carte que tu veux', 'One copy of the card you want'),
                     price: Player.doublonPrice,
-                    done: player.doublonBought ? 'Demain' : null,
+                    done: player.doublonBought ? tr('Demain', 'Tomorrow') : null,
                     enabled: player.scales >= Player.doublonPrice,
                     onBuy: () => _pickDoublon(ctx, player),
                   ),
                 if (player.canDrawMoreCards) ...[
-                  const _Section('Paquets de cartes'),
+                  _Section(tr('Paquets de cartes', 'Card packs')),
                   _PityBar(player: player),
                   _pairs([
                     for (final p in packs)
@@ -59,18 +60,18 @@ Future<void> showShopSheet(BuildContext context, Player player) {
                       ),
                   ]),
                 ] else
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.all(12),
-                    child: Text('Tu as déjà toutes les cartes.',
+                    child: Text(tr('Tu as déjà toutes les cartes.', 'You already have every card.'),
                         textAlign: TextAlign.center, style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
                   ),
               ],
-              _Section('Appâts',
+              _Section(tr('Appâts', 'Bait'),
                   trailing: player.doubleBaitUnlocked
-                      ? '${(player.bait != null ? 1 : 0) + (player.bait2 != null ? 1 : 0)} sur 2 prêts'
+                      ? tr('${(player.bait != null ? 1 : 0) + (player.bait2 != null ? 1 : 0)} sur 2 prêts', '${(player.bait != null ? 1 : 0) + (player.bait2 != null ? 1 : 0)} of 2 ready')
                       : null),
               _pairs([for (final b in Bait.values) _baitTile(player, b)]),
-              const _Section('Changeur'),
+              _Section(tr('Changeur', 'Exchange')),
               _Exchanger(player: player),
             ],
           );
@@ -104,7 +105,7 @@ Widget _baitTile(Player player, Bait b) {
   return _BaitTile(
     bait: b,
     price: price,
-    ready: in1 || in2 ? (n > 1 ? 'Prêt, $n plongées' : 'Prêt') : null,
+    ready: in1 || in2 ? (n > 1 ? tr('Prêt, $n plongées', 'Ready, $n dives') : tr('Prêt', 'Ready')) : null,
     enabled: (canSlot1 || canSlot2) && player.scales >= price,
     onBuy: () {
       Feel.play(Sfx.pieces);
@@ -119,7 +120,7 @@ Future<void> _pickDoublon(BuildContext context, Player player) async {
   final targets = [...player.doublonTargets]..sort((a, b) => b.rarity.index - a.rarity.index);
   // Même écran que le tirage : on fait défiler ses cartes et on choisit celle qui reçoit l'exemplaire.
   final c = await showCardUpgradePick(context, player, targets,
-      title: 'Doublon au choix', subtitle: 'Celle que tu choisis reçoit un exemplaire.', copies: true, canCancel: true);
+      title: tr('Doublon au choix', 'Duplicate of your choice'), subtitle: tr('Celle que tu choisis reçoit un exemplaire.', 'The one you choose gets one more copy.'), copies: true, canCancel: true);
   if (c != null && player.buyDoublon(c.id)) Feel.play(Sfx.carteRare);
 }
 
@@ -133,10 +134,10 @@ class _Awning extends StatelessWidget {
         child: Column(children: [
           const SizedBox(height: 26, width: double.infinity, child: CustomPaint(painter: _AwningPainter())),
           const SizedBox(height: 6),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: const [
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             GameIcon('shop', size: 34),
             SizedBox(width: 8),
-            Text('L\'échoppe', style: Sea.titleStyle),
+            Text(tr('L\'échoppe', 'The Shop'), style: Sea.titleStyle),
           ]),
         ]),
       );
@@ -255,13 +256,13 @@ class _DailyCard extends StatelessWidget {
         const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Carte du jour', style: TextStyle(color: Sea.title, fontWeight: FontWeight.w900, fontSize: 18)),
+            Text(tr('Carte du jour', 'Card of the day'), style: TextStyle(color: Sea.title, fontWeight: FontWeight.w900, fontSize: 18)),
             const SizedBox(height: 4),
             Text(card.describe(max(1, player.cardLevel(card.id))),
                 style: const TextStyle(color: Sea.ink, fontSize: 13.5, fontWeight: FontWeight.w600, height: 1.25)),
             const SizedBox(height: 10),
             player.dailyCardBought
-                ? const _Done('Achetée')
+                ? _Done(tr('Achetée', 'Bought'))
                 : PriceButton(
                     price: price,
                     onTap: player.scales < price
@@ -329,7 +330,7 @@ class _PityBar extends StatelessWidget {
         border: Border.all(color: CardRarity.legendaire.color, width: 2),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(left <= 1 ? 'Légendaire garantie au prochain paquet !' : 'Légendaire garantie dans $left paquets',
+        Text(left <= 1 ? tr('Légendaire garantie au prochain paquet !', 'Legendary guaranteed in the next pack!') : tr('Légendaire garantie dans $left paquets', 'Legendary guaranteed in $left packs'),
             textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF7A5200), fontWeight: FontWeight.w900, fontSize: 14)),
         const SizedBox(height: 7),
         Row(children: [
@@ -361,11 +362,11 @@ class _PackTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = pack == CardPack.marins ? const Color(0xFF3C8FE0) : (pack.atLeast ?? CardRarity.commune).color;
     final (what, icon) = switch (pack) {
-      CardPack.surprise => ('1 tirage', Icons.style_rounded),
-      CardPack.rare => ('Rare ou mieux', Icons.star_rounded),
-      CardPack.epique => ('Épique ou mieux', Icons.diamond_rounded),
-      CardPack.legendaire => ('Légendaire', Icons.workspace_premium_rounded),
-      CardPack.marins => ('Marin rare ou mieux', Icons.anchor_rounded),
+      CardPack.surprise => (tr('1 tirage', '1 draw'), Icons.style_rounded),
+      CardPack.rare => (tr('Rare ou mieux', 'Rare or better'), Icons.star_rounded),
+      CardPack.epique => (tr('Épique ou mieux', 'Epic or better'), Icons.diamond_rounded),
+      CardPack.legendaire => (tr('Légendaire', 'Legendary'), Icons.workspace_premium_rounded),
+      CardPack.marins => (tr('Marin rare ou mieux', 'Rare or better sailor'), Icons.anchor_rounded),
     };
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
@@ -559,7 +560,7 @@ class _ExchangerState extends State<_Exchanger> {
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: _part == f ? Sea.title : Sea.border, width: 2),
                   ),
-                  child: Text(f == 1 ? 'Tout' : '${(f * 100).round()} %',
+                  child: Text(f == 1 ? tr('Tout', 'All') : '${(f * 100).round()}$pct',
                       style: TextStyle(color: _part == f ? Colors.white : Sea.ink, fontWeight: FontWeight.w900, fontSize: 14)),
                 ),
               ),
@@ -577,7 +578,7 @@ class _ExchangerState extends State<_Exchanger> {
         ]),
         const SizedBox(height: 12),
         RopeButton(
-          label: 'Changer',
+          label: tr('Changer', 'Exchange'),
           height: 48,
           fontSize: 18,
           color: sell > 0 ? Sea.teal : const Color(0xFFAFC3C7),

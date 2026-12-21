@@ -1,3 +1,4 @@
+
 part of 'dive_game.dart';
 
 /// Un combat de boss en cours (monde 1 : points faibles et rafale ; mer préhistorique : poursuite, zones rouges).
@@ -64,7 +65,7 @@ abstract class _HuntFight implements _Fight {
       g.flash = 0.8;
       Feel.heavy();
       Feel.play(fish.s.boss ? Sfx.legendaire : Sfx.ferre);
-      g._showBanner(fish.s.boss ? 'Boss vaincu !' : 'Ferré !', fish.s.boss ? 2.4 : 1.4, const Color(0xFFFFD166));
+      g._showBanner(fish.s.boss ? tr('Boss vaincu !', 'Boss beaten!') : tr('Ferré !', 'Caught!'), fish.s.boss ? 2.4 : 1.4, const Color(0xFFFFD166));
       g.phase = DivePhase.ascending;
       return true;
     }
@@ -76,7 +77,7 @@ abstract class _HuntFight implements _Fight {
         onSecondChance();
         Feel.heavy();
         Feel.play(Sfx.ferre);
-        g._showBanner('Seconde chance !', 1.8, const Color(0xFFFFD166));
+        g._showBanner(tr('Seconde chance !', 'Second chance!'), 1.8, const Color(0xFFFFD166));
         return false;
       }
       g._boss = null;
@@ -87,7 +88,7 @@ abstract class _HuntFight implements _Fight {
       g.hooked = null;
       Feel.heavy();
       Feel.play(Sfx.echappe);
-      g._showBanner('Il s\'est échappé…', 2.2, const Color(0xFFFF8A80));
+      g._showBanner(tr('Il s\'est échappé…', 'It got away…'), 2.2, const Color(0xFFFF8A80));
       g.phase = DivePhase.ascending;
       return true;
     }
@@ -264,14 +265,14 @@ class _RedZoneFight extends _HuntFight {
           if ((hook - z.c).distance < z.r) {
             // Mordu une seule fois : il s'échappe.
             capture = 0;
-            _bitten('Croqué !');
+            _bitten(tr('Croqué !', 'Bitten!'));
             break;
           }
         }
         if (capture > 0 && zones.every((z) => z.done)) {
           zones.clear();
           waves++;
-          _gain(max(0.24, 0.30 - 0.015 * _depthRank), 'Vague esquivée !', hook - const Offset(0, 50));
+          _gain(max(0.24, 0.30 - 0.015 * _depthRank), tr('Vague esquivée !', 'Wave dodged!'), hook - const Offset(0, 50));
           state = 0;
           stateT = 0;
         }
@@ -359,7 +360,7 @@ class _RedZoneFight extends _HuntFight {
       final k = a / 0.35;
       canvas.drawCircle(c, r * (1 + 0.15 * k), Paint()..color = Color.fromRGBO(255, 40, 30, 0.55 * (1 - k)));
     }
-    _drawBar(canvas, w, 'Sors des zones rouges avant que le cercle blanc les touche !');
+    _drawBar(canvas, w, tr('Sors des zones rouges avant que le cercle blanc les touche !', 'Leave the red zones before the white circle reaches them!'));
   }
 }
 
@@ -452,12 +453,12 @@ class _LaneFight extends _HuntFight {
           if ((across - l.pos).abs() < _band / 2 && a < l.head && a > l.head - _bodyLen) {
             l.hit = true;
             capture = 0;
-            _bitten('Croqué !');
+            _bitten(tr('Croqué !', 'Bitten!'));
           }
         }
         if (capture > 0 && allOut) {
           waves++;
-          _gain((0.026 + 0.006 * lanes.length) - 0.003 * _depthRank, 'Esquivé !', hook - const Offset(0, 50));
+          _gain((0.026 + 0.006 * lanes.length) - 0.003 * _depthRank, tr('Esquivé !', 'Dodged!'), hook - const Offset(0, 50));
           lanes.clear();
           state = 0;
           stateT = 0;
@@ -585,6 +586,6 @@ class _LaneFight extends _HuntFight {
           length: _bodyLen, dir: l.vertical ? 1 : (l.dir > 0 ? 1 : -1), wobble: t * 10, variant: fish.variant, showMouth: false);
       canvas.restore();
     }
-    _drawBar(canvas, w, 'Il charge en ligne droite : sors des lignes rouges !');
+    _drawBar(canvas, w, tr('Il charge en ligne droite : sors des lignes rouges !', 'It charges in a straight line: leave the red lines!'));
   }
 }

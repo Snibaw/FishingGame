@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:archive/archive.dart' show GZipDecoder, GZipEncoder;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../lang.dart';
 import '../data/achievements.dart';
 import '../data/cards.dart';
 import '../data/daily.dart';
@@ -226,7 +227,7 @@ class Player extends ChangeNotifier {
   /// Ascension et niveau qui ouvrent chaque monde.
   static const worldAscensions = [0, 2, 5, 10];
   static const worldMinLevels = [1, 50, 100, 250];
-  static const worldNames = ['La mer', 'La mer préhistorique', 'Les mers volcaniques', 'La mer astrale'];
+  static List<String> get worldNames => [tr('La mer', 'The Sea'), tr('La mer préhistorique', 'The Prehistoric Sea'), tr('Les mers volcaniques', 'The Volcanic Seas'), tr('La mer astrale', 'The Astral Sea')];
 
   /// Mondes jouables.
   static const playableWorlds = 4;
@@ -676,7 +677,7 @@ class Player extends ChangeNotifier {
 
   /// Paliers d'ascension : plus on attend au-delà du niveau requis, meilleur est le tirage offert.
   static const ascensionTierOffsets = [0, 10, 20, 30];
-  static const ascensionTierNames = ['Tirage classique', 'Tirage rare', 'Tirage épique', 'Tirage légendaire'];
+  static List<String> get ascensionTierNames => [tr('Tirage classique', 'Classic draw'), tr('Tirage rare', 'Rare draw'), tr('Tirage épique', 'Epic draw'), tr('Tirage légendaire', 'Legendary draw')];
   static const ascensionTierMins = [CardRarity.commune, CardRarity.rare, CardRarity.epique, CardRarity.legendaire];
 
   /// Paliers de niveau pour un nombre d'ascensions donné.
@@ -1400,14 +1401,14 @@ class Player extends ChangeNotifier {
   static String _shortAmt(int n) {
     String f(double v, String u) {
       final t = v >= 100 ? v.toStringAsFixed(0) : v.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '');
-      return '${t.replaceAll('.', ',')}$u';
+      return '${t.dec}$u';
     }
     final abs = n.abs();
     final sign = n < 0 ? '-' : '';
     if (abs >= 1e18) return '$sign${f(abs / 1e18, 'Qi')}';
     if (abs >= 1e15) return '$sign${f(abs / 1e15, 'Qa')}';
     if (abs >= 1e12) return '$sign${f(abs / 1e12, 'T')}';
-    if (abs >= 1e9) return '$sign${f(abs / 1e9, 'Md')}';
+    if (abs >= 1e9) return tr('$sign${f(abs / 1e9, 'Md')}', '$sign${f(abs / 1e9, 'B')}');
     if (abs >= 1e6) return '$sign${f(abs / 1e6, 'M')}';
     if (abs >= 10000) return '$sign${f(abs / 1000, 'k')}';
     return '$n';
@@ -1422,16 +1423,16 @@ class Player extends ChangeNotifier {
     cycleBestDepth[world] = max(cycleBestDepth[world] ?? 0, maxDepth);
     switch (world) {
       case 1:
-        if (bestDepth2 > 0 && maxDepth > bestDepth2 + 0.5) broken.add(('rank_depth', 'Record de la mer préhistorique', '${maxDepth.round()} m'));
+        if (bestDepth2 > 0 && maxDepth > bestDepth2 + 0.5) broken.add(('rank_depth', tr('Record de la mer préhistorique', 'Prehistoric Sea record'), '${maxDepth.round()} m'));
         bestDepth2 = max(bestDepth2, maxDepth);
       case 2:
-        if (bestDepth3 > 0 && maxDepth > bestDepth3 + 0.5) broken.add(('rank_depth', 'Record des mers volcaniques', '${maxDepth.round()} m'));
+        if (bestDepth3 > 0 && maxDepth > bestDepth3 + 0.5) broken.add(('rank_depth', tr('Record des mers volcaniques', 'Volcanic Seas record'), '${maxDepth.round()} m'));
         bestDepth3 = max(bestDepth3, maxDepth);
       case 3:
-        if (bestDepth4 > 0 && maxDepth > bestDepth4 + 0.5) broken.add(('rank_depth', 'Record de la mer astrale', '${maxDepth.round()} m'));
+        if (bestDepth4 > 0 && maxDepth > bestDepth4 + 0.5) broken.add(('rank_depth', tr('Record de la mer astrale', 'Astral Sea record'), '${maxDepth.round()} m'));
         bestDepth4 = max(bestDepth4, maxDepth);
       default:
-        if (bestDepth > 0 && maxDepth > bestDepth + 0.5) broken.add(('rank_depth', 'Plongée la plus profonde', '${maxDepth.round()} m'));
+        if (bestDepth > 0 && maxDepth > bestDepth + 0.5) broken.add(('rank_depth', tr('Plongée la plus profonde', 'Deepest dive'), '${maxDepth.round()} m'));
         bestDepth = max(bestDepth, maxDepth);
     }
     final diveGold = catches.fold<int>(0, (a, c) => _safeSum(a, c.value));
@@ -1442,9 +1443,9 @@ class Player extends ChangeNotifier {
     cycleBestScales[wi] = max(cycleBestScales[wi], catches.fold<int>(0, (a, c) => a + c.scales));
     totalCatches += catches.length;
     totalChests += chests;
-    if (bestDiveGold > 0 && diveGold > bestDiveGold) broken.add(('rank_dive', 'Meilleure plongée', '${_shortAmt(diveGold)} or'));
+    if (bestDiveGold > 0 && diveGold > bestDiveGold) broken.add(('rank_dive', tr('Meilleure plongée', 'Best dive'), tr('${_shortAmt(diveGold)} or', '${_shortAmt(diveGold)} gold')));
     bestDiveGold = max(bestDiveGold, diveGold);
-    if (this.bestCombo > 0 && bestCombo > this.bestCombo) broken.add(('rank_combo', 'Meilleur combo', '×$bestCombo'));
+    if (this.bestCombo > 0 && bestCombo > this.bestCombo) broken.add(('rank_combo', tr('Meilleur combo', 'Best combo'), '×$bestCombo'));
     this.bestCombo = max(this.bestCombo, bestCombo);
     final biggestBefore = biggestFishCm;
     for (final c in catches) {
@@ -1454,7 +1455,7 @@ class Player extends ChangeNotifier {
       }
     }
     if (biggestBefore > 0 && biggestFishCm > biggestBefore) {
-      broken.add(('rank_size', 'Plus gros poisson', '${biggestFishCm.round()} cm'));
+      broken.add(('rank_size', tr('Plus gros poisson', 'Biggest fish'), '${biggestFishCm.round()} cm'));
     }
     if (unlocked(Feature.defis)) {
       todayChallenges();
@@ -2886,8 +2887,8 @@ class Player extends ChangeNotifier {
       }
       if (!found) _fromJson(const {});
       loadProblem = found
-          ? 'Ta sauvegarde était abîmée. Une copie récente a été remise en place.'
-          : 'Ta sauvegarde est illisible, et ses copies aussi. Elle a été mise de côté : récupère ta partie avec ton compte, la sauvegarde Google ou une partie exportée (Réglages).';
+          ? tr('Ta sauvegarde était abîmée. Une copie récente a été remise en place.', 'Your save was damaged. A recent copy has been restored.')
+          : tr('Ta sauvegarde est illisible, et ses copies aussi. Elle a été mise de côté : récupère ta partie avec ton compte, la sauvegarde Google ou une partie exportée (Réglages).', 'Your save can\'t be read, and neither can its copies. It has been set aside: recover your game with your account, the Google save or an exported game (Settings).');
     }
     _cachedStats = null;
     notifyListeners();
@@ -3531,14 +3532,16 @@ class ExcursionLoot {
 
 /// Paquets de cartes de l'échoppe.
 enum CardPack {
-  surprise('Paquet surprise', 'Un tirage de carte de plus, tout de suite.', 400, null),
-  rare('Paquet rare', 'Un tirage avec au moins une carte rare ou mieux.', 1000, CardRarity.rare),
-  epique('Paquet épique', 'Un tirage avec au moins une carte épique ou mieux.', 2500, CardRarity.epique),
-  legendaire('Paquet légendaire', 'Un tirage avec au moins une carte légendaire.', 14000, CardRarity.legendaire),
-  marins('Paquet de marins', 'Un tirage de marins, dont un rare ou mieux.', 800, null);
+  surprise(Tr('Paquet surprise', 'Surprise pack'), Tr('Un tirage de carte de plus, tout de suite.', 'One more card draw, right now.'), 400, null),
+  rare(Tr('Paquet rare', 'Rare pack'), Tr('Un tirage avec au moins une carte rare ou mieux.', 'A draw with at least one rare or better card.'), 1000, CardRarity.rare),
+  epique(Tr('Paquet épique', 'Epic pack'), Tr('Un tirage avec au moins une carte épique ou mieux.', 'A draw with at least one epic or better card.'), 2500, CardRarity.epique),
+  legendaire(Tr('Paquet légendaire', 'Legendary pack'), Tr('Un tirage avec au moins une carte légendaire.', 'A draw with at least one legendary card.'), 14000, CardRarity.legendaire),
+  marins(Tr('Paquet de marins', 'Sailor pack'), Tr('Un tirage de marins, dont un rare ou mieux.', 'A draw of sailors, including one rare or better.'), 800, null);
 
-  const CardPack(this.label, this.description, this.basePrice, this.atLeast);
-  final String label, description;
+  const CardPack(this._label, this._description, this.basePrice, this.atLeast);
+  final Tr _label, _description;
+  String get label => _label.text;
+  String get description => _description.text;
   final int basePrice;
   final CardRarity? atLeast;
 }

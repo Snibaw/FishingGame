@@ -1,3 +1,4 @@
+
 part of 'dive_game.dart';
 
 /// Mécanique de capture du Monde 4 (poissons de base + boss 50/100/150 m) :
@@ -56,7 +57,7 @@ class _ConstellationFight extends _HuntFight {
     for (final trap in _traps) {
       if ((p - trap).distance < 26) {
         capture -= 0.22;
-        _bitten('Étoile piège !');
+        _bitten(tr('Étoile piège !', 'Trap star!'));
         _spawnSet();
         return;
       }
@@ -66,7 +67,7 @@ class _ConstellationFight extends _HuntFight {
       Feel.light();
       _next++;
       if (_next >= _nodes.length) {
-        _gain(fish.s.boss ? 0.20 : 0.34, 'Constellation !', _nodes.last);
+        _gain(fish.s.boss ? 0.20 : 0.34, tr('Constellation !', 'Constellation!'), _nodes.last);
         _spawnSet();
       }
     }
@@ -78,7 +79,7 @@ class _ConstellationFight extends _HuntFight {
     _timer -= dt;
     if (_timer <= 0) {
       capture -= fish.s.boss ? 0.22 : 0.16;
-      _bitten('Éteinte !');
+      _bitten(tr('Éteinte !', 'Gone out!'));
       _spawnSet();
     }
     _checkEnd();
@@ -139,7 +140,7 @@ class _ConstellationFight extends _HuntFight {
       );
       g._text(canvas, '${i + 1}', p - const Offset(0, 9), size: 15, outline: true, center: true);
     }
-    _drawBar(canvas, w, 'Relie les étoiles dans l\'ordre (1 → 2 → 3…) !');
+    _drawBar(canvas, w, tr('Relie les étoiles dans l\'ordre (1 → 2 → 3…) !', 'Link the stars in order (1 → 2 → 3…)!'));
   }
 }
 
@@ -236,7 +237,7 @@ class _AstralEclipseFight extends _HuntFight {
           if (d > pi) d = 2 * pi - d;
           if (d * dist < 11) {
             _invuln = 1.0;
-            _bitten('Éclipsé !');
+            _bitten(tr('Éclipsé !', 'Eclipsed!'));
             break;
           }
         }
@@ -246,14 +247,14 @@ class _AstralEclipseFight extends _HuntFight {
       for (final o in _obstacles) {
         if ((hook - o).distance < 21) {
           _invuln = 1.0;
-          _bitten('Faille !');
+          _bitten(tr('Faille !', 'Rift!'));
           break;
         }
       }
     }
     if (_star != null && (hook - _star!).distance < 32) {
       _hits++;
-      _gain(0.095 - 0.008 * _rank, 'Étoile !', _star!);
+      _gain(0.095 - 0.008 * _rank, tr('Étoile !', 'Star!'), _star!);
       _spawnStar();
     }
     _checkEnd();
@@ -324,9 +325,9 @@ class _AstralEclipseFight extends _HuntFight {
     }
     drawFish(canvas, fish.s, c, length: min(w * 0.28, 108.0), dir: 1, wobble: t * 7, showMouth: false);
     if (!_armed) {
-      g._text(canvas, 'APPUIE POUR COMMENCER', Offset(w / 2, h * 0.84), size: 15, outline: true, center: true, color: const Color(0xFFFFFFFF));
+      g._text(canvas, tr('APPUIE POUR COMMENCER', 'TAP TO START'), Offset(w / 2, h * 0.84), size: 15, outline: true, center: true, color: const Color(0xFFFFFFFF));
     }
-    _drawBar(canvas, w, 'Évite les rayons & failles, attrape les étoiles !');
+    _drawBar(canvas, w, tr('Évite les rayons & failles, attrape les étoiles !', 'Avoid rays & rifts, catch the stars!'));
   }
 }
 
@@ -396,7 +397,7 @@ class _AstralSingularityFight extends _HuntFight {
         final rock = _center + Offset(cos(a) * ringR, sin(a) * ringR);
         if ((hook - rock).distance < 21) {
           _invuln = 1.0;
-          _bitten('Astéroïde !');
+          _bitten(tr('Astéroïde !', 'Asteroid!'));
           break;
         }
       }
@@ -404,7 +405,7 @@ class _AstralSingularityFight extends _HuntFight {
     // La singularité ne blesse plus quand l'objectif jaune est au centre (on doit pouvoir l'atteindre).
     if (!_shardInside && _invuln <= 0 && dC < 26) {
       _invuln = 1.0;
-      _bitten('Singularité !');
+      _bitten(tr('Singularité !', 'Singularity!'));
       final push = (hook - _center);
       final dir = push.distance > 1 ? push / push.distance : const Offset(0, 1);
       hook = _center + dir * 70;
@@ -412,7 +413,7 @@ class _AstralSingularityFight extends _HuntFight {
     }
     if (_shard != null && (hook - _shard!).distance < 32) {
       _count++;
-      _gain(0.085 - 0.006 * _rank, _shardInside ? 'Noyau pris !' : 'Supernova !', _shard!);
+      _gain(0.085 - 0.006 * _rank, _shardInside ? tr('Noyau pris !', 'Core taken!') : tr('Supernova !', 'Supernova!'), _shard!);
       _shardInside = !_shardInside;
       _spawnShard();
     }
@@ -484,8 +485,8 @@ class _AstralSingularityFight extends _HuntFight {
       canvas.drawCircle(hook, 20, Paint()..color = const Color(0x55FFFFFF));
     }
     if (!_armed) {
-      g._text(canvas, 'APPUIE POUR COMMENCER', Offset(w / 2, h * 0.84), size: 15, outline: true, center: true, color: const Color(0xFFFFFFFF));
+      g._text(canvas, tr('APPUIE POUR COMMENCER', 'TAP TO START'), Offset(w / 2, h * 0.84), size: 15, outline: true, center: true, color: const Color(0xFFFFFFFF));
     }
-    _drawBar(canvas, w, _shardInside ? 'Entre dans le cercle pour la boule jaune !' : 'Ressors du cercle vers l\'objectif doré !');
+    _drawBar(canvas, w, _shardInside ? tr('Entre dans le cercle pour la boule jaune !', 'Enter the circle for the yellow orb!') : tr('Ressors du cercle vers l\'objectif doré !', 'Leave the circle toward the golden goal!'));
   }
 }

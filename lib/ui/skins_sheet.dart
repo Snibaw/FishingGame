@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../lang.dart';
 import '../data/endgame.dart';
 import '../game/feel.dart';
 import '../game/sprites.dart';
@@ -25,7 +26,7 @@ Future<void> showSkinsSheet(BuildContext context, Player player) {
       listenable: player,
       builder: (ctx, _) => SafeArea(
         child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(12, 8, 12, 12), children: [
-          const Text('Ton bateau', style: Sea.titleStyle, textAlign: TextAlign.center),
+          Text(tr('Ton bateau', 'Your boat'), style: Sea.titleStyle, textAlign: TextAlign.center),
           const SizedBox(height: 12),
           for (final s in BoatSkin.values)
             if (_drawn(s)) _SkinTile(player: player, skin: s),
@@ -71,7 +72,7 @@ class _SkinTile extends StatelessWidget {
               Text(skin.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 18)),
               const SizedBox(height: 3),
               if (open)
-                Text(worn ? 'En mer' : 'Touche pour le prendre',
+                Text(worn ? tr('En mer', 'At sea') : tr('Touche pour le prendre', 'Tap to take it'),
                     style: TextStyle(color: worn ? Sea.rareShadow : Sea.title, fontWeight: FontWeight.w800, fontSize: 14))
               else ...[
                 Text(skin.how, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w600, fontSize: 13.5)),

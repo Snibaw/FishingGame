@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../lang.dart';
 import '../data/endgame.dart';
 import '../data/species.dart';
 import '../data/variants.dart';
@@ -84,7 +85,7 @@ Future<void> showPrepareSheet(BuildContext context, Player player, {required Voi
         return Padding(
           padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Préparer la plongée', style: Sea.titleStyle, textAlign: TextAlign.center),
+            Text(tr('Préparer la plongée', 'Prepare the dive'), style: Sea.titleStyle, textAlign: TextAlign.center),
             if (player.oath case final o?)
               Container(
                 margin: const EdgeInsets.only(top: 10),
@@ -94,11 +95,11 @@ Future<void> showPrepareSheet(BuildContext context, Player player, {required Voi
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: const Color(0xFF7A4DB8), width: 2),
                 ),
-                child: Text('Défi du cycle, ${o.label} : ${o.penalty.toLowerCase()}.',
+                child: Text(tr('Défi du cycle, ${o.label} : ${o.penalty.toLowerCase()}.', 'Cycle challenge, ${o.label}: ${o.penalty.toLowerCase()}.'),
                     style: const TextStyle(color: Color(0xFF5B3593), fontWeight: FontWeight.w800, fontSize: 14.5)),
               ),
             if (depths.length > 1) ...[
-              const _PrepTitle('Départ'),
+              _PrepTitle(tr('Départ', 'Start')),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final d in depths)
                   GestureDetector(
@@ -119,7 +120,7 @@ Future<void> showPrepareSheet(BuildContext context, Player player, {required Voi
                   ),
               ]),
             ],
-            const _PrepTitle('Appâts'),
+            _PrepTitle(tr('Appâts', 'Bait')),
             Container(
               padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
               decoration: Sea.row(0),
@@ -127,8 +128,8 @@ Future<void> showPrepareSheet(BuildContext context, Player player, {required Voi
                 Expanded(
                   child: Text(
                       baits.isEmpty
-                          ? 'Aucun appât prêt'
-                          : [for (final (b, n) in baits) n > 1 ? '${b.label} ($n plongées)' : b.label].join('\n'),
+                          ? tr('Aucun appât prêt', 'No bait ready')
+                          : [for (final (b, n) in baits) n > 1 ? tr('${b.label} ($n plongées)', '${b.label} ($n dives)') : b.label].join('\n'),
                       style: TextStyle(color: baits.isEmpty ? Sea.inkSoft : Sea.ink, fontWeight: FontWeight.w800, fontSize: 14.5)),
                 ),
                 TextButton(
@@ -136,12 +137,12 @@ Future<void> showPrepareSheet(BuildContext context, Player player, {required Voi
                     Navigator.of(ctx).pop();
                     onShop();
                   },
-                  child: const Text('Échoppe', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                  child: Text(tr('Échoppe', 'Shop'), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
                 ),
               ]),
             ),
             if (player.ascensions >= 6) ...[
-              const _PrepTitle('Défis'),
+              _PrepTitle(tr('Défis', 'Challenges')),
               _AltarPanel(player: player),
             ],
           ]),
@@ -180,13 +181,13 @@ Future<void> showEstateSheet(BuildContext context, Player player) {
         return Padding(
           padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Domaine', style: Sea.titleStyle, textAlign: TextAlign.center),
+            Text(tr('Domaine', 'Estate'), style: Sea.titleStyle, textAlign: TextAlign.center),
             const SizedBox(height: 12),
             _EstateTile(
               icon: 'constellation',
               colors: const [Color(0xFF3B3F9E), Color(0xFF17204F)],
               title: 'Constellations',
-              state: stars > 0 ? '$stars étoile${stars > 1 ? 's' : ''} à placer' : '${p.constellationNodes.length - 1} étoiles allumées',
+              state: stars > 0 ? tr('$stars étoile${stars > 1 ? 's' : ''} à placer', '$stars star${stars > 1 ? 's' : ''} to place') : tr('${p.constellationNodes.length - 1} étoiles allumées', '${p.constellationNodes.length - 1} stars lit'),
               todo: stars > 0,
               onTap: () => showConstellationsSheet(ctx, p),
             ),
@@ -194,7 +195,7 @@ Future<void> showEstateSheet(BuildContext context, Player player) {
               icon: 'monument',
               colors: const [Color(0xFFD9883B), Color(0xFF9A4F22)],
               title: 'Monuments',
-              state: affordable ? 'De quoi bâtir' : '$built sur ${Monument.values.length} bâtis',
+              state: affordable ? tr('De quoi bâtir', 'Ready to build') : tr('$built sur ${Monument.values.length} bâtis', '$built of ${Monument.values.length} built'),
               todo: affordable,
               onTap: () => showMonumentsSheet(ctx, p),
             ),
@@ -202,23 +203,23 @@ Future<void> showEstateSheet(BuildContext context, Player player) {
               icon: 'aquarium',
               colors: const [Color(0xFF22B5C4), Color(0xFF0B6C8E)],
               title: 'Aquarium',
-              state: tanks == 0 ? 'Aucun poisson exposé' : (p.aquariumCanFeed ? 'Les poissons ont faim' : '$tanks poisson${tanks > 1 ? 's' : ''} exposé${tanks > 1 ? 's' : ''}'),
+              state: tanks == 0 ? tr('Aucun poisson exposé', 'No fish on display') : (p.aquariumCanFeed ? tr('Les poissons ont faim', 'The fish are hungry') : tr('$tanks poisson${tanks > 1 ? 's' : ''} exposé${tanks > 1 ? 's' : ''}', '$tanks fish on display')),
               todo: tanks > 0 && p.aquariumCanFeed,
               onTap: () => showAquariumSheet(ctx, p),
             ),
             _EstateTile(
               icon: 'paw',
               colors: const [Color(0xFFF07F5E), Color(0xFFB04468)],
-              title: 'Compagnons',
-              state: crew == 0 ? 'Personne à bord' : '$crew à bord',
+              title: tr('Compagnons', 'Companions'),
+              state: crew == 0 ? tr('Personne à bord', 'No one aboard') : tr('$crew à bord', '$crew aboard'),
               onTap: () => showCompanionsSheet(ctx, p),
             ),
             if (skinCount(p) case (final got, final all) when all > 0)
               _EstateTile(
                 icon: 'port',
                 colors: const [Color(0xFF3C8FE0), Color(0xFF1D4E93)],
-                title: 'Ton bateau',
-                state: '$got sur $all gagnés',
+                title: tr('Ton bateau', 'Your boat'),
+                state: tr('$got sur $all gagnés', '$got of $all earned'),
                 onTap: () => showSkinsSheet(ctx, p),
               ),
             if (p.ascensions >= 10)
@@ -226,7 +227,7 @@ Future<void> showEstateSheet(BuildContext context, Player player) {
                 icon: 'bathyscaphe',
                 colors: const [Color(0xFF5B45B0), Color(0xFF2A1B66)],
                 title: 'Bathyscaphe',
-                state: p.canBuyBathyscaphe() ? 'Prêt à être amélioré' : 'Niveau ${p.bathyscapheStage} sur 4',
+                state: p.canBuyBathyscaphe() ? tr('Prêt à être amélioré', 'Ready to upgrade') : tr('Niveau ${p.bathyscapheStage} sur 4', 'Level ${p.bathyscapheStage} of 4'),
                 todo: !p.seenBathyscaphe || p.canBuyBathyscaphe(),
                 onTap: () => showBathyscapheSheet(ctx, p),
               ),
@@ -360,7 +361,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                       border: Border.all(color: const Color(0x8880DEEA), width: 1.5),
                     ),
                     child: Text(
-                      'Bonus permanents : +$bonusGold % or  /  +$bonusVar % variantes',
+                      tr('Bonus permanents : +$bonusGold % or  /  +$bonusVar % variantes', 'Permanent bonuses: +$bonusGold% gold  /  +$bonusVar% variants'),
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13),
                     ),
@@ -382,7 +383,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                     padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
                     child: Builder(builder: (_) {
                       String fmtDur(Duration d) {
-                        if (d <= Duration.zero) return 'Prêt';
+                        if (d <= Duration.zero) return tr('Prêt', 'Ready');
                         final h = d.inHours;
                         final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
                         final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
@@ -409,7 +410,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                   const Icon(Icons.restaurant_rounded, size: 14, color: Sea.coral),
                                   const SizedBox(width: 4),
                                   Expanded(
-                                    child: Text('Nourrir $feedUses/${Player.aquariumMaxUses}',
+                                    child: Text(tr('Nourrir $feedUses/${Player.aquariumMaxUses}', 'Feed $feedUses/${Player.aquariumMaxUses}'),
                                         style: const TextStyle(color: Sea.ink, fontSize: 12, fontWeight: FontWeight.w900)),
                                   ),
                                   Text(fmtDur(feedRem),
@@ -420,7 +421,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                       )),
                                 ]),
                                 const SizedBox(height: 2),
-                                const Text('×1,2 or pendant 2 h',
+                                Text(tr('×1,2 or pendant 2 h', '×1.2 gold for 2 h'),
                                     style: TextStyle(color: Color(0xFF6D4C41), fontSize: 12, fontWeight: FontWeight.w700)),
                                 const SizedBox(height: 4),
                                 FilledButton(
@@ -438,7 +439,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                   child: FittedBox(
                                     fit: BoxFit.scaleDown,
                                     child: Text(
-                                      feedUses >= Player.aquariumMaxUses ? 'Max (${fmtDur(feedRem)})' : 'Nourrir ${_fmt(p.aquariumFeedCost)}',
+                                      feedUses >= Player.aquariumMaxUses ? 'Max (${fmtDur(feedRem)})' : tr('Nourrir ${_fmt(p.aquariumFeedCost)}', 'Feed ${_fmt(p.aquariumFeedCost)}'),
                                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900),
                                     ),
                                   ),
@@ -463,7 +464,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                   const Icon(Icons.spa_rounded, size: 14, color: Sea.teal),
                                   const SizedBox(width: 4),
                                   Expanded(
-                                    child: Text('Déco $decorUses/${Player.aquariumMaxUses}',
+                                    child: Text(tr('Déco $decorUses/${Player.aquariumMaxUses}', 'Decor $decorUses/${Player.aquariumMaxUses}'),
                                         style: const TextStyle(color: Sea.ink, fontSize: 12, fontWeight: FontWeight.w900)),
                                   ),
                                   Text(fmtDur(decorRem),
@@ -474,7 +475,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                       )),
                                 ]),
                                 const SizedBox(height: 2),
-                                const Text('×1,1 var. pendant 2 h',
+                                Text(tr('×1,1 var. pendant 2 h', '×1.1 var. for 2 h'),
                                     style: TextStyle(color: Color(0xFF00695C), fontSize: 12, fontWeight: FontWeight.w700),
                                     overflow: TextOverflow.ellipsis),
                                 const SizedBox(height: 4),
@@ -493,7 +494,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                   child: FittedBox(
                                     fit: BoxFit.scaleDown,
                                     child: Text(
-                                      decorUses >= Player.aquariumMaxUses ? 'Max (${fmtDur(decorRem)})' : 'Décorer / ${_fmt(p.aquariumDecorGoldCost)}',
+                                      decorUses >= Player.aquariumMaxUses ? 'Max (${fmtDur(decorRem)})' : tr('Décorer / ${_fmt(p.aquariumDecorGoldCost)}', 'Decorate / ${_fmt(p.aquariumDecorGoldCost)}'),
                                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900),
                                     ),
                                   ),
@@ -541,8 +542,8 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                         children: [
                           Text(
                             lv > 0
-                                ? '${isAbyss ? 'Abysses ' : 'Bassin '}${i + 1} / $lv/$aquariumMaxLevel'
-                                : (isAbyss ? 'Abysses ${i + 1} (≥1000m)' : 'Bassin ${i + 1}'),
+                                ? tr('${isAbyss ? 'Abysses ' : 'Bassin '}${i + 1} / $lv/$aquariumMaxLevel', '${isAbyss ? 'Abyss ' : 'Tank '}${i + 1} / $lv/$aquariumMaxLevel')
+                                : (isAbyss ? tr('Abysses ${i + 1} (≥1000m)', 'Abyss ${i + 1} (≥1000m)') : tr('Bassin ${i + 1}', 'Tank ${i + 1}')),
                             style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 12),
                           ),
                           Expanded(
@@ -816,13 +817,13 @@ class _AquariumFishPickerState extends State<_AquariumFishPicker> {
       Padding(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Choisir un poisson', style: Sea.titleStyle),
+          Text(tr('Choisir un poisson', 'Choose a fish'), style: Sea.titleStyle),
           const SizedBox(height: 8),
           TextField(
             controller: _searchCtrl,
             onChanged: (v) => setState(() => _query = v),
             decoration: InputDecoration(
-              hintText: 'Rechercher une espèce…',
+              hintText: tr('Rechercher une espèce…', 'Search for a species…'),
               prefixIcon: const Icon(Icons.search_rounded, color: Sea.teal),
               suffixIcon: _query.isEmpty
                   ? null
@@ -878,11 +879,11 @@ class _AquariumFishPickerState extends State<_AquariumFishPicker> {
                       p.setTankFish(widget.tankIdx, sel.id, variant: _variant, mutation: _mutation);
                       Navigator.pop(context);
                     },
-                    child: const Text('Placer', style: TextStyle(fontWeight: FontWeight.w900)),
+                    child: Text(tr('Placer', 'Place'), style: TextStyle(fontWeight: FontWeight.w900)),
                   ),
                 ]),
                 const SizedBox(height: 8),
-                const Text('Variante pêchée', style: TextStyle(color: Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w800)),
+                Text(tr('Variante pêchée', 'Variant caught'), style: TextStyle(color: Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 4),
                 Wrap(spacing: 6, runSpacing: 4, children: [
                   for (final v in availVariants)
@@ -894,12 +895,12 @@ class _AquariumFishPickerState extends State<_AquariumFishPicker> {
                     ),
                 ]),
                 const SizedBox(height: 6),
-                const Text('Mutation pêchée', style: TextStyle(color: Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w800)),
+                Text(tr('Mutation pêchée', 'Mutation caught'), style: TextStyle(color: Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 4),
                 Wrap(spacing: 6, runSpacing: 4, children: [
                   for (final m in availMutations)
                     ChoiceChip(
-                      label: Text(m == Mutation.aucune ? 'Aucune' : m.label,
+                      label: Text(m == Mutation.aucune ? tr('Aucune', 'None') : m.label,
                           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                       selected: _mutation == m,
                       selectedColor: const Color(0xFFFFD54F).withValues(alpha: 0.45),
@@ -913,8 +914,8 @@ class _AquariumFishPickerState extends State<_AquariumFishPicker> {
       ),
       Expanded(
         child: owned.isEmpty
-            ? const Center(
-                child: Text('Aucun poisson trouvé.', style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
+            ? Center(
+                child: Text(tr('Aucun poisson trouvé.', 'No fish found.'), style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
               )
             : ListView.builder(
                 controller: widget.scroll,
@@ -925,7 +926,7 @@ class _AquariumFishPickerState extends State<_AquariumFishPicker> {
                   final e = p.bestiary[s.id];
                   final isSel = _selected?.id == s.id;
                   final subParts = <String>[
-                    'Rareté : ${s.rarity.label}',
+                    tr('Rareté : ${s.rarity.label}', 'Rarity: ${s.rarity.label}'),
                     if (e != null && e.variants.isNotEmpty) '${e.variants.length} var.',
                     if (e != null && e.mutations.isNotEmpty) '${e.mutations.length} mut.',
                   ];
@@ -989,26 +990,26 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
   void _showBonusSummary(BuildContext context, Player p) {
     final b = p.constellationBonuses;
     final items = <(String, String, Color)>[
-      if (b.goldPct > 0) ('Or de vente', '+${b.goldPct.round()} %', const Color(0xFFFFD54F)),
-      if (b.xpPct > 0) ('XP de pêche', '+${b.xpPct.round()} %', const Color(0xFFFFE082)),
-      if (b.airSec > 0) ('Air de plongée', '+${b.airSec.toStringAsFixed(b.airSec % 1 == 0 ? 0 : 1).replaceAll('.', ',')} s', const Color(0xFF4FC3F7)),
-      if (b.descentPct > 0) ('Vitesse de descente', '+${b.descentPct.round()} %', const Color(0xFF81D4FA)),
-      if (b.freeHits > 0) ('Chocs ignorés', '+${b.freeHits}', const Color(0xFF4FC3F7)),
-      if (b.bossLootPct > 0) ('Butin des boss', '+${b.bossLootPct.round()} %', const Color(0xFFFF7043)),
-      if (b.bossPearls > 0) ('Perles par boss', '+${b.bossPearls}', const Color(0xFFFFAB91)),
-      if (b.extraPowerUses > 0) ('Utilisations pouvoir', '+${b.extraPowerUses}', const Color(0xFFFF8A65)),
-      if (b.fleetPct > 0) ('Or de la flotte', '+${b.fleetPct.round()} %', const Color(0xFF66BB6A)),
-      if (b.interWorldFleet) ('Flotte inter-mondes', 'Actif', const Color(0xFF81C784)),
-      if (b.scalePct > 0) ('Écailles gagnées', '+${b.scalePct.round()} %', const Color(0xFFFFCA28)),
-      if (b.pearlPct > 0) ('Perles gagnées', '+${b.pearlPct.round()} %', const Color(0xFFFFE082)),
-      if (b.doubleBait) ('Double appât', 'Actif', const Color(0xFFFFCA28)),
-      if (b.variantPct > 0) ('Chance de variante', '+${b.variantPct.round()} %', const Color(0xFFBA68C8)),
-      if (b.mutationPct > 0) ('Chance de mutation', '+${b.mutationPct.round()} %', const Color(0xFFCE93D8)),
-      if (b.cardSlots > 0) ('Emplacements carte', '+${b.cardSlots}', const Color(0xFFE1BEE7)),
-      if (b.extraChoices > 0) ('Choix de carte', '+${b.extraChoices}', const Color(0xFFE1BEE7)),
+      if (b.goldPct > 0) (tr('Or de vente', 'Sale gold'), '+${b.goldPct.round()}$pct', const Color(0xFFFFD54F)),
+      if (b.xpPct > 0) (tr('XP de pêche', 'Fishing XP'), '+${b.xpPct.round()}$pct', const Color(0xFFFFE082)),
+      if (b.airSec > 0) (tr('Air de plongée', 'Dive air'), '+${b.airSec.toStringAsFixed(b.airSec % 1 == 0 ? 0 : 1).dec} s', const Color(0xFF4FC3F7)),
+      if (b.descentPct > 0) (tr('Vitesse de descente', 'Descent speed'), '+${b.descentPct.round()}$pct', const Color(0xFF81D4FA)),
+      if (b.freeHits > 0) (tr('Chocs ignorés', 'Ignored hits'), '+${b.freeHits}', const Color(0xFF4FC3F7)),
+      if (b.bossLootPct > 0) (tr('Butin des boss', 'Boss loot'), '+${b.bossLootPct.round()}$pct', const Color(0xFFFF7043)),
+      if (b.bossPearls > 0) (tr('Perles par boss', 'Pearls per boss'), '+${b.bossPearls}', const Color(0xFFFFAB91)),
+      if (b.extraPowerUses > 0) (tr('Utilisations pouvoir', 'Power uses'), '+${b.extraPowerUses}', const Color(0xFFFF8A65)),
+      if (b.fleetPct > 0) (tr('Or de la flotte', 'Fleet gold'), '+${b.fleetPct.round()}$pct', const Color(0xFF66BB6A)),
+      if (b.interWorldFleet) (tr('Flotte inter-mondes', 'Cross-world fleet'), tr('Actif', 'Active'), const Color(0xFF81C784)),
+      if (b.scalePct > 0) (tr('Écailles gagnées', 'Scales earned'), '+${b.scalePct.round()}$pct', const Color(0xFFFFCA28)),
+      if (b.pearlPct > 0) (tr('Perles gagnées', 'Pearls earned'), '+${b.pearlPct.round()}$pct', const Color(0xFFFFE082)),
+      if (b.doubleBait) (tr('Double appât', 'Double bait'), tr('Actif', 'Active'), const Color(0xFFFFCA28)),
+      if (b.variantPct > 0) (tr('Chance de variante', 'Variant chance'), '+${b.variantPct.round()}$pct', const Color(0xFFBA68C8)),
+      if (b.mutationPct > 0) (tr('Chance de mutation', 'Mutation chance'), '+${b.mutationPct.round()}$pct', const Color(0xFFCE93D8)),
+      if (b.cardSlots > 0) (tr('Emplacements carte', 'Card slots'), '+${b.cardSlots}', const Color(0xFFE1BEE7)),
+      if (b.extraChoices > 0) (tr('Choix de carte', 'Card choices'), '+${b.extraChoices}', const Color(0xFFE1BEE7)),
       if (b.startDepths.isNotEmpty)
         (
-          'Départs différés',
+          tr('Départs différés', 'Deep starts'),
           () {
             final sorted = b.startDepths.toList()..sort();
             final low = sorted.where((d) => d < 1000).map((d) => '${d.round()}\u00A0m').join(', ');
@@ -1024,9 +1025,9 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
       builder: (_) => AlertDialog(
         backgroundColor: Sea.cream,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: const BorderSide(color: Sea.border, width: 3)),
-        title: const Text('Bonus des Constellations', style: TextStyle(color: Sea.title, fontWeight: FontWeight.w900)),
+        title: Text(tr('Bonus des Constellations', 'Constellation bonuses'), style: TextStyle(color: Sea.title, fontWeight: FontWeight.w900)),
         content: items.isEmpty
-            ? const Text('Aucun nœud actif pour le moment.\nChoisis une première étoile autour du centre !', style: TextStyle(color: Sea.inkSoft))
+            ? Text(tr('Aucun nœud actif pour le moment.\nChoisis une première étoile autour du centre !', 'No active node yet.\nChoose a first star around the center!'), style: TextStyle(color: Sea.inkSoft))
             : SizedBox(
                 width: 300,
                 child: ListView.separated(
@@ -1058,7 +1059,7 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
                 ),
               ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Fermer', style: TextStyle(color: Sea.title, fontWeight: FontWeight.w900))),
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr('Fermer', 'Close'), style: TextStyle(color: Sea.title, fontWeight: FontWeight.w900))),
         ],
       ),
     );
@@ -1102,11 +1103,11 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
                             borderRadius: BorderRadius.circular(22),
                             side: const BorderSide(color: Sea.border, width: 3),
                           ),
-                          title: const Text('Réinitialiser ?', style: TextStyle(color: Sea.title, fontWeight: FontWeight.w900)),
+                          title: Text(tr('Réinitialiser ?', 'Reset?'), style: TextStyle(color: Sea.title, fontWeight: FontWeight.w900)),
                           content: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Text('Coût : ', style: TextStyle(color: Sea.ink, fontSize: 15, fontWeight: FontWeight.w700)),
+                              Text(tr('Coût : ', 'Cost: '), style: TextStyle(color: Sea.ink, fontSize: 15, fontWeight: FontWeight.w700)),
                               const GameIcon('pearl', size: 20),
                               Text(' $cost', style: const TextStyle(color: Sea.ink, fontSize: 16, fontWeight: FontWeight.w900)),
                             ],
@@ -1114,12 +1115,12 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
                           actions: [
                             TextButton(
                               onPressed: () => Navigator.of(d).pop(false),
-                              child: const Text('Annuler', style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800)),
+                              child: Text(tr('Annuler', 'Cancel'), style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800)),
                             ),
                             FilledButton(
                               style: FilledButton.styleFrom(backgroundColor: Sea.coral, foregroundColor: Colors.white),
                               onPressed: p.pearls >= cost ? () => Navigator.of(d).pop(true) : null,
-                              child: const Text('Confirmer', style: TextStyle(fontWeight: FontWeight.w900)),
+                              child: Text(tr('Confirmer', 'Confirm'), style: TextStyle(fontWeight: FontWeight.w900)),
                             ),
                           ],
                         ),
@@ -1131,10 +1132,10 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
                     }
                   : null,
               style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8), minimumSize: const Size(0, 32)),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Remettre à zéro ', style: TextStyle(color: Sea.coral, fontWeight: FontWeight.w800, fontSize: 13)),
+                  Text(tr('Remettre à zéro ', 'Reset '), style: TextStyle(color: Sea.coral, fontWeight: FontWeight.w800, fontSize: 13)),
                   GameIcon('pearl', size: 15),
                   Text(' ${Player.constellationResetCost}', style: TextStyle(color: Sea.coral, fontWeight: FontWeight.w900, fontSize: 12)),
                 ],
@@ -1157,7 +1158,7 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
                     const SizedBox(width: 5),
                     Flexible(
                       child: Text(
-                        '${p.ascStarsFree} / ${Player.maxConstellationStars} étoiles',
+                        tr('${p.ascStarsFree} / ${Player.maxConstellationStars} étoiles', '${p.ascStarsFree} / ${Player.maxConstellationStars} stars'),
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13),
                       ),
@@ -1178,10 +1179,10 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: Sea.rowBBorder, width: 2),
                   ),
-                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Icon(Icons.bar_chart_rounded, color: Sea.title, size: 16),
                     SizedBox(width: 4),
-                    Text('Bonus', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 13)),
+                    Text(tr('Bonus', 'Bonuses'), style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 13)),
                   ]),
                 ),
               ),
@@ -1270,7 +1271,7 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(color: Sea.border, width: 1.5),
                           ),
-                          child: const Text('Glisse et pince pour explorer',
+                          child: Text(tr('Glisse et pince pour explorer', 'Drag and pinch to explore'),
                               style: TextStyle(color: Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w700)),
                         ),
                       ),
@@ -1310,10 +1311,10 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
                       ),
                       child: Text(
                         switch (sel.tier) {
-                          ConstellationTier.core => 'ORIGINE',
-                          ConstellationTier.minor => 'PASSIF',
+                          ConstellationTier.core => tr('ORIGINE', 'ORIGIN'),
+                          ConstellationTier.minor => tr('PASSIF', 'PASSIVE'),
                           ConstellationTier.notable => 'NOTABLE',
-                          ConstellationTier.keystone => 'CLÉ DE VOÛTE',
+                          ConstellationTier.keystone => tr('CLÉ DE VOÛTE', 'KEYSTONE'),
                         },
                         style: TextStyle(color: selColor, fontWeight: FontWeight.w900, fontSize: 12, letterSpacing: 0.5),
                       ),
@@ -1335,9 +1336,9 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
                         child: Text(bLine, style: const TextStyle(color: Sea.inkSoft, fontSize: 12)),
                       ),
                   if (!selOwned && !selAdjacent)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(top: 2),
-                      child: Text('Relie d\'abord une étoile voisine', style: TextStyle(color: Sea.coralShadow, fontSize: 12, fontWeight: FontWeight.w700)),
+                      child: Text(tr('Relie d\'abord une étoile voisine', 'Link a neighboring star first'), style: TextStyle(color: Sea.coralShadow, fontSize: 12, fontWeight: FontWeight.w700)),
                     ),
                 ]),
               ),
@@ -1349,7 +1350,7 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
                     color: Sea.teal,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Text('Allumée', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+                  child: Text(tr('Allumée', 'Lit'), style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
                 )
               else
                 FilledButton(
@@ -1364,7 +1365,7 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
                           p.buyConstellationNode(sel.id);
                         }
                       : null,
-                  child: Text('Allumer\n${sel.cost} étoile${sel.cost > 1 ? 's' : ''}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, height: 1.15)),
+                  child: Text(tr('Allumer\n${sel.cost} étoile${sel.cost > 1 ? 's' : ''}', 'Light up\n${sel.cost} star${sel.cost > 1 ? 's' : ''}'), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, height: 1.15)),
                 ),
             ]),
           ),
@@ -1612,7 +1613,7 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
   Widget build(BuildContext context) {
     final p = widget.player;
     return Column(children: [
-      _topBar(context, 'Compagnons'),
+      _topBar(context, tr('Compagnons', 'Companions')),
       Expanded(
         child: ClipRRect(
           borderRadius: BorderRadius.circular(18),
@@ -1715,13 +1716,13 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                               decoration: BoxDecoration(color: Sea.teal, borderRadius: BorderRadius.circular(8)),
-                              child: const Text('Actif', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+                              child: Text(tr('Actif', 'Active'), style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
                             ),
                           ],
                         ]),
                         const SizedBox(height: 4),
                         Text(
-                          unlocked ? _view.descriptionAt(lv) : 'Débloqué à l\'Ascension\u00A0${_view.ascensions}',
+                          unlocked ? _view.descriptionAt(lv) : tr('Débloqué à l\'Ascension\u00A0${_view.ascensions}', 'Unlocked at Ascension\u00A0${_view.ascensions}'),
                           textAlign: TextAlign.center,
                           style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w700),
                         ),
@@ -1743,7 +1744,7 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                                 p.selectMascot(active ? null : _view);
                               },
                               icon: Icon(active ? Icons.check_circle_rounded : Icons.sailing_rounded, size: 18),
-                              label: Text(active ? 'Embarqué' : 'Embarquer', style: const TextStyle(fontWeight: FontWeight.w900)),
+                              label: Text(active ? tr('Embarqué', 'Aboard') : tr('Embarquer', 'Take aboard'), style: const TextStyle(fontWeight: FontWeight.w900)),
                             ),
                           if (lv < Mascot.maxLevel && unlocked)
                             FilledButton.icon(
@@ -1757,7 +1758,7 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                               icon: const GameIcon('coin', size: 18),
                               label: Row(mainAxisSize: MainAxisSize.min, children: [
                                 Text(
-                                  '${lv == 0 ? 'Adopter' : 'Niv. ${lv + 1}'} / ${_fmt(p.mascotCost(_view))}',
+                                  tr('${lv == 0 ? 'Adopter' : 'Niv. ${lv + 1}'} / ${_fmt(p.mascotCost(_view))}', '${lv == 0 ? 'Adopt' : 'Lv. ${lv + 1}'} / ${_fmt(p.mascotCost(_view))}'),
                                   style: const TextStyle(fontWeight: FontWeight.w900),
                                 ),
                                 if (p.mascotNacre(_view) > 0) ...[
@@ -1824,7 +1825,7 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                                 ),
                               ),
                               Text(
-                                p.ascensions >= m.ascensions ? 'niv. ${p.mascotLevel(m)}' : 'A${m.ascensions}',
+                                p.ascensions >= m.ascensions ? tr('niv. ${p.mascotLevel(m)}', 'lv. ${p.mascotLevel(m)}') : 'A${m.ascensions}',
                                 style: TextStyle(color: _view == m ? Sea.inkSoft : Colors.white70, fontSize: 12, fontWeight: FontWeight.w700),
                               ),
                             ]),
@@ -1967,7 +1968,7 @@ class _MonumentsScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  '$builtCount/$totalCount bâtis',
+                  tr('$builtCount/$totalCount bâtis', '$builtCount/$totalCount built'),
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12),
                 ),
               ),
@@ -2033,7 +2034,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
     final wName = Player.worldNames[(newStage - 1).clamp(0, Player.worldNames.length - 1)];
     final seq = ++_unlockSeq;
     setState(() {
-      _unlockedWorldMsg = 'Monde $newStage englouti débloqué\n$wName (1000–2000 m)';
+      _unlockedWorldMsg = tr('Monde $newStage englouti débloqué\n$wName (1000–2000 m)', 'Sunken world $newStage unlocked\n$wName (1000–2000 m)');
     });
     Future.delayed(const Duration(milliseconds: 2600), () {
       if (mounted && _unlockSeq == seq) {
@@ -2115,14 +2116,14 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
             child: Row(children: [
               const GameIcon('bathyscaphe', size: 28),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(
-                    'Bathyscaphe des Abysses',
+                    tr('Bathyscaphe des Abysses', 'Bathyscaphe of the Abyss'),
                     style: TextStyle(color: Sea.ink, fontSize: 19, fontWeight: FontWeight.w900),
                   ),
                   Text(
-                    'Il ouvre chaque monde de 1000 à 2000 m.',
+                    tr('Il ouvre chaque monde de 1000 à 2000 m.', 'It opens each world from 1000 to 2000 m.'),
                     style: TextStyle(color: Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w700),
                   ),
                 ]),
@@ -2134,7 +2135,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Text(
-                  'Niv. $stage/4',
+                  tr('Niv. $stage/4', 'Lv. $stage/4'),
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12),
                 ),
               ),
@@ -2258,7 +2259,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                                 border: Border.all(color: Colors.white30),
                               ),
                               child: Text(
-                                maxed ? 'Profondeur max : 2000 m' : 'Profondeur : $depthMeters m',
+                                maxed ? tr('Profondeur max : 2000 m', 'Max depth: 2000 m') : tr('Profondeur : $depthMeters m', 'Depth: $depthMeters m'),
                                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12),
                               ),
                             ),
@@ -2341,7 +2342,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Niv. ${i + 1}',
+                              tr('Niv. ${i + 1}', 'Lv. ${i + 1}'),
                               style: TextStyle(
                                 color: i < stage
                                     ? const Color(0xFF2E7D32)
@@ -2369,8 +2370,8 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: const Color(0xFF43A047), width: 2),
                     ),
-                    child: const Text(
-                      'Bathyscaphe complet ! Les Abysses (1000–2000 m) sont ouverts pour les 4 mondes (avec Surcharge de canne 10).',
+                    child: Text(
+                      tr('Bathyscaphe complet ! Les Abysses (1000–2000 m) sont ouverts pour les 4 mondes (avec Surcharge de canne 10).', 'Bathyscaphe complete! The Abyss (1000–2000 m) is open in all 4 worlds (with Rod Overcharge 10).'),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Color(0xFF1B5E20), fontWeight: FontWeight.w900, fontSize: 13),
                     ),
@@ -2387,12 +2388,12 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Prochaine amélioration : Niveau ${stage + 1}',
+                          tr('Prochaine amélioration : Niveau ${stage + 1}', 'Next upgrade: Level ${stage + 1}'),
                           style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Ouvre $worldLabel de 1000 à 2000 m',
+                          tr('Ouvre $worldLabel de 1000 à 2000 m', 'Opens ${worldLabel.replaceFirst('The ', 'the ')} from 1000 to 2000 m'),
                           style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 12),
                         ),
                         const SizedBox(height: 10),
@@ -2404,36 +2405,36 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                         _reqRow(
                           ok: bDone >= bNeed,
                           label: switch (stage) {
-                            1 => 'Boss vaincus, monde 1 profond',
-                            2 => 'Boss Apex vaincus, tous les mondes',
-                            3 => 'Boss Apex vaincus, monde 3 profond',
-                            _ => 'Boss vaincus, tous les mondes',
+                            1 => tr('Boss vaincus, monde 1 profond', 'Bosses beaten, deep world 1'),
+                            2 => tr('Boss Apex vaincus, tous les mondes', 'Apex bosses beaten, all worlds'),
+                            3 => tr('Boss Apex vaincus, monde 3 profond', 'Apex bosses beaten, deep world 3'),
+                            _ => tr('Boss vaincus, tous les mondes', 'Bosses beaten, all worlds'),
                           },
                           value: '$bDone / $bNeed',
                         ),
                         _reqRow(
                           ok: wallet >= nextGold,
                           icon: 'coin',
-                          label: 'Or du monde ${stage + 1}',
+                          label: tr('Or du monde ${stage + 1}', 'World ${stage + 1} gold'),
                           value: '${_fmt(wallet)} / ${_fmt(nextGold)}',
                         ),
                         _reqRow(
                           ok: p.scales >= nextScales,
                           icon: 'scale',
-                          label: 'Écailles',
+                          label: tr('Écailles', 'Scales'),
                           value: '${_fmt(p.scales)} / ${_fmt(nextScales)}',
                         ),
                         _reqRow(
                           ok: p.pearls >= nextPearls,
                           icon: 'pearl',
-                          label: 'Perles',
+                          label: tr('Perles', 'Pearls'),
                           value: '${_fmt(p.pearls)} / ${_fmt(nextPearls)}',
                         ),
                         if (nextNacre > 0)
                           _reqRow(
                             ok: p.blackNacre >= nextNacre,
                             icon: 'black_nacre',
-                            label: 'Nacre noire',
+                            label: tr('Nacre noire', 'Black nacre'),
                             value: '${p.blackNacre} / $nextNacre',
                           ),
                         const SizedBox(height: 8),
@@ -2456,8 +2457,8 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                                 : null,
                             child: Text(
                               canBuy
-                                  ? 'Améliorer au niveau ${stage + 1}'
-                                  : 'Conditions non remplies',
+                                  ? tr('Améliorer au niveau ${stage + 1}', 'Upgrade to level ${stage + 1}')
+                                  : tr('Conditions non remplies', 'Requirements not met'),
                               style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
                             ),
                           ),
@@ -2561,7 +2562,7 @@ class _MonumentCard extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(color: Sea.teal, borderRadius: BorderRadius.circular(10)),
-                        child: Text('Niv. $lv/${Monument.maxStars}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+                        child: Text(tr('Niv. $lv/${Monument.maxStars}', 'Lv. $lv/${Monument.maxStars}'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
                       ),
                   ]),
                   const SizedBox(height: 6),
@@ -2571,8 +2572,8 @@ class _MonumentCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   if (maxed)
-                    const Text(
-                      'Monument au maximum',
+                    Text(
+                      tr('Monument au maximum', 'Monument at max level'),
                       style: TextStyle(color: Color(0xFF11998D), fontWeight: FontWeight.w900, fontSize: 12),
                     )
                   else
@@ -2595,7 +2596,7 @@ class _MonumentCard extends StatelessWidget {
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            Text(built ? 'Niveau ${lv + 1}  ' : 'Bâtir  ', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900)),
+                            Text(built ? tr('Niveau ${lv + 1}  ', 'Level ${lv + 1}  ') : tr('Bâtir  ', 'Build  '), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900)),
                             const GameIcon('coin', size: 17),
                             const SizedBox(width: 4),
                             Text(_fmt(cost), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
@@ -2718,10 +2719,10 @@ class _AltarPanel extends StatelessWidget {
       };
 
   static List<String> _rewardsOf(Curse c) => switch (c) {
-        Curse.nuitNoire => const ['+40 % écailles', '+40 % variantes'],
-        Curse.eauxDechainees => const ['+50 % or', '+50 % XP'],
-        Curse.sansFilet => const ['+50 % perles boss & coffres'],
-        Curse.pressionMortelle => const ['+75 % poissons rares+'],
+        Curse.nuitNoire => [tr('+40 % écailles', '+40% scales'), tr('+40 % variantes', '+40% variants')],
+        Curse.eauxDechainees => [tr('+50 % or', '+50% gold'), tr('+50 % XP', '+50% XP')],
+        Curse.sansFilet => [tr('+50 % perles boss & coffres', '+50% boss pearls & chests')],
+        Curse.pressionMortelle => [tr('+75 % poissons rares+', '+75% rare+ fish')],
       };
 
   @override
@@ -2838,13 +2839,13 @@ class _AltarPanel extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Boss Apex', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+                            Text(tr('Boss Apex', 'Apex bosses'), style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
                             Text(
                               unlocked
-                                  ? '+150 % d\'or, d\'XP et de nacre, +${Player.apexBossPearls} perles. Encore ${p.apexRemaining} sur ${p.apexTotal}.'
+                                  ? tr('+150 % d\'or, d\'XP et de nacre, +${Player.apexBossPearls} perles. Encore ${p.apexRemaining} sur ${p.apexTotal}.', '+150% gold, XP and nacre, +${Player.apexBossPearls} pearls. ${p.apexRemaining} of ${p.apexTotal} left.')
                                   : (!ascOk
-                                      ? 'À partir de l\'ascension 7'
-                                      : 'Bats tous les boss du monde ($cDone/$cNeed)'),
+                                      ? tr('À partir de l\'ascension 7', 'From ascension 7')
+                                      : tr('Bats tous les boss du monde ($cDone/$cNeed)', 'Beat every boss in this world ($cDone/$cNeed)')),
                               style: const TextStyle(color: Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w700),
                             ),
                           ],

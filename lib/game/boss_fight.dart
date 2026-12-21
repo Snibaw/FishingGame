@@ -1,3 +1,4 @@
+
 part of 'dive_game.dart';
 
 /// Point faible d'un boss : position sur son corps (en parts de sa longueur et de sa hauteur),
@@ -222,7 +223,7 @@ class _BossFight implements _Fight {
       if (chargeWarn > 0) {
         chargeWarn -= dt;
         if (chargeWarn <= 0) {
-          _miss('Il te percute !');
+          _miss(tr('Il te percute !', 'It rams you!'));
           nextCharge = 3.2 - 0.3 * tier;
         }
       } else {
@@ -233,7 +234,7 @@ class _BossFight implements _Fight {
           chargeDir = g.rng.nextBool() ? 1 : -1;
           swipeFrom = null;
           Feel.medium();
-          g._showBanner('Il charge !', 1.0, const Color(0xFFFF8A65));
+          g._showBanner(tr('Il charge !', 'It charges!'), 1.0, const Color(0xFFFF8A65));
         }
       }
     }
@@ -243,7 +244,7 @@ class _BossFight implements _Fight {
     if (capture >= 1) {
       _win();
     } else if (capture <= 0) {
-      _lose('Il s\'est échappé…');
+      _lose(tr('Il s\'est échappé…', 'It got away…'));
     }
   }
 
@@ -294,7 +295,7 @@ class _BossFight implements _Fight {
       salvo.add(_Numbered((p.dx - center.dx) / _len, (p.dy - center.dy) / _spanH, i, deadline, born));
     }
     Feel.medium();
-    g._showBanner('Rafale ! Dans l\'ordre !', 1.0, const Color(0xFFFFD166));
+    g._showBanner(tr('Rafale ! Dans l\'ordre !', 'Burst! In order!'), 1.0, const Color(0xFFFFD166));
   }
 
   Offset _salvoPos(_Numbered n) => center + Offset(n.u * _len, n.v * _spanH);
@@ -304,7 +305,7 @@ class _BossFight implements _Fight {
     // Ne jamais faire perdre le round tant que tous les cercles numérotés ne sont pas apparus.
     if (salvo.any((n) => salvoT < n.born)) return;
     // Un rond s'éteint avant d'être touché : la rafale est ratée.
-    if (salvo.any((n) => salvoT > n.life + _WeakPoint.grace)) _salvoFail('Trop lent !');
+    if (salvo.any((n) => salvoT > n.life + _WeakPoint.grace)) _salvoFail(tr('Trop lent !', 'Too slow!'));
   }
 
   void _salvoFail(String text) {
@@ -326,7 +327,7 @@ class _BossFight implements _Fight {
     }
     if (best == null || bestD > 56) return;
     if (best.n != salvoNext) {
-      _salvoFail('Pas dans l\'ordre !');
+      _salvoFail(tr('Pas dans l\'ordre !', 'Not in order!'));
       return;
     }
     salvo.remove(best);
@@ -357,7 +358,7 @@ class _BossFight implements _Fight {
         capture = min(1.0, capture + _perfectGain);
         hitFlash = 0.3;
         Feel.medium();
-        g._floaters.add(_Floater('Touché !', p.dx, p.dy + g.camY - 30, const Color(0xFFFFD166), big: true));
+        g._floaters.add(_Floater(tr('Touché !', 'Hit!'), p.dx, p.dy + g.camY - 30, const Color(0xFFFFD166), big: true));
         tuto = 2;
         tutoTime = 0;
       }
@@ -405,13 +406,13 @@ class _BossFight implements _Fight {
         streak = 0;
         Feel.light();
       }
-      g._floaters.add(_Floater(perfect ? (comboMult > 1 ? 'Parfait ! ×$comboMult' : 'Parfait !') : 'Trop tôt', p.dx, p.dy + g.camY - 30,
+      g._floaters.add(_Floater(perfect ? (comboMult > 1 ? tr('Parfait ! ×$comboMult', 'Perfect! ×$comboMult') : tr('Parfait !', 'Perfect!')) : tr('Trop tôt', 'Too early'), p.dx, p.dy + g.camY - 30,
           perfect ? const Color(0xFFFFD166) : const Color(0xFFFFFFFF),
           big: perfect));
     } else if (best != null && bestD > 110 && harpoon < 1 && t - lastMissTap > 0.8) {
       // Taper loin des points faibles le fait tirer plus fort (une fois par rafale, pas à chaque doigt).
       lastMissTap = t;
-      _miss('À côté !');
+      _miss(tr('À côté !', 'Missed!'));
     }
   }
 
@@ -423,7 +424,7 @@ class _BossFight implements _Fight {
       chargeWarn = 0;
       nextCharge = 3.2 - 0.3 * tier;
       Feel.light();
-      g._floaters.add(_Floater('Esquivé !', p.dx, p.dy + g.camY - 30, const Color(0xFF80DEEA), big: true));
+      g._floaters.add(_Floater(tr('Esquivé !', 'Dodged!'), p.dx, p.dy + g.camY - 30, const Color(0xFF80DEEA), big: true));
     }
   }
 
@@ -435,7 +436,7 @@ class _BossFight implements _Fight {
     _shift -= 6;
     Feel.heavy();
     Feel.play(Sfx.ferre);
-    g._showBanner('Rafale parfaite !', 1.2, const Color(0xFFFFD166));
+    g._showBanner(tr('Rafale parfaite !', 'Perfect burst!'), 1.2, const Color(0xFFFFD166));
   }
 
   void _late(Offset at) {
@@ -443,7 +444,7 @@ class _BossFight implements _Fight {
     capture = max(0.0, capture - 0.04);
     _shift += 2;
     Feel.light();
-    g._floaters.add(_Floater('Trop tard', at.dx, at.dy + g.camY - 30, const Color(0xFFFFCCBC)));
+    g._floaters.add(_Floater(tr('Trop tard', 'Too late'), at.dx, at.dy + g.camY - 30, const Color(0xFFFFCCBC)));
   }
 
   void _miss(String text) {
@@ -462,7 +463,7 @@ class _BossFight implements _Fight {
     g.flash = 0.8;
     Feel.heavy();
     Feel.play(Sfx.legendaire);
-    g._showBanner('Boss vaincu !', 2.4, const Color(0xFFFFD166));
+    g._showBanner(tr('Boss vaincu !', 'Boss beaten!'), 2.4, const Color(0xFFFFD166));
     g.phase = DivePhase.ascending;
   }
 
@@ -477,7 +478,7 @@ class _BossFight implements _Fight {
       spawnTimer = 0.6;
       Feel.heavy();
       Feel.play(Sfx.ferre);
-      g._showBanner('Seconde chance !', 1.8, const Color(0xFFFFD166));
+      g._showBanner(tr('Seconde chance !', 'Second chance!'), 1.8, const Color(0xFFFFD166));
       return;
     }
     g._boss = null;
@@ -634,14 +635,14 @@ class _BossFight implements _Fight {
       ..close();
     canvas.drawPath(path, Paint()..color = const Color(0xFF0B2B36)..style = PaintingStyle.stroke..strokeWidth = 8..strokeJoin = StrokeJoin.round);
     canvas.drawPath(path, Paint()..color = const Color(0xFFFFD166));
-    g._text(canvas, 'Glisse !', Offset(x, y + 50), size: 24, outline: true, center: true);
+    g._text(canvas, tr('Glisse !', 'Swipe!'), Offset(x, y + 50), size: 24, outline: true, center: true);
   }
 
   void _drawTuto(Canvas canvas, double w, double h) {
     final (title, text) = switch (tuto) {
-      1 => ('Ses points faibles', 'Le cercle se resserre puis devient doré :\ntouche le point à ce moment-là. Parfait !\nTrop tôt, ça ne compte pas.'),
-      2 => ('La barre de capture', 'La barre de capture se vide toute seule.\nChaque Parfait la remplit : pleine, il est pris.\nVide, il s\'échappe. Trop tôt ne compte pas !'),
-      _ => ('La rafale est chargée !', 'Plein de ronds numérotés vont apparaître.\nIls arrivent dans le désordre : touche-les\ndans l\'ordre, 1, 2, 3…\nVite, ils rétrécissent et disparaissent !'),
+      1 => (tr('Ses points faibles', 'Its weak points'), tr('Le cercle se resserre puis devient doré :\ntouche le point à ce moment-là. Parfait !\nTrop tôt, ça ne compte pas.', 'The circle shrinks, then turns golden:\ntap the point at that moment. Perfect!\nToo early doesn\'t count.')),
+      2 => (tr('La barre de capture', 'The capture bar'), tr('La barre de capture se vide toute seule.\nChaque Parfait la remplit : pleine, il est pris.\nVide, il s\'échappe. Trop tôt ne compte pas !', 'The capture bar drains on its own.\nEach Perfect fills it: once full, it\'s caught.\nEmpty, it gets away. Too early doesn\'t count!')),
+      _ => (tr('La rafale est chargée !', 'The burst is ready!'), tr('Plein de ronds numérotés vont apparaître.\nIls arrivent dans le désordre : touche-les\ndans l\'ordre, 1, 2, 3…\nVite, ils rétrécissent et disparaissent !', 'Lots of numbered circles will appear.\nThey come out of order: tap them\nin order, 1, 2, 3…\nQuick, they shrink and disappear!')),
     };
     final box = Rect.fromLTWH(20, h * 0.25, w - 40, 128);
     final rr = RRect.fromRectAndRadius(box, const Radius.circular(16));
@@ -662,7 +663,7 @@ class _BossFight implements _Fight {
       tp.paint(canvas, at + Offset(-tp.width * 0.42, 6 + 8 * sin(tutoTime * 5).abs()));
     } else if (tutoTime > 0.6) {
       final blink = (sin(tutoTime * 5) + 1) / 2;
-      g._text(canvas, 'Touche l\'écran pour continuer', Offset(box.center.dx, box.bottom + 10), size: 14, outline: true, center: true,
+      g._text(canvas, tr('Touche l\'écran pour continuer', 'Tap the screen to continue'), Offset(box.center.dx, box.bottom + 10), size: 14, outline: true, center: true,
           color: Color.fromRGBO(255, 209, 102, 0.5 + 0.5 * blink));
     }
   }

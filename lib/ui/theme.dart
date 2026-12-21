@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
+import '../lang.dart';
+
 /// Thème « lagon » : formes douces de « Sable et corail », couleurs de « Lagon clair »
 /// (maquettes-ui/style-final/LISEZMOI.md). Panneaux crème bordés de turquoise, boutons corail.
 class Sea {
@@ -591,7 +593,7 @@ class CurrencyPill extends StatelessWidget {
 String shortNumber(int n) {
   String f(double v, String u) {
     final t = v >= 100 ? v.toStringAsFixed(0) : v.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '');
-    return '${t.replaceAll('.', ',')}$u';
+    return '${t.dec}$u';
   }
 
   final abs = n.abs();
@@ -599,7 +601,7 @@ String shortNumber(int n) {
   if (abs >= 1e18) return '$sign${f(abs / 1e18, 'Qi')}';
   if (abs >= 1e15) return '$sign${f(abs / 1e15, 'Qa')}';
   if (abs >= 1e12) return '$sign${f(abs / 1e12, 'T')}';
-  if (abs >= 1e9) return '$sign${f(abs / 1e9, 'Md')}';
+  if (abs >= 1e9) return tr('$sign${f(abs / 1e9, 'Md')}', '$sign${f(abs / 1e9, 'B')}');
   if (abs >= 1e6) return '$sign${f(abs / 1e6, 'M')}';
   if (abs >= 10000) return '$sign${f(abs / 1000, 'k')}';
   return '$n';

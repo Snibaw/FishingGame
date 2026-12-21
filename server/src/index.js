@@ -1,4 +1,5 @@
 import { googleUrl, googleUser } from './google.js';
+import { localized } from './messages.js';
 import { checkName } from './names.js';
 
 /// Classements et valeur la plus haute acceptée : au-delà, c'est forcément une triche ou une erreur.
@@ -326,8 +327,8 @@ export async function answer(request, env) {
   try {
     return await route(request, env);
   } catch (e) {
-    if (e instanceof Refusal) return json({ error: e.message, ...e.extra }, e.status);
+    if (e instanceof Refusal) return json({ error: localized(e.message, request), ...e.extra }, e.status);
     console.error(e);
-    return json({ error: 'Le serveur a un souci, réessaie plus tard.' }, 500);
+    return json({ error: localized('Le serveur a un souci, réessaie plus tard.', request) }, 500);
   }
 }

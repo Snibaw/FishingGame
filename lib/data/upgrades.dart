@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../lang.dart';
 import 'cards.dart';
 import 'fleet.dart';
 
@@ -9,59 +10,59 @@ const Set<int> _first = {0}, _second = {1}, _third = {2}, _fourth = {3}, _all = 
 enum Upgrade {
   // Ordre de déblocage voulu par Romain : plomb d'abord, puis du moins au plus intéressant.
   // Plomb et poumons, les plus utiles, coûtent le plus cher et grimpent le plus vite.
-  poumons('Poumons', 'Retiens ton souffle plus longtemps pour plonger plus loin', 90, maxLevel: 25, unlockLevel: 6, growth: 1.44, worlds: _all),
-  plomb('Plomb', 'L\'hameçon descend plus vite (plafonné pour garder du contrôle)', 70, maxLevel: 25, unlockLevel: 2, growth: 1.44, worlds: _all),
+  poumons(Tr('Poumons', 'Lungs'), Tr('Retiens ton souffle plus longtemps pour plonger plus loin', 'Hold your breath longer to dive deeper'), 90, maxLevel: 25, unlockLevel: 6, growth: 1.44, worlds: _all),
+  plomb(Tr('Plomb', 'Sinker'), Tr('L\'hameçon descend plus vite (plafonné pour garder du contrôle)', 'The hook goes down faster (capped so you stay in control)'), 70, maxLevel: 25, unlockLevel: 2, growth: 1.44, worlds: _all),
 
   /// Retirée (Romain : un gros hameçon accroche tout et empêche de descendre). Gardée pour les sauvegardes.
-  hamecon('Hameçon', 'Retirée', 35, maxLevel: 0, unlockLevel: 9999),
-  criee('Criée', 'Les poissons se vendent plus cher', 110, maxLevel: 30, unlockLevel: 9, growth: 1.40, worlds: _all),
-  ferrage('Ferrage', 'Agrandit la zone verte du mini-jeu de ferrage', 40, maxLevel: 15, unlockLevel: 3, growth: 1.36),
-  lanterne('Lanterne', 'Plus de lumière autour de l\'hameçon dans le noir', 60, maxLevel: 15, unlockLevel: 7, growth: 1.36, worlds: _all),
-  moulinet('Moulinet', 'L\'hameçon suit ton doigt plus vite', 35, maxLevel: 15, unlockLevel: 5, growth: 1.36, worlds: _all),
+  hamecon(Tr('Hameçon', 'Hook'), Tr('Retirée', 'Removed'), 35, maxLevel: 0, unlockLevel: 9999),
+  criee(Tr('Criée', 'Fish market'), Tr('Les poissons se vendent plus cher', 'Your fish sell for more'), 110, maxLevel: 30, unlockLevel: 9, growth: 1.40, worlds: _all),
+  ferrage(Tr('Ferrage', 'Reeling'), Tr('Agrandit la zone verte du mini-jeu de ferrage', 'Widens the green zone of the reeling mini-game'), 40, maxLevel: 15, unlockLevel: 3, growth: 1.36),
+  lanterne(Tr('Lanterne', 'Lantern'), Tr('Plus de lumière autour de l\'hameçon dans le noir', 'More light around the hook in the dark'), 60, maxLevel: 15, unlockLevel: 7, growth: 1.36, worlds: _all),
+  moulinet(Tr('Moulinet', 'Reel'), Tr('L\'hameçon suit ton doigt plus vite', 'The hook follows your finger faster'), 35, maxLevel: 15, unlockLevel: 5, growth: 1.36, worlds: _all),
 
   /// Amélioration rare : 5 niveaux de base + surcharge possible.
-  esquive('Esquive', 'Augmente le bonus et le plafond par poisson frôlé sans le toucher', 600, maxLevel: 5, unlockLevel: 14, growth: 3.2, worlds: _all),
+  esquive(Tr('Esquive', 'Dodge'), Tr('Augmente le bonus et le plafond par poisson frôlé sans le toucher', 'Raises the bonus and the cap for each fish grazed without touching it'), 600, maxLevel: 5, unlockLevel: 14, growth: 3.2, worlds: _all),
 
   /// Ouvre la fosse (sous 600 m). Proposée seulement après la première ascension, dans tous les mondes.
-  coque('Coque renforcée', 'Résiste à la pression : ouvre la fosse, sous 600 m', 25000, maxLevel: 1, unlockLevel: 11, worlds: _all),
+  coque(Tr('Coque renforcée', 'Reinforced hull'), Tr('Résiste à la pression : ouvre la fosse, sous 600 m', 'Withstands pressure: opens the trench, below 600 m'), 25000, maxLevel: 1, unlockLevel: 11, worlds: _all),
 
   // Améliorations transversales, disponibles dans tous les mondes.
-  epuisette('Épuisette', 'Chance de garder un poisson quand le combat final rate', 500, maxLevel: 10, unlockLevel: 12, growth: 1.5, worlds: _all),
-  flotteur('Flotteur', 'Plus d\'XP à chaque plongée', 300, maxLevel: 20, unlockLevel: 13, growth: 1.35, worlds: _all),
-  grattoir('Grattoir', 'Plus d\'écailles par poisson', 400, maxLevel: 20, unlockLevel: 16, growth: 1.35, worlds: _all),
-  combinaison('Combinaison', 'Les chocs coûtent moins d\'air', 700, maxLevel: 10, unlockLevel: 18, growth: 1.45, worlds: _all),
-  cuillere('Cuillère scintillante', 'Les variantes (argentées, dorées…) sortent plus souvent', 1500, maxLevel: 10, unlockLevel: 20, growth: 1.6, worlds: _all),
-  boiteAppats('Boîte à appâts', 'Un appât acheté dure une plongée de plus par niveau', 2000, maxLevel: 10, unlockLevel: 10, growth: 2.6, worlds: _all),
+  epuisette(Tr('Épuisette', 'Landing net'), Tr('Chance de garder un poisson quand le combat final rate', 'Chance to keep a fish when you lose the final fight'), 500, maxLevel: 10, unlockLevel: 12, growth: 1.5, worlds: _all),
+  flotteur(Tr('Flotteur', 'Float'), Tr('Plus d\'XP à chaque plongée', 'More XP on every dive'), 300, maxLevel: 20, unlockLevel: 13, growth: 1.35, worlds: _all),
+  grattoir(Tr('Grattoir', 'Scraper'), Tr('Plus d\'écailles par poisson', 'More scales per fish'), 400, maxLevel: 20, unlockLevel: 16, growth: 1.35, worlds: _all),
+  combinaison(Tr('Combinaison', 'Wetsuit'), Tr('Les chocs coûtent moins d\'air', 'Hits cost less air'), 700, maxLevel: 10, unlockLevel: 18, growth: 1.45, worlds: _all),
+  cuillere(Tr('Cuillère scintillante', 'Shimmering lure'), Tr('Les variantes (argentées, dorées…) sortent plus souvent', 'Variants (silver, golden…) show up more often'), 1500, maxLevel: 10, unlockLevel: 20, growth: 1.6, worlds: _all),
+  boiteAppats(Tr('Boîte à appâts', 'Tackle box'), Tr('Un appât acheté dure une plongée de plus par niveau', 'Each bait you buy lasts one more dive per level'), 2000, maxLevel: 10, unlockLevel: 10, growth: 2.6, worlds: _all),
 
   // --- Canne en os de la mer préhistorique (Monde 2) ---
-  discretion('Discrétion', 'Rétrécit la zone verte du ferrage : le poisson qui te chasse a plus de mal à y entrer', 8000,
+  discretion(Tr('Discrétion', 'Stealth'), Tr('Rétrécit la zone verte du ferrage : le poisson qui te chasse a plus de mal à y entrer', 'Shrinks the green zone when reeling: a fish that hunts you has a harder time getting in'), 8000,
       maxLevel: 20, unlockLevel: 3, growth: 1.50, worlds: _second),
-  harponOs('Harpon d\'os', 'Perce la coquille des carapacés plus vite et augmente le butin', 25000,
+  harponOs(Tr('Harpon d\'os', 'Bone harpoon'), Tr('Perce la coquille des carapacés plus vite et augmente le butin', 'Breaks armored fish shells faster and gives more loot'), 25000,
       maxLevel: 5, unlockLevel: 4, growth: 4.5, worlds: _second),
-  cage('Cage à prises', 'Chance de garder ta prise quand un prédateur en colère la mord', 15000,
+  cage(Tr('Cage à prises', 'Catch cage'), Tr('Chance de garder ta prise quand un prédateur en colère la mord', 'Chance to keep your catch when an angry predator bites it'), 15000,
       maxLevel: 15, unlockLevel: 8, growth: 1.60, worlds: _second),
 
   // --- Canne d'obsidienne des mers volcaniques (Monde 3) ---
-  refroidisseur('Refroidisseur', 'La ligne chauffe moins vite et refroidit plus vite', 40000,
+  refroidisseur(Tr('Refroidisseur', 'Cooler'), Tr('La ligne chauffe moins vite et refroidit plus vite', 'The line heats up more slowly and cools down faster'), 40000,
       maxLevel: 15, unlockLevel: 3, growth: 1.50, worlds: _third),
-  trempeDoree('Trempe dorée', 'Augmente le bonus d\'or quand la ligne est chaude (50–85 %)', 60000,
+  trempeDoree(Tr('Trempe dorée', 'Golden quenching'), Tr('Augmente le bonus d\'or quand la ligne est chaude (50–85 %)', 'Raises the gold bonus while the line is hot (50–85%)'), 60000,
       maxLevel: 15, unlockLevel: 6, growth: 1.55, worlds: _third),
-  pinceThermique('Pince thermique', 'Agrandit la fenêtre idéale de trempe pendant le ferrage', 50000,
+  pinceThermique(Tr('Pince thermique', 'Thermal tongs'), Tr('Agrandit la fenêtre idéale de trempe pendant le ferrage', 'Widens the ideal quenching window when reeling'), 50000,
       maxLevel: 15, unlockLevel: 9, growth: 1.50, worlds: _third),
 
   // --- Canne stellaire de la mer astrale (Monde 4) ---
-  ancreGravite('Ancre gravitationnelle', 'Stabilise l\'hameçon dans les puits de gravité et trous noirs', 120000,
+  ancreGravite(Tr('Ancre gravitationnelle', 'Gravity anchor'), Tr('Stabilise l\'hameçon dans les puits de gravité et trous noirs', 'Steadies the hook in gravity wells and black holes'), 120000,
       maxLevel: 15, unlockLevel: 3, growth: 1.55, worlds: _fourth),
-  prismeAstral('Prisme astral', 'Prolonge la visibilité des poissons en phase et les comètes', 150000,
+  prismeAstral(Tr('Prisme astral', 'Astral prism'), Tr('Prolonge la visibilité des poissons en phase et les comètes', 'Phasing fish and comets stay visible longer'), 150000,
       maxLevel: 15, unlockLevel: 6, growth: 1.55, worlds: _fourth),
-  filConstellation('Fil de constellation', 'Donne plus de temps pour relier les étoiles au ferrage', 130000,
+  filConstellation(Tr('Fil de constellation', 'Constellation thread'), Tr('Donne plus de temps pour relier les étoiles au ferrage', 'Gives you more time to link the stars when reeling'), 130000,
       maxLevel: 15, unlockLevel: 9, growth: 1.55, worlds: _fourth),
 
   // --- Abysse (1000–2000 m), disponible dans les 4 mondes ---
-  scaphandre('Scaphandre abyssal', 'Réduit la perte d\'air due à la pression sous 1000 m', 500000,
+  scaphandre(Tr('Scaphandre abyssal', 'Abyssal diving suit'), Tr('Réduit la perte d\'air due à la pression sous 1000 m', 'Reduces air loss from pressure below 1000 m'), 500000,
       maxLevel: 15, unlockLevel: 15, growth: 1.55, worlds: _all);
 
-  const Upgrade(this.label, this.description, this.baseCost,
+  const Upgrade(this._label, this._description, this.baseCost,
       {required this.maxLevel, required this.unlockLevel, this.growth = 1.32, this.worlds = _first});
 
   /// Plafond sûr pour éviter les débordements d'entiers 64 bits.
@@ -73,8 +74,10 @@ enum Upgrade {
   /// Hausse du prix à chaque niveau.
   final double growth;
 
-  final String label;
-  final String description;
+  final Tr _label;
+  String get label => _label.text;
+  final Tr _description;
+  String get description => _description.text;
   final int baseCost;
   final int maxLevel;
 
@@ -123,7 +126,7 @@ enum Upgrade {
   /// Effet chiffré, sans son unité (l'écran Améliorer écrit « avant → après unité »).
   String effectValue(int level) {
     final over = overflowAt(level);
-    if (over > 0) return '${_effectValue(lastUseful!)} et +${(over * 100).round()} % d\'or';
+    if (over > 0) return tr('${_effectValue(lastUseful!)} et +${(over * 100).round()} % d\'or', '${_effectValue(lastUseful!)} and +${(over * 100).round()}% gold');
     return _effectValue(level);
   }
 
@@ -133,53 +136,53 @@ enum Upgrade {
       case Upgrade.poumons:
         return s.diveTime.toStringAsFixed(0);
       case Upgrade.plomb:
-        return s.descentSpeed.toStringAsFixed(1).replaceAll('.', ',');
+        return s.descentSpeed.toStringAsFixed(1).dec;
       case Upgrade.moulinet:
-        return '${(s.follow * 10).round()} %';
+        return '${(s.follow * 10).round()}$pct';
       case Upgrade.lanterne:
         return '${s.lightRadius.round()}';
       case Upgrade.ferrage:
-        return '${(s.reelZone * 100).round()} %';
+        return '${(s.reelZone * 100).round()}$pct';
       case Upgrade.hamecon:
         return '${s.mouthRadius.round()}';
       case Upgrade.esquive:
-        return '+${(s.dodgeStep * 100).round()} % (max ×${s.dodgeCap.toStringAsFixed(1).replaceAll('.', ',')})';
+        return tr('+${(s.dodgeStep * 100).round()} % (max ×${s.dodgeCap.toStringAsFixed(1).dec})', '+${(s.dodgeStep * 100).round()}% (max ×${s.dodgeCap.toStringAsFixed(1)})');
       case Upgrade.criee:
-        return '×${s.sellMultiplier.toStringAsFixed(2).replaceAll('.', ',')}';
+        return '×${s.sellMultiplier.toStringAsFixed(2).dec}';
       case Upgrade.coque:
-        return level > 0 ? 'Fosse ouverte' : 'Fosse fermée';
+        return level > 0 ? tr('Fosse ouverte', 'Trench open') : tr('Fosse fermée', 'Trench closed');
       case Upgrade.epuisette:
-        return '${(min(60, 2 * level))} %';
+        return '${(min(60, 2 * level))}$pct';
       case Upgrade.flotteur:
-        return '+${4 * level} %';
+        return '+${4 * level}$pct';
       case Upgrade.grattoir:
-        return '+${5 * level} %';
+        return '+${5 * level}$pct';
       case Upgrade.combinaison:
-        return '-${min(65, 3 * level)} %';
+        return '-${min(65, 3 * level)}$pct';
       case Upgrade.cuillere:
-        return '+${6 * level} %';
+        return '+${6 * level}$pct';
       case Upgrade.boiteAppats:
         return '${1 + level}';
       case Upgrade.discretion:
-        return '${(DiveStats.prehistoricZone(level) * 100).round()} %';
+        return '${(DiveStats.prehistoricZone(level) * 100).round()}$pct';
       case Upgrade.harponOs:
-        return level == 0 ? '4 coups' : '${max(1, 4 - level)} coup${4 - level > 1 ? 's' : ''}${level >= 4 ? ' (+${20 * (level - 3)} %)' : ''}';
+        return level == 0 ? tr('4 coups', '4 hits') : tr('${max(1, 4 - level)} coup${4 - level > 1 ? 's' : ''}${level >= 4 ? ' (+${20 * (level - 3)} %)' : ''}', '${max(1, 4 - level)} hit${4 - level > 1 ? 's' : ''}${level >= 4 ? ' (+${20 * (level - 3)}%)' : ''}');
       case Upgrade.cage:
-        return '${(DiveStats.cageChanceAt(level) * 100).round()} %';
+        return '${(DiveStats.cageChanceAt(level) * 100).round()}$pct';
       case Upgrade.refroidisseur:
-        return '-${min(65, 4 * level)} % chaleur';
+        return tr('-${min(65, 4 * level)} % chaleur', '-${min(65, 4 * level)}% heat');
       case Upgrade.trempeDoree:
-        return '+${(30 + 6 * level)} % or';
+        return tr('+${(30 + 6 * level)} % or', '+${(30 + 6 * level)}% gold');
       case Upgrade.pinceThermique:
-        return '+${3 * level} % zone';
+        return tr('+${3 * level} % zone', '+${3 * level}% zone');
       case Upgrade.ancreGravite:
-        return '-${min(70, 5 * level)} % dérive';
+        return tr('-${min(70, 5 * level)} % dérive', '-${min(70, 5 * level)}% drift');
       case Upgrade.prismeAstral:
-        return '+${5 * level} % durée';
+        return tr('+${5 * level} % durée', '+${5 * level}% duration');
       case Upgrade.filConstellation:
-        return '+${(0.35 * level).toStringAsFixed(1).replaceAll('.', ',')} s';
+        return '+${(0.35 * level).toStringAsFixed(1).dec} s';
       case Upgrade.scaphandre:
-        return '-${min(60, 4 * level)} % pression';
+        return tr('-${min(60, 4 * level)} % pression', '-${min(60, 4 * level)}% pressure');
     }
   }
 
@@ -188,13 +191,13 @@ enum Upgrade {
         Upgrade.poumons => ' s',
         Upgrade.plomb => ' m/s',
         Upgrade.lanterne || Upgrade.hamecon => ' px',
-        Upgrade.esquive => ' par poisson',
-        Upgrade.flotteur => ' d\'XP',
-        Upgrade.grattoir => ' d\'écailles',
-        Upgrade.combinaison => ' par choc',
-        Upgrade.cuillere => ' de variantes',
-        Upgrade.boiteAppats => ' plongées par appât',
-        Upgrade.cage => ' de garder la prise',
+        Upgrade.esquive => tr(' par poisson', ' per fish'),
+        Upgrade.flotteur => tr(' d\'XP', ' XP'),
+        Upgrade.grattoir => tr(' d\'écailles', ' scales'),
+        Upgrade.combinaison => tr(' par choc', ' per hit'),
+        Upgrade.cuillere => tr(' de variantes', ' variants'),
+        Upgrade.boiteAppats => tr(' plongées par appât', ' dives per bait'),
+        Upgrade.cage => tr(' de garder la prise', ' to keep your catch'),
         _ => '',
       };
 }

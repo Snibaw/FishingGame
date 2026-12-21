@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../lang.dart';
 import 'theme.dart';
 
 /// Tutoriel « au doigt » : l'écran s'assombrit, seul l'élément visé reste éclairé et touchable,
@@ -105,7 +106,7 @@ class _CoachMarkState extends State<CoachMark> with TickerProviderStateMixin {
                         Text(widget.text,
                             textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontSize: 15, height: 1.3)),
                         const SizedBox(height: 8),
-                        Text(widget.onDismiss != null ? 'Touche l\'écran pour continuer' : 'Touche l\'élément éclairé',
+                        Text(widget.onDismiss != null ? tr('Touche l\'écran pour continuer', 'Tap the screen to continue') : tr('Touche l\'élément éclairé', 'Tap the highlighted item'),
                             style: const TextStyle(color: Color(0x99000000), fontSize: 12, fontStyle: FontStyle.italic)),
                       ],
                     ),
@@ -190,7 +191,7 @@ extension on _CoachMarkState {
                 animation: _anim,
                 builder: (_, _) => Opacity(
                   opacity: 0.55 + 0.45 * (sin(_anim.value * 2 * pi) + 1) / 2,
-                  child: const Text('Touche l\'écran',
+                  child: Text(tr('Touche l\'écran', 'Tap the screen'),
                       style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700, shadows: [
                         Shadow(color: Colors.black87, blurRadius: 8),
                       ])),
