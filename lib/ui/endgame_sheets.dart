@@ -798,7 +798,18 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
       if (b.mutationPct > 0) ('Chance de mutation', '+${b.mutationPct.round()} %', const Color(0xFFCE93D8)),
       if (b.cardSlots > 0) ('Emplacements carte', '+${b.cardSlots}', const Color(0xFFE1BEE7)),
       if (b.extraChoices > 0) ('Choix de carte', '+${b.extraChoices}', const Color(0xFFE1BEE7)),
-      if (b.startDepths.isNotEmpty) ('Départs différés', b.startDepths.map((d) => '${d.round()}\u00A0m').join(', '), const Color(0xFF4FC3F7)),
+      if (b.startDepths.isNotEmpty)
+        (
+          'Départs différés',
+          () {
+            final sorted = b.startDepths.toList()..sort();
+            final low = sorted.where((d) => d < 1000).map((d) => '${d.round()}\u00A0m').join(', ');
+            final high = sorted.where((d) => d >= 1000).map((d) => '${d.round()}\u00A0m').join(', ');
+            if (low.isNotEmpty && high.isNotEmpty) return '$low\n$high';
+            return low.isNotEmpty ? low : high;
+          }(),
+          const Color(0xFF4FC3F7)
+        ),
     ];
     showDialog<void>(
       context: context,
@@ -816,10 +827,25 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
                   separatorBuilder: (_, _) => const Divider(color: Sea.rowABorder, height: 10),
                   itemBuilder: (_, i) {
                     final (k, v, col) = items[i];
-                    return Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                      Text(k, style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w700)),
-                      Text(v, style: TextStyle(color: col == const Color(0xFFFFE082) || col == const Color(0xFFFFD54F) ? Sea.rareShadow : Sea.tealShadow, fontWeight: FontWeight.w900, fontSize: 14)),
-                    ]);
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(k, style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w700)),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            v,
+                            textAlign: TextAlign.right,
+                            style: TextStyle(
+                              color: col == const Color(0xFFFFE082) || col == const Color(0xFFFFD54F) ? Sea.rareShadow : Sea.tealShadow,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
                   },
                 ),
               ),

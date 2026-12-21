@@ -24,6 +24,7 @@ class Catch {
     required this.value,
     required this.xp,
     this.scales = 0,
+    this.blackNacre = 0,
     this.variant = Variant.normal,
     this.mutation = Mutation.aucune,
     this.isDaily = false,
@@ -38,6 +39,7 @@ class Catch {
   final int value;
   final int xp;
   final int scales;
+  final int blackNacre;
   final Variant variant;
   final Mutation mutation;
 
@@ -117,12 +119,13 @@ class Catch {
     );
   }
 
-  Catch annotate({required bool isNew, required bool isNewVariant, required bool isRecord, bool masteryUp = false}) => Catch(
+  Catch annotate({required bool isNew, required bool isNewVariant, required bool isRecord, bool masteryUp = false, int? blackNacre}) => Catch(
         species: species,
         sizeCm: sizeCm,
         value: value,
         xp: xp,
         scales: scales,
+        blackNacre: blackNacre ?? this.blackNacre,
         variant: variant,
         mutation: mutation,
         isDaily: isDaily,
@@ -315,9 +318,10 @@ class Player extends ChangeNotifier {
     return true;
   }
 
-  /// Boss requis dans LA MÊME ascension pour ouvrir les Abysses (1000–2000 m) du monde [w].
-  /// Renvoie `(faits, requis, apexRequis)`.
-  (int, int, bool) abyssBossProgress(int w) {
+  /// Étapes de boss déjà validées en une seule ascension pour chaque palier du Bathyscaphe (0..3).
+  final Set<int> bathyBossStepsDone = {};
+
+  (int, int, bool) _abyssBossProgressRaw(int w) {
     final idx = w.clamp(0, 3);
     final classic = [
       for (var m = 0; m < 4; m++)
@@ -335,6 +339,28 @@ class Player extends ChangeNotifier {
     final pool = needApex ? apexBossesBeaten : bossesBeaten;
     final done = needIds.where(pool.contains).length;
     return (done, needIds.length, needApex);
+  }
+
+  void _checkBathyBossSteps() {
+    for (var w = 0; w < 4; w++) {
+      if (bathyBossStepsDone.contains(w)) continue;
+      final (done, need, _) = _abyssBossProgressRaw(w);
+      if (need > 0 && done >= need) {
+        bathyBossStepsDone.add(w);
+      }
+    }
+  }
+
+  /// Boss requis dans LA MÊME ascension pour ouvrir les Abysses (1000–2000 m) du monde [w].
+  /// Une fois validée, l'étape reste acquise même après une ascension.
+  /// Renvoie `(faits, requis, apexRequis)`.
+  (int, int, bool) abyssBossProgress(int w) {
+    final idx = w.clamp(0, 3);
+    final (done, need, needApex) = _abyssBossProgressRaw(idx);
+    if (bathyscapheStage > idx || bathyBossStepsDone.contains(idx)) {
+      return (need, need, needApex);
+    }
+    return (done, need, needApex);
   }
 
   /// Accès 1000–2000 m dans le monde [w] : une fois débloqué via le Bathyscaphe, il reste ouvert après prestige.
@@ -726,8 +752,15 @@ class Player extends ChangeNotifier {
     mysteryBoxBuys = 0;
     startDepth = 0;
     cycleBestDepth.clear();
+    // Mémoriser les étapes boss du Bathyscaphe réussies dans cette ascension.
+    _checkBathyBossSteps();
     apexWorlds.clear();
     apexBossesBeaten.clear();
+    // On réinitialise les appâts actifs à l'ascension.
+    bait = null;
+    bait2 = null;
+    baitDives = 0;
+    bait2Dives = 0;
     // On repart dans la mer : les mondes ouverts le restent.
     world = 0;
     // Les boss reviennent à chaque ascension.
@@ -1119,19 +1152,28 @@ class Player extends ChangeNotifier {
     _addGold(c.value, countTotal: false);
     xp += c.xp;
     scales += c.scales;
+    var nacreEarned = 0;
     if (c.species.minDepth >= 1000) {
       final nMult = 1.0 + constellationBonuses.nacrePct / 100;
       if (c.species.boss) {
         final n = ((c.species.minDepth >= 1500 ? 15 : 8) * (apexMode ? 2 : 1) * nMult).round();
-        blackNacre += max(1, n);
+        nacreEarned = max(1, n);
+        blackNacre += nacreEarned;
       } else {
         final chance = (c.species.rarity == Rarity.legendaire ? 0.12 : 0.025) * nMult;
-        if (Random().nextDouble() < chance) blackNacre += 1;
+        if (Random().nextDouble() < chance) {
+          nacreEarned = 1;
+          blackNacre += 1;
+        }
       }
     }
     _changed();
     return c.annotate(
-        isNew: isNew, isNewVariant: isNewVariant, isRecord: isRecord, masteryUp: masteryStars(e.count) > starsBefore);
+        isNew: isNew,
+        isNewVariant: isNewVariant,
+        isRecord: isRecord,
+        masteryUp: masteryStars(e.count) > starsBefore,
+        blackNacre: nacreEarned);
   }
 
   /// Ouvre les coffres ramenés : or et écailles, plus généreux en profondeur.
@@ -2060,6 +2102,7 @@ class Player extends ChangeNotifier {
     if (firstApex) trophyApexBosses.add(id);
     final bp = constellationBonuses.bossPearls + (firstApex ? apexBossPearls : 0);
     if (bp > 0) pearls += _boostPearls(bp);
+    _checkBathyBossSteps();
     _changed();
     return first;
   }
@@ -2660,6 +2703,7 @@ class Player extends ChangeNotifier {
         'monuments': monuments.map((m) => m.name).toList(),
         'monLv': {for (final e in monumentLevels.entries) e.key.name: e.value},
         'bathy': bathyscapheStage,
+        'bathyBossDone': bathyBossStepsDone.toList(),
         'seenBathy': seenBathyscaphe,
         'nacre': blackNacre,
         'rodOc': rodOvercharge,
@@ -2814,6 +2858,9 @@ class Player extends ChangeNotifier {
       }
     }
     bathyscapheStage = (j['bathy'] as int? ?? 0).clamp(0, 4);
+    bathyBossStepsDone
+      ..clear()
+      ..addAll((j['bathyBossDone'] as List<dynamic>? ?? []).whereType<num>().map((e) => e.toInt()).where((e) => e >= 0 && e < 4));
     seenBathyscaphe = j['seenBathy'] as bool? ?? false;
     blackNacre = max(0, j['nacre'] as int? ?? 0);
     final rawOc = j['rodOc'] as List<dynamic>?;

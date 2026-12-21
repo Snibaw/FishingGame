@@ -23,10 +23,13 @@ class _AbyssSonarFight extends _HuntFight {
   double _pingAge = 9.0;
   double _vibTimer = 0.0;
   double _evadeCd = 0.0;
-  final List<double> _falseEchoes = [];
 
   int get _phase => capture < 0.45 ? 1 : (capture < 0.75 ? 2 : 3);
-  double get _zoneHalf => _isApex ? 0.082 : 0.098;
+  double get _zoneHalf {
+    final base = _isApex ? 0.112 : 0.132;
+    final shrink = (_phase - 1) * (_isApex ? 0.018 : 0.020);
+    return base - shrink;
+  }
   double get _revealDur => _phase == 1 ? 0.28 : 0.24;
 
   @override
@@ -42,13 +45,6 @@ class _AbyssSonarFight extends _HuntFight {
       _pingTimer = _phase == 3 ? 0.90 : (_phase == 2 ? 1.0 : 1.1);
       _pingAge = 0;
       Feel.light();
-      _falseEchoes.clear();
-      if (_phase >= 2) {
-        final count = _phase == 2 ? 1 : 2;
-        for (var i = 0; i < count; i++) {
-          _falseEchoes.add(0.10 + _rng.nextDouble() * 0.80);
-        }
-      }
     }
 
     // Oscillation haut/bas alternée qui accélère et décélère de temps en temps (ne fuit plus le curseur).
@@ -117,18 +113,6 @@ class _AbyssSonarFight extends _HuntFight {
       );
     }
 
-    // Faux échos (phase 2+).
-    if (_pingAge < _revealDur * 1.4) {
-      final a = (1 - _pingAge / (_revealDur * 1.4)).clamp(0.0, 1.0) * 0.45;
-      for (final fe in _falseEchoes) {
-        final y = barY + fe * barH;
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(Rect.fromLTWH(barX + 5, y - _zoneHalf * barH, barW - 10, _zoneHalf * 2 * barH), const Radius.circular(10)),
-          Paint()..color = const Color(0xFF90A4AE).withValues(alpha: a),
-        );
-      }
-    }
-
     // Vraie cible visible uniquement pendant un court instant au ping.
     if (_pingAge < _revealDur) {
       final a = (1 - _pingAge / _revealDur).clamp(0.0, 1.0);
@@ -195,15 +179,13 @@ class _AbyssPressureFight extends _HuntFight {
   double _targetVel = 0.36;
   double _cursor = 0.5;
   double _zoneHalf = 0.095;
-  double _invertTimer = 0.0;
-  double _nextInvert = 8.0;
+  int _phase = 1;
   double _evadeCd = 0.0;
   final List<_PressureBubble> _bubbles = [];
   final List<_BubblePop> _pops = [];
   double _bubbleSpawn = 0.9;
 
-  bool get _inverted => _invertTimer > 0;
-  int get _phase => capture < 0.48 ? 1 : (capture < 0.78 ? 2 : 3);
+  bool get _inverted => _phase == 2;
 
   @override
   void update(double dt) {
@@ -212,22 +194,8 @@ class _AbyssPressureFight extends _HuntFight {
     _evadeCd -= dt;
 
     // La zone verte est étroite et rétrécit continuellement sous la pression.
-    final shrinkRate = _phase == 3 ? 0.011 : (_isApex ? 0.013 : 0.0085);
+    final shrinkRate = _phase == 2 ? 0.011 : (_isApex ? 0.013 : 0.0085);
     _zoneHalf = max(_isApex ? 0.036 : 0.042, _zoneHalf - shrinkRate * dt);
-
-    // Phase 2+ : brèves inversions gauche/droite (2 s).
-    if (_phase >= 2) {
-      if (_invertTimer > 0) {
-        _invertTimer -= dt;
-      } else {
-        _nextInvert -= dt;
-        if (_nextInvert <= 0) {
-          _invertTimer = 2.0;
-          _nextInvert = 7.0 + _rng.nextDouble() * 3.0;
-          g._showBanner('Contrôles inversés !', 1.4, const Color(0xFFFF8A65));
-        }
-      }
-    }
 
     // Bulles : se forment en bas, montent rapidement à travers la barre, explosent au-dessus si manquées.
     _bubbleSpawn -= dt;
@@ -268,7 +236,7 @@ class _AbyssPressureFight extends _HuntFight {
     }
 
     // La zone verte esquive activement le curseur.
-    final baseSpeed = (_isApex ? 0.52 : 0.40) * (_phase == 3 ? 1.32 : (_phase == 2 ? 1.15 : 1.0));
+    final baseSpeed = (_isApex ? 0.52 : 0.40) * (_phase == 2 ? 1.18 : 1.0);
     final diff = _target - _cursor;
     if (diff.abs() < 0.22 && _evadeCd <= 0) {
       _evadeCd = 0.38 + _rng.nextDouble() * 0.25;
@@ -296,6 +264,16 @@ class _AbyssPressureFight extends _HuntFight {
       capture += dt * (_isApex ? 0.078 : 0.095);
     } else {
       capture -= dt * (_isApex ? 0.085 : 0.062);
+    }
+
+    // Fin de la phase 1 : la barre retombe à la moitié et les contrôles s'inversent pour toute la phase 2.
+    if (_phase == 1 && capture >= 1.0) {
+      _phase = 2;
+      capture = 0.50;
+      _cursor = 1.0 - _cursor;
+      shake = 0.65;
+      Feel.heavy();
+      g._showBanner('Phase 2 ! Contrôles inversés !', 2.0, const Color(0xFFFF8A65));
     }
 
     fish.y = startY - 30;
@@ -384,7 +362,7 @@ class _AbyssPressureFight extends _HuntFight {
     _drawBar(canvas, w, '');
     g._text(
       canvas,
-      _inverted ? 'CONTRÔLES INVERSÉS - Phase $_phase/3' : 'Suis la zone verte - Intercepte les bulles',
+      _inverted ? 'CONTRÔLES INVERSÉS - Phase 2/2' : 'Phase 1/2 - Intercepte les bulles',
       Offset(w / 2, barY + barH + 26),
       size: 14,
       outline: true,

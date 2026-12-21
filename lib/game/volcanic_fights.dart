@@ -156,7 +156,7 @@ class _ThermalForgeFight extends _HuntFight {
     if (fish.s.boss && !_armed) return;
     if (_pause > 0) {
       _pause -= dt;
-      _checkEnd();
+      if (capture >= 1 || _timer <= 0) _checkEnd();
       return;
     }
     _timer -= dt;
@@ -175,7 +175,7 @@ class _ThermalForgeFight extends _HuntFight {
     } else if (_heat > 0) {
       _heat = max(0, _heat - 0.90 * dt);
     }
-    _checkEnd();
+    if (capture >= 1) _checkEnd();
   }
 
   @override
@@ -349,7 +349,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
     if (!_armed) return;
     if (_pause > 0) {
       _pause -= dt;
-      _checkEnd();
+      if (capture >= 1 || _timer <= 0) _checkEnd();
       return;
     }
     _timer -= dt;
@@ -360,7 +360,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
       return;
     }
     _pos = (_pos + _speed * dt) % 1.0;
-    _checkEnd();
+    if (capture >= 1) _checkEnd();
   }
 
   @override
@@ -530,7 +530,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
     if (!_armed) return;
     if (_pause > 0) {
       _pause -= dt;
-      _checkEnd();
+      if (capture >= 1 || _timer <= 0) _checkEnd();
       return;
     }
     _timer -= dt;
@@ -541,7 +541,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
       return;
     }
     _pos = ((_pos + _dir * _speed * dt) % 1.0 + 1.0) % 1.0;
-    _checkEnd();
+    if (capture >= 1) _checkEnd();
   }
 
   @override

@@ -63,6 +63,18 @@ enum Bait {
   final String label;
   final String description;
   final int price;
+
+  /// Nom court utilisé après le préfixe « Appât : ».
+  String get shortLabel => switch (this) {
+        Bait.shiny => 'Scintillant',
+        Bait.profond => 'Profondeurs',
+        Bait.tresor => 'Trésors',
+        Bait.duJour => 'Du jour',
+        Bait.experience => 'Expérience',
+        Bait.boss => 'Boss',
+        Bait.oxygene => 'Oxygène',
+        Bait.pile => 'Pile',
+      };
 }
 
 /// Maîtrise d'une espèce : une étoile à 10, 50, 100, 250 et 500 prises.

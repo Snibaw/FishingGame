@@ -526,11 +526,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             builder: (context, hidden, _) => Stack(
             children: [
               Positioned.fill(
-                child: GestureDetector(
-                  // Toucher n'importe où sur la mer (hors boutons) lance aussi la ligne.
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _dive,
-                  child: AnimatedBuilder(
+                child: AnimatedBuilder(
                   animation: _waves,
                   // Horloge continue : avec la valeur de l'animation (qui reboucle), les poissons sautaient.
                   builder: (_, _) {
@@ -544,8 +540,19 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             world: player.world));
                   },
                 ),
-                ),
               ),
+              if (!hidden)
+                // Zone tactile centrée sur la mer : évite de lancer la pêche en touchant les réglages ou les bords.
+                Positioned(
+                  top: 170,
+                  bottom: 210,
+                  left: 64,
+                  right: 64,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: _dive,
+                  ),
+                ),
               if (hidden)
                 Positioned.fill(
                   child: GestureDetector(
@@ -837,8 +844,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   ),
                                   child: Text(
                                     player.bait != null && player.bait2 != null
-                                        ? 'Appât : ${player.bait!.label} et ${player.bait2!.label}'
-                                        : 'Appât : ${(player.bait ?? player.bait2)!.label}',
+                                        ? 'Appât : ${player.bait!.shortLabel} et ${player.bait2!.shortLabel}'
+                                        : 'Appât : ${(player.bait ?? player.bait2)!.shortLabel}',
                                     textAlign: TextAlign.center,
                                     style: const TextStyle(color: Sea.ink, fontSize: 11, fontWeight: FontWeight.w800),
                                   ),
