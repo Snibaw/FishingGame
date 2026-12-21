@@ -118,6 +118,8 @@ class IntroFish {
 /// Un poisson ferré pendant la plongée.
 /// Jumeau sur un boss : multiplicateurs d'or et d'XP selon le niveau de la carte.
 double twinBossGold(int lv) => const [2.0, 2.3, 2.4, 2.5, 2.5][lv.clamp(1, 5) - 1];
+/// Boss errant : tout son butin est multiplié.
+const double wandererLoot = 4;
 double twinBossXp(int lv) => const [2.0, 2.3, 2.3, 2.5, 2.5][lv.clamp(1, 5) - 1];
 
 class HookedFish {
@@ -159,7 +161,11 @@ class DiveOutcome {
       this.predatorTaught = false,
       this.bossTutosTaught = const {},
       this.sharkAte = false,
-      this.chestBonus = 1});
+      this.chestBonus = 1,
+      this.wandererCaught = false});
+
+  /// Le boss errant de la plongée a été ramené.
+  final bool wandererCaught;
 
   /// Tutoriels des mécaniques de boss découverts pendant cette plongée.
   final Set<String> bossTutosTaught;
@@ -257,6 +263,9 @@ class SwimmingFish {
   bool get isAnnounced => variant.announced || s.rarity == Rarity.legendaire;
   bool announceDone = false, wantedDone = false;
 
+  /// Boss errant : il rôde loin de son repaire et vaut beaucoup plus.
+  bool wanderer = false;
+
   /// Multiplicateur d'esquive gagné au moment où il est accroché.
   double mult = 1;
 
@@ -281,6 +290,7 @@ class SwimmingFish {
     this.len = len;
     this.variant = variant;
     this.mutation = mutation;
+    wanderer = false;
     twin = 0;
     angry = false;
     calm = false;
@@ -369,6 +379,7 @@ class DiveGame extends FlameGame {
   bool get prehistoric => realm == 1;
   final Set<String> _bossSpawned = {};
   double stunTimer = 0;
+  bool _wandererDone = false;
 
   /// Explosions d'oursins : position et âge.
   final List<(double, double, double)> booms = [];
@@ -1041,6 +1052,7 @@ class DiveGame extends FlameGame {
               ],
             ],
             chestBonus: chestBonus,
+            wandererCaught: caughtFish.any((f) => f.wanderer),
             chests: keep ? taken : const [],
             chestsLost: keep ? 0 : chests.where((c) => c.dropped).length,
             maxDepth: maxDepthPx / ppm,
@@ -1431,7 +1443,7 @@ class DiveGame extends FlameGame {
 
   SwimmingFish _makeFish(Species s, double x, double y, double dir, double speed) {
     // Les boss n'ont ni variante ni mutation.
-    final variant = s.boss ? Variant.normal : Variant.roll(rng, stats.cards.variantLuck);
+    final variant = s.boss ? Variant.normal : Variant.roll(rng, stats.cards.variantLuck * (stats.cards.masteredVariants.contains(s.id) ? 2 : 1));
     final mutation = s.boss ? Mutation.aucune : Mutation.roll(rng, stats.cards.mutationLuck);
     final len = (s.length * fishScale * (0.85 + rng.nextDouble() * 0.3) * mutation.sizeMult).clamp(14.0, size.x * 0.45);
     final SwimmingFish f;
@@ -1830,7 +1842,7 @@ class DiveGame extends FlameGame {
     // Sous 1000 m (Abysses / monde étendu) : bonus de profondeur mesuré.
     final abyssDepth = max(0.0, f.y / ppm - 1000);
     final abyssMult = abyssDepth > 0 ? 1.0 + 0.12 * (abyssDepth / 100) : 1.0;
-    f.mult = lootMult * abyssMult;
+    f.mult = lootMult * abyssMult * (f.wanderer ? wandererLoot : 1);
     hookCooldown = 0.8;
     if (f.s.boss || f.s.rarity.index >= Rarity.epique.index || f.variant.announced) {
       _slowMo = _slowMoLen;
@@ -1890,6 +1902,9 @@ class DiveGame extends FlameGame {
 
   late final List<Species> _realmBosses = bossLadderOf(realm);
   double _prevDepth = 0;
+  static final Paint _wandererGlow = Paint()
+    ..color = const Color(0x77FFC83D)
+    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 22);
 
   void _updateZone() {
     final depth = hookY / ppm;
@@ -1900,6 +1915,19 @@ class DiveGame extends FlameGame {
       zone = z;
       // Nom de la région : un fondu discret, à part des annonces.
       zoneFade = 0;
+    }
+    // Boss errant : il surgit à une profondeur tirée au départ, même s'il a déjà été vaincu.
+    final roam = stats.wandererId;
+    if (roam != null && !_wandererDone && depth >= stats.wandererDepth) {
+      _wandererDone = true;
+      final s = speciesById(roam);
+      _bossSpawned.add(s.id);
+      fishes.add(SwimmingFish(s, size.x * (0.3 + 0.4 * rng.nextDouble()), camY + size.y * 1.35, rng.nextBool() ? 1 : -1,
+          s.speed * 0.6, min(s.length * 0.75, size.x * 0.62))
+        ..wanderer = true);
+      _showBanner('Boss errant : ${s.name} !', 2.4, const Color(0xFFFFD166));
+      Feel.play(Sfx.legendaire);
+      Feel.heavy();
     }
     // Chaque boss attend à sa profondeur, une fois par plongée (fenêtre vérifiée sur l'intervalle parcouru).
     final boss = _realmBosses
@@ -3366,6 +3394,10 @@ class DiveGame extends FlameGame {
         canvas.clipRect(f.dir > 0
             ? Rect.fromLTRB(f.x - f.len, f.y - f.len, cut, f.y + f.len)
             : Rect.fromLTRB(cut, f.y - f.len, f.x + f.len, f.y + f.len));
+      }
+      if (f.wanderer) {
+        final pulse = 0.95 + 0.1 * sin(clock * 4);
+        canvas.drawCircle(Offset(f.x, f.y), f.len * 0.6 * pulse, _wandererGlow);
       }
       if (f.s.boss && stats.apexMode) {
         final pulse = 0.92 + 0.14 * sin(clock * 6 + f.x);

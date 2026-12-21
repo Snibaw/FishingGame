@@ -3,14 +3,34 @@ import 'dart:math';
 import 'species.dart';
 
 /// Défis du jour : 3 petites missions tirées chaque jour, payées en écailles.
-enum ChallengeKind { espece, profondeur, prises, rares, esquives, coffres, variante }
+///
+/// À partir de l'ascension 4, des quêtes difficiles (épiques, boss, mutations, grands fonds) s'ajoutent au tirage
+/// et donnent aussi des perles. Elles remplacent les anciens contrats du marchand.
+enum ChallengeKind {
+  espece,
+  profondeur,
+  prises,
+  rares,
+  esquives,
+  coffres,
+  variante,
+  epiqueProfond,
+  boss,
+  mute,
+  prisesProfondes;
+
+  bool get hard => index >= epiqueProfond.index;
+}
 
 class Challenge {
-  const Challenge(this.kind, this.goal, this.reward, {this.speciesId});
+  const Challenge(this.kind, this.goal, this.reward, {this.speciesId, this.pearls = 0});
   final ChallengeKind kind;
   final int goal;
   final int reward;
   final String? speciesId;
+
+  /// Perles des quêtes difficiles.
+  final int pearls;
 
   String get text => switch (kind) {
         ChallengeKind.espece => 'Ferre $goal ${speciesById(speciesId!).name.toLowerCase()}${goal > 1 ? 's' : ''}',
@@ -20,14 +40,20 @@ class Challenge {
         ChallengeKind.esquives => 'Frôle $goal poissons sans les toucher',
         ChallengeKind.coffres => 'Ramène $goal coffre${goal > 1 ? 's' : ''} ou bouteille${goal > 1 ? 's' : ''}',
         ChallengeKind.variante => 'Attrape un poisson argenté ou mieux',
+        ChallengeKind.epiqueProfond => 'Attrape $goal poisson${goal > 1 ? 's' : ''} épique${goal > 1 ? 's' : ''} en allant sous 250\u00A0m',
+        ChallengeKind.boss => 'Bats un boss',
+        ChallengeKind.mute => 'Attrape un poisson muté',
+        ChallengeKind.prisesProfondes => 'Ramène $goal prises en allant sous 400\u00A0m',
       };
 
   /// Les défis du jour, toujours les mêmes pour une date donnée.
   /// [known] : espèces déjà vues, [bestDepth] : record de profondeur.
-  static List<Challenge> forDay(DateTime day, Set<String> known, double bestDepth) {
+  static List<Challenge> forDay(DateTime day, Set<String> known, double bestDepth, {bool hard = false}) {
     final rng = Random(day.year * 10000 + day.month * 100 + day.day + 77);
-    final kinds = [...ChallengeKind.values]..shuffle(rng);
-    final picked = kinds.take(3).toList();
+    final easy = ChallengeKind.values.where((k) => !k.hard).toList()..shuffle(rng);
+    // Joueur avancé : deux quêtes classiques et une difficile.
+    final tough = ChallengeKind.values.where((k) => k.hard).toList()..shuffle(rng);
+    final picked = hard ? [...easy.take(2), tough.first] : easy.take(3).toList();
     final species = allSpecies.where((s) => known.contains(s.id) && s.rarity.index <= Rarity.peuCommun.index).toList();
     return [
       for (final k in picked)
@@ -40,6 +66,10 @@ class Challenge {
           ChallengeKind.esquives => Challenge(k, 8 + rng.nextInt(7), 25),
           ChallengeKind.coffres => Challenge(k, 1 + rng.nextInt(2), 20),
           ChallengeKind.variante => const Challenge(ChallengeKind.variante, 1, 40),
+          ChallengeKind.epiqueProfond => Challenge(k, 1 + rng.nextInt(2), 60, pearls: 40),
+          ChallengeKind.boss => Challenge(k, 1, 80, pearls: 60),
+          ChallengeKind.mute => Challenge(k, 1, 60, pearls: 45),
+          ChallengeKind.prisesProfondes => Challenge(k, 3 + rng.nextInt(3), 50, pearls: 35),
         },
     ];
   }
@@ -77,9 +107,10 @@ enum Bait {
       };
 }
 
-/// Maîtrise d'une espèce : une étoile à 10, 50, 100, 250 et 500 prises.
+/// Maîtrise d'une espèce : une étoile à 3, 10, 25, 50 et 100 prises
+/// (un joueur très avancé a moins de 1 000 prises pour 157 espèces).
 /// ★1-3 : +10 % d'or par étoile ; ★4 : +15 % écailles ; ★5 : chance de variante ×2 sur l'espèce.
-const masterySteps = [10, 50, 100, 250, 500];
+const masterySteps = [3, 10, 25, 50, 100];
 int masteryStars(int count) => masterySteps.where((s) => count >= s).length;
 double masteryMult(int count) => 1 + 0.1 * (masteryStars(count) > 3 ? 3 : masteryStars(count));
 double masteryScaleMult(int count) => masteryStars(count) >= 4 ? 1.15 : 1.0;

@@ -55,17 +55,6 @@ double aquariumVariantPct(Species? s, Variant v, int level) {
 }
 
 /// --- Leurres forgés (Or + Écailles) ---
-enum Lure {
-  aimantCoffres('Leurre aimant', 'Attire les coffres proches pendant la plongée', 250000, 40),
-  chasseurBoss('Leurre de chasse', 'Fait réapparaître le boss de la zone visée', 1500000, 80),
-  mutation('Leurre mutagène', 'Double les chances de mutations (Tacheté, Zébré…)', 800000, 60),
-  profond('Leurre des abysses', '+50 % de poissons rares, épiques et légendaires', 1200000, 70);
-
-  const Lure(this.label, this.description, this.goldCost, this.scaleCost);
-  final String label, description;
-  final int goldCost, scaleCost;
-}
-
 /// --- Monuments du Port (permanents, ★1 → ★10) ---
 enum Monument {
   phareOr('Phare d\'or', '+15 % de perles, puis +5 % par étoile', 10000000),
@@ -98,8 +87,8 @@ enum Monument {
         final cur = 15 + 5 * (star - 1);
         return maxed ? '+$cur % de perles' : '+$cur % de perles (+5 % / ★)';
       case Monument.statueKraken:
-        if (star <= 0) return '+1 emplacement de carte (+1 toutes les 3 ★)';
-        final cur = 1 + (star ~/ 3);
+        if (star <= 0) return '+1 emplacement de carte, puis +1 toutes les 3 ★';
+        final cur = 1 + (star - 1) ~/ 3;
         final plur = cur > 1 ? 's' : '';
         return maxed ? '+$cur emplacement$plur de carte' : '+$cur emplacement$plur de carte (+1 toutes les 3 ★)';
       case Monument.observatoire:
@@ -804,6 +793,23 @@ enum Curse {
   final String label, penalty, reward;
 }
 
+/// Défis d'ascension : choisis avant de repartir au niveau 1, tenus jusqu'à l'ascension suivante.
+/// Chaque réussite donne un bonus permanent, jusqu'à [maxWins] fois par défi.
+enum Oath {
+  mainsNues('Mains nues', 'Aucun pouvoir en plongée', '+10 % d\'XP pour toujours'),
+  souffleCourt('Souffle court', '25 % d\'air en moins', '+3 s d\'air pour toujours'),
+  merAgitee('Mer agitée', 'Chaque choc coûte 50 % d\'air en plus', '+10 % d\'or pour toujours'),
+  mainLegere('Main légère', '10 cartes équipées au maximum', '+10 % d\'écailles pour toujours');
+
+  const Oath(this.label, this.penalty, this.reward);
+  final String label, penalty, reward;
+
+  static const maxWins = 5;
+}
+
+/// Points à atteindre pour le bronze, l'argent et l'or de la plongée de la semaine.
+const weeklyMedalPoints = [100, 220, 400];
+
 /// --- Mascottes du bateau (améliorables en or + Nacre noire à chaque Éveil) ---
 enum Mascot {
   mouette('Mouette', '+15 % d\'XP de pêche par niveau', 0, 500000),
@@ -854,59 +860,41 @@ enum Mascot {
 }
 
 /// --- Contrats du Marchand Itinérant ---
-enum ContractKind { epiqueProfond, bossSansTouche, poissonMute, prisesProfondes }
-
-class MerchantContract {
-  const MerchantContract(this.kind, this.goal, this.pearls, this.scales);
-  final ContractKind kind;
-  final int goal, pearls, scales;
-
-  String get text => switch (kind) {
-        ContractKind.epiqueProfond => 'Attrape $goal poisson${goal > 1 ? 's' : ''} épique${goal > 1 ? 's' : ''} sous 250\u00A0m',
-        ContractKind.bossSansTouche => 'Bats $goal boss',
-        ContractKind.poissonMute => 'Attrape $goal poisson${goal > 1 ? 's' : ''} muté${goal > 1 ? 's' : ''}',
-        ContractKind.prisesProfondes => 'Ramène $goal prise${goal > 1 ? 's' : ''} sous 400\u00A0m',
-      };
-
-  static List<MerchantContract> forDay(DateTime day) {
-    final rng = Random(day.year * 10000 + day.month * 100 + day.day + 404);
-    final kinds = [...ContractKind.values]..shuffle(rng);
-    return [
-      for (final k in kinds.take(3))
-        switch (k) {
-          ContractKind.epiqueProfond => MerchantContract(k, 1 + rng.nextInt(2), 40, 120),
-          ContractKind.bossSansTouche => const MerchantContract(ContractKind.bossSansTouche, 1, 60, 180),
-          ContractKind.poissonMute => MerchantContract(k, 1 + rng.nextInt(2), 45, 140),
-          ContractKind.prisesProfondes => MerchantContract(k, 3 + rng.nextInt(3), 35, 100),
-        },
-    ];
-  }
-}
-
 /// --- Synergies de Cartes ---
-enum CardTag { furtif, profondeur, tresor, chance }
+enum CardTag {
+  profondeur('Grand souffle', '+6 s d\'air'),
+  tresor('Chasse au trésor', '+15 % d\'écailles'),
+  chance('Bonne étoile', '+25 % de variantes'),
+  furtif('Anguille', '+20 % d\'or');
+
+  const CardTag(this.label, this.bonus);
+  final String label, bonus;
+
+  /// Cartes actives nécessaires pour déclencher le combo.
+  static const needed = 3;
+}
 
 const Map<String, CardTag> cardTags = {
   'poumons_acier': CardTag.profondeur,
   'lest': CardTag.profondeur,
-  'phare': CardTag.profondeur,
+  'plongeur_profond': CardTag.profondeur,
   'bulle_air': CardTag.profondeur,
   'souffle_profond': CardTag.profondeur,
   'coffre_chanceux': CardTag.tresor,
   'aimant': CardTag.tresor,
   'perlier': CardTag.tresor,
   'collectionneur': CardTag.tresor,
-  'tresor_enfoui': CardTag.tresor,
+  'nez_tresor': CardTag.tresor,
   'chance_shiny': CardTag.chance,
   'oeil_shiny': CardTag.chance,
   'sonar': CardTag.chance,
   'relance': CardTag.chance,
   'main_doree': CardTag.chance,
-  'fantome': CardTag.furtif,
-  'frein': CardTag.furtif,
-  'relache': CardTag.furtif,
-  'coup_plomb': CardTag.furtif,
-  'reflexe': CardTag.furtif,
+  'funambule': CardTag.furtif,
+  'nerfs_acier': CardTag.furtif,
+  'second_souffle': CardTag.furtif,
+  'combo_fou': CardTag.furtif,
+  'peau_dure': CardTag.furtif,
 };
 
 class SynergyBonus {

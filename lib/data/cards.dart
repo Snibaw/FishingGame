@@ -701,6 +701,9 @@ class CardEffects {
 
   /// Réglés par les appâts, pour une plongée.
   double rareWeight = 1, favoredWeight = 1;
+
+  /// Espèces maîtrisées (5 étoiles) : deux fois plus de variantes.
+  Set<String> masteredVariants = const {};
   String? favoredSpecies;
 
   /// Espèce marquée « recherchée » dans le bestiaire : signalée pendant la plongée.

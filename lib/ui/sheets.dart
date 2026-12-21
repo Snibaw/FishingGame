@@ -1014,6 +1014,7 @@ Future<void> showDiveLoot(BuildContext context,
     required List<Catch> catches,
     required List<ChestReward> chests,
     required double mult,
+    int pearls = 0,
     String title = 'Butin de plongée'}) {
   if (chests.isNotEmpty) Feel.play(Sfx.coffre);
   final gold = catches.fold<int>(0, (a, c) => a + c.value) + chests.fold<int>(0, (a, r) => a + r.gold);
@@ -1021,7 +1022,7 @@ Future<void> showDiveLoot(BuildContext context,
   final nacre = catches.fold<int>(0, (a, c) => a + c.blackNacre);
   final xp = catches.fold<int>(0, (a, c) => a + c.xp);
   // Les compteurs attendent « Récupérer » : les pièces y voleront à ce moment-là.
-  final gains = {'coin': gold, 'scale': scales, 'xp': xp, if (nacre > 0) 'black_nacre': nacre};
+  final gains = {'coin': gold, 'scale': scales, 'xp': xp, if (nacre > 0) 'black_nacre': nacre, if (pearls > 0) 'pearl': pearls};
   Wallet.hold(gains);
   int count(ChestTier t) => chests.where((r) => r.tier == t).length;
   final tiles = <(String, String, int)>[
@@ -1096,6 +1097,7 @@ Future<void> showDiveLoot(BuildContext context,
               child: Column(children: [
                 line('coin', 'Or', '+${shortNumber(gold)}'),
                 if (scales > 0) line('scale', 'Écailles', '+${shortNumber(scales)}'),
+                if (pearls > 0) line('pearl', 'Boss errant', '+${shortNumber(pearls)}'),
                 if (nacre > 0) line('black_nacre', 'Nacre noire', '+${shortNumber(nacre)}'),
                 if (xp > 0) line('xp', 'XP', '+${shortNumber(xp)}'),
               ]),

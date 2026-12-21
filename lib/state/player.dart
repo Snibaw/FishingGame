@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show gzip;
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -118,6 +119,17 @@ class Catch {
       isDaily: isDaily,
     );
   }
+
+  /// Prise qui mérite son animation : première fois, boss, grande rareté, variante ou mutation.
+  bool get worthReveal =>
+      isNew ||
+      isNewVariant ||
+      masteryUp ||
+      blackNacre > 0 ||
+      species.boss ||
+      species.rarity.index >= Rarity.epique.index ||
+      variant.index >= Variant.dore.index ||
+      mutation != Mutation.aucune;
 
   Catch annotate({required bool isNew, required bool isNewVariant, required bool isRecord, bool masteryUp = false, int? blackNacre}) => Catch(
         species: species,
@@ -420,10 +432,17 @@ class Player extends ChangeNotifier {
     _syncExchangerRecords();
   }
 
+  static int _safeSum(int a, int b) =>
+      a.toDouble() + b.toDouble() >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : a + b;
+
   /// Changeur du port : taux dynamique par monde basé sur les records personnels.
   /// Taux(monde) = maxGoldByWorld[monde] / maxScalesHeld.
   final List<int> maxGoldByWorld = List<int>.filled(4, 0);
   int maxScalesHeld = 0;
+
+  /// Or venu du changeur et encore en poche, par monde : il ne compte pas dans le record qui fixe le cours
+  /// (sinon, vendre des écailles ferait monter le cours tout seul).
+  final List<int> exchangedGold = List<int>.filled(4, 0);
   int maxBlackNacreHeld = 0;
   final List<List<double>> exchangerHistory = List.generate(4, (_) => <double>[]);
   static const int _maxHistoryPts = 60;
@@ -450,7 +469,8 @@ class Player extends ChangeNotifier {
       maxBlackNacreHeld = blackNacre;
     }
     final w = world.clamp(0, 3);
-    final wg = gold;
+    if (exchangedGold[w] > gold) exchangedGold[w] = gold;
+    final wg = gold - exchangedGold[w];
     var worldUp = false;
     if (wg > maxGoldByWorld[w]) {
       maxGoldByWorld[w] = wg;
@@ -510,22 +530,9 @@ class Player extends ChangeNotifier {
     final gainRaw = scalesAmount * rate;
     final gain = (!gainRaw.isFinite || gainRaw >= Upgrade.maxSafeGold) ? Upgrade.maxSafeGold : max(1, gainRaw.round());
     scales -= scalesAmount;
+    final w = world.clamp(0, 3);
+    exchangedGold[w] = min(Upgrade.maxSafeGold, exchangedGold[w].toDouble() + gain >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : exchangedGold[w] + gain);
     _addGold(gain, countTotal: false);
-    exchangerBuys++;
-    _changed();
-    return true;
-  }
-
-  bool exchangeGoldForScales(int goldAmount) {
-    if (goldAmount <= 0 || gold < goldAmount) return false;
-    _syncExchangerRecords();
-    final rate = max(1.0, currentExchangerRate);
-    final gainRaw = goldAmount / rate;
-    final gain = (!gainRaw.isFinite || gainRaw >= Upgrade.maxSafeGold) ? Upgrade.maxSafeGold : gainRaw.floor();
-    if (gain <= 0) return false;
-    gold -= goldAmount;
-    scales += gain;
-    _syncExchangerRecords();
     exchangerBuys++;
     _changed();
     return true;
@@ -718,12 +725,19 @@ class Player extends ChangeNotifier {
   double lastCycleDepth = 0;
   int lastCycleGold = 0;
   int lastCycleBosses = 0;
+  Oath? lastOathWon;
+
+  /// Or gagné pendant le cycle en cours, et meilleure plongée du cycle dans chaque monde.
+  /// Les quêtes et les cadeaux suivent ces montants : ils restent intéressants à tout moment du jeu.
+  int cycleGoldEarned = 0;
+  final List<int> cycleBestGold = List<int>.filled(4, 0);
+  final List<int> cycleBestScales = List<int>.filled(4, 0);
 
   /// Repart au niveau 1 : on perd l'or, l'XP et la canne ; on garde les cartes, le bestiaire, les monuments et l'aquarium.
   void ascend() {
     if (level < currentAscensionLevel) return;
-    lastCycleDepth = max(max(bestDepth, bestDepth2), max(bestDepth3, bestDepth4));
-    lastCycleGold = max(max(gold0, gold2), max(gold3, gold4));
+    lastCycleDepth = cycleBestDepth.values.fold(0.0, max);
+    lastCycleGold = cycleGoldEarned;
     lastCycleBosses = bossesBeaten.length;
     lastAscensionStars = starsIfAscendNow;
     constellationStars = min(maxConstellationStars, constellationStars + lastAscensionStars);
@@ -735,6 +749,11 @@ class Player extends ChangeNotifier {
     for (final b in bossesBeaten) {
       ascensionBossBonus += trophyBosses.add(b) ? 0.05 : 0.005;
     }
+    // Défi tenu jusqu'au bout : son bonus permanent grimpe d'un cran.
+    lastOathWon = oath;
+    if (oath case final o? when oathWinsOf(o) < Oath.maxWins) oathWins[o] = oathWinsOf(o) + 1;
+    oath = nextOath;
+    nextOath = null;
     ascensions++;
     final leftover = max(0, pendingCardPicks);
     xp = 0;
@@ -749,9 +768,12 @@ class Player extends ChangeNotifier {
     for (var i = 0; i < 4; i++) {
       rodOvercharge[i] = 0;
     }
-    mysteryBoxBuys = 0;
     startDepth = 0;
     cycleBestDepth.clear();
+    cycleGoldEarned = 0;
+    cycleBestGold.fillRange(0, 4, 0);
+    cycleBestScales.fillRange(0, 4, 0);
+    exchangedGold.fillRange(0, 4, 0);
     // Mémoriser les étapes boss du Bathyscaphe et de l'Apex réussies dans cette ascension.
     _checkBathyBossSteps();
     _checkApexBossUnlocks();
@@ -828,6 +850,14 @@ class Player extends ChangeNotifier {
           (equippedPower2!, cardLevel(equippedPower2!)),
       ];
 
+  /// Caractéristiques recalculées à neuf : l'appelant peut modifier leurs effets sans toucher au reste du jeu.
+  DiveStats freshStats() {
+    _cachedStats = null;
+    final s = stats;
+    _cachedStats = null;
+    return s;
+  }
+
   DiveStats? _cachedStats;
   DiveStats get stats => _cachedStats ??= (() {
         final base = DiveStats.fromLevels(
@@ -837,38 +867,20 @@ class Player extends ChangeNotifier {
         final cachalot = activeMascots.contains(Mascot.cachalot) ? 0.02 * mascotLevel(Mascot.cachalot) : 0.0;
         final ophthalmo = activeMascots.contains(Mascot.ophthalmosaure) ? 1 + 0.12 * mascotLevel(Mascot.ophthalmosaure) : 1.0;
         final sala = activeMascots.contains(Mascot.salamandre) ? 0.03 * mascotLevel(Mascot.salamandre) : 0.0;
-        return DiveStats(
+        return base.copyWith(
           diveTime: base.diveTime * ocMult,
           descentSpeed: min(DiveStats.maxDescentSpeed + base.leadOvercharge * 0.4, base.descentSpeed * ocMult),
-          follow: base.follow,
           lightRadius: base.lightRadius * ophthalmo,
-          reelZone: base.reelZone,
-          mouthRadius: base.mouthRadius,
           sellMultiplier: base.sellMultiplier * ocMult,
-          hull: base.hull,
-          cards: base.cards,
-          dodgeStep: base.dodgeStep,
-          dodgeCap: base.dodgeCap,
-          world: base.world,
-          shellHits: base.shellHits,
-          cageChance: base.cageChance,
           heatResist: min(0.85, base.heatResist + sala),
-          temperBonus: base.temperBonus,
-          thermalZone: base.thermalZone,
-          gravityControl: base.gravityControl,
-          astralWindow: base.astralWindow,
-          constellationTime: base.constellationTime,
           pressureResist: min(0.75, base.pressureResist + cachalot),
-          leadOvercharge: base.leadOvercharge,
           abyssOpen: abyssUnlocked,
           startDepth: startDepth,
           curses: activeCurses.map((c) => c.name).toSet(),
           apexMode: apexMode,
           apexBossesBeaten: apexBossesBeaten,
-          lure: activeLure?.name,
           mascot: activeMascot?.name,
           mascotLevel: activeMascot != null ? mascotLevel(activeMascot!) : 0,
-          shellLootMult: base.shellLootMult,
         );
       })();
 
@@ -893,10 +905,21 @@ class Player extends ChangeNotifier {
 
   /// Les cartes qui agissent vraiment : celles équipées, plus toutes celles qui ne prennent pas d'emplacement
   /// (sauf celles que le joueur a désactivées).
-  Set<String> get activeCards => {
-        for (final id in cards)
-          if (cardById(id) case final c? when (!usesSlot(c) || equippedCards.contains(id)) && !disabledCards.contains(id)) id,
-      };
+  Set<String> get activeCards {
+    // Défi « Main légère » : seules les dix premières cartes équipées comptent (les plus rares d'abord).
+    var worn = equippedCards;
+    if (oath == Oath.mainLegere && worn.length > 10) {
+      final list = worn.where(cards.contains).map(cardById).whereType<CardDef>().toList()
+        ..sort((a, b) => b.rarity.index != a.rarity.index
+            ? b.rarity.index - a.rarity.index
+            : cardLevel(b.id) - cardLevel(a.id));
+      worn = list.take(10).map((c) => c.id).toSet();
+    }
+    return {
+      for (final id in cards)
+        if (cardById(id) case final c? when (!usesSlot(c) || worn.contains(id)) && !disabledCards.contains(id)) id,
+    };
+  }
 
   /// Cartes sans emplacement que le joueur peut couper (Main dorée : pour retrouver les communes).
   static const switchableCards = {'main_doree'};
@@ -1270,7 +1293,8 @@ class Player extends ChangeNotifier {
     final key = _dayKey(now ?? DateTime.now());
     if (key != _challengeDay) {
       _challengeDay = key;
-      challenges = Challenge.forDay(now ?? DateTime.now(), bestiary.keys.toSet(), bestDepth);
+      challenges = Challenge.forDay(now ?? DateTime.now(), bestiary.keys.toSet(), max(worldCycleBest, min(worldBest, 100)),
+          hard: ascensions >= 4);
       challengeProgress = List.filled(challenges.length, 0);
       challengeClaimed = List.filled(challenges.length, false);
       challengeBonusClaimed = false;
@@ -1296,26 +1320,41 @@ class Player extends ChangeNotifier {
   bool get allChallengesClaimed => challengeClaimed.isNotEmpty && challengeClaimed.every((c) => c);
 
   /// Récompenses d'une quête : écailles (doublées) et or qui suit le niveau.
-  int questScales(int i) => challenges[i].reward * 2;
-  int questGold(int i) => (challenges[i].reward * 8 * (1 + level * 0.5)).round();
-  int get questBonusGold => (300 * (1 + level * 0.5)).round();
+  /// Tout suit aussi la meilleure plongée du cycle : une quête facile en vaut environ la moitié, une dure plus d'une.
+  int _scaled(int base, int best, double share) => _capped(max(base.toDouble(), best * share));
+  static int _capped(double v) => !v.isFinite || v >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : v.round();
+  int get _bestGold => cycleBestGold[world.clamp(0, 3)];
+  int get _bestScales => cycleBestScales[world.clamp(0, 3)];
+  int questScales(int i) => _scaled((challenges[i].reward * 2 * ascensionScaleMult).round(), _bestScales, challenges[i].reward / 40);
+  int questGold(int i) => _scaled((challenges[i].reward * 8 * (1 + level * 0.5)).round(), _bestGold, challenges[i].reward / 40);
+  int questPearls(int i) => (challenges[i].pearls * ascensionScaleMult).round();
+  int get questBonusGold => _scaled((300 * (1 + level * 0.5)).round(), _bestGold, 1.5);
+  int get questBonusScales => _scaled((Challenge.allDoneBonus * ascensionScaleMult).round(), _bestScales, 1.5);
+
+  /// Cadeau du jour : or et écailles réellement donnés.
+  int streakGold(StreakReward r) => r.gold == 0 ? 0 : _scaled((r.gold * level * ascensionGoldMult).round(), _bestGold, r.gold / 120);
+  int streakScales(StreakReward r) => r.scales == 0 ? 0 : _scaled((r.scales * ascensionScaleMult).round(), _bestScales, 2);
 
   int claimChallenge(int i) {
     if (!challengeDone(i) || challengeClaimed[i]) return 0;
     challengeClaimed[i] = true;
-    scales += questScales(i);
-    _addGold(questGold(i));
+    final got = questScales(i);
+    final gold = questGold(i);
+    scales += got;
+    pearls += questPearls(i);
+    _addGold(gold);
     _changed();
-    return questScales(i);
+    return got;
   }
 
   int claimChallengeBonus() {
     if (!allChallengesClaimed || challengeBonusClaimed) return 0;
     challengeBonusClaimed = true;
-    scales += Challenge.allDoneBonus;
+    final got = questBonusScales;
+    scales += got;
     _addGold(questBonusGold);
     _changed();
-    return Challenge.allDoneBonus;
+    return got;
   }
 
   /// Fait avancer les défis et le record de profondeur après une plongée.
@@ -1357,9 +1396,12 @@ class Player extends ChangeNotifier {
         if (bestDepth > 0 && maxDepth > bestDepth + 0.5) broken.add(('rank_depth', 'Plongée la plus profonde', '${maxDepth.round()} m'));
         bestDepth = max(bestDepth, maxDepth);
     }
-    _advanceContracts(catches, maxDepth);
-    final diveGold = catches.fold<int>(0, (a, c) => a + c.value);
-    totalGoldEarned += diveGold;
+    final diveGold = catches.fold<int>(0, (a, c) => _safeSum(a, c.value));
+    totalGoldEarned = _safeSum(totalGoldEarned, diveGold);
+    cycleGoldEarned = _safeSum(cycleGoldEarned, diveGold);
+    final wi = world.clamp(0, 3);
+    cycleBestGold[wi] = max(cycleBestGold[wi], diveGold);
+    cycleBestScales[wi] = max(cycleBestScales[wi], catches.fold<int>(0, (a, c) => a + c.scales));
     totalCatches += catches.length;
     totalChests += chests;
     if (bestDiveGold > 0 && diveGold > bestDiveGold) broken.add(('rank_dive', 'Meilleure plongée', '${_shortAmt(diveGold)} or'));
@@ -1388,6 +1430,11 @@ class Player extends ChangeNotifier {
           ChallengeKind.esquives => dodges,
           ChallengeKind.coffres => chests,
           ChallengeKind.variante => catches.where((x) => x.variant != Variant.normal).length,
+          ChallengeKind.epiqueProfond =>
+            maxDepth >= 250 ? catches.where((x) => x.species.rarity.index >= Rarity.epique.index).length : 0,
+          ChallengeKind.boss => catches.where((x) => x.species.boss).length,
+          ChallengeKind.mute => catches.where((x) => x.mutation != Mutation.aucune).length,
+          ChallengeKind.prisesProfondes => maxDepth >= 400 ? catches.length : 0,
         };
         challengeProgress[i] = min(c.goal, challengeProgress[i] + add);
       }
@@ -1456,6 +1503,20 @@ class Player extends ChangeNotifier {
     return used;
   }
 
+  /// Plongée abandonnée : les appâts utilisés reviennent dans la boîte.
+  void refundBaits(List<Bait> used) {
+    for (final b in used) {
+      if (bait == b || bait == null) {
+        bait = b;
+        baitDives++;
+      } else if (bait2 == b || bait2 == null) {
+        bait2 = b;
+        bait2Dives++;
+      }
+    }
+    if (used.isNotEmpty) _changed();
+  }
+
   Bait? useBait() {
     final list = useBaits();
     return list.isEmpty ? null : list.first;
@@ -1484,26 +1545,6 @@ class Player extends ChangeNotifier {
   void setStartDepth(double d) {
     startDepth = availableStartDepths.contains(d) ? d : 0;
     _changed();
-  }
-
-  // --- Leurres forgés ---
-  Lure? activeLure;
-  bool buyLure(Lure l) {
-    if (activeLure != null || gold < l.goldCost || scales < l.scaleCost) return false;
-    gold -= l.goldCost;
-    scales -= l.scaleCost;
-    activeLure = l;
-    _changed();
-    return true;
-  }
-
-  Lure? consumeLure() {
-    final l = activeLure;
-    if (l != null) {
-      activeLure = null;
-      _changed();
-    }
-    return l;
   }
 
   // --- Aquarium vivant (Ascension 3) : 10 bassins (7-10 abyssaux), niv. max 15 ---
@@ -1703,8 +1744,6 @@ class Player extends ChangeNotifier {
   final Set<Monument> monuments = {};
   final Map<Monument, int> monumentLevels = {};
   int monumentLevel(Monument m) => monumentLevels[m] ?? (monuments.contains(m) ? 1 : 0);
-  int mysteryBoxBuys = 0;
-  int get mysteryBoxCost => (1000000 * pow(2, mysteryBoxBuys)).round();
 
   int monumentUpgradeCost(Monument m) => m.costAt(monumentLevel(m));
   int monumentUpgradeNacre(Monument m) => m.nacreAt(monumentLevel(m));
@@ -1720,72 +1759,6 @@ class Player extends ChangeNotifier {
     monuments.add(m);
     monumentLevels[m] = lv + 1;
     _autoEquip();
-    _changed();
-    return true;
-  }
-
-  String? buyMysteryBox(Random rng) {
-    final cost = mysteryBoxCost;
-    if (gold < cost) return null;
-    gold -= cost;
-    mysteryBoxBuys++;
-    final roll = rng.nextDouble();
-    String msg;
-    if (roll < 0.45) {
-      final s = (80 + rng.nextInt(120)) * (1 + ascensions ~/ 2);
-      scales += s;
-      msg = '+$s écailles !';
-    } else if (roll < 0.85) {
-      final p = (25 + rng.nextInt(45)) * (1 + ascensions ~/ 3);
-      pearls += p;
-      msg = '+$p perles !';
-    } else {
-      bonusCardPicks++;
-      msg = '+1 tirage de carte offert !';
-    }
-    _changed();
-    return msg;
-  }
-
-  // --- Contrats du Marchand ---
-  String _contractDay = '';
-  List<MerchantContract> contracts = [];
-  List<int> contractProgress = [];
-  List<bool> contractClaimed = [];
-
-  List<MerchantContract> todayContracts([DateTime? now]) {
-    final key = _dayKey(now ?? DateTime.now());
-    if (key != _contractDay) {
-      _contractDay = key;
-      contracts = MerchantContract.forDay(now ?? DateTime.now());
-      contractProgress = List.filled(contracts.length, 0);
-      contractClaimed = List.filled(contracts.length, false);
-    }
-    return contracts;
-  }
-
-  void _advanceContracts(List<Catch> catches, double maxDepth) {
-    if (ascensions < 4) return;
-    todayContracts();
-    for (var i = 0; i < contracts.length; i++) {
-      final c = contracts[i];
-      final add = switch (c.kind) {
-        ContractKind.epiqueProfond => maxDepth >= 250 ? catches.where((x) => x.species.rarity.index >= Rarity.epique.index).length : 0,
-        ContractKind.bossSansTouche => catches.where((x) => x.species.boss).length,
-        ContractKind.poissonMute => catches.where((x) => x.mutation != Mutation.aucune).length,
-        ContractKind.prisesProfondes => maxDepth >= 400 ? catches.length : 0,
-      };
-      contractProgress[i] = min(c.goal, contractProgress[i] + add);
-    }
-  }
-
-  bool claimContract(int i) {
-    todayContracts();
-    if (i < 0 || i >= contracts.length || contractClaimed[i]) return false;
-    if (contractProgress[i] < contracts[i].goal) return false;
-    contractClaimed[i] = true;
-    pearls += contracts[i].pearls;
-    scales += contracts[i].scales;
     _changed();
     return true;
   }
@@ -1843,6 +1816,84 @@ class Player extends ChangeNotifier {
     if (ascensions < 6) return;
     if (!activeCurses.remove(c)) activeCurses.add(c);
     _changed();
+  }
+
+  // --- Défis d'ascension (Ascension 3+) : une contrainte pour tout un cycle, un bonus permanent à la clé ---
+
+  /// Défi du cycle en cours, défi choisi pour le prochain, et réussites de chacun.
+  Oath? oath, nextOath;
+  final Map<Oath, int> oathWins = {};
+  static const oathMinAscension = 3;
+  int oathWinsOf(Oath o) => oathWins[o] ?? 0;
+
+  void chooseNextOath(Oath? o) {
+    nextOath = nextOath == o ? null : o;
+    _changed();
+  }
+
+  /// Abandonner le défi en cours : la contrainte s'arrête, la récompense aussi.
+  void dropOath() {
+    oath = null;
+    _changed();
+  }
+
+  // --- Plongée de la semaine : même mer et même canne pour tout le monde ---
+  String _weeklyKey = '';
+  int _weeklyBest = 0, _weeklyMedals = 0;
+
+  /// Lundi de la semaine en cours : la semaine change dans la nuit de dimanche à lundi.
+  static DateTime weekStart(DateTime now) => DateTime(now.year, now.month, now.day - (now.weekday - 1));
+  void _syncWeekly([DateTime? now]) {
+    final k = _dayKey(weekStart(now ?? DateTime.now()));
+    if (k == _weeklyKey) return;
+    _weeklyKey = k;
+    _weeklyBest = 0;
+    _weeklyMedals = 0;
+  }
+
+  bool get weeklyUnlocked => ascensions >= 1;
+  int get weeklyBest {
+    _syncWeekly();
+    return _weeklyBest;
+  }
+
+  /// Médailles déjà payées cette semaine (0 à 3).
+  int get weeklyMedals {
+    _syncWeekly();
+    return _weeklyMedals;
+  }
+
+  (int scales, int pearls) weeklyReward(int medal) => (
+        _scaled((const [150, 300, 600][medal] * ascensionScaleMult).round(), _bestScales, medal + 1.0),
+        (const [40, 80, 160][medal] * ascensionScaleMult).round(),
+      );
+
+  /// Enregistre un score. Renvoie les médailles gagnées pour la première fois (déjà payées).
+  List<int> recordWeekly(int points) {
+    _syncWeekly();
+    _weeklyBest = max(_weeklyBest, points);
+    final won = <int>[];
+    while (_weeklyMedals < weeklyMedalPoints.length && points >= weeklyMedalPoints[_weeklyMedals]) {
+      final (s, p) = weeklyReward(_weeklyMedals);
+      scales += s;
+      pearls += p;
+      won.add(_weeklyMedals++);
+    }
+    if (won.contains(2) && canDrawMoreCards) bonusCardPicks++;
+    _changed();
+    return won;
+  }
+
+  // --- Boss errant ---
+  int wanderersBeaten = 0;
+
+  /// Un boss errant ramené : des perles en plus de son butin multiplié.
+  int beatWanderer() {
+    wanderersBeaten++;
+    final p = (60 * ascensionScaleMult).round();
+    pearls += p;
+    _changed();
+    return p;
   }
 
   // --- Boss Apex (Ascension 7+, lié au monde) ---
@@ -2130,7 +2181,7 @@ class Player extends ChangeNotifier {
     final firstApex = apexMode && apexBossesBeaten.add(id);
     if (firstApex) trophyApexBosses.add(id);
     final bp = constellationBonuses.bossPearls + (firstApex ? apexBossPearls : 0);
-    if (bp > 0) pearls += _boostPearls(bp);
+    if (bp > 0) pearls += _boostPearls(activeCurses.contains(Curse.sansFilet) ? bp * 1.5 : bp);
     _checkBathyBossSteps();
     _checkApexBossUnlocks();
     _changed();
@@ -2152,14 +2203,14 @@ class Player extends ChangeNotifier {
 
   num achValue(AchMetric m) => switch (m) {
         AchMetric.prises => totalCatches,
-        AchMetric.profondeur => bestDepth,
+        AchMetric.profondeur => max(max(bestDepth, bestDepth2), max(bestDepth3, bestDepth4)),
         AchMetric.especes => bestiary.keys.where((k) => !speciesById(k).boss).length,
         AchMetric.variantes => bestiary.values.fold<int>(0, (a, e) => a + e.variants.length),
         AchMetric.boss => bossWins,
         AchMetric.or => totalGoldEarned,
         AchMetric.combo => bestCombo,
         AchMetric.coffres => totalChests,
-        AchMetric.niveau => ascensions > 0 ? Player.ascensionLevel : level,
+        AchMetric.niveau => max(max(level, bestAscensionLevel), ascensions > 0 ? Player.ascensionLevel : 0),
         AchMetric.ascensions => ascensions,
         AchMetric.cartes => cards.length,
         AchMetric.taille => biggestFishCm,
@@ -2223,7 +2274,7 @@ class Player extends ChangeNotifier {
     now ??= DateTime.now();
     final today = _dayKey(now);
     if (_streakLast == today) return null;
-    final yesterday = _dayKey(now.subtract(const Duration(days: 1)));
+    final yesterday = _dayKey(DateTime(now.year, now.month, now.day - 1));
     if (_streakLast.isEmpty) {
       streakDay = 1;
     } else if (_streakLast == yesterday) {
@@ -2238,8 +2289,8 @@ class Player extends ChangeNotifier {
   /// Donne la récompense du jour de la série.
   void claimStreak(int day) {
     final r = StreakReward.values[(day - 1).clamp(0, 6)];
-    _addGold((r.gold * level * ascensionGoldMult).round());
-    scales += (r.scales * ascensionScaleMult).round();
+    _addGold(streakGold(r));
+    scales += streakScales(r);
     pearls += (r.pearls * ascensionScaleMult).round();
     if (r.pack != null) {
       if (unlocked(Feature.cartes) && canDrawMoreCards) {
@@ -2658,12 +2709,29 @@ class Player extends ChangeNotifier {
     return _saveQueue;
   }
 
+  /// La dernière écriture a échoué (mémoire du téléphone pleine…) : l'accueil prévient et on réessaie.
+  bool saveFailing = false;
+
   Future<void> save() {
     final payload = jsonEncode(_toJson());
     _saveQueue = _saveQueue.then((_) async {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_key, payload);
-    }).catchError((_) {});
+      final ok = await prefs.setString(_key, payload);
+      if (!ok) throw StateError('écriture refusée');
+      if (saveFailing) {
+        saveFailing = false;
+        notifyListeners();
+      }
+    }).catchError((_) {
+      if (!saveFailing) {
+        saveFailing = true;
+        notifyListeners();
+      }
+      _saveTimer ??= Timer(const Duration(seconds: 10), () {
+        _saveTimer = null;
+        save();
+      });
+    });
     return _saveQueue;
   }
 
@@ -2694,23 +2762,77 @@ class Player extends ChangeNotifier {
     return true;
   }
 
+  /// Copies datées (une par jour de jeu, les deux dernières), en plus de la copie de secours.
+  static const _dayKeys = ['save_v1_jour_a', 'save_v1_jour_b'];
+  static const _dayStampKey = 'save_v1_jour';
+
+  /// Sauvegarde illisible, mise de côté sans jamais être écrasée par une partie neuve.
+  static const brokenKey = 'save_v1_illisible';
+
+  /// Sauvegarde Google refusée par le joueur : gardée au cas où il change d'avis.
+  static const refusedKey = 'save_google_refusee';
+
+  /// Message à montrer une fois à l'accueil quand la sauvegarde principale était abîmée.
+  String? loadProblem;
+
+  bool _tryLoad(String? raw) {
+    if (raw == null) return false;
+    try {
+      _fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_key);
     if (raw == null) return;
-    try {
-      _fromJson(jsonDecode(raw) as Map<String, dynamic>);
-      // Sauvegarde lue sans problème : on en garde une copie de secours.
+    if (_tryLoad(raw)) {
+      // Sauvegarde lue sans problème : on en garde une copie de secours, et une copie par jour.
       await prefs.setString(_backupKey, raw);
-    } catch (_) {
-      // Sauvegarde abîmée : on relit la copie de secours, sinon on repart de zéro plutôt que de planter.
-      final backup = prefs.getString(_backupKey);
-      try {
-        if (backup != null) _fromJson(jsonDecode(backup) as Map<String, dynamic>);
-      } catch (_) {}
+      final today = _dayKey(DateTime.now());
+      if (prefs.getString(_dayStampKey) != today) {
+        final a = prefs.getString(_dayKeys[0]);
+        if (a != null) await prefs.setString(_dayKeys[1], a);
+        await prefs.setString(_dayKeys[0], raw);
+        await prefs.setString(_dayStampKey, today);
+      }
+    } else {
+      // Sauvegarde abîmée : on la met de côté, puis on essaie les copies, de la plus récente à la plus ancienne.
+      await prefs.setString(brokenKey, raw);
+      var found = false;
+      for (final k in [_backupKey, ..._dayKeys]) {
+        if (_tryLoad(prefs.getString(k))) {
+          found = true;
+          break;
+        }
+      }
+      if (!found) _fromJson(const {});
+      loadProblem = found
+          ? 'Ta sauvegarde était abîmée. Une copie récente a été remise en place.'
+          : 'Ta sauvegarde est illisible, et ses copies aussi. Elle a été mise de côté : récupère ta partie avec la sauvegarde Google ou une partie exportée (Réglages).';
     }
     _cachedStats = null;
     notifyListeners();
+  }
+
+  /// La partie en un texte compact, à garder où on veut (note, message…).
+  String exportCode() => 'FE1:${base64Url.encode(gzip.encode(utf8.encode(exportSave())))}';
+
+  /// Remet une partie exportée. Renvoie false si le texte n'est pas une sauvegarde valide.
+  Future<bool> importCode(String code) async {
+    try {
+      final clean = code.replaceAll(RegExp(r'\s'), '');
+      if (!clean.startsWith('FE1:')) return false;
+      final raw = utf8.decode(gzip.decode(base64Url.decode(clean.substring(4))));
+      final j = jsonDecode(raw);
+      if (j is! Map<String, dynamic> || !j.containsKey('xp') || !j.containsKey('bestiary')) return false;
+      return importSave(raw);
+    } catch (_) {
+      return false;
+    }
   }
 
   Map<String, dynamic> _toJson() => {
@@ -2720,7 +2842,6 @@ class Player extends ChangeNotifier {
         'bait2': bait2?.name,
         'bait2Dives': bait2Dives,
         'startDepth': startDepth,
-        'lure': activeLure?.name,
         'aqFish': aquariumFish,
         'aqVar': aquariumVariants,
         'aqMut': aquariumMutations,
@@ -2744,9 +2865,9 @@ class Player extends ChangeNotifier {
         'exBuys': exchangerBuys,
         'exMaxGold': maxGoldByWorld,
         'exMaxScales': maxScalesHeld,
+        'exSold': exchangedGold,
         'exMaxNacre': maxBlackNacreHeld,
         'exHist': exchangerHistory,
-        'mBox': mysteryBoxBuys,
         'cNodes': constellationNodes.toList(),
         'cStars': constellationStars,
         'ascBestLv': bestAscensionLevel,
@@ -2757,12 +2878,17 @@ class Player extends ChangeNotifier {
         'mascot': activeMascot?.name,
         'mascots': activeMascots.map((m) => m.name).toList(),
         'mascotLv': {for (final e in mascotLevels.entries) e.key.name: e.value},
-        'ctDay': _contractDay,
-        'ctProg': contractProgress,
-        'ctClaim': contractClaimed,
         'lcDepth': lastCycleDepth,
         'lcGold': lastCycleGold,
         'lcBoss': lastCycleBosses,
+        'cyGold': cycleGoldEarned,
+        'oath': oath?.name,
+        'oathNext': nextOath?.name,
+        'oathWins': {for (final e in oathWins.entries) e.key.name: e.value},
+        'week': {'k': _weeklyKey, 'b': _weeklyBest, 'm': _weeklyMedals},
+        'wander': wanderersBeaten,
+        'cyBestG': cycleBestGold,
+        'cyBestS': cycleBestScales,
         'dailyCardDay': _dailyCardDay,
         'doublonDay': _doublonDay,
         'lastDiveHour': _lastDiveHour,
@@ -2830,7 +2956,7 @@ class Player extends ChangeNotifier {
         'defis': {
           'd': _challengeDay,
           'l': [
-            for (final c in challenges) {'k': c.kind.name, 'g': c.goal, 'r': c.reward, 's': c.speciesId}
+            for (final c in challenges) {'k': c.kind.name, 'g': c.goal, 'r': c.reward, 's': c.speciesId, 'pe': c.pearls}
           ],
           'p': challengeProgress,
           'c': challengeClaimed,
@@ -2844,6 +2970,13 @@ class Player extends ChangeNotifier {
         'bestiary': {for (final e in bestiary.entries) e.key: e.value.toJson()},
       };
 
+  static void _readInts(Object? raw, List<int> into) {
+    final l = raw is List ? raw : const [];
+    for (var i = 0; i < into.length; i++) {
+      into[i] = i < l.length ? ((l[i] as num?)?.toInt() ?? 0) : 0;
+    }
+  }
+
   void _fromJson(Map<String, dynamic> j) {
     _lastSeen = j['seenAt'] as int? ?? 0;
     lastAbsence = _lastSeen == 0 ? Duration.zero : Duration(milliseconds: max(0, DateTime.now().millisecondsSinceEpoch - _lastSeen));
@@ -2852,7 +2985,6 @@ class Player extends ChangeNotifier {
     bait2 = Bait.values.where((b) => b.name == j['bait2']).firstOrNull;
     bait2Dives = j['bait2Dives'] as int? ?? 0;
     startDepth = (j['startDepth'] as num?)?.toDouble() ?? 0;
-    activeLure = Lure.values.where((l) => l.name == j['lure']).firstOrNull;
     final aqF = j['aqFish'] as List<dynamic>?;
     final aqV = j['aqVar'] as List<dynamic>?;
     final aqM = j['aqMut'] as List<dynamic>?;
@@ -2916,6 +3048,10 @@ class Player extends ChangeNotifier {
       maxGoldByWorld[i] = max(saved, wallet);
     }
     maxScalesHeld = max(j['exMaxScales'] as int? ?? 0, scales);
+    _readInts(j['exSold'], exchangedGold);
+    _readInts(j['cyBestG'], cycleBestGold);
+    _readInts(j['cyBestS'], cycleBestScales);
+    cycleGoldEarned = j['cyGold'] as int? ?? 0;
     maxBlackNacreHeld = max(j['exMaxNacre'] as int? ?? 0, blackNacre);
     final rawExHist = j['exHist'] as List<dynamic>?;
     for (var i = 0; i < 4; i++) {
@@ -2929,7 +3065,6 @@ class Player extends ChangeNotifier {
         _pushExchangerPoint(i);
       }
     }
-    mysteryBoxBuys = j['mBox'] as int? ?? 0;
     constellationNodes
       ..clear()
       ..add('core');
@@ -2979,17 +3114,21 @@ class Player extends ChangeNotifier {
       final m = Mascot.values.where((x) => x.name == k).firstOrNull;
       if (m != null) mascotLevels[m] = v as int;
     });
-    _contractDay = j['ctDay'] as String? ?? '';
-    if (_contractDay.isNotEmpty) {
-      contracts = MerchantContract.forDay(DateTime.now());
-      final cp = j['ctProg'] as List<dynamic>?;
-      final cc = j['ctClaim'] as List<dynamic>?;
-      contractProgress = (cp != null && cp.length == contracts.length) ? cp.cast<int>().toList() : List.filled(contracts.length, 0);
-      contractClaimed = (cc != null && cc.length == contracts.length) ? cc.cast<bool>().toList() : List.filled(contracts.length, false);
-    }
     lastCycleDepth = (j['lcDepth'] as num?)?.toDouble() ?? 0;
     lastCycleGold = j['lcGold'] as int? ?? 0;
     lastCycleBosses = j['lcBoss'] as int? ?? 0;
+    oath = Oath.values.where((o) => o.name == j['oath']).firstOrNull;
+    nextOath = Oath.values.where((o) => o.name == j['oathNext']).firstOrNull;
+    oathWins.clear();
+    (j['oathWins'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
+      final o = Oath.values.where((x) => x.name == k).firstOrNull;
+      if (o != null) oathWins[o] = v as int;
+    });
+    final week = j['week'] as Map<String, dynamic>?;
+    _weeklyKey = week?['k'] as String? ?? '';
+    _weeklyBest = week?['b'] as int? ?? 0;
+    _weeklyMedals = week?['m'] as int? ?? 0;
+    wanderersBeaten = j['wander'] as int? ?? 0;
     _dailyCardDay = j['dailyCardDay'] as String? ?? '';
     _doublonDay = j['doublonDay'] as String? ?? '';
     _lastDiveHour = j['lastDiveHour'] as String? ?? '';
@@ -3109,7 +3248,7 @@ class Player extends ChangeNotifier {
       try {
         final list = [
           for (final c in d['l'] as List<dynamic>)
-            Challenge(ChallengeKind.values.byName(c['k'] as String), c['g'] as int, c['r'] as int, speciesId: c['s'] as String?)
+            Challenge(ChallengeKind.values.byName(c['k'] as String), c['g'] as int, c['r'] as int, speciesId: c['s'] as String?, pearls: c['pe'] as int? ?? 0)
         ];
         challenges = list;
         challengeProgress = (d['p'] as List<dynamic>).cast<int>().toList();

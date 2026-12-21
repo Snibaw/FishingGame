@@ -1,0 +1,188 @@
+import 'dart:math';
+
+import '../data/cards.dart';
+import '../data/daily.dart';
+import '../data/endgame.dart';
+import '../data/species.dart';
+import '../data/upgrades.dart';
+import 'player.dart';
+
+/// Tout ce qui s'ajoute à la canne et aux cartes pour une plongée : aquarium, monuments, combos, constellations,
+/// mascottes, appâts, défis. L'écran Statistiques lit le même calcul : ses totaux sont ceux de la vraie plongée.
+extension DiveSetup on Player {
+  /// [rng] : fourni pour une vraie plongée (tirage du boss errant), absent pour un simple calcul.
+  DiveStats prepareDive({List<Bait> baits = const [], Random? rng}) {
+    final st = freshStats();
+    final fx = st.cards;
+    fx.predatorTutorial = world == 1 && !predatorTutoSeen;
+    fx.leviathan = leviathanAvailable;
+    // Chaque boss attend à sa profondeur, dès qu'on l'atteint.
+    fx.bosses = true;
+    fx.recordDepth = worldBest;
+    fx.known = bestiary.keys.toSet();
+    fx.knownVariants = {
+      for (final e in bestiary.entries)
+        for (final v in e.value.variants) '${e.key}:$v',
+    };
+    fx.bossesBeaten = bossesBeaten.toSet();
+    fx.tensionTutorial = world == 1 && !invertTutoSeen;
+    fx.bossTutorial = !bossTutoSeen;
+    fx.harpoonTutorial = !harpoonTutoSeen;
+    // Le frein à deux doigts s'explique quand le plomb rend la descente rapide.
+    fx.brakeTutorial = !brakeTutoSeen && levelOf(Upgrade.plomb) >= 3;
+    fx.starTutorial = !starTutoSeen;
+    fx.bossTutosSeen = bossTutosSeen.toSet();
+    fx.wanted = wanted;
+    fx.powers = divePowers;
+    var sell = st.sellMultiplier * aquariumGoldMult;
+    var bonusAir = 0.0;
+    fx.variantLuck *= aquariumVariantMult;
+    final obsLv = monumentLevel(Monument.observatoire);
+    if (obsLv > 0) fx.variantLuck *= 1.2 + 0.05 * (obsLv - 1);
+    final syn = computeSynergies(activeCards);
+    sell *= syn.goldMult;
+    fx.scaleMult *= syn.scaleMult;
+    fx.variantLuck *= syn.variantLuck;
+    bonusAir += syn.extraAir;
+    final cb = constellationBonuses;
+    sell *= 1 + cb.goldPct / 100;
+    fx.xpMult *= 1 + cb.xpPct / 100;
+    fx.scaleMult *= 1 + cb.scalePct / 100;
+    fx.variantLuck *= 1 + cb.variantPct / 100;
+    fx.mutationLuck *= 1 + cb.mutationPct / 100;
+    bonusAir += cb.airSec;
+    fx.freeHits += cb.freeHits;
+    fx.bossLoot *= 1 + cb.bossLootPct / 100;
+    fx.extraPowerUses += cb.extraPowerUses;
+    for (final m in activeMascots) {
+      final mlv = mascotLevel(m);
+      if (mlv <= 0) continue;
+      switch (m) {
+        case Mascot.mouette:
+          fx.xpMult *= 1 + 0.15 * mlv;
+        case Mascot.phoque:
+          bonusAir += 3.0 * mlv;
+        case Mascot.crabe:
+          sell *= 1 + 0.15 * mlv;
+        case Mascot.dragonnet:
+          fx.variantLuck *= 1 + 0.10 * mlv;
+        case Mascot.narval:
+          fx.scaleMult *= 1 + 0.15 * mlv;
+        case Mascot.pieuvre:
+          fx.bossLoot *= 1 + 0.10 * mlv;
+        case Mascot.cachalot:
+        case Mascot.ophthalmosaure:
+        case Mascot.salamandre:
+        case Mascot.ouroboros:
+          break;
+      }
+    }
+    for (final b in baits) {
+      switch (b) {
+        case Bait.shiny:
+          fx.variantLuck *= 3;
+        case Bait.profond:
+          fx.rareWeight *= 3;
+        case Bait.tresor:
+          fx.chestChance *= 3;
+        case Bait.duJour:
+          fx.favoredSpecies = Player.dailySpecies(DateTime.now()).id;
+          fx.favoredWeight = 8;
+        case Bait.experience:
+          fx.xpMult *= 1.5;
+        case Bait.boss:
+          fx.bossLoot *= 1.5;
+        case Bait.oxygene:
+          bonusAir += 10;
+        case Bait.pile:
+          fx.extraPowerUses += 1;
+      }
+    }
+    if (activeCurses.contains(Curse.sansFilet)) {
+      fx.powers = const [];
+    }
+    if (activeCurses.contains(Curse.nuitNoire)) {
+      fx.scaleMult *= 1.4;
+      fx.variantLuck *= 1.4;
+    }
+    if (activeCurses.contains(Curse.eauxDechainees)) {
+      sell *= 1.5;
+      fx.xpMult *= 1.5;
+      fx.hitCost *= 1.45;
+    }
+    if (activeCurses.contains(Curse.pressionMortelle)) {
+      fx.rareWeight *= 1.75;
+    }
+    // Carte « Flair du jour » : le poisson du jour se montre plus souvent (si aucun appât ne vise déjà une espèce).
+    if (fx.dailyLure > 1 && fx.favoredSpecies == null && dailyActive) {
+      fx.favoredSpecies = Player.dailySpecies(DateTime.now()).id;
+      fx.favoredWeight = fx.dailyLure;
+    }
+    // Défis d'ascension : la contrainte du cycle, et les bonus gagnés pour toujours.
+    fx.xpMult *= 1 + 0.10 * oathWinsOf(Oath.mainsNues);
+    sell *= 1 + 0.10 * oathWinsOf(Oath.merAgitee);
+    fx.scaleMult *= 1 + 0.10 * oathWinsOf(Oath.mainLegere);
+    bonusAir += 3.0 * oathWinsOf(Oath.souffleCourt);
+    if (oath == Oath.mainsNues) fx.powers = const [];
+    if (oath == Oath.merAgitee) fx.hitCost *= 1.5;
+    // La vitesse de descente est plafonnée : ce qui dépasse devient un peu d'or.
+    final descMult = 1 + cb.descentPct / 100;
+    final wish = (4.0 + 0.44 * levelOf(Upgrade.plomb)) * fx.descentMult * (1 + 0.03 * currentRodOvercharge) * descMult;
+    final cap = DiveStats.maxDescentSpeed + st.leadOvercharge * 0.4;
+    if (wish > cap) sell *= 1 + min(1.0, 0.25 * (wish / cap - 1));
+    final ouroBonus = activeMascots.contains(Mascot.ouroboros) ? 1 + 0.02 * mascotLevel(Mascot.ouroboros) : 1.0;
+    fx.masteredVariants = {
+      for (final e in bestiary.entries)
+        if (masteryVariantMult(e.value.count) > 1) e.key,
+    };
+    final wanderer = rng == null ? null : _rollWanderer(rng);
+    return st.copyWith(
+      diveTime: (st.diveTime + bonusAir) * (oath == Oath.souffleCourt ? 0.75 : 1),
+      descentSpeed: min(cap, st.descentSpeed * descMult),
+      lightRadius: activeCurses.contains(Curse.nuitNoire) ? st.lightRadius * 0.45 : st.lightRadius,
+      sellMultiplier: sell,
+      cards: fx,
+      constellationTime: st.constellationTime * ouroBonus,
+      wandererId: wanderer?.$1.id,
+      wandererDepth: wanderer?.$2,
+    );
+  }
+
+  /// Boss errant : de temps en temps, un boss du monde (hors grands fonds) rôde loin de son repaire.
+  (Species, double)? _rollWanderer(Random rng) {
+    if (ascensions < 1 || worldCycleBest < 90 || rng.nextDouble() > 0.06) return null;
+    final pool = bossLadderOf(world).where((b) => b.minDepth < 600 && bestiary.containsKey(b.id)).toList();
+    if (pool.isEmpty) return null;
+    final deepest = min(560.0, worldCycleBest * 0.85);
+    return (pool[rng.nextInt(pool.length)], max(startDepth, 0) + 60 + rng.nextDouble() * max(10, deepest - 60 - startDepth));
+  }
+
+  /// La plongée de la semaine : une canne prêtée, sans carte ni bonus, dans un monde déjà atteint.
+  int weeklyWorld([DateTime? now]) {
+    final open = worldAscensions.where((a) => ascensions >= a).length;
+    return (weekStart(now ?? DateTime.now()).difference(DateTime(2024)).inDays ~/ 7) % open;
+  }
+
+  DiveStats weeklyDive() {
+    final w = weeklyWorld();
+    final levels = {
+      for (final u in Upgrade.values)
+        if (u.maxLevel > 0 && u.worlds.contains(w)) u: (u.maxLevel * 0.55).ceil(),
+      Upgrade.coque: 1,
+    };
+    final s = DiveStats.fromLevels(levels, {'double_crochet'}, {'double_crochet': 3}, const {}, const {}, w);
+    s.cards
+      ..bosses = false
+      ..known = bestiary.keys.toSet();
+    return s.copyWith(weekly: true);
+  }
+
+  /// Score : la profondeur, plus les prises selon leur rareté (doublé par une variante ou une mutation).
+  static int weeklyScore(double depth, Iterable<(Rarity, bool, bool)> catches) {
+    var p = depth / 5;
+    for (final (r, variant, mutation) in catches) {
+      p += const [10, 20, 45, 90, 200][min(4, r.index)] * (variant ? 2 : 1) * (mutation ? 2 : 1);
+    }
+    return p.round();
+  }
+}

@@ -157,11 +157,37 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   bool _diving = false;
 
+  /// Plongée de la semaine : canne prêtée, rien n'est vendu, seul le score compte.
+  Future<void> _weeklyDive() async {
+    if (_diving) return;
+    _diving = true;
+    Updates.diving = true;
+    final stats = player.weeklyDive();
+    Feel.ambience(Ambience.fond, world: stats.world);
+    DiveOutcome? outcome;
+    try {
+      outcome = await Navigator.of(context).push<DiveOutcome>(MaterialPageRoute(
+          builder: (_) => DiveScreen(stats: stats, seed: Player.weekStart(DateTime.now()).millisecondsSinceEpoch ~/ 1000)));
+    } finally {
+      _diving = false;
+      Updates.diving = false;
+    }
+    Feel.ambience(Ambience.surface, world: player.world);
+    if (outcome == null || !mounted) return;
+    final points = DiveSetup.weeklyScore(
+        outcome.maxDepth, outcome.catches.map((h) => (h.species.rarity, h.variant != Variant.normal, h.mutation != Mutation.aucune)));
+    final before = player.weeklyBest;
+    final won = player.recordWeekly(points);
+    await showWeeklyResult(context, player, points: points, before: before, won: won);
+    if (mounted) await _pickPendingCards();
+  }
+
   Future<void> _dive() async {
     if (_diving) return;
     _diving = true;
-    Feel.ambience(Ambience.fond);
-    final diveStats = _diveStats();
+    Feel.ambience(Ambience.fond, world: player.world);
+    final baits = player.useBaits();
+    final diveStats = player.prepareDive(baits: baits, rng: _rng);
     Updates.diving = true;
     DiveOutcome? outcome;
     try {
@@ -185,10 +211,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
     final waiting = _updateWaiting;
     if (waiting != null) Future.delayed(const Duration(milliseconds: 1500), () => _showUpdate(waiting));
-    Feel.ambience(Ambience.surface);
+    Feel.ambience(Ambience.surface, world: player.world);
     if (!mounted) return;
     player.registerDive();
     if (outcome == null) {
+      // Abandon : rien n'est ramené, mais les appâts reviennent.
+      player.refundBaits(baits);
       player.logDive(DiveLog(time: DateTime.now(), depth: 0, gold: 0, fish: const [], note: 'Plongée abandonnée'));
       return;
     }
@@ -234,7 +262,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           isDaily: player.dailyActive && h.species.id == daily.id,
           // Chaque ascension : +50 % d'or et d'XP, +25 % d'écailles. Boss Apex : +150 % XP.
           xpMult: fx.xpMult * h.xpMult * player.ascensionGoldMult * soul * (h.species.boss && player.apexMode ? 2.5 : 1),
-          scaleMult: fx.scaleMult * player.ascensionScaleMult * soul * (h.species.boss ? fx.bossLoot : 1),
+          scaleMult: fx.scaleMult *
+              player.ascensionScaleMult *
+              masteryScaleMult(player.bestiary[h.species.id]?.count ?? 0) *
+              soul *
+              (h.species.boss ? fx.bossLoot * (outcome.wandererCaught ? wandererLoot : 1) : 1),
           extraScales: fx.flatScales,
         )),
     ];
@@ -244,6 +276,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       for (final c in results)
         if (c.species.boss && player.beatBoss(c.species.id)) c.species.name,
     ];
+    // Défi « Sans filet » : les coffres donnent aussi des perles.
+    if (player.activeCurses.contains(Curse.sansFilet) && rewards.isNotEmpty) player.addPearls((2.5 * rewards.length).ceil());
+    final wandererPearls = outcome.wandererCaught ? player.beatWanderer() : 0;
     final apexCount = player.apexMode ? results.where((c) => c.species.boss).length : 0;
     final records = player.recordDiveResults(
         catches: results, maxDepth: outcome.maxDepth, chests: outcome.chests.length, dodges: outcome.perfectDodges, bestCombo: outcome.bestCombo);
@@ -256,11 +291,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       fish: [for (final c in results) c.species.name],
       note: [
         if (newBosses.isNotEmpty) 'Première victoire contre ${newBosses.join(', ')} : un tirage de carte offert',
+        if (wandererPearls > 0) 'Boss errant vaincu : +$wandererPearls perles',
         if (apexCount > 0) 'Boss Apex vaincu${apexCount > 1 ? 's' : ''} ($apexCount) : bonus de perles',
         if (outcome.chestsLost > 0) outcome.chestsLost > 1 ? '${outcome.chestsLost} coffres perdus' : 'Coffre perdu',
       ].join('\n'),
     ));
-    for (final c in results) {
+    // Mise en scène pour les belles prises seulement : le reste est dans le butin de plongée.
+    for (final c in results.where((c) => c.worthReveal)) {
       if (!mounted) return;
       await showCatchReveal(context, c);
     }
@@ -269,6 +306,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           depth: outcome.maxDepth,
           catches: results,
           chests: rewards,
+          pearls: wandererPearls,
           mult: outcome.catches.fold<double>(1, (a, h) => max(a, h.mult)));
     }
     if (records.isNotEmpty && mounted) await showNewRecords(context, records);
@@ -278,156 +316,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     await _pickPendingCards();
     await _dailyGift();
     await _pickAscensionCard();
-  }
-
-  /// Statistiques de la plongée : canne et cartes, plus l'appât du moment.
-  DiveStats _diveStats() {
-    final st = player.stats;
-    final fx = st.cards;
-    fx.predatorTutorial = player.world == 1 && !player.predatorTutoSeen;
-    fx.leviathan = player.leviathanAvailable;
-    // Chaque boss attend à sa profondeur, dès qu'on l'atteint.
-    fx.bosses = true;
-    fx.recordDepth = player.worldBest;
-    fx.known = player.bestiary.keys.toSet();
-    fx.knownVariants = {
-      for (final e in player.bestiary.entries)
-        for (final v in e.value.variants) '${e.key}:$v',
-    };
-    fx.bossesBeaten = player.bossesBeaten.toSet();
-    fx.tensionTutorial = player.world == 1 && !player.invertTutoSeen;
-    fx.bossTutorial = !player.bossTutoSeen;
-    fx.harpoonTutorial = !player.harpoonTutoSeen;
-    // Le frein à deux doigts s'explique quand le plomb rend la descente rapide.
-    fx.brakeTutorial = !player.brakeTutoSeen && player.levelOf(Upgrade.plomb) >= 3;
-    fx.starTutorial = !player.starTutoSeen;
-    fx.bossTutosSeen = player.bossTutosSeen.toSet();
-    fx.wanted = player.wanted;
-    fx.powers = player.divePowers;
-    var sell = st.sellMultiplier * player.aquariumGoldMult;
-    var bonusAir = 0.0;
-    fx.variantLuck *= player.aquariumVariantMult;
-    final obsLv = player.monumentLevel(Monument.observatoire);
-    if (obsLv > 0) fx.variantLuck *= 1.2 + 0.05 * (obsLv - 1);
-    final syn = computeSynergies(player.activeCards);
-    sell *= syn.goldMult;
-    fx.scaleMult *= syn.scaleMult;
-    fx.variantLuck *= syn.variantLuck;
-    bonusAir += syn.extraAir;
-    final cb = player.constellationBonuses;
-    sell *= 1 + cb.goldPct / 100;
-    fx.xpMult *= 1 + cb.xpPct / 100;
-    fx.scaleMult *= 1 + cb.scalePct / 100;
-    fx.variantLuck *= 1 + cb.variantPct / 100;
-    fx.mutationLuck *= 1 + cb.mutationPct / 100;
-    bonusAir += cb.airSec;
-    fx.freeHits += cb.freeHits;
-    fx.bossLoot *= 1 + cb.bossLootPct / 100;
-    fx.extraPowerUses += cb.extraPowerUses;
-    for (final m in player.activeMascots) {
-      final mlv = player.mascotLevel(m);
-      if (mlv <= 0) continue;
-      switch (m) {
-        case Mascot.mouette:
-          fx.xpMult *= 1 + 0.15 * mlv;
-        case Mascot.phoque:
-          bonusAir += 3.0 * mlv;
-        case Mascot.crabe:
-          sell *= 1 + 0.15 * mlv;
-        case Mascot.dragonnet:
-          fx.variantLuck *= 1 + 0.10 * mlv;
-        case Mascot.narval:
-          fx.scaleMult *= 1 + 0.15 * mlv;
-        case Mascot.pieuvre:
-          fx.bossLoot *= 1 + 0.10 * mlv;
-        case Mascot.cachalot:
-        case Mascot.ophthalmosaure:
-        case Mascot.salamandre:
-        case Mascot.ouroboros:
-          break;
-      }
-    }
-    for (final b in player.useBaits()) {
-      switch (b) {
-        case Bait.shiny:
-          fx.variantLuck *= 3;
-        case Bait.profond:
-          fx.rareWeight *= 3;
-        case Bait.tresor:
-          fx.chestChance *= 3;
-        case Bait.duJour:
-          fx.favoredSpecies = Player.dailySpecies(DateTime.now()).id;
-          fx.favoredWeight = 8;
-        case Bait.experience:
-          fx.xpMult *= 1.5;
-        case Bait.boss:
-          fx.bossLoot *= 1.5;
-        case Bait.oxygene:
-          bonusAir += 10;
-        case Bait.pile:
-          fx.extraPowerUses += 1;
-      }
-    }
-    final lure = player.consumeLure();
-    if (lure == Lure.aimantCoffres) fx.magnetRange += 90;
-    if (lure == Lure.profond) fx.rareWeight *= 1.5;
-    if (player.activeCurses.contains(Curse.sansFilet)) {
-      fx.powers = const [];
-    }
-    if (player.activeCurses.contains(Curse.nuitNoire)) {
-      fx.scaleMult *= 1.4;
-      fx.variantLuck *= 1.4;
-    }
-    if (player.activeCurses.contains(Curse.eauxDechainees)) {
-      sell *= 1.5;
-      fx.xpMult *= 1.5;
-      fx.hitCost *= 1.45;
-    }
-    if (player.activeCurses.contains(Curse.pressionMortelle)) {
-      fx.rareWeight *= 1.75;
-    }
-    // Carte « Flair du jour » : le poisson du jour se montre plus souvent (si aucun appât ne vise déjà une espèce).
-    if (fx.dailyLure > 1 && fx.favoredSpecies == null && player.dailyActive) {
-      fx.favoredSpecies = Player.dailySpecies(DateTime.now()).id;
-      fx.favoredWeight = fx.dailyLure;
-    }
-    final descMult = 1 + cb.descentPct / 100;
-    final ouroBonus = player.activeMascots.contains(Mascot.ouroboros)
-        ? 1 + 0.02 * player.mascotLevel(Mascot.ouroboros)
-        : 1.0;
-    return DiveStats(
-      diveTime: st.diveTime + bonusAir,
-      descentSpeed: min(DiveStats.maxDescentSpeed + st.leadOvercharge * 0.4, st.descentSpeed * descMult),
-      follow: st.follow,
-      lightRadius: player.activeCurses.contains(Curse.nuitNoire) ? st.lightRadius * 0.45 : st.lightRadius,
-      reelZone: st.reelZone,
-      mouthRadius: st.mouthRadius,
-      dodgeStep: st.dodgeStep,
-      dodgeCap: st.dodgeCap,
-      sellMultiplier: sell,
-      hull: st.hull,
-      cards: fx,
-      world: st.world,
-      shellHits: st.shellHits,
-      shellLootMult: st.shellLootMult,
-      cageChance: st.cageChance,
-      heatResist: st.heatResist,
-      temperBonus: st.temperBonus,
-      thermalZone: st.thermalZone,
-      gravityControl: st.gravityControl,
-      astralWindow: st.astralWindow,
-      constellationTime: st.constellationTime * ouroBonus,
-      pressureResist: st.pressureResist,
-      leadOvercharge: st.leadOvercharge,
-      abyssOpen: st.abyssOpen,
-      startDepth: player.startDepth,
-      curses: player.activeCurses.map((c) => c.name).toSet(),
-      apexMode: player.apexMode,
-      apexBossesBeaten: player.apexBossesBeaten.toSet(),
-      lure: lure?.name,
-      mascot: player.activeMascot?.name,
-      mascotLevel: player.activeMascot == null ? 0 : player.mascotLevel(player.activeMascot!),
-    );
   }
 
   /// Écran d'ascension, puis la carte améliorée offerte.

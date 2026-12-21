@@ -18,6 +18,19 @@ class CloudSave {
   const CloudSave({required this.raw, required this.level, required this.totalGold, required this.savedAt});
   final String raw;
   final int level, totalGold, savedAt;
+
+  /// Plus avancée que la partie du téléphone : d'abord les ascensions, puis l'or gagné.
+  bool aheadOf(Player p) {
+    var asc = 0;
+    try {
+      asc = (jsonDecode(raw) as Map<String, dynamic>)['ascensions'] as int? ?? 0;
+    } catch (_) {
+      return false;
+    }
+    if (asc != p.ascensions) return asc > p.ascensions;
+    return totalGold > p.totalGoldEarned;
+  }
+
 }
 
 /// Google Play Jeux : connexion, classements mondiaux et sauvegarde dans le cloud.
@@ -116,12 +129,15 @@ class PlayGames extends ChangeNotifier {
     await _loadIdentity();
     final cloud = await _readCloud();
     var skipUpload = false;
-    if (cloud != null && cloud.totalGold > p.totalGoldEarned) {
+    if (cloud != null && cloud.aheadOf(p)) {
       final take = await onConflict(cloud);
       if (take) {
         await p.importSave(cloud.raw);
       } else {
         skipUpload = true;
+        // La sauvegarde refusée reste récupérable dans les réglages : la prochaine copie va la remplacer sur Google.
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(Player.refusedKey, cloud.raw);
       }
     }
     if (!skipUpload) await uploadNow();

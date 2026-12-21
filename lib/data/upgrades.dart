@@ -81,6 +81,25 @@ enum Upgrade {
   /// Peut recevoir des niveaux de surcharge infinis une fois le max atteint.
   bool get canOvercharge => maxLevel > 1;
 
+  /// Dernier niveau qui change vraiment l'effet (null : pas de plafond). Au-delà, chaque niveau donne
+  /// un petit bonus d'or : aucun niveau acheté n'est perdu.
+  int? get lastUseful => switch (this) {
+        ferrage => 25,
+        epuisette => 30,
+        combinaison => 21,
+        discretion => 20,
+        cage => 15,
+        refroidisseur => 16,
+        pinceThermique => 10,
+        ancreGravite => 14,
+        scaphandre => 15,
+        _ => null,
+      };
+
+  /// Bonus d'or (en part) des niveaux achetés au-delà du plafond de l'effet.
+  static const overflowGold = 0.03;
+  double overflowAt(int level) => lastUseful == null ? 0 : overflowGold * max(0, level - lastUseful!);
+
   /// Niveau du joueur à partir duquel l'amélioration apparaît dans la boutique.
   final int unlockLevel;
 
@@ -103,6 +122,12 @@ enum Upgrade {
 
   /// Effet chiffré, sans son unité (l'écran Améliorer écrit « avant → après unité »).
   String effectValue(int level) {
+    final over = overflowAt(level);
+    if (over > 0) return '${_effectValue(lastUseful!)} et +${(over * 100).round()} % d\'or';
+    return _effectValue(level);
+  }
+
+  String _effectValue(int level) {
     final s = DiveStats.fromLevels({this: level});
     switch (this) {
       case Upgrade.poumons:
@@ -204,11 +229,85 @@ class DiveStats {
     this.curses = const {},
     this.apexMode = false,
     this.apexBossesBeaten = const {},
-    this.lure,
     this.mascot,
     this.mascotLevel = 0,
     this.shellLootMult = 1.0,
+    this.wandererId,
+    this.wandererDepth = 0,
+    this.weekly = false,
   });
+  /// Mêmes caractéristiques, avec quelques valeurs changées. Seul endroit où tout est recopié.
+  DiveStats copyWith({
+    double? diveTime,
+    double? descentSpeed,
+    double? follow,
+    double? lightRadius,
+    double? reelZone,
+    double? mouthRadius,
+    double? sellMultiplier,
+    bool? hull,
+    CardEffects? cards,
+    double? dodgeStep,
+    double? dodgeCap,
+    int? world,
+    int? shellHits,
+    double? cageChance,
+    double? heatResist,
+    double? temperBonus,
+    double? thermalZone,
+    double? gravityControl,
+    double? astralWindow,
+    double? constellationTime,
+    double? pressureResist,
+    int? leadOvercharge,
+    bool? abyssOpen,
+    double? startDepth,
+    Set<String>? curses,
+    bool? apexMode,
+    Set<String>? apexBossesBeaten,
+    String? mascot,
+    int? mascotLevel,
+    double? shellLootMult,
+    String? wandererId,
+    double? wandererDepth,
+    bool? weekly,
+  }) =>
+      DiveStats(
+        diveTime: diveTime ?? this.diveTime,
+        descentSpeed: descentSpeed ?? this.descentSpeed,
+        follow: follow ?? this.follow,
+        lightRadius: lightRadius ?? this.lightRadius,
+        reelZone: reelZone ?? this.reelZone,
+        mouthRadius: mouthRadius ?? this.mouthRadius,
+        sellMultiplier: sellMultiplier ?? this.sellMultiplier,
+        hull: hull ?? this.hull,
+        cards: cards ?? this.cards,
+        dodgeStep: dodgeStep ?? this.dodgeStep,
+        dodgeCap: dodgeCap ?? this.dodgeCap,
+        world: world ?? this.world,
+        shellHits: shellHits ?? this.shellHits,
+        cageChance: cageChance ?? this.cageChance,
+        heatResist: heatResist ?? this.heatResist,
+        temperBonus: temperBonus ?? this.temperBonus,
+        thermalZone: thermalZone ?? this.thermalZone,
+        gravityControl: gravityControl ?? this.gravityControl,
+        astralWindow: astralWindow ?? this.astralWindow,
+        constellationTime: constellationTime ?? this.constellationTime,
+        pressureResist: pressureResist ?? this.pressureResist,
+        leadOvercharge: leadOvercharge ?? this.leadOvercharge,
+        abyssOpen: abyssOpen ?? this.abyssOpen,
+        startDepth: startDepth ?? this.startDepth,
+        curses: curses ?? this.curses,
+        apexMode: apexMode ?? this.apexMode,
+        apexBossesBeaten: apexBossesBeaten ?? this.apexBossesBeaten,
+        mascot: mascot ?? this.mascot,
+        mascotLevel: mascotLevel ?? this.mascotLevel,
+        shellLootMult: shellLootMult ?? this.shellLootMult,
+        wandererId: wandererId ?? this.wandererId,
+        wandererDepth: wandererDepth ?? this.wandererDepth,
+        weekly: weekly ?? this.weekly,
+      );
+
 
   /// Monde de la plongée (0 mer, 1 préhistoire, 2 volcanique, 3 astrale).
   final int world;
@@ -217,6 +316,11 @@ class DiveStats {
   final int shellHits;
   final double cageChance;
   final double shellLootMult;
+
+  /// Boss errant de la plongée (identifiant et profondeur), et plongée de la semaine (canne prêtée, rien n'est vendu).
+  final String? wandererId;
+  final double wandererDepth;
+  final bool weekly;
 
   /// Bonus spécifiques Monde 3 (Volcanique) et Monde 4 (Astral).
   final double heatResist;
@@ -241,17 +345,16 @@ class DiveStats {
             : depth < 1750
                 ? 10.0 + (depth - 1500) / 250 * 3.0
                 : min(16.0, 13.0 + (depth - 1750) / 250 * 3.0);
-    return max(1.0, 1.0 + (raw - 1.0) * (1.0 - pressureResist.clamp(0.0, 0.50)));
+    return max(1.0, 1.0 + (raw - 1.0) * (1.0 - pressureResist.clamp(0.0, 0.75)));
   }
 
   /// Départ en profondeur (0 m = désactivé).
   final double startDepth;
 
-  /// Malédictions actives, mode Boss Apex, leurre et mascotte.
+  /// Malédictions actives, mode Boss Apex et mascotte.
   final Set<String> curses;
   final bool apexMode;
   final Set<String> apexBossesBeaten;
-  final String? lure;
   final String? mascot;
   final int mascotLevel;
 
@@ -280,7 +383,7 @@ class DiveStats {
     c.sellMult *= 1 + 0.02 * f(BoatUpgrade.treuil);
     c.scaleMult *= 1 + 0.02 * f(BoatUpgrade.vivier);
     c.extraDiveTime += 0.3 * f(BoatUpgrade.cale);
-    c.descentMult *= 1 + 0.008 * f(BoatUpgrade.moteur);
+    c.descentMult *= 1 + 0.01 * f(BoatUpgrade.moteur);
     c.variantLuck *= 1 + 0.02 * f(BoatUpgrade.sonar);
     c.netChance += 0.01 * f(BoatUpgrade.filet);
     // Marins embarqués qui aident en plongée.
@@ -310,6 +413,11 @@ class DiveStats {
         c.sellMult *= 6.0;
         c.scaleMult *= 6.0;
         c.chestGoldMult *= 4;
+    }
+    // Niveaux achetés au-delà d'un effet plafonné : un peu d'or en plus.
+    for (final u in Upgrade.values) {
+      final over = u.worlds.contains(world) ? u.overflowAt(l(u)) : 0.0;
+      if (over > 0) c.sellMult *= 1 + over;
     }
     final harponLv = l(Upgrade.harponOs);
     return DiveStats(
