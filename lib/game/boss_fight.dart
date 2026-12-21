@@ -85,7 +85,7 @@ class _BossFight implements _Fight {
   double get _rush => 1 + min(1.2, t / 30);
 
   /// Ce qu'un « Parfait » rajoute (multiplié par le combo).
-  double get _perfectGain => 0.042 / (1 + 0.2 * tier) * g.stats.cards.bossPower;
+  double get _perfectGain => (0.042 / (1 + 0.2 * tier) * g.stats.cards.bossPower) * (g.stats.apexMode ? 0.5 : 1.0);
 
   /// Profondeur maximale où il peut nous entraîner (en mètres sous le point de départ).
   static const maxDragM = 50.0;
@@ -139,7 +139,13 @@ class _BossFight implements _Fight {
 
   @override
   void update(double dt) {
-    if (g.stats.apexMode) dt *= 1.38;
+    if (g.stats.apexMode) {
+      dt *= switch (tier) {
+        0 => 1.50,
+        1 => 1.35,
+        _ => 1.20,
+      };
+    }
     t += dt;
     if (shake > 0) shake -= dt;
     if (hitFlash > 0) hitFlash -= dt;
@@ -265,10 +271,11 @@ class _BossFight implements _Fight {
     // Ordre d'apparition mélangé : le premier rond qui arrive n'est pas forcément le 1.
     final count = _salvoCount;
     final order = List.generate(count, (i) => i)..shuffle(g.rng);
-    var deadline = 0.0;
+    final maxBorn = 0.25 + (count - 1) * _salvoAppear;
+    var deadline = maxBorn;
     for (var i = 1; i <= count; i++) {
       final born = 0.25 + order[i - 1] * _salvoAppear;
-      // Il faut le toucher peu après qu'il est devenu le prochain (et qu'il est apparu).
+      // Tous les ronds doivent être apparus avant que le chronomètre d'échec n'expire.
       deadline = max(deadline, born) + _salvoWindow + (i == 1 ? 0.35 : 0);
       // Jamais de numéro manquant : sans place libre, on garde l'endroit le plus éloigné des autres.
       Offset? best;
@@ -294,6 +301,8 @@ class _BossFight implements _Fight {
 
   void _updateSalvo(double dt) {
     salvoT += dt;
+    // Ne jamais faire perdre le round tant que tous les cercles numérotés ne sont pas apparus.
+    if (salvo.any((n) => salvoT < n.born)) return;
     // Un rond s'éteint avant d'être touché : la rafale est ratée.
     if (salvo.any((n) => salvoT > n.life + _WeakPoint.grace)) _salvoFail('Trop lent !');
   }
@@ -322,7 +331,7 @@ class _BossFight implements _Fight {
     }
     salvo.remove(best);
     salvoNext++;
-    capture = min(1.0, capture + 0.02);
+    capture = min(1.0, capture + (g.stats.apexMode ? 0.01 : 0.02));
     Feel.light();
     Feel.play(Sfx.ferre, volume: 0.4);
     g._floaters.add(_Floater('${best.n}', p.dx, p.dy + g.camY - 30, const Color(0xFFFFD166), big: true));
@@ -420,7 +429,7 @@ class _BossFight implements _Fight {
 
   void _harpoon() {
     harpoon = 0;
-    capture = min(1.0, capture + 0.25);
+    capture = min(1.0, capture + (g.stats.apexMode ? 0.125 : 0.25));
     hitFlash = 0.5;
     g.flash = 0.5;
     _shift -= 6;

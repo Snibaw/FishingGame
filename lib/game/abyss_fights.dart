@@ -22,7 +22,6 @@ class _AbyssSonarFight extends _HuntFight {
   double _pingTimer = 0.15;
   double _pingAge = 9.0;
   double _vibTimer = 0.0;
-  double _evadeCd = 0.0;
 
   int _phase = 1;
   @override
@@ -35,6 +34,8 @@ class _AbyssSonarFight extends _HuntFight {
   double get _zoneHalf => _phase == 1 ? (_isApex ? 0.130 : 0.155) : (_isApex ? 0.062 : 0.075);
   double get _revealDur => _phase == 1 ? 0.30 : 0.23;
 
+  double _speedFactor = 1.0;
+
   @override
   void update(double dt) {
     t += dt;
@@ -42,7 +43,6 @@ class _AbyssSonarFight extends _HuntFight {
     _pingAge += dt;
     _pingTimer -= dt;
     _vibTimer -= dt;
-    _evadeCd -= dt;
 
     if (_pingTimer <= 0) {
       _pingTimer = _phase == 2 ? 0.92 : 1.08;
@@ -50,23 +50,20 @@ class _AbyssSonarFight extends _HuntFight {
       Feel.light();
     }
 
-    // Oscillation haut/bas alternée qui accélère et décélère de temps en temps (ne fuit plus le curseur).
-    final baseSpeed = (_isApex ? 0.40 : 0.32) * (_phase == 2 ? 1.24 : 1.0);
-    final tempo = 0.55 + 0.85 * ((sin(t * 1.45) + 1) / 2); // décélère / accélère cycliquement
-    if (_evadeCd <= 0) {
-      _evadeCd = 1.1 + _rng.nextDouble() * 1.4;
-      if (_rng.nextDouble() < 0.45) _targetVel = -_targetVel;
-    }
+    // Ne fait jamais demi-tour tant qu'il ne touche pas un bord ; au rebond, il change de direction et de vitesse.
+    final baseSpeed = (_isApex ? 0.432 : 0.32) * (_phase == 2 ? 1.24 : 1.0);
     final dir = _targetVel >= 0 ? 1.0 : -1.0;
-    _targetVel = dir * baseSpeed * tempo;
+    _targetVel = dir * baseSpeed * _speedFactor;
 
     _target += _targetVel * dt;
-    if (_target < 0.09) {
+    if (_target <= 0.09) {
       _target = 0.09;
-      _targetVel = baseSpeed * tempo;
-    } else if (_target > 0.91) {
+      _speedFactor = 0.72 + _rng.nextDouble() * 0.65;
+      _targetVel = baseSpeed * _speedFactor;
+    } else if (_target >= 0.91) {
       _target = 0.91;
-      _targetVel = -baseSpeed * tempo;
+      _speedFactor = 0.72 + _rng.nextDouble() * 0.65;
+      _targetVel = -baseSpeed * _speedFactor;
     }
 
     // Curseur du joueur (maintenir = monter, relâcher = descendre).
@@ -231,7 +228,7 @@ class _AbyssPressureFight extends _HuntFight {
       }
       // Manquée : elle explose au-dessus de la barre et fait perdre de la capture.
       if (b.prog >= 1.55) {
-        capture = max(0.0, capture - (_isApex ? 0.10 : 0.07));
+        capture = max(0.0, capture - (_isApex ? 0.119 : 0.07));
         shake = 0.55;
         _pops.add(_BubblePop(b.x, false));
         _bubbles.removeAt(i);
@@ -272,7 +269,7 @@ class _AbyssPressureFight extends _HuntFight {
     if (inZone) {
       capture += dt * (_isApex ? 0.18 : 0.22);
     } else {
-      capture -= dt * (_isApex ? 0.085 : 0.062);
+      capture -= dt * (_isApex ? 0.093 : 0.062);
     }
 
     // Transitions de phase : on garde la position actuelle du curseur et on recharge la barre à 25 %.

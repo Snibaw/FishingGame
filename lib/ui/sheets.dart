@@ -11,6 +11,7 @@ import '../data/cards.dart';
 import '../data/daily.dart';
 import '../data/endgame.dart';
 import '../data/features.dart';
+import '../data/fleet.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../data/variants.dart';
@@ -2431,9 +2432,19 @@ Future<void> showStatsSheet(BuildContext context, Player player) {
 
   final fx = player.stats.cards;
   final cb = player.constellationBonuses;
-  final totalGoldMult = player.stats.sellMultiplier * player.ascensionGoldMult;
-  final totalXpMult = fx.xpMult * player.ascensionGoldMult;
+  final ascBaseGold = 1.0 + 0.5 * player.ascensions;
+  final ascBoss = player.ascensionBossBonus;
+  final ascTotalGoldXp = player.ascensionGoldMult; // = ascBaseGold + ascBoss
+  final totalGoldMult = player.stats.sellMultiplier * ascTotalGoldXp;
+  final totalXpMult = fx.xpMult * ascTotalGoldXp;
   final totalScaleMult = fx.scaleMult * player.ascensionScaleMult;
+  final phareLv = player.monumentLevel(Monument.phareOr);
+  final phareMult = phareLv <= 0 ? 1.0 : 1.15 + 0.05 * (phareLv - 1);
+  final fleetPearlMult = 1.0 + BoatUpgrade.nacrePearlPct / 100.0 * player.fleetLevel(BoatUpgrade.nacre);
+  final constPearlMult = 1.0 + cb.pearlPct / 100.0;
+  final mascotPearlMult = player.activeMascots.contains(Mascot.pieuvre)
+      ? 1.0 + 0.10 * player.mascotLevel(Mascot.pieuvre)
+      : 1.0;
   final totalPearlMult = player.pearlGainMult;
   final totalNacreMult = 1.0 + cb.nacrePct / 100.0;
   final bonusAirSec = fx.extraDiveTime + cb.airSec;
@@ -2444,48 +2455,64 @@ Future<void> showStatsSheet(BuildContext context, Player player) {
       ? 'Aucun'
       : startDepths.map((d) => '${d.round()}\u00A0m').join(', ');
 
-  final rows = <(String, String)>[
-    ('— Multiplicateurs —', ''),
-    ('Or de pêche', x(totalGoldMult)),
-    ('XP de pêche', x(totalXpMult)),
-    ('Écailles', x(totalScaleMult)),
-    ('Perles', x(totalPearlMult)),
-    ('Nacre noire', x(totalNacreMult)),
-    ('Or de la flotte', x(1.0 + cb.fleetPct / 100.0)),
-    ('Ascension (or & XP)', x(player.ascensionGoldMult)),
-    ('Ascension (écailles)', x(player.ascensionScaleMult)),
-    ('Bonus trophées boss', pct(player.ascensionBossBonus * 100)),
-    ('— Plongée (hors canne) —', ''),
-    ('Respiration bonus', '+${sec(bonusAirSec)}'),
-    ('Vitesse de descente', x(fx.descentMult * (1.0 + cb.descentPct / 100.0))),
-    ('Crochets', '${1 + fx.hooks}'),
-    ('Chocs ignorés', '${cb.freeHits}'),
-    ('Secondes chances', '${fx.secondChances}'),
-    ('Pouvoirs bonus', '+${cb.extraPowerUses}'),
-    ('Départs accélérés', depthsLabel),
-    ('— Rareté & Butin —', ''),
-    ('Variantes', pct(max(0, variantPct))),
-    ('Mutations', pct(max(0, mutationPct))),
-    ('Butin des boss', x(fx.bossLoot * (1.0 + cb.bossLootPct / 100.0))),
-    ('Perles par boss', '+${cb.bossPearls}'),
-    ('Chance de coffre', x(fx.chestChance)),
-    ('— Progression —', ''),
-    ('Poissons pêchés', _short(player.totalCatches)),
-    ('Coffres ouverts', _short(player.totalChests)),
-    ('Victoires sur boss', _short(player.bossWins)),
-    ('Cartes équipées max', '${player.cardSlots}'),
-    ('Choix par tirage', '${3 + fx.extraChoices + cb.extraChoices}'),
-    ('Étoiles Constellation', '${player.constellationStars} / ${Player.maxConstellationStars}'),
-    ('Bathyscaphe', 'Niv. ${player.bathyscapheStage} / 4'),
+  final rows = <(String, String, bool)>[
+    // bool = true pour une ligne Total (en gras/couleur)
+    ('— Or —', '', false),
+    ('Base (canne, cartes, bonus)', x(player.stats.sellMultiplier), false),
+    ('Ascensions (${player.ascensions} × +50 %)', x(ascBaseGold), false),
+    ('Trophées boss (inclus ascension)', pct(ascBoss * 100), false),
+    ('Total Ascension (or & XP)', x(ascTotalGoldXp), false),
+    ('Total Or', x(totalGoldMult), true),
+    ('— XP —', '', false),
+    ('Cartes', x(fx.xpMult), false),
+    ('Ascension (inclut trophées boss)', x(ascTotalGoldXp), false),
+    ('Total XP', x(totalXpMult), true),
+    ('— Écailles —', '', false),
+    ('Cartes', x(fx.scaleMult), false),
+    ('Ascension', x(player.ascensionScaleMult), false),
+    ('Total Écailles', x(totalScaleMult), true),
+    ('— Perles —', '', false),
+    ('Coffre de nacre (bateaux)', x(fleetPearlMult), false),
+    ('Phare d\'or', x(phareMult), false),
+    ('Constellations', x(constPearlMult), false),
+    ('Pieuvre (compagnon)', x(mascotPearlMult), false),
+    ('Total Perles', x(totalPearlMult), true),
+    ('— Nacre noire —', '', false),
+    ('Constellations', x(totalNacreMult), false),
+    ('Total Nacre noire', x(totalNacreMult), true),
+    ('— Plongée (hors canne) —', '', false),
+    ('Respiration bonus', '+${sec(bonusAirSec)}', false),
+    ('Vitesse de descente', x(fx.descentMult * (1.0 + cb.descentPct / 100.0)), false),
+    ('Crochets', '${1 + fx.hooks}', false),
+    ('Chocs ignorés', '${cb.freeHits}', false),
+    ('Secondes chances', '${fx.secondChances}', false),
+    ('Pouvoirs bonus', '+${cb.extraPowerUses}', false),
+    ('Départs accélérés', depthsLabel, false),
+    ('— Rareté & Butin —', '', false),
+    ('Variantes', pct(max(0, variantPct)), false),
+    ('Mutations', pct(max(0, mutationPct)), false),
+    ('Butin des boss', x(fx.bossLoot * (1.0 + cb.bossLootPct / 100.0)), false),
+    ('Perles par boss', '+${cb.bossPearls}', false),
+    ('Chance de coffre', x(fx.chestChance), false),
+    ('Or de la flotte', x(1.0 + cb.fleetPct / 100.0), false),
+    ('— Progression —', '', false),
+    ('Poissons pêchés', _short(player.totalCatches), false),
+    ('Coffres ouverts', _short(player.totalChests), false),
+    ('Victoires sur boss', _short(player.bossWins), false),
+    ('Cartes équipées max', '${player.cardSlots}', false),
+    ('Choix par tirage', '${3 + fx.extraChoices + cb.extraChoices}', false),
+    ('Étoiles Constellation', '${player.constellationStars} / ${Player.maxConstellationStars}', false),
+    ('Bathyscaphe', 'Niv. ${player.bathyscapheStage} / 4', false),
   ];
 
   return showWoodSheet<void>(
     context: context,
     backgroundColor: _sheetColor,
     isScrollControlled: true,
+    wallet: false,
     builder: (ctx) => SafeArea(
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.78),
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.80),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
           child: Column(
@@ -2501,7 +2528,7 @@ Future<void> showStatsSheet(BuildContext context, Player player) {
                       ? const SizedBox.shrink()
                       : const Divider(color: Sea.rowABorder, height: 10),
                   itemBuilder: (_, i) {
-                    final (label, val) = rows[i];
+                    final (label, val, isTotal) = rows[i];
                     if (val.isEmpty) {
                       return Padding(
                         padding: EdgeInsets.only(top: i == 0 ? 2 : 12, bottom: 4),
@@ -2523,7 +2550,11 @@ Future<void> showStatsSheet(BuildContext context, Player player) {
                         Expanded(
                           child: Text(
                             label,
-                            style: const TextStyle(color: Sea.inkSoft, fontSize: 14, fontWeight: FontWeight.w700),
+                            style: TextStyle(
+                              color: isTotal ? Sea.ink : Sea.inkSoft,
+                              fontSize: isTotal ? 14.5 : 13.5,
+                              fontWeight: isTotal ? FontWeight.w900 : FontWeight.w700,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -2531,7 +2562,11 @@ Future<void> showStatsSheet(BuildContext context, Player player) {
                           child: Text(
                             val,
                             textAlign: TextAlign.right,
-                            style: const TextStyle(color: Sea.ink, fontSize: 14.5, fontWeight: FontWeight.w900),
+                            style: TextStyle(
+                              color: isTotal ? Sea.tealShadow : Sea.ink,
+                              fontSize: isTotal ? 15 : 14,
+                              fontWeight: FontWeight.w900,
+                            ),
                           ),
                         ),
                       ],
@@ -2681,8 +2716,6 @@ class _LeaderboardState extends State<_Leaderboard> {
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 28),
                   ),
-                  const GameIcon('trophy', size: 34),
-                  const SizedBox(width: 8),
                   const Expanded(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,

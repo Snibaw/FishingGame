@@ -214,6 +214,7 @@ class Chest {
   /// Décroché de l'hameçon (remontée sans poisson) : il retombe au fond.
   bool dropped = false;
   double vy = 0, spin = 0;
+  double pullAge = 0;
 }
 
 class SwimmingFish {
@@ -428,6 +429,9 @@ class DiveGame extends FlameGame {
   /// Juste après une touche, on n'en accroche pas un deuxième dans la même seconde.
   double hookCooldown = 0;
   final List<Chest> chests = [];
+  double _lastChestSfx = -9.0;
+  double _chestPop = 0.0;
+  double _bottlePop = 0.0;
   double nextSpawnY = 0;
   SwimmingFish? hooked;
 
@@ -1276,18 +1280,31 @@ class DiveGame extends FlameGame {
       nextSpawnY += _spawnGap(nextSpawnY / ppm);
     }
 
-    // Coffres : on les ramasse en passant dessus (l'aimant les attire).
+    if (_chestPop > 0) _chestPop = max(0.0, _chestPop - dt * 3.8);
+    if (_bottlePop > 0) _bottlePop = max(0.0, _bottlePop - dt * 3.8);
+
+    // Coffres : on les ramasse en passant dessus (l'aimant les attire ; auto-collecte après 3 s en turbo).
     for (final c in chests) {
       if (c.taken) continue;
       final d = (Offset(c.x, c.y) - Offset(hookX, hookY)).distance;
       if (stats.cards.magnet && d < stats.cards.magnetRange * ppm) {
-        c.x += (hookX - c.x) * min(1.0, dt * 3);
-        c.y += (hookY - c.y) * min(1.0, dt * 3);
+        c.pullAge += dt;
+        c.x += (hookX - c.x) * min(1.0, dt * 3.8);
+        c.y += (hookY - c.y) * min(1.0, dt * 3.8);
       }
-      if (d < 30) {
+      if (d < 30 || c.pullAge >= 3.0) {
         c.taken = true;
-        Feel.select();
-        Feel.play(Sfx.coffre);
+        if (c.tier == ChestTier.bouteille) {
+          _bottlePop = 1.0;
+        } else {
+          _chestPop = 1.0;
+        }
+        // Anti-spam sonore : évite le crash quand plusieurs coffres arrivent d'un coup en mode turbo.
+        if (clock - _lastChestSfx >= 0.14) {
+          _lastChestSfx = clock;
+          Feel.select();
+          Feel.play(Sfx.coffre);
+        }
         _floaters.add(_Floater(c.tier.label, hookX, hookY - 30, const Color(0xFFFFD166)));
       }
     }
@@ -1903,7 +1920,7 @@ class DiveGame extends FlameGame {
       final y = max(s.minDepth * ppm, camY + size.y * 1.35);
       // Un boss peut porter une mutation : elle reste cachée pendant le combat et se révèle à la capture.
       final f = SwimmingFish(s, size.x * (0.3 + 0.4 * rng.nextDouble()), y, rng.nextBool() ? 1 : -1,
-          s.speed * (stats.apexMode ? 0.92 : 0.5), len,
+          s.speed * (stats.apexMode ? 1.0 : 0.5), len,
           mutation: Mutation.roll(rng, stats.cards.mutationLuck))
         ..wobble = 0;
       if (stats.apexMode) {
@@ -3277,7 +3294,21 @@ class DiveGame extends FlameGame {
 
     _drawRecordSign(canvas, w);
 
+    Chest? repChest;
+    Chest? repBottle;
+    var takenChests = 0;
+    var takenBottles = 0;
     for (final c in chests) {
+      if (c.taken && !c.dropped) {
+        if (c.tier == ChestTier.bouteille) {
+          takenBottles++;
+          repBottle ??= c;
+        } else {
+          takenChests++;
+          if (repChest == null || c.tier == ChestTier.grosCoffre) repChest = c;
+        }
+        continue;
+      }
       if (c.y < camY - 60 || c.y > camY + h + 60) continue;
       if (c.dropped) {
         canvas.save();
@@ -3290,6 +3321,25 @@ class DiveGame extends FlameGame {
         _drawChest(canvas, c);
       }
     }
+    // Affichage regroupé près de l'hameçon : 1 coffre (petits + grands) et 1 bouteille avec ×N animé.
+    var slotIdx = 0;
+    void drawGroup(Chest rep, int count, double pop) {
+      final gx = hookX + 18;
+      final gy = hookY - 26 - slotIdx * 28;
+      slotIdx++;
+      final scale = 1.0 + pop * 0.42;
+      final proxy = Chest(rep.tier, gx, gy)..bob = rep.bob;
+      _drawChest(canvas, proxy);
+      if (count > 1) {
+        canvas.save();
+        canvas.translate(gx + 16, gy - 6);
+        canvas.scale(scale);
+        _text(canvas, '×$count', Offset.zero, size: 13.5, outline: true, center: true, color: const Color(0xFFFFE082));
+        canvas.restore();
+      }
+    }
+    if (repChest != null && takenChests > 0) drawGroup(repChest, takenChests, _chestPop);
+    if (repBottle != null && takenBottles > 0) drawGroup(repBottle, takenBottles, _bottlePop);
 
     final inBossFight = _boss != null;
     if (inBossFight) {
