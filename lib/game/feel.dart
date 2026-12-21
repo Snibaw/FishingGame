@@ -1,3 +1,5 @@
+import 'dart:async' show Timer;
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/services.dart' show HapticFeedback;
@@ -29,10 +31,32 @@ enum Sfx {
 
 enum Ambience { surface, fond }
 
+/// Musiques du jeu (assets/music, fabriquées par tool/make_music.py). Une par monde, plus trois thèmes communs.
+enum Music {
+  surface,
+  mer,
+  prehistoire,
+  volcan,
+  astral,
+  abysses,
+  boss;
+
+  static Music ofWorld(int world) => const [mer, prehistoire, volcan, astral][world.clamp(0, 3)];
+}
+
 /// Son et vibrations, avec les réglages du joueur. Si l'audio n'est pas disponible
 /// (tests, téléphone muet), tout reste silencieux sans erreur.
 class Feel {
   static bool soundOn = true;
+  static bool musicOn = true;
+
+  /// Volumes choisis par le joueur, de 0 à 1.
+  static double soundVolume = 1;
+  static double musicVolume = 0.7;
+
+  /// Allège les éclairs, les secousses et les flashs de couleur.
+  static bool calmEffects = false;
+  static bool showFps = false;
   static bool hapticsOn = true;
   static int targetFps = 60;
   static final currentFps = ValueNotifier<int>(60);
@@ -43,6 +67,16 @@ class Feel {
   static final Map<Sfx, AudioPool> _pools = {};
   static AudioPlayer? _ambient;
   static Ambience? _ambience;
+
+  /// Deux lecteurs : la nouvelle musique monte pendant que l'ancienne s'éteint.
+  static final List<AudioPlayer> _decks = [];
+  static int _deck = 0;
+  static double _fade = 1;
+  static Timer? _fader;
+  static Music? _music;
+  static int _world = 0;
+  static bool _deep = false;
+  static bool _boss = false;
   static bool _paused = false;
 
   /// Annonces en plongée (clé, intitulé). Le joueur choisit lesquelles s'affichent.
@@ -70,6 +104,11 @@ class Feel {
   static Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     soundOn = prefs.getBool('reglage_son') ?? true;
+    musicOn = prefs.getBool('reglage_musique') ?? true;
+    soundVolume = (prefs.getDouble('reglage_volume_sons') ?? 1).clamp(0.0, 1.0);
+    musicVolume = (prefs.getDouble('reglage_volume_musique') ?? 0.7).clamp(0.0, 1.0);
+    calmEffects = prefs.getBool('reglage_effets_calmes') ?? false;
+    showFps = prefs.getBool('reglage_ips') ?? false;
     hapticsOn = prefs.getBool('reglage_vibration') ?? true;
     final fps = prefs.getInt('reglage_fps') ?? 60;
     targetFps = fps >= 60 ? 60 : 30;
@@ -81,28 +120,108 @@ class Feel {
         _pools[s] = await AudioPool.create(source: AssetSource('sounds/${s.file}.wav'), maxPlayers: 3);
       }
       _ambient = AudioPlayer()..setReleaseMode(ReleaseMode.loop);
+      for (var i = 0; i < 2; i++) {
+        _decks.add(AudioPlayer()..setReleaseMode(ReleaseMode.loop));
+      }
     } catch (_) {
       // Pas d'audio : le jeu continue en silence.
     }
   }
 
   static void play(Sfx s, {double volume = 1}) {
-    if (!soundOn) return;
+    if (!soundOn || soundVolume <= 0) return;
     try {
-      _pools[s]?.start(volume: volume);
+      _pools[s]?.start(volume: volume * soundVolume);
     } catch (_) {}
   }
 
-  /// Boucle d'ambiance : les vagues à la surface, un grondement sourd sous l'eau.
-  static Future<void> ambience(Ambience a) async {
-    final p = _ambient;
-    if (p == null || _ambience == a) return;
+  /// Boucle d'ambiance (vagues ou grondement) et musique du lieu.
+  static Future<void> ambience(Ambience a, {int world = 0}) async {
+    final moved = _ambience != a;
     _ambience = a;
+    _world = world;
+    _deep = false;
+    _boss = false;
+    _chooseMusic();
+    final p = _ambient;
+    if (p == null || !moved) return;
     try {
       await p.stop();
       await p.setSource(AssetSource('sounds/ambiance_${a.name}.wav'));
-      await p.setVolume(a == Ambience.surface ? 0.3 : 0.35);
+      await p.setVolume(_ambientVolume);
       if (soundOn && !_paused) await p.resume();
+    } catch (_) {}
+  }
+
+  /// En plongée : le combat de boss et les grands fonds ont leur propre thème.
+  static void scene({required bool boss, required bool deep}) {
+    if (boss == _boss && deep == _deep) return;
+    _boss = boss;
+    _deep = deep;
+    _chooseMusic();
+  }
+
+  static double get _ambientVolume => (_ambience == Ambience.surface ? 0.22 : 0.26) * soundVolume;
+
+  static bool get _musicPlays => musicOn && musicVolume > 0 && !_paused;
+
+  static void _chooseMusic() {
+    final m = _ambience == Ambience.surface
+        ? Music.surface
+        : _boss
+            ? Music.boss
+            : _deep
+                ? Music.abysses
+                : Music.ofWorld(_world);
+    if (m == _music || _decks.length < 2) return;
+    _music = m;
+    _deck = 1 - _deck;
+    _fade = 0;
+    _startDeck(_decks[_deck], m);
+    _fader?.cancel();
+    _fader = Timer.periodic(const Duration(milliseconds: 80), (t) {
+      _fade = (_fade + 0.05).clamp(0.0, 1.0);
+      _mix();
+      if (_fade >= 1) {
+        t.cancel();
+        _quiet(_decks[1 - _deck]);
+      }
+    });
+  }
+
+  static Future<void> _startDeck(AudioPlayer p, Music m) async {
+    try {
+      await p.stop();
+      await p.setSource(AssetSource('music/${m.name}.ogg'));
+      await p.setVolume(0);
+      if (_musicPlays && _music == m) await p.resume();
+    } catch (_) {}
+  }
+
+  static Future<void> _quiet(AudioPlayer p) async {
+    try {
+      await p.pause();
+    } catch (_) {}
+  }
+
+  static Future<void> _mix() async {
+    try {
+      await _decks[_deck].setVolume(musicVolume * 0.75 * _fade);
+      await _decks[1 - _deck].setVolume(musicVolume * 0.75 * (1 - _fade));
+    } catch (_) {}
+  }
+
+  static Future<void> _refreshMusic() async {
+    if (_decks.length < 2 || _music == null) return;
+    try {
+      if (_musicPlays) {
+        await _mix();
+        await _decks[_deck].resume();
+      } else {
+        for (final d in _decks) {
+          await d.pause();
+        }
+      }
     } catch (_) {}
   }
 
@@ -110,12 +229,46 @@ class Feel {
   static void setPaused(bool paused) {
     _paused = paused;
     _refreshAmbient();
+    _refreshMusic();
   }
 
   static void setSound(bool on) {
     soundOn = on;
     _refreshAmbient();
-    SharedPreferences.getInstance().then((p) => p.setBool('reglage_son', on));
+    _saveBool('reglage_son', on);
+  }
+
+  static void setMusic(bool on) {
+    musicOn = on;
+    _refreshMusic();
+    _saveBool('reglage_musique', on);
+  }
+
+  static void setSoundVolume(double v) {
+    soundVolume = v;
+    _ambient?.setVolume(_ambientVolume).catchError((_) {});
+    SharedPreferences.getInstance().then((p) => p.setDouble('reglage_volume_sons', v));
+  }
+
+  static void setMusicVolume(double v) {
+    musicVolume = v;
+    _refreshMusic();
+    SharedPreferences.getInstance().then((p) => p.setDouble('reglage_volume_musique', v));
+  }
+
+  static void setCalmEffects(bool on) {
+    calmEffects = on;
+    _saveBool('reglage_effets_calmes', on);
+  }
+
+  static void setShowFps(bool on) {
+    showFps = on;
+    currentFps.value = targetFps;
+    _saveBool('reglage_ips', on);
+  }
+
+  static void _saveBool(String key, bool v) {
+    SharedPreferences.getInstance().then((p) => p.setBool(key, v));
   }
 
   static void setHaptics(bool on) {

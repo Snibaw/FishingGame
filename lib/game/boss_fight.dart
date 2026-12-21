@@ -117,7 +117,7 @@ class _BossFight implements _Fight {
   /// placé sous l'hameçon : quand il plonge, la caméra suit avec retard et on le voit descendre.
   Offset get center {
     final w = g.size.x, h = g.size.y;
-    final s = Offset(sin(t * 31) * 4, cos(t * 27) * 3) * (shake > 0 ? shake * 2.5 : 0);
+    final s = Offset(sin(t * 31) * 4, cos(t * 27) * 3) * (shake > 0 ? shake * (Feel.calmEffects ? 0.6 : 2.5) : 0);
     // Au combat, il reste au milieu et ne bouge que de haut en bas, au bout de la corde.
     final rest = Offset(w / 2, g.hookY - g.camY + h * 0.25);
     return rest + s;

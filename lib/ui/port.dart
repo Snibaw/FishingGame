@@ -6,12 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import '../data/cards.dart';
 import '../data/features.dart';
 import '../data/fleet.dart';
-import '../data/species.dart';
-import '../data/upgrades.dart';
 import '../game/feel.dart';
+import '../game/sprites.dart';
 import '../state/player.dart';
 import 'fx.dart' show drawPendingCards, CardFace, LivelyCard;
-import 'sheets.dart' show FishIcon, showCardDetail;
+import 'sheets.dart' show showCardDetail;
 import 'theme.dart';
 
 /// Le port : la flotte (mode idle).
@@ -85,244 +84,6 @@ class _PortState extends State<_Port> {
       ),
     );
   }
-}
-
-/// Ouvre la feuille du changeur dynamique (Convertir + graphique Voir le cours).
-Future<void> showExchangerSheet(BuildContext context, Player player, {bool initialChart = false}) {
-  Feel.play(Sfx.clic);
-  return showWoodSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    builder: (ctx) => _ExchangerSheetBody(player: player, initialChart: initialChart),
-  );
-}
-
-class _ExchangerSheetBody extends StatefulWidget {
-  const _ExchangerSheetBody({required this.player, required this.initialChart});
-  final Player player;
-  final bool initialChart;
-
-  @override
-  State<_ExchangerSheetBody> createState() => _ExchangerSheetBodyState();
-}
-
-class _ExchangerSheetBodyState extends State<_ExchangerSheetBody> {
-  late bool _showChart = widget.initialChart;
-  double _fraction = 0.25;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = widget.player;
-    return ListenableBuilder(
-      listenable: p,
-      builder: (ctx, _) {
-        final w = p.world;
-        final rate = max(1.0, p.exchangerRateOf(w));
-        final history = p.exchangerHistory[w.clamp(0, 3)];
-        final scalesToSell = max(0, (p.scales * _fraction).floor());
-        final goldPreviewRaw = scalesToSell * rate;
-        final goldPreview = (!goldPreviewRaw.isFinite || goldPreviewRaw >= Upgrade.maxSafeGold)
-            ? Upgrade.maxSafeGold
-            : goldPreviewRaw.round();
-        final goldToSpend = max(0, (p.gold * _fraction).floor());
-        final scalesPreviewRaw = goldToSpend / rate;
-        final scalesPreview = (!scalesPreviewRaw.isFinite || scalesPreviewRaw >= Upgrade.maxSafeGold)
-            ? Upgrade.maxSafeGold
-            : scalesPreviewRaw.floor();
-
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('MONDE ${w + 1}',
-                  textAlign: TextAlign.center,
-                  style: Sea.titleStyle.copyWith(fontSize: 22)),
-              const SizedBox(height: 6),
-              Text(
-                'Cours actuel : 1 écaille ≈ ${shortNumber(rate.round())} or',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Color(0xFF00695C), fontWeight: FontWeight.w800, fontSize: 13.5),
-              ),
-              const SizedBox(height: 12),
-              Row(children: [
-                Expanded(
-                  child: _showChart
-                      ? OutlinedButton(
-                          onPressed: () => setState(() => _showChart = false),
-                          child: const Text('Convertir'),
-                        )
-                      : FilledButton(
-                          style: FilledButton.styleFrom(backgroundColor: Sea.teal),
-                          onPressed: () {},
-                          child: const Text('Convertir'),
-                        ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _showChart
-                      ? FilledButton(
-                          style: FilledButton.styleFrom(backgroundColor: Sea.teal),
-                          onPressed: () {},
-                          child: const Text('Voir le cours'),
-                        )
-                      : OutlinedButton(
-                          onPressed: () => setState(() => _showChart = true),
-                          child: const Text('Voir le cours'),
-                        ),
-                ),
-              ]),
-              const SizedBox(height: 14),
-              if (_showChart) ...[
-                Container(
-                  height: 200,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Sea.border, width: 2),
-                  ),
-                  child: history.isEmpty
-                      ? const Center(
-                          child: Text('Pas encore d\'évolution du cours dans ce monde.',
-                              style: TextStyle(color: Colors.black54, fontWeight: FontWeight.w700)),
-                        )
-                      : CustomPaint(
-                          painter: _RateHistoryPainter(history),
-                        ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Points enregistrés : ${history.length}',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.black54, fontSize: 12, fontWeight: FontWeight.w700),
-                ),
-              ] else ...[
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    for (final f in [0.10, 0.25, 0.50, 1.0])
-                      ChoiceChip(
-                        label: Text('${(f * 100).round()}%'),
-                        selected: (_fraction - f).abs() < 0.01,
-                        onSelected: (_) => setState(() => _fraction = f),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Sea.coral,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  onPressed: scalesToSell > 0
-                      ? () {
-                          Feel.play(Sfx.pieces);
-                          p.exchangeScalesForGold(scalesToSell);
-                        }
-                      : null,
-                  icon: const Icon(Icons.swap_horiz_rounded),
-                  label: Text('${shortNumber(scalesToSell)} écailles → ${shortNumber(goldPreview)} or',
-                      style: const TextStyle(fontWeight: FontWeight.w900)),
-                ),
-                const SizedBox(height: 10),
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Sea.teal,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  onPressed: scalesPreview > 0
-                      ? () {
-                          Feel.play(Sfx.pieces);
-                          p.exchangeGoldForScales(goldToSpend);
-                        }
-                      : null,
-                  icon: const Icon(Icons.swap_horiz_rounded),
-                  label: Text('${shortNumber(goldToSpend)} or → ${shortNumber(scalesPreview)} écailles',
-                      style: const TextStyle(fontWeight: FontWeight.w900)),
-                ),
-              ],
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _RateHistoryPainter extends CustomPainter {
-  _RateHistoryPainter(this.points);
-  final List<double> points;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (points.isEmpty) return;
-    const padL = 44.0, padR = 12.0, padT = 12.0, padB = 22.0;
-    final cw = max(1.0, size.width - padL - padR);
-    final ch = max(1.0, size.height - padT - padB);
-    final minV = points.reduce(min);
-    final maxV = points.reduce(max);
-    final span = max(1.0, maxV - minV);
-
-    final grid = Paint()
-      ..color = const Color(0xFFE0ECEF)
-      ..strokeWidth = 1;
-    for (var i = 0; i <= 3; i++) {
-      final y = padT + ch * (i / 3);
-      canvas.drawLine(Offset(padL, y), Offset(padL + cw, y), grid);
-      final val = maxV - span * (i / 3);
-      final tp = TextPainter(
-        text: TextSpan(
-          text: shortNumber(val.round()),
-          style: const TextStyle(color: Colors.black54, fontSize: 10, fontWeight: FontWeight.w700),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, Offset(padL - tp.width - 6, y - tp.height / 2));
-    }
-
-    final axis = Paint()
-      ..color = const Color(0xFF8FA8B2)
-      ..strokeWidth = 1.5;
-    canvas.drawLine(Offset(padL, padT), Offset(padL, padT + ch), axis);
-    canvas.drawLine(Offset(padL, padT + ch), Offset(padL + cw, padT + ch), axis);
-
-    final line = Paint()
-      ..color = Sea.teal
-      ..strokeWidth = 2.6
-      ..style = PaintingStyle.stroke
-      ..strokeJoin = StrokeJoin.round;
-    final dot = Paint()..color = Sea.coral;
-    final path = Path();
-    for (var i = 0; i < points.length; i++) {
-      final x = points.length == 1 ? padL + cw / 2 : padL + cw * (i / (points.length - 1));
-      final y = padT + ch - ((points[i] - minV) / span) * ch;
-      if (i == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
-      canvas.drawCircle(Offset(x, y), 3.0, dot);
-    }
-    canvas.drawPath(path, line);
-
-    // Repères axe X (numéros de changement, jamais de dates)
-    for (final i in {0, points.length - 1}) {
-      final x = points.length == 1 ? padL + cw / 2 : padL + cw * (i / (points.length - 1));
-      final tp = TextPainter(
-        text: TextSpan(
-          text: '${i + 1}',
-          style: const TextStyle(color: Colors.black54, fontSize: 10, fontWeight: FontWeight.w700),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, Offset(x - tp.width / 2, padT + ch + 4));
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _RateHistoryPainter old) => old.points != points;
 }
 
 /// « Le récif » devient « au récif », « Les abysses » devient « aux abysses ».
@@ -1047,89 +808,6 @@ void _flyHaul(BuildContext context, IdleHaul haul, Player player) {
   Wallet.fly(context, from, gains);
 }
 
-/// Récap « Pendant ton absence » : les poissons de la cale tout de suite, un seul clic pour tout ramasser.
-Future<void> showAwayRecap(BuildContext context, Player player) {
-  var done = false;
-  // Vraie durée d'absence (et non la somme des heures de chaque bateau), et les cales pleines.
-  final away = player.lastAbsence;
-  final full = player.fullBoats().map((b) => b.type.label).toList();
-  // La pêche est comptée tout de suite (rien ne se perd si l'appli se ferme), mais les compteurs
-  // attendent le clic : c'est là que l'or, les écailles et l'XP s'envolent vers eux.
-  final haul = player.collectFleet();
-  final gains = {
-    'coin': haul.gold.round(),
-    'scale': (haul.scales * player.ascensionScaleMult).round(),
-    'xp': (haul.xp * player.ascensionGoldMult).round(),
-    if (haul.pearls > 0) 'pearl': haul.pearls,
-  };
-  Wallet.hold(gains);
-  // Toucher à côté ferme aussi le récapitulatif : les gains volent quand même vers les compteurs.
-  return showWoodSheet(
-    context: context,
-    builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
-      return PopScope(
-        canPop: true,
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('Pendant ton absence', style: Sea.titleStyle, textAlign: TextAlign.center),
-              Text(
-                'Tu es parti ${_duration(away)}.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Sea.inkSoft),
-              ),
-              if (full.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    full.length == 1 ? 'Cale pleine : ${full.first}' : 'Cales pleines : ${full.join(', ')}',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Sea.coral, fontWeight: FontWeight.w800),
-                  ),
-                ),
-              const SizedBox(height: 14),
-              HaulFish(haul: haul),
-              const SizedBox(height: 12),
-              Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-                if (gains['coin']! > 0) _LootChip(icon: 'coin', text: '+${shortNumber(gains['coin']!)}'),
-                if (gains['scale']! > 0) _LootChip(icon: 'scale', text: '+${shortNumber(gains['scale']!)}'),
-                if (gains['xp']! > 0) _LootChip(icon: 'xp', text: '+${shortNumber(gains['xp']!)}'),
-                if (haul.pearls > 0) _LootChip(icon: 'pearl', text: '+${haul.pearls}'),
-                if (haul.cards > 0) _LootChip(icon: 'card', text: haul.cards > 1 ? '${haul.cards} cartes' : 'Une carte'),
-              ]),
-              const SizedBox(height: 16),
-              Center(
-                child: RopeButton(
-                  label: 'Récupérer',
-                  width: 230,
-                  onTap: () {
-                    if (done) return;
-                    done = true;
-                    Feel.play(Sfx.pieces);
-                    Feel.medium();
-                    final box = ctx.findRenderObject() as RenderBox?;
-                    final from = box == null ? Offset.zero : box.localToGlobal(box.size.center(Offset.zero));
-                    Wallet.fly(ctx, from, gains);
-                    Navigator.of(ctx).pop();
-                  },
-                ),
-              ),
-            ]),
-          ),
-        ),
-      );
-    }),
-  ).then((_) {
-    if (done) return;
-    done = true;
-    Feel.play(Sfx.pieces);
-    if (!context.mounted) return Wallet.release(gains);
-    final size = MediaQuery.sizeOf(context);
-    Wallet.fly(context, Offset(size.width / 2, size.height / 2), gains);
-  });
-}
-
 /// Butin d'une excursion.
 Future<void> showExcursionLoot(BuildContext context, ExcursionLoot loot) {
   return showWoodSheet(
@@ -1192,6 +870,10 @@ class BoatPicture extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final h = width * 0.64;
+    final own = Sprites.boats[type.name];
+    if (own != null) {
+      return SizedBox(width: width, height: h, child: RawImage(image: own, fit: BoxFit.contain, filterQuality: FilterQuality.medium));
+    }
     switch (type) {
       case BoatType.chalutier:
         return Image.asset('assets/sprites/boat.png', width: width, height: h, fit: BoxFit.contain);
@@ -1292,31 +974,6 @@ class _BoatPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BoatPainter old) => old.type != type;
-}
-
-/// Petits poissons de la pêche (pour un futur récap détaillé).
-class HaulFish extends StatelessWidget {
-  const HaulFish({super.key, required this.haul});
-
-  final IdleHaul haul;
-
-  @override
-  Widget build(BuildContext context) {
-    final list = haul.fish.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-    return Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-      if (haul.doubled)
-        const SizedBox(
-          width: double.infinity,
-          child: Text('Coffre de nacre : récolte ×2 !',
-              textAlign: TextAlign.center, style: TextStyle(color: Sea.gold, fontWeight: FontWeight.w900, fontSize: 17)),
-        ),
-      for (final e in list.take(min(8, list.length)))
-        Column(mainAxisSize: MainAxisSize.min, children: [
-          FishIcon(species: speciesById(e.key), size: 44),
-          Text('×${e.value}', style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900)),
-        ]),
-    ]);
-  }
 }
 
 

@@ -131,6 +131,32 @@ class CardDef {
 
 const _pct = [20, 40, 60, 70, 80];
 const _pctBig = [50, 100, 150, 175, 200];
+/// Espèces visées par les cartes de famille, dans les quatre mondes.
+const cardSpecies = <String, List<String>>{
+  'sardinier': [
+    'sardine', 'maquereau', 'pikaia', 'trilobite', 'gobie_soufre', 'crevette_braise', 'vairon_etoile', 'anchois_aurore', //
+  ],
+  'petits_tresors': [
+    'poisson_clown', 'girelle', 'hippocampe', 'sacabambaspis', 'opabinia', //
+    'blennie_cendre', 'hippocampe_pyro', 'papillon_lune', 'hippocampe_comete',
+  ],
+  'poissonnier': [
+    'dorade', 'bar', 'rouget', 'dipterus', 'bothriolepis', 'ammonite', //
+    'perche_basalte', 'crabe_fumeur', 'poisson_scorie', 'exocet_meteore', 'crabe_cratere', 'etoile_filante',
+  ],
+  'thonier': [
+    'thon', 'coryphene', 'cladoselache', 'xiphactinus', 'anguille_vapeur', 'raie_obsidienne', 'meduse_nebuleuse', 'raie_voile', //
+  ],
+  'roche_secrete': [
+    'merou', 'murene', 'perroquet', 'eurypteride', 'stethacanthus', 'leedsichthys', //
+    'rascasse_braise', 'ver_pompei', 'meduse_lanterne_feu', 'poisson_saturne', 'calmar_prisme', 'ange_astral',
+  ],
+  'lumieres_profondes': [
+    'lanterne', 'calmar_luciole', 'hache', 'belemnite', 'ichtyosaure', 'onchopristis', //
+    'carpe_orichalque', 'nautile_cuivre', 'murene_solaire', 'carpe_zodiaque', 'espadon_lyre', 'murene_voie_lactee',
+  ],
+};
+
 const _x5 = [2, 3, 4, 4.5, 5];
 const _s37 = [3, 4, 5, 6, 7];
 const _u11223 = [1, 1, 2, 2, 3];
@@ -375,29 +401,29 @@ const List<CardDef> allCards = [
       'Les mutations (géant, lumineux, zébré…) apparaissent ×{v} plus souvent.', v: [2, 3.5, 5]),
 
   // --- Zones : les poissons d'une zone valent plus ---
-  CardDef('roi_lagon', 'Roi du lagon', CardFamily.bonus, CardRarity.commune, 'Les poissons du lagon (0 à 40 m) valent +{v} %.',
+  CardDef('roi_lagon', 'Roi du lagon', CardFamily.bonus, CardRarity.commune, 'Les poissons entre 0 et 40 m valent +{v} %.',
       v: [40, 80, 120, 140, 160]),
-  CardDef('gardien_recif', 'Gardien du récif', CardFamily.bonus, CardRarity.commune, 'Les poissons du récif (40 à 100 m) valent +{v} %.',
+  CardDef('gardien_recif', 'Gardien du récif', CardFamily.bonus, CardRarity.commune, 'Les poissons entre 40 et 100 m valent +{v} %.',
       v: [40, 80, 120, 140, 160]),
   CardDef('grand_large', 'Grand large', CardFamily.bonus, CardRarity.peuCommune,
-      'Les poissons du grand bleu (100 à 200 m) valent +{v} %.', v: [40, 80, 120, 140, 160]),
+      'Les poissons entre 100 et 200 m valent +{v} %.', v: [40, 80, 120, 140, 160]),
   CardDef('veilleur_crepuscule', 'Veilleur du crépuscule', CardFamily.bonus, CardRarity.rare,
-      'Les poissons du crépuscule (200 à 350 m) valent +{v} %.', v: [40, 80, 120, 140, 160]),
+      'Les poissons entre 200 et 350 m valent +{v} %.', v: [40, 80, 120, 140, 160]),
   CardDef('seigneur_abysses', 'Seigneur des abysses', CardFamily.bonus, CardRarity.epique,
-      'Les poissons des abysses (350 à 600 m) valent +{v} %.', v: [40, 80, 120, 140, 160]),
+      'Les poissons entre 350 et 600 m valent +{v} %.', v: [40, 80, 120, 140, 160]),
   CardDef('maitre_fosse', 'Maître de la fosse', CardFamily.bonus, CardRarity.legendaire,
-      'Les poissons de la fosse (sous 600 m) valent +{v} %.', v: [60, 120, 180]),
+      'Tous les poissons sous 600 m valent +{v} %.', v: [60, 120, 180]),
 
   // --- Familles d'espèces ---
-  CardDef('sardinier', 'Sardinier', CardFamily.bonus, CardRarity.commune, 'Sardines et maquereaux valent ×{v}.', v: _x5),
+  CardDef('sardinier', 'Sardinier', CardFamily.bonus, CardRarity.commune, 'Sardines, maquereaux et leurs cousins des autres mondes valent ×{v}.', v: _x5),
   CardDef('petits_tresors', 'Petits trésors', CardFamily.bonus, CardRarity.peuCommune,
-      'Poissons-clowns, girelles et hippocampes valent ×{v}.', v: _x5),
-  CardDef('poissonnier', 'Poissonnier', CardFamily.bonus, CardRarity.commune, 'Dorades, bars et rougets valent ×{v}.', v: _x5),
-  CardDef('thonier', 'Thonier', CardFamily.bonus, CardRarity.peuCommune, 'Thons et coryphènes valent ×{v}.', v: _x5),
-  CardDef('roche_secrete', 'Roche secrète', CardFamily.bonus, CardRarity.rare, 'Mérous, murènes et poissons-perroquets valent ×{v}.',
+      'Poissons-clowns, girelles, hippocampes et leurs cousins des autres mondes valent ×{v}.', v: _x5),
+  CardDef('poissonnier', 'Poissonnier', CardFamily.bonus, CardRarity.commune, 'Dorades, bars, rougets et leurs cousins des autres mondes valent ×{v}.', v: _x5),
+  CardDef('thonier', 'Thonier', CardFamily.bonus, CardRarity.peuCommune, 'Thons, coryphènes et leurs cousins des autres mondes valent ×{v}.', v: _x5),
+  CardDef('roche_secrete', 'Roche secrète', CardFamily.bonus, CardRarity.rare, 'Mérous, murènes, poissons-perroquets et leurs cousins des autres mondes valent ×{v}.',
       v: _x5),
   CardDef('lumieres_profondes', 'Lumières profondes', CardFamily.bonus, CardRarity.rare,
-      'Poissons-lanternes, calmars lucioles et poissons-haches valent ×{v}.', v: _x5),
+      'Poissons-lanternes, calmars lucioles, poissons-haches et leurs cousins des autres mondes valent ×{v}.', v: _x5),
 
   // --- Coffres ---
   CardDef('coffre_chanceux', 'Coffre chanceux', CardFamily.bonus, CardRarity.rare,
@@ -573,45 +599,25 @@ class CardEffects {
     rareBoost = md >= 2 ? 1.5 : 1;
     noUncommons = md >= 3;
 
+    // Une carte de zone vaut pour la même profondeur dans les quatre mondes, jusqu'au fond.
     zoneValue = {
-      Zone.lagon: 1 + pct('roi_lagon'),
-      Zone.recif: 1 + pct('gardien_recif'),
-      Zone.grandBleu: 1 + pct('grand_large'),
-      Zone.crepuscule: 1 + pct('veilleur_crepuscule'),
-      Zone.abysses: 1 + pct('seigneur_abysses'),
-      Zone.fosse: 1 + pct('maitre_fosse'),
-      Zone.primitives: 1 + pct('roi_lagon'),
-      Zone.lysDeMer: 1 + pct('gardien_recif'),
-      Zone.cuirassee: 1 + pct('grand_large'),
-      Zone.reptiles: 1 + pct('veilleur_crepuscule'),
-      Zone.cimetiere: 1 + pct('seigneur_abysses'),
-      Zone.primordiale: 1 + pct('maitre_fosse'),
-      Zone.eauxSoufrees: 1 + pct('roi_lagon'),
-      Zone.recifsBasalte: 1 + pct('gardien_recif'),
-      Zone.chemineesNoires: 1 + pct('grand_large'),
-      Zone.ruinesOrichalque: 1 + pct('veilleur_crepuscule'),
-      Zone.failleMagma: 1 + pct('seigneur_abysses'),
-      Zone.coeurVolcan: 1 + pct('maitre_fosse'),
-      Zone.surfaceAurore: 1 + pct('roi_lagon'),
-      Zone.merCometes: 1 + pct('gardien_recif'),
-      Zone.nebuleuseViolette: 1 + pct('grand_large'),
-      Zone.merConstellations: 1 + pct('veilleur_crepuscule'),
-      Zone.merEclipse: 1 + pct('seigneur_abysses'),
-      Zone.horizonEvenements: 1 + pct('maitre_fosse'),
+      for (final z in Zone.values)
+        z: 1 +
+            pct(switch (z.top) {
+              < 40 => 'roi_lagon',
+              < 100 => 'gardien_recif',
+              < 200 => 'grand_large',
+              < 350 => 'veilleur_crepuscule',
+              < 600 => 'seigneur_abysses',
+              _ => 'maitre_fosse',
+            }),
     };
-    void fam(String card, List<String> ids) {
-      if (!has(card)) return;
+    for (final MapEntry(key: card, value: ids) in cardSpecies.entries) {
+      if (!has(card)) continue;
       for (final id in ids) {
         speciesValue[id] = (speciesValue[id] ?? 1) * v(card);
       }
     }
-
-    fam('sardinier', ['sardine', 'maquereau']);
-    fam('petits_tresors', ['poisson_clown', 'girelle', 'hippocampe']);
-    fam('poissonnier', ['dorade', 'bar', 'rouget']);
-    fam('thonier', ['thon', 'coryphene']);
-    fam('roche_secrete', ['merou', 'murene', 'perroquet']);
-    fam('lumieres_profondes', ['lanterne', 'calmar_luciole', 'hache']);
     dodgeBonus = pct('funambule');
     softTouch = has('nerfs_acier');
     comboLoss = has('nerfs_acier') ? pct('nerfs_acier') : 0.5;

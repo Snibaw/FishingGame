@@ -10,6 +10,7 @@ import 'coach.dart';
 import 'endgame_sheets.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
+import '../data/variants.dart';
 import '../game/boat_painter.dart';
 import '../game/fish_painter.dart';
 import '../game/scenery.dart';
@@ -18,6 +19,7 @@ import '../game/dive_game.dart';
 import '../game/feel.dart';
 import '../state/play_games.dart';
 import '../state/updates.dart';
+import '../state/dive_setup.dart';
 import '../state/player.dart';
 import '../game/notifier.dart';
 import 'dive_screen.dart';
@@ -26,6 +28,7 @@ import 'fx.dart';
 import 'seagull.dart';
 import 'sheets.dart';
 import 'theme.dart';
+import 'weekly.dart';
 
 /// La surface : le bateau, l'or, le niveau, et le bouton pour plonger.
 class HomeScreen extends StatefulWidget {
@@ -42,10 +45,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
   final _rng = Random();
   final _clock = Stopwatch()..start();
-  bool _atelierOpen = false;
-  String _seenShopDay = '';
-  int _seenAscensionAt = -1;
-  int _seenCardsCount = 0;
 
   String get _todayKey {
     final now = DateTime.now();
@@ -53,6 +52,21 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   Player get player => widget.player;
+
+  /// La mer s'arrête dès qu'un menu ou une plongée passe devant : rien à dessiner, batterie épargnée.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final front = ModalRoute.isCurrentOf(context) ?? true;
+    if (front == _waves.isAnimating) return;
+    if (front) {
+      _clock.start();
+      _waves.repeat();
+    } else {
+      _clock.stop();
+      _waves.stop();
+    }
+  }
 
   @override
   void initState() {
@@ -358,44 +372,20 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     open();
   }
 
-  Widget _menuDropItem({
-    IconData? icon,
-    Widget? leading,
-    required String label,
-    int? badge,
-    bool alertDot = false,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: Sea.cream,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Sea.border, width: 2),
-              boxShadow: const [BoxShadow(color: Color(0x33003250), blurRadius: 6, offset: Offset(0, 2))],
-            ),
-            child: Text(
-              label,
-              style: const TextStyle(color: Sea.ink, fontSize: 12, fontWeight: FontWeight.w900),
-            ),
-          ),
-          const SizedBox(width: 6),
-          _SmallRound(
-            icon: icon ?? Icons.circle,
-            leading: leading,
-            count: badge ?? 0,
-            alertDot: alertDot,
-            tooltip: label,
-            onTap: onTap,
-          ),
-        ],
-      ),
-    );
+  /// Résumé de la préparation (départ, défis, appâts), ou null tant qu'il n'y a rien à préparer.
+  String? _prepSummary() {
+    final p = player;
+    final depths = p.availableStartDepths.length > 1;
+    final baits = [?p.bait, ?p.bait2];
+    if (!depths && p.ascensions < 6 && baits.isEmpty) return null;
+    final n = p.activeCurses.length;
+    final parts = [
+      if (depths) 'Départ ${p.startDepth.round()} m',
+      if (n > 0) '$n défi${n > 1 ? 's' : ''}',
+      if (p.apexMode) 'Apex',
+      for (final b in baits) b.shortLabel,
+    ];
+    return parts.isEmpty ? 'Préparer' : parts.join(', ');
   }
 
   @override
@@ -404,6 +394,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       body: ListenableBuilder(
         listenable: player,
         builder: (context, _) {
+          boatSkinName = player.boatSkin.name;
           final (cur, need) = player.levelProgress;
           final started = player.dives > 0;
           final newFeature = Feature.values.where(player.isNew).firstOrNull;
@@ -468,6 +459,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             SettingsButton(onTap: _settings),
                           ],
                         ),
+                      if (player.loadProblem ?? (player.saveFailing ? 'Le téléphone refuse d\'enregistrer ta partie. Libère un peu de place.' : null) case final msg?)
+                        _SaveWarning(text: msg, onClose: player.loadProblem == null ? null : () => setState(() => player.loadProblem = null)),
                       if (started || player.wanted != null || player.ascensions >= 3) ...[
                         const SizedBox(height: 10),
                         Row(
@@ -480,6 +473,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   if (player.pendingCardPicks <= 0 && _goal() != null) ...[
                                     _SmallRound(
                                       icon: Icons.track_changes_rounded,
+                                      leading: const GameIcon('target', size: 32),
                                       badge: player.goalSeen != _goal(),
                                       tooltip: 'Objectif',
                                       onTap: _showGoal,
@@ -508,74 +502,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 ),
                             ]),
                             const Spacer(),
-                            // En haut à droite : bouton rond 3 barres (sans texte) qui déroule les 4 accès en dessous.
+                            // En haut à droite : le domaine, tout ce qui se construit d'ascension en ascension.
                             if (player.ascensions >= 3)
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _SmallRound(
-                                    icon: _atelierOpen ? Icons.close_rounded : Icons.menu_rounded,
-                                    count: (!_atelierOpen && player.ascStarsFree > 0) ? player.ascStarsFree : 0,
-                                    alertDot: !_atelierOpen &&
-                                        player.ascStarsFree == 0 &&
-                                        player.ascensions >= 10 &&
-                                        (!player.seenBathyscaphe || player.canBuyBathyscaphe()),
-                                    tooltip: 'Menu',
-                                    onTap: () => setState(() => _atelierOpen = !_atelierOpen),
-                                  ),
-                                  if (_atelierOpen) ...[
-                                    const SizedBox(height: 8),
-                                    _menuDropItem(
-                                      icon: Icons.auto_awesome_rounded,
-                                      label: 'Constellations',
-                                      badge: player.ascStarsFree > 0 ? player.ascStarsFree : null,
-                                      onTap: () {
-                                        setState(() => _atelierOpen = false);
-                                        showConstellationsSheet(context, player);
-                                      },
-                                    ),
-                                    const SizedBox(height: 6),
-                                    _menuDropItem(
-                                      icon: Icons.account_balance_rounded,
-                                      label: 'Monuments',
-                                      onTap: () {
-                                        setState(() => _atelierOpen = false);
-                                        showMonumentsSheet(context, player);
-                                      },
-                                    ),
-                                    const SizedBox(height: 6),
-                                    _menuDropItem(
-                                      icon: Icons.water_rounded,
-                                      label: 'Aquarium',
-                                      onTap: () {
-                                        setState(() => _atelierOpen = false);
-                                        showAquariumSheet(context, player);
-                                      },
-                                    ),
-                                    const SizedBox(height: 6),
-                                    _menuDropItem(
-                                      icon: Icons.pets_rounded,
-                                      label: 'Compagnons',
-                                      onTap: () {
-                                        setState(() => _atelierOpen = false);
-                                        showCompanionsSheet(context, player);
-                                      },
-                                    ),
-                                    if (player.ascensions >= 10) ...[
-                                      const SizedBox(height: 6),
-                                      _menuDropItem(
-                                        leading: const GameIcon('bathyscaphe', size: 28),
-                                        label: 'Bathyscaphe',
-                                        alertDot: !player.seenBathyscaphe || player.canBuyBathyscaphe(),
-                                        onTap: () {
-                                          setState(() => _atelierOpen = false);
-                                          showBathyscapheSheet(context, player);
-                                        },
-                                      ),
-                                    ],
-                                  ],
-                                ],
+                              _FeatureButton(
+                                icon: 'monument',
+                                label: 'Domaine',
+                                badge: player.ascStarsFree > 0 ||
+                                    (player.ascensions >= 10 && (!player.seenBathyscaphe || player.canBuyBathyscaphe())),
+                                pulse: _waves,
+                                onTap: () => showEstateSheet(context, player),
                               ),
                           ],
                         ),
@@ -607,7 +542,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 if (player.ascensions > 0) ...[
                                   _FeatureButton(
                                     icon: 'globe',
-                                    iconData: Icons.public_rounded,
                                     label: 'Mondes',
                                     badge: player.worldUnlocked(1) && player.bestDepth2 == 0 && player.world == 0,
                                     pulse: _waves,
@@ -623,7 +557,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     highlight: player.isNew(Feature.defis),
                                     badge: player.claimableChallenges > 0 || player.claimableAchievements > 0 || player.carnetReady,
                                     pulse: _waves,
-                                    onTap: () => _open(Feature.defis, () => showChallengesSheet(context, player)),
+                                    onTap: () => _open(Feature.defis, () => showChallengesSheet(context, player, onWeekly: _weeklyDive)),
                                   ),
                                   const SizedBox(height: 10),
                                 ],
@@ -633,14 +567,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'shop',
                                     label: 'Échoppe',
                                     highlight: player.isNew(Feature.boutique),
-                                    badge: _seenShopDay != _todayKey &&
+                                    badge: player.seenDots['shop'] != _todayKey &&
                                         player.unlocked(Feature.cartes) &&
                                         ((player.dailyShopCard != null && !player.dailyCardBought) ||
                                             (player.doublonTargets.isNotEmpty && !player.doublonBought) ||
                                             (player.canDrawMoreCards && player.scales >= player.packPrice(CardPack.surprise))),
                                     pulse: _waves,
                                     onTap: () => _open(Feature.boutique, () async {
-                                      setState(() => _seenShopDay = _todayKey);
+                                      player.seeDot('shop', _todayKey);
                                       await showShopSheet(context, player);
                                       await _pickPendingCards();
                                     }),
@@ -666,75 +600,32 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              if (player.ascensions >= 6) ...[
+                              if (_prepSummary() case final prep?)
                                 GestureDetector(
-                                  onTap: () => showAltarPanel(context, player),
+                                  onTap: () => showPrepareSheet(context, player, onShop: () => showShopSheet(context, player)),
                                   child: Container(
-                                    margin: const EdgeInsets.only(bottom: 6),
+                                    margin: const EdgeInsets.only(bottom: 8),
+                                    constraints: const BoxConstraints(maxWidth: 172, minHeight: 34),
                                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                                     decoration: BoxDecoration(
-                                      color: player.activeCurses.isNotEmpty ? Sea.coral : Sea.cream,
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(
-                                        color: player.activeCurses.isNotEmpty ? Sea.coralShadow : Sea.border,
-                                        width: 2,
-                                      ),
+                                      color: Sea.cream,
+                                      borderRadius: BorderRadius.circular(17),
+                                      border: Border.all(color: player.activeCurses.isNotEmpty || player.apexMode ? Sea.coral : Sea.border, width: 2.5),
                                       boxShadow: const [BoxShadow(color: Color(0x33003250), blurRadius: 6, offset: Offset(0, 2))],
                                     ),
-                                    child: Text(
-                                      player.activeCurses.isNotEmpty
-                                          ? 'Défi (${player.activeCurses.length})'
-                                          : 'Défi',
-                                      style: TextStyle(
-                                        color: player.activeCurses.isNotEmpty ? Colors.white : Sea.ink,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w900,
+                                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                      const Icon(Icons.tune_rounded, color: Sea.title, size: 18),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Text(prep,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            textAlign: TextAlign.center,
+                                            style: const TextStyle(color: Sea.ink, fontSize: 13, fontWeight: FontWeight.w900, height: 1.1)),
                                       ),
-                                    ),
+                                    ]),
                                   ),
                                 ),
-                              ],
-                              if (player.availableStartDepths.length > 1) ...[
-                                GestureDetector(
-                                  onTap: () {
-                                    Feel.play(Sfx.clic);
-                                    final list = player.availableStartDepths;
-                                    final idx = list.indexOf(player.startDepth);
-                                    player.setStartDepth(list[(idx + 1) % list.length]);
-                                  },
-                                  child: Container(
-                                    margin: const EdgeInsets.only(bottom: 6),
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: player.startDepth > 0 ? Sea.coral : const Color(0xBB0B2B36),
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(color: Colors.white38, width: 1),
-                                    ),
-                                    child: Text(
-                                      player.startDepth > 0 ? 'Départ : ${player.startDepth.round()} m' : 'Départ : 0 m',
-                                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                              if (player.bait != null || player.bait2 != null) ...[
-                                Container(
-                                  margin: const EdgeInsets.only(bottom: 8),
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: Sea.cream.withValues(alpha: 0.92),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: Sea.border, width: 1.5),
-                                  ),
-                                  child: Text(
-                                    player.bait != null && player.bait2 != null
-                                        ? 'Appât : ${player.bait!.shortLabel} et ${player.bait2!.shortLabel}'
-                                        : 'Appât : ${(player.bait ?? player.bait2)!.shortLabel}',
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(color: Sea.ink, fontSize: 11, fontWeight: FontWeight.w800),
-                                  ),
-                                ),
-                              ],
                               _CastButton(
                                   onTap: _dive,
                                   pulse: _waves,
@@ -786,13 +677,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'ascension',
                                     label: ascOpen ? 'Ascension' : 'Niv. ${player.currentAscensionLevel}',
                                     locked: !ascOpen,
-                                    badge: player.level >= player.currentAscensionLevel && _seenAscensionAt != player.ascensions,
+                                    badge: player.level >= player.currentAscensionLevel && player.seenDots['ascension'] != '${player.ascensions}',
                                     highlight: player.isNew(Feature.ascension),
                                     pulse: _waves,
                                     // Verrouillé : on voit les explications, le bouton reste fermé jusqu'au niveau 25.
                                     onTap: () {
                                       if (player.level >= player.currentAscensionLevel) {
-                                        setState(() => _seenAscensionAt = player.ascensions);
+                                        player.seeDot('ascension', '${player.ascensions}');
                                       }
                                       if (ascOpen) {
                                         _open(Feature.ascension, _ascension);
@@ -810,10 +701,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'card',
                                     label: 'Cartes',
                                     highlight: player.isNew(Feature.cartes) && player.pendingCardPicks == 0,
-                                    badge: player.upgradableCards > _seenCardsCount,
+                                    badge: player.upgradableCards > (int.tryParse(player.seenDots['cards'] ?? '') ?? 0),
                                     pulse: _waves,
                                     onTap: () => _open(Feature.cartes, () async {
-                                      setState(() => _seenCardsCount = player.upgradableCards);
+                                      player.seeDot('cards', '${player.upgradableCards}');
                                       await showCardsSheet(context, player);
                                     }),
                                   ),
@@ -942,12 +833,52 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       }
       return record + 5 >= d ? 'Bats le boss : ${b.name} ($d m)' : 'Descends à $d m pour trouver ${b.name}';
     }
-    if (player.worldUnlocked(1) && player.bestDepth2 == 0) return 'Plonge dans la mer préhistorique (bouton Mondes)';
-    if (player.level < Player.ascensionLevel) return 'Atteins le niveau ${Player.ascensionLevel}';
-    return 'Fais ton ascension';
+    for (var w = 1; w < Player.playableWorlds; w++) {
+      if (player.worldUnlocked(w) && player.bestDepthOf(w) == 0) return 'Plonge dans ce nouveau monde : ${Player.worldNames[w]}';
+    }
+    if (player.level >= player.currentAscensionLevel) return 'Fais ton ascension';
+    if (player.ascensions >= 10 && player.canBuyBathyscaphe()) return 'Améliore ton bathyscaphe (Domaine)';
+    if (player.abyssUnlocked && record < 2000) return 'Descends à 2000 m dans les grands fonds';
+    if (player.apexMode && player.apexRemaining > 0) {
+      return 'Bats les boss Apex : encore ${player.apexRemaining}';
+    }
+    for (var w = 1; w < Player.playableWorlds; w++) {
+      if (player.ascensions >= Player.worldAscensions[w] && player.level < Player.worldMinLevels[w] && Player.worldMinLevels[w] < player.currentAscensionLevel) {
+        return 'Atteins le niveau ${Player.worldMinLevels[w]} pour ouvrir ${Player.worldNames[w].replaceFirst('La ', 'la ').replaceFirst('Les ', 'les ')}';
+      }
+    }
+    if (player.ascensions >= 3) {
+      final m = Monument.values.where((m) => player.monumentLevel(m) == 0).firstOrNull;
+      if (m != null && player.gold >= player.monumentUpgradeCost(m)) return 'Bâtis ton monument : ${m.label} (Domaine)';
+    }
+    return 'Atteins le niveau ${player.currentAscensionLevel} pour ton ascension';
   }
 
   Future<void> _settings() => showSettingsSheet(context, player: player);
+}
+
+/// Bandeau corail : la sauvegarde a un problème, le joueur doit le savoir tout de suite.
+class _SaveWarning extends StatelessWidget {
+  const _SaveWarning({required this.text, this.onClose});
+  final String text;
+  final VoidCallback? onClose;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(top: 10),
+        padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+        decoration: BoxDecoration(
+          color: Sea.coral,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white, width: 2),
+        ),
+        child: Row(children: [
+          const Icon(Icons.warning_rounded, color: Colors.white, size: 24),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14))),
+          if (onClose != null) IconButton(onPressed: onClose, icon: const Icon(Icons.close_rounded, color: Colors.white)) else const SizedBox(width: 8),
+        ]),
+      );
 }
 
 /// Médaillon rond de l'accueil (poisson recherché) : contenu au centre, bulle en haut, pastille en bas.
@@ -996,7 +927,7 @@ class _Medallion extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
                     color: badgeColor, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white, width: 2)),
-                child: Text(badge!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 10)),
+                child: Text(badge!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
               ),
             ),
             if (bottom != null)
@@ -1008,7 +939,7 @@ class _Medallion extends StatelessWidget {
                 child: Center(child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(color: Sea.title, borderRadius: BorderRadius.circular(10)),
-                  child: Text(bottom!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 10)),
+                  child: Text(bottom!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
                 )),
               ),
           ],
@@ -1141,7 +1072,6 @@ class _FeatureButton extends StatelessWidget {
   const _FeatureButton({
     super.key,
     required this.icon,
-    this.iconData,
     required this.label,
     required this.onTap,
     required this.pulse,
@@ -1154,7 +1084,6 @@ class _FeatureButton extends StatelessWidget {
   final bool locked;
 
   final String icon;
-  final IconData? iconData;
   final String label;
   final VoidCallback onTap;
   final Animation<double> pulse;
@@ -1197,9 +1126,7 @@ class _FeatureButton extends StatelessWidget {
                     right: 0,
                     top: 4,
                     child: Center(
-                        child: iconData != null
-                            ? Icon(iconData, size: 32, color: locked ? const Color(0xFF90A4AE) : Sea.title)
-                            : locked
+                        child: locked
                                 ? Opacity(
                                     opacity: 0.45,
                                     child: ColorFiltered(
@@ -1223,7 +1150,7 @@ class _FeatureButton extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Text(label, style: const TextStyle(color: Sea.title, fontSize: 11, fontWeight: FontWeight.w800)),
+                      child: Text(label, style: const TextStyle(color: Sea.title, fontSize: 12, fontWeight: FontWeight.w800)),
                     ),
                   ),
                 ),
@@ -1467,7 +1394,6 @@ class _SmallRound extends StatelessWidget {
     required this.onTap,
     this.leading,
     this.badge = false,
-    this.alertDot = false,
     this.count = 0,
   });
 
@@ -1476,7 +1402,6 @@ class _SmallRound extends StatelessWidget {
   final String tooltip;
   final VoidCallback onTap;
   final bool badge;
-  final bool alertDot;
 
   /// Nombre affiché dans une pastille (0 : pas de pastille).
   final int count;
@@ -1516,25 +1441,6 @@ class _SmallRound extends StatelessWidget {
                       color: Sea.coral,
                       shape: BoxShape.circle,
                       border: Border.all(color: Colors.white, width: 2.5),
-                    ),
-                  ),
-                ),
-              if (alertDot && count <= 0)
-                Positioned(
-                  right: -5,
-                  top: -5,
-                  child: Container(
-                    width: 22,
-                    height: 22,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE53935),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 2.5),
-                    ),
-                    child: const Text(
-                      '!',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13, height: 1),
                     ),
                   ),
                 ),

@@ -1,5 +1,5 @@
 name: fishing_evolved
-description: "A new Flutter project."
+description: "Fishing Evolved : jeu de pêche mobile hors-ligne."
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -27,9 +27,11 @@ flutter:
   uses-material-design: true
   assets:
     - assets/sprites/
+    - assets/sprites/boats/
     - assets/sprites/fish/
     - assets/sprites/hazards/
     - assets/sprites/mascots/
     - assets/sounds/
+    - assets/music/
     - assets/ui/
     - assets/ui/icons/

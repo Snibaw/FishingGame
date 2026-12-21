@@ -6,12 +6,25 @@ import 'sprites.dart';
 /// Largeur à l'écran du bateau dessiné à partir de l'image.
 const double boatSpriteWidth = 270;
 
+/// Habillage porté par le bateau (nom de BoatSkin). Sans image, le bateau garde son dessin habituel.
+String boatSkinName = 'classique';
+
+/// Image à dessiner avec ses repères : bout de la canne et ligne de flottaison.
+(Image, Offset, double)? get _worn {
+  final img = Sprites.boats['skin_$boatSkinName'];
+  final marks = Sprites.skinMarks[boatSkinName];
+  if (img != null && marks != null) return (img, marks.$1, marks.$2);
+  final base = Sprites.boat;
+  return base == null ? null : (base, Sprites.boatRodTip, Sprites.boatWaterline);
+}
+
 /// Bout de la canne par rapport au centre de la ligne de flottaison du bateau.
 Offset get boatRodTip {
-  final img = Sprites.boat;
-  if (img == null) return const Offset(78, -66);
+  final worn = _worn;
+  if (worn == null) return const Offset(78, -66);
+  final (img, tip, water) = worn;
   final k = boatSpriteWidth / img.width;
-  return Offset((Sprites.boatRodTip.dx - img.width / 2) * k, (Sprites.boatRodTip.dy - Sprites.boatWaterline) * k);
+  return Offset((tip.dx - img.width / 2) * k, (tip.dy - water) * k);
 }
 
 /// Petite barque de pêche, dessinée en formes plates. [c] est le centre à la ligne de flottaison.
@@ -20,13 +33,12 @@ Offset drawBoat(Canvas canvas, Offset c, {double tilt = 0}) {
   canvas.save();
   canvas.translate(c.dx, c.dy);
   canvas.rotate(tilt);
-  final img = Sprites.boat;
-  if (img != null) {
+  if (_worn case (final img, _, final water)) {
     final k = boatSpriteWidth / img.width;
     canvas.drawImageRect(
       img,
       Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
-      Rect.fromLTWH(-boatSpriteWidth / 2, -Sprites.boatWaterline * k, boatSpriteWidth, img.height * k),
+      Rect.fromLTWH(-boatSpriteWidth / 2, -water * k, boatSpriteWidth, img.height * k),
       Paint()..filterQuality = FilterQuality.medium,
     );
     canvas.restore();
