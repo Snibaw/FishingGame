@@ -1,6 +1,7 @@
 {
   // Un seul Worker : il sert le jeu (fichiers de build/web) et l'API sous /api/.
-  "name": "fishing-evolved",
+  // Adresse : https://jeu.fishing-evolved.workers.dev
+  "name": "jeu",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
@@ -14,8 +15,7 @@
     {
       "binding": "DB",
       "database_name": "fishing-evolved",
-      // Remplacé à la publication par deploy.mjs, qui crée la base si elle n'existe pas.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "c1a43cec-918e-4136-8511-9b6a2bcd9202",
       "migrations_dir": "migrations"
     }
   ]

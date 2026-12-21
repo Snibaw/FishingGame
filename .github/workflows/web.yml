@@ -29,57 +29,49 @@ jobs:
     env:
       WRANGLER_SEND_METRICS: "false"
     steps:
-      - name: Accès Cloudflare présent ?
-        id: access
-        env:
-          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          if [ -n "$TOKEN" ] && [ -n "$ACCOUNT" ]; then
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::Secrets CLOUDFLARE_API_TOKEN et CLOUDFLARE_ACCOUNT_ID absents : rien n'est mis en ligne."
-          fi
-
       - uses: actions/checkout@v4
-        if: steps.access.outputs.ok
 
       - uses: actions/setup-node@v4
-        if: steps.access.outputs.ok
         with:
           node-version: 22
 
       - uses: subosito/flutter-action@v2
-        if: steps.access.outputs.ok
         with:
           channel: stable
           cache: true
 
       - name: Analyse et tests du jeu
-        if: steps.access.outputs.ok
         run: |
           flutter pub get
           flutter analyze --no-fatal-infos
           flutter test
 
       - name: Tests du serveur
-        if: steps.access.outputs.ok
         working-directory: server
         run: |
           npm ci
           npm test
 
       - name: Version navigateur
-        if: steps.access.outputs.ok
         run: |
           flutter build web --release --no-web-resources-cdn --no-wasm-dry-run --dart-define=BUILD=web-${{ github.run_number }}
           node tool/finish_web.mjs
 
+      # La clé ne sert qu'ici, après les tests. Le compte est retrouvé avec elle : rien d'autre à régler.
       - name: Mise en ligne
-        if: steps.access.outputs.ok
+        working-directory: server
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          node server/deploy.mjs
-          echo "Jeu en ligne : $(server/address.sh)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Secret CLOUDFLARE_API_TOKEN manquant dans les réglages du dépôt."
+            exit 1
+          fi
+          # Tolère une clé collée avec des espaces ou un retour à la ligne.
+          CLOUDFLARE_API_TOKEN=$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]')
+          CLOUDFLARE_ACCOUNT_ID=$(curl -sSf --retry 5 --max-time 20 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            https://api.cloudflare.com/client/v4/accounts | jq -re '.result[0].id')
+          export CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
+          echo "::add-mask::$CLOUDFLARE_ACCOUNT_ID"
+          npx wrangler d1 migrations apply DB --remote
+          npx wrangler deploy
