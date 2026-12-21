@@ -8,10 +8,8 @@ import 'package:games_services/games_services.dart' as gs;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/achievements.dart';
+import 'boards.dart';
 import 'player.dart';
-
-/// Une ligne de classement.
-typedef BoardRow = ({int rank, String name, int raw, bool me, String? id});
 
 /// Une sauvegarde trouvée dans le cloud Google, plus avancée que celle du téléphone.
 class CloudSave {
@@ -35,7 +33,7 @@ class CloudSave {
 
 /// Google Play Jeux : connexion, classements mondiaux et sauvegarde dans le cloud.
 /// Tout est facultatif : sans connexion (ou hors Android), le jeu marche comme avant.
-class PlayGames extends ChangeNotifier {
+class PlayGames extends ChangeNotifier implements BoardSource {
   PlayGames._();
   static final PlayGames instance = PlayGames._();
 
@@ -63,7 +61,10 @@ class PlayGames extends ChangeNotifier {
 
   Player? _player;
   Player? get player => _player;
-  String? playerId, playerName, playerIcon;
+  String? playerId, playerIcon;
+  @override
+  String? playerName;
+  @override
   bool get signedIn => playerId != null;
   bool busy = false;
 
@@ -214,7 +215,7 @@ class PlayGames extends ChangeNotifier {
   }
 
   /// Les 10 records du joueur.
-  Map<String, int> scoresOf(Player p) => {
+  static Map<String, int> scoresOf(Player p) => {
         'rank_gold': p.maxGoldHeld,
         'rank_depth': p.bestDepth.round(),
         'rank_dive': p.bestDiveGold,
@@ -319,26 +320,32 @@ class PlayGames extends ChangeNotifier {
   // --- Classements ---
 
   /// Scores gardés sur le téléphone, par classement. L'écran les affiche tout de suite.
+  @override
   final Map<String, List<BoardRow>> boardRows = {};
 
   /// Ton rang quand tu n'es pas dans le top 25.
+  @override
   final Map<String, int> boardRank = {};
 
   /// Dernière actualisation réussie (tous les classements ensemble).
+  @override
   DateTime? boardsAt;
 
   /// Classements pas encore rechargés pendant l'actualisation en cours.
   final Set<String> _boardLoading = {};
+  @override
   bool boardLoading(String board) => _boardLoading.contains(board);
   bool get refreshing => _refreshing != null;
 
   /// L'onglet regardé : il passe toujours en premier.
+  @override
   String? focus;
 
   Future<void>? _refreshing;
   Completer<void>? _focusDone;
 
   /// Vrai réseau (Google renvoie son cache sans prévenir quand on est hors ligne).
+  @override
   bool online = true;
   DateTime? _onlineAt;
 
@@ -360,6 +367,7 @@ class PlayGames extends ChangeNotifier {
   }
 
   /// Ouverture de l'écran : on recharge seulement si la dernière actualisation date de plus d'une minute.
+  @override
   void openBoards(String visible) {
     focus = visible;
     final at = boardsAt;
@@ -372,6 +380,7 @@ class PlayGames extends ChangeNotifier {
 
   /// Recharge tous les classements : l'onglet regardé d'abord, puis les autres en fond.
   /// Le futur rendu se termine quand l'onglet regardé est prêt (pour le glisser vers le bas).
+  @override
   Future<void> refreshBoards() {
     if (!signedIn) return available ? checkOnline() : Future.value();
     if (_refreshing == null) {
@@ -461,12 +470,14 @@ class PlayGames extends ChangeNotifier {
   static String photoKey(String? id, String name) => id ?? 'n:$name';
 
   /// Photo d'une ligne de classement, ou null.
+  @override
   String? photoOf(BoardRow r) {
     final img = _photos[photoKey(r.id, r.name)]?.img;
     return img == null || img.isEmpty ? (r.me ? myPhoto : null) : img;
   }
 
   /// Ta photo Google Play.
+  @override
   String? get myPhoto {
     final id = playerId;
     final img = id == null ? null : _photos[id]?.img;

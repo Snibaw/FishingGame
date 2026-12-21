@@ -1,9 +1,10 @@
 import 'dart:async' show Timer;
 
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'audio/audio.dart';
 
 /// Bruitages du jeu (fichiers de assets/sounds, fabriqués par tool/make_sounds.py).
 enum Sfx {
@@ -64,12 +65,12 @@ class Feel {
   static final hideUi = ValueNotifier<bool>(false);
   static void setHideUi(bool on) => hideUi.value = on;
 
-  static final Map<Sfx, AudioPool> _pools = {};
-  static AudioPlayer? _ambient;
+  static final _sounds = SoundBank();
+  static LoopTrack? _ambient;
   static Ambience? _ambience;
 
   /// Deux lecteurs : la nouvelle musique monte pendant que l'ancienne s'éteint.
-  static final List<AudioPlayer> _decks = [];
+  static final List<LoopTrack> _decks = [];
   static int _deck = 0;
   static double _fade = 1;
   static Timer? _fader;
@@ -115,13 +116,10 @@ class Feel {
     final ann = prefs.getStringList('reglage_annonces');
     if (ann != null) announces = ann.toSet();
     try {
-      await AudioPlayer.global.setAudioContext(AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers).build());
-      for (final s in Sfx.values) {
-        _pools[s] = await AudioPool.create(source: AssetSource('sounds/${s.file}.wav'), maxPlayers: 3);
-      }
-      _ambient = AudioPlayer()..setReleaseMode(ReleaseMode.loop);
+      await _sounds.load(Sfx.values.map((s) => s.file));
+      _ambient = LoopTrack();
       for (var i = 0; i < 2; i++) {
-        _decks.add(AudioPlayer()..setReleaseMode(ReleaseMode.loop));
+        _decks.add(LoopTrack());
       }
     } catch (_) {
       // Pas d'audio : le jeu continue en silence.
@@ -131,7 +129,7 @@ class Feel {
   static void play(Sfx s, {double volume = 1}) {
     if (!soundOn || soundVolume <= 0) return;
     try {
-      _pools[s]?.start(volume: volume * soundVolume);
+      _sounds.play(s.file, volume * soundVolume);
     } catch (_) {}
   }
 
@@ -146,8 +144,7 @@ class Feel {
     final p = _ambient;
     if (p == null || !moved) return;
     try {
-      await p.stop();
-      await p.setSource(AssetSource('sounds/ambiance_${a.name}.wav'));
+      await p.loadSound('ambiance_${a.name}');
       await p.setVolume(_ambientVolume);
       if (soundOn && !_paused) await p.resume();
     } catch (_) {}
@@ -189,16 +186,15 @@ class Feel {
     });
   }
 
-  static Future<void> _startDeck(AudioPlayer p, Music m) async {
+  static Future<void> _startDeck(LoopTrack p, Music m) async {
     try {
-      await p.stop();
-      await p.setSource(AssetSource('music/${m.name}.ogg'));
+      await p.loadMusic(m.name);
       await p.setVolume(0);
       if (_musicPlays && _music == m) await p.resume();
     } catch (_) {}
   }
 
-  static Future<void> _quiet(AudioPlayer p) async {
+  static Future<void> _quiet(LoopTrack p) async {
     try {
       await p.pause();
     } catch (_) {}

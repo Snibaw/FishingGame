@@ -16,6 +16,7 @@ import '../data/zones.dart';
 import '../game/fish_painter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../state/boards.dart';
 import '../state/play_games.dart';
 import '../state/updates.dart';
 import '../state/player.dart';
@@ -1691,6 +1692,9 @@ class _Leaderboard extends StatefulWidget {
 class _LeaderboardState extends State<_Leaderboard> {
   int _cat = 0;
 
+  /// Notre serveur, ou Google Play Jeux.
+  final _src = BoardSource.current;
+
   // Connexion Google ou classement qui arrive pendant qu'on regarde : on redessine.
   void _onGames() => mounted ? setState(() {}) : null;
 
@@ -1700,17 +1704,17 @@ class _LeaderboardState extends State<_Leaderboard> {
   @override
   void initState() {
     super.initState();
-    PlayGames.instance.addListener(_onGames);
+    _src.addListener(_onGames);
     // Rien n'est envoyé à l'ouverture. On recharge seulement si le classement a plus d'une minute :
     // l'onglet regardé d'abord, puis les autres en fond.
-    PlayGames.instance.openBoards(_boards[_cat].icon);
+    _src.openBoards(_boards[_cat].icon);
     _clock = Timer.periodic(const Duration(seconds: 20), (_) => _onGames());
   }
 
   @override
   void dispose() {
     _clock?.cancel();
-    PlayGames.instance.removeListener(_onGames);
+    _src.removeListener(_onGames);
     super.dispose();
   }
 
@@ -1749,14 +1753,14 @@ class _LeaderboardState extends State<_Leaderboard> {
   Widget build(BuildContext context) {
     final b = _boards[_cat];
     final key = b.icon;
-    final online = PlayGames.instance.boardRows[key];
+    final online = _src.boardRows[key];
     // Avec Google Play Jeux : les vrais joueurs. Sinon (ou en attendant) : toi seul.
-    final g = PlayGames.instance;
+    final g = _src;
     // Ton pseudo et ta photo Google Play quand tu es connecté.
     final onlineMe = online?.where((e) => e.me).firstOrNull;
     final meEntry = (name: g.playerName ?? onlineMe?.name ?? 'Toi', score: b.text, me: true, icon: g.myPhoto);
     // Ton record local passe avant un score Google pas encore à jour : le haut et le bas concordent.
-    final localRaw = g.scoresOf(widget.player)[b.icon] ?? 0;
+    final localRaw = PlayGames.scoresOf(widget.player)[b.icon] ?? 0;
     final sorted = online == null
         ? null
         : ([for (final e in online) (row: e, raw: e.me ? max(e.raw, localRaw) : e.raw)]..sort((a, c) => c.raw - a.raw));
@@ -1769,7 +1773,7 @@ class _LeaderboardState extends State<_Leaderboard> {
     final meIndex = sorted?.indexWhere((e) => e.row.me) ?? -1;
     final myRank = sorted == null || sorted.isEmpty
         ? 1
-        : (meIndex >= 0 ? meIndex + 1 : (PlayGames.instance.boardRank[key] ?? 0));
+        : (meIndex >= 0 ? meIndex + 1 : (_src.boardRank[key] ?? 0));
     return Scaffold(
       backgroundColor: const Color(0xFF0E5C8C),
       body: Container(
@@ -1856,7 +1860,7 @@ class _LeaderboardState extends State<_Leaderboard> {
                         Feel.select();
                         setState(() => _cat = i);
                         // Actualisation en cours : cet onglet passe devant les autres.
-                        PlayGames.instance.focus = _boards[i].icon;
+                        _src.focus = _boards[i].icon;
                       },
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 200),
@@ -1887,7 +1891,7 @@ class _LeaderboardState extends State<_Leaderboard> {
               const SizedBox(height: 12),
               // Actualisation en cours : une petite roue, pour que le joueur sache que ça arrive.
               // Sinon : l'âge du classement affiché.
-              if (PlayGames.instance.online && !PlayGames.instance.boardLoading(key) && PlayGames.instance.signedIn && PlayGames.instance.boardsAt != null && online != null && online.isNotEmpty)
+              if (_src.online && !_src.boardLoading(key) && _src.signedIn && _src.boardsAt != null && online != null && online.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Container(
@@ -1896,11 +1900,11 @@ class _LeaderboardState extends State<_Leaderboard> {
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       const Icon(Icons.update_rounded, color: Colors.white, size: 16),
                       const SizedBox(width: 6),
-                      Text(_ago(PlayGames.instance.boardsAt!), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+                      Text(_ago(_src.boardsAt!), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
                     ]),
                   ),
                 ),
-              if (PlayGames.instance.online && PlayGames.instance.boardLoading(key))
+              if (_src.online && _src.boardLoading(key))
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Container(
@@ -1914,7 +1918,7 @@ class _LeaderboardState extends State<_Leaderboard> {
                   ),
                 ),
               // Sans réseau ou sans compte Google : tes records seulement, et on le dit.
-              if (!PlayGames.instance.online || ((online == null || online.isEmpty) && !PlayGames.instance.boardLoading(key)))
+              if (!_src.online || ((online == null || online.isEmpty) && !_src.boardLoading(key)))
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Container(
@@ -1924,9 +1928,9 @@ class _LeaderboardState extends State<_Leaderboard> {
                       const Icon(Icons.cloud_off_rounded, color: Colors.white, size: 18),
                       const SizedBox(width: 6),
                       Text(
-                          !PlayGames.instance.online
+                          !_src.online
                               ? (online == null || online.isEmpty ? 'Hors ligne : tes records seulement' : 'Hors ligne : dernier classement connu')
-                              : (PlayGames.instance.signedIn ? 'Classement indisponible : tes records seulement' : 'Non connecté : tes records seulement'),
+                              : (_src.signedIn ? 'Classement indisponible : tes records seulement' : 'Non connecté : tes records seulement'),
                           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
                     ]),
                   ),
@@ -1957,8 +1961,8 @@ class _LeaderboardState extends State<_Leaderboard> {
                   child: RefreshIndicator(
                     color: Sea.coral,
                     onRefresh: () {
-                      PlayGames.instance.focus = b.icon;
-                      return PlayGames.instance.refreshBoards();
+                      _src.focus = b.icon;
+                      return _src.refreshBoards();
                     },
                     child: ListView(
                       physics: const AlwaysScrollableScrollPhysics(),

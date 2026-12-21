@@ -17,6 +17,9 @@ dependencies:
   timezone: ^0.11.2
   games_services: ^5.4.2
   url_launcher: ^6.3.3
+  http: ^1.7.0
+  archive: ^4.7.1
+  web: ^1.1.2
 
 dev_dependencies:
   flutter_test:

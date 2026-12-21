@@ -27,9 +27,20 @@ Jeu de pêche mobile hors-ligne (Android), Flutter + Flame. Conception : `docs/D
   Changer le format = garder la lecture de l'ancien, ne jamais faire perdre la sauvegarde.
 - `lib/game/dive_game.dart` : la plongée (Flame). Dessin entièrement en code, aucun asset.
   Le widget `DiveScreen` transmet le doigt au jeu (pas d'API d'entrée Flame).
+- `lib/state/online.dart` : compte, partie en ligne et classements. Une information ajoutée à la sauvegarde
+  (`_toJson`) oblige à augmenter `Player.saveFormat` : `test/online_test.dart` le vérifie.
+- `server/` : le serveur Cloudflare Pages (API `/api/`, base D1) qui sert aussi le jeu web. Tests : `npm ci && npm test`.
+  Une table change = un nouveau fichier dans `server/migrations/`, jamais une modification d'un ancien.
+- `web/` : page d'accueil du navigateur, copie hors ligne (`sw.js`), polices. `web/music/*.mp3` = les `.ogg`
+  de `assets/music` convertis pour Safari : à refaire avec ffmpeg quand une musique change.
 - `lib/ui/` : écrans Flutter (surface, boutique, bestiaire, révélation de prise).
 - Flutter 3.50+ : Material s'importe via `package:material_ui/material_ui.dart`.
 - Mode portrait, interface jouable à une main.
+
+## Version navigateur
+
+`web.yml` met le jeu en ligne à chaque push sur `main` : https://snibawfishing.pages.dev.
+Secrets GitHub `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID`. Le même compte Cloudflare porte d'autres projets de Romain : ne jamais y toucher.
 
 ## Signature
 

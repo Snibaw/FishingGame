@@ -1,0 +1,75 @@
+name: Jeu sur internet (Cloudflare)
+
+# Construit la version navigateur à chaque push sur main et la met en ligne avec son serveur.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "lib/**"
+      - "assets/**"
+      - "web/**"
+      - "server/**"
+      - "test/**"
+      - "tool/finish_web.mjs"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".github/workflows/web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Jamais deux mises en ligne à la fois, et jamais interrompue au milieu.
+concurrency:
+  group: web
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Analyse et tests du jeu
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test
+
+      - name: Tests du serveur
+        working-directory: server
+        run: |
+          npm ci
+          npm test
+
+      - name: Version navigateur
+        run: |
+          flutter build web --release --no-web-resources-cdn --no-wasm-dry-run --dart-define=BUILD=web-${{ github.run_number }}
+          node tool/finish_web.mjs
+
+      # La clé ne sert qu'ici, après les tests. Seul le projet Pages « snibawfishing » et sa base sont touchés.
+      - name: Mise en ligne
+        working-directory: server
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # Tolère des valeurs collées avec des espaces ou un retour à la ligne.
+          export CLOUDFLARE_API_TOKEN=$(printf '%s' "$TOKEN" | tr -d '[:space:]')
+          export CLOUDFLARE_ACCOUNT_ID=$(printf '%s' "$ACCOUNT" | tr -d '[:space:]')
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Secrets CLOUDFLARE_API_TOKEN ou CLOUDFLARE_ACCOUNT_ID manquants."
+            exit 1
+          fi
+          npx wrangler d1 migrations apply DB --remote
+          npx wrangler pages deploy --branch main

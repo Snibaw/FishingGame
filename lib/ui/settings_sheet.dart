@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -5,9 +6,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/features.dart';
 import '../game/feel.dart';
 import '../game/notifier.dart';
+import '../state/online.dart';
 import '../state/play_games.dart';
 import '../state/player.dart';
 import '../state/updates.dart';
+import 'account_sheet.dart';
 import 'sheets.dart' show showUpdateDialog;
 import 'theme.dart';
 
@@ -70,7 +73,7 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
                   onChanged: (v) => set(() => Feel.setSoundVolume(v)),
                   onEnd: () => Feel.play(Sfx.pieces),
                 ),
-                _Toggle('Vibrations', Icons.vibration_rounded, Feel.hapticsOn, (v) => set(() => Feel.setHaptics(v))),
+                if (!kIsWeb) _Toggle('Vibrations', Icons.vibration_rounded, Feel.hapticsOn, (v) => set(() => Feel.setHaptics(v))),
               ]),
               _Group('Affichage', [
                 _Toggle('60 images par seconde', Icons.speed_rounded, Feel.targetFps >= 60, (v) => set(() => Feel.setTargetFps(v ? 60 : 30)),
@@ -87,7 +90,7 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
                 if (player != null && player.unlocked(Feature.cartes))
                   _Toggle('Tirages de cartes plus tard', Icons.style_rounded, player.deferCardDraws, (v) => set(() => player.setDeferCardDraws(v)),
                       hint: 'Ils attendent sur le bouton carte de l\'accueil'),
-                if (!inDive)
+                if (!inDive && !kIsWeb)
                   _Toggle('Prévenir quand une cale est pleine', Icons.notifications_rounded, Notifier.fleetOn, (v) => set(() => Notifier.setFleet(v))),
                 Theme(
                   data: Theme.of(ctx).copyWith(dividerColor: Colors.transparent),
@@ -235,13 +238,14 @@ class _SaveGroupState extends State<_SaveGroup> {
           padding: EdgeInsets.fromLTRB(4, 14, 4, 6),
           child: Text('Sauvegarde', style: TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 16)),
         ),
+        if (Online.enabled) OnlineBox(player: widget.player),
         if (PlayGames.instance.available) const _PlayGamesBox(),
         Container(
           padding: const EdgeInsets.all(12),
           decoration: Sea.row(0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Text('Ta partie dans un code', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
-            const Text('Colle-le dans une note : il remet tout, même sur un autre téléphone.', style: TextStyle(color: Sea.inkSoft, fontSize: 13)),
+            const Text('Colle-le dans une note : il remet tout, même sur un autre appareil.', style: TextStyle(color: Sea.inkSoft, fontSize: 13)),
             const SizedBox(height: 8),
             Row(children: [
               Expanded(
@@ -266,14 +270,14 @@ class _SaveGroupState extends State<_SaveGroup> {
               const SizedBox(height: 8),
               OutlinedButton(
                 onPressed: () async {
-                  final ok = await _confirm('Reprendre la partie Google refusée ?', 'Elle remplace la partie de ce téléphone.');
+                  final ok = await _confirm('Reprendre la partie mise de côté ?', 'Elle remplace la partie de cet appareil.');
                   if (!ok) return;
                   await widget.player.importSave(_refused!);
                   (await SharedPreferences.getInstance()).remove(Player.refusedKey);
                   if (mounted) setState(() => _refused = null);
                 },
                 child: const FittedBox(
-                    child: Text('Reprendre la partie Google refusée', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900))),
+                    child: Text('Reprendre la partie mise de côté', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900))),
               ),
             ],
           ]),
@@ -313,7 +317,7 @@ class _SaveGroupState extends State<_SaveGroup> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Text('Remettre un code', style: TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
               const SizedBox(height: 6),
-              const Text('Il remplace la partie de ce téléphone.', style: TextStyle(color: Sea.inkSoft, fontSize: 15)),
+              const Text('Il remplace la partie de cet appareil.', style: TextStyle(color: Sea.inkSoft, fontSize: 15)),
               const SizedBox(height: 10),
               Material(
                 type: MaterialType.transparency,
@@ -487,7 +491,7 @@ class _PlayGamesBox extends StatelessWidget {
                 textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
             const SizedBox(height: 8),
             if (cloud != null)
-              Text('Niveau ${cloud.level}, ${shortNumber(cloud.totalGold)} or gagnés. Elle remplace la partie de ce téléphone.',
+              Text('Niveau ${cloud.level}, ${shortNumber(cloud.totalGold)} or gagnés. Elle remplace la partie de cet appareil.',
                   textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontSize: 15)),
             const SizedBox(height: 16),
             if (cloud != null)

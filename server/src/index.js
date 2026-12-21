@@ -1,0 +1,279 @@
+import { checkName } from './names.js';
+
+/// Classements et valeur la plus haute acceptée : au-delà, c'est forcément une triche ou une erreur.
+const BOARDS = {
+  rank_gold: 9e18,
+  rank_depth: 100000,
+  rank_dive: 9e18,
+  rank_species: 100000,
+  rank_size: 10000000,
+  rank_combo: 100000,
+  ascension: 100000,
+  rank_level: 1000000,
+  rank_boss: 1000,
+  rank_worlds: 8,
+};
+
+const MAX_BODY = 1_500_000;
+const MAX_NEW_PLAYERS_PER_DAY = 500;
+const TOP = 25;
+const KEPT_OLD_SAVES = 10;
+const DAY = 86_400_000;
+
+// Ni 0/O, ni 1/I/L : le code se recopie à la main sans erreur.
+const CODE_LETTERS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+
+class Refusal extends Error {
+  constructor(status, message, extra = {}) {
+    super(message);
+    this.status = status;
+    this.extra = extra;
+  }
+}
+
+const json = (body, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  });
+
+async function sha256(text) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function randomText(letters, length) {
+  // Tirage sans biais : les octets au-dessus du dernier multiple entier sont relancés.
+  const limit = 256 - (256 % letters.length);
+  let out = '';
+  while (out.length < length) {
+    for (const b of crypto.getRandomValues(new Uint8Array(length * 2))) {
+      if (b < limit && out.length < length) out += letters[b % letters.length];
+    }
+  }
+  return out;
+}
+
+/// Code secret : 16 caractères au hasard (près de 80 bits), donc impossible à deviner.
+const newCode = () => randomText(CODE_LETTERS, 16).match(/.{4}/g).join('-');
+const cleanCode = (raw) => (typeof raw === 'string' ? raw.toUpperCase().replace(/[^0-9A-Z]/g, '') : '');
+
+async function readBody(request) {
+  if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY) throw new Refusal(413, 'Envoi trop lourd.');
+  const text = await request.text();
+  if (text.length > MAX_BODY) throw new Refusal(413, 'Envoi trop lourd.');
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    throw new Refusal(400, 'Demande illisible.');
+  }
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) throw new Refusal(400, 'Demande illisible.');
+  return body;
+}
+
+const deviceOf = (body) => (typeof body.device === 'string' && body.device.trim() ? body.device.trim().slice(0, 30) : 'Appareil');
+
+const isWhole = (v, max) => typeof v === 'number' && Number.isFinite(v) && Number.isInteger(v) && v >= 0 && v <= max;
+
+async function sessionOf(request, env) {
+  const m = /^Bearer (\w{20,100})$/.exec(request.headers.get('authorization') ?? '');
+  if (!m) return null;
+  return env.DB.prepare(
+    `SELECT s.token_hash AS tokenHash, s.device, p.id, p.name FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.token_hash = ?`,
+  ).bind(await sha256(m[1])).first();
+}
+
+async function openSession(env, playerId, device) {
+  const token = randomText('abcdefghijkmnpqrstuvwxyz23456789', 40);
+  return { token, insert: env.DB.prepare('INSERT INTO sessions (token_hash, player_id, device, created_at) VALUES (?, ?, ?, ?)')
+    .bind(await sha256(token), playerId, device, Date.now()) };
+}
+
+async function register(request, env) {
+  const body = await readBody(request);
+  const { name, key, error } = checkName(body.name);
+  if (error) throw new Refusal(400, error);
+  const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM players WHERE created_at > ?').bind(Date.now() - DAY).first();
+  if (n >= MAX_NEW_PLAYERS_PER_DAY) throw new Refusal(429, 'Trop de nouveaux comptes aujourd\'hui, réessaie demain.');
+  const id = crypto.randomUUID();
+  const code = newCode();
+  const session = await openSession(env, id, deviceOf(body));
+  try {
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO players (id, name, name_key, code_hash, created_at) VALUES (?, ?, ?, ?, ?)')
+        .bind(id, name, key, await sha256(cleanCode(code)), Date.now()),
+      session.insert,
+    ]);
+  } catch (e) {
+    if (/UNIQUE/.test(String(e))) throw new Refusal(409, 'Ce pseudo est déjà pris.');
+    throw e;
+  }
+  return json({ id, name, code, token: session.token }, 201);
+}
+
+async function login(request, env) {
+  const body = await readBody(request);
+  const code = cleanCode(body.code);
+  const p = code.length === 16
+    ? await env.DB.prepare('SELECT id, name FROM players WHERE code_hash = ?').bind(await sha256(code)).first()
+    : null;
+  if (!p) throw new Refusal(404, 'Ce code ne correspond à aucun compte.');
+  const session = await openSession(env, p.id, deviceOf(body));
+  await session.insert.run();
+  return json({ id: p.id, name: p.name, token: session.token });
+}
+
+async function rename(request, env, me) {
+  const { name, key, error } = checkName((await readBody(request)).name);
+  if (error) throw new Refusal(400, error);
+  try {
+    await env.DB.prepare('UPDATE players SET name = ?, name_key = ? WHERE id = ?').bind(name, key, me.id).run();
+  } catch (e) {
+    if (/UNIQUE/.test(String(e))) throw new Refusal(409, 'Ce pseudo est déjà pris.');
+    throw e;
+  }
+  return json({ name });
+}
+
+async function logout(env, me) {
+  await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(me.tokenHash).run();
+  return json({ ok: true });
+}
+
+/// Efface tout, sans copie. Écrit table par table, sans compter sur les suppressions en cascade.
+async function deleteAccount(env, me) {
+  await env.DB.batch([
+    ...['scores', 'old_saves', 'saves', 'sessions'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
+    env.DB.prepare('DELETE FROM players WHERE id = ?').bind(me.id),
+  ]);
+  return json({ ok: true });
+}
+
+/// La partie en ligne, sans son contenu si l'appareil a déjà cette version.
+async function readSave(url, env, me) {
+  const since = Number(url.searchParams.get('since') ?? -1);
+  const s = await env.DB.prepare('SELECT rev, fmt, at, device, level, gold, ascensions, push FROM saves WHERE player_id = ?').bind(me.id).first();
+  if (!s) return json({ rev: 0, name: me.name });
+  if (s.rev === since) return json({ rev: s.rev, name: me.name });
+  // Lue ensemble : le contenu et ses informations viennent toujours du même envoi.
+  const full = await env.DB.prepare('SELECT rev, fmt, at, device, level, gold, ascensions, push, data FROM saves WHERE player_id = ?').bind(me.id).first();
+  return json({ ...full, name: me.name });
+}
+
+async function writeSave(request, env, me) {
+  const b = await readBody(request);
+  if (!isWhole(b.base, 1e12) || !isWhole(b.fmt, 1e6) || !isWhole(b.level, 1e6) || !isWhole(b.gold, 9e18) || !isWhole(b.ascensions, 1e5)) {
+    throw new Refusal(400, 'Partie illisible.');
+  }
+  if (typeof b.data !== 'string' || !/^\w{8,40}$/.test(b.push ?? '')) throw new Refusal(400, 'Partie illisible.');
+  try {
+    const d = JSON.parse(b.data);
+    if (typeof d?.xp !== 'number' || typeof d?.bestiary !== 'object') throw new Error();
+  } catch {
+    throw new Refusal(400, 'Partie illisible.');
+  }
+  const now = Date.now();
+  const rev = b.base + 1;
+  let written;
+  if (b.base === 0) {
+    const r = await env.DB.prepare(
+      `INSERT INTO saves (player_id, rev, fmt, at, device, level, gold, ascensions, push, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (player_id) DO NOTHING`,
+    ).bind(me.id, rev, b.fmt, now, me.device, b.level, b.gold, b.ascensions, b.push, b.data).run();
+    written = r.meta.changes > 0;
+  } else {
+    // Tout ou rien : l'ancienne partie est mise de côté, puis remplacée seulement si personne n'a écrit entre-temps
+    // et si elle ne vient pas d'une version du jeu plus récente.
+    const [, r] = await env.DB.batch([
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO old_saves SELECT * FROM saves
+         WHERE player_id = ?1 AND rev = ?2 AND fmt <= ?3 AND (at / ${DAY} <> ?4 / ${DAY} OR device <> ?5)`,
+      ).bind(me.id, b.base, b.fmt, now, me.device),
+      env.DB.prepare(
+        `UPDATE saves SET rev = ?, fmt = ?, at = ?, device = ?, level = ?, gold = ?, ascensions = ?, push = ?, data = ?
+         WHERE player_id = ? AND rev = ? AND fmt <= ?`,
+      ).bind(rev, b.fmt, now, me.device, b.level, b.gold, b.ascensions, b.push, b.data, me.id, b.base, b.fmt),
+      env.DB.prepare(
+        `DELETE FROM old_saves WHERE player_id = ?1 AND rev NOT IN
+         (SELECT rev FROM old_saves WHERE player_id = ?1 ORDER BY rev DESC LIMIT ${KEPT_OLD_SAVES})`,
+      ).bind(me.id),
+    ]);
+    written = r.meta.changes > 0;
+  }
+  if (!written) {
+    const s = await env.DB.prepare('SELECT rev, fmt, push FROM saves WHERE player_id = ?').bind(me.id).first();
+    if (s && s.fmt > b.fmt) throw new Refusal(426, 'Mets le jeu à jour pour continuer la sauvegarde en ligne.');
+    throw new Refusal(409, 'La partie en ligne a changé entre-temps.', { rev: s?.rev ?? 0, push: s?.push ?? '' });
+  }
+  await writeScores(env, me.id, b.scores, now);
+  return json({ rev, at: now });
+}
+
+/// Un record ne descend jamais ; une valeur impossible est ignorée.
+async function writeScores(env, playerId, scores, now) {
+  if (scores === null || typeof scores !== 'object') return;
+  const writes = Object.entries(BOARDS)
+    .filter(([board, max]) => isWhole(scores[board], max) && scores[board] > 0)
+    .map(([board]) =>
+      env.DB.prepare(
+        `INSERT INTO scores (board, player_id, value, at) VALUES (?, ?, ?, ?)
+         ON CONFLICT (board, player_id) DO UPDATE SET value = excluded.value, at = excluded.at WHERE excluded.value > scores.value`,
+      ).bind(board, playerId, scores[board], now));
+  if (writes.length) await env.DB.batch(writes);
+}
+
+/// Tous les classements d'un coup : les 25 premiers, et le rang du joueur s'il est plus loin.
+async function boards(env, me) {
+  const keys = Object.keys(BOARDS);
+  const lists = await env.DB.batch(keys.map((k) =>
+    env.DB.prepare(
+      `SELECT p.id, p.name, s.value FROM scores s JOIN players p ON p.id = s.player_id
+       WHERE s.board = ? ORDER BY s.value DESC, s.at LIMIT ${TOP}`,
+    ).bind(k)));
+  const out = {};
+  keys.forEach((k, i) => {
+    out[k] = { rows: lists[i].results.map((r) => ({ name: r.name, value: r.value, me: r.id === me?.id })), rank: 0 };
+  });
+  const far = me ? keys.filter((k) => out[k].rows.length === TOP && !out[k].rows.some((r) => r.me)) : [];
+  if (far.length) {
+    const ranks = await env.DB.batch(far.map((k) =>
+      env.DB.prepare(
+        `SELECT (SELECT COUNT(*) FROM scores o WHERE o.board = s.board AND o.value > s.value) + 1 AS rank
+         FROM scores s WHERE s.board = ? AND s.player_id = ?`,
+      ).bind(k, me.id)));
+    far.forEach((k, i) => {
+      out[k].rank = ranks[i].results[0]?.rank ?? 0;
+    });
+  }
+  return json({ boards: out });
+}
+
+async function route(request, env) {
+  const url = new URL(request.url);
+  const at = `${request.method} ${url.pathname}`;
+  if (at === 'POST /api/register') return register(request, env);
+  if (at === 'POST /api/login') return login(request, env);
+  const me = await sessionOf(request, env);
+  if (at === 'GET /api/boards') return boards(env, me);
+  const mine = {
+    'POST /api/rename': () => rename(request, env, me),
+    'POST /api/logout': () => logout(env, me),
+    'DELETE /api/account': () => deleteAccount(env, me),
+    'GET /api/save': () => readSave(url, env, me),
+    'PUT /api/save': () => writeSave(request, env, me),
+  }[at];
+  if (!mine) throw new Refusal(404, 'Adresse inconnue.');
+  if (!me) throw new Refusal(401, 'Appareil déconnecté : entre à nouveau ton code.');
+  return mine();
+}
+
+export async function answer(request, env) {
+  try {
+    return await route(request, env);
+  } catch (e) {
+    if (e instanceof Refusal) return json({ error: e.message, ...e.extra }, e.status);
+    console.error(e);
+    return json({ error: 'Le serveur a un souci, réessaie plus tard.' }, 500);
+  }
+}

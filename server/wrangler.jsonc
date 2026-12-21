@@ -1,0 +1,16 @@
+{
+  // Projet Cloudflare Pages : https://snibawfishing.pages.dev
+  // Il sert le jeu (build/web) et, sous /api/, le serveur (functions/api).
+  "name": "snibawfishing",
+  "pages_build_output_dir": "../build/web",
+  "compatibility_date": "2026-12-01",
+  "send_metrics": false,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "fishing-evolved",
+      "database_id": "c1a43cec-918e-4136-8511-9b6a2bcd9202",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

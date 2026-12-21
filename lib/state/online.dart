@@ -1,0 +1,457 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'boards.dart';
+import 'play_games.dart';
+import 'player.dart';
+import 'updates.dart';
+
+/// La partie en ligne, telle que le serveur la décrit.
+class OnlineSave {
+  OnlineSave(Map<String, dynamic> j)
+      : rev = (j['rev'] as num).toInt(),
+        fmt = (j['fmt'] as num? ?? 0).toInt(),
+        at = DateTime.fromMillisecondsSinceEpoch((j['at'] as num? ?? 0).toInt()),
+        device = j['device'] as String? ?? '',
+        level = (j['level'] as num? ?? 0).toInt(),
+        gold = (j['gold'] as num? ?? 0).toInt(),
+        ascensions = (j['ascensions'] as num? ?? 0).toInt(),
+        push = j['push'] as String? ?? '',
+        data = j['data'] as String?;
+
+  final int rev, fmt, level, gold, ascensions;
+  final DateTime at;
+  final String device, push;
+
+  /// Vide quand cet appareil a déjà cette version.
+  final String? data;
+}
+
+/// Refus expliqué par le serveur.
+class OnlineError implements Exception {
+  const OnlineError(this.status, this.message, [this.body = const {}]);
+  final int status;
+  final String message;
+  final Map<String, dynamic> body;
+  @override
+  String toString() => message;
+}
+
+/// Compte Fishing Evolved : la même partie sur tous les appareils, et notre classement.
+/// Tout est facultatif : sans compte ou sans réseau, le jeu marche comme avant.
+///
+/// Chaque partie envoyée porte un numéro. Un appareil ne remplace la partie en ligne que s'il partait
+/// de la dernière ; sinon le joueur choisit, et la partie écartée est gardée dans les réglages.
+class Online extends ChangeNotifier implements BoardSource {
+  Online({http.Client? client, Uri? server})
+      : _client = client ?? http.Client(),
+        _server = server ?? _defaultServer;
+
+  static final Online instance = Online();
+
+  /// Sur le web, le serveur est l'adresse même du jeu.
+  static const _address = String.fromEnvironment('SERVER', defaultValue: 'https://snibawfishing.pages.dev/');
+  static final Uri _defaultServer = kIsWeb ? Uri.base.resolve('/') : Uri.parse(_address);
+  static bool get enabled => kIsWeb || _address != '';
+
+  static const _accountKey = 'online_compte';
+  static const _baseKey = 'online_base';
+  static const _dirtyKey = 'online_a_envoyer';
+  static const _pushKey = 'online_dernier_envoi';
+  static const _boardsKey = 'online_classements';
+
+  final http.Client _client;
+  final Uri _server;
+  late SharedPreferences _prefs;
+  Player? _player;
+
+  String? _token, _code;
+  @override
+  String? playerName;
+
+  /// Le code secret, pour jouer sur un autre appareil. Gardé sur celui-ci pour pouvoir le relire.
+  String? get code => _code;
+  @override
+  bool get signedIn => _token != null;
+
+  /// Version en ligne dont part la partie de cet appareil.
+  int _base = 0;
+  bool _dirty = false;
+
+  /// Compte les changements : ceux arrivés pendant un envoi restent à envoyer.
+  int _edits = 0;
+  bool _importing = false;
+  Timer? _timer;
+  Future<void>? _syncing;
+
+  DateTime? lastSync;
+  String? lastError;
+
+  /// La partie en ligne vient d'une version du jeu plus récente : rien n'est lu ni envoyé.
+  bool tooOld = false;
+
+  /// La partie a avancé ici ET ailleurs : l'accueil demande laquelle garder.
+  OnlineSave? conflict;
+
+  static String get deviceName => kIsWeb
+      ? switch (defaultTargetPlatform) {
+          TargetPlatform.iOS => 'iPhone ou iPad',
+          TargetPlatform.android => 'Navigateur Android',
+          _ => 'Ordinateur',
+        }
+      : 'Appli Android';
+
+  // --- Échanges ---
+
+  Future<Map<String, dynamic>> _call(String method, String path, [Map<String, dynamic>? body]) async {
+    final req = http.Request(method, _server.resolve('/api/$path'));
+    final token = _token;
+    if (token != null) req.headers['authorization'] = 'Bearer $token';
+    if (body != null) {
+      req.headers['content-type'] = 'application/json; charset=utf-8';
+      req.body = jsonEncode(body);
+    }
+    final http.Response res;
+    try {
+      res = await http.Response.fromStream(await _client.send(req)).timeout(const Duration(seconds: 15));
+    } catch (_) {
+      online = false;
+      throw const OnlineError(0, 'Pas de connexion au serveur.');
+    }
+    online = true;
+    Map<String, dynamic> j;
+    try {
+      j = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    } catch (_) {
+      throw OnlineError(res.statusCode, 'Le serveur ne répond pas correctement.');
+    }
+    if (res.statusCode >= 300) throw OnlineError(res.statusCode, j['error'] as String? ?? 'Le serveur a refusé.', j);
+    return j;
+  }
+
+  // --- Compte ---
+
+  /// Au démarrage, avant l'accueil : la partie jouée ailleurs est déjà là quand le jeu s'affiche.
+  Future<void> start(Player player) async {
+    if (!enabled) return;
+    await attach(player);
+    if (signedIn) await sync().timeout(const Duration(seconds: 4), onTimeout: () {});
+  }
+
+  @visibleForTesting
+  Future<void> attach(Player player) async {
+    _prefs = await SharedPreferences.getInstance();
+    _player = player;
+    try {
+      final a = jsonDecode(_prefs.getString(_accountKey) ?? '{}') as Map<String, dynamic>;
+      _token = a['token'] as String?;
+      _code = a['code'] as String?;
+      playerName = a['name'] as String?;
+    } catch (_) {}
+    _base = _prefs.getInt(_baseKey) ?? 0;
+    _dirty = _prefs.getBool(_dirtyKey) ?? false;
+    _readBoards();
+    player.addListener(_onPlayerChanged);
+  }
+
+  Future<void> _writeAccount() =>
+      _prefs.setString(_accountKey, jsonEncode({'token': _token, 'code': _code, 'name': playerName}));
+
+  Future<void> _setBase(int rev) async {
+    _base = rev;
+    await _prefs.setInt(_baseKey, rev);
+  }
+
+  void _setDirty(bool on) {
+    if (_dirty == on) return;
+    _dirty = on;
+    unawaited(_prefs.setBool(_dirtyKey, on));
+  }
+
+  /// Nouveau compte : la partie de cet appareil devient la partie en ligne.
+  Future<void> register(String name) async {
+    final j = await _call('POST', 'register', {'name': name, 'device': deviceName});
+    _code = j['code'] as String;
+    await _signIn(j);
+  }
+
+  /// Compte existant, avec son code secret.
+  Future<void> login(String code) async {
+    final j = await _call('POST', 'login', {'code': code, 'device': deviceName});
+    _code = code.toUpperCase().replaceAll(RegExp('[^0-9A-Z]'), '').replaceAllMapped(RegExp('.{4}(?=.)'), (m) => '${m[0]}-');
+    await _signIn(j);
+  }
+
+  Future<void> _signIn(Map<String, dynamic> j) async {
+    _token = j['token'] as String;
+    playerName = j['name'] as String;
+    tooOld = false;
+    conflict = null;
+    lastError = null;
+    await _prefs.remove(_pushKey);
+    await _setBase(0);
+    // Une partie toute neuve ne mérite pas de question : celle du compte prend sa place.
+    _setDirty(_hasProgress);
+    await _writeAccount();
+    notifyListeners();
+    await sync();
+    unawaited(refreshBoards());
+  }
+
+  bool get _hasProgress => _player!.dives > 0 || _player!.xp > 0 || _player!.ascensions > 0;
+
+  Future<void> rename(String name) async {
+    playerName = (await _call('POST', 'rename', {'name': name}))['name'] as String;
+    await _writeAccount();
+    notifyListeners();
+    unawaited(refreshBoards());
+  }
+
+  /// La partie reste sur cet appareil ; elle n'est simplement plus envoyée.
+  Future<void> logout() async {
+    if (_dirty) await sync();
+    try {
+      await _call('POST', 'logout', {});
+    } on OnlineError catch (_) {}
+    await _forget();
+  }
+
+  Future<void> deleteAccount() async {
+    await _call('DELETE', 'account');
+    await _forget();
+  }
+
+  Future<void> _forget() async {
+    _timer?.cancel();
+    _timer = null;
+    _token = _code = playerName = null;
+    conflict = null;
+    tooOld = false;
+    lastSync = null;
+    boardRows.clear();
+    boardRank.clear();
+    boardsAt = null;
+    _setDirty(false);
+    await _setBase(0);
+    for (final k in [_accountKey, _pushKey, _boardsKey]) {
+      await _prefs.remove(k);
+    }
+    notifyListeners();
+  }
+
+  // --- Partie ---
+
+  void _onPlayerChanged() {
+    if (!signedIn || _importing) return;
+    _edits++;
+    _setDirty(true);
+    _later();
+  }
+
+  void _later([Duration wait = const Duration(seconds: 15)]) {
+    _timer ??= Timer(wait, () {
+      _timer = null;
+      sync();
+    });
+  }
+
+  /// L'appli passe en arrière-plan, ou une plongée se termine : ce qui a changé part tout de suite.
+  void flush() {
+    if (_dirty) sync();
+  }
+
+  /// Récupère la partie jouée ailleurs, puis envoie celle d'ici si elle a changé. Une seule fois à la fois.
+  Future<void> sync() {
+    if (!signedIn || conflict != null) return Future.value();
+    return _syncing ??= _sync().whenComplete(() {
+      _syncing = null;
+      notifyListeners();
+    });
+  }
+
+  Future<void> _sync() async {
+    try {
+      final remote = OnlineSave(await _call('GET', 'save?since=$_base'));
+      // Pendant une plongée, la partie ne doit pas changer sous les pieds du joueur.
+      if (remote.rev != _base && !await _receive(remote)) return;
+      if (_dirty) await _send();
+      lastSync = DateTime.now();
+      lastError = null;
+    } on OnlineError catch (e) {
+      lastError = e.message;
+      switch (e.status) {
+        case 401:
+          // Compte supprimé ou appareil déconnecté : la partie d'ici reste intacte.
+          await _forget();
+          lastError = e.message;
+        case 409:
+          // Un autre appareil vient d'écrire : on relit tout de suite.
+          _later(const Duration(seconds: 1));
+        case 426:
+          tooOld = true;
+        default:
+          if (_dirty) _later(const Duration(seconds: 60));
+      }
+    }
+  }
+
+  /// Une autre version est en ligne. Renvoie true si on peut continuer.
+  Future<bool> _receive(OnlineSave remote) async {
+    if (remote.rev == 0) {
+      // Rien en ligne : la partie d'ici est la première.
+      await _setBase(0);
+      _setDirty(true);
+      return true;
+    }
+    if (remote.push.isNotEmpty && remote.push == _prefs.getString(_pushKey)) {
+      // C'est notre propre envoi, dont la réponse s'était perdue.
+      await _setBase(remote.rev);
+      return true;
+    }
+    if (remote.fmt > Player.saveFormat) {
+      tooOld = true;
+      return false;
+    }
+    if (Updates.diving) {
+      _later();
+      return false;
+    }
+    if (_dirty) {
+      conflict = remote;
+      return false;
+    }
+    return _import(remote);
+  }
+
+  Future<bool> _import(OnlineSave remote) async {
+    _importing = true;
+    try {
+      final data = remote.data;
+      if (data == null || !await _player!.importSave(data)) {
+        lastError = 'La partie en ligne est illisible.';
+        return false;
+      }
+    } finally {
+      _importing = false;
+    }
+    await _setBase(remote.rev);
+    _setDirty(false);
+    return true;
+  }
+
+  Future<void> _send() async {
+    final p = _player!;
+    const letters = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    final rng = Random.secure();
+    final push = [for (var i = 0; i < 20; i++) letters[rng.nextInt(letters.length)]].join();
+    await _prefs.setString(_pushKey, push);
+    final body = {
+      'base': _base,
+      'fmt': Player.saveFormat,
+      'level': p.level,
+      'gold': p.totalGoldEarned,
+      'ascensions': p.ascensions,
+      'push': push,
+      'data': p.exportSave(),
+      'scores': PlayGames.scoresOf(p),
+    };
+    final edits = _edits;
+    final j = await _call('PUT', 'save', body);
+    await _setBase((j['rev'] as num).toInt());
+    // Effacé seulement une fois la réponse reçue : une appli fermée en plein envoi n'oublie rien.
+    if (_edits == edits) {
+      _setDirty(false);
+    } else {
+      _later();
+    }
+  }
+
+  /// Réponse du joueur. La partie écartée reste récupérable dans les réglages.
+  Future<void> resolve({required bool takeOnline}) async {
+    final remote = conflict;
+    if (remote == null) return;
+    final aside = takeOnline ? _player!.exportSave() : remote.data;
+    if (aside != null) await _prefs.setString(Player.refusedKey, aside);
+    conflict = null;
+    if (takeOnline) {
+      await _import(remote);
+    } else {
+      await _setBase(remote.rev);
+      _setDirty(true);
+    }
+    notifyListeners();
+    await sync();
+  }
+
+  // --- Classements ---
+
+  @override
+  final Map<String, List<BoardRow>> boardRows = {};
+  @override
+  final Map<String, int> boardRank = {};
+  @override
+  DateTime? boardsAt;
+  @override
+  bool online = true;
+  @override
+  String? focus;
+  Future<void>? _refreshing;
+
+  @override
+  String? get myPhoto => null;
+  @override
+  String? photoOf(BoardRow r) => null;
+  @override
+  bool boardLoading(String board) => _refreshing != null;
+
+  @override
+  void openBoards(String visible) {
+    final at = boardsAt;
+    if (at == null || DateTime.now().difference(at).inSeconds >= 60) refreshBoards();
+  }
+
+  @override
+  Future<void> refreshBoards() => _refreshing ??= _loadBoards().whenComplete(() {
+        _refreshing = null;
+        notifyListeners();
+      });
+
+  Future<void> _loadBoards() async {
+    // Les records d'ici d'abord, pour se voir à la bonne place.
+    if (_dirty) await sync();
+    try {
+      final j = await _call('GET', 'boards');
+      _fillBoards(j['boards'] as Map<String, dynamic>);
+      boardsAt = DateTime.now();
+      unawaited(_prefs.setString(_boardsKey, jsonEncode({'at': boardsAt!.millisecondsSinceEpoch, 'boards': j['boards']})));
+    } on OnlineError catch (_) {
+      // Hors ligne : on garde le dernier classement connu.
+    }
+  }
+
+  void _fillBoards(Map<String, dynamic> boards) {
+    for (final MapEntry(key: board, value: b) in boards.entries) {
+      final rows = ((b as Map<String, dynamic>)['rows'] as List).cast<Map<String, dynamic>>();
+      boardRows[board] = [
+        for (final (i, r) in rows.indexed)
+          (rank: i + 1, name: r['name'] as String, raw: (r['value'] as num).toInt(), me: r['me'] as bool, id: null),
+      ];
+      boardRank[board] = (b['rank'] as num).toInt();
+    }
+  }
+
+  void _readBoards() {
+    try {
+      final raw = _prefs.getString(_boardsKey);
+      if (raw == null) return;
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      _fillBoards(j['boards'] as Map<String, dynamic>);
+      boardsAt = DateTime.fromMillisecondsSinceEpoch((j['at'] as num).toInt());
+    } catch (_) {}
+  }
+}
