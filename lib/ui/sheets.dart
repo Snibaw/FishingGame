@@ -3470,30 +3470,11 @@ Future<void> showWorldsSheet(BuildContext context, Player player) {
                             if (open && player.ascensions >= 10 && w <= player.bathyscapheStage) ...[
                               const SizedBox(height: 6),
                               Builder(builder: (_) {
-                                final reqAsc = bathyscapheMinAsc[w];
                                 final abOpen = player.abyssUnlockedOf(w);
-                                final (bDone, bNeed, _) = player.abyssBossProgress(w);
                                 final oc = player.rodOverchargeOf(w);
-                                String msg;
-                                var isLock = true;
-                                if (abOpen) {
-                                  isLock = false;
-                                  msg = 'SCAPHANDRE DÉBLOQUÉ · SURCHARGE $oc / 10';
-                                } else if (player.ascensions < reqAsc) {
-                                  msg = 'PRESTIGE NÉCESSAIRE : $reqAsc';
-                                } else if (player.bathyscapheStage <= w) {
-                                  msg = 'NÉCESSITE BATHYSCAPHE NIVEAU ${w + 1}';
-                                } else if (bDone < bNeed) {
-                                  final targetLabel = switch (w) {
-                                    1 => 'MONDE 1 ÉTENDU',
-                                    2 => 'MONDES 1–4 (APEX)',
-                                    3 => 'MONDE 3 ÉTENDU (APEX)',
-                                    _ => 'MONDES 1–4',
-                                  };
-                                  msg = 'BOSS VAINCUS : $targetLabel ($bDone / $bNeed)';
-                                } else {
-                                  msg = 'SURCHARGE $oc / 10';
-                                }
+                                final msg = abOpen
+                                    ? 'Scaphandre débloqué · Surcharge $oc / 10'
+                                    : 'Nécessite Bathyscaphe niveau ${w + 1}';
                                 return Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                   decoration: BoxDecoration(
@@ -3507,7 +3488,7 @@ Future<void> showWorldsSheet(BuildContext context, Player player) {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      if (isLock) ...[
+                                      if (!abOpen) ...[
                                         const Icon(Icons.lock_rounded, color: Color(0xFFFFD54F), size: 13),
                                         const SizedBox(width: 5),
                                       ],

@@ -43,6 +43,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   final _rng = Random();
   final _clock = Stopwatch()..start();
   bool _atelierOpen = false;
+  String _seenShopDay = '';
+  int _seenAscensionAt = -1;
+  int _seenCardsCount = 0;
+
+  String get _todayKey {
+    final now = DateTime.now();
+    return '${now.year}-${now.month}-${now.day}';
+  }
 
   Player get player => widget.player;
 
@@ -734,11 +742,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'shop',
                                     label: 'Échoppe',
                                     highlight: player.isNew(Feature.boutique),
-                                    badge: player.unlocked(Feature.cartes) &&
-                                        player.canDrawMoreCards &&
-                                        player.scales >= player.packPrice(CardPack.surprise),
+                                    badge: _seenShopDay != _todayKey &&
+                                        player.unlocked(Feature.cartes) &&
+                                        ((player.dailyShopCard != null && !player.dailyCardBought) ||
+                                            (player.doublonTargets.isNotEmpty && !player.doublonBought) ||
+                                            (player.canDrawMoreCards && player.scales >= player.packPrice(CardPack.surprise))),
                                     pulse: _waves,
                                     onTap: () => _open(Feature.boutique, () async {
+                                      setState(() => _seenShopDay = _todayKey);
                                       await showShopSheet(context, player);
                                       await _pickPendingCards();
                                     }),
@@ -751,7 +762,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'rod',
                                     label: 'Améliorer',
                                     highlight: player.isNew(Feature.canne),
-                                    badge: player.newUpgrades.isNotEmpty || Upgrade.values.any(player.canBuy),
+                                    badge: player.newUpgrades.isNotEmpty,
                                     pulse: _waves,
                                     onTap: () => _open(Feature.canne, () async {
                                       await showUpgradesSheet(context, player);
@@ -884,11 +895,20 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'ascension',
                                     label: ascOpen ? 'Ascension' : 'Niv. ${player.currentAscensionLevel}',
                                     locked: !ascOpen,
-                                    badge: player.level >= player.currentAscensionLevel,
+                                    badge: player.level >= player.currentAscensionLevel && _seenAscensionAt != player.ascensions,
                                     highlight: player.isNew(Feature.ascension),
                                     pulse: _waves,
                                     // Verrouillé : on voit les explications, le bouton reste fermé jusqu'au niveau 25.
-                                    onTap: () => ascOpen ? _open(Feature.ascension, _ascension) : _ascension(),
+                                    onTap: () {
+                                      if (player.level >= player.currentAscensionLevel) {
+                                        setState(() => _seenAscensionAt = player.ascensions);
+                                      }
+                                      if (ascOpen) {
+                                        _open(Feature.ascension, _ascension);
+                                      } else {
+                                        _ascension();
+                                      }
+                                    },
                                   ),
                                 ],
                                 if (player.unlocked(Feature.bestiaire) && player.unlocked(Feature.cartes))
@@ -899,9 +919,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'card',
                                     label: 'Cartes',
                                     highlight: player.isNew(Feature.cartes) && player.pendingCardPicks == 0,
-                                    badge: player.upgradableCards > 0,
+                                    badge: player.upgradableCards > _seenCardsCount,
                                     pulse: _waves,
-                                    onTap: () => _open(Feature.cartes, () => showCardsSheet(context, player)),
+                                    onTap: () => _open(Feature.cartes, () async {
+                                      setState(() => _seenCardsCount = player.upgradableCards);
+                                      await showCardsSheet(context, player);
+                                    }),
                                   ),
                               ],
                             ),

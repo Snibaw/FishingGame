@@ -320,25 +320,16 @@ void main() {
             reason: 'monde $w abysses à $d m');
       }
     }
-    final p = Player()..ascensions = 15..bathyscapheStage = 1;
+    final p = Player()..ascensions = 15..bathyscapheStage = 0;
     expect(p.abyssUnlockedOf(0), isFalse);
-    p.rodOvercharge[0] = 10;
-    // Sans les 40 boss classiques battus dans cette ascension, M1 étendu reste verrouillé.
-    expect(p.abyssUnlockedOf(0), isFalse);
-    for (var m = 0; m < 4; m++) {
-      for (final b in bossLadderOf(m).where((b) => b.minDepth < 1000)) {
-        p.bossesBeaten.add(b.id);
-      }
-    }
+    p.bathyscapheStage = 1;
+    expect(p.abyssUnlockedOf(0), isTrue);
+    // Une fois débloqué via le Bathyscaphe, le monde étendu reste ouvert même après un prestige.
+    p.bossesBeaten.clear();
+    p.rodOvercharge[0] = 0;
     expect(p.abyssUnlockedOf(0), isTrue);
     expect(p.abyssUnlockedOf(1), isFalse);
-    p.ascensions = 20;
     p.bathyscapheStage = 2;
-    p.rodOvercharge[1] = 10;
-    expect(p.abyssUnlockedOf(1), isFalse);
-    for (final b in bossLadderOf(0).where((b) => b.minDepth >= 1000)) {
-      p.bossesBeaten.add(b.id);
-    }
     expect(p.abyssUnlockedOf(1), isTrue);
     expect(DiveStats.abyssPressureMult(1000, 0), closeTo(3.0, 0.01));
     expect(DiveStats.abyssPressureMult(2000, 0), closeTo(8.0, 0.01));
@@ -391,11 +382,11 @@ void main() {
     expect(r.aquariumFish[0], 'sardine');
   });
 
-  test('arbre radial des constellations : 202 nœuds connectés, prérequis, reset et sauvegarde', () async {
-    expect(constellationTree.length, 202);
+  test('arbre radial des constellations : 205 nœuds connectés, prérequis, reset et sauvegarde', () async {
+    expect(constellationTree.length, 205);
     final ids = constellationTree.map((n) => n.id).toSet();
     expect(ids.length, constellationTree.length);
-    expect(constellationTree.where((n) => n.isNotable).length, 21);
+    expect(constellationTree.where((n) => n.isNotable).length, 22);
     expect(constellationTree.where((n) => n.isKeystone).length, 9);
 
     // Tous les nœuds doivent être atteignables depuis le cœur 'core' et chaque arête symétrique.

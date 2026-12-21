@@ -337,15 +337,10 @@ class Player extends ChangeNotifier {
     return (done, needIds.length, needApex);
   }
 
-  /// Accès 1000–2000 m dans le monde [w] :
-  /// M1 à P15, M2 à P20, M3 à P25, M4 à P30 + boss requis en 1 ascension + Bathyscaphe étape w+1 + Surcharge 10 ce cycle.
+  /// Accès 1000–2000 m dans le monde [w] : une fois débloqué via le Bathyscaphe, il reste ouvert après prestige.
   bool abyssUnlockedOf(int w) {
     final idx = w.clamp(0, 3);
-    if (ascensions < bathyscapheMinAsc[idx]) return false;
-    if (bathyscapheStage <= idx) return false;
-    if (rodOverchargeOf(idx) < 10) return false;
-    final (done, need, _) = abyssBossProgress(idx);
-    return done >= need;
+    return bathyscapheStage > idx;
   }
 
   bool get abyssUnlocked => abyssUnlockedOf(world);
@@ -1125,11 +1120,12 @@ class Player extends ChangeNotifier {
     xp += c.xp;
     scales += c.scales;
     if (c.species.minDepth >= 1000) {
+      final nMult = 1.0 + constellationBonuses.nacrePct / 100;
       if (c.species.boss) {
-        final n = (c.species.minDepth >= 1500 ? 15 : 8) * (apexMode ? 2 : 1);
-        blackNacre += n;
+        final n = ((c.species.minDepth >= 1500 ? 15 : 8) * (apexMode ? 2 : 1) * nMult).round();
+        blackNacre += max(1, n);
       } else {
-        final chance = c.species.rarity == Rarity.legendaire ? 0.12 : 0.025;
+        final chance = (c.species.rarity == Rarity.legendaire ? 0.12 : 0.025) * nMult;
         if (Random().nextDouble() < chance) blackNacre += 1;
       }
     }
@@ -1645,8 +1641,7 @@ class Player extends ChangeNotifier {
       pct += aquariumGoldPct(speciesById(id), tankVariant(i), tankMutation(i), aquariumLevels[i]);
     }
     final feedBonus = aquariumFeedUsesActive > 0 ? 1.2 : 1.0;
-    final bonus = (1 + aquariumDecor * 0.01) * feedBonus;
-    return 1 + (pct / 100) * bonus;
+    return 1 + (pct / 100) * feedBonus;
   }
 
   double get aquariumVariantMult {
@@ -2451,7 +2446,8 @@ class Player extends ChangeNotifier {
   /// Part de nacre noir ramenée en excursion (uniquement le Bathyscaphe-Mère : 1/100 du record max pour 2 h, mini 1).
   int excursionNacrePreview(Boat b, Excursion e) {
     if (b.type != BoatType.bathyscapheMere) return 0;
-    final raw = maxBlackNacreHeld * 0.01 * (e.hours / 2.0);
+    final nMult = 1.0 + constellationBonuses.nacrePct / 100;
+    final raw = maxBlackNacreHeld * 0.01 * (e.hours / 2.0) * nMult;
     return max(1, raw.round());
   }
 

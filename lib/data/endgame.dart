@@ -152,6 +152,7 @@ class ConstellationNode {
     this.goldPct = 0,
     this.xpPct = 0,
     this.scalePct = 0,
+    this.nacrePct = 0,
     this.pearlPct = 0,
     this.airSec = 0,
     this.descentPct = 0,
@@ -182,6 +183,7 @@ class ConstellationNode {
   final double goldPct;
   final double xpPct;
   final double scalePct;
+  final double nacrePct;
   final double pearlPct;
   final double airSec;
   final double descentPct;
@@ -208,6 +210,7 @@ class ConstellationBonuses {
     this.goldPct = 0,
     this.xpPct = 0,
     this.scalePct = 0,
+    this.nacrePct = 0,
     this.pearlPct = 0,
     this.airSec = 0,
     this.descentPct = 0,
@@ -228,6 +231,7 @@ class ConstellationBonuses {
   final double goldPct;
   final double xpPct;
   final double scalePct;
+  final double nacrePct;
   final double pearlPct;
   final double airSec;
   final double descentPct;
@@ -268,7 +272,7 @@ class ConstellationBonuses {
 ConstellationNode? constellationNodeById(String id) => _constellationById[id];
 
 ConstellationBonuses computeConstellationBonuses(Set<String> unlocked) {
-  var gold = 0.0, xp = 0.0, scale = 0.0, pearl = 0.0;
+  var gold = 0.0, xp = 0.0, scale = 0.0, nacre = 0.0, pearl = 0.0;
   var air = 0.0, descent = 0.0, bossLoot = 0.0, fleet = 0.0;
   var variant = 0.0, mutation = 0.0;
   var freeHits = 0, bossPearls = 0, extraPower = 0, slots = 0, choices = 0;
@@ -280,6 +284,7 @@ ConstellationBonuses computeConstellationBonuses(Set<String> unlocked) {
     gold += n.goldPct;
     xp += n.xpPct;
     scale += n.scalePct;
+    nacre += n.nacrePct;
     pearl += n.pearlPct;
     air += n.airSec;
     descent += n.descentPct;
@@ -300,6 +305,7 @@ ConstellationBonuses computeConstellationBonuses(Set<String> unlocked) {
     goldPct: gold,
     xpPct: xp,
     scalePct: scale,
+    nacrePct: nacre,
     pearlPct: pearl,
     airSec: air,
     descentPct: descent,
@@ -794,7 +800,7 @@ List<ConstellationNode> _buildConstellationTree() {
       x: cos(deepRad) * 690,
       y: sin(deepRad) * 690,
       cost: 4,
-      neighbors: const ['depart_sondes', 'depart_1500'],
+      neighbors: const ['depart_sondes', 'depart_1500', 'nacre_1'],
       startDepthUnlock: 1000,
     ),
     ConstellationNode(
@@ -806,8 +812,44 @@ List<ConstellationNode> _buildConstellationTree() {
       x: cos(deepRad) * 795,
       y: sin(deepRad) * 795,
       cost: 5,
-      neighbors: const ['depart_1000'],
+      neighbors: const ['depart_1000', 'nacre_2'],
       startDepthUnlock: 1500,
+    ),
+    ConstellationNode(
+      id: 'nacre_1',
+      label: 'Éclat de nacre',
+      description: '+4 % de nacre noir obtenu',
+      sector: ConstellationSector.plongee,
+      tier: ConstellationTier.minor,
+      x: cos(deepRad + 0.14) * 705,
+      y: sin(deepRad + 0.14) * 705,
+      cost: 3,
+      neighbors: const ['depart_1000', 'nacre_3'],
+      nacrePct: 4,
+    ),
+    ConstellationNode(
+      id: 'nacre_2',
+      label: 'Veine d\'ombre',
+      description: '+5 % de nacre noir obtenu',
+      sector: ConstellationSector.plongee,
+      tier: ConstellationTier.minor,
+      x: cos(deepRad - 0.14) * 805,
+      y: sin(deepRad - 0.14) * 805,
+      cost: 4,
+      neighbors: const ['depart_1500', 'nacre_3'],
+      nacrePct: 5,
+    ),
+    ConstellationNode(
+      id: 'nacre_3',
+      label: 'Trésor abyssal',
+      description: '+8 % de nacre noir obtenu',
+      sector: ConstellationSector.plongee,
+      tier: ConstellationTier.notable,
+      x: cos(deepRad) * 890,
+      y: sin(deepRad) * 890,
+      cost: 6,
+      neighbors: const ['nacre_1', 'nacre_2'],
+      nacrePct: 8,
     ),
   ]);
   return nodes;
