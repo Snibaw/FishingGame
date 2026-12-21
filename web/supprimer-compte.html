@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Supprimer mon compte, Fishing Evolved</title>
+  <style>
+    body { max-width: 32rem; margin: 2rem auto; padding: 0 1rem; font: 17px/1.6 system-ui, sans-serif; color: #123; background: #fff9ec; }
+    h1 { line-height: 1.2; }
+    label { display: block; font-weight: 700; margin-top: 1rem; }
+    input { width: 100%; box-sizing: border-box; padding: .7rem; font: inherit; border: 2px solid #8fd9cf; border-radius: 12px; }
+    button { margin-top: 1.2rem; padding: .8rem 1.4rem; font: inherit; font-weight: 800; color: #fff; background: #c8462c; border: 0; border-radius: 14px; }
+    button:disabled { opacity: .5; }
+    #etat { font-weight: 700; min-height: 1.6em; }
+  </style>
+</head>
+<body>
+  <h1>Supprimer mon compte Fishing Evolved</h1>
+  <p>Ton pseudo, ta partie en ligne, ses copies et tes records seront effacés. C'est définitif. La partie gardée sur ton appareil n'est pas touchée.</p>
+  <p>Ton code secret est dans le jeu : Réglages, Sauvegarde, « Voir mon code ». Tu peux aussi supprimer ton compte au même endroit.</p>
+  <form id="demande">
+    <label for="pseudo">Pseudo</label>
+    <input id="pseudo" autocomplete="off" required>
+    <label for="code">Code secret</label>
+    <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKMN-PQRS" required>
+    <button>Supprimer définitivement</button>
+  </form>
+  <p id="etat" role="status"></p>
+  <p><a href="/confidentialite">Confidentialité</a></p>
+  <script>
+    const etat = document.getElementById('etat');
+    const appel = async (methode, chemin, corps, jeton) => {
+      const r = await fetch(`/api/${chemin}`, {
+        method: methode,
+        headers: jeton ? { authorization: `Bearer ${jeton}` } : {},
+        body: corps && JSON.stringify(corps),
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error);
+      return j;
+    };
+    const simple = (s) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, '');
+    document.getElementById('demande').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const bouton = e.target.querySelector('button');
+      bouton.disabled = true;
+      etat.textContent = 'Un instant…';
+      try {
+        const compte = await appel('POST', 'login', { code: document.getElementById('code').value, device: 'Suppression' });
+        if (simple(compte.name) !== simple(document.getElementById('pseudo').value)) {
+          await appel('POST', 'logout', {}, compte.token);
+          throw new Error('Ce pseudo ne correspond pas à ce code.');
+        }
+        await appel('DELETE', 'account', null, compte.token);
+        etat.textContent = 'Ton compte est supprimé.';
+        e.target.remove();
+      } catch (err) {
+        etat.textContent = err instanceof TypeError ? 'Pas de connexion. Réessaie dans un instant.' : err.message;
+        bouton.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

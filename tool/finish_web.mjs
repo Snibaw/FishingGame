@@ -20,7 +20,7 @@ const list = {};
 let bytes = 0;
 for (const f of files().sort()) {
   const p = `/${relative(root, f)}`;
-  if (p === '/sw.js' || p === '/confidentialite.html') continue;
+  if (['/sw.js', '/confidentialite.html', '/supprimer-compte.html'].includes(p)) continue;
   const size = statSync(f).size;
   if (size > 25 * 1024 * 1024) throw new Error(`${p} dépasse 25 Mo, la limite de Cloudflare`);
   bytes += size;

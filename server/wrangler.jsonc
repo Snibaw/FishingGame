@@ -6,6 +6,8 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "send_metrics": false,
+  // Aucun journal des visites gardé.
+  "observability": { "enabled": false },
   "assets": {
     "directory": "../build/web",
     "binding": "ASSETS",
