@@ -1,9 +1,11 @@
 import 'dart:async' show unawaited;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData, PlatformException;
+import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../state/online.dart';
 import '../state/player.dart';
@@ -123,6 +125,87 @@ Future<String?> _try(Future<void> Function() action) async {
   }
 }
 
+Future<void> _tell(BuildContext context, String title, String text) => _panel<void>(context, (d) => [
+      Text(title, textAlign: TextAlign.center, style: _title),
+      const SizedBox(height: 8),
+      Text(text, textAlign: TextAlign.center, style: _text),
+      TextButton(onPressed: () => Navigator.pop(d), child: const Text('OK', style: _text)),
+    ]);
+
+/// Se connecter avec Google, ou relier le compte ouvert.
+/// Sur le navigateur, la page part chez Google et le jeu redémarre au retour ([finishGoogleReturn]).
+Future<void> continueWithGoogle(BuildContext context) async {
+  final url = await Online.instance.googleStart();
+  if (kIsWeb) {
+    Online.instance.flush();
+    await launchUrl(url, webOnlyWindowName: '_self');
+    return;
+  }
+  final String back;
+  try {
+    // Même nom dans AndroidManifest.xml et web/connexion.html.
+    back = await FlutterWebAuth2.authenticate(url: '$url', callbackUrlScheme: 'fishingevolved');
+  } on PlatformException catch (e) {
+    if (e.code != 'CANCELED' && context.mounted) await _tell(context, 'Google ne répond pas', 'Réessaie dans un instant.');
+    return;
+  }
+  if (context.mounted) await _finishGoogle(context, Uri.parse(back).queryParameters);
+}
+
+/// Sur le navigateur, au redémarrage : termine la connexion Google en cours, s'il y en a une.
+Future<void> finishGoogleReturn(BuildContext context) async {
+  final answer = await Online.instance.takeGoogleReturn();
+  if (answer != null && context.mounted) await _finishGoogle(context, answer);
+}
+
+Future<void> _finishGoogle(BuildContext context, Map<String, String> answer) async {
+  final linking = Online.instance.signedIn;
+  var known = true;
+  final error = await _try(() async => known = await Online.instance.googleFinish(answer));
+  if (!context.mounted) return;
+  if (error != null) return _tell(context, 'Connexion Google', error);
+  if (known) {
+    return _tell(context, linking ? 'Partie reliée à Google' : 'Content de te revoir, ${Online.instance.playerName} !',
+        linking ? 'Sur un nouvel appareil, touche « Continuer avec Google » pour tout retrouver.' : 'Ta partie est sauvegardée en ligne.');
+  }
+  await _ask(
+    context,
+    _Ask(
+      title: 'Choisis ton pseudo',
+      text: 'Il s\'affichera dans les classements. Ta partie sera reliée à ton compte Google.',
+      hint: 'Ton pseudo',
+      button: 'C\'est parti',
+      maxLength: 16,
+      send: (v) => _try(() => Online.instance.googleFinish(answer, name: v)),
+    ),
+  );
+}
+
+/// Bouton blanc avec le logo, comme Google le demande.
+class GoogleButton extends StatelessWidget {
+  const GoogleButton({super.key, required this.onTap, this.label = 'Continuer avec Google'});
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          backgroundColor: Colors.white,
+          minimumSize: const Size(240, 50),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          side: const BorderSide(color: Color(0xFF747775)),
+        ),
+        onPressed: onTap,
+        child: FittedBox(
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Image.asset('assets/ui/google.png', width: 22, height: 22),
+            const SizedBox(width: 10),
+            Text(label, style: const TextStyle(color: Color(0xFF1F1F1F), fontSize: 16, fontWeight: FontWeight.w700)),
+          ]),
+        ),
+      );
+}
+
 /// Nouveau compte, puis le code secret à garder. Renvoie true si le compte est créé.
 Future<bool> showCreateAccount(BuildContext context) async {
   final ok = await _ask(
@@ -159,8 +242,15 @@ Future<bool> showLogin(BuildContext context, Player player) => _ask(
       ),
     );
 
-/// Le code secret du compte.
-Future<void> showAccountCode(BuildContext context) => _panel<void>(context, (d) => [
+/// Le code secret du compte. Entré avec Google, l'appareil ne le connaît pas : on en fait un nouveau.
+Future<void> showAccountCode(BuildContext context) async {
+  if (Online.instance.code == null) {
+    if (!await _sure(context, 'Créer un code secret ?', 'Il ouvre ton compte sans passer par Google. Si tu avais déjà un code, il ne marchera plus.', 'Créer le code')) return;
+    final error = await _try(Online.instance.renewCode);
+    if (!context.mounted) return;
+    if (error != null) return _tell(context, 'Code non créé', error);
+  }
+  await _panel<void>(context, (d) => [
       const Text('Ton code secret', style: _title),
       const SizedBox(height: 8),
       const Text('Entre-le sur un autre appareil pour y retrouver ta partie. Garde-le pour toi : il donne accès à ton compte.',
@@ -177,6 +267,7 @@ Future<void> showAccountCode(BuildContext context) => _panel<void>(context, (d) 
       _CopyButton(text: Online.instance.code ?? ''),
       TextButton(onPressed: () => Navigator.pop(d), child: const Text('Fermer', style: _text)),
     ]);
+}
 
 class _CopyButton extends StatefulWidget {
   const _CopyButton({required this.text});
@@ -202,14 +293,14 @@ class _CopyButtonState extends State<_CopyButton> {
       );
 }
 
-const _inviteKey = 'online_invitation';
+const _inviteKey = 'online_invitation_google';
 
-/// Une seule fois : sur le navigateur, retrouver sa partie avant de commencer ; ailleurs, créer son compte.
+/// Une seule fois : au tout début, retrouver sa partie ; plus tard, relier la sienne à Google.
 Future<void> showOnlineInvite(BuildContext context, Player player) async {
-  if (!Online.enabled || Online.instance.signedIn) return;
+  if (!Online.enabled || Online.instance.google) return;
+  final linked = Online.instance.signedIn;
   final fresh = player.dives == 0;
-  // Un nouveau joueur sur téléphone découvre d'abord le jeu.
-  if (fresh ? !kIsWeb : player.level < 4) return;
+  if (!fresh && player.level < 4) return;
   final key = fresh ? '${_inviteKey}_debut' : _inviteKey;
   final prefs = await SharedPreferences.getInstance();
   if (prefs.getBool(key) == true || !context.mounted) return;
@@ -223,31 +314,28 @@ Future<void> showOnlineInvite(BuildContext context, Player player) async {
       const SizedBox(height: 8),
       Text(
           fresh
-              ? 'Tu joues déjà sur un autre appareil ? Retrouve ta partie ici.'
-              : 'Crée ton compte pour jouer la même partie sur téléphone et sur navigateur, et entrer dans le classement. Il faut juste un pseudo.',
+              ? 'Tu as déjà une partie ? Retrouve-la ici.'
+              : 'Relie ta partie à Google : tu la retrouves si tu changes de téléphone, et tu peux la continuer sur navigateur.',
           textAlign: TextAlign.center,
           style: _text),
       const SizedBox(height: 16),
-      RopeButton(
-          label: fresh ? 'Nouvelle partie' : 'Créer mon compte',
-          width: 240,
-          height: 54,
-          fontSize: 18,
-          onTap: () => Navigator.pop(d, fresh ? '' : 'creer')),
-      const SizedBox(height: 10),
-      RopeButton(
-          label: 'J\'ai déjà un code',
-          width: 240,
-          height: 54,
-          fontSize: 18,
-          color: Sea.teal,
-          shadow: Sea.tealShadow,
-          onTap: () => Navigator.pop(d, 'code')),
+      if (fresh) ...[
+        RopeButton(label: 'Commencer à pêcher', width: 240, height: 54, fontSize: 18, onTap: () => Navigator.pop(d)),
+        const SizedBox(height: 10),
+      ],
+      GoogleButton(onTap: () => Navigator.pop(d, 'google')),
+      const SizedBox(height: 4),
+      if (!linked)
+        TextButton(
+            onPressed: () => Navigator.pop(d, fresh ? 'code' : 'creer'),
+            child: Text(fresh ? 'J\'ai un code secret' : 'Créer un compte sans Google', style: _text)),
       if (!fresh) TextButton(onPressed: () => Navigator.pop(d), child: const Text('Plus tard', style: _text)),
     ],
   );
   if (!context.mounted) return;
-  if (choice == 'creer') {
+  if (choice == 'google') {
+    await continueWithGoogle(context);
+  } else if (choice == 'creer') {
     await showCreateAccount(context);
   } else if (choice == 'code') {
     await showLogin(context, player);
@@ -323,19 +411,20 @@ class OnlineBox extends StatelessWidget {
               Text(o.signedIn ? state : o.lastError ?? 'La même partie sur téléphone et sur navigateur, et ta place au classement.',
                   style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
               const SizedBox(height: 8),
+              if (!o.google) ...[
+                GoogleButton(label: o.signedIn ? 'Relier à Google' : 'Continuer avec Google', onTap: () => continueWithGoogle(context)),
+                const SizedBox(height: 4),
+              ],
               if (!o.signedIn)
-                Row(children: [
-                  Expanded(child: _fill('Créer un compte', () => showCreateAccount(context))),
-                  const SizedBox(width: 8),
-                  Expanded(child: _line('J\'ai un code', () => showLogin(context, player))),
+                Wrap(alignment: WrapAlignment.center, children: [
+                  _link('Créer un compte sans Google', () => showCreateAccount(context)),
+                  _link('J\'ai un code secret', () => showLogin(context, player)),
                 ])
               else ...[
-                Row(children: [
-                  Expanded(child: _fill('Voir mon code', () => showAccountCode(context))),
-                  const SizedBox(width: 8),
-                  Expanded(child: _line('Sauvegarder', o.sync)),
-                ]),
+                _fill('Sauvegarder maintenant', o.sync),
                 Wrap(alignment: WrapAlignment.center, children: [
+                  _link(o.code == null ? 'Créer un code secret' : 'Voir mon code secret', () => showAccountCode(context)),
+                  if (o.google) _link('Ne plus relier à Google', () => _unlink(context)),
                   _link('Changer de pseudo', () => _rename(context)),
                   _link('Se déconnecter', () => _logout(context)),
                   _link('Supprimer le compte', () => _delete(context)),
@@ -351,11 +440,6 @@ class OnlineBox extends StatelessWidget {
       onPressed: onTap,
       child: FittedBox(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w900))));
 
-  Widget _line(String label, VoidCallback onTap) => OutlinedButton(
-      style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6)),
-      onPressed: onTap,
-      child: FittedBox(child: Text(label, style: _strong)));
-
   Widget _link(String label, VoidCallback onTap) =>
       TextButton(onPressed: onTap, child: Text(label, style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w800)));
 
@@ -369,9 +453,20 @@ class OnlineBox extends StatelessWidget {
           maxLength: 16,
           send: (v) => _try(() => Online.instance.rename(v)))));
 
+  /// Sans Google, il ne reste que le code : le joueur doit l'avoir vu avant.
+  Future<void> _unlink(BuildContext context) async {
+    if (!await _sure(context, 'Ne plus relier à Google ?', 'Il te faudra ton code secret pour retrouver ta partie sur un autre appareil.', 'Continuer')) return;
+    if (!context.mounted) return;
+    await showAccountCode(context);
+    if (Online.instance.code == null) return;
+    final error = await _try(Online.instance.googleUnlink);
+    if (error != null && context.mounted) await _tell(context, 'Toujours relié à Google', error);
+  }
+
   Future<void> _logout(BuildContext context) async {
-    if (await _sure(context, 'Se déconnecter ?', 'Ta partie reste sur cet appareil. Garde ton code secret pour te reconnecter : ${Online.instance.code ?? ''}',
-        'Se déconnecter')) {
+    final o = Online.instance;
+    final back = o.google ? 'Pour la retrouver ailleurs, touche « Continuer avec Google ».' : 'Garde ton code secret pour te reconnecter : ${o.code ?? ''}';
+    if (await _sure(context, 'Se déconnecter ?', 'Ta partie reste sur cet appareil. $back', 'Se déconnecter')) {
       await Online.instance.logout();
     }
   }
@@ -383,12 +478,7 @@ class OnlineBox extends StatelessWidget {
     }
     final error = await _try(Online.instance.deleteAccount);
     if (error != null && context.mounted) {
-      await _panel<void>(context, (d) => [
-            const Text('Compte non supprimé', style: _title),
-            const SizedBox(height: 8),
-            Text(error, textAlign: TextAlign.center, style: _text),
-            TextButton(onPressed: () => Navigator.pop(d), child: const Text('OK', style: _text)),
-          ]);
+      await _tell(context, 'Compte non supprimé', error);
     }
   }
 }

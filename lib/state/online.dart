@@ -2,12 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'boards.dart';
-import 'play_games.dart';
 import 'player.dart';
 import 'updates.dart';
 
@@ -64,6 +64,10 @@ class Online extends ChangeNotifier implements BoardSource {
   static const _dirtyKey = 'online_a_envoyer';
   static const _pushKey = 'online_dernier_envoi';
   static const _boardsKey = 'online_classements';
+  static const _googleKey = 'online_google';
+
+  /// Réponse de Google, déposée par web/connexion.html (même nom là-bas).
+  static const googleReturnKey = 'online_google_retour';
 
   final http.Client _client;
   final Uri _server;
@@ -75,9 +79,13 @@ class Online extends ChangeNotifier implements BoardSource {
   String? playerName;
 
   /// Le code secret, pour jouer sur un autre appareil. Gardé sur celui-ci pour pouvoir le relire.
+  /// Inconnu quand on est entré avec Google.
   String? get code => _code;
   @override
   bool get signedIn => _token != null;
+
+  /// Compte relié à Google : il se retrouve sur tout appareil, sans code.
+  bool google = false;
 
   /// Version en ligne dont part la partie de cet appareil.
   int _base = 0;
@@ -152,6 +160,7 @@ class Online extends ChangeNotifier implements BoardSource {
       _token = a['token'] as String?;
       _code = a['code'] as String?;
       playerName = a['name'] as String?;
+      google = a['google'] == true;
     } catch (_) {}
     _base = _prefs.getInt(_baseKey) ?? 0;
     _dirty = _prefs.getBool(_dirtyKey) ?? false;
@@ -160,7 +169,7 @@ class Online extends ChangeNotifier implements BoardSource {
   }
 
   Future<void> _writeAccount() =>
-      _prefs.setString(_accountKey, jsonEncode({'token': _token, 'code': _code, 'name': playerName}));
+      _prefs.setString(_accountKey, jsonEncode({'token': _token, 'code': _code, 'name': playerName, 'google': google}));
 
   Future<void> _setBase(int rev) async {
     _base = rev;
@@ -190,6 +199,7 @@ class Online extends ChangeNotifier implements BoardSource {
   Future<void> _signIn(Map<String, dynamic> j) async {
     _token = j['token'] as String;
     playerName = j['name'] as String;
+    google = j['google'] == true;
     tooOld = false;
     conflict = null;
     lastError = null;
@@ -201,6 +211,67 @@ class Online extends ChangeNotifier implements BoardSource {
     notifyListeners();
     await sync();
     unawaited(refreshBoards());
+  }
+
+  // --- Google ---
+
+  static String _random(int length) {
+    const letters = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    final rng = Random.secure();
+    return [for (var i = 0; i < length; i++) letters[rng.nextInt(letters.length)]].join();
+  }
+
+  /// Adresse à ouvrir pour se connecter avec Google. Le secret reste sur cet appareil, Google n'en voit que l'empreinte.
+  Future<Uri> googleStart() async {
+    final secret = _random(50), state = '${kIsWeb ? 'web' : 'app'}-${_random(30)}';
+    await _prefs.setString(_googleKey, jsonEncode({'secret': secret, 'state': state}));
+    return _server.resolve('/api/google').replace(queryParameters: {'nonce': '${sha256.convert(utf8.encode(secret))}', 'state': state});
+  }
+
+  /// Sur le navigateur, le jeu redémarre au retour de Google : la réponse l'attend ici, une seule fois.
+  Future<Map<String, String>?> takeGoogleReturn() async {
+    final raw = _prefs.getString(googleReturnKey);
+    if (raw == null) return null;
+    await _prefs.remove(googleReturnKey);
+    return Uri.splitQueryString(raw);
+  }
+
+  /// Réponse de Google. Relie le compte ouvert ici, ou retrouve celui du joueur.
+  /// Renvoie false si ce compte Google n'a encore aucune partie : il faut alors un pseudo ([name]).
+  Future<bool> googleFinish(Map<String, String> answer, {String? name}) async {
+    final asked = jsonDecode(_prefs.getString(_googleKey) ?? '{}') as Map<String, dynamic>;
+    if (asked['state'] == null || answer['state'] != asked['state']) {
+      throw const OnlineError(400, 'Cette connexion a expiré. Recommence.');
+    }
+    final token = answer['id_token'];
+    if (token == null) throw const OnlineError(400, 'Connexion Google annulée.');
+    final linking = signedIn;
+    final j = await _call('POST', 'google', {'secret': asked['secret'], 'idToken': token, 'name': ?name, 'device': deviceName});
+    if (j['unknown'] == true) return false;
+    await _prefs.remove(_googleKey);
+    if (linking) {
+      google = true;
+      await _writeAccount();
+      notifyListeners();
+      return true;
+    }
+    _code = j['code'] as String?;
+    await _signIn(j);
+    return true;
+  }
+
+  Future<void> googleUnlink() async {
+    await _call('DELETE', 'google');
+    google = false;
+    await _writeAccount();
+    notifyListeners();
+  }
+
+  /// Nouveau code secret : l'ancien ne marche plus.
+  Future<void> renewCode() async {
+    _code = (await _call('POST', 'code', {}))['code'] as String;
+    await _writeAccount();
+    notifyListeners();
   }
 
   bool get _hasProgress => _player!.dives > 0 || _player!.xp > 0 || _player!.ascensions > 0;
@@ -230,6 +301,7 @@ class Online extends ChangeNotifier implements BoardSource {
     _timer?.cancel();
     _timer = null;
     _token = _code = playerName = null;
+    google = false;
     conflict = null;
     tooOld = false;
     lastSync = null;
@@ -238,7 +310,7 @@ class Online extends ChangeNotifier implements BoardSource {
     boardsAt = null;
     _setDirty(false);
     await _setBase(0);
-    for (final k in [_accountKey, _pushKey, _boardsKey]) {
+    for (final k in [_accountKey, _pushKey, _boardsKey, _googleKey, googleReturnKey]) {
       await _prefs.remove(k);
     }
     notifyListeners();
@@ -276,7 +348,13 @@ class Online extends ChangeNotifier implements BoardSource {
 
   Future<void> _sync() async {
     try {
-      final remote = OnlineSave(await _call('GET', 'save?since=$_base'));
+      final j = await _call('GET', 'save?since=$_base');
+      if (j['google'] is bool && j['google'] != google) {
+        // Relié ou délié depuis un autre appareil.
+        google = j['google'] as bool;
+        await _writeAccount();
+      }
+      final remote = OnlineSave(j);
       // Pendant une plongée, la partie ne doit pas changer sous les pieds du joueur.
       if (remote.rev != _base && !await _receive(remote)) return;
       if (_dirty) await _send();
@@ -346,9 +424,7 @@ class Online extends ChangeNotifier implements BoardSource {
 
   Future<void> _send() async {
     final p = _player!;
-    const letters = 'abcdefghijklmnopqrstuvwxyz0123456789';
-    final rng = Random.secure();
-    final push = [for (var i = 0; i < 20; i++) letters[rng.nextInt(letters.length)]].join();
+    final push = _random(20);
     await _prefs.setString(_pushKey, push);
     final body = {
       'base': _base,
@@ -358,7 +434,7 @@ class Online extends ChangeNotifier implements BoardSource {
       'ascensions': p.ascensions,
       'push': push,
       'data': p.exportSave(),
-      'scores': PlayGames.scoresOf(p),
+      'scores': scoresOf(p),
     };
     final edits = _edits;
     final j = await _call('PUT', 'save', body);
@@ -370,6 +446,20 @@ class Online extends ChangeNotifier implements BoardSource {
       _later();
     }
   }
+
+  /// Les 10 records du joueur.
+  static Map<String, int> scoresOf(Player p) => {
+        'rank_gold': p.maxGoldHeld,
+        'rank_depth': p.bestDepth.round(),
+        'rank_dive': p.bestDiveGold,
+        'rank_species': p.speciesAndVariants,
+        'rank_size': p.biggestFishCm.round(),
+        'rank_combo': p.bestCombo,
+        'ascension': p.ascensions,
+        'rank_level': p.bestAscensionLevel > p.level ? p.bestAscensionLevel : p.level,
+        'rank_boss': p.uniqueBossesScore,
+        'rank_worlds': p.unlockedWorldsScore,
+      };
 
   /// Réponse du joueur. La partie écartée reste récupérable dans les réglages.
   Future<void> resolve({required bool takeOnline}) async {

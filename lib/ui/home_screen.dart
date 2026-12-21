@@ -80,11 +80,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     Wallet.read = () => (widget.player.gold, widget.player.scales, widget.player.pearls);
     Wallet.readNacre = () => widget.player.blackNacre;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await _dailyGift();
+      // Retour de Google (navigateur) : le joueur attend sa partie, avant tout le reste.
+      await finishGoogleReturn(context);
+      if (mounted) await _dailyGift();
       if (mounted) await showOnlineInvite(context, player);
     });
     Online.instance.addListener(_askSaveConflict);
-    // Google Play Jeux : connexion automatique, classements et sauvegarde dans le cloud.
+    // Ancienne sauvegarde Google Play Jeux : gardée en silence tant que la partie n'est pas reliée à Google.
     PlayGames.instance.start(widget.player, onConflict: _askCloudSave);
     // Nouvelle version sur GitHub ? On propose, le joueur choisit.
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpdate());
@@ -156,9 +158,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         child: WoodPanel(
           padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('Sauvegarde Google trouvée', textAlign: TextAlign.center, style: TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
+            const Text('Ancienne partie trouvée', textAlign: TextAlign.center, style: TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
             const SizedBox(height: 10),
-            Text('Sur ton compte : niveau ${cloud.level}, ${shortNumber(cloud.totalGold)} or gagnés.\nIci : niveau ${player.level}, ${shortNumber(player.totalGoldEarned)} or gagnés.',
+            Text('Sur Google Play Jeux : niveau ${cloud.level}, ${shortNumber(cloud.totalGold)} or gagnés.\nIci : niveau ${player.level}, ${shortNumber(player.totalGoldEarned)} or gagnés.',
                 textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontSize: 15, fontWeight: FontWeight.w700)),
             const SizedBox(height: 16),
             RopeButton(label: 'Récupérer', width: 230, height: 54, fontSize: 19, onTap: () => Navigator.pop(d, true)),
@@ -321,8 +323,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final apexCount = player.apexMode ? results.where((c) => c.species.boss).length : 0;
     final records = player.recordDiveResults(
         catches: results, maxDepth: outcome.maxDepth, chests: outcome.chests.length, dodges: outcome.perfectDodges, bestCombo: outcome.bestCombo);
-    // Records battus et succès nouveaux : envoyés à Google en fin de plongée (rien sinon).
-    PlayGames.instance.submitScores();
     Online.instance.flush();
     player.logDive(DiveLog(
       time: DateTime.now(),

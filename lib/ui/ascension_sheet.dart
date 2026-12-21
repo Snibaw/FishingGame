@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/endgame.dart';
 import '../game/feel.dart';
-import '../state/play_games.dart';
 import '../state/player.dart';
 import 'theme.dart';
 
@@ -164,8 +163,6 @@ class _Ascension extends StatelessWidget {
     );
     if (ok != true || !context.mounted) return;
     player.ascend();
-    // Nouveau record d'ascensions : envoyé tout de suite à Google.
-    PlayGames.instance.submitScores();
     Navigator.pop(context, true);
   }
 }

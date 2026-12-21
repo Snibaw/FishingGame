@@ -239,7 +239,6 @@ class _SaveGroupState extends State<_SaveGroup> {
           child: Text('Sauvegarde', style: TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 16)),
         ),
         if (Online.enabled) OnlineBox(player: widget.player),
-        if (PlayGames.instance.available) const _PlayGamesBox(),
         Container(
           padding: const EdgeInsets.all(12),
           decoration: Sea.row(0),
@@ -282,6 +281,7 @@ class _SaveGroupState extends State<_SaveGroup> {
             ],
           ]),
         ),
+        if (PlayGames.instance.available) _OldSaveLink(player: widget.player),
       ]);
 
   Future<bool> _confirm(String title, String text) async =>
@@ -411,74 +411,20 @@ class _UpdateBoxState extends State<_UpdateBox> {
       );
 }
 
-/// Réglages : compte Google Play Jeux et sauvegarde dans le cloud.
-class _PlayGamesBox extends StatelessWidget {
-  const _PlayGamesBox();
+/// Réglages : reprendre l'ancienne sauvegarde Google Play Jeux.
+class _OldSaveLink extends StatelessWidget {
+  const _OldSaveLink({required this.player});
+  final Player player;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: PlayGames.instance,
-        builder: (context, _) {
-          final g = PlayGames.instance;
-          final last = g.lastCloudSave;
-          String ago() {
-            if (last == null) return 'pas encore';
-            final m = DateTime.now().difference(last).inMinutes;
-            return m < 1 ? 'à l\'instant' : 'il y a $m min';
-          }
-
-          return Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Sea.rowA,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Sea.rowABorder, width: 2),
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                const Icon(Icons.sports_esports_rounded, color: Sea.teal, size: 26),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(g.signedIn ? 'Google Play Jeux : ${g.playerName ?? 'connecté'}' : 'Google Play Jeux',
-                      style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
-                ),
-              ]),
-              const SizedBox(height: 6),
-              if (!g.signedIn)
-                FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: Sea.teal),
-                  onPressed: g.signIn,
-                  child: const Text('Se connecter', style: TextStyle(fontWeight: FontWeight.w900)),
-                )
-              else ...[
-                Text('Sauvegarde Google : ${ago()}', style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 6),
-                Row(children: [
-                  Expanded(
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: Sea.teal, padding: const EdgeInsets.symmetric(horizontal: 6)),
-                      onPressed: g.busy ? null : () => g.uploadNow(),
-                      child: const FittedBox(child: Text('Sauvegarder', style: TextStyle(fontWeight: FontWeight.w900))),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: g.busy ? null : () => _restore(context),
-                      child: const FittedBox(child: Text('Récupérer', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900))),
-                    ),
-                  ),
-                ]),
-              ],
-            ]),
-          );
-        },
+  Widget build(BuildContext context) => TextButton(
+        onPressed: () => _restore(context),
+        child: const Text('Récupérer mon ancienne sauvegarde Play Jeux',
+            textAlign: TextAlign.center, style: TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w800)),
       );
 
   Future<void> _restore(BuildContext context) async {
-    final g = PlayGames.instance;
-    final cloud = await g.readCloud();
+    final cloud = await PlayGames.instance.readCloud();
     if (!context.mounted) return;
     final ok = await showDialog<bool>(
       context: context,
@@ -487,7 +433,7 @@ class _PlayGamesBox extends StatelessWidget {
         child: WoodPanel(
           padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(cloud == null ? 'Aucune sauvegarde Google' : 'Récupérer la sauvegarde Google ?',
+            Text(cloud == null ? 'Aucune sauvegarde Play Jeux trouvée' : 'Récupérer cette partie ?',
                 textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
             const SizedBox(height: 8),
             if (cloud != null)
@@ -501,10 +447,7 @@ class _PlayGamesBox extends StatelessWidget {
         ),
       ),
     );
-    if (ok == true && cloud != null) {
-      final p = g.player;
-      if (p != null) await p.importSave(cloud.raw);
-    }
+    if (ok == true && cloud != null) await player.importSave(cloud.raw);
   }
 }
 
