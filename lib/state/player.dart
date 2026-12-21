@@ -1365,7 +1365,7 @@ class Player extends ChangeNotifier {
   int baitDives = 0;
   int bait2Dives = 0;
 
-  bool get doubleBaitUnlocked => ascensions >= 4 || constellationBonuses.doubleBait;
+  bool get doubleBaitUnlocked => constellationBonuses.doubleBait;
   int get maxBaitCharges => 1 + levelOf(Upgrade.boiteAppats);
 
   bool buyBait(Bait b, {int? charges, bool slot2 = false}) {

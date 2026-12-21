@@ -331,9 +331,9 @@ void main() {
     expect(p.abyssUnlockedOf(1), isFalse);
     p.bathyscapheStage = 2;
     expect(p.abyssUnlockedOf(1), isTrue);
-    expect(DiveStats.abyssPressureMult(1000, 0), closeTo(3.0, 0.01));
-    expect(DiveStats.abyssPressureMult(2000, 0), closeTo(8.0, 0.01));
-    expect(DiveStats.abyssPressureMult(2000, 0.5), closeTo(4.5, 0.01));
+    expect(DiveStats.abyssPressureMult(1000, 0), closeTo(5.5, 0.01));
+    expect(DiveStats.abyssPressureMult(2000, 0), closeTo(16.0, 0.01));
+    expect(DiveStats.abyssPressureMult(2000, 0.5), closeTo(8.5, 0.01));
   });
 
   test('surcharge, départ en profondeur, aquarium, monuments et arbre d\'ascension', () async {

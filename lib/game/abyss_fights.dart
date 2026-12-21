@@ -26,8 +26,8 @@ class _AbyssSonarFight extends _HuntFight {
   final List<double> _falseEchoes = [];
 
   int get _phase => capture < 0.45 ? 1 : (capture < 0.75 ? 2 : 3);
-  double get _zoneHalf => _isApex ? 0.062 : 0.075;
-  double get _revealDur => _phase == 1 ? 0.24 : 0.20;
+  double get _zoneHalf => _isApex ? 0.082 : 0.098;
+  double get _revealDur => _phase == 1 ? 0.28 : 0.24;
 
   @override
   void update(double dt) {
@@ -39,7 +39,7 @@ class _AbyssSonarFight extends _HuntFight {
     _evadeCd -= dt;
 
     if (_pingTimer <= 0) {
-      _pingTimer = _phase == 3 ? 0.85 : (_phase == 2 ? 0.95 : 1.05);
+      _pingTimer = _phase == 3 ? 0.90 : (_phase == 2 ? 1.0 : 1.1);
       _pingAge = 0;
       Feel.light();
       _falseEchoes.clear();
@@ -49,38 +49,25 @@ class _AbyssSonarFight extends _HuntFight {
           _falseEchoes.add(0.10 + _rng.nextDouble() * 0.80);
         }
       }
-      if (_phase == 3) {
-        // Phase 3 : après chaque ping, la cible saute loin du curseur.
-        var next = 0.10 + _rng.nextDouble() * 0.80;
-        if ((next - _cursor).abs() < 0.22) {
-          next = _cursor > 0.5 ? 0.12 + _rng.nextDouble() * 0.28 : 0.60 + _rng.nextDouble() * 0.28;
-        }
-        _target = next;
-      }
     }
 
-    // La zone verte esquive activement le curseur au lieu de faire simplement haut/bas.
-    final baseSpeed = (_isApex ? 0.56 : 0.44) * (_phase == 3 ? 1.25 : (_phase == 2 ? 1.12 : 1.0));
-    final diff = _target - _cursor;
-    if (diff.abs() < 0.24 && _evadeCd <= 0) {
-      _evadeCd = 0.35 + _rng.nextDouble() * 0.25;
-      final dir = diff >= 0 ? 1.0 : -1.0;
-      _targetVel = dir * baseSpeed * (1.15 + _rng.nextDouble() * 0.35);
-      // S'il est coincé au bord, il repart d'un coup à l'opposé.
-      if ((_target <= 0.11 && dir < 0) || (_target >= 0.89 && dir > 0)) {
-        _targetVel = -dir * baseSpeed * 1.45;
-      }
-    } else if (_rng.nextDouble() < dt * 1.2) {
-      _targetVel = (_rng.nextBool() ? 1.0 : -1.0) * baseSpeed;
+    // Oscillation haut/bas alternée qui accélère et décélère de temps en temps (ne fuit plus le curseur).
+    final baseSpeed = (_isApex ? 0.40 : 0.32) * (_phase == 3 ? 1.25 : (_phase == 2 ? 1.12 : 1.0));
+    final tempo = 0.55 + 0.85 * ((sin(t * 1.45) + 1) / 2); // décélère / accélère cycliquement
+    if (_evadeCd <= 0) {
+      _evadeCd = 1.1 + _rng.nextDouble() * 1.4;
+      if (_rng.nextDouble() < 0.45) _targetVel = -_targetVel;
     }
+    final dir = _targetVel >= 0 ? 1.0 : -1.0;
+    _targetVel = dir * baseSpeed * tempo;
 
     _target += _targetVel * dt;
-    if (_target < 0.08) {
-      _target = 0.08;
-      _targetVel = baseSpeed * 1.2;
-    } else if (_target > 0.92) {
-      _target = 0.92;
-      _targetVel = -baseSpeed * 1.2;
+    if (_target < 0.09) {
+      _target = 0.09;
+      _targetVel = baseSpeed * tempo;
+    } else if (_target > 0.91) {
+      _target = 0.91;
+      _targetVel = -baseSpeed * tempo;
     }
 
     // Curseur du joueur (maintenir = monter, relâcher = descendre).
@@ -89,13 +76,13 @@ class _AbyssSonarFight extends _HuntFight {
 
     final inZone = (_cursor - _target).abs() <= _zoneHalf;
     if (inZone) {
-      capture += dt * (_isApex ? 0.085 : 0.105);
+      capture += dt * (_isApex ? 0.11 : 0.135);
       if (_vibTimer <= 0) {
         _vibTimer = 0.16;
         Feel.light();
       }
     } else {
-      capture -= dt * (_isApex ? 0.105 : 0.075);
+      capture -= dt * (_isApex ? 0.075 : 0.055);
     }
 
     // Le poisson reste tapissé dans le noir.
@@ -108,10 +95,10 @@ class _AbyssSonarFight extends _HuntFight {
   void render(Canvas canvas, double w, double h) {
     // Obscurité abyssale et onde sonar.
     canvas.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = const Color(0x88020A14));
-    const barW = 40.0;
-    final barH = min(520.0, h * 0.65);
+    const barW = 42.0;
+    final barH = min(560.0, h * 0.68);
     final barX = w / 2 - barW / 2;
-    final barY = h * 0.22;
+    final barY = h * 0.21;
     final rect = RRect.fromRectAndRadius(Rect.fromLTWH(barX, barY, barW, barH), const Radius.circular(20));
     canvas.drawRRect(rect, Paint()..color = const Color(0xCC061C2B));
     canvas.drawRRect(rect, Paint()..color = const Color(0xFF4DD0E1)..style = PaintingStyle.stroke..strokeWidth = 2.5);
@@ -256,9 +243,9 @@ class _AbyssPressureFight extends _HuntFight {
       }
       b.prog += dt * (_isApex ? 1.15 : 0.95);
       // Attraper la bulle quand elle traverse la barre.
-      if (b.prog >= 0.85 && b.prog <= 1.15 && (b.x - _cursor).abs() <= 0.095) {
-        _zoneHalf = min(0.105, _zoneHalf + 0.025);
-        capture = min(1.0, capture + 0.035);
+      if (b.prog >= 0.85 && b.prog <= 1.15 && (b.x - _cursor).abs() <= 0.105) {
+        _zoneHalf = min(0.115, _zoneHalf + 0.038);
+        capture = min(1.0, capture + 0.09);
         _pops.add(_BubblePop(b.x, true));
         _bubbles.removeAt(i);
         Feel.light();
@@ -266,9 +253,9 @@ class _AbyssPressureFight extends _HuntFight {
       }
       // Manquée : elle explose au-dessus de la barre et fait perdre de la capture.
       if (b.prog >= 1.55) {
-        capture = max(0.0, capture - (_isApex ? 0.13 : 0.10));
-        _zoneHalf = max(_isApex ? 0.036 : 0.042, _zoneHalf - 0.012);
-        shake = 0.65;
+        capture = max(0.0, capture - (_isApex ? 0.10 : 0.07));
+        _zoneHalf = max(_isApex ? 0.038 : 0.045, _zoneHalf - 0.010);
+        shake = 0.55;
         _pops.add(_BubblePop(b.x, false));
         _bubbles.removeAt(i);
         Feel.heavy();
@@ -303,12 +290,12 @@ class _AbyssPressureFight extends _HuntFight {
       _targetVel = -baseSpeed * 1.15;
     }
 
-    // Combat long (~15 s min) : progression mesurée dans la zone verte, perte nette dehors.
+    // Progression plus généreuse dans la zone verte et sur les bulles.
     final inZone = (_cursor - _target).abs() <= _zoneHalf;
     if (inZone) {
-      capture += dt * (_isApex ? 0.045 : 0.052);
+      capture += dt * (_isApex ? 0.078 : 0.095);
     } else {
-      capture -= dt * (_isApex ? 0.105 : 0.080);
+      capture -= dt * (_isApex ? 0.085 : 0.062);
     }
 
     fish.y = startY - 30;
