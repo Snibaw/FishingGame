@@ -152,7 +152,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                       border: Border.all(color: const Color(0x8880DEEA), width: 1.5),
                     ),
                     child: Text(
-                      'Bonus permanents : +$bonusGold % or  ·  +$bonusVar % variantes',
+                      'Bonus permanents : +$bonusGold % or  /  +$bonusVar % variantes',
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13),
                     ),
@@ -201,7 +201,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                   const Icon(Icons.restaurant_rounded, size: 14, color: Sea.coral),
                                   const SizedBox(width: 4),
                                   Expanded(
-                                    child: Text('Nourrir · $feedUses/${Player.aquariumMaxUses}',
+                                    child: Text('Nourrir / $feedUses/${Player.aquariumMaxUses}',
                                         style: const TextStyle(color: Sea.ink, fontSize: 11, fontWeight: FontWeight.w900)),
                                   ),
                                   Text(fmtDur(feedRem),
@@ -230,7 +230,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                   child: FittedBox(
                                     fit: BoxFit.scaleDown,
                                     child: Text(
-                                      feedUses >= Player.aquariumMaxUses ? 'Max (${fmtDur(feedRem)})' : 'Nourrir · ${_fmt(p.aquariumFeedCost)}',
+                                      feedUses >= Player.aquariumMaxUses ? 'Max (${fmtDur(feedRem)})' : 'Nourrir / ${_fmt(p.aquariumFeedCost)}',
                                       style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
                                     ),
                                   ),
@@ -255,7 +255,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                   const Icon(Icons.spa_rounded, size: 14, color: Sea.teal),
                                   const SizedBox(width: 4),
                                   Expanded(
-                                    child: Text('Déco · $decorUses/${Player.aquariumMaxUses}',
+                                    child: Text('Déco / $decorUses/${Player.aquariumMaxUses}',
                                         style: const TextStyle(color: Sea.ink, fontSize: 11, fontWeight: FontWeight.w900)),
                                   ),
                                   Text(fmtDur(decorRem),
@@ -266,7 +266,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                       )),
                                 ]),
                                 const SizedBox(height: 2),
-                                Text('+${p.aquariumDecor}% perm. · ×1,1 var. (2 h)',
+                                Text('+${p.aquariumDecor}% perm. / ×1,1 var. (2 h)',
                                     style: const TextStyle(color: Color(0xFF00695C), fontSize: 9.5, fontWeight: FontWeight.w700),
                                     overflow: TextOverflow.ellipsis),
                                 const SizedBox(height: 4),
@@ -285,7 +285,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                   child: FittedBox(
                                     fit: BoxFit.scaleDown,
                                     child: Text(
-                                      decorUses >= Player.aquariumMaxUses ? 'Max (${fmtDur(decorRem)})' : 'Décorer · ${_fmt(p.aquariumDecorGoldCost)}',
+                                      decorUses >= Player.aquariumMaxUses ? 'Max (${fmtDur(decorRem)})' : 'Décorer / ${_fmt(p.aquariumDecorGoldCost)}',
                                       style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
                                     ),
                                   ),
@@ -333,7 +333,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                         children: [
                           Text(
                             lv > 0
-                                ? '${isAbyss ? 'Abysses ' : 'Bassin '}${i + 1} · $lv/$aquariumMaxLevel'
+                                ? '${isAbyss ? 'Abysses ' : 'Bassin '}${i + 1} / $lv/$aquariumMaxLevel'
                                 : (isAbyss ? 'Abysses ${i + 1} (≥1000m)' : 'Bassin ${i + 1}'),
                             style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 12),
                           ),
@@ -727,7 +727,7 @@ class _AquariumFishPickerState extends State<_AquariumFishPicker> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     leading: FishIcon(species: s, size: 38),
                     title: Text(s.name, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800)),
-                    subtitle: Text(subParts.join(' · '), style: const TextStyle(color: Sea.inkSoft, fontSize: 12)),
+                    subtitle: Text(subParts.join(' / '), style: const TextStyle(color: Sea.inkSoft, fontSize: 12)),
                     onTap: () {
                       Feel.play(Sfx.clic);
                       _selectSpecies(s);
@@ -1516,7 +1516,7 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                               icon: const GameIcon('coin', size: 18),
                               label: Row(mainAxisSize: MainAxisSize.min, children: [
                                 Text(
-                                  '${lv == 0 ? 'Adopter' : 'Niv. ${lv + 1}'} · ${_fmt(p.mascotCost(_view))}',
+                                  '${lv == 0 ? 'Adopter' : 'Niv. ${lv + 1}'} / ${_fmt(p.mascotCost(_view))}',
                                   style: const TextStyle(fontWeight: FontWeight.w900),
                                 ),
                                 if (p.mascotNacre(_view) > 0) ...[
@@ -2094,7 +2094,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'PROFONDEUR : 1000 – 2000 M · $worldLabel',
+                          'PROFONDEUR : 1000 – 2000 M / $worldLabel',
                           style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 12),
                         ),
                         const SizedBox(height: 10),
@@ -2295,7 +2295,7 @@ class _MonumentCard extends StatelessWidget {
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            Text(built ? '★${lv + 1} · ' : 'Construire · ', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900)),
+                            Text(built ? '★${lv + 1} / ' : 'Construire / ', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900)),
                             const GameIcon('coin', size: 17),
                             const SizedBox(width: 4),
                             Text(_fmt(cost), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
@@ -2556,7 +2556,7 @@ class _AltarPanel extends StatelessWidget {
                           const Text('Boss Apex (A7+)', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
                           Text(
                             p.canToggleApex
-                                ? '+150 % or & XP · +${Player.apexBossPearls} perles (${p.apexRemaining}/${p.apexTotal} restants)'
+                                ? '+150 % or & XP / +${Player.apexBossPearls} perles (${p.apexRemaining}/${p.apexTotal} restants)'
                                 : 'Bats tous les boss du monde (A7+)',
                             style: const TextStyle(color: Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w700),
                           ),

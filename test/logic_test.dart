@@ -442,10 +442,10 @@ void main() {
 
   test('étoiles d\'ascension : 1 ★ par 10 niveaux au-delà du record et seuils +25 niveaux / moitié du record', () async {
     expect(Player.ascensionLevelFor(0), 25);
-    expect(Player.ascensionLevelFor(1), 50);
-    expect(Player.ascensionLevelFor(2), 75);
-    expect(Player.ascensionLevelFor(10), 275);
-    expect(Player.ascensionTiersFor(1), [50, 60, 70, 80]);
+    expect(Player.ascensionLevelFor(1), 35);
+    expect(Player.ascensionLevelFor(2), 55);
+    expect(Player.ascensionLevelFor(10), 575);
+    expect(Player.ascensionTiersFor(1), [35, 45, 55, 65]);
 
     final p = Player();
     while (p.level < 35) {
@@ -456,9 +456,9 @@ void main() {
     p.ascend();
     expect(p.constellationStars, 3);
     expect(p.bestAscensionLevel, 35);
-    expect(p.currentAscensionLevel, 50);
+    expect(p.currentAscensionLevel, 35);
 
-    // Refaire l'ascension au niveau 50 rapporte +1 ★ (nouveau record 50).
+    // Refaire l'ascension au niveau 50 rapporte +2 ★ (nouveau record 50).
     while (p.level < 50) {
       final (cur, need) = p.levelProgress;
       p.xp += need - cur;
@@ -468,12 +468,14 @@ void main() {
     expect(p.constellationStars, 5);
     expect(p.bestAscensionLevel, 50);
 
-    // Règle max(25 + 25×asc, record÷2) : à asc 10, record 275 -> 275, record 1000 -> 500.
+    // Formule 25 + somme(10*n) : 3e ascension (asc=2) -> 25+10+20 = 55, 16e (asc=15) -> 1225.
+    expect(Player.ascensionLevelFor(2), 55);
+    expect(Player.ascensionLevelFor(15), 1225);
     p.ascensions = 10;
     p.bestAscensionLevel = 275;
-    expect(p.currentAscensionLevel, 275);
-    p.bestAscensionLevel = 1000;
-    expect(p.currentAscensionLevel, 500);
+    expect(p.currentAscensionLevel, Player.ascensionLevelFor(10)); // 575
+    p.bestAscensionLevel = 2000;
+    expect(p.currentAscensionLevel, 1000);
 
     // Arrondi des prix en écailles (cartes et appâts).
     expect(Player.roundNiceScalePrice(18530), 19000);

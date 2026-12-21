@@ -73,7 +73,7 @@ void _drawRingTimer(
   // Compteur de coups + phase.
   g._text(
     canvas,
-    phase > 1 ? '$hits/$goalHits · P$phase' : '$hits/$goalHits',
+    phase > 1 ? '$hits/$goalHits - P$phase' : '$hits/$goalHits',
     c + const Offset(0, 20),
     size: 13,
     outline: true,
@@ -279,7 +279,7 @@ class _ThermalForgeFight extends _HuntFight {
       center: true,
       color: (fish.s.boss && !_armed) ? const Color(0xFFFFFFFF) : const Color(0xFFFFE082),
     );
-    _drawBar(canvas, w, 'Maintiens et relâche dans l\'or · zone rétrécit');
+    _drawBar(canvas, w, 'Maintiens et relâche dans l\'or - zone rétrécit');
   }
 }
 
@@ -456,7 +456,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
       center: true,
       color: !_armed ? const Color(0xFFFFFFFF) : const Color(0xFFFFE082),
     );
-    _drawBar(canvas, w, 'Rotation continue · accélère à chaque appui');
+    _drawBar(canvas, w, 'Rotation continue - accélère à chaque appui');
   }
 }
 
@@ -636,7 +636,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
       canvas,
       !_armed
           ? 'APPUIE POUR COMMENCER'
-          : (_dir > 0 ? 'SENS HORAIRE ↻ · INVERSE AU CLIC' : 'SENS INVERSE ↺ · INVERSE AU CLIC'),
+          : (_dir > 0 ? 'SENS HORAIRE ↻ - INVERSE AU CLIC' : 'SENS INVERSE ↺ - INVERSE AU CLIC'),
       Offset(w / 2, c.dy + r + 32),
       size: 13,
       outline: true,
@@ -645,7 +645,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
           ? const Color(0xFFFFFFFF)
           : (_dir > 0 ? const Color(0xFF81D4FA) : const Color(0xFFFF80AB)),
     );
-    _drawBar(canvas, w, 'Cible mobile · chaque clic inverse le sens');
+    _drawBar(canvas, w, 'Cible mobile - chaque clic inverse le sens');
   }
 }
 

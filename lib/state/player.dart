@@ -614,13 +614,14 @@ class Player extends ChangeNotifier {
   // --- Ascension ---
 
   static const ascensionLevel = 25;
-  static const ascensionStep = 25;
+  static const ascensionStep = 10;
 
-  /// Niveau requis selon le nombre d'ascensions déjà faites (25, 50, 75…, 275 à asc. 10).
-  static int ascensionLevelFor(int asc) => ascensionLevel + ascensionStep * asc;
+  /// Niveau requis selon le nombre d'ascensions déjà faites :
+  /// 25 + somme(10 * n) pour n = 1..asc (ex. 1re : 25, 2e : 35, 3e : 55, 16e : 1225).
+  static int ascensionLevelFor(int asc) => ascensionLevel + ascensionStep * asc * (asc + 1) ~/ 2;
 
   /// Niveau requis pour la prochaine ascension : le plus élevé entre
-  /// `25 + 25 × ascensions` et la moitié du meilleur niveau d'ascension atteint.
+  /// la formule triangulaire et la moitié du meilleur niveau d'ascension atteint.
   int get currentAscensionLevel => max(ascensionLevelFor(ascensions), (bestAscensionLevel / 2).ceil());
 
   /// Perles gagnées en faisant l'ascension maintenant.

@@ -142,7 +142,7 @@ class _AbyssSonarFight extends _HuntFight {
     );
 
     _drawBar(canvas, w, '');
-    g._text(canvas, 'Sonar · Phase $_phase/3', Offset(w / 2, barY - 24),
+    g._text(canvas, 'Sonar - Phase $_phase/3', Offset(w / 2, barY - 24),
         size: 16, outline: true, center: true, color: const Color(0xFF80DEEA));
   }
 
@@ -306,7 +306,7 @@ class _AbyssPressureFight extends _HuntFight {
     _drawBar(canvas, w, '');
     g._text(
       canvas,
-      _inverted ? 'CONTRÔLES INVERSÉS · Phase $_phase/3' : 'Glisse sur la barre · Attrape les bulles',
+      _inverted ? 'CONTRÔLES INVERSÉS - Phase $_phase/3' : 'Glisse sur la barre - Attrape les bulles',
       Offset(w / 2, barY + barH + 26),
       size: 14.5,
       outline: true,

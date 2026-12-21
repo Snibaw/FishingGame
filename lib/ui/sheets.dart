@@ -196,7 +196,7 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
                                       }
                                     : null,
                                 child: Text(
-                                  'Surcharger · ${shortNumber(player.rodOverchargeCost())} or',
+                                  'Surcharger : ${shortNumber(player.rodOverchargeCost())} or',
                                   style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
                                 ),
                               ),
@@ -3465,7 +3465,7 @@ Future<void> showWorldsSheet(BuildContext context, Player player) {
                                               'Ascension ${Player.worldAscensions[w]} requise (${player.ascensions}/${Player.worldAscensions[w]})',
                                             if (player.level < Player.worldMinLevels[w])
                                               'Niv. ${Player.worldMinLevels[w]} requis (${player.level}/${Player.worldMinLevels[w]})',
-                                          ].join(' · '),
+                                          ].join(' / '),
                                 style: const TextStyle(color: Color(0xDDFFFFFF), fontWeight: FontWeight.w600)),
                             if (open && player.ascensions >= 10 && w <= player.bathyscapheStage) ...[
                               const SizedBox(height: 6),
@@ -3473,7 +3473,7 @@ Future<void> showWorldsSheet(BuildContext context, Player player) {
                                 final abOpen = player.abyssUnlockedOf(w);
                                 final oc = player.rodOverchargeOf(w);
                                 final msg = abOpen
-                                    ? 'Scaphandre débloqué · Surcharge $oc / 10'
+                                    ? 'Surcharge $oc/10'
                                     : 'Nécessite Bathyscaphe niveau ${w + 1}';
                                 return Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
