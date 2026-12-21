@@ -2303,35 +2303,67 @@ class DiveGame extends FlameGame {
             canvas.drawLine(Offset(x, yy), Offset(x - hz.dir * 40, yy), streak);
           }
         case Hazard.bulles:
-          // Colonne de bulles irisées qui montent sans fin.
-          final rim = Paint()
-            ..color = const Color(0xAAE0F7FA)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.3;
-          for (var i = 0; i < 9; i++) {
-            final t = ((clock * 0.7 + i / 9) % 1.0);
-            final by = hz.y + ppm * 1.5 - t * ppm * 3;
-            final bx = hz.x + sin(hz.phase + i * 1.7 + clock * 2) * 9;
+          // Colonne de bulles irisées plus haute avec fondu doux en haut et en bas.
+          for (var i = 0; i < 11; i++) {
+            final t = ((clock * 0.62 + i / 11) % 1.0);
+            final fade = sin(t * pi).clamp(0.0, 1.0);
+            final by = hz.y + ppm * 2.6 - t * ppm * 5.2;
+            final bx = hz.x + sin(hz.phase + i * 1.7 + clock * 2) * 14;
             final r = 3.0 + (i * 7 % 5) + t * 3;
-            canvas.drawCircle(Offset(bx, by), r, Paint()..color = const Color(0x2280DEEA));
+            final rim = Paint()
+              ..color = Color.fromRGBO(224, 247, 250, 0.58 * fade)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.3;
+            canvas.drawCircle(Offset(bx, by), r, Paint()..color = Color.fromRGBO(128, 222, 234, 0.14 * fade));
             canvas.drawCircle(Offset(bx, by), r, rim);
-            canvas.drawCircle(Offset(bx - r * 0.35, by - r * 0.35), r * 0.25, Paint()..color = const Color(0x99FFFFFF));
+            canvas.drawCircle(Offset(bx - r * 0.35, by - r * 0.35), r * 0.25,
+                Paint()..color = Color.fromRGBO(255, 255, 255, 0.55 * fade));
           }
         case Hazard.algues:
-          // Nappe d'algues brunes qui ondulent.
-          for (var i = 0; i < 7; i++) {
-            final x0 = hz.x - 30 + i * 10;
-            final path = Path()..moveTo(x0, hz.y - ppm * 2.2);
-            for (var k = 1; k <= 8; k++) {
-              path.lineTo(x0 + sin(hz.phase + k * 0.8 + i) * 6, hz.y - ppm * 2.2 + k * ppm * 0.55);
+          // Nappe d'algues fixes étirée en hauteur et fondue en haut, en bas et sur les côtés.
+          const strands = 9;
+          final halfH = ppm * 3.2;
+          // Halo très discret pour fondre la nappe dans l'eau.
+          canvas.drawOval(
+            Rect.fromCenter(center: Offset(hz.x, hz.y), width: 118, height: halfH * 2.0),
+            Paint()
+              ..shader = Gradient.radial(
+                Offset(hz.x, hz.y),
+                max(59.0, halfH),
+                const [Color(0x1E6B8E23), Color(0x006B8E23)],
+              ),
+          );
+          for (var i = 0; i < strands; i++) {
+            final sideFrac = i / (strands - 1); // 0..1
+            final sideFade = sin(sideFrac * pi).clamp(0.18, 1.0); // fondu latéral
+            final x0 = hz.x - 48 + sideFrac * 96;
+            final topY = hz.y - halfH;
+            final botY = hz.y + halfH;
+            final path = Path()..moveTo(x0, topY);
+            for (var k = 1; k <= 10; k++) {
+              final f = k / 10.0;
+              path.lineTo(x0 + sin(hz.phase + f * 6.0 + i) * 7.5, topY + f * halfH * 2);
             }
+            final baseColor = i.isEven ? const Color(0xFF6B8E23) : const Color(0xFF8D6E3F);
+            final alpha = 0.52 * sideFade;
             canvas.drawPath(
-                path,
-                Paint()
-                  ..color = i.isEven ? const Color(0xCC6B8E23) : const Color(0xCC8D6E3F)
-                  ..style = PaintingStyle.stroke
-                  ..strokeWidth = 5
-                  ..strokeCap = StrokeCap.round);
+              path,
+              Paint()
+                ..shader = Gradient.linear(
+                  Offset(x0, topY),
+                  Offset(x0, botY),
+                  [
+                    baseColor.withValues(alpha: 0),
+                    baseColor.withValues(alpha: alpha),
+                    baseColor.withValues(alpha: alpha),
+                    baseColor.withValues(alpha: 0),
+                  ],
+                  const [0.0, 0.28, 0.72, 1.0],
+                )
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 5.5
+                ..strokeCap = StrokeCap.round,
+            );
           }
         case Hazard.pression:
         case Hazard.aucun:
@@ -2618,12 +2650,12 @@ class DiveGame extends FlameGame {
             2.2,
             const Color(0xFF4DD0E1));
       } else if (realm == 1) {
-        _boss = deep ? _AbyssEvolutionFight(this, f) : _AbyssShellFight(this, f);
-        _showBossTuto(deep ? 'abyss_evo' : 'abyss_shell');
+        _boss = deep ? _AbyssLabyrinthFight(this, f) : _AbyssShellFight(this, f);
+        _showBossTuto(deep ? 'abyss_labyrinth' : 'abyss_shell');
         _showBanner(
-            deep ? 'Évolution : il change 2 fois de forme !' : 'Ferme la porte au bon moment !',
+            deep ? 'Labyrinthe : rejoins la sortie dorée !' : 'Ferme la porte au bon moment !',
             2.2,
-            const Color(0xFFFFB74D));
+            deep ? const Color(0xFFFFD54F) : const Color(0xFFFFB74D));
       } else {
         _boss = deep ? _AbyssBigCrunchFight(this, f) : _AbyssMemoryConstellationFight(this, f);
         _showBossTuto(deep ? 'abyss_crunch' : 'abyss_memory');
@@ -2652,9 +2684,9 @@ class DiveGame extends FlameGame {
     }
     if (f.s.boss && realm == 2 && f.s.minDepth >= 1000) {
       if (f.s.minDepth >= 1500) {
-        _boss = _AbyssLabyrinthFight(this, f);
-        _showBossTuto('abyss_labyrinth');
-        _showBanner('Labyrinthe : rejoins la sortie dorée !', 2.2, const Color(0xFFFFD54F));
+        _boss = _VolcanicCraterFight(this, f);
+        _showBossTuto('volc_crater');
+        _showBanner('Cratère en éruption : traverse les brèches !', 2.2, const Color(0xFFFF6D00));
       } else {
         _boss = _VolcanicGeyserFight(this, f);
         _showBossTuto('volc_geyser');
@@ -3594,7 +3626,7 @@ class DiveGame extends FlameGame {
         ),
       'abyss_shell' => (
           'La Porte',
-          'Le boss charge derrière la porte blindée.\nFerme la porte quand le chrono atteint 0 !\nAprès 3 assauts, le chrono disparaît : garde le rythme.'
+          'Le boss fonce vers la porte blindée !\nPhase 1 : ferme quand le chrono atteint 0 (il accélère).\nPhase 2 : le chrono disparaît, garde le rythme !'
         ),
       'abyss_labyrinth' => (
           'Grand Labyrinthe',

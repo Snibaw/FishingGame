@@ -401,30 +401,37 @@ class _AbyssPressureFight extends _HuntFight {
 // ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
 // MONDE 2 A (1000–1500 m) : La Porte (2 phases)
-// Le boss (taille ×3) attaque de l'autre côté d'une porte blindée.
-// Les 3 premiers assauts affichent le compte à rebours (3 s → 0 s), puis le
-// chrono disparaît : il faut fermer la porte en rythme !
-// Phase 2 : le rythme accélère à chaque coup réussi. Si on se loupe : perdu.
+// Le boss (taille ×3) charge fluidement vers la porte blindée.
+// Phase 1 (3 assauts) : chrono visible qui accélère (3,0 → 2,6 → 2,2 s).
+// Phase 2 (4 assauts) : chrono caché, il faut garder le rythme !
+// Si la porte est fermée à temps : il cogne puis recule fluidement.
+// Si on loupe : gros flash rouge, il traverse la porte et on perd.
 // ---------------------------------------------------------------------------
 class _AbyssShellFight extends _HuntFight {
   _AbyssShellFight(super.g, super.fish) {
     capture = 0.0;
-    _period = _isApex ? 2.5 : 3.0;
+    _period = _isApex ? 2.6 : 3.0;
     _timer = _period;
   }
 
   int _phase = 1;
   int _hits = 0;
-  int get _phaseGoal => 4;
+  int get _phaseGoal => _phase == 1 ? 3 : 4;
   double _period = 3.0;
   double _timer = 3.0;
   double _doorCloseAnim = 0.0;
-  double _bossLunge = 0.0;
+  double _bossProg = 0.0; // 0 = au fond, 1 = sur la porte, 1.45 = traversé
+  double _hitPause = 0.0;
+  bool _returning = false;
   bool _failed = false;
   double _failAnim = 0.0;
-  double _openDelay = 0.45; // courte attente au lancement pour éviter les clics accidentels
+  double _failFlash = 0.0;
+  String _failMsg = '';
+  double _openDelay = 0.45;
 
-  bool get _showTimer => _phase == 1 && _hits < 3;
+  bool get _showTimer => _phase == 1;
+  double get _earlyWin => _isApex ? 0.34 : 0.42;
+  double get _lateWin => _isApex ? 0.22 : 0.30;
 
   @override
   int get _currentPhase => _phase;
@@ -437,7 +444,10 @@ class _AbyssShellFight extends _HuntFight {
   void onSecondChance() {
     _failed = false;
     _failAnim = 0;
-    _bossLunge = 0;
+    _failFlash = 0;
+    _failMsg = '';
+    _returning = true;
+    _hitPause = 0;
     _timer = _period;
     _openDelay = 0.4;
   }
@@ -445,25 +455,29 @@ class _AbyssShellFight extends _HuntFight {
   void _triggerFail(String msg) {
     if (_failed) return;
     _failed = true;
-    _failAnim = 0.55;
-    _bossLunge = 1.0;
+    _failAnim = 0.75;
+    _failFlash = 1.0;
+    _failMsg = msg;
+    _returning = false;
     shake = 1.0;
     Feel.heavy();
     Feel.play(Sfx.echappe);
-    g._showBanner(msg, 1.5, const Color(0xFFFF5252));
   }
 
   @override
   void update(double dt) {
     t += dt;
-    shake = max(0, shake - dt * 2.5);
-    if (_doorCloseAnim > 0) _doorCloseAnim = max(0, _doorCloseAnim - dt * 2.6);
-    if (_bossLunge > 0 && !_failed) _bossLunge = max(0, _bossLunge - dt * 2.2);
+    shake = max(0, shake - dt * 2.4);
+    if (_doorCloseAnim > 0) _doorCloseAnim = max(0, _doorCloseAnim - dt * 2.5);
+    if (_failFlash > 0) _failFlash = max(0, _failFlash - dt * 1.45);
     if (_openDelay > 0) {
       _openDelay -= dt;
       return;
     }
+
     if (_failed) {
+      // Le boss fonce à travers la porte vers le joueur.
+      _bossProg = min(1.50, _bossProg + dt * 3.8);
       _failAnim -= dt;
       if (_failAnim <= 0) {
         capture = 0;
@@ -472,31 +486,54 @@ class _AbyssShellFight extends _HuntFight {
       return;
     }
 
+    if (_hitPause > 0) {
+      _hitPause -= dt;
+      return;
+    }
+
     _timer -= dt;
-    // Fenêtre d'échec si le joueur n'a pas fermé la porte à temps.
-    final lateWindow = _isApex ? 0.36 : 0.48;
-    if (_timer < -lateWindow) {
-      _triggerFail('Trop tard ! Il a forcé la porte !');
+
+    // Mouvement fluide du boss : il ne se téléporte plus !
+    if (_returning) {
+      // Après avoir cogné la porte fermée, il recule rapidement mais fluidement vers le fond.
+      _bossProg = max(0.0, _bossProg - dt * 2.1);
+      if (_bossProg <= 0.01) _returning = false;
+    } else if (_timer <= 0.85) {
+      // Dernières 0,85 s : charge rapide et fluide vers la porte (courbe easeIn).
+      final u = ((0.85 - _timer) / 0.85).clamp(0.0, 1.0);
+      final targetProg = u * u;
+      if (targetProg > _bossProg) {
+        _bossProg = min(1.0, _bossProg + (targetProg - _bossProg) * min(1.0, dt * 18));
+      }
+    } else {
+      // En attente au fond.
+      _bossProg = max(0.0, _bossProg - dt * 1.4);
+    }
+
+    // Fenêtre d'échec si la porte n'est pas fermée à temps.
+    if (_timer < -_lateWin) {
+      _triggerFail('TROP TARD ! Il a forcé la porte !');
     }
   }
 
   @override
   void render(Canvas canvas, double w, double h) {
-    final doorY = h * 0.57;
-    final bossScale = 1.0 + _bossLunge * 0.35;
-    final bossY = h * 0.35 + _bossLunge * (doorY - h * 0.35 - 10);
+    final doorY = h * 0.58;
+    final startBossY = h * 0.27;
+    final bossY = startBossY + _bossProg * (doorY - startBossY - 12);
+    final bossScale = 1.0 + _bossProg * 0.32;
 
-    // Arrière-plan sombre de la porte.
+    // Arrière-plan sombre.
     canvas.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = const Color(0x66060D12));
 
-    // Boss ÉNORME (×3) de l'autre côté de la porte !
+    // Boss ÉNORME (×3) qui charge fluidement vers la porte !
     canvas.save();
-    canvas.translate(w / 2 + sin(t * 2.2) * 8, bossY);
+    canvas.translate(w / 2 + sin(t * 2.2) * (1.0 - _bossProg.clamp(0.0, 1.0)) * 8, bossY);
     canvas.scale(bossScale);
-    drawFish(canvas, fish.s, Offset.zero, length: min(w * 1.12, 430), dir: 1, wobble: t * 5, showMouth: true);
+    drawFish(canvas, fish.s, Offset.zero, length: min(w * 1.12, 430), dir: 1, wobble: t * 5.5, showMouth: true);
     canvas.restore();
 
-    // Porte blindée horizontale : ouverte (écartée) ou claquée (fermée).
+    // Porte blindée horizontale : ouverte ou claquée.
     final closed = _doorCloseAnim > 0.1;
     final gap = closed ? 0.0 : (w * 0.36);
     final doorPaint = Paint()..color = closed ? const Color(0xFFFFD54F) : const Color(0xFF455A64);
@@ -511,16 +548,16 @@ class _AbyssShellFight extends _HuntFight {
     canvas.drawRRect(RRect.fromRectAndRadius(rightDoor, const Radius.circular(8)), doorPaint);
     canvas.drawRRect(RRect.fromRectAndRadius(rightDoor, const Radius.circular(8)), strokePaint);
 
-    // Zone de frappe / signal lumineux quand le timing est bon.
-    final inWindow = _timer <= (_isApex ? 0.48 : 0.60) && _timer >= -(_isApex ? 0.36 : 0.48);
+    // Indication centrale.
+    final inWindow = _timer <= _earlyWin && _timer >= -_lateWin;
     final pulse = 0.5 + 0.5 * sin(t * 14);
     if (_showTimer) {
       final shown = max(0.0, _timer);
       g._text(
         canvas,
-        shown <= 0.45 ? 'FERME !' : '${shown.toStringAsFixed(1).replaceAll('.', ',')} s',
+        shown <= 0.38 ? 'FERME !' : '${shown.toStringAsFixed(1).replaceAll('.', ',')} s',
         Offset(w / 2, doorY - 4),
-        size: shown <= 0.45 ? 36 : 32,
+        size: shown <= 0.38 ? 36 : 32,
         outline: true,
         center: true,
         color: inWindow ? const Color(0xFFFFEB3B) : const Color(0xFFFFFFFF),
@@ -528,34 +565,50 @@ class _AbyssShellFight extends _HuntFight {
     } else {
       g._text(
         canvas,
-        _phase == 2 ? 'EN RYTHME (accélère !)' : 'COMPTE DANS TA TÊTE',
+        'COMPTE DANS TA TÊTE !',
         Offset(w / 2, doorY - 2),
         size: 16,
         outline: true,
         center: true,
-        color: const Color(0xFFFFCC80).withValues(alpha: 0.75 + pulse * 0.25),
+        color: const Color(0xFFFFCC80).withValues(alpha: 0.72 + pulse * 0.28),
       );
     }
 
     // Bouton visuel côté joueur (bas).
-    final btn = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(w / 2, h * 0.78), width: 210, height: 58), const Radius.circular(18));
+    final btn = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(w / 2, h * 0.78), width: 215, height: 58), const Radius.circular(18));
     canvas.drawRRect(btn, Paint()..color = closed ? const Color(0xFF2E7D32) : const Color(0xFFD84315));
     canvas.drawRRect(btn, Paint()..color = const Color(0xFFFFFFFF)..style = PaintingStyle.stroke..strokeWidth = 2.5);
     g._text(canvas, 'FERMER LA PORTE', Offset(w / 2, h * 0.78 - 2), size: 17, outline: true, center: true, color: const Color(0xFFFFFFFF));
 
-    _drawBar(canvas, w, _showTimer ? 'Appuie quand le chrono atteint 0 !' : 'Garde le rythme et ferme la porte !');
+    // Gros flash rouge bien visible quand on se loupe !
+    if (_failFlash > 0.02 || _failed) {
+      final a = _failed ? max(0.45, _failFlash * 0.72) : _failFlash * 0.72;
+      canvas.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = Color.fromRGBO(210, 20, 20, a));
+      if (_failMsg.isNotEmpty) {
+        g._text(canvas, _failMsg, Offset(w / 2, h * 0.44),
+            size: 26, outline: true, center: true, color: const Color(0xFFFFFFFF));
+      }
+    }
+
+    _drawBar(
+      canvas,
+      w,
+      _showTimer
+          ? 'Phase 1 : ferme quand le chrono atteint 0 !'
+          : 'Phase 2 : sans chrono, garde le rythme !',
+    );
   }
 
   @override
   void down(Offset p) {
     if (_openDelay > 0 || _failed) return;
     _doorCloseAnim = 1.0;
-    final earlyWindow = _isApex ? 0.50 : 0.62;
-    final lateWindow = _isApex ? 0.36 : 0.48;
-    if (_timer <= earlyWindow && _timer >= -lateWindow) {
+    if (_timer <= _earlyWin && _timer >= -_lateWin) {
       _hits++;
-      _bossLunge = 0.85;
-      shake = 0.45;
+      _bossProg = 0.96; // il cogne contre la porte fermée
+      _hitPause = 0.14; // bref impact sur la porte
+      _returning = true; // puis il recule fluidement vers le fond
+      shake = 0.55;
       Feel.heavy();
       Feel.play(Sfx.rebond);
       g._floaters.add(_Floater('Bloquée !', g.size.x / 2, g.size.y * 0.52, const Color(0xFF69F0AE), big: true));
@@ -563,19 +616,21 @@ class _AbyssShellFight extends _HuntFight {
         if (_phase == 1) {
           _phase = 2;
           _hits = 0;
-          _period = _isApex ? 2.2 : 2.6;
+          _period = _isApex ? 1.90 : 2.20;
           _triggerPhaseAnim(2);
         } else {
           capture = 1.0;
           _checkEnd();
           return;
         }
-      } else if (_phase == 2) {
-        _period = max(_isApex ? 1.25 : 1.50, _period - 0.25);
+      } else {
+        // Accélération progressive à chaque coup réussi.
+        final step = _phase == 1 ? (_isApex ? 0.35 : 0.40) : (_isApex ? 0.20 : 0.24);
+        _period = max(_isApex ? 1.30 : 1.50, _period - step);
       }
       _timer = _period;
     } else {
-      _triggerFail('Trop tôt ! Il a forcé la porte !');
+      _triggerFail(_timer > _earlyWin ? 'TROP TÔT !' : 'TROP TARD !');
     }
   }
 
@@ -591,6 +646,7 @@ class _AbyssShellFight extends _HuntFight {
 // Le boss évolue 2 fois : Jeune (barre inversée) → Adulte (barre rapide) →
 // Ultime (icônes bleues à attraper / rouges à esquiver).
 // ---------------------------------------------------------------------------
+// ignore: unused_element
 class _AbyssEvolutionFight extends _HuntFight {
   _AbyssEvolutionFight(super.g, super.fish) {
     capture = 0.28;
