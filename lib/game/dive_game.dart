@@ -1010,7 +1010,7 @@ class DiveGame extends FlameGame {
       _fpsTimer += dt;
       if (_fpsTimer >= 0.5) {
         final v = (_fpsFrames / _fpsTimer).round().clamp(1, 240);
-        if (Feel.currentFps.value != v) Feel.currentFps.value = v;
+        if (Feel.showFps && Feel.currentFps.value != v) Feel.currentFps.value = v;
         _fpsFrames = 0;
         _fpsTimer = 0;
       }
@@ -1071,7 +1071,10 @@ class DiveGame extends FlameGame {
         }
     }
 
+    if (Feel.calmEffects) flash = min(flash, 0.12);
     if (flash > 0) flash -= dt;
+    // Le thème suit la scène : combat de boss, grands fonds, puis retour à la musique du monde.
+    Feel.scene(boss: _boss != null, deep: hookY / ppm >= 1000);
     if (comboFlash > 0) comboFlash -= dt;
     if (comboShow > 0) comboShow -= dt;
     for (var i = _floaters.length - 1; i >= 0; i--) {

@@ -807,6 +807,22 @@ enum Oath {
   static const maxWins = 5;
 }
 
+/// Habillages du bateau principal, gagnés par les succès et les défis. Rien à acheter, rien à perdre.
+enum BoatSkin {
+  classique('Le chalutier', 'Le bateau de toujours', SkinGoal.aucun, 0),
+  pirate('Le pirate', 'Ramasse 30 succès', SkinGoal.succes, 30),
+  banquise('La banquise', 'Gagne 3 médailles d\'or à la plongée de la semaine', SkinGoal.medailles, 3),
+  volcan('Le volcan', 'Tiens 3 défis d\'ascension', SkinGoal.defis, 3),
+  astral('L\'astral', 'Tiens chacun des 4 défis d\'ascension', SkinGoal.tousDefis, 4);
+
+  const BoatSkin(this.label, this.how, this.goalKind, this.goal);
+  final String label, how;
+  final SkinGoal goalKind;
+  final int goal;
+}
+
+enum SkinGoal { aucun, succes, medailles, defis, tousDefis }
+
 /// Points à atteindre pour le bronze, l'argent et l'or de la plongée de la semaine.
 const weeklyMedalPoints = [100, 220, 400];
 

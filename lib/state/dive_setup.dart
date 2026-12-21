@@ -1,6 +1,5 @@
 import 'dart:math';
 
-import '../data/cards.dart';
 import '../data/daily.dart';
 import '../data/endgame.dart';
 import '../data/species.dart';
@@ -159,8 +158,8 @@ extension DiveSetup on Player {
 
   /// La plongée de la semaine : une canne prêtée, sans carte ni bonus, dans un monde déjà atteint.
   int weeklyWorld([DateTime? now]) {
-    final open = worldAscensions.where((a) => ascensions >= a).length;
-    return (weekStart(now ?? DateTime.now()).difference(DateTime(2024)).inDays ~/ 7) % open;
+    final open = Player.worldAscensions.where((a) => ascensions >= a).length;
+    return (Player.weekStart(now ?? DateTime.now()).difference(DateTime(2024)).inDays ~/ 7) % open;
   }
 
   DiveStats weeklyDive() {

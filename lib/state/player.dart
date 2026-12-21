@@ -523,12 +523,17 @@ class Player extends ChangeNotifier {
     return max(1, raw.round());
   }
 
+  /// Or reçu pour [scalesAmount] écailles, au cours du moment.
+  int exchangeGain(int scalesAmount) {
+    if (scalesAmount <= 0) return 0;
+    final raw = scalesAmount * max(1.0, currentExchangerRate);
+    return (!raw.isFinite || raw >= Upgrade.maxSafeGold) ? Upgrade.maxSafeGold : max(1, raw.round());
+  }
+
   bool exchangeScalesForGold(int scalesAmount) {
     if (scalesAmount <= 0 || scales < scalesAmount) return false;
     _syncExchangerRecords();
-    final rate = max(1.0, currentExchangerRate);
-    final gainRaw = scalesAmount * rate;
-    final gain = (!gainRaw.isFinite || gainRaw >= Upgrade.maxSafeGold) ? Upgrade.maxSafeGold : max(1, gainRaw.round());
+    final gain = exchangeGain(scalesAmount);
     scales -= scalesAmount;
     final w = world.clamp(0, 3);
     exchangedGold[w] = min(Upgrade.maxSafeGold, exchangedGold[w].toDouble() + gain >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : exchangedGold[w] + gain);
@@ -736,6 +741,10 @@ class Player extends ChangeNotifier {
   /// Repart au niveau 1 : on perd l'or, l'XP et la canne ; on garde les cartes, le bestiaire, les monuments et l'aquarium.
   void ascend() {
     if (level < currentAscensionLevel) return;
+    // Les cales pleines ne sont pas perdues : elles comptent dans le cycle qui se termine.
+    for (final b in fleet.values) {
+      collectBoat(b, save: false);
+    }
     lastCycleDepth = cycleBestDepth.values.fold(0.0, max);
     lastCycleGold = cycleGoldEarned;
     lastCycleBosses = bossesBeaten.length;
@@ -945,6 +954,12 @@ class Player extends ChangeNotifier {
     return true;
   }
 
+  /// Bouton « Remplir » de l'écran des cartes.
+  void fillSlots() {
+    _autoEquip();
+    _changed();
+  }
+
   /// Remplit les emplacements libres avec les meilleures cartes (rareté puis niveau).
   void _autoEquip() {
     final free = cards.map(cardById).whereType<CardDef>().where((c) => usesSlot(c) && !equippedCards.contains(c.id)).toList()
@@ -1003,6 +1018,19 @@ class Player extends ChangeNotifier {
     if (e == null || e.claimed) return 0;
     e.claimed = true;
     final gold = (discoveryReward(speciesById(id)) * stats.cards.discoveryMult).round();
+    _addGold(gold);
+    _changed();
+    return gold;
+  }
+
+  /// Découvre d'un coup toutes les nouvelles espèces. Renvoie l'or gagné.
+  int claimAllSpecies() {
+    var gold = 0;
+    for (final e in bestiary.entries) {
+      if (e.value.claimed) continue;
+      e.value.claimed = true;
+      gold += (discoveryReward(speciesById(e.key)) * stats.cards.discoveryMult).round();
+    }
     _addGold(gold);
     _changed();
     return gold;
@@ -1879,9 +1907,35 @@ class Player extends ChangeNotifier {
       pearls += p;
       won.add(_weeklyMedals++);
     }
-    if (won.contains(2) && canDrawMoreCards) bonusCardPicks++;
+    if (won.contains(2)) {
+      weeklyGolds++;
+      if (canDrawMoreCards) bonusCardPicks++;
+    }
     _changed();
     return won;
+  }
+
+  // --- Habillages du bateau ---
+  BoatSkin boatSkin = BoatSkin.classique;
+
+  /// Médailles d'or gagnées à la plongée de la semaine, toutes semaines confondues.
+  int weeklyGolds = 0;
+
+  /// Avancée vers un habillage (plafonnée à son objectif).
+  int skinProgress(BoatSkin s) => min(
+      s.goal,
+      switch (s.goalKind) {
+        SkinGoal.aucun => 0,
+        SkinGoal.succes => achClaimed.length,
+        SkinGoal.medailles => weeklyGolds,
+        SkinGoal.defis => oathWins.values.fold(0, (a, b) => a + b),
+        SkinGoal.tousDefis => oathWins.values.where((n) => n > 0).length,
+      });
+  bool skinUnlocked(BoatSkin s) => skinProgress(s) >= s.goal;
+  void wearSkin(BoatSkin s) {
+    if (!skinUnlocked(s)) return;
+    boatSkin = s;
+    _changed();
   }
 
   // --- Boss errant ---
@@ -2829,7 +2883,7 @@ class Player extends ChangeNotifier {
       final raw = utf8.decode(gzip.decode(base64Url.decode(clean.substring(4))));
       final j = jsonDecode(raw);
       if (j is! Map<String, dynamic> || !j.containsKey('xp') || !j.containsKey('bestiary')) return false;
-      return importSave(raw);
+      return await importSave(raw);
     } catch (_) {
       return false;
     }
@@ -2885,7 +2939,8 @@ class Player extends ChangeNotifier {
         'oath': oath?.name,
         'oathNext': nextOath?.name,
         'oathWins': {for (final e in oathWins.entries) e.key.name: e.value},
-        'week': {'k': _weeklyKey, 'b': _weeklyBest, 'm': _weeklyMedals},
+        'week': {'k': _weeklyKey, 'b': _weeklyBest, 'm': _weeklyMedals, 'g': weeklyGolds},
+        'skin': boatSkin.name,
         'wander': wanderersBeaten,
         'cyBestG': cycleBestGold,
         'cyBestS': cycleBestScales,
@@ -3128,6 +3183,8 @@ class Player extends ChangeNotifier {
     _weeklyKey = week?['k'] as String? ?? '';
     _weeklyBest = week?['b'] as int? ?? 0;
     _weeklyMedals = week?['m'] as int? ?? 0;
+    weeklyGolds = week?['g'] as int? ?? 0;
+    boatSkin = BoatSkin.values.where((s) => s.name == j['skin']).firstOrNull ?? BoatSkin.classique;
     wanderersBeaten = j['wander'] as int? ?? 0;
     _dailyCardDay = j['dailyCardDay'] as String? ?? '';
     _doublonDay = j['doublonDay'] as String? ?? '';

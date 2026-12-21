@@ -1,0 +1,574 @@
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../data/cards.dart';
+import '../data/endgame.dart';
+import '../game/feel.dart';
+import '../state/player.dart';
+import 'card_icons.dart';
+import 'fx.dart' show CardFace, LivelyCard, showCardUpgradeFx;
+import 'theme.dart';
+
+enum _Show { toutes, ameliorer, pouvoirs, passives, marins, manquantes }
+
+/// Les cartes : en haut, ce qui part en plongée et les combos ; dessous, la collection à filtrer.
+Future<void> showCardsSheet(BuildContext context, Player player) {
+  return showWoodSheet(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.92,
+      maxChildSize: 0.95,
+      builder: (ctx, scroll) => _CardsBody(player: player, scroll: scroll),
+    ),
+  );
+}
+
+class _CardsBody extends StatefulWidget {
+  const _CardsBody({required this.player, required this.scroll});
+  final Player player;
+  final ScrollController scroll;
+
+  @override
+  State<_CardsBody> createState() => _CardsBodyState();
+}
+
+class _CardsBodyState extends State<_CardsBody> {
+  _Show _show = _Show.toutes;
+  CardTag? _tag;
+
+  Player get p => widget.player;
+
+  bool _worn(CardDef c) => c.isPower
+      ? p.equippedPower == c.id || (p.stats.cards.twoPowers && p.equippedPower2 == c.id)
+      : !Player.usesSlot(c) || p.isEquipped(c.id);
+
+  List<CardDef> _visible(List<CardDef> catalog) {
+    final list = catalog.where((c) {
+      final own = p.cards.contains(c.id);
+      if (_tag != null) return cardTags[c.id] == _tag;
+      return switch (_show) {
+        _Show.toutes => own,
+        _Show.ameliorer => p.canUpgradeCard(c.id),
+        _Show.pouvoirs => own && c.isPower,
+        _Show.passives => own && !c.isPower && !c.isSailor,
+        _Show.marins => own && c.isSailor,
+        _Show.manquantes => !own,
+      };
+    }).toList();
+    int rank(CardDef c) => !p.cards.contains(c.id) ? 2 : (p.canUpgradeCard(c.id) ? 0 : 1);
+    return list
+      ..sort((a, b) {
+        final r = rank(a) - rank(b);
+        if (r != 0) return r;
+        final q = b.rarity.index - a.rarity.index;
+        return q != 0 ? q : p.cardLevel(b.id) - p.cardLevel(a.id);
+      });
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: p,
+        builder: (context, _) {
+          final catalog = allCards.where((c) => (!c.retired && (!c.isSailor || p.sailorsUnlocked)) || p.cards.contains(c.id)).toList();
+          final list = _visible(catalog);
+          final next = p.nextCardLevel;
+          final up = p.upgradableCards;
+          final missing = catalog.where((c) => !p.cards.contains(c.id)).length;
+          return CustomScrollView(
+            controller: widget.scroll,
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                sliver: SliverList.list(children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    const Text('Cartes', style: Sea.titleStyle),
+                    const Spacer(),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text('${p.cards.length} sur ${catalog.length}',
+                          style: const TextStyle(fontSize: 15, color: Sea.inkSoft, fontWeight: FontWeight.w800)),
+                    ),
+                  ]),
+                  if (next != null)
+                    Text('Prochaine carte au niveau $next',
+                        style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 10),
+                  _deck(),
+                  const SizedBox(height: 10),
+                  _combos(),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    height: 38,
+                    child: ListView(scrollDirection: Axis.horizontal, clipBehavior: Clip.none, children: [
+                      _chip('Toutes', _Show.toutes),
+                      if (up > 0) _chip('À améliorer', _Show.ameliorer, count: up),
+                      _chip('Pouvoirs', _Show.pouvoirs),
+                      _chip('Passives', _Show.passives),
+                      if (p.sailorsUnlocked) _chip('Marins', _Show.marins),
+                      if (missing > 0) _chip('Manquantes', _Show.manquantes, count: missing, quiet: true),
+                    ]),
+                  ),
+                ]),
+              ),
+              if (list.isEmpty)
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.all(28),
+                    child: Text('Aucune carte ici pour l\'instant.',
+                        textAlign: TextAlign.center, style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(12, 14, 12, 18),
+                sliver: SliverGrid(
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3, mainAxisSpacing: 14, crossAxisSpacing: 12, childAspectRatio: 1 / 1.45),
+                  delegate: SliverChildBuilderDelegate(
+                    childCount: list.length,
+                    (ctx, i) => LayoutBuilder(builder: (ctx, box) => _tile(ctx, list[i], box.maxWidth)),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+
+  Widget _tile(BuildContext context, CardDef c, double w) {
+    if (!p.cards.contains(c.id)) return _UnknownCard(card: c, width: w);
+    return GestureDetector(
+      onTap: () => showCardDetail(context, p, c),
+      child: Opacity(
+        opacity: Player.usesSlot(c) && !p.isEquipped(c.id) ? 0.55 : 1,
+        child: CardFace(
+          card: c,
+          width: w,
+          compact: true,
+          level: p.cardLevel(c.id),
+          equipped: Player.usesSlot(c) || c.isPower ? _worn(c) : false,
+          copies: c.maxLevel > 1 ? p.copiesShown(c.id) : null,
+        ),
+      ),
+    );
+  }
+
+  /// Ce qui part en plongée : les pouvoirs, puis les cartes équipées en jetons.
+  Widget _deck() {
+    final two = p.stats.cards.twoPowers;
+    final worn = p.equippedCards.where(p.cards.contains).map(cardById).whereType<CardDef>().where(Player.usesSlot).toList()
+      ..sort((a, b) => b.rarity.index - a.rarity.index);
+    final free = max(0, p.cardSlots - worn.length);
+    final spare = p.cards.map(cardById).whereType<CardDef>().any((c) => Player.usesSlot(c) && !p.isEquipped(c.id));
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF17A2AE), Color(0xFF0B6C82)]),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Text('En plongée', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+          const Spacer(),
+          if (free > 0 && spare)
+            GestureDetector(
+              onTap: () {
+                Feel.select();
+                p.fillSlots();
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                margin: const EdgeInsets.only(right: 8),
+                decoration: BoxDecoration(color: Sea.coral, borderRadius: BorderRadius.circular(14)),
+                child: const Text('Remplir', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
+              ),
+            ),
+          Text('${worn.length} / ${p.cardSlots}',
+              style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900)),
+        ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          _power(p.equippedPower),
+          if (two) ...[const SizedBox(width: 8), _power(p.equippedPower2)],
+          const SizedBox(width: 10),
+          Container(width: 2, height: 46, color: Colors.white24),
+          const SizedBox(width: 10),
+          Expanded(
+            child: SizedBox(
+              height: 50,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: worn.length + (free > 0 ? 1 : 0),
+                separatorBuilder: (_, _) => const SizedBox(width: 6),
+                itemBuilder: (ctx, i) => i < worn.length
+                    ? GestureDetector(onTap: () => showCardDetail(ctx, p, worn[i]), child: CardToken(card: worn[i], size: 50))
+                    : Container(
+                        width: 50,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: const Color(0x22FFFFFF),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.white38, width: 2),
+                        ),
+                        child: Text('+$free', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
+                      ),
+              ),
+            ),
+          ),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _power(String? id) {
+    final c = id == null || !p.cards.contains(id) ? null : cardById(id);
+    return GestureDetector(
+      onTap: () {
+        if (c != null) {
+          showCardDetail(context, p, c);
+        } else {
+          setState(() {
+            _tag = null;
+            _show = _Show.pouvoirs;
+          });
+        }
+      },
+      child: Container(
+        width: 54,
+        height: 54,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: c == null ? const Color(0x22FFFFFF) : c.rarity.color,
+          border: Border.all(color: c == null ? Colors.white38 : Sea.gold, width: 3),
+        ),
+        child: Icon(c == null ? Icons.add_rounded : cardIcon(c),
+            color: Colors.white, size: 30, shadows: const [Shadow(color: Color(0xAA0B2B3B), offset: Offset(0, 2), blurRadius: 3)]),
+      ),
+    );
+  }
+
+  /// Les quatre combos : trois cartes de la même famille en plongée donnent un bonus.
+  Widget _combos() {
+    final counts = countCardTags(p.activeCards);
+    Widget combo(CardTag t) {
+      final n = min(counts[t] ?? 0, CardTag.needed);
+      final on = n >= CardTag.needed;
+      final picked = _tag == t;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () {
+            Feel.select();
+            setState(() => _tag = picked ? null : t);
+          },
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+            decoration: BoxDecoration(
+              color: on ? const Color(0xFFFFF3C9) : Sea.rowA,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: picked ? Sea.coral : (on ? Sea.rare : Sea.rowABorder), width: picked ? 3 : 2),
+            ),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(t.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13.5)),
+                  ),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(t.bonus,
+                        style: TextStyle(color: on ? const Color(0xFF9A6400) : Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 12.5)),
+                  ),
+                ]),
+              ),
+              const SizedBox(width: 6),
+              Column(children: [
+                for (var i = 0; i < CardTag.needed; i++)
+                  Container(
+                    width: 9,
+                    height: 9,
+                    margin: const EdgeInsets.symmetric(vertical: 1.5),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: i < n ? (on ? Sea.rare : Sea.teal) : Sea.barBack,
+                    ),
+                  ),
+              ]),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    const t = CardTag.values;
+    return Column(children: [
+      Row(children: [combo(t[0]), const SizedBox(width: 8), combo(t[1])]),
+      const SizedBox(height: 8),
+      Row(children: [combo(t[2]), const SizedBox(width: 8), combo(t[3])]),
+    ]);
+  }
+
+  Widget _chip(String label, _Show v, {int? count, bool quiet = false}) {
+    final on = _tag == null && _show == v;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: GestureDetector(
+        onTap: () {
+          Feel.select();
+          setState(() {
+            _tag = null;
+            _show = v;
+          });
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: on ? Sea.title : Sea.rowA,
+            borderRadius: BorderRadius.circular(19),
+            border: Border.all(color: on ? Sea.title : Sea.border, width: 2),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(label, style: TextStyle(color: on ? Colors.white : Sea.ink, fontWeight: FontWeight.w900, fontSize: 13.5)),
+            if (count != null) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(color: quiet ? Sea.inkSoft : const Color(0xFF2FAE5E), borderRadius: BorderRadius.circular(9)),
+                child: Text('$count', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+              ),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Une carte réduite à son symbole, sur la couleur de sa rareté.
+class CardToken extends StatelessWidget {
+  const CardToken({super.key, required this.card, this.size = 46});
+  final CardDef card;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          gradient: RadialGradient(colors: [Color.lerp(card.rarity.color, Colors.white, 0.35)!, card.rarity.color]),
+          borderRadius: BorderRadius.circular(size * 0.24),
+          border: Border.all(color: Color.lerp(card.rarity.color, const Color(0xFF0B2B3B), 0.55)!, width: 2),
+        ),
+        child: Icon(cardIcon(card),
+            color: Colors.white, size: size * 0.58, shadows: const [Shadow(color: Color(0xCC0B2B3B), offset: Offset(0, 1.5), blurRadius: 3)]),
+      );
+}
+
+/// Carte pas encore trouvée : un dos de carte, avec la couleur de sa rareté.
+class _UnknownCard extends StatelessWidget {
+  const _UnknownCard({required this.card, required this.width});
+  final CardDef card;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: width,
+        height: width * 1.45,
+        decoration: BoxDecoration(
+          color: const Color(0xFFDCE9EA),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Color.lerp(card.rarity.color, const Color(0xFFDCE9EA), 0.35)!, width: 3),
+        ),
+        alignment: Alignment.center,
+        child: Icon(Icons.question_mark_rounded, color: Sea.inkFaint, size: width * 0.42),
+      );
+}
+
+/// Détail d'une carte : la carte en très grand sur fond sombre, « Améliorer » et son coût dessous,
+/// une croix en haut à droite ; toucher à côté de la carte referme.
+/// Carte en grand. Avec [selectLabel] et [onSelect] : un bouton de choix en plus (ex. embarquer un marin).
+Future<void> showCardDetail(BuildContext context, Player player, CardDef c, {String? selectLabel, VoidCallback? onSelect}) {
+  return withWallet(context, Navigator.of(context).push(PageRouteBuilder(
+    opaque: false,
+    barrierColor: const Color(0xD903111F),
+    barrierDismissible: true,
+    transitionDuration: const Duration(milliseconds: 280),
+    transitionsBuilder: (_, anim, _, child) => FadeTransition(
+      opacity: anim,
+      child: ScaleTransition(scale: Tween(begin: 0.85, end: 1.0).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutBack)), child: child),
+    ),
+    // Un Material sous la page : sans lui, tout le texte est souligné deux fois en jaune.
+    pageBuilder: (ctx, _, _) => Material(type: MaterialType.transparency, child: ListenableBuilder(
+      listenable: player,
+      builder: (ctx, _) {
+        final cost = player.cardUpgradeCost(c.id);
+        final lv = player.cardLevel(c.id);
+        final size = MediaQuery.sizeOf(ctx);
+        final w = min(size.width * 0.82, (size.height - 270) / 1.45);
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => Navigator.pop(ctx),
+          child: SafeArea(
+            child: Stack(
+              children: [
+                Center(
+                  // Les boutons (même grisés) ne ferment pas la carte : seul le fond la ferme.
+                  child: GestureDetector(onTap: () {}, child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      GestureDetector(
+                        onTap: () {},
+                        child: LivelyCard(
+                          rarity: c.rarity,
+                          child: CardFace(
+                            card: c,
+                            width: w,
+                            level: lv,
+                            equipped: player.equippedPower == c.id || player.equippedPower2 == c.id || (Player.usesSlot(c) && player.isEquipped(c.id)),
+                            copies: c.maxLevel > 1 ? player.copiesShown(c.id) : null,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      if (cardTags[c.id] case final t?) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                          decoration: BoxDecoration(color: const Color(0xFFFFF3C9), borderRadius: BorderRadius.circular(16)),
+                          child: Text(
+                              'Combo ${t.label} (${min(countCardTags(player.activeCards)[t] ?? 0, CardTag.needed)}/${CardTag.needed}) : ${t.bonus}',
+                              style: const TextStyle(color: Color(0xFF9A6400), fontWeight: FontWeight.w900, fontSize: 14)),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      if (onSelect != null) ...[
+                        RopeButton(
+                          label: selectLabel ?? 'Sélectionner',
+                          width: 260,
+                          height: 58,
+                          onTap: () {
+                            Feel.select();
+                            Navigator.pop(ctx);
+                            onSelect();
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      if (cost != null)
+                        // Grisé quand il manque des doublons ou des perles : le toucher ne ferme pas la carte.
+                        GestureDetector(
+                        onTap: () {},
+                        child: RopeButton(
+                          label: 'Améliorer',
+                          width: 240,
+                          height: 58,
+                          color: player.canUpgradeCard(c.id) ? Sea.teal : const Color(0xFF7D9BA3),
+                          shadow: player.canUpgradeCard(c.id) ? Sea.tealShadow : const Color(0xFF5E7A82),
+                          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                            const SizedBox(width: 10),
+                            const GameIcon('pearl', size: 24),
+                            const SizedBox(width: 3),
+                            Text('${cost.$2}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17)),
+                          ]),
+                          onTap: player.canUpgradeCard(c.id)
+                              ? () {
+                                  final before = player.cardLevel(c.id);
+                                  player.upgradeCard(c.id);
+                                  // Même mise en scène que le tirage : la carte se retourne et brille.
+                                  showCardUpgradeFx(ctx, c, before, player.cardLevel(c.id));
+                                }
+                              : null,
+                        ),
+                        ),
+                      if (Player.usesSlot(c)) ...[
+                        const SizedBox(height: 12),
+                        RopeButton(
+                          label: player.isEquipped(c.id)
+                              ? 'Retirer'
+                              : player.usedSlots >= player.cardSlots
+                                  ? 'Emplacements pleins'
+                                  : 'Équiper',
+                          width: 260,
+                          height: 58,
+                          color: player.isEquipped(c.id) || player.usedSlots >= player.cardSlots ? const Color(0xFF7D9BA3) : Sea.teal,
+                          shadow: player.isEquipped(c.id) || player.usedSlots >= player.cardSlots ? const Color(0xFF5E7A82) : Sea.tealShadow,
+                          onTap: player.isEquipped(c.id) || player.usedSlots < player.cardSlots
+                              ? () {
+                                  Feel.select();
+                                  player.toggleEquip(c.id);
+                                }
+                              : null,
+                        ),
+                        const SizedBox(height: 6),
+                        Text('Emplacements ${player.usedSlots}/${player.cardSlots}',
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
+                      ],
+                      if (Player.canSwitchOff(c) && player.cards.contains(c.id)) ...[
+                        const SizedBox(height: 12),
+                        RopeButton(
+                          label: player.disabledCards.contains(c.id) ? 'Activer' : 'Désactiver',
+                          width: 260,
+                          height: 58,
+                          color: player.disabledCards.contains(c.id) ? Sea.teal : const Color(0xFF7D9BA3),
+                          shadow: player.disabledCards.contains(c.id) ? Sea.tealShadow : const Color(0xFF5E7A82),
+                          onTap: () {
+                            Feel.select();
+                            player.toggleCardOff(c.id);
+                          },
+                        ),
+                        const SizedBox(height: 6),
+                        Text(player.disabledCards.contains(c.id) ? 'Carte désactivée : les communes reviennent.' : 'Carte active.',
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
+                      ],
+                      if (c.isPower) ...[
+                        const SizedBox(height: 12),
+                        if (player.equippedPower == c.id)
+                          const Text('Équipé', style: TextStyle(color: Sea.gold, fontWeight: FontWeight.w900, fontSize: 20))
+                        else if (player.equippedPower2 == c.id)
+                          const Text('Équipé en deuxième pouvoir', style: TextStyle(color: Sea.gold, fontWeight: FontWeight.w900, fontSize: 18))
+                        else
+                          RopeButton(
+                            label: player.stats.cards.twoPowers ? 'Pouvoir 1' : 'Équiper',
+                            width: 240,
+                            height: 58,
+                            onTap: () {
+                              Feel.select();
+                              player.equipPower(c.id);
+                            },
+                          ),
+                        if (player.stats.cards.twoPowers && player.equippedPower != c.id && player.equippedPower2 != c.id) ...[
+                          const SizedBox(height: 8),
+                          RopeButton(
+                            label: 'Pouvoir 2',
+                            width: 240,
+                            height: 58,
+                            onTap: () {
+                              Feel.select();
+                              player.equipPower2(c.id);
+                            },
+                          ),
+                        ],
+                      ],
+                    ],
+                  ),
+                )),
+                Positioned(
+                  right: 8,
+                  top: 8,
+                  child: IconButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    icon: const Icon(Icons.close_rounded, color: Colors.white, size: 34),
+                    tooltip: 'Fermer',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  ))));
+}
+

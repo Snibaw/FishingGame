@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'data/species.dart';
 import 'game/feel.dart';
 import 'game/notifier.dart';
 import 'game/sprites.dart';
@@ -27,12 +28,13 @@ Future<void> main() async {
 Future<Player> _boot() async {
   // Nouvelle version ? La question part tout de suite, la réponse attend l'accueil.
   Updates.start();
-  await Sprites.load();
+  final player = Player();
+  await player.load();
+  // Les poissons du monde en cours d'abord ; ceux des autres mondes arrivent ensuite, sans faire attendre.
+  await Sprites.load(first: {for (final s in allSpecies) if (s.world == player.world) s.spriteId ?? s.id});
   await Feel.init().timeout(const Duration(seconds: 4), onTimeout: () {});
   Feel.ambience(Ambience.surface);
   await Notifier.init().timeout(const Duration(seconds: 3), onTimeout: () {});
-  final player = Player();
-  await player.load();
   return player;
 }
 
@@ -65,38 +67,35 @@ class _FpsBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
       valueListenable: Feel.hideUi,
-      builder: (context, hidden, _) {
-        if (hidden) return const SizedBox.shrink();
+      builder: (context, hidden, _) => ListenableBuilder(listenable: Feel.currentFps, builder: (context, _) {
+        if (hidden || !Feel.showFps) return const SizedBox.shrink();
         return IgnorePointer(
           child: SafeArea(
             child: Align(
               alignment: Alignment.topRight,
               child: Padding(
                 padding: const EdgeInsets.only(top: 4, right: 6),
-                child: ValueListenableBuilder<int>(
-                  valueListenable: Feel.currentFps,
-                  builder: (_, v, _) => Container(
+                child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
                       color: const Color(0x88000000),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      '$v FPS',
+                      '${Feel.currentFps.value} images/s',
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 10,
+                        fontSize: 12,
                         fontWeight: FontWeight.w800,
                         decoration: TextDecoration.none,
                       ),
                     ),
                   ),
-                ),
               ),
             ),
           ),
         );
-      },
+      }),
     );
   }
 }

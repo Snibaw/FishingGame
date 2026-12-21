@@ -10,7 +10,7 @@ import '../data/upgrades.dart';
 import '../data/variants.dart';
 import '../state/player.dart';
 import 'sheets.dart';
-import '../game/dive_game.dart' show powerIcons;
+import 'card_icons.dart';
 import '../game/fish_painter.dart';
 import 'theme.dart';
 
@@ -959,8 +959,8 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
   }
 }
 
-/// Face d'une carte. Les textes grandissent avec la carte.
-/// [compact] : version de la collection (sans la description). [level] : étoiles.
+/// Face d'une carte : une illustration sur la couleur de sa rareté, son nom sur un bandeau, son effet sur fond crème.
+/// Les textes grandissent avec la carte. [compact] : version de la collection (sans la description). [level] : étoiles.
 /// [copies] : jauge de doublons façon Clash Royale (possédés / nécessaires), sans texte.
 class CardFace extends StatelessWidget {
   const CardFace(
@@ -979,99 +979,200 @@ class CardFace extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = card;
     final col = c.rarity.color;
+    final deep = cardDeep(c.rarity);
     final k = (width / 150).clamp(0.7, 2.2);
+    final h = width * 1.45;
+    final art = h * (compact ? 0.48 : 0.36);
     return Stack(
       clipBehavior: Clip.none,
       children: [
         Container(
           width: width,
-          height: width * 1.45,
-          padding: EdgeInsets.fromLTRB(7 * k, 8 * k, 7 * k, 7 * k),
+          height: h,
           decoration: BoxDecoration(
+            color: Sea.cream,
             borderRadius: BorderRadius.circular(14 * k),
-            gradient: LinearGradient(
-              colors: [Color.lerp(col, Colors.black, 0.3)!, const Color(0xFF14303C)],
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-            ),
-            border: Border.all(color: equipped ? Sea.gold : col, width: 2 + k),
+            border: Border.all(color: equipped ? Sea.gold : deep, width: 2 + k),
+            boxShadow: [BoxShadow(color: const Color(0x33003250), blurRadius: 6 * k, offset: Offset(0, 3 * k))],
           ),
-          child: Column(
-            children: [
-              Text(c.rarity.label.toUpperCase(),
-                  maxLines: 1,
-                  style: TextStyle(color: col, fontSize: 9 * k, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-              SizedBox(height: 4 * k),
-              Icon(
-                switch (c.family) {
-                  CardFamily.gameplay => Icons.sports_esports_rounded,
-                  CardFamily.bonus => Icons.trending_up_rounded,
-                  CardFamily.meta => Icons.auto_awesome_rounded,
-                  CardFamily.pouvoir => powerIcons[c.id] ?? Icons.flash_on_rounded,
-                  CardFamily.marin => Icons.sailing_rounded,
-                },
-                color: Colors.white,
-                size: width * (compact ? 0.32 : 0.24),
-              ),
-              SizedBox(height: 4 * k),
-              Text(c.name,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: Colors.white, fontSize: (compact ? 12.5 : 14) * k, fontWeight: FontWeight.w800, height: 1.1)),
-              if (!compact) ...[
-                SizedBox(height: 6 * k),
-                Expanded(
-                  child: Text(c.describe(level < 1 ? 1 : level, stats: false),
-                      textAlign: TextAlign.center,
-                      overflow: TextOverflow.fade,
-                      style: TextStyle(color: Colors.white70, fontSize: 10.5 * k, height: 1.25)),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(11 * k),
+            child: Column(
+              children: [
+                SizedBox(
+                  height: art,
+                  width: double.infinity,
+                  child: CustomPaint(
+                    painter: _CardArtPainter(col),
+                    child: Column(children: [
+                      if (!compact) ...[
+                        SizedBox(height: 5 * k),
+                        Text(c.rarity.label.toUpperCase(),
+                            maxLines: 1,
+                            style: TextStyle(color: deep, fontSize: 9.5 * k, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                      ],
+                      Expanded(
+                        child: Center(
+                          child: Icon(cardIcon(c),
+                              color: Colors.white,
+                              size: art * (compact ? 0.68 : 0.6),
+                              shadows: [
+                                Shadow(color: deep, offset: Offset(0, 2 * k)),
+                                Shadow(color: deep, blurRadius: 5 * k),
+                              ]),
+                        ),
+                      ),
+                    ]),
+                  ),
                 ),
-                // Pouvoir : utilisations et recharge en icônes.
-                if (c.isPower)
-                  Padding(
-                    padding: EdgeInsets.only(bottom: 3 * k),
-                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Icon(Icons.bolt_rounded, color: Sea.gold, size: 15 * k),
-                      Text('×${c.usesAt(level < 1 ? 1 : level)}',
-                          style: TextStyle(color: Colors.white, fontSize: 12 * k, fontWeight: FontWeight.w900)),
-                      if (c.delay > 0) ...[
-                        SizedBox(width: 10 * k),
-                        Icon(Icons.hourglass_bottom_rounded, color: const Color(0xFF80DEEA), size: 14 * k),
-                        Text('${CardDef.fmt(c.delay)} s',
-                            style: TextStyle(color: Colors.white, fontSize: 12 * k, fontWeight: FontWeight.w900)),
+                Container(
+                  width: double.infinity,
+                  constraints: BoxConstraints(minHeight: compact ? h * 0.24 : 30 * k),
+                  color: deep,
+                  alignment: Alignment.center,
+                  padding: EdgeInsets.symmetric(horizontal: 6 * k, vertical: 3 * k),
+                  child: Text(c.name,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: Colors.white, fontSize: compact ? max(12, width * 0.115) : 13.5 * k, fontWeight: FontWeight.w900, height: 1.08)),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(7 * k, 5 * k, 7 * k, 5 * k),
+                    child: Column(children: [
+                      if (!compact) ...[
+                        Expanded(
+                          child: Center(
+                            child: LayoutBuilder(
+                              // Un effet long rétrécit un peu plutôt que d'être coupé.
+                              builder: (_, box) => FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: SizedBox(
+                                  width: box.maxWidth,
+                                  child: Text(c.describe(level < 1 ? 1 : level, stats: false),
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(color: Sea.ink, fontSize: 11 * k, fontWeight: FontWeight.w600, height: 1.2)),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        // Pouvoir : utilisations et recharge en icônes.
+                        if (c.isPower)
+                          Padding(
+                            padding: EdgeInsets.only(bottom: 2 * k),
+                            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                              Icon(Icons.bolt_rounded, color: Sea.rare, size: 15 * k),
+                              Text('×${c.usesAt(level < 1 ? 1 : level)}',
+                                  style: TextStyle(color: Sea.ink, fontSize: 12 * k, fontWeight: FontWeight.w900)),
+                              if (c.delay > 0) ...[
+                                SizedBox(width: 10 * k),
+                                Icon(Icons.hourglass_bottom_rounded, color: Sea.title, size: 14 * k),
+                                Text('${CardDef.fmt(c.delay)} s',
+                                    style: TextStyle(color: Sea.ink, fontSize: 12 * k, fontWeight: FontWeight.w900)),
+                              ],
+                            ]),
+                          ),
+                      ] else
+                        const Spacer(),
+                      if (level > 0 && c.maxLevel > 1) CardStars(level: level, max: c.maxLevel, size: compact ? width * 0.13 : 14 * k),
+                      if (copies != null) ...[
+                        SizedBox(height: 3 * k),
+                        CopiesBar(have: copies!.$1, need: copies!.$2, height: compact ? width * 0.135 : 14 * k, gain: copyGain),
                       ],
                     ]),
                   ),
-              ] else
-                const Spacer(),
-              if (level > 0 && c.maxLevel > 1)
-                Text('★' * level + '☆' * (c.maxLevel - level),
-                    style: TextStyle(color: Sea.gold, fontSize: 12 * k, letterSpacing: 1)),
-              if (copies != null) ...[
-                SizedBox(height: 3 * k),
-                CopiesBar(have: copies!.$1, need: copies!.$2, height: 14 * k, gain: copyGain),
+                ),
               ],
-            ],
-          ),
-        ),
-        // Pastille Pouvoir (bouton en plongée) ou Passif (toujours actif).
-        Positioned(
-          left: -5 * k,
-          top: -5 * k,
-          child: Container(
-            padding: EdgeInsets.all(2 * k),
-            decoration: BoxDecoration(
-              color: Sea.cream,
-              shape: BoxShape.circle,
-              border: Border.all(color: c.isPower ? Sea.coral : Sea.teal, width: 2),
             ),
-            child: GameIcon(c.isPower ? 'power' : 'passive', size: 20 * k),
           ),
         ),
+        // Pastille Pouvoir (bouton en plongée) : les autres cartes sont toujours actives.
+        if (c.isPower)
+          Positioned(
+            left: -5 * k,
+            top: -5 * k,
+            child: Container(
+              padding: EdgeInsets.all(2 * k),
+              decoration: BoxDecoration(
+                color: Sea.cream,
+                shape: BoxShape.circle,
+                border: Border.all(color: Sea.coral, width: 2),
+              ),
+              child: GameIcon('power', size: 18 * k),
+            ),
+          ),
       ],
     );
   }
+}
+
+/// Teinte sombre d'une rareté, pour les bords et les bandeaux (le jaune tourne à l'ambre, pas au kaki).
+Color cardDeep(CardRarity r) {
+  final h = HSLColor.fromColor(r.color);
+  return h.withHue(h.hue > 40 && h.hue < 60 ? 30 : h.hue).withLightness(0.29).withSaturation(min(h.saturation, 0.7)).toColor();
+}
+
+/// Niveau d'une carte : étoiles pleines puis étoiles éteintes.
+class CardStars extends StatelessWidget {
+  const CardStars({super.key, required this.level, required this.max, this.size = 14});
+  final int level, max;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          for (var i = 0; i < max; i++)
+            Icon(Icons.star_rounded, size: size, color: i < level ? Sea.rare : const Color(0xFFCFE0E2)),
+        ]),
+      );
+}
+
+/// Fond d'une illustration de carte : la couleur de la rareté, des rayons doux et quelques bulles.
+class _CardArtPainter extends CustomPainter {
+  const _CardArtPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    canvas.drawRect(
+        r,
+        Paint()
+          ..shader = RadialGradient(
+            center: const Alignment(0, -0.1),
+            radius: 0.95,
+            colors: [Color.lerp(color, Colors.white, 0.45)!, color, Color.lerp(color, const Color(0xFF0B2B3B), 0.35)!],
+            stops: const [0, 0.55, 1],
+          ).createShader(r));
+    canvas.save();
+    canvas.clipRect(r);
+    final c = Offset(size.width / 2, size.height * 0.52);
+    final ray = Paint()..color = const Color(0x22FFFFFF);
+    for (var i = 0; i < 10; i++) {
+      final a = i * pi / 5;
+      canvas.drawPath(
+          Path()
+            ..moveTo(c.dx, c.dy)
+            ..lineTo(c.dx + cos(a - 0.12) * size.width, c.dy + sin(a - 0.12) * size.width)
+            ..lineTo(c.dx + cos(a + 0.12) * size.width, c.dy + sin(a + 0.12) * size.width)
+            ..close(),
+          ray);
+    }
+    final bubble = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.width * 0.012
+      ..color = const Color(0x77FFFFFF);
+    for (final (x, y, q) in const [(0.12, 0.72, 0.045), (0.2, 0.4, 0.025), (0.86, 0.34, 0.04), (0.8, 0.78, 0.028), (0.92, 0.6, 0.018)]) {
+      canvas.drawCircle(Offset(size.width * x, size.height * y), size.width * q, bubble);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _CardArtPainter old) => old.color != color;
 }
 
 /// Jauge de doublons : bleue en cours, verte avec une flèche quand on peut améliorer, « MAX » au niveau maximum.

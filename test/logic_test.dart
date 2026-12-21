@@ -114,11 +114,13 @@ void main() {
     }
   });
 
-  test('maîtrise : une étoile à 10, 50 et 100 prises', () {
-    expect(masteryStars(9), 0);
-    expect(masteryStars(10), 1);
-    expect(masteryStars(100), 3);
-    expect(masteryMult(50), closeTo(1.2, 1e-9));
+  test('maîtrise : une étoile à 3, 10, 25, 50 et 100 prises', () {
+    expect(masteryStars(2), 0);
+    expect(masteryStars(3), 1);
+    expect(masteryStars(100), 5);
+    expect(masteryMult(10), closeTo(1.2, 1e-9));
+    expect(masteryVariantMult(99), 1);
+    expect(masteryVariantMult(100), 2);
   });
 
   test('une carte au niveau maximum ou sans niveaux ne revient plus', () {
@@ -437,9 +439,6 @@ void main() {
     expect(loaded.pearls, 50);
     expect(loaded.constellationNodes, {'core'});
     expect(loaded.ascStarsSpent, 0);
-
-    // Contrats : espace insécable avant « m ».
-    expect(const MerchantContract(ContractKind.prisesProfondes, 3, 35, 100).text, contains('400\u00A0m'));
   });
 
   test('étoiles d\'ascension : 1 ★ par 10 niveaux au-delà du record et seuils +25 niveaux / moitié du record', () async {

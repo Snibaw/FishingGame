@@ -103,6 +103,17 @@ class GameIcon extends StatelessWidget {
       errorBuilder: (_, _, _) => Icon(_fallback[name] ?? Icons.circle, size: size * 0.85, color: Sea.title));
 
   static const _fallback = {
+    'globe': Icons.public_rounded,
+    'exchange': Icons.currency_exchange_rounded,
+    'constellation': Icons.auto_awesome_rounded,
+    'monument': Icons.account_balance_rounded,
+    'aquarium': Icons.water_rounded,
+    'paw': Icons.pets_rounded,
+    'target': Icons.track_changes_rounded,
+    'menu': Icons.menu_rounded,
+    'settings': Icons.settings_rounded,
+    'lock': Icons.lock_rounded,
+    'music': Icons.music_note_rounded,
     'trophy': Icons.emoji_events_rounded,
     'rank_gold': Icons.savings_rounded,
     'rank_depth': Icons.vertical_align_bottom_rounded,
