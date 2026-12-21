@@ -3590,7 +3590,7 @@ class DiveGame extends FlameGame {
         ),
       'abyss_pressure' || 'abyss_pressure_v2' => (
           'Pression écrasante',
-          'Glisse ton doigt sur la barre horizontale pour rester\ndans la zone verte qui rétrécit continuellement.\nAttrape les bulles d\'air pour regonfler la zone !'
+          'Glisse ton doigt sur la barre horizontale pour suivre\nla zone verte qui rétrécit et t\'esquive.\nIntercepte les bulles montantes avant qu\'elles explosent !'
         ),
       'abyss_shell' => (
           'Carapace blindée',

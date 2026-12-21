@@ -16,17 +16,18 @@ class _AbyssSonarFight extends _HuntFight {
 
   final _rng = Random();
   double _target = 0.5;
-  double _targetVel = 0.26;
+  double _targetVel = 0.42;
   double _cursor = 0.5;
   bool _holding = false;
-  double _pingTimer = 0.2;
+  double _pingTimer = 0.15;
   double _pingAge = 9.0;
   double _vibTimer = 0.0;
+  double _evadeCd = 0.0;
   final List<double> _falseEchoes = [];
 
-  int get _phase => capture < 0.40 ? 1 : (capture < 0.72 ? 2 : 3);
-  double get _zoneHalf => _isApex ? 0.095 : 0.12;
-  double get _revealDur => _phase == 1 ? 0.30 : 0.25;
+  int get _phase => capture < 0.45 ? 1 : (capture < 0.75 ? 2 : 3);
+  double get _zoneHalf => _isApex ? 0.062 : 0.075;
+  double get _revealDur => _phase == 1 ? 0.24 : 0.20;
 
   @override
   void update(double dt) {
@@ -35,48 +36,66 @@ class _AbyssSonarFight extends _HuntFight {
     _pingAge += dt;
     _pingTimer -= dt;
     _vibTimer -= dt;
+    _evadeCd -= dt;
 
     if (_pingTimer <= 0) {
-      _pingTimer = _phase == 3 ? 1.05 : 1.2;
+      _pingTimer = _phase == 3 ? 0.85 : (_phase == 2 ? 0.95 : 1.05);
       _pingAge = 0;
       Feel.light();
       _falseEchoes.clear();
       if (_phase >= 2) {
         final count = _phase == 2 ? 1 : 2;
         for (var i = 0; i < count; i++) {
-          _falseEchoes.add(0.15 + _rng.nextDouble() * 0.7);
+          _falseEchoes.add(0.10 + _rng.nextDouble() * 0.80);
         }
       }
       if (_phase == 3) {
-        // Phase 3 : après le ping, le boss saute à une nouvelle position.
-        _target = (0.14 + _rng.nextDouble() * 0.72);
+        // Phase 3 : après chaque ping, la cible saute loin du curseur.
+        var next = 0.10 + _rng.nextDouble() * 0.80;
+        if ((next - _cursor).abs() < 0.22) {
+          next = _cursor > 0.5 ? 0.12 + _rng.nextDouble() * 0.28 : 0.60 + _rng.nextDouble() * 0.28;
+        }
+        _target = next;
       }
     }
 
-    // Déplacement continu de la cible cachée.
-    _target += _targetVel * dt * (_phase == 3 ? 1.35 : 1.0);
-    if (_target < 0.12) {
-      _target = 0.12;
-      _targetVel = _targetVel.abs();
-    } else if (_target > 0.88) {
-      _target = 0.88;
-      _targetVel = -_targetVel.abs();
+    // La zone verte esquive activement le curseur au lieu de faire simplement haut/bas.
+    final baseSpeed = (_isApex ? 0.56 : 0.44) * (_phase == 3 ? 1.25 : (_phase == 2 ? 1.12 : 1.0));
+    final diff = _target - _cursor;
+    if (diff.abs() < 0.24 && _evadeCd <= 0) {
+      _evadeCd = 0.35 + _rng.nextDouble() * 0.25;
+      final dir = diff >= 0 ? 1.0 : -1.0;
+      _targetVel = dir * baseSpeed * (1.15 + _rng.nextDouble() * 0.35);
+      // S'il est coincé au bord, il repart d'un coup à l'opposé.
+      if ((_target <= 0.11 && dir < 0) || (_target >= 0.89 && dir > 0)) {
+        _targetVel = -dir * baseSpeed * 1.45;
+      }
+    } else if (_rng.nextDouble() < dt * 1.2) {
+      _targetVel = (_rng.nextBool() ? 1.0 : -1.0) * baseSpeed;
     }
-    if (_rng.nextDouble() < dt * 0.7) _targetVel = -_targetVel;
+
+    _target += _targetVel * dt;
+    if (_target < 0.08) {
+      _target = 0.08;
+      _targetVel = baseSpeed * 1.2;
+    } else if (_target > 0.92) {
+      _target = 0.92;
+      _targetVel = -baseSpeed * 1.2;
+    }
 
     // Curseur du joueur (maintenir = monter, relâcher = descendre).
-    final speed = _isApex ? 0.72 : 0.65;
-    _cursor = (_cursor + (_holding ? -speed : speed * 0.82) * dt).clamp(0.06, 0.94);
+    final speed = _isApex ? 0.78 : 0.72;
+    _cursor = (_cursor + (_holding ? -speed : speed * 0.85) * dt).clamp(0.05, 0.95);
 
     final inZone = (_cursor - _target).abs() <= _zoneHalf;
     if (inZone) {
-      capture += dt * (_isApex ? 0.14 : 0.175);
+      capture += dt * (_isApex ? 0.085 : 0.105);
       if (_vibTimer <= 0) {
-        _vibTimer = 0.18;
+        _vibTimer = 0.16;
         Feel.light();
       }
     } else {
-      capture -= dt * (_isApex ? 0.085 : 0.06);
+      capture -= dt * (_isApex ? 0.105 : 0.075);
     }
 
     // Le poisson reste tapissé dans le noir.
@@ -89,21 +108,21 @@ class _AbyssSonarFight extends _HuntFight {
   void render(Canvas canvas, double w, double h) {
     // Obscurité abyssale et onde sonar.
     canvas.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = const Color(0x88020A14));
-    final barW = 36.0;
-    final barH = min(380.0, h * 0.50);
+    const barW = 40.0;
+    final barH = min(520.0, h * 0.65);
     final barX = w / 2 - barW / 2;
-    final barY = h * 0.28;
-    final rect = RRect.fromRectAndRadius(Rect.fromLTWH(barX, barY, barW, barH), const Radius.circular(18));
+    final barY = h * 0.22;
+    final rect = RRect.fromRectAndRadius(Rect.fromLTWH(barX, barY, barW, barH), const Radius.circular(20));
     canvas.drawRRect(rect, Paint()..color = const Color(0xCC061C2B));
     canvas.drawRRect(rect, Paint()..color = const Color(0xFF4DD0E1)..style = PaintingStyle.stroke..strokeWidth = 2.5);
 
     // Onde circulaire du ping sonar.
-    if (_pingAge < 0.9) {
-      final p = _pingAge / 0.9;
+    if (_pingAge < 0.75) {
+      final p = _pingAge / 0.75;
       final cy = barY + _target * barH;
       canvas.drawCircle(
         Offset(w / 2, cy),
-        18 + p * 170,
+        16 + p * 185,
         Paint()
           ..color = const Color(0xFF4DD0E1).withValues(alpha: (1 - p) * 0.55)
           ..style = PaintingStyle.stroke
@@ -123,7 +142,7 @@ class _AbyssSonarFight extends _HuntFight {
       }
     }
 
-    // Vraie cible visible uniquement pendant 0,25 s au ping.
+    // Vraie cible visible uniquement pendant un court instant au ping.
     if (_pingAge < _revealDur) {
       final a = (1 - _pingAge / _revealDur).clamp(0.0, 1.0);
       final y = barY + _target * barH;
@@ -137,12 +156,12 @@ class _AbyssSonarFight extends _HuntFight {
     final cy = barY + _cursor * barH;
     final inZone = (_cursor - _target).abs() <= _zoneHalf;
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(barX - 8, cy - 8, barW + 16, 16), const Radius.circular(8)),
+      RRect.fromRectAndRadius(Rect.fromLTWH(barX - 9, cy - 8, barW + 18, 16), const Radius.circular(8)),
       Paint()..color = inZone ? const Color(0xFF69F0AE) : const Color(0xFFFFD54F),
     );
 
     _drawBar(canvas, w, '');
-    g._text(canvas, 'Sonar - Phase $_phase/3', Offset(w / 2, barY - 24),
+    g._text(canvas, 'Sonar - Phase $_phase/3', Offset(w / 2, barY - 22),
         size: 16, outline: true, center: true, color: const Color(0xFF80DEEA));
   }
 
@@ -158,9 +177,27 @@ class _AbyssSonarFight extends _HuntFight {
 
 // ---------------------------------------------------------------------------
 // MONDE 1 B (1500–2000 m) : Pression écrasante (barre horizontale)
-// Glisse le curseur sur la barre horizontale pour rester dans la zone verte
-// qui rétrécit et attraper les bulles d'air qui arrivent sur la longueur.
+// Glisse le curseur sur la barre horizontale pour suivre la zone verte très
+// étroite qui t'esquive. Des bulles se forment en bas, montent vite à travers
+// la barre et explosent au-dessus si tu ne les attrapes pas (perte de capture).
+// Combat long (~15 s minimum même en restant parfait dans la zone verte).
 // ---------------------------------------------------------------------------
+class _PressureBubble {
+  _PressureBubble(this.x);
+  final double x; // 0.08..0.92 sur la barre
+  double formAge = 0.0; // se forme pendant formDur
+  double prog = 0.0; // 0 = bas -> 1 = sur la barre -> 1.55 = explosion au-dessus
+  static const double formDur = 0.75;
+  bool get formed => formAge >= formDur;
+}
+
+class _BubblePop {
+  _BubblePop(this.x, this.good);
+  final double x;
+  final bool good;
+  double age = 0.0;
+}
+
 class _AbyssPressureFight extends _HuntFight {
   _AbyssPressureFight(super.g, super.fish) {
     capture = 0.25;
@@ -168,26 +205,28 @@ class _AbyssPressureFight extends _HuntFight {
 
   final _rng = Random();
   double _target = 0.5;
-  double _targetVel = 0.24;
+  double _targetVel = 0.36;
   double _cursor = 0.5;
-  double _zoneHalf = 0.16;
+  double _zoneHalf = 0.095;
   double _invertTimer = 0.0;
-  double _nextInvert = 7.0;
-  // (xNorm sur la barre 0..1, progression verticale 0 = haut -> 1 = sur la barre)
-  final List<(double x, double prog)> _bubbles = [];
-  double _bubbleSpawn = 1.0;
+  double _nextInvert = 8.0;
+  double _evadeCd = 0.0;
+  final List<_PressureBubble> _bubbles = [];
+  final List<_BubblePop> _pops = [];
+  double _bubbleSpawn = 0.9;
 
   bool get _inverted => _invertTimer > 0;
-  int get _phase => capture < 0.40 ? 1 : (capture < 0.74 ? 2 : 3);
+  int get _phase => capture < 0.48 ? 1 : (capture < 0.78 ? 2 : 3);
 
   @override
   void update(double dt) {
     t += dt;
     shake = max(0, shake - dt * 2.5);
+    _evadeCd -= dt;
 
-    // La zone verte rétrécit continuellement sous la pression.
-    final shrinkRate = _phase == 3 ? 0.024 : (_isApex ? 0.028 : 0.019);
-    _zoneHalf = max(0.055, _zoneHalf - shrinkRate * dt);
+    // La zone verte est étroite et rétrécit continuellement sous la pression.
+    final shrinkRate = _phase == 3 ? 0.011 : (_isApex ? 0.013 : 0.0085);
+    _zoneHalf = max(_isApex ? 0.036 : 0.042, _zoneHalf - shrinkRate * dt);
 
     // Phase 2+ : brèves inversions gauche/droite (2 s).
     if (_phase >= 2) {
@@ -197,54 +236,79 @@ class _AbyssPressureFight extends _HuntFight {
         _nextInvert -= dt;
         if (_nextInvert <= 0) {
           _invertTimer = 2.0;
-          _nextInvert = 6.5 + _rng.nextDouble() * 2.5;
+          _nextInvert = 7.0 + _rng.nextDouble() * 3.0;
           g._showBanner('Contrôles inversés !', 1.4, const Color(0xFFFF8A65));
         }
       }
     }
 
-    // Bulles d'air descendant vers des positions aléatoires le long de la barre.
+    // Bulles : se forment en bas, montent rapidement à travers la barre, explosent au-dessus si manquées.
     _bubbleSpawn -= dt;
     if (_bubbleSpawn <= 0 && _bubbles.length < 3) {
-      _bubbleSpawn = _isApex ? 1.55 : 1.9;
-      final bx = 0.10 + _rng.nextDouble() * 0.80;
-      _bubbles.add((bx, 0.0));
+      _bubbleSpawn = _isApex ? 1.85 : 2.3;
+      _bubbles.add(_PressureBubble(0.10 + _rng.nextDouble() * 0.80));
     }
     for (var i = _bubbles.length - 1; i >= 0; i--) {
-      final (bx, prog) = _bubbles[i];
-      final np = prog + dt * (_isApex ? 0.48 : 0.40);
-      if (np >= 0.88 && np <= 1.08 && (bx - _cursor).abs() <= 0.095) {
-        _zoneHalf = min(0.18, _zoneHalf + 0.055);
-        capture = min(1.0, capture + 0.075);
+      final b = _bubbles[i];
+      if (!b.formed) {
+        b.formAge += dt;
+        continue;
+      }
+      b.prog += dt * (_isApex ? 1.15 : 0.95);
+      // Attraper la bulle quand elle traverse la barre.
+      if (b.prog >= 0.85 && b.prog <= 1.15 && (b.x - _cursor).abs() <= 0.095) {
+        _zoneHalf = min(0.105, _zoneHalf + 0.025);
+        capture = min(1.0, capture + 0.035);
+        _pops.add(_BubblePop(b.x, true));
         _bubbles.removeAt(i);
         Feel.light();
         continue;
       }
-      if (np > 1.12) {
+      // Manquée : elle explose au-dessus de la barre et fait perdre de la capture.
+      if (b.prog >= 1.55) {
+        capture = max(0.0, capture - (_isApex ? 0.13 : 0.10));
+        _zoneHalf = max(_isApex ? 0.036 : 0.042, _zoneHalf - 0.012);
+        shake = 0.65;
+        _pops.add(_BubblePop(b.x, false));
         _bubbles.removeAt(i);
-      } else {
-        _bubbles[i] = (bx, np);
+        Feel.heavy();
       }
     }
 
-    // Mouvement horizontal de la zone verte (plus vif à chaque phase).
-    final speedMult = _phase == 3 ? 1.45 : (_phase == 2 ? 1.2 : 1.0);
-    _target += _targetVel * speedMult * dt;
-    if (_target < 0.12) {
-      _target = 0.12;
-      _targetVel = _targetVel.abs();
-    } else if (_target > 0.88) {
-      _target = 0.88;
-      _targetVel = -_targetVel.abs();
+    for (var i = _pops.length - 1; i >= 0; i--) {
+      _pops[i].age += dt;
+      if (_pops[i].age > 0.45) _pops.removeAt(i);
     }
-    if (_rng.nextDouble() < dt * 0.9) _targetVel = -_targetVel;
 
-    // Impossible de gagner sans jouer : hors zone verte, la capture baisse nettement.
+    // La zone verte esquive activement le curseur.
+    final baseSpeed = (_isApex ? 0.52 : 0.40) * (_phase == 3 ? 1.32 : (_phase == 2 ? 1.15 : 1.0));
+    final diff = _target - _cursor;
+    if (diff.abs() < 0.22 && _evadeCd <= 0) {
+      _evadeCd = 0.38 + _rng.nextDouble() * 0.25;
+      final dir = diff >= 0 ? 1.0 : -1.0;
+      _targetVel = dir * baseSpeed * (1.2 + _rng.nextDouble() * 0.35);
+      if ((_target <= 0.12 && dir < 0) || (_target >= 0.88 && dir > 0)) {
+        _targetVel = -dir * baseSpeed * 1.4;
+      }
+    } else if (_rng.nextDouble() < dt * 1.1) {
+      _targetVel = (_rng.nextBool() ? 1.0 : -1.0) * baseSpeed;
+    }
+
+    _target += _targetVel * dt;
+    if (_target < 0.09) {
+      _target = 0.09;
+      _targetVel = baseSpeed * 1.15;
+    } else if (_target > 0.91) {
+      _target = 0.91;
+      _targetVel = -baseSpeed * 1.15;
+    }
+
+    // Combat long (~15 s min) : progression mesurée dans la zone verte, perte nette dehors.
     final inZone = (_cursor - _target).abs() <= _zoneHalf;
     if (inZone) {
-      capture += dt * (_phase == 3 ? 0.175 : 0.145);
+      capture += dt * (_isApex ? 0.045 : 0.052);
     } else {
-      capture -= dt * (_isApex ? 0.145 : 0.115);
+      capture -= dt * (_isApex ? 0.105 : 0.080);
     }
 
     fish.y = startY - 30;
@@ -254,28 +318,55 @@ class _AbyssPressureFight extends _HuntFight {
 
   @override
   void render(Canvas canvas, double w, double h) {
-    final barW = min(330.0, w - 40);
+    final barW = min(340.0, w - 36);
     const barH = 44.0;
     final barX = w / 2 - barW / 2;
     final barY = h * 0.56;
     final rect = RRect.fromRectAndRadius(Rect.fromLTWH(barX, barY, barW, barH), const Radius.circular(22));
+    final spawnY = barY + 155;
+    final explodeY = barY - 82;
 
-    // Trajectoire des bulles d'air descendant sur la barre.
-    final dropTop = barY - 150;
-    for (final (bx, prog) in _bubbles) {
-      final px = barX + bx * barW;
-      final py = dropTop + (barY + barH / 2 - dropTop) * prog.clamp(0.0, 1.0);
-      // Cercle cible discret sur la barre à l'endroit d'impact.
+    // Bulles : formation en bas, montée rapide à travers la barre.
+    for (final b in _bubbles) {
+      final px = barX + b.x * barW;
+      if (!b.formed) {
+        final k = (b.formAge / _PressureBubble.formDur).clamp(0.0, 1.0);
+        // Anneau cible sur la barre pendant la formation.
+        canvas.drawCircle(
+          Offset(px, barY + barH / 2),
+          8 + (1 - k) * 9,
+          Paint()
+            ..color = const Color(0xFF80DEEA).withValues(alpha: 0.25 + k * 0.45)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2,
+        );
+        final r = 4 + 10 * k;
+        canvas.drawCircle(Offset(px, spawnY), r, Paint()..color = const Color(0xFF4DD0E1).withValues(alpha: 0.45 + k * 0.45));
+        canvas.drawCircle(Offset(px, spawnY), r + 4,
+            Paint()..color = const Color(0xFF80DEEA).withValues(alpha: (1 - k) * 0.6)..style = PaintingStyle.stroke..strokeWidth = 2);
+      } else {
+        final py = b.prog <= 1.0
+            ? spawnY + (barY + barH / 2 - spawnY) * b.prog
+            : (barY + barH / 2) + (explodeY - (barY + barH / 2)) * ((b.prog - 1.0) / 0.55);
+        final danger = b.prog > 1.0;
+        canvas.drawCircle(Offset(px, py), 13, Paint()..color = danger ? const Color(0xFFFF7043) : const Color(0xFF80DEEA));
+        canvas.drawCircle(Offset(px - 3, py - 3), 3.5, Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.9));
+      }
+    }
+
+    // Effets d'explosion (rouge = ratée au-dessus, vert = attrapée).
+    for (final p in _pops) {
+      final k = (p.age / 0.45).clamp(0.0, 1.0);
+      final px = barX + p.x * barW;
+      final py = p.good ? barY + barH / 2 : explodeY;
       canvas.drawCircle(
-        Offset(px, barY + barH / 2),
-        10 + (1 - prog.clamp(0.0, 1.0)) * 8,
+        Offset(px, py),
+        14 + k * 34,
         Paint()
-          ..color = const Color(0xFF80DEEA).withValues(alpha: 0.25 + prog.clamp(0.0, 1.0) * 0.45)
+          ..color = (p.good ? const Color(0xFF69F0AE) : const Color(0xFFFF5252)).withValues(alpha: (1 - k) * 0.85)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
+          ..strokeWidth = 4 * (1 - k * 0.6),
       );
-      canvas.drawCircle(Offset(px, py), 12, Paint()..color = const Color(0xFF80DEEA));
-      canvas.drawCircle(Offset(px - 3, py - 3), 3.5, Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.9));
     }
 
     // Barre horizontale de pression.
@@ -287,28 +378,28 @@ class _AbyssPressureFight extends _HuntFight {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 3);
 
-    // Zone verte qui rétrécit.
+    // Zone verte étroite et fuyante.
     final tx = barX + _target * barW;
     final zw = _zoneHalf * 2 * barW;
     canvas.drawRRect(
       RRect.fromRectAndRadius(Rect.fromLTWH(tx - zw / 2, barY + 4, zw, barH - 8), const Radius.circular(14)),
-      Paint()..color = const Color(0xFF4CAF50).withValues(alpha: 0.80),
+      Paint()..color = const Color(0xFF4CAF50).withValues(alpha: 0.82),
     );
 
     // Curseur du joueur.
     final cx = barX + _cursor * barW;
     final inZone = (_cursor - _target).abs() <= _zoneHalf;
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(cx - 10, barY - 8, 20, barH + 16), const Radius.circular(9)),
+      RRect.fromRectAndRadius(Rect.fromLTWH(cx - 9, barY - 8, 18, barH + 16), const Radius.circular(9)),
       Paint()..color = _inverted ? const Color(0xFFFFAB91) : (inZone ? const Color(0xFF69F0AE) : const Color(0xFFFFD54F)),
     );
 
     _drawBar(canvas, w, '');
     g._text(
       canvas,
-      _inverted ? 'CONTRÔLES INVERSÉS - Phase $_phase/3' : 'Glisse sur la barre - Attrape les bulles',
+      _inverted ? 'CONTRÔLES INVERSÉS - Phase $_phase/3' : 'Suis la zone verte - Intercepte les bulles',
       Offset(w / 2, barY + barH + 26),
-      size: 14.5,
+      size: 14,
       outline: true,
       center: true,
       color: _inverted ? const Color(0xFFFFAB91) : const Color(0xFF80DEEA),
@@ -317,7 +408,7 @@ class _AbyssPressureFight extends _HuntFight {
 
   void _setCursorFrom(Offset p) {
     final w = g.size.x;
-    final barW = min(330.0, w - 40);
+    final barW = min(340.0, w - 36);
     final barX = w / 2 - barW / 2;
     var norm = ((p.dx - barX) / barW).clamp(0.04, 0.96);
     if (_inverted) norm = 1.0 - norm;
