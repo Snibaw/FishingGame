@@ -167,6 +167,7 @@ class ConstellationNode {
     this.extraChoices = 0,
     this.doubleBait = false,
     this.interWorldFleet = false,
+    this.allBoatsNacre = false,
     this.startDepthUnlock = 0,
   });
 
@@ -198,6 +199,7 @@ class ConstellationNode {
   final int extraChoices;
   final bool doubleBait;
   final bool interWorldFleet;
+  final bool allBoatsNacre;
   final double startDepthUnlock;
 
   bool get isCore => tier == ConstellationTier.core;
@@ -225,6 +227,7 @@ class ConstellationBonuses {
     this.extraChoices = 0,
     this.doubleBait = false,
     this.interWorldFleet = false,
+    this.allBoatsNacre = false,
     this.startDepths = const {},
   });
 
@@ -246,6 +249,7 @@ class ConstellationBonuses {
   final int extraChoices;
   final bool doubleBait;
   final bool interWorldFleet;
+  final bool allBoatsNacre;
   final Set<double> startDepths;
 
   bool get isEmpty =>
@@ -276,7 +280,7 @@ ConstellationBonuses computeConstellationBonuses(Set<String> unlocked) {
   var air = 0.0, descent = 0.0, bossLoot = 0.0, fleet = 0.0;
   var variant = 0.0, mutation = 0.0;
   var freeHits = 0, bossPearls = 0, extraPower = 0, slots = 0, choices = 0;
-  var doubleBait = false, interWorld = false;
+  var doubleBait = false, interWorld = false, allBoatsNacre = false;
   final startDepths = <double>{};
   for (final id in unlocked) {
     final n = _constellationById[id];
@@ -299,6 +303,7 @@ ConstellationBonuses computeConstellationBonuses(Set<String> unlocked) {
     choices += n.extraChoices;
     if (n.doubleBait) doubleBait = true;
     if (n.interWorldFleet) interWorld = true;
+    if (n.allBoatsNacre) allBoatsNacre = true;
     if (n.startDepthUnlock > 0) startDepths.add(n.startDepthUnlock);
   }
   return ConstellationBonuses(
@@ -320,6 +325,7 @@ ConstellationBonuses computeConstellationBonuses(Set<String> unlocked) {
     extraChoices: choices,
     doubleBait: doubleBait,
     interWorldFleet: interWorld,
+    allBoatsNacre: allBoatsNacre,
     startDepths: startDepths,
   );
 }
@@ -353,6 +359,7 @@ class _MajorSpec {
     this.gold = 0,
     this.xp = 0,
     this.scale = 0,
+    this.nacre = 0,
     this.pearl = 0,
     this.air = 0,
     this.descent = 0,
@@ -367,11 +374,12 @@ class _MajorSpec {
     this.extraChoices = 0,
     this.doubleBait = false,
     this.interWorld = false,
+    this.allBoatsNacre = false,
   });
   final String label, desc;
-  final double gold, xp, scale, pearl, air, descent, bossLoot, fleet, variant, mutation;
+  final double gold, xp, scale, nacre, pearl, air, descent, bossLoot, fleet, variant, mutation;
   final int freeHits, bossPearls, extraPower, cardSlots, extraChoices;
-  final bool doubleBait, interWorld;
+  final bool doubleBait, interWorld, allBoatsNacre;
 }
 
 List<ConstellationNode> _buildConstellationTree() {
@@ -589,8 +597,10 @@ List<ConstellationNode> _buildConstellationTree() {
     ConstellationSector.fortune: _MajorSpec('Cœur d\'or', '+35 % d\'or, +15 % perles et +15 % écailles', gold: 35, pearl: 15, scale: 15),
     ConstellationSector.plongee: _MajorSpec('Maître des abysses', '+1 choc ignoré, +8 s d\'air et +10 % descente', freeHits: 1, air: 8, descent: 10),
     ConstellationSector.chasse: _MajorSpec('Instinct de chasseur', '+5 perles par boss, +30 % butin boss et +1 pouvoir', bossPearls: 5, bossLoot: 30, extraPower: 1),
-    ConstellationSector.flotte: _MajorSpec('Cales sans fond', '+40 % d\'or de la flotte et +1 emplacement de carte', fleet: 40, cardSlots: 1),
-    ConstellationSector.tresors: _MajorSpec('Écho de chance', '+30 % écailles, +15 % perles et +10 % d\'or', scale: 30, pearl: 15, gold: 10),
+    ConstellationSector.flotte: _MajorSpec('Cales sans fond', '+40 % d\'or de la flotte, +1 place, +10 % nacre noir et tous les bateaux en ramènent en excursion',
+        fleet: 40, cardSlots: 1, nacre: 10, allBoatsNacre: true),
+    ConstellationSector.tresors: _MajorSpec('Écho de chance', '+30 % écailles, +15 % perles, +10 % d\'or et +10 % nacre noir',
+        scale: 30, pearl: 15, gold: 10, nacre: 10),
     ConstellationSector.collection: _MajorSpec('Étoile éternelle', '+1 choix de carte, +25 % var., +25 % mut. et +1 place', extraChoices: 1, variant: 25, mutation: 25, cardSlots: 1),
   };
 
@@ -608,6 +618,7 @@ List<ConstellationNode> _buildConstellationTree() {
         goldPct: m.gold,
         xpPct: m.xp,
         scalePct: m.scale,
+        nacrePct: m.nacre,
         pearlPct: m.pearl,
         airSec: m.air,
         descentPct: m.descent,
@@ -622,6 +633,7 @@ List<ConstellationNode> _buildConstellationTree() {
         extraChoices: m.extraChoices,
         doubleBait: m.doubleBait,
         interWorldFleet: m.interWorld,
+        allBoatsNacre: m.allBoatsNacre,
       );
 
   final nodes = <ConstellationNode>[
@@ -687,9 +699,9 @@ List<ConstellationNode> _buildConstellationTree() {
   }
 
   // Branche spéciale « Départs & Profondeurs » (7 nœuds) entre Chasse & Flotte (60°).
-  const deepRad = 60.0 * pi / 180.0;
-  const deepLeft = 53.0 * pi / 180.0;
-  const deepRight = 67.0 * pi / 180.0;
+  const deepRad = -30.0 * pi / 180.0;
+  const deepLeft = -37.0 * pi / 180.0;
+  const deepRight = -23.0 * pi / 180.0;
   final coreIdx = nodes.indexWhere((n) => n.id == 'core');
   final coreNode = nodes[coreIdx];
   nodes[coreIdx] = ConstellationNode(
@@ -800,7 +812,7 @@ List<ConstellationNode> _buildConstellationTree() {
       x: cos(deepRad) * 690,
       y: sin(deepRad) * 690,
       cost: 4,
-      neighbors: const ['depart_sondes', 'depart_1500', 'nacre_1'],
+      neighbors: const ['depart_sondes', 'depart_1500'],
       startDepthUnlock: 1000,
     ),
     ConstellationNode(
@@ -812,44 +824,8 @@ List<ConstellationNode> _buildConstellationTree() {
       x: cos(deepRad) * 795,
       y: sin(deepRad) * 795,
       cost: 5,
-      neighbors: const ['depart_1000', 'nacre_2'],
+      neighbors: const ['depart_1000'],
       startDepthUnlock: 1500,
-    ),
-    ConstellationNode(
-      id: 'nacre_1',
-      label: 'Éclat de nacre',
-      description: '+4 % de nacre noir obtenu',
-      sector: ConstellationSector.plongee,
-      tier: ConstellationTier.minor,
-      x: cos(deepRad + 0.14) * 705,
-      y: sin(deepRad + 0.14) * 705,
-      cost: 3,
-      neighbors: const ['depart_1000', 'nacre_3'],
-      nacrePct: 4,
-    ),
-    ConstellationNode(
-      id: 'nacre_2',
-      label: 'Veine d\'ombre',
-      description: '+5 % de nacre noir obtenu',
-      sector: ConstellationSector.plongee,
-      tier: ConstellationTier.minor,
-      x: cos(deepRad - 0.14) * 805,
-      y: sin(deepRad - 0.14) * 805,
-      cost: 4,
-      neighbors: const ['depart_1500', 'nacre_3'],
-      nacrePct: 5,
-    ),
-    ConstellationNode(
-      id: 'nacre_3',
-      label: 'Trésor abyssal',
-      description: '+8 % de nacre noir obtenu',
-      sector: ConstellationSector.plongee,
-      tier: ConstellationTier.notable,
-      x: cos(deepRad) * 890,
-      y: sin(deepRad) * 890,
-      cost: 6,
-      neighbors: const ['nacre_1', 'nacre_2'],
-      nacrePct: 8,
     ),
   ]);
   return nodes;

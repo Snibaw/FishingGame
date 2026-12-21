@@ -266,8 +266,8 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                       )),
                                 ]),
                                 const SizedBox(height: 2),
-                                Text('+${p.aquariumDecor}% perm. / ×1,1 var. (2 h)',
-                                    style: const TextStyle(color: Color(0xFF00695C), fontSize: 9.5, fontWeight: FontWeight.w700),
+                                const Text('×1,1 var. pendant 2 h',
+                                    style: TextStyle(color: Color(0xFF00695C), fontSize: 9.5, fontWeight: FontWeight.w700),
                                     overflow: TextOverflow.ellipsis),
                                 const SizedBox(height: 4),
                                 FilledButton(

@@ -382,12 +382,13 @@ void main() {
     expect(r.aquariumFish[0], 'sardine');
   });
 
-  test('arbre radial des constellations : 205 nœuds connectés, prérequis, reset et sauvegarde', () async {
-    expect(constellationTree.length, 205);
+  test('arbre radial des constellations : 202 nœuds connectés, prérequis, reset et sauvegarde', () async {
+    expect(constellationTree.length, 202);
     final ids = constellationTree.map((n) => n.id).toSet();
     expect(ids.length, constellationTree.length);
-    expect(constellationTree.where((n) => n.isNotable).length, 22);
+    expect(constellationTree.where((n) => n.isNotable).length, 21);
     expect(constellationTree.where((n) => n.isKeystone).length, 9);
+    expect(constellationTree.where((n) => n.nacrePct > 0).length, 2);
 
     // Tous les nœuds doivent être atteignables depuis le cœur 'core' et chaque arête symétrique.
     final visited = <String>{'core'};

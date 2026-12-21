@@ -1654,8 +1654,7 @@ class Player extends ChangeNotifier {
       pct += aquariumVariantPct(speciesById(id), tankVariant(i), aquariumLevels[i]);
     }
     final decorActiveBonus = aquariumDecorUsesActive > 0 ? 1.1 : 1.0;
-    final bonus = (1 + aquariumDecor * 0.01) * decorActiveBonus;
-    return 1 + (pct / 100) * bonus;
+    return 1 + (pct / 100) * decorActiveBonus;
   }
 
   // --- Monuments du Port (★1 → ★10) & Caisse Mystère ---
@@ -2444,11 +2443,14 @@ class Player extends ChangeNotifier {
     return e.hours * (crewMult * motorMult).clamp(0.20, 1.0);
   }
 
-  /// Part de nacre noir ramenée en excursion (uniquement le Bathyscaphe-Mère : 1/100 du record max pour 2 h, mini 1).
+  /// Part de nacre noir ramenée en excursion : Bathyscaphe-Mère par défaut (1/100 du record max pour 2 h, mini 1),
+  /// ou tous les bateaux une fois la clé de voûte du Port débloquée.
   int excursionNacrePreview(Boat b, Excursion e) {
-    if (b.type != BoatType.bathyscapheMere) return 0;
+    final isBathy = b.type == BoatType.bathyscapheMere;
+    if (!isBathy && !constellationBonuses.allBoatsNacre) return 0;
+    final ratio = isBathy ? 1.0 : ((b.type.index + 1) / BoatType.values.length) * 0.7;
     final nMult = 1.0 + constellationBonuses.nacrePct / 100;
-    final raw = maxBlackNacreHeld * 0.01 * (e.hours / 2.0) * nMult;
+    final raw = maxBlackNacreHeld * 0.01 * (e.hours / 2.0) * ratio * nMult;
     return max(1, raw.round());
   }
 
