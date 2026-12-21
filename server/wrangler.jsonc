@@ -1,18 +1,10 @@
 {
-  // Un seul Worker : il sert le jeu (fichiers de build/web) et l'API sous /api/.
-  // Adresse : https://jeu.fishing-evolved.workers.dev
-  "name": "jeu",
-  "main": "src/index.js",
+  // Projet Cloudflare Pages : https://snibawfishing.pages.dev
+  // Il sert le jeu (build/web) et, sous /api/, le serveur (functions/api).
+  "name": "snibawfishing",
+  "pages_build_output_dir": "../build/web",
   "compatibility_date": "2026-12-01",
-  "workers_dev": true,
   "send_metrics": false,
-  // Aucun journal des visites gardé.
-  "observability": { "enabled": false },
-  "assets": {
-    "directory": "../build/web",
-    "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
-  },
   "d1_databases": [
     {
       "binding": "DB",

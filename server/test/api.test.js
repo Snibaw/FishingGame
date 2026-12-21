@@ -15,7 +15,7 @@ let server;
 before(async () => {
   mkdirSync(join(cwd, '../build/web'), { recursive: true });
   execFileSync(wrangler, ['d1', 'migrations', 'apply', 'DB', '--local', '--persist-to', state], { cwd, env: { ...process.env, CI: '1' } });
-  server = spawn(wrangler, ['dev', '--port', String(PORT), '--persist-to', state], { cwd, stdio: 'ignore', detached: true });
+  server = spawn(wrangler, ['pages', 'dev', '--port', String(PORT), '--persist-to', state], { cwd, stdio: 'ignore', detached: true });
   for (let i = 0; i < 100; i++) {
     try {
       if ((await fetch(`http://127.0.0.1:${PORT}/api/boards`)).ok) return;

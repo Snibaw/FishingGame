@@ -29,7 +29,7 @@ Jeu de pêche mobile hors-ligne (Android), Flutter + Flame. Conception : `docs/D
   Le widget `DiveScreen` transmet le doigt au jeu (pas d'API d'entrée Flame).
 - `lib/state/online.dart` : compte, partie en ligne et classements. Une information ajoutée à la sauvegarde
   (`_toJson`) oblige à augmenter `Player.saveFormat` : `test/online_test.dart` le vérifie.
-- `server/` : le Worker Cloudflare (API `/api/`, base D1) qui sert aussi le jeu web. Tests : `npm ci && npm test`.
+- `server/` : le serveur Cloudflare Pages (API `/api/`, base D1) qui sert aussi le jeu web. Tests : `npm ci && npm test`.
   Une table change = un nouveau fichier dans `server/migrations/`, jamais une modification d'un ancien.
 - `web/` : page d'accueil du navigateur, copie hors ligne (`sw.js`), polices. `web/music/*.mp3` = les `.ogg`
   de `assets/music` convertis pour Safari : à refaire avec ffmpeg quand une musique change.
@@ -39,8 +39,8 @@ Jeu de pêche mobile hors-ligne (Android), Flutter + Flame. Conception : `docs/D
 
 ## Version navigateur
 
-`web.yml` met le jeu en ligne à chaque push sur `main` : https://jeu.fishing-evolved.workers.dev.
-Secret GitHub `CLOUDFLARE_API_TOKEN`. Le même compte Cloudflare porte d'autres projets de Romain : ne jamais y toucher.
+`web.yml` met le jeu en ligne à chaque push sur `main` : https://snibawfishing.pages.dev.
+Secrets GitHub `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID`. Le même compte Cloudflare porte d'autres projets de Romain : ne jamais y toucher.
 
 ## Signature
 

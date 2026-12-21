@@ -268,15 +268,12 @@ async function route(request, env) {
   return mine();
 }
 
-export default {
-  async fetch(request, env) {
-    if (!new URL(request.url).pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
-    try {
-      return await route(request, env);
-    } catch (e) {
-      if (e instanceof Refusal) return json({ error: e.message, ...e.extra }, e.status);
-      console.error(e);
-      return json({ error: 'Le serveur a un souci, réessaie plus tard.' }, 500);
-    }
-  },
-};
+export async function answer(request, env) {
+  try {
+    return await route(request, env);
+  } catch (e) {
+    if (e instanceof Refusal) return json({ error: e.message, ...e.extra }, e.status);
+    console.error(e);
+    return json({ error: 'Le serveur a un souci, réessaie plus tard.' }, 500);
+  }
+}

@@ -55,7 +55,7 @@ class Online extends ChangeNotifier implements BoardSource {
   static final Online instance = Online();
 
   /// Sur le web, le serveur est l'adresse même du jeu.
-  static const _address = String.fromEnvironment('SERVER', defaultValue: 'https://jeu.fishing-evolved.workers.dev/');
+  static const _address = String.fromEnvironment('SERVER', defaultValue: 'https://snibawfishing.pages.dev/');
   static final Uri _defaultServer = kIsWeb ? Uri.base.resolve('/') : Uri.parse(_address);
   static bool get enabled => kIsWeb || _address != '';
 
