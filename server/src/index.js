@@ -1,3 +1,4 @@
+import { googleUrl, googleUser } from './google.js';
 import { checkName } from './names.js';
 
 /// Classements et valeur la plus haute acceptée : au-delà, c'est forcément une triche ou une erreur.
@@ -80,7 +81,7 @@ async function sessionOf(request, env) {
   const m = /^Bearer (\w{20,100})$/.exec(request.headers.get('authorization') ?? '');
   if (!m) return null;
   return env.DB.prepare(
-    `SELECT s.token_hash AS tokenHash, s.device, p.id, p.name FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.token_hash = ?`,
+    `SELECT s.token_hash AS tokenHash, s.device, p.id, p.name, p.google_hash IS NOT NULL AS google FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.token_hash = ?`,
   ).bind(await sha256(m[1])).first();
 }
 
@@ -90,8 +91,9 @@ async function openSession(env, playerId, device) {
     .bind(await sha256(token), playerId, device, Date.now()) };
 }
 
-async function register(request, env) {
-  const body = await readBody(request);
+const register = async (request, env) => createPlayer(await readBody(request), null, env);
+
+async function createPlayer(body, googleHash, env) {
   const { name, key, error } = checkName(body.name);
   if (error) throw new Refusal(400, error);
   const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM players WHERE created_at > ?').bind(Date.now() - DAY).first();
@@ -101,27 +103,74 @@ async function register(request, env) {
   const session = await openSession(env, id, deviceOf(body));
   try {
     await env.DB.batch([
-      env.DB.prepare('INSERT INTO players (id, name, name_key, code_hash, created_at) VALUES (?, ?, ?, ?, ?)')
-        .bind(id, name, key, await sha256(cleanCode(code)), Date.now()),
+      env.DB.prepare('INSERT INTO players (id, name, name_key, code_hash, created_at, google_hash) VALUES (?, ?, ?, ?, ?, ?)')
+        .bind(id, name, key, await sha256(cleanCode(code)), Date.now(), googleHash),
       session.insert,
     ]);
   } catch (e) {
+    if (/google_hash/.test(String(e))) throw new Refusal(409, 'Ce compte Google a déjà une partie. Recommence la connexion.');
     if (/UNIQUE/.test(String(e))) throw new Refusal(409, 'Ce pseudo est déjà pris.');
     throw e;
   }
-  return json({ id, name, code, token: session.token }, 201);
+  return json({ id, name, code, token: session.token, google: googleHash !== null }, 201);
 }
 
 async function login(request, env) {
   const body = await readBody(request);
   const code = cleanCode(body.code);
   const p = code.length === 16
-    ? await env.DB.prepare('SELECT id, name FROM players WHERE code_hash = ?').bind(await sha256(code)).first()
+    ? await env.DB.prepare('SELECT id, name, google_hash IS NOT NULL AS google FROM players WHERE code_hash = ?').bind(await sha256(code)).first()
     : null;
   if (!p) throw new Refusal(404, 'Ce code ne correspond à aucun compte.');
+  return enter(p, body, env);
+}
+
+async function enter(p, body, env) {
   const session = await openSession(env, p.id, deviceOf(body));
   await session.insert.run();
-  return json({ id: p.id, name: p.name, token: session.token });
+  return json({ id: p.id, name: p.name, token: session.token, google: !!p.google });
+}
+
+/// Envoie le joueur chez Google. Il en revient sur /connexion (web/connexion.html).
+function goToGoogle(url, env) {
+  const nonce = url.searchParams.get('nonce') ?? '';
+  const state = url.searchParams.get('state') ?? '';
+  if (!env.GOOGLE_CLIENT_ID) throw new Refusal(503, 'La connexion Google n\'est pas encore ouverte.');
+  if (!/^[0-9a-f]{64}$/.test(nonce) || !/^(app|web)-\w{16,40}$/.test(state)) throw new Refusal(400, 'Demande illisible.');
+  return new Response(null, { status: 302, headers: { location: googleUrl(env.GOOGLE_CLIENT_ID, url.origin, nonce, state), 'cache-control': 'no-store' } });
+}
+
+/// Retour de Google. Appareil déjà connecté : relie son compte. Sinon : retrouve le compte, ou en crée un si un pseudo est donné.
+async function google(request, env, me) {
+  const body = await readBody(request);
+  if (typeof body.secret !== 'string' || !/^\w{40,80}$/.test(body.secret)) throw new Refusal(400, 'Demande illisible.');
+  const user = await googleUser(body.idToken, await sha256(body.secret), env);
+  if (!user) throw new Refusal(403, 'Google n\'a pas confirmé la connexion. Réessaie.');
+  const hash = await sha256(`google:${user}`);
+  if (me) {
+    try {
+      await env.DB.prepare('UPDATE players SET google_hash = ? WHERE id = ?').bind(hash, me.id).run();
+    } catch (e) {
+      if (/UNIQUE/.test(String(e))) throw new Refusal(409, 'Ce compte Google est déjà relié à un autre pseudo.');
+      throw e;
+    }
+    return json({ name: me.name, google: true });
+  }
+  const p = await env.DB.prepare('SELECT id, name, 1 AS google FROM players WHERE google_hash = ?').bind(hash).first();
+  if (p) return enter(p, body, env);
+  return body.name === undefined ? json({ unknown: true }) : createPlayer(body, hash, env);
+}
+
+async function unlinkGoogle(env, me) {
+  await env.DB.prepare('UPDATE players SET google_hash = NULL WHERE id = ?').bind(me.id).run();
+  return json({ google: false });
+}
+
+/// Un nouveau code secret : l'ancien ne marche plus. Les appareils déjà connectés le restent.
+async function renewCode(env, me) {
+  const code = newCode();
+  await env.DB.prepare('UPDATE players SET code_hash = ? WHERE id = ?').bind(await sha256(cleanCode(code)), me.id).run();
+  return json({ code });
 }
 
 async function rename(request, env, me) {
@@ -154,11 +203,12 @@ async function deleteAccount(env, me) {
 async function readSave(url, env, me) {
   const since = Number(url.searchParams.get('since') ?? -1);
   const s = await env.DB.prepare('SELECT rev, fmt, at, device, level, gold, ascensions, push FROM saves WHERE player_id = ?').bind(me.id).first();
-  if (!s) return json({ rev: 0, name: me.name });
-  if (s.rev === since) return json({ rev: s.rev, name: me.name });
+  const who = { name: me.name, google: !!me.google };
+  if (!s) return json({ rev: 0, ...who });
+  if (s.rev === since) return json({ rev: s.rev, ...who });
   // Lue ensemble : le contenu et ses informations viennent toujours du même envoi.
   const full = await env.DB.prepare('SELECT rev, fmt, at, device, level, gold, ascensions, push, data FROM saves WHERE player_id = ?').bind(me.id).first();
-  return json({ ...full, name: me.name });
+  return json({ ...full, ...who });
 }
 
 async function writeSave(request, env, me) {
@@ -254,10 +304,14 @@ async function route(request, env) {
   const at = `${request.method} ${url.pathname}`;
   if (at === 'POST /api/register') return register(request, env);
   if (at === 'POST /api/login') return login(request, env);
+  if (at === 'GET /api/google') return goToGoogle(url, env);
   const me = await sessionOf(request, env);
+  if (at === 'POST /api/google') return google(request, env, me);
   if (at === 'GET /api/boards') return boards(env, me);
   const mine = {
     'POST /api/rename': () => rename(request, env, me),
+    'DELETE /api/google': () => unlinkGoogle(env, me),
+    'POST /api/code': () => renewCode(env, me),
     'POST /api/logout': () => logout(env, me),
     'DELETE /api/account': () => deleteAccount(env, me),
     'GET /api/save': () => readSave(url, env, me),

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:fishing_evolved/data/species.dart';
 import 'package:fishing_evolved/state/online.dart';
 import 'package:fishing_evolved/state/player.dart';
@@ -15,6 +16,10 @@ class FakeServer {
   bool offline = false, loseNextAnswer = false;
   int puts = 0;
 
+  /// Compte Google déjà connu du serveur.
+  bool googleKnown = false;
+  Map<String, dynamic>? googleAsk;
+
   http.Client get client => MockClient((r) async {
         if (offline) throw const SocketException('coupé');
         http.Response ok(Object j, [int status = 200]) =>
@@ -22,6 +27,11 @@ class FakeServer {
         switch ('${r.method} ${r.url.path}') {
           case 'POST /api/register' || 'POST /api/login':
             return ok({'id': 'x', 'name': 'Marin', 'code': 'ABCD-EFGH-JKMN-PQRS', 'token': 'jeton'});
+          case 'POST /api/google':
+            final b = googleAsk = jsonDecode(r.body) as Map<String, dynamic>;
+            if (r.headers['authorization'] == null && !googleKnown && b['name'] == null) return ok({'unknown': true});
+            googleKnown = true;
+            return ok({'id': 'x', 'name': 'Marin', 'token': 'jeton', 'google': true, if (b['name'] != null) 'code': 'ABCD-EFGH-JKMN-PQRS'});
           case 'GET /api/save':
             final s = save;
             if (s == null || '${s['rev']}' == r.url.queryParameters['since']) return ok({'rev': s?['rev'] ?? 0});
@@ -97,6 +107,35 @@ void main() {
     await online.sync();
     expect(player.gold0, 6000);
     expect(server.puts, 0);
+  });
+
+  test('Google : pseudo demandé une seule fois, puis partie retrouvée sans code', () async {
+    play(700);
+    final url = await online.googleStart();
+    final answer = {'state': url.queryParameters['state']!, 'id_token': 'x.y.z'};
+    expect(await online.googleFinish(answer), isFalse);
+    expect(online.signedIn, isFalse);
+    expect(await online.googleFinish(answer, name: 'Marin'), isTrue);
+    expect('${sha256.convert(utf8.encode(server.googleAsk!['secret'] as String))}', url.queryParameters['nonce']);
+    expect((online.google, online.code != null), (true, true));
+    expect(jsonDecode(server.save!['data'] as String)['gold'], 700);
+
+    // Nouveau téléphone.
+    SharedPreferences.setMockInitialValues({});
+    await open();
+    final again = await online.googleStart();
+    expect(await online.googleFinish({'state': again.queryParameters['state']!, 'id_token': 'x.y.z'}), isTrue);
+    expect((player.gold0, online.google, online.code), (700, true, null));
+  });
+
+  test('Google : une réponse non demandée, rejouée ou annulée est refusée', () async {
+    final refused = throwsA(isA<OnlineError>());
+    await expectLater(online.googleFinish({'state': 'web-pirate', 'id_token': 'x'}), refused);
+    await expectLater(online.googleFinish({'id_token': 'x'}), refused);
+    final state = (await online.googleStart()).queryParameters['state']!;
+    await expectLater(online.googleFinish({'state': state, 'error': 'access_denied'}), refused);
+    await online.googleFinish({'state': state, 'id_token': 'x'}, name: 'Marin');
+    await expectLater(online.googleFinish({'state': state, 'id_token': 'x'}), refused);
   });
 
   test('joué des deux côtés : rien n\'est écrasé sans réponse, et l\'autre partie est gardée', () async {

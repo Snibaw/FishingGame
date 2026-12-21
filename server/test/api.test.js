@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { mkdirSync, mkdtempSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -12,10 +14,24 @@ const cwd = join(import.meta.dirname, '..');
 const state = mkdtempSync(join(tmpdir(), 'fe-serveur-'));
 let server;
 
+// Un faux Google : ses clés publiques, et des jetons signés avec sa clé privée.
+const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const certs = createServer((_, res) => res.end(JSON.stringify({ keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'k1' }] })));
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const SECRET = 's'.repeat(50);
+function googleToken(sub, claims = {}, key = privateKey, head = {}) {
+  const text = `${b64({ alg: 'RS256', kid: 'k1', ...head })}.${b64({
+    iss: 'https://accounts.google.com', aud: 'essai-client', sub, exp: Date.now() / 1000 + 600,
+    nonce: createHash('sha256').update(SECRET).digest('hex'), ...claims })}`;
+  return `${text}.${sign('sha256', Buffer.from(text), key).toString('base64url')}`;
+}
+
 before(async () => {
   mkdirSync(join(cwd, '../build/web'), { recursive: true });
   execFileSync(wrangler, ['d1', 'migrations', 'apply', 'DB', '--local', '--persist-to', state], { cwd, env: { ...process.env, CI: '1' } });
-  server = spawn(wrangler, ['pages', 'dev', '--port', String(PORT), '--persist-to', state], { cwd, stdio: 'ignore', detached: true });
+  await new Promise((r) => certs.listen(0, '127.0.0.1', r));
+  server = spawn(wrangler, ['pages', 'dev', '--port', String(PORT), '--persist-to', state,
+    '--binding', 'GOOGLE_CLIENT_ID=essai-client', '--binding', `GOOGLE_CERTS=http://127.0.0.1:${certs.address().port}`], { cwd, stdio: 'ignore', detached: true });
   for (let i = 0; i < 100; i++) {
     try {
       if ((await fetch(`http://127.0.0.1:${PORT}/api/boards`)).ok) return;
@@ -24,7 +40,10 @@ before(async () => {
   }
   throw new Error('le serveur de test ne démarre pas');
 });
-after(() => server && process.kill(-server.pid));
+after(() => {
+  certs.close();
+  if (server) process.kill(-server.pid);
+});
 
 async function call(method, path, { token, ...body } = {}) {
   const r = await fetch(`http://127.0.0.1:${PORT}/api/${path}`, {
@@ -113,4 +132,54 @@ test('changer de pseudo, se déconnecter, tout supprimer', async () => {
   assert.equal((await call('GET', 'save', { token: p.token })).status, 401);
   assert.equal((await call('POST', 'login', { code: p.code })).status, 404);
   assert.equal((await call('GET', 'boards')).boards.rank_combo.rows.length, 0);
+});
+
+test('Google : créer, retrouver, relier, délier', async () => {
+  const go = (sub, extra = {}) => call('POST', 'google', { secret: SECRET, idToken: googleToken(sub), ...extra });
+  assert.equal((await go('111')).unknown, true);
+  const a = await go('111', { name: 'Goéland', device: 'Android' });
+  assert.deepEqual([a.status, a.google], [201, true]);
+  const b = await go('111');
+  assert.equal(b.id, a.id);
+  assert.equal((await call('GET', 'save', { token: b.token })).google, true);
+
+  // Un compte avec code se relie à Google, mais pas à un Google déjà pris.
+  const c = await call('POST', 'register', { name: 'Codeur' });
+  const link = (sub) => call('POST', 'google', { token: c.token, secret: SECRET, idToken: googleToken(sub) });
+  assert.equal((await link('111')).status, 409);
+  assert.equal((await link('222')).google, true);
+  assert.equal((await go('222')).id, c.id);
+
+  // Nouveau code : l'ancien ne marche plus.
+  const { code } = await call('POST', 'code', { token: c.token });
+  assert.equal((await call('POST', 'login', { code: c.code })).status, 404);
+  assert.equal((await call('POST', 'login', { code })).google, true);
+  assert.equal((await call('DELETE', 'google', { token: c.token })).google, false);
+  assert.equal((await go('222')).unknown, true);
+
+  assert.equal((await call('DELETE', 'account', { token: a.token })).ok, true);
+  assert.equal((await go('111')).unknown, true);
+});
+
+test('Google : jetons refusés', async () => {
+  const other = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
+  const good = googleToken('333');
+  const bad = [
+    googleToken('333', { aud: 'autre' }), googleToken('333', { iss: 'https://pirate.test' }), googleToken('333', { exp: 1 }),
+    googleToken('333', { nonce: 'x' }), googleToken('333', {}, other), googleToken('333', {}, privateKey, { alg: 'none' }),
+    googleToken('333', {}, privateKey, { kid: 'inconnu' }), `${good}.x`, good.slice(0, -8), 'a.b.c', '', undefined,
+  ];
+  for (const idToken of bad) assert.equal((await call('POST', 'google', { secret: SECRET, idToken })).status, 403, String(idToken));
+  assert.equal((await call('POST', 'google', { secret: 't'.repeat(50), idToken: good })).status, 403);
+  assert.equal((await call('POST', 'google', { idToken: good })).status, 400);
+});
+
+test('Google : départ', async () => {
+  const start = (q) => fetch(`http://127.0.0.1:${PORT}/api/google?${q}`, { redirect: 'manual' });
+  const r = await start(`nonce=${'a'.repeat(64)}&state=web-${'b'.repeat(20)}`);
+  const to = new URL(r.headers.get('location'));
+  assert.equal(to.host, 'accounts.google.com');
+  assert.equal(to.searchParams.get('scope'), 'openid');
+  assert.match(to.searchParams.get('redirect_uri'), /\/connexion$/);
+  assert.equal((await start('nonce=x&state=y')).status, 400);
 });

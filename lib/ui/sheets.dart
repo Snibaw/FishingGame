@@ -17,7 +17,7 @@ import '../game/fish_painter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../state/boards.dart';
-import '../state/play_games.dart';
+import '../state/online.dart';
 import '../state/updates.dart';
 import '../state/player.dart';
 import 'aquarium.dart';
@@ -1658,8 +1658,7 @@ class _QuestReward extends StatelessWidget {
       ]);
 }
 
-/// Classements : pour l'instant, les records du joueur dans chaque catégorie
-/// (les rangs viendront avec Google Play Jeux).
+/// Classements du jeu.
 Future<void> showRecordsSheet(BuildContext context, Player player) {
   Feel.play(Sfx.clic);
   return Navigator.of(context).push(PageRouteBuilder(
@@ -1680,7 +1679,7 @@ class _Board {
 }
 
 /// Écran Classements, version finale : catégories, Amis / Monde, podium, liste des rangs,
-/// et ta position collée en bas. Scores de Google Play Jeux quand on est connecté, sinon toi seul.
+/// et ta position collée en bas. Sans compte, toi seul.
 class _Leaderboard extends StatefulWidget {
   const _Leaderboard({required this.player});
   final Player player;
@@ -1692,7 +1691,6 @@ class _Leaderboard extends StatefulWidget {
 class _LeaderboardState extends State<_Leaderboard> {
   int _cat = 0;
 
-  /// Notre serveur, ou Google Play Jeux.
   final _src = BoardSource.current;
 
   // Connexion Google ou classement qui arrive pendant qu'on regarde : on redessine.
@@ -1754,13 +1752,13 @@ class _LeaderboardState extends State<_Leaderboard> {
     final b = _boards[_cat];
     final key = b.icon;
     final online = _src.boardRows[key];
-    // Avec Google Play Jeux : les vrais joueurs. Sinon (ou en attendant) : toi seul.
+    // Avec un compte : les vrais joueurs. Sinon (ou en attendant) : toi seul.
     final g = _src;
-    // Ton pseudo et ta photo Google Play quand tu es connecté.
+    // Ton pseudo quand tu es connecté.
     final onlineMe = online?.where((e) => e.me).firstOrNull;
     final meEntry = (name: g.playerName ?? onlineMe?.name ?? 'Toi', score: b.text, me: true, icon: g.myPhoto);
-    // Ton record local passe avant un score Google pas encore à jour : le haut et le bas concordent.
-    final localRaw = PlayGames.scoresOf(widget.player)[b.icon] ?? 0;
+    // Ton record local passe avant un score en ligne pas encore à jour : le haut et le bas concordent.
+    final localRaw = Online.scoresOf(widget.player)[b.icon] ?? 0;
     final sorted = online == null
         ? null
         : ([for (final e in online) (row: e, raw: e.me ? max(e.raw, localRaw) : e.raw)]..sort((a, c) => c.raw - a.raw));
@@ -1805,7 +1803,7 @@ class _LeaderboardState extends State<_Leaderboard> {
                           ])),
                     ),
                   ),
-                  // Statistiques globales du joueur (hors classements Google Play).
+                  // Statistiques globales du joueur.
                   GestureDetector(
                     onTap: () {
                       Feel.play(Sfx.clic);
@@ -1822,26 +1820,6 @@ class _LeaderboardState extends State<_Leaderboard> {
                       child: const Text('Stats', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
                     ),
                   ),
-                  if (PlayGames.instance.available) ...[
-                    const SizedBox(width: 6),
-                    // Succès Google : ouvre directement la page Google Play Jeux des succès.
-                    GestureDetector(
-                      onTap: () {
-                        Feel.play(Sfx.clic);
-                        PlayGames.instance.showAchievements();
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                        decoration: BoxDecoration(
-                          color: Sea.cream,
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(color: Sea.rare, width: 2.5),
-                          boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 6, offset: Offset(0, 2))],
-                        ),
-                        child: const Text('Succès', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
-                      ),
-                    ),
-                  ],
                 ]),
               ),
               const SizedBox(height: 10),
@@ -1917,7 +1895,7 @@ class _LeaderboardState extends State<_Leaderboard> {
                     ]),
                   ),
                 ),
-              // Sans réseau ou sans compte Google : tes records seulement, et on le dit.
+              // Sans réseau ou sans compte : tes records seulement, et on le dit.
               if (!_src.online || ((online == null || online.isEmpty) && !_src.boardLoading(key)))
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -2004,7 +1982,7 @@ class _Avatar extends StatelessWidget {
   final double size;
   final bool me;
 
-  /// Photo Google Play (PNG en base64), décodée une seule fois.
+  /// Photo (PNG en base64), décodée une seule fois.
   final String? icon;
   static final Map<int, Uint8List> _decoded = {};
 

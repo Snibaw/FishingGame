@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Connexion, Fishing Evolved</title>
+  <style>
+    body { max-width: 32rem; margin: 4rem auto; padding: 0 1rem; font: 17px/1.6 system-ui, sans-serif; color: #123; background: #fff9ec; text-align: center; }
+    a { display: inline-block; padding: .8rem 1.4rem; font-weight: 800; color: #fff; background: #ff7a59; border-radius: 14px; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <h1>Retour au jeu…</h1>
+  <p><a id="retour" href="/">Revenir au jeu</a></p>
+  <script>
+    // Réponse de Google, après le « # » : elle ne passe par aucun serveur. Le jeu vérifie « state ».
+    const reponse = location.hash.slice(1);
+    let suite = '/';
+    if (new URLSearchParams(reponse).get('state')?.startsWith('app-')) {
+      suite = `fishingevolved://connexion?${reponse}`;
+    } else if (reponse) {
+      // Lu par Online.takeGoogleReturn (lib/state/online.dart).
+      localStorage.setItem('flutter.online_google_retour', JSON.stringify(reponse));
+    }
+    history.replaceState(null, '', '/connexion');
+    document.getElementById('retour').href = suite;
+    location.replace(suite);
+  </script>
+</body>
+</html>
