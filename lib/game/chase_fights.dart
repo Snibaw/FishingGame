@@ -35,6 +35,9 @@ class _TrackerFight extends _ArenaFight {
   /// Il traque en ce moment (la gueule du dernier palier met la traque en pause).
   bool get _chasing => true;
 
+  /// Ce qu'une écaille rend à la barre : environ 30 s sans erreur pour les trois du troisième palier.
+  double get _scaleGain => _drops ? 0.17 : (_speeds ? 0.13 : 0.115);
+
   double get _lag => max(0.52, 1.02 - 0.42 * capture - (_isApex ? 0.08 : 0));
   double get _drawLen => min(g.size.x * 0.6, 240);
 
@@ -137,7 +140,7 @@ class _TrackerFight extends _ArenaFight {
       final (p, left) = _scales[i];
       if ((p - hook).distance < 38) {
         _scales.removeAt(i);
-        _gain(0.045, tr('Écaille !', 'Scale!'), p - const Offset(0, 26));
+        _gain(_scaleGain, tr('Écaille !', 'Scale!'), p - const Offset(0, 26));
         Feel.play(Sfx.ferre, volume: 0.4);
       } else if (left <= dt) {
         _scales.removeAt(i);
@@ -481,6 +484,10 @@ class _EyesFight extends _ArenaFight {
 /// Thalassa a deux gueules à la suite, dont le trou change aussi, et ne laisse pas souffler.
 class _JawsFight extends _TrackerFight {
   _JawsFight(super.g, super.fish);
+
+  /// La gueule a ses morsures en plus : ses écailles rendent moins.
+  @override
+  double get _scaleGain => 0.045;
 
   int get _kind => (bossRank(fish.s) - 13).clamp(0, 2);
 

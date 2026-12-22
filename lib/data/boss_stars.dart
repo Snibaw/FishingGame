@@ -107,8 +107,7 @@ const bossStamina = <String, double>{
 
 /// Secondes à ne pas dépasser pour l'étoile de vitesse, en mode normal puis en Apex. Seul le combat compte : ni la
 /// scène de colère, ni les explications, ni la prise à l'hameçon. Mesuré avec le joueur automatique de
-/// test/bosses_test.dart, qui réagit comme une main ordinaire, plus un cinquième. Un temps ne se raccourcit pas :
-/// les étoiles gagnées restent de toute façon.
+/// test/bosses_test.dart, qui réagit comme une main ordinaire, avec de la marge. Une étoile gagnée reste acquise.
 const bossPar = <String, (int, int)>{
   // Mer
   'boss_crabe': (20, 20),
@@ -135,9 +134,9 @@ const bossPar = <String, (int, int)>{
   'boss_archelon': (31, 36),
   'boss_liopleurodon': (30, 30),
   'boss_kronosaure': (25, 25),
-  'boss_helicoprion': (100, 100),
-  'boss_mosasaure': (72, 84),
-  'boss_megalodon': (70, 76),
+  'boss_helicoprion': (45, 55),
+  'boss_mosasaure': (45, 50),
+  'boss_megalodon': (40, 45),
   'boss_jaekelopterus': (50, 50),
   'boss_tylosaurus': (40, 40),
   'boss_parapuzosia': (35, 36),
