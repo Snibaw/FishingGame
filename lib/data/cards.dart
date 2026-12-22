@@ -479,12 +479,8 @@ const List<CardDef> allCards = [
   CardDef('quatrieme_choix', Tr('Quatrième choix', 'Fourth Choice'), CardFamily.meta, CardRarity.epique, Tr('Choisir parmi 4 cartes au lieu de 3.', 'Choose from 4 cards instead of 3.')),
 ];
 
-CardDef? cardById(String id) {
-  for (final c in allCards) {
-    if (c.id == id) return c;
-  }
-  return null;
-}
+final Map<String, CardDef> _byId = {for (final c in allCards.reversed) c.id: c};
+CardDef? cardById(String id) => _byId[id];
 
 /// Niveaux auxquels on gagne un choix de carte. Le premier (niveau 3, vers 5 minutes)
 /// propose les 3 cartes de départ. Rythme : 3 à 4 cartes la première heure, puis plus lent.

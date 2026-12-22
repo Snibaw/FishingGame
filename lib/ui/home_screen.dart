@@ -462,8 +462,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   animation: _waves,
                   // Horloge continue : avec la valeur de l'animation (qui reboucle), les poissons sautaient.
                   builder: (_, _) {
-                    final step = 1000 / Feel.targetFps;
-                    final ms = (_clock.elapsedMilliseconds ~/ step) * step;
+                    var ms = _clock.elapsedMicroseconds / 1000;
+                    if (Feel.targetFps < 60) ms -= ms % (1000 / 30);
                     return CustomPaint(
                         painter: _SeaPainter(ms / 1000 * 2 * pi / 6,
                             hour: DateTime.now().hour + DateTime.now().minute / 60,
@@ -1089,7 +1089,8 @@ class _CastButton extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        AnimatedBuilder(
+        // À part : son battement ne fait pas redessiner tout l'accueil à chaque image.
+        RepaintBoundary(child: AnimatedBuilder(
           animation: pulse,
           builder: (_, child) {
             final p = (sin(pulse.value * 2 * pi * 3) + 1) / 2;
@@ -1139,7 +1140,7 @@ class _CastButton extends StatelessWidget {
                 ),
             ],
           ),
-        ),
+        )),
         if (firstTime) ...[
           const SizedBox(height: 6),
           // Sur une pastille : le fond marin est trop coloré pour lire un texte posé dessus.
@@ -1188,7 +1189,8 @@ class _FeatureButton extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: AnimatedBuilder(
-        animation: pulse,
+        // Seul un bouton nouveau bat : les autres ne se redessinent pas à chaque image.
+        animation: highlight ? pulse : kAlwaysDismissedAnimation,
         builder: (_, _) {
           final p = highlight ? (sin(pulse.value * 2 * pi * 4) + 1) / 2 : 0.0;
           return Container(
@@ -1276,7 +1278,7 @@ class _RoundAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
+    return RepaintBoundary(child: AnimatedBuilder(
       animation: pulse,
       builder: (_, child) {
         final p = (sin(pulse.value * 2 * pi * 4) + 1) / 2;
@@ -1289,7 +1291,7 @@ class _RoundAction extends StatelessWidget {
         );
       },
       child: RopeButton(label: label, icon: 'card', onTap: onTap, height: 58, fontSize: 18),
-    );
+    ));
   }
 }
 

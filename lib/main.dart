@@ -37,14 +37,18 @@ Future<void> main() async {
 Future<Player> _boot() async {
   // Nouvelle version ? La question part tout de suite, la réponse attend l'accueil.
   Updates.start();
+  // Sons, notifications, images et partie en ligne se préparent en même temps : l'accueil arrive plus vite.
+  final sounds = Feel.init()..ignore();
+  final notifier = Notifier.init()..ignore();
   final player = Player();
   await player.load();
+  final sprites = Sprites.load(world: player.world);
   // La partie jouée sur un autre appareil arrive avant l'accueil.
-  await Online.instance.start(player);
-  await Sprites.load(world: player.world);
-  await Feel.init().timeout(const Duration(seconds: 4), onTimeout: () {});
+  await Future.wait([Online.instance.start(player), sprites]);
+  await Sprites.focus(player.world); // Elle peut être dans un autre monde.
+  await sounds.timeout(const Duration(seconds: 4), onTimeout: () {});
   Feel.ambience(Ambience.surface);
-  await Notifier.init().timeout(const Duration(seconds: 3), onTimeout: () {});
+  await notifier.timeout(const Duration(seconds: 3), onTimeout: () {});
   return player;
 }
 

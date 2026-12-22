@@ -716,7 +716,8 @@ const List<Species> allSpecies = [
   Species(id: 'boss_ouroboros_ab', name: Tr('Ouroboros, serpent du temps', 'Ouroboros, Serpent of Time'), minDepth: 3850, maxDepth: 3850, world: 3, rarity: Rarity.legendaire, value: 120000000, xp: 180000, sizeCm: 5200, speed: 98, length: 330, bodyRatio: 0.48, boss: true, glows: true, color: Color(0xFF0D0628), belly: Color(0xFFFFD600)),
 ];
 
-Species speciesById(String id) => allSpecies.firstWhere((s) => s.id == id);
+final Map<String, Species> _byId = {for (final s in allSpecies.reversed) s.id: s};
+Species speciesById(String id) => _byId[id] ?? (throw StateError('species $id'));
 
 /// Caractère de chaque espèce dans le mini-jeu de ferrage (nom d'un style de `ReelStyle`).
 /// simple : va-et-vient régulier ; nerveux : petits bonds rapides et fréquents ;

@@ -223,6 +223,15 @@ void main() {
       ..seenDots['shop'] = 'vu';
     final good = rich.exportSave();
 
+    test('un nombre écrit hors limite par le navigateur ne rend pas la partie illisible', () async {
+      final j = jsonDecode(good) as Map<String, dynamic>;
+      final p = await saved({'save_v1': jsonEncode({...j, 'xp': 1.2e19, 'gold': 1e21, 'scales': 4321})});
+      expect(p.loadProblem, isNull);
+      expect(p.gold, Upgrade.maxSafeGold);
+      expect(p.xp, Upgrade.maxSafeGold);
+      expect(p.scales, 4321);
+    });
+
     test('relue à l\'identique', () async {
       final p = await saved({'save_v1': good});
       expect(p.level, 20);

@@ -1,0 +1,4 @@
+# Isole la page : le navigateur autorise alors le moteur rapide du jeu à dessiner sur plusieurs cœurs.
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: credentialless

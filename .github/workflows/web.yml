@@ -54,7 +54,7 @@ jobs:
 
       - name: Version navigateur
         run: |
-          flutter build web --release --no-web-resources-cdn --no-wasm-dry-run --dart-define=BUILD=web-${{ github.run_number }}
+          flutter build web --release --wasm --no-web-resources-cdn --dart-define=BUILD=web-${{ github.run_number }}
           node tool/finish_web.mjs
 
       # La clé ne sert qu'ici, après les tests. Seul le projet Pages « snibawfishing » et sa base sont touchés.

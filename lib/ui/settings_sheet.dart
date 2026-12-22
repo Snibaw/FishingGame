@@ -75,8 +75,8 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
                 if (!kIsWeb) _Toggle(tr('Vibrations', 'Vibration'), Icons.vibration_rounded, Feel.hapticsOn, (v) => set(() => Feel.setHaptics(v))),
               ]),
               _Group(tr('Affichage', 'Display'), [
-                _Toggle(tr('60 images par seconde', '60 frames per second'), Icons.speed_rounded, Feel.targetFps >= 60, (v) => set(() => Feel.setTargetFps(v ? 60 : 30)),
-                    hint: tr('Coupé : 30, la batterie dure plus longtemps', 'Off: 30, the battery lasts longer')),
+                _Toggle(tr('Fluidité maximale', 'Maximum smoothness'), Icons.speed_rounded, Feel.targetFps >= 60, (v) => set(() => Feel.setTargetFps(v ? 60 : 30)),
+                    hint: tr('Coupé : 30 images par seconde, la batterie dure plus longtemps', 'Off: 30 frames per second, the battery lasts longer')),
                 _Toggle(tr('Effets doux', 'Soft effects'), Icons.blur_on_rounded, Feel.calmEffects, (v) => set(() => Feel.setCalmEffects(v)),
                     hint: tr('Moins de flashs et de secousses', 'Fewer flashes and shakes')),
                 _Toggle(tr('Compteur d\'images', 'Frame counter'), Icons.timer_rounded, Feel.showFps, (v) => set(() => Feel.setShowFps(v))),

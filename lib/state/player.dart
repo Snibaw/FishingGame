@@ -3218,7 +3218,17 @@ class Player extends ChangeNotifier {
     }
   }
 
-  void _fromJson(Map<String, dynamic> j) {
+  /// Un entier au-delà de la limite se relit comme un nombre à virgule sur Android et dans le moteur rapide
+  /// du navigateur : on le ramène à la limite plutôt que de juger la partie illisible.
+  static Object? _bounded(Object? v) => switch (v) {
+        double() when v.abs() >= Upgrade.maxSafeGold => v < 0 ? -Upgrade.maxSafeGold : Upgrade.maxSafeGold,
+        final Map<String, dynamic> m => {for (final e in m.entries) e.key: _bounded(e.value)},
+        final List<dynamic> l => [for (final x in l) _bounded(x)],
+        _ => v,
+      };
+
+  void _fromJson(Map<String, dynamic> json) {
+    final j = _bounded(json)! as Map<String, dynamic>;
     seenDots.clear();
     if (j['seenDots'] case final Map dots) {
       seenDots.addAll({for (final e in dots.entries) '${e.key}': '${e.value}'});

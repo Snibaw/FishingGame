@@ -12,6 +12,7 @@ _flutter.loader.load({
       try {
         await navigator.serviceWorker.register('sw.js');
         const reg = await navigator.serviceWorker.ready;
+        reg.update().catch(() => {}); // Cherche une version neuve tout de suite, sans attendre que le navigateur y pense.
         // Le moteur d'affichage choisi par ce navigateur a été chargé avant la copie : on la complète.
         const moteur = performance.getEntriesByType('resource').map((r) => new URL(r.name)).filter((u) => u.origin === location.origin && u.pathname.startsWith('/canvaskit/')).map((u) => u.pathname);
         reg.active.postMessage({ garde: [...new Set(moteur)] });

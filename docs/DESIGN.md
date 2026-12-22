@@ -173,5 +173,9 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - Pendant une descente accélérée, aucun poisson ordinaire ne gêne.
 - Tous les menus sont grands, défilent et se ferment en touchant à côté.
 - Un niveau vendu a toujours un effet (vérifié par `test/progress_test.dart`).
+- Le jeu suit le rythme de l'écran (60, 90 ou 120 images par seconde) : un mouvement se calcule avec le temps écoulé,
+  jamais par image. La fluidité se mesure avec une partie de très haut niveau.
+- Le site utilise le moteur rapide de Flutter (WebAssembly) sur Chrome et Edge, le classique ailleurs, dont l'iPhone.
+  `web/_headers` lui permet de dessiner sur plusieurs cœurs : ne pas l'enlever.
 - Une sauvegarde abîmée n'est jamais écrasée : copie de secours, copies des deux derniers jours, mise de côté.
 - La clé de signature vit dans les secrets GitHub, jamais dans le dépôt, qui est public.

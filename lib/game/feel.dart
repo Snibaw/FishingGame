@@ -60,6 +60,8 @@ class Feel {
   static bool calmEffects = false;
   static bool showFps = false;
   static bool hapticsOn = true;
+
+  /// 60 : aussi fluide que l'écran le permet (90 ou 120 compris). 30 : pour économiser la batterie.
   static int targetFps = 60;
   static final currentFps = ValueNotifier<int>(60);
 

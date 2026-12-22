@@ -11,7 +11,7 @@ const files = () => readdirSync(root, { recursive: true, withFileTypes: true })
 // Musiques .ogg (Safari ne les lit pas, web/music a les .mp3), plans de débogage, moteurs jamais utilisés et fichiers cachés.
 for (const f of files()) {
   const p = relative(root, f);
-  const engine = p.startsWith('canvaskit/') && !/^canvaskit\/(chromium\/)?canvaskit\.(js|wasm)$/.test(p);
+  const engine = p.startsWith('canvaskit/') && !/^canvaskit\/((chromium\/)?canvaskit|skwasm(_heavy)?)\.(js|wasm)$/.test(p);
   if (p.split('/').at(-1).startsWith('.') || p.endsWith('.ogg') || p.endsWith('.symbols') || p.endsWith('.map') || engine) rmSync(f);
 }
 rmSync(join(root, 'flutter_service_worker.js'), { force: true });
@@ -20,7 +20,7 @@ const list = {};
 let bytes = 0;
 for (const f of files().sort()) {
   const p = `/${relative(root, f)}`;
-  if (['/sw.js', '/confidentialite.html', '/connexion.html', '/supprimer-compte.html'].includes(p)) continue;
+  if (['/sw.js', '/_headers', '/confidentialite.html', '/connexion.html', '/supprimer-compte.html'].includes(p)) continue;
   const size = statSync(f).size;
   if (size > 25 * 1024 * 1024) throw new Error(`${p} dépasse 25 Mo, la limite de Cloudflare`);
   bytes += size;

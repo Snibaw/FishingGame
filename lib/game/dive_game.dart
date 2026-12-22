@@ -1073,9 +1073,10 @@ class DiveGame extends FlameGame {
       _init();
       _frameDirty = true;
     } else {
-      final minStep = 1.0 / Feel.targetFps;
+      // Fluidité maximale : on suit chaque image de l'écran (60, 90 ou 120 par seconde). Comparer à 1/60 pile
+      // en sautait, car deux images arrivent parfois un rien trop tôt.
       _frameAccum += dt;
-      if (_frameAccum < minStep) return;
+      if (dt <= 0 || (Feel.targetFps < 60 && _frameAccum < 1 / 30 - 0.004)) return;
       dt = min(_frameAccum, 1 / 15);
       _frameAccum = 0;
       _frameDirty = true;
@@ -1216,7 +1217,7 @@ class DiveGame extends FlameGame {
       if (age > 1.6) {
         bubbles.removeAt(i);
       } else {
-        bubbles[i] = (bx + sin(age * 6 + by) * 0.4, by - 55 * dt, age + dt);
+        bubbles[i] = (bx + sin(age * 6 + by) * 24 * dt, by - 55 * dt, age + dt);
       }
     }
     final baseFishDt = _powerOn('gel') ? 0.0 : (_powerOn('ralenti') ? dt * 0.3 : dt);
@@ -3473,16 +3474,20 @@ class DiveGame extends FlameGame {
     if (repBottle != null && takenBottles > 0) drawGroup(repBottle, takenBottles, _bottlePop);
 
     final inBossFight = _boss != null;
-    if (inBossFight) {
+    bool onScreen(SwimmingFish f) => f.y >= camY - 100 && f.y <= camY + h + 100;
+    // Une couche transparente plein écran coûte cher : seulement s'il y a un poisson à y mettre.
+    final bossLayer = inBossFight && fishes.any((f) => f != hooked && onScreen(f) && !caughtFish.contains(f));
+    if (bossLayer) {
       canvas.saveLayer(null, Paint()..color = const Color(0x33FFFFFF));
     }
     // Pendant une descente accélérée, les poissons ordinaires passent en arrière-plan.
     final calm = inBossFight ? 0.0 : boosts.calm;
     bool front(SwimmingFish f) => f.s.boss || f.mount || f.isAnnounced;
-    if (calm > 0.02 && boosts.path?.kind != PathKind.grotte) {
+    bool faded(SwimmingFish f) => !front(f) && onScreen(f) && !caughtFish.contains(f);
+    if (calm > 0.02 && boosts.path?.kind != PathKind.grotte && fishes.any(faded)) {
       canvas.saveLayer(null, Paint()..color = Color.fromRGBO(255, 255, 255, 1 - 0.8 * calm));
       for (final f in fishes) {
-        if (front(f) || caughtFish.contains(f) || f.y < camY - 100 || f.y > camY + h + 100) continue;
+        if (!faded(f)) continue;
         drawFish(canvas, f.s, Offset(f.x, f.y), length: f.len, dir: f.dir, wobble: f.wobble, variant: f.variant, mutation: f.mutation);
       }
       canvas.restore();
@@ -3491,7 +3496,7 @@ class DiveGame extends FlameGame {
       if (caughtFish.contains(f)) continue;
       if (inBossFight && f == hooked) continue;
       if (calm > 0.02 && !front(f)) continue;
-      if (f.y < camY - 100 || f.y > camY + h + 100) continue;
+      if (!onScreen(f)) continue;
       final closed = f.closedT > 0;
       // Pas de halo doré autour des boss ; les variantes à sprite dessinent déjà leur halo dans _drawSprite.
       if (!inBossFight && !closed && f.isAnnounced && !f.s.boss && !(Sprites.fish[f.s.id] != null && f.variant != Variant.normal)) {
@@ -3533,9 +3538,7 @@ class DiveGame extends FlameGame {
         _drawNewStar(canvas, Offset(f.x + f.len * 0.35, f.y - f.h * 0.6 - 8));
       }
     }
-    if (inBossFight) {
-      canvas.restore();
-    }
+    if (bossLayer) canvas.restore();
     boosts.drawGiantMark(canvas);
     _drawAsh(canvas, h);
 
@@ -4135,14 +4138,7 @@ class DiveGame extends FlameGame {
             ..strokeCap = StrokeCap.round
             ..color = const Color(0x99FFD166));
     }
-    final icon = powerIcons[slot.id] ?? Icons.bolt_rounded;
-    final tp = TextPainter(
-      text: TextSpan(
-        text: String.fromCharCode(icon.codePoint),
-        style: TextStyle(fontFamily: icon.fontFamily, fontSize: 34, color: ready || active ? const Color(0xFFFFFFFF) : const Color(0x66FFFFFF)),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
+    final tp = _icon(powerIcons[slot.id] ?? Icons.bolt_rounded, 34, ready || active ? const Color(0xFFFFFFFF) : const Color(0x66FFFFFF));
     tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
     // Pastille : utilisations restantes.
     final b = c + const Offset(powerRadius * 0.72, -powerRadius * 0.72);
@@ -4182,11 +4178,7 @@ class DiveGame extends FlameGame {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 3
           ..color = on ? const Color(0xFFFFD166) : const Color(0xFF8FDCD3));
-    final icon = on ? Icons.lock_rounded : Icons.lock_open_rounded;
-    final tp = TextPainter(
-      text: TextSpan(text: String.fromCharCode(icon.codePoint), style: TextStyle(fontFamily: icon.fontFamily, fontSize: 30, color: const Color(0xFFFFFFFF))),
-      textDirection: TextDirection.ltr,
-    )..layout();
+    final tp = _icon(on ? Icons.lock_rounded : Icons.lock_open_rounded, 30);
     tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
     // Attente avant le prochain changement : un arc qui se vide.
     final wait = _lockReadyAt - clock;
@@ -4215,29 +4207,35 @@ class DiveGame extends FlameGame {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 3
           ..color = const Color(0xFFFF8A65));
-    const icon = Icons.content_cut_rounded;
-    final tp = TextPainter(
-      text: TextSpan(text: String.fromCharCode(icon.codePoint), style: TextStyle(fontFamily: icon.fontFamily, fontSize: 30, color: const Color(0xFFFFFFFF))),
-      textDirection: TextDirection.ltr,
-    )..layout();
+    final tp = _icon(Icons.content_cut_rounded, 30);
     tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
     final b = c + const Offset(powerRadius * 0.72, -powerRadius * 0.72);
     canvas.drawCircle(b, 11, Paint()..color = const Color(0xFFFF8A65));
     _text(canvas, '$cutsLeft', b - const Offset(0, 9), size: 13, bold: true, center: true, color: const Color(0xFF4A2E17));
   }
 
+  (Zone, bool)? _countedZone;
+  (int, int) _zoneCount = (0, 0);
+
+  /// Espèces connues et espèces en tout dans la région : comptées en y entrant, pas à chaque image.
+  (int, int) _zoneSpecies(bool abyss) {
+    if (_countedZone != (zone, abyss)) {
+      _countedZone = (zone, abyss);
+      final fish = allSpecies.where((s) =>
+          !s.boss && s.world == realm && (abyss ? s.minDepth >= abyssDepth : s.minDepth < abyssDepth) && s.minDepth <= zone.bottom && s.maxDepth >= zone.top);
+      _zoneCount = (fish.where((s) => stats.cards.known.contains(s.id)).length, fish.length);
+    }
+    return _zoneCount;
+  }
+
   void _drawHud(Canvas canvas, double w, double h) {
     final depth = (hookY / ppm).round();
     _text(canvas, '$depth m', Offset(w - 66, 40), size: 26, outline: true, alignRight: true);
     _text(canvas, zone.label, Offset(w - 66, 74), size: 12, outline: true, alignRight: true, color: const Color(0xFFB2EBF2));
-    final inAbyssHud = depth >= abyssDepth && stats.abyssOpen;
-    final zoneFish = allSpecies
-        .where((s) => !s.boss && s.world == realm && (inAbyssHud ? s.minDepth >= abyssDepth : s.minDepth < abyssDepth) && s.minDepth <= zone.bottom && s.maxDepth >= zone.top)
-        .toList();
-    final fishCaught = zoneFish.where((s) => stats.cards.known.contains(s.id)).length;
+    final (fishCaught, fishTotal) = _zoneSpecies(depth >= abyssDepth && stats.abyssOpen);
     _text(
       canvas,
-      tr('$fishCaught/${zoneFish.length} espèces', '$fishCaught/${zoneFish.length} species'),
+      tr('$fishCaught/$fishTotal espèces', '$fishCaught/$fishTotal species'),
       Offset(w - 66, 91),
       size: 11,
       outline: true,
@@ -4548,6 +4546,29 @@ class DiveGame extends FlameGame {
   final Map<String, (TextPainter, TextPainter?)> _tpCache = {};
   static const int _maxTpCache = 120;
 
+  /// Texte déjà mis en page : [make] n'est appelé que s'il ne l'a pas encore été, car la mise en page coûte cher.
+  (TextPainter, TextPainter?) _laidOut(String key, (TextPainter, TextPainter?) Function() make) {
+    final known = _tpCache[key];
+    if (known != null) return known;
+    if (_tpCache.length >= _maxTpCache) {
+      final oldest = _tpCache.remove(_tpCache.keys.first);
+      oldest?.$1.dispose();
+      oldest?.$2?.dispose();
+    }
+    return _tpCache[key] = make();
+  }
+
+  /// Icône d'un bouton, prête à dessiner.
+  TextPainter _icon(IconData icon, double size, [Color color = const Color(0xFFFFFFFF)]) => _laidOut(
+      'icone|${icon.codePoint}|$size|${color.toARGB32()}',
+      () => (
+            TextPainter(
+              text: TextSpan(text: String.fromCharCode(icon.codePoint), style: TextStyle(fontFamily: icon.fontFamily, fontSize: size, color: color)),
+              textDirection: TextDirection.ltr,
+            )..layout(),
+            null
+          )).$1;
+
   /// Texte du jeu. [outline] : contour épais sombre, façon jeu (lisible sur tous les fonds).
   void _text(Canvas canvas, String s, Offset at,
       {double size = 14,
@@ -4560,8 +4581,7 @@ class DiveGame extends FlameGame {
       bool shadow = true}) {
     final alpha = color.a;
     final key = '$s|$size|${color.toARGB32()}|$bold|$center|$alignRight|$maxWidth|$outline|$shadow';
-    var pair = _tpCache[key];
-    if (pair == null) {
+    final (tp, o) = _laidOut(key, () {
       TextPainter make(TextStyle st) => TextPainter(
             textAlign: center ? TextAlign.center : TextAlign.left,
             text: TextSpan(text: s, style: st),
@@ -4587,16 +4607,8 @@ class DiveGame extends FlameGame {
           shadows: [Shadow(color: const Color(0xFF000000).withValues(alpha: 0.35 * alpha), offset: const Offset(0, 2), blurRadius: 2)],
         ));
       }
-      pair = (tp, o);
-      if (_tpCache.length >= _maxTpCache) {
-        final oldest = _tpCache.keys.first;
-        final evicted = _tpCache.remove(oldest);
-        evicted?.$1.dispose();
-        evicted?.$2?.dispose();
-      }
-      _tpCache[key] = pair;
-    }
-    final (tp, o) = pair;
+      return (tp, o);
+    });
     var dx = at.dx;
     if (center) dx -= tp.width / 2;
     if (alignRight) dx -= tp.width;
@@ -4610,13 +4622,18 @@ class DiveGame extends FlameGame {
     final age = bannerTotal - bannerTime;
     final pop = age < 0.25 ? Curves.easeOutBack.transform((age / 0.25).clamp(0.0, 1.0)) : 1.0;
     final accent = bannerColor == const Color(0xFFFFFFFF) ? const Color(0xFF20C3B5) : bannerColor;
-    final tp = TextPainter(
-      textAlign: TextAlign.center,
-      text: TextSpan(
-          text: banner,
-          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Color(0xFF123C4C), letterSpacing: 0.2)),
-      textDirection: TextDirection.ltr,
-    )..layout(maxWidth: w - 80);
+    final (tp, _) = _laidOut(
+        'annonce|$banner|$w',
+        () => (
+              TextPainter(
+                textAlign: TextAlign.center,
+                text: TextSpan(
+                    text: banner,
+                    style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Color(0xFF123C4C), letterSpacing: 0.2)),
+                textDirection: TextDirection.ltr,
+              )..layout(maxWidth: w - 80),
+              null
+            ));
     final r = Rect.fromCenter(center: Offset(w / 2, y + tp.height / 2 + 10), width: tp.width + 36, height: tp.height + 20);
     canvas.save();
     canvas.translate(r.center.dx, r.center.dy);

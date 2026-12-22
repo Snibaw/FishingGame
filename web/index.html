@@ -64,6 +64,7 @@
       bulles.append(b);
     }
 
+    // Le moteur du jeu (rapide si le navigateur le permet, classique sinon) est choisi par flutter_bootstrap.js.
     // Jeu hors ligne : sw.js garde les fichiers. Une version neuve déjà prête prend la main avant le lancement.
     async function versionPrete() {
       if (!('serviceWorker' in navigator)) return;
