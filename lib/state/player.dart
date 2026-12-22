@@ -545,8 +545,11 @@ class Player extends ChangeNotifier {
     return (!raw.isFinite || raw >= Upgrade.maxSafeGold) ? Upgrade.maxSafeGold : max(1, raw.round());
   }
 
+  /// Le changeur ferme tant qu'un défi d'ascension est en cours : pas d'or contre des écailles.
+  bool get exchangerClosed => oaths.isNotEmpty;
+
   bool exchangeScalesForGold(int scalesAmount) {
-    if (scalesAmount <= 0 || scales < scalesAmount) return false;
+    if (exchangerClosed || scalesAmount <= 0 || scales < scalesAmount) return false;
     _syncExchangerRecords();
     final gain = exchangeGain(scalesAmount);
     scales -= scalesAmount;

@@ -40,6 +40,11 @@ void main() {
     final spare = again.cards.firstWhere((id) => !again.isEquipped(id));
     expect(again.toggleEquip(spare), isFalse);
 
+    // Pas d'or contre des écailles tant qu'un défi est en cours.
+    again.scales = 1000;
+    expect(again.exchangeScalesForGold(100), isFalse);
+    expect(again.scales, 1000);
+
     // Abandonner le défi rend les emplacements, déjà remplis.
     again.dropOath(Oath.mainLegere);
     expect(again.usedSlots, 14);
