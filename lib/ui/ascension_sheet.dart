@@ -117,9 +117,13 @@ class _Ascension extends StatelessWidget {
               Text(tr('Les cales de tes bateaux sont récoltées juste avant.', 'Your boats\' holds are collected right before.'),
                   style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13.5)),
             ],
-            if (p.oath case final o?) _CurrentOath(player: p, oath: o),
+            if (p.oaths.isNotEmpty) ...[
+              _Title(p.oaths.length > 1 ? tr('Défis en cours', 'Current challenges') : tr('Défi en cours', 'Current challenge'), _violet,
+                  Icons.local_fire_department_rounded),
+              for (final o in Oath.values.where(p.oaths.contains)) _CurrentOath(player: p, oath: o),
+            ],
             if (p.ascensions >= Player.oathMinAscension - 1) ...[
-              _Title(tr('Défi du prochain cycle', 'Challenge for the next cycle'), _violet, Icons.local_fire_department_rounded),
+              _Title(tr('Défis du prochain cycle', 'Challenges for the next cycle'), _violet, Icons.local_fire_department_rounded),
               for (final o in Oath.values) _OathTile(player: p, oath: o),
             ],
           ],
@@ -145,7 +149,7 @@ class _Ascension extends StatelessWidget {
   }
 
   Future<void> _confirm(BuildContext context, int pearls) async {
-    final o = player.nextOath;
+    final next = Oath.values.where(player.nextOaths.contains);
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => Dialog(
@@ -157,7 +161,7 @@ class _Ascension extends StatelessWidget {
             const SizedBox(height: 8),
             Text(tr('Tu gagnes ${shortNumber(pearls)} perles. Ton or et ta canne repartent de zéro.', 'You earn ${shortNumber(pearls)} pearls. Your gold and rod start from scratch.'),
                 textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontSize: 15)),
-            if (o != null) ...[
+            for (final o in next) ...[
               const SizedBox(height: 8),
               Text(tr('Défi ${o.label} : ${o.penalty.toLowerCase()}, pendant tout le cycle.', '${o.label} challenge: ${o.penalty.toLowerCase()}, for the whole cycle.'),
                   textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF7A4DB8), fontSize: 15, fontWeight: FontWeight.w800)),
@@ -340,7 +344,7 @@ class _Ranks extends StatelessWidget {
       ]);
 }
 
-/// Le défi en cours : le rang visé, et le bouton pour abandonner.
+/// Un défi en cours : le rang visé, et le bouton pour abandonner.
 class _CurrentOath extends StatelessWidget {
   const _CurrentOath({required this.player, required this.oath});
   final Player player;
@@ -350,9 +354,8 @@ class _CurrentOath extends StatelessWidget {
   Widget build(BuildContext context) {
     final rank = player.oathRankOf(oath), reached = Oath.rankAt(player.level);
     final next = max(rank, reached);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _Title(tr('Défi en cours', 'Current challenge'), _violet, Icons.local_fire_department_rounded),
-      Container(
+    return Container(
+        margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
             color: Sea.cream, borderRadius: BorderRadius.circular(16), border: Border.all(color: _violet, width: 3)),
@@ -360,7 +363,7 @@ class _CurrentOath extends StatelessWidget {
           Row(children: [
             Expanded(child: Text(oath.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15.5))),
             TextButton(
-              onPressed: player.dropOath,
+              onPressed: () => player.dropOath(oath),
               child: Text(tr('Abandonner', 'Give up'), style: TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800)),
             ),
           ]),
@@ -374,8 +377,7 @@ class _CurrentOath extends StatelessWidget {
           const SizedBox(height: 8),
           _Ranks(oath: oath, rank: rank, reached: reached),
         ]),
-      ),
-    ]);
+    );
   }
 }
 
@@ -386,12 +388,12 @@ class _OathTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final on = player.nextOath == oath;
+    final on = player.nextOaths.contains(oath);
     final bonus = player.oathBonus(oath);
     return GestureDetector(
       onTap: () {
         Feel.select();
-        player.chooseNextOath(oath);
+        player.toggleNextOath(oath);
       },
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
@@ -403,7 +405,7 @@ class _OathTile extends StatelessWidget {
         ),
         child: Column(children: [
           Row(children: [
-            Icon(on ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: _violet, size: 26),
+            Icon(on ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded, color: _violet, size: 26),
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

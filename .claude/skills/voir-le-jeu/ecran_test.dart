@@ -7,6 +7,7 @@ import 'dart:math';
 import 'package:flame/game.dart' show GameWidget;
 import 'package:fishing_evolved/data/boss_stars.dart';
 import 'package:fishing_evolved/data/cards.dart';
+import 'package:fishing_evolved/data/endgame.dart' show Oath;
 import 'package:fishing_evolved/data/features.dart';
 import 'package:fishing_evolved/data/species.dart';
 import 'package:fishing_evolved/data/town.dart';
@@ -23,7 +24,9 @@ import 'package:fishing_evolved/state/player.dart';
 import 'package:fishing_evolved/state/visit.dart';
 import 'package:fishing_evolved/ui/boss_book.dart';
 import 'package:fishing_evolved/ui/cards_sheet.dart';
-import 'package:fishing_evolved/ui/endgame_sheets.dart' show showAquariumSheet, showConstellationsSheet, showEstateSheet, showMonumentsSheet;
+import 'package:fishing_evolved/ui/endgame_sheets.dart'
+    show showAquariumSheet, showConstellationsSheet, showEstateSheet, showMonumentsSheet, showPrepareSheet;
+import 'package:fishing_evolved/ui/fx.dart' show showAscensionFx;
 import 'package:fishing_evolved/ui/home_screen.dart';
 import 'package:fishing_evolved/ui/port.dart';
 import 'package:fishing_evolved/ui/road.dart';
@@ -39,6 +42,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 String _env(String key, String or) => Platform.environment[key] ?? or;
+
+/// Les quatre défis en cours, deux choisis pour le prochain cycle.
+void _oaths(Player p) => p
+  ..oaths = Oath.values.toSet()
+  ..nextOaths = {Oath.mainsNues, Oath.plein}
+  ..oathRanks[Oath.mainsNues] = 1;
 
 /// Les menus qu'on peut photographier : ajouter ici celui qu'on vient de modifier.
 final Map<String, void Function(BuildContext, Player)> _menus = {
@@ -97,6 +106,16 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
   'etoiles': (c, p) => showBossResult(c, p, const BossResult('boss_kraken', won: true, errors: 0, seconds: 12.4), won: p.recordBossFight(const BossResult('boss_kraken', won: true, errors: 0, seconds: 12.4))),
   'essai': (c, p) => showBossBook(c, p, test: true),
   'ascension': showAscensionSheet,
+  // Les quatre défis d'ascension en cours, deux déjà choisis pour la suite.
+  'defis': (c, p) {
+    _oaths(p);
+    showAscensionSheet(c, p);
+  },
+  'preparer': (c, p) {
+    _oaths(p);
+    showPrepareSheet(c, p, onShop: () {});
+  },
+  'ascension_faite': (c, p) => showAscensionFx(c, 4, 3, 2, oaths: [for (final o in Oath.values) (o, o.index % 3, 2)]),
   'boutique': showShopSheet,
   'bateaux': showSkinsSheet,
   'hamecons': (c, p) => showSkinsSheet(c, p, tab: 1),

@@ -87,7 +87,7 @@ Future<void> showPrepareSheet(BuildContext context, Player player, {required Voi
           padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(tr('Préparer la plongée', 'Prepare the dive'), style: Sea.titleStyle, textAlign: TextAlign.center),
-            if (player.oath case final o?)
+            if (player.oaths.isNotEmpty)
               Container(
                 margin: const EdgeInsets.only(top: 10),
                 padding: const EdgeInsets.all(12),
@@ -96,8 +96,11 @@ Future<void> showPrepareSheet(BuildContext context, Player player, {required Voi
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: const Color(0xFF7A4DB8), width: 2),
                 ),
-                child: Text(tr('Défi du cycle, ${o.label} : ${o.penalty.toLowerCase()}.', 'Cycle challenge, ${o.label}: ${o.penalty.toLowerCase()}.'),
-                    style: const TextStyle(color: Color(0xFF5B3593), fontWeight: FontWeight.w800, fontSize: 14.5)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 4, children: [
+                  for (final o in Oath.values.where(player.oaths.contains))
+                    Text(tr('Défi ${o.label} : ${o.penalty.toLowerCase()}.', '${o.label} challenge: ${o.penalty.toLowerCase()}.'),
+                        style: const TextStyle(color: Color(0xFF5B3593), fontWeight: FontWeight.w800, fontSize: 14.5)),
+                ]),
               ),
             if (depths.length > 1) ...[
               _PrepTitle(tr('Départ', 'Start')),

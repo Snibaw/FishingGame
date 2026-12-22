@@ -1446,13 +1446,13 @@ class _LivelyCardState extends State<LivelyCard> with SingleTickerProviderStateM
 
 /// Ascension : l'écran blanchit, un rayon de lumière monte, l'icône s'élève, puis le nouveau
 /// compteur et les bonus apparaissent.
-/// [oath] : défi tenu pendant le cycle, avec son rang avant et après.
-Future<void> showAscensionFx(BuildContext context, int ascensions, double mult, double scaleMult, {(Oath, int, int)? oath}) =>
-    _overlay(context, _AscensionFx(ascensions, mult, scaleMult, oath));
+/// [oaths] : défis tenus pendant le cycle, avec leur rang avant et après.
+Future<void> showAscensionFx(BuildContext context, int ascensions, double mult, double scaleMult, {List<(Oath, int, int)> oaths = const []}) =>
+    _overlay(context, _AscensionFx(ascensions, mult, scaleMult, oaths));
 
 class _AscensionFx extends StatefulWidget {
-  const _AscensionFx(this.count, this.mult, this.scaleMult, this.oath);
-  final (Oath, int, int)? oath;
+  const _AscensionFx(this.count, this.mult, this.scaleMult, this.oaths);
+  final List<(Oath, int, int)> oaths;
   final int count;
   final double mult, scaleMult;
 
@@ -1560,7 +1560,7 @@ class _AscensionFxState extends State<_AscensionFx> with TickerProviderStateMixi
                               SizedBox(width: 6),
                               GameIcon('pearl', size: 26),
                             ]),
-                            if (widget.oath case (final o, final before, final after)) ...[
+                            for (final (o, before, after) in widget.oaths) ...[
                               const SizedBox(height: 8),
                               Text(
                                   after > before

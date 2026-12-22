@@ -197,7 +197,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 8;
+  static const saveFormat = 9;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -699,8 +699,8 @@ class Player extends ChangeNotifier {
   double lastCycleDepth = 0;
   int lastCycleGold = 0;
   int lastCycleBosses = 0;
-  /// Défi qui vient d'être tenu, avec son rang avant et après l'ascension (null : pas de défi).
-  (Oath, int, int)? lastOathResult;
+  /// Défis qui viennent d'être tenus, avec leur rang avant et après l'ascension (vide : pas de défi).
+  List<(Oath, int, int)> lastOathResults = const [];
 
   /// Or gagné pendant le cycle en cours, et meilleure plongée du cycle dans chaque monde.
   /// Les quêtes et les cadeaux suivent ces montants : ils restent intéressants à tout moment du jeu.
@@ -726,16 +726,14 @@ class Player extends ChangeNotifier {
     for (final b in bossesBeaten) {
       ascensionBossBonus += trophyBosses.add(b) ? 0.05 : 0.005;
     }
-    // Défi tenu jusqu'au bout : le niveau atteint donne son rang.
-    lastOathResult = null;
-    if (oath case final o?) {
-      final before = oathRankOf(o);
-      oathRanks[o] = max(before, Oath.rankAt(level));
-      oathCycles++;
-      lastOathResult = (o, before, oathRankOf(o));
+    // Défis tenus jusqu'au bout : le niveau atteint donne son rang à chacun.
+    lastOathResults = [for (final o in oaths) (o, oathRankOf(o), max(oathRankOf(o), Oath.rankAt(level)))];
+    for (final (o, _, after) in lastOathResults) {
+      oathRanks[o] = after;
     }
-    oath = nextOath;
-    nextOath = null;
+    if (oaths.isNotEmpty) oathCycles++;
+    oaths = nextOaths;
+    nextOaths = {};
     ascensions++;
     final leftover = max(0, pendingCardPicks);
     xp = 0;
@@ -886,7 +884,7 @@ class Player extends ChangeNotifier {
   Set<String> get activeCards {
     // Défi « Main légère » : seules les dix premières cartes équipées comptent (les plus rares d'abord).
     var worn = equippedCards;
-    if (oath == Oath.mainLegere && worn.length > 10) {
+    if (oaths.contains(Oath.mainLegere) && worn.length > 10) {
       final list = worn.where(cards.contains).map(cardById).whereType<CardDef>().toList()
         ..sort((a, b) => b.rarity.index != a.rarity.index
             ? b.rarity.index - a.rarity.index
@@ -1632,7 +1630,7 @@ class Player extends ChangeNotifier {
   double get worldCycleBest => cycleBestDepthOf(world);
 
   /// Le défi « Souffle court » oblige à partir de la surface.
-  bool get startDepthForbidden => oath == Oath.souffleCourt;
+  bool get startDepthForbidden => oaths.contains(Oath.souffleCourt);
 
   List<double> get availableStartDepths {
     if (startDepthForbidden) return const [0];
@@ -1924,14 +1922,14 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
-  // --- Défis d'ascension (Ascension 3+) : une contrainte pour tout un cycle, un bonus permanent à la clé ---
+  // --- Défis d'ascension (Ascension 3+) : de une à quatre contraintes pour tout un cycle, un bonus permanent chacune ---
 
-  /// Défi du cycle en cours, défi choisi pour le prochain, et réussites de chacun.
-  Oath? oath, nextOath;
+  /// Défis du cycle en cours, défis choisis pour le prochain (leurs contraintes s'additionnent), et rangs de chacun.
+  Set<Oath> oaths = {}, nextOaths = {};
   final Map<Oath, int> oathRanks = {};
   int oathRankOf(Oath o) => oathRanks[o] ?? 0;
 
-  /// Ascensions faites en tenant un défi, quel que soit le rang.
+  /// Ascensions faites en tenant au moins un défi, quel que soit le rang.
   int oathCycles = 0;
 
   /// Réussites d'avant les rangs (+10 % ou +3 s chacune) : elles restent acquises, en plus des rangs.
@@ -1942,14 +1940,20 @@ class Player extends ChangeNotifier {
       o.rankGains.take(oathRankOf(o)).fold(0, (a, b) => a + b) + (oathLegacy[o] ?? 0) * (o == Oath.souffleCourt ? 3 : 10);
   static const oathMinAscension = 3;
 
-  void chooseNextOath(Oath? o) {
-    nextOath = nextOath == o ? null : o;
+  /// Les parties d'avant le format 9 n'ont qu'un défi, écrit seul (ou null) au lieu d'une liste.
+  static Set<Oath> _readOaths(Object? saved) => {
+        for (final name in saved is List ? saved : [saved]) ?Oath.byName(name as String?),
+      };
+
+  /// Coche ou décoche un défi pour le prochain cycle.
+  void toggleNextOath(Oath o) {
+    if (!nextOaths.remove(o)) nextOaths.add(o);
     _changed();
   }
 
-  /// Abandonner le défi en cours : la contrainte s'arrête, la récompense aussi.
-  void dropOath() {
-    oath = null;
+  /// Abandonner un défi en cours : sa contrainte s'arrête, sa récompense aussi. Les autres continuent.
+  void dropOath(Oath o) {
+    oaths.remove(o);
     _changed();
   }
 
@@ -3113,8 +3117,8 @@ class Player extends ChangeNotifier {
         'lcGold': lastCycleGold,
         'lcBoss': lastCycleBosses,
         'cyGold': cycleGoldEarned,
-        'oath': oath?.name,
-        'oathNext': nextOath?.name,
+        'oath': [for (final o in oaths) o.name],
+        'oathNext': [for (final o in nextOaths) o.name],
         'oathRanks': {for (final e in oathRanks.entries) e.key.name: e.value},
         'oathCycles': oathCycles,
         'oathWins': {for (final e in oathLegacy.entries) e.key.name: e.value},
@@ -3377,8 +3381,8 @@ class Player extends ChangeNotifier {
     lastCycleDepth = (j['lcDepth'] as num?)?.toDouble() ?? 0;
     lastCycleGold = j['lcGold'] as int? ?? 0;
     lastCycleBosses = j['lcBoss'] as int? ?? 0;
-    oath = Oath.byName(j['oath']);
-    nextOath = Oath.byName(j['oathNext']);
+    oaths = _readOaths(j['oath']);
+    nextOaths = _readOaths(j['oathNext']);
     if (startDepthForbidden) startDepth = 0;
     oathLegacy.clear();
     oathRanks.clear();

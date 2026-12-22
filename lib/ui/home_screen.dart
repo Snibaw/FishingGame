@@ -380,7 +380,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Future<void> _ascension() async {
     final done = await showAscensionSheet(context, player);
     if (done && mounted) {
-      await showAscensionFx(context, player.ascensions, player.ascensionGoldMult, player.ascensionScaleMult, oath: player.lastOathResult);
+      await showAscensionFx(context, player.ascensions, player.ascensionGoldMult, player.ascensionScaleMult, oaths: player.lastOathResults);
     }
     await _pickAscensionCard();
     // Le tirage de palier (classique, rare, épique ou légendaire selon le niveau atteint).
@@ -423,7 +423,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final p = player;
     final depths = p.availableStartDepths.length > 1;
     final baits = [?p.bait, ?p.bait2];
-    if (!depths && p.ascensions < 6 && baits.isEmpty && p.oath == null) return null;
+    if (!depths && p.ascensions < 6 && baits.isEmpty && p.oaths.isEmpty) return null;
     final n = p.activeCurses.length;
     final parts = [
       if (depths) tr('Départ ${p.startDepth.round()} m', 'Start ${p.startDepth.round()} m'),

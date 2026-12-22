@@ -60,27 +60,27 @@ void main() {
     final p = playerAt(Player.ascensionLevel)..gold0 = 50000000;
     p.buyBoat(BoatType.values.first, DateTime.now().subtract(const Duration(hours: 3)));
     p.bestiary['sardine'] = BestiaryEntry(count: 5, claimed: true);
-    p.oath = Oath.mainsNues;
-    p.chooseNextOath(Oath.souffleCourt);
+    p.oaths = {Oath.mainsNues};
+    p.toggleNextOath(Oath.souffleCourt);
     final scales = p.scales;
     p.ascend();
     expect(p.scales, greaterThan(scales));
     expect(p.gold0, 0);
     expect(p.oathCycles, 1);
-    expect(p.lastOathResult, (Oath.mainsNues, 0, 0));
-    expect(p.oath, Oath.souffleCourt);
-    p.dropOath();
-    expect(p.oath, isNull);
+    expect(p.lastOathResults, [(Oath.mainsNues, 0, 0)]);
+    expect(p.oaths, {Oath.souffleCourt});
+    p.dropOath(Oath.souffleCourt);
+    expect(p.oaths, isEmpty);
     expect(p.oathCycles, 1);
   });
 
   test('défis : le niveau atteint donne le rang, plusieurs d\'un coup, et un rang gagné ne se perd pas', () {
-    final p = playerAt(600)..oath = Oath.plein;
+    final p = playerAt(600)..oaths = {Oath.plein};
     p.ascend();
-    expect(p.lastOathResult, (Oath.plein, 0, 3));
+    expect(p.lastOathResults, [(Oath.plein, 0, 3)]);
     expect(p.oathBonus(Oath.plein), 10 + 15 + 25);
     p.xp = playerAt(120).xp;
-    p.oath = Oath.plein;
+    p.oaths = {Oath.plein};
     p.ascend();
     expect(p.oathRankOf(Oath.plein), 3);
   });
@@ -89,13 +89,56 @@ void main() {
     final p = playerAt(30);
     final air = p.prepareDive().diveTime;
     expect(p.prepareDive().gameSpeed, 1);
-    p.oath = Oath.plein;
+    p.oaths = {Oath.plein};
     expect(p.prepareDive().gameSpeed, 1.3);
-    p.oath = Oath.souffleCourt;
+    p.oaths = {Oath.souffleCourt};
     expect(p.prepareDive().diveTime, closeTo(air * 0.7, 1e-6));
     expect(p.availableStartDepths, [0]);
     p.setStartDepth(400);
     expect(p.startDepth, 0);
+  });
+
+  test('défis : les quatre à la fois s\'additionnent, et chacun gagne son rang', () async {
+    final p = playerAt(300);
+    final power = allCards.firstWhere((c) => c.family == CardFamily.pouvoir);
+    p.cards.addAll([power.id, ...allCards.where((c) => Player.usesSlot(c) && !c.retired).map((c) => c.id).take(14)]);
+    p
+      ..equippedPower = power.id
+      ..ascensions = 3
+      ..equippedCards.addAll(p.cards.where((id) => Player.usesSlot(cardById(id)!)));
+    int worn() => p.activeCards.where((id) => Player.usesSlot(cardById(id)!)).length;
+    expect(p.prepareDive().cards.powers, isNotEmpty);
+    expect(worn(), 14);
+    Oath.values.forEach(p.toggleNextOath);
+    p.toggleNextOath(Oath.plein);
+    expect(p.nextOaths, hasLength(3));
+    p.toggleNextOath(Oath.plein);
+    p
+      ..oaths = p.nextOaths
+      ..nextOaths = {Oath.plein, Oath.mainsNues};
+    final dive = p.prepareDive();
+    expect(dive.cards.powers, isEmpty);
+    expect(dive.gameSpeed, 1.3);
+    expect(worn(), 10);
+    final air = (p..oaths = {Oath.mainLegere}).prepareDive().diveTime;
+    p.oaths = Oath.values.toSet();
+    expect(dive.diveTime, closeTo(air * 0.7, 1e-6));
+    expect(p.availableStartDepths, [0]);
+
+    // La sauvegarde garde les défis en cours et les suivants.
+    final again = Player();
+    expect(await again.importSave(p.exportSave()), isTrue);
+    expect(again.oaths, Oath.values.toSet());
+    expect(again.nextOaths, {Oath.plein, Oath.mainsNues});
+
+    p.ascend();
+    expect(p.lastOathResults, [for (final o in p.oathRanks.keys) (o, 0, 2)]);
+    expect(p.oathRanks, {for (final o in Oath.values) o: 2});
+    expect(p.oathCycles, 1);
+    expect(p.oaths, {Oath.plein, Oath.mainsNues});
+    expect(p.nextOaths, isEmpty);
+    p.dropOath(Oath.plein);
+    expect(p.oaths, {Oath.mainsNues});
   });
 
   test('défis : les réussites d\'avant les rangs restent acquises, y compris sur « Mer agitée »', () async {
@@ -103,10 +146,11 @@ void main() {
       ..remove('oathRanks')
       ..remove('oathCycles')
       ..['oath'] = 'merAgitee'
+      ..['oathNext'] = null
       ..['oathWins'] = {'merAgitee': 1, 'souffleCourt': 2};
     final p = Player();
     expect(await p.importSave(jsonEncode(j)), isTrue);
-    expect(p.oath, Oath.plein);
+    expect(p.oaths, {Oath.plein});
     expect(p.oathBonus(Oath.plein), 10);
     expect(p.oathBonus(Oath.souffleCourt), 6);
     expect(p.oathCycles, 3);
