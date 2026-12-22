@@ -9,9 +9,9 @@ const Set<int> _first = {0}, _second = {1}, _third = {2}, _fourth = {3}, _all = 
 
 /// Améliorations de la canne, achetées en or. Équilibrage centralisé ici.
 enum Upgrade {
-  // Ordre de déblocage voulu par Romain : plomb d'abord, puis du moins au plus intéressant.
+  // Ordre de déblocage voulu par Romain : plomb, puis poumons (pour atteindre vite le premier boss), puis le reste.
   // Plomb et poumons, les plus utiles, coûtent le plus cher et grimpent le plus vite.
-  poumons(Tr('Poumons', 'Lungs'), Tr('Retiens ton souffle plus longtemps pour plonger plus loin', 'Hold your breath longer to dive deeper'), 90, maxLevel: 25, unlockLevel: 6, growth: 1.44, worlds: _all),
+  poumons(Tr('Poumons', 'Lungs'), Tr('Retiens ton souffle plus longtemps pour plonger plus loin', 'Hold your breath longer to dive deeper'), 90, maxLevel: 25, unlockLevel: 3, growth: 1.44, worlds: _all),
   plomb(Tr('Plomb', 'Sinker'), Tr('L\'hameçon descend plus vite (plafonné pour garder du contrôle)', 'The hook goes down faster (capped so you stay in control)'), 70, maxLevel: 25, unlockLevel: 2, growth: 1.44, worlds: _all),
 
   /// Retirée (Romain : un gros hameçon accroche tout et empêche de descendre). Gardée pour les sauvegardes.
