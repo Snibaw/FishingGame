@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../lang.dart';
 import '../data/endgame.dart';
+import '../game/boat_painter.dart' show BoatArt, boatSailor;
 import '../game/feel.dart';
 import '../game/hook_painter.dart';
 import '../game/sprites.dart';
@@ -11,20 +12,24 @@ import 'sheets.dart' show Tabs;
 import 'theme.dart';
 
 /// Un habillage n'est proposé que si son dessin existe.
-bool _drawn(BoatSkin s) => s == BoatSkin.classique || (Sprites.boats['skin_${s.name}'] != null && Sprites.skinMarks[s.name] != null);
+bool _drawn(BoatSkin s) => s == BoatSkin.classique || (Sprites.boats['skin_${s.name}'] != null && Sprites.boatMarks[s.name] != null);
+
+bool _charDrawn(CharSkin s) => s == CharSkin.marin || Sprites.persos[s.name] != null;
 
 bool _hookDrawn(HookSkin s) => s == HookSkin.classique || Sprites.hooks[s.name] != null;
 
-/// Nombre d'habillages gagnés et proposés (bateaux, hameçons et traînées), sans compter ceux de départ.
+/// Nombre d'habillages gagnés et proposés (bateaux, personnages, hameçons et traînées), sans compter ceux de départ.
 (int, int) skinCount(Player p) {
   final boats = BoatSkin.values.skip(1).where(_drawn), hooks = HookSkin.values.skip(1).where(_hookDrawn), trails = TrailSkin.values.skip(1);
+  final sailors = CharSkin.values.skip(2).where(_charDrawn);
   return (
+    sailors.where(p.charUnlocked).length +
     boats.where(p.skinUnlocked).length + hooks.where(p.hookUnlocked).length + trails.where(p.trailUnlocked).length,
-    boats.length + hooks.length + trails.length,
+    sailors.length + boats.length + hooks.length + trails.length,
   );
 }
 
-/// Tous les skins au même endroit, bateau ([tab] 0), hameçon (1) et traînée (2) : ceux qu'on a gagnés, et comment gagner les autres.
+/// Tous les skins au même endroit, bateau ([tab] 0), personnage (1), hameçon (2) et traînée (3) : ceux qu'on a gagnés, et comment gagner les autres.
 Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) {
   Feel.play(Sfx.clic);
   return showWoodSheet<void>(
@@ -38,14 +43,13 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
           child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(12, 8, 12, 12), children: [
             Text('Skins', style: Sea.titleStyle, textAlign: TextAlign.center),
             const SizedBox(height: 10),
-            Tabs(labels: [tr('Bateau', 'Boat'), tr('Hameçon', 'Hook'), tr('Traînée', 'Trail')], selected: tab, onTap: (i) => setTab(() => tab = i)),
+            Tabs(labels: [tr('Bateau', 'Boat'), tr('Marin', 'Sailor'), tr('Hameçon', 'Hook'), tr('Traînée', 'Trail')], selected: tab, onTap: (i) => setTab(() => tab = i)),
             const SizedBox(height: 12),
             if (tab == 0)
               for (final s in BoatSkin.values)
                 if (_drawn(s))
                   _SkinTile(
-                    picture: RawImage(
-                        image: s == BoatSkin.classique ? Sprites.boat : Sprites.boats['skin_${s.name}'], fit: BoxFit.contain, filterQuality: FilterQuality.medium),
+                    picture: BoatArt(s.name, char: player.charSkin.name),
                     label: s.label,
                     how: s.how,
                     progress: player.skinProgress(s),
@@ -54,6 +58,18 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
                     onWear: () => player.wearSkin(s),
                   ),
             if (tab == 1)
+              for (final s in CharSkin.values)
+                if (_charDrawn(s))
+                  _SkinTile(
+                    picture: _SailorPicture(s == CharSkin.marin ? boatSailor(player.boatSkin.name, s.name) : s.name),
+                    label: s.label,
+                    how: s.how,
+                    progress: player.charProgress(s),
+                    goal: player.charGoal(s),
+                    worn: player.charSkin == s,
+                    onWear: () => player.wearChar(s),
+                  ),
+            if (tab == 2)
               for (final s in HookSkin.values)
                 if (_hookDrawn(s))
                   _SkinTile(
@@ -66,7 +82,7 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
                     worn: player.hookSkin == s,
                     onWear: () => player.wearHook(s),
                   ),
-            if (tab == 2)
+            if (tab == 3)
               for (final s in TrailSkin.values)
                 _SkinTile(
                   picture: CustomPaint(painter: TrailPicture(s.name, player.hookSkin.name)),
@@ -83,6 +99,15 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
       ),
     ),
   );
+}
+
+/// Le marin avec sa canne.
+class _SailorPicture extends StatelessWidget {
+  const _SailorPicture(this.name);
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => RawImage(image: Sprites.persos[name]?.image, fit: BoxFit.contain, filterQuality: FilterQuality.medium);
 }
 
 /// L'hameçon tel qu'en plongée, en deux fois plus grand.

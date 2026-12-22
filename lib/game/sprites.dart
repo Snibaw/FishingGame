@@ -16,9 +16,6 @@ class Sprites {
   static ui.Image? seabed;
   static final Map<String, ui.Image> fish = {};
 
-  /// Bout de la canne et ligne de flottaison du bateau, en pixels de l'image.
-  static ui.Offset boatRodTip = ui.Offset.zero;
-  static double boatWaterline = 0;
 
   /// Position de la bouche de chaque poisson, en pixels de l'image.
   static final Map<String, ui.Offset> fishMouth = {};
@@ -30,8 +27,14 @@ class Sprites {
   /// Un nom absent garde le dessin d'avant.
   static final Map<String, ui.Image> boats = {};
 
-  /// Repères des habillages : bout de la canne et ligne de flottaison, en pixels de l'image.
-  static final Map<String, (ui.Offset, double)> skinMarks = {};
+  /// Repères des bateaux, en pixels de l'image : où s'assoit le marin, la ligne de flottaison, et s'il y a déjà une caisse.
+  static final Map<String, ({ui.Offset seat, double waterline, bool crate})> boatMarks = {};
+
+  /// Marins qui pêchent (dossier assets/sprites/persos), à l'échelle des bateaux : leur assise et le bout de leur canne.
+  static final Map<String, ({ui.Image image, ui.Offset seat, ui.Offset tip})> persos = {};
+
+  /// La caisse glissée sous un vieux marin quand le bateau n'en a pas.
+  static ui.Image? crate;
 
   /// Mât des bateaux d'équipage, où flotte le fanion, en pixels de l'image.
   static final Map<String, ui.Offset> flagMarks = {};
@@ -104,6 +107,11 @@ class Sprites {
     }
     await Future.wait([
       _image('assets/sprites/boat.png').then((i) => boat = i),
+      _image('assets/sprites/persos/caisse.png').then((i) => crate = i),
+      for (final MapEntry(key: n, value: m) in (meta['persos'] as Map<String, dynamic>? ?? const {}).entries)
+        _image('assets/sprites/persos/$n.png').then((i) {
+          if (i != null) persos[n] = (image: i, seat: _point((m as Map<String, dynamic>)['seat']), tip: _point(m['tip']));
+        }),
       _image('assets/sprites/bg_surface.png').then((i) => bgSurface = i),
       _image('assets/sprites/seabed.png').then((i) => seabed = i),
       for (final n in (meta['boats'] as List? ?? const []).cast<String>())
@@ -116,18 +124,15 @@ class Sprites {
           if (i != null) hooks[n] = (i, ui.Offset(x.toDouble(), y.toDouble()));
         }),
     ]);
-    final b = meta['boat'] as Map<String, dynamic>?;
-    if (b != null) {
-      final tip = (b['rodTip'] as List).cast<num>();
-      boatRodTip = ui.Offset(tip[0].toDouble(), tip[1].toDouble());
-      boatWaterline = (b['waterline'] as num).toDouble();
+    final skins = {
+      'classique': meta['boat'] as Map<String, dynamic>?,
+      for (final e in (meta['skins'] as Map<String, dynamic>? ?? {}).entries) e.key: e.value as Map<String, dynamic>,
+    };
+    for (final MapEntry(key: k, value: m) in skins.entries) {
+      if (m == null) continue;
+      if (m['flag'] case final List<dynamic> f) flagMarks[k] = _point(f);
+      boatMarks[k] = (seat: _point(m['seat']), waterline: (m['waterline'] as num).toDouble(), crate: k == 'classique' || m['crate'] == true);
     }
-    (meta['skins'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
-      final m = v as Map<String, dynamic>;
-      final tip = (m['rodTip'] as List).cast<num>();
-      if (m['flag'] case final List<dynamic> f) flagMarks[k] = ui.Offset((f[0] as num).toDouble(), (f[1] as num).toDouble());
-      skinMarks[k] = (ui.Offset(tip[0].toDouble(), tip[1].toDouble()), (m['waterline'] as num).toDouble());
-    });
     _fishMeta = meta['fish'] as Map<String, dynamic>? ?? const {};
     await focus(world);
     for (final id in (meta['hazards'] as Map<String, dynamic>? ?? {}).keys) {
@@ -155,6 +160,11 @@ class Sprites {
     _image('assets/sprites/sailors/$id.webp', width: 200).then((i) {
       if (i != null) sailors[id] = i;
     });
+  }
+
+  static ui.Offset _point(Object? p) {
+    final [x, y] = (p as List).cast<num>();
+    return ui.Offset(x.toDouble(), y.toDouble());
   }
 
   static Future<ui.Image?> _image(String path, {int? width}) async {

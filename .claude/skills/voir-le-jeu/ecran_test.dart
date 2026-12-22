@@ -111,7 +111,9 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
   'accueil_equipage': (c, p) {
     p.wantedByWorld[p.world] = allSpecies.first.id;
     _crew(p);
-    if (_env('BATEAU', '') case final b when b != '') p.wearSkin(BoatSkin.values.byName(b));
+    // Forcés sans regarder s'ils sont gagnés : c'est pour les voir.
+    if (_env('BATEAU', '') case final b when b != '') p.boatSkin = BoatSkin.values.byName(b);
+    if (_env('MARIN', '') case final m when m != '') p.charSkin = CharSkin.values.byName(m);
   },
   'fiche_joueur': (c, p) {
     _crew(p);
@@ -165,8 +167,9 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
   'ascension_faite': (c, p) => showAscensionFx(c, 4, 3, 2, oaths: [for (final o in Oath.values) (o, o.index % 3, 2)]),
   'boutique': showShopSheet,
   'bateaux': showSkinsSheet,
-  'hamecons': (c, p) => showSkinsSheet(c, p, tab: 1),
-  'trainees': (c, p) => showSkinsSheet(c, p, tab: 2),
+  'marins': (c, p) => showSkinsSheet(c, p, tab: 1),
+  'hamecons': (c, p) => showSkinsSheet(c, p, tab: 2),
+  'trainees': (c, p) => showSkinsSheet(c, p, tab: 3),
   'domaine': showEstateSheet,
   'mondes': showWorldsSheet,
   'quetes': showChallengesSheet,

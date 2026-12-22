@@ -854,7 +854,11 @@ enum BoatSkin {
   astral(Tr('L\'astral', 'The Astral'), Tr('Fais une ascension au niveau 4000 avec les 4 défis à la fois', 'Ascend at level 4000 with all 4 challenges at once'),
       SkinGoal.quatreDefis, 4000),
   equipage(Tr('Le navire d\'équipage', 'The Crew Ship'), Tr('Atteins le niveau 10 avec un équipage', 'Reach level 10 with a crew'), SkinGoal.equipage, crewBoatLevel),
-  amiral(Tr('Le vaisseau amiral', 'The Flagship'), Tr('Atteins le niveau 20 avec un équipage', 'Reach level 20 with a crew'), SkinGoal.equipage, crewBoat2Level);
+  amiral(Tr('Le vaisseau amiral', 'The Flagship'), Tr('Atteins le niveau 20 avec un équipage', 'Reach level 20 with a crew'), SkinGoal.equipage, crewBoat2Level),
+  radeau(Tr('Le radeau', 'The Raft'), Tr('Ouvre 5 bassins à l\'aquarium', 'Open 5 aquarium tanks'), SkinGoal.bassins, 5),
+  mediterraneen(Tr('Le méditerranéen', 'The Mediterranean'), Tr('Plante un fanion d\'or sur 5 lieux du port', 'Raise a gold pennant on 5 places in the harbor'), SkinGoal.fanionsOr, 5),
+  epave(Tr('L\'épave', 'The Wreck'), Tr('Gagne 20 étoiles de monuments', 'Earn 20 monument stars'), SkinGoal.monuments, 20),
+  viking(Tr('Le drakkar', 'The Longship'), Tr('Bats les 64 boss en mode Apex', 'Beat all 64 bosses in Apex mode'), SkinGoal.apexTous, 64);
 
   const BoatSkin(this._label, this._how, this.goalKind, this.goal);
   final Tr _label, _how;
@@ -865,15 +869,42 @@ enum BoatSkin {
 }
 
 /// `quatreDefis` : le plus haut niveau d'une ascension faite avec les quatre défis à la fois.
-enum SkinGoal { aucun, succes, defi, rangMax, quatreDefis, equipage }
+/// `quatreDefis` : le plus haut niveau d'une ascension faite avec les quatre défis à la fois.
+enum SkinGoal { aucun, succes, defi, rangMax, quatreDefis, equipage, region, carnet, bassins, prises, coop, errants, medaillesOr, marins, cartesMax, flotte, constellations, bathyscaphe, sardine, fanionsOr, monuments, apexTous, plongees, geant, mutations, etoiles }
+
+/// Qui pêche sur le bateau. [marin] garde celui du bateau ; les autres vont sur n'importe lequel.
+enum CharSkin {
+  marin(Tr('Le marin du bateau', 'The boat\'s own sailor'), Tr('Chaque bateau garde le sien', 'Each boat keeps its own')),
+  classique(Tr('Le vieux marin', 'The Old Sailor'), Tr('Le marin de toujours', 'The good old sailor')),
+  pirate(Tr('Le vieux pirate', 'The Old Pirate'), Tr('Offert avec le bateau pirate', 'Comes with the Pirate boat'), boat: BoatSkin.pirate),
+  banquise(Tr('Le vieux des glaces', 'The Old Iceman'), Tr('Offert avec le bateau banquise', 'Comes with the Ice Floe boat'), boat: BoatSkin.banquise),
+  volcan(Tr('Le vieux forgeron', 'The Old Smith'), Tr('Offert avec le bateau volcan', 'Comes with the Volcano boat'), boat: BoatSkin.volcan),
+  astral(Tr('Le vieux magicien', 'The Old Wizard'), Tr('Offert avec le bateau astral', 'Comes with the Astral boat'), boat: BoatSkin.astral),
+  ado(Tr('L\'ado', 'The Teenager'), Tr('Atteins la page 10 du carnet de bord', 'Reach page 10 of the logbook'), kind: SkinGoal.carnet, goal: 9),
+  grandMere(Tr('La grand-mère', 'Grandma'), Tr('Attrape une sardine de couleur alternative et une sardine zébrée', 'Catch an alternate-color sardine and a striped sardine'), kind: SkinGoal.sardine, goal: 2),
+  forbanne(Tr('La femme pirate', 'The Buccaneer'), Tr('Ramène 15 boss errants', 'Bring back 15 roaming bosses'), kind: SkinGoal.errants, goal: 15),
+  cuisinier(Tr('Le cuisinier', 'The Cook'), Tr('Gagne 4 médailles d\'or à la plongée de la semaine', 'Win 4 gold medals in the weekly dive'), kind: SkinGoal.medaillesOr, goal: 4),
+  squelette(Tr('Le squelette', 'The Skeleton'), Tr('Monte 20 cartes au niveau maximum', 'Max out 20 cards'), kind: SkinGoal.cartesMax, goal: 20),
+  viking(Tr('Le viking', 'The Viking'), Tr('Possède les 8 bateaux de la flotte', 'Own all 8 fleet boats'), kind: SkinGoal.flotte, goal: 8),
+  astronaute(Tr('L\'astronaute', 'The Astronaut'), Tr('Gagne les 100 étoiles de constellation', 'Earn all 100 constellation stars'), kind: SkinGoal.constellations, goal: 100),
+  scaphandrier(Tr('Le scaphandrier', 'The Deep-Sea Diver'), Tr('Monte le bathyscaphe à l\'étape 4', 'Upgrade the bathyscaphe to stage 4'), kind: SkinGoal.bathyscaphe, goal: 4);
+
+  const CharSkin(this._label, this._how, {this.kind = SkinGoal.aucun, this.goal = 0, this.boat});
+  final Tr _label, _how;
+  String get label => _label.text;
+  String get how => boat == null ? _how.text : '${_how.text}${tr(' : ', ': ')}${boat!.how}';
+  final SkinGoal kind;
+  final int goal;
+  final BoatSkin? boat;
+}
 
 /// Hameçons à gagner. Quatre viennent avec le bateau du même thème ; les autres suivent un compteur qui ne redescend
 /// jamais, ou les boss préhistoriques différents déjà battus.
 enum HookSkin {
   classique(Tr('L\'acier', 'Steel'), Tr('L\'hameçon de toujours', 'The good old hook')),
   corail(Tr('Le corail', 'The Coral'), Tr('Découvre 40 espèces', 'Discover 40 species'), metric: AchMetric.especes, goal: 40),
-  bonbon(Tr('Le sucre d\'orge', 'The Candy Cane'), Tr('Remonte 100 coffres ou bouteilles', 'Bring up 100 chests or bottles'),
-      metric: AchMetric.coffres, goal: 100),
+  bonbon(Tr('Le sucre d\'orge', 'The Candy Cane'), Tr('Remonte 1 000 coffres ou bouteilles', 'Bring up 1,000 chests or bottles'),
+      metric: AchMetric.coffres, goal: 1000),
   mecanique(Tr('Le mécanique', 'The Clockwork'), Tr('Fais un combo de 40', 'Reach a combo of 40'), metric: AchMetric.combo, goal: 40),
   prehistorique(Tr('Le fossile', 'The Fossil'), Tr('Bats 5 boss différents de la mer préhistorique', 'Beat 5 different Prehistoric Sea bosses'), bossWorld: 1, goal: 5),
   or(Tr('L\'or', 'The Gold'), Tr('Gagne 1 milliard d\'or au total', 'Earn 1 billion gold in total'), metric: AchMetric.or, goal: 1000000000),
@@ -882,9 +913,14 @@ enum HookSkin {
   banquise(Tr('La glace', 'The Ice'), Tr('Offert avec le bateau banquise', 'Comes with the Ice Floe boat'), boat: BoatSkin.banquise),
   volcan(Tr('La lave', 'The Lava'), Tr('Offert avec le bateau volcan', 'Comes with the Volcano boat'), boat: BoatSkin.volcan),
   astral(Tr('L\'astral', 'The Astral'), Tr('Offert avec le bateau astral', 'Comes with the Astral boat'), boat: BoatSkin.astral),
-  equipage(Tr('Le cristal d\'équipage', 'The Crew Crystal'), Tr('Atteins le niveau 15 avec un équipage', 'Reach level 15 with a crew'), goal: crewHookLevel);
+  equipage(Tr('Le cristal d\'équipage', 'The Crew Crystal'), Tr('Atteins le niveau 15 avec un équipage', 'Reach level 15 with a crew'), goal: crewHookLevel),
+  bambou(Tr('Le bambou', 'The Bamboo'), Tr('Complète la collection d\'une région au bestiaire', 'Complete a region collection in the bestiary'), kind: SkinGoal.region, goal: 1),
+  arete(Tr('L\'arête', 'The Fishbone'), Tr('Attrape 2 000 poissons', 'Catch 2,000 fish'), kind: SkinGoal.prises, goal: 2000),
+  ancre(Tr('L\'ancre rouillée', 'The Rusty Anchor'), Tr('Réussis le niveau 10 en coop', 'Beat co-op level 10'), kind: SkinGoal.coop, goal: 10),
+  requin(Tr('La dent de requin', 'The Shark Tooth'), Tr('Recrute les 27 marins', 'Recruit all 27 sailors'), kind: SkinGoal.marins, goal: 27),
+  quatreDefis(Tr('Les quatre défis', 'The Four Challenges'), Tr('Réussis une ascension avec les 4 défis à la fois', 'Ascend once with all 4 challenges at once'), kind: SkinGoal.quatreDefis, goal: 1);
 
-  const HookSkin(this._label, this._how, {this.metric, this.bossWorld, this.goal = 0, this.boat});
+  const HookSkin(this._label, this._how, {this.metric, this.bossWorld, this.goal = 0, this.boat, this.kind});
   final Tr _label, _how;
   String get label => _label.text;
 
@@ -896,6 +932,7 @@ enum HookSkin {
   final int? bossWorld;
   final int goal;
   final BoatSkin? boat;
+  final SkinGoal? kind;
 }
 
 /// Traînées de l'hameçon, portées avec n'importe lequel (dessin : trail_painter.dart). Ce sont les skins les plus durs du
@@ -906,21 +943,20 @@ enum TrailSkin {
   arcEnCiel(Tr('L\'arc-en-ciel', 'Rainbow'), Tr('Trouve 300 variantes différentes', 'Find 300 different variants'), metric: AchMetric.variantes, goal: 300),
   pieces(Tr('Les pièces d\'or', 'Gold Coins'), Tr('Atteins le niveau 5 000', 'Reach level 5,000'), metric: AchMetric.niveau, goal: 5000),
   confettis(Tr('Les confettis', 'Confetti'), Tr('Ramasse tous les succès', 'Collect every achievement'), allAchievements: true),
-  plancton(Tr('Le plancton lumineux', 'Glowing Plankton'), Tr('Gagne toutes les étoiles des boss de la mer', 'Earn every boss star in the Sea'), starWorld: 0),
-  flocons(Tr('Les flocons', 'Snowflakes'), Tr('Gagne toutes les étoiles des boss de la mer préhistorique', 'Earn every boss star in the Prehistoric Sea'), starWorld: 1),
-  braises(Tr('Les braises', 'Embers'), Tr('Gagne toutes les étoiles des boss des mers volcaniques', 'Earn every boss star in the Volcanic Seas'), starWorld: 2),
-  etoiles(Tr('Les étoiles', 'Stars'), Tr('Gagne toutes les étoiles des boss de la mer astrale', 'Earn every boss star in the Astral Sea'), starWorld: 3),
+  plancton(Tr('Le plancton lumineux', 'Glowing Plankton'), Tr('Attrape les 5 mutations sur 20 espèces', 'Catch all 5 mutations on 20 species'), kind: SkinGoal.mutations, goal: 20),
+  flocons(Tr('Les flocons', 'Snowflakes'), Tr('Fais 1 500 plongées', 'Do 1,500 dives'), kind: SkinGoal.plongees, goal: 1500),
+  braises(Tr('Les braises', 'Embers'), Tr('Pêche un poisson de 20 m', 'Catch a 20 m fish'), kind: SkinGoal.geant, goal: 2000),
+  etoiles(Tr('Les étoiles', 'Stars'), Tr('Gagne toutes les étoiles de tous les boss, des quatre mers', 'Earn every star of every boss in all four seas'), kind: SkinGoal.etoiles),
   equipage(Tr('Le sillage d\'équipage', 'The Crew Wake'), Tr('Atteins le niveau 5 avec un équipage', 'Reach level 5 with a crew'), goal: crewTrailLevel);
 
-  const TrailSkin(this._label, this._how, {this.metric, this.goal = 0, this.starWorld, this.allAchievements = false});
+  const TrailSkin(this._label, this._how, {this.metric, this.goal = 0, this.kind, this.allAchievements = false});
   final Tr _label, _how;
   String get label => _label.text;
   String get how => _how.text;
   final AchMetric? metric;
   final int goal;
 
-  /// Monde dont il faut les trois étoiles de chaque boss.
-  final int? starWorld;
+  final SkinGoal? kind;
   final bool allAchievements;
 }
 

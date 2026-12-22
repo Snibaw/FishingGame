@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'dart:ui';
 
+import 'package:flutter/widgets.dart' show BuildContext, CustomPaint, CustomPainter, StatelessWidget, Widget;
+
 import '../data/crew.dart';
 import 'flag_painter.dart' show crewFlag, drawFlag;
 import 'sprites.dart';
@@ -14,6 +16,73 @@ String boatSkinName = 'classique';
 /// Équipiers connectés, assis sur le bateau : leur personnage et ce qu'ils font. Trois au plus.
 List<({String character, MateDoing doing})> boatMates = const [];
 
+/// Marin porté (nom de CharSkin) ; « marin » garde celui du bateau.
+String charSkinName = 'marin';
+
+/// Les marins d'origine, assis sur une caisse.
+const _oldSailors = ['classique', 'pirate', 'banquise', 'volcan', 'astral'];
+
+/// Qui est assis sur [boat] quand le joueur a choisi [char].
+String boatSailor(String boat, String char) => char != 'marin' ? char : (_oldSailors.contains(boat) ? boat : 'classique');
+
+Image? boatImage(String boat) => boat == 'classique' ? Sprites.boat : Sprites.boats['skin_$boat'];
+
+/// Place du bateau et de son marin dans le repère de l'image du bateau, canne comprise.
+Rect boatArtBounds(String boat, String char) {
+  final img = boatImage(boat), mark = Sprites.boatMarks[boat], p = Sprites.persos[boatSailor(boat, char)];
+  if (img == null) return Rect.zero;
+  final hull = Offset.zero & Size(img.width.toDouble(), img.height.toDouble());
+  if (mark == null || p == null) return hull;
+  return hull.expandToInclude((mark.seat - p.seat) & Size(p.image.width.toDouble(), p.image.height.toDouble()));
+}
+
+/// Le marin seul (et sa caisse s'il en faut une), dans le repère de l'image du bateau.
+void _drawSailor(Canvas canvas, String boat, String char) {
+  final mark = Sprites.boatMarks[boat], name = boatSailor(boat, char), p = Sprites.persos[name];
+  if (mark == null || p == null) return;
+  final paint = Paint()..filterQuality = FilterQuality.medium;
+  if (!mark.crate && _oldSailors.contains(name) && Sprites.crate != null) canvas.drawImage(Sprites.crate!, mark.seat + const Offset(-42, -2), paint);
+  canvas.drawImage(p.image, mark.seat - p.seat, paint);
+}
+
+/// Bateau et marin, dans le repère de l'image du bateau.
+void paintBoatArt(Canvas canvas, String boat, String char) {
+  final img = boatImage(boat);
+  if (img == null) return;
+  canvas.drawImage(img, Offset.zero, Paint()..filterQuality = FilterQuality.medium);
+  _drawSailor(canvas, boat, char);
+}
+
+/// Vignette d'un bateau et de son marin, pour les menus.
+class BoatArt extends StatelessWidget {
+  const BoatArt(this.boat, {super.key, this.char = 'marin'});
+  final String boat, char;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: Size.infinite, painter: _BoatArtPainter(boat, char));
+}
+
+class _BoatArtPainter extends CustomPainter {
+  const _BoatArtPainter(this.boat, this.char);
+  final String boat, char;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Un skin pas encore chargé laisse voir le chalutier.
+    final shown = boatImage(boat) == null ? 'classique' : boat;
+    final box = boatArtBounds(shown, char);
+    if (box.isEmpty) return;
+    final k = min(size.width / box.width, size.height / box.height);
+    canvas.translate((size.width - box.width * k) / 2, (size.height - box.height * k) / 2);
+    canvas.scale(k);
+    canvas.translate(-box.left, -box.top);
+    paintBoatArt(canvas, shown, char);
+  }
+
+  @override
+  bool shouldRepaint(_BoatArtPainter old) => true;
+}
+
 /// Places à bord : deux à la poupe, une à la proue. Le bas du buste, puis le bout de la canne, dans un bateau de 900 de large.
 const _seats = [
   (Offset(192, 428), Offset(-34, 262)),
@@ -23,7 +92,10 @@ const _seats = [
 const _bustHeight = 160.0;
 
 /// Milieu du visage de l'équipier numéro [i], par rapport au centre du bateau à la ligne de flottaison.
-Offset mateFace(int i) => (_seats[i].$1 - Offset(450, _bustHeight * 0.55 + (_worn?.$3 ?? 525))) * (boatSpriteWidth / 900);
+Offset mateFace(int i) => (_seats[i].$1 + Offset(0, _deckShift) - Offset(450, _bustHeight * 0.55 + (_worn?.$2 ?? 525))) * (boatSpriteWidth / 900);
+
+/// Écart entre le pont du bateau porté et celui du chalutier, sur lequel les places sont réglées.
+double get _deckShift => (Sprites.boatMarks[_wornName]?.seat.dy ?? 368) - 368;
 
 /// Dessine les équipiers dans le repère de l'image du bateau, puis remet la coque devant eux.
 void _drawMates(Canvas canvas, Image boat, double time) {
@@ -34,9 +106,11 @@ void _drawMates(Canvas canvas, Image boat, double time) {
     ..lineTo(660, 402)
     ..lineTo(870, 372)
     ..lineTo(900, 372)
-    ..lineTo(900, 640)
-    ..lineTo(0, 640)
+    ..lineTo(900, 900)
+    ..lineTo(0, 900)
     ..close();
+  canvas.save();
+  canvas.translate(0, _deckShift);
   for (var i = 0; i < boatMates.length && i < _seats.length; i++) {
     final (seat, tip) = _seats[i];
     final m = boatMates[i], sprite = Sprites.sailors[m.character];
@@ -70,26 +144,27 @@ void _drawMates(Canvas canvas, Image boat, double time) {
         Paint()..filterQuality = FilterQuality.medium);
     canvas.restore();
   }
-  canvas.save();
   canvas.clipPath(hull);
+  canvas.translate(0, -_deckShift);
   canvas.drawImage(boat, Offset.zero, Paint()..filterQuality = FilterQuality.medium);
   canvas.restore();
 }
 
+/// Le skin porté, ou le chalutier tant que son image n'est pas là.
+String get _wornName => boatImage(boatSkinName) != null && Sprites.boatMarks[boatSkinName] != null ? boatSkinName : 'classique';
+
 /// Image à dessiner avec ses repères : bout de la canne et ligne de flottaison.
-(Image, Offset, double)? get _worn {
-  final img = Sprites.boats['skin_$boatSkinName'];
-  final marks = Sprites.skinMarks[boatSkinName];
-  if (img != null && marks != null) return (img, marks.$1, marks.$2);
-  final base = Sprites.boat;
-  return base == null ? null : (base, Sprites.boatRodTip, Sprites.boatWaterline);
+(Image, double, Offset)? get _worn {
+  final name = _wornName, img = boatImage(name), mark = Sprites.boatMarks[name], p = Sprites.persos[boatSailor(name, charSkinName)];
+  if (img == null || mark == null) return null;
+  return (img, mark.waterline, p == null ? mark.seat : mark.seat - p.seat + p.tip);
 }
 
 /// Bout de la canne par rapport au centre de la ligne de flottaison du bateau.
 Offset get boatRodTip {
   final worn = _worn;
   if (worn == null) return const Offset(78, -66);
-  final (img, tip, water) = worn;
+  final (img, water, tip) = worn;
   final k = boatSpriteWidth / img.width;
   return Offset((tip.dx - img.width / 2) * k, (tip.dy - water) * k);
 }
@@ -101,7 +176,7 @@ Offset drawBoat(Canvas canvas, Offset c, {double tilt = 0, double? time}) {
   canvas.save();
   canvas.translate(c.dx, c.dy);
   canvas.rotate(tilt);
-  if (_worn case (final img, _, final water)) {
+  if (_worn case (final img, final water, _)) {
     final k = boatSpriteWidth / img.width;
     canvas.drawImageRect(
       img,
@@ -109,14 +184,12 @@ Offset drawBoat(Canvas canvas, Offset c, {double tilt = 0, double? time}) {
       Rect.fromLTWH(-boatSpriteWidth / 2, -water * k, boatSpriteWidth, img.height * k),
       Paint()..filterQuality = FilterQuality.medium,
     );
-    final mast = Sprites.flagMarks[boatSkinName];
-    final mates = time != null && boatMates.isNotEmpty;
-    if (mast != null || mates) {
-      canvas.scale(k);
-      canvas.translate(-img.width / 2, -water);
-      if (mast != null) drawFlag(canvas, mast, const Size(118, 78), crewFlag, wind: time ?? 1);
-      if (mates) _drawMates(canvas, img, time);
-    }
+    final mast = Sprites.flagMarks[_wornName];
+    canvas.scale(k);
+    canvas.translate(-img.width / 2, -water);
+    if (mast != null) drawFlag(canvas, mast, const Size(118, 78), crewFlag, wind: time ?? 1);
+    if (time != null && boatMates.isNotEmpty) _drawMates(canvas, img, time);
+    _drawSailor(canvas, _wornName, charSkinName);
     canvas.restore();
     final t = boatRodTip;
     return c + Offset(t.dx * cos(tilt) - t.dy * sin(tilt), t.dx * sin(tilt) + t.dy * cos(tilt));
