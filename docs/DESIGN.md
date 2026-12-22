@@ -216,6 +216,8 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - Mer préhistorique : un boss qui touche une fois l'emporte (la carte Seconde chance sauve encore, sauf en Apex, où ni elle ni aucune carte n'agit sur les combats de boss).
 - Pendant une descente accélérée, aucun poisson ordinaire ne gêne.
 - Tous les menus sont grands, défilent et se ferment en touchant à côté.
+- Monnaies : devant le voile noir d'un menu où l'on en dépense ou gagne, derrière lui sinon, jamais retirées ni décalées.
+  Un nouveau menu passe par `showWoodSheet` (`wallet:`) ou pose un `WalletLayer`.
 - Un niveau vendu a toujours un effet (vérifié par `test/progress_test.dart`).
 - Le jeu suit le rythme de l'écran (60, 90 ou 120 images par seconde) : un mouvement se calcule avec le temps écoulé,
   jamais par image. La fluidité se mesure avec une partie de très haut niveau.
