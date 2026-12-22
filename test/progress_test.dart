@@ -179,10 +179,35 @@ void main() {
     p.oathRanks[Oath.plein] = 5;
     expect(p.skinUnlocked(BoatSkin.volcan), isTrue);
     expect(p.skinUnlocked(BoatSkin.astral), isFalse);
-    for (final o in Oath.values) {
-      p.oathRanks[o] = 5;
-    }
+  });
+
+  test('bateau astral : les quatre défis dans la même ascension, et qui l\'avait déjà le garde', () async {
+    final p = playerAt(4000)
+      ..ascensions = 3
+      ..oaths = {Oath.plein, Oath.mainsNues, Oath.mainLegere};
+    p.ascend();
+    expect(p.skinProgress(BoatSkin.astral), 0);
+    p
+      ..xp = playerAt(3999).xp
+      ..oaths = Oath.values.toSet();
+    p.ascend();
+    expect(p.skinUnlocked(BoatSkin.astral), isFalse);
+    p
+      ..xp = playerAt(4000).xp
+      ..oaths = Oath.values.toSet();
+    p.ascend();
     expect(p.skinUnlocked(BoatSkin.astral), isTrue);
+    final again = Player();
+    expect(await again.importSave(p.exportSave()), isTrue);
+    expect(again.skinUnlocked(BoatSkin.astral), isTrue);
+
+    // Partie d'avant : quatre rangs V gagnés un par un. L'avoir au complet suffit, trois ne suffisent pas.
+    final j = jsonDecode(playerAt(20).exportSave()) as Map<String, dynamic>..remove('oathAll');
+    for (final (ranks, kept) in [(Oath.values, true), (Oath.values.take(3), false)]) {
+      j['oathRanks'] = {for (final o in ranks) o.name: 5};
+      expect(await again.importSave(jsonEncode(j)), isTrue);
+      expect(again.skinUnlocked(BoatSkin.astral), kept);
+    }
   });
 
   test('hameçons : gagnés en jouant ou avec leur bateau, jamais portés avant', () {

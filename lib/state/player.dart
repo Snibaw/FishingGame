@@ -199,7 +199,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 10;
+  static const saveFormat = 11;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -734,6 +734,7 @@ class Player extends ChangeNotifier {
       oathRanks[o] = after;
     }
     if (oaths.isNotEmpty) oathCycles++;
+    if (oaths.length == Oath.values.length) allOathsLevel = max(allOathsLevel, level);
     oaths = nextOaths;
     nextOaths = {};
     ascensions++;
@@ -1939,6 +1940,9 @@ class Player extends ChangeNotifier {
   /// Ascensions faites en tenant au moins un défi, quel que soit le rang.
   int oathCycles = 0;
 
+  /// Plus haut niveau d'une ascension faite avec les quatre défis à la fois (bateau astral).
+  int allOathsLevel = 0;
+
   /// Réussites d'avant les rangs (+10 % ou +3 s chacune) : elles restent acquises, en plus des rangs.
   final Map<Oath, int> oathLegacy = {};
 
@@ -2028,7 +2032,7 @@ class Player extends ChangeNotifier {
         SkinGoal.succes => achClaimed.length,
         SkinGoal.defi => oathCycles,
         SkinGoal.rangMax => oathRanks.values.fold(0, max),
-        SkinGoal.tousRangMax => oathRanks.values.where((r) => r >= Oath.maxRank).length,
+        SkinGoal.quatreDefis => allOathsLevel,
         SkinGoal.equipage => crew.best,
       });
   bool skinUnlocked(BoatSkin s) => skinProgress(s) >= s.goal;
@@ -3134,6 +3138,7 @@ class Player extends ChangeNotifier {
         'oathNext': [for (final o in nextOaths) o.name],
         'oathRanks': {for (final e in oathRanks.entries) e.key.name: e.value},
         'oathCycles': oathCycles,
+        'oathAll': allOathsLevel,
         'oathWins': {for (final e in oathLegacy.entries) e.key.name: e.value},
         'week': {'k': _weeklyKey, 'b': _weeklyBest, 'm': _weeklyMedals, 'g': weeklyGolds},
         'skin': boatSkin.name,
@@ -3409,6 +3414,9 @@ class Player extends ChangeNotifier {
       if (o != null) oathLegacy[o] = v as int;
     });
     oathCycles = j['oathCycles'] as int? ?? oathLegacy.values.fold<int>(0, (a, b) => a + b);
+    // Avant le format 11, le bateau astral se gagnait avec les quatre défis au rang V : qui l'avait le garde.
+    allOathsLevel = j['oathAll'] as int? ??
+        (Oath.values.every((o) => oathRankOf(o) >= Oath.maxRank) ? Oath.rankLevels.last : 0);
     final week = j['week'] as Map<String, dynamic>?;
     _weeklyKey = week?['k'] as String? ?? '';
     _weeklyBest = week?['b'] as int? ?? 0;

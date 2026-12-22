@@ -125,7 +125,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   Un cycle peut valider plusieurs rangs, et chaque rang ajoute un bonus permanent.
 - **Plongée de la semaine :** même mer et même canne pour tous, trois médailles.
 - **Boss errant :** un boss rare qui traverse la mer, avec un butin multiplié.
-- **Apparences du bateau :** 30 succès, une ascension avec au moins un défi, un défi au rang V, les quatre au rang V.
+- **Apparences du bateau :** 30 succès, une ascension avec au moins un défi, un défi au rang V, les quatre à la fois au niveau 4000.
   Jamais vendues.
 - **Profondeurs :** 4000 m. Boss normaux jusqu'à 2000 m, engloutis en dessous ; fosse à 1200 m, grands fonds à 2000 m
   (`trenchDepth`, `abyssDepth`). Un boss se classe par son rang (`bossRank`), jamais par sa profondeur.

@@ -849,9 +849,10 @@ enum Oath {
 enum BoatSkin {
   classique(Tr('Le chalutier', 'The Trawler'), Tr('Le bateau de toujours', 'The good old boat'), SkinGoal.aucun, 0),
   pirate(Tr('Le pirate', 'The Pirate'), Tr('Ramasse 30 succès', 'Collect 30 achievements'), SkinGoal.succes, 30),
-  banquise(Tr('La banquise', 'The Ice Floe'), Tr('Fais une ascension avec un défi', 'Ascend once with a challenge'), SkinGoal.defi, 1),
+  banquise(Tr('La banquise', 'The Ice Floe'), Tr('Fais une ascension avec au moins un défi', 'Ascend once with at least one challenge'), SkinGoal.defi, 1),
   volcan(Tr('Le volcan', 'The Volcano'), Tr('Monte un défi d\'ascension au rang V', 'Bring one ascension challenge to rank V'), SkinGoal.rangMax, 5),
-  astral(Tr('L\'astral', 'The Astral'), Tr('Monte les 4 défis d\'ascension au rang V', 'Bring all 4 ascension challenges to rank V'), SkinGoal.tousRangMax, 4),
+  astral(Tr('L\'astral', 'The Astral'), Tr('Fais une ascension au niveau 4000 avec les 4 défis à la fois', 'Ascend at level 4000 with all 4 challenges at once'),
+      SkinGoal.quatreDefis, 4000),
   equipage(Tr('Le navire d\'équipage', 'The Crew Ship'), Tr('Atteins le niveau 10 avec un équipage', 'Reach level 10 with a crew'), SkinGoal.equipage, crewBoatLevel),
   amiral(Tr('Le vaisseau amiral', 'The Flagship'), Tr('Atteins le niveau 20 avec un équipage', 'Reach level 20 with a crew'), SkinGoal.equipage, crewBoat2Level);
 
@@ -863,7 +864,8 @@ enum BoatSkin {
   final int goal;
 }
 
-enum SkinGoal { aucun, succes, defi, rangMax, tousRangMax, equipage }
+/// `quatreDefis` : le plus haut niveau d'une ascension faite avec les quatre défis à la fois.
+enum SkinGoal { aucun, succes, defi, rangMax, quatreDefis, equipage }
 
 /// Hameçons à gagner. Quatre viennent avec le bateau du même thème ; les autres suivent un compteur qui ne redescend
 /// jamais, ou les boss préhistoriques différents déjà battus.
