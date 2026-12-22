@@ -23,7 +23,6 @@ import '../state/updates.dart';
 import '../state/player.dart';
 import 'aquarium.dart';
 import 'fx.dart' show CardStars, SizeCompare;
-import 'skins_sheet.dart';
 import 'stats_sheet.dart' show showStatsSheet;
 import 'theme.dart';
 import 'weekly.dart';
@@ -1352,18 +1351,6 @@ Future<void> showChallengesSheet(BuildContext context, Player player, {bool achi
                     if (tab == 2)
                       _Carnet(player: player)
                     else if (tab == 1) ...[
-                      if (skinCount(player) case (final got, final all) when all > 0)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: RopeButton(
-                            label: tr('Bateaux et hameçons : $got sur $all', 'Boats and hooks: $got of $all'),
-                            height: 46,
-                            fontSize: 16,
-                            color: Sea.title,
-                            shadow: const Color(0xFF0A6472),
-                            onTap: () => showSkinsSheet(ctx, player),
-                          ),
-                        ),
                       _AchievementsList(player: player),
                     ] else ...[
                       if (player.weeklyUnlocked && onWeekly != null)

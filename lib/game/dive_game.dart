@@ -20,6 +20,7 @@ import 'fish_painter.dart';
 import 'hook_painter.dart';
 import 'scenery.dart';
 import 'sprites.dart';
+import 'trail_painter.dart';
 
 part 'apex_rage.dart';
 part 'boosts.dart';
@@ -509,6 +510,7 @@ class DiveGame extends FlameGame {
   /// Gouttes d'eau de la gerbe finale : x, y, vx, vy, âge.
   final List<List<double>> splash = [];
   double _bubbleTimer = 0;
+  final _trail = HookTrail();
 
   /// Le bateau tangue doucement ; le fil part du bout de la canne (monde : surface en y = 0).
   double get boatBob => sin(clock * 1.6) * 2;
@@ -1184,7 +1186,9 @@ class DiveGame extends FlameGame {
       d[4] += dt;
     }
     _bubbleTimer -= dt;
-    if (_bubbleTimer <= 0 && hookY > ppm) {
+    // Pas de traînée pendant un boss : elle gênerait la lecture de ses attaques.
+    _trail.update(dt, Offset(hookX, hookY), emit: hookY > ppm && _boss == null && !_hookEaten);
+    if (_bubbleTimer <= 0 && hookY > ppm && (trailSkinName == 'classique' || _boss != null)) {
       _bubbleTimer = 0.12 + rng.nextDouble() * 0.2;
       bubbles.add((hookX + (rng.nextDouble() - 0.5) * 8, hookY - 6, 0));
     }
@@ -3566,6 +3570,8 @@ class DiveGame extends FlameGame {
           ..color = Color.fromRGBO(255, 255, 255, 0.5 * (1 - age / 1.6)),
       );
     }
+
+    _trail.paint(canvas);
 
     // Ligne et hameçon.
     canvas.drawLine(

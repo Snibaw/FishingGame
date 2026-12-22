@@ -157,6 +157,18 @@ void main() {
     expect(p.hookSkin, HookSkin.prehistorique);
   });
 
+  test('traînées : gagnées en jouant, jamais portées avant', () {
+    final p = Player()..wearTrail(TrailSkin.braises);
+    expect(p.trailSkin, TrailSkin.classique);
+    expect(TrailSkin.values.where(p.trailUnlocked), [TrailSkin.classique]);
+    for (final b in bossLadderOf(2).take(5)) {
+      p.bestiary[b.id] = BestiaryEntry(count: 1);
+    }
+    expect(p.trailUnlocked(TrailSkin.etoiles), isFalse);
+    p.wearTrail(TrailSkin.braises);
+    expect(p.trailSkin, TrailSkin.braises);
+  });
+
   test('« Tout découvrir » paie autant que les espèces une par une', () {
     Player fresh() => Player()
       ..bestiary['sardine'] = BestiaryEntry(count: 1)
@@ -192,6 +204,8 @@ void main() {
       ..oathCycles = 1
       ..wearSkin(BoatSkin.banquise)
       ..wearHook(HookSkin.banquise)
+      ..totalCatches = 500
+      ..wearTrail(TrailSkin.flocons)
       ..seenDots['shop'] = 'vu';
     final good = rich.exportSave();
 
@@ -201,6 +215,7 @@ void main() {
       expect(p.scales, 4321);
       expect(p.boatSkin, BoatSkin.banquise);
       expect(p.hookSkin, HookSkin.banquise);
+      expect(p.trailSkin, TrailSkin.flocons);
       expect(p.seenDots['shop'], 'vu');
       expect(p.loadProblem, isNull);
     });

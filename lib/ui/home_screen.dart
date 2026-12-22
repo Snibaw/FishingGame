@@ -20,6 +20,7 @@ import '../game/fish_painter.dart';
 import '../game/hook_painter.dart';
 import '../game/scenery.dart';
 import '../game/sprites.dart';
+import '../game/trail_painter.dart';
 import '../game/dive_game.dart';
 import '../game/feel.dart';
 import '../state/online.dart';
@@ -34,6 +35,7 @@ import 'road.dart';
 import 'fx.dart';
 import 'seagull.dart';
 import 'sheets.dart';
+import 'skins_sheet.dart';
 import 'theme.dart';
 import 'weekly.dart';
 
@@ -433,9 +435,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         builder: (context, _) {
           boatSkinName = player.boatSkin.name;
           hookSkinName = player.hookSkin.name;
+          trailSkinName = player.trailSkin.name;
           // Monde changé (ascension, carte des mondes, partie importée) : ses poissons passent en pleine définition.
           if (!_diving) unawaited(Sprites.focus(player.world));
           final started = player.dives > 0;
+          final skinsGot = skinCount(player).$1;
           final newFeature = Feature.values.where(player.isNew).firstOrNull;
           // Ascension : déverrouillée au niveau 25, puis pour toujours après la première.
           final ascOpen = player.unlocked(Feature.ascension) || player.ascensions > 0;
@@ -534,16 +538,32 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 ),
                             ]),
                             const Spacer(),
-                            // En haut à droite : le domaine, tout ce qui se construit d'ascension en ascension.
-                            if (player.ascensions >= 3)
-                              _FeatureButton(
-                                icon: 'monument',
-                                label: tr('Domaine', 'Estate'),
-                                badge: player.ascStarsFree > 0 ||
-                                    (player.ascensions >= 10 && (!player.seenBathyscaphe || player.canBuyBathyscaphe())),
-                                pulse: _waves,
-                                onTap: () => showEstateSheet(context, player),
-                              ),
+                            // En haut à droite : le domaine, tout ce qui se construit d'ascension en ascension, puis les skins.
+                            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                                if (player.ascensions >= 3) ...[
+                                  _FeatureButton(
+                                    icon: 'monument',
+                                    label: tr('Domaine', 'Estate'),
+                                    badge: player.ascStarsFree > 0 ||
+                                        (player.ascensions >= 10 && (!player.seenBathyscaphe || player.canBuyBathyscaphe())),
+                                    pulse: _waves,
+                                    onTap: () => showEstateSheet(context, player),
+                                  ),
+                                  const SizedBox(height: 10),
+                                ],
+                                if (player.unlocked(Feature.defis))
+                                  _FeatureButton(
+                                    icon: 'skins',
+                                    label: 'Skins',
+                                    // Une pastille à chaque skin gagné, jusqu'à la prochaine visite.
+                                    badge: skinsGot > 0 && player.seenDots['skins'] != '$skinsGot',
+                                    pulse: _waves,
+                                    onTap: () {
+                                      player.seeDot('skins', '$skinsGot');
+                                      showSkinsSheet(context, player);
+                                    },
+                                  ),
+                            ]),
                           ],
                         ),
                       ],
