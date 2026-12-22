@@ -74,6 +74,17 @@ void main() {
     expect((q.crew.level, q.crew.xpMult), (0, 1.0));
   });
 
+  test('invitation en coop : des doublons n\'en font qu\'une, et fermée elle ne revient pas', () {
+    final crew = Crew.instance, p = Player();
+    final invite = {'name': 'Ami', 'kind': coopInviteSign};
+    crew.debugShow(p, {'signs': [invite, invite]});
+    crew.debugShow(p, {'signs': [invite]});
+    expect(crew.signs, [('Ami', coopInviteSign)]);
+    crew.closeInvite('Ami');
+    crew.debugShow(p, {'signs': [invite]});
+    expect(crew.signs, isEmpty);
+  });
+
   test('quitter l\'équipage garde les skins, pas le bonus', () {
     final p = Player();
     p.crew.sync(10);

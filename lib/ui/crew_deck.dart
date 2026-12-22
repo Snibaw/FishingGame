@@ -67,7 +67,11 @@ class _CrewDeckState extends State<CrewDeck> {
       Feel.light();
       final sign = crew.signs.removeAt(0);
       if (sign.$2 == coopInviteSign) {
-        unawaited(_invited(sign.$1));
+        if (crew.staleInvite(sign.$1)) {
+          _nextSign();
+        } else {
+          unawaited(_invited(sign.$1));
+        }
         return;
       }
       setState(() => _sign = sign);
@@ -84,6 +88,7 @@ class _CrewDeckState extends State<CrewDeck> {
     if (await askSure(context, tr('$who t\'invite en coop', '$who invites you to co-op'), tr('Des niveaux courts à réussir ensemble, sans cartes.', 'Short levels to beat together, without cards.'), tr('J\'y vais !', 'I\'m in!')) && mounted) {
       await showCoop(context, widget.player, host: who);
     }
+    crew.closeInvite(who);
     _nextSign();
   }
 

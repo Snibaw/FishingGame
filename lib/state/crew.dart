@@ -69,6 +69,18 @@ class Crew extends ChangeNotifier {
   /// Petits signes reçus, montrés un par un sur l'accueil.
   final List<(String, int)> signs = [];
 
+  /// Invitations en coop : quand la dernière est arrivée, et quand j'y ai répondu.
+  final Map<String, DateTime> _invited = {}, _answered = {};
+
+  /// Une invitation fermée, acceptée ou refusée ne revient pas : ses doublons sont jetés pendant une minute.
+  void closeInvite(String who) {
+    _answered[who] = DateTime.now();
+    signs.removeWhere((s) => s == (who, coopInviteSign));
+  }
+
+  /// Arrivée il y a trop longtemps (j'étais parti pêcher) : l'ami n'attend plus.
+  bool staleInvite(String who) => DateTime.now().difference(_invited[who] ?? DateTime(0)) > const Duration(minutes: 3);
+
   bool get joined => name != null;
   int get level => joined ? crewLevelOf(points).$1 : 0;
   bool get chief => mates.any((m) => m.me && m.chief);
@@ -196,7 +208,14 @@ class Crew extends ChangeNotifier {
       final kind = (s['kind'] as num).toInt();
       // Au-delà de la limite du jour, le coffre offert passe sans bruit.
       if (kind == crewGiftSign && _player!.coop.openGift() == null) continue;
-      signs.add((s['name'] as String, kind));
+      final who = s['name'] as String;
+      if (kind == coopInviteSign) {
+        final answered = _answered[who];
+        if (answered != null && DateTime.now().difference(answered) < const Duration(minutes: 1)) continue;
+        _invited[who] = DateTime.now();
+        signs.remove((who, kind));
+      }
+      signs.add((who, kind));
     }
     // Missions déjà comptées par le serveur : plus rien à envoyer.
     _player!.crew.toSend.removeAll((j['done'] as List? ?? const []).cast<String>());

@@ -234,6 +234,8 @@ async function sign(request, env, me) {
   if (!Number.isInteger(kind) || kind < 0 || kind >= SIGNS) throw new Refusal(400, 'Demande illisible.');
   const m = await mustBelong(env, me), p = await playerNamed(env, name);
   if ((await memberOf(env, p.id))?.crew !== m.crew) throw new Refusal(409, 'Ce joueur n\'est plus dans l\'équipage.');
+  // Une seule invitation en coop en attente par ami : la nouvelle remplace l'ancienne.
+  if (kind === COOP_INVITE) await env.DB.prepare('DELETE FROM crew_signs WHERE to_id = ? AND from_name = ? AND kind = ?').bind(p.id, me.name, kind).run();
   // Au plus dix signes en attente chez quelqu'un.
   await env.DB.prepare('INSERT INTO crew_signs (to_id, from_name, kind, at) SELECT ?1, ?2, ?3, ?4 WHERE (SELECT COUNT(*) FROM crew_signs WHERE to_id = ?1) < 10')
     .bind(p.id, me.name, kind, Date.now()).run();

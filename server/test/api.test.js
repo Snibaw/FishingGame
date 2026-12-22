@@ -255,6 +255,9 @@ test('équipage : créer, inviter, rejoindre, missions, départ du chef', async 
   assert.equal((await call('POST', 'crew/sign', { token: a.token, name: 'Tiers Trois', kind: 1 })).status, 409);
   assert.deepEqual((await live(b)).signs, [{ name: 'Chef Un', kind: 1 }]);
   assert.deepEqual((await live(b)).signs, []);
+  // Plusieurs invitations en coop du même ami n'en font qu'une.
+  for (let i = 0; i < 3; i++) await call('POST', 'crew/sign', { token: a.token, name: 'Second Deux', kind: 4 });
+  assert.deepEqual((await live(b)).signs, [{ name: 'Chef Un', kind: 4 }]);
   // Un coffre offert attend un jeu qui sait le recevoir : les anciennes versions ne le voient pas.
   assert.equal((await call('POST', 'crew/sign', { token: a.token, name: 'Second Deux', kind: 5 })).ok, true);
   assert.deepEqual((await live(b)).signs, []);
