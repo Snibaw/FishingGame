@@ -43,6 +43,8 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     reelTutorial: widget.reelTutorial,
     intro: widget.intro,
     seed: widget.seed,
+    // Pas de rencontres pendant les premières plongées ni à l'entraînement contre un boss.
+    lively: !widget.tutorial && widget.boss == null,
     onEnd: (outcome) {
       if (mounted) Navigator.of(context).pop(outcome);
     },

@@ -25,6 +25,7 @@ import 'hook_painter.dart';
 import 'scenery.dart';
 import 'sprites.dart';
 import 'trail_painter.dart';
+import 'zone_decor.dart';
 
 part 'apex_rage.dart';
 part 'boss_landing.dart';
@@ -33,6 +34,7 @@ part 'boss_fight.dart';
 part 'prehistoric_fights.dart';
 part 'sea_fights.dart';
 part 'chase_fights.dart';
+part 'encounters.dart';
 part 'volcanic_fights.dart';
 part 'forge_fights.dart';
 part 'star_fights.dart';
@@ -307,6 +309,9 @@ class SwimmingFish {
   /// Combo d'esquive : l'hameçon est passé tout près (frôlé), ou l'a touché.
   bool grazed = false, touched = false, comboCounted = false;
 
+  /// Le banc ou l'escorte dont il fait partie.
+  Swarm? swarm;
+
   /// Remet à zéro un poisson recyclé depuis le pool.
   void reset(Species s, double x, double y, double dir, double speed, double len,
       {Variant variant = Variant.normal, Mutation mutation = Mutation.aucune}) {
@@ -348,6 +353,7 @@ class SwimmingFish {
     grazed = false;
     touched = false;
     comboCounted = false;
+    swarm = null;
   }
 
   double get h => len * fishHeightRatio(s);
@@ -366,13 +372,19 @@ class SwimmingFish {
 /// La scène de plongée. Toute la logique et le dessin sont ici ; le widget lui transmet le doigt.
 class DiveGame extends FlameGame {
   DiveGame(
-      {required this.stats, required this.onEnd, this.tutorial = false, this.reelTutorial = false, this.intro = const [], int? seed})
-      : rng = Random(seed);
+      {required this.stats, required this.onEnd, this.tutorial = false, this.reelTutorial = false, this.intro = const [], this.lively = false, int? seed})
+      : rng = Random(seed),
+        _seaSeed = seed;
 
   /// Poissons visibles sur l'écran d'accueil au moment de plonger : on les retrouve à la même place.
   final List<IntroFish> intro;
 
   final DiveStats stats;
+
+  /// Bancs à traverser et rencontres à choix pendant la descente.
+  final bool lively;
+  final int? _seaSeed;
+  late final DiveEncounters encounters = DiveEncounters(this, (_seaSeed ?? Random().nextInt(1 << 30)) + 7919);
 
   /// Premières plongées : bulles d'aide pour apprendre les commandes.
   final bool tutorial;
@@ -1302,6 +1314,7 @@ class DiveGame extends FlameGame {
       if (identical(f, hooked) || caughtFish.contains(f)) continue;
       _updateFish(f, fishDt);
     }
+    if (lively) encounters.animate(fishDt);
     _updateCarried(dt);
     // On recycle les poissons loin de l'écran (au-dessus, très en dessous ou partis sur les côtés).
     for (var i = fishes.length - 1; i >= 0; i--) {
@@ -1456,6 +1469,7 @@ class DiveGame extends FlameGame {
     _updateHazards(_powerOn('gel') ? 0.0 : (_powerOn('ralenti') ? dt * 0.3 : dt));
     hookX = boosts.hold(hookX.clamp(14.0, size.x - 14.0));
     hookVx = (hookX - prevX) / dt;
+    if (lively) encounters.update(dt);
 
     if (_swipeTuto && hookY > ppm * 25) _swipeTuto = false;
     if (tutorial && !_tutoHookShown && fishes.any((f) => (f.y - hookY).abs() < size.y * 0.45)) {
@@ -1497,6 +1511,8 @@ class DiveGame extends FlameGame {
 
     for (final f in fishes) {
       if (caughtFish.contains(f) || f.mount) continue;
+      // Un banc ne s'accroche pas : on le traverse.
+      if (f.swarm?.school ?? false) continue;
       // Descente accélérée : seuls un boss ou une rareté annoncée se touchent encore.
       if (boosts.busy && !f.s.boss && !f.isAnnounced) continue;
       // Combo d'esquive : un poisson frôlé puis dépassé sans le toucher.
@@ -1572,7 +1588,7 @@ class DiveGame extends FlameGame {
   void _spawnAhead() {
     while (nextSpawnY < hookY + size.y * 1.1) {
       // Au-delà de 32 poissons actifs, on laisse l'écran respirer.
-      if (fishes.length < 32) _spawn(nextSpawnY);
+      if (fishes.length < 32 && !encounters.covers(nextSpawnY)) _spawn(nextSpawnY);
       nextSpawnY += _spawnGap(nextSpawnY / ppm) * (boosts.crowded(nextSpawnY) ? 0.55 : 1);
     }
   }
@@ -1769,6 +1785,8 @@ class DiveGame extends FlameGame {
   }
 
   void _updateFish(SwimmingFish f, double dt) {
+    // Un banc ou une escorte se déplace d'un seul bloc (voir [DiveEncounters]).
+    if (f.swarm != null) return;
     if (prehistoric && _updatePrehistoric(f, dt)) return;
     f.wobble += dt * (4 + f.speed / 30);
     var speed = f.speed * (f.cocoon != null ? 0.35 : 1) * (f.closedT > 0 ? 0.25 : 1);
@@ -3654,6 +3672,8 @@ class DiveGame extends FlameGame {
       drawBoat(canvas, Offset(boatX, surface + boatBob), tilt: boatTilt, time: clock * pi / 3);
     }
 
+    drawZoneDecor(canvas, w, h, camY, clock, realm, ppm);
+
     // Mer préhistorique : fougères, crinoïdes et ossements dérivent au loin (défilement plus lent).
     if (prehistoric) {
       final par = camY * 0.55;
@@ -3930,6 +3950,7 @@ class DiveGame extends FlameGame {
 
       // Ce qui brille quand même dans le noir (sauf avec le défi Nuit noire, où tout reste vraiment caché).
       final nuitNoire = stats.curses.contains('nuitNoire');
+      if (!nuitNoire && !inBossFight) drawZoneDecor(canvas, w, h, camY, clock, realm, ppm, dark: dark);
       canvas.save();
       canvas.translate(0, -camY);
       if (!nuitNoire && !inBossFight) {
@@ -3976,6 +3997,12 @@ class DiveGame extends FlameGame {
         if (c.taken || c.y < camY - 50 || c.y > camY + h + 50) continue;
         _drawSparkle(canvas, Offset(c.x, c.y), c.tier.color, dark * 0.8);
       }
+      if (!nuitNoire) {
+        for (final hz in encounters.spikes) {
+          if (hz.y < camY - 50 || hz.y > camY + h + 50) continue;
+          _drawSparkle(canvas, Offset(hz.x, hz.y), const Color(0xFFFF8A65), dark * 0.6);
+        }
+      }
       // Nos prises restent éclairées par la lanterne : on voit ce qu'on remonte.
       if (caughtFish.isNotEmpty) _drawCaught(canvas);
       canvas.restore();
@@ -3997,6 +4024,7 @@ class DiveGame extends FlameGame {
         _drawWantedPin(canvas, Offset(f.x, f.y - f.h * 0.5 - 10));
       }
     }
+    if (phase == DivePhase.descending) encounters.drawSigns(canvas, h);
     canvas.restore();
 
     boosts.drawSpeed(canvas, w, h);
@@ -4581,6 +4609,7 @@ class DiveGame extends FlameGame {
       _text(canvas, tr('Crochets ${caughtFish.length}/${stats.cards.hooks}', 'Hooks ${caughtFish.length}/${stats.cards.hooks}'), Offset(18, 72), size: 13, outline: true);
     }
     _drawCombo(canvas);
+    if (phase == DivePhase.descending) encounters.drawGauge(canvas);
     // Une rareté annoncée arrive d'en dessous : un chevron pulsant au bas de l'écran indique où.
     if (phase == DivePhase.descending) {
       for (final f in fishes) {
