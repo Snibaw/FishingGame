@@ -16,9 +16,12 @@ enum BossStar {
 
 /// Ce qu'a donné un combat de boss.
 class BossResult {
-  const BossResult(this.id, {required this.won, required this.errors, required this.seconds, this.apex = false});
+  const BossResult(this.id, {required this.won, required this.errors, required this.seconds, this.apex = false, this.rescued = false});
   final String id;
   final bool won, apex;
+
+  /// Une Seconde chance a servi pendant le combat.
+  final bool rescued;
   final int errors;
   final double seconds;
 

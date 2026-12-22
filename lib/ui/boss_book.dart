@@ -10,6 +10,7 @@ import '../lang.dart';
 import '../state/dive_setup.dart';
 import '../state/player.dart';
 import 'dive_screen.dart';
+import 'gauntlet.dart';
 import 'sheets.dart' show FishIcon, Tabs;
 import 'theme.dart';
 
@@ -40,6 +41,10 @@ Future<void> showBossBook(BuildContext context, Player player, {int? world, bool
             const SizedBox(height: 10),
             if (worlds.length > 1) ...[
               Tabs(labels: [for (final w in worlds) names[w]], selected: worlds.indexOf(w), onTap: (i) => set(() => w = worlds[i])),
+              const SizedBox(height: 10),
+            ],
+            if (!test) ...[
+              GauntletButton(player: player, world: w, onDone: () => set(() {})),
               const SizedBox(height: 10),
             ],
             for (final (i, b) in bossLadderOf(w).indexed)

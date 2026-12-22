@@ -502,6 +502,40 @@ const List<CardDef> allCards = [
 final Map<String, CardDef> _byId = {for (final c in allCards.reversed) c.id: c};
 CardDef? cardById(String id) => _byId[id];
 
+/// Ce que fait une carte : pour la chercher par son effet, et pour « Remplir » selon le but choisi.
+enum CardGoal {
+  or(Tr('Or', 'Gold'), {
+    'sens_marche', 'coup_chance', 'premier_lancer', 'fidele', 'roi_lagon', 'gardien_recif', 'grand_large', 'veilleur_crepuscule', //
+    'seigneur_abysses', 'maitre_fosse', 'sardinier', 'petits_tresors', 'poissonnier', 'thonier', 'roche_secrete', 'lumieres_profondes',
+    'double_crochet', 'funambule', 'nerfs_acier', 'combo_fou', 'expert_ferrage', 'pilleur_epaves', 'marche_du_jour', 'appat_du_jour',
+    'commande_speciale', 'ligne_jumelle', 'ame_cosmos', 'sang_magma', 'maitre_trempe', 'comete_doree', 'chasseur_eclipse',
+    'coup_filet', 'appat_dore', 'banc_or', 'jumeau', 'remontee', 'leurre',
+  }),
+  profondeur(Tr('Air et profondeur', 'Air and depth'), {
+    'poumons_acier', 'plongeur_profond', 'peau_dure', 'second_souffle', 'lest', 'lampe_frontale', 'ricochet', 'coeur_froid', //
+    'pare_geyser', 'stabilisateur', 'lien_celeste', 'bulle_air', 'souffle_profond', 'bouclier', 'turbo', 'coup_de_plomb',
+    'repulsif', 'ralenti', 'gel', 'onde_choc', 'pilote_auto',
+  }),
+  boss(Tr.same('Boss'), {'seconde_chance', 'trophee_boss', 'chasseur_boss', 'evolution_legendaire', 'ecaille_braise', 'jumeau'}),
+  variantes(Tr('Variantes', 'Variants'), {
+    'oeil_shiny', 'chance_shiny', 'mutagene', 'cocon_mutant', 'cocon_taille', 'ame_cosmos', 'sonar', 'naturaliste', 'appat_dore',
+  }),
+  ecailles(Tr('Écailles et perles', 'Scales and pearls'), {
+    'collectionneur', 'ecailleur', 'perlier', 'coffre_ecailles', 'coffre_chanceux', 'nez_tresor', 'aimant', 'chasseur_tresors', //
+    'ecaille_braise', 'mouette_apprivoisee',
+  }),
+  xp(Tr.same('XP'), {'sagesse', 'sang_magma', 'esprit_equipe'}),
+  ferrage(Tr('Ferrage', 'Reeling'), {'main_sure', 'fil_tresse', 'expert_ferrage', 'forgeron_abysses', 'oeil_etoiles', 'seconde_chance'});
+
+  const CardGoal(this._label, this.cards);
+  final Tr _label;
+  String get label => _label.text;
+  final Set<String> cards;
+
+  /// Buts proposés par le bouton « Remplir ».
+  static const fillable = [or, profondeur, boss, variantes];
+}
+
 /// Niveaux auxquels on gagne un choix de carte. Le premier (niveau 3, vers 5 minutes)
 /// propose les 3 cartes de départ. Rythme : 3 à 4 cartes la première heure, puis plus lent.
 const List<int> cardMilestones = [3, 6, 10, 14, 19, 25, 32, 40, 50, 60, 72, 85, 100];
@@ -709,6 +743,9 @@ class CardEffects {
 
   /// Le boss errant rôde plus souvent (Chasseur de boss).
   double wandererRate = 1;
+
+  /// Bonus d'un défilé des boss : endurance des boss et barre perdue par erreur (aucune carte n'y touche).
+  double bossEase = 1, bossHurt = 1;
 
   /// Cartes de la mer préhistorique.
   double truceChance = 0, catalyst = 1, echoRange = 0, sizeCocoon = 0, mutantCocoon = 0, bossEvolve = 0;

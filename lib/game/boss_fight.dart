@@ -123,10 +123,10 @@ class _BossFight implements _Fight {
   double get _drain => (_easy ? 0.026 : (0.045 + 0.012 * tier) * const [1.0, 1.15, 1.3][phase - 1] * (0.85 + 0.15 * _rush)) / _stamina;
 
   /// Endurance du boss (lib/data/boss_stars.dart) : plus elle est grande, plus le combat dure.
-  late final double _stamina = bossStaminaOf(fish.s);
+  late final double _stamina = bossStaminaOf(fish.s) * g.stats.cards.bossEase;
 
   /// Ce qu'une erreur retire de la barre.
-  void _hurt(double x) => capture = max(0.0, capture - x / sqrt(_stamina));
+  void _hurt(double x) => capture = max(0.0, capture - x * g.stats.cards.bossHurt / sqrt(bossStaminaOf(fish.s)));
 
   /// Plus la barre est remplie, plus les cercles sont brefs et arrivent vite.
   double get _rush => (1 + (_easy ? 0.15 : 0.35) * _pressure) * (_twist == _Twist.temper ? 1 + 0.13 * _anger : 1);

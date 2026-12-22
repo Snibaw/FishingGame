@@ -201,7 +201,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 15;
+  static const saveFormat = 16;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -742,6 +742,8 @@ class Player extends ChangeNotifier {
     if (oaths.length == Oath.values.length) allOathsLevel = max(allOathsLevel, level);
     oaths = nextOaths;
     nextOaths = {};
+    voie = nextVoie;
+    nextVoie = null;
     ascensions++;
     final leftover = max(0, pendingCardPicks);
     xp = 0;
@@ -794,6 +796,46 @@ class Player extends ChangeNotifier {
     oaths.contains(Oath.mainLegere) ? _startLightHand() : _endLightHand();
     _autoEquip();
     _changed();
+  }
+
+  // --- Voie du cycle ---
+
+  /// La voie suivie pendant ce cycle, et celle choisie pour le suivant (null : aucune).
+  Voie? voie, nextVoie;
+
+  void chooseNextVoie(Voie v) {
+    nextVoie = nextVoie == v ? null : v;
+    _changed();
+  }
+
+  /// Un cycle commencé sans voie peut encore en prendre une, une seule fois.
+  void chooseVoie(Voie v) {
+    if (voie != null || ascensions < 1) return;
+    voie = v;
+    _changed();
+  }
+
+  // --- Défilé des boss ---
+
+  /// Perles pour chaque boss passé au-delà de son record.
+  static const gauntletPearls = 20;
+
+  /// Plus long défilé réussi dans chaque monde.
+  final Map<int, int> gauntletBest = {};
+  int get gauntletScore => gauntletBest.values.fold(0, (a, b) => a + b);
+
+  /// Les boss du défilé : ceux déjà rencontrés dans ce monde, dans l'ordre.
+  List<Species> gauntletLadder(int w) => [for (final b in bossLadderOf(w)) if (bossStars.containsKey(b.id)) b];
+
+  /// Note [wins] boss enchaînés et renvoie les perles gagnées (0 sans nouveau record).
+  int recordGauntlet(int w, int wins) {
+    final had = gauntletBest[w] ?? 0;
+    if (wins <= had) return 0;
+    final gain = (wins - had) * gauntletPearls;
+    gauntletBest[w] = wins;
+    pearls += gain;
+    _changed();
+    return gain;
   }
 
   /// Trois cartes possédées qui peuvent encore monter : l'une sera améliorée gratuitement.
@@ -949,9 +991,26 @@ class Player extends ChangeNotifier {
     return true;
   }
 
-  /// Bouton « Remplir » de l'écran des cartes.
-  void fillSlots() {
-    _autoEquip();
+  /// Bouton « Remplir » de l'écran des cartes : les cartes portées sont remplacées par les meilleures pour [goal]
+  /// (sans but : les plus rares), puis les places restantes par les plus rares des autres.
+  void fillSlots([CardGoal? goal]) {
+    equippedCards.removeWhere((id) {
+      final c = cardById(id);
+      return c != null && usesSlot(c);
+    });
+    // Une carte d'un autre monde n'aide pas ici : elle passe après les autres.
+    bool fits(CardDef c) => goal != null && goal.cards.contains(c.id) && (c.world == null || c.world == world);
+    bool idle(CardDef c) => c.world != null && c.world != world;
+    final list = cards.map(cardById).whereType<CardDef>().where(usesSlot).toList()
+      ..sort((a, b) {
+        if (fits(a) != fits(b)) return fits(a) ? -1 : 1;
+        if (idle(a) != idle(b)) return idle(a) ? 1 : -1;
+        return _bestFirst(a, b);
+      });
+    for (final c in list) {
+      if (usedSlots >= cardSlots) break;
+      equippedCards.add(c.id);
+    }
     _changed();
   }
 
@@ -3234,6 +3293,9 @@ class Player extends ChangeNotifier {
         'cyGold': cycleGoldEarned,
         'oath': [for (final o in oaths) o.name],
         'oathNext': [for (final o in nextOaths) o.name],
+        'voie': voie?.name,
+        'voieNext': nextVoie?.name,
+        'gauntlet': {for (final e in gauntletBest.entries) '${e.key}': e.value},
         'oathRanks': {for (final e in oathRanks.entries) e.key.name: e.value},
         'oathCycles': oathCycles,
         'oathAll': allOathsLevel,
@@ -3504,6 +3566,13 @@ class Player extends ChangeNotifier {
     lastCycleBosses = j['lcBoss'] as int? ?? 0;
     oaths = _readOaths(j['oath']);
     nextOaths = _readOaths(j['oathNext']);
+    voie = Voie.values.where((v) => v.name == j['voie']).firstOrNull;
+    nextVoie = Voie.values.where((v) => v.name == j['voieNext']).firstOrNull;
+    gauntletBest.clear();
+    (j['gauntlet'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
+      final w = int.tryParse(k);
+      if (w != null && v is num) gauntletBest[w] = v.toInt();
+    });
     if (startDepthForbidden) startDepth = 0;
     oathLegacy.clear();
     oathRanks.clear();

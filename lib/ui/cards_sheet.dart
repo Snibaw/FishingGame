@@ -36,6 +36,7 @@ class _CardsBody extends StatefulWidget {
 class _CardsBodyState extends State<_CardsBody> {
   _Show _show = _Show.toutes;
   CardTag? _tag;
+  CardGoal? _goal;
 
   Player get p => widget.player;
 
@@ -89,6 +90,7 @@ class _CardsBodyState extends State<_CardsBody> {
     final list = catalog.where((c) {
       final own = p.cards.contains(c.id);
       if (_tag != null) return cardTags[c.id] == _tag;
+      if (_goal case final g?) return own && g.cards.contains(c.id);
       return switch (_show) {
         _Show.toutes => own,
         _Show.ameliorer => p.canUpgradeCard(c.id),
@@ -153,6 +155,7 @@ class _CardsBodyState extends State<_CardsBody> {
                       if (up > 0) _chip(tr('À améliorer', 'Upgradable'), _Show.ameliorer, count: up),
                       _chip(tr('Pouvoirs', 'Powers'), _Show.pouvoirs),
                       _chip('Passives', _Show.passives),
+                      _effectChip(),
                       if (p.sailorsUnlocked) _chip(tr('Marins', 'Sailors'), _Show.marins),
                       if (missing > 0) _chip(tr('Manquantes', 'Missing'), _Show.manquantes, count: missing, quiet: true),
                     ]),
@@ -222,7 +225,7 @@ class _CardsBodyState extends State<_CardsBody> {
     final worn = p.equippedCards.where(p.cards.contains).map(cardById).whereType<CardDef>().where(Player.usesSlot).toList()
       ..sort((a, b) => a.starter != b.starter ? (a.starter ? -1 : 1) : b.rarity.index - a.rarity.index);
     final free = max(0, p.cardSlots - worn.length);
-    final spare = p.cards.map(cardById).whereType<CardDef>().any((c) => Player.usesSlot(c) && !p.isEquipped(c.id));
+    final any = p.cards.map(cardById).whereType<CardDef>().any(Player.usesSlot);
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
       decoration: BoxDecoration(
@@ -233,11 +236,13 @@ class _CardsBodyState extends State<_CardsBody> {
         Row(children: [
           Text(tr('En plongée', 'Diving'), style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
           const Spacer(),
-          if (free > 0 && spare)
+          if (any)
             GestureDetector(
-              onTap: () {
+              onTap: () async {
                 Feel.select();
-                p.fillSlots();
+                final pick = await _pickGoal(tr('Remplir pour…', 'Fill for…'), CardGoal.fillable,
+                    first: tr('Les plus rares', 'Rarest'), note: tr('Les cartes portées sont remplacées.', 'The cards you wear are replaced.'));
+                if (pick != null) p.fillSlots(pick.$1);
               },
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
@@ -295,6 +300,7 @@ class _CardsBodyState extends State<_CardsBody> {
         } else {
           setState(() {
             _tag = null;
+            _goal = null;
             _show = _Show.pouvoirs;
           });
         }
@@ -325,7 +331,10 @@ class _CardsBodyState extends State<_CardsBody> {
           onTap: () {
             Feel.select();
             _fill(4);
-            setState(() => _tag = picked ? null : t);
+            setState(() {
+              _tag = picked ? null : t;
+              _goal = null;
+            });
           },
           child: Container(
             padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
@@ -375,8 +384,74 @@ class _CardsBodyState extends State<_CardsBody> {
     ]);
   }
 
+  /// Choix d'un but. Renvoie null si on referme, et (null,) pour [first].
+  Future<(CardGoal?,)?> _pickGoal(String title, List<CardGoal> goals, {String? first, String? note}) => showDialog<(CardGoal?,)>(
+        context: context,
+        builder: (d) => Dialog(
+          backgroundColor: Colors.transparent,
+          child: WoodPanel(
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(title, style: const TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
+                if (note != null) ...[
+                  const SizedBox(height: 4),
+                  Text(note, textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w700)),
+                ],
+                for (final g in [if (first != null) null, ...goals]) ...[
+                  const SizedBox(height: 10),
+                  RopeButton(
+                    label: g?.label ?? first!,
+                    width: 240,
+                    height: 46,
+                    fontSize: 17,
+                    color: g == null ? Sea.coral : Sea.teal,
+                    shadow: g == null ? Sea.coralShadow : Sea.tealShadow,
+                    onTap: () => Navigator.pop(d, (g,)),
+                  ),
+                ],
+              ]),
+            ),
+          ),
+        ),
+      );
+
+  /// Chercher une carte par son effet.
+  Widget _effectChip() {
+    final on = _goal != null;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: GestureDetector(
+        onTap: () async {
+          Feel.select();
+          final pick = await _pickGoal(tr('Chercher par effet', 'Search by effect'), CardGoal.values);
+          if (pick == null || !mounted) return;
+          _fill(4);
+          setState(() {
+            _tag = null;
+            _goal = pick.$1;
+          });
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: on ? Sea.title : Sea.rowA,
+            borderRadius: BorderRadius.circular(19),
+            border: Border.all(color: on ? Sea.title : Sea.border, width: 2),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.search_rounded, color: on ? Colors.white : Sea.ink, size: 17),
+            const SizedBox(width: 4),
+            Text(_goal?.label ?? tr('Effet', 'Effect'), style: TextStyle(color: on ? Colors.white : Sea.ink, fontWeight: FontWeight.w900, fontSize: 13.5)),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Widget _chip(String label, _Show v, {int? count, bool quiet = false}) {
-    final on = _tag == null && _show == v;
+    final on = _tag == null && _goal == null && _show == v;
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: GestureDetector(
@@ -385,6 +460,7 @@ class _CardsBodyState extends State<_CardsBody> {
           _fill(4);
           setState(() {
             _tag = null;
+            _goal = null;
             _show = v;
           });
         },

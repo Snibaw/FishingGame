@@ -16,6 +16,7 @@ const BOARDS = {
   ascension: 100000,
   rank_level: 1000000,
   rank_boss: 1000,
+  rank_gauntlet: 1000,
   rank_worlds: 8,
 };
 

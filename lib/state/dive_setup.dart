@@ -143,6 +143,20 @@ extension DiveSetup on Player {
     fx.scaleMult *= 1 + oathBonus(Oath.mainLegere) / 100;
     bonusAir += oathBonus(Oath.souffleCourt);
     if (oaths.contains(Oath.mainsNues)) fx.powers = const [];
+    // Voie du cycle.
+    switch (voie) {
+      case Voie.marchand:
+        sell *= Voie.goldMult;
+        fx.hooks += 1;
+      case Voie.explorateur:
+        fx.variantLuck *= Voie.variantMult;
+        fx.xpMult *= Voie.xpMult;
+      case Voie.chasseur:
+        fx.bossLoot *= Voie.bossLoot;
+        fx.hitCost *= Voie.hitCost;
+      case null:
+        break;
+    }
     // La vitesse de descente est plafonnée : ce qui dépasse devient un peu d'or.
     final descMult = 1 + cb.descentPct / 100;
     final wish = (4.0 + 0.44 * levelOf(Upgrade.plomb)) * fx.descentMult * (1 + 0.03 * currentRodOvercharge) * descMult;
@@ -168,8 +182,11 @@ extension DiveSetup on Player {
     return st.copyWith(
       diveTime: (st.diveTime + bonusAir) * (oaths.contains(Oath.souffleCourt) ? Oath.airMult : 1),
       gameSpeed: oaths.contains(Oath.plein) ? Oath.speed : 1,
-      descentSpeed: min(cap, st.descentSpeed * descMult),
-      lightRadius: activeCurses.contains(Curse.nuitNoire) ? st.lightRadius * 0.45 : st.lightRadius,
+      // L'Explorateur passe au-dessus du plafond : c'est sa règle.
+      descentSpeed: min(cap, st.descentSpeed * descMult) * (voie == Voie.explorateur ? Voie.speed : 1),
+      lightRadius: st.lightRadius * (activeCurses.contains(Curse.nuitNoire) ? 0.45 : 1) * (voie == Voie.explorateur ? Voie.light : 1),
+      // En mer préhistorique la zone est celle à éviter : plus dure veut dire plus large.
+      reelZone: voie == Voie.marchand ? st.reelZone * (1 + (world == 1 ? Voie.zoneHarder : -Voie.zoneHarder)) : null,
       sellMultiplier: sell,
       cards: fx,
       constellationTime: st.constellationTime * ouroBonus,
@@ -181,7 +198,7 @@ extension DiveSetup on Player {
   /// Boss errant : de temps en temps, un boss du monde (hors grands fonds) rôde loin de son repaire.
   (Species, double)? _rollWanderer(Random rng) {
     // Chasseur de boss : il rôde plus souvent, et dès le premier cycle.
-    final rate = stats.cards.wandererRate;
+    final rate = stats.cards.wandererRate * (voie == Voie.chasseur ? Voie.wanderers : 1);
     if ((ascensions < 1 && rate <= 1) || worldCycleBest < 90 || rng.nextDouble() > 0.06 * rate) return null;
     final pool = bossLadderOf(world).where((b) => b.minDepth < trenchDepth && bestiary.containsKey(b.id)).toList();
     if (pool.isEmpty) return null;
@@ -203,6 +220,18 @@ extension DiveSetup on Player {
       ..known = bestiary.keys.toSet()
       ..bossTutosSeen = bossTutosSeen.toSet();
     return s.copyWith(apexMode: apex, abyssOpen: true);
+  }
+
+  /// Un combat du défilé des boss : la canne d'essai, une seule vie (la carte Seconde chance ne compte pas),
+  /// et les bonus choisis en route.
+  DiveStats gauntletDive(int w, {required int rescues, required double ease, required double hurt, required double speed}) {
+    final s = trialDive(w, apex: false);
+    s.cards
+      ..secondChances = rescues
+      ..secondChance = rescues > 0
+      ..bossEase = ease
+      ..bossHurt = hurt;
+    return s.copyWith(gameSpeed: speed);
   }
 
   /// La plongée de la semaine : une canne prêtée, sans carte ni bonus, dans un monde déjà atteint.

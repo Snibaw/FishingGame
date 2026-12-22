@@ -617,7 +617,7 @@ class DiveGame extends FlameGame {
 
   void _bossOver(SwimmingFish f, {required bool won, required int errors}) {
     if (!f.s.boss || f.wanderer) return;
-    _bossResult = BossResult(f.s.id, won: won, errors: errors + (secondChanceUsed ? 1 : 0), seconds: _bossSeconds, apex: stats.apexMode);
+    _bossResult = BossResult(f.s.id, won: won, errors: errors + (secondChanceUsed ? 1 : 0), seconds: _bossSeconds, apex: stats.apexMode, rescued: secondChanceUsed);
   }
 
   /// Mode Apex : temps restant de la scène où le boss s'énerve, avant le combat.

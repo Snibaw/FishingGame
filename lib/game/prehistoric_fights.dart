@@ -30,7 +30,7 @@ abstract class _HuntFight implements _Fight {
 
   /// Endurance du boss : les gains et les fuites de la barre sont divisés par elle, le combat dure d'autant plus.
   /// Les erreurs le sont moins, sinon un long combat les pardonnerait toutes.
-  late final double _stamina = bossStaminaOf(fish.s);
+  late final double _stamina = bossStaminaOf(fish.s) * g.stats.cards.bossEase;
 
   bool get _isApex => fish.s.boss && g.stats.apexMode;
 
@@ -64,7 +64,7 @@ abstract class _HuntFight implements _Fight {
   /// Erreurs du combat : sans aucune, il rapporte une étoile.
   int errors = 0;
 
-  void _hurt(double x) => capture -= x / sqrt(_stamina);
+  void _hurt(double x) => capture -= x * g.stats.cards.bossHurt / sqrt(bossStaminaOf(fish.s));
 
   /// Aucune faute : un poisson ordinaire est alors une prise parfaite.
   bool get spotless => errors == 0;
