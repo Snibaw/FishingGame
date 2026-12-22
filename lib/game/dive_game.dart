@@ -372,7 +372,7 @@ class SwimmingFish {
 /// La scène de plongée. Toute la logique et le dessin sont ici ; le widget lui transmet le doigt.
 class DiveGame extends FlameGame {
   DiveGame(
-      {required this.stats, required this.onEnd, this.tutorial = false, this.reelTutorial = false, this.intro = const [], this.lively = false, int? seed})
+      {required this.stats, required this.onEnd, this.tutorial = false, this.reelTutorial = false, this.intro = const [], this.lively = false, this.prologueEnd, int? seed})
       : rng = Random(seed),
         _seaSeed = seed;
 
@@ -380,6 +380,10 @@ class DiveGame extends FlameGame {
   final List<IntroFish> intro;
 
   final DiveStats stats;
+
+  /// Prologue : un combat d'aperçu contre un monstre, qu'on ne peut pas perdre. Appelé quand la ligne va casser.
+  final void Function()? prologueEnd;
+  bool _prologueOver = false;
 
   /// Bancs à traverser et rencontres à choix pendant la descente.
   final bool lively;
@@ -3027,6 +3031,11 @@ class DiveGame extends FlameGame {
     _bossSeconds = 0;
     _inverted = false;
     final tier = bossTier(f.s);
+    // Prologue : le combat le plus simple, un cercle à la fois, quel que soit le monstre.
+    if (prologueEnd != null) {
+      _boss = _BossFight(this, f, -1, tutorial: false);
+      return;
+    }
     // Le boss errant garde ses propres combats : le sonar en mer, la porte en préhistoire, les geysers au volcan.
     if (f.wanderer && tier > 0 && realm < 3) {
       final (fight, tuto) = switch (realm) {
@@ -3223,6 +3232,18 @@ class DiveGame extends FlameGame {
         return;
       }
       _bossSeconds += dt;
+      if (prologueEnd case final end?) {
+        final fight = _boss! as _BossFight;
+        // Presque pris : la ligne casse. Et la barre ne se vide jamais tout à fait.
+        if (fight.capture >= 0.85) {
+          if (!_prologueOver) {
+            _prologueOver = true;
+            end();
+          }
+          return;
+        }
+        fight.capture = max(fight.capture, 0.15);
+      }
       _boss!.update(dt);
       return;
     }

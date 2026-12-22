@@ -141,6 +141,9 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   loin, lueurs dans le noir). En descendant, une fois sur deux un banc à traverser sans le toucher (deux bancs attirent un
   poisson rare), l'autre fois une rencontre à choix sans menu : trésor entouré d'oursins, poisson rare escorté, passage
   risqué (`lib/game/encounters.dart`). Ni pendant une descente accélérée, ni près d'un boss, ni dans les premières plongées.
+- **Prologue (`lib/ui/prologue.dart`) :** une partie neuve commence par une cinématique d'environ 13 s vers le fond, puis un
+  combat d'aperçu contre le Léviathan (un cercle à la fois, impossible à perdre) ; la ligne casse avant la prise. Rien
+  n'est gagné ni compté. « Passer » est toujours là. Une partie déjà commencée ne le voit jamais.
 - **Combats de boss :** cinq paliers par monde (`bossTier`), une mécanique par palier, une surprise par boss. Mer :
   `boss_fight.dart`, `sea_fights.dart` ; préhistoire : `prehistoric_fights.dart`, `chase_fights.dart` ; volcans :
   `volcanic_fights.dart`, `forge_fights.dart` ; espace : `astral_fights.dart`, `star_fights.dart`. `test/bosses_test.dart` y

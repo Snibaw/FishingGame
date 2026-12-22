@@ -11,6 +11,7 @@ import 'state/play_games.dart';
 import 'state/updates.dart';
 import 'state/player.dart';
 import 'ui/home_screen.dart';
+import 'ui/prologue.dart';
 import 'ui/theme.dart';
 import 'ui/web_fonts.dart';
 
@@ -142,12 +143,17 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     ]);
     if (!mounted) return;
     final player = results.first as Player;
-    Navigator.of(context).pushReplacement(PageRouteBuilder<void>(
-      transitionDuration: const Duration(milliseconds: 500),
-      pageBuilder: (_, _, _) => HomeScreen(player: player),
-      transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
-    ));
+    Navigator.of(context).pushReplacement(_fadeTo(player.needsPrologue
+        // Toute première partie : le prologue, puis l'accueil.
+        ? Builder(builder: (c) => PrologueScreen(player: player, onDone: () => Navigator.of(c).pushReplacement(_fadeTo(HomeScreen(player: player)))))
+        : HomeScreen(player: player)));
   }
+
+  static Route<void> _fadeTo(Widget page) => PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 500),
+        pageBuilder: (_, _, _) => page,
+        transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
+      );
 
   @override
   void dispose() {

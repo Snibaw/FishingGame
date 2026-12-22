@@ -1056,6 +1056,12 @@ class Player extends ChangeNotifier {
   /// Le poisson du jour ne compte qu'une fois présenté au joueur.
   bool get dailyActive => seenFeatures.contains(Feature.poissonDuJour.name);
 
+  /// Le prologue ne se montre qu'à une partie qui n'a encore rien fait.
+  bool get needsPrologue => dives == 0 && xp == 0 && ascensions == 0 && bestiary.isEmpty && !seenFeatures.contains('prologue');
+  void markPrologue() {
+    if (seenFeatures.add('prologue')) _changed();
+  }
+
   // --- Bestiaire : récompenses de découverte ---
 
   static int discoveryReward(Species s) => 20 + s.value * 5;
