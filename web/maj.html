@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fishing Evolved</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px;
+      box-sizing: border-box; background: #0b3a5b; color: #fff; font: 700 20px system-ui, sans-serif; text-align: center; }
+  </style>
+</head>
+<body>
+  <!-- Secours pour un appareil resté sur une vieille version : on enlève la copie hors ligne du jeu (sw.js et ses
+       fichiers), puis on rouvre le jeu. La partie (localStorage) n'est pas touchée. -->
+  <p id="message">Mise à jour du jeu… Ta partie est gardée.</p>
+  <script>
+    (async () => {
+      try {
+        const regs = await navigator.serviceWorker?.getRegistrations() ?? [];
+        await Promise.all(regs.map((r) => r.unregister()));
+        if (window.caches) await caches.delete('fishing-evolved');
+        location.replace('/');
+      } catch (_) {
+        document.getElementById('message').textContent = 'La mise à jour n\'a pas pu se faire. Ferme la page et réessaie.';
+      }
+    })();
+  </script>
+</body>
+</html>
