@@ -44,6 +44,7 @@ import 'seagull.dart';
 import 'sheets.dart';
 import 'skins_sheet.dart';
 import 'gift_dialog.dart';
+import 'invite_link.dart';
 import 'theme.dart';
 import 'weekly.dart';
 
@@ -106,7 +107,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       // Retour de Google (navigateur) : le joueur attend sa partie, avant tout le reste.
       await finishGoogleReturn(context);
       if (mounted) await _dailyGift();
-      if (mounted) await showOnlineInvite(context, player);
+      // Un lien d'invitation passe avant la proposition de compte, qu'il contient déjà.
+      if (mounted && !await offerCrewInvite(context, player) && mounted) await showOnlineInvite(context, player);
       if (mounted) await _checkGifts();
     });
     // Un cadeau ou un message peut arriver pendant qu'on joue ; l'appel marque aussi la présence du joueur.

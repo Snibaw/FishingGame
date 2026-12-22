@@ -37,6 +37,7 @@ import 'package:fishing_evolved/ui/fx.dart' show showAscensionFx;
 import 'package:fishing_evolved/ui/account_sheet.dart';
 import 'package:fishing_evolved/ui/gift_dialog.dart';
 import 'package:fishing_evolved/ui/home_screen.dart';
+import 'package:fishing_evolved/ui/invite_link.dart';
 import 'package:fishing_evolved/ui/port.dart';
 import 'package:fishing_evolved/ui/profile_sheet.dart';
 import 'package:fishing_evolved/ui/road.dart';
@@ -49,6 +50,8 @@ import 'package:fishing_evolved/ui/visit.dart';
 import 'package:fishing_evolved/ui/watch_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -124,6 +127,14 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
   'fiche_joueur': (c, p) {
     _crew(p);
     showProfile(c, 'Lila');
+  },
+  // Un lien d'invitation ouvert par quelqu'un sans compte.
+  'lien_recu': (c, p) {
+    final online = Online(client: MockClient((_) async => http.Response('{"name":"Les Marsouins","by":"Lila","level":4,"full":false}', 200)));
+    SharedPreferences.getInstance().then((prefs) async {
+      await prefs.setString(inviteLinkKey, 'abcdefghjkmnpqrs');
+      if (c.mounted) await offerCrewInvite(c, p, crew: Crew(online), online: online);
+    });
   },
   'equipage_seul': (c, p) => showCrew(c, p),
   for (final (i, t) in const ['equipage', 'equipage_missions', 'equipage_niveaux'].indexed)

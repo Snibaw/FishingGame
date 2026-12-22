@@ -283,6 +283,22 @@ class Crew extends ChangeNotifier {
   /// [swap] : quitte mon équipage actuel pour celui qui m'invite.
   Future<void> join(CrewInvite i, {bool swap = false}) async => _read(await _ask('join', {'id': i.id, if (swap) 'swap': true}));
   Future<void> decline(CrewInvite i) async => _read(await _ask('decline', {'id': i.id}));
+  /// Le lien d'invitation de l'équipage, à envoyer à un ami, et sa date de fin.
+  Future<({Uri url, DateTime until})> link() async {
+    final j = await _ask('link', {});
+    return (url: Online.address.replace(queryParameters: {'equipage': j['code'] as String}), until: DateTime.fromMillisecondsSinceEpoch((j['until'] as num).toInt()));
+  }
+
+  Future<void> unlink() async => _ask('unlink', {});
+
+  /// Ce qu'un lien reçu propose. Lance [OnlineError] (404 : il ne marche plus).
+  Future<({String name, String by, int level, bool full})> peek(String code) async {
+    final j = await _online.call('GET', 'invite?code=${Uri.encodeQueryComponent(code)}');
+    return (name: j['name'] as String, by: j['by'] as String, level: (j['level'] as num).toInt(), full: j['full'] == true);
+  }
+
+  /// Entre par un lien ; [swap] : quitte mon équipage actuel.
+  Future<void> enter(String code, {bool swap = false}) async => _read(await _ask('enter', {'code': code, if (swap) 'swap': true}));
   Future<void> leave() async => _read(await _ask('leave', {}));
   Future<void> kick(Mate m) async => _read(await _ask('kick', {'name': m.name}));
   Future<void> design(List<int> flag) async => _read(await _ask('flag', {'flag': flag}));

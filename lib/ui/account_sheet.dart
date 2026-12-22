@@ -167,6 +167,10 @@ Future<void> _tell(BuildContext context, String title, String text) => _panel<vo
       TextButton(onPressed: () => Navigator.pop(d), child: const Text('OK', style: _text)),
     ]);
 
+/// La petite fenêtre du compte, pour les autres écrans qui en ont besoin.
+const panelTitle = _title, panelText = _text;
+Future<T?> showPanel<T>(BuildContext context, List<Widget> Function(BuildContext d) children) => _panel<T>(context, children);
+
 /// Se connecter avec Google, ou relier le compte ouvert.
 /// Sur le navigateur, la page part chez Google et le jeu redémarre au retour ([finishGoogleReturn]).
 Future<void> continueWithGoogle(BuildContext context) async {
@@ -299,25 +303,25 @@ Future<void> showAccountCode(BuildContext context) async {
         ),
       ),
       const SizedBox(height: 14),
-      _CopyButton(text: Online.instance.code ?? ''),
+      CopyButton(text: Online.instance.code ?? '', label: tr('Copier le code', 'Copy the code')),
       TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Fermer', 'Close'), style: _text)),
     ]);
 }
 
-class _CopyButton extends StatefulWidget {
-  const _CopyButton({required this.text});
-  final String text;
+class CopyButton extends StatefulWidget {
+  const CopyButton({super.key, required this.text, required this.label});
+  final String text, label;
 
   @override
-  State<_CopyButton> createState() => _CopyButtonState();
+  State<CopyButton> createState() => _CopyButtonState();
 }
 
-class _CopyButtonState extends State<_CopyButton> {
+class _CopyButtonState extends State<CopyButton> {
   bool _done = false;
 
   @override
   Widget build(BuildContext context) => RopeButton(
-        label: _done ? tr('Copié !', 'Copied!') : tr('Copier le code', 'Copy the code'),
+        label: _done ? tr('Copié !', 'Copied!') : widget.label,
         width: 220,
         height: 52,
         fontSize: 18,

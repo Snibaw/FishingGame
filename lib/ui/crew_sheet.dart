@@ -12,6 +12,7 @@ import '../state/crew.dart';
 import '../state/online.dart';
 import '../state/player.dart';
 import 'account_sheet.dart';
+import 'invite_link.dart';
 import 'coop_screen.dart';
 import 'crew_deck.dart' show mateDoing;
 import 'profile_sheet.dart';
@@ -310,6 +311,13 @@ List<Widget> _deck(BuildContext context, Player player, Crew crew) {
         color: Sea.teal,
         shadow: Sea.tealShadow,
         onTap: () => _invitePlayer(context, crew),
+      ),
+    if (crew.mates.length < crewSize)
+      Center(
+        child: TextButton(
+          onPressed: () => showInviteLink(context, crew),
+          child: Text(tr('Inviter par un lien', 'Invite with a link'), style: const TextStyle(color: Sea.tealShadow, fontWeight: FontWeight.w900, fontSize: 15.5)),
+        ),
       ),
     const SizedBox(height: 8),
     Row(children: [

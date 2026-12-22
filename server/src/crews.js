@@ -7,6 +7,9 @@ const MAX_INVITES = 30;
 const MAX_PROFILE = 60_000;
 const DAY = 86_400_000;
 
+/// Durée d'un lien d'invitation.
+const LINK_LIFE = 7 * DAY;
+
 /// Sans nouvelles depuis ce temps, le joueur est considéré comme parti. Le jeu donne signe de vie toutes les 15 s.
 const AWAY = 50_000;
 
@@ -278,6 +281,65 @@ async function decline(request, env, me) {
   return view(env, me);
 }
 
+/// Le lien d'invitation encore valable : pas périmé, et créé par quelqu'un qui est toujours à bord (et pas banni).
+const VALID_LINK = `FROM crew_links l JOIN crew_members m ON m.player_id = l.by_id AND m.crew_id = l.crew_id
+  JOIN players p ON p.id = l.by_id AND p.banned = 0 JOIN crews c ON c.id = l.crew_id WHERE l.at > ?`;
+
+const linkOf = (env, code) =>
+  typeof code === 'string' && /^[a-z0-9]{16}$/.test(code)
+    ? env.DB.prepare(`SELECT l.crew_id AS crew, c.name, c.points, p.name AS by, (SELECT COUNT(*) FROM crew_members WHERE crew_id = l.crew_id) AS n ${VALID_LINK} AND l.code = ?`)
+      .bind(Date.now() - LINK_LIFE, code).first()
+    : null;
+
+const gone = () => new Refusal(404, 'Ce lien d\'invitation ne marche plus.');
+
+/// Ce qu'un lien montre avant d'accepter, même sans compte.
+export async function readLink(url, env) {
+  const l = await linkOf(env, url.searchParams.get('code'));
+  if (!l) throw gone();
+  return json({ name: l.name, by: l.by, level: levelOf(l.points), full: l.n >= MAX_MEMBERS });
+}
+
+/// Le lien de mon équipage, créé s'il n'y en a pas (ou plus) de valable.
+async function link(env, me) {
+  const m = await mustBelong(env, me), now = Date.now();
+  let l = await env.DB.prepare(`SELECT l.code, l.at ${VALID_LINK} AND l.crew_id = ?`).bind(now - LINK_LIFE, m.crew).first();
+  if (!l) {
+    const code = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+    await env.DB.prepare(
+      'INSERT INTO crew_links (crew_id, code, by_id, at) VALUES (?, ?, ?, ?) ON CONFLICT (crew_id) DO UPDATE SET code = excluded.code, by_id = excluded.by_id, at = excluded.at',
+    ).bind(m.crew, code, me.id, now).run();
+    l = { code, at: now };
+  }
+  return json({ code: l.code, until: l.at + LINK_LIFE });
+}
+
+async function unlink(env, me) {
+  const m = await mustBelong(env, me);
+  await env.DB.prepare('DELETE FROM crew_links WHERE crew_id = ?').bind(m.crew).run();
+  return json({ ok: true });
+}
+
+/// Entrer par un lien. Celui qui a déjà un équipage doit dire qu'il le quitte ([swap]).
+async function enter(request, env, me) {
+  const { code, swap } = await readBody(request);
+  const l = await linkOf(env, code);
+  if (!l) throw gone();
+  const mine = await memberOf(env, me.id);
+  if (mine?.crew === l.crew) return view(env, me);
+  if (mine && swap !== true) throw new Refusal(409, 'Tu es déjà dans un équipage.');
+  // On ne quitte l'ancien que si le nouveau peut vraiment accueillir.
+  if (l.n >= MAX_MEMBERS) throw new Refusal(409, 'L\'équipage est complet.');
+  if (mine) await env.DB.batch(exit(env, me.id));
+  const r = await env.DB.prepare(
+    `INSERT OR IGNORE INTO crew_members (player_id, crew_id, joined_at) SELECT ?1, ?2, ?3
+     WHERE (SELECT COUNT(*) FROM crew_members WHERE crew_id = ?2) < ${MAX_MEMBERS} AND EXISTS (SELECT 1 FROM crews WHERE id = ?2)`,
+  ).bind(me.id, l.crew, Date.now()).run();
+  if (!r.meta.changes) throw new Refusal(409, 'L\'équipage est complet.');
+  await env.DB.prepare('DELETE FROM crew_invites WHERE player_id = ?').bind(me.id).run();
+  return view(env, me);
+}
+
 /// Sortie d'un membre : le plus ancien devient chef si besoin, et un équipage vide disparaît.
 const exit = (env, id) => [
   env.DB.prepare(
@@ -287,6 +349,7 @@ const exit = (env, id) => [
   env.DB.prepare('DELETE FROM crew_members WHERE player_id = ?').bind(id),
   env.DB.prepare('DELETE FROM crew_invites WHERE crew_id NOT IN (SELECT crew_id FROM crew_members)'),
   env.DB.prepare('DELETE FROM crews WHERE id NOT IN (SELECT crew_id FROM crew_members)'),
+  env.DB.prepare('DELETE FROM crew_links WHERE by_id = ? OR crew_id NOT IN (SELECT id FROM crews)').bind(id),
   ...['crew_shared', 'crew_shared_done'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE crew_id NOT IN (SELECT id FROM crews)`)),
 ];
 
@@ -305,7 +368,8 @@ async function kick(request, env, me) {
   mustLead(m);
   const p = await playerNamed(env, name);
   const there = await memberOf(env, p.id);
-  if (there?.crew === m.crew && p.id !== me.id) await env.DB.batch(exit(env, p.id));
+  // Le lien en cours est annulé avec : sinon, celui qu'on retire pourrait revenir par là.
+  if (there?.crew === m.crew && p.id !== me.id) await env.DB.batch([...exit(env, p.id), env.DB.prepare('DELETE FROM crew_links WHERE crew_id = ?').bind(m.crew)]);
   return view(env, me);
 }
 
@@ -357,6 +421,9 @@ export const crewRoute = (at, request, env, me) => ({
   'POST /api/crew/create': () => create(request, env, me),
   'POST /api/crew/invite': () => invite(request, env, me),
   'POST /api/crew/join': () => join(request, env, me),
+  'POST /api/crew/link': () => link(env, me),
+  'POST /api/crew/unlink': () => unlink(env, me),
+  'POST /api/crew/enter': () => enter(request, env, me),
   'POST /api/crew/decline': () => decline(request, env, me),
   'POST /api/crew/leave': () => leave(env, me),
   'POST /api/crew/kick': () => kick(request, env, me),

@@ -47,6 +47,15 @@
   </div>
   <noscript>Active JavaScript pour jouer. / Turn on JavaScript to play.</noscript>
   <script>
+    // Lien d'invitation dans un équipage : mis de côté pour le jeu (lu par lib/ui/invite_link.dart), puis retiré de l'adresse.
+    const equipage = new URLSearchParams(location.search).get('equipage');
+    if (equipage && /^[a-z0-9]{16}$/.test(equipage)) {
+      try {
+        localStorage.setItem('flutter.invitation_equipage', JSON.stringify(equipage));
+        history.replaceState(null, '', location.pathname);
+      } catch {}
+    }
+
     // Même règle que lib/lang.dart : le choix fait dans le jeu, sinon la langue de l'appareil.
     let langue = null;
     try { langue = JSON.parse(localStorage.getItem('flutter.lang')); } catch {}

@@ -341,3 +341,34 @@ test('banni : plus de message, de classement ni de jeu en ligne, mais sa partie 
   assert.ok(!(await listed()));
   assert.equal((await put(p.token, 1)).rev, 2);
 });
+
+test('inviter par un lien : sans compte on voit qui invite, on change d\'équipage en le disant, et le lien s\'annule', async () => {
+  const make = async (name, crew) => {
+    const p = await call('POST', 'register', { name });
+    if (crew) assert.equal((await call('POST', 'crew/create', { token: p.token, name: crew })).status, 200);
+    return p;
+  };
+  const chef = await make('Lien Chef', 'Les Liens'), ami = await make('Lien Ami'), autre = await make('Lien Autre', 'Ailleurs');
+  const enter = (p, code, extra) => call('POST', 'crew/enter', { token: p.token, code, ...extra });
+  assert.equal((await call('POST', 'crew/link', { token: ami.token })).status, 409);
+  const { code, until } = await call('POST', 'crew/link', { token: chef.token });
+  assert.match(code, /^[a-z0-9]{16}$/);
+  assert.ok(until > Date.now());
+  assert.equal((await call('POST', 'crew/link', { token: chef.token })).code, code);
+  const seen = await call('GET', `invite?code=${code}`);
+  assert.deepEqual([seen.name, seen.by, seen.full], ['Les Liens', 'Lien Chef', false]);
+  assert.equal((await call('GET', 'invite?code=aaaaaaaaaaaaaaaa')).status, 404);
+  assert.equal((await enter(ami, code)).crew.members.length, 2);
+  assert.equal((await enter(autre, code)).status, 409);
+  assert.equal((await enter(autre, code, { swap: true })).crew.name, 'Les Liens');
+  // Retiré par le chef : le lien tombe avec lui.
+  await call('POST', 'crew/kick', { token: chef.token, name: 'Lien Autre' });
+  assert.equal((await enter(autre, code)).status, 404);
+  // Le lien de quelqu'un qui est parti ne marche plus, et un lien annulé non plus.
+  const second = (await call('POST', 'crew/link', { token: ami.token })).code;
+  await call('POST', 'crew/leave', { token: ami.token });
+  assert.equal((await enter(autre, second)).status, 404);
+  const third = (await call('POST', 'crew/link', { token: chef.token })).code;
+  await call('POST', 'crew/unlink', { token: chef.token });
+  assert.equal((await enter(autre, third)).status, 404);
+});

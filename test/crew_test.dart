@@ -6,11 +6,15 @@ import 'package:fishing_evolved/data/species.dart';
 import 'package:fishing_evolved/data/variants.dart';
 import 'package:fishing_evolved/game/dive_game.dart';
 import 'package:fishing_evolved/state/crew.dart';
+import 'package:fishing_evolved/state/online.dart';
 import 'package:fishing_evolved/state/player.dart';
 import 'package:fishing_evolved/state/profile.dart';
 import 'package:fishing_evolved/ui/crew_sheet.dart';
+import 'package:fishing_evolved/ui/invite_link.dart';
 import 'package:fishing_evolved/ui/profile_sheet.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -150,5 +154,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
+  });
+
+  testWidgets('lien d\'invitation sans compte : qui invite, et « Non merci » l\'oublie', (tester) async {
+    SharedPreferences.setMockInitialValues({inviteLinkKey: 'abcdefghjkmnpqrs'});
+    final online = Online(client: MockClient((_) async => http.Response('{"name":"Les Marsouins","by":"Lila","level":4,"full":false}', 200)));
+    late BuildContext context;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (c) {
+      context = c;
+      return const SizedBox();
+    }))));
+    var done = false;
+    offerCrewInvite(context, Player(), crew: Crew(online), online: online).then((had) => done = had);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Les Marsouins'), findsOneWidget);
+    await tester.tap(find.text('Non merci'));
+    await tester.pumpAndSettle();
+    expect(done, isTrue);
+    expect((await SharedPreferences.getInstance()).getString(inviteLinkKey), isNull);
   });
 }
