@@ -16,9 +16,12 @@ import '../data/features.dart';
 import '../data/fleet.dart';
 import '../data/road.dart';
 import '../data/species.dart';
+import '../data/town.dart';
 import '../data/upgrades.dart';
 import '../data/variants.dart';
 import '../data/zones.dart';
+
+part 'town.dart';
 
 /// Une prise ramenée à la surface.
 class Catch {
@@ -193,7 +196,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 6;
+  static const saveFormat = 7;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -773,6 +776,7 @@ class Player extends ChangeNotifier {
     for (final b in fleet.values) {
       if (b.excursion == null) b.since = nowMs;
     }
+    town.ascend();
     _leviathanDay = '';
     cardPicksDone = 0;
     bonusCardPicks = leftover;
@@ -1314,6 +1318,7 @@ class Player extends ChangeNotifier {
 
   void registerDive() {
     dives++;
+    town.eatOne();
     _changed();
   }
 
@@ -1497,6 +1502,10 @@ class Player extends ChangeNotifier {
     totalGoldEarned = _safeSum(totalGoldEarned, diveGold);
     cycleGoldEarned = _safeSum(cycleGoldEarned, diveGold);
     final wi = world.clamp(0, 3);
+    town.noteDive(wi, diveGold, catches.fold<int>(0, (a, c) => a + c.scales));
+    for (final c in catches.where((c) => !c.species.boss)) {
+      town.addCrates(Zone.at(c.species.minDepth, c.species.world), 4);
+    }
     cycleBestGold[wi] = max(cycleBestGold[wi], diveGold);
     cycleBestScales[wi] = max(cycleBestScales[wi], catches.fold<int>(0, (a, c) => a + c.scales));
     totalCatches += catches.length;
@@ -2495,6 +2504,10 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
+  // --- Le port ---
+
+  late final Town town = Town(this);
+
   // --- La flotte (idle) ---
 
   final Map<BoatType, Boat> fleet = {};
@@ -2527,13 +2540,18 @@ class Player extends ChangeNotifier {
   }
 
   /// Valeur de la carte du marin [id] s'il est sur ce bateau (0 sinon).
-  double _crewV(Boat b, String id) => b.sailor == id ? (cardById(id)?.vAt(cardLevel(id)) ?? 0) : 0;
+  /// Son métier l'augmente : +5 % par niveau.
+  double _crewV(Boat b, String id) =>
+      b.sailor == id ? (cardById(id)?.vAt(cardLevel(id)) ?? 0) * (1 + jobBonus * (town.jobLevel(id) - 1)) : 0;
   double _crewW(Boat b, String id) => b.sailor == id ? (cardById(id)?.wAt(cardLevel(id)) ?? 0) : 0;
 
-  /// Marins embarqués sur un bateau (n'importe lequel), avec leur niveau : ceux qui aident en plongée.
+  /// Marins au travail, sur un bateau ou dans un lieu du port, avec leur niveau : ceux qui aident en plongée.
   Map<String, int> get crewOnBoard => {
         for (final b in fleet.values)
           if (b.sailor != null && cards.contains(b.sailor)) b.sailor!: cardLevel(b.sailor!),
+        for (final t in town.places.values)
+          for (final id in t.posts.whereType<String>())
+            if (cards.contains(id)) id: cardLevel(id),
       };
 
   /// Valeur la plus forte d'un marin embarqué n'importe où (bosco, chef de quai…).
@@ -2559,7 +2577,8 @@ class Player extends ChangeNotifier {
   /// Marins possédés, et ceux qui ne sont sur aucun autre bateau.
   List<String> get ownedSailors => cards.where((id) => cardById(id)?.isSailor ?? false).toList();
   List<String> freeSailors(Boat b) =>
-      ownedSailors.where((id) => !fleet.values.any((o) => o != b && o.sailor == id)).toList();
+      ownedSailors.where((id) => town.postOf(id) == null && !fleet.values.any((o) => o != b && o.sailor == id)).toList();
+  bool sailorBusy(String id) => town.postOf(id) != null || fleet.values.any((b) => b.sailor == id);
 
   void setSailor(Boat b, String? id) {
     if (id != null && !freeSailors(b).contains(id)) return;
@@ -2645,12 +2664,15 @@ class Player extends ChangeNotifier {
     }
     haul.hours = hours;
     haul.full = hours >= boatHoldHours(b) - 0.01;
+    if (b.sailor != null) town._work([b.sailor], hours);
+    town.visits[Place.quai] = (town.visits[Place.quai] ?? 0) + 1;
     final work = hours / boatHoldHours(b) * boatLoad(b);
     final sonar = (1 + 0.5 * b.level(BoatUpgrade.sonar) + (b.type == BoatType.sousMarin ? 0.5 : 0)) *
         (1 + _crewV(b, 'marin_vigie') / 100);
     double w(Species s) => s.rarity.weight * (s.rarity.index >= Rarity.rare.index ? sonar : 1);
     final total = pool.fold<double>(0, (a, s) => a + w(s));
     final count = (work * boatFishPerHour(b)).floor();
+    town.addCrates(b.zone, count);
     final cap = _captain(b);
     final sell = stats.sellMultiplier *
         fleetValueShare *
@@ -2873,6 +2895,7 @@ class Player extends ChangeNotifier {
     b.since = min((now ?? DateTime.now()).millisecondsSinceEpoch, max(b.since, b.excursionEnd));
     b.excursion = null;
     b.excursionEnd = 0;
+    town.visits[Place.phare] = (town.visits[Place.phare] ?? 0) + 1;
     _changed();
     return loot;
   }
@@ -3146,6 +3169,7 @@ class Player extends ChangeNotifier {
         'predTuto': predatorTutoSeen,
         'bossTutos': bossTutosSeen.toList(),
         'leviathan': _leviathanDay,
+        'town': town.toJson(),
         'fleet': {for (final b in fleet.values) b.type.name: b.toJson()},
         'hist': [for (final h in history) h.toJson()],
         'goalSeen': goalSeen,
@@ -3537,6 +3561,7 @@ class Player extends ChangeNotifier {
         bestiary[k] = BestiaryEntry.fromJson(v as Map<String, dynamic>);
       }
     });
+    town.fromJson(j['town'] as Map<String, dynamic>?);
     fleet.clear();
     (j['fleet'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
       final t = BoatType.values.where((b) => b.name == k).firstOrNull;

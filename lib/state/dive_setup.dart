@@ -3,6 +3,7 @@ import 'dart:math';
 import '../data/daily.dart';
 import '../data/endgame.dart';
 import '../data/species.dart';
+import '../data/town.dart';
 import '../data/upgrades.dart';
 import '../data/zones.dart';
 import 'player.dart';
@@ -38,6 +39,17 @@ extension DiveSetup on Player {
     var sell = st.sellMultiplier * aquariumGoldMult;
     var bonusAir = 0.0;
     fx.variantLuck *= aquariumVariantMult;
+    if (town.activeDish case final d?) {
+      final b = d.bonus(town.dishForce);
+      switch (d) {
+        case Dish.grillade:
+          sell *= 1 + b;
+        case Dish.bouillabaisse:
+          fx.scaleMult *= 1 + b;
+        case Dish.cafe:
+          bonusAir += b;
+      }
+    }
     final obsLv = monumentLevel(Monument.observatoire);
     if (obsLv > 0) fx.variantLuck *= 1.2 + 0.05 * (obsLv - 1);
     final syn = computeSynergies(activeCards);

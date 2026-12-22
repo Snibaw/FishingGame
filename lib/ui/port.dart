@@ -14,8 +14,8 @@ import 'fx.dart' show drawPendingCards, CardFace, LivelyCard;
 import 'sheets.dart' show showCardDetail;
 import 'theme.dart';
 
-/// Le port : la flotte (mode idle).
-Future<void> showPortSheet(BuildContext context, Player player) {
+/// Le quai : la flotte.
+Future<void> showFleetSheet(BuildContext context, Player player) {
   return showWoodSheet(
     context: context,
     isScrollControlled: true,
@@ -59,7 +59,7 @@ class _PortState extends State<_Port> {
         controller: widget.scroll,
         padding: const EdgeInsets.fromLTRB(14, 16, 14, 24),
         children: [
-          Text(tr('Le port', 'The Port'), style: Sea.titleStyle, textAlign: TextAlign.center),
+          Text(tr('Le quai', 'The quay'), style: Sea.titleStyle, textAlign: TextAlign.center),
           if (p.fleet.isNotEmpty) ...[
             const SizedBox(height: 10),
             Builder(builder: (_) {
@@ -75,7 +75,7 @@ class _PortState extends State<_Port> {
                         final haul = p.collectFleet();
                         Feel.play(Sfx.pieces);
                         Feel.medium();
-                        if (!haul.isEmpty) _flyHaul(ctx, haul, p);
+                        if (!haul.isEmpty) flyHaul(ctx, haul, p);
                       }
                     : null,
               );
@@ -98,7 +98,7 @@ String _au(String label) => Lang.en
         ? 'au ${label.substring(3)}'
         : 'à ${label.toLowerCase()}';
 
-String _duration(Duration d) {
+String durationText(Duration d) {
   final h = d.inHours, m = d.inMinutes % 60;
   if (h > 0) return '$h h ${m.toString().padLeft(2, '0')}';
   if (d.inMinutes > 0) return '$m min';
@@ -270,27 +270,31 @@ class _OwnedBoat extends StatelessWidget {
             icon: Icons.explore_rounded,
             label: tr('Excursion', 'Expedition'),
             color: Sea.coral,
-            onTap: () => _boatSheet(context, player, b, tr('Excursions', 'Expeditions'), (ctx) => [
-                  for (final e in Excursion.values)
-                    _ExcursionCard(
-                      player: player,
-                      boat: b,
-                      excursion: e,
-                      onGo: () {
-                        Feel.play(Sfx.plouf);
-                        final haul = player.collectBoat(b, save: false);
-                        player.startExcursion(b, e);
-                        Navigator.of(ctx).pop();
-                        if (!haul.isEmpty) _flyHaul(context, haul, player);
-                      },
-                    ),
-                ]),
+            onTap: () => showExcursions(context, player, b),
           ),
         ),
       ]),
     ]);
   }
 }
+
+/// Choisir l'excursion d'un bateau.
+Future<void> showExcursions(BuildContext context, Player player, Boat b) =>
+    _boatSheet(context, player, b, tr('Excursions', 'Expeditions'), (ctx) => [
+          for (final e in Excursion.values)
+            _ExcursionCard(
+              player: player,
+              boat: b,
+              excursion: e,
+              onGo: () {
+                Feel.play(Sfx.plouf);
+                final haul = player.collectBoat(b, save: false);
+                player.startExcursion(b, e);
+                Navigator.of(ctx).pop();
+                if (!haul.isEmpty) flyHaul(context, haul, player);
+              },
+            ),
+        ]);
 
 /// Grand menu d'un bateau (Améliorer, Gérer, Excursion), comme les autres menus, mis à jour en direct.
 Future<void> _boatSheet(BuildContext context, Player player, Boat boat, String title, List<Widget> Function(BuildContext) body) {
@@ -371,7 +375,7 @@ class _ZoneChips extends StatelessWidget {
                 : () {
                     Feel.play(Sfx.clic);
                     final haul = player.sendBoat(boat, z);
-                    if (haul != null && !haul.isEmpty) _flyHaul(context, haul, player);
+                    if (haul != null && !haul.isEmpty) flyHaul(context, haul, player);
                   },
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -407,7 +411,7 @@ class _HoldBar extends StatelessWidget {
           ProgressLine(value: fill, color: fill >= 1 ? Sea.coral : Sea.teal, height: 14),
           const SizedBox(height: 3),
           Text(
-            fill >= 1 ? tr('Cale pleine !', 'Hold full!') : tr('Cale ${(fill * 100).floor()} %, pleine dans ${_duration(left)}', 'Hold ${(fill * 100).floor()}%, full in ${_duration(left)}'),
+            fill >= 1 ? tr('Cale pleine !', 'Hold full!') : tr('Cale ${(fill * 100).floor()} %, pleine dans ${durationText(left)}', 'Hold ${(fill * 100).floor()}%, full in ${durationText(left)}'),
             style: TextStyle(color: fill >= 1 ? Sea.coral : Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w700),
           ),
         ]),
@@ -422,7 +426,7 @@ class _HoldBar extends StatelessWidget {
                   final haul = player.collectBoat(b);
                   Feel.play(Sfx.pieces);
                   Feel.medium();
-                  _flyHaul(context, haul, player);
+                  flyHaul(context, haul, player);
                 },
           child: Text(tr('Récolter', 'Collect')),
         ),
@@ -603,7 +607,7 @@ class _ExcursionState extends StatelessWidget {
         const Icon(Icons.sailing_rounded, color: Sea.title, size: 28),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(tr('${e.label} en cours : retour dans ${_duration(boat.excursionLeft())}', '${e.label} in progress: back in ${_duration(boat.excursionLeft())}'),
+          child: Text(tr('${e.label} en cours : retour dans ${durationText(boat.excursionLeft())}', '${e.label} in progress: back in ${durationText(boat.excursionLeft())}'),
               style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800)),
         ),
       ]);
@@ -852,7 +856,7 @@ class _Pill extends StatelessWidget {
 }
 
 /// Fait voler l'or, les écailles et l'XP de la pêche vers les compteurs.
-void _flyHaul(BuildContext context, IdleHaul haul, Player player) {
+void flyHaul(BuildContext context, IdleHaul haul, Player player) {
   final box = context.findRenderObject() as RenderBox?;
   final from = box == null ? Offset.zero : box.localToGlobal(box.size.center(Offset.zero));
   final gains = {

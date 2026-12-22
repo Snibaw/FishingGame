@@ -8,7 +8,9 @@ import 'package:flame/game.dart' show GameWidget;
 import 'package:fishing_evolved/data/boss_stars.dart';
 import 'package:fishing_evolved/data/features.dart';
 import 'package:fishing_evolved/data/species.dart';
+import 'package:fishing_evolved/data/town.dart';
 import 'package:fishing_evolved/data/upgrades.dart';
+import 'package:fishing_evolved/data/zones.dart';
 import 'package:fishing_evolved/game/dive_game.dart';
 import 'package:fishing_evolved/game/hook_painter.dart';
 import 'package:fishing_evolved/game/sprites.dart';
@@ -27,6 +29,7 @@ import 'package:fishing_evolved/ui/settings_sheet.dart';
 import 'package:fishing_evolved/ui/sheets.dart';
 import 'package:fishing_evolved/ui/skins_sheet.dart';
 import 'package:fishing_evolved/ui/theme.dart';
+import 'package:fishing_evolved/ui/town.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -39,7 +42,16 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
   'ameliorations': showUpgradesSheet,
   'cartes': showCardsSheet,
   'bestiaire': showBestiarySheet,
-  'port': showPortSheet,
+  'quai': showFleetSheet,
+  'port': (c, p) {
+    _town(p);
+    showTown(c, p);
+  },
+  for (final x in Place.values)
+    'lieu_${x.name}': (c, p) {
+      _town(p);
+      showPlace(c, p, x);
+    },
   'route': showRoad,
   'boss': (c, p) {
     for (final (i, b) in bossLadderOf(p.world).take(5).indexed) {
@@ -57,6 +69,28 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
   'domaine': showEstateSheet,
   'reglages': (c, p) => showSettingsSheet(c, player: p),
 };
+
+/// Un port avancé : tout construit, des marins au travail.
+void _town(Player p) {
+  final long = DateTime.now().subtract(const Duration(minutes: 40));
+  p.cards.addAll(sailorPlace.keys);
+  for (final x in Place.values) {
+    p.gold = Upgrade.maxSafeGold;
+    p.town.build(x, long);
+  }
+  p.gold = 4800000;
+  for (final t in p.town.places.values) {
+    t.levels[TownUpgrade.production] = 6 + t.place.index * 3;
+    t.levels[TownUpgrade.stock] = 5;
+    final crew = sailorPlace.entries.where((e) => e.value == t.place).map((e) => e.key).toList();
+    p.town.hire(t, 0, crew[0]);
+    if (t.place.index.isEven) p.town.hire(t, 1, crew[1]);
+  }
+  for (final z in Zone.values) {
+    p.town.addCrates(z, 25);
+  }
+  p.town.shards = 7;
+}
 
 Future<void> _fonts() async {
   final flutter = Platform.environment['FLUTTER_ROOT']!;

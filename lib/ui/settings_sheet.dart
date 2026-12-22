@@ -87,7 +87,7 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
                   _Toggle(tr('Tirages de cartes plus tard', 'Card draws later'), Icons.style_rounded, player.deferCardDraws, (v) => set(() => player.setDeferCardDraws(v)),
                       hint: tr('Ils attendent sur le bouton carte de l\'accueil', 'They wait on the home screen card button')),
                 if (!inDive && !kIsWeb)
-                  _Toggle(tr('Prévenir quand une cale est pleine', 'Tell me when a hold is full'), Icons.notifications_rounded, Notifier.fleetOn, (v) => set(() => Notifier.setFleet(v))),
+                  _Toggle(tr('Prévenir quand le port est plein', 'Tell me when the port is full'), Icons.notifications_rounded, Notifier.fleetOn, (v) => set(() => Notifier.setFleet(v))),
                 Theme(
                   data: Theme.of(ctx).copyWith(dividerColor: Colors.transparent),
                   child: ExpansionTile(

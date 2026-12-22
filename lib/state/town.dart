@@ -1,0 +1,517 @@
+part of 'player.dart';
+
+/// Une commande de la criée : tant de poissons d'une région contre de l'or.
+class FishOrder {
+  FishOrder(this.zone, this.count, this.share);
+  final Zone zone;
+  final int count;
+
+  /// Prix, en plongées moyennes.
+  final double share;
+}
+
+/// Un lieu construit.
+class TownPlace {
+  TownPlace(this.place, int now) : since = List.filled(place == Place.casiers ? 4 : 1, now);
+  final Place place;
+
+  /// Début de la production en cours (millisecondes), un par casier.
+  final List<int> since;
+  final Map<TownUpgrade, int> levels = {};
+  final List<String?> posts = [null, null];
+
+  int level(TownUpgrade u) => levels[u] ?? 0;
+  int get total => TownUpgrade.values.fold(0, (n, u) => n + level(u));
+
+  /// Le bâtiment change d'allure tous les 10 niveaux.
+  int get look => min(5, total ~/ 10);
+  int get openPosts => total >= secondPostLevel ? 2 : 1;
+}
+
+/// La ville du port : production, marins, commandes, repas, objectifs.
+class Town {
+  Town(this.p);
+  final Player p;
+
+  final Map<Place, TownPlace> places = {};
+
+  /// Récoltes faites dans chaque lieu (objectifs).
+  final Map<Place, int> visits = {};
+  final Set<Place> chestsTaken = {};
+
+  /// Heures de travail de chaque marin.
+  final Map<String, double> work = {};
+
+  final List<FishOrder> orders = [];
+  int _orderSince = 0;
+
+  /// Poissons en caisse, par région : ceux des bateaux et ceux des plongées.
+  final Map<Zone, int> crates = {};
+
+  Dish? dish;
+  int dishDives = 0;
+  double dishForce = 1;
+  int shards = 0;
+
+  /// Or et écailles des 20 dernières plongées du cycle, par monde.
+  final Map<int, List<(int, int)>> recent = {};
+  static const recentSize = 20;
+
+  static int _ms([DateTime? now]) => (now ?? DateTime.now()).millisecondsSinceEpoch;
+
+  // --- Ce que vaut une plongée ---
+
+  void noteDive(int world, int gold, int scales) {
+    final l = recent[world] ??= [];
+    l.add((gold, scales));
+    if (l.length > recentSize) l.removeAt(0);
+  }
+
+  double get diveGold {
+    final l = recent[p.world] ?? const [];
+    final low = 45 * (1 + p.level * 0.5);
+    return l.isEmpty ? low * 2 : max(low, l.fold(0.0, (a, e) => a + e.$1) / l.length);
+  }
+
+  double get diveScales {
+    final l = recent[p.world] ?? const [];
+    final low = 30 * p.ascensionScaleMult;
+    return l.isEmpty ? low * 2 : max(low, l.fold(0.0, (a, e) => a + e.$2) / l.length);
+  }
+
+  // --- Lieux ---
+
+  bool open(Place x) => x.ascensions > 0 ? p.ascensions >= x.ascensions : p.level >= x.level || p.ascensions > 0;
+  bool has(Place x) => x.works ? places.containsKey(x) : open(x);
+
+  int priceOf(Place x) => _cap(x.price.toDouble() * p.worldCostMult);
+  static int _cap(double v) => v >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : v.round();
+  bool canBuild(Place x) => x.works && open(x) && !has(x) && p.gold >= priceOf(x);
+
+  void build(Place x, [DateTime? now]) {
+    if (!canBuild(x)) return;
+    p.gold -= priceOf(x);
+    places[x] = TownPlace(x, _ms(now));
+    p._changed();
+  }
+
+  int get cap => TownUpgrade.capAt(p.ascensions);
+  int costOf(TownPlace t, TownUpgrade u) => _cap(u.costAt(t.place, t.level(u)) * p.worldCostMult);
+  bool canUpgrade(TownPlace t, TownUpgrade u) {
+    final lv = t.level(u);
+    return lv < cap && p.gold >= costOf(t, u) && p.pearls >= u.pearlsAt(lv) && p.blackNacre >= u.nacreAt(lv);
+  }
+
+  void upgrade(TownPlace t, TownUpgrade u, [DateTime? now]) {
+    if (!canUpgrade(t, u)) return;
+    final lv = t.level(u);
+    p.gold -= costOf(t, u);
+    p.pearls -= u.pearlsAt(lv);
+    p.blackNacre -= u.nacreAt(lv);
+    // Ce qui est déjà rempli le reste : on garde la même part du nouveau temps.
+    final fills = [for (var i = 0; i < t.since.length; i++) fill(t, i, now)];
+    t.levels[u] = lv + 1;
+    for (var i = 0; i < t.since.length; i++) {
+      t.since[i] = _ms(now) - (fills[i] * hours(t) * 3600000).round();
+    }
+    p._changed();
+  }
+
+  // --- Marins ---
+
+  /// Où travaille un marin : un lieu, ou null s'il est sur un bateau ou libre.
+  Place? postOf(String id) => places.values.where((t) => t.posts.contains(id)).firstOrNull?.place;
+  int jobLevel(String id) => jobLevelAt(work[id] ?? 0);
+  double sailorBonusOf(String id, Place x) => (sailorBonus + jobBonus * (jobLevel(id) - 1)) * (sailorPlace[id] == x ? 2 : 1);
+
+  Iterable<String> _crew(TownPlace t) => t.posts.take(t.openPosts).whereType<String>().where(p.cards.contains);
+
+  Duo? duoOf(TownPlace t) => Duo.of(_crew(t));
+
+  bool hire(TownPlace t, int post, String? id, [DateTime? now]) {
+    if (post >= t.openPosts) return false;
+    if (id != null) {
+      if (!p.ownedSailors.contains(id)) return false;
+      for (final o in places.values) {
+        for (var i = 0; i < 2; i++) {
+          if (o.posts[i] == id) o.posts[i] = null;
+        }
+      }
+      for (final b in p.fleet.values) {
+        if (b.sailor == id) p.setSailor(b, null);
+      }
+    }
+    t.posts[post] = id;
+    p._changed();
+    return true;
+  }
+
+  void _work(Iterable<String?> crew, double hours) {
+    for (final id in crew.whereType<String>()) {
+      work[id] = (work[id] ?? 0) + hours;
+    }
+  }
+
+  /// Production du lieu par rapport à un lieu neuf et vide.
+  double mult(TownPlace t) =>
+      TownUpgrade.productionMult(t.level(TownUpgrade.production)) *
+      _crew(t).fold(1.0, (n, id) => n + sailorBonusOf(id, t.place)) *
+      (duoOf(t) != null ? 2 : 1);
+
+  // --- Temps ---
+
+  double hours(TownPlace t) {
+    final x = t.place;
+    if (x == Place.fumoir) return mealHours(t.level(TownUpgrade.stock)) / sqrt(mult(t)) * maxMeals(t.level(TownUpgrade.stock));
+    return x.hours + (x.maxHours - x.hours) * TownUpgrade.curve(t.level(TownUpgrade.stock));
+  }
+
+  double fill(TownPlace t, [int i = 0, DateTime? now]) {
+    final ms = _ms(now);
+    if (t.since[i] > ms) t.since[i] = ms;
+    return min(1, (ms - t.since[i]) / 3600000 / hours(t));
+  }
+
+  /// Quelque chose vaut le détour dans ce lieu.
+  bool ready(Place x, [DateTime? now]) {
+    switch (x) {
+      case Place.quai:
+        return p.anyHoldFull;
+      case Place.phare:
+        return p.anyExcursionBack;
+      case Place.auberge:
+        return false;
+      case Place.criee:
+        if (!has(x)) return false;
+        refreshOrders(now: now);
+        return orders.any(canDeliver);
+      case Place.fumoir:
+        return has(x) && mealsReady(now) > 0 && dishDives == 0;
+      default:
+        final t = places[x];
+        return t != null && [for (var i = 0; i < t.since.length; i++) i].any((i) => fill(t, i, now) >= 1);
+    }
+  }
+
+  bool get anyReady => Place.values.any(ready) || goalReady != null;
+
+  // --- Récolte ---
+
+  /// Ce que donne un lieu (ou un seul casier) rempli à [f], avant le tirage de qualité.
+  Map<String, int> yieldOf(TownPlace t, double f) {
+    final m = mult(t), long = hours(t) / t.place.hours;
+    return switch (t.place) {
+      Place.casiers => {'scale': (diveScales * potDive * m * long * f).round()},
+      Place.huitres => {'pearl': (oysterPearls * p.ascensionScaleMult * p.pearlGainMult * sqrt(m) * long * f).floor()},
+      Place.aquarium => {'coin': _cap(diveGold * aquariumDive * m * long * f * (1 + 0.1 * _tanks))},
+      Place.atelier => {'shard': (workshopShards * sqrt(m) * long * f).floor()},
+      Place.cale => {'black_nacre': (max(3, p.maxBlackNacreHeld * abyssNacre) * sqrt(m) * long * f).floor()},
+      _ => const {},
+    };
+  }
+
+  /// Poissons exposés dans l'aquarium du joueur : chacun attire des visiteurs.
+  int get _tanks => p.aquariumFish.whereType<String>().length;
+
+  /// Vide un lieu (ou le casier [i]). [doubled] : la qualité a doublé la récolte.
+  ({Map<String, int> gains, bool doubled}) collect(TownPlace t, {int i = 0, DateTime? now, Random? rng}) {
+    final f = fill(t, i, now);
+    final gains = yieldOf(t, f)..removeWhere((_, n) => n <= 0);
+    if (gains.isEmpty) return (gains: gains, doubled: false);
+    final doubled = (rng ?? Random()).nextDouble() < TownUpgrade.doubleChance(t.level(TownUpgrade.qualite));
+    if (doubled) gains.updateAll((_, n) => n * 2);
+    _work(_crew(t), f * hours(t) / t.since.length);
+    t.since[i] = _ms(now);
+    _give(gains);
+    visits[t.place] = (visits[t.place] ?? 0) + 1;
+    p._changed();
+    return (gains: gains, doubled: doubled);
+  }
+
+  void _give(Map<String, int> gains) {
+    p._addGold(gains['coin'] ?? 0);
+    p.scales += gains['scale'] ?? 0;
+    p.pearls += gains['pearl'] ?? 0;
+    p.blackNacre += gains['black_nacre'] ?? 0;
+    shards += gains['shard'] ?? 0;
+  }
+
+  // --- Criée ---
+
+  /// Délai entre deux commandes : un quart d'heure, moitié moins avec le stock au maximum.
+  int get _orderMs => (orderMinutes(places[Place.criee]?.level(TownUpgrade.stock) ?? 0) * 60000).round();
+
+  void addCrates(Zone z, int n) {
+    if (n > 0) crates[z] = min(9999, (crates[z] ?? 0) + n);
+  }
+
+  /// Poissons par heure que les bateaux ramènent d'une région.
+  double _catchRate(Zone z) => p.fleet.values
+      .where((b) => b.zone == z)
+      .fold(0.0, (a, b) => a + p.boatFishPerHour(b) * p.boatLoad(b) / p.boatHoldHours(b));
+
+  /// Les commandes arrivent une par une, tant qu'il reste de la place.
+  void refreshOrders({DateTime? now, Random? rng}) {
+    final t = places[Place.criee];
+    if (t == null) return;
+    final ms = _ms(now), room = maxOrders(t.level(TownUpgrade.stock)), wait = _orderMs;
+    if (_orderSince == 0) _orderSince = ms - wait;
+    if (_orderSince > ms) _orderSince = ms;
+    while (orders.length < room && ms - _orderSince >= wait) {
+      _orderSince += wait;
+      orders.add(_newOrder(rng ?? Random()));
+    }
+    // Plein : le délai suivant ne commence qu'après une livraison.
+    if (orders.length >= room) _orderSince = ms;
+  }
+
+  FishOrder _newOrder(Random rng) {
+    final boats = {for (final b in p.fleet.values) b.zone}.toList();
+    final own = [for (final z in Zone.of(p.world)) if (z == Zone.of(p.world).first || p.reachOf(p.world) >= z.top + 60) z];
+    final pool = boats.isNotEmpty ? boats : own.take(3).toList();
+    final z = pool[rng.nextInt(pool.length)];
+    final n = max(10.0, _catchRate(z) * 0.2) * (0.7 + 0.8 * rng.nextDouble());
+    return FishOrder(z, max(5, (n / 5).round() * 5), orderDive * (0.7 + 0.6 * rng.nextDouble()));
+  }
+
+  Duration nextOrderIn([DateTime? now]) => Duration(milliseconds: max(0, _orderSince + _orderMs - _ms(now)));
+
+  int orderGold(FishOrder o) => _cap(diveGold * o.share * mult(places[Place.criee]!));
+  bool canDeliver(FishOrder o) => (crates[o.zone] ?? 0) >= o.count;
+
+  ({Map<String, int> gains, bool doubled})? deliver(FishOrder o, {Random? rng, DateTime? now}) {
+    final t = places[Place.criee];
+    if (t == null || !orders.contains(o) || !canDeliver(o)) return null;
+    refreshOrders(now: now);
+    final doubled = (rng ?? Random()).nextDouble() < TownUpgrade.doubleChance(t.level(TownUpgrade.qualite));
+    final gains = {'coin': orderGold(o) * (doubled ? 2 : 1)};
+    crates[o.zone] = crates[o.zone]! - o.count;
+    orders.remove(o);
+    _work(_crew(t), 0.25);
+    _give(gains);
+    visits[Place.criee] = (visits[Place.criee] ?? 0) + 1;
+    p._changed();
+    return (gains: gains, doubled: doubled);
+  }
+
+  void refuse(FishOrder o) {
+    orders.remove(o);
+    p._changed();
+  }
+
+  // --- Fumoir ---
+
+  int mealsReady([DateTime? now]) {
+    final t = places[Place.fumoir];
+    if (t == null) return 0;
+    return (fill(t, 0, now) * maxMeals(t.level(TownUpgrade.stock)) + 1e-6).floor();
+  }
+
+  /// Force des plats du fumoir : la production la fait monter.
+  double get kitchenForce => TownUpgrade.productionMult(places[Place.fumoir]?.level(TownUpgrade.production) ?? 0);
+
+  bool serve(Dish d, {DateTime? now, Random? rng}) {
+    final t = places[Place.fumoir];
+    if (t == null || mealsReady(now) == 0) return false;
+    final all = maxMeals(t.level(TownUpgrade.stock));
+    final left = fill(t, 0, now) - 1 / all;
+    final double_ = (rng ?? Random()).nextDouble() < TownUpgrade.doubleChance(t.level(TownUpgrade.qualite));
+    t.since[0] = _ms(now) - (max(0, left) * hours(t) * 3600000).round();
+    _work(_crew(t), hours(t) / all);
+    final n = Dish.dives * (double_ ? 2 : 1);
+    dishDives = dish == d ? min(30, dishDives + n) : n;
+    dish = d;
+    dishForce = kitchenForce;
+    visits[Place.fumoir] = (visits[Place.fumoir] ?? 0) + 1;
+    p._changed();
+    return true;
+  }
+
+  Dish? get activeDish => dishDives > 0 ? dish : null;
+  void eatOne() {
+    if (dishDives > 0 && --dishDives == 0) dish = null;
+  }
+
+  // --- Atelier ---
+
+  bool get canCraft => shards >= shardsPerCopy && p.doublonTargets.isNotEmpty;
+  void craft(String id) {
+    if (!canCraft || !p.doublonTargets.any((c) => c.id == id)) return;
+    shards -= shardsPerCopy;
+    p.giveDuplicate(id);
+  }
+
+  // --- Le carnet du port : cinq objectifs par lieu, puis un coffre ---
+
+  static const _u = BoatUpgrade.values;
+
+  List<(String, bool)> goalsOf(Place x) {
+    final t = places[x], v = visits[x] ?? 0;
+    int lv(TownUpgrade u) => t?.level(u) ?? 0;
+    final boats = p.fleet.values;
+    switch (x) {
+      case Place.quai:
+        final best = boats.fold(0, (n, b) => max(n, _u.fold(0, (a, u) => a + b.level(u))));
+        return [
+          (tr('Achète un bateau', 'Buy a boat'), boats.isNotEmpty),
+          (tr('Récolte une cale', 'Empty a hold'), v >= 1),
+          (tr('Embarque un marin', 'Take a sailor aboard'), boats.any((b) => b.sailor != null)),
+          (tr('Achète 5 améliorations pour un bateau', 'Buy 5 upgrades for one boat'), best >= 5),
+          (tr('Achète un deuxième bateau', 'Buy a second boat'), boats.length >= 2),
+        ];
+      case Place.auberge:
+        final sailors = p.ownedSailors.length;
+        final posted = p.ownedSailors.where(p.sailorBusy).length;
+        final job = p.ownedSailors.fold(0, (n, id) => max(n, jobLevel(id)));
+        return [
+          (tr('Recrute un marin', 'Recruit a sailor'), sailors >= 1),
+          (tr('Donne un travail à 2 marins', 'Give 2 sailors a job'), posted >= 2),
+          (tr('Mène un marin au métier 3', 'Raise a sailor to job level 3'), job >= 3),
+          (tr('Recrute 6 marins', 'Recruit 6 sailors'), sailors >= 6),
+          (tr('Forme un duo dans un lieu', 'Form a duo in one place'), places.values.any((t) => duoOf(t) != null)),
+        ];
+      case Place.phare:
+        return [
+          for (final n in const [1, 3, 8, 20, 50])
+            (n == 1 ? tr('Envoie un bateau en excursion', 'Send a boat on an expedition') : tr('Ramène $n excursions', 'Bring back $n expeditions'), v >= n),
+        ];
+      default:
+        final (once, many) = switch (x) {
+          Place.casiers => (tr('Relève un casier', 'Lift a crab pot'), tr('Relève 20 casiers', 'Lift 20 crab pots')),
+          Place.criee => (tr('Livre une commande', 'Deliver an order'), tr('Livre 20 commandes', 'Deliver 20 orders')),
+          Place.fumoir => (tr('Mange un repas du fumoir', 'Eat a smokehouse meal'), tr('Mange 20 repas', 'Eat 20 meals')),
+          _ => (tr('Récolte ce lieu', 'Collect from this place'), tr('Récolte-le 20 fois', 'Collect from it 20 times')),
+        };
+        return [
+          (tr('Construis ce lieu', 'Build this place'), t != null),
+          (once, v >= 1),
+          (tr('Donne-lui un marin', 'Give it a sailor'), t != null && t.posts.any((s) => s != null)),
+          (tr('Monte sa production au niveau 5', 'Raise its production to level 5'), lv(TownUpgrade.production) >= 5),
+          (many, v >= 20),
+        ];
+    }
+  }
+
+  /// Le lieu ouvert le moins avancé dans le carnet, avec son prochain objectif (null : coffre prêt).
+  ({Place place, String? next, int done})? get goal {
+    ({Place place, String? next, int done})? best;
+    for (final x in Place.values) {
+      if (!open(x) || chestsTaken.contains(x)) continue;
+      final g = goalsOf(x), done = g.where((e) => e.$2).length;
+      if (best == null || done < best.done) best = (place: x, next: g.where((e) => !e.$2).firstOrNull?.$1, done: done);
+    }
+    return best;
+  }
+
+  Place? get goalReady => Place.values.where((x) => open(x) && !chestsTaken.contains(x) && goalsOf(x).every((e) => e.$2)).firstOrNull;
+
+  Map<String, int> takeChest(Place x) {
+    if (!open(x) || chestsTaken.contains(x) || !goalsOf(x).every((e) => e.$2)) return const {};
+    chestsTaken.add(x);
+    final gains = {'coin': p.roadGold(3), 'scale': p.roadScales(2), 'pearl': p.roadPearls(75)};
+    _give(gains);
+    p._changed();
+    return gains;
+  }
+
+  /// Ascension : la ville reste, ce qui n'est pas ramassé est perdu, les plongées repartent de zéro.
+  void ascend() {
+    final now = _ms();
+    recent.clear();
+    for (final t in places.values) {
+      t.since.fillRange(0, t.since.length, now);
+    }
+  }
+
+  /// Heure où tout sera plein (null : rien ne produit).
+  DateTime? fullAt([DateTime? now]) {
+    now ??= DateTime.now();
+    DateTime? end;
+    for (final t in places.values) {
+      if (t.place == Place.criee) continue;
+      for (var i = 0; i < t.since.length; i++) {
+        final at = now.add(Duration(seconds: ((1 - fill(t, i, now)) * hours(t) * 3600).round()));
+        if (end == null || at.isAfter(end)) end = at;
+      }
+    }
+    return end;
+  }
+
+  // --- Sauvegarde ---
+
+  Map<String, dynamic> toJson() => {
+        'l': {
+          for (final t in places.values)
+            t.place.name: {
+              's': t.since,
+              'n': [for (final u in TownUpgrade.values) t.level(u)],
+              'm': t.posts,
+            },
+        },
+        'v': {for (final e in visits.entries) e.key.name: e.value},
+        'c': [for (final x in chestsTaken) x.name],
+        'w': {for (final e in work.entries) e.key: (e.value * 100).round() / 100},
+        'o': [for (final o in orders) [o.zone.name, o.count, (o.share * 1000).round() / 1000]],
+        'os': _orderSince,
+        'k': {for (final e in crates.entries) e.key.name: e.value},
+        'd': [dish?.name, dishDives, dishForce],
+        'f': shards,
+        'r': {
+          for (final e in recent.entries) '${e.key}': [for (final d in e.value) [d.$1, d.$2]],
+        },
+      };
+
+  void fromJson(Map<String, dynamic>? j) {
+    places.clear();
+    visits.clear();
+    chestsTaken.clear();
+    work.clear();
+    orders.clear();
+    crates.clear();
+    recent.clear();
+    dish = null;
+    dishDives = shards = _orderSince = 0;
+    dishForce = 1;
+    if (j == null) return;
+    T? named<T extends Enum>(List<T> all, Object? n) => all.where((e) => e.name == n).firstOrNull;
+    Map<String, dynamic> map(String k) => j[k] as Map<String, dynamic>? ?? const {};
+    List<dynamic> list(Object? v) => v as List<dynamic>? ?? const [];
+    final now = _ms();
+    map('l').forEach((k, v) {
+      final x = named(Place.values, k);
+      if (x == null || !x.works || v is! Map<String, dynamic>) return;
+      final t = places[x] = TownPlace(x, now);
+      for (final (i, s) in list(v['s']).indexed.take(t.since.length)) {
+        t.since[i] = (s as num).toInt();
+      }
+      for (final (i, n) in list(v['n']).indexed.take(TownUpgrade.values.length)) {
+        t.levels[TownUpgrade.values[i]] = (n as num).toInt().clamp(0, TownUpgrade.maxLevel);
+      }
+      for (final (i, m) in list(v['m']).indexed.take(2)) {
+        t.posts[i] = m as String?;
+      }
+    });
+    map('v').forEach((k, v) {
+      if (named(Place.values, k) case final x?) visits[x] = (v as num).toInt();
+    });
+    chestsTaken.addAll(list(j['c']).map((n) => named(Place.values, n)).whereType<Place>());
+    map('w').forEach((k, v) => work[k] = (v as num).toDouble());
+    for (final o in list(j['o']).whereType<List<dynamic>>()) {
+      if (named(Zone.values, o[0]) case final z?) orders.add(FishOrder(z, (o[1] as num).toInt(), (o[2] as num).toDouble()));
+    }
+    _orderSince = (j['os'] as num? ?? 0).toInt();
+    map('k').forEach((k, v) {
+      if (named(Zone.values, k) case final z?) crates[z] = (v as num).toInt();
+    });
+    final d = list(j['d']);
+    if (d.length == 3) {
+      dish = named(Dish.values, d[0]);
+      dishDives = dish == null ? 0 : (d[1] as num).toInt();
+      dishForce = (d[2] as num).toDouble();
+    }
+    shards = (j['f'] as num? ?? 0).toInt();
+    map('r').forEach((k, v) {
+      recent[int.parse(k)] = [for (final e in list(v).whereType<List<dynamic>>()) ((e[0] as num).toInt(), (e[1] as num).toInt())];
+    });
+  }
+}

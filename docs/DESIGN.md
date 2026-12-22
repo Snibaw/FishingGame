@@ -147,6 +147,12 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Route des récompenses :** une récompense tous les quelques niveaux, prise une seule fois, selon le plus haut niveau
   jamais atteint (`lib/data/road.dart`). Les tirages de carte des paliers reviennent, eux, à chaque ascension.
 - **Cales :** 2 h au départ, 12 h seulement pour le bateau le plus avancé au niveau maximum.
+- **Port (`lib/data/town.dart`, `lib/state/town.dart`, `lib/ui/town.dart`) :** une ville de dix lieux, ouverts par le
+  niveau puis par les ascensions, plus le podium des boss. Un lieu se paie en or, garde tout à l'ascension, a trois
+  améliorations (plafond 10, plus 5 par ascension), et sa production suit les vingt dernières plongées. Un marin y donne
+  au moins +50 %, le double dans son lieu préféré, et progresse dans son métier ; dix duos doublent la production.
+  Cinq objectifs par lieu, puis un coffre. Une seule notification, quand tout est plein. Tout y est dessiné par le code
+  (`lib/ui/town_painter.dart`).
 - **Coffres :** rares (2 ou 3 par plongée avec toutes les cartes) et riches ; les bouteilles restent fréquentes.
 - **Musique :** composée par `tool/make_music.py`, une ambiance par monde, une pour les abysses, une pour les boss.
 - **Images :** les dessins sont des sprites (`assets/sprites/`, `assets/ui/`), avec un repli dessiné en code.

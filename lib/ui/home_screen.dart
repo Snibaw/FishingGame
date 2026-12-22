@@ -32,7 +32,7 @@ import '../state/dive_setup.dart';
 import '../state/player.dart';
 import '../game/notifier.dart';
 import 'dive_screen.dart';
-import 'port.dart';
+import 'town.dart';
 import 'road.dart';
 import 'fx.dart';
 import 'seagull.dart';
@@ -491,8 +491,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           children: [
                             // Les trois monnaies, toujours affichées, à leur taille normale
                             // (les grands nombres s'abrègent : 12,4k).
-                            const WalletRow(targets: true),
-                            const Spacer(),
+                            const Expanded(
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: FittedBox(fit: BoxFit.scaleDown, child: WalletRow(targets: true)),
+                              ),
+                            ),
                             GestureDetector(
                               onTap: () => showRecordsSheet(context, player),
                               child: const Padding(padding: EdgeInsets.only(left: 6), child: GameIcon('trophy', size: 36)),
@@ -708,12 +712,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'port',
                                     label: 'Port',
                                     highlight: player.isNew(Feature.port),
-                                    badge: player.anyHoldFull || player.anyExcursionBack,
+                                    badge: player.town.anyReady || player.anyExcursionBack,
                                     pulse: _waves,
                                     onTap: () => _open(Feature.port, () async {
-                                      final hadBoats = player.fleet.isNotEmpty;
-                                      await showPortSheet(context, player);
-                                      if (!hadBoats && player.fleet.isNotEmpty) await Notifier.requestPermission();
+                                      await showTown(context, player);
                                       await _pickPendingCards();
                                     }),
                                   ),
@@ -856,6 +858,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final goal = _goal();
     if (goal == null) return;
     player.markGoalSeen(goal);
+    final port = player.town.goal;
     await showDialog<void>(
       context: context,
       builder: (d) => Dialog(
@@ -865,6 +868,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             _GoalPill(text: goal),
             const SizedBox(height: 16),
+            if (port != null) ...[
+              TownGoal(
+                player: player,
+                onTap: (_) {
+                  Navigator.pop(d);
+                  showTown(context, player);
+                },
+                openOnly: true,
+              ),
+              const SizedBox(height: 16),
+            ],
             RopeButton(
               label: tr('Voir la carte', 'See the card'),
               width: 220,
