@@ -105,6 +105,7 @@ Future<void> showCrew(BuildContext context, Player player, {int tab = 0}) {
                 ? [
                     _Header(crew: crew, player: player),
                     const SizedBox(height: 12),
+                    for (final (i, x) in crew.invites.indexed) _InviteCard(crew: crew, invite: x, index: i),
                     Tabs(labels: [tr('À bord', 'Aboard'), 'Missions', tr('Niveaux', 'Levels')], selected: t, onTap: (i) => set(() => t = i)),
                     const SizedBox(height: 12),
                     ...switch (t) { 0 => _deck(ctx, player, crew), 1 => _missions(player, crew), _ => _levels(ctx, crew) },
@@ -133,30 +134,7 @@ List<Widget> _alone(BuildContext context, Player player, Crew crew) => [
         const SizedBox(height: 10),
         RopeButton(label: tr('Mon compte', 'My account'), height: 54, fontSize: 18, onTap: () => showAccountSheet(context, player)),
       ] else ...[
-        for (final (i, x) in crew.invites.indexed)
-          Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(12),
-            decoration: Sea.row(i, rare: true),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(x.name, style: _strong.copyWith(fontSize: 19)),
-              Text(tr('${x.by} t\'invite dans son équipage de niveau ${x.level}', '${x.by} invites you to their level ${x.level} crew'), style: _soft),
-              const SizedBox(height: 8),
-              Row(children: [
-                Expanded(
-                    child: RopeButton(
-                        label: tr('Rejoindre', 'Join'),
-                        height: 48,
-                        fontSize: 17,
-                        color: Sea.teal,
-                        shadow: Sea.tealShadow,
-                        onTap: () async {
-                          if (await tryOnline(context, () => crew.join(x))) Feel.play(Sfx.carteRare);
-                        })),
-                TextButton(onPressed: () => tryOnline(context, () => crew.decline(x)), child: Text(tr('Refuser', 'Decline'), style: _soft)),
-              ]),
-            ]),
-          ),
+        for (final (i, x) in crew.invites.indexed) _InviteCard(crew: crew, invite: x, index: i),
         if (crew.invites.isEmpty)
           Text(tr('Un ami a déjà un équipage ? Donne-lui ton pseudo, ${Online.instance.playerName} : son invitation arrivera ici.', 'Does a friend already have a crew? Give them your nickname, ${Online.instance.playerName}: their invitation will show up here.'),
               textAlign: TextAlign.center, style: _soft),
@@ -177,6 +155,64 @@ List<Widget> _alone(BuildContext context, Player player, Crew crew) => [
         ),
       ],
     ];
+
+/// Une invitation reçue. Avec un équipage, l'accepter veut dire le quitter.
+class _InviteCard extends StatelessWidget {
+  const _InviteCard({required this.crew, required this.invite, required this.index});
+  final Crew crew;
+  final CrewInvite invite;
+  final int index;
+
+  Future<void> _join(BuildContext context) async {
+    final swap = crew.joined;
+    if (swap) {
+      final sure = await askSure(
+          context,
+          tr('Changer d\'équipage ?', 'Switch crews?'),
+          tr('Tu quittes « ${crew.name} » pour « ${invite.name} ». Si tu y es seul à bord, « ${crew.name} » disparaît avec son niveau.',
+              'You leave “${crew.name}” for “${invite.name}”. If you\'re its only member, “${crew.name}” disappears along with its level.'),
+          tr('Changer', 'Switch'));
+      if (!sure || !context.mounted) return;
+    }
+    if (await tryOnline(context, () => crew.join(invite, swap: swap))) Feel.play(Sfx.carteRare);
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: Sea.row(index, rare: true),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(invite.name, style: _strong.copyWith(fontSize: 19)),
+          Text(tr('${invite.by} t\'invite dans son équipage de niveau ${invite.level}', '${invite.by} invites you to their level ${invite.level} crew'), style: _soft),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: RopeButton(label: tr('Rejoindre', 'Join'), height: 48, fontSize: 17, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => _join(context))),
+            TextButton(onPressed: () => tryOnline(context, () => crew.decline(invite)), child: Text(tr('Refuser', 'Decline'), style: _soft)),
+          ]),
+        ]),
+      );
+}
+
+/// Demande un pseudo, puis dit toujours ce qu'est devenue l'invitation.
+Future<void> _invitePlayer(BuildContext context, Crew crew) async {
+  ({String name, String? crew})? sent;
+  final ok = await askText(context,
+      title: tr('Inviter un joueur', 'Invite a player'),
+      text: tr('Écris son pseudo. L\'invitation l\'attendra dans son bouton Équipage.', 'Type their nickname. The invitation will wait in their Crew button.'),
+      button: tr('Inviter', 'Invite'),
+      maxLength: 16,
+      send: (v) async => sent = await crew.invite(v));
+  if (!ok || !context.mounted) return;
+  final (:name, crew: other) = sent!;
+  await tell(
+      context,
+      tr('Invitation envoyée', 'Invitation sent'),
+      other == null
+          ? tr('$name la trouvera dans son bouton Équipage, avec le jeu à jour.', '$name will find it in their Crew button, with the game up to date.')
+          : tr('Attention : $name est déjà dans l\'équipage « $other ». Pour te rejoindre, il faut ouvrir son bouton Équipage et accepter. Sur une ancienne version du jeu, il faut d\'abord quitter « $other ».',
+              'Heads up: $name is already in the crew “$other”. To join you, they need to open their Crew button and accept. On an older version of the game, they have to leave “$other” first.'));
+}
 
 class _Header extends StatelessWidget {
   const _Header({required this.crew, required this.player});
@@ -273,12 +309,7 @@ List<Widget> _deck(BuildContext context, Player player, Crew crew) {
         fontSize: 18,
         color: Sea.teal,
         shadow: Sea.tealShadow,
-        onTap: () => askText(context,
-            title: tr('Inviter un joueur', 'Invite a player'),
-            text: tr('Écris son pseudo. L\'invitation l\'attendra dans son bouton Équipage.', 'Type their nickname. The invitation will wait in their Crew button.'),
-            button: tr('Inviter', 'Invite'),
-            maxLength: 16,
-            send: crew.invite),
+        onTap: () => _invitePlayer(context, crew),
       ),
     const SizedBox(height: 8),
     Row(children: [
