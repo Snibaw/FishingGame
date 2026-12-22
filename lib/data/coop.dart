@@ -36,7 +36,7 @@ const coopLevels = [
   CoopLevel(2, CoopKind.silence, Tr('La descente silencieuse', 'The Silent Descent'), Tr('Descendez tous jusqu\'en bas sans toucher un seul poisson', 'Everyone reaches the bottom without touching a single fish'), seconds: 60),
   CoopLevel(3, CoopKind.commande, Tr('La commande', 'The Order'), Tr('Chacun son espèce, entre les oursins. Une erreur coûte une prise et 4 secondes', 'Each your own species, between urchins. A mistake costs a catch and 4 seconds'), seconds: 90),
   CoopLevel(4, CoopKind.lignes, Tr('Les lignes rouges', 'The Red Lines'), Tr('De plus en plus de lignes rouges, de moins en moins de temps', 'More and more red lines, less and less time'), seconds: 60),
-  CoopLevel(5, CoopKind.espadons, Tr('Les Espadons jumeaux', 'The Twin Swordfish'), Tr('Quand ils s\'arrêtent, touchez les deux cercles en même temps, chacun sa couleur. Ça se resserre à chaque coup', 'When they stop, hit both circles at once, each your own color. It gets tighter every hit'), seconds: 160),
+  CoopLevel(5, CoopKind.espadons, Tr('Les Espadons jumeaux', 'The Twin Swordfish'), Tr('Quand ils s\'arrêtent, touchez les deux cercles en même temps, chacun sa couleur. Ça se resserre à chaque coup', 'When they stop, hit both circles at once, each your own color. It gets tighter every hit'), seconds: 210),
   // --- La mer préhistorique ---
   CoopLevel(6, CoopKind.corde, Tr('La corde', 'The Rope'), Tr('Vous êtes attachés deux par deux : pêchez sans trop vous éloigner', 'You are tied in pairs: fish without drifting too far apart'), seconds: 75, world: 1),
   CoopLevel(7, CoopKind.silence, Tr('La descente des anciens', 'The Ancient Descent'), Tr('Descendez tous sans toucher un seul poisson, plus vite qu\'en mer', 'Everyone goes down without touching a fish, faster than at sea'), seconds: 65, world: 1, speed: 1.04),
@@ -72,7 +72,7 @@ const bancGoal = 24, bancFlow = 0.95;
 const orderGoal = 24, orderFlow = 0.9, orderFlowEach = 0.55, orderPenalty = 4.0;
 
 /// Les Espadons jumeaux : coups à donner (base, puis par joueur), et écart permis entre les deux touches.
-const twinHits = 6, twinHitsEach = 1;
+const twinHits = 4, twinHitsEach = 1;
 const twinTogether = 0.7;
 
 /// Une couleur par joueur, dans l'ordre du groupe.

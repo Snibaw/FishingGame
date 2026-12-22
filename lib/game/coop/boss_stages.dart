@@ -22,8 +22,11 @@ class NautilusStage extends CoopStage {
   int get hits => run.takes.length;
   int get need => 16 + 2 * run.players;
 
-  /// Le préavis de la morsure raccourcit à mesure qu'on le blesse.
-  double get _biteWarn => 1.05 - 0.45 * min(1.0, hits / need);
+  /// Le préavis de la morsure raccourcit avec la barre, relevée au début de la morsure : il ne change pas en route.
+  double _biteWarn(double t) {
+    final start = t - t % _biteEvery;
+    return 1.05 - 0.45 * min(1.0, run.takes.values.where((v) => v.$2 < start).length / need);
+  }
 
   /// Celui qu'il regarde : il change tous les deux coups.
   int get lure => (hits ~/ 2) % run.players;
@@ -42,7 +45,7 @@ class NautilusStage extends CoopStage {
   double _biting(double t) {
     if (t < _biteEvery) return -1;
     final s = t % _biteEvery;
-    return s < _biteWarn + _biteSnap ? s : -1;
+    return s < _biteWarn(t) + _biteSnap ? s : -1;
   }
 
   bool _inJaws(Offset p, double dir) {
@@ -59,10 +62,11 @@ class NautilusStage extends CoopStage {
       _bite = null;
       // Il se tourne lentement vers sa cible, et s'arrête de tourner quand il mord.
       final turn = _turn(_face, _angleTo(run.hooks[lure]));
-      _face += turn.clamp(-2.3 * dt, 2.3 * dt);
+      final speed = 1.8 + 0.8 * min(1.0, hits / need);
+      _face += turn.clamp(-speed * dt, speed * dt);
     } else {
       _bite ??= _face;
-      if (s >= _biteWarn && _inJaws(run.hook, _bite!)) return run.hit('machoire');
+      if (s >= _biteWarn(t) && _inJaws(run.hook, _bite!)) return run.hit('machoire');
     }
     if (t > 1 && (run.hook - _nautile).distance < _shellR + _touch) return run.hit('boss');
     if (run.me != lure && t >= _openAt && (run.hook - weak).distance < _weakR + _touch) run.take('h$hits');
@@ -89,7 +93,7 @@ class NautilusStage extends CoopStage {
   void draw(Canvas canvas, double t) {
     final s = _biting(t);
     if (s >= 0 && _bite != null) {
-      final k = (s / _biteWarn).clamp(0.0, 1.0), snap = s >= _biteWarn;
+      final warn = _biteWarn(t), k = (s / warn).clamp(0.0, 1.0), snap = s >= warn;
       canvas.drawArc(Rect.fromCircle(center: _nautile, radius: _biteReach), _bite! - _biteHalf, 2 * _biteHalf, true,
           Paint()..color = const Color(0xFFFF2E2E).withValues(alpha: snap ? 0.7 : 0.14 + 0.3 * k));
     }
@@ -98,7 +102,7 @@ class NautilusStage extends CoopStage {
     canvas.translate(_nautile.dx, _nautile.dy);
     canvas.rotate(_face);
     if (cos(_face) < 0) canvas.scale(1, -1);
-    drawFish(canvas, beast, Offset(36 + (s >= _biteWarn ? 40 : 0), 4), length: 140, wobble: t * 6, showMouth: false);
+    drawFish(canvas, beast, Offset(36 + (s >= _biteWarn(t) ? 40 : 0), 4), length: 140, wobble: t * 6, showMouth: false);
     canvas.restore();
     _ring(canvas, _nautile, _shellR + 8, const Color(0xFFFFE0B0), width: 4, fill: 0.14);
     drawFish(canvas, shell, _nautile, length: 134, dir: cos(_face) >= 0 ? 1 : -1, wobble: t, showMouth: false);
@@ -258,20 +262,24 @@ const _jawR = 28.0, _heartR = 27.0, _swallow = 9.0, _ready = 1.7, _beat = 1.2;
 class EaterStage extends CoopStage with _Charges {
   EaterStage(super.run) {
     final d = CoopDice(run.seed);
-    var at = 1.0, n = 0;
-    for (var c = 0; at < run.level.seconds; c++) {
-      for (var i = 0; i < 3; i++) {
-        final vertical = (n + c).isEven;
-        final w = _Wave(n++, at, _Charges.warning(1.05, min(1, c / 4)), vertical, _Charges.crossing(d, vertical, min(8, 5 + c), run.players));
-        waves.add(w);
-        at = w.end + 0.45;
-      }
-      _meals.add(_Meal(c, at + _ready, at + _ready + _swallow));
-      at = _meals.last.to + 1;
-    }
     for (var i = 0; i < 40; i++) {
       _acid.add((d.between(30, coopW - 30), d.next()));
     }
+    _cycle(1);
+  }
+
+  /// Trois charges puis un repas. Les charges suivent la barre : plus il est blessé, plus elles sont nombreuses et
+  /// soudaines. La série suivante se construit quand le repas est fini, avec les mêmes prises chez tous.
+  void _cycle(double at) {
+    final c = _meals.length, d = CoopDice(run.seed + 101 * c), hard = min(1.0, hits / need);
+    for (var i = 0; i < 3; i++) {
+      final n = waves.length, vertical = (n + c).isEven;
+      final lines = 5 + (3 * min(1.0, hard * 2)).round();
+      final w = _Wave(n, at, _Charges.warning(1.05, min(1, hard * 1.3)), vertical, _Charges.crossing(d, vertical, lines, run.players));
+      waves.add(w);
+      at = w.end + 0.45;
+    }
+    _meals.add(_Meal(c, at + _ready, at + _ready + _swallow));
   }
 
   @override
@@ -312,6 +320,9 @@ class EaterStage extends CoopStage with _Charges {
 
   @override
   void tick(double t) {
+    while (_meals.last.to + 0.8 <= t && _meals.last.to < run.level.seconds) {
+      _cycle(_meals.last.to + 1.4);
+    }
     if (charge(t)) return run.hit('ligne');
     final m = _meal(t);
     if (m != null && t >= m.from && run.me == _victim(m)) {

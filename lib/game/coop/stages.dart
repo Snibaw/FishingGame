@@ -561,31 +561,33 @@ class LinesStage extends CoopStage with _Charges {
 
 /// Un cycle : des charges, puis les deux espadons s'arrêtent. Deux joueurs désignés touchent chacun leur cercle, ensemble.
 class _Pause {
-  _Pause(this.n, this.open, this.close, this.a, this.b);
+  _Pause(this.n, this.open, this.close, this.a, this.b, this.hard);
   final int n;
-  final double open, close;
+  final double open, close, hard;
   final Offset a, b;
 }
 
 class TwinsStage extends CoopStage with _Charges {
   TwinsStage(super.run) {
-    final d = CoopDice(run.seed);
-    var at = 1.2, n = 0;
-    for (var c = 0; at < run.level.seconds; c++) {
-      // Tout se resserre au fil des coups.
-      final hard = min(1.0, c / 8);
-      for (var i = 0; i < 2 + (c >= 2 ? 1 : 0); i++) {
-        final vertical = (n + c).isEven;
-        final w = _Wave(n++, at, _Charges.warning(1.25, min(1, c / 6)), vertical, _Charges.crossing(d, vertical, min(8, 3 + c), run.players));
-        waves.add(w);
-        at = w.end + 0.55 - 0.3 * hard;
-      }
-      // Les cercles se montrent avant de s'ouvrir : le temps de se placer, de plus en plus court.
-      final open = at + ready - 0.35 * hard;
-      _pauses.add(_Pause(c, open, open + 2.1 - 1.3 * hard, Offset(d.between(60, 150), d.between(190, 640)), Offset(d.between(250, 340), d.between(190, 640))));
-      at = _pauses.last.close + 0.5;
-    }
+    _cycle(1.2);
   }
+
+  /// Une série de charges puis les deux cercles, réglée sur la barre : plus elle est remplie, plus c'est serré.
+  /// Elle se construit quand la précédente est finie, avec les mêmes prises chez tous, donc pareil partout.
+  void _cycle(double at) {
+    final c = _pauses.length, d = CoopDice(run.seed + 101 * c), hard = min(1.0, _hits / life);
+    for (var i = 0; i < 2 + (hard >= 0.25 ? 1 : 0); i++) {
+      final n = waves.length, vertical = (n + c).isEven;
+      final lines = 3 + (5 * min(1.0, hard * 1.25)).round();
+      final w = _Wave(n, at, _Charges.warning(1.25, min(1, hard * 1.3)), vertical, _Charges.crossing(d, vertical, lines, run.players));
+      waves.add(w);
+      at = w.end + 0.55 - 0.3 * hard;
+    }
+    // Les cercles se montrent avant de s'ouvrir : le temps de se placer.
+    final open = at + ready - 0.35 * hard;
+    _pauses.add(_Pause(c, open, open + 2.1 - 1.3 * hard, Offset(d.between(60, 150), d.between(190, 640)), Offset(d.between(250, 340), d.between(190, 640)), hard));
+  }
+
   static const ready = 1.1, _ring = 30.0;
 
   @override
@@ -597,8 +599,8 @@ class TwinsStage extends CoopStage with _Charges {
 
   int get life => twinHits + twinHitsEach * run.players;
 
-  /// Écart permis entre les deux touches au coup [n] : de [twinTogether] à la moitié.
-  static double together(int n) => twinTogether * (1 - 0.5 * min(1.0, n / 8));
+  /// Écart permis entre les deux touches : de [twinTogether] à la moitié, selon la barre.
+  static double together(double hard) => twinTogether * (1 - 0.5 * hard);
 
   /// Chacun son tour, pour que tout le monde serve.
   int _who(_Pause p, int side) => (2 * p.n + side) % run.players;
@@ -617,14 +619,18 @@ class TwinsStage extends CoopStage with _Charges {
 
   double? _hitAt(_Pause p) {
     final a = run.takes['c${p.n}.0'], b = run.takes['c${p.n}.1'];
-    return a != null && b != null && (a.$2 - b.$2).abs() <= together(p.n) ? max(a.$2, b.$2) : null;
+    return a != null && b != null && (a.$2 - b.$2).abs() <= together(p.hard) ? max(a.$2, b.$2) : null;
   }
 
-  bool _missed(_Pause p, double t) => _hitAt(p) == null && [0, 1].any((s) => switch (run.takes['c${p.n}.$s']) { (_, final at) => t > at + together(p.n), null => false });
+  bool _missed(_Pause p, double t) => _hitAt(p) == null && [0, 1].any((s) => switch (run.takes['c${p.n}.$s']) { (_, final at) => t > at + together(p.hard), null => false });
   int get _hits => _pauses.where((p) => _hitAt(p) != null).length;
 
   @override
   void tick(double t) {
+    // La marge après les cercles laisse arriver les dernières touches de tous.
+    while (_pauses.last.close + 0.8 <= t && _pauses.last.close < run.level.seconds) {
+      _cycle(_pauses.last.close + 1.4);
+    }
     if (charge(t)) return run.hit('ligne');
     for (final p in _pauses) {
       if (t < p.open || t > p.close || _missed(p, t)) continue;
