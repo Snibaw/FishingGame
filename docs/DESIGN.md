@@ -175,7 +175,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Cales :** 2 h au départ, 12 h seulement pour le bateau le plus avancé au niveau maximum.
 - **Port (`lib/data/town.dart`, `lib/state/town.dart`, `lib/ui/town.dart`) :** une ville de dix lieux, ouverts par le
   niveau puis par les ascensions, plus le podium des boss. L'ancien Domaine y est : monuments, constellations et
-  compagnons ont leur bâtiment (dès 3 ascensions, images provisoires), les bassins sont dans l'aquarium et le
+  compagnons ont leur bâtiment (dès 3 ascensions), les bassins sont dans l'aquarium et le
   bathyscaphe à la cale abyssale. Un lieu se paie en or, garde tout à l'ascension, a trois
   améliorations (plafond 10, plus 5 par ascension), et sa production suit les vingt dernières plongées. Un marin y donne
   au moins +50 %, le double dans son lieu préféré, et progresse dans son métier ; dix duos doublent la production.
