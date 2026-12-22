@@ -33,8 +33,10 @@ class Mate {
   /// Profondeur en mètres (plongée), ou niveau (coop).
   final int depth;
 
-  /// Menu ouvert, boss affronté.
+  /// Menu ouvert, boss affronté ; en coop, « nombre de joueurs:chef du groupe ».
   final String what;
+  int get coopCount => doing == MateDoing.coop ? int.tryParse(what.split(':').first) ?? 1 : 0;
+  String get coopHost => what.contains(':') ? what.substring(what.indexOf(':') + 1) : name;
 
   static Map<String, dynamic> _map(Object? v) => v is Map<String, dynamic> ? v : const {};
   static int _whole(Object? v) => v is num && v.isFinite ? v.toInt() : 0;

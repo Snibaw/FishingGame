@@ -1,0 +1,72 @@
+part of 'player.dart';
+
+/// Ma progression en coop : elle est à moi, quel que soit l'ami avec qui je joue.
+class CoopSave {
+  CoopSave(this.p);
+  final Player p;
+
+  final Set<int> won = {};
+
+  /// Victoires payées aujourd'hui, et dernier essai payé (une reconnexion ne paie pas deux fois).
+  int _day = 0, _wins = 0, _lastSeed = 0;
+
+  /// Meilleure plongée du cycle en XP, par monde.
+  final List<int> bestXp = List<int>.filled(4, 0);
+  void noteDive(int world, int xp) {
+    final w = world.clamp(0, 3);
+    bestXp[w] = max(bestXp[w], xp);
+  }
+
+  /// Le prochain niveau : juste après le plus haut réussi.
+  int get next => min(coopLevels.length, won.fold(0, max) + 1);
+  int get wonBits => won.fold(0, (a, l) => a | 1 << (l - 1));
+
+  int get fullWinsLeft => max(0, coopFullWins - (_day == missionDay() ? _wins : 0));
+
+  /// Ce que ce niveau me donnerait maintenant : le même niveau paie chacun selon sa meilleure plongée.
+  Map<String, int> gains(CoopLevel l) {
+    final first = !won.contains(l.number), share = first || fullWinsLeft > 0 ? 1.0 : coopLaterShare, d = l.dives * share;
+    return {
+      'coin': p.roadGold(d),
+      'xp': max(20 * l.number, (bestXp[p.world.clamp(0, 3)] * d).round()),
+      'scale': p.roadScales(d),
+      if (first) 'pearl': p.roadPearls(l.firstPearls) else 'pearl': max(1, p.roadPearls(l.firstPearls * 0.1 * share)),
+      if (p.maxBlackNacreHeld > 0) 'black_nacre': max(1, (p.maxBlackNacreHeld * l.nacre * share).round()),
+    };
+  }
+
+  /// Victoire : les gains, ou null si cet essai est déjà payé.
+  Map<String, int>? win(CoopLevel l, int seed) {
+    if (seed == _lastSeed) return null;
+    _lastSeed = seed;
+    final got = gains(l);
+    if (_day != missionDay()) {
+      _day = missionDay();
+      _wins = 0;
+    }
+    _wins++;
+    won.add(l.number);
+    p.xp += got['xp']!;
+    p._gain(got);
+    return got;
+  }
+
+  Map<String, dynamic> toJson() => {'w': won.toList()..sort(), 'd': _day, 'n': _wins, 's': _lastSeed, 'x': bestXp};
+
+  void fromJson(Object? raw) {
+    final j = raw is Map<String, dynamic> ? raw : const <String, dynamic>{};
+    int whole(Object? v) => v is num && v.isFinite ? max(0, v.toInt()) : 0;
+    won
+      ..clear()
+      ..addAll([if (j['w'] case final List<dynamic> l) ...l.map(whole).where((n) => n >= 1 && n <= 40)]);
+    _day = whole(j['d']);
+    _wins = whole(j['n']);
+    _lastSeed = whole(j['s']);
+    bestXp.fillRange(0, 4, 0);
+    if (j['x'] case final List<dynamic> l) {
+      for (final (i, v) in l.take(4).indexed) {
+        bestXp[i] = whole(v);
+      }
+    }
+  }
+}

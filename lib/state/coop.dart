@@ -1,0 +1,268 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show Offset;
+import 'package:web_socket_channel/web_socket_channel.dart';
+
+import '../data/coop.dart';
+import '../data/town.dart';
+import '../game/coop/coop_run.dart';
+import '../lang.dart';
+import 'online.dart';
+
+typedef CoopMate = ({String name, String character, int next, int won, bool here});
+
+enum CoopPhase { joining, lobby, run, lost, won, closed }
+
+/// Un groupe de coop, vu de ce téléphone (en face : server/live/worker.js). Une coupure se répare seule pendant dix secondes.
+class CoopRoom extends ChangeNotifier {
+  CoopRoom({required this.token, required this.me, required this.host, required this.next, required this.won, WebSocketChannel Function(Uri, List<String>)? open})
+      : _open = open ?? ((u, p) => WebSocketChannel.connect(u, protocols: p)) {
+    _connect();
+  }
+
+
+  final String token, me, host;
+
+  /// Ma progression au moment d'entrer : elle fixe ce que le groupe peut lancer.
+  final int next, won;
+  final WebSocketChannel Function(Uri, List<String>) _open;
+
+  CoopPhase phase = CoopPhase.joining;
+  List<CoopMate> mates = const [];
+  int level = 1, top = 1;
+
+  /// Pourquoi le groupe s'est fermé, ou la connexion est coupée.
+  String? problem;
+
+  CoopRun? run;
+  int _n = 0, startsAt = 0, attempts = 0;
+  (String?, String)? loss;
+
+  /// Victoire : le niveau et le tirage, qui sert à ne payer qu'une fois.
+  void Function(int level, int seed)? onWon;
+  void Function(String id, int by)? onTake;
+  void Function(String name, int kind)? onSign;
+
+  /// Un essai se joue sans moi : j'entre au prochain.
+  bool busy = false;
+
+  bool get lead => mates.isNotEmpty && mates.first.name == me;
+  int get here => mates.where((m) => m.here).length;
+
+  // --- Horloge commune ---
+
+  int _offset = 0, _bestTrip = 1 << 30;
+  int get now => DateTime.now().millisecondsSinceEpoch + _offset;
+  void _ping() => _say({'a': 'ping', 'c': DateTime.now().millisecondsSinceEpoch});
+  void _pong(int sent, int server) {
+    final at = DateTime.now().millisecondsSinceEpoch, trip = at - sent;
+    // Le plus court aller-retour donne l'heure la plus juste ; il vieillit un peu à chaque fois.
+    if (trip > _bestTrip) {
+      _bestTrip += 2;
+      return;
+    }
+    _bestTrip = trip;
+    final fresh = server + trip ~/ 2 - at;
+    // Jamais de saut pendant un essai : l'heure glisse.
+    _offset = phase == CoopPhase.run && _synced ? _offset + (fresh - _offset).clamp(-15, 15) : fresh;
+    _synced = true;
+  }
+
+  bool _synced = false;
+
+  // --- Connexion ---
+
+  WebSocketChannel? _ws;
+  StreamSubscription<dynamic>? _heard;
+  Timer? _clock, _retry;
+  DateTime? _lostAt;
+  bool _gone = false;
+
+  void _connect() {
+    if (_gone) return;
+    _heard?.cancel();
+    final site = Online.address;
+    final uri = site.replace(scheme: site.scheme == 'http' ? 'ws' : 'wss', path: '/api/coop', queryParameters: {'avec': host, 'niveau': '$next', 'gagnes': '$won', 'langue': Lang.en ? 'en' : 'fr'});
+    try {
+      final ws = _ws = _open(uri, ['fe1', token]);
+      ws.ready.then((_) {
+        if (_gone || ws != _ws) return;
+        for (var i = 0; i < 5; i++) {
+          Timer(Duration(milliseconds: 150 * i), _ping);
+        }
+      }, onError: (_) {});
+      _heard = ws.stream.listen(_hear, onDone: () => _cut(ws), onError: (_) => _cut(ws));
+    } catch (_) {
+      _cut(null);
+    }
+    _clock ??= Timer.periodic(const Duration(seconds: 2), (_) => _ping());
+  }
+
+  void _cut(WebSocketChannel? ws) {
+    if (_gone || phase == CoopPhase.closed || ws != null && ws != _ws) return;
+    _ws = null;
+    _lostAt ??= DateTime.now();
+    if (DateTime.now().difference(_lostAt!) > const Duration(seconds: 12)) {
+      return _close(phase == CoopPhase.joining
+          ? tr('Le mode coop ne répond pas. Vérifie ta connexion et réessaie.', 'Co-op isn\'t responding. Check your connection and try again.')
+          : tr('La connexion est coupée.', 'The connection was lost.'));
+    }
+    if (phase != CoopPhase.joining) problem = tr('Connexion coupée, on revient…', 'Connection lost, coming back…');
+    _retry?.cancel();
+    _retry = Timer(const Duration(milliseconds: 1200), _connect);
+    notifyListeners();
+  }
+
+  void _close(String why) {
+    problem = why;
+    phase = CoopPhase.closed;
+    _shut();
+    notifyListeners();
+  }
+
+  void _shut() {
+    _clock?.cancel();
+    _retry?.cancel();
+    _posTimer?.cancel();
+    _heard?.cancel();
+    _ws?.sink.close();
+    _ws = null;
+  }
+
+  @override
+  void dispose() {
+    _gone = true;
+    _shut();
+    super.dispose();
+  }
+
+  void _say(Map<String, dynamic> m) {
+    try {
+      _ws?.sink.add(jsonEncode(m));
+    } catch (_) {}
+  }
+
+  static String _face(Object? id) => sailorPlace.containsKey(id) ? id as String : 'marin_mousse';
+
+  void _hear(dynamic raw) {
+    if (_gone || raw is! String) return;
+    final j = jsonDecode(raw) as Map<String, dynamic>;
+    final sameRun = j['n'] == _n;
+    switch (j['a']) {
+      case 'ping':
+        return _pong((j['c'] as num).toInt(), (j['s'] as num).toInt());
+      case 'p':
+        final i = (j['i'] as num).toInt(), r = run;
+        if (r != null && i >= 0 && i < r.players && i != r.me) _aims[i] = Offset((j['x'] as num).toDouble(), (j['y'] as num).toDouble());
+        return;
+      case 'take':
+        if (sameRun) _taken(j);
+        return;
+      case 'sign':
+        onSign?.call(j['name'] as String, (j['kind'] as num).toInt());
+        return;
+      case 'no':
+        return _close(j['text'] as String);
+      case 'room':
+        _lostAt = null;
+        problem = null;
+        level = (j['level'] as num).toInt();
+        top = min(coopLevels.length, (j['top'] as num).toInt());
+        mates = [
+          for (final m in (j['players'] as List).cast<Map<String, dynamic>>())
+            (name: m['name'] as String, character: _face(m['look']), next: (m['next'] as num).toInt(), won: (m['won'] as num).toInt(), here: m['here'] == true),
+        ];
+        final p = j['phase'];
+        busy = p == 'run' || p == 'lost';
+        if (p == 'lobby' || phase == CoopPhase.joining) {
+          phase = p == 'won' ? CoopPhase.won : CoopPhase.lobby;
+          if (p == 'lobby') run = null;
+        }
+      case 'go':
+        _start(j);
+      case 'lost':
+        if (!sameRun) return;
+        loss = (j['who'] as String?, j['why'] as String);
+        phase = CoopPhase.lost;
+        _posTimer?.cancel();
+      case 'won':
+        if (!sameRun) return;
+        _posTimer?.cancel();
+        phase = CoopPhase.won;
+        onWon?.call((j['level'] as num).toInt(), (j['seed'] as num).toInt());
+    }
+    notifyListeners();
+  }
+
+  void _taken(Map<String, dynamic> t) {
+    final id = t['id'] as String, by = (t['i'] as num).toInt();
+    run?.takes[id] = (by, (t['t'] as num) / 1000);
+    onTake?.call(id, by);
+  }
+
+  void _start(Map<String, dynamic> j) {
+    final names = (j['names'] as List).cast<String>(), place = names.indexOf(me), number = (j['level'] as num).toInt();
+    if (place < 0) return;
+    if (number > coopLevels.length) return _close(tr('Mets le jeu à jour pour jouer ce niveau.', 'Update the game to play this level.'));
+    final n = (j['n'] as num).toInt();
+    // Le même essai, retrouvé après une coupure : mon hameçon ne bouge pas.
+    if (n != _n || run == null) {
+      final before = run;
+      _n = n;
+      attempts = before != null && before.level.number == number ? attempts + 1 : 1;
+      startsAt = (j['at'] as num).toInt();
+      run = CoopRun(
+        level: coopLevels[number - 1],
+        seed: (j['seed'] as num).toInt(),
+        names: names,
+        me: place,
+        send: (m) => _say({...m, 'n': n}),
+        time: () => (now - startsAt) / 1000,
+      );
+      _aims
+        ..clear()
+        ..addAll(run!.hooks);
+    }
+    for (final t in (j['takes'] as List).cast<Map<String, dynamic>>()) {
+      run!.takes[t['id'] as String] = ((t['i'] as num).toInt(), (t['t'] as num) / 1000);
+    }
+    final p = j['phase'];
+    if (p == 'won' && phase != CoopPhase.won) onWon?.call(number, run!.seed);
+    phase = p == 'won' ? CoopPhase.won : CoopPhase.run;
+    loss = null;
+    _posTimer?.cancel();
+    _posTimer = Timer.periodic(const Duration(milliseconds: 66), (_) => _sendPos());
+  }
+
+  // --- Hameçons ---
+
+  Timer? _posTimer;
+  Offset _sent = Offset.zero;
+  void _sendPos() {
+    final h = run?.hook;
+    if (h == null || (h - _sent).distance < 0.8) return;
+    _sent = h;
+    _say({'a': 'p', 'n': _n, 'x': (h.dx * 10).round() / 10, 'y': (h.dy * 10).round() / 10});
+  }
+
+  /// Où vont les autres hameçons ; ils y glissent d'une image à l'autre.
+  final List<Offset> _aims = [];
+  void glide(double dt) {
+    final r = run;
+    if (r == null) return;
+    final k = 1 - exp(-dt * 20);
+    for (var i = 0; i < r.players; i++) {
+      if (i != r.me) r.hooks[i] = Offset.lerp(r.hooks[i], _aims[i], k)!;
+    }
+  }
+
+  // --- Ce que je demande au groupe ---
+
+  void pick(int level) => _say({'a': 'pick', 'level': level});
+  void start() => _say({'a': 'start'});
+  void stop() => _say({'a': 'stop'});
+  void sign(int kind) => _say({'a': 'sign', 'kind': kind});
+}

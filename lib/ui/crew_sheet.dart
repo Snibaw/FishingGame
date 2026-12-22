@@ -10,6 +10,7 @@ import '../state/crew.dart';
 import '../state/online.dart';
 import '../state/player.dart';
 import 'account_sheet.dart';
+import 'coop_screen.dart';
 import 'crew_deck.dart' show mateDoing;
 import 'profile_sheet.dart';
 import 'road.dart' show showChestOpening;
@@ -232,6 +233,8 @@ List<Widget> _deck(BuildContext context, Player player, Crew crew) {
       ),
     ),
     const SizedBox(height: 12),
+    RopeButton(label: tr('Mode coop', 'Co-op'), icon: 'crew', height: 58, fontSize: 20, onTap: () => showCoop(context, player)),
+    const SizedBox(height: 8),
     if (crew.mates.length < crewSize)
       RopeButton(
         label: tr('Inviter un joueur', 'Invite a player'),
@@ -455,7 +458,7 @@ Future<void> showMate(BuildContext context, Player player, Mate first) {
               ]),
               const SizedBox(height: 14),
               Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-                for (final (i, s) in crewSigns.indexed)
+                for (final (i, s) in crewSigns.take(coopInviteSign).indexed)
                   GestureDetector(
                     onTap: sent != null
                         ? null
@@ -474,6 +477,12 @@ Future<void> showMate(BuildContext context, Player player, Mate first) {
                   ),
               ]),
               const SizedBox(height: 14),
+              if (m.online) ...[
+                m.doing == MateDoing.coop
+                    ? RopeButton(label: tr('Le rejoindre en coop', 'Join them in co-op'), icon: 'crew', height: 54, fontSize: 18, onTap: () => showCoop(ctx, player, host: m.coopHost))
+                    : RopeButton(label: tr('Jouer en coop ensemble', 'Play co-op together'), icon: 'crew', height: 54, fontSize: 18, onTap: () => showCoop(ctx, player, invite: m)),
+                const SizedBox(height: 10),
+              ],
               Row(children: [
                 Expanded(child: RopeButton(label: tr('Son profil', 'Their profile'), height: 50, fontSize: 17, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => showProfile(ctx, m.name))),
                 const SizedBox(width: 10),

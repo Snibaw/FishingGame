@@ -10,6 +10,7 @@ import '../lang.dart';
 import '../data/achievements.dart';
 import '../data/boss_stars.dart';
 import '../data/cards.dart';
+import '../data/coop.dart';
 import '../data/crew.dart';
 import '../data/daily.dart';
 import '../data/endgame.dart';
@@ -23,6 +24,7 @@ import '../data/upgrades.dart';
 import '../data/variants.dart';
 import '../data/zones.dart';
 
+part 'coop_save.dart';
 part 'crew_save.dart';
 part 'town.dart';
 
@@ -199,7 +201,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 11;
+  static const saveFormat = 12;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -757,6 +759,7 @@ class Player extends ChangeNotifier {
     cycleGoldEarned = 0;
     cycleBestGold.fillRange(0, 4, 0);
     cycleBestScales.fillRange(0, 4, 0);
+    coop.bestXp.fillRange(0, 4, 0);
     exchangedGold.fillRange(0, 4, 0);
     // Mémoriser les étapes boss du Bathyscaphe et de l'Apex réussies dans cette ascension.
     _checkBathyBossSteps();
@@ -1484,6 +1487,7 @@ class Player extends ChangeNotifier {
     // Radios de la flotte : petite chance d'un tirage de carte en fin de plongée.
     final radio = 0.005 * fleetLevel(BoatUpgrade.radio);
     if (radio > 0 && unlocked(Feature.cartes) && canDrawMoreCards && Random().nextDouble() < radio) bonusCardPicks++;
+    coop.noteDive(world, catches.fold(0, (a, c) => a + c.xp));
     crew.noteDive(catches: catches, chests: chests, depth: maxDepth, record: worldBest);
     cycleBestDepth[world] = max(cycleBestDepth[world] ?? 0, maxDepth);
     switch (world) {
@@ -2539,6 +2543,7 @@ class Player extends ChangeNotifier {
 
   // --- Équipage ---
   late final CrewSave crew = CrewSave(this);
+  late final CoopSave coop = CoopSave(this);
 
   // --- La flotte (idle) ---
 
@@ -3204,6 +3209,7 @@ class Player extends ChangeNotifier {
         'leviathan': _leviathanDay,
         'town': town.toJson(),
         'crew': crew.toJson(),
+        'coop': coop.toJson(),
         'fleet': {for (final b in fleet.values) b.type.name: b.toJson()},
         'hist': [for (final h in history) h.toJson()],
         'goalSeen': goalSeen,
@@ -3610,6 +3616,7 @@ class Player extends ChangeNotifier {
     });
     town.fromJson(j['town'] as Map<String, dynamic>?);
     crew.fromJson(j['crew']);
+    coop.fromJson(j['coop']);
     fleet.clear();
     (j['fleet'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
       final t = BoatType.values.where((b) => b.name == k).firstOrNull;

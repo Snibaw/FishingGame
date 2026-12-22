@@ -60,6 +60,7 @@ class Online extends ChangeNotifier implements BoardSource {
   /// Sur le web, le serveur est l'adresse même du jeu.
   static const _address = String.fromEnvironment('SERVER', defaultValue: 'https://snibawfishing.pages.dev/');
   static final Uri _defaultServer = kIsWeb ? Uri.base.resolve('/') : Uri.parse(_address);
+  static Uri get address => _defaultServer;
   static bool get enabled => kIsWeb || _address != '';
 
   static const _accountKey = 'online_compte';
@@ -86,6 +87,9 @@ class Online extends ChangeNotifier implements BoardSource {
   String? get code => _code;
   @override
   bool get signedIn => _token != null;
+
+  /// Pour le direct, qui ne passe pas par [call].
+  String? get token => _token;
 
   /// Compte relié à Google : il se retrouve sur tout appareil, sans code.
   bool google = false;

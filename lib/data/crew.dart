@@ -94,9 +94,14 @@ enum MateDoing { home, menu, dive, boss, coop }
 
 // --- Petits signes ---
 
+/// Numéro du signe qui invite en coop (même valeur dans server/src/crews.js).
+const coopInviteSign = 4;
+
 const crewSigns = [
   Tr('Bravo !', 'Well done!'),
   Tr('On y va ?', 'Shall we?'),
   Tr('Salut !', 'Hi!'),
   Tr('Bien joué !', 'Nice one!'),
+  // Toujours le dernier : l'invitation en coop, qui s'ouvre au lieu de s'afficher.
+  Tr('Viens en coop !', 'Join me in co-op!'),
 ];

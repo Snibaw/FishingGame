@@ -9,6 +9,8 @@ import '../game/sprites.dart';
 import '../lang.dart';
 import '../state/crew.dart';
 import '../state/player.dart';
+import 'account_sheet.dart' show askSure;
+import 'coop_screen.dart';
 import 'crew_sheet.dart';
 import 'theme.dart';
 
@@ -18,7 +20,7 @@ String mateDoing(Mate m) => switch (m.doing) {
       MateDoing.menu => tr('Dans un menu', 'In a menu'),
       MateDoing.dive => '${m.depth} m',
       MateDoing.boss => bossName(m.what),
-      MateDoing.coop => tr('Coop, niveau ${m.depth}', 'Co-op, level ${m.depth}'),
+      MateDoing.coop => tr('Coop ${m.depth}', 'Co-op ${m.depth}') + (m.coopCount > 1 ? tr(' à ${m.coopCount}', ', ${m.coopCount} players') : ''),
     };
 
 /// Les équipiers sur le bateau de l'accueil : leurs bulles, le « +X », et les petits signes reçus.
@@ -63,13 +65,26 @@ class _CrewDeckState extends State<CrewDeck> {
       if (_sign != null || crew.signs.isEmpty || !mounted || ModalRoute.of(context)?.isCurrent != true) return;
       Feel.play(Sfx.clic);
       Feel.light();
-      setState(() => _sign = crew.signs.removeAt(0));
+      final sign = crew.signs.removeAt(0);
+      if (sign.$2 == coopInviteSign) {
+        unawaited(_invited(sign.$1));
+        return;
+      }
+      setState(() => _sign = sign);
       _signTimer = Timer(const Duration(seconds: 4), () {
         if (!mounted) return;
         setState(() => _sign = null);
         _nextSign();
       });
     });
+  }
+
+  /// Un ami m'attend en coop.
+  Future<void> _invited(String who) async {
+    if (await askSure(context, tr('$who t\'invite en coop', '$who invites you to co-op'), tr('Des niveaux courts à réussir ensemble, sans cartes.', 'Short levels to beat together, without cards.'), tr('J\'y vais !', 'I\'m in!')) && mounted) {
+      await showCoop(context, widget.player, host: who);
+    }
+    _nextSign();
   }
 
   @override

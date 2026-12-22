@@ -1,5 +1,6 @@
 // Photographie un écran du jeu sans le construire. Mode d'emploi : SKILL.md, à côté.
 // ignore_for_file: invalid_use_of_visible_for_testing_member
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -20,6 +21,7 @@ import 'package:fishing_evolved/game/hook_painter.dart';
 import 'package:fishing_evolved/game/sprites.dart';
 import 'package:fishing_evolved/game/trail_painter.dart';
 import 'package:fishing_evolved/lang.dart';
+import 'package:fishing_evolved/state/coop.dart';
 import 'package:fishing_evolved/state/crew.dart';
 import 'package:fishing_evolved/state/dive_setup.dart';
 import 'package:fishing_evolved/state/online.dart';
@@ -27,6 +29,7 @@ import 'package:fishing_evolved/state/player.dart';
 import 'package:fishing_evolved/state/visit.dart';
 import 'package:fishing_evolved/ui/boss_book.dart';
 import 'package:fishing_evolved/ui/cards_sheet.dart';
+import 'package:fishing_evolved/ui/coop_screen.dart';
 import 'package:fishing_evolved/ui/crew_sheet.dart';
 import 'package:fishing_evolved/ui/endgame_sheets.dart'
     show showAquariumSheet, showConstellationsSheet, showEstateSheet, showMonumentsSheet, showPrepareSheet;
@@ -45,6 +48,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
 String _env(String key, String or) => Platform.environment[key] ?? or;
 
@@ -87,7 +91,7 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
     for (final s in allSpecies.where((s) => s.boss)) {
       p.bossStars[s.id] = 1 + s.id.length % 4 * 2;
     }
-    Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => VisitScreen(name: 'Capitaine Nemo', load: Future.value(TownView.preview(p)))));
+  Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => VisitScreen(name: 'Capitaine Nemo', load: Future.value(TownView.preview(p)))));
   },
   for (final x in Place.values)
     'lieu_${x.name}': (c, p) {
@@ -118,6 +122,11 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
     _crew(p);
     showMyProfile(c, p);
   },
+  // Le groupe de coop (COOP=niveau choisi), et un essai en cours depuis SECONDES_COOP secondes.
+  'coop': (c, p) => _coop(c, p, playing: false),
+  'coop_jeu': (c, p) => _coop(c, p, playing: true),
+  'coop_perdu': (c, p) => _coop(c, p, playing: true, end: {'a': 'lost', 'n': 1, 'who': 'Lila', 'why': 'ligne'}),
+  'coop_gagne': (c, p) => _coop(c, p, playing: true, end: {'a': 'won', 'n': 1, 'level': int.parse(_env('COOP', '4')), 'seed': 5}),
   'route': showRoad,
   // Mondes engloutis 1 et 2 ouverts (avec NIVEAU=1070, 1920, 3020 ou 4370).
   'route_englouti': (c, p) {
@@ -186,6 +195,56 @@ void _crew(Player p) {
     },
     'invites': <Object>[], 'signs': <Object>[], 'done': <Object>[],
   });
+}
+
+class _Line implements WebSocketChannel {
+  final input = StreamController<dynamic>();
+  @override
+  Stream<dynamic> get stream => input.stream;
+  @override
+  WebSocketSink get sink => _Mute();
+  @override
+  Future<void> get ready => Future.value();
+  @override
+  dynamic noSuchMethod(Invocation i) => null;
+}
+
+class _Mute implements WebSocketSink {
+  @override
+  dynamic noSuchMethod(Invocation i) => i.memberName == #close ? Future<void>.value() : null;
+}
+
+CoopRoom? _room;
+
+void _coop(BuildContext c, Player p, {required bool playing, Map<String, dynamic>? end}) {
+  _crew(p);
+  final line = _Line(), level = int.parse(_env('COOP', '4')), n = int.parse(_env('JOUEURS', '3'));
+  p.cycleBestGold[p.world] = 2400000;
+  p.coop.noteDive(p.world, 52000);
+  p.coop.won.addAll([for (var i = 1; i < level; i++) i]);
+  final room = CoopRoom(token: 't', me: 'Romain', host: 'Romain', next: level, won: p.coop.wonBits, open: (_, _) => line);
+  final names = ['Romain', 'Lila', 'Tom', 'Zoé'].take(n).toList();
+  const looks = ['marin_mousse', 'marin_perliere', 'marin_nageur', 'marin_vigie'];
+  void say(Map<String, dynamic> m) => line.input.add(jsonEncode(m));
+  say({
+    'a': 'room', 'level': level, 'top': level, 'phase': 'lobby',
+    'players': [for (final (i, name) in names.indexed) {'name': name, 'look': looks[i], 'next': i == 0 ? level : 2, 'won': i == 0 ? p.coop.wonBits : 1, 'here': true}],
+  });
+  _room = room;
+  Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => CoopScreen(player: p, room: room)));
+  if (!playing) return;
+  final at = DateTime.now().millisecondsSinceEpoch - int.parse(_env('SECONDES_COOP', '9')) * 1000;
+  say({'a': 'go', 'n': 1, 'level': level, 'seed': 5, 'at': at, 'names': names, 'looks': looks.take(n).toList(), 'takes': <Object>[], 'phase': 'run'});
+  // Les autres hameçons, et les lignes visées.
+  for (var i = 1; i < n; i++) {
+    say({'a': 'p', 'n': 1, 'i': i, 'x': 60.0 + 110 * i, 'y': 260.0 + 90 * i});
+  }
+  for (var w = 0; level >= 4 && w < 12; w++) {
+    for (final slot in [1, 4]) {
+      say({'a': 'take', 'n': 1, 'id': 'v$w.$slot', 'i': 1, 't': 0});
+    }
+  }
+  if (end != null) Timer(const Duration(milliseconds: 600), () => say(end));
 }
 
 /// Un port avancé : tout construit, des marins au travail.
@@ -362,6 +421,7 @@ void main() {
     }
     await expectLater(find.byType(MaterialApp), matchesGoldenFile(Uri.file(_env('SORTIE', '/tmp/$screen.png'))));
     await tester.pumpWidget(const SizedBox());
+    _room?.dispose();
     await tester.pump(const Duration(seconds: 10));
   });
 }
