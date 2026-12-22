@@ -428,7 +428,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                   style: FilledButton.styleFrom(
                                     backgroundColor: feedUses >= Player.aquariumMaxUses ? const Color(0xFF2E7D32) : Sea.coral,
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                                    minimumSize: const Size(0, 30),
+                                    minimumSize: const Size(0, 38),
                                   ),
                                   onPressed: p.aquariumCanFeed
                                       ? () {
@@ -483,7 +483,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                   style: FilledButton.styleFrom(
                                     backgroundColor: decorUses >= Player.aquariumMaxUses ? const Color(0xFF2E7D32) : Sea.teal,
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                                    minimumSize: const Size(0, 30),
+                                    minimumSize: const Size(0, 38),
                                   ),
                                   onPressed: p.aquariumCanDecor
                                       ? () {
@@ -494,7 +494,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                   child: FittedBox(
                                     fit: BoxFit.scaleDown,
                                     child: Text(
-                                      decorUses >= Player.aquariumMaxUses ? 'Max (${fmtDur(decorRem)})' : tr('Décorer / ${_fmt(p.aquariumDecorGoldCost)}', 'Decorate / ${_fmt(p.aquariumDecorGoldCost)}'),
+                                      decorUses >= Player.aquariumMaxUses ? 'Max (${fmtDur(decorRem)})' : tr('Décorer ${_fmt(p.aquariumDecorGoldCost)}', 'Decorate ${_fmt(p.aquariumDecorGoldCost)}'),
                                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900),
                                     ),
                                   ),
@@ -513,7 +513,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                     crossAxisCount: 2,
                     mainAxisSpacing: 10,
                     crossAxisSpacing: 10,
-                    childAspectRatio: 1.25,
+                    childAspectRatio: 1.12,
                   ),
                   itemCount: aquariumMaxTanks,
                   itemBuilder: (ctx, i) {
@@ -530,10 +530,10 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                       decoration: BoxDecoration(
                         color: lv > 0
                             ? (isAbyss ? const Color(0xFFD6EEF8) : const Color(0xFFE0F7FA))
-                            : const Color(0xFFEFECE6),
+                            : Sea.rowA,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: lv > 0 ? (isAbyss ? const Color(0xFF4527A0) : Sea.teal) : Colors.black26,
+                          color: lv > 0 ? (isAbyss ? const Color(0xFF4527A0) : Sea.teal) : Sea.rowABorder,
                           width: 2,
                         ),
                       ),
@@ -576,14 +576,15 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                           }),
                                         ],
                                       )
-                                    : Icon(lv > 0 ? Icons.add_circle_outline_rounded : Icons.lock_rounded,
-                                        color: Sea.inkSoft, size: 32),
+                                    : lv > 0
+                                        ? const Icon(Icons.add_circle_rounded, color: Sea.teal, size: 38)
+                                        : const GameIcon('lock', size: 38),
                               ),
                             ),
                           ),
                           if (lv == 0)
                             SizedBox(
-                              height: 28,
+                              height: 36,
                               width: double.infinity,
                               child: FilledButton(
                                 style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6)),
@@ -611,7 +612,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                             )
                           else if (lv < aquariumMaxLevel)
                             SizedBox(
-                              height: 28,
+                              height: 36,
                               width: double.infinity,
                               child: FilledButton(
                                 style: FilledButton.styleFrom(backgroundColor: Sea.coral, padding: const EdgeInsets.symmetric(horizontal: 6)),
@@ -724,10 +725,7 @@ Future<void> _pickAquariumFish(BuildContext ctx, Player player, int tankIdx) asy
     context: ctx,
     backgroundColor: Sea.cream,
     isScrollControlled: true,
-    builder: (d) => DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.78,
-      maxChildSize: 0.94,
+    builder: (d) => TallSheet(
       builder: (d, sc) => _AquariumFishPicker(player: player, tankIdx: tankIdx, scroll: sc),
     ),
   );

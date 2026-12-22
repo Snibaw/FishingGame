@@ -78,10 +78,6 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
                 _Toggle(tr('Effets doux', 'Soft effects'), Icons.blur_on_rounded, Feel.calmEffects, (v) => set(() => Feel.setCalmEffects(v)),
                     hint: tr('Moins de flashs et de secousses', 'Fewer flashes and shakes')),
                 _Toggle(tr('Compteur d\'images', 'Frame counter'), Icons.timer_rounded, Feel.showFps, (v) => set(() => Feel.setShowFps(v))),
-                _Toggle(tr('Masquer l\'interface', 'Hide the interface'), Icons.photo_camera_rounded, Feel.hideUi.value, (v) {
-                  set(() => Feel.setHideUi(v));
-                  if (v) Navigator.pop(ctx, false);
-                }, hint: tr('Pour une capture. Double-tape l\'écran pour tout revoir', 'For a screenshot. Double-tap the screen to bring it back')),
               ]),
               if (!inDive) _Group(tr('Langue', 'Language'), const [_LanguagePicker()]),
               _Group(tr('Jeu', 'Game'), [

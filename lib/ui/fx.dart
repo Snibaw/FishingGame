@@ -999,7 +999,8 @@ class CardFace extends StatelessWidget {
             color: Sea.cream,
             borderRadius: BorderRadius.circular(14 * k),
             border: Border.all(color: equipped ? Sea.gold : deep, width: 2 + k),
-            boxShadow: [BoxShadow(color: const Color(0x33003250), blurRadius: 6 * k, offset: Offset(0, 3 * k))],
+            // En petit (collection), une ombre nette : les ombres floues de vingt cartes faisaient ramer le défilement.
+            boxShadow: [BoxShadow(color: const Color(0x33003250), blurRadius: compact ? 0 : 6 * k, offset: Offset(0, 3 * k))],
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(11 * k),
@@ -1024,7 +1025,7 @@ class CardFace extends StatelessWidget {
                               size: art * (compact ? 0.68 : 0.6),
                               shadows: [
                                 Shadow(color: deep, offset: Offset(0, 2 * k)),
-                                Shadow(color: deep, blurRadius: 5 * k),
+                                if (!compact) Shadow(color: deep, blurRadius: 5 * k),
                               ]),
                         ),
                       ),
@@ -1115,10 +1116,7 @@ class CardFace extends StatelessWidget {
 }
 
 /// Teinte sombre d'une rareté, pour les bords et les bandeaux (le jaune tourne à l'ambre, pas au kaki).
-Color cardDeep(CardRarity r) {
-  final h = HSLColor.fromColor(r.color);
-  return h.withHue(h.hue > 40 && h.hue < 60 ? 30 : h.hue).withLightness(0.29).withSaturation(min(h.saturation, 0.7)).toColor();
-}
+Color cardDeep(CardRarity r) => deepTint(r.color);
 
 /// Niveau d'une carte : étoiles pleines puis étoiles éteintes.
 class CardStars extends StatelessWidget {
@@ -1129,10 +1127,21 @@ class CardStars extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FittedBox(
         fit: BoxFit.scaleDown,
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          for (var i = 0; i < max; i++)
-            Icon(Icons.star_rounded, size: size, color: i < level ? Sea.rare : const Color(0xFFCFE0E2)),
-        ]),
+        // Un seul texte pour toutes les étoiles : la collection en montre des dizaines à la fois.
+        child: Text.rich(
+          TextSpan(
+            style: TextStyle(inherit: false, fontFamily: Icons.star_rounded.fontFamily, fontSize: size, height: 1),
+            children: [
+              TextSpan(text: String.fromCharCode(Icons.star_rounded.codePoint) * min(level, max), style: const TextStyle(color: Sea.rare)),
+              TextSpan(
+                  text: String.fromCharCode(Icons.star_rounded.codePoint) * (max - min(level, max)),
+                  style: const TextStyle(color: Color(0xFFCFE0E2))),
+            ],
+          ),
+          maxLines: 1,
+          textScaler: TextScaler.noScaling,
+          semanticsLabel: '$level / $max',
+        ),
       );
 }
 
@@ -1156,24 +1165,26 @@ class _CardArtPainter extends CustomPainter {
     canvas.save();
     canvas.clipRect(r);
     final c = Offset(size.width / 2, size.height * 0.52);
-    final ray = Paint()..color = const Color(0x22FFFFFF);
+    // Rayons et bulles : un seul tracé chacun, bien plus léger à dessiner.
+    final rays = Path();
     for (var i = 0; i < 10; i++) {
       final a = i * pi / 5;
-      canvas.drawPath(
-          Path()
-            ..moveTo(c.dx, c.dy)
-            ..lineTo(c.dx + cos(a - 0.12) * size.width, c.dy + sin(a - 0.12) * size.width)
-            ..lineTo(c.dx + cos(a + 0.12) * size.width, c.dy + sin(a + 0.12) * size.width)
-            ..close(),
-          ray);
+      rays
+        ..moveTo(c.dx, c.dy)
+        ..lineTo(c.dx + cos(a - 0.12) * size.width, c.dy + sin(a - 0.12) * size.width)
+        ..lineTo(c.dx + cos(a + 0.12) * size.width, c.dy + sin(a + 0.12) * size.width)
+        ..close();
     }
+    canvas.drawPath(rays, Paint()..color = const Color(0x22FFFFFF));
     final bubble = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = size.width * 0.012
       ..color = const Color(0x77FFFFFF);
+    final bubbles = Path();
     for (final (x, y, q) in const [(0.12, 0.72, 0.045), (0.2, 0.4, 0.025), (0.86, 0.34, 0.04), (0.8, 0.78, 0.028), (0.92, 0.6, 0.018)]) {
-      canvas.drawCircle(Offset(size.width * x, size.height * y), size.width * q, bubble);
+      bubbles.addOval(Rect.fromCircle(center: Offset(size.width * x, size.height * y), radius: size.width * q));
     }
+    canvas.drawPath(bubbles, bubble);
     canvas.restore();
   }
 
@@ -1231,7 +1242,7 @@ class CopiesBar extends StatelessWidget {
                     fontSize: height * 0.72,
                     fontWeight: FontWeight.w900,
                     height: 1,
-                    shadows: const [Shadow(color: Colors.black, blurRadius: 2, offset: Offset(0, 1))])),
+                    shadows: const [Shadow(color: Colors.black, offset: Offset(0, 1.2))])),
           ),
           if (gain && n != null)
             Positioned(

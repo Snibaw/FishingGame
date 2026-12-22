@@ -17,10 +17,7 @@ Future<void> showStatsSheet(BuildContext context, Player player, {int tab = 0}) 
     context: context,
     isScrollControlled: true,
     wallet: false,
-    builder: (ctx) => DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.85,
-      maxChildSize: 0.95,
+    builder: (ctx) => TallSheet(
       builder: (ctx, scroll) => StatefulBuilder(
         builder: (ctx, set) => ListView(
           controller: scroll,

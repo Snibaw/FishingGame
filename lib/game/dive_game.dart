@@ -3596,7 +3596,7 @@ class DiveGame extends FlameGame {
     }
     canvas.restore();
 
-    if (!Feel.hideUi.value && stats.cards.sonar && phase == DivePhase.descending) _drawSonar(canvas, w, h);
+    if (stats.cards.sonar && phase == DivePhase.descending) _drawSonar(canvas, w, h);
 
     if (flash > 0) {
       canvas.drawRect(
@@ -3609,7 +3609,7 @@ class DiveGame extends FlameGame {
       );
     }
 
-    if (!Feel.hideUi.value && tutorial && phase == DivePhase.descending && caughtFish.isEmpty) {
+    if (tutorial && phase == DivePhase.descending && caughtFish.isEmpty) {
       SwimmingFish? best;
       var bestD = double.infinity;
       for (final f in fishes) {
@@ -3636,18 +3636,16 @@ class DiveGame extends FlameGame {
         _text(canvas, tr('BOUCHE', 'MOUTH'), mp - const Offset(0, 28), size: 11, outline: true, center: true, color: const Color(0xFFFFD54F));
       }
     }
-    if (!Feel.hideUi.value && _shark >= 0 && _shark <= 2.2) _drawShark(canvas, w, h);
+    if (_shark >= 0 && _shark <= 2.2) _drawShark(canvas, w, h);
     _drawHud(canvas, w, h);
     if (phase == DivePhase.descending) {
-      if (!Feel.hideUi.value) {
-        for (var i = 0; i < slots.length; i++) {
-          _drawPowerButton(canvas, slots[i], powerButtonOf(i));
-        }
+      for (var i = 0; i < slots.length; i++) {
+        _drawPowerButton(canvas, slots[i], powerButtonOf(i));
       }
       _drawPowerAuras(canvas);
     }
-    if (!Feel.hideUi.value && _cutVisible) _drawCutButton(canvas);
-    if (!Feel.hideUi.value && _lockVisible) _drawLockButton(canvas);
+    if (_cutVisible) _drawCutButton(canvas);
+    if (_lockVisible) _drawLockButton(canvas);
     if (phase == DivePhase.reeling) {
       if (_boss != null) {
         canvas.drawRect(screen, Paint()..color = const Color(0x6604101C));
@@ -4012,7 +4010,6 @@ class DiveGame extends FlameGame {
   }
 
   void _drawHud(Canvas canvas, double w, double h) {
-    if (Feel.hideUi.value) return;
     final depth = (hookY / ppm).round();
     _text(canvas, '$depth m', Offset(w - 66, 40), size: 26, outline: true, alignRight: true);
     _text(canvas, zone.label, Offset(w - 66, 74), size: 12, outline: true, alignRight: true, color: const Color(0xFFB2EBF2));

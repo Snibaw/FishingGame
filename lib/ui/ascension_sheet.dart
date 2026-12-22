@@ -14,10 +14,7 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
   final done = await showWoodSheet<bool>(
     context: context,
     isScrollControlled: true,
-    builder: (ctx) => DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.9,
-      maxChildSize: 0.95,
+    builder: (ctx) => TallSheet(
       builder: (ctx, scroll) => ListenableBuilder(
         listenable: player,
         builder: (ctx, _) => _Ascension(player: player, scroll: scroll),

@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/upgrades.dart';
 import '../game/dive_game.dart';
-import '../game/feel.dart';
 import 'sheets.dart' show SettingsButton, showSettingsSheet;
 
 /// Écran de plongée : affiche le jeu Flame et lui transmet le doigt.
@@ -56,34 +55,26 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      body: ValueListenableBuilder<bool>(
-        valueListenable: Feel.hideUi,
-        builder: (context, hidden, _) => Stack(
-          children: [
-            // Le doigt n'est transmis au jeu que sur la zone de jeu (pas sur le bouton réglages).
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onDoubleTap: hidden ? () => Feel.setHideUi(false) : null,
-                child: Listener(
-                  behavior: HitTestBehavior.opaque,
-                  onPointerDown: (e) => game.pointerDown(e.localPosition, e.pointer),
-                  onPointerMove: (e) => game.pointerMove(e.localPosition, e.pointer),
-                  onPointerUp: (e) => game.pointerUp(e.pointer),
-                  onPointerCancel: (e) => game.pointerUp(e.pointer),
-                  child: GameWidget(game: game),
-                ),
-              ),
+      body: Stack(
+        children: [
+          // Le doigt n'est transmis au jeu que sur la zone de jeu (pas sur le bouton réglages).
+          Positioned.fill(
+            child: Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: (e) => game.pointerDown(e.localPosition, e.pointer),
+              onPointerMove: (e) => game.pointerMove(e.localPosition, e.pointer),
+              onPointerUp: (e) => game.pointerUp(e.pointer),
+              onPointerCancel: (e) => game.pointerUp(e.pointer),
+              child: GameWidget(game: game),
             ),
-            // Même roue des réglages que sur l'accueil : met en pause (masquée en mode captures).
-            if (!hidden)
-              Positioned(
-                right: 4,
-                top: MediaQuery.paddingOf(context).top + 30,
-                child: SettingsButton(onTap: _pause),
-              ),
-          ],
-        ),
+          ),
+          // Même roue des réglages que sur l'accueil : met en pause.
+          Positioned(
+            right: 4,
+            top: MediaQuery.paddingOf(context).top + 30,
+            child: SettingsButton(onTap: _pause),
+          ),
+        ],
       ),
     );
   }

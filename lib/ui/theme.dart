@@ -37,8 +37,13 @@ class Sea {
             foregroundColor: Colors.white,
             disabledBackgroundColor: const Color(0xFFE3D9D2),
             disabledForegroundColor: inkSoft,
-            textStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+            // La police est redite ici : le style d'un bouton remplace celui du thème.
+            textStyle: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, fontFamily: fontFamily),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            // Même ombre pleine que les gros boutons.
+            backgroundBuilder: (_, states, child) => states.contains(WidgetState.disabled)
+                ? child!
+                : CustomPaint(painter: const _ButtonEdge(), child: child),
           ),
         ),
         textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: title)),
@@ -68,6 +73,36 @@ class Sea {
 }
 
 /// Icône dessinée (pièce, écaille, carte, livre, canne, coffre, étoile).
+/// Bord sombre au bas des boutons, qui suit leurs coins arrondis.
+class _ButtonEdge extends CustomPainter {
+  const _ButtonEdge();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const r = Radius.circular(14);
+    final all = RRect.fromRectAndRadius(Offset.zero & size, r);
+    final top = RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, size.width, size.height - 4), r);
+    canvas.save();
+    canvas.clipRRect(all);
+    canvas.drawPath(
+        Path()
+          ..fillType = PathFillType.evenOdd
+          ..addRect(Offset.zero & size)
+          ..addRRect(top),
+        Paint()..color = const Color(0x2E5A1400));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_ButtonEdge old) => false;
+}
+
+/// Teinte sombre d'une couleur, pour les bords et les bandeaux (le jaune tourne à l'ambre, pas au kaki).
+Color deepTint(Color c) {
+  final h = HSLColor.fromColor(c);
+  return h.withHue(h.hue > 40 && h.hue < 60 ? 30 : h.hue).withLightness(0.29).withSaturation(min(h.saturation, 0.7)).toColor();
+}
+
 /// Petite carte à jouer de la couleur d'une rareté : remplace « Commune », « Rare »… là où la place manque.
 class CardLogo extends StatelessWidget {
   const CardLogo(this.color, {super.key, this.size = 18, this.symbol = Icons.star_rounded});
@@ -178,6 +213,26 @@ class Parchment extends StatelessWidget {
           boxShadow: const [BoxShadow(color: Color(0x33003250), blurRadius: 10, offset: Offset(0, 4))],
         ),
         child: DefaultTextStyle.merge(style: const TextStyle(color: Sea.ink), child: child),
+      );
+}
+
+/// Barre de progression arrondie, la même dans tous les menus.
+class ProgressLine extends StatelessWidget {
+  const ProgressLine({super.key, required this.value, this.color = Sea.teal, this.height = 9});
+  final double value;
+  final Color color;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(height / 2),
+        child: LinearProgressIndicator(
+          value: value.clamp(0.0, 1.0).toDouble(),
+          minHeight: height,
+          color: color,
+          backgroundColor: Sea.barBack,
+          borderRadius: BorderRadius.circular(height / 2),
+        ),
       );
 }
 
@@ -293,6 +348,23 @@ Future<T?> showWoodSheet<T>({
     ),
   );
   return shown ? withWallet(context, route) : route;
+}
+
+/// Contenu défilant d'un grand menu. Il s'ouvre à sa taille finale : faire défiler ne le redimensionne jamais
+/// (sinon tout est recalculé à chaque image). Tirer vers le bas le referme.
+class TallSheet extends StatelessWidget {
+  const TallSheet({super.key, required this.builder});
+  final ScrollableWidgetBuilder builder;
+
+  @override
+  Widget build(BuildContext context) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 1,
+        maxChildSize: 1,
+        minChildSize: 0.5,
+        snap: true,
+        builder: builder,
+      );
 }
 
 /// Les trois monnaies du joueur, branchées une fois par l'accueil (le thème ne connaît pas le joueur).

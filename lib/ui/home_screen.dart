@@ -49,6 +49,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
   final _rng = Random();
   final _clock = Stopwatch()..start();
+  final _seaShot = SnapshotController();
 
   String get _todayKey {
     final now = DateTime.now();
@@ -63,6 +64,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     super.didChangeDependencies();
     final front = ModalRoute.isCurrentOf(context) ?? true;
     if (front) _askSaveConflict();
+    _seaShot.allowSnapshotting = !front;
     if (front == _waves.isAnimating) return;
     if (front) {
       _clock.start();
@@ -191,6 +193,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     Online.instance.removeListener(_askSaveConflict);
     _life.dispose();
     _waves.dispose();
+    _seaShot.dispose();
     super.dispose();
   }
 
@@ -431,12 +434,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           final newFeature = Feature.values.where(player.isNew).firstOrNull;
           // Ascension : déverrouillée au niveau 25, puis pour toujours après la première.
           final ascOpen = player.unlocked(Feature.ascension) || player.ascensions > 0;
-          return ValueListenableBuilder<bool>(
-            valueListenable: Feel.hideUi,
-            builder: (context, hidden, _) => Stack(
+          return Stack(
             children: [
               Positioned.fill(
-                child: AnimatedBuilder(
+                // Derrière un menu, la mer devient une image fixe : rien à redessiner pendant qu'on fait défiler.
+                child: SnapshotWidget(
+                  controller: _seaShot,
+                  autoresize: true,
+                  child: AnimatedBuilder(
                   animation: _waves,
                   // Horloge continue : avec la valeur de l'animation (qui reboucle), les poissons sautaient.
                   builder: (_, _) {
@@ -449,9 +454,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             record: player.worldBest,
                             world: player.world));
                   },
-                ),
+                )),
               ),
-              if (!hidden)
                 // Zone tactile centrée sur la mer : évite de lancer la pêche en touchant les réglages ou les bords.
                 Positioned(
                   top: 170,
@@ -463,14 +467,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     onTap: _dive,
                   ),
                 ),
-              if (hidden)
-                Positioned.fill(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onDoubleTap: () => Feel.setHideUi(false),
-                  ),
-                )
-              else
                 SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -749,7 +745,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   ),
                 ),
               ),
-              if (!hidden)
                 Seagull(
                   enabled: player.dives >= 3,
                   rate: player.stats.cards.seagullRate,
@@ -759,9 +754,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     await showDiveLoot(context, depth: 0, catches: const [], chests: rewards, mult: 1, title: tr('Cadeau de la mouette', 'Seagull\'s gift'));
                   },
                 ),
-              if (!hidden && newFeature != null && !_gift) _coach(newFeature),
+              if (newFeature != null && !_gift) _coach(newFeature),
             ],
-            ),
           );
         },
       ),
