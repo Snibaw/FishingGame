@@ -127,6 +127,8 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Boss errant :** un boss rare qui traverse la mer, avec un butin multiplié.
 - **Apparences du bateau :** 30 succès, une ascension avec un défi, un défi au rang V, les quatre au rang V.
   Jamais vendues.
+- **Hameçons :** onze apparences, sans effet sur le jeu. Quatre viennent avec le bateau du même thème, six se gagnent en
+  jouant (table `HookSkin` de `lib/data/endgame.dart`).
 - **Route des récompenses :** une récompense tous les quelques niveaux, prise une seule fois, selon le plus haut niveau
   jamais atteint (`lib/data/road.dart`). Les tirages de carte des paliers reviennent, eux, à chaque ascension.
 - **Cales :** 2 h au départ, 12 h seulement pour le bateau le plus avancé au niveau maximum.

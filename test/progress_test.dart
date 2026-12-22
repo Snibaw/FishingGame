@@ -139,6 +139,24 @@ void main() {
     expect(p.skinUnlocked(BoatSkin.astral), isTrue);
   });
 
+  test('hameçons : gagnés en jouant ou avec leur bateau, jamais portés avant', () {
+    final p = Player()..wearHook(HookSkin.pirate);
+    expect(p.hookSkin, HookSkin.classique);
+    expect(HookSkin.values.where(p.hookUnlocked), [HookSkin.classique]);
+    p.oathCycles = 1;
+    expect(p.hookUnlocked(HookSkin.banquise), isTrue);
+    p.bestDepth3 = 1499.9;
+    expect(p.hookUnlocked(HookSkin.abysses), isFalse);
+    p.bestDepth3 = 1500;
+    expect(p.hookUnlocked(HookSkin.abysses), isTrue);
+    for (final b in bossLadderOf(1).take(5)) {
+      expect(p.hookUnlocked(HookSkin.prehistorique), isFalse);
+      p.bestiary[b.id] = BestiaryEntry(count: 1);
+    }
+    p.wearHook(HookSkin.prehistorique);
+    expect(p.hookSkin, HookSkin.prehistorique);
+  });
+
   test('« Tout découvrir » paie autant que les espèces une par une', () {
     Player fresh() => Player()
       ..bestiary['sardine'] = BestiaryEntry(count: 1)
@@ -173,6 +191,7 @@ void main() {
       ..scales = 4321
       ..oathCycles = 1
       ..wearSkin(BoatSkin.banquise)
+      ..wearHook(HookSkin.banquise)
       ..seenDots['shop'] = 'vu';
     final good = rich.exportSave();
 
@@ -181,6 +200,7 @@ void main() {
       expect(p.level, 20);
       expect(p.scales, 4321);
       expect(p.boatSkin, BoatSkin.banquise);
+      expect(p.hookSkin, HookSkin.banquise);
       expect(p.seenDots['shop'], 'vu');
       expect(p.loadProblem, isNull);
     });

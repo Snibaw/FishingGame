@@ -33,6 +33,9 @@ class Sprites {
   /// Repères des habillages : bout de la canne et ligne de flottaison, en pixels de l'image.
   static final Map<String, (ui.Offset, double)> skinMarks = {};
 
+  /// Hameçons à gagner (dossier assets/sprites/hooks), avec le centre de leur anneau en pixels de l'image.
+  static final Map<String, (ui.Image, ui.Offset)> hooks = {};
+
   /// Largeur des poissons des autres mondes : assez pour le bestiaire et l'aquarium.
   static const _smallWidth = 256;
 
@@ -103,6 +106,11 @@ class Sprites {
       for (final n in (meta['boats'] as List? ?? const []).cast<String>())
         _image('assets/sprites/boats/$n.png').then((i) {
           if (i != null) boats[n] = i;
+        }),
+      for (final MapEntry(key: n, value: ring) in (meta['hooks'] as Map<String, dynamic>? ?? const {}).entries)
+        _image('assets/sprites/hooks/$n.png').then((i) {
+          final [x, y] = (ring as List).cast<num>();
+          if (i != null) hooks[n] = (i, ui.Offset(x.toDouble(), y.toDouble()));
         }),
     ]);
     final b = meta['boat'] as Map<String, dynamic>?;

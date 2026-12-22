@@ -1352,7 +1352,7 @@ Future<void> showChallengesSheet(BuildContext context, Player player, {bool achi
                         Padding(
                           padding: const EdgeInsets.only(bottom: 10),
                           child: RopeButton(
-                            label: tr('Bateaux gagnés : $got sur $all', 'Boats earned: $got of $all'),
+                            label: tr('Bateaux et hameçons : $got sur $all', 'Boats and hooks: $got of $all'),
                             height: 46,
                             fontSize: 16,
                             color: Sea.title,

@@ -218,8 +218,8 @@ Future<void> showEstateSheet(BuildContext context, Player player) {
               _EstateTile(
                 icon: 'port',
                 colors: const [Color(0xFF3C8FE0), Color(0xFF1D4E93)],
-                title: tr('Ton bateau', 'Your boat'),
-                state: tr('$got sur $all gagnés', '$got of $all earned'),
+                title: tr('Bateau et hameçon', 'Boat and hook'),
+                state: tr('$got apparence${got > 1 ? 's' : ''} sur $all', '$got of $all looks earned'),
                 onTap: () => showSkinsSheet(ctx, p),
               ),
             if (p.ascensions >= 10)

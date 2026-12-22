@@ -192,7 +192,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 2;
+  static const saveFormat = 3;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -2012,6 +2012,26 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
+  // --- Hameçons ---
+  HookSkin hookSkin = HookSkin.classique;
+
+  int hookGoal(HookSkin s) => s.boat?.goal ?? s.goal;
+
+  /// Avancée vers un hameçon (plafonnée à son objectif).
+  int hookProgress(HookSkin s) {
+    if (s.boat case final boat?) return skinProgress(boat);
+    final metric = s.metric;
+    final done = metric != null ? achValue(metric).floor() : bestiary.keys.map(speciesById).where((b) => b.boss && b.world == 1).length;
+    return min(s.goal, done);
+  }
+
+  bool hookUnlocked(HookSkin s) => hookProgress(s) >= hookGoal(s);
+  void wearHook(HookSkin s) {
+    if (!hookUnlocked(s)) return;
+    hookSkin = s;
+    _changed();
+  }
+
   // --- Boss errant ---
   int wanderersBeaten = 0;
 
@@ -3024,6 +3044,7 @@ class Player extends ChangeNotifier {
         'oathWins': {for (final e in oathLegacy.entries) e.key.name: e.value},
         'week': {'k': _weeklyKey, 'b': _weeklyBest, 'm': _weeklyMedals, 'g': weeklyGolds},
         'skin': boatSkin.name,
+        'hook': hookSkin.name,
         'wander': wanderersBeaten,
         'cyBestG': cycleBestGold,
         'cyBestS': cycleBestScales,
@@ -3280,6 +3301,7 @@ class Player extends ChangeNotifier {
     _weeklyMedals = week?['m'] as int? ?? 0;
     weeklyGolds = week?['g'] as int? ?? 0;
     boatSkin = BoatSkin.values.where((s) => s.name == j['skin']).firstOrNull ?? BoatSkin.classique;
+    hookSkin = HookSkin.values.where((s) => s.name == j['hook']).firstOrNull ?? HookSkin.classique;
     wanderersBeaten = j['wander'] as int? ?? 0;
     _dailyCardDay = j['dailyCardDay'] as String? ?? '';
     _doublonDay = j['doublonDay'] as String? ?? '';
