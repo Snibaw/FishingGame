@@ -9,7 +9,8 @@ import 'dive_test.dart' show rod;
 
 /// Joue un combat comme un humain attentif : il réagit en [delay] secondes, tremble de [noise] pixels et son doigt
 /// va à [speed] pixels par seconde. Renvoie s'il a gagné, et la durée du combat.
-(bool, double) fight(Species b, int seed, {double delay = 0.12, double noise = 10, double speed = 1400, bool apex = false}) {
+(bool, double) fight(Species b, int seed,
+    {double delay = 0.12, double noise = 10, double speed = 1400, bool apex = false, void Function(DiveGame)? after}) {
   final g = DiveGame(stats: rod(b.world).copyWith(apexMode: apex), onEnd: (_) {}, seed: seed)..onGameResize(Vector2(400, 860));
   final rng = Random(seed);
   g.startBossTrial(b);
@@ -69,6 +70,7 @@ import 'dive_test.dart' show rod;
       }
     }
   }
+  after?.call(g);
   return (g.phase == DivePhase.ascending && g.caughtFish.isNotEmpty, last);
 }
 

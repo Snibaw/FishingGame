@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:ui';
 
+import 'package:fishing_evolved/data/zones.dart';
 import 'package:fishing_evolved/data/species.dart';
 import 'package:fishing_evolved/game/dive_game.dart';
 import 'package:flame/components.dart' show Vector2;
@@ -115,6 +116,20 @@ void main() {
     _run(g, 8.4, (t) => Offset(200 + 150 * sin(t * 2), 400));
     expect(g.chests.where((c) => c.taken), isNotEmpty);
     expect(g.boosts.inRoom, isFalse);
+  });
+
+  test('un bouclier ne bloque pas un portail, et un portail qui ne mènerait nulle part ne se montre pas', () {
+    final g = _game(3, 1240);
+    g.stats.cards.bosses = false;
+    g.shield = true;
+    final from = _depth(g);
+    g.hazards.add(HazardObj(Hazard.portails, g.hookX = g.targetX = 200, g.hookY + 30));
+    _run(g, 2);
+    expect(_depth(g) - from, greaterThan(60));
+    expect(g.shield, isTrue);
+    final low = _game(3, 1175, hull: false);
+    expect(low.boosts.works(HazardObj(Hazard.portails, 200, low.hookY + 30)), isTrue);
+    expect(low.boosts.works(HazardObj(Hazard.portails, 200, (trenchDepth - 5) * ppm)), isFalse);
   });
 
   test('sans coque renforcée, une accélération ne passe pas l\'entrée de la fosse', () {

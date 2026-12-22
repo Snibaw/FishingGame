@@ -130,7 +130,8 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Profondeurs :** 4000 m. Boss normaux jusqu'à 2000 m, engloutis en dessous ; fosse à 1200 m, grands fonds à 2000 m
   (`trenchDepth`, `abyssDepth`). Un boss se classe par son rang (`bossRank`), jamais par sa profondeur.
 - **Descentes accélérées (`lib/game/boosts.dart`) :** l'Élan et son plongeon partout ; courants et grottes en mer, géant à
-  chevaucher en préhistoire, couloir de lave, trous noirs et portails dans l'espace. Elles s'arrêtent avant un boss à battre.
+  chevaucher en préhistoire, couloir de lave, trous noirs et portails dans l'espace. Elles s'arrêtent avant un boss à battre,
+  et un portail ou un trou noir qui ne pourrait pas emmener ne se montre pas (`works`). Le bouclier n'arrête pas un portail.
   Un débutant les découvre une par une (niveaux 2, 4, 7 et 9). Dès le niveau 6, la mer se sépare parfois en deux chemins :
   à gauche un passage plein de poissons, à droite un couloir étroit et rapide.
 - **Combats de boss :** cinq paliers par monde (`bossTier`), une mécanique par palier, une surprise par boss. Mer :
@@ -139,11 +140,13 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   fait jouer un joueur automatique : un nouveau combat doit y dire où mettre le doigt (`ideal`).
   Dans l'espace : constellation qui dérive, éclipse, fronde (le Dragon du Cosmos a son bras de fer au moulinet),
   constellation de mémoire, fil d'étoiles (un seul trait sans le recouper, entre des météores).
-  Un boss vaincu finit toujours par la prise (`boss_landing.dart`) : l'hameçon se plante dans sa gueule.
+  Un boss vaincu finit toujours par la prise (`boss_landing.dart`) : l'hameçon se plante dans sa gueule,
+  sans coupure : il part de la dernière image du combat et finit sur la première de la remontée.
 - **Durée des boss :** sans erreur, 15 à 35 s. Elle se règle par boss dans `bossStamina` (`lib/data/boss_stars.dart`), puis
   `bossPar` suit. Ni couleur ni surbrillance qui donne la réponse : à partir de Jörmungandr, on cherche soi-même le prochain
   numéro, et toucher un mauvais numéro fait rater le trait.
-- **Étoiles de boss (`lib/data/boss_stars.dart`) :** vaincu, sans erreur, assez vite. Payées une fois en perles, gardées à
+- **Étoiles de boss (`lib/data/boss_stars.dart`) :** vaincu, sans erreur, assez vite (un temps normal et un
+  temps Apex dans `bossPar`). Payées une fois en perles, gardées à
   l'ascension. L'écran Boss (depuis la route et la carte des régions) les montre et permet de refaire sans récompense un
   boss déjà rencontré.
 - **Hameçons :** douze apparences, sans effet sur le jeu. Quatre viennent avec le bateau du même thème, six se gagnent en

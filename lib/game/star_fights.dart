@@ -83,11 +83,13 @@ class _DriftFight extends _StarFight {
   int _moving = -1;
   double _fade = 1;
 
-  int get _count => min(7, 4 + _ramp(10) ~/ 2);
+  static const _cometSpeed = 1.0;
+
+  int get _count => min(6, 4 + _ramp(10) ~/ 4);
 
   @override
   bool get _midRound => _nodes.isNotEmpty;
-  double get _spin => (0.24 + 0.045 * _ramp(10)) * _way;
+  double get _spin => (0.18 + 0.028 * _ramp(10)) * _way;
 
   Offset _at(Offset p, [double ahead = 0]) {
     final a = _turn + _spin * ahead, c = cos(a), s = sin(a);
@@ -97,7 +99,7 @@ class _DriftFight extends _StarFight {
   Offset _node(int i, [double ahead = 0]) {
     if (_kind == 2 && i == _nodes.length - 1) {
       // La comète file sur sa propre orbite.
-      final a = _comet + 1.35 * ahead;
+      final a = _comet + _cometSpeed * ahead;
       return _c + Offset(cos(a) * g.size.x * 0.39, sin(a) * g.size.x * 0.52);
     }
     return _at(_nodes[i], ahead);
@@ -130,10 +132,10 @@ class _DriftFight extends _StarFight {
     for (var i = 0; i < _count; i++) {
       _nodes.add(_free());
     }
-    for (var i = 0; i < min(3, 1 + _ramp(10) ~/ 3) + (_isApex ? 1 : 0); i++) {
+    for (var i = 0; i < min(2, 1 + _ramp(10) ~/ 5) + (_isApex ? 1 : 0); i++) {
       _traps.add(_free());
     }
-    _full = _left = (1.6 + 0.62 * _count + (_kind == 2 ? 0.8 : 0)) * _ease * max(0.72, 1 - 0.035 * _ramp(10));
+    _full = _left = (2.4 + 0.7 * _count + (_kind == 2 ? 0.8 : 0)) * _ease * max(0.82, 1 - 0.022 * _ramp(10));
   }
 
   @override
@@ -152,13 +154,13 @@ class _DriftFight extends _StarFight {
       return;
     }
     _turn += _spin * dt;
-    _comet += 1.35 * dt;
+    _comet += _cometSpeed * dt;
     _fade = min(1, _fade + dt * 2.6);
     if (_kind == 1) {
       _swap -= dt;
       if (_swap <= 0) {
         // Jamais l'étoile qu'on est en train de viser.
-        _swap = max(0.8, 1.5 - 0.08 * _ramp(10));
+        _swap = max(1.2, 2.1 - 0.09 * _ramp(10));
         final later = [for (var i = _next + 1; i < _nodes.length; i++) i];
         if (later.isNotEmpty) {
           _moving = later[g.rng.nextInt(later.length)];
@@ -170,7 +172,7 @@ class _DriftFight extends _StarFight {
     _left -= dt;
     final f = _finger;
     if (_left <= 0) {
-      _slip(tr('Éteinte !', 'Gone out!'), 0.16);
+      _slip(tr('Éteinte !', 'Gone out!'), 0.11);
       _again();
     } else if (f != null) {
       _touch(f);
@@ -185,16 +187,16 @@ class _DriftFight extends _StarFight {
 
   void _touch(Offset p) {
     if (_nodes.isEmpty) return;
-    if (_traps.any((o) => (_at(o) - p).distance < 24)) {
-      _slip(tr('Étoile piège !', 'Trap star!'), 0.14);
+    if (_traps.any((o) => (_at(o) - p).distance < 20)) {
+      _slip(tr('Étoile piège !', 'Trap star!'), 0.1);
       return _again();
     }
-    if ((_node(_next) - p).distance > 36) return;
+    if ((_node(_next) - p).distance > 40) return;
     _next++;
     Feel.light();
     Feel.play(Sfx.clic);
     if (_next < _nodes.length) return;
-    _gain(0.17, tr('Constellation !', 'Constellation!'), _node(_next - 1));
+    _gain(0.19, tr('Constellation !', 'Constellation!'), _node(_next - 1));
     Feel.play(Sfx.pieces);
     _again();
   }

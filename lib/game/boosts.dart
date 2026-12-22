@@ -80,9 +80,10 @@ class DiveBoosts {
   bool get gliding => _t < _dur;
 
   /// Le plus bas qu'une descente accélérée peut atteindre : jamais au-delà d'un boss à battre ou d'une limite.
-  double get _limit {
+  double get _limit => _limitFrom(g.hookY / ppm);
+
+  double _limitFrom(double now) {
     var m = 1e9;
-    final now = g.hookY / ppm;
     if (!g.stats.hull) m = min(m, trenchDepth - 1);
     if (!g.stats.abyssOpen) m = min(m, abyssDepth - 1);
     if (g.stats.cards.bosses) {
@@ -98,6 +99,18 @@ class DiveBoosts {
     return m * ppm;
   }
 
+  /// Ce portail ou ce trou noir peut-il nous emmener ? Sinon il ne se montre pas et n'attire pas : près d'un boss
+  /// ou d'une limite de profondeur, il n'aurait rien fait.
+  bool works(HazardObj hz) {
+    if (hz == hole || (hz.kind != Hazard.portails && hz.kind != Hazard.trouNoir)) return true;
+    if (_bossNear) return false;
+    // La salle au trésor ne descend pas.
+    if (hz.kind == Hazard.portails && hz.dir < 0) return true;
+    // De quoi descendre d'au moins 12 m depuis l'endroit où il nous prend (un trou noir nous prend en orbite).
+    final reach = hz.kind == Hazard.trouNoir ? orbitRadius : 28.0;
+    return _limitFrom(hz.y / ppm) >= hz.y + reach + 12 * ppm;
+  }
+
   bool _glide(double meters, double seconds) {
     final to = min(g.hookY + meters * ppm, _limit);
     if (to < g.hookY + 12 * ppm) {
@@ -110,6 +123,8 @@ class DiveBoosts {
     _dur = seconds;
     path?.done = true;
     path = null;
+    // Ceux qu'on survole en filant s'effacent : on ne peut plus les toucher.
+    g.hazards.removeWhere((h) => (h.kind == Hazard.portails || h.kind == Hazard.trouNoir) && h.y > g.hookY - 30 && h.y < to + 30);
     // Les poissons reprennent un peu sous le point d'arrivée.
     g.nextSpawnY = to + g.size.y * 0.35;
     paths.removeWhere((p) => p.kind == PathKind.couloir || p.top > g.hookY && p.top < to + g.size.y * 0.3);
