@@ -34,6 +34,12 @@ jobs:
           java-version: "17"
           # Garde les bibliothèques Android d'un build à l'autre : moins de téléchargements, moins de refus.
           cache: gradle
+          # pubspec.lock en fait partie : sans lui, une bibliothèque ajoutée au jeu n'était jamais gardée et
+          # se retéléchargeait à chaque build, au risque d'un refus du serveur.
+          cache-dependency-path: |
+            android/**/*.gradle*
+            android/gradle/wrapper/gradle-wrapper.properties
+            pubspec.lock
 
       - uses: subosito/flutter-action@v2
         with:
