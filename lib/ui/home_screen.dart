@@ -637,7 +637,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                         icon: 'crew',
                                         label: tr('Équipage', 'Crew'),
                                         // Une invitation, un coffre à ouvrir, ou un niveau gagné depuis la dernière visite.
-                                        badge: crew.invites.isNotEmpty && !crew.joined ||
+                                        badge: crew.invites.isNotEmpty ||
                                             player.crew.chestReady ||
                                             crew.level > (int.tryParse(player.seenDots['crew'] ?? '') ?? 0),
                                         pulse: _waves,

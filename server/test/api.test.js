@@ -303,6 +303,21 @@ test('profil : envoyé avec la partie, effacé avec le compte', async () => {
   assert.equal((await call('GET', 'profile?name=profile')).status, 404);
 });
 
+test('équipage : inviter quelqu\'un qui en a déjà un, qui peut alors changer', async () => {
+  const [a, b] = await Promise.all(['Hôte Uni', 'Parti Ailleurs'].map((name) => call('POST', 'register', { name })));
+  await call('POST', 'crew/create', { token: a.token, name: 'Les Hôtes' });
+  await call('POST', 'crew/create', { token: b.token, name: 'Le Solitaire' });
+  const sent = await call('POST', 'crew/invite', { token: a.token, name: 'Parti Ailleurs' });
+  assert.deepEqual([sent.name, sent.crew], ['Parti Ailleurs', 'Le Solitaire']);
+  const [inv] = (await call('POST', 'crew/live', { token: b.token, s: null })).invites;
+  assert.equal((await call('POST', 'crew/join', { token: b.token, id: inv.id })).status, 409);
+  assert.equal((await call('POST', 'crew/join', { token: b.token, id: 'inconnu', swap: true })).status, 409);
+  const joined = await call('POST', 'crew/join', { token: b.token, id: inv.id, swap: true });
+  assert.deepEqual([joined.crew.name, joined.crew.members.length, joined.invites], ['Les Hôtes', 2, []]);
+  // L'ancien équipage, resté vide, a disparu : son nom est libre.
+  assert.equal((await call('POST', 'crew/create', { token: (await call('POST', 'register', { name: 'Nouveau Venu' })).token, name: 'Le Solitaire' })).status, 200);
+});
+
 test('« Nous écrire » : la demande est acceptée, avec ou sans compte', async () => {
   assert.equal((await call('POST', 'request', { message: 'Un souci', version: '1' })).status, 201);
   assert.equal((await call('POST', 'request', { message: '   ' })).status, 400);

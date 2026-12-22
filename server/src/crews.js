@@ -236,13 +236,25 @@ async function invite(request, env, me) {
   if (waiting.results[0].n >= MAX_INVITES) throw new Refusal(429, 'Trop d\'invitations en attente.');
   await env.DB.prepare('INSERT INTO crew_invites (player_id, crew_id, by_name, at) VALUES (?, ?, ?, ?) ON CONFLICT (player_id, crew_id) DO UPDATE SET at = excluded.at')
     .bind(p.id, m.crew, me.name, Date.now()).run();
-  return json({ name: p.name });
+  // L'invité a déjà un équipage : l'invitation attend quand même, et celui qui invite en est prévenu.
+  const other = await env.DB.prepare('SELECT c.name FROM crew_members m JOIN crews c ON c.id = m.crew_id WHERE m.player_id = ?').bind(p.id).first();
+  return json({ name: p.name, ...(other ? { crew: other.name } : {}) });
 }
 
 async function join(request, env, me) {
-  const { id } = await readBody(request);
+  const { id, swap } = await readBody(request);
   if (typeof id !== 'string') throw new Refusal(400, 'Demande illisible.');
-  if (await memberOf(env, me.id)) throw new Refusal(409, 'Tu es déjà dans un équipage.');
+  const mine = await memberOf(env, me.id);
+  if (mine) {
+    if (swap !== true || mine.crew === id) throw new Refusal(409, 'Tu es déjà dans un équipage.');
+    // On ne quitte l'ancien que si le nouveau peut vraiment accueillir.
+    const to = await env.DB.prepare(
+      'SELECT (SELECT COUNT(*) FROM crew_members WHERE crew_id = i.crew_id) AS n FROM crew_invites i WHERE i.player_id = ? AND i.crew_id = ?',
+    ).bind(me.id, id).first();
+    if (!to) throw new Refusal(409, 'Cette invitation n\'existe plus.');
+    if (to.n >= MAX_MEMBERS) throw new Refusal(409, 'L\'équipage est complet.');
+    await env.DB.batch(exit(env, me.id));
+  }
   // L'invitation et la place libre sont vérifiées au moment même de l'entrée.
   const r = await env.DB.prepare(
     `INSERT OR IGNORE INTO crew_members (player_id, crew_id, joined_at)
