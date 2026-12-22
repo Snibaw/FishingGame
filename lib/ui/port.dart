@@ -319,12 +319,6 @@ Future<void> _boatSheet(BuildContext context, Player player, Boat boat, String t
                   child: Text('$title : ${boat.type.label.toLowerCase()}', style: Sea.titleStyle),
                 ),
               ),
-              // Croix pour fermer.
-              IconButton.filled(
-                style: IconButton.styleFrom(backgroundColor: Sea.coral),
-                onPressed: () => Navigator.of(ctx).pop(),
-                icon: const Icon(Icons.close_rounded, color: Colors.white),
-              ),
             ]),
             const SizedBox(height: 12),
             ...body(ctx),
@@ -518,11 +512,6 @@ class _SailorRow extends StatelessWidget {
                         alignment: Alignment.centerLeft,
                         child: Text(tr('Marin : ${boat.type.label.toLowerCase()}', 'Sailor: ${boat.type.label.toLowerCase()}'), style: Sea.titleStyle),
                       ),
-                    ),
-                    IconButton.filled(
-                      style: IconButton.styleFrom(backgroundColor: Sea.coral),
-                      onPressed: () => Navigator.of(ctx).pop(),
-                      icon: const Icon(Icons.close_rounded, color: Colors.white),
                     ),
                   ]),
                 ),
@@ -732,18 +721,19 @@ class _UpgradeBox extends StatelessWidget {
         else
           SizedBox(
             height: 50,
-            child: FilledButton(
+            child: HoldToRepeat(
+              can: () => player.canUpgradeBoat(boat, upgrade),
+              act: () {
+                Feel.play(Sfx.pieces);
+                Feel.medium();
+                player.upgradeBoat(boat, upgrade);
+              },
+              builder: (onTap) => FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: Sea.teal,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
-              onPressed: can
-                  ? () {
-                      Feel.play(Sfx.pieces);
-                      Feel.medium();
-                      player.upgradeBoat(boat, upgrade);
-                    }
-                  : null,
+              onPressed: onTap,
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Text(tr('Améliorer', 'Upgrade'), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
                 const SizedBox(width: 12),
@@ -757,6 +747,7 @@ class _UpgradeBox extends StatelessWidget {
                   const GameIcon('pearl', size: 20),
                 ],
               ]),
+              ),
             ),
           ),
       ]),

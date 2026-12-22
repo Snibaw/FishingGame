@@ -23,7 +23,7 @@ import 'package:fishing_evolved/state/player.dart';
 import 'package:fishing_evolved/state/visit.dart';
 import 'package:fishing_evolved/ui/boss_book.dart';
 import 'package:fishing_evolved/ui/cards_sheet.dart';
-import 'package:fishing_evolved/ui/endgame_sheets.dart' show showEstateSheet;
+import 'package:fishing_evolved/ui/endgame_sheets.dart' show showAquariumSheet, showConstellationsSheet, showEstateSheet, showMonumentsSheet;
 import 'package:fishing_evolved/ui/home_screen.dart';
 import 'package:fishing_evolved/ui/port.dart';
 import 'package:fishing_evolved/ui/road.dart';
@@ -103,6 +103,10 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
   'trainees': (c, p) => showSkinsSheet(c, p, tab: 2),
   'domaine': showEstateSheet,
   'mondes': showWorldsSheet,
+  'quetes': showChallengesSheet,
+  'monuments': showMonumentsSheet,
+  'constellations': showConstellationsSheet,
+  'aquarium': showAquariumSheet,
   // Par-dessus le bestiaire, comme en jeu.
   'regions': (c, p) {
     showBestiarySheet(c, p);

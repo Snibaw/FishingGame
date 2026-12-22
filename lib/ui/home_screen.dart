@@ -873,7 +873,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       context: context,
       builder: (d) => Dialog(
         backgroundColor: Colors.transparent,
-        child: WoodPanel(
+        elevation: 0,
+        // Le contour vient du panneau : celui des fenêtres ferait un deuxième cadre autour de la croix.
+        shape: const RoundedRectangleBorder(),
+        child: ClosablePanel(child: WoodPanel(
           padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             _GoalPill(text: goal),
@@ -900,7 +903,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               },
             ),
           ]),
-        ),
+        )),
       ),
     );
   }

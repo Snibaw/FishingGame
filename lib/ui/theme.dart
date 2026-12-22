@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../game/feel.dart';
 import '../lang.dart';
 
 /// Thème « lagon » : formes douces de « Sable et corail », couleurs de « Lagon clair »
@@ -339,16 +342,134 @@ Future<T?> showWoodSheet<T>({
     backgroundColor: Colors.transparent,
     // Le haut de l'écran reste libre pour les monnaies.
     constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height - MediaQuery.paddingOf(context).top - (shown ? 62 : 16)),
-    builder: (ctx) => Padding(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-      child: WoodPanel(
-        padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
-        child: isScrollControlled ? builder(ctx) : SingleChildScrollView(child: builder(ctx)),
+        maxHeight: MediaQuery.sizeOf(context).height - MediaQuery.paddingOf(context).top - (shown ? 46 : 0)),
+    // Le bord transparent autour du panneau ferme aussi, comme le reste de l'écran.
+    builder: (ctx) => GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: isDismissible ? () => Navigator.maybePop(ctx) : null,
+      child: ClosablePanel(
+        padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
+        child: WoodPanel(
+          padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
+          child: isScrollControlled ? builder(ctx) : SingleChildScrollView(child: builder(ctx)),
+        ),
       ),
     ),
   );
   return shown ? withWallet(context, route) : _withoutWallet(route);
+}
+
+/// Un panneau et sa croix, à cheval sur le coin en haut à droite : elle ne cache rien du contenu.
+class ClosablePanel extends StatelessWidget {
+  const ClosablePanel({super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(8, 16, 8, 0)});
+  final Widget child;
+
+  /// Place autour du panneau : la croix y déborde.
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => Stack(children: [
+        Padding(
+          padding: padding,
+          // Un toucher dans le panneau, même entre deux boutons, ne le ferme pas.
+          child: GestureDetector(behavior: HitTestBehavior.opaque, excludeFromSemantics: true, onTap: () {}, child: child),
+        ),
+        Positioned(
+          right: 0,
+          top: 0,
+          child: Semantics(
+            button: true,
+            label: tr('Fermer', 'Close'),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                Feel.play(Sfx.clic);
+                Navigator.maybePop(context);
+              },
+              child: SizedBox.square(
+                dimension: 50,
+                child: Center(
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(color: Sea.coral, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 3)),
+                    child: const Icon(Icons.close_rounded, color: Colors.white, size: 25),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ]);
+}
+
+/// Bouton d'achat qui achète en rafale tant que le doigt reste posé.
+class HoldToRepeat extends StatefulWidget {
+  const HoldToRepeat({super.key, required this.can, required this.act, required this.builder, this.repeats});
+
+  /// Encore possible maintenant ? Relu avant chaque achat.
+  final bool Function() can;
+  final VoidCallback act;
+
+  /// La rafale peut-elle continuer ? Un toucher simple marche toujours (la canne s'arrête avant la surcharge).
+  final bool Function()? repeats;
+
+  /// Dessine le bouton avec l'action à lui donner (null : bouton grisé).
+  final Widget Function(VoidCallback? onTap) builder;
+
+  @override
+  State<HoldToRepeat> createState() => _HoldToRepeatState();
+}
+
+class _HoldToRepeatState extends State<HoldToRepeat> {
+  Timer? _timer;
+  Offset _from = Offset.zero;
+
+  /// La rafale a déjà acheté : le relâchement ne doit pas acheter une fois de plus.
+  bool _held = false;
+
+  bool get _more => widget.can() && (widget.repeats?.call() ?? true);
+
+  void _down(PointerDownEvent e) {
+    _stop();
+    _held = false;
+    _from = e.position;
+    if (!_more) return;
+    _timer = Timer(const Duration(milliseconds: 350), () {
+      _held = true;
+      _again();
+      _timer = Timer.periodic(const Duration(milliseconds: 100), (_) => _again());
+    });
+  }
+
+  void _again() => _more ? widget.act() : _stop();
+
+  void _stop() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  void _tap() {
+    if (!_held && widget.can()) widget.act();
+    _held = false;
+  }
+
+  @override
+  void dispose() {
+    _stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerDown: _down,
+        // Le doigt glisse : il fait défiler le menu, il n'achète pas.
+        onPointerMove: (e) => (e.position - _from).distance > 18 ? _stop() : null,
+        onPointerUp: (_) => _stop(),
+        onPointerCancel: (_) => _stop(),
+        child: widget.builder(widget.can() ? _tap : null),
+      );
 }
 
 /// Contenu défilant d'un grand menu. Il s'ouvre à sa taille finale : faire défiler ne le redimensionne jamais
@@ -602,14 +723,17 @@ class _WalletOverlay extends StatelessWidget {
     return Positioned(
       left: left,
       top: top,
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1),
-        duration: const Duration(milliseconds: 200),
-        builder: (_, a, child) => Opacity(opacity: a, child: child),
-        child: ValueListenableBuilder(
-          valueListenable: _bareMenus,
-          builder: (_, bare, child) => AnimatedOpacity(opacity: bare > depth ? 0 : 1, duration: const Duration(milliseconds: 150), child: child),
-          child: Material(type: MaterialType.transparency, child: WalletRow()),
+      // Toucher les monnaies, c'est toucher à côté du menu : elles laissent passer le doigt.
+      child: IgnorePointer(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 200),
+          builder: (_, a, child) => Opacity(opacity: a, child: child),
+          child: ValueListenableBuilder(
+            valueListenable: _bareMenus,
+            builder: (_, bare, child) => AnimatedOpacity(opacity: bare > depth ? 0 : 1, duration: const Duration(milliseconds: 150), child: child),
+            child: Material(type: MaterialType.transparency, child: WalletRow()),
+          ),
         ),
       ),
     );

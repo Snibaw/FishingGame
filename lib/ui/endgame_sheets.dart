@@ -608,14 +608,15 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                             SizedBox(
                               height: 36,
                               width: double.infinity,
-                              child: FilledButton(
+                              child: HoldToRepeat(
+                                can: () => p.aquariumLevels[i] < aquariumMaxLevel && p.gold >= p.tankUpgradeCost(i) && p.blackNacre >= aquariumNacreCost(i, p.aquariumLevels[i]),
+                                act: () {
+                                  Feel.play(Sfx.pieces);
+                                  p.upgradeTank(i);
+                                },
+                                builder: (onTap) => FilledButton(
                                 style: FilledButton.styleFrom(backgroundColor: Sea.coral, padding: const EdgeInsets.symmetric(horizontal: 6)),
-                                onPressed: p.gold >= upGold && p.blackNacre >= upNacre
-                                    ? () {
-                                        Feel.play(Sfx.pieces);
-                                        p.upgradeTank(i);
-                                      }
-                                    : null,
+                                onPressed: onTap,
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -629,7 +630,8 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                       Text('$upNacre', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
                                     ],
                                   ]),
-                                ),
+                                  ),
+                              ),
                               ),
                             )
                           else
@@ -1740,14 +1742,16 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                               label: Text(active ? tr('Embarqué', 'Aboard') : tr('Embarquer', 'Take aboard'), style: const TextStyle(fontWeight: FontWeight.w900)),
                             ),
                           if (lv < Mascot.maxLevel && unlocked)
-                            FilledButton.icon(
+                            HoldToRepeat(
+                              key: ValueKey(_view),
+                              can: () => p.mascotLevel(_view) < Mascot.maxLevel && p.gold >= p.mascotCost(_view) && p.blackNacre >= p.mascotNacre(_view),
+                              act: () {
+                                Feel.play(Sfx.pieces);
+                                p.buyOrUpgradeMascot(_view);
+                              },
+                              builder: (onTap) => FilledButton.icon(
                               style: FilledButton.styleFrom(backgroundColor: Sea.coral, foregroundColor: Colors.white),
-                              onPressed: p.gold >= p.mascotCost(_view) && p.blackNacre >= p.mascotNacre(_view)
-                                  ? () {
-                                      Feel.play(Sfx.pieces);
-                                      p.buyOrUpgradeMascot(_view);
-                                    }
-                                  : null,
+                              onPressed: onTap,
                               icon: const GameIcon('coin', size: 18),
                               label: Row(mainAxisSize: MainAxisSize.min, children: [
                                 Text(
@@ -1761,6 +1765,7 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                                   Text('${p.mascotNacre(_view)}', style: const TextStyle(fontWeight: FontWeight.w900)),
                                 ],
                               ]),
+                              ),
                             ),
                         ]),
                       ]),
@@ -2573,19 +2578,23 @@ class _MonumentCard extends StatelessWidget {
                     SizedBox(
                       height: 40,
                       width: double.infinity,
-                      child: FilledButton(
+                      child: HoldToRepeat(
+                        can: () =>
+                            player.monumentLevel(monument) < Monument.maxStars &&
+                            player.gold >= player.monumentUpgradeCost(monument) &&
+                            player.blackNacre >= player.monumentUpgradeNacre(monument),
+                        act: () {
+                          Feel.play(Sfx.legendaire);
+                          player.buyMonument(monument);
+                        },
+                        builder: (onTap) => FilledButton(
                         style: FilledButton.styleFrom(
                           backgroundColor: canBuy ? tint : const Color(0x5578909C),
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 14),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
                         ),
-                        onPressed: canBuy
-                            ? () {
-                                Feel.play(Sfx.legendaire);
-                                player.buyMonument(monument);
-                              }
-                            : null,
+                        onPressed: onTap,
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -2600,6 +2609,7 @@ class _MonumentCard extends StatelessWidget {
                               Text('$nacre', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
                             ],
                           ]),
+                        ),
                         ),
                       ),
                     ),

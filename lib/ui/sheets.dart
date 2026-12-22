@@ -266,59 +266,11 @@ const _upgradeIcons = {
   Upgrade.hydrodynamisme: Icons.keyboard_double_arrow_down_rounded,
 };
 
-class _UpgradeTile extends StatefulWidget {
+class _UpgradeTile extends StatelessWidget {
   const _UpgradeTile({required this.player, required this.upgrade});
 
   final Player player;
   final Upgrade upgrade;
-
-  @override
-  State<_UpgradeTile> createState() => _UpgradeTileState();
-}
-
-class _UpgradeTileState extends State<_UpgradeTile> {
-  Timer? _delay;
-  Timer? _repeat;
-
-  Player get player => widget.player;
-  Upgrade get upgrade => widget.upgrade;
-
-  void _buyOnce() {
-    if (!player.canBuy(upgrade)) {
-      _stopRepeat();
-      return;
-    }
-    player.buy(upgrade);
-    Feel.select();
-    Feel.play(Sfx.clic, volume: 0.4);
-  }
-
-  /// L'appui long a déjà acheté : le relâchement ne doit pas acheter une fois de plus.
-  bool _held = false;
-
-  void _startRepeat() {
-    _stopRepeat();
-    _held = false;
-    if (!player.canBuy(upgrade)) return;
-    _delay = Timer(const Duration(milliseconds: 350), () {
-      _held = true;
-      _buyOnce();
-      _repeat = Timer.periodic(const Duration(milliseconds: 90), (_) => _buyOnce());
-    });
-  }
-
-  void _stopRepeat() {
-    _delay?.cancel();
-    _delay = null;
-    _repeat?.cancel();
-    _repeat = null;
-  }
-
-  @override
-  void dispose() {
-    _stopRepeat();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -334,7 +286,6 @@ class _UpgradeTileState extends State<_UpgradeTile> {
                 : null;
     final cost = player.upgradeCost(upgrade);
     final isNew = !player.seenUpgrades.contains(upgrade.name);
-    final canBuy = player.canBuy(upgrade);
     return Stack(clipBehavior: Clip.none, children: [
       Card(
       color: over ? const Color(0xFFFFF8E1) : const Color(0xFFF0FBFB),
@@ -379,12 +330,17 @@ class _UpgradeTileState extends State<_UpgradeTile> {
               ),
             ),
             const SizedBox(width: 8),
-            Listener(
-              onPointerDown: canBuy ? (_) => _startRepeat() : null,
-              onPointerUp: (_) => _stopRepeat(),
-              onPointerCancel: (_) => _stopRepeat(),
-              child: FilledButton(
-                onPressed: canBuy ? () => _held ? _held = false : _buyOnce() : null,
+            HoldToRepeat(
+              can: () => player.canBuy(upgrade),
+              // La rafale s'arrête au dernier niveau normal : la surcharge se paie un toucher à la fois (Romain).
+              repeats: () => player.levelOf(upgrade) < upgrade.maxLevel,
+              act: () {
+                player.buy(upgrade);
+                Feel.select();
+                Feel.play(Sfx.clic, volume: 0.4);
+              },
+              builder: (onTap) => FilledButton(
+                onPressed: onTap,
                 style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
                 child: maxed
                     ? const Text('Max')
@@ -1127,15 +1083,6 @@ Future<void> showSpeciesSheet(BuildContext context, Player player, Species s) {
                   ],
                 ),
               ],
-            ),
-          ),
-          Positioned(
-            right: 6,
-            top: 6,
-            child: IconButton(
-              onPressed: () => Navigator.pop(ctx),
-              icon: const Icon(Icons.close_rounded, color: Sea.inkSoft, size: 30),
-              tooltip: tr('Fermer', 'Close'),
             ),
           ),
           ]),

@@ -914,21 +914,23 @@ class _PlaceSheetState extends State<_PlaceSheet> {
           if (capped)
             Text(tr('Prochaine ascension : 5 niveaux de plus', 'Next ascension: 5 more levels'), textAlign: TextAlign.center, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800, fontSize: 14))
           else
-            RopeButton(
+            HoldToRepeat(
+              can: () => town.canUpgrade(t, u),
+              act: () {
+                final flag = t.flag;
+                town.upgrade(t, u);
+                Feel.play(t.flag != flag ? Sfx.niveau : Sfx.pieces);
+                Feel.medium();
+              },
+              builder: (onTap) => RopeButton(
               label: tr('Améliorer', 'Upgrade'),
               height: 48,
               fontSize: 16,
               color: Sea.teal,
               shadow: Sea.tealShadow,
               trailing: _price([('coin', town.costOf(t, u)), ('pearl', u.pearlsAt(lv)), ('black_nacre', u.nacreAt(lv))]),
-              onTap: can
-                  ? () {
-                      final flag = t.flag;
-                      town.upgrade(t, u);
-                      Feel.play(t.flag != flag ? Sfx.niveau : Sfx.pieces);
-                      Feel.medium();
-                    }
-                  : null,
+              onTap: onTap,
+              ),
             ),
         ],
       ]),
