@@ -38,6 +38,9 @@ class CoopRoom extends ChangeNotifier {
   String? problem;
 
   CoopRun? run;
+
+  /// XP d'équipage rapportée par la dernière victoire (0 : pas encore annoncée).
+  int crewPoints = 0;
   int _n = 0, startsAt = 0, attempts = 0;
   (String?, String)? loss;
 
@@ -161,6 +164,8 @@ class CoopRoom extends ChangeNotifier {
       case 'take':
         if (sameRun) _taken(j);
         return;
+      case 'crew':
+        if (sameRun) crewPoints = (j['points'] as num).toInt();
       case 'sign':
         onSign?.call(j['name'] as String, (j['kind'] as num).toInt());
         return;
@@ -212,6 +217,7 @@ class CoopRoom extends ChangeNotifier {
     if (n != _n || run == null) {
       final before = run;
       _n = n;
+      crewPoints = 0;
       attempts = before != null && before.level.number == number ? attempts + 1 : 1;
       startsAt = (j['at'] as num).toInt();
       run = CoopRun(

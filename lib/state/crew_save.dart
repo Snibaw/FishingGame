@@ -61,6 +61,15 @@ class CrewSave {
     ];
   }
 
+  /// Mes totaux de la semaine pour les quêtes partagées.
+  Map<String, int> weekTotals([DateTime? now]) {
+    _roll(now);
+    return {'week': missionWeek(_day), for (final k in sharedKinds) k.name: _week[k] ?? 0};
+  }
+
+  /// Remet à envoyer toute mission réussie : le serveur ne la compte qu'une fois. Rattrape un but changé par une mise à jour.
+  void queueDone([DateTime? now]) => toSend.addAll([for (final (id, m, n) in missions(now)) if (n >= m.goal) id]);
+
   /// Une plongée se termine : elle ne compte que pour qui a un équipage. [record] : la profondeur déjà atteinte avant.
   void noteDive({required List<Catch> catches, required int chests, required double depth, required double record, DateTime? now}) {
     if (level == 0) return;

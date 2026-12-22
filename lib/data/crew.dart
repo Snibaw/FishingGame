@@ -2,7 +2,7 @@ import '../lang.dart';
 
 /// Équipages : ce que rapportent les missions et les niveaux. On équilibre ici (points : aussi dans server/src/crews.js).
 const crewSize = 20;
-const dailyMissionPoints = 10, weeklyMissionPoints = 50;
+const dailyMissionPoints = 20, weeklyMissionPoints = 60;
 
 /// XP de pêche en plus par niveau d'équipage, pour tous les membres.
 const crewXpPerLevel = 0.10;
@@ -61,24 +61,38 @@ class CrewMission {
 /// Part du record du monde en cours à atteindre pour une mission de profondeur : la même difficulté pour tous.
 const missionDepthShare = 0.8;
 
+// Des efforts proches d'une mission à l'autre ; les gros comptes (poissons) sont dans les quêtes partagées.
 const _daily = [
-  CrewMission(MissionKind.prises, 100),
-  CrewMission(MissionKind.profondeur, 3),
-  CrewMission(MissionKind.coffres, 5),
-  CrewMission(MissionKind.rares, 20),
+  CrewMission(MissionKind.prises, 50),
+  CrewMission(MissionKind.profondeur, 5),
+  CrewMission(MissionKind.coffres, 20),
+  CrewMission(MissionKind.rares, 10),
   CrewMission(MissionKind.plongees, 10),
-  CrewMission(MissionKind.boss, 2),
+  CrewMission(MissionKind.boss, 3),
 ];
 
 const _weekly = [
-  CrewMission(MissionKind.boss, 10),
-  CrewMission(MissionKind.variantes, 5),
-  CrewMission(MissionKind.prises, 500),
-  CrewMission(MissionKind.coffres, 25),
-  CrewMission(MissionKind.profondeur, 15),
-  CrewMission(MissionKind.rares, 120),
-  CrewMission(MissionKind.plongees, 50),
+  CrewMission(MissionKind.boss, 15),
+  CrewMission(MissionKind.variantes, 8),
+  CrewMission(MissionKind.coffres, 100),
+  CrewMission(MissionKind.profondeur, 20),
+  CrewMission(MissionKind.rares, 40),
+  CrewMission(MissionKind.plongees, 40),
 ];
+
+/// Ce que le jeu compte pour les quêtes partagées (buts et gains : server/src/crews.js).
+const sharedKinds = [MissionKind.prises, MissionKind.boss, MissionKind.coffres];
+
+/// Une quête partagée de la semaine, telle que le serveur la donne, avec la part de chacun.
+typedef SharedQuest = ({String kind, int n, int goal, int points, bool done, List<(String, int)> by});
+
+String sharedLabel(String kind, int goal) => switch (kind) {
+      'prises' => tr('Pêchez $goal poissons', 'Catch $goal fish'),
+      'boss' => tr('Battez $goal boss', 'Beat $goal bosses'),
+      'coffres' => tr('Rapportez $goal coffres ou bouteilles', 'Bring back $goal chests or bottles'),
+      'coop' => tr('Réussissez $goal niveaux de coop (un par joueur)', 'Clear $goal co-op levels (one per player)'),
+      _ => tr('Quête d\'équipage', 'Crew quest'),
+    };
 
 /// Jour et semaine des missions, les mêmes pour tous : minuit, heure universelle, la semaine commence le lundi.
 int missionDay([DateTime? now]) => (now ?? DateTime.now()).millisecondsSinceEpoch ~/ 86400000;

@@ -61,6 +61,7 @@ class Crew extends ChangeNotifier {
   int points = 0;
   List<int>? flag;
   List<Mate> mates = const [];
+  List<SharedQuest> shared = const [];
   List<CrewInvite> invites = const [];
 
   /// Petits signes reçus, montrés un par un sur l'accueil.
@@ -178,7 +179,10 @@ class Crew extends ChangeNotifier {
     try {
       final state = hidden || !joined ? null : {'k': _doing.name, if (_what != '') 'w': _what, if (_depth > 0) 'd': _depth};
       // « g » : ce jeu sait recevoir les coffres offerts.
-      _read(await _ask('live', {'s': state, 'g': 1}));
+      final totals = joined ? _player!.crew.weekTotals() : null;
+      final news = totals != null && jsonEncode(totals) != _sentTotals;
+      _read(await _ask('live', {'s': state, 'g': 1, if (news) 'w': totals}));
+      if (news) _sentTotals = jsonEncode(totals);
       await _sendMissions();
     } on OnlineError catch (_) {
       // Hors ligne : on garde ce qu'on sait, sans montrer personne à bord depuis trop longtemps.
@@ -191,6 +195,7 @@ class Crew extends ChangeNotifier {
     }
   }
 
+  String? _sentTotals;
   DateTime? _seen;
   Future<Map<String, dynamic>> _ask(String what, Map<String, dynamic> body) => _online.call('POST', 'crew/$what', body);
 
@@ -215,17 +220,31 @@ class Crew extends ChangeNotifier {
       signs.add((who, kind));
     }
     // Missions déjà comptées par le serveur : plus rien à envoyer.
+    if (joined) _player!.crew.queueDone();
     _player!.crew.toSend.removeAll((j['done'] as List? ?? const []).cast<String>());
     notifyListeners();
   }
 
   void _fillCrew(Map<String, dynamic>? c, {bool cached = false}) {
+    // Équipage quitté ou changé : mes totaux sont à redonner.
+    if (c?['name'] != name) _sentTotals = null;
     name = c?['name'] as String?;
     points = (c?['points'] as num? ?? 0).toInt();
     flag = c?['flag'] == null ? null : cleanFlag(c!['flag']);
     crewFlag = flag ?? defaultFlag;
     mates = [
       for (final m in (c?['members'] as List? ?? const []).cast<Map<String, dynamic>>()) Mate(cached ? ({...m}..remove('state')) : m),
+    ];
+    shared = [
+      for (final q in (c?['shared'] as List? ?? const []).cast<Map<String, dynamic>>())
+        (
+          kind: q['kind'] as String,
+          n: (q['n'] as num).toInt(),
+          goal: (q['goal'] as num).toInt(),
+          points: (q['points'] as num).toInt(),
+          done: q['done'] == true,
+          by: [for (final b in (q['by'] as List).cast<Map<String, dynamic>>()) (b['name'] as String, (b['n'] as num).toInt())],
+        ),
     ];
     if (cached) return;
     _player?.crew.sync(level);

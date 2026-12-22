@@ -121,6 +121,16 @@ test('un essai entier : départ commun, prise départagée, touché, victoire, c
   const end = await back.until('room', (m) => m.phase === 'won');
   assert.deepEqual(end.players.map((p) => p.next), [3, 3]);
 
+  // XP d'équipage : 10 pour un niveau réussi, 5 s'il l'a déjà été aujourd'hui.
+  assert.equal((await a.until('crew')).points, 10);
+  a.say({ a: 'start' });
+  const rematch = await a.until('go');
+  a.say({ a: 'ping', c: 6 });
+  const t = await a.until('ping');
+  await new Promise((r) => setTimeout(r, rematch.at - t.s + 200));
+  a.say({ a: 'won', n: rematch.n });
+  assert.equal((await a.until('crew', (m) => m.n === rematch.n)).points, 5);
+
   // Quatre au plus.
   for (const n of ['Chloe', 'Dan']) await player(n, 'Anna').until('room');
   assert.match((await player('Eve', 'Anna').until('no')).text, /full/);

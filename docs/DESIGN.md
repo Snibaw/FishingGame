@@ -167,8 +167,10 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   le titre qu'il montre (`lib/data/titles.dart`, gagnés en jouant, sans effet sur le jeu).
 - **Équipages (`lib/data/crew.dart`, `lib/state/crew.dart`, `lib/ui/crew_*.dart`, `server/src/crews.js`) :** 20 joueurs au
   plus, sur invitation. Les équipiers connectés sont sur le bateau de l'accueil (trois, puis « +X ») avec ce qu'ils font ;
-  le jeu interroge le serveur toutes les 15 secondes. Une mission par jour et trois par semaine, les mêmes pour tous, donnent
-  des points ; chaque niveau donne 10 % d'XP en plus. Fanion au niveau 3, traînée 5, coffre de la semaine 7, bateau 10,
+  le jeu interroge le serveur toutes les 15 secondes. Des points viennent d'une mission par jour (20) et trois par semaine
+  (60), chacun de son côté ; des quêtes partagées de la semaine (poissons, boss, coffres, niveaux de coop ; buts selon le
+  nombre de joueurs actifs, `SHARED` dans `server/src/crews.js`) ; et de chaque niveau de coop réussi (10, puis 5 le même
+  jour). Chaque niveau d'équipage donne 10 % d'XP en plus. Fanion au niveau 3, traînée 5, coffre de la semaine 7, bateau 10,
   hameçon 15, second bateau 20. Quitter l'équipage fait perdre le bonus, pas les skins.
 - **Coop (`lib/data/coop.dart`, `lib/game/coop/`, `lib/state/coop.dart`, `lib/ui/coop_screen.dart`, `server/live/`) :** 2 à
   4 joueurs du même équipage, même hameçon, sans carte ni bonus. Vingt niveaux, quatre mondes de cinq : grand banc,

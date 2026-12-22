@@ -229,6 +229,15 @@ void _crew(Player p) {
     'now': now, 'day': missionDay(), 'week': missionWeek(missionDay()),
     'crew': {
       'name': 'Les Marsouins', 'points': int.parse(_env('POINTS', '4000')), 'flag': [1, 2, 0, 4],
+      'shared': [
+        for (final (kind, goal, points, parts) in const [
+          ('prises', 750, 300, [('Capitaine Nemo', 310), ('Romain', 142), ('Lila', 60)]),
+          ('boss', 40, 200, [('Romain', 28), ('Lila', 14)]),
+          ('coffres', 400, 150, [('Romain', 120)]),
+          ('coop', 25, 200, <(String, int)>[]),
+        ])
+          {'kind': kind, 'goal': goal, 'points': points, 'done': kind == 'boss', 'n': parts.fold(0, (a, x) => a + x.$2), 'by': [for (final (n, v) in parts) {'name': n, 'n': v}]},
+      ],
       'members': [
         {...mate('Romain', 'marin_mousse', {'k': 'home'}), 'me': true, 'chief': false},
         mate('Capitaine Nemo', 'marin_amiral', {'k': 'dive', 'd': 340}),

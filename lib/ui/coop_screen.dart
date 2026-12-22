@@ -456,6 +456,10 @@ class _CoopScreenState extends State<CoopScreen> {
                 if (_first) Text(tr('Première victoire', 'First win'), style: _strong.copyWith(color: Sea.coralShadow)),
                 const SizedBox(height: 4),
                 _Gains(gains),
+                if (room.crewPoints > 0) ...[
+                  const SizedBox(height: 6),
+                  Text(tr('+${room.crewPoints} points d\'équipage', '+${room.crewPoints} crew points'), style: _strong.copyWith(color: Sea.tealShadow)),
+                ],
                 if (widget.player.coop.lastCard case final id?) ...[
                   const SizedBox(height: 10),
                   _CardLine(cardById(id)!, tr('Nouvelle carte : ${cardById(id)!.name}', 'New card: ${cardById(id)!.name}'), cardById(id)!.describe(1)),
@@ -599,7 +603,8 @@ class _CoopViewState extends State<CoopView> with SingleTickerProviderStateMixin
     }
     if (t >= 0 && widget.room.phase == CoopPhase.run) stage.tick(t);
     _frame.value++;
-    _hud.value = '${stage.hint(max(0, t))}|${stage.label(max(0, t))}|${stage.timeLeft(max(0, t)).ceil()}|${(stage.progress(max(0, t)) * 200).round()}|${[for (var i = 0; i < run.players; i++) stage.share(i)]}';
+    // Le décompte en fait partie : sans lui, l'écran restait figé sur « 4 » jusqu'au départ.
+    _hud.value = '$_count|${stage.hint(max(0, t))}|${stage.label(max(0, t))}|${stage.timeLeft(max(0, t)).ceil()}|${(stage.progress(max(0, t)) * 200).round()}|${[for (var i = 0; i < run.players; i++) stage.share(i)]}';
   }
 
   /// Le doigt pousse l'hameçon sans le cacher : il peut se poser n'importe où.

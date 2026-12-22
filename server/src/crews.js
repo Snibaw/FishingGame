@@ -11,7 +11,20 @@ const DAY = 86_400_000;
 const AWAY = 50_000;
 
 /// Points d'une mission du jour et d'une mission de la semaine (mêmes valeurs dans lib/data/crew.dart).
-const DAILY = 10, WEEKLY = 50, WEEKLY_SLOTS = 3;
+const DAILY = 20, WEEKLY = 60, WEEKLY_SLOTS = 3;
+
+/// Un niveau de coop réussi rapporte la moitié d'une mission du jour, un quart s'il a déjà été réussi aujourd'hui.
+const COOP_FIRST = DAILY / 2, COOP_AGAIN = DAILY / 4;
+
+/// Quêtes partagées de la semaine, tout l'équipage ensemble. « each » : but par joueur actif ; « points » : gain par joueur actif.
+const SHARED = {
+  prises: { each: 150, points: 60 },
+  boss: { each: 8, points: 40 },
+  coffres: { each: 80, points: 30 },
+  coop: { each: 5, points: 40 },
+};
+/// Ce que le jeu compte lui-même ; les niveaux de coop sont comptés ici.
+const SENT_BY_GAME = ['prises', 'boss', 'coffres'];
 const FLAG_LEVEL = 3;
 
 /// Petits signes ; le dernier numéro est une invitation en coop, qui ne vaut que quelques minutes.
@@ -31,6 +44,84 @@ export function levelOf(points) {
     level++;
   }
   return level;
+}
+
+/// Nombre de joueurs qui fixe les buts de la semaine : ceux qui ont participé la semaine d'avant (ce qui ne bouge plus),
+/// sinon tous les membres ; entre 2 et 10.
+async function sizeOf(env, crew, week) {
+  const r = await env.DB.prepare(
+    `SELECT MIN(10, MAX(2, COALESCE(
+     NULLIF((SELECT COUNT(DISTINCT player_id) FROM crew_shared WHERE crew_id = ?1 AND week = ?2 - 1), 0),
+     (SELECT COUNT(*) FROM crew_members WHERE crew_id = ?1)))) AS size`,
+  ).bind(crew, week).first();
+  return r.size;
+}
+
+/// Paie les quêtes partagées qui viennent d'être réussies, une seule fois chacune.
+async function settle(env, crew, week) {
+  const size = await sizeOf(env, crew, week);
+  const sums = await env.DB.prepare(
+    `SELECT kind, SUM(n) AS n FROM crew_shared s WHERE crew_id = ?1 AND week = ?2
+     AND NOT EXISTS (SELECT 1 FROM crew_shared_done d WHERE d.crew_id = ?1 AND d.week = ?2 AND d.kind = s.kind) GROUP BY kind`,
+  ).bind(crew, week).all();
+  for (const { kind, n } of sums.results) {
+    const q = SHARED[kind];
+    if (!q || n < q.each * size) continue;
+    await env.DB.batch([
+      env.DB.prepare('UPDATE crews SET points = points + ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM crew_shared_done WHERE crew_id = ? AND week = ? AND kind = ?)')
+        .bind(q.points * size, crew, crew, week, kind),
+      env.DB.prepare('INSERT OR IGNORE INTO crew_shared_done (crew_id, week, kind) VALUES (?, ?, ?)').bind(crew, week, kind),
+    ]);
+  }
+}
+
+/// Un niveau de coop réussi (annoncé par le groupe, server/live/worker.js) : les points d'équipage gagnés par ce joueur.
+export async function coopWon(env, player, level) {
+  const m = await memberOf(env, player);
+  if (!m) return 0;
+  const now = Date.now(), day = dayOf(now), week = weekOf(now);
+  const fresh = await env.DB.prepare('INSERT OR IGNORE INTO coop_wins (player_id, day, level) VALUES (?, ?, ?)').bind(player, day, level).run();
+  const points = fresh.meta.changes ? COOP_FIRST : COOP_AGAIN;
+  await env.DB.batch([
+    env.DB.prepare('UPDATE crews SET points = points + ? WHERE id = ?').bind(points, m.crew),
+    env.DB.prepare('UPDATE crew_members SET points = points + ? WHERE player_id = ?').bind(points, player),
+    env.DB.prepare(
+      `INSERT INTO crew_shared (crew_id, week, kind, player_id, n) VALUES (?, ?, 'coop', ?, 1)
+       ON CONFLICT (crew_id, week, kind, player_id) DO UPDATE SET n = n + 1`,
+    ).bind(m.crew, week, player),
+    env.DB.prepare('DELETE FROM coop_wins WHERE player_id = ? AND day < ?').bind(player, day),
+  ]);
+  await settle(env, m.crew, week);
+  return points;
+}
+
+/// Ce que le jeu a compté cette semaine, en totaux : renvoyer deux fois ne compte rien de plus.
+async function contribute(env, me, totals) {
+  const week = weekOf(Date.now());
+  if (totals?.week !== week) return;
+  const m = await memberOf(env, me.id);
+  if (!m) return;
+  const rows = SENT_BY_GAME.filter((k) => Number.isInteger(totals[k]) && totals[k] > 0);
+  if (!rows.length) return;
+  await env.DB.batch(rows.map((k) => env.DB.prepare(
+    `INSERT INTO crew_shared (crew_id, week, kind, player_id, n) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (crew_id, week, kind, player_id) DO UPDATE SET n = MAX(n, excluded.n)`,
+  ).bind(m.crew, week, k, me.id, Math.min(totals[k], 100_000))));
+  await env.DB.prepare('DELETE FROM crew_shared WHERE crew_id = ? AND week < ?').bind(m.crew, week - 1).run();
+  await settle(env, m.crew, week);
+}
+
+/// L'avancée des quêtes partagées, avec la part de chacun.
+async function sharedOf(env, crew, week) {
+  const size = await sizeOf(env, crew, week);
+  const [parts, done] = await env.DB.batch([
+    env.DB.prepare('SELECT s.kind, s.n, p.name FROM crew_shared s JOIN players p ON p.id = s.player_id WHERE s.crew_id = ? AND s.week = ? ORDER BY s.n DESC').bind(crew, week),
+    env.DB.prepare('SELECT kind FROM crew_shared_done WHERE crew_id = ? AND week = ?').bind(crew, week),
+  ]);
+  return Object.entries(SHARED).map(([kind, q]) => {
+    const by = parts.results.filter((x) => x.kind === kind).map((x) => ({ name: x.name, n: x.n }));
+    return { kind, goal: q.each * size, points: q.points * size, n: by.reduce((a, x) => a + x.n, 0), done: done.results.some((d) => d.kind === kind), by };
+  });
 }
 
 /// Même filtre que les pseudos, avec des mots qui parlent d'équipage.
@@ -60,13 +151,14 @@ async function playerNamed(env, raw) {
 
 /// Le signe de vie : ce que je fais part, ce que font les autres revient. [state] null : invisible, ou appli quittée.
 async function live(request, env, me) {
-  const { s, g } = await readBody(request);
+  const { s, g, w } = await readBody(request);
   const state = s && typeof s === 'object' && !Array.isArray(s) ? JSON.stringify(s) : null;
   if (state && state.length > 300) throw new Refusal(400, 'Demande illisible.');
   await (state
     ? env.DB.prepare('INSERT INTO presence (player_id, at, state) VALUES (?, ?, ?) ON CONFLICT (player_id) DO UPDATE SET at = excluded.at, state = excluded.state')
       .bind(me.id, Date.now(), state)
     : env.DB.prepare('DELETE FROM presence WHERE player_id = ?').bind(me.id)).run();
+  await contribute(env, me, w);
   return view(env, me, !!g);
 }
 
@@ -89,6 +181,7 @@ async function view(env, me, gifts = false) {
   const hi = signs.results;
   if (hi.length) await env.DB.prepare('DELETE FROM crew_signs WHERE to_id = ? AND id <= ? AND (kind <> ? OR ?)').bind(me.id, hi.at(-1).id, GIFT, gifts ? 1 : 0).run();
   const [c] = members.results;
+  const shared = c ? await sharedOf(env, c.id, week) : [];
   return json({
     now,
     day,
@@ -97,6 +190,7 @@ async function view(env, me, gifts = false) {
       name: c.crew,
       points: c.total,
       flag: c.flag ? JSON.parse(c.flag) : null,
+      shared,
       members: members.results.map((m) => ({
         name: m.name,
         me: m.player === me.id,
@@ -178,6 +272,7 @@ const exit = (env, id) => [
   env.DB.prepare('DELETE FROM crew_members WHERE player_id = ?').bind(id),
   env.DB.prepare('DELETE FROM crew_invites WHERE crew_id NOT IN (SELECT crew_id FROM crew_members)'),
   env.DB.prepare('DELETE FROM crews WHERE id NOT IN (SELECT crew_id FROM crew_members)'),
+  ...['crew_shared', 'crew_shared_done'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE crew_id NOT IN (SELECT id FROM crews)`)),
 ];
 
 async function leave(env, me) {
@@ -258,6 +353,7 @@ export const crewRoute = (at, request, env, me) => ({
 /// Suppression d'un compte : tout ce que les équipages savaient du joueur.
 export const crewWipe = (env, me) => [
   ...exit(env, me.id),
+  ...['coop_wins', 'crew_shared'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
   env.DB.prepare('DELETE FROM crew_invites WHERE player_id = ? OR by_name = ?').bind(me.id, me.name),
   env.DB.prepare('DELETE FROM crew_signs WHERE to_id = ? OR from_name = ?').bind(me.id, me.name),
   ...['crew_missions', 'presence'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),

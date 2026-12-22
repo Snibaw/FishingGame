@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { joinCoop, LEVELS, PROTOCOL, refuse } from '../src/coop.js';
+import { coopWon } from '../src/crews.js';
 
 /// Un groupe de coop : 2 à 4 joueurs du même équipage.
 /// Chaque téléphone calcule le même niveau (même tirage, même horloge) et juge seul s'il est touché. Le groupe, ici,
@@ -167,11 +168,25 @@ export class Room extends DurableObject {
         if (!live) return;
         this.phase = 'won';
         this.carry = null;
-        for (const x of this.players) if (run.names.includes(x.name)) this.learn(x, run.level);
+        for (const x of this.players) {
+          if (!run.names.includes(x.name)) continue;
+          this.learn(x, run.level);
+          this.reward(x, run);
+        }
         this.tell({ a: 'won', n: run.n, level: run.level, seed: run.seed });
         return this.tellRoom();
       case 'sign':
         if (Number.isInteger(m.kind)) this.tell({ a: 'sign', name: p.name, kind: m.kind }, p);
+    }
+  }
+
+  /// L'XP d'équipage du niveau réussi, annoncée à chacun. La victoire reste acquise si l'écriture échoue.
+  async reward(p, run) {
+    try {
+      const points = await coopWon(this.env, p.id, run.level);
+      if (points) this.send(p, { a: 'crew', n: run.n, points });
+    } catch (e) {
+      console.error('points d\'équipage', e);
     }
   }
 

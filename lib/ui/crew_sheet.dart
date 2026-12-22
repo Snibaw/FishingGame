@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/crew.dart';
@@ -105,7 +107,7 @@ Future<void> showCrew(BuildContext context, Player player, {int tab = 0}) {
                     const SizedBox(height: 12),
                     Tabs(labels: [tr('À bord', 'Aboard'), 'Missions', tr('Niveaux', 'Levels')], selected: t, onTap: (i) => set(() => t = i)),
                     const SizedBox(height: 12),
-                    ...switch (t) { 0 => _deck(ctx, player, crew), 1 => _missions(player), _ => _levels(ctx, crew) },
+                    ...switch (t) { 0 => _deck(ctx, player, crew), 1 => _missions(player, crew), _ => _levels(ctx, crew) },
                   ]
                 : _alone(ctx, player, crew),
           ),
@@ -295,7 +297,7 @@ List<Widget> _deck(BuildContext context, Player player, Crew crew) {
   ];
 }
 
-List<Widget> _missions(Player player) {
+List<Widget> _missions(Player player, Crew crew) {
   final all = player.crew.missions();
   Widget row(int i, (String, CrewMission, int) x, int points) {
     final (_, m, n) = x;
@@ -328,12 +330,48 @@ List<Widget> _missions(Player player) {
   }
 
   Widget title(String s) => Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 6), child: Text(s, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 16)));
+  final me = crew.mates.where((m) => m.me).firstOrNull?.name;
+  Widget together(int i, SharedQuest q) => Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.fromLTRB(14, 10, 12, 12),
+        decoration: Sea.row(i, rare: q.done),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(sharedLabel(q.kind, q.goal), style: _strong),
+              const SizedBox(height: 6),
+              Row(children: [
+                Expanded(child: ProgressLine(value: min(1, q.n / q.goal), color: q.done ? Sea.rare : Sea.teal, height: 11)),
+                const SizedBox(width: 8),
+                Text('${min(q.n, q.goal)} / ${q.goal}', style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13)),
+              ]),
+              // La part de chacun : c'est elle qui donne envie de s'y mettre.
+              if (q.by.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text([for (final (name, n) in q.by) '${name == me ? tr('Toi', 'You') : name}\u00A0$n'].join('  ·  '), style: _soft.copyWith(fontSize: 12.5)),
+              ],
+            ]),
+          ),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 58,
+            child: q.done
+                ? const Icon(Icons.check_circle_rounded, color: Sea.rare, size: 34)
+                : FittedBox(fit: BoxFit.scaleDown, child: Text('+${q.points}', style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 19))),
+          ),
+        ]),
+      );
   return [
-    Text(tr('Chacun les fait de son côté : plus vous êtes nombreux à les réussir, plus l\'équipage gagne de points.', 'Everyone does them on their own: the more of you succeed, the more points the crew earns.'), textAlign: TextAlign.center, style: _soft),
+    Text(tr('Un niveau de coop réussi rapporte aussi ${dailyMissionPoints ~/ 2} points (${dailyMissionPoints ~/ 4} s\'il est déjà réussi aujourd\'hui).', 'Clearing a co-op level also earns ${dailyMissionPoints ~/ 2} points (${dailyMissionPoints ~/ 4} if already cleared today).'),
+        textAlign: TextAlign.center, style: _soft),
     const SizedBox(height: 10),
-    title(tr('Aujourd\'hui', 'Today')),
+    if (crew.shared.isNotEmpty) ...[
+      title(tr('Tous ensemble, cette semaine', 'All together, this week')),
+      for (final (i, q) in crew.shared.indexed) together(i, q),
+    ],
+    title(tr('Chacun de son côté, aujourd\'hui', 'On your own, today')),
     row(0, all.first, dailyMissionPoints),
-    title(tr('Cette semaine', 'This week')),
+    title(tr('Chacun de son côté, cette semaine', 'On your own, this week')),
     for (final (i, x) in all.skip(1).indexed) row(i + 1, x, weeklyMissionPoints),
   ];
 }

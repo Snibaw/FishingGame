@@ -242,11 +242,23 @@ test('équipage : créer, inviter, rejoindre, missions, départ du chef', async 
   // Une mission ne compte qu'une fois par joueur.
   const { day, week } = await live(b);
   const done = (p, period, slot) => call('POST', 'crew/mission', { token: p.token, period, slot });
-  assert.equal((await done(b, `d${day}`, 0)).crew.points, 10);
+  assert.equal((await done(b, `d${day}`, 0)).crew.points, 20);
   const twice = await done(b, `d${day}`, 0);
-  assert.deepEqual([twice.crew.points, twice.done], [10, [`d${day}.0`]]);
-  assert.equal((await done(b, `w${week}`, 2)).crew.points, 60);
-  assert.equal((await done(a, `w${week}`, 2)).crew.points, 110);
+  assert.deepEqual([twice.crew.points, twice.done], [20, [`d${day}.0`]]);
+  assert.equal((await done(b, `w${week}`, 2)).crew.points, 80);
+  assert.equal((await done(a, `w${week}`, 2)).crew.points, 140);
+
+  // Quêtes partagées : chacun apporte sa part, des totaux renvoyés ne comptent qu'une fois, le gain tombe une seule fois.
+  const bring = async (p, w) => (await call('POST', 'crew/live', { token: p.token, s: { k: 'home' }, w: { week, ...w } })).crew;
+  const boss = (c) => c.shared.find((q) => q.kind === 'boss');
+  let crew = await bring(a, { boss: 10, prises: 5 });
+  await bring(a, { boss: 10 });
+  crew = await bring(a, { boss: 9 });
+  assert.deepEqual([boss(crew).n, boss(crew).goal, boss(crew).done, crew.points], [10, 16, false, 140]);
+  crew = await bring(b, { boss: 7 });
+  assert.deepEqual([boss(crew).n, boss(crew).done, crew.points], [17, true, 220]);
+  assert.deepEqual(boss(crew).by.map((x) => x.n), [10, 7]);
+  assert.equal((await bring(b, { boss: 30 })).points, 220);
   for (const [p, s] of [[`d${day}`, 1], [`w${week}`, 3], [`d${day - 3}`, 0], [`w${week}`, 0.5], ['x', 0]]) assert.equal((await done(b, p, s)).status, 400, `${p} ${s}`);
   assert.equal((await done(c, `d${day}`, 0)).status, 409);
 
