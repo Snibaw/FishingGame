@@ -42,10 +42,11 @@ Future<bool> _sure(BuildContext context, String title, String text, String yes) 
 
 /// Une question avec un champ. [send] renvoie l'erreur à afficher, ou null quand c'est bon.
 class _Ask extends StatefulWidget {
-  const _Ask({required this.title, required this.text, required this.hint, required this.button, required this.send, this.paste = false, this.maxLength});
+  const _Ask({required this.title, required this.text, required this.hint, required this.button, required this.send, this.paste = false, this.maxLength, this.message = false});
   final String title, text, hint, button;
   final Future<String?> Function(String value) send;
   final bool paste;
+  final bool message; // texte libre sur plusieurs lignes
   final int? maxLength;
 
   @override
@@ -89,8 +90,11 @@ class _AskState extends State<_Ask> {
           child: TextField(
             controller: _field,
             maxLength: widget.maxLength,
-            autocorrect: false,
-            enableSuggestions: false,
+            autocorrect: widget.message,
+            enableSuggestions: widget.message,
+            minLines: widget.message ? 4 : 1,
+            maxLines: widget.message ? 6 : 1,
+            textCapitalization: widget.message ? TextCapitalization.sentences : TextCapitalization.none,
             onSubmitted: (_) => _go(),
             style: const TextStyle(color: Sea.ink, fontSize: 17, fontWeight: FontWeight.w800),
             decoration: InputDecoration(
@@ -121,6 +125,19 @@ Future<bool> _ask(BuildContext context, _Ask ask) async => await _panel<bool>(co
 Future<bool> askText(BuildContext context,
         {required String title, required String text, required String button, required int maxLength, required Future<void> Function(String) send, String hint = ''}) =>
     _ask(context, _Ask(title: title, text: text, hint: hint, button: button, maxLength: maxLength, send: (v) => _try(() => send(v))));
+
+/// « Nous écrire » : le message arrive au développeur. Renvoie true s'il est parti.
+Future<bool> askMessage(BuildContext context, Future<void> Function(String) send) => _ask(
+    context,
+    _Ask(
+      title: tr('Nous écrire', 'Write to us'),
+      text: tr('Un problème, un avis, une idée ? Pour avoir une réponse, écris-nous plutôt par mail.', 'A problem, some feedback, an idea? If you need a reply, email us instead.'),
+      hint: tr('Ton message', 'Your message'),
+      button: tr('Envoyer', 'Send'),
+      maxLength: 2000,
+      message: true,
+      send: (v) async => v.trim().isEmpty ? tr('Écris quelques mots.', 'Write a few words.') : _try(() => send(v.trim())),
+    ));
 
 Future<bool> askSure(BuildContext context, String title, String text, String yes) => _sure(context, title, text, yes);
 

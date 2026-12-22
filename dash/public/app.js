@@ -1,0 +1,440 @@
+// Tableau de bord des applis. Pour ajouter une appli : un objet de plus dans APPS (nom, load, summary, render).
+// Tout texte venu d'un joueur passe par textContent (fonction el), jamais par du HTML.
+
+const GOOGLE_CLIENT_ID = '385860946645-4qh09rtq4l7avnmgdt7f0e31psfb3m79.apps.googleusercontent.com';
+const GOOGLE_RETURN = 'https://snibawfishing.pages.dev/connexion'; // déjà autorisée chez Google ; elle nous renvoie ici
+const SUPABASE = 'https://paqejdxlfjlnfszfxbem.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_uCfI_MauhaXvgqo_9Pe1EA_3ZoGj_RK'; // clé publique, la même que dans l'appli
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const view = document.getElementById('view');
+const store = {
+  get: (k) => JSON.parse(localStorage.getItem(k) ?? 'null'),
+  set: (k, v) => (v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v))),
+};
+
+// --- Outils d'affichage ---
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else node[k] = v;
+  }
+  node.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
+  return node;
+}
+const soft = (text) => el('div', { className: 'soft', textContent: text });
+const title = (text) => el('h2', { textContent: text });
+const card = (...children) => el('div', { className: 'card' }, ...children);
+const button = (text, onclick, className = '') => el('button', { type: 'button', textContent: text, onclick, className });
+const tiles = (list) => el('div', { className: 'tiles' }, list.map(([value, label]) =>
+  el('div', { className: 'tile' }, el('b', { textContent: value }), el('span', { textContent: label }))));
+const table = (head, rows) => el('table', {},
+  el('tr', {}, head.map((h) => el('th', { textContent: h }))),
+  rows.map((r) => el('tr', {}, r.map((c) => el('td', { textContent: c })))));
+const empty = (list, text) => (list.length ? list : [soft(text)]);
+
+const number = new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFractionDigits: 1 });
+const dateTime = (t) => (t ? new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'jamais');
+
+function toast(text) {
+  const t = document.getElementById('toast');
+  t.textContent = text;
+  t.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => (t.hidden = true), 3500);
+}
+
+/// Barres d'une seule série. Toucher une barre donne sa valeur ; le tableau dessous donne tout.
+function chart(name, points) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svgEl = (tag, attrs) => {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    return n;
+  };
+  const max = Math.max(1, ...points.map((p) => p.value));
+  const w = 600 / points.length;
+  const svg = svgEl('svg', { viewBox: '0 0 600 110', preserveAspectRatio: 'none', role: 'img', 'aria-label': name });
+  const read = soft(`Maximum : ${max === 1 && points.every((p) => !p.value) ? 0 : max}. Touche une barre.`);
+  svg.append(svgEl('line', { x1: 0, x2: 600, y1: 109.5, y2: 109.5 }));
+  points.forEach((p, i) => {
+    const h = (p.value / max) * 104;
+    if (h) {
+      const x = i * w + 1;
+      const bw = Math.max(1, w - 2);
+      const r = Math.min(4, bw / 2, h);
+      svg.append(svgEl('path', { d: `M${x} 109v${-h + r}q0 ${-r} ${r} ${-r}h${bw - 2 * r}q${r} 0 ${r} ${r}v${h - r}z`, fill: 'var(--bar)' }));
+    }
+    const hit = svgEl('rect', { class: 'hit', x: i * w, y: 0, width: w, height: 110 });
+    const show = () => (read.textContent = `${p.label} : ${p.value}`);
+    hit.addEventListener('pointerenter', show);
+    hit.addEventListener('click', show);
+    svg.append(hit);
+  });
+  return card(el('h3', { textContent: name }), read, svg,
+    el('div', { className: 'axis' }, el('span', { textContent: points[0].label }), el('span', { textContent: points.at(-1).label })),
+    el('details', {}, el('summary', { className: 'soft', textContent: 'Tableau' }),
+      table(['Quand', 'Joueurs'], points.filter((p) => p.value).reverse().map((p) => [p.label, p.value]))));
+}
+
+// Jours et heures : le serveur compte en « numéro d'heure » et « numéro de jour » (à l'heure du téléphone).
+const tz = () => -new Date().getTimezoneOffset();
+const today = () => Math.floor((Date.now() + tz() * 60_000) / DAY);
+const lastDays = (rows, n = 30) => Array.from({ length: n }, (_, i) => {
+  const d = today() - n + 1 + i;
+  return { label: new Date(d * DAY).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }), value: rows.find((r) => r.d === d)?.n ?? 0 };
+});
+const lastHours = (rows) => Array.from({ length: 48 }, (_, i) => {
+  const h = Math.floor(Date.now() / HOUR) - 47 + i;
+  return { label: new Date(h * HOUR).toLocaleString('fr-FR', { weekday: 'short', hour: '2-digit' }), value: rows.find((r) => r.h === h)?.n ?? 0 };
+});
+
+// --- Connexion : un seul compte Google pour tout ---
+
+const random = () => [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('');
+const sha256 = async (text) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+async function goToGoogle() {
+  const secret = random();
+  const state = `dash-${random().slice(0, 30)}`;
+  store.set('asked', { secret, state });
+  const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  // « email » : RMTH reconnaît son administrateur à son adresse. Le jeu, lui, n'en reçoit et n'en garde aucune.
+  url.search = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID, redirect_uri: GOOGLE_RETURN, response_type: 'id_token', scope: 'openid email',
+    prompt: 'select_account', hl: 'fr', nonce: await sha256(secret), state,
+  });
+  location.assign(url.href);
+}
+
+async function fetchJson(url, options = {}) {
+  const r = await fetch(url, options);
+  const body = await r.json().catch(() => null);
+  if (!r.ok) throw Object.assign(new Error(body?.error_description ?? body?.msg ?? body?.message ?? body?.error ?? `Erreur ${r.status}`), { status: r.status });
+  return body;
+}
+
+const supabaseAuth = async (grant, body) => {
+  const j = await fetchJson(`${SUPABASE}/auth/v1/token?grant_type=${grant}`, {
+    method: 'POST', headers: { apikey: SUPABASE_KEY, 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  store.set('rmth', { access: j.access_token, refresh: j.refresh_token, until: Date.now() + (j.expires_in - 60) * 1000 });
+};
+
+/// Retour de Google, après le « # » : on ouvre les deux accès, chacun vérifié par son propre serveur.
+async function comeBack() {
+  const answer = new URLSearchParams(location.hash.slice(1));
+  const asked = store.get('asked');
+  if (location.hash) history.replaceState(null, '', location.pathname);
+  const token = answer.get('id_token');
+  if (!token || !asked || answer.get('state') !== asked.state) return;
+  store.set('asked', null);
+  const [fe] = await Promise.allSettled([
+    fetchJson('/api/login', { method: 'POST', body: JSON.stringify({ idToken: token, secret: asked.secret }) }).then((j) => store.set('fe', j.token)),
+    supabaseAuth('id_token', { provider: 'google', id_token: token, nonce: asked.secret }).then(async () => {
+      if ((await rpc('is_app_admin')) !== true) {
+        store.set('rmth', null);
+        throw new Error('pas administrateur');
+      }
+    }).catch((e) => {
+      store.set('rmthError', e.message);
+      throw e;
+    }),
+  ]).then((results) => {
+    if (results[1].status === 'fulfilled') store.set('rmthError', null);
+    return results;
+  });
+  if (fe.status === 'rejected') toast(fe.reason.message);
+}
+
+// --- Accès aux données ---
+
+async function fe(path, body) {
+  const token = store.get('fe');
+  if (!token) throw new Error('Connecte-toi avec ton compte Google.');
+  try {
+    return await fetchJson(`/api/${path}`, { method: body ? 'POST' : 'GET', headers: { authorization: `Bearer ${token}` }, body: body && JSON.stringify(body) });
+  } catch (e) {
+    if (e.status === 401) store.set('fe', null);
+    throw e;
+  }
+}
+
+async function rpc(name, params = {}) {
+  let s = store.get('rmth');
+  if (!s) throw new Error(store.get('rmthError') ? `Accès RMTH refusé : ${store.get('rmthError')}` : 'Connecte-toi avec ton compte Google.');
+  if (Date.now() > s.until) {
+    try {
+      await supabaseAuth('refresh_token', { refresh_token: s.refresh });
+    } catch (e) {
+      if (e.status >= 400 && e.status < 500) store.set('rmth', null);
+      throw e;
+    }
+    s = store.get('rmth');
+  }
+  return fetchJson(`${SUPABASE}/rest/v1/rpc/${name}`, {
+    method: 'POST', headers: { apikey: SUPABASE_KEY, authorization: `Bearer ${s.access}`, 'content-type': 'application/json' }, body: JSON.stringify(params),
+  });
+}
+
+/// Une action sur un bouton : faite, on recharge ; ratée, on dit pourquoi.
+const act = (work, done = 'C\'est fait.') => async () => {
+  try {
+    const said = await work();
+    if (said === false) return;
+    toast(typeof said === 'string' ? said : done);
+    await show(current, true);
+  } catch (e) {
+    toast(e.message);
+  }
+};
+
+// --- Fishing Evolved ---
+
+const BOARD_NAMES = {
+  rank_gold: 'Or total', rank_depth: 'Profondeur (m)', rank_dive: 'Meilleure plongée', rank_species: 'Espèces et variantes',
+  rank_size: 'Plus gros poisson', rank_combo: 'Combo', ascension: 'Ascensions', rank_level: 'Niveau', rank_boss: 'Boss vaincus', rank_worlds: 'Mondes',
+};
+const STATUS = { new: 'Nouvelle', todo: 'À faire', done: 'Réglée' };
+
+function feRequests(d) {
+  return empty(d.requests.map((r) => card(
+    el('b', { textContent: `${STATUS[r.status]} · ${r.name ?? 'Joueur sans compte'}` }),
+    soft(`${dateTime(r.at)} · build ${r.version || '?'} · ${r.device}`),
+    el('p', { textContent: r.message }),
+    el('div', { className: 'row' },
+      Object.entries(STATUS).filter(([k]) => k !== r.status).map(([k, label]) => button(label, act(() => fe('fishing/request', { id: r.id, status: k })))),
+      button('Supprimer', act(async () => confirm('Supprimer ce message ?') && fe('fishing/request', { id: r.id, status: 'delete' })), 'bad')),
+  )), 'Aucune demande. Elles arrivent par le bouton « Nous écrire » du jeu.');
+}
+
+function fePlayers(d) {
+  return empty(d.players.map((p) => card(
+    el('details', {},
+      el('summary', {}, el('b', { textContent: p.name }), ` · niveau ${p.level ?? '?'}${p.hidden ? ' · hors classement' : ''}`, soft(`Vu ${dateTime(p.seen_at)} · ${p.device ?? '?'}`)),
+      table(['', ''], [
+        ['Inscrit', dateTime(p.created_at)],
+        ['Or', p.gold === null ? '?' : number.format(p.gold)],
+        ['Ascensions', p.ascensions ?? '?'],
+        ['Équipage', p.crew ?? 'aucun'],
+        ['Compte Google', p.google ? 'relié' : 'non'],
+        ['Dernière sauvegarde', dateTime(p.saved_at)],
+      ]),
+      el('div', { className: 'row' },
+        button('Changer le pseudo', act(async () => {
+          const name = prompt('Nouveau pseudo', p.name)?.trim();
+          return Boolean(name) && fe('fishing/player', { id: p.id, action: 'rename', name });
+        })),
+        button(p.hidden ? 'Remettre au classement' : 'Retirer du classement', act(async () =>
+          (p.hidden || confirm(`Retirer ${p.name} des classements ? Sa partie reste.`)) && fe('fishing/player', { id: p.id, action: p.hidden ? 'show' : 'hide' })), p.hidden ? '' : 'bad')),
+    ))), 'Aucun joueur.');
+}
+
+function feBoards(d) {
+  return Object.entries(BOARD_NAMES).map(([key, name]) => card(el('details', {},
+    el('summary', {}, el('b', { textContent: name })),
+    table(['', 'Joueur', 'Record'], d.scores.filter((s) => s.board === key).map((s, i) =>
+      [i + 1, s.hidden ? `${s.name} (retiré)` : s.name, number.format(s.value)])))));
+}
+
+const fishing = {
+  id: 'fishing',
+  name: 'Fishing Evolved',
+  load: () => fe(`fishing?tz=${tz()}`),
+  summary(d) {
+    const todayCount = d.days.find((r) => r.d === today())?.n ?? 0;
+    const newWeek = d.created.filter((r) => r.d > today() - 7).reduce((a, r) => a + r.n, 0);
+    return {
+      tiles: [[d.online, 'connectés'], [todayCount, 'actifs aujourd\'hui'], [d.players.length, 'joueurs'], [newWeek, 'nouveaux en 7 jours'], [d.requests.filter((r) => r.status === 'new').length, 'demandes nouvelles'], [d.requests.filter((r) => r.status === 'todo').length, 'à faire']],
+      daily: lastDays(d.days),
+    };
+  },
+  render(d) {
+    return [
+      tiles(this.summary(d).tiles),
+      chart('Connectés par heure (48 h)', lastHours(d.hours)),
+      chart('Joueurs actifs par jour (30 j)', lastDays(d.days)),
+      chart('Nouveaux joueurs par jour (30 j)', lastDays(d.created)),
+      title('Demandes'), ...feRequests(d),
+      title('Joueurs'), ...fePlayers(d),
+      title('Classements'), ...feBoards(d),
+      soft('Seuls les joueurs avec un compte sont visibles. Présence comptée depuis l\'installation du tableau de bord.'),
+    ];
+  },
+};
+
+// --- RMTH ---
+
+async function translate(text, from, to) {
+  if (!text) return '';
+  try {
+    const j = await fetchJson(`https://api.mymemory.translated.net/get?${new URLSearchParams({ q: text, langpair: `${from}|${to}` })}`);
+    const out = j.responseData?.translatedText?.trim() ?? '';
+    return out.toUpperCase().includes('MYMEMORY WARNING') ? '' : out;
+  } catch {
+    return '';
+  }
+}
+
+const decide = (s, accept) => act(async () => {
+  const params = { p_id: s.id, p_accept: accept };
+  if (accept) {
+    // Les deux versions, française et anglaise ; celle qui manque est traduite, à relire.
+    let fr = s.lang === 'en' && !s.text_en ? '' : s.text;
+    let en = s.lang === 'en' && !s.text_en ? s.text : s.text_en ?? '';
+    if (!fr) fr = await translate(en, 'en', 'fr');
+    if (!en) en = await translate(fr, 'fr', 'en');
+    const text = prompt('Question en français', fr)?.trim();
+    if (!text) return false;
+    const textEn = prompt('Question en anglais (à relire)', en);
+    if (textEn === null) return false;
+    Object.assign(params, { p_text: text, p_text_en: textEn.trim() });
+  } else if (!confirm('Refuser cette question ?')) return false;
+  await rpc('admin_decide_suggestion', params);
+});
+
+const BAN_ANSWERS = { inconnu: 'Aucun compte avec cet e-mail ou ce code.', admin: 'On ne peut pas bannir un administrateur.', deja: 'Ce compte est déjà banni.' };
+const mo = (bytes) => `${Math.round(bytes / 1048576)} Mo`;
+
+const rmth = {
+  id: 'rmth',
+  name: 'RMTH',
+  week: false,
+  async load() {
+    const names = ['admin_feedback', 'admin_reports', 'admin_question_suggestions', 'admin_alerts', 'admin_banned', 'admin_usage', 'admin_crashes', 'admin_storage'];
+    const [dash, week, all, ...rest] = await Promise.all([
+      rpc('admin_dashboard', { p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+      rpc('admin_leaderboard', { p_week: true }), rpc('admin_leaderboard', { p_week: false }),
+      ...names.map((n) => rpc(n)),
+    ]);
+    const [feedback, reports, suggestions, alerts, banned, usage, crashes, storage] = rest;
+    return { ...dash, week, all, feedback, reports, suggestions, alerts, banned, usage, crashes, storage: storage[0] ?? {} };
+  },
+  summary(d) {
+    const days = d.days.map((r) => ({ d: r.d, n: r.n }));
+    const thisHour = d.hours.find((r) => r.h === Math.floor(Date.now() / HOUR))?.n ?? 0;
+    return {
+      tiles: [[thisHour, 'actifs cette heure'], [days.find((r) => r.d === today())?.n ?? 0, 'actifs aujourd\'hui'], [d.users.length, 'comptes'],
+        [d.users.filter((u) => Date.parse(u.created_at) > Date.now() - 7 * DAY).length, 'nouveaux en 7 jours'],
+        [d.feedback.length, 'idées et soucis'], [d.reports.filter((r) => r.status === 'open').length + d.suggestions.filter((s) => s.status === 'pending').length, 'à traiter']],
+      daily: lastDays(days),
+    };
+  },
+  render(d) {
+    const open = d.reports.filter((r) => r.status === 'open');
+    const by = (status) => d.suggestions.filter((s) => s.status === status);
+    const suggestion = (s) => card(
+      el('p', { textContent: s.text }), s.text_en && s.text_en !== s.text ? soft(s.text_en) : null, soft(`${s.who ?? ''} · ${dateTime(s.created_at)}`),
+      s.status === 'published' ? null : el('div', { className: 'row' },
+        button(s.status === 'pending' ? 'Accepter' : 'Modifier', decide(s, true)),
+        button(s.status === 'pending' ? 'Refuser' : 'Retirer', decide(s, false), 'bad')));
+    const board = this.week ? d.week : d.all;
+    return [
+      tiles(this.summary(d).tiles),
+      chart('Actifs par heure (48 h)', lastHours(d.hours)),
+      chart('Comptes actifs par jour (30 j)', lastDays(d.days)),
+
+      title('Idées et soucis'),
+      ...empty(d.feedback.map((f) => card(
+        el('b', { textContent: f.title || 'Sans titre' }), soft(`${f.who} · ${dateTime(f.created_at)} · ${f.app_version} · ${f.device}`), el('p', { textContent: f.message }),
+        button('Effacer', act(async () => confirm('Effacer ce message ?') && rpc('admin_delete_feedback', { p_id: f.id })), 'bad'))), 'Aucun message.'),
+
+      title('Signalements'),
+      ...empty(open.map((r) => card(
+        el('p', { textContent: r.comment_text ?? r.reported_text ?? '(mot déjà effacé)' }),
+        soft(`Écrit par ${r.comment_author ?? '?'} · signalé par ${r.reporter ?? '?'} · ${dateTime(r.created_at)}${r.reason ? ` · ${r.reason}` : ''}`),
+        el('div', { className: 'row' },
+          button('Ignorer', act(() => rpc('admin_handle_report', { p_report_id: r.id, p_remove: false }))),
+          button('Retirer le mot', act(async () => confirm('Retirer ce mot ?') && rpc('admin_handle_report', { p_report_id: r.id, p_remove: true })), 'bad')))), 'Aucun signalement en attente.'),
+
+      title('Questions proposées'), ...empty(by('pending').map(suggestion), 'Aucune question en attente.'),
+      el('h3', { textContent: `File de la semaine (${by('accepted').length})` }), ...by('accepted').map(suggestion),
+      el('details', {}, el('summary', { textContent: 'Déjà publiées' }), by('published').slice(0, 10).map(suggestion)),
+
+      title('Comptes'),
+      ...d.users.map((u) => card(el('details', {},
+        el('summary', {}, el('b', { textContent: u.who }), u.anonymous ? ' · démo' : '', soft(`Vu ${dateTime(u.last_seen_at)}`)),
+        table(['', ''], [['Inscrit', dateTime(u.created_at)], ['Code lecteur', u.reader_code], ['Pages écrites', u.answers], ['Familles', u.families]])))),
+      el('h3', { textContent: 'Alertes de sécurité' }),
+      ...empty(d.alerts.slice(0, 20).map((a) => card(
+        el('b', { textContent: a.who ?? 'Compte supprimé' }), soft(`${a.action} : ${a.hits} · ${dateTime(a.created_at)}`),
+        a.blocked_until && Date.parse(a.blocked_until) > Date.now() ? button('Débloquer', act(() => rpc('admin_unblock', { p_user_id: a.user_id }))) : null)), 'Aucune alerte.'),
+      el('h3', { textContent: 'Comptes bannis' }),
+      ...empty(d.banned.map((b) => card(el('b', { textContent: b.label }), ' ', button('Débannir', act(() => rpc('admin_unban', { p_id: b.id }))))), 'Aucun compte banni.'),
+      button('Bannir un compte', act(async () => {
+        const target = prompt('E-mail ou code lecteur du compte à bannir')?.trim();
+        if (!target || !confirm(`Bannir « ${target} » ? Ce compte n'aura plus accès à rien.`)) return false;
+        return BAN_ANSWERS[await rpc('admin_ban', { p_target: target })] ?? 'Compte banni.';
+      }), 'bad'),
+
+      title('Classement'),
+      el('div', { className: 'row' }, [false, true].map((week) =>
+        button(week ? 'Cette semaine' : 'Depuis toujours', () => { this.week = week; show(current); }, this.week === week ? 'on' : ''))),
+      card(table(['', 'Écrivain', 'Pages'], board.map((e, i) => [i + 1, e.who, e.answers]))),
+
+      title('Technique'),
+      card(soft(`Photos et voix : ${mo(d.storage.used_bytes ?? 0)} sur 1 024 Mo · base : ${mo(d.storage.db_bytes ?? 0)} sur 500 Mo`),
+        el('details', {}, el('summary', { textContent: 'Place par compte' }), table(['Compte', 'Place'], d.usage.map((u) => [u.who ?? 'Sans nom', mo(u.used_bytes)])))),
+      ...empty(d.crashes.map((c) => card(el('details', {},
+        el('summary', {}, c.error.slice(0, 120), soft(`${dateTime(c.created_at)} · ${c.app_version} · ${c.device}`)), el('p', { textContent: c.stack })))), 'Aucun plantage.'),
+      d.crashes.length ? button('Vider les plantages', act(async () => confirm('Vider la liste des plantages ?') && rpc('admin_clear_crashes')), 'bad') : null,
+    ];
+  },
+};
+
+// --- Pages ---
+
+const APPS = [fishing, rmth];
+let current = 'home';
+const data = {};
+
+async function show(id, reload = false) {
+  current = id;
+  for (const b of document.querySelectorAll('nav button')) b.classList.toggle('on', b.dataset.id === id);
+  if (reload) for (const k of Object.keys(data)) delete data[k];
+  const wanted = id === 'home' ? APPS : APPS.filter((a) => a.id === id);
+  if (wanted.some((a) => !data[a.id])) view.replaceChildren(soft('Chargement…'));
+  await Promise.all(wanted.map(async (a) => {
+    data[a.id] ??= await a.load().then((d) => ({ d }), (e) => ({ error: e.message }));
+  }));
+  if (current !== id) return;
+  if (!store.get('fe') && !store.get('rmth')) return signIn();
+  const failed = (a) => card(el('b', { textContent: a.name }), soft(data[a.id].error), button('Se reconnecter', goToGoogle));
+  const blocks = wanted.map((a) => {
+    const { d, error } = data[a.id];
+    if (error) return failed(a);
+    if (id !== 'home') return a.render(d);
+    const s = a.summary(d);
+    return [title(a.name), tiles(s.tiles), chart('Actifs par jour (30 j)', s.daily), button(`Gérer ${a.name}`, () => show(a.id))];
+  });
+  view.replaceChildren(...blocks.flat(2).filter(Boolean));
+}
+
+function signIn() {
+  document.getElementById('tabs').hidden = true;
+  document.getElementById('refresh').hidden = true;
+  view.replaceChildren(card(el('p', { textContent: 'Page privée.' }), button('Se connecter avec Google', goToGoogle, 'main')),
+    button('Se déconnecter', () => { for (const k of ['fe', 'rmth', 'rmthError']) store.set(k, null); location.reload(); }));
+}
+
+await comeBack().catch((e) => toast(e.message));
+if (store.get('fe') || store.get('rmth')) {
+  const tabs = document.getElementById('tabs');
+  tabs.append(...[{ id: 'home', name: 'Général' }, ...APPS].map((a) => {
+    const b = button(a.name, () => show(a.id));
+    b.dataset.id = a.id;
+    return b;
+  }), button('Quitter', async () => {
+    await fe('logout', {}).catch(() => {});
+    for (const k of ['fe', 'rmth', 'rmthError']) store.set(k, null);
+    location.reload();
+  }));
+  tabs.hidden = false;
+  const refresh = document.getElementById('refresh');
+  refresh.hidden = false;
+  refresh.addEventListener('click', () => show(current, true));
+  await show('home');
+} else signIn();

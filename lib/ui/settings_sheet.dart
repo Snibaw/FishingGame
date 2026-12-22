@@ -260,7 +260,7 @@ class _Volume extends StatelessWidget {
 /// Adresse où les joueurs écrivent.
 const contactEmail = 'snibawdev@gmail.com';
 
-/// Réglages : un problème, un avis ou une idée. Ouvre l'appli de mail ; l'adresse reste affichée pour qui n'en a pas.
+/// Réglages : un problème, un avis ou une idée. Le message part au serveur ; l'adresse mail reste là pour qui veut une réponse.
 class _ContactBox extends StatefulWidget {
   const _ContactBox();
 
@@ -270,8 +270,14 @@ class _ContactBox extends StatefulWidget {
 
 class _ContactBoxState extends State<_ContactBox> {
   bool _copied = false;
+  bool _sent = false;
 
   Future<void> _write() async {
+    final sent = await askMessage(context, (message) => Online.instance.call('POST', 'request', {'message': message, 'version': buildNumber, 'device': Online.deviceName}));
+    if (sent && mounted) setState(() => _sent = true);
+  }
+
+  Future<void> _mail() async {
     // La version du jeu dans l'objet aide à comprendre un problème.
     final subject = Uri.encodeComponent('Fishing Evolved (build $buildNumber)');
     var opened = false;
@@ -290,11 +296,12 @@ class _ContactBoxState extends State<_ContactBox> {
   Widget build(BuildContext context) => _Group(tr('Un problème, un avis, une idée ?', 'A problem, some feedback, an idea?'), [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 2),
-          child: RopeButton(label: tr('Nous écrire', 'Write to us'), height: 52, fontSize: 17, color: Sea.teal, shadow: Sea.tealShadow, onTap: _write),
+          child: RopeButton(label: _sent ? tr('Message envoyé, merci !', 'Message sent, thank you!') : tr('Nous écrire', 'Write to us'), height: 52, fontSize: 17, color: Sea.teal, shadow: Sea.tealShadow, onTap: _write),
         ),
         TextButton.icon(
-          onPressed: _copy,
-          icon: Icon(_copied ? Icons.check_rounded : Icons.copy_rounded, color: Sea.inkSoft, size: 16),
+          onPressed: _mail,
+          onLongPress: _copy,
+          icon: Icon(_copied ? Icons.check_rounded : Icons.mail_outline_rounded, color: Sea.inkSoft, size: 16),
           label: Text(_copied ? tr('Adresse copiée', 'Address copied') : contactEmail, style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w700)),
         ),
       ]);
