@@ -43,6 +43,8 @@ export const ENGLISH = {
   'Trop de spectateurs en même temps.': 'Too many spectators at once.',
   'Ce groupe n\'est plus là.': 'This group is gone.',
   'Ce joueur n\'a pas encore de profil : il apparaîtra à sa prochaine partie.': 'This player has no profile yet: it will appear the next time they play.',
+  'Tu ne peux plus envoyer de messages.': 'You can\'t send messages anymore.',
+  'Le jeu en ligne est fermé pour ce compte.': 'Online play is closed for this account.',
 };
 
 /// Le message dans la langue du joueur. Sans langue indiquée (anciennes versions du jeu) : français.

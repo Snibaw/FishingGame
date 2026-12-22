@@ -386,7 +386,7 @@ export async function readProfile(url, env) {
   const p = key && await env.DB.prepare(
     `SELECT p.name, f.data, c.name AS crew, c.points, c.flag, t.player_id IS NOT NULL AS port
      FROM players p JOIN profiles f ON f.player_id = p.id LEFT JOIN crew_members m ON m.player_id = p.id
-     LEFT JOIN crews c ON c.id = m.crew_id LEFT JOIN towns t ON t.player_id = p.id WHERE p.name_key = ?`,
+     LEFT JOIN crews c ON c.id = m.crew_id LEFT JOIN towns t ON t.player_id = p.id WHERE p.name_key = ? AND p.banned = 0`,
   ).bind(key).first();
   if (!p) throw new Refusal(404, 'Ce joueur n\'a pas encore de profil : il apparaîtra à sa prochaine partie.');
   return json({

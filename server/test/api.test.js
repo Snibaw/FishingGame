@@ -328,3 +328,16 @@ test('cadeaux : réservés aux joueurs connectés', async () => {
   const p = await call('POST', 'register', { name: 'Cadeau', device: 'x' });
   assert.deepEqual((await call('POST', 'gifts/claim', { token: p.token })).gifts, []);
 });
+
+test('banni : plus de message, de classement ni de jeu en ligne, mais sa partie reste', async () => {
+  const p = await call('POST', 'register', { name: 'Vaurien' });
+  await put(p.token, 0, { scores: { rank_combo: 99_999 }, town: { a: 1 } });
+  const listed = async () => (await call('GET', 'boards')).boards.rank_combo.rows.some((r) => r.name === 'Vaurien');
+  assert.ok(await listed());
+  execFileSync(wrangler, ['d1', 'execute', 'DB', '--local', '--persist-to', state, '--command', "UPDATE players SET banned = 1 WHERE name_key = 'vaurien'"], { cwd });
+  assert.equal((await call('POST', 'request', { token: p.token, message: 'encore moi' })).status, 403);
+  assert.equal((await call('POST', 'crew/create', { token: p.token, name: 'Les bannis' })).status, 403);
+  assert.equal((await call('GET', 'town?name=Vaurien')).status, 404);
+  assert.ok(!(await listed()));
+  assert.equal((await put(p.token, 1)).rev, 2);
+});

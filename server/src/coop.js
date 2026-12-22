@@ -33,10 +33,11 @@ export async function joinCoop(request, env) {
   const [, token] = (request.headers.get('sec-websocket-protocol') ?? '').split(',').map((s) => s.trim());
   if (!/^\w{20,100}$/.test(token ?? '')) return refuse(request, 'Demande illisible.');
   const me = await env.DB.prepare(
-    `SELECT p.id, p.name, m.crew_id AS crew, f.look FROM sessions s JOIN players p ON p.id = s.player_id
+    `SELECT p.id, p.name, p.banned, m.crew_id AS crew, f.look FROM sessions s JOIN players p ON p.id = s.player_id
      LEFT JOIN crew_members m ON m.player_id = p.id LEFT JOIN profiles f ON f.player_id = p.id WHERE s.token_hash = ?`,
   ).bind(await sha256(token)).first();
   if (!me) return refuse(request, 'Appareil déconnecté : entre à nouveau ton code.');
+  if (me.banned) return refuse(request, 'Le jeu en ligne est fermé pour ce compte.');
   if (!me.crew) return refuse(request, 'La coop se joue avec son équipage.');
   const { key } = checkName(url.searchParams.get('avec') ?? me.name);
   const host = key && await env.DB.prepare('SELECT p.id, m.crew_id AS crew FROM players p JOIN crew_members m ON m.player_id = p.id WHERE p.name_key = ?').bind(key).first();

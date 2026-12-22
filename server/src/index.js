@@ -58,7 +58,7 @@ async function sessionOf(request, env) {
   const m = /^Bearer (\w{20,100})$/.exec(request.headers.get('authorization') ?? '');
   if (!m) return null;
   return env.DB.prepare(
-    `SELECT s.token_hash AS tokenHash, s.device, p.id, p.name, p.google_hash IS NOT NULL AS google, p.tester FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.token_hash = ?`,
+    `SELECT s.token_hash AS tokenHash, s.device, p.id, p.name, p.google_hash IS NOT NULL AS google, p.tester, p.banned FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.token_hash = ?`,
   ).bind(await sha256(m[1])).first();
 }
 
@@ -299,7 +299,7 @@ async function writeTown(env, playerId, town, now) {
 async function readTown(url, env) {
   const { key } = checkName(url.searchParams.get('name'));
   const t = key && await env.DB.prepare(
-    'SELECT p.name, t.data FROM towns t JOIN players p ON p.id = t.player_id WHERE p.name_key = ?',
+    'SELECT p.name, t.data FROM towns t JOIN players p ON p.id = t.player_id WHERE p.name_key = ? AND p.banned = 0',
   ).bind(key).first();
   if (!t) throw new Refusal(404, 'Ce port n\'est pas ouvert aux visites.');
   return json({ name: t.name, town: JSON.parse(t.data) });
@@ -311,7 +311,7 @@ async function boards(env, me) {
   const lists = await env.DB.batch(keys.map((k) =>
     env.DB.prepare(
       `SELECT p.id, p.name, s.value FROM scores s JOIN players p ON p.id = s.player_id
-       WHERE s.board = ? AND p.hidden = 0 ORDER BY s.value DESC, s.at LIMIT ${TOP}`,
+       WHERE s.board = ? AND p.hidden = 0 AND p.banned = 0 ORDER BY s.value DESC, s.at LIMIT ${TOP}`,
     ).bind(k)));
   const out = {};
   keys.forEach((k, i) => {
@@ -321,7 +321,7 @@ async function boards(env, me) {
   if (far.length) {
     const ranks = await env.DB.batch(far.map((k) =>
       env.DB.prepare(
-        `SELECT (SELECT COUNT(*) FROM scores o JOIN players q ON q.id = o.player_id WHERE o.board = s.board AND o.value > s.value AND q.hidden = 0) + 1 AS rank
+        `SELECT (SELECT COUNT(*) FROM scores o JOIN players q ON q.id = o.player_id WHERE o.board = s.board AND o.value > s.value AND q.hidden = 0 AND q.banned = 0) + 1 AS rank
          FROM scores s WHERE s.board = ? AND s.player_id = ?`,
       ).bind(k, me.id)));
     far.forEach((k, i) => {
@@ -343,6 +343,10 @@ async function route(request, env) {
   }
   const me = await sessionOf(request, env);
   if (me) await seen(env, me);
+  // Banni : il garde sa partie en ligne, mais plus rien qui le mette devant les autres ou devant le développeur.
+  if (me?.banned && (at === 'POST /api/request' || at === 'GET /api/town' || at === 'GET /api/profile' || at.includes(' /api/crew/'))) {
+    throw new Refusal(403, at === 'POST /api/request' ? 'Tu ne peux plus envoyer de messages.' : 'Le jeu en ligne est fermé pour ce compte.');
+  }
   if (at === 'POST /api/request') return sendRequest(request, env, me);
   if (at === 'POST /api/google') return google(request, env, me);
   if (at === 'GET /api/boards') return boards(env, me);
