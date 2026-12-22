@@ -137,6 +137,9 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   `boss_fight.dart`, `sea_fights.dart` ; préhistoire : `prehistoric_fights.dart`, `chase_fights.dart` ; volcans :
   `volcanic_fights.dart`, `forge_fights.dart` ; espace : `astral_fights.dart`, `star_fights.dart`. `test/bosses_test.dart` y
   fait jouer un joueur automatique : un nouveau combat doit y dire où mettre le doigt (`ideal`).
+- **Durée des boss :** sans erreur, 15 à 35 s. Elle se règle par boss dans `bossStamina` (`lib/data/boss_stars.dart`), puis
+  `bossPar` suit. Ni couleur ni surbrillance qui donne la réponse : à partir de Jörmungandr, on cherche soi-même le prochain
+  numéro, et toucher un mauvais numéro fait rater le trait.
 - **Étoiles de boss (`lib/data/boss_stars.dart`) :** vaincu, sans erreur, assez vite. Payées une fois en perles, gardées à
   l'ascension. L'écran Boss (depuis la route et la carte des régions) les montre et permet de refaire sans récompense un
   boss déjà rencontré.

@@ -3799,7 +3799,7 @@ class DiveGame extends FlameGame {
         ),
       'mer_trait' => (
           tr('La mise à mort', 'The final strike'),
-          tr('Pose le doigt sur le 1 et trace un seul trait\nà travers tous les numéros, dans l\'ordre.\nNe lève pas le doigt !', 'Put your finger on 1 and draw a single stroke\nthrough every number, in order.\nDon\'t lift your finger!')
+          tr('Pose le doigt sur le 1 et trace un seul trait\nà travers tous les numéros, dans l\'ordre.\nNe touche pas un autre numéro en chemin !', 'Put your finger on 1 and draw a single stroke\nthrough every number, in order.\nDon\'t touch another number on the way!')
         ),
       'preh_traque' => (
           tr('La traque', 'The hunt'),

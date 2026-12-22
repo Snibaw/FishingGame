@@ -118,7 +118,7 @@ class _ConstellationFight extends _HuntFight {
 /// changent de sens, le requin plonge tout dans le noir, le corps du serpent ferme peu à peu l'écran.
 class _AstralEclipseFight extends _HuntFight {
   _AstralEclipseFight(super.g, super.fish) {
-    capture = 0.28;
+    capture = 0.36;
     hook = target = Offset(g.size.x / 2, g.size.y * 0.52 + 130);
     camY0 = g.hookY - g.size.y * 0.5;
     _spawnObstacles();
@@ -147,7 +147,7 @@ class _AstralEclipseFight extends _HuntFight {
   double _beam(int i) => _angle + (i + (i.isEven ? 1 : -1) * 0.31 * _tight) * (2 * pi / _beams);
 
   /// Rayon que laisse le corps du serpent.
-  double get _room => min(g.size.x * 0.5, 210) - (_coils ? 62 * ((capture - 0.28) / 0.72).clamp(0.0, 1.0) : 0) - 14;
+  double get _room => min(g.size.x * 0.5, 210) - (_coils ? 52 * ((capture - 0.36) / 0.64).clamp(0.0, 1.0) : 0) - 14;
 
   /// Noir total : une seconde toutes les six.
   double get _shade => !_dark || _night < 5 ? 0 : min(1.0, min((_night - 5) / 0.12, (6 - _night) / 0.12));
@@ -185,10 +185,10 @@ class _AstralEclipseFight extends _HuntFight {
     return best;
   }
 
-  double get _spin => (0.6 + 0.05 * _rank + 0.026 * _hits) * (g.stats.apexMode ? 1.3 : 1.0) * (_turns ? 0.85 : 1) * _way;
+  double get _spin => (0.6 + 0.05 * _rank + 0.026 * _hits / _stamina) * (g.stats.apexMode ? 1.1 : 1.0) * (_turns ? 0.85 : 1) * _way;
   Offset get _center => Offset(g.size.x / 2, g.size.y * 0.52);
   int get _beams => _rank == 0 && !g.stats.apexMode ? 2 : 3;
-  int get _obstacleCount => (_coils ? 2 : (_rank == 0 ? 3 : 4)) + (g.stats.apexMode ? 2 : 0);
+  int get _obstacleCount => (_coils ? 2 : (_rank == 0 ? 3 : 4)) + (g.stats.apexMode ? 1 : 0);
 
   void _spawnObstacles() {
     _obstacles.clear();

@@ -306,8 +306,8 @@ class _VolcanicPulseRingFight extends _HuntFight {
     final apex = g.stats.apexMode;
     capture = 0.0;
     // Le gardien demande deux touches par coup.
-    _goalHits = const [18, 18, 12, 21][(bossRank(fish.s) - 3).clamp(0, 3)] + (apex ? (_double ? 2 : 4) : 0);
-    _maxTimer = apex ? 34.0 : 40.0;
+    _goalHits = ((const [18, 18, 12, 21][(bossRank(fish.s) - 3).clamp(0, 3)] + (apex ? (_double ? 2 : 4) : 0)) * _stamina).round();
+    _maxTimer = (apex ? 37.0 : 40.0) * _stamina;
     _timer = _maxTimer;
     _baseSpeed = (0.46 + ((bossRank(fish.s) - 3) / 3).clamp(0.0, 1.0) * 0.14) * (apex ? 1.32 : 1.0);
     _speed = _baseSpeed;
@@ -357,7 +357,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
 
   double get _zoneWidth {
     final startW = (g.stats.thermalZone * (_apex ? 0.56 : 0.74)).clamp(0.14, 0.24);
-    return (startW - _hits * (_apex ? 0.009 : 0.008)).clamp(_apex ? 0.048 : 0.064, 0.24) * (_turtle ? 1.7 : 1);
+    return (startW - _hits / _stamina * (_apex ? 0.009 : 0.008)).clamp(_apex ? 0.048 : 0.064, 0.24) * (_turtle ? 1.7 : 1);
   }
 
   void _pickZone() {
@@ -417,7 +417,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
     if (_pause > 0) return;
     _taps++;
     // Accélération à chaque appui !
-    _speed = min(1.28, _baseSpeed + _taps * 0.025);
+    _speed = min(1.28, _baseSpeed + _taps / _stamina * 0.025);
     if (_double && !_half && _inArc(_pos, _zoneStart, _zoneWidth)) {
       _half = true;
       Feel.medium();
@@ -545,8 +545,8 @@ class _VolcanicReverseRingFight extends _HuntFight {
   _VolcanicReverseRingFight(super.g, super.fish) {
     final apex = g.stats.apexMode;
     capture = 0.0;
-    _goalHits = (bossRank(fish.s) >= 7 ? 22 : 18) + (apex ? 4 : 0);
-    _maxTimer = apex ? 34.0 : 40.0;
+    _goalHits = (((bossRank(fish.s) >= 7 ? 22 : 18) + (apex ? 4 : 0)) * _stamina).round();
+    _maxTimer = (apex ? 37.0 : 40.0) * _stamina;
     _timer = _maxTimer;
     _baseSpeed = (0.42 + ((bossRank(fish.s) - 6) / 2).clamp(0.0, 1.0) * 0.10) * (apex ? 1.32 : 1.0);
     _speed = _baseSpeed;
@@ -589,7 +589,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
 
   double get _zoneWidth {
     final startW = (g.stats.thermalZone * (_apex ? 0.54 : 0.72)).clamp(0.14, 0.23);
-    return (startW - _hits * (_apex ? 0.008 : 0.007)).clamp(_apex ? 0.048 : 0.062, 0.23);
+    return (startW - _hits / _stamina * (_apex ? 0.008 : 0.007)).clamp(_apex ? 0.048 : 0.062, 0.23);
   }
 
   /// Téléporte instantanément la zone dorée à un tout autre endroit du cercle (loin de l'ancienne et de l'aiguille).
@@ -653,7 +653,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
     _taps++;
     // Inversion du sens + accélération à chaque appui !
     _dir = -_dir;
-    _speed = min(1.22, _baseSpeed + _taps * 0.022);
+    _speed = min(1.22, _baseSpeed + _taps / _stamina * 0.022);
     final burnt = _burn && _inArc(_pos, _fake, _zoneWidth);
     if (_inArc(_pos, _zoneStart, _zoneWidth)) {
       _hits++;

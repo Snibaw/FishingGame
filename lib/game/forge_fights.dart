@@ -35,7 +35,7 @@ abstract class _ForgeFight extends _HuntFight {
   void _bad(double x, String text) {
     _cold = 1;
     errors++;
-    capture -= _isApex ? x * 1.3 : x;
+    _hurt(_isApex ? x * 1.3 : x);
     shake = 0.3;
     g._floaters.add(_Floater(text, g.size.x / 2, _c.dy + g.camY - _r - 46, const Color(0xFFFF8A80), big: true));
     Feel.heavy();
@@ -92,7 +92,7 @@ class _HammerFight extends _ForgeFight {
     if (_wait > 0) {
       _wait -= dt;
     } else {
-      capture -= dt * 0.01;
+      _leak(dt * 0.01);
       _k += dt / _time;
       if (_off > _half) {
         _bad(0.07, tr('Trop tard', 'Too late'));
@@ -243,7 +243,7 @@ class _ChimneyFight extends _ForgeFight {
   @override
   void update(double dt) {
     _tick(dt);
-    capture -= dt * 0.006;
+    _leak(dt * 0.006);
     for (final (i, v) in vents.indexed) {
       v.puff = max(0, v.puff - dt * 1.6);
       v.burst = max(0, v.burst - dt * 1.8);
@@ -388,7 +388,7 @@ class _HeartFight extends _ForgeFight {
   int _finale = -1;
 
   static const _goldAt = 0.75;
-  double get _rush => (1 + min(0.85, 0.022 * _hits)) * _pace;
+  double get _rush => (1 + min(0.85, 0.022 * _hits / _stamina)) * _pace;
   double get _travel => (_finale > 0 ? 0.85 : 1.35) / _rush;
   double get _gap => (_finale > 0 ? 0.6 : (_pairs ? 1.55 : 1.15)) / _rush;
   bool get _pairs => _finale <= 0 && (_kind == 0 || (_kind == 2 && _beats % 3 == 0));
@@ -405,7 +405,7 @@ class _HeartFight extends _ForgeFight {
   void update(double dt) {
     _tick(dt);
     _beat = max(0, _beat - dt * 4);
-    capture -= dt * 0.008;
+    _leak(dt * 0.008);
     _next -= dt;
     if (_kind == 2 && _finale < 0 && capture > 0.72) {
       _finale = 10;

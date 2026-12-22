@@ -2,9 +2,12 @@ part of 'dive_game.dart';
 
 /// Un point que le ping éclaire : il faut le toucher de mémoire. Un leurre se reconnaît à sa couleur.
 class _Spot {
-  _Spot(this.at, {this.decoy = false});
+  _Spot(this.at, {this.decoy = false, this.from = 0, this.to = 0});
   Offset at;
   final bool decoy;
+
+  /// Quand il s'éclaire, en secondes depuis le ping.
+  final double from, to;
   bool hit = false;
 
   /// Éclat qui reste un instant là où on l'a touché, ou là où on l'a oublié.
@@ -13,8 +16,8 @@ class _Spot {
 
 /// Monde 1, quatrième palier : la chasse à l'aveugle. Il fait noir, un ping éclaire ses points
 /// une demi-seconde, puis il faut les toucher de mémoire.
-/// Le cachalot envoie le ping à son rythme, le grande-gueule ajoute des leurres rouges,
-/// les points du calmar colossal changent de place et clignotent une fois au bon endroit.
+/// Le cachalot revient de plus en plus vite, la lanterne du grande-gueule montre ses points un par un, leurres rouges
+/// compris, le calmar colossal montre trois points sur lui puis trois dans le noir : il faut toucher les six.
 class _BlindFight extends _HuntFight {
   _BlindFight(super.g, super.fish) {
     capture = 0.3;
@@ -32,14 +35,12 @@ class _BlindFight extends _HuntFight {
   final List<_Spot> _gone = [];
 
   int get _kind => (bossRank(fish.s) - 10).clamp(0, 2);
-  double get _show => max(0.38, 0.6 - 0.02 * _rounds) * (_isApex ? 0.85 : 1);
-  int get _count => (3 + (capture > 0.5 ? 1 : 0) + (capture > 0.75 ? 1 : 0) + _kind ~/ 2).clamp(3, 5);
-  double get _time => _show + (_kind == 2 ? 1.0 : 0.5) + 0.52 * spots.where((s) => !s.decoy).length;
+  /// Durée d'un éclat : tous les points à la fois, un par un (grande-gueule) ou en deux groupes (calmar colossal).
+  double get _flash => switch (_kind) { 1 => max(0.26, 0.4 - 0.015 * _rounds), 2 => max(0.5, 0.75 - 0.03 * _rounds), _ => max(0.38, 0.6 - 0.02 * _rounds) } * (_isApex ? 0.85 : 1);
+  int get _count => _kind == 2 ? 6 : 3 + (capture > 0.5 ? 1 : 0) + (capture > 0.75 ? 1 : 0);
 
-  /// Le calmar colossal déplace ses points juste après le ping, puis les montre un éclair.
-  double get _moveAt => _show + 0.3;
-  static const _blink = 0.32;
-  bool _moved = false;
+  /// Fin des éclats, puis fin de la manche.
+  double _show = 0.6, _time = 3;
 
   @override
   double get _len => min(g.size.x * 0.84, 340);
@@ -67,16 +68,13 @@ class _BlindFight extends _HuntFight {
       if (_wait <= 0) _ping();
     } else {
       _age += dt;
-      capture -= dt * (0.016 + 0.002 * _rounds);
-      if (_kind == 2 && !_moved && _age > _moveAt) {
-        _moved = true;
-        _place([for (final s in spots) if (!s.hit) s]);
-        Feel.light();
-      }
+      _leak(dt * (0.016 + 0.002 * min(_rounds, 8)));
+      // Le deuxième éclat du calmar colossal, loin de lui.
+      if (_kind == 2 && _age >= spots.last.from && _age - dt < spots.last.from) Feel.light();
       if (_age > _time) {
         errors++;
         final missed = spots.where((s) => !s.hit && !s.decoy).length;
-        capture -= 0.05 * missed;
+        _hurt((_kind == 2 ? 0.03 : 0.05) * missed);
         g._floaters.add(_Floater(tr('Trop lent !', 'Too slow!'), g.size.x / 2, g.camY + g.size.y * 0.4, const Color(0xFFFF8A80), big: true));
         Feel.heavy();
         _endRound();
@@ -86,12 +84,21 @@ class _BlindFight extends _HuntFight {
   }
 
   void _ping() {
-    spots
-      ..clear()
-      ..addAll([for (var i = 0; i < _count; i++) _Spot(_c), if (_kind == 1) for (var i = 0; i < 1 + _rounds.clamp(0, 2); i++) _Spot(_c, decoy: true)]);
-    _place(spots);
+    spots.clear();
+    final f = _flash, n = _count;
+    if (_kind == 1) {
+      // Sa lanterne passe d'un point à l'autre, bons et leurres mêlés.
+      final decoys = [for (var i = 0; i < n + 1 + min(_rounds, 2); i++) i >= n]..shuffle(g.rng);
+      spots.addAll([for (final (i, d) in decoys.indexed) _Spot(_c, decoy: d, from: i * f, to: (i + 1) * f)]);
+    } else {
+      spots.addAll([for (var i = 0; i < n; i++) if (_kind == 2 && i >= 3) _Spot(_c, from: f + 0.25, to: 2 * f + 0.25) else _Spot(_c, to: f)]);
+    }
+    for (final (i, s) in spots.indexed) {
+      s.at = _spotFor(spots.take(i), outside: _kind == 2 && i >= 3);
+    }
+    _show = spots.map((s) => s.to).reduce(max);
+    _time = _show + (_kind == 2 ? 0.9 : 0.6) + (_kind == 0 ? 0.52 : 0.62) * n;
     _hunting = true;
-    _moved = false;
     _age = 0;
     _wave = 0;
     _rounds++;
@@ -99,25 +106,24 @@ class _BlindFight extends _HuntFight {
     Feel.play(Sfx.accroche, volume: 0.5);
   }
 
-  /// Répartit des points sur son corps, assez loin les uns des autres pour un doigt.
-  void _place(List<_Spot> which) {
-    final hh = max(_len * fishHeightRatio(fish.s), _len * 0.72);
-    final done = [for (final s in spots) if (!which.contains(s)) s.at];
-    for (final s in which) {
-      var best = _c;
-      var bestD = -1.0;
-      for (var i = 0; i < 40; i++) {
-        final p = _c + Offset((g.rng.nextDouble() - 0.5) * 0.9 * _len, (g.rng.nextDouble() - 0.5) * hh);
-        final d = done.isEmpty ? 999.0 : done.map((o) => (o - p).distance).reduce(min);
-        if (d > bestD) {
-          bestD = d;
-          best = p;
-        }
-        if (d > 96) break;
+  /// Une place sur son corps ou, [outside], dans le noir autour de lui : toujours assez loin des autres pour un doigt.
+  Offset _spotFor(Iterable<_Spot> placed, {bool outside = false}) {
+    final hh = _kind == 2 ? _len * 0.62 : max(_len * fishHeightRatio(fish.s), _len * 0.72);
+    final body = Rect.fromCenter(center: _c, width: _len * 0.9, height: hh);
+    final area = outside ? Rect.fromLTRB(36, 200, g.size.x - 36, g.size.y - 110) : body;
+    var best = _c;
+    var bestD = -1.0;
+    for (var i = 0; i < 80; i++) {
+      final p = Offset(area.left + g.rng.nextDouble() * area.width, area.top + g.rng.nextDouble() * area.height);
+      if (outside && body.inflate(24).contains(p)) continue;
+      final d = placed.isEmpty ? 999.0 : placed.map((o) => (o.at - p).distance).reduce(min);
+      if (d > bestD) {
+        bestD = d;
+        best = p;
       }
-      s.at = best;
-      done.add(best);
+      if (d > 100) break;
     }
+    return best;
   }
 
   void _endRound() {
@@ -128,8 +134,8 @@ class _BlindFight extends _HuntFight {
     spots.clear();
     _hunting = false;
     _toC = Offset(g.size.x * (0.44 + 0.12 * g.rng.nextDouble()), g.size.y * (0.44 + 0.16 * g.rng.nextDouble()));
-    // Le cachalot choisit son moment : parfois tout de suite, parfois après un long silence.
-    _wait = _kind == 0 ? 0.35 + 1.5 * g.rng.nextDouble() : max(0.4, 0.75 - 0.03 * _rounds);
+    // Le cachalot laisse de moins en moins souffler : à la fin il revient presque aussitôt.
+    _wait = _kind == 0 ? max(0.18, 1.7 - 0.17 * _rounds) * (0.85 + 0.3 * g.rng.nextDouble()) : max(0.4, 0.75 - 0.03 * _rounds);
   }
 
   @override
@@ -142,7 +148,7 @@ class _BlindFight extends _HuntFight {
     if (best == null) return;
     if ((best.at - p).distance > 58) {
       errors++;
-      capture -= 0.045;
+      _hurt(0.045);
       Feel.light();
       g._floaters.add(_Floater(tr('À côté !', 'Missed!'), p.dx, p.dy + g.camY - 24, const Color(0xFFFF8A80)));
       return;
@@ -156,7 +162,7 @@ class _BlindFight extends _HuntFight {
       _bitten(tr('Un leurre !', 'A decoy!'));
       return;
     }
-    _gain(0.034, tr('Touché !', 'Hit!'), best.at - const Offset(0, 30));
+    _gain(_kind == 2 ? 0.026 : 0.034, tr('Touché !', 'Hit!'), best.at - const Offset(0, 30));
     Feel.play(Sfx.ferre, volume: 0.5);
     if (spots.every((s) => s.hit || s.decoy)) {
       _gain(0.03, tr('Tous !', 'All of them!'), _c - Offset(0, _len * 0.3));
@@ -167,26 +173,21 @@ class _BlindFight extends _HuntFight {
   @override
   void move(Offset p) {}
 
-  /// Les points se voient pendant le ping, puis (calmar colossal) un éclair au nouvel endroit.
-  double get _light {
-    if (!_hunting) return 0;
-    if (_age < _show) return 1 - Curves.easeIn.transform(_age / _show) * 0.5;
-    if (_kind == 2 && _moved && _age < _moveAt + _blink) return 1;
-    return 0;
-  }
+  /// Éclat d'un point : plein quand il s'allume, plus faible juste avant de s'éteindre.
+  double _light(double from, double to) => !_hunting || _age < from || _age >= to ? 0 : 1 - Curves.easeIn.transform((_age - from) / (to - from)) * 0.5;
 
   @override
-  Offset? ideal() => !_hunting || _age < _show * 0.6 || (_kind == 2 && !_moved)
+  Offset? ideal() => !_hunting || _age < (_kind == 0 ? _show * 0.6 : _show)
       ? null
       : spots.where((s) => !s.hit && !s.decoy).map((s) => s.at).firstOrNull;
 
   @override
   void render(Canvas canvas, double w, double h) {
     canvas.drawRect(Rect.fromLTWH(-20, -20, w + 40, h + 40), Paint()..color = const Color(0xF0010911));
-    final lit = _light;
+    final lit = _light(0, _kind == 0 ? _show : _flash);
     // On le devine à peine dans le noir ; le ping le dévoile.
     final body = Rect.fromCenter(center: _c, width: _len * 1.4, height: _len * 1.3);
-    canvas.saveLayer(body, Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.07 + 0.75 * (_age < _show && _hunting ? lit : 0)));
+    canvas.saveLayer(body, Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.07 + 0.75 * lit));
     g._drawBossFish(canvas, fish.s, _c, length: _len, wobble: t * 4, variant: fish.variant, showMouth: false);
     canvas.restore();
     if (_wave < 0.9) {
@@ -203,7 +204,8 @@ class _BlindFight extends _HuntFight {
       }
     }
     for (final s in spots) {
-      if (!s.hit && lit > 0) _drawSpot(canvas, s.at, s.decoy ? const Color(0xFFFF3D3D) : const Color(0xFFFFD166), lit);
+      final a = _light(s.from, s.to);
+      if (!s.hit && a > 0) _drawSpot(canvas, s.at, s.decoy ? const Color(0xFFFF3D3D) : const Color(0xFFFFD166), a);
     }
     for (final s in [..._gone, ...spots.where((s) => s.hit)]) {
       if (s.flash <= 0) continue;
@@ -221,7 +223,23 @@ class _BlindFight extends _HuntFight {
       final r = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(w / 2, h - 70), width: (w - 120) * k, height: 8), const Radius.circular(4));
       canvas.drawRRect(r, Paint()..color = k < 0.3 ? const Color(0xFFFF5252) : const Color(0xFF4DD0E1));
     }
-    _drawBar(canvas, w, tr('Retiens ses points, puis touche-les dans le noir !', 'Remember its points, then tap them in the dark!'));
+    // Combien il en reste à trouver.
+    if (_hunting) {
+      final all = [for (final s in spots) if (!s.decoy) s]..sort((a, b) => a.hit == b.hit ? 0 : (a.hit ? -1 : 1));
+      for (final (i, s) in all.indexed) {
+        final at = Offset(w / 2 + (i - (all.length - 1) / 2) * 24, h - 94);
+        if (s.hit) canvas.drawCircle(at, 7, Paint()..color = const Color(0xFFFFD166));
+        canvas.drawCircle(at, 7, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = const Color(0xCCFFFFFF));
+      }
+    }
+    _drawBar(
+        canvas,
+        w,
+        switch (_kind) {
+          1 => tr('Sa lanterne montre les points un par un. Évite les rouges !', 'Its lantern shows the points one by one. Avoid the red ones!'),
+          2 => tr('Trois points sur lui, puis trois dans le noir : touche les six !', 'Three points on it, then three in the dark: tap all six!'),
+          _ => tr('Retiens ses points, puis touche-les dans le noir !', 'Remember its points, then tap them in the dark!'),
+        });
   }
 
   void _drawSpot(Canvas canvas, Offset at, Color color, double a) {
@@ -254,7 +272,7 @@ class _StrokeFight extends _HuntFight {
   int get _kind => (bossRank(fish.s) - 13).clamp(0, 2);
   bool get _open => _wait <= 0;
   int get _count => (4 + _strokes ~/ 2 + (_kind == 0 ? 0 : 1)).clamp(4, _kind == 0 ? 6 : 7);
-  double get _spin => switch (_kind) { 1 => 0.28 + 0.03 * _strokes, 2 => 0.5 + 0.06 * _strokes, _ => 0 };
+  double get _spin => switch (_kind) { 1 => 0.28 + 0.03 * _strokes, 2 => 0.36 + 0.04 * _strokes, _ => 0 };
 
   @override
   double get _len => min(g.size.x * 0.82, 330);
@@ -304,7 +322,7 @@ class _StrokeFight extends _HuntFight {
       if (_open) _newPoints();
     } else {
       _left -= dt;
-      capture -= dt * 0.014;
+      _leak(dt * 0.014);
       if (_left <= 0) _fail(_kind == 0 ? tr('Il se referme !', 'It closes up!') : tr('Trop lent !', 'Too slow!'), 0.1);
     }
     _checkEnd();
@@ -315,14 +333,17 @@ class _StrokeFight extends _HuntFight {
     _next = 0;
     pts.clear();
     if (_kind == 1) {
-      // Tout le tour du serpent, dans un sens ou dans l'autre.
-      final a0 = g.rng.nextDouble() * 2 * pi, way = g.rng.nextBool() ? 1 : -1;
-      for (var i = 0; i < n; i++) {
-        pts.add(Offset(a0 + way * i * 2 * pi / n, 0));
-      }
+      // Tout le tour du serpent, dans le désordre : jamais une simple ronde.
+      final a0 = g.rng.nextDouble() * 2 * pi;
+      final slots = List.generate(n, (i) => i);
+      bool round() => [for (var i = 1; i < n; i++) (slots[i] - slots[i - 1]) % n].where((d) => d == 1 || d == n - 1).length > 2;
+      do {
+        slots.shuffle(g.rng);
+      } while (round());
+      pts.addAll([for (final k in slots) Offset(a0 + k * 2 * pi / n, 0)]);
     } else {
-      final rx = _kind == 2 ? g.size.x * 0.36 : _len * 0.46, ry = _kind == 2 ? rx : max(_len * 0.3, _len * fishHeightRatio(fish.s) * 0.5);
-      var minD = 100.0;
+      final rx = _kind == 2 ? g.size.x * 0.39 : _len * 0.46, ry = _kind == 2 ? rx * 1.15 : max(_len * 0.42, _len * fishHeightRatio(fish.s) * 0.5);
+      var minD = 112.0;
       for (var i = 0; i < n; i++) {
         for (var tries = 0;; tries++) {
           final a = g.rng.nextDouble() * 2 * pi, r = sqrt(g.rng.nextDouble());
@@ -335,13 +356,18 @@ class _StrokeFight extends _HuntFight {
         }
       }
     }
-    _full = _left = max(1.3 + 0.26 * n, 1.5 + 0.44 * n - 0.11 * _strokes) + (_kind == 1 ? 0.5 : 0);
+    // De quoi chercher les numéros, puis de quoi tracer. Le temps se resserre un peu à chaque coup réussi.
+    _full = _left = switch (_kind) {
+      0 => max(2.0 + 0.32 * n, 2.3 + 0.46 * n - 0.1 * _strokes),
+      1 => max(2.4 + 0.5 * n, 3.0 + 0.6 * n - 0.1 * _strokes),
+      _ => max(3.4 + 0.65 * n, 4.0 + 0.75 * n - 0.1 * _strokes),
+    };
     Feel.light();
   }
 
   void _fail(String why, double cost) {
     errors++;
-    capture -= _isApex ? cost * 1.4 : cost;
+    _hurt(_isApex ? cost * 1.4 : cost);
     shake = 0.3;
     Feel.heavy();
     g._floaters.add(_Floater(why, g.size.x / 2, g.camY + g.size.y * 0.36, const Color(0xFFFF8A80), big: true));
@@ -366,11 +392,14 @@ class _StrokeFight extends _HuntFight {
     final from = _trail.last;
     if ((p - from).distance < 2) return;
     _trail.add(p);
-    // Un doigt rapide saute des images : on regarde tout le segment.
+    // Un doigt rapide saute des images : on regarde tout le segment. Toucher un numéro trop tôt fait tout rater.
     while (_next < pts.length && _distTo(_at(_next), from, p) < 40) {
       _next++;
       Feel.medium();
       Feel.play(Sfx.ferre, volume: 0.35);
+    }
+    for (var i = _next + 1; i < pts.length; i++) {
+      if (_distTo(_at(i), from, p) < _wrongAt) return _fail(tr('Mauvais numéro !', 'Wrong number!'), 0.08);
     }
     if (_next < pts.length) return;
     _strokes++;
@@ -382,6 +411,9 @@ class _StrokeFight extends _HuntFight {
     Feel.play(Sfx.ferre);
     _reset(_kind == 0 ? 1.1 : 0.65);
   }
+
+  /// À cette distance, le trait touche un numéro : un peu moins que son dessin, pour pouvoir le frôler.
+  static const _wrongAt = 19.0;
 
   static double _distTo(Offset p, Offset a, Offset b) {
     final ab = b - a;
@@ -396,7 +428,21 @@ class _StrokeFight extends _HuntFight {
   }
 
   @override
-  Offset? ideal() => _open && pts.isNotEmpty ? _at(min(_drawing ? _next : 0, pts.length - 1)) : null;
+  Offset? ideal() {
+    if (!_open || pts.isEmpty) return null;
+    final goal = _at(min(_drawing ? _next : 0, pts.length - 1));
+    if (!_drawing || _trail.isEmpty) return goal;
+    // Un mauvais numéro sur le chemin : il le contourne.
+    final from = _trail.last;
+    for (var i = _next + 1; i < pts.length; i++) {
+      final p = _at(i);
+      if ((goal - from).distance < (p - from).distance || _distTo(p, from, goal) > 40) continue;
+      final side = Offset(-(goal - from).dy, (goal - from).dx) / (goal - from).distance;
+      final left = (p - from).dx * side.dx + (p - from).dy * side.dy > 0;
+      return p + side * (left ? -58.0 : 58.0);
+    }
+    return goal;
+  }
 
   @override
   void render(Canvas canvas, double w, double h) {
@@ -426,23 +472,16 @@ class _StrokeFight extends _HuntFight {
     }
     if (_open && pts.isNotEmpty) {
       final at = [for (var i = 0; i < pts.length; i++) _at(i)];
-      // Le chemin à suivre, en pointillés légers.
-      final dots = Paint()..color = const Color(0x88FFFFFF);
-      for (var i = max(0, _next - 1); i < at.length - 1; i++) {
-        final d = at[i + 1] - at[i];
-        for (var s = 34.0; s < d.distance - 28; s += 13) {
-          canvas.drawCircle(at[i] + d / d.distance * s, 2, dots);
-        }
-      }
       if (_drawing && _trail.isNotEmpty) _drawStroke(canvas, _trail, 1);
       for (var i = at.length - 1; i >= 0; i--) {
         final done = _drawing && i < _next;
-        final next = i == (_drawing ? _next : 0);
+        // Seul l'isopode montre le prochain numéro : ensuite, à toi de le chercher.
+        final next = _kind == 0 && i == (_drawing ? _next : 0);
         final r = next ? 24.0 + 3 * sin(t * 9) : 20.0;
         if (next) {
           canvas.drawCircle(at[i], 44, Paint()..shader = Gradient.radial(at[i], 44, const [Color(0xAAFFD166), Color(0x00FFD166)]));
         }
-        canvas.drawCircle(at[i], r, Paint()..color = done ? const Color(0xFFFFD166) : (next ? const Color(0xFFFF7A59) : const Color(0xFFB2533F)));
+        canvas.drawCircle(at[i], r, Paint()..color = done ? const Color(0xFFFFD166) : (next || _kind > 0 ? const Color(0xFFFF7A59) : const Color(0xFFB2533F)));
         canvas.drawCircle(
             at[i],
             r,
@@ -457,7 +496,7 @@ class _StrokeFight extends _HuntFight {
       canvas.drawRRect(r, Paint()..color = k < 0.3 ? const Color(0xFFFF5252) : const Color(0xFFFFD166));
     }
     if (_slash > 0) _drawStroke(canvas, _slashPath, _slash);
-    _drawBar(canvas, w, tr('Un seul trait, dans l\'ordre, sans lever le doigt !', 'One stroke, in order, without lifting your finger!'));
+    _drawBar(canvas, w, tr('Un seul trait, dans l\'ordre, sans toucher un autre numéro !', 'One stroke, in order, without touching another number!'));
   }
 
   void _drawStroke(Canvas canvas, List<Offset> line, double a) {

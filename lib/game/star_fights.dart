@@ -21,7 +21,7 @@ abstract class _StarFight extends _HuntFight {
 
   void _slip(String text, double cost) {
     errors++;
-    capture -= _isApex ? cost * 1.3 : cost;
+    _hurt(_isApex ? cost * 1.3 : cost);
     shake = 0.35;
     Feel.heavy();
     g._floaters.add(_Floater(text, g.size.x / 2, g.camY + g.size.y * 0.3, const Color(0xFFFF8A80), big: true));
@@ -344,7 +344,7 @@ class _SlingFight extends _StarFight {
       _checkEnd();
       return;
     }
-    capture -= dt * 0.012;
+    _leak(dt * 0.012);
     _sinceAimed = _ready && _aimed() ? 0 : _sinceAimed + dt;
     final f = _finger;
     final centre = _holes[_hole];
@@ -616,7 +616,7 @@ class _MemoryFight extends _StarFight {
       _turn = min(1, _turn + dt / 0.85);
     } else {
       _left -= dt;
-      capture -= dt * 0.01;
+      _leak(dt * 0.01);
       if (_left <= 0) {
         _slip(tr('Oubliée !', 'Forgotten!'), 0.1);
         _stars.clear();
@@ -783,7 +783,7 @@ class _CrunchFight extends _StarFight {
     _tick(dt);
     if (_isApex) dt *= 1.1;
     _stateT += dt;
-    if (_state > 0) capture -= dt * 0.006;
+    if (_state > 0) _leak(dt * 0.006);
     switch (_state) {
       case 0:
         if (_stateT >= (_cycles == 0 && _stars.isEmpty ? 0.6 : 0)) _deal();

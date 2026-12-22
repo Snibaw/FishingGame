@@ -150,7 +150,7 @@ class _TrackerFight extends _ArenaFight {
   /// Mordu : il lâche du terrain un instant, le temps de repartir.
   void _caught(String text) {
     _bitten(text);
-    capture -= 0.06;
+    _hurt(0.06);
     _safe = 1.5;
     _rush = _warnT = 0;
     _lagNow = min(1.7, _lagNow + 0.5);
@@ -343,7 +343,7 @@ class _EyesFight extends _ArenaFight {
         if (!_bit && _inBody(hook, head)) {
           _bit = true;
           _bitten(tr('Croqué !', 'Bitten!'));
-          capture -= 0.08;
+          _hurt(0.08);
         }
         if (head - _bodyLen > _reach) {
           if (_kind == 0 && !_claws) {
@@ -538,7 +538,7 @@ class _JawsFight extends _TrackerFight {
         if (_stateT - dt < _shut && _stateT >= _shut) {
           if ((hook.dx - _gap).abs() > _gapW / 2 - 8) {
             _bitten(tr('Croqué !', 'Bitten!'));
-            capture -= 0.12;
+            _hurt(0.12);
           } else {
             _gain(_kind == 2 ? 0.075 : 0.11, tr('Passé !', 'Through!'), hook - const Offset(0, 50));
           }

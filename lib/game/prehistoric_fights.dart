@@ -26,6 +26,10 @@ abstract class _HuntFight implements _Fight {
 
   double get _len => min(g.size.x * 0.8, 320);
 
+  /// Endurance du boss : les gains et les fuites de la barre sont divisés par elle, le combat dure d'autant plus.
+  /// Les erreurs le sont moins, sinon un long combat les pardonnerait toutes.
+  late final double _stamina = bossStaminaOf(fish.s);
+
   bool get _isApex => fish.s.boss && g.stats.apexMode;
 
   void _common(double dt) {
@@ -37,7 +41,7 @@ abstract class _HuntFight implements _Fight {
   }
 
   void _gain(double x, String text, Offset at) {
-    capture += _isApex ? x * 0.78 : x;
+    capture += (_isApex ? x * 0.78 : x) / _stamina;
     g._floaters.add(_Floater(text, at.dx, at.dy + g.camY, const Color(0xFFFFD166), big: true));
     Feel.medium();
   }
@@ -45,9 +49,14 @@ abstract class _HuntFight implements _Fight {
   /// Erreurs du combat : sans aucune, il rapporte une étoile.
   int errors = 0;
 
+  void _hurt(double x) => capture -= x / sqrt(_stamina);
+
+  /// La barre fuit toute seule de cette part.
+  void _leak(double x) => capture -= x / _stamina;
+
   void _bitten(String text) {
     errors++;
-    capture -= _isApex ? 0.30 : 0.20;
+    _hurt(_isApex ? 0.25 : 0.20);
     shake = 0.5;
     g.flash = max(g.flash, 0.3);
     g._floaters.add(_Floater(text, g.hookX, g.hookY - 30, const Color(0xFFFF5252), big: true));
@@ -328,7 +337,7 @@ class _RedZoneFight extends _ArenaFight {
           Feel.medium();
           if ((hook - z.c).distance < z.r) {
             _bitten(tr('Croqué !', 'Bitten!'));
-            capture -= 0.05;
+            _hurt(0.05);
           }
         }
         if (zones.every((z) => z.done)) {
@@ -538,7 +547,7 @@ class _LaneFight extends _ArenaFight {
           if ((across - l.pos).abs() < _band / 2 && a < l.head && a > l.head - _bodyLen) {
             l.hit = true;
             _bitten(tr('Croqué !', 'Bitten!'));
-            capture -= 0.1;
+            _hurt(0.1);
           }
         }
         if (capture > 0 && allOut) {
