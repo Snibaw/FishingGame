@@ -258,6 +258,31 @@ class Town {
     shards += gains['shard'] ?? 0;
   }
 
+  // --- Coups de pouce ---
+
+  Map<String, int> _divePart(double share) {
+    final gains = {'coin': _cap(diveGold * share), 'scale': (diveScales * share).round()};
+    _give(gains);
+    p._changed();
+    return gains;
+  }
+
+  /// Ce qu'un visiteur m'a laissé : une caisse (les gains rendus), ou un lieu qui avance ([Place] rendu).
+  /// Un lieu que je n'ai pas devient une caisse.
+  ({Place? place, Map<String, int> gains}) receiveBoost(String what, [DateTime? now]) {
+    final t = places.values.where((t) => t.place.name == what).firstOrNull;
+    if (t == null) return (place: null, gains: _divePart(boostCrate));
+    for (var i = 0; i < t.since.length; i++) {
+      final filled = min(1.0, fill(t, i, now) + boostSpeed);
+      t.since[i] = _ms(now) - (filled * hours(t) * 3600000).round();
+    }
+    p._changed();
+    return (place: t.place, gains: const {});
+  }
+
+  /// Le merci pour le coup de pouce donné chez un ami.
+  Map<String, int> thankBoost() => _divePart(boostThanks);
+
   // --- Criée ---
 
   /// Délai entre deux commandes : un quart d'heure, moitié moins avec le stock au maximum.

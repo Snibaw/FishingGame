@@ -209,4 +209,22 @@ void main() {
     expect((odd.fish, odd.boats.length, odd.aquarium.length, odd.trophies.length), (null, 0, 0, 0));
     expect(TownView.read(const {}).levels, isEmpty);
   });
+
+  test('coup de pouce : une caisse, ou un lieu qui avance de moitié', () {
+    final p = Player()..ascensions = 3;
+    p.gold = 1000000000;
+    final now = DateTime(2026, 12, 23, 12);
+    p.town.build(Place.huitres, now);
+    final t = p.town.places[Place.huitres]!;
+    expect(p.town.receiveBoost('huitres', now).place, Place.huitres);
+    expect(p.town.fill(t, 0, now), closeTo(boostSpeed, 0.001));
+    p.town.receiveBoost('huitres', now);
+    expect(p.town.fill(t, 0, now), 1);
+    // Un lieu que je n'ai pas : une caisse à la place.
+    final before = p.gold;
+    final got = p.town.receiveBoost('cale', now);
+    expect(got.place, isNull);
+    expect(p.gold, before + got.gains['coin']!);
+    expect(p.town.thankBoost()['coin'], greaterThan(0));
+  });
 }

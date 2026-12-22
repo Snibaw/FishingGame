@@ -80,6 +80,10 @@ enum TownUpgrade {
   int nacreAt(int level) => level + 1 >= 50 && (level + 1) % 5 == 0 ? level - 29 : 0;
 }
 
+/// Coup de pouce d'un équipier en visite : la caisse qu'il laisse et le merci qu'il reçoit (en plongées moyennes,
+/// or et écailles), ou la part du temps de production d'un lieu qu'il fait gagner.
+const boostCrate = 0.5, boostThanks = 0.25, boostSpeed = 0.5;
+
 /// Le deuxième poste de marin s'ouvre à ce niveau (somme des trois améliorations).
 const secondPostLevel = 10;
 

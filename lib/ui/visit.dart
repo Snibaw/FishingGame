@@ -8,6 +8,7 @@ import '../game/feel.dart';
 import '../game/boat_painter.dart' show BoatArt;
 import '../game/sprites.dart';
 import '../lang.dart';
+import '../state/crew.dart';
 import '../state/online.dart';
 import '../state/player.dart';
 import '../state/visit.dart';
@@ -66,6 +67,12 @@ class _VisitScreenState extends State<VisitScreen> with SingleTickerProviderStat
                 bottom: 12 + MediaQuery.paddingOf(context).bottom,
                 child: const TownBack(),
               ),
+              if (snap.data case final v?)
+                Positioned(
+                  right: 12,
+                  bottom: 14 + MediaQuery.paddingOf(context).bottom,
+                  child: _BoostButton(name: widget.name, view: v),
+                ),
             ]),
           ),
         ),
@@ -150,6 +157,57 @@ class _VisitScreenState extends State<VisitScreen> with SingleTickerProviderStat
         ]),
       ),
     );
+  }
+}
+
+/// Chez un équipier : une caisse ou un lieu à avancer, une fois par jour.
+class _BoostButton extends StatelessWidget {
+  const _BoostButton({required this.name, required this.view});
+  final String name;
+  final TownView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final crew = Crew.instance;
+    return ListenableBuilder(
+      listenable: crew,
+      builder: (context, _) {
+        if (!crew.others.any((m) => m.name == name)) return const SizedBox.shrink();
+        return RopeButton(
+          label: crew.boosted ? tr('Coup de pouce donné', 'Hand lent') : tr('Coup de pouce', 'Lend a hand'),
+          width: 220,
+          height: 54,
+          fontSize: 17,
+          onTap: crew.boosted ? null : () => _choose(context, crew),
+        );
+      },
+    );
+  }
+
+  Future<void> _choose(BuildContext context, Crew crew) async {
+    Feel.play(Sfx.clic);
+    final places = [for (final x in Place.values) if (x.works && x != Place.criee && view.levels.containsKey(x)) x];
+    final what = await showPanel<String>(context, (d) => [
+          Text(tr('Un coup de pouce pour $name', 'A hand for $name'), textAlign: TextAlign.center, style: panelTitle),
+          const SizedBox(height: 8),
+          Text(tr('Une fois par jour. Tu y gagnes aussi.', 'Once a day. You gain from it too.'), textAlign: TextAlign.center, style: panelText),
+          const SizedBox(height: 14),
+          RopeButton(label: tr('Laisser une caisse', 'Leave a crate'), width: 240, height: 54, fontSize: 18, onTap: () => Navigator.pop(d, 'caisse')),
+          if (places.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(tr('ou faire avancer un lieu', 'or speed up a place'), style: panelText),
+            for (final x in places) ...[
+              const SizedBox(height: 8),
+              RopeButton(label: x.label, width: 240, height: 46, fontSize: 16, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => Navigator.pop(d, x.name)),
+            ],
+          ],
+          TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Annuler', 'Cancel'), style: panelText)),
+        ]);
+    if (what == null || !context.mounted) return;
+    Map<String, int>? thanks;
+    if (!await tryOnline(context, () async => thanks = await crew.boost(name, what)) || !context.mounted) return;
+    Feel.play(Sfx.carteRare);
+    await tell(context, tr('Merci !', 'Thank you!'), tr('Tu gagnes ${boostGains(thanks!)}.', 'You get ${boostGains(thanks!)}.'));
   }
 }
 

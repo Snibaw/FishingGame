@@ -124,6 +124,12 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
     if (_env('BATEAU', '') case final b when b != '') p.boatSkin = BoatSkin.values.byName(b);
     if (_env('MARIN', '') case final m when m != '') p.charSkin = CharSkin.values.byName(m);
   },
+  // Le port d'un équipier, avec le coup de pouce (ECRAN=coup_de_pouce).
+  'coup_de_pouce': (c, p) {
+    _town(p);
+    _crew(p);
+    Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => VisitScreen(name: 'Lila', load: Future.value(TownView.preview(p)))));
+  },
   'fiche_joueur': (c, p) {
     _crew(p);
     showProfile(c, 'Lila');
@@ -443,6 +449,35 @@ void main() {
             down ? game.pointerMove(at, 1) : game.pointerDown(at, 1);
             down = true;
           }
+          await tester.pump(const Duration(milliseconds: 33));
+        }
+        await expectLater(find.byType(MaterialApp), matchesGoldenFile(Uri.file(_env('SORTIE', '/tmp/$screen.png'))));
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 10));
+        return;
+      }
+      // ECLAIR=prises (l'espèce ferrée), FERRAGE=prises puis geste (la maîtrise), REQUIN=1 (le requin squelette).
+      final eclair = Platform.environment['ECLAIR'] ?? Platform.environment['FERRAGE'];
+      final shark = Platform.environment['REQUIN'] != null;
+      if (eclair != null || shark) {
+        await tester.pumpWidget(MaterialApp(theme: Sea.materialTheme(), home: home));
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 33));
+        }
+        if (shark) {
+          await tester.runAsync(Sprites.loadShark);
+          game.debugShark();
+        } else {
+          final s = speciesById('sardine');
+          game.stats.cards.catchCounts = {s.id: int.parse(eclair!)};
+          game.caughtFish.add(game.debugSpawn(s, 0, 20));
+          game.debugReel();
+          for (var i = 0; i < 20; i++) {
+            await tester.pump(const Duration(milliseconds: 33));
+          }
+          if (Platform.environment['FERRAGE'] != null) game.pointerDown(const Offset(200, 500), 1);
+        }
+        for (var i = 0; i < (double.parse(_env('SECONDES', '1')) * 30).round(); i++) {
           await tester.pump(const Duration(milliseconds: 33));
         }
         await expectLater(find.byType(MaterialApp), matchesGoldenFile(Uri.file(_env('SORTIE', '/tmp/$screen.png'))));

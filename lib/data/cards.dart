@@ -784,6 +784,9 @@ class CardEffects {
   /// Variantes déjà attrapées, sous la forme « espèce:variante ».
   Set<String> knownVariants = const {};
 
+  /// Prises déjà faites par espèce, pour la maîtrise (null : canne prêtée, pas de maîtrise en plongée).
+  Map<String, int>? catchCounts;
+
   /// Expliquer la jauge de tension la première fois qu'elle apparaît.
   bool tensionTutorial = false;
 

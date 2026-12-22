@@ -12,6 +12,8 @@ en lire « État du jeu » et « Règles à tenir » avant de toucher au gamepla
 
 ## Vérifier et publier
 
+- **Règle de Romain (22/12) : ne pas lancer de tests, d'analyse ni de photos d'écran sauf s'il le demande** (trop long).
+  Dire ce qui n'a pas été testé. Les commandes ci-dessous servent quand il le demande.
 - Aucun build ni émulateur en local, le PC de Romain chauffe : pas de `flutter build` ni de `flutter run`, la CI construit.
 - **Ne rien tester sauf si Romain le demande** (sa règle du 22/12, les essais prennent trop de temps) : ni `flutter analyze`,
   ni `flutter test`, ni les essais du serveur, ni capture d'écran. Dire simplement ce qui n'a pas été essayé. La CI

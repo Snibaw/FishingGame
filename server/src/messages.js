@@ -16,6 +16,8 @@ export const ENGLISH = {
   'La partie en ligne a changé entre-temps.': 'The online game changed in the meantime.',
   'Ce port n\'est pas ouvert aux visites.': 'This port isn\'t open to visitors.',
   'Adresse inconnue.': 'Unknown address.',
+  'Tu as déjà donné ton coup de pouce aujourd\'hui.': 'You already lent your helping hand today.',
+  'Ce port a reçu assez de coups de pouce pour aujourd\'hui.': 'This port has had enough helping hands for today.',
   'Ce lien d\'invitation ne marche plus.': 'This invite link no longer works.',
   'Appareil déconnecté : entre à nouveau ton code.': 'Device signed out: enter your code again.',
   'Le serveur a un souci, réessaie plus tard.': 'The server is having trouble, try again later.',

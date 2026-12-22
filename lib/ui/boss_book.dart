@@ -100,6 +100,32 @@ class _Star extends StatelessWidget {
       ]);
 }
 
+/// Les trois étoiles d'un combat : les nouvelles ([won]) surgissent. Sans aucune (entraînement), celles du combat.
+class BossStarsRow extends StatelessWidget {
+  const BossStarsRow({super.key, required this.player, required this.result, this.won = const [], this.size = 58});
+  final Player player;
+  final BossResult result;
+  final List<BossStar> won;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final boss = speciesById(result.id);
+    return Row(children: [
+      for (final s in BossStar.values)
+        Expanded(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: won.contains(s) ? 0 : 1, end: 1),
+            duration: Duration(milliseconds: 500 + 250 * s.index),
+            curve: Curves.elasticOut,
+            builder: (_, v, child) => Transform.scale(scale: v, child: child),
+            child: _Star(s, boss, won: won.isEmpty ? result.stars & s.bit != 0 : player.hasBossStar(result.id, s), size: size),
+          ),
+        ),
+    ]);
+  }
+}
+
 class _BossRow extends StatelessWidget {
   const _BossRow({required this.player, required this.boss, required this.index, required this.test});
   final Player player;
@@ -173,7 +199,6 @@ Future<void> _train(BuildContext context, Player player, Species boss, {bool ape
 Future<void> showBossResult(BuildContext context, Player player, BossResult r, {List<BossStar> won = const []}) {
   final boss = speciesById(r.id);
   final training = won.isEmpty;
-  bool lit(BossStar s) => training ? r.stars & s.bit != 0 : player.hasBossStar(r.id, s);
   final pearls = won.fold(0, (n, s) => n + s.pearls);
   if (!training) Feel.play(Sfx.carteRare);
   return showDialog<void>(
@@ -187,18 +212,7 @@ Future<void> showBossResult(BuildContext context, Player player, BossResult r, {
           const SizedBox(height: 6),
           FishIcon(species: boss, size: 130),
           const SizedBox(height: 8),
-          Row(children: [
-            for (final s in BossStar.values)
-              Expanded(
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: won.contains(s) ? 0 : 1, end: 1),
-                  duration: Duration(milliseconds: 500 + 250 * s.index),
-                  curve: Curves.elasticOut,
-                  builder: (_, v, child) => Transform.scale(scale: v, child: child),
-                  child: _Star(s, boss, won: lit(s), size: 58),
-                ),
-              ),
-          ]),
+          BossStarsRow(player: player, result: r, won: won),
           const SizedBox(height: 10),
           if (r.won)
             Text(

@@ -147,6 +147,15 @@ class Sprites {
     unawaited(loadTown());
   }
 
+  /// Le requin squelette géant, en deux moitiés (une seule image dépasserait la taille permise par bien des téléphones).
+  /// Chargé seulement quand on approche de la profondeur où il surgit.
+  static (ui.Image, ui.Image)? shark;
+  static Future<void>? _shark;
+  static Future<void> loadShark() => _shark ??= () async {
+        final (a, b) = (await _image('assets/sprites/shark/requin_0.webp'), await _image('assets/sprites/shark/requin_1.webp'));
+        if (a != null && b != null) shark = (a, b);
+      }();
+
   /// Lieux du port (assets/sprites/town) : un par île, le terrain à bâtir et les passants. Chargés en dernier, ou dès qu'on ouvre le port.
   static final Map<String, ui.Image> town = {};
   static Future<void>? _town;
