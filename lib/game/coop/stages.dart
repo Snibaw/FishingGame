@@ -569,6 +569,7 @@ class _Pause {
 
 class TwinsStage extends CoopStage with _Charges {
   TwinsStage(super.run) {
+    run.score = () => _hits;
     _cycle(1.2);
   }
 
@@ -623,7 +624,7 @@ class TwinsStage extends CoopStage with _Charges {
   }
 
   bool _missed(_Pause p, double t) => _hitAt(p) == null && [0, 1].any((s) => switch (run.takes['c${p.n}.$s']) { (_, final at) => t > at + together(p.hard), null => false });
-  int get _hits => _pauses.where((p) => _hitAt(p) != null).length;
+  int get _hits => run.kept + _pauses.where((p) => _hitAt(p) != null).length;
 
   @override
   void tick(double t) {

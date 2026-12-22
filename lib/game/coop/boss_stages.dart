@@ -14,18 +14,20 @@ const _shellR = 58.0, _weakAt = 94.0, _weakR = 26.0;
 const _biteEvery = 3.2, _biteSnap = 0.25, _biteReach = 210.0, _biteHalf = 0.62;
 
 class NautilusStage extends CoopStage {
-  NautilusStage(super.run);
+  NautilusStage(super.run) {
+    run.score = () => hits;
+  }
 
   late final Species beast = _s('boss_orthocone');
   late final Species shell = _s('ammonite_geante');
 
-  int get hits => run.takes.length;
+  int get hits => run.kept + run.takes.length;
   int get need => 16 + 2 * run.players;
 
   /// Le préavis de la morsure raccourcit avec la barre, relevée au début de la morsure : il ne change pas en route.
   double _biteWarn(double t) {
     final start = t - t % _biteEvery;
-    return 1.05 - 0.45 * min(1.0, run.takes.values.where((v) => v.$2 < start).length / need);
+    return 1.05 - 0.45 * min(1.0, (run.kept + run.takes.values.where((v) => v.$2 < start).length) / need);
   }
 
   /// Celui qu'il regarde : il change tous les deux coups.
@@ -146,13 +148,17 @@ class WormStage extends CoopStage {
       _bodies.add(body);
     }
     _phase = d.between(0, 30);
+    run.score = () => _filled;
   }
+
+  /// Anneaux brisés, ceux gardés de l'essai précédent compris.
+  int get _filled => run.kept + run.takes.length;
   final List<List<(int, int)>> _bodies = [];
   late final double _phase;
 
   int get each => const [0, 0, 5, 4, 3][run.players];
   int get _size => each * run.players;
-  int get round => min(_wormRounds - 1, run.takes.length ~/ _size);
+  int get round => min(_wormRounds - 1, _filled ~/ _size);
 
   /// Début de la manche : la dernière prise de la précédente.
   double get _from => round == 0 ? 0 : run.takes.entries.where((e) => e.key.startsWith('r${round - 1}.')).fold(0.0, (a, e) => max(a, e.value.$2));
@@ -165,14 +171,19 @@ class WormStage extends CoopStage {
   }
 
   Offset _segment(double t, int i) => _at(t, (i + 1) * _wormGap);
-  bool _done(int i) => run.takes.containsKey('r$round.$i');
+  bool _done(int i) {
+    if (run.takes.containsKey('r$round.$i')) return true;
+    // Ceux gardés : les plus petits numéros d'abord, pour que chacun reprenne dans l'ordre.
+    final (who, n) = _bodies[round][i];
+    return round * _size + (n - 1) * run.players + who < run.kept;
+  }
 
   /// Mon prochain anneau : le plus petit numéro de ma couleur.
   int _next(int player) => [for (var n = 0; n < _size; n++) if (_bodies[round][n].$1 == player && _done(n)) n].length + 1;
 
   @override
   void tick(double t) {
-    if (run.takes.length >= _size * _wormRounds) return run.won();
+    if (_filled >= _size * _wormRounds) return run.won();
     if (t > run.level.seconds) return run.blame(null, '');
     if (t - _from < _wormGrace) return;
     if ((run.hook - _at(t, 0)).distance < _headR + _touch) return run.hit('boss');
@@ -243,7 +254,7 @@ class WormStage extends CoopStage {
   @override
   String? hint(double t) => _next(run.me) > each ? tr('Aide les autres en restant à l\'abri', 'Stay safe while the others finish') : tr('Ton anneau : le ${_next(run.me)}', 'Your ring: number ${_next(run.me)}');
   @override
-  double progress(double t) => run.takes.length / (_size * _wormRounds);
+  double progress(double t) => _filled / (_size * _wormRounds);
   @override
   String label(double t) => tr('Manche ${round + 1} / $_wormRounds', 'Round ${round + 1} / $_wormRounds');
 }
@@ -261,6 +272,7 @@ const _jawR = 28.0, _heartR = 27.0, _swallow = 9.0, _ready = 1.7, _beat = 1.2;
 
 class EaterStage extends CoopStage with _Charges {
   EaterStage(super.run) {
+    run.score = () => hits;
     final d = CoopDice(run.seed);
     for (var i = 0; i < 40; i++) {
       _acid.add((d.between(30, coopW - 30), d.next()));
@@ -293,7 +305,7 @@ class EaterStage extends CoopStage with _Charges {
   final Species beast = _s('boss_requin_eclipse');
   late final Species maw = _s('boss_baleine_galactique');
 
-  int get hits => run.takes.keys.where((k) => k.startsWith('k')).length;
+  int get hits => run.kept + run.takes.keys.where((k) => k.startsWith('k')).length;
   int get need => 14 + run.players;
   double get _lastHit => run.takes.entries.where((e) => e.key.startsWith('k')).fold(-9.0, (a, e) => max(a, e.value.$2));
 

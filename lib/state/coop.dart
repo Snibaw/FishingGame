@@ -221,6 +221,7 @@ class CoopRoom extends ChangeNotifier {
         me: place,
         send: (m) => _say({...m, 'n': n}),
         time: () => (now - startsAt) / 1000,
+        kept: (j['kept'] as num? ?? 0).toInt(),
       );
       _aims
         ..clear()
