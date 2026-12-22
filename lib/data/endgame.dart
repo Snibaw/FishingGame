@@ -826,6 +826,7 @@ enum Oath {
   String get gain => _gain.text;
 
   static const airMult = 0.7, speed = 1.3;
+  static const lightHandSlots = 10;
 
   /// Niveau à atteindre pour chaque rang, le même pour tous les défis et tous les joueurs.
   static const rankLevels = [100, 250, 600, 1500, 4000];
