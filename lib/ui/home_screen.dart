@@ -652,8 +652,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                       return _FeatureButton(
                                         icon: 'crew',
                                         label: tr('Équipage', 'Crew'),
-                                        // Une invitation ou un coffre à ouvrir.
-                                        badge: crew.invites.isNotEmpty || player.crew.chestReady,
+                                        // Une invitation, un coffre ou un butin à ouvrir.
+                                        badge: crew.invites.isNotEmpty || player.crew.chestReady || crew.giantDue != null,
                                         pulse: _waves,
                                         onTap: () => showCrew(context, player),
                                       );

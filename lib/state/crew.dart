@@ -77,6 +77,15 @@ class Crew extends ChangeNotifier {
   List<int>? flag;
   List<Mate> mates = const [];
   List<SharedQuest> shared = const [];
+
+  /// Semaines (cette semaine, la précédente) où l'équipage a sorti le géant avec mon aide.
+  List<int> giants = const [];
+
+  /// Le géant de la semaine, si le serveur le connaît.
+  SharedQuest? get giant => shared.where((q) => q.kind == giantKind).firstOrNull;
+
+  /// La semaine dont le butin attend, s'il y en a une.
+  int? get giantDue => giants.where((w) => w > (_player?.crew.giantPaid ?? w)).firstOrNull;
   List<CrewInvite> invites = const [];
 
   /// Petits signes reçus, montrés un par un sur l'accueil.
@@ -273,6 +282,7 @@ class Crew extends ChangeNotifier {
           by: [for (final b in (q['by'] as List).cast<Map<String, dynamic>>()) (b['name'] as String, (b['n'] as num).toInt())],
         ),
     ];
+    giants = [for (final w in (c?['giants'] as List? ?? const [])) (w as num).toInt()];
     if (cached) return;
     _player?.crew.sync(level);
     final raw = c == null ? null : jsonEncode(c);

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/boss_voices.dart';
 import '../data/crew.dart';
 import '../data/species.dart';
 import '../game/feel.dart';
@@ -17,7 +18,7 @@ import 'coop_screen.dart';
 import 'crew_deck.dart' show mateDoing;
 import 'profile_sheet.dart';
 import 'road.dart' show showChestOpening;
-import 'sheets.dart' show Tabs;
+import 'sheets.dart' show FishIcon, Tabs;
 import 'skins_sheet.dart' show HookPicture, TrailPicture;
 import 'theme.dart';
 import '../game/boat_painter.dart' show BoatArt, sailorBodies;
@@ -255,6 +256,66 @@ class _Header extends StatelessWidget {
   }
 }
 
+/// La pêche au gros : un poisson géant que tout l'équipage fatigue, chacun pendant ses plongées.
+class _Giant extends StatelessWidget {
+  const _Giant({required this.crew, required this.player});
+  final Crew crew;
+  final Player player;
+
+  @override
+  Widget build(BuildContext context) {
+    final q = crew.giant, due = crew.giantDue;
+    final fish = speciesById(giantOf(missionWeek(missionDay())));
+    final me = crew.mates.where((m) => m.me).firstOrNull?.name;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+      decoration: Sea.row(0, rare: q?.done ?? true),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(tr('La pêche au gros', 'The big catch'), textAlign: TextAlign.center, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 16)),
+        if (q != null) ...[
+          GestureDetector(
+            onTap: () => Feel.cry(bossCry(fish)),
+            child: Center(child: FishIcon(species: fish, size: 190)),
+          ),
+          Text(q.done ? tr('${fish.name} : dans le filet !', '${fish.name}: in the net!') : fish.name, textAlign: TextAlign.center, style: _strong),
+          const SizedBox(height: 6),
+          // Sa force : la barre se vide à mesure que l'équipage tire.
+          ProgressLine(value: max(0, 1 - q.n / q.goal), color: Sea.coral, height: 14),
+          const SizedBox(height: 3),
+          Text(
+              q.done
+                  ? tr('Un nouveau géant arrive lundi.', 'A new giant shows up on Monday.')
+                  : tr('Encore ${shortNumber(q.goal - q.n)} de force à lui prendre avant lundi', '${shortNumber(q.goal - q.n)} strength left to drain before Monday'),
+              textAlign: TextAlign.center,
+              style: _soft),
+          if (q.by.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text([for (final (name, n) in q.by) '${name == me ? tr('Toi', 'You') : name}\u00A0$n'].join('  ·  '), textAlign: TextAlign.center, style: _soft.copyWith(fontSize: 12.5)),
+          ],
+          if (!q.done) ...[
+            const SizedBox(height: 4),
+            Text(tr('Chaque plongée avec un poisson le fatigue : plus tu approches ton record, plus tu tires fort.', 'Every dive with a catch wears it out: the closer you get to your record, the harder you pull.'),
+                textAlign: TextAlign.center, style: _soft.copyWith(fontSize: 12.5)),
+          ],
+        ],
+        if (due != null) ...[
+          const SizedBox(height: 8),
+          RopeButton(
+            label: tr('Prendre ma part du butin', 'Take my share of the haul'),
+            icon: 'chest',
+            height: 54,
+            fontSize: 17,
+            onTap: () {
+              final gains = player.crew.openGiant(due);
+              if (gains.isNotEmpty) showChestOpening(context, tr('La pêche au gros', 'The big catch'), gains, big: true);
+            },
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
 /// Le pont : les connectés pêchent, les absents dorment.
 List<Widget> _deck(BuildContext context, Player player, Crew crew) {
   final all = [...crew.mates.where((m) => m.me), ...crew.aboard, ...crew.others.where((m) => !m.online)];
@@ -301,6 +362,7 @@ List<Widget> _deck(BuildContext context, Player player, Crew crew) {
       ),
     ),
     const SizedBox(height: 12),
+    if (crew.giant != null || crew.giantDue != null) ...[_Giant(crew: crew, player: player), const SizedBox(height: 12)],
     RopeButton(label: tr('Mode coop', 'Co-op'), icon: 'crew', height: 58, fontSize: 20, onTap: () => showCoop(context, player)),
     const SizedBox(height: 8),
     if (crew.mates.length < crewSize)
@@ -406,7 +468,8 @@ List<Widget> _missions(Player player, Crew crew) {
     const SizedBox(height: 10),
     if (crew.shared.isNotEmpty) ...[
       title(tr('Tous ensemble, cette semaine', 'All together, this week')),
-      for (final (i, q) in crew.shared.indexed) together(i, q),
+      // Le géant a sa carte sur le pont.
+      for (final (i, q) in crew.shared.where((q) => q.kind != giantKind).indexed) together(i, q),
     ],
     title(tr('Chacun de son côté, aujourd\'hui', 'On your own, today')),
     row(0, all.first, dailyMissionPoints),

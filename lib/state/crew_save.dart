@@ -46,7 +46,10 @@ class CrewSave {
   void _roll([DateTime? now]) {
     final d = missionDay(now);
     if (d == _day) return;
-    if (missionWeek(d) != missionWeek(_day)) _week.clear();
+    if (missionWeek(d) != missionWeek(_day)) {
+      _week.clear();
+      _giant = 0;
+    }
     _today.clear();
     _day = d;
   }
@@ -64,7 +67,26 @@ class CrewSave {
   /// Mes totaux de la semaine pour les quêtes partagées.
   Map<String, int> weekTotals([DateTime? now]) {
     _roll(now);
-    return {'week': missionWeek(_day), for (final k in sharedKinds) k.name: _week[k] ?? 0};
+    return {'week': missionWeek(_day), for (final k in sharedKinds) k.name: _week[k] ?? 0, giantKind: _giant};
+  }
+
+  // --- La pêche au gros ---
+
+  /// La force que j'ai arrachée au géant cette semaine, et la dernière semaine dont le butin est pris.
+  int _giant = 0, giantPaid = 0;
+
+  Map<String, int> openGiant(int week) {
+    if (week <= giantPaid) return const {};
+    giantPaid = week;
+    final gains = {
+      'coin': p.roadGold(giantLoot.dives),
+      'scale': p.roadScales(giantLoot.scales),
+      'pearl': p.roadPearls(giantLoot.pearls),
+      if (p.maxBlackNacreHeld > 0) 'black_nacre': max(3, (p.maxBlackNacreHeld * giantLoot.nacre).round()),
+    };
+    p._gain(gains);
+    p._changed();
+    return gains;
   }
 
   /// Remet à envoyer toute mission réussie : le serveur ne la compte qu'une fois. Rattrape un but changé par une mise à jour.
@@ -90,6 +112,7 @@ class CrewSave {
       _week[k] = (_week[k] ?? 0) + n;
     });
     toSend.addAll([for (final (id, m, n) in missions(now)) if (n >= m.goal && !before.contains(id)) id]);
+    _giant += giantHit(fish: catches.length, bosses: found[MissionKind.boss]!, depth: depth, record: record);
   }
 
   // --- Coffre de la semaine ---
@@ -120,6 +143,8 @@ class CrewSave {
         'w': {for (final e in _week.entries) e.key.name: e.value},
         's': toSend.toList(),
         'x': _chestWeek,
+        'g': _giant,
+        'gp': giantPaid,
       };
 
   void fromJson(Object? raw) {
@@ -143,5 +168,7 @@ class CrewSave {
       ..clear()
       ..addAll([if (j['s'] case final List<dynamic> l) ...l.whereType<String>()]);
     _chestWeek = whole(j['x']);
+    _giant = whole(j['g']);
+    giantPaid = whole(j['gp']);
   }
 }

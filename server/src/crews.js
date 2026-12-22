@@ -29,9 +29,11 @@ const SHARED = {
   boss: { each: 8, points: 40 },
   coffres: { each: 80, points: 30 },
   coop: { each: 5, points: 40 },
+  // La pêche au gros : « n » est la force arrachée au poisson géant (calcul dans lib/data/crew.dart).
+  gros: { each: 1500, points: 80 },
 };
 /// Ce que le jeu compte lui-même ; les niveaux de coop sont comptés ici.
-const SENT_BY_GAME = ['prises', 'boss', 'coffres'];
+const SENT_BY_GAME = ['prises', 'boss', 'coffres', 'gros'];
 const FLAG_LEVEL = 3;
 
 /// Petits signes ; le dernier numéro est une invitation en coop, qui ne vaut que quelques minutes.
@@ -131,6 +133,15 @@ async function sharedOf(env, crew, week) {
   });
 }
 
+/// Les géants sortis de l'eau, cette semaine et la précédente, où ce joueur a tiré : un butin à prendre pour chacun.
+async function giantsWon(env, crew, player, week) {
+  const r = await env.DB.prepare(
+    `SELECT s.week FROM crew_shared s JOIN crew_shared_done d ON d.crew_id = s.crew_id AND d.week = s.week AND d.kind = s.kind
+     WHERE s.crew_id = ? AND s.player_id = ? AND s.kind = 'gros' AND s.week >= ? ORDER BY s.week`,
+  ).bind(crew, player, week - 1).all();
+  return r.results.map((x) => x.week);
+}
+
 /// Même filtre que les pseudos, avec des mots qui parlent d'équipage.
 function crewName(raw) {
   const { name, key, error } = checkName(raw, 20);
@@ -198,6 +209,7 @@ async function view(env, me, knows = 0) {
   const boosted = !!(await env.DB.prepare('SELECT 1 FROM boosts WHERE from_id = ? AND day = ?').bind(me.id, day).first());
   const [c] = members.results;
   const shared = c ? await sharedOf(env, c.id, week) : [];
+  const giants = c ? await giantsWon(env, c.id, me.id, week) : [];
   return json({
     now,
     // Un message ou un cadeau attend : le jeu viendra le prendre (POST /api/gifts/claim).
@@ -209,6 +221,7 @@ async function view(env, me, knows = 0) {
       points: c.total,
       flag: c.flag ? JSON.parse(c.flag) : null,
       shared,
+      giants,
       members: members.results.map((m) => ({
         name: m.name,
         me: m.player === me.id,

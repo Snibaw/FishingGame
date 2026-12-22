@@ -197,6 +197,11 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   nombre de joueurs actifs, `SHARED` dans `server/src/crews.js`) ; et de chaque niveau de coop réussi (10, puis 5 le même
   jour). Chaque niveau d'équipage donne 10 % d'XP en plus. Fanion au niveau 3, traînée 5, coffre de la semaine 7, bateau 10,
   hameçon 15, second bateau 20. Quitter l'équipage fait perdre le bonus, pas les skins.
+  Pêche au gros : un boss géant par semaine (quête partagée `gros`, 1 500 de force par joueur actif). Une plongée avec au
+  moins un poisson lui en prend jusqu'à 100 (part du record personnel) plus 50 par boss ; une fois pris, chaque équipier qui
+  a tiré ouvre un butin.
+- **Sons :** un fond sous-marin par monde, un cri par famille de boss et par monde (`lib/data/boss_voices.dart`), une
+  annonce par variante rare. Tout est synthétisé par `tool/make_sounds.py`.
 - **Coop (`lib/data/coop.dart`, `lib/game/coop/`, `lib/state/coop.dart`, `lib/ui/coop_screen.dart`, `server/live/`) :** 2 à
   4 joueurs du même équipage, même hameçon, sans carte ni bonus. Vingt niveaux, quatre mondes de cinq : grand banc,
   descente, commande, lignes rouges, Espadons jumeaux ; corde, coffre lourd, Nautile-Forteresse ; lanterne, vannes, Ver
