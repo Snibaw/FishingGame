@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/cards.dart';
 import '../data/coop.dart';
 import '../data/crew.dart';
 import '../game/coop/coop_run.dart';
@@ -15,7 +16,9 @@ import '../state/coop.dart';
 import '../state/crew.dart';
 import '../state/online.dart';
 import '../state/player.dart';
+import '../game/sprites.dart';
 import 'account_sheet.dart' show askSure, tryOnline;
+import 'cards_sheet.dart' show CardToken;
 import 'crew_sheet.dart' show CharacterPicture;
 import 'theme.dart';
 
@@ -74,6 +77,7 @@ class _CoopScreenState extends State<CoopScreen> {
     room.removeListener(_news);
     _signTimer?.cancel();
     Feel.scene(boss: false, deep: false);
+    unawaited(Sprites.focus(widget.player.world));
     super.dispose();
   }
 
@@ -86,7 +90,7 @@ class _CoopScreenState extends State<CoopScreen> {
         Feel.play(Sfx.echappe);
         Feel.heavy();
       }
-      Feel.scene(boss: room.phase == CoopPhase.run && room.run?.level.kind == CoopKind.espadons, deep: false);
+      Feel.scene(boss: room.phase == CoopPhase.run && const {CoopKind.espadons, CoopKind.nautile, CoopKind.ver, CoopKind.devoreur}.contains(room.run?.level.kind), deep: false);
     }
     _before = room.phase;
     setState(() {});
@@ -232,6 +236,7 @@ class _CoopScreenState extends State<CoopScreen> {
                   Text(p.coop.won.contains(level.number) ? tr('Ta récompense', 'Your reward') : tr('Ta première victoire', 'Your first win'), style: _soft),
                   const SizedBox(height: 5),
                   _Gains(gains),
+                  if (_prize(level.number) case final prize?) ...[const SizedBox(height: 8), prize],
                   if (p.coop.won.contains(level.number)) ...[
                     const SizedBox(height: 4),
                     Text(
@@ -371,6 +376,18 @@ class _CoopScreenState extends State<CoopScreen> {
     );
   }
 
+  /// Ce que ce niveau offre en plus : sa carte, ou un doublon pour les boss.
+  Widget? _prize(int number) {
+    final p = widget.player, card = allCards.where((c) => c.coop == number).firstOrNull;
+    if (card != null && !p.cards.contains(card.id)) {
+      return _CardLine(card, tr('Carte : ${card.name}', 'Card: ${card.name}'), '${card.describe(1)}${number == 20 ? tr(' Et un bateau.', ' Plus a boat.') : ''}');
+    }
+    if (CoopSave.bossLevels.contains(number) && allCards.any((c) => c.coop != null && p.cards.contains(c.id) && !p.cardFull(c.id))) {
+      return Text(tr('Boss : un doublon de carte de coop', 'Boss: a co-op card duplicate'), textAlign: TextAlign.center, style: _soft.copyWith(fontSize: 13));
+    }
+    return null;
+  }
+
   // --- Défaite et victoire ---
 
   Widget _lost() {
@@ -439,6 +456,15 @@ class _CoopScreenState extends State<CoopScreen> {
                 if (_first) Text(tr('Première victoire', 'First win'), style: _strong.copyWith(color: Sea.coralShadow)),
                 const SizedBox(height: 4),
                 _Gains(gains),
+                if (widget.player.coop.lastCard case final id?) ...[
+                  const SizedBox(height: 10),
+                  _CardLine(cardById(id)!, tr('Nouvelle carte : ${cardById(id)!.name}', 'New card: ${cardById(id)!.name}'), cardById(id)!.describe(1)),
+                ],
+                if (widget.player.coop.lastCopy case final id?) ...[
+                  const SizedBox(height: 10),
+                  _CardLine(cardById(id)!, tr('Doublon : ${cardById(id)!.name}', 'Duplicate: ${cardById(id)!.name}'), tr('Il sert à améliorer la carte.', 'Use it to upgrade the card.')),
+                ],
+                if (l.number == 20 && _first) Text(tr('Nouveau bateau dans « Skins » !', 'New boat in “Skins”!'), style: _strong),
               ],
               const SizedBox(height: 16),
               if (room.lead) ...[
@@ -468,6 +494,19 @@ class _CoopScreenState extends State<CoopScreen> {
       ),
     );
   }
+}
+
+class _CardLine extends StatelessWidget {
+  const _CardLine(this.card, this.title, this.text);
+  final CardDef card;
+  final String title, text;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        CardToken(card: card, size: 42),
+        const SizedBox(width: 10),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: _strong.copyWith(fontSize: 14.5)), Text(text, style: _soft.copyWith(fontSize: 12.5))])),
+      ]);
 }
 
 /// Au centre, et réduit d'un bloc s'il est plus haut que l'écran.
@@ -522,6 +561,7 @@ class _CoopViewState extends State<CoopView> with SingleTickerProviderStateMixin
   void initState() {
     super.initState();
     widget.room.onTake = _taken;
+    unawaited(Sprites.focus(run.level.world));
     _ticker.start();
   }
 
@@ -535,7 +575,7 @@ class _CoopViewState extends State<CoopView> with SingleTickerProviderStateMixin
   }
 
   void _taken(String id, int by) {
-    if (!mounted || id.startsWith('v')) return;
+    if (!mounted || !stage.audible(id)) return;
     if (!stage.good(id, by)) {
       Feel.play(Sfx.echappe);
       Feel.heavy();
@@ -559,7 +599,7 @@ class _CoopViewState extends State<CoopView> with SingleTickerProviderStateMixin
     }
     if (t >= 0 && widget.room.phase == CoopPhase.run) stage.tick(t);
     _frame.value++;
-    _hud.value = '${stage.label(max(0, t))}|${stage.timeLeft(max(0, t)).ceil()}|${(stage.progress(max(0, t)) * 200).round()}|${[for (var i = 0; i < run.players; i++) stage.share(i)]}';
+    _hud.value = '${stage.hint(max(0, t))}|${stage.label(max(0, t))}|${stage.timeLeft(max(0, t)).ceil()}|${(stage.progress(max(0, t)) * 200).round()}|${[for (var i = 0; i < run.players; i++) stage.share(i)]}';
   }
 
   /// Le doigt pousse l'hameçon sans le cacher : il peut se poser n'importe où.
@@ -615,17 +655,25 @@ class _CoopViewState extends State<CoopView> with SingleTickerProviderStateMixin
                 ]),
               ),
           ]),
+          if (stage.hint(t) case final role? when _count == 0) ...[
+            const SizedBox(height: 4),
+            Text(role, textAlign: TextAlign.center, style: _light.copyWith(fontSize: 16, color: const Color(0xFFFFE9A8))),
+          ],
         ]),
       ),
-      if (_count > 0) ...[
-        const Spacer(flex: 2),
-        Text('$_count', style: _light.copyWith(fontSize: 96, fontFamily: 'serif')),
-        if (widget.room.attempts <= 1)
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 34), child: Text(run.level.how, textAlign: TextAlign.center, style: _light.copyWith(fontSize: 19)))
-        else
-          Text(tr('Essai ${widget.room.attempts}', 'Try ${widget.room.attempts}'), style: _light.copyWith(fontSize: 19)),
-        const Spacer(flex: 3),
-      ],
+      // Réduit d'un bloc si la consigne est longue pour l'écran.
+      if (_count > 0)
+        Expanded(
+          child: _Fit(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('$_count', style: _light.copyWith(fontSize: 96, fontFamily: 'serif')),
+              if (widget.room.attempts <= 1)
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 34), child: Text(run.level.how, textAlign: TextAlign.center, style: _light.copyWith(fontSize: 19)))
+              else
+                Text(tr('Essai ${widget.room.attempts}', 'Try ${widget.room.attempts}'), style: _light.copyWith(fontSize: 19)),
+            ]),
+          ),
+        ),
     ]);
   }
 }

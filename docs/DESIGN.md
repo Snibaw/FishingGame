@@ -171,9 +171,14 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   des points ; chaque niveau donne 10 % d'XP en plus. Fanion au niveau 3, traînée 5, coffre de la semaine 7, bateau 10,
   hameçon 15, second bateau 20. Quitter l'équipage fait perdre le bonus, pas les skins.
 - **Coop (`lib/data/coop.dart`, `lib/game/coop/`, `lib/state/coop.dart`, `lib/ui/coop_screen.dart`, `server/live/`) :** 2 à
-  4 joueurs du même équipage, même hameçon, sans carte ni bonus. Cinq niveaux : grand banc, descente silencieuse, commande,
-  lignes rouges, Espadons jumeaux. Un touché et tout le groupe recommence, avec le nom du fautif. Chaque téléphone calcule
-  le même niveau (même tirage, même horloge) ; le Worker « snibawfishing-live » transmet les hameçons et départage les prises.
+  4 joueurs du même équipage, même hameçon, sans carte ni bonus. Vingt niveaux, quatre mondes de cinq : grand banc,
+  descente, commande, lignes rouges, Espadons jumeaux ; corde, coffre lourd, Nautile-Forteresse ; lanterne, vannes, Ver
+  de forge ; météores, signaux, Dévoreur d'étoiles (`stages.dart`, `team_stages.dart`, `boss_stages.dart`). Un touché et
+  tout le groupe recommence, avec le nom du fautif. Chaque téléphone calcule le même niveau (même tirage, même horloge) ;
+  le Worker « snibawfishing-live » transmet les hameçons et départage les prises. Tout ce qui doit être pareil chez tous
+  passe par ces prises. Cinq cartes (`coop` dans `cards.dart`) se gagnent aux niveaux 2, 7, 10, 15 et 20, jamais tirées :
+  elles aident la pêche en solo, pas contre les boss ; leurs doublons viennent des boss de coop. Le niveau 20 donne aussi
+  un bateau (dessin provisoire).
   Les récompenses suivent la meilleure plongée de chacun (×1 au niveau 1, ×3 au 10, ×5 au 20), en entier à la première
   victoire et trois fois par jour, au quart ensuite. `test/coop_test.dart` fait jouer un groupe automatique : un nouveau
   défi doit y dire où aller (`cost`).

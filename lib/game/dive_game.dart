@@ -479,6 +479,11 @@ class DiveGame extends FlameGame {
 
   /// Poissons déjà ferrés pendant cette plongée (plusieurs avec les cartes de crochets).
   final List<SwimmingFish> caughtFish = [];
+
+  /// Carte « Ligne jumelle » : le poisson pris par le deuxième hameçon, ramené avec la prise.
+  SwimmingFish? twinCatch;
+  double _twinSide = 1;
+  Offset get twinHook => Offset((hookX + 66 * _twinSide).clamp(10.0, size.x - 10.0), hookY + 34);
   bool get caught => caughtFish.isNotEmpty;
   bool secondChanceUsed = false;
 
@@ -1062,6 +1067,9 @@ class DiveGame extends FlameGame {
         fishes.add(SwimmingFish(f.s, f.x, top + f.y, f.dir, f.speed, f.len)..wobble = rng.nextDouble() * 6);
       }
     }
+    if (stats.cards.orderSpecies case final id?) {
+      _showBanner(tr('Commande spéciale : ${speciesById(id).name} ×${CardDef.fmt(cardById('commande_speciale')!.vAt(stats.cards.levelOf('commande_speciale')))}', 'Special order: ${speciesById(id).name} ×${CardDef.fmt(cardById('commande_speciale')!.vAt(stats.cards.levelOf('commande_speciale')))}'), 3.5, const Color(0xFFFFD54F));
+    }
     _ready = true;
   }
 
@@ -1118,6 +1126,7 @@ class DiveGame extends FlameGame {
           final keep = caught || stats.cards.keepChestsWithoutFish;
           onEnd(DiveOutcome(
             catches: [
+              if (caught && twinCatch != null) HookedFish(twinCatch!.s, twinCatch!.variant, twinCatch!.mutation, twinCatch!.mult),
               for (final f in caughtFish) ...[
                 if (f.twin > 0 && f.s.boss)
                   HookedFish(f.s, f.variant, f.mutation, f.mult * twinBossGold(f.twin), f.mult * twinBossXp(f.twin))
@@ -1374,6 +1383,7 @@ class DiveGame extends FlameGame {
     }
 
     _spawnAhead();
+    _updateTwin(dt);
 
     if (_chestPop > 0) _chestPop = max(0.0, _chestPop - dt * 3.8);
     if (_bottlePop > 0) _bottlePop = max(0.0, _bottlePop - dt * 3.8);
@@ -2665,6 +2675,58 @@ class DiveGame extends FlameGame {
     return false;
   }
 
+  /// Le deuxième hameçon se range du côté où il y a de la place, et attrape par la bouche, comme le premier.
+  void _updateTwin(double dt) {
+    if (stats.cards.twinReach <= 0) return;
+    final side = hookX < size.x * 0.4 ? 1.0 : (hookX > size.x * 0.6 ? -1.0 : _twinSide.sign);
+    _twinSide += (side - _twinSide) * min(1.0, dt * 6);
+    final held = twinCatch;
+    if (held != null) {
+      return;
+    }
+    if (boosts.busy || _ghost || hookLocked) return;
+    final at = twinHook;
+    for (final f in fishes) {
+      if (f.s.boss || f.mount || f.carrier != null || caughtFish.contains(f) || f.charge > 0 || f.windup > 0 || f.shell > 0 || f.closedT > 0) continue;
+      if ((f.mouth - at).distance >= stats.mouthRadius * stats.cards.twinReach) continue;
+      final below = max(0.0, f.y / ppm - abyssDepth);
+      f.mult = lootMult * (below > 0 ? 1 + 0.08 * below / 100 : 1);
+      twinCatch = f;
+      fishes.remove(f);
+      _floaters.add(_Floater(tr('Ligne jumelle !', 'Twin line!'), at.dx, at.dy - 26, const Color(0xFFFFD54F)));
+      Feel.medium();
+      Feel.play(Sfx.accroche);
+      return;
+    }
+  }
+
+  void _drawTwin(Canvas canvas) {
+    if (stats.cards.twinReach <= 0) return;
+    final at = twinHook;
+    canvas.drawLine(Offset(hookX, hookY - 26), Offset(at.dx, at.dy - 14), Paint()..color = const Color(0x99FFE9A8)..strokeWidth = 1.2);
+    if (twinCatch case final f?) {
+      f
+        ..wobble += 0.15
+        ..x = at.dx
+        ..y = at.dy + 20;
+      drawFish(canvas, f.s, Offset(f.x, f.y), length: f.len, dir: f.dir, wobble: f.wobble, variant: f.variant, mutation: f.mutation);
+    }
+    _drawHook(canvas, at, alpha: 0.85);
+  }
+
+  /// Carte « Frôleur » : un poisson rare de cette profondeur arrive sous l'hameçon.
+  void _lureRare() {
+    final y = hookY + size.y * 0.55, depth = min(y / ppm, abyssDepth - 10);
+    final pool = allSpecies.where((s) => !s.boss && s.world == realm && s.minDepth < abyssDepth && s.rarity.index >= Rarity.rare.index && depth >= s.minDepth).toList();
+    if (pool.isEmpty) return;
+    // Les plus profonds des rares ouverts ici : ils n'ont pas l'air d'arriver d'en haut.
+    pool.sort((a, b) => b.minDepth.compareTo(a.minDepth));
+    final s = pool[rng.nextInt(min(4, pool.length))];
+    final dir = rng.nextBool() ? 1.0 : -1.0;
+    _makeFish(s, size.x * (0.2 + 0.6 * rng.nextDouble()), y, dir, s.speed);
+    _floaters.add(_Floater(tr('Un rare arrive !', 'A rare one is coming!'), hookX, hookY - 48, const Color(0xFF4FC3F7), big: true));
+  }
+
   void _addCombo(SwimmingFish f) {
     perfectDodges++;
     comboCount++;
@@ -2675,6 +2737,7 @@ class DiveGame extends FlameGame {
     comboFlash = 0.35;
     comboShow = 1.4;
     if (stats.cards.grazeAir > 0 && phase == DivePhase.descending) timeLeft += stats.cards.grazeAir;
+    if (stats.cards.grazeRare > 0 && phase == DivePhase.descending && comboCount % stats.cards.grazeRare == 0) _lureRare();
     for (final (n, name, col) in comboTiers) {
       if (comboCount == n) _floaters.add(_Floater(name, hookX, hookY - 40, col, big: true));
     }
@@ -3202,6 +3265,7 @@ class DiveGame extends FlameGame {
     }
     final n = caughtFish.length;
     caughtFish.clear();
+    twinCatch = null;
     hooked = null;
     Feel.heavy();
     Feel.play(Sfx.echappe);
@@ -3579,6 +3643,7 @@ class DiveGame extends FlameGame {
     }
 
     _trail.paint(canvas);
+    _drawTwin(canvas);
 
     // Ligne et hameçon.
     canvas.drawLine(
@@ -3716,10 +3781,10 @@ class DiveGame extends FlameGame {
       _drawSparkle(canvas, Offset(f.x, f.y), f.sparkleColor, 0.35);
     }
     // Le poisson recherché porte un repère doré au-dessus de lui, visible même dans le noir.
-    final wanted = stats.cards.wanted;
-    if (wanted != null && phase == DivePhase.descending) {
+    final wanted = stats.cards.wanted, ordered = stats.cards.orderSpecies;
+    if ((wanted != null || ordered != null) && phase == DivePhase.descending) {
       for (final f in fishes) {
-        if (f.s.id != wanted || caughtFish.contains(f) || f.y < camY - 50 || f.y > camY + h + 50) continue;
+        if ((f.s.id != wanted && f.s.id != ordered) || caughtFish.contains(f) || f.y < camY - 50 || f.y > camY + h + 50) continue;
         _drawWantedPin(canvas, Offset(f.x, f.y - f.h * 0.5 - 10));
       }
     }

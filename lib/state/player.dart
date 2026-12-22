@@ -201,7 +201,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 13;
+  static const saveFormat = 14;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -1124,6 +1124,14 @@ class Player extends ChangeNotifier {
   void _drawFirst(int min) {
     bonusCardPicks++;
     packMins.insert(0, min);
+  }
+
+  /// Une carte offerte (coop) : elle prend un emplacement libre s'il y en a un.
+  bool _grantCard(String id) {
+    final c = cardById(id);
+    if (c == null || !cards.add(id)) return false;
+    if (usesSlot(c) && usedSlots < cardSlots) equippedCards.add(id);
+    return true;
   }
 
   /// Un exemplaire de plus d'une carte possédée (doublon au choix de la route).
@@ -2270,7 +2278,7 @@ class Player extends ChangeNotifier {
 
   /// Une carte précise en vente chaque jour (la même toute la journée).
   CardDef? get dailyShopCard {
-    final pool = allCards.where((c) => !c.retired && !c.starter && (sailorsUnlocked || !c.isSailor) && c.world == null && !cardFull(c.id)).toList()
+    final pool = allCards.where((c) => !c.retired && !c.starter && c.coop == null && (sailorsUnlocked || !c.isSailor) && c.world == null && !cardFull(c.id)).toList()
       ..sort((a, b) => a.id.compareTo(b.id));
     if (pool.isEmpty) return null;
     final now = DateTime.now();
@@ -2308,7 +2316,7 @@ class Player extends ChangeNotifier {
 
   /// Cartes qui peuvent recevoir un doublon (possédées, pas au maximum, et pas déjà assez de doublons).
   List<CardDef> get doublonTargets =>
-      cards.map(cardById).whereType<CardDef>().where((c) => !c.retired && !cardFull(c.id)).toList();
+      cards.map(cardById).whereType<CardDef>().where((c) => !c.retired && c.coop == null && !cardFull(c.id)).toList();
 
   /// Doublons qu'il faut encore pour amener la carte au niveau maximum.
   int copiesToMax(String id) {
@@ -3738,6 +3746,8 @@ class Player extends ChangeNotifier {
       ..clear()
       ..addAll((j['kept'] as List<dynamic>? ?? []).whereType<String>());
     if (j['kept'] == null) _keepOldSkins();
+    // Cartes de coop des niveaux déjà réussis, une fois les emplacements connus.
+    coop.grantCards();
   }
 }
 

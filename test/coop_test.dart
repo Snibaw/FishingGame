@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:fishing_evolved/data/cards.dart';
 import 'package:fishing_evolved/data/coop.dart';
 import 'package:fishing_evolved/data/crew.dart';
 import 'package:fishing_evolved/game/coop/coop_run.dart';
@@ -185,7 +186,45 @@ void main() {
     expect(q.coop.wonBits, 1);
   });
 
-  test('l\'invitation en coop est toujours le dernier signe', () => expect(crewSigns.length, coopInviteSign + 1));
+  test('cartes de coop : offertes au bon niveau, jamais tirées, doublons par les boss, gardées dans la sauvegarde', () async {
+    final p = Player();
+    for (var i = 0; i < 40; i++) {
+      expect(drawCards(Random(i), p.cards, 20).any((c) => c.coop != null), isFalse);
+    }
+    p.coop.win(coopLevels[1], 1);
+    expect(p.coop.lastCard, 'esprit_equipe');
+    expect(p.isEquipped('esprit_equipe'), isTrue);
+    expect(p.copiesOf('esprit_equipe'), 0);
+    p.coop.win(coopLevels[4], 2);
+    expect(p.coop.lastCopy, 'esprit_equipe');
+    expect(p.copiesOf('esprit_equipe'), 1);
+    expect(p.doublonTargets.any((c) => c.coop != null), isFalse);
+
+    // Un niveau réussi avant que sa carte existe la donne au chargement.
+    final old = jsonDecode(p.exportSave()) as Map<String, dynamic>;
+    old['cards'] = <String>[];
+    old['equipped'] = <String>[];
+    final q = Player();
+    expect(await q.importSave(jsonEncode(old)), isTrue);
+    expect(q.cards, contains('esprit_equipe'));
+
+    // Trésor partagé : limité par jour, à l'envoi comme à la réception, y compris après rechargement.
+    q.cycleBestGold[0] = 1000000;
+    expect(q.coop.takeGift(1), isTrue);
+    expect(q.coop.takeGift(1), isFalse);
+    for (var i = 0; i < CoopSave.giftsReceivedPerDay; i++) {
+      expect(q.coop.openGift()!['coin'], 250000);
+    }
+    final r = Player();
+    expect(await r.importSave(q.exportSave()), isTrue);
+    expect(r.coop.openGift(), isNull);
+    expect(r.coop.takeGift(1), isFalse);
+  });
+
+  test('les signes spéciaux suivent ceux qu\'on choisit', () {
+    expect(coopInviteSign, 4);
+    expect(crewGiftSign, crewSigns.length - 1);
+  });
 
   testWidgets('écrans de coop sur un petit téléphone : groupe de quatre, essai, défaite, victoire payée une fois', (tester) async {
     tester.view
@@ -206,10 +245,10 @@ void main() {
     ));
     final names = [for (var i = 1; i <= 4; i++) 'Capitaine Nemo $i'];
     Map<String, dynamic> group(int level, String phase) => {
-          'a': 'room', 'level': level, 'top': 5, 'phase': phase,
+          'a': 'room', 'level': level, 'top': coopLevels.length, 'phase': phase,
           'players': [for (final (i, n) in names.indexed) {'name': n, 'look': 'x', 'next': i == 3 ? 5 : 1, 'won': 0, 'here': true}],
         };
-    for (var level = 1; level <= 5; level++) {
+    for (var level = 1; level <= coopLevels.length; level++) {
       await say(group(level, 'lobby'));
       await say({'a': 'go', 'n': level, 'level': level, 'seed': level, 'at': DateTime.now().millisecondsSinceEpoch - 6000, 'names': names, 'looks': <Object>[], 'takes': <Object>[], 'phase': 'run'});
       // Des noms de prises qui ne veulent rien dire ne cassent rien.
@@ -217,10 +256,10 @@ void main() {
       await say({'a': 'take', 'n': level, 'id': 'zz', 'i': 2, 't': 1});
       await say({'a': 'lost', 'n': level, 'who': names[2], 'why': 'temps'});
     }
-    await say({'a': 'won', 'n': 5, 'level': 5, 'seed': 123});
+    await say({'a': 'won', 'n': coopLevels.length, 'level': 5, 'seed': 123});
     final gold = p.gold0;
     expect(p.coop.won, {5});
-    await say({'a': 'won', 'n': 5, 'level': 5, 'seed': 123});
+    await say({'a': 'won', 'n': coopLevels.length, 'level': 5, 'seed': 123});
     expect(p.gold0, gold);
     await tester.pumpWidget(const SizedBox());
     room.dispose();

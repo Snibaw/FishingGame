@@ -56,10 +56,14 @@ class CardDef {
       this.uses = const [],
       this.delay = 0,
       this.levels,
-      this.world});
+      this.world,
+      this.coop});
 
   /// Carte propre à un monde : gagnable seulement en plongeant dans ce monde (null = tous).
   final int? world;
+
+  /// Carte de coop : offerte à la première victoire de ce niveau, jamais tirée. Ses doublons viennent des boss de coop.
+  final int? coop;
 
   /// Nombre de niveaux imposé (sinon : 5, ou 3 pour les légendaires et la mythique).
   final int? levels;
@@ -471,6 +475,22 @@ const List<CardDef> allCards = [
   CardDef('ame_ancienne', Tr('Âme ancienne', 'Ancient Soul'), CardFamily.meta, CardRarity.mythique, Tr('+{v} % sur tous les gains par ascension faite.', '+{v}% to all earnings per ascension done.'),
       v: [10, 15, 20]),
 
+  // --- Cartes de coop : gagnées à plusieurs, elles aident la pêche en solo, jamais contre les boss ---
+  CardDef('esprit_equipe', Tr('Esprit d\'équipe', 'Team Spirit'), CardFamily.bonus, CardRarity.peuCommune,
+      Tr('+{v} % d\'XP par équipier connecté (4 au plus).', '+{v}% XP per crewmate online (up to 4).'), v: [8, 10, 11, 12, 13], coop: 2),
+  CardDef('froleur', Tr('Frôleur', 'Grazer'), CardFamily.gameplay, CardRarity.rare,
+      Tr('Tous les {v} poissons frôlés sans en toucher un, un poisson rare arrive.', 'Every {v} fish grazed without touching one, a rare fish shows up.'), v: [12, 11, 10, 9, 8], coop: 7),
+  CardDef('commande_speciale', Tr('Commande spéciale', 'Special Order'), CardFamily.bonus, CardRarity.rare,
+      Tr('À chaque plongée, une espèce est tirée au sort : elle vaut ×{v}.', 'Each dive, one species is drawn: it is worth ×{v}.'), v: [5, 5.5, 6, 6.5, 7], coop: 10),
+  CardDef('tresor_partage', Tr('Trésor partagé', 'Shared Treasure'), CardFamily.bonus, CardRarity.epique,
+      Tr('Un coffre ou une bouteille que tu ramènes en offre un à un équipier connecté. {v} cadeau{s} par jour au plus.', 'A chest or bottle you bring back also gives one to a crewmate online. Gifts per day: {v} at most.'),
+      v: [1, 2, 3, 4, 5], coop: 15),
+  CardDef('ligne_jumelle', Tr('Ligne jumelle', 'Twin Line'), CardFamily.gameplay, CardRarity.legendaire, Tr.same(''), coop: 20, v: [1, 1.4, 1.8], steps: [
+    Tr('Un deuxième hameçon suit le tien et attrape un poisson de plus, jamais un boss.', 'A second hook follows yours and catches one more fish, never a boss.'),
+    Tr('Le deuxième hameçon attrape un poisson de plus, et vise plus large.', 'The second hook catches one more fish, with a wider reach.'),
+    Tr('Le deuxième hameçon attrape un poisson de plus, et vise encore plus large.', 'The second hook catches one more fish, with an even wider reach.'),
+  ]),
+
   // --- Retirées (gardées pour les anciennes sauvegardes) ---
   CardDef('crochet_sup', Tr('Crochet supplémentaire', 'Extra Hook'), CardFamily.bonus, CardRarity.epique, Tr('+1 crochet : un poisson de plus accroché à chaque plongée.', '+1 hook: one more fish hooked on every dive.'),
       v: [1]),
@@ -501,7 +521,7 @@ List<CardDef> drawCards(Random rng, Set<String> owned, int count,
   // Une carte déjà possédée peut revenir en doublon tant qu'elle n'est pas au niveau maximum
   // (les doublons servent à l'améliorer avec des perles).
   final pool = allCards
-      .where((c) => !c.retired && lvl(c.id) < c.maxLevel && !full.contains(c.id) && (sailors || !c.isSailor) && (!onlySailors || c.isSailor) && (c.world == null || c.world == world))
+      .where((c) => !c.retired && c.coop == null && lvl(c.id) < c.maxLevel && !full.contains(c.id) && (sailors || !c.isSailor) && (!onlySailors || c.isSailor) && (c.world == null || c.world == world))
       .toList();
   // Les cartes de départ non choisies reviennent plus tard, aussi rares qu'une épique.
   double weight(CardDef c) =>
@@ -619,6 +639,11 @@ class CardEffects {
         speciesValue[id] = (speciesValue[id] ?? 1) * v(card);
       }
     }
+    teamXp = pct('esprit_equipe');
+    grazeRare = v('froleur').round();
+    orderValue = v('commande_speciale');
+    giftsPerDay = v('tresor_partage').round();
+    twinReach = v('ligne_jumelle');
     dodgeBonus = pct('funambule');
     softTouch = has('nerfs_acier');
     comboLoss = has('nerfs_acier') ? pct('nerfs_acier') : 0.5;
@@ -673,6 +698,14 @@ class CardEffects {
   /// Cartes des mers volcaniques et de la mer astrale. Rien ici ne rend un boss plus facile.
   double lavaGuard = 0, temperGold = 0, geyserGuard = 0, forgeZone = 0, emberScales = 0, magmaMult = 1;
   double gravityGuard = 0, starTime = 0, meteorGold = 0, eclipseGold = 0, eclipseLight = 0, cosmosGold = 0;
+
+  /// Cartes de coop : XP par équipier, frôlements pour un rare, valeur de l'espèce commandée, cadeaux par jour,
+  /// et portée du deuxième hameçon (0 : pas de carte).
+  double teamXp = 0, orderValue = 0, twinReach = 0;
+  int grazeRare = 0, giftsPerDay = 0;
+
+  /// L'espèce de la commande spéciale, tirée au départ de la plongée.
+  String? orderSpecies;
 
   /// Le boss errant rôde plus souvent (Chasseur de boss).
   double wandererRate = 1;

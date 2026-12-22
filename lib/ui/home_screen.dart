@@ -354,6 +354,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final records = player.recordDiveResults(
         catches: results, maxDepth: outcome.maxDepth, chests: outcome.chests.length, dodges: outcome.perfectDodges, bestCombo: outcome.bestCombo);
     Online.instance.flush();
+    final giftedTo = outcome.chests.isEmpty ? null : Crew.instance.shareChest(fx.giftsPerDay, _rng);
     player.logDive(DiveLog(
       time: DateTime.now(),
       depth: outcome.maxDepth,
@@ -361,6 +362,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       fish: [for (final c in results) c.species.name],
       note: [
         if (newBosses.isNotEmpty) tr('Première victoire contre ${newBosses.join(', ')} : un tirage de carte offert', 'First win against ${newBosses.join(', ')}: a free card draw'),
+        if (giftedTo != null) tr('Trésor partagé : un petit coffre offert à $giftedTo', 'Shared treasure: a small chest sent to $giftedTo'),
         if (wandererPearls > 0) tr('Boss errant vaincu : +$wandererPearls perles', 'Roaming boss beaten: +$wandererPearls pearls'),
         if (apexCount > 0) tr('Boss Apex vaincu${apexCount > 1 ? 's' : ''} ($apexCount) : bonus de perles', 'Apex boss${apexCount > 1 ? 'es' : ''} beaten ($apexCount): bonus pearls'),
         if (outcome.chestsLost > 0) outcome.chestsLost > 1 ? tr('${outcome.chestsLost} coffres perdus', '${outcome.chestsLost} chests lost') : tr('Coffre perdu', 'Chest lost'),

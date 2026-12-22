@@ -482,7 +482,13 @@ class _UnknownCard extends StatelessWidget {
           border: Border.all(color: Color.lerp(card.rarity.color, const Color(0xFFDCE9EA), 0.35)!, width: 3),
         ),
         alignment: Alignment.center,
-        child: Icon(Icons.question_mark_rounded, color: Sea.inkFaint, size: width * 0.42),
+        child: card.coop == null
+            ? Icon(Icons.question_mark_rounded, color: Sea.inkFaint, size: width * 0.42)
+            // Une carte de coop dit où la gagner.
+            : Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.groups_rounded, color: Sea.inkFaint, size: width * 0.42),
+                Text(tr('Coop ${card.coop}', 'Co-op ${card.coop}'), style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w900, fontSize: width * 0.14)),
+              ]),
       );
 }
 

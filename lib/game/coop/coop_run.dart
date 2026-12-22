@@ -96,6 +96,12 @@ abstract class CoopStage {
   @visibleForTesting
   double cost(Offset p, double t, double away);
 
+  /// Mon rôle du moment, quand le défi en donne un.
+  String? hint(double t) => null;
+
+  /// Faux pour les prises qui ne servent qu'au calcul (lignes, hauteur du coffre).
+  bool audible(String id) => !id.startsWith('v');
+
   /// Une prise vient d'être confirmée (son, vibration).
   bool good(String id, int by) => true;
 }

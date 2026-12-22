@@ -35,23 +35,80 @@ class CoopSave {
     };
   }
 
+  /// La carte et le doublon donnés par la dernière victoire.
+  String? lastCard, lastCopy;
+
+  /// Niveaux qui finissent par un boss : une victoire payée en entier y donne un doublon.
+  static const bossLevels = {5, 10, 15, 20};
+
+  /// Les cartes des niveaux déjà réussis, y compris avant qu'elles existent.
+  void grantCards() {
+    for (final c in allCards) {
+      if (c.coop != null && won.contains(c.coop)) p._grantCard(c.id);
+    }
+  }
+
+  // --- Trésor partagé ---
+
+  static const giftsReceivedPerDay = 5;
+  int _giftDay = 0, _sent = 0, _received = 0;
+
+  /// Un cadeau peut-il encore partir aujourd'hui ? Il est compté tout de suite.
+  bool takeGift(int perDay) {
+    _newGiftDay();
+    if (_sent >= perDay) return false;
+    _sent++;
+    p._changed();
+    return true;
+  }
+
+  /// Un équipier m'envoie un petit coffre : les gains, ou null au-delà de la limite du jour.
+  Map<String, int>? openGift() {
+    _newGiftDay();
+    if (_received >= giftsReceivedPerDay) return null;
+    _received++;
+    final got = {'coin': p.roadGold(0.25), 'scale': p.roadScales(0.25), 'pearl': max(1, p.roadPearls(8))};
+    p._gain(got);
+    return got;
+  }
+
+  void _newGiftDay() {
+    if (_giftDay == missionDay()) return;
+    _giftDay = missionDay();
+    _sent = 0;
+    _received = 0;
+  }
+
   /// Victoire : les gains, ou null si cet essai est déjà payé.
   Map<String, int>? win(CoopLevel l, int seed) {
     if (seed == _lastSeed) return null;
     _lastSeed = seed;
     final got = gains(l);
+    final full = !won.contains(l.number) || fullWinsLeft > 0;
     if (_day != missionDay()) {
       _day = missionDay();
       _wins = 0;
     }
     _wins++;
     won.add(l.number);
+    lastCard = lastCopy = null;
+    for (final c in allCards) {
+      if (c.coop == l.number && p._grantCard(c.id)) lastCard = c.id;
+    }
+    grantCards();
+    if (lastCard == null && full && bossLevels.contains(l.number)) {
+      final pool = [for (final c in allCards) if (c.coop != null && p.cards.contains(c.id) && !p.cardFull(c.id)) c.id];
+      if (pool.isNotEmpty) {
+        lastCopy = pool[seed % pool.length];
+        p.cardCopies[lastCopy!] = p.copiesOf(lastCopy!) + 1;
+      }
+    }
     p.xp += got['xp']!;
     p._gain(got);
     return got;
   }
 
-  Map<String, dynamic> toJson() => {'w': won.toList()..sort(), 'd': _day, 'n': _wins, 's': _lastSeed, 'x': bestXp};
+  Map<String, dynamic> toJson() => {'w': won.toList()..sort(), 'd': _day, 'n': _wins, 's': _lastSeed, 'x': bestXp, 'g': [_giftDay, _sent, _received]};
 
   void fromJson(Object? raw) {
     final j = raw is Map<String, dynamic> ? raw : const <String, dynamic>{};
@@ -62,6 +119,10 @@ class CoopSave {
     _day = whole(j['d']);
     _wins = whole(j['n']);
     _lastSeed = whole(j['s']);
+    final g = j['g'] is List ? j['g'] as List : const [];
+    _giftDay = g.length > 2 ? whole(g[0]) : 0;
+    _sent = g.length > 2 ? whole(g[1]) : 0;
+    _received = g.length > 2 ? whole(g[2]) : 0;
     bestXp.fillRange(0, 4, 0);
     if (j['x'] case final List<dynamic> l) {
       for (final (i, v) in l.take(4).indexed) {

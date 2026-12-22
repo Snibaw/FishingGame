@@ -255,6 +255,11 @@ test('équipage : créer, inviter, rejoindre, missions, départ du chef', async 
   assert.equal((await call('POST', 'crew/sign', { token: a.token, name: 'Tiers Trois', kind: 1 })).status, 409);
   assert.deepEqual((await live(b)).signs, [{ name: 'Chef Un', kind: 1 }]);
   assert.deepEqual((await live(b)).signs, []);
+  // Un coffre offert attend un jeu qui sait le recevoir : les anciennes versions ne le voient pas.
+  assert.equal((await call('POST', 'crew/sign', { token: a.token, name: 'Second Deux', kind: 5 })).ok, true);
+  assert.deepEqual((await live(b)).signs, []);
+  assert.deepEqual((await call('POST', 'crew/live', { token: b.token, s: { k: 'home' }, g: 1 })).signs, [{ name: 'Chef Un', kind: 5 }]);
+  assert.deepEqual((await call('POST', 'crew/live', { token: b.token, s: { k: 'home' }, g: 1 })).signs, []);
 
   // Fanion : réservé au chef, à partir du niveau 3.
   assert.equal((await call('POST', 'crew/flag', { token: b.token, flag: [0, 1, 2, 3] })).status, 403);

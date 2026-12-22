@@ -6,6 +6,7 @@ import '../data/species.dart';
 import '../data/town.dart';
 import '../data/upgrades.dart';
 import '../data/zones.dart';
+import 'crew.dart';
 import 'player.dart';
 
 /// Tout ce qui s'ajoute à la canne et aux cartes pour une plongée : aquarium, monuments, combos, constellations,
@@ -147,6 +148,17 @@ extension DiveSetup on Player {
       for (final e in bestiary.entries)
         if (masteryVariantMult(e.value.count) > 1) e.key,
     };
+    // Cartes de coop.
+    fx.xpMult *= 1 + fx.teamXp * min(4, Crew.instance.aboard.length);
+    if (fx.orderValue > 0 && rng != null) {
+      final deepest = max(60.0, worldBest * 0.6);
+      final pool = allSpecies.where((s) => !s.boss && s.world == world && s.minDepth <= deepest && s.minDepth < abyssDepth && s.rarity.index < Rarity.epique.index).toList();
+      if (pool.isNotEmpty) {
+        final s = pool[rng.nextInt(pool.length)];
+        fx.orderSpecies = s.id;
+        fx.speciesValue[s.id] = (fx.speciesValue[s.id] ?? 1) * fx.orderValue;
+      }
+    }
     final wanderer = rng == null ? null : _rollWanderer(rng);
     return st.copyWith(
       diveTime: (st.diveTime + bonusAir) * (oaths.contains(Oath.souffleCourt) ? Oath.airMult : 1),

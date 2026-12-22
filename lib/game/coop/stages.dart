@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'dart:ui';
 
+import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle;
+
 import '../../data/coop.dart';
 import '../../data/species.dart';
 import '../../lang.dart';
@@ -8,13 +10,35 @@ import '../fish_painter.dart';
 import '../sprites.dart';
 import 'coop_run.dart';
 
+part 'team_stages.dart';
+part 'boss_stages.dart';
+
 CoopStage coopStage(CoopRun run) => switch (run.level.kind) {
       CoopKind.banc => ShoalStage(run),
       CoopKind.silence => SilentStage(run),
       CoopKind.commande => OrderStage(run),
       CoopKind.lignes => LinesStage(run),
       CoopKind.espadons => TwinsStage(run),
+      CoopKind.corde => RopeStage(run),
+      CoopKind.coffre => ChestStage(run),
+      CoopKind.nautile => NautilusStage(run),
+      CoopKind.lanterne => LanternStage(run),
+      CoopKind.vannes => GatesStage(run),
+      CoopKind.ver => WormStage(run),
+      CoopKind.signaux => SignalStage(run),
+      CoopKind.devoreur => EaterStage(run),
     };
+
+/// Les petits poissons de chaque monde, pour les défis de pêche et de descente.
+List<Species> _shoal(int world) => [
+      for (final id in const [
+        ['sardine', 'maquereau', 'dorade', 'poisson_clown'],
+        ['pikaia', 'trilobite', 'sacabambaspis', 'dipterus'],
+        ['gobie_soufre', 'crevette_braise', 'blennie_cendre', 'perche_basalte'],
+        ['vairon_etoile', 'anchois_aurore', 'papillon_lune', 'hippocampe_comete'],
+      ][world])
+        _s(id)
+    ];
 
 /// Rayon de la pointe de l'hameçon, pour les prises (large) et pour les dangers (juste).
 const _reach = 13.0, _touch = 5.0;
@@ -111,12 +135,15 @@ abstract class _SeaStage extends CoopStage {
 // --- 1. Le grand banc ---
 
 class ShoalStage extends _SeaStage {
-  ShoalStage(CoopRun run) : super(run, [_s('sardine'), _s('maquereau'), _s('dorade'), _s('poisson_clown')], bancFlow * run.players) {
+  ShoalStage(CoopRun run) : super(run, _shoal(run.level.world), bancFlow * run.players) {
     final d = CoopDice(run.seed + 7);
-    for (var from = 7.0; from < run.level.seconds; from += d.between(4.2, 6) / run.level.speed) {
+    for (var from = 7.0; from < run.level.seconds; from += d.between(4.2, 6) * urchinGap / run.level.speed) {
       _urchins.add((from, d.between(40, coopW - 40), d.next() * 6));
     }
   }
+
+  /// Espacement des oursins.
+  double get urchinGap => 1;
 
   /// Oursins qui montent du fond : heure, place, balancement.
   final List<(double, double, double)> _urchins = [];
@@ -150,9 +177,11 @@ class ShoalStage extends _SeaStage {
   void draw(Canvas canvas, double t) {
     super.draw(canvas, t);
     for (final u in _danger(t)) {
-      drawUrchin(canvas, u, t);
+      drawDanger(canvas, u, t);
     }
   }
+
+  void drawDanger(Canvas canvas, Offset p, double t) => drawUrchin(canvas, p, t);
 
   @override
   (int, int)? share(int i) => (count((_, who) => who == i), 0);
@@ -186,12 +215,13 @@ class SilentStage extends CoopStage {
     var y = 760.0;
     while (y < deep + 200) {
       final k = (y / deep).clamp(0.0, 1.0);
-      final kind = d.upTo(_kinds.length);
+      final kind = d.upTo(4);
       _rows.add(_Row(y, kind, (d.next() < 0.5 ? -1 : 1) * d.between(24, 44 + 40 * k) * run.level.speed, d.next() * _span, k < 0.45 ? 3 : 2, d.next() * 6));
       y += 205 - 45 * k;
     }
   }
-  static final _kinds = [_s('sardine'), _s('maquereau'), _s('rouget'), _s('girelle')];
+  late final _kinds = run.level.world == 0 ? [_s('sardine'), _s('maquereau'), _s('rouget'), _s('girelle')] : _shoal(run.level.world);
+  bool get _meteors => run.level.world == 3;
   static const _size = 58.0, _slot = 74.0, _slots = 7, _span = _slot * _slots;
   final List<_Row> _rows = [];
 
@@ -210,9 +240,9 @@ class SilentStage extends CoopStage {
   @override
   void tick(double t) {
     for (final r in _rows) {
-      final h = _size * _kinds[r.kind].bodyRatio / 2;
+      final h = _meteors ? 13.0 : _size * min(0.5, _kinds[r.kind].bodyRatio) / 2;
       for (final f in _fishOf(r, t)) {
-        if (_inside(run.hook, f, _size / 2 - 3 + _touch, max(8, h - 2) + _touch)) return run.hit('poisson');
+        if (_inside(run.hook, f, _size / 2 - 3 + _touch, max(8, h - 2) + _touch)) return run.hit(_meteors ? 'meteore' : 'poisson');
       }
     }
     // Un court répit : la touche d'un ami dans la dernière image arrive avant la victoire.
@@ -223,7 +253,11 @@ class SilentStage extends CoopStage {
   void draw(Canvas canvas, double t) {
     for (final r in _rows) {
       for (final f in _fishOf(r, t)) {
-        drawFish(canvas, _kinds[r.kind], f, length: _size, dir: r.speed, wobble: t * 7 + f.dx * 0.02, showMouth: false);
+        if (_meteors) {
+          drawMeteor(canvas, f, 19, r.speed, t + r.phase);
+        } else {
+          drawFish(canvas, _kinds[r.kind], f, length: _size, dir: r.speed, wobble: t * 7 + f.dx * 0.02, showMouth: false);
+        }
       }
     }
   }
@@ -258,7 +292,8 @@ class _Row {
 // --- 3. La commande ---
 
 class OrderStage extends _SeaStage {
-  OrderStage(CoopRun run) : super(run, [_s('poisson_clown'), _s('perroquet'), _s('thon'), _s('dorade')].take(run.players).toList(), orderFlow + orderFlowEach * run.players);
+  OrderStage(CoopRun run)
+      : super(run, (run.level.world == 0 ? [_s('poisson_clown'), _s('perroquet'), _s('thon'), _s('dorade')] : _shoal(run.level.world)).take(run.players).toList(), orderFlow + orderFlowEach * run.players);
 
   @override
   int kindOf(int k, CoopDice d) => d.upTo(kinds.length);
@@ -434,7 +469,9 @@ class LinesStage extends CoopStage with _Charges {
       final k = at / run.level.seconds;
       final warn = (1.45 - 0.6 * k) / run.level.speed;
       final vertical = n < 2 ? n.isOdd : d.next() < 0.5;
-      final w = _Wave(n, at, warn, vertical, _Charges.crossing(d, vertical, n < 3 ? 0 : (k < 0.55 ? 1 : 2)));
+      // Dans les autres mondes, plus de lignes, et plus tôt.
+      final extra = run.level.world == 0 ? (n < 3 ? 0 : (k < 0.55 ? 1 : 2)) : (n < 2 ? 0 : (k < 0.5 ? 1 : (run.level.world == 3 ? 3 : 2)));
+      final w = _Wave(n, at, warn, vertical, _Charges.crossing(d, vertical, extra));
       waves.add(w);
       at = w.end + 0.75 - 0.45 * k;
     }
@@ -443,7 +480,7 @@ class LinesStage extends CoopStage with _Charges {
   // ignore: library_private_types_in_public_api
   final List<_Wave> waves = [];
   @override
-  final Species beast = _s('boss_barracuda');
+  late final Species beast = _s(const ['boss_barracuda', 'boss_mosasaure', 'boss_requin_obsidienne', 'boss_requin_eclipse'][run.level.world]);
 
   @override
   void tick(double t) {

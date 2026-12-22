@@ -97,11 +97,15 @@ enum MateDoing { home, menu, dive, boss, coop }
 /// Numéro du signe qui invite en coop (même valeur dans server/src/crews.js).
 const coopInviteSign = 4;
 
+/// Le petit coffre de la carte « Trésor partagé » (même valeur dans server/src/crews.js).
+const crewGiftSign = 5;
+
 const crewSigns = [
   Tr('Bravo !', 'Well done!'),
   Tr('On y va ?', 'Shall we?'),
   Tr('Salut !', 'Hi!'),
   Tr('Bien joué !', 'Nice one!'),
-  // Toujours le dernier : l'invitation en coop, qui s'ouvre au lieu de s'afficher.
+  // L'invitation en coop s'ouvre au lieu de s'afficher. Les signes qu'on choisit sont avant elle.
   Tr('Viens en coop !', 'Join me in co-op!'),
+  Tr('Je t\'offre un petit coffre !', 'I\'m sending you a small chest!'),
 ];

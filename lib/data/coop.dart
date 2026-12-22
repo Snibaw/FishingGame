@@ -4,7 +4,7 @@ import '../lang.dart';
 
 /// Mode coop : des niveaux courts, à 2, 3 ou 4 du même équipage. Même hameçon pour tous, sans carte ni bonus.
 /// On équilibre ici ; ce que fait chaque défi est dans lib/game/coop/.
-enum CoopKind { banc, silence, commande, lignes, espadons }
+enum CoopKind { banc, silence, commande, lignes, espadons, corde, coffre, nautile, lanterne, vannes, ver, signaux, devoreur }
 
 class CoopLevel {
   const CoopLevel(this.number, this.kind, this._name, this._how, {required this.seconds, this.speed = 1, this.world = 0});
@@ -37,6 +37,24 @@ const coopLevels = [
   CoopLevel(3, CoopKind.commande, Tr('La commande', 'The Order'), Tr('Chacun pêche son espèce. Une mauvaise prise coûte 5 secondes', 'Each of you catches your own species. A wrong catch costs 5 seconds'), seconds: 70),
   CoopLevel(4, CoopKind.lignes, Tr('Les lignes rouges', 'The Red Lines'), Tr('Il fonce sur chacun de vous : laissez-vous de la place', 'It charges at each of you: leave each other room'), seconds: 60),
   CoopLevel(5, CoopKind.espadons, Tr('Les Espadons jumeaux', 'The Twin Swordfish'), Tr('Quand ils s\'arrêtent, touchez les deux cercles en même temps, chacun sa couleur', 'When they stop, hit both circles at the same time, each your own color'), seconds: 150),
+  // --- La mer préhistorique ---
+  CoopLevel(6, CoopKind.corde, Tr('La corde', 'The Rope'), Tr('Vous êtes attachés deux par deux : pêchez sans trop vous éloigner', 'You are tied in pairs: fish without drifting too far apart'), seconds: 75, world: 1),
+  CoopLevel(7, CoopKind.silence, Tr('La descente des anciens', 'The Ancient Descent'), Tr('Descendez tous sans toucher un seul poisson, plus vite qu\'en mer', 'Everyone goes down without touching a fish, faster than at sea'), seconds: 60, world: 1, speed: 1.06),
+  CoopLevel(8, CoopKind.coffre, Tr('Le coffre lourd', 'The Heavy Chest'), Tr('Il faut deux hameçons pour le monter. Les autres, ou l\'un des deux, chassent les prédateurs', 'It takes two hooks to lift it. The others, or one of you, chase off predators'), seconds: 80, world: 1),
+  CoopLevel(9, CoopKind.lignes, Tr('La charge du Mosasaure', 'The Mosasaur\'s Charge'), Tr('Des lignes rouges plus nombreuses : laissez-vous de la place', 'More red lines: leave each other room'), seconds: 60, world: 1, speed: 1.15),
+  CoopLevel(10, CoopKind.nautile, Tr('Le Nautile-Forteresse', 'The Fortress Nautilus'), Tr('Il regarde l\'un de vous : les autres frappent dans son dos', 'It stares at one of you: the others strike from behind'), seconds: 120, world: 1),
+  // --- Les volcans ---
+  CoopLevel(11, CoopKind.lanterne, Tr('La lanterne', 'The Lantern'), Tr('Un seul d\'entre vous éclaire, et la lanterne change de main', 'Only one of you has light, and the lantern changes hands'), seconds: 75, world: 2),
+  CoopLevel(12, CoopKind.vannes, Tr('Les vannes', 'The Sluice Gates'), Tr('Une porte reste ouverte tant qu\'un hameçon est sur sa vanne. Passez tous, trois fois', 'A gate stays open while a hook is on its valve. All get through, three times'), seconds: 90, world: 2),
+  CoopLevel(13, CoopKind.commande, Tr('La commande des volcans', 'The Volcano Order'), Tr('Chacun son espèce, dans une mer plus rapide', 'Each your own species, in faster waters'), seconds: 75, world: 2, speed: 1.25),
+  CoopLevel(14, CoopKind.corde, Tr('La corde dans la lave', 'The Rope in the Lava'), Tr('La corde est plus courte et les boules de lave plus rapides', 'The rope is shorter and the lava balls faster'), seconds: 75, world: 2, speed: 1.2),
+  CoopLevel(15, CoopKind.ver, Tr('Le Ver de forge', 'The Forge Worm'), Tr('Touchez les anneaux de votre couleur, dans l\'ordre des numéros', 'Hit the rings of your color, in number order'), seconds: 110, world: 2),
+  // --- L'espace ---
+  CoopLevel(16, CoopKind.silence, Tr('La pluie de météores', 'The Meteor Shower'), Tr('Descendez tous entre les météores sans en toucher un', 'Everyone goes down between the meteors without touching one'), seconds: 60, world: 3, ),
+  CoopLevel(17, CoopKind.signaux, Tr('Les signaux', 'The Signals'), Tr('L\'un voit l\'étoile et la montre, l\'autre la touche. Une erreur et tout recommence', 'One sees the star and points, the other touches it. One mistake and you start over'), seconds: 90, world: 3),
+  CoopLevel(18, CoopKind.coffre, Tr('Le coffre des étoiles', 'The Star Chest'), Tr('Deux hameçons pour le monter, et des prédateurs plus pressés', 'Two hooks to lift it, and hungrier predators'), seconds: 90, world: 3, speed: 1.3),
+  CoopLevel(19, CoopKind.lignes, Tr('Le ciel rouge', 'The Red Sky'), Tr('Des lignes rouges partout', 'Red lines everywhere'), seconds: 60, world: 3, speed: 1.3),
+  CoopLevel(20, CoopKind.devoreur, Tr('Le Dévoreur d\'étoiles', 'The Star Eater'), Tr('Il avale l\'un de vous : tenez sa gueule ouverte pendant qu\'il frappe le cœur', 'It swallows one of you: hold its jaws open while they strike the heart'), seconds: 150, world: 3),
 ];
 
 const coopMaxPlayers = 4;
@@ -65,6 +83,16 @@ String coopLossText(String why) => switch (why) {
       'oursin' => tr('Un oursin touché', 'Touched an urchin'),
       'poisson' => tr('Un poisson touché', 'Touched a fish'),
       'ligne' => tr('Resté sur la ligne', 'Caught on the line'),
+      'corde' => tr('La corde a cassé', 'The rope snapped'),
+      'meteore' => tr('Un météore touché', 'Hit by a meteor'),
+      'meduse' => tr('Une méduse touchée', 'Touched a jellyfish'),
+      'mur' => tr('Coincé contre la vanne', 'Caught by the gate'),
+      'predateur' => tr('Un prédateur a atteint le coffre', 'A predator reached the chest'),
+      'boss' => tr('Le boss touché', 'Touched the boss'),
+      'machoire' => tr('Happé par la mâchoire', 'Snapped by the jaws'),
+      'anneau' => tr('Le mauvais anneau', 'Wrong ring'),
+      'etoile' => tr('La mauvaise étoile', 'Wrong star'),
+      'acide' => tr('Une bulle d\'acide', 'An acid bubble'),
       'temps' => tr('Le moins de prises, temps écoulé', 'Fewest catches, time\'s up'),
       _ => tr('Temps écoulé', 'Time\'s up'),
     };

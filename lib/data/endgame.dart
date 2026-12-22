@@ -858,7 +858,8 @@ enum BoatSkin {
   radeau(Tr('Le radeau', 'The Raft'), Tr('Ouvre 5 bassins à l\'aquarium', 'Open 5 aquarium tanks'), SkinGoal.bassins, 5),
   mediterraneen(Tr('Le méditerranéen', 'The Mediterranean'), Tr('Plante un fanion d\'or sur 5 lieux du port', 'Raise a gold pennant on 5 places in the harbor'), SkinGoal.fanionsOr, 5),
   epave(Tr('L\'épave', 'The Wreck'), Tr('Gagne 20 étoiles de monuments', 'Earn 20 monument stars'), SkinGoal.monuments, 20),
-  viking(Tr('Le drakkar', 'The Longship'), Tr('Bats les 64 boss en mode Apex', 'Beat all 64 bosses in Apex mode'), SkinGoal.apexTous, 64);
+  viking(Tr('Le drakkar', 'The Longship'), Tr('Bats les 64 boss en mode Apex', 'Beat all 64 bosses in Apex mode'), SkinGoal.apexTous, 64),
+  devoreur(Tr('Le dévoreur d\'étoiles', 'The Star Eater'), Tr('Réussis le niveau 20 en coop', 'Beat co-op level 20'), SkinGoal.coop, 20);
 
   const BoatSkin(this._label, this._how, this.goalKind, this.goal);
   final Tr _label, _how;

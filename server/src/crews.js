@@ -15,7 +15,9 @@ const DAILY = 10, WEEKLY = 50, WEEKLY_SLOTS = 3;
 const FLAG_LEVEL = 3;
 
 /// Petits signes ; le dernier numéro est une invitation en coop, qui ne vaut que quelques minutes.
-const SIGNS = 5, COOP_INVITE = 4, INVITE_LIFE = 180_000;
+/// GIFT : le petit coffre offert par la carte « Trésor partagé ». Les anciennes versions du jeu ne le connaissent pas :
+/// il attend que celui qui le reçoit ait mis son jeu à jour.
+const SIGNS = 6, COOP_INVITE = 4, GIFT = 5, INVITE_LIFE = 180_000;
 
 /// Les missions changent au même moment pour tout le monde : minuit, heure universelle. La semaine commence le lundi.
 const dayOf = (at) => Math.floor(at / DAY);
@@ -58,18 +60,18 @@ async function playerNamed(env, raw) {
 
 /// Le signe de vie : ce que je fais part, ce que font les autres revient. [state] null : invisible, ou appli quittée.
 async function live(request, env, me) {
-  const { s } = await readBody(request);
+  const { s, g } = await readBody(request);
   const state = s && typeof s === 'object' && !Array.isArray(s) ? JSON.stringify(s) : null;
   if (state && state.length > 300) throw new Refusal(400, 'Demande illisible.');
   await (state
     ? env.DB.prepare('INSERT INTO presence (player_id, at, state) VALUES (?, ?, ?) ON CONFLICT (player_id) DO UPDATE SET at = excluded.at, state = excluded.state')
       .bind(me.id, Date.now(), state)
     : env.DB.prepare('DELETE FROM presence WHERE player_id = ?').bind(me.id)).run();
-  return view(env, me);
+  return view(env, me, !!g);
 }
 
 /// Tout ce que l'écran d'équipage montre, en un seul aller-retour.
-async function view(env, me) {
+async function view(env, me, gifts = false) {
   const now = Date.now(), day = dayOf(now), week = weekOf(now);
   const [members, invites, signs, done] = await env.DB.batch([
     env.DB.prepare(
@@ -81,11 +83,11 @@ async function view(env, me) {
     env.DB.prepare(
       'SELECT c.id, c.name, c.points, i.by_name AS by FROM crew_invites i JOIN crews c ON c.id = i.crew_id WHERE i.player_id = ? ORDER BY i.at DESC LIMIT 10',
     ).bind(me.id),
-    env.DB.prepare('SELECT id, from_name AS name, kind, at FROM crew_signs WHERE to_id = ? ORDER BY id LIMIT 20').bind(me.id),
+    env.DB.prepare('SELECT id, from_name AS name, kind, at FROM crew_signs WHERE to_id = ? AND (kind <> ? OR ?) ORDER BY id LIMIT 20').bind(me.id, GIFT, gifts ? 1 : 0),
     env.DB.prepare('SELECT period, slot FROM crew_missions WHERE player_id = ? AND period IN (?, ?)').bind(me.id, `d${day}`, `w${week}`),
   ]);
   const hi = signs.results;
-  if (hi.length) await env.DB.prepare('DELETE FROM crew_signs WHERE to_id = ? AND id <= ?').bind(me.id, hi.at(-1).id).run();
+  if (hi.length) await env.DB.prepare('DELETE FROM crew_signs WHERE to_id = ? AND id <= ? AND (kind <> ? OR ?)').bind(me.id, hi.at(-1).id, GIFT, gifts ? 1 : 0).run();
   const [c] = members.results;
   return json({
     now,

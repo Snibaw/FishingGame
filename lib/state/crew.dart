@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -167,7 +168,8 @@ class Crew extends ChangeNotifier {
     _last = DateTime.now();
     try {
       final state = hidden || !joined ? null : {'k': _doing.name, if (_what != '') 'w': _what, if (_depth > 0) 'd': _depth};
-      _read(await _ask('live', {'s': state}));
+      // « g » : ce jeu sait recevoir les coffres offerts.
+      _read(await _ask('live', {'s': state, 'g': 1}));
       await _sendMissions();
     } on OnlineError catch (_) {
       // Hors ligne : on garde ce qu'on sait, sans montrer personne à bord depuis trop longtemps.
@@ -190,7 +192,12 @@ class Crew extends ChangeNotifier {
       for (final i in (j['invites'] as List? ?? const []).cast<Map<String, dynamic>>())
         (id: i['id'] as String, name: i['name'] as String, by: i['by'] as String, level: (i['level'] as num).toInt()),
     ];
-    signs.addAll([for (final s in (j['signs'] as List? ?? const []).cast<Map<String, dynamic>>()) (s['name'] as String, (s['kind'] as num).toInt())]);
+    for (final s in (j['signs'] as List? ?? const []).cast<Map<String, dynamic>>()) {
+      final kind = (s['kind'] as num).toInt();
+      // Au-delà de la limite du jour, le coffre offert passe sans bruit.
+      if (kind == crewGiftSign && _player!.coop.openGift() == null) continue;
+      signs.add((s['name'] as String, kind));
+    }
     // Missions déjà comptées par le serveur : plus rien à envoyer.
     _player!.crew.toSend.removeAll((j['done'] as List? ?? const []).cast<String>());
     notifyListeners();
@@ -242,6 +249,15 @@ class Crew extends ChangeNotifier {
   Future<void> design(List<int> flag) async => _read(await _ask('flag', {'flag': flag}));
   Future<String> invite(String name) async => (await _ask('invite', {'name': name}))['name'] as String;
   Future<void> sign(Mate m, int kind) async => _ask('sign', {'name': m.name, 'kind': kind});
+
+  /// Carte « Trésor partagé » : offre un petit coffre à un équipier connecté. Son nom, ou null si rien ne part.
+  String? shareChest(int perDay, Random rng) {
+    final there = aboard;
+    if (perDay <= 0 || there.isEmpty || _player == null || !_player!.coop.takeGift(perDay)) return null;
+    final m = there[rng.nextInt(there.length)];
+    unawaited(sign(m, crewGiftSign).catchError((Object _) {}));
+    return m.name;
+  }
 
   @visibleForTesting
   void debugShow(Player p, Map<String, dynamic> answer) {
