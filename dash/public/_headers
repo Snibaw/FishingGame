@@ -1,0 +1,5 @@
+/*
+  X-Robots-Tag: noindex
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Content-Security-Policy: default-src 'self'; connect-src 'self' https://paqejdxlfjlnfszfxbem.supabase.co https://api.mymemory.translated.net; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'

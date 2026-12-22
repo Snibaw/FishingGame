@@ -1008,6 +1008,15 @@ class Player extends ChangeNotifier {
     return gold;
   }
 
+  /// Cadeau envoyé par le développeur : de quoi dépenser, qui ne compte pas dans l'or gagné ni les classements.
+  void receiveGift({int gold = 0, int scales = 0, int pearls = 0, int nacre = 0}) {
+    _addGold(gold, countTotal: false);
+    this.scales += scales;
+    this.pearls += pearls;
+    blackNacre += nacre;
+    _changed();
+  }
+
   /// Perles trouvées dans les poissons (carte Perlier).
   void addPearls(int n) {
     if (n <= 0) return;

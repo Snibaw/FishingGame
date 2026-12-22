@@ -36,6 +36,20 @@ class OnlineSave {
 }
 
 /// Refus expliqué par le serveur.
+/// Un message du développeur, avec des ressources en cadeau ou non.
+class Gift {
+  Gift(Map<String, dynamic> j)
+      : gold = (j['gold'] as num).toInt(),
+        scales = (j['scales'] as num).toInt(),
+        pearls = (j['pearls'] as num).toInt(),
+        nacre = (j['nacre'] as num).toInt(),
+        message = j['message'] as String;
+
+  final int gold, scales, pearls, nacre;
+  final String message;
+  bool get hasResources => gold > 0 || scales > 0 || pearls > 0 || nacre > 0;
+}
+
 class OnlineError implements Exception {
   const OnlineError(this.status, this.message, [this.body = const {}]);
   final int status;
@@ -360,6 +374,28 @@ class Online extends ChangeNotifier implements BoardSource {
       _syncing = null;
       notifyListeners();
     });
+  }
+
+  /// Prend les cadeaux qui attendent. Le serveur ne les donne qu'à un appareil, une fois ; la partie est d'abord
+  /// mise à jour avec celle en ligne, pour que le cadeau s'ajoute à la bonne.
+  Future<List<Gift>> claimGifts() async {
+    if (!signedIn || conflict != null || tooOld) return const [];
+    await sync();
+    final player = _player;
+    if (!signedIn || conflict != null || lastError != null || player == null) return const [];
+    try {
+      final j = await _call('POST', 'gifts/claim', {});
+      final gifts = [for (final g in j['gifts'] as List) Gift(g as Map<String, dynamic>)];
+      if (gifts.isEmpty) return const [];
+      for (final g in gifts) {
+        player.receiveGift(gold: g.gold, scales: g.scales, pearls: g.pearls, nacre: g.nacre);
+      }
+      await player.flushSave();
+      unawaited(sync());
+      return gifts;
+    } on OnlineError catch (_) {
+      return const [];
+    }
   }
 
   Future<void> _sync() async {

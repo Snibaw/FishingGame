@@ -302,3 +302,14 @@ test('profil : envoyé avec la partie, effacé avec le compte', async () => {
   assert.equal((await call('DELETE', 'account', { token: p.token })).ok, true);
   assert.equal((await call('GET', 'profile?name=profile')).status, 404);
 });
+
+test('« Nous écrire » : la demande est acceptée, avec ou sans compte', async () => {
+  assert.equal((await call('POST', 'request', { message: 'Un souci', version: '1' })).status, 201);
+  assert.equal((await call('POST', 'request', { message: '   ' })).status, 400);
+});
+
+test('cadeaux : réservés aux joueurs connectés', async () => {
+  assert.equal((await call('POST', 'gifts/claim')).status, 401);
+  const p = await call('POST', 'register', { name: 'Cadeau', device: 'x' });
+  assert.deepEqual((await call('POST', 'gifts/claim', { token: p.token })).gifts, []);
+});

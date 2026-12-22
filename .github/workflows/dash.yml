@@ -1,0 +1,43 @@
+name: Tableau de bord (Cloudflare)
+
+# Met en ligne https://dash.snibaw.pages.dev quand le dossier dash (ou le code du serveur qu'il reprend) change.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "dash/**"
+      - "server/**"
+      - ".github/workflows/dash.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dash
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests du serveur
+        working-directory: server
+        run: |
+          npm ci
+          npm test
+      - name: Mise en ligne
+        working-directory: server
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          export CLOUDFLARE_API_TOKEN=$(printf '%s' "$TOKEN" | tr -d '[:space:]')
+          export CLOUDFLARE_ACCOUNT_ID=$(printf '%s' "$ACCOUNT" | tr -d '[:space:]')
+          npx wrangler d1 migrations apply DB --remote
+          cd ../dash && ../server/node_modules/.bin/wrangler pages deploy --branch dash
