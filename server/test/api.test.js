@@ -372,3 +372,24 @@ test('inviter par un lien : sans compte on voit qui invite, on change d\'équipa
   await call('POST', 'crew/unlink', { token: chef.token });
   assert.equal((await enter(autre, third)).status, 404);
 });
+
+test('coup de pouce : un par jour, entre équipiers, reçu une seule fois par un jeu à jour', async () => {
+  const chef = await call('POST', 'register', { name: 'Pouce Chef' }), ami = await call('POST', 'register', { name: 'Pouce Ami' });
+  await call('POST', 'crew/create', { token: chef.token, name: 'Les Pouces' });
+  const { code } = await call('POST', 'crew/link', { token: chef.token });
+  await call('POST', 'crew/enter', { token: ami.token, code });
+  const give = (what, name = 'Pouce Chef') => call('POST', 'crew/boost', { token: ami.token, name, what });
+  // Port fermé, lieu pas construit, soi-même : refusé sans rien compter.
+  assert.equal((await give('caisse')).status, 409);
+  await put(chef.token, 0, { town: { l: { huitres: [1, 1, 1] } } });
+  assert.equal((await give('cale')).status, 409);
+  assert.equal((await give('n\'importe')).status, 400);
+  assert.equal((await give('caisse', 'Pouce Ami')).status, 409);
+  assert.equal((await give('huitres')).ok, true);
+  assert.equal((await give('caisse')).status, 409);
+  const live = (p, g) => call('POST', 'crew/live', { token: p.token, s: { k: 'home' }, g });
+  assert.deepEqual((await live(chef, 1)).boosts, []);
+  assert.deepEqual((await live(chef, 2)).boosts, [{ name: 'Pouce Ami', what: 'huitres' }]);
+  assert.deepEqual((await live(chef, 2)).boosts, []);
+  assert.equal((await live(ami, 2)).boosted, true);
+});

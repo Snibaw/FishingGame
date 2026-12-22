@@ -10,6 +10,10 @@ const DAY = 86_400_000;
 /// Durée d'un lien d'invitation.
 const LINK_LIFE = 7 * DAY;
 
+/// Coups de pouce reçus au plus par jour, et ce qu'un visiteur peut laisser : une caisse, ou un lieu du port à avancer.
+const MAX_BOOSTS = 5;
+const SPEEDABLE = ['casiers', 'fumoir', 'huitres', 'aquarium', 'atelier', 'cale'];
+
 /// Sans nouvelles depuis ce temps, le joueur est considéré comme parti. Le jeu donne signe de vie toutes les 15 s.
 const AWAY = 50_000;
 
@@ -162,11 +166,13 @@ async function live(request, env, me) {
       .bind(me.id, Date.now(), state)
     : env.DB.prepare('DELETE FROM presence WHERE player_id = ?').bind(me.id)).run();
   await contribute(env, me, w);
-  return view(env, me, !!g);
+  return view(env, me, Number(g) || 0);
 }
 
 /// Tout ce que l'écran d'équipage montre, en un seul aller-retour.
-async function view(env, me, gifts = false) {
+/// [knows] : ce que ce jeu sait recevoir (1 : les coffres offerts, 2 : aussi les coups de pouce).
+async function view(env, me, knows = 0) {
+  const gifts = knows >= 1;
   const now = Date.now(), day = dayOf(now), week = weekOf(now);
   const [members, invites, signs, done] = await env.DB.batch([
     env.DB.prepare(
@@ -184,6 +190,11 @@ async function view(env, me, gifts = false) {
   ]);
   const hi = signs.results;
   if (hi.length) await env.DB.prepare('DELETE FROM crew_signs WHERE to_id = ? AND id <= ? AND (kind <> ? OR ?)').bind(me.id, hi.at(-1).id, GIFT, gifts ? 1 : 0).run();
+  // Les coups de pouce qui m'attendent, pris dans la même écriture : un seul appareil les reçoit.
+  const boosts = knows >= 2
+    ? (await env.DB.prepare('UPDATE boosts SET claimed = 1 WHERE to_id = ? AND claimed = 0 RETURNING from_name AS name, what').bind(me.id).all()).results
+    : [];
+  const boosted = !!(await env.DB.prepare('SELECT 1 FROM boosts WHERE from_id = ? AND day = ?').bind(me.id, day).first());
   const [c] = members.results;
   const shared = c ? await sharedOf(env, c.id, week) : [];
   return json({
@@ -209,6 +220,8 @@ async function view(env, me, gifts = false) {
     invites: invites.results.map((i) => ({ id: i.id, name: i.name, by: i.by, level: levelOf(i.points) })),
     signs: hi.filter((s) => s.kind !== COOP_INVITE || now - s.at < INVITE_LIFE).map((s) => ({ name: s.name, kind: s.kind })),
     done: done.results.map((d) => `${d.period}.${d.slot}`),
+    boosts,
+    boosted,
   });
 }
 
@@ -416,6 +429,27 @@ async function sign(request, env, me) {
   return json({ ok: true });
 }
 
+/// Chez un équipier : une caisse, ou un lieu de son port qui avance. Un par jour et par visiteur.
+async function boost(request, env, me) {
+  const { name, what } = await readBody(request);
+  if (what !== 'caisse' && !SPEEDABLE.includes(what)) throw new Refusal(400, 'Demande illisible.');
+  const m = await mustBelong(env, me), p = await playerNamed(env, name);
+  if (p.id === me.id || (await memberOf(env, p.id))?.crew !== m.crew) throw new Refusal(409, 'Ce joueur n\'est plus dans l\'équipage.');
+  const town = await env.DB.prepare('SELECT data FROM towns WHERE player_id = ?').bind(p.id).first();
+  if (!town || (what !== 'caisse' && !JSON.parse(town.data).l?.[what])) throw new Refusal(409, 'Ce port n\'est pas ouvert aux visites.');
+  const day = dayOf(Date.now());
+  const r = await env.DB.prepare(
+    `INSERT OR IGNORE INTO boosts (from_id, day, to_id, from_name, what) SELECT ?1, ?2, ?3, ?4, ?5
+     WHERE (SELECT COUNT(*) FROM boosts WHERE to_id = ?3 AND day = ?2) < ${MAX_BOOSTS}`,
+  ).bind(me.id, day, p.id, me.name, what).run();
+  if (!r.meta.changes) {
+    const mine = await env.DB.prepare('SELECT 1 FROM boosts WHERE from_id = ? AND day = ?').bind(me.id, day).first();
+    throw new Refusal(409, mine ? 'Tu as déjà donné ton coup de pouce aujourd\'hui.' : 'Ce port a reçu assez de coups de pouce pour aujourd\'hui.');
+  }
+  await env.DB.prepare('DELETE FROM boosts WHERE day < ?').bind(day - 7).run();
+  return json({ ok: true });
+}
+
 export const crewRoute = (at, request, env, me) => ({
   'POST /api/crew/live': () => live(request, env, me),
   'POST /api/crew/create': () => create(request, env, me),
@@ -430,6 +464,7 @@ export const crewRoute = (at, request, env, me) => ({
   'POST /api/crew/flag': () => flag(request, env, me),
   'POST /api/crew/mission': () => mission(request, env, me),
   'POST /api/crew/sign': () => sign(request, env, me),
+  'POST /api/crew/boost': () => boost(request, env, me),
 })[at];
 
 /// Suppression d'un compte : tout ce que les équipages savaient du joueur.
@@ -438,6 +473,7 @@ export const crewWipe = (env, me) => [
   ...['coop_wins', 'crew_shared'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
   env.DB.prepare('DELETE FROM crew_invites WHERE player_id = ? OR by_name = ?').bind(me.id, me.name),
   env.DB.prepare('DELETE FROM crew_signs WHERE to_id = ? OR from_name = ?').bind(me.id, me.name),
+  env.DB.prepare('DELETE FROM boosts WHERE to_id = ? OR from_id = ?').bind(me.id, me.id),
   ...['crew_missions', 'presence'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
 ];
 

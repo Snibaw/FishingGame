@@ -150,8 +150,10 @@ class _CrewDeckState extends State<CrewDeck> {
                   child: Parchment(
                     child: Text.rich(
                       TextSpan(children: [
-                        TextSpan(text: tr('$who : ', '$who: '), style: const TextStyle(color: Sea.coralShadow)),
-                        TextSpan(text: crewSigns[kind.clamp(0, crewSigns.length - 1)].text),
+                        if (kind == boostSign) TextSpan(text: who) else ...[
+                          TextSpan(text: tr('$who : ', '$who: '), style: const TextStyle(color: Sea.coralShadow)),
+                          TextSpan(text: crewSigns[kind.clamp(0, crewSigns.length - 1)].text),
+                        ],
                       ]),
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 18),

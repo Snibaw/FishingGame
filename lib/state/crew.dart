@@ -8,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/crew.dart';
 import '../game/boat_painter.dart' show wornSailor;
 import '../game/flag_painter.dart';
+import '../lang.dart';
+import '../ui/theme.dart' show shortNumber;
 import 'online.dart';
 import 'player.dart';
 
@@ -49,6 +51,13 @@ class Mate {
   static Map<String, dynamic> _map(Object? v) => v is Map<String, dynamic> ? v : const {};
   static int _whole(Object? v) => v is num && v.isFinite ? v.toInt() : 0;
 }
+
+/// Dans [Crew.signs] : un coup de pouce reçu, dont le texte est déjà écrit à la place du pseudo.
+const boostSign = -1;
+
+/// « +12k or et +300 écailles ».
+String boostGains(Map<String, int> g) =>
+    tr('+${shortNumber(g['coin'] ?? 0)} or et +${shortNumber(g['scale'] ?? 0)} écailles', '+${shortNumber(g['coin'] ?? 0)} gold and +${shortNumber(g['scale'] ?? 0)} scales');
 
 typedef CrewInvite = ({String id, String name, String by, int level});
 
@@ -187,7 +196,7 @@ class Crew extends ChangeNotifier {
       // « g » : ce jeu sait recevoir les coffres offerts.
       final totals = joined ? _player!.crew.weekTotals() : null;
       final news = totals != null && jsonEncode(totals) != _sentTotals;
-      _read(await _ask('live', {'s': state, 'g': 1, if (news) 'w': totals}));
+      _read(await _ask('live', {'s': state, 'g': 2, if (news) 'w': totals}));
       if (news) _sentTotals = jsonEncode(totals);
       await _sendMissions();
     } on OnlineError catch (_) {
@@ -224,6 +233,17 @@ class Crew extends ChangeNotifier {
         signs.remove((who, kind));
       }
       signs.add((who, kind));
+    }
+    boosted = j['boosted'] == true;
+    for (final b in (j['boosts'] as List? ?? const []).cast<Map<String, dynamic>>()) {
+      final (:place, :gains) = _player!.town.receiveBoost(b['what'] as String);
+      final who = b['name'] as String;
+      signs.add((
+        place == null
+            ? tr('$who t\'a laissé une caisse : ${boostGains(gains)}', '$who left you a crate: ${boostGains(gains)}')
+            : tr('$who a donné un coup de pouce : ${place.label} avance', '$who lent a hand: ${place.label} is ahead'),
+        boostSign,
+      ));
     }
     // Missions déjà comptées par le serveur : plus rien à envoyer.
     if (joined) _player!.crew.queueDone();
@@ -299,6 +319,18 @@ class Crew extends ChangeNotifier {
 
   /// Entre par un lien ; [swap] : quitte mon équipage actuel.
   Future<void> enter(String code, {bool swap = false}) async => _read(await _ask('enter', {'code': code, if (swap) 'swap': true}));
+  /// J'ai déjà donné mon coup de pouce aujourd'hui.
+  bool boosted = false;
+
+  /// Coup de pouce chez un équipier ([what] : « caisse » ou le nom d'un lieu). Renvoie ce que j'y gagne.
+  Future<Map<String, int>> boost(String name, String what) async {
+    await _ask('boost', {'name': name, 'what': what});
+    boosted = true;
+    final thanks = _player!.town.thankBoost();
+    notifyListeners();
+    return thanks;
+  }
+
   Future<void> leave() async => _read(await _ask('leave', {}));
   Future<void> kick(Mate m) async => _read(await _ask('kick', {'name': m.name}));
   Future<void> design(List<int> flag) async => _read(await _ask('flag', {'flag': flag}));

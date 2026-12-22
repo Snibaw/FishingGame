@@ -124,6 +124,12 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
     if (_env('BATEAU', '') case final b when b != '') p.boatSkin = BoatSkin.values.byName(b);
     if (_env('MARIN', '') case final m when m != '') p.charSkin = CharSkin.values.byName(m);
   },
+  // Le port d'un équipier, avec le coup de pouce (ECRAN=coup_de_pouce).
+  'coup_de_pouce': (c, p) {
+    _town(p);
+    _crew(p);
+    Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => VisitScreen(name: 'Lila', load: Future.value(TownView.preview(p)))));
+  },
   'fiche_joueur': (c, p) {
     _crew(p);
     showProfile(c, 'Lila');
