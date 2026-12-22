@@ -69,6 +69,9 @@ class _HammerFight extends _ForgeFight {
   /// Coup de la pièce en cours (0 à 2), et avancée de l'anneau vers l'or.
   /// [_level] : cran de la pièce en cours, fixé à son premier coup.
   int _blow = 0, _level = 0;
+
+  /// Pièces forgées depuis le début : chacune fend un peu plus l'enclume.
+  int _pieces = 0;
   double _k = 0, _wait = 0.7, _swing = 0;
 
   static const _goldAt = 0.8;
@@ -124,8 +127,41 @@ class _HammerFight extends _ForgeFight {
     _k = 0;
     if (++_blow < 3) return _good(0.022, tr('Bien frappé !', 'Good hit!'));
     g.flash = max(g.flash, 0.2);
+    _pieces++;
     _good(0.05, tr('Pièce forgée !', 'Piece forged!'));
     _restart(0.4);
+  }
+
+  /// Fissures de l'enclume, en parts de son image, dans l'ordre où elles s'ouvrent.
+  static const _cracks = [
+    [(0.36, 1.0), (0.40, 0.86), (0.35, 0.74), (0.41, 0.62)],
+    [(0.04, 0.16), (0.13, 0.25), (0.11, 0.36), (0.21, 0.44)],
+    [(0.74, 0.90), (0.64, 0.83), (0.62, 0.70), (0.53, 0.64)],
+    [(0.90, 0.10), (0.80, 0.22), (0.72, 0.18), (0.66, 0.33)],
+    [(0.10, 0.88), (0.21, 0.84), (0.25, 0.72), (0.34, 0.74)],
+    [(0.44, 0.02), (0.48, 0.20), (0.42, 0.33), (0.49, 0.50), (0.44, 0.62)],
+    [(0.62, 0.04), (0.57, 0.19), (0.64, 0.30), (0.55, 0.46), (0.53, 0.64)],
+  ];
+
+  /// L'enclume et ses fissures : une de plus par pièce, rougeoyantes et de plus en plus larges.
+  void _drawAnvil(Canvas canvas, Rect to) {
+    canvas.saveLayer(to, Paint());
+    _drawForge(canvas, Sprites.anvil, to);
+    for (var i = 0; i < min(_pieces, _cracks.length); i++) {
+      final line = Path()..addPolygon([for (final (x, y) in _cracks[i]) Offset(to.left + x * to.width, to.top + y * to.height)], false);
+      final fresh = i == _pieces - 1 ? _hot : 0.0;
+      final wide = 3.0 + 0.35 * _pieces;
+      // Posées sur l'enclume seulement (srcATop) : elles ne débordent pas de son dessin.
+      Paint stroke(double w, Color color) => Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w
+        ..strokeJoin = StrokeJoin.round
+        ..blendMode = BlendMode.srcATop
+        ..color = color;
+      canvas.drawPath(line, stroke(wide + 9 * fresh, const Color(0xFF1A0A06)));
+      canvas.drawPath(line, stroke(wide * 0.45 + 6 * fresh, Color.lerp(const Color(0xFFFF7A1A), const Color(0xFFFFF3C4), fresh)!));
+    }
+    canvas.restore();
   }
 
   @override
@@ -136,7 +172,7 @@ class _HammerFight extends _ForgeFight {
     final c = _c + _jolt;
     g._drawBossFish(canvas, fish.s, c - Offset(0, _r + 40), length: min(w * 0.58, 230), wobble: t * 5, variant: fish.variant, showMouth: false);
     // L'enclume.
-    _drawForge(canvas, Sprites.anvil, Rect.fromLTWH(c.dx - 92, c.dy + 27, 200, 103));
+    _drawAnvil(canvas, Rect.fromLTWH(c.dx - 92, c.dy + 27, 200, 103));
     // Le métal : rouge, puis doré au bon moment. Il s'affine à chaque coup.
     final gold = _wait <= 0 && _gold;
     final metal = gold ? const Color(0xFFFFE082) : Color.lerp(const Color(0xFF8E1B0E), const Color(0xFFFF6D2E), _wait > 0 ? 0.2 : min(1.0, _k))!;
