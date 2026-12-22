@@ -20,6 +20,9 @@ int crewCost(int level) => 100 + 100 * level;
   return (level, left, crewCost(level));
 }
 
+/// Bulle d'air envoyée par un équipier qui regarde : part de l'air de la plongée, une seule fois par plongée.
+const friendBubbleShare = 0.1;
+
 /// Niveaux qui ouvrent quelque chose. Les skins restent acquis en quittant l'équipage.
 const crewFlagLevel = 3, crewTrailLevel = 5, crewChestLevel = 7, crewBoatLevel = 10, crewHookLevel = 15, crewBoat2Level = 20;
 

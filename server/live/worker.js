@@ -10,6 +10,10 @@ const MAX_PLAYERS = 4;
 /// Le direct d'une plongée : spectateurs au plus, et taille d'une photo de la scène.
 const MAX_WATCHERS = 8, MAX_FRAME = 8_000;
 
+/// Un spectateur n'envoie que ses encouragements (0 : bravo, 1 : bulle d'air), pas plus d'un de chaque sorte par
+/// tranche de ce temps. Le jeu de celui qui plonge n'en accepte de toute façon qu'un par plongée.
+const CHEER_EVERY = 5_000;
+
 /// Temps laissé pour revenir après une coupure.
 const COME_BACK = 10_000;
 const FIRST_START = 3_500, NEXT_START = 1_600, SHOW_LOSS = 2_200;
@@ -33,6 +37,9 @@ export class Room extends DurableObject {
   /// Une salle de direct (à part des groupes de coop) : celui qui plonge, et ceux qui le regardent.
   diver = null;
   watchers = new Set();
+
+  /// « pseudo:sorte » : dernier encouragement transmis.
+  cheered = new Map();
 
   async fetch(request) {
     const role = request.headers.get('x-direct');
@@ -83,6 +90,21 @@ export class Room extends DurableObject {
     ws.addEventListener('error', gone);
     if (role === 'spectateur') {
       this.watchers.add(ws);
+      const { name } = JSON.parse(decodeURIComponent(request.headers.get('x-joueur')));
+      ws.addEventListener('message', (e) => {
+        if (!this.watchers.has(ws) || typeof e.data !== 'string' || e.data.length > 40) return;
+        let m;
+        try {
+          m = JSON.parse(e.data);
+        } catch {
+          return;
+        }
+        if (m?.a !== 'cheer' || (m.k !== 0 && m.k !== 1)) return;
+        const key = `${name}:${m.k}`, now = Date.now();
+        if (now - (this.cheered.get(key) ?? 0) < CHEER_EVERY) return;
+        this.cheered.set(key, now);
+        post(this.diver, JSON.stringify({ a: 'cheer', k: m.k, from: name }));
+      });
       eyes();
     } else {
       this.diver?.close(4001, 'ailleurs');

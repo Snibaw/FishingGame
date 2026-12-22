@@ -26,6 +26,9 @@ extension DiveLive on DiveGame {
     return {
       'a': 'f',
       'i': _liveId,
+      // Ce jeu sait recevoir les encouragements ; « x » : la bulle d'air de cette plongée est déjà donnée.
+      'v': 1,
+      if (friendBubbleUsed) 'x': 1,
       's': [size.x.round(), h.round()],
       'r': realm,
       'z': zone.index,

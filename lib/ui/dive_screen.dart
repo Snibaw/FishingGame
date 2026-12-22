@@ -9,6 +9,7 @@ import '../data/crew.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../game/dive_game.dart';
+import '../game/feel.dart';
 import '../state/crew.dart';
 import '../state/live.dart';
 import '../lang.dart';
@@ -66,7 +67,19 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
   }
 
   late final Timer _report;
-  late final LiveCast _cast = LiveCast(frame: () => game.liveFrame(), pace: liveFramePace);
+  late final LiveCast _cast = LiveCast(frame: () => game.liveFrame(), pace: liveFramePace, onCheer: _cheered);
+
+  /// Le dernier encouragement reçu, affiché un instant à côté de « te regarde ».
+  final ValueNotifier<String?> _cheer = ValueNotifier(null);
+  Timer? _cheerTimer;
+  void _cheered(String from, bool air) {
+    final text = mounted ? game.receiveCheer(from, air: air) : null;
+    if (text == null) return;
+    Feel.light();
+    _cheer.value = text;
+    _cheerTimer?.cancel();
+    _cheerTimer = Timer(const Duration(seconds: 3), () => _cheer.value = null);
+  }
   void _tell() {
     final (:depth, :boss) = game.report;
     Crew.instance.doing(boss == null ? MateDoing.dive : MateDoing.boss, what: boss ?? '', depth: depth);
@@ -76,6 +89,8 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
   void dispose() {
     _report.cancel();
     _cast.dispose();
+    _cheerTimer?.cancel();
+    _cheer.dispose();
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_onKey);
     _steer.dispose();
@@ -99,26 +114,22 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
               child: GameWidget(game: game),
             ),
           ),
-          // Qui me regarde en ce moment.
+          // Qui me regarde en ce moment, et ses encouragements.
           Positioned(
             left: 12,
             bottom: MediaQuery.paddingOf(context).bottom + 10,
             child: IgnorePointer(
-              child: ValueListenableBuilder(
-                valueListenable: _cast.viewers,
-                builder: (_, names, _) => names.isEmpty
-                    ? const SizedBox.shrink()
-                    : Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                        decoration: BoxDecoration(color: const Color(0xCCFFFDF7), borderRadius: BorderRadius.circular(16)),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          const Icon(Icons.visibility_rounded, size: 16, color: Sea.tealShadow),
-                          const SizedBox(width: 6),
-                          Text(
-                              names.length == 1 ? tr('${names.first} te regarde', '${names.first} is watching') : tr('${names.length} te regardent', '${names.length} watching'),
-                              style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 12.5)),
-                        ]),
-                      ),
+              child: ListenableBuilder(
+                listenable: Listenable.merge([_cast.viewers, _cheer]),
+                builder: (_, _) {
+                  final names = _cast.viewers.value;
+                  return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (_cheer.value case final text?) _tag(Icons.favorite_rounded, Sea.coral, text),
+                    if (names.isNotEmpty)
+                      _tag(Icons.visibility_rounded, Sea.tealShadow,
+                          names.length == 1 ? tr('${names.first} te regarde', '${names.first} is watching') : tr('${names.length} te regardent', '${names.length} watching')),
+                  ]);
+                },
               ),
             ),
           ),
@@ -132,6 +143,17 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
       ),
     );
   }
+
+  static Widget _tag(IconData icon, Color color, String text) => Container(
+        margin: const EdgeInsets.only(top: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+        decoration: BoxDecoration(color: const Color(0xCCFFFDF7), borderRadius: BorderRadius.circular(16)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 6),
+          Text(text, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 12.5)),
+        ]),
+      );
 
   // --- Clavier (ordinateur) : les flèches guident comme un doigt posé, Espace touche, Échap met en pause. ---
 

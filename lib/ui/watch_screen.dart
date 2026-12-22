@@ -50,6 +50,16 @@ class _WatchScreenState extends State<WatchScreen> {
   String? _refused;
   late final Timer _clock;
 
+  /// Encouragements : le jeu de l'ami sait-il les recevoir, ce que j'ai déjà envoyé pendant cette plongée,
+  /// et si la bulle d'air peut servir en ce moment (pendant la descente, hors combat, et pas déjà donnée).
+  bool _canCheer = false, _clapped = false, _blown = false, _airUseful = false;
+
+  void _cheer(int kind) {
+    Feel.play(Sfx.clic);
+    _link?.send({'a': 'cheer', 'k': kind});
+    setState(() => kind == 1 ? _blown = true : _clapped = true);
+  }
+
   /// Secondes passées à attendre une image alors que l'ami plonge.
   int _waited = 0;
 
@@ -97,6 +107,11 @@ class _WatchScreenState extends State<WatchScreen> {
           final catches = [for (final id in m['q'] as List) for (final f in (m['f'] as List).cast<List<dynamic>>()) if (f[0] == id) f[1] as String];
           var rebuild = catches.length != _catches.length;
           _catches = catches;
+          if (m['i'] != _dive) _clapped = _blown = false;
+          final canCheer = m['v'] != null, airUseful = canCheer && m['x'] == null && m['p'] == DivePhase.descending.index && m['b'] == null;
+          if (canCheer != _canCheer || airUseful != _airUseful) rebuild = true;
+          _canCheer = canCheer;
+          _airUseful = airUseful;
           if (_game == null || m['i'] != _dive || screen != _screen) {
             _dive = m['i'];
             _screen = screen;
@@ -213,6 +228,15 @@ class _WatchScreenState extends State<WatchScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: _Pill(tr('Accroché : ${_names(_catches)}', 'Hooked: ${_names(_catches)}')),
+              ),
+            if (game != null && _canCheer)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(children: [
+                  Expanded(child: RopeButton(label: _clapped ? tr('Bravo envoyé', 'Cheer sent') : tr('Bravo !', 'Well done!'), height: 46, fontSize: 16, color: Sea.teal, shadow: Sea.tealShadow, onTap: _clapped ? null : () => _cheer(0))),
+                  const SizedBox(width: 10),
+                  Expanded(child: RopeButton(label: _blown ? tr('Bulle envoyée', 'Bubble sent') : tr('Bulle d\'air', 'Air bubble'), height: 46, fontSize: 16, color: Sea.teal, shadow: Sea.tealShadow, onTap: _blown || !_airUseful ? null : () => _cheer(1))),
+                ]),
               ),
             Row(children: [
               Expanded(child: Align(alignment: Alignment.centerLeft, child: _Pill(tr('En direct : ${widget.name}', 'Live: ${widget.name}'), dot: game != null))),

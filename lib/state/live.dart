@@ -80,7 +80,7 @@ class LiveLink {
 /// Côté plongeur : ne s'allume que si un équipier dit me regarder, et n'envoie que tant que la liaison
 /// confirme qu'il est là. Sans spectateur, rien ne part et rien n'est calculé.
 class LiveCast {
-  LiveCast({required this.frame, required Duration pace, Crew? crew, LiveOpen? open})
+  LiveCast({required this.frame, required Duration pace, this.onCheer, Crew? crew, LiveOpen? open})
       : _crew = crew ?? Crew.instance,
         _opener = open {
     _crew.addListener(_check);
@@ -90,6 +90,9 @@ class LiveCast {
 
   /// La scène à montrer, lue seulement quand quelqu'un regarde.
   final Map<String, dynamic>? Function() frame;
+
+  /// Un spectateur m'encourage : son pseudo, et si c'est une bulle d'air (sinon un bravo).
+  final void Function(String from, bool air)? onCheer;
   final Crew _crew;
   final LiveOpen? _opener;
 
@@ -118,6 +121,9 @@ class LiveCast {
         hear: (m) {
           if (m['a'] == 'eyes') _eyes = (m['n'] as num).toInt();
           if (m['a'] == 'cut') _eyes = 0;
+          if (m['a'] == 'cheer') {
+            if (m['from'] case final String from) onCheer?.call(from, m['k'] == 1);
+          }
         },
       );
     }

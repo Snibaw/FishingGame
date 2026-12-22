@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:ui';
 
+import 'package:fishing_evolved/data/crew.dart';
 import 'package:fishing_evolved/data/cards.dart';
 import 'package:fishing_evolved/data/species.dart';
 import 'package:fishing_evolved/data/upgrades.dart';
@@ -75,5 +76,19 @@ void main() {
     watcher.watch({'a': 'f', 'k': 3});
     _run(watcher, 0.2);
     _draw(watcher);
+  });
+
+  test('direct : une seule bulle d\'air par plongée, un bravo par ami', () {
+    final diver = _diver()..onGameResize(Vector2(400, 800));
+    _run(diver, 0.5);
+    final before = diver.timeLeft;
+    expect(_sent(diver)['x'], isNull);
+    expect(diver.receiveCheer('Lila', air: false), isNotNull);
+    expect(diver.receiveCheer('Lila', air: false), isNull);
+    expect(diver.receiveCheer('Lila', air: true), isNotNull);
+    expect(diver.receiveCheer('Tom', air: true), isNull);
+    expect(_sent(diver)['x'], 1);
+    _run(diver, 0.1);
+    expect(diver.timeLeft, greaterThan(before + diver.stats.diveTime * friendBubbleShare - 0.5));
   });
 }

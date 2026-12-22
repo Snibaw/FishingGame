@@ -13,6 +13,7 @@ import 'feel.dart';
 
 import '../data/boss_stars.dart';
 import '../data/cards.dart';
+import '../data/crew.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../data/variants.dart';
@@ -395,6 +396,11 @@ class DiveGame extends FlameGame {
 
   /// Numéro de cette plongée pour les spectateurs, et le doigt posé, qu'ils voient pendant un boss.
   final int _liveId = Random().nextInt(1 << 30);
+
+  /// La bulle d'air d'un ami est déjà arrivée ; les secondes qui attendent la fin d'un ferrage ou d'un combat.
+  bool friendBubbleUsed = false;
+  double _friendAir = 0;
+  final Set<String> _cheeredBy = {};
   Offset? _touch;
   bool _ready = false;
   bool _ended = false;
@@ -1362,6 +1368,11 @@ class DiveGame extends FlameGame {
       final pressMult = depthM >= abyssDepth
           ? DiveStats.abyssPressureMult(depthM, stats.pressureResist)
           : (zone.hazard == Hazard.pression ? 1.3 : 1.0);
+      if (_friendAir > 0) {
+        timeLeft += _friendAir;
+        _floaters.add(_Floater(tr('+${CardDef.fmt(_friendAir)} s d\'air', '+${CardDef.fmt(_friendAir)} s of air'), hookX, hookY - 24, const Color(0xFF80DEEA), big: true));
+        _friendAir = 0;
+      }
       timeLeft -= dt * boosts.airMult * pressMult * (depthM > 400 ? 1 - stats.cards.deepAir : 1);
     }
     if (timeLeft <= 0) {
@@ -2936,6 +2947,17 @@ class DiveGame extends FlameGame {
   Species? _foe;
 
   /// Ce que voient les équipiers : la profondeur, et le boss affronté.
+  /// Un équipier qui regarde m'encourage. Renvoie ce qu'il faut afficher, ou null si rien ne change
+  /// (déjà reçu pendant cette plongée, ou plongée finie).
+  String? receiveCheer(String from, {required bool air}) {
+    if (phase == DivePhase.done) return null;
+    if (!air) return _cheeredBy.add(from) ? tr('$from : bravo !', '$from: well done!') : null;
+    if (friendBubbleUsed || phase == DivePhase.ascending) return null;
+    friendBubbleUsed = true;
+    _friendAir = stats.diveTime * friendBubbleShare;
+    return tr('$from t\'envoie une bulle d\'air', '$from sends you an air bubble');
+  }
+
   ({int depth, String? boss}) get report => (depth: max(0, (hookY / ppm).round()), boss: _bossOn ? _foe?.id : null);
 
   /// Combat d'un boss : une mécanique par palier de chaque monde.

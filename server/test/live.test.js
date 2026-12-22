@@ -159,6 +159,12 @@ test('direct : les photos vont du plongeur à ses seuls spectateurs, qui sont co
   assert.deepEqual(await bob.next(), { a: 'f', x: 1 });
   // Un spectateur ne peut rien faire passer pour une photo.
   bob.ws.send('{"a":"f","x":2}');
+  // Un encouragement passe, avec le pseudo vu par le serveur, et pas deux de suite.
+  bob.ws.send('{"a":"cheer","k":1,"from":"Faux"}');
+  bob.ws.send('{"a":"cheer","k":1}');
+  bob.ws.send('{"a":"cheer","k":0}');
+  assert.deepEqual(await diver.next(), { a: 'cheer', k: 1, from: 'Bob' });
+  assert.deepEqual(await diver.next(), { a: 'cheer', k: 0, from: 'Bob' });
   bob.ws.close();
   assert.deepEqual(await diver.next(), { a: 'eyes', n: 0 });
   const chloe = live('Chloe', 'Anna');
