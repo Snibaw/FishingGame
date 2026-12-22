@@ -10,6 +10,7 @@ import '../lang.dart';
 import '../data/achievements.dart';
 import '../data/boss_stars.dart';
 import '../data/cards.dart';
+import '../data/crew.dart';
 import '../data/daily.dart';
 import '../data/endgame.dart';
 import '../data/features.dart';
@@ -22,6 +23,7 @@ import '../data/upgrades.dart';
 import '../data/variants.dart';
 import '../data/zones.dart';
 
+part 'crew_save.dart';
 part 'town.dart';
 
 /// Une prise ramenée à la surface.
@@ -197,7 +199,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 9;
+  static const saveFormat = 10;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -1102,12 +1104,16 @@ class Player extends ChangeNotifier {
       g.forEach((k, v) => gains[k] = _capped((gains[k] ?? 0) + v.toDouble()));
     }
     roadClaimed.add(lvl * 2 + (opens ? 1 : 0));
+    _gain(gains);
+    return gains;
+  }
+
+  void _gain(Map<String, int> gains) {
     _addGold(gains['coin'] ?? 0);
     scales += gains['scale'] ?? 0;
     pearls += gains['pearl'] ?? 0;
     blackNacre += gains['black_nacre'] ?? 0;
     _changed();
-    return gains;
   }
 
   /// Un tirage offert, ouvert avant ceux qui attendent déjà.
@@ -1477,6 +1483,7 @@ class Player extends ChangeNotifier {
     // Radios de la flotte : petite chance d'un tirage de carte en fin de plongée.
     final radio = 0.005 * fleetLevel(BoatUpgrade.radio);
     if (radio > 0 && unlocked(Feature.cartes) && canDrawMoreCards && Random().nextDouble() < radio) bonusCardPicks++;
+    crew.noteDive(catches: catches, chests: chests, depth: maxDepth, record: worldBest);
     cycleBestDepth[world] = max(cycleBestDepth[world] ?? 0, maxDepth);
     switch (world) {
       case 1:
@@ -2022,6 +2029,7 @@ class Player extends ChangeNotifier {
         SkinGoal.defi => oathCycles,
         SkinGoal.rangMax => oathRanks.values.fold(0, max),
         SkinGoal.tousRangMax => oathRanks.values.where((r) => r >= Oath.maxRank).length,
+        SkinGoal.equipage => crew.best,
       });
   bool skinUnlocked(BoatSkin s) => skinProgress(s) >= s.goal;
   void wearSkin(BoatSkin s) {
@@ -2038,6 +2046,7 @@ class Player extends ChangeNotifier {
   /// Avancée vers un hameçon (plafonnée à son objectif).
   int hookProgress(HookSkin s) {
     if (s.boat case final boat?) return skinProgress(boat);
+    if (s == HookSkin.equipage) return min(s.goal, crew.best);
     return _lookProgress(s.metric, s.bossWorld, s.goal);
   }
 
@@ -2063,6 +2072,7 @@ class Player extends ChangeNotifier {
         _ => s.goal,
       };
   int trailProgress(TrailSkin s) => switch (s) {
+        TrailSkin.equipage => min(s.goal, crew.best),
         TrailSkin(:final starWorld?) => bossStarsOf(starWorld).$1,
         TrailSkin(allAchievements: true) => achievements.where((a) => achClaimed.contains(a.id)).length,
         TrailSkin(:final metric?) => min(s.goal, achValue(metric).floor()),
@@ -2523,6 +2533,9 @@ class Player extends ChangeNotifier {
 
   late final Town town = Town(this);
 
+  // --- Équipage ---
+  late final CrewSave crew = CrewSave(this);
+
   // --- La flotte (idle) ---
 
   final Map<BoatType, Boat> fleet = {};
@@ -2752,7 +2765,7 @@ class Player extends ChangeNotifier {
     }
     _addGold(haul.gold.round());
     scales += (haul.scales * ascensionScaleMult).round();
-    xp += (haul.xp * ascensionGoldMult).round();
+    xp += (haul.xp * ascensionGoldMult * crew.xpMult).round();
     pearls += haul.pearls;
     bonusCardPicks += haul.cards;
     if (save) _changed();
@@ -2770,7 +2783,7 @@ class Player extends ChangeNotifier {
       final g = all.gold * chef, sc = all.scales * chef, x = all.xp * chef;
       _addGold(g.round());
       scales += (sc * ascensionScaleMult).round();
-      xp += (x * ascensionGoldMult).round();
+      xp += (x * ascensionGoldMult * crew.xpMult).round();
       all.gold += g;
       all.scales += sc;
       all.xp += x;
@@ -3185,6 +3198,7 @@ class Player extends ChangeNotifier {
         'bossTutos': bossTutosSeen.toList(),
         'leviathan': _leviathanDay,
         'town': town.toJson(),
+        'crew': crew.toJson(),
         'fleet': {for (final b in fleet.values) b.type.name: b.toJson()},
         'hist': [for (final h in history) h.toJson()],
         'goalSeen': goalSeen,
@@ -3587,6 +3601,7 @@ class Player extends ChangeNotifier {
       }
     });
     town.fromJson(j['town'] as Map<String, dynamic>?);
+    crew.fromJson(j['crew']);
     fleet.clear();
     (j['fleet'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
       final t = BoatType.values.where((b) => b.name == k).firstOrNull;

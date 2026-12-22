@@ -1,0 +1,284 @@
+import { json, readBody, Refusal } from './http.js';
+import { checkName } from './names.js';
+
+/// Équipages : 20 joueurs au plus, des missions qui font monter le niveau commun, et qui est là en ce moment.
+const MAX_MEMBERS = 20;
+const MAX_INVITES = 30;
+const MAX_PROFILE = 60_000;
+const DAY = 86_400_000;
+
+/// Sans nouvelles depuis ce temps, le joueur est considéré comme parti. Le jeu donne signe de vie toutes les 15 s.
+const AWAY = 50_000;
+
+/// Points d'une mission du jour et d'une mission de la semaine (mêmes valeurs dans lib/data/crew.dart).
+const DAILY = 10, WEEKLY = 50, WEEKLY_SLOTS = 3;
+const FLAG_LEVEL = 3;
+const SIGNS = 4;
+
+/// Les missions changent au même moment pour tout le monde : minuit, heure universelle. La semaine commence le lundi.
+const dayOf = (at) => Math.floor(at / DAY);
+const weekOf = (at) => Math.floor((dayOf(at) + 3) / 7);
+
+/// Niveau d'un équipage : 200 points pour le deuxième, puis 100 de plus à chaque fois.
+export function levelOf(points) {
+  let level = 1;
+  for (let cost = 200; points >= cost; cost += 100) {
+    points -= cost;
+    level++;
+  }
+  return level;
+}
+
+/// Même filtre que les pseudos, avec des mots qui parlent d'équipage.
+function crewName(raw) {
+  const { name, key, error } = checkName(raw, 20);
+  if (!error) return { name, key };
+  if (typeof raw !== 'string' || !raw.trim()) throw new Refusal(400, 'Choisis un nom d\'équipage.');
+  if (key === null) throw new Refusal(400, 'Ce nom n\'est pas accepté, choisis-en un autre.');
+  throw new Refusal(400, 'Le nom doit faire entre 3 et 20 caractères : lettres, chiffres, espaces et tirets.');
+}
+
+const memberOf = (env, id) =>
+  env.DB.prepare('SELECT m.crew_id AS crew, m.chief, c.points FROM crew_members m JOIN crews c ON c.id = m.crew_id WHERE m.player_id = ?').bind(id).first();
+
+async function mustBelong(env, me) {
+  const m = await memberOf(env, me.id);
+  if (!m) throw new Refusal(409, 'Tu n\'es plus dans cet équipage.');
+  return m;
+}
+
+async function playerNamed(env, raw) {
+  const { key } = checkName(raw);
+  const p = key && await env.DB.prepare('SELECT id, name FROM players WHERE name_key = ?').bind(key).first();
+  if (!p) throw new Refusal(404, 'Aucun joueur ne porte ce pseudo.');
+  return p;
+}
+
+/// Le signe de vie : ce que je fais part, ce que font les autres revient. [state] null : invisible, ou appli quittée.
+async function live(request, env, me) {
+  const { s } = await readBody(request);
+  const state = s && typeof s === 'object' && !Array.isArray(s) ? JSON.stringify(s) : null;
+  if (state && state.length > 300) throw new Refusal(400, 'Demande illisible.');
+  await (state
+    ? env.DB.prepare('INSERT INTO presence (player_id, at, state) VALUES (?, ?, ?) ON CONFLICT (player_id) DO UPDATE SET at = excluded.at, state = excluded.state')
+      .bind(me.id, Date.now(), state)
+    : env.DB.prepare('DELETE FROM presence WHERE player_id = ?').bind(me.id)).run();
+  return view(env, me);
+}
+
+/// Tout ce que l'écran d'équipage montre, en un seul aller-retour.
+async function view(env, me) {
+  const now = Date.now(), day = dayOf(now), week = weekOf(now);
+  const [members, invites, signs, done] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT c.id, c.name AS crew, c.points AS total, c.flag, p.id AS player, p.name, m.chief, m.points, f.look, r.at, r.state
+       FROM crew_members mine JOIN crews c ON c.id = mine.crew_id JOIN crew_members m ON m.crew_id = c.id
+       JOIN players p ON p.id = m.player_id LEFT JOIN profiles f ON f.player_id = p.id LEFT JOIN presence r ON r.player_id = p.id
+       WHERE mine.player_id = ? ORDER BY m.points DESC, m.joined_at`,
+    ).bind(me.id),
+    env.DB.prepare(
+      'SELECT c.id, c.name, c.points, i.by_name AS by FROM crew_invites i JOIN crews c ON c.id = i.crew_id WHERE i.player_id = ? ORDER BY i.at DESC LIMIT 10',
+    ).bind(me.id),
+    env.DB.prepare('SELECT id, from_name AS name, kind FROM crew_signs WHERE to_id = ? ORDER BY id LIMIT 20').bind(me.id),
+    env.DB.prepare('SELECT period, slot FROM crew_missions WHERE player_id = ? AND period IN (?, ?)').bind(me.id, `d${day}`, `w${week}`),
+  ]);
+  const hi = signs.results;
+  if (hi.length) await env.DB.prepare('DELETE FROM crew_signs WHERE to_id = ? AND id <= ?').bind(me.id, hi.at(-1).id).run();
+  const [c] = members.results;
+  return json({
+    now,
+    day,
+    week,
+    crew: c ? {
+      name: c.crew,
+      points: c.total,
+      flag: c.flag ? JSON.parse(c.flag) : null,
+      members: members.results.map((m) => ({
+        name: m.name,
+        me: m.player === me.id,
+        chief: !!m.chief,
+        points: m.points,
+        look: m.look ? JSON.parse(m.look) : null,
+        state: m.at && now - m.at < AWAY ? JSON.parse(m.state) : null,
+      })),
+    } : null,
+    invites: invites.results.map((i) => ({ id: i.id, name: i.name, by: i.by, level: levelOf(i.points) })),
+    signs: hi.map((s) => ({ name: s.name, kind: s.kind })),
+    done: done.results.map((d) => `${d.period}.${d.slot}`),
+  });
+}
+
+async function create(request, env, me) {
+  const { name, key } = crewName((await readBody(request)).name);
+  if (await memberOf(env, me.id)) throw new Refusal(409, 'Tu es déjà dans un équipage.');
+  const id = crypto.randomUUID(), now = Date.now();
+  try {
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO crews (id, name, name_key, created_at) VALUES (?, ?, ?, ?)').bind(id, name, key, now),
+      env.DB.prepare('INSERT INTO crew_members (player_id, crew_id, chief, joined_at) VALUES (?, ?, 1, ?)').bind(me.id, id, now),
+    ]);
+  } catch (e) {
+    if (/name_key/.test(String(e))) throw new Refusal(409, 'Ce nom d\'équipage est déjà pris.');
+    if (/UNIQUE/.test(String(e))) throw new Refusal(409, 'Tu es déjà dans un équipage.');
+    throw e;
+  }
+  return view(env, me);
+}
+
+/// Tout membre peut inviter un joueur par son pseudo.
+async function invite(request, env, me) {
+  const { name } = await readBody(request);
+  const m = await mustBelong(env, me), p = await playerNamed(env, name);
+  const [here, waiting] = await env.DB.batch([
+    env.DB.prepare('SELECT player_id FROM crew_members WHERE crew_id = ?').bind(m.crew),
+    env.DB.prepare('SELECT COUNT(*) AS n FROM crew_invites WHERE crew_id = ?').bind(m.crew),
+  ]);
+  if (here.results.some((x) => x.player_id === p.id)) throw new Refusal(409, 'Ce joueur est déjà dans l\'équipage.');
+  if (here.results.length >= MAX_MEMBERS) throw new Refusal(409, 'L\'équipage est complet.');
+  if (waiting.results[0].n >= MAX_INVITES) throw new Refusal(429, 'Trop d\'invitations en attente.');
+  await env.DB.prepare('INSERT INTO crew_invites (player_id, crew_id, by_name, at) VALUES (?, ?, ?, ?) ON CONFLICT (player_id, crew_id) DO UPDATE SET at = excluded.at')
+    .bind(p.id, m.crew, me.name, Date.now()).run();
+  return json({ name: p.name });
+}
+
+async function join(request, env, me) {
+  const { id } = await readBody(request);
+  if (typeof id !== 'string') throw new Refusal(400, 'Demande illisible.');
+  if (await memberOf(env, me.id)) throw new Refusal(409, 'Tu es déjà dans un équipage.');
+  // L'invitation et la place libre sont vérifiées au moment même de l'entrée.
+  const r = await env.DB.prepare(
+    `INSERT OR IGNORE INTO crew_members (player_id, crew_id, joined_at)
+     SELECT player_id, crew_id, ?3 FROM crew_invites WHERE player_id = ?1 AND crew_id = ?2
+     AND (SELECT COUNT(*) FROM crew_members WHERE crew_id = ?2) < ${MAX_MEMBERS}`,
+  ).bind(me.id, id, Date.now()).run();
+  if (!r.meta.changes) {
+    const i = await env.DB.prepare('SELECT 1 FROM crew_invites WHERE player_id = ? AND crew_id = ?').bind(me.id, id).first();
+    throw new Refusal(409, i ? 'L\'équipage est complet.' : 'Cette invitation n\'existe plus.');
+  }
+  await env.DB.prepare('DELETE FROM crew_invites WHERE player_id = ?').bind(me.id).run();
+  return view(env, me);
+}
+
+async function decline(request, env, me) {
+  const { id } = await readBody(request);
+  await env.DB.prepare('DELETE FROM crew_invites WHERE player_id = ? AND crew_id = ?').bind(me.id, String(id)).run();
+  return view(env, me);
+}
+
+/// Sortie d'un membre : le plus ancien devient chef si besoin, et un équipage vide disparaît.
+const exit = (env, id) => [
+  env.DB.prepare(
+    `UPDATE crew_members SET chief = 1 WHERE (SELECT chief FROM crew_members WHERE player_id = ?1) = 1 AND player_id =
+     (SELECT player_id FROM crew_members WHERE player_id <> ?1 AND crew_id = (SELECT crew_id FROM crew_members WHERE player_id = ?1) ORDER BY joined_at LIMIT 1)`,
+  ).bind(id),
+  env.DB.prepare('DELETE FROM crew_members WHERE player_id = ?').bind(id),
+  env.DB.prepare('DELETE FROM crew_invites WHERE crew_id NOT IN (SELECT crew_id FROM crew_members)'),
+  env.DB.prepare('DELETE FROM crews WHERE id NOT IN (SELECT crew_id FROM crew_members)'),
+];
+
+async function leave(env, me) {
+  await env.DB.batch(exit(env, me.id));
+  return view(env, me);
+}
+
+const mustLead = (m) => {
+  if (!m.chief) throw new Refusal(403, 'Seul le chef d\'équipage peut le faire.');
+};
+
+async function kick(request, env, me) {
+  const { name } = await readBody(request);
+  const m = await mustBelong(env, me);
+  mustLead(m);
+  const p = await playerNamed(env, name);
+  const there = await memberOf(env, p.id);
+  if (there?.crew === m.crew && p.id !== me.id) await env.DB.batch(exit(env, p.id));
+  return view(env, me);
+}
+
+/// Le fanion : une forme, un symbole et deux couleurs, chacun un numéro dans les tables du jeu.
+async function flag(request, env, me) {
+  const { flag: f } = await readBody(request);
+  if (!Array.isArray(f) || f.length !== 4 || f.some((n) => !Number.isInteger(n) || n < 0 || n > 99)) throw new Refusal(400, 'Demande illisible.');
+  const m = await mustBelong(env, me);
+  mustLead(m);
+  if (levelOf(m.points) < FLAG_LEVEL) throw new Refusal(403, 'Le fanion s\'ouvre au niveau 3.');
+  await env.DB.prepare('UPDATE crews SET flag = ? WHERE id = ?').bind(JSON.stringify(f), m.crew).run();
+  return view(env, me);
+}
+
+/// Une mission réussie. Celle d'hier ou de la semaine passée compte encore quelques heures, pour les parties jouées hors ligne.
+async function mission(request, env, me) {
+  const { period, slot } = await readBody(request);
+  const now = Date.now(), late = now - DAY / 2;
+  const daily = [now, late].some((t) => period === `d${dayOf(t)}`), weekly = [now, late].some((t) => period === `w${weekOf(t)}`);
+  if (!(daily && slot === 0) && !(weekly && Number.isInteger(slot) && slot >= 0 && slot < WEEKLY_SLOTS)) throw new Refusal(400, 'Demande illisible.');
+  const m = await mustBelong(env, me), points = daily ? DAILY : WEEKLY;
+  // Les points ne tombent que si la mission vient d'être inscrite, le tout d'un seul bloc.
+  const fresh = 'NOT EXISTS (SELECT 1 FROM crew_missions WHERE player_id = ? AND period = ? AND slot = ?)';
+  const key = [me.id, period, slot];
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE crews SET points = points + ? WHERE id = ? AND ${fresh}`).bind(points, m.crew, ...key),
+    env.DB.prepare(`UPDATE crew_members SET points = points + ? WHERE player_id = ? AND ${fresh}`).bind(points, me.id, ...key),
+    env.DB.prepare('INSERT OR IGNORE INTO crew_missions (player_id, period, slot, at) VALUES (?, ?, ?, ?)').bind(...key, now),
+    env.DB.prepare('DELETE FROM crew_missions WHERE player_id = ? AND at < ?').bind(me.id, now - 21 * DAY),
+  ]);
+  return view(env, me);
+}
+
+async function sign(request, env, me) {
+  const { name, kind } = await readBody(request);
+  if (!Number.isInteger(kind) || kind < 0 || kind >= SIGNS) throw new Refusal(400, 'Demande illisible.');
+  const m = await mustBelong(env, me), p = await playerNamed(env, name);
+  if ((await memberOf(env, p.id))?.crew !== m.crew) throw new Refusal(409, 'Ce joueur n\'est plus dans l\'équipage.');
+  // Au plus dix signes en attente chez quelqu'un.
+  await env.DB.prepare('INSERT INTO crew_signs (to_id, from_name, kind, at) SELECT ?1, ?2, ?3, ?4 WHERE (SELECT COUNT(*) FROM crew_signs WHERE to_id = ?1) < 10')
+    .bind(p.id, me.name, kind, Date.now()).run();
+  return json({ ok: true });
+}
+
+export const crewRoute = (at, request, env, me) => ({
+  'POST /api/crew/live': () => live(request, env, me),
+  'POST /api/crew/create': () => create(request, env, me),
+  'POST /api/crew/invite': () => invite(request, env, me),
+  'POST /api/crew/join': () => join(request, env, me),
+  'POST /api/crew/decline': () => decline(request, env, me),
+  'POST /api/crew/leave': () => leave(env, me),
+  'POST /api/crew/kick': () => kick(request, env, me),
+  'POST /api/crew/flag': () => flag(request, env, me),
+  'POST /api/crew/mission': () => mission(request, env, me),
+  'POST /api/crew/sign': () => sign(request, env, me),
+})[at];
+
+/// Suppression d'un compte : tout ce que les équipages savaient du joueur.
+export const crewWipe = (env, me) => [
+  ...exit(env, me.id),
+  env.DB.prepare('DELETE FROM crew_invites WHERE player_id = ? OR by_name = ?').bind(me.id, me.name),
+  env.DB.prepare('DELETE FROM crew_signs WHERE to_id = ? OR from_name = ?').bind(me.id, me.name),
+  ...['crew_missions', 'presence'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
+];
+
+/// Le profil public part avec la partie. Absent (ancienne version du jeu, ou rien de neuf) : rien ne change.
+export async function writeProfile(env, playerId, profile, now) {
+  if (profile === null || typeof profile !== 'object' || typeof profile.look !== 'object') return;
+  const look = JSON.stringify(profile.look), data = JSON.stringify(profile.data ?? {});
+  if (look.length > 200 || data.length > MAX_PROFILE) return;
+  await env.DB.prepare(
+    'INSERT INTO profiles (player_id, at, look, data) VALUES (?, ?, ?, ?) ON CONFLICT (player_id) DO UPDATE SET at = excluded.at, look = excluded.look, data = excluded.data',
+  ).bind(playerId, now, look, data).run();
+}
+
+export async function readProfile(url, env) {
+  const { key } = checkName(url.searchParams.get('name'));
+  const p = key && await env.DB.prepare(
+    `SELECT p.name, f.data, c.name AS crew, c.points, c.flag, t.player_id IS NOT NULL AS port
+     FROM players p JOIN profiles f ON f.player_id = p.id LEFT JOIN crew_members m ON m.player_id = p.id
+     LEFT JOIN crews c ON c.id = m.crew_id LEFT JOIN towns t ON t.player_id = p.id WHERE p.name_key = ?`,
+  ).bind(key).first();
+  if (!p) throw new Refusal(404, 'Ce joueur n\'a pas encore de profil : il apparaîtra à sa prochaine partie.');
+  return json({
+    name: p.name,
+    port: !!p.port,
+    crew: p.crew ? { name: p.crew, level: levelOf(p.points), flag: p.flag ? JSON.parse(p.flag) : null } : null,
+    data: JSON.parse(p.data),
+  });
+}

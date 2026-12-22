@@ -19,6 +19,7 @@ L'image arrive dans `/tmp/<ECRAN>.png` : l'ouvrir et la regarder vraiment.
 | `MONDE` | 1 à 4 | 1 |
 | `NIVEAU` | niveau du joueur | 40 |
 | `LANGUE` | `fr` ou `en` | `fr` |
+| `LARGEUR`, `HAUTEUR` | taille de l'écran | 400, 860 |
 | `SECONDES` | temps de jeu avant la photo | 3 |
 | `PROFONDEUR`, `GRAINE` | départ de la plongée, hasard | 30, 1 |
 | `HAMECON` | nom d'un `HookSkin`, avec `ECRAN=plongee` | `classique` |

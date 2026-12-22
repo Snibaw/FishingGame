@@ -10,6 +10,7 @@ import '../state/player.dart';
 import '../state/updates.dart';
 import 'account_sheet.dart';
 import 'boss_book.dart';
+import 'profile_sheet.dart';
 import 'sheets.dart' show showUpdateDialog;
 import 'theme.dart';
 
@@ -103,6 +104,11 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
                   ),
                 ),
               ]),
+              if (!inDive && player != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: RopeButton(label: tr('Mon profil', 'My profile'), height: 52, fontSize: 17, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => showMyProfile(ctx, player)),
+                ),
               if (!inDive && player != null) SaveGroup(player: player),
               if (!inDive && player != null && Online.instance.tester)
                 Padding(

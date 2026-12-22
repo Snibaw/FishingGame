@@ -2809,8 +2809,14 @@ class DiveGame extends FlameGame {
 
   static String _fmtMult(double m) => m.toStringAsFixed(2).dec;
 
+  Species? _foe;
+
+  /// Ce que voient les équipiers : la profondeur, et le boss affronté.
+  ({int depth, String? boss}) get report => (depth: max(0, (hookY / ppm).round()), boss: _bossOn ? _foe?.id : null);
+
   /// Combat d'un boss : une mécanique par palier de chaque monde.
   void _startBoss(SwimmingFish f) {
+    _foe = f.s;
     _bossSeconds = 0;
     _inverted = false;
     final tier = bossTier(f.s);
@@ -3375,7 +3381,7 @@ class DiveGame extends FlameGame {
           ..strokeWidth = 2
           ..color = const Color(0x88E6F6FF),
       );
-      drawBoat(canvas, Offset(boatX, surface + boatBob), tilt: boatTilt);
+      drawBoat(canvas, Offset(boatX, surface + boatBob), tilt: boatTilt, time: clock * pi / 3);
     }
 
     // Mer préhistorique : fougères, crinoïdes et ossements dérivent au loin (défilement plus lent).

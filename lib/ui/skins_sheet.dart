@@ -57,7 +57,7 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
               for (final s in HookSkin.values)
                 if (_hookDrawn(s))
                   _SkinTile(
-                    picture: CustomPaint(painter: _HookPicture(s.name)),
+                    picture: CustomPaint(painter: HookPicture(s.name)),
                     pictureWidth: 84,
                     label: s.label,
                     how: s.how,
@@ -69,7 +69,7 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
             if (tab == 2)
               for (final s in TrailSkin.values)
                 _SkinTile(
-                  picture: CustomPaint(painter: _TrailPicture(s.name, player.hookSkin.name)),
+                  picture: CustomPaint(painter: TrailPicture(s.name, player.hookSkin.name)),
                   pictureWidth: 84,
                   label: s.label,
                   how: s.how,
@@ -86,8 +86,8 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
 }
 
 /// L'hameçon tel qu'en plongée, en deux fois plus grand.
-class _HookPicture extends CustomPainter {
-  const _HookPicture(this.skin);
+class HookPicture extends CustomPainter {
+  const HookPicture(this.skin);
   final String skin;
 
   @override
@@ -98,12 +98,12 @@ class _HookPicture extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_HookPicture old) => old.skin != skin;
+  bool shouldRepaint(HookPicture old) => old.skin != skin;
 }
 
 /// La traînée derrière l'hameçon porté, sur un fond d'eau pour que les teintes claires se voient.
-class _TrailPicture extends CustomPainter {
-  const _TrailPicture(this.skin, this.hook);
+class TrailPicture extends CustomPainter {
+  const TrailPicture(this.skin, this.hook);
   final String skin, hook;
 
   @override
@@ -133,7 +133,7 @@ class _TrailPicture extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_TrailPicture old) => old.skin != skin || old.hook != hook;
+  bool shouldRepaint(TrailPicture old) => old.skin != skin || old.hook != hook;
 }
 
 class _SkinTile extends StatelessWidget {

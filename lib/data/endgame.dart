@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../lang.dart';
 import 'achievements.dart';
+import 'crew.dart';
 import 'species.dart';
 import 'variants.dart';
 
@@ -850,7 +851,9 @@ enum BoatSkin {
   pirate(Tr('Le pirate', 'The Pirate'), Tr('Ramasse 30 succès', 'Collect 30 achievements'), SkinGoal.succes, 30),
   banquise(Tr('La banquise', 'The Ice Floe'), Tr('Fais une ascension avec un défi', 'Ascend once with a challenge'), SkinGoal.defi, 1),
   volcan(Tr('Le volcan', 'The Volcano'), Tr('Monte un défi d\'ascension au rang V', 'Bring one ascension challenge to rank V'), SkinGoal.rangMax, 5),
-  astral(Tr('L\'astral', 'The Astral'), Tr('Monte les 4 défis d\'ascension au rang V', 'Bring all 4 ascension challenges to rank V'), SkinGoal.tousRangMax, 4);
+  astral(Tr('L\'astral', 'The Astral'), Tr('Monte les 4 défis d\'ascension au rang V', 'Bring all 4 ascension challenges to rank V'), SkinGoal.tousRangMax, 4),
+  equipage(Tr('Le navire d\'équipage', 'The Crew Ship'), Tr('Atteins le niveau 10 avec un équipage', 'Reach level 10 with a crew'), SkinGoal.equipage, crewBoatLevel),
+  amiral(Tr('Le vaisseau amiral', 'The Flagship'), Tr('Atteins le niveau 20 avec un équipage', 'Reach level 20 with a crew'), SkinGoal.equipage, crewBoat2Level);
 
   const BoatSkin(this._label, this._how, this.goalKind, this.goal);
   final Tr _label, _how;
@@ -860,7 +863,7 @@ enum BoatSkin {
   final int goal;
 }
 
-enum SkinGoal { aucun, succes, defi, rangMax, tousRangMax }
+enum SkinGoal { aucun, succes, defi, rangMax, tousRangMax, equipage }
 
 /// Hameçons à gagner. Quatre viennent avec le bateau du même thème ; les autres suivent un compteur qui ne redescend
 /// jamais, ou les boss préhistoriques différents déjà battus.
@@ -876,7 +879,8 @@ enum HookSkin {
   pirate(Tr('Le pirate', 'The Pirate'), Tr('Offert avec le bateau pirate', 'Comes with the Pirate boat'), boat: BoatSkin.pirate),
   banquise(Tr('La glace', 'The Ice'), Tr('Offert avec le bateau banquise', 'Comes with the Ice Floe boat'), boat: BoatSkin.banquise),
   volcan(Tr('La lave', 'The Lava'), Tr('Offert avec le bateau volcan', 'Comes with the Volcano boat'), boat: BoatSkin.volcan),
-  astral(Tr('L\'astral', 'The Astral'), Tr('Offert avec le bateau astral', 'Comes with the Astral boat'), boat: BoatSkin.astral);
+  astral(Tr('L\'astral', 'The Astral'), Tr('Offert avec le bateau astral', 'Comes with the Astral boat'), boat: BoatSkin.astral),
+  equipage(Tr('Le cristal d\'équipage', 'The Crew Crystal'), Tr('Atteins le niveau 15 avec un équipage', 'Reach level 15 with a crew'), goal: crewHookLevel);
 
   const HookSkin(this._label, this._how, {this.metric, this.bossWorld, this.goal = 0, this.boat});
   final Tr _label, _how;
@@ -903,7 +907,8 @@ enum TrailSkin {
   plancton(Tr('Le plancton lumineux', 'Glowing Plankton'), Tr('Gagne toutes les étoiles des boss de la mer', 'Earn every boss star in the Sea'), starWorld: 0),
   flocons(Tr('Les flocons', 'Snowflakes'), Tr('Gagne toutes les étoiles des boss de la mer préhistorique', 'Earn every boss star in the Prehistoric Sea'), starWorld: 1),
   braises(Tr('Les braises', 'Embers'), Tr('Gagne toutes les étoiles des boss des mers volcaniques', 'Earn every boss star in the Volcanic Seas'), starWorld: 2),
-  etoiles(Tr('Les étoiles', 'Stars'), Tr('Gagne toutes les étoiles des boss de la mer astrale', 'Earn every boss star in the Astral Sea'), starWorld: 3);
+  etoiles(Tr('Les étoiles', 'Stars'), Tr('Gagne toutes les étoiles des boss de la mer astrale', 'Earn every boss star in the Astral Sea'), starWorld: 3),
+  equipage(Tr('Le sillage d\'équipage', 'The Crew Wake'), Tr('Atteins le niveau 5 avec un équipage', 'Reach level 5 with a crew'), goal: crewTrailLevel);
 
   const TrailSkin(this._label, this._how, {this.metric, this.goal = 0, this.starWorld, this.allAchievements = false});
   final Tr _label, _how;

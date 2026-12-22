@@ -143,9 +143,9 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Étoiles de boss (`lib/data/boss_stars.dart`) :** vaincu, sans erreur, assez vite. Payées une fois en perles, gardées à
   l'ascension. L'écran Boss (depuis la route et la carte des régions) les montre et permet de refaire sans récompense un
   boss déjà rencontré.
-- **Hameçons :** onze apparences, sans effet sur le jeu. Quatre viennent avec le bateau du même thème, six se gagnent en
+- **Hameçons :** douze apparences, sans effet sur le jeu. Quatre viennent avec le bateau du même thème, six se gagnent en
   jouant (table `HookSkin` de `lib/data/endgame.dart`).
-- **Traînées :** neuf effets derrière l'hameçon, sans effet sur le jeu et absents pendant les boss (table `TrailSkin`).
+- **Traînées :** dix effets derrière l'hameçon, sans effet sur le jeu et absents pendant les boss (table `TrailSkin`).
   Du plus simple au plus dur : hameçon (normal), bateau (défis d'ascension), traînée (tout finir quelque part).
   Tous les skins, bateau, hameçon et traînée, se choisissent dans un seul écran, le bouton
   Skins de l'accueil.
@@ -165,6 +165,13 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Visites (`lib/state/visit.dart`, `lib/ui/visit.dart`) :** depuis le classement ou l'île des visites, on entre dans le port
   d'un autre joueur. Son port part avec la sauvegarde en ligne (table `towns`), et il peut le fermer. Il choisit le poisson et
   le titre qu'il montre (`lib/data/titles.dart`, gagnés en jouant, sans effet sur le jeu).
+- **Équipages (`lib/data/crew.dart`, `lib/state/crew.dart`, `lib/ui/crew_*.dart`, `server/src/crews.js`) :** 20 joueurs au
+  plus, sur invitation. Les équipiers connectés sont sur le bateau de l'accueil (trois, puis « +X ») avec ce qu'ils font ;
+  le jeu interroge le serveur toutes les 15 secondes. Une mission par jour et trois par semaine, les mêmes pour tous, donnent
+  des points ; chaque niveau donne 10 % d'XP en plus. Fanion au niveau 3, traînée 5, coffre de la semaine 7, bateau 10,
+  hameçon 15, second bateau 20. Quitter l'équipage fait perdre le bonus, pas les skins.
+- **Profil (`lib/state/profile.dart`, `lib/ui/profile_sheet.dart`) :** personnage, titre, bateau, équipage, poisson préféré,
+  bestiaire et statistiques. Il part avec la sauvegarde en ligne et s'ouvre depuis le classement, l'équipage et le port.
 - **Coffres :** rares (2 ou 3 par plongée avec toutes les cartes) et riches ; les bouteilles restent fréquentes.
 - **Musique :** composée par `tool/make_music.py`, une ambiance par monde, une pour les abysses, une pour les boss.
 - **Images :** les dessins sont des sprites (`assets/sprites/`, `assets/ui/`), avec un repli dessiné en code.

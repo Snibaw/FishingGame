@@ -26,7 +26,7 @@ import 'boss_book.dart';
 import 'fx.dart' show CardStars, SizeCompare;
 import 'stats_sheet.dart' show showStatsSheet;
 import 'theme.dart';
-import 'visit.dart';
+import 'profile_sheet.dart';
 import 'weekly.dart';
 
 export 'ascension_sheet.dart';
@@ -2001,7 +2001,7 @@ class _LeaderboardState extends State<_Leaderboard> {
                       children: [
                         for (var i = 0; i < entries.length; i++)
                           GestureDetector(
-                            onTap: entries[i].me ? null : () => showVisit(context, entries[i].name),
+                            onTap: () => entries[i].me ? showMyProfile(context, widget.player) : showProfile(context, entries[i].name),
                             child: _RankRow(rank: i + 1, entry: entries[i], unit: b.unit),
                           ),
                         for (var i = entries.length; i < 6; i++) _RankRow(rank: i + 1, entry: null, unit: b.unit),
@@ -2099,7 +2099,7 @@ class _Podium extends StatelessWidget {
     final col = switch (rank) { 1 => Sea.rare, 2 => const Color(0xFFB8C7CC), _ => const Color(0xFFD08A52) };
     final e = entry;
     return GestureDetector(
-      onTap: e == null || e.me ? null : () => showVisit(context, e.name),
+      onTap: e == null || e.me ? null : () => showProfile(context, e.name),
       child: SizedBox(
       width: 104,
       child: Column(

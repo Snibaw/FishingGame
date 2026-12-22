@@ -1,4 +1,6 @@
+import { crewRoute, crewWipe, writeProfile, readProfile } from './crews.js';
 import { googleUrl, googleUser } from './google.js';
+import { json, readBody, Refusal } from './http.js';
 import { localized } from './messages.js';
 import { checkName } from './names.js';
 
@@ -16,7 +18,6 @@ const BOARDS = {
   rank_worlds: 8,
 };
 
-const MAX_BODY = 1_500_000;
 const MAX_TOWN = 8000;
 const MAX_NEW_PLAYERS_PER_DAY = 500;
 const TOP = 25;
@@ -25,20 +26,6 @@ const DAY = 86_400_000;
 
 // Ni 0/O, ni 1/I/L : le code se recopie à la main sans erreur.
 const CODE_LETTERS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
-
-class Refusal extends Error {
-  constructor(status, message, extra = {}) {
-    super(message);
-    this.status = status;
-    this.extra = extra;
-  }
-}
-
-const json = (body, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-  });
 
 async function sha256(text) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -60,20 +47,6 @@ function randomText(letters, length) {
 /// Code secret : 16 caractères au hasard (près de 80 bits), donc impossible à deviner.
 const newCode = () => randomText(CODE_LETTERS, 16).match(/.{4}/g).join('-');
 const cleanCode = (raw) => (typeof raw === 'string' ? raw.toUpperCase().replace(/[^0-9A-Z]/g, '') : '');
-
-async function readBody(request) {
-  if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY) throw new Refusal(413, 'Envoi trop lourd.');
-  const text = await request.text();
-  if (text.length > MAX_BODY) throw new Refusal(413, 'Envoi trop lourd.');
-  let body;
-  try {
-    body = JSON.parse(text);
-  } catch {
-    throw new Refusal(400, 'Demande illisible.');
-  }
-  if (body === null || typeof body !== 'object' || Array.isArray(body)) throw new Refusal(400, 'Demande illisible.');
-  return body;
-}
 
 const deviceOf = (body) => (typeof body.device === 'string' && body.device.trim() ? body.device.trim().slice(0, 30) : 'Appareil');
 
@@ -195,7 +168,8 @@ async function logout(env, me) {
 /// Efface tout, sans copie. Écrit table par table, sans compter sur les suppressions en cascade.
 async function deleteAccount(env, me) {
   await env.DB.batch([
-    ...['towns', 'scores', 'old_saves', 'saves', 'sessions'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
+    ...crewWipe(env, me),
+    ...['profiles', 'towns', 'scores', 'old_saves', 'saves', 'sessions'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
     env.DB.prepare('DELETE FROM players WHERE id = ?').bind(me.id),
   ]);
   return json({ ok: true });
@@ -260,6 +234,7 @@ async function writeSave(request, env, me) {
   }
   await writeScores(env, me.id, b.scores, now);
   await writeTown(env, me.id, b.town, now);
+  await writeProfile(env, me.id, b.profile, now);
   return json({ rev, at: now });
 }
 
@@ -333,6 +308,7 @@ async function route(request, env) {
   if (at === 'POST /api/google') return google(request, env, me);
   if (at === 'GET /api/boards') return boards(env, me);
   if (at === 'GET /api/town') return readTown(url, env);
+  if (at === 'GET /api/profile') return readProfile(url, env);
   const mine = {
     'POST /api/rename': () => rename(request, env, me),
     'DELETE /api/google': () => unlinkGoogle(env, me),
@@ -341,7 +317,7 @@ async function route(request, env) {
     'DELETE /api/account': () => deleteAccount(env, me),
     'GET /api/save': () => readSave(url, env, me),
     'PUT /api/save': () => writeSave(request, env, me),
-  }[at];
+  }[at] ?? crewRoute(at, request, env, me);
   if (!mine) throw new Refusal(404, 'Adresse inconnue.');
   if (!me) throw new Refusal(401, 'Appareil déconnecté : entre à nouveau ton code.');
   return mine();

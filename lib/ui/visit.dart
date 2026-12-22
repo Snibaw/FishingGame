@@ -13,6 +13,7 @@ import '../state/player.dart';
 import '../state/visit.dart';
 import 'account_sheet.dart';
 import 'port.dart' show BoatPicture;
+import 'profile_sheet.dart';
 import 'sheets.dart' show FishIcon;
 import 'theme.dart';
 import 'town.dart';
@@ -103,7 +104,7 @@ class _VisitScreenState extends State<VisitScreen> with SingleTickerProviderStat
           decoration: const BoxDecoration(
             gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0.8, 1], colors: [Color(0xE60C5E73), Color(0x000C5E73)]),
           ),
-          child: _Showcase(name: widget.name, view: v),
+          child: GestureDetector(onTap: () => showProfile(context, widget.name), child: _Showcase(name: widget.name, view: v)),
         ),
       ),
     ];
@@ -216,7 +217,8 @@ class TownBack extends StatelessWidget {
       );
 }
 
-Future<void> _grid(BuildContext context, String title, List<Widget> tiles) {
+/// Une grille de poissons (ou de personnages) dans un grand menu.
+Future<void> fishGrid(BuildContext context, String title, List<Widget> tiles) {
   Feel.play(Sfx.clic);
   return showWoodSheet(
     context: context,
@@ -238,7 +240,7 @@ Future<void> _grid(BuildContext context, String title, List<Widget> tiles) {
   );
 }
 
-Widget _tile(int i, Species s, {Variant variant = Variant.normal, Mutation mutation = Mutation.aucune, Widget? below, bool chosen = false}) => Container(
+Widget fishTile(int i, Species s, {Variant variant = Variant.normal, Mutation mutation = Mutation.aucune, Widget? below, bool chosen = false}) => Container(
       padding: const EdgeInsets.all(6),
       decoration: Sea.row(i, rare: chosen),
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -249,11 +251,11 @@ Widget _tile(int i, Species s, {Variant variant = Variant.normal, Mutation mutat
     );
 
 Future<void> _showTanks(BuildContext context, TownView v) =>
-    _grid(context, Place.aquarium.label, [for (final (i, (s, x, m)) in v.aquarium.indexed) _tile(i, s, variant: x, mutation: m)]);
+    fishGrid(context, Place.aquarium.label, [for (final (i, (s, x, m)) in v.aquarium.indexed) fishTile(i, s, variant: x, mutation: m)]);
 
-Future<void> _showTrophies(BuildContext context, TownView v) => _grid(context, tr('Boss vaincus', 'Bosses beaten'), [
+Future<void> _showTrophies(BuildContext context, TownView v) => fishGrid(context, tr('Boss vaincus', 'Bosses beaten'), [
       for (final (i, id) in v.trophies.indexed)
-        _tile(
+        fishTile(
           i,
           speciesById(id),
           below: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -283,14 +285,14 @@ Future<void> showTravel(BuildContext context, Player p) {
           return ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(14, 10, 14, 24), children: [
             Text(tr('Les visites', 'Visits'), style: Sea.titleStyle, textAlign: TextAlign.center),
             const SizedBox(height: 12),
-            _Showcase(name: o.playerName ?? tr('Toi', 'You'), view: TownView.preview(p)),
+            GestureDetector(onTap: () => showMyProfile(context, p), child: _Showcase(name: o.playerName ?? tr('Toi', 'You'), view: TownView.preview(p))),
             const SizedBox(height: 10),
             Row(children: [
               Expanded(
-                child: RopeButton(label: tr('Mon poisson', 'My fish'), height: 48, fontSize: 16, color: Sea.teal, shadow: Sea.tealShadow, onTap: p.town.favourite == null ? null : () => _pickFish(context, p)),
+                child: RopeButton(label: tr('Mon poisson', 'My fish'), height: 48, fontSize: 16, color: Sea.teal, shadow: Sea.tealShadow, onTap: p.town.favourite == null ? null : () => pickFish(context, p)),
               ),
               const SizedBox(width: 10),
-              Expanded(child: RopeButton(label: tr('Mon titre', 'My title'), height: 48, fontSize: 16, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => _pickTitle(context, p))),
+              Expanded(child: RopeButton(label: tr('Mon titre', 'My title'), height: 48, fontSize: 16, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => pickTitle(context, p))),
             ]),
             const SizedBox(height: 16),
             if (!o.signedIn) ...[
@@ -332,9 +334,9 @@ Future<void> showTravel(BuildContext context, Player p) {
   );
 }
 
-Future<void> _pickFish(BuildContext context, Player p) {
+Future<void> pickFish(BuildContext context, Player p) {
   final all = [for (final s in allSpecies) if ((p.bestiary[s.id]?.count ?? 0) > 0) s]..sort((a, b) => p.bestiary[b.id]!.bestSize.compareTo(p.bestiary[a.id]!.bestSize));
-  return _grid(context, tr('Mon poisson', 'My fish'), [
+  return fishGrid(context, tr('Mon poisson', 'My fish'), [
     for (final (i, s) in all.indexed)
       Builder(
         builder: (c) => GestureDetector(
@@ -343,13 +345,13 @@ Future<void> _pickFish(BuildContext context, Player p) {
             p.town.show(fish: s);
             Navigator.pop(c);
           },
-          child: _tile(i, s, chosen: s == p.town.favourite, below: Text(_size(p.bestiary[s.id]!.bestSize), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 12))),
+          child: fishTile(i, s, chosen: s == p.town.favourite, below: Text(_size(p.bestiary[s.id]!.bestSize), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 12))),
         ),
       ),
   ]);
 }
 
-Future<void> _pickTitle(BuildContext context, Player p) {
+Future<void> pickTitle(BuildContext context, Player p) {
   Feel.play(Sfx.clic);
   return showWoodSheet(
     context: context,

@@ -132,7 +132,7 @@ extension DiveSetup on Player {
       fx.favoredWeight = fx.dailyLure;
     }
     // Défis d'ascension : la contrainte du cycle, et les bonus gagnés pour toujours.
-    fx.xpMult *= 1 + oathBonus(Oath.mainsNues) / 100;
+    fx.xpMult *= (1 + oathBonus(Oath.mainsNues) / 100) * crew.xpMult;
     sell *= 1 + oathBonus(Oath.plein) / 100;
     fx.scaleMult *= 1 + oathBonus(Oath.mainLegere) / 100;
     bonusAir += oathBonus(Oath.souffleCourt);

@@ -7,12 +7,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../lang.dart';
 import '../data/boss_stars.dart';
+import '../data/crew.dart';
 import '../data/daily.dart';
 import '../data/endgame.dart';
 import '../data/features.dart';
 import 'account_sheet.dart';
 import 'boss_book.dart';
 import 'coach.dart';
+import 'crew_deck.dart';
+import 'crew_sheet.dart';
 import 'endgame_sheets.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
@@ -26,6 +29,7 @@ import '../game/sprites.dart';
 import '../game/trail_painter.dart';
 import '../game/dive_game.dart';
 import '../game/feel.dart';
+import '../state/crew.dart';
 import '../state/online.dart';
 import '../state/play_games.dart';
 import '../state/updates.dart';
@@ -72,6 +76,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     super.didChangeDependencies();
     final front = ModalRoute.isCurrentOf(context) ?? true;
     if (front) _askSaveConflict();
+    // Ce que voient les équipiers : l'accueil, ou le menu ouvert (la plongée s'annonce elle-même).
+    if (front) {
+      Crew.instance.doing(MateDoing.home);
+    } else if (!_diving) {
+      Crew.instance.doing(MateDoing.menu, what: _FeatureButton.last);
+    }
     // Pas de photo de la mer sur navigateur : la prendre fige la page, alors que la mer est déjà à l'arrêt.
     _seaShot.allowSnapshotting = !front && !kIsWeb;
     if (front == _waves.isAnimating) return;
@@ -98,6 +108,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       if (mounted) await showOnlineInvite(context, player);
     });
     Online.instance.addListener(_askSaveConflict);
+    unawaited(Crew.instance.start(player));
     // Ancienne sauvegarde Google Play Jeux : gardée en silence tant que la partie n'est pas reliée à Google.
     PlayGames.instance.start(widget.player, onConflict: _askCloudSave);
     // Nouvelle version sur GitHub ? On propose, le joueur choisit.
@@ -106,9 +117,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     _life = AppLifecycleListener(
         onHide: () {
           player.flushSave();
+          Crew.instance.sleep();
           Notifier.scheduleFleet(player);
         },
         onResume: () {
+      Crew.instance.wake();
       // Retour dans l'appli : on regarde à nouveau s'il y a une nouvelle version.
       Updates.start();
       _checkUpdate();
@@ -200,6 +213,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   @override
   void dispose() {
     Online.instance.removeListener(_askSaveConflict);
+    Crew.instance.sleep();
     _life.dispose();
     _waves.dispose();
     _seaShot.dispose();
@@ -484,9 +498,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     onTap: _dive,
                   ),
                 ),
+                Positioned.fill(child: CrewDeck(player: player)),
                 SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: _Roomy(
                   child: Column(
                     children: [
                       if (started)
@@ -588,6 +604,28 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                       showSkinsSheet(context, player);
                                     },
                                   ),
+                                if (player.unlocked(Feature.defis) && Online.enabled) ...[
+                                  const SizedBox(height: 10),
+                                  ListenableBuilder(
+                                    listenable: Crew.instance,
+                                    builder: (context, _) {
+                                      final crew = Crew.instance;
+                                      return _FeatureButton(
+                                        icon: 'crew',
+                                        label: tr('Équipage', 'Crew'),
+                                        // Une invitation, un coffre à ouvrir, ou un niveau gagné depuis la dernière visite.
+                                        badge: crew.invites.isNotEmpty && !crew.joined ||
+                                            player.crew.chestReady ||
+                                            crew.level > (int.tryParse(player.seenDots['crew'] ?? '') ?? 0),
+                                        pulse: _waves,
+                                        onTap: () {
+                                          player.seeDot('crew', '${crew.level}');
+                                          showCrew(context, player);
+                                        },
+                                      );
+                                    },
+                                  ),
+                                ],
                             ]),
                           ],
                         ),
@@ -790,6 +828,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       ),
                       ),
                     ],
+                  ),
                   ),
                 ),
               ),
@@ -1159,6 +1198,20 @@ class _CastButton extends StatelessWidget {
   }
 }
 
+/// Sur un écran très court, tout l'accueil rapetisse un peu : les boutons des bords ne se chevauchent jamais.
+class _Roomy extends StatelessWidget {
+  const _Roomy({required this.child});
+  final Widget child;
+  static const _height = 690.0;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (_, box) => box.maxHeight >= _height
+            ? child
+            : FittedBox(child: SizedBox(width: box.maxWidth * _height / box.maxHeight, height: _height, child: child)),
+      );
+}
+
 /// Bouton rond d'un écran (canne, cartes, bestiaire). Il pulse tant qu'il est nouveau.
 class _FeatureButton extends StatelessWidget {
   const _FeatureButton({
@@ -1186,11 +1239,17 @@ class _FeatureButton extends StatelessWidget {
 
   static const size = 64.0;
 
+  /// Dernier bouton touché : le menu que les équipiers voient ouvert.
+  static String last = '';
+
   /// Bouton carré arrondi crème (64 px), l'icône en haut et le nom dessous, comme sur la maquette.
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: onTap,
+      onTap: () {
+        last = icon;
+        onTap();
+      },
       child: AnimatedBuilder(
         // Seul un bouton nouveau bat : les autres ne se redessinent pas à chaque image.
         animation: highlight ? pulse : kAlwaysDismissedAnimation,
@@ -1416,7 +1475,7 @@ class _SeaPainter extends CustomPainter {
 
     // Barque, et le fil qui descend jusqu'à l'hameçon.
     final boatC = Offset(w / 2 - (Sprites.boat != null ? 50 : 0), horizon + sin(t * 1.6) * 2);
-    final tip = drawBoat(canvas, boatC, tilt: sin(t) * 0.02);
+    final tip = drawBoat(canvas, boatC, tilt: sin(t) * 0.02, time: t);
     final hookP = Offset(tip.dx + 6 + sin(t * 0.8) * 6, horizon + (h - horizon) * 0.42);
     canvas.drawLine(tip, hookP, Paint()..color = const Color(0xBBFFFFFF)..strokeWidth = 1.1);
     drawHook(canvas, hookP - hookEye);

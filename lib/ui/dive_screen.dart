@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flame/game.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/crew.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../game/dive_game.dart';
+import '../state/crew.dart';
 import 'sheets.dart' show SettingsButton, showSettingsSheet;
 
 /// Écran de plongée : affiche le jeu Flame et lui transmet le doigt.
@@ -44,6 +48,9 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Les équipiers voient où en est la plongée.
+    _tell();
+    _report = Timer.periodic(const Duration(seconds: 3), (_) => _tell());
     HardwareKeyboard.instance.addHandler(_onKey);
     if (widget.boss case final b?) {
       // Le jeu connaît sa taille une fois affiché.
@@ -51,8 +58,15 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     }
   }
 
+  late final Timer _report;
+  void _tell() {
+    final (:depth, :boss) = game.report;
+    Crew.instance.doing(boss == null ? MateDoing.dive : MateDoing.boss, what: boss ?? '', depth: depth);
+  }
+
   @override
   void dispose() {
+    _report.cancel();
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_onKey);
     _steer.dispose();

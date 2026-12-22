@@ -11,6 +11,7 @@ import '../lang.dart';
 import 'boards.dart';
 import 'visit.dart';
 import 'player.dart';
+import 'profile.dart';
 import 'updates.dart';
 
 /// La partie en ligne, telle que le serveur la décrit.
@@ -148,6 +149,9 @@ class Online extends ChangeNotifier implements BoardSource {
     if (res.statusCode >= 300) throw OnlineError(res.statusCode, j['error'] as String? ?? tr('Le serveur a refusé.', 'The server refused.'), j);
     return j;
   }
+
+  /// Échange libre avec le serveur (équipage, profils). Lance [OnlineError].
+  Future<Map<String, dynamic>> call(String method, String path, [Map<String, dynamic>? body]) => _call(method, path, body);
 
   // --- Compte ---
 
@@ -308,7 +312,7 @@ class Online extends ChangeNotifier implements BoardSource {
   Future<void> _forget() async {
     _timer?.cancel();
     _timer = null;
-    _token = _code = playerName = null;
+    _token = _code = playerName = _sentProfile = null;
     google = tester = false;
     conflict = null;
     tooOld = false;
@@ -431,10 +435,14 @@ class Online extends ChangeNotifier implements BoardSource {
     return true;
   }
 
+  String? _sentProfile;
+
   Future<void> _send() async {
     final p = _player!;
     final push = _random(20);
     await _prefs.setString(_pushKey, push);
+    // Le profil est plus gros que le reste : il ne part que s'il a changé.
+    final profile = jsonEncode(Profile.data(p));
     final body = {
       'base': _base,
       'fmt': Player.saveFormat,
@@ -445,10 +453,12 @@ class Online extends ChangeNotifier implements BoardSource {
       'data': p.exportSave(),
       'scores': scoresOf(p),
       'town': TownView.of(p),
+      if (profile != _sentProfile) 'profile': {'look': Profile.look(p), 'data': Profile.data(p)},
     };
     final edits = _edits;
     final j = await _call('PUT', 'save', body);
     await _setBase((j['rev'] as num).toInt());
+    _sentProfile = profile;
     // Effacé seulement une fois la réponse reçue : une appli fermée en plein envoi n'oublie rien.
     if (_edits == edits) {
       _setDirty(false);
@@ -492,6 +502,14 @@ class Online extends ChangeNotifier implements BoardSource {
 
   /// Le port d'un autre joueur. Lance [OnlineError] s'il est fermé ou sans réseau.
   Future<TownView> visit(String name) async => TownView.read((await _call('GET', 'town?name=${Uri.encodeQueryComponent(name)}'))['town'] as Map<String, dynamic>);
+
+  /// Le profil d'un joueur. Lance [OnlineError] s'il n'en a pas encore ou sans réseau.
+  Future<PlayerPage> page(String name) async {
+    final j = await _call('GET', 'profile?name=${Uri.encodeQueryComponent(name)}');
+    final c = j['crew'] as Map<String, dynamic>?;
+    return PlayerPage(j['name'] as String, Profile.read(j['data'] as Map<String, dynamic>),
+        port: j['port'] == true, crew: c?['name'] as String?, crewLevel: (c?['level'] as num? ?? 0).toInt(), crewFlag: c?['flag']);
+  }
 
   // --- Classements ---
 

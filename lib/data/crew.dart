@@ -1,0 +1,102 @@
+import '../lang.dart';
+
+/// Équipages : ce que rapportent les missions et les niveaux. On équilibre ici (points : aussi dans server/src/crews.js).
+const crewSize = 20;
+const dailyMissionPoints = 10, weeklyMissionPoints = 50;
+
+/// XP de pêche en plus par niveau d'équipage, pour tous les membres.
+const crewXpPerLevel = 0.10;
+
+/// Points pour passer du niveau [level] au suivant : 200, 300, 400… (niveau 5 : 1 400 au total, niveau 10 : 5 400).
+int crewCost(int level) => 100 + 100 * level;
+
+/// Niveau, points dans ce niveau et points pour le finir.
+(int, int, int) crewLevelOf(int points) {
+  var level = 1, left = points;
+  while (left >= crewCost(level)) {
+    left -= crewCost(level);
+    level++;
+  }
+  return (level, left, crewCost(level));
+}
+
+/// Niveaux qui ouvrent quelque chose. Les skins restent acquis en quittant l'équipage.
+const crewFlagLevel = 3, crewTrailLevel = 5, crewChestLevel = 7, crewBoatLevel = 10, crewHookLevel = 15, crewBoat2Level = 20;
+
+const crewGifts = <(int, String, Tr, Tr)>[
+  (crewFlagLevel, 'flag', Tr('Votre fanion', 'Your pennant'), Tr('Le chef le dessine : forme, symbole et couleurs', 'The leader designs it: shape, symbol and colors')),
+  (crewTrailLevel, 'trail', Tr('Traînée : le sillage d\'équipage', 'Trail: the Crew Wake'), Tr('À équiper dans les Skins', 'Equip it in Skins')),
+  (crewChestLevel, 'chest', Tr('Le coffre d\'équipage', 'The crew chest'), Tr('Un par semaine, meilleur à chaque niveau', 'One per week, better with every level')),
+  (crewBoatLevel, 'skin_equipage', Tr('Bateau : le navire d\'équipage', 'Boat: the Crew Ship'), Tr('Votre fanion flotte au mât', 'Your pennant flies on the mast')),
+  (crewHookLevel, 'hook', Tr('Hameçon : le cristal d\'équipage', 'Hook: the Crew Crystal'), Tr('À équiper dans les Skins', 'Equip it in Skins')),
+  (crewBoat2Level, 'skin_amiral', Tr('Bateau : le vaisseau amiral', 'Boat: the Flagship'), Tr('Le plus beau skin d\'équipage', 'The finest crew skin')),
+];
+
+/// Coffre d'équipage de la semaine : or et écailles en « meilleures plongées », puis perles et part de nacre noire.
+({double dives, double scales, double pearls, double nacre}) crewChest(int level) {
+  final n = (level - crewChestLevel).clamp(0, 100);
+  return (dives: 3 + 0.5 * n, scales: 2 + 0.3 * n, pearls: 100 + 25.0 * n, nacre: 0.02 + 0.004 * n);
+}
+
+// --- Missions ---
+
+enum MissionKind { prises, coffres, plongees, rares, boss, profondeur, variantes }
+
+class CrewMission {
+  const CrewMission(this.kind, this.goal);
+  final MissionKind kind;
+  final int goal;
+
+  String get label => switch (kind) {
+        MissionKind.prises => tr('Pêche $goal poissons', 'Catch $goal fish'),
+        MissionKind.coffres => tr('Rapporte $goal coffres ou bouteilles', 'Bring back $goal chests or bottles'),
+        MissionKind.plongees => tr('Fais $goal plongées', 'Do $goal dives'),
+        MissionKind.rares => tr('Pêche $goal poissons rares ou mieux', 'Catch $goal rare or better fish'),
+        MissionKind.boss => tr('Bats $goal boss', 'Beat $goal bosses'),
+        MissionKind.profondeur => tr('Descends $goal fois près de ton record', 'Dive close to your record $goal times'),
+        MissionKind.variantes => tr('Trouve $goal variantes', 'Find $goal variants'),
+      };
+}
+
+/// Part du record du monde en cours à atteindre pour une mission de profondeur : la même difficulté pour tous.
+const missionDepthShare = 0.8;
+
+const _daily = [
+  CrewMission(MissionKind.prises, 100),
+  CrewMission(MissionKind.profondeur, 3),
+  CrewMission(MissionKind.coffres, 5),
+  CrewMission(MissionKind.rares, 20),
+  CrewMission(MissionKind.plongees, 10),
+  CrewMission(MissionKind.boss, 2),
+];
+
+const _weekly = [
+  CrewMission(MissionKind.boss, 10),
+  CrewMission(MissionKind.variantes, 5),
+  CrewMission(MissionKind.prises, 500),
+  CrewMission(MissionKind.coffres, 25),
+  CrewMission(MissionKind.profondeur, 15),
+  CrewMission(MissionKind.rares, 120),
+  CrewMission(MissionKind.plongees, 50),
+];
+
+/// Jour et semaine des missions, les mêmes pour tous : minuit, heure universelle, la semaine commence le lundi.
+int missionDay([DateTime? now]) => (now ?? DateTime.now()).millisecondsSinceEpoch ~/ 86400000;
+int missionWeek(int day) => (day + 3) ~/ 7;
+
+CrewMission dailyMission(int day) => _daily[day % _daily.length];
+
+/// Trois missions différentes, qui tournent d'une semaine à l'autre.
+List<CrewMission> weeklyMissions(int week) => [for (var i = 0; i < 3; i++) _weekly[(week * 3 + i) % _weekly.length]];
+
+/// Ce qu'un équipier connecté est en train de faire.
+enum MateDoing { home, menu, dive, boss, coop }
+
+// --- Petits signes ---
+
+const crewSigns = [
+  Tr('Bravo !', 'Well done!'),
+  Tr('On y va ?', 'Shall we?'),
+  Tr('Salut !', 'Hi!'),
+  Tr('Bien joué !', 'Nice one!'),
+];

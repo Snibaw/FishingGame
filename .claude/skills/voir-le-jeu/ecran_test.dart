@@ -7,7 +7,9 @@ import 'dart:math';
 import 'package:flame/game.dart' show GameWidget;
 import 'package:fishing_evolved/data/boss_stars.dart';
 import 'package:fishing_evolved/data/cards.dart';
+import 'package:fishing_evolved/data/crew.dart';
 import 'package:fishing_evolved/data/endgame.dart' show Oath;
+import 'package:fishing_evolved/data/endgame.dart';
 import 'package:fishing_evolved/data/features.dart';
 import 'package:fishing_evolved/data/species.dart';
 import 'package:fishing_evolved/data/town.dart';
@@ -18,17 +20,20 @@ import 'package:fishing_evolved/game/hook_painter.dart';
 import 'package:fishing_evolved/game/sprites.dart';
 import 'package:fishing_evolved/game/trail_painter.dart';
 import 'package:fishing_evolved/lang.dart';
+import 'package:fishing_evolved/state/crew.dart';
 import 'package:fishing_evolved/state/dive_setup.dart';
 import 'package:fishing_evolved/state/online.dart';
 import 'package:fishing_evolved/state/player.dart';
 import 'package:fishing_evolved/state/visit.dart';
 import 'package:fishing_evolved/ui/boss_book.dart';
 import 'package:fishing_evolved/ui/cards_sheet.dart';
+import 'package:fishing_evolved/ui/crew_sheet.dart';
 import 'package:fishing_evolved/ui/endgame_sheets.dart'
     show showAquariumSheet, showConstellationsSheet, showEstateSheet, showMonumentsSheet, showPrepareSheet;
 import 'package:fishing_evolved/ui/fx.dart' show showAscensionFx;
 import 'package:fishing_evolved/ui/home_screen.dart';
 import 'package:fishing_evolved/ui/port.dart';
+import 'package:fishing_evolved/ui/profile_sheet.dart';
 import 'package:fishing_evolved/ui/road.dart';
 import 'package:fishing_evolved/ui/settings_sheet.dart';
 import 'package:fishing_evolved/ui/sheets.dart';
@@ -89,6 +94,30 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
       _town(p);
       showPlace(c, p, x);
     },
+  // L'accueil avec un équipage connecté (POINTS=… pour son niveau).
+  'accueil_equipage': (c, p) {
+    p.wantedByWorld[p.world] = allSpecies.first.id;
+    _crew(p);
+    if (_env('BATEAU', '') case final b when b != '') p.wearSkin(BoatSkin.values.byName(b));
+  },
+  'fiche_joueur': (c, p) {
+    _crew(p);
+    showProfile(c, 'Lila');
+  },
+  'equipage_seul': (c, p) => showCrew(c, p),
+  for (final (i, t) in const ['equipage', 'equipage_missions', 'equipage_niveaux'].indexed)
+    t: (c, p) {
+      _crew(p);
+      showCrew(c, p, tab: i);
+    },
+  'equipier': (c, p) {
+    _crew(p);
+    showMate(c, p, Crew.instance.others.first);
+  },
+  'profil': (c, p) {
+    _crew(p);
+    showMyProfile(c, p);
+  },
   'route': showRoad,
   // Mondes engloutis 1 et 2 ouverts (avec NIVEAU=1070, 1920, 3020 ou 4370).
   'route_englouti': (c, p) {
@@ -134,6 +163,30 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
   'espece': (c, p) => showSpeciesSheet(c, p, allSpecies.first),
   'reglages': (c, p) => showSettingsSheet(c, player: p),
 };
+
+/// Un équipage de huit joueurs, cinq connectés.
+void _crew(Player p) {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  Map<String, dynamic> mate(String name, String look, [Map<String, dynamic>? state]) =>
+      {'name': name, 'me': false, 'chief': name == 'Capitaine Nemo', 'points': 120, 'look': {'c': look, 'n': 84}, 'state': state};
+  Crew.instance.debugShow(p, {
+    'now': now, 'day': missionDay(), 'week': missionWeek(missionDay()),
+    'crew': {
+      'name': 'Les Marsouins', 'points': int.parse(_env('POINTS', '4000')), 'flag': [1, 2, 0, 4],
+      'members': [
+        {...mate('Romain', 'marin_mousse', {'k': 'home'}), 'me': true, 'chief': false},
+        mate('Capitaine Nemo', 'marin_amiral', {'k': 'dive', 'd': 340}),
+        mate('Lila', 'marin_perliere', {'k': 'boss', 'w': 'boss_kraken'}),
+        mate('Barbe Bleue', 'marin_vieux_loup', {'k': 'menu', 'w': 'book'}),
+        mate('Tom', 'marin_nageur', {'k': 'home'}),
+        mate('Zoé', 'marin_vigie', {'k': 'coop', 'd': 4}),
+        mate('Gaspard', 'marin_bosco'),
+        mate('Mina', 'marin_conteuse'),
+      ],
+    },
+    'invites': <Object>[], 'signs': <Object>[], 'done': <Object>[],
+  });
+}
 
 /// Un port avancé : tout construit, des marins au travail.
 void _town(Player p) {
@@ -203,7 +256,7 @@ void main() {
     Lang.en = _env('LANGUE', 'fr') == 'en';
     SharedPreferences.setMockInitialValues({'online_invitation_google': true});
     tester.view.devicePixelRatio = 2;
-    tester.view.physicalSize = const Size(800, 1720);
+    tester.view.physicalSize = Size(double.parse(_env('LARGEUR', '400')) * 2, double.parse(_env('HAUTEUR', '860')) * 2);
     addTearDown(tester.view.reset);
 
     late Player player;
@@ -296,6 +349,11 @@ void main() {
     if (screen != 'plongee' && screen != 'accueil') {
       final open = _menus[screen] ?? (throw ArgumentError('ECRAN inconnu : $screen. Choix : accueil, plongee, ${_menus.keys.join(', ')}'));
       open(tester.element(find.byType(HomeScreen)), player);
+    }
+    // Les portraits se chargent à la demande : un peu de temps réel, pendant que l'écran s'ouvre.
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 33));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
     }
     // Pas de pumpAndSettle : les vagues et les poissons ne s'arrêtent jamais.
     final frames = (double.parse(_env('SECONDES', '3')) * 30).round();

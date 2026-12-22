@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'dart:ui';
 
+import 'flag_painter.dart';
+
 /// Traînée portée (nom de TrailSkin). « classique » : les bulles habituelles de l'hameçon, dessinées par la plongée.
 String trailSkinName = 'classique';
 
@@ -64,6 +66,19 @@ class HookTrail {
       canvas.translate(p.dx, p.dy);
       if (!still) canvas.scale(1.25);
       switch (skin) {
+        case 'equipage':
+          // De petits fanions aux couleurs de l'équipage, qui battent en remontant.
+          final (a, b) = crewColors;
+          canvas.rotate(side * 0.5 + sin(g.age * 6 + g.luck * 9) * 0.35);
+          final w = 7.0 + 4 * g.luck;
+          canvas.drawPath(
+              Path()
+                ..moveTo(-w / 2, -w * 0.42)
+                ..lineTo(w / 2, 0)
+                ..lineTo(-w / 2, w * 0.42)
+                ..close(),
+              _fill(g.luck < 0.5 ? a : b, fade));
+          canvas.drawLine(Offset(-w / 2, -w * 0.5), Offset(-w / 2, w * 0.6), _stroke(const Color(0xFFFFFFFF), fade, 1.1));
         case 'flocons':
           canvas.rotate(g.luck * 6 + g.age);
           final r = 3.5 + 2.5 * g.luck;

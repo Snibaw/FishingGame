@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'dart:ui';
 
+import '../data/crew.dart';
+import 'flag_painter.dart' show crewFlag, drawFlag;
 import 'sprites.dart';
 
 /// Largeur à l'écran du bateau dessiné à partir de l'image.
@@ -8,6 +10,71 @@ const double boatSpriteWidth = 270;
 
 /// Habillage porté par le bateau (nom de BoatSkin). Sans image, le bateau garde son dessin habituel.
 String boatSkinName = 'classique';
+
+/// Équipiers connectés, assis sur le bateau : leur personnage et ce qu'ils font. Trois au plus.
+List<({String character, MateDoing doing})> boatMates = const [];
+
+/// Places à bord : deux à la poupe, une à la proue. Le bas du buste, puis le bout de la canne, dans un bateau de 900 de large.
+const _seats = [
+  (Offset(192, 428), Offset(-34, 262)),
+  (Offset(792, 384), Offset(985, 300)),
+  (Offset(74, 430), Offset(4, 300)),
+];
+const _bustHeight = 160.0;
+
+/// Milieu du visage de l'équipier numéro [i], par rapport au centre du bateau à la ligne de flottaison.
+Offset mateFace(int i) => (_seats[i].$1 - Offset(450, _bustHeight * 0.55 + (_worn?.$3 ?? 525))) * (boatSpriteWidth / 900);
+
+/// Dessine les équipiers dans le repère de l'image du bateau, puis remet la coque devant eux.
+void _drawMates(Canvas canvas, Image boat, double time) {
+  // Le bord du pont : presque plat, il remonte vers la proue.
+  final hull = Path()
+    ..moveTo(0, 418)
+    ..lineTo(430, 424)
+    ..lineTo(660, 402)
+    ..lineTo(870, 372)
+    ..lineTo(900, 372)
+    ..lineTo(900, 640)
+    ..lineTo(0, 640)
+    ..close();
+  for (var i = 0; i < boatMates.length && i < _seats.length; i++) {
+    final (seat, tip) = _seats[i];
+    final m = boatMates[i], sprite = Sprites.sailors[m.character];
+    if (sprite == null) continue;
+    final left = tip.dx < seat.dx, fishing = m.doing == MateDoing.dive || m.doing == MateDoing.boss;
+    if (fishing) {
+      final fight = m.doing == MateDoing.boss;
+      // Face à un boss, la canne plie et tremble.
+      final end = tip + (fight ? Offset(left ? 26 : -26, 66 + sin(time * 21 + i) * 9) : Offset(0, sin(time * 1.7 + i * 2) * 4));
+      final hand = seat + Offset(left ? -44 : 44, -52);
+      final rod = Path()
+        ..moveTo(hand.dx, hand.dy)
+        ..quadraticBezierTo((hand.dx * 0.35 + end.dx * 0.65), min(hand.dy, end.dy) - (fight ? 96 : 34), end.dx, end.dy);
+      canvas.drawPath(
+          rod,
+          Paint()
+            ..color = const Color(0xFF5B3A26)
+            ..style = PaintingStyle.stroke
+            ..strokeCap = StrokeCap.round
+            ..strokeWidth = 7);
+      canvas.drawLine(end, Offset(end.dx + (fight ? sin(time * 13 + i) * 12 : 0), 700), Paint()
+        ..color = const Color(0xBBFFFFFF)
+        ..strokeWidth = 3.4);
+    }
+    final w = _bustHeight * sprite.width / sprite.height;
+    canvas.save();
+    canvas.translate(seat.dx, seat.dy + sin(time * 1.9 + i * 1.3) * 2.5);
+    // Les portraits regardent à droite : à la poupe, on se tourne vers sa ligne.
+    if (left) canvas.scale(-1, 1);
+    canvas.drawImageRect(sprite, Offset.zero & Size(sprite.width.toDouble(), sprite.height.toDouble()), Rect.fromLTWH(-w / 2, -_bustHeight, w, _bustHeight),
+        Paint()..filterQuality = FilterQuality.medium);
+    canvas.restore();
+  }
+  canvas.save();
+  canvas.clipPath(hull);
+  canvas.drawImage(boat, Offset.zero, Paint()..filterQuality = FilterQuality.medium);
+  canvas.restore();
+}
 
 /// Image à dessiner avec ses repères : bout de la canne et ligne de flottaison.
 (Image, Offset, double)? get _worn {
@@ -29,7 +96,8 @@ Offset get boatRodTip {
 
 /// Petite barque de pêche, dessinée en formes plates. [c] est le centre à la ligne de flottaison.
 /// Renvoie la position du bout de la canne, d'où part le fil.
-Offset drawBoat(Canvas canvas, Offset c, {double tilt = 0}) {
+/// [time] : l'horloge de la scène, pour le fanion et les équipiers ; sans elle, le bateau est seul.
+Offset drawBoat(Canvas canvas, Offset c, {double tilt = 0, double? time}) {
   canvas.save();
   canvas.translate(c.dx, c.dy);
   canvas.rotate(tilt);
@@ -41,6 +109,14 @@ Offset drawBoat(Canvas canvas, Offset c, {double tilt = 0}) {
       Rect.fromLTWH(-boatSpriteWidth / 2, -water * k, boatSpriteWidth, img.height * k),
       Paint()..filterQuality = FilterQuality.medium,
     );
+    final mast = Sprites.flagMarks[boatSkinName];
+    final mates = time != null && boatMates.isNotEmpty;
+    if (mast != null || mates) {
+      canvas.scale(k);
+      canvas.translate(-img.width / 2, -water);
+      if (mast != null) drawFlag(canvas, mast, const Size(118, 78), crewFlag, wind: time ?? 1);
+      if (mates) _drawMates(canvas, img, time);
+    }
     canvas.restore();
     final t = boatRodTip;
     return c + Offset(t.dx * cos(tilt) - t.dy * sin(tilt), t.dx * sin(tilt) + t.dy * cos(tilt));

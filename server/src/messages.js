@@ -22,6 +22,21 @@ export const ENGLISH = {
   'Lettres, chiffres, espaces et tirets seulement.': 'Letters, numbers, spaces and hyphens only.',
   'Le pseudo doit contenir au moins 3 lettres ou chiffres.': 'The nickname must contain at least 3 letters or numbers.',
   'Ce pseudo n\'est pas accepté, choisis-en un autre.': 'This nickname isn\'t allowed, choose another one.',
+  'Choisis un nom d\'équipage.': 'Choose a crew name.',
+  'Ce nom n\'est pas accepté, choisis-en un autre.': 'This name isn\'t allowed, choose another one.',
+  'Le nom doit faire entre 3 et 20 caractères : lettres, chiffres, espaces et tirets.': 'The name must be 3 to 20 characters long: letters, numbers, spaces and hyphens.',
+  'Ce nom d\'équipage est déjà pris.': 'This crew name is already taken.',
+  'Tu n\'es plus dans cet équipage.': 'You\'re no longer in this crew.',
+  'Tu es déjà dans un équipage.': 'You\'re already in a crew.',
+  'Aucun joueur ne porte ce pseudo.': 'No player has this nickname.',
+  'Ce joueur est déjà dans l\'équipage.': 'This player is already in the crew.',
+  'Ce joueur n\'est plus dans l\'équipage.': 'This player is no longer in the crew.',
+  'L\'équipage est complet.': 'The crew is full.',
+  'Trop d\'invitations en attente.': 'Too many invitations waiting.',
+  'Cette invitation n\'existe plus.': 'This invitation no longer exists.',
+  'Seul le chef d\'équipage peut le faire.': 'Only the crew leader can do this.',
+  'Le fanion s\'ouvre au niveau 3.': 'The pennant opens at level 3.',
+  'Ce joueur n\'a pas encore de profil : il apparaîtra à sa prochaine partie.': 'This player has no profile yet: it will appear the next time they play.',
 };
 
 /// Le message dans la langue du joueur. Sans langue indiquée (anciennes versions du jeu) : français.

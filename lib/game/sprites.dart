@@ -33,6 +33,9 @@ class Sprites {
   /// Repères des habillages : bout de la canne et ligne de flottaison, en pixels de l'image.
   static final Map<String, (ui.Offset, double)> skinMarks = {};
 
+  /// Mât des bateaux d'équipage, où flotte le fanion, en pixels de l'image.
+  static final Map<String, ui.Offset> flagMarks = {};
+
   /// Hameçons à gagner (dossier assets/sprites/hooks), avec le centre de leur anneau en pixels de l'image.
   static final Map<String, (ui.Image, ui.Offset)> hooks = {};
 
@@ -122,6 +125,7 @@ class Sprites {
     (meta['skins'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
       final m = v as Map<String, dynamic>;
       final tip = (m['rodTip'] as List).cast<num>();
+      if (m['flag'] case final List<dynamic> f) flagMarks[k] = ui.Offset((f[0] as num).toDouble(), (f[1] as num).toDouble());
       skinMarks[k] = (ui.Offset(tip[0].toDouble(), tip[1].toDouble()), (m['waterline'] as num).toDouble());
     });
     _fishMeta = meta['fish'] as Map<String, dynamic>? ?? const {};
@@ -142,6 +146,16 @@ class Sprites {
             if (i != null) town[n] = i;
           }),
       ]);
+
+  /// Portraits des marins qui servent de personnages, chargés quand un équipier monte à bord.
+  static final Map<String, ui.Image> sailors = {};
+  static final Set<String> _asked = {};
+  static void needSailor(String id) {
+    if (!_asked.add(id)) return;
+    _image('assets/sprites/sailors/$id.webp', width: 200).then((i) {
+      if (i != null) sailors[id] = i;
+    });
+  }
 
   static Future<ui.Image?> _image(String path, {int? width}) async {
     try {

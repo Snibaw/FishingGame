@@ -1,0 +1,249 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../data/crew.dart';
+import '../data/town.dart';
+import '../game/flag_painter.dart';
+import '../game/sprites.dart';
+import 'online.dart';
+import 'player.dart';
+
+/// Un membre de l'équipage.
+class Mate {
+  Mate(Map<String, dynamic> j)
+      : name = j['name'] as String? ?? '?',
+        me = j['me'] == true,
+        chief = j['chief'] == true,
+        points = _whole(j['points']),
+        character = _character(j['look']),
+        level = _whole(_map(j['look'])['n']),
+        online = j['state'] is Map,
+        doing = MateDoing.values.where((d) => d.name == _map(j['state'])['k']).firstOrNull ?? MateDoing.home,
+        depth = _whole(_map(j['state'])['d']),
+        what = _map(j['state'])['w'] is String ? _map(j['state'])['w'] as String : '';
+
+  final String name, character;
+  final bool me, chief, online;
+  final int points, level;
+  final MateDoing doing;
+
+  /// Profondeur en mètres (plongée), ou niveau (coop).
+  final int depth;
+
+  /// Menu ouvert, boss affronté.
+  final String what;
+
+  static Map<String, dynamic> _map(Object? v) => v is Map<String, dynamic> ? v : const {};
+  static int _whole(Object? v) => v is num && v.isFinite ? v.toInt() : 0;
+  static String _character(Object? look) {
+    final c = _map(look)['c'];
+    return sailorPlace.containsKey(c) ? c as String : 'marin_mousse';
+  }
+}
+
+typedef CrewInvite = ({String id, String name, String by, int level});
+
+/// L'équipage du joueur, vu du serveur. Tant que l'accueil vit, un échange toutes les 15 secondes dit ce que je fais
+/// et ramène ce que font les autres. Sans compte ou sans réseau, rien ne change dans le jeu.
+class Crew extends ChangeNotifier {
+  Crew(this._online);
+  static final Crew instance = Crew(Online.instance);
+
+  final Online _online;
+  Player? _player;
+  SharedPreferences? _prefs;
+  static const _cacheKey = 'equipage_vu', _hiddenKey = 'equipage_invisible';
+
+  String? name;
+  int points = 0;
+  List<int>? flag;
+  List<Mate> mates = const [];
+  List<CrewInvite> invites = const [];
+
+  /// Petits signes reçus, montrés un par un sur l'accueil.
+  final List<(String, int)> signs = [];
+
+  bool get joined => name != null;
+  int get level => joined ? crewLevelOf(points).$1 : 0;
+  bool get chief => mates.any((m) => m.me && m.chief);
+  Iterable<Mate> get others => mates.where((m) => !m.me);
+  List<Mate> get aboard => [for (final m in others) if (m.online) m];
+
+  /// Invisible : les autres me voient endormi.
+  bool hidden = false;
+  void setHidden(bool v) {
+    hidden = v;
+    _prefs?.setBool(_hiddenKey, v);
+    notifyListeners();
+    beat();
+  }
+
+  Timer? _timer;
+  bool _awake = false;
+  DateTime? _last;
+
+  static const _pace = Duration(seconds: 15), _slowPace = Duration(seconds: 60);
+
+  Future<void> start(Player p) async {
+    _player = p;
+    final prefs = _prefs = await SharedPreferences.getInstance();
+    hidden = prefs.getBool(_hiddenKey) ?? false;
+    try {
+      // Le dernier équipage connu, sans personne à bord : l'écran n'est pas vide hors ligne.
+      if (prefs.getString(_cacheKey) case final raw?) _fillCrew(jsonDecode(raw) as Map<String, dynamic>?, cached: true);
+    } catch (_) {}
+    _online.removeListener(_accountChanged);
+    _online.addListener(_accountChanged);
+    wake();
+  }
+
+  bool _signedIn = false;
+  void _accountChanged() {
+    if (_online.signedIn == _signedIn) return;
+    _signedIn = _online.signedIn;
+    if (_signedIn) {
+      beat();
+    } else {
+      _forget();
+    }
+  }
+
+  void _forget() {
+    _fillCrew(null);
+    invites = const [];
+    signs.clear();
+    notifyListeners();
+  }
+
+  void wake() {
+    if (_awake) return;
+    _awake = true;
+    _signedIn = _online.signedIn;
+    beat();
+    _timer = Timer.periodic(_pace, (_) {
+      if (!joined && _last != null && DateTime.now().difference(_last!) < _slowPace) return;
+      beat();
+    });
+  }
+
+  /// L'appli passe derrière : les autres me voient partir tout de suite.
+  void sleep() {
+    if (!_awake) return;
+    _awake = false;
+    _timer?.cancel();
+    _soon?.cancel();
+    _soon = null;
+    if (_online.signedIn && joined) unawaited(_ask('live', {'s': null}).then((_) {}, onError: (_) {}));
+  }
+
+  // --- Ce que je fais ---
+
+  MateDoing _doing = MateDoing.home;
+  String _what = '';
+  int _depth = 0;
+
+  void doing(MateDoing k, {String what = '', int depth = 0}) {
+    final changed = k != _doing || what != _what;
+    _doing = k;
+    _what = what;
+    _depth = depth;
+    // Un changement se voit vite chez les autres, sans jamais envoyer en rafale.
+    if (changed && joined && _awake) _soon ??= Timer(const Duration(seconds: 2), beat);
+  }
+
+  Timer? _soon;
+  bool _busy = false;
+
+  Future<void> beat() async {
+    _soon?.cancel();
+    _soon = null;
+    if (!_awake || _busy || _player == null || !_online.signedIn) return;
+    _busy = true;
+    _last = DateTime.now();
+    try {
+      final state = hidden || !joined ? null : {'k': _doing.name, if (_what != '') 'w': _what, if (_depth > 0) 'd': _depth};
+      _read(await _ask('live', {'s': state}));
+      await _sendMissions();
+    } on OnlineError catch (_) {
+      // Hors ligne : on garde ce qu'on sait, sans montrer personne à bord depuis trop longtemps.
+      if (_seen != null && DateTime.now().difference(_seen!) > const Duration(minutes: 1) && aboard.isNotEmpty) {
+        mates = [for (final m in mates) if (m.me) m];
+        notifyListeners();
+      }
+    } finally {
+      _busy = false;
+    }
+  }
+
+  DateTime? _seen;
+  Future<Map<String, dynamic>> _ask(String what, Map<String, dynamic> body) => _online.call('POST', 'crew/$what', body);
+
+  void _read(Map<String, dynamic> j) {
+    _seen = DateTime.now();
+    _fillCrew(j['crew'] as Map<String, dynamic>?);
+    invites = [
+      for (final i in (j['invites'] as List? ?? const []).cast<Map<String, dynamic>>())
+        (id: i['id'] as String, name: i['name'] as String, by: i['by'] as String, level: (i['level'] as num).toInt()),
+    ];
+    signs.addAll([for (final s in (j['signs'] as List? ?? const []).cast<Map<String, dynamic>>()) (s['name'] as String, (s['kind'] as num).toInt())]);
+    // Missions déjà comptées par le serveur : plus rien à envoyer.
+    _player!.crew.toSend.removeAll((j['done'] as List? ?? const []).cast<String>());
+    notifyListeners();
+  }
+
+  void _fillCrew(Map<String, dynamic>? c, {bool cached = false}) {
+    name = c?['name'] as String?;
+    points = (c?['points'] as num? ?? 0).toInt();
+    flag = c?['flag'] == null ? null : cleanFlag(c!['flag']);
+    crewFlag = flag ?? defaultFlag;
+    mates = [
+      for (final m in (c?['members'] as List? ?? const []).cast<Map<String, dynamic>>()) Mate(cached ? ({...m}..remove('state')) : m),
+    ];
+    for (final m in aboard) {
+      Sprites.needSailor(m.character);
+    }
+    if (cached) return;
+    _player?.crew.sync(level);
+    final raw = c == null ? null : jsonEncode(c);
+    if (raw == null) {
+      _prefs?.remove(_cacheKey);
+    } else {
+      _prefs?.setString(_cacheKey, raw);
+    }
+  }
+
+  Future<void> _sendMissions() async {
+    final mine = _player!.crew;
+    if (!joined) return;
+    for (final id in mine.toSend.toList()) {
+      final [period, slot] = id.split('.');
+      try {
+        _read(await _ask('mission', {'period': period, 'slot': int.parse(slot)}));
+      } on OnlineError catch (e) {
+        // Trop vieille : elle ne comptera plus.
+        if (e.status != 400) return;
+      }
+      mine.toSend.remove(id);
+    }
+  }
+
+  // --- Actions, qui lancent [OnlineError] avec l'explication du serveur ---
+
+  Future<void> create(String name) async => _read(await _ask('create', {'name': name}));
+  Future<void> join(CrewInvite i) async => _read(await _ask('join', {'id': i.id}));
+  Future<void> decline(CrewInvite i) async => _read(await _ask('decline', {'id': i.id}));
+  Future<void> leave() async => _read(await _ask('leave', {}));
+  Future<void> kick(Mate m) async => _read(await _ask('kick', {'name': m.name}));
+  Future<void> design(List<int> flag) async => _read(await _ask('flag', {'flag': flag}));
+  Future<String> invite(String name) async => (await _ask('invite', {'name': name}))['name'] as String;
+  Future<void> sign(Mate m, int kind) async => _ask('sign', {'name': m.name, 'kind': kind});
+
+  @visibleForTesting
+  void debugShow(Player p, Map<String, dynamic> answer) {
+    _player = p;
+    _read(answer);
+  }
+}

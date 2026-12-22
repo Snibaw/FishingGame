@@ -210,3 +210,75 @@ test('testeur : seulement un compte marqué dans la base', async () => {
   execFileSync(wrangler, ['d1', 'execute', 'DB', '--local', '--persist-to', state, '--command', `UPDATE players SET tester = 1 WHERE id = '${p.id}'`], { cwd });
   assert.equal((await call('GET', 'save', { token: p.token })).tester, true);
 });
+
+test('équipage : créer, inviter, rejoindre, missions, départ du chef', async () => {
+  const [a, b, c] = await Promise.all(['Chef Un', 'Second Deux', 'Tiers Trois'].map((name) => call('POST', 'register', { name })));
+  const live = (p, s = { k: 'home' }) => call('POST', 'crew/live', { token: p.token, s });
+  assert.equal((await live(a)).crew, null);
+  assert.equal((await call('POST', 'crew/create', { token: a.token, name: 'x' })).status, 400);
+  assert.equal((await call('POST', 'crew/create', { token: a.token, name: 'Les Nazis' })).status, 400);
+  const made = await call('POST', 'crew/create', { token: a.token, name: 'Les Vieux Loups' });
+  assert.deepEqual([made.crew.name, made.crew.members.length, made.crew.members[0].chief], ['Les Vieux Loups', 1, true]);
+  assert.equal((await call('POST', 'crew/create', { token: a.token, name: 'Encore Un' })).status, 409);
+  assert.equal((await call('POST', 'crew/create', { token: b.token, name: 'les vieux LOUPS' })).status, 409);
+
+  // Rejoindre demande une invitation.
+  assert.equal((await call('POST', 'crew/invite', { token: a.token, name: 'Personne' })).status, 404);
+  assert.equal((await call('POST', 'crew/invite', { token: a.token, name: 'second deux' })).name, 'Second Deux');
+  const [inv] = (await live(b)).invites;
+  assert.deepEqual([inv.name, inv.by, inv.level], ['Les Vieux Loups', 'Chef Un', 1]);
+  assert.equal((await call('POST', 'crew/join', { token: c.token, id: inv.id })).status, 409);
+  assert.equal((await call('POST', 'crew/join', { token: b.token, id: inv.id })).crew.members.length, 2);
+  assert.equal((await call('POST', 'crew/join', { token: b.token, id: inv.id })).status, 409);
+
+  // Présence : visible quand il donne signe de vie, absent quand il se cache.
+  await live(b, { k: 'dive', d: 340 });
+  const seen = async () => (await live(a)).crew.members.find((m) => m.name === 'Second Deux').state;
+  assert.deepEqual(await seen(), { k: 'dive', d: 340 });
+  await live(b, null);
+  assert.equal(await seen(), null);
+  assert.equal((await live(b, { k: 'x'.repeat(400) })).status, 400);
+
+  // Une mission ne compte qu'une fois par joueur.
+  const { day, week } = await live(b);
+  const done = (p, period, slot) => call('POST', 'crew/mission', { token: p.token, period, slot });
+  assert.equal((await done(b, `d${day}`, 0)).crew.points, 10);
+  const twice = await done(b, `d${day}`, 0);
+  assert.deepEqual([twice.crew.points, twice.done], [10, [`d${day}.0`]]);
+  assert.equal((await done(b, `w${week}`, 2)).crew.points, 60);
+  assert.equal((await done(a, `w${week}`, 2)).crew.points, 110);
+  for (const [p, s] of [[`d${day}`, 1], [`w${week}`, 3], [`d${day - 3}`, 0], [`w${week}`, 0.5], ['x', 0]]) assert.equal((await done(b, p, s)).status, 400, `${p} ${s}`);
+  assert.equal((await done(c, `d${day}`, 0)).status, 409);
+
+  // Petits signes, lus une seule fois.
+  assert.equal((await call('POST', 'crew/sign', { token: a.token, name: 'Second Deux', kind: 1 })).ok, true);
+  assert.equal((await call('POST', 'crew/sign', { token: a.token, name: 'Tiers Trois', kind: 1 })).status, 409);
+  assert.deepEqual((await live(b)).signs, [{ name: 'Chef Un', kind: 1 }]);
+  assert.deepEqual((await live(b)).signs, []);
+
+  // Fanion : réservé au chef, à partir du niveau 3.
+  assert.equal((await call('POST', 'crew/flag', { token: b.token, flag: [0, 1, 2, 3] })).status, 403);
+  assert.equal((await call('POST', 'crew/flag', { token: a.token, flag: [0, 1, 2, 3] })).status, 403);
+  execFileSync(wrangler, ['d1', 'execute', 'DB', '--local', '--persist-to', state, '--command', "UPDATE crews SET points = 500 WHERE name_key = 'lesvieuxloups'"], { cwd });
+  assert.deepEqual((await call('POST', 'crew/flag', { token: a.token, flag: [0, 1, 2, 3] })).crew.flag, [0, 1, 2, 3]);
+  assert.equal((await call('POST', 'crew/flag', { token: a.token, flag: ['<b>', 1, 2, 3] })).status, 400);
+
+  // Le chef supprime son compte : l'équipage reste, un autre prend la tête.
+  assert.equal((await call('POST', 'crew/kick', { token: b.token, name: 'Chef Un' })).status, 403);
+  assert.equal((await call('DELETE', 'account', { token: a.token })).ok, true);
+  const left = (await live(b)).crew;
+  assert.deepEqual(left.members.map((m) => [m.name, m.chief]), [['Second Deux', true]]);
+  assert.equal((await call('POST', 'crew/leave', { token: b.token })).crew, null);
+  assert.equal((await call('POST', 'crew/create', { token: c.token, name: 'Les Vieux Loups' })).status, 200);
+});
+
+test('profil : envoyé avec la partie, effacé avec le compte', async () => {
+  const p = await call('POST', 'register', { name: 'Profilé' });
+  assert.equal((await call('GET', 'profile?name=profile')).status, 404);
+  await put(p.token, 0, { profile: { look: { c: 'marin_mousse', n: 12 }, data: { n: 12 } } });
+  await put(p.token, 1);
+  const seen = await call('GET', 'profile?name=profile');
+  assert.deepEqual([seen.name, seen.crew, seen.port, seen.data], ['Profilé', null, false, { n: 12 }]);
+  assert.equal((await call('DELETE', 'account', { token: p.token })).ok, true);
+  assert.equal((await call('GET', 'profile?name=profile')).status, 404);
+});

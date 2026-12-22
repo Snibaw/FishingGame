@@ -117,6 +117,20 @@ class _AskState extends State<_Ask> {
 
 Future<bool> _ask(BuildContext context, _Ask ask) async => await _panel<bool>(context, (_) => [ask]) == true;
 
+/// Les mêmes fenêtres pour l'écran d'équipage : une question avec un champ, une confirmation, une annonce.
+Future<bool> askText(BuildContext context,
+        {required String title, required String text, required String button, required int maxLength, required Future<void> Function(String) send, String hint = ''}) =>
+    _ask(context, _Ask(title: title, text: text, hint: hint, button: button, maxLength: maxLength, send: (v) => _try(() => send(v))));
+
+Future<bool> askSure(BuildContext context, String title, String text, String yes) => _sure(context, title, text, yes);
+
+/// Lance une action en ligne ; un refus du serveur s'affiche. Renvoie true si elle a réussi.
+Future<bool> tryOnline(BuildContext context, Future<void> Function() action) async {
+  final error = await _try(action);
+  if (error != null && context.mounted) await _tell(context, tr('Ça n\'a pas marché', 'That didn\'t work'), error);
+  return error == null;
+}
+
 /// Lance une action en ligne et rend son erreur en clair.
 Future<String?> _try(Future<void> Function() action) async {
   try {

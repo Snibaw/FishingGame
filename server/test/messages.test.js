@@ -5,8 +5,8 @@ import { test } from 'node:test';
 import { ENGLISH, localized } from '../src/messages.js';
 
 test('chaque refus du serveur a sa traduction anglaise', () => {
-  const src = ['index.js', 'names.js'].map((f) => readFileSync(join(import.meta.dirname, '../src', f), 'utf8')).join('\n');
-  const found = [...src.matchAll(/(?:new Refusal\(\d+, |error: )'((?:[^'\\]|\\.)*)'/g)].map((m) => m[1].replaceAll("\\'", "'"));
+  const src = ['index.js', 'names.js', 'http.js', 'crews.js'].map((f) => readFileSync(join(import.meta.dirname, '../src', f), 'utf8')).join('\n');
+  const found = [...src.matchAll(/(?:new Refusal\(\d+, (?:\w+ \? '(?:[^'\\]|\\.)*' : )?|error: )'((?:[^'\\]|\\.)*)'/g)].map((m) => m[1].replaceAll("\\'", "'"));
   assert.ok(found.length > 15);
   for (const m of found) assert.ok(ENGLISH[m], `sans traduction : ${m}`);
 });
