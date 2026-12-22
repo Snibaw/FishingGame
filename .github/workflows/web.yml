@@ -72,6 +72,9 @@ jobs:
             exit 1
           fi
           npx wrangler d1 migrations apply DB --remote
+          # Le direct (mode coop) d'abord, car le site s'y relie. S'il échoue, le site sort quand même, sans la coop.
+          if ! npx wrangler deploy --config live/wrangler.jsonc; then
+            echo "::warning::Le direct n'a pas pu être mis en ligne."
+            sed -i '/"durable_objects"/d' wrangler.jsonc
+          fi
           npx wrangler pages deploy --branch main
-          # Le direct (mode coop), un Worker à part : un souci ici ne doit pas empêcher le site de sortir.
-          npx wrangler deploy --config live/wrangler.jsonc || echo "::warning::Le direct n'a pas pu être mis en ligne."

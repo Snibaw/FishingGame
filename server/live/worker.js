@@ -1,59 +1,17 @@
 import { DurableObject } from 'cloudflare:workers';
-import { localized } from '../src/messages.js';
-import { checkName } from '../src/names.js';
+import { joinCoop, LEVELS, PROTOCOL, refuse } from '../src/coop.js';
 
 /// Un groupe de coop : 2 à 4 joueurs du même équipage.
 /// Chaque téléphone calcule le même niveau (même tirage, même horloge) et juge seul s'il est touché. Le groupe, ici,
 /// donne le départ, transmet les hameçons, départage les prises, et annonce la défaite ou la victoire.
 const MAX_PLAYERS = 4;
-const LEVELS = 20;
 
 /// Temps laissé pour revenir après une coupure.
 const COME_BACK = 10_000;
 const FIRST_START = 3_500, NEXT_START = 1_600, SHOW_LOSS = 2_200;
 
-const PROTOCOL = 'fe1';
-
-async function sha256(text) {
-  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-/// Un navigateur ne sait pas lire un refus : la connexion s'ouvre, dit pourquoi, et se ferme.
-function refuse(request, text) {
-  const [client, server] = Object.values(new WebSocketPair());
-  server.accept();
-  // La langue du jeu, pas celle du navigateur.
-  const lang = new URL(request.url).searchParams.get('langue') ?? 'fr';
-  server.send(JSON.stringify({ a: 'no', text: localized(text, new Request('https://jeu/', { headers: { 'accept-language': lang } })) }));
-  server.close(4000, 'non');
-  return new Response(null, { status: 101, webSocket: client, headers: { 'sec-websocket-protocol': PROTOCOL } });
-}
-
-export default {
-  async fetch(request, env) {
-    if (request.headers.get('upgrade') !== 'websocket') return new Response('Fishing Evolved');
-    const url = new URL(request.url);
-    // Le jeton voyage dans les sous-protocoles : un navigateur ne peut pas ajouter d'autre en-tête, et l'adresse finirait dans les journaux.
-    const [, token] = (request.headers.get('sec-websocket-protocol') ?? '').split(',').map((s) => s.trim());
-    if (!/^\w{20,100}$/.test(token ?? '')) return refuse(request, 'Demande illisible.');
-    const me = await env.DB.prepare(
-      `SELECT p.id, p.name, m.crew_id AS crew, f.look FROM sessions s JOIN players p ON p.id = s.player_id
-       LEFT JOIN crew_members m ON m.player_id = p.id LEFT JOIN profiles f ON f.player_id = p.id WHERE s.token_hash = ?`,
-    ).bind(await sha256(token)).first();
-    if (!me) return refuse(request, 'Appareil déconnecté : entre à nouveau ton code.');
-    if (!me.crew) return refuse(request, 'La coop se joue avec son équipage.');
-    const { key } = checkName(url.searchParams.get('avec') ?? me.name);
-    const host = key && await env.DB.prepare('SELECT p.id, m.crew_id AS crew FROM players p JOIN crew_members m ON m.player_id = p.id WHERE p.name_key = ?').bind(key).first();
-    if (host?.crew !== me.crew) return refuse(request, 'Ce joueur n\'est plus dans l\'équipage.');
-    const next = Math.min(LEVELS, Math.max(1, Math.floor(Number(url.searchParams.get('niveau'))) || 1));
-    const who = { id: me.id, name: me.name, look: me.look ? JSON.parse(me.look).c : null, next, won: Number(url.searchParams.get('gagnes')) || 0 };
-    const headers = new Headers(request.headers);
-    headers.set('x-joueur', encodeURIComponent(JSON.stringify(who)));
-    headers.set('x-hote', host.id === me.id ? '1' : '0');
-    return env.ROOMS.get(env.ROOMS.idFromName(`coop:${host.id}`)).fetch(new Request(request, { headers }));
-  },
-};
+/// Le site passe les joueurs au groupe (/api/coop). Cette entrée ne sert qu'aux essais sur la machine.
+export default { fetch: joinCoop };
 
 export class Room extends DurableObject {
   /// Joueurs présents, dans l'ordre d'arrivée : { id, name, look, next, won, ws }.

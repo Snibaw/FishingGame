@@ -7,6 +7,8 @@
   "send_metrics": false,
   // Connexion Google : l'ID client est public (il n'y a pas de code secret). Projet Google 385860946645.
   "vars": { "GOOGLE_CLIENT_ID": "385860946645-4qh09rtq4l7avnmgdt7f0e31psfb3m79.apps.googleusercontent.com" },
+  // Les groupes de coop vivent dans le Worker « snibawfishing-live » (dossier live), publié avant le site.
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room", "script_name": "snibawfishing-live" }] },
   "d1_databases": [
     {
       "binding": "DB",

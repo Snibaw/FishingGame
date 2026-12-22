@@ -1,11 +1,12 @@
 {
-  // Le direct : les groupes de coop. Un Worker à part, car Cloudflare Pages ne garde pas les connexions ouvertes.
-  // Adresse : https://snibawfishing-live.fishing-evolved.workers.dev
+  // Le direct : les groupes de coop. Un Worker à part, car Cloudflare Pages ne peut pas héberger de Durable Object.
+  // Il n'a pas d'adresse : le site lui passe les joueurs (/api/coop).
   "name": "snibawfishing-live",
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
   "send_metrics": false,
-  "workers_dev": true,
+  "workers_dev": false,
+  "preview_urls": false,
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
   // La même base que le site : pour reconnaître le joueur et son équipage. Ses tables se changent dans server/migrations.

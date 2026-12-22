@@ -1,3 +1,4 @@
+import { joinCoop } from './coop.js';
 import { crewRoute, crewWipe, writeProfile, readProfile } from './crews.js';
 import { googleUrl, googleUser } from './google.js';
 import { json, readBody, Refusal } from './http.js';
@@ -304,6 +305,10 @@ async function route(request, env) {
   if (at === 'POST /api/register') return register(request, env);
   if (at === 'POST /api/login') return login(request, env);
   if (at === 'GET /api/google') return goToGoogle(url, env);
+  if (at === 'GET /api/coop') {
+    if (!env.ROOMS) throw new Refusal(503, 'Le mode coop n\'est pas encore ouvert.');
+    return joinCoop(request, env);
+  }
   const me = await sessionOf(request, env);
   if (at === 'POST /api/google') return google(request, env, me);
   if (at === 'GET /api/boards') return boards(env, me);
