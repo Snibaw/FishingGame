@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/cards.dart';
+import '../data/endgame.dart' show bathyscapheMinAsc;
 import '../data/road.dart';
 import '../data/species.dart';
 import '../data/variants.dart';
@@ -67,16 +68,6 @@ class RoadGiftIcon extends StatelessWidget {
       };
 }
 
-/// La récompense à montrer sur l'accueil : celle qui attend, sinon la prochaine.
-(int, RoadReward) nextRoadReward(Player p) {
-  for (final opens in [true, false]) {
-    final w = p.roadWaiting(opens: opens);
-    if (w.isNotEmpty) return (w.first, roadRewardsAt(w.first).firstWhere((r) => r.gift.opens == opens));
-  }
-  final l = p.nextRoadLevel;
-  return (l, roadRewardsAt(l).first);
-}
-
 enum _Kind { level, region, boat, record }
 
 class _Row {
@@ -109,23 +100,22 @@ class _RoadScreenState extends State<RoadScreen> with SingleTickerProviderStateM
   void initState() {
     super.initState();
     _rows = _build();
-    var y = 0.0;
-    for (final r in _rows) {
-      if (r.kind == _Kind.boat) break;
-      y += r.height;
-    }
-    // S'il y a des récompenses à prendre plus bas, on ouvre sur la première.
-    final waiting = [...p.roadWaiting(opens: false), ...p.roadWaiting(opens: true)];
-    if (waiting.isNotEmpty) {
-      final low = waiting.reduce(min);
-      var at = 0.0;
-      for (final r in _rows) {
-        if (r.kind == _Kind.level && r.level == low) break;
-        at += r.height;
-      }
-      y = min(y, at);
-    }
-    _scroll = ScrollController(initialScrollOffset: max(0, y - 170));
+    _scroll = ScrollController(initialScrollOffset: _offsetOf(_Kind.boat));
+  }
+
+  /// Défilement qui met la première ligne de ce genre au-dessus des boutons du bas.
+  double _offsetOf(_Kind kind) => max(0, _rows.takeWhile((r) => r.kind != kind).fold(0.0, (y, r) => y + r.height) - 170);
+
+  /// Revient au bateau. S'il est déjà là, va au record, quand une ascension les a séparés.
+  void _backToMe() {
+    Feel.play(Sfx.clic);
+    final end = _scroll.position.maxScrollExtent;
+    final boat = min(end, _offsetOf(_Kind.boat));
+    final there = (_scroll.offset - boat).abs() < 40 && _rows.any((r) => r.kind == _Kind.record);
+    final to = there ? min(end, _offsetOf(_Kind.record)) : boat;
+    // De très loin, on saute près du but : faire défiler toute la route ferait ramer.
+    if ((_scroll.offset - to).abs() > 2400) _scroll.jumpTo(to + (_scroll.offset > to ? 1200 : -1200));
+    _scroll.animateTo(to, duration: const Duration(milliseconds: 420), curve: Curves.easeOutCubic);
   }
 
   /// Du bas vers le haut : les niveaux qui donnent quelque chose, les régions, le bateau et le record.
@@ -147,6 +137,10 @@ class _RoadScreenState extends State<RoadScreen> with SingleTickerProviderStateM
         out.add(_Row(_Kind.record, l));
         record = true;
       }
+    }
+    // Plus loin, seulement les mondes qui restent à découvrir.
+    for (final r in RoadRegion.values) {
+      if (r.from > top) out.add(_Row(_Kind.region, r.from, r));
     }
     return out;
   }
@@ -251,7 +245,7 @@ class _RoadScreenState extends State<RoadScreen> with SingleTickerProviderStateM
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0.82, 1], colors: [Color(0xF00C5E73), Color(0x000C5E73)]),
                 ),
-                child: _BigChest(player: p),
+                child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _backToMe, child: _BigChest(player: p)),
               ),
             ),
             Positioned(
@@ -327,6 +321,10 @@ class _RoadScreenState extends State<RoadScreen> with SingleTickerProviderStateM
       RoadRegion.prehistoire: Color(0xFF2E9E86),
       RoadRegion.volcans: Color(0xFFB4532C),
       RoadRegion.astral: Color(0xFF3B3F94),
+      RoadRegion.englouti1: Color(0xFF0D3F6B),
+      RoadRegion.englouti2: Color(0xFF0E4A44),
+      RoadRegion.englouti3: Color(0xFF4C1A22),
+      RoadRegion.englouti4: Color(0xFF221A5C),
     };
     return c[RoadRegion.at(level)]!;
   }
@@ -419,6 +417,10 @@ class _WaterPainter extends CustomPainter {
       for (var k = 0; k < 14; k++) {
         canvas.drawCircle(Offset(rng.nextDouble() * w, rng.nextDouble() * h), 0.8 + rng.nextDouble() * 1.8, Paint()..color = Colors.white.withValues(alpha: 0.35 + rng.nextDouble() * 0.5));
       }
+    } else if (region.sunken) {
+      for (var k = 0; k < 6; k++) {
+        canvas.drawCircle(Offset(rng.nextDouble() * w, rng.nextDouble() * h), 2 + rng.nextDouble() * 5, foam..strokeWidth = 1.8);
+      }
     } else {
       for (var k = 0; k < 4; k++) {
         final x = rng.nextDouble() * w, y = 8 + rng.nextDouble() * (h - 16), l = 14 + rng.nextDouble() * 18;
@@ -440,7 +442,7 @@ class _WaterPainter extends CustomPainter {
 
   /// Un bout de rive de temps en temps : sable et palmier, rochers, fougères, lave ou planète.
   void _shores(Canvas canvas, Size size, Random rng) {
-    if (rng.nextInt(3) != 0) return;
+    if (rng.nextInt(region.sunken ? 2 : 3) != 0) return;
     final onLeft = i.isEven;
     final x = onLeft ? 0.0 : size.width, y = size.height * (0.35 + 0.3 * rng.nextDouble());
     final dir = onLeft ? 1.0 : -1.0;
@@ -495,12 +497,119 @@ class _WaterPainter extends CustomPainter {
               ..color = const Color(0xFFFFE0A3)
               ..style = PaintingStyle.stroke
               ..strokeWidth = 4);
+      case RoadRegion.englouti1:
+      case RoadRegion.englouti2:
+      case RoadRegion.englouti3:
+      case RoadRegion.englouti4:
+        blob(Color.lerp(low, Colors.black, 0.35)!, 66, 24);
+        canvas.save();
+        canvas.translate(x, y + 30);
+        canvas.scale(dir, 1);
+        drawRuins(canvas, region.world, rng.nextInt(2));
+        canvas.restore();
     }
   }
 
   @override
   bool shouldRepaint(_WaterPainter old) => old.low != low || old.high != high || old.reached != reached || old.i != i;
 }
+
+/// Ruines d'un monde englouti, posées sur (0, 0) et tournées vers la droite : temple brisé, squelette géant,
+/// forge noire ou cristaux.
+void drawRuins(Canvas canvas, int world, int shape) {
+  final ink = Paint()
+    ..color = const Color(0xFF0A1B2B)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2.5
+    ..strokeJoin = StrokeJoin.round
+    ..strokeCap = StrokeCap.round;
+  void part(Path p, Color c) {
+    canvas.drawPath(p, Paint()..color = c);
+    canvas.drawPath(p, ink);
+  }
+
+  void column(double x, double h, Color c, {bool broken = false}) {
+    final shaft = Path()..moveTo(x - 7, 0)..lineTo(x - 6, -h);
+    broken ? (shaft..lineTo(x - 1, -h - 7)..lineTo(x + 2, -h + 1)..lineTo(x + 6, -h - 4)) : shaft.lineTo(x + 6, -h);
+    part(shaft..lineTo(x + 7, 0)..close(), c);
+    canvas.drawLine(Offset(x - 1.5, -5), Offset(x - 1.5, -h + 5), Paint()..color = const Color(0x40102838)..strokeWidth = 2);
+    canvas.drawLine(Offset(x + 2.5, -5), Offset(x + 2.5, -h + 5), Paint()..color = const Color(0x40102838)..strokeWidth = 2);
+    part(Path()..addRRect(RRect.fromLTRBR(x - 10, -5, x + 10, 2, const Radius.circular(2))), c);
+    if (!broken) part(Path()..addRRect(RRect.fromLTRBR(x - 10, -h - 5, x + 10, -h + 1, const Radius.circular(2))), c);
+  }
+
+  switch (world) {
+    case 1:
+      // Cage thoracique échouée.
+      const bone = Color(0xFFD9D3B4);
+      for (var k = 0; k < 4; k++) {
+        final x = 8.0 + k * 15, h = 52.0 - (k - 1).abs() * 8;
+        part(Path()..moveTo(x - 4, 0)..quadraticBezierTo(x - 6, -h * 0.8, x + 14, -h)..quadraticBezierTo(x + 3, -h * 0.6, x + 5, 0)..close(), bone);
+      }
+      part(Path()..addRRect(RRect.fromLTRBR(-4, -5, 66, 3, const Radius.circular(4))), bone);
+    case 3:
+      for (final (x, h, l, c) in const [(8.0, 40.0, -6.0, Color(0xFF8E6BE8)), (40.0, 34.0, 8.0, Color(0xFF6FC7F2)), (24.0, 62.0, 2.0, Color(0xFFB79CFF))]) {
+        part(Path()..moveTo(x - 9, 0)..lineTo(x - 8 + l, -h * 0.72)..lineTo(x + l, -h)..lineTo(x + 8 + l, -h * 0.72)..lineTo(x + 9, 0)..close(), c);
+        canvas.drawPath(Path()..moveTo(x, 0)..lineTo(x + l, -h + 3)..lineTo(x + 7 + l, -h * 0.72)..lineTo(x + 8, 0)..close(), Paint()..color = const Color(0x33FFFFFF));
+      }
+    default:
+      final lava = world == 2;
+      final stone = lava ? const Color(0xFF6B4A4C) : const Color(0xFFA9C3C4);
+      if (shape == 0) {
+        column(10, 44, stone);
+        column(38, 44, stone);
+        part(Path()..moveTo(-4, -49)..lineTo(24, -64)..lineTo(52, -49)..close(), stone);
+        column(60, 18, stone, broken: true);
+      } else {
+        column(8, 54, stone);
+        column(32, 34, stone, broken: true);
+        column(54, 14, stone, broken: true);
+      }
+      if (lava) {
+        final glow = Paint()
+          ..color = const Color(0xFFFF9A3D)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5
+          ..strokeCap = StrokeCap.round;
+        for (final x in [8.0, 34.0]) {
+          canvas.drawPath(Path()..moveTo(x - 2, -28)..lineTo(x + 2, -20)..lineTo(x - 1, -14)..lineTo(x + 3, -7), glow);
+        }
+      } else {
+        final weed = Paint()
+          ..color = const Color(0xFF3FA37C)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4
+          ..strokeCap = StrokeCap.round;
+        for (final x in [22.0, 28.0]) {
+          canvas.drawPath(Path()..moveTo(x, 2)..quadraticBezierTo(x - 6, -8, x, -15)..quadraticBezierTo(x + 5, -21, x, -28), weed);
+        }
+      }
+  }
+}
+
+/// Le fond du panneau d'un monde englouti : ses ruines dans l'eau sombre.
+class _SunkenBanner extends CustomPainter {
+  const _SunkenBanner(this.world);
+  final int world;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.translate(size.width * 0.56, size.height + 1);
+    canvas.saveLayer(null, Paint()..color = const Color(0x73FFFFFF));
+    drawRuins(canvas, world, 0);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_SunkenBanner old) => old.world != world;
+}
+
+const _sunkenColors = [
+  [Color(0xFF1A6C9C), Color(0xFF082B4C)],
+  [Color(0xFF1B7A6C), Color(0xFF07302D)],
+  [Color(0xFF8E3230), Color(0xFF300D14)],
+  [Color(0xFF4A3AA6), Color(0xFF150F3E)],
+];
 
 class _RegionBanner extends StatelessWidget {
   const _RegionBanner({required this.player, required this.region});
@@ -510,31 +619,45 @@ class _RegionBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = region.world;
-    final open = w == 0 || player.worldUnlocked(w);
-    final fish = allSpecies.where((s) => s.world == w && s.boss).elementAtOrNull(region == RoadRegion.large ? 3 : 1);
-    final (got, all) = player.bossStarsOf(w);
+    final sunken = region.sunken;
+    final open = sunken ? player.abyssUnlockedOf(w) : w == 0 || player.worldUnlocked(w);
+    // Un monde englouti montre son dernier boss.
+    final fish = sunken ? bossLadderOf(w).last : allSpecies.where((s) => s.world == w && s.boss).elementAtOrNull(region == RoadRegion.large ? 3 : 1);
+    final (got, all) = player.bossStarsOf(w, sunken: sunken);
+    final asc = sunken ? bathyscapheMinAsc[w] : Player.worldAscensions[w];
+    final ink = sunken ? Colors.white : Sea.ink;
+    final text = sunken
+        ? (player.ascensions < asc ? tr('À débloquer : $asc ascensions', 'To unlock: $asc ascensions') : tr('À débloquer : bathyscaphe niveau ${w + 1}', 'To unlock: bathyscaphe level ${w + 1}'))
+        : player.ascensions < asc
+            ? tr('À débloquer : niveau ${region.from} et $asc ascensions', 'To unlock: level ${region.from} and $asc ascensions')
+            : tr('À débloquer : niveau ${region.from}', 'To unlock: level ${region.from}');
     return Center(
       child: GestureDetector(
         onTap: open
             ? () {
                 Feel.play(Sfx.clic);
-                showBossBook(context, player, world: w);
+                showBossBook(context, player, world: w, sunken: sunken);
               }
             : null,
         child: Container(
         height: 104,
         margin: const EdgeInsets.symmetric(horizontal: 18),
-        padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: Sea.cream,
+          color: sunken ? null : Sea.cream,
+          gradient: sunken ? LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: _sunkenColors[w]) : null,
           borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: Colors.white, width: 4),
+          border: Border.all(color: sunken ? const Color(0xFFBFE4E2) : Colors.white, width: 4),
           boxShadow: const [BoxShadow(color: Color(0x44003250), blurRadius: 12, offset: Offset(0, 6))],
         ),
-        child: Row(children: [
+        child: CustomPaint(
+          painter: sunken ? _SunkenBanner(w) : null,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
+            child: Row(children: [
           Expanded(
             child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              FittedBox(fit: BoxFit.scaleDown, child: Text(region.label, style: Sea.titleStyle.copyWith(fontSize: 22))),
+              FittedBox(fit: BoxFit.scaleDown, child: Text(region.label, style: Sea.titleStyle.copyWith(fontSize: 22, color: sunken ? Colors.white : null))),
               if (open && region != RoadRegion.crique) ...[
                 const SizedBox(height: 6),
                 BossStarCount(got, all),
@@ -542,14 +665,10 @@ class _RegionBanner extends StatelessWidget {
               if (!open) ...[
                 const SizedBox(height: 4),
                 Row(children: [
-                  const Icon(Icons.lock_rounded, color: Sea.coralShadow, size: 20),
+                  Icon(Icons.lock_rounded, color: sunken ? Sea.gold : Sea.coralShadow, size: 20),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: Text(
-                        player.ascensions < Player.worldAscensions[w]
-                            ? tr('À débloquer : niveau ${region.from} et ${Player.worldAscensions[w]} ascensions', 'To unlock: level ${region.from} and ${Player.worldAscensions[w]} ascensions')
-                            : tr('À débloquer : niveau ${region.from}', 'To unlock: level ${region.from}'),
-                        style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 14, height: 1.15)),
+                    child: Text(text, style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 14, height: 1.15)),
                   ),
                 ]),
               ],
@@ -557,6 +676,8 @@ class _RegionBanner extends StatelessWidget {
           ),
           if (fish != null) FishIcon(species: fish, size: 116, silhouette: !open),
         ]),
+          ),
+        ),
         ),
       ),
     );
@@ -732,85 +853,6 @@ class _Tile extends StatelessWidget {
             );
           },
           child: body,
-        ),
-      ),
-    );
-  }
-}
-
-/// Barre d'expérience de l'accueil : le niveau, l'avancée, et la prochaine récompense de la route.
-class RoadBar extends StatelessWidget {
-  const RoadBar({super.key, required this.player, required this.pulse, required this.onTap});
-  final Player player;
-  final Animation<double> pulse;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final (cur, need) = player.levelProgress;
-    final (at, reward) = nextRoadReward(player);
-    final ready = at <= player.bestLevelEver;
-    return Semantics(
-      button: true,
-      label: tr('Route des récompenses', 'Reward road'),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: SizedBox(
-          width: 172,
-          height: 52,
-          child: Stack(clipBehavior: Clip.none, children: [
-            Positioned(
-              left: 0,
-              right: 14,
-              top: 8,
-              child: Container(
-                height: 36,
-                padding: const EdgeInsets.fromLTRB(10, 0, 36, 0),
-                decoration: BoxDecoration(
-                  color: Sea.cream,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: Sea.border, width: 2.5),
-                  boxShadow: const [BoxShadow(color: Color(0x33003250), blurRadius: 6, offset: Offset(0, 2))],
-                ),
-                child: Row(children: [
-                  Text('${player.level}', style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16)),
-                  const SizedBox(width: 7),
-                  Expanded(key: Wallet.targets['xp'], child: ProgressLine(value: cur / need, color: Sea.rare, height: 11)),
-                ]),
-              ),
-            ),
-            Positioned(
-              right: 0,
-              top: 0,
-              child: AnimatedBuilder(
-                animation: pulse,
-                builder: (_, child) => Transform.scale(scale: ready ? 1 + 0.06 * (sin(pulse.value * 2 * pi * 4) + 1) / 2 : 1, child: child),
-                child: Container(
-                  width: 52,
-                  height: 52,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF3D6),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: ready ? Sea.coral : Sea.rare, width: 3),
-                    boxShadow: const [BoxShadow(color: Color(0x33003250), blurRadius: 6, offset: Offset(0, 2))],
-                  ),
-                  child: RoadGiftIcon(reward, size: 30),
-                ),
-              ),
-            ),
-            if (ready)
-              Positioned(
-                right: -4,
-                top: -4,
-                child: Container(
-                  width: 18,
-                  height: 18,
-                  decoration: BoxDecoration(color: Sea.coral, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2.5)),
-                ),
-              ),
-          ]),
         ),
       ),
     );

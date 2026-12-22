@@ -443,6 +443,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           trailSkinName = player.trailSkin.name;
           // Monde changé (ascension, carte des mondes, partie importée) : ses poissons passent en pleine définition.
           if (!_diving) unawaited(Sprites.focus(player.world));
+          final (cur, need) = player.levelProgress;
           final started = player.dives > 0;
           final skinsGot = skinCount(player).$1;
           final newFeature = Feature.values.where(player.isNew).firstOrNull;
@@ -511,10 +512,23 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // En haut à gauche : Objectif, Mondes, Carte, Historique, puis le poisson recherché dessous.
+                            // En haut à gauche : coffre de la route, Objectif, carte à tirer, puis le poisson recherché dessous.
                             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               if (started)
                                 Row(mainAxisSize: MainAxisSize.min, children: [
+                                  // La route des récompenses, juste au-dessus du poisson recherché.
+                                  _SmallRound(
+                                    icon: Icons.redeem_rounded,
+                                    leading: const GameIcon('chest', size: 36),
+                                    badge: player.roadHasReward,
+                                    tooltip: tr('Route des récompenses', 'Reward road'),
+                                    onTap: () async {
+                                      Feel.play(Sfx.clic);
+                                      await showRoad(context, player);
+                                      await _pickPendingCards();
+                                    },
+                                  ),
+                                  const SizedBox(width: 8),
                                   if (player.pendingCardPicks <= 0 && _goal() != null) ...[
                                     _SmallRound(
                                       icon: Icons.track_changes_rounded,
@@ -687,18 +701,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     ]),
                                   ),
                                 ),
-                              _CastButton(onTap: _dive, pulse: _waves, firstTime: !started),
-                              if (started) ...[
-                                const SizedBox(height: 8),
-                                RoadBar(
-                                    player: player,
-                                    pulse: _waves,
-                                    onTap: () async {
-                                      Feel.play(Sfx.clic);
-                                      await showRoad(context, player);
-                                      await _pickPendingCards();
-                                    }),
-                              ],
+                              _CastButton(
+                                  onTap: _dive,
+                                  pulse: _waves,
+                                  firstTime: !started,
+                                  level: started ? player.level : null,
+                                  progress: cur / need),
                             ],
                           ),
                           Expanded(
@@ -1065,7 +1073,11 @@ class _GoalPill extends StatelessWidget {
 
 /// Le gros bouton rond pour plonger.
 class _CastButton extends StatelessWidget {
-  const _CastButton({required this.onTap, required this.pulse, required this.firstTime});
+  const _CastButton({required this.onTap, required this.pulse, required this.firstTime, this.level, this.progress = 0});
+
+  /// Niveau et barre d'XP, incrustés dans le bas du bouton.
+  final int? level;
+  final double progress;
   final VoidCallback onTap;
   final Animation<double> pulse;
   final bool firstTime;
@@ -1090,7 +1102,41 @@ class _CastButton extends StatelessWidget {
               ),
             );
           },
-          child: RopeButton.fish(label: tr('PÊCHER', 'FISH'), onTap: onTap, height: 74, fontSize: 30, width: 164),
+          child: Stack(
+            children: [
+              RopeButton.fish(label: tr('PÊCHER', 'FISH'), onTap: onTap, height: 74, fontSize: 26, width: 164, labelLift: level == null ? 0 : 16),
+              // Barre d'XP incrustée dans le bas du bouton, niveau à droite (façon Dofus).
+              if (level != null)
+                Positioned(
+                  left: 16,
+                  right: 12,
+                  top: 50,
+                  child: IgnorePointer(
+                    child: Row(children: [
+                      Expanded(
+                        child: Container(
+                          key: Wallet.targets['xp'],
+                          height: 9,
+                          decoration: BoxDecoration(
+                            color: Sea.tealShadow,
+                            borderRadius: BorderRadius.circular(5),
+                            border: Border.all(color: const Color(0x88FFFFFF), width: 1.2),
+                          ),
+                          child: FractionallySizedBox(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: progress.clamp(0.0, 1.0),
+                            child: Container(decoration: BoxDecoration(color: Sea.gold, borderRadius: BorderRadius.circular(5))),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text('$level',
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14, height: 1)),
+                    ]),
+                  ),
+                ),
+            ],
+          ),
         ),
         if (firstTime) ...[
           const SizedBox(height: 6),

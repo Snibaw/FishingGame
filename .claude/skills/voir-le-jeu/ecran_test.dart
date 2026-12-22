@@ -66,6 +66,13 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
       showPlace(c, p, x);
     },
   'route': showRoad,
+  // Mondes engloutis 1 et 2 ouverts (avec NIVEAU=1070, 1920, 3020 ou 4370).
+  'route_englouti': (c, p) {
+    p
+      ..ascensions = 21
+      ..bathyscapheStage = 2;
+    showRoad(c, p);
+  },
   'boss': (c, p) {
     for (final (i, b) in bossLadderOf(p.world).take(5).indexed) {
       p.recordBossFight(BossResult(b.id, won: i < 4, errors: i % 2, seconds: i < 2 ? 5 : 90));

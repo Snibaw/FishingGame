@@ -1053,15 +1053,6 @@ class Player extends ChangeNotifier {
       [for (var l = 1; l <= bestLevelEver; l++) if (roadReady(l, opens: opens)) l];
   bool get roadHasReward => roadWaiting(opens: false).isNotEmpty || roadWaiting(opens: true).isNotEmpty;
 
-  /// Prochain niveau qui donne quelque chose, au-delà du plus haut jamais atteint.
-  int get nextRoadLevel {
-    var l = bestLevelEver + 1;
-    while (roadRewardsAt(l).isEmpty) {
-      l++;
-    }
-    return l;
-  }
-
   /// Or, écailles et perles suivent la meilleure plongée du cycle : une récompense gardée pour plus tard ne perd rien.
   int roadGold(double dives) => _scaled((150 * dives * (1 + level * 0.5)).round(), _bestGold, dives);
   int roadScales(double dives) => _scaled((100 * dives * ascensionScaleMult).round(), _bestScales, dives);
@@ -2370,8 +2361,9 @@ class Player extends ChangeNotifier {
   bool hasBossStar(String id, BossStar s) => (bossStars[id] ?? 0) & s.bit != 0;
 
   /// Étoiles gagnées et possibles dans un monde.
-  (int, int) bossStarsOf(int w) {
-    final all = bossLadderOf(w);
+  /// [sunken] : seulement les boss engloutis, ou seulement les autres (null : tous).
+  (int, int) bossStarsOf(int w, {bool? sunken}) {
+    final all = bossLadderOf(w).where((b) => sunken == null || (b.minDepth >= abyssDepth) == sunken).toList();
     return (all.fold(0, (n, b) => n + BossStar.values.where((s) => hasBossStar(b.id, s)).length), all.length * 3);
   }
 

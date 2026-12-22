@@ -148,6 +148,8 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   Skins de l'accueil.
 - **Route des récompenses :** une récompense tous les quelques niveaux, prise une seule fois, selon le plus haut niveau
   jamais atteint (`lib/data/road.dart`). Les tirages de carte des paliers reviennent, eux, à chaque ascension.
+  Elle s'ouvre par le coffre de l'accueil et arrive sur le niveau du joueur. Les mondes engloutis y sont au niveau de
+  l'ascension qui les ouvre (15, 20, 25, 30 : niveaux 1075, 1925, 3025, 4375).
 - **Cales :** 2 h au départ, 12 h seulement pour le bateau le plus avancé au niveau maximum.
 - **Port (`lib/data/town.dart`, `lib/state/town.dart`, `lib/ui/town.dart`) :** une ville de dix lieux, ouverts par le
   niveau puis par les ascensions, plus le podium des boss. Un lieu se paie en or, garde tout à l'ascension, a trois

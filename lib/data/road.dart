@@ -2,7 +2,6 @@ import 'dart:math';
 
 import '../lang.dart';
 import 'cards.dart';
-import 'zones.dart' show Zone;
 
 /// La route des récompenses : une récompense tous les quelques niveaux, gagnée une seule fois.
 /// Elle suit le plus haut niveau jamais atteint, ascensions comprises. On équilibre ici.
@@ -54,9 +53,16 @@ enum RoadRegion {
   large(Tr('Le large', 'The Open Sea'), 25, 0),
   prehistoire(Tr('La mer préhistorique', 'The Prehistoric Sea'), 50, 1),
   volcans(Tr('Les mers volcaniques', 'The Volcanic Seas'), 100, 2),
-  astral(Tr('La mer astrale', 'The Astral Sea'), 250, 3);
+  astral(Tr('La mer astrale', 'The Astral Sea'), 250, 3),
 
-  const RoadRegion(this._label, this.from, this.world);
+  // Les mondes engloutis s'ouvrent au nombre d'ascensions du bathyscaphe (15, 20, 25, 30) :
+  // [from] est le niveau de la dernière ascension à faire pour y arriver.
+  englouti1(Tr('Monde englouti 1', 'Sunken World 1'), 1075, 0, sunken: true),
+  englouti2(Tr('Monde englouti 2', 'Sunken World 2'), 1925, 1, sunken: true),
+  englouti3(Tr('Monde englouti 3', 'Sunken World 3'), 3025, 2, sunken: true),
+  englouti4(Tr('Monde englouti 4', 'Sunken World 4'), 4375, 3, sunken: true);
+
+  const RoadRegion(this._label, this.from, this.world, {this.sunken = false});
   final Tr _label;
   String get label => _label.text;
 
@@ -66,8 +72,10 @@ enum RoadRegion {
   /// Monde qui s'ouvre à ce niveau (0 : aucun).
   final int world;
 
+  /// Les grands fonds de [world], sous 2000 m.
+  final bool sunken;
+
   static RoadRegion at(int level) => values.lastWhere((r) => level >= r.from, orElse: () => crique);
-  Zone get zone => Zone.of(world).first;
 }
 
 /// Niveau demandé pour l'ascension numéro [asc] + 1 : 25, 35, 55, 85…
