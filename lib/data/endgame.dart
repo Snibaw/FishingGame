@@ -870,7 +870,7 @@ enum HookSkin {
   bonbon(Tr('Le sucre d\'orge', 'The Candy Cane'), Tr('Remonte 100 coffres ou bouteilles', 'Bring up 100 chests or bottles'),
       metric: AchMetric.coffres, goal: 100),
   mecanique(Tr('Le mécanique', 'The Clockwork'), Tr('Fais un combo de 40', 'Reach a combo of 40'), metric: AchMetric.combo, goal: 40),
-  prehistorique(Tr('Le fossile', 'The Fossil'), Tr('Bats 5 boss différents de la mer préhistorique', 'Beat 5 different Prehistoric Sea bosses'), goal: 5),
+  prehistorique(Tr('Le fossile', 'The Fossil'), Tr('Bats 5 boss différents de la mer préhistorique', 'Beat 5 different Prehistoric Sea bosses'), bossWorld: 1, goal: 5),
   or(Tr('L\'or', 'The Gold'), Tr('Gagne 1 milliard d\'or au total', 'Earn 1 billion gold in total'), metric: AchMetric.or, goal: 1000000000),
   abysses(Tr('L\'abyssal', 'The Abyssal'), Tr('Descends à 1 500 m', 'Dive to 1,500 m'), metric: AchMetric.profondeur, goal: 1500),
   pirate(Tr('Le pirate', 'The Pirate'), Tr('Offert avec le bateau pirate', 'Comes with the Pirate boat'), boat: BoatSkin.pirate),
@@ -878,15 +878,40 @@ enum HookSkin {
   volcan(Tr('La lave', 'The Lava'), Tr('Offert avec le bateau volcan', 'Comes with the Volcano boat'), boat: BoatSkin.volcan),
   astral(Tr('L\'astral', 'The Astral'), Tr('Offert avec le bateau astral', 'Comes with the Astral boat'), boat: BoatSkin.astral);
 
-  const HookSkin(this._label, this._how, {this.metric, this.goal = 0, this.boat});
+  const HookSkin(this._label, this._how, {this.metric, this.bossWorld, this.goal = 0, this.boat});
   final Tr _label, _how;
   String get label => _label.text;
 
   /// Comment le gagner ; pour un hameçon offert avec un bateau, la condition du bateau suit.
   String get how => boat == null ? _how.text : '${_how.text}${tr(' : ', ': ')}${boat!.how}';
   final AchMetric? metric;
+
+  /// Monde dont il faut battre [goal] boss différents.
+  final int? bossWorld;
   final int goal;
   final BoatSkin? boat;
+}
+
+/// Traînées de l'hameçon, gagnées comme les hameçons et portées avec n'importe lequel (dessin : trail_painter.dart).
+enum TrailSkin {
+  classique(Tr('Les bulles', 'Bubbles'), Tr('La traînée de toujours', 'The good old trail')),
+  flocons(Tr('Les flocons', 'Snowflakes'), Tr('Attrape 500 poissons', 'Catch 500 fish'), metric: AchMetric.prises, goal: 500),
+  confettis(Tr('Les confettis', 'Confetti'), Tr('Possède 40 cartes', 'Own 40 cards'), metric: AchMetric.cartes, goal: 40),
+  pieces(Tr('Les pièces d\'or', 'Gold Coins'), Tr('Atteins le niveau 100', 'Reach level 100'), metric: AchMetric.niveau, goal: 100),
+  braises(Tr('Les braises', 'Embers'), Tr('Bats 5 boss différents des mers volcaniques', 'Beat 5 different Volcanic Seas bosses'), bossWorld: 2, goal: 5),
+  arcEnCiel(Tr('L\'arc-en-ciel', 'Rainbow'), Tr('Trouve 75 variantes différentes', 'Find 75 different variants'), metric: AchMetric.variantes, goal: 75),
+  eclairs(Tr('Les éclairs', 'Lightning'), Tr('Fais 7 ascensions', 'Ascend 7 times'), metric: AchMetric.ascensions, goal: 7),
+  etoiles(Tr('Les étoiles', 'Stars'), Tr('Bats 5 boss différents de la mer astrale', 'Beat 5 different Astral Sea bosses'), bossWorld: 3, goal: 5),
+  plancton(Tr('Le plancton lumineux', 'Glowing Plankton'), Tr('Attrape un poisson de plus de 15 m', 'Catch a fish over 15 m long'),
+      metric: AchMetric.taille, goal: 1500);
+
+  const TrailSkin(this._label, this._how, {this.metric, this.bossWorld, this.goal = 0});
+  final Tr _label, _how;
+  String get label => _label.text;
+  String get how => _how.text;
+  final AchMetric? metric;
+  final int? bossWorld;
+  final int goal;
 }
 
 /// Points à atteindre pour le bronze, l'argent et l'or de la plongée de la semaine.

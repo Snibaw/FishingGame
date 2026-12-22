@@ -5,6 +5,7 @@ import '../data/endgame.dart';
 import '../game/feel.dart';
 import '../game/hook_painter.dart';
 import '../game/sprites.dart';
+import '../game/trail_painter.dart';
 import '../state/player.dart';
 import 'sheets.dart' show Tabs;
 import 'theme.dart';
@@ -14,13 +15,16 @@ bool _drawn(BoatSkin s) => s == BoatSkin.classique || (Sprites.boats['skin_${s.n
 
 bool _hookDrawn(HookSkin s) => s == HookSkin.classique || Sprites.hooks[s.name] != null;
 
-/// Nombre d'habillages gagnés et proposés (bateaux et hameçons), sans compter ceux de départ.
+/// Nombre d'habillages gagnés et proposés (bateaux, hameçons et traînées), sans compter ceux de départ.
 (int, int) skinCount(Player p) {
-  final boats = BoatSkin.values.skip(1).where(_drawn), hooks = HookSkin.values.skip(1).where(_hookDrawn);
-  return (boats.where(p.skinUnlocked).length + hooks.where(p.hookUnlocked).length, boats.length + hooks.length);
+  final boats = BoatSkin.values.skip(1).where(_drawn), hooks = HookSkin.values.skip(1).where(_hookDrawn), trails = TrailSkin.values.skip(1);
+  return (
+    boats.where(p.skinUnlocked).length + hooks.where(p.hookUnlocked).length + trails.where(p.trailUnlocked).length,
+    boats.length + hooks.length + trails.length,
+  );
 }
 
-/// Choisir l'habillage du bateau ([tab] 0) ou de l'hameçon (1) : ceux qu'on a gagnés, et comment gagner les autres.
+/// Tous les skins au même endroit, bateau ([tab] 0), hameçon (1) et traînée (2) : ceux qu'on a gagnés, et comment gagner les autres.
 Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) {
   Feel.play(Sfx.clic);
   return showWoodSheet<void>(
@@ -31,9 +35,9 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
         listenable: player,
         builder: (ctx, _) => SafeArea(
           child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(12, 8, 12, 12), children: [
-            Text(tab == 0 ? tr('Ton bateau', 'Your boat') : tr('Ton hameçon', 'Your hook'), style: Sea.titleStyle, textAlign: TextAlign.center),
+            Text('Skins', style: Sea.titleStyle, textAlign: TextAlign.center),
             const SizedBox(height: 10),
-            Tabs(labels: [tr('Bateau', 'Boat'), tr('Hameçon', 'Hook')], selected: tab, onTap: (i) => setTab(() => tab = i)),
+            Tabs(labels: [tr('Bateau', 'Boat'), tr('Hameçon', 'Hook'), tr('Traînée', 'Trail')], selected: tab, onTap: (i) => setTab(() => tab = i)),
             const SizedBox(height: 12),
             if (tab == 0)
               for (final s in BoatSkin.values)
@@ -61,6 +65,18 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
                     worn: player.hookSkin == s,
                     onWear: () => player.wearHook(s),
                   ),
+            if (tab == 2)
+              for (final s in TrailSkin.values)
+                _SkinTile(
+                  picture: CustomPaint(painter: _TrailPicture(s.name, player.hookSkin.name)),
+                  pictureWidth: 84,
+                  label: s.label,
+                  how: s.how,
+                  progress: player.trailProgress(s),
+                  goal: s.goal,
+                  worn: player.trailSkin == s,
+                  onWear: () => player.wearTrail(s),
+                ),
           ]),
         ),
       ),
@@ -82,6 +98,41 @@ class _HookPicture extends CustomPainter {
 
   @override
   bool shouldRepaint(_HookPicture old) => old.skin != skin;
+}
+
+/// La traînée derrière l'hameçon porté, sur un fond d'eau pour que les teintes claires se voient.
+class _TrailPicture extends CustomPainter {
+  const _TrailPicture(this.skin, this.hook);
+  final String skin, hook;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(14));
+    canvas.clipRRect(box);
+    canvas.drawRRect(
+        box,
+        Paint()
+          ..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1C7FA8), Color(0xFF0B3F66)])
+              .createShader(box.outerRect));
+    final p = Offset(size.width / 2 - 3, size.height - 20);
+    if (skin == 'classique') {
+      for (final (x, y, r) in const [(2.0, 30.0, 2.0), (-5.0, 40.0, 2.6), (7.0, 48.0, 3.0), (0.0, 58.0, 3.6)]) {
+        canvas.drawCircle(
+            p + Offset(x, -y),
+            r,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.2
+              ..color = const Color(0xCCFFFFFF));
+      }
+    } else {
+      HookTrail.preview(canvas, skin, p);
+    }
+    drawHook(canvas, p, skin: hook);
+  }
+
+  @override
+  bool shouldRepaint(_TrailPicture old) => old.skin != skin || old.hook != hook;
 }
 
 class _SkinTile extends StatelessWidget {
@@ -130,7 +181,7 @@ class _SkinTile extends StatelessWidget {
               Text(label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 18)),
               const SizedBox(height: 3),
               if (open)
-                Text(worn ? tr('En mer', 'At sea') : tr('Touche pour le prendre', 'Tap to take it'),
+                Text(worn ? tr('En mer', 'At sea') : tr('Touche pour l\'équiper', 'Tap to equip'),
                     style: TextStyle(color: worn ? Sea.rareShadow : Sea.title, fontWeight: FontWeight.w800, fontSize: 14))
               else ...[
                 Text(how, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w600, fontSize: 13.5)),

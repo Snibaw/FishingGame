@@ -11,7 +11,6 @@ import '../game/feel.dart';
 import '../game/fish_painter.dart';
 import '../state/player.dart';
 import 'sheets.dart' show FishIcon;
-import 'skins_sheet.dart';
 import 'theme.dart';
 
 String _fmt(num n) => shortNumber(n.round());
@@ -214,14 +213,6 @@ Future<void> showEstateSheet(BuildContext context, Player player) {
               state: crew == 0 ? tr('Personne à bord', 'No one aboard') : tr('$crew à bord', '$crew aboard'),
               onTap: () => showCompanionsSheet(ctx, p),
             ),
-            if (skinCount(p) case (final got, final all) when all > 0)
-              _EstateTile(
-                icon: 'port',
-                colors: const [Color(0xFF3C8FE0), Color(0xFF1D4E93)],
-                title: tr('Bateau et hameçon', 'Boat and hook'),
-                state: tr('$got apparence${got > 1 ? 's' : ''} sur $all', '$got of $all looks earned'),
-                onTap: () => showSkinsSheet(ctx, p),
-              ),
             if (p.ascensions >= 10)
               _EstateTile(
                 icon: 'bathyscaphe',

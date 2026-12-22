@@ -192,7 +192,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 3;
+  static const saveFormat = 4;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -2012,7 +2012,7 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
-  // --- Hameçons ---
+  // --- Hameçons et traînées ---
   HookSkin hookSkin = HookSkin.classique;
 
   int hookGoal(HookSkin s) => s.boat?.goal ?? s.goal;
@@ -2020,15 +2020,26 @@ class Player extends ChangeNotifier {
   /// Avancée vers un hameçon (plafonnée à son objectif).
   int hookProgress(HookSkin s) {
     if (s.boat case final boat?) return skinProgress(boat);
-    final metric = s.metric;
-    final done = metric != null ? achValue(metric).floor() : bestiary.keys.map(speciesById).where((b) => b.boss && b.world == 1).length;
-    return min(s.goal, done);
+    return _lookProgress(s.metric, s.bossWorld, s.goal);
   }
+
+  /// Compteur de succès, ou boss différents déjà ramenés d'un monde.
+  int _lookProgress(AchMetric? metric, int? bossWorld, int goal) => min(
+      goal, metric != null ? achValue(metric).floor() : bestiary.keys.map(speciesById).where((b) => b.boss && b.world == bossWorld).length);
 
   bool hookUnlocked(HookSkin s) => hookProgress(s) >= hookGoal(s);
   void wearHook(HookSkin s) {
     if (!hookUnlocked(s)) return;
     hookSkin = s;
+    _changed();
+  }
+
+  TrailSkin trailSkin = TrailSkin.classique;
+  int trailProgress(TrailSkin s) => _lookProgress(s.metric, s.bossWorld, s.goal);
+  bool trailUnlocked(TrailSkin s) => trailProgress(s) >= s.goal;
+  void wearTrail(TrailSkin s) {
+    if (!trailUnlocked(s)) return;
+    trailSkin = s;
     _changed();
   }
 
@@ -3045,6 +3056,7 @@ class Player extends ChangeNotifier {
         'week': {'k': _weeklyKey, 'b': _weeklyBest, 'm': _weeklyMedals, 'g': weeklyGolds},
         'skin': boatSkin.name,
         'hook': hookSkin.name,
+        'trail': trailSkin.name,
         'wander': wanderersBeaten,
         'cyBestG': cycleBestGold,
         'cyBestS': cycleBestScales,
@@ -3302,6 +3314,7 @@ class Player extends ChangeNotifier {
     weeklyGolds = week?['g'] as int? ?? 0;
     boatSkin = BoatSkin.values.where((s) => s.name == j['skin']).firstOrNull ?? BoatSkin.classique;
     hookSkin = HookSkin.values.where((s) => s.name == j['hook']).firstOrNull ?? HookSkin.classique;
+    trailSkin = TrailSkin.values.where((s) => s.name == j['trail']).firstOrNull ?? TrailSkin.classique;
     wanderersBeaten = j['wander'] as int? ?? 0;
     _dailyCardDay = j['dailyCardDay'] as String? ?? '';
     _doublonDay = j['doublonDay'] as String? ?? '';

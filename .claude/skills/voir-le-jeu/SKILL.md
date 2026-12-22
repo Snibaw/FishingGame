@@ -22,6 +22,7 @@ L'image arrive dans `/tmp/<ECRAN>.png` : l'ouvrir et la regarder vraiment.
 | `SECONDES` | temps de jeu avant la photo | 3 |
 | `PROFONDEUR`, `GRAINE` | départ de la plongée, hasard | 30, 1 |
 | `HAMECON` | nom d'un `HookSkin`, avec `ECRAN=plongee` | `classique` |
+| `TRAINEE` | nom d'un `TrailSkin`, avec `ECRAN=plongee` | `classique` |
 | `BOSS` | identifiant d'un boss de `species.dart`, avec `ECRAN=plongee` | aucun |
 | `SORTIE` | chemin absolu du PNG | `/tmp/<ECRAN>.png` |
 
