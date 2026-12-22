@@ -120,6 +120,26 @@ test('classement : triche ignorée, record gardé, rang au-delà des 25 premiers
   assert.equal((await call('GET', 'boards', { token: all[3].token })).boards.rank_depth.rows[3].me, true);
 });
 
+test('visites : le port public d\'un joueur, ouvert, fermé ou effacé', async () => {
+  const p = await call('POST', 'register', { name: 'Port Éloi' });
+  const visit = () => call('GET', `town?name=${encodeURIComponent('port eloi')}`);
+  assert.equal((await visit()).status, 404);
+  await put(p.token, 0, { town: { n: 12, l: { casiers: [1, 2, 3] } } });
+  assert.deepEqual(await visit(), { status: 200, name: 'Port Éloi', town: { n: 12, l: { casiers: [1, 2, 3] } } });
+  // Une ancienne version du jeu, un port illisible ou trop lourd : le port connu reste.
+  await put(p.token, 1);
+  await put(p.token, 2, { town: 'x' });
+  await put(p.token, 3, { town: { a: 'x'.repeat(9000) } });
+  assert.equal((await visit()).town.n, 12);
+  await put(p.token, 4, { town: null });
+  assert.equal((await visit()).status, 404);
+  await put(p.token, 5, { town: { n: 13 } });
+  assert.equal((await visit()).town.n, 13);
+  await call('DELETE', 'account', { token: p.token });
+  assert.equal((await visit()).status, 404);
+  assert.equal((await call('GET', 'town')).status, 404);
+});
+
 test('changer de pseudo, se déconnecter, tout supprimer', async () => {
   const p = await call('POST', 'register', { name: 'Avant' });
   await put(p.token, 0, { scores: { rank_combo: 7 } });

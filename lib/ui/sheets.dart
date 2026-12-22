@@ -26,6 +26,7 @@ import 'boss_book.dart';
 import 'fx.dart' show CardStars, SizeCompare;
 import 'stats_sheet.dart' show showStatsSheet;
 import 'theme.dart';
+import 'visit.dart';
 import 'weekly.dart';
 
 export 'ascension_sheet.dart';
@@ -2050,7 +2051,11 @@ class _LeaderboardState extends State<_Leaderboard> {
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
                       children: [
-                        for (var i = 0; i < entries.length; i++) _RankRow(rank: i + 1, entry: entries[i], unit: b.unit),
+                        for (var i = 0; i < entries.length; i++)
+                          GestureDetector(
+                            onTap: entries[i].me ? null : () => showVisit(context, entries[i].name),
+                            child: _RankRow(rank: i + 1, entry: entries[i], unit: b.unit),
+                          ),
                         for (var i = entries.length; i < 6; i++) _RankRow(rank: i + 1, entry: null, unit: b.unit),
                       ],
                     ),
@@ -2145,7 +2150,9 @@ class _Podium extends StatelessWidget {
   Widget build(BuildContext context) {
     final col = switch (rank) { 1 => Sea.rare, 2 => const Color(0xFFB8C7CC), _ => const Color(0xFFD08A52) };
     final e = entry;
-    return SizedBox(
+    return GestureDetector(
+      onTap: e == null || e.me ? null : () => showVisit(context, e.name),
+      child: SizedBox(
       width: 104,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.end,
@@ -2178,6 +2185,7 @@ class _Podium extends StatelessWidget {
                 ])),
           ),
         ],
+      ),
       ),
     );
   }
@@ -2221,6 +2229,7 @@ class _RankRow extends StatelessWidget {
             TextSpan(text: e.score, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 17)),
             TextSpan(text: ' $unit', style: const TextStyle(color: Sea.inkSoft, fontSize: 12)),
           ])),
+        if (e != null && !me) const Icon(Icons.chevron_right_rounded, color: Sea.title, size: 22),
       ]),
     );
   }

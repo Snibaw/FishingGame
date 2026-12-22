@@ -19,6 +19,7 @@ import 'package:fishing_evolved/lang.dart';
 import 'package:fishing_evolved/state/dive_setup.dart';
 import 'package:fishing_evolved/state/online.dart';
 import 'package:fishing_evolved/state/player.dart';
+import 'package:fishing_evolved/state/visit.dart';
 import 'package:fishing_evolved/ui/boss_book.dart';
 import 'package:fishing_evolved/ui/cards_sheet.dart';
 import 'package:fishing_evolved/ui/endgame_sheets.dart' show showEstateSheet;
@@ -30,6 +31,7 @@ import 'package:fishing_evolved/ui/sheets.dart';
 import 'package:fishing_evolved/ui/skins_sheet.dart';
 import 'package:fishing_evolved/ui/theme.dart';
 import 'package:fishing_evolved/ui/town.dart';
+import 'package:fishing_evolved/ui/visit.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,6 +48,17 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
   'port': (c, p) {
     _town(p);
     showTown(c, p);
+  },
+  'visites': (c, p) {
+    _town(p);
+    showTravel(c, p);
+  },
+  'visite': (c, p) {
+    _town(p);
+    for (final s in allSpecies.where((s) => s.boss)) {
+      p.bossStars[s.id] = 1 + s.id.length % 4 * 2;
+    }
+    Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => VisitScreen(name: 'Capitaine Nemo', load: Future.value(TownView.preview(p)))));
   },
   for (final x in Place.values)
     'lieu_${x.name}': (c, p) {

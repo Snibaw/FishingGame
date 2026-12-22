@@ -153,6 +153,9 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   au moins +50 %, le double dans son lieu préféré, et progresse dans son métier ; dix duos doublent la production.
   Cinq objectifs par lieu, puis un coffre. Une seule notification, quand tout est plein. Tout y est dessiné par le code
   (`lib/ui/town_painter.dart`).
+- **Visites (`lib/state/visit.dart`, `lib/ui/visit.dart`) :** depuis le classement ou l'île des visites, on entre dans le port
+  d'un autre joueur. Son port part avec la sauvegarde en ligne (table `towns`), et il peut le fermer. Il choisit le poisson et
+  le titre qu'il montre (`lib/data/titles.dart`, gagnés en jouant, sans effet sur le jeu).
 - **Coffres :** rares (2 ou 3 par plongée avec toutes les cartes) et riches ; les bouteilles restent fréquentes.
 - **Musique :** composée par `tool/make_music.py`, une ambiance par monde, une pour les abysses, une pour les boss.
 - **Images :** les dessins sont des sprites (`assets/sprites/`, `assets/ui/`), avec un repli dessiné en code.

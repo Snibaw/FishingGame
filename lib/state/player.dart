@@ -16,6 +16,7 @@ import '../data/features.dart';
 import '../data/fleet.dart';
 import '../data/road.dart';
 import '../data/species.dart';
+import '../data/titles.dart';
 import '../data/town.dart';
 import '../data/upgrades.dart';
 import '../data/variants.dart';
@@ -196,7 +197,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 7;
+  static const saveFormat = 8;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.

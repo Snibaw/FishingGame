@@ -17,6 +17,7 @@ const BOARDS = {
 };
 
 const MAX_BODY = 1_500_000;
+const MAX_TOWN = 8000;
 const MAX_NEW_PLAYERS_PER_DAY = 500;
 const TOP = 25;
 const KEPT_OLD_SAVES = 10;
@@ -194,7 +195,7 @@ async function logout(env, me) {
 /// Efface tout, sans copie. Écrit table par table, sans compter sur les suppressions en cascade.
 async function deleteAccount(env, me) {
   await env.DB.batch([
-    ...['scores', 'old_saves', 'saves', 'sessions'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
+    ...['towns', 'scores', 'old_saves', 'saves', 'sessions'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
     env.DB.prepare('DELETE FROM players WHERE id = ?').bind(me.id),
   ]);
   return json({ ok: true });
@@ -258,6 +259,7 @@ async function writeSave(request, env, me) {
     throw new Refusal(409, 'La partie en ligne a changé entre-temps.', { rev: s?.rev ?? 0, push: s?.push ?? '' });
   }
   await writeScores(env, me.id, b.scores, now);
+  await writeTown(env, me.id, b.town, now);
   return json({ rev, at: now });
 }
 
@@ -272,6 +274,27 @@ async function writeScores(env, playerId, scores, now) {
          ON CONFLICT (board, player_id) DO UPDATE SET value = excluded.value, at = excluded.at WHERE excluded.value > scores.value`,
       ).bind(board, playerId, scores[board], now));
   if (writes.length) await env.DB.batch(writes);
+}
+
+/// Le port montré aux visiteurs. null : fermé. Absent (ancienne version du jeu) : rien ne change.
+async function writeTown(env, playerId, town, now) {
+  if (town === null) return env.DB.prepare('DELETE FROM towns WHERE player_id = ?').bind(playerId).run();
+  if (typeof town !== 'object' || Array.isArray(town)) return;
+  const data = JSON.stringify(town);
+  if (data.length > MAX_TOWN) return;
+  await env.DB.prepare(
+    'INSERT INTO towns (player_id, at, data) VALUES (?, ?, ?) ON CONFLICT (player_id) DO UPDATE SET at = excluded.at, data = excluded.data',
+  ).bind(playerId, now, data).run();
+}
+
+/// Visite : le port d'un joueur, retrouvé par son pseudo.
+async function readTown(url, env) {
+  const { key } = checkName(url.searchParams.get('name'));
+  const t = key && await env.DB.prepare(
+    'SELECT p.name, t.data FROM towns t JOIN players p ON p.id = t.player_id WHERE p.name_key = ?',
+  ).bind(key).first();
+  if (!t) throw new Refusal(404, 'Ce port n\'est pas ouvert aux visites.');
+  return json({ name: t.name, town: JSON.parse(t.data) });
 }
 
 /// Tous les classements d'un coup : les 25 premiers, et le rang du joueur s'il est plus loin.
@@ -309,6 +332,7 @@ async function route(request, env) {
   const me = await sessionOf(request, env);
   if (at === 'POST /api/google') return google(request, env, me);
   if (at === 'GET /api/boards') return boards(env, me);
+  if (at === 'GET /api/town') return readTown(url, env);
   const mine = {
     'POST /api/rename': () => rename(request, env, me),
     'DELETE /api/google': () => unlinkGoogle(env, me),

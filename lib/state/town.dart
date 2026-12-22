@@ -53,6 +53,29 @@ class Town {
   double dishForce = 1;
   int shards = 0;
 
+  // --- La vitrine : ce que voient les visiteurs ---
+
+  /// Fermé aux visites.
+  bool closed = false;
+  String? _favourite;
+  TownTitle? _title;
+
+  /// Poisson préféré : celui choisi, sinon le plus grand jamais pêché.
+  Species? get favourite {
+    if (p.bestiary.containsKey(_favourite)) return speciesById(_favourite!);
+    final l = p.bestiary.entries.where((e) => e.value.count > 0).toList();
+    return l.isEmpty ? null : speciesById(l.reduce((a, b) => a.value.bestSize >= b.value.bestSize ? a : b).key);
+  }
+
+  TownTitle get shownTitle => _title ?? TownTitle.mousse;
+
+  void show({Species? fish, TownTitle? title, bool? closed}) {
+    if (fish != null && p.bestiary.containsKey(fish.id)) _favourite = fish.id;
+    if (title != null && title.earned(p)) _title = title;
+    this.closed = closed ?? this.closed;
+    p._changed();
+  }
+
   /// Or et écailles des 20 dernières plongées du cycle, par monde.
   final Map<int, List<(int, int)>> recent = {};
   static const recentSize = 20;
@@ -456,6 +479,7 @@ class Town {
         'k': {for (final e in crates.entries) e.key.name: e.value},
         'd': [dish?.name, dishDives, dishForce],
         'f': shards,
+        'e': [closed, _favourite, _title?.name],
         'r': {
           for (final e in recent.entries) '${e.key}': [for (final d in e.value) [d.$1, d.$2]],
         },
@@ -472,6 +496,9 @@ class Town {
     dish = null;
     dishDives = shards = _orderSince = 0;
     dishForce = 1;
+    closed = false;
+    _favourite = null;
+    _title = null;
     if (j == null) return;
     T? named<T extends Enum>(List<T> all, Object? n) => all.where((e) => e.name == n).firstOrNull;
     Map<String, dynamic> map(String k) => j[k] as Map<String, dynamic>? ?? const {};
@@ -491,6 +518,11 @@ class Town {
         t.posts[i] = m as String?;
       }
     });
+    if (list(j['e']) case [final bool c, final String? f, final String? t]) {
+      closed = c;
+      _favourite = f;
+      _title = named(TownTitle.values, t);
+    }
     map('v').forEach((k, v) {
       if (named(Place.values, k) case final x?) visits[x] = (v as num).toInt();
     });

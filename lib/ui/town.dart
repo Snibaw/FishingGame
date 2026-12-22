@@ -17,6 +17,7 @@ import 'port.dart' show BoatPicture, durationText, flyHaul, showExcursionLoot, s
 import 'sheets.dart' show FishIcon, showCardDetail;
 import 'theme.dart';
 import 'town_painter.dart';
+import 'visit.dart';
 
 /// Le port : une ville vue de haut, un lieu par île. On touche un lieu pour l'ouvrir, sa bulle pour le vider.
 Future<void> showTown(BuildContext context, Player player) => withWallet(
@@ -39,9 +40,48 @@ const _rows = [
   (TownSpot.auberge, TownSpot.fumoir),
   (TownSpot.huitres, TownSpot.aquarium),
   (TownSpot.trophees, TownSpot.atelier),
-  (TownSpot.cale, null),
+  (TownSpot.cale, TownSpot.voyage),
 ];
 const _rowHeight = 206.0;
+
+/// La mer, les îles et ce qui vit entre elles. Sert à ta ville et à celles des autres.
+class TownMap extends StatelessWidget {
+  const TownMap({super.key, required this.life, required this.top, required this.bottom, required this.has, required this.spot});
+  final Animation<double> life;
+
+  /// Place laissée libre au-dessus et en dessous des îles.
+  final double top, bottom;
+  final bool Function(Place) has;
+  final Widget Function(TownSpot) spot;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context), w = size.width;
+    return SingleChildScrollView(
+      reverse: true,
+      child: SizedBox(
+        height: max(_rows.length * _rowHeight + top + bottom, size.height),
+        child: Stack(children: [
+          const Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _SeaPainter()))),
+          Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _BridgePainter(bottom)))),
+          for (final (i, r) in _rows.indexed.toList().reversed)
+            for (final (j, s) in [r.$1, r.$2].indexed)
+              Positioned(
+                left: (j == 0 ? 0.02 : 0.48) * w,
+                bottom: bottom + i * _rowHeight + (j == 0 ? 0 : 44),
+                width: w * 0.5,
+                child: spot(s),
+              ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(child: CustomPaint(painter: _LifePainter(life, bottom, has))),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
 
 class TownScreen extends StatefulWidget {
   const TownScreen({super.key, required this.player});
@@ -142,7 +182,7 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
       case TownSpot.trophees:
         await showBossBook(context, p);
       case TownSpot.voyage:
-        break;
+        await showTravel(context, p);
       case TownSpot.quai when town.open(Place.quai):
         final had = p.fleet.isNotEmpty;
         await showFleetSheet(context, p);
@@ -156,8 +196,6 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
-    final w = MediaQuery.sizeOf(context).width;
-    final height = _rows.length * _rowHeight + 190 + pad.top + 96 + pad.bottom;
     return Scaffold(
       backgroundColor: const Color(0xFF2FB9C9),
       body: GestureDetector(
@@ -171,30 +209,7 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
             final ready = _ready;
             return Stack(children: [
               Positioned.fill(
-                child: SingleChildScrollView(
-                  reverse: true,
-                  child: SizedBox(
-                    height: max(height, MediaQuery.sizeOf(context).height),
-                    child: Stack(children: [
-                      Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _SeaPainter(_life)))),
-                      Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _BridgePainter(96 + pad.bottom)))),
-                      for (final (i, r) in _rows.indexed.toList().reversed)
-                        for (final (j, s) in [r.$1, r.$2].indexed)
-                          if (s != null)
-                            Positioned(
-                              left: (j == 0 ? 0.02 : 0.48) * w,
-                              bottom: 96 + pad.bottom + i * _rowHeight + (j == 0 ? 0 : 44),
-                              width: w * 0.5,
-                              child: _spot(s),
-                            ),
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: RepaintBoundary(child: CustomPaint(painter: _LifePainter(_life, 96 + pad.bottom, town))),
-                        ),
-                      ),
-                    ]),
-                  ),
-                ),
+                child: TownMap(life: _life, top: pad.top + 190, bottom: 96 + pad.bottom, has: town.has, spot: _spot),
               ),
               Positioned(
                 left: 0,
@@ -213,22 +228,7 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
                 right: 12,
                 bottom: 12 + pad.bottom,
                 child: Row(children: [
-                  Semantics(
-                    button: true,
-                    label: tr('Retour', 'Back'),
-                    child: GestureDetector(
-                      onTap: () {
-                        Feel.play(Sfx.clic);
-                        Navigator.pop(context);
-                      },
-                      child: Container(
-                        width: 58,
-                        height: 58,
-                        decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(18), border: Border.all(color: Sea.border, width: 3)),
-                        child: const Icon(Icons.arrow_back_rounded, color: Sea.title, size: 30),
-                      ),
-                    ),
-                  ),
+                  const TownBack(),
                   if (ready.isNotEmpty) ...[
                     const SizedBox(width: 12),
                     Expanded(child: RopeButton(label: tr('Tout récolter', 'Collect all'), icon: 'chest', height: 54, onTap: _all)),
@@ -276,11 +276,12 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
           Positioned(
             top: w * 0.9,
             child: switch (state) {
-              SpotState.closed => _Tag(text: x!.unlockText, lock: true),
-              SpotState.toBuild => _Tag(text: shortNumber(town.priceOf(x!)), icon: 'coin', bright: town.canBuild(x)),
+              SpotState.closed => TownTag(text: x!.unlockText, lock: true),
+              SpotState.toBuild => TownTag(text: shortNumber(town.priceOf(x!)), icon: 'coin', bright: town.canBuild(x)),
+              SpotState.open when s == TownSpot.voyage => TownTag(text: tr('Visites', 'Visits')),
               SpotState.open => s == TownSpot.trophees
-                  ? _Tag(text: '$got/$all', star: true)
-                  : _Tag(text: x!.label, fill: t == null || x == Place.criee ? null : town.fill(t)),
+                  ? TownTag(text: '$got/$all', star: true)
+                  : TownTag(text: x!.label, fill: t == null || x == Place.criee ? null : town.fill(t)),
             },
           ),
           if (ready)
@@ -377,8 +378,8 @@ class _Bubble extends StatelessWidget {
 }
 
 /// Étiquette sous un lieu : son nom et son remplissage, son prix, ou ce qu'il faut pour l'ouvrir.
-class _Tag extends StatelessWidget {
-  const _Tag({required this.text, this.icon, this.lock = false, this.bright = false, this.star = false, this.fill});
+class TownTag extends StatelessWidget {
+  const TownTag({super.key, required this.text, this.icon, this.lock = false, this.bright = false, this.star = false, this.fill});
   final String text;
   final String? icon;
   final bool lock, bright, star;
@@ -529,7 +530,7 @@ class _PlaceSheetState extends State<_PlaceSheet> {
             if (state == SpotState.closed) ...[
               Text(_what(x), textAlign: TextAlign.center, style: _soft),
               const SizedBox(height: 12),
-              Center(child: _Tag(text: x.unlockText, lock: true)),
+              Center(child: TownTag(text: x.unlockText, lock: true)),
             ] else if (state == SpotState.toBuild) ...[
               Text(_what(x), textAlign: TextAlign.center, style: _soft),
               const SizedBox(height: 14),
@@ -1113,8 +1114,7 @@ Future<void> _openExcursions(BuildContext context, Player p) async {
 // --- La vie autour des îles ---
 
 class _SeaPainter extends CustomPainter {
-  _SeaPainter(this.life) : super(repaint: null);
-  final Animation<double> life;
+  const _SeaPainter();
 
   @override
   void paint(Canvas canvas, Size s) {
@@ -1162,9 +1162,9 @@ class _BridgePainter extends CustomPainter {
     }
 
     for (var i = 0; i < _rows.length; i++) {
-      if (_rows[i].$2 != null) bridge(_islandAt(s, bottom, i, 0), _islandAt(s, bottom, i, 1));
+      bridge(_islandAt(s, bottom, i, 0), _islandAt(s, bottom, i, 1));
       if (i + 1 < _rows.length) {
-        final col = i.isEven && _rows[i + 1].$2 != null ? 1 : 0;
+        final col = i.isEven ? 1 : 0;
         bridge(_islandAt(s, bottom, i, col), _islandAt(s, bottom, i + 1, col));
       }
     }
@@ -1176,17 +1176,17 @@ class _BridgePainter extends CustomPainter {
 
 /// Ce qui bouge : les marins sur les passerelles, la fumée du fumoir, le faisceau du phare, les mouettes.
 class _LifePainter extends CustomPainter {
-  _LifePainter(this.life, this.bottom, this.town) : super(repaint: life);
+  _LifePainter(this.life, this.bottom, this.has) : super(repaint: life);
   final Animation<double> life;
   final double bottom;
-  final Town town;
+  final bool Function(Place) has;
 
   @override
   void paint(Canvas canvas, Size s) {
     final t = life.value;
     for (var i = 0; i < _rows.length; i++) {
       final (l, r) = _rows[i];
-      final walkers = [l, r].where((x) => x?.place != null && town.has(x!.place!)).length;
+      final walkers = [l, r].where((x) => x.place != null && has(x.place!)).length;
       if (walkers < 2) continue;
       final a = _islandAt(s, bottom, i, 0), b = _islandAt(s, bottom, i, 1);
       for (var k = 0; k < 2; k++) {
@@ -1194,7 +1194,7 @@ class _LifePainter extends CustomPainter {
         _walker(canvas, Offset.lerp(a, b, v)! + Offset(0, k == 0 ? -3 : 3), const [Color(0xFFFF7A59), Color(0xFF0F8EA0), Color(0xFFF2A81D), Color(0xFF8A63C9)][(i + k) % 4], sin(t * 2 * pi * 14 + k));
       }
     }
-    if (town.has(Place.fumoir)) {
+    if (has(Place.fumoir)) {
       final o = _islandAt(s, bottom, 2, 1) + Offset(s.width * 0.035, -s.width * 0.235);
       for (var i = 0; i < 5; i++) {
         final u = (t * 2 + i / 5) % 1;

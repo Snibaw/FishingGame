@@ -2,10 +2,13 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:fishing_evolved/data/cards.dart';
+import 'package:fishing_evolved/data/species.dart';
+import 'package:fishing_evolved/data/titles.dart';
 import 'package:fishing_evolved/data/town.dart';
 import 'package:fishing_evolved/data/upgrades.dart';
 import 'package:fishing_evolved/data/zones.dart';
 import 'package:fishing_evolved/state/player.dart';
+import 'package:fishing_evolved/state/visit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -159,11 +162,14 @@ void main() {
     p.town.shards = 4;
     p.town.visits[Place.phare] = 9;
     p.town.chestsTaken.add(Place.quai);
+    p.bestiary[allSpecies[3].id] = BestiaryEntry(count: 1, bestSize: 12);
+    p.town.show(fish: allSpecies[3], title: TownTitle.batisseur, closed: true);
     p.flushSave();
     await Future<void>.delayed(const Duration(milliseconds: 20));
     final q = Player();
     await q.load();
     expect(jsonEncode(q.town.toJson()), jsonEncode(p.town.toJson()));
+    expect((q.town.closed, q.town.favourite, q.town.shownTitle), (true, allSpecies[3], TownTitle.batisseur));
 
     final prefs = await SharedPreferences.getInstance();
     final old = jsonDecode(prefs.getString('save_v1')!) as Map<String, dynamic>
@@ -173,5 +179,33 @@ void main() {
     await r.load();
     expect(r.town.places, isEmpty);
     expect(r.gold, p.gold);
+  });
+
+  test('visite : le port envoyé se relit, et rien d\'abîmé ne le casse', () {
+    final p = rich();
+    p.town.places[Place.casiers]!.levels[TownUpgrade.stock] = 23;
+    p.bestiary[allSpecies[5].id] = BestiaryEntry(count: 2, bestSize: 340);
+    for (final s in allSpecies.where((s) => s.boss)) {
+      p.bossStars[s.id] = 7;
+    }
+    p.aquariumFish[0] = allSpecies[5].id;
+    p.town.show(title: TownTitle.legende);
+    expect(p.town.shownTitle, TownTitle.mousse, reason: 'titre pas encore gagné');
+    final sent = jsonEncode(TownView.of(p));
+    expect(sent.length, lessThan(8000), reason: 'le serveur refuse au-delà');
+    final v = TownView.read(jsonDecode(sent) as Map<String, dynamic>);
+    expect((v.level, v.ascensions, v.total(Place.casiers), v.look(Place.casiers)), (60, 20, 23, 2));
+    expect((v.fish, v.fishCm, v.aquarium.single.$1), (allSpecies[5], 340, allSpecies[5]));
+    expect(v.starTotal, p.bossStars.length * 3);
+    p.town.show(closed: true);
+    expect(TownView.of(p), isNull);
+
+    final odd = TownView.read({
+      'n': 'x', 'a': -4, 'l': {'futur': [1], 'casiers': ['a', 999, null, 5]}, 'b': [3, 'zeppelin'], 'k': 9, 't': null,
+      'f': ['inconnu', 3], 'q': [1, ['x', '', ''], []], 'o': {'inconnu': 7},
+    });
+    expect((odd.level, odd.ascensions, odd.total(Place.casiers)), (0, 0, TownUpgrade.maxLevel));
+    expect((odd.fish, odd.boats.length, odd.aquarium.length, odd.trophies.length), (null, 0, 0, 0));
+    expect(TownView.read(const {}).levels, isEmpty);
   });
 }

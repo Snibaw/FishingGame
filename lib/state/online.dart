@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lang.dart';
 import 'boards.dart';
+import 'visit.dart';
 import 'player.dart';
 import 'updates.dart';
 
@@ -443,6 +444,7 @@ class Online extends ChangeNotifier implements BoardSource {
       'push': push,
       'data': p.exportSave(),
       'scores': scoresOf(p),
+      'town': TownView.of(p),
     };
     final edits = _edits;
     final j = await _call('PUT', 'save', body);
@@ -485,6 +487,11 @@ class Online extends ChangeNotifier implements BoardSource {
     notifyListeners();
     await sync();
   }
+
+  // --- Visites ---
+
+  /// Le port d'un autre joueur. Lance [OnlineError] s'il est fermé ou sans réseau.
+  Future<TownView> visit(String name) async => TownView.read((await _call('GET', 'town?name=${Uri.encodeQueryComponent(name)}'))['town'] as Map<String, dynamic>);
 
   // --- Classements ---
 
