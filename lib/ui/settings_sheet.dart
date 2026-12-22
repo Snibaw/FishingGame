@@ -13,6 +13,7 @@ import '../state/updates.dart';
 import 'account_sheet.dart';
 import 'boss_book.dart';
 import 'profile_sheet.dart';
+import 'prologue.dart';
 import 'sheets.dart' show showUpdateDialog;
 import 'theme.dart';
 
@@ -86,6 +87,17 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
               ]),
               if (!inDive) _Group(tr('Langue', 'Language'), const [_LanguagePicker()]),
               _Group(tr('Jeu', 'Game'), [
+                if (!inDive && player != null)
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                    leading: const Icon(Icons.movie_rounded, color: Sea.title),
+                    title: Text(tr('Revoir le prologue', 'Replay the prologue'), style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 15)),
+                    trailing: const Icon(Icons.play_arrow_rounded, color: Sea.inkSoft),
+                    onTap: () {
+                      final nav = Navigator.of(ctx)..pop(false);
+                      nav.push(MaterialPageRoute<void>(builder: (c) => PrologueScreen(player: player, onDone: () => Navigator.of(c).pop())));
+                    },
+                  ),
                 if (player != null && player.unlocked(Feature.cartes))
                   _Toggle(tr('Tirages de cartes plus tard', 'Card draws later'), Icons.style_rounded, player.deferCardDraws, (v) => set(() => player.setDeferCardDraws(v)),
                       hint: tr('Ils attendent sur le bouton carte de l\'accueil', 'They wait on the home screen card button')),

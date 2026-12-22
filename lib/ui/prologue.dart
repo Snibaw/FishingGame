@@ -5,14 +5,15 @@ import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/species.dart';
+import '../data/upgrades.dart';
 import '../game/boat_painter.dart';
 import '../game/dive_game.dart';
 import '../game/feel.dart';
 import '../game/fish_painter.dart';
 import '../game/hook_painter.dart';
 import '../game/scenery.dart';
+import '../game/sprites.dart';
 import '../lang.dart';
-import '../state/dive_setup.dart';
 import '../state/player.dart';
 import 'theme.dart';
 
@@ -48,6 +49,8 @@ class _PrologueScreenState extends State<PrologueScreen> with SingleTickerProvid
   @override
   void initState() {
     super.initState();
+    // Revu depuis les réglages, le joueur peut être dans un autre monde : le prologue se passe toujours en mer.
+    Sprites.focus(0);
     Feel.ambience(Ambience.fond);
     _ticker.start();
   }
@@ -55,6 +58,10 @@ class _PrologueScreenState extends State<PrologueScreen> with SingleTickerProvid
   @override
   void dispose() {
     _ticker.dispose();
+    // Aussi après le bouton retour du téléphone.
+    Feel.scene(boss: false, deep: false);
+    Feel.ambience(Ambience.surface, world: widget.player.world);
+    Sprites.focus(widget.player.world);
     super.dispose();
   }
 
@@ -83,7 +90,8 @@ class _PrologueScreenState extends State<PrologueScreen> with SingleTickerProvid
   }
 
   void _startFight() {
-    final stats = widget.player.prepareDive();
+    // La canne d'une partie neuve, sans carte : le combat est le même pour tous et ne touche à rien.
+    final stats = DiveStats.fromLevels(const {});
     stats.cards
       ..bosses = false
       ..bossTutorial = false
@@ -115,8 +123,6 @@ class _PrologueScreenState extends State<PrologueScreen> with SingleTickerProvid
     _done = true;
     _ticker.stop();
     widget.player.markPrologue();
-    Feel.scene(boss: false, deep: false);
-    Feel.ambience(Ambience.surface);
     widget.onDone();
   }
 
