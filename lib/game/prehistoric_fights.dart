@@ -42,7 +42,11 @@ abstract class _HuntFight implements _Fight {
     Feel.medium();
   }
 
+  /// Erreurs du combat : sans aucune, il rapporte une étoile.
+  int errors = 0;
+
   void _bitten(String text) {
+    errors++;
     capture -= _isApex ? 0.30 : 0.20;
     shake = 0.5;
     g.flash = max(g.flash, 0.3);
@@ -63,6 +67,7 @@ abstract class _HuntFight implements _Fight {
     if (t > _rageAfter && capture < 1) capture -= max(0, t - _rageT) * 0.0008 * (t - _rageAfter);
     _rageT = t;
     if (capture >= 1) {
+      g._bossOver(fish, won: true, errors: errors);
       g._boss = null;
       g.hooked = null;
       g.flash = 0.8;
@@ -83,6 +88,7 @@ abstract class _HuntFight implements _Fight {
         g._showBanner(tr('Seconde chance !', 'Second chance!'), 1.8, const Color(0xFFFFD166));
         return false;
       }
+      g._bossOver(fish, won: false, errors: errors);
       g._boss = null;
       for (final f in g.caughtFish) {
         g._release(f);

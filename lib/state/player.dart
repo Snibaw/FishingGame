@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lang.dart';
 import '../data/achievements.dart';
+import '../data/boss_stars.dart';
 import '../data/cards.dart';
 import '../data/daily.dart';
 import '../data/endgame.dart';
@@ -192,7 +193,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 5;
+  static const saveFormat = 6;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -2339,6 +2340,27 @@ class Player extends ChangeNotifier {
 
   static const apexBossPearls = 25;
 
+  /// Étoiles des boss rencontrés, une par bit de [BossStar] : gardées à l'ascension.
+  final Map<String, int> bossStars = {};
+
+  bool hasBossStar(String id, BossStar s) => (bossStars[id] ?? 0) & s.bit != 0;
+
+  /// Étoiles gagnées et possibles dans un monde.
+  (int, int) bossStarsOf(int w) {
+    final all = bossLadderOf(w);
+    return (all.fold(0, (n, b) => n + BossStar.values.where((s) => hasBossStar(b.id, s)).length), all.length * 3);
+  }
+
+  /// Note un combat de boss et paie les nouvelles étoiles. Renvoie celles qui sont nouvelles.
+  List<BossStar> recordBossFight(BossResult r) {
+    final had = bossStars[r.id] ?? 0;
+    final won = [for (final s in BossStar.values) if (r.stars & s.bit & ~had != 0) s];
+    bossStars[r.id] = had | r.stars;
+    pearls += won.fold(0, (n, s) => n + s.pearls);
+    _changed();
+    return won;
+  }
+
   /// Un boss ramené : la première victoire donne un tirage de carte. Renvoie true si c'est la première.
   bool beatBoss(String id) {
     if (id == 'boss_leviathan') _leviathanDay = _dayKey(DateTime.now());
@@ -3034,6 +3056,7 @@ class Player extends ChangeNotifier {
         'rodOc': rodOvercharge,
         'trBoss': trophyBosses.toList(),
         'trApex': trophyApexBosses.toList(),
+        'bossStars': bossStars,
         'exDay': _exchangerDay,
         'exBuys': exchangerBuys,
         'exMaxGold': maxGoldByWorld,
@@ -3224,6 +3247,10 @@ class Player extends ChangeNotifier {
     trophyApexBosses
       ..clear()
       ..addAll((j['trApex'] as List<dynamic>? ?? []).whereType<String>());
+    bossStars.clear();
+    (j['bossStars'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
+      if (v is num) bossStars[k] = v.toInt() & 7;
+    });
     _exchangerDay = j['exDay'] as String? ?? '';
     exchangerBuys = j['exBuys'] as int? ?? 0;
     final rawExGold = j['exMaxGold'] as List<dynamic>?;
@@ -3562,6 +3589,12 @@ class Player extends ChangeNotifier {
       final uniqueBosses = trophyBosses.length;
       final repeatBonus = 0.005 * max(0, ascensions - 1) * min(uniqueBosses, 20);
       ascensionBossBonus = 0.05 * uniqueBosses + repeatBonus;
+    }
+    // Partie d'avant les étoiles : chaque boss déjà vaincu a la première.
+    if (j['bossStars'] == null) {
+      for (final id in {...trophyBosses, ...bossesBeaten}) {
+        bossStars[id] = BossStar.beaten.bit;
+      }
     }
   }
 }

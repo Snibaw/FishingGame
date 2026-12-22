@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart' show Icons, IconData;
 import '../lang.dart';
 import 'feel.dart';
 
+import '../data/boss_stars.dart';
 import '../data/cards.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
@@ -29,6 +30,8 @@ part 'prehistoric_fights.dart';
 part 'sea_fights.dart';
 part 'chase_fights.dart';
 part 'volcanic_fights.dart';
+part 'forge_fights.dart';
+part 'star_fights.dart';
 part 'astral_fights.dart';
 part 'abyss_fights.dart';
 
@@ -171,7 +174,11 @@ class DiveOutcome {
       this.bossTutosTaught = const {},
       this.sharkAte = false,
       this.chestBonus = 1,
-      this.wandererCaught = false});
+      this.wandererCaught = false,
+      this.boss});
+
+  /// Le combat de boss de la plongée, gagné ou perdu (jamais celui d'un boss errant).
+  final BossResult? boss;
 
   /// Le boss errant de la plongée a été ramené.
   final bool wandererCaught;
@@ -559,6 +566,15 @@ class DiveGame extends FlameGame {
 
   /// Combat de boss évolué en cours (espadon, calmar géant, Léviathan).
   _Fight? _boss;
+
+  /// Durée du combat de boss en cours, et ce qu'il a donné.
+  double _bossSeconds = 0;
+  BossResult? _bossResult;
+
+  void _bossOver(SwimmingFish f, {required bool won, required int errors}) {
+    if (!f.s.boss || f.wanderer) return;
+    _bossResult = BossResult(f.s.id, won: won, errors: errors + (secondChanceUsed ? 1 : 0), seconds: _bossSeconds);
+  }
 
   /// Mode Apex : temps restant de la scène où le boss s'énerve, avant le combat.
   double _rageIn = 0;
@@ -1111,6 +1127,7 @@ class DiveGame extends FlameGame {
             ],
             chestBonus: chestBonus,
             wandererCaught: caughtFish.any((f) => f.wanderer),
+            boss: _bossResult,
             chests: keep ? taken : const [],
             chestsLost: keep ? 0 : chests.where((c) => c.dropped).length,
             maxDepth: maxDepthPx / ppm,
@@ -1709,11 +1726,12 @@ class DiveGame extends FlameGame {
     return f;
   }
 
-  /// Combat en cours, pour les essais automatiques : où mettre le doigt, s'il faut taper, et la barre de capture.
+  /// Combat en cours, pour les essais automatiques : où mettre le doigt, s'il faut taper,
+  /// ou taper en rythme (l'endroit est donné [_ForgeFight.lead] secondes à l'avance), et la barre de capture.
   @visibleForTesting
-  ({Offset? at, bool tap, double capture})? get debugFight => switch (_boss) {
-        final _BossFight b => (at: b.ideal(), tap: true, capture: b.capture),
-        final _HuntFight b => (at: b.ideal(), tap: b is _BlindFight, capture: b.capture),
+  ({Offset? at, bool tap, bool beat, double capture})? get debugFight => switch (_boss) {
+        final _BossFight b => (at: b.ideal(), tap: true, beat: false, capture: b.capture),
+        final _HuntFight b => (at: b.ideal(), tap: b is _BlindFight || b is _ChimneyFight, beat: b is _HammerFight || b is _HeartFight || b is _VolcanicPulseRingFight || b is _VolcanicReverseRingFight, capture: b.capture),
         _ => null,
       };
 
@@ -2790,14 +2808,20 @@ class DiveGame extends FlameGame {
 
   static String _fmtMult(double m) => m.toStringAsFixed(2).dec;
 
-  /// Combat d'un boss de la mer (on chasse) ou de la mer préhistorique (on est chassé) : un par palier.
-  void _startSeaBoss(SwimmingFish f) {
+  /// Combat d'un boss : une mécanique par palier de chaque monde.
+  void _startBoss(SwimmingFish f) {
+    _bossSeconds = 0;
     _inverted = false;
     final tier = bossTier(f.s);
-    // Le boss errant garde ses propres combats : le sonar en mer, la porte en préhistoire.
-    if (f.wanderer && tier > 0) {
-      _boss = realm == 0 ? _AbyssSonarFight(this, f) : _AbyssShellFight(this, f);
-      _showBossTuto(realm == 0 ? 'abyss_sonar' : 'abyss_shell');
+    // Le boss errant garde ses propres combats : le sonar en mer, la porte en préhistoire, les geysers au volcan.
+    if (f.wanderer && tier > 0 && realm < 3) {
+      final (fight, tuto) = switch (realm) {
+        0 => (_AbyssSonarFight(this, f), 'abyss_sonar'),
+        1 => (_AbyssShellFight(this, f), 'abyss_shell'),
+        _ => (_VolcanicGeyserFight(this, f), 'volc_geyser'),
+      };
+      _boss = fight;
+      _showBossTuto(tuto);
       return;
     }
     final (fight, tuto) = switch ((realm, tier)) {
@@ -2807,15 +2831,25 @@ class DiveGame extends FlameGame {
         ),
       (0, 3) => (_BlindFight(this, f), 'mer_aveugle'),
       (0, _) => (_StrokeFight(this, f), 'mer_trait'),
-      (_, 0) => (_RedZoneFight(this, f), 'preh_zone'),
-      (_, 1) => (_LaneFight(this, f), 'preh_lane'),
-      (_, 2) => (_TrackerFight(this, f), 'preh_traque'),
-      (_, 3) => (_EyesFight(this, f), 'preh_yeux'),
-      _ => (_JawsFight(this, f), 'preh_gueule'),
+      (1, 0) => (_RedZoneFight(this, f), 'preh_zone'),
+      (1, 1) => (_LaneFight(this, f), 'preh_lane'),
+      (1, 2) => (_TrackerFight(this, f), 'preh_traque'),
+      (1, 3) => (_EyesFight(this, f), 'preh_yeux'),
+      (1, _) => (_JawsFight(this, f), 'preh_gueule'),
+      (2, 0) => (_HammerFight(this, f), 'volc_marteau'),
+      (2, 1) => (_VolcanicPulseRingFight(this, f), 'volc_pulse'),
+      (2, 2) => (_VolcanicReverseRingFight(this, f), 'volc_reverse'),
+      (2, 3) => (_ChimneyFight(this, f), 'volc_cheminees'),
+      (2, _) => (_HeartFight(this, f), 'volc_coeur'),
+      (_, 0) => (_DriftFight(this, f), 'astral_derive'),
+      (_, 1) => (_AstralEclipseFight(this, f), 'astral_eclipse'),
+      (_, 2) => (_SlingFight(this, f), 'astral_fronde'),
+      (_, 3) => (_MemoryFight(this, f), 'astral_memoire'),
+      _ => (_CrunchFight(this, f), 'astral_crunch'),
     };
     _boss = fight;
     if (tuto != null) _showBossTuto(tuto);
-    _showBanner(realm == 0 ? tr('Combat de boss !', 'Boss fight!') : tr('Il te chasse !', 'It hunts you!'), 1.6, const Color(0xFFFF8A65));
+    _showBanner(realm == 1 ? tr('Il te chasse !', 'It hunts you!') : tr('Combat de boss !', 'Boss fight!'), 1.6, const Color(0xFFFF8A65));
   }
 
   void _startFinalReel() {
@@ -2824,61 +2858,16 @@ class DiveGame extends FlameGame {
     hooked = f;
     phase = DivePhase.reeling;
     if (_apexBoss) _startRage();
-    if (f.s.boss && (realm == 0 || realm == 1)) return _startSeaBoss(f);
-    if (f.s.boss && f.s.minDepth >= abyssDepth && realm == 3) {
-      _inverted = false;
-      final deep = f.s.minDepth >= hadalDepth;
-      _boss = deep ? _AbyssBigCrunchFight(this, f) : _AbyssMemoryConstellationFight(this, f);
-      _showBossTuto(deep ? 'abyss_crunch' : 'abyss_memory');
-      _showBanner(
-          deep ? tr('Expansion et Big Crunch : éloigne-toi du cœur !', 'Expansion and Big Crunch: get away from the core!') : tr('Mémorise la constellation puis relie-la !', 'Memorize the constellation, then link it!'),
-          2.2,
-          const Color(0xFF80D8FF));
-      return;
-    }
+    if (f.s.boss) return _startBoss(f);
     _inverted = prehistoric;
-    if (realm == 2 && (!f.s.boss || volcanicFight(f.s) == 0)) {
+    if (realm == 2) {
       _boss = _ThermalForgeFight(this, f);
-      if (f.s.boss) _showBossTuto('volc_forge');
       _showBanner(tr('Forge thermique : maintiens et relâche dans la zone dorée !', 'Thermal forge: hold, then release in the golden zone!'), 2.2, const Color(0xFFFFD54F));
       return;
     }
-    if (f.s.boss && realm == 2 && f.s.minDepth >= abyssDepth) {
-      if (f.s.minDepth >= hadalDepth) {
-        _boss = _VolcanicCraterFight(this, f);
-        _showBossTuto('volc_crater');
-        _showBanner(tr('Cratère en éruption : traverse les brèches !', 'Erupting crater: go through the gaps!'), 2.2, const Color(0xFFFF6D00));
-      } else {
-        _boss = _VolcanicGeyserFight(this, f);
-        _showBossTuto('volc_geyser');
-        _showBanner(tr('Geysers : esquive la lave, touche les orbes bleus !', 'Geysers: dodge the lava, touch the blue orbs!'), 2.2, const Color(0xFF4FC3F7));
-      }
-      return;
-    }
-    if (f.s.boss && realm == 2 && (volcanicFight(f.s) ?? 0) >= 1) {
-      final kind = volcanicFight(f.s);
-      _boss = kind == 1 ? _VolcanicPulseRingFight(this, f) : _VolcanicReverseRingFight(this, f);
-      _showBossTuto(kind == 1 ? 'volc_pulse' : 'volc_reverse');
-      _showBanner(
-          kind == 1
-              ? tr('Tape quand l\'aiguille passe dans l\'or !', 'Tap when the needle is in the gold!')
-              : tr('Cible mobile : chaque clic inverse le sens !', 'Moving target: each tap reverses direction!'),
-          2.2,
-          const Color(0xFFFFAB40));
-      return;
-    }
-    if (realm == 3 && (!f.s.boss || astralFight(f.s) == 0)) {
+    if (realm == 3) {
       _boss = _ConstellationFight(this, f);
-      if (f.s.boss) _showBossTuto('astral_const');
       _showBanner(tr('Constellation : relie les étoiles dans l\'ordre (1, 2, 3…) !', 'Constellation: link the stars in order (1, 2, 3…)!'), 2.2, const Color(0xFF80D8FF));
-      return;
-    }
-    if (f.s.boss && realm == 3 && (astralFight(f.s) ?? 0) >= 1) {
-      final kind = astralFight(f.s);
-      _boss = kind == 1 ? _AstralEclipseFight(this, f) : _AstralSingularityFight(this, f);
-      _showBossTuto(kind == 1 ? 'astral_eclipse' : 'astral_sing');
-      _showBanner(kind == 1 ? tr('Attrape les étoiles dorées !', 'Catch the golden stars!') : tr('Dompte la singularité !', 'Tame the singularity!'), 2.2,
-          const Color(0xFFB388FF));
       return;
     }
     // Plus la grappe est grosse, plus le combat est dur (+10 % par poisson en plus).
@@ -3006,6 +2995,7 @@ class DiveGame extends FlameGame {
         _bossTutoTime += dt;
         return;
       }
+      _bossSeconds += dt;
       _boss!.update(dt);
       return;
     }
@@ -3828,10 +3818,6 @@ class DiveGame extends FlameGame {
           tr('Charges en ligne', 'Line charges'),
           tr('Des couloirs rouges annoncent une charge.\nGlisse vite dans un couloir libre pour esquiver !\nTiens bon pour épuiser le boss.', 'Red lanes announce a charge.\nSlide quickly into a free lane to dodge!\nHold on to wear the boss out.')
         ),
-      'volc_forge' => (
-          tr('Forge thermique', 'Thermal forge'),
-          tr('Maintiens le doigt pour chauffer la jauge.\nRelâche quand l\'aiguille est dans la zone dorée !\nLa zone rétrécit et le chrono ne fait que descendre.', 'Hold your finger down to heat the gauge.\nRelease when the needle is in the golden zone!\nThe zone shrinks and the timer only goes down.')
-        ),
       'volc_pulse' => (
           tr('Anneau de braise', 'Ember ring'),
           tr('L\'aiguille tourne sans arrêt.\nTape quand elle passe dans la zone dorée !\nChaque appui accélère et chaque raté coûte du temps.', 'The needle never stops spinning.\nTap when it passes through the golden zone!\nEach tap speeds it up and each miss costs time.')
@@ -3843,14 +3829,6 @@ class DiveGame extends FlameGame {
       'volc_geyser' => (
           tr('Geysers du magma', 'Magma geysers'),
           tr('Des colonnes de lave et de vapeur surgissent.\nEsquive les jets et touche les orbes bleus\npour refroidir la ligne et capturer le boss !', 'Columns of lava and steam burst out.\nDodge the jets and touch the blue orbs\nto cool the line and capture the boss!')
-        ),
-      'volc_crater' => (
-          tr('Cratère en éruption', 'Erupting crater'),
-          tr('Des ondes brûlantes s\'étendent autour du cratère.\nPasse par la brèche et évite les rayons de lave !\nTiens le rythme jusqu\'à la capture.', 'Burning waves spread around the crater.\nGo through the gap and avoid the lava beams!\nKeep the pace until the capture.')
-        ),
-      'astral_const' => (
-          'Constellation',
-          tr('Des étoiles numérotées apparaissent.\nRelie-les dans l\'ordre (1, 2, 3…) avec ton doigt\navant la fin du temps imparti !', 'Numbered stars appear.\nLink them in order (1, 2, 3…) with your finger\nbefore time runs out!')
         ),
       'astral_eclipse' => (
           tr('Éclipse astrale', 'Astral eclipse'),
@@ -3864,17 +3842,33 @@ class DiveGame extends FlameGame {
           tr('La Porte', 'The Door'),
           tr('Le boss fonce vers la porte blindée !\nPhase 1 : ferme quand le chrono atteint 0 (il accélère).\nPhase 2 : le chrono disparaît, garde le rythme !', 'The boss rushes at the armored door!\nPhase 1: close when the timer hits 0 (it speeds up).\nPhase 2: the timer disappears, keep the rhythm!')
         ),
-      'abyss_memory' => (
-          tr('Constellation de mémoire', 'Constellation from memory'),
-          tr('Mémorise l\'ordre des étoiles (1, 2, 3…)\navant qu\'elles ne disparaissent !\nEn phase 3, l\'ordre est inversé.', 'Memorize the order of the stars (1, 2, 3…)\nbefore they disappear!\nIn phase 3, the order is reversed.')
+      'volc_marteau' => (
+          tr('Le marteau', 'The hammer'),
+          tr('Un anneau se resserre sur le métal.\nFrappe quand il est dans l\'or :\ntrois coups pour forger une pièce.', 'A ring closes in on the metal.\nStrike when it is in the gold:\nthree blows forge a piece.')
         ),
-      'abyss_crunch' => (
-          tr('Expansion et Big Crunch', 'Expansion and Big Crunch'),
-          tr('Glisse autour du cœur pour attraper les étoiles dorées\net esquiver les boules rouges. Pendant le Big Crunch,\nla gravité t\'attire vers le centre : éloigne-toi !', 'Slide around the core to catch the golden stars\nand dodge the red orbs. During the Big Crunch,\ngravity pulls you to the center: get away!')
+      'volc_cheminees' => (
+          tr('Les cheminées', 'The chimneys'),
+          tr('Elles montent en pression.\nTouche chacune quand elle est dorée,\navant qu\'elle n\'explose !', 'The pressure keeps rising.\nTap each one when it turns golden,\nbefore it erupts!')
+        ),
+      'volc_coeur' => (
+          tr('Le cœur du volcan', 'The heart of the volcano'),
+          tr('Il bat et envoie des anneaux de lave.\nTouche quand l\'anneau croise le cercle doré.\nUn anneau qui s\'éteint est un piège.', 'It beats and sends rings of lava.\nTap when the ring crosses the golden circle.\nA ring that fades out is a trap.')
+        ),
+      'astral_derive' => (
+          tr('La constellation qui dérive', 'The drifting constellation'),
+          tr('Relie les étoiles dans l\'ordre :\nelles tournent autour du boss.\nÉvite les étoiles rouges.', 'Link the stars in order:\nthey drift around the boss.\nAvoid the red stars.')
+        ),
+      'astral_fronde' => (
+          tr('La fronde', 'The slingshot'),
+          tr('Tourne le doigt autour du trou noir\npour prendre de la vitesse, puis lâche\nquand la ligne passe sur le boss !', 'Circle the black hole with your finger\nto gain speed, then let go\nwhen the line crosses the boss!')
+        ),
+      'astral_memoire' => (
+          tr('La constellation de mémoire', 'Constellation from memory'),
+          tr('Retiens l\'ordre des étoiles :\nelles s\'éteignent,\net tu les relies de mémoire.', 'Remember the order of the stars:\nthey go out,\nand you link them from memory.')
         ),
       _ => (
-          tr('Singularité', 'Singularity'),
-          tr('Touche l\'écran pour démarrer.\nL\'anneau se resserre : traverse les ouvertures\npour dompter la singularité et éviter les chocs !', 'Tap the screen to start.\nThe ring closes in: go through the openings\nto tame the singularity and avoid hits!')
+          tr('Le Big Crunch', 'The Big Crunch'),
+          tr('Relie les étoiles d\'un seul trait.\nQuand tout s\'effondre, éloigne-toi du cœur\nsans lever le doigt !', 'Link the stars in one stroke.\nWhen everything collapses, get away from\nthe core without lifting your finger!')
         ),
     };
     final box = Rect.fromLTWH(20, h * 0.25, w - 40, 134);

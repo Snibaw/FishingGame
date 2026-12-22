@@ -5,10 +5,12 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../lang.dart';
+import '../data/boss_stars.dart';
 import '../data/daily.dart';
 import '../data/endgame.dart';
 import '../data/features.dart';
 import 'account_sheet.dart';
+import 'boss_book.dart';
 import 'coach.dart';
 import 'endgame_sheets.dart';
 import '../data/species.dart';
@@ -329,6 +331,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     ];
     // Défi « Sans filet » : les coffres donnent aussi des perles.
     if (player.activeCurses.contains(Curse.sansFilet) && rewards.isNotEmpty) player.addPearls((2.5 * rewards.fold<int>(0, (a, r) => a + r.tier.weight)).ceil());
+    final fight = outcome.boss;
+    final stars = fight == null ? const <BossStar>[] : player.recordBossFight(fight);
     final wandererPearls = outcome.wandererCaught ? player.beatWanderer() : 0;
     final apexCount = player.apexMode ? results.where((c) => c.species.boss).length : 0;
     final records = player.recordDiveResults(
@@ -360,6 +364,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           pearls: wandererPearls,
           mult: outcome.catches.fold<double>(1, (a, h) => max(a, h.mult)));
     }
+    if (stars.isNotEmpty && mounted) await showBossResult(context, player, fight!, won: stars);
     if (records.isNotEmpty && mounted) await showNewRecords(context, records);
     if (player.level > before && mounted) await showLevelUp(context, player, before, player.level);
     if (outcome.sharkAte && mounted) await _hullPopup(outcome.maxDepth);

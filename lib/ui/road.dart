@@ -10,6 +10,7 @@ import '../game/boat_painter.dart';
 import '../game/feel.dart';
 import '../lang.dart';
 import '../state/player.dart';
+import 'boss_book.dart';
 import 'fx.dart' show SunburstPainter, drawPendingCards, showCardUpgradePick;
 import 'sheets.dart' show FishIcon;
 import 'theme.dart';
@@ -511,8 +512,16 @@ class _RegionBanner extends StatelessWidget {
     final w = region.world;
     final open = w == 0 || player.worldUnlocked(w);
     final fish = allSpecies.where((s) => s.world == w && s.boss).elementAtOrNull(region == RoadRegion.large ? 3 : 1);
+    final (got, all) = player.bossStarsOf(w);
     return Center(
-      child: Container(
+      child: GestureDetector(
+        onTap: open
+            ? () {
+                Feel.play(Sfx.clic);
+                showBossBook(context, player, world: w);
+              }
+            : null,
+        child: Container(
         height: 104,
         margin: const EdgeInsets.symmetric(horizontal: 18),
         padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
@@ -526,6 +535,10 @@ class _RegionBanner extends StatelessWidget {
           Expanded(
             child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
               FittedBox(fit: BoxFit.scaleDown, child: Text(region.label, style: Sea.titleStyle.copyWith(fontSize: 22))),
+              if (open && region != RoadRegion.crique) ...[
+                const SizedBox(height: 6),
+                BossStarCount(got, all),
+              ],
               if (!open) ...[
                 const SizedBox(height: 4),
                 Row(children: [
@@ -544,6 +557,7 @@ class _RegionBanner extends StatelessWidget {
           ),
           if (fish != null) FishIcon(species: fish, size: 116, silhouette: !open),
         ]),
+        ),
       ),
     );
   }

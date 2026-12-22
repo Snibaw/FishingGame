@@ -74,6 +74,7 @@ class _BlindFight extends _HuntFight {
         Feel.light();
       }
       if (_age > _time) {
+        errors++;
         final missed = spots.where((s) => !s.hit && !s.decoy).length;
         capture -= 0.05 * missed;
         g._floaters.add(_Floater(tr('Trop lent !', 'Too slow!'), g.size.x / 2, g.camY + g.size.y * 0.4, const Color(0xFFFF8A80), big: true));
@@ -140,6 +141,7 @@ class _BlindFight extends _HuntFight {
     }
     if (best == null) return;
     if ((best.at - p).distance > 58) {
+      errors++;
       capture -= 0.045;
       Feel.light();
       g._floaters.add(_Floater(tr('À côté !', 'Missed!'), p.dx, p.dy + g.camY - 24, const Color(0xFFFF8A80)));
@@ -338,6 +340,7 @@ class _StrokeFight extends _HuntFight {
   }
 
   void _fail(String why, double cost) {
+    errors++;
     capture -= _isApex ? cost * 1.4 : cost;
     shake = 0.3;
     Feel.heavy();

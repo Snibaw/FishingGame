@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:fishing_evolved/data/boss_stars.dart';
 import 'package:fishing_evolved/data/cards.dart';
 import 'package:fishing_evolved/data/endgame.dart';
 import 'package:fishing_evolved/data/fleet.dart';
@@ -260,5 +261,24 @@ void main() {
     expect(again.reachOf(0), 1224);
     expect(again.worldCycleReach, 820);
     expect(again.bestDepthOf(0), 612);
+  });
+
+  test('étoiles de boss : payées une fois, gardées à la sauvegarde, première offerte aux anciennes parties', () async {
+    final p = Player();
+    final before = p.pearls;
+    expect(p.recordBossFight(const BossResult('boss_crabe', won: false, errors: 3, seconds: 9)), isEmpty);
+    expect(p.recordBossFight(const BossResult('boss_crabe', won: true, errors: 2, seconds: 9)), [BossStar.beaten, BossStar.fast]);
+    expect(p.recordBossFight(const BossResult('boss_crabe', won: true, errors: 0, seconds: 99)), [BossStar.clean]);
+    expect(p.recordBossFight(const BossResult('boss_crabe', won: true, errors: 0, seconds: 9)), isEmpty);
+    expect(p.pearls - before, BossStar.values.fold(0, (n, s) => n + s.pearls));
+    expect(p.bossStarsOf(0).$1, 3);
+    final again = Player();
+    await again.importSave(p.exportSave());
+    expect(again.bossStars, p.bossStars);
+
+    p.beatBoss('boss_dorade');
+    final old = jsonDecode(p.exportSave()) as Map<String, dynamic>..remove('bossStars');
+    await again.importSave(jsonEncode(old));
+    expect(again.bossStars, {'boss_dorade': BossStar.beaten.bit});
   });
 }

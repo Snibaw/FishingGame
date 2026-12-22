@@ -85,6 +85,9 @@ class _BossFight implements _Fight {
   /// Barre de capture, façon Stardew Valley : elle se vide toute seule, les « Parfait » la remplissent.
   /// Pleine : il est pris. Vide : il s'échappe. Plus de cœurs ni d'air pendant le combat.
   double capture = 0.35;
+
+  /// Erreurs du combat : sans aucune, il rapporte une étoile.
+  int errors = 0;
   double get hp => 1 - capture;
   double t = 0;
   final List<_WeakPoint> points = [];
@@ -526,6 +529,7 @@ class _BossFight implements _Fight {
         Feel.play(Sfx.ferre, volume: 0.6);
       } else {
         streak = 0;
+        errors++;
         Feel.light();
         if (_twist == _Twist.temper) {
           _temper = 3;
@@ -568,6 +572,7 @@ class _BossFight implements _Fight {
   }
 
   void _late(Offset at) {
+    errors++;
     streak = 0;
     capture = max(0.0, capture - 0.04);
     _shift += 2;
@@ -576,6 +581,7 @@ class _BossFight implements _Fight {
   }
 
   void _miss(String text) {
+    errors++;
     capture = max(0.0, capture - 0.1);
     streak = 0;
     harpoon *= 0.5;
@@ -586,6 +592,7 @@ class _BossFight implements _Fight {
   }
 
   void _win() {
+    g._bossOver(fish, won: true, errors: errors);
     g._boss = null;
     g.hooked = null;
     g.flash = 0.8;
@@ -609,6 +616,7 @@ class _BossFight implements _Fight {
       g._showBanner(tr('Seconde chance !', 'Second chance!'), 1.8, const Color(0xFFFFD166));
       return;
     }
+    g._bossOver(fish, won: false, errors: errors);
     g._boss = null;
     for (final f in g.caughtFish) {
       g._release(f);

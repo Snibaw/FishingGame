@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flame/game.dart' show GameWidget;
+import 'package:fishing_evolved/data/boss_stars.dart';
 import 'package:fishing_evolved/data/features.dart';
 import 'package:fishing_evolved/data/species.dart';
 import 'package:fishing_evolved/data/upgrades.dart';
@@ -16,7 +17,7 @@ import 'package:fishing_evolved/lang.dart';
 import 'package:fishing_evolved/state/dive_setup.dart';
 import 'package:fishing_evolved/state/online.dart';
 import 'package:fishing_evolved/state/player.dart';
-import 'package:fishing_evolved/ui/boss_trial.dart';
+import 'package:fishing_evolved/ui/boss_book.dart';
 import 'package:fishing_evolved/ui/cards_sheet.dart';
 import 'package:fishing_evolved/ui/endgame_sheets.dart' show showEstateSheet;
 import 'package:fishing_evolved/ui/home_screen.dart';
@@ -40,7 +41,14 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
   'bestiaire': showBestiarySheet,
   'port': showPortSheet,
   'route': showRoad,
-  'essai': showBossTrial,
+  'boss': (c, p) {
+    for (final (i, b) in bossLadderOf(p.world).take(5).indexed) {
+      p.recordBossFight(BossResult(b.id, won: i < 4, errors: i % 2, seconds: i < 2 ? 5 : 90));
+    }
+    showBossBook(c, p);
+  },
+  'etoiles': (c, p) => showBossResult(c, p, const BossResult('boss_kraken', won: true, errors: 0, seconds: 12.4), won: p.recordBossFight(const BossResult('boss_kraken', won: true, errors: 0, seconds: 12.4))),
+  'essai': (c, p) => showBossBook(c, p, test: true),
   'ascension': showAscensionSheet,
   'boutique': showShopSheet,
   'bateaux': showSkinsSheet,
@@ -123,7 +131,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
         if (_env('TUTO', '0') == '0') {
           game.stats.cards
-            ..bossTutosSeen = {'mer_aveugle', 'mer_trait', 'preh_zone', 'preh_lane', 'preh_traque', 'preh_yeux', 'preh_gueule', 'volc_forge', 'volc_pulse', 'volc_reverse', 'volc_geyser', 'volc_crater', 'astral_const', 'astral_eclipse', 'astral_sing', 'abyss_memory', 'abyss_crunch'}
+            ..bossTutosSeen = {'mer_aveugle', 'mer_trait', 'preh_zone', 'preh_lane', 'preh_traque', 'preh_yeux', 'preh_gueule', 'volc_pulse', 'volc_reverse', 'volc_geyser', 'volc_marteau', 'volc_cheminees', 'volc_coeur', 'astral_eclipse', 'astral_derive', 'astral_fronde', 'astral_memoire', 'astral_crunch'}
             ..bossTutorial = false
             ..harpoonTutorial = false;
         }
@@ -133,7 +141,7 @@ void main() {
         for (var i = 0; i < (double.parse(_env('SECONDES', '3')) * 30).round(); i++) {
           final f = game.debugFight;
           final at = f?.at;
-          if (at == null || f!.tap) {
+          if (at == null || f!.tap || f.beat) {
             if (down) game.pointerUp(1);
             down = false;
           }

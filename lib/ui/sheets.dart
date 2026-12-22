@@ -22,6 +22,7 @@ import '../state/online.dart';
 import '../state/updates.dart';
 import '../state/player.dart';
 import 'aquarium.dart';
+import 'boss_book.dart';
 import 'fx.dart' show CardStars, SizeCompare;
 import 'stats_sheet.dart' show showStatsSheet;
 import 'theme.dart';
@@ -2346,7 +2347,12 @@ class _RegionBand extends StatelessWidget {
                   style: TextStyle(color: text, fontWeight: FontWeight.w800, fontSize: 14)),
             ),
             for (final b in bosses)
-              Padding(
+              GestureDetector(
+                onTap: () {
+                  Feel.play(Sfx.clic);
+                  showBossBook(context, player);
+                },
+                child: Padding(
                 padding: const EdgeInsets.only(left: 6),
                 child: Stack(clipBehavior: Clip.none, children: [
                   Container(
@@ -2387,6 +2393,7 @@ class _RegionBand extends StatelessWidget {
                     ),
                   ),
                 ]),
+                ),
               ),
           ]),
         ],

@@ -901,11 +901,3 @@ Species bossAbove(Species s) {
   final i = _bossShare.lastIndexWhere((d) => d <= s.minDepth);
   return ladder[max(0, i)];
 }
-
-int? _fightOf(Species s, int world) => !s.boss || s.world != world ? null : min(2, bossTier(s));
-
-/// Combat d'un boss des mers volcaniques : 0 forge thermique, 1 geysers, 2 cratère en éruption.
-int? volcanicFight(Species s) => _fightOf(s, 2);
-
-/// Combat d'un boss de la mer astrale : 0 constellation, 1 éclipses et rayons, 2 singularité.
-int? astralFight(Species s) => _fightOf(s, 3);
