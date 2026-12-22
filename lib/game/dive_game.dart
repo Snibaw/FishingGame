@@ -12,6 +12,7 @@ import '../lang.dart';
 import 'feel.dart';
 
 import '../data/boss_stars.dart';
+import '../data/boss_voices.dart';
 import '../data/cards.dart';
 import '../data/crew.dart';
 import '../data/daily.dart';
@@ -632,6 +633,8 @@ class DiveGame extends FlameGame {
   BossResult? _bossResult;
 
   void _bossOver(SwimmingFish f, {required bool won, required int errors}) {
+    // Il s'échappe en poussant son cri.
+    if (!won && f.s.boss) Feel.cry(bossCry(f.s));
     if (!f.s.boss || f.wanderer) return;
     _bossResult = BossResult(f.s.id, won: won, errors: errors + (secondChanceUsed ? 1 : 0), seconds: _bossSeconds, apex: stats.apexMode, rescued: secondChanceUsed);
   }
@@ -1280,7 +1283,11 @@ class DiveGame extends FlameGame {
             2.4,
             f.s.boss ? const Color(0xFFFF8A65) : (f.variant.announced ? f.variant.color : f.s.rarity.color));
         Feel.medium();
-        Feel.play(Sfx.rarete);
+        if (f.s.boss) {
+          Feel.cry(bossCry(f.s), volume: 0.6);
+        } else {
+          Feel.rare(f.variant.name);
+        }
       }
     }
     for (var i = booms.length - 1; i >= 0; i--) {
@@ -2193,6 +2200,7 @@ class DiveGame extends FlameGame {
         ..wanderer = true);
       _showBanner(tr('Boss errant : ${s.name} !', 'Roaming boss: ${s.name}!'), 2.4, const Color(0xFFFFD166));
       Feel.play(Sfx.legendaire);
+      Feel.cry(bossCry(s));
       Feel.heavy();
     }
     // Chaque boss attend à sa profondeur, une fois par plongée (fenêtre vérifiée sur l'intervalle parcouru).
@@ -3028,6 +3036,7 @@ class DiveGame extends FlameGame {
   /// Combat d'un boss : une mécanique par palier de chaque monde.
   void _startBoss(SwimmingFish f) {
     _foe = f.s;
+    Feel.cry(bossCry(f.s));
     _bossSeconds = 0;
     _inverted = false;
     final tier = bossTier(f.s);

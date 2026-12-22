@@ -81,6 +81,14 @@ class _CoopScreenState extends State<CoopScreen> {
     super.dispose();
   }
 
+  /// Les niveaux à boss et leur cri.
+  static const _bossCries = {
+    CoopKind.espadons: 'cri_poisson_0',
+    CoopKind.nautile: 'cri_tentacule_1',
+    CoopKind.ver: 'cri_serpent_2',
+    CoopKind.devoreur: 'cri_astre_3',
+  };
+
   CoopPhase _before = CoopPhase.joining;
   void _news() {
     if (!mounted) return;
@@ -90,7 +98,9 @@ class _CoopScreenState extends State<CoopScreen> {
         Feel.play(Sfx.echappe);
         Feel.heavy();
       }
-      Feel.scene(boss: room.phase == CoopPhase.run && const {CoopKind.espadons, CoopKind.nautile, CoopKind.ver, CoopKind.devoreur}.contains(room.run?.level.kind), deep: false);
+      final cry = room.phase == CoopPhase.run ? _bossCries[room.run?.level.kind] : null;
+      Feel.scene(boss: cry != null, deep: false);
+      if (cry != null) Feel.cry(cry);
     }
     _before = room.phase;
     setState(() {});

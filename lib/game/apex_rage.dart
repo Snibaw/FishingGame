@@ -28,6 +28,8 @@ extension _ApexRage on DiveGame {
       _roared = true;
       Feel.heavy();
       Feel.play(Sfx.legendaire);
+      final foe = hooked;
+      if (foe != null) Feel.cry(bossCry(foe.s));
       Feel.play(Sfx.rebond);
     }
   }

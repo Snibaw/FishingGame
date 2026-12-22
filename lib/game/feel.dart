@@ -70,6 +70,7 @@ class Feel {
   static final _sounds = SoundBank();
   static LoopTrack? _ambient;
   static Ambience? _ambience;
+  static String? _ambientFile;
 
   /// Deux lecteurs : la nouvelle musique monte pendant que l'ancienne s'éteint.
   static final List<LoopTrack> _decks = [];
@@ -118,7 +119,11 @@ class Feel {
     final ann = prefs.getStringList('reglage_annonces');
     if (ann != null) announces = ann.toSet();
     try {
-      await _sounds.load([...Sfx.values.map((s) => s.file), for (var i = 0; i < reelSteps; i++) 'moulinet_$i']);
+      await _sounds.load([
+        ...Sfx.values.map((s) => s.file),
+        for (var i = 0; i < reelSteps; i++) 'moulinet_$i',
+        for (final v in _announcedVariants) 'var_$v',
+      ]);
       _ambient = LoopTrack();
       for (var i = 0; i < 2; i++) {
         _decks.add(LoopTrack());
@@ -146,9 +151,41 @@ class Feel {
     } catch (_) {}
   }
 
+  /// Variantes qui ont leur propre annonce.
+  static const _announcedVariants = ['argente', 'dore', 'arcEnCiel', 'fantome', 'shiny'];
+
+  /// L'annonce d'une variante rare ; le scintillement commun pour le reste.
+  static void rare(String variant) {
+    if (!_announcedVariants.contains(variant)) return play(Sfx.rarete);
+    if (!soundOn || soundVolume <= 0) return;
+    try {
+      _sounds.play('var_$variant', soundVolume);
+    } catch (_) {}
+  }
+
+  /// Les cris de boss sont nombreux : chacun n'est chargé qu'à la première rencontre.
+  static final Map<String, Future<void>> _cries = {};
+
+  static Future<void>? _loadCry(String name) {
+    // Pas d'audio : rien à charger.
+    if (_ambient == null) return null;
+    return _cries[name] ??= _sounds.load([name]).catchError((Object _) {
+      _cries.remove(name);
+    });
+  }
+
+  /// Le cri d'un boss (nom donné par bossCry, lib/data/boss_voices.dart).
+  static void cry(String name, {double volume = 1}) {
+    if (!soundOn || soundVolume <= 0) return;
+    _loadCry(name)?.then((_) => _sounds.play(name, volume * soundVolume)).catchError((Object _) {});
+  }
+
   /// Boucle d'ambiance (vagues ou grondement) et musique du lieu.
   static Future<void> ambience(Ambience a, {int world = 0}) async {
-    final moved = _ambience != a;
+    // Sous l'eau, chaque monde a son propre fond sonore.
+    final file = a == Ambience.fond && world > 0 ? 'ambiance_fond_${world.clamp(1, 3)}' : 'ambiance_${a.name}';
+    final moved = _ambientFile != file;
+    _ambientFile = file;
     _ambience = a;
     _world = world;
     _deep = false;
@@ -157,7 +194,8 @@ class Feel {
     final p = _ambient;
     if (p == null || !moved) return;
     try {
-      await p.loadSound('ambiance_${a.name}');
+      await p.loadSound(file);
+      if (_ambientFile != file) return;
       await p.setVolume(_ambientVolume);
       if (soundOn && !_paused) await p.resume();
     } catch (_) {}
