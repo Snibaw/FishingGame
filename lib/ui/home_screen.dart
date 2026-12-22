@@ -12,7 +12,6 @@ import '../data/daily.dart';
 import '../data/endgame.dart';
 import '../data/features.dart';
 import 'account_sheet.dart';
-import 'boss_book.dart';
 import 'coach.dart';
 import 'crew_deck.dart';
 import 'crew_sheet.dart';
@@ -39,6 +38,7 @@ import '../game/notifier.dart';
 import 'dive_screen.dart';
 import 'town.dart';
 import 'road.dart';
+import 'dive_report.dart';
 import 'fx.dart';
 import 'seagull.dart';
 import 'sheets.dart';
@@ -377,41 +377,58 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         catches: results, maxDepth: outcome.maxDepth, chests: outcome.chests.length, dodges: outcome.perfectDodges, bestCombo: outcome.bestCombo);
     Online.instance.flush();
     final giftedTo = outcome.chests.isEmpty ? null : Crew.instance.shareChest(fx.giftsPerDay, _rng);
-    player.logDive(DiveLog(
-      time: DateTime.now(),
-      depth: outcome.maxDepth,
-      gold: results.fold<int>(0, (a, c) => a + c.value),
-      fish: [for (final c in results) c.species.name],
-      note: [
+    final note = [
         if (newBosses.isNotEmpty) tr('Première victoire contre ${newBosses.join(', ')} : un tirage de carte offert', 'First win against ${newBosses.join(', ')}: a free card draw'),
         if (giftedTo != null) tr('Trésor partagé : un petit coffre offert à $giftedTo', 'Shared treasure: a small chest sent to $giftedTo'),
         if (wandererPearls > 0) tr('Boss errant vaincu : +$wandererPearls perles', 'Roaming boss beaten: +$wandererPearls pearls'),
         if (apexCount > 0) tr('Boss Apex vaincu${apexCount > 1 ? 's' : ''} ($apexCount) : bonus de perles', 'Apex boss${apexCount > 1 ? 'es' : ''} beaten ($apexCount): bonus pearls'),
         if (outcome.chestsLost > 0) outcome.chestsLost > 1 ? tr('${outcome.chestsLost} coffres perdus', '${outcome.chestsLost} chests lost') : tr('Coffre perdu', 'Chest lost'),
-      ].join('\n'),
+    ];
+    player.logDive(DiveLog(
+      time: DateTime.now(),
+      depth: outcome.maxDepth,
+      gold: results.fold<int>(0, (a, c) => a + c.value),
+      fish: [for (final c in results) c.species.name],
+      note: note.join('\n'),
     ));
-    // Mise en scène pour les belles prises seulement : le reste est dans le butin de plongée.
-    for (final c in results.where((c) => c.worthReveal)) {
-      if (!mounted) return;
-      await showCatchReveal(context, c);
+    // Un seul bilan pour tout : prises, coffres, étoiles, records, niveau, et ce qui a arrêté la descente.
+    var again = false;
+    if (mounted) {
+      again = await showDiveReport(
+          context,
+          player,
+          DiveReport(
+            depth: outcome.maxDepth,
+            catches: results,
+            chests: rewards,
+            mult: outcome.catches.fold<double>(1, (a, h) => max(a, h.mult)),
+            levelBefore: before,
+            pearls: wandererPearls,
+            fight: fight,
+            stars: stars,
+            records: records,
+            hull: outcome.sharkAte ? _hullMessage(outcome.maxDepth) : null,
+            notes: note,
+            goal: _nextGoal(outcome.maxDepth),
+          ));
     }
-    if (mounted) await openDiveChests(context, rewards);
-    if ((rewards.isNotEmpty || results.isNotEmpty) && mounted) {
-      await showDiveLoot(context,
-          depth: outcome.maxDepth,
-          catches: results,
-          chests: rewards,
-          pearls: wandererPearls,
-          mult: outcome.catches.fold<double>(1, (a, h) => max(a, h.mult)));
-    }
-    if (stars.isNotEmpty && mounted) await showBossResult(context, player, fight!, won: stars);
-    if (records.isNotEmpty && mounted) await showNewRecords(context, records);
-    if (player.level > before && mounted) await showLevelUp(context, player, before, player.level);
-    if (outcome.sharkAte && mounted) await _hullPopup(outcome.maxDepth);
     // Une carte débloquée s'ouvre tout de suite : le choix est obligatoire.
     await _pickPendingCards();
     await _dailyGift();
     await _pickAscensionCard();
+    if (again && mounted) await _dive();
+  }
+
+  /// Le prochain but montré au bilan : le boss qui attend un peu plus bas, sinon le but de l'accueil.
+  String? _nextGoal(double depth) {
+    final hull = player.levelOf(Upgrade.coque) > 0 || player.world == 1;
+    for (final b in bossLadderOf(player.world)) {
+      final d = b.minDepth.round();
+      if (player.bossesBeaten.contains(b.id) || d <= depth.round()) continue;
+      if (d >= trenchDepth && !hull) break;
+      return tr('Encore ${d - depth.round()} m pour trouver ${b.name}', '${d - depth.round()} m more to find ${b.name}');
+    }
+    return _goal();
   }
 
   /// Écran d'ascension, puis la carte améliorée offerte.
@@ -889,8 +906,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   /// Réglages : son et vibrations.
-  /// Le monstre a gobé l'hameçon (1200 m ou 2000 m) : on affiche le véritable prérequis bloquant.
-  Future<void> _hullPopup(double maxDepth) {
+  /// Le monstre a gobé l'hameçon (1200 m ou 2000 m) : le véritable prérequis bloquant.
+  String _hullMessage(double maxDepth) {
     final w = player.world;
     final String msg;
     if (maxDepth >= abyssDepth && !player.abyssUnlocked) {
@@ -908,23 +925,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     } else {
       msg = tr('Améliore ta canne à pêche pour descendre plus bas', 'Upgrade your fishing rod to go deeper');
     }
-    return showDialog<void>(
-      context: context,
-      builder: (d) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: WoodPanel(
-          padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(tr('Trop profond !', 'Too deep!'),
-                textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w900, fontSize: 22)),
-            const SizedBox(height: 10),
-            _GoalPill(text: msg),
-            const SizedBox(height: 16),
-            RopeButton(label: tr('Compris', 'Got it'), width: 200, height: 52, fontSize: 18, onTap: () => Navigator.pop(d)),
-          ]),
-        ),
-      ),
-    );
+    return msg;
   }
 
   /// L'objectif en bulle : le texte, et la carte des régions pour s'y retrouver.

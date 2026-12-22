@@ -117,6 +117,8 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   rouvrent aux niveaux 50, 100 et 250.
 - **Cartes :** cinq niveaux au plus, montés avec des doublons et des perles. 10 emplacements, plus 2 par ascension.
   Une carte de zone ou de famille sert dans les quatre mondes.
+- **Ferrage :** une espèce à 3 étoiles de maîtrise se ferre d’un seul geste (prise éclair). Sans sortir de la zone, prise parfaite :
+  +25 % d’or. Après la plongée, un seul bilan avec « Replonger » et le prochain but.
 - **Échangeur :** écailles vers or uniquement. L'or échangé ne compte ni dans les records ni dans les quêtes.
 - **Quêtes :** trois par jour plus un bonus ; elles remplacent aussi les contrats. Les récompenses suivent la
   meilleure plongée du cycle dans le monde en cours.
