@@ -26,6 +26,8 @@ part 'apex_rage.dart';
 part 'boosts.dart';
 part 'boss_fight.dart';
 part 'prehistoric_fights.dart';
+part 'sea_fights.dart';
+part 'chase_fights.dart';
 part 'volcanic_fights.dart';
 part 'astral_fights.dart';
 part 'abyss_fights.dart';
@@ -1707,6 +1709,17 @@ class DiveGame extends FlameGame {
     return f;
   }
 
+  /// Combat en cours, pour les essais automatiques : où mettre le doigt, s'il faut taper, et la barre de capture.
+  @visibleForTesting
+  ({Offset? at, bool tap, double capture})? get debugFight => switch (_boss) {
+        final _BossFight b => (at: b.ideal(), tap: true, capture: b.capture),
+        final _HuntFight b => (at: b.ideal(), tap: b is _BlindFight, capture: b.capture),
+        _ => null,
+      };
+
+  @visibleForTesting
+  bool get debugExplaining => _bossTutoKey != null;
+
   /// Lance tout de suite le combat contre ce boss (essai depuis les réglages, tests).
   void startBossTrial(Species s) {
     if (!_ready) _init();
@@ -2777,50 +2790,53 @@ class DiveGame extends FlameGame {
 
   static String _fmtMult(double m) => m.toStringAsFixed(2).dec;
 
+  /// Combat d'un boss de la mer (on chasse) ou de la mer préhistorique (on est chassé) : un par palier.
+  void _startSeaBoss(SwimmingFish f) {
+    _inverted = false;
+    final tier = bossTier(f.s);
+    // Le boss errant garde ses propres combats : le sonar en mer, la porte en préhistoire.
+    if (f.wanderer && tier > 0) {
+      _boss = realm == 0 ? _AbyssSonarFight(this, f) : _AbyssShellFight(this, f);
+      _showBossTuto(realm == 0 ? 'abyss_sonar' : 'abyss_shell');
+      return;
+    }
+    final (fight, tuto) = switch ((realm, tier)) {
+      (0, <= 2) => (
+          _BossFight(this, f, tier - 1, tutorial: stats.cards.bossTutorial && !bossTutoSeen, harpoonTutorial: stats.cards.harpoonTutorial && !harpoonTutoSeen),
+          null
+        ),
+      (0, 3) => (_BlindFight(this, f), 'mer_aveugle'),
+      (0, _) => (_StrokeFight(this, f), 'mer_trait'),
+      (_, 0) => (_RedZoneFight(this, f), 'preh_zone'),
+      (_, 1) => (_LaneFight(this, f), 'preh_lane'),
+      (_, 2) => (_TrackerFight(this, f), 'preh_traque'),
+      (_, 3) => (_EyesFight(this, f), 'preh_yeux'),
+      _ => (_JawsFight(this, f), 'preh_gueule'),
+    };
+    _boss = fight;
+    if (tuto != null) _showBossTuto(tuto);
+    _showBanner(realm == 0 ? tr('Combat de boss !', 'Boss fight!') : tr('Il te chasse !', 'It hunts you!'), 1.6, const Color(0xFFFF8A65));
+  }
+
   void _startFinalReel() {
     _cleanReel = true;
     final f = _hardest;
     hooked = f;
     phase = DivePhase.reeling;
     if (_apexBoss) _startRage();
-    final tier = bossTier(f.s);
-    if (f.s.boss && f.s.minDepth >= abyssDepth && realm != 2) {
+    if (f.s.boss && (realm == 0 || realm == 1)) return _startSeaBoss(f);
+    if (f.s.boss && f.s.minDepth >= abyssDepth && realm == 3) {
       _inverted = false;
       final deep = f.s.minDepth >= hadalDepth;
-      if (realm == 0) {
-        _boss = deep ? _AbyssPressureFight(this, f) : _AbyssSonarFight(this, f);
-        _showBossTuto(deep ? 'abyss_pressure_v2' : 'abyss_sonar');
-        _showBanner(
-            deep ? tr('Pression écrasante : attrape les bulles d\'air !', 'Crushing pressure: catch the air bubbles!') : tr('Sonar aveugle : suis les échos du ping !', 'Blind sonar: follow the ping echoes!'),
-            2.2,
-            const Color(0xFF4DD0E1));
-      } else if (realm == 1) {
-        _boss = deep ? _AbyssLabyrinthFight(this, f) : _AbyssShellFight(this, f);
-        _showBossTuto(deep ? 'abyss_labyrinth' : 'abyss_shell');
-        _showBanner(
-            deep ? tr('Labyrinthe : rejoins la sortie dorée !', 'Labyrinth: reach the golden exit!') : tr('Ferme la porte au bon moment !', 'Close the door at the right time!'),
-            2.2,
-            deep ? const Color(0xFFFFD54F) : const Color(0xFFFFB74D));
-      } else {
-        _boss = deep ? _AbyssBigCrunchFight(this, f) : _AbyssMemoryConstellationFight(this, f);
-        _showBossTuto(deep ? 'abyss_crunch' : 'abyss_memory');
-        _showBanner(
-            deep ? tr('Expansion et Big Crunch : éloigne-toi du cœur !', 'Expansion and Big Crunch: get away from the core!') : tr('Mémorise la constellation puis relie-la !', 'Memorize the constellation, then link it!'),
-            2.2,
-            const Color(0xFF80D8FF));
-      }
+      _boss = deep ? _AbyssBigCrunchFight(this, f) : _AbyssMemoryConstellationFight(this, f);
+      _showBossTuto(deep ? 'abyss_crunch' : 'abyss_memory');
+      _showBanner(
+          deep ? tr('Expansion et Big Crunch : éloigne-toi du cœur !', 'Expansion and Big Crunch: get away from the core!') : tr('Mémorise la constellation puis relie-la !', 'Memorize the constellation, then link it!'),
+          2.2,
+          const Color(0xFF80D8FF));
       return;
     }
-    _inverted = prehistoric && (!f.s.boss || prehistoricFight(f.s) == 0);
-    if (prehistoric && f.s.boss && !_inverted) {
-      // Romain : boss moyens = zones rondes, boss profonds = charges en lignes (plus dures).
-      final kind = prehistoricFight(f.s);
-      _boss = kind == 1 ? _RedZoneFight(this, f) : _LaneFight(this, f);
-      _showBossTuto(kind == 1 ? 'preh_zone' : 'preh_lane');
-      _showBanner(kind == 1 ? tr('Sors des zones rouges avant qu\'il morde !', 'Leave the red zones before it bites!') : tr('Il charge ! Sors des lignes rouges', 'It charges! Leave the red lines'), 2.2,
-          const Color(0xFFFF8A65));
-      return;
-    }
+    _inverted = prehistoric;
     if (realm == 2 && (!f.s.boss || volcanicFight(f.s) == 0)) {
       _boss = _ThermalForgeFight(this, f);
       if (f.s.boss) _showBossTuto('volc_forge');
@@ -2865,13 +2881,6 @@ class DiveGame extends FlameGame {
           const Color(0xFFB388FF));
       return;
     }
-    if (tier != null) {
-      // Les boss profonds ont « évolué » : combat de points faibles.
-      _boss = _BossFight(this, f, tier,
-          tutorial: stats.cards.bossTutorial && !bossTutoSeen, harpoonTutorial: stats.cards.harpoonTutorial && !harpoonTutoSeen);
-      _showBanner(tr('Combat de boss !', 'Boss fight!'), 1.6, const Color(0xFFFF8A65));
-      return;
-    }
     // Plus la grappe est grosse, plus le combat est dur (+10 % par poisson en plus).
     reelDifficulty = _difficultyOf(f) * (1 + 0.1 * (caughtFish.length - 1));
     reelStyle = ReelStyle.of(f.s);
@@ -2898,8 +2907,7 @@ class DiveGame extends FlameGame {
       reelFish = reelZone + stats.reelZone / 2 < 0.5 ? 0.92 : 0.08;
       reelSpeed = 1;
       _invT = 0;
-      if (f.s.boss) reelDifficulty *= 1.2;
-      _showBanner(f.s.boss ? tr('Combat de boss ! Il te chasse !', 'Boss fight! It hunts you!') : tr('Il te chasse ! Garde-le hors de la zone !', 'It hunts you! Keep it out of the zone!'), 2, const Color(0xFFFF8A65));
+      _showBanner(tr('Il te chasse ! Garde-le hors de la zone !', 'It hunts you! Keep it out of the zone!'), 2, const Color(0xFFFF8A65));
       _maybeReelRulesTuto();
       return;
     }
@@ -2914,8 +2922,8 @@ class DiveGame extends FlameGame {
     _maybeReelRulesTuto();
     if (_tensionTuto) return;
     // La feinte se comprend toute seule : pas de texte pour elle.
-    if (f.s.boss || caughtFish.length > 1 || reelStyle != ReelStyle.feinte) {
-      _showBanner(f.s.boss ? tr('Combat de boss !', 'Boss fight!') : (caughtFish.length > 1 ? tr('Ferre le plus coriace !', 'Reel in the toughest one!') : reelStyle.intro), 2);
+    if (caughtFish.length > 1 || reelStyle != ReelStyle.feinte) {
+      _showBanner(caughtFish.length > 1 ? tr('Ferre le plus coriace !', 'Reel in the toughest one!') : reelStyle.intro, 2);
     }
   }
 
@@ -3792,9 +3800,29 @@ class DiveGame extends FlameGame {
 
   void _drawBossTutoOverlay(Canvas canvas, double w, double h) {
     final (title, text) = switch (_bossTutoKey) {
+      'mer_aveugle' => (
+          tr('La chasse à l\'aveugle', 'Blind hunt'),
+          tr('Il fait noir. Un ping éclaire ses points\nune demi-seconde : retiens-les,\npuis touche-les dans le noir.', 'It\'s dark. A ping lights its points\nfor half a second: remember them,\nthen tap them in the dark.')
+        ),
+      'mer_trait' => (
+          tr('La mise à mort', 'The final strike'),
+          tr('Pose le doigt sur le 1 et trace un seul trait\nà travers tous les numéros, dans l\'ordre.\nNe lève pas le doigt !', 'Put your finger on 1 and draw a single stroke\nthrough every number, in order.\nDon\'t lift your finger!')
+        ),
+      'preh_traque' => (
+          tr('La traque', 'The hunt'),
+          tr('Il refait ton chemin, juste derrière toi.\nNe t\'arrête pas et ne repasse pas au même endroit.\nSes écailles dorées l\'épuisent : attrape-les !', 'It follows your path, right behind you.\nDon\'t stop and don\'t cross your own trail.\nIts golden scales wear it out: grab them!')
+        ),
+      'preh_yeux' => (
+          tr('Les yeux dans le noir', 'Eyes in the dark'),
+          tr('On ne voit que ses yeux au bord de l\'écran.\nQuand ils rougissent, il charge droit sur toi :\nécarte-toi tout de suite !', 'You only see its eyes at the edge of the screen.\nWhen they turn red, it charges straight at you:\nmove away at once!')
+        ),
+      'preh_gueule' => (
+          tr('La gueule', 'The jaws'),
+          tr('Sa gueule se referme sur tout l\'écran.\nMets-toi dans le trou entre deux dents,\npuis fuis-le jusqu\'à la morsure suivante.', 'Its jaws close over the whole screen.\nGet into the gap between two teeth,\nthen flee until the next bite.')
+        ),
       'preh_zone' => (
           tr('Zones de morsure', 'Bite zones'),
-          tr('Le boss vise des cercles rouges.\nDéplace ton doigt pour en sortir avant qu\'il morde !\nÉvite les morsures pour le capturer.', 'The boss aims red circles.\nMove your finger out before it bites!\nAvoid the bites to capture it.')
+          tr('Le boss vise des cercles rouges.\nDéplace ton doigt pour en sortir avant qu\'il morde !\nDeux morsures, et il s\'échappe.', 'The boss aims red circles.\nMove your finger out before it bites!\nTwo bites and it gets away.')
         ),
       'preh_lane' => (
           tr('Charges en ligne', 'Line charges'),
@@ -3832,21 +3860,9 @@ class DiveGame extends FlameGame {
           tr('Sonar aveugle', 'Blind sonar'),
           tr('Le boss est invisible dans le noir.\nUn ping sonar révèle la zone verte un court instant !\nEn phase 2, la zone verte devient nettement plus petite.', 'The boss is invisible in the dark.\nA sonar ping reveals the green zone for a moment!\nIn phase 2, the green zone gets much smaller.')
         ),
-      'abyss_pressure' || 'abyss_pressure_v2' => (
-          tr('Pression écrasante', 'Crushing pressure'),
-          tr('Glisse ton doigt sur la barre horizontale pour suivre\nla zone verte et intercepter les bulles montantes.\nPhase 2 : contrôles inversés. Phase 3 : plus rapide !', 'Slide your finger on the horizontal bar to follow\nthe green zone and catch the rising bubbles.\nPhase 2: reversed controls. Phase 3: faster!')
-        ),
       'abyss_shell' => (
           tr('La Porte', 'The Door'),
           tr('Le boss fonce vers la porte blindée !\nPhase 1 : ferme quand le chrono atteint 0 (il accélère).\nPhase 2 : le chrono disparaît, garde le rythme !', 'The boss rushes at the armored door!\nPhase 1: close when the timer hits 0 (it speeds up).\nPhase 2: the timer disappears, keep the rhythm!')
-        ),
-      'abyss_labyrinth' => (
-          tr('Grand Labyrinthe', 'Great Labyrinth'),
-          tr('Glisse ton doigt pour rejoindre la sortie dorée\nen évitant les murs et le boss qui te pourchasse.\nPhase 2 : les murs disparaissent. Phase 3 : plus rapide !', 'Slide your finger to reach the golden exit\nwhile avoiding walls and the boss chasing you.\nPhase 2: the walls disappear. Phase 3: faster!')
-        ),
-      'abyss_evo' => (
-          tr('Évolution en direct', 'Live evolution'),
-          tr('Le boss évolue deux fois pendant le combat !\nJeune (inversé), Adulte (rapide), puis Ultime :\ntouche les orbes bleus et évite les rouges.', 'The boss evolves twice during the fight!\nYoung (reversed), Adult (fast), then Ultimate:\ntouch the blue orbs and avoid the red ones.')
         ),
       'abyss_memory' => (
           tr('Constellation de mémoire', 'Constellation from memory'),

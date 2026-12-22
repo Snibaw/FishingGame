@@ -121,7 +121,32 @@ void main() {
       if (boss != null) {
         await tester.pumpWidget(MaterialApp(theme: Sea.materialTheme(), home: home));
         await tester.pump(const Duration(milliseconds: 100));
+        if (_env('TUTO', '0') == '0') {
+          game.stats.cards
+            ..bossTutosSeen = {'mer_aveugle', 'mer_trait', 'preh_zone', 'preh_lane', 'preh_traque', 'preh_yeux', 'preh_gueule', 'volc_forge', 'volc_pulse', 'volc_reverse', 'volc_geyser', 'volc_crater', 'astral_const', 'astral_eclipse', 'astral_sing', 'abyss_memory', 'abyss_crunch'}
+            ..bossTutorial = false
+            ..harpoonTutorial = false;
+        }
         game.startBossTrial(speciesById(boss));
+        // Un joueur automatique tient le doigt là où il faut.
+        var down = false;
+        for (var i = 0; i < (double.parse(_env('SECONDES', '3')) * 30).round(); i++) {
+          final f = game.debugFight;
+          final at = f?.at;
+          if (at == null || f!.tap) {
+            if (down) game.pointerUp(1);
+            down = false;
+          }
+          if (at != null) {
+            down ? game.pointerMove(at, 1) : game.pointerDown(at, 1);
+            down = true;
+          }
+          await tester.pump(const Duration(milliseconds: 33));
+        }
+        await expectLater(find.byType(MaterialApp), matchesGoldenFile(Uri.file(_env('SORTIE', '/tmp/$screen.png'))));
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 10));
+        return;
       }
       final boost = Platform.environment['ACCEL'];
       if (boost != null) {

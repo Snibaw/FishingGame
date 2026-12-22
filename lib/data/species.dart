@@ -880,13 +880,16 @@ final Map<String, int> _bossRanks = {
 };
 int bossRank(Species s) => _bossRanks[s.id] ?? 0;
 
-/// Mode de combat d'un boss de la mer selon son rang : les deux premiers = mini-jeu classique (null),
-/// jusqu'au 7e = points faibles (0), puis points faibles + harpon (1), les derniers étant les plus durs (2).
-int? bossTier(Species s) {
-  if (!s.boss || s.world != 0 || bossRank(s) <= 1) return null;
-  if (bossRank(s) <= 6) return 0;
-  return bossRank(s) >= 8 ? 2 : 1;
-}
+/// Palier d'un boss dans son monde, de 0 (premiers combats) à 4 (les abysses les plus profonds) :
+/// un palier = une mécanique de combat, et chaque boss y ajoute sa surprise.
+int bossTier(Species s) => switch (bossRank(s)) {
+      <= 1 => 0,
+      2 => s.world == 0 ? 1 : 0,
+      <= 6 => 1,
+      <= 9 => 2,
+      <= 12 => 3,
+      _ => 4,
+    };
 
 /// Profondeur à partir de laquelle un poisson compte comme « sous » chaque boss, pour le prix de ses variantes.
 const _bossShare = [80, 200, 300, 400, 500, 600, 700, 900, 1400, 1900, 2200, 2500, 2800, 3100, 3500, 3900];
@@ -899,13 +902,7 @@ Species bossAbove(Species s) {
   return ladder[max(0, i)];
 }
 
-int? _fightOf(Species s, int world) {
-  if (!s.boss || s.world != world) return null;
-  return bossRank(s) <= 2 ? 0 : (bossRank(s) <= 6 ? 1 : 2);
-}
-
-/// Combat d'un boss de la mer préhistorique : 0 ferrage inversé, 1 zones rouges, 2 lignes de charge.
-int? prehistoricFight(Species s) => _fightOf(s, 1);
+int? _fightOf(Species s, int world) => !s.boss || s.world != world ? null : min(2, bossTier(s));
 
 /// Combat d'un boss des mers volcaniques : 0 forge thermique, 1 geysers, 2 cratère en éruption.
 int? volcanicFight(Species s) => _fightOf(s, 2);

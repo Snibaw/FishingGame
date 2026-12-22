@@ -132,6 +132,9 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Descentes accélérées (`lib/game/boosts.dart`) :** l'Élan et son plongeon partout ; courants et grottes en mer, géant à
   chevaucher en préhistoire, couloir de lave, trous noirs et portails dans l'espace. Elles s'arrêtent avant un boss à battre.
   Un débutant les découvre une par une (niveaux 2, 4, 7 et 9).
+- **Combats de boss :** cinq paliers par monde (`bossTier`), une mécanique par palier, une surprise par boss. Mondes 1 et 2 :
+  `boss_fight.dart`, `sea_fights.dart`, `prehistoric_fights.dart`, `chase_fights.dart`. `test/bosses_test.dart` y fait jouer
+  un joueur automatique : un nouveau combat doit y dire où mettre le doigt (`ideal`).
 - **Hameçons :** onze apparences, sans effet sur le jeu. Quatre viennent avec le bateau du même thème, six se gagnent en
   jouant (table `HookSkin` de `lib/data/endgame.dart`).
 - **Traînées :** neuf effets derrière l'hameçon, sans effet sur le jeu et absents pendant les boss (table `TrailSkin`).
