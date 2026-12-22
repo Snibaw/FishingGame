@@ -20,6 +20,7 @@ String mateDoing(Mate m) => switch (m.doing) {
       MateDoing.menu => tr('Dans un menu', 'In a menu'),
       MateDoing.dive => '${m.depth} m',
       MateDoing.boss => bossName(m.what),
+      MateDoing.watch => tr('Regarde ${m.what}', 'Watching ${m.what}'),
       MateDoing.coop => tr('Coop ${m.depth}', 'Co-op ${m.depth}') + (m.coopCount > 1 ? tr(' à ${m.coopCount}', ', ${m.coopCount} players') : ''),
     };
 

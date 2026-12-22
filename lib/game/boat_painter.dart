@@ -25,6 +25,30 @@ const _oldSailors = ['classique', 'pirate', 'banquise', 'volcan', 'astral'];
 /// Qui est assis sur [boat] quand le joueur a choisi [char].
 String boatSailor(String boat, String char) => char != 'marin' ? char : (_oldSailors.contains(boat) ? boat : 'classique');
 
+/// Les marins des skins, sans leur canne : la place du corps dans leur image (assets/sprites/persos), et la taille
+/// de celle-ci. C'est ainsi qu'un équipier se montre, sur le bateau comme dans les menus.
+const sailorBodies = <String, (Rect, Size)>{
+  'ado': (Rect.fromLTRB(1, 142, 142, 352), Size(418, 352)),
+  'astral': (Rect.fromLTRB(3, 120, 198, 381), Size(405, 384)),
+  'astronaute': (Rect.fromLTRB(0, 134, 164, 353), Size(417, 353)),
+  'banquise': (Rect.fromLTRB(2, 147, 191, 384), Size(399, 386)),
+  'classique': (Rect.fromLTRB(1, 152, 162, 351), Size(371, 353)),
+  'cuisinier': (Rect.fromLTRB(1, 123, 153, 352), Size(417, 353)),
+  'forbanne': (Rect.fromLTRB(5, 146, 133, 351), Size(417, 352)),
+  'grandMere': (Rect.fromLTRB(1, 153, 150, 352), Size(416, 352)),
+  'pirate': (Rect.fromLTRB(4, 144, 202, 374), Size(406, 376)),
+  'scaphandrier': (Rect.fromLTRB(1, 134, 155, 353), Size(418, 353)),
+  'squelette': (Rect.fromLTRB(3, 133, 120, 351), Size(419, 354)),
+  'viking': (Rect.fromLTRB(3, 135, 171, 351), Size(417, 351)),
+  'volcan': (Rect.fromLTRB(6, 140, 196, 378), Size(398, 381)),
+};
+
+/// Le marin qu'on voit chez un joueur, d'après son bateau et son marin (noms de skins reçus du serveur).
+String wornSailor(Object? boat, Object? char) {
+  final name = char is String && char != 'marin' && sailorBodies.containsKey(char) ? char : boatSailor(boat is String ? boat : 'classique', 'marin');
+  return sailorBodies.containsKey(name) ? name : 'classique';
+}
+
 Image? boatImage(String boat) => boat == 'classique' ? Sprites.boat : Sprites.boats['skin_$boat'];
 
 /// Place du bateau et de son marin dans le repère de l'image du bateau, canne comprise.
@@ -89,7 +113,7 @@ const _seats = [
   (Offset(792, 384), Offset(985, 300)),
   (Offset(74, 430), Offset(4, 300)),
 ];
-const _bustHeight = 160.0;
+const _bustHeight = 185.0;
 
 /// Milieu du visage de l'équipier numéro [i], par rapport au centre du bateau à la ligne de flottaison.
 Offset mateFace(int i) => (_seats[i].$1 + Offset(0, _deckShift) - Offset(450, _bustHeight * 0.55 + (_worn?.$2 ?? 525))) * (boatSpriteWidth / 900);
@@ -113,14 +137,14 @@ void _drawMates(Canvas canvas, Image boat, double time) {
   canvas.translate(0, _deckShift);
   for (var i = 0; i < boatMates.length && i < _seats.length; i++) {
     final (seat, tip) = _seats[i];
-    final m = boatMates[i], sprite = Sprites.sailors[m.character];
-    if (sprite == null) continue;
+    final m = boatMates[i], sprite = Sprites.persos[m.character]?.image, body = sailorBodies[m.character]?.$1;
+    if (sprite == null || body == null) continue;
     final left = tip.dx < seat.dx, fishing = m.doing == MateDoing.dive || m.doing == MateDoing.boss;
     if (fishing) {
       final fight = m.doing == MateDoing.boss;
       // Face à un boss, la canne plie et tremble.
       final end = tip + (fight ? Offset(left ? 26 : -26, 66 + sin(time * 21 + i) * 9) : Offset(0, sin(time * 1.7 + i * 2) * 4));
-      final hand = seat + Offset(left ? -44 : 44, -52);
+      final hand = seat + Offset(left ? -50 : 50, -82);
       final rod = Path()
         ..moveTo(hand.dx, hand.dy)
         ..quadraticBezierTo((hand.dx * 0.35 + end.dx * 0.65), min(hand.dy, end.dy) - (fight ? 96 : 34), end.dx, end.dy);
@@ -135,12 +159,12 @@ void _drawMates(Canvas canvas, Image boat, double time) {
         ..color = const Color(0xBBFFFFFF)
         ..strokeWidth = 3.4);
     }
-    final w = _bustHeight * sprite.width / sprite.height;
+    final w = _bustHeight * body.width / body.height;
     canvas.save();
     canvas.translate(seat.dx, seat.dy + sin(time * 1.9 + i * 1.3) * 2.5);
     // Les portraits regardent à droite : à la poupe, on se tourne vers sa ligne.
     if (left) canvas.scale(-1, 1);
-    canvas.drawImageRect(sprite, Offset.zero & Size(sprite.width.toDouble(), sprite.height.toDouble()), Rect.fromLTWH(-w / 2, -_bustHeight, w, _bustHeight),
+    canvas.drawImageRect(sprite, body, Rect.fromLTWH(-w / 2, 14 - _bustHeight, w, _bustHeight),
         Paint()..filterQuality = FilterQuality.medium);
     canvas.restore();
   }

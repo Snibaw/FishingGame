@@ -11,6 +11,10 @@ async function sha256(text) {
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/// Le marin que les autres doivent voir : celui du skin choisi, sinon celui du bateau (comme lib/game/boat_painter.dart).
+const OWN_SAILORS = ['pirate', 'banquise', 'volcan', 'astral'];
+const worn = ({ k, p }) => (typeof p === 'string' && p !== 'marin' ? p.slice(0, 20) : OWN_SAILORS.includes(k) ? k : 'classique');
+
 /// Un navigateur ne sait pas lire un refus : la connexion s'ouvre, dit pourquoi, et se ferme.
 export function refuse(request, text) {
   const [client, server] = Object.values(new WebSocketPair());
@@ -37,8 +41,15 @@ export async function joinCoop(request, env) {
   const { key } = checkName(url.searchParams.get('avec') ?? me.name);
   const host = key && await env.DB.prepare('SELECT p.id, m.crew_id AS crew FROM players p JOIN crew_members m ON m.player_id = p.id WHERE p.name_key = ?').bind(key).first();
   if (host?.crew !== me.crew) return refuse(request, 'Ce joueur n\'est plus dans l\'équipage.');
+  // Le direct d'une plongée : le plongeur et ses spectateurs se retrouvent dans une salle à part.
+  if (url.searchParams.get('direct')) {
+    const headers = new Headers(request.headers);
+    headers.set('x-joueur', encodeURIComponent(JSON.stringify({ id: me.id, name: me.name })));
+    headers.set('x-direct', host.id === me.id ? 'plongeur' : 'spectateur');
+    return env.ROOMS.get(env.ROOMS.idFromName(`direct:${host.id}`)).fetch(new Request(request, { headers }));
+  }
   const next = Math.min(LEVELS, Math.max(1, Math.floor(Number(url.searchParams.get('niveau'))) || 1));
-  const who = { id: me.id, name: me.name, look: me.look ? JSON.parse(me.look).c : null, next, won: Number(url.searchParams.get('gagnes')) || 0 };
+  const who = { id: me.id, name: me.name, look: worn(me.look ? JSON.parse(me.look) : {}), next, won: Number(url.searchParams.get('gagnes')) || 0 };
   const headers = new Headers(request.headers);
   headers.set('x-joueur', encodeURIComponent(JSON.stringify(who)));
   headers.set('x-hote', host.id === me.id ? '1' : '0');

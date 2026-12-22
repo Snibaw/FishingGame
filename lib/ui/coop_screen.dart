@@ -420,7 +420,7 @@ class _CoopScreenState extends State<CoopScreen> {
     );
   }
 
-  String _faceOf(String name) => room.mates.where((m) => m.name == name).firstOrNull?.character ?? 'marin_mousse';
+  String _faceOf(String name) => room.mates.where((m) => m.name == name).firstOrNull?.character ?? 'classique';
 
   static String _mine(String why) => switch (why) {
         'oursin' => tr('Tu as touché un oursin', 'You touched an urchin'),

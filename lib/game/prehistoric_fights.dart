@@ -3,6 +3,7 @@ part of 'dive_game.dart';
 
 /// Un combat de boss en cours (monde 1 : points faibles et rafale ; mer préhistorique : poursuite, zones rouges).
 abstract class _Fight {
+  double get capture;
   void update(double dt);
   void render(Canvas canvas, double w, double h);
   void down(Offset p);
@@ -21,6 +22,7 @@ abstract class _HuntFight implements _Fight {
   final DiveGame g;
   final SwimmingFish fish;
   final double startY;
+  @override
   double capture = 0.35;
   double t = 0, shake = 0;
 

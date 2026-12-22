@@ -5,7 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:flame/game.dart' show GameWidget;
+import 'package:flame/game.dart' show GameWidget, Vector2;
 import 'package:fishing_evolved/data/boss_stars.dart';
 import 'package:fishing_evolved/data/cards.dart';
 import 'package:fishing_evolved/data/crew.dart';
@@ -44,6 +44,7 @@ import 'package:fishing_evolved/ui/skins_sheet.dart';
 import 'package:fishing_evolved/ui/theme.dart';
 import 'package:fishing_evolved/ui/town.dart';
 import 'package:fishing_evolved/ui/visit.dart';
+import 'package:fishing_evolved/ui/watch_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -138,6 +139,28 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
   'coop_jeu': (c, p) => _coop(c, p, playing: true),
   'coop_perdu': (c, p) => _coop(c, p, playing: true, end: {'a': 'lost', 'n': 1, 'who': 'Lila', 'why': 'ligne'}),
   'coop_gagne': (c, p) => _coop(c, p, playing: true, end: {'a': 'won', 'n': 1, 'level': int.parse(_env('COOP', '4')), 'seed': 5}),
+  // La plongée d'un équipier regardée en direct (BOSS=… pour un combat), et l'attente avant qu'elle n'arrive.
+  'direct': (c, p) {
+    _crew(p);
+    final line = _Line();
+    Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => WatchScreen(name: 'Capitaine Nemo', token: 'essai', open: (_, _) => line)));
+    final diver = DiveGame(stats: p.prepareDive().copyWith(startDepth: double.parse(_env('PROFONDEUR', '30'))), onEnd: (_) {}, seed: int.parse(_env('GRAINE', '1')))
+      ..onGameResize(Vector2(400, 860));
+    void run(int n) {
+      for (var i = 0; i < n; i++) {
+        diver.update(1 / 60);
+      }
+    }
+    run(10);
+    if (Platform.environment['BOSS'] case final b?) diver.startBossTrial(speciesById(b));
+    diver.pointerDown(const Offset(220, 400), 1);
+    run(150);
+    Timer(const Duration(milliseconds: 100), () => line.input.add(jsonEncode(diver.liveFrame())));
+  },
+  'direct_attente': (c, p) {
+    _crew(p);
+    Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => WatchScreen(name: 'Capitaine Nemo', token: 'essai', open: (_, _) => _Line())));
+  },
   'route': showRoad,
   // Mondes engloutis 1 et 2 ouverts (avec NIVEAU=1070, 1920, 3020 ou 4370).
   'route_englouti': (c, p) {
@@ -185,11 +208,23 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
   'reglages': (c, p) => showSettingsSheet(c, player: p),
 };
 
+/// Les skins portés par chaque équipier.
+const _worn = {
+  'marin_mousse': {'k': 'classique', 'p': 'marin'},
+  'marin_amiral': {'k': 'pirate', 'p': 'marin'},
+  'marin_perliere': {'k': 'classique', 'p': 'grandMere'},
+  'marin_vieux_loup': {'k': 'volcan', 'p': 'viking'},
+  'marin_nageur': {'k': 'classique', 'p': 'ado'},
+  'marin_vigie': {'k': 'banquise', 'p': 'marin'},
+  'marin_bosco': {'k': 'classique', 'p': 'cuisinier'},
+  'marin_conteuse': {'k': 'astral', 'p': 'marin'},
+};
+
 /// Un équipage de huit joueurs, cinq connectés.
 void _crew(Player p) {
   final now = DateTime.now().millisecondsSinceEpoch;
   Map<String, dynamic> mate(String name, String look, [Map<String, dynamic>? state]) =>
-      {'name': name, 'me': false, 'chief': name == 'Capitaine Nemo', 'points': 120, 'look': {'c': look, 'n': 84}, 'state': state};
+      {'name': name, 'me': false, 'chief': name == 'Capitaine Nemo', 'points': 120, 'look': {'c': look, 'n': 84, ..._worn[look]!}, 'state': state};
   Crew.instance.debugShow(p, {
     'now': now, 'day': missionDay(), 'week': missionWeek(missionDay()),
     'crew': {

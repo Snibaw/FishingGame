@@ -6,9 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/crew.dart';
-import '../data/town.dart';
+import '../game/boat_painter.dart' show wornSailor;
 import '../game/flag_painter.dart';
-import '../game/sprites.dart';
 import 'online.dart';
 import 'player.dart';
 
@@ -19,14 +18,16 @@ class Mate {
         me = j['me'] == true,
         chief = j['chief'] == true,
         points = _whole(j['points']),
-        character = _character(j['look']),
+        character = wornSailor(_map(j['look'])['k'], _map(j['look'])['p']),
+        boat = _map(j['look'])['k'] is String ? _map(j['look'])['k'] as String : 'classique',
         level = _whole(_map(j['look'])['n']),
         online = j['state'] is Map,
         doing = MateDoing.values.where((d) => d.name == _map(j['state'])['k']).firstOrNull ?? MateDoing.home,
         depth = _whole(_map(j['state'])['d']),
         what = _map(j['state'])['w'] is String ? _map(j['state'])['w'] as String : '';
 
-  final String name, character;
+  /// Son marin et son bateau (noms de skins).
+  final String name, character, boat;
   final bool me, chief, online;
   final int points, level;
   final MateDoing doing;
@@ -41,10 +42,6 @@ class Mate {
 
   static Map<String, dynamic> _map(Object? v) => v is Map<String, dynamic> ? v : const {};
   static int _whole(Object? v) => v is num && v.isFinite ? v.toInt() : 0;
-  static String _character(Object? look) {
-    final c = _map(look)['c'];
-    return sailorPlace.containsKey(c) ? c as String : 'marin_mousse';
-  }
 }
 
 typedef CrewInvite = ({String id, String name, String by, int level});
@@ -230,9 +227,6 @@ class Crew extends ChangeNotifier {
     mates = [
       for (final m in (c?['members'] as List? ?? const []).cast<Map<String, dynamic>>()) Mate(cached ? ({...m}..remove('state')) : m),
     ];
-    for (final m in aboard) {
-      Sprites.needSailor(m.character);
-    }
     if (cached) return;
     _player?.crew.sync(level);
     final raw = c == null ? null : jsonEncode(c);

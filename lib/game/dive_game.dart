@@ -34,6 +34,7 @@ part 'forge_fights.dart';
 part 'star_fights.dart';
 part 'astral_fights.dart';
 part 'abyss_fights.dart';
+part 'live_view.dart';
 
 /// Pixels par mètre de profondeur.
 const double ppm = 22;
@@ -244,6 +245,7 @@ class SwimmingFish {
       {this.variant = Variant.normal, this.mutation = Mutation.aucune});
 
   Species s;
+  int uid = ++_liveIds;
   Variant variant;
 
   /// Pouvoir « Jumeau » : ramené en double.
@@ -304,6 +306,7 @@ class SwimmingFish {
   /// Remet à zéro un poisson recyclé depuis le pool.
   void reset(Species s, double x, double y, double dir, double speed, double len,
       {Variant variant = Variant.normal, Mutation mutation = Mutation.aucune}) {
+    uid = ++_liveIds;
     this.s = s;
     this.x = x;
     this.y = y;
@@ -383,6 +386,14 @@ class DiveGame extends FlameGame {
   final Random rng;
 
   DivePhase phase = DivePhase.descending;
+
+  /// Le direct : ce qui est reçu quand on regarde la plongée d'un autre (null en jouant).
+  _LiveFeed? _feed;
+  bool get spectating => _feed != null;
+
+  /// Numéro de cette plongée pour les spectateurs, et le doigt posé, qu'ils voient pendant un boss.
+  final int _liveId = Random().nextInt(1 << 30);
+  Offset? _touch;
   bool _ready = false;
   bool _ended = false;
 
@@ -670,6 +681,7 @@ class DiveGame extends FlameGame {
 
   void pointerDown(Offset p, [int id = 0]) {
     _pointers.add(id);
+    _touch = p;
     if (_rageIn > 0) {
       _skipRage();
       _primary ??= id;
@@ -750,6 +762,7 @@ class DiveGame extends FlameGame {
   }
 
   void pointerMove(Offset p, [int id = 0]) {
+    _touch = p;
     // Un doigt resté posé pendant une pause ou un tuto : il compte de nouveau comme posé.
     if (_pointers.add(id) && _primary == null && id != _powerPointer) {
       _primary = id;
@@ -802,6 +815,7 @@ class DiveGame extends FlameGame {
 
   /// Sans [id] : tous les doigts sont levés (pause, sortie de l'appli).
   void pointerUp([int? id]) {
+    _touch = null;
     if (id == null) {
       _pointers.clear();
     } else {
@@ -1077,6 +1091,11 @@ class DiveGame extends FlameGame {
   void update(double dt) {
     super.update(dt);
     if (size.x == 0) return;
+    if (spectating) {
+      _watch(min(dt, 1 / 15));
+      _frameDirty = true;
+      return;
+    }
     if (!_ready) {
       _init();
       _frameDirty = true;
@@ -3844,7 +3863,7 @@ class DiveGame extends FlameGame {
         _drawPowerButton(canvas, slots[i], powerButtonOf(i));
       }
       _drawPowerAuras(canvas);
-      boosts.drawElan(canvas);
+      if (!spectating) boosts.drawElan(canvas);
     }
     if (_cutVisible) _drawCutButton(canvas);
     if (_lockVisible) _drawLockButton(canvas);
@@ -4304,7 +4323,9 @@ class DiveGame extends FlameGame {
     _text(canvas, '$depth m', Offset(w - 66, 40), size: 26, outline: true, alignRight: true);
     _text(canvas, zone.label, Offset(w - 66, 74), size: 12, outline: true, alignRight: true, color: const Color(0xFFB2EBF2));
     final (fishCaught, fishTotal) = _zoneSpecies(depth >= abyssDepth && stats.abyssOpen);
-    _text(
+    // Le bestiaire du spectateur ne dit rien sur la plongée qu'il regarde.
+    if (!spectating) {
+      _text(
       canvas,
       tr('$fishCaught/$fishTotal espèces', '$fishCaught/$fishTotal species'),
       Offset(w - 66, 91),
@@ -4313,6 +4334,7 @@ class DiveGame extends FlameGame {
       alignRight: true,
       color: const Color(0xFFE0F7FA),
     );
+    }
 
     // Jauge d'air : pastille crème bordée, une bulle au bout.
     final ratio = (timeLeft / stats.diveTime).clamp(0.0, 1.0);
@@ -4731,6 +4753,7 @@ class DiveGame extends FlameGame {
 class HazardObj {
   HazardObj(this.kind, this.x, this.y, {this.vx = 0, this.dir = 1});
   final Hazard kind;
+  final int uid = ++_liveIds;
   double x, y, vx, dir;
   double cooldown = 0, phase = 0;
 

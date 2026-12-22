@@ -7,7 +7,7 @@ import 'package:flutter/painting.dart' show Offset;
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../data/coop.dart';
-import '../data/town.dart';
+import '../game/boat_painter.dart' show sailorBodies;
 import '../game/coop/coop_run.dart';
 import '../lang.dart';
 import 'online.dart';
@@ -145,7 +145,7 @@ class CoopRoom extends ChangeNotifier {
     } catch (_) {}
   }
 
-  static String _face(Object? id) => sailorPlace.containsKey(id) ? id as String : 'marin_mousse';
+  static String _face(Object? id) => sailorBodies.containsKey(id) ? id as String : 'classique';
 
   void _hear(dynamic raw) {
     if (_gone || raw is! String) return;

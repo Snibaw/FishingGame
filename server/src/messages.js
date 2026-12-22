@@ -39,6 +39,7 @@ export const ENGLISH = {
   'La coop se joue avec son équipage.': 'Co-op is played with your crew.',
   'Le mode coop n\'est pas encore ouvert.': 'Co-op isn\'t open yet.',
   'Ce groupe est complet.': 'This group is full.',
+  'Trop de spectateurs en même temps.': 'Too many spectators at once.',
   'Ce groupe n\'est plus là.': 'This group is gone.',
   'Ce joueur n\'a pas encore de profil : il apparaîtra à sa prochaine partie.': 'This player has no profile yet: it will appear the next time they play.',
 };
