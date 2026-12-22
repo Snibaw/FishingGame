@@ -4,8 +4,8 @@ Fishing Evolved est un jeu de pêche mobile hors-ligne : un gameplay très simpl
 transformé par des cartes à collectionner, avec une canne à améliorer, une flotte qui pêche seule
 et des ascensions qui accélèrent tout.
 
-> Copie du document Claude du 15/12/2026. Les écarts décidés pendant le développement sont
-> listés à la fin, dans « Écarts et propositions ».
+> Vision de départ, copiée du document Claude du 15/12/2026. Ce qui a changé depuis est à la fin, dans
+> « État du jeu » et « Règles à tenir » : en cas de désaccord, ce sont ces deux parties qui ont raison.
 
 ## Cadre technique et livraison
 
@@ -14,9 +14,9 @@ et des ascensions qui accélèrent tout.
 - **Dépôt :** [Snibaw/FishingGame](https://github.com/Snibaw/FishingGame).
 - **Build :** une GitHub Action compile un APK release à chaque push sur `main` et publie une release GitHub avec l'APK.
 - **Installation :** Romain installe et met à jour l'APK via Obtainium depuis les releases du dépôt.
-- **Signature :** une clé de signature fixe (voir les écarts : dans les secrets GitHub, pas dans le dépôt).
+- **Signature :** une clé de signature fixe, dans les secrets GitHub et jamais dans le dépôt.
 - **Sauvegarde :** locale sur le téléphone, avec calcul des gains de la flotte pendant l'absence.
-- **Graphismes :** entièrement dessinés en code (formes, dégradés, lumière), aucun asset externe.
+- **Graphismes :** des images (`assets/`), avec un repli dessiné en code.
 - **Rôle de Romain :** aucun travail de code ni de graphisme ; il teste les releases et donne ses retours.
 
 ## Boucle de jeu de base

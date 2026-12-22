@@ -1,54 +1,47 @@
 # Fishing Evolved
 
-Jeu de pêche mobile hors-ligne (Android), Flutter + Flame. Conception : `docs/DESIGN.md`
-(source vivante : le document Claude « Fishing Evolved : document de conception »).
+Jeu de pêche en Flutter + Flame, pour Android et navigateur, jouable hors ligne. La conception est dans `docs/DESIGN.md` :
+en lire « État du jeu » et « Règles à tenir » avant de toucher au gameplay ou à l'équilibrage.
 
-## Façon de travailler
+## Romain
 
-- Romain ne code pas et ne dessine pas : il installe l'APK via Obtainium depuis les Releases GitHub,
-  teste et fait ses retours. Tout se parle en français, textes du jeu compris.
-- **Aucun build local** (pas d'émulateur, pas de `flutter build`, pas de `flutter run`) : le PC chauffe.
-  En local, seulement `flutter analyze` (et `flutter test` si besoin, c'est léger).
-- On pousse sur `main` ; la GitHub Action `android-apk.yml` analyse, teste, construit et publie
-  une Release `build-N`. Le message du commit devient les notes de version : l'écrire en français,
-  lisible par Romain (ce qui change dans le jeu, pas dans le code).
-- **Ne jamais vérifier ni surveiller la CI** : pousser sur `main` pour lancer le build, puis s'arrêter là
-  (ne lancer `gh run list` / `gh run view` que si Romain le demande explicitement).
-- **Répondre toujours aux questions avant de travailler** : si Romain pose une question, y répondre d'abord
-  avant de modifier du code ou d'exécuter une tâche.
-- Être force de proposition : proposer des idées de gameplay, signaler les écarts avec le document.
+- Romain ne code pas et ne dessine pas : il installe l'APK via Obtainium, joue, puis fait ses retours. Lui parler
+  en français, simplement, de ce qui change dans le jeu et pas dans le code.
+- S'il pose une question, y répondre avant de se mettre au travail : la réponse peut changer ce qu'il demande.
+- Il attend des propositions : idées de gameplay, écarts avec la conception. Les donner à la fin du compte rendu.
 
-## Code
+## Vérifier et publier
 
-- `lib/lang.dart` : le jeu est en français et en anglais. Tout texte affiché s'écrit dans les deux langues :
-  `tr('Le port', 'The Port')` dans le code, `Tr('…', '…')` dans une table `const`. Pourcentages : `$pct`, décimales : `.dec`.
-  `test/lang_test.dart` refuse un texte français laissé seul. Messages du serveur : `server/src/messages.js`.
-- `lib/data/` : tables d'équilibrage (espèces, améliorations, variantes/mutations/coffres dans `variants.dart`,
-  cartes et paliers de cartes dans `cards.dart`). On équilibre ici, pas dans la logique.
-  Effets des cartes : `CardEffects` (cards.dart), branchés dans `DiveStats.cards`.
-- `lib/state/player.dart` : progression + sauvegarde (`shared_preferences`, clé `save_v1`).
-  Changer le format = garder la lecture de l'ancien, ne jamais faire perdre la sauvegarde.
-- `lib/game/dive_game.dart` : la plongée (Flame). Dessin entièrement en code, aucun asset.
-  Le widget `DiveScreen` transmet le doigt au jeu (pas d'API d'entrée Flame).
-- `lib/state/online.dart` : compte, partie en ligne et classements. Une information ajoutée à la sauvegarde
-  (`_toJson`) oblige à augmenter `Player.saveFormat` : `test/online_test.dart` le vérifie.
-- `server/` : le serveur Cloudflare Pages (API `/api/`, base D1) qui sert aussi le jeu web. Tests : `npm ci && npm test`.
-  Une table change = un nouveau fichier dans `server/migrations/`, jamais une modification d'un ancien.
-- `web/` : page d'accueil du navigateur, copie hors ligne (`sw.js`), polices. `web/music/*.mp3` = les `.ogg`
-  de `assets/music` convertis pour Safari : à refaire avec ffmpeg quand une musique change.
-- `lib/ui/` : écrans Flutter (surface, boutique, bestiaire, révélation de prise).
-- Flutter 3.50+ : Material s'importe via `package:material_ui/material_ui.dart`.
-- Mode portrait, interface jouable à une main.
+- Aucun build ni émulateur en local, le PC de Romain chauffe : pas de `flutter build` ni de `flutter run`, la CI construit.
+- Vérifier avec `flutter analyze --no-fatal-infos` et `flutter test`, comme la CI. Pendant le travail, ne lancer que
+  les tests concernés, puis la suite complète une fois à la fin. Ne pas relancer ce qui est déjà passé si rien n'a changé.
+  Creuser davantage pour ce qui touche à la sauvegarde.
+- Serveur : `cd server && npm ci && npm test`.
+- Un écran ou un dessin modifié se regarde avant d'être livré : skill `voir-le-jeu`.
+- On pousse sur `main`. Cela publie l'APK (Release `build-N`) et le site https://snibawfishing.pages.dev. Le message
+  du commit devient les notes de version, lues par les joueurs : l'écrire en français, sur ce qui change dans le jeu.
+- Après le push, s'arrêter là : ne regarder la CI que si Romain le demande.
 
-## Version navigateur
+## Pièges du code
 
-`web.yml` met le jeu en ligne à chaque push sur `main` : https://snibawfishing.pages.dev.
-Secrets GitHub `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID`. Le même compte Cloudflare porte d'autres projets de Romain : ne jamais y toucher.
+- **Sauvegarde** (`lib/state/player.dart`, clé `save_v1`) : garder la lecture des anciens formats, car une mise à jour ne
+  doit jamais faire perdre une partie. Une information ajoutée à `_toJson` oblige à augmenter `Player.saveFormat`.
+- **Textes** : le jeu est en français et en anglais. Écrire `tr('Le port', 'The Port')`, ou `Tr('…', '…')` dans une table
+  `const` ; `$pct` pour les pourcentages, `.dec` pour les décimales (`lib/lang.dart`). Messages du serveur :
+  `server/src/messages.js`.
+- **Équilibrage** : il se règle dans les tables de `lib/data/`, pas dans la logique.
+- **Material** s'importe depuis `package:material_ui/material_ui.dart`, pas depuis `package:flutter/material.dart`.
+- **Doigt** : `DiveScreen` transmet les touchers à `DiveGame`, qui n'utilise pas l'API d'entrée de Flame.
+- **Base D1** : un changement de table est un nouveau fichier dans `server/migrations/`. Les anciens sont déjà appliqués
+  en ligne, les modifier n'aurait aucun effet.
+- **Musique** : Safari ne lit pas les `.ogg`. Quand un morceau de `assets/music` change, refaire son `.mp3` dans `web/music`
+  avec ffmpeg.
+- **Interface** : mode portrait, jouable à une main.
 
-## Signature
+## Hors du dépôt
 
-Clé fixe dans les secrets GitHub (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`), jamais
-dans le dépôt (il est public). Copie locale : `D:\Github_Projects\FishingGame-signature\`.
-Perdre cette clé = Romain doit désinstaller et réinstaller (sauvegarde perdue).
-L'Action nettoie les secrets collés depuis Windows (BOM, retours chariot, en-têtes certutil)
-et vérifie la clé avec keytool avant le build.
+- Le dépôt est public. La clé de signature n'existe que dans les secrets GitHub et dans
+  `D:\Github_Projects\FishingGame-signature\` : ne jamais la copier ici ni la remplacer. Sans elle, les joueurs devraient
+  désinstaller le jeu et perdraient leur partie.
+- Le compte Cloudflare porte d'autres projets de Romain : ne toucher qu'au projet Pages `snibawfishing` et à la base
+  `fishing-evolved`.
