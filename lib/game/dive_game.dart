@@ -17,6 +17,7 @@ import '../data/variants.dart';
 import '../data/zones.dart';
 import 'boat_painter.dart';
 import 'fish_painter.dart';
+import 'hook_painter.dart';
 import 'scenery.dart';
 import 'sprites.dart';
 
@@ -3452,7 +3453,7 @@ class DiveGame extends FlameGame {
     // Affichage regroupé près de l'hameçon : 1 coffre (petits + grands) et 1 bouteille avec ×N animé.
     var slotIdx = 0;
     void drawGroup(Chest rep, int count, double pop) {
-      final gx = hookX + 18;
+      final gx = hookX + 28;
       final gy = hookY - 26 - slotIdx * 28;
       slotIdx++;
       final scale = 1.0 + pop * 0.42;
@@ -3569,7 +3570,7 @@ class DiveGame extends FlameGame {
     // Ligne et hameçon.
     canvas.drawLine(
       rodTip,
-      Offset(hookX, hookY - 12),
+      Offset(hookX, hookY) + hookEye,
       Paint()
         ..color = const Color(0xCCFFFFFF)
         ..strokeWidth = 1.2,
@@ -4074,23 +4075,12 @@ class DiveGame extends FlameGame {
     final a = alpha.clamp(0.0, 1.0);
     canvas.drawCircle(
       p,
-      10,
+      16,
       Paint()
         ..color = Color.fromRGBO(255, 243, 196, 0.4 * a)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
     );
-    final hook = Path()
-      ..moveTo(p.dx, p.dy - 12)
-      ..lineTo(p.dx, p.dy - 1)
-      ..arcToPoint(Offset(p.dx - 8, p.dy - 4), radius: const Radius.circular(5), clockwise: true);
-    canvas.drawPath(
-      hook,
-      Paint()
-        ..color = Color.fromRGBO(224, 224, 224, a)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
-        ..strokeCap = StrokeCap.round,
-    );
+    drawHook(canvas, p, alpha: a);
   }
 
   /// Bouton rond d'un pouvoir, avec ses utilisations restantes, sa durée qui s'écoule et son délai.

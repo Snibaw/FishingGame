@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../lang.dart';
+import 'achievements.dart';
 import 'species.dart';
 import 'variants.dart';
 
@@ -860,6 +861,33 @@ enum BoatSkin {
 }
 
 enum SkinGoal { aucun, succes, defi, rangMax, tousRangMax }
+
+/// Hameçons à gagner. Quatre viennent avec le bateau du même thème ; les autres suivent un compteur qui ne redescend
+/// jamais, ou les boss préhistoriques différents déjà battus.
+enum HookSkin {
+  classique(Tr('L\'acier', 'Steel'), Tr('L\'hameçon de toujours', 'The good old hook')),
+  corail(Tr('Le corail', 'The Coral'), Tr('Découvre 40 espèces', 'Discover 40 species'), metric: AchMetric.especes, goal: 40),
+  bonbon(Tr('Le sucre d\'orge', 'The Candy Cane'), Tr('Remonte 100 coffres ou bouteilles', 'Bring up 100 chests or bottles'),
+      metric: AchMetric.coffres, goal: 100),
+  mecanique(Tr('Le mécanique', 'The Clockwork'), Tr('Fais un combo de 40', 'Reach a combo of 40'), metric: AchMetric.combo, goal: 40),
+  prehistorique(Tr('Le fossile', 'The Fossil'), Tr('Bats 5 boss différents de la mer préhistorique', 'Beat 5 different Prehistoric Sea bosses'), goal: 5),
+  or(Tr('L\'or', 'The Gold'), Tr('Gagne 1 milliard d\'or au total', 'Earn 1 billion gold in total'), metric: AchMetric.or, goal: 1000000000),
+  abysses(Tr('L\'abyssal', 'The Abyssal'), Tr('Descends à 3 000 m', 'Dive to 3,000 m'), metric: AchMetric.profondeur, goal: 3000),
+  pirate(Tr('Le pirate', 'The Pirate'), Tr('Offert avec le bateau pirate', 'Comes with the Pirate boat'), boat: BoatSkin.pirate),
+  banquise(Tr('La glace', 'The Ice'), Tr('Offert avec le bateau banquise', 'Comes with the Ice Floe boat'), boat: BoatSkin.banquise),
+  volcan(Tr('La lave', 'The Lava'), Tr('Offert avec le bateau volcan', 'Comes with the Volcano boat'), boat: BoatSkin.volcan),
+  astral(Tr('L\'astral', 'The Astral'), Tr('Offert avec le bateau astral', 'Comes with the Astral boat'), boat: BoatSkin.astral);
+
+  const HookSkin(this._label, this._how, {this.metric, this.goal = 0, this.boat});
+  final Tr _label, _how;
+  String get label => _label.text;
+
+  /// Comment le gagner ; pour un hameçon offert avec un bateau, la condition du bateau suit.
+  String get how => boat == null ? _how.text : '${_how.text}${tr(' : ', ': ')}${boat!.how}';
+  final AchMetric? metric;
+  final int goal;
+  final BoatSkin? boat;
+}
 
 /// Points à atteindre pour le bronze, l'argent et l'or de la plongée de la semaine.
 const weeklyMedalPoints = [100, 220, 400];

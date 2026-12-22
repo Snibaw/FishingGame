@@ -17,6 +17,7 @@ import '../data/zones.dart';
 import '../data/variants.dart';
 import '../game/boat_painter.dart';
 import '../game/fish_painter.dart';
+import '../game/hook_painter.dart';
 import '../game/scenery.dart';
 import '../game/sprites.dart';
 import '../game/dive_game.dart';
@@ -431,6 +432,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         listenable: player,
         builder: (context, _) {
           boatSkinName = player.boatSkin.name;
+          hookSkinName = player.hookSkin.name;
           // Monde changé (ascension, carte des mondes, partie importée) : ses poissons passent en pleine définition.
           if (!_diving) unawaited(Sprites.focus(player.world));
           final started = player.dives > 0;
@@ -1325,19 +1327,7 @@ class _SeaPainter extends CustomPainter {
     final tip = drawBoat(canvas, boatC, tilt: sin(t) * 0.02);
     final hookP = Offset(tip.dx + 6 + sin(t * 0.8) * 6, horizon + (h - horizon) * 0.42);
     canvas.drawLine(tip, hookP, Paint()..color = const Color(0xBBFFFFFF)..strokeWidth = 1.1);
-    final hook = Path()
-      ..moveTo(hookP.dx, hookP.dy)
-      ..lineTo(hookP.dx, hookP.dy + 11)
-      ..arcToPoint(Offset(hookP.dx - 8, hookP.dy + 8), radius: const Radius.circular(5));
-    canvas.drawPath(
-      hook,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
-        ..strokeCap = StrokeCap.round
-        ..color = const Color(0xFFD6DEE6),
-    );
-    canvas.drawCircle(hookP, 3.5, Paint()..color = const Color(0xFFE05A47));
+    drawHook(canvas, hookP - hookEye);
   }
 
   /// Matin rosé (6 h à 10 h), soir doré (17 h à 21 h) : un voile léger sur le ciel.

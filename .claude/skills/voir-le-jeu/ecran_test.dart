@@ -9,6 +9,7 @@ import 'package:fishing_evolved/data/features.dart';
 import 'package:fishing_evolved/data/species.dart';
 import 'package:fishing_evolved/data/upgrades.dart';
 import 'package:fishing_evolved/game/dive_game.dart';
+import 'package:fishing_evolved/game/hook_painter.dart';
 import 'package:fishing_evolved/game/sprites.dart';
 import 'package:fishing_evolved/lang.dart';
 import 'package:fishing_evolved/state/dive_setup.dart';
@@ -21,6 +22,7 @@ import 'package:fishing_evolved/ui/port.dart';
 import 'package:fishing_evolved/ui/road.dart';
 import 'package:fishing_evolved/ui/settings_sheet.dart';
 import 'package:fishing_evolved/ui/sheets.dart';
+import 'package:fishing_evolved/ui/skins_sheet.dart';
 import 'package:fishing_evolved/ui/theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +41,8 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
   'essai': showBossTrial,
   'ascension': showAscensionSheet,
   'boutique': showShopSheet,
+  'bateaux': showSkinsSheet,
+  'hamecons': (c, p) => showSkinsSheet(c, p, tab: 1),
   'reglages': (c, p) => showSettingsSheet(c, player: p),
 };
 
@@ -100,6 +104,7 @@ void main() {
     });
 
     final Widget home;
+    hookSkinName = _env('HAMECON', 'classique');
     if (screen == 'plongee') {
       final game = DiveGame(
         stats: player.prepareDive().copyWith(startDepth: double.parse(_env('PROFONDEUR', '30'))),
