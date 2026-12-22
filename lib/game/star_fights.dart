@@ -16,7 +16,8 @@ abstract class _StarFight extends _HuntFight {
 
   void _tick(double dt) {
     _common(dt);
-    g.camY = startY - g.size.y * 0.5;
+    // Ces combats ont leurs propres repères : l'hameçon de la plongée reste hors de l'écran.
+    g.camY = startY + 200;
   }
 
   void _slip(String text, double cost) {
@@ -193,7 +194,7 @@ class _DriftFight extends _StarFight {
     Feel.light();
     Feel.play(Sfx.clic);
     if (_next < _nodes.length) return;
-    _gain(0.095, tr('Constellation !', 'Constellation!'), _node(_next - 1));
+    _gain(0.17, tr('Constellation !', 'Constellation!'), _node(_next - 1));
     Feel.play(Sfx.pieces);
     _again();
   }
@@ -261,11 +262,11 @@ class _DriftFight extends _StarFight {
 }
 
 /// Monde 4, troisième palier : la fronde. On fait tourner le doigt autour du trou noir pour prendre de la vitesse,
-/// puis on lâche quand la ligne de tir passe sur le boss. Le trou noir du calmar quasar crache un jet à éviter,
-/// le dragon demande de passer d'un trou à l'autre, la baleine de changer de sens à chaque tour.
+/// puis on lâche quand la ligne de tir passe sur le boss, qui nage en haut de l'écran et file dès qu'il est touché.
+/// Le trou noir du calmar quasar crache un jet à éviter, la baleine demande de changer de sens à chaque tour.
 class _SlingFight extends _StarFight {
   _SlingFight(super.g, super.fish) {
-    _pos = _holes.first + Offset(0, _radius);
+    _pos = _hole + Offset(0, _radius);
   }
 
   int get _kind => (bossRank(fish.s) - 7).clamp(0, 2);
@@ -273,9 +274,11 @@ class _SlingFight extends _StarFight {
   late Offset _pos;
   double _power = 0, _angle = pi / 2, _dir = 1, _bossT = 0, _turned = 0, _rest = 0.4, _back = 0, _sinceAimed = 9;
 
-  /// Sens voulu par la baleine, et trou en cours chez le dragon.
+  /// Sens voulu par la baleine.
   double _want = 1;
-  int _hole = 0;
+
+  /// Ce qu'il lui reste à parcourir à toute vitesse après avoir été touché.
+  double _flee = 0;
 
   /// Tir en cours : direction, et s'il a touché.
   Offset? _shot;
@@ -284,25 +287,22 @@ class _SlingFight extends _StarFight {
   /// Jet du quasar : angle, et temps depuis son annonce.
   double _jet = 0, _jetT = -1.6;
 
-  double get _radius => _kind == 1 ? 58 : 82;
-  double get _arena => g.size.y * 0.57;
-  List<Offset> get _holes => _kind == 1
-      ? [Offset(g.size.x * 0.27, _arena + 74), Offset(g.size.x * 0.73, _arena - 60)]
-      : [Offset(g.size.x / 2, _arena)];
-  double get _need => _kind == 2 ? 3 : (_kind == 1 ? 2.6 : 2.2);
+  double get _radius => 80;
+  Offset get _hole => Offset(g.size.x / 2, g.size.y * 0.69);
+  double get _need => _kind == 2 ? 3 : 2.2;
 
   /// Le contrôle de la gravité aide un peu à prendre de la vitesse.
   /// En Apex, seule l'ancre compte : la carte Stabilisateur n'aide pas.
   double get _grip => (1 + 0.4 * (_isApex ? 1 - (1 - g.stats.gravityControl) / (1 - g.stats.cards.gravityGuard) : g.stats.gravityControl)) * (_isApex ? 0.85 : 1);
 
-  double get _bossSpeed => (0.42 + 0.03 * _ramp(6)) * (_isApex ? 1.25 : 1);
+  double get _bossSpeed => (0.46 + 0.035 * _ramp(6)) * (_isApex ? 1.12 : 1);
 
   Offset _bossAt([double ahead = 0]) {
     final a = _bossT + ahead * _bossSpeed;
-    return Offset(g.size.x / 2 + cos(a) * g.size.x * 0.33, _arena + sin(a) * min(g.size.y * 0.27, 235));
+    return Offset(g.size.x / 2 + sin(a * 2.1) * g.size.x * 0.37, g.size.y * 0.31 + sin(a * 3.3) * g.size.y * 0.085);
   }
 
-  double get _bossLen => min(g.size.x * 0.38, 150);
+  double get _bossLen => min(g.size.x * 0.27, 108);
   Offset get _tangent => Offset(-sin(_angle), cos(_angle)) * _dir;
   bool get _ready => _power >= 1;
 
@@ -310,7 +310,7 @@ class _SlingFight extends _StarFight {
   bool _aimed([double ahead = 0]) {
     final d = _bossAt(0.12 + ahead) - _pos, dir = _tangent;
     final along = d.dx * dir.dx + d.dy * dir.dy;
-    return along > 0 && (d.dx * dir.dy - d.dy * dir.dx).abs() < 46;
+    return along > 0 && (d.dx * dir.dy - d.dy * dir.dx).abs() < 38;
   }
 
   @override
@@ -319,26 +319,29 @@ class _SlingFight extends _StarFight {
   void _reset() {
     _power = 0;
     _turned = 0;
-    _hole = 0;
     _shot = null;
     _rest = 0.35;
-    _jetT = -1.4;
   }
 
   @override
   void update(double dt) {
     _tick(dt);
-    _bossT += dt * _bossSpeed;
+    final dash = min(_flee, dt * 4.5);
+    _flee -= dash;
+    _bossT += dt * _bossSpeed + dash;
     if (_rest > 0) _rest -= dt;
+    // Le jet vit sa vie : toucher le boss ne l'éteint pas.
+    if (_kind == 0) _updateJet(dt);
     final shot = _shot;
     if (shot != null) {
       _shotT += dt;
       _pos += shot * 1500 * dt;
-      if ((_pos - _bossAt()).distance < _bossLen * 0.42) {
+      if (_flee <= 0 && (_pos - _bossAt()).distance < _bossLen * 0.45) {
         g.flash = 0.4;
         _gain(0.145, tr('Percuté !', 'Direct hit!'), _bossAt());
         Feel.heavy();
         Feel.play(Sfx.ferre);
+        _flee = 1.1 + g.rng.nextDouble() * 0.9;
         _reset();
       } else if (_shotT > 0.6) {
         _slip(tr('À côté !', 'Missed!'), 0.1);
@@ -350,7 +353,7 @@ class _SlingFight extends _StarFight {
     _leak(dt * 0.012);
     _sinceAimed = _ready && _aimed() ? 0 : _sinceAimed + dt;
     final f = _finger;
-    final centre = _holes[_hole];
+    final centre = _hole;
     if (f == null) {
       _power = max(0, _power - dt * 0.25);
     } else if (_rest <= 0) {
@@ -368,10 +371,9 @@ class _SlingFight extends _StarFight {
       }
       final good = _kind != 2 || step.sign == _want;
       final gain = step.abs() / (2 * pi) / _need * _grip;
-      final cap = _kind == 1 && _hole == 0 ? 0.5 : 1.0;
       if (good) {
-        if (_power < cap && _power + gain >= cap) Feel.medium();
-        _power = max(_power, min(cap, _power + gain));
+        if (_power < 1 && _power + gain >= 1) Feel.medium();
+        _power = max(_power, min(1.0, _power + gain));
         _turned += step.abs();
       } else if (!_ready && step.abs() > 1.2 * dt) {
         _power = max(0, _power - gain * 1.5);
@@ -381,17 +383,11 @@ class _SlingFight extends _StarFight {
         _want = -_want;
         Feel.medium();
       }
-      if (_kind == 1 && _hole == 0 && _power >= 0.5 && (f - _holes[1]).distance < (f - _holes[0]).distance) {
-        _hole = 1;
-        _angle = (f - _holes[1]).direction;
-        Feel.light();
-      }
     }
-    // Il glisse d'un trou à l'autre, il ne saute pas.
-    final spot = _holes[_hole] + Offset(cos(_angle), sin(_angle)) * _radius;
+    // Il revient à son orbite en glissant, sans sauter.
+    final spot = _hole + Offset(cos(_angle), sin(_angle)) * _radius;
     final away = spot - _pos;
     _pos += away.distance < 40 ? away : away / away.distance * min(away.distance, 1500 * dt);
-    if (_kind == 0) _updateJet(dt);
     _checkEnd();
   }
 
@@ -405,7 +401,7 @@ class _SlingFight extends _StarFight {
       _jet = _angle + _dir * 1.1;
       Feel.light();
     }
-    if (_jetT >= _jetWarn && _jetT < _jetWarn + _jetFire) {
+    if (_shot == null && _rest <= 0 && _jetT >= _jetWarn && _jetT < _jetWarn + _jetFire) {
       final d = ((_angle - _jet + pi) % (2 * pi) - pi).abs();
       if (d < 0.3) {
         _slip(tr('Le jet !', 'The jet!'), 0.12);
@@ -442,26 +438,25 @@ class _SlingFight extends _StarFight {
   Offset? ideal() {
     if (_shot != null || _rest > 0) return null;
     if (_ready && _aimed(0.12)) return null;
-    final jet = _kind == 0 && _jetT >= 0 && _jetT < _jetWarn + _jetFire;
-    final near = ((_angle - _jet + pi) % (2 * pi) - pi).abs();
-    final way = jet && near < 1.0 ? ((_angle - _jet + pi) % (2 * pi) - pi).sign : (_kind == 2 ? _want : 1.0);
-    if (_kind == 1 && _hole == 0 && _power >= 0.5) return _holes[1] + const Offset(0, 60);
-    if (_ready && !(jet && near < 1.0)) {
+    // Le jet est annoncé : on va se garer à l'opposé.
+    if (_kind == 0 && _jetT >= 0 && _jetT < _jetWarn + _jetFire) return _hole + Offset.fromDirection(_jet + pi, _radius);
+    final way = _kind == 2 ? _want : 1.0;
+    if (_ready) {
       // Se placer là où la ligne passera sur le boss, puis l'attendre.
       final to = _bossAt(0.3);
       var best = _angle, bestD = double.infinity;
       for (var i = 0; i < 72; i++) {
-        final a = i * pi / 36, at = _holes[_hole] + Offset(cos(a), sin(a)) * _radius, dir = Offset(-sin(a), cos(a)) * _dir, d = to - at;
+        final a = i * pi / 36, at = _hole + Offset(cos(a), sin(a)) * _radius, dir = Offset(-sin(a), cos(a)) * _dir, d = to - at;
         final miss = (d.dx * dir.dy - d.dy * dir.dx).abs();
         if (d.dx * dir.dx + d.dy * dir.dy > 0 && miss < bestD) {
           bestD = miss;
           best = a;
         }
       }
-      return _holes[_hole] + Offset(cos(best), sin(best)) * _radius;
+      return _hole + Offset(cos(best), sin(best)) * _radius;
     }
     final a = _angle + way;
-    return _holes[_hole] + Offset(cos(a), sin(a)) * _radius;
+    return _hole + Offset(cos(a), sin(a)) * _radius;
   }
 
   @override
@@ -477,8 +472,14 @@ class _SlingFight extends _StarFight {
     }
     if (aimed) drawFishGlow(canvas, fish.s, boss, length: _bossLen, color: const Color(0xFFFFD54F), alpha: 0.9);
     g._drawBossFish(canvas, fish.s, boss, length: _bossLen, wobble: t * 6, variant: fish.variant, showMouth: false);
-    for (final (i, c) in _holes.indexed) {
-      final on = i == _hole || (_kind == 1 && _power >= 0.5);
+    // Le sillage quand il file.
+    if (_flee > 0) {
+      for (var k = 3; k > 0; k--) {
+        canvas.drawCircle(_bossAt(-k * 0.09), _bossLen * 0.22, Paint()..color = const Color(0xFF80D8FF).withValues(alpha: 0.26 - k * 0.06));
+      }
+    }
+    {
+      final c = _hole;
       if (_kind == 0 && _jetT >= 0) {
         final fire = _jetT >= _jetWarn;
         final dir = Offset(cos(_jet), sin(_jet));
@@ -492,7 +493,7 @@ class _SlingFight extends _StarFight {
         if (fire) canvas.drawLine(c, c + dir * 420, Paint()..strokeWidth = 18..strokeCap = StrokeCap.round..color = const Color(0xFFFFFFFF));
       }
       final r = _radius * 0.5;
-      canvas.drawCircle(c, _radius * 1.5, Paint()..shader = Gradient.radial(c, _radius * 1.5, [const Color(0xFF7C4DFF).withValues(alpha: on ? 0.6 : 0.25), const Color(0x007C4DFF)]));
+      canvas.drawCircle(c, _radius * 1.5, Paint()..shader = Gradient.radial(c, _radius * 1.5, const [Color(0x997C4DFF), Color(0x007C4DFF)]));
       for (var k = 0; k < 4; k++) {
         canvas.drawArc(
             Rect.fromCircle(center: c, radius: r + 7 + k * 7),
@@ -503,10 +504,9 @@ class _SlingFight extends _StarFight {
               ..style = PaintingStyle.stroke
               ..strokeCap = StrokeCap.round
               ..strokeWidth = 4 - k * 0.6
-              ..color = Color.lerp(const Color(0xFFFFD54F), const Color(0xFFEA80FC), k / 3)!.withValues(alpha: on ? 0.9 : 0.4));
+              ..color = Color.lerp(const Color(0xFFFFD54F), const Color(0xFFEA80FC), k / 3)!.withValues(alpha: 0.9));
       }
       canvas.drawCircle(c, r, Paint()..color = const Color(0xFF05020C));
-      if (i != _hole) continue;
       // La vitesse prise, tout autour.
       canvas.drawCircle(c, _radius, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0x44FFFFFF));
       canvas.drawArc(
@@ -521,15 +521,9 @@ class _SlingFight extends _StarFight {
             ..color = _ready ? const Color(0xFFFFD54F) : const Color(0xFF80D8FF));
       if (_kind == 2 && !_ready) _arrow(canvas, c, _radius + 40, _want);
     }
-    if (_kind == 1 && _hole == 0 && _power >= 0.5) {
-      final a = _holes[0], b = _holes[1], d = b - a;
-      for (var k = 0.3; k < 0.75; k += 0.09) {
-        canvas.drawCircle(a + d * (k + (t * 0.3) % 0.09), 5, Paint()..color = const Color(0xFFFFD54F));
-      }
-    }
     // L'hameçon et sa traînée.
     for (var k = 1; k < 9; k++) {
-      final q = _shot != null ? _pos - _shot! * (k * 15.0) : _holes[_hole] + Offset(cos(_angle - _dir * k * 0.12), sin(_angle - _dir * k * 0.12)) * _radius;
+      final q = _shot != null ? _pos - _shot! * (k * 15.0) : _hole + Offset(cos(_angle - _dir * k * 0.12), sin(_angle - _dir * k * 0.12)) * _radius;
       canvas.drawCircle(q, 11.0 - k, Paint()..color = const Color(0xFFFFD54F).withValues(alpha: (0.2 + 0.4 * _power) * (1 - k / 9)));
     }
     canvas.drawCircle(_pos, 13, Paint()..color = _ready ? const Color(0xFFFFD54F) : const Color(0xFF4FC3F7));
@@ -551,42 +545,50 @@ class _SlingFight extends _StarFight {
 }
 
 /// Monde 4, quatrième palier : la constellation de mémoire. On la voit, elle s'éteint, on la retrace.
-/// Le dorado la montre simplement, le delphinus la montre à l'envers puis elle se retourne,
-/// le capricorne en mélange deux de couleurs différentes : la dorée d'abord, puis la bleue.
+/// Le dorado la montre simplement, le delphinus en mélange deux de couleurs différentes (la dorée d'abord, puis la
+/// bleue), le capricorne la montre tournée puis elle pivote d'un quart, d'un demi ou de trois quarts de tour.
+/// Chez le dorado et le capricorne, elle ne reste visible que de 1 à 0,2 seconde.
 class _MemoryFight extends _StarFight {
   _MemoryFight(super.g, super.fish);
 
   int get _kind => (bossRank(fish.s) - 10).clamp(0, 2);
+  bool get _two => _kind == 1;
+  bool get _turning => _kind == 2;
+
+  /// De combien elle doit encore pivoter, et la durée pendant laquelle on la montre.
+  double _spin = 0, _showFull = 1;
 
   final List<Offset> _stars = [];
   int _next = 0, _wrong = -1;
   double _show = 0, _turn = 0, _left = 0, _full = 1, _wait = 0.7, _oops = 0;
 
-  int get _count => switch (_kind) { 2 => min(8, 6 + 2 * (_ramp(5) ~/ 3)), 1 => min(6, 4 + _ramp(5) ~/ 2), _ => min(6, 4 + _ramp(5) ~/ 3) };
+  int get _count => switch (_kind) { 1 => min(8, 6 + 2 * (_ramp(5) ~/ 3)), 2 => min(6, 4 + _ramp(5) ~/ 2), _ => min(6, 4 + _ramp(5) ~/ 3) };
 
   @override
   bool get _midRound => _stars.isNotEmpty;
 
-  /// Capricorne : la première moitié est dorée, l'autre bleue.
-  bool _blue(int i) => _kind == 2 && i >= _stars.length ~/ 2;
+  /// Delphinus : la première moitié est dorée, l'autre bleue.
+  bool _blue(int i) => _two && i >= _stars.length ~/ 2;
   String _label(int i) => '${_blue(i) ? i - _stars.length ~/ 2 + 1 : i + 1}';
 
-  /// Le delphinus la montre à l'envers : elle fait un demi-tour en s'éteignant.
+  /// Le capricorne la montre tournée : elle pivote en s'éteignant.
   Offset _at(int i) {
     final p = _stars[i];
-    if (_kind != 1) return _c + p;
-    final a = pi * (1 - Curves.easeInOut.transform(_turn));
+    if (!_turning) return _c + p;
+    final a = _spin * (1 - Curves.easeInOut.transform(_turn));
     return _c + Offset(p.dx * cos(a) - p.dy * sin(a), p.dx * sin(a) + p.dy * cos(a));
   }
 
-  bool get _playing => _stars.isNotEmpty && _show <= 0 && (_kind != 1 || _turn >= 1);
+  bool get _playing => _stars.isNotEmpty && _show <= 0 && (!_turning || _turn >= 1);
 
   void _deal() {
     _stars.clear();
     _next = 0;
     _turn = 0;
-    final rx = g.size.x * 0.4, ry = min(g.size.y * 0.27, 230.0);
-    var minD = 105.0;
+    _spin = (1 + g.rng.nextInt(3)) * pi / 2;
+    // Qui pivote tient dans un rond : il reste à l'écran dans tous les sens.
+    final rx = g.size.x * 0.4, ry = _turning ? rx : min(g.size.y * 0.27, 230.0);
+    var minD = _turning ? 90.0 : 105.0;
     for (var i = 0; i < _count; i++) {
       for (var tries = 0;; tries++) {
         final a = g.rng.nextDouble() * 2 * pi, r = sqrt(g.rng.nextDouble());
@@ -598,7 +600,7 @@ class _MemoryFight extends _StarFight {
         if (tries % 15 == 14) minD *= 0.92;
       }
     }
-    _show = (0.7 + 0.32 * _count) * _ease * max(0.62, 1 - 0.05 * _ramp(5));
+    _showFull = _show = _two ? (0.7 + 0.32 * _count) * _ease * max(0.62, 1 - 0.05 * _ramp(5)) : 1 - 0.8 * _pressure;
     _full = _left = 1.6 + 0.75 * _count;
     Feel.medium();
   }
@@ -618,11 +620,11 @@ class _MemoryFight extends _StarFight {
       if (_wait <= 0) _deal();
     } else if (_show > 0) {
       _show -= dt;
-    } else if (_kind == 1 && _turn < 1) {
+    } else if (_turning && _turn < 1) {
       _turn = min(1, _turn + dt / 0.85);
     } else {
       _left -= dt;
-      _leak(dt * 0.01);
+      _leak(dt * 0.0033);
       if (_left <= 0) {
         _slip(tr('Oubliée !', 'Forgotten!'), 0.1);
         _stars.clear();
@@ -676,7 +678,7 @@ class _MemoryFight extends _StarFight {
     g._drawBossFish(canvas, fish.s, Offset(w / 2, h * 0.55), length: _len * 0.6, wobble: t * 5, variant: fish.variant, showMouth: false);
     if (_stars.isNotEmpty) {
       final seen = _show > 0;
-      final half = _kind == 2 ? _stars.length ~/ 2 : _stars.length;
+      final half = _two ? _stars.length ~/ 2 : _stars.length;
       // Le trait à retenir, puis celui qu'on refait.
       for (final (from, to, color) in [(0, half, const Color(0xFFFFD54F)), (half, _stars.length, const Color(0xFF40C4FF))]) {
         final last = seen ? to : min(to, _next);
@@ -689,7 +691,7 @@ class _MemoryFight extends _StarFight {
         _star(canvas, _at(i), 19, bad ? const Color(0xFFFF5252) : (known ? color : const Color(0xFF455A8C)), known ? _label(i) : '', halo: known, alpha: known ? 1 : 0.85);
       }
       if (seen) {
-        _timeLeft(canvas, w, h, _show / ((0.7 + 0.32 * _count) * _ease));
+        _timeLeft(canvas, w, h, _show / _showFull);
       } else if (_playing) {
         _timeLeft(canvas, w, h, _left / _full);
       }
@@ -698,59 +700,44 @@ class _MemoryFight extends _StarFight {
         canvas,
         w,
         _playing
-            ? (_kind == 2 ? (_blue(_next) ? tr('La bleue, maintenant !', 'Now the blue one!') : tr('La dorée d\'abord !', 'The golden one first!')) : tr('Retrace-la !', 'Trace it again!'))
-            : (_kind == 1 ? tr('Retiens-la : elle va se retourner !', 'Remember it: it will flip over!') : tr('Retiens-la !', 'Remember it!')));
+            ? (_two ? (_blue(_next) ? tr('La bleue, maintenant !', 'Now the blue one!') : tr('La dorée d\'abord !', 'The golden one first!')) : tr('Retrace-la !', 'Trace it again!'))
+            : (_turning ? tr('Retiens-la : elle va pivoter !', 'Remember it: it will rotate!') : tr('Retiens-la !', 'Remember it!')));
   }
 }
 
-/// Monde 4, dernier palier : le Big Crunch. Pendant l'expansion on relie les étoiles d'un seul trait ; quand tout
-/// s'effondre, on s'éloigne du cœur sans lâcher le trait. Cetus a une expansion longue et un effondrement brutal,
-/// le trait d'Hydrus devient un obstacle, et chez Ouroboros le temps revient en arrière : on refait le trait à l'envers.
-class _CrunchFight extends _StarFight {
-  _CrunchFight(super.g, super.fish);
+/// Monde 4, dernier palier : le fil d'étoiles. On relie les étoiles numérotées d'un seul trait, sans jamais le
+/// recouper, pendant que des météores traversent la zone. Cetus lâche le plus de météores, les étoiles d'Hydrus
+/// tournent, et chez Ouroboros le temps revient en arrière : on refait un trait dans l'autre sens.
+class _TraceFight extends _StarFight {
+  _TraceFight(super.g, super.fish);
 
   int get _kind => (bossRank(fish.s) - 13).clamp(0, 2);
 
-  /// Étoiles : angle et distance finale, dans l'ordre du trait.
-  final List<(double, double)> _stars = [];
-  final List<Offset> _trail = [];
-
-  /// 0 attente, 1 expansion, 2 retour en arrière (Ouroboros), 3 effondrement.
-  int _state = 0;
-  double _stateT = 0;
-  int _next = 0, _cycles = 0;
-  bool _held = false;
-
-  int get _count => min(8, 5 + _level ~/ 2);
+  final List<Offset> _stars = [], _trail = [];
+  final List<(Offset, Offset)> _meteors = [];
+  int _next = 0;
+  bool _held = false, _back = false;
+  double _wait = 0.6, _left = 0, _full = 1, _turn = 0;
 
   /// Cran de la manche, fixé quand ses étoiles apparaissent.
   int _level = 0;
 
-  @override
-  bool get _midRound => _state != 0;
-  double get _expand => (switch (_kind) { 0 => 2.6, _ => 1.9 } + 0.42 * _count) * _ease * max(0.72, 1 - 0.045 * _level);
-  double get _rewind => (0.7 + 0.36 * _count) * _ease * max(0.75, 1 - 0.04 * _level);
-  double get _collapse => _kind == 0 ? 1.7 : 2.4;
+  int get _count => min(8, 5 + _level ~/ 2);
 
-  /// Rayon de la zone qui avale tout pendant l'effondrement.
-  double get _horizon {
-    if (_state != 3) return 34;
-    final k = (_stateT / _collapse).clamp(0.0, 1.0);
-    final grow = _kind == 0 ? Curves.easeInCubic.transform(min(1, k * 1.5)) : Curves.easeInOut.transform(min(1, k * 1.3));
-    return 34 + (g.size.x * 0.43 - 34) * grow;
-  }
+  @override
+  bool get _midRound => _stars.isNotEmpty;
+
+  double get _spin => _kind == 1 ? 0.2 + 0.03 * _level : 0;
+
+  Rect get _area => Rect.fromLTRB(34, 200, g.size.x - 34, g.size.y - 100);
 
   Offset _at(int i) {
-    final (a, d) = _stars[i];
-    final k = switch (_state) {
-      1 => 0.42 + 0.58 * Curves.easeOut.transform((_stateT / (_expand * 0.8)).clamp(0.0, 1.0)),
-      2 => 1 - 0.2 * (_stateT / _rewind),
-      3 => max(0.0, 0.85 - _stateT * 1.1),
-      _ => 0.0,
-    };
-    final turn = a + 0.12 * t;
-    return _c + Offset(cos(turn) * d, sin(turn) * d * 1.3) * k;
+    final d = _stars[i] - _c, c = cos(_turn), s = sin(_turn);
+    return _c + Offset(d.dx * c - d.dy * s, d.dx * s + d.dy * c);
   }
+
+  /// L'étoile à toucher : dans l'ordre, ou à rebours quand le temps recule.
+  int get _target => (_back ? _stars.length - 1 - _next : _next).clamp(0, _stars.length - 1);
 
   void _deal() {
     _level = _ramp(5);
@@ -758,31 +745,45 @@ class _CrunchFight extends _StarFight {
     _trail.clear();
     _next = 0;
     _held = false;
-    final n = _count, a0 = g.rng.nextDouble() * 2 * pi;
-    final way = g.rng.nextBool() ? 1 : -1;
+    _back = false;
+    _turn = 0;
+    var minD = 100.0;
+    // Qui tourne reste dans un rond.
+    final round = g.size.x * 0.42;
+    for (var i = 0; i < _count; i++) {
+      for (var tries = 0;; tries++) {
+        final p = _kind == 1
+            ? _c + Offset.fromDirection(g.rng.nextDouble() * 2 * pi, round * (0.25 + 0.75 * sqrt(g.rng.nextDouble())))
+            : Offset(_area.left + 12 + g.rng.nextDouble() * (_area.width - 24), _area.top + 20 + g.rng.nextDouble() * (_area.height - 40));
+        if (_stars.every((o) => (o - p).distance > minD)) {
+          _stars.add(p);
+          break;
+        }
+        if (tries % 20 == 19) minD *= 0.92;
+      }
+    }
+    _meteors.clear();
+    final n = (_kind == 0 ? 3 : 2) + (_level >= 3 ? 1 : 0) + (_isApex ? 1 : 0);
     for (var i = 0; i < n; i++) {
-      // Hydrus : on tourne autour du cœur, il y a toujours un trait qui ne se coupe pas.
-      final skip = _kind == 1 ? i : n.isOdd ? (i * 2) % n : (i.isEven ? i ~/ 2 : n ~/ 2 + i ~/ 2);
-      final a = a0 + way * (_kind == 1 ? skip * 5.4 / n : skip * 2 * pi / n) + (g.rng.nextDouble() - 0.5) * 0.25;
-      _stars.add((a, g.size.x * (0.27 + 0.14 * g.rng.nextDouble())));
+      var p = _c;
+      for (var tries = 0; tries < 40; tries++) {
+        p = Offset(_area.left + g.rng.nextDouble() * _area.width, _area.top + g.rng.nextDouble() * _area.height);
+        if ((p - _stars.first).distance > 130) break;
+      }
+      // Toujours en biais : un météore à l'horizontale tournerait en rond dans le même couloir.
+      final a = pi / 4 + g.rng.nextInt(4) * pi / 2 + (g.rng.nextDouble() - 0.5) * 0.6;
+      _meteors.add((p, Offset.fromDirection(a, 48 + 9.0 * _level + (_kind == 0 ? 8 : 0))));
     }
-    if (_kind == 0) {
-      // Cetus a le temps : ses étoiles sont dans n'importe quel ordre.
-      _stars.shuffle(g.rng);
-    }
-    _state = 1;
-    _stateT = 0;
+    _full = _left = (2.2 + 0.85 * _count) * _ease * max(0.72, 1 - 0.045 * _level);
+    Feel.medium();
   }
 
-  @override
-  void onSecondChance() => _again(0.9);
-
   void _again(double wait) {
-    _state = 0;
-    _stateT = -wait;
     _stars.clear();
     _trail.clear();
+    _meteors.clear();
     _held = false;
+    _wait = wait;
   }
 
   void _break(String text) {
@@ -791,80 +792,90 @@ class _CrunchFight extends _StarFight {
   }
 
   @override
+  void onSecondChance() => _again(0.9);
+
+  @override
   void update(double dt) {
     _tick(dt);
+    if (_stars.isEmpty) {
+      _wait -= dt;
+      if (_wait <= 0) _deal();
+      _checkEnd();
+      return;
+    }
     if (_isApex) dt *= 1.1;
-    _stateT += dt;
-    if (_state > 0) _leak(dt * 0.006);
-    switch (_state) {
-      case 0:
-        if (_stateT >= (_cycles == 0 && _stars.isEmpty ? 0.6 : 0)) _deal();
-      case 1:
-        if (_stateT >= _expand) _break(tr('Trop lent !', 'Too slow!'));
-      case 2:
-        if (_stateT >= _rewind) _break(tr('Trop lent !', 'Too slow!'));
-      case 3:
-        final f = _finger;
-        if (f == null || !_held) {
-          _break(tr('Trait lâché !', 'You let go!'));
-        } else if ((f - _c).distance < _horizon - 6) {
-          _break(tr('Avalé !', 'Swallowed!'));
-        } else if (_stateT >= _collapse) {
-          _cycles++;
-          g.flash = 0.35;
-          _gain(0.11, tr('Tu as tenu !', 'You held on!'), _c - const Offset(0, 100));
-          Feel.heavy();
-          _again(0.35);
-        }
+    _turn += _spin * dt;
+    _leak(dt * 0.006);
+    final area = _area;
+    for (var i = 0; i < _meteors.length; i++) {
+      var (p, v) = _meteors[i];
+      p += v * dt;
+      if (p.dx < area.left && v.dx < 0 || p.dx > area.right && v.dx > 0) v = Offset(-v.dx, v.dy);
+      if (p.dy < area.top && v.dy < 0 || p.dy > area.bottom && v.dy > 0) v = Offset(v.dx, -v.dy);
+      _meteors[i] = (p, v);
+    }
+    _left -= dt;
+    final f = _finger;
+    if (_left <= 0) {
+      _break(tr('Trop lent !', 'Too slow!'));
+    } else if (_held && f != null && _hit(f)) {
+      _break(tr('Météore !', 'Meteor!'));
     }
     _checkEnd();
   }
 
+  bool _hit(Offset p) => _meteors.any((m) => (m.$1 - p).distance < 24);
+
+  /// Le trait se recoupe-t-il en allant jusqu'à [p] ? Il faut vraiment le traverser : trembler sur place ou
+  /// faire demi-tour sous le doigt ne compte pas.
+  bool _crosses(Offset p) {
+    if (_trail.length < 2) return false;
+    final from = _trail.last;
+    var near = 0.0;
+    for (var i = _trail.length - 1; i > 0; i--) {
+      final a = _trail[i - 1], b = _trail[i];
+      near += (b - a).distance;
+      if (near > 40 && _cut(from, p, a, b)) return true;
+    }
+    return false;
+  }
+
+  static bool _cut(Offset p, Offset q, Offset a, Offset b) {
+    double side(Offset o, Offset to, Offset x) => (to.dx - o.dx) * (x.dy - o.dy) - (to.dy - o.dy) * (x.dx - o.dx);
+    return side(p, q, a) * side(p, q, b) < 0 && side(a, b, p) * side(a, b, q) < 0;
+  }
+
   void _touch(Offset p) {
-    if (_state != 1 && _state != 2 || !_held) return;
-    if (_kind == 1 && _crosses(p)) return _break(tr('Tu as coupé ton trait !', 'You crossed your line!'));
-    final i = _state == 1 ? _next : _stars.length - 2 - _next;
-    if (i < 0 || i >= _stars.length || (_at(i) - p).distance > 36) return;
+    if (!_held) return;
+    if (_hit(p)) return _break(tr('Météore !', 'Meteor!'));
+    if ((_at(_target) - p).distance > 36) return;
     _next++;
     _fill(0.008);
     Feel.light();
     Feel.play(Sfx.clic);
-    if (_state == 1 && _next == _stars.length) {
-      _next = 0;
-      _stateT = 0;
-      if (_kind == 2) {
-        _state = 2;
-        Feel.medium();
-        g._showBanner(tr('Le temps revient en arrière !', 'Time runs backwards!'), 1.0, const Color(0xFFEA80FC));
-      } else {
-        _crunch();
-      }
-    } else if (_state == 2 && _next == _stars.length - 1) {
-      _crunch();
+    if (_next < _stars.length) return;
+    if (_kind == 2 && !_back) {
+      // Ouroboros : on repart de la dernière étoile, le trait effacé.
+      _back = true;
+      _next = 1;
+      _trail
+        ..clear()
+        ..add(p);
+      _full = _left = (1.8 + 0.6 * _count) * _ease;
+      Feel.medium();
+      g._showBanner(tr('Le temps revient en arrière !', 'Time runs backwards!'), 1.0, const Color(0xFFEA80FC));
+      return;
     }
-  }
-
-  void _crunch() {
-    _state = 3;
-    _stateT = 0;
-    Feel.heavy();
-    g._showBanner(tr('Big Crunch ! Éloigne-toi !', 'Big Crunch! Get away!'), 1.2, const Color(0xFFFF7043));
-  }
-
-  /// Hydrus : le trait déjà tracé brûle, sauf les derniers centimètres sous le doigt.
-  bool _crosses(Offset p) {
-    var near = 0.0;
-    for (var i = _trail.length - 1; i > 0; i--) {
-      near += (_trail[i] - _trail[i - 1]).distance;
-      if (near > 90 && (_trail[i - 1] - p).distance < 13) return true;
-    }
-    return false;
+    g.flash = 0.25;
+    _gain(0.11, tr('Constellation !', 'Constellation!'), p);
+    Feel.play(Sfx.pieces);
+    _again(0.45);
   }
 
   @override
   void down(Offset p) {
     _finger = p;
-    if (_state != 1 || _held || _stars.isEmpty || (_at(0) - p).distance > 60) return;
+    if (_held || _stars.isEmpty || (_at(0) - p).distance > 60) return;
     _held = true;
     _next = 1;
     _trail
@@ -878,80 +889,261 @@ class _CrunchFight extends _StarFight {
     final from = _finger ?? p;
     _finger = p;
     if (!_held) return down(p);
-    final steps = max(1, ((p - from).distance / 14).ceil());
+    final steps = max(1, ((p - from).distance / 8).ceil());
     for (var i = 1; i <= steps && _held; i++) {
       final q = Offset.lerp(from, p, i / steps)!;
       _touch(q);
-      if (_held && _state != 3 && (_trail.isEmpty || (_trail.last - q).distance > 6)) _trail.add(q);
+      if (_held && _trail.isNotEmpty && (_trail.last - q).distance > 9) {
+        if (_crosses(q)) return _break(tr('Tu as coupé ton trait !', 'You crossed your line!'));
+        _trail.add(q);
+      }
     }
   }
 
   @override
   void up() {
     _finger = null;
-    if (_held && _state > 0) _break(tr('Trait lâché !', 'You let go!'));
+    if (_held) _break(tr('Trait lâché !', 'You let go!'));
   }
 
+  Offset? _way;
+
+  /// Pour les essais : le plus court chemin vers l'étoile, sur un quadrillage, sans recouper le trait.
   @override
   Offset? ideal() {
-    if (_state == 0 || _stars.isEmpty) return null;
-    if (_state == 3) {
-      final d = (_finger ?? _c + const Offset(0, 100)) - _c;
-      return _c + Offset.fromDirection(d.direction, g.size.x * 0.43 + 40 * sin(d.direction).abs());
+    if (_stars.isEmpty) return null;
+    if (!_held) {
+      _way = null;
+      return _at(0);
     }
-    if (!_held) return _at(0);
-    final to = _at((_state == 1 ? _next : _stars.length - 2 - _next).clamp(0, _stars.length - 1));
-    if (_kind != 1) return to;
-    // Contourner le cœur, du même côté que les étoiles.
-    final from = _finger ?? to;
-    if (_StrokeFight._distTo(_c, from, to) > 60) return to;
-    final mid = Offset.lerp(from, to, 0.5)! - _c;
-    return _c + (mid.distance < 5 ? const Offset(120, 0) : mid / mid.distance * 130);
+    // Une étape à la fois : on ne revient jamais sur ses pas pour une consigne en retard.
+    final way = _way;
+    if (way != null && ((_finger ?? way) - way).distance > 6 && _meteors.every((m) => (m.$1 - way).distance > 34)) return way;
+    const cell = 18.0;
+    final from = _finger ?? _at(0), to = _at(_target);
+    final cols = g.size.x ~/ cell + 1, rows = g.size.y ~/ cell + 1;
+    int key(Offset p) => (p.dx / cell).round().clamp(0, cols - 1) + (p.dy / cell).round().clamp(0, rows - 1) * cols;
+    Offset pos(int k) => Offset((k % cols) * cell, (k ~/ cols) * cell);
+    for (final (margin, rock) in const [(30.0, 52.0), (18.0, 36.0), (11.0, 28.0)]) {
+      bool free(Offset p) => ((p - from).distance < 26 || _trail.every((o) => (o - p).distance > margin)) && _meteors.every((m) => (m.$1 + m.$2 * 0.25 - p).distance > rock);
+      final start = key(from), goal = key(to);
+      final parent = {start: start};
+      var front = [start];
+      while (front.isNotEmpty && !parent.containsKey(goal)) {
+        final after = <int>[];
+        for (final k in front) {
+          for (final d in [1, -1, cols, -cols]) {
+            final n = k + d;
+            if (n < 0 || n >= cols * rows || parent.containsKey(n) || (pos(n) - pos(k)).distance > cell + 1 || (n != goal && !free(pos(n)))) continue;
+            parent[n] = k;
+            after.add(n);
+          }
+        }
+        front = after;
+      }
+      if (!parent.containsKey(goal)) continue;
+      final path = [goal];
+      while (path.last != start) {
+        path.add(parent[path.last]!);
+      }
+      // Droit jusqu'au point le plus loin du chemin qu'on voit sans rien traverser.
+      for (var i = 0; i < path.length - 1; i++) {
+        final p = i == 0 ? to : pos(path[i]);
+        final steps = max(1, ((p - from).distance / 8).ceil());
+        if ([for (var k = 1; k <= steps; k++) Offset.lerp(from, p, k / steps)!].every(free)) return _way = p;
+      }
+      return _way = path.length < 2 ? to : pos(path[path.length - 2]);
+    }
+    return from;
   }
 
   @override
   void render(Canvas canvas, double w, double h) {
-    final hz = _horizon;
-    // Le cœur : un petit soleil sombre qui gonfle et avale tout.
-    if (_state == 3) {
-      canvas.drawOval(Rect.fromCircle(center: _c, radius: hz), Paint()..shader = Gradient.radial(_c, hz, const [Color(0xFF05020C), Color(0xFF3B0A2E), Color(0xFFD5003C)], const [0, 0.72, 1]));
-      canvas.drawCircle(_c, hz, Paint()..style = PaintingStyle.stroke..strokeWidth = 5..color = const Color(0xFFFF8A65));
-      for (var i = 0; i < 26; i++) {
-        final k = (t * 0.9 + i * 0.137) % 1, a = i * 2.4 + t * 0.6;
-        final r = hz + (h * 0.5 - hz) * (1 - k);
-        canvas.drawLine(_c + Offset(cos(a), sin(a)) * r, _c + Offset(cos(a), sin(a)) * (r + 26), Paint()..strokeWidth = 2.5..color = const Color(0xFFFFCCBC).withValues(alpha: 0.7 * k));
+    g._drawBossFish(canvas, fish.s, _c, length: _len * 0.6, wobble: t * 5, variant: fish.variant, showMouth: false);
+    if (_stars.isNotEmpty) {
+      if (_trail.isNotEmpty) {
+        _thread(canvas, [..._trail, ?_finger], _back ? const Color(0xFFEA80FC) : const Color(0xFFFFD54F));
+      }
+      for (var i = _stars.length - 1; i >= 0; i--) {
+        final rank = _back ? _stars.length - 1 - i : i;
+        final done = _held && rank < _next;
+        final active = rank == (_held ? _next : 0);
+        _star(canvas, _at(i), active ? 20 : 17, done ? const Color(0xFFFFB300) : (active ? const Color(0xFF29B6F6) : const Color(0xFF5C6BC0)), '${rank + 1}', halo: active);
+      }
+      for (final (p, v) in _meteors) {
+        final back = -v / v.distance;
+        for (var k = 5; k > 0; k--) {
+          canvas.drawCircle(p + back * (k * 9.0), 17.0 - k * 2, Paint()..color = const Color(0xFFFF7043).withValues(alpha: 0.5 - k * 0.08));
+        }
+        canvas.drawCircle(p, 18, Paint()..color = const Color(0xFF4E342E));
+        canvas.drawCircle(p, 18, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFFFF8A65));
+        canvas.drawCircle(p + const Offset(-5, -4), 5, Paint()..color = const Color(0xFF2E1B16));
+        canvas.drawCircle(p + const Offset(6, 6), 3.5, Paint()..color = const Color(0xFF2E1B16));
+      }
+      _timeLeft(canvas, w, h, _left / _full);
+    }
+    _drawBar(canvas, w, tr('Un seul trait, sans le croiser ni toucher les météores !', 'One stroke: don\'t cross it or hit a meteor!'));
+  }
+}
+
+/// Le Dragon du Cosmos : le bras de fer. Il fuit dans un trou noir, et on mouline comme un forcené pour l'en
+/// arracher : des cercles avec le doigt, le plus vite possible. Par moments il enrage et tire deux fois plus fort.
+class _WinchFight extends _StarFight {
+  _WinchFight(super.g, super.fish);
+
+  /// Angle de la manivelle, et vitesse de moulinage en tours par seconde (lissée).
+  double _angle = 0, _rate = 0, _turned = 0;
+  double? _last;
+
+  /// Accès de rage : attente avant le prochain, temps restant, et moulinage pendant qu'il tire.
+  double _calm = 4.5, _fury = 0, _held = 0;
+
+  Offset get _reel => Offset(g.size.x / 2, g.size.y * 0.76);
+  static const _reelR = 76.0;
+  static const _furyLen = 2.6, _warn = 0.7;
+
+  bool get _raging => _fury > 0 && _fury <= _furyLen;
+
+  @override
+  void onSecondChance() {
+    _calm = 4.0;
+    _fury = 0;
+  }
+
+  @override
+  void update(double dt) {
+    _tick(dt);
+    _rate *= exp(-dt * 4);
+    _rate += _turned / (2 * pi) * 4;
+    final turns = _turned / (2 * pi);
+    _turned = 0;
+    // Chaque tour le remonte ; au-delà de trois tours par seconde, c'est la surchauffe et il vient plus vite.
+    _fill(turns * (_rate > 3 ? 0.066 : 0.052) * (_isApex ? 0.85 : 1) / _stamina);
+    _leak(dt * (0.05 + 0.035 * _pressure) * (_raging ? 1.9 : 1) * (_isApex ? 1.25 : 1));
+    if (_fury > 0) {
+      _fury -= dt;
+      if (_raging) {
+        shake = 0.1;
+        _held += turns;
+      }
+      if (_fury <= 0) {
+        // Tenir : au moins deux tours par seconde en moyenne.
+        if (_held >= _furyLen * 2.0) {
+          _gain(0.06, tr('Tenu !', 'Held!'), _reel - const Offset(0, 150));
+        } else {
+          _slip(tr('Il t\'arrache du fil !', 'It rips the line away!'), 0.12);
+        }
+        _calm = 4.0 + g.rng.nextDouble() * 2;
       }
     } else {
-      canvas.drawCircle(_c, hz * 2.4, Paint()..shader = Gradient.radial(_c, hz * 2.4, const [Color(0xAAB388FF), Color(0x00B388FF)]));
-    }
-    g._drawBossFish(canvas, fish.s, _c, length: _len * (_state == 3 ? 0.42 : 0.5), wobble: t * 5, variant: fish.variant, showMouth: false);
-    if (_trail.isNotEmpty) {
-      _thread(canvas, [..._trail, ?_finger], _kind == 1 ? const Color(0xFFFF7043) : const Color(0xFFFFD54F));
-    }
-    for (var i = _stars.length - 1; i >= 0; i--) {
-      if (_state == 3) {
-        _star(canvas, _at(i), 10, const Color(0xFFFFB300), '', alpha: max(0, 0.85 - _stateT));
-        continue;
+      _calm -= dt;
+      if (_calm <= 0 && capture < 1) {
+        _fury = _furyLen + _warn;
+        _held = 0;
+        Feel.heavy();
+        g._showBanner(tr('Il enrage ! Plus vite !', 'It rages! Faster!'), 1.2, const Color(0xFFFF5252));
       }
-      final rank = _state == 2 ? _stars.length - 1 - i : i;
-      final done = _held && (_state == 2 ? rank <= _next : i < _next);
-      final active = _state == 2 ? rank == _next + 1 : i == (_held ? _next : 0);
-      _star(canvas, _at(i), active ? 20 : 17, done ? const Color(0xFFFFB300) : (active ? const Color(0xFF29B6F6) : const Color(0xFF5C6BC0)), '${rank + 1}', halo: active);
     }
-    final f = _finger;
-    if (f != null && _held) {
-      canvas.drawCircle(f, 26, Paint()..shader = Gradient.radial(f, 26, const [Color(0xCCFFF3C4), Color(0x00FFD54F)]));
+    _checkEnd();
+  }
+
+  @override
+  void down(Offset p) {
+    _finger = p;
+    _last = (p - _reel).direction;
+  }
+
+  @override
+  void move(Offset p) {
+    _finger = p;
+    final a = (p - _reel).direction;
+    final before = _last;
+    _last = a;
+    if (before == null || (p - _reel).distance < 14) return;
+    var d = a - before;
+    d = (d + pi) % (2 * pi) - pi;
+    // Peu importe le sens : seul compte le moulinage. Un saut à travers le centre ne compte pas.
+    if (d.abs() > 2) return;
+    _angle += d;
+    _turned += d.abs();
+  }
+
+  @override
+  void up() {
+    _finger = null;
+    _last = null;
+  }
+
+  @override
+  Offset? ideal() => _reel + Offset.fromDirection(t * 15, _reelR);
+
+  @override
+  void render(Canvas canvas, double w, double h) {
+    final hole = Offset(w / 2, h * 0.27);
+    final k = capture.clamp(0.0, 1.0);
+    final fast = _rate > 3;
+    // Le trou noir qui l'aspire.
+    canvas.drawCircle(hole, 190, Paint()..shader = Gradient.radial(hole, 190, const [Color(0xCC7C4DFF), Color(0x007C4DFF)]));
+    for (var i = 0; i < 6; i++) {
+      canvas.drawArc(
+          Rect.fromCircle(center: hole, radius: 46.0 + i * 15),
+          -t * (2.6 - i * 0.3) + i * 1.7,
+          pi * 1.1,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeCap = StrokeCap.round
+            ..strokeWidth = 6 - i * 0.7
+            ..color = Color.lerp(const Color(0xFFFFD54F), const Color(0xFFEA80FC), i / 5)!.withValues(alpha: 0.85));
     }
-    if (_state == 1) _timeLeft(canvas, w, h, 1 - _stateT / _expand);
-    if (_state == 2) _timeLeft(canvas, w, h, 1 - _stateT / _rewind);
-    if (_state == 3) _timeLeft(canvas, w, h, 1 - _stateT / _collapse);
-    _drawBar(
-        canvas,
-        w,
-        switch (_state) {
-          3 => tr('Éloigne-toi du cœur sans lâcher !', 'Get away from the core, don\'t let go!'),
-          2 => tr('Refais le trait à l\'envers !', 'Trace it back the other way!'),
-          _ => tr('Relie les étoiles d\'un seul trait !', 'Link the stars in one stroke!'),
-        });
+    canvas.drawCircle(hole, 40, Paint()..color = const Color(0xFF05020C));
+    // Les étoiles filent vers le trou.
+    for (var i = 0; i < 30; i++) {
+      final p = (t * 0.55 + i * 0.137) % 1, a = i * 2.39;
+      final r = 40 + 280 * (1 - p);
+      final dir = Offset(cos(a), sin(a));
+      canvas.drawLine(hole + dir * r, hole + dir * (r + 6 + 18 * p), Paint()..strokeWidth = 2..color = const Color(0xFFE1BEE7).withValues(alpha: 0.2 + 0.6 * p));
+    }
+    // Le dragon : plus la barre est pleine, plus il est près et grand.
+    final len = w * (0.34 + 0.42 * k);
+    final jolt = _raging ? Offset(sin(t * 47) * 9, cos(t * 41) * 6) : Offset(sin(t * 2.2) * 14, sin(t * 3.1) * 7);
+    final at = Offset.lerp(hole, Offset(w / 2, h * 0.5), k)! + jolt;
+    if (_raging) drawFishGlow(canvas, fish.s, at, length: len * 1.06, color: const Color(0xFFFF3D00), alpha: 0.9);
+    g._drawBossFish(canvas, fish.s, at, length: len, wobble: t * (_raging ? 18 : 7), variant: fish.variant, showMouth: false);
+    // Le fil tendu, de la manivelle à sa gueule.
+    final mouth = at + fishMouthOffset(fish.s, len);
+    final wire = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5 + (_raging ? 1.5 : 0)
+      ..color = _raging ? const Color(0xFFFF8A80) : const Color(0xEEFFFFFF);
+    final mid = Offset.lerp(_reel, mouth, 0.5)! + Offset(sin(t * 38) * (_raging ? 14 : 3), 0);
+    canvas.drawPath(Path()..moveTo(_reel.dx, _reel.dy - 40)..quadraticBezierTo(mid.dx, mid.dy, mouth.dx, mouth.dy), wire);
+    // Le moulinet et sa manivelle.
+    final c = _reel;
+    if (fast) canvas.drawCircle(c, _reelR + 44, Paint()..shader = Gradient.radial(c, _reelR + 44, const [Color(0xAAFFB300), Color(0x00FFB300)], const [0.55, 1]));
+    canvas.drawCircle(c, _reelR, Paint()..style = PaintingStyle.stroke..strokeWidth = 18..color = const Color(0x33FFFFFF));
+    canvas.drawCircle(c, 46, Paint()..color = const Color(0xFF8D6E63));
+    canvas.drawCircle(c, 46, Paint()..style = PaintingStyle.stroke..strokeWidth = 5..color = const Color(0xFF3E2723));
+    for (var i = 0; i < 6; i++) {
+      final a = _angle + i * pi / 3;
+      canvas.drawLine(c, c + Offset.fromDirection(a, 42), Paint()..strokeWidth = 4..color = const Color(0xFFD7CCC8));
+    }
+    final knob = c + Offset.fromDirection(_angle, _reelR);
+    canvas.drawLine(c, knob, Paint()..strokeWidth = 11..strokeCap = StrokeCap.round..color = const Color(0xFFCFD8DC));
+    canvas.drawCircle(c, 11, Paint()..color = const Color(0xFF455A64));
+    canvas.drawCircle(knob, 22, Paint()..color = fast ? const Color(0xFFFFD54F) : const Color(0xFFFF7A59));
+    canvas.drawCircle(knob, 22, Paint()..style = PaintingStyle.stroke..strokeWidth = 4..color = const Color(0xFFFFFFFF));
+    if (fast) {
+      for (var i = 0; i < 10; i++) {
+        final a = _angle - i * 0.55 + sin(t * 30 + i), r = _reelR + 20 + (i * 17 + t * 200) % 34;
+        canvas.drawCircle(c + Offset.fromDirection(a, r), 3.5, Paint()..color = const Color(0xFFFFF3C4));
+      }
+      g._text(canvas, tr('SURCHAUFFE !', 'OVERDRIVE!'), Offset(w / 2, c.dy - _reelR - 52), size: 24, bold: true, outline: true, center: true, color: const Color(0xFFFFD54F));
+    }
+    if (_fury > 0) {
+      canvas.drawRect(Offset.zero & Size(w, h), Paint()..style = PaintingStyle.stroke..strokeWidth = 22..color = const Color(0xFFFF1744).withValues(alpha: 0.25 + 0.3 * sin(t * 14).abs()));
+      if (_raging) _timeLeft(canvas, w, h, _fury / _furyLen);
+    }
+    _drawBar(canvas, w, tr('Mouline à fond : des cercles avec le doigt !', 'Reel like mad: circle your finger!'));
   }
 }

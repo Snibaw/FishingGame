@@ -647,13 +647,7 @@ class _BossFight implements _Fight {
 
   void _win() {
     g._bossOver(fish, won: true, errors: errors);
-    g._boss = null;
-    g.hooked = null;
-    g.flash = 0.8;
-    Feel.heavy();
-    Feel.play(Sfx.legendaire);
-    g._showBanner(tr('Boss vaincu !', 'Boss beaten!'), 2.4, const Color(0xFFFFD166));
-    g.phase = DivePhase.ascending;
+    g._boss = _LandFight(g, fish);
   }
 
   void _lose(String text) {
