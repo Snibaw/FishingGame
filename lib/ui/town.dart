@@ -8,6 +8,7 @@ import '../data/species.dart';
 import '../data/town.dart';
 import '../game/feel.dart';
 import '../game/notifier.dart';
+import '../game/sprites.dart';
 import '../lang.dart';
 import '../state/player.dart';
 import 'boss_book.dart';
@@ -20,7 +21,10 @@ import 'town_painter.dart';
 import 'visit.dart';
 
 /// Le port : une ville vue de haut, un lieu par île. On touche un lieu pour l'ouvrir, sa bulle pour le vider.
-Future<void> showTown(BuildContext context, Player player) => withWallet(
+Future<void> showTown(BuildContext context, Player player) async {
+  if (Sprites.town.isEmpty) await Sprites.loadTown();
+  if (!context.mounted) return;
+  await withWallet(
       context,
       Navigator.of(context).push(PageRouteBuilder<void>(
         transitionDuration: const Duration(milliseconds: 260),
@@ -32,6 +36,7 @@ Future<void> showTown(BuildContext context, Player player) => withWallet(
         ),
       )),
     );
+}
 
 /// De bas en haut, deux par ligne : les premiers lieux ouverts sont sous le pouce.
 const _rows = [
@@ -42,7 +47,7 @@ const _rows = [
   (TownSpot.trophees, TownSpot.atelier),
   (TownSpot.cale, TownSpot.voyage),
 ];
-const _rowHeight = 206.0;
+const _rowHeight = 236.0;
 
 /// La mer, les îles et ce qui vit entre elles. Sert à ta ville et à celles des autres.
 class TownMap extends StatelessWidget {
@@ -247,12 +252,6 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
     final open = x == null || town.open(x);
     final state = !open ? SpotState.closed : (x == null || town.has(x) ? SpotState.open : SpotState.toBuild);
     final t = town.places[x];
-    final look = switch (s) {
-      TownSpot.quai => min(5, p.fleet.length),
-      TownSpot.auberge => min(5, p.ownedSailors.length ~/ 4),
-      TownSpot.phare => min(5, (town.visits[Place.phare] ?? 0) ~/ 8),
-      _ => t?.look ?? 0,
-    };
     final (got, all) = p.bossStarsOf(p.world);
     final ready = x != null && open && town.ready(x);
     final w = MediaQuery.sizeOf(context).width * 0.5;
@@ -268,7 +267,7 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
             top: 0,
             height: w * 1.02,
             child: RepaintBoundary(
-              child: CustomPaint(painter: SpotPainter(s, look: look, state: state, trophies: s == TownSpot.trophees ? _bestTrophies() : const [], stars: got)),
+              child: CustomPaint(painter: SpotPainter(s, state: state, trophies: s == TownSpot.trophees ? _bestTrophies() : const [])),
             ),
           ),
           if (s == TownSpot.quai && open && p.fleet.isNotEmpty)
@@ -523,7 +522,7 @@ class _PlaceSheetState extends State<_PlaceSheet> {
                 child: SizedBox(
                   width: 210,
                   height: 200,
-                  child: CustomPaint(painter: SpotPainter(TownSpot.of(x), look: t?.look ?? 0, state: state == SpotState.toBuild ? SpotState.open : state)),
+                  child: CustomPaint(painter: SpotPainter(TownSpot.of(x), state: state == SpotState.toBuild ? SpotState.open : state)),
                 ),
               ),
             const SizedBox(height: 10),

@@ -23,7 +23,7 @@ Future<void> showVisit(BuildContext context, String name) {
   Feel.play(Sfx.clic);
   return Navigator.of(context).push(PageRouteBuilder<void>(
     transitionDuration: const Duration(milliseconds: 260),
-    pageBuilder: (_, _, _) => VisitScreen(name: name, load: Online.instance.visit(name)),
+    pageBuilder: (_, _, _) => VisitScreen(name: name, load: Sprites.loadTown().then((_) => Online.instance.visit(name))),
     transitionsBuilder: (_, a, _, child) => SlideTransition(
       position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
       child: child,
@@ -131,10 +131,8 @@ class _VisitScreenState extends State<VisitScreen> with SingleTickerProviderStat
             child: RepaintBoundary(
               child: CustomPaint(
                 painter: SpotPainter(s,
-                    look: x == null ? 0 : (x == Place.quai ? v.boats.length.clamp(0, 5) : v.look(x)),
                     state: built ? SpotState.open : SpotState.toBuild,
-                    trophies: s == TownSpot.trophees ? v.trophies.take(3).toList() : const [],
-                    stars: v.starTotal),
+                    trophies: s == TownSpot.trophees ? v.trophies.take(3).toList() : const []),
               ),
             ),
           ),

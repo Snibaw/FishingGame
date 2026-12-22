@@ -180,6 +180,7 @@ void main() {
       await _fonts();
       player = await _player(world, int.parse(_env('NIVEAU', '40')));
       await Sprites.load(world: world);
+      await Sprites.loadTown();
       await Online.instance.attach(player);
     });
 

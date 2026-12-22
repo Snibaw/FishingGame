@@ -195,7 +195,7 @@ void main() {
     final sent = jsonEncode(TownView.of(p));
     expect(sent.length, lessThan(8000), reason: 'le serveur refuse au-delà');
     final v = TownView.read(jsonDecode(sent) as Map<String, dynamic>);
-    expect((v.level, v.ascensions, v.total(Place.casiers), v.look(Place.casiers)), (60, 20, 23, 2));
+    expect((v.level, v.ascensions, v.total(Place.casiers)), (60, 20, 23));
     expect((v.fish, v.fishCm, v.aquarium.single.$1), (allSpecies[5], 340, allSpecies[5]));
     expect(v.starTotal, p.bossStars.length * 3);
     p.town.show(closed: true);

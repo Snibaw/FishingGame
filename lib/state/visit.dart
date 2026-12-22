@@ -23,7 +23,6 @@ class TownView {
   final Map<String, int> stars;
 
   int total(Place x) => levels[x]?.fold<int>(0, (a, b) => a + b) ?? 0;
-  int look(Place x) => (total(x) ~/ 10).clamp(0, 5);
   int get starTotal => stars.values.fold(0, (n, v) => n + starCount(v));
 
   /// Boss vaincus, les plus beaux d'abord : le plus d'étoiles, puis le monde et la profondeur.
