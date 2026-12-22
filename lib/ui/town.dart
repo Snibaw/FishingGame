@@ -24,18 +24,19 @@ import 'visit.dart';
 Future<void> showTown(BuildContext context, Player player) async {
   if (Sprites.town.isEmpty) await Sprites.loadTown();
   if (!context.mounted) return;
-  await withWallet(
-      context,
-      Navigator.of(context).push(PageRouteBuilder<void>(
-        transitionDuration: const Duration(milliseconds: 260),
-        reverseTransitionDuration: const Duration(milliseconds: 200),
-        pageBuilder: (_, _, _) => TownScreen(player: player),
-        transitionsBuilder: (_, a, _, child) => SlideTransition(
-          position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
-          child: child,
-        ),
-      )),
-    );
+  await Navigator.of(context).push(PageRouteBuilder<void>(
+    transitionDuration: const Duration(milliseconds: 260),
+    reverseTransitionDuration: const Duration(milliseconds: 200),
+    pageBuilder: (_, _, _) => TownScreen(player: player),
+    // Les monnaies ne glissent pas avec la page.
+    transitionsBuilder: (_, a, _, child) => Stack(fit: StackFit.expand, children: [
+      SlideTransition(
+        position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
+        child: child,
+      ),
+      const WalletLayer(),
+    ]),
+  ));
 }
 
 /// De bas en haut, deux par ligne : les premiers lieux ouverts sont sous le pouce.

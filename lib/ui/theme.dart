@@ -322,7 +322,8 @@ class RopeButton extends StatelessWidget {
 }
 
 /// Feuille du bas dans un panneau de bois teinté (canne, bestiaire, cartes, réglages).
-/// [wallet] : les monnaies en haut, seulement dans un menu où l'on en dépense ou en gagne.
+/// [wallet] : les monnaies passent devant le voile noir, seulement dans un menu où l'on en dépense ou en gagne.
+/// Sinon elles restent à leur place, assombries comme le reste de l'écran.
 Future<T?> showWoodSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -333,8 +334,15 @@ Future<T?> showWoodSheet<T>({
   bool wallet = true,
 }) {
   final shown = wallet && Wallet.read != null;
-  final route = showModalBottomSheet<T>(
-    context: context,
+  final navigator = Navigator.of(context);
+  final localizations = MaterialLocalizations.of(context);
+  final theme = Theme.of(context);
+  return navigator.push(_WoodSheetRoute<T>(
+    wallet: shown,
+    capturedThemes: InheritedTheme.capture(from: context, to: navigator.context),
+    barrierLabel: localizations.scrimLabel,
+    barrierOnTapHint: localizations.scrimOnTapHint(localizations.bottomSheetLabel),
+    modalBarrierColor: theme.bottomSheetTheme.modalBarrierColor ?? theme.colorScheme.scrim.withValues(alpha: 0.32),
     // Toujours limité à l'écran : un petit menu trop haut (petit téléphone) défile au lieu de déborder.
     isScrollControlled: true,
     isDismissible: isDismissible,
@@ -356,8 +364,33 @@ Future<T?> showWoodSheet<T>({
         ),
       ),
     ),
-  );
-  return shown ? withWallet(context, route) : _withoutWallet(route);
+  ));
+}
+
+/// Feuille du bas qui, avec [wallet], pose les monnaies juste au-dessus de son voile noir : un menu ouvert
+/// ensuite les recouvre avec le sien.
+class _WoodSheetRoute<T> extends ModalBottomSheetRoute<T> {
+  _WoodSheetRoute({
+    required this.wallet,
+    required super.builder,
+    required super.isScrollControlled,
+    super.capturedThemes,
+    super.barrierLabel,
+    super.barrierOnTapHint,
+    super.modalBarrierColor,
+    super.isDismissible,
+    super.enableDrag,
+    super.backgroundColor,
+    super.constraints,
+  });
+
+  final bool wallet;
+
+  @override
+  Widget buildModalBarrier() {
+    final barrier = super.buildModalBarrier();
+    return wallet ? Stack(fit: StackFit.expand, children: [barrier, const WalletLayer()]) : barrier;
+  }
 }
 
 /// Un panneau et sa croix, à cheval sur le coin en haut à droite : elle ne cache rien du contenu.
@@ -494,6 +527,9 @@ class Wallet {
   static Listenable? listenable;
   static (int gold, int scales, int pearls) Function()? read;
   static int Function()? readNacre;
+
+  /// La place des monnaies sur l'accueil : les menus posent les leurs exactement là.
+  static final slot = GlobalKey();
 
   /// Gains en vol, pas encore arrivés dans les compteurs (ils montent quand les pièces arrivent).
   static final pending = ValueNotifier<Map<String, int>>(const {});
@@ -686,53 +722,37 @@ class _GainFlightState extends State<_GainFlight> with SingleTickerProviderState
   }
 }
 
-/// Affiche les trois monnaies en haut de l'écran, par-dessus un menu, tant que [route] est ouvert.
-Future<T> withWallet<T>(BuildContext context, Future<T> route) {
-  if (Wallet.read == null) return route;
-  final depth = _bareMenus.value;
-  final entry = OverlayEntry(builder: (_) => _WalletOverlay(depth));
-  Overlay.of(context).insert(entry);
-  return route.whenComplete(entry.remove);
-}
-
-/// Nombre de menus sans monnaies ouverts. Ils cachent celles des menus restés dessous, dessinées par-dessus tout.
-final _bareMenus = ValueNotifier(0);
-
-Future<T> _withoutWallet<T>(Future<T> route) {
-  _bareMenus.value++;
-  return route.whenComplete(() => _bareMenus.value--);
-}
-
-class _WalletOverlay extends StatelessWidget {
-  const _WalletOverlay(this.depth);
-
-  /// Menus sans monnaies déjà ouverts sous celui-ci : un de plus, et ces monnaies se cachent.
-  final int depth;
+/// Les monnaies d'un menu où l'on peut les utiliser : posées exactement sur celles de l'accueil, à la même
+/// taille quel que soit l'écran. À mettre dans un [Stack] qui couvre tout l'écran.
+class WalletLayer extends StatelessWidget {
+  const WalletLayer({super.key});
 
   @override
   Widget build(BuildContext context) {
-    // Exactement à la place des compteurs de l'accueil (sinon on voit un petit saut à l'ouverture).
-    var left = 16.0, top = MediaQuery.paddingOf(context).top + 12;
-    final rb = Wallet.targets['coin']?.currentContext?.findRenderObject() as RenderBox?;
+    if (Wallet.read == null) return const SizedBox.shrink();
+    // La place des monnaies de l'accueil, et la taille qu'elle prend à l'écran : sur un petit téléphone,
+    // l'accueil est réduit.
+    var place = Rect.fromLTWH(16, MediaQuery.paddingOf(context).top + 12, MediaQuery.sizeOf(context).width - 32, 34);
+    var size = place.size;
+    final rb = Wallet.slot.currentContext?.findRenderObject() as RenderBox?;
     final ob = Overlay.maybeOf(context)?.context.findRenderObject() as RenderBox?;
     if (rb != null && rb.attached && rb.hasSize && ob != null) {
-      final o = ob.globalToLocal(rb.localToGlobal(Offset.zero));
-      left = o.dx;
-      top = o.dy;
+      Offset at(Offset p) => ob.globalToLocal(rb.localToGlobal(p));
+      place = Rect.fromPoints(at(Offset.zero), at(rb.size.bottomRight(Offset.zero)));
+      size = rb.size;
     }
-    return Positioned(
-      left: left,
-      top: top,
+    return Positioned.fromRect(
+      rect: place,
       // Toucher les monnaies, c'est toucher à côté du menu : elles laissent passer le doigt.
       child: IgnorePointer(
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: 1),
-          duration: const Duration(milliseconds: 200),
-          builder: (_, a, child) => Opacity(opacity: a, child: child),
-          child: ValueListenableBuilder(
-            valueListenable: _bareMenus,
-            builder: (_, bare, child) => AnimatedOpacity(opacity: bare > depth ? 0 : 1, duration: const Duration(milliseconds: 150), child: child),
-            child: Material(type: MaterialType.transparency, child: WalletRow()),
+        child: FittedBox(
+          fit: BoxFit.fill,
+          child: SizedBox.fromSize(
+            size: size,
+            child: const Align(
+              alignment: Alignment.centerLeft,
+              child: FittedBox(fit: BoxFit.scaleDown, child: Material(type: MaterialType.transparency, child: WalletRow())),
+            ),
           ),
         ),
       ),
@@ -740,15 +760,15 @@ class _WalletOverlay extends StatelessWidget {
   }
 }
 
-/// Les monnaies de l'accueil, cachées elles aussi derrière un menu sans monnaies.
+/// Les monnaies de l'accueil.
 class HomeWallet extends StatelessWidget {
   const HomeWallet({super.key});
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-        valueListenable: _bareMenus,
-        builder: (_, bare, child) => AnimatedOpacity(opacity: bare > 0 ? 0 : 1, duration: const Duration(milliseconds: 150), child: child),
-        child: const WalletRow(targets: true),
+  Widget build(BuildContext context) => Align(
+        key: Wallet.slot,
+        alignment: Alignment.centerLeft,
+        child: const FittedBox(fit: BoxFit.scaleDown, child: WalletRow(targets: true)),
       );
 }
 

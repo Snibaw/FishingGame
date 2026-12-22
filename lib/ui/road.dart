@@ -17,18 +17,19 @@ import 'theme.dart';
 
 /// La route des récompenses : une remontée de rivière, du niveau 1 en bas vers le large en haut.
 /// Le bateau est au niveau du joueur, les prochaines récompenses se voient au-dessus.
-Future<void> showRoad(BuildContext context, Player player) => withWallet(
-      context,
-      Navigator.of(context).push(PageRouteBuilder<void>(
-        transitionDuration: const Duration(milliseconds: 260),
-        reverseTransitionDuration: const Duration(milliseconds: 200),
-        pageBuilder: (_, _, _) => RoadScreen(player: player),
-        transitionsBuilder: (_, a, _, child) => SlideTransition(
+Future<void> showRoad(BuildContext context, Player player) => Navigator.of(context).push(PageRouteBuilder<void>(
+      transitionDuration: const Duration(milliseconds: 260),
+      reverseTransitionDuration: const Duration(milliseconds: 200),
+      pageBuilder: (_, _, _) => RoadScreen(player: player),
+      // Les monnaies ne glissent pas avec la page.
+      transitionsBuilder: (_, a, _, child) => Stack(fit: StackFit.expand, children: [
+        SlideTransition(
           position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
           child: child,
         ),
-      )),
-    );
+        const WalletLayer(),
+      ]),
+    ));
 
 /// Ce que dit une récompense en un mot ou un nombre.
 String roadLabel(Player p, RoadReward r) {

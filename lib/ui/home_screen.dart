@@ -573,12 +573,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           children: [
                             // Les trois monnaies, toujours affichées, à leur taille normale
                             // (les grands nombres s'abrègent : 12,4k).
-                            const Expanded(
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: FittedBox(fit: BoxFit.scaleDown, child: HomeWallet()),
-                              ),
-                            ),
+                            const Expanded(child: HomeWallet()),
                             GestureDetector(
                               onTap: () => showRecordsSheet(context, player),
                               child: const Padding(padding: EdgeInsets.only(left: 6), child: GameIcon('trophy', size: 36)),

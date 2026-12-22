@@ -507,15 +507,18 @@ Future<void> showCardDetail(BuildContext context, Player player, CardDef c,
   // Sens du dernier passage (1 : vers la suivante), et distance parcourue par le doigt.
   var way = 1;
   var drag = 0.0;
-  return withWallet(context, Navigator.of(context).push(PageRouteBuilder(
+  return Navigator.of(context).push(PageRouteBuilder(
     opaque: false,
     barrierColor: const Color(0xD903111F),
     barrierDismissible: true,
     transitionDuration: const Duration(milliseconds: 280),
-    transitionsBuilder: (_, anim, _, child) => FadeTransition(
-      opacity: anim,
-      child: ScaleTransition(scale: Tween(begin: 0.85, end: 1.0).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutBack)), child: child),
-    ),
+    transitionsBuilder: (_, anim, _, child) => Stack(fit: StackFit.expand, children: [
+      FadeTransition(
+        opacity: anim,
+        child: ScaleTransition(scale: Tween(begin: 0.85, end: 1.0).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutBack)), child: child),
+      ),
+      const WalletLayer(),
+    ]),
     // Un Material sous la page : sans lui, tout le texte est souligné deux fois en jaune.
     pageBuilder: (ctx, _, _) => Material(type: MaterialType.transparency, child: StatefulBuilder(builder: (_, setPage) => ListenableBuilder(
       listenable: player,
@@ -752,6 +755,6 @@ Future<void> showCardDetail(BuildContext context, Player player, CardDef c,
         );
       },
     )),
-  ))));
+  )));
 }
 
