@@ -8,7 +8,7 @@ import 'player.dart';
 
 /// Un port vu par un visiteur : tout ce qui est public, et rien d'autre.
 class TownView {
-  TownView._(this.level, this.ascensions, this.levels, this.boats, this.skin, this.title, this.fish, this.fishCm, this.aquarium, this.stars);
+  TownView._(this.level, this.ascensions, this.levels, this.boats, this.skin, this.sailor, this.title, this.fish, this.fishCm, this.aquarium, this.stars);
 
   final int level, ascensions;
 
@@ -16,6 +16,7 @@ class TownView {
   final Map<Place, List<int>> levels;
   final List<BoatType> boats;
   final BoatSkin skin;
+  final CharSkin sailor;
   final TownTitle title;
   final Species? fish;
   final double fishCm;
@@ -49,6 +50,7 @@ class TownView {
       'l': {for (final t in p.town.places.values) t.place.name: [for (final u in TownUpgrade.values) t.level(u)]},
       'b': [for (final b in p.fleet.keys) b.name],
       'k': p.boatSkin.name,
+      'p': p.charSkin.name,
       't': p.town.shownTitle.name,
       'f': fish == null ? null : [fish.id, p.bestiary[fish.id]!.bestSize.round()],
       'q': [
@@ -76,6 +78,7 @@ class TownView {
       },
       [for (final n in list(j['b'])) ?named(BoatType.values, n)],
       named(BoatSkin.values, j['k']) ?? BoatSkin.classique,
+      named(CharSkin.values, j['p']) ?? CharSkin.marin,
       named(TownTitle.values, j['t']) ?? TownTitle.mousse,
       f.isEmpty ? null : known[f[0]],
       f.length < 2 ? 0 : whole(f[1]).toDouble(),

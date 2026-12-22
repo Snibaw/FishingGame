@@ -1,12 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/cards.dart';
-import '../data/endgame.dart';
 import '../data/variants.dart';
 import '../game/feel.dart';
 import '../game/flag_painter.dart';
 import '../game/hook_painter.dart';
-import '../game/sprites.dart';
+import '../game/boat_painter.dart' show BoatArt;
 import '../lang.dart';
 import '../state/crew.dart';
 import '../state/online.dart';
@@ -82,7 +81,6 @@ class _Page extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = page.profile, me = mine, s = p.stats;
-    final boat = p.boat == BoatSkin.classique ? Sprites.boat : Sprites.boats['skin_${p.boat.name}'];
     return ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(12, 8, 12, 24), children: [
       // Le personnage et son bateau, sur l'eau.
       Container(
@@ -94,7 +92,7 @@ class _Page extends StatelessWidget {
           gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, 0.79, 0.79, 1], colors: [Color(0xFFBFEAF4), Color(0xFF8FD8EC), Color(0xFF2A9BBE), Color(0xFF15789C)]),
         ),
         child: Stack(children: [
-          Positioned(right: 8, bottom: 22, width: 196, height: 126, child: RawImage(image: boat ?? Sprites.boat, fit: BoxFit.contain, filterQuality: FilterQuality.medium)),
+          Positioned(right: 8, bottom: 22, width: 196, height: 126, child: BoatArt(p.boat.name, char: p.sailor.name)),
           Positioned(left: 8, bottom: 0, child: CharacterPicture(p.character, size: 148)),
           Positioned(right: 12, top: 8, child: CustomPaint(size: const Size(26, 44), painter: _Hook(p.hook.name))),
         ]),

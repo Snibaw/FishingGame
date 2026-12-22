@@ -210,6 +210,37 @@ void main() {
     }
   });
 
+  test('conditions durcies : qui avait le skin le garde', () async {
+    final old = jsonDecode(playerAt(20).exportSave()) as Map<String, dynamic>..remove('kept');
+    (old['ach'] as Map<String, dynamic>)['ch'] = 100;
+    final p = Player();
+    expect(await p.importSave(jsonEncode(old)), isTrue);
+    expect(p.hookUnlocked(HookSkin.bonbon), isTrue);
+    expect(p.trailUnlocked(TrailSkin.flocons), isFalse);
+    final again = Player();
+    expect(await again.importSave(p.exportSave()), isTrue);
+    expect(again.hookUnlocked(HookSkin.bonbon), isTrue);
+
+    // Une partie neuve suit les nouvelles conditions.
+    final fresh = Player()..totalChests = 100;
+    expect(fresh.hookUnlocked(HookSkin.bonbon), isFalse);
+  });
+
+  test('marins et nouveaux skins : portés seulement une fois gagnés, gardés dans la partie', () async {
+    final p = Player()..wearChar(CharSkin.ado);
+    expect(p.charSkin, CharSkin.marin);
+    p
+      ..bestCombo = 0
+      ..aquariumLevels.fillRange(0, 5, 1)
+      ..wearSkin(BoatSkin.radeau)
+      ..wearChar(CharSkin.classique);
+    expect(p.boatSkin, BoatSkin.radeau);
+    final again = Player();
+    expect(await again.importSave(p.exportSave()), isTrue);
+    expect(again.charSkin, CharSkin.classique);
+    expect(again.boatSkin, BoatSkin.radeau);
+  });
+
   test('hameçons : gagnés en jouant ou avec leur bateau, jamais portés avant', () {
     final p = Player()..wearHook(HookSkin.pirate);
     expect(p.hookSkin, HookSkin.classique);
@@ -232,20 +263,25 @@ void main() {
     final p = Player()..wearTrail(TrailSkin.braises);
     expect(p.trailSkin, TrailSkin.classique);
     expect(TrailSkin.values.where(p.trailUnlocked), [TrailSkin.classique]);
-    final ladder = bossLadderOf(2);
-    for (final b in ladder) {
-      p.bossStars[b.id] = 7;
-    }
-    p.bossStars[ladder.last.id] = 3;
+    p.biggestFishCm = 1999;
     expect(p.trailUnlocked(TrailSkin.braises), isFalse);
-    p.bossStars[ladder.last.id] = 7;
+    p.biggestFishCm = 2000;
     p.wearTrail(TrailSkin.braises);
     expect(p.trailSkin, TrailSkin.braises);
     // Condition perdue (elle a durci) : retour aux bulles, sans oublier le choix.
-    p.bossStars[ladder.last.id] = 3;
+    p.biggestFishCm = 0;
     expect(p.trailSkin, TrailSkin.classique);
-    p.bossStars[ladder.last.id] = 7;
+    p.biggestFishCm = 2000;
     expect(p.trailSkin, TrailSkin.braises);
+    // Les étoiles : tous les boss des quatre mers.
+    for (var w = 0; w < 4; w++) {
+      for (final b in bossLadderOf(w)) {
+        p.bossStars[b.id] = 7;
+      }
+    }
+    expect(p.trailUnlocked(TrailSkin.etoiles), isTrue);
+    p.bossStars[bossLadderOf(0).first.id] = 3;
+    expect(p.trailUnlocked(TrailSkin.etoiles), isFalse);
     p.achClaimed.addAll(achievements.skip(1).map((a) => a.id));
     expect(p.trailUnlocked(TrailSkin.confettis), isFalse);
     p.achClaimed.add(achievements.first.id);

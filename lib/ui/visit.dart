@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../data/endgame.dart';
 import '../data/species.dart';
 import '../data/titles.dart';
 import '../data/town.dart';
 import '../data/variants.dart';
 import '../game/feel.dart';
+import '../game/boat_painter.dart' show BoatArt;
 import '../game/sprites.dart';
 import '../lang.dart';
 import '../state/online.dart';
@@ -164,12 +164,12 @@ class _Showcase extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final v = view, boat = v.skin == BoatSkin.classique ? Sprites.boat : Sprites.boats['skin_${v.skin.name}'];
+    final v = view;
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(20), border: Border.all(color: Sea.border, width: 3)),
       child: Row(children: [
-        SizedBox(width: 78, height: 62, child: RawImage(image: boat ?? Sprites.boat, fit: BoxFit.contain, filterQuality: FilterQuality.medium)),
+        SizedBox(width: 78, height: 62, child: BoatArt(v.skin.name, char: v.sailor.name)),
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
