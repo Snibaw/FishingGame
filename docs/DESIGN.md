@@ -143,6 +143,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Hameçons :** onze apparences, sans effet sur le jeu. Quatre viennent avec le bateau du même thème, six se gagnent en
   jouant (table `HookSkin` de `lib/data/endgame.dart`).
 - **Traînées :** neuf effets derrière l'hameçon, sans effet sur le jeu et absents pendant les boss (table `TrailSkin`).
+  Du plus simple au plus dur : hameçon (normal), bateau (défis d'ascension), traînée (tout finir quelque part).
   Tous les skins, bateau, hameçon et traînée, se choisissent dans un seul écran, le bouton
   Skins de l'accueil.
 - **Route des récompenses :** une récompense tous les quelques niveaux, prise une seule fois, selon le plus haut niveau

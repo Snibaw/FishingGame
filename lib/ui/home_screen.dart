@@ -565,7 +565,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'skins',
                                     label: 'Skins',
                                     // Une pastille à chaque skin gagné, jusqu'à la prochaine visite.
-                                    badge: skinsGot > 0 && player.seenDots['skins'] != '$skinsGot',
+                                    badge: skinsGot > (int.tryParse(player.seenDots['skins'] ?? '') ?? 0),
                                     pulse: _waves,
                                     onTap: () {
                                       player.seeDot('skins', '$skinsGot');

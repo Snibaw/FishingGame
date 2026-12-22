@@ -892,26 +892,29 @@ enum HookSkin {
   final BoatSkin? boat;
 }
 
-/// Traînées de l'hameçon, gagnées comme les hameçons et portées avec n'importe lequel (dessin : trail_painter.dart).
+/// Traînées de l'hameçon, portées avec n'importe lequel (dessin : trail_painter.dart). Ce sont les skins les plus durs du
+/// jeu, au-delà des bateaux : tout finir quelque part. L'objectif chiffré est dans `Player.trailGoal`.
 enum TrailSkin {
   classique(Tr('Les bulles', 'Bubbles'), Tr('La traînée de toujours', 'The good old trail')),
-  flocons(Tr('Les flocons', 'Snowflakes'), Tr('Attrape 500 poissons', 'Catch 500 fish'), metric: AchMetric.prises, goal: 500),
-  confettis(Tr('Les confettis', 'Confetti'), Tr('Possède 40 cartes', 'Own 40 cards'), metric: AchMetric.cartes, goal: 40),
-  pieces(Tr('Les pièces d\'or', 'Gold Coins'), Tr('Atteins le niveau 100', 'Reach level 100'), metric: AchMetric.niveau, goal: 100),
-  braises(Tr('Les braises', 'Embers'), Tr('Bats 5 boss différents des mers volcaniques', 'Beat 5 different Volcanic Seas bosses'), bossWorld: 2, goal: 5),
-  arcEnCiel(Tr('L\'arc-en-ciel', 'Rainbow'), Tr('Trouve 75 variantes différentes', 'Find 75 different variants'), metric: AchMetric.variantes, goal: 75),
-  eclairs(Tr('Les éclairs', 'Lightning'), Tr('Fais 7 ascensions', 'Ascend 7 times'), metric: AchMetric.ascensions, goal: 7),
-  etoiles(Tr('Les étoiles', 'Stars'), Tr('Bats 5 boss différents de la mer astrale', 'Beat 5 different Astral Sea bosses'), bossWorld: 3, goal: 5),
-  plancton(Tr('Le plancton lumineux', 'Glowing Plankton'), Tr('Attrape un poisson de plus de 15 m', 'Catch a fish over 15 m long'),
-      metric: AchMetric.taille, goal: 1500);
+  eclairs(Tr('Les éclairs', 'Lightning'), Tr('Fais 40 ascensions', 'Ascend 40 times'), metric: AchMetric.ascensions, goal: 40),
+  arcEnCiel(Tr('L\'arc-en-ciel', 'Rainbow'), Tr('Trouve 300 variantes différentes', 'Find 300 different variants'), metric: AchMetric.variantes, goal: 300),
+  pieces(Tr('Les pièces d\'or', 'Gold Coins'), Tr('Atteins le niveau 5 000', 'Reach level 5,000'), metric: AchMetric.niveau, goal: 5000),
+  confettis(Tr('Les confettis', 'Confetti'), Tr('Ramasse tous les succès', 'Collect every achievement'), allAchievements: true),
+  plancton(Tr('Le plancton lumineux', 'Glowing Plankton'), Tr('Gagne toutes les étoiles des boss de la mer', 'Earn every boss star in the Sea'), starWorld: 0),
+  flocons(Tr('Les flocons', 'Snowflakes'), Tr('Gagne toutes les étoiles des boss de la mer préhistorique', 'Earn every boss star in the Prehistoric Sea'), starWorld: 1),
+  braises(Tr('Les braises', 'Embers'), Tr('Gagne toutes les étoiles des boss des mers volcaniques', 'Earn every boss star in the Volcanic Seas'), starWorld: 2),
+  etoiles(Tr('Les étoiles', 'Stars'), Tr('Gagne toutes les étoiles des boss de la mer astrale', 'Earn every boss star in the Astral Sea'), starWorld: 3);
 
-  const TrailSkin(this._label, this._how, {this.metric, this.bossWorld, this.goal = 0});
+  const TrailSkin(this._label, this._how, {this.metric, this.goal = 0, this.starWorld, this.allAchievements = false});
   final Tr _label, _how;
   String get label => _label.text;
   String get how => _how.text;
   final AchMetric? metric;
-  final int? bossWorld;
   final int goal;
+
+  /// Monde dont il faut les trois étoiles de chaque boss.
+  final int? starWorld;
+  final bool allAchievements;
 }
 
 /// Points à atteindre pour le bronze, l'argent et l'or de la plongée de la semaine.

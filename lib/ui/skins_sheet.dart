@@ -73,7 +73,7 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
                   label: s.label,
                   how: s.how,
                   progress: player.trailProgress(s),
-                  goal: s.goal,
+                  goal: player.trailGoal(s),
                   worn: player.trailSkin == s,
                   onWear: () => player.wearTrail(s),
                 ),

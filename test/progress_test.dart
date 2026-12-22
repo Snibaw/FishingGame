@@ -1,3 +1,4 @@
+import 'package:fishing_evolved/data/achievements.dart';
 import 'dart:convert';
 import 'dart:math';
 
@@ -162,12 +163,24 @@ void main() {
     final p = Player()..wearTrail(TrailSkin.braises);
     expect(p.trailSkin, TrailSkin.classique);
     expect(TrailSkin.values.where(p.trailUnlocked), [TrailSkin.classique]);
-    for (final b in bossLadderOf(2).take(5)) {
-      p.bestiary[b.id] = BestiaryEntry(count: 1);
+    final ladder = bossLadderOf(2);
+    for (final b in ladder) {
+      p.bossStars[b.id] = 7;
     }
-    expect(p.trailUnlocked(TrailSkin.etoiles), isFalse);
+    p.bossStars[ladder.last.id] = 3;
+    expect(p.trailUnlocked(TrailSkin.braises), isFalse);
+    p.bossStars[ladder.last.id] = 7;
     p.wearTrail(TrailSkin.braises);
     expect(p.trailSkin, TrailSkin.braises);
+    // Condition perdue (elle a durci) : retour aux bulles, sans oublier le choix.
+    p.bossStars[ladder.last.id] = 3;
+    expect(p.trailSkin, TrailSkin.classique);
+    p.bossStars[ladder.last.id] = 7;
+    expect(p.trailSkin, TrailSkin.braises);
+    p.achClaimed.addAll(achievements.skip(1).map((a) => a.id));
+    expect(p.trailUnlocked(TrailSkin.confettis), isFalse);
+    p.achClaimed.add(achievements.first.id);
+    expect(p.trailUnlocked(TrailSkin.confettis), isTrue);
   });
 
   test('« Tout découvrir » paie autant que les espèces une par une', () {
@@ -205,8 +218,8 @@ void main() {
       ..oathCycles = 1
       ..wearSkin(BoatSkin.banquise)
       ..wearHook(HookSkin.banquise)
-      ..totalCatches = 500
-      ..wearTrail(TrailSkin.flocons)
+      ..ascensions = 40
+      ..wearTrail(TrailSkin.eclairs)
       ..seenDots['shop'] = 'vu';
     final good = rich.exportSave();
 
@@ -216,7 +229,7 @@ void main() {
       expect(p.scales, 4321);
       expect(p.boatSkin, BoatSkin.banquise);
       expect(p.hookSkin, HookSkin.banquise);
-      expect(p.trailSkin, TrailSkin.flocons);
+      expect(p.trailSkin, TrailSkin.eclairs);
       expect(p.seenDots['shop'], 'vu');
       expect(p.loadProblem, isNull);
     });
