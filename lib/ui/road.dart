@@ -35,14 +35,39 @@ Future<void> showRoad(BuildContext context, Player player) => withWallet(
 String roadLabel(Player p, RoadReward r) {
   final g = p.roadGains(r);
   return switch (r.gift) {
-    RoadGift.gold || RoadGift.scales || RoadGift.pearls => shortNumber(g.values.first),
+    RoadGift.gold || RoadGift.scales || RoadGift.pearls || RoadGift.nacre => shortNumber(g.values.first),
     RoadGift.boat => tr('Barque', 'Rowboat'),
     RoadGift.bait => tr('Appât', 'Bait'),
     RoadGift.duplicate => tr('Doublon', 'Duplicate'),
     RoadGift.sailor => tr('Marin', 'Sailor'),
     RoadGift.draw => tr('Carte', 'Card'),
+    RoadGift.chest when r.sunken => tr('Coffre englouti', 'Sunken chest'),
     RoadGift.chest => tr('Grand coffre', 'Great chest'),
   };
+}
+
+/// Le coffre d'un monde englouti : bleui par les grands fonds, avec sa nacre noire.
+class SunkenChest extends StatelessWidget {
+  const SunkenChest({super.key, required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size,
+        height: size,
+        child: Stack(clipBehavior: Clip.none, children: [
+          ColorFiltered(
+            colorFilter: const ColorFilter.matrix([
+              0.25, 0.25, 0.05, 0, 0, //
+              0.20, 0.65, 0.10, 0, 14, //
+              0.25, 0.50, 0.45, 0, 40, //
+              0, 0, 0, 1, 0,
+            ]),
+            child: GameIcon('chest', size: size),
+          ),
+          Positioned(right: -size * 0.06, bottom: -size * 0.04, child: GameIcon('black_nacre', size: size * 0.46)),
+        ]),
+      );
 }
 
 /// Image d'une récompense : une carte prend la couleur de sa rareté garantie.
@@ -63,6 +88,7 @@ class RoadGiftIcon extends StatelessWidget {
             ]),
           ),
         RoadGift.sailor => CardLogo(Sea.title, size: size, symbol: Icons.anchor_rounded),
+        RoadGift.chest when reward.sunken => SunkenChest(size: size),
         RoadGift.bait => Icon(Icons.phishing_rounded, size: size, color: Sea.coral),
         _ => GameIcon(reward.icon, size: size),
       };
@@ -185,11 +211,11 @@ class _RoadScreenState extends State<RoadScreen> with SingleTickerProviderStateM
         final picksBefore = p.pendingCardPicks;
         final duplicate = rewards.any((r) => r.gift == RoadGift.duplicate) && p.doublonTargets.isNotEmpty;
         final gains = p.claimRoad(level, opens: true);
-        final chest = rewards.any((r) => r.gift == RoadGift.chest);
+        final chest = rewards.any((r) => r.gift == RoadGift.chest), sunken = rewards.any((r) => r.sunken);
         if (gains.isNotEmpty) {
           Wallet.hold(gains);
           if (chest && mounted) {
-            await showChestOpening(context, tr('Grand coffre du niveau $level', 'Great chest of level $level'), gains, big: true, card: p.pendingCardPicks > picksBefore);
+            await showChestOpening(context, sunken ? tr('Coffre du ${RoadRegion.at(level).label.replaceFirst('M', 'm')}', 'Chest of ${RoadRegion.at(level).label}') : tr('Grand coffre du niveau $level', 'Great chest of level $level'), gains, big: true, sunken: sunken, card: p.pendingCardPicks > picksBefore);
           }
           if (mounted) {
             final size = MediaQuery.sizeOf(context);
@@ -355,6 +381,7 @@ class _BigChest extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final best = player.bestLevelEver, at = nextBigChest(best);
+    final sunken = roadRewardsAt(at).any((r) => r.sunken), name = sunken ? tr('Coffre englouti', 'Sunken chest') : tr('Grand coffre', 'Great chest');
     var from = at - 1;
     while (from > 0 && !roadRewardsAt(from).any((r) => r.gift == RoadGift.chest)) {
       from--;
@@ -367,14 +394,14 @@ class _BigChest extends StatelessWidget {
         border: Border.all(color: Sea.rare, width: 3),
       ),
       child: Row(children: [
-        const GameIcon('chest', size: 52),
+        sunken ? const SunkenChest(size: 52) : const GameIcon('chest', size: 52),
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(
                 at - best > 1
-                    ? tr('Grand coffre dans ${at - best} niveaux', 'Great chest in ${at - best} levels')
-                    : tr('Grand coffre au prochain niveau', 'Great chest at the next level'),
+                    ? tr('$name dans ${at - best} niveaux', '$name in ${at - best} levels')
+                    : tr('$name au prochain niveau', '$name at the next level'),
                 style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16)),
             const SizedBox(height: 6),
             Row(children: [
@@ -860,21 +887,21 @@ class _Tile extends StatelessWidget {
 }
 
 /// Un coffre qui s'ouvre : il tremble, éclate de lumière et montre ce qu'il contient.
-Future<void> showChestOpening(BuildContext context, String title, Map<String, int> gains, {bool big = false, bool card = false}) {
+Future<void> showChestOpening(BuildContext context, String title, Map<String, int> gains, {bool big = false, bool card = false, bool sunken = false}) {
   Feel.play(Sfx.coffre);
   return Navigator.of(context).push(PageRouteBuilder<void>(
     opaque: false,
     transitionDuration: const Duration(milliseconds: 180),
-    pageBuilder: (_, _, _) => Material(type: MaterialType.transparency, child: _ChestOpening(title: title, gains: gains, big: big, card: card)),
+    pageBuilder: (_, _, _) => Material(type: MaterialType.transparency, child: _ChestOpening(title: title, gains: gains, big: big, card: card, sunken: sunken)),
     transitionsBuilder: (_, a, _, c) => FadeTransition(opacity: a, child: c),
   ));
 }
 
 class _ChestOpening extends StatefulWidget {
-  const _ChestOpening({required this.title, required this.gains, required this.big, required this.card});
+  const _ChestOpening({required this.title, required this.gains, required this.big, required this.card, required this.sunken});
   final String title;
   final Map<String, int> gains;
-  final bool big, card;
+  final bool big, card, sunken;
 
   @override
   State<_ChestOpening> createState() => _ChestOpeningState();
@@ -931,7 +958,7 @@ class _ChestOpeningState extends State<_ChestOpening> with SingleTickerProviderS
                   const SizedBox(height: 18),
                   Transform.rotate(
                     angle: shake,
-                    child: Transform.scale(scale: 1 + 0.25 * sin(open * pi), child: GameIcon('chest', size: size)),
+                    child: Transform.scale(scale: 1 + 0.25 * sin(open * pi), child: widget.sunken ? SunkenChest(size: size) : GameIcon('chest', size: size)),
                   ),
                   const SizedBox(height: 18),
                   Opacity(

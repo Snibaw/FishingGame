@@ -47,7 +47,12 @@ const _rows = [
   (TownSpot.trophees, TownSpot.atelier),
   (TownSpot.cale, TownSpot.voyage),
 ];
-const _rowHeight = 236.0;
+
+/// Largeur d'une île et écart entre deux lignes, en part de la largeur de l'écran.
+const islandShare = 0.44, _rowShare = 0.55;
+
+/// Bord gauche de l'île, selon sa colonne.
+double _islandLeft(int col) => col == 0 ? 0.02 : 1 - 0.02 - islandShare;
 
 /// La mer, les îles et ce qui vit entre elles. Sert à ta ville et à celles des autres.
 class TownMap extends StatelessWidget {
@@ -65,16 +70,16 @@ class TownMap extends StatelessWidget {
     return SingleChildScrollView(
       reverse: true,
       child: SizedBox(
-        height: max(_rows.length * _rowHeight + top + bottom, size.height),
+        height: max(_rows.length * w * _rowShare + top + bottom, size.height),
         child: Stack(children: [
           const Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _SeaPainter()))),
           Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _BridgePainter(bottom)))),
           for (final (i, r) in _rows.indexed.toList().reversed)
             for (final (j, s) in [r.$1, r.$2].indexed)
               Positioned(
-                left: (j == 0 ? 0.02 : 0.48) * w,
-                bottom: bottom + i * _rowHeight + (j == 0 ? 0 : 44),
-                width: w * 0.5,
+                left: _islandLeft(j) * w,
+                bottom: bottom + i * w * _rowShare + (j == 0 ? 0 : 44),
+                width: w * islandShare,
                 child: spot(s),
               ),
           Positioned.fill(
@@ -254,7 +259,7 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
     final t = town.places[x];
     final (got, all) = p.bossStarsOf(p.world);
     final ready = x != null && open && town.ready(x);
-    final w = MediaQuery.sizeOf(context).width * 0.5;
+    final w = MediaQuery.sizeOf(context).width * islandShare;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _tapSpot(s),
@@ -267,7 +272,7 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
             top: 0,
             height: w * 1.02,
             child: RepaintBoundary(
-              child: CustomPaint(painter: SpotPainter(s, state: state, trophies: s == TownSpot.trophees ? _bestTrophies() : const [])),
+              child: CustomPaint(painter: SpotPainter(s, state: state, flag: t?.flag, trophies: s == TownSpot.trophees ? _bestTrophies() : const [])),
             ),
           ),
           if (s == TownSpot.quai && open && p.fleet.isNotEmpty)
@@ -522,7 +527,7 @@ class _PlaceSheetState extends State<_PlaceSheet> {
                 child: SizedBox(
                   width: 210,
                   height: 200,
-                  child: CustomPaint(painter: SpotPainter(TownSpot.of(x), state: state == SpotState.toBuild ? SpotState.open : state)),
+                  child: CustomPaint(painter: SpotPainter(TownSpot.of(x), flag: t?.flag, state: state == SpotState.toBuild ? SpotState.open : state)),
                 ),
               ),
             const SizedBox(height: 10),
@@ -918,9 +923,9 @@ class _PlaceSheetState extends State<_PlaceSheet> {
               trailing: _price([('coin', town.costOf(t, u)), ('pearl', u.pearlsAt(lv)), ('black_nacre', u.nacreAt(lv))]),
               onTap: can
                   ? () {
-                      final look = t.look;
+                      final flag = t.flag;
                       town.upgrade(t, u);
-                      Feel.play(t.look > look ? Sfx.niveau : Sfx.pieces);
+                      Feel.play(t.flag != flag ? Sfx.niveau : Sfx.pieces);
                       Feel.medium();
                     }
                   : null,
@@ -1139,8 +1144,8 @@ class _SeaPainter extends CustomPainter {
 
 /// Centre d'une île dans la page.
 Offset _islandAt(Size s, double bottom, int row, int col) {
-  final w = s.width * 0.5;
-  return Offset((col == 0 ? 0.02 : 0.48) * s.width + w / 2, s.height - bottom - row * _rowHeight - (col == 0 ? 0 : 44) - 26 - w * (12.2 - 5) / 21);
+  final w = s.width * islandShare;
+  return Offset(_islandLeft(col) * s.width + w / 2, s.height - bottom - row * s.width * _rowShare - (col == 0 ? 0 : 44) - 26 - w * (12.2 - 5) / 21);
 }
 
 /// Les passerelles de bois entre les îles.
@@ -1196,7 +1201,7 @@ class _LifePainter extends CustomPainter {
       }
     }
     if (has(Place.fumoir)) {
-      final o = _islandAt(s, bottom, 2, 1) + Offset(s.width * 0.095, -s.width * 0.235);
+      final o = _islandAt(s, bottom, 2, 1) + Offset(s.width * 0.19, -s.width * 0.47) * islandShare;
       for (var i = 0; i < 5; i++) {
         final u = (t * 2 + i / 5) % 1;
         canvas.drawCircle(o + Offset(10 * sin(u * 4 + i), -46 * u), 4 + 8 * u, Paint()..color = Colors.white.withValues(alpha: 0.55 * (1 - u)));

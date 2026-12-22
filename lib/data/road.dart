@@ -9,6 +9,7 @@ enum RoadGift {
   gold,
   scales,
   pearls,
+  nacre,
   bait,
   boat,
 
@@ -22,7 +23,7 @@ enum RoadGift {
 }
 
 class RoadReward {
-  const RoadReward(this.gift, {this.amount = 1, this.min = CardRarity.commune, this.scales = 0, this.pearls = 0});
+  const RoadReward(this.gift, {this.amount = 1, this.min = CardRarity.commune, this.scales = 0, this.pearls = 0, this.nacre = 0, this.sunken = false});
   final RoadGift gift;
 
   /// Or et écailles : en « meilleures plongées » du cycle. Perles : le nombre. Appât : les plongées.
@@ -35,11 +36,18 @@ class RoadReward {
   final double scales;
   final int pearls;
 
+  /// Nacre noire : au moins ce nombre, sinon [amount] (coffre englouti : un dixième) du record détenu.
+  final int nacre;
+
+  /// Coffre à l'entrée d'un monde englouti.
+  final bool sunken;
+
   /// Icône dessinée (assets/ui/icons).
   String get icon => switch (gift) {
         RoadGift.gold => 'coin',
         RoadGift.scales => 'scale',
         RoadGift.pearls => 'pearl',
+        RoadGift.nacre => 'black_nacre',
         RoadGift.bait => 'shop',
         RoadGift.boat || RoadGift.sailor => 'port',
         RoadGift.draw || RoadGift.duplicate => 'card',
@@ -131,6 +139,16 @@ List<RoadReward> _rewards(int level) {
       out.add(_small(_cycle[(level ~/ 10) % 5 - 1]));
     } else if (level > 250 && level <= 1000 && level % 25 == 0) {
       out.add(_small(_cycle[(level ~/ 25) % 4]));
+    }
+  }
+  // Mondes engloutis : un coffre spécial à l'entrée, puis de la nacre noire entre les grands coffres.
+  final region = RoadRegion.at(level);
+  if (region.sunken) {
+    final nacre = const [40, 80, 160, 300][region.world];
+    if (level == region.from) {
+      out.add(RoadReward(RoadGift.chest, amount: 10, scales: 6, pearls: 1000 + 500 * region.world, nacre: nacre, min: CardRarity.legendaire, sunken: true));
+    } else if (level % 50 == 25) {
+      out.add(RoadReward(RoadGift.nacre, amount: 0.02, nacre: nacre ~/ 4));
     }
   }
   if (_overshoot(level) case final r?) out.add(RoadReward(RoadGift.draw, min: r));

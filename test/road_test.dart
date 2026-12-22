@@ -74,6 +74,27 @@ void main() {
     expect(p.bossStarsOf(0, sunken: true).$2 + p.bossStarsOf(0, sunken: false).$2, p.bossStarsOf(0).$2);
   });
 
+  test('mondes engloutis : un coffre avec de la nacre à chaque entrée, puis de la nacre en chemin', () async {
+    final p = Player()..bestAscensionLevel = 4400;
+    for (final r in RoadRegion.values.where((r) => r.sunken)) {
+      final chest = roadRewardsAt(r.from).singleWhere((x) => x.gift == RoadGift.chest);
+      expect(chest.sunken, isTrue);
+      final had = p.blackNacre;
+      final gains = p.claimRoad(r.from, opens: true);
+      expect(gains['black_nacre'], greaterThanOrEqualTo(chest.nacre));
+      expect(p.blackNacre, had + gains['black_nacre']!);
+      expect(p.claimRoad(r.from, opens: true), isEmpty);
+    }
+    final had = p.blackNacre;
+    expect(p.claimRoad(1125, opens: false)['black_nacre'], greaterThanOrEqualTo(10));
+    expect(p.blackNacre, greaterThan(had));
+    expect([for (var l = 1; l < 1075; l++) ...roadRewardsAt(l)].any((r) => r.nacre > 0), isFalse);
+    final q = Player();
+    expect(await q.importSave(p.exportSave()), isTrue);
+    expect(q.blackNacre, p.blackNacre);
+    expect(q.claimRoad(1075, opens: true), isEmpty);
+  });
+
   testWidgets('la route s\'ouvre sur le bateau, et le bandeau du grand coffre y ramène', (tester) async {
     final p = Player()..bestAscensionLevel = 400;
     reach(p, 120);
@@ -100,7 +121,8 @@ void main() {
   test('la route : un grand coffre tous les 50 puis 100 niveaux, sans fin', () {
     bool chest(int l) => roadRewardsAt(l).any((r) => r.gift == RoadGift.chest);
     expect([for (var l = 1; l <= 600; l++) if (chest(l)) l], [25, 50, 100, 150, 200, 250, 300, 400, 500, 600]);
-    expect(nextBigChest(1000), 1100);
+    expect(nextBigChest(1000), 1075, reason: 'coffre du premier monde englouti');
+    expect(nextBigChest(1075), 1100);
     expect(nextBigChest(8123), 8200);
     // Dépasser le minimum d'une ascension de 10, 20 ou 30 niveaux donne une carte garantie.
     expect(roadRewardsAt(35).where((r) => r.gift == RoadGift.draw).single.min, CardRarity.rare);

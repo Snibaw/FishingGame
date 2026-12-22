@@ -1066,6 +1066,7 @@ class Player extends ChangeNotifier {
         RoadGift.gold => {'coin': roadGold(r.amount)},
         RoadGift.scales => {'scale': roadScales(r.amount)},
         RoadGift.pearls => {'pearl': roadPearls(r.amount)},
+        RoadGift.nacre => {'black_nacre': max(r.nacre, (maxBlackNacreHeld * r.amount).round())},
         // La première barque est offerte. Déjà achetée : son équivalent en or.
         RoadGift.boat => fleet.containsKey(BoatType.barque) ? {'coin': max(BoatType.barque.price, roadGold(2))} : const {},
         // Un autre appât est en place : son prix en écailles.
@@ -1074,6 +1075,7 @@ class Player extends ChangeNotifier {
             'coin': roadGold(r.amount),
             if (r.scales > 0) 'scale': roadScales(r.scales),
             if (r.pearls > 0) 'pearl': roadPearls(r.pearls.toDouble()),
+            if (r.nacre > 0) 'black_nacre': max(r.nacre, maxBlackNacreHeld ~/ 10),
           },
         RoadGift.duplicate => doublonTargets.isEmpty ? {'pearl': roadPearls(75)} : const {},
         RoadGift.draw || RoadGift.sailor => canDrawMoreCards ? const {} : {'pearl': roadPearls(75)},
@@ -1105,6 +1107,7 @@ class Player extends ChangeNotifier {
     _addGold(gains['coin'] ?? 0);
     scales += gains['scale'] ?? 0;
     pearls += gains['pearl'] ?? 0;
+    blackNacre += gains['black_nacre'] ?? 0;
     _changed();
     return gains;
   }

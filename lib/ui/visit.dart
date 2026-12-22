@@ -112,7 +112,7 @@ class _VisitScreenState extends State<VisitScreen> with SingleTickerProviderStat
   Widget _spot(TownView v, TownSpot s) {
     final x = s.place;
     final built = x == null || (x.works ? v.levels.containsKey(x) : (x != Place.quai || v.boats.isNotEmpty));
-    final w = MediaQuery.sizeOf(context).width * 0.5;
+    final w = MediaQuery.sizeOf(context).width * islandShare;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: switch (s) {
@@ -131,6 +131,7 @@ class _VisitScreenState extends State<VisitScreen> with SingleTickerProviderStat
             child: RepaintBoundary(
               child: CustomPaint(
                 painter: SpotPainter(s,
+                    flag: x != null && x.works ? TownFlag.of(v.total(x)) : null,
                     state: built ? SpotState.open : SpotState.toBuild,
                     trophies: s == TownSpot.trophees ? v.trophies.take(3).toList() : const []),
               ),

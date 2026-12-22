@@ -122,7 +122,7 @@ void _town(Player p) {
   }
   p.gold = 4800000;
   for (final t in p.town.places.values) {
-    t.levels[TownUpgrade.production] = 6 + t.place.index * 3;
+    t.levels[TownUpgrade.production] = min(100, 6 + t.place.index * 18);
     t.levels[TownUpgrade.stock] = 5;
     final crew = sailorPlace.entries.where((e) => e.value == t.place).map((e) => e.key).toList();
     p.town.hire(t, 0, crew[0]);

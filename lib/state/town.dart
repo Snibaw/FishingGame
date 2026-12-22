@@ -23,8 +23,7 @@ class TownPlace {
   int level(TownUpgrade u) => levels[u] ?? 0;
   int get total => TownUpgrade.values.fold(0, (n, u) => n + level(u));
 
-  /// Le bâtiment change d'allure tous les 10 niveaux.
-  int get look => min(5, total ~/ 10);
+  TownFlag? get flag => TownFlag.of(total);
   int get openPosts => total >= secondPostLevel ? 2 : 1;
 }
 

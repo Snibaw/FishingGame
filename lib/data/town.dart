@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' show Color;
 
 import '../lang.dart';
 
@@ -38,6 +39,18 @@ enum Place {
   String get unlockText => ascensions > 0
       ? tr('$ascensions ascension${ascensions > 1 ? 's' : ''}', '$ascensions ascension${ascensions > 1 ? 's' : ''}')
       : tr('Niveau $level', 'Level $level');
+}
+
+/// Fanion planté sur un lieu selon le total de ses niveaux.
+enum TownFlag {
+  bronze(10, Color(0xFFD98148)),
+  argent(60, Color(0xFFC9D4DC)),
+  or(150, Color(0xFFFFC83D));
+
+  const TownFlag(this.from, this.color);
+  final int from;
+  final Color color;
+  static TownFlag? of(int total) => values.where((f) => total >= f.from).lastOrNull;
 }
 
 enum TownUpgrade {
