@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'dart:ui';
+import 'dart:typed_data';
 
 import 'package:flame/game.dart';
 import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle, FontWeight, Shadow;
@@ -583,6 +584,11 @@ class DiveGame extends FlameGame {
 
   /// Combat de boss évolué en cours (espadon, calmar géant, Léviathan).
   _Fight? _boss;
+  _BossPose? _bossPose;
+  bool _hideBoss = false;
+
+  /// Après un boss, la remontée démarre en douceur : de 0 à 1.
+  double _ascentEase = 1;
 
   /// Durée du combat de boss en cours, et ce qu'il a donné.
   double _bossSeconds = 0;
@@ -590,7 +596,7 @@ class DiveGame extends FlameGame {
 
   void _bossOver(SwimmingFish f, {required bool won, required int errors}) {
     if (!f.s.boss || f.wanderer) return;
-    _bossResult = BossResult(f.s.id, won: won, errors: errors + (secondChanceUsed ? 1 : 0), seconds: _bossSeconds);
+    _bossResult = BossResult(f.s.id, won: won, errors: errors + (secondChanceUsed ? 1 : 0), seconds: _bossSeconds, apex: stats.apexMode);
   }
 
   /// Mode Apex : temps restant de la scène où le boss s'énerve, avant le combat.
@@ -1767,6 +1773,10 @@ class DiveGame extends FlameGame {
         _ => null,
       };
 
+  /// Résultat du dernier combat de boss (mesure des temps des étoiles).
+  @visibleForTesting
+  BossResult? get debugResult => _bossResult;
+
   @visibleForTesting
   bool get debugExplaining => _bossTutoKey != null;
 
@@ -2216,6 +2226,7 @@ class DiveGame extends FlameGame {
         default:
           break;
       }
+      if (!boosts.works(hz)) continue;
       if (hz.kind == Hazard.trouNoir) {
         final toX = hz.x - hookX;
         final toY = hz.y - hookY;
@@ -2271,7 +2282,7 @@ class DiveGame extends FlameGame {
         continue;
       }
       // Turbo (mode fantôme) : on traverse oursins, méduses et anguilles sans rien sentir.
-      if (_ghost && hz.kind != Hazard.courants) continue;
+      if (_ghost && hz.kind != Hazard.courants && hz.kind != Hazard.portails) continue;
       if (hz.kind == Hazard.oursins && hz.cooldown <= 0 && ricochetsLeft > 0) {
         // Ricochet : on rebondit sur l'oursin sans le faire exploser.
         ricochetsLeft--;
@@ -2282,7 +2293,8 @@ class DiveGame extends FlameGame {
         Feel.light();
         continue;
       }
-      if (hz.kind != Hazard.courants && hz.cooldown <= 0 && _absorbHit()) {
+      // Un portail n'est pas un choc : le bouclier ne doit ni le bloquer ni s'y user.
+      if (hz.kind != Hazard.courants && hz.kind != Hazard.portails && hz.cooldown <= 0 && _absorbHit()) {
         hz.cooldown = 1.5;
         Feel.light();
         continue;
@@ -2400,7 +2412,7 @@ class DiveGame extends FlameGame {
 
   void _drawHazards(Canvas canvas, double w, double h) {
     for (final hz in hazards) {
-      if (hz.y < camY - 80 || hz.y > camY + h + 80) continue;
+      if (hz.y < camY - 80 || hz.y > camY + h + 80 || !boosts.works(hz)) continue;
       if (_drawHazardSprite(canvas, hz)) continue;
       switch (hz.kind) {
         case Hazard.geysers:
@@ -3301,9 +3313,10 @@ class DiveGame extends FlameGame {
   }
 
   void _updateAscent(double dt) {
-    final speed = max(hookY / 1.3, ppm * 30);
+    _ascentEase = min(1.0, _ascentEase + dt / 0.7);
+    final speed = max(hookY / 1.3, ppm * 30) * _ascentEase;
     hookY = max(0, hookY - speed * dt);
-    hookX += (rodTip.dx - hookX) * min(1.0, dt * 2.5);
+    hookX += (rodTip.dx - hookX) * min(1.0, dt * 2.5 * _ascentEase);
     if (hookY <= 0) {
       phase = DivePhase.done;
       endDelay = 0.35;
@@ -3569,7 +3582,7 @@ class DiveGame extends FlameGame {
     // Une couche transparente plein écran coûte cher : seulement s'il y a un poisson à y mettre.
     final bossLayer = inBossFight && fishes.any((f) => f != hooked && onScreen(f) && !caughtFish.contains(f));
     if (bossLayer) {
-      canvas.saveLayer(null, Paint()..color = const Color(0x33FFFFFF));
+      canvas.saveLayer(null, Paint()..color = Color.fromRGBO(255, 255, 255, 0.2 + 0.8 * _landPull));
     }
     // Pendant une descente accélérée, les poissons ordinaires passent en arrière-plan.
     final calm = inBossFight ? 0.0 : boosts.calm;
@@ -3666,24 +3679,26 @@ class DiveGame extends FlameGame {
     _trail.paint(canvas);
     _drawTwin(canvas);
 
-    // Ligne et hameçon.
-    canvas.drawLine(
-      rodTip,
-      Offset(hookX, hookY) + hookEye,
-      Paint()
-        ..color = const Color(0xCCFFFFFF)
-        ..strokeWidth = 1.2,
-    );
-    if (_ghost) {
-      // Turbo : l'hameçon devient fantôme (traverse tout), avec une traînée bleutée (sans saveLayer plein écran).
-      final a = _powerOn('turbo') ? 1.0 : turboTail / turboTailTime;
-      for (var k = 1; k <= 4; k++) {
-        canvas.drawCircle(Offset(hookX, hookY - k * 16), 10 - k * 1.6,
-            Paint()..color = const Color(0xFF80DEEA).withValues(alpha: 0.35 * a * (1 - k / 5)));
+    // Ligne et hameçon (pendant la prise d'un boss, c'est elle qui les dessine).
+    if (_boss is! _LandFight) {
+      canvas.drawLine(
+        rodTip,
+        Offset(hookX, hookY) + hookEye,
+        Paint()
+          ..color = const Color(0xCCFFFFFF)
+          ..strokeWidth = 1.2,
+      );
+      if (_ghost) {
+        // Turbo : l'hameçon devient fantôme (traverse tout), avec une traînée bleutée (sans saveLayer plein écran).
+        final a = _powerOn('turbo') ? 1.0 : turboTail / turboTailTime;
+        for (var k = 1; k <= 4; k++) {
+          canvas.drawCircle(Offset(hookX, hookY - k * 16), 10 - k * 1.6,
+              Paint()..color = const Color(0xFF80DEEA).withValues(alpha: 0.35 * a * (1 - k / 5)));
+        }
+        _drawHook(canvas, Offset(hookX, hookY), alpha: 1 - 0.5 * a);
+      } else if (!_hookEaten) {
+        _drawHook(canvas, Offset(hookX, hookY));
       }
-      _drawHook(canvas, Offset(hookX, hookY), alpha: 1 - 0.5 * a);
-    } else if (!_hookEaten) {
-      _drawHook(canvas, Offset(hookX, hookY));
     }
 
     _drawCaught(canvas);
@@ -3773,11 +3788,11 @@ class DiveGame extends FlameGame {
       boosts.drawGiantMark(canvas);
       for (final hz in hazards) {
         if (hz.y < camY - 140 || hz.y > camY + h + 140) continue;
-        if (hz.kind == Hazard.portails) boosts.drawPortal(canvas, hz);
-        if (hz.kind == Hazard.trouNoir) boosts.drawHole(canvas, hz);
+        if (hz.kind == Hazard.portails && boosts.works(hz)) boosts.drawPortal(canvas, hz);
+        if (hz.kind == Hazard.trouNoir && boosts.works(hz)) boosts.drawHole(canvas, hz);
         if (hz.kind == Hazard.meteores) _drawMeteor(canvas, hz);
       }
-      if (boosts.active) _drawHook(canvas, Offset(hookX, hookY));
+      if (boosts.active && _boss is! _LandFight) _drawHook(canvas, Offset(hookX, hookY));
       // Les méduses et les anguilles luisent un peu : on les voit venir dans le noir.
       for (final hz in hazards) {
         if (hz.y < camY - 50 || hz.y > camY + h + 50) continue;
@@ -3871,8 +3886,9 @@ class DiveGame extends FlameGame {
     if (_lockVisible) _drawLockButton(canvas);
     if (phase == DivePhase.reeling) {
       if (_boss != null) {
-        canvas.drawRect(screen, Paint()..color = const Color(0x6604101C));
-        if (_apexBoss) _drawRageAura(canvas, w, h);
+        final fade = 1 - _landPull;
+        canvas.drawRect(screen, Paint()..color = const Color(0xFF04101C).withValues(alpha: 0.4 * fade));
+        if (_apexBoss) _drawRageAura(canvas, w, h, fade);
         if (_rageIn < 0.3) _boss!.render(canvas, w, h);
         if (_bossTutoKey != null) _drawBossTutoOverlay(canvas, w, h);
       } else {
@@ -4170,19 +4186,38 @@ class DiveGame extends FlameGame {
   /// Les poissons ferrés pendent à l'hameçon, bouche accrochée, et se balancent.
   void _drawCaught(Canvas canvas) {
     if (_boss != null) return;
-    var hangY = hookY + 2;
+    _drawHanging(canvas, Offset(hookX, hookY));
+  }
+
+  double get _landPull => switch (_boss) { final _LandFight f => f.pull, _ => 0 };
+
+  // Un boss garde sa taille de combat : il pend presque à l'horizontale, la gueule vers l'hameçon.
+  double _hangLength(SwimmingFish f) => f.s.boss ? min(size.x * 0.8, 300.0) : min(f.len, 60.0);
+  double _hangAngle(SwimmingFish f) => f.s.boss ? -0.45 + sin(f.wobble * 0.3) * 0.08 : -pi / 2 + sin(f.wobble * 0.5) * 0.25;
+
+  /// Où pend la gueule de la prise [index], depuis l'hameçon.
+  Offset _hangOffset(int index) {
+    var y = 2.0;
+    for (var i = 0; i < index; i++) {
+      final f = caughtFish[i];
+      y += _hangLength(f) * (f.s.boss ? 0.4 : 0.85);
+    }
+    return Offset(index.isOdd ? 6 : 0, y);
+  }
+
+  void _drawHanging(Canvas canvas, Offset hook, {SwimmingFish? skip}) {
     for (var i = 0; i < caughtFish.length; i++) {
       final f = caughtFish[i];
-      // Un boss garde sa taille de combat : il pend presque à l'horizontale, la gueule vers l'hameçon.
-      final len = f.s.boss ? min(size.x * 0.8, 300.0) : min(f.len, 60.0);
+      if (f == skip) continue;
+      final len = _hangLength(f);
+      final at = hook + _hangOffset(i);
       canvas.save();
-      canvas.translate(hookX + (i.isOdd ? 6 : 0), hangY);
-      canvas.rotate(f.s.boss ? -0.45 + sin(f.wobble * 0.3) * 0.08 : -pi / 2 + sin(f.wobble * 0.5) * 0.25);
+      canvas.translate(at.dx, at.dy);
+      canvas.rotate(_hangAngle(f));
       final m = fishMouthOffset(f.s, len);
       drawFish(canvas, f.s, Offset(-m.dx, -m.dy),
           length: len, wobble: f.wobble, variant: f.variant, mutation: f.mutation, showMouth: false);
       canvas.restore();
-      hangY += f.s.boss ? len * 0.4 : len * 0.85;
     }
   }
 

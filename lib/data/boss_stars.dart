@@ -16,16 +16,21 @@ enum BossStar {
 
 /// Ce qu'a donné un combat de boss.
 class BossResult {
-  const BossResult(this.id, {required this.won, required this.errors, required this.seconds});
+  const BossResult(this.id, {required this.won, required this.errors, required this.seconds, this.apex = false});
   final String id;
-  final bool won;
+  final bool won, apex;
   final int errors;
   final double seconds;
 
   /// Étoiles méritées par ce combat, une par bit.
   int get stars => !won
       ? 0
-      : BossStar.beaten.bit | (errors == 0 ? BossStar.clean.bit : 0) | (seconds <= (bossPar[id] ?? 30) ? BossStar.fast.bit : 0);
+      : BossStar.beaten.bit | (errors == 0 ? BossStar.clean.bit : 0) | (seconds <= bossParOf(id, apex: apex) ? BossStar.fast.bit : 0);
+}
+
+int bossParOf(String id, {bool apex = false}) {
+  final (normal, furious) = bossPar[id] ?? (30, 30);
+  return apex ? furious : normal;
 }
 
 /// Endurance d'un boss : à 1,5, il faut une fois et demie plus de coups réussis pour remplir la barre.
@@ -84,9 +89,9 @@ const bossStamina = <String, double>{
   'boss_typhon': 0.9,
   'boss_surtr': 1.1,
   // Mer astrale
-  'boss_meduse_aurore': 1.4,
-  'boss_crabe_cancer': 1.4,
-  'boss_narval_comete': 1.2,
+  'boss_meduse_aurore': 1.0,
+  'boss_crabe_cancer': 1.0,
+  'boss_narval_comete': 1.0,
   'boss_raie_nebuleuse': 1.8,
   'boss_pieuvre_astrolabe': 1.1,
   'boss_requin_eclipse': 1.3,
@@ -100,77 +105,77 @@ const bossStamina = <String, double>{
   'boss_ouroboros_ab': 0.85,
 };
 
-int bossParOf(Species s) => bossPar[s.id] ?? 30;
-
-/// Secondes à ne pas dépasser pour l'étoile de vitesse. Mesuré avec le joueur automatique de
-/// test/bosses_test.dart, qui réagit comme une main ordinaire, plus un cinquième.
-const bossPar = <String, int>{
+/// Secondes à ne pas dépasser pour l'étoile de vitesse, en mode normal puis en Apex. Seul le combat compte : ni la
+/// scène de colère, ni les explications, ni la prise à l'hameçon. Mesuré avec le joueur automatique de
+/// test/bosses_test.dart, qui réagit comme une main ordinaire, plus un cinquième. Un temps ne se raccourcit pas :
+/// les étoiles gagnées restent de toute façon.
+const bossPar = <String, (int, int)>{
   // Mer
-  'boss_crabe': 20,
-  'boss_dorade': 20,
-  'boss_barracuda': 25,
-  'boss_requin': 20,
-  'boss_espadon': 25,
-  'boss_orque': 30,
-  'boss_calmar': 25,
-  'boss_baleine': 25,
-  'boss_leviathan': 30,
-  'boss_kraken': 30,
-  'boss_cachalot_ab': 25,
-  'boss_grande_gueule': 40,
-  'boss_calmar_colossal': 35,
-  'boss_isopode_titan': 30,
-  'boss_jormungandr': 35,
-  'boss_charybde': 30,
+  'boss_crabe': (20, 20),
+  'boss_dorade': (21, 23),
+  'boss_barracuda': (25, 30),
+  'boss_requin': (20, 35),
+  'boss_espadon': (25, 25),
+  'boss_orque': (30, 30),
+  'boss_calmar': (25, 34),
+  'boss_baleine': (25, 34),
+  'boss_leviathan': (30, 38),
+  'boss_kraken': (30, 38),
+  'boss_cachalot_ab': (26, 34),
+  'boss_grande_gueule': (40, 40),
+  'boss_calmar_colossal': (35, 35),
+  'boss_isopode_titan': (30, 30),
+  'boss_jormungandr': (35, 41),
+  'boss_charybde': (30, 30),
   // Mer préhistorique
-  'boss_anomalocaris': 45,
-  'boss_scorpion': 35,
-  'boss_dunkleosteus': 30,
-  'boss_orthocone': 30,
-  'boss_archelon': 30,
-  'boss_liopleurodon': 30,
-  'boss_kronosaure': 25,
-  'boss_helicoprion': 35,
-  'boss_mosasaure': 30,
-  'boss_megalodon': 25,
-  'boss_jaekelopterus': 50,
-  'boss_tylosaurus': 40,
-  'boss_parapuzosia': 35,
-  'boss_shastasaurus': 30,
-  'boss_predateur_x': 35,
-  'boss_thalassa': 40,
+  'boss_anomalocaris': (45, 45),
+  'boss_scorpion': (35, 36),
+  'boss_dunkleosteus': (30, 30),
+  'boss_orthocone': (30, 30),
+  'boss_archelon': (31, 36),
+  'boss_liopleurodon': (30, 30),
+  'boss_kronosaure': (25, 25),
+  'boss_helicoprion': (100, 100),
+  'boss_mosasaure': (72, 84),
+  'boss_megalodon': (70, 76),
+  'boss_jaekelopterus': (50, 50),
+  'boss_tylosaurus': (40, 40),
+  'boss_parapuzosia': (35, 36),
+  'boss_shastasaurus': (39, 43),
+  'boss_predateur_x': (40, 45),
+  'boss_thalassa': (44, 49),
   // Mers volcaniques
-  'boss_crabe_volcan': 30,
-  'boss_homard_braise': 27,
-  'boss_murene_fumeuse': 35,
-  'boss_tortue_caldeira': 22,
-  'boss_raie_cendre': 27,
-  'boss_golem_orichalque': 31,
-  'boss_requin_obsidienne': 27,
-  'boss_hydre_soufre': 28,
-  'boss_kraken_lave': 27,
-  'boss_ignis_leviathan': 27,
-  'boss_crabe_yeti_ab': 31,
-  'boss_cerbere_cheminees': 27,
-  'boss_talos': 27,
-  'boss_wyrm_magma': 27,
-  'boss_typhon': 45,
-  'boss_surtr': 35,
+  'boss_crabe_volcan': (30, 33),
+  'boss_homard_braise': (30, 31),
+  'boss_murene_fumeuse': (35, 38),
+  'boss_tortue_caldeira': (22, 22),
+  'boss_raie_cendre': (27, 27),
+  'boss_golem_orichalque': (31, 31),
+  'boss_requin_obsidienne': (27, 30),
+  'boss_hydre_soufre': (28, 28),
+  'boss_kraken_lave': (27, 27),
+  'boss_ignis_leviathan': (27, 27),
+  'boss_crabe_yeti_ab': (31, 34),
+  'boss_cerbere_cheminees': (28, 31),
+  'boss_talos': (27, 30),
+  'boss_wyrm_magma': (27, 27),
+  'boss_typhon': (45, 45),
+  'boss_surtr': (37, 51),
   // Mer astrale
-  'boss_meduse_aurore': 18,
-  'boss_crabe_cancer': 18,
-  'boss_narval_comete': 18,
-  'boss_raie_nebuleuse': 35,
-  'boss_pieuvre_astrolabe': 40,
-  'boss_requin_eclipse': 30,
-  'boss_hydre_constellation': 30,
-  'boss_calmar_quasar': 38,
-  'boss_dragon_cosmos': 25,
-  'boss_baleine_galactique': 45,
-  'boss_dorado_ab': 22,
-  'boss_delphinus_ab': 35,
-  'boss_capricorne_ab': 28,
-  'boss_cetus_ab': 30,
-  'boss_hydrus_ab': 35,
-  'boss_ouroboros_ab': 40,
+  'boss_meduse_aurore': (18, 18),
+  'boss_crabe_cancer': (18, 18),
+  'boss_narval_comete': (18, 18),
+  'boss_raie_nebuleuse': (37, 62),
+  'boss_pieuvre_astrolabe': (40, 47),
+  'boss_requin_eclipse': (30, 30),
+  'boss_hydre_constellation': (30, 30),
+  'boss_calmar_quasar': (38, 60),
+  'boss_dragon_cosmos': (25, 25),
+  'boss_baleine_galactique': (46, 66),
+  'boss_dorado_ab': (22, 22),
+  'boss_delphinus_ab': (35, 35),
+  'boss_capricorne_ab': (28, 28),
+  'boss_cetus_ab': (31, 65),
+  'boss_hydrus_ab': (35, 48),
+  'boss_ouroboros_ab': (55, 95),
 };

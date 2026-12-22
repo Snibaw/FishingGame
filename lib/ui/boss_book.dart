@@ -71,8 +71,15 @@ class BossStarCount extends StatelessWidget {
 String _starGoal(BossStar s, Species b) => switch (s) {
       BossStar.beaten => tr('Vaincu', 'Beaten'),
       BossStar.clean => tr('Sans erreur', 'No mistake'),
-      BossStar.fast => tr('En ${bossParOf(b)} s', 'In ${bossParOf(b)} s'),
+      BossStar.fast => _fastGoal(b),
     };
+
+/// Le temps à tenir, et celui de l'Apex quand il diffère.
+String _fastGoal(Species b) {
+  final normal = bossParOf(b.id), apex = bossParOf(b.id, apex: true);
+  final base = tr('En $normal s', 'In $normal s');
+  return apex == normal ? base : '$base\nApex $apex s';
+}
 
 class _Star extends StatelessWidget {
   const _Star(this.star, this.boss, {required this.won, this.size = 26});
@@ -87,6 +94,7 @@ class _Star extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(_starGoal(star, boss),
+              textAlign: TextAlign.center,
               style: TextStyle(color: won ? Sea.ink : Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: size > 30 ? 14 : 12)),
         ),
       ]);

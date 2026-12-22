@@ -647,7 +647,7 @@ class _BossFight implements _Fight {
 
   void _win() {
     g._bossOver(fish, won: true, errors: errors);
-    g._boss = _LandFight(g, fish);
+    g._boss = _LandFight(g, fish, this);
   }
 
   void _lose(String text) {
@@ -703,7 +703,7 @@ class _BossFight implements _Fight {
       g._drawBossFish(canvas, fish.s, _twinCenter, length: _len, dir: dir, wobble: t * 8 + 2, variant: fish.variant, showMouth: false);
     }
     final angry = _twist == _Twist.temper;
-    if (hitFlash > 0 || chargeWarn > 0 || angry) {
+    if (!g._hideBoss && (hitFlash > 0 || chargeWarn > 0 || angry)) {
       drawFishGlow(canvas, fish.s, c,
           length: _len, dir: dir, color: hitFlash <= 0 || chargeWarn > 0 ? const Color(0xFFFF5252) : const Color(0xFFFFFFFF),
           alpha: angry && hitFlash <= 0 && chargeWarn <= 0 ? (0.16 + 0.17 * _anger + 0.1 * sin(t * (4 + 3 * _anger))).clamp(0.0, 0.95) : 0.9);

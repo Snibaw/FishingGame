@@ -101,7 +101,7 @@ abstract class _HuntFight implements _Fight {
     if (capture >= 1 && !_midRound) {
       g._bossOver(fish, won: true, errors: errors);
       if (fish.s.boss) {
-        g._boss = _LandFight(g, fish);
+        g._boss = _LandFight(g, fish, this);
         return true;
       }
       g._boss = null;

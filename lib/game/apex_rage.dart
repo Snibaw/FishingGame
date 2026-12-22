@@ -118,14 +118,23 @@ extension _ApexRage on DiveGame {
 
   /// Le boss pendant un combat. En Apex : contour de braise, vapeur et signe de colère.
   void _drawBossFish(Canvas canvas, Species s, Offset c,
-      {required double length, double dir = 1, double wobble = 0, Variant variant = Variant.normal, bool showMouth = true, double? rage, double? time}) {
+      {required double length,
+      double dir = 1,
+      double wobble = 0,
+      Variant variant = Variant.normal,
+      Mutation mutation = Mutation.aucune,
+      bool showMouth = true,
+      double? rage,
+      double? time}) {
+    _bossPose = _BossPose.of(canvas.getTransform(), c, length, dir, wobble);
+    if (_hideBoss) return;
     final k = rage ?? (_apexBoss ? 1.0 : 0.0);
     final t = time ?? clock;
     if (k > 0.02) {
       final beat = 0.75 + 0.25 * sin(t * 9);
       drawFishGlow(canvas, s, c, length: length * 1.07, dir: dir, color: const Color(0xFFFF2A1A), alpha: k * beat);
     }
-    drawFish(canvas, s, c, length: length, dir: dir, wobble: wobble, variant: variant, showMouth: showMouth);
+    drawFish(canvas, s, c, length: length, dir: dir, wobble: wobble, variant: variant, mutation: mutation, showMouth: showMouth);
     if (k <= 0.02) return;
     drawFishGlow(canvas, s, c, length: length, dir: dir, color: const Color(0xFFFF5A2A), alpha: 0.22 * k);
     // Deux jets de vapeur sortent de sa gueule par bouffées.
@@ -147,9 +156,9 @@ extension _ApexRage on DiveGame {
   }
 
   /// Bords de l'écran en feu et braises qui montent, pendant tout le combat.
-  void _drawRageAura(Canvas canvas, double w, double h) {
+  void _drawRageAura(Canvas canvas, double w, double h, [double fade = 1]) {
     final beat = 0.5 + 0.5 * sin(clock * 5);
-    final red = const Color(0xFFFF2A1A).withValues(alpha: (Feel.calmEffects ? 0.2 : 0.28 + 0.14 * beat));
+    final red = const Color(0xFFFF2A1A).withValues(alpha: (Feel.calmEffects ? 0.2 : 0.28 + 0.14 * beat) * fade);
     const none = Color(0x00FF2A1A);
     const band = 46.0;
     void edge(Rect r, Offset from, Offset to) => canvas.drawRect(r, Paint()..shader = Gradient.linear(from, to, [red, none]));
@@ -160,7 +169,7 @@ extension _ApexRage on DiveGame {
       final a = (clock * (0.16 + (i % 5) * 0.03) + i * 0.137) % 1.0;
       final left = i.isEven;
       final x = (left ? 6.0 : w - 6) + (left ? 1 : -1) * ((i * 37) % 48) + sin(clock * 2 + i) * 6;
-      canvas.drawCircle(Offset(x, h * (1 - a)), 1.4 + i % 3, Paint()..color = const Color(0xFFFFA04D).withValues(alpha: 0.8 * (1 - a)));
+      canvas.drawCircle(Offset(x, h * (1 - a)), 1.4 + i % 3, Paint()..color = const Color(0xFFFFA04D).withValues(alpha: 0.8 * (1 - a) * fade));
     }
   }
 }

@@ -134,6 +134,31 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
               ),
             ),
             const SizedBox(height: 12),
+            if (player.bathyscapheStage <= player.world && player.ascensions >= bathyscapheMinAsc.first && player.rodAllMaxed())
+              Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFECEFF1),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFF90A4AE), width: 2),
+                ),
+                child: Row(children: [
+                  const Icon(Icons.lock_rounded, color: Color(0xFF607D8B), size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(tr('Surcharge de canne', 'Rod overcharge'),
+                          style: const TextStyle(color: Color(0xFF546E7A), fontWeight: FontWeight.w900, fontSize: 15)),
+                      Text(
+                        tr('Demande le bathyscaphe niveau ${player.world + 1} (tu es au ${player.bathyscapheStage}), à partir de ${bathyscapheMinAsc[player.world]} ascensions.',
+                            'Needs bathyscaphe level ${player.world + 1} (you are at ${player.bathyscapheStage}), from ${bathyscapheMinAsc[player.world]} ascensions.'),
+                        style: const TextStyle(color: Color(0xFF546E7A), fontWeight: FontWeight.w800, fontSize: 12),
+                      ),
+                    ]),
+                  ),
+                ]),
+              ),
             if (player.bathyscapheStage > player.world && player.ascensions >= bathyscapheMinAsc[player.world])
               Container(
                 margin: const EdgeInsets.only(bottom: 12),
