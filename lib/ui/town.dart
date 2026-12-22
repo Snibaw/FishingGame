@@ -949,7 +949,7 @@ class _PlaceSheetState extends State<_PlaceSheet> {
   }
 }
 
-/// Le portrait d'un marin : son métier sur la couleur de sa rareté.
+/// Le portrait d'un marin, sur la couleur de sa rareté.
 class SailorFace extends StatelessWidget {
   const SailorFace(this.card, {super.key, this.size = 50});
   final CardDef card;
@@ -965,7 +965,8 @@ class SailorFace extends StatelessWidget {
           border: Border.all(color: Colors.white, width: 2.5),
           boxShadow: const [BoxShadow(color: Color(0x33003250), blurRadius: 4, offset: Offset(0, 2))],
         ),
-        child: Icon(cardIcon(card), color: Colors.white, size: size * 0.56),
+        clipBehavior: Clip.antiAlias,
+        child: CardPicture(card, margin: const EdgeInsets.fromLTRB(1, 2, 1, 0), iconSize: size * 0.56),
       );
 }
 

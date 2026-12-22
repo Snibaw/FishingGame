@@ -456,8 +456,8 @@ class CardToken extends StatelessWidget {
           borderRadius: BorderRadius.circular(size * 0.24),
           border: Border.all(color: Color.lerp(card.rarity.color, const Color(0xFF0B2B3B), 0.55)!, width: 2),
         ),
-        child: Icon(cardIcon(card),
-            color: Colors.white, size: size * 0.58, shadows: const [Shadow(color: Color(0x990B2B3B), offset: Offset(0, 1.5))]),
+        child: CardPicture(card,
+            margin: const EdgeInsets.fromLTRB(1, 2, 1, 0), iconSize: size * 0.58, shadows: const [Shadow(color: Color(0x990B2B3B), offset: Offset(0, 1.5))]),
       );
 }
 

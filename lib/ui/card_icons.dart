@@ -125,3 +125,27 @@ IconData cardIcon(CardDef c) =>
       CardFamily.pouvoir => Icons.flash_on_rounded,
       CardFamily.marin => Icons.sailing_rounded,
     };
+
+/// L'image d'une carte : le portrait d'un marin posé sur le bas du cadre, sinon son symbole au centre.
+class CardPicture extends StatelessWidget {
+  const CardPicture(this.card, {super.key, required this.iconSize, this.shadows, this.margin = EdgeInsets.zero});
+  final CardDef card;
+
+  /// Taille du symbole ; un portrait, lui, remplit la place.
+  final double iconSize;
+  final List<Shadow>? shadows;
+
+  /// Espace laissé autour d'un portrait.
+  final EdgeInsets margin;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = Center(child: Icon(cardIcon(card), color: Colors.white, size: iconSize, shadows: shadows));
+    if (!card.isSailor) return icon;
+    return Padding(
+      padding: margin,
+      child: Image.asset('assets/sprites/sailors/${card.id}.webp',
+          width: double.infinity, height: double.infinity, alignment: Alignment.bottomCenter, filterQuality: FilterQuality.medium, errorBuilder: (_, _, _) => icon),
+    );
+  }
+}
