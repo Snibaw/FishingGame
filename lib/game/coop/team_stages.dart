@@ -58,15 +58,15 @@ void drawMeteor(Canvas canvas, Offset p, double r, double dir, double t, {Color 
 
 // --- La corde ---
 
-const _ropeGoal = 22;
+const _ropeGoal = 26;
 
 class RopeStage extends ShoalStage {
   RopeStage(super.run);
 
   bool get _lava => run.level.world == 2;
-  double get length => _lava ? 160 : 185;
+  double get length => _lava ? 140 : 160;
   @override
-  double get urchinGap => 1.8;
+  double get urchinGap => _lava ? 0.95 : 1.15;
 
   /// À deux ou trois, à la file ; à quatre, deux paires.
   List<(int, int)> get links => run.players == 4 ? const [(0, 1), (2, 3)] : [for (var i = 0; i + 1 < run.players; i++) (i, i + 1)];
@@ -132,14 +132,18 @@ class _Hunter {
   final Offset from;
 }
 
-const _chestSteps = 22, _chestRise = 0.68, _chestFall = 0.4, _hunt = 3.4;
+const _chestSteps = 24, _chestRise = 0.62, _chestFall = 0.45, _hunt = 2.9;
 
 class ChestStage extends CoopStage {
   ChestStage(super.run) {
     final d = CoopDice(run.seed);
-    final gap = (run.players == 2 ? 6.2 : 5.2 - 0.5 * run.players / 4) / run.level.speed;
-    for (var at = 4.0; at < run.level.seconds; at += d.between(gap * 0.85, gap * 1.2)) {
-      _hunters.add(_Hunter(at, Offset(d.next() < 0.5 ? -40 : coopW + 40, d.between(190, 660))));
+    final gap = (run.players == 2 ? 4.4 : 3.8 - 0.4 * run.players / 4) / run.level.speed;
+    // De plus en plus rapprochés, de tous les bords.
+    for (var at = 3.5; at < run.level.seconds; at += d.between(gap * 0.85, gap * 1.15) * (1 - 0.3 * min(1.0, at / 70))) {
+      final from = d.next() < 0.3
+          ? Offset(d.between(30, coopW - 30), d.next() < 0.5 ? -40 : coopH + 40)
+          : Offset(d.next() < 0.5 ? -40 : coopW + 40, d.between(190, 660));
+      _hunters.add(_Hunter(at, from));
     }
   }
   final List<_Hunter> _hunters = [];
@@ -233,13 +237,13 @@ class ChestStage extends CoopStage {
 
 // --- La lanterne ---
 
-const _lampTurn = 9.0, _lampRadius = 130.0;
+const _lampTurn = 8.0, _lampRadius = 112.0;
 
 class LanternStage extends CoopStage {
   LanternStage(super.run) {
     final d = CoopDice(run.seed);
-    for (var i = 0; i < 5 + run.players; i++) {
-      _mines.add((d.between(0, coopW + 80), 235 + i * 440 / (5 + run.players), (i.isEven ? 1 : -1) * d.between(24, 52) * run.level.speed));
+    for (var i = 0; i < 9 + run.players; i++) {
+      _mines.add((d.between(0, coopW + 80), 235 + i * 440 / (9 + run.players), (i.isEven ? 1 : -1) * d.between(32, 68) * run.level.speed));
     }
     for (var i = 0; i < goal + 3; i++) {
       _pearls.add(Offset(d.between(40, coopW - 40), d.between(220, 670)));
@@ -249,7 +253,7 @@ class LanternStage extends CoopStage {
   /// Oursins qui traversent : départ, hauteur, vitesse.
   final List<(double, double, double)> _mines = [];
   final List<Offset> _pearls = [];
-  int get goal => 14 + 4 * run.players;
+  int get goal => 18 + 5 * run.players;
 
   Offset _mine((double, double, double) m, double t) => Offset((m.$1 + m.$3 * t) % (coopW + 80) - 40, m.$2 + sin(t + m.$1) * 8);
 
@@ -338,7 +342,7 @@ class _Gate {
   final Offset above, below;
 }
 
-const _doorHalf = 48.0, _wallHalf = 11.0, _valve = 36.0, _passes = 3;
+const _doorHalf = 42.0, _wallHalf = 11.0, _valve = 32.0, _passes = 5;
 
 class GatesStage extends CoopStage {
   GatesStage(super.run) {
@@ -361,8 +365,12 @@ class GatesStage extends CoopStage {
   bool _passable(_Gate g) => _isOpen(g) || _now - (_held[g] ?? -9) < 0.45;
   bool _solid(_Gate g, Offset p) => (p.dy - g.y).abs() < _wallHalf + _touch && (!_passable(g) || (p.dx - g.door).abs() > _doorHalf - _touch);
 
-  /// Une méduse par salle du milieu, lente.
-  Offset _jelly(double t) => Offset(coopW / 2 + sin(t * 0.55) * 165, 370 + sin(t * 1.3) * 10);
+  /// Une méduse au milieu, puis une de plus en haut et en bas après le premier et le deuxième passage.
+  List<Offset> _jellies(double t) => [
+        Offset(coopW / 2 + sin(t * 0.75) * 165, 370 + sin(t * 1.3) * 34),
+        if (passed >= 1) Offset(coopW / 2 + sin(t * 0.9 + 2) * 170, 120 + sin(t * 1.7) * 26),
+        if (passed >= 2) Offset(coopW / 2 + sin(t * 1.05 + 4) * 170, 625 + sin(t * 1.5) * 34),
+      ];
 
   @override
   void tick(double t) {
@@ -371,7 +379,7 @@ class GatesStage extends CoopStage {
       if (_isOpen(g)) _held[g] = t;
     }
     if (_gates.any((g) => _solid(g, run.hook))) return run.hit('mur');
-    if ((run.hook - _jelly(t)).distance < 20 + _touch) return run.hit('meduse');
+    if (_jellies(t).any((j) => (run.hook - j).distance < 20 + _touch)) return run.hit('meduse');
     if (run.hooks.every((h) => _down ? h.dy > _gates[1].y + 25 : h.dy < _gates[0].y - 25)) run.take('g$passed');
     if (passed >= _passes) return run.won();
     if (t > run.level.seconds) run.blame(null, '');
@@ -408,7 +416,7 @@ class GatesStage extends CoopStage {
     }
     for (var s = 0.05; s <= 0.65; s += 0.1) {
       final at = s < away ? Offset.lerp(run.hook, p, s / away)! : p;
-      if ((at - _jelly(t + s)).distance < 40) c += 6 - 5 * s;
+      if (_jellies(t + s).any((j) => (at - j).distance < 40)) c += 6 - 5 * s;
     }
     return c;
   }
@@ -432,7 +440,9 @@ class GatesStage extends CoopStage {
         }
       }
     }
-    _hazard(canvas, 'meduse', _jelly(t), 50, 0, const Color(0xFFD77BE0));
+    for (final j in _jellies(t)) {
+      _hazard(canvas, 'meduse', j, 50, 0, const Color(0xFFD77BE0));
+    }
   }
 
   @override
@@ -457,13 +467,13 @@ class SignalStage extends CoopStage {
       stars.add(at + Offset(d.between(-16, 16), d.between(-18, 18)));
     }
     var before = -1;
-    for (var k = 0; k < 6 + run.players; k++) {
+    for (var k = 0; k < 10 + run.players; k++) {
       var next = d.upTo(stars.length - 1);
       if (next >= before && before >= 0) next++;
       order.add(before = next);
     }
-    for (var i = 0; i < 2; i++) {
-      _meteors.add((d.between(0, coopW), i == 0 ? 395 : 520, (i == 0 ? 1 : -1) * d.between(34, 46)));
+    for (var i = 0; i < 4; i++) {
+      _meteors.add((d.between(0, coopW), const [290.0, 395.0, 505.0, 595.0][i], (i.isEven ? 1 : -1) * d.between(48, 74)));
     }
   }
   final List<Offset> stars = [];

@@ -11,7 +11,7 @@ double _turn(double from, double to) {
 
 const _nautile = Offset(coopW / 2, 390);
 const _shellR = 58.0, _weakAt = 94.0, _weakR = 26.0;
-const _biteEvery = 4.4, _biteWarn = 1.1, _biteSnap = 0.25, _biteReach = 190.0, _biteHalf = 0.5;
+const _biteEvery = 3.2, _biteSnap = 0.25, _biteReach = 210.0, _biteHalf = 0.62;
 
 class NautilusStage extends CoopStage {
   NautilusStage(super.run);
@@ -20,7 +20,10 @@ class NautilusStage extends CoopStage {
   late final Species shell = _s('ammonite_geante');
 
   int get hits => run.takes.length;
-  int get need => 10 + 2 * run.players;
+  int get need => 16 + 2 * run.players;
+
+  /// Le préavis de la morsure raccourcit à mesure qu'on le blesse.
+  double get _biteWarn => 1.05 - 0.45 * min(1.0, hits / need);
 
   /// Celui qu'il regarde : il change tous les deux coups.
   int get lure => (hits ~/ 2) % run.players;
@@ -56,7 +59,7 @@ class NautilusStage extends CoopStage {
       _bite = null;
       // Il se tourne lentement vers sa cible, et s'arrête de tourner quand il mord.
       final turn = _turn(_face, _angleTo(run.hooks[lure]));
-      _face += turn.clamp(-1.7 * dt, 1.7 * dt);
+      _face += turn.clamp(-2.3 * dt, 2.3 * dt);
     } else {
       _bite ??= _face;
       if (s >= _biteWarn && _inJaws(run.hook, _bite!)) return run.hit('machoire');
@@ -122,7 +125,7 @@ abstract final class Colors0 {
 
 // --- Le Ver de forge ---
 
-const _wormRounds = 3, _wormGap = 0.56, _ringR = 19.0, _headR = 30.0, _wormGrace = 2.0;
+const _wormRounds = 3, _wormGap = 0.56, _ringR = 18.0, _headR = 32.0, _wormGrace = 1.6;
 
 class WormStage extends CoopStage {
   WormStage(super.run) {
@@ -152,7 +155,7 @@ class WormStage extends CoopStage {
 
   /// Place sur son chemin, [back] unités derrière la tête.
   Offset _at(double t, double back) {
-    final speed = run.level.speed * (0.9 + 0.17 * round);
+    final speed = run.level.speed * (1.15 + 0.24 * round);
     final s = _phase + (t - _from) * speed - back;
     return Offset(coopW / 2 + 145 * sin(0.62 * s) + 18 * sin(1.7 * s), 400 + 215 * sin(0.41 * s + 1.2));
   }
@@ -250,7 +253,7 @@ class _Meal {
   final double from, to;
 }
 
-const _jawR = 32.0, _heartR = 30.0, _swallow = 10.0, _ready = 2.0, _beat = 1.2;
+const _jawR = 28.0, _heartR = 27.0, _swallow = 9.0, _ready = 1.7, _beat = 1.2;
 
 class EaterStage extends CoopStage with _Charges {
   EaterStage(super.run) {
@@ -259,7 +262,7 @@ class EaterStage extends CoopStage with _Charges {
     for (var c = 0; at < run.level.seconds; c++) {
       for (var i = 0; i < 3; i++) {
         final vertical = (n + c).isEven;
-        final w = _Wave(n++, at, (1.35 - 0.15 * min(c, 2)) / run.level.speed, vertical, _Charges.crossing(d, vertical, c == 0 ? 1 : 2));
+        final w = _Wave(n++, at, _Charges.warning(1.05, min(1, c / 4)), vertical, _Charges.crossing(d, vertical, min(8, 5 + c), run.players));
         waves.add(w);
         at = w.end + 0.45;
       }
@@ -283,7 +286,7 @@ class EaterStage extends CoopStage with _Charges {
   late final Species maw = _s('boss_baleine_galactique');
 
   int get hits => run.takes.keys.where((k) => k.startsWith('k')).length;
-  int get need => 9 + run.players;
+  int get need => 14 + run.players;
   double get _lastHit => run.takes.entries.where((e) => e.key.startsWith('k')).fold(-9.0, (a, e) => max(a, e.value.$2));
 
   _Meal? _meal(double t) => _meals.where((m) => t >= m.from - _ready && t < m.to).firstOrNull;
@@ -300,9 +303,9 @@ class EaterStage extends CoopStage with _Charges {
   Offset _heart(double t) => Offset(coopW / 2 + sin(t * 0.8) * 125, 565 + sin(t * 1.9) * 45);
 
   Iterable<Offset> _bubbles(double t) sync* {
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < 5; i++) {
       final (x, shift) = _acid[(i + t ~/ 6) % _acid.length];
-      final k = (t / 5 + shift + i * 0.33) % 1;
+      final k = (t / 3.8 + shift + i * 0.2) % 1;
       yield Offset(x + sin(t * 2 + i) * 14, coopH + 30 - k * 340);
     }
   }
