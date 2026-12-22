@@ -43,6 +43,8 @@ import 'dive_report.dart';
 import 'fx.dart';
 import 'seagull.dart';
 import 'sheets.dart';
+import 'my_day.dart';
+import 'resource_sheet.dart';
 import 'skins_sheet.dart';
 import 'gift_dialog.dart';
 import 'invite_link.dart';
@@ -65,11 +67,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   final _rng = Random();
   final _clock = Stopwatch()..start();
   final _seaShot = SnapshotController();
-
-  String get _todayKey {
-    final now = DateTime.now();
-    return '${now.year}-${now.month}-${now.day}';
-  }
 
   Player get player => widget.player;
 
@@ -355,6 +352,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     // Bonus de cartes sur toute la plongée : premier lancer de l'heure, série de connexion, âme ancienne.
     final soul = 1 + fx.ancientSoul * player.ascensions;
     final diveGold = player.takeFirstDiveBonus(fx.firstDiveMult) * (1 + min(fx.loyalCap, 0.02 * player.streakDay)) * soul;
+    player.town.refreshMerchant();
     final results = [
       for (final h in outcome.catches)
         player.registerCatch(Catch.roll(
@@ -382,6 +380,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           extraScales: fx.flatScales,
         )),
     ];
+    for (final c in results) {
+      player.town.noteCatch(c.species.id);
+    }
     player.addPearls([for (final _ in results) if (_rng.nextDouble() < fx.pearlChance) 1].length);
     final rewards = player.openChests([for (final c in outcome.chests) (c.tier, c.depth)], _rng, outcome.chestBonus);
     final newBosses = [
@@ -524,7 +525,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           if (!_diving) unawaited(Sprites.focus(player.world));
           final (cur, need) = player.levelProgress;
           final started = player.dives > 0;
-          final skinsGot = skinCount(player).$1;
           final newFeature = Feature.values.where(player.isNew).firstOrNull;
           // Ascension : déverrouillée au niveau 25, puis pour toujours après la première.
           final ascOpen = player.unlocked(Feature.ascension) || player.ascensions > 0;
@@ -573,7 +573,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           children: [
                             // Les trois monnaies, toujours affichées, à leur taille normale
                             // (les grands nombres s'abrègent : 12,4k).
-                            const Expanded(child: HomeWallet()),
+                            Expanded(child: HomeWallet(onTap: (icon) => showResourceSheet(context, player, icon))),
                             GestureDetector(
                               onTap: () => showRecordsSheet(context, player),
                               child: const Padding(padding: EdgeInsets.only(left: 6), child: GameIcon('trophy', size: 36)),
@@ -605,16 +605,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     },
                                   ),
                                   const SizedBox(width: 8),
-                                  if (player.pendingCardPicks <= 0 && _goal() != null) ...[
-                                    _SmallRound(
-                                      icon: Icons.track_changes_rounded,
-                                      leading: const GameIcon('target', size: 32),
-                                      badge: player.goalSeen != _goal(),
-                                      tooltip: tr('Objectif', 'Goal'),
-                                      onTap: _showGoal,
-                                    ),
-                                    const SizedBox(width: 8),
-                                  ],
+                                  _SmallRound(
+                                    icon: Icons.track_changes_rounded,
+                                    leading: const GameIcon('target', size: 32),
+                                    tooltip: tr('Ma journée', 'My day'),
+                                    onTap: _myDay,
+                                  ),
+                                  const SizedBox(width: 8),
                                   if (_cardsDeferred) ...[
                                     _SmallRound(
                                       icon: Icons.style_rounded,
@@ -637,30 +634,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 ),
                             ]),
                             const Spacer(),
-                            // En haut à droite : le domaine, tout ce qui se construit d'ascension en ascension, puis les skins.
+                            // En haut à droite : les skins et l'équipage.
                             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                                if (player.ascensions >= 3) ...[
-                                  _FeatureButton(
-                                    icon: 'monument',
-                                    label: tr('Domaine', 'Estate'),
-                                    badge: player.ascStarsFree > 0 ||
-                                        (player.ascensions >= 10 && (!player.seenBathyscaphe || player.canBuyBathyscaphe())),
-                                    pulse: _waves,
-                                    onTap: () => showEstateSheet(context, player),
-                                  ),
-                                  const SizedBox(height: 10),
-                                ],
                                 if (player.unlocked(Feature.defis))
                                   _FeatureButton(
                                     icon: 'skins',
                                     label: 'Skins',
-                                    // Une pastille à chaque skin gagné, jusqu'à la prochaine visite.
-                                    badge: skinsGot > (int.tryParse(player.seenDots['skins'] ?? '') ?? 0),
                                     pulse: _waves,
-                                    onTap: () {
-                                      player.seeDot('skins', '$skinsGot');
-                                      showSkinsSheet(context, player);
-                                    },
+                                    onTap: () => showSkinsSheet(context, player),
                                   ),
                                 if (player.unlocked(Feature.defis) && Online.enabled) ...[
                                   const SizedBox(height: 10),
@@ -671,15 +652,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                       return _FeatureButton(
                                         icon: 'crew',
                                         label: tr('Équipage', 'Crew'),
-                                        // Une invitation, un coffre à ouvrir, ou un niveau gagné depuis la dernière visite.
-                                        badge: crew.invites.isNotEmpty ||
-                                            player.crew.chestReady ||
-                                            crew.level > (int.tryParse(player.seenDots['crew'] ?? '') ?? 0),
+                                        // Une invitation ou un coffre à ouvrir.
+                                        badge: crew.invites.isNotEmpty || player.crew.chestReady,
                                         pulse: _waves,
-                                        onTap: () {
-                                          player.seeDot('crew', '${crew.level}');
-                                          showCrew(context, player);
-                                        },
+                                        onTap: () => showCrew(context, player),
                                       );
                                     },
                                   ),
@@ -716,7 +692,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   _FeatureButton(
                                     icon: 'globe',
                                     label: tr('Mondes', 'Worlds'),
-                                    badge: player.worldUnlocked(1) && player.bestDepth2 == 0 && player.world == 0,
                                     pulse: _waves,
                                     onTap: () => showWorldsSheet(context, player),
                                   ),
@@ -740,14 +715,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'shop',
                                     label: tr('Échoppe', 'Shop'),
                                     highlight: player.isNew(Feature.boutique),
-                                    badge: player.seenDots['shop'] != _todayKey &&
-                                        player.unlocked(Feature.cartes) &&
-                                        ((player.dailyShopCard != null && !player.dailyCardBought) ||
-                                            (player.doublonTargets.isNotEmpty && !player.doublonBought) ||
-                                            (player.canDrawMoreCards && player.scales >= player.packPrice(CardPack.surprise))),
                                     pulse: _waves,
                                     onTap: () => _open(Feature.boutique, () async {
-                                      player.seeDot('shop', _todayKey);
                                       await showShopSheet(context, player);
                                       await _pickPendingCards();
                                     }),
@@ -760,7 +729,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'rod',
                                     label: tr('Améliorer', 'Upgrades'),
                                     highlight: player.isNew(Feature.canne),
-                                    badge: player.newUpgrades.isNotEmpty,
                                     pulse: _waves,
                                     onTap: () => _open(Feature.canne, () async {
                                       await showUpgradesSheet(context, player);
@@ -818,7 +786,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'port',
                                     label: 'Port',
                                     highlight: player.isNew(Feature.port),
-                                    badge: player.town.anyReady || player.anyExcursionBack,
+                                    // Une récolte, un coffre, une commande prête ou des étoiles à placer.
+                                    badge: player.town.anyReady || player.anyExcursionBack || (player.ascensions >= 3 && player.ascStarsFree > 0),
                                     pulse: _waves,
                                     onTap: () => _open(Feature.port, () async {
                                       await showTown(context, player);
@@ -848,14 +817,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'ascension',
                                     label: ascOpen ? 'Ascension' : tr('Niv. ${player.currentAscensionLevel}', 'Lv. ${player.currentAscensionLevel}'),
                                     locked: !ascOpen,
-                                    badge: player.level >= player.currentAscensionLevel && player.seenDots['ascension'] != '${player.ascensions}',
                                     highlight: player.isNew(Feature.ascension),
                                     pulse: _waves,
                                     // Verrouillé : on voit les explications, le bouton reste fermé jusqu'au niveau 25.
                                     onTap: () {
-                                      if (player.level >= player.currentAscensionLevel) {
-                                        player.seeDot('ascension', '${player.ascensions}');
-                                      }
                                       if (ascOpen) {
                                         _open(Feature.ascension, _ascension);
                                       } else {
@@ -872,10 +837,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'card',
                                     label: tr('Cartes', 'Cards'),
                                     highlight: player.isNew(Feature.cartes) && player.pendingCardPicks == 0,
-                                    badge: player.upgradableCards > (int.tryParse(player.seenDots['cards'] ?? '') ?? 0),
                                     pulse: _waves,
                                     onTap: () => _open(Feature.cartes, () async {
-                                      player.seeDot('cards', '${player.upgradableCards}');
                                       await showCardsSheet(context, player);
                                     }),
                                   ),
@@ -944,52 +907,32 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     return msg;
   }
 
-  /// L'objectif en bulle : le texte, et la carte des régions pour s'y retrouver.
-  Future<void> _showGoal() async {
+  /// « Ma journée » : le prochain objectif et ce qu'il reste à faire, puis on y va.
+  Future<void> _myDay() async {
     final goal = _goal();
-    if (goal == null) return;
-    player.markGoalSeen(goal);
-    final port = player.town.goal;
-    await showDialog<void>(
-      context: context,
-      builder: (d) => Dialog(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        // Le contour vient du panneau : celui des fenêtres ferait un deuxième cadre autour de la croix.
-        shape: const RoundedRectangleBorder(),
-        child: ClosablePanel(child: WoodPanel(
-          padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            _GoalPill(text: goal),
-            const SizedBox(height: 16),
-            if (port != null) ...[
-              TownGoal(
-                player: player,
-                onTap: (_) {
-                  Navigator.pop(d);
-                  showTown(context, player);
-                },
-                openOnly: true,
-              ),
-              const SizedBox(height: 16),
-            ],
-            RopeButton(
-              label: tr('Voir la carte', 'See the card'),
-              width: 220,
-              height: 52,
-              fontSize: 18,
-              onTap: () {
-                Navigator.pop(d);
-                showRegionMap(context, player);
-              },
-            ),
-          ]),
-        )),
-      ),
-    );
+    if (goal != null) player.markGoalSeen(goal);
+    final task = await showMyDay(context, player, goal: goal == null ? null : _GoalPill(text: goal));
+    if (task == null || !mounted) return;
+    switch (task) {
+      case DayTask.carte:
+        await showRegionMap(context, player);
+      case DayTask.route:
+        await showRoad(context, player);
+        await _pickPendingCards();
+      case DayTask.quetes:
+        await showChallengesSheet(context, player, onWeekly: _weeklyDive);
+      case DayTask.boutique:
+        await showShopSheet(context, player);
+        await _pickPendingCards();
+      case DayTask.port:
+        await showTown(context, player);
+        await _pickPendingCards();
+      case DayTask.equipage:
+        await showCrew(context, player);
+    }
   }
 
-  /// Le prochain objectif du joueur (bouton rond Objectif).
+  /// Le prochain objectif du joueur (« Ma journée » et bilan de plongée).
   String? _goal() {
     final record = player.worldBest;
     final hull = player.levelOf(Upgrade.coque) > 0 || player.world == 1;
@@ -1006,7 +949,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       if (player.worldUnlocked(w) && player.bestDepthOf(w) == 0) return tr('Plonge dans ce nouveau monde : ${Player.worldNames[w]}', 'Dive into this new world: ${Player.worldNames[w]}');
     }
     if (player.level >= player.currentAscensionLevel) return tr('Fais ton ascension', 'Do your ascension');
-    if (player.ascensions >= 10 && player.canBuyBathyscaphe()) return tr('Améliore ton bathyscaphe (Domaine)', 'Upgrade your bathyscaphe (Estate)');
+    if (player.ascensions >= 10 && player.canBuyBathyscaphe()) return tr('Améliore ton bathyscaphe (Port)', 'Upgrade your bathyscaphe (Port)');
     if (player.abyssUnlocked && record < 4000) return tr('Descends à 4000 m dans les grands fonds', 'Dive to 4000 m in the deep');
     if (player.apexMode && player.apexRemaining > 0) {
       return tr('Bats les boss Apex : encore ${player.apexRemaining}', 'Beat the Apex bosses: ${player.apexRemaining} left');
@@ -1018,7 +961,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
     if (player.ascensions >= 3) {
       final m = Monument.values.where((m) => player.monumentLevel(m) == 0).firstOrNull;
-      if (m != null && player.gold >= player.monumentUpgradeCost(m)) return tr('Bâtis ton monument : ${m.label} (Domaine)', 'Build your monument: ${m.label} (Estate)');
+      if (m != null && player.gold >= player.monumentUpgradeCost(m)) return tr('Bâtis ton monument : ${m.label} (Port)', 'Build your monument: ${m.label} (Port)');
     }
     return tr('Atteins le niveau ${player.currentAscensionLevel} pour ton ascension', 'Reach level ${player.currentAscensionLevel} for your ascension');
   }

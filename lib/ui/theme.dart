@@ -763,19 +763,24 @@ class WalletLayer extends StatelessWidget {
 
 /// Les monnaies de l'accueil.
 class HomeWallet extends StatelessWidget {
-  const HomeWallet({super.key});
+  const HomeWallet({super.key, this.onTap});
+
+  /// Toucher une monnaie ouvre sa fiche.
+  final ValueChanged<String>? onTap;
 
   @override
   Widget build(BuildContext context) => Align(
         key: Wallet.slot,
         alignment: Alignment.centerLeft,
-        child: const FittedBox(fit: BoxFit.scaleDown, child: WalletRow(targets: true)),
+        child: FittedBox(fit: BoxFit.scaleDown, child: WalletRow(targets: true, onTap: onTap)),
       );
 }
 
 /// Or, écailles et perles, toujours à la même taille.
 class WalletRow extends StatelessWidget {
-  const WalletRow({super.key, this.targets = false});
+  const WalletRow({super.key, this.targets = false, this.onTap});
+
+  final ValueChanged<String>? onTap;
 
   /// La rangée de l'accueil : c'est vers elle que volent les pièces gagnées.
   final bool targets;
@@ -790,11 +795,15 @@ class WalletRow extends StatelessWidget {
         final nacre = Wallet.readNacre?.call() ?? 0;
         final pend = Wallet.pending.value;
         final showNacre = nacre > 0;
-        Widget pill(String icon, int v) => CurrencyPill(
-            key: targets ? Wallet.targets[icon] : null,
-            icon: icon,
-            text: shortNumber(max(0, v - (pend[icon] ?? 0))),
-            compact: showNacre);
+        Widget pill(String icon, int v) {
+          final Widget coin = CurrencyPill(
+              key: targets ? Wallet.targets[icon] : null,
+              icon: icon,
+              text: shortNumber(max(0, v - (pend[icon] ?? 0))),
+              compact: showNacre);
+          return onTap == null ? coin : GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => onTap!(icon), child: coin);
+        }
+
         return Row(mainAxisSize: MainAxisSize.min, children: [
           pill('coin', g),
           SizedBox(width: showNacre ? 4 : 6),

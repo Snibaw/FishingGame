@@ -27,6 +27,12 @@ class TownPlace {
   int get openPosts => total >= secondPostLevel ? 2 : 1;
 }
 
+/// Le marchand : parti, il revient au bout de ce temps.
+const merchantAway = Duration(hours: 6);
+
+/// Poissons qu'il demande selon leur rareté (une plongée en rapporte environ cinq).
+const merchantAsks = {Rarity.commun: 10, Rarity.peuCommun: 6, Rarity.rare: 3, Rarity.epique: 1};
+
 /// La ville du port : production, marins, commandes, repas, objectifs.
 class Town {
   Town(this.p);
@@ -46,6 +52,10 @@ class Town {
 
   /// Poissons en caisse, par région : ceux des bateaux et ceux des plongées.
   final Map<Zone, int> crates = {};
+
+  /// Espèce que le marchand attend (null : il est parti), ce qu'il en a déjà, et l'heure de son retour.
+  String? _merchantFish;
+  int merchantGot = 0, _merchantNext = 0;
 
   Dish? dish;
   int dishDives = 0;
@@ -215,7 +225,57 @@ class Town {
     }
   }
 
-  bool get anyReady => Place.values.any(ready) || goalReady != null;
+  bool get anyReady => Place.values.any(ready) || goalReady != null || merchantReady;
+
+  // --- Marchand ---
+
+  Species? get merchantFish => _merchantFish == null ? null : speciesById(_merchantFish!);
+  int get merchantNeed => merchantAsks[merchantFish?.rarity] ?? 0;
+  bool get merchantReady => _merchantFish != null && merchantGot >= merchantNeed;
+
+  bool _catchable(Species s) =>
+      !s.boss && merchantAsks.containsKey(s.rarity) && s.world == p.world && s.minDepth <= max(60.0, p.worldCycleBest);
+
+  /// Le fait accoster quand son heure est venue. Une commande devenue impossible (ascension, autre monde) change.
+  void refreshMerchant({DateTime? now, Random? rng}) {
+    if (!open(Place.quai)) return;
+    final s = merchantFish;
+    if (s != null && (merchantReady || _catchable(s))) return;
+    if (s == null && _ms(now) < _merchantNext) return;
+    final pool = [
+      for (final id in p.bestiary.keys)
+        if (_catchable(speciesById(id))) id,
+    ];
+    _merchantFish = pool.isEmpty ? null : pool[(rng ?? Random()).nextInt(pool.length)];
+    merchantGot = 0;
+  }
+
+  /// Un poisson pêché en plongée.
+  void noteCatch(String id) {
+    if (id == _merchantFish && !merchantReady) merchantGot++;
+  }
+
+  Map<String, int> get merchantPay => {
+        'coin': _cap(diveGold * 2),
+        'scale': (diveScales * 1.5).round(),
+        'pearl': p.roadPearls(30),
+      };
+
+  /// Le marchand paie et reprend la mer.
+  Map<String, int> claimMerchant([DateTime? now]) {
+    if (!merchantReady) return const {};
+    final gains = merchantPay;
+    _give(gains);
+    dismissMerchant(now);
+    return gains;
+  }
+
+  void dismissMerchant([DateTime? now]) {
+    _merchantFish = null;
+    merchantGot = 0;
+    _merchantNext = _ms(now) + merchantAway.inMilliseconds;
+    p._changed();
+  }
 
   // --- Récolte ---
 
@@ -503,6 +563,7 @@ class Town {
         'k': {for (final e in crates.entries) e.key.name: e.value},
         'd': [dish?.name, dishDives, dishForce],
         'f': shards,
+        'm': [_merchantFish, merchantGot, _merchantNext],
         'e': [closed, _favourite, _title?.name],
         'r': {
           for (final e in recent.entries) '${e.key}': [for (final d in e.value) [d.$1, d.$2]],
@@ -520,6 +581,8 @@ class Town {
     dish = null;
     dishDives = shards = _orderSince = 0;
     dishForce = 1;
+    _merchantFish = null;
+    merchantGot = _merchantNext = 0;
     closed = false;
     _favourite = null;
     _title = null;
@@ -566,6 +629,11 @@ class Town {
       dishForce = (d[2] as num).toDouble();
     }
     shards = (j['f'] as num? ?? 0).toInt();
+    if (list(j['m']) case [final String? f, final num got, final num next]) {
+      _merchantFish = f != null && merchantAsks.containsKey(speciesById(f).rarity) ? f : null;
+      merchantGot = got.toInt();
+      _merchantNext = next.toInt();
+    }
     map('r').forEach((k, v) {
       recent[int.parse(k)] = [for (final e in list(v).whereType<List<dynamic>>()) ((e[0] as num).toInt(), (e[1] as num).toInt())];
     });

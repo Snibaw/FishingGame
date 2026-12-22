@@ -174,11 +174,19 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Fanions du port :** bronze, argent, or selon le total des niveaux d'un lieu (10, 60, 150 : table `TownFlag`).
 - **Cales :** 2 h au départ, 12 h seulement pour le bateau le plus avancé au niveau maximum.
 - **Port (`lib/data/town.dart`, `lib/state/town.dart`, `lib/ui/town.dart`) :** une ville de dix lieux, ouverts par le
-  niveau puis par les ascensions, plus le podium des boss. Un lieu se paie en or, garde tout à l'ascension, a trois
+  niveau puis par les ascensions, plus le podium des boss. L'ancien Domaine y est : monuments, constellations et
+  compagnons ont leur bâtiment (dès 3 ascensions, images provisoires), les bassins sont dans l'aquarium et le
+  bathyscaphe à la cale abyssale. Un lieu se paie en or, garde tout à l'ascension, a trois
   améliorations (plafond 10, plus 5 par ascension), et sa production suit les vingt dernières plongées. Un marin y donne
   au moins +50 %, le double dans son lieu préféré, et progresse dans son métier ; dix duos doublent la production.
-  Cinq objectifs par lieu, puis un coffre. Une seule notification, quand tout est plein. Tout y est dessiné par le code
-  (`lib/ui/town_painter.dart`).
+  Cinq objectifs par lieu, puis un coffre. Une seule notification, quand tout est plein. Les îles sont des images
+  (`assets/sprites/town/`, `lib/ui/town_painter.dart`).
+- **Marchand (`lib/state/town.dart`) :** dès le port, il demande une espèce déjà connue, à pêcher en plongée, et paie en
+  or, écailles et perles. Il reste jusqu'à la livraison ou au refus, puis revient 6 h après.
+- **Ma journée (`lib/ui/my_day.dart`) :** le bouton cible de l'accueil. Le prochain objectif, puis route, quêtes, carte du
+  jour, port, mission d'équipage et plongée de la semaine, le reste à faire en premier.
+- **Fiche des ressources (`lib/ui/resource_sheet.dart`) :** toucher une monnaie de l'accueil.
+- **Points rouges :** seulement quand quelque chose est à récupérer.
 - **Visites (`lib/state/visit.dart`, `lib/ui/visit.dart`) :** depuis le classement ou l'île des visites, on entre dans le port
   d'un autre joueur. Son port part avec la sauvegarde en ligne (table `towns`), et il peut le fermer. Il choisit le poisson et
   le titre qu'il montre (`lib/data/titles.dart`, gagnés en jouant, sans effet sur le jeu).

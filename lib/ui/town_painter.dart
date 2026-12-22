@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/town.dart';
 import '../game/sprites.dart';
+import '../lang.dart';
 
 /// Ce qu'on voit dans la ville : les lieux du port, la place des trophées et l'embarcadère des visites.
 enum TownSpot {
@@ -16,10 +17,23 @@ enum TownSpot {
   atelier(Place.atelier),
   cale(Place.cale),
   trophees(null),
-  voyage(null);
+  voyage(null),
+  // L'ancien Domaine : des bâtiments sans production, ouverts par les ascensions.
+  monuments(null, 3),
+  constellations(null, 3),
+  compagnons(null, 3);
 
-  const TownSpot(this.place);
+  const TownSpot(this.place, [this.ascensions = 0]);
   final Place? place;
+  final int ascensions;
+
+  /// Nom d'un bâtiment sans lieu de production.
+  String get label => switch (this) {
+        monuments => 'Monuments',
+        constellations => 'Constellations',
+        compagnons => tr('Compagnons', 'Companions'),
+        _ => place?.label ?? '',
+      };
   static TownSpot of(Place p) => values.firstWhere((s) => s.place == p);
 }
 

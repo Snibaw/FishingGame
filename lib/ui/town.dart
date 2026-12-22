@@ -11,8 +11,10 @@ import '../game/notifier.dart';
 import '../game/sprites.dart';
 import '../lang.dart';
 import '../state/player.dart';
+import 'account_sheet.dart' show panelTitle, showPanel;
 import 'boss_book.dart';
 import 'card_icons.dart';
+import 'endgame_sheets.dart';
 import 'fx.dart' show drawPendingCards, showCardUpgradePick;
 import 'port.dart' show BoatPicture, durationText, flyHaul, showExcursionLoot, showExcursions, showFleetSheet;
 import 'sheets.dart' show FishIcon, showCardDetail;
@@ -40,13 +42,15 @@ Future<void> showTown(BuildContext context, Player player) async {
 }
 
 /// De bas en haut, deux par ligne : les premiers lieux ouverts sont sous le pouce.
-const _rows = [
-  (TownSpot.casiers, TownSpot.quai),
-  (TownSpot.criee, TownSpot.phare),
-  (TownSpot.auberge, TownSpot.fumoir),
-  (TownSpot.huitres, TownSpot.aquarium),
-  (TownSpot.trophees, TownSpot.atelier),
-  (TownSpot.cale, TownSpot.voyage),
+const _rows = <List<TownSpot?>>[
+  [TownSpot.casiers, TownSpot.quai],
+  [TownSpot.criee, TownSpot.phare],
+  [TownSpot.auberge, TownSpot.fumoir],
+  [TownSpot.huitres, TownSpot.aquarium],
+  [TownSpot.monuments, TownSpot.constellations],
+  [TownSpot.compagnons, TownSpot.trophees],
+  [TownSpot.atelier, TownSpot.cale],
+  [null, TownSpot.voyage],
 ];
 
 /// Largeur d'une île et écart entre deux lignes, en part de la largeur de l'écran.
@@ -76,8 +80,8 @@ class TownMap extends StatelessWidget {
           const Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _SeaPainter()))),
           Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _BridgePainter(bottom)))),
           for (final (i, r) in _rows.indexed.toList().reversed)
-            for (final (j, s) in [r.$1, r.$2].indexed)
-              Positioned(
+            for (final (j, s) in r.indexed)
+              if (s != null) Positioned(
                 left: _islandLeft(j) * w,
                 bottom: bottom + i * w * _rowShare + (j == 0 ? 0 : 44),
                 width: w * islandShare,
@@ -194,6 +198,17 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
         await showBossBook(context, p);
       case TownSpot.voyage:
         await showTravel(context, p);
+      case TownSpot.monuments || TownSpot.constellations || TownSpot.compagnons when p.ascensions < s.ascensions:
+        await _locked(s);
+      case TownSpot.monuments:
+        await showMonumentsSheet(context, p);
+      case TownSpot.constellations:
+        await showConstellationsSheet(context, p);
+      case TownSpot.compagnons:
+        await showCompanionsSheet(context, p);
+      // La cale abyssale n'ouvre que plus tard : d'ici là, on y trouve le bathyscaphe.
+      case TownSpot.cale when p.ascensions >= 10 && !town.open(Place.cale):
+        await showBathyscapheSheet(context, p);
       case TownSpot.quai when town.open(Place.quai):
         final had = p.fleet.isNotEmpty;
         await showFleetSheet(context, p);
@@ -203,6 +218,14 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
     }
     if (mounted) setState(() {});
   }
+
+  Future<void> _locked(TownSpot s) => showPanel<void>(context, (d) => [
+        Text(s.label, textAlign: TextAlign.center, style: panelTitle),
+        const SizedBox(height: 10),
+        Center(child: TownTag(text: _ascensionsText(s.ascensions), lock: true)),
+      ]);
+
+  static String _ascensionsText(int n) => tr('$n ascensions', '$n ascensions');
 
   @override
   Widget build(BuildContext context) {
@@ -217,10 +240,12 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
         child: ListenableBuilder(
           listenable: p,
           builder: (context, _) {
+            town.refreshMerchant();
             final ready = _ready;
+            final merchant = town.merchantFish;
             return Stack(children: [
               Positioned.fill(
-                child: TownMap(life: _life, top: pad.top + 190, bottom: 96 + pad.bottom, has: town.has, spot: _spot),
+                child: TownMap(life: _life, top: pad.top + (merchant == null ? 190 : 260), bottom: 96 + pad.bottom, has: town.has, spot: _spot),
               ),
               Positioned(
                 left: 0,
@@ -231,7 +256,10 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0.8, 1], colors: [Color(0xE60C5E73), Color(0x000C5E73)]),
                   ),
-                  child: TownGoal(player: p, onTap: (x) => _tapSpot(TownSpot.of(x))),
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    TownGoal(player: p, onTap: (x) => _tapSpot(TownSpot.of(x))),
+                    if (merchant != null) ...[const SizedBox(height: 8), _MerchantCard(player: p, onTap: () => showMerchant(context, p))],
+                  ]),
                 ),
               ),
               Positioned(
@@ -255,11 +283,14 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
 
   Widget _spot(TownSpot s) {
     final x = s.place;
-    final open = x == null || town.open(x);
-    final state = !open ? SpotState.closed : (x == null || town.has(x) ? SpotState.open : SpotState.toBuild);
+    // La cale sert au bathyscaphe avant d'ouvrir elle-même.
+    final bathy = x == Place.cale && p.ascensions >= 10 && !town.open(Place.cale);
+    final open = bathy || (x == null ? p.ascensions >= s.ascensions : town.open(x));
+    final state = !open ? SpotState.closed : (bathy || x == null || town.has(x) ? SpotState.open : SpotState.toBuild);
     final t = town.places[x];
     final (got, all) = p.bossStarsOf(p.world);
-    final ready = x != null && open && town.ready(x);
+    final ready = x != null && !bathy && open && town.ready(x);
+    final stars = s == TownSpot.constellations && open && p.ascStarsFree > 0;
     final w = MediaQuery.sizeOf(context).width * islandShare;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -281,12 +312,13 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
           Positioned(
             top: w * 0.9,
             child: switch (state) {
-              SpotState.closed => TownTag(text: x!.unlockText, lock: true),
+              SpotState.closed => TownTag(text: x?.unlockText ?? _ascensionsText(s.ascensions), lock: true),
+              SpotState.open when bathy => const TownTag(text: 'Bathyscaphe'),
               SpotState.toBuild => TownTag(text: shortNumber(town.priceOf(x!)), icon: 'coin', bright: town.canBuild(x)),
               SpotState.open when s == TownSpot.voyage => TownTag(text: tr('Visites', 'Visits')),
               SpotState.open => s == TownSpot.trophees
                   ? TownTag(text: '$got/$all', star: true)
-                  : TownTag(text: x!.label, fill: t == null || x == Place.criee ? null : town.fill(t)),
+                  : TownTag(text: s.label, fill: t == null || x == Place.criee ? null : town.fill(t)),
             },
           ),
           if (ready)
@@ -302,6 +334,12 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
                   child: _Bubble(x),
                 ),
               ),
+            ),
+          // Des étoiles à placer.
+          if (stars)
+            Positioned(
+              top: w * 0.12,
+              child: IgnorePointer(child: _Pin(child: const Icon(Icons.star_rounded, color: Sea.rare, size: 34))),
             ),
         ]),
       ),
@@ -368,6 +406,16 @@ class _Bubble extends StatelessWidget {
   final Place place;
 
   @override
+  Widget build(BuildContext context) =>
+      _Pin(child: place == Place.fumoir ? const Icon(Icons.restaurant_rounded, color: Sea.coral, size: 28) : GameIcon(place.icon, size: 30));
+}
+
+/// La pastille ronde posée sur un bâtiment où quelque chose attend.
+class _Pin extends StatelessWidget {
+  const _Pin({required this.child});
+  final Widget child;
+
+  @override
   Widget build(BuildContext context) => Container(
         width: 52,
         height: 52,
@@ -378,7 +426,7 @@ class _Bubble extends StatelessWidget {
           border: Border.all(color: Sea.coral, width: 4),
           boxShadow: const [BoxShadow(color: Color(0x55003250), blurRadius: 8, offset: Offset(0, 4))],
         ),
-        child: place == Place.fumoir ? const Icon(Icons.restaurant_rounded, color: Sea.coral, size: 28) : GameIcon(place.icon, size: 30),
+        child: child,
       );
 }
 
@@ -474,6 +522,104 @@ class TownGoal extends StatelessWidget {
   }
 }
 
+// --- Le marchand ---
+
+/// Le marchand à quai, sous l'objectif du port.
+class _MerchantCard extends StatelessWidget {
+  const _MerchantCard({required this.player, required this.onTap});
+  final Player player;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final town = player.town, fish = town.merchantFish!, done = town.merchantReady;
+    return GestureDetector(
+      onTap: () {
+        Feel.play(Sfx.clic);
+        onTap();
+      },
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
+        decoration: BoxDecoration(
+          color: done ? const Color(0xFFFFEBC4) : Sea.cream,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: done ? Sea.rare : Sea.border, width: 3),
+        ),
+        child: Row(children: [
+          FishIcon(species: fish, size: 44),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr('Le marchand est à quai', 'The merchant has docked'), style: const TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w900, fontSize: 13)),
+              Text(done ? tr('Commande prête !', 'Order ready!') : fish.name,
+                  style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15, height: 1.15)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Text('${town.merchantGot}/${town.merchantNeed}', style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// La commande du marchand : ce qu'il veut, ce qu'il paie.
+Future<void> showMerchant(BuildContext context, Player p) => showWoodSheet<void>(
+      context: context,
+      builder: (ctx) => ListenableBuilder(
+        listenable: p,
+        builder: (ctx, _) {
+          final town = p.town, fish = town.merchantFish;
+          if (fish == null) return const SizedBox.shrink();
+          final done = town.merchantReady;
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(tr('Le marchand', 'The merchant'), style: Sea.titleStyle, textAlign: TextAlign.center),
+              const SizedBox(height: 10),
+              Center(child: FishIcon(species: fish, size: 90)),
+              const SizedBox(height: 8),
+              Text(tr('Pêche-moi ${town.merchantNeed} × ${fish.name} en plongée.', 'Catch me ${town.merchantNeed} × ${fish.name} while diving.'),
+                  textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 16)),
+              const SizedBox(height: 10),
+              ProgressLine(value: min(1, town.merchantGot / town.merchantNeed), color: done ? Sea.coral : Sea.teal, height: 14),
+              const SizedBox(height: 4),
+              Text('${town.merchantGot}/${town.merchantNeed}', textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 10),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                for (final e in town.merchantPay.entries) ...[
+                  GameIcon(e.key, size: 24),
+                  const SizedBox(width: 4),
+                  Text(shortNumber(e.value), style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+                  const SizedBox(width: 14),
+                ],
+              ]),
+              const SizedBox(height: 14),
+              RopeButton(
+                label: tr('Livrer', 'Deliver'),
+                height: 58,
+                onTap: done
+                    ? () {
+                        final from = MediaQuery.sizeOf(ctx).center(Offset.zero);
+                        flyGains(context, from, town.claimMerchant());
+                        Navigator.of(ctx).pop();
+                      }
+                    : null,
+              ),
+              if (!done)
+                TextButton(
+                  onPressed: () {
+                    town.dismissMerchant();
+                    Navigator.of(ctx).pop();
+                  },
+                  child: Text(tr('Refuser, il reviendra plus tard', 'Decline, they will come back later'), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800)),
+                ),
+            ]),
+          );
+        },
+      ),
+    );
+
 // --- Le menu d'un lieu ---
 
 Future<void> showPlace(BuildContext context, Player p, Place x) => showWoodSheet(
@@ -532,6 +678,14 @@ class _PlaceSheetState extends State<_PlaceSheet> {
                 ),
               ),
             const SizedBox(height: 10),
+            if (x == Place.aquarium && p.ascensions >= 3) ...[
+              RopeButton(label: tr('Les bassins', 'The tanks'), height: 54, fontSize: 18, onTap: () => showAquariumSheet(context, p)),
+              const SizedBox(height: 14),
+            ],
+            if (x == Place.cale && p.ascensions >= 10) ...[
+              RopeButton(label: 'Bathyscaphe', height: 54, fontSize: 18, onTap: () => showBathyscapheSheet(context, p)),
+              const SizedBox(height: 14),
+            ],
             if (state == SpotState.closed) ...[
               Text(_what(x), textAlign: TextAlign.center, style: _soft),
               const SizedBox(height: 12),
@@ -1171,7 +1325,7 @@ class _BridgePainter extends CustomPainter {
     }
 
     for (var i = 0; i < _rows.length; i++) {
-      bridge(_islandAt(s, bottom, i, 0), _islandAt(s, bottom, i, 1));
+      if (!_rows[i].contains(null)) bridge(_islandAt(s, bottom, i, 0), _islandAt(s, bottom, i, 1));
       if (i + 1 < _rows.length) {
         final col = i.isEven ? 1 : 0;
         bridge(_islandAt(s, bottom, i, col), _islandAt(s, bottom, i + 1, col));
@@ -1194,8 +1348,7 @@ class _LifePainter extends CustomPainter {
   void paint(Canvas canvas, Size s) {
     final t = life.value;
     for (var i = 0; i < _rows.length; i++) {
-      final (l, r) = _rows[i];
-      final walkers = [l, r].where((x) => x.place != null && has(x.place!)).length;
+      final walkers = _rows[i].map((x) => x?.place).whereType<Place>().where(has).length;
       if (walkers < 2) continue;
       final a = _islandAt(s, bottom, i, 0), b = _islandAt(s, bottom, i, 1);
       for (var k = 0; k < 2; k++) {

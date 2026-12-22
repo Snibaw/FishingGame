@@ -152,7 +152,7 @@ class _VisitScreenState extends State<VisitScreen> with SingleTickerProviderStat
               top: w * 0.9,
               child: s == TownSpot.trophees
                   ? TownTag(text: '${v.starTotal}', star: true)
-                  : TownTag(text: x!.works ? tr('${x.label} niv. ${v.total(x)}', '${x.label} lv. ${v.total(x)}') : x.label),
+                  : TownTag(text: x != null && x.works ? tr('${x.label} niv. ${v.total(x)}', '${x.label} lv. ${v.total(x)}') : s.label),
             ),
         ]),
       ),

@@ -32,7 +32,7 @@ import 'package:fishing_evolved/ui/cards_sheet.dart';
 import 'package:fishing_evolved/ui/coop_screen.dart';
 import 'package:fishing_evolved/ui/crew_sheet.dart';
 import 'package:fishing_evolved/ui/endgame_sheets.dart'
-    show showAquariumSheet, showConstellationsSheet, showEstateSheet, showMonumentsSheet, showPrepareSheet;
+    show showAquariumSheet, showConstellationsSheet, showMonumentsSheet, showPrepareSheet;
 import 'package:fishing_evolved/ui/fx.dart' show showAscensionFx;
 import 'package:fishing_evolved/ui/account_sheet.dart';
 import 'package:fishing_evolved/ui/gift_dialog.dart';
@@ -215,7 +215,6 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
   'marins': (c, p) => showSkinsSheet(c, p, tab: 1),
   'hamecons': (c, p) => showSkinsSheet(c, p, tab: 2),
   'trainees': (c, p) => showSkinsSheet(c, p, tab: 3),
-  'domaine': showEstateSheet,
   'mondes': showWorldsSheet,
   'quetes': showChallengesSheet,
   'monuments': showMonumentsSheet,
