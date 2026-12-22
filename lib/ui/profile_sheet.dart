@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../data/cards.dart';
 import '../data/variants.dart';
 import '../game/feel.dart';
 import '../game/flag_painter.dart';
@@ -11,7 +10,6 @@ import '../state/crew.dart';
 import '../state/online.dart';
 import '../state/player.dart';
 import '../state/profile.dart';
-import 'crew_sheet.dart' show CharacterPicture;
 import 'sheets.dart' show FishIcon;
 import 'skins_sheet.dart';
 import 'theme.dart';
@@ -92,8 +90,7 @@ class _Page extends StatelessWidget {
           gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, 0.79, 0.79, 1], colors: [Color(0xFFBFEAF4), Color(0xFF8FD8EC), Color(0xFF2A9BBE), Color(0xFF15789C)]),
         ),
         child: Stack(children: [
-          Positioned(right: 8, bottom: 22, width: 196, height: 126, child: BoatArt(p.boat.name, char: p.sailor.name)),
-          Positioned(left: 8, bottom: 0, child: CharacterPicture(p.character, size: 148)),
+          Positioned(left: 12, right: 40, top: 10, bottom: 22, child: BoatArt(p.boat.name, char: p.sailor.name)),
           Positioned(right: 12, top: 8, child: CustomPaint(size: const Size(26, 44), painter: _Hook(p.hook.name))),
         ]),
       ),
@@ -120,12 +117,11 @@ class _Page extends StatelessWidget {
         const SizedBox(height: 12),
         for (final row in [
           [
-            (tr('Personnage', 'Character'), () => _pickCharacter(context, me)),
+            ('Skins', () => showSkinsSheet(context, me)),
             (tr('Titre', 'Title'), () => pickTitle(context, me)),
           ],
           [
             (tr('Poisson préféré', 'Favorite fish'), me.town.favourite == null ? null : () => pickFish(context, me)),
-            ('Skins', () => showSkinsSheet(context, me)),
           ],
         ])
           Padding(
@@ -213,31 +209,6 @@ class _Hook extends CustomPainter {
   @override
   bool shouldRepaint(_Hook old) => old.skin != skin;
 }
-
-Future<void> _pickCharacter(BuildContext context, Player p) => fishGrid(context, tr('Mon personnage', 'My character'), [
-      for (final (i, id) in CrewSave.characters.indexed)
-        Builder(
-          builder: (c) => GestureDetector(
-            onTap: p.crew.hasCharacter(id)
-                ? () {
-                    Feel.medium();
-                    p.crew.character = id;
-                    Navigator.pop(c);
-                  }
-                : null,
-            child: Container(
-              padding: const EdgeInsets.all(6),
-              decoration: Sea.row(i, rare: id == p.crew.character),
-              child: Column(children: [
-                Expanded(child: LayoutBuilder(builder: (_, b) => CharacterPicture(id, size: b.biggest.shortestSide, asleep: false))),
-                const SizedBox(height: 3),
-                Text(p.crew.hasCharacter(id) ? cardById(id)!.name : tr('Carte à trouver', 'Card to find'),
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.crew.hasCharacter(id) ? Sea.ink : Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 12)),
-              ]),
-            ),
-          ),
-        ),
-    ]);
 
 /// Son bestiaire : les espèces pêchées, les plus rares d'abord, avec leurs variantes.
 Future<void> _showBestiary(BuildContext context, PlayerPage page) {

@@ -10,7 +10,10 @@ import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../game/dive_game.dart';
 import '../state/crew.dart';
+import '../state/live.dart';
+import '../lang.dart';
 import 'sheets.dart' show SettingsButton, showSettingsSheet;
+import 'theme.dart';
 
 /// Écran de plongée : affiche le jeu Flame et lui transmet le doigt.
 /// Se ferme tout seul en renvoyant un [DiveOutcome].
@@ -50,7 +53,11 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     WidgetsBinding.instance.addObserver(this);
     // Les équipiers voient où en est la plongée.
     _tell();
-    _report = Timer.periodic(const Duration(seconds: 3), (_) => _tell());
+    _report = Timer.periodic(const Duration(seconds: 3), (t) {
+      _tell();
+      // Un équipier connecté peut vouloir regarder : un signe de vie plus fréquent le découvre vite.
+      if (t.tick.isEven && Crew.instance.aboard.isNotEmpty) Crew.instance.beat();
+    });
     HardwareKeyboard.instance.addHandler(_onKey);
     if (widget.boss case final b?) {
       // Le jeu connaît sa taille une fois affiché.
@@ -59,6 +66,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
   }
 
   late final Timer _report;
+  late final LiveCast _cast = LiveCast(frame: () => game.liveFrame(), pace: liveFramePace);
   void _tell() {
     final (:depth, :boss) = game.report;
     Crew.instance.doing(boss == null ? MateDoing.dive : MateDoing.boss, what: boss ?? '', depth: depth);
@@ -67,6 +75,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
   @override
   void dispose() {
     _report.cancel();
+    _cast.dispose();
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_onKey);
     _steer.dispose();
@@ -88,6 +97,29 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
               onPointerUp: (e) => game.pointerUp(e.pointer),
               onPointerCancel: (e) => game.pointerUp(e.pointer),
               child: GameWidget(game: game),
+            ),
+          ),
+          // Qui me regarde en ce moment.
+          Positioned(
+            left: 12,
+            bottom: MediaQuery.paddingOf(context).bottom + 10,
+            child: IgnorePointer(
+              child: ValueListenableBuilder(
+                valueListenable: _cast.viewers,
+                builder: (_, names, _) => names.isEmpty
+                    ? const SizedBox.shrink()
+                    : Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                        decoration: BoxDecoration(color: const Color(0xCCFFFDF7), borderRadius: BorderRadius.circular(16)),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.visibility_rounded, size: 16, color: Sea.tealShadow),
+                          const SizedBox(width: 6),
+                          Text(
+                              names.length == 1 ? tr('${names.first} te regarde', '${names.first} is watching') : tr('${names.length} te regardent', '${names.length} watching'),
+                              style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 12.5)),
+                        ]),
+                      ),
+              ),
             ),
           ),
           // Même roue des réglages que sur l'accueil : met en pause.

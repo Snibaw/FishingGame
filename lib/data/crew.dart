@@ -90,7 +90,7 @@ CrewMission dailyMission(int day) => _daily[day % _daily.length];
 List<CrewMission> weeklyMissions(int week) => [for (var i = 0; i < 3; i++) _weekly[(week * 3 + i) % _weekly.length]];
 
 /// Ce qu'un équipier connecté est en train de faire.
-enum MateDoing { home, menu, dive, boss, coop }
+enum MateDoing { home, menu, dive, boss, coop, watch }
 
 // --- Petits signes ---
 

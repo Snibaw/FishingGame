@@ -123,3 +123,35 @@ test('un essai entier : départ commun, prise départagée, touché, victoire, c
   for (const n of ['Chloe', 'Dan']) await player(n, 'Anna').until('room');
   assert.match((await player('Eve', 'Anna').until('no')).text, /full/);
 });
+
+test('direct : les photos vont du plongeur à ses seuls spectateurs, qui sont comptés', async () => {
+  const live = (name, host) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${PORT}/coop?direct=1&avec=${host}&langue=en`, ['fe1', token(name)]);
+    const got = [], waits = [];
+    ws.onmessage = (e) => {
+      got.push(JSON.parse(e.data));
+      waits.splice(0).forEach((w) => w());
+    };
+    const next = async () => {
+      while (!got.length) await new Promise((r) => waits.push(r));
+      return got.shift();
+    };
+    return { ws, next };
+  };
+  assert.match((await live('Zed', 'Anna').next()).text, /crew/);
+  const diver = live('Anna', 'Anna');
+  assert.deepEqual(await diver.next(), { a: 'eyes', n: 0 });
+  const bob = live('Bob', 'Anna');
+  assert.deepEqual(await diver.next(), { a: 'eyes', n: 1 });
+  diver.ws.send('{"a":"f","x":1}');
+  assert.deepEqual(await bob.next(), { a: 'f', x: 1 });
+  // Un spectateur ne peut rien faire passer pour une photo.
+  bob.ws.send('{"a":"f","x":2}');
+  bob.ws.close();
+  assert.deepEqual(await diver.next(), { a: 'eyes', n: 0 });
+  const chloe = live('Chloe', 'Anna');
+  assert.deepEqual(await diver.next(), { a: 'eyes', n: 1 });
+  diver.ws.close();
+  assert.deepEqual(await chloe.next(), { a: 'gone' });
+  chloe.ws.close();
+});

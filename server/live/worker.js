@@ -6,6 +6,9 @@ import { joinCoop, LEVELS, PROTOCOL, refuse } from '../src/coop.js';
 /// donne le départ, transmet les hameçons, départage les prises, et annonce la défaite ou la victoire.
 const MAX_PLAYERS = 4;
 
+/// Le direct d'une plongée : spectateurs au plus, et taille d'une photo de la scène.
+const MAX_WATCHERS = 8, MAX_FRAME = 8_000;
+
 /// Temps laissé pour revenir après une coupure.
 const COME_BACK = 10_000;
 const FIRST_START = 3_500, NEXT_START = 1_600, SHOW_LOSS = 2_200;
@@ -23,7 +26,13 @@ export class Room extends DurableObject {
   run = null;
   attempt = 0;
 
+  /// Une salle de direct (à part des groupes de coop) : celui qui plonge, et ceux qui le regardent.
+  diver = null;
+  watchers = new Set();
+
   async fetch(request) {
+    const role = request.headers.get('x-direct');
+    if (role) return this.direct(request, role);
     const who = JSON.parse(decodeURIComponent(request.headers.get('x-joueur')));
     let p = this.players.find((x) => x.id === who.id);
     if (!p && this.players.length >= MAX_PLAYERS) return refuse(request, 'Ce groupe est complet.');
@@ -45,6 +54,41 @@ export class Room extends DurableObject {
     this.tellRoom();
     // De retour après une coupure : l'essai en cours, avec ce qui est déjà pris.
     if (this.run && this.phase !== 'lobby' && this.run.names.includes(p.name)) this.send(p, { a: 'go', ...this.run, takes: this.run.takes, phase: this.phase });
+    return new Response(null, { status: 101, webSocket: client, headers: { 'sec-websocket-protocol': PROTOCOL } });
+  }
+
+  /// Les photos du plongeur sont transmises telles quelles ; il sait combien de personnes les attendent,
+  /// et n'envoie rien quand il n'y en a pas.
+  direct(request, role) {
+    if (role === 'spectateur' && this.watchers.size >= MAX_WATCHERS) return refuse(request, 'Trop de spectateurs en même temps.');
+    const [client, ws] = Object.values(new WebSocketPair());
+    ws.accept();
+    const post = (to, text) => {
+      try {
+        to?.send(text);
+      } catch {}
+    };
+    const eyes = () => post(this.diver, JSON.stringify({ a: 'eyes', n: this.watchers.size }));
+    const gone = () => {
+      if (this.watchers.delete(ws)) return eyes();
+      if (this.diver !== ws) return;
+      this.diver = null;
+      for (const w of this.watchers) post(w, '{"a":"gone"}');
+    };
+    ws.addEventListener('close', gone);
+    ws.addEventListener('error', gone);
+    if (role === 'spectateur') {
+      this.watchers.add(ws);
+      eyes();
+    } else {
+      this.diver?.close(4001, 'ailleurs');
+      this.diver = ws;
+      ws.addEventListener('message', (e) => {
+        if (this.diver !== ws || typeof e.data !== 'string' || e.data.length > MAX_FRAME || !e.data.startsWith('{"a":"f"')) return;
+        for (const w of this.watchers) post(w, e.data);
+      });
+      eyes();
+    }
     return new Response(null, { status: 101, webSocket: client, headers: { 'sec-websocket-protocol': PROTOCOL } });
   }
 

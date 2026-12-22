@@ -17,6 +17,8 @@ import 'road.dart' show showChestOpening;
 import 'sheets.dart' show Tabs;
 import 'skins_sheet.dart' show HookPicture, TrailPicture;
 import 'theme.dart';
+import '../game/boat_painter.dart' show BoatArt, sailorBodies;
+import 'watch_screen.dart';
 import 'visit.dart' show showVisit;
 
 const _soft = TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 14.5, height: 1.25);
@@ -29,7 +31,7 @@ String bossName(String id) => allSpecies.where((s) => s.id == id).firstOrNull?.n
 const _menuIcons = {'card', 'port', 'shop', 'book', 'quest', 'rod', 'ascension', 'skins', 'globe', 'monument', 'crew', 'trophy', 'settings', 'chest'};
 String menuIcon(String what) => _menuIcons.contains(what) ? what : 'menu';
 
-/// Le visage d'un joueur. Endormi : gris, avec un « z ».
+/// Le marin d'un joueur (skin, ou carte de marin du port). Endormi : gris, avec un « z ».
 class CharacterPicture extends StatelessWidget {
   const CharacterPicture(this.id, {super.key, this.size = 64, this.asleep = false});
   final String id;
@@ -38,8 +40,35 @@ class CharacterPicture extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final face = Image.asset('assets/sprites/sailors/$id.webp',
-        width: size, height: size, cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(), fit: BoxFit.contain, alignment: Alignment.bottomCenter, filterQuality: FilterQuality.medium);
+    final skin = sailorBodies[id];
+    final Widget face;
+    if (skin == null) {
+      face = Image.asset('assets/sprites/sailors/$id.webp',
+          width: size, height: size, cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(), fit: BoxFit.contain, alignment: Alignment.bottomCenter, filterQuality: FilterQuality.medium);
+    } else {
+      // Le marin de son skin, découpé dans son image (la canne dépasse, on la laisse de côté).
+      final (body, full) = skin;
+      face = SizedBox(
+        width: size,
+        height: size,
+        child: FittedBox(
+          alignment: Alignment.bottomCenter,
+          child: SizedBox.fromSize(
+            size: body.size,
+            child: ClipRect(
+              child: OverflowBox(
+                alignment: Alignment.topLeft,
+                minWidth: full.width,
+                maxWidth: full.width,
+                minHeight: full.height,
+                maxHeight: full.height,
+                child: Transform.translate(offset: -body.topLeft, child: Image.asset('assets/sprites/persos/$id.png', filterQuality: FilterQuality.medium)),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     if (!asleep) return face;
     return Stack(clipBehavior: Clip.none, children: [
       Opacity(
@@ -429,16 +458,16 @@ Future<void> showMate(BuildContext context, Player player, Mate first) {
           return Padding(
             padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              // Son marin sur son bateau, tel qu'il les porte.
+              Container(
+                height: 128,
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(color: const Color(0xFF8FD8EC), borderRadius: BorderRadius.circular(20), border: Border.all(color: Sea.border, width: 3)),
+                child: BoatArt(m.boat, char: m.character),
+              ),
               Row(children: [
-                Container(
-                  width: 104,
-                  height: 104,
-                  padding: const EdgeInsets.only(top: 6),
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(color: const Color(0xFF8FD8EC), borderRadius: BorderRadius.circular(20), border: Border.all(color: Sea.border, width: 3)),
-                  child: CharacterPicture(m.character, size: 92, asleep: !m.online),
-                ),
-                const SizedBox(width: 14),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     FittedBox(fit: BoxFit.scaleDown, child: Text(m.name, style: Sea.titleStyle)),
@@ -449,6 +478,8 @@ Future<void> showMate(BuildContext context, Player player, Mate first) {
                             : switch (m.doing) {
                                 MateDoing.dive => tr('En plongée, à ${m.depth} m', 'Diving, at ${m.depth} m'),
                                 MateDoing.boss => tr('Affronte : ${bossName(m.what)}', 'Fighting: ${bossName(m.what)}'),
+                                // Moi, c'est plus naturel que mon propre pseudo.
+                                MateDoing.watch when crew.mates.any((x) => x.me && x.name == m.what) => tr('Te regarde pêcher', 'Watching you fish'),
                                 _ => mateDoing(m),
                               },
                         style: _strong.copyWith(color: m.online ? Sea.tealShadow : Sea.inkSoft)),
@@ -478,6 +509,10 @@ Future<void> showMate(BuildContext context, Player player, Mate first) {
               ]),
               const SizedBox(height: 14),
               if (m.online) ...[
+                if (m.doing != MateDoing.coop) ...[
+                  RopeButton(label: tr('Regarder en direct', 'Watch live'), height: 54, fontSize: 18, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => showWatch(ctx, m.name)),
+                  const SizedBox(height: 10),
+                ],
                 m.doing == MateDoing.coop
                     ? RopeButton(label: tr('Le rejoindre en coop', 'Join them in co-op'), icon: 'crew', height: 54, fontSize: 18, onTap: () => showCoop(ctx, player, host: m.coopHost))
                     : RopeButton(label: tr('Jouer en coop ensemble', 'Play co-op together'), icon: 'crew', height: 54, fontSize: 18, onTap: () => showCoop(ctx, player, invite: m)),

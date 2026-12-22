@@ -92,6 +92,7 @@ class _BossFight implements _Fight {
 
   /// Barre de capture, façon Stardew Valley : elle se vide toute seule, les « Parfait » la remplissent.
   /// Pleine : il est pris. Vide : il s'échappe. Plus de cœurs ni d'air pendant le combat.
+  @override
   double capture = 0.35;
 
   /// Erreurs du combat : sans aucune, il rapporte une étoile.

@@ -182,7 +182,13 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   Les récompenses suivent la meilleure plongée de chacun (×1 au niveau 1, ×3 au 10, ×5 au 20), en entier à la première
   victoire et trois fois par jour, au quart ensuite. `test/coop_test.dart` fait jouer un groupe automatique : un nouveau
   défi doit y dire où aller (`cost`).
-- **Profil (`lib/state/profile.dart`, `lib/ui/profile_sheet.dart`) :** personnage, titre, bateau, équipage, poisson préféré,
+- **Direct (`lib/game/live_view.dart`, `lib/state/live.dart`, `lib/ui/watch_screen.dart`, `server/live/`) :** depuis la
+  fiche d'un équipier, « Regarder en direct » montre sa plongée (hameçon, poissons, dangers, prises, ferrage, ses skins)
+  d'une plongée à l'autre ; le plongeur voit qui regarde. Il n'envoie huit photos de sa scène par seconde que tant que
+  quelqu'un regarde. Un joueur invisible n'est pas regardable et ne peut pas regarder. D'un combat de boss on voit le
+  boss, le doigt et la barre de capture, pas ses attaques.
+- **Profil (`lib/state/profile.dart`, `lib/ui/profile_sheet.dart`) :** le marin et le bateau portés (menu Skins, montrés
+  ainsi partout chez les équipiers), titre, bateau, équipage, poisson préféré,
   bestiaire et statistiques. Il part avec la sauvegarde en ligne et s'ouvre depuis le classement, l'équipage et le port.
 - **Coffres :** rares (2 ou 3 par plongée avec toutes les cartes) et riches ; les bouteilles restent fréquentes.
 - **Musique :** composée par `tool/make_music.py`, une ambiance par monde, une pour les abysses, une pour les boss.
