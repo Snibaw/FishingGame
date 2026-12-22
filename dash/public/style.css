@@ -27,3 +27,11 @@ details summary { cursor: pointer; }
 .form select, .form textarea, .form button { grid-column: 1 / -1; }
 .form input { min-width: 0; }
 [hidden] { display: none !important; }
+body.login header { display: none; }
+.welcome { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
+.welcome h1 { font-size: 30px; margin: 8px 0 0; } .welcome p { margin: 0; color: var(--soft); max-width: 18rem; }
+.welcome .error { color: var(--bad); }
+.logo { display: flex; align-items: flex-end; justify-content: center; gap: 7px; width: 84px; height: 84px; padding: 20px; border-radius: 24px; background: var(--card); border: 1px solid var(--line); }
+.logo i { width: 10px; border-radius: 4px 4px 0 0; background: var(--bar); height: 45%; } .logo i:nth-child(2) { height: 70%; } .logo i:nth-child(3) { height: 100%; }
+.google { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; max-width: 20rem; margin: 18px 0 6px; padding: 14px 18px; border-radius: 999px; font-weight: 600; box-shadow: 0 1px 4px #0002; }
+.google svg { width: 20px; height: 20px; }

@@ -124,13 +124,19 @@ const supabaseAuth = async (grant, body) => {
   store.set('rmth', { access: j.access_token, refresh: j.refresh_token, until: Date.now() + (j.expires_in - 60) * 1000 });
 };
 
+let loginError = '';
+
 /// Retour de Google, après le « # » : on ouvre les deux accès, chacun vérifié par son propre serveur.
 async function comeBack() {
   const answer = new URLSearchParams(location.hash.slice(1));
   const asked = store.get('asked');
   if (location.hash) history.replaceState(null, '', location.pathname);
   const token = answer.get('id_token');
-  if (!token || !asked || answer.get('state') !== asked.state) return;
+  if (!token) return;
+  if (!asked || answer.get('state') !== asked.state) {
+    loginError = 'La connexion n\'a pas abouti. Réessaie.';
+    return;
+  }
   store.set('asked', null);
   const [fe] = await Promise.allSettled([
     fetchJson('/api/login', { method: 'POST', body: JSON.stringify({ idToken: token, secret: asked.secret }) }).then((j) => store.set('fe', j.token)),
@@ -147,7 +153,10 @@ async function comeBack() {
     if (results[1].status === 'fulfilled') store.set('rmthError', null);
     return results;
   });
-  if (fe.status === 'rejected') toast(fe.reason.message);
+  if (fe.status === 'rejected') {
+    loginError = fe.reason.message;
+    toast(loginError);
+  }
 }
 
 // --- Accès aux données ---
@@ -216,12 +225,16 @@ const giftText = (g) => [...GIFTS.filter(([k]) => g[k] > 0).map(([k, label]) => 
 
 /// Choisir un pseudo, lui offrir des ressources et/ou un message qui s'affiche en grand chez lui.
 function feGift(d) {
-  const who = el('select', {}, d.players.map((p) => el('option', { value: p.id, textContent: p.name })));
+  const who = el('select', {}, el('option', { value: '', textContent: `Tout le monde (${d.players.length} joueurs)` }),
+    d.players.map((p) => el('option', { value: p.id, textContent: p.name })));
+  who.selectedIndex = Math.min(1, d.players.length); // jamais « tout le monde » sans l'avoir choisi
   const inputs = GIFTS.map(([key, label]) => [key, el('input', { type: 'number', min: 0, step: 1, inputMode: 'numeric', placeholder: label })]);
   const message = el('textarea', { rows: 2, maxLength: 300, placeholder: 'Message en grand sur son écran (facultatif)' });
   const send = act(async () => {
-    const gift = { id: who.value, message: message.value.trim(), ...Object.fromEntries(inputs.map(([k, i]) => [k, Math.floor(Number(i.value) || 0)])) };
-    if (!confirm(`Envoyer à ${who.selectedOptions[0].textContent} : ${giftText(gift)} ?`)) return false;
+    const gift = { ...(who.value ? { id: who.value } : { everyone: true }), message: message.value.trim(), ...Object.fromEntries(inputs.map(([k, i]) => [k, Math.floor(Number(i.value) || 0)])) };
+    const to = who.value ? who.selectedOptions[0].textContent : `TOUT LE MONDE (${d.players.length} joueurs)`;
+    if (!giftText(gift)) return toast('Rien à envoyer.'), false;
+    if (!confirm(`Envoyer à ${to} : ${giftText(gift)} ?`)) return false;
     await fe('fishing/gift', gift);
   }, 'Envoyé.');
   return [
@@ -435,11 +448,39 @@ async function show(id, reload = false) {
   view.replaceChildren(...blocks.flat(2).filter(Boolean));
 }
 
+/// Le « G » de Google, dessiné ici : la page ne charge rien d'ailleurs.
+function googleMark() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 48 48');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const [fill, d] of [
+    ['#EA4335', 'M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z'],
+    ['#4285F4', 'M47 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.9c-.6 3-2.3 5.5-4.8 7.2l7.7 6C44.3 38 47 31.8 47 24.5z'],
+    ['#FBBC05', 'M10.5 28.6c-.5-1.400-.8-3-.8-4.600s.3-3.100.8-4.600l-7.900-6.200C.9 16.500 0 20.100 0 24s.9 7.500 2.600 10.800z'],
+    ['#34A853', 'M24 48c6.500 0 11.900-2.100 15.800-5.800l-7.700-6c-2.100 1.500-4.900 2.300-8.100 2.300-6.300 0-11.600-4.200-13.500-9.900l-7.900 6.200C6.500 42.600 14.600 48 24 48z'],
+  ]) {
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('fill', fill);
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
+
 function signIn() {
+  document.body.classList.add('login');
   document.getElementById('tabs').hidden = true;
   document.getElementById('refresh').hidden = true;
-  view.replaceChildren(card(el('p', { textContent: 'Page privée.' }), button('Se connecter avec Google', goToGoogle, 'main')),
-    button('Se déconnecter', () => { for (const k of ['fe', 'rmth', 'rmthError']) store.set(k, null); location.reload(); }));
+  const google = button('', goToGoogle, 'google');
+  google.replaceChildren(googleMark(), 'Continuer avec Google');
+  view.replaceChildren(el('section', { className: 'welcome' },
+    el('div', { className: 'logo', ariaHidden: 'true' }, el('i'), el('i'), el('i')),
+    el('h1', { textContent: 'Mes applis' }),
+    el('p', { textContent: 'Fishing Evolved et RMTH, au même endroit.' }),
+    loginError ? el('p', { className: 'error', role: 'alert', textContent: loginError }) : null,
+    google,
+    el('div', { className: 'soft', textContent: 'Page privée, réservée à son propriétaire.' })));
 }
 
 await comeBack().catch((e) => toast(e.message));

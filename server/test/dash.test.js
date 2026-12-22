@@ -79,6 +79,8 @@ test('données, demandes et classement', async () => {
   assert.equal((await call('fishing/gift', t, { id: 'p1', pearls: 10, message: 'Coucou' })).status, 201);
   const [g] = (await call('fishing', t)).gifts;
   assert.deepEqual([g.pearls, g.message, g.claimed_at], [10, 'Coucou', null]);
+  assert.equal((await call('fishing/gift', t, { everyone: true, message: 'Bonne fête' })).status, 201);
+  assert.equal((await call('fishing', t)).gifts.length, 2);
   await call('logout', t, {});
   assert.equal((await call('fishing', t)).status, 401);
 });

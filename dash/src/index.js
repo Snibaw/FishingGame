@@ -104,7 +104,7 @@ async function player(request, env) {
   return json({ ok: true });
 }
 
-/// Des ressources à dépenser et/ou un message, pour un joueur. Il les reçoit à sa prochaine visite sur l'accueil.
+/// Des ressources à dépenser et/ou un message, pour un joueur ou pour tous. Il les reçoit à sa prochaine visite sur l'accueil.
 async function gift(request, env) {
   const b = await readBody(request);
   if (b.cancel !== undefined) {
@@ -119,9 +119,12 @@ async function gift(request, env) {
   });
   const message = typeof b.message === 'string' ? b.message.trim().slice(0, 300) : '';
   if (!message && !amounts.some(Boolean)) throw new Refusal(400, 'Rien à envoyer.');
-  if (typeof b.id !== 'string' || !await env.DB.prepare('SELECT 1 FROM players WHERE id = ?').bind(b.id).first()) throw new Refusal(404, 'Joueur introuvable.');
-  await env.DB.prepare('INSERT INTO gifts (player_id, gold, scales, pearls, nacre, message, at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .bind(b.id, ...amounts, message, Date.now()).run();
+  if (typeof b.id !== 'string' && b.everyone !== true) throw new Refusal(400, 'Demande illisible.');
+  // Une ligne par joueur : chacun le reçoit une fois. Ceux qui s'inscrivent après ne l'ont pas.
+  const to = b.everyone === true ? ['', []] : [' WHERE id = ?', [b.id]];
+  const r = await env.DB.prepare(`INSERT INTO gifts (player_id, gold, scales, pearls, nacre, message, at) SELECT id, ?, ?, ?, ?, ?, ? FROM players${to[0]}`)
+    .bind(...amounts, message, Date.now(), ...to[1]).run();
+  if (!r.meta.changes) throw new Refusal(404, 'Joueur introuvable.');
   return json({ ok: true }, 201);
 }
 
