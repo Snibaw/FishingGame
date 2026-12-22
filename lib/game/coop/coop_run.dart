@@ -23,12 +23,18 @@ class CoopDice {
 
 /// Un essai en cours, vu par ce téléphone. Le défi y lit le temps, les hameçons et les prises, et y annonce ce qui m'arrive.
 class CoopRun {
-  CoopRun({required this.level, required this.seed, required this.names, required this.me, required this.send, required this.time})
+  CoopRun({required this.level, required this.seed, required this.names, required this.me, required this.send, required this.time, this.kept = 0})
       : hooks = [for (var i = 0; i < names.length; i++) Offset(coopW * (i + 1) / (names.length + 1), 150)];
 
   final CoopLevel level;
   final int seed;
   final List<String> names;
+
+  /// Contre un boss : ce qui reste de la barre après l'échec précédent, le même chez tous.
+  final int kept;
+
+  /// Donné par les boss : la barre remplie, envoyée avec une défaite pour que le groupe en garde la moitié.
+  int Function()? score;
 
   /// Ma place dans le groupe : ma couleur.
   final int me;
@@ -68,7 +74,7 @@ class CoopRun {
   void _end(Map<String, dynamic> m) {
     if (_over) return;
     _over = true;
-    send(m);
+    send({...m, if (m['a'] != 'won' && score != null) 'bar': score!()});
   }
 }
 

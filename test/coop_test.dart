@@ -152,6 +152,17 @@ void main() {
     }
   }
 
+  test('boss : la barre gardée après un échec compte, et repart dans la défaite suivante', () {
+    for (final level in coopLevels.where((l) => const [5, 10, 15, 20].contains(l.number))) {
+      final said = <Map<String, dynamic>>[];
+      final run = CoopRun(level: level, seed: 3, names: ['A', 'B'], me: 0, time: () => 0, send: said.add, kept: 4);
+      final stage = coopStage(run);
+      expect(stage.progress(0), greaterThan(0), reason: '${level.number}');
+      run.hit('boss');
+      expect(said.single['bar'], 4, reason: '${level.number}');
+    }
+  });
+
   test('tous les téléphones voient la même chose', () {
     for (final level in coopLevels) {
       final g = Table(level, 3, 99, lag: 0.3);

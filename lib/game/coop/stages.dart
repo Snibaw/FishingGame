@@ -83,6 +83,47 @@ abstract class _SeaStage extends CoopStage {
   final List<_Swimmer> fish = [];
   int kindOf(int k, CoopDice d);
 
+  /// Oursins qui traversent la mer, de gauche à droite, de droite à gauche, de haut en bas et de bas en haut.
+  final List<_Urchin> _urchins = [];
+
+  /// Un oursin toutes les [first] secondes au début, toutes les [last] à la fin.
+  void addUrchins(double first, double last) {
+    final d = CoopDice(run.seed + 7);
+    var from = 2.5, side = d.upTo(4);
+    while (from < run.level.seconds) {
+      // Chaque côté à son tour : aucun bord n'est tranquille.
+      final horizontal = side.isEven;
+      _urchins.add(_Urchin(from, side, horizontal ? d.between(170, coopH - 40) : d.between(30, coopW - 30), d.between(58, 98) * run.level.speed, d.next() * 6));
+      side = (side + 1) % 4;
+      from += (first + (last - first) * from / run.level.seconds) * d.between(0.8, 1.2);
+    }
+  }
+
+  Iterable<Offset> _danger(double t) sync* {
+    for (final u in _urchins) {
+      if (t < u.from) continue;
+      final gone = (t - u.from) * u.speed - 30, sway = sin((t - u.from) * 1.6 + u.phase) * 24;
+      final span = u.side.isEven ? coopW : coopH;
+      if (gone > span + 40) continue;
+      final along = u.side < 2 ? gone : span - gone;
+      yield u.side.isEven ? Offset(along, u.lane + sway) : Offset(u.lane + sway, along);
+    }
+  }
+
+  bool stung(double t) => _danger(t).any((p) => (p - run.hook).distance < 19 + _touch);
+
+  /// Pour les essais : les oursins sur le trajet jusqu'à [p], puis là-bas.
+  double urchinCost(Offset p, double t, double away) {
+    var c = 0.0;
+    for (final s in const [0.04, 0.1, 0.18, 0.28, 0.4, 0.55, 0.75]) {
+      final at = s < away ? Offset.lerp(run.hook, p, s / away)! : p;
+      if (_danger(t + s).any((u) => (u - at).distance < 36)) c += 12 * (1 - s);
+    }
+    return c;
+  }
+
+  void drawDanger(Canvas canvas, Offset p, double t) => drawUrchin(canvas, p, t);
+
   Iterable<_Swimmer> visible(double t) => fish.where((f) => f.seen(t));
   bool wants(_Swimmer f) => true;
 
@@ -119,6 +160,9 @@ abstract class _SeaStage extends CoopStage {
             ..strokeWidth = 4 * (1 - k)
             ..color = (good(id, p.$3) ? coopColors[p.$3] : const Color(0xFFFF3B3B)).withValues(alpha: 1 - k));
     });
+    for (final u in _danger(t)) {
+      drawDanger(canvas, u, t);
+    }
   }
 
   void under(Canvas canvas, _Swimmer f, double t) {}
@@ -136,28 +180,19 @@ abstract class _SeaStage extends CoopStage {
 
 class ShoalStage extends _SeaStage {
   ShoalStage(CoopRun run) : super(run, _shoal(run.level.world), bancFlow * run.players) {
-    final d = CoopDice(run.seed + 7);
-    for (var from = 7.0; from < run.level.seconds; from += d.between(4.2, 6) * urchinGap / run.level.speed) {
-      _urchins.add((from, d.between(40, coopW - 40), d.next() * 6));
-    }
+    addUrchins(1.3 * urchinGap, 0.55 * urchinGap);
   }
 
   /// Espacement des oursins.
   double get urchinGap => 1;
-
-  /// Oursins qui montent du fond : heure, place, balancement.
-  final List<(double, double, double)> _urchins = [];
-  Offset _urchin((double, double, double) u, double t) => Offset(u.$2 + sin((t - u.$1) * 0.9 + u.$3) * 26, coopH + 30 - (t - u.$1) * 62 * run.level.speed);
-  Iterable<Offset> _danger(double t) => _urchins.where((u) => t >= u.$1).map((u) => _urchin(u, t)).where((p) => p.dy > -40);
 
   @override
   int kindOf(int k, CoopDice d) => d.upTo(4);
 
   @override
   double cost(Offset p, double t, double away) {
-    final danger = [0.0, 0.25, 0.5].any((s) => _danger(t + min(away, 0.6) + s).any((u) => (u - p).distance < 42));
     final near = visible(t).where((f) => !run.gone(f.id)).map((f) => (f.at(t + away) - p).distance).fold(400.0, min);
-    return (danger ? 10 : 0) + near / 400;
+    return urchinCost(p, t, away) + near / 400;
   }
 
   int get goal => bancGoal * run.players;
@@ -165,23 +200,13 @@ class ShoalStage extends _SeaStage {
   @override
   void tick(double t) {
     super.tick(t);
-    if (_danger(t).any((u) => (u - run.hook).distance < 19 + _touch)) return run.hit('oursin');
+    if (stung(t)) return run.hit('oursin');
     if (run.takes.length >= goal) return run.won();
     if (t >= run.level.seconds) {
       final by = [for (var i = 0; i < run.players; i++) count((_, who) => who == i)];
       run.blame(by.indexOf(by.reduce(min)), 'temps');
     }
   }
-
-  @override
-  void draw(Canvas canvas, double t) {
-    super.draw(canvas, t);
-    for (final u in _danger(t)) {
-      drawDanger(canvas, u, t);
-    }
-  }
-
-  void drawDanger(Canvas canvas, Offset p, double t) => drawUrchin(canvas, p, t);
 
   @override
   (int, int)? share(int i) => (count((_, who) => who == i), 0);
@@ -204,6 +229,14 @@ void drawUrchin(Canvas canvas, Offset p, double t) {
   canvas.restore();
 }
 
+class _Urchin {
+  _Urchin(this.from, this.side, this.lane, this.speed, this.phase);
+  final double from, lane, speed, phase;
+
+  /// 0 : vient de la gauche, 1 : du haut, 2 : de la droite, 3 : du bas.
+  final int side;
+}
+
 // --- 2. La descente silencieuse ---
 
 /// Des rangées de poissons qui défilent, chacune avec un passage. Les hameçons descendent tout seuls.
@@ -216,7 +249,7 @@ class SilentStage extends CoopStage {
     while (y < deep + 200) {
       final k = (y / deep).clamp(0.0, 1.0);
       final kind = d.upTo(4);
-      _rows.add(_Row(y, kind, (d.next() < 0.5 ? -1 : 1) * d.between(24, 44 + 40 * k) * run.level.speed, d.next() * _span, k < 0.45 ? 3 : 2, d.next() * 6));
+      _rows.add(_Row(y, kind, (d.next() < 0.5 ? -1 : 1) * d.between(26, 46 + 42 * k) * run.level.speed, d.next() * _span, k < 0.42 ? 3 : 2, d.next() * 6, d.between(1.1, 2.1)));
       y += 205 - 45 * k;
     }
   }
@@ -232,7 +265,9 @@ class SilentStage extends CoopStage {
     final y = r.y - _fallen(max(0, t));
     if (y < -60 || y > coopH + 60) return;
     for (var i = r.gap; i < _slots; i++) {
-      final x = (r.from + i * _slot + r.speed * t) % _span - (_span - coopW) / 2;
+      // La rangée presse puis traîne : de presque à l'arrêt à près du double de son allure.
+      final surge = r.speed * 0.65 / r.surge * sin(t * r.surge + r.phase);
+      final x = (r.from + i * _slot + r.speed * t + surge) % _span - (_span - coopW) / 2;
       yield Offset(x, y + sin(t * 2 + i + r.phase) * 5);
     }
   }
@@ -284,8 +319,8 @@ class SilentStage extends CoopStage {
 }
 
 class _Row {
-  _Row(this.y, this.kind, this.speed, this.from, this.gap, this.phase);
-  final double y, speed, from, phase;
+  _Row(this.y, this.kind, this.speed, this.from, this.gap, this.phase, this.surge);
+  final double y, speed, from, phase, surge;
   final int kind, gap;
 }
 
@@ -293,7 +328,9 @@ class _Row {
 
 class OrderStage extends _SeaStage {
   OrderStage(CoopRun run)
-      : super(run, (run.level.world == 0 ? [_s('poisson_clown'), _s('perroquet'), _s('thon'), _s('dorade')] : _shoal(run.level.world)).take(run.players).toList(), orderFlow + orderFlowEach * run.players);
+      : super(run, (run.level.world == 0 ? [_s('poisson_clown'), _s('perroquet'), _s('thon'), _s('dorade')] : _shoal(run.level.world)).take(run.players).toList(), orderFlow + orderFlowEach * run.players) {
+    addUrchins(2.2, 1.1);
+  }
 
   @override
   int kindOf(int k, CoopDice d) => d.upTo(kinds.length);
@@ -310,10 +347,11 @@ class OrderStage extends _SeaStage {
         bad += 3;
       }
     }
-    return bad + near / 400;
+    return bad + urchinCost(p, t, away) + near / 400;
   }
 
-  int _done(int i) => count((kind, by) => kind == i && by == i);
+  /// Chaque erreur d'un joueur lui reprend aussi une prise : impossible de tout ratisser.
+  int _done(int i) => max(0, count((kind, by) => kind == i && by == i) - count((kind, by) => kind != i && by == i));
   int get _wrong => count((kind, by) => kind != by);
 
   @override
@@ -324,6 +362,7 @@ class OrderStage extends _SeaStage {
 
   @override
   void tick(double t) {
+    if (stung(t)) return run.hit('oursin');
     super.tick(t);
     final by = [for (var i = 0; i < run.players; i++) _done(i)];
     if (by.every((n) => n >= orderGoal)) return run.won();
@@ -370,7 +409,11 @@ class _Wave {
 
 mixin _Charges on CoopStage {
   static const cross = 0.55, across = 6, down = 9;
-  static const _late = 0.4;
+  /// Temps pour annoncer sa place avant que la ligne s'affiche : elle reste ainsi visible tout son préavis.
+  static const _aimLead = 0.45, minWarn = 0.5;
+
+  /// Préavis entre la ligne rouge et l'attaque, de [first] à [minWarn] quand [k] va de 0 à 1.
+  static double warning(double first, double k) => max(minWarn, first + (minWarn - first) * k);
   // ignore: library_private_types_in_public_api
   List<_Wave> get waves;
   Species get beast;
@@ -381,7 +424,7 @@ mixin _Charges on CoopStage {
   Set<(bool, int)> _lanes(_Wave w) => {
         ...w.extra,
         for (final e in run.takes.entries)
-          if (e.key.startsWith('v${w.n}.') && e.value.$2 < w.at + _late) (w.vertical, int.parse(e.key.split('.')[1])),
+          if (e.key.startsWith('v${w.n}.') && e.value.$2 < w.at) (w.vertical, int.parse(e.key.split('.')[1])),
       };
 
   /// Le sens du passage, tiré du rang : tout le monde le voit pareil.
@@ -394,10 +437,10 @@ mixin _Charges on CoopStage {
   /// Vise, puis juge. Vrai si je suis touché.
   bool charge(double t) {
     for (final w in waves) {
-      if (t < w.at || t > w.end) continue;
+      if (t < w.at - _aimLead || t > w.end) continue;
       if (_aimed < w.n) {
         _aimed = w.n;
-        if (t < w.at + _late / 2) {
+        if (t < w.at - _aimLead / 2) {
           final h = run.hook;
           run.take('v${w.n}.${((w.vertical ? h.dx : h.dy) / _slot(w.vertical)).floor().clamp(0, (w.vertical ? across : down) - 1)}');
         }
@@ -455,8 +498,20 @@ mixin _Charges on CoopStage {
     }
   }
 
-  /// Lignes en plus sur l'autre axe : il reste toujours une rangée libre.
-  static List<(bool, int)> crossing(CoopDice d, bool vertical, int count) => [for (var i = 0; i < count; i++) (!vertical, d.upTo(!vertical ? across : down))];
+  /// [lines] lignes en tout avec celles qui visent les joueurs, sur les deux axes. Il reste toujours au moins deux
+  /// colonnes et trois rangées libres, donc des cases où se mettre.
+  static List<(bool, int)> crossing(CoopDice d, bool vertical, int lines, int players) {
+    final columns = [for (var i = 0; i < across; i++) i], rows = [for (var i = 0; i < down; i++) i];
+    var roomColumns = 4 - (vertical ? players : 0), roomRows = 6 - (vertical ? 0 : players);
+    final out = <(bool, int)>[];
+    for (var i = players; i < lines && roomColumns + roomRows > 0; i++) {
+      final column = roomRows == 0 || (roomColumns > 0 && d.next() < 0.4);
+      final pool = column ? columns : rows;
+      out.add((column, pool.removeAt(d.upTo(pool.length))));
+      column ? roomColumns-- : roomRows--;
+    }
+    return out;
+  }
 }
 
 // --- 4. Les lignes rouges ---
@@ -464,16 +519,18 @@ mixin _Charges on CoopStage {
 class LinesStage extends CoopStage with _Charges {
   LinesStage(super.run) {
     final d = CoopDice(run.seed);
-    var at = 1.0;
+    final world = run.level.world;
+    var at = 1.2;
     for (var n = 0; at < run.level.seconds - 2; n++) {
       final k = at / run.level.seconds;
-      final warn = (1.45 - 0.6 * k) / run.level.speed;
+      final warn = _Charges.warning((1.35 - 0.1 * world) / run.level.speed, min(1, k * 1.2));
       final vertical = n < 2 ? n.isOdd : d.next() < 0.5;
-      // Dans les autres mondes, plus de lignes, et plus tôt.
-      final extra = run.level.world == 0 ? (n < 3 ? 0 : (k < 0.55 ? 1 : 2)) : (n < 2 ? 0 : (k < 0.5 ? 1 : (run.level.world == 3 ? 3 : 2)));
-      final w = _Wave(n, at, warn, vertical, _Charges.crossing(d, vertical, extra));
+      // De plus en plus de lignes, jusqu'à huit ; les mondes suivants commencent plus haut.
+      final first = world == 0 ? 3 : (world == 3 ? 5 : 4);
+      final lines = first + ((8 - first) * min(1.0, k * 1.35)).round();
+      final w = _Wave(n, at, warn, vertical, _Charges.crossing(d, vertical, lines, run.players));
       waves.add(w);
-      at = w.end + 0.75 - 0.45 * k;
+      at = w.end + 0.7 - 0.35 * k;
     }
   }
   @override
@@ -504,31 +561,35 @@ class LinesStage extends CoopStage with _Charges {
 
 /// Un cycle : des charges, puis les deux espadons s'arrêtent. Deux joueurs désignés touchent chacun leur cercle, ensemble.
 class _Pause {
-  _Pause(this.n, this.open, this.close, this.a, this.b);
+  _Pause(this.n, this.open, this.close, this.a, this.b, this.hard);
   final int n;
-  final double open, close;
+  final double open, close, hard;
   final Offset a, b;
 }
 
 class TwinsStage extends CoopStage with _Charges {
   TwinsStage(super.run) {
-    final d = CoopDice(run.seed);
-    var at = 1.0, n = 0;
-    for (var c = 0; at < run.level.seconds; c++) {
-      final hard = min(1.0, c / 9);
-      for (var i = 0; i < 2 + (c >= 2 ? 1 : 0); i++) {
-        final vertical = (n + c).isEven;
-        final w = _Wave(n++, at, (1.4 - 0.5 * hard) / run.level.speed, vertical, _Charges.crossing(d, vertical, c == 0 ? 0 : (hard < 0.5 ? 1 : 2)));
-        waves.add(w);
-        at = w.end + 0.55 - 0.3 * hard;
-      }
-      // Les cercles se montrent une seconde avant de s'ouvrir : le temps de se placer.
-      final open = at + ready;
-      _pauses.add(_Pause(c, open, open + 2.6 - 0.8 * hard, Offset(d.between(70, 150), d.between(200, 620)), Offset(d.between(250, 330), d.between(200, 620))));
-      at = _pauses.last.close + 0.4;
-    }
+    run.score = () => _hits;
+    _cycle(1.2);
   }
-  static const ready = 1.1, _ring = 34.0;
+
+  /// Une série de charges puis les deux cercles, réglée sur la barre : plus elle est remplie, plus c'est serré.
+  /// Elle se construit quand la précédente est finie, avec les mêmes prises chez tous, donc pareil partout.
+  void _cycle(double at) {
+    final c = _pauses.length, d = CoopDice(run.seed + 101 * c), hard = min(1.0, _hits / life);
+    for (var i = 0; i < 2 + (hard >= 0.25 ? 1 : 0); i++) {
+      final n = waves.length, vertical = (n + c).isEven;
+      final lines = 3 + (5 * min(1.0, hard * 1.25)).round();
+      final w = _Wave(n, at, _Charges.warning(1.25, min(1, hard * 1.3)), vertical, _Charges.crossing(d, vertical, lines, run.players));
+      waves.add(w);
+      at = w.end + 0.55 - 0.3 * hard;
+    }
+    // Les cercles se montrent avant de s'ouvrir : le temps de se placer.
+    final open = at + ready - 0.35 * hard;
+    _pauses.add(_Pause(c, open, open + 2.1 - 1.3 * hard, Offset(d.between(60, 150), d.between(190, 640)), Offset(d.between(250, 340), d.between(190, 640)), hard));
+  }
+
+  static const ready = 1.1, _ring = 30.0;
 
   @override
   // ignore: library_private_types_in_public_api
@@ -538,6 +599,9 @@ class TwinsStage extends CoopStage with _Charges {
   final Species beast = _s('boss_espadon');
 
   int get life => twinHits + twinHitsEach * run.players;
+
+  /// Écart permis entre les deux touches : de [twinTogether] à la moitié, selon la barre.
+  static double together(double hard) => twinTogether * (1 - 0.5 * hard);
 
   /// Chacun son tour, pour que tout le monde serve.
   int _who(_Pause p, int side) => (2 * p.n + side) % run.players;
@@ -556,14 +620,18 @@ class TwinsStage extends CoopStage with _Charges {
 
   double? _hitAt(_Pause p) {
     final a = run.takes['c${p.n}.0'], b = run.takes['c${p.n}.1'];
-    return a != null && b != null && (a.$2 - b.$2).abs() <= twinTogether ? max(a.$2, b.$2) : null;
+    return a != null && b != null && (a.$2 - b.$2).abs() <= together(p.hard) ? max(a.$2, b.$2) : null;
   }
 
-  bool _missed(_Pause p, double t) => _hitAt(p) == null && [0, 1].any((s) => switch (run.takes['c${p.n}.$s']) { (_, final at) => t > at + twinTogether, null => false });
-  int get _hits => _pauses.where((p) => _hitAt(p) != null).length;
+  bool _missed(_Pause p, double t) => _hitAt(p) == null && [0, 1].any((s) => switch (run.takes['c${p.n}.$s']) { (_, final at) => t > at + together(p.hard), null => false });
+  int get _hits => run.kept + _pauses.where((p) => _hitAt(p) != null).length;
 
   @override
   void tick(double t) {
+    // La marge après les cercles laisse arriver les dernières touches de tous.
+    while (_pauses.last.close + 0.8 <= t && _pauses.last.close < run.level.seconds) {
+      _cycle(_pauses.last.close + 1.4);
+    }
     if (charge(t)) return run.hit('ligne');
     for (final p in _pauses) {
       if (t < p.open || t > p.close || _missed(p, t)) continue;

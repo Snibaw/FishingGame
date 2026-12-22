@@ -11,16 +11,24 @@ double _turn(double from, double to) {
 
 const _nautile = Offset(coopW / 2, 390);
 const _shellR = 58.0, _weakAt = 94.0, _weakR = 26.0;
-const _biteEvery = 4.4, _biteWarn = 1.1, _biteSnap = 0.25, _biteReach = 190.0, _biteHalf = 0.5;
+const _biteEvery = 3.2, _biteSnap = 0.25, _biteReach = 210.0, _biteHalf = 0.62;
 
 class NautilusStage extends CoopStage {
-  NautilusStage(super.run);
+  NautilusStage(super.run) {
+    run.score = () => hits;
+  }
 
   late final Species beast = _s('boss_orthocone');
   late final Species shell = _s('ammonite_geante');
 
-  int get hits => run.takes.length;
-  int get need => 10 + 2 * run.players;
+  int get hits => run.kept + run.takes.length;
+  int get need => 16 + 2 * run.players;
+
+  /// Le préavis de la morsure raccourcit avec la barre, relevée au début de la morsure : il ne change pas en route.
+  double _biteWarn(double t) {
+    final start = t - t % _biteEvery;
+    return 1.05 - 0.45 * min(1.0, (run.kept + run.takes.values.where((v) => v.$2 < start).length) / need);
+  }
 
   /// Celui qu'il regarde : il change tous les deux coups.
   int get lure => (hits ~/ 2) % run.players;
@@ -39,7 +47,7 @@ class NautilusStage extends CoopStage {
   double _biting(double t) {
     if (t < _biteEvery) return -1;
     final s = t % _biteEvery;
-    return s < _biteWarn + _biteSnap ? s : -1;
+    return s < _biteWarn(t) + _biteSnap ? s : -1;
   }
 
   bool _inJaws(Offset p, double dir) {
@@ -56,10 +64,11 @@ class NautilusStage extends CoopStage {
       _bite = null;
       // Il se tourne lentement vers sa cible, et s'arrête de tourner quand il mord.
       final turn = _turn(_face, _angleTo(run.hooks[lure]));
-      _face += turn.clamp(-1.7 * dt, 1.7 * dt);
+      final speed = 1.8 + 0.8 * min(1.0, hits / need);
+      _face += turn.clamp(-speed * dt, speed * dt);
     } else {
       _bite ??= _face;
-      if (s >= _biteWarn && _inJaws(run.hook, _bite!)) return run.hit('machoire');
+      if (s >= _biteWarn(t) && _inJaws(run.hook, _bite!)) return run.hit('machoire');
     }
     if (t > 1 && (run.hook - _nautile).distance < _shellR + _touch) return run.hit('boss');
     if (run.me != lure && t >= _openAt && (run.hook - weak).distance < _weakR + _touch) run.take('h$hits');
@@ -86,7 +95,7 @@ class NautilusStage extends CoopStage {
   void draw(Canvas canvas, double t) {
     final s = _biting(t);
     if (s >= 0 && _bite != null) {
-      final k = (s / _biteWarn).clamp(0.0, 1.0), snap = s >= _biteWarn;
+      final warn = _biteWarn(t), k = (s / warn).clamp(0.0, 1.0), snap = s >= warn;
       canvas.drawArc(Rect.fromCircle(center: _nautile, radius: _biteReach), _bite! - _biteHalf, 2 * _biteHalf, true,
           Paint()..color = const Color(0xFFFF2E2E).withValues(alpha: snap ? 0.7 : 0.14 + 0.3 * k));
     }
@@ -95,7 +104,7 @@ class NautilusStage extends CoopStage {
     canvas.translate(_nautile.dx, _nautile.dy);
     canvas.rotate(_face);
     if (cos(_face) < 0) canvas.scale(1, -1);
-    drawFish(canvas, beast, Offset(36 + (s >= _biteWarn ? 40 : 0), 4), length: 140, wobble: t * 6, showMouth: false);
+    drawFish(canvas, beast, Offset(36 + (s >= _biteWarn(t) ? 40 : 0), 4), length: 140, wobble: t * 6, showMouth: false);
     canvas.restore();
     _ring(canvas, _nautile, _shellR + 8, const Color(0xFFFFE0B0), width: 4, fill: 0.14);
     drawFish(canvas, shell, _nautile, length: 134, dir: cos(_face) >= 0 ? 1 : -1, wobble: t, showMouth: false);
@@ -122,7 +131,7 @@ abstract final class Colors0 {
 
 // --- Le Ver de forge ---
 
-const _wormRounds = 3, _wormGap = 0.56, _ringR = 19.0, _headR = 30.0, _wormGrace = 2.0;
+const _wormRounds = 3, _wormGap = 0.56, _ringR = 18.0, _headR = 32.0, _wormGrace = 1.6;
 
 class WormStage extends CoopStage {
   WormStage(super.run) {
@@ -139,33 +148,42 @@ class WormStage extends CoopStage {
       _bodies.add(body);
     }
     _phase = d.between(0, 30);
+    run.score = () => _filled;
   }
+
+  /// Anneaux brisés, ceux gardés de l'essai précédent compris.
+  int get _filled => run.kept + run.takes.length;
   final List<List<(int, int)>> _bodies = [];
   late final double _phase;
 
   int get each => const [0, 0, 5, 4, 3][run.players];
   int get _size => each * run.players;
-  int get round => min(_wormRounds - 1, run.takes.length ~/ _size);
+  int get round => min(_wormRounds - 1, _filled ~/ _size);
 
   /// Début de la manche : la dernière prise de la précédente.
   double get _from => round == 0 ? 0 : run.takes.entries.where((e) => e.key.startsWith('r${round - 1}.')).fold(0.0, (a, e) => max(a, e.value.$2));
 
   /// Place sur son chemin, [back] unités derrière la tête.
   Offset _at(double t, double back) {
-    final speed = run.level.speed * (0.9 + 0.17 * round);
+    final speed = run.level.speed * (1.15 + 0.24 * round);
     final s = _phase + (t - _from) * speed - back;
     return Offset(coopW / 2 + 145 * sin(0.62 * s) + 18 * sin(1.7 * s), 400 + 215 * sin(0.41 * s + 1.2));
   }
 
   Offset _segment(double t, int i) => _at(t, (i + 1) * _wormGap);
-  bool _done(int i) => run.takes.containsKey('r$round.$i');
+  bool _done(int i) {
+    if (run.takes.containsKey('r$round.$i')) return true;
+    // Ceux gardés : les plus petits numéros d'abord, pour que chacun reprenne dans l'ordre.
+    final (who, n) = _bodies[round][i];
+    return round * _size + (n - 1) * run.players + who < run.kept;
+  }
 
   /// Mon prochain anneau : le plus petit numéro de ma couleur.
   int _next(int player) => [for (var n = 0; n < _size; n++) if (_bodies[round][n].$1 == player && _done(n)) n].length + 1;
 
   @override
   void tick(double t) {
-    if (run.takes.length >= _size * _wormRounds) return run.won();
+    if (_filled >= _size * _wormRounds) return run.won();
     if (t > run.level.seconds) return run.blame(null, '');
     if (t - _from < _wormGrace) return;
     if ((run.hook - _at(t, 0)).distance < _headR + _touch) return run.hit('boss');
@@ -236,7 +254,7 @@ class WormStage extends CoopStage {
   @override
   String? hint(double t) => _next(run.me) > each ? tr('Aide les autres en restant à l\'abri', 'Stay safe while the others finish') : tr('Ton anneau : le ${_next(run.me)}', 'Your ring: number ${_next(run.me)}');
   @override
-  double progress(double t) => run.takes.length / (_size * _wormRounds);
+  double progress(double t) => _filled / (_size * _wormRounds);
   @override
   String label(double t) => tr('Manche ${round + 1} / $_wormRounds', 'Round ${round + 1} / $_wormRounds');
 }
@@ -250,25 +268,30 @@ class _Meal {
   final double from, to;
 }
 
-const _jawR = 32.0, _heartR = 30.0, _swallow = 10.0, _ready = 2.0, _beat = 1.2;
+const _jawR = 28.0, _heartR = 27.0, _swallow = 9.0, _ready = 1.7, _beat = 1.2;
 
 class EaterStage extends CoopStage with _Charges {
   EaterStage(super.run) {
+    run.score = () => hits;
     final d = CoopDice(run.seed);
-    var at = 1.0, n = 0;
-    for (var c = 0; at < run.level.seconds; c++) {
-      for (var i = 0; i < 3; i++) {
-        final vertical = (n + c).isEven;
-        final w = _Wave(n++, at, (1.35 - 0.15 * min(c, 2)) / run.level.speed, vertical, _Charges.crossing(d, vertical, c == 0 ? 1 : 2));
-        waves.add(w);
-        at = w.end + 0.45;
-      }
-      _meals.add(_Meal(c, at + _ready, at + _ready + _swallow));
-      at = _meals.last.to + 1;
-    }
     for (var i = 0; i < 40; i++) {
       _acid.add((d.between(30, coopW - 30), d.next()));
     }
+    _cycle(1);
+  }
+
+  /// Trois charges puis un repas. Les charges suivent la barre : plus il est blessé, plus elles sont nombreuses et
+  /// soudaines. La série suivante se construit quand le repas est fini, avec les mêmes prises chez tous.
+  void _cycle(double at) {
+    final c = _meals.length, d = CoopDice(run.seed + 101 * c), hard = min(1.0, hits / need);
+    for (var i = 0; i < 3; i++) {
+      final n = waves.length, vertical = (n + c).isEven;
+      final lines = 5 + (3 * min(1.0, hard * 2)).round();
+      final w = _Wave(n, at, _Charges.warning(1.05, min(1, hard * 1.3)), vertical, _Charges.crossing(d, vertical, lines, run.players));
+      waves.add(w);
+      at = w.end + 0.45;
+    }
+    _meals.add(_Meal(c, at + _ready, at + _ready + _swallow));
   }
 
   @override
@@ -282,8 +305,8 @@ class EaterStage extends CoopStage with _Charges {
   final Species beast = _s('boss_requin_eclipse');
   late final Species maw = _s('boss_baleine_galactique');
 
-  int get hits => run.takes.keys.where((k) => k.startsWith('k')).length;
-  int get need => 9 + run.players;
+  int get hits => run.kept + run.takes.keys.where((k) => k.startsWith('k')).length;
+  int get need => 14 + run.players;
   double get _lastHit => run.takes.entries.where((e) => e.key.startsWith('k')).fold(-9.0, (a, e) => max(a, e.value.$2));
 
   _Meal? _meal(double t) => _meals.where((m) => t >= m.from - _ready && t < m.to).firstOrNull;
@@ -300,15 +323,18 @@ class EaterStage extends CoopStage with _Charges {
   Offset _heart(double t) => Offset(coopW / 2 + sin(t * 0.8) * 125, 565 + sin(t * 1.9) * 45);
 
   Iterable<Offset> _bubbles(double t) sync* {
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < 5; i++) {
       final (x, shift) = _acid[(i + t ~/ 6) % _acid.length];
-      final k = (t / 5 + shift + i * 0.33) % 1;
+      final k = (t / 3.8 + shift + i * 0.2) % 1;
       yield Offset(x + sin(t * 2 + i) * 14, coopH + 30 - k * 340);
     }
   }
 
   @override
   void tick(double t) {
+    while (_meals.last.to + 0.8 <= t && _meals.last.to < run.level.seconds) {
+      _cycle(_meals.last.to + 1.4);
+    }
     if (charge(t)) return run.hit('ligne');
     final m = _meal(t);
     if (m != null && t >= m.from && run.me == _victim(m)) {

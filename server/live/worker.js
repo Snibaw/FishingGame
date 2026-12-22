@@ -26,6 +26,9 @@ export class Room extends DurableObject {
   run = null;
   attempt = 0;
 
+  /// Contre un boss, la moitié de la barre survit à un échec : { level, n }.
+  carry = null;
+
   /// Une salle de direct (à part des groupes de coop) : celui qui plonge, et ceux qui le regardent.
   diver = null;
   watchers = new Set();
@@ -149,11 +152,11 @@ export class Room extends DurableObject {
         if (lead && this.phase !== 'lobby') this.toLobby();
         return;
       case 'hit':
-        if (live && Date.now() >= run.at) this.lose(p.name, m.why);
+        if (live && Date.now() >= run.at) this.lose(p.name, m.why, m.bar);
         return;
       case 'blame':
         // Défaite sans coupable désigné par le jeu, ou décidée par le niveau (temps écoulé).
-        if (live && (m.who === null || run.names.includes(m.who))) this.lose(m.who, m.why);
+        if (live && (m.who === null || run.names.includes(m.who))) this.lose(m.who, m.why, m.bar);
         return;
       case 'take':
         // Le premier arrivé prend. L'heure est celle du groupe : tout le monde juge pareil.
@@ -163,6 +166,7 @@ export class Room extends DurableObject {
       case 'won':
         if (!live) return;
         this.phase = 'won';
+        this.carry = null;
         for (const x of this.players) if (run.names.includes(x.name)) this.learn(x, run.level);
         this.tell({ a: 'won', n: run.n, level: run.level, seed: run.seed });
         return this.tellRoom();
@@ -182,13 +186,15 @@ export class Room extends DurableObject {
     this.run = {
       n: ++this.attempt, level: this.level, seed: Math.floor(Math.random() * 1e9), at: Date.now() + wait,
       names: this.here.map((p) => p.name), looks: this.here.map((p) => p.look), takes: [],
+      kept: this.carry?.level === this.level ? this.carry.n : 0,
     };
     this.tellRoom();
     this.tell({ a: 'go', ...this.run, phase: 'run' });
   }
 
-  /// Un touché : tout le groupe recommence.
-  lose(name, why) {
+  /// Un touché : tout le groupe recommence. [bar] : la barre du boss à ce moment-là.
+  lose(name, why, bar) {
+    this.carry = Number.isInteger(bar) && bar > 0 && bar <= 100 ? { level: this.run.level, n: Math.floor(bar / 2) } : null;
     this.phase = 'lost';
     this.tell({ a: 'lost', n: this.run.n, who: name, why: typeof why === 'string' ? why.slice(0, 30) : '' });
     clearTimeout(this.timer);
@@ -197,6 +203,7 @@ export class Room extends DurableObject {
 
   toLobby() {
     clearTimeout(this.timer);
+    this.carry = null;
     this.phase = 'lobby';
     this.run = null;
     this.tellRoom();
@@ -213,6 +220,7 @@ export class Room extends DurableObject {
         clearTimeout(this.timer);
         this.phase = 'lobby';
         this.run = null;
+        this.carry = null;
         return;
       }
       // Le niveau repart, à la taille de ceux qui restent.

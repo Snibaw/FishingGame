@@ -99,10 +99,12 @@ test('un essai entier : départ commun, prise départagée, touché, victoire, c
   a.say({ a: 'ping', c: 5 });
   const { s } = await a.until('ping');
   await new Promise((r) => setTimeout(r, go.at - s + 200));
-  b.say({ a: 'hit', n: go.n, why: 'fish' });
+  b.say({ a: 'hit', n: go.n, why: 'fish', bar: 7 });
   assert.deepEqual(await a.until('lost'), { a: 'lost', n: go.n, who: 'Bob', why: 'fish' });
   const again = await a.until('go');
   assert.equal(again.n, go.n + 1);
+  // La moitié de la barre du boss survit à l'échec.
+  assert.deepEqual([go.kept, again.kept], [0, 3]);
 
   // Bob coupe et revient : il retrouve l'essai en cours.
   await b.until('go', (m) => m.n === again.n);
