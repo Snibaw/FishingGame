@@ -12,6 +12,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test("Niveau : le calcul gardé en mémoire donne le même résultat que le compte depuis 1", () {
+    (int, (int, int)) count(int xp) {
+      var lvl = 1, rest = xp;
+      while (rest >= Player.xpForLevel(lvl)) {
+        rest -= Player.xpForLevel(lvl);
+        lvl++;
+      }
+      return (lvl, (rest, Player.xpForLevel(lvl)));
+    }
+
+    final p = Player();
+    // L'XP monte, reste sur un seuil exact, puis retombe (ascension, partie importée).
+    for (final xp in [0, 11, 12, 13, 5000, 5001, 109517354, 1500000000, 200, 12, 0, 7000]) {
+      p.xp = xp;
+      expect((p.level, p.levelProgress), count(xp), reason: 'xp $xp');
+    }
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues({});
   test('chaque profondeur jusqu\'à 450 m a au moins une espèce', () {
