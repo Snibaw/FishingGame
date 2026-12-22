@@ -2,6 +2,7 @@
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flame/game.dart' show GameWidget;
 import 'package:fishing_evolved/data/features.dart';
@@ -111,6 +112,29 @@ void main() {
         await tester.pumpWidget(MaterialApp(theme: Sea.materialTheme(), home: home));
         await tester.pump(const Duration(milliseconds: 100));
         game.startBossTrial(speciesById(boss));
+      }
+      final boost = Platform.environment['ACCEL'];
+      if (boost != null) {
+        // Descente accélérée : l'hameçon suit le passage (ou le doigt fait des ronds autour du trou noir).
+        await tester.pumpWidget(MaterialApp(theme: Sea.materialTheme(), home: home));
+        for (var i = 0; i < 75; i++) {
+          await tester.pump(const Duration(milliseconds: 33));
+        }
+        game.pointerDown(const Offset(200, 500), 1);
+        game.boosts.debugStart(boost);
+        final n = (double.parse(_env('SECONDES', '3')) * 30).round();
+        for (var i = 0; i < n; i++) {
+          final b = game.boosts;
+          final x = b.orbiting || b.inRoom
+              ? Offset(200 + 60 * cos(i * 0.5), 600 + 60 * sin(i * 0.5))
+              : Offset(b.giant?.x ?? b.path?.xAt(game.hookY + 40) ?? game.hookX, 500);
+          game.pointerMove(x, 1);
+          await tester.pump(const Duration(milliseconds: 33));
+        }
+        await expectLater(find.byType(MaterialApp), matchesGoldenFile(Uri.file(_env('SORTIE', '/tmp/$screen.png'))));
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 10));
+        return;
       }
     } else {
       home = HomeScreen(player: player);

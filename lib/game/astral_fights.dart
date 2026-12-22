@@ -40,7 +40,7 @@ class _ConstellationFight extends _HuntFight {
       _nodes.add(chosen);
     }
     if (fish.s.boss) {
-      final trapCount = (fish.s.minDepth >= 100 ? 2 : 1) + (apex ? 2 : 0);
+      final trapCount = (bossRank(fish.s) >= 1 ? 2 : 1) + (apex ? 2 : 0);
       for (var i = 0; i < trapCount; i++) {
         for (var tries = 0; tries < 40; tries++) {
           final p = Offset(left + g.rng.nextDouble() * (right - left), top + g.rng.nextDouble() * (bottom - top));
@@ -165,7 +165,7 @@ class _AstralEclipseFight extends _HuntFight {
   double _invuln = 0;
   final List<Offset> _obstacles = [];
 
-  int get _rank => ((fish.s.minDepth - 200) / 50).round().clamp(0, 3);
+  int get _rank => (bossRank(fish.s) - 3).clamp(0, 3);
   Offset get _center => Offset(g.size.x / 2, g.size.y * 0.52);
   int get _beams => 2 + (_rank >= 2 ? 2 : _rank) + (g.stats.apexMode ? 1 : 0);
   int get _obstacleCount => 3 + (_rank >= 2 ? 2 : _rank) + (g.stats.apexMode ? 2 : 0);
@@ -350,7 +350,7 @@ class _AstralSingularityFight extends _HuntFight {
   bool _armed = false;
   double _invuln = 0;
 
-  int get _rank => fish.s.minDepth >= 900 ? 2 : (fish.s.minDepth >= 650 ? 1 : 0);
+  int get _rank => bossRank(fish.s) >= 9 ? 2 : (bossRank(fish.s) >= 8 ? 1 : 0);
   Offset get _center => Offset(g.size.x / 2, g.size.y * 0.55);
   bool get _pulling => ((t / 3.5).floor() % 2 == 0);
   // 1re rencontre : 4 boules, 2e : 6 boules, 3e : 8 boules (+2 en Apex).

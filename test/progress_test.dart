@@ -153,7 +153,7 @@ void main() {
   test('cartes de zone et de famille : elles servent dans les quatre mondes, jusqu\'au fond', () {
     final deep = CardEffects({'maitre_fosse'});
     for (final s in allSpecies.where((s) => !s.boss)) {
-      expect(deep.valueFor(s), s.minDepth >= 600 ? greaterThan(1) : 1, reason: s.id);
+      expect(deep.valueFor(s), s.minDepth >= 1200 ? greaterThan(1) : 1, reason: s.id);
     }
     for (final MapEntry(key: card, value: ids) in cardSpecies.entries) {
       expect(ids.map((id) => speciesById(id).world).toSet(), {0, 1, 2, 3}, reason: card);
@@ -208,5 +208,22 @@ void main() {
       expect(p.scales, 4321);
       expect(p.level, 20);
     });
+  });
+
+  test('une partie d\'avant les 4000 m garde ses régions, ses départs et ses records', () async {
+    final p = Player();
+    final j = jsonDecode(p.exportSave()) as Map<String, dynamic>
+      ..remove('reach')
+      ..addAll({'bestDepth': 612.0, 'cycleBestDepth': {'0': 410.0}, 'startDepth': 400.0});
+    await p.importSave(jsonEncode(j));
+    expect(p.bestDepthOf(0), 612);
+    expect(p.reachOf(0), 1224);
+    expect(p.worldCycleReach, 820);
+    // Relue une deuxième fois, elle ne s'étire pas encore.
+    final again = Player();
+    await again.importSave(p.exportSave());
+    expect(again.reachOf(0), 1224);
+    expect(again.worldCycleReach, 820);
+    expect(again.bestDepthOf(0), 612);
   });
 }

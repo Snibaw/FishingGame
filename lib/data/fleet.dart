@@ -11,7 +11,7 @@ enum BoatType {
   briseGlace(Tr('Le brise-glace', 'The icebreaker'), Tr('Taillé pour les hautes mers et les grandes expéditions.', 'Built for the high seas and great expeditions.'), 25000000, 16, 64, 3, 5, Zone.fosse, ascensions: 5),
   galionAbysses(Tr('Le galion des abysses', 'The abyssal galleon'), Tr('Un navire légendaire aux cales immenses.', 'A legendary ship with huge holds.'), 250000000, 20, 72, 3, 6, Zone.fosse, ascensions: 8),
   vaisseauAstral(Tr('Le vaisseau astral', 'The astral vessel'), Tr('Il sillonne tous les mondes connus.', 'It sails every known world.'), 2000000000, 24, 80, 3.5, 7, Zone.fosse, ascensions: 10),
-  bathyscapheMere(Tr('Le bathyscaphe-mère', 'The mother bathyscaphe'), Tr('Le seul navire capable d\'explorer 1000 à 2000 m et ramener de la Nacre noire.', 'The only ship able to explore 1000 to 2000 m and bring back black nacre.'), 25000000000, 30, 96, 4, 12, Zone.fosse, ascensions: 15);
+  bathyscapheMere(Tr('Le bathyscaphe-mère', 'The mother bathyscaphe'), Tr('Le seul navire capable d\'explorer 2000 à 4000 m et ramener de la Nacre noire.', 'The only ship able to explore 2000 to 4000 m and bring back black nacre.'), 25000000000, 30, 96, 4, 12, Zone.fosse, ascensions: 15);
 
   const BoatType(this._label, this._description, this.price, this.load, this.loadMax, this.holdStart, this.holdMax, this.maxZone, {this.level = 0, this.ascensions = 0});
 

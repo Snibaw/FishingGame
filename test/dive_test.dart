@@ -70,8 +70,11 @@ void main() {
   test('le boss errant se montre une fois à sa profondeur', () {
     final id = allSpecies.firstWhere((s) => s.boss && s.world == 0).id;
     var seen = false;
-    playDive(rod(0).copyWith(wandererId: id, wandererDepth: 60), 1,
-        each: (g) => seen = seen || g.fishes.any((f) => f.s.id == id));
+    // Une plongée au hasard peut finir avant 60 m : on en joue trois.
+    for (var seed = 1; seed < 4; seed++) {
+      playDive(rod(0).copyWith(wandererId: id, wandererDepth: 60), seed,
+          each: (g) => seen = seen || g.fishes.any((f) => f.s.id == id && f.wanderer));
+    }
     expect(seen, isTrue);
   });
 }

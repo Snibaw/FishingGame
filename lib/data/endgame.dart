@@ -4,7 +4,7 @@ import '../lang.dart';
 import 'species.dart';
 import 'variants.dart';
 
-/// --- Aquarium vivant (Ascension 3) : 10 bassins (7-10 pour les espèces ≥ 1000 m), niv. max 15 ---
+/// --- Aquarium vivant (Ascension 3) : 10 bassins (7-10 pour les espèces ≥ 2000 m), niv. max 15 ---
 const int aquariumMaxTanks = 10;
 const int aquariumMaxLevel = 15;
 const List<int> aquariumUnlockCosts = [
@@ -609,7 +609,7 @@ List<ConstellationNode> _buildConstellationTree() {
 
   const notables2 = <ConstellationSector, _MajorSpec>{
     ConstellationSector.fortune: _MajorSpec(Tr('Veine royale', 'Royal Vein'), Tr('+20 % d\'or de vente et +8 % écailles', '+20% sale gold and +8% scales'), gold: 20, scale: 8),
-    ConstellationSector.plongee: _MajorSpec(Tr('Départs rapides', 'Quick Starts'), Tr('Débloque les départs différés à 150, 400 et 600\u00A0m', 'Unlocks deep starts at 150, 400 and 600\u00A0m'), startDepthUnlocks: [150, 400, 600]),
+    ConstellationSector.plongee: _MajorSpec(Tr('Départs rapides', 'Quick Starts'), Tr('Débloque les départs différés à 300, 800 et 1200\u00A0m', 'Unlocks deep starts at 300, 800 and 1200\u00A0m'), startDepthUnlocks: [300, 800, 1200]),
     ConstellationSector.chasse: _MajorSpec(Tr('Marque du Léviathan', 'Mark of the Leviathan'), Tr('+2 perles boss et +20 % butin boss', '+2 boss pearls and +20% boss loot'), bossPearls: 2, bossLoot: 20),
     ConstellationSector.flotte: _MajorSpec(Tr('Route marchande', 'Trade Route'), Tr('+25 % d\'or de la flotte et +6 % perles', '+25% fleet gold and +6% pearls'), fleet: 25, pearl: 6),
     ConstellationSector.tresors: _MajorSpec(Tr('Mine de nacre', 'Nacre Mine'), Tr('+20 % écailles et +10 % perles', '+20% scales and +10% pearls'), scale: 20, pearl: 10),
@@ -627,7 +627,7 @@ List<ConstellationNode> _buildConstellationTree() {
 
   const keystones = <ConstellationSector, _MajorSpec>{
     ConstellationSector.fortune: _MajorSpec(Tr('Cœur d\'or', 'Heart of Gold'), Tr('+35 % d\'or, +15 % perles et +15 % écailles', '+35% gold, +15% pearls and +15% scales'), gold: 35, pearl: 15, scale: 15),
-    ConstellationSector.plongee: _MajorSpec(Tr('Maître des abysses', 'Master of the Abyss'), Tr('Débloque les départs différés à 1000 et 1500\u00A0m', 'Unlocks deep starts at 1000 and 1500\u00A0m'), startDepthUnlocks: [1000, 1500]),
+    ConstellationSector.plongee: _MajorSpec(Tr('Maître des abysses', 'Master of the Abyss'), Tr('Débloque les départs différés à 2000 et 3000\u00A0m', 'Unlocks deep starts at 2000 and 3000\u00A0m'), startDepthUnlocks: [2000, 3000]),
     ConstellationSector.chasse: _MajorSpec(Tr('Instinct de chasseur', 'Hunter\'s Instinct'), Tr('+5 perles par boss, +30 % butin boss et +1 pouvoir', '+5 pearls per boss, +30% boss loot and +1 power'), bossPearls: 5, bossLoot: 30, extraPower: 1),
     ConstellationSector.flotte: _MajorSpec(Tr('Cales sans fond', 'Bottomless Holds'), Tr('+40 % d\'or de la flotte, +1 place, +10 % nacre noir et tous les bateaux en ramènent en excursion', '+40% fleet gold, +1 slot, +10% black nacre and every boat brings some back from expeditions'),
         fleet: 40, cardSlots: 1, nacre: 10, allBoatsNacre: true),

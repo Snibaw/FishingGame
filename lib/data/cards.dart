@@ -323,7 +323,7 @@ const List<CardDef> allCards = [
   CardDef('expert_ferrage', Tr('Expert du ferrage', 'Reeling Expert'), CardFamily.gameplay, CardRarity.rare,
       Tr('Un combat final sans laisser filer le poisson donne +{v} % de valeur.', 'A final fight without ever losing the fish gives +{v}% value.'), v: [20, 30, 40, 45, 50]),
   CardDef('plongeur_profond', Tr('Plongeur des profondeurs', 'Deep Diver'), CardFamily.bonus, CardRarity.peuCommune,
-      Tr('Sous 200 m, l\'air baisse {v} % moins vite.', 'Below 200 m, air drops {v}% slower.'), v: [10, 20, 30, 35, 40]),
+      Tr('Sous 400 m, l\'air baisse {v} % moins vite.', 'Below 400 m, air drops {v}% slower.'), v: [10, 20, 30, 35, 40]),
   CardDef('peau_dure', Tr('Peau dure', 'Thick Skin'), CardFamily.bonus, CardRarity.commune,
       Tr('Les chocs (poissons, méduses, anguilles, oursins) coûtent {v} % d\'air en moins.', 'Hits (fish, jellyfish, eels, sea urchins) cost {v}% less air.'), v: [20, 30, 40, 45, 50]),
   CardDef('ricochet', Tr.same('Ricochet'), CardFamily.gameplay, CardRarity.peuCommune,
@@ -386,7 +386,7 @@ const List<CardDef> allCards = [
   CardDef('ecaille_braise', Tr('Écaille de braise', 'Ember Scale'), CardFamily.bonus, CardRarity.epique,
       Tr('Mers volcaniques : +{v} % d\'écailles sur les variantes et les boss.', 'Volcanic Seas: +{v}% scales from variants and bosses.'), v: [30, 55, 80, 110, 140], world: 2),
   CardDef('sang_magma', Tr('Sang de magma', 'Magma Blood'), CardFamily.bonus, CardRarity.legendaire,
-      Tr('Mers volcaniques : ×{v} d\'or et d\'XP sous 350 m.', 'Volcanic Seas: ×{v} gold and XP below 350 m.'), v: [1.5, 2.0, 2.6], world: 2),
+      Tr('Mers volcaniques : ×{v} d\'or et d\'XP sous 700 m.', 'Volcanic Seas: ×{v} gold and XP below 700 m.'), v: [1.5, 2.0, 2.6], world: 2),
 
   // --- Monde 4 : la mer astrale ---
   CardDef('stabilisateur', Tr('Stabilisateur', 'Stabilizer'), CardFamily.gameplay, CardRarity.rare,
@@ -406,18 +406,18 @@ const List<CardDef> allCards = [
       Tr('Les mutations (géant, lumineux, zébré…) apparaissent ×{v} plus souvent.', 'Mutations (giant, glowing, striped…) show up ×{v} more often.'), v: [2, 3.5, 5]),
 
   // --- Zones : les poissons d'une zone valent plus ---
-  CardDef('roi_lagon', Tr('Roi du lagon', 'King of the Lagoon'), CardFamily.bonus, CardRarity.commune, Tr('Les poissons entre 0 et 40 m valent +{v} %.', 'Fish between 0 and 40 m are worth +{v}%.'),
+  CardDef('roi_lagon', Tr('Roi du lagon', 'King of the Lagoon'), CardFamily.bonus, CardRarity.commune, Tr('Les poissons entre 0 et 65 m valent +{v} %.', 'Fish between 0 and 65 m are worth +{v}%.'),
       v: [40, 80, 120, 140, 160]),
-  CardDef('gardien_recif', Tr('Gardien du récif', 'Guardian of the Reef'), CardFamily.bonus, CardRarity.commune, Tr('Les poissons entre 40 et 100 m valent +{v} %.', 'Fish between 40 and 100 m are worth +{v}%.'),
+  CardDef('gardien_recif', Tr('Gardien du récif', 'Guardian of the Reef'), CardFamily.bonus, CardRarity.commune, Tr('Les poissons entre 65 et 200 m valent +{v} %.', 'Fish between 65 and 200 m are worth +{v}%.'),
       v: [40, 80, 120, 140, 160]),
   CardDef('grand_large', Tr('Grand large', 'Open Sea'), CardFamily.bonus, CardRarity.peuCommune,
-      Tr('Les poissons entre 100 et 200 m valent +{v} %.', 'Fish between 100 and 200 m are worth +{v}%.'), v: [40, 80, 120, 140, 160]),
+      Tr('Les poissons entre 200 et 400 m valent +{v} %.', 'Fish between 200 and 400 m are worth +{v}%.'), v: [40, 80, 120, 140, 160]),
   CardDef('veilleur_crepuscule', Tr('Veilleur du crépuscule', 'Twilight Watcher'), CardFamily.bonus, CardRarity.rare,
-      Tr('Les poissons entre 200 et 350 m valent +{v} %.', 'Fish between 200 and 350 m are worth +{v}%.'), v: [40, 80, 120, 140, 160]),
+      Tr('Les poissons entre 400 et 700 m valent +{v} %.', 'Fish between 400 and 700 m are worth +{v}%.'), v: [40, 80, 120, 140, 160]),
   CardDef('seigneur_abysses', Tr('Seigneur des abysses', 'Lord of the Abyss'), CardFamily.bonus, CardRarity.epique,
-      Tr('Les poissons entre 350 et 600 m valent +{v} %.', 'Fish between 350 and 600 m are worth +{v}%.'), v: [40, 80, 120, 140, 160]),
+      Tr('Les poissons entre 700 et 1200 m valent +{v} %.', 'Fish between 700 and 1200 m are worth +{v}%.'), v: [40, 80, 120, 140, 160]),
   CardDef('maitre_fosse', Tr('Maître de la fosse', 'Master of the Trench'), CardFamily.bonus, CardRarity.legendaire,
-      Tr('Tous les poissons sous 600 m valent +{v} %.', 'All fish below 600 m are worth +{v}%.'), v: [60, 120, 180]),
+      Tr('Tous les poissons sous 1200 m valent +{v} %.', 'All fish below 1200 m are worth +{v}%.'), v: [60, 120, 180]),
 
   // --- Familles d'espèces ---
   CardDef('sardinier', Tr('Sardinier', 'Sardine Fisher'), CardFamily.bonus, CardRarity.commune, Tr('Sardines, maquereaux et leurs cousins des autres mondes valent ×{v}.', 'Sardines, mackerels and their cousins from other worlds are worth ×{v}.'), v: _x5),
@@ -609,11 +609,11 @@ class CardEffects {
       for (final z in Zone.values)
         z: 1 +
             pct(switch (z.top) {
-              < 40 => 'roi_lagon',
-              < 100 => 'gardien_recif',
-              < 200 => 'grand_large',
-              < 350 => 'veilleur_crepuscule',
-              < 600 => 'seigneur_abysses',
+              < 65 => 'roi_lagon',
+              < 200 => 'gardien_recif',
+              < 400 => 'grand_large',
+              < 700 => 'veilleur_crepuscule',
+              < 1200 => 'seigneur_abysses',
               _ => 'maitre_fosse',
             }),
     };
@@ -742,6 +742,9 @@ class CardEffects {
   /// Le Léviathan ne se montre qu'une fois par jour ; record de profondeur affiché pendant la plongée.
   bool leviathan = true, bosses = true;
   double recordDepth = 0;
+
+  /// Niveau du joueur, pour faire arriver les mécaniques de descente une par une (99 : tout est ouvert).
+  int mechLevel = 99;
 
   /// Espèces déjà vues au bestiaire (les autres s'affichent « ??? ») et boss déjà vaincus (ils ne reviennent plus).
   Set<String> known = const {}, bossesBeaten = const {};

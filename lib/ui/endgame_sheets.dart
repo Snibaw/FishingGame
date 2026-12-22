@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../lang.dart';
 import '../data/endgame.dart';
+import '../data/zones.dart';
 import '../data/species.dart';
 import '../data/variants.dart';
 import '../game/feel.dart';
@@ -543,7 +544,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                           Text(
                             lv > 0
                                 ? tr('${isAbyss ? 'Abysses ' : 'Bassin '}${i + 1} / $lv/$aquariumMaxLevel', '${isAbyss ? 'Abyss ' : 'Tank '}${i + 1} / $lv/$aquariumMaxLevel')
-                                : (isAbyss ? tr('Abysses ${i + 1} (≥1000m)', 'Abyss ${i + 1} (≥1000m)') : tr('Bassin ${i + 1}', 'Tank ${i + 1}')),
+                                : (isAbyss ? tr('Abysses ${i + 1} (≥2000 m)', 'Abyss ${i + 1} (≥2000 m)') : tr('Bassin ${i + 1}', 'Tank ${i + 1}')),
                             style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 12),
                           ),
                           Expanded(
@@ -791,7 +792,7 @@ class _AquariumFishPickerState extends State<_AquariumFishPicker> {
     final q = _query.trim().toLowerCase();
     final owned = p.bestiary.keys
         .map(speciesById)
-        .where((s) => !isAbyssTank || s.minDepth >= 1000)
+        .where((s) => !isAbyssTank || s.minDepth >= abyssDepth)
         .where((s) => q.isEmpty || s.name.toLowerCase().contains(q))
         .toList()
       ..sort((a, b) => b.value.compareTo(a.value));
@@ -2032,7 +2033,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
     final wName = Player.worldNames[(newStage - 1).clamp(0, Player.worldNames.length - 1)];
     final seq = ++_unlockSeq;
     setState(() {
-      _unlockedWorldMsg = tr('Monde $newStage englouti débloqué\n$wName (1000–2000 m)', 'Sunken world $newStage unlocked\n$wName (1000–2000 m)');
+      _unlockedWorldMsg = tr('Monde $newStage englouti débloqué\n$wName (2000–4000 m)', 'Sunken world $newStage unlocked\n$wName (2000–4000 m)');
     });
     Future.delayed(const Duration(milliseconds: 2600), () {
       if (mounted && _unlockSeq == seq) {
@@ -2106,7 +2107,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
         final (bDone, bNeed, needApex) = maxed ? (0, 0, false) : p.abyssBossProgress(stage);
         final canBuy = p.canBuyBathyscaphe();
         final worldLabel = maxed ? '' : Player.worldNames[stage];
-        final depthMeters = stage * 500;
+        final depthMeters = stage * 1000;
 
         return Column(children: [
           Padding(
@@ -2121,7 +2122,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                     style: TextStyle(color: Sea.ink, fontSize: 19, fontWeight: FontWeight.w900),
                   ),
                   Text(
-                    tr('Il ouvre chaque monde de 1000 à 2000 m.', 'It opens each world from 1000 to 2000 m.'),
+                    tr('Il ouvre chaque monde de 2000 à 4000 m.', 'It opens each world from 2000 to 4000 m.'),
                     style: TextStyle(color: Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w700),
                   ),
                 ]),
@@ -2143,7 +2144,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
             child: ListView(
               padding: const EdgeInsets.fromLTRB(10, 4, 10, 16),
               children: [
-                // Cuve animée : le bathyscaphe flotte doucement et descend selon son niveau (0 → 2000 m).
+                // Cuve animée : le bathyscaphe flotte doucement et descend selon son niveau (0 → 4000 m).
                 ClipRRect(
                   borderRadius: BorderRadius.circular(20),
                   child: SizedBox(
@@ -2257,7 +2258,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                                 border: Border.all(color: Colors.white30),
                               ),
                               child: Text(
-                                maxed ? tr('Profondeur max : 2000 m', 'Max depth: 2000 m') : tr('Profondeur : $depthMeters m', 'Depth: $depthMeters m'),
+                                maxed ? tr('Profondeur max : 4000 m', 'Max depth: 4000 m') : tr('Profondeur : $depthMeters m', 'Depth: $depthMeters m'),
                                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12),
                               ),
                             ),
@@ -2369,7 +2370,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                       border: Border.all(color: const Color(0xFF43A047), width: 2),
                     ),
                     child: Text(
-                      tr('Bathyscaphe complet ! Les Abysses (1000–2000 m) sont ouverts pour les 4 mondes (avec Surcharge de canne 10).', 'Bathyscaphe complete! The Abyss (1000–2000 m) is open in all 4 worlds (with Rod Overcharge 10).'),
+                      tr('Bathyscaphe complet ! Les Abysses (2000–4000 m) sont ouverts pour les 4 mondes (avec Surcharge de canne 10).', 'Bathyscaphe complete! The Abyss (2000–4000 m) is open in all 4 worlds (with Rod Overcharge 10).'),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Color(0xFF1B5E20), fontWeight: FontWeight.w900, fontSize: 13),
                     ),
@@ -2391,7 +2392,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          tr('Ouvre $worldLabel de 1000 à 2000 m', 'Opens ${worldLabel.replaceFirst('The ', 'the ')} from 1000 to 2000 m'),
+                          tr('Ouvre $worldLabel de 2000 à 4000 m', 'Opens ${worldLabel.replaceFirst('The ', 'the ')} from 2000 to 4000 m'),
                           style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 12),
                         ),
                         const SizedBox(height: 10),

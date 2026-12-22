@@ -13,6 +13,7 @@ import 'coach.dart';
 import 'endgame_sheets.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
+import '../data/zones.dart';
 import '../data/variants.dart';
 import '../game/boat_painter.dart';
 import '../game/fish_painter.dart';
@@ -785,22 +786,22 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   /// Réglages : son et vibrations.
-  /// Le monstre a gobé l'hameçon (600 m ou 1000 m) : on affiche le véritable prérequis bloquant.
+  /// Le monstre a gobé l'hameçon (1200 m ou 2000 m) : on affiche le véritable prérequis bloquant.
   Future<void> _hullPopup(double maxDepth) {
     final w = player.world;
     final String msg;
-    if (maxDepth >= 1000 && !player.abyssUnlocked) {
+    if (maxDepth >= abyssDepth && !player.abyssUnlocked) {
       final minAsc = bathyscapheMinAsc[w.clamp(0, bathyscapheMinAsc.length - 1)];
       if (player.ascensions < minAsc) {
-        msg = tr('Ascension $minAsc nécessaire pour descendre sous 1000 m', 'Ascension $minAsc needed to go below 1000 m');
+        msg = tr('Ascension $minAsc nécessaire pour descendre sous 2000 m', 'Ascension $minAsc needed to go below 2000 m');
       } else if (player.bathyscapheStage <= w) {
-        msg = tr('Bathyscaphe niveau ${w + 1} nécessaire pour descendre sous 1000 m', 'Bathyscaphe level ${w + 1} needed to go below 1000 m');
+        msg = tr('Bathyscaphe niveau ${w + 1} nécessaire pour descendre sous 2000 m', 'Bathyscaphe level ${w + 1} needed to go below 2000 m');
       } else {
         final (bDone, bNeed, isApex) = player.abyssBossProgress(w);
-        msg = tr('Boss vaincus : $bDone / $bNeed ${isApex ? 'Apex ' : ''}pour descendre sous 1000 m', '${isApex ? 'Apex bosses' : 'Bosses'} beaten: $bDone / $bNeed to go below 1000 m');
+        msg = tr('Boss vaincus : $bDone / $bNeed ${isApex ? 'Apex ' : ''}pour descendre sous 2000 m', '${isApex ? 'Apex bosses' : 'Bosses'} beaten: $bDone / $bNeed to go below 2000 m');
       }
     } else if (player.levelOf(Upgrade.coque) <= 0) {
-      msg = tr('Achète la Coque renforcée pour descendre sous 600 m', 'Buy the Reinforced hull to go below 600 m');
+      msg = tr('Achète la Coque renforcée pour descendre sous 1200 m', 'Buy the Reinforced hull to go below 1200 m');
     } else {
       msg = tr('Améliore ta canne à pêche pour descendre plus bas', 'Upgrade your fishing rod to go deeper');
     }
@@ -860,7 +861,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     for (final b in bossLadderOf(player.world)) {
       if (player.bossesBeaten.contains(b.id)) continue;
       final d = b.minDepth.round();
-      if (d >= 600 && !hull) {
+      if (d >= trenchDepth && !hull) {
         if (player.ascensions > 0) return tr('Achète la coque renforcée pour la fosse', 'Buy the reinforced hull for the trench');
         break;
       }
@@ -871,7 +872,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
     if (player.level >= player.currentAscensionLevel) return tr('Fais ton ascension', 'Do your ascension');
     if (player.ascensions >= 10 && player.canBuyBathyscaphe()) return tr('Améliore ton bathyscaphe (Domaine)', 'Upgrade your bathyscaphe (Estate)');
-    if (player.abyssUnlocked && record < 2000) return tr('Descends à 2000 m dans les grands fonds', 'Dive to 2000 m in the deep');
+    if (player.abyssUnlocked && record < 4000) return tr('Descends à 4000 m dans les grands fonds', 'Dive to 4000 m in the deep');
     if (player.apexMode && player.apexRemaining > 0) {
       return tr('Bats les boss Apex : encore ${player.apexRemaining}', 'Beat the Apex bosses: ${player.apexRemaining} left');
     }

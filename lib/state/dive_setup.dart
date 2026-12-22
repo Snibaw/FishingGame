@@ -4,6 +4,7 @@ import '../data/daily.dart';
 import '../data/endgame.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
+import '../data/zones.dart';
 import 'player.dart';
 
 /// Tout ce qui s'ajoute à la canne et aux cartes pour une plongée : aquarium, monuments, combos, constellations,
@@ -18,6 +19,7 @@ extension DiveSetup on Player {
     // Chaque boss attend à sa profondeur, dès qu'on l'atteint.
     fx.bosses = true;
     fx.recordDepth = worldBest;
+    fx.mechLevel = ascensions > 0 ? 99 : level;
     fx.known = bestiary.keys.toSet();
     fx.knownVariants = {
       for (final e in bestiary.entries)
@@ -152,9 +154,9 @@ extension DiveSetup on Player {
     // Chasseur de boss : il rôde plus souvent, et dès le premier cycle.
     final rate = stats.cards.wandererRate;
     if ((ascensions < 1 && rate <= 1) || worldCycleBest < 90 || rng.nextDouble() > 0.06 * rate) return null;
-    final pool = bossLadderOf(world).where((b) => b.minDepth < 600 && bestiary.containsKey(b.id)).toList();
+    final pool = bossLadderOf(world).where((b) => b.minDepth < trenchDepth && bestiary.containsKey(b.id)).toList();
     if (pool.isEmpty) return null;
-    final deepest = min(560.0, worldCycleBest * 0.85);
+    final deepest = min(1120.0, worldCycleBest * 0.85);
     return (pool[rng.nextInt(pool.length)], max(startDepth, 0) + 60 + rng.nextDouble() * max(10, deepest - 60 - startDepth));
   }
 
@@ -196,7 +198,7 @@ extension DiveSetup on Player {
 
   /// Score : la profondeur, plus les prises selon leur rareté (doublé par une variante ou une mutation).
   static int weeklyScore(double depth, Iterable<(Rarity, bool, bool)> catches) {
-    var p = depth / 5;
+    var p = depth / 10;
     for (final (r, variant, mutation) in catches) {
       p += const [10, 20, 45, 90, 200][min(4, r.index)] * (variant ? 2 : 1) * (mutation ? 2 : 1);
     }

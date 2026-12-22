@@ -87,7 +87,7 @@ class Catch {
     final base = variant == Variant.normal
         ? s.value * factor * factor
         : max(variantValue(s, variant) * (0.8 + 0.2 * factor), s.value * factor * factor * variant.valueMult);
-    final isAbyss = s.minDepth >= 1000;
+    final isAbyss = s.minDepth >= abyssDepth;
     final abyssGoldBonus = isAbyss ? (s.world == 0 ? 1.5 : 1.2) * (s.boss ? 1.25 : 1.0) : 1.0;
     final abyssScaleBonus = isAbyss ? (s.boss ? 1.5 : 1.25) : 1.0;
     final rawValue = base * mult * abyssGoldBonus;
@@ -192,7 +192,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 2;
+  static const saveFormat = 3;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -255,7 +255,7 @@ class Player extends ChangeNotifier {
     return raw < 0 || raw > Upgrade.maxSafeGold ? Upgrade.maxSafeGold : raw;
   }
 
-  /// Nacre noire : monnaie des Abysses (gagnée sous 1000 m, conservée à l'ascension).
+  /// Nacre noire : monnaie des Abysses (gagnée sous 2000 m, conservée à l'ascension).
   int blackNacre = 0;
 
   /// Trophées permanents (jamais effacés à l'ascension) : servent au +5 % / +0,5 % et aux déblocages Abysses.
@@ -277,7 +277,7 @@ class Player extends ChangeNotifier {
   }
 
   /// Surcharge de canne par monde (0..10), remise à 0 à chaque ascension.
-  /// Niveau 10 débloque 1000–2000 m dans ce monde pour le reste du cycle.
+  /// Niveau 10 débloque 2000–4000 m dans ce monde pour le reste du cycle.
   final List<int> rodOvercharge = [0, 0, 0, 0];
   int rodOverchargeOf(int w) => rodOvercharge[w.clamp(0, 3)];
   int get currentRodOvercharge => rodOverchargeOf(world);
@@ -343,10 +343,10 @@ class Player extends ChangeNotifier {
     final idx = w.clamp(0, 3);
     final classic = [
       for (var m = 0; m < 4; m++)
-        ...bossLadderOf(m).where((b) => b.minDepth < 1000).map((b) => b.id),
+        ...bossLadderOf(m).where((b) => b.minDepth < abyssDepth).map((b) => b.id),
     ];
-    final m1Abyss = bossLadderOf(0).where((b) => b.minDepth >= 1000).map((b) => b.id);
-    final m3Abyss = bossLadderOf(2).where((b) => b.minDepth >= 1000).map((b) => b.id);
+    final m1Abyss = bossLadderOf(0).where((b) => b.minDepth >= abyssDepth).map((b) => b.id);
+    final m3Abyss = bossLadderOf(2).where((b) => b.minDepth >= abyssDepth).map((b) => b.id);
     final needIds = switch (idx) {
       0 => {...classic},
       1 => {...m1Abyss},
@@ -369,7 +369,7 @@ class Player extends ChangeNotifier {
     }
   }
 
-  /// Boss requis dans LA MÊME ascension pour ouvrir les Abysses (1000–2000 m) du monde [w].
+  /// Boss requis dans LA MÊME ascension pour ouvrir les Abysses (2000–4000 m) du monde [w].
   /// Une fois validée, l'étape reste acquise même après une ascension.
   /// Renvoie `(faits, requis, apexRequis)`.
   (int, int, bool) abyssBossProgress(int w) {
@@ -381,7 +381,7 @@ class Player extends ChangeNotifier {
     return (done, need, needApex);
   }
 
-  /// Accès 1000–2000 m dans le monde [w] : une fois débloqué via le Bathyscaphe, il reste ouvert après prestige.
+  /// Accès 2000–4000 m dans le monde [w] : une fois débloqué via le Bathyscaphe, il reste ouvert après prestige.
   bool abyssUnlockedOf(int w) {
     final idx = w.clamp(0, 3);
     return bathyscapheStage > idx;
@@ -587,7 +587,7 @@ class Player extends ChangeNotifier {
   /// Le frein à deux doigts a déjà été expliqué.
   bool brakeTutoSeen = false;
 
-  /// Le requin de 600 m a déjà avalé l'hameçon : la coque renforcée se montre (cadenassée).
+  /// Le requin de 1200 m a déjà avalé l'hameçon : la coque renforcée se montre (cadenassée).
   bool hullHintSeen = false;
 
   /// Réglage : les tirages de cartes ne s'ouvrent plus seuls, ils attendent sur le bouton carte de l'accueil.
@@ -747,6 +747,7 @@ class Player extends ChangeNotifier {
     }
     startDepth = 0;
     cycleBestDepth.clear();
+    _oldCycleReach.clear();
     cycleGoldEarned = 0;
     cycleBestGold.fillRange(0, 4, 0);
     cycleBestScales.fillRange(0, 4, 0);
@@ -1265,10 +1266,10 @@ class Player extends ChangeNotifier {
     xp += c.xp;
     scales += c.scales;
     var nacreEarned = 0;
-    if (c.species.minDepth >= 1000) {
+    if (c.species.minDepth >= abyssDepth) {
       final nMult = 1.0 + constellationBonuses.nacrePct / 100;
       if (c.species.boss) {
-        final n = ((c.species.minDepth >= 1500 ? 15 : 8) * (apexMode ? 2.5 : 1.0) * nMult).round();
+        final n = ((c.species.minDepth >= hadalDepth ? 15 : 8) * (apexMode ? 2.5 : 1.0) * nMult).round();
         nacreEarned = max(1, n);
         blackNacre += nacreEarned;
       } else {
@@ -1346,6 +1347,13 @@ class Player extends ChangeNotifier {
 
   /// Record du monde choisi.
   double get worldBest => bestDepthOf(world);
+
+  /// La mer a doublé de profondeur le 22/12/2026. Régions, bateaux, succès et départs déjà gagnés avant restent
+  /// acquis : on retient ici jusqu'où chaque record allait, en mètres d'aujourd'hui.
+  final Map<int, double> _oldReach = {}, _oldCycleReach = {};
+  static double stretchDepth(double d) => d <= 50 ? d * 1.6 : (d <= 100 ? 80 + (d - 50) * 2.4 : d * 2);
+  double reachOf(int w) => max(bestDepthOf(w), _oldReach[w] ?? 0);
+  double get worldCycleReach => max(worldCycleBest, _oldCycleReach[world] ?? 0);
   double bestDepthOf(int w) => switch (w) { 1 => bestDepth2, 2 => bestDepth3, 3 => bestDepth4, _ => bestDepth };
 
   // --- Records (écran Classements) ---
@@ -1519,10 +1527,10 @@ class Player extends ChangeNotifier {
           ChallengeKind.coffres => chests,
           ChallengeKind.variante => catches.where((x) => x.variant != Variant.normal).length,
           ChallengeKind.epiqueProfond =>
-            maxDepth >= 250 ? catches.where((x) => x.species.rarity.index >= Rarity.epique.index).length : 0,
+            maxDepth >= 500 ? catches.where((x) => x.species.rarity.index >= Rarity.epique.index).length : 0,
           ChallengeKind.boss => catches.where((x) => x.species.boss).length,
           ChallengeKind.mute => catches.where((x) => x.mutation != Mutation.aucune).length,
-          ChallengeKind.prisesProfondes => maxDepth >= 400 ? catches.length : 0,
+          ChallengeKind.prisesProfondes => maxDepth >= 800 ? catches.length : 0,
         };
         challengeProgress[i] = min(c.goal, challengeProgress[i] + add);
       }
@@ -1623,14 +1631,14 @@ class Player extends ChangeNotifier {
   List<double> get availableStartDepths {
     if (startDepthForbidden) return const [0];
     final unlocked = constellationBonuses.startDepths;
-    final depth = worldCycleBest;
+    final depth = worldCycleReach;
     return [
       0,
-      if (depth >= 150 && unlocked.contains(150)) 150,
-      if (depth >= 400 && unlocked.contains(400)) 400,
-      if (depth >= 600 && unlocked.contains(600)) 600,
-      if (depth >= 1000 && abyssUnlocked && unlocked.contains(1000)) 1000,
-      if (depth >= 1500 && abyssUnlocked && unlocked.contains(1500)) 1500,
+      if (depth >= 300 && unlocked.contains(300)) 300,
+      if (depth >= 800 && unlocked.contains(800)) 800,
+      if (depth >= 1200 && unlocked.contains(1200)) 1200,
+      if (depth >= 2000 && abyssUnlocked && unlocked.contains(2000)) 2000,
+      if (depth >= 3000 && abyssUnlocked && unlocked.contains(3000)) 3000,
     ];
   }
 
@@ -1761,7 +1769,7 @@ class Player extends ChangeNotifier {
       final e = bestiary[speciesId];
       if (e == null) return;
       final sp = speciesById(speciesId);
-      if (i >= 6 && sp.minDepth < 1000) return;
+      if (i >= 6 && sp.minDepth < abyssDepth) return;
       final validVar = variant != null && (variant == Variant.normal || e.variants.contains(variant.name))
           ? variant.name
           : null;
@@ -2043,7 +2051,7 @@ class Player extends ChangeNotifier {
 
   /// Progression sur les boss classiques (hors mondes engloutis) d'un monde.
   (int, int) apexClassicProgressIn(int w) {
-    final classic = bossLadderOf(w).where((b) => b.minDepth < 1000).toList();
+    final classic = bossLadderOf(w).where((b) => b.minDepth < abyssDepth).toList();
     if (apexBossStepDoneIn(w)) return (classic.length, classic.length);
     return (classic.where((b) => bossesBeaten.contains(b.id)).length, classic.length);
   }
@@ -2052,14 +2060,14 @@ class Player extends ChangeNotifier {
   /// (ou si le bathyscaphe est au moins niveau 1, ce qui exige déjà tous les boss 1–4).
   bool apexBossStepDoneIn(int w) {
     if (bathyscapheStage >= 1 || apexBossUnlockWorlds.contains(w)) return true;
-    final classic = bossLadderOf(w).where((b) => b.minDepth < 1000);
+    final classic = bossLadderOf(w).where((b) => b.minDepth < abyssDepth);
     return classic.isNotEmpty && classic.every((b) => bossesBeaten.contains(b.id));
   }
 
   void _checkApexBossUnlocks() {
     for (var w = 0; w < 4; w++) {
       if (apexBossUnlockWorlds.contains(w)) continue;
-      final classic = bossLadderOf(w).where((b) => b.minDepth < 1000);
+      final classic = bossLadderOf(w).where((b) => b.minDepth < abyssDepth);
       if (classic.isNotEmpty && classic.every((b) => bossesBeaten.contains(b.id))) {
         apexBossUnlockWorlds.add(w);
       }
@@ -2331,7 +2339,7 @@ class Player extends ChangeNotifier {
 
   num achValue(AchMetric m) => switch (m) {
         AchMetric.prises => totalCatches,
-        AchMetric.profondeur => max(max(bestDepth, bestDepth2), max(bestDepth3, bestDepth4)),
+        AchMetric.profondeur => [for (var w = 0; w < 4; w++) reachOf(w)].reduce(max),
         AchMetric.especes => bestiary.keys.where((k) => !speciesById(k).boss).length,
         AchMetric.variantes => bestiary.values.fold<int>(0, (a, e) => a + e.variants.length),
         AchMetric.boss => bossWins,
@@ -2448,7 +2456,7 @@ class Player extends ChangeNotifier {
     for (var w = 0; w < maxWorld; w++) {
       if (w > 0 && !worldUnlocked(w)) continue;
       final zones = Zone.of(w);
-      final depth = bestDepthOf(w);
+      final depth = reachOf(w);
       for (var i = 0; i < zones.length; i++) {
         if (i <= maxIdx && (zones[i].top <= depth || i == 0)) out.add(zones[i]);
       }
@@ -3042,6 +3050,10 @@ class Player extends ChangeNotifier {
         'seen': seenFeatures.toList(),
         'seenUp': seenUpgrades.toList(),
         'bestDepth': bestDepth,
+        'reach': {
+          'a': {for (final e in _oldReach.entries) '${e.key}': e.value},
+          'c': {for (final e in _oldCycleReach.entries) '${e.key}': e.value},
+        },
         'bestDepth2': bestDepth2,
         'bestDepth3': bestDepth3,
         'bestDepth4': bestDepth4,
@@ -3310,6 +3322,24 @@ class Player extends ChangeNotifier {
       final w = int.tryParse(k);
       if (w != null && v is num) cycleBestDepth[w] = v.toDouble();
     });
+    // Partie d'avant les 4000 m : tout ce que les records avaient ouvert reste ouvert.
+    _oldReach.clear();
+    _oldCycleReach.clear();
+    final reach = j['reach'] as Map<String, dynamic>?;
+    if (reach == null) {
+      for (var w = 0; w < 4; w++) {
+        if (bestDepthOf(w) > 0) _oldReach[w] = stretchDepth(bestDepthOf(w));
+        if (cycleBestDepthOf(w) > 0) _oldCycleReach[w] = stretchDepth(cycleBestDepthOf(w));
+      }
+      startDepth = const {150: 300.0, 400: 800.0, 600: 1200.0, 1000: 2000.0, 1500: 3000.0}[startDepth.round()] ?? 0;
+    } else {
+      void read(String key, Map<int, double> into) => (reach[key] as Map<String, dynamic>? ?? {}).forEach((k, v) {
+            final w = int.tryParse(k);
+            if (w != null && v is num) into[w] = v.toDouble();
+          });
+      read('a', _oldReach);
+      read('c', _oldCycleReach);
+    }
     wantedByWorld.clear();
     final rawWanted = j['wantedByWorld'] as Map<String, dynamic>?;
     if (rawWanted != null) {

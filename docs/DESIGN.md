@@ -127,6 +127,11 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Boss errant :** un boss rare qui traverse la mer, avec un butin multiplié.
 - **Apparences du bateau :** 30 succès, une ascension avec un défi, un défi au rang V, les quatre au rang V.
   Jamais vendues.
+- **Profondeurs :** 4000 m. Boss normaux jusqu'à 2000 m, engloutis en dessous ; fosse à 1200 m, grands fonds à 2000 m
+  (`trenchDepth`, `abyssDepth`). Un boss se classe par son rang (`bossRank`), jamais par sa profondeur.
+- **Descentes accélérées (`lib/game/boosts.dart`) :** l'Élan et son plongeon partout ; courants et grottes en mer, géant à
+  chevaucher en préhistoire, couloir de lave, trous noirs et portails dans l'espace. Elles s'arrêtent avant un boss à battre.
+  Un débutant les découvre une par une (niveaux 2, 4, 7 et 9).
 - **Route des récompenses :** une récompense tous les quelques niveaux, prise une seule fois, selon le plus haut niveau
   jamais atteint (`lib/data/road.dart`). Les tirages de carte des paliers reviennent, eux, à chaque ascension.
 - **Cales :** 2 h au départ, 12 h seulement pour le bateau le plus avancé au niveau maximum.
@@ -138,6 +143,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 
 - Ne jamais réduire les gains : rendre plus dur et mieux récompenser.
 - Un boss est toujours progressif, simple au début et très dur à la fin. Aucune carte ne le facilite.
+- Pendant une descente accélérée, aucun poisson ordinaire ne gêne.
 - Tous les menus sont grands, défilent et se ferment en touchant à côté.
 - Un niveau vendu a toujours un effet (vérifié par `test/progress_test.dart`).
 - Une sauvegarde abîmée n'est jamais écrasée : copie de secours, copies des deux derniers jours, mise de côté.

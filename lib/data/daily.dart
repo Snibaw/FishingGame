@@ -44,7 +44,7 @@ class Challenge {
         ChallengeKind.epiqueProfond => tr('Attrape $goal poisson${goal > 1 ? 's' : ''} épique${goal > 1 ? 's' : ''} en allant sous 250\u00A0m', 'Catch $goal epic fish while diving below 250\u00A0m'),
         ChallengeKind.boss => tr('Bats un boss', 'Beat a boss'),
         ChallengeKind.mute => tr('Attrape un poisson muté', 'Catch a mutated fish'),
-        ChallengeKind.prisesProfondes => tr('Ramène $goal prises en allant sous 400\u00A0m', 'Bring back $goal catches while diving below 400\u00A0m'),
+        ChallengeKind.prisesProfondes => tr('Ramène $goal prises en allant sous 800\u00A0m', 'Bring back $goal catches while diving below 800\u00A0m'),
       };
 
   /// Les défis du jour, toujours les mêmes pour une date donnée.

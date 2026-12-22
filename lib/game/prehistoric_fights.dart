@@ -210,7 +210,7 @@ class _RedZoneFight extends _HuntFight {
   Offset bossAt = Offset.zero;
 
   /// Rang de profondeur : 0 à 200 m, 1 à 250 m, 2 à 300 m, 3 à 350 m.
-  int get _depthRank => ((fish.s.minDepth - 200) / 50).round().clamp(0, 3);
+  int get _depthRank => (bossRank(fish.s) - 3).clamp(0, 3);
 
   Rect get _area => Rect.fromLTRB(20, 170, g.size.x - 20, g.size.y - 40);
 
@@ -398,7 +398,7 @@ class _LaneFight extends _HuntFight {
   final List<_Lane> lanes = [];
 
   /// Rang de profondeur : 0 Hélicoprion (450 m), 1 Mosasaure (700 m), 2 Mégalodon (950 m).
-  int get _depthRank => fish.s.minDepth >= 900 ? 2 : (fish.s.minDepth >= 650 ? 1 : 0);
+  int get _depthRank => bossRank(fish.s) >= 9 ? 2 : (bossRank(fish.s) >= 8 ? 1 : 0);
   bool get _frenzy => capture >= 0.72;
 
   Rect get _area => Rect.fromLTRB(16, 160, g.size.x - 16, g.size.y - 30);

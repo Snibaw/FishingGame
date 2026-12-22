@@ -169,8 +169,8 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
                                 ? tr('+30 % de vitesse', '+30% speed')
                                 : tr('+${player.currentRodOvercharge * 3} % de vitesse (+3 % / niv.)', '+${player.currentRodOvercharge * 3}% speed (+3% / lv.)'),
                             player.currentRodOvercharge >= 10
-                                ? tr('Abysses 1000–2000 m ouverts', 'Abyss 1000–2000 m open')
-                                : tr('Niv. 10 : ouvre 1000–2000 m', 'Lv. 10: opens 1000–2000 m'),
+                                ? tr('Abysses 2000–4000 m ouverts', 'Abyss 2000–4000 m open')
+                                : tr('Niv. 10 : ouvre 2000–4000 m', 'Lv. 10: opens 2000–4000 m'),
                           ])
                             Padding(
                               padding: const EdgeInsets.only(bottom: 2),
@@ -262,6 +262,7 @@ const _upgradeIcons = {
   Upgrade.prismeAstral: Icons.diamond_rounded,
   Upgrade.filConstellation: Icons.hub_rounded,
   Upgrade.scaphandre: Icons.compress_rounded,
+  Upgrade.hydrodynamisme: Icons.keyboard_double_arrow_down_rounded,
 };
 
 class _UpgradeTile extends StatefulWidget {
@@ -430,13 +431,13 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
             bool hasUnclaimed(int w) => player.bestiary.entries.any((e) {
                   if (e.value.claimed) return false;
                   final s = speciesById(e.key);
-                  return s.world == w && (s.minDepth < 1000 || player.abyssUnlockedOf(w));
+                  return s.world == w && (s.minDepth < abyssDepth || player.abyssUnlockedOf(w));
                 });
             final worldSpecies = allSpecies
-                .where((s) => s.world == selectedWorld && (s.minDepth < 1000 || player.abyssUnlockedOf(selectedWorld)))
+                .where((s) => s.world == selectedWorld && (s.minDepth < abyssDepth || player.abyssUnlockedOf(selectedWorld)))
                 .toList();
             final worldGot = worldSpecies.where((s) => player.bestiary.containsKey(s.id)).length;
-            final zones = Zone.of(selectedWorld).where((z) => z.top < 1000 || player.abyssUnlockedOf(selectedWorld)).toList();
+            final zones = Zone.of(selectedWorld).where((z) => z.top < abyssDepth || player.abyssUnlockedOf(selectedWorld)).toList();
 
             return CustomScrollView(
               controller: scroll,
@@ -568,14 +569,14 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
                     padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
                     sliver: SliverToBoxAdapter(
                       child: Text(
-                        player.bestDepthOf(z.world) >= z.top
+                        player.reachOf(z.world) >= z.top
                             ? tr('${z.label}  (${z.top.round()} m${z.bottomless ? ' et plus' : ' à ${z.bottom.round()} m'})', '${z.label}  (${z.top.round()} m${z.bottomless ? ' and more' : ' to ${z.bottom.round()} m'})')
                             : tr('Zone inconnue', 'Unknown area'),
                         style: const TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w800, fontSize: 16),
                       ),
                     ),
                   ),
-                  if (player.bestDepthOf(z.world) >= z.top)
+                  if (player.reachOf(z.world) >= z.top)
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
                       sliver: SliverToBoxAdapter(child: _ZoneCollection(player: player, zone: z)),
@@ -589,9 +590,9 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
                         mainAxisSpacing: 10,
                         crossAxisSpacing: 10,
                       ),
-                      itemCount: _speciesOf(z).where((s) => s.minDepth < 1000 || player.abyssUnlockedOf(z.world)).length,
+                      itemCount: _speciesOf(z).where((s) => s.minDepth < abyssDepth || player.abyssUnlockedOf(z.world)).length,
                       itemBuilder: (ctx, i) {
-                        final list = _speciesOf(z).where((s) => s.minDepth < 1000 || player.abyssUnlockedOf(z.world)).toList();
+                        final list = _speciesOf(z).where((s) => s.minDepth < abyssDepth || player.abyssUnlockedOf(z.world)).toList();
                         return _BestiaryTile(player: player, species: list[i]);
                       },
                     ),
@@ -1165,6 +1166,9 @@ Future<void> showDiveLoot(BuildContext context,
     if (count(ChestTier.bouteille) > 0) ('bottle', count(ChestTier.bouteille) > 1 ? tr('Bouteilles', 'Bottles') : tr('Bouteille', 'Bottle'), count(ChestTier.bouteille)),
     if (count(ChestTier.coffre) > 0) ('chest', count(ChestTier.coffre) > 1 ? tr('Coffres', 'Chests') : tr('Coffre', 'Chest'), count(ChestTier.coffre)),
     if (count(ChestTier.grosCoffre) > 0) ('chest', tr('Gros coffre', 'Big chest'), count(ChestTier.grosCoffre)),
+    if (count(ChestTier.nid) > 0) ('chest', tr('Œufs de géant', 'Giant eggs'), count(ChestTier.nid)),
+    if (count(ChestTier.perleFeu) > 0) ('pearl', tr('Perles de feu', 'Fire pearls'), count(ChestTier.perleFeu)),
+    if (count(ChestTier.piece) > 0) ('coin', tr('Pièces anciennes', 'Ancient coins'), count(ChestTier.piece)),
   ];
   Widget line(String icon, String label, String value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
@@ -2291,7 +2295,7 @@ Future<void> showRegionMap(BuildContext context, Player player) {
           ClipRRect(
             borderRadius: BorderRadius.circular(18),
             child: Column(children: [
-              for (final z in Zone.of(player.world).where((z) => z.top < 1000 || player.abyssUnlockedOf(player.world)))
+              for (final z in Zone.of(player.world).where((z) => z.top < abyssDepth || player.abyssUnlockedOf(player.world)))
                 _RegionBand(player: player, zone: z),
             ]),
           ),
@@ -2310,7 +2314,7 @@ class _RegionBand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final z = zone;
-    final best = player.bestDepthOf(z.world);
+    final best = player.reachOf(z.world);
     final known = best >= z.top || z == Zone.of(z.world).first;
     final species = Player.speciesOfZone(z);
     final got = species.where((s) => player.bestiary.containsKey(s.id)).length;
@@ -2399,12 +2403,12 @@ class _RegionBand extends StatelessWidget {
               ),
           ]),
         ],
-        if (best >= z.top && (z.bottomless || best < z.bottom)) ...[
+        if (player.bestDepthOf(z.world) > 0 && Zone.at(player.bestDepthOf(z.world), z.world) == z) ...[
           const SizedBox(height: 8),
           Row(children: [
             const Icon(Icons.flag_rounded, color: Sea.gold, size: 18),
             const SizedBox(width: 4),
-            Text(tr('Ton record est ici : ${best.round()} m', 'Your record is here: ${best.round()} m'),
+            Text(tr('Ton record est ici : ${player.bestDepthOf(z.world).round()} m', 'Your record is here: ${player.bestDepthOf(z.world).round()} m'),
                 style: const TextStyle(color: Sea.gold, fontWeight: FontWeight.w900, fontSize: 13)),
           ]),
         ],

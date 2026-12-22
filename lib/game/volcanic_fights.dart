@@ -93,7 +93,7 @@ class _ThermalForgeFight extends _HuntFight {
     _maxTimer = apex ? 34.0 : (fish.s.boss ? 40.0 : 15.0);
     _timer = _maxTimer;
     _goalHits = (fish.s.boss
-            ? (fish.s.minDepth >= 140 ? 16 : (fish.s.minDepth >= 90 ? 14 : 12))
+            ? (bossRank(fish.s) >= 2 ? 16 : (bossRank(fish.s) >= 1 ? 14 : 12))
             : (fish.s.rarity.index >= Rarity.rare.index ? 4 : 3)) +
         (apex ? 4 : 0);
     _pickZone();
@@ -305,13 +305,13 @@ class _VolcanicPulseRingFight extends _HuntFight {
   _VolcanicPulseRingFight(super.g, super.fish) {
     final apex = g.stats.apexMode;
     capture = 0.0;
-    _goalHits = (fish.s.minDepth >= 340
+    _goalHits = (bossRank(fish.s) >= 6
             ? 22
-            : (fish.s.minDepth >= 290 ? 20 : (fish.s.minDepth >= 240 ? 18 : 16))) +
+            : (bossRank(fish.s) >= 5 ? 20 : (bossRank(fish.s) >= 4 ? 18 : 16))) +
         (apex ? 4 : 0);
     _maxTimer = apex ? 34.0 : 40.0;
     _timer = _maxTimer;
-    _baseSpeed = (0.46 + ((fish.s.minDepth - 200) / 150).clamp(0.0, 1.0) * 0.14) * (apex ? 1.32 : 1.0);
+    _baseSpeed = (0.46 + ((bossRank(fish.s) - 3) / 3).clamp(0.0, 1.0) * 0.14) * (apex ? 1.32 : 1.0);
     _speed = _baseSpeed;
     _pickZone();
   }
@@ -482,10 +482,10 @@ class _VolcanicReverseRingFight extends _HuntFight {
   _VolcanicReverseRingFight(super.g, super.fish) {
     final apex = g.stats.apexMode;
     capture = 0.0;
-    _goalHits = (fish.s.minDepth >= 450 ? 22 : 18) + (apex ? 4 : 0);
+    _goalHits = (bossRank(fish.s) >= 7 ? 22 : 18) + (apex ? 4 : 0);
     _maxTimer = apex ? 34.0 : 40.0;
     _timer = _maxTimer;
-    _baseSpeed = (0.42 + ((fish.s.minDepth - 400) / 100).clamp(0.0, 1.0) * 0.10) * (apex ? 1.32 : 1.0);
+    _baseSpeed = (0.42 + ((bossRank(fish.s) - 6) / 2).clamp(0.0, 1.0) * 0.10) * (apex ? 1.32 : 1.0);
     _speed = _baseSpeed;
     _zoneStart = 0.48;
   }
@@ -682,7 +682,7 @@ class _VolcanicGeyserFight extends _HuntFight {
   final List<double> _cols = [];
   Offset? _orb;
 
-  int get _rank => ((fish.s.minDepth - 200) / 50).round().clamp(0, 3);
+  int get _rank => (bossRank(fish.s) - 3).clamp(0, 3);
   double get _colW => max(42.0, g.size.x * 0.14);
   double get _warn => max(0.55, 1.15 - 0.10 * _rank - 0.05 * _waves);
   double get _erupt => 0.75;
@@ -814,7 +814,7 @@ class _VolcanicCraterFight extends _HuntFight {
   int _waves = 0;
   bool _ringHit = false;
 
-  int get _rank => fish.s.minDepth >= 900 ? 2 : (fish.s.minDepth >= 650 ? 1 : 0);
+  int get _rank => bossRank(fish.s) >= 9 ? 2 : (bossRank(fish.s) >= 8 ? 1 : 0);
   Offset get _center => Offset(g.size.x / 2, g.size.y * 0.54);
   double get _ringSpeed => 115.0 + 22 * _rank + 6 * _waves;
   double get _beamCount => (2 + _rank).toDouble();

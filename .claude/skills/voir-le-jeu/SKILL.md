@@ -22,6 +22,7 @@ L'image arrive dans `/tmp/<ECRAN>.png` : l'ouvrir et la regarder vraiment.
 | `SECONDES` | temps de jeu avant la photo | 3 |
 | `PROFONDEUR`, `GRAINE` | départ de la plongée, hasard | 30, 1 |
 | `BOSS` | identifiant d'un boss de `species.dart`, avec `ECRAN=plongee` | aucun |
+| `ACCEL` | descente accélérée à montrer : `plongeon`, `courant`, `grotte`, `lave`, `geant`, `meteore`, `trou`, `portail`, `tresor` | aucune |
 | `SORTIE` | chemin absolu du PNG | `/tmp/<ECRAN>.png` |
 
 Si l'écran modifié manque, l'ajouter à `_menus`. Un texte change de longueur d'une langue à l'autre : regarder les deux.
