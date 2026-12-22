@@ -53,5 +53,7 @@ export async function joinCoop(request, env) {
   const headers = new Headers(request.headers);
   headers.set('x-joueur', encodeURIComponent(JSON.stringify(who)));
   headers.set('x-hote', host.id === me.id ? '1' : '0');
+  // Les en-têtes internes ne viennent que d'ici, jamais de l'appareil.
+  headers.delete('x-direct');
   return env.ROOMS.get(env.ROOMS.idFromName(`coop:${host.id}`)).fetch(new Request(request, { headers }));
 }

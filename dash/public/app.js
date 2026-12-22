@@ -544,6 +544,9 @@ if (store.get('fe') || store.get('rmth')) {
     iconButton('logout', 'Se déconnecter', async () => {
       if (!confirm('Se déconnecter ?')) return;
       await fe('logout', {}).catch(() => {});
+      // L'accès RMTH est aussi fermé chez Supabase, pas seulement oublié ici.
+      const access = store.get('rmth')?.access;
+      if (access) await fetch(`${SUPABASE}/auth/v1/logout?scope=local`, { method: 'POST', headers: { apikey: SUPABASE_KEY, authorization: `Bearer ${access}` } }).catch(() => {});
       for (const k of ['fe', 'rmth', 'rmthError']) store.set(k, null);
       location.reload();
     }));
