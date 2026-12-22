@@ -1195,7 +1195,7 @@ class _LifePainter extends CustomPainter {
       }
     }
     if (has(Place.fumoir)) {
-      final o = _islandAt(s, bottom, 2, 1) + Offset(s.width * 0.035, -s.width * 0.235);
+      final o = _islandAt(s, bottom, 2, 1) + Offset(s.width * 0.095, -s.width * 0.235);
       for (var i = 0; i < 5; i++) {
         final u = (t * 2 + i / 5) % 1;
         canvas.drawCircle(o + Offset(10 * sin(u * 4 + i), -46 * u), 4 + 8 * u, Paint()..color = Colors.white.withValues(alpha: 0.55 * (1 - u)));

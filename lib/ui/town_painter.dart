@@ -43,7 +43,7 @@ class SpotPainter extends CustomPainter {
   ]);
 
   /// Pieds des trois trophées, en part de la largeur du plateau depuis le haut de l'image : or, argent, bronze.
-  static const _podium = [(0.5, 0.3), (0.3, 0.45), (0.7, 0.45)];
+  static const _podium = [(0.523, 0.055), (0.312, 0.145), (0.755, 0.16)];
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -62,11 +62,12 @@ class SpotPainter extends CustomPainter {
           ..filterQuality = FilterQuality.medium
           ..colorFilter = state == SpotState.closed ? _closed : null);
     if (spot != TownSpot.trophees) return;
-    for (final (i, id) in trophies.take(3).indexed) {
+    // Le meilleur en dernier : il passe devant les deux autres.
+    for (final (i, id) in trophies.take(3).indexed.toList().reversed) {
       final fish = Sprites.fish[id];
       if (fish == null) continue;
       final (x, y) = _podium[i];
-      final fw = w * 0.3, fh = fw * fish.height / fish.width;
+      final fw = w * (i == 0 ? 0.32 : 0.26), fh = fw * fish.height / fish.width;
       canvas.drawImageRect(fish, Rect.fromLTWH(0, 0, fish.width.toDouble(), fish.height.toDouble()), Rect.fromLTWH(left + w * x - fw / 2, base - h + w * y - fh * 0.92, fw, fh),
           Paint()..filterQuality = FilterQuality.medium);
     }
