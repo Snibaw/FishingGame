@@ -269,6 +269,7 @@ Future<void> showTravel(BuildContext context, Player p) {
   o.openBoards('ascension');
   return showWoodSheet(
     context: context,
+    wallet: false,
     isScrollControlled: true,
     builder: (_) => TallSheet(
       builder: (_, scroll) => ListenableBuilder(

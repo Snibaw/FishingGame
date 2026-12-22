@@ -153,6 +153,8 @@ void main() {
   });
 
   test('la ville survit à la sauvegarde, et une ancienne partie en reçoit une vide', () async {
+    // Les parties des tests précédents s'enregistrent 150 ms après coup : les laisser finir, sinon l'une d'elles écrase celle-ci.
+    await Future<void>.delayed(const Duration(milliseconds: 300));
     final p = rich();
     final t = p.town.places[Place.huitres]!;
     t.levels[TownUpgrade.qualite] = 7;
@@ -164,8 +166,7 @@ void main() {
     p.town.chestsTaken.add(Place.quai);
     p.bestiary[allSpecies[3].id] = BestiaryEntry(count: 1, bestSize: 12);
     p.town.show(fish: allSpecies[3], title: TownTitle.batisseur, closed: true);
-    p.flushSave();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await p.flushSave();
     final q = Player();
     await q.load();
     expect(jsonEncode(q.town.toJson()), jsonEncode(p.town.toJson()));

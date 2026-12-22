@@ -495,7 +495,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             const Expanded(
                               child: Align(
                                 alignment: Alignment.centerLeft,
-                                child: FittedBox(fit: BoxFit.scaleDown, child: WalletRow(targets: true)),
+                                child: FittedBox(fit: BoxFit.scaleDown, child: HomeWallet()),
                               ),
                             ),
                             GestureDetector(

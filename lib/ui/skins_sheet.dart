@@ -29,6 +29,7 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
   Feel.play(Sfx.clic);
   return showWoodSheet<void>(
     context: context,
+    wallet: false,
     isScrollControlled: true,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setTab) => ListenableBuilder(

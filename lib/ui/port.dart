@@ -294,13 +294,14 @@ Future<void> showExcursions(BuildContext context, Player player, Boat b) =>
                 if (!haul.isEmpty) flyHaul(context, haul, player);
               },
             ),
-        ]);
+        ], wallet: false);
 
 /// Grand menu d'un bateau (Améliorer, Gérer, Excursion), comme les autres menus, mis à jour en direct.
-Future<void> _boatSheet(BuildContext context, Player player, Boat boat, String title, List<Widget> Function(BuildContext) body) {
+Future<void> _boatSheet(BuildContext context, Player player, Boat boat, String title, List<Widget> Function(BuildContext) body, {bool wallet = true}) {
   Feel.play(Sfx.clic);
   return showWoodSheet(
     context: context,
+    wallet: wallet,
     isScrollControlled: true,
     builder: (ctx) => TallSheet(
       builder: (ctx, scroll) => ListenableBuilder(
@@ -491,6 +492,7 @@ class _SailorRow extends StatelessWidget {
     Feel.play(Sfx.clic);
     await showWoodSheet(
       context: context,
+      wallet: false,
       isScrollControlled: true,
       builder: (ctx) => TallSheet(
         builder: (ctx, scroll) => ListenableBuilder(
