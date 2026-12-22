@@ -137,11 +137,11 @@ class Sprites {
     unawaited(loadTown());
   }
 
-  /// Lieux du port (assets/sprites/town) : un par île, plus le terrain à bâtir. Chargés en dernier, ou dès qu'on ouvre le port.
+  /// Lieux du port (assets/sprites/town) : un par île, le terrain à bâtir et les passants. Chargés en dernier, ou dès qu'on ouvre le port.
   static final Map<String, ui.Image> town = {};
   static Future<void>? _town;
   static Future<void> loadTown() => _town ??= Future.wait([
-        for (final n in const ['quai', 'casiers', 'criee', 'auberge', 'phare', 'fumoir', 'huitres', 'aquarium', 'atelier', 'cale', 'trophees', 'voyage', 'chantier'])
+        for (final n in const ['quai', 'casiers', 'criee', 'auberge', 'phare', 'fumoir', 'huitres', 'aquarium', 'atelier', 'cale', 'trophees', 'voyage', 'chantier', 'passants'])
           _image('assets/sprites/town/$n.webp').then((i) {
             if (i != null) town[n] = i;
           }),

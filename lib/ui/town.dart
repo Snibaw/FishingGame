@@ -1199,7 +1199,7 @@ class _LifePainter extends CustomPainter {
       final a = _islandAt(s, bottom, i, 0), b = _islandAt(s, bottom, i, 1);
       for (var k = 0; k < 2; k++) {
         final u = (t + k * 0.5 + i * 0.17) % 1, v = 0.36 + 0.28 * (u < 0.5 ? u * 2 : 2 - u * 2);
-        _walker(canvas, Offset.lerp(a, b, v)! + Offset(0, k == 0 ? -3 : 3), const [Color(0xFFFF7A59), Color(0xFF0F8EA0), Color(0xFFF2A81D), Color(0xFF8A63C9)][(i + k) % 4], sin(t * 2 * pi * 14 + k));
+        _walker(canvas, a, b, v, who: (i * 2 + k) % _walkers, back: u >= 0.5, dy: k == 0 ? -5 : 5);
       }
     }
     if (has(Place.fumoir)) {
@@ -1223,12 +1223,23 @@ class _LifePainter extends CustomPainter {
     }
   }
 
-  static void _walker(Canvas c, Offset o, Color shirt, double step) {
-    c.drawOval(Rect.fromCenter(center: o, width: 11, height: 5), Paint()..color = const Color(0x44063A4A));
-    final up = o - Offset(0, step.abs() * 1.6);
-    c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(up.dx - 4.5, up.dy - 13, 9, 12), const Radius.circular(4)), Paint()..color = shirt);
-    c.drawCircle(up - const Offset(0, 16.5), 4.8, Paint()..color = const Color(0xFFFFD9B0));
-    c.drawArc(Rect.fromCircle(center: up - const Offset(0, 17.5), radius: 5), pi, pi, true, Paint()..color = Colors.white);
+  /// Passants : une colonne par personnage dans passants.webp, la foulée au-dessus, les pieds joints en dessous.
+  static const _walkers = 8, _walkerSize = 42.0, _stride = 8.0;
+
+  /// Un passant sur le pont de [a] à [b], tourné vers là où il va. Ses pas suivent la distance, il ne glisse pas.
+  static void _walker(Canvas c, Offset a, Offset b, double v, {required int who, required bool back, required double dy}) {
+    final sheet = Sprites.town['passants'];
+    if (sheet == null) return;
+    final walked = (b - a).distance * v / _stride, step = walked.floor();
+    final o = Offset.lerp(a, b, v)! + Offset(0, dy);
+    final cell = Size(sheet.width / _walkers, sheet.height / 2);
+    c.drawOval(Rect.fromCenter(center: o, width: 20, height: 6), Paint()..color = const Color(0x44063A4A));
+    c.save();
+    c.translate(o.dx, o.dy + 1 - 1.5 * sin((walked - step) * pi));
+    if (back) c.scale(-1, 1);
+    c.drawImageRect(sheet, Rect.fromLTWH(who * cell.width, step.isEven ? 0 : cell.height, cell.width, cell.height),
+        const Rect.fromLTWH(-_walkerSize / 2, -_walkerSize, _walkerSize, _walkerSize), Paint()..filterQuality = FilterQuality.medium);
+    c.restore();
   }
 
   @override
