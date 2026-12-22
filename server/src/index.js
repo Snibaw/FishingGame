@@ -22,6 +22,7 @@ const BOARDS = {
 const MAX_TOWN = 8000;
 const MAX_NEW_PLAYERS_PER_DAY = 500;
 const TOP = 25;
+const MAX_REQUESTS_PER_DAY = 100;
 const KEPT_OLD_SAVES = 10;
 const DAY = 86_400_000;
 
@@ -59,6 +60,37 @@ async function sessionOf(request, env) {
   return env.DB.prepare(
     `SELECT s.token_hash AS tokenHash, s.device, p.id, p.name, p.google_hash IS NOT NULL AS google, p.tester FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.token_hash = ?`,
   ).bind(await sha256(m[1])).first();
+}
+
+/// Présence pour le tableau de bord : une ligne par joueur et par tranche de 10 minutes. Ne gêne jamais le jeu.
+async function seen(env, me) {
+  try {
+    await env.DB.prepare('INSERT OR IGNORE INTO activity (slot, player_id, device) VALUES (?, ?, ?)')
+      .bind(Math.floor(Date.now() / 600_000), me.id, me.device).run();
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+/// « Nous écrire » : la demande arrive sur le tableau de bord, avec ou sans compte.
+async function sendRequest(request, env, me) {
+  const b = await readBody(request);
+  const message = typeof b.message === 'string' ? b.message.trim() : '';
+  if (!message || message.length > 2000) throw new Refusal(400, 'Demande illisible.');
+  const now = Date.now();
+  const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM requests WHERE at > ?').bind(now - DAY).first();
+  if (n >= MAX_REQUESTS_PER_DAY) throw new Refusal(429, 'Trop de messages aujourd\'hui, réessaie demain.');
+  await env.DB.prepare('INSERT INTO requests (player_id, message, version, device, at) VALUES (?, ?, ?, ?, ?)')
+    .bind(me?.id ?? null, message, String(b.version ?? '').slice(0, 30), me?.device ?? deviceOf(b), now).run();
+  return json({ ok: true }, 201);
+}
+
+/// Les cadeaux qui attendent, marqués donnés dans la même écriture : un seul appareil les reçoit.
+async function claimGifts(env, me) {
+  const { results } = await env.DB.prepare(
+    'UPDATE gifts SET claimed_at = ? WHERE player_id = ? AND claimed_at IS NULL RETURNING id, gold, scales, pearls, nacre, message',
+  ).bind(Date.now(), me.id).all();
+  return json({ gifts: results.sort((a, b) => a.id - b.id) });
 }
 
 async function openSession(env, playerId, device) {
@@ -170,7 +202,7 @@ async function logout(env, me) {
 async function deleteAccount(env, me) {
   await env.DB.batch([
     ...crewWipe(env, me),
-    ...['profiles', 'towns', 'scores', 'old_saves', 'saves', 'sessions'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
+    ...['activity', 'requests', 'gifts', 'profiles', 'towns', 'scores', 'old_saves', 'saves', 'sessions'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
     env.DB.prepare('DELETE FROM players WHERE id = ?').bind(me.id),
   ]);
   return json({ ok: true });
@@ -279,7 +311,7 @@ async function boards(env, me) {
   const lists = await env.DB.batch(keys.map((k) =>
     env.DB.prepare(
       `SELECT p.id, p.name, s.value FROM scores s JOIN players p ON p.id = s.player_id
-       WHERE s.board = ? ORDER BY s.value DESC, s.at LIMIT ${TOP}`,
+       WHERE s.board = ? AND p.hidden = 0 ORDER BY s.value DESC, s.at LIMIT ${TOP}`,
     ).bind(k)));
   const out = {};
   keys.forEach((k, i) => {
@@ -289,7 +321,7 @@ async function boards(env, me) {
   if (far.length) {
     const ranks = await env.DB.batch(far.map((k) =>
       env.DB.prepare(
-        `SELECT (SELECT COUNT(*) FROM scores o WHERE o.board = s.board AND o.value > s.value) + 1 AS rank
+        `SELECT (SELECT COUNT(*) FROM scores o JOIN players q ON q.id = o.player_id WHERE o.board = s.board AND o.value > s.value AND q.hidden = 0) + 1 AS rank
          FROM scores s WHERE s.board = ? AND s.player_id = ?`,
       ).bind(k, me.id)));
     far.forEach((k, i) => {
@@ -310,11 +342,14 @@ async function route(request, env) {
     return joinCoop(request, env);
   }
   const me = await sessionOf(request, env);
+  if (me) await seen(env, me);
+  if (at === 'POST /api/request') return sendRequest(request, env, me);
   if (at === 'POST /api/google') return google(request, env, me);
   if (at === 'GET /api/boards') return boards(env, me);
   if (at === 'GET /api/town') return readTown(url, env);
   if (at === 'GET /api/profile') return readProfile(url, env);
   const mine = {
+    'POST /api/gifts/claim': () => claimGifts(env, me),
     'POST /api/rename': () => rename(request, env, me),
     'DELETE /api/google': () => unlinkGoogle(env, me),
     'POST /api/code': () => renewCode(env, me),

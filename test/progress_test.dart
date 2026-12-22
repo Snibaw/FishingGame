@@ -27,6 +27,29 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  test('défi Main légère : dix emplacements, même après chargement d\'une partie qui en portait plus', () async {
+    final p = Player()..ascensions = 3;
+    p.cards.addAll(allCards.where(Player.usesSlot).take(14).map((c) => c.id));
+    p.equippedCards.addAll(p.cards);
+    p.oaths = {Oath.mainLegere};
+
+    final again = Player();
+    expect(await again.importSave(p.exportSave()), isTrue);
+    expect(again.cardSlots, Oath.lightHandSlots);
+    expect(again.usedSlots, Oath.lightHandSlots);
+    final spare = again.cards.firstWhere((id) => !again.isEquipped(id));
+    expect(again.toggleEquip(spare), isFalse);
+
+    // Pas d'or contre des écailles tant qu'un défi est en cours.
+    again.scales = 1000;
+    expect(again.exchangeScalesForGold(100), isFalse);
+    expect(again.scales, 1000);
+
+    // Abandonner le défi rend les emplacements, déjà remplis.
+    again.dropOath(Oath.mainLegere);
+    expect(again.usedSlots, 14);
+  });
+
   test('chaque niveau d\'amélioration vendu a un effet', () {
     for (final u in Upgrade.values) {
       for (var l = 0; l < u.maxLevel; l++) {
@@ -119,7 +142,6 @@ void main() {
     final dive = p.prepareDive();
     expect(dive.cards.powers, isEmpty);
     expect(dive.gameSpeed, 1.3);
-    expect(worn(), 10);
     final air = (p..oaths = {Oath.mainLegere}).prepareDive().diveTime;
     p.oaths = Oath.values.toSet();
     expect(dive.diveTime, closeTo(air * 0.7, 1e-6));
@@ -129,6 +151,7 @@ void main() {
     final again = Player();
     expect(await again.importSave(p.exportSave()), isTrue);
     expect(again.oaths, Oath.values.toSet());
+    expect(again.usedSlots, 10);
     expect(again.nextOaths, {Oath.plein, Oath.mainsNues});
 
     p.ascend();

@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
 
@@ -43,6 +43,7 @@ import 'fx.dart';
 import 'seagull.dart';
 import 'sheets.dart';
 import 'skins_sheet.dart';
+import 'gift_dialog.dart';
 import 'theme.dart';
 import 'weekly.dart';
 
@@ -106,7 +107,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       await finishGoogleReturn(context);
       if (mounted) await _dailyGift();
       if (mounted) await showOnlineInvite(context, player);
+      if (mounted) await _checkGifts();
     });
+    // Un cadeau ou un message peut arriver pendant qu'on joue ; l'appel marque aussi la présence du joueur.
+    if (Online.instance.signedIn) _giftClock = Timer.periodic(const Duration(minutes: 1), (_) => _checkGifts());
     Online.instance.addListener(_askSaveConflict);
     unawaited(Crew.instance.start(player));
     // Ancienne sauvegarde Google Play Jeux : gardée en silence tant que la partie n'est pas reliée à Google.
@@ -126,8 +130,23 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       Updates.start();
       _checkUpdate();
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-      _dailyGift();
+      _dailyGift().then((_) => _checkGifts());
     });
+  }
+
+  Timer? _giftClock;
+  bool _claiming = false;
+
+  /// Cadeaux et messages du développeur : seulement devant l'accueil, jamais par-dessus une plongée ou un menu.
+  Future<void> _checkGifts() async {
+    final awake = WidgetsBinding.instance.lifecycleState;
+    if (_claiming || !mounted || _diving || (awake != null && awake != AppLifecycleState.resumed) || ModalRoute.of(context)?.isCurrent != true) return;
+    _claiming = true;
+    for (final gift in await Online.instance.claimGifts()) {
+      if (!mounted) break;
+      await showGift(context, gift);
+    }
+    _claiming = false;
   }
 
   late final AppLifecycleListener _life;
@@ -212,6 +231,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   @override
   void dispose() {
+    _giftClock?.cancel();
     Online.instance.removeListener(_askSaveConflict);
     Crew.instance.sleep();
     _life.dispose();

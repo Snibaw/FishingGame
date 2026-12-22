@@ -1,0 +1,29 @@
+:root { color-scheme: light dark; --page: #f4f4f2; --card: #fcfcfb; --ink: #0b0b0b; --soft: #52514e; --line: #e2e1dd; --bar: #2a78d6; --bad: #d03b3b; }
+@media (prefers-color-scheme: dark) { :root { --page: #111111; --card: #1a1a19; --ink: #ffffff; --soft: #c3c2b7; --line: #2f2f2c; --bar: #3987e5; --bad: #e66767; } }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 0 12px env(safe-area-inset-bottom); background: var(--page); color: var(--ink); font: 16px/1.45 system-ui, sans-serif; max-width: 720px; margin-inline: auto; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+h1 { font-size: 22px; } h2 { font-size: 17px; margin: 22px 0 8px; } h3 { font-size: 15px; margin: 0 0 6px; }
+button, input, select, textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 8px 12px; }
+button { cursor: pointer; }
+button.on { background: var(--ink); color: var(--page); border-color: var(--ink); }
+button.bad { color: var(--bad); }
+button.main { background: var(--bar); color: #fff; border-color: var(--bar); padding: 12px 18px; }
+nav, .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+nav { position: sticky; top: 0; background: var(--page); padding: 6px 0; z-index: 1; flex-wrap: nowrap; overflow-x: auto; }
+nav button { white-space: nowrap; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.tile, .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+.card { margin-bottom: 8px; overflow-wrap: anywhere; }
+.tile b { display: block; font-size: 24px; } .tile span, .soft { color: var(--soft); font-size: 13.5px; }
+.card p { margin: 6px 0; white-space: pre-wrap; }
+svg { display: block; width: 100%; height: 110px; }
+svg rect.bar { fill: var(--bar); } svg rect.hit { fill: transparent; } svg line { stroke: var(--line); }
+.axis { display: flex; justify-content: space-between; color: var(--soft); font-size: 12.5px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; } td, th { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+details summary { cursor: pointer; }
+#toast { position: fixed; left: 12px; right: 12px; bottom: 16px; background: var(--ink); color: var(--page); border-radius: 12px; padding: 12px; text-align: center; }
+.form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.form select, .form textarea, .form button { grid-column: 1 / -1; }
+.form input { min-width: 0; }
+[hidden] { display: none !important; }

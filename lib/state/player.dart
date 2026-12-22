@@ -545,8 +545,11 @@ class Player extends ChangeNotifier {
     return (!raw.isFinite || raw >= Upgrade.maxSafeGold) ? Upgrade.maxSafeGold : max(1, raw.round());
   }
 
+  /// Le changeur ferme tant qu'un défi d'ascension est en cours : pas d'or contre des écailles.
+  bool get exchangerClosed => oaths.isNotEmpty;
+
   bool exchangeScalesForGold(int scalesAmount) {
-    if (scalesAmount <= 0 || scales < scalesAmount) return false;
+    if (exchangerClosed || scalesAmount <= 0 || scales < scalesAmount) return false;
     _syncExchangerRecords();
     final gain = exchangeGain(scalesAmount);
     scales -= scalesAmount;
@@ -787,7 +790,8 @@ class Player extends ChangeNotifier {
     bonusCardPicks = leftover;
     if (unlocked(Feature.cartes) && canDrawMoreCards) bonusCardPicks++;
     ascensionPickPending = true;
-    // +2 emplacements de cartes : on les remplit tout de suite.
+    // +2 emplacements de cartes : on les remplit tout de suite. Sauf « Main légère », qui n'en laisse que dix.
+    _trimSlots();
     _autoEquip();
     _changed();
   }
@@ -878,7 +882,15 @@ class Player extends ChangeNotifier {
   int get cardSlots {
     final k = monumentLevel(Monument.statueKraken);
     final krakenBonus = k <= 0 ? 0 : 1 + (k - 1) ~/ 3;
-    return 10 + 2 * ascensions + krakenBonus + constellationBonuses.cardSlots;
+    final slots = 10 + 2 * ascensions + krakenBonus + constellationBonuses.cardSlots;
+    return oaths.contains(Oath.mainLegere) ? min(Oath.lightHandSlots, slots) : slots;
+  }
+
+  /// Défi « Main légère » : au-delà de la limite, seules les cartes les plus rares restent équipées.
+  void _trimSlots() {
+    if (usedSlots <= cardSlots) return;
+    final worn = equippedCards.where(cards.contains).map(cardById).whereType<CardDef>().where(usesSlot).toList()..sort(_bestFirst);
+    equippedCards.removeAll([for (final c in worn.skip(cardSlots)) c.id]);
   }
   int get usedSlots => equippedCards.where((id) {
         final c = cardById(id);
@@ -888,18 +900,9 @@ class Player extends ChangeNotifier {
   /// Les cartes qui agissent vraiment : celles équipées, plus toutes celles qui ne prennent pas d'emplacement
   /// (sauf celles que le joueur a désactivées).
   Set<String> get activeCards {
-    // Défi « Main légère » : seules les dix premières cartes équipées comptent (les plus rares d'abord).
-    var worn = equippedCards;
-    if (oaths.contains(Oath.mainLegere) && worn.length > 10) {
-      final list = worn.where(cards.contains).map(cardById).whereType<CardDef>().toList()
-        ..sort((a, b) => b.rarity.index != a.rarity.index
-            ? b.rarity.index - a.rarity.index
-            : cardLevel(b.id) - cardLevel(a.id));
-      worn = list.take(10).map((c) => c.id).toSet();
-    }
     return {
       for (final id in cards)
-        if (cardById(id) case final c? when (!usesSlot(c) || worn.contains(id)) && !disabledCards.contains(id)) id,
+        if (cardById(id) case final c? when (!usesSlot(c) || equippedCards.contains(id)) && !disabledCards.contains(id)) id,
     };
   }
 
@@ -933,13 +936,12 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
+  /// Rareté, puis niveau.
+  int _bestFirst(CardDef a, CardDef b) => a.rarity != b.rarity ? b.rarity.index - a.rarity.index : cardLevel(b.id) - cardLevel(a.id);
+
   /// Remplit les emplacements libres avec les meilleures cartes (rareté puis niveau).
   void _autoEquip() {
-    final free = cards.map(cardById).whereType<CardDef>().where((c) => usesSlot(c) && !equippedCards.contains(c.id)).toList()
-      ..sort((a, b) {
-        final r = b.rarity.index.compareTo(a.rarity.index);
-        return r != 0 ? r : cardLevel(b.id).compareTo(cardLevel(a.id));
-      });
+    final free = cards.map(cardById).whereType<CardDef>().where((c) => usesSlot(c) && !equippedCards.contains(c.id)).toList()..sort(_bestFirst);
     for (final c in free) {
       if (usedSlots >= cardSlots) break;
       equippedCards.add(c.id);
@@ -1007,6 +1009,15 @@ class Player extends ChangeNotifier {
     _addGold(gold);
     _changed();
     return gold;
+  }
+
+  /// Cadeau envoyé par le développeur : de quoi dépenser, qui ne compte pas dans l'or gagné ni les classements.
+  void receiveGift({int gold = 0, int scales = 0, int pearls = 0, int nacre = 0}) {
+    _addGold(gold, countTotal: false);
+    this.scales += scales;
+    this.pearls += pearls;
+    blackNacre += nacre;
+    _changed();
   }
 
   /// Perles trouvées dans les poissons (carte Perlier).
@@ -1976,7 +1987,8 @@ class Player extends ChangeNotifier {
 
   /// Abandonner un défi en cours : sa contrainte s'arrête, sa récompense aussi. Les autres continuent.
   void dropOath(Oath o) {
-    oaths.remove(o);
+    // Les emplacements rendus sont remplis aussitôt.
+    if (oaths.remove(o) && o == Oath.mainLegere) _autoEquip();
     _changed();
   }
 
@@ -3629,6 +3641,8 @@ class Player extends ChangeNotifier {
       ..addAll((j['cardsOff'] as List<dynamic>? ?? []).cast<String>());
     // Ancienne sauvegarde (pas encore d'emplacements) : on équipe les meilleures cartes.
     if (j['equipped'] == null) _autoEquip();
+    // Défi « Main légère » commencé avant que la limite ne bloque les emplacements.
+    _trimSlots();
     final d = j['defis'] as Map<String, dynamic>?;
     if (d != null) {
       try {

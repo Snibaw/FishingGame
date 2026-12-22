@@ -573,14 +573,19 @@ class _ExchangerState extends State<_Exchanger> {
           const SizedBox(width: 4),
           const GameIcon('coin', size: 26),
         ]),
+        if (p.exchangerClosed) ...[
+          const SizedBox(height: 10),
+          Text(tr('Fermé pendant un défi d\'ascension.', 'Closed during an ascension challenge.'),
+              textAlign: TextAlign.center, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800, fontSize: 14)),
+        ],
         const SizedBox(height: 12),
         RopeButton(
           label: tr('Changer', 'Exchange'),
           height: 48,
           fontSize: 18,
-          color: sell > 0 ? Sea.teal : const Color(0xFFAFC3C7),
-          shadow: sell > 0 ? Sea.tealShadow : const Color(0xFF8CA4A9),
-          onTap: sell <= 0
+          color: sell > 0 && !p.exchangerClosed ? Sea.teal : const Color(0xFFAFC3C7),
+          shadow: sell > 0 && !p.exchangerClosed ? Sea.tealShadow : const Color(0xFF8CA4A9),
+          onTap: sell <= 0 || p.exchangerClosed
               ? null
               : () {
                   Feel.play(Sfx.pieces);

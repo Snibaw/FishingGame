@@ -23,7 +23,11 @@
     // Réponse de Google, après le « # » : elle ne passe par aucun serveur. Le jeu vérifie « state ».
     const reponse = location.hash.slice(1);
     let suite = '/';
-    if (new URLSearchParams(reponse).get('state')?.startsWith('app-')) {
+    const etat = new URLSearchParams(reponse).get('state');
+    if (etat?.startsWith('dash-')) {
+      // Le tableau de bord privé emprunte cette adresse de retour, déjà connue de Google.
+      suite = `https://dash.snibaw.pages.dev/#${reponse}`;
+    } else if (etat?.startsWith('app-')) {
       suite = `fishingevolved://connexion?${reponse}`;
     } else if (reponse) {
       // Lu par Online.takeGoogleReturn (lib/state/online.dart).

@@ -249,6 +249,9 @@ class _CardsBodyState extends State<_CardsBody> {
           Text('${worn.length} / ${p.cardSlots}',
               style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900)),
         ]),
+        if (p.oaths.contains(Oath.mainLegere))
+          Text(tr('Défi Main légère : ${Oath.lightHandSlots} cartes au maximum', 'Light Hand challenge: ${Oath.lightHandSlots} cards at most'),
+              style: const TextStyle(color: Color(0xFFFFE08A), fontSize: 13, fontWeight: FontWeight.w800)),
         const SizedBox(height: 10),
         Row(children: [
           _power(p.equippedPower),

@@ -124,6 +124,11 @@ class _Ascension extends StatelessWidget {
             ],
             if (p.ascensions >= Player.oathMinAscension - 1) ...[
               _Title(tr('Défis du prochain cycle', 'Challenges for the next cycle'), _violet, Icons.local_fire_department_rounded),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(tr('Avec un défi, le changeur d\'écailles en or est fermé.', 'With a challenge on, the scales-to-gold exchange is closed.'),
+                    textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13)),
+              ),
               for (final o in Oath.values) _OathTile(player: p, oath: o),
             ],
           ],
