@@ -102,9 +102,8 @@ class Crew extends ChangeNotifier {
 
   Timer? _timer;
   bool _awake = false;
-  DateTime? _last;
 
-  static const _pace = Duration(seconds: 15), _slowPace = Duration(seconds: 60);
+  static const _pace = Duration(seconds: 10);
 
   Future<void> start(Player p) async {
     _player = p;
@@ -133,6 +132,7 @@ class Crew extends ChangeNotifier {
   void _forget() {
     _fillCrew(null);
     invites = const [];
+    mail = false;
     signs.clear();
     notifyListeners();
   }
@@ -142,10 +142,8 @@ class Crew extends ChangeNotifier {
     _awake = true;
     _signedIn = _online.signedIn;
     beat();
-    _timer = Timer.periodic(_pace, (_) {
-      if (!joined && _last != null && DateTime.now().difference(_last!) < _slowPace) return;
-      beat();
-    });
+    // Aussi sans équipage : c'est ce battement qui apporte les messages.
+    _timer = Timer.periodic(_pace, (_) => beat());
   }
 
   /// L'appli passe derrière : les autres me voient partir tout de suite.
@@ -181,7 +179,6 @@ class Crew extends ChangeNotifier {
     _soon = null;
     if (!_awake || _busy || _player == null || !_online.signedIn) return;
     _busy = true;
-    _last = DateTime.now();
     try {
       final state = hidden || !joined ? null : {'k': _doing.name, if (_what != '') 'w': _what, if (_depth > 0) 'd': _depth};
       // « g » : ce jeu sait recevoir les coffres offerts.
@@ -205,8 +202,12 @@ class Crew extends ChangeNotifier {
   DateTime? _seen;
   Future<Map<String, dynamic>> _ask(String what, Map<String, dynamic> body) => _online.call('POST', 'crew/$what', body);
 
+  /// Un message ou un cadeau du développeur attend sur le serveur ; l'accueil va le chercher.
+  bool mail = false;
+
   void _read(Map<String, dynamic> j) {
     _seen = DateTime.now();
+    mail = j['mail'] == true;
     _fillCrew(j['crew'] as Map<String, dynamic>?);
     invites = [
       for (final i in (j['invites'] as List? ?? const []).cast<Map<String, dynamic>>())

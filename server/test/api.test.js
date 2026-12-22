@@ -329,6 +329,25 @@ test('cadeaux : réservés aux joueurs connectés', async () => {
   assert.deepEqual((await call('POST', 'gifts/claim', { token: p.token })).gifts, []);
 });
 
+test('cadeaux : la liaison d\'équipage prévient tant qu\'un message attend', async () => {
+  const p = await call('POST', 'register', { name: 'Courrier', device: 'x' });
+  const beat = () => call('POST', 'crew/live', { token: p.token, s: null });
+  assert.equal((await beat()).mail, undefined);
+  execFileSync(wrangler, ['d1', 'execute', 'DB', '--local', '--persist-to', state, '--command',
+    "INSERT INTO gifts (player_id, gold, scales, pearls, nacre, message, at) SELECT id, 0, 0, 0, 0, 'Coucou', 1 FROM players WHERE name_key = 'courrier'"], { cwd });
+  assert.equal((await beat()).mail, true);
+  // Pris mais pas encore affiché : redonné au même appareil, jusqu'à la confirmation.
+  const take = () => call('POST', 'gifts/claim', { token: p.token, ack: true });
+  const [gift] = (await take()).gifts;
+  assert.equal((await take()).gifts[0].id, gift.id);
+  assert.equal((await beat()).mail, true);
+  // Un jeu plus ancien ne le reprend pas.
+  assert.deepEqual((await call('POST', 'gifts/claim', { token: p.token })).gifts, []);
+  assert.equal((await call('POST', 'gifts/seen', { token: p.token, ids: [gift.id] })).status, 200);
+  assert.deepEqual((await take()).gifts, []);
+  assert.equal((await beat()).mail, undefined);
+});
+
 test('banni : plus de message, de classement ni de jeu en ligne, mais sa partie reste', async () => {
   const p = await call('POST', 'register', { name: 'Vaurien' });
   await put(p.token, 0, { scores: { rank_combo: 99_999 }, town: { a: 1 } });

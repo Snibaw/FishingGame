@@ -32,6 +32,7 @@ import '../game/feel.dart';
 import '../state/crew.dart';
 import '../state/online.dart';
 import '../state/play_games.dart';
+import '../state/site_update.dart';
 import '../state/updates.dart';
 import '../state/dive_setup.dart';
 import '../state/player.dart';
@@ -81,6 +82,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     // Ce que voient les équipiers : l'accueil, ou le menu ouvert (la plongée s'annonce elle-même).
     if (front) {
       Crew.instance.doing(MateDoing.home);
+      // Un message arrivé pendant une plongée ou dans un menu s'affiche dès le retour.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkMail());
     } else if (!_diving) {
       Crew.instance.doing(MateDoing.menu, what: _FeatureButton.last);
     }
@@ -111,8 +114,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       if (mounted && !await offerCrewInvite(context, player) && mounted) await showOnlineInvite(context, player);
       if (mounted) await _checkGifts();
     });
-    // Un cadeau ou un message peut arriver pendant qu'on joue ; l'appel marque aussi la présence du joueur.
-    if (Online.instance.signedIn) _giftClock = Timer.periodic(const Duration(minutes: 1), (_) => _checkGifts());
+    // Un cadeau ou un message peut arriver pendant qu'on joue : la liaison d'équipage le signale.
+    Crew.instance.addListener(_checkMail);
     Online.instance.addListener(_askSaveConflict);
     unawaited(Crew.instance.start(player));
     // Ancienne sauvegarde Google Play Jeux : gardée en silence tant que la partie n'est pas reliée à Google.
@@ -131,12 +134,24 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       // Retour dans l'appli : on regarde à nouveau s'il y a une nouvelle version.
       Updates.start();
       _checkUpdate();
+      _reloadSite();
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       _dailyGift().then((_) => _checkGifts());
     });
   }
 
-  Timer? _giftClock;
+  /// Sur navigateur, une page reste ouverte des jours : au retour, on passe à la nouvelle version du site.
+  Future<void> _reloadSite() async {
+    if (!await newSiteReady() || !mounted || _diving || ModalRoute.of(context)?.isCurrent != true) return;
+    await player.flushSave();
+    await Online.instance.sync().timeout(const Duration(seconds: 4), onTimeout: () {});
+    if (mounted && !_diving && ModalRoute.of(context)?.isCurrent == true) reloadSite();
+  }
+
+  void _checkMail() {
+    if (Crew.instance.mail || Online.instance.waitingGifts.isNotEmpty) _checkGifts();
+  }
+
   bool _claiming = false;
 
   /// Cadeaux et messages du développeur : seulement devant l'accueil, jamais par-dessus une plongée ou un menu.
@@ -144,11 +159,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final awake = WidgetsBinding.instance.lifecycleState;
     if (_claiming || !mounted || _diving || (awake != null && awake != AppLifecycleState.resumed) || ModalRoute.of(context)?.isCurrent != true) return;
     _claiming = true;
-    for (final gift in await Online.instance.claimGifts()) {
-      if (!mounted) break;
-      await showGift(context, gift);
+    Crew.instance.mail = false;
+    try {
+      for (final gift in await Online.instance.claimGifts()) {
+        // Parti en plongée ou dans un menu entre-temps : le message attendra le retour à l'accueil.
+        if (!mounted || _diving || ModalRoute.of(context)?.isCurrent != true) break;
+        await showGift(context, gift);
+        await Online.instance.giftSeen(gift);
+      }
+    } finally {
+      _claiming = false;
     }
-    _claiming = false;
   }
 
   late final AppLifecycleListener _life;
@@ -233,7 +254,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   @override
   void dispose() {
-    _giftClock?.cancel();
+    Crew.instance.removeListener(_checkMail);
     Online.instance.removeListener(_askSaveConflict);
     Crew.instance.sleep();
     _life.dispose();
