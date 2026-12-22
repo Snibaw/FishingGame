@@ -31,7 +31,7 @@ class SettingsButton extends StatelessWidget {
 Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Player? player}) async {
   final quit = await showWoodSheet<bool>(
     context: context,
-    wallet: !inDive,
+    wallet: false,
     isScrollControlled: true,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, set) => SafeArea(

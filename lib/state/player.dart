@@ -1053,15 +1053,6 @@ class Player extends ChangeNotifier {
       [for (var l = 1; l <= bestLevelEver; l++) if (roadReady(l, opens: opens)) l];
   bool get roadHasReward => roadWaiting(opens: false).isNotEmpty || roadWaiting(opens: true).isNotEmpty;
 
-  /// Prochain niveau qui donne quelque chose, au-delà du plus haut jamais atteint.
-  int get nextRoadLevel {
-    var l = bestLevelEver + 1;
-    while (roadRewardsAt(l).isEmpty) {
-      l++;
-    }
-    return l;
-  }
-
   /// Or, écailles et perles suivent la meilleure plongée du cycle : une récompense gardée pour plus tard ne perd rien.
   int roadGold(double dives) => _scaled((150 * dives * (1 + level * 0.5)).round(), _bestGold, dives);
   int roadScales(double dives) => _scaled((100 * dives * ascensionScaleMult).round(), _bestScales, dives);
@@ -2053,12 +2044,26 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
-  TrailSkin trailSkin = TrailSkin.classique;
-  int trailProgress(TrailSkin s) => _lookProgress(s.metric, s.bossWorld, s.goal);
-  bool trailUnlocked(TrailSkin s) => trailProgress(s) >= s.goal;
+  TrailSkin _trail = TrailSkin.classique;
+
+  /// Traînée portée. Une traînée choisie avant que sa condition durcisse attend d'être regagnée.
+  TrailSkin get trailSkin => trailUnlocked(_trail) ? _trail : TrailSkin.classique;
+
+  int trailGoal(TrailSkin s) => switch (s) {
+        TrailSkin(:final starWorld?) => bossStarsOf(starWorld).$2,
+        TrailSkin(allAchievements: true) => achievements.length,
+        _ => s.goal,
+      };
+  int trailProgress(TrailSkin s) => switch (s) {
+        TrailSkin(:final starWorld?) => bossStarsOf(starWorld).$1,
+        TrailSkin(allAchievements: true) => achievements.where((a) => achClaimed.contains(a.id)).length,
+        TrailSkin(:final metric?) => min(s.goal, achValue(metric).floor()),
+        _ => 0,
+      };
+  bool trailUnlocked(TrailSkin s) => trailProgress(s) >= trailGoal(s);
   void wearTrail(TrailSkin s) {
     if (!trailUnlocked(s)) return;
-    trailSkin = s;
+    _trail = s;
     _changed();
   }
 
@@ -2356,8 +2361,9 @@ class Player extends ChangeNotifier {
   bool hasBossStar(String id, BossStar s) => (bossStars[id] ?? 0) & s.bit != 0;
 
   /// Étoiles gagnées et possibles dans un monde.
-  (int, int) bossStarsOf(int w) {
-    final all = bossLadderOf(w);
+  /// [sunken] : seulement les boss engloutis, ou seulement les autres (null : tous).
+  (int, int) bossStarsOf(int w, {bool? sunken}) {
+    final all = bossLadderOf(w).where((b) => sunken == null || (b.minDepth >= abyssDepth) == sunken).toList();
     return (all.fold(0, (n, b) => n + BossStar.values.where((s) => hasBossStar(b.id, s)).length), all.length * 3);
   }
 
@@ -3111,7 +3117,7 @@ class Player extends ChangeNotifier {
         'week': {'k': _weeklyKey, 'b': _weeklyBest, 'm': _weeklyMedals, 'g': weeklyGolds},
         'skin': boatSkin.name,
         'hook': hookSkin.name,
-        'trail': trailSkin.name,
+        'trail': _trail.name,
         'wander': wanderersBeaten,
         'cyBestG': cycleBestGold,
         'cyBestS': cycleBestScales,
@@ -3378,7 +3384,7 @@ class Player extends ChangeNotifier {
     weeklyGolds = week?['g'] as int? ?? 0;
     boatSkin = BoatSkin.values.where((s) => s.name == j['skin']).firstOrNull ?? BoatSkin.classique;
     hookSkin = HookSkin.values.where((s) => s.name == j['hook']).firstOrNull ?? HookSkin.classique;
-    trailSkin = TrailSkin.values.where((s) => s.name == j['trail']).firstOrNull ?? TrailSkin.classique;
+    _trail = TrailSkin.values.where((s) => s.name == j['trail']).firstOrNull ?? TrailSkin.classique;
     wanderersBeaten = j['wander'] as int? ?? 0;
     _dailyCardDay = j['dailyCardDay'] as String? ?? '';
     _doublonDay = j['doublonDay'] as String? ?? '';

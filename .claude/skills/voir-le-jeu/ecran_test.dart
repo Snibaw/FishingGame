@@ -6,6 +6,7 @@ import 'dart:math';
 
 import 'package:flame/game.dart' show GameWidget;
 import 'package:fishing_evolved/data/boss_stars.dart';
+import 'package:fishing_evolved/data/cards.dart';
 import 'package:fishing_evolved/data/features.dart';
 import 'package:fishing_evolved/data/species.dart';
 import 'package:fishing_evolved/data/town.dart';
@@ -42,7 +43,13 @@ String _env(String key, String or) => Platform.environment[key] ?? or;
 /// Les menus qu'on peut photographier : ajouter ici celui qu'on vient de modifier.
 final Map<String, void Function(BuildContext, Player)> _menus = {
   'ameliorations': showUpgradesSheet,
-  'cartes': showCardsSheet,
+  'cartes': (c, p) {
+    // Trois cartes de chaque rareté, celles de départ comprises.
+    for (final r in CardRarity.values) {
+      p.cards.addAll(allCards.where((x) => x.rarity == r && !x.retired && !x.isSailor).take(3).map((x) => x.id));
+    }
+    showCardsSheet(c, p);
+  },
   'bestiaire': showBestiarySheet,
   'quai': showFleetSheet,
   'port': (c, p) {
@@ -66,6 +73,13 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
       showPlace(c, p, x);
     },
   'route': showRoad,
+  // Mondes engloutis 1 et 2 ouverts (avec NIVEAU=1070, 1920, 3020 ou 4370).
+  'route_englouti': (c, p) {
+    p
+      ..ascensions = 21
+      ..bathyscapheStage = 2;
+    showRoad(c, p);
+  },
   'boss': (c, p) {
     for (final (i, b) in bossLadderOf(p.world).take(5).indexed) {
       p.recordBossFight(BossResult(b.id, won: i < 4, errors: i % 2, seconds: i < 2 ? 5 : 90));
@@ -80,6 +94,13 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
   'hamecons': (c, p) => showSkinsSheet(c, p, tab: 1),
   'trainees': (c, p) => showSkinsSheet(c, p, tab: 2),
   'domaine': showEstateSheet,
+  'mondes': showWorldsSheet,
+  // Par-dessus le bestiaire, comme en jeu.
+  'regions': (c, p) {
+    showBestiarySheet(c, p);
+    showRegionMap(c, p);
+  },
+  'espece': (c, p) => showSpeciesSheet(c, p, allSpecies.first),
   'reglages': (c, p) => showSettingsSheet(c, player: p),
 };
 

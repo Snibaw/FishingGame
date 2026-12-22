@@ -451,6 +451,7 @@ class _Heading extends StatelessWidget {
 /// Tout ce qu'on peut faire de son compte et de sa partie.
 Future<void> showAccountSheet(BuildContext context, Player player) => showWoodSheet<void>(
       context: context,
+      wallet: false,
       isScrollControlled: true,
       builder: (_) => SafeArea(
         child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 12), child: _Account(player: player)),

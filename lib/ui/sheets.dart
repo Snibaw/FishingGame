@@ -985,6 +985,7 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
 Future<void> showSpeciesSheet(BuildContext context, Player player, Species s) {
   return showWoodSheet(
     context: context,
+    wallet: false,
     backgroundColor: _sheetColor,
     isScrollControlled: true,
     builder: (ctx) => ListenableBuilder(
@@ -2278,6 +2279,7 @@ Future<void> showRegionMap(BuildContext context, Player player) {
   Feel.play(Sfx.clic);
   return showWoodSheet(
     context: context,
+    wallet: false,
     isScrollControlled: true,
     builder: (ctx) => TallSheet(
       builder: (ctx, scroll) => ListView(
@@ -2433,6 +2435,7 @@ Future<void> showWorldsSheet(BuildContext context, Player player) {
   const colors = [Color(0xFF1E8FB5), Color(0xFF2A9E8F), Color(0xFFB84A27), Color(0xFF3F3D9E)];
   return showWoodSheet(
     context: context,
+    wallet: false,
     isScrollControlled: true,
     builder: (ctx) => ListenableBuilder(
       listenable: player,

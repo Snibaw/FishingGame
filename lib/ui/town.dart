@@ -1039,6 +1039,7 @@ Future<void> _pickSailor(BuildContext context, Player p, TownPlace t, int post) 
   final town = p.town;
   return showWoodSheet(
     context: context,
+    wallet: false,
     isScrollControlled: true,
     builder: (_) => TallSheet(
       builder: (ctx, scroll) {

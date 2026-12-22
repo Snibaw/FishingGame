@@ -250,7 +250,7 @@ class RopeButton extends StatelessWidget {
     this.serif = false,
     this.width,
     this.trailing,
-  });
+  }) : labelLift = 0;
   final String label;
   final String? icon;
 
@@ -265,8 +265,11 @@ class RopeButton extends StatelessWidget {
   final bool serif;
   final double? width;
 
+  /// Remonte le texte (place pour une barre incrustée en bas du bouton).
+  final double labelLift;
+
   /// Variante turquoise du gros bouton « Pêcher ».
-  const RopeButton.fish({super.key, required this.label, required this.onTap, this.height = 76, this.fontSize = 34, this.width = 172})
+  const RopeButton.fish({super.key, required this.label, required this.onTap, this.height = 76, this.fontSize = 34, this.width = 172, this.labelLift = 0})
       : icon = null,
         trailing = null,
         color = Sea.teal,
@@ -286,7 +289,7 @@ class RopeButton extends StatelessWidget {
         child: Container(
           height: height,
           width: width,
-          padding: EdgeInsets.symmetric(horizontal: height * 0.4),
+          padding: EdgeInsets.fromLTRB(height * 0.4, 0, height * 0.4, labelLift),
           decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(r)),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -316,6 +319,7 @@ class RopeButton extends StatelessWidget {
 }
 
 /// Feuille du bas dans un panneau de bois teinté (canne, bestiaire, cartes, réglages).
+/// [wallet] : les monnaies en haut, seulement dans un menu où l'on en dépense ou en gagne.
 Future<T?> showWoodSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -344,7 +348,7 @@ Future<T?> showWoodSheet<T>({
       ),
     ),
   );
-  return shown ? withWallet(context, route) : route;
+  return shown ? withWallet(context, route) : _withoutWallet(route);
 }
 
 /// Contenu défilant d'un grand menu. Il s'ouvre à sa taille finale : faire défiler ne le redimensionne jamais
@@ -564,13 +568,25 @@ class _GainFlightState extends State<_GainFlight> with SingleTickerProviderState
 /// Affiche les trois monnaies en haut de l'écran, par-dessus un menu, tant que [route] est ouvert.
 Future<T> withWallet<T>(BuildContext context, Future<T> route) {
   if (Wallet.read == null) return route;
-  final entry = OverlayEntry(builder: (_) => const _WalletOverlay());
+  final depth = _bareMenus.value;
+  final entry = OverlayEntry(builder: (_) => _WalletOverlay(depth));
   Overlay.of(context).insert(entry);
   return route.whenComplete(entry.remove);
 }
 
+/// Nombre de menus sans monnaies ouverts. Ils cachent celles des menus restés dessous, dessinées par-dessus tout.
+final _bareMenus = ValueNotifier(0);
+
+Future<T> _withoutWallet<T>(Future<T> route) {
+  _bareMenus.value++;
+  return route.whenComplete(() => _bareMenus.value--);
+}
+
 class _WalletOverlay extends StatelessWidget {
-  const _WalletOverlay();
+  const _WalletOverlay(this.depth);
+
+  /// Menus sans monnaies déjà ouverts sous celui-ci : un de plus, et ces monnaies se cachent.
+  final int depth;
 
   @override
   Widget build(BuildContext context) {
@@ -590,10 +606,26 @@ class _WalletOverlay extends StatelessWidget {
         tween: Tween(begin: 0, end: 1),
         duration: const Duration(milliseconds: 200),
         builder: (_, a, child) => Opacity(opacity: a, child: child),
-        child: Material(type: MaterialType.transparency, child: WalletRow()),
+        child: ValueListenableBuilder(
+          valueListenable: _bareMenus,
+          builder: (_, bare, child) => AnimatedOpacity(opacity: bare > depth ? 0 : 1, duration: const Duration(milliseconds: 150), child: child),
+          child: Material(type: MaterialType.transparency, child: WalletRow()),
+        ),
       ),
     );
   }
+}
+
+/// Les monnaies de l'accueil, cachées elles aussi derrière un menu sans monnaies.
+class HomeWallet extends StatelessWidget {
+  const HomeWallet({super.key});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+        valueListenable: _bareMenus,
+        builder: (_, bare, child) => AnimatedOpacity(opacity: bare > 0 ? 0 : 1, duration: const Duration(milliseconds: 150), child: child),
+        child: const WalletRow(targets: true),
+      );
 }
 
 /// Or, écailles et perles, toujours à la même taille.

@@ -45,6 +45,7 @@ Future<void> showAquarium(BuildContext context, Player player) {
       );
   return showWoodSheet(
     context: context,
+    wallet: false,
     isScrollControlled: true,
     builder: (ctx) => SafeArea(
       child: ConstrainedBox(

@@ -1,12 +1,15 @@
 import 'dart:math';
 
 import 'package:fishing_evolved/data/cards.dart';
+import 'package:fishing_evolved/data/endgame.dart' show bathyscapheMinAsc;
 import 'package:fishing_evolved/data/fleet.dart';
 import 'package:fishing_evolved/data/road.dart';
 import 'package:fishing_evolved/data/species.dart';
 import 'package:fishing_evolved/state/dive_setup.dart';
 import 'package:fishing_evolved/state/player.dart';
+import 'package:fishing_evolved/ui/road.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void reach(Player p, int level) {
@@ -61,6 +64,37 @@ void main() {
     p.claimRoad(50, opens: true);
     expect(p.pendingCardPicks, before + 1);
     expect(p.drawCardChoice(Random(1)).first.rarity.index, greaterThanOrEqualTo(CardRarity.rare.index));
+  });
+
+  test('les mondes engloutis sont au niveau de l\'ascension qui les ouvre', () {
+    final sunken = RoadRegion.values.where((r) => r.sunken).toList();
+    expect([for (final r in sunken) r.world], [0, 1, 2, 3]);
+    expect([for (final r in sunken) r.from], [for (final a in bathyscapheMinAsc) ascensionLevelAt(a - 1)]);
+    final p = Player();
+    expect(p.bossStarsOf(0, sunken: true).$2 + p.bossStarsOf(0, sunken: false).$2, p.bossStarsOf(0).$2);
+  });
+
+  testWidgets('la route s\'ouvre sur le bateau, et le bandeau du grand coffre y ramène', (tester) async {
+    final p = Player()..bestAscensionLevel = 400;
+    reach(p, 120);
+    await tester.pumpWidget(MaterialApp(home: RoadScreen(player: p)));
+    final boat = find.text('Niv. 120');
+    expect(boat, findsOneWidget);
+    for (final dy in [6000.0, -6000.0]) {
+      await tester.drag(find.byType(ListView), Offset(0, dy));
+      await tester.pump();
+      expect(boat, findsNothing);
+      await tester.tap(find.textContaining('Grand coffre dans'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(boat, findsOneWidget);
+    }
+    // Déjà sur le bateau : un autre toucher monte au record.
+    await tester.tap(find.textContaining('Grand coffre dans'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Ton record : niveau 400'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
   });
 
   test('la route : un grand coffre tous les 50 puis 100 niveaux, sans fin', () {

@@ -74,6 +74,7 @@ Future<void> showPrepareSheet(BuildContext context, Player player, {required Voi
   Feel.play(Sfx.clic);
   return showWoodSheet<void>(
     context: context,
+    wallet: false,
     builder: (ctx) => ListenableBuilder(
       listenable: player,
       builder: (ctx, _) {
@@ -168,6 +169,7 @@ Future<void> showEstateSheet(BuildContext context, Player player) {
   Feel.play(Sfx.clic);
   return showWoodSheet<void>(
     context: context,
+    wallet: false,
     builder: (ctx) => ListenableBuilder(
       listenable: player,
       builder: (ctx, _) {
@@ -715,6 +717,7 @@ class _LiveTankPainter extends CustomPainter {
 Future<void> _pickAquariumFish(BuildContext ctx, Player player, int tankIdx) async {
   await showWoodSheet(
     context: ctx,
+    wallet: false,
     backgroundColor: Sea.cream,
     isScrollControlled: true,
     builder: (d) => TallSheet(

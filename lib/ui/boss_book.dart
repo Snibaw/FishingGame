@@ -15,9 +15,10 @@ import 'theme.dart';
 
 /// Les boss d'un monde, leurs trois étoiles, et l'entraînement : un boss déjà rencontré se refait
 /// quand on veut, sans récompense et sans rien changer à la partie.
+/// [sunken] : seulement les boss engloutis, ou seulement les autres (null : tous).
 /// [test] : tous les boss, en normal et en Apex (comptes que le serveur marque comme testeurs).
-Future<void> showBossBook(BuildContext context, Player player, {int? world, bool test = false}) {
-  final worlds = [for (var w = 0; w < 4; w++) if (test || player.worldUnlocked(w) || player.bestDepthOf(w) > 0) w];
+Future<void> showBossBook(BuildContext context, Player player, {int? world, bool? sunken, bool test = false}) {
+  final worlds = [for (var w = 0; w < 4; w++) if (sunken == true ? player.abyssUnlockedOf(w) : test || player.worldUnlocked(w) || player.bestDepthOf(w) > 0) w];
   var w = worlds.contains(world ?? player.world) ? world ?? player.world : worlds.first;
   final names = [tr('Mer', 'Sea'), tr('Préhist.', 'Prehist.'), tr('Volcans', 'Volcanoes'), 'Astral'];
   return showWoodSheet(
@@ -27,10 +28,10 @@ Future<void> showBossBook(BuildContext context, Player player, {int? world, bool
     builder: (ctx) => TallSheet(
       builder: (ctx, scroll) => StatefulBuilder(
         builder: (ctx, set) {
-          final (got, all) = player.bossStarsOf(w);
+          final (got, all) = player.bossStarsOf(w, sunken: sunken);
           return ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(12, 10, 12, 16), children: [
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text(test ? tr('Essayer un boss', 'Try a boss') : 'Boss', style: Sea.titleStyle),
+              Text(test ? tr('Essayer un boss', 'Try a boss') : (sunken == true ? tr('Boss engloutis', 'Sunken bosses') : 'Boss'), style: Sea.titleStyle),
               if (!test) ...[
                 const SizedBox(width: 14),
                 BossStarCount(got, all),
@@ -42,7 +43,7 @@ Future<void> showBossBook(BuildContext context, Player player, {int? world, bool
               const SizedBox(height: 10),
             ],
             for (final (i, b) in bossLadderOf(w).indexed)
-              if (test || b.minDepth < abyssDepth || player.abyssUnlockedOf(w)) _BossRow(player: player, boss: b, index: i, test: test),
+              if (sunken != null ? (b.minDepth >= abyssDepth) == sunken : test || b.minDepth < abyssDepth || player.abyssUnlockedOf(w)) _BossRow(player: player, boss: b, index: i, test: test),
           ]);
         },
       ),

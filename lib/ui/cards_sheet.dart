@@ -98,6 +98,8 @@ class _CardsBodyState extends State<_CardsBody> {
     int rank(CardDef c) => !p.cards.contains(c.id) ? 2 : (p.canUpgradeCard(c.id) ? 0 : 1);
     return list
       ..sort((a, b) {
+        // Les cartes de départ d'abord, avant même les mythiques (Romain).
+        if (a.starter != b.starter) return a.starter ? -1 : 1;
         final r = rank(a) - rank(b);
         if (r != 0) return r;
         final q = b.rarity.index - a.rarity.index;
@@ -213,7 +215,7 @@ class _CardsBodyState extends State<_CardsBody> {
   Widget _deck() {
     final two = p.stats.cards.twoPowers;
     final worn = p.equippedCards.where(p.cards.contains).map(cardById).whereType<CardDef>().where(Player.usesSlot).toList()
-      ..sort((a, b) => b.rarity.index - a.rarity.index);
+      ..sort((a, b) => a.starter != b.starter ? (a.starter ? -1 : 1) : b.rarity.index - a.rarity.index);
     final free = max(0, p.cardSlots - worn.length);
     final spare = p.cards.map(cardById).whereType<CardDef>().any((c) => Player.usesSlot(c) && !p.isEquipped(c.id));
     return Container(
