@@ -171,7 +171,7 @@ class _CardsBodyState extends State<_CardsBody> {
                       crossAxisCount: 3, mainAxisSpacing: 14, crossAxisSpacing: 12, childAspectRatio: 1 / 1.45),
                   delegate: SliverChildBuilderDelegate(
                     childCount: list.length,
-                    (ctx, i) => _LaterRow(key: ValueKey(list[i].id), row: i ~/ 3, ready: _rows, builder: (ctx) => _tile(ctx, list[i], tile)),
+                    (ctx, i) => _LaterRow(key: ValueKey(list[i].id), row: i ~/ 3, ready: _rows, builder: (_) => _tile(list[i], tile)),
                   ),
                 ),
               ),
@@ -181,16 +181,18 @@ class _CardsBodyState extends State<_CardsBody> {
         },
       );
 
-  Widget _tile(BuildContext context, CardDef c, double w) {
+  Widget _tile(CardDef c, double w) {
     final state = (w, p.cards.contains(c.id), p.cardLevel(c.id), _worn(c), p.isEquipped(c.id), p.copiesShown(c.id));
     final old = _tiles[c.id];
     if (old != null && old.$1 == state) return old.$2;
-    final tile = _makeTile(context, c, w);
+    final tile = _makeTile(c, w);
     _tiles[c.id] = (state, tile);
     return tile;
   }
 
-  Widget _makeTile(BuildContext context, CardDef c, double w) {
+  /// La case est gardée d'un tri à l'autre : son toucher doit passer par le contexte du menu (celui de l'écran),
+  /// pas par celui de l'emplacement où elle a été faite, qui disparaît quand la carte change de place.
+  Widget _makeTile(CardDef c, double w) {
     if (!p.cards.contains(c.id)) return _UnknownCard(card: c, width: w);
     return GestureDetector(
       onTap: () => showCardDetail(context, p, c),
