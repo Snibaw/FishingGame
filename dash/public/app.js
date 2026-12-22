@@ -1,4 +1,5 @@
-// Tableau de bord des applis. Pour ajouter une appli : un objet de plus dans APPS (nom, load, summary, render).
+// Tableau de bord des applis. Pour ajouter une appli : un objet de plus dans APPS (nom, load, summary, render),
+// son icône dans ICONS et sa couleur dans style.css.
 // Tout texte venu d'un joueur passe par textContent (fonction el), jamais par du HTML.
 
 const GOOGLE_CLIENT_ID = '385860946645-4qh09rtq4l7avnmgdt7f0e31psfb3m79.apps.googleusercontent.com';
@@ -47,6 +48,31 @@ function toast(text) {
   toast.timer = setTimeout(() => (t.hidden = true), 3500);
 }
 
+// Icônes au trait, dessinées ici.
+const ICONS = {
+  home: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  fishing: 'M3 12c3-5 9-6 13 0-4 6-10 5-13 0zM16 12l5-4v8zM7.5 11h.01',
+  rmth: 'M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13',
+  reload: 'M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6',
+  logout: 'M10 4H5v16h5M14 8l4 4-4 4M18 12H9',
+};
+function icon(name) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', ICONS[name]);
+  svg.append(path);
+  return svg;
+}
+const iconButton = (name, label, onclick) => {
+  const b = button('', onclick, 'icon');
+  b.append(icon(name));
+  b.title = label;
+  b.ariaLabel = label;
+  return b;
+};
+
 /// Barres d'une seule série. Toucher une barre donne sa valeur ; le tableau dessous donne tout.
 function chart(name, points) {
   const NS = 'http://www.w3.org/2000/svg';
@@ -57,7 +83,7 @@ function chart(name, points) {
   };
   const max = Math.max(1, ...points.map((p) => p.value));
   const w = 600 / points.length;
-  const svg = svgEl('svg', { viewBox: '0 0 600 110', preserveAspectRatio: 'none', role: 'img', 'aria-label': name });
+  const svg = svgEl('svg', { class: 'plot', viewBox: '0 0 600 110', preserveAspectRatio: 'none', role: 'img', 'aria-label': name });
   const read = soft(`Maximum : ${max === 1 && points.every((p) => !p.value) ? 0 : max}. Touche une barre.`);
   svg.append(svgEl('line', { x1: 0, x2: 600, y1: 109.5, y2: 109.5 }));
   points.forEach((p, i) => {
@@ -66,9 +92,9 @@ function chart(name, points) {
       const x = i * w + 1;
       const bw = Math.max(1, w - 2);
       const r = Math.min(4, bw / 2, h);
-      svg.append(svgEl('path', { d: `M${x} 109v${-h + r}q0 ${-r} ${r} ${-r}h${bw - 2 * r}q${r} 0 ${r} ${r}v${h - r}z`, fill: 'var(--bar)' }));
+      svg.append(svgEl('path', { d: `M${x} 109v${-h + r}q0 ${-r} ${r} ${-r}h${bw - 2 * r}q${r} 0 ${r} ${r}v${h - r}z` }));
     }
-    const hit = svgEl('rect', { class: 'hit', x: i * w, y: 0, width: w, height: 110 });
+    const hit = svgEl('rect', { x: i * w, y: 0, width: w, height: 110 });
     const show = () => (read.textContent = `${p.label} : ${p.value}`);
     hit.addEventListener('pointerenter', show);
     hit.addEventListener('click', show);
@@ -427,7 +453,10 @@ let current = 'home';
 const data = {};
 
 async function show(id, reload = false) {
+  if (current !== id) window.scrollTo(0, 0);
   current = id;
+  document.body.dataset.app = id;
+  document.getElementById('heading').textContent = APPS.find((a) => a.id === id)?.name ?? 'Mes applis';
   for (const b of document.querySelectorAll('nav button')) b.classList.toggle('on', b.dataset.id === id);
   if (reload) for (const k of Object.keys(data)) delete data[k];
   const wanted = id === 'home' ? APPS : APPS.filter((a) => a.id === id);
@@ -443,7 +472,9 @@ async function show(id, reload = false) {
     if (error) return failed(a);
     if (id !== 'home') return a.render(d);
     const s = a.summary(d);
-    return [title(a.name), tiles(s.tiles), chart('Actifs par jour (30 j)', s.daily), button(`Gérer ${a.name}`, () => show(a.id))];
+    const section = el('section', { className: 'app' }, title(a.name), tiles(s.tiles), chart('Actifs par jour (30 j)', s.daily), button(`Gérer ${a.name}`, () => show(a.id), 'wide'));
+    section.dataset.app = a.id;
+    return section;
   });
   view.replaceChildren(...blocks.flat(2).filter(Boolean));
 }
@@ -471,7 +502,7 @@ function googleMark() {
 function signIn() {
   document.body.classList.add('login');
   document.getElementById('tabs').hidden = true;
-  document.getElementById('refresh').hidden = true;
+  document.getElementById('tools').hidden = true;
   const google = button('', goToGoogle, 'google');
   google.replaceChildren(googleMark(), 'Continuer avec Google');
   view.replaceChildren(el('section', { className: 'welcome' },
@@ -487,17 +518,23 @@ await comeBack().catch((e) => toast(e.message));
 if (store.get('fe') || store.get('rmth')) {
   const tabs = document.getElementById('tabs');
   tabs.append(...[{ id: 'home', name: 'Général' }, ...APPS].map((a) => {
-    const b = button(a.name, () => show(a.id));
+    const b = button('', () => show(a.id));
+    b.append(icon(a.id), a.name);
     b.dataset.id = a.id;
+    b.dataset.app = a.id;
     return b;
-  }), button('Quitter', async () => {
-    await fe('logout', {}).catch(() => {});
-    for (const k of ['fe', 'rmth', 'rmthError']) store.set(k, null);
-    location.reload();
   }));
   tabs.hidden = false;
-  const refresh = document.getElementById('refresh');
-  refresh.hidden = false;
-  refresh.addEventListener('click', () => show(current, true));
+  const tools = document.getElementById('tools');
+  tools.className = 'icons';
+  tools.append(
+    iconButton('reload', 'Actualiser', () => show(current, true)),
+    iconButton('logout', 'Se déconnecter', async () => {
+      if (!confirm('Se déconnecter ?')) return;
+      await fe('logout', {}).catch(() => {});
+      for (const k of ['fe', 'rmth', 'rmthError']) store.set(k, null);
+      location.reload();
+    }));
+  tools.hidden = false;
   await show('home');
 } else signIn();
