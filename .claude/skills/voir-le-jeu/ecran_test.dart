@@ -50,6 +50,14 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
     }
     showCardsSheet(c, p);
   },
+  'marins': (c, p) {
+    p.cards.addAll(sailorPlace.keys);
+    showCardsSheet(c, p);
+  },
+  'carte_marin': (c, p) {
+    _town(p);
+    showCardDetail(c, p, cardById('marin_amiral')!);
+  },
   'bestiaire': showBestiarySheet,
   'quai': showFleetSheet,
   'port': (c, p) {
@@ -180,6 +188,7 @@ void main() {
       await _fonts();
       player = await _player(world, int.parse(_env('NIVEAU', '40')));
       await Sprites.load(world: world);
+      await Sprites.loadTown();
       await Online.instance.attach(player);
     });
 
@@ -256,7 +265,7 @@ void main() {
     // Les images des menus ne se décodent qu'en dehors du temps simulé des tests.
     await tester.runAsync(() async {
       final context = tester.element(find.byType(Scaffold).first);
-      for (final f in Directory('assets/ui').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.png'))) {
+      for (final f in ['assets/ui', 'assets/sprites/sailors'].expand((d) => Directory(d).listSync(recursive: true)).whereType<File>().where((f) => f.path.endsWith('.png') || f.path.endsWith('.webp'))) {
         await precacheImage(AssetImage(f.path.replaceAll(r'\', '/')), context);
       }
     });

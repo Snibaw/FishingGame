@@ -37,6 +37,8 @@ flutter:
     - assets/sprites/hazards/
     - assets/sprites/hooks/
     - assets/sprites/mascots/
+    - assets/sprites/sailors/
+    - assets/sprites/town/
     - assets/sounds/
     - assets/music/
     - assets/ui/

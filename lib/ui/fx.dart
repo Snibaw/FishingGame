@@ -1019,15 +1019,10 @@ class CardFace extends StatelessWidget {
                             style: TextStyle(color: deep, fontSize: 9.5 * k, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
                       ],
                       Expanded(
-                        child: Center(
-                          child: Icon(cardIcon(c),
-                              color: Colors.white,
-                              size: art * (compact ? 0.68 : 0.6),
-                              shadows: [
-                                Shadow(color: deep, offset: Offset(0, 2 * k)),
-                                if (!compact) Shadow(color: deep, blurRadius: 5 * k),
-                              ]),
-                        ),
+                        child: CardPicture(c, margin: EdgeInsets.only(top: 4 * k), iconSize: art * (compact ? 0.68 : 0.6), shadows: [
+                          Shadow(color: deep, offset: Offset(0, 2 * k)),
+                          if (!compact) Shadow(color: deep, blurRadius: 5 * k),
+                        ]),
                       ),
                     ]),
                   ),
