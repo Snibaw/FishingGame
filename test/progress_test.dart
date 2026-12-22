@@ -45,9 +45,30 @@ void main() {
     expect(again.exchangeScalesForGold(100), isFalse);
     expect(again.scales, 1000);
 
-    // Abandonner le défi rend les emplacements, déjà remplis.
-    again.dropOath(Oath.mainLegere);
-    expect(again.usedSlots, 14);
+    // Abandonner le défi rend exactement les cartes d'avant, même après un changement et un rechargement.
+    again
+      ..toggleEquip(again.equippedCards.first)
+      ..toggleEquip(spare);
+    final later = Player();
+    expect(await later.importSave(again.exportSave()), isTrue);
+    later.dropOath(Oath.mainLegere);
+    expect(later.equippedCards, p.equippedCards);
+  });
+
+  test('défi Main légère : commencé à une ascension, les cartes d\'avant reviennent à la suivante', () {
+    final p = playerAt(5000)..ascensions = 3;
+    p.cards.addAll(allCards.where(Player.usesSlot).take(14).map((c) => c.id));
+    // Une carte laissée de côté exprès : elle le reste tant qu'il n'y a pas de place en plus.
+    p.equippedCards.addAll(p.cards.skip(1));
+    final before = {...p.equippedCards};
+
+    p.toggleNextOath(Oath.mainLegere);
+    p.ascend();
+    expect(p.usedSlots, Oath.lightHandSlots);
+
+    p.xp = playerAt(5000).xp;
+    p.ascend();
+    expect(p.equippedCards, containsAll(before));
   });
 
   test('chaque niveau d\'amélioration vendu a un effet', () {

@@ -201,7 +201,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 14;
+  static const saveFormat = 15;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -791,7 +791,7 @@ class Player extends ChangeNotifier {
     if (unlocked(Feature.cartes) && canDrawMoreCards) bonusCardPicks++;
     ascensionPickPending = true;
     // +2 emplacements de cartes : on les remplit tout de suite. Sauf « Main légère », qui n'en laisse que dix.
-    _trimSlots();
+    oaths.contains(Oath.mainLegere) ? _startLightHand() : _endLightHand();
     _autoEquip();
     _changed();
   }
@@ -878,6 +878,22 @@ class Player extends ChangeNotifier {
   /// Cartes équipées dans les emplacements (null : ancienne sauvegarde, tout est rempli au chargement).
   final Set<String> equippedCards = {};
 
+  /// Début du défi « Main légère » : on retient les cartes portées, puis on n'en garde que dix.
+  void _startLightHand() {
+    if (_equippedKept.isEmpty) _equippedKept.addAll(equippedCards);
+    _trimSlots();
+  }
+
+  /// Fin du défi : exactement les cartes d'avant. Faux si elles n'avaient pas été retenues.
+  bool _endLightHand() {
+    if (_equippedKept.isEmpty) return false;
+    equippedCards
+      ..clear()
+      ..addAll(_equippedKept.where(cards.contains));
+    _equippedKept.clear();
+    return true;
+  }
+
   /// 10 emplacements, +2 par ascension (+1 avec la Statue du Kraken, +1 toutes les 3 ★).
   int get cardSlots {
     final k = monumentLevel(Monument.statueKraken);
@@ -885,6 +901,9 @@ class Player extends ChangeNotifier {
     final slots = 10 + 2 * ascensions + krakenBonus + constellationBonuses.cardSlots;
     return oaths.contains(Oath.mainLegere) ? min(Oath.lightHandSlots, slots) : slots;
   }
+
+  /// Les cartes portées quand le défi « Main légère » a commencé : elles reviennent quand il s'arrête.
+  final Set<String> _equippedKept = {};
 
   /// Défi « Main légère » : au-delà de la limite, seules les cartes les plus rares restent équipées.
   void _trimSlots() {
@@ -1987,8 +2006,8 @@ class Player extends ChangeNotifier {
 
   /// Abandonner un défi en cours : sa contrainte s'arrête, sa récompense aussi. Les autres continuent.
   void dropOath(Oath o) {
-    // Les emplacements rendus sont remplis aussitôt.
-    if (oaths.remove(o) && o == Oath.mainLegere) _autoEquip();
+    // Défi commencé avant que les cartes d'avant soient retenues : les places rendues reçoivent les meilleures.
+    if (oaths.remove(o) && o == Oath.mainLegere && !_endLightHand()) _autoEquip();
     _changed();
   }
 
@@ -3266,6 +3285,7 @@ class Player extends ChangeNotifier {
         'cardLv': cardLevels,
         'power': equippedPower,
         'equipped': equippedCards.toList(),
+        'equippedKept': _equippedKept.toList(),
         'cardsOff': disabledCards.toList(),
         'deferDraws': deferCardDraws,
         'copies': cardCopies,
@@ -3641,8 +3661,11 @@ class Player extends ChangeNotifier {
       ..addAll((j['cardsOff'] as List<dynamic>? ?? []).cast<String>());
     // Ancienne sauvegarde (pas encore d'emplacements) : on équipe les meilleures cartes.
     if (j['equipped'] == null) _autoEquip();
+    _equippedKept
+      ..clear()
+      ..addAll((j['equippedKept'] as List<dynamic>? ?? []).cast<String>());
     // Défi « Main légère » commencé avant que la limite ne bloque les emplacements.
-    _trimSlots();
+    if (oaths.contains(Oath.mainLegere) && usedSlots > cardSlots) _startLightHand();
     final d = j['defis'] as Map<String, dynamic>?;
     if (d != null) {
       try {
