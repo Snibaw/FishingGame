@@ -124,6 +124,8 @@ Future<bool> askText(BuildContext context,
 
 Future<bool> askSure(BuildContext context, String title, String text, String yes) => _sure(context, title, text, yes);
 
+Future<void> tell(BuildContext context, String title, String text) => _tell(context, title, text);
+
 /// Lance une action en ligne ; un refus du serveur s'affiche. Renvoie true si elle a réussi.
 Future<bool> tryOnline(BuildContext context, Future<void> Function() action) async {
   final error = await _try(action);

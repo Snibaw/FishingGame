@@ -274,12 +274,17 @@ class Crew extends ChangeNotifier {
   // --- Actions, qui lancent [OnlineError] avec l'explication du serveur ---
 
   Future<void> create(String name) async => _read(await _ask('create', {'name': name}));
-  Future<void> join(CrewInvite i) async => _read(await _ask('join', {'id': i.id}));
+  /// [swap] : quitte mon équipage actuel pour celui qui m'invite.
+  Future<void> join(CrewInvite i, {bool swap = false}) async => _read(await _ask('join', {'id': i.id, if (swap) 'swap': true}));
   Future<void> decline(CrewInvite i) async => _read(await _ask('decline', {'id': i.id}));
   Future<void> leave() async => _read(await _ask('leave', {}));
   Future<void> kick(Mate m) async => _read(await _ask('kick', {'name': m.name}));
   Future<void> design(List<int> flag) async => _read(await _ask('flag', {'flag': flag}));
-  Future<String> invite(String name) async => (await _ask('invite', {'name': name}))['name'] as String;
+  /// [crew] : l'équipage où le joueur invité se trouve déjà, sinon null.
+  Future<({String name, String? crew})> invite(String name) async {
+    final j = await _ask('invite', {'name': name});
+    return (name: j['name'] as String, crew: j['crew'] as String?);
+  }
   Future<void> sign(Mate m, int kind) async => _ask('sign', {'name': m.name, 'kind': kind});
 
   /// Carte « Trésor partagé » : offre un petit coffre à un équipier connecté. Son nom, ou null si rien ne part.
