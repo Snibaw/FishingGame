@@ -1819,6 +1819,7 @@ class _LeaderboardState extends State<_Leaderboard> {
       _Board('rank_level', tr('Niveau maximum', 'Highest level'), (p.bestAscensionLevel > p.level ? p.bestAscensionLevel : p.level).toDouble(),
           _short(p.bestAscensionLevel > p.level ? p.bestAscensionLevel : p.level), tr('niv.', 'lv.')),
       _Board('rank_boss', tr('Boss vaincus', 'Bosses beaten'), p.uniqueBossesScore.toDouble(), _short(p.uniqueBossesScore), tr('boss', 'bosses')),
+      _Board('rank_gauntlet', tr('Défilé des boss', 'Boss gauntlet'), p.gauntletScore.toDouble(), _short(p.gauntletScore), tr('boss', 'bosses')),
       _Board('rank_worlds', tr('Mondes et abysses', 'Worlds and abysses'), p.unlockedWorldsScore.toDouble(), '${p.unlockedWorldsScore}', '/ 8'),
     ];
   }

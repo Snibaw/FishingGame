@@ -1018,6 +1018,32 @@ enum Mascot {
 
 /// --- Contrats du Marchand Itinérant ---
 /// --- Synergies de Cartes ---
+/// La voie d'un cycle : un bonus fort, et une règle qui change la façon de pêcher. On équilibre ici.
+enum Voie {
+  marchand(Tr('Marchand', 'Merchant'), Tr('+60 % d\'or', '+60% gold'),
+      Tr('Un crochet de plus, mais la zone de ferrage est 15 % plus dure', 'One more hook, but the reeling zone is 15% harder')),
+  explorateur(Tr('Explorateur', 'Explorer'), Tr('Variantes ×2 et +50 % d\'XP', 'Variants ×2 and +50% XP'),
+      Tr('L\'hameçon descend 25 % plus vite, mais on y voit 25 % moins loin', 'The hook sinks 25% faster, but you see 25% less far')),
+  chasseur(Tr('Chasseur', 'Hunter'), Tr('Les boss rapportent le double', 'Bosses give double'),
+      Tr('Des boss rôdent bien plus souvent, mais chaque choc coûte 40 % d\'air en plus', 'Bosses roam far more often, but every hit costs 40% more air'));
+
+  const Voie(this._label, this._bonus, this._rule);
+  final Tr _label, _bonus, _rule;
+  String get label => _label.text;
+  String get bonus => _bonus.text;
+  String get rule => _rule.text;
+
+  static const goldMult = 1.6;
+  static const zoneHarder = 0.15;
+  static const variantMult = 2.0;
+  static const xpMult = 1.5;
+  static const speed = 1.25;
+  static const light = 0.75;
+  static const bossLoot = 2.0;
+  static const wanderers = 6.0;
+  static const hitCost = 1.4;
+}
+
 enum CardTag {
   profondeur(Tr('Grand souffle', 'Big Breath'), Tr('+6 s d\'air', '+6 s of air')),
   tresor(Tr('Chasse au trésor', 'Treasure Hunt'), Tr('+15 % d\'écailles', '+15% scales')),

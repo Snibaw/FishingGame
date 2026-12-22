@@ -163,6 +163,7 @@ class GameIcon extends StatelessWidget {
     'rank_combo': Icons.whatshot_rounded,
     'rank_level': Icons.trending_up_rounded,
     'rank_boss': Icons.shield_rounded,
+    'rank_gauntlet': Icons.local_fire_department_rounded,
     'rank_worlds': Icons.public_rounded,
   };
 }

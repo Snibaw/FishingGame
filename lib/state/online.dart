@@ -507,7 +507,7 @@ class Online extends ChangeNotifier implements BoardSource {
     }
   }
 
-  /// Les 10 records du joueur.
+  /// Les records du joueur.
   static Map<String, int> scoresOf(Player p) => {
         'rank_gold': p.maxGoldHeld,
         'rank_depth': p.bestDepth.round(),
@@ -518,6 +518,7 @@ class Online extends ChangeNotifier implements BoardSource {
         'ascension': p.ascensions,
         'rank_level': p.bestAscensionLevel > p.level ? p.bestAscensionLevel : p.level,
         'rank_boss': p.uniqueBossesScore,
+        'rank_gauntlet': p.gauntletScore,
         'rank_worlds': p.unlockedWorldsScore,
       };
 
