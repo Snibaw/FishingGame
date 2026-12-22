@@ -18,9 +18,11 @@ on:
 permissions:
   contents: write
 
+# Un seul build à la fois, jamais interrompu : sinon des push rapprochés s'annulent et aucun APK ne sort.
+# Le suivant attend ; si d'autres push arrivent entre-temps, seul le plus récent est construit, avec tout le reste.
 concurrency:
   group: android-apk
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
