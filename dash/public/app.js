@@ -636,6 +636,12 @@ function signIn() {
     el('div', { className: 'soft', textContent: 'Page privée, réservée à son propriétaire.' })));
 }
 
+// Lien d'un e-mail d'alerte (?voir=appli:alerte), gardé le temps de se connecter.
+const wantedLink = new URLSearchParams(location.search).get('voir');
+if (wantedLink) {
+  store.set('voir', wantedLink);
+  history.replaceState(null, '', location.pathname + location.hash);
+}
 await comeBack().catch((e) => toast(e.message));
 if (store.get('fe') || store.get('rmth')) {
   const tabs = document.getElementById('tabs');
@@ -661,5 +667,8 @@ if (store.get('fe') || store.get('rmth')) {
       location.reload();
     }));
   tools.hidden = false;
-  await show('home');
+  const [app, key] = (store.get('voir') ?? '').split(':');
+  store.set('voir', null);
+  if (APPS.some((a) => a.id === app)) await goTo(app, key);
+  else await show('home');
 } else signIn();
