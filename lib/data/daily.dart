@@ -119,3 +119,10 @@ double masteryMult(int count) => 1 + 0.1 * (masteryStars(count) > 3 ? 3 : master
 double masteryScaleMult(int count) => masteryStars(count) >= 4 ? 1.15 : 1.0;
 double masteryVariantMult(int count) => masteryStars(count) >= 5 ? 2.0 : 1.0;
 
+/// Prise éclair : à partir de cette maîtrise, un poisson ordinaire se ferre d'un seul geste.
+const eclairStars = 3;
+
+/// Prise parfaite : le poisson est resté dans la zone du début à la fin, l'or de la prise monte de cette part.
+/// La prise éclair, donnée d'avance, ne la touche pas.
+const perfectReelBonus = 0.25;
+

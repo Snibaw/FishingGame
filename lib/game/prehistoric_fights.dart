@@ -66,6 +66,9 @@ abstract class _HuntFight implements _Fight {
 
   void _hurt(double x) => capture -= x / sqrt(_stamina);
 
+  /// Aucune faute : un poisson ordinaire est alors une prise parfaite.
+  bool get spotless => errors == 0;
+
   /// La barre fuit toute seule de cette part. Une fois pleine, elle tient jusqu'à la fin du mini-jeu.
   void _leak(double x) {
     if (capture < 1) capture -= x / _stamina;
@@ -105,10 +108,12 @@ abstract class _HuntFight implements _Fight {
         return true;
       }
       g._boss = null;
-      g.hooked = null;
       g.flash = 0.8;
       Feel.heavy();
       Feel.play(Sfx.ferre);
+      if (spotless) g._perfectCatch();
+      g._showMastery(fish.s);
+      g.hooked = null;
       g._showBanner(tr('Ferré !', 'Caught!'), 1.4, const Color(0xFFFFD166));
       g.phase = DivePhase.ascending;
       return true;

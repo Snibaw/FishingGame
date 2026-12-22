@@ -27,6 +27,7 @@ extension DiveSetup on Player {
     ];
     fx.mechLevel = ascensions > 0 ? 99 : level;
     fx.known = bestiary.keys.toSet();
+    fx.catchCounts = {for (final e in bestiary.entries) e.key: e.value.count};
     fx.knownVariants = {
       for (final e in bestiary.entries)
         for (final v in e.value.variants) '${e.key}:$v',
