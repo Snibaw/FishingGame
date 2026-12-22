@@ -446,7 +446,6 @@ void main() {
     expect(Player.ascensionLevelFor(1), 35);
     expect(Player.ascensionLevelFor(2), 55);
     expect(Player.ascensionLevelFor(10), 575);
-    expect(Player.ascensionTiersFor(1), [35, 45, 55, 65]);
 
     final p = Player();
     while (p.level < 35) {

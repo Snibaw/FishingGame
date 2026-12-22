@@ -63,7 +63,7 @@ class _PortState extends State<_Port> {
           if (p.fleet.isNotEmpty) ...[
             const SizedBox(height: 10),
             Builder(builder: (_) {
-              final ready = p.fleet.values.any((b) => !b.away() && b.excursion == null && p.boatHours(b) * p.boatFishPerHour(b) >= 1);
+              final ready = p.fleet.values.any((b) => !b.away() && b.excursion == null && p.boatWork(b) * p.boatFishPerHour(b) >= 1);
               return RopeButton(
                 label: tr('Tout récolter', 'Collect all'),
                 icon: 'port',
@@ -416,7 +416,7 @@ class _HoldBar extends StatelessWidget {
         const SizedBox(width: 10),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: Sea.coral),
-          onPressed: hours * player.boatFishPerHour(b) < 1
+          onPressed: player.boatWork(b) * player.boatFishPerHour(b) < 1
               ? null
               : () {
                   final haul = player.collectBoat(b);
@@ -782,17 +782,16 @@ class _UpgradeBox extends StatelessWidget {
     );
   }
 
-  /// Effet au niveau actuel et au suivant (mêmes formules que Player.boatFishPerHour, boatHoldHours et le sonar).
+  /// Effet au niveau actuel et au suivant (mêmes formules que Player.boatFishPerHour, boatLoad et le sonar).
   (String, String) _effect(int lv) {
     switch (upgrade) {
       case BoatUpgrade.filet:
-        final now = player.boatFishPerHour(boat);
+        final now = player.boatFishPerHour(boat) * player.boatLoad(boat);
         final next = now * (1 + 0.4 * (lv + 1)) / (1 + 0.4 * lv);
-        return (tr('${now.round()} poissons/h', '${now.round()} fish/h'), tr('${next.round()} poissons/h', '${next.round()} fish/h'));
+        return _hold(now, next);
       case BoatUpgrade.cale:
-        final now = player.boatHoldHours(boat);
-        final next = now + boat.type.holdHours * 0.4;
-        return (_hours(now), _hours(next));
+        final now = player.boatFishPerHour(boat) * player.boatLoad(boat);
+        return _hold(now, now * boat.type.loadAt(lv + 1) / boat.type.loadAt(lv));
       case BoatUpgrade.sonar:
         final extra = boat.type == BoatType.sousMarin ? 0.5 : 0.0;
         String f(double x) => tr('Rares ×${x.toStringAsFixed(2).dec}', 'Rares ×${x.toStringAsFixed(2)}');
@@ -806,10 +805,9 @@ class _UpgradeBox extends StatelessWidget {
     }
   }
 
-  static String _hours(double h) {
-    final m = (h * 60).round();
-    return m % 60 == 0 ? '${m ~/ 60} h' : '${m ~/ 60} h ${(m % 60).toString().padLeft(2, '0')}';
-  }
+  /// Une cale pleine, en poissons.
+  static (String, String) _hold(double now, double next) =>
+      (tr('${shortNumber(now.round())} poissons', '${shortNumber(now.round())} fish'), tr('${shortNumber(next.round())} poissons', '${shortNumber(next.round())} fish'));
 }
 
 class _BuyButton extends StatelessWidget {

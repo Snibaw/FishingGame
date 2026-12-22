@@ -5,9 +5,11 @@ import '../lang.dart';
 import '../data/features.dart';
 import '../game/feel.dart';
 import '../game/notifier.dart';
+import '../state/online.dart';
 import '../state/player.dart';
 import '../state/updates.dart';
 import 'account_sheet.dart';
+import 'boss_trial.dart';
 import 'sheets.dart' show showUpdateDialog;
 import 'theme.dart';
 
@@ -102,6 +104,11 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
                 ),
               ]),
               if (!inDive && player != null) SaveGroup(player: player),
+              if (!inDive && player != null && Online.instance.tester)
+                Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: RopeButton(label: tr('Essayer un boss', 'Try a boss'), icon: 'rank_boss', height: 52, fontSize: 17, onTap: () => showBossTrial(ctx, player)),
+                ),
               if (!inDive && Updates.enabled) const _UpdateBox(),
               if (!inDive)
                 Padding(

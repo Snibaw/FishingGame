@@ -112,16 +112,22 @@ class _ThermalForgeFight extends _HuntFight {
   late double _timer;
   bool _armed = false;
 
+  /// Aucune trempe ratée : la prise vaut plus d'or (Trempe dorée, Maître de trempe).
+  bool _clean = true;
+
   bool get _apex => g.stats.apexMode && fish.s.boss;
   int get _phase => !fish.s.boss
       ? 1
       : (_hits >= (_goalHits * 0.7).ceil() ? 3 : (_hits >= (_goalHits * 0.35).ceil() ? 2 : 1));
 
-  double get _baseZone => (g.stats.thermalZone * (_apex ? 0.56 : (fish.s.boss ? 0.74 : 0.90))).clamp(0.14, 0.34);
+  /// Cartes et canne élargissent la zone des poissons ; celle d'un boss ne dépend que de la canne.
+  double get _baseZone => fish.s.boss
+      ? (g.stats.thermalZone * (_apex ? 0.56 : 0.74)).clamp(0.14, 0.34)
+      : (g.stats.thermalZone * 0.90).clamp(0.14, 0.34) * (1 + g.stats.cards.forgeZone);
   double get _zoneWidth {
     final shrink = fish.s.boss ? (_apex ? 0.011 : 0.010) : 0.032;
     final minW = fish.s.boss ? (_apex ? 0.052 : 0.068) : 0.105;
-    return (_baseZone - _hits * shrink).clamp(minW, 0.34);
+    return (_baseZone - _hits * shrink).clamp(minW, 0.5);
   }
 
   double get _heatSpeed =>
@@ -133,6 +139,7 @@ class _ThermalForgeFight extends _HuntFight {
   }
 
   void _miss(String msg) {
+    _clean = false;
     _heat = 0;
     _timer = max(0, _timer - (fish.s.boss ? 3.0 : 2.6));
     // La barre de capture reflète strictement _hits / _goalHits (ne baisse pas sur une erreur).
@@ -214,6 +221,13 @@ class _ThermalForgeFight extends _HuntFight {
       }
       final done = _hits >= _goalHits;
       _gain(0, done ? tr('Parfait !', 'Perfect!') : tr('Trempe !', 'Quenched!'), Offset(g.size.x / 2, g.size.y * 0.36));
+      if (done && _clean && !fish.s.boss) {
+        for (final f in g.caughtFish) {
+          if (!f.s.boss) f.mult *= 1 + g.stats.temperBonus;
+        }
+        final pc = (g.stats.temperBonus * 100).round();
+        g._floaters.add(_Floater(tr('Trempe parfaite ! +$pc %', 'Perfect quench! +$pc%'), g.hookX, g.hookY - 60, const Color(0xFFFFD166), big: true));
+      }
       if (!done) _pickZone();
     } else if (_heat > 0.10) {
       _miss(fish.s.boss ? tr('Raté ! -3s', 'Missed! -3s') : tr('Raté ! -2,6s', 'Missed! -2.6s'));
@@ -226,7 +240,7 @@ class _ThermalForgeFight extends _HuntFight {
     final r = min(w * 0.36, 134.0);
     final rect = Rect.fromCircle(center: c, radius: r);
     // Poisson pris au centre.
-    drawFish(canvas, fish.s, c, length: min(r * 1.4, 155), dir: sin(t * 2.2) >= 0 ? 1 : -1, wobble: t * 8, showMouth: false);
+    g._drawBossFish(canvas, fish.s, c, length: min(r * 1.4, 155), dir: sin(t * 2.2) >= 0 ? 1 : -1, wobble: t * 8, showMouth: false);
     // Anneau de fond.
     canvas.drawCircle(
       c,
@@ -408,7 +422,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
     final c = Offset(w / 2, h * 0.56);
     final r = min(w * 0.36, 134.0);
     final rect = Rect.fromCircle(center: c, radius: r);
-    drawFish(canvas, fish.s, c, length: min(r * 1.4, 155), dir: sin(t * 2.6) >= 0 ? 1 : -1, wobble: t * 9, showMouth: false);
+    g._drawBossFish(canvas, fish.s, c, length: min(r * 1.4, 155), dir: sin(t * 2.6) >= 0 ? 1 : -1, wobble: t * 9, showMouth: false);
     // Anneau principal.
     canvas.drawCircle(
       c,
@@ -590,7 +604,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
     final c = Offset(w / 2, h * 0.56);
     final r = min(w * 0.36, 134.0);
     final rect = Rect.fromCircle(center: c, radius: r);
-    drawFish(canvas, fish.s, c, length: min(r * 1.4, 155), dir: _dir >= 0 ? 1 : -1, wobble: t * 10, showMouth: false);
+    g._drawBossFish(canvas, fish.s, c, length: min(r * 1.4, 155), dir: _dir >= 0 ? 1 : -1, wobble: t * 10, showMouth: false);
     // Anneau principal.
     canvas.drawCircle(
       c,
@@ -751,7 +765,7 @@ class _VolcanicGeyserFight extends _HuntFight {
   @override
   void render(Canvas canvas, double w, double h) {
     final bossAt = Offset(w / 2 + sin(t * 0.8) * w * 0.2, h * 0.28);
-    drawFish(canvas, fish.s, bossAt, length: _len * 0.65, dir: cos(t * 0.8) >= 0 ? 1 : -1, wobble: t * 6, showMouth: false);
+    g._drawBossFish(canvas, fish.s, bossAt, length: _len * 0.65, dir: cos(t * 0.8) >= 0 ? 1 : -1, wobble: t * 6, showMouth: false);
     for (final cx in _cols) {
       final r = Rect.fromLTWH(cx - _colW / 2, 150, _colW, h - 150);
       if (_state == 1) {
@@ -887,7 +901,7 @@ class _VolcanicCraterFight extends _HuntFight {
       false,
       arcPaint,
     );
-    drawFish(canvas, fish.s, c, length: _len * 0.56, dir: 1, wobble: t * 8, showMouth: false);
+    g._drawBossFish(canvas, fish.s, c, length: _len * 0.56, dir: 1, wobble: t * 8, showMouth: false);
     _drawBar(canvas, w, tr('Passe dans la brèche et évite les rayons de lave !', 'Go through the gap and avoid the lava beams!'));
   }
 }

@@ -20,6 +20,7 @@ import 'fish_painter.dart';
 import 'scenery.dart';
 import 'sprites.dart';
 
+part 'apex_rage.dart';
 part 'boss_fight.dart';
 part 'prehistoric_fights.dart';
 part 'volcanic_fights.dart';
@@ -538,6 +539,10 @@ class DiveGame extends FlameGame {
   /// Combat de boss évolué en cours (espadon, calmar géant, Léviathan).
   _Fight? _boss;
 
+  /// Mode Apex : temps restant de la scène où le boss s'énerve, avant le combat.
+  double _rageIn = 0;
+  bool _roared = false;
+
   /// Vrai une fois le tuto du combat de boss montré.
   bool bossTutoSeen = false, harpoonTutoSeen = false, brakeTutoSeen = false, starTutoSeen = false, predatorTutoSeen = false;
   final Set<String> _bossTutosTaught = {};
@@ -623,6 +628,13 @@ class DiveGame extends FlameGame {
 
   void pointerDown(Offset p, [int id = 0]) {
     _pointers.add(id);
+    if (_rageIn > 0) {
+      _skipRage();
+      _primary ??= id;
+      finger = true;
+      targetX = p.dx;
+      return;
+    }
     if (_boss != null) {
       _primary ??= id;
       finger = true;
@@ -691,6 +703,10 @@ class DiveGame extends FlameGame {
       _primary = id;
       finger = true;
     }
+    if (_rageIn > 0) {
+      if (id == _primary) targetX = p.dx;
+      return;
+    }
     if (_boss != null) {
       _boss!.move(p);
       return;
@@ -736,7 +752,7 @@ class DiveGame extends FlameGame {
     } else {
       _pointers.remove(id);
     }
-    _boss?.up();
+    if (_rageIn <= 0) _boss?.up();
     if (id == null || id == _powerPointer) _powerPointer = null;
     if (id == null || id == _primary) {
       _primary = null;
@@ -1025,7 +1041,7 @@ class DiveGame extends FlameGame {
       dt *= 0.25 + 0.75 * pow(1 - _slowMo / _slowMoLen, 2).toDouble();
     }
     clock += dt;
-    if (bannerTime > 0) bannerTime -= dt;
+    if (bannerTime > 0 && _rageIn <= 0) bannerTime -= dt;
     if (zoneFade >= 0) zoneFade = zoneFade > 4 ? -1 : zoneFade + dt;
 
     switch (phase) {
@@ -1544,6 +1560,7 @@ class DiveGame extends FlameGame {
     _spawnHazard(y);
 
     // Coffres et bouteilles, plus gros en profondeur.
+    // Les bouteilles sont fréquentes ; un vrai coffre est dix fois plus rare, et vaut dix fois plus.
     if (rng.nextDouble() < 0.035 * stats.cards.chestChance) {
       final better = stats.cards.betterChests ? 1.6 : 1.0;
       var tier = ChestTier.bouteille;
@@ -1552,7 +1569,9 @@ class DiveGame extends FlameGame {
       } else if (depth >= ChestTier.coffre.minDepth && rng.nextDouble() < 0.5 * better) {
         tier = ChestTier.coffre;
       }
-      chests.add(Chest(tier, 30 + rng.nextDouble() * (size.x - 60), y + ppm * 0.7));
+      if (tier == ChestTier.bouteille || rng.nextDouble() < ChestTier.rarity) {
+        chests.add(Chest(tier, 30 + rng.nextDouble() * (size.x - 60), y + ppm * 0.7));
+      }
     }
   }
 
@@ -1632,9 +1651,8 @@ class DiveGame extends FlameGame {
     return f;
   }
 
-  /// Pour les tests : lance tout de suite le combat contre ce boss.
-  @visibleForTesting
-  void debugFight(Species s) {
+  /// Lance tout de suite le combat contre ce boss (essai depuis les réglages, tests).
+  void startBossTrial(Species s) {
     if (!_ready) _init();
     hookY = s.minDepth * ppm;
     camY = hookY - size.y * 0.36;
@@ -1828,6 +1846,19 @@ class DiveGame extends FlameGame {
     Feel.medium();
   }
 
+  /// Profondeur à partir de laquelle Sang de magma agit.
+  static const magmaDepth = 350.0;
+
+  /// Mer d'éclipse : 5 s de lumière, puis le noir, plus long avec le Prisme astral.
+  /// Un poisson accroché dans le noir vaut le double.
+  bool get _inEclipse {
+    if (realm != 3 || zone.hazard != Hazard.eclipse) return false;
+    return clock % (5 + 5 * stats.astralWindow) >= 5;
+  }
+
+  /// Un météore vient d'être frôlé (carte Comète dorée) : le prochain poisson accroché vaut plus.
+  bool _meteorGold = false;
+
   // --- Ferrage ---
 
   /// Un poisson mord : il reste accroché, et on continue de descendre tant qu'il reste des crochets.
@@ -1850,6 +1881,16 @@ class DiveGame extends FlameGame {
     final abyssDepth = max(0.0, f.y / ppm - 1000);
     final abyssMult = abyssDepth > 0 ? 1.0 + 0.12 * (abyssDepth / 100) : 1.0;
     f.mult = lootMult * abyssMult * (f.wanderer ? wandererLoot : 1);
+    if (realm == 2 && f.y / ppm >= magmaDepth) f.mult *= stats.cards.magmaMult;
+    if (_inEclipse) {
+      f.mult *= 2 * (1 + stats.cards.eclipseGold);
+      _floaters.add(_Floater(tr('Éclipse ! Valeur ×2', 'Eclipse! Value ×2'), hookX, hookY - 58, const Color(0xFFB388FF), big: true));
+    }
+    if (_meteorGold && !f.s.boss) {
+      _meteorGold = false;
+      f.mult *= 1 + stats.cards.meteorGold;
+      _floaters.add(_Floater(tr('Comète dorée !', 'Golden comet!'), hookX, hookY - 76, const Color(0xFFFFD166), big: true));
+    }
     hookCooldown = 0.8;
     if (f.s.boss || f.s.rarity.index >= Rarity.epique.index || f.variant.announced) {
       _slowMo = _slowMoLen;
@@ -2087,6 +2128,13 @@ class DiveGame extends FlameGame {
         }
         continue;
       }
+      if (hz.kind == Hazard.meteores && stats.cards.meteorGold > 0 && !_meteorGold && !_ghost) {
+        final d = (Offset(hookX, hookY) - Offset(hz.x, hz.y)).distance;
+        if (d >= 24 && d < 58 && hz.cooldown <= 0) {
+          _meteorGold = true;
+          _spawnFloater(tr('Comète dorée prête', 'Golden comet ready'), hookX, hookY - 24, const Color(0xFFFFD166));
+        }
+      }
       if (!hz.inside(hookX, hookY)) continue;
       // Bulles et algues ne blessent pas : pas de bouclier ni de ricochet.
       if (hz.kind == Hazard.bulles) {
@@ -2122,7 +2170,7 @@ class DiveGame extends FlameGame {
       }
       switch (hz.kind) {
         case Hazard.geysers:
-          hookX = (hookX + hz.dir * 85 * (1 - stats.heatResist * 0.5) * dt).clamp(14.0, w - 14.0);
+          hookX = (hookX + hz.dir * 85 * (1 - stats.heatResist * 0.5) * (1 - stats.cards.geyserGuard) * dt).clamp(14.0, w - 14.0);
         case Hazard.cendres:
           break;
         case Hazard.lave:
@@ -2251,7 +2299,7 @@ class DiveGame extends FlameGame {
           canvas.drawCircle(Offset(hz.x, hz.y), 20, Paint()..color = const Color(0x55FFAB40));
           canvas.drawCircle(Offset(hz.x, hz.y), 10, Paint()..color = const Color(0xAAFFE0B2));
         case Hazard.cendres:
-          canvas.drawCircle(Offset(hz.x, hz.y), 38, Paint()..color = const Color(0x44424242));
+          canvas.drawCircle(Offset(hz.x, hz.y), 38, Paint()..color = Color.fromRGBO(66, 66, 66, 0.27 * (1 - stats.cards.geyserGuard)));
         case Hazard.lave:
           final p = Offset(hz.x, hz.y);
           canvas.drawCircle(p, 22, Paint()..color = const Color(0xAAFF5722));
@@ -2691,6 +2739,7 @@ class DiveGame extends FlameGame {
     final f = _hardest;
     hooked = f;
     phase = DivePhase.reeling;
+    if (_apexBoss) _startRage();
     final tier = bossTier(f.s);
     if (f.s.boss && f.s.minDepth >= 1000 && realm != 2) {
       _inverted = false;
@@ -2897,6 +2946,10 @@ class DiveGame extends FlameGame {
   }
 
   void _updateReel(double dt) {
+    if (_rageIn > 0) {
+      _updateRage(dt);
+      return;
+    }
     if (_boss != null) {
       if (_bossTutoKey != null) {
         _bossTutoTime += dt;
@@ -3494,14 +3547,13 @@ class DiveGame extends FlameGame {
     canvas.restore();
 
     // Obscurité : dégradé radial direct percé autour de l'hameçon (sans saveLayer plein écran).
-    final inEclipse = realm == 3 && zone.hazard == Hazard.eclipse && ((clock / 5).floor() % 2 == 1);
     var baseDark = _darknessAt(hookY / ppm);
     if (stats.curses.contains('nuitNoire')) baseDark = max(0.88, baseDark);
-    if (inEclipse) baseDark = max(0.72, baseDark);
+    if (_inEclipse) baseDark = max(0.72, baseDark);
     final dark = baseDark * (_powerOn('sonar_flash') ? 0.15 : 1);
     if (dark > 0.02) {
       final hookScreen = Offset(hookX, hookY - camY);
-      final r = hookY / ppm >= 1000 ? stats.lightRadius * 0.6 : stats.lightRadius;
+      final r = hookY / ppm >= 1000 ? stats.lightRadius * 0.6 : stats.lightRadius * (_inEclipse ? 1 + stats.cards.eclipseLight : 1);
       canvas.drawRect(
         screen,
         Paint()
@@ -3649,11 +3701,14 @@ class DiveGame extends FlameGame {
     if (phase == DivePhase.reeling) {
       if (_boss != null) {
         canvas.drawRect(screen, Paint()..color = const Color(0x6604101C));
-        _boss!.render(canvas, w, h);
+        if (_apexBoss) _drawRageAura(canvas, w, h);
+        if (_rageIn < 0.3) _boss!.render(canvas, w, h);
         if (_bossTutoKey != null) _drawBossTutoOverlay(canvas, w, h);
       } else {
-        _drawReel(canvas, w, h);
+        if (_apexBoss) _drawRageAura(canvas, w, h);
+        if (_rageIn < 0.3) _drawReel(canvas, w, h);
       }
+      if (_rageIn > 0) _drawRageIntro(canvas, w, h);
     }
   }
 
@@ -3771,6 +3826,11 @@ class DiveGame extends FlameGame {
       return;
     }
     final big = c.tier == ChestTier.grosCoffre;
+    // Un vrai coffre est rare : son halo doré se voit de loin.
+    if (!c.taken) {
+      final r = (big ? 62.0 : 48.0) * (1 + 0.12 * sin(clock * 3 + c.bob));
+      canvas.drawCircle(p, r, Paint()..shader = Gradient.radial(p, r, const [Color(0xB3FFE082), Color(0x40FFC93C), Color(0x00FFC93C)], const [0, 0.5, 1]));
+    }
     final wd = big ? 40.0 : 30.0, ht = big ? 28.0 : 21.0;
     final box = Rect.fromCenter(center: p, width: wd, height: ht);
     canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(4)), Paint()..color = const Color(0xFF7A4A26));
@@ -3784,45 +3844,105 @@ class DiveGame extends FlameGame {
     canvas.drawRect(Rect.fromCenter(center: Offset(p.dx, box.top + ht * 0.42), width: 7, height: 8), metal);
   }
 
-  /// Carte « Sonar » : des flèches vers les poissons qui manquent au bestiaire (espèce ou variante).
+  /// Espèce encore jamais pêchée, ni accrochée pendant cette plongée.
+  bool _isNewSpecies(SwimmingFish f) =>
+      !f.s.boss && !stats.cards.known.contains(f.s.id) && !caughtFish.any((c) => c.s.id == f.s.id);
+
+  /// Carte « Sonar » : une grosse flèche vers chaque espèce qui manque au bestiaire (la plus proche de chaque,
+  /// deux au plus), et une pastille au-dessus du poisson quand il est là. Les variantes n'ont que leur étoile.
   void _drawSonar(Canvas canvas, double w, double h) {
+    final lv = stats.cards.sonarLevel;
     final hook = Offset(hookX, hookY - camY);
+    final range = lv >= 3 ? 1350.0 : 900.0;
+    final nearest = <String, (SwimmingFish, double)>{};
     for (final f in fishes) {
-      if (caughtFish.contains(f)) continue;
-      final lv = stats.cards.sonarLevel;
-      final missing = !stats.cards.known.contains(f.s.id) || (lv >= 2 && _isNewVariant(f));
-      if (!missing) continue;
-      _sonarArrow(canvas, hook, Offset(f.x, f.y - camY), lv >= 4 ? f.sparkleColor : const Color(0xFF80DEEA));
+      // Seulement ceux qu'on peut encore atteindre : l'hameçon ne remonte pas.
+      if (!_isNewSpecies(f) || f.y < hookY - 30) continue;
+      final d = (Offset(f.x, f.y - camY) - hook).distance;
+      if (d > range) continue;
+      final old = nearest[f.s.id];
+      if (old == null || d < old.$2) nearest[f.s.id] = (f, d);
     }
-    // Niveau 5 : les coffres aussi.
-    if (stats.cards.sonarLevel >= 5) {
+    final targets = nearest.values.toList()..sort((a, b) => a.$2.compareTo(b.$2));
+    for (final (i, (f, d)) in targets.take(2).indexed) {
+      final p = Offset(f.x, f.y - camY);
+      final color = lv >= 4 ? f.s.rarity.color : const Color(0xFFFFC83D);
+      final onScreen = p.dx > 10 && p.dx < w - 10 && p.dy > 130 && p.dy < h - 20;
+      if (onScreen && d < stats.lightRadius * 1.1) {
+        _drawNewSpeciesTag(canvas, p - Offset(0, f.h * 0.5 + 20 + 4 * sin(clock * 6)), color, w);
+      } else {
+        _sonarArrow(canvas, hook, p, color, 34, i == 0 ? tr('Nouveau !', 'New!') : null, w, h);
+      }
+    }
+    // Niveau 5 : les coffres aussi, d'une petite flèche, quand il n'y a rien de nouveau autour.
+    if (lv >= 5 && targets.isEmpty) {
       for (final c in chests) {
-        if (c.taken) continue;
-        _sonarArrow(canvas, hook, Offset(c.x, c.y - camY), const Color(0xFFFFD166));
+        final p = Offset(c.x, c.y - camY);
+        final d = (p - hook).distance;
+        if (c.taken || d > range || d < stats.lightRadius) continue;
+        _sonarArrow(canvas, hook, p, const Color(0xFFFFE9B0), 18, null, w, h);
+        break;
       }
     }
   }
 
-  void _sonarArrow(Canvas canvas, Offset hook, Offset p, Color color) {
-    {
-      final range = stats.cards.sonarLevel >= 3 ? 1350.0 : 900.0;
-      final d = (p - hook).distance;
-      if (d < stats.lightRadius * 0.8 || d > range) return;
-      final dirV = (p - hook) / d;
-      final r = min(d - 20, stats.lightRadius + 30);
-      final tip = hook + dirV * r;
-      final a = (1 - d / range).clamp(0.25, 1.0);
-      final paint = Paint()..color = color.withValues(alpha: a);
-      final side = Offset(-dirV.dy, dirV.dx);
-      canvas.drawPath(
-        Path()
-          ..moveTo(tip.dx, tip.dy)
-          ..lineTo((tip - dirV * 14 + side * 7).dx, (tip - dirV * 14 + side * 7).dy)
-          ..lineTo((tip - dirV * 14 - side * 7).dx, (tip - dirV * 14 - side * 7).dy)
-          ..close(),
-        paint,
-      );
+  /// Flèche pleine, bordée de sombre, qui pousse vers sa cible.
+  void _sonarArrow(Canvas canvas, Offset hook, Offset target, Color color, double size, String? label, double w, double h) {
+    final d = (target - hook).distance;
+    if (d < 1) return;
+    final dirV = (target - hook) / d;
+    final push = 7 * (0.5 + 0.5 * sin(clock * 8));
+    var tip = hook + dirV * (min(d - 24, 118.0) + push);
+    tip = Offset(tip.dx.clamp(size, w - size), tip.dy.clamp(150.0, h - 60));
+    final side = Offset(-dirV.dy, dirV.dx);
+    final back = tip - dirV * size;
+    final path = Path()
+      ..moveTo(tip.dx, tip.dy)
+      ..lineTo((back + side * size * 0.62).dx, (back + side * size * 0.62).dy)
+      ..lineTo((back + dirV * size * 0.26).dx, (back + dirV * size * 0.26).dy)
+      ..lineTo((back - side * size * 0.62).dx, (back - side * size * 0.62).dy)
+      ..close();
+    final glow = 0.5 + 0.5 * sin(clock * 8);
+    canvas.drawCircle(tip - dirV * size * 0.5, size * 0.95, Paint()..color = color.withValues(alpha: 0.18 + 0.14 * glow));
+    canvas.drawPath(path, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size * 0.26
+      ..strokeJoin = StrokeJoin.round
+      ..color = const Color(0xFF0B2B36));
+    canvas.drawPath(path, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size * 0.1
+      ..strokeJoin = StrokeJoin.round
+      ..color = const Color(0xFFFFFFFF));
+    canvas.drawPath(path, Paint()..color = color);
+    if (label != null) {
+      final at = back - dirV * 16;
+      _text(canvas, label, Offset(at.dx.clamp(50.0, w - 50), at.dy - 10), size: 15, center: true, outline: true, color: color);
     }
+  }
+
+  /// Pastille « Nouvelle espèce » posée au-dessus du poisson.
+  void _drawNewSpeciesTag(Canvas canvas, Offset p, Color color, double w) {
+    final label = tr('Nouvelle espèce !', 'New species!');
+    const bw = 128.0, bh = 26.0;
+    final c = Offset(p.dx.clamp(bw / 2 + 6, w - bw / 2 - 6), p.dy);
+    final box = RRect.fromRectAndRadius(Rect.fromCenter(center: c, width: bw, height: bh), const Radius.circular(13));
+    final tailX = p.dx.clamp(c.dx - bw / 2 + 14, c.dx + bw / 2 - 14);
+    final tail = Path()
+      ..moveTo(tailX - 7, c.dy + bh / 2 - 1)
+      ..lineTo(tailX, c.dy + bh / 2 + 9)
+      ..lineTo(tailX + 7, c.dy + bh / 2 - 1)
+      ..close();
+    final edge = Paint()
+      ..color = const Color(0xFF0B2B36)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(tail, edge);
+    canvas.drawRRect(box, edge);
+    canvas.drawPath(tail, Paint()..color = color);
+    canvas.drawRRect(box, Paint()..color = color);
+    _text(canvas, label, Offset(c.dx, c.dy - 9), size: 13.5, bold: true, center: true, shadow: false, color: const Color(0xFF0B2B36));
   }
 
   void _drawSparkle(Canvas canvas, Offset p, Color color, double dark) {
@@ -4103,7 +4223,7 @@ class DiveGame extends FlameGame {
       canvas.drawLine(Offset(w / 2 - 60 * a, zy + 32), Offset(w / 2 + 60 * a, zy + 32),
           Paint()..color = Color.fromRGBO(220, 245, 250, 0.6 * a)..strokeWidth = 1.5);
     }
-    if (bannerTime > 0 && banner != null) _drawBanner(canvas, w, phase == DivePhase.reeling ? 250 : h * 0.2);
+    if (bannerTime > 0 && _rageIn <= 0 && banner != null) _drawBanner(canvas, w, phase == DivePhase.reeling ? 250 : h * 0.2);
   }
 
   /// La gueule du requin Éclipse géant : l'écran s'assombrit, un monstre colossal traverse et avale l'hameçon.

@@ -3,6 +3,7 @@ import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../game/dive_game.dart';
 import 'sheets.dart' show SettingsButton, showSettingsSheet;
@@ -10,7 +11,10 @@ import 'sheets.dart' show SettingsButton, showSettingsSheet;
 /// Écran de plongée : affiche le jeu Flame et lui transmet le doigt.
 /// Se ferme tout seul en renvoyant un [DiveOutcome].
 class DiveScreen extends StatefulWidget {
-  const DiveScreen({super.key, required this.stats, this.tutorial = false, this.reelTutorial = false, this.intro = const [], this.seed});
+  const DiveScreen({super.key, required this.stats, this.tutorial = false, this.reelTutorial = false, this.intro = const [], this.seed, this.boss});
+
+  /// Essai d'un boss : le combat commence tout de suite.
+  final Species? boss;
 
   /// Même mer pour tout le monde (plongée de la semaine).
   final int? seed;
@@ -41,6 +45,10 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_onKey);
+    if (widget.boss case final b?) {
+      // Le jeu connaît sa taille une fois affiché.
+      WidgetsBinding.instance.addPostFrameCallback((_) => game.loaded.then((_) => game.startBossTrial(b)));
+    }
   }
 
   @override

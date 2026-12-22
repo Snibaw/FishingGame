@@ -89,8 +89,14 @@ enum Mutation {
 /// On ne les garde que si on remonte avec au moins un poisson.
 enum ChestTier {
   bouteille(Tr('Bouteille à la mer', 'Message in a bottle'), Color(0xFF9CE6C9), 0, 30, 3),
-  coffre(Tr('Coffre', 'Chest'), Color(0xFFC98B4A), 40, 120, 10),
-  grosCoffre(Tr('Gros coffre', 'Big chest'), Color(0xFFFFD54F), 120, 450, 35);
+  coffre(Tr('Coffre', 'Chest'), Color(0xFFC98B4A), 40, 1200, 100),
+  grosCoffre(Tr('Gros coffre', 'Big chest'), Color(0xFFFFD54F), 120, 4500, 350);
+
+  /// Part des coffres tirés qui apparaissent vraiment (les bouteilles, elles, apparaissent toujours).
+  static const rarity = 0.1;
+
+  /// Une bouteille compte pour un, un vrai coffre pour dix (cartes, perles du défi Sans filet).
+  int get weight => this == bouteille ? 1 : 10;
 
   const ChestTier(this._label, this.color, this.minDepth, this.gold, this.scales);
 

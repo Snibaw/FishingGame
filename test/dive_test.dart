@@ -13,7 +13,7 @@ DiveOutcome? playDive(DiveStats stats, int seed, {Species? boss, void Function(D
   DiveOutcome? end;
   final game = DiveGame(stats: stats, onEnd: (o) => end = o, seed: seed)..onGameResize(Vector2(400, 860));
   final rng = Random(seed);
-  if (boss != null) game.debugFight(boss);
+  if (boss != null) game.startBossTrial(boss);
   for (var i = 0; i < 60 * 240 && end == null; i++) {
     if (i % 25 == 0) {
       final p = Offset(40 + rng.nextDouble() * 320, 200 + rng.nextDouble() * 500);

@@ -250,7 +250,7 @@ class RopeButton extends StatelessWidget {
     this.serif = false,
     this.width,
     this.trailing,
-  }) : labelLift = 0;
+  });
   final String label;
   final String? icon;
 
@@ -265,11 +265,8 @@ class RopeButton extends StatelessWidget {
   final bool serif;
   final double? width;
 
-  /// Remonte le texte (place pour une barre incrustée en bas du bouton).
-  final double labelLift;
-
   /// Variante turquoise du gros bouton « Pêcher ».
-  const RopeButton.fish({super.key, required this.label, required this.onTap, this.height = 76, this.fontSize = 34, this.width = 172, this.labelLift = 0})
+  const RopeButton.fish({super.key, required this.label, required this.onTap, this.height = 76, this.fontSize = 34, this.width = 172})
       : icon = null,
         trailing = null,
         color = Sea.teal,
@@ -289,7 +286,7 @@ class RopeButton extends StatelessWidget {
         child: Container(
           height: height,
           width: width,
-          padding: EdgeInsets.fromLTRB(height * 0.4, 0, height * 0.4, labelLift),
+          padding: EdgeInsets.symmetric(horizontal: height * 0.4),
           decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(r)),
           child: Row(
             mainAxisSize: MainAxisSize.min,

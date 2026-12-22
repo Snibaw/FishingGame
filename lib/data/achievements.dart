@@ -96,10 +96,10 @@ final List<Achievement> achievements = [
     (Tr('Fantôme', 'Ghost'), Tr('Fais un combo de 100', 'Reach a combo of 100'), 100, 10000, 400),
   ]),
   ..._tiers(AchMetric.coffres, 'coffres', [
-    (Tr('Trésor !', 'Treasure!'), Tr('Remonte 5 coffres', 'Bring up 5 chests'), 5, 30, 0),
-    (Tr('Chercheur d\'épaves', 'Wreck Seeker'), Tr('Remonte 40 coffres', 'Bring up 40 chests'), 40, 120, 10),
-    (Tr('Pilleur des fonds', 'Seabed Raider'), Tr('Remonte 150 coffres', 'Bring up 150 chests'), 150, 250, 40),
-    (Tr('Trésorier des abysses', 'Treasurer of the Abyss'), Tr('Remonte 500 coffres', 'Bring up 500 chests'), 500, 5000, 250),
+    (Tr('Trésor !', 'Treasure!'), Tr('Remonte 5 coffres ou bouteilles', 'Bring up 5 chests or bottles'), 5, 30, 0),
+    (Tr('Chercheur d\'épaves', 'Wreck Seeker'), Tr('Remonte 20 coffres ou bouteilles', 'Bring up 20 chests or bottles'), 20, 120, 10),
+    (Tr('Pilleur des fonds', 'Seabed Raider'), Tr('Remonte 60 coffres ou bouteilles', 'Bring up 60 chests or bottles'), 60, 250, 40),
+    (Tr('Trésorier des abysses', 'Treasurer of the Abyss'), Tr('Remonte 200 coffres ou bouteilles', 'Bring up 200 chests or bottles'), 200, 5000, 250),
   ]),
   ..._tiers(AchMetric.niveau, 'niv', [
     (Tr('Apprenti', 'Apprentice'), Tr('Atteins le niveau 10', 'Reach level 10'), 10, 40, 0),

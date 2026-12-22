@@ -86,7 +86,7 @@ class _BossFight implements _Fight {
   double get _rush => 1 + min(1.2, t / 30);
 
   /// Ce qu'un « Parfait » rajoute (multiplié par le combo).
-  double get _perfectGain => (0.042 / (1 + 0.2 * tier) * g.stats.cards.bossPower) * (g.stats.apexMode ? 0.5 : 1.0);
+  double get _perfectGain => 0.042 / (1 + 0.2 * tier) * (g.stats.apexMode ? 0.5 : 1.0);
 
   /// Profondeur maximale où il peut nous entraîner (en mètres sous le point de départ).
   static const maxDragM = 50.0;
@@ -518,7 +518,7 @@ class _BossFight implements _Fight {
       drawFishGlow(canvas, fish.s, c,
           length: _len, dir: dir, color: chargeWarn > 0 ? const Color(0xFFFF5252) : const Color(0xFFFFFFFF), alpha: 0.9);
     }
-    drawFish(canvas, fish.s, c, length: _len, dir: dir, wobble: t * 8, variant: fish.variant, showMouth: false);
+    g._drawBossFish(canvas, fish.s, c, length: _len, dir: dir, wobble: t * 8, variant: fish.variant, showMouth: false);
 
     // Points faibles : un cœur lumineux, un anneau doré fixe (la cible) et un cercle qui se resserre.
     for (final p in points) {

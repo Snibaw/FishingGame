@@ -149,11 +149,29 @@ extension DiveSetup on Player {
 
   /// Boss errant : de temps en temps, un boss du monde (hors grands fonds) rôde loin de son repaire.
   (Species, double)? _rollWanderer(Random rng) {
-    if (ascensions < 1 || worldCycleBest < 90 || rng.nextDouble() > 0.06) return null;
+    // Chasseur de boss : il rôde plus souvent, et dès le premier cycle.
+    final rate = stats.cards.wandererRate;
+    if ((ascensions < 1 && rate <= 1) || worldCycleBest < 90 || rng.nextDouble() > 0.06 * rate) return null;
     final pool = bossLadderOf(world).where((b) => b.minDepth < 600 && bestiary.containsKey(b.id)).toList();
     if (pool.isEmpty) return null;
     final deepest = min(560.0, worldCycleBest * 0.85);
     return (pool[rng.nextInt(pool.length)], max(startDepth, 0) + 60 + rng.nextDouble() * max(10, deepest - 60 - startDepth));
+  }
+
+  /// Essai d'un boss : la canne du joueur dans ce monde, au moins à mi-chemin, sans boss errant ni départ différé.
+  DiveStats trialDive(int w, {required bool apex}) {
+    final before = world;
+    world = w;
+    final rod = {
+      for (final u in Upgrade.values)
+        if (u.maxLevel > 0 && u.worlds.contains(w)) u: max(levelOf(u), (u.maxLevel * 0.55).ceil()),
+    };
+    world = before;
+    final s = DiveStats.fromLevels(rod, activeCards, cardLevels, const {}, const {}, w);
+    s.cards
+      ..known = bestiary.keys.toSet()
+      ..bossTutosSeen = bossTutosSeen.toSet();
+    return s.copyWith(apexMode: apex, abyssOpen: true);
   }
 
   /// La plongée de la semaine : une canne prêtée, sans carte ni bonus, dans un monde déjà atteint.

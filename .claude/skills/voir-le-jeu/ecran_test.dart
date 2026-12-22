@@ -13,9 +13,11 @@ import 'package:fishing_evolved/lang.dart';
 import 'package:fishing_evolved/state/dive_setup.dart';
 import 'package:fishing_evolved/state/online.dart';
 import 'package:fishing_evolved/state/player.dart';
+import 'package:fishing_evolved/ui/boss_trial.dart';
 import 'package:fishing_evolved/ui/cards_sheet.dart';
 import 'package:fishing_evolved/ui/home_screen.dart';
 import 'package:fishing_evolved/ui/port.dart';
+import 'package:fishing_evolved/ui/road.dart';
 import 'package:fishing_evolved/ui/settings_sheet.dart';
 import 'package:fishing_evolved/ui/sheets.dart';
 import 'package:fishing_evolved/ui/theme.dart';
@@ -32,6 +34,9 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
   'cartes': showCardsSheet,
   'bestiaire': showBestiarySheet,
   'port': showPortSheet,
+  'route': showRoad,
+  'essai': showBossTrial,
+  'ascension': showAscensionSheet,
   'boutique': showShopSheet,
   'reglages': (c, p) => showSettingsSheet(c, player: p),
 };
@@ -105,7 +110,7 @@ void main() {
       if (boss != null) {
         await tester.pumpWidget(MaterialApp(theme: Sea.materialTheme(), home: home));
         await tester.pump(const Duration(milliseconds: 100));
-        game.debugFight(speciesById(boss));
+        game.startBossTrial(speciesById(boss));
       }
     } else {
       home = HomeScreen(player: player);

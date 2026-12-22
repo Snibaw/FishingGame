@@ -28,6 +28,7 @@ import '../state/player.dart';
 import '../game/notifier.dart';
 import 'dive_screen.dart';
 import 'port.dart';
+import 'road.dart';
 import 'fx.dart';
 import 'seagull.dart';
 import 'sheets.dart';
@@ -309,6 +310,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           xpMult: fx.xpMult * h.xpMult * player.ascensionGoldMult * soul * (h.species.boss && player.apexMode ? 2.5 : 1),
           scaleMult: fx.scaleMult *
               player.ascensionScaleMult *
+              (h.species.world == 2 && (h.species.boss || h.variant != Variant.normal) ? 1 + fx.emberScales : 1) *
               masteryScaleMult(player.bestiary[h.species.id]?.count ?? 0) *
               soul *
               (h.species.boss ? fx.bossLoot * (outcome.wandererCaught ? wandererLoot : 1) : 1),
@@ -322,7 +324,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         if (c.species.boss && player.beatBoss(c.species.id)) c.species.name,
     ];
     // Défi « Sans filet » : les coffres donnent aussi des perles.
-    if (player.activeCurses.contains(Curse.sansFilet) && rewards.isNotEmpty) player.addPearls((2.5 * rewards.length).ceil());
+    if (player.activeCurses.contains(Curse.sansFilet) && rewards.isNotEmpty) player.addPearls((2.5 * rewards.fold<int>(0, (a, r) => a + r.tier.weight)).ceil());
     final wandererPearls = outcome.wandererCaught ? player.beatWanderer() : 0;
     final apexCount = player.apexMode ? results.where((c) => c.species.boss).length : 0;
     final records = player.recordDiveResults(
@@ -345,6 +347,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       if (!mounted) return;
       await showCatchReveal(context, c);
     }
+    if (mounted) await openDiveChests(context, rewards);
     if ((rewards.isNotEmpty || results.isNotEmpty) && mounted) {
       await showDiveLoot(context,
           depth: outcome.maxDepth,
@@ -429,7 +432,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           boatSkinName = player.boatSkin.name;
           // Monde changé (ascension, carte des mondes, partie importée) : ses poissons passent en pleine définition.
           if (!_diving) unawaited(Sprites.focus(player.world));
-          final (cur, need) = player.levelProgress;
           final started = player.dives > 0;
           final newFeature = Feature.values.where(player.isNew).firstOrNull;
           // Ascension : déverrouillée au niveau 25, puis pour toujours après la première.
@@ -653,12 +655,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     ]),
                                   ),
                                 ),
-                              _CastButton(
-                                  onTap: _dive,
-                                  pulse: _waves,
-                                  firstTime: !started,
-                                  level: started ? player.level : null,
-                                  progress: cur / need),
+                              _CastButton(onTap: _dive, pulse: _waves, firstTime: !started),
+                              if (started) ...[
+                                const SizedBox(height: 8),
+                                RoadBar(
+                                    player: player,
+                                    pulse: _waves,
+                                    onTap: () async {
+                                      Feel.play(Sfx.clic);
+                                      await showRoad(context, player);
+                                      await _pickPendingCards();
+                                    }),
+                              ],
                             ],
                           ),
                           Expanded(
@@ -1015,11 +1023,7 @@ class _GoalPill extends StatelessWidget {
 
 /// Le gros bouton rond pour plonger.
 class _CastButton extends StatelessWidget {
-  const _CastButton({required this.onTap, required this.pulse, required this.firstTime, this.level, this.progress = 0});
-
-  /// Niveau et barre d'XP, incrustés dans le bas du bouton.
-  final int? level;
-  final double progress;
+  const _CastButton({required this.onTap, required this.pulse, required this.firstTime});
   final VoidCallback onTap;
   final Animation<double> pulse;
   final bool firstTime;
@@ -1044,41 +1048,7 @@ class _CastButton extends StatelessWidget {
               ),
             );
           },
-          child: Stack(
-            children: [
-              RopeButton.fish(label: tr('PÊCHER', 'FISH'), onTap: onTap, height: 74, fontSize: 26, width: 164, labelLift: level == null ? 0 : 16),
-              // Barre d'XP incrustée dans le bas du bouton, niveau à droite (façon Dofus).
-              if (level != null)
-                Positioned(
-                  left: 16,
-                  right: 12,
-                  top: 50,
-                  child: IgnorePointer(
-                    child: Row(children: [
-                      Expanded(
-                        child: Container(
-                          key: Wallet.targets['xp'],
-                          height: 9,
-                          decoration: BoxDecoration(
-                            color: Sea.tealShadow,
-                            borderRadius: BorderRadius.circular(5),
-                            border: Border.all(color: const Color(0x88FFFFFF), width: 1.2),
-                          ),
-                          child: FractionallySizedBox(
-                            alignment: Alignment.centerLeft,
-                            widthFactor: progress.clamp(0.0, 1.0),
-                            child: Container(decoration: BoxDecoration(color: Sea.gold, borderRadius: BorderRadius.circular(5))),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text('$level',
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14, height: 1)),
-                    ]),
-                  ),
-                ),
-            ],
-          ),
+          child: RopeButton.fish(label: tr('PÊCHER', 'FISH'), onTap: onTap, height: 74, fontSize: 30, width: 164),
         ),
         if (firstTime) ...[
           const SizedBox(height: 6),

@@ -108,7 +108,7 @@ Repart à zéro : or, niveau, XP, canne, bateau, flotte. Conservé : cartes, éc
 Gagné : des perles selon le niveau atteint et des multiplicateurs permanents d'XP et d'or (×1,5 à ×2).
 La première ascension doit valoir le coup vers 1 heure de jeu.
 
-## État du jeu au 21/12/2026
+## État du jeu au 22/12/2026
 
 Ce qui précède est la vision de départ. Là où elle diffère de cette partie, c'est cette partie qui a raison.
 
@@ -127,6 +127,10 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Boss errant :** un boss rare qui traverse la mer, avec un butin multiplié.
 - **Apparences du bateau :** 30 succès, une ascension avec un défi, un défi au rang V, les quatre au rang V.
   Jamais vendues.
+- **Route des récompenses :** une récompense tous les quelques niveaux, prise une seule fois, selon le plus haut niveau
+  jamais atteint (`lib/data/road.dart`). Les tirages de carte des paliers reviennent, eux, à chaque ascension.
+- **Cales :** 2 h au départ, 12 h seulement pour le bateau le plus avancé au niveau maximum.
+- **Coffres :** rares (2 ou 3 par plongée avec toutes les cartes) et riches ; les bouteilles restent fréquentes.
 - **Musique :** composée par `tool/make_music.py`, une ambiance par monde, une pour les abysses, une pour les boss.
 - **Images :** les dessins sont des sprites (`assets/sprites/`, `assets/ui/`), avec un repli dessiné en code.
 

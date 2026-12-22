@@ -183,3 +183,10 @@ test('Google : départ', async () => {
   assert.match(to.searchParams.get('redirect_uri'), /\/connexion$/);
   assert.equal((await start('nonce=x&state=y')).status, 400);
 });
+
+test('testeur : seulement un compte marqué dans la base', async () => {
+  const p = await call('POST', 'register', { name: 'Snibaw' });
+  assert.equal((await call('GET', 'save', { token: p.token })).tester, undefined);
+  execFileSync(wrangler, ['d1', 'execute', 'DB', '--local', '--persist-to', state, '--command', `UPDATE players SET tester = 1 WHERE id = '${p.id}'`], { cwd });
+  assert.equal((await call('GET', 'save', { token: p.token })).tester, true);
+});

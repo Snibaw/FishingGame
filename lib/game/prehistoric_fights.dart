@@ -332,7 +332,7 @@ class _RedZoneFight extends _HuntFight {
     final bossLen = _len * 0.8;
     final bossRect = Rect.fromCenter(center: bossAt, width: bossLen * 1.2, height: bossLen * 1.1);
     canvas.saveLayer(bossRect, Paint()..color = const Color(0x66FFFFFF));
-    drawFish(canvas, fish.s, bossAt, length: bossLen, dir: cos(t * 0.65) >= 0 ? 1 : -1, wobble: t * 6, showMouth: false);
+    g._drawBossFish(canvas, fish.s, bossAt, length: bossLen, dir: cos(t * 0.65) >= 0 ? 1 : -1, wobble: t * 6, showMouth: false);
     canvas.restore();
     for (final z in zones) {
       if (z.done || stateT < z.born) continue;
@@ -582,7 +582,7 @@ class _LaneFight extends _HuntFight {
       canvas.save();
       canvas.translate(centre.dx, centre.dy);
       if (l.vertical) canvas.rotate(l.dir > 0 ? pi / 2 : -pi / 2);
-      drawFish(canvas, fish.s, Offset.zero,
+      g._drawBossFish(canvas, fish.s, Offset.zero,
           length: _bodyLen, dir: l.vertical ? 1 : (l.dir > 0 ? 1 : -1), wobble: t * 10, variant: fish.variant, showMouth: false);
       canvas.restore();
     }

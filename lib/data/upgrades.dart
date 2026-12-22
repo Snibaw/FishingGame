@@ -43,9 +43,9 @@ enum Upgrade {
       maxLevel: 15, unlockLevel: 8, growth: 1.60, worlds: _second),
 
   // --- Canne d'obsidienne des mers volcaniques (Monde 3) ---
-  refroidisseur(Tr('Refroidisseur', 'Cooler'), Tr('La ligne chauffe moins vite et refroidit plus vite', 'The line heats up more slowly and cools down faster'), 40000,
+  refroidisseur(Tr('Refroidisseur', 'Cooler'), Tr('La lave brûle moins ton air, les geysers te poussent moins fort', 'Lava burns less of your air, geysers push you less'), 40000,
       maxLevel: 15, unlockLevel: 3, growth: 1.50, worlds: _third),
-  trempeDoree(Tr('Trempe dorée', 'Golden quenching'), Tr('Augmente le bonus d\'or quand la ligne est chaude (50–85 %)', 'Raises the gold bonus while the line is hot (50–85%)'), 60000,
+  trempeDoree(Tr('Trempe dorée', 'Golden quenching'), Tr('Un poisson pris sans rater une seule trempe vaut plus d\'or', 'A fish caught without a single missed quench is worth more gold'), 60000,
       maxLevel: 15, unlockLevel: 6, growth: 1.55, worlds: _third),
   pinceThermique(Tr('Pince thermique', 'Thermal tongs'), Tr('Agrandit la fenêtre idéale de trempe pendant le ferrage', 'Widens the ideal quenching window when reeling'), 50000,
       maxLevel: 15, unlockLevel: 9, growth: 1.50, worlds: _third),
@@ -53,7 +53,7 @@ enum Upgrade {
   // --- Canne stellaire de la mer astrale (Monde 4) ---
   ancreGravite(Tr('Ancre gravitationnelle', 'Gravity anchor'), Tr('Stabilise l\'hameçon dans les puits de gravité et trous noirs', 'Steadies the hook in gravity wells and black holes'), 120000,
       maxLevel: 15, unlockLevel: 3, growth: 1.55, worlds: _fourth),
-  prismeAstral(Tr('Prisme astral', 'Astral prism'), Tr('Prolonge la visibilité des poissons en phase et les comètes', 'Phasing fish and comets stay visible longer'), 150000,
+  prismeAstral(Tr('Prisme astral', 'Astral prism'), Tr('Les éclipses durent plus longtemps : un poisson accroché dans le noir vaut le double', 'Eclipses last longer: a fish hooked in the dark is worth double'), 150000,
       maxLevel: 15, unlockLevel: 6, growth: 1.55, worlds: _fourth),
   filConstellation(Tr('Fil de constellation', 'Constellation thread'), Tr('Donne plus de temps pour relier les étoiles au ferrage', 'Gives you more time to link the stars when reeling'), 130000,
       maxLevel: 15, unlockLevel: 9, growth: 1.55, worlds: _fourth),
@@ -170,7 +170,7 @@ enum Upgrade {
       case Upgrade.cage:
         return '${(DiveStats.cageChanceAt(level) * 100).round()}$pct';
       case Upgrade.refroidisseur:
-        return tr('-${min(65, 4 * level)} % chaleur', '-${min(65, 4 * level)}% heat');
+        return tr('-${min(65, 4 * level)} % de brûlure', '-${min(65, 4 * level)}% burn');
       case Upgrade.trempeDoree:
         return tr('+${(30 + 6 * level)} % or', '+${(30 + 6 * level)}% gold');
       case Upgrade.pinceThermique:
@@ -428,6 +428,10 @@ class DiveStats {
       final over = u.worlds.contains(world) ? u.overflowAt(l(u)) : 0.0;
       if (over > 0) c.sellMult *= 1 + over;
     }
+    if (world == 3) {
+      c.variantLuck *= 1 + c.cosmosGold;
+      c.sellMult *= 1 + c.cosmosGold;
+    }
     final harponLv = l(Upgrade.harponOs);
     return DiveStats(
       diveTime: 14.0 + 4.0 * l(Upgrade.poumons) + c.extraDiveTime,
@@ -447,10 +451,10 @@ class DiveStats {
       shellHits: max(1, 4 - harponLv),
       shellLootMult: harponLv >= 4 ? 1.0 + 0.2 * (harponLv - 3) : 1.0,
       cageChance: cageChanceAt(l(Upgrade.cage)),
-      heatResist: min(0.65, 0.04 * l(Upgrade.refroidisseur)),
-      temperBonus: 0.30 + 0.06 * l(Upgrade.trempeDoree),
+      heatResist: 1 - (1 - min(0.65, 0.04 * l(Upgrade.refroidisseur))) * (1 - c.lavaGuard),
+      temperBonus: 0.30 + 0.06 * l(Upgrade.trempeDoree) + c.temperGold,
       thermalZone: min(0.55, 0.24 + 0.03 * l(Upgrade.pinceThermique)),
-      gravityControl: min(0.70, 0.05 * l(Upgrade.ancreGravite)),
+      gravityControl: 1 - (1 - min(0.70, 0.05 * l(Upgrade.ancreGravite))) * (1 - c.gravityGuard),
       astralWindow: 1.0 + 0.05 * l(Upgrade.prismeAstral),
       constellationTime: 4.5 + 0.35 * l(Upgrade.filConstellation),
       pressureResist: min(0.60, 0.04 * l(Upgrade.scaphandre)),

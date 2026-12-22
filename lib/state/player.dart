@@ -13,6 +13,7 @@ import '../data/daily.dart';
 import '../data/endgame.dart';
 import '../data/features.dart';
 import '../data/fleet.dart';
+import '../data/road.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../data/variants.dart';
@@ -191,7 +192,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 1;
+  static const saveFormat = 2;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -657,11 +658,10 @@ class Player extends ChangeNotifier {
   // --- Ascension ---
 
   static const ascensionLevel = 25;
-  static const ascensionStep = 10;
 
   /// Niveau requis selon le nombre d'ascensions déjà faites :
   /// 25 + somme(10 * n) pour n = 1..asc (ex. 1re : 25, 2e : 35, 3e : 55, 16e : 1225).
-  static int ascensionLevelFor(int asc) => ascensionLevel + ascensionStep * asc * (asc + 1) ~/ 2;
+  static int ascensionLevelFor(int asc) => ascensionLevelAt(asc);
 
   /// Niveau requis pour la prochaine ascension : 25 + somme(10 * n) pour n = 1..asc.
   int get currentAscensionLevel => ascensionLevelFor(ascensions);
@@ -675,29 +675,6 @@ class Player extends ChangeNotifier {
   /// Cumul des +5 % gagnés par boss vaincu au moment des ascensions.
   double ascensionBossBonus = 0;
 
-  /// Paliers d'ascension : plus on attend au-delà du niveau requis, meilleur est le tirage offert.
-  static const ascensionTierOffsets = [0, 10, 20, 30];
-  static List<String> get ascensionTierNames => [tr('Tirage classique', 'Classic draw'), tr('Tirage rare', 'Rare draw'), tr('Tirage épique', 'Epic draw'), tr('Tirage légendaire', 'Legendary draw')];
-  static const ascensionTierMins = [CardRarity.commune, CardRarity.rare, CardRarity.epique, CardRarity.legendaire];
-
-  /// Paliers de niveau pour un nombre d'ascensions donné.
-  static List<int> ascensionTiersFor(int asc) {
-    final base = ascensionLevelFor(asc);
-    return [for (final off in ascensionTierOffsets) base + off];
-  }
-
-  /// Paliers de niveau de la prochaine ascension du joueur.
-  List<int> get currentAscensionTiers => ascensionTiersFor(ascensions);
-
-  /// Palier atteint à un niveau pour un nombre d'ascensions donné (-1 avant le niveau requis).
-  static int ascensionTierAtFor(int lvl, int asc) => ascensionTiersFor(asc).lastIndexWhere((t) => lvl >= t);
-
-  /// Vrai si le joueur n'a pas encore dépassé son meilleur niveau d'ascension (récompenses réduites).
-  bool get belowBestAscension => bestAscensionLevel > 0 && level <= bestAscensionLevel;
-
-  /// Niveau à atteindre pour retrouver les récompenses complètes (record + 1).
-  int get ascensionFullRewardLevel => bestAscensionLevel > 0 ? bestAscensionLevel + 1 : currentAscensionLevel;
-
   /// Bonus de boss qui sera réellement ajouté à la prochaine ascension (formule douce).
   double get pendingAscensionBossBonus {
     var b = 0.0;
@@ -707,26 +684,8 @@ class Player extends ChangeNotifier {
     return b;
   }
 
-  /// Palier atteint pour la prochaine ascension du joueur (forcé en classique tant que record non dépassé).
-  int ascensionTierAt(int lvl) {
-    if (lvl < currentAscensionLevel) return -1;
-    if (bestAscensionLevel > 0 && lvl <= bestAscensionLevel) return 0;
-    return ascensionTierAtFor(lvl, ascensions);
-  }
-
-  /// Niveau du prochain palier, ou null au dernier.
-  /// Tant qu'on n'a pas dépassé le record, la cible affichée est `bestAscensionLevel + 1`.
-  int? get nextAscensionTier {
-    if (belowBestAscension) return max(currentAscensionLevel, bestAscensionLevel + 1);
-    return currentAscensionTiers.where((t) => t > level).firstOrNull;
-  }
-
-  /// Perles gagnées en faisant l'ascension à ce niveau (÷ 2 tant que l'ancien record n'est pas dépassé).
-  int pearlsAt(int lvl) {
-    if (lvl < currentAscensionLevel) return 0;
-    final raw = ((500 + 15 * (lvl - currentAscensionLevel)) * ascensionScaleMult / 10).round() * 10;
-    return (bestAscensionLevel > 0 && lvl <= bestAscensionLevel) ? (raw / 2).round() : raw;
-  }
+  /// Perles d'une ascension : les mêmes à tous les niveaux. Monter plus haut paie sur la route des récompenses.
+  int pearlsAt(int lvl) => lvl < currentAscensionLevel ? 0 : (500 * ascensionScaleMult / 10).round() * 10;
 
   /// Bonus permanent sur les écailles et les perles : +25 % par ascension.
   double get ascensionScaleMult => 1 + 0.25 * ascensions;
@@ -757,8 +716,6 @@ class Player extends ChangeNotifier {
     lastAscensionStars = starsIfAscendNow;
     constellationStars = min(maxConstellationStars, constellationStars + lastAscensionStars);
     pearls += pearlsForAscension;
-    // Tirage de palier, selon le niveau atteint par rapport au seuil et à l'ancien record.
-    final tier = ascensionTierAt(level);
     bestAscensionLevel = max(bestAscensionLevel, level);
     // Option douce : +5 % par nouveau boss (trophée permanent), +0,5 % si déjà vaincu.
     for (final b in bossesBeaten) {
@@ -817,13 +774,7 @@ class Player extends ChangeNotifier {
     _leviathanDay = '';
     cardPicksDone = 0;
     bonusCardPicks = leftover;
-    if (tier >= 0 && unlocked(Feature.cartes) && canDrawMoreCards) {
-      bonusCardPicks++;
-      while (packMins.length < pendingCardPicks - 1) {
-        packMins.add(0);
-      }
-      packMins.add(ascensionTierMins[tier].index);
-    }
+    if (unlocked(Feature.cartes) && canDrawMoreCards) bonusCardPicks++;
     ascensionPickPending = true;
     // +2 emplacements de cartes : on les remplit tout de suite.
     _autoEquip();
@@ -1075,6 +1026,104 @@ class Player extends ChangeNotifier {
   /// Le tout premier choix propose les 3 cartes de départ.
   bool get nextPickIsStarter => cardPicksDone == 0 && ascensions == 0;
 
+  // --- Route des récompenses ---
+
+  /// Plus haut niveau jamais atteint : la route ne redescend pas avec une ascension.
+  int get bestLevelEver => max(level, bestAscensionLevel);
+
+  /// Récompenses déjà prises : niveau × 2 pour ce qui se ramasse, niveau × 2 + 1 pour ce qui s'ouvre.
+  final Set<int> roadClaimed = {};
+
+  static bool _hasPart(int lvl, bool opens) => roadRewardsAt(lvl).any((r) => r.gift.opens == opens);
+  bool roadTaken(int lvl, {required bool opens}) => !_hasPart(lvl, opens) || roadClaimed.contains(lvl * 2 + (opens ? 1 : 0));
+  bool roadReady(int lvl, {required bool opens}) => lvl <= bestLevelEver && !roadTaken(lvl, opens: opens);
+
+  /// Tirage d'un palier de niveau : il revient à chaque ascension.
+  bool milestoneDone(int lvl) => cardMilestones.indexOf(lvl) < cardPicksDone;
+
+  /// Niveaux où quelque chose attend, du plus bas au plus haut.
+  List<int> roadWaiting({required bool opens}) =>
+      [for (var l = 1; l <= bestLevelEver; l++) if (roadReady(l, opens: opens)) l];
+  bool get roadHasReward => roadWaiting(opens: false).isNotEmpty || roadWaiting(opens: true).isNotEmpty;
+
+  /// Prochain niveau qui donne quelque chose, au-delà du plus haut jamais atteint.
+  int get nextRoadLevel {
+    var l = bestLevelEver + 1;
+    while (roadRewardsAt(l).isEmpty) {
+      l++;
+    }
+    return l;
+  }
+
+  /// Or, écailles et perles suivent la meilleure plongée du cycle : une récompense gardée pour plus tard ne perd rien.
+  int roadGold(double dives) => _scaled((150 * dives * (1 + level * 0.5)).round(), _bestGold, dives);
+  int roadScales(double dives) => _scaled((100 * dives * ascensionScaleMult).round(), _bestScales, dives);
+  int roadPearls(double n) => (n * ascensionScaleMult * pearlGainMult).round();
+
+  /// Appât offert par la route.
+  static const roadBait = Bait.shiny;
+
+  /// Gains d'une récompense, tels qu'ils seraient donnés maintenant.
+  Map<String, int> roadGains(RoadReward r) => switch (r.gift) {
+        RoadGift.gold => {'coin': roadGold(r.amount)},
+        RoadGift.scales => {'scale': roadScales(r.amount)},
+        RoadGift.pearls => {'pearl': roadPearls(r.amount)},
+        // La première barque est offerte. Déjà achetée : son équivalent en or.
+        RoadGift.boat => fleet.containsKey(BoatType.barque) ? {'coin': max(BoatType.barque.price, roadGold(2))} : const {},
+        // Un autre appât est en place : son prix en écailles.
+        RoadGift.bait => bait != null && bait != roadBait ? {'scale': (roadBait.price * r.amount).round()} : const {},
+        RoadGift.chest => {
+            'coin': roadGold(r.amount),
+            if (r.scales > 0) 'scale': roadScales(r.scales),
+            if (r.pearls > 0) 'pearl': roadPearls(r.pearls.toDouble()),
+          },
+        RoadGift.duplicate => doublonTargets.isEmpty ? {'pearl': roadPearls(75)} : const {},
+        RoadGift.draw || RoadGift.sailor => canDrawMoreCards ? const {} : {'pearl': roadPearls(75)},
+      };
+
+  /// Prend les récompenses d'un niveau. [opens] : celles qui s'ouvrent (tirages, coffres, choix).
+  /// Un tirage gagné passe devant ceux qui attendent : l'écran l'ouvre tout de suite.
+  Map<String, int> claimRoad(int lvl, {required bool opens}) {
+    final gains = <String, int>{};
+    if (!roadReady(lvl, opens: opens)) return gains;
+    for (final r in roadRewardsAt(lvl).where((r) => r.gift.opens == opens)) {
+      final g = roadGains(r);
+      switch (r.gift) {
+        case RoadGift.boat when g.isEmpty:
+          fleet[BoatType.barque] = Boat(BoatType.barque, boatZones(BoatType.barque).last, DateTime.now().millisecondsSinceEpoch);
+        case RoadGift.bait when g.isEmpty:
+          bait = roadBait;
+          baitDives += r.amount.round();
+        case RoadGift.draw || RoadGift.chest when canDrawMoreCards:
+          _drawFirst(r.min.index);
+        case RoadGift.sailor when canDrawMoreCards:
+          _drawFirst(-1);
+        default:
+          break;
+      }
+      g.forEach((k, v) => gains[k] = _capped((gains[k] ?? 0) + v.toDouble()));
+    }
+    roadClaimed.add(lvl * 2 + (opens ? 1 : 0));
+    _addGold(gains['coin'] ?? 0);
+    scales += gains['scale'] ?? 0;
+    pearls += gains['pearl'] ?? 0;
+    _changed();
+    return gains;
+  }
+
+  /// Un tirage offert, ouvert avant ceux qui attendent déjà.
+  void _drawFirst(int min) {
+    bonusCardPicks++;
+    packMins.insert(0, min);
+  }
+
+  /// Un exemplaire de plus d'une carte possédée (doublon au choix de la route).
+  void giveDuplicate(String id) {
+    if (!cards.contains(id) || cardFull(id)) return;
+    cardCopies[id] = copiesOf(id) + 1;
+    _changed();
+  }
+
   /// Prochain palier qui donnera une carte, ou null s'il n'y en a plus.
   int? get nextCardLevel {
     for (final m in cardMilestones) {
@@ -1249,7 +1298,7 @@ class Player extends ChangeNotifier {
           tier,
           (tier.gold * (1 + depth / 60) * fx.chestGoldMult * goldBonus * ascensionGoldMult).round(),
           (tier.scales * (1 + depth / 150) * fx.scaleMult * fx.chestScaleMult * ascensionScaleMult).round(),
-          unlocked(Feature.cartes) && canDrawMoreCards && rng.nextDouble() < fx.chestCardChance,
+          unlocked(Feature.cartes) && canDrawMoreCards && rng.nextDouble() < fx.chestCardChance * tier.weight,
         ),
     ];
     for (final r in rewards) {
@@ -2429,7 +2478,14 @@ class Player extends ChangeNotifier {
   /// Valeur la plus forte d'un marin embarqué n'importe où (bosco, chef de quai…).
   double _fleetV(String id) => fleet.values.fold<double>(0, (a, b) => max(a, _crewV(b, id)));
 
-  double boatHoldHours(Boat b) => b.type.holdHours * (1 + 0.4 * b.level(BoatUpgrade.cale)) + _crewV(b, 'marin_cuisinier');
+  double boatHoldHours(Boat b) => b.type.holdHoursAt(b.level(BoatUpgrade.cale));
+
+  /// Contenu d'une cale pleine, en heures de pêche au rythme de base (le cuisinier en ajoute).
+  double boatLoad(Boat b) => b.type.loadAt(b.level(BoatUpgrade.cale)) * (1 + _crewV(b, 'marin_cuisinier') / 100);
+
+  /// Heures de pêche au rythme de base déjà dans la cale.
+  double boatWork(Boat b, [DateTime? now]) => boatHours(b, now) / boatHoldHours(b) * boatLoad(b);
+  /// Poissons par heure de travail (voir [boatWork]).
   double boatFishPerHour(Boat b) =>
       fleetFishPerHour *
       (1 + 0.4 * b.level(BoatUpgrade.filet)) *
@@ -2451,7 +2507,7 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
-  /// Heures de pêche accumulées (plafonnées à la cale). Une horloge qui recule repart de zéro.
+  /// Heures écoulées depuis la dernière récolte (plafonnées à la cale). Une horloge qui recule repart de zéro.
   double boatHours(Boat b, [DateTime? now]) {
     final t = (now ?? DateTime.now()).millisecondsSinceEpoch;
     if (t < b.since) b.since = t;
@@ -2528,11 +2584,12 @@ class Player extends ChangeNotifier {
     }
     haul.hours = hours;
     haul.full = hours >= boatHoldHours(b) - 0.01;
+    final work = hours / boatHoldHours(b) * boatLoad(b);
     final sonar = (1 + 0.5 * b.level(BoatUpgrade.sonar) + (b.type == BoatType.sousMarin ? 0.5 : 0)) *
         (1 + _crewV(b, 'marin_vigie') / 100);
     double w(Species s) => s.rarity.weight * (s.rarity.index >= Rarity.rare.index ? sonar : 1);
     final total = pool.fold<double>(0, (a, s) => a + w(s));
-    final count = (hours * boatFishPerHour(b)).floor();
+    final count = (work * boatFishPerHour(b)).floor();
     final cap = _captain(b);
     final sell = stats.sellMultiplier *
         fleetValueShare *
@@ -2568,8 +2625,8 @@ class Player extends ChangeNotifier {
         haul.gold += (variantValue(pick, v) - pick.value) * sell;
       }
     }
-    // Tirages par heure pleine : coffres (plongeur), gros poissons (harponneur), perles (mouettes).
-    final whole = hours.floor();
+    // Tirages par heure de travail : coffres (plongeur), gros poissons (harponneur), perles (mouettes).
+    final whole = work.floor();
     for (var h = 0; h < whole; h++) {
       if (rng.nextDouble() < _crewV(b, 'marin_plongeur') / 100) {
         haul.chests++;
@@ -2948,6 +3005,7 @@ class Player extends ChangeNotifier {
         'cNodes': constellationNodes.toList(),
         'cStars': constellationStars,
         'ascBestLv': bestAscensionLevel,
+        'road': roadClaimed.toList(),
         'ascLastStars': lastAscensionStars,
         'curses': activeCurses.map((c) => c.name).toList(),
         'apexWorlds': apexWorlds.toList(),
@@ -3156,6 +3214,9 @@ class Player extends ChangeNotifier {
       }
     }
     lastAscensionStars = j['ascLastStars'] as int? ?? 0;
+    roadClaimed
+      ..clear()
+      ..addAll((j['road'] as List<dynamic>? ?? []).whereType<int>());
     if (j['cStars'] is int) {
       constellationStars = j['cStars'] as int;
       bestAscensionLevel = j['ascBestLv'] as int? ?? 0;

@@ -22,7 +22,7 @@ class _ConstellationFight extends _HuntFight {
     _traps.clear();
     _next = 0;
     final apex = fish.s.boss && g.stats.apexMode;
-    _maxTimer = (g.stats.constellationTime * (fish.s.boss ? (apex ? 0.68 : 0.92) : 1.0)).clamp(2.4, 8.0);
+    _maxTimer = (g.stats.constellationTime * (fish.s.boss ? (apex ? 0.68 : 0.92) : 1.0)).clamp(2.4, 8.0) * (fish.s.boss ? 1 : 1 + g.stats.cards.starTime);
     _timer = _maxTimer;
     final left = 44.0, right = g.size.x - 44.0;
     final top = 210.0, bottom = g.size.y - 110.0;
@@ -94,7 +94,7 @@ class _ConstellationFight extends _HuntFight {
   @override
   void render(Canvas canvas, double w, double h) {
     // Silhouette du poisson en fond.
-    drawFish(canvas, fish.s, Offset(w / 2, h * 0.56), length: _len * 0.55, dir: sin(t * 1.4) >= 0 ? 1 : -1, wobble: t * 6, showMouth: false);
+    g._drawBossFish(canvas, fish.s, Offset(w / 2, h * 0.56), length: _len * 0.55, dir: sin(t * 1.4) >= 0 ? 1 : -1, wobble: t * 6, showMouth: false);
     // Fils dorés reliant les étoiles déjà touchées.
     final lineP = Paint()
       ..strokeWidth = 4
@@ -323,7 +323,7 @@ class _AstralEclipseFight extends _HuntFight {
     if (_invuln > 0) {
       canvas.drawCircle(hook, 20, Paint()..color = const Color(0x55FFFFFF));
     }
-    drawFish(canvas, fish.s, c, length: min(w * 0.28, 108.0), dir: 1, wobble: t * 7, showMouth: false);
+    g._drawBossFish(canvas, fish.s, c, length: min(w * 0.28, 108.0), dir: 1, wobble: t * 7, showMouth: false);
     if (!_armed) {
       g._text(canvas, tr('APPUIE POUR COMMENCER', 'TAP TO START'), Offset(w / 2, h * 0.84), size: 15, outline: true, center: true, color: const Color(0xFFFFFFFF));
     }
@@ -442,7 +442,7 @@ class _AstralSingularityFight extends _HuntFight {
     final c = _center;
     final ringR = min(w * 0.28, 108.0);
     // Boss placé plus petit au-dessus de l'arène pour ne jamais masquer la singularité ni les astéroïdes.
-    drawFish(
+    g._drawBossFish(
       canvas,
       fish.s,
       Offset(w / 2, max(130.0, c.dy - ringR - 44)),

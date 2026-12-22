@@ -528,7 +528,7 @@ class _AbyssShellFight extends _HuntFight {
     canvas.save();
     canvas.translate(w / 2 + sin(t * 2.2) * (1.0 - _bossProg.clamp(0.0, 1.0)) * 8, bossY);
     canvas.scale(bossScale);
-    drawFish(canvas, fish.s, Offset.zero, length: min(w * 1.12, 430), dir: 1, wobble: t * 5.5, showMouth: true);
+    g._drawBossFish(canvas, fish.s, Offset.zero, length: min(w * 1.12, 430), dir: 1, wobble: t * 5.5, showMouth: true);
     canvas.restore();
 
     // Porte blindée horizontale : ouverte ou claquée.
@@ -1316,7 +1316,7 @@ class _AbyssLabyrinthFight extends _HuntFight {
 
     // Boss miniature qui nous pourchasse (toujours visible même quand les murs disparaissent).
     final bossPos = Offset(board.left + _bossGrid.dx * cell, board.top + _bossGrid.dy * cell);
-    drawFish(canvas, fish.s, bossPos, length: cell * 1.15, dir: _playerGrid.dx >= _bossGrid.dx ? 1 : -1, wobble: t * 9, showMouth: true);
+    g._drawBossFish(canvas, fish.s, bossPos, length: cell * 1.15, dir: _playerGrid.dx >= _bossGrid.dx ? 1 : -1, wobble: t * 9, showMouth: true);
 
     // Joueur.
     final pPos = Offset(board.left + _playerGrid.dx * cell, board.top + _playerGrid.dy * cell);
