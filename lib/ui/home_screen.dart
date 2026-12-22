@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 import 'dart:math';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../lang.dart';
@@ -71,7 +72,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     super.didChangeDependencies();
     final front = ModalRoute.isCurrentOf(context) ?? true;
     if (front) _askSaveConflict();
-    _seaShot.allowSnapshotting = !front;
+    // Pas de photo de la mer sur navigateur : la prendre fige la page, alors que la mer est déjà à l'arrêt.
+    _seaShot.allowSnapshotting = !front && !kIsWeb;
     if (front == _waves.isAnimating) return;
     if (front) {
       _clock.start();

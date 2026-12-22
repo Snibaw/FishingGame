@@ -1211,25 +1211,26 @@ class Player extends ChangeNotifier {
 
   static int xpForLevel(int level) => (12 * pow(level, 1.45)).round();
 
+  // Dernier niveau calculé, et l'XP totale qu'il a fallu pour l'atteindre. Le niveau est lu des centaines de fois
+  // par écran : le recompter depuis 1 à chaque lecture bloquait le navigateur plusieurs secondes à haut niveau.
+  int _level = 1, _levelStart = 0;
+
   int get level {
-    var lvl = 1;
-    var rest = xp;
-    while (rest >= xpForLevel(lvl)) {
-      rest -= xpForLevel(lvl);
-      lvl++;
+    if (xp < _levelStart) {
+      _level = 1;
+      _levelStart = 0;
     }
-    return lvl;
+    for (var need = xpForLevel(_level); xp - _levelStart >= need; need = xpForLevel(_level)) {
+      _levelStart += need;
+      _level++;
+    }
+    return _level;
   }
 
   /// XP déjà gagnée dans le niveau en cours, et XP nécessaire pour le finir.
   (int, int) get levelProgress {
-    var lvl = 1;
-    var rest = xp;
-    while (rest >= xpForLevel(lvl)) {
-      rest -= xpForLevel(lvl);
-      lvl++;
-    }
-    return (rest, xpForLevel(lvl));
+    final lvl = level;
+    return (xp - _levelStart, xpForLevel(lvl));
   }
 
   // --- Actions ---
