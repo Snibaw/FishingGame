@@ -201,7 +201,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 12;
+  static const saveFormat = 13;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -2029,16 +2029,38 @@ class Player extends ChangeNotifier {
   int weeklyGolds = 0;
 
   /// Avancée vers un habillage (plafonnée à son objectif).
-  int skinProgress(BoatSkin s) => min(
-      s.goal,
-      switch (s.goalKind) {
+  int skinProgress(BoatSkin s) => goalProgress(s.goalKind, s.goal);
+
+  /// Avancée vers une condition de skin (plafonnée à son objectif). Tout vient de compteurs gardés depuis le début.
+  int goalProgress(SkinGoal kind, int goal) => min(
+      goal,
+      switch (kind) {
         SkinGoal.aucun => 0,
         SkinGoal.succes => achClaimed.length,
         SkinGoal.defi => oathCycles,
         SkinGoal.rangMax => oathRanks.values.fold(0, max),
         SkinGoal.quatreDefis => allOathsLevel,
         SkinGoal.equipage => crew.best,
+        SkinGoal.region => zoneCollections.length,
+        SkinGoal.carnet => carnetStep,
+        SkinGoal.bassins => aquariumLevels.where((l) => l > 0).length,
+        SkinGoal.prises => totalCatches,
+        SkinGoal.coop => coop.won.fold(0, max),
+        SkinGoal.errants => wanderersBeaten,
+        SkinGoal.medaillesOr => weeklyGolds,
+        SkinGoal.marins => ownedSailors.length,
+        SkinGoal.cartesMax => cards.where((id) => cardById(id) != null && cardLevel(id) >= cardById(id)!.maxLevel).length,
+        SkinGoal.flotte => fleet.length,
+        // Les étoiles viennent du meilleur niveau d'ascension : elles restent même redistribuées.
+        SkinGoal.constellations => constellationStars,
+        SkinGoal.bathyscaphe => bathyscapheStage,
+        SkinGoal.sardine => ((bestiary['sardine']?.variants.contains(Variant.shiny.name) ?? false) ? 1 : 0) +
+            ((bestiary['sardine']?.mutations.contains(Mutation.zebre.name) ?? false) ? 1 : 0),
+        SkinGoal.fanionsOr => Place.values.where((x) => (town.places[x]?.total ?? 0) >= TownFlag.or.from).length,
+        SkinGoal.monuments => Monument.values.fold(0, (n, m) => n + monumentLevel(m)),
+        SkinGoal.apexTous => {...trophyApexBosses, ...apexBossesBeaten}.length,
       });
+
   bool skinUnlocked(BoatSkin s) => skinProgress(s) >= s.goal;
   void wearSkin(BoatSkin s) {
     if (!skinUnlocked(s)) return;
@@ -2049,12 +2071,26 @@ class Player extends ChangeNotifier {
   // --- Hameçons et traînées ---
   HookSkin hookSkin = HookSkin.classique;
 
+  // --- Personnage sur le bateau ---
+  CharSkin charSkin = CharSkin.marin;
+
+  int charGoal(CharSkin s) => s.boat?.goal ?? s.goal;
+  int charProgress(CharSkin s) => s.boat != null ? skinProgress(s.boat!) : goalProgress(s.kind, s.goal);
+  bool charUnlocked(CharSkin s) => charProgress(s) >= charGoal(s);
+  void wearChar(CharSkin s) {
+    if (!charUnlocked(s)) return;
+    charSkin = s;
+    _changed();
+  }
+
   int hookGoal(HookSkin s) => s.boat?.goal ?? s.goal;
 
   /// Avancée vers un hameçon (plafonnée à son objectif).
   int hookProgress(HookSkin s) {
     if (s.boat case final boat?) return skinProgress(boat);
     if (s == HookSkin.equipage) return min(s.goal, crew.best);
+    if (s == HookSkin.quatreDefis) return allOathsLevel > 0 ? 1 : 0;
+    if (s.kind case final kind?) return goalProgress(kind, s.goal);
     return _lookProgress(s.metric, s.bossWorld, s.goal);
   }
 
@@ -3147,6 +3183,7 @@ class Player extends ChangeNotifier {
         'oathWins': {for (final e in oathLegacy.entries) e.key.name: e.value},
         'week': {'k': _weeklyKey, 'b': _weeklyBest, 'm': _weeklyMedals, 'g': weeklyGolds},
         'skin': boatSkin.name,
+        'perso': charSkin.name,
         'hook': hookSkin.name,
         'trail': _trail.name,
         'wander': wanderersBeaten,
@@ -3429,6 +3466,7 @@ class Player extends ChangeNotifier {
     _weeklyMedals = week?['m'] as int? ?? 0;
     weeklyGolds = week?['g'] as int? ?? 0;
     boatSkin = BoatSkin.values.where((s) => s.name == j['skin']).firstOrNull ?? BoatSkin.classique;
+    charSkin = CharSkin.values.where((s) => s.name == j['perso']).firstOrNull ?? CharSkin.marin;
     hookSkin = HookSkin.values.where((s) => s.name == j['hook']).firstOrNull ?? HookSkin.classique;
     _trail = TrailSkin.values.where((s) => s.name == j['trail']).firstOrNull ?? TrailSkin.classique;
     wanderersBeaten = j['wander'] as int? ?? 0;
