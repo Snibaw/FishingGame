@@ -202,7 +202,7 @@ async function logout(env, me) {
 async function deleteAccount(env, me) {
   await env.DB.batch([
     ...crewWipe(env, me),
-    ...['activity', 'requests', 'gifts', 'profiles', 'towns', 'scores', 'old_saves', 'saves', 'sessions'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
+    ...['activity', 'requests', 'gifts', 'flags_seen', 'profiles', 'towns', 'scores', 'old_saves', 'saves', 'sessions'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
     env.DB.prepare('DELETE FROM players WHERE id = ?').bind(me.id),
   ]);
   return json({ ok: true });

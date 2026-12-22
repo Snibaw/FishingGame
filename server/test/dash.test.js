@@ -65,7 +65,9 @@ test('seul le compte Google de l\'administrateur entre', async () => {
 test('données, demandes et classement', async () => {
   const { token: t } = await call('login', null, { idToken: token('romain'), secret: SECRET });
   const d = await call('fishing?tz=60', t);
-  assert.equal(d.online, 1);
+  assert.deepEqual([d.online, d.today, d.flags], [['p1'], ['p1'], []]);
+  // Des jours entiers, sinon le graphique par jour reste vide.
+  assert.ok([...d.days, ...d.created].every((r) => Number.isInteger(r.d)));
   assert.equal(d.players[0].name, 'Marin');
   assert.equal(d.requests[0].status, 'new');
   assert.equal((await call('fishing/request', t, { id: d.requests[0].id, status: 'todo' })).status, 200);
@@ -83,4 +85,18 @@ test('données, demandes et classement', async () => {
   assert.equal((await call('fishing', t)).gifts.length, 2);
   await call('logout', t, {});
   assert.equal((await call('fishing', t)).status, 401);
+});
+
+test('suspicions : annoncées, puis classées « normal » ; jamais pour le compte d\'essai', async () => {
+  const save = (table, id, rev, dives, ascensions, at, seen) => `INSERT INTO ${table} VALUES ('${id}', ${rev}, 15, ${at}, 'Android', 1, 0, ${ascensions}, 'push0000', '${JSON.stringify({ dives, ascensions, seenAt: seen })}');`;
+  const now = Date.now();
+  sql(`INSERT INTO players (id, name, name_key, code_hash, created_at, tester) VALUES ('p2', 'Filou', 'filou', 'y', ${now}, 0), ('p3', 'Essai', 'essai', 'z', ${now}, 1);
+    ${save('old_saves', 'p2', 1, 400, 3, now - 60000, now - 60000)}
+    ${save('saves', 'p2', 2, 401, 9, now, now + 10 * 86400000)}
+    ${save('saves', 'p3', 1, 2, 30, now, now)}`);
+  const { token: t } = await call('login', null, { idToken: token('romain'), secret: SECRET });
+  const { flags } = await call('fishing', t);
+  assert.deepEqual(flags.map((f) => [f.id, f.kind, f.value]), [['p2', 'saut', 2], ['p2', 'horloge', 10]]);
+  for (const f of flags) assert.equal((await call('fishing/flag', t, f)).status, 200);
+  assert.deepEqual((await call('fishing', t)).flags, []);
 });

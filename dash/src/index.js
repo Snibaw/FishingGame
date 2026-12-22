@@ -39,6 +39,42 @@ async function requireAdmin(request, env) {
   return hash;
 }
 
+// Seuils volontairement larges : un joueur honnête fait des dizaines de plongées par ascension.
+const DIVES_PER_ASCENSION = 5;
+const CLOCK_AHEAD = 36 * 3_600_000; // plus que tout écart de fuseau
+
+/// Suspicions de triche, tirées des parties gardées en ligne (la dernière et les anciennes copies). Une alerte, jamais une sanction.
+/// Rien ne porte sur l'or, les perles ou la nacre : les cadeaux ne peuvent pas en déclencher.
+function suspicions(copies, players, judged) {
+  const flags = [];
+  for (const p of players) {
+    if (p.tester || p.hidden) continue;
+    const mine = copies.filter((c) => c.player_id === p.id).sort((a, b) => a.rev - b.rev);
+    const last = mine.at(-1);
+    if (!last) continue;
+    const add = (kind, value, text) => {
+      if (value > (judged.find((j) => j.player_id === p.id && j.kind === kind)?.value ?? -1)) flags.push({ id: p.id, name: p.name, kind, value, text });
+    };
+    if (last.ascensions > 0 && last.dives < DIVES_PER_ASCENSION * last.ascensions) {
+      add('ascensions', 1, `${last.ascensions} ascensions pour seulement ${last.dives} plongées.`);
+    }
+    for (let i = mine.length - 1; i > 0; i--) {
+      const up = mine[i].ascensions - mine[i - 1].ascensions;
+      const dives = mine[i].dives - mine[i - 1].dives;
+      if (up >= 2 && dives < DIVES_PER_ASCENSION * up) {
+        add('saut', mine[i].rev, `${up} ascensions d'un coup, avec ${Math.max(0, dives)} plongées entre deux sauvegardes.`);
+        break;
+      }
+    }
+    const ahead = Math.max(0, ...mine.map((c) => c.seen - c.at));
+    if (ahead > CLOCK_AHEAD) {
+      const days = Math.round(ahead / DAY);
+      add('horloge', days, `Téléphone avancé d'environ ${days} jour${days > 1 ? 's' : ''} au moment d'une sauvegarde (gains du port accélérés).`);
+    }
+  }
+  return flags;
+}
+
 /// Tout ce que montre l'onglet Fishing Evolved. tz : décalage du téléphone en minutes, pour couper les jours chez lui.
 async function fishing(url, env) {
   const now = Date.now();
@@ -47,11 +83,14 @@ async function fishing(url, env) {
   await env.DB.prepare('DELETE FROM activity WHERE slot < ?').bind(Math.floor((now - KEPT) / SLOT)).run();
   const q = (sql, ...args) => env.DB.prepare(sql).bind(...args);
   const since = Math.floor((now - 30 * DAY) / SLOT);
-  const [online, hours, days, created, players, scores, requests, gifts] = (await env.DB.batch([
-    q('SELECT COUNT(DISTINCT player_id) AS n FROM activity WHERE slot >= ?', Math.floor(now / SLOT) - 1),
+  const copy = (table) => `SELECT player_id, rev, at, json_extract(data, '$.dives') AS dives,
+    json_extract(data, '$.ascensions') AS ascensions, json_extract(data, '$.seenAt') AS seen FROM ${table}`;
+  const [online, today, hours, days, created, players, scores, requests, gifts, copies, judged] = (await env.DB.batch([
+    q('SELECT DISTINCT player_id AS id FROM activity WHERE slot >= ?', Math.floor(now / SLOT) - 1),
+    q(`SELECT DISTINCT player_id AS id FROM activity WHERE (slot * ${SLOT} + CAST(?1 AS INTEGER)) / ${DAY} = CAST(?2 AS INTEGER)`, shift, Math.floor((now + shift) / DAY)),
     q('SELECT slot / 6 AS h, COUNT(DISTINCT player_id) AS n FROM activity WHERE slot >= ? GROUP BY h', Math.floor((now - 2 * DAY) / SLOT)),
-    q(`SELECT (slot * ${SLOT} + ?1) / ${DAY} AS d, COUNT(DISTINCT player_id) AS n FROM activity WHERE slot >= ?2 GROUP BY d`, shift, since),
-    q(`SELECT (created_at + ?) / ${DAY} AS d, COUNT(*) AS n FROM players GROUP BY d`, shift),
+    q(`SELECT (slot * ${SLOT} + CAST(?1 AS INTEGER)) / ${DAY} AS d, COUNT(DISTINCT player_id) AS n FROM activity WHERE slot >= ?2 GROUP BY d`, shift, since),
+    q(`SELECT (created_at + CAST(? AS INTEGER)) / ${DAY} AS d, COUNT(*) AS n FROM players GROUP BY d`, shift),
     q(`SELECT p.id, p.name, p.created_at, p.tester, p.hidden, p.google_hash IS NOT NULL AS google,
          s.level, s.gold, s.ascensions, s.at AS saved_at, s.fmt, c.name AS crew,
          (SELECT MAX(slot) FROM activity a WHERE a.player_id = p.id) AS slot,
@@ -63,10 +102,13 @@ async function fishing(url, env) {
     q(`SELECT r.id, r.message, r.version, r.device, r.at, r.status, p.name FROM requests r LEFT JOIN players p ON p.id = r.player_id
        ORDER BY r.status = 'done', r.at DESC LIMIT 200`),
     q(`SELECT g.*, p.name FROM gifts g JOIN players p ON p.id = g.player_id ORDER BY g.claimed_at IS NOT NULL, g.id DESC LIMIT 50`),
+    q(`${copy('saves')} UNION ALL ${copy('old_saves')}`),
+    q('SELECT player_id, kind, value FROM flags_seen'),
   ])).map((r) => r.results);
   return json({
     now,
-    online: online[0].n,
+    online: online.map((r) => r.id),
+    today: today.map((r) => r.id),
     hours,
     days,
     created,
@@ -74,6 +116,7 @@ async function fishing(url, env) {
     scores,
     requests,
     gifts,
+    flags: suspicions(copies, players, judged),
   });
 }
 
@@ -101,6 +144,15 @@ async function player(request, env) {
       throw e;
     }
   } else throw new Refusal(400, 'Demande illisible.');
+  return json({ ok: true });
+}
+
+/// « C'est normal » : la suspicion ne revient que si elle s'aggrave.
+async function flag(request, env) {
+  const b = await readBody(request);
+  if (typeof b.id !== 'string' || !['ascensions', 'saut', 'horloge'].includes(b.kind) || !Number.isInteger(b.value)) throw new Refusal(400, 'Demande illisible.');
+  await env.DB.prepare('INSERT INTO flags_seen (player_id, kind, value) VALUES (?, ?, ?) ON CONFLICT (player_id, kind) DO UPDATE SET value = excluded.value')
+    .bind(b.id, b.kind, b.value).run();
   return json({ ok: true });
 }
 
@@ -137,6 +189,7 @@ async function route(request, env) {
   if (at === 'POST /api/fishing/request') return request_(request, env);
   if (at === 'POST /api/fishing/player') return player(request, env);
   if (at === 'POST /api/fishing/gift') return gift(request, env);
+  if (at === 'POST /api/fishing/flag') return flag(request, env);
   if (at === 'POST /api/logout') {
     await env.DB.prepare('DELETE FROM admin_sessions WHERE token_hash = ?').bind(session).run();
     return json({ ok: true });

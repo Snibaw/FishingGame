@@ -30,8 +30,14 @@ const soft = (text) => el('div', { className: 'soft', textContent: text });
 const title = (text) => el('h2', { textContent: text });
 const card = (...children) => el('div', { className: 'card' }, ...children);
 const button = (text, onclick, className = '') => el('button', { type: 'button', textContent: text, onclick, className });
-const tiles = (list) => el('div', { className: 'tiles' }, list.map(([value, label]) =>
-  el('div', { className: 'tile' }, el('b', { textContent: value }), el('span', { textContent: label }))));
+const tiles = (list) => el('div', { className: 'tiles' }, list.map(([value, label, open]) =>
+  el('button', { type: 'button', className: 'tile', onclick: open }, el('b', { textContent: value }), el('span', { textContent: label }))));
+/// Repère un élément pour qu'une alerte ou une liste puisse y mener.
+const anchor = (key, node) => {
+  node.dataset.anchor = key;
+  return node;
+};
+const entry = (name, sub, onclick) => el('button', { type: 'button', className: 'entry', onclick }, el('b', { textContent: name }), el('span', { textContent: sub }));
 const table = (head, rows) => el('table', {},
   el('tr', {}, head.map((h) => el('th', { textContent: h }))),
   rows.map((r) => el('tr', {}, r.map((c) => el('td', { textContent: c })))));
@@ -46,6 +52,32 @@ function toast(text) {
   t.hidden = false;
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => (t.hidden = true), 3500);
+}
+
+/// La fiche qui monte du bas : la liste derrière un carré. rows : [nom, détail, où aller].
+function sheet(name, rows, app) {
+  const box = document.getElementById('sheet');
+  const go = (key) => () => {
+    box.close();
+    goTo(app, key);
+  };
+  box.replaceChildren(
+    el('div', { className: 'head' }, el('h3', { textContent: `${name} (${rows.length})` }), button('Fermer', () => box.close())),
+    ...empty(rows.map(([who, sub, key]) => entry(who, sub, go(key))), 'Personne pour le moment.'),
+    button(`Ouvrir ${APPS.find((a) => a.id === app).name}`, go(null), 'wide'));
+  box.showModal();
+}
+
+async function goTo(app, key) {
+  await show(app);
+  if (!key) return window.scrollTo(0, 0);
+  const target = view.querySelector(`[data-anchor="${CSS.escape(key)}"]`);
+  if (!target) return;
+  for (let n = target; n && n !== view; n = n.parentElement) if (n.tagName === 'DETAILS') n.open = true;
+  const inside = target.querySelector('details');
+  if (inside) inside.open = true;
+  target.scrollIntoView({ block: 'center' });
+  target.classList.add('flash');
 }
 
 // Icônes au trait, dessinées ici.
@@ -236,14 +268,25 @@ const BOARD_NAMES = {
 const STATUS = { new: 'Nouvelle', todo: 'À faire', done: 'Réglée' };
 
 function feRequests(d) {
-  return empty(d.requests.map((r) => card(
+  return empty(d.requests.map((r) => anchor(`req-${r.id}`, card(
     el('b', { textContent: `${STATUS[r.status]} · ${r.name ?? 'Joueur sans compte'}` }),
     soft(`${dateTime(r.at)} · build ${r.version || '?'} · ${r.device}`),
     el('p', { textContent: r.message }),
     el('div', { className: 'row' },
       Object.entries(STATUS).filter(([k]) => k !== r.status).map(([k, label]) => button(label, act(() => fe('fishing/request', { id: r.id, status: k })))),
       button('Supprimer', act(async () => confirm('Supprimer ce message ?') && fe('fishing/request', { id: r.id, status: 'delete' })), 'bad')),
-  )), 'Aucune demande. Elles arrivent par le bouton « Nous écrire » du jeu.');
+  ))), 'Aucune demande. Elles arrivent par le bouton « Nous écrire » du jeu.');
+}
+
+const hideFromBoards = (p) => act(async () => confirm(`Retirer ${p.name} des classements ? Sa partie reste.`) && fe('fishing/player', { id: p.id, action: 'hide' }));
+
+function feFlags(d) {
+  return empty(d.flags.map((f) => anchor(`flag-${f.id}-${f.kind}`, card(
+    el('b', { textContent: f.name }), el('p', { textContent: f.text }),
+    el('div', { className: 'row' },
+      button('C\'est normal', act(() => fe('fishing/flag', { id: f.id, kind: f.kind, value: f.value }))),
+      button('Voir la fiche', () => goTo('fishing', `p-${f.id}`)),
+      button('Retirer du classement', hideFromBoards(f), 'bad'))))), 'Aucune suspicion.');
 }
 
 const GIFTS = [['gold', 'Or'], ['scales', 'Écailles'], ['pearls', 'Perles'], ['nacre', 'Nacre noire']];
@@ -272,7 +315,7 @@ function feGift(d) {
 }
 
 function fePlayers(d) {
-  return empty(d.players.map((p) => card(
+  return empty(d.players.map((p) => anchor(`p-${p.id}`, card(
     el('details', {},
       el('summary', {}, el('b', { textContent: p.name }), ` · niveau ${p.level ?? '?'}${p.hidden ? ' · hors classement' : ''}`, soft(`Vu ${dateTime(p.seen_at)} · ${p.device ?? '?'}`)),
       table(['', ''], [
@@ -290,7 +333,7 @@ function fePlayers(d) {
         })),
         button(p.hidden ? 'Remettre au classement' : 'Retirer du classement', act(async () =>
           (p.hidden || confirm(`Retirer ${p.name} des classements ? Sa partie reste.`)) && fe('fishing/player', { id: p.id, action: p.hidden ? 'show' : 'hide' })), p.hidden ? '' : 'bad')),
-    ))), 'Aucun joueur.');
+    )))), 'Aucun joueur.');
 }
 
 function feBoards(d) {
@@ -305,16 +348,37 @@ const fishing = {
   name: 'Fishing Evolved',
   load: () => fe(`fishing?tz=${tz()}`),
   summary(d) {
-    const todayCount = d.days.find((r) => r.d === today())?.n ?? 0;
     const newWeek = d.created.filter((r) => r.d > today() - 7).reduce((a, r) => a + r.n, 0);
+    const dayOf = (t) => Math.floor((t + tz() * 60_000) / DAY);
+    const line = (p) => [p.name, `Niveau ${p.level ?? '?'} · ${p.device ?? '?'} · vu ${dateTime(p.seen_at)}`, `p-${p.id}`];
+    const among = (ids) => d.players.filter((p) => ids.includes(p.id));
+    const list = (name, players) => () => sheet(name, players.map(line), 'fishing');
+    const requests = (name, status) => {
+      const found = d.requests.filter((r) => r.status === status);
+      return [found.length, name, () => sheet(name[0].toUpperCase() + name.slice(1), found.map((r) => [r.name ?? 'Joueur sans compte', r.message, `req-${r.id}`]), 'fishing')];
+    };
     return {
-      tiles: [[d.online, 'connectés'], [todayCount, 'actifs aujourd\'hui'], [d.players.length, 'joueurs'], [newWeek, 'nouveaux en 7 jours'], [d.requests.filter((r) => r.status === 'new').length, 'demandes nouvelles'], [d.requests.filter((r) => r.status === 'todo').length, 'à faire']],
+      tiles: [
+        [d.online.length, 'connectés', list('Connectés', among(d.online))],
+        [d.today.length, 'actifs aujourd\'hui', list('Actifs aujourd\'hui', among(d.today))],
+        [d.players.length, 'joueurs', list('Joueurs', d.players)],
+        [newWeek, 'nouveaux en 7 jours', list('Nouveaux en 7 jours', d.players.filter((p) => dayOf(p.created_at) > today() - 7))],
+        requests('demandes nouvelles', 'new'),
+        requests('à faire', 'todo'),
+      ],
       daily: lastDays(d.days),
     };
+  },
+  alerts(d) {
+    return [
+      ...d.flags.map((f) => ({ bad: true, title: `Suspicion de triche : ${f.name}`, text: f.text, key: `flag-${f.id}-${f.kind}` })),
+      ...d.requests.filter((r) => r.status === 'new').map((r) => ({ title: `Message de ${r.name ?? 'un joueur sans compte'}`, text: r.message, at: r.at, key: `req-${r.id}` })),
+    ];
   },
   render(d) {
     return [
       tiles(this.summary(d).tiles),
+      ...(d.flags.length ? [title('Suspicions de triche'), ...feFlags(d)] : []),
       chart('Connectés par heure (48 h)', lastHours(d.hours)),
       chart('Joueurs actifs par jour (30 j)', lastDays(d.days)),
       chart('Nouveaux joueurs par jour (30 j)', lastDays(d.created)),
@@ -367,6 +431,9 @@ const ALERTS = {
 // Au-delà de 1 To, c'est le compte de l'administrateur : pas de limite.
 const space = (u) => (u.limit_bytes >= 1024 ** 4 ? `${mo(u.used_bytes)} · sans limite` : `${mo(u.used_bytes)} / ${mo(u.limit_bytes)}`);
 
+const openReports = (d) => d.reports.filter((r) => r.status === 'open');
+const markRead = (id) => store.set('rmthRead', [...(store.get('rmthRead') ?? []), id]);
+
 const rmth = {
   id: 'rmth',
   name: 'RMTH',
@@ -382,23 +449,47 @@ const rmth = {
     return { ...dash, week, all, feedback, reports, suggestions, alerts, banned, usage, crashes, storage: storage[0] ?? {} };
   },
   summary(d) {
-    const days = d.days.map((r) => ({ d: r.d, n: r.n }));
-    const thisHour = d.hours.find((r) => r.h === Math.floor(Date.now() / HOUR))?.n ?? 0;
+    const since = (t, from) => Date.parse(t) >= from;
+    const hour = Math.floor(Date.now() / HOUR) * HOUR;
+    const midnight = new Date().setHours(0, 0, 0, 0);
+    const line = (u) => [u.who, `${u.anonymous ? 'Démo · ' : ''}${u.answers} pages · vu ${dateTime(u.last_seen_at)}`, `u-${u.reader_code}`];
+    const list = (name, users) => [users.length, name.toLowerCase(), () => sheet(name, users.map(line), 'rmth')];
+    const ideas = d.feedback.map((f) => [f.who, f.title || f.message, `fb-${f.id}`]);
+    const todo = [
+      ...openReports(d).map((r) => [`Signalement de ${r.reporter ?? '?'}`, r.comment_text ?? r.reported_text ?? '', `rep-${r.id}`]),
+      ...d.suggestions.filter((s) => s.status === 'pending').map((s) => [`Question de ${s.who ?? '?'}`, s.text, `sug-${s.id}`]),
+    ];
     return {
-      tiles: [[thisHour, 'actifs cette heure'], [days.find((r) => r.d === today())?.n ?? 0, 'actifs aujourd\'hui'], [d.users.length, 'comptes'],
-        [d.users.filter((u) => Date.parse(u.created_at) > Date.now() - 7 * DAY).length, 'nouveaux en 7 jours'],
-        [d.feedback.length, 'idées et soucis'], [d.reports.filter((r) => r.status === 'open').length + d.suggestions.filter((s) => s.status === 'pending').length, 'à traiter']],
-      daily: lastDays(days),
+      tiles: [
+        list('Actifs cette heure', d.users.filter((u) => since(u.last_seen_at, hour))),
+        list('Actifs aujourd\'hui', d.users.filter((u) => since(u.last_seen_at, midnight))),
+        list('Comptes', d.users),
+        list('Nouveaux en 7 jours', d.users.filter((u) => since(u.created_at, Date.now() - 7 * DAY))),
+        [ideas.length, 'idées et soucis', () => sheet('Idées et soucis', ideas, 'rmth')],
+        [todo.length, 'à traiter', () => sheet('À traiter', todo, 'rmth')],
+      ],
+      daily: lastDays(d.days),
     };
   },
+  alerts(d) {
+    const read = store.get('rmthRead') ?? [];
+    return [
+      ...d.alerts.filter((a) => !a.handled_at).map((a) => ({ bad: true, title: `Alerte de sécurité : ${a.who ?? 'compte supprimé'}`, text: `${ALERTS[a.action] ?? a.action} : ${a.hits}`, at: Date.parse(a.created_at), key: `sec-${a.id}` })),
+      ...openReports(d).map((r) => ({ bad: true, title: `Signalement de ${r.reporter ?? '?'}`, text: r.comment_text ?? r.reported_text ?? '', at: Date.parse(r.created_at), key: `rep-${r.id}` })),
+      ...d.feedback.filter((f) => !read.includes(f.id)).map((f) => ({ title: `Idée ou souci de ${f.who}`, text: f.title || f.message, at: Date.parse(f.created_at), key: `fb-${f.id}` })),
+      ...d.suggestions.filter((s) => s.status === 'pending').map((s) => ({ title: `Question proposée par ${s.who ?? '?'}`, text: s.text, at: Date.parse(s.created_at), key: `sug-${s.id}` })),
+      ...(d.crashes.length ? [{ title: `${d.crashes.length} plantage${d.crashes.length > 1 ? 's' : ''}`, text: d.crashes[0].error.slice(0, 120), key: 'crashes' }] : []),
+    ];
+  },
   render(d) {
-    const open = d.reports.filter((r) => r.status === 'open');
+    const open = openReports(d);
+    const read = store.get('rmthRead') ?? [];
     const by = (status) => d.suggestions.filter((s) => s.status === status);
-    const suggestion = (s) => card(
+    const suggestion = (s) => anchor(`sug-${s.id}`, card(
       el('p', { textContent: s.text }), s.text_en && s.text_en !== s.text ? soft(s.text_en) : null, soft(`${s.who ?? ''} · ${dateTime(s.created_at)}`),
       s.status === 'published' ? null : el('div', { className: 'row' },
         button(s.status === 'pending' ? 'Accepter' : 'Modifier', decide(s, true)),
-        button(s.status === 'pending' ? 'Refuser' : 'Retirer', decide(s, false), 'bad')));
+        button(s.status === 'pending' ? 'Refuser' : 'Retirer', decide(s, false), 'bad'))));
     const board = this.week ? d.week : d.all;
     return [
       tiles(this.summary(d).tiles),
@@ -406,17 +497,19 @@ const rmth = {
       chart('Comptes actifs par jour (30 j)', lastDays(d.days)),
 
       title('Idées et soucis'),
-      ...empty(d.feedback.map((f) => card(
+      ...empty(d.feedback.map((f) => anchor(`fb-${f.id}`, card(
         el('b', { textContent: f.title || 'Sans titre' }), soft(`${f.who} · ${dateTime(f.created_at)} · ${f.app_version} · ${f.device}`), el('p', { textContent: f.message }),
-        button('Effacer', act(async () => confirm('Effacer ce message ?') && rpc('admin_delete_feedback', { p_id: f.id })), 'bad'))), 'Aucun message.'),
+        el('div', { className: 'row' },
+          read.includes(f.id) ? null : button('Marquer comme lu', act(async () => markRead(f.id), 'Lu.')),
+          button('Effacer', act(async () => confirm('Effacer ce message ?') && rpc('admin_delete_feedback', { p_id: f.id })), 'bad'))))), 'Aucun message.'),
 
       title('Signalements'),
-      ...empty(open.map((r) => card(
+      ...empty(open.map((r) => anchor(`rep-${r.id}`, card(
         el('p', { textContent: r.comment_text ?? r.reported_text ?? '(mot déjà effacé)' }),
         soft(`Écrit par ${r.comment_author ?? '?'} · signalé par ${r.reporter ?? '?'} · ${dateTime(r.created_at)}${r.reason ? ` · ${r.reason}` : ''}`),
         el('div', { className: 'row' },
           button('Ignorer', act(() => rpc('admin_handle_report', { p_report_id: r.id, p_remove: false }))),
-          button('Retirer le mot', act(async () => confirm('Retirer ce mot ?') && rpc('admin_handle_report', { p_report_id: r.id, p_remove: true })), 'bad')))), 'Aucun signalement en attente.'),
+          button('Retirer le mot', act(async () => confirm('Retirer ce mot ?') && rpc('admin_handle_report', { p_report_id: r.id, p_remove: true })), 'bad'))))), 'Aucun signalement en attente.'),
       el('details', {}, el('summary', { textContent: 'Déjà traités' }), d.reports.filter((r) => r.status !== 'open').slice(0, 20).map((r) => card(
         el('p', { textContent: r.comment_text ?? r.reported_text ?? '(mot déjà effacé)' }),
         soft(`${r.status === 'removed' ? 'Mot retiré' : 'Ignoré'} · écrit par ${r.comment_author ?? '?'} · signalé par ${r.reporter ?? '?'} · ${dateTime(r.created_at)}${r.reason ? ` · ${r.reason}` : ''}`)))),
@@ -426,14 +519,16 @@ const rmth = {
       el('details', {}, el('summary', { textContent: 'Déjà publiées' }), by('published').slice(0, 10).map(suggestion)),
 
       title('Comptes'),
-      ...d.users.map((u) => card(el('details', {},
+      ...d.users.map((u) => anchor(`u-${u.reader_code}`, card(el('details', {},
         el('summary', {}, el('b', { textContent: u.who }), u.anonymous ? ' · démo' : '', soft(`Vu ${dateTime(u.last_seen_at)}`)),
-        table(['', ''], [['Inscrit', dateTime(u.created_at)], ['Code lecteur', u.reader_code], ['Pages écrites', u.answers], ['Familles', u.families]])))),
+        table(['', ''], [['Inscrit', dateTime(u.created_at)], ['Code lecteur', u.reader_code], ['Pages écrites', u.answers], ['Familles', u.families]]))))),
       el('h3', { textContent: 'Alertes de sécurité' }),
-      ...empty(d.alerts.slice(0, 20).map((a) => card(
+      ...empty(d.alerts.slice(0, 20).map((a) => anchor(`sec-${a.id}`, card(
         el('b', { textContent: a.who ?? 'Compte supprimé' }), soft(`${ALERTS[a.action] ?? a.action} : ${a.hits} · ${dateTime(a.created_at)}`),
         soft(a.blocked_until && Date.parse(a.blocked_until) > Date.now() ? 'Compte suspendu (lecture seule) pour 24 heures.' : 'Plus suspendu.'),
-        a.blocked_until && Date.parse(a.blocked_until) > Date.now() ? button('Débloquer', act(() => rpc('admin_unblock', { p_user_id: a.user_id }))) : null)), 'Aucune alerte.'),
+        a.blocked_until && Date.parse(a.blocked_until) > Date.now() ? button('Débloquer', act(() => rpc('admin_unblock', { p_user_id: a.user_id }))) : null,
+        // La même fonction classe l'alerte et lève la suspension s'il en reste une.
+        !a.handled_at && !(Date.parse(a.blocked_until) > Date.now()) ? button('C\'est vu', act(() => rpc('admin_unblock', { p_user_id: a.user_id }))) : null))), 'Aucune alerte.'),
       el('h3', { textContent: 'Comptes bannis' }),
       ...empty(d.banned.map((b) => card(el('b', { textContent: b.label }), soft(`Depuis le ${dateTime(b.created_at)}`), button('Débannir', act(() => rpc('admin_unban', { p_id: b.id }))))), 'Aucun compte banni.'),
       button('Bannir un compte', act(async () => {
@@ -448,6 +543,7 @@ const rmth = {
       card(table(['', 'Écrivain', 'Pages'], board.map((e, i) => [i + 1, e.who, e.answers]))),
 
       title('Technique'),
+      anchor('crashes', el('div')),
       card(soft(`Photos et voix : ${mo(d.storage.used_bytes ?? 0)} sur 1 024 Mo · base : ${mo(d.storage.db_bytes ?? 0)} sur 500 Mo`),
         (d.storage.used_bytes ?? 0) >= 0.8 * 1024 ** 3 || (d.storage.db_bytes ?? 0) >= 0.8 * 500 * 1024 ** 2 ? el('b', { textContent: 'Attention : plus de 80 % de l\'offre gratuite est utilisée.' }) : null,
         el('details', {}, el('summary', { textContent: 'Place par compte' }), table(['Compte', 'Place'], d.usage.map((u) => [u.who ?? 'Sans nom', space(u)])))),
@@ -488,7 +584,21 @@ async function show(id, reload = false) {
     section.dataset.app = a.id;
     return section;
   });
-  view.replaceChildren(...blocks.flat(2).filter(Boolean));
+  view.replaceChildren(...[id === 'home' ? alertBox(wanted) : null, ...blocks.flat(2)].filter(Boolean));
+}
+
+/// En tête de l'accueil : tout ce qui attend une réponse, toutes applis confondues, les soupçons d'abord.
+function alertBox(apps) {
+  const all = apps.flatMap((a) => (data[a.id].d ? a.alerts(data[a.id].d).map((x) => ({ ...x, app: a })) : []))
+    .sort((x, y) => Boolean(y.bad) - Boolean(x.bad) || (y.at ?? 0) - (x.at ?? 0));
+  if (!all.length) return el('div', { className: 'soft calm', textContent: 'Aucune alerte en attente.' });
+  return el('section', {}, title(`Alertes (${all.length})`), all.map((x) => {
+    const b = entry(x.title, `${x.app.name}${x.at ? ` · ${dateTime(x.at)}` : ''} · ${x.text}`, () => goTo(x.app.id, x.key));
+    b.classList.add('alert');
+    if (x.bad) b.classList.add('bad');
+    b.dataset.app = x.app.id;
+    return b;
+  }));
 }
 
 /// Le « G » de Google, dessiné ici : la page ne charge rien d'ailleurs.
