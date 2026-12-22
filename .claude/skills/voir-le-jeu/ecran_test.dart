@@ -35,6 +35,7 @@ import 'package:fishing_evolved/ui/endgame_sheets.dart'
     show showAquariumSheet, showConstellationsSheet, showEstateSheet, showMonumentsSheet, showPrepareSheet;
 import 'package:fishing_evolved/ui/fx.dart' show showAscensionFx;
 import 'package:fishing_evolved/ui/account_sheet.dart';
+import 'package:fishing_evolved/ui/gift_dialog.dart';
 import 'package:fishing_evolved/ui/home_screen.dart';
 import 'package:fishing_evolved/ui/port.dart';
 import 'package:fishing_evolved/ui/profile_sheet.dart';
@@ -90,6 +91,7 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
   'bestiaire': showBestiarySheet,
   'quai': showFleetSheet,
   'reglages': (c, p) => showSettingsSheet(c, player: p),
+  'cadeau': (c, p) => showGift(c, Gift({'gold': 5000000, 'scales': 200, 'pearls': 50, 'nacre': 0, 'message': 'Bravo pour le boss du volcan !'})),
   'message': (c, p) => askMessage(c, (_) async {}),
   'port': (c, p) {
     _town(p);

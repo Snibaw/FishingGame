@@ -211,6 +211,27 @@ function feRequests(d) {
   )), 'Aucune demande. Elles arrivent par le bouton « Nous écrire » du jeu.');
 }
 
+const GIFTS = [['gold', 'Or'], ['scales', 'Écailles'], ['pearls', 'Perles'], ['nacre', 'Nacre noire']];
+const giftText = (g) => [...GIFTS.filter(([k]) => g[k] > 0).map(([k, label]) => `${number.format(g[k])} ${label.toLowerCase()}`), g.message && `« ${g.message} »`].filter(Boolean).join(' · ');
+
+/// Choisir un pseudo, lui offrir des ressources et/ou un message qui s'affiche en grand chez lui.
+function feGift(d) {
+  const who = el('select', {}, d.players.map((p) => el('option', { value: p.id, textContent: p.name })));
+  const inputs = GIFTS.map(([key, label]) => [key, el('input', { type: 'number', min: 0, step: 1, inputMode: 'numeric', placeholder: label })]);
+  const message = el('textarea', { rows: 2, maxLength: 300, placeholder: 'Message en grand sur son écran (facultatif)' });
+  const send = act(async () => {
+    const gift = { id: who.value, message: message.value.trim(), ...Object.fromEntries(inputs.map(([k, i]) => [k, Math.floor(Number(i.value) || 0)])) };
+    if (!confirm(`Envoyer à ${who.selectedOptions[0].textContent} : ${giftText(gift)} ?`)) return false;
+    await fe('fishing/gift', gift);
+  }, 'Envoyé.');
+  return [
+    card(el('div', { className: 'form' }, who, inputs.map(([, i]) => i), message, button('Envoyer', send, 'main'))),
+    ...d.gifts.map((g) => card(el('b', { textContent: g.name }), soft(`${giftText(g)} · ${g.claimed_at ? `reçu ${dateTime(g.claimed_at)}` : 'en attente'}`),
+      g.claimed_at ? null : button('Annuler', act(() => fe('fishing/gift', { cancel: g.id })), 'bad'))),
+    soft('Reçu quand le joueur est sur l\'accueil du jeu, à jour et connecté à son compte.'),
+  ];
+}
+
 function fePlayers(d) {
   return empty(d.players.map((p) => card(
     el('details', {},
@@ -259,6 +280,7 @@ const fishing = {
       chart('Joueurs actifs par jour (30 j)', lastDays(d.days)),
       chart('Nouveaux joueurs par jour (30 j)', lastDays(d.created)),
       title('Demandes'), ...feRequests(d),
+      title('Cadeaux et messages'), ...feGift(d),
       title('Joueurs'), ...fePlayers(d),
       title('Classements'), ...feBoards(d),
       soft('Seuls les joueurs avec un compte sont visibles. Présence comptée depuis l\'installation du tableau de bord.'),

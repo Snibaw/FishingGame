@@ -23,4 +23,7 @@ svg rect.bar { fill: var(--bar); } svg rect.hit { fill: transparent; } svg line 
 table { border-collapse: collapse; width: 100%; font-size: 14px; } td, th { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); }
 details summary { cursor: pointer; }
 #toast { position: fixed; left: 12px; right: 12px; bottom: 16px; background: var(--ink); color: var(--page); border-radius: 12px; padding: 12px; text-align: center; }
+.form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.form select, .form textarea, .form button { grid-column: 1 / -1; }
+.form input { min-width: 0; }
 [hidden] { display: none !important; }

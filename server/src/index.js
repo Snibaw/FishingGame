@@ -85,6 +85,14 @@ async function sendRequest(request, env, me) {
   return json({ ok: true }, 201);
 }
 
+/// Les cadeaux qui attendent, marqués donnés dans la même écriture : un seul appareil les reçoit.
+async function claimGifts(env, me) {
+  const { results } = await env.DB.prepare(
+    'UPDATE gifts SET claimed_at = ? WHERE player_id = ? AND claimed_at IS NULL RETURNING id, gold, scales, pearls, nacre, message',
+  ).bind(Date.now(), me.id).all();
+  return json({ gifts: results.sort((a, b) => a.id - b.id) });
+}
+
 async function openSession(env, playerId, device) {
   const token = randomText('abcdefghijkmnpqrstuvwxyz23456789', 40);
   return { token, insert: env.DB.prepare('INSERT INTO sessions (token_hash, player_id, device, created_at) VALUES (?, ?, ?, ?)')
@@ -194,7 +202,7 @@ async function logout(env, me) {
 async function deleteAccount(env, me) {
   await env.DB.batch([
     ...crewWipe(env, me),
-    ...['activity', 'requests', 'profiles', 'towns', 'scores', 'old_saves', 'saves', 'sessions'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
+    ...['activity', 'requests', 'gifts', 'profiles', 'towns', 'scores', 'old_saves', 'saves', 'sessions'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
     env.DB.prepare('DELETE FROM players WHERE id = ?').bind(me.id),
   ]);
   return json({ ok: true });
@@ -341,6 +349,7 @@ async function route(request, env) {
   if (at === 'GET /api/town') return readTown(url, env);
   if (at === 'GET /api/profile') return readProfile(url, env);
   const mine = {
+    'POST /api/gifts/claim': () => claimGifts(env, me),
     'POST /api/rename': () => rename(request, env, me),
     'DELETE /api/google': () => unlinkGoogle(env, me),
     'POST /api/code': () => renewCode(env, me),

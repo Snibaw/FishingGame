@@ -8,6 +8,7 @@ const DAY = 86_400_000;
 const SLOT = 600_000; // 10 minutes, comme dans server/src/index.js
 const SESSION = 90 * DAY;
 const KEPT = 90 * DAY;
+const MAX_GIFT = { gold: 9e15, scales: 1e9, pearls: 1e9, nacre: 1e6 };
 
 async function sha256(text) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -46,7 +47,7 @@ async function fishing(url, env) {
   await env.DB.prepare('DELETE FROM activity WHERE slot < ?').bind(Math.floor((now - KEPT) / SLOT)).run();
   const q = (sql, ...args) => env.DB.prepare(sql).bind(...args);
   const since = Math.floor((now - 30 * DAY) / SLOT);
-  const [online, hours, days, created, players, scores, requests] = (await env.DB.batch([
+  const [online, hours, days, created, players, scores, requests, gifts] = (await env.DB.batch([
     q('SELECT COUNT(DISTINCT player_id) AS n FROM activity WHERE slot >= ?', Math.floor(now / SLOT) - 1),
     q('SELECT slot / 6 AS h, COUNT(DISTINCT player_id) AS n FROM activity WHERE slot >= ? GROUP BY h', Math.floor((now - 2 * DAY) / SLOT)),
     q(`SELECT (slot * ${SLOT} + ?1) / ${DAY} AS d, COUNT(DISTINCT player_id) AS n FROM activity WHERE slot >= ?2 GROUP BY d`, shift, since),
@@ -61,6 +62,7 @@ async function fishing(url, env) {
     q('SELECT s.board, s.value, p.id, p.name, p.hidden FROM scores s JOIN players p ON p.id = s.player_id ORDER BY s.board, s.value DESC, s.at LIMIT 2000'),
     q(`SELECT r.id, r.message, r.version, r.device, r.at, r.status, p.name FROM requests r LEFT JOIN players p ON p.id = r.player_id
        ORDER BY r.status = 'done', r.at DESC LIMIT 200`),
+    q(`SELECT g.*, p.name FROM gifts g JOIN players p ON p.id = g.player_id ORDER BY g.claimed_at IS NOT NULL, g.id DESC LIMIT 50`),
   ])).map((r) => r.results);
   return json({
     now,
@@ -71,6 +73,7 @@ async function fishing(url, env) {
     players: players.map(({ slot, ...p }) => ({ ...p, seen_at: slot ? slot * SLOT : p.saved_at ?? p.created_at })),
     scores,
     requests,
+    gifts,
   });
 }
 
@@ -101,6 +104,27 @@ async function player(request, env) {
   return json({ ok: true });
 }
 
+/// Des ressources à dépenser et/ou un message, pour un joueur. Il les reçoit à sa prochaine visite sur l'accueil.
+async function gift(request, env) {
+  const b = await readBody(request);
+  if (b.cancel !== undefined) {
+    const r = await env.DB.prepare('DELETE FROM gifts WHERE id = ? AND claimed_at IS NULL').bind(Number(b.cancel)).run();
+    if (!r.meta.changes) throw new Refusal(409, 'Trop tard, il a déjà été reçu.');
+    return json({ ok: true });
+  }
+  const amounts = Object.entries(MAX_GIFT).map(([k, max]) => {
+    const v = b[k] ?? 0;
+    if (!Number.isInteger(v) || v < 0 || v > max) throw new Refusal(400, 'Quantité impossible.');
+    return v;
+  });
+  const message = typeof b.message === 'string' ? b.message.trim().slice(0, 300) : '';
+  if (!message && !amounts.some(Boolean)) throw new Refusal(400, 'Rien à envoyer.');
+  if (typeof b.id !== 'string' || !await env.DB.prepare('SELECT 1 FROM players WHERE id = ?').bind(b.id).first()) throw new Refusal(404, 'Joueur introuvable.');
+  await env.DB.prepare('INSERT INTO gifts (player_id, gold, scales, pearls, nacre, message, at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(b.id, ...amounts, message, Date.now()).run();
+  return json({ ok: true }, 201);
+}
+
 async function route(request, env) {
   const url = new URL(request.url);
   const at = `${request.method} ${url.pathname}`;
@@ -109,6 +133,7 @@ async function route(request, env) {
   if (at === 'GET /api/fishing') return fishing(url, env);
   if (at === 'POST /api/fishing/request') return request_(request, env);
   if (at === 'POST /api/fishing/player') return player(request, env);
+  if (at === 'POST /api/fishing/gift') return gift(request, env);
   if (at === 'POST /api/logout') {
     await env.DB.prepare('DELETE FROM admin_sessions WHERE token_hash = ?').bind(session).run();
     return json({ ok: true });

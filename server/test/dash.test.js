@@ -74,6 +74,11 @@ test('données, demandes et classement', async () => {
   const after_ = await call('fishing?tz=60', t);
   assert.equal(after_.requests[0].status, 'todo');
   assert.deepEqual([after_.players[0].name, after_.players[0].hidden], ['Mousse', 1]);
+  assert.equal((await call('fishing/gift', t, { id: 'p1' })).status, 400);
+  assert.equal((await call('fishing/gift', t, { id: 'p1', gold: -5 })).status, 400);
+  assert.equal((await call('fishing/gift', t, { id: 'p1', pearls: 10, message: 'Coucou' })).status, 201);
+  const [g] = (await call('fishing', t)).gifts;
+  assert.deepEqual([g.pearls, g.message, g.claimed_at], [10, 'Coucou', null]);
   await call('logout', t, {});
   assert.equal((await call('fishing', t)).status, 401);
 });
