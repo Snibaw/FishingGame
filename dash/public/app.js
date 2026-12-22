@@ -359,6 +359,13 @@ const decide = (s, accept) => act(async () => {
 
 const BAN_ANSWERS = { inconnu: 'Aucun compte avec cet e-mail ou ce code.', admin: 'On ne peut pas bannir un administrateur.', deja: 'Ce compte est déjà banni.' };
 const mo = (bytes) => `${Math.round(bytes / 1048576)} Mo`;
+const ALERTS = {
+  answers: 'pages enregistrées', comments: 'petits mots', reactions: 'réactions', join: 'codes de famille essayés', invite: 'invitations',
+  media: 'photos ou voix', custom_questions: 'questions posées', family_code: 'codes de famille demandés', create_family: 'familles créées',
+  media_quota: 'Mo de photos et de voix', media_day: 'Mo de photos et de voix', drafts: 'brouillons', family_preview: 'codes de famille regardés',
+};
+// Au-delà de 1 To, c'est le compte de l'administrateur : pas de limite.
+const space = (u) => (u.limit_bytes >= 1024 ** 4 ? `${mo(u.used_bytes)} · sans limite` : `${mo(u.used_bytes)} / ${mo(u.limit_bytes)}`);
 
 const rmth = {
   id: 'rmth',
@@ -410,6 +417,9 @@ const rmth = {
         el('div', { className: 'row' },
           button('Ignorer', act(() => rpc('admin_handle_report', { p_report_id: r.id, p_remove: false }))),
           button('Retirer le mot', act(async () => confirm('Retirer ce mot ?') && rpc('admin_handle_report', { p_report_id: r.id, p_remove: true })), 'bad')))), 'Aucun signalement en attente.'),
+      el('details', {}, el('summary', { textContent: 'Déjà traités' }), d.reports.filter((r) => r.status !== 'open').slice(0, 20).map((r) => card(
+        el('p', { textContent: r.comment_text ?? r.reported_text ?? '(mot déjà effacé)' }),
+        soft(`${r.status === 'removed' ? 'Mot retiré' : 'Ignoré'} · écrit par ${r.comment_author ?? '?'} · signalé par ${r.reporter ?? '?'} · ${dateTime(r.created_at)}${r.reason ? ` · ${r.reason}` : ''}`)))),
 
       title('Questions proposées'), ...empty(by('pending').map(suggestion), 'Aucune question en attente.'),
       el('h3', { textContent: `File de la semaine (${by('accepted').length})` }), ...by('accepted').map(suggestion),
@@ -421,10 +431,11 @@ const rmth = {
         table(['', ''], [['Inscrit', dateTime(u.created_at)], ['Code lecteur', u.reader_code], ['Pages écrites', u.answers], ['Familles', u.families]])))),
       el('h3', { textContent: 'Alertes de sécurité' }),
       ...empty(d.alerts.slice(0, 20).map((a) => card(
-        el('b', { textContent: a.who ?? 'Compte supprimé' }), soft(`${a.action} : ${a.hits} · ${dateTime(a.created_at)}`),
+        el('b', { textContent: a.who ?? 'Compte supprimé' }), soft(`${ALERTS[a.action] ?? a.action} : ${a.hits} · ${dateTime(a.created_at)}`),
+        soft(a.blocked_until && Date.parse(a.blocked_until) > Date.now() ? 'Compte suspendu (lecture seule) pour 24 heures.' : 'Plus suspendu.'),
         a.blocked_until && Date.parse(a.blocked_until) > Date.now() ? button('Débloquer', act(() => rpc('admin_unblock', { p_user_id: a.user_id }))) : null)), 'Aucune alerte.'),
       el('h3', { textContent: 'Comptes bannis' }),
-      ...empty(d.banned.map((b) => card(el('b', { textContent: b.label }), ' ', button('Débannir', act(() => rpc('admin_unban', { p_id: b.id }))))), 'Aucun compte banni.'),
+      ...empty(d.banned.map((b) => card(el('b', { textContent: b.label }), soft(`Depuis le ${dateTime(b.created_at)}`), button('Débannir', act(() => rpc('admin_unban', { p_id: b.id }))))), 'Aucun compte banni.'),
       button('Bannir un compte', act(async () => {
         const target = prompt('E-mail ou code lecteur du compte à bannir')?.trim();
         if (!target || !confirm(`Bannir « ${target} » ? Ce compte n'aura plus accès à rien.`)) return false;
@@ -438,7 +449,8 @@ const rmth = {
 
       title('Technique'),
       card(soft(`Photos et voix : ${mo(d.storage.used_bytes ?? 0)} sur 1 024 Mo · base : ${mo(d.storage.db_bytes ?? 0)} sur 500 Mo`),
-        el('details', {}, el('summary', { textContent: 'Place par compte' }), table(['Compte', 'Place'], d.usage.map((u) => [u.who ?? 'Sans nom', mo(u.used_bytes)])))),
+        (d.storage.used_bytes ?? 0) >= 0.8 * 1024 ** 3 || (d.storage.db_bytes ?? 0) >= 0.8 * 500 * 1024 ** 2 ? el('b', { textContent: 'Attention : plus de 80 % de l\'offre gratuite est utilisée.' }) : null,
+        el('details', {}, el('summary', { textContent: 'Place par compte' }), table(['Compte', 'Place'], d.usage.map((u) => [u.who ?? 'Sans nom', space(u)])))),
       ...empty(d.crashes.map((c) => card(el('details', {},
         el('summary', {}, c.error.slice(0, 120), soft(`${dateTime(c.created_at)} · ${c.app_version} · ${c.device}`)), el('p', { textContent: c.stack })))), 'Aucun plantage.'),
       d.crashes.length ? button('Vider les plantages', act(async () => confirm('Vider la liste des plantages ?') && rpc('admin_clear_crashes')), 'bad') : null,
