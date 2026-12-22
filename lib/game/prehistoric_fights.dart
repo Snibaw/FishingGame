@@ -89,6 +89,9 @@ abstract class _HuntFight implements _Fight {
   /// Réinitialise les dangers en cours lorsqu'une Seconde chance sauve le joueur.
   void onSecondChance() {}
 
+  /// Barre rendue par une Seconde chance. Les combats qui comptent des coups (X sur Y) gardent leur compte.
+  double get _secondBar => 0.45;
+
   /// Fin du combat : renvoie true si c'est terminé.
   bool _checkEnd() {
     if (_dead) {
@@ -107,10 +110,10 @@ abstract class _HuntFight implements _Fight {
       return true;
     }
     if (capture <= 0) {
-      if (g.secondChancesLeft > 0) {
+      if (g.secondChancesLeft > 0 && !_isApex) {
         g.secondChancesLeft--;
         g.secondChanceUsed = true;
-        capture = 0.45;
+        capture = _secondBar;
         onSecondChance();
         Feel.heavy();
         Feel.play(Sfx.ferre);

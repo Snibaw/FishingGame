@@ -50,6 +50,11 @@ abstract class _ForgeFight extends _HuntFight {
     canvas.drawCircle(at, r, Paint()..shader = Gradient.radial(at, r, [color.withValues(alpha: a.clamp(0.0, 1.0)), color.withValues(alpha: 0)]));
   }
 
+  void _drawForge(Canvas canvas, Image? img, Rect to) {
+    if (img == null) return;
+    canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), to, Paint()..filterQuality = FilterQuality.medium);
+  }
+
   Offset get _jolt => shake > 0 ? Offset(sin(t * 71), cos(t * 63)) * shake * 9 : Offset.zero;
 }
 
@@ -131,20 +136,7 @@ class _HammerFight extends _ForgeFight {
     final c = _c + _jolt;
     g._drawBossFish(canvas, fish.s, c - Offset(0, _r + 40), length: min(w * 0.58, 230), wobble: t * 5, variant: fish.variant, showMouth: false);
     // L'enclume.
-    final anvil = Path()
-      ..moveTo(c.dx - 92, c.dy + 30)
-      ..lineTo(c.dx + 78, c.dy + 30)
-      ..quadraticBezierTo(c.dx + 116, c.dy + 34, c.dx + 128, c.dy + 46)
-      ..quadraticBezierTo(c.dx + 80, c.dy + 66, c.dx + 44, c.dy + 68)
-      ..lineTo(c.dx + 40, c.dy + 100)
-      ..lineTo(c.dx + 72, c.dy + 122)
-      ..lineTo(c.dx - 72, c.dy + 122)
-      ..lineTo(c.dx - 40, c.dy + 100)
-      ..lineTo(c.dx - 44, c.dy + 66)
-      ..lineTo(c.dx - 92, c.dy + 56)
-      ..close();
-    canvas.drawPath(anvil, Paint()..shader = Gradient.linear(Offset(0, c.dy + 30), Offset(0, c.dy + 122), const [Color(0xFF78909C), Color(0xFF263238)]));
-    canvas.drawPath(anvil, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFF14090A));
+    _drawForge(canvas, Sprites.anvil, Rect.fromLTWH(c.dx - 92, c.dy + 27, 200, 103));
     // Le métal : rouge, puis doré au bon moment. Il s'affine à chaque coup.
     final gold = _wait <= 0 && _gold;
     final metal = gold ? const Color(0xFFFFE082) : Color.lerp(const Color(0xFF8E1B0E), const Color(0xFFFF6D2E), _wait > 0 ? 0.2 : min(1.0, _k))!;
@@ -170,10 +162,7 @@ class _HammerFight extends _ForgeFight {
     canvas.save();
     canvas.translate(c.dx + 104, c.dy - 2);
     canvas.rotate(0.95 * lift - 0.08);
-    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-74, -7, 96, 12), const Radius.circular(5)), Paint()..color = const Color(0xFF8D5A3B));
-    final head = RRect.fromRectAndRadius(const Rect.fromLTWH(-108, -26, 40, 50), const Radius.circular(7));
-    canvas.drawRRect(head, Paint()..color = const Color(0xFFB0BEC5));
-    canvas.drawRRect(head, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFF263238));
+    _drawForge(canvas, Sprites.hammer, const Rect.fromLTWH(-112, -35, 156, 70));
     canvas.restore();
     // La murène crache sa fumée avant le dernier coup.
     if (_kind == 2 && _blow == 2 && _wait <= 0) {
@@ -219,7 +208,8 @@ class _ChimneyFight extends _ForgeFight {
   double get _gold => _top - 0.23 * min(1.2, _wide);
 
   void _launch(_Chimney v, int i) {
-    final rush = (1 + min(0.8, 0.028 * _ramp(28))) * _pace;
+    // Jamais deux fois la même vitesse, pour casser la routine.
+    final rush = (1 + min(0.8, 0.028 * _ramp(28))) * _pace * (0.8 + 0.4 * g.rng.nextDouble());
     v.speed = rush *
         switch (_kind) {
           0 => 0.34,
@@ -399,7 +389,10 @@ class _HeartFight extends _ForgeFight {
   double get _travel => (_finale > 0 ? 0.85 : 1.35) / _rush;
   double get _gap => (_finale > 0 ? 0.6 : (_pairs ? 1.55 : 1.15)) / _rush;
   bool get _pairs => _finale <= 0 && (_kind == 0 || (_kind == 2 && _beats % 3 == 0));
-  double get _half => 0.09 * _wide;
+  /// Typhon et Surtr : un moment doré plus large.
+  double get _half => (_kind == 0 ? 0.09 : 0.125) * _wide;
+  /// Épaisseur de l'anneau doré : la marge réelle, pour les deux derniers.
+  double get _goldWidth => _kind == 0 ? 20 : (2 * _half * (_r - 26) / (_goldAt * _travel)).clamp(30.0, 46.0);
   double _off(_Pulse p) => (p.k - _goldAt) * p.time;
 
   @override
@@ -460,8 +453,9 @@ class _HeartFight extends _ForgeFight {
     final c = _c + _jolt;
     final lit = pulses.any((p) => !p.ghost && _off(p).abs() <= _half);
     _glow(canvas, c, _r * 1.5, const Color(0xFFFF3D00), 0.35 + 0.3 * _beat);
-    canvas.drawCircle(c, _r, Paint()..style = PaintingStyle.stroke..strokeWidth = 20..color = const Color(0xFFFFD54F).withValues(alpha: lit || _hot > 0.3 ? 0.95 : 0.34));
-    g._drawBossFish(canvas, fish.s, c, length: min(_r * 1.55, 200), wobble: t * 5, variant: fish.variant, showMouth: false);
+    canvas.drawCircle(c, _r, Paint()..style = PaintingStyle.stroke..strokeWidth = _goldWidth..color = const Color(0xFFFFD54F).withValues(alpha: lit || _hot > 0.3 ? 0.95 : 0.34));
+    // Surtr est tout en longueur : on le montre plus grand.
+    g._drawBossFish(canvas, fish.s, c, length: _kind == 2 ? _r * 2.3 : min(_r * 1.55, 200), wobble: t * 5, variant: fish.variant, showMouth: false);
     for (final p in pulses) {
       if (p.k <= 0) continue;
       final r = 26 + (_r - 26) * p.k / _goldAt;

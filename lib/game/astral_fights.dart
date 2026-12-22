@@ -19,7 +19,7 @@ class _ConstellationFight extends _HuntFight {
   void _spawnSet() {
     _nodes.clear();
     _next = 0;
-    _maxTimer = g.stats.constellationTime.clamp(2.4, 8.0) * (1 + g.stats.cards.starTime);
+    _maxTimer = g.stats.constellationTime.clamp(2.4, 8.0) * (1 + (g.stats.apexMode && fish.s.boss ? 0 : g.stats.cards.starTime));
     _timer = _maxTimer;
     final left = 44.0, right = g.size.x - 44.0;
     final top = 210.0, bottom = g.size.y - 110.0;

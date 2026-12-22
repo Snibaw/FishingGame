@@ -305,7 +305,7 @@ const List<CardDef> allCards = [
   CardDef('aimant', Tr('Aimant', 'Magnet'), CardFamily.gameplay, CardRarity.rare,
       Tr('Les coffres et bouteilles à moins de {v} m sont attirés vers l\'hameçon.', 'Chests and bottles within {v} m are pulled toward the hook.'), v: [7, 9, 11, 13, 15]),
   CardDef('seconde_chance', Tr('Seconde chance', 'Second Chance'), CardFamily.gameplay, CardRarity.rare,
-      Tr('Si le combat final rate, seul le plus coriace s\'échappe (avec un seul poisson : un nouvel essai). {v} fois par plongée.', 'If you lose the final fight, only the toughest fish escapes (with a single fish: a new try). Uses per dive: {v}.'),
+      Tr('Si le combat final rate, seul le plus coriace s\'échappe (avec un seul poisson : un nouvel essai). {v} fois par plongée. Sans effet contre un boss Apex.', 'If you lose the final fight, only the toughest fish escapes (with a single fish: a new try). Uses per dive: {v}. No effect against an Apex boss.'),
       v: _u11223),
   CardDef('coupe_fil', Tr('Coupe-fil', 'Line Cutter'), CardFamily.gameplay, CardRarity.legendaire,
       Tr('Un bouton ciseaux décroche le dernier poisson accroché et libère son crochet : la plongée continue. {v} fois par plongée.', 'A scissors button releases the last fish you hooked and frees its hook: the dive goes on. Uses per dive: {v}.'),

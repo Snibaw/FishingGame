@@ -202,7 +202,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - Un mini-jeu commencé se finit avant la capture ou le changement de phase. Barre encore pleine à la fin : il est pris.
   Une erreur la fait redescendre et le combat continue. Dans le code : `_midRound`, et `_ramp` pour tout ce qui durcit.
 - Perte continue de la barre : nulle pour le requin grande-gueule, divisée par 3 pour les boss de mer qui le suivent.
-- Mer préhistorique : un boss qui touche une fois l'emporte (la carte Seconde chance sauve encore).
+- Mer préhistorique : un boss qui touche une fois l'emporte (la carte Seconde chance sauve encore, sauf en Apex, où ni elle ni aucune carte n'agit sur les combats de boss).
 - Pendant une descente accélérée, aucun poisson ordinaire ne gêne.
 - Tous les menus sont grands, défilent et se ferment en touchant à côté.
 - Un niveau vendu a toujours un effet (vérifié par `test/progress_test.dart`).

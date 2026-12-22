@@ -2848,7 +2848,7 @@ class _AltarPanel extends StatelessWidget {
                             Text(tr('Boss Apex', 'Apex bosses'), style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
                             Text(
                               unlocked
-                                  ? tr('+150 % d\'or, d\'XP et de nacre, +${Player.apexBossPearls} perles. Encore ${p.apexRemaining} sur ${p.apexTotal}.', '+150% gold, XP and nacre, +${Player.apexBossPearls} pearls. ${p.apexRemaining} of ${p.apexTotal} left.')
+                                  ? tr('+150 % d\'or, d\'XP et de nacre, +${Player.apexBossPearls} perles. Ni Seconde chance ni carte pendant le combat. Encore ${p.apexRemaining} sur ${p.apexTotal}.', '+150% gold, XP and nacre, +${Player.apexBossPearls} pearls. No Second Chance or cards during the fight. ${p.apexRemaining} of ${p.apexTotal} left.')
                                   : (!ascOk
                                       ? tr('À partir de l\'ascension 7', 'From ascension 7')
                                       : tr('Bats tous les boss du monde ($cDone/$cNeed)', 'Beat every boss in this world ($cDone/$cNeed)')),
