@@ -3,7 +3,9 @@ import 'dart:math';
 import '../data/daily.dart';
 import '../data/endgame.dart';
 import '../data/species.dart';
+import '../data/town.dart';
 import '../data/upgrades.dart';
+import '../data/zones.dart';
 import 'player.dart';
 
 /// Tout ce qui s'ajoute à la canne et aux cartes pour une plongée : aquarium, monuments, combos, constellations,
@@ -18,6 +20,7 @@ extension DiveSetup on Player {
     // Chaque boss attend à sa profondeur, dès qu'on l'atteint.
     fx.bosses = true;
     fx.recordDepth = worldBest;
+    fx.mechLevel = ascensions > 0 ? 99 : level;
     fx.known = bestiary.keys.toSet();
     fx.knownVariants = {
       for (final e in bestiary.entries)
@@ -36,6 +39,17 @@ extension DiveSetup on Player {
     var sell = st.sellMultiplier * aquariumGoldMult;
     var bonusAir = 0.0;
     fx.variantLuck *= aquariumVariantMult;
+    if (town.activeDish case final d?) {
+      final b = d.bonus(town.dishForce);
+      switch (d) {
+        case Dish.grillade:
+          sell *= 1 + b;
+        case Dish.bouillabaisse:
+          fx.scaleMult *= 1 + b;
+        case Dish.cafe:
+          bonusAir += b;
+      }
+    }
     final obsLv = monumentLevel(Monument.observatoire);
     if (obsLv > 0) fx.variantLuck *= 1.2 + 0.05 * (obsLv - 1);
     final syn = computeSynergies(activeCards);
@@ -149,11 +163,29 @@ extension DiveSetup on Player {
 
   /// Boss errant : de temps en temps, un boss du monde (hors grands fonds) rôde loin de son repaire.
   (Species, double)? _rollWanderer(Random rng) {
-    if (ascensions < 1 || worldCycleBest < 90 || rng.nextDouble() > 0.06) return null;
-    final pool = bossLadderOf(world).where((b) => b.minDepth < 600 && bestiary.containsKey(b.id)).toList();
+    // Chasseur de boss : il rôde plus souvent, et dès le premier cycle.
+    final rate = stats.cards.wandererRate;
+    if ((ascensions < 1 && rate <= 1) || worldCycleBest < 90 || rng.nextDouble() > 0.06 * rate) return null;
+    final pool = bossLadderOf(world).where((b) => b.minDepth < trenchDepth && bestiary.containsKey(b.id)).toList();
     if (pool.isEmpty) return null;
-    final deepest = min(560.0, worldCycleBest * 0.85);
+    final deepest = min(1120.0, worldCycleBest * 0.85);
     return (pool[rng.nextInt(pool.length)], max(startDepth, 0) + 60 + rng.nextDouble() * max(10, deepest - 60 - startDepth));
+  }
+
+  /// Essai d'un boss : la canne du joueur dans ce monde, au moins à mi-chemin, sans boss errant ni départ différé.
+  DiveStats trialDive(int w, {required bool apex}) {
+    final before = world;
+    world = w;
+    final rod = {
+      for (final u in Upgrade.values)
+        if (u.maxLevel > 0 && u.worlds.contains(w)) u: max(levelOf(u), (u.maxLevel * 0.55).ceil()),
+    };
+    world = before;
+    final s = DiveStats.fromLevels(rod, activeCards, cardLevels, const {}, const {}, w);
+    s.cards
+      ..known = bestiary.keys.toSet()
+      ..bossTutosSeen = bossTutosSeen.toSet();
+    return s.copyWith(apexMode: apex, abyssOpen: true);
   }
 
   /// La plongée de la semaine : une canne prêtée, sans carte ni bonus, dans un monde déjà atteint.
@@ -178,7 +210,7 @@ extension DiveSetup on Player {
 
   /// Score : la profondeur, plus les prises selon leur rareté (doublé par une variante ou une mutation).
   static int weeklyScore(double depth, Iterable<(Rarity, bool, bool)> catches) {
-    var p = depth / 5;
+    var p = depth / 10;
     for (final (r, variant, mutation) in catches) {
       p += const [10, 20, 45, 90, 200][min(4, r.index)] * (variant ? 2 : 1) * (mutation ? 2 : 1);
     }

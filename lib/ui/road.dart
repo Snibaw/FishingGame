@@ -1,0 +1,937 @@
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../data/cards.dart';
+import '../data/road.dart';
+import '../data/species.dart';
+import '../data/variants.dart';
+import '../game/boat_painter.dart';
+import '../game/feel.dart';
+import '../lang.dart';
+import '../state/player.dart';
+import 'boss_book.dart';
+import 'fx.dart' show SunburstPainter, drawPendingCards, showCardUpgradePick;
+import 'sheets.dart' show FishIcon;
+import 'theme.dart';
+
+/// La route des récompenses : une remontée de rivière, du niveau 1 en bas vers le large en haut.
+/// Le bateau est au niveau du joueur, les prochaines récompenses se voient au-dessus.
+Future<void> showRoad(BuildContext context, Player player) => withWallet(
+      context,
+      Navigator.of(context).push(PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 260),
+        reverseTransitionDuration: const Duration(milliseconds: 200),
+        pageBuilder: (_, _, _) => RoadScreen(player: player),
+        transitionsBuilder: (_, a, _, child) => SlideTransition(
+          position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
+          child: child,
+        ),
+      )),
+    );
+
+/// Ce que dit une récompense en un mot ou un nombre.
+String roadLabel(Player p, RoadReward r) {
+  final g = p.roadGains(r);
+  return switch (r.gift) {
+    RoadGift.gold || RoadGift.scales || RoadGift.pearls => shortNumber(g.values.first),
+    RoadGift.boat => tr('Barque', 'Rowboat'),
+    RoadGift.bait => tr('Appât', 'Bait'),
+    RoadGift.duplicate => tr('Doublon', 'Duplicate'),
+    RoadGift.sailor => tr('Marin', 'Sailor'),
+    RoadGift.draw => tr('Carte', 'Card'),
+    RoadGift.chest => tr('Grand coffre', 'Great chest'),
+  };
+}
+
+/// Image d'une récompense : une carte prend la couleur de sa rareté garantie.
+class RoadGiftIcon extends StatelessWidget {
+  const RoadGiftIcon(this.reward, {super.key, this.size = 40});
+  final RoadReward reward;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => switch (reward.gift) {
+        RoadGift.draw => CardLogo(reward.min.color, size: size, symbol: reward.min.index >= CardRarity.legendaire.index ? Icons.workspace_premium_rounded : Icons.star_rounded),
+        RoadGift.duplicate => SizedBox(
+            width: size,
+            height: size,
+            child: Stack(children: [
+              Positioned(left: 0, top: 0, child: CardLogo(const Color(0xFF8FB7C4), size: size * 0.82)),
+              Positioned(right: 0, bottom: 0, child: CardLogo(Sea.teal, size: size * 0.82, symbol: Icons.add_rounded)),
+            ]),
+          ),
+        RoadGift.sailor => CardLogo(Sea.title, size: size, symbol: Icons.anchor_rounded),
+        RoadGift.bait => Icon(Icons.phishing_rounded, size: size, color: Sea.coral),
+        _ => GameIcon(reward.icon, size: size),
+      };
+}
+
+/// La récompense à montrer sur l'accueil : celle qui attend, sinon la prochaine.
+(int, RoadReward) nextRoadReward(Player p) {
+  for (final opens in [true, false]) {
+    final w = p.roadWaiting(opens: opens);
+    if (w.isNotEmpty) return (w.first, roadRewardsAt(w.first).firstWhere((r) => r.gift.opens == opens));
+  }
+  final l = p.nextRoadLevel;
+  return (l, roadRewardsAt(l).first);
+}
+
+enum _Kind { level, region, boat, record }
+
+class _Row {
+  const _Row(this.kind, this.level, [this.region]);
+  final _Kind kind;
+  final int level;
+  final RoadRegion? region;
+
+  double get height => switch (kind) { _Kind.level => 96, _Kind.region => 132, _Kind.boat => 118, _Kind.record => 54 };
+}
+
+class RoadScreen extends StatefulWidget {
+  const RoadScreen({super.key, required this.player});
+  final Player player;
+
+  @override
+  State<RoadScreen> createState() => _RoadScreenState();
+}
+
+class _RoadScreenState extends State<RoadScreen> with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat();
+  final _rng = Random();
+  bool _busy = false;
+  late final ScrollController _scroll;
+  late List<_Row> _rows;
+
+  Player get p => widget.player;
+
+  @override
+  void initState() {
+    super.initState();
+    _rows = _build();
+    var y = 0.0;
+    for (final r in _rows) {
+      if (r.kind == _Kind.boat) break;
+      y += r.height;
+    }
+    // S'il y a des récompenses à prendre plus bas, on ouvre sur la première.
+    final waiting = [...p.roadWaiting(opens: false), ...p.roadWaiting(opens: true)];
+    if (waiting.isNotEmpty) {
+      final low = waiting.reduce(min);
+      var at = 0.0;
+      for (final r in _rows) {
+        if (r.kind == _Kind.level && r.level == low) break;
+        at += r.height;
+      }
+      y = min(y, at);
+    }
+    _scroll = ScrollController(initialScrollOffset: max(0, y - 170));
+  }
+
+  /// Du bas vers le haut : les niveaux qui donnent quelque chose, les régions, le bateau et le record.
+  List<_Row> _build() {
+    final best = p.bestLevelEver, level = p.level;
+    final top = ((max(260, best + 160) / 100).ceil()) * 100;
+    final out = <_Row>[];
+    var boat = false, record = best <= level;
+    for (var l = 1; l <= top; l++) {
+      for (final r in RoadRegion.values) {
+        if (r.from == l) out.add(_Row(_Kind.region, l, r));
+      }
+      if (onRoad(l)) out.add(_Row(_Kind.level, l));
+      if (!boat && l == level) {
+        out.add(_Row(_Kind.boat, l));
+        boat = true;
+      }
+      if (!record && l == best) {
+        out.add(_Row(_Kind.record, l));
+        record = true;
+      }
+    }
+    return out;
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Offset _center(BuildContext c) {
+    final rb = c.findRenderObject() as RenderBox?;
+    return rb == null ? Offset.zero : rb.localToGlobal(rb.size.center(Offset.zero));
+  }
+
+  /// Une seule récompense à la fois : l'animation finit avant la suivante.
+  Future<void> _guard(Future<void> Function() run) async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      await run();
+    } finally {
+      _busy = false;
+    }
+  }
+
+  void _collect(BuildContext from, List<int> levels) {
+    final gains = <String, int>{};
+    for (final l in levels) {
+      p.claimRoad(l, opens: false).forEach((k, v) => gains[k] = (gains[k] ?? 0) + v);
+    }
+    Feel.play(Sfx.pieces);
+    Feel.medium();
+    if (gains.isEmpty) return;
+    Wallet.hold(gains);
+    Wallet.fly(context, _center(from), gains);
+  }
+
+  Future<void> _open(int level) => _guard(() async {
+        final rewards = roadRewardsAt(level).where((r) => r.gift.opens).toList();
+        final picksBefore = p.pendingCardPicks;
+        final duplicate = rewards.any((r) => r.gift == RoadGift.duplicate) && p.doublonTargets.isNotEmpty;
+        final gains = p.claimRoad(level, opens: true);
+        final chest = rewards.any((r) => r.gift == RoadGift.chest);
+        if (gains.isNotEmpty) {
+          Wallet.hold(gains);
+          if (chest && mounted) {
+            await showChestOpening(context, tr('Grand coffre du niveau $level', 'Great chest of level $level'), gains, big: true, card: p.pendingCardPicks > picksBefore);
+          }
+          if (mounted) {
+            final size = MediaQuery.sizeOf(context);
+            Wallet.fly(context, Offset(size.width / 2, size.height / 2), gains);
+          } else {
+            Wallet.release(gains);
+          }
+        }
+        for (var i = p.pendingCardPicks - picksBefore; i > 0 && mounted; i--) {
+          await drawPendingCards(context, p, _rng, one: true);
+        }
+        if (duplicate && mounted) {
+          final targets = [...p.doublonTargets]..shuffle(_rng);
+          final c = await showCardUpgradePick(context, p, targets.take(3).toList(),
+              title: tr('Doublon au choix', 'Duplicate of your choice'),
+              subtitle: tr('Celle que tu choisis reçoit un exemplaire.', 'The one you choose gets one more copy.'),
+              copies: true);
+          if (c != null) {
+            p.giveDuplicate(c.id);
+            Feel.play(Sfx.carteRare);
+          }
+        }
+      });
+
+  Future<void> _milestone() => _guard(() => drawPendingCards(context, p, _rng, one: true));
+
+  @override
+  Widget build(BuildContext context) {
+    final pad = MediaQuery.paddingOf(context);
+    return Scaffold(
+      backgroundColor: const Color(0xFF1C9DB4),
+      body: ListenableBuilder(
+        listenable: p,
+        builder: (context, _) {
+          final piles = p.roadWaiting(opens: false), gifts = p.roadWaiting(opens: true);
+          return Stack(children: [
+            Positioned.fill(
+              child: ListView.builder(
+                controller: _scroll,
+                reverse: true,
+                padding: EdgeInsets.only(bottom: 96 + pad.bottom, top: 150 + pad.top),
+                itemCount: _rows.length,
+                itemExtentBuilder: (i, _) => i < _rows.length ? _rows[i].height : null,
+                itemBuilder: (_, i) => _row(i),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              child: Container(
+                padding: EdgeInsets.fromLTRB(12, pad.top + 62, 12, 14),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0.82, 1], colors: [Color(0xF00C5E73), Color(0x000C5E73)]),
+                ),
+                child: _BigChest(player: p),
+              ),
+            ),
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 12 + pad.bottom,
+              child: Row(children: [
+                Semantics(
+                  button: true,
+                  label: tr('Retour', 'Back'),
+                  child: GestureDetector(
+                    onTap: () {
+                      Feel.play(Sfx.clic);
+                      Navigator.pop(context);
+                    },
+                    child: Container(
+                      width: 58,
+                      height: 58,
+                      decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(18), border: Border.all(color: Sea.border, width: 3)),
+                      child: const Icon(Icons.arrow_back_rounded, color: Sea.title, size: 30),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                if (piles.isNotEmpty || gifts.isNotEmpty)
+                  Expanded(
+                    child: Builder(
+                      builder: (b) => RopeButton(
+                        label: piles.isNotEmpty ? tr('Tout récupérer', 'Collect all') : (gifts.length > 1 ? tr('Ouvrir (${gifts.length})', 'Open (${gifts.length})') : tr('Ouvrir', 'Open')),
+                        icon: piles.isNotEmpty ? 'coin' : 'chest',
+                        height: 54,
+                        onTap: () => piles.isNotEmpty ? _collect(b, piles) : _open(gifts.first),
+                      ),
+                    ),
+                  ),
+              ]),
+            ),
+          ]);
+        },
+      ),
+    );
+  }
+
+  Widget _row(int i) {
+    final r = _rows[i];
+    // Couleur de l'eau au bas et au haut de la ligne : les régions se fondent l'une dans l'autre.
+    final here = _water(r.level), above = i + 1 < _rows.length ? _water(_rows[i + 1].level) : here;
+    return CustomPaint(
+      painter: _WaterPainter(i, here, above, r.kind == _Kind.level || r.kind == _Kind.boat || r.kind == _Kind.record, r.level <= p.bestLevelEver, RoadRegion.at(r.level)),
+      child: switch (r.kind) {
+        _Kind.level => _LevelRow(
+            player: p,
+            level: r.level,
+            left: i.isOdd,
+            pulse: _pulse,
+            onCollect: (c) => _guard(() async => _collect(c, [r.level])),
+            onOpen: () => _open(r.level),
+            onMilestone: _milestone,
+          ),
+        _Kind.region => _RegionBanner(player: p, region: r.region!),
+        _Kind.boat => _BoatRow(player: p, pulse: _pulse),
+        _Kind.record => Center(
+            child: _Pill(tr('Ton record : niveau ${p.bestLevelEver}', 'Your record: level ${p.bestLevelEver}'), Sea.rare, icon: Icons.flag_rounded),
+          ),
+      },
+    );
+  }
+
+  static Color _water(int level) {
+    const c = {
+      RoadRegion.crique: Color(0xFF35C6CB),
+      RoadRegion.large: Color(0xFF1B8FC4),
+      RoadRegion.prehistoire: Color(0xFF2E9E86),
+      RoadRegion.volcans: Color(0xFFB4532C),
+      RoadRegion.astral: Color(0xFF3B3F94),
+    };
+    return c[RoadRegion.at(level)]!;
+  }
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill(this.text, this.color, {this.icon});
+  final String text;
+  final Color color;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white, width: 2)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (icon != null) ...[Icon(icon, color: Colors.white, size: 18), const SizedBox(width: 6)],
+          Text(text, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
+        ]),
+      );
+}
+
+/// Le prochain grand coffre, toujours affiché en haut.
+class _BigChest extends StatelessWidget {
+  const _BigChest({required this.player});
+  final Player player;
+
+  @override
+  Widget build(BuildContext context) {
+    final best = player.bestLevelEver, at = nextBigChest(best);
+    var from = at - 1;
+    while (from > 0 && !roadRewardsAt(from).any((r) => r.gift == RoadGift.chest)) {
+      from--;
+    }
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 8, 14, 8),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFFFFF3C9), Color(0xFFFFE0B8)]),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Sea.rare, width: 3),
+      ),
+      child: Row(children: [
+        const GameIcon('chest', size: 52),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(
+                at - best > 1
+                    ? tr('Grand coffre dans ${at - best} niveaux', 'Great chest in ${at - best} levels')
+                    : tr('Grand coffre au prochain niveau', 'Great chest at the next level'),
+                style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+            const SizedBox(height: 6),
+            Row(children: [
+              Expanded(child: ProgressLine(value: (best - from) / (at - from), color: Sea.rare, height: 12)),
+              const SizedBox(width: 8),
+              Text(tr('Niv. $at', 'Lv. $at'), style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 14)),
+            ]),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Où passe le chenal, à la hauteur de la ligne [i] (de -1 à 1).
+double _bend(double i) => sin(i * 0.8) * 0.5 + sin(i * 0.37) * 0.3;
+double _channelX(double w, double i) => w / 2 + _bend(i) * 16;
+
+/// L'eau, le chenal en pointillé et quelques vagues.
+class _WaterPainter extends CustomPainter {
+  _WaterPainter(this.i, this.low, this.high, this.path, this.reached, this.region);
+  final int i;
+  final Color low, high;
+  final bool path, reached;
+  final RoadRegion region;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    // Un pixel de plus : pas de trait entre deux lignes.
+    final r = Rect.fromLTWH(0, 0, w, h + 1);
+    canvas.drawRect(r, Paint()..shader = LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [low, high]).createShader(r));
+    final rng = Random(i * 7919);
+    final foam = Paint()
+      ..color = const Color(0x2EFFFFFF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..strokeCap = StrokeCap.round;
+    if (region == RoadRegion.astral) {
+      for (var k = 0; k < 14; k++) {
+        canvas.drawCircle(Offset(rng.nextDouble() * w, rng.nextDouble() * h), 0.8 + rng.nextDouble() * 1.8, Paint()..color = Colors.white.withValues(alpha: 0.35 + rng.nextDouble() * 0.5));
+      }
+    } else {
+      for (var k = 0; k < 4; k++) {
+        final x = rng.nextDouble() * w, y = 8 + rng.nextDouble() * (h - 16), l = 14 + rng.nextDouble() * 18;
+        canvas.drawPath(Path()..moveTo(x, y)..quadraticBezierTo(x + l / 4, y - 5, x + l / 2, y)..quadraticBezierTo(x + l * 0.75, y + 5, x + l, y), foam);
+      }
+    }
+    _shores(canvas, size, rng);
+    if (!path) return;
+    final line = Paint()
+      ..color = reached ? const Color(0xFFFFE9A8) : const Color(0x66FFFFFF)
+      ..strokeWidth = 9
+      ..strokeCap = StrokeCap.round;
+    const n = 6;
+    for (var k = 0; k < n; k++) {
+      final a = (k + 0.2) / n, b = (k + 0.62) / n;
+      canvas.drawLine(Offset(_channelX(w, i + a), h * (1 - a)), Offset(_channelX(w, i + b), h * (1 - b)), line);
+    }
+  }
+
+  /// Un bout de rive de temps en temps : sable et palmier, rochers, fougères, lave ou planète.
+  void _shores(Canvas canvas, Size size, Random rng) {
+    if (rng.nextInt(3) != 0) return;
+    final onLeft = i.isEven;
+    final x = onLeft ? 0.0 : size.width, y = size.height * (0.35 + 0.3 * rng.nextDouble());
+    final dir = onLeft ? 1.0 : -1.0;
+    void blob(Color c, double r, [double dy = 0]) => canvas.drawOval(Rect.fromCenter(center: Offset(x, y + dy), width: r * 2, height: r * 1.1), Paint()..color = c);
+    switch (region) {
+      case RoadRegion.crique:
+      case RoadRegion.large:
+        blob(const Color(0x55FFFFFF), 62);
+        blob(const Color(0xFFF4DDA6), 52);
+        blob(region == RoadRegion.crique ? const Color(0xFF7CC46A) : const Color(0xFF8E9AA3), 34, -5);
+        final trunk = Paint()
+          ..color = const Color(0xFF9A6B3F)
+          ..strokeWidth = 5
+          ..strokeCap = StrokeCap.round;
+        if (region == RoadRegion.crique) {
+          final top = Offset(x + dir * 30, y - 44);
+          canvas.drawLine(Offset(x + dir * 20, y - 8), top, trunk);
+          for (var k = 0; k < 6; k++) {
+            final a = k * pi / 3 + 0.3;
+            final tip = top + Offset(cos(a) * 24, sin(a) * 11 + 6);
+            canvas.drawPath(Path()..moveTo(top.dx, top.dy)..quadraticBezierTo(top.dx + cos(a) * 14, top.dy + sin(a) * 6 - 10, tip.dx, tip.dy),
+                Paint()
+                  ..color = const Color(0xFF3E9B54)
+                  ..style = PaintingStyle.stroke
+                  ..strokeWidth = 6
+                  ..strokeCap = StrokeCap.round);
+          }
+        }
+      case RoadRegion.prehistoire:
+        blob(const Color(0xFF1D6E5D), 54);
+        for (var k = 0; k < 5; k++) {
+          final base = Offset(x + dir * (6 + k * 8), y - 4);
+          canvas.drawPath(
+              Path()..moveTo(base.dx, base.dy)..quadraticBezierTo(base.dx + dir * 4, base.dy - 30, base.dx + dir * (14 + k * 2), base.dy - 34 + k * 5),
+              Paint()
+                ..color = const Color(0xFF8BD18C)
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 5
+                ..strokeCap = StrokeCap.round);
+        }
+      case RoadRegion.volcans:
+        final cx = x + dir * 26;
+        canvas.drawPath(Path()..moveTo(cx - 52, y + 22)..lineTo(cx - 12, y - 34)..lineTo(cx + 12, y - 34)..lineTo(cx + 52, y + 22)..close(), Paint()..color = const Color(0xFF4A211B));
+        canvas.drawPath(Path()..moveTo(cx - 12, y - 34)..lineTo(cx + 12, y - 34)..lineTo(cx + 5, y - 8)..lineTo(cx - 2, y - 20)..lineTo(cx - 7, y - 4)..close(), Paint()..color = const Color(0xFFFFA63D));
+      case RoadRegion.astral:
+        final c = Offset(x + dir * 30, y);
+        canvas.drawCircle(c, 22, Paint()..color = const Color(0xFFB388FF));
+        canvas.drawCircle(c - const Offset(6, 6), 9, Paint()..color = const Color(0x55FFFFFF));
+        canvas.drawOval(
+            Rect.fromCenter(center: c, width: 74, height: 16),
+            Paint()
+              ..color = const Color(0xFFFFE0A3)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 4);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WaterPainter old) => old.low != low || old.high != high || old.reached != reached || old.i != i;
+}
+
+class _RegionBanner extends StatelessWidget {
+  const _RegionBanner({required this.player, required this.region});
+  final Player player;
+  final RoadRegion region;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = region.world;
+    final open = w == 0 || player.worldUnlocked(w);
+    final fish = allSpecies.where((s) => s.world == w && s.boss).elementAtOrNull(region == RoadRegion.large ? 3 : 1);
+    final (got, all) = player.bossStarsOf(w);
+    return Center(
+      child: GestureDetector(
+        onTap: open
+            ? () {
+                Feel.play(Sfx.clic);
+                showBossBook(context, player, world: w);
+              }
+            : null,
+        child: Container(
+        height: 104,
+        margin: const EdgeInsets.symmetric(horizontal: 18),
+        padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
+        decoration: BoxDecoration(
+          color: Sea.cream,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: Colors.white, width: 4),
+          boxShadow: const [BoxShadow(color: Color(0x44003250), blurRadius: 12, offset: Offset(0, 6))],
+        ),
+        child: Row(children: [
+          Expanded(
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              FittedBox(fit: BoxFit.scaleDown, child: Text(region.label, style: Sea.titleStyle.copyWith(fontSize: 22))),
+              if (open && region != RoadRegion.crique) ...[
+                const SizedBox(height: 6),
+                BossStarCount(got, all),
+              ],
+              if (!open) ...[
+                const SizedBox(height: 4),
+                Row(children: [
+                  const Icon(Icons.lock_rounded, color: Sea.coralShadow, size: 20),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                        player.ascensions < Player.worldAscensions[w]
+                            ? tr('À débloquer : niveau ${region.from} et ${Player.worldAscensions[w]} ascensions', 'To unlock: level ${region.from} and ${Player.worldAscensions[w]} ascensions')
+                            : tr('À débloquer : niveau ${region.from}', 'To unlock: level ${region.from}'),
+                        style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 14, height: 1.15)),
+                  ),
+                ]),
+              ],
+            ]),
+          ),
+          if (fish != null) FishIcon(species: fish, size: 116, silhouette: !open),
+        ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _BoatRow extends StatelessWidget {
+  const _BoatRow({required this.player, required this.pulse});
+  final Player player;
+  final Animation<double> pulse;
+
+  @override
+  Widget build(BuildContext context) {
+    final (cur, need) = player.levelProgress;
+    return Stack(alignment: Alignment.center, children: [
+      Positioned(
+        top: 0,
+        child: AnimatedBuilder(
+          animation: pulse,
+          builder: (_, child) => Transform.rotate(angle: sin(pulse.value * 2 * pi) * 0.04, child: child),
+          child: const SizedBox(width: 150, height: 82, child: CustomPaint(painter: _BoatPainter())),
+        ),
+      ),
+      Positioned(
+        bottom: 4,
+        child: Container(
+          width: 178,
+          padding: const EdgeInsets.fromLTRB(12, 5, 12, 7),
+          decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(14), border: Border.all(color: Sea.coral, width: 3)),
+          child: Row(children: [
+            Text(tr('Niv. ${player.level}', 'Lv. ${player.level}'), style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+            const SizedBox(width: 8),
+            Expanded(child: ProgressLine(value: cur / need, color: Sea.coral, height: 9)),
+          ]),
+        ),
+      ),
+    ]);
+  }
+}
+
+class _BoatPainter extends CustomPainter {
+  const _BoatPainter();
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawOval(Rect.fromCenter(center: Offset(size.width / 2, size.height - 8), width: 132, height: 16), Paint()..color = const Color(0x55FFFFFF));
+    canvas.save();
+    canvas.translate(size.width / 2, size.height - 12);
+    canvas.scale(0.5);
+    drawBoat(canvas, Offset.zero);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_BoatPainter old) => false;
+}
+
+enum _State { ahead, ready, done }
+
+class _LevelRow extends StatelessWidget {
+  const _LevelRow(
+      {required this.player, required this.level, required this.left, required this.pulse, required this.onCollect, required this.onOpen, required this.onMilestone});
+  final Player player;
+  final int level;
+  final bool left;
+  final Animation<double> pulse;
+  final ValueChanged<BuildContext> onCollect;
+  final VoidCallback onOpen, onMilestone;
+
+  @override
+  Widget build(BuildContext context) {
+    _State part(bool opens) => player.roadTaken(level, opens: opens) ? _State.done : (level <= player.bestLevelEver ? _State.ready : _State.ahead);
+    final rewards = roadRewardsAt(level);
+    final milestone = cardMilestones.contains(level);
+    final tiles = <Widget>[
+      for (final r in rewards)
+        _Tile(
+          state: part(r.gift.opens),
+          pulse: pulse,
+          big: r.gift == RoadGift.chest,
+          icon: RoadGiftIcon(r, size: r.gift == RoadGift.chest ? 46 : 36),
+          label: roadLabel(player, r),
+          onTap: r.gift.opens ? (_) => onOpen() : onCollect,
+        ),
+      if (milestone)
+        _Tile(
+          // Revient à chaque ascension : son état suit le niveau du moment.
+          state: player.level < level ? _State.ahead : (player.milestoneDone(level) || player.pendingCardPicks <= 0 ? _State.done : _State.ready),
+          pulse: pulse,
+          icon: const GameIcon('card', size: 40),
+          label: tr('Carte', 'Card'),
+          onTap: (_) => onMilestone(),
+        ),
+    ];
+    final side = Expanded(
+      child: Align(
+        alignment: left ? Alignment.centerRight : Alignment.centerLeft,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [for (final t in left ? tiles.reversed : tiles) Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: t)]),
+        ),
+      ),
+    );
+    final reached = level <= player.bestLevelEver;
+    final badge = Container(
+      width: 46,
+      height: 46,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: reached ? Sea.rare : const Color(0xFF0C5E73),
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: 3),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: FittedBox(child: Text('$level', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17))),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Row(children: left ? [side, badge, const Spacer()] : [const Spacer(), badge, side]),
+    );
+  }
+}
+
+class _Tile extends StatelessWidget {
+  const _Tile({required this.state, required this.pulse, required this.icon, required this.label, required this.onTap, this.big = false});
+  final _State state;
+  final Animation<double> pulse;
+  final Widget icon;
+  final String label;
+  final bool big;
+  final ValueChanged<BuildContext> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = state == _State.ready, done = state == _State.done;
+    final body = Container(
+      width: big ? 84 : 66,
+      height: big ? 86 : 74,
+      padding: const EdgeInsets.fromLTRB(4, 6, 4, 4),
+      decoration: BoxDecoration(
+        color: done ? const Color(0xB3DCEFF0) : (big ? const Color(0xFFFFF0C4) : Sea.cream),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: ready ? Sea.coral : (big ? Sea.rare : (done ? const Color(0x66FFFFFF) : Sea.border)), width: ready ? 4 : 2.5),
+      ),
+      child: Stack(alignment: Alignment.center, children: [
+        Opacity(
+          opacity: done ? 0.35 : 1,
+          child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Expanded(child: Center(child: icon)),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13))),
+          ]),
+        ),
+        if (done) const Icon(Icons.check_circle_rounded, color: Color(0xFF11998D), size: 34),
+      ]),
+    );
+    if (!ready) return body;
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onTap(context),
+        child: AnimatedBuilder(
+          animation: pulse,
+          builder: (_, child) {
+            final v = (sin(pulse.value * 2 * pi) + 1) / 2;
+            return Transform.scale(
+              scale: 1 + 0.05 * v,
+              child: DecoratedBox(
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), boxShadow: [BoxShadow(color: Sea.gold.withValues(alpha: 0.5 + 0.4 * v), blurRadius: 14 + 8 * v)]),
+                child: child,
+              ),
+            );
+          },
+          child: body,
+        ),
+      ),
+    );
+  }
+}
+
+/// Barre d'expérience de l'accueil : le niveau, l'avancée, et la prochaine récompense de la route.
+class RoadBar extends StatelessWidget {
+  const RoadBar({super.key, required this.player, required this.pulse, required this.onTap});
+  final Player player;
+  final Animation<double> pulse;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final (cur, need) = player.levelProgress;
+    final (at, reward) = nextRoadReward(player);
+    final ready = at <= player.bestLevelEver;
+    return Semantics(
+      button: true,
+      label: tr('Route des récompenses', 'Reward road'),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: 172,
+          height: 52,
+          child: Stack(clipBehavior: Clip.none, children: [
+            Positioned(
+              left: 0,
+              right: 14,
+              top: 8,
+              child: Container(
+                height: 36,
+                padding: const EdgeInsets.fromLTRB(10, 0, 36, 0),
+                decoration: BoxDecoration(
+                  color: Sea.cream,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: Sea.border, width: 2.5),
+                  boxShadow: const [BoxShadow(color: Color(0x33003250), blurRadius: 6, offset: Offset(0, 2))],
+                ),
+                child: Row(children: [
+                  Text('${player.level}', style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+                  const SizedBox(width: 7),
+                  Expanded(key: Wallet.targets['xp'], child: ProgressLine(value: cur / need, color: Sea.rare, height: 11)),
+                ]),
+              ),
+            ),
+            Positioned(
+              right: 0,
+              top: 0,
+              child: AnimatedBuilder(
+                animation: pulse,
+                builder: (_, child) => Transform.scale(scale: ready ? 1 + 0.06 * (sin(pulse.value * 2 * pi * 4) + 1) / 2 : 1, child: child),
+                child: Container(
+                  width: 52,
+                  height: 52,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF3D6),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: ready ? Sea.coral : Sea.rare, width: 3),
+                    boxShadow: const [BoxShadow(color: Color(0x33003250), blurRadius: 6, offset: Offset(0, 2))],
+                  ),
+                  child: RoadGiftIcon(reward, size: 30),
+                ),
+              ),
+            ),
+            if (ready)
+              Positioned(
+                right: -4,
+                top: -4,
+                child: Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(color: Sea.coral, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2.5)),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Un coffre qui s'ouvre : il tremble, éclate de lumière et montre ce qu'il contient.
+Future<void> showChestOpening(BuildContext context, String title, Map<String, int> gains, {bool big = false, bool card = false}) {
+  Feel.play(Sfx.coffre);
+  return Navigator.of(context).push(PageRouteBuilder<void>(
+    opaque: false,
+    transitionDuration: const Duration(milliseconds: 180),
+    pageBuilder: (_, _, _) => Material(type: MaterialType.transparency, child: _ChestOpening(title: title, gains: gains, big: big, card: card)),
+    transitionsBuilder: (_, a, _, c) => FadeTransition(opacity: a, child: c),
+  ));
+}
+
+class _ChestOpening extends StatefulWidget {
+  const _ChestOpening({required this.title, required this.gains, required this.big, required this.card});
+  final String title;
+  final Map<String, int> gains;
+  final bool big, card;
+
+  @override
+  State<_ChestOpening> createState() => _ChestOpeningState();
+}
+
+class _ChestOpeningState extends State<_ChestOpening> with SingleTickerProviderStateMixin {
+  static const _openAt = 0.7, _length = 6.0;
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 6))..forward();
+  bool _burst = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _c.addListener(() {
+      if (_burst || _c.value * _length < _openAt) return;
+      _burst = true;
+      Feel.heavy();
+      Feel.play(widget.big ? Sfx.legendaire : Sfx.pieces);
+    });
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        // Un toucher ouvre tout de suite, le suivant passe à la suite.
+        onTap: () {
+          if (_burst) {
+            Navigator.pop(context);
+          } else {
+            _c.forward(from: _openAt / _length);
+          }
+        },
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (_, _) {
+            final t = _c.value * _length;
+            final open = ((t - _openAt) / 0.35).clamp(0.0, 1.0);
+            final shake = t < _openAt ? sin(t * 46) * 0.07 * (0.4 + t) : 0.0;
+            final size = widget.big ? 170.0 : 130.0;
+            return Container(
+              color: const Color(0xCC04222E),
+              alignment: Alignment.center,
+              child: Stack(alignment: Alignment.center, children: [
+                if (open > 0)
+                  Positioned.fill(child: Opacity(opacity: open, child: CustomPaint(painter: SunburstPainter(t * 0.2, widget.big ? Sea.gold : const Color(0xFFFFE9B0), center: const Alignment(0, -0.16))))),
+                Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(widget.title, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 18),
+                  Transform.rotate(
+                    angle: shake,
+                    child: Transform.scale(scale: 1 + 0.25 * sin(open * pi), child: GameIcon('chest', size: size)),
+                  ),
+                  const SizedBox(height: 18),
+                  Opacity(
+                    opacity: open,
+                    child: Transform.translate(
+                      offset: Offset(0, 24 * (1 - open)),
+                      child: Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 10, children: [
+                        for (final e in widget.gains.entries)
+                          Container(
+                            padding: const EdgeInsets.fromLTRB(8, 6, 14, 6),
+                            decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(20), border: Border.all(color: Sea.rare, width: 3)),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              GameIcon(e.key, size: 32),
+                              const SizedBox(width: 6),
+                              Text('+${shortNumber(e.value)}', style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 20)),
+                            ]),
+                          ),
+                        if (widget.card)
+                          Container(
+                            padding: const EdgeInsets.fromLTRB(10, 6, 14, 6),
+                            decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(20), border: Border.all(color: Sea.rare, width: 3)),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              const CardLogo(Color(0xFFBA68C8), size: 32),
+                              const SizedBox(width: 8),
+                              Text(tr('Une carte', 'A card'), style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 18)),
+                            ]),
+                          ),
+                      ]),
+                    ),
+                  ),
+                ]),
+              ]),
+            );
+          },
+        ),
+      );
+}
+
+/// Les vrais coffres d'une plongée s'ouvrent un par un, avant le butin.
+Future<void> openDiveChests(BuildContext context, List<ChestReward> rewards) async {
+  for (final r in rewards.where((r) => !r.tier.small)) {
+    if (!context.mounted) return;
+    await showChestOpening(context, r.tier.label, {'coin': r.gold, 'scale': r.scales}, big: r.tier == ChestTier.grosCoffre, card: r.card);
+  }
+}

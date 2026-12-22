@@ -1,0 +1,1114 @@
+part of 'dive_game.dart';
+
+/// Passages accélérés : courant plongeant et grotte (mer), couloir de lave (volcans), couloir étroit (là où la mer se sépare).
+enum PathKind { courant, grotte, lave, couloir }
+
+/// Un passage qui serpente vers le bas. Positions en pixels du monde.
+class BoostPath {
+  BoostPath(this.kind, this.top, this.bottom, this.center, this.swing, this.wave, this.phase, this.half);
+  final PathKind kind;
+  final double top, bottom, center, swing, wave, phase, half;
+  bool done = false;
+  double entered = 0;
+
+  /// Milieu du passage à la hauteur [y]. Les virages arrivent doucement après l'entrée.
+  double xAt(double y) {
+    final k = ((y - top) / (wave * 0.5)).clamp(0.0, 1.0);
+    return center + swing * k * sin((y - top) / wave * 2 * pi + phase);
+  }
+
+  /// Demi-largeur : l'entrée est évasée, pour être vue et prise facilement.
+  double halfAt(double y) => half + switch (kind) { PathKind.grotte => 26, PathKind.couloir => 6, _ => 34 } * (1 - ((y - top) / 150).clamp(0.0, 1.0));
+
+  /// Là où la mer se sépare, un mur de roche sépare le couloir (à droite) du passage plein de poissons (à gauche).
+  static const wall = 30.0;
+  bool holds(double y) => kind == PathKind.couloir && y >= top && y <= bottom;
+
+  /// Face gauche du mur. Il est pointu en haut et en bas.
+  double wallAt(double y) => xAt(y) - halfAt(y) - wall / 2 - wall / 2 * (min(y - top, bottom - y) / 60).clamp(0.0, 1.0);
+}
+
+/// Les façons d'aller plus vite : la jauge d'Élan et son plongeon, dans tous les mondes, puis une par monde.
+/// Pendant une descente accélérée, les poissons ordinaires passent à l'arrière-plan et ne se touchent plus.
+class DiveBoosts {
+  DiveBoosts(this.g);
+  final DiveGame g;
+
+  Random get _rng => g.rng;
+  double get _w => g.size.x;
+  int get _level => g.stats.cards.mechLevel;
+  double get _far => 1 + g.stats.hydro;
+
+  // --- Élan ---
+  static const grazesToFill = 12;
+  double elan = 0;
+  bool get elanOpen => _level >= 4;
+  bool get elanReady => elanOpen && elan >= 1;
+  Offset get elanButton => Offset(44, g.size.y * 0.64 + DiveGame.powerRadius * 2 + 22);
+
+  void addElan(double part) {
+    if (!elanOpen || elan >= 1) return;
+    elan = min(1.0, elan + part);
+    if (elan >= 1) {
+      Feel.medium();
+      Feel.play(Sfx.esquive);
+      _teach('elan', tr('Élan plein ! Un appui bref lance le plongeon', 'Momentum full! A quick tap starts the plunge'), const Color(0xFF80DEEA));
+    }
+  }
+
+  void hit() => elan *= 0.5;
+
+  /// Un appui bref : le plongeon part tout de suite, ou après [wait] s'il peut devenir un double tap (pouvoir).
+  double _plungeAt = -1;
+  void askPlunge(double wait) {
+    if (elanReady && !busy && !_bossNear) _plungeAt = g.clock + wait;
+  }
+
+  void cancelPlunge() => _plungeAt = -1;
+
+  void _plunge() {
+    _plungeAt = -1;
+    final record = max(g.stats.cards.recordDepth, g.hookY / ppm);
+    if (_glide((record * 0.15).clamp(30.0, 300.0) * _far, 2.0)) {
+      elan = 0;
+      g._spawnFloater(tr('Plongeon !', 'Plunge!'), g.hookX, g.hookY - 40, const Color(0xFF80DEEA), big: true);
+    }
+  }
+
+  // --- Glissade : plongeon, portail bleu, lancer du trou noir ---
+  double _from = 0, _to = 0, _t = 0, _dur = 0;
+  bool get gliding => _t < _dur;
+
+  /// Le plus bas qu'une descente accélérée peut atteindre : jamais au-delà d'un boss à battre ou d'une limite.
+  double get _limit {
+    var m = 1e9;
+    final now = g.hookY / ppm;
+    if (!g.stats.hull) m = min(m, trenchDepth - 1);
+    if (!g.stats.abyssOpen) m = min(m, abyssDepth - 1);
+    if (g.stats.cards.bosses) {
+      final beaten = g.stats.apexMode ? g.stats.apexBossesBeaten : g.stats.cards.bossesBeaten;
+      for (final b in g._realmBosses) {
+        if (b.minDepth > now && !beaten.contains(b.id) && !g._bossSpawned.contains(b.id)) {
+          m = min(m, b.minDepth - 14);
+          break;
+        }
+      }
+    }
+    if (g.stats.wandererId != null && !g._wandererDone && g.stats.wandererDepth > now) m = min(m, g.stats.wandererDepth - 2);
+    return m * ppm;
+  }
+
+  bool _glide(double meters, double seconds) {
+    final to = min(g.hookY + meters * ppm, _limit);
+    if (to < g.hookY + 12 * ppm) {
+      g._spawnFloater(tr('Un boss est tout près !', 'A boss is very close!'), g.hookX, g.hookY - 40, const Color(0xFFFF8A65));
+      return false;
+    }
+    _from = g.hookY;
+    _to = to;
+    _t = 0;
+    _dur = seconds;
+    path?.done = true;
+    path = null;
+    // Les poissons reprennent un peu sous le point d'arrivée.
+    g.nextSpawnY = to + g.size.y * 0.35;
+    paths.removeWhere((p) => p.kind == PathKind.couloir || p.top > g.hookY && p.top < to + g.size.y * 0.3);
+    _nextY = max(_nextY, to + g.size.y * 0.8);
+    g.flash = max(g.flash, 0.25);
+    Feel.heavy();
+    Feel.play(Sfx.plouf, volume: 0.8);
+    return true;
+  }
+
+  // --- Passages ---
+  final List<BoostPath> paths = [];
+  BoostPath? path;
+  double _nextY = -1;
+  int _count = 0;
+
+  /// Vitesse donnée par le passage en cours.
+  double get speedMult {
+    final p = path;
+    if (p == null) return 1;
+    return switch (p.kind) {
+      PathKind.courant => 2.0,
+      PathKind.grotte => 1.3,
+      PathKind.lave => 1.4 + 1.6 * _heat,
+      PathKind.couloir => 2.4,
+    };
+  }
+
+  /// Dans le couloir de lave : 0 au milieu, 1 tout contre une paroi.
+  double get _heat {
+    final p = path!;
+    return ((g.hookX - p.xAt(g.hookY)).abs() / (p.halfAt(g.hookY) - 8)).clamp(0.0, 1.0);
+  }
+
+  double get airMult => path?.kind == PathKind.grotte ? 0.5 : 1;
+
+  // --- Géant (préhistoire) et météore (espace) : on s'accroche, ils nous emmènent ---
+  SwimmingFish? giant;
+  double _rideT = -1, _rideDur = 0, _rideFrom = 0, _rideTo = 0, _rideX = 0;
+  HazardObj? _meteor;
+  bool get riding => _rideT >= 0;
+
+  // --- Trou noir : on tourne le doigt, il nous lance ---
+  HazardObj? hole;
+  double _orbitT = 0, _spin = 0, _angle0 = 0;
+  bool _spun = false;
+  Offset? _lastP;
+  double? _lastA;
+  double get turns => _spin.abs() / (2 * pi);
+  bool get orbiting => hole != null;
+
+  // --- Salle au trésor ---
+  double _room = 0;
+  static const roomTime = 8.0;
+  final List<Offset> _coins = [];
+  double _coinIn = 0;
+  bool get inRoom => _room > 0;
+
+  /// Descente accélérée en cours (ou tout juste finie) : les poissons ordinaires ne comptent plus.
+  double _grace = 0;
+  bool get active => path != null || gliding || riding || orbiting || inRoom;
+  bool get busy => active || _grace > 0;
+
+  /// Fondu des poissons vers l'arrière-plan.
+  double calm = 0;
+
+  bool get _bossNear => g.fishes.any((f) => f.s.boss && !g.caughtFish.contains(f));
+
+  void _teach(String key, String text, Color color) {
+    final k = 'elan_$key';
+    if (g.stats.cards.bossTutosSeen.contains(k) || !g._bossTutosTaught.add(k)) return;
+    g._showBanner(text, 3.5, color);
+  }
+
+  /// Le doigt bouge : dans l'orbite d'un trou noir, on compte ses tours où qu'il soit sur l'écran.
+  void finger(Offset p) {
+    if (!orbiting) return;
+    final last = _lastP;
+    if (last == null) {
+      _lastP = p;
+      return;
+    }
+    final d = p - last;
+    if (d.distance < 6) return;
+    _lastP = p;
+    final a = d.direction;
+    final before = _lastA;
+    _lastA = a;
+    if (before == null) return;
+    var turn = a - before;
+    if (turn > pi) turn -= 2 * pi;
+    if (turn < -pi) turn += 2 * pi;
+    if (turn.abs() > 1.9) return;
+    final was = turns.floor();
+    _spin += turn;
+    if (turns > 0.15) _spun = true;
+    if (turns.floor() > was && turns < 6) Feel.select();
+  }
+
+  /// Pour les tests et les photos : place l'hameçon à l'entrée d'une accélération.
+  @visibleForTesting
+  void debugStart(String what) {
+    final y = g.hookY + 40;
+    paths.clear();
+    path = null;
+    switch (what) {
+      case 'plongeon':
+        elan = 1;
+        askPlunge(0);
+      case 'chemins':
+        _addFork(y, g.stats.descentSpeed * ppm);
+      case 'courant' || 'grotte' || 'lave':
+        _addPath(PathKind.values.byName(what), y, g.stats.descentSpeed * ppm * 12);
+        g.hookX = g.targetX = paths.first.xAt(y);
+      case 'geant':
+        _spawnGiant(y);
+        g.hookX = g.targetX = giant!.x;
+      case 'meteore':
+        final hz = HazardObj(Hazard.meteores, 150, g.hookY + 12, vx: 135);
+        g.hazards.add(hz);
+        g.hookX = 104;
+        grabMeteor(hz);
+      case 'trou':
+        final hz = HazardObj(Hazard.trouNoir, g.size.x / 2, y + 60);
+        g.hazards.add(hz);
+        enterHole(hz);
+      case 'portail' || 'tresor':
+        enterPortal(HazardObj(Hazard.portails, g.hookX, g.hookY, dir: what == 'tresor' ? -1 : 1));
+    }
+  }
+
+  // --- Boucle ---
+
+  /// Renvoie true si la descente normale doit attendre (glissade, orbite, salle au trésor, géant).
+  bool update(double dt) {
+    calm += ((busy ? 1.0 : 0.0) - calm) * min(1.0, dt * 9);
+    if (_grace > 0 && !active) _grace -= dt;
+    if (active) _grace = 0.6;
+    if (_plungeAt >= 0 && g.clock >= _plungeAt) _plunge();
+    if (gliding) return _updateGlide(dt);
+    if (inRoom) return _updateRoom(dt);
+    if (orbiting) return _updateOrbit(dt);
+    if (riding) return _updateRide(dt);
+    _schedule();
+    _updatePaths(dt);
+    _updateGiant();
+    return false;
+  }
+
+  void _moved() {
+    g.maxDepthPx = max(g.maxDepthPx, g.hookY);
+    g._updateZone();
+  }
+
+  void _follow(double dt, [double k = 1]) {
+    g.hookX = (g.hookX + (g.targetX - g.hookX) * min(1.0, g.stats.follow * dt * k)).clamp(14.0, _w - 14.0);
+  }
+
+  bool _updateGlide(double dt) {
+    _t = min(_dur, _t + dt);
+    g.hookY = _from + (_to - _from) * Curves.easeInOutCubic.transform(_t / _dur);
+    _follow(dt);
+    _moved();
+    return true;
+  }
+
+  /// Prépare le prochain passage un peu sous l'écran.
+  void _schedule() {
+    final horizon = g.hookY + g.size.y * 1.15;
+    if (_nextY < 0) _nextY = max(20 * ppm, g.hookY + g.size.y * 0.9);
+    if (horizon < _nextY || _bossNear) return;
+    final v = g.stats.descentSpeed * ppm;
+    final y = max(_nextY, horizon);
+    // De temps en temps, la mer se sépare en deux chemins.
+    if (_forkAt < 0) _forkAt = y / ppm + 40 + 60 * _rng.nextDouble();
+    if (_level >= 6 && y / ppm >= _forkAt && _addFork(y, v)) {
+      _forkAt = paths.last.bottom / ppm + 200 + 150 * _rng.nextDouble();
+      _nextY = paths.last.bottom + v * 6;
+      return;
+    }
+    _count++;
+    var end = y;
+    switch (g.realm) {
+      case 0:
+        if (_level < 2) break;
+        // Une grotte de temps en temps, sinon un courant.
+        end = _count % 4 == 0 && _level >= 9 ? _addPath(PathKind.grotte, y, v * 1.3 * 10) : _addPath(PathKind.courant, y, v * 2 * 3.5 * _far);
+      case 1:
+        if (giant == null || !g.fishes.contains(giant)) _spawnGiant(y);
+        if (_count % 3 != 0) {
+          final nestY = y + v * 6;
+          final left = _rng.nextBool();
+          final x = left ? 34.0 : _w - 34;
+          g.chests.add(Chest(ChestTier.nid, x, nestY));
+          _guard(x + (left ? 90 : -90), nestY - 30);
+        }
+      case 2:
+        end = _addPath(PathKind.lave, y, v * 2.2 * 3.5 * _far);
+      default:
+        final r = _rng.nextDouble();
+        if (r < 0.6) {
+          g.hazards.add(HazardObj(Hazard.trouNoir, _w * (0.25 + 0.5 * _rng.nextDouble()), y));
+        } else {
+          _addPortal(y);
+        }
+    }
+    // Un géant ou un trou noir emmène loin sans coûter d'air : ils sont plus espacés que les passages.
+    final rest = switch (g.realm) { 1 || 3 => max(v * 19, 330 * ppm), _ => v * 6 };
+    _nextY = end + rest + v * 5 * _rng.nextDouble();
+  }
+
+  void _addPortal(double y) =>
+      g.hazards.add(HazardObj(Hazard.portails, 50 + _rng.nextDouble() * (_w - 100), y, dir: _rng.nextDouble() < 0.3 ? -1 : 1));
+
+  double _addPath(PathKind kind, double y, double length) {
+    final bottom = min(y + length, _limit - 4 * ppm);
+    if (bottom - y < 14 * ppm) return y;
+    final v = g.stats.descentSpeed * ppm * (kind == PathKind.grotte ? 1.3 : 2.2);
+    final half = switch (kind) { PathKind.courant => 46.0, PathKind.grotte => 58.0, _ => 76.0 };
+    // Une grotte s'ouvre sur un côté, puis revient au milieu.
+    final center = kind == PathKind.grotte ? _w / 2 : _w * (0.42 + 0.16 * _rng.nextDouble());
+    final p = BoostPath(kind, y, bottom, center, _w * (kind == PathKind.lave ? 0.17 : 0.22), max(13 * ppm, v * 1.8),
+        _rng.nextBool() ? 0 : pi, half);
+    paths.add(p);
+    if (kind == PathKind.grotte) {
+      g.chests.add(Chest(_rng.nextDouble() < 0.25 ? ChestTier.grosCoffre : ChestTier.coffre, p.xAt(bottom - 60), bottom - 60));
+    }
+    // Oursins posés au bord du courant, perles de feu tout contre la lave.
+    final step = max(6 * ppm, v * 0.75);
+    var side = _rng.nextBool() ? 1.0 : -1.0;
+    for (var yy = y + step; yy < bottom - ppm * 4; yy += step) {
+      side = -side;
+      if (kind == PathKind.courant && _level >= 7 && _rng.nextDouble() < 0.6) {
+        final h = HazardObj(_rng.nextDouble() < 0.7 ? Hazard.oursins : Hazard.meduses, p.xAt(yy) + side * (half + 6), yy);
+        g.hazards.add(h);
+      } else if (kind == PathKind.lave) {
+        g.chests.add(Chest(ChestTier.perleFeu, p.xAt(yy) + side * (half - 20), yy));
+      }
+    }
+    if (kind == PathKind.lave) {
+      for (final s in const [-1.0, 1.0]) {
+        g.hazards.add(HazardObj(Hazard.geysers, center + s * (half + 62), y - 10, dir: s)..cooldown = 1e9);
+      }
+    }
+    return bottom;
+  }
+
+  // --- Deux chemins : à gauche large et plein de poissons, à droite étroit et rapide ---
+
+  double _forkAt = -1;
+
+  /// Sépare la mer sous [y], sur six secondes de descente normale. Jamais au-delà d'un boss à battre.
+  bool _addFork(double y, double v) {
+    final bottom = min(y + v * 6, _limit - 4 * ppm);
+    if (bottom - y < 18 * ppm) return false;
+    final p = BoostPath(PathKind.couloir, y, bottom, _w * 0.85 - 4, 10, 20 * ppm, 0, _w * 0.13);
+    paths.add(p);
+    if (_level >= 7) {
+      var side = _rng.nextBool() ? 1.0 : -1.0;
+      for (var yy = y + 10 * ppm; yy < bottom - 5 * ppm; yy += 9 * ppm) {
+        side = -side;
+        g.hazards.add(HazardObj(Hazard.oursins, p.xAt(yy) + side * (p.half - 4), yy));
+      }
+    }
+    for (var i = 1; i <= 2; i++) {
+      final yy = y + (bottom - y) * i / 3;
+      g.chests.add(Chest(ChestTier.bouteille, _w * (0.1 + 0.45 * _rng.nextDouble()), yy));
+    }
+    return true;
+  }
+
+  /// Le passage de gauche à la hauteur [y] : on y croise presque deux fois plus de poissons.
+  bool crowded(double y) => paths.any((p) => p.holds(y));
+
+  /// Les murs des deux chemins retiennent l'hameçon. Le côté se choisit en arrivant à la pointe du mur.
+  double hold(double x) {
+    for (final p in paths) {
+      if (!p.holds(g.hookY)) continue;
+      if (p.entered == 0) {
+        p.entered = g.clock;
+        if (x >= p.xAt(g.hookY) - p.halfAt(g.hookY) - BoostPath.wall / 2) {
+          path = p;
+          Feel.medium();
+          Feel.play(Sfx.plouf, volume: 0.5);
+        }
+      }
+      final c = p.xAt(g.hookY), h = p.halfAt(g.hookY) - 9;
+      return identical(p, path) ? x.clamp(c - h, min(c + h, _w - 14)) : min(x, p.wallAt(g.hookY) - 9);
+    }
+    return x;
+  }
+
+  /// Poissons et trésors restent du côté gauche.
+  void _keepLeft() {
+    for (final p in paths) {
+      if (p.kind != PathKind.couloir) continue;
+      for (final f in g.fishes) {
+        if (f.s.boss || f.mount || f.carrier != null || !p.holds(f.y) || g.caughtFish.contains(f)) continue;
+        final most = p.wallAt(f.y) - f.len * 0.5;
+        if (f.x > most) {
+          f.x = most;
+          f.dir = -1;
+        }
+      }
+      for (final c in g.chests) {
+        if (!c.taken && p.holds(c.y) && !identical(p, path)) c.x = min(c.x, p.wallAt(c.y) - 24);
+      }
+    }
+  }
+
+  /// Vrai si [y] tombe dans un passage : les dangers au hasard n'y apparaissent pas.
+  bool covers(double y) => paths.any((p) => y > p.top - 60 && y < p.bottom + 30);
+
+  void _updatePaths(double dt) {
+    paths.removeWhere((p) => p.bottom < g.camY - 200 || (_bossNear && p.kind == PathKind.couloir && !identical(p, path)));
+    _keepLeft();
+    final y = g.hookY, x = g.hookX;
+    for (final p in paths) {
+      if (!p.done && p.top < g.camY + g.size.y * 0.85) {
+        switch (p.kind) {
+          case PathKind.courant:
+            _teach('courant', tr('Courant plongeant ! Glisse dedans et suis ses virages', 'Diving current! Slide in and follow its turns'), const Color(0xFFB3E5FC));
+          case PathKind.grotte:
+            _teach('grotte', tr('Une grotte ! Un coffre t\'attend au bout', 'A cave! A chest awaits at the end'), const Color(0xFFFFD166));
+          case PathKind.couloir:
+            _teach('chemins', tr('Deux chemins ! À gauche plein de poissons, à droite un couloir rapide', 'Two paths! Lots of fish on the left, a fast corridor on the right'), const Color(0xFFFFD166));
+          case PathKind.lave:
+            _teach('lave', tr('Couloir de lave ! Longe la paroi pour foncer, sans la toucher', 'Lava corridor! Hug the wall to speed up, but don\'t touch it'), const Color(0xFFFFAB40));
+        }
+      }
+    }
+    final cur = path;
+    if (cur == null) {
+      if (_bossNear) return;
+      for (final p in paths) {
+        if (p.done || p.kind == PathKind.couloir || y < p.top || y > p.bottom - 3 * ppm) continue;
+        // Un courant se prend n'importe où ; la grotte et la lave, seulement par leur entrée.
+        if (p.kind != PathKind.courant && y > p.top + 5 * ppm) continue;
+        if ((x - p.xAt(y)).abs() > p.halfAt(y) - (p.kind == PathKind.courant ? 6 : 10)) continue;
+        path = p;
+        p.entered = g.clock;
+        Feel.medium();
+        Feel.play(Sfx.plouf, volume: 0.5);
+        break;
+      }
+      return;
+    }
+    if (y >= cur.bottom || (_bossNear && cur.kind != PathKind.grotte)) {
+      _leave();
+      return;
+    }
+    final off = x - cur.xAt(y), h = cur.halfAt(y);
+    switch (cur.kind) {
+      case PathKind.courant:
+        // Sorti du courant : il reste là, on peut y revenir.
+        if (off.abs() > h + 10) path = null;
+      case PathKind.couloir:
+        break;
+      case PathKind.grotte:
+        if (off.abs() > h - 8) {
+          final wall = cur.xAt(y) + off.sign * (h - 9);
+          g.hookX = wall;
+          if (g.bumpFlash <= 0) {
+            g.bumpFlash = 0.35;
+            if (!g._absorbHit()) g.timeLeft = max(0.0, g.timeLeft - 0.5 * g.stats.cards.hitCost);
+            g._breakCombo();
+            Feel.light();
+            Feel.play(Sfx.rebond, volume: 0.6);
+          }
+        }
+      case PathKind.lave:
+        if (off.abs() > h - 7) {
+          g.hookX = cur.xAt(y) + off.sign * (h - 26);
+          g.targetX = g.hookX;
+          if (g._absorbHit()) return;
+          g.timeLeft = max(0.0, g.timeLeft - 1.6 * (1 - g.stats.heatResist) * g.stats.cards.hitCost);
+          g._breakCombo();
+          g.bumpFlash = 0.45;
+          g.flash = max(g.flash, 0.3);
+          g._spawnFloater(tr('Brûlé !', 'Burned!'), g.hookX, y - 28, const Color(0xFFFF7043), big: true);
+          Feel.heavy();
+          Feel.play(Sfx.rebond);
+          _leave();
+        }
+    }
+  }
+
+  void _leave() {
+    path?.done = true;
+    path = null;
+    // On ne retombe pas tout de suite sur un poisson.
+    g.fishes.removeWhere((f) =>
+        !f.s.boss && !f.isAnnounced && !g.caughtFish.contains(f) && !identical(f, g._lured) && (f.y - g.hookY - 90).abs() < 130 && (f.x - g.hookX).abs() < 130);
+  }
+
+  // --- Géant ---
+
+  static const giantSpecies = 'elasmosaure';
+
+  void _spawnGiant(double y) {
+    final s = speciesById(giantSpecies);
+    final dir = _rng.nextBool() ? 1.0 : -1.0;
+    final f = SwimmingFish(s, dir > 0 ? _w * 0.12 : _w * 0.88, y, dir, 26, _w * 0.62)..mount = true;
+    g.fishes.add(f);
+    giant = f;
+  }
+
+  /// Le gardien d'un nid : un prédateur déjà en colère.
+  void _guard(double x, double y) {
+    final d = y / ppm;
+    final pool = allSpecies.where((s) => angrySpecies.contains(s.id)).toList()
+      ..sort((a, b) => (a.minDepth - d).abs().compareTo((b.minDepth - d).abs()));
+    final f = g._makeFish(pool.first, x, y, x > _w / 2 ? -1 : 1, 24);
+    f
+      ..angry = true
+      ..calm = false
+      ..chargeCd = 0
+      ..cocoon = null;
+  }
+
+  void _updateGiant() {
+    final f = giant;
+    if (f == null) return;
+    if (!g.fishes.contains(f) || f.y < g.camY - 60) {
+      giant = null;
+      return;
+    }
+    f.x = f.x.clamp(_w * 0.2, _w * 0.8);
+    if (f.x <= _w * 0.2) f.dir = 1;
+    if (f.x >= _w * 0.8) f.dir = -1;
+    if (f.y < g.camY + g.size.y * 0.8) {
+      _teach('geant', tr('Un géant ! Accroche-toi à son dos, il plonge', 'A giant! Grab its back, it is about to dive'), const Color(0xFFC5E1A5));
+    }
+    final dx = (g.hookX - f.x).abs(), dy = g.hookY - f.y;
+    if (_bossNear || dx > f.len * 0.36 || dy < -26 || dy > 34) return;
+    final to = min(g.hookY + 100 * ppm * _far, _limit);
+    if (to < g.hookY + 20 * ppm) return;
+    paths.removeWhere((p) => p.kind == PathKind.couloir);
+    _rideFrom = g.hookY;
+    _rideTo = to;
+    _rideT = 0;
+    _rideDur = 3.6;
+    _rideX = f.x;
+    g._spawnFloater(tr('Accroché ! Suis-le', 'Hold on! Follow it'), g.hookX, g.hookY - 46, const Color(0xFFC5E1A5), big: true);
+    Feel.heavy();
+    Feel.play(Sfx.accroche);
+  }
+
+  bool _updateRide(double dt) {
+    _rideT += dt;
+    final k = (_rideT / _rideDur).clamp(0.0, 1.0);
+    final m = _meteor;
+    if (m != null) {
+      // Le météore traverse l'écran en plongeant ; on se laisse porter.
+      m.x += m.dir * _w * 0.85 / _rideDur * dt;
+      m.y = _rideFrom + (_rideTo - _rideFrom) * k;
+      g.hookX = (m.x - m.dir * 44).clamp(14.0, _w - 14.0);
+      g.targetX = g.hookX;
+      g.hookY = m.y - 14;
+      _moved();
+      if (k >= 1 || (m.dir > 0 ? m.x > _w - 14 : m.x < 14)) {
+        m.cooldown = 99;
+        _endRide();
+      }
+      return true;
+    }
+    final f = giant;
+    if (f == null) {
+      _endRide();
+      return false;
+    }
+    final ease = Curves.easeInOut.transform(k);
+    g.hookY = _rideFrom + (_rideTo - _rideFrom) * ease;
+    // Il serpente de plus en plus large : le doigt doit le suivre.
+    final want = _w / 2 + _w * 0.3 * sin(_rideT * 2.5 + (_rideX > _w / 2 ? pi / 2 : -pi / 2));
+    f.x += (want - f.x) * min(1.0, dt * 5);
+    f.y = g.hookY + 12;
+    f.wobble += dt * 9;
+    f.dir = cos(_rideT * 2.5 + (_rideX > _w / 2 ? pi / 2 : -pi / 2)) >= 0 ? 1 : -1;
+    _follow(dt);
+    _moved();
+    final lost = _rideT > 0.7 && (g.hookX - f.x).abs() > f.len * 0.42;
+    if (k >= 1 || lost) {
+      g._spawnFloater(lost ? tr('Lâché !', 'Lost grip!') : tr('Quelle descente !', 'What a ride!'), g.hookX, g.hookY - 40,
+          lost ? const Color(0xFFFFCC80) : const Color(0xFFC5E1A5), big: true);
+      f
+        ..mount = false
+        ..fleeTimer = 3
+        ..touched = true;
+      giant = null;
+      _endRide();
+    }
+    return true;
+  }
+
+  void _endRide() {
+    _rideT = -1;
+    _meteor = null;
+    g.nextSpawnY = max(g.hookY + g.size.y * 0.35, min(g.nextSpawnY, g.hookY + g.size.y * 1.1));
+    _nextY = max(_nextY, g.hookY + g.size.y * 0.8);
+    _leave();
+  }
+
+  /// La queue d'un météore passe à portée : on s'y accroche.
+  bool grabMeteor(HazardObj hz) {
+    if (busy || _bossNear || hz.cooldown > 0) return false;
+    final tail = Offset(hz.x - hz.dir * 46, hz.y - 12);
+    if ((tail - Offset(g.hookX, g.hookY)).distance > 26) return false;
+    final to = min(g.hookY + 45 * ppm * _far, _limit);
+    if (to < g.hookY + 10 * ppm) return false;
+    _meteor = hz;
+    paths.removeWhere((p) => p.kind == PathKind.couloir);
+    _rideFrom = g.hookY;
+    _rideTo = to;
+    _rideT = 0;
+    _rideDur = 1.5;
+    g._spawnFloater(tr('Accroché au météore !', 'Riding the meteor!'), g.hookX, g.hookY - 40, const Color(0xFFFFCC80), big: true);
+    Feel.heavy();
+    Feel.play(Sfx.accroche);
+    return true;
+  }
+
+  // --- Trou noir ---
+
+  static const orbitTime = 2.0, orbitRadius = 74.0, maxTurns = 5.0;
+
+  /// L'hameçon entre en orbite.
+  bool enterHole(HazardObj hz) {
+    if (busy || _bossNear || hz.cooldown > 0) return false;
+    hole = hz;
+    _orbitT = 0;
+    _spin = 0;
+    _spun = false;
+    _lastP = null;
+    _lastA = null;
+    _angle0 = atan2(g.hookY - hz.y, g.hookX - hz.x);
+    g._bossTutosTaught.add('elan_fronde');
+    Feel.medium();
+    Feel.play(Sfx.rarete);
+    return true;
+  }
+
+  bool _updateOrbit(double dt) {
+    final hz = hole!;
+    hz.phase += dt * 6;
+    // Le temps ne part qu'au premier tour : on a toujours le temps de comprendre.
+    final first = !g.stats.cards.bossTutosSeen.contains('elan_fronde');
+    if (_spun || _orbitT > 0) {
+      _orbitT += dt;
+    } else {
+      _wait += dt;
+      if (_wait > (first ? 6 : 2.2)) _orbitT = orbitTime;
+    }
+    final a = _angle0 + _spin + _wait * 0.6;
+    final to = Offset(hz.x + cos(a) * orbitRadius, hz.y + sin(a) * orbitRadius);
+    g.hookX += (to.dx - g.hookX) * min(1.0, dt * 14);
+    g.hookY += (to.dy - g.hookY) * min(1.0, dt * 14);
+    if (_orbitT >= orbitTime || turns >= maxTurns) {
+      final n = min(maxTurns, turns);
+      hole = null;
+      _wait = 0;
+      hz.cooldown = 99;
+      if (n < 0.6) {
+        g._breakCombo();
+        if (!g._absorbHit()) {
+          g.timeLeft = max(0.0, g.timeLeft - 1.4 * (1 - g.stats.gravityControl * 0.45) * g.stats.cards.hitCost);
+          g.stunTimer = 0.5;
+          g.bumpFlash = 0.45;
+        }
+        g._spawnFloater(tr('Aspiré !', 'Sucked in!'), g.hookX, g.hookY - 24, const Color(0xFFEA80FC), big: true);
+        Feel.heavy();
+        Feel.play(Sfx.rebond);
+      } else {
+        g.hookX = hz.x.clamp(14.0, _w - 14.0);
+        final from = g.hookY;
+        if (_glide(50 * n * _far, 0.9 + 0.14 * n)) {
+          g._spawnFloater('+${((_to - from) / ppm).round()} m', g.hookX, g.hookY - 40, const Color(0xFFEA80FC), big: true);
+        }
+      }
+    }
+    _moved();
+    return true;
+  }
+
+  double _wait = 0;
+
+  // --- Portails ---
+
+  void enterPortal(HazardObj hz) {
+    hz.cooldown = 99;
+    if (hz.dir < 0) {
+      _room = roomTime;
+      _coins.clear();
+      _coinIn = 0.3;
+      g.flash = 0.6;
+      g._showBanner(tr('Salle au trésor !', 'Treasure room!'), 2, const Color(0xFFFFD166));
+      Feel.play(Sfx.legendaire);
+      Feel.heavy();
+    } else if (_glide(100 * _far, 1.2)) {
+      g._spawnFloater('+${((_to - _from) / ppm).round()} m', g.hookX, g.hookY - 40, const Color(0xFF82B1FF), big: true);
+    }
+  }
+
+  bool _updateRoom(double dt) {
+    _room -= dt;
+    _follow(dt, 1.2);
+    _coinIn -= dt;
+    if (_coinIn <= 0 && _room > 1.6) {
+      _coinIn = 0.26;
+      // Une guirlande de pièces qui ondule : on la suit du doigt.
+      final t = roomTime - _room;
+      _coins.add(Offset(_w * (0.5 + 0.36 * sin(t * 1.7) * cos(t * 0.6)), g.size.y + 20));
+    }
+    final hook = Offset(g.hookX, g.hookY - g.camY);
+    for (var i = _coins.length - 1; i >= 0; i--) {
+      final c = _coins[i] - Offset(0, 330 * dt);
+      _coins[i] = c;
+      if ((c - hook).distance < 32) {
+        _coins.removeAt(i);
+        g.chests.add(Chest(ChestTier.piece, g.hookX, g.hookY)..taken = true);
+        g._bottlePop = 1;
+        g._spawnFloater('+1', g.hookX, g.hookY - 26, const Color(0xFFFFD54F));
+        Feel.light();
+        if (g.clock - g._lastChestSfx > 0.14) {
+          g._lastChestSfx = g.clock;
+          Feel.play(Sfx.combo);
+        }
+      } else if (c.dy < -30) {
+        _coins.removeAt(i);
+      }
+    }
+    if (_room <= 0) {
+      g.flash = 0.4;
+      _leave();
+    }
+    return true;
+  }
+
+  // --- Dessin (coordonnées du monde, sauf mention contraire) ---
+
+  /// [alpha] : 1 pour le passage lui-même, moins pour sa lueur redessinée par-dessus le noir.
+  void drawPaths(Canvas canvas, double w, double h, [double alpha = 1]) {
+    for (final p in paths) {
+      if (p.bottom < g.camY - 40 || p.top > g.camY + h + 120) continue;
+      // Dedans, la roche de la grotte ferme aussi le haut de l'écran.
+      final cave = p.kind == PathKind.grotte && identical(p, path);
+      final y0 = cave ? g.camY - 40 : max(p.top, g.camY - 40), y1 = min(p.bottom, g.camY + h + 40);
+      if (y1 <= y0) continue;
+      final left = <Offset>[], right = <Offset>[];
+      for (var y = y0;; y = min(y1, y + 10)) {
+        final c = p.xAt(y), hw = p.halfAt(y);
+        left.add(Offset(c - hw, y));
+        right.add(Offset(c + hw, y));
+        if (y >= y1) break;
+      }
+      switch (p.kind) {
+        case PathKind.courant:
+          _drawStream(canvas, p, left, right, y0, y1, alpha);
+        case PathKind.grotte:
+          _drawCave(canvas, p, left, right, w, y0, y1, alpha);
+        case PathKind.lave:
+          _drawLava(canvas, p, left, right, y0, y1, alpha);
+        case PathKind.couloir:
+          _drawFork(canvas, p, left, right, w, y0, y1, alpha);
+      }
+    }
+  }
+
+  static Path _line(List<Offset> a) => Path()..addPolygon(a, false);
+  static Path _ribbon(List<Offset> a, List<Offset> b) => Path()..addPolygon([...a, ...b.reversed], true);
+
+  void _drawStream(Canvas canvas, BoostPath p, List<Offset> left, List<Offset> right, double y0, double y1, double alpha) {
+    final inside = identical(p, path);
+    canvas.drawPath(
+        _ribbon(left, right),
+        Paint()
+          ..shader = Gradient.linear(Offset(0, p.top), Offset(0, p.top + 260), [
+            Color.fromRGBO(200, 245, 255, 0.10 * alpha),
+            Color.fromRGBO(150, 230, 255, (inside ? 0.34 : 0.26) * alpha),
+          ]));
+    final edge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..strokeCap = StrokeCap.round
+      ..color = Color.fromRGBO(225, 250, 255, 0.55 * alpha);
+    canvas.drawPath(_line(left), edge);
+    canvas.drawPath(_line(right), edge);
+    // Des chevrons coulent vers le bas : on comprend tout de suite le sens et la vitesse.
+    const gap = 74.0;
+    final flow = (g.clock * 330) % gap;
+    for (var y = (y0 / gap).floor() * gap + flow; y < y1 - 14; y += gap) {
+      if (y < y0 + 6) continue;
+      final c = p.xAt(y), a = 0.75 * alpha * ((y - p.top) / 90).clamp(0.25, 1.0);
+      final chevron = Path()
+        ..moveTo(c - 15, y - 8)
+        ..lineTo(p.xAt(y + 8), y + 6)
+        ..lineTo(c + 15, y - 8);
+      canvas.drawPath(
+          chevron,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 5
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round
+            ..color = Color.fromRGBO(255, 255, 255, a));
+    }
+  }
+
+  /// Le mur de roche entre les deux chemins, la paroi de droite, et ce qui attend de chaque côté.
+  void _drawFork(Canvas canvas, BoostPath p, List<Offset> left, List<Offset> right, double w, double y0, double y1, double alpha) {
+    _drawStream(canvas, p, left, right, y0, y1, alpha);
+    final (rock, light) = switch (g.realm) {
+      0 => (const Color(0xFF3B4C57), const Color(0xFF6F8794)),
+      1 => (const Color(0xFF4A4A36), const Color(0xFF869060)),
+      2 => (const Color(0xFF3A211C), const Color(0xFFC4572E)),
+      _ => (const Color(0xFF33265C), const Color(0xFF9B7BEA)),
+    };
+    final fill = Paint()..color = rock.withValues(alpha: alpha);
+    final edge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..color = light.withValues(alpha: alpha);
+    final far = [for (final o in left) Offset(p.wallAt(o.dy), o.dy)];
+    canvas.drawPath(_ribbon(far, left), fill);
+    canvas.drawPath(_ribbon(right, [Offset(w + 10, y0), Offset(w + 10, y1)]), fill);
+    canvas.drawPath(_line(far), edge);
+    canvas.drawPath(_line(left), edge);
+    canvas.drawPath(_line(right), edge);
+    if (alpha < 1) return;
+    for (var i = (y0 / 46).floor(); i < y1 / 46; i++) {
+      final y = i * 46.0 + DiveGame._hash(i) * 30;
+      if (y < p.top + 60 || y > p.bottom - 60) continue;
+      canvas.drawCircle(Offset(p.wallAt(y) + 9 + 12 * DiveGame._hash(i * 5 + 2), y), 2.5 + 3.5 * DiveGame._hash(i + 9), Paint()..color = light.withValues(alpha: 0.55));
+    }
+    if (p.top > g.camY + 90) {
+      g._text(canvas, tr('Poissons', 'Fish'), Offset(p.wallAt(p.top) / 2, p.top - 34), size: 20, bold: true, center: true, outline: true, color: const Color(0xFFFFD166));
+      g._text(canvas, tr('Rapide', 'Fast'), Offset(p.center, p.top - 34), size: 20, bold: true, center: true, outline: true, color: const Color(0xFFB3E5FC));
+    }
+  }
+
+  void _drawCave(Canvas canvas, BoostPath p, List<Offset> left, List<Offset> right, double w, double y0, double y1, double alpha) {
+    if (alpha < 1) return;
+    final inside = identical(p, path);
+    // Dehors, on ne voit que l'entrée ; dedans, la roche ferme tout l'écran.
+    if (!inside) {
+      if (p.done || p.top < g.camY - 40) return;
+      final c = Offset(p.xAt(p.top), p.top + 26);
+      final r = p.halfAt(p.top);
+      for (var i = 0; i < 11; i++) {
+        final a = pi + i * pi / 10;
+        final q = c + Offset(cos(a) * (r + 12), sin(a) * 52 + 14);
+        canvas.drawCircle(q, 19 + DiveGame._hash(i * 7 + 3) * 9, Paint()..color = Color.lerp(const Color(0xFF3E4A52), const Color(0xFF66757E), DiveGame._hash(i + 40))!);
+      }
+      final hole = Rect.fromCenter(center: c + const Offset(0, 16), width: r * 2, height: 92);
+      canvas.drawOval(hole, Paint()..color = const Color(0xFF07131A));
+      canvas.drawOval(
+          hole.deflate(16 + 4 * sin(g.clock * 3)),
+          Paint()..shader = Gradient.radial(hole.center, r, const [Color(0x99FFD166), Color(0x00FFD166)]));
+      return;
+    }
+    // Le fondu d'entrée évite que la roche surgisse d'un coup.
+    final fade = ((g.clock - p.entered) / 0.35).clamp(0.0, 1.0);
+    final rock = Paint()..color = const Color(0xFF26323A).withValues(alpha: fade);
+    final light = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 7
+      ..strokeJoin = StrokeJoin.round
+      ..color = const Color(0xFF55656F).withValues(alpha: fade);
+    canvas.drawPath(_ribbon([Offset(-10, y0), Offset(-10, y1)], left), rock);
+    canvas.drawPath(_ribbon([Offset(w + 10, y0), Offset(w + 10, y1)], right), rock);
+    canvas.drawPath(_line(left), light);
+    canvas.drawPath(_line(right), light);
+    // Cailloux et cristaux pris dans la roche.
+    for (var i = (y0 / 60).floor(); i < y1 / 60; i++) {
+      final y = i * 60.0 + DiveGame._hash(i) * 40;
+      if (y < y0 || y > y1) continue;
+      final s = DiveGame._hash(i * 3 + 1) < 0.5 ? -1.0 : 1.0;
+      final x = p.xAt(y) + s * (p.halfAt(y) + 22 + 40 * DiveGame._hash(i * 5 + 2));
+      final crystal = DiveGame._hash(i * 11 + 4) > 0.6;
+      canvas.drawCircle(Offset(x, y), crystal ? 5 : 8 + 8 * DiveGame._hash(i + 9),
+          Paint()..color = (crystal ? const Color(0xFF80DEEA) : const Color(0xFF36444D)).withValues(alpha: fade));
+    }
+  }
+
+  void _drawLava(Canvas canvas, BoostPath p, List<Offset> left, List<Offset> right, double y0, double y1, double alpha) {
+    final beat = 0.85 + 0.15 * sin(g.clock * 5);
+    canvas.drawPath(_ribbon(left, right), Paint()..color = Color.fromRGBO(255, 120, 40, 0.10 * alpha));
+    for (final side in [left, right]) {
+      final out = identical(side, left) ? -1.0 : 1.0;
+      final wall = _line([for (final o in side) o + Offset(out * 11, 0)]);
+      void stroke(double width, Color c) => canvas.drawPath(
+          wall,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeJoin = StrokeJoin.round
+            ..strokeWidth = width
+            ..strokeCap = StrokeCap.round
+            ..color = c.withValues(alpha: c.a * alpha));
+      stroke(44, const Color(0x33FF5722));
+      stroke(28, const Color(0xFF5D1F12));
+      stroke(20, const Color(0xFFE64A19));
+      stroke(10, Color.lerp(const Color(0xFFFF9800), const Color(0xFFFFE082), beat)!);
+    }
+    if (identical(p, path) && alpha == 1) {
+      // Plus on longe la paroi, plus les étincelles volent.
+      final heat = _heat;
+      final s = (g.hookX - p.xAt(g.hookY)).sign;
+      for (var i = 0; i < (heat * 12).round(); i++) {
+        final t = (g.clock * 2.4 + i * 0.137) % 1.0;
+        canvas.drawCircle(Offset(g.hookX + s * (12 - 26 * t * DiveGame._hash(i + 3)), g.hookY - 90 * t), 3.2 * (1 - t),
+            Paint()..color = Color.fromRGBO(255, 214, 110, 0.9 * (1 - t)));
+      }
+    }
+  }
+
+  /// Traits de vitesse pendant une descente accélérée (coordonnées de l'écran).
+  void drawSpeed(Canvas canvas, double w, double h) {
+    final k = gliding ? sin(pi * (_t / _dur)) : (riding ? 0.8 : (path == null ? 0.0 : ((speedMult - 1) / 2).clamp(0.0, 1.0)));
+    if (k <= 0.05 || path?.kind == PathKind.grotte) return;
+    final v = gliding ? 2600.0 : 1300.0;
+    for (var i = 0; i < 22; i++) {
+      final x = DiveGame._hash(i * 3 + 5) * w;
+      final len = 60 + 120 * DiveGame._hash(i + 11);
+      final y = h - (g.clock * v * (0.6 + 0.4 * DiveGame._hash(i + 77)) + DiveGame._hash(i * 7) * h) % (h + len);
+      canvas.drawLine(
+          Offset(x, y),
+          Offset(x, y + len),
+          Paint()
+            ..strokeWidth = 2.2
+            ..strokeCap = StrokeCap.round
+            ..color = Color.fromRGBO(235, 250, 255, 0.34 * k));
+    }
+  }
+
+  /// Anneau « accroche-toi » autour du géant.
+  void drawGiantMark(Canvas canvas) {
+    final f = giant;
+    if (f == null || riding) return;
+    final r = 34 + 4 * sin(g.clock * 5);
+    final c = Offset(f.x, f.y - f.h * 0.12);
+    canvas.drawCircle(c, r, Paint()..color = const Color(0x33C5E1A5));
+    canvas.drawCircle(
+        c,
+        r,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.5
+          ..color = const Color(0xDDF1F8E9));
+    for (final dy in const [-9.0, 3.0]) {
+      canvas.drawPath(
+          Path()
+            ..moveTo(c.dx - 10, c.dy + dy)
+            ..lineTo(c.dx, c.dy + dy + 8)
+            ..lineTo(c.dx + 10, c.dy + dy),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 4
+            ..strokeCap = StrokeCap.round
+            ..color = const Color(0xFFFFFFFF));
+    }
+  }
+
+  /// Portail bleu (100 m plus bas) ou or (salle au trésor).
+  void drawPortal(Canvas canvas, HazardObj hz) {
+    if (hz.cooldown > 50) return;
+    final gold = hz.dir < 0;
+    final main = gold ? const Color(0xFFFFC93C) : const Color(0xFF448AFF);
+    final light = gold ? const Color(0xFFFFF3C4) : const Color(0xFFBBDEFB);
+    final p = Offset(hz.x, hz.y);
+    canvas.drawCircle(p, 62, Paint()..shader = Gradient.radial(p, 62, [main.withValues(alpha: 0.6), main.withValues(alpha: 0)]));
+    canvas.save();
+    canvas.translate(p.dx, p.dy);
+    canvas.scale(1, 1.25);
+    canvas.drawCircle(Offset.zero, 27, Paint()..color = Color.lerp(main, const Color(0xFF05030F), 0.72)!);
+    for (var i = 0; i < 3; i++) {
+      canvas.drawArc(
+          Rect.fromCircle(center: Offset.zero, radius: 27.0 - i * 8),
+          g.clock * (2.4 + i) + i * 2,
+          4.4,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 5.0 - i
+            ..strokeCap = StrokeCap.round
+            ..color = i.isEven ? main : light);
+    }
+    canvas.restore();
+  }
+
+  /// Trou noir : un grand anneau lumineux qu'on voit de loin.
+  void drawHole(Canvas canvas, HazardObj hz) {
+    if (hz.cooldown > 50) return;
+    final p = Offset(hz.x, hz.y);
+    final pulse = 1 + 0.05 * sin(g.clock * 3);
+    canvas.drawCircle(p, 120 * pulse, Paint()..shader = Gradient.radial(p, 120 * pulse, const [Color(0x88D500F9), Color(0x337C4DFF), Color(0x007C4DFF)], const [0.2, 0.6, 1]));
+    canvas.save();
+    canvas.translate(p.dx, p.dy);
+    canvas.rotate(-0.35);
+    canvas.scale(1, 0.42);
+    for (final (r, wd, c) in const [(66.0, 13.0, Color(0xFFFF80AB)), (54.0, 9.0, Color(0xFFFFE0B2)), (78.0, 4.0, Color(0xFFB388FF))]) {
+      canvas.drawCircle(Offset.zero, r * pulse, Paint()..style = PaintingStyle.stroke..strokeWidth = wd..color = c);
+    }
+    canvas.restore();
+    canvas.drawCircle(p, 30, Paint()..color = const Color(0xFF05020C));
+    canvas.drawCircle(p, 31, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.5..color = const Color(0xFFFFF3E0));
+  }
+
+  /// Orbite : « Tourne ! », les tours comptés et la flèche qui s'allonge (coordonnées de l'écran).
+  void drawOrbit(Canvas canvas, double w, double h) {
+    final hz = hole;
+    if (hz == null) return;
+    final c = Offset(hz.x, hz.y - g.camY);
+    final n = min(maxTurns, turns);
+    final len = 60 + 52 * n;
+    final tip = Offset(c.dx, min(h - 30, c.dy + 60 + len));
+    final arrow = Paint()
+      ..strokeWidth = 12
+      ..strokeCap = StrokeCap.round
+      ..color = Color.lerp(const Color(0x66EA80FC), const Color(0xFFFFD166), n / maxTurns)!;
+    canvas.drawLine(Offset(c.dx, c.dy + 52), tip, arrow);
+    canvas.drawPath(
+        Path()
+          ..moveTo(tip.dx - 24, tip.dy - 14)
+          ..lineTo(tip.dx, tip.dy + 14)
+          ..lineTo(tip.dx + 24, tip.dy - 14)
+          ..close(),
+        Paint()..color = arrow.color);
+    if (n >= 0.6) g._text(canvas, '${(50 * n * _far).round()} m', Offset(c.dx + 26, tip.dy - 34), size: 20, bold: true, outline: true);
+    // Temps restant autour du trou noir.
+    canvas.drawArc(Rect.fromCircle(center: c, radius: 100), -pi / 2, 2 * pi * (1 - (_orbitT / orbitTime).clamp(0.0, 1.0)), false,
+        Paint()..style = PaintingStyle.stroke..strokeWidth = 5..strokeCap = StrokeCap.round..color = const Color(0xCCFFFFFF));
+    g._text(canvas, tr('Tourne !', 'Spin!'), Offset(w / 2, max(96, c.dy - 168)), size: 34, bold: true, center: true, outline: true, color: const Color(0xFFFFD166));
+    if (!_spun) {
+      // Un doigt qui montre le geste, tant qu'on n'a pas commencé.
+      g._text(canvas, tr('Fais des ronds avec ton doigt', 'Draw circles with your finger'), Offset(w / 2, max(96, c.dy - 168) + 44),
+          size: 16, center: true, outline: true);
+      final o = Offset(w / 2, h * 0.78);
+      final a = g.clock * 5;
+      canvas.drawCircle(o, 46, Paint()..style = PaintingStyle.stroke..strokeWidth = 4..color = const Color(0x88FFFFFF));
+      canvas.drawCircle(o + Offset(cos(a), sin(a)) * 46, 17, Paint()..color = const Color(0xFFFFFFFF));
+      canvas.drawCircle(o + Offset(cos(a), sin(a)) * 46, 17, Paint()..style = PaintingStyle.stroke..strokeWidth = 4..color = const Color(0xFFFF7A59));
+    }
+  }
+
+  /// Salle au trésor : fond d'or et guirlande de pièces (coordonnées de l'écran, sous l'hameçon).
+  void drawRoom(Canvas canvas, double w, double h) {
+    if (!inRoom) return;
+    final a = min(1.0, min((roomTime - _room) / 0.4, _room / 0.4));
+    canvas.drawRect(Offset.zero & Size(w, h),
+        Paint()..shader = Gradient.linear(Offset.zero, Offset(0, h), [Color.fromRGBO(110, 66, 12, a), Color.fromRGBO(46, 20, 66, a)]));
+    for (var i = 0; i < 26; i++) {
+      final y = h - (g.clock * 120 * (0.5 + DiveGame._hash(i)) + DiveGame._hash(i * 5) * h) % h;
+      canvas.drawCircle(Offset(DiveGame._hash(i * 3 + 1) * w, y), 1.5 + 2 * DiveGame._hash(i + 31), Paint()..color = Color.fromRGBO(255, 224, 130, 0.5 * a));
+    }
+    for (final c in _coins) {
+      _coin(canvas, c, 13);
+    }
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.2, h - 34, w * 0.6, 10), const Radius.circular(5)), Paint()..color = const Color(0x55000000));
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.2, h - 34, w * 0.6 * (_room / roomTime), 10), const Radius.circular(5)),
+        Paint()..color = const Color(0xFFFFD166));
+  }
+
+  void _coin(Canvas canvas, Offset c, double r) {
+    final k = 0.35 + 0.65 * cos(g.clock * 4 + c.dy / 60).abs();
+    canvas.drawOval(Rect.fromCenter(center: c, width: r * 2 * k, height: r * 2), Paint()..color = const Color(0xFFB8860B));
+    canvas.drawOval(Rect.fromCenter(center: c, width: r * 1.6 * k, height: r * 1.6), Paint()..color = const Color(0xFFFFD54F));
+  }
+
+  /// Bouton de l'Élan : un anneau qui se remplit, puis qui bat quand le plongeon est prêt.
+  void drawElan(Canvas canvas) {
+    if (!elanOpen || g._bossOn) return;
+    final c = elanButton;
+    final ready = elan >= 1;
+    final beat = (sin(g.clock * 6) + 1) / 2;
+    const r = DiveGame.powerRadius;
+    if (ready) canvas.drawCircle(c, r + 8 + 5 * beat, Paint()..color = Color.fromRGBO(128, 222, 234, 0.35 + 0.2 * beat));
+    canvas.drawCircle(c, r, Paint()..color = ready ? const Color(0xFF11998D) : const Color(0xB30B2B36));
+    canvas.drawCircle(c, r, Paint()..style = PaintingStyle.stroke..strokeWidth = 5..color = const Color(0x55FFFFFF));
+    if (elan > 0) {
+      canvas.drawArc(Rect.fromCircle(center: c, radius: r), -pi / 2, 2 * pi * elan, false,
+          Paint()..style = PaintingStyle.stroke..strokeWidth = 5..strokeCap = StrokeCap.round..color = ready ? const Color(0xFFFFD166) : const Color(0xFF80DEEA));
+    }
+    final ink = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..color = Color.fromRGBO(255, 255, 255, ready ? 1 : 0.55);
+    final dy = ready ? 3 * beat : 0.0;
+    for (final y in const [-11.0, 2.0]) {
+      canvas.drawPath(
+          Path()
+            ..moveTo(c.dx - 11, c.dy + y + dy)
+            ..lineTo(c.dx, c.dy + y + 9 + dy)
+            ..lineTo(c.dx + 11, c.dy + y + dy),
+          ink);
+    }
+    if (ready) g._text(canvas, tr('Plonge !', 'Plunge!'), c + const Offset(0, r + 8), size: 13, bold: true, center: true, outline: true);
+  }
+}

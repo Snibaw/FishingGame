@@ -5,9 +5,11 @@ import '../lang.dart';
 import '../data/features.dart';
 import '../game/feel.dart';
 import '../game/notifier.dart';
+import '../state/online.dart';
 import '../state/player.dart';
 import '../state/updates.dart';
 import 'account_sheet.dart';
+import 'boss_book.dart';
 import 'sheets.dart' show showUpdateDialog;
 import 'theme.dart';
 
@@ -78,10 +80,6 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
                 _Toggle(tr('Effets doux', 'Soft effects'), Icons.blur_on_rounded, Feel.calmEffects, (v) => set(() => Feel.setCalmEffects(v)),
                     hint: tr('Moins de flashs et de secousses', 'Fewer flashes and shakes')),
                 _Toggle(tr('Compteur d\'images', 'Frame counter'), Icons.timer_rounded, Feel.showFps, (v) => set(() => Feel.setShowFps(v))),
-                _Toggle(tr('Masquer l\'interface', 'Hide the interface'), Icons.photo_camera_rounded, Feel.hideUi.value, (v) {
-                  set(() => Feel.setHideUi(v));
-                  if (v) Navigator.pop(ctx, false);
-                }, hint: tr('Pour une capture. Double-tape l\'écran pour tout revoir', 'For a screenshot. Double-tap the screen to bring it back')),
               ]),
               if (!inDive) _Group(tr('Langue', 'Language'), const [_LanguagePicker()]),
               _Group(tr('Jeu', 'Game'), [
@@ -89,7 +87,7 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
                   _Toggle(tr('Tirages de cartes plus tard', 'Card draws later'), Icons.style_rounded, player.deferCardDraws, (v) => set(() => player.setDeferCardDraws(v)),
                       hint: tr('Ils attendent sur le bouton carte de l\'accueil', 'They wait on the home screen card button')),
                 if (!inDive && !kIsWeb)
-                  _Toggle(tr('Prévenir quand une cale est pleine', 'Tell me when a hold is full'), Icons.notifications_rounded, Notifier.fleetOn, (v) => set(() => Notifier.setFleet(v))),
+                  _Toggle(tr('Prévenir quand le port est plein', 'Tell me when the port is full'), Icons.notifications_rounded, Notifier.fleetOn, (v) => set(() => Notifier.setFleet(v))),
                 Theme(
                   data: Theme.of(ctx).copyWith(dividerColor: Colors.transparent),
                   child: ExpansionTile(
@@ -106,6 +104,11 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
                 ),
               ]),
               if (!inDive && player != null) SaveGroup(player: player),
+              if (!inDive && player != null && Online.instance.tester)
+                Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: RopeButton(label: tr('Essayer un boss', 'Try a boss'), icon: 'rank_boss', height: 52, fontSize: 17, onTap: () => showBossBook(ctx, player, test: true)),
+                ),
               if (!inDive && Updates.enabled) const _UpdateBox(),
               if (!inDive)
                 Padding(

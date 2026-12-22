@@ -93,7 +93,7 @@ class _ThermalForgeFight extends _HuntFight {
     _maxTimer = apex ? 34.0 : (fish.s.boss ? 40.0 : 15.0);
     _timer = _maxTimer;
     _goalHits = (fish.s.boss
-            ? (fish.s.minDepth >= 140 ? 16 : (fish.s.minDepth >= 90 ? 14 : 12))
+            ? (bossRank(fish.s) >= 2 ? 16 : (bossRank(fish.s) >= 1 ? 14 : 12))
             : (fish.s.rarity.index >= Rarity.rare.index ? 4 : 3)) +
         (apex ? 4 : 0);
     _pickZone();
@@ -112,16 +112,22 @@ class _ThermalForgeFight extends _HuntFight {
   late double _timer;
   bool _armed = false;
 
+  /// Aucune trempe ratée : la prise vaut plus d'or (Trempe dorée, Maître de trempe).
+  bool _clean = true;
+
   bool get _apex => g.stats.apexMode && fish.s.boss;
   int get _phase => !fish.s.boss
       ? 1
       : (_hits >= (_goalHits * 0.7).ceil() ? 3 : (_hits >= (_goalHits * 0.35).ceil() ? 2 : 1));
 
-  double get _baseZone => (g.stats.thermalZone * (_apex ? 0.56 : (fish.s.boss ? 0.74 : 0.90))).clamp(0.14, 0.34);
+  /// Cartes et canne élargissent la zone des poissons ; celle d'un boss ne dépend que de la canne.
+  double get _baseZone => fish.s.boss
+      ? (g.stats.thermalZone * (_apex ? 0.56 : 0.74)).clamp(0.14, 0.34)
+      : (g.stats.thermalZone * 0.90).clamp(0.14, 0.34) * (1 + g.stats.cards.forgeZone);
   double get _zoneWidth {
     final shrink = fish.s.boss ? (_apex ? 0.011 : 0.010) : 0.032;
     final minW = fish.s.boss ? (_apex ? 0.052 : 0.068) : 0.105;
-    return (_baseZone - _hits * shrink).clamp(minW, 0.34);
+    return (_baseZone - _hits * shrink).clamp(minW, 0.5);
   }
 
   double get _heatSpeed =>
@@ -133,6 +139,7 @@ class _ThermalForgeFight extends _HuntFight {
   }
 
   void _miss(String msg) {
+    _clean = false;
     _heat = 0;
     _timer = max(0, _timer - (fish.s.boss ? 3.0 : 2.6));
     // La barre de capture reflète strictement _hits / _goalHits (ne baisse pas sur une erreur).
@@ -214,6 +221,13 @@ class _ThermalForgeFight extends _HuntFight {
       }
       final done = _hits >= _goalHits;
       _gain(0, done ? tr('Parfait !', 'Perfect!') : tr('Trempe !', 'Quenched!'), Offset(g.size.x / 2, g.size.y * 0.36));
+      if (done && _clean && !fish.s.boss) {
+        for (final f in g.caughtFish) {
+          if (!f.s.boss) f.mult *= 1 + g.stats.temperBonus;
+        }
+        final pc = (g.stats.temperBonus * 100).round();
+        g._floaters.add(_Floater(tr('Trempe parfaite ! +$pc %', 'Perfect quench! +$pc%'), g.hookX, g.hookY - 60, const Color(0xFFFFD166), big: true));
+      }
       if (!done) _pickZone();
     } else if (_heat > 0.10) {
       _miss(fish.s.boss ? tr('Raté ! -3s', 'Missed! -3s') : tr('Raté ! -2,6s', 'Missed! -2.6s'));
@@ -226,7 +240,7 @@ class _ThermalForgeFight extends _HuntFight {
     final r = min(w * 0.36, 134.0);
     final rect = Rect.fromCircle(center: c, radius: r);
     // Poisson pris au centre.
-    drawFish(canvas, fish.s, c, length: min(r * 1.4, 155), dir: sin(t * 2.2) >= 0 ? 1 : -1, wobble: t * 8, showMouth: false);
+    g._drawBossFish(canvas, fish.s, c, length: min(r * 1.4, 155), dir: sin(t * 2.2) >= 0 ? 1 : -1, wobble: t * 8, showMouth: false);
     // Anneau de fond.
     canvas.drawCircle(
       c,
@@ -291,13 +305,11 @@ class _VolcanicPulseRingFight extends _HuntFight {
   _VolcanicPulseRingFight(super.g, super.fish) {
     final apex = g.stats.apexMode;
     capture = 0.0;
-    _goalHits = (fish.s.minDepth >= 340
-            ? 22
-            : (fish.s.minDepth >= 290 ? 20 : (fish.s.minDepth >= 240 ? 18 : 16))) +
-        (apex ? 4 : 0);
+    // Le gardien demande deux touches par coup.
+    _goalHits = const [18, 18, 12, 21][(bossRank(fish.s) - 3).clamp(0, 3)] + (apex ? (_double ? 2 : 4) : 0);
     _maxTimer = apex ? 34.0 : 40.0;
     _timer = _maxTimer;
-    _baseSpeed = (0.46 + ((fish.s.minDepth - 200) / 150).clamp(0.0, 1.0) * 0.14) * (apex ? 1.32 : 1.0);
+    _baseSpeed = (0.46 + ((bossRank(fish.s) - 3) / 3).clamp(0.0, 1.0) * 0.14) * (apex ? 1.32 : 1.0);
     _speed = _baseSpeed;
     _pickZone();
   }
@@ -317,15 +329,45 @@ class _VolcanicPulseRingFight extends _HuntFight {
   double _armDelay = 0.28;
   bool _armed = false;
 
+  /// Surprise du boss : la tortue a une aiguille très rapide et une zone large, la raie cache de cendre l'approche
+  /// de l'or, le gardien a deux zones à toucher dans l'ordre, le requin accélère d'un coup à mi-tour.
+  bool get _turtle => fish.s.id == 'boss_tortue_caldeira';
+  bool get _ash => fish.s.id == 'boss_raie_cendre';
+  bool get _double => fish.s.id == 'boss_golem_orichalque';
+  bool get _burst => fish.s.id == 'boss_requin_obsidienne';
+
+  /// Gardien : deuxième zone, et si la première est déjà touchée.
+  double _second = 0;
+  bool _half = false;
+  double _paceAt(double pos) => _speed * (_turtle ? 1.6 : 1) * (_burst ? (pos % 1 >= 0.5 ? 1.6 : 0.8) : 1);
+
+  @override
+  Offset? ideal() {
+    if (!_armed) return Offset(g.size.x / 2, 500);
+    var at = _pos;
+    for (var i = 0; i < 6; i++) {
+      at += _paceAt(at) * _ForgeFight.lead / 6;
+    }
+    final goal = _half ? _second : _zoneStart;
+    return _pause <= 0 && _inArc(at, goal + _zoneWidth * 0.3, _zoneWidth * 0.45) ? Offset(g.size.x / 2, 500) : null;
+  }
+
   bool get _apex => g.stats.apexMode;
   int get _phase => _hits >= (_goalHits * 0.7).ceil() ? 3 : (_hits >= (_goalHits * 0.35).ceil() ? 2 : 1);
 
   double get _zoneWidth {
     final startW = (g.stats.thermalZone * (_apex ? 0.56 : 0.74)).clamp(0.14, 0.24);
-    return (startW - _hits * (_apex ? 0.009 : 0.008)).clamp(_apex ? 0.048 : 0.064, 0.24);
+    return (startW - _hits * (_apex ? 0.009 : 0.008)).clamp(_apex ? 0.048 : 0.064, 0.24) * (_turtle ? 1.7 : 1);
   }
 
   void _pickZone() {
+    _half = false;
+    _pickFirst();
+    // La deuxième zone vient toujours après la première, sans la toucher.
+    _second = (_zoneStart + _zoneWidth + 0.14 + 0.22 * g.rng.nextDouble()) % 1.0;
+  }
+
+  void _pickFirst() {
     for (var i = 0; i < 20; i++) {
       final candidate = g.rng.nextDouble();
       final dist = (((candidate + _zoneWidth / 2 - _pos) % 1.0) + 1.0) % 1.0;
@@ -360,7 +402,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
       _checkEnd();
       return;
     }
-    _pos = (_pos + _speed * dt) % 1.0;
+    _pos = (_pos + _paceAt(_pos) * dt) % 1.0;
     if (capture >= 1) _checkEnd();
   }
 
@@ -376,7 +418,11 @@ class _VolcanicPulseRingFight extends _HuntFight {
     _taps++;
     // Accélération à chaque appui !
     _speed = min(1.28, _baseSpeed + _taps * 0.025);
-    if (_inArc(_pos, _zoneStart, _zoneWidth)) {
+    if (_double && !_half && _inArc(_pos, _zoneStart, _zoneWidth)) {
+      _half = true;
+      Feel.medium();
+      Feel.play(Sfx.clic);
+    } else if (_inArc(_pos, _double ? _second : _zoneStart, _zoneWidth) && (!_double || _half)) {
       _hits++;
       _flash = 1.0;
       _pause = 0.08;
@@ -390,6 +436,8 @@ class _VolcanicPulseRingFight extends _HuntFight {
       _gain(0, done ? tr('Brisé !', 'Broken!') : tr('Touché !', 'Hit!'), Offset(g.size.x / 2, g.size.y * 0.36));
       if (!done) _pickZone();
     } else {
+      errors++;
+      _half = false;
       _timer = max(0, _timer - 2.5);
       // La barre de capture reflète strictement _hits / _goalHits (ne baisse pas sur une erreur).
       shake = 0.4;
@@ -408,7 +456,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
     final c = Offset(w / 2, h * 0.56);
     final r = min(w * 0.36, 134.0);
     final rect = Rect.fromCircle(center: c, radius: r);
-    drawFish(canvas, fish.s, c, length: min(r * 1.4, 155), dir: sin(t * 2.6) >= 0 ? 1 : -1, wobble: t * 9, showMouth: false);
+    g._drawBossFish(canvas, fish.s, c, length: min(r * 1.4, 155), dir: sin(t * 2.6) >= 0 ? 1 : -1, wobble: t * 9, showMouth: false);
     // Anneau principal.
     canvas.drawCircle(
       c,
@@ -431,6 +479,27 @@ class _VolcanicPulseRingFight extends _HuntFight {
         ..strokeCap = StrokeCap.round
         ..color = _flash > 0 ? const Color(0xFFFFFFFF) : (_phase > 1 ? const Color(0xFFFF9800) : const Color(0xFFFFD54F)),
     );
+    if (_double) {
+      // Deux zones, à toucher dans l'ordre.
+      canvas.drawArc(
+          rect,
+          startBase + _second * 2 * pi,
+          _zoneWidth * 2 * pi,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 24
+            ..strokeCap = StrokeCap.round
+            ..color = _half ? const Color(0xFFFFD54F) : const Color(0xFFB08D3A));
+      for (final (i, z) in [_zoneStart, _second].indexed) {
+        final a = startBase + (z + _zoneWidth / 2) * 2 * pi;
+        g._text(canvas, i == 0 && _half ? '✓' : '${i + 1}', c + Offset(cos(a), sin(a)) * (r + 30) - const Offset(0, 11), size: 18, bold: true, outline: true, center: true);
+      }
+    }
+    if (_burst) {
+      // Le demi-tour où il accélère.
+      canvas.drawArc(Rect.fromCircle(center: c, radius: r + 20), pi / 2, pi, false, Paint()..style = PaintingStyle.stroke..strokeWidth = 5..color = const Color(0xAAFF5252));
+    }
     // Traînée derrière l'aiguille pour la lisibilité du sens horaire.
     canvas.drawArc(
       rect,
@@ -447,6 +516,14 @@ class _VolcanicPulseRingFight extends _HuntFight {
     final tip = c + Offset(cos(ang) * r, sin(ang) * r);
     canvas.drawCircle(tip, 14, Paint()..color = const Color(0xFFFFFFFF));
     canvas.drawCircle(tip, 8.5, Paint()..color = const Color(0xFFFF3D00));
+    if (_ash) {
+      // La cendre couvre le chemin de l'aiguille juste avant l'or.
+      for (var i = 0; i < 9; i++) {
+        final a = startBase + (_zoneStart - 0.04 - i * 0.032) * 2 * pi;
+        final q = c + Offset(cos(a) * r + sin(t * 1.3 + i) * 4, sin(a) * r + cos(t * 1.1 + i) * 4);
+        canvas.drawCircle(q, 34, Paint()..shader = Gradient.radial(q, 34, const [Color(0xFF55525A), Color(0xF24A474E), Color(0x004A474E)], const [0, 0.6, 1]));
+      }
+    }
     _drawRingTimer(canvas, g, c, r, timer: _timer, maxTimer: _maxTimer, hits: _hits, goalHits: _goalHits, phase: _phase, flash: _flash > 0.3);
     g._text(
       canvas,
@@ -468,12 +545,13 @@ class _VolcanicReverseRingFight extends _HuntFight {
   _VolcanicReverseRingFight(super.g, super.fish) {
     final apex = g.stats.apexMode;
     capture = 0.0;
-    _goalHits = (fish.s.minDepth >= 450 ? 22 : 18) + (apex ? 4 : 0);
+    _goalHits = (bossRank(fish.s) >= 7 ? 22 : 18) + (apex ? 4 : 0);
     _maxTimer = apex ? 34.0 : 40.0;
     _timer = _maxTimer;
-    _baseSpeed = (0.42 + ((fish.s.minDepth - 400) / 100).clamp(0.0, 1.0) * 0.10) * (apex ? 1.32 : 1.0);
+    _baseSpeed = (0.42 + ((bossRank(fish.s) - 6) / 2).clamp(0.0, 1.0) * 0.10) * (apex ? 1.32 : 1.0);
     _speed = _baseSpeed;
     _zoneStart = 0.48;
+    _fake = 0.2;
   }
 
   late final int _goalHits;
@@ -491,6 +569,20 @@ class _VolcanicReverseRingFight extends _HuntFight {
   int _taps = 0;
   int _lastPhase = 1;
   bool _armed = false;
+
+  /// Surprise du boss : l'hydre a une deuxième aiguille qui ne compte pas (celle de l'autre tête, elles échangent
+  /// à chaque touche), la zone du kraken glisse pendant qu'on vise, Ignis a une fausse zone rouge qui brûle.
+  bool get _twin => fish.s.id == 'boss_hydre_soufre';
+  bool get _slide => fish.s.id == 'boss_kraken_lave';
+  bool get _burn => fish.s.id == 'boss_ignis_leviathan';
+  double _other = 0.5, _fake = 0;
+
+  @override
+  Offset? ideal() {
+    if (!_armed) return Offset(g.size.x / 2, 500);
+    final at = _pos + _dir * _speed * _ForgeFight.lead;
+    return _pause <= 0 && _inArc(at, _zoneStart + _zoneWidth * 0.28, _zoneWidth * 0.45) ? Offset(g.size.x / 2, 500) : null;
+  }
 
   bool get _apex => g.stats.apexMode;
   int get _phase => _hits >= (_goalHits * 0.7).ceil() ? 3 : (_hits >= (_goalHits * 0.35).ceil() ? 2 : 1);
@@ -512,6 +604,8 @@ class _VolcanicReverseRingFight extends _HuntFight {
       final distPos = min(dPos, 1.0 - dPos);
       if (distOld >= 0.28 && distPos >= 0.24) {
         _zoneStart = candidate;
+        // La fausse zone se met du côté d'où vient l'aiguille : on la croise avant la bonne.
+        _fake = (candidate - _dir * (_zoneWidth + 0.09) + 1) % 1.0;
         return;
       }
     }
@@ -542,6 +636,8 @@ class _VolcanicReverseRingFight extends _HuntFight {
       return;
     }
     _pos = ((_pos + _dir * _speed * dt) % 1.0 + 1.0) % 1.0;
+    _other = ((_other - _dir * _speed * 0.8 * dt) % 1.0 + 1.0) % 1.0;
+    if (_slide) _zoneStart = (_zoneStart + sin(t * 0.9) * 0.16 * dt) % 1.0;
     if (capture >= 1) _checkEnd();
   }
 
@@ -558,6 +654,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
     // Inversion du sens + accélération à chaque appui !
     _dir = -_dir;
     _speed = min(1.22, _baseSpeed + _taps * 0.022);
+    final burnt = _burn && _inArc(_pos, _fake, _zoneWidth);
     if (_inArc(_pos, _zoneStart, _zoneWidth)) {
       _hits++;
       _flash = 1.0;
@@ -571,12 +668,20 @@ class _VolcanicReverseRingFight extends _HuntFight {
       final done = _hits >= _goalHits;
       _gain(0, done ? tr('Vaincu !', 'Beaten!') : tr('Revers !', 'Reversed!'), Offset(g.size.x / 2, g.size.y * 0.36));
       if (!done) _teleportZone();
+      if (_twin) {
+        // L'autre tête prend le relais, d'où elle se trouve.
+        final mine = _pos;
+        _pos = _other;
+        _other = mine;
+        if (!done) _teleportZone();
+      }
     } else {
-      _timer = max(0, _timer - 3.0);
+      errors++;
+      _timer = max(0, _timer - (burnt ? 4.5 : 3.0));
       // La barre de capture reflète strictement _hits / _goalHits (ne baisse pas sur une erreur).
       shake = 0.4;
       g.flash = max(g.flash, 0.25);
-      g._floaters.add(_Floater(tr('Raté ! -3,0s', 'Missed! -3.0s'), g.hookX, g.hookY - 30, const Color(0xFFFF5252), big: true));
+      g._floaters.add(_Floater(burnt ? tr('Brûlé ! -4,5s', 'Burnt! -4.5s') : tr('Raté ! -3,0s', 'Missed! -3.0s'), g.hookX, g.hookY - 30, const Color(0xFFFF5252), big: true));
       Feel.heavy();
       Feel.play(Sfx.rebond);
     }
@@ -590,7 +695,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
     final c = Offset(w / 2, h * 0.56);
     final r = min(w * 0.36, 134.0);
     final rect = Rect.fromCircle(center: c, radius: r);
-    drawFish(canvas, fish.s, c, length: min(r * 1.4, 155), dir: _dir >= 0 ? 1 : -1, wobble: t * 10, showMouth: false);
+    g._drawBossFish(canvas, fish.s, c, length: min(r * 1.4, 155), dir: _dir >= 0 ? 1 : -1, wobble: t * 10, showMouth: false);
     // Anneau principal.
     canvas.drawCircle(
       c,
@@ -615,6 +720,25 @@ class _VolcanicReverseRingFight extends _HuntFight {
             ? const Color(0xFFFFFFFF)
             : (_phase >= 3 ? const Color(0xFFFF6D00) : const Color(0xFFFFD54F)),
     );
+    if (_burn) {
+      canvas.drawArc(
+          rect,
+          startBase + _fake * 2 * pi,
+          _zoneWidth * 2 * pi,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 24
+            ..strokeCap = StrokeCap.round
+            ..color = Color.lerp(const Color(0xFFFF1744), const Color(0xFFB71C1C), 0.5 + 0.5 * sin(t * 8))!);
+    }
+    if (_twin) {
+      // L'aiguille de l'autre tête : éteinte, elle ne compte pas encore.
+      final a = startBase + _other * 2 * pi;
+      final q = c + Offset(cos(a) * r, sin(a) * r);
+      canvas.drawCircle(q, 13, Paint()..color = const Color(0xFF6D5A55));
+      canvas.drawCircle(q, 7, Paint()..color = const Color(0xFF3B2A27));
+    }
     // Traînée indiquant le sens actuel.
     final tailLen = 0.13 * _dir;
     canvas.drawArc(
@@ -650,8 +774,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
   }
 }
 
-/// Conservé pour un futur monde : colonnes de magma/vapeur + orbes de refroidissement bleus.
-// ignore: unused_element
+/// Combat du boss errant des mers volcaniques : colonnes de magma et de vapeur à esquiver, orbes bleus à toucher.
 class _VolcanicGeyserFight extends _HuntFight {
   _VolcanicGeyserFight(super.g, super.fish) {
     capture = 0.20;
@@ -668,7 +791,7 @@ class _VolcanicGeyserFight extends _HuntFight {
   final List<double> _cols = [];
   Offset? _orb;
 
-  int get _rank => ((fish.s.minDepth - 200) / 50).round().clamp(0, 3);
+  int get _rank => (bossRank(fish.s) - 3).clamp(0, 3);
   double get _colW => max(42.0, g.size.x * 0.14);
   double get _warn => max(0.55, 1.15 - 0.10 * _rank - 0.05 * _waves);
   double get _erupt => 0.75;
@@ -751,7 +874,7 @@ class _VolcanicGeyserFight extends _HuntFight {
   @override
   void render(Canvas canvas, double w, double h) {
     final bossAt = Offset(w / 2 + sin(t * 0.8) * w * 0.2, h * 0.28);
-    drawFish(canvas, fish.s, bossAt, length: _len * 0.65, dir: cos(t * 0.8) >= 0 ? 1 : -1, wobble: t * 6, showMouth: false);
+    g._drawBossFish(canvas, fish.s, bossAt, length: _len * 0.65, dir: cos(t * 0.8) >= 0 ? 1 : -1, wobble: t * 6, showMouth: false);
     for (final cx in _cols) {
       final r = Rect.fromLTWH(cx - _colW / 2, 150, _colW, h - 150);
       if (_state == 1) {
@@ -778,116 +901,5 @@ class _VolcanicGeyserFight extends _HuntFight {
       canvas.drawCircle(_orb!, 6, Paint()..color = const Color(0xFFFFFFFF));
     }
     _drawBar(canvas, w, tr('Évite les geysers de magma et touche l\'orbe bleu !', 'Avoid the magma geysers and touch the blue orb!'));
-  }
-}
-
-/// Boss profonds des mers volcaniques (450–950 m) : ondes circulaires à brèche + rayons de lave rotatifs.
-/// Conservé pour un futur monde : ondes de cratère avec brèche à traverser.
-// ignore: unused_element
-class _VolcanicCraterFight extends _HuntFight {
-  _VolcanicCraterFight(super.g, super.fish) {
-    capture = 0.14;
-    hook = Offset(g.size.x / 2, g.size.y * 0.75);
-    target = hook;
-    camY0 = g.hookY - g.size.y * 0.5;
-  }
-
-  late Offset hook, target;
-  late double camY0;
-  double _ringR = 0;
-  double _gapAngle = 0;
-  double _beamAngle = 0;
-  int _waves = 0;
-  bool _ringHit = false;
-
-  int get _rank => fish.s.minDepth >= 900 ? 2 : (fish.s.minDepth >= 650 ? 1 : 0);
-  Offset get _center => Offset(g.size.x / 2, g.size.y * 0.54);
-  double get _ringSpeed => 115.0 + 22 * _rank + 6 * _waves;
-  double get _beamCount => (2 + _rank).toDouble();
-
-  @override
-  void update(double dt) {
-    _common(dt);
-    g.camY = camY0;
-    hook += (target - hook) * min(1.0, dt * 14);
-    hook = Offset(hook.dx.clamp(18, g.size.x - 18), hook.dy.clamp(160, g.size.y - 30));
-    g.hookX = hook.dx;
-    g.hookY = camY0 + hook.dy;
-
-    final dir = _waves % 2 == 0 ? 1.0 : -1.0;
-    _beamAngle += dt * (0.48 + 0.12 * _rank + (capture > 0.7 ? 0.25 : 0)) * dir;
-    _ringR += _ringSpeed * dt;
-
-    final dist = (hook - _center).distance;
-    final ang = atan2(hook.dy - _center.dy, hook.dx - _center.dx);
-
-    // Onde circulaire avec brèche.
-    if (!_ringHit && (dist - _ringR).abs() < 12) {
-      var diff = (ang - _gapAngle).abs() % (2 * pi);
-      if (diff > pi) diff = 2 * pi - diff;
-      if (diff > 0.52) {
-        _ringHit = true;
-        capture = 0;
-        _bitten(tr('Onde de choc !', 'Shockwave!'));
-      }
-    }
-
-    // Rayons de lave.
-    if (dist > 34 && dist < g.size.x * 0.65) {
-      final n = _beamCount.toInt();
-      for (var i = 0; i < n; i++) {
-        final ba = _beamAngle + i * (2 * pi / n);
-        var d = (ang - ba).abs() % (2 * pi);
-        if (d > pi) d = 2 * pi - d;
-        if (d * dist < 10) {
-          capture = 0;
-          _bitten(tr('Rayon de lave !', 'Lava beam!'));
-          break;
-        }
-      }
-    }
-
-    if (_ringR > max(g.size.x, g.size.y) * 0.62) {
-      _ringR = 30;
-      _ringHit = false;
-      _gapAngle = g.rng.nextDouble() * 2 * pi;
-      _waves++;
-      _gain(0.062 - 0.008 * _rank, tr('Vague franchie !', 'Wave cleared!'), hook - const Offset(0, 42));
-    }
-    _checkEnd();
-  }
-
-  @override
-  void down(Offset p) => target = p;
-
-  @override
-  void move(Offset p) => target = p;
-
-  @override
-  void render(Canvas canvas, double w, double h) {
-    final c = _center;
-    final n = _beamCount.toInt();
-    final maxR = max(w, h) * 0.62;
-    for (var i = 0; i < n; i++) {
-      final ba = _beamAngle + i * (2 * pi / n);
-      final end = c + Offset(cos(ba) * maxR, sin(ba) * maxR);
-      canvas.drawLine(c, end, Paint()..strokeWidth = 16..color = const Color(0x55FF5722));
-      canvas.drawLine(c, end, Paint()..strokeWidth = 6..color = const Color(0xEEFFEB3B));
-    }
-    // Onde circulaire avec brèche ouverte.
-    final arcPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 10
-      ..strokeCap = StrokeCap.round
-      ..color = const Color(0xFFFF7043);
-    canvas.drawArc(
-      Rect.fromCircle(center: c, radius: _ringR),
-      _gapAngle + 0.52,
-      2 * pi - 1.04,
-      false,
-      arcPaint,
-    );
-    drawFish(canvas, fish.s, c, length: _len * 0.56, dir: 1, wobble: t * 8, showMouth: false);
-    _drawBar(canvas, w, tr('Passe dans la brèche et évite les rayons de lave !', 'Go through the gap and avoid the lava beams!'));
   }
 }

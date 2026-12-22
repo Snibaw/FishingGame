@@ -14,15 +14,12 @@ import 'fx.dart' show drawPendingCards, CardFace, LivelyCard;
 import 'sheets.dart' show showCardDetail;
 import 'theme.dart';
 
-/// Le port : la flotte (mode idle).
-Future<void> showPortSheet(BuildContext context, Player player) {
+/// Le quai : la flotte.
+Future<void> showFleetSheet(BuildContext context, Player player) {
   return showWoodSheet(
     context: context,
     isScrollControlled: true,
-    builder: (ctx) => DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.85,
-      maxChildSize: 0.95,
+    builder: (ctx) => TallSheet(
       builder: (ctx, scroll) => _Port(player: player, scroll: scroll),
     ),
   );
@@ -62,23 +59,28 @@ class _PortState extends State<_Port> {
         controller: widget.scroll,
         padding: const EdgeInsets.fromLTRB(14, 16, 14, 24),
         children: [
-          Row(children: [
-            Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(tr('Le port', 'The Port'), style: Sea.titleStyle))),
-            if (p.fleet.isNotEmpty)
-              FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: Sea.coral),
-                onPressed: p.fleet.values.any((b) => !b.away() && b.excursion == null && p.boatHours(b) * p.boatFishPerHour(b) >= 1)
+          Text(tr('Le quai', 'The quay'), style: Sea.titleStyle, textAlign: TextAlign.center),
+          if (p.fleet.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Builder(builder: (_) {
+              final ready = p.fleet.values.any((b) => !b.away() && b.excursion == null && p.boatWork(b) * p.boatFishPerHour(b) >= 1);
+              return RopeButton(
+                label: tr('Tout récolter', 'Collect all'),
+                icon: 'port',
+                height: 54,
+                color: ready ? Sea.coral : const Color(0xFFB9CDD0),
+                shadow: ready ? Sea.coralShadow : const Color(0xFF93ABAF),
+                onTap: ready
                     ? () {
                         final haul = p.collectFleet();
                         Feel.play(Sfx.pieces);
                         Feel.medium();
-                        if (!haul.isEmpty) _flyHaul(ctx, haul, p);
+                        if (!haul.isEmpty) flyHaul(ctx, haul, p);
                       }
                     : null,
-                icon: const Icon(Icons.inventory_2_rounded, size: 18),
-                label: Text(tr('Tout récolter', 'Collect all')),
-              ),
-          ]),
+              );
+            }),
+          ],
           const SizedBox(height: 12),
           for (final t in BoatType.values) _BoatCard(player: p, type: t),
         ],
@@ -96,7 +98,7 @@ String _au(String label) => Lang.en
         ? 'au ${label.substring(3)}'
         : 'à ${label.toLowerCase()}';
 
-String _duration(Duration d) {
+String durationText(Duration d) {
   final h = d.inHours, m = d.inMinutes % 60;
   if (h > 0) return '$h h ${m.toString().padLeft(2, '0')}';
   if (d.inMinutes > 0) return '$m min';
@@ -115,27 +117,50 @@ class _BoatCard extends StatelessWidget {
     final unlocked = player.boatUnlocked(type);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: owned != null ? Sea.cream : Sea.rowA,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: owned != null && player.boatFill(owned) >= 1 ? Sea.coral : Sea.border, width: 2.5),
+        color: Sea.cream,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: owned != null && player.boatFill(owned) >= 1 ? Sea.coral : Sea.border, width: 3),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Opacity(opacity: unlocked ? 1 : 0.35, child: BoatPicture(type: type, width: 96)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(type.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 17)),
-              Text(type.description, style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
-              const SizedBox(height: 2),
-              Text(tr('Cale de ${type.holdHours.round()} h, va jusqu\'${_au(type.maxZone.label)}', 'Hold of ${type.holdHours.round()} h, goes to ${_au(type.maxZone.label)}'),
-                  style: const TextStyle(color: Sea.subtitle, fontSize: 12, fontWeight: FontWeight.w700)),
-            ]),
+        // Le bateau sur l'eau ; pas encore à toi, il attend dans la brume.
+        ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(17)),
+          child: SizedBox(
+            height: 112,
+            child: CustomPaint(
+              painter: _QuayPainter(misty: owned == null),
+              foregroundPainter: _QuayPainter(misty: owned == null, front: true),
+              child: Row(children: [
+                const SizedBox(width: 12),
+                Opacity(opacity: unlocked ? 1 : 0.35, child: BoatPicture(type: type, width: 132)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 12, bottom: 26),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(type.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 19)),
+                      ),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                            owned != null ? owned.zone.label : tr('Jusqu\'${_au(type.maxZone.label)}', 'Down to ${_au(type.maxZone.label)}'),
+                            style: const TextStyle(color: Color(0xFF14687A), fontSize: 14, fontWeight: FontWeight.w800)),
+                      ),
+                    ]),
+                  ),
+                ),
+              ]),
+            ),
           ),
-        ]),
-        const SizedBox(height: 10),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (!unlocked)
           _Pill(text: type.unlockText, icon: Icons.lock_rounded, color: Sea.inkSoft)
         else if (owned == null)
@@ -151,9 +176,49 @@ class _BoatCard extends StatelessWidget {
           )
         else
           _OwnedBoat(player: player, boat: owned),
+          ]),
+        ),
       ]),
     );
   }
+}
+
+/// Décor d'une carte de bateau : le ciel, puis l'eau. [front] : la vague qui passe devant la coque.
+class _QuayPainter extends CustomPainter {
+  const _QuayPainter({required this.misty, this.front = false});
+  final bool misty, front;
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final sea = misty ? const Color(0xFFA9C9CE) : const Color(0xFF2FB3C4);
+    Path wave(double y, double shift) {
+      final p = Path()..moveTo(0, s.height)..lineTo(0, y);
+      for (var x = 0.0; x <= s.width + 4; x += 4) {
+        p.lineTo(x, y + 3 * sin(x / 17 + shift));
+      }
+      return p
+        ..lineTo(s.width, s.height)
+        ..close();
+    }
+
+    if (front) {
+      canvas.drawPath(wave(s.height * 0.8, 2), Paint()..color = sea);
+      canvas.drawPath(wave(s.height * 0.9, 0), Paint()..color = Color.lerp(sea, const Color(0xFF0B6C82), 0.3)!);
+      return;
+    }
+    canvas.drawRect(
+        Offset.zero & s,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: misty ? const [Color(0xFFE6EFF0), Color(0xFFD3E2E4)] : const [Color(0xFFBDEBF5), Color(0xFFFFF1D6)],
+          ).createShader(Offset.zero & s));
+    canvas.drawPath(wave(s.height * 0.72, 0.8), Paint()..color = Color.lerp(sea, Colors.white, 0.35)!);
+  }
+
+  @override
+  bool shouldRepaint(_QuayPainter old) => old.misty != misty || old.front != front;
 }
 
 class _OwnedBoat extends StatelessWidget {
@@ -205,21 +270,7 @@ class _OwnedBoat extends StatelessWidget {
             icon: Icons.explore_rounded,
             label: tr('Excursion', 'Expedition'),
             color: Sea.coral,
-            onTap: () => _boatSheet(context, player, b, tr('Excursions', 'Expeditions'), (ctx) => [
-                  for (final e in Excursion.values)
-                    _ExcursionCard(
-                      player: player,
-                      boat: b,
-                      excursion: e,
-                      onGo: () {
-                        Feel.play(Sfx.plouf);
-                        final haul = player.collectBoat(b, save: false);
-                        player.startExcursion(b, e);
-                        Navigator.of(ctx).pop();
-                        if (!haul.isEmpty) _flyHaul(context, haul, player);
-                      },
-                    ),
-                ]),
+            onTap: () => showExcursions(context, player, b),
           ),
         ),
       ]),
@@ -227,16 +278,31 @@ class _OwnedBoat extends StatelessWidget {
   }
 }
 
+/// Choisir l'excursion d'un bateau.
+Future<void> showExcursions(BuildContext context, Player player, Boat b) =>
+    _boatSheet(context, player, b, tr('Excursions', 'Expeditions'), (ctx) => [
+          for (final e in Excursion.values)
+            _ExcursionCard(
+              player: player,
+              boat: b,
+              excursion: e,
+              onGo: () {
+                Feel.play(Sfx.plouf);
+                final haul = player.collectBoat(b, save: false);
+                player.startExcursion(b, e);
+                Navigator.of(ctx).pop();
+                if (!haul.isEmpty) flyHaul(context, haul, player);
+              },
+            ),
+        ]);
+
 /// Grand menu d'un bateau (Améliorer, Gérer, Excursion), comme les autres menus, mis à jour en direct.
 Future<void> _boatSheet(BuildContext context, Player player, Boat boat, String title, List<Widget> Function(BuildContext) body) {
   Feel.play(Sfx.clic);
   return showWoodSheet(
     context: context,
     isScrollControlled: true,
-    builder: (ctx) => DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.85,
-      maxChildSize: 0.95,
+    builder: (ctx) => TallSheet(
       builder: (ctx, scroll) => ListenableBuilder(
       listenable: player,
       builder: (ctx, _) => SafeArea(
@@ -278,15 +344,18 @@ class _BoatAction extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => FilledButton.icon(
+  Widget build(BuildContext context) => FilledButton(
         style: FilledButton.styleFrom(
           backgroundColor: color,
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          padding: const EdgeInsets.fromLTRB(6, 7, 6, 10),
         ),
         onPressed: onTap,
-        icon: Icon(icon, size: 18),
-        label: FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w900))),
+        // Icône au-dessus du mot : le texte garde toute la largeur.
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 24),
+          const SizedBox(height: 2),
+          SizedBox(height: 20, child: FittedBox(fit: BoxFit.scaleDown, child: Text(label))),
+        ]),
       );
 }
 
@@ -306,7 +375,7 @@ class _ZoneChips extends StatelessWidget {
                 : () {
                     Feel.play(Sfx.clic);
                     final haul = player.sendBoat(boat, z);
-                    if (haul != null && !haul.isEmpty) _flyHaul(context, haul, player);
+                    if (haul != null && !haul.isEmpty) flyHaul(context, haul, player);
                   },
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -339,18 +408,10 @@ class _HoldBar extends StatelessWidget {
     return Row(children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: fill.clamp(0.0, 1.0),
-              minHeight: 12,
-              color: fill >= 1 ? Sea.coral : Sea.teal,
-              backgroundColor: Sea.barBack,
-            ),
-          ),
+          ProgressLine(value: fill, color: fill >= 1 ? Sea.coral : Sea.teal, height: 14),
           const SizedBox(height: 3),
           Text(
-            fill >= 1 ? tr('Cale pleine !', 'Hold full!') : tr('Cale ${(fill * 100).floor()} %, pleine dans ${_duration(left)}', 'Hold ${(fill * 100).floor()}%, full in ${_duration(left)}'),
+            fill >= 1 ? tr('Cale pleine !', 'Hold full!') : tr('Cale ${(fill * 100).floor()} %, pleine dans ${durationText(left)}', 'Hold ${(fill * 100).floor()}%, full in ${durationText(left)}'),
             style: TextStyle(color: fill >= 1 ? Sea.coral : Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w700),
           ),
         ]),
@@ -359,13 +420,13 @@ class _HoldBar extends StatelessWidget {
         const SizedBox(width: 10),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: Sea.coral),
-          onPressed: hours * player.boatFishPerHour(b) < 1
+          onPressed: player.boatWork(b) * player.boatFishPerHour(b) < 1
               ? null
               : () {
                   final haul = player.collectBoat(b);
                   Feel.play(Sfx.pieces);
                   Feel.medium();
-                  _flyHaul(context, haul, player);
+                  flyHaul(context, haul, player);
                 },
           child: Text(tr('Récolter', 'Collect')),
         ),
@@ -431,10 +492,7 @@ class _SailorRow extends StatelessWidget {
     await showWoodSheet(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.85,
-        maxChildSize: 0.95,
+      builder: (ctx) => TallSheet(
         builder: (ctx, scroll) => ListenableBuilder(
           listenable: player,
           builder: (ctx, _) {
@@ -549,7 +607,7 @@ class _ExcursionState extends StatelessWidget {
         const Icon(Icons.sailing_rounded, color: Sea.title, size: 28),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(tr('${e.label} en cours : retour dans ${_duration(boat.excursionLeft())}', '${e.label} in progress: back in ${_duration(boat.excursionLeft())}'),
+          child: Text(tr('${e.label} en cours : retour dans ${durationText(boat.excursionLeft())}', '${e.label} in progress: back in ${durationText(boat.excursionLeft())}'),
               style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800)),
         ),
       ]);
@@ -728,17 +786,16 @@ class _UpgradeBox extends StatelessWidget {
     );
   }
 
-  /// Effet au niveau actuel et au suivant (mêmes formules que Player.boatFishPerHour, boatHoldHours et le sonar).
+  /// Effet au niveau actuel et au suivant (mêmes formules que Player.boatFishPerHour, boatLoad et le sonar).
   (String, String) _effect(int lv) {
     switch (upgrade) {
       case BoatUpgrade.filet:
-        final now = player.boatFishPerHour(boat);
+        final now = player.boatFishPerHour(boat) * player.boatLoad(boat);
         final next = now * (1 + 0.4 * (lv + 1)) / (1 + 0.4 * lv);
-        return (tr('${now.round()} poissons/h', '${now.round()} fish/h'), tr('${next.round()} poissons/h', '${next.round()} fish/h'));
+        return _hold(now, next);
       case BoatUpgrade.cale:
-        final now = player.boatHoldHours(boat);
-        final next = now + boat.type.holdHours * 0.4;
-        return (_hours(now), _hours(next));
+        final now = player.boatFishPerHour(boat) * player.boatLoad(boat);
+        return _hold(now, now * boat.type.loadAt(lv + 1) / boat.type.loadAt(lv));
       case BoatUpgrade.sonar:
         final extra = boat.type == BoatType.sousMarin ? 0.5 : 0.0;
         String f(double x) => tr('Rares ×${x.toStringAsFixed(2).dec}', 'Rares ×${x.toStringAsFixed(2)}');
@@ -752,10 +809,9 @@ class _UpgradeBox extends StatelessWidget {
     }
   }
 
-  static String _hours(double h) {
-    final m = (h * 60).round();
-    return m % 60 == 0 ? '${m ~/ 60} h' : '${m ~/ 60} h ${(m % 60).toString().padLeft(2, '0')}';
-  }
+  /// Une cale pleine, en poissons.
+  static (String, String) _hold(double now, double next) =>
+      (tr('${shortNumber(now.round())} poissons', '${shortNumber(now.round())} fish'), tr('${shortNumber(next.round())} poissons', '${shortNumber(next.round())} fish'));
 }
 
 class _BuyButton extends StatelessWidget {
@@ -800,7 +856,7 @@ class _Pill extends StatelessWidget {
 }
 
 /// Fait voler l'or, les écailles et l'XP de la pêche vers les compteurs.
-void _flyHaul(BuildContext context, IdleHaul haul, Player player) {
+void flyHaul(BuildContext context, IdleHaul haul, Player player) {
   final box = context.findRenderObject() as RenderBox?;
   final from = box == null ? Offset.zero : box.localToGlobal(box.size.center(Offset.zero));
   final gains = {

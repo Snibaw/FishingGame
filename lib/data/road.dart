@@ -1,0 +1,149 @@
+import 'dart:math';
+
+import '../lang.dart';
+import 'cards.dart';
+import 'zones.dart' show Zone;
+
+/// La route des récompenses : une récompense tous les quelques niveaux, gagnée une seule fois.
+/// Elle suit le plus haut niveau jamais atteint, ascensions comprises. On équilibre ici.
+enum RoadGift {
+  gold,
+  scales,
+  pearls,
+  bait,
+  boat,
+
+  /// Ce qui s'ouvre une par une : un choix ou une surprise attend le joueur.
+  draw,
+  duplicate,
+  sailor,
+  chest;
+
+  bool get opens => index >= draw.index;
+}
+
+class RoadReward {
+  const RoadReward(this.gift, {this.amount = 1, this.min = CardRarity.commune, this.scales = 0, this.pearls = 0});
+  final RoadGift gift;
+
+  /// Or et écailles : en « meilleures plongées » du cycle. Perles : le nombre. Appât : les plongées.
+  final double amount;
+
+  /// Rareté garantie de la carte (tirage ou grand coffre).
+  final CardRarity min;
+
+  /// Grand coffre : écailles (en plongées) et perles en plus de l'or.
+  final double scales;
+  final int pearls;
+
+  /// Icône dessinée (assets/ui/icons).
+  String get icon => switch (gift) {
+        RoadGift.gold => 'coin',
+        RoadGift.scales => 'scale',
+        RoadGift.pearls => 'pearl',
+        RoadGift.bait => 'shop',
+        RoadGift.boat || RoadGift.sailor => 'port',
+        RoadGift.draw || RoadGift.duplicate => 'card',
+        RoadGift.chest => 'chest',
+      };
+}
+
+/// Les décors traversés par la route.
+enum RoadRegion {
+  crique(Tr('La crique', 'The Cove'), 1, 0),
+  large(Tr('Le large', 'The Open Sea'), 25, 0),
+  prehistoire(Tr('La mer préhistorique', 'The Prehistoric Sea'), 50, 1),
+  volcans(Tr('Les mers volcaniques', 'The Volcanic Seas'), 100, 2),
+  astral(Tr('La mer astrale', 'The Astral Sea'), 250, 3);
+
+  const RoadRegion(this._label, this.from, this.world);
+  final Tr _label;
+  String get label => _label.text;
+
+  /// Premier niveau de la région.
+  final int from;
+
+  /// Monde qui s'ouvre à ce niveau (0 : aucun).
+  final int world;
+
+  static RoadRegion at(int level) => values.lastWhere((r) => level >= r.from, orElse: () => crique);
+  Zone get zone => Zone.of(world).first;
+}
+
+/// Niveau demandé pour l'ascension numéro [asc] + 1 : 25, 35, 55, 85…
+int ascensionLevelAt(int asc) => 25 + 5 * asc * (asc + 1);
+
+const _early = <int, List<RoadReward>>{
+  5: [RoadReward(RoadGift.gold, amount: 2)],
+  8: [RoadReward(RoadGift.scales, amount: 1)],
+  12: [RoadReward(RoadGift.bait, amount: 3)],
+  15: [RoadReward(RoadGift.boat)],
+  17: [RoadReward(RoadGift.duplicate)],
+  22: [RoadReward(RoadGift.scales, amount: 2)],
+  25: [RoadReward(RoadGift.chest, amount: 3, scales: 2)],
+  30: [RoadReward(RoadGift.gold, amount: 3)],
+  35: [RoadReward(RoadGift.sailor)],
+  45: [RoadReward(RoadGift.duplicate)],
+  50: [RoadReward(RoadGift.chest, amount: 4, pearls: 150, min: CardRarity.rare)],
+};
+
+/// Un tirage garanti à 10, 20 et 30 niveaux au-dessus de chaque seuil d'ascension :
+/// dépasser le minimum demandé finit toujours par payer.
+CardRarity? _overshoot(int level) {
+  CardRarity? best;
+  for (var a = 0; ascensionLevelAt(a) < level; a++) {
+    final r = switch (level - ascensionLevelAt(a)) {
+      10 => CardRarity.rare,
+      20 => CardRarity.epique,
+      30 => CardRarity.legendaire,
+      _ => null,
+    };
+    if (r != null && (best == null || r.index > best.index)) best = r;
+  }
+  return best;
+}
+
+const _cycle = [RoadGift.gold, RoadGift.duplicate, RoadGift.scales, RoadGift.draw];
+
+final _cache = <int, List<RoadReward>>{};
+
+/// Récompenses gagnées une seule fois à ce niveau (vide : rien de spécial).
+/// Les tirages de [cardMilestones], eux, reviennent à chaque ascension : ils ne sont pas ici.
+List<RoadReward> roadRewardsAt(int level) => _cache[level] ??= _rewards(level);
+
+List<RoadReward> _rewards(int level) {
+  if (level < 1) return const [];
+  final out = <RoadReward>[...?_early[level]];
+  if (level > 50) {
+    final big = level <= 250 ? 50 : 100;
+    if (level % big == 0) {
+      out.add(RoadReward(RoadGift.chest,
+          amount: 5, scales: 3, pearls: 150 + 50 * min(17, level ~/ 50), min: level % 500 == 0 ? CardRarity.legendaire : CardRarity.epique));
+    } else if (level <= 250 && level % 10 == 0) {
+      out.add(_small(_cycle[(level ~/ 10) % 5 - 1]));
+    } else if (level > 250 && level <= 1000 && level % 25 == 0) {
+      out.add(_small(_cycle[(level ~/ 25) % 4]));
+    }
+  }
+  if (_overshoot(level) case final r?) out.add(RoadReward(RoadGift.draw, min: r));
+  if (level > 25 && level % 5 == 0) out.add(const RoadReward(RoadGift.pearls, amount: 75));
+  return List.unmodifiable(out);
+}
+
+RoadReward _small(RoadGift g) => switch (g) {
+      RoadGift.gold || RoadGift.scales => RoadReward(g, amount: 3),
+      RoadGift.draw => const RoadReward(RoadGift.draw, min: CardRarity.rare),
+      _ => RoadReward(g),
+    };
+
+/// Ce niveau a sa place sur la route.
+bool onRoad(int level) => roadRewardsAt(level).isNotEmpty || cardMilestones.contains(level);
+
+/// Prochain grand coffre au-dessus de ce niveau.
+int nextBigChest(int level) {
+  var l = level + 1;
+  while (!roadRewardsAt(l).any((r) => r.gift == RoadGift.chest)) {
+    l++;
+  }
+  return l;
+}

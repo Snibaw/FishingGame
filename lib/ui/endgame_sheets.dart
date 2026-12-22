@@ -5,13 +5,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../lang.dart';
 import '../data/endgame.dart';
+import '../data/zones.dart';
 import '../data/species.dart';
 import '../data/variants.dart';
 import '../game/feel.dart';
 import '../game/fish_painter.dart';
 import '../state/player.dart';
 import 'sheets.dart' show FishIcon;
-import 'skins_sheet.dart';
 import 'theme.dart';
 
 String _fmt(num n) => shortNumber(n.round());
@@ -214,14 +214,6 @@ Future<void> showEstateSheet(BuildContext context, Player player) {
               state: crew == 0 ? tr('Personne à bord', 'No one aboard') : tr('$crew à bord', '$crew aboard'),
               onTap: () => showCompanionsSheet(ctx, p),
             ),
-            if (skinCount(p) case (final got, final all) when all > 0)
-              _EstateTile(
-                icon: 'port',
-                colors: const [Color(0xFF3C8FE0), Color(0xFF1D4E93)],
-                title: tr('Ton bateau', 'Your boat'),
-                state: tr('$got sur $all gagnés', '$got of $all earned'),
-                onTap: () => showSkinsSheet(ctx, p),
-              ),
             if (p.ascensions >= 10)
               _EstateTile(
                 icon: 'bathyscaphe',
@@ -428,7 +420,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                   style: FilledButton.styleFrom(
                                     backgroundColor: feedUses >= Player.aquariumMaxUses ? const Color(0xFF2E7D32) : Sea.coral,
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                                    minimumSize: const Size(0, 30),
+                                    minimumSize: const Size(0, 38),
                                   ),
                                   onPressed: p.aquariumCanFeed
                                       ? () {
@@ -483,7 +475,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                   style: FilledButton.styleFrom(
                                     backgroundColor: decorUses >= Player.aquariumMaxUses ? const Color(0xFF2E7D32) : Sea.teal,
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                                    minimumSize: const Size(0, 30),
+                                    minimumSize: const Size(0, 38),
                                   ),
                                   onPressed: p.aquariumCanDecor
                                       ? () {
@@ -494,7 +486,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                   child: FittedBox(
                                     fit: BoxFit.scaleDown,
                                     child: Text(
-                                      decorUses >= Player.aquariumMaxUses ? 'Max (${fmtDur(decorRem)})' : tr('Décorer / ${_fmt(p.aquariumDecorGoldCost)}', 'Decorate / ${_fmt(p.aquariumDecorGoldCost)}'),
+                                      decorUses >= Player.aquariumMaxUses ? 'Max (${fmtDur(decorRem)})' : tr('Décorer ${_fmt(p.aquariumDecorGoldCost)}', 'Decorate ${_fmt(p.aquariumDecorGoldCost)}'),
                                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900),
                                     ),
                                   ),
@@ -513,7 +505,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                     crossAxisCount: 2,
                     mainAxisSpacing: 10,
                     crossAxisSpacing: 10,
-                    childAspectRatio: 1.25,
+                    childAspectRatio: 1.12,
                   ),
                   itemCount: aquariumMaxTanks,
                   itemBuilder: (ctx, i) {
@@ -530,10 +522,10 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                       decoration: BoxDecoration(
                         color: lv > 0
                             ? (isAbyss ? const Color(0xFFD6EEF8) : const Color(0xFFE0F7FA))
-                            : const Color(0xFFEFECE6),
+                            : Sea.rowA,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: lv > 0 ? (isAbyss ? const Color(0xFF4527A0) : Sea.teal) : Colors.black26,
+                          color: lv > 0 ? (isAbyss ? const Color(0xFF4527A0) : Sea.teal) : Sea.rowABorder,
                           width: 2,
                         ),
                       ),
@@ -543,7 +535,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                           Text(
                             lv > 0
                                 ? tr('${isAbyss ? 'Abysses ' : 'Bassin '}${i + 1} / $lv/$aquariumMaxLevel', '${isAbyss ? 'Abyss ' : 'Tank '}${i + 1} / $lv/$aquariumMaxLevel')
-                                : (isAbyss ? tr('Abysses ${i + 1} (≥1000m)', 'Abyss ${i + 1} (≥1000m)') : tr('Bassin ${i + 1}', 'Tank ${i + 1}')),
+                                : (isAbyss ? tr('Abysses ${i + 1} (≥2000 m)', 'Abyss ${i + 1} (≥2000 m)') : tr('Bassin ${i + 1}', 'Tank ${i + 1}')),
                             style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 12),
                           ),
                           Expanded(
@@ -576,14 +568,15 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                           }),
                                         ],
                                       )
-                                    : Icon(lv > 0 ? Icons.add_circle_outline_rounded : Icons.lock_rounded,
-                                        color: Sea.inkSoft, size: 32),
+                                    : lv > 0
+                                        ? const Icon(Icons.add_circle_rounded, color: Sea.teal, size: 38)
+                                        : const GameIcon('lock', size: 38),
                               ),
                             ),
                           ),
                           if (lv == 0)
                             SizedBox(
-                              height: 28,
+                              height: 36,
                               width: double.infinity,
                               child: FilledButton(
                                 style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6)),
@@ -611,7 +604,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                             )
                           else if (lv < aquariumMaxLevel)
                             SizedBox(
-                              height: 28,
+                              height: 36,
                               width: double.infinity,
                               child: FilledButton(
                                 style: FilledButton.styleFrom(backgroundColor: Sea.coral, padding: const EdgeInsets.symmetric(horizontal: 6)),
@@ -724,10 +717,7 @@ Future<void> _pickAquariumFish(BuildContext ctx, Player player, int tankIdx) asy
     context: ctx,
     backgroundColor: Sea.cream,
     isScrollControlled: true,
-    builder: (d) => DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.78,
-      maxChildSize: 0.94,
+    builder: (d) => TallSheet(
       builder: (d, sc) => _AquariumFishPicker(player: player, tankIdx: tankIdx, scroll: sc),
     ),
   );
@@ -793,7 +783,7 @@ class _AquariumFishPickerState extends State<_AquariumFishPicker> {
     final q = _query.trim().toLowerCase();
     final owned = p.bestiary.keys
         .map(speciesById)
-        .where((s) => !isAbyssTank || s.minDepth >= 1000)
+        .where((s) => !isAbyssTank || s.minDepth >= abyssDepth)
         .where((s) => q.isEmpty || s.name.toLowerCase().contains(q))
         .toList()
       ..sort((a, b) => b.value.compareTo(a.value));
@@ -2034,7 +2024,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
     final wName = Player.worldNames[(newStage - 1).clamp(0, Player.worldNames.length - 1)];
     final seq = ++_unlockSeq;
     setState(() {
-      _unlockedWorldMsg = tr('Monde $newStage englouti débloqué\n$wName (1000–2000 m)', 'Sunken world $newStage unlocked\n$wName (1000–2000 m)');
+      _unlockedWorldMsg = tr('Monde $newStage englouti débloqué\n$wName (2000–4000 m)', 'Sunken world $newStage unlocked\n$wName (2000–4000 m)');
     });
     Future.delayed(const Duration(milliseconds: 2600), () {
       if (mounted && _unlockSeq == seq) {
@@ -2108,7 +2098,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
         final (bDone, bNeed, needApex) = maxed ? (0, 0, false) : p.abyssBossProgress(stage);
         final canBuy = p.canBuyBathyscaphe();
         final worldLabel = maxed ? '' : Player.worldNames[stage];
-        final depthMeters = stage * 500;
+        final depthMeters = stage * 1000;
 
         return Column(children: [
           Padding(
@@ -2123,7 +2113,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                     style: TextStyle(color: Sea.ink, fontSize: 19, fontWeight: FontWeight.w900),
                   ),
                   Text(
-                    tr('Il ouvre chaque monde de 1000 à 2000 m.', 'It opens each world from 1000 to 2000 m.'),
+                    tr('Il ouvre chaque monde de 2000 à 4000 m.', 'It opens each world from 2000 to 4000 m.'),
                     style: TextStyle(color: Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w700),
                   ),
                 ]),
@@ -2145,7 +2135,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
             child: ListView(
               padding: const EdgeInsets.fromLTRB(10, 4, 10, 16),
               children: [
-                // Cuve animée : le bathyscaphe flotte doucement et descend selon son niveau (0 → 2000 m).
+                // Cuve animée : le bathyscaphe flotte doucement et descend selon son niveau (0 → 4000 m).
                 ClipRRect(
                   borderRadius: BorderRadius.circular(20),
                   child: SizedBox(
@@ -2259,7 +2249,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                                 border: Border.all(color: Colors.white30),
                               ),
                               child: Text(
-                                maxed ? tr('Profondeur max : 2000 m', 'Max depth: 2000 m') : tr('Profondeur : $depthMeters m', 'Depth: $depthMeters m'),
+                                maxed ? tr('Profondeur max : 4000 m', 'Max depth: 4000 m') : tr('Profondeur : $depthMeters m', 'Depth: $depthMeters m'),
                                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12),
                               ),
                             ),
@@ -2371,7 +2361,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                       border: Border.all(color: const Color(0xFF43A047), width: 2),
                     ),
                     child: Text(
-                      tr('Bathyscaphe complet ! Les Abysses (1000–2000 m) sont ouverts pour les 4 mondes (avec Surcharge de canne 10).', 'Bathyscaphe complete! The Abyss (1000–2000 m) is open in all 4 worlds (with Rod Overcharge 10).'),
+                      tr('Bathyscaphe complet ! Les Abysses (2000–4000 m) sont ouverts pour les 4 mondes (avec Surcharge de canne 10).', 'Bathyscaphe complete! The Abyss (2000–4000 m) is open in all 4 worlds (with Rod Overcharge 10).'),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Color(0xFF1B5E20), fontWeight: FontWeight.w900, fontSize: 13),
                     ),
@@ -2393,7 +2383,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          tr('Ouvre $worldLabel de 1000 à 2000 m', 'Opens ${worldLabel.replaceFirst('The ', 'the ')} from 1000 to 2000 m'),
+                          tr('Ouvre $worldLabel de 2000 à 4000 m', 'Opens ${worldLabel.replaceFirst('The ', 'the ')} from 2000 to 4000 m'),
                           style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 12),
                         ),
                         const SizedBox(height: 10),

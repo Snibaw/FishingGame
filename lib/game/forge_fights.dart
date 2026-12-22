@@ -1,0 +1,479 @@
+part of 'dive_game.dart';
+
+/// Base des combats du volcan : un cercle, et une touche au bon moment. Pas de chrono, seulement la barre.
+abstract class _ForgeFight extends _HuntFight {
+  _ForgeFight(super.g, super.fish) {
+    capture = 0.3;
+  }
+
+  /// Avance avec laquelle le joueur automatique vise (son temps de réaction).
+  static const lead = 0.12;
+
+  /// Éclats et secousse de la dernière touche.
+  double _hot = 0, _cold = 0;
+
+  Offset get _c => Offset(g.size.x / 2, g.size.y * 0.56);
+  double get _r => min(g.size.x * 0.36, 134.0);
+
+  /// La pince thermique élargit un peu les moments dorés.
+  double get _wide => (g.stats.thermalZone / 0.24).clamp(1.0, 1.5) * (_isApex ? 0.8 : 1);
+  double get _pace => _isApex ? 1.22 : 1;
+
+  void _tick(double dt) {
+    _common(dt);
+    g.camY = startY - g.size.y * 0.5;
+    _hot = max(0, _hot - dt * 3);
+    _cold = max(0, _cold - dt * 3);
+  }
+
+  void _good(double x, String text) {
+    _hot = 1;
+    _gain(x, text, Offset(g.size.x / 2, _c.dy - _r - 46));
+    Feel.play(Sfx.pieces);
+  }
+
+  void _bad(double x, String text) {
+    _cold = 1;
+    errors++;
+    capture -= _isApex ? x * 1.3 : x;
+    shake = 0.3;
+    g._floaters.add(_Floater(text, g.size.x / 2, _c.dy + g.camY - _r - 46, const Color(0xFFFF8A80), big: true));
+    Feel.heavy();
+    Feel.play(Sfx.rebond, volume: 0.6);
+  }
+
+  @override
+  void move(Offset p) {}
+
+  void _glow(Canvas canvas, Offset at, double r, Color color, double a) {
+    if (a <= 0.01) return;
+    canvas.drawCircle(at, r, Paint()..shader = Gradient.radial(at, r, [color.withValues(alpha: a.clamp(0.0, 1.0)), color.withValues(alpha: 0)]));
+  }
+
+  Offset get _jolt => shake > 0 ? Offset(sin(t * 71), cos(t * 63)) * shake * 9 : Offset.zero;
+}
+
+/// Monde 3, premier palier : le marteau. Un anneau se resserre sur le métal : on frappe quand il entre dans l'or,
+/// trois coups par pièce. Le crabe-volcan est régulier, le homard donne deux coups rapides et un lent,
+/// la fumée de la murène cache le métal avant le dernier coup.
+class _HammerFight extends _ForgeFight {
+  _HammerFight(super.g, super.fish);
+
+  int get _kind => bossRank(fish.s).clamp(0, 2);
+
+  /// Coup de la pièce en cours (0 à 2), et avancée de l'anneau vers l'or.
+  int _blow = 0, _pieces = 0;
+  double _k = 0, _wait = 0.7, _swing = 0;
+
+  static const _goldAt = 0.8;
+  double get _speed => (1 + min(0.75, 0.055 * _pieces)) * _pace;
+
+  /// Durée de l'anneau pour ce coup.
+  double get _time => switch (_kind) { 1 => _blow < 2 ? 0.78 : 1.5, _ => 1.12 } / _speed;
+
+  /// Demi-largeur du moment doré, en secondes.
+  double get _half => 0.095 * _wide;
+  double get _off => (_k - _goldAt) * _time;
+  bool get _gold => _off.abs() <= _half;
+
+  @override
+  void onSecondChance() => _restart(0.8);
+
+  void _restart(double wait) {
+    _blow = 0;
+    _k = 0;
+    _wait = wait;
+  }
+
+  @override
+  void update(double dt) {
+    _tick(dt);
+    _swing = max(0, _swing - dt * 5);
+    if (_wait > 0) {
+      _wait -= dt;
+    } else {
+      capture -= dt * 0.01;
+      _k += dt / _time;
+      if (_off > _half) {
+        _bad(0.07, tr('Trop tard', 'Too late'));
+        _restart(0.55);
+      }
+    }
+    _checkEnd();
+  }
+
+  @override
+  void down(Offset p) {
+    if (_wait > 0) return;
+    _swing = 1;
+    if (!_gold) {
+      _bad(0.07, _off < 0 ? tr('Trop tôt', 'Too early') : tr('Trop tard', 'Too late'));
+      return _restart(0.55);
+    }
+    _k = 0;
+    if (++_blow < 3) return _good(0.022, tr('Bien frappé !', 'Good hit!'));
+    _pieces++;
+    g.flash = max(g.flash, 0.2);
+    _good(0.05, tr('Pièce forgée !', 'Piece forged!'));
+    _restart(0.4);
+  }
+
+  @override
+  Offset? ideal() => _wait <= 0 && (_off + _ForgeFight.lead).abs() < 0.03 ? _c : null;
+
+  @override
+  void render(Canvas canvas, double w, double h) {
+    final c = _c + _jolt;
+    g._drawBossFish(canvas, fish.s, c - Offset(0, _r + 40), length: min(w * 0.58, 230), wobble: t * 5, variant: fish.variant, showMouth: false);
+    // L'enclume.
+    final anvil = Path()
+      ..moveTo(c.dx - 92, c.dy + 30)
+      ..lineTo(c.dx + 78, c.dy + 30)
+      ..quadraticBezierTo(c.dx + 116, c.dy + 34, c.dx + 128, c.dy + 46)
+      ..quadraticBezierTo(c.dx + 80, c.dy + 66, c.dx + 44, c.dy + 68)
+      ..lineTo(c.dx + 40, c.dy + 100)
+      ..lineTo(c.dx + 72, c.dy + 122)
+      ..lineTo(c.dx - 72, c.dy + 122)
+      ..lineTo(c.dx - 40, c.dy + 100)
+      ..lineTo(c.dx - 44, c.dy + 66)
+      ..lineTo(c.dx - 92, c.dy + 56)
+      ..close();
+    canvas.drawPath(anvil, Paint()..shader = Gradient.linear(Offset(0, c.dy + 30), Offset(0, c.dy + 122), const [Color(0xFF78909C), Color(0xFF263238)]));
+    canvas.drawPath(anvil, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFF14090A));
+    // Le métal : rouge, puis doré au bon moment. Il s'affine à chaque coup.
+    final gold = _wait <= 0 && _gold;
+    final metal = gold ? const Color(0xFFFFE082) : Color.lerp(const Color(0xFF8E1B0E), const Color(0xFFFF6D2E), _wait > 0 ? 0.2 : min(1.0, _k))!;
+    final bar = RRect.fromRectAndRadius(Rect.fromCenter(center: c + Offset(0, 18 - 2.0 * _blow), width: 88 + 22.0 * _blow, height: 30 - 6.0 * _blow), const Radius.circular(8));
+    _glow(canvas, bar.center, 100, gold ? const Color(0xFFFFD54F) : const Color(0xFFFF5722), gold ? 0.95 : 0.4);
+    canvas.drawRRect(bar, Paint()..color = metal);
+    canvas.drawRRect(bar, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.5..color = const Color(0xFF3E0D05));
+    if (_hot > 0) {
+      for (var i = 0; i < 12; i++) {
+        final a = -pi * (0.08 + 0.84 * i / 11), d = 40 + 110 * (1 - _hot);
+        canvas.drawCircle(bar.center + Offset(cos(a) * d, sin(a) * d * 0.8), 4 * _hot, Paint()..color = const Color(0xFFFFE082));
+      }
+    }
+    // L'anneau qui se resserre sur le cercle doré.
+    const inner = 62.0;
+    if (_wait <= 0) {
+      canvas.drawCircle(bar.center, inner, Paint()..style = PaintingStyle.stroke..strokeWidth = 18..color = const Color(0xFFFFD54F).withValues(alpha: gold ? 0.9 : 0.32));
+      final r = inner + (_goldAt - _k) * 105;
+      canvas.drawCircle(bar.center, max(20, r), Paint()..style = PaintingStyle.stroke..strokeWidth = 6..color = gold ? const Color(0xFFFFFFFF) : const Color(0xFFFF7043));
+    }
+    // Le marteau.
+    final lift = 1 - Curves.easeIn.transform(_swing);
+    canvas.save();
+    canvas.translate(c.dx + 104, c.dy - 2);
+    canvas.rotate(0.95 * lift - 0.08);
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-74, -7, 96, 12), const Radius.circular(5)), Paint()..color = const Color(0xFF8D5A3B));
+    final head = RRect.fromRectAndRadius(const Rect.fromLTWH(-108, -26, 40, 50), const Radius.circular(7));
+    canvas.drawRRect(head, Paint()..color = const Color(0xFFB0BEC5));
+    canvas.drawRRect(head, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFF263238));
+    canvas.restore();
+    // La murène crache sa fumée avant le dernier coup.
+    if (_kind == 2 && _blow == 2 && _wait <= 0) {
+      final a = ((_k - 0.18) / 0.14).clamp(0.0, 1.0);
+      for (var i = 0; i < 12; i++) {
+        final p = bar.center + Offset(cos(i * 2.1 + t * 0.4) * 62, sin(i * 1.7 + t * 0.3) * 48);
+        _glow(canvas, p, 74, const Color(0xFF4A4A50), 0.95 * a);
+      }
+    }
+    // Les trois coups de la pièce.
+    for (var i = 0; i < 3; i++) {
+      final p = Offset(w / 2 + (i - 1) * 34, c.dy + 158);
+      canvas.drawCircle(p, 11, Paint()..color = i < _blow ? const Color(0xFFFFD54F) : const Color(0x55140C10));
+      canvas.drawCircle(p, 11, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.5..color = const Color(0xCCFFE0B2));
+    }
+    _drawBar(canvas, w, tr('Frappe quand le métal est doré !', 'Strike when the metal is golden!'));
+  }
+}
+
+class _Chimney {
+  double v = 0, speed = 0.3, rest = 0;
+
+  /// Vapeur de la fermeture ou de l'explosion, et réouverture surprise de Talos.
+  double puff = 0, burst = 0, reopen = 0;
+}
+
+/// Monde 3, quatrième palier : les cheminées. Elles montent en pression : on ferme chacune quand elle est dorée,
+/// sans en oublier une. Celles du crabe yéti sont bien séparées, les trois têtes de Cerbère ont trois rythmes,
+/// et une cheminée de Talos peut se rouvrir toute seule.
+class _ChimneyFight extends _ForgeFight {
+  _ChimneyFight(super.g, super.fish) {
+    for (var i = 0; i < _count; i++) {
+      vents.add(_Chimney()..rest = 0.7 + i * (_kind == 0 ? 1.15 : 0.55));
+      _launch(vents[i], i);
+    }
+  }
+
+  final List<_Chimney> vents = [];
+  int _closed = 0;
+
+  int get _kind => (bossRank(fish.s) - 10).clamp(0, 2);
+  int get _count => _kind == 2 ? 4 : 3;
+  static const _top = 0.95;
+  double get _gold => _top - 0.23 * min(1.2, _wide);
+
+  void _launch(_Chimney v, int i) {
+    final rush = (1 + min(0.8, 0.028 * _closed)) * _pace;
+    v.speed = rush *
+        switch (_kind) {
+          0 => 0.34,
+          1 => const [0.23, 0.33, 0.46][i],
+          _ => 0.26 + 0.1 * g.rng.nextDouble(),
+        };
+  }
+
+  double get _height => min(g.size.y * 0.4, 330);
+  double get _base => g.size.y * 0.87;
+  Rect _rect(int i) {
+    final slot = (g.size.x - 28) / _count;
+    return Rect.fromLTWH(14 + slot * i + 7, _base - _height, slot - 14, _height);
+  }
+
+  @override
+  void onSecondChance() {
+    for (final (i, v) in vents.indexed) {
+      v
+        ..v = 0
+        ..rest = 0.5 + 0.6 * i;
+    }
+  }
+
+  @override
+  void update(double dt) {
+    _tick(dt);
+    capture -= dt * 0.006;
+    for (final (i, v) in vents.indexed) {
+      v.puff = max(0, v.puff - dt * 1.6);
+      v.burst = max(0, v.burst - dt * 1.8);
+      if (v.rest > 0) {
+        v.rest -= dt;
+        // Talos : le couvercle saute, la pression repart de la moitié.
+        if (v.reopen > 0 && (v.reopen -= dt) <= 0) {
+          v
+            ..rest = 0
+            ..v = 0.42
+            ..burst = 0.5;
+          Feel.medium();
+        }
+        continue;
+      }
+      v.v += v.speed * dt;
+      if (v.v < 1) continue;
+      v
+        ..v = 0
+        ..rest = 0.8
+        ..burst = 1;
+      _launch(v, i);
+      _bad(0.12, tr('Elle explose !', 'It erupts!'));
+    }
+    _checkEnd();
+  }
+
+  @override
+  void down(Offset p) {
+    if (p.dy < _base - _height - 60) return;
+    for (final (i, v) in vents.indexed) {
+      if (!_rect(i).inflate(7).contains(Offset(p.dx, _base - 10))) continue;
+      if (v.rest > 0) return;
+      if (v.v < _gold) {
+        _bad(0.05, tr('Trop tôt', 'Too early'));
+        v.v = max(0, v.v - 0.12);
+        return;
+      }
+      _closed++;
+      v
+        ..v = 0
+        ..puff = 1
+        ..rest = _kind == 0 ? 0.9 : 0.35 + 0.5 * g.rng.nextDouble();
+      if (_kind == 2 && g.rng.nextDouble() < 0.4) {
+        v
+          ..rest = 1.4
+          ..reopen = 0.7 + 0.4 * g.rng.nextDouble();
+      }
+      _launch(v, i);
+      _good(_kind == 2 ? 0.029 : 0.037, tr('Fermée !', 'Closed!'));
+      return;
+    }
+  }
+
+  @override
+  Offset? ideal() {
+    var best = -1;
+    for (final (i, v) in vents.indexed) {
+      if (v.rest <= 0 && v.v + v.speed * _ForgeFight.lead > _gold + 0.03 && (best < 0 || (1 - v.v) / v.speed < (1 - vents[best].v) / vents[best].speed)) best = i;
+    }
+    return best < 0 ? null : _rect(best).center;
+  }
+
+  @override
+  void render(Canvas canvas, double w, double h) {
+    final j = _jolt;
+    g._drawBossFish(canvas, fish.s, Offset(w / 2, h * 0.32) + j, length: min(w * 0.6, 240), wobble: t * 5, variant: fish.variant, showMouth: false);
+    for (final (i, v) in vents.indexed) {
+      final r = _rect(i).shift(j);
+      final gold = v.rest <= 0 && v.v >= _gold;
+      // La cheminée de roche.
+      final rock = Path()
+        ..moveTo(r.left + 4, r.top)
+        ..lineTo(r.right - 4, r.top)
+        ..lineTo(r.right + 8, h + 10)
+        ..lineTo(r.left - 8, h + 10)
+        ..close();
+      canvas.drawPath(rock, Paint()..shader = Gradient.linear(r.centerLeft, r.centerRight, const [Color(0xFF4E3330), Color(0xFF2B1A1C), Color(0xFF1C1013)], const [0, 0.55, 1]));
+      canvas.drawPath(rock, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFF0E0608));
+      final tube = Rect.fromLTRB(r.left + 14, r.top + 12, r.right - 14, r.bottom);
+      canvas.drawRRect(RRect.fromRectAndRadius(tube, const Radius.circular(10)), Paint()..color = const Color(0xFF0E0608));
+      double y(double k) => tube.bottom - tube.height * k;
+      canvas.drawRect(Rect.fromLTRB(tube.left, y(_top), tube.right, y(_gold)), Paint()..color = const Color(0x44FFD54F));
+      if (v.v > 0) {
+        final lava = Rect.fromLTRB(tube.left + 3, y(min(1, v.v)), tube.right - 3, tube.bottom);
+        if (gold) _glow(canvas, lava.topCenter, 90, const Color(0xFFFFD54F), 0.8);
+        canvas.drawRRect(
+            RRect.fromRectAndRadius(lava, const Radius.circular(8)),
+            Paint()..shader = Gradient.linear(lava.topCenter, Offset(lava.center.dx, tube.bottom), gold ? const [Color(0xFFFFF3C4), Color(0xFFFFB300)] : const [Color(0xFFFF7043), Color(0xFF8E1B0E)]));
+        for (var b = 0; b < 4; b++) {
+          final k = (t * (0.4 + b * 0.13) + b * 0.27) % 1;
+          canvas.drawCircle(Offset(lava.left + lava.width * (0.2 + 0.2 * b), lava.bottom - lava.height * k), 3 + b % 2 * 2, Paint()..color = const Color(0x88FFE082));
+        }
+      }
+      for (final k in [_gold, _top]) {
+        canvas.drawLine(Offset(tube.left - 4, y(k)), Offset(tube.right + 4, y(k)), Paint()..strokeWidth = 3..color = const Color(0xCCFFD54F));
+      }
+      // Le couvercle posé quand elle est fermée.
+      if (v.rest > 0 && v.burst <= 0) {
+        final shiver = v.reopen > 0 && v.reopen < 0.45 ? sin(t * 60) * 3 : 0.0;
+        final lid = RRect.fromRectAndRadius(Rect.fromLTRB(r.left - 2 + shiver, r.top - 12, r.right + 2 + shiver, r.top + 10), const Radius.circular(8));
+        canvas.drawRRect(lid, Paint()..color = const Color(0xFF90A4AE));
+        canvas.drawRRect(lid, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFF1C2A30));
+      }
+      if (v.puff > 0) {
+        for (var s = 0; s < 6; s++) {
+          _glow(canvas, r.topCenter + Offset((s - 2.5) * 16, -30 - 60 * (1 - v.puff)), 34, const Color(0xFFECEFF1), 0.7 * v.puff);
+        }
+      }
+      if (v.burst > 0) {
+        for (var s = 0; s < 8; s++) {
+          final k = 1 - v.burst;
+          _glow(canvas, r.topCenter + Offset(sin(s * 2.4) * 46 * k, -20 - (60 + 22 * s) * k), 30, const Color(0xFFFF5722), v.burst);
+        }
+      }
+    }
+    _drawBar(canvas, w, tr('Ferme chaque cheminée quand elle est dorée !', 'Close each chimney when it turns golden!'));
+  }
+}
+
+/// Un anneau de lave envoyé par le cœur. [ghost] : le battement piège, il s'éteint avant le cercle doré.
+class _Pulse {
+  _Pulse(this.time, {this.ghost = false});
+  final double time;
+  final bool ghost;
+  double k = 0;
+}
+
+/// Monde 3, dernier palier : le cœur du volcan. Il bat et envoie des anneaux de lave : on touche quand l'anneau
+/// croise le cercle doré, et le battement accélère. Les anneaux du wyrm partent par deux, le cœur de Typhon
+/// saute un battement pour piéger, Surtr fait les deux puis dix battements à fond.
+class _HeartFight extends _ForgeFight {
+  _HeartFight(super.g, super.fish);
+
+  int get _kind => (bossRank(fish.s) - 13).clamp(0, 2);
+
+  final List<_Pulse> pulses = [];
+  double _next = 0.8, _beat = 0;
+  int _beats = 0, _hits = 0;
+
+  /// Battements restants du final de Surtr (-1 : pas encore commencé).
+  int _finale = -1;
+
+  static const _goldAt = 0.75;
+  double get _rush => (1 + min(0.85, 0.022 * _hits)) * _pace;
+  double get _travel => (_finale > 0 ? 0.85 : 1.35) / _rush;
+  double get _gap => (_finale > 0 ? 0.6 : (_pairs ? 1.55 : 1.15)) / _rush;
+  bool get _pairs => _finale <= 0 && (_kind == 0 || (_kind == 2 && _beats % 3 == 0));
+  double get _half => 0.09 * _wide;
+  double _off(_Pulse p) => (p.k - _goldAt) * p.time;
+
+  @override
+  void onSecondChance() {
+    pulses.clear();
+    _next = 0.9;
+  }
+
+  @override
+  void update(double dt) {
+    _tick(dt);
+    _beat = max(0, _beat - dt * 4);
+    capture -= dt * 0.008;
+    _next -= dt;
+    if (_kind == 2 && _finale < 0 && capture > 0.72) {
+      _finale = 10;
+      _next = 1.1;
+      pulses.clear();
+      Feel.heavy();
+      g._showBanner(tr('Dix battements à fond !', 'Ten beats, full blast!'), 1.4, const Color(0xFFFF5252));
+    }
+    if (_next <= 0) {
+      _beats++;
+      _beat = 1;
+      Feel.light();
+      final trap = _kind != 0 && _finale <= 0 && _beats > 3 && g.rng.nextDouble() < 0.28;
+      pulses.add(_Pulse(_travel, ghost: trap));
+      if (!trap && _pairs) pulses.add(_Pulse(_travel)..k = -max(0.25, 0.3 / _rush) / _travel);
+      _next = _gap;
+      if (_finale > 0) _finale--;
+    }
+    for (var i = pulses.length - 1; i >= 0; i--) {
+      final p = pulses[i];
+      p.k += dt / p.time;
+      if (p.ghost) {
+        if (p.k > 0.62) pulses.removeAt(i);
+      } else if (_off(p) > _half) {
+        pulses.removeAt(i);
+        _bad(0.07, tr('Trop tard', 'Too late'));
+      }
+    }
+    _checkEnd();
+  }
+
+  @override
+  void down(Offset p) {
+    final live = pulses.where((q) => !q.ghost && _off(q).abs() <= _half).firstOrNull;
+    if (live == null) return _bad(0.06, pulses.any((q) => q.ghost) ? tr('Piégé !', 'Tricked!') : tr('Raté !', 'Missed!'));
+    pulses.remove(live);
+    _hits++;
+    _good(0.034, tr('Parfait !', 'Perfect!'));
+  }
+
+  @override
+  Offset? ideal() => pulses.any((p) => !p.ghost && (_off(p) + _ForgeFight.lead).abs() < 0.025) ? _c : null;
+
+  @override
+  void render(Canvas canvas, double w, double h) {
+    final c = _c + _jolt;
+    final lit = pulses.any((p) => !p.ghost && _off(p).abs() <= _half);
+    _glow(canvas, c, _r * 1.5, const Color(0xFFFF3D00), 0.35 + 0.3 * _beat);
+    canvas.drawCircle(c, _r, Paint()..style = PaintingStyle.stroke..strokeWidth = 20..color = const Color(0xFFFFD54F).withValues(alpha: lit || _hot > 0.3 ? 0.95 : 0.34));
+    g._drawBossFish(canvas, fish.s, c, length: min(_r * 1.55, 200), wobble: t * 5, variant: fish.variant, showMouth: false);
+    for (final p in pulses) {
+      if (p.k <= 0) continue;
+      final r = 26 + (_r - 26) * p.k / _goldAt;
+      final a = p.ghost ? (1 - p.k / 0.62).clamp(0.0, 1.0) : 1.0;
+      canvas.drawCircle(c, r, Paint()..style = PaintingStyle.stroke..strokeWidth = 14..color = const Color(0xFFFF3D00).withValues(alpha: 0.35 * a));
+      canvas.drawCircle(c, r, Paint()..style = PaintingStyle.stroke..strokeWidth = 6..color = const Color(0xFFFFAB40).withValues(alpha: a));
+    }
+    // Le cœur, qui bat sous la peau du boss.
+    final s = 24 * (1 + 0.45 * _beat);
+    _glow(canvas, c, s * 2.4, const Color(0xFFFF6D00), 0.9);
+    final heart = Path()
+      ..moveTo(c.dx, c.dy + s)
+      ..cubicTo(c.dx - s * 1.7, c.dy - s * 0.1, c.dx - s * 0.8, c.dy - s * 1.3, c.dx, c.dy - s * 0.4)
+      ..cubicTo(c.dx + s * 0.8, c.dy - s * 1.3, c.dx + s * 1.7, c.dy - s * 0.1, c.dx, c.dy + s)
+      ..close();
+    canvas.drawPath(heart, Paint()..shader = Gradient.radial(c, s * 1.3, const [Color(0xFFFFF59D), Color(0xFFFF6D00), Color(0xFFB71C1C)], const [0, 0.5, 1]));
+    canvas.drawPath(heart, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.5..color = const Color(0xFF4A0E05));
+    if (_finale > 0) g._text(canvas, '$_finale', Offset(w / 2, c.dy + _r + 28), size: 30, outline: true, center: true, color: const Color(0xFFFFD54F));
+    _drawBar(canvas, w, tr('Touche quand l\'anneau croise l\'or !', 'Tap when the ring crosses the gold!'));
+  }
+}

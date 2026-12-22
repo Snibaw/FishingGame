@@ -17,10 +17,7 @@ Future<void> showShopSheet(BuildContext context, Player player) {
   return showWoodSheet(
     context: context,
     isScrollControlled: true,
-    builder: (ctx) => DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.88,
-      maxChildSize: 0.95,
+    builder: (ctx) => TallSheet(
       builder: (ctx, scroll) => ListenableBuilder(
         listenable: player,
         builder: (ctx, _) {

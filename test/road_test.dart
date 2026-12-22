@@ -1,0 +1,96 @@
+import 'dart:math';
+
+import 'package:fishing_evolved/data/cards.dart';
+import 'package:fishing_evolved/data/fleet.dart';
+import 'package:fishing_evolved/data/road.dart';
+import 'package:fishing_evolved/data/species.dart';
+import 'package:fishing_evolved/state/dive_setup.dart';
+import 'package:fishing_evolved/state/player.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void reach(Player p, int level) {
+  while (p.level < level) {
+    final (cur, need) = p.levelProgress;
+    p.xp += need - cur;
+  }
+}
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('chaque récompense de la route se prend une seule fois, même après une ascension et un rechargement', () async {
+    final p = Player();
+    reach(p, 25);
+    expect(p.roadWaiting(opens: false), [5, 8, 12, 15, 22]);
+    expect(p.roadWaiting(opens: true), [17, 25]);
+
+    final gold = p.gold;
+    expect(p.claimRoad(5, opens: false)['coin'], greaterThan(0));
+    expect(p.gold, greaterThan(gold));
+    expect(p.claimRoad(5, opens: false), isEmpty);
+    expect(p.claimRoad(30, opens: false), isEmpty, reason: 'niveau pas encore atteint');
+    p.claimRoad(15, opens: false);
+    expect(p.fleet.containsKey(BoatType.barque), isTrue);
+
+    p.ascend();
+    expect(p.level, 1);
+    // Ce qui n'a pas été pris attend toujours ; ce qui a été pris ne revient pas.
+    expect(p.roadWaiting(opens: false), [8, 12, 22]);
+    final r = Player();
+    expect(await r.importSave(p.exportSave()), isTrue);
+    expect(r.roadClaimed, p.roadClaimed);
+    expect(r.roadWaiting(opens: true), [17, 25]);
+  });
+
+  test('une ancienne partie trouve toutes les récompenses de son meilleur niveau', () async {
+    final p = Player()..bestAscensionLevel = 90;
+    final old = p.exportSave().replaceFirst('"road":[],', '');
+    expect(old.contains('"road"'), isFalse);
+    final r = Player();
+    expect(await r.importSave(old), isTrue);
+    expect(r.roadWaiting(opens: true), contains(50));
+    expect(r.roadWaiting(opens: false), contains(90));
+  });
+
+  test('un tirage de la route s\'ouvre avant ceux qui attendent, avec sa rareté', () {
+    final p = Player();
+    reach(p, 50);
+    p.pickCard(allCards.firstWhere((c) => c.starter));
+    final before = p.pendingCardPicks;
+    p.claimRoad(50, opens: true);
+    expect(p.pendingCardPicks, before + 1);
+    expect(p.drawCardChoice(Random(1)).first.rarity.index, greaterThanOrEqualTo(CardRarity.rare.index));
+  });
+
+  test('la route : un grand coffre tous les 50 puis 100 niveaux, sans fin', () {
+    bool chest(int l) => roadRewardsAt(l).any((r) => r.gift == RoadGift.chest);
+    expect([for (var l = 1; l <= 600; l++) if (chest(l)) l], [25, 50, 100, 150, 200, 250, 300, 400, 500, 600]);
+    expect(nextBigChest(1000), 1100);
+    expect(nextBigChest(8123), 8200);
+    // Dépasser le minimum d'une ascension de 10, 20 ou 30 niveaux donne une carte garantie.
+    expect(roadRewardsAt(35).where((r) => r.gift == RoadGift.draw).single.min, CardRarity.rare);
+    expect(roadRewardsAt(55).where((r) => r.gift == RoadGift.draw).single.min, CardRarity.legendaire);
+  });
+
+  test('cales : 12 h seulement pour le bateau le plus avancé, au maximum', () {
+    for (final b in BoatType.values) {
+      for (var lv = 1; lv <= BoatUpgrade.maxLevel; lv++) {
+        expect(b.holdHoursAt(lv), greaterThan(b.holdHoursAt(lv - 1)));
+        // Améliorer la cale rapporte toujours plus, par passage comme par heure.
+        expect(b.loadAt(lv) / b.holdHoursAt(lv), greaterThan(b.loadAt(lv - 1) / b.holdHoursAt(lv - 1)), reason: '$b $lv');
+      }
+      expect(b.holdHoursAt(BoatUpgrade.maxLevel), b == BoatType.values.last ? 12 : lessThanOrEqualTo(7));
+    }
+  });
+
+  test('essayer un boss ne change rien à la partie', () {
+    final p = Player();
+    reach(p, 30);
+    final before = p.exportSave().replaceAll(RegExp(r'"seenAt":[^,}]*'), '');
+    final s = p.trialDive(2, apex: true);
+    expect((s.world, s.apexMode), (2, true));
+    expect(bossLadderOf(2), hasLength(16));
+    expect(p.exportSave().replaceAll(RegExp(r'"seenAt":[^,}]*'), ''), before);
+  });
+}

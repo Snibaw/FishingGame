@@ -62,9 +62,6 @@ class Feel {
   static bool hapticsOn = true;
   static int targetFps = 60;
   static final currentFps = ValueNotifier<int>(60);
-  /// Masque toute l'interface (accueil & plongée) pour prendre des captures propres.
-  static final hideUi = ValueNotifier<bool>(false);
-  static void setHideUi(bool on) => hideUi.value = on;
 
   static final _sounds = SoundBank();
   static LoopTrack? _ambient;

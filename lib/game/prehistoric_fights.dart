@@ -8,6 +8,9 @@ abstract class _Fight {
   void down(Offset p);
   void move(Offset p);
   void up();
+
+  /// Où un bon joueur aurait le doigt en ce moment (null : levé). Ne sert qu'aux essais automatiques.
+  Offset? ideal();
 }
 
 /// Base des combats de la mer préhistorique : « on est chassé ». Une barre de capture comme
@@ -39,7 +42,11 @@ abstract class _HuntFight implements _Fight {
     Feel.medium();
   }
 
+  /// Erreurs du combat : sans aucune, il rapporte une étoile.
+  int errors = 0;
+
   void _bitten(String text) {
+    errors++;
     capture -= _isApex ? 0.30 : 0.20;
     shake = 0.5;
     g.flash = max(g.flash, 0.3);
@@ -60,6 +67,7 @@ abstract class _HuntFight implements _Fight {
     if (t > _rageAfter && capture < 1) capture -= max(0, t - _rageT) * 0.0008 * (t - _rageAfter);
     _rageT = t;
     if (capture >= 1) {
+      g._bossOver(fish, won: true, errors: errors);
       g._boss = null;
       g.hooked = null;
       g.flash = 0.8;
@@ -80,6 +88,7 @@ abstract class _HuntFight implements _Fight {
         g._showBanner(tr('Seconde chance !', 'Second chance!'), 1.8, const Color(0xFFFFD166));
         return false;
       }
+      g._bossOver(fish, won: false, errors: errors);
       g._boss = null;
       for (final f in g.caughtFish) {
         g._release(f);
@@ -175,31 +184,78 @@ abstract class _HuntFight implements _Fight {
 
   @override
   void up() {}
+
+  @override
+  Offset? ideal() => null;
 }
 
-/// Une zone rouge : là où il va mordre. Un cercle blanc se referme dessus ; quand il touche le bord rouge, il mord.
-class _RedZone {
-  _RedZone(this.c, this.r, this.born, this.bite, {this.aimPlayer = false});
-  Offset c;
-  final double r, born, bite;
-  final bool aimPlayer;
-  bool spawned = false;
-  bool done = false;
-}
-
-/// Boss moyens (200 à 350 m) : des zones rouges rondes, d'abord plusieurs d'un coup
-/// puis l'une après l'autre, chacune avec son cercle qui se referme. Mordu une seule fois : il s'échappe.
-/// Chaque vague esquivée fait monter la barre de capture (plus besoin de toucher le boss sonné).
-class _RedZoneFight extends _HuntFight {
-  _RedZoneFight(super.g, super.fish) {
-    capture = (0.26 - 0.03 * _depthRank).clamp(0.17, 0.26);
-    hook = Offset(g.size.x / 2, g.size.y * 0.55);
-    target = hook;
+/// Combats où l'hameçon suit le doigt dans tout l'écran, pour esquiver.
+abstract class _ArenaFight extends _HuntFight {
+  _ArenaFight(super.g, super.fish) {
+    hook = target = Offset(g.size.x / 2, g.size.y * 0.55);
     camY0 = g.hookY - g.size.y * 0.55;
   }
 
   late Offset hook, target;
   late double camY0;
+
+  Rect get _area => Rect.fromLTRB(20, 170, g.size.x - 20, g.size.y - 40);
+  Offset _inside(Offset p) => Offset(p.dx.clamp(_area.left, _area.right), p.dy.clamp(_area.top, _area.bottom));
+
+  void _follow(double dt) {
+    g.camY = camY0;
+    hook = _inside(hook + (target - hook) * min(1.0, dt * 14));
+    g.hookX = hook.dx;
+    g.hookY = camY0 + hook.dy;
+  }
+
+  @override
+  void down(Offset p) => target = p;
+
+  @override
+  void move(Offset p) => target = p;
+
+  /// Danger d'un endroit dans l'instant qui vient, de 0 (sûr) à 1 (mordu).
+  double risk(Offset p);
+
+  @override
+  Offset? ideal() {
+    final a = _area;
+    var best = hook, bestScore = risk(hook);
+    for (var i = 0; i <= 10; i++) {
+      for (var j = 0; j <= 16; j++) {
+        final p = Offset(a.left + a.width * i / 10, a.top + a.height * j / 16);
+        final score = risk(p) + 0.4 * risk(Offset.lerp(hook, p, 0.5)!) + (p - hook).distance / 4000;
+        if (score < bestScore) {
+          bestScore = score;
+          best = p;
+        }
+      }
+    }
+    return best;
+  }
+}
+
+/// Une zone rouge : là où il va mordre. Un cercle blanc se referme dessus ; quand il touche le bord rouge, il mord.
+class _RedZone {
+  _RedZone(this.c, this.r, this.born, this.bite, {this.aimed = false, this.pair});
+  Offset c;
+  final double r, born, bite;
+
+  /// Vise le joueur au moment où elle apparaît ; [pair] : deuxième pince, posée du côté où il voudrait fuir.
+  final bool aimed;
+  final _RedZone? pair;
+  bool spawned = false;
+  bool done = false;
+}
+
+/// Monde 2, premier palier : des zones rouges, par salves de deux à quatre, avec leur cercle qui se referme.
+/// L'anomalocaris accélère de salve en salve, le scorpion frappe toujours des deux pinces,
+/// le dunkleosteus mord une zone énorme. Deux morsures et il s'échappe.
+class _RedZoneFight extends _ArenaFight {
+  _RedZoneFight(super.g, super.fish) {
+    capture = 0.36;
+  }
 
   /// 0 il tourne, 1 vague de zones.
   int state = 0;
@@ -209,13 +265,10 @@ class _RedZoneFight extends _HuntFight {
   final List<(Offset, double, double)> _bites = [];
   Offset bossAt = Offset.zero;
 
-  /// Rang de profondeur : 0 à 200 m, 1 à 250 m, 2 à 300 m, 3 à 350 m.
-  int get _depthRank => ((fish.s.minDepth - 200) / 50).round().clamp(0, 3);
+  int get _kind => bossRank(fish.s).clamp(0, 2);
 
-  Rect get _area => Rect.fromLTRB(20, 170, g.size.x - 20, g.size.y - 40);
-
-  /// Temps entre l'apparition d'une zone et sa morsure (dynamique mais jouable).
-  double get _fuse => max(0.68, 1.18 - 0.07 * _depthRank - 0.04 * waves);
+  /// Temps entre l'apparition d'une zone et sa morsure.
+  double get _fuse => max(0.7, const [1.2, 1.12, 1.05][_kind] - 0.05 * waves);
 
   /// Où il nage, à sa place (il ne se téléporte jamais).
   Offset get _bossPos => Offset(g.size.x / 2 + sin(t * 0.65) * g.size.x * 0.25, g.size.y * 0.62 + sin(t * 1.15) * g.size.y * 0.1);
@@ -229,13 +282,20 @@ class _RedZoneFight extends _HuntFight {
   }
 
   @override
+  double risk(Offset p) {
+    var r = 0.0;
+    for (final z in zones) {
+      if (z.done || stateT < z.born) continue;
+      if ((p - z.c).distance < z.r + 12) r = max(r, 1 - (z.bite - stateT) * 0.3);
+    }
+    return r;
+  }
+
+  @override
   void update(double dt) {
     _common(dt);
-    g.camY = camY0;
-    hook += (target - hook) * min(1.0, dt * 14);
-    hook = Offset(hook.dx.clamp(_area.left, _area.right), hook.dy.clamp(_area.top, _area.bottom));
-    g.hookX = hook.dx;
-    g.hookY = camY0 + hook.dy;
+    if (_isApex) dt *= 1.2;
+    _follow(dt);
     stateT += dt;
     for (var i = _bites.length - 1; i >= 0; i--) {
       final (c, r, a) = _bites[i];
@@ -248,14 +308,18 @@ class _RedZoneFight extends _HuntFight {
     bossAt = _bossPos;
     switch (state) {
       case 0:
-        if (stateT > max(0.14, 0.34 - 0.03 * _depthRank - 0.02 * waves)) _startWave();
+        if (stateT > max(0.2, 0.6 - 0.05 * waves)) _startWave();
       case 1:
         for (final z in zones) {
           if (!z.spawned && stateT >= z.born) {
             z.spawned = true;
-            if (z.aimPlayer) {
-              // Met à jour la position du joueur au moment exact où le cercle apparaît.
-              z.c = Offset(hook.dx.clamp(_area.left, _area.right), hook.dy.clamp(_area.top, _area.bottom));
+            if (z.aimed) z.c = _inside(hook);
+            final other = z.pair;
+            if (other != null) {
+              // De l'autre côté du joueur, vers le milieu de l'écran : là où il a de la place pour fuir.
+              final away = Offset(g.size.x / 2, g.size.y * 0.55) - other.c;
+              final dir = away.distance < 30 ? Offset.fromDirection(g.rng.nextDouble() * 2 * pi) : away / away.distance;
+              z.c = _inside(other.c + dir * (z.r + other.r + 34));
             }
           }
           if (z.done || stateT < z.bite) continue;
@@ -263,68 +327,53 @@ class _RedZoneFight extends _HuntFight {
           _bites.add((z.c, z.r, 0));
           Feel.medium();
           if ((hook - z.c).distance < z.r) {
-            // Mordu une seule fois : il s'échappe.
-            capture = 0;
             _bitten(tr('Croqué !', 'Bitten!'));
-            break;
+            capture -= 0.05;
           }
         }
-        if (capture > 0 && zones.every((z) => z.done)) {
+        if (zones.every((z) => z.done)) {
           zones.clear();
           waves++;
-          _gain(max(0.24, 0.30 - 0.015 * _depthRank), tr('Vague esquivée !', 'Wave dodged!'), hook - const Offset(0, 50));
+          _gain(0.115, tr('Vague esquivée !', 'Wave dodged!'), hook - const Offset(0, 50));
           state = 0;
           stateT = 0;
         }
     }
-    if (state == 0 || capture <= 0) _checkEnd();
+    _checkEnd();
   }
 
-  /// Une vague : 10 à 15 ronds de tailles variées, 1 sur 2 visant la position réelle du joueur à son apparition.
   void _startWave() {
     state = 1;
     stateT = 0;
     zones.clear();
     final a = _area;
-    final total = (10 + _depthRank + min(4, waves)).clamp(10, 15);
-    final maxSimul = min(9, 6 + _depthRank);
-    final first = min(maxSimul, 3 + _depthRank ~/ 2);
-    final gap = max(0.11, 0.19 - 0.015 * _depthRank - 0.008 * waves);
-    var bite = _fuse;
-    for (var i = 0; i < total; i++) {
-      final born = i < first ? 0.0 : (i - first + 1) * gap;
-      bite = i < first ? _fuse + i * gap * 0.55 : max(bite + gap * 0.85, born + _fuse);
-      // Tailles variées : petit, moyen ou grand cercle selon le rang dans la vague.
-      final sizeTier = (i + waves) % 3;
-      final rawR = switch (sizeTier) {
-        0 => 36 + g.rng.nextDouble() * 10,
-        1 => 54 + g.rng.nextDouble() * 12,
-        _ => 72 + g.rng.nextDouble() * 14,
-      };
-      final r = min(a.width * 0.23, rawR);
-      bool fits(Offset c, {double pad = 8}) =>
-          zones.where((z) => z.born < bite && born < z.bite).every((z) => (z.c - c).distance > z.r + r + pad);
-      final aimPlayer = i % 2 == 0;
-      Offset? c;
-      if (aimPlayer) {
-        c = Offset(hook.dx.clamp(a.left, a.right), hook.dy.clamp(a.top, a.bottom));
+    Offset anywhere(double r) => Offset(a.left + r * 0.5 + g.rng.nextDouble() * (a.width - r), a.top + r * 0.5 + g.rng.nextDouble() * (a.height - r));
+    final volleys = _kind == 2 ? 3 : 3 + min(2, waves ~/ 2);
+    final gap = _fuse * (_kind == 0 ? max(0.5, 0.86 - 0.05 * waves) : (_kind == 1 ? 0.8 : 0.78));
+    for (var v = 0; v < volleys; v++) {
+      final born = v * gap, bite = born + _fuse;
+      switch (_kind) {
+        case 0:
+          final n = waves < 2 ? 2 : (waves < 5 ? 3 : 4);
+          for (var i = 0; i < n; i++) {
+            final r = 54.0 + g.rng.nextDouble() * 24;
+            zones.add(_RedZone(anywhere(r), r, born + i * 0.05, bite + i * 0.05, aimed: i == 0));
+          }
+        case 1:
+          final r = 66.0 + g.rng.nextDouble() * 12;
+          final first = _RedZone(anywhere(r), r, born, bite, aimed: true);
+          zones
+            ..add(first)
+            ..add(_RedZone(anywhere(r), r, born, bite, pair: first));
+          if (waves >= 3) zones.add(_RedZone(anywhere(50), 50, born + 0.2, bite + 0.2));
+        default:
+          // Une seule gueule, énorme : il faut partir tout de suite.
+          zones.add(_RedZone(anywhere(100), min(a.width * 0.42, 150) + min(16, waves * 4), born, bite, aimed: true));
+          if (waves >= 2) zones.add(_RedZone(anywhere(48), 48, born + 0.15, bite + 0.15));
       }
-      for (var tries = 0; c == null && tries < 60; tries++) {
-        final p = Offset(a.left + r * 0.6 + g.rng.nextDouble() * (a.width - r * 1.2), a.top + r * 0.6 + g.rng.nextDouble() * (a.height - r * 1.2));
-        if (fits(p)) c = p;
-      }
-      // Si l'arène est très dense, on relâche la contrainte d'espacement pour garantir 10–15 ronds.
-      c ??= Offset(a.left + r * 0.6 + g.rng.nextDouble() * (a.width - r * 1.2), a.top + r * 0.6 + g.rng.nextDouble() * (a.height - r * 1.2));
-      zones.add(_RedZone(c, r, born, bite, aimPlayer: aimPlayer));
     }
     Feel.light();
   }
-
-  @override
-  void down(Offset p) => target = p;
-
-  @override
-  void move(Offset p) => target = p;
 
   @override
   void render(Canvas canvas, double w, double h) {
@@ -332,7 +381,7 @@ class _RedZoneFight extends _HuntFight {
     final bossLen = _len * 0.8;
     final bossRect = Rect.fromCenter(center: bossAt, width: bossLen * 1.2, height: bossLen * 1.1);
     canvas.saveLayer(bossRect, Paint()..color = const Color(0x66FFFFFF));
-    drawFish(canvas, fish.s, bossAt, length: bossLen, dir: cos(t * 0.65) >= 0 ? 1 : -1, wobble: t * 6, showMouth: false);
+    g._drawBossFish(canvas, fish.s, bossAt, length: bossLen, dir: cos(t * 0.65) >= 0 ? 1 : -1, wobble: t * 6, showMouth: false);
     canvas.restore();
     for (final z in zones) {
       if (z.done || stateT < z.born) continue;
@@ -373,23 +422,21 @@ class _Lane {
   /// Centre de la bande (x si verticale, y si horizontale) et sens de la charge (+1 ou -1).
   final double pos, dir;
   double head = 0;
+
+  /// Moment où elle est apparue pendant le préavis.
+  double born = 0;
   bool hit = false;
 }
 
-/// Boss profonds (450 m et plus), les plus durs (choix de Romain) : il charge en ligne droite, d'en haut,
-/// d'en bas, de gauche ou de droite. La ligne rouge s'affiche avant (0,5 s minimum à la fin), le boss
-/// attend au bord, puis traverse. D'abord une ligne, puis 2, 3, 4 à la fois, toujours séparées et avec
-/// une place libre. Mordu une fois : il s'échappe. Chaque vague esquivée le fatigue.
-class _LaneFight extends _HuntFight {
+/// Monde 2, deuxième palier : il charge en ligne droite, d'en haut, d'en bas, de gauche ou de droite.
+/// La ligne rouge s'affiche avant (0,5 s minimum à la fin), le boss attend au bord, puis traverse.
+/// D'abord une ligne, puis 2, 3, 4 à la fois, toujours séparées et avec une place libre.
+/// L'orthocône prend des lignes très larges, le sillage de l'archelon reste dangereux, la dernière ligne
+/// du liopleurodon vise le joueur, le kronosaure enchaîne deux vagues sans pause.
+class _LaneFight extends _ArenaFight {
   _LaneFight(super.g, super.fish) {
-    capture = (0.15 - 0.03 * _depthRank).clamp(0.08, 0.15);
-    hook = Offset(g.size.x / 2, g.size.y * 0.55);
-    target = hook;
-    camY0 = g.hookY - g.size.y * 0.55;
+    capture = 0.3;
   }
-
-  late Offset hook, target;
-  late double camY0;
 
   /// 0 repos, 1 lignes affichées, 2 charge.
   int state = 0;
@@ -397,43 +444,81 @@ class _LaneFight extends _HuntFight {
   int waves = 0;
   final List<_Lane> lanes = [];
 
-  /// Rang de profondeur : 0 Hélicoprion (450 m), 1 Mosasaure (700 m), 2 Mégalodon (950 m).
-  int get _depthRank => fish.s.minDepth >= 900 ? 2 : (fish.s.minDepth >= 650 ? 1 : 0);
+  /// 0 orthocône, 1 archelon, 2 liopleurodon, 3 kronosaure.
+  int get _kind => (bossRank(fish.s) - 3).clamp(0, 3);
+  int get _depthRank => _kind ~/ 2;
   bool get _frenzy => capture >= 0.72;
 
+  /// Sillages encore dangereux (archelon), et dernière ligne qui vise le joueur (liopleurodon).
+  final List<(Rect, double)> _wakes = [];
+  static const _wakeTime = 3.0, _lateWarn = 0.62;
+  bool _aimedLast = false;
+
+  /// Deuxième vague du kronosaure : elle part sans souffler.
+  bool get _chained => _kind == 3 && waves.isOdd;
+
+  @override
   Rect get _area => Rect.fromLTRB(16, 160, g.size.x - 16, g.size.y - 30);
   double get _bodyLen => min(g.size.x * 0.55, 220);
-  double get _band => max(56.0, _bodyLen * fishHeightRatio(fish.s)) + 20;
+  double get _band => max(56.0, _bodyLen * fishHeightRatio(fish.s)) * (_kind == 0 ? 1.35 : 1) + 20;
 
   /// Préavis lisible et réactif : au moins 0,72 s en normal, un peu plus court (0,55 s min) en Apex.
   double get _warn {
     final base = 1.22 - 0.08 * _depthRank - 0.045 * waves - (_frenzy ? 0.04 : 0);
-    return _isApex ? max(0.55, base - 0.14) : max(0.72, base);
+    return (_isApex ? max(0.55, base - 0.14) : max(0.72, base)) * (_chained ? 0.85 : 1) + (_kind == 2 ? 0.3 : 0);
   }
-  double get _speed => g.size.y * min(7.2, 2.0 + 0.30 * _depthRank + 0.38 * waves + (_frenzy ? 0.6 : 0));
-  double get _rest => max(0.08, 0.42 - 0.045 * waves - (_frenzy ? 0.08 : 0));
-  int get _count => min(5, 2 + (waves + _depthRank) ~/ 2 + (_frenzy ? 1 : 0));
+  double get _speed => g.size.y * min(7.2, 2.0 + 0.30 * _depthRank + 0.38 * waves + (_frenzy ? 0.6 : 0)) * (_kind == 1 ? 0.5 : 1);
+  double get _rest => _chained ? 0 :  max(0.08, 0.42 - 0.045 * waves - (_frenzy ? 0.08 : 0));
+  int get _count => _kind == 1 ? min(2, 1 + waves ~/ 3) : min(_kind == 0 ? 3 : 4, 2 + (waves + _depthRank) ~/ 2 + (_frenzy ? 1 : 0));
 
   @override
   void onSecondChance() {
     lanes.clear();
+    _wakes.clear();
     state = 0;
     stateT = 0;
+  }
+
+  Rect _bandOf(_Lane l) => l.vertical
+      ? Rect.fromCenter(center: Offset(l.pos, g.size.y / 2), width: _band, height: g.size.y)
+      : Rect.fromCenter(center: Offset(g.size.x / 2, l.pos), width: g.size.x, height: _band);
+
+  @override
+  double risk(Offset p) {
+    if (_wakes.any((w) => w.$1.inflate(8).contains(p))) return 1;
+    return lanes.any((l) => _bandOf(l).inflate(8).contains(p)) ? 0.8 : 0;
   }
 
   @override
   void update(double dt) {
     _common(dt);
-    g.camY = camY0;
-    hook += (target - hook) * min(1.0, dt * 14);
-    hook = Offset(hook.dx.clamp(_area.left, _area.right), hook.dy.clamp(_area.top, _area.bottom));
-    g.hookX = hook.dx;
-    g.hookY = camY0 + hook.dy;
+    _follow(dt);
     stateT += dt;
+    for (var i = _wakes.length - 1; i >= 0; i--) {
+      final (r, left) = _wakes[i];
+      if (left - dt <= 0) {
+        _wakes.removeAt(i);
+        continue;
+      }
+      _wakes[i] = (r, left - dt);
+      // Un temps pour en ressortir, si on est revenu juste derrière lui.
+      if (left < _wakeTime - 0.45 && left > 0.25 && r.contains(hook)) {
+        _wakes.clear();
+        _bitten(tr('Pris dans son sillage !', 'Caught in its wake!'));
+        break;
+      }
+    }
     switch (state) {
       case 0:
         if (stateT > _rest) _startWave();
       case 1:
+        if (_kind == 2 && !_aimedLast && stateT >= _warn - _lateWarn) {
+          // La dernière ligne vise toujours l'endroit où se trouve le joueur.
+          _aimedLast = true;
+          final vertical = g.rng.nextBool();
+          lanes.add(_Lane(vertical, vertical ? hook.dx : hook.dy, g.rng.nextBool() ? 1 : -1)..born = stateT);
+          Feel.medium();
+        }
         if (stateT >= _warn) {
           state = 2;
           stateT = 0;
@@ -452,19 +537,26 @@ class _LaneFight extends _HuntFight {
           final a = l.dir > 0 ? along : span - along;
           if ((across - l.pos).abs() < _band / 2 && a < l.head && a > l.head - _bodyLen) {
             l.hit = true;
-            capture = 0;
             _bitten(tr('Croqué !', 'Bitten!'));
+            capture -= 0.1;
           }
         }
         if (capture > 0 && allOut) {
           waves++;
-          _gain((0.026 + 0.006 * lanes.length) - 0.003 * _depthRank, tr('Esquivé !', 'Dodged!'), hook - const Offset(0, 50));
+          if (_kind == 1) {
+            // L'ancien sillage s'efface quand le nouveau arrive : il reste toujours un passage.
+            for (final (i, (r, left)) in _wakes.indexed) {
+              _wakes[i] = (r, min(left, 0.25));
+            }
+            _wakes.addAll([for (final l in lanes) (_bandOf(l), _wakeTime)]);
+          }
+          _gain(0.056 + 0.006 * lanes.length, tr('Esquivé !', 'Dodged!'), hook - const Offset(0, 50));
           lanes.clear();
           state = 0;
           stateT = 0;
         }
     }
-    if (state == 0 || capture <= 0) _checkEnd();
+    _checkEnd();
   }
 
   int _lastPattern = -1;
@@ -474,6 +566,7 @@ class _LaneFight extends _HuntFight {
     state = 1;
     stateT = 0;
     lanes.clear();
+    _aimedLast = false;
     final a = _area;
     void addAxis(bool vertical, int maxCount, bool aimHook) {
       final lo = vertical ? a.left : a.top, hi = vertical ? a.right : a.bottom;
@@ -497,6 +590,12 @@ class _LaneFight extends _HuntFight {
       }
     }
 
+    if (_kind == 1) {
+      // Archelon : un axe puis l'autre, pour toujours laisser une place entre les sillages.
+      addAxis(waves.isOdd, _count, true);
+      Feel.light();
+      return;
+    }
     final introWaves = _depthRank >= 1 ? 3 : 4;
     if (waves < introWaves && !_frenzy) {
       // Début progressif : lignes parallèles sur un seul axe.
@@ -535,12 +634,6 @@ class _LaneFight extends _HuntFight {
     Feel.light();
   }
 
-  @override
-  void down(Offset p) => target = p;
-
-  @override
-  void move(Offset p) => target = p;
-
   /// Point sur l'écran à une distance [d] du bord de départ de la ligne.
   Offset _at(_Lane l, double d) {
     final span = l.vertical ? g.size.y : g.size.x;
@@ -550,11 +643,17 @@ class _LaneFight extends _HuntFight {
 
   @override
   void render(Canvas canvas, double w, double h) {
+    for (final (r, left) in _wakes) {
+      final a = min(1.0, left / 0.5);
+      canvas.drawRect(r, Paint()..color = const Color(0xFFFF3228).withValues(alpha: 0.26 * a));
+      for (var i = 0; i < 14; i++) {
+        final p = r.width > r.height ? Offset(r.left + r.width * ((i * 0.37 + t * 0.07) % 1), r.top + r.height * ((i * 0.61) % 1)) : Offset(r.left + r.width * ((i * 0.61) % 1), r.top + r.height * ((i * 0.37 - t * 0.07) % 1));
+        canvas.drawCircle(p, 4 + i % 3 * 3, Paint()..color = const Color(0xFFFFB4A8).withValues(alpha: 0.45 * a));
+      }
+    }
     for (final l in lanes) {
-      final k = state == 1 ? (stateT / _warn).clamp(0.0, 1.0) : 1.0;
-      final band = l.vertical
-          ? Rect.fromCenter(center: Offset(l.pos, h / 2), width: _band, height: h)
-          : Rect.fromCenter(center: Offset(w / 2, l.pos), width: w, height: _band);
+      final k = state == 1 ? ((stateT - l.born) / (_warn - l.born)).clamp(0.0, 1.0) : 1.0;
+      final band = _bandOf(l);
       canvas.drawRect(band, Paint()..color = Color.fromRGBO(255, 50, 40, state == 2 ? 0.18 : 0.14 + 0.22 * k));
       final edge = Paint()
         ..color = Color.fromRGBO(255, 82, 82, state == 1 && k > 0.7 ? 0.6 + 0.4 * sin(t * 30) : 0.85)
@@ -582,7 +681,7 @@ class _LaneFight extends _HuntFight {
       canvas.save();
       canvas.translate(centre.dx, centre.dy);
       if (l.vertical) canvas.rotate(l.dir > 0 ? pi / 2 : -pi / 2);
-      drawFish(canvas, fish.s, Offset.zero,
+      g._drawBossFish(canvas, fish.s, Offset.zero,
           length: _bodyLen, dir: l.vertical ? 1 : (l.dir > 0 ? 1 : -1), wobble: t * 10, variant: fish.variant, showMouth: false);
       canvas.restore();
     }

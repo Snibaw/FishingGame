@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lang.dart';
 import 'boards.dart';
+import 'visit.dart';
 import 'player.dart';
 import 'updates.dart';
 
@@ -88,6 +89,9 @@ class Online extends ChangeNotifier implements BoardSource {
   /// Compte relié à Google : il se retrouve sur tout appareil, sans code.
   bool google = false;
 
+  /// Compte marqué « testeur » par le serveur : il peut essayer tous les boss depuis les réglages.
+  bool tester = false;
+
   /// Version en ligne dont part la partie de cet appareil.
   int _base = 0;
   bool _dirty = false;
@@ -164,6 +168,7 @@ class Online extends ChangeNotifier implements BoardSource {
       _code = a['code'] as String?;
       playerName = a['name'] as String?;
       google = a['google'] == true;
+      tester = a['tester'] == true;
     } catch (_) {}
     _base = _prefs.getInt(_baseKey) ?? 0;
     _dirty = _prefs.getBool(_dirtyKey) ?? false;
@@ -172,7 +177,7 @@ class Online extends ChangeNotifier implements BoardSource {
   }
 
   Future<void> _writeAccount() =>
-      _prefs.setString(_accountKey, jsonEncode({'token': _token, 'code': _code, 'name': playerName, 'google': google}));
+      _prefs.setString(_accountKey, jsonEncode({'token': _token, 'code': _code, 'name': playerName, 'google': google, 'tester': tester}));
 
   Future<void> _setBase(int rev) async {
     _base = rev;
@@ -304,7 +309,7 @@ class Online extends ChangeNotifier implements BoardSource {
     _timer?.cancel();
     _timer = null;
     _token = _code = playerName = null;
-    google = false;
+    google = tester = false;
     conflict = null;
     tooOld = false;
     lastSync = null;
@@ -352,9 +357,10 @@ class Online extends ChangeNotifier implements BoardSource {
   Future<void> _sync() async {
     try {
       final j = await _call('GET', 'save?since=$_base');
-      if (j['google'] is bool && j['google'] != google) {
-        // Relié ou délié depuis un autre appareil.
-        google = j['google'] as bool;
+      if ((j['google'] is bool && j['google'] != google) || (j['tester'] == true) != tester) {
+        // Relié, délié ou marqué testeur depuis la dernière fois.
+        google = j['google'] as bool? ?? google;
+        tester = j['tester'] == true;
         await _writeAccount();
       }
       final remote = OnlineSave(j);
@@ -438,6 +444,7 @@ class Online extends ChangeNotifier implements BoardSource {
       'push': push,
       'data': p.exportSave(),
       'scores': scoresOf(p),
+      'town': TownView.of(p),
     };
     final edits = _edits;
     final j = await _call('PUT', 'save', body);
@@ -480,6 +487,11 @@ class Online extends ChangeNotifier implements BoardSource {
     notifyListeners();
     await sync();
   }
+
+  // --- Visites ---
+
+  /// Le port d'un autre joueur. Lance [OnlineError] s'il est fermé ou sans réseau.
+  Future<TownView> visit(String name) async => TownView.read((await _call('GET', 'town?name=${Uri.encodeQueryComponent(name)}'))['town'] as Map<String, dynamic>);
 
   // --- Classements ---
 

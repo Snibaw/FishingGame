@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:fishing_evolved/data/boss_stars.dart';
 import 'package:fishing_evolved/data/cards.dart';
 import 'package:fishing_evolved/data/endgame.dart';
 import 'package:fishing_evolved/data/fleet.dart';
@@ -139,6 +140,36 @@ void main() {
     expect(p.skinUnlocked(BoatSkin.astral), isTrue);
   });
 
+  test('hameçons : gagnés en jouant ou avec leur bateau, jamais portés avant', () {
+    final p = Player()..wearHook(HookSkin.pirate);
+    expect(p.hookSkin, HookSkin.classique);
+    expect(HookSkin.values.where(p.hookUnlocked), [HookSkin.classique]);
+    p.oathCycles = 1;
+    expect(p.hookUnlocked(HookSkin.banquise), isTrue);
+    p.bestDepth3 = 2999.9;
+    expect(p.hookUnlocked(HookSkin.abysses), isFalse);
+    p.bestDepth3 = 3000;
+    expect(p.hookUnlocked(HookSkin.abysses), isTrue);
+    for (final b in bossLadderOf(1).take(5)) {
+      expect(p.hookUnlocked(HookSkin.prehistorique), isFalse);
+      p.bestiary[b.id] = BestiaryEntry(count: 1);
+    }
+    p.wearHook(HookSkin.prehistorique);
+    expect(p.hookSkin, HookSkin.prehistorique);
+  });
+
+  test('traînées : gagnées en jouant, jamais portées avant', () {
+    final p = Player()..wearTrail(TrailSkin.braises);
+    expect(p.trailSkin, TrailSkin.classique);
+    expect(TrailSkin.values.where(p.trailUnlocked), [TrailSkin.classique]);
+    for (final b in bossLadderOf(2).take(5)) {
+      p.bestiary[b.id] = BestiaryEntry(count: 1);
+    }
+    expect(p.trailUnlocked(TrailSkin.etoiles), isFalse);
+    p.wearTrail(TrailSkin.braises);
+    expect(p.trailSkin, TrailSkin.braises);
+  });
+
   test('« Tout découvrir » paie autant que les espèces une par une', () {
     Player fresh() => Player()
       ..bestiary['sardine'] = BestiaryEntry(count: 1)
@@ -153,7 +184,7 @@ void main() {
   test('cartes de zone et de famille : elles servent dans les quatre mondes, jusqu\'au fond', () {
     final deep = CardEffects({'maitre_fosse'});
     for (final s in allSpecies.where((s) => !s.boss)) {
-      expect(deep.valueFor(s), s.minDepth >= 600 ? greaterThan(1) : 1, reason: s.id);
+      expect(deep.valueFor(s), s.minDepth >= 1200 ? greaterThan(1) : 1, reason: s.id);
     }
     for (final MapEntry(key: card, value: ids) in cardSpecies.entries) {
       expect(ids.map((id) => speciesById(id).world).toSet(), {0, 1, 2, 3}, reason: card);
@@ -173,6 +204,9 @@ void main() {
       ..scales = 4321
       ..oathCycles = 1
       ..wearSkin(BoatSkin.banquise)
+      ..wearHook(HookSkin.banquise)
+      ..totalCatches = 500
+      ..wearTrail(TrailSkin.flocons)
       ..seenDots['shop'] = 'vu';
     final good = rich.exportSave();
 
@@ -181,6 +215,8 @@ void main() {
       expect(p.level, 20);
       expect(p.scales, 4321);
       expect(p.boatSkin, BoatSkin.banquise);
+      expect(p.hookSkin, HookSkin.banquise);
+      expect(p.trailSkin, TrailSkin.flocons);
       expect(p.seenDots['shop'], 'vu');
       expect(p.loadProblem, isNull);
     });
@@ -208,5 +244,41 @@ void main() {
       expect(p.scales, 4321);
       expect(p.level, 20);
     });
+  });
+
+  test('une partie d\'avant les 4000 m garde ses régions, ses départs et ses records', () async {
+    final p = Player();
+    final j = jsonDecode(p.exportSave()) as Map<String, dynamic>
+      ..remove('reach')
+      ..addAll({'bestDepth': 612.0, 'cycleBestDepth': {'0': 410.0}, 'startDepth': 400.0});
+    await p.importSave(jsonEncode(j));
+    expect(p.bestDepthOf(0), 612);
+    expect(p.reachOf(0), 1224);
+    expect(p.worldCycleReach, 820);
+    // Relue une deuxième fois, elle ne s'étire pas encore.
+    final again = Player();
+    await again.importSave(p.exportSave());
+    expect(again.reachOf(0), 1224);
+    expect(again.worldCycleReach, 820);
+    expect(again.bestDepthOf(0), 612);
+  });
+
+  test('étoiles de boss : payées une fois, gardées à la sauvegarde, première offerte aux anciennes parties', () async {
+    final p = Player();
+    final before = p.pearls;
+    expect(p.recordBossFight(const BossResult('boss_crabe', won: false, errors: 3, seconds: 9)), isEmpty);
+    expect(p.recordBossFight(const BossResult('boss_crabe', won: true, errors: 2, seconds: 9)), [BossStar.beaten, BossStar.fast]);
+    expect(p.recordBossFight(const BossResult('boss_crabe', won: true, errors: 0, seconds: 99)), [BossStar.clean]);
+    expect(p.recordBossFight(const BossResult('boss_crabe', won: true, errors: 0, seconds: 9)), isEmpty);
+    expect(p.pearls - before, BossStar.values.fold(0, (n, s) => n + s.pearls));
+    expect(p.bossStarsOf(0).$1, 3);
+    final again = Player();
+    await again.importSave(p.exportSave());
+    expect(again.bossStars, p.bossStars);
+
+    p.beatBoss('boss_dorade');
+    final old = jsonDecode(p.exportSave()) as Map<String, dynamic>..remove('bossStars');
+    await again.importSave(jsonEncode(old));
+    expect(again.bossStars, {'boss_dorade': BossStar.beaten.bit});
   });
 }

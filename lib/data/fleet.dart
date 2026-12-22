@@ -4,24 +4,34 @@ import 'zones.dart';
 /// La flotte (mode idle) : des bateaux qui pêchent seuls, même appli fermée.
 /// On équilibre ici.
 enum BoatType {
-  barque(Tr('La barque', 'The rowboat'), Tr('Une petite barque à rames pour le lagon et le récif.', 'A small rowboat for the lagoon and the reef.'), 2000, 2, Zone.recif, level: 15),
-  chalutier(Tr('Le chalutier', 'The trawler'), Tr('Un vrai bateau de pêche, jusqu\'au grand bleu.', 'A real fishing boat, good down to the big blue.'), 15000, 4, Zone.grandBleu, level: 20),
-  palangrier(Tr('Le palangrier', 'The longliner'), Tr('Ses longues lignes descendent jusqu\'au crépuscule.', 'Its long lines reach down to the twilight.'), 60000, 8, Zone.crepuscule, ascensions: 1),
-  sousMarin(Tr('Le sous-marin', 'The submarine'), Tr('Il explore les abysses et ramène parfois des variantes.', 'It explores the abyss and sometimes brings back variants.'), 250000, 12, Zone.abysses, ascensions: 3),
-  briseGlace(Tr('Le brise-glace', 'The icebreaker'), Tr('Taillé pour les hautes mers et les grandes expéditions.', 'Built for the high seas and great expeditions.'), 25000000, 16, Zone.fosse, ascensions: 5),
-  galionAbysses(Tr('Le galion des abysses', 'The abyssal galleon'), Tr('Un navire légendaire aux cales immenses.', 'A legendary ship with huge holds.'), 250000000, 20, Zone.fosse, ascensions: 8),
-  vaisseauAstral(Tr('Le vaisseau astral', 'The astral vessel'), Tr('Il sillonne tous les mondes connus.', 'It sails every known world.'), 2000000000, 24, Zone.fosse, ascensions: 10),
-  bathyscapheMere(Tr('Le bathyscaphe-mère', 'The mother bathyscaphe'), Tr('Le seul navire capable d\'explorer 1000 à 2000 m et ramener de la Nacre noire.', 'The only ship able to explore 1000 to 2000 m and bring back black nacre.'), 25000000000, 30, Zone.fosse, ascensions: 15);
+  barque(Tr('La barque', 'The rowboat'), Tr('Une petite barque à rames pour le lagon et le récif.', 'A small rowboat for the lagoon and the reef.'), 2000, 2, 18, 2, 3, Zone.recif, level: 15),
+  chalutier(Tr('Le chalutier', 'The trawler'), Tr('Un vrai bateau de pêche, jusqu\'au grand bleu.', 'A real fishing boat, good down to the big blue.'), 15000, 4, 36, 2, 3.5, Zone.grandBleu, level: 20),
+  palangrier(Tr('Le palangrier', 'The longliner'), Tr('Ses longues lignes descendent jusqu\'au crépuscule.', 'Its long lines reach down to the twilight.'), 60000, 8, 48, 2.5, 4, Zone.crepuscule, ascensions: 1),
+  sousMarin(Tr('Le sous-marin', 'The submarine'), Tr('Il explore les abysses et ramène parfois des variantes.', 'It explores the abyss and sometimes brings back variants.'), 250000, 12, 56, 2.5, 4.5, Zone.abysses, ascensions: 3),
+  briseGlace(Tr('Le brise-glace', 'The icebreaker'), Tr('Taillé pour les hautes mers et les grandes expéditions.', 'Built for the high seas and great expeditions.'), 25000000, 16, 64, 3, 5, Zone.fosse, ascensions: 5),
+  galionAbysses(Tr('Le galion des abysses', 'The abyssal galleon'), Tr('Un navire légendaire aux cales immenses.', 'A legendary ship with huge holds.'), 250000000, 20, 72, 3, 6, Zone.fosse, ascensions: 8),
+  vaisseauAstral(Tr('Le vaisseau astral', 'The astral vessel'), Tr('Il sillonne tous les mondes connus.', 'It sails every known world.'), 2000000000, 24, 80, 3.5, 7, Zone.fosse, ascensions: 10),
+  bathyscapheMere(Tr('Le bathyscaphe-mère', 'The mother bathyscaphe'), Tr('Le seul navire capable d\'explorer 2000 à 4000 m et ramener de la Nacre noire.', 'The only ship able to explore 2000 to 4000 m and bring back black nacre.'), 25000000000, 30, 96, 4, 12, Zone.fosse, ascensions: 15);
 
-  const BoatType(this._label, this._description, this.price, this.holdHours, this.maxZone, {this.level = 0, this.ascensions = 0});
+  const BoatType(this._label, this._description, this.price, this.load, this.loadMax, this.holdStart, this.holdMax, this.maxZone, {this.level = 0, this.ascensions = 0});
 
   final Tr _label, _description;
   String get label => _label.text;
   String get description => _description.text;
   final int price;
 
-  /// Heures de pêche avant que la cale soit pleine (sans amélioration).
-  final double holdHours;
+  /// Contenu de la cale, en heures de pêche au rythme de base : au premier niveau et au niveau maximum.
+  final double load, loadMax;
+
+  /// Heures réelles pour remplir la cale, au premier niveau et au niveau maximum de l'amélioration Cale.
+  /// Douze heures seulement pour le bateau le plus avancé, au maximum (Romain).
+  final double holdStart, holdMax;
+
+  /// Heures réelles de remplissage à un niveau de cale.
+  double holdHoursAt(int level) => holdStart + (holdMax - holdStart) * level / BoatUpgrade.maxLevel;
+
+  /// Ce que la cale contient à ce niveau. Elle se remplit plus vite que l'horloge : passer souvent paie.
+  double loadAt(int level) => load + (loadMax - load) * level / BoatUpgrade.maxLevel;
 
   /// Région la plus profonde où il peut aller.
   final Zone maxZone;
@@ -35,7 +45,7 @@ enum BoatType {
 /// Améliorations d'un bateau (payées en or, gardées à l'ascension : décision de Romain).
 enum BoatUpgrade {
   filet(Tr('Filet', 'Net'), Tr('Plus de poissons par heure, +8 % d\'écailles en excursion par niveau', 'More fish per hour, +8% scales from expeditions per level')),
-  cale(Tr('Cale', 'Hold'), Tr('Pêche plus longtemps avant d\'être pleine, +8 % de perles en excursion par niveau', 'Fishes longer before it is full, +8% pearls from expeditions per level')),
+  cale(Tr('Cale', 'Hold'), Tr('Plus de poissons à chaque passage, +8 % de perles en excursion par niveau', 'More fish at each visit, +8% pearls from expeditions per level')),
   sonar(Tr.same('Sonar'), Tr('Plus de chances de poissons rares', 'Better odds of rare fish')),
   radio(Tr.same('Radio'), Tr('Plus de chances de tirer une carte en excursion', 'Better odds of drawing a card on expeditions')),
   moteur(Tr('Moteur', 'Engine'), Tr('Excursions plus courtes', 'Shorter expeditions')),
@@ -72,7 +82,7 @@ enum BoatUpgrade {
   /// Effet au niveau donné, pour l'écran d'amélioration (avant → après).
   String effectAt(BoatType b, int level) => switch (this) {
         BoatUpgrade.filet => tr('+${40 * level} % de poissons/h', '+${40 * level}% fish/h'),
-        BoatUpgrade.cale => tr('+${40 * level} % de cale', '+${40 * level}% hold'),
+        BoatUpgrade.cale => _holdText(b, level),
         BoatUpgrade.sonar => tr('+${50 * level} % de rares', '+${50 * level}% rares'),
         BoatUpgrade.radio => tr('+${2 * level} % de tirage', '+${2 * level}% card odds'),
         BoatUpgrade.moteur => tr('-${3 * level} % de durée', '-${3 * level}% duration'),
@@ -80,6 +90,11 @@ enum BoatUpgrade {
         BoatUpgrade.vivier => tr('+${25 * level} % d\'écailles', '+${25 * level}% scales'),
         BoatUpgrade.nacre => tr('${nacreDouble(level)} % de butin ×2', '${nacreDouble(level)}% double loot'),
       };
+
+  static String _holdText(BoatType b, int level) {
+    final pc = ((b.loadAt(level) / b.load - 1) * 100).round();
+    return tr('+$pc % de poissons par cale', '+$pc% fish per hold');
+  }
 
   /// Coffre de nacre : chance (en %) qu'une récolte ou une excursion soit doublée.
   static int nacreDouble(int level) => 5 * level;

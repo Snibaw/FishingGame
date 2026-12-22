@@ -89,8 +89,22 @@ enum Mutation {
 /// On ne les garde que si on remonte avec au moins un poisson.
 enum ChestTier {
   bouteille(Tr('Bouteille à la mer', 'Message in a bottle'), Color(0xFF9CE6C9), 0, 30, 3),
-  coffre(Tr('Coffre', 'Chest'), Color(0xFFC98B4A), 40, 120, 10),
-  grosCoffre(Tr('Gros coffre', 'Big chest'), Color(0xFFFFD54F), 120, 450, 35);
+  coffre(Tr('Coffre', 'Chest'), Color(0xFFC98B4A), 65, 1200, 100),
+  grosCoffre(Tr('Gros coffre', 'Big chest'), Color(0xFFFFD54F), 240, 4500, 350),
+
+  /// Trouvés pendant les descentes accélérées, jamais au hasard.
+  perleFeu(Tr('Perle de feu', 'Fire pearl'), Color(0xFFFF9800), 0, 60, 5),
+  nid(Tr('Œufs de géant', 'Giant eggs'), Color(0xFFFFF3C4), 0, 700, 60),
+  piece(Tr('Pièce ancienne', 'Ancient coin'), Color(0xFFFFD54F), 0, 40, 3);
+
+  /// Part des coffres tirés qui apparaissent vraiment (les bouteilles, elles, apparaissent toujours).
+  static const rarity = 0.1;
+
+  /// Une bouteille compte pour un, un vrai coffre pour dix (cartes, perles du défi Sans filet).
+  int get weight => switch (this) { perleFeu || piece => 0, bouteille => 1, nid => 3, _ => 10 };
+
+  /// Petit butin : compté ensemble, sans ouverture au retour.
+  bool get small => this != coffre && this != grosCoffre;
 
   const ChestTier(this._label, this.color, this.minDepth, this.gold, this.scales);
 

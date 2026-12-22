@@ -3,6 +3,7 @@ import 'dart:math';
 import '../lang.dart';
 import 'cards.dart';
 import 'fleet.dart';
+import 'zones.dart';
 
 const Set<int> _first = {0}, _second = {1}, _third = {2}, _fourth = {3}, _all = {0, 1, 2, 3};
 
@@ -23,8 +24,8 @@ enum Upgrade {
   /// Amélioration rare : 5 niveaux de base + surcharge possible.
   esquive(Tr('Esquive', 'Dodge'), Tr('Augmente le bonus et le plafond par poisson frôlé sans le toucher', 'Raises the bonus and the cap for each fish grazed without touching it'), 600, maxLevel: 5, unlockLevel: 14, growth: 3.2, worlds: _all),
 
-  /// Ouvre la fosse (sous 600 m). Proposée seulement après la première ascension, dans tous les mondes.
-  coque(Tr('Coque renforcée', 'Reinforced hull'), Tr('Résiste à la pression : ouvre la fosse, sous 600 m', 'Withstands pressure: opens the trench, below 600 m'), 25000, maxLevel: 1, unlockLevel: 11, worlds: _all),
+  /// Ouvre la fosse (sous 1200 m). Proposée seulement après la première ascension, dans tous les mondes.
+  coque(Tr('Coque renforcée', 'Reinforced hull'), Tr('Résiste à la pression : ouvre la fosse, sous 1200 m', 'Withstands pressure: opens the trench, below 1200 m'), 25000, maxLevel: 1, unlockLevel: 11, worlds: _all),
 
   // Améliorations transversales, disponibles dans tous les mondes.
   epuisette(Tr('Épuisette', 'Landing net'), Tr('Chance de garder un poisson quand le combat final rate', 'Chance to keep a fish when you lose the final fight'), 500, maxLevel: 10, unlockLevel: 12, growth: 1.5, worlds: _all),
@@ -39,13 +40,13 @@ enum Upgrade {
       maxLevel: 20, unlockLevel: 3, growth: 1.50, worlds: _second),
   harponOs(Tr('Harpon d\'os', 'Bone harpoon'), Tr('Perce la coquille des carapacés plus vite et augmente le butin', 'Breaks armored fish shells faster and gives more loot'), 25000,
       maxLevel: 5, unlockLevel: 4, growth: 4.5, worlds: _second),
-  cage(Tr('Cage à prises', 'Catch cage'), Tr('Chance de garder ta prise quand un prédateur en colère la mord', 'Chance to keep your catch when an angry predator bites it'), 15000,
+  cage(Tr('Cage à prises', 'Catch cage'), Tr('Chance de ne perdre ni air ni Élan quand un prédateur mord', 'Chance to lose no air or Momentum when a predator bites'), 15000,
       maxLevel: 15, unlockLevel: 8, growth: 1.60, worlds: _second),
 
   // --- Canne d'obsidienne des mers volcaniques (Monde 3) ---
-  refroidisseur(Tr('Refroidisseur', 'Cooler'), Tr('La ligne chauffe moins vite et refroidit plus vite', 'The line heats up more slowly and cools down faster'), 40000,
+  refroidisseur(Tr('Refroidisseur', 'Cooler'), Tr('La lave brûle moins ton air, les geysers te poussent moins fort', 'Lava burns less of your air, geysers push you less'), 40000,
       maxLevel: 15, unlockLevel: 3, growth: 1.50, worlds: _third),
-  trempeDoree(Tr('Trempe dorée', 'Golden quenching'), Tr('Augmente le bonus d\'or quand la ligne est chaude (50–85 %)', 'Raises the gold bonus while the line is hot (50–85%)'), 60000,
+  trempeDoree(Tr('Trempe dorée', 'Golden quenching'), Tr('Un poisson pris sans rater une seule trempe vaut plus d\'or', 'A fish caught without a single missed quench is worth more gold'), 60000,
       maxLevel: 15, unlockLevel: 6, growth: 1.55, worlds: _third),
   pinceThermique(Tr('Pince thermique', 'Thermal tongs'), Tr('Agrandit la fenêtre idéale de trempe pendant le ferrage', 'Widens the ideal quenching window when reeling'), 50000,
       maxLevel: 15, unlockLevel: 9, growth: 1.50, worlds: _third),
@@ -53,14 +54,18 @@ enum Upgrade {
   // --- Canne stellaire de la mer astrale (Monde 4) ---
   ancreGravite(Tr('Ancre gravitationnelle', 'Gravity anchor'), Tr('Stabilise l\'hameçon dans les puits de gravité et trous noirs', 'Steadies the hook in gravity wells and black holes'), 120000,
       maxLevel: 15, unlockLevel: 3, growth: 1.55, worlds: _fourth),
-  prismeAstral(Tr('Prisme astral', 'Astral prism'), Tr('Prolonge la visibilité des poissons en phase et les comètes', 'Phasing fish and comets stay visible longer'), 150000,
+  prismeAstral(Tr('Prisme astral', 'Astral prism'), Tr('Les éclipses durent plus longtemps : un poisson accroché dans le noir vaut le double', 'Eclipses last longer: a fish hooked in the dark is worth double'), 150000,
       maxLevel: 15, unlockLevel: 6, growth: 1.55, worlds: _fourth),
   filConstellation(Tr('Fil de constellation', 'Constellation thread'), Tr('Donne plus de temps pour relier les étoiles au ferrage', 'Gives you more time to link the stars when reeling'), 130000,
       maxLevel: 15, unlockLevel: 9, growth: 1.55, worlds: _fourth),
 
-  // --- Abysse (1000–2000 m), disponible dans les 4 mondes ---
-  scaphandre(Tr('Scaphandre abyssal', 'Abyssal diving suit'), Tr('Réduit la perte d\'air due à la pression sous 1000 m', 'Reduces air loss from pressure below 1000 m'), 500000,
-      maxLevel: 15, unlockLevel: 15, growth: 1.55, worlds: _all);
+  // --- Abysse (2000–4000 m), disponible dans les 4 mondes ---
+  scaphandre(Tr('Scaphandre abyssal', 'Abyssal diving suit'), Tr('Réduit la perte d\'air due à la pression sous 2000 m', 'Reduces air loss from pressure below 2000 m'), 500000,
+      maxLevel: 15, unlockLevel: 15, growth: 1.55, worlds: _all),
+
+  /// La vitesse normale ne bouge pas : seules les accélérations emmènent plus loin.
+  hydrodynamisme(Tr('Hydrodynamisme', 'Hydrodynamics'), Tr('Le plongeon et les accélérations t\'emmènent plus loin', 'Plunges and speed boosts take you further'), 900,
+      maxLevel: 15, unlockLevel: 8, growth: 1.48, worlds: _all);
 
   const Upgrade(this._label, this._description, this.baseCost,
       {required this.maxLevel, required this.unlockLevel, this.growth = 1.32, this.worlds = _first});
@@ -170,7 +175,7 @@ enum Upgrade {
       case Upgrade.cage:
         return '${(DiveStats.cageChanceAt(level) * 100).round()}$pct';
       case Upgrade.refroidisseur:
-        return tr('-${min(65, 4 * level)} % chaleur', '-${min(65, 4 * level)}% heat');
+        return tr('-${min(65, 4 * level)} % de brûlure', '-${min(65, 4 * level)}% burn');
       case Upgrade.trempeDoree:
         return tr('+${(30 + 6 * level)} % or', '+${(30 + 6 * level)}% gold');
       case Upgrade.pinceThermique:
@@ -181,6 +186,8 @@ enum Upgrade {
         return tr('+${5 * level} % durée', '+${5 * level}% duration');
       case Upgrade.filConstellation:
         return '+${(0.35 * level).toStringAsFixed(1).dec} s';
+      case Upgrade.hydrodynamisme:
+        return '+${4 * level}$pct';
       case Upgrade.scaphandre:
         return tr('-${min(60, 4 * level)} % pression', '-${min(60, 4 * level)}% pressure');
     }
@@ -197,7 +204,7 @@ enum Upgrade {
         Upgrade.combinaison => tr(' par choc', ' per hit'),
         Upgrade.cuillere => tr(' de variantes', ' variants'),
         Upgrade.boiteAppats => tr(' plongées par appât', ' dives per bait'),
-        Upgrade.cage => tr(' de garder la prise', ' to keep your catch'),
+        Upgrade.cage => tr(' de résister', ' to resist'),
         _ => '',
       };
 }
@@ -239,6 +246,7 @@ class DiveStats {
     this.wandererId,
     this.wandererDepth = 0,
     this.weekly = false,
+    this.hydro = 0,
   });
   /// Mêmes caractéristiques, avec quelques valeurs changées. Seul endroit où tout est recopié.
   DiveStats copyWith({
@@ -276,6 +284,7 @@ class DiveStats {
     String? wandererId,
     double? wandererDepth,
     bool? weekly,
+    double? hydro,
   }) =>
       DiveStats(
         diveTime: diveTime ?? this.diveTime,
@@ -312,6 +321,7 @@ class DiveStats {
         wandererId: wandererId ?? this.wandererId,
         wandererDepth: wandererDepth ?? this.wandererDepth,
         weekly: weekly ?? this.weekly,
+        hydro: hydro ?? this.hydro,
       );
 
 
@@ -328,6 +338,9 @@ class DiveStats {
   final double wandererDepth;
   final bool weekly;
 
+  /// Hydrodynamisme : part de distance en plus sur les accélérations.
+  final double hydro;
+
   /// Bonus spécifiques Monde 3 (Volcanique) et Monde 4 (Astral).
   final double heatResist;
   final double temperBonus;
@@ -336,22 +349,16 @@ class DiveStats {
   final double astralWindow;
   final double constellationTime;
 
-  /// Résistance à la pression abyssale (0..0.60), surcharges de Plomb (> niv. 25), et accès 1000–2000 m.
+  /// Résistance à la pression abyssale (0..0.60), surcharges de Plomb (> niv. 25), et accès 2000–4000 m.
   final double pressureResist;
   final int leadOvercharge;
   final bool abyssOpen;
 
-  /// Multiplicateur de perte d'air sous 1000 m : ×5,5 dès 1000 m, progressif jusqu'à ×16,0 à 2000 m.
+  /// Multiplicateur de perte d'air sous 2000 m : ×3 dès l'entrée, progressif jusqu'à ×9 à 4000 m.
   static double abyssPressureMult(double depth, double pressureResist) {
-    if (depth < 1000) return 1.0;
-    final raw = depth < 1250
-        ? 5.5 + (depth - 1000) / 250 * 2.0
-        : depth < 1500
-            ? 7.5 + (depth - 1250) / 250 * 2.5
-            : depth < 1750
-                ? 10.0 + (depth - 1500) / 250 * 3.0
-                : min(16.0, 13.0 + (depth - 1750) / 250 * 3.0);
-    return max(1.0, 1.0 + (raw - 1.0) * (1.0 - pressureResist.clamp(0.0, 0.75)));
+    if (depth < abyssDepth) return 1.0;
+    final raw = min(9.0, 3.0 + (depth - abyssDepth) / (4000 - abyssDepth) * 6.0);
+    return 1.0 + (raw - 1.0) * (1.0 - pressureResist.clamp(0.0, 0.75));
   }
 
   /// Départ en profondeur (0 m = désactivé).
@@ -428,9 +435,14 @@ class DiveStats {
       final over = u.worlds.contains(world) ? u.overflowAt(l(u)) : 0.0;
       if (over > 0) c.sellMult *= 1 + over;
     }
+    if (world == 3) {
+      c.variantLuck *= 1 + c.cosmosGold;
+      c.sellMult *= 1 + c.cosmosGold;
+    }
     final harponLv = l(Upgrade.harponOs);
     return DiveStats(
-      diveTime: 14.0 + 4.0 * l(Upgrade.poumons) + c.extraDiveTime,
+      hydro: 0.04 * l(Upgrade.hydrodynamisme),
+      diveTime: 18.0 + 5.0 * l(Upgrade.poumons) + c.extraDiveTime,
       descentSpeed: min(maxDescentSpeed, (4.0 + 0.44 * l(Upgrade.plomb)) * c.descentMult),
       follow: 5.0 + 1.1 * l(Upgrade.moulinet),
       lightRadius: (170.0 + 28 * l(Upgrade.lanterne)) * c.lightMult,
@@ -447,10 +459,10 @@ class DiveStats {
       shellHits: max(1, 4 - harponLv),
       shellLootMult: harponLv >= 4 ? 1.0 + 0.2 * (harponLv - 3) : 1.0,
       cageChance: cageChanceAt(l(Upgrade.cage)),
-      heatResist: min(0.65, 0.04 * l(Upgrade.refroidisseur)),
-      temperBonus: 0.30 + 0.06 * l(Upgrade.trempeDoree),
+      heatResist: 1 - (1 - min(0.65, 0.04 * l(Upgrade.refroidisseur))) * (1 - c.lavaGuard),
+      temperBonus: 0.30 + 0.06 * l(Upgrade.trempeDoree) + c.temperGold,
       thermalZone: min(0.55, 0.24 + 0.03 * l(Upgrade.pinceThermique)),
-      gravityControl: min(0.70, 0.05 * l(Upgrade.ancreGravite)),
+      gravityControl: 1 - (1 - min(0.70, 0.05 * l(Upgrade.ancreGravite))) * (1 - c.gravityGuard),
       astralWindow: 1.0 + 0.05 * l(Upgrade.prismeAstral),
       constellationTime: 4.5 + 0.35 * l(Upgrade.filConstellation),
       pressureResist: min(0.60, 0.04 * l(Upgrade.scaphandre)),
@@ -478,6 +490,6 @@ class DiveStats {
   final double mouthRadius;
   final double sellMultiplier;
 
-  /// Coque renforcée : la fosse est ouverte (sinon, un requin géant avale l'hameçon sous 600 m).
+  /// Coque renforcée : la fosse est ouverte (sinon, un requin géant avale l'hameçon sous 1200 m).
   final bool hull;
 }

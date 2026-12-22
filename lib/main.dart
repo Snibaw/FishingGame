@@ -69,16 +69,16 @@ class FishingEvolvedApp extends StatelessWidget {
   }
 }
 
-/// Compteur de FPS discret en haut à droite (masqué en mode capture d'écran).
+/// Compteur de FPS discret en haut à droite.
 class _FpsBadge extends StatelessWidget {
   const _FpsBadge();
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: Feel.hideUi,
-      builder: (context, hidden, _) => ListenableBuilder(listenable: Feel.currentFps, builder: (context, _) {
-        if (hidden || !Feel.showFps) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: Feel.currentFps,
+      builder: (context, _) {
+        if (!Feel.showFps) return const SizedBox.shrink();
         return IgnorePointer(
           child: SafeArea(
             child: Align(
@@ -105,7 +105,7 @@ class _FpsBadge extends StatelessWidget {
             ),
           ),
         );
-      }),
+      },
     );
   }
 }

@@ -314,10 +314,10 @@ void main() {
     expect(Upgrade.boiteAppats.worlds.containsAll([0, 1, 2, 3]), isTrue);
   });
 
-  test('abysses 1000-2000 m : couverture des 4 mondes, déblocages P15/P20/P25/P30, surcharge de canne et trophées', () {
+  test('abysses 2000-4000 m : couverture des 4 mondes, déblocages P15/P20/P25/P30, surcharge de canne et trophées', () {
     for (var w = 0; w < 4; w++) {
-      expect(bossLadderOf(w).where((b) => b.minDepth >= 1000).length, 6);
-      for (var d = 1000.0; d <= 2000; d += 50) {
+      expect(bossLadderOf(w).where((b) => b.minDepth >= 2000).length, 6);
+      for (var d = 2000.0; d <= 4000; d += 50) {
         expect(allSpecies.any((s) => !s.boss && s.world == w && d >= s.minDepth && d <= s.maxDepth), isTrue,
             reason: 'monde $w abysses à $d m');
       }
@@ -333,9 +333,9 @@ void main() {
     expect(p.abyssUnlockedOf(1), isFalse);
     p.bathyscapheStage = 2;
     expect(p.abyssUnlockedOf(1), isTrue);
-    expect(DiveStats.abyssPressureMult(1000, 0), closeTo(5.5, 0.01));
-    expect(DiveStats.abyssPressureMult(2000, 0), closeTo(16.0, 0.01));
-    expect(DiveStats.abyssPressureMult(2000, 0.5), closeTo(8.5, 0.01));
+    expect(DiveStats.abyssPressureMult(2000, 0), closeTo(3.0, 0.01));
+    expect(DiveStats.abyssPressureMult(4000, 0), closeTo(9.0, 0.01));
+    expect(DiveStats.abyssPressureMult(4000, 0.5), closeTo(5.0, 0.01));
   });
 
   test('surcharge, départ en profondeur, aquarium, monuments et arbre d\'ascension', () async {
@@ -348,7 +348,7 @@ void main() {
     p.ascend(); // just test increment via level up
     p.ascensions = 5;
     p.constellationStars = 10;
-    p.bestDepth = 700;
+    p.bestDepth = 1400;
     expect(p.availableStartDepths, [0.0]);
     p.constellationStars = 20;
     for (final id in ['s1_n0', 's1_n1', 's1_n5', 's1_n7', 's1_n11', 's1_n16']) {
@@ -356,13 +356,13 @@ void main() {
     }
     // Record d'avant l'ascension ne suffit pas : il faut atteindre la profondeur dans ce cycle et ce monde.
     expect(p.availableStartDepths, [0.0]);
-    p.cycleBestDepth[0] = 700;
-    expect(p.availableStartDepths, containsAll([0.0, 150.0, 400.0, 600.0]));
+    p.cycleBestDepth[0] = 1400;
+    expect(p.availableStartDepths, containsAll([0.0, 300.0, 800.0, 1200.0]));
     p.world = 1;
     expect(p.availableStartDepths, [0.0]);
     p.world = 0;
-    p.setStartDepth(400);
-    expect(p.startDepth, 400);
+    p.setStartDepth(800);
+    expect(p.startDepth, 800);
     p.setStartDepth(0);
     expect(p.startDepth, 0);
 
@@ -446,7 +446,6 @@ void main() {
     expect(Player.ascensionLevelFor(1), 35);
     expect(Player.ascensionLevelFor(2), 55);
     expect(Player.ascensionLevelFor(10), 575);
-    expect(Player.ascensionTiersFor(1), [35, 45, 55, 65]);
 
     final p = Player();
     while (p.level < 35) {

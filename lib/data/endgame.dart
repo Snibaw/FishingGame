@@ -1,10 +1,11 @@
 import 'dart:math';
 
 import '../lang.dart';
+import 'achievements.dart';
 import 'species.dart';
 import 'variants.dart';
 
-/// --- Aquarium vivant (Ascension 3) : 10 bassins (7-10 pour les espèces ≥ 1000 m), niv. max 15 ---
+/// --- Aquarium vivant (Ascension 3) : 10 bassins (7-10 pour les espèces ≥ 2000 m), niv. max 15 ---
 const int aquariumMaxTanks = 10;
 const int aquariumMaxLevel = 15;
 const List<int> aquariumUnlockCosts = [
@@ -609,7 +610,7 @@ List<ConstellationNode> _buildConstellationTree() {
 
   const notables2 = <ConstellationSector, _MajorSpec>{
     ConstellationSector.fortune: _MajorSpec(Tr('Veine royale', 'Royal Vein'), Tr('+20 % d\'or de vente et +8 % écailles', '+20% sale gold and +8% scales'), gold: 20, scale: 8),
-    ConstellationSector.plongee: _MajorSpec(Tr('Départs rapides', 'Quick Starts'), Tr('Débloque les départs différés à 150, 400 et 600\u00A0m', 'Unlocks deep starts at 150, 400 and 600\u00A0m'), startDepthUnlocks: [150, 400, 600]),
+    ConstellationSector.plongee: _MajorSpec(Tr('Départs rapides', 'Quick Starts'), Tr('Débloque les départs différés à 300, 800 et 1200\u00A0m', 'Unlocks deep starts at 300, 800 and 1200\u00A0m'), startDepthUnlocks: [300, 800, 1200]),
     ConstellationSector.chasse: _MajorSpec(Tr('Marque du Léviathan', 'Mark of the Leviathan'), Tr('+2 perles boss et +20 % butin boss', '+2 boss pearls and +20% boss loot'), bossPearls: 2, bossLoot: 20),
     ConstellationSector.flotte: _MajorSpec(Tr('Route marchande', 'Trade Route'), Tr('+25 % d\'or de la flotte et +6 % perles', '+25% fleet gold and +6% pearls'), fleet: 25, pearl: 6),
     ConstellationSector.tresors: _MajorSpec(Tr('Mine de nacre', 'Nacre Mine'), Tr('+20 % écailles et +10 % perles', '+20% scales and +10% pearls'), scale: 20, pearl: 10),
@@ -627,7 +628,7 @@ List<ConstellationNode> _buildConstellationTree() {
 
   const keystones = <ConstellationSector, _MajorSpec>{
     ConstellationSector.fortune: _MajorSpec(Tr('Cœur d\'or', 'Heart of Gold'), Tr('+35 % d\'or, +15 % perles et +15 % écailles', '+35% gold, +15% pearls and +15% scales'), gold: 35, pearl: 15, scale: 15),
-    ConstellationSector.plongee: _MajorSpec(Tr('Maître des abysses', 'Master of the Abyss'), Tr('Débloque les départs différés à 1000 et 1500\u00A0m', 'Unlocks deep starts at 1000 and 1500\u00A0m'), startDepthUnlocks: [1000, 1500]),
+    ConstellationSector.plongee: _MajorSpec(Tr('Maître des abysses', 'Master of the Abyss'), Tr('Débloque les départs différés à 2000 et 3000\u00A0m', 'Unlocks deep starts at 2000 and 3000\u00A0m'), startDepthUnlocks: [2000, 3000]),
     ConstellationSector.chasse: _MajorSpec(Tr('Instinct de chasseur', 'Hunter\'s Instinct'), Tr('+5 perles par boss, +30 % butin boss et +1 pouvoir', '+5 pearls per boss, +30% boss loot and +1 power'), bossPearls: 5, bossLoot: 30, extraPower: 1),
     ConstellationSector.flotte: _MajorSpec(Tr('Cales sans fond', 'Bottomless Holds'), Tr('+40 % d\'or de la flotte, +1 place, +10 % nacre noir et tous les bateaux en ramènent en excursion', '+40% fleet gold, +1 slot, +10% black nacre and every boat brings some back from expeditions'),
         fleet: 40, cardSlots: 1, nacre: 10, allBoatsNacre: true),
@@ -860,6 +861,58 @@ enum BoatSkin {
 }
 
 enum SkinGoal { aucun, succes, defi, rangMax, tousRangMax }
+
+/// Hameçons à gagner. Quatre viennent avec le bateau du même thème ; les autres suivent un compteur qui ne redescend
+/// jamais, ou les boss préhistoriques différents déjà battus.
+enum HookSkin {
+  classique(Tr('L\'acier', 'Steel'), Tr('L\'hameçon de toujours', 'The good old hook')),
+  corail(Tr('Le corail', 'The Coral'), Tr('Découvre 40 espèces', 'Discover 40 species'), metric: AchMetric.especes, goal: 40),
+  bonbon(Tr('Le sucre d\'orge', 'The Candy Cane'), Tr('Remonte 100 coffres ou bouteilles', 'Bring up 100 chests or bottles'),
+      metric: AchMetric.coffres, goal: 100),
+  mecanique(Tr('Le mécanique', 'The Clockwork'), Tr('Fais un combo de 40', 'Reach a combo of 40'), metric: AchMetric.combo, goal: 40),
+  prehistorique(Tr('Le fossile', 'The Fossil'), Tr('Bats 5 boss différents de la mer préhistorique', 'Beat 5 different Prehistoric Sea bosses'), bossWorld: 1, goal: 5),
+  or(Tr('L\'or', 'The Gold'), Tr('Gagne 1 milliard d\'or au total', 'Earn 1 billion gold in total'), metric: AchMetric.or, goal: 1000000000),
+  abysses(Tr('L\'abyssal', 'The Abyssal'), Tr('Descends à 3 000 m', 'Dive to 3,000 m'), metric: AchMetric.profondeur, goal: 3000),
+  pirate(Tr('Le pirate', 'The Pirate'), Tr('Offert avec le bateau pirate', 'Comes with the Pirate boat'), boat: BoatSkin.pirate),
+  banquise(Tr('La glace', 'The Ice'), Tr('Offert avec le bateau banquise', 'Comes with the Ice Floe boat'), boat: BoatSkin.banquise),
+  volcan(Tr('La lave', 'The Lava'), Tr('Offert avec le bateau volcan', 'Comes with the Volcano boat'), boat: BoatSkin.volcan),
+  astral(Tr('L\'astral', 'The Astral'), Tr('Offert avec le bateau astral', 'Comes with the Astral boat'), boat: BoatSkin.astral);
+
+  const HookSkin(this._label, this._how, {this.metric, this.bossWorld, this.goal = 0, this.boat});
+  final Tr _label, _how;
+  String get label => _label.text;
+
+  /// Comment le gagner ; pour un hameçon offert avec un bateau, la condition du bateau suit.
+  String get how => boat == null ? _how.text : '${_how.text}${tr(' : ', ': ')}${boat!.how}';
+  final AchMetric? metric;
+
+  /// Monde dont il faut battre [goal] boss différents.
+  final int? bossWorld;
+  final int goal;
+  final BoatSkin? boat;
+}
+
+/// Traînées de l'hameçon, gagnées comme les hameçons et portées avec n'importe lequel (dessin : trail_painter.dart).
+enum TrailSkin {
+  classique(Tr('Les bulles', 'Bubbles'), Tr('La traînée de toujours', 'The good old trail')),
+  flocons(Tr('Les flocons', 'Snowflakes'), Tr('Attrape 500 poissons', 'Catch 500 fish'), metric: AchMetric.prises, goal: 500),
+  confettis(Tr('Les confettis', 'Confetti'), Tr('Possède 40 cartes', 'Own 40 cards'), metric: AchMetric.cartes, goal: 40),
+  pieces(Tr('Les pièces d\'or', 'Gold Coins'), Tr('Atteins le niveau 100', 'Reach level 100'), metric: AchMetric.niveau, goal: 100),
+  braises(Tr('Les braises', 'Embers'), Tr('Bats 5 boss différents des mers volcaniques', 'Beat 5 different Volcanic Seas bosses'), bossWorld: 2, goal: 5),
+  arcEnCiel(Tr('L\'arc-en-ciel', 'Rainbow'), Tr('Trouve 75 variantes différentes', 'Find 75 different variants'), metric: AchMetric.variantes, goal: 75),
+  eclairs(Tr('Les éclairs', 'Lightning'), Tr('Fais 7 ascensions', 'Ascend 7 times'), metric: AchMetric.ascensions, goal: 7),
+  etoiles(Tr('Les étoiles', 'Stars'), Tr('Bats 5 boss différents de la mer astrale', 'Beat 5 different Astral Sea bosses'), bossWorld: 3, goal: 5),
+  plancton(Tr('Le plancton lumineux', 'Glowing Plankton'), Tr('Attrape un poisson de plus de 15 m', 'Catch a fish over 15 m long'),
+      metric: AchMetric.taille, goal: 1500);
+
+  const TrailSkin(this._label, this._how, {this.metric, this.bossWorld, this.goal = 0});
+  final Tr _label, _how;
+  String get label => _label.text;
+  String get how => _how.text;
+  final AchMetric? metric;
+  final int? bossWorld;
+  final int goal;
+}
 
 /// Points à atteindre pour le bronze, l'argent et l'or de la plongée de la semaine.
 const weeklyMedalPoints = [100, 220, 400];

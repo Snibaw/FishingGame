@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../lang.dart';
 import '../data/endgame.dart';
+import '../data/road.dart';
 import '../game/feel.dart';
 import '../state/player.dart';
 import 'theme.dart';
@@ -14,10 +15,7 @@ Future<bool> showAscensionSheet(BuildContext context, Player player) async {
   final done = await showWoodSheet<bool>(
     context: context,
     isScrollControlled: true,
-    builder: (ctx) => DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.9,
-      maxChildSize: 0.95,
+    builder: (ctx) => TallSheet(
       builder: (ctx, scroll) => ListenableBuilder(
         listenable: player,
         builder: (ctx, _) => _Ascension(player: player, scroll: scroll),
@@ -42,8 +40,7 @@ class _Ascension extends StatelessWidget {
     // En dessous du niveau demandé, on montre ce que donnerait le premier palier.
     final at = ready ? p.level : need;
     final pearls = (p.pearlsAt(at) * p.pearlGainMult).round();
-    final tier = max(0, p.ascensionTierAt(at));
-    final next = ready ? p.nextAscensionTier : null;
+    final chest = nextBigChest(p.bestLevelEver), left = chest - p.bestLevelEver;
     final now = p.ascensionGoldMult, after = now + 0.5 + p.pendingAscensionBossBonus;
     final nowS = p.ascensionScaleMult;
     String x(double m) => '×${m.toStringAsFixed(2).dec}';
@@ -69,15 +66,25 @@ class _Ascension extends StatelessWidget {
             const SizedBox(height: 10),
             _Box(
               children: [
-                _Change('card', Player.ascensionTierNames[tier]),
+                _Change('card', tr('Un tirage de carte', 'A card draw')),
                 _Change('coin', tr('Or et XP', 'Gold and XP'), x(now), x(after)),
                 _Change('scale', tr('Écailles et perles', 'Scales and pearls'), x(nowS), x(nowS + 0.25)),
-                if (next != null)
-                  _Change('trophy', tr('Au niveau $next', 'At level $next'),
-                      '', tr('${Player.ascensionTierNames[max(0, p.ascensionTierAt(next))]}, +${shortNumber((p.pearlsAt(next) * p.pearlGainMult).round())} perles', '${Player.ascensionTierNames[max(0, p.ascensionTierAt(next))]}, +${shortNumber((p.pearlsAt(next) * p.pearlGainMult).round())} pearls')),
-                if (p.belowBestAscension)
-                  _Change('trophy', tr('Au-delà du niveau ${p.bestAscensionLevel} (ton record)', 'Past level ${p.bestAscensionLevel} (your record)'), '', tr('récompenses entières', 'full rewards')),
               ],
+            ),
+            const SizedBox(height: 8),
+            // Rester un peu plus : la route paie chaque nouveau niveau, une seule fois.
+            Container(
+              padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
+              decoration: Sea.row(0, rare: true),
+              child: Row(children: [
+                const GameIcon('chest', size: 40),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                      tr('Encore $left niveau${left > 1 ? 'x' : ''} avant le grand coffre du niveau $chest', '$left more level${left > 1 ? 's' : ''} to the great chest of level $chest'),
+                      style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 14.5)),
+                ),
+              ]),
             ),
             _Title(tr('Tu gardes', 'You keep'), Color(0xFF11998D), Icons.verified_rounded),
             _Chips([
@@ -168,7 +175,7 @@ class _Ascension extends StatelessWidget {
   }
 }
 
-/// La montée : niveau actuel et les quatre paliers de récompense, sur une même ligne.
+/// La montée : le niveau actuel vers le niveau demandé.
 class _Climb extends StatelessWidget {
   const _Climb({required this.player, required this.need});
   final Player player;
@@ -176,13 +183,9 @@ class _Climb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tiers = player.currentAscensionTiers;
-    final last = tiers.last;
-    const colors = [Color(0xFFB0BEC5), Color(0xFF4FC3F7), Color(0xFFBA68C8), Color(0xFFFFD54F)];
-    // La première moitié de la barre mène au premier palier, l'autre traverse les suivants.
-    double pos(int lv) => lv <= need ? 0.5 * lv / need : 0.5 + 0.5 * ((lv - need) / max(1, last - need)).clamp(0.0, 1.0);
+    final n = player.ascensions;
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       decoration: BoxDecoration(
         gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF6B4FB3), Color(0xFF2C6E9B)]),
         borderRadius: BorderRadius.circular(20),
@@ -192,54 +195,13 @@ class _Climb extends StatelessWidget {
           const GameIcon('ascension', size: 40),
           const SizedBox(width: 10),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(tr('Niveau ${player.level}', 'Level ${player.level}'), style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900, height: 1.05)),
-            Text(player.ascensions == 0 ? tr('Première ascension', 'First ascension') : tr('Déjà ${player.ascensions} faite${player.ascensions > 1 ? 's' : ''}', 'Already done ${player.ascensions} time${player.ascensions > 1 ? 's' : ''}'),
+            Text(tr('Niveau ${player.level} sur $need', 'Level ${player.level} of $need'), style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900, height: 1.05)),
+            Text(n == 0 ? tr('Première ascension', 'First ascension') : tr('Déjà $n faite${n > 1 ? 's' : ''}', 'Already done $n time${n > 1 ? 's' : ''}'),
                 style: const TextStyle(color: Color(0xDDFFFFFF), fontSize: 14, fontWeight: FontWeight.w700)),
           ]),
         ]),
-        const SizedBox(height: 14),
-        LayoutBuilder(builder: (_, box) {
-          final w = box.maxWidth - 22;
-          return SizedBox(
-            height: 46,
-            child: Stack(clipBehavior: Clip.none, children: [
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 6,
-                child: Container(height: 10, decoration: BoxDecoration(color: const Color(0x44000000), borderRadius: BorderRadius.circular(5))),
-              ),
-              Positioned(
-                left: 0,
-                top: 6,
-                child: Container(
-                    width: max(10, 11 + w * pos(player.level)),
-                    height: 10,
-                    decoration: BoxDecoration(color: Sea.gold, borderRadius: BorderRadius.circular(5))),
-              ),
-              for (var i = 0; i < tiers.length; i++)
-                Positioned(
-                  left: w * pos(tiers[i]) - 14,
-                  top: 0,
-                  width: 50,
-                  child: Column(children: [
-                    Container(
-                      width: 22,
-                      height: 22,
-                      decoration: BoxDecoration(
-                        color: player.level >= tiers[i] ? colors[i] : const Color(0xFF274A6B),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: colors[i], width: 3),
-                      ),
-                      child: player.level >= tiers[i] ? const Icon(Icons.check_rounded, size: 14, color: Color(0xFF1B2F45)) : null,
-                    ),
-                    const SizedBox(height: 4),
-                    Text('${tiers[i]}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
-                  ]),
-                ),
-            ]),
-          );
-        }),
+        const SizedBox(height: 12),
+        ProgressLine(value: player.level / need, color: Sea.gold, height: 12),
       ]),
     );
   }

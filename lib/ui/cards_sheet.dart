@@ -18,10 +18,7 @@ Future<void> showCardsSheet(BuildContext context, Player player) {
   return showWoodSheet(
     context: context,
     isScrollControlled: true,
-    builder: (ctx) => DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.92,
-      maxChildSize: 0.95,
+    builder: (ctx) => TallSheet(
       builder: (ctx, scroll) => _CardsBody(player: player, scroll: scroll),
     ),
   );
@@ -41,6 +38,45 @@ class _CardsBodyState extends State<_CardsBody> {
   CardTag? _tag;
 
   Player get p => widget.player;
+
+  /// Rangées de cartes déjà construites : une de plus à chaque image à l'ouverture, au lieu de tout d'un coup.
+  /// Ensuite, toute la collection est prête : faire défiler ne construit plus rien.
+  final _rows = ValueNotifier(1);
+  bool _filling = false;
+
+  /// Cases déjà faites, refaites seulement si la carte change (niveau, doublons, équipée).
+  final _tiles = <String, (Object, Widget)>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _fill(1);
+  }
+
+  /// Repart de [from] rangées visibles, puis complète à raison d'une par image.
+  void _fill(int from) {
+    _rows.value = from;
+    if (_filling) return;
+    _filling = true;
+    WidgetsBinding.instance.addPostFrameCallback(_nextRow);
+  }
+
+  void _nextRow(Duration _) {
+    if (!mounted) return;
+    _rows.value++;
+    if (_rows.value * 3 < allCards.length) {
+      WidgetsBinding.instance.addPostFrameCallback(_nextRow);
+      WidgetsBinding.instance.scheduleFrame();
+    } else {
+      _filling = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _rows.dispose();
+    super.dispose();
+  }
 
   bool _worn(CardDef c) => c.isPower
       ? p.equippedPower == c.id || (p.stats.cards.twoPowers && p.equippedPower2 == c.id)
@@ -78,8 +114,12 @@ class _CardsBodyState extends State<_CardsBody> {
           final next = p.nextCardLevel;
           final up = p.upgradableCards;
           final missing = catalog.where((c) => !p.cards.contains(c.id)).length;
+          // Largeur d'une carte, calculée une fois : trois colonnes, 12 px de marge et 12 px entre elles.
+          return LayoutBuilder(builder: (context, box) {
+          final tile = (box.maxWidth - 48) / 3;
           return CustomScrollView(
             controller: widget.scroll,
+            scrollCacheExtent: const ScrollCacheExtent.pixels(8000),
             slivers: [
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -129,21 +169,34 @@ class _CardsBodyState extends State<_CardsBody> {
                       crossAxisCount: 3, mainAxisSpacing: 14, crossAxisSpacing: 12, childAspectRatio: 1 / 1.45),
                   delegate: SliverChildBuilderDelegate(
                     childCount: list.length,
-                    (ctx, i) => LayoutBuilder(builder: (ctx, box) => _tile(ctx, list[i], box.maxWidth)),
+                    (ctx, i) => _LaterRow(key: ValueKey(list[i].id), row: i ~/ 3, ready: _rows, builder: (ctx) => _tile(ctx, list[i], tile)),
                   ),
                 ),
               ),
             ],
           );
+          });
         },
       );
 
   Widget _tile(BuildContext context, CardDef c, double w) {
+    final state = (w, p.cards.contains(c.id), p.cardLevel(c.id), _worn(c), p.isEquipped(c.id), p.copiesShown(c.id));
+    final old = _tiles[c.id];
+    if (old != null && old.$1 == state) return old.$2;
+    final tile = _makeTile(context, c, w);
+    _tiles[c.id] = (state, tile);
+    return tile;
+  }
+
+  Widget _makeTile(BuildContext context, CardDef c, double w) {
     if (!p.cards.contains(c.id)) return _UnknownCard(card: c, width: w);
     return GestureDetector(
       onTap: () => showCardDetail(context, p, c),
-      child: Opacity(
-        opacity: Player.usesSlot(c) && !p.isEquipped(c.id) ? 0.55 : 1,
+      // Pas équipée : un voile crème par-dessus (une vraie transparence coûte un calque par carte).
+      child: Container(
+        foregroundDecoration: Player.usesSlot(c) && !p.isEquipped(c.id)
+            ? BoxDecoration(color: Sea.cream.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(14 * (w / 150).clamp(0.7, 2.2)))
+            : null,
         child: CardFace(
           card: c,
           width: w,
@@ -245,7 +298,7 @@ class _CardsBodyState extends State<_CardsBody> {
           border: Border.all(color: c == null ? Colors.white38 : Sea.gold, width: 3),
         ),
         child: Icon(c == null ? Icons.add_rounded : cardIcon(c),
-            color: Colors.white, size: 30, shadows: const [Shadow(color: Color(0xAA0B2B3B), offset: Offset(0, 2), blurRadius: 3)]),
+            color: Colors.white, size: 30, shadows: const [Shadow(color: Color(0x880B2B3B), offset: Offset(0, 2))]),
       ),
     );
   }
@@ -261,6 +314,7 @@ class _CardsBodyState extends State<_CardsBody> {
         child: GestureDetector(
           onTap: () {
             Feel.select();
+            _fill(4);
             setState(() => _tag = picked ? null : t);
           },
           child: Container(
@@ -318,6 +372,7 @@ class _CardsBodyState extends State<_CardsBody> {
       child: GestureDetector(
         onTap: () {
           Feel.select();
+          _fill(4);
           setState(() {
             _tag = null;
             _show = v;
@@ -348,6 +403,42 @@ class _CardsBodyState extends State<_CardsBody> {
   }
 }
 
+/// Case de la collection, vide tant que sa rangée n'est pas prête.
+class _LaterRow extends StatefulWidget {
+  const _LaterRow({super.key, required this.row, required this.ready, required this.builder});
+  final int row;
+  final ValueNotifier<int> ready;
+  final WidgetBuilder builder;
+
+  @override
+  State<_LaterRow> createState() => _LaterRowState();
+}
+
+class _LaterRowState extends State<_LaterRow> {
+  late bool _on = widget.row < widget.ready.value;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_on) widget.ready.addListener(_check);
+  }
+
+  void _check() {
+    if (widget.row >= widget.ready.value) return;
+    widget.ready.removeListener(_check);
+    setState(() => _on = true);
+  }
+
+  @override
+  void dispose() {
+    widget.ready.removeListener(_check);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _on ? widget.builder(context) : const SizedBox.shrink();
+}
+
 /// Une carte réduite à son symbole, sur la couleur de sa rareté.
 class CardToken extends StatelessWidget {
   const CardToken({super.key, required this.card, this.size = 46});
@@ -364,7 +455,7 @@ class CardToken extends StatelessWidget {
           border: Border.all(color: Color.lerp(card.rarity.color, const Color(0xFF0B2B3B), 0.55)!, width: 2),
         ),
         child: Icon(cardIcon(card),
-            color: Colors.white, size: size * 0.58, shadows: const [Shadow(color: Color(0xCC0B2B3B), offset: Offset(0, 1.5), blurRadius: 3)]),
+            color: Colors.white, size: size * 0.58, shadows: const [Shadow(color: Color(0x990B2B3B), offset: Offset(0, 1.5))]),
       );
 }
 

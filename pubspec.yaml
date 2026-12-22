@@ -35,6 +35,7 @@ flutter:
     - assets/sprites/boats/
     - assets/sprites/fish/
     - assets/sprites/hazards/
+    - assets/sprites/hooks/
     - assets/sprites/mascots/
     - assets/sounds/
     - assets/music/

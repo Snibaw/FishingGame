@@ -5,19 +5,24 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../lang.dart';
+import '../data/boss_stars.dart';
 import '../data/daily.dart';
 import '../data/endgame.dart';
 import '../data/features.dart';
 import 'account_sheet.dart';
+import 'boss_book.dart';
 import 'coach.dart';
 import 'endgame_sheets.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
+import '../data/zones.dart';
 import '../data/variants.dart';
 import '../game/boat_painter.dart';
 import '../game/fish_painter.dart';
+import '../game/hook_painter.dart';
 import '../game/scenery.dart';
 import '../game/sprites.dart';
+import '../game/trail_painter.dart';
 import '../game/dive_game.dart';
 import '../game/feel.dart';
 import '../state/online.dart';
@@ -27,10 +32,12 @@ import '../state/dive_setup.dart';
 import '../state/player.dart';
 import '../game/notifier.dart';
 import 'dive_screen.dart';
-import 'port.dart';
+import 'town.dart';
+import 'road.dart';
 import 'fx.dart';
 import 'seagull.dart';
 import 'sheets.dart';
+import 'skins_sheet.dart';
 import 'theme.dart';
 import 'weekly.dart';
 
@@ -49,6 +56,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
   final _rng = Random();
   final _clock = Stopwatch()..start();
+  final _seaShot = SnapshotController();
 
   String get _todayKey {
     final now = DateTime.now();
@@ -63,6 +71,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     super.didChangeDependencies();
     final front = ModalRoute.isCurrentOf(context) ?? true;
     if (front) _askSaveConflict();
+    _seaShot.allowSnapshotting = !front;
     if (front == _waves.isAnimating) return;
     if (front) {
       _clock.start();
@@ -191,6 +200,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     Online.instance.removeListener(_askSaveConflict);
     _life.dispose();
     _waves.dispose();
+    _seaShot.dispose();
     super.dispose();
   }
 
@@ -306,6 +316,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           xpMult: fx.xpMult * h.xpMult * player.ascensionGoldMult * soul * (h.species.boss && player.apexMode ? 2.5 : 1),
           scaleMult: fx.scaleMult *
               player.ascensionScaleMult *
+              (h.species.world == 2 && (h.species.boss || h.variant != Variant.normal) ? 1 + fx.emberScales : 1) *
               masteryScaleMult(player.bestiary[h.species.id]?.count ?? 0) *
               soul *
               (h.species.boss ? fx.bossLoot * (outcome.wandererCaught ? wandererLoot : 1) : 1),
@@ -319,7 +330,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         if (c.species.boss && player.beatBoss(c.species.id)) c.species.name,
     ];
     // Défi « Sans filet » : les coffres donnent aussi des perles.
-    if (player.activeCurses.contains(Curse.sansFilet) && rewards.isNotEmpty) player.addPearls((2.5 * rewards.length).ceil());
+    if (player.activeCurses.contains(Curse.sansFilet) && rewards.isNotEmpty) player.addPearls((2.5 * rewards.fold<int>(0, (a, r) => a + r.tier.weight)).ceil());
+    final fight = outcome.boss;
+    final stars = fight == null ? const <BossStar>[] : player.recordBossFight(fight);
     final wandererPearls = outcome.wandererCaught ? player.beatWanderer() : 0;
     final apexCount = player.apexMode ? results.where((c) => c.species.boss).length : 0;
     final records = player.recordDiveResults(
@@ -342,6 +355,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       if (!mounted) return;
       await showCatchReveal(context, c);
     }
+    if (mounted) await openDiveChests(context, rewards);
     if ((rewards.isNotEmpty || results.isNotEmpty) && mounted) {
       await showDiveLoot(context,
           depth: outcome.maxDepth,
@@ -350,6 +364,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           pearls: wandererPearls,
           mult: outcome.catches.fold<double>(1, (a, h) => max(a, h.mult)));
     }
+    if (stars.isNotEmpty && mounted) await showBossResult(context, player, fight!, won: stars);
     if (records.isNotEmpty && mounted) await showNewRecords(context, records);
     if (player.level > before && mounted) await showLevelUp(context, player, before, player.level);
     if (outcome.sharkAte && mounted) await _hullPopup(outcome.maxDepth);
@@ -424,19 +439,23 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         listenable: player,
         builder: (context, _) {
           boatSkinName = player.boatSkin.name;
+          hookSkinName = player.hookSkin.name;
+          trailSkinName = player.trailSkin.name;
           // Monde changé (ascension, carte des mondes, partie importée) : ses poissons passent en pleine définition.
           if (!_diving) unawaited(Sprites.focus(player.world));
-          final (cur, need) = player.levelProgress;
           final started = player.dives > 0;
+          final skinsGot = skinCount(player).$1;
           final newFeature = Feature.values.where(player.isNew).firstOrNull;
           // Ascension : déverrouillée au niveau 25, puis pour toujours après la première.
           final ascOpen = player.unlocked(Feature.ascension) || player.ascensions > 0;
-          return ValueListenableBuilder<bool>(
-            valueListenable: Feel.hideUi,
-            builder: (context, hidden, _) => Stack(
+          return Stack(
             children: [
               Positioned.fill(
-                child: AnimatedBuilder(
+                // Derrière un menu, la mer devient une image fixe : rien à redessiner pendant qu'on fait défiler.
+                child: SnapshotWidget(
+                  controller: _seaShot,
+                  autoresize: true,
+                  child: AnimatedBuilder(
                   animation: _waves,
                   // Horloge continue : avec la valeur de l'animation (qui reboucle), les poissons sautaient.
                   builder: (_, _) {
@@ -449,9 +468,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             record: player.worldBest,
                             world: player.world));
                   },
-                ),
+                )),
               ),
-              if (!hidden)
                 // Zone tactile centrée sur la mer : évite de lancer la pêche en touchant les réglages ou les bords.
                 Positioned(
                   top: 170,
@@ -463,14 +481,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     onTap: _dive,
                   ),
                 ),
-              if (hidden)
-                Positioned.fill(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onDoubleTap: () => Feel.setHideUi(false),
-                  ),
-                )
-              else
                 SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -481,8 +491,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           children: [
                             // Les trois monnaies, toujours affichées, à leur taille normale
                             // (les grands nombres s'abrègent : 12,4k).
-                            const WalletRow(targets: true),
-                            const Spacer(),
+                            const Expanded(
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: FittedBox(fit: BoxFit.scaleDown, child: WalletRow(targets: true)),
+                              ),
+                            ),
                             GestureDetector(
                               onTap: () => showRecordsSheet(context, player),
                               child: const Padding(padding: EdgeInsets.only(left: 6), child: GameIcon('trophy', size: 36)),
@@ -533,16 +547,32 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 ),
                             ]),
                             const Spacer(),
-                            // En haut à droite : le domaine, tout ce qui se construit d'ascension en ascension.
-                            if (player.ascensions >= 3)
-                              _FeatureButton(
-                                icon: 'monument',
-                                label: tr('Domaine', 'Estate'),
-                                badge: player.ascStarsFree > 0 ||
-                                    (player.ascensions >= 10 && (!player.seenBathyscaphe || player.canBuyBathyscaphe())),
-                                pulse: _waves,
-                                onTap: () => showEstateSheet(context, player),
-                              ),
+                            // En haut à droite : le domaine, tout ce qui se construit d'ascension en ascension, puis les skins.
+                            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                                if (player.ascensions >= 3) ...[
+                                  _FeatureButton(
+                                    icon: 'monument',
+                                    label: tr('Domaine', 'Estate'),
+                                    badge: player.ascStarsFree > 0 ||
+                                        (player.ascensions >= 10 && (!player.seenBathyscaphe || player.canBuyBathyscaphe())),
+                                    pulse: _waves,
+                                    onTap: () => showEstateSheet(context, player),
+                                  ),
+                                  const SizedBox(height: 10),
+                                ],
+                                if (player.unlocked(Feature.defis))
+                                  _FeatureButton(
+                                    icon: 'skins',
+                                    label: 'Skins',
+                                    // Une pastille à chaque skin gagné, jusqu'à la prochaine visite.
+                                    badge: skinsGot > 0 && player.seenDots['skins'] != '$skinsGot',
+                                    pulse: _waves,
+                                    onTap: () {
+                                      player.seeDot('skins', '$skinsGot');
+                                      showSkinsSheet(context, player);
+                                    },
+                                  ),
+                            ]),
                           ],
                         ),
                       ],
@@ -657,12 +687,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     ]),
                                   ),
                                 ),
-                              _CastButton(
-                                  onTap: _dive,
-                                  pulse: _waves,
-                                  firstTime: !started,
-                                  level: started ? player.level : null,
-                                  progress: cur / need),
+                              _CastButton(onTap: _dive, pulse: _waves, firstTime: !started),
+                              if (started) ...[
+                                const SizedBox(height: 8),
+                                RoadBar(
+                                    player: player,
+                                    pulse: _waves,
+                                    onTap: () async {
+                                      Feel.play(Sfx.clic);
+                                      await showRoad(context, player);
+                                      await _pickPendingCards();
+                                    }),
+                              ],
                             ],
                           ),
                           Expanded(
@@ -676,12 +712,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'port',
                                     label: 'Port',
                                     highlight: player.isNew(Feature.port),
-                                    badge: player.anyHoldFull || player.anyExcursionBack,
+                                    badge: player.town.anyReady || player.anyExcursionBack,
                                     pulse: _waves,
                                     onTap: () => _open(Feature.port, () async {
-                                      final hadBoats = player.fleet.isNotEmpty;
-                                      await showPortSheet(context, player);
-                                      if (!hadBoats && player.fleet.isNotEmpty) await Notifier.requestPermission();
+                                      await showTown(context, player);
                                       await _pickPendingCards();
                                     }),
                                   ),
@@ -749,7 +783,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   ),
                 ),
               ),
-              if (!hidden)
                 Seagull(
                   enabled: player.dives >= 3,
                   rate: player.stats.cards.seagullRate,
@@ -759,9 +792,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     await showDiveLoot(context, depth: 0, catches: const [], chests: rewards, mult: 1, title: tr('Cadeau de la mouette', 'Seagull\'s gift'));
                   },
                 ),
-              if (!hidden && newFeature != null && !_gift) _coach(newFeature),
+              if (newFeature != null && !_gift) _coach(newFeature),
             ],
-            ),
           );
         },
       ),
@@ -783,22 +815,22 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   /// Réglages : son et vibrations.
-  /// Le monstre a gobé l'hameçon (600 m ou 1000 m) : on affiche le véritable prérequis bloquant.
+  /// Le monstre a gobé l'hameçon (1200 m ou 2000 m) : on affiche le véritable prérequis bloquant.
   Future<void> _hullPopup(double maxDepth) {
     final w = player.world;
     final String msg;
-    if (maxDepth >= 1000 && !player.abyssUnlocked) {
+    if (maxDepth >= abyssDepth && !player.abyssUnlocked) {
       final minAsc = bathyscapheMinAsc[w.clamp(0, bathyscapheMinAsc.length - 1)];
       if (player.ascensions < minAsc) {
-        msg = tr('Ascension $minAsc nécessaire pour descendre sous 1000 m', 'Ascension $minAsc needed to go below 1000 m');
+        msg = tr('Ascension $minAsc nécessaire pour descendre sous 2000 m', 'Ascension $minAsc needed to go below 2000 m');
       } else if (player.bathyscapheStage <= w) {
-        msg = tr('Bathyscaphe niveau ${w + 1} nécessaire pour descendre sous 1000 m', 'Bathyscaphe level ${w + 1} needed to go below 1000 m');
+        msg = tr('Bathyscaphe niveau ${w + 1} nécessaire pour descendre sous 2000 m', 'Bathyscaphe level ${w + 1} needed to go below 2000 m');
       } else {
         final (bDone, bNeed, isApex) = player.abyssBossProgress(w);
-        msg = tr('Boss vaincus : $bDone / $bNeed ${isApex ? 'Apex ' : ''}pour descendre sous 1000 m', '${isApex ? 'Apex bosses' : 'Bosses'} beaten: $bDone / $bNeed to go below 1000 m');
+        msg = tr('Boss vaincus : $bDone / $bNeed ${isApex ? 'Apex ' : ''}pour descendre sous 2000 m', '${isApex ? 'Apex bosses' : 'Bosses'} beaten: $bDone / $bNeed to go below 2000 m');
       }
     } else if (player.levelOf(Upgrade.coque) <= 0) {
-      msg = tr('Achète la Coque renforcée pour descendre sous 600 m', 'Buy the Reinforced hull to go below 600 m');
+      msg = tr('Achète la Coque renforcée pour descendre sous 1200 m', 'Buy the Reinforced hull to go below 1200 m');
     } else {
       msg = tr('Améliore ta canne à pêche pour descendre plus bas', 'Upgrade your fishing rod to go deeper');
     }
@@ -826,6 +858,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final goal = _goal();
     if (goal == null) return;
     player.markGoalSeen(goal);
+    final port = player.town.goal;
     await showDialog<void>(
       context: context,
       builder: (d) => Dialog(
@@ -835,6 +868,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             _GoalPill(text: goal),
             const SizedBox(height: 16),
+            if (port != null) ...[
+              TownGoal(
+                player: player,
+                onTap: (_) {
+                  Navigator.pop(d);
+                  showTown(context, player);
+                },
+                openOnly: true,
+              ),
+              const SizedBox(height: 16),
+            ],
             RopeButton(
               label: tr('Voir la carte', 'See the card'),
               width: 220,
@@ -858,7 +902,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     for (final b in bossLadderOf(player.world)) {
       if (player.bossesBeaten.contains(b.id)) continue;
       final d = b.minDepth.round();
-      if (d >= 600 && !hull) {
+      if (d >= trenchDepth && !hull) {
         if (player.ascensions > 0) return tr('Achète la coque renforcée pour la fosse', 'Buy the reinforced hull for the trench');
         break;
       }
@@ -869,7 +913,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
     if (player.level >= player.currentAscensionLevel) return tr('Fais ton ascension', 'Do your ascension');
     if (player.ascensions >= 10 && player.canBuyBathyscaphe()) return tr('Améliore ton bathyscaphe (Domaine)', 'Upgrade your bathyscaphe (Estate)');
-    if (player.abyssUnlocked && record < 2000) return tr('Descends à 2000 m dans les grands fonds', 'Dive to 2000 m in the deep');
+    if (player.abyssUnlocked && record < 4000) return tr('Descends à 4000 m dans les grands fonds', 'Dive to 4000 m in the deep');
     if (player.apexMode && player.apexRemaining > 0) {
       return tr('Bats les boss Apex : encore ${player.apexRemaining}', 'Beat the Apex bosses: ${player.apexRemaining} left');
     }
@@ -1021,11 +1065,7 @@ class _GoalPill extends StatelessWidget {
 
 /// Le gros bouton rond pour plonger.
 class _CastButton extends StatelessWidget {
-  const _CastButton({required this.onTap, required this.pulse, required this.firstTime, this.level, this.progress = 0});
-
-  /// Niveau et barre d'XP, incrustés dans le bas du bouton.
-  final int? level;
-  final double progress;
+  const _CastButton({required this.onTap, required this.pulse, required this.firstTime});
   final VoidCallback onTap;
   final Animation<double> pulse;
   final bool firstTime;
@@ -1050,41 +1090,7 @@ class _CastButton extends StatelessWidget {
               ),
             );
           },
-          child: Stack(
-            children: [
-              RopeButton.fish(label: tr('PÊCHER', 'FISH'), onTap: onTap, height: 74, fontSize: 26, width: 164, labelLift: level == null ? 0 : 16),
-              // Barre d'XP incrustée dans le bas du bouton, niveau à droite (façon Dofus).
-              if (level != null)
-                Positioned(
-                  left: 16,
-                  right: 12,
-                  top: 50,
-                  child: IgnorePointer(
-                    child: Row(children: [
-                      Expanded(
-                        child: Container(
-                          key: Wallet.targets['xp'],
-                          height: 9,
-                          decoration: BoxDecoration(
-                            color: Sea.tealShadow,
-                            borderRadius: BorderRadius.circular(5),
-                            border: Border.all(color: const Color(0x88FFFFFF), width: 1.2),
-                          ),
-                          child: FractionallySizedBox(
-                            alignment: Alignment.centerLeft,
-                            widthFactor: progress.clamp(0.0, 1.0),
-                            child: Container(decoration: BoxDecoration(color: Sea.gold, borderRadius: BorderRadius.circular(5))),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text('$level',
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14, height: 1)),
-                    ]),
-                  ),
-                ),
-            ],
-          ),
+          child: RopeButton.fish(label: tr('PÊCHER', 'FISH'), onTap: onTap, height: 74, fontSize: 30, width: 164),
         ),
         if (firstTime) ...[
           const SizedBox(height: 6),
@@ -1360,19 +1366,7 @@ class _SeaPainter extends CustomPainter {
     final tip = drawBoat(canvas, boatC, tilt: sin(t) * 0.02);
     final hookP = Offset(tip.dx + 6 + sin(t * 0.8) * 6, horizon + (h - horizon) * 0.42);
     canvas.drawLine(tip, hookP, Paint()..color = const Color(0xBBFFFFFF)..strokeWidth = 1.1);
-    final hook = Path()
-      ..moveTo(hookP.dx, hookP.dy)
-      ..lineTo(hookP.dx, hookP.dy + 11)
-      ..arcToPoint(Offset(hookP.dx - 8, hookP.dy + 8), radius: const Radius.circular(5));
-    canvas.drawPath(
-      hook,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
-        ..strokeCap = StrokeCap.round
-        ..color = const Color(0xFFD6DEE6),
-    );
-    canvas.drawCircle(hookP, 3.5, Paint()..color = const Color(0xFFE05A47));
+    drawHook(canvas, hookP - hookEye);
   }
 
   /// Matin rosé (6 h à 10 h), soir doré (17 h à 21 h) : un voile léger sur le ciel.

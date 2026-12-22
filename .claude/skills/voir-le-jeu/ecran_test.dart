@@ -1,0 +1,256 @@
+// Photographie un écran du jeu sans le construire. Mode d'emploi : SKILL.md, à côté.
+// ignore_for_file: invalid_use_of_visible_for_testing_member
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flame/game.dart' show GameWidget;
+import 'package:fishing_evolved/data/boss_stars.dart';
+import 'package:fishing_evolved/data/features.dart';
+import 'package:fishing_evolved/data/species.dart';
+import 'package:fishing_evolved/data/town.dart';
+import 'package:fishing_evolved/data/upgrades.dart';
+import 'package:fishing_evolved/data/zones.dart';
+import 'package:fishing_evolved/game/dive_game.dart';
+import 'package:fishing_evolved/game/hook_painter.dart';
+import 'package:fishing_evolved/game/sprites.dart';
+import 'package:fishing_evolved/game/trail_painter.dart';
+import 'package:fishing_evolved/lang.dart';
+import 'package:fishing_evolved/state/dive_setup.dart';
+import 'package:fishing_evolved/state/online.dart';
+import 'package:fishing_evolved/state/player.dart';
+import 'package:fishing_evolved/state/visit.dart';
+import 'package:fishing_evolved/ui/boss_book.dart';
+import 'package:fishing_evolved/ui/cards_sheet.dart';
+import 'package:fishing_evolved/ui/endgame_sheets.dart' show showEstateSheet;
+import 'package:fishing_evolved/ui/home_screen.dart';
+import 'package:fishing_evolved/ui/port.dart';
+import 'package:fishing_evolved/ui/road.dart';
+import 'package:fishing_evolved/ui/settings_sheet.dart';
+import 'package:fishing_evolved/ui/sheets.dart';
+import 'package:fishing_evolved/ui/skins_sheet.dart';
+import 'package:fishing_evolved/ui/theme.dart';
+import 'package:fishing_evolved/ui/town.dart';
+import 'package:fishing_evolved/ui/visit.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+String _env(String key, String or) => Platform.environment[key] ?? or;
+
+/// Les menus qu'on peut photographier : ajouter ici celui qu'on vient de modifier.
+final Map<String, void Function(BuildContext, Player)> _menus = {
+  'ameliorations': showUpgradesSheet,
+  'cartes': showCardsSheet,
+  'bestiaire': showBestiarySheet,
+  'quai': showFleetSheet,
+  'port': (c, p) {
+    _town(p);
+    showTown(c, p);
+  },
+  'visites': (c, p) {
+    _town(p);
+    showTravel(c, p);
+  },
+  'visite': (c, p) {
+    _town(p);
+    for (final s in allSpecies.where((s) => s.boss)) {
+      p.bossStars[s.id] = 1 + s.id.length % 4 * 2;
+    }
+    Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => VisitScreen(name: 'Capitaine Nemo', load: Future.value(TownView.preview(p)))));
+  },
+  for (final x in Place.values)
+    'lieu_${x.name}': (c, p) {
+      _town(p);
+      showPlace(c, p, x);
+    },
+  'route': showRoad,
+  'boss': (c, p) {
+    for (final (i, b) in bossLadderOf(p.world).take(5).indexed) {
+      p.recordBossFight(BossResult(b.id, won: i < 4, errors: i % 2, seconds: i < 2 ? 5 : 90));
+    }
+    showBossBook(c, p);
+  },
+  'etoiles': (c, p) => showBossResult(c, p, const BossResult('boss_kraken', won: true, errors: 0, seconds: 12.4), won: p.recordBossFight(const BossResult('boss_kraken', won: true, errors: 0, seconds: 12.4))),
+  'essai': (c, p) => showBossBook(c, p, test: true),
+  'ascension': showAscensionSheet,
+  'boutique': showShopSheet,
+  'bateaux': showSkinsSheet,
+  'hamecons': (c, p) => showSkinsSheet(c, p, tab: 1),
+  'trainees': (c, p) => showSkinsSheet(c, p, tab: 2),
+  'domaine': showEstateSheet,
+  'reglages': (c, p) => showSettingsSheet(c, player: p),
+};
+
+/// Un port avancé : tout construit, des marins au travail.
+void _town(Player p) {
+  final long = DateTime.now().subtract(const Duration(minutes: 40));
+  p.cards.addAll(sailorPlace.keys);
+  for (final x in Place.values) {
+    p.gold = Upgrade.maxSafeGold;
+    p.town.build(x, long);
+  }
+  p.gold = 4800000;
+  for (final t in p.town.places.values) {
+    t.levels[TownUpgrade.production] = 6 + t.place.index * 3;
+    t.levels[TownUpgrade.stock] = 5;
+    final crew = sailorPlace.entries.where((e) => e.value == t.place).map((e) => e.key).toList();
+    p.town.hire(t, 0, crew[0]);
+    if (t.place.index.isEven) p.town.hire(t, 1, crew[1]);
+  }
+  for (final z in Zone.values) {
+    p.town.addCrates(z, 25);
+  }
+  p.town.shards = 7;
+}
+
+Future<void> _fonts() async {
+  final flutter = Platform.environment['FLUTTER_ROOT']!;
+  final dir = '$flutter/bin/cache/artifacts/material_fonts';
+  Future<void> family(String name, List<String> paths) async {
+    final loader = FontLoader(name);
+    for (final p in paths) {
+      loader.addFont(File(p).readAsBytes().then(ByteData.sublistView));
+    }
+    await loader.load();
+  }
+
+  await family('Roboto', [for (final w in ['Regular', 'Medium', 'Bold', 'Black']) '$dir/Roboto-$w.ttf']);
+  await family('serif', ['web/fonts/NotoSerif-Bold.ttf', 'web/fonts/NotoSerif-Black.ttf']);
+  await family('MaterialIcons', ['$dir/MaterialIcons-Regular.otf']);
+}
+
+/// Une partie avancée, pour que les menus soient remplis.
+Future<Player> _player(int world, int level) async {
+  final p = Player();
+  final save = jsonDecode(p.exportSave()) as Map<String, dynamic>;
+  var xp = 0;
+  for (var l = 1; l < level; l++) {
+    xp += Player.xpForLevel(l);
+  }
+  final now = DateTime.now();
+  save.addAll({
+    // Cadeau du jour déjà pris : sa fenêtre cacherait l'accueil.
+    'ach': {...save['ach'] as Map<String, dynamic>, 'sd': 3, 'sl': '${now.year}-${now.month}-${now.day}'},
+    'xp': xp, 'gold': 4825000, 'scales': 23500, 'pearls': 640, 'ascensions': 3, 'dives': 200, 'world': world,
+    'seen': [for (final f in Feature.values) f.name],
+    'seenUp': [for (final u in Upgrade.values) u.name],
+    'bestiary': {
+      for (final s in allSpecies.where((s) => s.world <= world)) s.id: {'c': 5, 'b': s.length * 1.0, 'r': true, 'v': <String>[], 'm': <String>[]},
+    },
+  });
+  await p.importSave(jsonEncode(save));
+  return p;
+}
+
+void main() {
+  testWidgets('photo', (tester) async {
+    final screen = _env('ECRAN', 'accueil');
+    final world = int.parse(_env('MONDE', '1')) - 1;
+    Lang.en = _env('LANGUE', 'fr') == 'en';
+    SharedPreferences.setMockInitialValues({'online_invitation_google': true});
+    tester.view.devicePixelRatio = 2;
+    tester.view.physicalSize = const Size(800, 1720);
+    addTearDown(tester.view.reset);
+
+    late Player player;
+    await tester.runAsync(() async {
+      await _fonts();
+      player = await _player(world, int.parse(_env('NIVEAU', '40')));
+      await Sprites.load(world: world);
+      await Online.instance.attach(player);
+    });
+
+    final Widget home;
+    hookSkinName = _env('HAMECON', 'classique');
+    trailSkinName = _env('TRAINEE', 'classique');
+    if (screen == 'plongee') {
+      final game = DiveGame(
+        stats: player.prepareDive().copyWith(startDepth: double.parse(_env('PROFONDEUR', '30'))),
+        onEnd: (_) {},
+        seed: int.parse(_env('GRAINE', '1')),
+      );
+      home = Scaffold(body: GameWidget(game: game));
+      final boss = Platform.environment['BOSS'];
+      if (boss != null) {
+        await tester.pumpWidget(MaterialApp(theme: Sea.materialTheme(), home: home));
+        await tester.pump(const Duration(milliseconds: 100));
+        if (_env('TUTO', '0') == '0') {
+          game.stats.cards
+            ..bossTutosSeen = {'mer_aveugle', 'mer_trait', 'preh_zone', 'preh_lane', 'preh_traque', 'preh_yeux', 'preh_gueule', 'volc_pulse', 'volc_reverse', 'volc_geyser', 'volc_marteau', 'volc_cheminees', 'volc_coeur', 'astral_eclipse', 'astral_derive', 'astral_fronde', 'astral_memoire', 'astral_crunch'}
+            ..bossTutorial = false
+            ..harpoonTutorial = false;
+        }
+        game.startBossTrial(speciesById(boss));
+        // Un joueur automatique tient le doigt là où il faut.
+        var down = false;
+        for (var i = 0; i < (double.parse(_env('SECONDES', '3')) * 30).round(); i++) {
+          final f = game.debugFight;
+          final at = f?.at;
+          if (at == null || f!.tap || f.beat) {
+            if (down) game.pointerUp(1);
+            down = false;
+          }
+          if (at != null) {
+            down ? game.pointerMove(at, 1) : game.pointerDown(at, 1);
+            down = true;
+          }
+          await tester.pump(const Duration(milliseconds: 33));
+        }
+        await expectLater(find.byType(MaterialApp), matchesGoldenFile(Uri.file(_env('SORTIE', '/tmp/$screen.png'))));
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 10));
+        return;
+      }
+      final boost = Platform.environment['ACCEL'];
+      if (boost != null) {
+        // Descente accélérée : l'hameçon suit le passage (ou le doigt fait des ronds autour du trou noir).
+        await tester.pumpWidget(MaterialApp(theme: Sea.materialTheme(), home: home));
+        for (var i = 0; i < 75; i++) {
+          await tester.pump(const Duration(milliseconds: 33));
+        }
+        game.pointerDown(const Offset(200, 500), 1);
+        game.boosts.debugStart(boost);
+        final n = (double.parse(_env('SECONDES', '3')) * 30).round();
+        for (var i = 0; i < n; i++) {
+          final b = game.boosts;
+          final x = b.orbiting || b.inRoom
+              ? Offset(200 + 60 * cos(i * 0.5), 600 + 60 * sin(i * 0.5))
+              : Offset(double.tryParse(_env('DOIGT', '')) ?? b.giant?.x ?? b.path?.xAt(game.hookY + 40) ?? game.hookX, 500);
+          game.pointerMove(x, 1);
+          await tester.pump(const Duration(milliseconds: 33));
+        }
+        await expectLater(find.byType(MaterialApp), matchesGoldenFile(Uri.file(_env('SORTIE', '/tmp/$screen.png'))));
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 10));
+        return;
+      }
+    } else {
+      home = HomeScreen(player: player);
+    }
+    await tester.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false, theme: Sea.materialTheme(), home: home));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // Les images des menus ne se décodent qu'en dehors du temps simulé des tests.
+    await tester.runAsync(() async {
+      final context = tester.element(find.byType(Scaffold).first);
+      for (final f in Directory('assets/ui').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.png'))) {
+        await precacheImage(AssetImage(f.path.replaceAll(r'\', '/')), context);
+      }
+    });
+
+    if (screen != 'plongee' && screen != 'accueil') {
+      final open = _menus[screen] ?? (throw ArgumentError('ECRAN inconnu : $screen. Choix : accueil, plongee, ${_menus.keys.join(', ')}'));
+      open(tester.element(find.byType(HomeScreen)), player);
+    }
+    // Pas de pumpAndSettle : les vagues et les poissons ne s'arrêtent jamais.
+    final frames = (double.parse(_env('SECONDES', '3')) * 30).round();
+    for (var i = 0; i < frames; i++) {
+      await tester.pump(const Duration(milliseconds: 33));
+    }
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile(Uri.file(_env('SORTIE', '/tmp/$screen.png'))));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+  });
+}

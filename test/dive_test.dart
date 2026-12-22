@@ -13,7 +13,7 @@ DiveOutcome? playDive(DiveStats stats, int seed, {Species? boss, void Function(D
   DiveOutcome? end;
   final game = DiveGame(stats: stats, onEnd: (o) => end = o, seed: seed)..onGameResize(Vector2(400, 860));
   final rng = Random(seed);
-  if (boss != null) game.debugFight(boss);
+  if (boss != null) game.startBossTrial(boss);
   for (var i = 0; i < 60 * 240 && end == null; i++) {
     if (i % 25 == 0) {
       final p = Offset(40 + rng.nextDouble() * 320, 200 + rng.nextDouble() * 500);
@@ -70,8 +70,11 @@ void main() {
   test('le boss errant se montre une fois à sa profondeur', () {
     final id = allSpecies.firstWhere((s) => s.boss && s.world == 0).id;
     var seen = false;
-    playDive(rod(0).copyWith(wandererId: id, wandererDepth: 60), 1,
-        each: (g) => seen = seen || g.fishes.any((f) => f.s.id == id));
+    // Une plongée au hasard peut finir avant 60 m : on en joue trois.
+    for (var seed = 1; seed < 4; seed++) {
+      playDive(rod(0).copyWith(wandererId: id, wandererDepth: 60), seed,
+          each: (g) => seen = seen || g.fishes.any((f) => f.s.id == id && f.wanderer));
+    }
     expect(seen, isTrue);
   });
 }

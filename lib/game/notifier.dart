@@ -6,7 +6,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../lang.dart';
 import '../state/player.dart';
 
-/// Notification locale (sans internet) : « Ta cale est pleine » quand un bateau de la flotte a fini.
+/// Notification locale (sans internet) : « Ton port est plein » quand tout est prêt à récolter.
 class Notifier {
   static final _plugin = FlutterLocalNotificationsPlugin();
   static bool _ready = false;
@@ -49,40 +49,29 @@ class Notifier {
     } catch (_) {}
   }
 
-  /// Programme la notification pour le premier bateau qui aura fini (cale pleine ou excursion rentrée).
+  /// Programme une seule notification, à l'heure où tout sera prêt : cales, excursions et lieux du port.
   static Future<void> scheduleFleet(Player p) async {
     if (!_ready) return;
     await _cancel();
-    if (!fleetOn || p.fleet.isEmpty) return;
+    if (!fleetOn) return;
     final now = DateTime.now();
-    DateTime? when;
-    var text = '';
+    var when = p.town.fullAt(now);
     for (final b in p.fleet.values) {
-      DateTime t;
-      String what;
-      if (b.excursion != null) {
-        t = DateTime.fromMillisecondsSinceEpoch(b.excursionEnd);
-        what = tr('${b.type.label} est rentré d\'excursion avec son butin.', '${b.type.label} is back from its expedition with loot.');
-      } else {
-        final left = p.boatHoldHours(b) - p.boatHours(b, now);
-        t = now.add(Duration(seconds: (left * 3600).round()));
-        what = tr('La cale de ${b.type.label.toLowerCase()} est pleine : viens la vider !', 'The hold of ${b.type.label.toLowerCase()} is full: come and empty it!');
-      }
-      if (t.isAfter(now.add(const Duration(minutes: 1))) && (when == null || t.isBefore(when))) {
-        when = t;
-        text = what[0].toUpperCase() + what.substring(1);
-      }
+      final t = b.excursion != null
+          ? DateTime.fromMillisecondsSinceEpoch(b.excursionEnd)
+          : now.add(Duration(seconds: ((p.boatHoldHours(b) - p.boatHours(b, now)) * 3600).round()));
+      if (when == null || t.isAfter(when)) when = t;
     }
-    if (when == null) return;
+    if (when == null || !when.isAfter(now.add(const Duration(minutes: 1)))) return;
     try {
       await _plugin.zonedSchedule(
         id: _id,
         scheduledDate: tz.TZDateTime.from(when, tz.UTC),
-        title: tr('Ta flotte', 'Your fleet'),
-        body: text,
+        title: tr('Ton port est plein', 'Your port is full'),
+        body: tr('Tout est prêt à récolter !', 'Everything is ready to collect!'),
         notificationDetails: NotificationDetails(
-          android: AndroidNotificationDetails('flotte', tr('Flotte du port', 'Port fleet'),
-              channelDescription: tr('Quand un bateau a fini de pêcher', 'When a boat has finished fishing'), importance: Importance.defaultImportance),
+          android: AndroidNotificationDetails('flotte', tr('Le port', 'The Port'),
+              channelDescription: tr('Quand tout est prêt à récolter', 'When everything is ready to collect'), importance: Importance.defaultImportance),
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       );

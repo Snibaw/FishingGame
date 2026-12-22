@@ -4,8 +4,8 @@ Fishing Evolved est un jeu de pêche mobile hors-ligne : un gameplay très simpl
 transformé par des cartes à collectionner, avec une canne à améliorer, une flotte qui pêche seule
 et des ascensions qui accélèrent tout.
 
-> Copie du document Claude du 15/12/2026. Les écarts décidés pendant le développement sont
-> listés à la fin, dans « Écarts et propositions ».
+> Vision de départ, copiée du document Claude du 15/12/2026. Ce qui a changé depuis est à la fin, dans
+> « État du jeu » et « Règles à tenir » : en cas de désaccord, ce sont ces deux parties qui ont raison.
 
 ## Cadre technique et livraison
 
@@ -14,9 +14,9 @@ et des ascensions qui accélèrent tout.
 - **Dépôt :** [Snibaw/FishingGame](https://github.com/Snibaw/FishingGame).
 - **Build :** une GitHub Action compile un APK release à chaque push sur `main` et publie une release GitHub avec l'APK.
 - **Installation :** Romain installe et met à jour l'APK via Obtainium depuis les releases du dépôt.
-- **Signature :** une clé de signature fixe (voir les écarts : dans les secrets GitHub, pas dans le dépôt).
+- **Signature :** une clé de signature fixe, dans les secrets GitHub et jamais dans le dépôt.
 - **Sauvegarde :** locale sur le téléphone, avec calcul des gains de la flotte pendant l'absence.
-- **Graphismes :** entièrement dessinés en code (formes, dégradés, lumière), aucun asset externe.
+- **Graphismes :** des images (`assets/`), avec un repli dessiné en code.
 - **Rôle de Romain :** aucun travail de code ni de graphisme ; il teste les releases et donne ses retours.
 
 ## Boucle de jeu de base
@@ -108,7 +108,7 @@ Repart à zéro : or, niveau, XP, canne, bateau, flotte. Conservé : cartes, éc
 Gagné : des perles selon le niveau atteint et des multiplicateurs permanents d'XP et d'or (×1,5 à ×2).
 La première ascension doit valoir le coup vers 1 heure de jeu.
 
-## État du jeu au 21/12/2026
+## État du jeu au 22/12/2026
 
 Ce qui précède est la vision de départ. Là où elle diffère de cette partie, c'est cette partie qui a raison.
 
@@ -127,6 +127,37 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Boss errant :** un boss rare qui traverse la mer, avec un butin multiplié.
 - **Apparences du bateau :** 30 succès, une ascension avec un défi, un défi au rang V, les quatre au rang V.
   Jamais vendues.
+- **Profondeurs :** 4000 m. Boss normaux jusqu'à 2000 m, engloutis en dessous ; fosse à 1200 m, grands fonds à 2000 m
+  (`trenchDepth`, `abyssDepth`). Un boss se classe par son rang (`bossRank`), jamais par sa profondeur.
+- **Descentes accélérées (`lib/game/boosts.dart`) :** l'Élan et son plongeon partout ; courants et grottes en mer, géant à
+  chevaucher en préhistoire, couloir de lave, trous noirs et portails dans l'espace. Elles s'arrêtent avant un boss à battre.
+  Un débutant les découvre une par une (niveaux 2, 4, 7 et 9). Dès le niveau 6, la mer se sépare parfois en deux chemins :
+  à gauche un passage plein de poissons, à droite un couloir étroit et rapide.
+- **Combats de boss :** cinq paliers par monde (`bossTier`), une mécanique par palier, une surprise par boss. Mer :
+  `boss_fight.dart`, `sea_fights.dart` ; préhistoire : `prehistoric_fights.dart`, `chase_fights.dart` ; volcans :
+  `volcanic_fights.dart`, `forge_fights.dart` ; espace : `astral_fights.dart`, `star_fights.dart`. `test/bosses_test.dart` y
+  fait jouer un joueur automatique : un nouveau combat doit y dire où mettre le doigt (`ideal`).
+- **Étoiles de boss (`lib/data/boss_stars.dart`) :** vaincu, sans erreur, assez vite. Payées une fois en perles, gardées à
+  l'ascension. L'écran Boss (depuis la route et la carte des régions) les montre et permet de refaire sans récompense un
+  boss déjà rencontré.
+- **Hameçons :** onze apparences, sans effet sur le jeu. Quatre viennent avec le bateau du même thème, six se gagnent en
+  jouant (table `HookSkin` de `lib/data/endgame.dart`).
+- **Traînées :** neuf effets derrière l'hameçon, sans effet sur le jeu et absents pendant les boss (table `TrailSkin`).
+  Tous les skins, bateau, hameçon et traînée, se choisissent dans un seul écran, le bouton
+  Skins de l'accueil.
+- **Route des récompenses :** une récompense tous les quelques niveaux, prise une seule fois, selon le plus haut niveau
+  jamais atteint (`lib/data/road.dart`). Les tirages de carte des paliers reviennent, eux, à chaque ascension.
+- **Cales :** 2 h au départ, 12 h seulement pour le bateau le plus avancé au niveau maximum.
+- **Port (`lib/data/town.dart`, `lib/state/town.dart`, `lib/ui/town.dart`) :** une ville de dix lieux, ouverts par le
+  niveau puis par les ascensions, plus le podium des boss. Un lieu se paie en or, garde tout à l'ascension, a trois
+  améliorations (plafond 10, plus 5 par ascension), et sa production suit les vingt dernières plongées. Un marin y donne
+  au moins +50 %, le double dans son lieu préféré, et progresse dans son métier ; dix duos doublent la production.
+  Cinq objectifs par lieu, puis un coffre. Une seule notification, quand tout est plein. Tout y est dessiné par le code
+  (`lib/ui/town_painter.dart`).
+- **Visites (`lib/state/visit.dart`, `lib/ui/visit.dart`) :** depuis le classement ou l'île des visites, on entre dans le port
+  d'un autre joueur. Son port part avec la sauvegarde en ligne (table `towns`), et il peut le fermer. Il choisit le poisson et
+  le titre qu'il montre (`lib/data/titles.dart`, gagnés en jouant, sans effet sur le jeu).
+- **Coffres :** rares (2 ou 3 par plongée avec toutes les cartes) et riches ; les bouteilles restent fréquentes.
 - **Musique :** composée par `tool/make_music.py`, une ambiance par monde, une pour les abysses, une pour les boss.
 - **Images :** les dessins sont des sprites (`assets/sprites/`, `assets/ui/`), avec un repli dessiné en code.
 
@@ -134,6 +165,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 
 - Ne jamais réduire les gains : rendre plus dur et mieux récompenser.
 - Un boss est toujours progressif, simple au début et très dur à la fin. Aucune carte ne le facilite.
+- Pendant une descente accélérée, aucun poisson ordinaire ne gêne.
 - Tous les menus sont grands, défilent et se ferment en touchant à côté.
 - Un niveau vendu a toujours un effet (vérifié par `test/progress_test.dart`).
 - Une sauvegarde abîmée n'est jamais écrasée : copie de secours, copies des deux derniers jours, mise de côté.

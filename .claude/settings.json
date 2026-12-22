@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Bash(flutter build *)",
+      "Bash(flutter run *)",
+      "PowerShell(flutter build *)",
+      "PowerShell(flutter run *)",
+      "Read(//d/Github_Projects/FishingGame-signature/**)",
+      "Edit(//d/Github_Projects/FishingGame-signature/**)"
+    ]
+  }
+}

@@ -5,14 +5,21 @@ part of 'dive_game.dart';
 /// durée de vie et âge. Il suit le boss quand il bouge (sans jamais sauter de côté : le boss ne
 /// se retourne pas). Le cercle se resserre jusqu'à la fin de sa vie.
 class _WeakPoint {
-  _WeakPoint(this.u, this.v, this.life);
-  final double u, v;
+  _WeakPoint(this.u, this.v, this.life, {this.second = false, this.fake = false}) : u0 = u;
+  double u;
+  final double v, u0;
   final double life;
   double age = 0;
+
+  /// Orques : posé sur la deuxième, et faux point (bleu, à ne pas toucher).
+  final bool second, fake;
 
   /// Petit délai de grâce après la fin du cercle : on peut encore le toucher.
   static const grace = 0.25;
 }
+
+/// Surprises des boss à points faibles.
+enum _Twist { none, claws, slide, dash, temper, sword, twins, ink, headToTail, tentacles }
 
 /// Rond numéroté de la rafale : à toucher dans l'ordre (1, 2, 3…) avant qu'il ne disparaisse.
 /// Les ronds apparaissent dans le désordre ([born]) : le 1 peut arriver après le 3.
@@ -24,12 +31,10 @@ class _Numbered {
   final double life, born;
 }
 
-/// Combat des boss « évolués » (espadon 200 m, calmar géant 350 m, Léviathan 500 m).
-/// Le boss tire en continu vers le fond et plonge d'un coup de temps en temps : on descend
-/// vraiment, et il bouge à l'écran. On touche ses points faibles quand leur cercle devient doré
-/// (« Parfait », combo). Calmar et Léviathan ont en plus la Rafale (à la place de l'ancien harpon) :
-/// une jauge qui se charge avec les Parfait ; pleine, plein de ronds numérotés apparaissent d'un coup
-/// et il faut les toucher dans l'ordre, très vite. Trois phases ; dans la dernière, il charge et il faut glisser.
+/// Monde 1, trois premiers paliers : les points faibles. On les touche quand leur cercle devient doré (« Parfait »).
+/// Premier sang : un seul point à la fois, lent. Traque : plusieurs, de plus en plus vite, et il charge à la fin.
+/// Rafale : les Parfait chargent une jauge ; pleine, des ronds numérotés se touchent dans l'ordre, très vite.
+/// Chaque boss y ajoute sa surprise ([_twist]).
 class _BossFight implements _Fight {
   _BossFight(this.g, this.fish, this.tier, {required this.tutorial, this.harpoonTutorial = false}) : startY = g.hookY {
     if (tutorial) {
@@ -42,8 +47,28 @@ class _BossFight implements _Fight {
   final DiveGame g;
   final SwimmingFish fish;
 
-  /// 0 espadon, 1 calmar géant, 2 Léviathan : plus profond = plus évolué = plus dur.
+  /// -1 premier sang, 0 traque, 1 rafale : plus profond = plus dur.
   final int tier;
+
+  /// La surprise de ce boss.
+  late final _Twist _twist = switch (fish.s.id) {
+    'boss_crabe' => _Twist.claws,
+    'boss_dorade' => _Twist.slide,
+    'boss_barracuda' => _Twist.dash,
+    'boss_requin' => _Twist.temper,
+    'boss_espadon' => _Twist.sword,
+    'boss_orque' => _Twist.twins,
+    'boss_calmar' => _Twist.ink,
+    'boss_baleine' => _Twist.headToTail,
+    'boss_kraken' => _Twist.tentacles,
+    _ => _Twist.none,
+  };
+
+  /// Requin bouledogue énervé, encre du calmar (endroit, temps restant), coins cachés par les tentacules.
+  double _temper = 0, _nextInk = 4;
+  final List<(Offset, double)> _inks = [];
+  final Map<int, double> _corners = {};
+  bool get _easy => tier < 0;
   final bool tutorial;
   final bool harpoonTutorial;
   final double startY;
@@ -60,6 +85,9 @@ class _BossFight implements _Fight {
   /// Barre de capture, façon Stardew Valley : elle se vide toute seule, les « Parfait » la remplissent.
   /// Pleine : il est pris. Vide : il s'échappe. Plus de cœurs ni d'air pendant le combat.
   double capture = 0.35;
+
+  /// Erreurs du combat : sans aucune, il rapporte une étoile.
+  int errors = 0;
   double get hp => 1 - capture;
   double t = 0;
   final List<_WeakPoint> points = [];
@@ -80,13 +108,13 @@ class _BossFight implements _Fight {
   double tutoTime = 0;
 
   /// La barre se vide de cette part par seconde (plus vite chez les boss profonds et en fin de combat).
-  double get _drain => (0.045 + 0.012 * tier) * const [1.0, 1.15, 1.3][phase - 1] * (0.85 + 0.15 * _rush);
+  double get _drain => _easy ? 0.026 : (0.045 + 0.012 * tier) * const [1.0, 1.15, 1.3][phase - 1] * (0.85 + 0.15 * _rush);
 
   /// Le combat accélère avec le temps : les cercles durent moins et arrivent plus vite (jusqu'à ×2,2).
-  double get _rush => 1 + min(1.2, t / 30);
+  double get _rush => (1 + min(_easy ? 0.5 : 1.2, t / 30)) * (_temper > 0 ? 1.5 : 1);
 
   /// Ce qu'un « Parfait » rajoute (multiplié par le combo).
-  double get _perfectGain => (0.042 / (1 + 0.2 * tier) * g.stats.cards.bossPower) * (g.stats.apexMode ? 0.5 : 1.0);
+  double get _perfectGain => (_easy ? 0.085 : 0.042 / (1 + 0.2 * tier)) * (g.stats.apexMode ? 0.5 : 1.0);
 
   /// Profondeur maximale où il peut nous entraîner (en mètres sous le point de départ).
   static const maxDragM = 50.0;
@@ -101,18 +129,22 @@ class _BossFight implements _Fight {
   // --- Réglages (tout ce qui rend le combat plus ou moins dur) ---
 
   /// Durée d'un cercle : court dès le début, encore plus court ensuite.
-  double get _life => max(0.42, (1.2 - 0.1 * tier) * const [1.0, 0.85, 0.72][phase - 1] / _rush);
-  double get _gap => max(0.16, (0.5 - 0.05 * tier) * const [1.0, 0.85, 0.7][phase - 1] / _rush);
+  double get _life => _easy ? max(1.0, 1.9 / _rush) : max(0.42, (1.2 - 0.1 * tier) * const [1.0, 0.85, 0.72][phase - 1] / _rush);
+  double get _gap => _easy ? 0.45 : max(0.16, (0.5 - 0.05 * tier) * const [1.0, 0.85, 0.7][phase - 1] / _rush);
 
   /// Nombre de cercles à la fois.
-  int get _maxPoints => min(6, const [3, 3, 4][phase - 1] + (tier >= 1 && phase >= 2 ? 1 : 0) + (tier >= 2 ? 1 : 0) + (t > 25 ? 1 : 0));
+  int get _maxPoints => _easy ? 1 : _twist == _Twist.twins ? 2 : min(6, const [3, 3, 4][phase - 1] + (tier >= 1 && phase >= 2 ? 1 : 0) + (tier >= 2 ? 1 : 0) + (t > 25 ? 1 : 0));
 
   /// Le cercle devient doré à partir de cette part de sa vie : c'est le moment « Parfait ».
   static const perfectFrom = 0.55;
 
   // --- Géométrie (coordonnées écran) ---
 
-  double get _len => min(g.size.x * 0.8, 300);
+  double get _len => switch (_twist) {
+        _Twist.dash => min(g.size.x * 0.6, 230),
+        _Twist.twins => min(g.size.x * 0.66, 250),
+        _ => min(g.size.x * 0.8, 300),
+      };
 
   /// Il se balance en continu, de plus en plus fort avec la profondeur et la phase. Il est
   /// placé sous l'hameçon : quand il plonge, la caméra suit avec retard et on le voit descendre.
@@ -120,16 +152,42 @@ class _BossFight implements _Fight {
     final w = g.size.x, h = g.size.y;
     final s = Offset(sin(t * 31) * 4, cos(t * 27) * 3) * (shake > 0 ? shake * (Feel.calmEffects ? 0.6 : 2.5) : 0);
     // Au combat, il reste au milieu et ne bouge que de haut en bas, au bout de la corde.
-    final rest = Offset(w / 2, g.hookY - g.camY + h * 0.25);
+    // Seul le barracuda file d'un bord à l'autre, d'un trait, puis attend.
+    final rest = Offset(w / 2 + _dash * w * 0.2, g.hookY - g.camY + h * (_twist == _Twist.twins ? 0.19 : 0.25));
     return rest + s;
   }
 
   double get dir => 1;
 
+  /// Barracuda : -1 à gauche, 1 à droite, il traverse en un tiers de seconde toutes les deux secondes environ.
+  double get _dash {
+    if (_twist != _Twist.dash) return 0;
+    const beat = 2.1;
+    final n = (_dashT / beat).floor();
+    final k = Curves.easeInOutCubic.transform((((_dashT / beat) % 1) / 0.17).clamp(0.0, 1.0));
+    return (n.isEven ? 1 : -1) * (2 * k - 1);
+  }
+
+  double _dashT = 0;
+
+  /// Où est la deuxième orque.
+  Offset get _twinCenter => center + Offset(sin(t * 0.9) * 14, max(_len * fishHeightRatio(fish.s), 110) + 34);
+
+  /// Le rostre de l'espadon balaie son corps de haut en bas : les points passent derrière.
+  double get _swordY => center.dy + sin(t * 1.1) * _spanH * 0.42;
+
+  /// Ce point est caché : son cercle attend, on ne peut pas le toucher.
+  bool _covered(_WeakPoint p) => switch (_twist) {
+        // Les pinces se ferment une seconde sur trois.
+        _Twist.claws => tuto == 0 && t % 3 > 2,
+        _Twist.sword => (pointPos(p).dy - _swordY).abs() < 30,
+        _ => false,
+      };
+
   /// Hauteur de la zone où naissent les points : au moins la moitié de la longueur, pour qu'ils restent espacés.
   double get _spanH => max(_len * fishHeightRatio(fish.s), _len * 0.75);
 
-  Offset pointPos(_WeakPoint p) => center + Offset(p.u * _len, p.v * _spanH);
+  Offset pointPos(_WeakPoint p) => (p.second ? _twinCenter : center) + Offset(p.u * _len, p.v * _spanH);
 
   Offset get mouth {
     final m = fishMouthOffset(fish.s, _len);
@@ -148,6 +206,9 @@ class _BossFight implements _Fight {
       };
     }
     t += dt;
+    if (_temper > 0) _temper -= dt;
+    if (tuto == 0) _dashT += dt;
+    _updateCover(dt);
     if (shake > 0) shake -= dt;
     if (hitFlash > 0) hitFlash -= dt;
     // La caméra suit l'hameçon avec un peu de retard : les plongées se voient.
@@ -183,7 +244,7 @@ class _BossFight implements _Fight {
 
     // Points faibles.
     spawnTimer -= dt;
-    if (spawnTimer <= 0 && points.length < _maxPoints && chargeWarn <= 0 && !(phase == 3 && nextCharge <= 0)) {
+    if (spawnTimer <= 0 && points.length < _maxPoints && chargeWarn <= 0 && !(phase == 3 && !_easy && nextCharge <= 0)) {
       spawnTimer = _gap * (0.8 + g.rng.nextDouble() * 0.4);
       final h = _spanH;
       // Jamais deux ronds proches : un seul doigt ne doit pas pouvoir toucher les deux. Sans place, on attend.
@@ -191,6 +252,15 @@ class _BossFight implements _Fight {
         final u = -0.42 + g.rng.nextDouble() * 0.84, v = -0.4 + g.rng.nextDouble() * 0.8;
         final far = points.every((o) => (Offset(o.u * _len, o.v * h) - Offset(u * _len, v * h)).distance > 120);
         if (far) {
+          if (_twist == _Twist.twins) {
+            // Un point sur chaque orque, un seul est le bon.
+            if (points.isNotEmpty) break;
+            final real = g.rng.nextBool();
+            points
+              ..add(_WeakPoint(u, v * 0.4, _life, second: real))
+              ..add(_WeakPoint(-u, -v * 0.4, _life, second: !real, fake: true));
+            break;
+          }
           points.add(_WeakPoint(u, v, _life));
           break;
         }
@@ -198,7 +268,13 @@ class _BossFight implements _Fight {
     }
     for (var i = points.length - 1; i >= 0; i--) {
       final p = points[i];
-      p.age += dt;
+      if (!_covered(p)) p.age += dt;
+      // Dorade : le point glisse le long de son corps.
+      if (_twist == _Twist.slide) p.u = p.u0 + (p.u0 > 0 ? -1 : 1) * 0.55 * (p.age / p.life).clamp(0.0, 1.2);
+      if (p.fake && p.age >= p.life) {
+        points.removeAt(i);
+        continue;
+      }
       if (p.age >= p.life + _WeakPoint.grace) {
         // Trop tard : il t'entraîne un peu plus bas, le combo retombe, mais pas de cœur perdu.
         points.removeAt(i);
@@ -219,7 +295,7 @@ class _BossFight implements _Fight {
     }
 
     // Phase 3 : il charge. Il faut glisser dans le sens de la flèche.
-    if (phase == 3) {
+    if (phase == 3 && !_easy) {
       if (chargeWarn > 0) {
         chargeWarn -= dt;
         if (chargeWarn <= 0) {
@@ -275,13 +351,14 @@ class _BossFight implements _Fight {
     final maxBorn = 0.25 + (count - 1) * _salvoAppear;
     var deadline = maxBorn;
     for (var i = 1; i <= count; i++) {
-      final born = 0.25 + order[i - 1] * _salvoAppear;
+      final placed = _salvoSpot(i - 1, count);
+      final born = 0.25 + (_twist == _Twist.headToTail ? i - 1 : order[i - 1]) * _salvoAppear;
       // Tous les ronds doivent être apparus avant que le chronomètre d'échec n'expire.
       deadline = max(deadline, born) + _salvoWindow + (i == 1 ? 0.35 : 0);
       // Jamais de numéro manquant : sans place libre, on garde l'endroit le plus éloigné des autres.
-      Offset? best;
+      Offset? best = placed;
       var bestD = -1.0;
-      for (var tries = 0; tries < 80; tries++) {
+      for (var tries = 0; placed == null && tries < 80; tries++) {
         if (tries == 60) minDist *= 0.85;
         final p = Offset(area.left + g.rng.nextDouble() * area.width, area.top + g.rng.nextDouble() * area.height);
         final d = salvo.isEmpty ? double.infinity : salvo.map((o) => (_salvoPos(o) - p).distance).reduce(min);
@@ -298,6 +375,32 @@ class _BossFight implements _Fight {
     g._showBanner(tr('Rafale ! Dans l\'ordre !', 'Burst! In order!'), 1.0, const Color(0xFFFFD166));
   }
 
+  /// Place imposée des ronds : de la tête à la queue de la baleine, ou un par tentacule du kraken.
+  Offset? _salvoSpot(int i, int count) => switch (_twist) {
+        _Twist.headToTail => center + Offset(_len * (0.46 - 0.92 * i / (count - 1)), _len * 0.22 * (i.isEven ? -1 : 1) + sin(i * 1.7) * 14),
+        _Twist.tentacles => center + Offset(cos(_arm(i, count)) * min(_len * 0.52, g.size.x / 2 - 44), sin(_arm(i, count)) * _len * 0.62),
+        _ => null,
+      };
+
+  /// Les tentacules sont numérotés dans le désordre, d'un côté puis de l'autre.
+  double _arm(int i, int count) => ((i * 3) % count + (count % 3 == 0 ? i ~/ (count / 3) : 0)) * 2 * pi / count + 0.3;
+
+  /// Encre et tentacules qui cachent une partie de l'écran, le temps de quelques points.
+  void _updateCover(double dt) {
+    for (var i = _inks.length - 1; i >= 0; i--) {
+      final (p, left) = _inks[i];
+      left <= dt ? _inks.removeAt(i) : _inks[i] = (p + Offset(0, -6 * dt), left - dt);
+    }
+    _corners.updateAll((_, left) => left - dt);
+    _corners.removeWhere((_, left) => left <= 0);
+    if (_twist != _Twist.ink || tuto > 0) return;
+    _nextInk -= dt;
+    if (_nextInk > 0) return;
+    _nextInk = 5.5 - 0.8 * phase;
+    _inks.add((center + Offset((g.rng.nextDouble() - 0.5) * _len * 0.7, (g.rng.nextDouble() - 0.5) * _spanH * 0.7), 3.6));
+    Feel.medium();
+  }
+
   Offset _salvoPos(_Numbered n) => center + Offset(n.u * _len, n.v * _spanH);
 
   void _updateSalvo(double dt) {
@@ -311,6 +414,11 @@ class _BossFight implements _Fight {
   void _salvoFail(String text) {
     salvo.clear();
     harpoon = 0;
+    if (_twist == _Twist.tentacles) {
+      // Raté : un tentacule vient cacher un coin.
+      final free = [for (var i = 0; i < 4; i++) if (!_corners.containsKey(i)) i];
+      if (free.isNotEmpty) _corners[free[g.rng.nextInt(free.length)]] = 9;
+    }
     _miss(text);
   }
 
@@ -341,6 +449,13 @@ class _BossFight implements _Fight {
 
   @override
   void up() {}
+
+  @override
+  Offset? ideal() {
+    if (inSalvo) return salvo.where((n) => n.n == salvoNext && salvoT >= n.born).map(_salvoPos).firstOrNull;
+    if (tuto > 0) return tuto == 1 ? pointPos(points.first) : Offset(g.size.x / 2, 300);
+    return points.where((p) => !p.fake && !_covered(p) && p.age / p.life > perfectFrom + 0.08).map(pointPos).firstOrNull;
+  }
 
   @override
   void down(Offset p) {
@@ -390,7 +505,17 @@ class _BossFight implements _Fight {
       }
     }
     if (best != null && bestD < 58) {
+      if (_covered(best)) {
+        g._floaters.add(_Floater(tr('Protégé !', 'Guarded!'), p.dx, p.dy + g.camY - 30, const Color(0xFFCFD8DC)));
+        return;
+      }
       points.remove(best);
+      if (best.fake) {
+        points.clear();
+        _miss(tr('Pas celle-là !', 'Not that one!'));
+        return;
+      }
+      if (_twist == _Twist.twins) points.clear();
       // Seul le moment doré compte : trop tôt, ça ne remplit rien et ça casse le combo.
       final perfect = best.age / best.life >= perfectFrom;
       capture = perfect ? min(1.0, capture + _perfectGain * (1 + 0.35 * (comboMult - 1))) : max(0.0, capture - 0.04);
@@ -404,7 +529,14 @@ class _BossFight implements _Fight {
         Feel.play(Sfx.ferre, volume: 0.6);
       } else {
         streak = 0;
+        errors++;
         Feel.light();
+        if (_twist == _Twist.temper) {
+          _temper = 3;
+          shake = 0.4;
+          Feel.heavy();
+          g._showBanner(tr('Il s\'énerve !', 'It loses its temper!'), 1.2, const Color(0xFFFF5252));
+        }
       }
       g._floaters.add(_Floater(perfect ? (comboMult > 1 ? tr('Parfait ! ×$comboMult', 'Perfect! ×$comboMult') : tr('Parfait !', 'Perfect!')) : tr('Trop tôt', 'Too early'), p.dx, p.dy + g.camY - 30,
           perfect ? const Color(0xFFFFD166) : const Color(0xFFFFFFFF),
@@ -440,6 +572,7 @@ class _BossFight implements _Fight {
   }
 
   void _late(Offset at) {
+    errors++;
     streak = 0;
     capture = max(0.0, capture - 0.04);
     _shift += 2;
@@ -448,6 +581,7 @@ class _BossFight implements _Fight {
   }
 
   void _miss(String text) {
+    errors++;
     capture = max(0.0, capture - 0.1);
     streak = 0;
     harpoon *= 0.5;
@@ -458,6 +592,7 @@ class _BossFight implements _Fight {
   }
 
   void _win() {
+    g._bossOver(fish, won: true, errors: errors);
     g._boss = null;
     g.hooked = null;
     g.flash = 0.8;
@@ -481,6 +616,7 @@ class _BossFight implements _Fight {
       g._showBanner(tr('Seconde chance !', 'Second chance!'), 1.8, const Color(0xFFFFD166));
       return;
     }
+    g._bossOver(fish, won: false, errors: errors);
     g._boss = null;
     for (final f in g.caughtFish) {
       g._release(f);
@@ -514,11 +650,14 @@ class _BossFight implements _Fight {
     canvas.drawLine(hook, mouth, Paint()..color = const Color(0xCCFFFFFF)..strokeWidth = 1.5);
 
     // Le boss, grand.
-    if (hitFlash > 0 || chargeWarn > 0) {
-      drawFishGlow(canvas, fish.s, c,
-          length: _len, dir: dir, color: chargeWarn > 0 ? const Color(0xFFFF5252) : const Color(0xFFFFFFFF), alpha: 0.9);
+    if (_twist == _Twist.twins) {
+      g._drawBossFish(canvas, fish.s, _twinCenter, length: _len, dir: dir, wobble: t * 8 + 2, variant: fish.variant, showMouth: false);
     }
-    drawFish(canvas, fish.s, c, length: _len, dir: dir, wobble: t * 8, variant: fish.variant, showMouth: false);
+    if (hitFlash > 0 || chargeWarn > 0 || _temper > 0) {
+      drawFishGlow(canvas, fish.s, c,
+          length: _len, dir: dir, color: chargeWarn > 0 || _temper > 0 ? const Color(0xFFFF5252) : const Color(0xFFFFFFFF), alpha: 0.9);
+    }
+    g._drawBossFish(canvas, fish.s, c, length: _len, dir: dir, wobble: t * 8, variant: fish.variant, showMouth: false);
 
     // Points faibles : un cœur lumineux, un anneau doré fixe (la cible) et un cercle qui se resserre.
     for (final p in points) {
@@ -526,6 +665,10 @@ class _BossFight implements _Fight {
       final k = tuto == 1 ? 0.5 + 0.3 * sin(tutoTime * 4) : (p.age / p.life).clamp(0.0, 1.0);
       const r = 18.0;
       final appear = Curves.easeOutBack.transform((p.age / 0.15).clamp(0.0, 1.0));
+      if (_covered(p) && _twist == _Twist.claws) {
+        _drawClaws(canvas, at);
+        continue;
+      }
       canvas.save();
       canvas.translate(at.dx, at.dy);
       canvas.scale(max(0.01, tuto == 1 ? 1 : appear));
@@ -533,6 +676,13 @@ class _BossFight implements _Fight {
       canvas.drawCircle(Offset.zero, r * 1.6, Paint()
         ..color = const Color(0xFFFF7A59).withValues(alpha: 0.35 * pulse)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
+      if (p.fake) {
+        // Faux point : froid, sans cercle doré.
+        canvas.drawCircle(Offset.zero, r, Paint()..color = const Color(0xFF4F7CAC));
+        canvas.drawCircle(Offset.zero, r * 0.45, Paint()..color = const Color(0xFF16323D));
+        canvas.restore();
+        continue;
+      }
       canvas.drawCircle(Offset.zero, r, Paint()..color = const Color(0xFFFF7A59));
       canvas.drawCircle(Offset.zero, r * 0.45, Paint()..color = const Color(0xFFFFF1C1));
       final perfect = k >= perfectFrom;
@@ -547,11 +697,81 @@ class _BossFight implements _Fight {
       canvas.restore();
     }
 
+    if (_twist == _Twist.sword && tuto == 0) _drawSword(canvas, w);
+    for (final (p, left) in _inks) {
+      _drawInk(canvas, p, min(1.0, min(left / 0.6, (3.6 - left) / 0.25)));
+    }
+    _corners.forEach((i, left) => _drawTentacle(canvas, w, h, i, min(1.0, min(left / 0.5, (9 - left) / 0.4))));
     _drawHud(canvas, w, h);
     if (hasHarpoon) _drawHarpoon(canvas, w, h);
     if (inSalvo) _drawSalvo(canvas);
     if (chargeWarn > 0) _drawCharge(canvas, w, h);
     if (tuto > 0) _drawTuto(canvas, w, h);
+  }
+
+  /// Deux pinces fermées sur le point : il faut attendre qu'elles s'ouvrent.
+  void _drawClaws(Canvas canvas, Offset at) {
+    final k = min(1.0, min((t % 3 - 2) / 0.12, (3 - t % 3) / 0.12));
+    for (final d in const [-1.0, 1.0]) {
+      canvas.save();
+      canvas.translate(at.dx + d * (34 - 14 * k), at.dy);
+      canvas.scale(d, 1);
+      canvas.rotate(0.35 - 0.35 * k);
+      final claw = Path()
+        ..moveTo(26, 14)
+        ..quadraticBezierTo(24, -30, -4, -32)
+        ..quadraticBezierTo(-22, -26, -20, -4)
+        ..quadraticBezierTo(-8, -14, 0, -6)
+        ..quadraticBezierTo(-10, 4, -18, 8)
+        ..quadraticBezierTo(-10, 30, 26, 14)
+        ..close();
+      canvas.drawPath(claw, Paint()..color = Color.lerp(fish.s.color, const Color(0xFFD84315), 0.35)!);
+      canvas.drawPath(claw, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFF3E1408));
+      canvas.restore();
+    }
+  }
+
+  /// Le rostre de l'espadon barre l'écran.
+  void _drawSword(Canvas canvas, double w) {
+    final y = _swordY;
+    final blade = Path()
+      ..moveTo(-10, y - 17)
+      ..lineTo(w * 0.8, y - 8)
+      ..lineTo(w + 6, y)
+      ..lineTo(w * 0.8, y + 8)
+      ..lineTo(-10, y + 17)
+      ..close();
+    canvas.drawPath(blade, Paint()..shader = Gradient.linear(Offset(0, y - 17), Offset(0, y + 17), const [Color(0xFFECEFF1), Color(0xFF90A4AE), Color(0xFF546E7A)], const [0, 0.5, 1]));
+    canvas.drawPath(blade, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFF0B2B36));
+  }
+
+  void _drawInk(Canvas canvas, Offset p, double a) {
+    for (var i = 0; i < 9; i++) {
+      final b = i * 0.7 + t * 0.15;
+      final c = p + Offset(cos(b) * 62 * (i % 3) / 2, sin(b) * 50 * (i % 3) / 2);
+      final r = 46.0 + (i * 13) % 22;
+      canvas.drawCircle(c, r, Paint()..shader = Gradient.radial(c, r, [const Color(0xFF0A0614).withValues(alpha: 0.95 * a), const Color(0xFF0A0614).withValues(alpha: 0.85 * a), const Color(0x000A0614)], const [0, 0.65, 1]));
+    }
+  }
+
+  /// Un tentacule replié sur un coin de l'écran de combat.
+  void _drawTentacle(Canvas canvas, double w, double h, int corner, double k) {
+    canvas.save();
+    canvas.translate(corner.isEven ? 0 : w, corner < 2 ? 150 : h);
+    canvas.scale(corner.isEven ? 1 : -1, corner < 2 ? 1 : -1);
+    canvas.translate(-140 * (1 - k), 0);
+    Offset at(double s) => Offset(170 - 150 * s * s + sin(t * 1.6 + s * 5) * 8, 20 + 300 * s * (1 - 0.25 * s));
+    for (final edge in const [true, false]) {
+      for (var i = 0; i <= 26; i++) {
+        final s = i / 26, r = 54 * (1 - 0.35 * s) + (edge ? 4 : 0);
+        canvas.drawCircle(at(s), r, Paint()..color = edge ? const Color(0xFF1B0B16) : Color.lerp(fish.s.color, const Color(0xFF3A1230), 0.35)!);
+      }
+    }
+    for (var i = 1; i < 12; i++) {
+      final s = i / 12;
+      canvas.drawCircle(at(s) + Offset(26 * (1 - 0.3 * s), 0), 9 * (1 - 0.3 * s), Paint()..color = Color.lerp(fish.s.belly, const Color(0xFFFFFFFF), 0.25)!);
+    }
+    canvas.restore();
   }
 
   void _drawHud(Canvas canvas, double w, double h) {

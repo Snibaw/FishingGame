@@ -182,7 +182,7 @@ const List<CardDef> allCards = [
   // Ancienne carte de départ, devenue légendaire (Romain) : 3 niveaux, sans jamais baisser
   // pour ceux qui l'avaient déjà montée au niveau 5.
   CardDef('chasseur_tresors', Tr('Chasseur de trésors', 'Treasure Hunter'), CardFamily.gameplay, CardRarity.legendaire,
-      Tr('Coffres ×{v}, gardés même sans poisson. {w} % des coffres contiennent une carte (ceux de la flotte aussi).', 'Chests ×{v}, kept even without a fish. {w}% of chests hold a card (fleet chests too).'),
+      Tr('Coffres ×{v}, gardés même sans poisson. Carte dans {w} % des bouteilles, et 10 fois plus souvent dans un coffre.', 'Chests ×{v}, kept even without a fish. A card in {w}% of bottles, and 10 times more often in a chest.'),
       v: [3, 4, 5], w: [3, 4.5, 6]),
 
   // --- Pouvoirs : un bouton en plongée ---
@@ -237,39 +237,39 @@ const List<CardDef> allCards = [
 
   // --- Marins : pêche de la flotte ---
   CardDef('marin_mousse', Tr('Le mousse', 'The Cabin Boy'), CardFamily.marin, CardRarity.commune,
-      Tr('Embarqué sur un bateau : +{v} % de poissons par heure.', 'Aboard a boat: +{v}% fish per hour.'), v: [20, 30, 40, 45, 50]),
+      Tr('Embarqué sur un bateau : +{v} % de poissons par heure.', 'Aboard a boat: +{v}% fish per hour.'), v: [50, 70, 90, 100, 110]),
   CardDef('marin_bosco', Tr('Le bosco', 'The Boatswain'), CardFamily.marin, CardRarity.peuCommune,
-      Tr('Embarqué : +{v} % de poissons par heure pour TOUS les bateaux.', 'Aboard: +{v}% fish per hour for ALL boats.'), v: [10, 15, 20, 22, 25]),
+      Tr('Embarqué : +{v} % de poissons par heure pour TOUS les bateaux.', 'Aboard: +{v}% fish per hour for ALL boats.'), v: [50, 60, 70, 75, 80]),
   CardDef('marin_cuisinier', Tr('Le cuisinier', 'The Cook'), CardFamily.marin, CardRarity.commune,
-      Tr('Embarqué sur un bateau : la cale tient {v} h de plus.', 'Aboard a boat: the hold lasts {v} h longer.'), v: [1, 1.5, 2, 2.25, 2.5]),
+      Tr('Embarqué sur un bateau : la cale contient {v} % de poissons en plus.', 'Aboard a boat: the hold carries {v}% more fish.'), v: [50, 65, 80, 90, 100]),
   CardDef('marin_vigie', Tr('La vigie', 'The Lookout'), CardFamily.marin, CardRarity.epique,
       Tr('Embarquée sur un bateau : +{v} % de poissons rares, et +{w} % de chance de tirage en excursion.', 'Aboard a boat: +{v}% rare fish, and +{w}% card odds on expeditions.'),
-      v: [40, 55, 70, 77, 85], w: [5, 7, 9, 10, 11]),
+      v: [60, 80, 100, 110, 120], w: [5, 7, 9, 10, 11]),
   CardDef('marin_vieux_loup', Tr('Le vieux loup', 'The Old Sea Dog'), CardFamily.marin, CardRarity.epique,
-      Tr('Embarqué sur un bateau : +{v} % d\'or ramené.', 'Aboard a boat: +{v}% gold brought back.'), v: [40, 55, 70, 77, 85]),
+      Tr('Embarqué sur un bateau : +{v} % d\'or ramené.', 'Aboard a boat: +{v}% gold brought back.'), v: [60, 80, 100, 110, 120]),
   CardDef('marin_contrebandier', Tr('Le contrebandier', 'The Smuggler'), CardFamily.marin, CardRarity.rare,
-      Tr('Embarqué sur un bateau : +{v} % d\'écailles ramenées.', 'Aboard a boat: +{v}% scales brought back.'), v: [30, 40, 50, 55, 60]),
+      Tr('Embarqué sur un bateau : +{v} % d\'écailles ramenées.', 'Aboard a boat: +{v}% scales brought back.'), v: [50, 70, 90, 100, 110]),
   CardDef('marin_apprentie', Tr('L\'apprentie', 'The Apprentice'), CardFamily.marin, CardRarity.peuCommune,
-      Tr('Embarquée sur un bateau : +{v} % d\'XP ramenée.', 'Aboard a boat: +{v}% XP brought back.'), v: [20, 30, 40, 45, 50]),
+      Tr('Embarquée sur un bateau : +{v} % d\'XP ramenée.', 'Aboard a boat: +{v}% XP brought back.'), v: [50, 70, 90, 100, 110]),
   CardDef('marin_mareyeur', Tr('Le mareyeur', 'The Fishmonger'), CardFamily.marin, CardRarity.commune,
       Tr('Embarqué sur un bateau : le poisson du jour ramené vaut ×{v}.', 'Aboard a boat: the fish of the day it brings back is worth ×{v}.'), v: [2, 2.5, 3, 3.25, 3.5]),
   CardDef('marin_plongeur', Tr('Le plongeur', 'The Diver'), CardFamily.marin, CardRarity.rare,
-      Tr('Embarqué sur un bateau : {v} % de chance par heure de ramener un coffre.', 'Aboard a boat: {v}% chance per hour to bring back a chest.'), v: [5, 7, 9, 10, 11]),
+      Tr('Embarqué sur un bateau : {v} % de chance par heure de ramener un coffre.', 'Aboard a boat: {v}% chance per hour to bring back a chest.'), v: [15, 20, 25, 28, 30]),
   CardDef('marin_harponneur', Tr('Le harponneur', 'The Harpooner'), CardFamily.marin, CardRarity.epique,
-      Tr('Embarqué sur un bateau : {v} % de chance par heure de ramener un gros poisson qui vaut ×10.', 'Aboard a boat: {v}% chance per hour to bring back a big fish worth ×10.'), v: [3, 4, 5, 5.5, 6]),
+      Tr('Embarqué sur un bateau : {v} % de chance par heure de ramener un gros poisson qui vaut ×10.', 'Aboard a boat: {v}% chance per hour to bring back a big fish worth ×10.'), v: [15, 20, 25, 28, 30]),
   CardDef('marin_dresseur', Tr('Le dresseur de mouettes', 'The Seagull Tamer'), CardFamily.marin, CardRarity.peuCommune,
-      Tr('Embarqué sur un bateau : {v} % de chance par heure qu\'une mouette rapporte des perles.', 'Aboard a boat: {v}% chance per hour that a seagull brings pearls.'), v: [3, 4, 5, 5.5, 6]),
+      Tr('Embarqué sur un bateau : {v} % de chance par heure qu\'une mouette rapporte des perles.', 'Aboard a boat: {v}% chance per hour that a seagull brings pearls.'), v: [20, 27, 34, 37, 40]),
   CardDef('marin_chef_quai', Tr('Le chef de quai', 'The Dockmaster'), CardFamily.marin, CardRarity.epique,
-      Tr('Embarqué : « Tout récolter » donne +{v} %.', 'Aboard: “Collect all” gives +{v}%.'), v: [15, 20, 25, 27, 30]),
+      Tr('Embarqué : « Tout récolter » donne +{v} %.', 'Aboard: “Collect all” gives +{v}%.'), v: [50, 60, 70, 75, 80]),
   CardDef('marin_capitaine', Tr('Le capitaine', 'The Captain'), CardFamily.marin, CardRarity.legendaire,
-      Tr('Embarqué sur un bateau : +{v} % sur tout ce qu\'il ramène.', 'Aboard a boat: +{v}% to everything it brings back.'), v: [20, 30, 40]),
+      Tr('Embarqué sur un bateau : +{v} % sur tout ce qu\'il ramène.', 'Aboard a boat: +{v}% to everything it brings back.'), v: [60, 80, 100]),
   // --- Marins : excursions ---
   CardDef('marin_timonier', Tr('Le timonier', 'The Helmsman'), CardFamily.marin, CardRarity.peuCommune,
       Tr('Embarqué sur un bateau : excursions {v} % plus courtes.', 'Aboard a boat: expeditions are {v}% shorter.'), v: [10, 12.5, 15, 16, 17.5]),
   CardDef('marin_perliere', Tr('La pêcheuse de perles', 'The Pearl Diver'), CardFamily.marin, CardRarity.rare,
       Tr('Embarquée sur un bateau : +{v} % de perles en excursion.', 'Aboard a boat: +{v}% pearls from expeditions.'), v: [50, 70, 90, 100, 110]),
   CardDef('marin_epaves', Tr('Le pêcheur d\'épaves', 'The Wreck Fisher'), CardFamily.marin, CardRarity.peuCommune,
-      Tr('Embarqué sur un bateau : +{v} % d\'or en excursion.', 'Aboard a boat: +{v}% gold from expeditions.'), v: [20, 28, 36, 40, 44]),
+      Tr('Embarqué sur un bateau : +{v} % d\'or en excursion.', 'Aboard a boat: +{v}% gold from expeditions.'), v: [60, 80, 100, 110, 120]),
   // --- Marins : tirages de cartes en excursion ---
   CardDef('marin_matelot', Tr('Le matelot', 'The Deckhand'), CardFamily.marin, CardRarity.commune,
       Tr('Embarqué : en excursion, +{v} % de cartes peu communes.', 'Aboard: on expeditions, +{v}% uncommon cards.'), v: [5, 7, 9, 10, 11]),
@@ -283,17 +283,17 @@ const List<CardDef> allCards = [
       Tr('Embarqué : en excursion, +{v} % sur chaque rareté de carte.', 'Aboard: on expeditions, +{v}% to every card rarity.'), v: [1, 1.5, 2, 2.25, 2.5]),
   // --- Marins : aide en plongée ---
   CardDef('marin_nageur', Tr('Le maître nageur', 'The Swimming Coach'), CardFamily.marin, CardRarity.rare,
-      Tr('Embarqué sur un bateau : +{v} s d\'air en plongée.', 'Aboard a boat: +{v} s of air when diving.'), v: [2, 3, 4, 4.5, 5]),
+      Tr('Au travail : +{v} s d\'air en plongée.', 'At work: +{v} s of air when diving.'), v: [2, 3, 4, 4.5, 5]),
   CardDef('marin_conteuse', Tr('La conteuse', 'The Storyteller'), CardFamily.marin, CardRarity.peuCommune,
-      Tr('Embarquée sur un bateau : +{v} % d\'XP en plongée.', 'Aboard a boat: +{v}% XP when diving.'), v: [10, 15, 20, 22, 25]),
+      Tr('Au travail : +{v} % d\'XP en plongée.', 'At work: +{v}% XP when diving.'), v: [10, 15, 20, 22, 25]),
   CardDef('marin_pilote', Tr('Le pilote', 'The Pilot'), CardFamily.marin, CardRarity.peuCommune,
-      Tr('Embarqué sur un bateau : descente +{v} % en plongée.', 'Aboard a boat: +{v}% descent speed when diving.'), v: [10, 15, 20, 22, 25]),
+      Tr('Au travail : descente +{v} % en plongée.', 'At work: +{v}% descent speed when diving.'), v: [10, 15, 20, 22, 25]),
   CardDef('marin_soigneuse', Tr('La soigneuse', 'The Healer'), CardFamily.marin, CardRarity.rare,
-      Tr('Embarquée sur un bateau : {v} choc{s} gratuit{s} par plongée.', 'Aboard a boat: {v} free hit{s} per dive.'), v: _u11223),
+      Tr('Au travail : {v} choc{s} gratuit{s} par plongée.', 'At work: {v} free hit{s} per dive.'), v: _u11223),
   CardDef('marin_tresorier', Tr('Le trésorier', 'The Treasurer'), CardFamily.marin, CardRarity.rare,
-      Tr('Embarqué sur un bateau : +{v} % d\'or en plongée.', 'Aboard a boat: +{v}% gold when diving.'), v: [10, 15, 20, 22, 25]),
+      Tr('Au travail : +{v} % d\'or en plongée.', 'At work: +{v}% gold when diving.'), v: [10, 15, 20, 22, 25]),
   CardDef('marin_ligne', Tr('Le pêcheur à la ligne', 'The Line Fisher'), CardFamily.marin, CardRarity.epique,
-      Tr('Embarqué sur un bateau : zone de ferrage +{v} %.', 'Aboard a boat: reeling zone +{v}%.'), v: [5, 8, 11, 13, 15]),
+      Tr('Au travail : zone de ferrage +{v} %.', 'At work: reeling zone +{v}%.'), v: [5, 8, 11, 13, 15]),
 
   // --- Pêche et plongée ---
   CardDef('coup_de_plomb', Tr('Coup de plomb', 'Lead Drop'), CardFamily.pouvoir, CardRarity.peuCommune,
@@ -307,11 +307,11 @@ const List<CardDef> allCards = [
       Tr('Un bouton ciseaux décroche le dernier poisson accroché et libère son crochet : la plongée continue. {v} fois par plongée.', 'A scissors button releases the last fish you hooked and frees its hook: the dive goes on. Uses per dive: {v}.'),
       v: [1, 2, 3]),
   CardDef('sonar', Tr.same('Sonar'), CardFamily.gameplay, CardRarity.epique, Tr.same(''), steps: [
-    Tr('Des flèches indiquent les espèces qui manquent à ton bestiaire.', 'Arrows point to species missing from your bestiary.'),
-    Tr('Des flèches indiquent les espèces et les variantes qui manquent à ton bestiaire.', 'Arrows point to species and variants missing from your bestiary.'),
-    Tr('Flèches vers les espèces et variantes manquantes, de plus loin (+50 %).', 'Arrows to missing species and variants, from further away (+50%).'),
-    Tr('Flèches de plus loin, colorées selon la rareté du poisson.', 'Arrows from further away, colored by fish rarity.'),
-    Tr('Flèches colorées de plus loin, qui montrent aussi les coffres.', 'Colored arrows from further away, which also show chests.'),
+    Tr('Une grosse flèche mène aux espèces que tu n\'as jamais pêchées.', 'A big arrow leads to species you have never caught.'),
+    Tr('En plus, une étoile marque les variantes que tu n\'as pas encore.', 'Plus, a star marks the variants you don\'t have yet.'),
+    Tr('Les flèches et l\'étoile, avec une portée plus longue (+50 %).', 'Arrows and star, with a longer range (+50%).'),
+    Tr('La flèche prend aussi la couleur de la rareté du poisson.', 'The arrow also takes the color of the fish\'s rarity.'),
+    Tr('Quand rien n\'est nouveau autour, une petite flèche mène au coffre le plus proche.', 'When nothing around is new, a small arrow leads to the nearest chest.'),
   ]),
   CardDef('poumons_acier', Tr('Poumons d\'acier', 'Lungs of Steel'), CardFamily.bonus, CardRarity.commune, Tr('+{v} s sous l\'eau.', '+{v} s underwater.'), v: [4, 8, 12, 14, 16]),
   CardDef('lampe_frontale', Tr('Lampe frontale', 'Headlamp'), CardFamily.bonus, CardRarity.commune, Tr('+{v} % de lumière autour de l\'hameçon.', '+{v}% light around the hook.'),
@@ -323,7 +323,7 @@ const List<CardDef> allCards = [
   CardDef('expert_ferrage', Tr('Expert du ferrage', 'Reeling Expert'), CardFamily.gameplay, CardRarity.rare,
       Tr('Un combat final sans laisser filer le poisson donne +{v} % de valeur.', 'A final fight without ever losing the fish gives +{v}% value.'), v: [20, 30, 40, 45, 50]),
   CardDef('plongeur_profond', Tr('Plongeur des profondeurs', 'Deep Diver'), CardFamily.bonus, CardRarity.peuCommune,
-      Tr('Sous 200 m, l\'air baisse {v} % moins vite.', 'Below 200 m, air drops {v}% slower.'), v: [10, 20, 30, 35, 40]),
+      Tr('Sous 400 m, l\'air baisse {v} % moins vite.', 'Below 400 m, air drops {v}% slower.'), v: [10, 20, 30, 35, 40]),
   CardDef('peau_dure', Tr('Peau dure', 'Thick Skin'), CardFamily.bonus, CardRarity.commune,
       Tr('Les chocs (poissons, méduses, anguilles, oursins) coûtent {v} % d\'air en moins.', 'Hits (fish, jellyfish, eels, sea urchins) cost {v}% less air.'), v: [20, 30, 40, 45, 50]),
   CardDef('ricochet', Tr.same('Ricochet'), CardFamily.gameplay, CardRarity.peuCommune,
@@ -331,7 +331,7 @@ const List<CardDef> allCards = [
   CardDef('bancs_fournis', Tr('Bancs fournis', 'Packed Shoals'), CardFamily.bonus, CardRarity.commune, Tr('+{v} % de poissons dans les bancs.', '+{v}% fish in shoals.'),
       v: [15, 25, 35, 40, 45]),
   CardDef('chasseur_boss', Tr('Chasseur de boss', 'Boss Hunter'), CardFamily.gameplay, CardRarity.epique,
-      Tr('Contre un boss, la barre de capture se remplit {v} % plus vite.', 'Against a boss, the capture bar fills {v}% faster.'), v: _pct),
+      Tr('Un boss errant rôde ×{v} plus souvent, même avant ta première ascension.', 'A roaming boss prowls ×{v} more often, even before your first ascension.'), v: [2, 3, 4, 5, 6]),
 
   // --- Esquive et combo ---
   CardDef('funambule', Tr('Funambule', 'Tightrope Walker'), CardFamily.gameplay, CardRarity.peuCommune, Tr('Chaque poisson frôlé ajoute +{v} % de plus au butin.', 'Each fish you graze adds +{v}% more loot.'),
@@ -376,48 +376,48 @@ const List<CardDef> allCards = [
 
   // --- Monde 3 : les mers volcaniques ---
   CardDef('coeur_froid', Tr('Cœur froid', 'Cold Heart'), CardFamily.gameplay, CardRarity.rare,
-      Tr('Mers volcaniques : la ligne chauffe -{v} % moins vite.', 'Volcanic Seas: the line heats up {v}% slower.'), v: [20, 30, 40, 50, 60], world: 2),
+      Tr('Mers volcaniques : la lave brûle {v} % d\'air en moins.', 'Volcanic Seas: lava burns {v}% less air.'), v: [20, 30, 40, 50, 60], world: 2),
   CardDef('maitre_trempe', Tr('Maître de trempe', 'Quenching Master'), CardFamily.bonus, CardRarity.rare,
-      Tr('Mers volcaniques : +{v} % d\'or en plus quand la ligne est chaude.', 'Volcanic Seas: +{v}% extra gold while the line is hot.'), v: [25, 45, 65, 85, 110], world: 2),
+      Tr('Mers volcaniques : une prise sans rater une seule trempe vaut encore +{v} % d\'or.', 'Volcanic Seas: a catch without a single missed quench is worth another +{v}% gold.'), v: [25, 45, 65, 85, 110], world: 2),
   CardDef('pare_geyser', Tr('Pare-geyser', 'Geyser Guard'), CardFamily.gameplay, CardRarity.peuCommune,
-      Tr('Mers volcaniques : les geysers et cendres gênent -{v} % moins.', 'Volcanic Seas: geysers and ash bother you {v}% less.'), v: [25, 40, 55, 70, 85], world: 2),
+      Tr('Mers volcaniques : les geysers te poussent {v} % moins fort et la cendre est plus claire.', 'Volcanic Seas: geysers push you {v}% less and ash clouds are thinner.'), v: [25, 40, 55, 70, 85], world: 2),
   CardDef('forgeron_abysses', Tr('Forgeron des abysses', 'Abyssal Blacksmith'), CardFamily.gameplay, CardRarity.epique,
-      Tr('Mers volcaniques : la fenêtre de trempe est +{v} % plus large.', 'Volcanic Seas: the quenching window is +{v}% wider.'), v: [15, 25, 35, 45, 55], world: 2),
+      Tr('Mers volcaniques : la zone de trempe des poissons est {v} % plus large (pas celle des boss).', 'Volcanic Seas: the quenching zone of fish is {v}% wider (not for bosses).'), v: [15, 25, 35, 45, 55], world: 2),
   CardDef('ecaille_braise', Tr('Écaille de braise', 'Ember Scale'), CardFamily.bonus, CardRarity.epique,
-      Tr('Mers volcaniques : +{v} % d\'écailles sur les poissons d\'obsidienne et boss.', 'Volcanic Seas: +{v}% scales from obsidian fish and bosses.'), v: [30, 55, 80, 110, 140], world: 2),
+      Tr('Mers volcaniques : +{v} % d\'écailles sur les variantes et les boss.', 'Volcanic Seas: +{v}% scales from variants and bosses.'), v: [30, 55, 80, 110, 140], world: 2),
   CardDef('sang_magma', Tr('Sang de magma', 'Magma Blood'), CardFamily.bonus, CardRarity.legendaire,
-      Tr('Mers volcaniques : ×{v} d\'or et d\'XP sous 350 m.', 'Volcanic Seas: ×{v} gold and XP below 350 m.'), v: [1.5, 2.0, 2.6], world: 2),
+      Tr('Mers volcaniques : ×{v} d\'or et d\'XP sous 700 m.', 'Volcanic Seas: ×{v} gold and XP below 700 m.'), v: [1.5, 2.0, 2.6], world: 2),
 
   // --- Monde 4 : la mer astrale ---
   CardDef('stabilisateur', Tr('Stabilisateur', 'Stabilizer'), CardFamily.gameplay, CardRarity.rare,
-      Tr('Mer astrale : les trous noirs et gravités dévient -{v} % moins l\'hameçon.', 'Astral Sea: black holes and gravity push the hook {v}% less.'), v: [25, 40, 55, 70, 85], world: 3),
+      Tr('Mer astrale : les trous noirs attirent l\'hameçon {v} % moins fort.', 'Astral Sea: black holes pull the hook {v}% less.'), v: [25, 40, 55, 70, 85], world: 3),
   CardDef('oeil_etoiles', Tr('Œil des étoiles', 'Eye of the Stars'), CardFamily.gameplay, CardRarity.rare,
-      Tr('Mer astrale : +{v} % de temps pour relier chaque constellation.', 'Astral Sea: +{v}% time to link each constellation.'), v: [20, 35, 50, 65, 80], world: 3),
+      Tr('Mer astrale : +{v} % de temps pour relier la constellation d\'un poisson (pas celle d\'un boss).', 'Astral Sea: +{v}% time to link a fish\'s constellation (not a boss\'s).'), v: [20, 35, 50, 65, 80], world: 3),
   CardDef('comete_doree', Tr('Comète dorée', 'Golden Comet'), CardFamily.bonus, CardRarity.epique,
-      Tr('Mer astrale : les comètes durent +{v} % plus longtemps.', 'Astral Sea: comets last +{v}% longer.'), v: [30, 55, 80, 110, 140], world: 3),
+      Tr('Mer astrale : après avoir frôlé un météore, le prochain poisson accroché vaut +{v} %.', 'Astral Sea: after grazing a meteor, the next fish you hook is worth +{v}%.'), v: [30, 55, 80, 110, 140], world: 3),
   CardDef('chasseur_eclipse', Tr('Chasseur d\'éclipse', 'Eclipse Hunter'), CardFamily.bonus, CardRarity.epique,
-      Tr('Mer astrale : +{v} % de valeur pendant les éclipses.', 'Astral Sea: +{v}% value during eclipses.'), v: [40, 75, 110, 150, 190], world: 3),
+      Tr('Mer astrale : un poisson accroché pendant une éclipse vaut encore +{v} %.', 'Astral Sea: a fish hooked during an eclipse is worth another +{v}%.'), v: [40, 75, 110, 150, 190], world: 3),
   CardDef('lien_celeste', Tr('Lien céleste', 'Celestial Bond'), CardFamily.gameplay, CardRarity.peuCommune,
-      Tr('Mer astrale : les poissons en phase restent +{v} % plus longtemps visibles.', 'Astral Sea: phasing fish stay visible +{v}% longer.'), v: [25, 45, 65, 85, 105], world: 3),
+      Tr('Mer astrale : pendant une éclipse, ta lanterne éclaire {v} % plus loin.', 'Astral Sea: during an eclipse, your lantern shines {v}% farther.'), v: [25, 45, 65, 85, 105], world: 3),
   CardDef('ame_cosmos', Tr('Âme du cosmos', 'Soul of the Cosmos'), CardFamily.bonus, CardRarity.legendaire,
-      Tr('Mer astrale : +{v} % de chance de variante et d\'or cosmique.', 'Astral Sea: +{v}% variant chance and cosmic gold.'), v: [35, 60, 90], world: 3),
+      Tr('Mer astrale : +{v} % de chance de variante et +{v} % d\'or.', 'Astral Sea: +{v}% variant chance and +{v}% gold.'), v: [35, 60, 90], world: 3),
 
   CardDef('mutagene', Tr('Mutagène', 'Mutagen'), CardFamily.bonus, CardRarity.legendaire,
       Tr('Les mutations (géant, lumineux, zébré…) apparaissent ×{v} plus souvent.', 'Mutations (giant, glowing, striped…) show up ×{v} more often.'), v: [2, 3.5, 5]),
 
   // --- Zones : les poissons d'une zone valent plus ---
-  CardDef('roi_lagon', Tr('Roi du lagon', 'King of the Lagoon'), CardFamily.bonus, CardRarity.commune, Tr('Les poissons entre 0 et 40 m valent +{v} %.', 'Fish between 0 and 40 m are worth +{v}%.'),
+  CardDef('roi_lagon', Tr('Roi du lagon', 'King of the Lagoon'), CardFamily.bonus, CardRarity.commune, Tr('Les poissons entre 0 et 65 m valent +{v} %.', 'Fish between 0 and 65 m are worth +{v}%.'),
       v: [40, 80, 120, 140, 160]),
-  CardDef('gardien_recif', Tr('Gardien du récif', 'Guardian of the Reef'), CardFamily.bonus, CardRarity.commune, Tr('Les poissons entre 40 et 100 m valent +{v} %.', 'Fish between 40 and 100 m are worth +{v}%.'),
+  CardDef('gardien_recif', Tr('Gardien du récif', 'Guardian of the Reef'), CardFamily.bonus, CardRarity.commune, Tr('Les poissons entre 65 et 200 m valent +{v} %.', 'Fish between 65 and 200 m are worth +{v}%.'),
       v: [40, 80, 120, 140, 160]),
   CardDef('grand_large', Tr('Grand large', 'Open Sea'), CardFamily.bonus, CardRarity.peuCommune,
-      Tr('Les poissons entre 100 et 200 m valent +{v} %.', 'Fish between 100 and 200 m are worth +{v}%.'), v: [40, 80, 120, 140, 160]),
+      Tr('Les poissons entre 200 et 400 m valent +{v} %.', 'Fish between 200 and 400 m are worth +{v}%.'), v: [40, 80, 120, 140, 160]),
   CardDef('veilleur_crepuscule', Tr('Veilleur du crépuscule', 'Twilight Watcher'), CardFamily.bonus, CardRarity.rare,
-      Tr('Les poissons entre 200 et 350 m valent +{v} %.', 'Fish between 200 and 350 m are worth +{v}%.'), v: [40, 80, 120, 140, 160]),
+      Tr('Les poissons entre 400 et 700 m valent +{v} %.', 'Fish between 400 and 700 m are worth +{v}%.'), v: [40, 80, 120, 140, 160]),
   CardDef('seigneur_abysses', Tr('Seigneur des abysses', 'Lord of the Abyss'), CardFamily.bonus, CardRarity.epique,
-      Tr('Les poissons entre 350 et 600 m valent +{v} %.', 'Fish between 350 and 600 m are worth +{v}%.'), v: [40, 80, 120, 140, 160]),
+      Tr('Les poissons entre 700 et 1200 m valent +{v} %.', 'Fish between 700 and 1200 m are worth +{v}%.'), v: [40, 80, 120, 140, 160]),
   CardDef('maitre_fosse', Tr('Maître de la fosse', 'Master of the Trench'), CardFamily.bonus, CardRarity.legendaire,
-      Tr('Tous les poissons sous 600 m valent +{v} %.', 'All fish below 600 m are worth +{v}%.'), v: [60, 120, 180]),
+      Tr('Tous les poissons sous 1200 m valent +{v} %.', 'All fish below 1200 m are worth +{v}%.'), v: [60, 120, 180]),
 
   // --- Familles d'espèces ---
   CardDef('sardinier', Tr('Sardinier', 'Sardine Fisher'), CardFamily.bonus, CardRarity.commune, Tr('Sardines, maquereaux et leurs cousins des autres mondes valent ×{v}.', 'Sardines, mackerels and their cousins from other worlds are worth ×{v}.'), v: _x5),
@@ -609,11 +609,11 @@ class CardEffects {
       for (final z in Zone.values)
         z: 1 +
             pct(switch (z.top) {
-              < 40 => 'roi_lagon',
-              < 100 => 'gardien_recif',
-              < 200 => 'grand_large',
-              < 350 => 'veilleur_crepuscule',
-              < 600 => 'seigneur_abysses',
+              < 65 => 'roi_lagon',
+              < 200 => 'gardien_recif',
+              < 400 => 'grand_large',
+              < 700 => 'veilleur_crepuscule',
+              < 1200 => 'seigneur_abysses',
               _ => 'maitre_fosse',
             }),
     };
@@ -639,7 +639,7 @@ class CardEffects {
     hitCost = 1 - pct('peau_dure');
     ricochets = v('ricochet').round();
     schoolBonus = pct('bancs_fournis');
-    bossPower = 1 + pct('chasseur_boss');
+    if (has('chasseur_boss')) wandererRate = v('chasseur_boss');
     comboSpeed = 1 + pct('combo_fou');
     flatScales = v('ecailleur').round();
     pearlChance = pct('perlier');
@@ -660,7 +660,26 @@ class CardEffects {
     sizeCocoon = pct('cocon_taille');
     mutantCocoon = pct('cocon_mutant');
     bossEvolve = pct('evolution_legendaire');
+    lavaGuard = pct('coeur_froid');
+    temperGold = pct('maitre_trempe');
+    geyserGuard = pct('pare_geyser');
+    forgeZone = pct('forgeron_abysses');
+    emberScales = pct('ecaille_braise');
+    magmaMult = has('sang_magma') ? v('sang_magma') : 1;
+    gravityGuard = pct('stabilisateur');
+    starTime = pct('oeil_etoiles');
+    meteorGold = pct('comete_doree');
+    eclipseGold = pct('chasseur_eclipse');
+    eclipseLight = pct('lien_celeste');
+    cosmosGold = pct('ame_cosmos');
   }
+
+  /// Cartes des mers volcaniques et de la mer astrale. Rien ici ne rend un boss plus facile.
+  double lavaGuard = 0, temperGold = 0, geyserGuard = 0, forgeZone = 0, emberScales = 0, magmaMult = 1;
+  double gravityGuard = 0, starTime = 0, meteorGold = 0, eclipseGold = 0, eclipseLight = 0, cosmosGold = 0;
+
+  /// Le boss errant rôde plus souvent (Chasseur de boss).
+  double wandererRate = 1;
 
   /// Cartes de la mer préhistorique.
   double truceChance = 0, catalyst = 1, echoRange = 0, sizeCocoon = 0, mutantCocoon = 0, bossEvolve = 0;
@@ -692,7 +711,7 @@ class CardEffects {
   double hookLockDelay = 0;
   int sonarLevel = 0, secondChances = 0, lineCuts = 0, rerolls = 0, extraChoices = 0, ricochets = 0, flatScales = 0;
   double dashMult = 1, dashCooldown = 4, magnetRange = 0, comboLoss = 0.5, chestCardChance = 0;
-  double reelShorter = 0, cleanReelBonus = 0, deepAir = 0, hitCost = 1, schoolBonus = 0, bossPower = 1, comboSpeed = 1;
+  double reelShorter = 0, cleanReelBonus = 0, deepAir = 0, hitCost = 1, schoolBonus = 0, comboSpeed = 1;
   double pearlChance = 0, luckyChance = 0, firstDiveMult = 1, loyalCap = 0, bossLoot = 1, doublonChance = 0;
   double ancientSoul = 0, seagullRate = 1, seagullLoot = 1, rareBoost = 1;
   bool noUncommons = false;
@@ -723,6 +742,9 @@ class CardEffects {
   /// Le Léviathan ne se montre qu'une fois par jour ; record de profondeur affiché pendant la plongée.
   bool leviathan = true, bosses = true;
   double recordDepth = 0;
+
+  /// Niveau du joueur, pour faire arriver les mécaniques de descente une par une (99 : tout est ouvert).
+  int mechLevel = 99;
 
   /// Espèces déjà vues au bestiaire (les autres s'affichent « ??? ») et boss déjà vaincus (ils ne reviennent plus).
   Set<String> known = const {}, bossesBeaten = const {};

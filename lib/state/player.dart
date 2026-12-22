@@ -8,15 +8,21 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lang.dart';
 import '../data/achievements.dart';
+import '../data/boss_stars.dart';
 import '../data/cards.dart';
 import '../data/daily.dart';
 import '../data/endgame.dart';
 import '../data/features.dart';
 import '../data/fleet.dart';
+import '../data/road.dart';
 import '../data/species.dart';
+import '../data/titles.dart';
+import '../data/town.dart';
 import '../data/upgrades.dart';
 import '../data/variants.dart';
 import '../data/zones.dart';
+
+part 'town.dart';
 
 /// Une prise ramenée à la surface.
 class Catch {
@@ -86,7 +92,7 @@ class Catch {
     final base = variant == Variant.normal
         ? s.value * factor * factor
         : max(variantValue(s, variant) * (0.8 + 0.2 * factor), s.value * factor * factor * variant.valueMult);
-    final isAbyss = s.minDepth >= 1000;
+    final isAbyss = s.minDepth >= abyssDepth;
     final abyssGoldBonus = isAbyss ? (s.world == 0 ? 1.5 : 1.2) * (s.boss ? 1.25 : 1.0) : 1.0;
     final abyssScaleBonus = isAbyss ? (s.boss ? 1.5 : 1.25) : 1.0;
     final rawValue = base * mult * abyssGoldBonus;
@@ -191,7 +197,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 1;
+  static const saveFormat = 8;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -254,7 +260,7 @@ class Player extends ChangeNotifier {
     return raw < 0 || raw > Upgrade.maxSafeGold ? Upgrade.maxSafeGold : raw;
   }
 
-  /// Nacre noire : monnaie des Abysses (gagnée sous 1000 m, conservée à l'ascension).
+  /// Nacre noire : monnaie des Abysses (gagnée sous 2000 m, conservée à l'ascension).
   int blackNacre = 0;
 
   /// Trophées permanents (jamais effacés à l'ascension) : servent au +5 % / +0,5 % et aux déblocages Abysses.
@@ -276,7 +282,7 @@ class Player extends ChangeNotifier {
   }
 
   /// Surcharge de canne par monde (0..10), remise à 0 à chaque ascension.
-  /// Niveau 10 débloque 1000–2000 m dans ce monde pour le reste du cycle.
+  /// Niveau 10 débloque 2000–4000 m dans ce monde pour le reste du cycle.
   final List<int> rodOvercharge = [0, 0, 0, 0];
   int rodOverchargeOf(int w) => rodOvercharge[w.clamp(0, 3)];
   int get currentRodOvercharge => rodOverchargeOf(world);
@@ -342,10 +348,10 @@ class Player extends ChangeNotifier {
     final idx = w.clamp(0, 3);
     final classic = [
       for (var m = 0; m < 4; m++)
-        ...bossLadderOf(m).where((b) => b.minDepth < 1000).map((b) => b.id),
+        ...bossLadderOf(m).where((b) => b.minDepth < abyssDepth).map((b) => b.id),
     ];
-    final m1Abyss = bossLadderOf(0).where((b) => b.minDepth >= 1000).map((b) => b.id);
-    final m3Abyss = bossLadderOf(2).where((b) => b.minDepth >= 1000).map((b) => b.id);
+    final m1Abyss = bossLadderOf(0).where((b) => b.minDepth >= abyssDepth).map((b) => b.id);
+    final m3Abyss = bossLadderOf(2).where((b) => b.minDepth >= abyssDepth).map((b) => b.id);
     final needIds = switch (idx) {
       0 => {...classic},
       1 => {...m1Abyss},
@@ -368,7 +374,7 @@ class Player extends ChangeNotifier {
     }
   }
 
-  /// Boss requis dans LA MÊME ascension pour ouvrir les Abysses (1000–2000 m) du monde [w].
+  /// Boss requis dans LA MÊME ascension pour ouvrir les Abysses (2000–4000 m) du monde [w].
   /// Une fois validée, l'étape reste acquise même après une ascension.
   /// Renvoie `(faits, requis, apexRequis)`.
   (int, int, bool) abyssBossProgress(int w) {
@@ -380,7 +386,7 @@ class Player extends ChangeNotifier {
     return (done, need, needApex);
   }
 
-  /// Accès 1000–2000 m dans le monde [w] : une fois débloqué via le Bathyscaphe, il reste ouvert après prestige.
+  /// Accès 2000–4000 m dans le monde [w] : une fois débloqué via le Bathyscaphe, il reste ouvert après prestige.
   bool abyssUnlockedOf(int w) {
     final idx = w.clamp(0, 3);
     return bathyscapheStage > idx;
@@ -586,7 +592,7 @@ class Player extends ChangeNotifier {
   /// Le frein à deux doigts a déjà été expliqué.
   bool brakeTutoSeen = false;
 
-  /// Le requin de 600 m a déjà avalé l'hameçon : la coque renforcée se montre (cadenassée).
+  /// Le requin de 1200 m a déjà avalé l'hameçon : la coque renforcée se montre (cadenassée).
   bool hullHintSeen = false;
 
   /// Réglage : les tirages de cartes ne s'ouvrent plus seuls, ils attendent sur le bouton carte de l'accueil.
@@ -657,11 +663,10 @@ class Player extends ChangeNotifier {
   // --- Ascension ---
 
   static const ascensionLevel = 25;
-  static const ascensionStep = 10;
 
   /// Niveau requis selon le nombre d'ascensions déjà faites :
   /// 25 + somme(10 * n) pour n = 1..asc (ex. 1re : 25, 2e : 35, 3e : 55, 16e : 1225).
-  static int ascensionLevelFor(int asc) => ascensionLevel + ascensionStep * asc * (asc + 1) ~/ 2;
+  static int ascensionLevelFor(int asc) => ascensionLevelAt(asc);
 
   /// Niveau requis pour la prochaine ascension : 25 + somme(10 * n) pour n = 1..asc.
   int get currentAscensionLevel => ascensionLevelFor(ascensions);
@@ -675,29 +680,6 @@ class Player extends ChangeNotifier {
   /// Cumul des +5 % gagnés par boss vaincu au moment des ascensions.
   double ascensionBossBonus = 0;
 
-  /// Paliers d'ascension : plus on attend au-delà du niveau requis, meilleur est le tirage offert.
-  static const ascensionTierOffsets = [0, 10, 20, 30];
-  static List<String> get ascensionTierNames => [tr('Tirage classique', 'Classic draw'), tr('Tirage rare', 'Rare draw'), tr('Tirage épique', 'Epic draw'), tr('Tirage légendaire', 'Legendary draw')];
-  static const ascensionTierMins = [CardRarity.commune, CardRarity.rare, CardRarity.epique, CardRarity.legendaire];
-
-  /// Paliers de niveau pour un nombre d'ascensions donné.
-  static List<int> ascensionTiersFor(int asc) {
-    final base = ascensionLevelFor(asc);
-    return [for (final off in ascensionTierOffsets) base + off];
-  }
-
-  /// Paliers de niveau de la prochaine ascension du joueur.
-  List<int> get currentAscensionTiers => ascensionTiersFor(ascensions);
-
-  /// Palier atteint à un niveau pour un nombre d'ascensions donné (-1 avant le niveau requis).
-  static int ascensionTierAtFor(int lvl, int asc) => ascensionTiersFor(asc).lastIndexWhere((t) => lvl >= t);
-
-  /// Vrai si le joueur n'a pas encore dépassé son meilleur niveau d'ascension (récompenses réduites).
-  bool get belowBestAscension => bestAscensionLevel > 0 && level <= bestAscensionLevel;
-
-  /// Niveau à atteindre pour retrouver les récompenses complètes (record + 1).
-  int get ascensionFullRewardLevel => bestAscensionLevel > 0 ? bestAscensionLevel + 1 : currentAscensionLevel;
-
   /// Bonus de boss qui sera réellement ajouté à la prochaine ascension (formule douce).
   double get pendingAscensionBossBonus {
     var b = 0.0;
@@ -707,26 +689,8 @@ class Player extends ChangeNotifier {
     return b;
   }
 
-  /// Palier atteint pour la prochaine ascension du joueur (forcé en classique tant que record non dépassé).
-  int ascensionTierAt(int lvl) {
-    if (lvl < currentAscensionLevel) return -1;
-    if (bestAscensionLevel > 0 && lvl <= bestAscensionLevel) return 0;
-    return ascensionTierAtFor(lvl, ascensions);
-  }
-
-  /// Niveau du prochain palier, ou null au dernier.
-  /// Tant qu'on n'a pas dépassé le record, la cible affichée est `bestAscensionLevel + 1`.
-  int? get nextAscensionTier {
-    if (belowBestAscension) return max(currentAscensionLevel, bestAscensionLevel + 1);
-    return currentAscensionTiers.where((t) => t > level).firstOrNull;
-  }
-
-  /// Perles gagnées en faisant l'ascension à ce niveau (÷ 2 tant que l'ancien record n'est pas dépassé).
-  int pearlsAt(int lvl) {
-    if (lvl < currentAscensionLevel) return 0;
-    final raw = ((500 + 15 * (lvl - currentAscensionLevel)) * ascensionScaleMult / 10).round() * 10;
-    return (bestAscensionLevel > 0 && lvl <= bestAscensionLevel) ? (raw / 2).round() : raw;
-  }
+  /// Perles d'une ascension : les mêmes à tous les niveaux. Monter plus haut paie sur la route des récompenses.
+  int pearlsAt(int lvl) => lvl < currentAscensionLevel ? 0 : (500 * ascensionScaleMult / 10).round() * 10;
 
   /// Bonus permanent sur les écailles et les perles : +25 % par ascension.
   double get ascensionScaleMult => 1 + 0.25 * ascensions;
@@ -757,8 +721,6 @@ class Player extends ChangeNotifier {
     lastAscensionStars = starsIfAscendNow;
     constellationStars = min(maxConstellationStars, constellationStars + lastAscensionStars);
     pearls += pearlsForAscension;
-    // Tirage de palier, selon le niveau atteint par rapport au seuil et à l'ancien record.
-    final tier = ascensionTierAt(level);
     bestAscensionLevel = max(bestAscensionLevel, level);
     // Option douce : +5 % par nouveau boss (trophée permanent), +0,5 % si déjà vaincu.
     for (final b in bossesBeaten) {
@@ -790,6 +752,7 @@ class Player extends ChangeNotifier {
     }
     startDepth = 0;
     cycleBestDepth.clear();
+    _oldCycleReach.clear();
     cycleGoldEarned = 0;
     cycleBestGold.fillRange(0, 4, 0);
     cycleBestScales.fillRange(0, 4, 0);
@@ -814,16 +777,11 @@ class Player extends ChangeNotifier {
     for (final b in fleet.values) {
       if (b.excursion == null) b.since = nowMs;
     }
+    town.ascend();
     _leviathanDay = '';
     cardPicksDone = 0;
     bonusCardPicks = leftover;
-    if (tier >= 0 && unlocked(Feature.cartes) && canDrawMoreCards) {
-      bonusCardPicks++;
-      while (packMins.length < pendingCardPicks - 1) {
-        packMins.add(0);
-      }
-      packMins.add(ascensionTierMins[tier].index);
-    }
+    if (unlocked(Feature.cartes) && canDrawMoreCards) bonusCardPicks++;
     ascensionPickPending = true;
     // +2 emplacements de cartes : on les remplit tout de suite.
     _autoEquip();
@@ -1075,6 +1033,104 @@ class Player extends ChangeNotifier {
   /// Le tout premier choix propose les 3 cartes de départ.
   bool get nextPickIsStarter => cardPicksDone == 0 && ascensions == 0;
 
+  // --- Route des récompenses ---
+
+  /// Plus haut niveau jamais atteint : la route ne redescend pas avec une ascension.
+  int get bestLevelEver => max(level, bestAscensionLevel);
+
+  /// Récompenses déjà prises : niveau × 2 pour ce qui se ramasse, niveau × 2 + 1 pour ce qui s'ouvre.
+  final Set<int> roadClaimed = {};
+
+  static bool _hasPart(int lvl, bool opens) => roadRewardsAt(lvl).any((r) => r.gift.opens == opens);
+  bool roadTaken(int lvl, {required bool opens}) => !_hasPart(lvl, opens) || roadClaimed.contains(lvl * 2 + (opens ? 1 : 0));
+  bool roadReady(int lvl, {required bool opens}) => lvl <= bestLevelEver && !roadTaken(lvl, opens: opens);
+
+  /// Tirage d'un palier de niveau : il revient à chaque ascension.
+  bool milestoneDone(int lvl) => cardMilestones.indexOf(lvl) < cardPicksDone;
+
+  /// Niveaux où quelque chose attend, du plus bas au plus haut.
+  List<int> roadWaiting({required bool opens}) =>
+      [for (var l = 1; l <= bestLevelEver; l++) if (roadReady(l, opens: opens)) l];
+  bool get roadHasReward => roadWaiting(opens: false).isNotEmpty || roadWaiting(opens: true).isNotEmpty;
+
+  /// Prochain niveau qui donne quelque chose, au-delà du plus haut jamais atteint.
+  int get nextRoadLevel {
+    var l = bestLevelEver + 1;
+    while (roadRewardsAt(l).isEmpty) {
+      l++;
+    }
+    return l;
+  }
+
+  /// Or, écailles et perles suivent la meilleure plongée du cycle : une récompense gardée pour plus tard ne perd rien.
+  int roadGold(double dives) => _scaled((150 * dives * (1 + level * 0.5)).round(), _bestGold, dives);
+  int roadScales(double dives) => _scaled((100 * dives * ascensionScaleMult).round(), _bestScales, dives);
+  int roadPearls(double n) => (n * ascensionScaleMult * pearlGainMult).round();
+
+  /// Appât offert par la route.
+  static const roadBait = Bait.shiny;
+
+  /// Gains d'une récompense, tels qu'ils seraient donnés maintenant.
+  Map<String, int> roadGains(RoadReward r) => switch (r.gift) {
+        RoadGift.gold => {'coin': roadGold(r.amount)},
+        RoadGift.scales => {'scale': roadScales(r.amount)},
+        RoadGift.pearls => {'pearl': roadPearls(r.amount)},
+        // La première barque est offerte. Déjà achetée : son équivalent en or.
+        RoadGift.boat => fleet.containsKey(BoatType.barque) ? {'coin': max(BoatType.barque.price, roadGold(2))} : const {},
+        // Un autre appât est en place : son prix en écailles.
+        RoadGift.bait => bait != null && bait != roadBait ? {'scale': (roadBait.price * r.amount).round()} : const {},
+        RoadGift.chest => {
+            'coin': roadGold(r.amount),
+            if (r.scales > 0) 'scale': roadScales(r.scales),
+            if (r.pearls > 0) 'pearl': roadPearls(r.pearls.toDouble()),
+          },
+        RoadGift.duplicate => doublonTargets.isEmpty ? {'pearl': roadPearls(75)} : const {},
+        RoadGift.draw || RoadGift.sailor => canDrawMoreCards ? const {} : {'pearl': roadPearls(75)},
+      };
+
+  /// Prend les récompenses d'un niveau. [opens] : celles qui s'ouvrent (tirages, coffres, choix).
+  /// Un tirage gagné passe devant ceux qui attendent : l'écran l'ouvre tout de suite.
+  Map<String, int> claimRoad(int lvl, {required bool opens}) {
+    final gains = <String, int>{};
+    if (!roadReady(lvl, opens: opens)) return gains;
+    for (final r in roadRewardsAt(lvl).where((r) => r.gift.opens == opens)) {
+      final g = roadGains(r);
+      switch (r.gift) {
+        case RoadGift.boat when g.isEmpty:
+          fleet[BoatType.barque] = Boat(BoatType.barque, boatZones(BoatType.barque).last, DateTime.now().millisecondsSinceEpoch);
+        case RoadGift.bait when g.isEmpty:
+          bait = roadBait;
+          baitDives += r.amount.round();
+        case RoadGift.draw || RoadGift.chest when canDrawMoreCards:
+          _drawFirst(r.min.index);
+        case RoadGift.sailor when canDrawMoreCards:
+          _drawFirst(-1);
+        default:
+          break;
+      }
+      g.forEach((k, v) => gains[k] = _capped((gains[k] ?? 0) + v.toDouble()));
+    }
+    roadClaimed.add(lvl * 2 + (opens ? 1 : 0));
+    _addGold(gains['coin'] ?? 0);
+    scales += gains['scale'] ?? 0;
+    pearls += gains['pearl'] ?? 0;
+    _changed();
+    return gains;
+  }
+
+  /// Un tirage offert, ouvert avant ceux qui attendent déjà.
+  void _drawFirst(int min) {
+    bonusCardPicks++;
+    packMins.insert(0, min);
+  }
+
+  /// Un exemplaire de plus d'une carte possédée (doublon au choix de la route).
+  void giveDuplicate(String id) {
+    if (!cards.contains(id) || cardFull(id)) return;
+    cardCopies[id] = copiesOf(id) + 1;
+    _changed();
+  }
+
   /// Prochain palier qui donnera une carte, ou null s'il n'y en a plus.
   int? get nextCardLevel {
     for (final m in cardMilestones) {
@@ -1216,10 +1272,10 @@ class Player extends ChangeNotifier {
     xp += c.xp;
     scales += c.scales;
     var nacreEarned = 0;
-    if (c.species.minDepth >= 1000) {
+    if (c.species.minDepth >= abyssDepth) {
       final nMult = 1.0 + constellationBonuses.nacrePct / 100;
       if (c.species.boss) {
-        final n = ((c.species.minDepth >= 1500 ? 15 : 8) * (apexMode ? 2.5 : 1.0) * nMult).round();
+        final n = ((c.species.minDepth >= hadalDepth ? 15 : 8) * (apexMode ? 2.5 : 1.0) * nMult).round();
         nacreEarned = max(1, n);
         blackNacre += nacreEarned;
       } else {
@@ -1249,7 +1305,7 @@ class Player extends ChangeNotifier {
           tier,
           (tier.gold * (1 + depth / 60) * fx.chestGoldMult * goldBonus * ascensionGoldMult).round(),
           (tier.scales * (1 + depth / 150) * fx.scaleMult * fx.chestScaleMult * ascensionScaleMult).round(),
-          unlocked(Feature.cartes) && canDrawMoreCards && rng.nextDouble() < fx.chestCardChance,
+          unlocked(Feature.cartes) && canDrawMoreCards && rng.nextDouble() < fx.chestCardChance * tier.weight,
         ),
     ];
     for (final r in rewards) {
@@ -1263,6 +1319,7 @@ class Player extends ChangeNotifier {
 
   void registerDive() {
     dives++;
+    town.eatOne();
     _changed();
   }
 
@@ -1297,6 +1354,13 @@ class Player extends ChangeNotifier {
 
   /// Record du monde choisi.
   double get worldBest => bestDepthOf(world);
+
+  /// La mer a doublé de profondeur le 22/12/2026. Régions, bateaux, succès et départs déjà gagnés avant restent
+  /// acquis : on retient ici jusqu'où chaque record allait, en mètres d'aujourd'hui.
+  final Map<int, double> _oldReach = {}, _oldCycleReach = {};
+  static double stretchDepth(double d) => d <= 50 ? d * 1.6 : (d <= 100 ? 80 + (d - 50) * 2.4 : d * 2);
+  double reachOf(int w) => max(bestDepthOf(w), _oldReach[w] ?? 0);
+  double get worldCycleReach => max(worldCycleBest, _oldCycleReach[world] ?? 0);
   double bestDepthOf(int w) => switch (w) { 1 => bestDepth2, 2 => bestDepth3, 3 => bestDepth4, _ => bestDepth };
 
   // --- Records (écran Classements) ---
@@ -1439,6 +1503,10 @@ class Player extends ChangeNotifier {
     totalGoldEarned = _safeSum(totalGoldEarned, diveGold);
     cycleGoldEarned = _safeSum(cycleGoldEarned, diveGold);
     final wi = world.clamp(0, 3);
+    town.noteDive(wi, diveGold, catches.fold<int>(0, (a, c) => a + c.scales));
+    for (final c in catches.where((c) => !c.species.boss)) {
+      town.addCrates(Zone.at(c.species.minDepth, c.species.world), 4);
+    }
     cycleBestGold[wi] = max(cycleBestGold[wi], diveGold);
     cycleBestScales[wi] = max(cycleBestScales[wi], catches.fold<int>(0, (a, c) => a + c.scales));
     totalCatches += catches.length;
@@ -1470,10 +1538,10 @@ class Player extends ChangeNotifier {
           ChallengeKind.coffres => chests,
           ChallengeKind.variante => catches.where((x) => x.variant != Variant.normal).length,
           ChallengeKind.epiqueProfond =>
-            maxDepth >= 250 ? catches.where((x) => x.species.rarity.index >= Rarity.epique.index).length : 0,
+            maxDepth >= 500 ? catches.where((x) => x.species.rarity.index >= Rarity.epique.index).length : 0,
           ChallengeKind.boss => catches.where((x) => x.species.boss).length,
           ChallengeKind.mute => catches.where((x) => x.mutation != Mutation.aucune).length,
-          ChallengeKind.prisesProfondes => maxDepth >= 400 ? catches.length : 0,
+          ChallengeKind.prisesProfondes => maxDepth >= 800 ? catches.length : 0,
         };
         challengeProgress[i] = min(c.goal, challengeProgress[i] + add);
       }
@@ -1574,14 +1642,14 @@ class Player extends ChangeNotifier {
   List<double> get availableStartDepths {
     if (startDepthForbidden) return const [0];
     final unlocked = constellationBonuses.startDepths;
-    final depth = worldCycleBest;
+    final depth = worldCycleReach;
     return [
       0,
-      if (depth >= 150 && unlocked.contains(150)) 150,
-      if (depth >= 400 && unlocked.contains(400)) 400,
-      if (depth >= 600 && unlocked.contains(600)) 600,
-      if (depth >= 1000 && abyssUnlocked && unlocked.contains(1000)) 1000,
-      if (depth >= 1500 && abyssUnlocked && unlocked.contains(1500)) 1500,
+      if (depth >= 300 && unlocked.contains(300)) 300,
+      if (depth >= 800 && unlocked.contains(800)) 800,
+      if (depth >= 1200 && unlocked.contains(1200)) 1200,
+      if (depth >= 2000 && abyssUnlocked && unlocked.contains(2000)) 2000,
+      if (depth >= 3000 && abyssUnlocked && unlocked.contains(3000)) 3000,
     ];
   }
 
@@ -1712,7 +1780,7 @@ class Player extends ChangeNotifier {
       final e = bestiary[speciesId];
       if (e == null) return;
       final sp = speciesById(speciesId);
-      if (i >= 6 && sp.minDepth < 1000) return;
+      if (i >= 6 && sp.minDepth < abyssDepth) return;
       final validVar = variant != null && (variant == Variant.normal || e.variants.contains(variant.name))
           ? variant.name
           : null;
@@ -1963,6 +2031,37 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
+  // --- Hameçons et traînées ---
+  HookSkin hookSkin = HookSkin.classique;
+
+  int hookGoal(HookSkin s) => s.boat?.goal ?? s.goal;
+
+  /// Avancée vers un hameçon (plafonnée à son objectif).
+  int hookProgress(HookSkin s) {
+    if (s.boat case final boat?) return skinProgress(boat);
+    return _lookProgress(s.metric, s.bossWorld, s.goal);
+  }
+
+  /// Compteur de succès, ou boss différents déjà ramenés d'un monde.
+  int _lookProgress(AchMetric? metric, int? bossWorld, int goal) => min(
+      goal, metric != null ? achValue(metric).floor() : bestiary.keys.map(speciesById).where((b) => b.boss && b.world == bossWorld).length);
+
+  bool hookUnlocked(HookSkin s) => hookProgress(s) >= hookGoal(s);
+  void wearHook(HookSkin s) {
+    if (!hookUnlocked(s)) return;
+    hookSkin = s;
+    _changed();
+  }
+
+  TrailSkin trailSkin = TrailSkin.classique;
+  int trailProgress(TrailSkin s) => _lookProgress(s.metric, s.bossWorld, s.goal);
+  bool trailUnlocked(TrailSkin s) => trailProgress(s) >= s.goal;
+  void wearTrail(TrailSkin s) {
+    if (!trailUnlocked(s)) return;
+    trailSkin = s;
+    _changed();
+  }
+
   // --- Boss errant ---
   int wanderersBeaten = 0;
 
@@ -1994,7 +2093,7 @@ class Player extends ChangeNotifier {
 
   /// Progression sur les boss classiques (hors mondes engloutis) d'un monde.
   (int, int) apexClassicProgressIn(int w) {
-    final classic = bossLadderOf(w).where((b) => b.minDepth < 1000).toList();
+    final classic = bossLadderOf(w).where((b) => b.minDepth < abyssDepth).toList();
     if (apexBossStepDoneIn(w)) return (classic.length, classic.length);
     return (classic.where((b) => bossesBeaten.contains(b.id)).length, classic.length);
   }
@@ -2003,14 +2102,14 @@ class Player extends ChangeNotifier {
   /// (ou si le bathyscaphe est au moins niveau 1, ce qui exige déjà tous les boss 1–4).
   bool apexBossStepDoneIn(int w) {
     if (bathyscapheStage >= 1 || apexBossUnlockWorlds.contains(w)) return true;
-    final classic = bossLadderOf(w).where((b) => b.minDepth < 1000);
+    final classic = bossLadderOf(w).where((b) => b.minDepth < abyssDepth);
     return classic.isNotEmpty && classic.every((b) => bossesBeaten.contains(b.id));
   }
 
   void _checkApexBossUnlocks() {
     for (var w = 0; w < 4; w++) {
       if (apexBossUnlockWorlds.contains(w)) continue;
-      final classic = bossLadderOf(w).where((b) => b.minDepth < 1000);
+      final classic = bossLadderOf(w).where((b) => b.minDepth < abyssDepth);
       if (classic.isNotEmpty && classic.every((b) => bossesBeaten.contains(b.id))) {
         apexBossUnlockWorlds.add(w);
       }
@@ -2251,6 +2350,27 @@ class Player extends ChangeNotifier {
 
   static const apexBossPearls = 25;
 
+  /// Étoiles des boss rencontrés, une par bit de [BossStar] : gardées à l'ascension.
+  final Map<String, int> bossStars = {};
+
+  bool hasBossStar(String id, BossStar s) => (bossStars[id] ?? 0) & s.bit != 0;
+
+  /// Étoiles gagnées et possibles dans un monde.
+  (int, int) bossStarsOf(int w) {
+    final all = bossLadderOf(w);
+    return (all.fold(0, (n, b) => n + BossStar.values.where((s) => hasBossStar(b.id, s)).length), all.length * 3);
+  }
+
+  /// Note un combat de boss et paie les nouvelles étoiles. Renvoie celles qui sont nouvelles.
+  List<BossStar> recordBossFight(BossResult r) {
+    final had = bossStars[r.id] ?? 0;
+    final won = [for (final s in BossStar.values) if (r.stars & s.bit & ~had != 0) s];
+    bossStars[r.id] = had | r.stars;
+    pearls += won.fold(0, (n, s) => n + s.pearls);
+    _changed();
+    return won;
+  }
+
   /// Un boss ramené : la première victoire donne un tirage de carte. Renvoie true si c'est la première.
   bool beatBoss(String id) {
     if (id == 'boss_leviathan') _leviathanDay = _dayKey(DateTime.now());
@@ -2282,7 +2402,7 @@ class Player extends ChangeNotifier {
 
   num achValue(AchMetric m) => switch (m) {
         AchMetric.prises => totalCatches,
-        AchMetric.profondeur => max(max(bestDepth, bestDepth2), max(bestDepth3, bestDepth4)),
+        AchMetric.profondeur => [for (var w = 0; w < 4; w++) reachOf(w)].reduce(max),
         AchMetric.especes => bestiary.keys.where((k) => !speciesById(k).boss).length,
         AchMetric.variantes => bestiary.values.fold<int>(0, (a, e) => a + e.variants.length),
         AchMetric.boss => bossWins,
@@ -2385,6 +2505,10 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
+  // --- Le port ---
+
+  late final Town town = Town(this);
+
   // --- La flotte (idle) ---
 
   final Map<BoatType, Boat> fleet = {};
@@ -2399,7 +2523,7 @@ class Player extends ChangeNotifier {
     for (var w = 0; w < maxWorld; w++) {
       if (w > 0 && !worldUnlocked(w)) continue;
       final zones = Zone.of(w);
-      final depth = bestDepthOf(w);
+      final depth = reachOf(w);
       for (var i = 0; i < zones.length; i++) {
         if (i <= maxIdx && (zones[i].top <= depth || i == 0)) out.add(zones[i]);
       }
@@ -2417,19 +2541,31 @@ class Player extends ChangeNotifier {
   }
 
   /// Valeur de la carte du marin [id] s'il est sur ce bateau (0 sinon).
-  double _crewV(Boat b, String id) => b.sailor == id ? (cardById(id)?.vAt(cardLevel(id)) ?? 0) : 0;
+  /// Son métier l'augmente : +5 % par niveau.
+  double _crewV(Boat b, String id) =>
+      b.sailor == id ? (cardById(id)?.vAt(cardLevel(id)) ?? 0) * (1 + jobBonus * (town.jobLevel(id) - 1)) : 0;
   double _crewW(Boat b, String id) => b.sailor == id ? (cardById(id)?.wAt(cardLevel(id)) ?? 0) : 0;
 
-  /// Marins embarqués sur un bateau (n'importe lequel), avec leur niveau : ceux qui aident en plongée.
+  /// Marins au travail, sur un bateau ou dans un lieu du port, avec leur niveau : ceux qui aident en plongée.
   Map<String, int> get crewOnBoard => {
         for (final b in fleet.values)
           if (b.sailor != null && cards.contains(b.sailor)) b.sailor!: cardLevel(b.sailor!),
+        for (final t in town.places.values)
+          for (final id in t.posts.whereType<String>())
+            if (cards.contains(id)) id: cardLevel(id),
       };
 
   /// Valeur la plus forte d'un marin embarqué n'importe où (bosco, chef de quai…).
   double _fleetV(String id) => fleet.values.fold<double>(0, (a, b) => max(a, _crewV(b, id)));
 
-  double boatHoldHours(Boat b) => b.type.holdHours * (1 + 0.4 * b.level(BoatUpgrade.cale)) + _crewV(b, 'marin_cuisinier');
+  double boatHoldHours(Boat b) => b.type.holdHoursAt(b.level(BoatUpgrade.cale));
+
+  /// Contenu d'une cale pleine, en heures de pêche au rythme de base (le cuisinier en ajoute).
+  double boatLoad(Boat b) => b.type.loadAt(b.level(BoatUpgrade.cale)) * (1 + _crewV(b, 'marin_cuisinier') / 100);
+
+  /// Heures de pêche au rythme de base déjà dans la cale.
+  double boatWork(Boat b, [DateTime? now]) => boatHours(b, now) / boatHoldHours(b) * boatLoad(b);
+  /// Poissons par heure de travail (voir [boatWork]).
   double boatFishPerHour(Boat b) =>
       fleetFishPerHour *
       (1 + 0.4 * b.level(BoatUpgrade.filet)) *
@@ -2442,7 +2578,8 @@ class Player extends ChangeNotifier {
   /// Marins possédés, et ceux qui ne sont sur aucun autre bateau.
   List<String> get ownedSailors => cards.where((id) => cardById(id)?.isSailor ?? false).toList();
   List<String> freeSailors(Boat b) =>
-      ownedSailors.where((id) => !fleet.values.any((o) => o != b && o.sailor == id)).toList();
+      ownedSailors.where((id) => town.postOf(id) == null && !fleet.values.any((o) => o != b && o.sailor == id)).toList();
+  bool sailorBusy(String id) => town.postOf(id) != null || fleet.values.any((b) => b.sailor == id);
 
   void setSailor(Boat b, String? id) {
     if (id != null && !freeSailors(b).contains(id)) return;
@@ -2451,7 +2588,7 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
-  /// Heures de pêche accumulées (plafonnées à la cale). Une horloge qui recule repart de zéro.
+  /// Heures écoulées depuis la dernière récolte (plafonnées à la cale). Une horloge qui recule repart de zéro.
   double boatHours(Boat b, [DateTime? now]) {
     final t = (now ?? DateTime.now()).millisecondsSinceEpoch;
     if (t < b.since) b.since = t;
@@ -2528,11 +2665,15 @@ class Player extends ChangeNotifier {
     }
     haul.hours = hours;
     haul.full = hours >= boatHoldHours(b) - 0.01;
+    if (b.sailor != null) town._work([b.sailor], hours);
+    town.visits[Place.quai] = (town.visits[Place.quai] ?? 0) + 1;
+    final work = hours / boatHoldHours(b) * boatLoad(b);
     final sonar = (1 + 0.5 * b.level(BoatUpgrade.sonar) + (b.type == BoatType.sousMarin ? 0.5 : 0)) *
         (1 + _crewV(b, 'marin_vigie') / 100);
     double w(Species s) => s.rarity.weight * (s.rarity.index >= Rarity.rare.index ? sonar : 1);
     final total = pool.fold<double>(0, (a, s) => a + w(s));
-    final count = (hours * boatFishPerHour(b)).floor();
+    final count = (work * boatFishPerHour(b)).floor();
+    town.addCrates(b.zone, count);
     final cap = _captain(b);
     final sell = stats.sellMultiplier *
         fleetValueShare *
@@ -2568,8 +2709,8 @@ class Player extends ChangeNotifier {
         haul.gold += (variantValue(pick, v) - pick.value) * sell;
       }
     }
-    // Tirages par heure pleine : coffres (plongeur), gros poissons (harponneur), perles (mouettes).
-    final whole = hours.floor();
+    // Tirages par heure de travail : coffres (plongeur), gros poissons (harponneur), perles (mouettes).
+    final whole = work.floor();
     for (var h = 0; h < whole; h++) {
       if (rng.nextDouble() < _crewV(b, 'marin_plongeur') / 100) {
         haul.chests++;
@@ -2755,6 +2896,7 @@ class Player extends ChangeNotifier {
     b.since = min((now ?? DateTime.now()).millisecondsSinceEpoch, max(b.since, b.excursionEnd));
     b.excursion = null;
     b.excursionEnd = 0;
+    town.visits[Place.phare] = (town.visits[Place.phare] ?? 0) + 1;
     _changed();
     return loot;
   }
@@ -2938,6 +3080,7 @@ class Player extends ChangeNotifier {
         'rodOc': rodOvercharge,
         'trBoss': trophyBosses.toList(),
         'trApex': trophyApexBosses.toList(),
+        'bossStars': bossStars,
         'exDay': _exchangerDay,
         'exBuys': exchangerBuys,
         'exMaxGold': maxGoldByWorld,
@@ -2948,6 +3091,7 @@ class Player extends ChangeNotifier {
         'cNodes': constellationNodes.toList(),
         'cStars': constellationStars,
         'ascBestLv': bestAscensionLevel,
+        'road': roadClaimed.toList(),
         'ascLastStars': lastAscensionStars,
         'curses': activeCurses.map((c) => c.name).toList(),
         'apexWorlds': apexWorlds.toList(),
@@ -2966,6 +3110,8 @@ class Player extends ChangeNotifier {
         'oathWins': {for (final e in oathLegacy.entries) e.key.name: e.value},
         'week': {'k': _weeklyKey, 'b': _weeklyBest, 'm': _weeklyMedals, 'g': weeklyGolds},
         'skin': boatSkin.name,
+        'hook': hookSkin.name,
+        'trail': trailSkin.name,
         'wander': wanderersBeaten,
         'cyBestG': cycleBestGold,
         'cyBestS': cycleBestScales,
@@ -2984,6 +3130,10 @@ class Player extends ChangeNotifier {
         'seen': seenFeatures.toList(),
         'seenUp': seenUpgrades.toList(),
         'bestDepth': bestDepth,
+        'reach': {
+          'a': {for (final e in _oldReach.entries) '${e.key}': e.value},
+          'c': {for (final e in _oldCycleReach.entries) '${e.key}': e.value},
+        },
         'bestDepth2': bestDepth2,
         'bestDepth3': bestDepth3,
         'bestDepth4': bestDepth4,
@@ -3020,6 +3170,7 @@ class Player extends ChangeNotifier {
         'predTuto': predatorTutoSeen,
         'bossTutos': bossTutosSeen.toList(),
         'leviathan': _leviathanDay,
+        'town': town.toJson(),
         'fleet': {for (final b in fleet.values) b.type.name: b.toJson()},
         'hist': [for (final h in history) h.toJson()],
         'goalSeen': goalSeen,
@@ -3121,6 +3272,10 @@ class Player extends ChangeNotifier {
     trophyApexBosses
       ..clear()
       ..addAll((j['trApex'] as List<dynamic>? ?? []).whereType<String>());
+    bossStars.clear();
+    (j['bossStars'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
+      if (v is num) bossStars[k] = v.toInt() & 7;
+    });
     _exchangerDay = j['exDay'] as String? ?? '';
     exchangerBuys = j['exBuys'] as int? ?? 0;
     final rawExGold = j['exMaxGold'] as List<dynamic>?;
@@ -3156,6 +3311,9 @@ class Player extends ChangeNotifier {
       }
     }
     lastAscensionStars = j['ascLastStars'] as int? ?? 0;
+    roadClaimed
+      ..clear()
+      ..addAll((j['road'] as List<dynamic>? ?? []).whereType<int>());
     if (j['cStars'] is int) {
       constellationStars = j['cStars'] as int;
       bestAscensionLevel = j['ascBestLv'] as int? ?? 0;
@@ -3219,6 +3377,8 @@ class Player extends ChangeNotifier {
     _weeklyMedals = week?['m'] as int? ?? 0;
     weeklyGolds = week?['g'] as int? ?? 0;
     boatSkin = BoatSkin.values.where((s) => s.name == j['skin']).firstOrNull ?? BoatSkin.classique;
+    hookSkin = HookSkin.values.where((s) => s.name == j['hook']).firstOrNull ?? HookSkin.classique;
+    trailSkin = TrailSkin.values.where((s) => s.name == j['trail']).firstOrNull ?? TrailSkin.classique;
     wanderersBeaten = j['wander'] as int? ?? 0;
     _dailyCardDay = j['dailyCardDay'] as String? ?? '';
     _doublonDay = j['doublonDay'] as String? ?? '';
@@ -3249,6 +3409,24 @@ class Player extends ChangeNotifier {
       final w = int.tryParse(k);
       if (w != null && v is num) cycleBestDepth[w] = v.toDouble();
     });
+    // Partie d'avant les 4000 m : tout ce que les records avaient ouvert reste ouvert.
+    _oldReach.clear();
+    _oldCycleReach.clear();
+    final reach = j['reach'] as Map<String, dynamic>?;
+    if (reach == null) {
+      for (var w = 0; w < 4; w++) {
+        if (bestDepthOf(w) > 0) _oldReach[w] = stretchDepth(bestDepthOf(w));
+        if (cycleBestDepthOf(w) > 0) _oldCycleReach[w] = stretchDepth(cycleBestDepthOf(w));
+      }
+      startDepth = const {150: 300.0, 400: 800.0, 600: 1200.0, 1000: 2000.0, 1500: 3000.0}[startDepth.round()] ?? 0;
+    } else {
+      void read(String key, Map<int, double> into) => (reach[key] as Map<String, dynamic>? ?? {}).forEach((k, v) {
+            final w = int.tryParse(k);
+            if (w != null && v is num) into[w] = v.toDouble();
+          });
+      read('a', _oldReach);
+      read('c', _oldCycleReach);
+    }
     wantedByWorld.clear();
     final rawWanted = j['wantedByWorld'] as Map<String, dynamic>?;
     if (rawWanted != null) {
@@ -3384,6 +3562,7 @@ class Player extends ChangeNotifier {
         bestiary[k] = BestiaryEntry.fromJson(v as Map<String, dynamic>);
       }
     });
+    town.fromJson(j['town'] as Map<String, dynamic>?);
     fleet.clear();
     (j['fleet'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
       final t = BoatType.values.where((b) => b.name == k).firstOrNull;
@@ -3436,6 +3615,12 @@ class Player extends ChangeNotifier {
       final uniqueBosses = trophyBosses.length;
       final repeatBonus = 0.005 * max(0, ascensions - 1) * min(uniqueBosses, 20);
       ascensionBossBonus = 0.05 * uniqueBosses + repeatBonus;
+    }
+    // Partie d'avant les étoiles : chaque boss déjà vaincu a la première.
+    if (j['bossStars'] == null) {
+      for (final id in {...trophyBosses, ...bossesBeaten}) {
+        bossStars[id] = BossStar.beaten.bit;
+      }
     }
   }
 }
