@@ -1361,7 +1361,8 @@ class DiveGame extends FlameGame {
       _brakeTutoTime += dt;
       return;
     }
-    // Sous 1200 m sans coque renforcée (ou 2000 m sans Abysses) : le requin Éclipse géant avale l'hameçon,
+    if (maxDepthPx / ppm > 900 && (!stats.hull || !stats.abyssOpen)) Sprites.loadShark();
+    // Sous 1200 m sans coque renforcée (ou 2000 m sans Abysses) : le requin squelette géant avale l'hameçon,
     // et la remontée démarre dès que la moitié du requin atteint l'hameçon (0,95 s).
     if (_shark >= 0) {
       _shark += dt;
@@ -1828,6 +1829,16 @@ class DiveGame extends FlameGame {
       };
 
   /// Résultat du dernier combat de boss (mesure des temps des étoiles).
+  @visibleForTesting
+  void debugReel() => _startFinalReel();
+
+  @visibleForTesting
+  void debugShark() {
+    phase = DivePhase.ascending;
+    _shark = 0;
+    Sprites.loadShark();
+  }
+
   @visibleForTesting
   BossResult? get debugResult => _bossResult;
 
@@ -4618,20 +4629,25 @@ class DiveGame extends FlameGame {
     if (phase != DivePhase.reeling) _drawMastery(canvas, w, h);
   }
 
-  /// La gueule du requin Éclipse géant : l'écran s'assombrit, un monstre colossal traverse et avale l'hameçon.
+  /// Le requin squelette géant : l'écran s'assombrit, le monstre traverse de la tête à la queue et avale l'hameçon.
   void _drawShark(Canvas canvas, double w, double h) {
     final t = _shark;
     // L'ombre monte fortement puis se dissipe une fois le monstre passé.
     final dark = (t < 1.25 ? (t / 0.45).clamp(0.0, 1.0) : max(0.0, 1 - (t - 1.25) / 0.85)) * 0.72;
     canvas.drawRect(Offset.zero & Size(w, h), Paint()..color = Color.fromRGBO(0, 0, 0, dark));
-    // Le requin Éclipse, colossal (~×1,9 plus grand) et passant au milieu de l'écran.
-    final shark = speciesById('boss_requin_eclipse');
-    final len = w * 7.2;
-    final m = fishMouthOffset(shark, len);
-    final mouth = Offset(w * 0.5 + w * 7.6 * (t - 0.95), h * 0.5);
-    final c = mouth - m;
-    if (c.dx - len / 2 > w || c.dx + len / 2 < 0) return;
-    drawFish(canvas, shark, c, length: len, wobble: t * 4.5, showMouth: false);
+    final art = Sprites.shark;
+    if (art == null) return;
+    final (left, right) = art;
+    // Repères de l'image entière : 5800 de large, la gueule en (4886, 1135).
+    final k = w * 7.2 / 5800;
+    final mouth = Offset(w * 0.5 + w * 7.6 * (t - 0.95), h * 0.5 + sin(t * 9) * 5);
+    final at = mouth - const Offset(4886, 1135) * k;
+    final paint = Paint()..filterQuality = FilterQuality.medium;
+    for (final (img, x) in [(left, 0), (right, 2899)]) {
+      final dst = Rect.fromLTWH(at.dx + x * k, at.dy, img.width * k, img.height * k);
+      if (dst.right < 0 || dst.left > w) continue;
+      canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), dst, paint);
+    }
   }
 
   /// Cinq petites étoiles centrées : la maîtrise d'une espèce.

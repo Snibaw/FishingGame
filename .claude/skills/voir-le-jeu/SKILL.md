@@ -27,6 +27,9 @@ L'image arrive dans `/tmp/<ECRAN>.png` : l'ouvrir et la regarder vraiment.
 | `BOSS` | identifiant d'un boss de `species.dart`, avec `ECRAN=plongee` | aucun |
 | `ACCEL` | descente accélérée à montrer : `plongeon`, `courant`, `grotte`, `lave`, `geant`, `meteore`, `trou`, `portail`, `tresor` | aucune |
 | `AMIS`, `RECORD` | records d'équipiers (`32,33,40`) et le mien, avec `ECRAN=plongee` | aucun |
+| `ECLAIR` | prises déjà faites : un ferrage de sardine (prise éclair à partir de 25), avec `ECRAN=plongee` | aucune |
+| `FERRAGE` | comme `ECLAIR`, puis le geste : la carte de maîtrise (`SECONDES=1.6`) | aucune |
+| `REQUIN` | `1` : le requin squelette qui traverse (`SECONDES=0.9` au milieu), avec `ECRAN=plongee` | aucun |
 | `SORTIE` | chemin absolu du PNG | `/tmp/<ECRAN>.png` |
 
 Si l'écran modifié manque, l'ajouter à `_menus`. Un texte change de longueur d'une langue à l'autre : regarder les deux.
