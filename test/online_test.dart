@@ -15,6 +15,7 @@ class FakeServer {
   Map<String, dynamic>? save;
   bool offline = false, loseNextAnswer = false;
   int puts = 0;
+  List<Map<String, dynamic>> gifts = [];
 
   /// Compte Google déjà connu du serveur.
   bool googleKnown = false;
@@ -46,6 +47,11 @@ class FakeServer {
               throw const SocketException('coupé');
             }
             return ok({'rev': save!['rev']});
+          case 'POST /api/gifts/claim':
+            return ok({'gifts': gifts});
+          case 'POST /api/gifts/seen':
+            gifts = [];
+            return ok({'ok': true});
           case 'GET /api/boards':
             return ok({'boards': <String, dynamic>{}});
         }
@@ -86,6 +92,22 @@ void main() {
       ..dives += 1
       ..registerDive();
   }
+
+  test('cadeau : crédité une seule fois, redemandé tant qu\'il n\'a pas été affiché', () async {
+    await open();
+    await online.register('Marin');
+    server.gifts = [{'id': 7, 'gold': 0, 'scales': 0, 'pearls': 5, 'nacre': 0, 'message': 'Coucou'}];
+    final before = player.pearls;
+    expect((await online.claimGifts()).single.id, 7);
+    // Appli fermée avant l'affichage : il revient, sans payer deux fois.
+    await open();
+    expect((await online.claimGifts()).single.message, 'Coucou');
+    expect(player.pearls, before + 5);
+    await online.giftSeen(online.waitingGifts.single);
+    expect(server.gifts, isEmpty);
+    expect(await online.claimGifts(), isEmpty);
+    expect(player.pearls, before + 5);
+  });
 
   test('nouveau compte : la partie de l\'appareil part telle quelle', () async {
     play(777);

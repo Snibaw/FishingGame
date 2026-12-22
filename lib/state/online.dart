@@ -39,14 +39,16 @@ class OnlineSave {
 /// Un message du développeur, avec des ressources en cadeau ou non.
 class Gift {
   Gift(Map<String, dynamic> j)
-      : gold = (j['gold'] as num).toInt(),
+      : id = (j['id'] as num).toInt(),
+        gold = (j['gold'] as num).toInt(),
         scales = (j['scales'] as num).toInt(),
         pearls = (j['pearls'] as num).toInt(),
         nacre = (j['nacre'] as num).toInt(),
         message = j['message'] as String;
 
-  final int gold, scales, pearls, nacre;
+  final int id, gold, scales, pearls, nacre;
   final String message;
+  Map<String, dynamic> toJson() => {'id': id, 'gold': gold, 'scales': scales, 'pearls': pearls, 'nacre': nacre, 'message': message};
   bool get hasResources => gold > 0 || scales > 0 || pearls > 0 || nacre > 0;
 }
 
@@ -376,25 +378,65 @@ class Online extends ChangeNotifier implements BoardSource {
     });
   }
 
-  /// Prend les cadeaux qui attendent. Le serveur ne les donne qu'à un appareil, une fois ; la partie est d'abord
-  /// mise à jour avec celle en ligne, pour que le cadeau s'ajoute à la bonne.
+  static const _giftsKey = 'gifts_to_show', _giftsDoneKey = 'gifts_done';
+
+  /// Les cadeaux crédités mais pas encore affichés : gardés sur l'appareil, rien ne les perd avant l'écran.
+  List<Gift> get waitingGifts {
+    try {
+      return [for (final g in jsonDecode(_prefs.getString(_giftsKey) ?? '[]') as List) Gift(g as Map<String, dynamic>)];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Prend les cadeaux du serveur et rend tous ceux qui restent à afficher. Le serveur les redonne à cet appareil
+  /// jusqu'à [giftSeen] ; chacun n'est crédité qu'une fois. La partie est d'abord mise à jour avec celle en ligne,
+  /// pour que le cadeau s'ajoute à la bonne.
   Future<List<Gift>> claimGifts() async {
-    if (!signedIn || conflict != null || tooOld) return const [];
+    if (!signedIn || conflict != null || tooOld) return waitingGifts;
     await sync();
     final player = _player;
-    if (!signedIn || conflict != null || lastError != null || player == null) return const [];
+    if (!signedIn || conflict != null || lastError != null || player == null) return waitingGifts;
     try {
-      final j = await _call('POST', 'gifts/claim', {});
-      final gifts = [for (final g in j['gifts'] as List) Gift(g as Map<String, dynamic>)];
-      if (gifts.isEmpty) return const [];
-      for (final g in gifts) {
-        player.receiveGift(gold: g.gold, scales: g.scales, pearls: g.pearls, nacre: g.nacre);
+      final j = await _call('POST', 'gifts/claim', {'ack': true});
+      final waiting = waitingGifts, done = _prefs.getStringList(_giftsDoneKey) ?? const [];
+      final known = {for (final g in waiting) g.id};
+      var added = false;
+      final again = <int>[];
+      for (final g in [for (final g in j['gifts'] as List) Gift(g as Map<String, dynamic>)]) {
+        if (done.contains('${g.id}')) {
+          // Déjà vu, mais la confirmation s'était perdue.
+          again.add(g.id);
+        } else if (!known.contains(g.id)) {
+          player.receiveGift(gold: g.gold, scales: g.scales, pearls: g.pearls, nacre: g.nacre);
+          waiting.add(g);
+          added = true;
+        }
       }
-      await player.flushSave();
-      unawaited(sync());
-      return gifts;
+      if (added) {
+        await _prefs.setString(_giftsKey, jsonEncode(waiting));
+        await player.flushSave();
+        unawaited(sync());
+      }
+      if (again.isNotEmpty) await _confirmGifts(again);
+    } on OnlineError catch (_) {}
+    return waitingGifts;
+  }
+
+  /// Le message a été affiché et fermé : il ne reviendra plus.
+  Future<void> giftSeen(Gift gift) async {
+    final done = [...?_prefs.getStringList(_giftsDoneKey), '${gift.id}'];
+    await _prefs.setStringList(_giftsDoneKey, done.length > 100 ? done.sublist(done.length - 100) : done);
+    await _prefs.setString(_giftsKey, jsonEncode([for (final g in waitingGifts) if (g.id != gift.id) g]));
+    await _confirmGifts([gift.id]);
+  }
+
+  Future<void> _confirmGifts(List<int> ids) async {
+    if (!signedIn) return;
+    try {
+      await _call('POST', 'gifts/seen', {'ids': ids});
     } on OnlineError catch (_) {
-      return const [];
+      // Le serveur les redonnera : la confirmation repartira.
     }
   }
 

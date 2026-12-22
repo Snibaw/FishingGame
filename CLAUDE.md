@@ -15,11 +15,9 @@ en lire « État du jeu » et « Règles à tenir » avant de toucher au gamepla
 - **Règle de Romain (22/12) : ne pas lancer de tests, d'analyse ni de photos d'écran sauf s'il le demande** (trop long).
   Dire ce qui n'a pas été testé. Les commandes ci-dessous servent quand il le demande.
 - Aucun build ni émulateur en local, le PC de Romain chauffe : pas de `flutter build` ni de `flutter run`, la CI construit.
-- Vérifier avec `flutter analyze --no-fatal-infos` et `flutter test`, comme la CI. Pendant le travail, ne lancer que
-  les tests concernés, puis la suite complète une fois à la fin. Ne pas relancer ce qui est déjà passé si rien n'a changé.
-  Creuser davantage pour ce qui touche à la sauvegarde.
-- Serveur : `cd server && npm ci && npm test`.
-- Un écran ou un dessin modifié se regarde avant d'être livré : skill `voir-le-jeu`.
+- **Ne rien tester sauf si Romain le demande** (sa règle du 22/12, les essais prennent trop de temps) : ni `flutter analyze`,
+  ni `flutter test`, ni les essais du serveur, ni capture d'écran. Dire simplement ce qui n'a pas été essayé. La CI
+  vérifie avant de publier.
 - On pousse sur `main`. Cela publie l'APK (Release `build-N`) et le site https://snibawfishing.pages.dev. Le message
   du commit devient les notes de version, lues par les joueurs : l'écrire en français, sur ce qui change dans le jeu.
 - Après le push, s'arrêter là : ne regarder la CI que si Romain le demande.

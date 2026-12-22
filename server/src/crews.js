@@ -174,7 +174,7 @@ async function live(request, env, me) {
 async function view(env, me, knows = 0) {
   const gifts = knows >= 1;
   const now = Date.now(), day = dayOf(now), week = weekOf(now);
-  const [members, invites, signs, done] = await env.DB.batch([
+  const [members, invites, signs, done, mail] = await env.DB.batch([
     env.DB.prepare(
       `SELECT c.id, c.name AS crew, c.points AS total, c.flag, p.id AS player, p.name, m.chief, m.points, f.look, r.at, r.state, s.value AS best
        FROM crew_members mine JOIN crews c ON c.id = mine.crew_id JOIN crew_members m ON m.crew_id = c.id
@@ -187,6 +187,7 @@ async function view(env, me, knows = 0) {
     ).bind(me.id),
     env.DB.prepare('SELECT id, from_name AS name, kind, at FROM crew_signs WHERE to_id = ? AND (kind <> ? OR ?) ORDER BY id LIMIT 20').bind(me.id, GIFT, gifts ? 1 : 0),
     env.DB.prepare('SELECT period, slot FROM crew_missions WHERE player_id = ? AND period IN (?, ?)').bind(me.id, `d${day}`, `w${week}`),
+    env.DB.prepare('SELECT 1 FROM gifts WHERE player_id = ? AND claimed_at IS NULL AND (taken_by IS NULL OR taken_by = ?) LIMIT 1').bind(me.id, me.tokenHash),
   ]);
   const hi = signs.results;
   if (hi.length) await env.DB.prepare('DELETE FROM crew_signs WHERE to_id = ? AND id <= ? AND (kind <> ? OR ?)').bind(me.id, hi.at(-1).id, GIFT, gifts ? 1 : 0).run();
@@ -199,6 +200,8 @@ async function view(env, me, knows = 0) {
   const shared = c ? await sharedOf(env, c.id, week) : [];
   return json({
     now,
+    // Un message ou un cadeau attend : le jeu viendra le prendre (POST /api/gifts/claim).
+    ...(mail.results.length ? { mail: true } : {}),
     day,
     week,
     crew: c ? {

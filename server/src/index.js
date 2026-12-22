@@ -86,12 +86,28 @@ async function sendRequest(request, env, me) {
   return json({ ok: true }, 201);
 }
 
-/// Les cadeaux qui attendent, marqués donnés dans la même écriture : un seul appareil les reçoit.
-async function claimGifts(env, me) {
-  const { results } = await env.DB.prepare(
-    'UPDATE gifts SET claimed_at = ? WHERE player_id = ? AND claimed_at IS NULL RETURNING id, gold, scales, pearls, nacre, message',
-  ).bind(Date.now(), me.id).all();
+/// Les cadeaux qui attendent, réservés dans la même écriture : un seul appareil les reçoit. Il les redemande tant
+/// qu'il n'a pas confirmé les avoir affichés (POST /api/gifts/seen). Un jeu plus ancien ne confirme rien : pour lui,
+/// pris vaut reçu.
+async function claimGifts(request, env, me) {
+  const { ack } = await readBody(request);
+  const fields = 'RETURNING id, gold, scales, pearls, nacre, message';
+  const { results } = await (ack
+    ? env.DB.prepare(`UPDATE gifts SET taken_by = ?1 WHERE player_id = ?2 AND claimed_at IS NULL AND (taken_by IS NULL OR taken_by = ?1) ${fields}`)
+      .bind(me.tokenHash, me.id)
+    : env.DB.prepare(`UPDATE gifts SET claimed_at = ? WHERE player_id = ? AND claimed_at IS NULL AND taken_by IS NULL ${fields}`)
+      .bind(Date.now(), me.id)).all();
   return json({ gifts: results.sort((a, b) => a.id - b.id) });
+}
+
+async function seenGifts(request, env, me) {
+  const { ids } = await readBody(request);
+  if (!Array.isArray(ids) || ids.length > 200 || !ids.every((i) => isWhole(i, 1e12))) throw new Refusal(400, 'Demande illisible.');
+  if (ids.length) {
+    await env.DB.prepare(`UPDATE gifts SET claimed_at = ? WHERE player_id = ? AND claimed_at IS NULL AND id IN (${ids.map(() => '?')})`)
+      .bind(Date.now(), me.id, ...ids).run();
+  }
+  return json({ ok: true });
 }
 
 async function openSession(env, playerId, device) {
@@ -355,7 +371,8 @@ async function route(request, env) {
   if (at === 'GET /api/town') return readTown(url, env);
   if (at === 'GET /api/profile') return readProfile(url, env);
   const mine = {
-    'POST /api/gifts/claim': () => claimGifts(env, me),
+    'POST /api/gifts/claim': () => claimGifts(request, env, me),
+    'POST /api/gifts/seen': () => seenGifts(request, env, me),
     'POST /api/rename': () => rename(request, env, me),
     'DELETE /api/google': () => unlinkGoogle(env, me),
     'POST /api/code': () => renewCode(env, me),
