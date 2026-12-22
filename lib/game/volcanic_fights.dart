@@ -152,6 +152,9 @@ class _ThermalForgeFight extends _HuntFight {
   }
 
   @override
+  double get _secondBar => _hits / _goalHits;
+
+  @override
   void onSecondChance() {
     _timer = min(_maxTimer, max(_timer, 10.0));
   }
@@ -379,6 +382,9 @@ class _VolcanicPulseRingFight extends _HuntFight {
   }
 
   @override
+  double get _secondBar => _hits / _goalHits;
+
+  @override
   void onSecondChance() {
     _timer = min(_maxTimer, max(_timer, 10.0));
   }
@@ -544,9 +550,9 @@ class _VolcanicReverseRingFight extends _HuntFight {
     final apex = g.stats.apexMode;
     capture = 0.0;
     _goalHits = (((bossRank(fish.s) >= 7 ? 22 : 18) + (apex ? 4 : 0)) * _stamina).round();
-    _maxTimer = (apex ? 37.0 : 40.0) * _stamina;
+    _maxTimer = (apex ? 37.0 : 40.0) * _stamina * (_twin ? 1.15 : 1);
     _timer = _maxTimer;
-    _baseSpeed = (0.42 + ((bossRank(fish.s) - 6) / 2).clamp(0.0, 1.0) * 0.10) * (apex ? 1.32 : 1.0);
+    _baseSpeed = (_twin ? 0.9 : 1) * (0.42 + ((bossRank(fish.s) - 6) / 2).clamp(0.0, 1.0) * 0.10) * (apex ? 1.32 : 1.0);
     _speed = _baseSpeed;
     _zoneStart = 0.48;
     _fake = 0.2;
@@ -586,7 +592,25 @@ class _VolcanicReverseRingFight extends _HuntFight {
 
   double get _zoneWidth {
     final startW = (g.stats.thermalZone * (_apex ? 0.54 : 0.72)).clamp(0.14, 0.23);
-    return (startW - _hits / _stamina * (_apex ? 0.008 : 0.007)).clamp(_apex ? 0.048 : 0.062, 0.23);
+    return (startW - _hits / _stamina * (_apex ? 0.008 : 0.007)).clamp(_apex ? 0.048 : 0.062, 0.23) * (_twin ? 1.2 : 1);
+  }
+
+  /// Trois cassures en zigzag à travers l'anneau.
+  void _drawCracks(Canvas canvas, Offset c, double r, double from, double sweep) {
+    Offset at(double a, double d) => c + Offset(cos(a), sin(a)) * (r + d);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeJoin = StrokeJoin.round
+      ..color = const Color(0xFF26120E);
+    for (final k in const [0.18, 0.5, 0.82]) {
+      final a = from + sweep * k;
+      canvas.drawPath(
+          Path()
+            ..addPolygon([at(a - 0.02, -13), at(a + 0.035, -4), at(a - 0.03, 3), at(a + 0.025, 13)], false)
+            ..addPolygon([at(a + 0.035, -4), at(a + 0.075, 1)], false),
+          paint);
+    }
   }
 
   /// Téléporte instantanément la zone dorée à un tout autre endroit du cercle (loin de l'ancienne et de l'aiguille).
@@ -608,6 +632,9 @@ class _VolcanicReverseRingFight extends _HuntFight {
     }
     _zoneStart = (_zoneStart + 0.48) % 1.0;
   }
+
+  @override
+  double get _secondBar => _hits / _goalHits;
 
   @override
   void onSecondChance() {
@@ -702,32 +729,17 @@ class _VolcanicReverseRingFight extends _HuntFight {
         ..color = _phase >= 3 ? const Color(0xCC4A0E0E) : const Color(0xCC26120E),
     );
     const startBase = -pi / 2;
-    // Zone mobile dorée.
-    canvas.drawArc(
-      rect,
-      startBase + _zoneStart * 2 * pi,
-      _zoneWidth * 2 * pi,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 24
-        ..strokeCap = StrokeCap.round
-        ..color = _flash > 0
-            ? const Color(0xFFFFFFFF)
-            : (_phase >= 3 ? const Color(0xFFFF6D00) : const Color(0xFFFFD54F)),
-    );
+    // Zone mobile dorée. Ignis en pose une fausse, de la même couleur : seules ses fêlures la trahissent.
+    final gold = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 24
+      ..strokeCap = StrokeCap.round
+      ..color = _phase >= 3 ? const Color(0xFFFF6D00) : const Color(0xFFFFD54F);
     if (_burn) {
-      canvas.drawArc(
-          rect,
-          startBase + _fake * 2 * pi,
-          _zoneWidth * 2 * pi,
-          false,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 24
-            ..strokeCap = StrokeCap.round
-            ..color = Color.lerp(const Color(0xFFFF1744), const Color(0xFFB71C1C), 0.5 + 0.5 * sin(t * 8))!);
+      canvas.drawArc(rect, startBase + _fake * 2 * pi, _zoneWidth * 2 * pi, false, gold);
+      _drawCracks(canvas, c, r, startBase + _fake * 2 * pi, _zoneWidth * 2 * pi);
     }
+    canvas.drawArc(rect, startBase + _zoneStart * 2 * pi, _zoneWidth * 2 * pi, false, _flash > 0 ? (gold..color = const Color(0xFFFFFFFF)) : gold);
     if (_twin) {
       // L'aiguille de l'autre tête : éteinte, elle ne compte pas encore.
       final a = startBase + _other * 2 * pi;
@@ -766,7 +778,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
           ? const Color(0xFFFFFFFF)
           : (_dir > 0 ? const Color(0xFF81D4FA) : const Color(0xFFFF80AB)),
     );
-    _drawBar(canvas, w, tr('Cible mobile - chaque clic inverse le sens', 'Moving target - each tap reverses direction'));
+    _drawBar(canvas, w, _burn ? tr('La zone fêlée est un leurre : elle brûle !', 'The cracked zone is a decoy: it burns!') : tr('Cible mobile - chaque clic inverse le sens', 'Moving target - each tap reverses direction'));
   }
 }
 

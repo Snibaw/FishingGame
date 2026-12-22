@@ -657,7 +657,8 @@ class _BossFight implements _Fight {
   }
 
   void _lose(String text) {
-    if (g.secondChancesLeft > 0) {
+    // Mode Apex : ni Seconde chance, ni aucune carte qui pèse sur le combat.
+    if (g.secondChancesLeft > 0 && !g.stats.apexMode) {
       g.secondChancesLeft--;
       g.secondChanceUsed = true;
       capture = 0.45;

@@ -14,6 +14,9 @@ class Sprites {
   static ui.Image? boat;
   static ui.Image? bgSurface;
   static ui.Image? seabed;
+
+  /// Outils du combat au marteau.
+  static ui.Image? anvil, hammer;
   static final Map<String, ui.Image> fish = {};
 
 
@@ -114,6 +117,8 @@ class Sprites {
         }),
       _image('assets/sprites/bg_surface.png').then((i) => bgSurface = i),
       _image('assets/sprites/seabed.png').then((i) => seabed = i),
+      _image('assets/sprites/forge/anvil.png').then((i) => anvil = i),
+      _image('assets/sprites/forge/hammer.png').then((i) => hammer = i),
       for (final n in (meta['boats'] as List? ?? const []).cast<String>())
         _image('assets/sprites/boats/$n.png').then((i) {
           if (i != null) boats[n] = i;

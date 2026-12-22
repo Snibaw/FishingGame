@@ -292,7 +292,8 @@ class _SlingFight extends _StarFight {
   double get _need => _kind == 2 ? 3 : (_kind == 1 ? 2.6 : 2.2);
 
   /// Le contrôle de la gravité aide un peu à prendre de la vitesse.
-  double get _grip => (1 + 0.4 * g.stats.gravityControl) * (_isApex ? 0.85 : 1);
+  /// En Apex, seule l'ancre compte : la carte Stabilisateur n'aide pas.
+  double get _grip => (1 + 0.4 * (_isApex ? 1 - (1 - g.stats.gravityControl) / (1 - g.stats.cards.gravityGuard) : g.stats.gravityControl)) * (_isApex ? 0.85 : 1);
 
   double get _bossSpeed => (0.42 + 0.03 * _ramp(6)) * (_isApex ? 1.25 : 1);
 
