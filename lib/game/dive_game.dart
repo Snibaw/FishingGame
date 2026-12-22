@@ -1363,7 +1363,7 @@ class DiveGame extends FlameGame {
     final prevX = hookX;
     hookX += (targetX - hookX) * min(1.0, stats.follow * dt * (bumpTimer > 0 ? 0.3 : 1) * (stunTimer > 0 ? 0 : 1)) + bounceVx * dt;
     _updateHazards(_powerOn('gel') ? 0.0 : (_powerOn('ralenti') ? dt * 0.3 : dt));
-    hookX = hookX.clamp(14.0, size.x - 14.0);
+    hookX = boosts.hold(hookX.clamp(14.0, size.x - 14.0));
     hookVx = (hookX - prevX) / dt;
 
     if (_swipeTuto && hookY > ppm * 25) _swipeTuto = false;
@@ -1481,7 +1481,7 @@ class DiveGame extends FlameGame {
     while (nextSpawnY < hookY + size.y * 1.1) {
       // Au-delà de 32 poissons actifs, on laisse l'écran respirer.
       if (fishes.length < 32) _spawn(nextSpawnY);
-      nextSpawnY += _spawnGap(nextSpawnY / ppm);
+      nextSpawnY += _spawnGap(nextSpawnY / ppm) * (boosts.crowded(nextSpawnY) ? 0.55 : 1);
     }
   }
 

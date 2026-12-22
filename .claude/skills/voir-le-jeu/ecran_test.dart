@@ -217,7 +217,7 @@ void main() {
           final b = game.boosts;
           final x = b.orbiting || b.inRoom
               ? Offset(200 + 60 * cos(i * 0.5), 600 + 60 * sin(i * 0.5))
-              : Offset(b.giant?.x ?? b.path?.xAt(game.hookY + 40) ?? game.hookX, 500);
+              : Offset(double.tryParse(_env('DOIGT', '')) ?? b.giant?.x ?? b.path?.xAt(game.hookY + 40) ?? game.hookX, 500);
           game.pointerMove(x, 1);
           await tester.pump(const Duration(milliseconds: 33));
         }

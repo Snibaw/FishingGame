@@ -131,7 +131,8 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   (`trenchDepth`, `abyssDepth`). Un boss se classe par son rang (`bossRank`), jamais par sa profondeur.
 - **Descentes accélérées (`lib/game/boosts.dart`) :** l'Élan et son plongeon partout ; courants et grottes en mer, géant à
   chevaucher en préhistoire, couloir de lave, trous noirs et portails dans l'espace. Elles s'arrêtent avant un boss à battre.
-  Un débutant les découvre une par une (niveaux 2, 4, 7 et 9).
+  Un débutant les découvre une par une (niveaux 2, 4, 7 et 9). Dès le niveau 6, la mer se sépare parfois en deux chemins :
+  à gauche un passage plein de poissons, à droite un couloir étroit et rapide.
 - **Combats de boss :** cinq paliers par monde (`bossTier`), une mécanique par palier, une surprise par boss. Mer :
   `boss_fight.dart`, `sea_fights.dart` ; préhistoire : `prehistoric_fights.dart`, `chase_fights.dart` ; volcans :
   `volcanic_fights.dart`, `forge_fights.dart` ; espace : `astral_fights.dart`, `star_fights.dart`. `test/bosses_test.dart` y

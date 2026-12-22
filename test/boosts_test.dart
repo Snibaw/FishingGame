@@ -123,4 +123,53 @@ void main() {
     _run(g, 0.9);
     expect(_depth(g), lessThan(1201));
   });
+
+  for (var world = 0; world < 4; world++) {
+    test('monde $world, deux chemins : le couloir descend plus vite, l\'autre garde les poissons', () {
+      DiveGame through(double x) {
+        final g = _game(world, 805);
+        g.stats.cards.bosses = false;
+        g.hookLocked = true;
+        g.pointerMove(Offset(x, 400), 1);
+        _run(g, 0.5);
+        g.boosts.debugStart('chemins');
+        final p = g.boosts.paths.first;
+        for (var i = 0; i < 190; i++) {
+          g.timeLeft = 30;
+          g.pointerMove(Offset(g.hookY < p.top + 60 ? x : 400 - x, 400), 1);
+          g.update(1 / 60);
+          if (!g.boosts.paths.contains(p) || !p.holds(g.hookY)) continue;
+          // Aucun mur traversé, même en tirant de l'autre côté.
+          expect(g.hookX, x > 200 ? greaterThan(p.xAt(g.hookY) - p.halfAt(g.hookY)) : lessThan(p.wallAt(g.hookY)));
+          for (final f in g.fishes.where((f) => !f.s.boss && !f.mount && f.carrier == null && p.holds(f.y) && f.y < g.camY + 860)) {
+            expect(f.x, lessThan(p.wallAt(f.y) + 12));
+          }
+        }
+        return g;
+      }
+
+      final fast = through(350), slow = through(60);
+      expect(_depth(fast), greaterThan(_depth(slow) + 6));
+    });
+  }
+
+  test('la mer se sépare d\'elle-même pendant une plongée, jamais près d\'un boss', () {
+    var seen = 0;
+    for (var world = 0; world < 4; world++) {
+      final g = _game(world, 300);
+      g.stats.cards.bosses = false;
+      g.hookLocked = true;
+      final met = <BoostPath>{};
+      for (var i = 0; i < 60 * 150; i++) {
+        g.timeLeft = 30;
+        g.update(1 / 60);
+        met.addAll(g.boosts.paths.where((p) => p.kind == PathKind.couloir));
+      }
+      seen += met.length;
+    }
+    expect(seen, greaterThan(3));
+    final boss = bossLadderOf(0)[7].minDepth;
+    final g = _game(0, boss - 110)..boosts.debugStart('chemins');
+    expect(g.boosts.paths.single.bottom, lessThan(boss * ppm));
+  });
 }

@@ -1,7 +1,7 @@
 part of 'dive_game.dart';
 
-/// Passages accélérés : courant plongeant et grotte (mer), couloir de lave (volcans).
-enum PathKind { courant, grotte, lave }
+/// Passages accélérés : courant plongeant et grotte (mer), couloir de lave (volcans), couloir étroit (là où la mer se sépare).
+enum PathKind { courant, grotte, lave, couloir }
 
 /// Un passage qui serpente vers le bas. Positions en pixels du monde.
 class BoostPath {
@@ -18,7 +18,14 @@ class BoostPath {
   }
 
   /// Demi-largeur : l'entrée est évasée, pour être vue et prise facilement.
-  double halfAt(double y) => half + (kind == PathKind.grotte ? 26 : 34) * (1 - ((y - top) / 150).clamp(0.0, 1.0));
+  double halfAt(double y) => half + switch (kind) { PathKind.grotte => 26, PathKind.couloir => 6, _ => 34 } * (1 - ((y - top) / 150).clamp(0.0, 1.0));
+
+  /// Là où la mer se sépare, un mur de roche sépare le couloir (à droite) du passage plein de poissons (à gauche).
+  static const wall = 30.0;
+  bool holds(double y) => kind == PathKind.couloir && y >= top && y <= bottom;
+
+  /// Face gauche du mur. Il est pointu en haut et en bas.
+  double wallAt(double y) => xAt(y) - halfAt(y) - wall / 2 - wall / 2 * (min(y - top, bottom - y) / 60).clamp(0.0, 1.0);
 }
 
 /// Les façons d'aller plus vite : la jauge d'Élan et son plongeon, dans tous les mondes, puis une par monde.
@@ -105,7 +112,7 @@ class DiveBoosts {
     path = null;
     // Les poissons reprennent un peu sous le point d'arrivée.
     g.nextSpawnY = to + g.size.y * 0.35;
-    paths.removeWhere((p) => p.top > g.hookY && p.top < to + g.size.y * 0.3);
+    paths.removeWhere((p) => p.kind == PathKind.couloir || p.top > g.hookY && p.top < to + g.size.y * 0.3);
     _nextY = max(_nextY, to + g.size.y * 0.8);
     g.flash = max(g.flash, 0.25);
     Feel.heavy();
@@ -127,6 +134,7 @@ class DiveBoosts {
       PathKind.courant => 2.0,
       PathKind.grotte => 1.3,
       PathKind.lave => 1.4 + 1.6 * _heat,
+      PathKind.couloir => 2.4,
     };
   }
 
@@ -211,6 +219,8 @@ class DiveBoosts {
       case 'plongeon':
         elan = 1;
         askPlunge(0);
+      case 'chemins':
+        _addFork(y, g.stats.descentSpeed * ppm);
       case 'courant' || 'grotte' || 'lave':
         _addPath(PathKind.values.byName(what), y, g.stats.descentSpeed * ppm * 12);
         g.hookX = g.targetX = paths.first.xAt(y);
@@ -273,6 +283,13 @@ class DiveBoosts {
     if (horizon < _nextY || _bossNear) return;
     final v = g.stats.descentSpeed * ppm;
     final y = max(_nextY, horizon);
+    // De temps en temps, la mer se sépare en deux chemins.
+    if (_forkAt < 0) _forkAt = y / ppm + 40 + 60 * _rng.nextDouble();
+    if (_level >= 6 && y / ppm >= _forkAt && _addFork(y, v)) {
+      _forkAt = paths.last.bottom / ppm + 200 + 150 * _rng.nextDouble();
+      _nextY = paths.last.bottom + v * 6;
+      return;
+    }
     _count++;
     var end = y;
     switch (g.realm) {
@@ -311,7 +328,7 @@ class DiveBoosts {
     final bottom = min(y + length, _limit - 4 * ppm);
     if (bottom - y < 14 * ppm) return y;
     final v = g.stats.descentSpeed * ppm * (kind == PathKind.grotte ? 1.3 : 2.2);
-    final half = switch (kind) { PathKind.courant => 46.0, PathKind.grotte => 58.0, PathKind.lave => 76.0 };
+    final half = switch (kind) { PathKind.courant => 46.0, PathKind.grotte => 58.0, _ => 76.0 };
     // Une grotte s'ouvre sur un côté, puis revient au milieu.
     final center = kind == PathKind.grotte ? _w / 2 : _w * (0.42 + 0.16 * _rng.nextDouble());
     final p = BoostPath(kind, y, bottom, center, _w * (kind == PathKind.lave ? 0.17 : 0.22), max(13 * ppm, v * 1.8),
@@ -340,11 +357,75 @@ class DiveBoosts {
     return bottom;
   }
 
+  // --- Deux chemins : à gauche large et plein de poissons, à droite étroit et rapide ---
+
+  double _forkAt = -1;
+
+  /// Sépare la mer sous [y], sur six secondes de descente normale. Jamais au-delà d'un boss à battre.
+  bool _addFork(double y, double v) {
+    final bottom = min(y + v * 6, _limit - 4 * ppm);
+    if (bottom - y < 18 * ppm) return false;
+    final p = BoostPath(PathKind.couloir, y, bottom, _w * 0.85 - 4, 10, 20 * ppm, 0, _w * 0.13);
+    paths.add(p);
+    if (_level >= 7) {
+      var side = _rng.nextBool() ? 1.0 : -1.0;
+      for (var yy = y + 10 * ppm; yy < bottom - 5 * ppm; yy += 9 * ppm) {
+        side = -side;
+        g.hazards.add(HazardObj(Hazard.oursins, p.xAt(yy) + side * (p.half - 4), yy));
+      }
+    }
+    for (var i = 1; i <= 2; i++) {
+      final yy = y + (bottom - y) * i / 3;
+      g.chests.add(Chest(ChestTier.bouteille, _w * (0.1 + 0.45 * _rng.nextDouble()), yy));
+    }
+    return true;
+  }
+
+  /// Le passage de gauche à la hauteur [y] : on y croise presque deux fois plus de poissons.
+  bool crowded(double y) => paths.any((p) => p.holds(y));
+
+  /// Les murs des deux chemins retiennent l'hameçon. Le côté se choisit en arrivant à la pointe du mur.
+  double hold(double x) {
+    for (final p in paths) {
+      if (!p.holds(g.hookY)) continue;
+      if (p.entered == 0) {
+        p.entered = g.clock;
+        if (x >= p.xAt(g.hookY) - p.halfAt(g.hookY) - BoostPath.wall / 2) {
+          path = p;
+          Feel.medium();
+          Feel.play(Sfx.plouf, volume: 0.5);
+        }
+      }
+      final c = p.xAt(g.hookY), h = p.halfAt(g.hookY) - 9;
+      return identical(p, path) ? x.clamp(c - h, min(c + h, _w - 14)) : min(x, p.wallAt(g.hookY) - 9);
+    }
+    return x;
+  }
+
+  /// Poissons et trésors restent du côté gauche.
+  void _keepLeft() {
+    for (final p in paths) {
+      if (p.kind != PathKind.couloir) continue;
+      for (final f in g.fishes) {
+        if (f.s.boss || f.mount || f.carrier != null || !p.holds(f.y) || g.caughtFish.contains(f)) continue;
+        final most = p.wallAt(f.y) - f.len * 0.5;
+        if (f.x > most) {
+          f.x = most;
+          f.dir = -1;
+        }
+      }
+      for (final c in g.chests) {
+        if (!c.taken && p.holds(c.y) && !identical(p, path)) c.x = min(c.x, p.wallAt(c.y) - 24);
+      }
+    }
+  }
+
   /// Vrai si [y] tombe dans un passage : les dangers au hasard n'y apparaissent pas.
   bool covers(double y) => paths.any((p) => y > p.top - 60 && y < p.bottom + 30);
 
   void _updatePaths(double dt) {
-    paths.removeWhere((p) => p.bottom < g.camY - 200);
+    paths.removeWhere((p) => p.bottom < g.camY - 200 || (_bossNear && p.kind == PathKind.couloir && !identical(p, path)));
+    _keepLeft();
     final y = g.hookY, x = g.hookX;
     for (final p in paths) {
       if (!p.done && p.top < g.camY + g.size.y * 0.85) {
@@ -353,6 +434,8 @@ class DiveBoosts {
             _teach('courant', tr('Courant plongeant ! Glisse dedans et suis ses virages', 'Diving current! Slide in and follow its turns'), const Color(0xFFB3E5FC));
           case PathKind.grotte:
             _teach('grotte', tr('Une grotte ! Un coffre t\'attend au bout', 'A cave! A chest awaits at the end'), const Color(0xFFFFD166));
+          case PathKind.couloir:
+            _teach('chemins', tr('Deux chemins ! À gauche plein de poissons, à droite un couloir rapide', 'Two paths! Lots of fish on the left, a fast corridor on the right'), const Color(0xFFFFD166));
           case PathKind.lave:
             _teach('lave', tr('Couloir de lave ! Longe la paroi pour foncer, sans la toucher', 'Lava corridor! Hug the wall to speed up, but don\'t touch it'), const Color(0xFFFFAB40));
         }
@@ -362,7 +445,7 @@ class DiveBoosts {
     if (cur == null) {
       if (_bossNear) return;
       for (final p in paths) {
-        if (p.done || y < p.top || y > p.bottom - 3 * ppm) continue;
+        if (p.done || p.kind == PathKind.couloir || y < p.top || y > p.bottom - 3 * ppm) continue;
         // Un courant se prend n'importe où ; la grotte et la lave, seulement par leur entrée.
         if (p.kind != PathKind.courant && y > p.top + 5 * ppm) continue;
         if ((x - p.xAt(y)).abs() > p.halfAt(y) - (p.kind == PathKind.courant ? 6 : 10)) continue;
@@ -383,6 +466,8 @@ class DiveBoosts {
       case PathKind.courant:
         // Sorti du courant : il reste là, on peut y revenir.
         if (off.abs() > h + 10) path = null;
+      case PathKind.couloir:
+        break;
       case PathKind.grotte:
         if (off.abs() > h - 8) {
           final wall = cur.xAt(y) + off.sign * (h - 9);
@@ -462,6 +547,7 @@ class DiveBoosts {
     if (_bossNear || dx > f.len * 0.36 || dy < -26 || dy > 34) return;
     final to = min(g.hookY + 100 * ppm * _far, _limit);
     if (to < g.hookY + 20 * ppm) return;
+    paths.removeWhere((p) => p.kind == PathKind.couloir);
     _rideFrom = g.hookY;
     _rideTo = to;
     _rideT = 0;
@@ -535,6 +621,7 @@ class DiveBoosts {
     final to = min(g.hookY + 45 * ppm * _far, _limit);
     if (to < g.hookY + 10 * ppm) return false;
     _meteor = hz;
+    paths.removeWhere((p) => p.kind == PathKind.couloir);
     _rideFrom = g.hookY;
     _rideTo = to;
     _rideT = 0;
@@ -685,6 +772,8 @@ class DiveBoosts {
           _drawCave(canvas, p, left, right, w, y0, y1, alpha);
         case PathKind.lave:
           _drawLava(canvas, p, left, right, y0, y1, alpha);
+        case PathKind.couloir:
+          _drawFork(canvas, p, left, right, w, y0, y1, alpha);
       }
     }
   }
@@ -726,6 +815,40 @@ class DiveBoosts {
             ..strokeCap = StrokeCap.round
             ..strokeJoin = StrokeJoin.round
             ..color = Color.fromRGBO(255, 255, 255, a));
+    }
+  }
+
+  /// Le mur de roche entre les deux chemins, la paroi de droite, et ce qui attend de chaque côté.
+  void _drawFork(Canvas canvas, BoostPath p, List<Offset> left, List<Offset> right, double w, double y0, double y1, double alpha) {
+    _drawStream(canvas, p, left, right, y0, y1, alpha);
+    final (rock, light) = switch (g.realm) {
+      0 => (const Color(0xFF3B4C57), const Color(0xFF6F8794)),
+      1 => (const Color(0xFF4A4A36), const Color(0xFF869060)),
+      2 => (const Color(0xFF3A211C), const Color(0xFFC4572E)),
+      _ => (const Color(0xFF33265C), const Color(0xFF9B7BEA)),
+    };
+    final fill = Paint()..color = rock.withValues(alpha: alpha);
+    final edge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..color = light.withValues(alpha: alpha);
+    final far = [for (final o in left) Offset(p.wallAt(o.dy), o.dy)];
+    canvas.drawPath(_ribbon(far, left), fill);
+    canvas.drawPath(_ribbon(right, [Offset(w + 10, y0), Offset(w + 10, y1)]), fill);
+    canvas.drawPath(_line(far), edge);
+    canvas.drawPath(_line(left), edge);
+    canvas.drawPath(_line(right), edge);
+    if (alpha < 1) return;
+    for (var i = (y0 / 46).floor(); i < y1 / 46; i++) {
+      final y = i * 46.0 + DiveGame._hash(i) * 30;
+      if (y < p.top + 60 || y > p.bottom - 60) continue;
+      canvas.drawCircle(Offset(p.wallAt(y) + 9 + 12 * DiveGame._hash(i * 5 + 2), y), 2.5 + 3.5 * DiveGame._hash(i + 9), Paint()..color = light.withValues(alpha: 0.55));
+    }
+    if (p.top > g.camY + 90) {
+      g._text(canvas, tr('Poissons', 'Fish'), Offset(p.wallAt(p.top) / 2, p.top - 34), size: 20, bold: true, center: true, outline: true, color: const Color(0xFFFFD166));
+      g._text(canvas, tr('Rapide', 'Fast'), Offset(p.center, p.top - 34), size: 20, bold: true, center: true, outline: true, color: const Color(0xFFB3E5FC));
     }
   }
 
