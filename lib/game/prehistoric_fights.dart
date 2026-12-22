@@ -34,6 +34,19 @@ abstract class _HuntFight implements _Fight {
 
   bool get _isApex => fish.s.boss && g.stats.apexMode;
 
+  /// La difficulté suit la barre de capture, jamais le temps : 0 tant qu'elle est presque vide (facile),
+  /// 1 quand elle est pleine (dur).
+  double get _pressure => ((capture - 0.3) / 0.7).clamp(0.0, 1.0);
+
+  /// Cran de difficulté, de 0 à [n], selon la barre.
+  int _ramp(int n) => (_pressure * n).round();
+
+  /// Un mini-jeu est en cours : on le laisse finir avant de capturer le boss.
+  bool get _midRound => false;
+
+  /// Ajoute à la barre, sans dépasser le plein : une erreur ensuite la fait redescendre.
+  void _fill(double x) => capture = min(1.0, capture + x);
+
   void _common(double dt) {
     t += _isApex ? dt * 1.32 : dt;
     if (shake > 0) shake -= dt;
@@ -43,7 +56,7 @@ abstract class _HuntFight implements _Fight {
   }
 
   void _gain(double x, String text, Offset at) {
-    capture += (_isApex ? x * 0.78 : x) / _stamina;
+    _fill((_isApex ? x * 0.78 : x) / _stamina);
     g._floaters.add(_Floater(text, at.dx, at.dy + g.camY, const Color(0xFFFFD166), big: true));
     Feel.medium();
   }
@@ -53,10 +66,17 @@ abstract class _HuntFight implements _Fight {
 
   void _hurt(double x) => capture -= x / sqrt(_stamina);
 
-  /// La barre fuit toute seule de cette part.
-  void _leak(double x) => capture -= x / _stamina;
+  /// La barre fuit toute seule de cette part. Une fois pleine, elle tient jusqu'à la fin du mini-jeu.
+  void _leak(double x) {
+    if (capture < 1) capture -= x / _stamina;
+  }
+
+  /// Mer préhistorique : une seule touche d'un boss et c'est perdu (une carte Seconde chance sauve encore).
+  bool get _fatal => fish.s.boss && fish.s.world == 1;
+  bool _dead = false;
 
   void _bitten(String text) {
+    if (_fatal) _dead = true;
     errors++;
     _hurt(_isApex ? 0.25 : 0.20);
     shake = 0.5;
@@ -69,15 +89,13 @@ abstract class _HuntFight implements _Fight {
   /// Réinitialise les dangers en cours lorsqu'une Seconde chance sauve le joueur.
   void onSecondChance() {}
 
-  /// Au bout de deux minutes le boss s'enrage : la barre fuit de plus en plus, le combat finit toujours.
-  static const _rageAfter = 120.0;
-  double _rageT = 0;
-
   /// Fin du combat : renvoie true si c'est terminé.
   bool _checkEnd() {
-    if (t > _rageAfter && capture < 1) capture -= max(0, t - _rageT) * 0.0008 * (t - _rageAfter);
-    _rageT = t;
-    if (capture >= 1) {
+    if (_dead) {
+      _dead = false;
+      capture = 0;
+    }
+    if (capture >= 1 && !_midRound) {
       g._bossOver(fish, won: true, errors: errors);
       g._boss = null;
       g.hooked = null;
@@ -262,7 +280,7 @@ class _RedZone {
 
 /// Monde 2, premier palier : des zones rouges, par salves de deux à quatre, avec leur cercle qui se referme.
 /// L'anomalocaris accélère de salve en salve, le scorpion frappe toujours des deux pinces,
-/// le dunkleosteus mord une zone énorme. Deux morsures et il s'échappe.
+/// le dunkleosteus mord une zone énorme. Une morsure et il s'échappe.
 class _RedZoneFight extends _ArenaFight {
   _RedZoneFight(super.g, super.fish) {
     capture = 0.36;
@@ -279,7 +297,10 @@ class _RedZoneFight extends _ArenaFight {
   int get _kind => bossRank(fish.s).clamp(0, 2);
 
   /// Temps entre l'apparition d'une zone et sa morsure.
-  double get _fuse => max(0.7, const [1.2, 1.12, 1.05][_kind] - 0.05 * waves);
+  double get _fuse => max(0.7, const [1.2, 1.12, 1.05][_kind] - 0.05 * _ramp(7));
+
+  @override
+  bool get _midRound => state == 1;
 
   /// Où il nage, à sa place (il ne se téléporte jamais).
   Offset get _bossPos => Offset(g.size.x / 2 + sin(t * 0.65) * g.size.x * 0.25, g.size.y * 0.62 + sin(t * 1.15) * g.size.y * 0.1);
@@ -319,7 +340,7 @@ class _RedZoneFight extends _ArenaFight {
     bossAt = _bossPos;
     switch (state) {
       case 0:
-        if (stateT > max(0.2, 0.6 - 0.05 * waves)) _startWave();
+        if (stateT > max(0.2, 0.6 - 0.05 * _ramp(7))) _startWave();
       case 1:
         for (final z in zones) {
           if (!z.spawned && stateT >= z.born) {
@@ -357,15 +378,16 @@ class _RedZoneFight extends _ArenaFight {
     state = 1;
     stateT = 0;
     zones.clear();
+    final level = _ramp(7);
     final a = _area;
     Offset anywhere(double r) => Offset(a.left + r * 0.5 + g.rng.nextDouble() * (a.width - r), a.top + r * 0.5 + g.rng.nextDouble() * (a.height - r));
-    final volleys = _kind == 2 ? 3 : 3 + min(2, waves ~/ 2);
-    final gap = _fuse * (_kind == 0 ? max(0.5, 0.86 - 0.05 * waves) : (_kind == 1 ? 0.8 : 0.78));
+    final volleys = _kind == 2 ? 3 : 3 + min(2, level ~/ 2);
+    final gap = _fuse * (_kind == 0 ? max(0.5, 0.86 - 0.05 * level) : (_kind == 1 ? 0.8 : 0.78));
     for (var v = 0; v < volleys; v++) {
       final born = v * gap, bite = born + _fuse;
       switch (_kind) {
         case 0:
-          final n = waves < 2 ? 2 : (waves < 5 ? 3 : 4);
+          final n = level < 2 ? 2 : (level < 5 ? 3 : 4);
           for (var i = 0; i < n; i++) {
             final r = 54.0 + g.rng.nextDouble() * 24;
             zones.add(_RedZone(anywhere(r), r, born + i * 0.05, bite + i * 0.05, aimed: i == 0));
@@ -376,11 +398,11 @@ class _RedZoneFight extends _ArenaFight {
           zones
             ..add(first)
             ..add(_RedZone(anywhere(r), r, born, bite, pair: first));
-          if (waves >= 3) zones.add(_RedZone(anywhere(50), 50, born + 0.2, bite + 0.2));
+          if (level >= 3) zones.add(_RedZone(anywhere(50), 50, born + 0.2, bite + 0.2));
         default:
           // Une seule gueule, énorme : il faut partir tout de suite.
-          zones.add(_RedZone(anywhere(100), min(a.width * 0.42, 150) + min(16, waves * 4), born, bite, aimed: true));
-          if (waves >= 2) zones.add(_RedZone(anywhere(48), 48, born + 0.15, bite + 0.15));
+          zones.add(_RedZone(anywhere(100), min(a.width * 0.42, 150) + min(16, level * 4), born, bite, aimed: true));
+          if (level >= 2) zones.add(_RedZone(anywhere(48), 48, born + 0.15, bite + 0.15));
       }
     }
     Feel.light();
@@ -475,12 +497,15 @@ class _LaneFight extends _ArenaFight {
 
   /// Préavis lisible et réactif : au moins 0,72 s en normal, un peu plus court (0,55 s min) en Apex.
   double get _warn {
-    final base = 1.22 - 0.08 * _depthRank - 0.045 * waves - (_frenzy ? 0.04 : 0);
+    final base = 1.22 - 0.08 * _depthRank - 0.045 * _ramp(12) - (_frenzy ? 0.04 : 0);
     return (_isApex ? max(0.55, base - 0.14) : max(0.72, base)) * (_chained ? 0.85 : 1) + (_kind == 2 ? 0.3 : 0);
   }
-  double get _speed => g.size.y * min(7.2, 2.0 + 0.30 * _depthRank + 0.38 * waves + (_frenzy ? 0.6 : 0)) * (_kind == 1 ? 0.5 : 1);
-  double get _rest => _chained ? 0 :  max(0.08, 0.42 - 0.045 * waves - (_frenzy ? 0.08 : 0));
-  int get _count => _kind == 1 ? min(2, 1 + waves ~/ 3) : min(_kind == 0 ? 3 : 4, 2 + (waves + _depthRank) ~/ 2 + (_frenzy ? 1 : 0));
+  double get _speed => g.size.y * min(7.2, 2.0 + 0.30 * _depthRank + 0.38 * _ramp(12) + (_frenzy ? 0.6 : 0)) * (_kind == 1 ? 0.5 : 1);
+  double get _rest => _chained ? 0 :  max(0.08, 0.42 - 0.045 * _ramp(12) - (_frenzy ? 0.08 : 0));
+
+  @override
+  bool get _midRound => state != 0;
+  int get _count => _kind == 1 ? min(2, 1 + _ramp(12) ~/ 3) : min(_kind == 0 ? 3 : 4, 2 + (_ramp(12) + _depthRank) ~/ 2 + (_frenzy ? 1 : 0));
 
   @override
   void onSecondChance() {
@@ -608,7 +633,7 @@ class _LaneFight extends _ArenaFight {
       return;
     }
     final introWaves = _depthRank >= 1 ? 3 : 4;
-    if (waves < introWaves && !_frenzy) {
+    if (_ramp(12) < introWaves && !_frenzy) {
       // Début progressif : lignes parallèles sur un seul axe.
       addAxis(waves.isOdd, _count, true);
     } else {

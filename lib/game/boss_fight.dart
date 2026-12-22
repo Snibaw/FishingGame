@@ -116,7 +116,10 @@ class _BossFight implements _Fight {
   int tuto = 0;
   double tutoTime = 0;
 
-  /// La barre se vide de cette part par seconde (plus vite chez les boss profonds et en fin de combat).
+  /// La difficulté suit la barre de capture, jamais le temps : 0 à son niveau de départ ou plus bas, 1 pleine.
+  double get _pressure => ((capture - 0.35) / 0.65).clamp(0.0, 1.0);
+
+  /// La barre se vide de cette part par seconde (plus vite chez les boss profonds et quand elle est haute).
   double get _drain => (_easy ? 0.026 : (0.045 + 0.012 * tier) * const [1.0, 1.15, 1.3][phase - 1] * (0.85 + 0.15 * _rush)) / _stamina;
 
   /// Endurance du boss (lib/data/boss_stars.dart) : plus elle est grande, plus le combat dure.
@@ -125,11 +128,14 @@ class _BossFight implements _Fight {
   /// Ce qu'une erreur retire de la barre.
   void _hurt(double x) => capture = max(0.0, capture - x / sqrt(_stamina));
 
-  /// Le combat accélère avec le temps : les cercles durent moins et arrivent plus vite (jusqu'à ×2,2).
-  double get _rush => (1 + min(_easy ? 0.5 : 1.2, t / (30 * max(1, _stamina)))) * (_twist == _Twist.temper ? 1 + 0.13 * _anger : 1);
+  /// Plus la barre est remplie, plus les cercles sont brefs et arrivent vite.
+  double get _rush => (1 + (_easy ? 0.15 : 0.35) * _pressure) * (_twist == _Twist.temper ? 1 + 0.13 * _anger : 1);
 
   /// Ce qu'un « Parfait » rajoute (multiplié par le combo).
-  double get _perfectGain => (_easy ? 0.085 : 0.042 / (1 + 0.2 * tier)) * (g.stats.apexMode ? 0.8 : 1.0) * _worth / _stamina;
+  double get _perfectGain => (_easy ? 0.085 : 0.042 / (1 + 0.2 * tier)) * (g.stats.apexMode ? 0.8 : 1.0) * _worth * _bonus / _stamina;
+
+  /// Espadon et orques : chaque point touché rapporte davantage (rafale comprise).
+  double get _bonus => switch (_twist) { _Twist.sword => 1.5, _Twist.twins => 1.2, _ => 1 };
 
   /// Ces boss montrent moins de cercles à la fois : chacun rapporte plus.
   double get _worth => switch (_twist) { _Twist.dash => 1.8, _Twist.twins => 1.8, _Twist.sword => 1.6, _Twist.temper => 1.6, _ => 1 };
@@ -151,7 +157,7 @@ class _BossFight implements _Fight {
   double get _gap => _easy ? 0.45 : max(0.16, (0.5 - 0.05 * tier) * const [1.0, 0.85, 0.7][phase - 1] / _rush);
 
   /// Nombre de cercles à la fois.
-  int get _maxPoints => _easy ? 1 : _twist == _Twist.twins || _twist == _Twist.dash ? 2 : _twist == _Twist.temper || _twist == _Twist.sword ? 3 : min(6, const [3, 3, 4][phase - 1] + (tier >= 1 && phase >= 2 ? 1 : 0) + (tier >= 2 ? 1 : 0) + (t > 25 ? 1 : 0));
+  int get _maxPoints => _easy ? 1 : _twist == _Twist.twins || _twist == _Twist.dash ? 2 : _twist == _Twist.temper || _twist == _Twist.sword ? 3 : min(6, const [3, 3, 4][phase - 1] + (tier >= 1 && phase >= 2 ? 1 : 0) + (tier >= 2 ? 1 : 0) + (_pressure > 0.75 ? 1 : 0));
 
   /// Le cercle devient doré à partir de cette part de sa vie : c'est le moment « Parfait ».
   static const perfectFrom = 0.55;
@@ -246,8 +252,9 @@ class _BossFight implements _Fight {
       tutoTime += dt;
       return;
     }
-    // Barre pleine : il est pris, avant que la barre ne se vide de nouveau.
-    if (capture >= 1) {
+    // Barre pleine : on finit d'abord les ronds affichés, la rafale et la charge. Si elle est encore pleine, il est pris.
+    final full = capture >= 1;
+    if (full && !inSalvo && points.isEmpty && chargeWarn <= 0) {
       _win();
       return;
     }
@@ -264,11 +271,11 @@ class _BossFight implements _Fight {
     }
     g.maxDepthPx = max(g.maxDepthPx, g.hookY);
     // Pendant le combat, l'air est figé : seule la barre de capture compte. Elle se vide toute seule.
-    capture -= _drain * dt;
+    if (!full) capture -= _drain * dt;
 
     // Points faibles.
     spawnTimer -= dt;
-    if (spawnTimer <= 0 && !_leaving && points.length < _maxPoints && chargeWarn <= 0 && !(phase == 3 && !_easy && nextCharge <= 0)) {
+    if (spawnTimer <= 0 && !full && !_leaving && !(hasHarpoon && harpoon >= 1) && points.length < _maxPoints && chargeWarn <= 0 && !(phase == 3 && !_easy && nextCharge <= 0)) {
       spawnTimer = _gap * (0.8 + g.rng.nextDouble() * 0.4);
       final h = _spanH;
       // Jamais deux ronds proches : un seul doigt ne doit pas pouvoir toucher les deux. Sans place, on attend.
@@ -307,8 +314,7 @@ class _BossFight implements _Fight {
     }
 
     // Rafale chargée : la première fois on l'explique, ensuite elle part toute seule.
-    if (hasHarpoon && harpoon >= 1 && chargeWarn <= 0) {
-      points.clear();
+    if (hasHarpoon && harpoon >= 1 && !full && points.isEmpty && chargeWarn <= 0) {
       if (harpoonTutorial && !g.harpoonTutoSeen) {
         tuto = 3;
         tutoTime = 0;
@@ -319,7 +325,7 @@ class _BossFight implements _Fight {
     }
 
     // Phase 3 : il charge. Il faut glisser dans le sens de la flèche.
-    if (phase == 3 && !_easy) {
+    if (phase == 3 && !_easy && (!full || chargeWarn > 0)) {
       if (chargeWarn > 0) {
         chargeWarn -= dt;
         if (chargeWarn <= 0) {
@@ -341,9 +347,7 @@ class _BossFight implements _Fight {
 
     // Il ne peut pas nous entraîner plus bas que maxDragM.
     g.hookY = min(g.hookY, startY + maxDragM * ppm);
-    if (capture >= 1) {
-      _win();
-    } else if (capture <= 0) {
+    if (capture <= 0) {
       _lose(tr('Il s\'est échappé…', 'It got away…'));
     }
   }
@@ -479,7 +483,7 @@ class _BossFight implements _Fight {
     }
     salvo.remove(best);
     salvoNext++;
-    capture = min(1.0, capture + (g.stats.apexMode ? 0.016 : 0.02) / _stamina);
+    capture = min(1.0, capture + (g.stats.apexMode ? 0.016 : 0.02) * _bonus / _stamina);
     Feel.light();
     Feel.play(Sfx.ferre, volume: 0.4);
     g._floaters.add(_Floater('${best.n}', p.dx, p.dy + g.camY - 30, const Color(0xFFFFD166), big: true));
@@ -601,7 +605,7 @@ class _BossFight implements _Fight {
 
   void _harpoon() {
     harpoon = 0;
-    capture = min(1.0, capture + (g.stats.apexMode ? 0.2 : 0.25) / _stamina);
+    capture = min(1.0, capture + (g.stats.apexMode ? 0.2 : 0.25) * _bonus / _stamina);
     hitFlash = 0.5;
     g.flash = 0.5;
     _shift -= 6;
@@ -760,8 +764,8 @@ class _BossFight implements _Fight {
             24 + (1 - k) * 43,
             Paint()
               ..style = PaintingStyle.stroke
-              ..strokeWidth = 2
-              ..color = (k >= perfectFrom ? const Color(0xFFFFD166) : const Color(0xFFFFFFFF)).withValues(alpha: 0.3));
+              ..strokeWidth = 1.5
+              ..color = (k >= perfectFrom ? const Color(0xFFFFD166) : const Color(0xFFFFFFFF)).withValues(alpha: 0.13));
       }
     }
     _corners.forEach((i, left) => _drawTentacle(canvas, w, h, i, min(1.0, min(left / 0.5, (9 - left) / 0.4))));

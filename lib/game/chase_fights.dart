@@ -3,7 +3,7 @@ part of 'dive_game.dart';
 /// Monde 2, troisième palier : la traque. Il nage derrière, en grand, et refait exactement le chemin du joueur
 /// avec une seconde de retard, puis de moins en moins. S'arrêter ou repasser au même endroit, c'est se faire mordre.
 /// Ses écailles dorées flottent un peu partout : les attraper l'épuise, et force à bouger.
-/// L'hélicoprion laisse des scies derrière lui, le mosasaure coupe parfois au plus court, le mégalodon accélère trois fois.
+/// L'hélicoprion laisse des scies derrière lui, le mégalodon te fonce parfois dessus, le mosasaure accélère trois fois.
 class _TrackerFight extends _ArenaFight {
   _TrackerFight(super.g, super.fish) {
     capture = 0.3;
@@ -24,13 +24,13 @@ class _TrackerFight extends _ArenaFight {
   final List<(Offset, double)> _saws = [];
   double _nextSaw = 2.5;
 
-  /// Raccourci du mosasaure ou accélération du mégalodon : prévenu, puis en cours.
+  /// Ruée du mégalodon ou accélération du mosasaure : prévenu, puis en cours.
   double _warnT = 0, _rush = 0, _nextCut = 4;
   int _rushes = 0;
 
   bool get _drops => fish.s.id == 'boss_helicoprion';
-  bool get _cuts => fish.s.id == 'boss_mosasaure';
-  bool get _speeds => fish.s.id == 'boss_megalodon';
+  bool get _cuts => fish.s.id == 'boss_megalodon';
+  bool get _speeds => fish.s.id == 'boss_mosasaure';
 
   /// Il traque en ce moment (la gueule du dernier palier met la traque en pause).
   bool get _chasing => true;
@@ -81,7 +81,7 @@ class _TrackerFight extends _ArenaFight {
   }
 
   void _chase(double dt) {
-    capture += dt * 0.006;
+    _fill(dt * 0.006);
     // Il revient peu à peu sur nos talons.
     final wanted = _rush > 0 && _speeds ? 0.42 : _lag;
     _lagNow += (wanted - _lagNow).clamp(-0.45 * dt, 0.9 * dt);
@@ -96,7 +96,7 @@ class _TrackerFight extends _ArenaFight {
         _nextCut = 3.6 + g.rng.nextDouble() * 1.6;
         _warnT = 0.55;
         Feel.medium();
-        g._showBanner(tr('Il coupe !', 'It cuts across!'), 0.9, const Color(0xFFFF8A65));
+        g._showBanner(tr('Il te fonce dessus !', 'It charges at you!'), 0.9, const Color(0xFFFF8A65));
       }
     } else if (_speeds && _rushes < 3 && capture > 0.42 + 0.18 * _rushes) {
       _rushes++;
@@ -161,26 +161,26 @@ class _TrackerFight extends _ArenaFight {
 
   @override
   Offset? ideal() {
-    // Vers l'écaille la plus proche, sinon en rond, en contournant l'endroit où il sera dans un instant.
-    final goal = _scales.isEmpty
-        ? Offset(g.size.x / 2 + cos(_clock * 1.6) * g.size.x * 0.36, g.size.y * 0.55 + sin(_clock * 1.6) * g.size.y * 0.24)
-        : _scales.map((s) => s.$1).reduce((a, b) => (a - hook).distance < (b - hook).distance ? a : b);
-    final danger = [_head, for (var k = 0.1; k <= 0.5; k += 0.1) _pathAt(_clock - _lagNow + k), if (_cuts && _rush > 0) _head + (hook - _head) * 0.5];
-    var best = goal, bestScore = double.infinity;
-    for (var i = 0; i < 24; i++) {
-      final p = _inside(hook + Offset.fromDirection(i * pi / 12, min(130.0, max(40.0, (goal - hook).distance))));
-      var score = (p - goal).distance / 300;
-      for (final d in danger) {
-        final near = _StrokeFight._distTo(d, hook, p);
-        if (near < 70) score += (70 - near) / 35;
-      }
-      for (final (s, _) in _saws) {
-        final near = _StrokeFight._distTo(s, hook, p);
-        if (near < 42) score += 2;
-      }
-      if (score < bestScore) {
-        bestScore = score;
-        best = p;
+    // En rond, en changeant de rayon (ou de sens) pour éviter les scies, sa tête et sa ruée.
+    final c = Offset(g.size.x / 2, g.size.y * 0.55);
+    final from = atan2((hook.dy - c.dy) / 1.5, hook.dx - c.dx);
+    final soon = [_head, for (var k = 0.1; k <= 0.4; k += 0.1) _pathAt(_clock - _lagNow + k), if (_cuts && _rush > 0) _head + (hook - _head) * 0.6];
+    var best = hook, bestScore = double.infinity;
+    for (final turn in _drops ? const [0.15, 0.25, 0.4, -0.25] : const [0.6, 0.9, 1.3, -0.9]) {
+      for (final radius in const [0.36, 0.28, 0.43, 0.2, 0.12]) {
+        final p = _inside(c + Offset(cos(from + turn), sin(from + turn) * 1.5) * (g.size.x * radius));
+        var score = (turn < 0 ? 1.5 : 0.0) + (radius - 0.34).abs() * 2;
+        for (final d in soon) {
+          final near = _StrokeFight._distTo(d, hook, p);
+          if (near < 75) score += (75 - near) / 20;
+        }
+        for (final (s, _) in _saws) {
+          if (_StrokeFight._distTo(s, hook, p) < 46) score += 4;
+        }
+        if (score < bestScore) {
+          bestScore = score;
+          best = p;
+        }
       }
     }
     return best;
@@ -273,7 +273,6 @@ class _EyesFight extends _ArenaFight {
   /// 0 noir complet, 1 les yeux, 2 la charge.
   int state = 0;
   double stateT = 0;
-  int _dodged = 0;
   final List<_Eyes> _eyes = [];
 
   /// Charge en cours : départ, direction, et si elle a déjà mordu.
@@ -283,10 +282,13 @@ class _EyesFight extends _ArenaFight {
   /// Coup de pinces du jaekelopterus, à l'opposé, juste après.
   bool _claws = false;
 
-  double get _wait => max(0.52, 1.15 - 0.055 * _dodged - (_isApex ? 0.15 : 0)) + (_kind == 1 ? 0.35 : 0);
+  @override
+  bool get _midRound => state != 0;
+
+  double get _wait => max(0.52, 1.15 - 0.055 * _ramp(11) - (_isApex ? 0.15 : 0)) + (_kind == 1 ? 0.35 : 0);
 
   /// Moment où ses yeux rougissent : la direction est choisie, il faut bouger.
-  double get _lockAt => _wait - max(0.29, 0.46 - 0.018 * _dodged);
+  double get _lockAt => _wait - max(0.29, 0.46 - 0.018 * _ramp(11));
   double get _bodyLen => min(g.size.x * 0.75, 300);
   static const _half = 46.0;
   double get _reach => g.size.y * 1.3;
@@ -319,7 +321,7 @@ class _EyesFight extends _ArenaFight {
     stateT += dt;
     switch (state) {
       case 0:
-        if (stateT > max(0.25, 0.7 - 0.04 * _dodged)) _open();
+        if (stateT > max(0.25, 0.7 - 0.04 * _ramp(11))) _open();
       case 1:
         final real = _eyes.firstWhere((e) => e.real);
         if (_kind == 1 && stateT < _lockAt) {
@@ -361,7 +363,6 @@ class _EyesFight extends _ArenaFight {
             return;
           }
           if (!_bit) {
-            _dodged++;
             _gain(0.075, tr('Esquivé !', 'Dodged!'), hook - const Offset(0, 50));
           }
           state = 0;
@@ -400,7 +401,7 @@ class _EyesFight extends _ArenaFight {
 
     _eyes.add(_Eyes(place(), true));
     if (_kind == 2) {
-      for (var i = 0; i < min(4, 2 + _dodged ~/ 4); i++) {
+      for (var i = 0; i < min(4, 2 + _ramp(11) ~/ 4); i++) {
         _eyes.add(_Eyes(place(), false));
       }
     }
@@ -477,7 +478,7 @@ class _EyesFight extends _ArenaFight {
 /// Monde 2, dernier palier : la gueule. Elle prend tout l'écran et se referme par le haut et par le bas :
 /// il faut être dans le trou entre deux dents. Entre deux morsures, il traque comme au troisième palier.
 /// Le trou du shastasaurus est toujours loin, celui du prédateur X change de place au dernier moment,
-/// Thalassa a deux gueules à la suite et ne laisse pas souffler.
+/// Thalassa a deux gueules à la suite, dont le trou change aussi, et ne laisse pas souffler.
 class _JawsFight extends _TrackerFight {
   _JawsFight(super.g, super.fish);
 
@@ -486,13 +487,20 @@ class _JawsFight extends _TrackerFight {
   /// 0 traque, 1 la gueule s'ouvre, 2 elle claque.
   int _state = 0;
   double _stateT = 0;
-  int _bites = 0, _left = 1;
+  int _left = 1;
   double _gap = 0, _gapTo = 0;
   bool _moved = false;
 
-  double get _gapW => (_kind == 0 ? 112.0 : 92.0) - min(24.0, 3.0 * _bites);
-  double get _chaseTime => _kind == 2 ? 0.7 : max(2.2, 3.6 - 0.15 * _bites);
-  double get _warn => max(_kind == 2 ? 0.75 : 0.95, 1.55 - (_kind == 2 ? 0.08 : 0.06) * _bites - (_isApex ? 0.12 : 0)) + (_kind == 1 ? 0.25 : 0);
+  double get _gapW => (_kind == 0 ? 112.0 : 92.0) - min(24.0, 3.0 * _level);
+
+  /// Cran de la morsure, fixé quand la gueule s'ouvre.
+  int _level = 0;
+
+  /// La gueule qui s'ouvre se referme avant la fin.
+  @override
+  bool get _midRound => _state != 0;
+  double get _chaseTime => _kind == 2 ? 0.7 : max(2.2, 3.6 - 0.15 * _ramp(7));
+  double get _warn => max(0.95, 1.55 - 0.06 * _level - (_isApex ? 0.12 : 0)) + (_kind >= 1 ? 0.25 : 0);
   static const _shut = 0.16, _hold = 0.5;
 
   @override
@@ -524,7 +532,7 @@ class _JawsFight extends _TrackerFight {
         _scales.clear();
         _openJaws();
       case 1:
-        if (_kind == 1 && !_moved && _stateT > _warn - 0.72) {
+        if (_kind >= 1 && !_moved && _stateT > _warn - 0.72) {
           _moved = true;
           _gapTo = _pickGap(120, 210);
           Feel.medium();
@@ -544,7 +552,6 @@ class _JawsFight extends _TrackerFight {
           }
         }
         if (_stateT < _shut + _hold) return;
-        _bites++;
         _left--;
         if (_left > 0) return _openJaws();
         _state = 0;
@@ -575,6 +582,7 @@ class _JawsFight extends _TrackerFight {
   }
 
   void _openJaws() {
+    _level = _ramp(7);
     _state = 1;
     _stateT = 0;
     _moved = false;
@@ -593,7 +601,7 @@ class _JawsFight extends _TrackerFight {
   Offset? ideal() => _state == 0 ? (_chasing ? super.ideal() : hook) : Offset(_gapTo, g.size.y * 0.55);
 
   @override
-  String get _hint => _state == 0 && _chasing ? super._hint : tr('Glisse-toi entre ses dents !', 'Slip between its teeth!');
+  String get _hint => _state == 0 && _chasing ? super._hint : tr('Glisse-toi là où il manque des dents !', 'Slip where teeth are missing!');
 
   @override
   void _drawFront(Canvas canvas, double w, double h) {
@@ -601,13 +609,9 @@ class _JawsFight extends _TrackerFight {
     final shut = _state == 2 ? (_stateT < _shut ? Curves.easeIn.transform(_stateT / _shut) : 1 - Curves.easeInOut.transform(((_stateT - _shut - 0.18) / (_hold - 0.18)).clamp(0.0, 1.0))) : 0.0;
     final appear = _state == 1 ? Curves.easeOutCubic.transform((_stateT / 0.3).clamp(0.0, 1.0)) : 1.0;
     final tremble = _state == 1 && _stateT > _warn - 0.35 ? sin(t * 60) * 4 : 0.0;
-    // Le couloir sûr, bien visible.
+    // Tout le fond rougit : rien d'autre que les dents ne montre le passage.
     if (_state == 1) {
-      final r = Rect.fromLTRB(_gap - _gapW / 2, 140, _gap + _gapW / 2, h);
-      canvas.drawRect(r, Paint()..color = const Color(0xFF80DEEA).withValues(alpha: 0.14 + 0.08 * sin(t * 8)));
-      final red = Paint()..color = const Color(0xFFFF3228).withValues(alpha: 0.10 + 0.16 * (_stateT / _warn).clamp(0.0, 1.0));
-      canvas.drawRect(Rect.fromLTRB(0, 140, r.left, h), red);
-      canvas.drawRect(Rect.fromLTRB(r.right, 140, w, h), red);
+      canvas.drawRect(Rect.fromLTRB(0, 140, w, h), Paint()..color = const Color(0xFFFF3228).withValues(alpha: 0.10 + 0.16 * (_stateT / _warn).clamp(0.0, 1.0)));
     }
     final mid = h * 0.56;
     // Le bout des dents : elles se croisent un peu quand la gueule est fermée.
@@ -626,10 +630,8 @@ class _JawsFight extends _TrackerFight {
     final gum = tip + side * tooth;
     final gumPaint = Paint()..shader = Gradient.linear(Offset(0, gum), Offset(0, gum + side * 120), const [Color(0xFFB23A48), Color(0xFF3B0A14)]);
     final l = _gap - _gapW / 2, r = _gap + _gapW / 2;
-    // Le trou traverse aussi la gencive : on est à l'abri sur toute sa hauteur.
-    for (final (a, b) in [(-20.0, l), (r, w + 20)]) {
-      canvas.drawRect(Rect.fromLTRB(a, min(gum, gum + side * 900), b, max(gum, gum + side * 900)), gumPaint);
-    }
+    // La gencive est continue : le passage ne se lit qu'aux dents qui manquent.
+    canvas.drawRect(Rect.fromLTRB(-20, min(gum, gum + side * 900), w + 20, max(gum, gum + side * 900)), gumPaint);
     void row(double from, double to) {
       final n = max(1, ((to - from) / 46).round());
       final tw = (to - from) / n;

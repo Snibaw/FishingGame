@@ -50,7 +50,7 @@ class _AbyssSonarFight extends _HuntFight {
     }
 
     // Ne fait jamais demi-tour tant qu'il ne touche pas un bord ; au rebond, il change de direction et de vitesse.
-    final baseSpeed = (_isApex ? 0.432 : 0.32) * (_phase == 2 ? 1.24 : 1.0);
+    final baseSpeed = (_isApex ? 0.432 : 0.32) * (_phase == 2 ? 1.24 : 1.0) * (0.85 + 0.3 * _pressure);
     final dir = _targetVel >= 0 ? 1.0 : -1.0;
     _targetVel = dir * baseSpeed * _speedFactor;
 
@@ -71,7 +71,7 @@ class _AbyssSonarFight extends _HuntFight {
 
     final inZone = (_cursor - _target).abs() <= _zoneHalf;
     if (inZone) {
-      capture += dt * (_isApex ? 0.21 : 0.25);
+      _fill(dt * (_isApex ? 0.21 : 0.25));
       if (_vibTimer <= 0) {
         _vibTimer = 0.16;
         Feel.light();

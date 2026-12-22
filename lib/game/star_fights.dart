@@ -75,15 +75,18 @@ class _DriftFight extends _StarFight {
   int get _kind => bossRank(fish.s).clamp(0, 2);
 
   final List<Offset> _nodes = [], _traps = [];
-  int _next = 0, _sets = 0;
+  int _next = 0;
   double _turn = 0, _way = 1, _left = 0, _full = 1, _wait = 0.7, _swap = 0, _comet = 0;
 
   /// Étoile qui change de place : d'où elle part, et l'avancée de son voyage.
   int _moving = -1;
   double _fade = 1;
 
-  int get _count => min(7, 4 + _sets ~/ 2);
-  double get _spin => (0.24 + 0.045 * _sets) * _way;
+  int get _count => min(7, 4 + _ramp(10) ~/ 2);
+
+  @override
+  bool get _midRound => _nodes.isNotEmpty;
+  double get _spin => (0.24 + 0.045 * _ramp(10)) * _way;
 
   Offset _at(Offset p, [double ahead = 0]) {
     final a = _turn + _spin * ahead, c = cos(a), s = sin(a);
@@ -126,10 +129,10 @@ class _DriftFight extends _StarFight {
     for (var i = 0; i < _count; i++) {
       _nodes.add(_free());
     }
-    for (var i = 0; i < min(3, 1 + _sets ~/ 3) + (_isApex ? 1 : 0); i++) {
+    for (var i = 0; i < min(3, 1 + _ramp(10) ~/ 3) + (_isApex ? 1 : 0); i++) {
       _traps.add(_free());
     }
-    _full = _left = (1.6 + 0.62 * _count + (_kind == 2 ? 0.8 : 0)) * _ease * max(0.72, 1 - 0.035 * _sets);
+    _full = _left = (1.6 + 0.62 * _count + (_kind == 2 ? 0.8 : 0)) * _ease * max(0.72, 1 - 0.035 * _ramp(10));
   }
 
   @override
@@ -154,7 +157,7 @@ class _DriftFight extends _StarFight {
       _swap -= dt;
       if (_swap <= 0) {
         // Jamais l'étoile qu'on est en train de viser.
-        _swap = max(0.8, 1.5 - 0.08 * _sets);
+        _swap = max(0.8, 1.5 - 0.08 * _ramp(10));
         final later = [for (var i = _next + 1; i < _nodes.length; i++) i];
         if (later.isNotEmpty) {
           _moving = later[g.rng.nextInt(later.length)];
@@ -190,7 +193,6 @@ class _DriftFight extends _StarFight {
     Feel.light();
     Feel.play(Sfx.clic);
     if (_next < _nodes.length) return;
-    _sets++;
     _gain(0.095, tr('Constellation !', 'Constellation!'), _node(_next - 1));
     Feel.play(Sfx.pieces);
     _again();
@@ -278,7 +280,6 @@ class _SlingFight extends _StarFight {
   /// Tir en cours : direction, et s'il a touché.
   Offset? _shot;
   double _shotT = 0;
-  int _shots = 0;
 
   /// Jet du quasar : angle, et temps depuis son annonce.
   double _jet = 0, _jetT = -1.6;
@@ -293,8 +294,10 @@ class _SlingFight extends _StarFight {
   /// Le contrôle de la gravité aide un peu à prendre de la vitesse.
   double get _grip => (1 + 0.4 * g.stats.gravityControl) * (_isApex ? 0.85 : 1);
 
+  double get _bossSpeed => (0.42 + 0.03 * _ramp(6)) * (_isApex ? 1.25 : 1);
+
   Offset _bossAt([double ahead = 0]) {
-    final a = (_bossT + ahead) * (0.42 + 0.03 * _shots) * (_isApex ? 1.25 : 1);
+    final a = _bossT + ahead * _bossSpeed;
     return Offset(g.size.x / 2 + cos(a) * g.size.x * 0.33, _arena + sin(a) * min(g.size.y * 0.27, 235));
   }
 
@@ -324,14 +327,13 @@ class _SlingFight extends _StarFight {
   @override
   void update(double dt) {
     _tick(dt);
-    _bossT += dt;
+    _bossT += dt * _bossSpeed;
     if (_rest > 0) _rest -= dt;
     final shot = _shot;
     if (shot != null) {
       _shotT += dt;
       _pos += shot * 1500 * dt;
       if ((_pos - _bossAt()).distance < _bossLen * 0.42) {
-        _shots++;
         g.flash = 0.4;
         _gain(0.145, tr('Percuté !', 'Direct hit!'), _bossAt());
         Feel.heavy();
@@ -410,7 +412,7 @@ class _SlingFight extends _StarFight {
         _jetT = -1.8;
       }
     }
-    if (_jetT > _jetWarn + _jetFire) _jetT = -max(0.9, 1.8 - 0.12 * _shots);
+    if (_jetT > _jetWarn + _jetFire) _jetT = -max(0.9, 1.8 - 0.12 * _ramp(6));
   }
 
   @override
@@ -556,10 +558,13 @@ class _MemoryFight extends _StarFight {
   int get _kind => (bossRank(fish.s) - 10).clamp(0, 2);
 
   final List<Offset> _stars = [];
-  int _next = 0, _waves = 0, _wrong = -1;
+  int _next = 0, _wrong = -1;
   double _show = 0, _turn = 0, _left = 0, _full = 1, _wait = 0.7, _oops = 0;
 
-  int get _count => switch (_kind) { 2 => min(8, 6 + 2 * (_waves ~/ 3)), 1 => min(6, 4 + _waves ~/ 2), _ => min(6, 4 + _waves ~/ 3) };
+  int get _count => switch (_kind) { 2 => min(8, 6 + 2 * (_ramp(5) ~/ 3)), 1 => min(6, 4 + _ramp(5) ~/ 2), _ => min(6, 4 + _ramp(5) ~/ 3) };
+
+  @override
+  bool get _midRound => _stars.isNotEmpty;
 
   /// Capricorne : la première moitié est dorée, l'autre bleue.
   bool _blue(int i) => _kind == 2 && i >= _stars.length ~/ 2;
@@ -592,7 +597,7 @@ class _MemoryFight extends _StarFight {
         if (tries % 15 == 14) minD *= 0.92;
       }
     }
-    _show = (0.7 + 0.32 * _count) * _ease * max(0.62, 1 - 0.05 * _waves);
+    _show = (0.7 + 0.32 * _count) * _ease * max(0.62, 1 - 0.05 * _ramp(5));
     _full = _left = 1.6 + 0.75 * _count;
     Feel.medium();
   }
@@ -646,13 +651,12 @@ class _MemoryFight extends _StarFight {
       Feel.light();
       Feel.play(Sfx.clic);
       if (_next == _stars.length) {
-        _waves++;
         _gain(0.07, tr('Constellation !', 'Constellation!'), _c - const Offset(0, 90));
         Feel.play(Sfx.pieces);
         _stars.clear();
         _wait = 0.55;
       } else {
-        capture += 0.022;
+        _fill(0.022);
       }
       return;
     }
@@ -716,9 +720,15 @@ class _CrunchFight extends _StarFight {
   int _next = 0, _cycles = 0;
   bool _held = false;
 
-  int get _count => min(8, 5 + _cycles ~/ 2);
-  double get _expand => (switch (_kind) { 0 => 2.6, _ => 1.9 } + 0.42 * _count) * _ease * max(0.72, 1 - 0.045 * _cycles);
-  double get _rewind => (0.7 + 0.36 * _count) * _ease * max(0.75, 1 - 0.04 * _cycles);
+  int get _count => min(8, 5 + _level ~/ 2);
+
+  /// Cran de la manche, fixé quand ses étoiles apparaissent.
+  int _level = 0;
+
+  @override
+  bool get _midRound => _state != 0;
+  double get _expand => (switch (_kind) { 0 => 2.6, _ => 1.9 } + 0.42 * _count) * _ease * max(0.72, 1 - 0.045 * _level);
+  double get _rewind => (0.7 + 0.36 * _count) * _ease * max(0.75, 1 - 0.04 * _level);
   double get _collapse => _kind == 0 ? 1.7 : 2.4;
 
   /// Rayon de la zone qui avale tout pendant l'effondrement.
@@ -742,6 +752,7 @@ class _CrunchFight extends _StarFight {
   }
 
   void _deal() {
+    _level = _ramp(5);
     _stars.clear();
     _trail.clear();
     _next = 0;
@@ -814,7 +825,7 @@ class _CrunchFight extends _StarFight {
     final i = _state == 1 ? _next : _stars.length - 2 - _next;
     if (i < 0 || i >= _stars.length || (_at(i) - p).distance > 36) return;
     _next++;
-    capture += 0.008;
+    _fill(0.008);
     Feel.light();
     Feel.play(Sfx.clic);
     if (_state == 1 && _next == _stars.length) {

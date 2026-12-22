@@ -29,14 +29,17 @@ class _BlindFight extends _HuntFight {
   final List<_Spot> spots = [];
   bool _hunting = false;
   double _wait = 0.9, _age = 9, _wave = 9;
-  int _rounds = 0;
+
+  /// La chasse en cours se finit : tous ses points.
+  @override
+  bool get _midRound => _hunting;
 
   /// Points éteints dont l'éclat finit de s'effacer.
   final List<_Spot> _gone = [];
 
   int get _kind => (bossRank(fish.s) - 10).clamp(0, 2);
   /// Durée d'un éclat : tous les points à la fois, un par un (grande-gueule) ou en deux groupes (calmar colossal).
-  double get _flash => switch (_kind) { 1 => max(0.26, 0.4 - 0.015 * _rounds), 2 => max(0.5, 0.75 - 0.03 * _rounds), _ => max(0.38, 0.6 - 0.02 * _rounds) } * (_isApex ? 0.85 : 1);
+  double get _flash => switch (_kind) { 1 => max(0.26, 0.4 - 0.015 * _ramp(5)), 2 => max(0.5, 0.75 - 0.03 * _ramp(5)), _ => max(0.38, 0.6 - 0.02 * _ramp(8)) } * (_isApex ? 0.85 : 1);
   int get _count => _kind == 2 ? 6 : 3 + (capture > 0.5 ? 1 : 0) + (capture > 0.75 ? 1 : 0);
 
   /// Fin des éclats, puis fin de la manche.
@@ -68,7 +71,7 @@ class _BlindFight extends _HuntFight {
       if (_wait <= 0) _ping();
     } else {
       _age += dt;
-      _leak(dt * (0.016 + 0.002 * min(_rounds, 8)));
+      _leak(dt * (0.016 + 0.002 * _ramp(8)) * const [1.0, 0.0, 1 / 3][_kind]);
       // Le deuxième éclat du calmar colossal, loin de lui.
       if (_kind == 2 && _age >= spots.last.from && _age - dt < spots.last.from) Feel.light();
       if (_age > _time) {
@@ -88,7 +91,7 @@ class _BlindFight extends _HuntFight {
     final f = _flash, n = _count;
     if (_kind == 1) {
       // Sa lanterne passe d'un point à l'autre, bons et leurres mêlés.
-      final decoys = [for (var i = 0; i < n + 1 + min(_rounds, 2); i++) i >= n]..shuffle(g.rng);
+      final decoys = [for (var i = 0; i < n + 1 + min(_ramp(5), 2); i++) i >= n]..shuffle(g.rng);
       spots.addAll([for (final (i, d) in decoys.indexed) _Spot(_c, decoy: d, from: i * f, to: (i + 1) * f)]);
     } else {
       spots.addAll([for (var i = 0; i < n; i++) if (_kind == 2 && i >= 3) _Spot(_c, from: f + 0.25, to: 2 * f + 0.25) else _Spot(_c, to: f)]);
@@ -101,7 +104,6 @@ class _BlindFight extends _HuntFight {
     _hunting = true;
     _age = 0;
     _wave = 0;
-    _rounds++;
     Feel.medium();
     Feel.play(Sfx.accroche, volume: 0.5);
   }
@@ -135,7 +137,7 @@ class _BlindFight extends _HuntFight {
     _hunting = false;
     _toC = Offset(g.size.x * (0.44 + 0.12 * g.rng.nextDouble()), g.size.y * (0.44 + 0.16 * g.rng.nextDouble()));
     // Le cachalot laisse de moins en moins souffler : à la fin il revient presque aussitôt.
-    _wait = _kind == 0 ? max(0.18, 1.7 - 0.17 * _rounds) * (0.85 + 0.3 * g.rng.nextDouble()) : max(0.4, 0.75 - 0.03 * _rounds);
+    _wait = _kind == 0 ? max(0.18, 1.7 - 0.17 * _ramp(8)) * (0.85 + 0.3 * g.rng.nextDouble()) : max(0.4, 0.75 - 0.03 * _ramp(5));
   }
 
   @override
@@ -265,20 +267,25 @@ class _StrokeFight extends _HuntFight {
   int _next = 0;
   bool _drawing = false;
   final List<Offset> _trail = [];
+  @override
+  bool get _midRound => _open;
+
   double _left = 0, _full = 1, _wait = 0.8, _turn = 0, _move = 0, _slash = 0, _curl = 0;
   List<Offset> _slashPath = const [];
-  int _strokes = 0;
 
   int get _kind => (bossRank(fish.s) - 13).clamp(0, 2);
   bool get _open => _wait <= 0;
-  int get _count => (4 + _strokes ~/ 2 + (_kind == 0 ? 0 : 1)).clamp(4, _kind == 0 ? 6 : 7);
-  double get _spin => switch (_kind) { 1 => 0.28 + 0.03 * _strokes, 2 => 0.36 + 0.04 * _strokes, _ => 0 };
+  /// Cran de la manche, fixé quand ses numéros apparaissent.
+  int _level = 0;
+
+  int get _count => (4 + _level ~/ 2 + (_kind == 0 ? 0 : 1)).clamp(4, _kind == 0 ? 6 : 7);
+  double get _spin => switch (_kind) { 1 => 0.28 + 0.03 * _level, 2 => 0.36 + 0.04 * _level, _ => 0 };
 
   @override
   double get _len => min(g.size.x * 0.82, 330);
 
   Offset get _center {
-    final amp = min(1.0, 0.35 + 0.1 * _strokes) * (_kind == 0 ? 1 : 0.35);
+    final amp = min(1.0, 0.35 + 0.1 * _level) * (_kind == 0 ? 1 : 0.35);
     return Offset(g.size.x / 2 + sin(_move * 1.1) * g.size.x * 0.13 * amp, g.size.y * 0.53 + sin(_move * 1.7) * 60 * amp);
   }
 
@@ -322,13 +329,14 @@ class _StrokeFight extends _HuntFight {
       if (_open) _newPoints();
     } else {
       _left -= dt;
-      _leak(dt * 0.014);
+      _leak(dt * 0.014 / 3);
       if (_left <= 0) _fail(_kind == 0 ? tr('Il se referme !', 'It closes up!') : tr('Trop lent !', 'Too slow!'), 0.1);
     }
     _checkEnd();
   }
 
   void _newPoints() {
+    _level = _ramp(8);
     final n = _count;
     _next = 0;
     pts.clear();
@@ -358,9 +366,9 @@ class _StrokeFight extends _HuntFight {
     }
     // De quoi chercher les numéros, puis de quoi tracer. Le temps se resserre un peu à chaque coup réussi.
     _full = _left = switch (_kind) {
-      0 => max(2.0 + 0.32 * n, 2.3 + 0.46 * n - 0.1 * _strokes),
-      1 => max(2.4 + 0.5 * n, 3.0 + 0.6 * n - 0.1 * _strokes),
-      _ => max(3.4 + 0.65 * n, 4.0 + 0.75 * n - 0.1 * _strokes),
+      0 => max(2.0 + 0.32 * n, 2.3 + 0.46 * n - 0.1 * _level),
+      1 => max(2.4 + 0.5 * n, 3.0 + 0.6 * n - 0.1 * _level),
+      _ => max(3.4 + 0.65 * n, 4.0 + 0.75 * n - 0.1 * _level),
     };
     Feel.light();
   }
@@ -402,7 +410,6 @@ class _StrokeFight extends _HuntFight {
       if (_distTo(_at(i), from, p) < _wrongAt) return _fail(tr('Mauvais numéro !', 'Wrong number!'), 0.08);
     }
     if (_next < pts.length) return;
-    _strokes++;
     _slash = 1;
     _slashPath = [for (var i = 0; i < pts.length; i++) _at(i)];
     g.flash = 0.3;

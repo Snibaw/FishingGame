@@ -62,11 +62,16 @@ class _HammerFight extends _ForgeFight {
   int get _kind => bossRank(fish.s).clamp(0, 2);
 
   /// Coup de la pièce en cours (0 à 2), et avancée de l'anneau vers l'or.
-  int _blow = 0, _pieces = 0;
+  /// [_level] : cran de la pièce en cours, fixé à son premier coup.
+  int _blow = 0, _level = 0;
   double _k = 0, _wait = 0.7, _swing = 0;
 
   static const _goldAt = 0.8;
-  double get _speed => (1 + min(0.75, 0.055 * _pieces)) * _pace;
+  double get _speed => (1 + min(0.75, 0.055 * _level)) * _pace;
+
+  /// La pièce en cours se finit : ses trois coups.
+  @override
+  bool get _midRound => _wait <= 0;
 
   /// Durée de l'anneau pour ce coup.
   double get _time => switch (_kind) { 1 => _blow < 2 ? 0.78 : 1.5, _ => 1.12 } / _speed;
@@ -92,6 +97,7 @@ class _HammerFight extends _ForgeFight {
     if (_wait > 0) {
       _wait -= dt;
     } else {
+      if (_blow == 0 && _k == 0) _level = _ramp(9);
       _leak(dt * 0.01);
       _k += dt / _time;
       if (_off > _half) {
@@ -112,7 +118,6 @@ class _HammerFight extends _ForgeFight {
     }
     _k = 0;
     if (++_blow < 3) return _good(0.022, tr('Bien frappé !', 'Good hit!'));
-    _pieces++;
     g.flash = max(g.flash, 0.2);
     _good(0.05, tr('Pièce forgée !', 'Piece forged!'));
     _restart(0.4);
@@ -207,7 +212,6 @@ class _ChimneyFight extends _ForgeFight {
   }
 
   final List<_Chimney> vents = [];
-  int _closed = 0;
 
   int get _kind => (bossRank(fish.s) - 10).clamp(0, 2);
   int get _count => _kind == 2 ? 4 : 3;
@@ -215,7 +219,7 @@ class _ChimneyFight extends _ForgeFight {
   double get _gold => _top - 0.23 * min(1.2, _wide);
 
   void _launch(_Chimney v, int i) {
-    final rush = (1 + min(0.8, 0.028 * _closed)) * _pace;
+    final rush = (1 + min(0.8, 0.028 * _ramp(28))) * _pace;
     v.speed = rush *
         switch (_kind) {
           0 => 0.34,
@@ -282,7 +286,6 @@ class _ChimneyFight extends _ForgeFight {
         v.v = max(0, v.v - 0.12);
         return;
       }
-      _closed++;
       v
         ..v = 0
         ..puff = 1
@@ -382,13 +385,17 @@ class _HeartFight extends _ForgeFight {
 
   final List<_Pulse> pulses = [];
   double _next = 0.8, _beat = 0;
-  int _beats = 0, _hits = 0;
+  int _beats = 0;
 
   /// Battements restants du final de Surtr (-1 : pas encore commencé).
   int _finale = -1;
 
   static const _goldAt = 0.75;
-  double get _rush => (1 + min(0.85, 0.022 * _hits / _stamina)) * _pace;
+  double get _rush => (1 + min(0.85, 0.022 * _ramp(28) / _stamina)) * _pace;
+
+  /// Les anneaux déjà partis arrivent jusqu'au bout.
+  @override
+  bool get _midRound => pulses.any((p) => !p.ghost);
   double get _travel => (_finale > 0 ? 0.85 : 1.35) / _rush;
   double get _gap => (_finale > 0 ? 0.6 : (_pairs ? 1.55 : 1.15)) / _rush;
   bool get _pairs => _finale <= 0 && (_kind == 0 || (_kind == 2 && _beats % 3 == 0));
@@ -414,7 +421,7 @@ class _HeartFight extends _ForgeFight {
       Feel.heavy();
       g._showBanner(tr('Dix battements à fond !', 'Ten beats, full blast!'), 1.4, const Color(0xFFFF5252));
     }
-    if (_next <= 0) {
+    if (_next <= 0 && capture < 1) {
       _beats++;
       _beat = 1;
       Feel.light();
@@ -442,7 +449,6 @@ class _HeartFight extends _ForgeFight {
     final live = pulses.where((q) => !q.ghost && _off(q).abs() <= _half).firstOrNull;
     if (live == null) return _bad(0.06, pulses.any((q) => q.ghost) ? tr('Piégé !', 'Tricked!') : tr('Raté !', 'Missed!'));
     pulses.remove(live);
-    _hits++;
     _good(0.034, tr('Parfait !', 'Perfect!'));
   }
 

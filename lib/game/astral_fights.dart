@@ -129,7 +129,6 @@ class _AstralEclipseFight extends _HuntFight {
   late double camY0;
   double _angle = 0;
   Offset? _star;
-  int _hits = 0;
   bool _armed = false;
   double _beamWarmup = 1.0;
   double _invuln = 0;
@@ -185,7 +184,7 @@ class _AstralEclipseFight extends _HuntFight {
     return best;
   }
 
-  double get _spin => (0.6 + 0.05 * _rank + 0.026 * _hits / _stamina) * (g.stats.apexMode ? 1.1 : 1.0) * (_turns ? 0.85 : 1) * _way;
+  double get _spin => (0.6 + 0.05 * _rank + 0.026 * _ramp(12) / _stamina) * (g.stats.apexMode ? 1.1 : 1.0) * (_turns ? 0.85 : 1) * _way;
   Offset get _center => Offset(g.size.x / 2, g.size.y * 0.52);
   int get _beams => _rank == 0 && !g.stats.apexMode ? 2 : 3;
   int get _obstacleCount => (_coils ? 2 : (_rank == 0 ? 3 : 4)) + (g.stats.apexMode ? 1 : 0);
@@ -289,7 +288,6 @@ class _AstralEclipseFight extends _HuntFight {
       }
     }
     if (_star != null && (hook - _star!).distance < 32) {
-      _hits++;
       final worth = 1 + _tight;
       _gain((0.066 - 0.004 * _rank) * worth, worth > 1.6 ? tr('Étoile serrée ! ×2', 'Tight star! ×2') : tr('Étoile !', 'Star!'), _star!);
       _spawnStar();

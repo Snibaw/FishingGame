@@ -3893,31 +3893,31 @@ class DiveGame extends FlameGame {
         ),
       'preh_traque' => (
           tr('La traque', 'The hunt'),
-          tr('Il refait ton chemin, juste derrière toi.\nNe t\'arrête pas et ne repasse pas au même endroit.\nSes écailles dorées l\'épuisent : attrape-les !', 'It follows your path, right behind you.\nDon\'t stop and don\'t cross your own trail.\nIts golden scales wear it out: grab them!')
+          tr('Il refait ton chemin : ne t\'arrête pas.\nSes écailles dorées l\'épuisent : attrape-les !\nS\'il te touche une fois, c\'est perdu.', 'It follows your path: don\'t stop.\nIts golden scales wear it out: grab them!\nOne touch and it\'s over.')
         ),
       'preh_yeux' => (
           tr('Les yeux dans le noir', 'Eyes in the dark'),
-          tr('On ne voit que ses yeux au bord de l\'écran.\nQuand ils rougissent, il charge droit sur toi :\nécarte-toi tout de suite !', 'You only see its eyes at the edge of the screen.\nWhen they turn red, it charges straight at you:\nmove away at once!')
+          tr('On ne voit que ses yeux au bord de l\'écran.\nQuand ils rougissent, il charge droit sur toi :\nécarte-toi ! Une morsure et c\'est perdu.', 'You only see its eyes at the edge of the screen.\nWhen they turn red, it charges straight at you:\nmove! One bite and it\'s over.')
         ),
       'preh_gueule' => (
           tr('La gueule', 'The jaws'),
-          tr('Sa gueule se referme sur tout l\'écran.\nMets-toi dans le trou entre deux dents,\npuis fuis-le jusqu\'à la morsure suivante.', 'Its jaws close over the whole screen.\nGet into the gap between two teeth,\nthen flee until the next bite.')
+          tr('Sa gueule se referme sur tout l\'écran.\nMets-toi là où il manque des dents.\nUne morsure et c\'est perdu.', 'Its jaws close over the whole screen.\nGet where teeth are missing.\nOne bite and it\'s over.')
         ),
       'preh_zone' => (
           tr('Zones de morsure', 'Bite zones'),
-          tr('Le boss vise des cercles rouges.\nDéplace ton doigt pour en sortir avant qu\'il morde !\nDeux morsures, et il s\'échappe.', 'The boss aims red circles.\nMove your finger out before it bites!\nTwo bites and it gets away.')
+          tr('Le boss vise des cercles rouges.\nDéplace ton doigt pour en sortir avant qu\'il morde !\nUne seule morsure, et il s\'échappe.', 'The boss aims red circles.\nMove your finger out before it bites!\nOne bite and it gets away.')
         ),
       'preh_lane' => (
           tr('Charges en ligne', 'Line charges'),
-          tr('Des couloirs rouges annoncent une charge.\nGlisse vite dans un couloir libre pour esquiver !\nTiens bon pour épuiser le boss.', 'Red lanes announce a charge.\nSlide quickly into a free lane to dodge!\nHold on to wear the boss out.')
+          tr('Des couloirs rouges annoncent une charge.\nGlisse vite dans un couloir libre pour esquiver !\nTouché une fois, c\'est perdu.', 'Red lanes announce a charge.\nSlide quickly into a free lane to dodge!\nOne hit and it\'s over.')
         ),
       'volc_pulse' => (
           tr('Anneau de braise', 'Ember ring'),
-          tr('L\'aiguille tourne sans arrêt.\nTape quand elle passe dans la zone dorée !\nChaque appui accélère et chaque raté coûte du temps.', 'The needle never stops spinning.\nTap when it passes through the golden zone!\nEach tap speeds it up and each miss costs time.')
+          tr('L\'aiguille tourne sans arrêt.\nTape quand elle passe dans la zone dorée !\nChaque réussite accélère et chaque raté coûte du temps.', 'The needle never stops spinning.\nTap when it passes through the golden zone!\nEach hit speeds it up and each miss costs time.')
         ),
       'volc_reverse' => (
           tr('Forge inversée', 'Reversed forge'),
-          tr('La zone dorée bouge sans arrêt.\nÀ chaque clic, l\'aiguille change de sens et accélère !\nReste précis : le chrono ne remonte jamais.', 'The golden zone never stops moving.\nOn each tap, the needle reverses and speeds up!\nBe precise: the timer never goes back up.')
+          tr('La zone dorée bouge sans arrêt.\nÀ chaque clic, l\'aiguille change de sens.\nReste précis : le chrono ne remonte jamais.', 'The golden zone never stops moving.\nOn each tap, the needle reverses!\nBe precise: the timer never goes back up.')
         ),
       'volc_geyser' => (
           tr('Geysers du magma', 'Magma geysers'),

@@ -197,7 +197,12 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 ## Règles à tenir
 
 - Ne jamais réduire les gains : rendre plus dur et mieux récompenser.
-- Un boss est toujours progressif, simple au début et très dur à la fin. Aucune carte ne le facilite.
+- La difficulté d'un boss suit sa barre de capture, jamais le temps : presque vide c'est facile, presque pleine c'est dur.
+  On a toujours une deuxième chance. Aucune carte ne le facilite.
+- Un mini-jeu commencé se finit avant la capture ou le changement de phase. Barre encore pleine à la fin : il est pris.
+  Une erreur la fait redescendre et le combat continue. Dans le code : `_midRound`, et `_ramp` pour tout ce qui durcit.
+- Perte continue de la barre : nulle pour le requin grande-gueule, divisée par 3 pour les boss de mer qui le suivent.
+- Mer préhistorique : un boss qui touche une fois l'emporte (la carte Seconde chance sauve encore).
 - Pendant une descente accélérée, aucun poisson ordinaire ne gêne.
 - Tous les menus sont grands, défilent et se ferment en touchant à côté.
 - Un niveau vendu a toujours un effet (vérifié par `test/progress_test.dart`).

@@ -300,7 +300,7 @@ class _ThermalForgeFight extends _HuntFight {
 
 /// Boss moyens du Monde 3 (200–350 m) :
 /// L'aiguille tourne en continu. Tape quand elle passe dans la zone dorée.
-/// À chaque appui, la rotation accélère ; à chaque réussite, la zone rétrécit et se déplace.
+/// À chaque réussite, la rotation accélère, la zone rétrécit et se déplace.
 class _VolcanicPulseRingFight extends _HuntFight {
   _VolcanicPulseRingFight(super.g, super.fish) {
     final apex = g.stats.apexMode;
@@ -324,7 +324,6 @@ class _VolcanicPulseRingFight extends _HuntFight {
   double _flash = 0;
   double _pause = 0;
   int _hits = 0;
-  int _taps = 0;
   int _lastPhase = 1;
   double _armDelay = 0.28;
   bool _armed = false;
@@ -415,9 +414,8 @@ class _VolcanicPulseRingFight extends _HuntFight {
       return;
     }
     if (_pause > 0) return;
-    _taps++;
-    // Accélération à chaque appui !
-    _speed = min(1.28, _baseSpeed + _taps / _stamina * 0.025);
+    // Accélération avec la barre.
+    _speed = min(1.28, _baseSpeed + _hits / _stamina * 0.025);
     if (_double && !_half && _inArc(_pos, _zoneStart, _zoneWidth)) {
       _half = true;
       Feel.medium();
@@ -566,7 +564,6 @@ class _VolcanicReverseRingFight extends _HuntFight {
   double _pause = 0;
   double _armDelay = 0.28;
   int _hits = 0;
-  int _taps = 0;
   int _lastPhase = 1;
   bool _armed = false;
 
@@ -650,10 +647,9 @@ class _VolcanicReverseRingFight extends _HuntFight {
       return;
     }
     if (_pause > 0) return;
-    _taps++;
-    // Inversion du sens + accélération à chaque appui !
+    // Inversion du sens à chaque appui, plus vite à mesure que la barre monte.
     _dir = -_dir;
-    _speed = min(1.22, _baseSpeed + _taps / _stamina * 0.022);
+    _speed = min(1.22, _baseSpeed + _hits / _stamina * 0.022);
     final burnt = _burn && _inArc(_pos, _fake, _zoneWidth);
     if (_inArc(_pos, _zoneStart, _zoneWidth)) {
       _hits++;
@@ -787,13 +783,15 @@ class _VolcanicGeyserFight extends _HuntFight {
   late double camY0;
   int _state = 0; // 0 attente, 1 préavis, 2 éruption
   double _stateT = 0;
-  int _waves = 0;
   final List<double> _cols = [];
   Offset? _orb;
 
   int get _rank => (bossRank(fish.s) - 3).clamp(0, 3);
   double get _colW => max(42.0, g.size.x * 0.14);
-  double get _warn => max(0.55, 1.15 - 0.10 * _rank - 0.05 * _waves);
+  double get _warn => max(0.55, 1.15 - 0.10 * _rank - 0.05 * _ramp(7));
+
+  @override
+  bool get _midRound => _state != 0;
   double get _erupt => 0.75;
 
   @override
@@ -837,7 +835,6 @@ class _VolcanicGeyserFight extends _HuntFight {
           _gain(0.11, tr('Refroidi !', 'Cooled down!'), hook - const Offset(0, 45));
         }
         if (capture > 0 && _stateT >= _erupt) {
-          _waves++;
           _gain(0.055, tr('Esquivé !', 'Dodged!'), hook - const Offset(0, 45));
           _cols.clear();
           _orb = null;
@@ -854,7 +851,7 @@ class _VolcanicGeyserFight extends _HuntFight {
     _cols.clear();
     final slots = max(4, (g.size.x / (_colW + 14)).floor());
     final step = g.size.x / slots;
-    final count = min(slots - 1, 2 + (_waves + _rank) ~/ 2);
+    final count = min(slots - 1, 2 + (_ramp(7) + _rank) ~/ 2);
     final idx = List.generate(slots, (i) => i)..shuffle(g.rng);
     final taken = idx.take(count).toList();
     final safe = idx.skip(count).first;
