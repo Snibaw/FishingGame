@@ -4,6 +4,7 @@ import 'package:fishing_evolved/data/crew.dart';
 import 'package:fishing_evolved/data/endgame.dart';
 import 'package:fishing_evolved/data/species.dart';
 import 'package:fishing_evolved/data/variants.dart';
+import 'package:fishing_evolved/game/dive_game.dart';
 import 'package:fishing_evolved/state/crew.dart';
 import 'package:fishing_evolved/state/player.dart';
 import 'package:fishing_evolved/state/profile.dart';
@@ -19,6 +20,18 @@ void main() {
 
   // Un lundi.
   final day = DateTime.utc(2026, 12, 21, 12);
+
+  test('records des équipiers : par monde, et lisibles quand ils sont proches', () {
+    final m = Mate({'name': 'Lila', 'look': {'b': [340, 120]}, 'best': 900});
+    expect([m.depthIn(0), m.depthIn(1), m.depthIn(3)], [340, 120, 0]);
+    // Un jeu pas à jour : seul le premier monde est connu.
+    expect(Mate({'name': 'Tom', 'look': {'n': 3}, 'best': 900}).depthIn(0), 900);
+    final labels = mateRecordLabels([('b', 341), ('a', 340), ('c', 342)], 10, 341 * 10 - 18);
+    expect([for (final l in labels) l.$1], ['a', 'b', 'c']);
+    for (var i = 1; i < labels.length; i++) {
+      expect(labels[i].$3 - labels[i - 1].$3, greaterThanOrEqualTo(15));
+    }
+  });
 
   test('niveaux d\'équipage', () {
     expect(crewLevelOf(0), (1, 0, 200));

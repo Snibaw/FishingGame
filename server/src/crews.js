@@ -167,9 +167,10 @@ async function view(env, me, gifts = false) {
   const now = Date.now(), day = dayOf(now), week = weekOf(now);
   const [members, invites, signs, done] = await env.DB.batch([
     env.DB.prepare(
-      `SELECT c.id, c.name AS crew, c.points AS total, c.flag, p.id AS player, p.name, m.chief, m.points, f.look, r.at, r.state
+      `SELECT c.id, c.name AS crew, c.points AS total, c.flag, p.id AS player, p.name, m.chief, m.points, f.look, r.at, r.state, s.value AS best
        FROM crew_members mine JOIN crews c ON c.id = mine.crew_id JOIN crew_members m ON m.crew_id = c.id
        JOIN players p ON p.id = m.player_id LEFT JOIN profiles f ON f.player_id = p.id LEFT JOIN presence r ON r.player_id = p.id
+       LEFT JOIN scores s ON s.player_id = p.id AND s.board = 'rank_depth'
        WHERE mine.player_id = ? ORDER BY m.points DESC, m.joined_at`,
     ).bind(me.id),
     env.DB.prepare(
@@ -198,6 +199,8 @@ async function view(env, me, gifts = false) {
         points: m.points,
         look: m.look ? JSON.parse(m.look) : null,
         state: m.at && now - m.at < AWAY ? JSON.parse(m.state) : null,
+        // Son record de profondeur, pour les jeux qui ne l'envoient pas encore monde par monde (look.b).
+        best: m.best ?? 0,
       })),
     } : null,
     invites: invites.results.map((i) => ({ id: i.id, name: i.name, by: i.by, level: levelOf(i.points) })),

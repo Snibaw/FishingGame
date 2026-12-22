@@ -772,6 +772,9 @@ class CardEffects {
   bool leviathan = true, bosses = true;
   double recordDepth = 0;
 
+  /// Les records des équipiers dans ce monde (pseudo, mètres) : un repère dans la plongée, sans bonus.
+  List<(String, int)> mateRecords = const [];
+
   /// Niveau du joueur, pour faire arriver les mécaniques de descente une par une (99 : tout est ouvert).
   int mechLevel = 99;
 

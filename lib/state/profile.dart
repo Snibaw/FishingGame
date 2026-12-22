@@ -27,7 +27,7 @@ class Profile {
   static const statNames = ['plongees', 'prises', 'especes', 'variantes', 'boss', 'etoiles', 'or', 'plongee', 'combo', 'coffres', 'm0', 'm1', 'm2', 'm3', 'taille'];
 
   /// Ce que les équipiers voient sur leur bateau.
-  static Map<String, dynamic> look(Player p) => {'c': p.crew.character, 'n': p.level, 'a': p.ascensions, 'k': p.boatSkin.name, 'p': p.charSkin.name};
+  static Map<String, dynamic> look(Player p) => {'c': p.crew.character, 'n': p.level, 'a': p.ascensions, 'k': p.boatSkin.name, 'p': p.charSkin.name, 'b': [for (var w = 0; w < 4; w++) p.bestDepthOf(w).round()]};
 
   static Map<String, dynamic> data(Player p) {
     final fish = p.town.favourite;

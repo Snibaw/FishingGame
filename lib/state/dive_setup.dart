@@ -21,6 +21,10 @@ extension DiveSetup on Player {
     // Chaque boss attend à sa profondeur, dès qu'on l'atteint.
     fx.bosses = true;
     fx.recordDepth = worldBest;
+    fx.mateRecords = [
+      for (final m in Crew.instance.others)
+        if (m.depthIn(world) >= 5) (m.name, m.depthIn(world)),
+    ];
     fx.mechLevel = ascensions > 0 ? 99 : level;
     fx.known = bestiary.keys.toSet();
     fx.knownVariants = {

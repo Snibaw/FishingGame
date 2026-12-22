@@ -392,6 +392,16 @@ void main() {
     hookSkinName = _env('HAMECON', 'classique');
     trailSkinName = _env('TRAINEE', 'classique');
     if (screen == 'plongee') {
+      // Les records d'équipiers (AMIS=32,33,40), et mon record (RECORD=…).
+      if (Platform.environment['AMIS'] case final l?) {
+        Crew.instance.debugShow(player, {
+          'crew': {
+            'name': 'Les Marsouins', 'points': 400,
+            'members': [for (final (i, d) in l.split(',').indexed) {'name': const ['Lila', 'Tom', 'Capitaine Nemo', 'Zoé'][i % 4], 'best': int.parse(d)}],
+          },
+        });
+      }
+      if (Platform.environment['RECORD'] case final r?) player.bestDepth = double.parse(r);
       final game = DiveGame(
         stats: player.prepareDive().copyWith(startDepth: double.parse(_env('PROFONDEUR', '30'))),
         onEnd: (_) {},

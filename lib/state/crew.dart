@@ -24,7 +24,8 @@ class Mate {
         online = j['state'] is Map,
         doing = MateDoing.values.where((d) => d.name == _map(j['state'])['k']).firstOrNull ?? MateDoing.home,
         depth = _whole(_map(j['state'])['d']),
-        what = _map(j['state'])['w'] is String ? _map(j['state'])['w'] as String : '';
+        what = _map(j['state'])['w'] is String ? _map(j['state'])['w'] as String : '',
+        depths = _depths(_map(j['look'])['b'], j['best']);
 
   /// Son marin et son bateau (noms de skins).
   final String name, character, boat;
@@ -39,6 +40,11 @@ class Mate {
   final String what;
   int get coopCount => doing == MateDoing.coop ? int.tryParse(what.split(':').first) ?? 1 : 0;
   String get coopHost => what.contains(':') ? what.substring(what.indexOf(':') + 1) : name;
+
+  /// Son record de profondeur dans chaque monde, en mètres. Un jeu pas à jour ne donne que celui du premier.
+  final List<int> depths;
+  static List<int> _depths(Object? all, Object? first) => all is List ? [for (final d in all.take(4)) _whole(d)] : [_whole(first)];
+  int depthIn(int world) => world < depths.length ? depths[world] : 0;
 
   static Map<String, dynamic> _map(Object? v) => v is Map<String, dynamic> ? v : const {};
   static int _whole(Object? v) => v is num && v.isFinite ? v.toInt() : 0;

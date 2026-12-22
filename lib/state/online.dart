@@ -482,7 +482,7 @@ class Online extends ChangeNotifier implements BoardSource {
     final push = _random(20);
     await _prefs.setString(_pushKey, push);
     // Le profil est plus gros que le reste : il ne part que s'il a changé.
-    final profile = jsonEncode(Profile.data(p));
+    final profile = jsonEncode([Profile.look(p), Profile.data(p)]);
     final body = {
       'base': _base,
       'fmt': Player.saveFormat,

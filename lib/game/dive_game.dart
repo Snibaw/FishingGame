@@ -2842,6 +2842,23 @@ class DiveGame extends FlameGame {
     drawRecordSign(canvas, w, 0, record, clock);
   }
 
+  /// Les records de l'équipage : un tiret à leur profondeur, avec le pseudo.
+  void _drawMateRecords(Canvas canvas, double w, double h) {
+    final records = stats.cards.mateRecords;
+    if (records.isEmpty) return;
+    final own = stats.cards.recordDepth;
+    for (final (name, depth, y) in mateRecordLabels(records, ppm, own > 5 ? own * ppm - 18 : null)) {
+      final line = depth * ppm;
+      // Une étiquette poussée plus bas reste dessinée tant qu'elle est à l'écran.
+      if (max(y + 16, line) < camY || min(y, line) > camY + h) continue;
+      final dash = Paint()..color = const Color(0x99B2EBF2)..strokeWidth = 1.5;
+      for (double x = w - 46; x < w; x += 14) {
+        canvas.drawLine(Offset(x, line), Offset(x + 8, line), dash);
+      }
+      _text(canvas, '$name $depth m', Offset(w - 10, y), size: 11, alignRight: true, outline: true, color: const Color(0xFFB2EBF2));
+    }
+  }
+
   /// La lumière de la lanterne : un grand cercle chaud et doux autour de l'hameçon.
   void _drawLanternLight(Canvas canvas, Offset c, double r, double dark) {
     canvas.drawCircle(
@@ -3540,6 +3557,7 @@ class DiveGame extends FlameGame {
     }
 
     _drawRecordSign(canvas, w);
+    _drawMateRecords(canvas, w, h);
 
     Chest? repChest;
     Chest? repBottle;
@@ -4855,6 +4873,22 @@ class _Floater {
   }
 }
 
+
+/// Où écrire les records de l'équipage, du moins profond au plus profond : juste au-dessus de leur tiret, et plus bas
+/// s'ils sont trop près les uns des autres ou de mon propre record ([own], haut de mon étiquette).
+List<(String, int, double)> mateRecordLabels(List<(String, int)> records, double ppm, [double? own]) {
+  const gap = 15.0;
+  final sorted = [...records]..sort((a, b) => a.$2.compareTo(b.$2));
+  final out = <(String, int, double)>[];
+  var free = double.negativeInfinity;
+  for (final (name, depth) in sorted) {
+    var y = max(depth * ppm - 16, free);
+    if (own != null && (y - own).abs() < gap) y = own + gap;
+    out.add((name, depth, y));
+    free = y + gap;
+  }
+  return out;
+}
 
 /// La planche du record : pendue par une corde à la surface ([surfaceY]), à 7 m dessous, à 80 % de la largeur.
 /// Dessinée pareil sur l'accueil et en plongée, pour qu'il n'y ait pas de faux raccord.

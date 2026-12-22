@@ -26,6 +26,7 @@ L'image arrive dans `/tmp/<ECRAN>.png` : l'ouvrir et la regarder vraiment.
 | `TRAINEE` | nom d'un `TrailSkin`, avec `ECRAN=plongee` | `classique` |
 | `BOSS` | identifiant d'un boss de `species.dart`, avec `ECRAN=plongee` | aucun |
 | `ACCEL` | descente accélérée à montrer : `plongeon`, `courant`, `grotte`, `lave`, `geant`, `meteore`, `trou`, `portail`, `tresor` | aucune |
+| `AMIS`, `RECORD` | records d'équipiers (`32,33,40`) et le mien, avec `ECRAN=plongee` | aucun |
 | `SORTIE` | chemin absolu du PNG | `/tmp/<ECRAN>.png` |
 
 Si l'écran modifié manque, l'ajouter à `_menus`. Un texte change de longueur d'une langue à l'autre : regarder les deux.
