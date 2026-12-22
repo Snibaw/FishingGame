@@ -61,6 +61,15 @@ void _oaths(Player p) => p
 /// Les menus qu'on peut photographier : ajouter ici celui qu'on vient de modifier.
 final Map<String, void Function(BuildContext, Player)> _menus = {
   'ameliorations': showUpgradesSheet,
+  // La fenêtre d'une carte, au milieu d'une liste qu'on parcourt en glissant.
+  'carte': (c, p) {
+    // Des cartes à emplacement et à combo : la fenêtre la plus haute.
+    final list = allCards.where((x) => !x.retired && !x.isSailor && Player.usesSlot(x) && cardTags[x.id] != null && x.maxLevel > 1).take(9).toList();
+    p.cards.addAll(list.map((x) => x.id));
+    p.pearls = 100000;
+    p.cardCopies[list[4].id] = 50;
+    showCardDetail(c, p, list[4], among: list);
+  },
   'cartes': (c, p) {
     // Trois cartes de chaque rareté, celles de départ comprises.
     for (final r in CardRarity.values) {

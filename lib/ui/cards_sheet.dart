@@ -39,6 +39,9 @@ class _CardsBodyState extends State<_CardsBody> {
 
   Player get p => widget.player;
 
+  /// La liste affichée, dans l'ordre du tri : on passe de l'une à l'autre en glissant sur la carte.
+  List<CardDef> _shown = const [];
+
   /// Rangées de cartes déjà construites : une de plus à chaque image à l'ouverture, au lieu de tout d'un coup.
   /// Ensuite, toute la collection est prête : faire défiler ne construit plus rien.
   final _rows = ValueNotifier(1);
@@ -112,7 +115,7 @@ class _CardsBodyState extends State<_CardsBody> {
         listenable: p,
         builder: (context, _) {
           final catalog = allCards.where((c) => (!c.retired && (!c.isSailor || p.sailorsUnlocked)) || p.cards.contains(c.id)).toList();
-          final list = _visible(catalog);
+          final list = _shown = _visible(catalog);
           final next = p.nextCardLevel;
           final up = p.upgradableCards;
           final missing = catalog.where((c) => !p.cards.contains(c.id)).length;
@@ -195,7 +198,7 @@ class _CardsBodyState extends State<_CardsBody> {
   Widget _makeTile(CardDef c, double w) {
     if (!p.cards.contains(c.id)) return _UnknownCard(card: c, width: w);
     return GestureDetector(
-      onTap: () => showCardDetail(context, p, c),
+      onTap: () => showCardDetail(context, p, c, among: [for (final x in _shown) if (p.cards.contains(x.id)) x]),
       // Pas équipée : un voile crème par-dessus (une vraie transparence coûte un calque par carte).
       child: Container(
         foregroundDecoration: Player.usesSlot(c) && !p.isEquipped(c.id)
@@ -261,7 +264,7 @@ class _CardsBodyState extends State<_CardsBody> {
                 itemCount: worn.length + (free > 0 ? 1 : 0),
                 separatorBuilder: (_, _) => const SizedBox(width: 6),
                 itemBuilder: (ctx, i) => i < worn.length
-                    ? GestureDetector(onTap: () => showCardDetail(ctx, p, worn[i]), child: CardToken(card: worn[i], size: 50))
+                    ? GestureDetector(onTap: () => showCardDetail(ctx, p, worn[i], among: worn), child: CardToken(card: worn[i], size: 50))
                     : Container(
                         width: 50,
                         alignment: Alignment.center,
@@ -486,7 +489,15 @@ class _UnknownCard extends StatelessWidget {
 /// Détail d'une carte : la carte en très grand sur fond sombre, « Améliorer » et son coût dessous,
 /// une croix en haut à droite ; toucher à côté de la carte referme.
 /// Carte en grand. Avec [selectLabel] et [onSelect] : un bouton de choix en plus (ex. embarquer un marin).
-Future<void> showCardDetail(BuildContext context, Player player, CardDef c, {String? selectLabel, VoidCallback? onSelect}) {
+/// Avec [among] : glisser sur le côté passe à la carte suivante ou précédente de cette liste.
+Future<void> showCardDetail(BuildContext context, Player player, CardDef c,
+    {String? selectLabel, VoidCallback? onSelect, List<CardDef>? among}) {
+  // La liste est figée à l'ouverture : une carte améliorée ne change pas de place sous le doigt.
+  final cards = among != null && among.contains(c) ? List.of(among) : [c];
+  var index = cards.indexOf(c);
+  // Sens du dernier passage (1 : vers la suivante), et distance parcourue par le doigt.
+  var way = 1;
+  var drag = 0.0;
   return withWallet(context, Navigator.of(context).push(PageRouteBuilder(
     opaque: false,
     barrierColor: const Color(0xD903111F),
@@ -497,20 +508,62 @@ Future<void> showCardDetail(BuildContext context, Player player, CardDef c, {Str
       child: ScaleTransition(scale: Tween(begin: 0.85, end: 1.0).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutBack)), child: child),
     ),
     // Un Material sous la page : sans lui, tout le texte est souligné deux fois en jaune.
-    pageBuilder: (ctx, _, _) => Material(type: MaterialType.transparency, child: ListenableBuilder(
+    pageBuilder: (ctx, _, _) => Material(type: MaterialType.transparency, child: StatefulBuilder(builder: (_, setPage) => ListenableBuilder(
       listenable: player,
       builder: (ctx, _) {
+        void go(int step) {
+          final to = index + step;
+          if (to < 0 || to >= cards.length) return;
+          Feel.select();
+          setPage(() {
+            way = step;
+            index = to;
+          });
+        }
+
+        final c = cards[index];
         final cost = player.cardUpgradeCost(c.id);
         final lv = player.cardLevel(c.id);
         final size = MediaQuery.sizeOf(ctx);
-        final w = min(size.width * 0.82, (size.height - 270) / 1.45);
+        // Le compteur en bas prend un peu de place quand on peut glisser.
+        final foot = cards.length > 1 ? 40.0 : 0.0;
+        final w = min(size.width * 0.82, (size.height - 270 - 2 * foot) / 1.45);
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => Navigator.pop(ctx),
+          onHorizontalDragStart: (_) => drag = 0,
+          onHorizontalDragUpdate: (d) => drag += d.delta.dx,
+          onHorizontalDragEnd: (d) {
+            final speed = d.primaryVelocity ?? 0;
+            if (drag < -50 || speed < -300) {
+              go(1);
+            } else if (drag > 50 || speed > 300) {
+              go(-1);
+            }
+          },
           child: SafeArea(
             child: Stack(
               children: [
-                Center(
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  switchInCurve: Curves.easeOut,
+                  switchOutCurve: Curves.easeIn,
+                  // La nouvelle carte arrive du côté vers lequel on va, l'ancienne part de l'autre.
+                  transitionBuilder: (child, anim) {
+                    final coming = child.key == ValueKey(c.id);
+                    return IgnorePointer(
+                      ignoring: !coming,
+                      child: SlideTransition(
+                        position: Tween(begin: Offset((coming ? way : -way).toDouble(), 0), end: Offset.zero).animate(anim),
+                        child: child,
+                      ),
+                    );
+                  },
+                  child: Padding(
+                  key: ValueKey(c.id),
+                  // Autant en haut : la carte ne monte pas sous les monnaies.
+                  padding: EdgeInsets.symmetric(vertical: foot),
+                  child: Center(
                   // Les boutons (même grisés) ne ferment pas la carte : seul le fond la ferme.
                   child: GestureDetector(onTap: () {}, child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -649,7 +702,32 @@ Future<void> showCardDetail(BuildContext context, Player player, CardDef c, {Str
                       ],
                     ],
                   ),
-                )),
+                )))),
+                if (cards.length > 1)
+                  // En bas : en haut, les monnaies prennent la place.
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      IconButton(
+                        onPressed: index > 0 ? () => go(-1) : null,
+                        icon: const Icon(Icons.chevron_left_rounded, size: 34),
+                        color: Colors.white,
+                        disabledColor: Colors.white24,
+                        tooltip: tr('Carte précédente', 'Previous card'),
+                      ),
+                      Text('${index + 1} / ${cards.length}',
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
+                      IconButton(
+                        onPressed: index < cards.length - 1 ? () => go(1) : null,
+                        icon: const Icon(Icons.chevron_right_rounded, size: 34),
+                        color: Colors.white,
+                        disabledColor: Colors.white24,
+                        tooltip: tr('Carte suivante', 'Next card'),
+                      ),
+                    ]),
+                  ),
                 Positioned(
                   right: 8,
                   top: 8,
@@ -664,7 +742,7 @@ Future<void> showCardDetail(BuildContext context, Player player, CardDef c, {Str
           ),
         );
       },
-    ),
+    )),
   ))));
 }
 

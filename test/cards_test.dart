@@ -71,4 +71,76 @@ void main() {
       await settle();
     }
   });
+
+  testWidgets('glisser sur une carte passe à la suivante ou la précédente, sans dépasser les bouts', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final cards = allCards.where((c) => !c.retired && !c.isSailor).take(3).toList();
+    final p = Player()..cards.addAll(cards.map((c) => c.id));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: Builder(builder: (c) => TextButton(onPressed: () => showCardDetail(c, p, cards[0], among: cards), child: const Text('ouvrir')))),
+    ));
+    Future<void> settle() async {
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }
+
+    await tester.tap(find.text('ouvrir'));
+    await settle();
+    Future<void> swipe(double dx, String expected) async {
+      await tester.drag(find.byType(CardFace), Offset(dx, 0));
+      await settle();
+      expect(find.text(expected), findsOneWidget);
+      expect(find.byType(CardFace), findsOneWidget);
+    }
+
+    expect(find.text('1 / 3'), findsOneWidget);
+    await swipe(200, '1 / 3');
+    await swipe(-200, '2 / 3');
+    await swipe(-200, '3 / 3');
+    await swipe(-200, '3 / 3');
+    await swipe(200, '2 / 3');
+  });
+
+  testWidgets('après une amélioration au niveau max, la carte qui prend la place s\'ouvre', (tester) async {
+    tester.view.physicalSize = const Size(900, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final cards = allCards.where((c) => !c.retired && !c.isSailor && c.maxLevel > 1).take(6).toList();
+    final p = Player()..pearls = 1000000;
+    for (final c in cards) {
+      p.cards.add(c.id);
+      p.cardCopies[c.id] = 50;
+      p.cardLevels[c.id] = c.maxLevel - 1;
+    }
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: Builder(builder: (c) => TextButton(onPressed: () => showCardsSheet(c, p), child: const Text('ouvrir')))),
+    ));
+    Future<void> settle() async {
+      for (var i = 0; i < 80; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }
+
+    await tester.tap(find.text('ouvrir'));
+    await settle();
+    await tester.tap(find.text('À améliorer'));
+    await settle();
+    final grid = find.descendant(of: find.byType(SliverGrid), matching: find.byType(CardFace));
+    // Chaque amélioration retire la première carte : les suivantes avancent d'une place.
+    for (var left = cards.length; left > 0; left--) {
+      expect(grid, findsNWidgets(left));
+      final first = tester.widget<CardFace>(grid.first).card;
+      await tester.tapAt(tester.getCenter(grid.first));
+      await settle();
+      expect(find.byTooltip('Fermer'), findsOneWidget, reason: 'il restait $left cartes');
+      expect(tester.takeException(), isNull);
+      p.upgradeCard(first.id);
+      expect(p.cardLevel(first.id), first.maxLevel);
+      await tester.tap(find.byTooltip('Fermer'));
+      await settle();
+    }
+  });
 }
