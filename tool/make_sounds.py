@@ -127,3 +127,23 @@ for k in range(5):
     deep[at:at + len(d)] += np.sin(2 * np.pi * (300 + 500 * d / 0.12) * d) * env(len(d), 0.005, 0.08) * 0.25
 save('ambiance_fond', seamless(deep, L), 0.2)
 print('ok')
+
+# Moulinet du ferrage : un cliquet bref, de plus en plus aigu à mesure que la barre se remplit.
+for i in range(8):
+    f = 620 * 2 ** (i / 7 * 1.3)
+    n = t(0.07)
+    tick = rng.standard_normal(len(n)) * env(len(n), 0.001, 0.004) * 0.5
+    ring = np.sin(2 * np.pi * f * n) * env(len(n), 0.001, 0.012)
+    ring2 = np.sin(2 * np.pi * f * 2.4 * n) * env(len(n), 0.001, 0.006) * 0.4
+    one = tick + ring + ring2
+    save('moulinet_%d' % i, mix((0, one), (0.032, one * 0.6)), 0.55)
+
+# Battement de cœur, quand la barre est presque vide : « boum-boum » assez haut pour un haut-parleur de téléphone.
+def beat(f, d):
+    n = t(d)
+    s = np.sin(2 * np.pi * (f - f * 1.4 * n) * n) + 0.45 * np.sin(2 * np.pi * 2 * (f - f * 1.4 * n) * n)
+    return s * env(len(n), 0.004, d / 4)
+save('coeur', mix((0, beat(120, 0.2)), (0.17, beat(100, 0.22) * 0.75)), 0.9)
+
+# Prise parfaite : trois notes claires qui montent.
+save('parfait', mix((0, bell(1047, 0.35, 0.12)), (0.06, bell(1319, 0.35, 0.12)), (0.12, bell(1568, 0.6, 0.22))), 0.7)

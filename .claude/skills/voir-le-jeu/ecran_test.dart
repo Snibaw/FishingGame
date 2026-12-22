@@ -456,6 +456,35 @@ void main() {
         await tester.pump(const Duration(seconds: 10));
         return;
       }
+      // ECLAIR=prises (l'espèce ferrée), FERRAGE=prises puis geste (la maîtrise), REQUIN=1 (le requin squelette).
+      final eclair = Platform.environment['ECLAIR'] ?? Platform.environment['FERRAGE'];
+      final shark = Platform.environment['REQUIN'] != null;
+      if (eclair != null || shark) {
+        await tester.pumpWidget(MaterialApp(theme: Sea.materialTheme(), home: home));
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 33));
+        }
+        if (shark) {
+          await tester.runAsync(Sprites.loadShark);
+          game.debugShark();
+        } else {
+          final s = speciesById('sardine');
+          game.stats.cards.catchCounts = {s.id: int.parse(eclair!)};
+          game.caughtFish.add(game.debugSpawn(s, 0, 20));
+          game.debugReel();
+          for (var i = 0; i < 20; i++) {
+            await tester.pump(const Duration(milliseconds: 33));
+          }
+          if (Platform.environment['FERRAGE'] != null) game.pointerDown(const Offset(200, 500), 1);
+        }
+        for (var i = 0; i < (double.parse(_env('SECONDES', '1')) * 30).round(); i++) {
+          await tester.pump(const Duration(milliseconds: 33));
+        }
+        await expectLater(find.byType(MaterialApp), matchesGoldenFile(Uri.file(_env('SORTIE', '/tmp/$screen.png'))));
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 10));
+        return;
+      }
       final boost = Platform.environment['ACCEL'];
       if (boost != null) {
         // Descente accélérée : l'hameçon suit le passage (ou le doigt fait des ronds autour du trou noir).

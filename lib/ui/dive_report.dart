@@ -1,0 +1,430 @@
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../data/boss_stars.dart';
+import '../data/daily.dart';
+import '../data/variants.dart';
+import '../game/feel.dart';
+import '../lang.dart';
+import '../state/player.dart';
+import 'boss_book.dart';
+import 'fx.dart';
+import 'sheets.dart';
+import 'theme.dart';
+
+/// Le bilan unique d'après plongée : tout ce qui a été gagné sur un seul écran, qui se remplit tout seul.
+class DiveReport {
+  const DiveReport({
+    required this.depth,
+    required this.catches,
+    required this.chests,
+    required this.mult,
+    required this.levelBefore,
+    this.pearls = 0,
+    this.fight,
+    this.stars = const [],
+    this.records = const [],
+    this.hull,
+    this.notes = const [],
+    this.goal,
+  });
+
+  final double depth;
+  final List<Catch> catches;
+  final List<ChestReward> chests;
+
+  /// Meilleur multiplicateur d'esquives.
+  final double mult;
+  final int levelBefore;
+
+  /// Perles du boss errant.
+  final int pearls;
+  final BossResult? fight;
+
+  /// Étoiles de boss gagnées à cette plongée.
+  final List<BossStar> stars;
+  final List<(String, String, String)> records;
+
+  /// Ce qui a empêché de descendre plus bas.
+  final String? hull;
+  final List<String> notes;
+
+  /// Le prochain but.
+  final String? goal;
+}
+
+/// Ouvre le bilan. Renvoie true si le joueur veut replonger tout de suite.
+Future<bool> showDiveReport(BuildContext context, Player player, DiveReport r) async {
+  final gold = r.catches.fold<int>(0, (a, c) => a + c.value) + r.chests.fold<int>(0, (a, x) => a + x.gold);
+  final scales = r.catches.fold<int>(0, (a, c) => a + c.scales) + r.chests.fold<int>(0, (a, x) => a + x.scales);
+  final nacre = r.catches.fold<int>(0, (a, c) => a + c.blackNacre);
+  final xp = r.catches.fold<int>(0, (a, c) => a + c.xp);
+  final starPearls = r.stars.fold<int>(0, (a, s) => a + s.pearls);
+  // Les compteurs attendent la sortie du bilan : les pièces y volent à ce moment-là.
+  final gains = {'coin': gold, 'scale': scales, 'xp': xp, if (nacre > 0) 'black_nacre': nacre, if (r.pearls + starPearls > 0) 'pearl': r.pearls + starPearls};
+  Wallet.hold(gains);
+  final again = await Navigator.of(context).push<bool>(PageRouteBuilder(
+    opaque: false,
+    transitionDuration: const Duration(milliseconds: 220),
+    pageBuilder: (_, _, _) => Material(color: const Color(0xCC03111F), child: _Report(player, r, gains)),
+    transitionsBuilder: (_, anim, _, c) => FadeTransition(opacity: anim, child: c),
+  ));
+  if (!context.mounted) {
+    Wallet.release(gains);
+    return false;
+  }
+  Feel.play(Sfx.pieces);
+  final size = MediaQuery.sizeOf(context);
+  Wallet.fly(context, Offset(size.width / 2, size.height / 2), gains);
+  return again ?? false;
+}
+
+class _Report extends StatelessWidget {
+  const _Report(this.player, this.r, this.gains);
+  final Player player;
+  final DiveReport r;
+  final Map<String, int> gains;
+
+  /// La prise mise en avant : le boss, puis la nouveauté, puis la plus précieuse.
+  Catch? get _best {
+    int rank(Catch c) => c.species.boss ? 3 : (c.isNew ? 2 : (c.isNewVariant ? 1 : 0));
+    Catch? best;
+    for (final c in r.catches) {
+      if (best == null || rank(c) > rank(best) || (rank(c) == rank(best) && c.value > best.value)) best = c;
+    }
+    return best;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final best = _best;
+    final others = [for (final c in r.catches) if (!identical(c, best)) c];
+    final unlocks = player.level > r.levelBefore ? levelUnlocks(player, r.levelBefore, player.level) : const <String>[];
+    final big = r.chests.where((c) => !c.tier.small).toList();
+    final small = <ChestTier, List<ChestReward>>{};
+    for (final c in r.chests.where((c) => c.tier.small)) {
+      (small[c.tier] ??= []).add(c);
+    }
+
+    // Chaque bloc arrive l'un après l'autre, avec son son pour les grands moments.
+    var delay = 0;
+    final blocks = <Widget>[];
+    void add(Widget child, {Sfx? sound, bool buzz = false}) {
+      blocks.add(Padding(padding: const EdgeInsets.only(top: 8), child: _Pop(delay: delay, sound: sound, buzz: buzz, child: child)));
+      delay += sound == null ? 110 : 320;
+    }
+
+    if (r.hull case final h?) add(_line(Icons.warning_rounded, tr('Trop profond ! $h', 'Too deep! $h'), const Color(0xFFE0573A)));
+    if (best != null) add(_Hero(best, player), sound: best.isNew || best.isNewVariant || best.species.boss ? Sfx.rarete : null, buzz: best.worthReveal);
+    for (final (i, c) in others.indexed) {
+      add(_CatchRow(c, player, i));
+    }
+    if (r.fight != null && r.stars.isNotEmpty) {
+      add(_box(Column(children: [BossStarsRow(player: player, result: r.fight!, won: r.stars, size: 40)])), sound: Sfx.carteRare);
+    }
+    if (player.level > r.levelBefore) {
+      add(
+          _box(
+              Column(children: [
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  const Icon(Icons.star_rounded, color: Sea.rare, size: 30),
+                  const SizedBox(width: 6),
+                  Text(tr('Niveau ${player.level} !', 'Level ${player.level}!'),
+                      style: const TextStyle(color: Sea.title, fontSize: 22, fontWeight: FontWeight.w900)),
+                ]),
+                for (final u in unlocks)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(u, textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w700, fontSize: 13)),
+                  ),
+              ]),
+              rare: true),
+          sound: Sfx.niveau,
+          buzz: true);
+    }
+    if (r.records.isNotEmpty) {
+      add(
+          _box(
+              Column(children: [
+                for (final (icon, label, value) in r.records)
+                  _iconLine(GameIcon(icon, size: 26), tr('Record ! $label', 'Record! $label'), value),
+              ]),
+              rare: true),
+          sound: Sfx.combo);
+    }
+    for (final c in big) {
+      add(_box(_chest(c, c.tier.label)), sound: Sfx.coffre, buzz: true);
+    }
+    if (small.isNotEmpty) {
+      add(_box(Column(children: [
+        for (final MapEntry(key: tier, value: list) in small.entries)
+          _chest(
+              ChestReward(tier, list.fold(0, (a, c) => a + c.gold), list.fold(0, (a, c) => a + c.scales), list.any((c) => c.card)),
+              list.length > 1 ? '${tier.label} ×${list.length}' : tier.label),
+      ])));
+    }
+    add(_totals());
+    for (final n in r.notes) {
+      add(_line(Icons.info_outline_rounded, n, Sea.inkSoft));
+    }
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Center(
+          child: WoodPanel(
+            padding: const EdgeInsets.fromLTRB(12, 14, 12, 10),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Butin de plongée', 'Dive loot'), style: Sea.titleStyle)),
+              if (r.depth > 0)
+                Text(tr('REMONTÉ DE ${r.depth.round()} M', 'BACK FROM ${r.depth.round()} M'),
+                    style: const TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w800, letterSpacing: 1.5, fontSize: 12)),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: blocks),
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (r.goal case final g?)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    const Icon(Icons.flag_rounded, color: Sea.tealShadow, size: 18),
+                    const SizedBox(width: 6),
+                    Flexible(child: Text(g, textAlign: TextAlign.center, style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w800, fontSize: 13.5))),
+                  ]),
+                ),
+              RopeButton(label: tr('Replonger', 'Dive again'), width: 240, height: 58, fontSize: 22, onTap: () => Navigator.pop(context, true)),
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(tr('Retour au bateau', 'Back to the boat'), style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w900, fontSize: 15)),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _totals() => _box(Column(children: [
+        Wrap(alignment: WrapAlignment.center, spacing: 16, runSpacing: 6, children: [
+          for (final MapEntry(key: k, value: v) in gains.entries)
+            if (v > 0 || k == 'coin')
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                GameIcon(k, size: 24),
+                const SizedBox(width: 5),
+                Text('+${shortNumber(v)}', style: const TextStyle(color: Sea.ink, fontSize: 19, fontWeight: FontWeight.w900)),
+              ]),
+        ]),
+        if (r.mult > 1.001)
+          Text(tr('Dont esquives ×${r.mult.toStringAsFixed(1).dec}', 'Including dodges ×${r.mult.toStringAsFixed(1)}'),
+              style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w800, fontSize: 13)),
+      ]));
+
+  static Widget _chest(ChestReward c, String label) => _iconLine(
+        GameIcon(c.tier == ChestTier.bouteille ? 'bottle' : (c.tier == ChestTier.perleFeu ? 'pearl' : (c.tier == ChestTier.piece ? 'coin' : 'chest')), size: 30),
+        c.card ? tr('$label : une carte !', '$label: a card!') : label,
+        null,
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          const GameIcon('coin', size: 18),
+          Text(' ${shortNumber(c.gold)}  ', style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 14)),
+          const GameIcon('scale', size: 18),
+          Text(' ${shortNumber(c.scales)}', style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 14)),
+        ]),
+      );
+
+  static Widget _iconLine(Widget icon, String label, String? value, {Widget? trailing}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(children: [
+          icon,
+          const SizedBox(width: 8),
+          Expanded(child: Text(label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 14))),
+          if (value != null) Text(value, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 16)),
+          ?trailing,
+        ]),
+      );
+
+  static Widget _line(IconData icon, String text, Color color) => Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Icon(icon, color: color, size: 18),
+        const SizedBox(width: 6),
+        Flexible(child: Text(text, textAlign: TextAlign.center, style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 13))),
+      ]);
+
+  static Widget _box(Widget child, {bool rare = false}) =>
+      Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8), decoration: Sea.row(0, rare: rare), child: child);
+}
+
+/// Les pastilles d'une prise : ce qu'elle a de nouveau.
+List<(String, Color)> _tags(Catch c) => [
+      if (c.species.boss) (tr('Boss vaincu !', 'Boss beaten!'), const Color(0xFFE0573A)),
+      if (c.isNew) (tr('Nouvelle espèce !', 'New species!'), const Color(0xFFC27C00)),
+      if (c.isNewVariant) (tr('Nouvelle variante', 'New variant'), deepTint(c.variant.color)),
+      if (c.isDaily) (tr('Poisson du jour ×3', 'Fish of the day ×3'), const Color(0xFFD0601A)),
+      if (c.isRecord) (tr('Record de taille', 'Size record'), const Color(0xFF1E8E4E)),
+    ];
+
+Widget _tag(String text, Color color) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12), border: Border.all(color: color, width: 1.5)),
+      child: Text(text, style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 11.5)),
+    );
+
+String _sizeText(double cm) =>
+    cm >= 100 ? '${(cm / 100).toStringAsFixed(2).dec} m' : '${cm.round()} cm';
+
+/// La maîtrise de l'espèce : ses étoiles et le chemin vers la suivante. Rien pour un boss.
+class _Mastery extends StatelessWidget {
+  const _Mastery(this.c, this.player);
+  final Catch c;
+  final Player player;
+
+  @override
+  Widget build(BuildContext context) {
+    if (c.species.boss) return const SizedBox.shrink();
+    final count = player.bestiary[c.species.id]?.count ?? 0;
+    final stars = masteryStars(count);
+    final maxed = stars >= masterySteps.length;
+    final from = stars == 0 ? 0 : masterySteps[stars - 1];
+    final to = maxed ? from : masterySteps[stars];
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      CardStars(level: stars, max: masterySteps.length, size: 15),
+      const SizedBox(height: 2),
+      SizedBox(
+        width: 80,
+        height: 5,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(3),
+          child: LinearProgressIndicator(
+              value: maxed ? 1 : (count - from) / (to - from), color: Sea.rare, backgroundColor: const Color(0x22004050)),
+        ),
+      ),
+      Text(
+          c.masteryUp ? tr('Une étoile de plus !', 'One more star!') : (maxed ? tr('Maîtrisé', 'Mastered') : '$count / $to'),
+          style: TextStyle(color: c.masteryUp ? const Color(0xFFE0573A) : Sea.inkSoft, fontWeight: FontWeight.w900, fontSize: 11)),
+    ]);
+  }
+}
+
+/// La prise mise en avant. Un toucher montre sa fiche en grand, avec la taille comparée.
+class _Hero extends StatelessWidget {
+  const _Hero(this.c, this.player);
+  final Catch c;
+  final Player player;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = c.variant != Variant.normal ? c.variant.color : c.species.rarity.color;
+    final fish = FishIcon(species: c.species, size: 150, variant: c.variant, mutation: c.mutation);
+    return GestureDetector(
+      onTap: () => showCatchReveal(context, c),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+        decoration: Sea.row(0, rare: c.worthReveal),
+        child: Column(children: [
+          SizedBox(
+            height: 92,
+            child: Stack(alignment: Alignment.center, children: [
+              Positioned.fill(child: ClipRect(child: CustomPaint(painter: SunburstPainter(0.3, color, rays: 14)))),
+              // Nouvelle espèce : la silhouette d'abord, puis la couleur.
+              if (c.isNew)
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: 1),
+                  duration: const Duration(milliseconds: 1400),
+                  curve: const Interval(0.45, 1),
+                  builder: (_, v, _) => Stack(alignment: Alignment.center, children: [
+                    Opacity(opacity: v, child: fish),
+                    if (v < 1) Opacity(opacity: 1 - v, child: FishIcon(species: c.species, size: 150, silhouette: true)),
+                  ]),
+                )
+              else
+                fish,
+            ]),
+          ),
+          Text(c.fullName, textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontSize: 19, fontWeight: FontWeight.w900)),
+          Text('${c.species.rarity.label} · ${_sizeText(c.sizeCm)} · +${shortNumber(c.value)}',
+              style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 13)),
+          if (_tags(c).isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Wrap(alignment: WrapAlignment.center, spacing: 4, runSpacing: 4, children: [for (final (t, col) in _tags(c)) _tag(t, col)]),
+          ],
+          if (!c.species.boss) ...[const SizedBox(height: 5), _Mastery(c, player)],
+        ]),
+      ),
+    );
+  }
+}
+
+/// Les autres prises, une par ligne.
+class _CatchRow extends StatelessWidget {
+  const _CatchRow(this.c, this.player, this.index);
+  final Catch c;
+  final Player player;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: () => showCatchReveal(context, c),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: Sea.row(index + 1, rare: c.isNew || c.isNewVariant),
+          child: Row(children: [
+            FishIcon(species: c.species, size: 56, variant: c.variant, mutation: c.mutation),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(c.fullName, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13.5)),
+                Text('${_sizeText(c.sizeCm)} · +${shortNumber(c.value)}', style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 12)),
+                if (_tags(c).isNotEmpty) Wrap(spacing: 4, runSpacing: 2, children: [for (final (t, col) in _tags(c)) _tag(t, col)]),
+              ]),
+            ),
+            SizedBox(width: 92, child: _Mastery(c, player)),
+          ]),
+        ),
+      );
+}
+
+/// Un bloc du bilan : il attend son tour, puis surgit (avec un son pour les grands moments).
+class _Pop extends StatefulWidget {
+  const _Pop({required this.child, required this.delay, this.sound, this.buzz = false});
+  final Widget child;
+  final int delay;
+  final Sfx? sound;
+  final bool buzz;
+
+  @override
+  State<_Pop> createState() => _PopState();
+}
+
+class _PopState extends State<_Pop> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: Duration(milliseconds: widget.delay + 260));
+
+  @override
+  void initState() {
+    super.initState();
+    var rang = false;
+    _c.addListener(() {
+      if (rang || _c.value * (widget.delay + 260) < widget.delay) return;
+      rang = true;
+      if (widget.sound case final s?) Feel.play(s);
+      if (widget.buzz) Feel.medium();
+    });
+    _c.forward();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        child: widget.child,
+        builder: (_, child) {
+          final k = ((_c.value * (widget.delay + 260) - widget.delay) / 260).clamp(0.0, 1.0);
+          return Opacity(opacity: min(1.0, k * 1.5), child: Transform.scale(scale: 0.85 + 0.15 * Curves.easeOutBack.transform(k), child: child));
+        },
+      );
+}

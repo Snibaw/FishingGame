@@ -14,6 +14,7 @@ import 'feel.dart';
 import '../data/boss_stars.dart';
 import '../data/cards.dart';
 import '../data/crew.dart';
+import '../data/daily.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../data/variants.dart';
@@ -569,6 +570,20 @@ class DiveGame extends FlameGame {
   /// Barre de ferrage, en coordonnées écran.
   Rect get reelBar => Rect.fromLTWH(34, 136, size.x - 68, 34);
   double reelDifficulty = 1;
+
+  /// Prise éclair : l'espèce est maîtrisée, un seul geste suffit. [_eclairFrom] : d'où part le doigt qui glisse.
+  bool eclair = false;
+  double _eclairTime = 0;
+  Offset? _eclairFrom;
+
+  /// Maîtrise montrée juste après la prise : l'espèce, ses prises avant et après, et le temps d'affichage.
+  ({Species s, int before, int after})? _mastery;
+
+  /// Sons du ferrage : niveau précédent de la barre, plus haut atteint, et prochains moulinet et battement.
+  double _gaugeLast = 0, _gaugeTop = 0, _reelTick = 0, _beatTick = 0;
+  int _reelClicks = 0;
+  double _masteryTime = 0;
+  static const _masteryShow = 3.4;
   ReelStyle reelStyle = ReelStyle.simple;
 
   /// Petite pause au début du combat : on voit le poisson et la zone avant que ça parte.
@@ -695,6 +710,13 @@ class DiveGame extends FlameGame {
   void pointerDown(Offset p, [int id = 0]) {
     _pointers.add(id);
     _touch = p;
+    if (eclair && phase == DivePhase.reeling) {
+      _primary ??= id;
+      finger = true;
+      targetX = p.dx;
+      _eclairGo();
+      return;
+    }
     if (_rageIn > 0) {
       _skipRage();
       _primary ??= id;
@@ -783,6 +805,14 @@ class DiveGame extends FlameGame {
     }
     if (_rageIn > 0) {
       if (id == _primary) targetX = p.dx;
+      return;
+    }
+    if (eclair && phase == DivePhase.reeling) {
+      // Le doigt est resté posé : un coup vers le haut ferre.
+      final from = _eclairFrom ??= p;
+      targetX = p.dx;
+      if (from.dy - p.dy > 36) _eclairGo();
+      if (p.dy > from.dy) _eclairFrom = p;
       return;
     }
     if (_boss != null) {
@@ -1140,6 +1170,7 @@ class DiveGame extends FlameGame {
     }
     clock += dt;
     if (bannerTime > 0 && _rageIn <= 0) bannerTime -= dt;
+    if (_mastery != null && (_masteryTime += dt) > _masteryShow) _mastery = null;
     if (zoneFade >= 0) zoneFade = zoneFade > 4 ? -1 : zoneFade + dt;
 
     switch (phase) {
@@ -1147,6 +1178,7 @@ class DiveGame extends FlameGame {
         _updateDescent(dt);
       case DivePhase.reeling:
         _updateReel(dt);
+        if (phase == DivePhase.reeling) _reelSounds(dt);
       case DivePhase.ascending:
         if (_shark >= 0) {
           _shark += dt;
@@ -1329,7 +1361,8 @@ class DiveGame extends FlameGame {
       _brakeTutoTime += dt;
       return;
     }
-    // Sous 1200 m sans coque renforcée (ou 2000 m sans Abysses) : le requin Éclipse géant avale l'hameçon,
+    if (maxDepthPx / ppm > 900 && (!stats.hull || !stats.abyssOpen)) Sprites.loadShark();
+    // Sous 1200 m sans coque renforcée (ou 2000 m sans Abysses) : le requin squelette géant avale l'hameçon,
     // et la remontée démarre dès que la moitié du requin atteint l'hameçon (0,95 s).
     if (_shark >= 0) {
       _shark += dt;
@@ -1796,6 +1829,16 @@ class DiveGame extends FlameGame {
       };
 
   /// Résultat du dernier combat de boss (mesure des temps des étoiles).
+  @visibleForTesting
+  void debugReel() => _startFinalReel();
+
+  @visibleForTesting
+  void debugShark() {
+    phase = DivePhase.ascending;
+    _shark = 0;
+    Sprites.loadShark();
+  }
+
   @visibleForTesting
   BossResult? get debugResult => _bossResult;
 
@@ -3010,8 +3053,21 @@ class DiveGame extends FlameGame {
     final f = _hardest;
     hooked = f;
     phase = DivePhase.reeling;
+    eclair = false;
+    _mastery = null;
+    _gaugeLast = _gaugeTop = _reelTick = _beatTick = 0;
     if (_apexBoss) _startRage();
     if (f.s.boss) return _startBoss(f);
+    eclair = masteryStars(stats.cards.catchCounts?[f.s.id] ?? 0) >= eclairStars;
+    if (eclair) {
+      _inverted = false;
+      _eclairTime = 0;
+      _eclairFrom = null;
+      reelPhase2 = false;
+      _reelWaitTap = false;
+      bannerTime = 0;
+      return;
+    }
     _inverted = prehistoric;
     if (realm == 2) {
       _boss = _ThermalForgeFight(this, f);
@@ -3155,6 +3211,11 @@ class DiveGame extends FlameGame {
     for (final f in caughtFish) {
       f.wobble += dt * 16; // Ils se débattent au bout de la ligne.
     }
+    if (eclair) {
+      // Rien ne presse : le poisson attend le geste.
+      _eclairTime += dt;
+      return;
+    }
     if (_reelTuto) {
       // Démonstration : le poisson va et vient, la zone le suit comme si un doigt la guidait.
       _reelTutoTime += dt;
@@ -3292,20 +3353,81 @@ class DiveGame extends FlameGame {
     }
   }
 
+  void _eclairGo() {
+    // Un court instant avant d'accepter le geste : il ne doit pas partir sans qu'on l'ait vu.
+    if (_eclairTime < 0.25) return;
+    _cleanReel = true; // La carte « Sans faute » compte aussi pour une prise éclair.
+    _reelSuccess();
+  }
+
   void _reelSuccess() {
-    {
-      if (_cleanReel && stats.cards.cleanReelBonus > 0) {
-        for (final f in caughtFish) {
-          f.mult *= 1 + stats.cards.cleanReelBonus;
-        }
-        _floaters.add(_Floater(tr('Sans faute ! +${(stats.cards.cleanReelBonus * 100).round()} %', 'Flawless! +${(stats.cards.cleanReelBonus * 100).round()}%'), hookX, hookY - 50, const Color(0xFFFFD166), big: true));
+    final flashCatch = eclair;
+    eclair = false;
+    if (_cleanReel && !flashCatch) _perfectCatch();
+    if (_cleanReel && stats.cards.cleanReelBonus > 0) {
+      for (final f in caughtFish) {
+        f.mult *= 1 + stats.cards.cleanReelBonus;
       }
-      hooked = null;
-      Feel.heavy();
-      Feel.play(Sfx.ferre);
-      _showBanner(caughtFish.length > 1 ? tr('${caughtFish.length} poissons ferrés !', '${caughtFish.length} fish caught!') : tr('Ferré !', 'Caught!'));
-      phase = DivePhase.ascending;
+      _floaters.add(_Floater(tr('Sans faute ! +${(stats.cards.cleanReelBonus * 100).round()} %', 'Flawless! +${(stats.cards.cleanReelBonus * 100).round()}%'), hookX, hookY - 50, const Color(0xFFFFD166), big: true));
     }
+    if (hooked case final f?) _showMastery(f.s);
+    hooked = null;
+    Feel.heavy();
+    Feel.play(Sfx.ferre);
+    _showBanner(flashCatch
+        ? tr('Prise éclair !', 'Flash catch!')
+        : (caughtFish.length > 1 ? tr('${caughtFish.length} poissons ferrés !', '${caughtFish.length} fish caught!') : tr('Ferré !', 'Caught!')));
+    phase = DivePhase.ascending;
+  }
+
+  /// Toute la grappe vaut plus d'or, avec un éclat et un son.
+  void _perfectCatch() {
+    for (final f in caughtFish) {
+      f.mult *= 1 + perfectReelBonus;
+    }
+    final pct = (perfectReelBonus * 100).round();
+    _floaters.add(_Floater(tr('Prise parfaite ! +$pct % d\'or', 'Perfect catch! +$pct% gold'), size.x / 2, hookY - 78, const Color(0xFF7CFC9A), big: true));
+    flash = max(flash, 0.3);
+    Feel.play(Sfx.parfait);
+  }
+
+  /// Le ferrage qui s'entend et se sent : le moulinet monte dans les aigus quand la barre se remplit,
+  /// et un cœur bat quand elle est presque vide. Vaut pour la barre comme pour les jauges des combats.
+  void _reelSounds(double dt) {
+    final gauge = _boss?.capture ?? reelProgress;
+    final waiting = eclair || _reelWaitTap || _reelTuto || _tensionTuto || _rageIn > 0 || _bossTutoKey != null;
+    final rising = !waiting && gauge > _gaugeLast + 1e-4;
+    _gaugeLast = gauge;
+    _gaugeTop = max(_gaugeTop, gauge);
+    _reelTick -= dt;
+    _beatTick -= dt;
+    if (rising) {
+      if (_reelTick <= 0) {
+        Feel.reel(gauge);
+        // Une vibration sur deux seulement : à chaque cliquet, le téléphone bourdonnerait.
+        _reelClicks++;
+        if (_reelClicks.isOdd) Feel.select();
+        _reelTick = 0.2 - 0.12 * gauge.clamp(0.0, 1.0);
+      }
+    } else {
+      // Un gain d'un coup (combats) s'entend tout de suite.
+      _reelTick = min(_reelTick, 0);
+    }
+    // Le cœur seulement quand la barre est redescendue : pas au départ d'un combat qui commence vide.
+    if (!waiting && gauge < 0.22 && _gaugeTop - gauge > 0.08 && _beatTick <= 0) {
+      Feel.play(Sfx.coeur);
+      Feel.medium();
+      _beatTick = gauge < 0.1 ? 0.5 : 0.75;
+    }
+  }
+
+  /// La carte de maîtrise de l'espèce ferrée, avec ses prises de cette plongée.
+  void _showMastery(Species s) {
+    final before = stats.cards.catchCounts?[s.id] ?? (stats.cards.catchCounts == null ? -1 : 0);
+    if (before < 0 || s.boss) return;
+    final got = caughtFish.where((f) => f.s.id == s.id).fold(0, (n, f) => n + (f.twin > 0 ? 2 : 1));
+    _mastery = (s: s, before: before, after: before + got);
+    _masteryTime = 0;
   }
 
   void _reelFailed({bool lineBroke = false}) {
@@ -4504,25 +4626,120 @@ class DiveGame extends FlameGame {
           Paint()..color = Color.fromRGBO(220, 245, 250, 0.6 * a)..strokeWidth = 1.5);
     }
     if (bannerTime > 0 && _rageIn <= 0 && banner != null) _drawBanner(canvas, w, phase == DivePhase.reeling ? 250 : h * 0.2);
+    if (phase != DivePhase.reeling) _drawMastery(canvas, w, h);
   }
 
-  /// La gueule du requin Éclipse géant : l'écran s'assombrit, un monstre colossal traverse et avale l'hameçon.
+  /// Le requin squelette géant : l'écran s'assombrit, le monstre traverse de la tête à la queue et avale l'hameçon.
   void _drawShark(Canvas canvas, double w, double h) {
     final t = _shark;
     // L'ombre monte fortement puis se dissipe une fois le monstre passé.
     final dark = (t < 1.25 ? (t / 0.45).clamp(0.0, 1.0) : max(0.0, 1 - (t - 1.25) / 0.85)) * 0.72;
     canvas.drawRect(Offset.zero & Size(w, h), Paint()..color = Color.fromRGBO(0, 0, 0, dark));
-    // Le requin Éclipse, colossal (~×1,9 plus grand) et passant au milieu de l'écran.
-    final shark = speciesById('boss_requin_eclipse');
-    final len = w * 7.2;
-    final m = fishMouthOffset(shark, len);
-    final mouth = Offset(w * 0.5 + w * 7.6 * (t - 0.95), h * 0.5);
-    final c = mouth - m;
-    if (c.dx - len / 2 > w || c.dx + len / 2 < 0) return;
-    drawFish(canvas, shark, c, length: len, wobble: t * 4.5, showMouth: false);
+    final art = Sprites.shark;
+    if (art == null) return;
+    final (left, right) = art;
+    // Repères de l'image entière : 5800 de large, la gueule en (4886, 1135).
+    final k = w * 7.2 / 5800;
+    final mouth = Offset(w * 0.5 + w * 7.6 * (t - 0.95), h * 0.5 + sin(t * 9) * 5);
+    final at = mouth - const Offset(4886, 1135) * k;
+    final paint = Paint()..filterQuality = FilterQuality.medium;
+    for (final (img, x) in [(left, 0), (right, 2899)]) {
+      final dst = Rect.fromLTWH(at.dx + x * k, at.dy, img.width * k, img.height * k);
+      if (dst.right < 0 || dst.left > w) continue;
+      canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), dst, paint);
+    }
+  }
+
+  /// Cinq petites étoiles centrées : la maîtrise d'une espèce.
+  void _drawStars(Canvas canvas, Offset center, int stars, {double r = 9, double pop = 1}) {
+    for (var i = 0; i < masterySteps.length; i++) {
+      final c = center + Offset((i - (masterySteps.length - 1) / 2) * r * 2.5, 0);
+      final k = i == stars - 1 ? pop : 1.0;
+      final path = Path();
+      for (var j = 0; j < 10; j++) {
+        final a = -pi / 2 + j * pi / 5;
+        final d = (j.isEven ? r : r * 0.45) * k;
+        final p = c + Offset(cos(a) * d, sin(a) * d);
+        j == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+      }
+      path.close();
+      canvas.drawPath(path, Paint()..color = i < stars ? const Color(0xFFFFC02E) : const Color(0xFFCFE0E2));
+    }
+  }
+
+  void _drawCreamPanel(Canvas canvas, Rect panel) {
+    final rr = RRect.fromRectAndRadius(panel, const Radius.circular(20));
+    canvas.drawRRect(rr.shift(const Offset(0, 5)), Paint()..color = const Color(0x44000000));
+    canvas.drawRRect(rr, Paint()..color = const Color(0xF2FFFDF7));
+    canvas.drawRRect(
+        rr.deflate(1.5),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..color = const Color(0xFF8FDCD3));
+  }
+
+  /// La maîtrise qui avance, juste après la prise : une petite carte qui ne demande rien.
+  void _drawMastery(Canvas canvas, double w, double h) {
+    final m = _mastery;
+    if (m == null) return;
+    final t = _masteryTime;
+    final alpha = min(1.0, min(t / 0.2, (_masteryShow - t) / 0.3)).clamp(0.0, 1.0);
+    if (alpha <= 0) return;
+    // Sous le bandeau « Ferré ! ».
+    final panel = Rect.fromLTWH(w / 2 - 120, h * 0.2 + 46, 240, 78);
+    canvas.saveLayer(panel.inflate(10), Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
+    _drawCreamPanel(canvas, panel);
+    final k = Curves.easeInOut.transform(((t - 0.35) / 0.9).clamp(0.0, 1.0));
+    final count = m.before + (m.after - m.before) * k;
+    final stars = masteryStars(count.floor());
+    final gained = stars > masteryStars(m.before);
+    _text(canvas, m.s.name, Offset(w / 2, panel.top + 7), size: 14, bold: true, center: true, shadow: false, color: const Color(0xFF123C4C), maxWidth: 220);
+    _drawStars(canvas, Offset(w / 2, panel.top + 36), stars, pop: gained ? 1 + 0.6 * (1 - ((t - 1.25) / 0.4).clamp(0.0, 1.0)) : 1);
+    final maxed = stars >= masterySteps.length;
+    final from = stars == 0 ? 0 : masterySteps[stars - 1];
+    final to = maxed ? from : masterySteps[stars];
+    final bar = Rect.fromLTWH(panel.left + 24, panel.top + 50, panel.width - 48, 6);
+    canvas.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(3)), Paint()..color = const Color(0x33004050));
+    final part = maxed ? 1.0 : ((count - from) / (to - from)).clamp(0.0, 1.0);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.top, bar.width * part, bar.height), const Radius.circular(3)),
+        Paint()..color = const Color(0xFFFFC02E));
+    final unlocked = gained && masteryStars(m.before) < eclairStars && stars >= eclairStars;
+    _text(
+        canvas,
+        unlocked
+            ? tr('Prise éclair débloquée !', 'Flash catch unlocked!')
+            : gained
+                ? tr('Une étoile de plus !', 'One more star!')
+                : (maxed ? tr('Maîtrise complète', 'Fully mastered') : tr('${count.floor()} / $to prises', '${count.floor()} / $to catches')),
+        Offset(w / 2, panel.top + 59),
+        size: 11,
+        bold: true,
+        center: true,
+        shadow: false,
+        color: gained ? const Color(0xFFE0573A) : const Color(0xFF4A7A88));
+    canvas.restore();
+  }
+
+  /// Prise éclair : le poisson attend, un seul geste suffit.
+  void _drawEclair(Canvas canvas, double w, double h) {
+    final f = hooked!;
+    final panel = Rect.fromLTWH(w / 2 - 130, 84, 260, 112);
+    _drawCreamPanel(canvas, panel);
+    _text(canvas, f.s.name, Offset(w / 2, panel.top + 9), size: 17, outline: true, center: true, maxWidth: 240,
+        color: f.variant != Variant.normal ? f.variant.color : f.s.rarity.color);
+    _drawStars(canvas, Offset(w / 2, panel.top + 45), masteryStars(stats.cards.catchCounts?[f.s.id] ?? 0));
+    drawFish(canvas, f.s, Offset(w / 2 + sin(clock * 12) * 6, panel.top + 79), length: 46, wobble: clock * 14, showMouth: false, variant: f.variant);
+    _text(canvas, tr('PRISE ÉCLAIR', 'FLASH CATCH'), Offset(w / 2, panel.top + 93), size: 11, bold: true, center: true, shadow: false, color: const Color(0xFF0F8EA0));
+    if (_eclairTime >= 0.25) {
+      final bounce = sin(clock * 7) * 6;
+      _text(canvas, finger ? tr('Glisse vers le haut !', 'Flick up!') : tr('Touche l\'écran !', 'Tap the screen!'), Offset(w / 2, h * 0.5 - 20 + bounce),
+          size: 26, outline: true, center: true, color: const Color(0xFFFFE082));
+    }
   }
 
   void _drawReel(Canvas canvas, double w, double h) {
+    if (eclair) return _drawEclair(canvas, w, h);
     final panel = Rect.fromLTWH(16, 84, w - 32, 150);
     // Panneau crème bordé de lagon, comme l'interface.
     final prr = RRect.fromRectAndRadius(panel, const Radius.circular(20));

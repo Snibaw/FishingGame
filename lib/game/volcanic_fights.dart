@@ -115,6 +115,9 @@ class _ThermalForgeFight extends _HuntFight {
   /// Aucune trempe ratée : la prise vaut plus d'or (Trempe dorée, Maître de trempe).
   bool _clean = true;
 
+  @override
+  bool get spotless => _clean;
+
   bool get _apex => g.stats.apexMode && fish.s.boss;
   int get _phase => !fish.s.boss
       ? 1
