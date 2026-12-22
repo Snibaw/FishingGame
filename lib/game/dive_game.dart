@@ -468,7 +468,7 @@ class DiveGame extends FlameGame {
   bool _powerOn(String id) => slots.any((p) => p.id == id && p.timer > 0);
 
   /// Après le turbo, on ralentit doucement en restant fantôme un instant.
-  double turboTail = 0;
+  double turboTail = 0, _turboPace = 0;
   static const turboTailTime = 0.9;
   bool get _ghost => _powerOn('turbo') || turboTail > 0;
   Offset get powerButton => Offset(size.x - 44, size.y * 0.64);
@@ -528,7 +528,7 @@ class DiveGame extends FlameGame {
     return c;
   }
   final List<_Floater> _floaters = [];
-  double dashTimer = 0, lastTap = -1, flash = 0;
+  double lastTap = -1, flash = 0;
   bool _tutoHookShown = false, _splashed = false;
 
   /// Bulles qui montent depuis l'hameçon (x, y, âge).
@@ -853,6 +853,9 @@ class DiveGame extends FlameGame {
         _slowMode ? const Color(0xFF80DEEA) : const Color(0xFFFFFFFF)));
   }
 
+  @visibleForTesting
+  void usePowerForTest(PowerSlot slot) => _usePower(slot);
+
   /// Déclenche un pouvoir emporté.
   void _usePower(PowerSlot slot) {
     if (!slot.ready) {
@@ -874,7 +877,7 @@ class DiveGame extends FlameGame {
         if (_lureTarget() == null) return nothing(tr('Aucun poisson à attirer', 'No fish to attract'));
       case 'coup_de_plomb':
         if (phase != DivePhase.descending) return nothing(tr('Seulement à la descente', 'Only on the way down'));
-        dashTimer = 0.4 * v;
+        if (!boosts.dive(v.toDouble())) return nothing(tr('Pas maintenant', 'Not now'));
       case 'bulle_air':
         timeLeft += v;
         _floaters.add(_Floater(tr('+${CardDef.fmt(v)} s d\'air', '+${CardDef.fmt(v)} s of air'), hookX, hookY - 24, const Color(0xFF80DEEA), big: true));
@@ -1374,7 +1377,6 @@ class DiveGame extends FlameGame {
 
     if (bumpTimer > 0) bumpTimer -= dt;
     if (bumpFlash > 0) bumpFlash -= dt;
-    if (dashTimer > 0) dashTimer -= dt;
     if (stunTimer > 0) stunTimer -= dt;
     if (hookCooldown > 0) hookCooldown -= dt;
     _updateCombo(dt);
@@ -1382,11 +1384,20 @@ class DiveGame extends FlameGame {
     _updateZone();
     // Frein : sans doigt sur l'écran, l'hameçon descend beaucoup plus lentement.
     final turbo = _powerOn('turbo');
-    final turboMult = turbo ? 2.0 : (turboTail > 0 ? 1 + (turboTail / turboTailTime) : 1.0);
-    final brake = (finger && !_slowMode) || dashTimer > 0 || _ghost ? 1.0 : brakeFactor;
-    final speed = stats.descentSpeed * ppm * (bumpTimer > 0 || stunTimer > 0 ? 0 : 1) * (dashTimer > 0 ? 5 : 1) * turboMult * boosts.speedMult * brake;
+    // Le Turbo file [DiveBoosts.reach] mètres sur sa durée, puis ralentit en douceur.
+    if (turbo) {
+      final seconds = slots.firstWhere((s) => s.id == 'turbo' && s.timer > 0).value;
+      _turboPace = max(stats.descentSpeed * 3, DiveBoosts.reach * (1 + stats.hydro) / seconds);
+    }
+    final turboPart = turbo ? 1.0 : max(0.0, turboTail / turboTailTime);
+    final brake = (finger && !_slowMode) || _ghost ? 1.0 : brakeFactor;
+    final held = bumpTimer > 0 || stunTimer > 0 ? 0.0 : 1.0;
+    final speed = stats.descentSpeed * ppm * held * boosts.speedMult * brake;
+    // Ce que le Turbo ajoute s'arrête avant un boss à battre.
+    final rush = turboPart > 0 ? max(0.0, _turboPace * ppm * held * turboPart - speed) : 0.0;
     // Après un rebond, l'hameçon remonte un peu puis repart.
-    hookY = max(0, hookY + (speed + bounceVy) * dt);
+    final pushed = rush > 0 ? min(rush * dt, boosts.turboRoom) : 0.0;
+    hookY = max(0, hookY + (speed + bounceVy) * dt + pushed);
     final decay = exp(-5 * dt);
     bounceVy *= decay;
     bounceVx *= decay;

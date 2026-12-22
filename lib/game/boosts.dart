@@ -7,7 +7,11 @@ enum PathKind { courant, grotte, lave, couloir }
 class BoostPath {
   BoostPath(this.kind, this.top, this.bottom, this.center, this.swing, this.wave, this.phase, this.half);
   final PathKind kind;
-  final double top, bottom, center, swing, wave, phase, half;
+  final double top, center, swing, wave, phase, half;
+  double bottom;
+
+  /// Vitesse dans le passage, en mètres par seconde.
+  double pace = 0;
   bool done = false;
   double entered = 0;
 
@@ -39,6 +43,9 @@ class DiveBoosts {
   int get _level => g.stats.cards.mechLevel;
   double get _far => 1 + g.stats.hydro;
 
+  /// Ce qu'une accélération fait gagner, en mètres, avant Hydrodynamisme.
+  static const reach = 300.0;
+
   // --- Élan ---
   static const grazesToFill = 12;
   double elan = 0;
@@ -68,8 +75,7 @@ class DiveBoosts {
 
   void _plunge() {
     _plungeAt = -1;
-    final record = max(g.stats.cards.recordDepth, g.hookY / ppm);
-    if (_glide((record * 0.15).clamp(30.0, 300.0) * _far, 2.0)) {
+    if (_glide(reach * _far, 2.0)) {
       elan = 0;
       g._spawnFloater(tr('Plongeon !', 'Plunge!'), g.hookX, g.hookY - 40, const Color(0xFF80DEEA), big: true);
     }
@@ -111,6 +117,17 @@ class DiveBoosts {
     return _limitFrom(hz.y / ppm) >= hz.y + reach + 12 * ppm;
   }
 
+  /// Le Coup de plomb : un plongeon immédiat de [meters]. Faux s'il ne mènerait nulle part.
+  bool dive(double meters) {
+    if (gliding || riding || orbiting || inRoom || _bossNear) return false;
+    if (!_glide(meters * _far, 1.6)) return false;
+    g._spawnFloater('+${((_to - _from) / ppm).round()} m', g.hookX, g.hookY - 40, const Color(0xFF80DEEA), big: true);
+    return true;
+  }
+
+  /// Mètres que le Turbo peut encore ajouter sans dépasser un boss ou une limite.
+  double get turboRoom => _bossNear ? 0 : max(0.0, _limit - g.hookY);
+
   bool _glide(double meters, double seconds) {
     final to = min(g.hookY + meters * ppm, _limit);
     if (to < g.hookY + 12 * ppm) {
@@ -141,16 +158,13 @@ class DiveBoosts {
   double _nextY = -1;
   int _count = 0;
 
-  /// Vitesse donnée par le passage en cours.
+  /// Vitesse donnée par le passage en cours, en multiple de la vitesse normale.
   double get speedMult {
     final p = path;
     if (p == null) return 1;
-    return switch (p.kind) {
-      PathKind.courant => 2.0,
-      PathKind.grotte => 1.3,
-      PathKind.lave => 1.4 + 1.6 * _heat,
-      PathKind.couloir => 2.4,
-    };
+    final pace = p.pace / g.stats.descentSpeed;
+    // Dans la lave, on va d'autant plus vite qu'on longe la paroi.
+    return p.kind == PathKind.lave ? pace * (0.75 + 0.6 * _heat) : pace;
   }
 
   /// Dans le couloir de lave : 0 au milieu, 1 tout contre une paroi.
@@ -237,7 +251,7 @@ class DiveBoosts {
       case 'chemins':
         _addFork(y, g.stats.descentSpeed * ppm);
       case 'courant' || 'grotte' || 'lave':
-        _addPath(PathKind.values.byName(what), y, g.stats.descentSpeed * ppm * 12);
+        _addPath(PathKind.values.byName(what), y, reach * ppm * _far);
         g.hookX = g.targetX = paths.first.xAt(y);
       case 'geant':
         _spawnGiant(y);
@@ -303,6 +317,7 @@ class DiveBoosts {
     if (_level >= 6 && y / ppm >= _forkAt && _addFork(y, v)) {
       _forkAt = paths.last.bottom / ppm + 200 + 150 * _rng.nextDouble();
       _nextY = paths.last.bottom + v * 6;
+      // Le couloir pris file beaucoup plus loin : voir [hold].
       return;
     }
     _count++;
@@ -311,7 +326,7 @@ class DiveBoosts {
       case 0:
         if (_level < 2) break;
         // Une grotte de temps en temps, sinon un courant.
-        end = _count % 4 == 0 && _level >= 9 ? _addPath(PathKind.grotte, y, v * 1.3 * 10) : _addPath(PathKind.courant, y, v * 2 * 3.5 * _far);
+        end = _addPath(_count % 4 == 0 && _level >= 9 ? PathKind.grotte : PathKind.courant, y, reach * ppm * _far);
       case 1:
         if (giant == null || !g.fishes.contains(giant)) _spawnGiant(y);
         if (_count % 3 != 0) {
@@ -322,7 +337,7 @@ class DiveBoosts {
           _guard(x + (left ? 90 : -90), nestY - 30);
         }
       case 2:
-        end = _addPath(PathKind.lave, y, v * 2.2 * 3.5 * _far);
+        end = _addPath(PathKind.lave, y, reach * ppm * _far);
       default:
         final r = _rng.nextDouble();
         if (r < 0.6) {
@@ -331,8 +346,8 @@ class DiveBoosts {
           _addPortal(y);
         }
     }
-    // Un géant ou un trou noir emmène loin sans coûter d'air : ils sont plus espacés que les passages.
-    final rest = switch (g.realm) { 1 || 3 => max(v * 19, 330 * ppm), _ => v * 6 };
+    // Chaque accélération emmène loin : on a de quoi pêcher entre deux.
+    final rest = switch (g.realm) { 1 || 3 => max(v * 19, 330 * ppm), _ => max(v * 6, 220 * ppm) };
     _nextY = end + rest + v * 5 * _rng.nextDouble();
   }
 
@@ -342,18 +357,20 @@ class DiveBoosts {
   double _addPath(PathKind kind, double y, double length) {
     final bottom = min(y + length, _limit - 4 * ppm);
     if (bottom - y < 14 * ppm) return y;
-    final v = g.stats.descentSpeed * ppm * (kind == PathKind.grotte ? 1.3 : 2.2);
+    // Les 300 m passent en quelques secondes, juste le temps de suivre les virages.
+    final pace = max(g.stats.descentSpeed * 2.2, reach * _far / (kind == PathKind.courant ? 4.0 : 4.5));
     final half = switch (kind) { PathKind.courant => 46.0, PathKind.grotte => 58.0, _ => 76.0 };
     // Une grotte s'ouvre sur un côté, puis revient au milieu.
     final center = kind == PathKind.grotte ? _w / 2 : _w * (0.42 + 0.16 * _rng.nextDouble());
-    final p = BoostPath(kind, y, bottom, center, _w * (kind == PathKind.lave ? 0.17 : 0.22), max(13 * ppm, v * 1.8),
-        _rng.nextBool() ? 0 : pi, half);
+    // Des virages larges en temps : à cette vitesse, le doigt doit pouvoir suivre.
+    final p = BoostPath(kind, y, bottom, center, _w * (kind == PathKind.lave ? 0.14 : 0.18), pace * ppm * 2.4, _rng.nextBool() ? 0 : pi, half)
+      ..pace = pace;
     paths.add(p);
     if (kind == PathKind.grotte) {
       g.chests.add(Chest(_rng.nextDouble() < 0.25 ? ChestTier.grosCoffre : ChestTier.coffre, p.xAt(bottom - 60), bottom - 60));
     }
     // Oursins posés au bord du courant, perles de feu tout contre la lave.
-    final step = max(6 * ppm, v * 0.75);
+    final step = max(6 * ppm, (bottom - y) / 10);
     var side = _rng.nextBool() ? 1.0 : -1.0;
     for (var yy = y + step; yy < bottom - ppm * 4; yy += step) {
       side = -side;
@@ -382,18 +399,23 @@ class DiveBoosts {
     if (bottom - y < 18 * ppm) return false;
     final p = BoostPath(PathKind.couloir, y, bottom, _w * 0.85 - 4, 10, 20 * ppm, 0, _w * 0.13);
     paths.add(p);
-    if (_level >= 7) {
-      var side = _rng.nextBool() ? 1.0 : -1.0;
-      for (var yy = y + 10 * ppm; yy < bottom - 5 * ppm; yy += 9 * ppm) {
-        side = -side;
-        g.hazards.add(HazardObj(Hazard.oursins, p.xAt(yy) + side * (p.half - 4), yy));
-      }
-    }
     for (var i = 1; i <= 2; i++) {
       final yy = y + (bottom - y) * i / 3;
       g.chests.add(Chest(ChestTier.bouteille, _w * (0.1 + 0.45 * _rng.nextDouble()), yy));
     }
     return true;
+  }
+
+  /// On a pris le couloir de droite : il file jusqu'à 300 m plus bas, sans rien dedans. À gauche, la mer se
+  /// referme au même endroit qu'avant.
+  void _rush(BoostPath p) {
+    final to = min(g.hookY + reach * ppm * _far, _limit - 4 * ppm);
+    p.bottom = max(p.bottom, to);
+    p.pace = max(g.stats.descentSpeed * 2.4, reach * _far / 3.5);
+    g.hazards.removeWhere((h) => h.y > g.hookY - 30 && h.y < p.bottom + 30);
+    paths.removeWhere((o) => !identical(o, p) && o.top > g.hookY && o.top < p.bottom + g.size.y * 0.3);
+    _nextY = max(_nextY, p.bottom + 220 * ppm);
+    _forkAt = max(_forkAt, p.bottom / ppm + 200);
   }
 
   /// Le passage de gauche à la hauteur [y] : on y croise presque deux fois plus de poissons.
@@ -407,6 +429,7 @@ class DiveBoosts {
         p.entered = g.clock;
         if (x >= p.xAt(g.hookY) - p.halfAt(g.hookY) - BoostPath.wall / 2) {
           path = p;
+          _rush(p);
           Feel.medium();
           Feel.play(Sfx.plouf, volume: 0.5);
         }
@@ -560,13 +583,13 @@ class DiveBoosts {
     }
     final dx = (g.hookX - f.x).abs(), dy = g.hookY - f.y;
     if (_bossNear || dx > f.len * 0.36 || dy < -26 || dy > 34) return;
-    final to = min(g.hookY + 100 * ppm * _far, _limit);
+    final to = min(g.hookY + reach * ppm * _far, _limit);
     if (to < g.hookY + 20 * ppm) return;
     paths.removeWhere((p) => p.kind == PathKind.couloir);
     _rideFrom = g.hookY;
     _rideTo = to;
     _rideT = 0;
-    _rideDur = 3.6;
+    _rideDur = 3.2;
     _rideX = f.x;
     g._spawnFloater(tr('Accroché ! Suis-le', 'Hold on! Follow it'), g.hookX, g.hookY - 46, const Color(0xFFC5E1A5), big: true);
     Feel.heavy();
@@ -579,13 +602,15 @@ class DiveBoosts {
     final m = _meteor;
     if (m != null) {
       // Le météore traverse l'écran en plongeant ; on se laisse porter.
+      // Au bord de l'écran, il repart dans l'autre sens : on garde toute la descente.
+      if (m.dir > 0 ? m.x > _w - 30 : m.x < 30) m.dir = -m.dir;
       m.x += m.dir * _w * 0.85 / _rideDur * dt;
       m.y = _rideFrom + (_rideTo - _rideFrom) * k;
       g.hookX = (m.x - m.dir * 44).clamp(14.0, _w - 14.0);
       g.targetX = g.hookX;
       g.hookY = m.y - 14;
       _moved();
-      if (k >= 1 || (m.dir > 0 ? m.x > _w - 14 : m.x < 14)) {
+      if (k >= 1) {
         m.cooldown = 99;
         _endRide();
       }
@@ -606,7 +631,7 @@ class DiveBoosts {
     f.dir = cos(_rideT * 2.5 + (_rideX > _w / 2 ? pi / 2 : -pi / 2)) >= 0 ? 1 : -1;
     _follow(dt);
     _moved();
-    final lost = _rideT > 0.7 && (g.hookX - f.x).abs() > f.len * 0.42;
+    final lost = _rideT > 0.9 && (g.hookX - f.x).abs() > f.len * 0.46;
     if (k >= 1 || lost) {
       g._spawnFloater(lost ? tr('Lâché !', 'Lost grip!') : tr('Quelle descente !', 'What a ride!'), g.hookX, g.hookY - 40,
           lost ? const Color(0xFFFFCC80) : const Color(0xFFC5E1A5), big: true);
@@ -633,14 +658,14 @@ class DiveBoosts {
     if (busy || _bossNear || hz.cooldown > 0) return false;
     final tail = Offset(hz.x - hz.dir * 46, hz.y - 12);
     if ((tail - Offset(g.hookX, g.hookY)).distance > 26) return false;
-    final to = min(g.hookY + 45 * ppm * _far, _limit);
+    final to = min(g.hookY + reach * ppm * _far, _limit);
     if (to < g.hookY + 10 * ppm) return false;
     _meteor = hz;
     paths.removeWhere((p) => p.kind == PathKind.couloir);
     _rideFrom = g.hookY;
     _rideTo = to;
     _rideT = 0;
-    _rideDur = 1.5;
+    _rideDur = 1.8;
     g._spawnFloater(tr('Accroché au météore !', 'Riding the meteor!'), g.hookX, g.hookY - 40, const Color(0xFFFFCC80), big: true);
     Feel.heavy();
     Feel.play(Sfx.accroche);
@@ -700,7 +725,8 @@ class DiveBoosts {
       } else {
         g.hookX = hz.x.clamp(14.0, _w - 14.0);
         final from = g.hookY;
-        if (_glide(50 * n * _far, 0.9 + 0.14 * n)) {
+        // Quatre tours valent les 300 m des autres accélérations, cinq les dépassent.
+        if (_glide(80 * n * _far, 0.9 + 0.14 * n)) {
           g._spawnFloater('+${((_to - from) / ppm).round()} m', g.hookX, g.hookY - 40, const Color(0xFFEA80FC), big: true);
         }
       }
@@ -723,7 +749,7 @@ class DiveBoosts {
       g._showBanner(tr('Salle au trésor !', 'Treasure room!'), 2, const Color(0xFFFFD166));
       Feel.play(Sfx.legendaire);
       Feel.heavy();
-    } else if (_glide(100 * _far, 1.2)) {
+    } else if (_glide(reach * _far, 1.6)) {
       g._spawnFloater('+${((_to - _from) / ppm).round()} m', g.hookX, g.hookY - 40, const Color(0xFF82B1FF), big: true);
     }
   }

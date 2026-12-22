@@ -32,10 +32,11 @@ void main() {
 
   test('le plongeon descend d\'un coup et vide la jauge', () {
     final g = _game(0, 850);
+    g.stats.cards.bosses = false;
     final from = _depth(g);
     g.boosts.debugStart('plongeon');
     _run(g, 2.2);
-    expect(_depth(g) - from, greaterThan(90));
+    expect(_depth(g) - from, closeTo(300 * (1 + g.stats.hydro), 5));
     expect(g.boosts.elan, lessThan(0.5));
   });
 
@@ -66,6 +67,8 @@ void main() {
   for (final (world, what) in const [(0, 'courant'), (2, 'lave')]) {
     test('$what : plus vite en suivant le passage, sans toucher les poissons', () {
       final slow = _game(world, 850), fast = _game(world, 850);
+      fast.stats.cards.bosses = false;
+      slow.stats.cards.bosses = false;
       fast.boosts.debugStart(what);
       final from = _depth(fast), from0 = _depth(slow);
       for (var i = 0; i < 120; i++) {
@@ -99,9 +102,63 @@ void main() {
     expect(g.timeLeft, lessThan(air - 1));
   });
 
+  for (final (world, what) in const [(0, 'courant'), (0, 'grotte'), (2, 'lave')]) {
+    test('$what : 300 m en quelques secondes, en suivant les virages avec un doigt ordinaire', () {
+      final g = _game(world, 850);
+      g.stats.cards.bosses = false;
+      g.boosts.debugStart(what);
+      final p = g.boosts.paths.first, from = _depth(g);
+      for (var i = 0; i < 60 * 8 && g.hookY < p.bottom; i++) {
+        g.timeLeft = 30;
+        // Le doigt vise là où il voit le passage, sans deviner plus loin.
+        g.pointerMove(Offset(p.xAt(g.hookY + 120), 400), 1);
+        g.update(1 / 60);
+        if (i > 20 && g.hookY < p.bottom - 100) expect(g.boosts.path, same(p), reason: 'sorti à ${_depth(g) - from} m');
+      }
+      expect(_depth(g) - from, greaterThan(280));
+    });
+  }
+
+  test('deux chemins : le couloir pris descend de 300 m', () {
+    final g = _game(0, 805);
+    g.stats.cards.bosses = false;
+    g.pointerMove(const Offset(350, 400), 1);
+    _run(g, 0.5);
+    g.boosts.debugStart('chemins');
+    final p = g.boosts.paths.first, top = p.top;
+    for (var i = 0; i < 60 * 8 && g.hookY < p.bottom; i++) {
+      g.timeLeft = 30;
+      g.update(1 / 60);
+    }
+    expect((g.hookY - top) / ppm, greaterThan(280));
+  });
+
+  test('Turbo et Coup de plomb : 300 m, sans jamais passer un boss', () {
+    final g = _game(0, 850);
+    g.stats.cards.bosses = false;
+    var from = _depth(g);
+    expect(g.boosts.dive(300), isTrue);
+    _run(g, 2);
+    expect(_depth(g) - from, greaterThan(290));
+    g.slots.add(PowerSlot('turbo', 1, 1, 0));
+    from = _depth(g);
+    g.usePowerForTest(g.slots.last);
+    _run(g, 5);
+    expect(_depth(g) - from, greaterThan(280));
+    final boss = bossLadderOf(0)[7].minDepth;
+    final near = _game(0, boss - 70);
+    near.slots.add(PowerSlot('turbo', 1, 1, 0));
+    near.usePowerForTest(near.slots.last);
+    for (var i = 0; i < 60; i++) {
+      near.update(1 / 60);
+      expect(_depth(near), lessThan(boss));
+    }
+  });
+
   test('géant et portails emmènent plus bas, la salle au trésor donne des pièces', () {
     for (final (world, what) in const [(1, 'geant'), (3, 'portail')]) {
       final g = _game(world, 1240);
+      g.stats.cards.bosses = false;
       final from = _depth(g);
       g.boosts.debugStart(what);
       for (var i = 0; i < 260; i++) {
@@ -109,7 +166,7 @@ void main() {
         if (f != null) g.pointerMove(Offset(f.x, 400), 1);
         g.update(1 / 60);
       }
-      expect(_depth(g) - from, greaterThan(100), reason: what);
+      expect(_depth(g) - from, greaterThan(280), reason: what);
     }
     final g = _game(3, 1240);
     g.boosts.debugStart('tresor');

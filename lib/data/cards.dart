@@ -217,7 +217,7 @@ const List<CardDef> allCards = [
   CardDef('remontee', Tr('Remontée express', 'Express Ascent'), CardFamily.pouvoir, CardRarity.rare,
       Tr('Remonte d\'un coup en gardant tout, avec +{v} % de butin.', 'Go straight back up and keep everything, with +{v}% loot.'), v: [10, 15, 20, 25, 30]),
   CardDef('turbo', Tr.same('Turbo'), CardFamily.pouvoir, CardRarity.epique,
-      Tr('Pendant {v} s, l\'hameçon descend 3 fois plus vite et traverse les poissons.', 'For {v} s, the hook goes down 3 times faster and passes through fish.'), v: _s37, uses: _u11122, delay: 30),
+      Tr('Pendant {v} s, l\'hameçon file 300 m vers le fond et traverse les poissons.', 'For {v} s, the hook rushes 300 m down and passes through fish.'), v: _s37, uses: _u11122, delay: 30),
   CardDef('ralenti', Tr('Ralenti', 'Slow Motion'), CardFamily.pouvoir, CardRarity.epique, Tr('Pendant {v} s, les poissons et les dangers nagent au ralenti.', 'For {v} s, fish and dangers move in slow motion.'),
       v: _s37, uses: _u11122, delay: 30),
   CardDef('leurre', Tr('Leurre lumineux', 'Glowing Lure'), CardFamily.pouvoir, CardRarity.epique,
@@ -301,7 +301,7 @@ const List<CardDef> allCards = [
 
   // --- Pêche et plongée ---
   CardDef('coup_de_plomb', Tr('Coup de plomb', 'Lead Drop'), CardFamily.pouvoir, CardRarity.peuCommune,
-      Tr('L\'hameçon plonge d\'un coup (distance ×{v}).', 'The hook plunges in one go (distance ×{v}).'), v: [1, 1.25, 1.5, 1.75, 2], uses: [3, 4, 5, 6, 8], delay: 4),
+      Tr('L\'hameçon plonge de {v} m d\'un coup.', 'The hook plunges {v} m in one go.'), v: [300, 325, 350, 375, 400], uses: [3, 4, 5, 6, 8], delay: 4),
   CardDef('aimant', Tr('Aimant', 'Magnet'), CardFamily.gameplay, CardRarity.rare,
       Tr('Les coffres et bouteilles à moins de {v} m sont attirés vers l\'hameçon.', 'Chests and bottles within {v} m are pulled toward the hook.'), v: [7, 9, 11, 13, 15]),
   CardDef('seconde_chance', Tr('Seconde chance', 'Second Chance'), CardFamily.gameplay, CardRarity.rare,
