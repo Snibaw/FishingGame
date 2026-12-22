@@ -126,9 +126,9 @@ class _BossRow extends StatelessWidget {
               const SizedBox(height: 6),
               if (test)
                 Row(children: [
-                  Expanded(child: RopeButton(label: 'Normal', height: 42, fontSize: 15, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => _train(context, player, boss))),
+                  Expanded(child: RopeButton(label: 'Normal', height: 42, fontSize: 15, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => _train(context, player, boss, test: true))),
                   const SizedBox(width: 8),
-                  Expanded(child: RopeButton(label: 'Apex', height: 42, fontSize: 15, onTap: () => _train(context, player, boss, apex: true))),
+                  Expanded(child: RopeButton(label: 'Apex', height: 42, fontSize: 15, onTap: () => _train(context, player, boss, apex: true, test: true))),
                 ])
               else
                 RopeButton(label: tr('S\'entraîner', 'Practice'), height: 42, fontSize: 15, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => _train(context, player, boss)),
@@ -140,13 +140,20 @@ class _BossRow extends StatelessWidget {
   }
 }
 
-Future<void> _train(BuildContext context, Player player, Species boss, {bool apex = false}) async {
+Future<void> _train(BuildContext context, Player player, Species boss, {bool apex = false, bool test = false}) async {
   Feel.play(Sfx.clic);
   await Sprites.focus(boss.world);
   if (!context.mounted) return;
   Feel.ambience(Ambience.fond, world: boss.world);
-  final out = await Navigator.of(context)
-      .push(MaterialPageRoute<DiveOutcome>(builder: (_) => DiveScreen(stats: player.trialDive(boss.world, apex: apex), boss: boss)));
+  final stats = player.trialDive(boss.world, apex: apex);
+  // En essai, l'explication du combat revient à chaque fois : c'est elle aussi qu'on vérifie.
+  if (test) {
+    stats.cards
+      ..bossTutosSeen = {}
+      ..bossTutorial = true
+      ..harpoonTutorial = true;
+  }
+  final out = await Navigator.of(context).push(MaterialPageRoute<DiveOutcome>(builder: (_) => DiveScreen(stats: stats, boss: boss)));
   Feel.ambience(Ambience.surface, world: player.world);
   await Sprites.focus(player.world);
   final r = out?.boss;

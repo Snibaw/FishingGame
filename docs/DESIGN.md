@@ -137,6 +137,9 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   `boss_fight.dart`, `sea_fights.dart` ; préhistoire : `prehistoric_fights.dart`, `chase_fights.dart` ; volcans :
   `volcanic_fights.dart`, `forge_fights.dart` ; espace : `astral_fights.dart`, `star_fights.dart`. `test/bosses_test.dart` y
   fait jouer un joueur automatique : un nouveau combat doit y dire où mettre le doigt (`ideal`).
+  Dans l'espace : constellation qui dérive, éclipse, fronde (le Dragon du Cosmos a son bras de fer au moulinet),
+  constellation de mémoire, fil d'étoiles (un seul trait sans le recouper, entre des météores).
+  Un boss vaincu finit toujours par la prise (`boss_landing.dart`) : l'hameçon se plante dans sa gueule.
 - **Durée des boss :** sans erreur, 15 à 35 s. Elle se règle par boss dans `bossStamina` (`lib/data/boss_stars.dart`), puis
   `bossPar` suit. Ni couleur ni surbrillance qui donne la réponse : à partir de Jörmungandr, on cherche soi-même le prochain
   numéro, et toucher un mauvais numéro fait rater le trait.

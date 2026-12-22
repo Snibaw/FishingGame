@@ -24,6 +24,7 @@ import 'sprites.dart';
 import 'trail_painter.dart';
 
 part 'apex_rage.dart';
+part 'boss_landing.dart';
 part 'boosts.dart';
 part 'boss_fight.dart';
 part 'prehistoric_fights.dart';
@@ -1761,6 +1762,7 @@ class DiveGame extends FlameGame {
   @visibleForTesting
   ({Offset? at, bool tap, bool beat, double capture})? get debugFight => switch (_boss) {
         final _BossFight b => (at: b.ideal(), tap: true, beat: false, capture: b.capture),
+        final _LandFight b => (at: null, tap: false, beat: false, capture: b.capture),
         final _HuntFight b => (at: b.ideal(), tap: b is _BlindFight || b is _ChimneyFight, beat: b is _HammerFight || b is _HeartFight || b is _VolcanicPulseRingFight || b is _VolcanicReverseRingFight, capture: b.capture),
         _ => null,
       };
@@ -2932,9 +2934,9 @@ class DiveGame extends FlameGame {
       (2, _) => (_HeartFight(this, f), 'volc_coeur'),
       (_, 0) => (_DriftFight(this, f), 'astral_derive'),
       (_, 1) => (_AstralEclipseFight(this, f), 'astral_eclipse'),
-      (_, 2) => (_SlingFight(this, f), 'astral_fronde'),
+      (_, 2) => f.s.id == 'boss_dragon_cosmos' ? (_WinchFight(this, f), 'astral_treuil') : (_SlingFight(this, f), 'astral_fronde'),
       (_, 3) => (_MemoryFight(this, f), 'astral_memoire'),
-      _ => (_CrunchFight(this, f), 'astral_crunch'),
+      _ => (_TraceFight(this, f), 'astral_fil'),
     };
     _boss = fight;
     if (tuto != null) _showBossTuto(tuto);
@@ -3959,9 +3961,13 @@ class DiveGame extends FlameGame {
           tr('La constellation de mémoire', 'Constellation from memory'),
           tr('Retiens l\'ordre des étoiles :\nelles s\'éteignent,\net tu les relies de mémoire.', 'Remember the order of the stars:\nthey go out,\nand you link them from memory.')
         ),
+      'astral_treuil' => (
+          tr('Le bras de fer', 'The tug of war'),
+          tr('Il fuit dans le trou noir !\nFais des cercles avec le doigt, à fond,\npour le remonter. S\'il enrage, accélère !', 'It flees into the black hole!\nCircle your finger as fast as you can\nto haul it back. When it rages, speed up!')
+        ),
       _ => (
-          tr('Le Big Crunch', 'The Big Crunch'),
-          tr('Relie les étoiles d\'un seul trait.\nQuand tout s\'effondre, éloigne-toi du cœur\nsans lever le doigt !', 'Link the stars in one stroke.\nWhen everything collapses, get away from\nthe core without lifting your finger!')
+          tr('Le fil d\'étoiles', 'The star thread'),
+          tr('Relie les étoiles d\'un seul trait.\nNe recoupe jamais ton trait\net évite les météores !', 'Link the stars in one stroke.\nNever cross your own line\nand avoid the meteors!')
         ),
     };
     final box = Rect.fromLTWH(20, h * 0.25, w - 40, 134);

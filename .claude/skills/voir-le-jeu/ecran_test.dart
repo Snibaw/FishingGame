@@ -399,7 +399,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
         if (_env('TUTO', '0') == '0') {
           game.stats.cards
-            ..bossTutosSeen = {'mer_aveugle', 'mer_trait', 'preh_zone', 'preh_lane', 'preh_traque', 'preh_yeux', 'preh_gueule', 'volc_pulse', 'volc_reverse', 'volc_geyser', 'volc_marteau', 'volc_cheminees', 'volc_coeur', 'astral_eclipse', 'astral_derive', 'astral_fronde', 'astral_memoire', 'astral_crunch'}
+            ..bossTutosSeen = {'mer_aveugle', 'mer_trait', 'preh_zone', 'preh_lane', 'preh_traque', 'preh_yeux', 'preh_gueule', 'volc_pulse', 'volc_reverse', 'volc_geyser', 'volc_marteau', 'volc_cheminees', 'volc_coeur', 'astral_eclipse', 'astral_derive', 'astral_fronde', 'astral_memoire', 'astral_treuil', 'astral_fil'}
             ..bossTutorial = false
             ..harpoonTutorial = false;
         }

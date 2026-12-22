@@ -100,12 +100,16 @@ abstract class _HuntFight implements _Fight {
     }
     if (capture >= 1 && !_midRound) {
       g._bossOver(fish, won: true, errors: errors);
+      if (fish.s.boss) {
+        g._boss = _LandFight(g, fish);
+        return true;
+      }
       g._boss = null;
       g.hooked = null;
       g.flash = 0.8;
       Feel.heavy();
-      Feel.play(fish.s.boss ? Sfx.legendaire : Sfx.ferre);
-      g._showBanner(fish.s.boss ? tr('Boss vaincu !', 'Boss beaten!') : tr('Ferré !', 'Caught!'), fish.s.boss ? 2.4 : 1.4, const Color(0xFFFFD166));
+      Feel.play(Sfx.ferre);
+      g._showBanner(tr('Ferré !', 'Caught!'), 1.4, const Color(0xFFFFD166));
       g.phase = DivePhase.ascending;
       return true;
     }

@@ -139,7 +139,7 @@ class _AstralEclipseFight extends _HuntFight {
   bool get _turns => fish.s.id == 'boss_pieuvre_astrolabe';
   bool get _dark => fish.s.id == 'boss_requin_eclipse';
   bool get _coils => fish.s.id == 'boss_hydre_constellation';
-  double _way = 1, _turnIn = 3.2, _since = 9, _night = 0;
+  double _way = 1, _turnIn = 5.5, _since = 9, _night = 0;
 
   /// Écart des faisceaux : 0 bien répartis, 1 serrés deux par deux.
   double get _tight => 0.5 - 0.5 * cos(t * 0.75);
@@ -249,7 +249,8 @@ class _AstralEclipseFight extends _HuntFight {
       _since += dt;
       _turnIn -= dt;
       if (_turnIn <= 0) {
-        _turnIn = 2.4 + g.rng.nextDouble() * 1.4;
+        // Assez long pour que les rayons balaient tout l'écran avant de repartir.
+        _turnIn = 5.0 + g.rng.nextDouble() * 1.5;
         _way = -_way;
         _since = 0;
         Feel.medium();
@@ -321,19 +322,31 @@ class _AstralEclipseFight extends _HuntFight {
       final ba = _beam(i);
       final veiled = _hidden && i == 0;
       final end = c + Offset(cos(ba) * maxR, sin(ba) * maxR);
+      if (veiled) {
+        // Le rayon caché de la manta : en pointillés qui scintillent, pâle mais bien actif.
+        final dash = Paint()
+          ..strokeWidth = beamsActive ? 5 : 2
+          ..strokeCap = StrokeCap.round
+          ..color = const Color(0xFFB388FF).withValues(alpha: 0.3 + 0.25 * sin(t * 6).abs());
+        final dir = Offset(cos(ba), sin(ba));
+        for (var d = (t * 40) % 34; d < maxR; d += 34) {
+          canvas.drawLine(c + dir * d, c + dir * (d + 14), dash);
+        }
+        continue;
+      }
       canvas.drawLine(
         c,
         end,
         Paint()
           ..strokeWidth = beamsActive ? 18 : 8
-          ..color = beamsActive ? const Color(0xFF7C4DFF).withValues(alpha: veiled ? 0.06 : 0.33) : const Color(0x287C4DFF),
+          ..color = beamsActive ? const Color(0x547C4DFF) : const Color(0x287C4DFF),
       );
       canvas.drawLine(
         c,
         end,
         Paint()
           ..strokeWidth = beamsActive ? 5 : 2
-          ..color = beamsActive ? Color.lerp(const Color(0xFF80D8FF), const Color(0xFFFFD54F), _tight)!.withValues(alpha: veiled ? 0.10 + 0.12 * sin(t * 3).abs() : 0.93) : const Color(0x6680D8FF),
+          ..color = beamsActive ? Color.lerp(const Color(0xFF80D8FF), const Color(0xFFFFD54F), _tight)!.withValues(alpha: 0.93) : const Color(0x6680D8FF),
       );
     }
     // Obstacles fixes (mines astrales rouges/violettes).
@@ -362,6 +375,13 @@ class _AstralEclipseFight extends _HuntFight {
     }
     g._drawBossFish(canvas, fish.s, c, length: _hidden ? min(w * 0.5, 200.0) : min(w * 0.28, 108.0), dir: 1, wobble: t * 7, showMouth: false);
     if (_coils) _drawCoil(canvas, c);
+    // Au centre, sur le boss, les rayons ne touchent pas : on peut le traverser pour changer de côté.
+    if (_turns) {
+      canvas.drawCircle(c, 36, Paint()..color = const Color(0x4069F0AE));
+      canvas.drawCircle(c, 36, Paint()..style = PaintingStyle.stroke..strokeWidth = 3.5..color = const Color(0xCC69F0AE));
+    }
+    if (_turns) g._text(canvas, tr('Passe par le centre vert pour changer de côté', 'Cross the green centre to switch sides'), Offset(w / 2, 150), size: 13, outline: true, center: true, color: const Color(0xFF69F0AE));
+    if (_hidden) g._text(canvas, tr('Le rayon en pointillés touche aussi !', 'The dotted ray hits too!'), Offset(w / 2, 150), size: 13, outline: true, center: true, color: const Color(0xFFE1BEE7));
     if (_shade > 0) {
       canvas.drawRect(Rect.fromLTWH(-20, -20, w + 40, h + 40), Paint()..color = const Color(0xFF010108).withValues(alpha: 0.98 * _shade));
       canvas.drawCircle(hook, 46, Paint()..shader = Gradient.radial(hook, 46, const [Color(0x66FFF3C4), Color(0x00FFF3C4)]));
