@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+
+const PORT = 8793;
+const wrangler = join(import.meta.dirname, '../node_modules/.bin/wrangler');
+const cwd = join(import.meta.dirname, '../live');
+const state = mkdtempSync(join(tmpdir(), 'fe-direct-'));
+const config = ['-c', 'wrangler.jsonc', '--persist-to', state];
+const token = (name) => `${name.toLowerCase()}${'x'.repeat(30)}`;
+let server;
+
+before(async () => {
+  const sql = [`INSERT INTO crews (id, name, name_key, created_at) VALUES ('c1', 'Marsouins', 'marsouins', 1), ('c2', 'Autres', 'autres', 1);`];
+  for (const [name, crew] of [['Anna', 'c1'], ['Bob', 'c1'], ['Chloe', 'c1'], ['Dan', 'c1'], ['Eve', 'c1'], ['Zed', 'c2']]) {
+    const key = name.toLowerCase();
+    sql.push(`INSERT INTO players (id, name, name_key, code_hash, created_at) VALUES ('${key}', '${name}', '${key}', '${key}', 1);`,
+      `INSERT INTO sessions (token_hash, player_id, device, created_at) VALUES ('${createHash('sha256').update(token(name)).digest('hex')}', '${key}', 'Essai', 1);`,
+      `INSERT INTO crew_members (player_id, crew_id, joined_at) VALUES ('${key}', '${crew}', 1);`);
+  }
+  writeFileSync(join(state, 'essai.sql'), sql.join('\n'));
+  const env = { ...process.env, CI: '1' };
+  execFileSync(wrangler, ['d1', 'migrations', 'apply', 'DB', '--local', ...config], { cwd, env });
+  execFileSync(wrangler, ['d1', 'execute', 'DB', '--local', '--file', join(state, 'essai.sql'), ...config], { cwd, env });
+  server = spawn(wrangler, ['dev', '--port', String(PORT), ...config], { cwd, stdio: 'ignore', detached: true });
+  for (let i = 0; i < 100; i++) {
+    try {
+      if ((await fetch(`http://127.0.0.1:${PORT}/`)).ok) return;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  throw new Error('le direct ne démarre pas');
+});
+after(() => server && process.kill(-server.pid));
+
+/// Un joueur : ses messages reçus, et l'attente du prochain qui convient.
+function player(name, host = name, next = 1) {
+  const ws = new WebSocket(`ws://127.0.0.1:${PORT}/coop?avec=${host}&niveau=${next}&langue=en`, ['fe1', token(name)]);
+  const got = [], waits = [];
+  ws.onmessage = (e) => {
+    got.push(JSON.parse(e.data));
+    waits.forEach((w) => w());
+  };
+  return {
+    ws,
+    say: (m) => ws.send(JSON.stringify(m)),
+    until: (a, ok = () => true) => new Promise((done, fail) => {
+      const late = setTimeout(() => fail(new Error(`${name} attend ${a}, reçu ${JSON.stringify(got)}`)), 15000);
+      const look = () => {
+        const i = got.findIndex((m) => m.a === a && ok(m));
+        if (i < 0) return;
+        clearTimeout(late);
+        waits.splice(waits.indexOf(look), 1);
+        done(got.splice(0, i + 1).at(-1));
+      };
+      waits.push(look);
+      look();
+    }),
+  };
+}
+
+test('groupe : on entre par son équipage, et jamais dans un groupe vide', async () => {
+  assert.match((await player('Zed', 'Anna').until('no')).text, /crew/);
+  assert.match((await player('Bob', 'Anna').until('no')).text, /gone/);
+  assert.match((await player('Inconnu', 'Anna').until('no')).text, /signed out/);
+});
+
+test('un essai entier : départ commun, prise départagée, touché, victoire, coupure', async () => {
+  const a = player('Anna', 'Anna', 3);
+  await a.until('room');
+  const b = player('Bob', 'Anna');
+  const room = await b.until('room', (m) => m.players.length === 2);
+  assert.deepEqual([room.level, room.top], [3, 3]);
+
+  // Seul le premier choisit et lance ; jamais plus haut que le prochain niveau du plus avancé.
+  b.say({ a: 'pick', level: 1 });
+  a.say({ a: 'pick', level: 9 });
+  a.say({ a: 'pick', level: 2 });
+  await b.until('room', (m) => m.level === 2);
+  a.say({ a: 'start' });
+  const go = await a.until('go'), goB = await b.until('go');
+  assert.equal(go.seed, goB.seed);
+  assert.deepEqual(go.names, ['Anna', 'Bob']);
+
+  a.say({ a: 'p', n: go.n, x: 1, y: 2 });
+  assert.deepEqual(await b.until('p'), { a: 'p', i: 0, x: 1, y: 2 });
+  b.say({ a: 'take', n: go.n, id: 'f1' });
+  a.say({ a: 'take', n: go.n, id: 'f1' });
+  a.say({ a: 'take', n: go.n, id: 'f2' });
+  const takes = [await b.until('take'), await b.until('take')];
+  assert.deepEqual(takes.map((t) => t.id).sort(), ['f1', 'f2']);
+
+  // Pas de défaite pendant le compte à rebours.
+  b.say({ a: 'hit', n: go.n, why: 'fish' });
+  a.say({ a: 'ping', c: 5 });
+  const { s } = await a.until('ping');
+  await new Promise((r) => setTimeout(r, go.at - s + 200));
+  b.say({ a: 'hit', n: go.n, why: 'fish' });
+  assert.deepEqual(await a.until('lost'), { a: 'lost', n: go.n, who: 'Bob', why: 'fish' });
+  const again = await a.until('go');
+  assert.equal(again.n, go.n + 1);
+
+  // Bob coupe et revient : il retrouve l'essai en cours.
+  await b.until('go', (m) => m.n === again.n);
+  a.say({ a: 'take', n: again.n, id: 'f9' });
+  await b.until('take', (m) => m.id === 'f9');
+  b.ws.close();
+  await a.until('room', (m) => !m.players[1].here);
+  const back = player('Bob', 'Anna');
+  const same = await back.until('go');
+  assert.deepEqual([same.n, same.takes.map((t) => t.id)], [again.n, ['f9']]);
+
+  a.say({ a: 'won', n: again.n });
+  assert.equal((await back.until('won')).level, 2);
+  const end = await back.until('room', (m) => m.phase === 'won');
+  assert.deepEqual(end.players.map((p) => p.next), [3, 3]);
+
+  // Quatre au plus.
+  for (const n of ['Chloe', 'Dan']) await player(n, 'Anna').until('room');
+  assert.match((await player('Eve', 'Anna').until('no')).text, /full/);
+});

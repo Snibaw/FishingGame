@@ -13,7 +13,9 @@ const AWAY = 50_000;
 /// Points d'une mission du jour et d'une mission de la semaine (mêmes valeurs dans lib/data/crew.dart).
 const DAILY = 10, WEEKLY = 50, WEEKLY_SLOTS = 3;
 const FLAG_LEVEL = 3;
-const SIGNS = 4;
+
+/// Petits signes ; le dernier numéro est une invitation en coop, qui ne vaut que quelques minutes.
+const SIGNS = 5, COOP_INVITE = 4, INVITE_LIFE = 180_000;
 
 /// Les missions changent au même moment pour tout le monde : minuit, heure universelle. La semaine commence le lundi.
 const dayOf = (at) => Math.floor(at / DAY);
@@ -79,7 +81,7 @@ async function view(env, me) {
     env.DB.prepare(
       'SELECT c.id, c.name, c.points, i.by_name AS by FROM crew_invites i JOIN crews c ON c.id = i.crew_id WHERE i.player_id = ? ORDER BY i.at DESC LIMIT 10',
     ).bind(me.id),
-    env.DB.prepare('SELECT id, from_name AS name, kind FROM crew_signs WHERE to_id = ? ORDER BY id LIMIT 20').bind(me.id),
+    env.DB.prepare('SELECT id, from_name AS name, kind, at FROM crew_signs WHERE to_id = ? ORDER BY id LIMIT 20').bind(me.id),
     env.DB.prepare('SELECT period, slot FROM crew_missions WHERE player_id = ? AND period IN (?, ?)').bind(me.id, `d${day}`, `w${week}`),
   ]);
   const hi = signs.results;
@@ -103,7 +105,7 @@ async function view(env, me) {
       })),
     } : null,
     invites: invites.results.map((i) => ({ id: i.id, name: i.name, by: i.by, level: levelOf(i.points) })),
-    signs: hi.map((s) => ({ name: s.name, kind: s.kind })),
+    signs: hi.filter((s) => s.kind !== COOP_INVITE || now - s.at < INVITE_LIFE).map((s) => ({ name: s.name, kind: s.kind })),
     done: done.results.map((d) => `${d.period}.${d.slot}`),
   });
 }

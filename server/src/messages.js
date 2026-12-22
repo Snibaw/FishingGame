@@ -36,6 +36,9 @@ export const ENGLISH = {
   'Cette invitation n\'existe plus.': 'This invitation no longer exists.',
   'Seul le chef d\'équipage peut le faire.': 'Only the crew leader can do this.',
   'Le fanion s\'ouvre au niveau 3.': 'The pennant opens at level 3.',
+  'La coop se joue avec son équipage.': 'Co-op is played with your crew.',
+  'Ce groupe est complet.': 'This group is full.',
+  'Ce groupe n\'est plus là.': 'This group is gone.',
   'Ce joueur n\'a pas encore de profil : il apparaîtra à sa prochaine partie.': 'This player has no profile yet: it will appear the next time they play.',
 };
 

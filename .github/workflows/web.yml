@@ -73,3 +73,5 @@ jobs:
           fi
           npx wrangler d1 migrations apply DB --remote
           npx wrangler pages deploy --branch main
+          # Le direct (mode coop), un Worker à part : un souci ici ne doit pas empêcher le site de sortir.
+          npx wrangler deploy --config live/wrangler.jsonc || echo "::warning::Le direct n'a pas pu être mis en ligne."
