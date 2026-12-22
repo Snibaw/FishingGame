@@ -88,6 +88,7 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
   },
   'bestiaire': showBestiarySheet,
   'quai': showFleetSheet,
+  'reglages': (c, p) => showSettingsSheet(c, player: p),
   'port': (c, p) {
     _town(p);
     showTown(c, p);

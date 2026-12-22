@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../lang.dart';
 import '../data/features.dart';
@@ -115,6 +117,7 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
                   padding: const EdgeInsets.only(top: 14),
                   child: RopeButton(label: tr('Essayer un boss', 'Try a boss'), icon: 'rank_boss', height: 52, fontSize: 17, onTap: () => showBossBook(ctx, player, test: true)),
                 ),
+              if (!inDive) const _ContactBox(),
               if (!inDive && Updates.enabled) const _UpdateBox(),
               if (!inDive)
                 Padding(
@@ -252,6 +255,49 @@ class _Volume extends StatelessWidget {
           Switch(value: on, onChanged: onToggle),
         ]),
       );
+}
+
+/// Adresse où les joueurs écrivent.
+const contactEmail = 'snibawdev@gmail.com';
+
+/// Réglages : un problème, un avis ou une idée. Ouvre l'appli de mail ; l'adresse reste affichée pour qui n'en a pas.
+class _ContactBox extends StatefulWidget {
+  const _ContactBox();
+
+  @override
+  State<_ContactBox> createState() => _ContactBoxState();
+}
+
+class _ContactBoxState extends State<_ContactBox> {
+  bool _copied = false;
+
+  Future<void> _write() async {
+    // La version du jeu dans l'objet aide à comprendre un problème.
+    final subject = Uri.encodeComponent('Fishing Evolved (build $buildNumber)');
+    var opened = false;
+    try {
+      opened = await launchUrl(Uri.parse('mailto:$contactEmail?subject=$subject'));
+    } catch (_) {}
+    if (!opened) await _copy();
+  }
+
+  Future<void> _copy() async {
+    await Clipboard.setData(const ClipboardData(text: contactEmail));
+    if (mounted) setState(() => _copied = true);
+  }
+
+  @override
+  Widget build(BuildContext context) => _Group(tr('Un problème, un avis, une idée ?', 'A problem, some feedback, an idea?'), [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 2),
+          child: RopeButton(label: tr('Nous écrire', 'Write to us'), height: 52, fontSize: 17, color: Sea.teal, shadow: Sea.tealShadow, onTap: _write),
+        ),
+        TextButton.icon(
+          onPressed: _copy,
+          icon: Icon(_copied ? Icons.check_rounded : Icons.copy_rounded, color: Sea.inkSoft, size: 16),
+          label: Text(_copied ? tr('Adresse copiée', 'Address copied') : contactEmail, style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w700)),
+        ),
+      ]);
 }
 
 /// Réglages : vérifier soi-même s'il existe une nouvelle version.
