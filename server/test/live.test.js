@@ -81,9 +81,6 @@ test('un essai entier : départ commun, prise départagée, touché, victoire, c
   a.say({ a: 'pick', level: 9 });
   a.say({ a: 'pick', level: 2 });
   await b.until('room', (m) => m.level === 2);
-  // Le chef ne part que quand les autres sont prêts.
-  b.say({ a: 'ready', ok: true });
-  await a.until('room', (m) => m.level === 2 && m.players[1].ok);
   a.say({ a: 'start' });
   const go = await a.until('go'), goB = await b.until('go');
   assert.equal(go.seed, goB.seed);
@@ -126,9 +123,6 @@ test('un essai entier : départ commun, prise départagée, touché, victoire, c
 
   // XP d'équipage : 10 pour un niveau réussi, 5 s'il l'a déjà été aujourd'hui.
   assert.equal((await a.until('crew')).points, 10);
-  // Après une manche, chacun redit s'il est prêt.
-  back.say({ a: 'ready', ok: true });
-  await a.until('room', (m) => m.players[1].ok);
   a.say({ a: 'start' });
   const rematch = await a.until('go');
   a.say({ a: 'ping', c: 6 });

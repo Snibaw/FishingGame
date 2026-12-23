@@ -70,6 +70,9 @@ class OrcaStage extends _FingerStage {
   bool _won(_Beat b) => [for (var i = 0; i < run.players; i++) run.takes.containsKey('q${b.k}.$i')].every((v) => v);
   int get _done => _beats.where(_won).length;
   @override
+  int? tally(int i) => took(i, 'q');
+
+  @override
   int get mistakes => _beats.where((b) => b.start + _tempo <= _now && !_won(b)).length;
   double _now = 0;
 
@@ -324,6 +327,9 @@ class BurstStage extends _FingerStage {
   int get _done => [for (var s = 0; s < _salvos.length; s++) if (_won(s)) s].length;
   double _now = 0;
   @override
+  int? tally(int i) => took(i, 'o');
+
+  @override
   int get mistakes => [for (var s = 0; s < _salvos.length; s++) if (_start(s) + _salvoLife <= _now && !_won(s)) s].length;
 
   @override
@@ -420,6 +426,9 @@ class ThreadStage extends _FingerStage {
 
   /// Mes étoiles déjà allumées dans ce ciel, demandes en route comprises.
   int _mine(int r) => [for (final (i, s) in _rounds[r].indexed) if (s.$1 == run.me && run.gone('w$r.$i')) i].length;
+
+  @override
+  int? tally(int i) => took(i, 'w');
 
   @override
   void down(double t) {

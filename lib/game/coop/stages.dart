@@ -607,6 +607,9 @@ class TwinsStage extends CoopStage with _Charges {
   static const ready = 1.1, _ring = 30.0;
 
   @override
+  int? tally(int i) => took(i, 'c');
+
+  @override
   // ignore: library_private_types_in_public_api
   final List<_Wave> waves = [];
   final List<_Pause> _pauses = [];

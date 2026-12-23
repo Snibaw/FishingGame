@@ -148,6 +148,13 @@ abstract class CoopStage {
 
   /// Une ligne par joueur si chacun a son but : (fait, à faire).
   (int, int)? share(int i) => null;
+
+  /// Les réussites d'un joueur, montrées dans les scores après la victoire. Null : ce défi n'en a pas par joueur.
+  int? tally(int i) => share(i)?.$1;
+
+  /// Combien de prises de ce nom [i] a faites.
+  int took(int i, String prefix) => takes(prefix).where((e) => e.value.$1 == i).length;
+  Iterable<MapEntry<String, (int, double)>> takes(String prefix) => run.takes.entries.where((e) => e.key.startsWith(prefix));
   String label(double t);
   double timeLeft(double t) => max(0, run.level.seconds - t);
 

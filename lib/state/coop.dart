@@ -15,8 +15,7 @@ import '../lang.dart';
 import 'online.dart';
 
 /// [on] : son écran coop est ouvert (sinon il se balade encore dans le jeu).
-/// [ready] : il a touché « Prêt ».
-typedef CoopMate = ({String name, String character, int next, int won, bool here, bool on, bool ready});
+typedef CoopMate = ({String name, String character, int next, int won, bool here, bool on});
 
 enum CoopPhase { joining, lobby, run, lost, won, closed }
 
@@ -204,7 +203,7 @@ class CoopRoom extends ChangeNotifier {
         diving = d is Map ? (by: d['by'] as String, n: (d['n'] as num).toInt(), names: (d['names'] as List?)?.cast<String>()) : null;
         mates = [
           for (final m in (j['players'] as List).cast<Map<String, dynamic>>())
-            (name: m['name'] as String, character: _face(m['look']), next: (m['next'] as num).toInt(), won: (m['won'] as num).toInt(), here: m['here'] == true, on: m['on'] != false, ready: m['ok'] != false),
+            (name: m['name'] as String, character: _face(m['look']), next: (m['next'] as num).toInt(), won: (m['won'] as num).toInt(), here: m['here'] == true, on: m['on'] != false),
         ];
         open = j['open'] == true;
         // Le serveur ne sait pas (ou plus, après une coupure) que mon écran est ouvert.
@@ -321,13 +320,11 @@ class CoopRoom extends ChangeNotifier {
   }
 
   void pick(int level) => _say({'a': 'pick', 'level': level});
-  /// [force] : sans ceux qui ne sont pas prêts.
-  void start({bool force = false}) => _say({'a': 'start', if (force) 'force': true});
-  void ready(bool ok) => _say({'a': 'ready', 'ok': ok});
+  void start() => _say({'a': 'start'});
   void stop() => _say({'a': 'stop'});
   void sign(int kind) => _say({'a': 'sign', 'kind': kind});
   void mode({required bool dive}) => _say({'a': 'mode', 'mode': dive ? 'dive' : 'levels'});
   void chief(String name) => _say({'a': 'chief', 'name': name});
-  void launchDive({bool force = false}) => _say({'a': 'dive', if (force) 'force': true});
+  void launchDive() => _say({'a': 'dive'});
   void surface() => _say({'a': 'surface'});
 }

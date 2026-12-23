@@ -462,7 +462,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           context,
           player,
           DiveReport(
-            // À plusieurs : on relance depuis l'écran coop, quand chacun est prêt.
+            // À plusieurs : on relance depuis l'écran coop, quand le chef veut.
             together: Crew.instance.salon != null,
             depth: outcome.maxDepth,
             catches: results,

@@ -61,29 +61,9 @@ class _CoopScreenState extends State<CoopScreen> {
   /// Le groupe a déjà pêché ensemble : le bouton du chef dit « Rejouer ».
   bool _fished = false;
 
-  /// Un équipier prêt attend depuis [_patience] : le chef peut partir sans les autres.
-  static const _patience = Duration(seconds: 15);
-  Timer? _waitTimer;
-  bool _canForce = false;
-
-  /// Les équipiers sur l'écran coop (le chef à part) qui n'ont pas touché « Prêt ».
-  List<String> get _late => [for (final m in room.mates.skip(1)) if (m.here && m.on && !m.ready) m.name];
+  /// Ceux dont l'écran coop est ouvert : ils partent avec le chef. Être là, c'est être prêt.
   int get _playing => room.mates.where((m) => m.here && m.on).length;
-  bool get _allReady => _playing >= 2 && _late.isEmpty;
-
-  void _watchLate() {
-    // Il faut au moins un prêt avec le chef, sinon il partirait seul.
-    final idle = room.phase == CoopPhase.lobby || room.phase == CoopPhase.won;
-    if (room.lead && idle && _late.isNotEmpty && _playing - _late.length >= 2) {
-      _waitTimer ??= Timer(_patience, () {
-        if (mounted) setState(() => _canForce = true);
-      });
-    } else {
-      _waitTimer?.cancel();
-      _waitTimer = null;
-      _canForce = false;
-    }
-  }
+  bool get _enough => _playing >= 2;
 
   /// Le chef lance : je le suis en direct. Si c'est moi, ma plongée commence.
   Future<void> _follow() async {
@@ -134,7 +114,6 @@ class _CoopScreenState extends State<CoopScreen> {
   void dispose() {
     room.removeListener(_news);
     _signTimer?.cancel();
-    _waitTimer?.cancel();
     Feel.scene(boss: false, deep: false);
     unawaited(Sprites.focus(widget.player.world));
     super.dispose();
@@ -175,7 +154,6 @@ class _CoopScreenState extends State<CoopScreen> {
       _gains = null;
       _scores = null;
     }
-    _watchLate();
     setState(() {});
   }
 
@@ -198,9 +176,9 @@ class _CoopScreenState extends State<CoopScreen> {
     run.judge = judge;
     final list = <(String, int)>[];
     for (var i = 0; i < run.players; i++) {
-      final share = stage.share(i);
-      if (share == null) return null;
-      list.add((run.names[i], share.$1));
+      final n = stage.tally(i);
+      if (n == null) return null;
+      list.add((run.names[i], n));
     }
     return list..sort((a, b) => b.$2.compareTo(a.$2));
   }
@@ -299,7 +277,7 @@ class _CoopScreenState extends State<CoopScreen> {
       );
     }
     final level = coopLevels[min(room.level, coopLevels.length) - 1], p = widget.player;
-    final ready = _allReady;
+    final ready = _enough;
     final diving = room.diving;
     return Column(children: [
       Expanded(
@@ -364,52 +342,18 @@ class _CoopScreenState extends State<CoopScreen> {
                   shadow: Sea.tealShadow,
                   onTap: ready ? () => _launch() : null),
             ),
-            if (_canForce) _without(() => _launch(force: true), () => room.start(force: true)),
-          ] else ...[
-            Text(room.busy ? tr('Tu entres au prochain essai.', 'You join on the next try.') : tr('${room.mates.first.name} choisit', '${room.mates.first.name} picks'),
-                textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: _light.copyWith(fontSize: 16)),
-            const SizedBox(height: 7),
-            _ready(),
-          ],
+          ] else
+            room.busy
+                ? Text(tr('Tu entres au prochain essai.', 'You join on the next try.'), textAlign: TextAlign.center, style: _light.copyWith(fontSize: 16))
+                : _waiting(),
         ]),
       ),
     ]);
   }
 
-  void _launch({bool force = false}) {
+  void _launch() {
     _launching = true;
-    room.launchDive(force: force);
-  }
-
-  /// Un équipier traîne : le chef part sans lui, il reste dans le groupe.
-  Widget _without(VoidCallback fish, VoidCallback level) {
-    final names = _late.join(', ');
-    return Padding(
-      padding: const EdgeInsets.only(top: 7),
-      child: Row(children: [
-        Expanded(child: RopeButton(label: tr('Pêche sans $names', 'Fish without $names'), serif: true, height: 42, fontSize: 13.5, color: Sea.teal, shadow: Sea.tealShadow, onTap: fish)),
-        const SizedBox(width: 8),
-        Expanded(child: RopeButton(label: tr('Niveau sans $names', 'Level without $names'), serif: true, height: 42, fontSize: 13.5, onTap: level)),
-      ]),
-    );
-  }
-
-  bool get _iAmReady => room.mates.where((m) => m.name == room.me).firstOrNull?.ready ?? false;
-
-  /// Le bouton « Prêt » d'un équipier. Pour quitter : la flèche en haut.
-  Widget _ready({double height = 54}) {
-    final ok = _iAmReady;
-    return RopeButton(
-        label: ok ? tr('Prêt ✓', 'Ready ✓') : tr('Prêt ?', 'Ready?'),
-        serif: true,
-        height: height,
-        fontSize: 21,
-        color: ok ? Sea.teal : Sea.coral,
-        shadow: ok ? Sea.tealShadow : Sea.coralShadow,
-        onTap: () {
-          Feel.play(Sfx.clic);
-          room.ready(!ok);
-        });
+    room.launchDive();
   }
 
   Future<void> _promote(String name) async {
@@ -428,7 +372,6 @@ class _CoopScreenState extends State<CoopScreen> {
         face: m?.character,
         label: m == null ? tr('Inviter', 'Invite') : (m.name == room.me ? tr('Toi', 'You') : m.name),
         chief: m != null && i == 0,
-        ready: m != null && i > 0 && m.here && m.on && m.ready,
         // Grisé : parti, ou pas encore arrivé sur cet écran.
         off: m != null && (!m.here || !m.on),
       ),
@@ -558,19 +501,13 @@ class _CoopScreenState extends State<CoopScreen> {
   Widget _leaderChoice(CoopLevel l) {
     final next = l.number < min(room.top, coopLevels.length);
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (!_allReady && _late.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Text(tr('En attente de ${_late.join(', ')}', 'Waiting for ${_late.join(', ')}'),
-              textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: _light.copyWith(fontSize: 14.5)),
-        ),
       if (next) ...[
         RopeButton(
             label: tr('Niveau suivant', 'Next level'),
             serif: true,
             height: 58,
             fontSize: 22,
-            onTap: _allReady
+            onTap: _enough
                 ? () {
                     room
                       ..pick(l.number + 1)
@@ -580,45 +517,33 @@ class _CoopScreenState extends State<CoopScreen> {
         const SizedBox(height: 9),
       ],
       Row(children: [
-        Expanded(child: RopeButton(label: tr('Rejouer', 'Play again'), serif: true, height: 46, fontSize: 16, color: Sea.cream, shadow: Sea.border, textColor: Sea.title, onTap: _allReady ? room.start : null)),
+        Expanded(child: RopeButton(label: tr('Rejouer', 'Play again'), serif: true, height: 46, fontSize: 16, color: Sea.cream, shadow: Sea.border, textColor: Sea.title, onTap: _enough ? room.start : null)),
         const SizedBox(width: 10),
         Expanded(child: RopeButton(label: tr('Carte', 'Map'), serif: true, height: 46, fontSize: 16, color: Sea.teal, shadow: Sea.tealShadow, onTap: room.stop)),
       ]),
-      if (_canForce)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: RopeButton(label: tr('Rejouer sans ${_late.join(', ')}', 'Play again without ${_late.join(', ')}'), serif: true, height: 42, fontSize: 14, onTap: () => room.start(force: true)),
-        ),
     ]);
   }
 
-  /// Fin de niveau, chez un équipier : « Prêt ? », puis on attend le chef (toucher le cadre annule).
+  /// Chez un équipier : on attend le chef. Pour ne pas continuer, la flèche en haut.
   Widget _waiting() {
-    if (!_iAmReady) return SizedBox(width: double.infinity, child: _ready(height: 62));
     final chief = room.mates.first;
-    return GestureDetector(
-      onTap: () {
-        Feel.play(Sfx.clic);
-        room.ready(false);
-      },
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(20, 12, 18, 10),
-        decoration: BoxDecoration(
-            color: Sea.teal,
-            borderRadius: BorderRadius.circular(30),
-            border: Border.all(color: Colors.white, width: 4),
-            boxShadow: const [BoxShadow(color: Sea.tealShadow, offset: Offset(0, 5))]),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(tr('En attente de', 'Waiting for'), style: gameText(17, Colors.white)),
-              FittedBox(fit: BoxFit.scaleDown, child: Text(chief.name, style: gameText(26, Colors.white))),
-            ]),
-          ),
-          const SizedBox(width: 10),
-          Portrait(face: chief.character, size: 68, chief: true),
-        ]),
-      ),
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 12, 18, 10),
+      decoration: BoxDecoration(
+          color: Sea.teal,
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: Colors.white, width: 4),
+          boxShadow: const [BoxShadow(color: Sea.tealShadow, offset: Offset(0, 5))]),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(tr('En attente de', 'Waiting for'), style: gameText(17, Colors.white)),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(chief.name, style: gameText(26, Colors.white))),
+          ]),
+        ),
+        const SizedBox(width: 10),
+        Portrait(face: chief.character, size: 68, chief: true),
+      ]),
     );
   }
 
@@ -627,8 +552,15 @@ class _CoopScreenState extends State<CoopScreen> {
     final scores = _scores;
     if (scores == null) return;
     Feel.play(Sfx.clic);
-    // Au moulinet, on compte des tours ; ailleurs, des poissons.
-    final turns = room.run?.level.kind == CoopKind.moulinet;
+    final unit = switch (room.run?.level.kind) {
+      CoopKind.moulinet => tr('tours', 'turns'),
+      CoopKind.espadons || CoopKind.orques || CoopKind.rafale => tr('ronds', 'circles'),
+      CoopKind.ver => tr('anneaux', 'rings'),
+      CoopKind.nautile || CoopKind.devoreur => tr('coups', 'hits'),
+      CoopKind.fil => tr('étoiles', 'stars'),
+      CoopKind.lanterne => tr('perles', 'pearls'),
+      _ => tr('poissons', 'fish'),
+    };
     final chief = room.mates.firstOrNull?.name;
     showDialog<void>(
       context: context,
@@ -642,7 +574,7 @@ class _CoopScreenState extends State<CoopScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Row(children: [
               const SizedBox(width: 30),
-              Expanded(child: Text(turns ? tr('Les tours', 'The turns') : tr('Les prises', 'The catches'), textAlign: TextAlign.center, style: gameText(22, Sea.title))),
+              Expanded(child: Text(tr('Les scores', 'Scores'), textAlign: TextAlign.center, style: gameText(22, Sea.title))),
               GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => Navigator.pop(d), child: const SizedBox.square(dimension: 30, child: Center(child: GameIcon('fermer', size: 26)))),
             ]),
             const SizedBox(height: 16),
@@ -656,7 +588,7 @@ class _CoopScreenState extends State<CoopScreen> {
                       Portrait(face: _faceOf(name), size: size, label: name == room.me ? tr('Toi', 'You') : name, chief: name == chief),
                       const SizedBox(height: 8),
                       Text('$n', style: gameText(28, Sea.title)),
-                      Text(turns ? tr('tours', 'turns') : tr('poissons', 'fish'), style: gameText(12.5, Sea.inkSoft)),
+                      Text(unit, style: gameText(12.5, Sea.inkSoft)),
                     ]),
                   ),
               ]);

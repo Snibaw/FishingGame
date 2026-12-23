@@ -42,7 +42,7 @@ const _faces = <String, (double, double, double)>{
 };
 
 class Portrait extends StatelessWidget {
-  const Portrait({super.key, required this.face, this.size = 72, this.label, this.chief = false, this.online = false, this.off = false, this.ready = false, this.leave = false, this.locked = false});
+  const Portrait({super.key, required this.face, this.size = 72, this.label, this.chief = false, this.online = false, this.off = false, this.leave = false, this.locked = false});
 
   /// Le marin montré. Null : la place est libre (silhouette grise et « + »).
   final String? face;
@@ -50,7 +50,7 @@ class Portrait extends StatelessWidget {
   final String? label;
 
   /// [off] : hors ligne ou pas là, en gris.
-  final bool chief, online, off, ready, leave, locked;
+  final bool chief, online, off, leave, locked;
 
   static const _grey = ColorFilter.matrix([0.33, 0.45, 0.22, 0, 6, 0.33, 0.45, 0.22, 0, 6, 0.33, 0.45, 0.22, 0, 6, 0, 0, 0, 1, 0]);
   static const _silhouette = ColorFilter.mode(Color(0xFFADADAD), BlendMode.srcIn);
@@ -132,7 +132,6 @@ class Portrait extends StatelessWidget {
         if (online) Positioned(left: size * 0.03, top: size * 0.07, child: _badge(size * 0.2, const Color(0xFF5CCB6B), null)),
         if (chief) Positioned(left: size * 0.6, top: -size * 0.13, child: IgnorePointer(child: Transform.rotate(angle: 0.38, child: GameIcon('casquette', size: size * 0.5)))),
         if (leave) Positioned(left: -3, top: -3, child: _badge(size * 0.28, Sea.coral, Icon(Icons.close_rounded, color: Colors.white, size: size * 0.18))),
-        if (ready) Positioned(right: -2, top: size * 0.56, child: _badge(size * 0.3, const Color(0xFF2FAE4E), Icon(Icons.check_rounded, color: Colors.white, size: size * 0.2))),
         if (label case final name?)
           Positioned(
             left: -7,

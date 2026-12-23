@@ -155,6 +155,9 @@ class LanternStage extends CoopStage {
   int _holder(double t) => (t ~/ _lampTurn) % run.players;
 
   @override
+  int? tally(int i) => took(i, 'p');
+
+  @override
   bool earned(CoopStar s, double t) => super.earned(s, t) && (s.rule != StarRule.holder || run.takes.values.every((v) => v.$1 != _holder(v.$2)));
 
   @override

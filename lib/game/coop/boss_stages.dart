@@ -83,6 +83,9 @@ class NautilusStage extends CoopStage {
   bool _inJet(Offset p, _Shot shot) => (p - shot.from).distance < _jetReach && _turn(shot.dir, _angle(shot.from, p)).abs() < _jetHalf;
 
   @override
+  int? tally(int i) => took(i, 'h');
+
+  @override
   void tick(double t) {
     final dt = (t - _last).clamp(0.0, 0.1);
     _last = t;
@@ -225,6 +228,9 @@ class WormStage extends CoopStage {
   late final double _phase;
 
   int get each => const [0, 0, 5, 4, 3][run.players];
+
+  @override
+  int? tally(int i) => took(i, 'r');
 
   @override
   bool earned(CoopStar s, double t) {
@@ -373,6 +379,9 @@ class EaterStage extends CoopStage with _Charges {
     }
     _meals.add(_Meal(c, at + _ready, at + _ready + _swallow));
   }
+
+  @override
+  int? tally(int i) => took(i, 'k');
 
   @override
   // ignore: library_private_types_in_public_api
