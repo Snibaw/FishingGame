@@ -10,7 +10,8 @@ import '../lang.dart';
 import '../state/crew.dart';
 import '../state/player.dart';
 import 'account_sheet.dart' show askSure;
-import 'coop_screen.dart';
+import 'app_layer.dart';
+import 'coop_lobby.dart';
 import 'crew_sheet.dart';
 import 'theme.dart';
 
@@ -86,9 +87,9 @@ class _CrewDeckState extends State<CrewDeck> {
 
   /// Un ami m'attend en coop.
   Future<void> _invited(String who) async {
-    if (await askSure(context, tr('$who t\'invite dans son salon', '$who invites you to their lobby'), tr('Pour plonger à plusieurs, ou jouer les niveaux de coop.', 'To dive together, or play the co-op levels.'), tr('J\'y vais !', 'I\'m in!')) && mounted) {
-      final mate = crew.others.where((m) => m.name == who).firstOrNull;
-      await showCoop(context, widget.player, host: mate?.groupHost ?? who);
+    if (await askSure(context, tr('$who t\'invite en coop', '$who invites you to co-op'), tr('Tu gardes la main jusqu\'au départ.', 'You keep playing until it starts.'), tr('J\'y vais !', 'I\'m in!')) && mounted) {
+      CoopLobby.instance.join(widget.player);
+      showAppNote(tr('Tu es dans le groupe', 'You\'re in the group'));
     }
     crew.closeInvite(who);
     _nextSign();

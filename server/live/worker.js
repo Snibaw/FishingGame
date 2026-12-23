@@ -29,6 +29,9 @@ export class Room extends DurableObject {
   players = [];
   level = 1;
 
+  /// Salle d'équipage : d'abord on se regroupe (cadre « Coop » du jeu), puis le chef valide et ouvre l'écran à tous.
+  open = false;
+
   /// « dive » : on se prépare à plonger ensemble (la plongée du chef) ; « levels » : les niveaux de coop.
   /// [diving] : la plongée en cours du groupe, { by, n }.
   mode = 'dive';
@@ -61,6 +64,14 @@ export class Room extends DurableObject {
   shared = new Map();
 
   async fetch(request) {
+    // Le signe de vie de l'équipage (server/src/coop.js) : qui occupe les places.
+    if (request.headers.get('x-liste')) {
+      return Response.json({
+        open: this.open,
+        playing: this.phase === 'run' || this.phase === 'lost' || !!this.diving,
+        players: this.players.filter((p) => p.ws).map((p) => ({ name: p.name, look: p.look })),
+      });
+    }
     const role = request.headers.get('x-direct');
     if (role) return this.direct(request, role);
     const who = JSON.parse(decodeURIComponent(request.headers.get('x-joueur')));
@@ -69,12 +80,14 @@ export class Room extends DurableObject {
     if (!p && !this.players.length && request.headers.get('x-hote') !== '1') return refuse(request, 'Ce groupe n\'est plus là.');
     const [client, ws] = Object.values(new WebSocketPair());
     ws.accept();
+    // Dans la salle d'équipage, on ne joue qu'une fois l'écran coop ouvert.
+    const on = request.headers.get('x-equipage') !== '1';
     if (p) {
       const old = p.ws;
       Object.assign(p, who, { ws });
       old?.close(4001, 'ailleurs');
     } else {
-      p = { ...who, ws };
+      p = { ...who, ws, on };
       this.players.push(p);
       if (this.players.length === 1) this.level = p.next;
     }
@@ -246,6 +259,11 @@ export class Room extends DurableObject {
     return this.players.filter((p) => p.ws);
   }
 
+  /// Ceux qui sont sur l'écran coop : les seuls qu'un essai emmène.
+  get ready() {
+    return this.here.filter((p) => p.on !== false);
+  }
+
   /// Le plus haut niveau que le groupe peut lancer : le prochain du joueur le plus avancé.
   get top() {
     return Math.max(1, ...this.players.map((p) => p.next));
@@ -255,7 +273,8 @@ export class Room extends DurableObject {
     this.level = Math.min(this.level, this.top);
     this.tell({
       a: 'room', level: this.level, top: this.top, phase: this.phase, mode: this.mode, diving: this.diving,
-      players: this.players.map((p) => ({ name: p.name, look: p.look, next: p.next, won: p.won, here: !!p.ws })),
+      open: this.open,
+      players: this.players.map((p) => ({ name: p.name, look: p.look, next: p.next, won: p.won, here: !!p.ws, on: p.on !== false })),
     });
   }
 
@@ -277,6 +296,15 @@ export class Room extends DurableObject {
         // L'hameçon d'un joueur : simplement transmis aux autres.
         if (live) this.tell({ a: 'p', i: run.names.indexOf(p.name), x: m.x, y: m.y }, p);
         return;
+      case 'open':
+        // Le chef valide le groupe : l'écran coop s'ouvre chez tous.
+        if (!lead || this.open) return;
+        this.open = true;
+        return this.tellRoom();
+      case 'screen':
+        if (p.on === true) return;
+        p.on = true;
+        return this.tellRoom();
       case 'mode':
         if (!lead || !idle || (m.mode !== 'dive' && m.mode !== 'levels')) return;
         this.mode = m.mode;
@@ -291,7 +319,10 @@ export class Room extends DurableObject {
       }
       case 'dive':
         // Le chef lance sa plongée : les autres la rejoignent par le direct.
-        if (!lead || !idle || this.mode !== 'dive' || this.here.length < 2) return;
+        if (!lead || !idle || this.ready.length < 2) return;
+        this.mode = 'dive';
+        this.phase = 'lobby';
+        this.run = null;
         this.diving = { by: p.name, n: ++this.dives };
         return this.tellRoom();
       case 'surface':
@@ -306,7 +337,7 @@ export class Room extends DurableObject {
         this.phase = 'lobby';
         return this.tellRoom();
       case 'start':
-        if (lead && this.here.length > 1 && idle) {
+        if (lead && this.ready.length > 1 && idle) {
           this.mode = 'levels';
           this.go(FIRST_START);
         }
@@ -362,7 +393,7 @@ export class Room extends DurableObject {
     this.phase = 'run';
     this.run = {
       n: ++this.attempt, level: this.level, seed: Math.floor(Math.random() * 1e9), at: Date.now() + wait,
-      names: this.here.map((p) => p.name), looks: this.here.map((p) => p.look), takes: [],
+      names: this.ready.map((p) => p.name), looks: this.ready.map((p) => p.look), takes: [],
       kept: this.carry?.level === this.level ? this.carry.n : 0,
     };
     this.tellRoom();
@@ -375,7 +406,7 @@ export class Room extends DurableObject {
     this.phase = 'lost';
     this.tell({ a: 'lost', n: this.run.n, who: name, why: typeof why === 'string' ? why.slice(0, 30) : '' });
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => (this.here.length > 1 ? this.go(NEXT_START) : this.toLobby()), SHOW_LOSS);
+    this.timer = setTimeout(() => (this.ready.length > 1 ? this.go(NEXT_START) : this.toLobby()), SHOW_LOSS);
   }
 
   toLobby() {
@@ -399,11 +430,13 @@ export class Room extends DurableObject {
         this.phase = 'lobby';
         this.run = null;
         this.carry = null;
+        this.diving = null;
+        this.open = false;
         return;
       }
       // Le niveau repart, à la taille de ceux qui restent.
       if (this.phase === 'run' && this.run.names.includes(p.name)) {
-        if (this.here.length > 1) return this.go(FIRST_START);
+        if (this.ready.length > 1) return this.go(FIRST_START);
         return this.toLobby();
       }
       this.tellRoom();

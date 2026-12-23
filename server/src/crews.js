@@ -1,3 +1,4 @@
+import { coopRoster } from './coop.js';
 import { chatRoute, chatWipe, fileReport, lastMessages, lastPrivate } from './chat.js';
 import { json, readBody, Refusal } from './http.js';
 import { checkName } from './names.js';
@@ -230,6 +231,7 @@ async function view(env, me, knows = 0, fid = null) {
   const [c] = members.results;
   const shared = c ? await sharedOf(env, c.id, week) : [];
   const giants = c ? await giantsWon(env, c.id, me.id, week) : [];
+  const coop = c ? await coopRoster(env, c.id) : null;
   // Le jeu a déjà ce fanion (il donne son numéro) : inutile de renvoyer le dessin à chaque signe de vie.
   const flagId = c?.flag ? String(flagHash(c.flag)) : null;
   return json({
@@ -248,6 +250,7 @@ async function view(env, me, knows = 0, fid = null) {
       ...(flagId && flagId === fid ? {} : { flag: flagOf(c.flag) }),
       shared,
       giants,
+      ...(coop ? { coop } : {}),
       members: members.results.map((m) => ({
         name: m.name,
         me: m.player === me.id,

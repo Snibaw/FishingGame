@@ -24,7 +24,9 @@ import '../lang.dart';
 import '../state/crew.dart';
 import '../state/live.dart';
 import '../state/online.dart';
+import 'coop_lobby.dart';
 import 'dive_report.dart';
+import 'settings_sheet.dart';
 import 'app_layer.dart';
 import 'theme.dart';
 
@@ -245,6 +247,7 @@ class _WatchScreenState extends State<WatchScreen> {
             if (got.newBosses.isNotEmpty) tr('Première victoire contre ${got.newBosses.join(', ')} : un tirage de carte offert', 'First win against ${got.newBosses.join(', ')}: a free card draw'),
           ],
           again: false,
+          quit: widget.salon ? () => CoopLobby.instance.quitAsked = true : null,
         ));
   }
 
@@ -518,6 +521,14 @@ class _WatchScreenState extends State<WatchScreen> {
               ]),
             ),
           ),
+        if (widget.salon)
+          Positioned(
+            right: 4,
+            top: MediaQuery.paddingOf(context).top + 30,
+            child: SettingsButton(onTap: () async {
+              if (await showSettingsSheet(context, inDive: true, quitLabel: tr('Quitter cette pêche', 'Leave this fishing')) && context.mounted) Navigator.pop(context);
+            }),
+          ),
         if (_earned case final text?)
           Positioned(left: 16, right: 16, top: MediaQuery.paddingOf(context).top + 12, child: IgnorePointer(child: Center(child: _Pill(text)))),
         Positioned(
@@ -556,7 +567,8 @@ class _WatchScreenState extends State<WatchScreen> {
             Row(children: [
               Expanded(child: Align(alignment: Alignment.centerLeft, child: _Pill(tr('En direct : ${widget.name}', 'Live: ${widget.name}'), dot: game != null))),
               const SizedBox(width: 10),
-              RopeButton(label: tr('Quitter', 'Leave'), height: 46, fontSize: 16, onTap: () => Navigator.pop(context)),
+              // En coop, on quitte par la roue en haut à droite.
+              if (!widget.salon) RopeButton(label: tr('Quitter', 'Leave'), height: 46, fontSize: 16, onTap: () => Navigator.pop(context)),
             ]),
           ]),
         ),

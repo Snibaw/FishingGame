@@ -13,9 +13,9 @@ import '../state/crew.dart';
 import '../state/online.dart';
 import '../state/player.dart';
 import 'account_sheet.dart';
-import 'crew_chat.dart';
 import 'invite_link.dart';
-import 'coop_screen.dart';
+import 'coop_frame.dart';
+import 'coop_lobby.dart';
 import 'crew_deck.dart' show mateDoing;
 import 'flag_studio.dart';
 import 'profile_sheet.dart';
@@ -364,17 +364,9 @@ List<Widget> _deck(BuildContext context, Player player, Crew crew) {
       ),
     ),
     const SizedBox(height: 12),
+    CoopFrame(player: player),
+    const SizedBox(height: 12),
     if (crew.giant != null || crew.giantDue != null) ...[_Giant(crew: crew, player: player), const SizedBox(height: 12)],
-    RopeButton(
-        label: crew.chatUnread > 0 ? tr('Chat : ${crew.chatUnread} non lu${crew.chatUnread > 1 ? 's' : ''}', 'Chat: ${crew.chatUnread} unread') : tr('Discuter', 'Chat'),
-        height: 54,
-        fontSize: 18,
-        color: crew.chatUnread > 0 ? Sea.coral : Sea.teal,
-        shadow: crew.chatUnread > 0 ? Sea.coralShadow : Sea.tealShadow,
-        onTap: () => showCrewChat(context)),
-    const SizedBox(height: 8),
-    RopeButton(label: tr('Jouer à plusieurs', 'Play together'), icon: 'crew', height: 58, fontSize: 20, onTap: () => showCoop(context, player)),
-    const SizedBox(height: 8),
     if (crew.mates.length < crewSize)
       RopeButton(
         label: tr('Inviter un joueur', 'Invite a player'),
@@ -600,9 +592,20 @@ Future<void> showMate(BuildContext context, Player player, Mate first) {
                   RopeButton(label: tr('Regarder en direct', 'Watch live'), height: 54, fontSize: 18, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => showWatch(ctx, m.name)),
                   const SizedBox(height: 10),
                 ],
-                m.doing == MateDoing.coop || m.salon != null
-                    ? RopeButton(label: tr('Rejoindre son salon', 'Join their lobby'), icon: 'crew', height: 54, fontSize: 18, onTap: () => showCoop(ctx, player, host: m.groupHost))
-                    : RopeButton(label: tr('Plonger ensemble', 'Dive together'), icon: 'crew', height: 54, fontSize: 18, onTap: () => showCoop(ctx, player, invite: m)),
+                () {
+                  final there = crew.coop?.players.any((p) => p.$1 == m.name) ?? false;
+                  return RopeButton(
+                      label: there ? tr('Rejoindre la coop', 'Join co-op') : tr('Inviter en coop', 'Invite to co-op'),
+                      icon: 'crew',
+                      height: 54,
+                      fontSize: 18,
+                      onTap: () async {
+                        // La fiche se ferme : les quatre places sont juste derrière.
+                        Navigator.pop(ctx);
+                        CoopLobby.instance.join(player);
+                        if (!there) await tryOnline(context, () => crew.sign(m, coopInviteSign));
+                      });
+                }(),
                 const SizedBox(height: 10),
               ],
               Row(children: [

@@ -14,7 +14,8 @@ import '../data/features.dart';
 import 'account_sheet.dart';
 import 'boss_book.dart';
 import 'coach.dart';
-import 'coop_screen.dart' show salonDive;
+import 'coop_lobby.dart';
+import 'coop_screen.dart' show salonAgain, salonDive;
 import 'crew_deck.dart';
 import 'crew_sheet.dart';
 import 'endgame_sheets.dart';
@@ -298,7 +299,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (mounted) await _pickPendingCards();
   }
 
+  /// Le groupe de coop attend la fin de la pêche (et de son bilan) pour ouvrir son écran.
   Future<void> _dive() async {
+    CoopLobby.instance.hold(true);
+    try {
+      await _goDive();
+    } finally {
+      CoopLobby.instance.hold(false);
+    }
+  }
+
+  Future<void> _goDive() async {
     if (_diving) return;
     _diving = true;
     Feel.ambience(Ambience.fond, world: player.world);
@@ -443,13 +454,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       if (records.isNotEmpty && mounted) await showNewRecords(context, records);
       if (player.level > before && mounted) await showLevelUp(context, player, before, player.level);
       if (outcome.sharkAte && mounted) await _hullPopup(outcome.maxDepth);
+      if (Crew.instance.salon != null && mounted) {
+        again = await askSure(context, tr('Rejouer ?', 'Play again?'), tr('Avec la même équipe.', 'With the same team.'), tr('Rejouer', 'Play again'));
+      }
     } else if (mounted) {
       again = await showDiveReport(
           context,
           player,
           DiveReport(
-            // Plongée lancée d'un salon : on y retourne, et le chef relance.
-            again: Crew.instance.salon == null,
+            // À plusieurs : c'est l'écran coop qui relance.
+            together: Crew.instance.salon != null,
             depth: outcome.maxDepth,
             catches: results,
             chests: rewards,
@@ -468,7 +482,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     await _pickPendingCards();
     await _dailyGift();
     await _pickAscensionCard();
-    if (again && mounted) await _dive();
+    if (again && mounted) {
+      if (Crew.instance.salon != null) {
+        salonAgain = true;
+      } else {
+        await _goDive();
+      }
+    }
   }
 
   /// Le prochain but montré au bilan : le boss qui attend un peu plus bas, sinon le but de l'accueil.

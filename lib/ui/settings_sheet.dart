@@ -32,7 +32,7 @@ class SettingsButton extends StatelessWidget {
 }
 
 /// Réglages, rangés par sujet. Renvoie true si le joueur abandonne la plongée.
-Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Player? player}) async {
+Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Player? player, String? quitLabel}) async {
   final quit = await showWoodSheet<bool>(
     context: context,
     wallet: false,
@@ -144,7 +144,7 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
                   padding: const EdgeInsets.only(top: 8),
                   child: TextButton(
                     onPressed: () => Navigator.pop(ctx, true),
-                    child: Text(tr('Abandonner et tout perdre', 'Give up and lose everything'), style: TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800, fontSize: 15)),
+                    child: Text(quitLabel ?? tr('Abandonner et tout perdre', 'Give up and lose everything'), style: TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800, fontSize: 15)),
                   ),
                 ),
             ],

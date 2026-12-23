@@ -385,7 +385,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     _releaseKeys();
     game.pointerUp();
     game.pauseEngine();
-    final quit = await showSettingsSheet(context, inDive: true);
+    final quit = await showSettingsSheet(context, inDive: true, quitLabel: Crew.instance.salon != null ? tr('Quitter cette pêche', 'Leave this fishing') : null);
     _paused = false;
     if (!mounted) return;
     if (quit) {

@@ -12,19 +12,29 @@ import '../game/coop/coop_run.dart';
 import '../lang.dart';
 import 'online.dart';
 
-typedef CoopMate = ({String name, String character, int next, int won, bool here});
+/// [on] : son écran coop est ouvert (sinon il se balade encore dans le jeu).
+typedef CoopMate = ({String name, String character, int next, int won, bool here, bool on});
 
 enum CoopPhase { joining, lobby, run, lost, won, closed }
 
 /// Un groupe de coop, vu de ce téléphone (en face : server/live/worker.js). Une coupure se répare seule pendant dix secondes.
 class CoopRoom extends ChangeNotifier {
-  CoopRoom({required this.token, required this.me, required this.host, required this.next, required this.won, WebSocketChannel Function(Uri, List<String>)? open})
+  CoopRoom({required this.token, required this.me, required this.host, required this.next, required this.won, this.crew = false, WebSocketChannel Function(Uri, List<String>)? open})
       : _open = open ?? ((u, p) => WebSocketChannel.connect(u, protocols: p)) {
     _connect();
   }
 
 
   final String token, me, host;
+
+  /// La salle de tout l'équipage (celle du cadre « Coop »), et non celle d'un joueur.
+  final bool crew;
+
+  /// Le chef a validé le groupe : l'écran coop doit s'ouvrir.
+  bool open = false;
+
+  /// Mon écran coop est ouvert : le groupe peut m'emmener.
+  bool onScreen = false;
 
   /// Ma progression au moment d'entrer : elle fixe ce que le groupe peut lancer.
   final int next, won;
@@ -94,7 +104,7 @@ class CoopRoom extends ChangeNotifier {
     if (_gone) return;
     _heard?.cancel();
     final site = Online.address;
-    final uri = site.replace(scheme: site.scheme == 'http' ? 'ws' : 'wss', path: '/api/coop', queryParameters: {'avec': host, 'niveau': '$next', 'gagnes': '$won', 'langue': Lang.en ? 'en' : 'fr'});
+    final uri = site.replace(scheme: site.scheme == 'http' ? 'ws' : 'wss', path: '/api/coop', queryParameters: {'avec': host, 'niveau': '$next', 'gagnes': '$won', 'langue': Lang.en ? 'en' : 'fr', if (crew) 'equipage': '1'});
     try {
       final ws = _ws = _open(uri, ['fe1', token]);
       ws.ready.then((_) {
@@ -187,8 +197,11 @@ class CoopRoom extends ChangeNotifier {
         diving = d is Map ? (by: d['by'] as String, n: (d['n'] as num).toInt()) : null;
         mates = [
           for (final m in (j['players'] as List).cast<Map<String, dynamic>>())
-            (name: m['name'] as String, character: _face(m['look']), next: (m['next'] as num).toInt(), won: (m['won'] as num).toInt(), here: m['here'] == true),
+            (name: m['name'] as String, character: _face(m['look']), next: (m['next'] as num).toInt(), won: (m['won'] as num).toInt(), here: m['here'] == true, on: m['on'] != false),
         ];
+        open = j['open'] == true;
+        // Le serveur ne sait pas (ou plus, après une coupure) que mon écran est ouvert.
+        if (onScreen && mates.any((m) => m.name == me && !m.on)) _say({'a': 'screen'});
         final p = j['phase'];
         busy = p == 'run' || p == 'lost';
         if (p == 'lobby' || phase == CoopPhase.joining) {
@@ -276,6 +289,12 @@ class CoopRoom extends ChangeNotifier {
   }
 
   // --- Ce que je demande au groupe ---
+
+  void validate() => _say({'a': 'open'});
+  void screen() {
+    onScreen = true;
+    _say({'a': 'screen'});
+  }
 
   void pick(int level) => _say({'a': 'pick', 'level': level});
   void start() => _say({'a': 'start'});

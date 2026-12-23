@@ -28,6 +28,8 @@ class DiveReport {
     this.notes = const [],
     this.goal,
     this.again = true,
+    this.together = false,
+    this.quit,
   });
 
   final double depth;
@@ -55,6 +57,12 @@ class DiveReport {
 
   /// Propose de replonger (pas après la plongée d'un ami).
   final bool again;
+
+  /// Pêche à plusieurs : « Rejouer » en premier pour le chef.
+  final bool together;
+
+  /// Pêche à plusieurs, invité : quitter le groupe.
+  final VoidCallback? quit;
 
 }
 
@@ -185,8 +193,18 @@ class _Report extends StatelessWidget {
                     Flexible(child: Text(g, textAlign: TextAlign.center, style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w800, fontSize: 13.5))),
                   ]),
                 ),
-              RopeButton(label: 'OK', width: 240, height: 58, fontSize: 22, onTap: () => Navigator.pop(context, false)),
-              if (r.again)
+              RopeButton(label: r.together ? tr('Rejouer', 'Play again') : 'OK', width: 240, height: 58, fontSize: 22, onTap: () => Navigator.pop(context, r.together)),
+              if (r.together)
+                TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('OK', style: TextStyle(color: Sea.title, fontWeight: FontWeight.w900, fontSize: 15))),
+              if (r.quit case final quit?)
+                TextButton(
+                  onPressed: () {
+                    quit();
+                    Navigator.pop(context, false);
+                  },
+                  child: Text(tr('Quitter la coop', 'Leave co-op'), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13.5)),
+                ),
+              if (r.again && !r.together)
               TextButton(
                 onPressed: () => Navigator.pop(context, true),
                 child: Text(tr('Replonger', 'Dive again'), style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w900, fontSize: 15)),

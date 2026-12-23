@@ -14,10 +14,13 @@ import '../game/hook_painter.dart';
 import '../lang.dart';
 import '../state/coop.dart';
 import '../state/crew.dart';
-import '../state/online.dart';
 import '../state/player.dart';
 import '../game/sprites.dart';
-import 'account_sheet.dart' show askSure, tryOnline;
+import 'account_sheet.dart' show askSure;
+import 'app_layer.dart';
+import 'coop_frame.dart';
+import 'coop_lobby.dart';
+import 'coop_map.dart';
 import 'cards_sheet.dart' show CardToken;
 import 'crew_sheet.dart' show CharacterPicture;
 import 'theme.dart';
@@ -27,29 +30,11 @@ const _soft = TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSiz
 const _strong = TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16);
 const _light = TextStyle(color: Colors.white, fontWeight: FontWeight.w900, shadows: [Shadow(color: Color(0x99052338), blurRadius: 5)]);
 
-bool _open = false;
-
-/// Ma plongée ordinaire, lancée depuis le salon : c'est l'accueil qui sait la mener jusqu'au bilan.
+/// Ma plongée ordinaire, lancée depuis l'écran coop : c'est l'accueil qui sait la mener jusqu'au bilan.
 Future<void> Function()? salonDive;
 
-/// Le mode coop : mon groupe, ou celui de [host] si je rejoins un ami.
-Future<void> showCoop(BuildContext context, Player player, {String? host, Mate? invite}) async {
-  final online = Online.instance, me = online.playerName, token = online.token;
-  if (_open || me == null || token == null) return;
-  Feel.play(Sfx.clic);
-  _open = true;
-  final room = CoopRoom(token: token, me: me, host: host ?? me, next: player.coop.next, won: player.coop.wonBits);
-  try {
-    if (invite != null) unawaited(tryOnline(context, () => Crew.instance.sign(invite, coopInviteSign)));
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CoopScreen(player: player, room: room)));
-  } finally {
-    _open = false;
-    Crew.instance
-      ..salon = null
-      ..salonMates = const [];
-    room.dispose();
-  }
-}
+/// « Rejouer » demandé sur le bilan de la pêche à plusieurs.
+bool salonAgain = false;
 
 class CoopScreen extends StatefulWidget {
   const CoopScreen({super.key, required this.player, required this.room});
@@ -80,11 +65,22 @@ class _CoopScreenState extends State<CoopScreen> {
     try {
       if (d.by != room.me) {
         await showWatch(context, d.by, salon: true);
+        if (CoopLobby.instance.quitAsked && mounted && ModalRoute.of(context)?.isCurrent == true) {
+          Navigator.pop(context);
+          return;
+        }
       } else if (_launching) {
         _launching = false;
         await Sprites.focus(widget.player.world);
+        salonAgain = false;
         await salonDive?.call();
         room.surface();
+        if (salonAgain) {
+          // Le même chef relance : les autres suivent comme la première fois.
+          salonAgain = false;
+          _launching = true;
+          room.launchDive();
+        }
       } else {
         // Revenu après avoir fermé le jeu en pleine plongée.
         room.surface();
@@ -96,9 +92,6 @@ class _CoopScreenState extends State<CoopScreen> {
     if (mounted) unawaited(_follow());
   }
 
-  /// Déjà invités pendant cette visite.
-  final Set<String> _asked = {};
-
   @override
   void initState() {
     super.initState();
@@ -106,6 +99,10 @@ class _CoopScreenState extends State<CoopScreen> {
       ..addListener(_news)
       ..onWon = _won
       ..onSign = _signed;
+    // Le groupe est déjà là quand l'écran s'ouvre depuis le cadre de l'équipage.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (room.phase != CoopPhase.joining) _news();
+    });
   }
 
   @override
@@ -131,7 +128,7 @@ class _CoopScreenState extends State<CoopScreen> {
     final crew = Crew.instance;
     if (room.phase != CoopPhase.joining && room.phase != CoopPhase.closed) {
       crew.salon = room.host;
-      crew.salonMates = [for (final m in room.mates) if (m.here && m.name != room.me) m.name];
+      crew.salonMates = [for (final m in room.mates) if (m.here && m.on && m.name != room.me) m.name];
     }
     // Pendant une plongée, c'est elle qui dit ce que je fais.
     if (!_away) crew.doing(MateDoing.coop, what: '${room.here}:${room.host}', depth: room.level);
@@ -177,7 +174,7 @@ class _CoopScreenState extends State<CoopScreen> {
   @override
   Widget build(BuildContext context) {
     final playing = room.run != null && (room.phase == CoopPhase.run || room.phase == CoopPhase.lost);
-    return PopScope(
+    return Quiet(active: playing, child: PopScope(
       canPop: !playing,
       onPopInvokedWithResult: (done, _) => done ? null : _leave(),
       child: Scaffold(
@@ -185,11 +182,10 @@ class _CoopScreenState extends State<CoopScreen> {
         body: Stack(fit: StackFit.expand, children: [
           if (playing)
             CoopView(key: ObjectKey(room.run), room: room)
-          else
-            Container(
-              decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF3FA9C9), Color(0xFF0B3F66)])),
-              child: SafeArea(child: _lobby()),
-            ),
+          else ...[
+            const CoopBackground(),
+            SafeArea(child: _lobby()),
+          ],
           SafeArea(
             child: Align(
               alignment: Alignment.topLeft,
@@ -219,7 +215,7 @@ class _CoopScreenState extends State<CoopScreen> {
             SafeArea(child: IgnorePointer(child: Align(alignment: const Alignment(0, 0.8), child: Parchment(child: Text(tr('$who : $text', '$who: $text'), style: _strong))))),
         ]),
       ),
-    );
+    ));
   }
 
   // --- Le groupe ---
@@ -243,94 +239,61 @@ class _CoopScreenState extends State<CoopScreen> {
       );
     }
     final level = coopLevels[min(room.level, coopLevels.length) - 1], p = widget.player;
-    final missing = [for (final m in room.mates) if (m.won & (1 << (level.number - 1)) == 0) m.name == room.me ? tr('toi', 'you') : m.name];
-    final lowest = room.mates.map((m) => min(m.next, coopLevels.length)).fold(coopLevels.length, min);
     final gains = p.coop.gains(level);
+    final ready = room.mates.where((m) => m.here && m.on).length >= 2;
+    final diving = room.diving;
     return Column(children: [
-      const SizedBox(height: 12),
-      Text(tr('À plusieurs', 'Together'), style: _light.copyWith(fontSize: 28, fontFamily: 'serif')),
-      const SizedBox(height: 8),
-      _modes(),
-      const SizedBox(height: 12),
+      const SizedBox(height: 6),
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          for (var i = 0; i < coopMaxPlayers; i++) Expanded(child: _seat(i)),
-        ]),
+        // La place du bouton retour.
+        padding: const EdgeInsets.fromLTRB(56, 0, 6, 0),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(4, 7, 4, 4),
+          decoration: BoxDecoration(color: const Color(0xE6FFFDF7), borderRadius: BorderRadius.circular(18)),
+          child: Row(children: [for (var i = 0; i < coopMaxPlayers; i++) Expanded(child: _seat(i))]),
+        ),
       ),
-      const SizedBox(height: 12),
       Expanded(
-        flex: room.dive ? 2 : 3,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: room.dive ? _divePanel() : WoodPanel(
-            padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
-            child: ListView(padding: EdgeInsets.zero, children: [
-              if (room.lead && room.mates.length > 1 && lowest != room.top) ...[
-                Row(children: [
-                  for (final (i, (label, to)) in [(tr('Le plus haut', 'The highest'), room.top), (tr('Au niveau de chacun', 'Everyone\'s level'), lowest)].indexed) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    Expanded(child: RopeButton(label: label, height: 42, fontSize: 14, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => room.pick(to))),
-                  ],
-                ]),
-                const SizedBox(height: 10),
-              ],
-              LayoutBuilder(
-                builder: (_, box) => Wrap(spacing: 8, runSpacing: 8, children: [for (final l in coopLevels) SizedBox(width: (box.maxWidth - 32) / 5, child: _tile(l))]),
-              ),
-              const SizedBox(height: 14),
-              Text(level.name, textAlign: TextAlign.center, style: Sea.titleStyle.copyWith(fontSize: 23)),
-              const SizedBox(height: 2),
-              Text(level.how, textAlign: TextAlign.center, style: _soft.copyWith(fontSize: 15.5)),
-              const SizedBox(height: 4),
-              Text(tr('Un seul touché, et tout le monde recommence.', 'One hit, and everyone starts over.'), textAlign: TextAlign.center, style: _soft.copyWith(color: Sea.coralShadow)),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-                decoration: Sea.row(0, rare: !p.coop.won.contains(level.number)),
-                child: Column(children: [
-                  Text(p.coop.won.contains(level.number) ? tr('Ta récompense', 'Your reward') : tr('Ta première victoire', 'Your first win'), style: _soft),
-                  const SizedBox(height: 5),
-                  _Gains(gains),
-                  if (_prize(level.number) case final prize?) ...[const SizedBox(height: 8), prize],
-                  if (p.coop.won.contains(level.number)) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                        p.coop.fullWinsLeft > 0
-                            ? tr('Encore ${p.coop.fullWinsLeft} en entier aujourd\'hui', '${p.coop.fullWinsLeft} more at full value today')
-                            : tr('Un quart de la récompense jusqu\'à demain', 'A quarter of the reward until tomorrow'),
-                        style: _soft.copyWith(fontSize: 13)),
-                  ],
-                ]),
-              ),
-              if (missing.isNotEmpty && room.mates.length > 1) ...[
-                const SizedBox(height: 8),
-                Text(tr('Première victoire à gagner pour ${missing.join(', ')}', 'First win still to earn for ${missing.join(', ')}'), textAlign: TextAlign.center, style: _soft),
-              ],
-            ]),
+        child: CoopMap(
+          player: p,
+          top: room.top,
+          chosen: level.number,
+          gifts: {
+            for (final l in coopLevels)
+              if (room.mates.any((m) => m.won & (1 << (l.number - 1)) == 0)) l.number,
+          },
+          onPick: room.lead ? room.pick : null,
+        ),
+      ),
+      // Ce que le niveau choisi me rapporte.
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+            decoration: BoxDecoration(color: const Color(0xF2FFFDF7), borderRadius: BorderRadius.circular(16)),
+            child: _Gains(gains),
           ),
         ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-        child: room.here < 2
-            ? RopeButton(label: tr('Inviter un ami', 'Invite a friend'), height: 60, fontSize: 21, onTap: _invite)
-            : room.dive && room.diving != null && room.diving!.by != room.me
-                ? RopeButton(label: tr('Rejoindre la plongée', 'Join the dive'), height: 60, fontSize: 21, onTap: () {
-                    _dived = 0;
-                    unawaited(_follow());
-                  })
-            : room.lead
-                ? RopeButton(label: room.dive ? tr('Lancer la plongée', 'Start the dive') : tr('C\'est parti !', 'Let\'s go!'), height: 60, fontSize: 22, serif: true, onTap: room.dive ? _launch : room.start)
-                : Parchment(
-                    child: Text(
-                        room.busy
-                            ? tr('Tu entres au prochain essai.', 'You join on the next try.')
-                            : room.dive
-                                ? tr('${room.mates.first.name} lance la plongée.', '${room.mates.first.name} starts the dive.')
-                                : tr('${room.mates.first.name} choisit le niveau et lance.', '${room.mates.first.name} picks the level and starts.'),
-                        textAlign: TextAlign.center,
-                        style: _strong)),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (diving != null && diving.by != room.me)
+            RopeButton(label: tr('Rejoindre la pêche', 'Join the fishing'), height: 56, fontSize: 20, onTap: () {
+              _dived = 0;
+              unawaited(_follow());
+            })
+          else if (room.lead) ...[
+            RopeButton(label: tr('Lancer une pêche', 'Go fishing'), height: 48, fontSize: 18, color: Sea.teal, shadow: Sea.tealShadow, onTap: ready ? _launch : null),
+            const SizedBox(height: 7),
+            RopeButton(label: tr('Lancer le niveau ${level.number}', 'Start level ${level.number}'), height: 56, fontSize: 20, onTap: ready ? room.start : null),
+          ] else
+            Parchment(
+                child: Text(room.busy ? tr('Tu entres au prochain essai.', 'You join on the next try.') : tr('${room.mates.first.name} choisit', '${room.mates.first.name} picks'),
+                    textAlign: TextAlign.center, style: _strong)),
+        ]),
       ),
     ]);
   }
@@ -338,48 +301,6 @@ class _CoopScreenState extends State<CoopScreen> {
   void _launch() {
     _launching = true;
     room.launchDive();
-  }
-
-  /// Plongée (la pêche du chef, à plusieurs) ou niveaux de coop : le chef choisit pour le groupe.
-  Widget _modes() => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(children: [
-          for (final (i, (label, dive)) in [(tr('Plongée', 'Dive'), true), (tr('Niveaux', 'Levels'), false)].indexed) ...[
-            if (i > 0) const SizedBox(width: 8),
-            Expanded(
-              child: RopeButton(
-                  label: label,
-                  height: 44,
-                  fontSize: 17,
-                  color: room.dive == dive ? Sea.coral : Sea.teal,
-                  shadow: room.dive == dive ? Sea.coralShadow : Sea.tealShadow,
-                  onTap: room.lead ? () => room.mode(dive: dive) : null),
-            ),
-          ],
-        ]),
-      );
-
-  Widget _divePanel() {
-    final chief = room.mates.first.name, mine = room.lead;
-    return WoodPanel(
-      padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
-      child: ListView(padding: EdgeInsets.zero, children: [
-        Text(mine ? tr('Ta plongée', 'Your dive') : tr('La plongée de $chief', '$chief\'s dive'), textAlign: TextAlign.center, style: Sea.titleStyle.copyWith(fontSize: 23)),
-        const SizedBox(height: 6),
-        Text(
-            mine
-                ? tr('Ta canne, tes cartes, ton monde. Tout le monde dirige l\'hameçon et affronte les boss avec toi.', 'Your rod, your cards, your world. Everyone steers the hook and fights the bosses with you.')
-                : tr('Sa canne, ses cartes, son monde. Tu diriges l\'hameçon et affrontes les boss avec l\'équipe.', 'Their rod, their cards, their world. You steer the hook and fight the bosses with the team.'),
-            textAlign: TextAlign.center,
-            style: _soft.copyWith(fontSize: 15.5)),
-        const SizedBox(height: 10),
-        Text(tr('Chacun gagne selon ses propres records, et de l\'XP d\'équipage.', 'Everyone earns by their own records, plus crew XP.'), textAlign: TextAlign.center, style: _soft),
-        if (mine && room.mates.length > 1) ...[
-          const SizedBox(height: 10),
-          Text(tr('Touche un équipier pour le nommer chef : il lancera alors sa propre plongée.', 'Tap a crewmate to make them leader: they\'ll then start their own dive.'), textAlign: TextAlign.center, style: _soft),
-        ],
-      ]),
-    );
   }
 
   Future<void> _promote(String name) async {
@@ -392,123 +313,17 @@ class _CoopScreenState extends State<CoopScreen> {
     final m = i < room.mates.length ? room.mates[i] : null;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: m == null ? _invite : (room.lead && m.name != room.me && m.here ? () => _promote(m.name) : null),
-      child: Column(children: [
-        Container(
-          width: 72,
-          height: 72,
-          clipBehavior: Clip.antiAlias,
-          padding: EdgeInsets.only(top: m == null ? 0 : 6),
-          decoration: BoxDecoration(color: m == null ? const Color(0x33FFFFFF) : const Color(0xFFBFEAF4), shape: BoxShape.circle, border: Border.all(color: m == null ? const Color(0x88FFFFFF) : coopColors[i], width: 4)),
-          child: m == null ? const Icon(Icons.add_rounded, color: Colors.white, size: 34) : CharacterPicture(m.character, size: 60, asleep: !m.here),
-        ),
-        const SizedBox(height: 4),
-        Text(m == null ? tr('Inviter', 'Invite') : (m.name == room.me ? tr('Toi', 'You') : m.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: _light.copyWith(fontSize: 14)),
-        if (m != null)
-          Text(
-              i == 0
-                  ? tr('Chef', 'Leader')
-                  : room.dive
-                      ? tr('Prêt', 'Ready')
-                      : tr('Niveau ${min(m.next, coopLevels.length)}', 'Level ${min(m.next, coopLevels.length)}'),
-              style: _light.copyWith(fontSize: 12.5, color: const Color(0xFFD6F3FA))),
-      ]),
-    );
-  }
-
-  Widget _tile(CoopLevel l) {
-    final open = l.number <= room.top, chosen = l.number == room.level;
-    // Un cadeau tant que quelqu'un du groupe n'a pas encore sa première victoire.
-    final gift = open && room.mates.any((m) => m.won & (1 << (l.number - 1)) == 0);
-    return GestureDetector(
-      onTap: open && room.lead
-          ? () {
-              Feel.light();
-              room.pick(l.number);
-            }
-          : null,
-      child: AspectRatio(
-        aspectRatio: 1,
-        child: Stack(clipBehavior: Clip.none, children: [
-          Positioned.fill(
-            child: Container(
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: chosen ? Sea.coral : (open ? Sea.rowA : const Color(0xFFE3ECEE)),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: chosen ? Sea.coralShadow : (open ? Sea.border : const Color(0xFFCBD8DB)), width: 3),
-              ),
-              child: open ? Text('${l.number}', style: TextStyle(color: chosen ? Colors.white : Sea.title, fontWeight: FontWeight.w900, fontSize: 24)) : const Icon(Icons.lock_rounded, color: Sea.inkFaint),
-            ),
-          ),
-          if (gift) const Positioned(right: -5, top: -6, child: Icon(Icons.redeem_rounded, color: Sea.rare, size: 22)),
-        ]),
+      onTap: m == null ? () => inviteToCoop(context) : (room.lead && m.name != room.me && m.here ? () => _promote(m.name) : null),
+      child: CoopSeat(
+        size: 48,
+        color: coopColors[i],
+        face: m?.character,
+        name: m == null ? '' : (m.name == room.me ? tr('Toi', 'You') : m.name),
+        chief: m != null && i == 0,
+        // Endormi : parti, ou pas encore arrivé sur cet écran.
+        away: m != null && (!m.here || !m.on),
       ),
     );
-  }
-
-  Future<void> _invite() async {
-    Feel.play(Sfx.clic);
-    final crew = Crew.instance;
-    await showWoodSheet<void>(
-      context: context,
-      wallet: false,
-      builder: (_) => StatefulBuilder(
-        builder: (_, set) => ListenableBuilder(
-          listenable: crew,
-          builder: (ctx, _) {
-            final all = [for (final m in crew.aboard) if (!room.mates.any((x) => x.name == m.name)) m];
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(6, 6, 6, 14),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text(tr('Inviter un équipier', 'Invite a crewmate'), style: Sea.titleStyle, textAlign: TextAlign.center),
-                const SizedBox(height: 10),
-                if (all.isEmpty)
-                  Text(
-                      crew.others.isEmpty
-                          ? tr('Tu es seul dans ton équipage. Invite d\'abord un ami dans l\'équipage.', 'You\'re alone in your crew. Invite a friend to the crew first.')
-                          : tr('Personne d\'autre n\'est connecté pour l\'instant. Tes équipiers apparaîtront ici en ouvrant le jeu.', 'Nobody else is online right now. Your crewmates will show up here when they open the game.'),
-                      textAlign: TextAlign.center,
-                      style: _soft),
-                for (final (i, m) in all.indexed)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.fromLTRB(8, 6, 10, 6),
-                    decoration: Sea.row(i),
-                    child: Row(children: [
-                      CharacterPicture(m.character, size: 48),
-                      const SizedBox(width: 10),
-                      Expanded(child: Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _strong)),
-                      RopeButton(
-                          label: _asked.contains(m.name) ? tr('Invité', 'Invited') : tr('Inviter', 'Invite'),
-                          width: 112,
-                          height: 42,
-                          fontSize: 15,
-                          onTap: _asked.contains(m.name)
-                              ? null
-                              : () async {
-                                  if (await tryOnline(ctx, () => crew.sign(m, coopInviteSign)) && ctx.mounted) set(() => _asked.add(m.name));
-                                }),
-                    ]),
-                  ),
-              ]),
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  /// Ce que ce niveau offre en plus : sa carte, ou un doublon pour les boss.
-  Widget? _prize(int number) {
-    final p = widget.player, card = allCards.where((c) => c.coop == number).firstOrNull;
-    if (card != null && !p.cards.contains(card.id)) {
-      return _CardLine(card, tr('Carte : ${card.name}', 'Card: ${card.name}'), '${card.describe(1)}${number == 20 ? tr(' Et un bateau.', ' Plus a boat.') : ''}');
-    }
-    if (CoopSave.bossLevels.contains(number) && allCards.any((c) => c.coop != null && p.cards.contains(c.id) && !p.cardFull(c.id))) {
-      return Text(tr('Boss : un doublon de carte de coop', 'Boss: a co-op card duplicate'), textAlign: TextAlign.center, style: _soft.copyWith(fontSize: 13));
-    }
-    return null;
   }
 
   // --- Défaite et victoire ---
@@ -536,7 +351,10 @@ class _CoopScreenState extends State<CoopScreen> {
                 Text(tr('On recommence…', 'Starting over…'), style: _soft),
               ]),
             ),
-            if (room.lead) TextButton(onPressed: room.stop, child: Text(tr('Changer de niveau', 'Change level'), style: _light.copyWith(fontSize: 16))),
+            if (room.lead) ...[
+              const SizedBox(height: 10),
+              RopeButton(label: tr('Carte', 'Map'), width: 160, height: 46, fontSize: 17, color: Sea.teal, shadow: Sea.tealShadow, onTap: room.stop),
+            ],
           ]),
         ),
       ),
@@ -607,14 +425,35 @@ class _CoopScreenState extends State<CoopScreen> {
                           ..start();
                       }),
                 const SizedBox(height: 8),
-                TextButton(
-                    onPressed: () {
-                      _gains = null;
-                      room.stop();
-                    },
-                    child: Text(tr('Choisir un niveau', 'Choose a level'), style: _soft.copyWith(fontSize: 16))),
-              ] else
+                Row(children: [
+                  Expanded(
+                    child: RopeButton(
+                        label: tr('Rejouer', 'Play again'),
+                        height: 46,
+                        fontSize: 16,
+                        onTap: () {
+                          _gains = null;
+                          room.start();
+                        }),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: RopeButton(
+                        label: tr('Carte', 'Map'),
+                        height: 46,
+                        fontSize: 16,
+                        color: Sea.teal,
+                        shadow: Sea.tealShadow,
+                        onTap: () {
+                          _gains = null;
+                          room.stop();
+                        }),
+                  ),
+                ]),
+              ] else ...[
                 Text(tr('${room.mates.first.name} choisit la suite.', '${room.mates.first.name} picks what\'s next.'), style: _soft),
+                TextButton(onPressed: _leave, child: Text(tr('Quitter', 'Leave'), style: _soft.copyWith(color: Sea.inkFaint))),
+              ],
             ]),
           ),
         ),

@@ -69,6 +69,9 @@ String boostGains(Map<String, int> g) =>
 
 typedef CrewInvite = ({String id, String name, String by, int level});
 
+/// Le groupe de coop de l'équipage, tel que le serveur le voit : les places prises, et s'il est en partie.
+typedef CoopRoster = ({bool open, bool playing, List<(String, String)> players});
+
 /// Un message du chat d'équipage.
 typedef ChatLine = ({int id, String name, String text, int at, bool me});
 
@@ -87,6 +90,9 @@ class Crew extends ChangeNotifier {
   String? name;
   int points = 0;
   CrewFlag? flag;
+
+  /// Qui occupe les places du cadre « Coop ».
+  CoopRoster? coop;
 
   /// Le numéro du fanion gardé ici : le serveur ne le renvoie pas tant qu'il n'a pas changé.
   String? _flagId;
@@ -307,10 +313,18 @@ class Crew extends ChangeNotifier {
           by: [for (final b in (q['by'] as List).cast<Map<String, dynamic>>()) (b['name'] as String, (b['n'] as num).toInt())],
         ),
     ];
+    final group = cached ? null : c?['coop'] as Map<String, dynamic>?;
+    coop = group == null
+        ? null
+        : (
+            open: group['open'] == true,
+            playing: group['playing'] == true,
+            players: [for (final p in (group['players'] as List).cast<Map<String, dynamic>>()) (p['name'] as String, wornSailor(null, p['look']))],
+          );
     giants = [for (final w in (c?['giants'] as List? ?? const [])) (w as num).toInt()];
     if (cached) return;
     _player?.crew.sync(level);
-    final raw = c == null ? null : jsonEncode(c);
+    final raw = c == null ? null : jsonEncode({...c}..remove('coop'));
     if (raw == null) {
       _prefs?.remove(_cacheKey);
     } else {
