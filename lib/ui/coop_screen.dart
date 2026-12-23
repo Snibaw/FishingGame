@@ -122,6 +122,8 @@ class _CoopScreenState extends State<CoopScreen> {
   /// Les niveaux à boss et leur cri.
   static const _bossCries = {
     CoopKind.espadons: 'cri_poisson_0',
+    CoopKind.orques: 'cri_poisson_0',
+    CoopKind.moulinet: 'cri_tentacule_1',
     CoopKind.nautile: 'cri_tentacule_1',
     CoopKind.ver: 'cri_serpent_2',
     CoopKind.devoreur: 'cri_astre_3',
