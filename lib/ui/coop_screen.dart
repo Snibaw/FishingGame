@@ -153,7 +153,8 @@ class _CoopScreenState extends State<CoopScreen> {
     if (number > coopLevels.length) return;
     final p = widget.player, l = coopLevels[number - 1];
     _first = !p.coop.won.contains(number);
-    final got = p.coop.win(l, seed);
+    final run = room.run;
+    final got = p.coop.win(l, seed, players: run?.players ?? room.here, stars: run?.judge?.call(run.wonAt ?? run.time()) ?? 0);
     if (got == null) return;
     _gains = got;
     Feel.play(Sfx.legendaire);
@@ -245,7 +246,7 @@ class _CoopScreenState extends State<CoopScreen> {
     final level = coopLevels[min(room.level, coopLevels.length) - 1], p = widget.player;
     final missing = [for (final m in room.mates) if (m.won & (1 << (level.number - 1)) == 0) m.name == room.me ? tr('toi', 'you') : m.name];
     final lowest = room.mates.map((m) => min(m.next, coopLevels.length)).fold(coopLevels.length, min);
-    final gains = p.coop.gains(level);
+    final gains = p.coop.gains(level, room.here);
     return Column(children: [
       const SizedBox(height: 12),
       Text(tr('À plusieurs', 'Together'), style: _light.copyWith(fontSize: 28, fontFamily: 'serif')),
@@ -566,6 +567,13 @@ class _CoopScreenState extends State<CoopScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(tr('Réussi !', 'You did it!'), style: Sea.titleStyle.copyWith(fontSize: 32)),
               Text(tr('Niveau ${l.number} : ${l.name}', 'Level ${l.number}: ${l.name}'), textAlign: TextAlign.center, style: _strong),
+              const SizedBox(height: 8),
+              for (final (i, goal) in l.starTexts.indexed)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(widget.player.coop.starBits(l.number) & 1 << i != 0 ? Icons.star_rounded : Icons.star_outline_rounded, color: Sea.rare, size: 24),
+                  const SizedBox(width: 4),
+                  Flexible(child: Text(goal, style: _soft.copyWith(fontSize: 13.5))),
+                ]),
               const SizedBox(height: 10),
               Wrap(alignment: WrapAlignment.center, spacing: 6, children: [
                 for (final (i, n) in room.run!.names.indexed)
@@ -579,6 +587,7 @@ class _CoopScreenState extends State<CoopScreen> {
                 if (_first) Text(tr('Première victoire', 'First win'), style: _strong.copyWith(color: Sea.coralShadow)),
                 const SizedBox(height: 4),
                 _Gains(gains),
+                if (room.run!.players > 1) Text(tr('Récompense ×${room.run!.players}', '×${room.run!.players} reward'), style: _soft),
                 if (room.crewPoints > 0) ...[
                   const SizedBox(height: 6),
                   Text(tr('+${room.crewPoints} points d\'équipage', '+${room.crewPoints} crew points'), style: _strong.copyWith(color: Sea.tealShadow)),

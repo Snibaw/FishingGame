@@ -177,6 +177,7 @@ class DiveOutcome {
       this.perfectDodges = 0,
       this.perfect,
       this.together = false,
+      this.team = 1,
       this.schools = 0,
       this.lootMult = 1,
       this.bestCombo = 0,
@@ -237,6 +238,9 @@ class DiveOutcome {
 
   /// Quelqu'un a plongé avec moi.
   final bool together;
+
+  /// Joueurs de la plongée, moi compris : la récompense en est multipliée d'autant.
+  final int team;
 
   /// Bancs traversés sans rien toucher.
   final int schools;
@@ -1434,6 +1438,7 @@ class DiveGame extends FlameGame {
             perfectDodges: perfectDodges,
             perfect: reelPerfect,
             together: helpers.isNotEmpty,
+            team: 1 + helpers.length,
             schools: schoolsCrossed,
             bestCombo: bestCombo,
             lootMult: lootMult,
