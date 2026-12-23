@@ -1500,11 +1500,11 @@ class _LeaderboardState extends State<_Leaderboard> {
                           padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
                           child: Center(
                             child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 340),
+                              constraints: const BoxConstraints(maxWidth: 310),
                               // Podium : 2e, 1er, 3e, chacun debout sur sa marche.
                               child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                                 for (final rank in const [2, 1, 3])
-                                  Expanded(child: _Podium(rank: rank, entry: at(rank - 1), unit: b.unit, onTap: open)),
+                                  Expanded(flex: _Podium.widths[rank - 1], child: _Podium(rank: rank, entry: at(rank - 1), unit: b.unit, onTap: open)),
                               ]),
                             ),
                           ),
@@ -1616,36 +1616,8 @@ class _Podium extends StatelessWidget {
   final String unit;
   final void Function(_BoardEntry) onTap;
 
-  static const _colors = [
-    (Color(0xFFFFD76A), Color(0xFFE5A81C)),
-    (Color(0xFFDCE5EC), Color(0xFFA7B7C3)),
-    (Color(0xFFF0B184), Color(0xFFC97B45)),
-  ];
-
-  /// La marche seule : une image de podium dessinée viendrait ici.
-  Widget _step() {
-    final (top, bottom) = _colors[rank - 1];
-    return Container(
-      height: const [112.0, 84.0, 64.0][rank - 1],
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [top, bottom]),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(10), bottom: Radius.circular(4)),
-        border: Border.all(color: Sea.ink, width: 3),
-      ),
-      child: Column(children: [
-        Container(height: 8, color: const Color(0x66FFFFFF)),
-        Expanded(
-          child: Center(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text('$rank', style: gameText(40, Colors.white).copyWith(shadows: const [Shadow(color: Color(0x66000000), offset: Offset(0, 3))])),
-            ),
-          ),
-        ),
-      ]),
-    );
-  }
+  /// La largeur de chaque marche dans son dessin : les trois gardent ainsi la même échelle et se touchent.
+  static const widths = [380, 297, 298];
 
   @override
   Widget build(BuildContext context) {
@@ -1669,7 +1641,11 @@ class _Podium extends StatelessWidget {
         ] else
           Text('—', style: gameText(20, const Color(0x99FFFFFF))),
         const SizedBox(height: 4),
-        _step(),
+        // La marche dessinée, numéro compris.
+        AspectRatio(
+          aspectRatio: widths[rank - 1] / const [443, 337, 312][rank - 1],
+          child: Image.asset('assets/ui/icons/podium_$rank.webp', fit: BoxFit.fill, filterQuality: FilterQuality.medium),
+        ),
       ]),
     );
   }

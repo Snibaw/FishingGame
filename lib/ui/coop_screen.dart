@@ -627,7 +627,7 @@ class _ScoreButton extends StatelessWidget {
                 borderRadius: BorderRadius.circular(13),
                 border: Border.all(color: Sea.ink, width: 2.5),
                 boxShadow: const [BoxShadow(color: Color(0x55052338), offset: Offset(0, 3))]),
-            child: const GameIcon('banc', size: 36),
+            child: const GameIcon('scores', size: 36),
           ),
         ),
       );
