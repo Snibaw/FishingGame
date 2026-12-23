@@ -2,6 +2,7 @@ import { coopRoster } from './coop.js';
 import { chatRoute, chatWipe, fileReport, lastMessages, lastPrivate } from './chat.js';
 import { json, readBody, Refusal } from './http.js';
 import { checkName } from './names.js';
+import { notify } from './push.js';
 import { flagHash, flagOf, flagSvg, isDrawing } from './flag.js';
 
 /// Équipages : 20 joueurs au plus, des missions qui font monter le niveau commun, et qui est là en ce moment.
@@ -499,7 +500,9 @@ async function sign(request, env, me) {
   // Au plus dix signes en attente chez quelqu'un.
   await env.DB.prepare('INSERT INTO crew_signs (to_id, from_name, kind, at) SELECT ?1, ?2, ?3, ?4 WHERE (SELECT COUNT(*) FROM crew_signs WHERE to_id = ?1) < 10')
     .bind(p.id, me.name, kind, Date.now()).run();
-  return json({ ok: true });
+  if (kind !== COOP_INVITE) return json({ ok: true });
+  // « push » faux : son téléphone ne sera pas prévenu, il verra l'invitation s'il ouvre le jeu à temps.
+  return json({ ok: true, push: await notify(env, me, [p.id], 'invite') });
 }
 
 /// Chez un équipier : une caisse, ou un lieu de son port qui avance. Un par jour et par visiteur.

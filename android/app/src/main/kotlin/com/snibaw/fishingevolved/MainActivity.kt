@@ -1,5 +1,6 @@
 package com.snibaw.fishingevolved
 
+import android.content.Intent
 import android.os.Bundle
 import com.google.android.gms.games.PlayGamesSdk
 import io.flutter.embedding.android.FlutterActivity
@@ -10,6 +11,13 @@ import kotlin.concurrent.thread
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fishing/push").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "token" -> Push.token(applicationContext) { result.success(it) }
+                "opened" -> result.success(opened())
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fishing/plantage").setMethodCallHandler { call, result ->
             when (call.method) {
                 "journal" -> {
@@ -27,6 +35,32 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    // La notification touchée, rendue une seule fois au jeu.
+    private fun opened(): Map<String, String>? {
+        val kind = intent?.getStringExtra("push") ?: return null
+        // Rouvert depuis les applis récentes : la notification date d'une autre fois.
+        val old = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        val from = intent.getStringExtra("from") ?: ""
+        intent.removeExtra("push")
+        return if (old) null else mapOf("k" to kind, "from" to from)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Push.visible = true
+        Push.clear(this)
+    }
+
+    override fun onPause() {
+        Push.visible = false
+        super.onPause()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

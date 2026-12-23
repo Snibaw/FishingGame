@@ -52,6 +52,12 @@
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
             </intent-filter>
         </receiver>
+        <!-- Notifications des messages et des invitations (Push.kt). -->
+        <service android:name=".PushService" android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT"/>
+            </intent-filter>
+        </service>
         <!-- Google Play Jeux : classements et sauvegarde dans le cloud. -->
         <meta-data
             android:name="com.google.android.gms.games.APP_ID"

@@ -12,6 +12,7 @@ import '../lang.dart';
 import '../ui/theme.dart' show shortNumber;
 import 'online.dart';
 import 'player.dart';
+import 'push.dart';
 
 /// Un membre de l'équipage.
 class Mate {
@@ -230,6 +231,7 @@ class Crew extends ChangeNotifier {
       _read(await _ask('live', {'s': state, 'g': 2, if (news) 'w': totals, if (_flagId != null) 'fid': _flagId}));
       if (news) _sentTotals = jsonEncode(totals);
       await _sendMissions();
+      if (joined) unawaited(Push.sync(_online));
     } on OnlineError catch (_) {
       // Hors ligne : on garde ce qu'on sait, sans montrer personne à bord depuis trop longtemps.
       if (_seen != null && DateTime.now().difference(_seen!) > const Duration(minutes: 1) && aboard.isNotEmpty) {
@@ -434,14 +436,23 @@ class Crew extends ChangeNotifier {
     final j = await _ask('invite', {'name': name});
     return (name: j['name'] as String, crew: j['crew'] as String?);
   }
-  Future<void> sign(Mate m, int kind) async => _ask('sign', {'name': m.name, 'kind': kind});
+  /// Faux : une invitation envoyée à quelqu'un dont le téléphone ne peut pas être prévenu.
+  Future<bool> sign(Mate m, int kind) async => (await _ask('sign', {'name': m.name, 'kind': kind}))['push'] != false;
+
+  /// L'état de l'équipage à l'instant, au démarrage du jeu compris : attend le signe de vie déjà parti.
+  Future<void> refresh() async {
+    for (var i = 0; i < 40 && (!_awake || _busy); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+    }
+    await beat();
+  }
 
   /// Carte « Trésor partagé » : offre un petit coffre à un équipier connecté. Son nom, ou null si rien ne part.
   String? shareChest(int perDay, Random rng) {
     final there = aboard;
     if (perDay <= 0 || there.isEmpty || _player == null || !_player!.coop.takeGift(perDay)) return null;
     final m = there[rng.nextInt(there.length)];
-    unawaited(sign(m, crewGiftSign).catchError((Object _) {}));
+    unawaited(sign(m, crewGiftSign).then((_) {}, onError: (Object _) {}));
     return m.name;
   }
 

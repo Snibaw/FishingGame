@@ -1,4 +1,5 @@
 import { json, readBody, Refusal } from './http.js';
+import { notify } from './push.js';
 
 /// Chat d'équipage : texte libre, réservé aux membres. Un signalement arrive sur le tableau de bord avec les messages
 /// « Nous écrire », au nom de l'auteur du message : « Bannir » vise donc la bonne personne.
@@ -70,6 +71,10 @@ async function post(env, me, crew, raw, to) {
      WHERE (SELECT COUNT(*) FROM crew_messages WHERE crew_id = ?1 AND player_id = ?2 AND at > ?4 - 60000) < ${PER_MINUTE}`,
   ).bind(crew, me.id, text, now, to).run();
   if (!r.meta.changes) throw new Refusal(429, 'Tu écris trop vite, attends un peu.');
+  const readers = to
+    ? [to]
+    : (await env.DB.prepare('SELECT player_id AS id FROM crew_members WHERE crew_id = ? AND player_id <> ?').bind(crew, me.id).all()).results.map((m) => m.id);
+  await notify(env, me, readers, to ? 'dm' : 'team', text);
   // Chaque conversation garde ses derniers messages.
   const same = to ? '((player_id = ?2 AND to_id = ?3) OR (player_id = ?3 AND to_id = ?2))' : 'to_id IS NULL';
   await env.DB.prepare(

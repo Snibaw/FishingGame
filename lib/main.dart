@@ -9,6 +9,7 @@ import 'game/sprites.dart';
 import 'state/crash_report.dart';
 import 'state/online.dart';
 import 'state/play_games.dart';
+import 'state/push.dart';
 import 'state/updates.dart';
 import 'state/player.dart';
 import 'ui/app_layer.dart';
@@ -43,7 +44,7 @@ Future<Player> _boot() async {
   Updates.start();
   // Sons, notifications, images et partie en ligne se préparent en même temps : l'accueil arrive plus vite.
   final sounds = Feel.init()..ignore();
-  final notifier = Notifier.init()..ignore();
+  final notifier = Future.wait([Notifier.init(), Push.init()])..ignore();
   final player = Player();
   await player.load();
   final sprites = Sprites.load(world: player.world);

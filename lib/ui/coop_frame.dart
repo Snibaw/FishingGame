@@ -11,6 +11,7 @@ import '../state/coop.dart';
 import '../state/crew.dart';
 import '../state/player.dart';
 import 'account_sheet.dart' show askSure, tryOnline;
+import 'app_layer.dart';
 import 'coop_lobby.dart';
 import 'portrait.dart';
 import 'theme.dart';
@@ -116,7 +117,7 @@ class _CoopFrameState extends State<CoopFrame> {
       );
 }
 
-/// Inviter dans le groupe un équipier connecté.
+/// Inviter dans le groupe un équipier, même déconnecté : son téléphone le prévient.
 Future<void> inviteToCoop(BuildContext context) async {
   Feel.play(Sfx.clic);
   final crew = Crew.instance, asked = <String>{};
@@ -128,14 +129,15 @@ Future<void> inviteToCoop(BuildContext context) async {
         listenable: Listenable.merge([crew, CoopLobby.instance]),
         builder: (ctx, _) {
           final inside = CoopLobby.instance.room?.mates ?? const <CoopMate>[];
-          final all = [for (final m in crew.aboard) if (!inside.any((x) => x.name == m.name)) m];
-          return Padding(
+          // Les connectés d'abord.
+          final all = [for (final m in crew.others) if (!inside.any((x) => x.name == m.name)) m]..sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0));
+          return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(6, 6, 6, 14),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(tr('Inviter', 'Invite'), style: Sea.titleStyle, textAlign: TextAlign.center),
               const SizedBox(height: 10),
               if (all.isEmpty)
-                Text(tr('Personne d\'autre n\'est connecté.', 'Nobody else is online.'),
+                Text(tr('Personne d\'autre à inviter.', 'Nobody else to invite.'),
                     textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 14.5)),
               for (final (i, m) in all.indexed)
                 Container(
@@ -145,7 +147,12 @@ Future<void> inviteToCoop(BuildContext context) async {
                   child: Row(children: [
                     Portrait(face: m.character, size: 46),
                     const SizedBox(width: 10),
-                    Expanded(child: Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16))),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+                        if (!m.online) Text(tr('Hors ligne', 'Offline'), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13)),
+                      ]),
+                    ),
                     RopeButton(
                         label: asked.contains(m.name) ? tr('Invité', 'Invited') : tr('Inviter', 'Invite'),
                         width: 112,
@@ -154,7 +161,10 @@ Future<void> inviteToCoop(BuildContext context) async {
                         onTap: asked.contains(m.name)
                             ? null
                             : () async {
-                                if (await tryOnline(ctx, () => crew.sign(m, coopInviteSign)) && ctx.mounted) set(() => asked.add(m.name));
+                                var told = true;
+                                if (!await tryOnline(ctx, () async => told = await crew.sign(m, coopInviteSign)) || !ctx.mounted) return;
+                                set(() => asked.add(m.name));
+                                if (!m.online && !told) showAppNote(noPushNote(m.name));
                               }),
                   ]),
                 ),
@@ -165,3 +175,6 @@ Future<void> inviteToCoop(BuildContext context) async {
     ),
   );
 }
+
+/// L'invité hors ligne ne sera pas prévenu.
+String noPushNote(String name) => tr('$name ne recevra pas de notification', '$name won\'t get a notification');

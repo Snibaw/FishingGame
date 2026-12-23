@@ -9,6 +9,7 @@ import '../game/feel.dart';
 import '../game/notifier.dart';
 import '../state/online.dart';
 import '../state/player.dart';
+import '../state/push.dart';
 import '../state/updates.dart';
 import 'account_sheet.dart';
 import 'boss_book.dart';
@@ -73,6 +74,7 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
         const SizedBox(height: 6),
         _Menu(tr('Affichage', 'Display'), 'affichage', () => _showDisplay(ctx)),
         _Menu(tr('Jeu', 'Game'), 'jeu', () => _showGame(ctx, inDive: inDive, player: player)),
+        if (!inDive && !kIsWeb) _Menu('Notifications', 'cloche', () => _showNotifications(ctx)),
         if (!inDive) _Menu(tr('Langue', 'Language'), 'globe', () => _showLanguage(ctx)),
         if (!inDive && player != null) _Menu(tr('Compte', 'Account'), 'compte', () => _showAccount(ctx, player)),
         if (!inDive) _Menu(tr('Nous écrire et mises à jour', 'Contact and updates'), 'envoyer', () => _showHelp(ctx)),
@@ -150,8 +152,6 @@ Future<void> _showGame(BuildContext context, {required bool inDive, Player? play
         if (player != null && player.unlocked(Feature.cartes))
           _Toggle(tr('Tirages de cartes plus tard', 'Card draws later'), Icons.style_rounded, player.deferCardDraws, (v) => set(() => player.setDeferCardDraws(v)),
               hint: tr('Ils attendent sur le bouton carte de l\'accueil', 'They wait on the home screen card button')),
-        if (!inDive && !kIsWeb)
-          _Toggle(tr('Prévenir quand le port est plein', 'Tell me when the port is full'), 'cloche', Notifier.fleetOn, (v) => set(() => Notifier.setFleet(v))),
         Theme(
           data: Theme.of(ctx).copyWith(dividerColor: Colors.transparent),
           child: ExpansionTile(
@@ -172,6 +172,15 @@ Future<void> _showGame(BuildContext context, {required bool inDive, Player? play
           padding: const EdgeInsets.only(top: 14),
           child: RopeButton(label: tr('Essayer un boss', 'Try a boss'), icon: 'rank_boss', height: 52, fontSize: 17, onTap: () => showBossBook(ctx, player, test: true)),
         ),
+    ]);
+
+Future<void> _showNotifications(BuildContext context) => _sub(context, () => 'Notifications', (ctx, set) => [
+      _Group(null, [
+        _Toggle(tr('Port plein', 'Port full'), Icons.anchor_rounded, Notifier.fleetOn, (v) => set(() => Notifier.setFleet(v))),
+        _Toggle(tr('Messages d\'équipage', 'Crew messages'), Icons.forum_rounded, Push.team, (v) => set(() => Push.setTeam(v))),
+        _Toggle(tr('Messages privés', 'Private messages'), Icons.mail_rounded, Push.dm, (v) => set(() => Push.setDm(v))),
+        _Toggle(tr('Invitations en coop', 'Co-op invites'), Icons.group_add_rounded, Push.invite, (v) => set(() => Push.setInvite(v))),
+      ]),
     ]);
 
 Future<void> _showLanguage(BuildContext context) =>

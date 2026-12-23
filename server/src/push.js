@@ -1,0 +1,109 @@
+import { json, readBody, Refusal } from './http.js';
+
+/// Notifications Android, envoyées par Firebase. Sans le secret FCM_SERVICE_ACCOUNT (la clé du compte de service),
+/// rien ne part et le reste du jeu marche comme avant.
+
+const KINDS = { team: 86_400, dm: 86_400, invite: 180 };
+const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
+const MAX_DEVICES = 5;
+
+function accountOf(env) {
+  try {
+    const a = JSON.parse(env.FCM_SERVICE_ACCOUNT);
+    return a.project_id && a.client_email && a.private_key ? a : null;
+  } catch {
+    return null;
+  }
+}
+
+/// Le téléphone annonce son adresse de notification et ce qu'il veut recevoir.
+async function register(request, env, me) {
+  const b = await readBody(request);
+  if (typeof b.token !== 'string' || !/^[\w:.-]{20,400}$/.test(b.token)) throw new Refusal(400, 'Demande illisible.');
+  const on = (k) => (b[k] === false ? 0 : 1);
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO push_devices (token, player_id, session, team, dm, invite, lang, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (token) DO UPDATE SET player_id = excluded.player_id, session = excluded.session, team = excluded.team,
+       dm = excluded.dm, invite = excluded.invite, lang = excluded.lang, at = excluded.at`,
+    ).bind(b.token, me.id, me.tokenHash, on('team'), on('dm'), on('invite'), b.lang === 'en' ? 'en' : 'fr', Date.now()),
+    env.DB.prepare(
+      `DELETE FROM push_devices WHERE player_id = ?1 AND token NOT IN
+       (SELECT token FROM push_devices WHERE player_id = ?1 ORDER BY at DESC LIMIT ${MAX_DEVICES})`,
+    ).bind(me.id),
+  ]);
+  return json({ ok: true });
+}
+
+export const pushRoute = (at, request, env, me) => ({ 'POST /api/push': () => register(request, env, me) })[at];
+
+/// Prévient les joueurs [to] que [me] leur a écrit ([kind] « team » ou « dm ») ou les invite (« invite »). Qui a bloqué
+/// [me] ne reçoit rien. Renvoie vrai si un téléphone va être prévenu ; l'envoi lui-même ne fait attendre personne.
+export async function notify(env, me, to, kind, text = '') {
+  const account = accountOf(env);
+  if (!account || !to.length) return false;
+  try {
+    const { results } = await env.DB.prepare(
+      `SELECT d.token, d.lang FROM push_devices d JOIN sessions s ON s.token_hash = d.session
+       WHERE d.player_id IN (${to.map(() => '?')}) AND d.${kind} = 1
+       AND NOT EXISTS (SELECT 1 FROM crew_blocks b WHERE b.player_id = d.player_id AND b.blocked_id = ?)`,
+    ).bind(...to, me.id).all();
+    if (!results.length) return false;
+    const sending = send(env, account, results, kind, me.name, text).catch((e) => console.error('notification', e));
+    await (env.later ? env.later(sending) : sending);
+    return true;
+  } catch (e) {
+    // Une notification manquée ne doit jamais faire échouer le message ou l'invitation.
+    console.error('notification', e);
+    return false;
+  }
+}
+
+function words(kind, lang, from, text) {
+  const en = lang === 'en';
+  if (kind === 'invite') return ['Coop', en ? `${from} invites you to co-op` : `${from} t'invite en coop`];
+  if (kind === 'team') return [`${from} · ${en ? 'Crew' : 'Équipage'}`, text];
+  return [from, text];
+}
+
+async function send(env, account, devices, kind, from, text) {
+  const auth = `Bearer ${await accessToken(account)}`;
+  await Promise.all(devices.map(async (d) => {
+    const [title, body] = words(kind, d.lang, from, text);
+    // Des données seules : c'est le jeu qui dessine la notification (android/…/Push.kt).
+    const r = await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
+      method: 'POST',
+      headers: { authorization: auth, 'content-type': 'application/json' },
+      body: JSON.stringify({ message: { token: d.token, data: { k: kind, from, title, body }, android: { priority: 'HIGH', ttl: `${KINDS[kind]}s` } } }),
+    });
+    // Jeu désinstallé : cette adresse ne servira plus.
+    if (r.status === 404) await env.DB.prepare('DELETE FROM push_devices WHERE token = ?').bind(d.token).run();
+    else if (!r.ok) console.error('notification', r.status, await r.text());
+  }));
+}
+
+let cached = null;
+
+const base64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const encode = (o) => base64url(new TextEncoder().encode(JSON.stringify(o)));
+
+/// Le jeton d'accès de Google, obtenu avec la clé du compte de service et gardé tant qu'il vaut.
+async function accessToken(account) {
+  const now = Math.floor(Date.now() / 1000);
+  if (cached?.who === account.client_email && cached.until > now + 60) return cached.token;
+  const der = Uint8Array.from(atob(account.private_key.replace(/-----[^-]+-----|\s/g, '')), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const unsigned = `${encode({ alg: 'RS256', typ: 'JWT' })}.${encode({
+    iss: account.client_email, scope: SCOPE, aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600,
+  })}`;
+  const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(unsigned));
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${base64url(signature)}` }),
+  });
+  if (!r.ok) throw new Error(`Google refuse la clé des notifications (${r.status})`);
+  const j = await r.json();
+  cached = { who: account.client_email, token: j.access_token, until: now + j.expires_in };
+  return cached.token;
+}

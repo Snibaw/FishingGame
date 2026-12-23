@@ -4,6 +4,7 @@ import { googleUrl, googleUser } from './google.js';
 import { json, readBody, Refusal } from './http.js';
 import { localized } from './messages.js';
 import { checkName } from './names.js';
+import { pushRoute } from './push.js';
 
 /// Classements et valeur la plus haute acceptée : au-delà, c'est forcément une triche ou une erreur.
 const BOARDS = {
@@ -213,7 +214,10 @@ async function rename(request, env, me) {
 }
 
 async function logout(env, me) {
-  await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(me.tokenHash).run();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM push_devices WHERE session = ?').bind(me.tokenHash),
+    env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(me.tokenHash),
+  ]);
   return json({ ok: true });
 }
 
@@ -221,7 +225,7 @@ async function logout(env, me) {
 async function deleteAccount(env, me) {
   await env.DB.batch([
     ...crewWipe(env, me),
-    ...['activity', 'requests', 'gifts', 'flags_seen', 'profiles', 'towns', 'scores', 'old_saves', 'saves', 'sessions'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
+    ...['push_devices', 'activity', 'requests', 'gifts', 'flags_seen', 'profiles', 'towns', 'scores', 'old_saves', 'saves', 'sessions'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
     env.DB.prepare('DELETE FROM players WHERE id = ?').bind(me.id),
   ]);
   return json({ ok: true });
@@ -384,7 +388,7 @@ async function route(request, env) {
     'DELETE /api/account': () => deleteAccount(env, me),
     'GET /api/save': () => readSave(url, env, me),
     'PUT /api/save': () => writeSave(request, env, me),
-  }[at] ?? crewRoute(at, request, env, me);
+  }[at] ?? crewRoute(at, request, env, me) ?? pushRoute(at, request, env, me);
   if (!mine) throw new Refusal(404, 'Adresse inconnue.');
   if (!me) throw new Refusal(401, 'Appareil déconnecté : entre à nouveau ton code.');
   return mine();

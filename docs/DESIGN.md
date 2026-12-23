@@ -204,7 +204,8 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   bathyscaphe à la cale abyssale. Un lieu se paie en or, garde tout à l'ascension, a trois
   améliorations (plafond 10, plus 5 par ascension), et sa production suit les vingt dernières plongées. Un marin y donne
   au moins +50 %, le double dans son lieu préféré, et progresse dans son métier ; dix duos doublent la production.
-  Cinq objectifs par lieu, puis un coffre. Une seule notification, quand tout est plein. Les îles sont des images
+  Cinq objectifs par lieu, puis un coffre. Une seule notification pour le port, quand tout est plein ; les autres préviennent d'un message ou d'une invitation
+  en coop (envoi par le serveur, réglable dans Réglages > Notifications). Les îles sont des images
   (`assets/sprites/town/`, `lib/ui/town_painter.dart`).
 - **Marchand (`lib/state/town.dart`) :** dès le port, il demande une espèce déjà connue, à pêcher en plongée, et paie en
   or, écailles et perles. Il reste jusqu'à la livraison ou au refus, puis revient 6 h après.

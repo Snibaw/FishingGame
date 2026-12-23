@@ -15,7 +15,7 @@ final chatOpen = ValueNotifier<bool>(false);
 
 /// La discussion : un panneau à part, qui s'ouvre par-dessus n'importe quel menu et le laisse en place en se fermant.
 /// Un canal pour tout l'équipage, et un par équipier pour les messages privés.
-Future<void> showCrewChat(BuildContext context) async {
+Future<void> showCrewChat(BuildContext context, {String? to}) async {
   if (chatOpen.value) return;
   chatOpen.value = true;
   Feel.play(Sfx.clic);
@@ -26,7 +26,7 @@ Future<void> showCrewChat(BuildContext context) async {
       barrierLabel: tr('Fermer', 'Close'),
       barrierColor: const Color(0x66031523),
       transitionDuration: const Duration(milliseconds: 220),
-      pageBuilder: (_, _, _) => const _ChatPanel(),
+      pageBuilder: (_, _, _) => _ChatPanel(to: to),
       transitionBuilder: (_, a, _, child) =>
           SlideTransition(position: Tween(begin: const Offset(-1, 0), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)), child: child),
     );
@@ -36,7 +36,8 @@ Future<void> showCrewChat(BuildContext context) async {
 }
 
 class _ChatPanel extends StatefulWidget {
-  const _ChatPanel();
+  const _ChatPanel({this.to});
+  final String? to;
 
   @override
   State<_ChatPanel> createState() => _ChatPanelState();
@@ -44,7 +45,7 @@ class _ChatPanel extends StatefulWidget {
 
 class _ChatPanelState extends State<_ChatPanel> {
   /// L'équipier de la conversation privée, ou null : tout l'équipage.
-  String? _to;
+  late String? _to = widget.to;
 
   @override
   Widget build(BuildContext context) {

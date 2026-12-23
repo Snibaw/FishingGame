@@ -12,10 +12,11 @@ import '../data/daily.dart';
 import '../data/endgame.dart';
 import '../data/features.dart';
 import 'account_sheet.dart';
-import 'app_layer.dart' show ChatBubble, homeFront;
+import 'app_layer.dart' show ChatBubble, appNavigator, homeFront, showAppNote;
 import 'boss_book.dart';
 import 'coach.dart';
 import 'coop_lobby.dart';
+import 'crew_chat.dart';
 import 'coop_screen.dart' show salonDive;
 import 'crew_deck.dart';
 import 'crew_sheet.dart';
@@ -33,6 +34,7 @@ import '../game/trail_painter.dart';
 import '../game/dive_game.dart';
 import '../game/feel.dart';
 import '../state/crew.dart';
+import '../state/push.dart';
 import '../state/online.dart';
 import '../state/play_games.dart';
 import '../state/site_update.dart';
@@ -116,6 +118,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // Retour de Google (navigateur) : le joueur attend sa partie, avant tout le reste.
       await finishGoogleReturn(context);
+      // Ouvert par une notification : ce qu'elle annonce passe avant le reste.
+      if (mounted) await _openPush();
       if (mounted) await _dailyGift();
       // Un lien d'invitation passe avant la proposition de compte, qu'il contient déjà.
       if (mounted && !await offerCrewInvite(context, player) && mounted) await showOnlineInvite(context, player);
@@ -146,9 +150,38 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       Updates.start();
       _checkUpdate();
       _reloadSite();
-      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-      _dailyGift().then((_) => _checkGifts());
+      _openPush().then((_) {
+        if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+        _dailyGift().then((_) => _checkGifts());
+      });
     });
+  }
+
+  /// La notification touchée : la discussion, ou l'invitation en coop si le groupe est encore au salon.
+  Future<void> _openPush() async {
+    final push = await Push.opened();
+    if (push == null || !mounted) return;
+    final crew = Crew.instance, (:kind, :from) = push;
+    // Après un redémarrage, l'invitation ne doit pas être proposée une deuxième fois.
+    if (kind == 'invite') crew.closeInvite(from);
+    await crew.refresh();
+    final top = appNavigator.currentState?.overlay?.context;
+    if (!mounted || top == null || !top.mounted || !crew.joined) return;
+    if (kind != 'invite') {
+      unawaited(showCrewChat(top, to: kind == 'dm' ? from : null));
+      return;
+    }
+    crew.closeInvite(from);
+    if (CoopLobby.instance.room != null) return;
+    final salon = crew.coop;
+    if (salon == null || salon.playing || !salon.players.any((p) => p.$1 == from)) {
+      showAppNote(tr('Le groupe de $from n\'est plus au salon', '$from\'s group has left the lobby'));
+      return;
+    }
+    if (await askSure(top, tr('$from t\'invite en coop', '$from invites you to co-op'), tr('Tu gardes la main jusqu\'au départ.', 'You keep playing until it starts.'), tr('J\'y vais !', 'I\'m in!')) && mounted) {
+      CoopLobby.instance.join(player);
+      showAppNote(tr('Tu es dans le groupe', 'You\'re in the group'));
+    }
   }
 
   /// Sur navigateur, une page reste ouverte des jours : au retour, on passe à la nouvelle version du site.

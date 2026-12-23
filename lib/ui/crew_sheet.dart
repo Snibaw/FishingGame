@@ -13,6 +13,7 @@ import '../state/crew.dart';
 import '../state/online.dart';
 import '../state/player.dart';
 import 'account_sheet.dart';
+import 'app_layer.dart';
 import 'invite_link.dart';
 import 'coop_frame.dart';
 import 'portrait.dart';
@@ -561,22 +562,24 @@ Future<void> showMate(BuildContext context, Player player, Mate first) {
                   RopeButton(label: tr('Regarder en direct', 'Watch live'), height: 54, fontSize: 18, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => showWatch(ctx, m.name)),
                   const SizedBox(height: 10),
                 ],
-                () {
-                  final there = crew.coop?.players.any((p) => p.$1 == m.name) ?? false;
-                  return RopeButton(
-                      label: there ? tr('Rejoindre la coop', 'Join co-op') : tr('Inviter en coop', 'Invite to co-op'),
-                      icon: 'crew',
-                      height: 54,
-                      fontSize: 18,
-                      onTap: () async {
-                        // La fiche se ferme : les quatre places sont juste derrière.
-                        Navigator.pop(ctx);
-                        CoopLobby.instance.join(player);
-                        if (!there) await tryOnline(context, () => crew.sign(m, coopInviteSign));
-                      });
-                }(),
-                const SizedBox(height: 10),
               ],
+              () {
+                final there = crew.coop?.players.any((p) => p.$1 == m.name) ?? false;
+                return RopeButton(
+                    label: there ? tr('Rejoindre la coop', 'Join co-op') : tr('Inviter en coop', 'Invite to co-op'),
+                    icon: 'crew',
+                    height: 54,
+                    fontSize: 18,
+                    onTap: () async {
+                      // La fiche se ferme : les quatre places sont juste derrière.
+                      Navigator.pop(ctx);
+                      CoopLobby.instance.join(player);
+                      var told = true;
+                      if (!there) await tryOnline(context, () async => told = await crew.sign(m, coopInviteSign));
+                      if (!m.online && !told) showAppNote(noPushNote(m.name));
+                    });
+              }(),
+              const SizedBox(height: 10),
               Row(children: [
                 Expanded(child: RopeButton(label: tr('Son profil', 'Their profile'), height: 50, fontSize: 17, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => showProfile(ctx, m.name))),
                 const SizedBox(width: 10),
