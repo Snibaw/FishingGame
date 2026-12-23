@@ -4663,7 +4663,6 @@ class DiveGame extends FlameGame {
       _text(canvas, tr('Crochets ${caughtFish.length}/${stats.cards.hooks}', 'Hooks ${caughtFish.length}/${stats.cards.hooks}'), Offset(18, 72), size: 13, outline: true);
     }
     _drawCombo(canvas);
-    if (phase == DivePhase.descending) encounters.drawGauge(canvas);
     // Une rareté annoncée arrive d'en dessous : un chevron pulsant au bas de l'écran indique où.
     if (phase == DivePhase.descending) {
       for (final f in fishes) {

@@ -31,10 +31,6 @@ class DiveEncounters {
   double get _w => g.size.x;
   int get _level => g.stats.cards.mechLevel;
 
-  /// Bancs à traverser pour attirer un poisson rare.
-  static const schoolsNeeded = 2;
-  int schools = 0;
-
   final List<Swarm> swarms = [];
 
   /// Oursins posés par une rencontre (ils luisent dans le noir).
@@ -208,12 +204,10 @@ class DiveEncounters {
     }
   }
 
+  /// Un banc traversé sans rien toucher attire un poisson rare.
   void _crossed() {
-    schools++;
     Feel.medium();
     Feel.play(Sfx.esquive);
-    if (schools < schoolsNeeded) return;
-    schools = 0;
     final y = min(g.hookY + g.size.y * 0.85, g.boosts._clearOfBoss(g.hookY / ppm));
     final f = _rare(_w * (0.25 + 0.5 * _rng.nextDouble()), y);
     if (f == null) return;
@@ -317,20 +311,5 @@ class DiveEncounters {
       }
     }
     spikes.removeWhere((h) => h.y < g.camY - 300);
-  }
-
-  /// Jauge des bancs, sous la jauge d'air (coordonnées de l'écran).
-  void drawGauge(Canvas canvas) {
-    if (schools == 0) return;
-    final y = g.stats.cards.hooks > 1 ? 100.0 : 80.0;
-    g._text(canvas, tr('Bancs', 'Schools'), Offset(18, y - 8), size: 13, outline: true);
-    for (var i = 0; i < schoolsNeeded; i++) {
-      final c = Offset(84.0 + i * 18, y);
-      canvas.drawCircle(c, 6.5, Paint()..color = i < schools ? const Color(0xFF80DEEA) : const Color(0x55000000));
-      canvas.drawCircle(c, 6.5, Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = const Color(0xFFFFFDF7));
-    }
   }
 }
