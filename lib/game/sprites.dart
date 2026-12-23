@@ -48,10 +48,10 @@ class Sprites {
   /// Décors (assets/sprites/decor), nommés « monde_nom ». Le 5 regroupe les objets : grotte, coffres, portails...
   static final Map<String, ui.Image> decor = {};
   static const _decor = [
-    'rochers,coraux,falaise,algues,cheminees,colonnes,banc,baleine,baleine2,monts,arche,carcasse',
-    'eponges,lys,ammonites,fougeres,cotes,oeufs,banc,plesiosaure,mosasaure,carcasse,arche,monts',
-    'soufre,basalte,fumeurs,lave,cristaux,colonnes,volcan,volcan2,monts,arche,anneau,dragon',
-    'aurore,violet,asteroides,asteroides2,colonnes,oeufs,constellation,baleine,nebuleuse,eclipse,planete,galaxie',
+    'banc,baleine,baleine2',
+    'banc,plesiosaure,mosasaure',
+    '',
+    'baleine',
     'grotte,coffre,groscoffre,bouteille,portail,portail_or,trounoir,meteore,geyser,perle,nid',
   ];
 
@@ -61,7 +61,7 @@ class Sprites {
     for (final w in [world + 1, 5]) {
       await Future.wait([
         for (final n in _decor[w - 1].split(','))
-          if (!decor.containsKey('${w}_$n'))
+          if (n.isNotEmpty && !decor.containsKey('${w}_$n'))
             _image('assets/sprites/decor/${w}_$n.webp').then((i) {
               if (i != null && (w == 5 || _focus == world)) decor['${w}_$n'] = i;
             }),
