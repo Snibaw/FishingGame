@@ -135,6 +135,7 @@ class CrewSave {
       if (p.maxBlackNacreHeld > 0) 'black_nacre': max(3, (p.maxBlackNacreHeld * c.nacre).round()),
     };
     p._gain(gains);
+    p.countSkin(SkinGoal.coffresEquipage);
     return gains;
   }
 

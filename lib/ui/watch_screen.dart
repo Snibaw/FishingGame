@@ -13,6 +13,7 @@ import '../data/variants.dart';
 import '../game/boat_painter.dart';
 import '../game/dive_game.dart';
 import '../game/feel.dart';
+import '../data/endgame.dart' show SkinGoal;
 import '../game/flag_painter.dart';
 import '../game/hook_painter.dart';
 import '../game/scenery.dart';
@@ -63,6 +64,7 @@ class _WatchScreenState extends State<WatchScreen> {
   void _cheer(int kind) {
     Feel.play(Sfx.clic);
     _link?.send({'a': 'cheer', 'k': kind});
+    crew.player?.countSkin(SkinGoal.bravos);
     setState(() => kind == 1 ? _blown = true : _clapped = true);
   }
 

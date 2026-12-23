@@ -860,7 +860,11 @@ enum BoatSkin {
   mediterraneen(Tr('Le méditerranéen', 'The Mediterranean'), Tr('Plante un fanion d\'or sur 5 lieux du port', 'Raise a gold pennant on 5 places in the harbor'), SkinGoal.fanionsOr, 5),
   epave(Tr('L\'épave', 'The Wreck'), Tr('Gagne 20 étoiles de monuments', 'Earn 20 monument stars'), SkinGoal.monuments, 20),
   viking(Tr('Le drakkar', 'The Longship'), Tr('Bats les 64 boss en mode Apex', 'Beat all 64 bosses in Apex mode'), SkinGoal.apexTous, 64),
-  devoreur(Tr('Le dévoreur d\'étoiles', 'The Star Eater'), Tr('Réussis le niveau 20 en coop', 'Beat co-op level 20'), SkinGoal.coop, 20);
+  devoreur(Tr('Le dévoreur d\'étoiles', 'The Star Eater'), Tr('Réussis le niveau 20 en coop', 'Beat co-op level 20'), SkinGoal.coop, 20),
+  canot(Tr('Le canot verni', 'The Varnished Canoe'), Tr('Gagne 3 étoiles contre 30 boss', 'Earn 3 stars against 30 bosses'), SkinGoal.boss3, 30),
+  sousmarin(Tr('Le sous-marin jaune', 'The Yellow Submarine'), Tr('Descends 10 fois à plus de 2 000 m', 'Dive past 2,000 m 10 times'), SkinGoal.profondes, 10),
+  canard(Tr('Le canard géant', 'The Giant Duck'), Tr('Réussis une prise parfaite 10 plongées de suite', 'Make a perfect catch 10 dives in a row'), SkinGoal.parfaites, 10),
+  arene(Tr('La galère du champion', 'The Champion Galley'), Tr('Enchaîne 64 boss au défilé, les quatre mers ajoutées', 'Beat 64 gauntlet bosses, all four seas added up'), SkinGoal.defileTotal, 64);
 
   const BoatSkin(this._label, this._how, this.goalKind, this.goal);
   final Tr _label, _how;
@@ -872,7 +876,7 @@ enum BoatSkin {
 
 /// `quatreDefis` : le plus haut niveau d'une ascension faite avec les quatre défis à la fois.
 /// `quatreDefis` : le plus haut niveau d'une ascension faite avec les quatre défis à la fois.
-enum SkinGoal { aucun, succes, defi, rangMax, quatreDefis, equipage, region, carnet, bassins, prises, coop, errants, medaillesOr, marins, cartesMax, flotte, constellations, bathyscaphe, sardine, fanionsOr, monuments, apexTous, plongees, geant, mutations, etoiles, defile, grosses }
+enum SkinGoal { aucun, succes, defi, rangMax, quatreDefis, equipage, region, carnet, bassins, prises, coop, errants, medaillesOr, marins, cartesMax, flotte, constellations, bathyscaphe, sardine, fanionsOr, monuments, apexTous, plongees, geant, mutations, etoiles, defile, grosses, ascensions, livraisons, groupe, bancs, maitrises, quetes, recoltes, bravos, coffresEquipage, jours, filet, compagnons, boss3, profondes, parfaites, defileTotal }
 
 /// Qui pêche sur le bateau. Chacun va sur n'importe lequel. [marin] (« celui du bateau ») n'est plus proposé : il reste
 /// pour lire les anciennes parties et les joueurs pas encore à jour.
@@ -890,7 +894,11 @@ enum CharSkin {
   squelette(Tr('Le squelette', 'The Skeleton'), Tr('Monte 20 cartes au niveau maximum', 'Max out 20 cards'), kind: SkinGoal.cartesMax, goal: 20),
   viking(Tr('Le viking', 'The Viking'), Tr('Possède les 8 bateaux de la flotte', 'Own all 8 fleet boats'), kind: SkinGoal.flotte, goal: 8),
   astronaute(Tr('L\'astronaute', 'The Astronaut'), Tr('Gagne les 100 étoiles de constellation', 'Earn all 100 constellation stars'), kind: SkinGoal.constellations, goal: 100),
-  scaphandrier(Tr('Le scaphandrier', 'The Deep-Sea Diver'), Tr('Monte le bathyscaphe à l\'étape 4', 'Upgrade the bathyscaphe to stage 4'), kind: SkinGoal.bathyscaphe, goal: 4);
+  scaphandrier(Tr('Le scaphandrier', 'The Deep-Sea Diver'), Tr('Monte le bathyscaphe à l\'étape 4', 'Upgrade the bathyscaphe to stage 4'), kind: SkinGoal.bathyscaphe, goal: 4),
+  cire(Tr('Le ciré jaune', 'The Yellow Raincoat'), Tr('Joue 30 jours différents', 'Play on 30 different days'), kind: SkinGoal.jours, goal: 30),
+  chat(Tr('Le chat', 'The Cat'), Tr('Remonte 20 poissons en une seule plongée', 'Bring up 20 fish in a single dive'), kind: SkinGoal.filet, goal: 20),
+  robot(Tr('Le petit robot', 'The Little Robot'), Tr('Monte 3 compagnons au niveau 10', 'Raise 3 companions to level 10'), kind: SkinGoal.compagnons, goal: 3),
+  championne(Tr('La championne', 'The Champion'), Tr('Termine le défilé des 16 boss d\'un monde', 'Clear the 16-boss gauntlet of one world'), kind: SkinGoal.defile, goal: 16);
 
   const CharSkin(this._label, this._how, {this.kind = SkinGoal.aucun, this.goal = 0, this.boat});
   final Tr _label, _how;
@@ -921,7 +929,16 @@ enum HookSkin {
   arete(Tr('L\'arête', 'The Fishbone'), Tr('Attrape 2 000 poissons', 'Catch 2,000 fish'), kind: SkinGoal.prises, goal: 2000),
   ancre(Tr('L\'ancre rouillée', 'The Rusty Anchor'), Tr('Réussis le niveau 10 en coop', 'Beat co-op level 10'), kind: SkinGoal.coop, goal: 10),
   requin(Tr('La dent de requin', 'The Shark Tooth'), Tr('Recrute les 27 marins', 'Recruit all 27 sailors'), kind: SkinGoal.marins, goal: 27),
-  quatreDefis(Tr('Les quatre défis', 'The Four Challenges'), Tr('Réussis une ascension avec les 4 défis à la fois', 'Ascend once with all 4 challenges at once'), kind: SkinGoal.quatreDefis, goal: 1);
+  quatreDefis(Tr('Les quatre défis', 'The Four Challenges'), Tr('Réussis une ascension avec les 4 défis à la fois', 'Ascend once with all 4 challenges at once'), kind: SkinGoal.quatreDefis, goal: 1),
+  champion(Tr('Le trident du champion', 'The Champion Trident'), Tr('Enchaîne 5 boss au défilé', 'Beat 5 gauntlet bosses in a row'), kind: SkinGoal.defile, goal: 5),
+  radeau(Tr('Le clou rouillé', 'The Rusty Nail'), Tr('Offert avec le radeau', 'Comes with the Raft'), boat: BoatSkin.radeau),
+  mediterraneen(Tr('Le citron', 'The Lemon'), Tr('Offert avec le bateau méditerranéen', 'Comes with the Mediterranean boat'), boat: BoatSkin.mediterraneen),
+  epave(Tr('L\'algue', 'The Seaweed'), Tr('Offert avec l\'épave', 'Comes with the Wreck'), boat: BoatSkin.epave),
+  viking(Tr('Le dragon', 'The Dragon'), Tr('Offert avec le drakkar', 'Comes with the Viking boat'), boat: BoatSkin.viking),
+  devoreur(Tr('L\'étoile dévorée', 'The Devoured Star'), Tr('Offert avec le bateau du dévoreur', 'Comes with the Star Eater boat'), boat: BoatSkin.devoreur),
+  amiral(Tr('La cloche de l\'amiral', 'The Admiral Bell'), Tr('Offert avec le navire amiral', 'Comes with the Flagship'), boat: BoatSkin.amiral),
+  cristal(Tr('Le cristal', 'The Crystal'), Tr('Encourage un ami en direct 25 fois', 'Cheer a friend live 25 times'), kind: SkinGoal.bravos, goal: 25),
+  arcEnCiel(Tr('L\'arc-en-ciel', 'Rainbow'), Tr('Ouvre 10 coffres d\'équipage', 'Open 10 crew chests'), kind: SkinGoal.coffresEquipage, goal: 10);
 
   const HookSkin(this._label, this._how, {this.metric, this.bossWorld, this.goal = 0, this.boat, this.kind});
   final Tr _label, _how;
@@ -941,17 +958,26 @@ enum HookSkin {
 /// Cannes, portées avec n'importe quel marin et bateau. La plupart viennent avec le bateau du même thème.
 enum RodSkin {
   classique(Tr('Le bois', 'Wood'), Tr('La canne de toujours', 'The good old rod')),
+  bambou(Tr('Le bambou', 'The Bamboo'), Tr('Fais ta première ascension', 'Ascend once'), kind: SkinGoal.ascensions, goal: 1),
   pirate(Tr('La pirate', 'The Pirate'), Tr('Offerte avec le bateau pirate', 'Comes with the Pirate boat'), boat: BoatSkin.pirate),
   banquise(Tr('La glace', 'The Ice'), Tr('Offerte avec le bateau banquise', 'Comes with the Ice Floe boat'), boat: BoatSkin.banquise),
+  flotte(Tr('Le bois flotté', 'Driftwood'), Tr('Livre 10 commandes au marchand', 'Fill 10 orders for the merchant'), kind: SkinGoal.livraisons, goal: 10),
   radeau(Tr('La branche', 'The Branch'), Tr('Offerte avec le radeau', 'Comes with the Raft'), boat: BoatSkin.radeau),
   equipage(Tr('La canne d\'équipage', 'The Crew Rod'), Tr('Offerte avec le navire d\'équipage', 'Comes with the Crew Ship'), boat: BoatSkin.equipage),
+  bouee(Tr('La bouée', 'The Buoy'), Tr('Fais 10 plongées à plusieurs', 'Do 10 dives with friends'), kind: SkinGoal.groupe, goal: 10),
   mediterraneen(Tr('La méditerranéenne', 'The Mediterranean'), Tr('Offerte avec le méditerranéen', 'Comes with the Mediterranean boat'), boat: BoatSkin.mediterraneen),
+  corail(Tr('Le corail', 'The Coral'), Tr('Traverse 30 bancs de poissons sans rien toucher', 'Cross 30 schools of fish without touching any'), kind: SkinGoal.bancs, goal: 30),
   epave(Tr('L\'épave', 'The Wreck'), Tr('Offerte avec l\'épave', 'Comes with the Wreck boat'), boat: BoatSkin.epave),
+  sucre(Tr('Le sucre d\'orge', 'The Candy Cane'), Tr('Termine 100 quêtes', 'Complete 100 quests'), kind: SkinGoal.quetes, goal: 100),
   volcan(Tr('La lave', 'The Lava'), Tr('Offerte avec le bateau volcan', 'Comes with the Volcano boat'), boat: BoatSkin.volcan),
+  mecanique(Tr('La mécanique', 'The Clockwork'), Tr('Fais 200 récoltes au port', 'Collect 200 times in the harbor'), kind: SkinGoal.recoltes, goal: 200),
   amiral(Tr('L\'amirale', 'The Admiral'), Tr('Offerte avec le vaisseau amiral', 'Comes with the Flagship'), boat: BoatSkin.amiral),
+  cristal(Tr('Le cristal', 'The Crystal'), Tr('Encourage un ami en direct 25 fois', 'Cheer a friend live 25 times'), kind: SkinGoal.bravos, goal: 25),
+  arete(Tr('L\'arête', 'The Fishbone'), Tr('Maîtrise 30 poissons au maximum', 'Fully master 30 fish'), kind: SkinGoal.maitrises, goal: 30),
   devoreur(Tr('La dévoreuse d\'étoiles', 'The Star Eater'), Tr('Offerte avec le dévoreur d\'étoiles', 'Comes with the Star Eater'), boat: BoatSkin.devoreur),
   champion(Tr('La championne', 'The Champion'), Tr('Enchaîne 10 boss au défilé d\'un monde', 'Beat 10 bosses in a row in one world\'s gauntlet'), kind: SkinGoal.defile, goal: 10),
   harpon(Tr('Le harpon d\'or', 'The Golden Harpoon'), Tr('Réussis 4 pêches au gros avec ton équipage', 'Win 4 big catches with your crew'), kind: SkinGoal.grosses, goal: 4),
+  arcEnCiel(Tr('L\'arc-en-ciel', 'Rainbow'), Tr('Ouvre 10 coffres d\'équipage', 'Open 10 crew chests'), kind: SkinGoal.coffresEquipage, goal: 10),
   viking(Tr('Le dragon', 'The Dragon'), Tr('Offerte avec le drakkar', 'Comes with the Longship'), boat: BoatSkin.viking),
   astral(Tr('L\'astrale', 'The Astral'), Tr('Offerte avec le bateau astral', 'Comes with the Astral boat'), boat: BoatSkin.astral);
 
@@ -976,7 +1002,14 @@ enum TrailSkin {
   flocons(Tr('Les flocons', 'Snowflakes'), Tr('Fais 1 500 plongées', 'Do 1,500 dives'), kind: SkinGoal.plongees, goal: 1500),
   braises(Tr('Les braises', 'Embers'), Tr('Pêche un poisson de 20 m', 'Catch a 20 m fish'), kind: SkinGoal.geant, goal: 2000),
   etoiles(Tr('Les étoiles', 'Stars'), Tr('Gagne toutes les étoiles de tous les boss, des quatre mers', 'Earn every star of every boss in all four seas'), kind: SkinGoal.etoiles),
-  equipage(Tr('Le sillage d\'équipage', 'The Crew Wake'), Tr('Atteins le niveau 5 avec un équipage', 'Reach level 5 with a crew'), goal: crewTrailLevel);
+  equipage(Tr('Le sillage d\'équipage', 'The Crew Wake'), Tr('Atteins le niveau 5 avec un équipage', 'Reach level 5 with a crew'), goal: crewTrailLevel),
+  coeurs(Tr('Les cœurs', 'Hearts'), Tr('Fais 25 plongées à plusieurs', 'Do 25 dives with friends'), kind: SkinGoal.groupe, goal: 25),
+  notes(Tr('Les notes de musique', 'Music Notes'), Tr('Joue 60 jours différents', 'Play on 60 different days'), kind: SkinGoal.jours, goal: 60),
+  savon(Tr('Les bulles de savon', 'Soap Bubbles'), Tr('Termine 200 quêtes', 'Complete 200 quests'), kind: SkinGoal.quetes, goal: 200),
+  meduses(Tr('Les petites méduses', 'Little Jellyfish'), Tr('Traverse 100 bancs de poissons sans rien toucher', 'Cross 100 schools of fish without touching any'),
+      kind: SkinGoal.bancs, goal: 100),
+  lauriers(Tr('Les lauriers', 'Laurels'), Tr('Enchaîne 32 boss au défilé, les mers ajoutées', 'Beat 32 gauntlet bosses, all seas added up'),
+      kind: SkinGoal.defileTotal, goal: 32);
 
   const TrailSkin(this._label, this._how, {this.metric, this.goal = 0, this.kind, this.allAchievements = false});
   final Tr _label, _how;
@@ -992,18 +1025,20 @@ enum TrailSkin {
 /// Ordre d'affichage des skins, du plus simple au plus dur (celui d'origine d'abord). Ne change que l'écran : la
 /// sauvegarde retient les skins par leur nom.
 const boatSkinOrder = <BoatSkin>[
-  .classique, .pirate, .banquise, .radeau, .equipage, .mediterraneen, .epave, .volcan, .amiral, .devoreur, .viking, .astral,
+  .classique, .pirate, .banquise, .radeau, .equipage, .mediterraneen, .sousmarin, .epave, .canot, .canard, .volcan, .amiral, .devoreur, .arene,
+  .viking, .astral,
 ];
 const charSkinOrder = <CharSkin>[
-  .classique, .pirate, .banquise, .ado, .grandMere, .forbanne, .cuisinier, .viking, .scaphandrier, .squelette,
-  .volcan, .astronaute, .astral,
+  .classique, .pirate, .banquise, .ado, .grandMere, .cire, .forbanne, .chat, .cuisinier, .viking, .scaphandrier, .robot, .squelette,
+  .volcan, .championne, .astronaute, .astral,
 ];
 const hookSkinOrder = <HookSkin>[
-  .classique, .bambou, .corail, .prehistorique, .mecanique, .pirate, .banquise, .abysses, .or, .arete, .quatreDefis,
-  .ancre, .equipage, .bonbon, .requin, .volcan, .astral,
+  .classique, .bambou, .champion, .corail, .prehistorique, .radeau, .mecanique, .pirate, .banquise, .mediterraneen, .abysses, .cristal,
+  .or, .epave, .arete, .quatreDefis, .ancre, .equipage, .bonbon, .arcEnCiel, .requin, .volcan, .amiral, .devoreur, .viking, .astral,
 ];
 const trailSkinOrder = <TrailSkin>[
-  .classique, .equipage, .braises, .flocons, .eclairs, .pieces, .arcEnCiel, .plancton, .etoiles, .confettis,
+  .classique, .equipage, .coeurs, .lauriers, .notes, .meduses, .braises, .savon, .flocons, .eclairs, .pieces, .arcEnCiel, .plancton,
+  .etoiles, .confettis,
 ];
 
 /// [values] rangées comme dans [order] ; un skin oublié dans la liste passe à la fin.

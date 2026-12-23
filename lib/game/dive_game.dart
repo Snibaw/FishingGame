@@ -174,6 +174,9 @@ class DiveOutcome {
       required this.maxDepth,
       this.chestsLost = 0,
       this.perfectDodges = 0,
+      this.perfect,
+      this.together = false,
+      this.schools = 0,
       this.lootMult = 1,
       this.bestCombo = 0,
       this.tensionTaught = false,
@@ -227,6 +230,15 @@ class DiveOutcome {
 
   /// Poissons frôlés sans les toucher, et multiplicateur de butin (or et XP) qu'ils donnent.
   final int perfectDodges;
+
+  /// Le ferrage de la plongée était parfait (null : rien à ferrer).
+  final bool? perfect;
+
+  /// Quelqu'un a plongé avec moi.
+  final bool together;
+
+  /// Bancs traversés sans rien toucher.
+  final int schools;
   final List<HookedFish> catches;
 
   /// Coffres gardés (on ne les garde que si on a ferré un poisson).
@@ -655,6 +667,10 @@ class DiveGame extends FlameGame {
 
   /// Combo d'esquive en cours, et petits textes qui s'envolent (« +1 »…).
   int combo = 0, perfectDodges = 0;
+
+  /// Pour les conditions des skins : le ferrage et les bancs traversés.
+  bool? reelPerfect;
+  int schoolsCrossed = 0;
   double comboFlash = 0, lootMult = 1;
 
   /// Temps d'affichage restant du multiplicateur (il apparaît à chaque esquive, puis s'efface).
@@ -1390,6 +1406,9 @@ class DiveGame extends FlameGame {
             chestsLost: keep ? 0 : chests.where((c) => c.dropped).length,
             maxDepth: maxDepthPx / ppm,
             perfectDodges: perfectDodges,
+            perfect: reelPerfect,
+            together: helpers.isNotEmpty,
+            schools: schoolsCrossed,
             bestCombo: bestCombo,
             lootMult: lootMult,
             tensionTaught: tensionTutoSeen,
@@ -3613,6 +3632,7 @@ class DiveGame extends FlameGame {
     eclair = false;
     // Une prise éclair n'est parfaite qu'à partir de la maîtrise voulue.
     final perfect = flashCatch ? masteryStars(stats.cards.catchCounts?[hooked?.s.id] ?? 0) >= eclairPerfectStars : _cleanReel;
+    reelPerfect = perfect;
     if (perfect) _perfectCatch();
     if (_cleanReel && stats.cards.cleanReelBonus > 0) {
       for (final f in caughtFish) {

@@ -207,7 +207,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 20;
+  static const saveFormat = 21;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -1485,6 +1485,7 @@ class Player extends ChangeNotifier {
       }
     }
     totalCatches += catches.length;
+    countSkin(SkinGoal.groupe);
     crew.noteDive(catches: catches, chests: 0, depth: depth, record: worldBest);
     final newBosses = [
       for (final c in catches)
@@ -1642,6 +1643,7 @@ class Player extends ChangeNotifier {
   int claimChallenge(int i) {
     if (!challengeDone(i) || challengeClaimed[i]) return 0;
     challengeClaimed[i] = true;
+    countSkin(SkinGoal.quetes);
     final got = questScales(i);
     final gold = questGold(i);
     scales += got;
@@ -1680,8 +1682,10 @@ class Player extends ChangeNotifier {
   }
 
   List<(String, String, String)> recordDiveResults(
-      {required List<Catch> catches, required double maxDepth, required int chests, required int dodges, int bestCombo = 0}) {
+      {required List<Catch> catches, required double maxDepth, required int chests, required int dodges, int bestCombo = 0,
+      bool? perfect, bool together = false, int schools = 0}) {
     final broken = <(String, String, String)>[];
+    _noteSkinDive(maxDepth, catches.length, perfect, together, schools, DateTime.now());
     // Radios de la flotte : petite chance d'un tirage de carte en fin de plongée.
     final radio = 0.005 * fleetLevel(BoatUpgrade.radio);
     if (radio > 0 && unlocked(Feature.cartes) && canDrawMoreCards && Random().nextDouble() < radio) bonusCardPicks++;
@@ -2262,9 +2266,42 @@ class Player extends ChangeNotifier {
         SkinGoal.geant => biggestFishCm.floor(),
         SkinGoal.mutations => bestiary.values.where((e) => Mutation.values.skip(1).every((m) => e.mutations.contains(m.name))).length,
         SkinGoal.defile => gauntletBest.values.fold(0, max),
+        SkinGoal.defileTotal => gauntletScore,
+        SkinGoal.ascensions => ascensions,
+        SkinGoal.maitrises => bestiary.values.where((e) => masteryStars(e.count) >= masterySteps.length).length,
+        SkinGoal.compagnons => mascotLevels.values.where((l) => l >= 10).length,
+        SkinGoal.boss3 => bossStars.values.where((v) => starCount(v) >= 3).length,
+        SkinGoal.livraisons || SkinGoal.groupe || SkinGoal.bancs || SkinGoal.quetes || SkinGoal.recoltes || SkinGoal.bravos ||
+        SkinGoal.coffresEquipage || SkinGoal.jours || SkinGoal.filet || SkinGoal.profondes || SkinGoal.parfaites =>
+          skinCounts[kind.name] ?? 0,
         SkinGoal.grosses => crew.giantWins,
         SkinGoal.etoiles => [for (var w = 0; w < 4; w++) bossStarsOf(w).$1].fold(0, (a, b) => a + b),
       });
+
+  /// Ce que certaines conditions de skin comptent, par nom de [SkinGoal]. « serie » : prises parfaites de suite en cours ;
+  /// « jour » : le dernier jour compté.
+  final Map<String, int> skinCounts = {};
+
+  void countSkin(SkinGoal kind, [int n = 1]) {
+    skinCounts[kind.name] = (skinCounts[kind.name] ?? 0) + n;
+    _changed();
+  }
+
+  void _noteSkinDive(double depth, int fish, bool? perfect, bool together, int schools, DateTime now) {
+    void best(SkinGoal kind, int v) => skinCounts[kind.name] = max(skinCounts[kind.name] ?? 0, v);
+    final day = now.year * 10000 + now.month * 100 + now.day;
+    if (skinCounts['jour'] != day) {
+      skinCounts['jour'] = day;
+      countSkin(SkinGoal.jours);
+    }
+    best(SkinGoal.filet, fish);
+    final streak = perfect == true ? (skinCounts['serie'] ?? 0) + 1 : 0;
+    skinCounts['serie'] = streak;
+    best(SkinGoal.parfaites, streak);
+    if (depth > 2000) countSkin(SkinGoal.profondes);
+    if (together) countSkin(SkinGoal.groupe);
+    if (schools > 0) countSkin(SkinGoal.bancs, schools);
+  }
 
   bool skinUnlocked(BoatSkin s) => skinProgress(s) >= s.goal;
   void wearSkin(BoatSkin s) {
@@ -3449,6 +3486,7 @@ class Player extends ChangeNotifier {
         'openSkins': openedSkins.toList(),
         'hook': hookSkin.name,
         'rod': rodSkin.name,
+        'sk': skinCounts,
         'trail': _trail.name,
         'wander': wanderersBeaten,
         'cyBestG': cycleBestGold,
@@ -3745,6 +3783,10 @@ class Player extends ChangeNotifier {
     rodSkin = RodSkin.values.where((s) => s.name == held).firstOrNull ?? RodSkin.classique;
     _trail = TrailSkin.values.where((s) => s.name == j['trail']).firstOrNull ?? TrailSkin.classique;
     wanderersBeaten = j['wander'] as int? ?? 0;
+    skinCounts.clear();
+    (j['sk'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
+      if (v is num) skinCounts[k] = v.toInt();
+    });
     _dailyCardDay = j['dailyCardDay'] as String? ?? '';
     _doublonDay = j['doublonDay'] as String? ?? '';
     _lastDiveHour = j['lastDiveHour'] as String? ?? '';

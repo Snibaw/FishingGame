@@ -266,6 +266,7 @@ class Town {
     if (!merchantReady) return const {};
     final gains = merchantPay;
     _give(gains);
+    p.countSkin(SkinGoal.livraisons);
     dismissMerchant(now);
     return gains;
   }
@@ -306,6 +307,7 @@ class Town {
     t.since[i] = _ms(now);
     _give(gains);
     visits[t.place] = (visits[t.place] ?? 0) + 1;
+    p.countSkin(SkinGoal.recoltes);
     p._changed();
     return (gains: gains, doubled: doubled);
   }

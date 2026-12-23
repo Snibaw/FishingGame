@@ -59,7 +59,7 @@ class HookTrail {
     for (final g in grains) {
       final k = g.age / _life, fade = 1 - k * k, side = g.luck * 2 - 1;
       // Tout remonte un peu, pour que la traînée reste longue même au frein ; les braises filent, les pièces traînent.
-      final rise = still ? 0.0 : switch (skin) { 'braises' => -62.0, 'pieces' => -36.0, _ => -48.0 };
+      final rise = still ? 0.0 : switch (skin) { 'braises' => -62.0, 'pieces' => -36.0, 'savon' => -58.0, 'meduses' => -34.0, _ => -48.0 };
       final p = g.from + Offset(side * (5 + 13 * k) + sin(g.age * 5 + g.luck * 9) * 2, rise * g.age);
       if (p.dy < 0 && !still) continue; // Rien au-dessus de l'eau.
       canvas.save();
@@ -108,6 +108,44 @@ class HookTrail {
           final r = 1.6 + 1.8 * g.luck, glow = 0.7 + 0.3 * sin(g.age * 8 + g.luck * 6);
           canvas.drawCircle(Offset.zero, r * 2.8, _fill(const Color(0xFF1FE5D2), fade * 0.28 * glow));
           canvas.drawCircle(Offset.zero, r, _fill(const Color(0xFFB8FFF4), fade * glow));
+        case 'coeurs':
+          canvas.rotate(side * 0.4);
+          final r = 4 + 2.5 * g.luck;
+          final heart = Path()
+            ..moveTo(0, r)
+            ..cubicTo(-r * 1.6, -r * 0.1, -r * 0.8, -r * 1.3, 0, -r * 0.35)
+            ..cubicTo(r * 0.8, -r * 1.3, r * 1.6, -r * 0.1, 0, r);
+          canvas.drawPath(heart, _fill(g.luck < 0.6 ? const Color(0xFFFF5A7A) : const Color(0xFFFF9EC4), fade));
+          canvas.drawPath(heart, _stroke(const Color(0xFF8A1F3D), fade, 1.1));
+        case 'notes':
+          canvas.rotate(sin(g.age * 5 + g.luck * 9) * 0.35);
+          final ink = g.luck < 0.5 ? const Color(0xFFFFF3B0) : const Color(0xFFB8E8FF);
+          canvas.drawOval(Rect.fromCenter(center: const Offset(-2, 4), width: 6.4, height: 4.8), _fill(ink, fade));
+          canvas.drawLine(const Offset(1, 4), const Offset(1, -7), _stroke(ink, fade, 1.5));
+          canvas.drawLine(const Offset(1, -7), const Offset(5.5, -3.5), _stroke(ink, fade, 2));
+        case 'savon':
+          final r = 3 + 5 * g.luck;
+          final hue = _rainbow[(g.luck * 97).floor() % _rainbow.length];
+          canvas.drawCircle(Offset.zero, r, _fill(hue, fade * 0.22));
+          canvas.drawCircle(Offset.zero, r, _stroke(hue, fade * 0.9, 1.2));
+          canvas.drawCircle(Offset(-r * 0.35, -r * 0.35), r * 0.2, _fill(const Color(0xFFFFFFFF), fade));
+        case 'meduses':
+          // La cloche se gonfle et se referme, les filaments suivent.
+          final r = 3.5 + 2.5 * g.luck, pulse = 1 + 0.18 * sin(g.age * 9 + g.luck * 9);
+          final body = g.luck < 0.5 ? const Color(0xFFFF9EE5) : const Color(0xFFC3A6FF);
+          canvas.drawArc(Rect.fromCenter(center: Offset.zero, width: r * 2 * pulse, height: r * 2 / pulse), pi, pi, true, _fill(body, fade));
+          for (var i = -1; i <= 1; i++) {
+            canvas.drawLine(Offset(i * r * 0.5, 0), Offset(i * r * 0.5 + sin(g.age * 7 + i) * 2, r * 1.4), _stroke(body, fade * 0.8, 1));
+          }
+        case 'lauriers':
+          canvas.rotate(side * 1.2 + sin(g.age * 4 + g.luck * 9) * 0.5);
+          final r = 5 + 2.5 * g.luck;
+          final leaf = Path()
+            ..moveTo(0, -r)
+            ..quadraticBezierTo(r * 0.75, 0, 0, r)
+            ..quadraticBezierTo(-r * 0.75, 0, 0, -r);
+          canvas.drawPath(leaf, _fill(g.luck < 0.7 ? const Color(0xFFFFCE45) : const Color(0xFF7FC65A), fade));
+          canvas.drawPath(leaf, _stroke(const Color(0xFF7A4B00), fade, 1));
         case 'eclairs':
           canvas.rotate(side * 0.9);
           final bolt = Path()

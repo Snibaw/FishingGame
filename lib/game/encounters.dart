@@ -199,6 +199,7 @@ class DiveEncounters {
       if (!s.throughMiddle && g.hookY >= (s.top + s.bottom) / 2) s.throughMiddle = (g.hookX - s.cx).abs() < s.half;
       if (g.hookY > s.bottom + 26) {
         s.counted = true;
+        g.schoolsCrossed++;
         if (s.throughMiddle) _crossed();
       }
     }
