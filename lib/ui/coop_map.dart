@@ -234,13 +234,17 @@ class CoopBackground extends StatelessWidget {
 
   /// Vitesse du plan (1 : celle des portes), opacité, et ses décors : (image, à gauche ?, place dans la boucle, largeur).
   static const _planes = [
-    (0.12, 0.3, [('1_monts', false, 0.05, 110.0), ('2_arche', true, 0.38, 90.0), ('1_monts', true, 0.71, 100.0)]),
-    (0.28, 0.55, [('1_banc', false, 0.16, 110.0), ('5_grotte', false, 0.55, 120.0), ('1_carcasse', true, 0.86, 125.0)]),
-    (0.55, 0.85, [('1_arche', false, 0.33, 150.0), ('1_monts', true, 0.62, 165.0), ('2_arche', true, 0.97, 140.0)]),
+    (0.12, 0.3, [('1_monts', false, 0.05, 110.0), ('6_epave', true, 0.38, 130.0), ('1_monts', true, 0.71, 100.0)]),
+    (0.28, 0.55, [('6_falaise_g', true, 0.14, 110.0), ('6_coraux', false, 0.5, 135.0), ('6_falaise_d', false, 0.81, 100.0)]),
+    (0.55, 0.85, [('6_algues', false, 0.3, 110.0), ('1_monts', true, 0.62, 165.0), ('2_arche', true, 0.97, 140.0)]),
   ];
 
-  /// Au-delà de l'écran : un décor sort entièrement avant de revenir par le haut.
-  static const _margin = 220.0;
+  /// Au-delà de l'écran : un décor sort entièrement avant de revenir par le haut, où il attend [_above] plus haut.
+  static const _margin = 420.0;
+  static const _above = 280.0;
+
+  /// La part d'un décor qui dépasse du bord : aucune pour les falaises, coupées droit de ce côté.
+  static double _hidden(String image) => image.startsWith('6_falaise') ? 0 : (image.startsWith('6_') ? 0.2 : 0.35);
 
   @override
   Widget build(BuildContext context) => Container(
@@ -263,11 +267,11 @@ class CoopBackground extends StatelessWidget {
               builder: (_, _) => Stack(fit: StackFit.expand, clipBehavior: Clip.hardEdge, children: [
                 rays,
                 for (final (p, (speed, _, decor)) in _planes.indexed)
-                  for (final (i, (_, left, at, width)) in decor.indexed)
+                  for (final (i, (image, left, at, width)) in decor.indexed)
                     Positioned(
-                      left: left ? -width * 0.35 : null,
-                      right: left ? null : -width * 0.35,
-                      top: (at * loop + depth.value * speed) % loop - _margin * 0.6,
+                      left: left ? -width * _hidden(image) : null,
+                      right: left ? null : -width * _hidden(image),
+                      top: (at * loop + depth.value * speed) % loop - _above,
                       width: width,
                       child: pictures[p][i],
                     ),
