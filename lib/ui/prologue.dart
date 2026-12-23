@@ -46,6 +46,9 @@ class _PrologueScreenState extends State<PrologueScreen> with SingleTickerProvid
   bool _done = false;
   int _beat = 0;
 
+  /// La ligne a lâché : le combat joue la fuite du monstre avant le texte.
+  bool _breaking = false;
+
   @override
   void initState() {
     super.initState();
@@ -70,7 +73,10 @@ class _PrologueScreenState extends State<PrologueScreen> with SingleTickerProvid
     final dt = min((now - _last).inMicroseconds / 1e6, 0.05);
     _last = now;
     // Pendant le combat, le jeu se redessine tout seul.
-    if (_step == _Step.fight) return;
+    if (_step == _Step.fight) {
+      if (_breaking && (_t += dt) >= DiveGame.prologueSnapTime) _showEnding();
+      return;
+    }
     setState(() => _t += dt);
     if (_step == _Step.film) {
       if (_beat == 0 && _t > _surface) {
@@ -107,11 +113,16 @@ class _PrologueScreenState extends State<PrologueScreen> with SingleTickerProvid
   }
 
   void _snap() {
-    if (!mounted || _step != _Step.fight) return;
-    _game?.pauseEngine();
-    Feel.heavy();
-    Feel.play(Sfx.echappe);
+    if (!mounted || _step != _Step.fight || _breaking) return;
     Feel.scene(boss: false, deep: false);
+    setState(() {
+      _breaking = true;
+      _t = 0;
+    });
+  }
+
+  void _showEnding() {
+    _game?.pauseEngine();
     setState(() {
       _step = _Step.snap;
       _t = 0;
@@ -150,7 +161,7 @@ class _PrologueScreenState extends State<PrologueScreen> with SingleTickerProvid
             _caption(tr('Ce soir, ta ligne descend plus loin que toutes les autres.', 'Tonight, your line goes deeper than any other.'), _surface + 0.5, _descent, pad),
             _caption(tr('…Quelque chose te regarde.', '…Something is watching you.'), _descent + 0.5, _film - 0.6, pad),
           ],
-          if (_step == _Step.fight)
+          if (_step == _Step.fight && !_breaking)
             Positioned(
               left: 24,
               right: 24,
@@ -197,16 +208,14 @@ class _PrologueScreenState extends State<PrologueScreen> with SingleTickerProvid
     );
   }
 
-  /// Éclair, noir, puis le retour à la petite canne.
+  /// Le noir, puis le retour à la petite canne.
   Widget _ending(EdgeInsets pad) {
-    final flash = (1 - _t / 0.35).clamp(0.0, 1.0);
-    final dark = ((_t - 0.25) / 0.6).clamp(0.0, 1.0);
-    final story = ((_t - 1.1) / 0.6).clamp(0.0, 1.0);
+    final dark = (_t / 0.6).clamp(0.0, 1.0);
+    final story = ((_t - 0.6) / 0.6).clamp(0.0, 1.0);
     return Stack(
       fit: StackFit.expand,
       children: [
         ColoredBox(color: const Color(0xFF020A12).withValues(alpha: 0.9 * dark)),
-        ColoredBox(color: Colors.white.withValues(alpha: flash)),
         Center(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 28),

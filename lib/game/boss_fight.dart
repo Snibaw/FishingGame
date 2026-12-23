@@ -100,6 +100,24 @@ class _BossFight implements _Fight {
   double get hp => 1 - capture;
   double t = 0;
   final List<_WeakPoint> points = [];
+
+  /// Prologue : secondes écoulées depuis que la ligne a lâché (-1 tant qu'elle tient).
+  double _snapT = -1;
+
+  /// La ligne se tend, casse, puis le monstre fait demi-tour et file au fond.
+  static const _breakAt = 0.45, _turnAt = 0.75, _fleeAt = 1.1;
+  static const snapTime = 2.7;
+  Offset _snapFrom = Offset.zero, _snapMouth = Offset.zero;
+
+  void snap() {
+    _snapFrom = center;
+    _snapMouth = mouth;
+    _snapT = 0;
+    points.clear();
+    salvo.clear();
+    chargeWarn = 0;
+    shake = 0;
+  }
   double spawnTimer = 0.5;
   int streak = 0;
   double harpoon = 0;
@@ -222,6 +240,10 @@ class _BossFight implements _Fight {
 
   @override
   void update(double dt) {
+    if (_snapT >= 0) {
+      _updateSnap(dt);
+      return;
+    }
     if (g.stats.apexMode) {
       dt *= switch (tier) {
         0 => 1.20,
@@ -502,6 +524,7 @@ class _BossFight implements _Fight {
 
   @override
   void down(Offset p) {
+    if (_snapT >= 0) return;
     swipeFrom = p.dx;
     lastTapT = t;
     if (inSalvo) {
@@ -680,6 +703,98 @@ class _BossFight implements _Fight {
 
   // --- Dessin (écran) ---
 
+  void _updateSnap(double dt) {
+    final before = _snapT;
+    t += dt;
+    _snapT += dt;
+    if (before < _breakAt && _snapT >= _breakAt) {
+      g.flash = 0.5;
+      Feel.heavy();
+      Feel.play(Sfx.echappe);
+    }
+    if (before < _fleeAt && _snapT >= _fleeAt) Feel.cry(bossCry(fish.s));
+  }
+
+  /// La ligne casse entre l'hameçon et sa gueule, et le monstre s'enfuit.
+  void _drawSnap(Canvas canvas, double w, double h) {
+    final hook = Offset(g.hookX, g.hookY - g.camY);
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 1.8
+      ..color = const Color(0xCCFFFFFF);
+
+    final turn = Curves.easeInOut.transform(((_snapT - _turnAt) / 0.5).clamp(0.0, 1.0));
+    final flee = Curves.easeInCubic.transform(((_snapT - _fleeAt) / (snapTime - _fleeAt - 0.2)).clamp(0.0, 1.0));
+    final c = _snapFrom + Offset(-w * 0.75 * flee, h * 0.55 * flee);
+    final len = _len * (1 - 0.6 * flee);
+    // Il se retourne sur place : écrasé à plat au milieu du demi-tour.
+    var flip = cos(pi * turn);
+    if (flip.abs() < 0.08) flip = flip < 0 ? -0.08 : 0.08;
+    final m = _snapMouth - _snapFrom;
+    final mouthNow = c + Offset(m.dx * flip, m.dy) * (len / _len);
+
+    canvas.save();
+    canvas.translate(c.dx, c.dy);
+    canvas.rotate(-0.45 * sin(pi * min(1.0, flee * 1.4) / 2));
+    canvas.scale(flip, 1);
+    canvas.translate(-c.dx, -c.dy);
+    // Il disparaît dans le noir en s'éloignant.
+    canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, 1 - flee * flee));
+    final wobble = t * (8 + 8 * turn);
+    g._drawBossFish(canvas, fish.s, c, length: len, wobble: wobble, variant: fish.variant, showMouth: false);
+    drawFish(canvas, fish.s, c, length: len, wobble: wobble, silhouette: true, silhouetteColor: Color.fromRGBO(2, 10, 20, 0.85 * flee));
+    canvas.restore();
+    canvas.restore();
+
+    if (_snapT < _breakAt) {
+      // Tendue à l'extrême : elle vibre et rougit.
+      final k = _snapT / _breakAt;
+      final mid = Offset.lerp(hook, _snapMouth, 0.5)! + Offset(sin(_snapT * 90) * 5 * k, 0);
+      canvas.drawPath(
+        Path()
+          ..moveTo(hook.dx, hook.dy)
+          ..quadraticBezierTo(mid.dx, mid.dy, _snapMouth.dx, _snapMouth.dy),
+        line..color = Color.lerp(const Color(0xFFFFFFFF), const Color(0xFFFF5252), k)!,
+      );
+      return;
+    }
+
+    // Les deux bouts se recroquevillent : l'un vers l'hameçon, l'autre part avec lui.
+    final k = Curves.easeOut.transform(((_snapT - _breakAt) / 0.5).clamp(0.0, 1.0));
+    final cut = Offset.lerp(hook, _snapMouth, 0.5)!;
+    final top = Offset.lerp(cut, hook + const Offset(-26, 24), k)! + Offset(sin(t * 9) * 8 * (1 - k * 0.6), 0);
+    canvas.drawPath(
+      Path()
+        ..moveTo(hook.dx, hook.dy)
+        ..quadraticBezierTo(hook.dx + 34 * k, hook.dy + 40 * k, top.dx, top.dy),
+      line,
+    );
+    if (flee < 1) {
+      final end = Offset.lerp(cut, mouthNow + Offset(34 * flip, 46), k)!;
+      final bend = Offset.lerp(mouthNow, end, 0.5)! + Offset(sin(t * 11) * 14 * k, 10);
+      canvas.drawPath(
+        Path()
+          ..moveTo(mouthNow.dx, mouthNow.dy)
+          ..quadraticBezierTo(bend.dx, bend.dy, end.dx, end.dy),
+        line..color = Color.fromRGBO(255, 255, 255, 0.8 * (1 - flee)),
+      );
+    }
+
+    // Éclats à l'endroit de la cassure.
+    final burst = ((_snapT - _breakAt) / 0.35).clamp(0.0, 1.0);
+    if (burst < 1) {
+      final spark = Paint()
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 3 * (1 - burst)
+        ..color = Color.fromRGBO(255, 224, 138, 1 - burst);
+      for (var i = 0; i < 9; i++) {
+        final d = Offset(cos(i * 2 * pi / 9), sin(i * 2 * pi / 9));
+        canvas.drawLine(cut + d * (8 + 34 * burst), cut + d * (16 + 52 * burst), spark);
+      }
+    }
+  }
+
   @override
   void render(Canvas canvas, double w, double h) {
     final c = center;
@@ -689,6 +804,10 @@ class _BossFight implements _Fight {
       final x = (i * 97.3 + sin(i * 1.7) * 40) % w;
       final y = ((i * 211.7) % h - g.camY + 4000 * h) % h;
       canvas.drawCircle(Offset((x + sin(t + i) * 6) % w, y), 1.2 + (i % 3) * 0.8, snow);
+    }
+    if (_snapT >= 0) {
+      _drawSnap(canvas, w, h);
+      return;
     }
     // Voile qui rougit pendant une charge.
     if (chargeWarn > 0) {

@@ -384,6 +384,9 @@ class DiveGame extends FlameGame {
 
   /// Prologue : un combat d'aperçu contre un monstre, qu'on ne peut pas perdre. Appelé quand la ligne va casser.
   final void Function()? prologueEnd;
+
+  /// Durée de la ligne qui casse et de la fuite du monstre, après [prologueEnd].
+  static const prologueSnapTime = _BossFight.snapTime;
   bool _prologueOver = false;
 
   /// Bancs à traverser et rencontres à choix pendant la descente.
@@ -3232,8 +3235,10 @@ class DiveGame extends FlameGame {
         if (fight.capture >= 0.85) {
           if (!_prologueOver) {
             _prologueOver = true;
+            fight.snap();
             end();
           }
+          fight.update(dt);
           return;
         }
         fight.capture = max(fight.capture, 0.15);
