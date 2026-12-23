@@ -1469,13 +1469,6 @@ class _SeaPainter extends CustomPainter {
             const [0, 0.3, 0.7, 1]),
     );
     drawLightRays(canvas, sea, t, 1);
-    if (old) {
-      // Pas de fond dans la mer préhistorique : des débris dérivent.
-      for (var i = 0; i < 5; i++) {
-        drawPrehistoricDrift(canvas, i % 3, Offset(w * (0.1 + 0.2 * i), horizon + (h - horizon) * (0.35 + 0.12 * (i % 3))), 1.0, t / 2, 0.3);
-      }
-    }
-
     // Quelques poissons qui passent, à des profondeurs différentes.
     for (final f in ambientAt(t, size, world: world)) {
       drawFish(canvas, f.s, Offset(f.x, f.y), length: f.len, dir: f.dir, wobble: t * 6 + f.y);

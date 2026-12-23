@@ -139,8 +139,8 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   et un portail ou un trou noir qui ne pourrait pas emmener ne se montre pas (`works`). Le bouclier n'arrête pas un portail.
   Un débutant les découvre une par une (niveaux 2, 4, 7 et 9). Dès le niveau 6, la mer se sépare parfois en deux chemins :
   à gauche un passage plein de poissons, à droite un couloir étroit et rapide.
-- **Mer vivante :** chaque zone a son décor dessiné en code (`lib/game/zone_decor.dart` : parois, grandes formes au
-  loin, lueurs dans le noir). En descendant, une fois sur deux un banc à traverser sans le toucher (deux bancs attirent un
+- **Mer vivante :** chaque zone a son décor en images (`assets/sprites/decor`, placées par `lib/game/zone_decor.dart` : parois,
+  grandes scènes au loin). Pas de décor dessiné en code : Romain le trouve laid. En descendant, une fois sur deux un banc à traverser sans le toucher (deux bancs attirent un
   poisson rare), l'autre fois une rencontre à choix sans menu : trésor entouré d'oursins, poisson rare escorté, passage
   risqué (`lib/game/encounters.dart`). Ni pendant une descente accélérée, ni près d'un boss, ni dans les premières plongées.
 - **Prologue (`lib/ui/prologue.dart`) :** une partie neuve commence par une cinématique d'environ 13 s vers le fond, puis un

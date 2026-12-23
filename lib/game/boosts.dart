@@ -915,17 +915,8 @@ class DiveBoosts {
     if (!inside) {
       if (p.done || p.top < g.camY - 40) return;
       final c = Offset(p.xAt(p.top), p.top + 26);
-      final r = p.halfAt(p.top);
-      for (var i = 0; i < 11; i++) {
-        final a = pi + i * pi / 10;
-        final q = c + Offset(cos(a) * (r + 12), sin(a) * 52 + 14);
-        canvas.drawCircle(q, 19 + DiveGame._hash(i * 7 + 3) * 9, Paint()..color = Color.lerp(const Color(0xFF3E4A52), const Color(0xFF66757E), DiveGame._hash(i + 40))!);
-      }
-      final hole = Rect.fromCenter(center: c + const Offset(0, 16), width: r * 2, height: 92);
-      canvas.drawOval(hole, Paint()..color = const Color(0xFF07131A));
-      canvas.drawOval(
-          hole.deflate(16 + 4 * sin(g.clock * 3)),
-          Paint()..shader = Gradient.radial(hole.center, r, const [Color(0x99FFD166), Color(0x00FFD166)]));
+      // L'ouverture de l'image tombe sur l'entrée du passage.
+      g._drawObject(canvas, 'grotte', c + const Offset(0, 10), p.halfAt(p.top) * 2 + 44, anchor: const Offset(0.52, 0.45));
       return;
     }
     // Le fondu d'entrée évite que la roche surgisse d'un coup.
@@ -1038,24 +1029,8 @@ class DiveBoosts {
     final light = gold ? const Color(0xFFFFF3C4) : const Color(0xFFBBDEFB);
     final p = Offset(hz.x, hz.y);
     canvas.drawCircle(p, 62, Paint()..shader = Gradient.radial(p, 62, [main.withValues(alpha: 0.6), main.withValues(alpha: 0)]));
-    canvas.save();
-    canvas.translate(p.dx, p.dy);
-    canvas.scale(1, 1.25);
-    canvas.drawCircle(Offset.zero, 27, Paint()..color = Color.lerp(main, const Color(0xFF05030F), 0.72)!);
-    for (var i = 0; i < 3; i++) {
-      canvas.drawArc(
-          Rect.fromCircle(center: Offset.zero, radius: 27.0 - i * 8),
-          g.clock * (2.4 + i) + i * 2,
-          4.4,
-          false,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 5.0 - i
-            ..strokeCap = StrokeCap.round
-            ..color = i.isEven ? main : light);
-    }
-    canvas.restore();
-    g._text(canvas, gold ? tr('Trésor', 'Treasure') : tr('Plongée', 'Dive'), p + const Offset(0, 38), size: 14, bold: true, center: true, outline: true, color: light);
+    g._drawObject(canvas, gold ? 'portail_or' : 'portail', p, gold ? 88 : 72, stretch: 1 + 0.04 * sin(g.clock * 4));
+    g._text(canvas, gold ? tr('Trésor', 'Treasure') : tr('Plongée', 'Dive'), p + const Offset(0, 42), size: 14, bold: true, center: true, outline: true, color: light);
   }
 
   /// Trou noir : un grand anneau lumineux qu'on voit de loin.
@@ -1064,16 +1039,7 @@ class DiveBoosts {
     final p = Offset(hz.x, hz.y);
     final pulse = 1 + 0.05 * sin(g.clock * 3);
     canvas.drawCircle(p, 120 * pulse, Paint()..shader = Gradient.radial(p, 120 * pulse, const [Color(0x88D500F9), Color(0x337C4DFF), Color(0x007C4DFF)], const [0.2, 0.6, 1]));
-    canvas.save();
-    canvas.translate(p.dx, p.dy);
-    canvas.rotate(-0.35);
-    canvas.scale(1, 0.42);
-    for (final (r, wd, c) in const [(66.0, 13.0, Color(0xFFFF80AB)), (54.0, 9.0, Color(0xFFFFE0B2)), (78.0, 4.0, Color(0xFFB388FF))]) {
-      canvas.drawCircle(Offset.zero, r * pulse, Paint()..style = PaintingStyle.stroke..strokeWidth = wd..color = c);
-    }
-    canvas.restore();
-    canvas.drawCircle(p, 30, Paint()..color = const Color(0xFF05020C));
-    canvas.drawCircle(p, 31, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.5..color = const Color(0xFFFFF3E0));
+    g._drawObject(canvas, 'trounoir', p, 168 * pulse);
   }
 
   /// Orbite : « Tourne ! », les tours comptés et la flèche qui s'allonge (coordonnées de l'écran).

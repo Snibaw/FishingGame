@@ -45,6 +45,30 @@ class Sprites {
   /// Hameçons à gagner (dossier assets/sprites/hooks), avec le centre de leur anneau en pixels de l'image.
   static final Map<String, (ui.Image, ui.Offset)> hooks = {};
 
+  /// Décors (assets/sprites/decor), nommés « monde_nom ». Le 5 regroupe les objets : grotte, coffres, portails...
+  static final Map<String, ui.Image> decor = {};
+  static const _decor = [
+    'rochers,coraux,falaise,algues,cheminees,colonnes,banc,baleine,baleine2,monts,arche,carcasse',
+    'eponges,lys,ammonites,fougeres,cotes,oeufs,banc,plesiosaure,mosasaure,carcasse,arche,monts',
+    'soufre,basalte,fumeurs,lave,cristaux,colonnes,volcan,volcan2,monts,arche,anneau,dragon',
+    'aurore,violet,asteroides,asteroides2,colonnes,oeufs,constellation,baleine,nebuleuse,eclipse,planete,galaxie',
+    'grotte,coffre,groscoffre,bouteille,portail,portail_or,trounoir,meteore,geyser,perle,nid',
+  ];
+
+  /// Ne garde que les décors du monde où l'on pêche, plus les objets.
+  static Future<void> _loadDecor(int world) async {
+    decor.removeWhere((k, _) => !k.startsWith('${world + 1}_') && !k.startsWith('5_'));
+    for (final w in [world + 1, 5]) {
+      await Future.wait([
+        for (final n in _decor[w - 1].split(','))
+          if (!decor.containsKey('${w}_$n'))
+            _image('assets/sprites/decor/${w}_$n.webp').then((i) {
+              if (i != null && (w == 5 || _focus == world)) decor['${w}_$n'] = i;
+            }),
+      ]);
+    }
+  }
+
   /// Largeur des poissons des autres mondes : assez pour le bestiaire et l'aquarium.
   static const _smallWidth = 256;
 
@@ -67,6 +91,7 @@ class Sprites {
   static Future<void> focus(int world) async {
     if (_focus == world) return;
     _focus = world;
+    unawaited(_loadDecor(world));
     final here = <String>[], away = <String>[];
     for (final MapEntry(key: k, value: e) in _fishMeta.entries) {
       final width = fish[k]?.width, full = ((e as Map<String, dynamic>)['w'] as num?)?.toInt() ?? 0;

@@ -2643,32 +2643,12 @@ class DiveGame extends FlameGame {
   }
 
   /// Geyser : un jet de vapeur qui monte d'une bouche brûlante.
-  void _drawGeyser(Canvas canvas, HazardObj hz) {
-    final p = Offset(hz.x, hz.y);
-    for (var i = 0; i < 9; i++) {
-      final t = (clock * 0.9 + i / 9) % 1.0;
-      canvas.drawCircle(p + Offset(sin(i * 2.1 + clock * 2) * 9 * t, -72 * t), 6 + 15 * t,
-          Paint()..color = Color.fromRGBO(255, 236, 214, 0.34 * (1 - t)));
-    }
-    canvas.drawOval(Rect.fromCenter(center: p + const Offset(0, 6), width: 46, height: 18), Paint()..color = const Color(0xFF3E1A12));
-    canvas.drawOval(Rect.fromCenter(center: p + const Offset(0, 3), width: 26, height: 9), Paint()..color = const Color(0xFFFF9800));
-  }
+  void _drawGeyser(Canvas canvas, HazardObj hz) =>
+      _drawObject(canvas, 'geyser', Offset(hz.x, hz.y + 14), 56, anchor: const Offset(0.5, 0.84), stretch: 1 + 0.05 * sin(clock * 7 + hz.y));
 
   /// Météore : la tête pique, la longue queue s'attrape.
-  void _drawMeteor(Canvas canvas, HazardObj hz) {
-    final p = Offset(hz.x, hz.y);
-    final tail = p - Offset(hz.dir * 92, 24);
-    canvas.drawPath(
-        Path()
-          ..moveTo(p.dx, p.dy - 11)
-          ..lineTo(tail.dx, tail.dy)
-          ..lineTo(p.dx, p.dy + 11)
-          ..close(),
-        Paint()..shader = Gradient.linear(p, tail, const [Color(0xFFFFE082), Color(0xAAFF7043), Color(0x00FF7043)], const [0, 0.5, 1]));
-    canvas.drawCircle(p, 13, Paint()..color = const Color(0xFFFF7043));
-    canvas.drawCircle(p, 10, Paint()..color = const Color(0xFF6D4C5E));
-    canvas.drawCircle(p + const Offset(-3, -3), 3, Paint()..color = const Color(0xFF9C7A8C));
-  }
+  void _drawMeteor(Canvas canvas, HazardObj hz) =>
+      _drawObject(canvas, 'meteore', Offset(hz.x, hz.y), 112, anchor: const Offset(0.77, 0.6), flip: hz.dir);
 
   /// Nuages de cendre, par-dessus le poisson rare qu'ils cachent ; ils s'écartent autour de l'hameçon.
   void _drawAsh(Canvas canvas, double h) {
@@ -3704,19 +3684,6 @@ class DiveGame extends FlameGame {
 
     drawZoneDecor(canvas, w, h, camY, clock, realm, ppm);
 
-    // Mer préhistorique : fougères, crinoïdes et ossements dérivent au loin (défilement plus lent).
-    if (prehistoric) {
-      final par = camY * 0.55;
-      final cell = 260.0;
-      final first = (par / cell).floor();
-      for (var c = first; c < first + h / cell + 2; c++) {
-        if (c < 1) continue;
-        final r1 = _hash(c * 13 + 1), r2 = _hash(c * 5 + 9), r3 = _hash(c * 3 + 17);
-        if (r3 < 0.35) continue;
-        drawPrehistoricDrift(canvas, (r2 * 2).floor(), Offset(r1 * w, c * cell + r2 * cell - par), 0.8 + r3 * 0.6, clock, 0.35);
-      }
-    }
-
     canvas.save();
     canvas.translate(0, -camY);
 
@@ -4248,54 +4215,40 @@ class DiveGame extends FlameGame {
   void _drawChest(Canvas canvas, Chest c) {
     final p = Offset(c.x, c.y + (c.taken ? 0 : sin(c.bob) * 3));
     if (c.tier == ChestTier.piece) return boosts._coin(canvas, p, 10);
-    if (c.tier == ChestTier.perleFeu) {
-      canvas.drawCircle(p, 20, Paint()..shader = Gradient.radial(p, 20, const [Color(0xCCFFD54F), Color(0x00FF9800)]));
-      canvas.drawCircle(p, 8, Paint()..shader = Gradient.radial(p - const Offset(2, 3), 10, const [Color(0xFFFFFFFF), Color(0xFFFFCA28), Color(0xFFF4511E)], const [0, 0.4, 1]));
-      return;
+    void halo(double r, List<Color> colors) =>
+        canvas.drawCircle(p, r, Paint()..shader = Gradient.radial(p, r, colors, colors.length == 3 ? const [0, 0.5, 1] : null));
+    switch (c.tier) {
+      case ChestTier.perleFeu:
+        halo(22, const [Color(0xCCFFD54F), Color(0x00FF9800)]);
+        _drawObject(canvas, 'perle', p, 30);
+      case ChestTier.nid:
+        if (!c.taken) halo(46, const [Color(0x99FFF3C4), Color(0x00FFF3C4)]);
+        _drawObject(canvas, 'nid', p, 54);
+      case ChestTier.bouteille:
+        _drawObject(canvas, 'bouteille', p, 32, angle: sin(c.bob * 0.7) * 0.2);
+      default:
+        final big = c.tier == ChestTier.grosCoffre;
+        // Un vrai coffre est rare : son halo doré se voit de loin.
+        if (!c.taken) {
+          halo((big ? 62.0 : 48.0) * (1 + 0.12 * sin(clock * 3 + c.bob)), const [Color(0xB3FFE082), Color(0x40FFC93C), Color(0x00FFC93C)]);
+        }
+        _drawObject(canvas, big ? 'groscoffre' : 'coffre', p, big ? 48 : 36);
     }
-    if (c.tier == ChestTier.nid) {
-      if (!c.taken) canvas.drawCircle(p, 46, Paint()..shader = Gradient.radial(p, 46, const [Color(0x99FFF3C4), Color(0x00FFF3C4)]));
-      for (final dx in const [-11.0, 11.0, 0.0]) {
-        final egg = Rect.fromCenter(center: p + Offset(dx, dx == 0 ? -7 : -3), width: 17, height: 22);
-        canvas.drawOval(egg, Paint()..color = const Color(0xFFFFF8E7));
-        canvas.drawCircle(egg.center + const Offset(-2, -3), 2.2, Paint()..color = const Color(0xFF80CBC4));
-        canvas.drawCircle(egg.center + const Offset(3, 3), 1.8, Paint()..color = const Color(0xFF80CBC4));
-      }
-      final straw = Paint()..color = const Color(0xFF8D6E3F)..strokeWidth = 4..strokeCap = StrokeCap.round..style = PaintingStyle.stroke;
-      for (var i = 0; i < 3; i++) {
-        canvas.drawArc(Rect.fromCenter(center: p + Offset(0, 1.0 + i * 3), width: 50 - i * 7, height: 20), 0.15, pi - 0.3, false, straw);
-      }
-      return;
-    }
-    if (c.tier == ChestTier.bouteille) {
-      canvas.save();
-      canvas.translate(p.dx, p.dy);
-      canvas.rotate(0.5 + sin(c.bob * 0.7) * 0.2);
-      final glass = Paint()..color = const Color(0xCC9CE6C9);
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 12, height: 26), const Radius.circular(5)), glass);
-      canvas.drawRect(Rect.fromCenter(center: const Offset(0, -15), width: 6, height: 7), glass);
-      canvas.drawRect(Rect.fromCenter(center: const Offset(0, -19), width: 7, height: 4), Paint()..color = const Color(0xFF8D5A3B));
-      canvas.drawRect(Rect.fromCenter(center: const Offset(0, 2), width: 6, height: 12), Paint()..color = const Color(0xFFF3E7C9));
-      canvas.restore();
-      return;
-    }
-    final big = c.tier == ChestTier.grosCoffre;
-    // Un vrai coffre est rare : son halo doré se voit de loin.
-    if (!c.taken) {
-      final r = (big ? 62.0 : 48.0) * (1 + 0.12 * sin(clock * 3 + c.bob));
-      canvas.drawCircle(p, r, Paint()..shader = Gradient.radial(p, r, const [Color(0xB3FFE082), Color(0x40FFC93C), Color(0x00FFC93C)], const [0, 0.5, 1]));
-    }
-    final wd = big ? 40.0 : 30.0, ht = big ? 28.0 : 21.0;
-    final box = Rect.fromCenter(center: p, width: wd, height: ht);
-    canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(4)), Paint()..color = const Color(0xFF7A4A26));
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(box.left, box.top, wd, ht * 0.38), const Radius.circular(4)),
-      Paint()..color = const Color(0xFF9C6234),
-    );
-    final metal = Paint()..color = big ? const Color(0xFFFFD54F) : const Color(0xFFB0BEC5);
-    canvas.drawRect(Rect.fromLTWH(box.left + wd * 0.18, box.top, 3, ht), metal);
-    canvas.drawRect(Rect.fromLTWH(box.right - wd * 0.18 - 3, box.top, 3, ht), metal);
-    canvas.drawRect(Rect.fromCenter(center: Offset(p.dx, box.top + ht * 0.42), width: 7, height: 8), metal);
+  }
+
+  /// Un objet dessiné (assets/sprites/decor/5_…), large de [wd] ; [anchor] est le point de l'image posé en [p].
+  void _drawObject(Canvas canvas, String name, Offset p, double wd,
+      {Offset anchor = const Offset(0.5, 0.5), double angle = 0, double flip = 1, double stretch = 1}) {
+    final img = Sprites.decor['5_$name'];
+    if (img == null) return;
+    final ht = wd * img.height / img.width;
+    canvas.save();
+    canvas.translate(p.dx, p.dy);
+    canvas.rotate(angle);
+    canvas.scale(flip, stretch);
+    canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+        Rect.fromLTWH(-wd * anchor.dx, -ht * anchor.dy, wd, ht), Paint()..filterQuality = FilterQuality.medium);
+    canvas.restore();
   }
 
   /// Espèce encore jamais pêchée, ni accrochée pendant cette plongée.
