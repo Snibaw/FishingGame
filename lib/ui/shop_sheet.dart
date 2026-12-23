@@ -576,11 +576,18 @@ class _ExchangerState extends State<_Exchanger> {
         ])),
         if (p.exchangerClosed) ...[
           const SizedBox(height: 10),
-          Text(
-              p.oaths.isNotEmpty
-                  ? tr('Fermé pendant un défi d\'ascension.', 'Closed during an ascension challenge.')
-                  : tr('Ouvre quand toutes les améliorations de ta canne sont au maximum.', 'Opens once all your rod upgrades are maxed.'),
-              textAlign: TextAlign.center, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800, fontSize: 14)),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            const Icon(Icons.lock_rounded, color: Sea.coralShadow, size: 18),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                  p.oaths.isNotEmpty
+                      ? tr('Fermé pendant un défi d\'ascension.', 'Closed during an ascension challenge.')
+                      : tr('Toutes les améliorations ne sont pas au niveau maximum.', 'Not all upgrades are at max level.'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800, fontSize: 14)),
+            ),
+          ]),
         ],
         const SizedBox(height: 12),
         RopeButton(
