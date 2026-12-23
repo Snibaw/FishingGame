@@ -68,6 +68,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
       if (t.tick.isEven && Crew.instance.aboard.isNotEmpty) Crew.instance.beat();
     });
     Feel.echo = _echo;
+    Lang.twins = _twins;
     HardwareKeyboard.instance.addHandler(_onKey);
     // Plongée de salon : elle attend que l'équipage soit entré, dix secondes au plus.
     if (_expected.isNotEmpty) {
@@ -105,6 +106,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
 
   /// Mes sons et vibrations, repris chez ceux qui regardent.
   final List<List<Object>> _echo = [];
+  final Map<String, String> _twins = {};
 
   void _team(Map<String, dynamic> m) {
     if (!mounted) return;
@@ -192,6 +194,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
   void dispose() {
     // La plongée suivante a pu commencer avant que cet écran se ferme.
     if (identical(Feel.echo, _echo)) Feel.echo = null;
+    if (identical(Lang.twins, _twins)) Lang.twins = null;
     CrashReport.event('retour de plongee');
     CrashReport.now('Hors plongee');
     _report.cancel();

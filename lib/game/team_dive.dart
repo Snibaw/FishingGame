@@ -390,20 +390,38 @@ extension DiveTeam on DiveGame {
 
   /// Chez l'hôte : un invité déclenche un de mes pouvoirs, avec la même réserve et la même attente.
   void helperPower(String name, String id) {
-    if (!helpers.containsKey(name) || phase != DivePhase.descending || paused) return;
-    final slot = slots.where((p) => p.id == id).firstOrNull;
-    if (slot == null || !slot.ready) return;
-    final before = slot.uses;
-    _usePower(slot);
-    if (slot.uses < before) _showBanner(tr('$name : ${slot.card.name}', '$name: ${slot.card.name}'), 1.6);
+    if (!helpers.containsKey(name) || paused || _alertT >= 0 || _rageIn > 0) return;
+    // Le coupe-fil sert aussi pendant le ferrage d'un poisson ordinaire.
+    if (id == '@cut') {
+      if (!_cutVisible) return;
+      _cutLine();
+      _showBanner(tr('$name : Coupe-fil', '$name: Line cutter'), 1.6);
+      return;
+    }
+    if (phase != DivePhase.descending) return;
+    if (id == '@lock') {
+      if (_lockVisible) _toggleLock();
+    } else if (id == '@elan') {
+      if (boosts.elanReady) boosts.askPlunge(0);
+    } else {
+      final slot = slots.where((p) => p.id == id).firstOrNull;
+      if (slot == null || !slot.ready) return;
+      final before = slot.uses;
+      _usePower(slot);
+      if (slot.uses < before) _showBanner(tr('$name : ${slot.card.name}', '$name: ${slot.card.name}'), 1.6);
+    }
   }
 
-  /// Chez l'invité : le pouvoir de l'hôte dont le bouton est sous [p].
+  /// Chez l'invité : le bouton de l'hôte sous [p] (un pouvoir, l'élan, le coupe-fil ou le verrou).
   String? remotePowerAt(Offset p) {
+    bool on(Offset button) => (p - button).distance < DiveGame.powerRadius + 10;
+    if (_cutVisible && on(cutButton)) return '@cut';
     if (phase != DivePhase.descending) return null;
     for (var i = 0; i < remotePowers.length; i++) {
-      if ((p - powerButtonOf(i)).distance < DiveGame.powerRadius + 10) return remotePowers[i].id;
+      if (on(powerButtonOf(i))) return remotePowers[i].id;
     }
+    if (boosts.elanOpen && on(boosts.elanButton)) return '@elan';
+    if (_lockVisible && on(lockButton)) return '@lock';
     return null;
   }
 

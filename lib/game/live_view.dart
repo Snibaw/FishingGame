@@ -35,13 +35,27 @@ extension DiveLive on DiveGame {
     for (final t in _floaters) {
       if (t.told) continue;
       t.told = true;
-      events.add(['t', t.text, t.x.round(), t.y.round(), t.color.toARGB32(), t.big ? 1 : 0]);
+      final (fr, en) = Lang.both(t.text);
+      events.add(['t', fr, t.x.round(), t.y.round(), t.color.toARGB32(), t.big ? 1 : 0, en]);
     }
     final b = boosts;
     final paths = [for (final p in b.paths) if (p.bottom > camY - 80 && p.top < camY + size.y + 160) p];
     return {
       if (events.isNotEmpty) 'ev': events,
       'fw': _r2(stats.follow),
+      // Les boutons et compteurs du plongeur.
+      'cd': [
+        stats.cards.mechLevel,
+        stats.cards.hooks,
+        cutsLeft,
+        stats.cards.hookLock ? 1 : 0,
+        _r2(stats.cards.hookLockDelay),
+        hookLocked ? 1 : 0,
+        max(0, _lockReadyAt - clock).ceil(),
+        _r2(boosts.elan),
+      ],
+      'rc': [stats.cards.recordDepth.round(), [for (final (name, depth) in stats.cards.mateRecords) [name, depth]]],
+      if (_rageIn > 0) 'rg': _r2(_rageIn),
       if (stats.cards.sonar) 'sn': stats.cards.sonarLevel,
       if (_alertT >= 0) 'al': _r2(_alertT),
       if (_shark >= 0) 'sk': _r2(_shark),
@@ -131,7 +145,8 @@ extension DiveLive on DiveGame {
           [c.x.round(), c.y.round(), c.tier.index, c.dropped ? 2 : (c.taken ? 1 : 0)],
       ],
       'm': [comboCount, _r2(comboShow), _r2(lootMult)],
-      if (bannerTime > 0 && banner != null) 'w': [banner, bannerColor.toARGB32(), _r2(bannerTime), _r2(bannerTotal)],
+      if (bannerTime > 0 && banner != null)
+        'w': [Lang.both(banner!).$1, bannerColor.toARGB32(), _r2(bannerTime), _r2(bannerTotal), Lang.both(banner!).$2],
       if (phase == DivePhase.reeling && boss == null && f != null)
         'y': [_r2(reelFish), _r2(reelZone), _r2(stats.reelZone), _r2(reelProgress), _r2(tension), reelStyle.index, (pulling ? 1 : 0) | (_inverted ? 2 : 0) | (reelPhase2 ? 4 : 0)],
       if (boss != null && f != null) 'b': [_r2(boss.capture.clamp(0.0, 1.0)), _touch?.dx.round(), _touch?.dy.round()],
@@ -194,8 +209,8 @@ DiveGame watchedDive(Map<String, dynamic> first) {
 extension DiveWatch on DiveGame {
   /// Un texte qui s'envole chez le plongeur.
   void liveText(List<dynamic> e) {
-    if (e case ['t', String text, num x, num y, num color, num big]) {
-      _floaters.add(_Floater(text, x.toDouble(), y.toDouble(), Color(color.toInt()), big: big == 1));
+    if (e case ['t', String fr, num x, num y, num color, num big, String en]) {
+      _floaters.add(_Floater(tr(fr, en), x.toDouble(), y.toDouble(), Color(color.toInt()), big: big == 1));
     }
   }
 
@@ -258,6 +273,7 @@ extension DiveWatch on DiveGame {
     if (zoneFade >= 0) zoneFade = zoneFade > 4 ? -1 : zoneFade + dt;
     if (_alertT >= 0) _alertT += dt;
     if (_shark >= 0) _shark += dt;
+    if (_rageIn > 0) _rageIn = max(0, _rageIn - dt);
     for (final c in chests) {
       c.bob += dt * 3;
     }
@@ -388,7 +404,7 @@ extension DiveWatch on DiveGame {
     comboShow = _n(combo[1]);
     lootMult = _n(combo[2]);
     if (m['w'] case final List<dynamic> w) {
-      banner = w[0] as String;
+      banner = tr(w[0] as String, (w.length > 4 ? w[4] : w[0]) as String);
       bannerColor = Color((w[1] as num).toInt());
       bannerTime = _n(w[2]);
       bannerTotal = _n(w[3]);
@@ -411,6 +427,22 @@ extension DiveWatch on DiveGame {
     feed.follow = _n(m['fw'] ?? 8);
     feed.others = [for (final u in (m['u'] as List? ?? const []).cast<List<dynamic>>()) if (u[0] != myName) (u[0] as String, _n(u[1]))];
     liveSonar = (m['sn'] as num?)?.toInt() ?? 0;
+    final cd = m['cd'] as List?;
+    stats.cards
+      ..mechLevel = cd == null ? 0 : (cd[0] as num).toInt()
+      ..hooks = cd == null ? 1 : (cd[1] as num).toInt()
+      ..hookLock = cd != null && cd[3] == 1
+      ..hookLockDelay = cd == null ? 0 : _n(cd[4]);
+    cutsLeft = cd == null ? 0 : (cd[2] as num).toInt();
+    hookLocked = cd != null && cd[5] == 1;
+    _lockReadyAt = clock + (cd == null ? 0 : _n(cd[6]));
+    boosts.elan = cd == null ? 0 : _n(cd[7]);
+    if (m['rc'] case [num record, List<dynamic> mates]) {
+      stats.cards
+        ..recordDepth = record.toDouble()
+        ..mateRecords = [for (final r in mates.cast<List<dynamic>>()) (r[0] as String, (r[1] as num).toInt())];
+    }
+    _rageIn = m['rg'] == null ? 0 : _n(m['rg']);
     remotePowers = [
       for (final p in (m['pw'] as List? ?? const []).cast<List<dynamic>>())
         PowerSlot(p[0] as String, p.length > 6 ? (p[6] as num).toInt() : 1, (p[1] as num).toInt(), _n(p[5]))

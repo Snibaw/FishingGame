@@ -277,7 +277,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   sur son hameçon, l'hôte recale. Sons, vibrations et textes de l'hôte sont rejoués chez lui. **Tout nouvel élément
   d'écran de la plongée doit être ajouté à la photo (`_liveExtras`, `_place`).**
   À plusieurs, chaque réussite contre un boss remplit 25 % de plus ; quand un coup fait tout perdre, on nomme le joueur.
-  Chacun voit les doigts de tous (nom et couleur). Les invités ont les boutons de pouvoir de l'hôte (même réserve, même
+  Chacun voit les doigts de tous (nom et couleur). Les invités ont les boutons de l'hôte (pouvoirs, élan, coupe-fil, verrou : même réserve, même
   attente). Contre un boss, l'hôte reste seul maître : l'invité rejoue exactement ses images et ses touchers (`f` =
   image, `u` = doigt levé, `p` = position d'un doigt).
 

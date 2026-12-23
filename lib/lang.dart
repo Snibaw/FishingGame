@@ -20,6 +20,16 @@ abstract final class Lang {
 
   static String get code => en ? 'en' : 'fr';
 
+  /// Pendant une plongée que d'autres regardent : chaque texte affiché et son pendant dans l'autre langue, pour que
+  /// chacun le lise dans la sienne. Null le reste du temps.
+  static Map<String, String>? twins;
+
+  /// Le texte [shown], tel qu'il est affiché ici, en français et en anglais.
+  static (String, String) both(String shown) {
+    final other = twins?[shown] ?? shown;
+    return en ? (other, shown) : (shown, other);
+  }
+
   /// À appeler avant le premier écran.
   static Future<void> init() async {
     try {
@@ -64,7 +74,15 @@ abstract final class Lang {
 }
 
 /// Le texte dans la langue du joueur.
-String tr(String fr, String en) => Lang.en ? en : fr;
+String tr(String fr, String en) {
+  final shown = Lang.en ? en : fr;
+  final twins = Lang.twins;
+  if (twins != null) {
+    if (twins.length > 600) twins.clear();
+    twins[shown] = Lang.en ? fr : en;
+  }
+  return shown;
+}
 
 /// Un texte dans les deux langues, pour les tables `const`.
 class Tr {

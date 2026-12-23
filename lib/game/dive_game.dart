@@ -956,12 +956,7 @@ class DiveGame extends FlameGame {
     }
     if (_lockVisible && (p - lockButton).distance < powerRadius + 10) {
       _powerPointer = id;
-      if (clock >= _lockReadyAt) {
-        hookLocked = !hookLocked;
-        _lockReadyAt = clock + stats.cards.hookLockDelay;
-        Feel.select();
-        Feel.play(Sfx.clic);
-      }
+      _toggleLock();
       return;
     }
     if (_cutVisible && (p - cutButton).distance < powerRadius + 10) {
@@ -1206,6 +1201,14 @@ class DiveGame extends FlameGame {
   }
 
   /// Coupe-fil : décroche un poisson et la plongée continue.
+  void _toggleLock() {
+    if (clock < _lockReadyAt) return;
+    hookLocked = !hookLocked;
+    _lockReadyAt = clock + stats.cards.hookLockDelay;
+    Feel.select();
+    Feel.play(Sfx.clic);
+  }
+
   void _cutLine() {
     if (!_cutVisible) return;
     cutsLeft--;
@@ -4344,7 +4347,7 @@ class DiveGame extends FlameGame {
         _drawPowerButton(canvas, remotePowers[i], powerButtonOf(i));
       }
       _drawPowerAuras(canvas);
-      if (!spectating) boosts.drawElan(canvas);
+      boosts.drawElan(canvas);
     }
     if (_cutVisible) _drawCutButton(canvas);
     if (_lockVisible) _drawLockButton(canvas);
