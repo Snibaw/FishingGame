@@ -1,0 +1,159 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../lang.dart';
+import '../state/crew.dart';
+import 'crew_chat.dart';
+import 'theme.dart';
+
+/// Ce qui vit au-dessus de tous les menus : la bulle de discussion et les courts messages.
+final appNavigator = GlobalKey<NavigatorState>();
+
+/// Le nombre d'écrans ouverts où l'on ne dérange pas (plongée, direct, niveau de coop en cours).
+final quietScreens = ValueNotifier<int>(0);
+
+/// Tant qu'il est [active], la bulle se cache et le salon attend.
+class Quiet extends StatefulWidget {
+  const Quiet({super.key, required this.child, this.active = true});
+  final Widget child;
+  final bool active;
+
+  @override
+  State<Quiet> createState() => _QuietState();
+}
+
+class _QuietState extends State<Quiet> {
+  bool _held = false;
+
+  /// Après l'image en cours : on ne prévient personne pendant une construction.
+  void _hold(bool hold) {
+    if (hold == _held) return;
+    _held = hold;
+    WidgetsBinding.instance.addPostFrameCallback((_) => quietScreens.value += hold ? 1 : -1);
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _hold(widget.active);
+  }
+
+  @override
+  void didUpdateWidget(Quiet old) {
+    super.didUpdateWidget(old);
+    _hold(widget.active);
+  }
+
+  @override
+  void dispose() {
+    _hold(false);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// Un court message qui passe par-dessus tout (« Vous êtes maintenant le chef »).
+final appNote = ValueNotifier<String?>(null);
+int _noteRound = 0;
+void showAppNote(String text) {
+  appNote.value = text;
+  final round = ++_noteRound;
+  Future<void>.delayed(const Duration(seconds: 3), () {
+    if (round == _noteRound) appNote.value = null;
+  });
+}
+
+class AppLayer extends StatefulWidget {
+  const AppLayer({super.key});
+
+  @override
+  State<AppLayer> createState() => _AppLayerState();
+}
+
+class _AppLayerState extends State<AppLayer> {
+  static const _size = 52.0;
+
+  /// La place de la bulle, en part de l'écran : on peut la glisser ailleurs si elle gêne.
+  static bool _left = false;
+  static double _height = 0.66;
+  Offset? _drag;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        type: MaterialType.transparency,
+        child: LayoutBuilder(
+          builder: (context, box) => ListenableBuilder(
+            listenable: Listenable.merge([Crew.instance, quietScreens, chatOpen, appNote]),
+            builder: (context, _) {
+              final crew = Crew.instance, unread = crew.chatUnread;
+              final pad = MediaQuery.paddingOf(context);
+              final rest = Offset(_left ? 4 : box.maxWidth - _size - 4, (box.maxHeight * _height).clamp(pad.top, box.maxHeight - _size - pad.bottom));
+              final at = _drag ?? rest;
+              return Stack(children: [
+                if (crew.joined && quietScreens.value == 0 && !chatOpen.value)
+                  Positioned(
+                    left: at.dx,
+                    top: at.dy,
+                    child: Semantics(
+                      button: true,
+                      label: tr('Chat d\'équipage', 'Crew chat'),
+                      child: GestureDetector(
+                        onTap: () {
+                          final under = appNavigator.currentState?.overlay?.context;
+                          if (under != null) showCrewChat(under);
+                        },
+                        onPanUpdate: (d) => setState(() => _drag = (_drag ?? rest) + d.delta),
+                        onPanEnd: (_) => setState(() {
+                          if (_drag case final end?) {
+                            _left = end.dx + _size / 2 < box.maxWidth / 2;
+                            _height = (end.dy / box.maxHeight).clamp(0.0, 1.0);
+                          }
+                          _drag = null;
+                        }),
+                        child: SizedBox(width: _size, height: _size, child: ChatIcon(unread: unread)),
+                      ),
+                    ),
+                  ),
+                if (appNote.value case final note?)
+                  Positioned(
+                    left: 24,
+                    right: 24,
+                    top: pad.top + 90,
+                    child: IgnorePointer(
+                      child: Center(
+                        child: Parchment(child: Text(note, textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 17))),
+                      ),
+                    ),
+                  ),
+              ]);
+            },
+          ),
+        ),
+      );
+}
+
+/// La bulle de discussion, sans rond autour, et le nombre de messages à lire. Dessin provisoire.
+class ChatIcon extends StatelessWidget {
+  const ChatIcon({super.key, required this.unread});
+  final int unread;
+
+  @override
+  Widget build(BuildContext context) => Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+        const Icon(Icons.chat_bubble_rounded, color: Sea.title, size: 46),
+        const Icon(Icons.chat_bubble_rounded, color: Sea.cream, size: 37),
+        if (unread > 0)
+          Positioned(
+            right: 0,
+            top: 0,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 21, minHeight: 21),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(color: const Color(0xFFE53935), borderRadius: BorderRadius.circular(11), border: Border.all(color: Colors.white, width: 2)),
+              child: Text('${unread > 99 ? 99 : unread}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12, height: 1.1)),
+            ),
+          ),
+      ]);
+}

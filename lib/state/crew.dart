@@ -82,7 +82,7 @@ class Crew extends ChangeNotifier {
   Player? _player;
   Player? get player => _player;
   SharedPreferences? _prefs;
-  static const _cacheKey = 'equipage_vu', _chatKey = 'equipage_chat_lu';
+  static const _cacheKey = 'equipage_vu', _chatKey = 'equipage_chat_lu', _dmKey = 'equipage_prives_lus';
 
   String? name;
   int points = 0;
@@ -134,6 +134,12 @@ class Crew extends ChangeNotifier {
     final prefs = _prefs = await SharedPreferences.getInstance();
     _chatRead = prefs.getInt(_chatKey) ?? 0;
     try {
+      final read = jsonDecode(prefs.getString(_dmKey) ?? '{}') as Map<String, dynamic>;
+      _dmRead
+        ..clear()
+        ..addAll({for (final e in read.entries) e.key: (e.value as num).toInt()});
+    } catch (_) {}
+    try {
       // Le dernier équipage connu, sans personne à bord : l'écran n'est pas vide hors ligne.
       if (prefs.getString(_cacheKey) case final raw?) _fillCrew(jsonDecode(raw) as Map<String, dynamic>?, cached: true);
     } catch (_) {}
@@ -158,6 +164,7 @@ class Crew extends ChangeNotifier {
     invites = const [];
     mail = false;
     _chatIds = const [];
+    _dms = const [];
     signs.clear();
     notifyListeners();
   }
@@ -240,6 +247,7 @@ class Crew extends ChangeNotifier {
     mail = j['mail'] == true;
     _fillCrew(j['crew'] as Map<String, dynamic>?);
     _chatIds = [for (final id in ((j['chat'] as Map<String, dynamic>?)?['ids'] as List? ?? const [])) (id as num).toInt()];
+    _dms = [for (final d in (j['dm'] as List? ?? const []).cast<List<dynamic>>()) ((d[0] as num).toInt(), d[1] as String)];
     invites = [
       for (final i in (j['invites'] as List? ?? const []).cast<Map<String, dynamic>>())
         (id: i['id'] as String, name: i['name'] as String, by: i['by'] as String, level: (i['level'] as num).toInt()),
@@ -327,22 +335,36 @@ class Crew extends ChangeNotifier {
 
   // --- Actions, qui lancent [OnlineError] avec l'explication du serveur ---
 
-  /// Les derniers messages des autres, et jusqu'où j'ai lu.
+  /// Les derniers messages des autres, et jusqu'où j'ai lu : le canal de tous, puis les messages privés.
   List<int> _chatIds = const [];
   int _chatRead = 0;
-  int get chatRead => _chatRead;
-  int get chatUnread => joined ? _chatIds.where((id) => id > _chatRead).length : 0;
+  List<(int, String)> _dms = const [];
+  final Map<String, int> _dmRead = {};
 
-  void readChat(int id) {
-    if (id <= _chatRead) return;
-    _chatRead = id;
-    _prefs?.setInt(_chatKey, id);
+  /// Jusqu'où j'ai lu la conversation avec [from] (null : le canal de tous).
+  int chatReadOf(String? from) => from == null ? _chatRead : _dmRead[from] ?? 0;
+  int unreadIn(String? from) => !joined
+      ? 0
+      : from == null
+          ? _chatIds.where((id) => id > _chatRead).length
+          : _dms.where((d) => d.$2 == from && d.$1 > (_dmRead[from] ?? 0)).length;
+  int get chatUnread => !joined ? 0 : unreadIn(null) + _dms.where((d) => d.$1 > (_dmRead[d.$2] ?? 0)).length;
+
+  void readChat(int id, {String? from}) {
+    if (id <= chatReadOf(from)) return;
+    if (from == null) {
+      _chatRead = id;
+      _prefs?.setInt(_chatKey, id);
+    } else {
+      _dmRead[from] = id;
+      _prefs?.setString(_dmKey, jsonEncode(_dmRead));
+    }
     notifyListeners();
   }
 
-  /// Les messages après [after] ; [text] est envoyé d'abord.
-  Future<({List<ChatLine> messages, List<String> blocked})> chat({int after = 0, String? text}) async {
-    final j = await _ask('chat', {'after': after, 'text': ?text});
+  /// Les messages après [after] ; [text] est envoyé d'abord. [to] : la conversation privée avec cet équipier.
+  Future<({List<ChatLine> messages, List<String> blocked})> chat({int after = 0, String? text, String? to}) async {
+    final j = await _ask('chat', {'after': after, 'text': ?text, 'to': ?to});
     return (
       messages: [
         for (final m in (j['messages'] as List).cast<Map<String, dynamic>>())

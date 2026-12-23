@@ -16,6 +16,7 @@ import '../game/scenery.dart';
 import '../game/sprites.dart';
 import '../lang.dart';
 import '../state/player.dart';
+import 'app_layer.dart';
 import 'theme.dart';
 
 /// Le monstre du prologue : on le retrouvera bien plus tard, à 1450 m.
@@ -139,7 +140,9 @@ class _PrologueScreenState extends State<PrologueScreen> with SingleTickerProvid
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Quiet(child: _body(context));
+
+  Widget _body(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
     final game = _game;
     return Scaffold(

@@ -19,7 +19,6 @@ import '../state/player.dart';
 import '../game/sprites.dart';
 import 'account_sheet.dart' show askSure, tryOnline;
 import 'cards_sheet.dart' show CardToken;
-import 'crew_chat.dart';
 import 'crew_sheet.dart' show CharacterPicture;
 import 'theme.dart';
 import 'watch_screen.dart';
@@ -67,9 +66,6 @@ class _CoopScreenState extends State<CoopScreen> {
   bool _first = false;
   (String, String)? _sign;
   Timer? _signTimer;
-
-  /// Le chat suit l'écran (onglet, clavier) sans repartir de zéro.
-  final _chat = GlobalKey();
 
   /// La dernière plongée du groupe suivie, et si c'est moi qui viens d'en lancer une.
   int _dived = 0;
@@ -250,11 +246,6 @@ class _CoopScreenState extends State<CoopScreen> {
     final missing = [for (final m in room.mates) if (m.won & (1 << (level.number - 1)) == 0) m.name == room.me ? tr('toi', 'you') : m.name];
     final lowest = room.mates.map((m) => min(m.next, coopLevels.length)).fold(coopLevels.length, min);
     final gains = p.coop.gains(level);
-    final chat = Crew.instance.joined ? CrewChatBox(key: _chat) : null;
-    // Clavier ouvert : la place va au chat.
-    if (chat != null && MediaQuery.viewInsetsOf(context).bottom > 0) {
-      return Padding(padding: const EdgeInsets.fromLTRB(8, 60, 8, 8), child: Column(children: [Expanded(child: chat)]));
-    }
     return Column(children: [
       const SizedBox(height: 12),
       Text(tr('À plusieurs', 'Together'), style: _light.copyWith(fontSize: 28, fontFamily: 'serif')),
@@ -320,7 +311,6 @@ class _CoopScreenState extends State<CoopScreen> {
           ),
         ),
       ),
-      if (chat != null) Expanded(flex: room.dive ? 3 : 2, child: Padding(padding: const EdgeInsets.fromLTRB(8, 8, 8, 0), child: chat)),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
         child: room.here < 2
