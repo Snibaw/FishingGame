@@ -1018,20 +1018,22 @@ enum Mascot {
 
 /// --- Contrats du Marchand Itinérant ---
 /// --- Synergies de Cartes ---
-/// La voie d'un cycle : un bonus fort, et une règle qui change la façon de pêcher. On équilibre ici.
+/// La voie d'un cycle : un bonus fort contre un prix, et un marin pour la montrer. On équilibre ici.
 enum Voie {
-  marchand(Tr('Marchand', 'Merchant'), Tr('+60 % d\'or', '+60% gold'),
-      Tr('Un crochet de plus, mais la zone de ferrage est 15 % plus dure', 'One more hook, but the reeling zone is 15% harder')),
-  explorateur(Tr('Explorateur', 'Explorer'), Tr('Variantes ×2 et +50 % d\'XP', 'Variants ×2 and +50% XP'),
-      Tr('L\'hameçon descend 25 % plus vite, mais on y voit 25 % moins loin', 'The hook sinks 25% faster, but you see 25% less far')),
-  chasseur(Tr('Chasseur', 'Hunter'), Tr('Les boss rapportent le double', 'Bosses give double'),
-      Tr('Des boss rôdent bien plus souvent, mais chaque choc coûte 40 % d\'air en plus', 'Bosses roam far more often, but every hit costs 40% more air'));
+  marchand(Tr('Marchand', 'Merchant'), Tr('+60 % d\'or et un crochet de plus', '+60% gold and one more hook'),
+      Tr('La zone de ferrage est 15 % plus dure', 'The reeling zone is 15% harder'), 'tresorier'),
+  explorateur(Tr('Explorateur', 'Explorer'), Tr('Variantes ×2, +50 % d\'XP, hameçon 25 % plus rapide', 'Variants ×2, +50% XP, hook sinks 25% faster'),
+      Tr('On voit 25 % moins loin', 'You see 25% less far'), 'vigie'),
+  chasseur(Tr('Chasseur', 'Hunter'), Tr('Les boss rapportent le double et rôdent bien plus souvent', 'Bosses give double and roam far more often'),
+      Tr('Chaque choc coûte 40 % d\'air en plus', 'Every hit costs 40% more air'), 'harponneur');
 
-  const Voie(this._label, this._bonus, this._rule);
-  final Tr _label, _bonus, _rule;
+  const Voie(this._label, this._gain, this._cost, this._sailor);
+  final Tr _label, _gain, _cost;
+  final String _sailor;
   String get label => _label.text;
-  String get bonus => _bonus.text;
-  String get rule => _rule.text;
+  String get gain => _gain.text;
+  String get cost => _cost.text;
+  String get image => 'assets/sprites/sailors/marin_$_sailor.webp';
 
   static const goldMult = 1.6;
   static const zoneHarder = 0.15;

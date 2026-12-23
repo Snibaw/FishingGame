@@ -721,7 +721,7 @@ class Player extends ChangeNotifier {
   final List<int> cycleBestScales = List<int>.filled(4, 0);
 
   /// Repart au niveau 1 : on perd l'or, l'XP et la canne ; on garde les cartes, le bestiaire, les monuments et l'aquarium.
-  void ascend() {
+  void ascend({Voie? path}) {
     if (level < currentAscensionLevel) return;
     // Les cales pleines ne sont pas perdues : elles comptent dans le cycle qui se termine.
     for (final b in fleet.values) {
@@ -747,7 +747,7 @@ class Player extends ChangeNotifier {
     if (oaths.length == Oath.values.length) allOathsLevel = max(allOathsLevel, level);
     oaths = nextOaths;
     nextOaths = {};
-    voie = nextVoie;
+    voie = path ?? nextVoie;
     nextVoie = null;
     ascensions++;
     final leftover = max(0, pendingCardPicks);
@@ -805,13 +805,9 @@ class Player extends ChangeNotifier {
 
   // --- Voie du cycle ---
 
-  /// La voie suivie pendant ce cycle, et celle choisie pour le suivant (null : aucune).
+  /// La voie suivie pendant ce cycle (null : pas encore choisie). Elle se choisit en faisant l'ascension ;
+  /// [nextVoie] est celle qu'une ancienne version laissait cocher à l'avance.
   Voie? voie, nextVoie;
-
-  void chooseNextVoie(Voie v) {
-    nextVoie = nextVoie == v ? null : v;
-    _changed();
-  }
 
   /// Un cycle commencé sans voie peut encore en prendre une, une seule fois.
   void chooseVoie(Voie v) {

@@ -8,6 +8,7 @@ import '../data/road.dart';
 import '../game/feel.dart';
 import '../state/player.dart';
 import 'theme.dart';
+import 'voie_screen.dart';
 
 /// L'ascension : ce qu'on gagne, ce qu'on garde, ce qui repart de zéro, et le défi du prochain cycle.
 /// Renvoie true si le joueur a fait l'ascension.
@@ -117,18 +118,26 @@ class _Ascension extends StatelessWidget {
               Text(tr('Les cales de tes bateaux sont récoltées juste avant.', 'Your boats\' holds are collected right before.'),
                   style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13.5)),
             ],
-            // Une seule chose à la fois : la voie du prochain cycle quand on peut partir, sinon celle de celui-ci.
             if (p.voie case final v?) ...[
               _Title(tr('Voie de ce cycle', 'This cycle\'s path'), _path, Icons.explore_rounded),
-              _VoieTile(voie: v, on: true),
+              _VoieTile(voie: v),
+            ] else if (p.ascensions >= 1) ...[
+              _Title(tr('Pas encore de voie pour ce cycle', 'No path for this cycle yet'), _path, Icons.explore_rounded),
+              Center(
+                child: RopeButton(
+                    label: tr('Choisir ma voie', 'Choose my path'), width: 240, height: 50, fontSize: 17, onTap: () => chooseCyclePath(context, p)),
+              ),
             ],
-            if (ready) ...[
-              _Title(tr('Voie du prochain cycle', 'Next cycle\'s path'), _path, Icons.explore_rounded),
-              for (final v in Voie.values) _VoieTile(voie: v, on: p.nextVoie == v, onTap: () => p.chooseNextVoie(v)),
-            ] else if (p.voie == null && p.ascensions >= 1) ...[
-              _Title(tr('Choisis une voie pour ce cycle', 'Choose a path for this cycle'), _path, Icons.explore_rounded),
-              for (final v in Voie.values) _VoieTile(voie: v, on: false, onTap: () => _take(context, v)),
-            ],
+            _Title(tr('En partant, tu choisis ta voie', 'You choose your path as you leave'), _path, Icons.alt_route_rounded),
+            Row(children: [
+              for (final v in Voie.values)
+                Expanded(
+                  child: Column(children: [
+                    Image.asset(v.image, height: 62, filterQuality: FilterQuality.medium),
+                    Text(v.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 13.5)),
+                  ]),
+                ),
+            ]),
             if (p.oaths.isNotEmpty) ...[
               _Title(p.oaths.length > 1 ? tr('Défis en cours', 'Current challenges') : tr('Défi en cours', 'Current challenge'), _violet,
                   Icons.local_fire_department_rounded),
@@ -158,70 +167,18 @@ class _Ascension extends StatelessWidget {
             color: ready ? Sea.coral : const Color(0xFFAFC3C7),
             shadow: ready ? Sea.coralShadow : const Color(0xFF8CA4A9),
             trailing: ready ? null : const Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.lock_rounded, color: Colors.white, size: 22)),
-            onTap: ready ? () => _confirm(context, pearls) : null,
+            onTap: ready ? () => _leave(context, pearls) : null,
           ),
         ),
       ),
     ]);
   }
 
-  /// Une voie prise en cours de cycle ne se change plus : on demande confirmation.
-  Future<void> _take(BuildContext context, Voie v) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (d) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: WoodPanel(
-          padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(tr('Voie : ${v.label}', 'Path: ${v.label}'), style: const TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 8),
-            Text(tr('${v.bonus}. ${v.rule}. Jusqu\'à la prochaine ascension.', '${v.bonus}. ${v.rule}. Until your next ascension.'),
-                textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontSize: 15)),
-            const SizedBox(height: 16),
-            RopeButton(label: tr('Choisir', 'Choose'), width: 220, height: 52, fontSize: 18, onTap: () => Navigator.pop(d, true)),
-            TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Pas encore', 'Not yet'), style: const TextStyle(color: Sea.inkSoft))),
-          ]),
-        ),
-      ),
-    );
-    if (ok == true) player.chooseVoie(v);
-  }
-
-  Future<void> _confirm(BuildContext context, int pearls) async {
-    final next = Oath.values.where(player.nextOaths.contains);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (d) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: WoodPanel(
-          padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(tr('Repartir au niveau 1 ?', 'Start again at level 1?'), style: TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 8),
-            Text(tr('Tu gagnes ${shortNumber(pearls)} perles. Ton or et ta canne repartent de zéro.', 'You earn ${shortNumber(pearls)} pearls. Your gold and rod start from scratch.'),
-                textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontSize: 15)),
-            const SizedBox(height: 8),
-            Text(
-                player.nextVoie == null
-                    ? tr('Aucune voie choisie (tu pourras en prendre une après).', 'No path chosen (you can take one later).')
-                    : tr('Voie : ${player.nextVoie!.label}.', 'Path: ${player.nextVoie!.label}.'),
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: _path, fontSize: 15, fontWeight: FontWeight.w800)),
-            for (final o in next) ...[
-              const SizedBox(height: 8),
-              Text(tr('Défi ${o.label} : ${o.penalty.toLowerCase()}, pendant tout le cycle.', '${o.label} challenge: ${o.penalty.toLowerCase()}, for the whole cycle.'),
-                  textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF7A4DB8), fontSize: 15, fontWeight: FontWeight.w800)),
-            ],
-            const SizedBox(height: 16),
-            RopeButton(label: tr('Ascension !', 'Ascend!'), width: 220, height: 52, fontSize: 18, onTap: () => Navigator.pop(d, true)),
-            TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Pas encore', 'Not yet'), style: TextStyle(color: Sea.inkSoft))),
-          ]),
-        ),
-      ),
-    );
-    if (ok != true || !context.mounted) return;
-    player.ascend();
+  /// Le choix de la voie sert de confirmation : le fermer annule l'ascension.
+  Future<void> _leave(BuildContext context, int pearls) async {
+    final voie = await showVoieScreen(context, player, pearls: pearls);
+    if (voie == null || !context.mounted) return;
+    player.ascend(path: voie);
     Navigator.pop(context, true);
   }
 }
@@ -357,48 +314,27 @@ class _Chips extends StatelessWidget {
 const _violet = Color(0xFF7A4DB8);
 const _path = Color(0xFF0B6C82);
 
-/// Une voie : son bonus et sa règle.
+/// La voie suivie : son marin, ce qu'elle donne et ce qu'elle coûte.
 class _VoieTile extends StatelessWidget {
-  const _VoieTile({required this.voie, required this.on, this.onTap});
+  const _VoieTile({required this.voie});
   final Voie voie;
-  final bool on;
-  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap == null
-            ? null
-            : () {
-                Feel.select();
-                onTap!();
-              },
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: on ? const Color(0xFFDFF6F2) : Sea.cream,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: on ? _path : const Color(0xFFBFDDE0), width: on ? 3 : 2),
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: const Color(0xFFDFF6F2), borderRadius: BorderRadius.circular(16), border: Border.all(color: _path, width: 3)),
+        child: Row(children: [
+          Image.asset(voie.image, width: 62, height: 62, filterQuality: FilterQuality.medium),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(voie.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15.5)),
+              Text(voie.gain, style: const TextStyle(color: _gain, fontWeight: FontWeight.w800, fontSize: 13.5)),
+              Text(voie.cost, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w700, fontSize: 13)),
+            ]),
           ),
-          child: Row(children: [
-            Icon(
-                switch (voie) {
-                  Voie.marchand => Icons.savings_rounded,
-                  Voie.explorateur => Icons.travel_explore_rounded,
-                  Voie.chasseur => Icons.shield_rounded,
-                },
-                color: _path,
-                size: 30),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(voie.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15.5)),
-                Text(voie.bonus, style: const TextStyle(color: _gain, fontWeight: FontWeight.w800, fontSize: 13.5)),
-                Text(voie.rule, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13)),
-              ]),
-            ),
-          ]),
-        ),
+        ]),
       );
 }
 

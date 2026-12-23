@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../lang.dart';
 import '../data/cards.dart';
 import '../data/daily.dart';
-import '../data/endgame.dart' show Oath;
+import '../data/endgame.dart' show Oath, Voie;
 import '../data/features.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
@@ -1499,12 +1499,14 @@ class _LivelyCardState extends State<LivelyCard> with SingleTickerProviderStateM
 /// Ascension : l'écran blanchit, un rayon de lumière monte, l'icône s'élève, puis le nouveau
 /// compteur et les bonus apparaissent.
 /// [oaths] : défis tenus pendant le cycle, avec leur rang avant et après.
-Future<void> showAscensionFx(BuildContext context, int ascensions, double mult, double scaleMult, {List<(Oath, int, int)> oaths = const []}) =>
-    _overlay(context, _AscensionFx(ascensions, mult, scaleMult, oaths));
+Future<void> showAscensionFx(BuildContext context, int ascensions, double mult, double scaleMult,
+        {List<(Oath, int, int)> oaths = const [], Voie? voie}) =>
+    _overlay(context, _AscensionFx(ascensions, mult, scaleMult, oaths, voie));
 
 class _AscensionFx extends StatefulWidget {
-  const _AscensionFx(this.count, this.mult, this.scaleMult, this.oaths);
+  const _AscensionFx(this.count, this.mult, this.scaleMult, this.oaths, this.voie);
   final List<(Oath, int, int)> oaths;
+  final Voie? voie;
   final int count;
   final double mult, scaleMult;
 
@@ -1612,6 +1614,15 @@ class _AscensionFxState extends State<_AscensionFx> with TickerProviderStateMixi
                               SizedBox(width: 6),
                               GameIcon('pearl', size: 26),
                             ]),
+                            if (widget.voie case final v?) ...[
+                              const SizedBox(height: 8),
+                              Row(mainAxisSize: MainAxisSize.min, children: [
+                                Image.asset(v.image, width: 36, height: 36),
+                                const SizedBox(width: 8),
+                                Text(tr('Voie : ${v.label}', 'Path: ${v.label}'),
+                                    style: const TextStyle(color: Color(0xFF0B6C82), fontSize: 17, fontWeight: FontWeight.w900)),
+                              ]),
+                            ],
                             for (final (o, before, after) in widget.oaths) ...[
                               const SizedBox(height: 8),
                               Text(

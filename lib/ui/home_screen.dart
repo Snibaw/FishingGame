@@ -50,6 +50,7 @@ import 'skins_sheet.dart';
 import 'gift_dialog.dart';
 import 'invite_link.dart';
 import 'theme.dart';
+import 'voie_screen.dart';
 import 'weekly.dart';
 
 /// La surface : le bateau, l'or, le niveau, et le bouton pour plonger.
@@ -111,6 +112,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       // Un lien d'invitation passe avant la proposition de compte, qu'il contient déjà.
       if (mounted && !await offerCrewInvite(context, player) && mounted) await showOnlineInvite(context, player);
       if (mounted) await _checkGifts();
+      // Cycle commencé sans voie : on la propose une fois par lancement, « Plus tard » reste possible.
+      if (mounted && player.voie == null && player.ascensions >= 1 && !_diving && ModalRoute.of(context)?.isCurrent == true) {
+        await chooseCyclePath(context, player);
+      }
     });
     // Un cadeau ou un message peut arriver pendant qu'on joue : la liaison d'équipage le signale.
     Crew.instance.addListener(_checkMail);
@@ -477,7 +482,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Future<void> _ascension() async {
     final done = await showAscensionSheet(context, player);
     if (done && mounted) {
-      await showAscensionFx(context, player.ascensions, player.ascensionGoldMult, player.ascensionScaleMult, oaths: player.lastOathResults);
+      await showAscensionFx(context, player.ascensions, player.ascensionGoldMult, player.ascensionScaleMult, oaths: player.lastOathResults, voie: player.voie);
     }
     await _pickAscensionCard();
     // Le tirage de palier (classique, rare, épique ou légendaire selon le niveau atteint).
