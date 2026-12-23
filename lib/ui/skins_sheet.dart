@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../lang.dart';
 import '../data/endgame.dart';
-import '../game/boat_painter.dart' show BoatArt, boatSailor;
+import '../game/boat_painter.dart' show BoatArt;
 import '../game/feel.dart';
 import '../game/hook_painter.dart';
 import '../game/sprites.dart';
@@ -16,7 +16,7 @@ import 'theme.dart';
 /// Un habillage n'est proposé que si son dessin existe.
 bool _drawn(BoatSkin s) => s == BoatSkin.classique || (Sprites.boats['skin_${s.name}'] != null && Sprites.boatMarks[s.name] != null);
 
-bool _charDrawn(CharSkin s) => s == CharSkin.marin || Sprites.persos[s.name] != null;
+bool _charDrawn(CharSkin s) => s != CharSkin.marin && Sprites.persos[s.name] != null;
 
 bool _hookDrawn(HookSkin s) => s == HookSkin.classique || Sprites.hooks[s.name] != null;
 
@@ -75,7 +75,7 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
               for (final s in skinsInOrder(CharSkin.values, charSkinOrder))
                 if (_charDrawn(s))
                   _SkinTile(
-                    picture: _SailorPicture(s == CharSkin.marin ? boatSailor(player.boatSkin.name, s.name) : s.name),
+                    picture: _SailorPicture(s.name),
                     key: ValueKey('char_${s.name}'),
                     isNew: player.newSkins.contains('char_${s.name}'),
                     onOpen: () => player.openSkin('char_${s.name}'),

@@ -2182,7 +2182,7 @@ class Player extends ChangeNotifier {
   HookSkin hookSkin = HookSkin.classique;
 
   // --- Personnage sur le bateau ---
-  CharSkin charSkin = CharSkin.marin;
+  CharSkin charSkin = CharSkin.classique;
 
   int charGoal(CharSkin s) => s.boat?.goal ?? s.goal;
   int charProgress(CharSkin s) => s.boat != null ? skinProgress(s.boat!) : goalProgress(s.kind, s.goal);
@@ -3883,6 +3883,11 @@ class Player extends ChangeNotifier {
     if (j['kept'] == null) _keepOldSkins();
     // Cartes de coop des niveaux déjà réussis, une fois les emplacements connus.
     coop.grantCards();
+    // Ancien choix « le marin du bateau » : on garde celui qu'on voyait, s'il est débloqué.
+    if (charSkin == CharSkin.marin) {
+      final own = CharSkin.values.where((s) => s.boat != null && s.boat == boatSkin).firstOrNull;
+      charSkin = own != null && charUnlocked(own) ? own : CharSkin.classique;
+    }
     // Partie d'avant le format 19 : les skins déjà gagnés restent ouverts.
     openedSkins
       ..clear()

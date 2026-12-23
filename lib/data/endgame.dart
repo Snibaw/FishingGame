@@ -874,7 +874,8 @@ enum BoatSkin {
 /// `quatreDefis` : le plus haut niveau d'une ascension faite avec les quatre défis à la fois.
 enum SkinGoal { aucun, succes, defi, rangMax, quatreDefis, equipage, region, carnet, bassins, prises, coop, errants, medaillesOr, marins, cartesMax, flotte, constellations, bathyscaphe, sardine, fanionsOr, monuments, apexTous, plongees, geant, mutations, etoiles }
 
-/// Qui pêche sur le bateau. [marin] garde celui du bateau ; les autres vont sur n'importe lequel.
+/// Qui pêche sur le bateau. Chacun va sur n'importe lequel. [marin] (« celui du bateau ») n'est plus proposé : il reste
+/// pour lire les anciennes parties et les joueurs pas encore à jour.
 enum CharSkin {
   marin(Tr('Le marin du bateau', 'The boat\'s own sailor'), Tr('Chaque bateau garde le sien', 'Each boat keeps its own')),
   classique(Tr('Le vieux marin', 'The Old Sailor'), Tr('Le marin de toujours', 'The good old sailor')),
@@ -968,7 +969,7 @@ const boatSkinOrder = <BoatSkin>[
   .classique, .pirate, .banquise, .radeau, .equipage, .mediterraneen, .epave, .volcan, .amiral, .devoreur, .viking, .astral,
 ];
 const charSkinOrder = <CharSkin>[
-  .marin, .classique, .pirate, .banquise, .ado, .grandMere, .forbanne, .cuisinier, .viking, .scaphandrier, .squelette,
+  .classique, .pirate, .banquise, .ado, .grandMere, .forbanne, .cuisinier, .viking, .scaphandrier, .squelette,
   .volcan, .astronaute, .astral,
 ];
 const hookSkinOrder = <HookSkin>[

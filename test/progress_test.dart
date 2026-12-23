@@ -272,7 +272,7 @@ void main() {
 
   test('marins et nouveaux skins : portés seulement une fois gagnés, gardés dans la partie', () async {
     final p = Player()..wearChar(CharSkin.ado);
-    expect(p.charSkin, CharSkin.marin);
+    expect(p.charSkin, CharSkin.classique);
     p
       ..bestCombo = 0
       ..aquariumLevels.fillRange(0, 5, 1)
