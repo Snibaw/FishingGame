@@ -429,9 +429,15 @@ class _Case extends StatelessWidget {
   }
 }
 
-/// Série de connexion : sept jours de récompenses, celle du jour à ramasser.
+/// Série de connexion : la semaine en cours, et le cadeau du jour à ramasser.
 Future<void> showStreakSheet(BuildContext context, Player player, int day) {
   var claimed = false;
+  // Fixés à l'ouverture : après le ramassage, l'écran montre toujours ce qui vient d'être donné.
+  final gift = player.streakGift(day);
+  final gains = player.streakGains(day);
+  final copy = gift.duplicate ? player.streakDuplicate(day) : null;
+  final first = (day - 1) ~/ 7 * 7 + 1;
+  final next = StreakGift.nextMilestone(day);
   // Toucher à côté ferme aussi le cadeau : il est alors ramassé quand même.
   return showWoodSheet(
     context: context,
@@ -451,9 +457,28 @@ Future<void> showStreakSheet(BuildContext context, Player player, int day) {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (var d = 1; d <= 7; d++) _StreakTile(player: player, day: d, today: day, claimed: claimed),
+                  for (var d = first; d < first + 7; d++)
+                    _StreakTile(player: player, day: d, today: day, claimed: claimed, gift: d == day ? gift : player.streakGift(d)),
                 ],
               ),
+              const SizedBox(height: 12),
+              // Tout ce que donne la case du jour.
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 6,
+                children: [
+                  if (gift.pack case final pack?) _StreakChip('card', _packLabel(pack)),
+                  for (final g in gains.entries) _StreakChip(g.key, '+${_short(g.value)}'),
+                  if (gift.bait > 0 && (player.bait == null || player.bait == Player.roadBait))
+                    _StreakChip('boite', '${Player.roadBait.label} ×${gift.bait}'),
+                  if (copy != null) _StreakChip('card', tr('Doublon : ${copy.name}', 'Duplicate: ${copy.name}')),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(tr('Grand cadeau au jour $next', 'Big gift on day $next'),
+                  textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 12)),
               const SizedBox(height: 16),
               Center(
                 child: RopeButton(
@@ -485,29 +510,37 @@ Future<void> showStreakSheet(BuildContext context, Player player, int day) {
 }
 
 class _StreakTile extends StatelessWidget {
-  const _StreakTile({required this.player, required this.day, required this.today, required this.claimed});
+  const _StreakTile({required this.player, required this.day, required this.today, required this.claimed, required this.gift});
 
   final Player player;
   final int day, today;
   final bool claimed;
+  final StreakGift gift;
 
   @override
   Widget build(BuildContext context) {
-    final r = StreakReward.values[day - 1];
+    final r = gift;
     final isToday = day == today;
     final past = day < today || (isToday && claimed);
     final ms = player.ascensionScaleMult;
+    final icon = r.big ? 'card' : (r.gold > 0 ? 'coin' : (r.scales > 0 ? 'scale' : 'pearl'));
     final amount = r.big
-        ? r.label
+        ? _packLabel(r.pack!)
         : r.gold > 0
             ? _short(player.streakGold(r))
             : r.scales > 0
                 ? _short(player.streakScales(r))
-                : '${(r.pearls * ms).round()}';
-    // Jours 2 et 7 : une carte, en grand, bordure dorée et fond doré.
+                : _short((r.pearls * ms).round());
+    // Ce qui vient en plus, en petites icônes.
+    final extras = [
+      if (!r.big && r.bait > 0) 'boite',
+      if (!r.big && r.nacre && player.maxBlackNacreHeld > 0) 'black_nacre',
+      if (!r.big && r.duplicate) 'card',
+    ];
+    // Les jours à carte : en grand, bordure dorée et fond doré.
     final border = isToday ? Sea.coral : (r.big ? Sea.gold : Sea.border);
     final tile = Container(
-      width: day == 7 ? 152 : 70,
+      width: (day - 1) % 7 == 6 ? 152 : 70,
       height: 106,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
@@ -524,7 +557,8 @@ class _StreakTile extends StatelessWidget {
           Text(tr('Jour $day', 'Day $day'), style: TextStyle(color: isToday ? Sea.coral : Sea.inkSoft, fontWeight: FontWeight.w900, fontSize: 12)),
           const SizedBox(height: 4),
           Row(mainAxisSize: MainAxisSize.min, children: [
-            GameIcon(r.icon, size: r.big ? 34 : 28),
+            GameIcon(icon, size: r.big ? 34 : (extras.isEmpty ? 28 : 24)),
+            for (final e in extras) GameIcon(e, size: 18),
             if (r.big && r.pearls > 0) ...[
               const SizedBox(width: 6),
               const GameIcon('pearl', size: 26),
@@ -532,7 +566,7 @@ class _StreakTile extends StatelessWidget {
           ]),
           const SizedBox(height: 2),
           // « Nouvelle carte » passe sur deux lignes plutôt que de rétrécir.
-          Text(r.big && r.pearls > 0 ? '$amount + ${(r.pearls * ms).round()}' : amount,
+          Text(r.big && r.pearls > 0 ? '$amount + ${_short((r.pearls * ms).round())}' : amount,
               textAlign: TextAlign.center,
               maxLines: 2,
               style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: r.big ? 12 : 14, height: 1.05)),
@@ -553,6 +587,27 @@ class _StreakTile extends StatelessWidget {
       ),
     ]);
   }
+}
+
+/// Le nom du tirage offert, selon sa rareté minimale.
+String _packLabel(int pack) => switch (pack) {
+      0 => tr('Nouvelle carte', 'New card'),
+      3 => tr('Carte rare', 'Rare card'),
+      4 => tr('Carte épique', 'Epic card'),
+      5 => tr('Carte légendaire', 'Legendary card'),
+      _ => tr('Carte mythique', 'Mythic card'),
+    };
+
+class _StreakChip extends StatelessWidget {
+  const _StreakChip(this.icon, this.text);
+  final String icon, text;
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        GameIcon(icon, size: 22),
+        const SizedBox(width: 4),
+        Text(text, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 14)),
+      ]);
 }
 
 /// Récapitulatif « Butin de plongée » (maquette du style final) : profondeur, trouvailles, multiplicateur et gains.

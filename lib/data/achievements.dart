@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../lang.dart';
 
 /// Succès permanents : des objectifs à long terme, payés en écailles et en perles.
@@ -131,28 +133,79 @@ final List<Achievement> achievements = [
   ]),
 ];
 
-/// Série de connexion : la récompense de chaque jour (1 à 7). L'or est multiplié par le niveau.
-enum StreakReward {
-  or1(Tr('Or', 'Gold'), 'coin', gold: 60),
-  carte(Tr('Nouvelle carte', 'New card'), 'card', pack: 0),
-  or2(Tr('Or', 'Gold'), 'coin', gold: 120),
-  ecailles(Tr('Écailles', 'Scales'), 'scale', scales: 60),
-  perles(Tr('Perles', 'Pearls'), 'pearl', pearls: 20),
-  or3(Tr('Or', 'Gold'), 'coin', gold: 250),
-  paquet(Tr('Carte épique', 'Epic card'), 'card', pearls: 25, pack: 4);
+/// Série de connexion : la récompense d'un jour, sans fin. L'or est multiplié par le niveau.
+class StreakGift {
+  const StreakGift({this.gold = 0, this.scales = 0, this.pearls = 0, this.pack, this.bait = 0, this.nacre = false, this.duplicate = false});
 
-  const StreakReward(this._label, this.icon, {this.gold = 0, this.scales = 0, this.pearls = 0, this.pack});
-
-  final String icon;
-  final Tr _label;
-  String get label => _label.text;
   final int gold, scales, pearls;
 
   /// Tirage de carte offert, avec la rareté minimale garantie (index de CardRarity), ou null.
   final int? pack;
 
+  /// Plongées d'appât scintillant offertes.
+  final int bait;
+
+  /// De la nacre noire et un doublon de carte, pour ceux qui ont de quoi les recevoir.
+  final bool nacre, duplicate;
+
   /// Les grands jours, mis en valeur : une carte.
   bool get big => pack != null;
+
+  /// La première semaine : la même pour tout le monde, les suivantes ne descendent jamais en dessous.
+  static const _firstWeek = [
+    StreakGift(gold: 60),
+    StreakGift(pack: 0),
+    StreakGift(gold: 120),
+    StreakGift(scales: 60),
+    StreakGift(pearls: 20),
+    StreakGift(gold: 250),
+    StreakGift(pearls: 25, pack: 4),
+  ];
+
+  /// À partir du jour 8 : une semaine de nouveaux cadeaux, qui grossissent chaque semaine.
+  static const _nextWeeks = [
+    StreakGift(gold: 150),
+    StreakGift(scales: 40, pack: 3),
+    StreakGift(gold: 150, bait: 3),
+    StreakGift(scales: 150),
+    StreakGift(pearls: 40, nacre: true),
+    StreakGift(gold: 400, duplicate: true),
+    StreakGift(pearls: 50, pack: 4),
+  ];
+
+  /// Grands jours : 14, puis tous les 30, et mieux encore tous les 100.
+  static const _day14 = StreakGift(gold: 400, pearls: 60, pack: 5);
+  static const _every30 = StreakGift(gold: 600, scales: 250, pearls: 120, pack: 5, nacre: true);
+  static const _every100 = StreakGift(gold: 1200, scales: 600, pearls: 300, pack: 6, nacre: true, duplicate: true);
+
+  static bool isMilestone(int day) => day == 14 || (day > 0 && (day % 30 == 0 || day % 100 == 0));
+  static int nextMilestone(int day) {
+    var d = day + 1;
+    while (!isMilestone(d)) {
+      d++;
+    }
+    return d;
+  }
+
+  /// Semaines au-delà de la deuxième : +10 % chacune, jusqu'à ×3.
+  static double _growth(int day) => min(3.0, 1 + 0.1 * max(0, (day - 1) ~/ 7 - 1));
+
+  /// [milestones] : faux quand ce grand jour a déjà été ramassé (série perdue puis retrouvée).
+  static StreakGift forDay(int day, {bool milestones = true}) {
+    if (day <= 7) return _firstWeek[max(0, day - 1)];
+    final g = milestones && isMilestone(day)
+        ? (day % 100 == 0 ? _every100 : (day % 30 == 0 ? _every30 : _day14))
+        : _nextWeeks[(day - 1) % 7];
+    final k = _growth(day);
+    return StreakGift(
+        gold: (g.gold * k).round(),
+        scales: (g.scales * k).round(),
+        pearls: (g.pearls * k).round(),
+        pack: g.pack,
+        bait: g.bait,
+        nacre: g.nacre,
+        duplicate: g.duplicate);
+  }
 }
 
 /// Le carnet de bord : une petite histoire en missions, une à la fois, dans l'ordre.

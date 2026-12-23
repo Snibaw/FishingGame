@@ -207,7 +207,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 24;
+  static const saveFormat = 25;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -1645,8 +1645,8 @@ class Player extends ChangeNotifier {
   int get questBonusScales => _scaled((Challenge.allDoneBonus * ascensionScaleMult).round(), _bestScales, 1.5);
 
   /// Cadeau du jour : or et écailles réellement donnés.
-  int streakGold(StreakReward r) => r.gold == 0 ? 0 : _scaled((r.gold * level * ascensionGoldMult).round(), _bestGold, r.gold / 120);
-  int streakScales(StreakReward r) => r.scales == 0 ? 0 : _scaled((r.scales * ascensionScaleMult).round(), _bestScales, 2);
+  int streakGold(StreakGift r) => r.gold == 0 ? 0 : _scaled((r.gold * level * ascensionGoldMult).round(), _bestGold, r.gold / 120);
+  int streakScales(StreakGift r) => r.scales == 0 ? 0 : _scaled((r.scales * ascensionScaleMult).round(), _bestScales, 1 + r.scales / 60);
 
   int claimChallenge(int i) {
     if (!challengeDone(i) || challengeClaimed[i]) return 0;
@@ -2771,8 +2771,8 @@ class Player extends ChangeNotifier {
   final Set<String> achClaimed = {};
   final Set<String> zoneCollections = {};
 
-  /// Série de connexion : jour atteint (1 à 7) et dernier jour vu.
-  int streakDay = 0;
+  /// Série de connexion : jour atteint (sans limite), plus haut jour ramassé et dernier jour vu.
+  int streakDay = 0, streakBest = 0;
   String _streakLast = '';
 
   num achValue(AchMetric m) => switch (m) {
@@ -2852,7 +2852,7 @@ class Player extends ChangeNotifier {
     if (_streakLast.isEmpty) {
       streakDay = 1;
     } else if (_streakLast == yesterday) {
-      streakDay = streakDay >= 7 ? 1 : streakDay + 1;
+      streakDay++;
     } else {
       streakDay = max(1, streakDay - 1);
     }
@@ -2860,24 +2860,60 @@ class Player extends ChangeNotifier {
     return streakDay;
   }
 
+  /// Le cadeau d'un jour de la série, tel que ce joueur le recevrait.
+  StreakGift streakGift(int day) => StreakGift.forDay(day, milestones: day > streakBest);
+
+  /// La carte dont le cadeau donne un exemplaire, ou null. Fixée par le jour, pour l'annoncer avant.
+  CardDef? streakDuplicate(int day) {
+    final targets = doublonTargets;
+    return targets.isEmpty ? null : targets[(day * 31) % targets.length];
+  }
+
+  /// Gains chiffrés d'un jour de la série, tels qu'ils seraient donnés maintenant.
+  Map<String, int> streakGains(int day) {
+    final g = streakGift(day);
+    var scalesGain = streakScales(g);
+    var pearlsGain = (g.pearls * ascensionScaleMult).round();
+    // Un autre appât est en place : son prix en écailles.
+    if (g.bait > 0 && bait != null && bait != roadBait) scalesGain += roadBait.price * g.bait;
+    // Carte impossible à tirer ou à doubler : remplacée.
+    if (g.pack != null && !(unlocked(Feature.cartes) && canDrawMoreCards)) scalesGain += g.pack! > 4 ? 500 : 150;
+    if (g.duplicate && streakDuplicate(day) == null) pearlsGain += (30 * ascensionScaleMult).round();
+    final gold = streakGold(g);
+    return {
+      if (gold > 0) 'coin': gold,
+      if (scalesGain > 0) 'scale': scalesGain,
+      if (pearlsGain > 0) 'pearl': pearlsGain,
+      if (g.nacre && maxBlackNacreHeld > 0) 'black_nacre': max(2, maxBlackNacreHeld ~/ 20),
+    };
+  }
+
   /// Donne la récompense du jour de la série.
   void claimStreak(int day) {
-    final r = StreakReward.values[(day - 1).clamp(0, 6)];
-    _addGold(streakGold(r));
-    scales += streakScales(r);
-    pearls += (r.pearls * ascensionScaleMult).round();
-    if (r.pack != null) {
-      if (unlocked(Feature.cartes) && canDrawMoreCards) {
-        bonusCardPicks++;
-        while (packMins.length < pendingCardPicks - 1) {
-          packMins.add(0);
-        }
-        packMins.add(r.pack!);
-      } else {
-        scales += 150;
-      }
+    final g = streakGift(day);
+    final gains = streakGains(day);
+    final copy = g.duplicate ? streakDuplicate(day) : null;
+    if (g.bait > 0 && (bait == null || bait == roadBait)) {
+      bait = roadBait;
+      baitDives += g.bait;
     }
-    _changed();
+    if (g.pack != null && unlocked(Feature.cartes) && canDrawMoreCards) {
+      bonusCardPicks++;
+      while (packMins.length < pendingCardPicks - 1) {
+        packMins.add(0);
+      }
+      // Plus de mythique à gagner : une légendaire.
+      var min = g.pack!;
+      if (min == CardRarity.mythique.index &&
+          !drawCards(Random(0), cards, 1, levels: cardLevels, world: world, full: fullCards, atLeast: CardRarity.mythique)
+              .any((c) => c.rarity == CardRarity.mythique)) {
+        min = CardRarity.legendaire.index;
+      }
+      packMins.add(min);
+    }
+    if (copy != null) cardCopies[copy.id] = copiesOf(copy.id) + 1;
+    streakBest = max(streakBest, day);
+    _gain(gains);
   }
 
   // --- Le port ---
@@ -3572,6 +3608,7 @@ class Player extends ChangeNotifier {
           'ok': achClaimed.toList(),
           'col': zoneCollections.toList(),
           'sd': streakDay,
+          'sb': streakBest,
           'sl': _streakLast,
           'cp': carnetStep,
         },
@@ -4012,6 +4049,8 @@ class Player extends ChangeNotifier {
       ..clear()
       ..addAll((ach?['col'] as List<dynamic>? ?? []).cast<String>());
     streakDay = ach?['sd'] as int? ?? 0;
+    // Une partie d'avant le jour 8 : les jours déjà atteints comptent comme ramassés.
+    streakBest = ach?['sb'] as int? ?? streakDay;
     _streakLast = ach?['sl'] as String? ?? '';
     carnetStep = ach?['cp'] as int? ?? 0;
     history

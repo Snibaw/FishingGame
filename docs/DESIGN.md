@@ -126,6 +126,10 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   après l’autre). Le réglage « Bilan de plongée réduit » le remplace par un seul écran : prises qui défilent, niveau et gains
   fixes, « OK » (retour au bateau) puis « Replonger ».
 - **Échangeur :** écailles vers or uniquement, ouvert quand toutes les améliorations achetables de la canne du monde en cours sont au maximum, au cours ×2,5. L'or échangé ne compte ni dans les records ni dans les quêtes.
+- **Cadeau du jour (23/12) :** la série n'a plus de fin. Jours 1 à 7 inchangés ; ensuite des semaines de nouveaux cadeaux
+  (carte rare, appâts, nacre noire, doublon, carte épique) qui grossissent de 10 % par semaine jusqu'à ×3, et de grands
+  jours : 14, tous les 30 (carte légendaire), tous les 100 (mythique). Un grand jour ne se ramasse qu'une fois.
+  Tables dans `StreakGift` (`lib/data/achievements.dart`).
 - **Quêtes :** trois par jour plus un bonus ; elles remplacent aussi les contrats. Les récompenses suivent la
   meilleure plongée du cycle dans le monde en cours.
 - **Voies (`Voie` de `lib/data/endgame.dart`) :** Marchand (or des poissons et nacre noire ×3 ; -30 % d'écailles et d'air,
