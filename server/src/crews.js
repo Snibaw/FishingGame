@@ -1,3 +1,4 @@
+import { chatRoute, chatWipe, lastMessage } from './chat.js';
 import { json, readBody, Refusal } from './http.js';
 import { checkName } from './names.js';
 
@@ -196,7 +197,7 @@ async function live(request, env, me) {
 async function view(env, me, knows = 0) {
   const gifts = knows >= 1;
   const now = Date.now(), day = dayOf(now), week = weekOf(now);
-  const [members, invites, signs, done, mail] = await env.DB.batch([
+  const [members, invites, signs, done, mail, said] = await env.DB.batch([
     env.DB.prepare(
       `SELECT c.id, c.name AS crew, c.points AS total, c.flag, p.id AS player, p.name, m.chief, m.points, f.look, r.at, r.state, s.value AS best
        FROM crew_members mine JOIN crews c ON c.id = mine.crew_id JOIN crew_members m ON m.crew_id = c.id
@@ -210,6 +211,7 @@ async function view(env, me, knows = 0) {
     env.DB.prepare('SELECT id, from_name AS name, kind, at FROM crew_signs WHERE to_id = ? AND (kind <> ? OR ?) ORDER BY id LIMIT 20').bind(me.id, GIFT, gifts ? 1 : 0),
     env.DB.prepare('SELECT period, slot FROM crew_missions WHERE player_id = ? AND period IN (?, ?)').bind(me.id, `d${day}`, `w${week}`),
     env.DB.prepare('SELECT 1 FROM gifts WHERE player_id = ? AND claimed_at IS NULL AND (taken_by IS NULL OR taken_by = ?) LIMIT 1').bind(me.id, me.tokenHash),
+    lastMessage(env, me),
   ]);
   const hi = signs.results;
   if (hi.length) await env.DB.prepare('DELETE FROM crew_signs WHERE to_id = ? AND id <= ? AND (kind <> ? OR ?)').bind(me.id, hi.at(-1).id, GIFT, gifts ? 1 : 0).run();
@@ -223,6 +225,8 @@ async function view(env, me, knows = 0) {
   const giants = c ? await giantsWon(env, c.id, me.id, week) : [];
   return json({
     now,
+    // Le dernier message du chat écrit par un autre.
+    ...(said.results.length ? { chat: said.results[0] } : {}),
     // Un message ou un cadeau attend : le jeu viendra le prendre (POST /api/gifts/claim).
     ...(mail.results.length ? { mail: true } : {}),
     day,
@@ -390,7 +394,7 @@ const exit = (env, id) => [
   env.DB.prepare('DELETE FROM crew_invites WHERE crew_id NOT IN (SELECT crew_id FROM crew_members)'),
   env.DB.prepare('DELETE FROM crews WHERE id NOT IN (SELECT crew_id FROM crew_members)'),
   env.DB.prepare('DELETE FROM crew_links WHERE by_id = ? OR crew_id NOT IN (SELECT id FROM crews)').bind(id),
-  ...['crew_shared', 'crew_shared_done'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE crew_id NOT IN (SELECT id FROM crews)`)),
+  ...['crew_shared', 'crew_shared_done', 'crew_messages'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE crew_id NOT IN (SELECT id FROM crews)`)),
 ];
 
 async function leave(env, me) {
@@ -450,6 +454,8 @@ async function sign(request, env, me) {
   if ((await memberOf(env, p.id))?.crew !== m.crew) throw new Refusal(409, 'Ce joueur n\'est plus dans l\'équipage.');
   // Une seule invitation en coop en attente par ami : la nouvelle remplace l'ancienne.
   if (kind === COOP_INVITE) await env.DB.prepare('DELETE FROM crew_signs WHERE to_id = ? AND from_name = ? AND kind = ?').bind(p.id, me.name, kind).run();
+  // Bloqué : rien ne part, sans le lui dire.
+  if (await env.DB.prepare('SELECT 1 FROM crew_blocks WHERE player_id = ? AND blocked_id = ?').bind(p.id, me.id).first()) return json({ ok: true });
   // Au plus dix signes en attente chez quelqu'un.
   await env.DB.prepare('INSERT INTO crew_signs (to_id, from_name, kind, at) SELECT ?1, ?2, ?3, ?4 WHERE (SELECT COUNT(*) FROM crew_signs WHERE to_id = ?1) < 10')
     .bind(p.id, me.name, kind, Date.now()).run();
@@ -492,11 +498,12 @@ export const crewRoute = (at, request, env, me) => ({
   'POST /api/crew/mission': () => mission(request, env, me),
   'POST /api/crew/sign': () => sign(request, env, me),
   'POST /api/crew/boost': () => boost(request, env, me),
-})[at];
+})[at] ?? chatRoute(at, request, env, me);
 
 /// Suppression d'un compte : tout ce que les équipages savaient du joueur.
 export const crewWipe = (env, me) => [
   ...exit(env, me.id),
+  ...chatWipe(env, me),
   ...['coop_wins', 'crew_shared'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
   env.DB.prepare('DELETE FROM crew_invites WHERE player_id = ? OR by_name = ?').bind(me.id, me.name),
   env.DB.prepare('DELETE FROM crew_signs WHERE to_id = ? OR from_name = ?').bind(me.id, me.name),

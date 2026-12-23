@@ -13,6 +13,7 @@ import '../state/crew.dart';
 import '../state/online.dart';
 import '../state/player.dart';
 import 'account_sheet.dart';
+import 'crew_chat.dart';
 import 'invite_link.dart';
 import 'coop_screen.dart';
 import 'crew_deck.dart' show mateDoing;
@@ -363,6 +364,14 @@ List<Widget> _deck(BuildContext context, Player player, Crew crew) {
     ),
     const SizedBox(height: 12),
     if (crew.giant != null || crew.giantDue != null) ...[_Giant(crew: crew, player: player), const SizedBox(height: 12)],
+    RopeButton(
+        label: crew.chatNew ? tr('Chat : nouveau message !', 'Chat: new message!') : tr('Discuter', 'Chat'),
+        height: 54,
+        fontSize: 18,
+        color: crew.chatNew ? Sea.coral : Sea.teal,
+        shadow: crew.chatNew ? Sea.coralShadow : Sea.tealShadow,
+        onTap: () => showCrewChat(context)),
+    const SizedBox(height: 8),
     RopeButton(label: tr('Mode coop', 'Co-op'), icon: 'crew', height: 58, fontSize: 20, onTap: () => showCoop(context, player)),
     const SizedBox(height: 8),
     if (crew.mates.length < crewSize)

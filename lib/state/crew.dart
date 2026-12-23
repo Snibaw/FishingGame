@@ -61,6 +61,9 @@ String boostGains(Map<String, int> g) =>
 
 typedef CrewInvite = ({String id, String name, String by, int level});
 
+/// Un message du chat d'équipage.
+typedef ChatLine = ({int id, String name, String text, int at, bool me});
+
 /// L'équipage du joueur, vu du serveur. Tant que l'accueil vit, un échange toutes les 15 secondes dit ce que je fais
 /// et ramène ce que font les autres. Sans compte ou sans réseau, rien ne change dans le jeu.
 class Crew extends ChangeNotifier {
@@ -71,7 +74,7 @@ class Crew extends ChangeNotifier {
   Player? _player;
   Player? get player => _player;
   SharedPreferences? _prefs;
-  static const _cacheKey = 'equipage_vu', _hiddenKey = 'equipage_invisible';
+  static const _cacheKey = 'equipage_vu', _hiddenKey = 'equipage_invisible', _chatKey = 'equipage_chat_lu';
 
   String? name;
   int points = 0;
@@ -128,6 +131,7 @@ class Crew extends ChangeNotifier {
     _player = p;
     final prefs = _prefs = await SharedPreferences.getInstance();
     hidden = prefs.getBool(_hiddenKey) ?? false;
+    _chatRead = prefs.getInt(_chatKey) ?? 0;
     try {
       // Le dernier équipage connu, sans personne à bord : l'écran n'est pas vide hors ligne.
       if (prefs.getString(_cacheKey) case final raw?) _fillCrew(jsonDecode(raw) as Map<String, dynamic>?, cached: true);
@@ -152,6 +156,7 @@ class Crew extends ChangeNotifier {
     _fillCrew(null);
     invites = const [];
     mail = false;
+    _chatLast = 0;
     signs.clear();
     notifyListeners();
   }
@@ -228,6 +233,13 @@ class Crew extends ChangeNotifier {
     _seen = DateTime.now();
     mail = j['mail'] == true;
     _fillCrew(j['crew'] as Map<String, dynamic>?);
+    final said = j['chat'] as Map<String, dynamic>?;
+    _chatLast = (said?['id'] as num? ?? 0).toInt();
+    // Un nouveau message : un mot sur l'accueil, une seule fois.
+    if (chatNew && !chatOpen && _chatLast > _chatTold) {
+      _chatTold = _chatLast;
+      signs.add((tr('${said!['name']} a écrit dans le chat d\'équipage', '${said['name']} wrote in the crew chat'), boostSign));
+    }
     invites = [
       for (final i in (j['invites'] as List? ?? const []).cast<Map<String, dynamic>>())
         (id: i['id'] as String, name: i['name'] as String, by: i['by'] as String, level: (i['level'] as num).toInt()),
@@ -310,6 +322,34 @@ class Crew extends ChangeNotifier {
   }
 
   // --- Actions, qui lancent [OnlineError] avec l'explication du serveur ---
+
+  int _chatLast = 0, _chatRead = 0, _chatTold = 0;
+
+  /// Le chat est à l'écran : inutile d'annoncer ce qui y arrive.
+  bool chatOpen = false;
+  bool get chatNew => joined && _chatLast > _chatRead;
+
+  void readChat(int id) {
+    if (id <= _chatRead) return;
+    _chatRead = id;
+    _prefs?.setInt(_chatKey, id);
+    notifyListeners();
+  }
+
+  /// Les messages après [after] ; [text] est envoyé d'abord.
+  Future<({List<ChatLine> messages, List<String> blocked})> chat({int after = 0, String? text}) async {
+    final j = await _ask('chat', {'after': after, 'text': ?text});
+    return (
+      messages: [
+        for (final m in (j['messages'] as List).cast<Map<String, dynamic>>())
+          (id: (m['id'] as num).toInt(), name: m['name'] as String, text: m['text'] as String, at: (m['at'] as num).toInt(), me: m['me'] == true),
+      ],
+      blocked: (j['blocked'] as List).cast<String>(),
+    );
+  }
+
+  Future<void> report(int id) async => _ask('report', {'id': id});
+  Future<void> block(String name, bool on) async => _ask('block', {'name': name, 'on': on});
 
   Future<void> create(String name) async => _read(await _ask('create', {'name': name}));
   /// [swap] : quitte mon équipage actuel pour celui qui m'invite.
