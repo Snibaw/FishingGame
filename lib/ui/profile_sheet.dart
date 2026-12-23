@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/variants.dart';
 import '../game/feel.dart';
 import '../game/flag_painter.dart';
+import 'flag_studio.dart' show showFlag;
 import '../game/hook_painter.dart';
 import '../game/boat_painter.dart' show BoatArt;
 import '../lang.dart';
@@ -59,7 +60,7 @@ Future<void> showMyProfile(BuildContext context, Player player) {
       builder: (_, scroll) => ListenableBuilder(
         listenable: Listenable.merge([player, crew]),
         builder: (_, _) => _Page(
-          page: PlayerPage(Online.instance.playerName ?? tr('Toi', 'You'), Profile.preview(player), crew: crew.name, crewLevel: crew.level, crewFlag: crew.flag),
+          page: PlayerPage(Online.instance.playerName ?? tr('Toi', 'You'), Profile.preview(player), crew: crew.name, crewLevel: crew.level, crewFlag: crew.flag?.wire),
           scroll: scroll,
           mine: player,
         ),
@@ -107,7 +108,13 @@ class _Page extends StatelessWidget {
         const SizedBox(height: 8),
         Center(
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (page.crewFlag != null) FlagPicture(cleanFlag(page.crewFlag), width: 42) else const GameIcon('crew', size: 34),
+            if (page.crewFlag != null)
+              // Le fanion d'un autre se touche pour le voir en grand, et le signaler.
+              GestureDetector(
+                onTap: me == null ? () => showFlag(context, cleanFlag(page.crewFlag), owner: page.name) : null,
+                child: FlagPicture(cleanFlag(page.crewFlag), width: 42),
+              )
+            else const GameIcon('crew', size: 34),
             const SizedBox(width: 8),
             Flexible(child: Text(tr('$crew, niveau ${page.crewLevel}', '$crew, level ${page.crewLevel}'), style: _strong)),
           ]),

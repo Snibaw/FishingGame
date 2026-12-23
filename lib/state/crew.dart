@@ -78,7 +78,10 @@ class Crew extends ChangeNotifier {
 
   String? name;
   int points = 0;
-  List<int>? flag;
+  CrewFlag? flag;
+
+  /// Le numéro du fanion gardé ici : le serveur ne le renvoie pas tant qu'il n'a pas changé.
+  String? _flagId;
   List<Mate> mates = const [];
   List<SharedQuest> shared = const [];
 
@@ -208,7 +211,7 @@ class Crew extends ChangeNotifier {
       // « g » : ce jeu sait recevoir les coffres offerts.
       final totals = joined ? _player!.crew.weekTotals() : null;
       final news = totals != null && jsonEncode(totals) != _sentTotals;
-      _read(await _ask('live', {'s': state, 'g': 2, if (news) 'w': totals}));
+      _read(await _ask('live', {'s': state, 'g': 2, if (news) 'w': totals, if (_flagId != null) 'fid': _flagId}));
       if (news) _sentTotals = jsonEncode(totals);
       await _sendMissions();
     } on OnlineError catch (_) {
@@ -279,7 +282,10 @@ class Crew extends ChangeNotifier {
     if (c?['name'] != name) _sentTotals = null;
     name = c?['name'] as String?;
     points = (c?['points'] as num? ?? 0).toInt();
+    // Fanion inchangé : la réponse n'en porte que le numéro, on garde celui qu'on a (aussi pour le cache).
+    if (c != null && !c.containsKey('flag') && c['flagId'] == _flagId) c['flag'] = flag?.wire;
     flag = c?['flag'] == null ? null : cleanFlag(c!['flag']);
+    _flagId = c?['flagId'] as String?;
     crewFlag = flag ?? defaultFlag;
     crewFlying = flag != null;
     mates = [
@@ -386,7 +392,10 @@ class Crew extends ChangeNotifier {
 
   Future<void> leave() async => _read(await _ask('leave', {}));
   Future<void> kick(Mate m) async => _read(await _ask('kick', {'name': m.name}));
-  Future<void> design(List<int> flag) async => _read(await _ask('flag', {'flag': flag}));
+  Future<void> design(CrewFlag flag) async => _read(await _ask('flag', {'flag': flag.wire}));
+
+  /// Signale le fanion dessiné de mon équipage, ou de celui du joueur [name].
+  Future<void> reportFlag([String? name]) async => _ask('report-flag', {'name': ?name});
   /// [crew] : l'équipage où le joueur invité se trouve déjà, sinon null.
   Future<({String name, String? crew})> invite(String name) async {
     final j = await _ask('invite', {'name': name});

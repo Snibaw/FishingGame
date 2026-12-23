@@ -214,7 +214,9 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   le jeu interroge le serveur toutes les 15 secondes. Des points viennent d'une mission par jour (20) et trois par semaine
   (60), chacun de son côté ; des quêtes partagées de la semaine (poissons, boss, coffres, niveaux de coop ; buts selon le
   nombre de joueurs actifs, `SHARED` dans `server/src/crews.js`) ; et de chaque niveau de coop réussi (10, puis 5 le même
-  jour). Chaque niveau d'équipage donne 10 % d'XP en plus. Fanion au niveau 3, traînée 5, coffre de la semaine 7, bateau 10,
+  jour). Chaque niveau d'équipage donne 10 % d'XP en plus. Fanion au niveau 3, dessiné au doigt par le chef (`lib/ui/flag_studio.dart` ; au plus 6 000 octets, format dans
+  `flag_painter.dart` ; les anciens fanions à logo restent tant qu'on n'en hisse pas un autre ; un fanion dessiné se
+  signale en le touchant), traînée 5, coffre de la semaine 7, bateau 10,
   hameçon 15, second bateau 20. Quitter l'équipage fait perdre le bonus, pas les skins.
   Pêche au gros : un boss géant par semaine (quête partagée `gros`, 1 500 de force par joueur actif). Une plongée avec au
   moins un poisson lui en prend jusqu'à 100 (part du record personnel) plus 50 par boss ; une fois pris, chaque équipier qui

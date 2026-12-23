@@ -1,6 +1,7 @@
-import { chatRoute, chatWipe, lastMessage } from './chat.js';
+import { chatRoute, chatWipe, fileReport, lastMessage } from './chat.js';
 import { json, readBody, Refusal } from './http.js';
 import { checkName } from './names.js';
+import { flagHash, flagOf, flagSvg, isDrawing } from './flag.js';
 
 /// Équipages : 20 joueurs au plus, des missions qui font monter le niveau commun, et qui est là en ce moment.
 const MAX_MEMBERS = 20;
@@ -36,6 +37,10 @@ const SHARED = {
 /// Ce que le jeu compte lui-même ; les niveaux de coop sont comptés ici.
 const SENT_BY_GAME = ['prises', 'boss', 'coffres', 'gros'];
 const FLAG_LEVEL = 3;
+
+/// Le dessinateur d'un fanion (absent pour un ancien fanion à logo), et le fanion tel qu'on le montre.
+const FLAG_AUTHOR = "LEFT JOIN players a ON a.id = json_extract(c.flag, '$.by')";
+const SHOWN_FLAG = 'CASE WHEN a.banned = 1 THEN NULL ELSE c.flag END';
 
 /// Petits signes ; le dernier numéro est une invitation en coop, qui ne vaut que quelques minutes.
 /// GIFT : le petit coffre offert par la carte « Trésor partagé ». Les anciennes versions du jeu ne le connaissent pas :
@@ -181,7 +186,7 @@ async function playerNamed(env, raw) {
 
 /// Le signe de vie : ce que je fais part, ce que font les autres revient. [state] null : invisible, ou appli quittée.
 async function live(request, env, me) {
-  const { s, g, w } = await readBody(request);
+  const { s, g, w, fid } = await readBody(request);
   const state = s && typeof s === 'object' && !Array.isArray(s) ? JSON.stringify(s) : null;
   if (state && state.length > 300) throw new Refusal(400, 'Demande illisible.');
   await (state
@@ -189,20 +194,21 @@ async function live(request, env, me) {
       .bind(me.id, Date.now(), state)
     : env.DB.prepare('DELETE FROM presence WHERE player_id = ?').bind(me.id)).run();
   await contribute(env, me, w);
-  return view(env, me, Number(g) || 0);
+  return view(env, me, Number(g) || 0, fid);
 }
 
 /// Tout ce que l'écran d'équipage montre, en un seul aller-retour.
 /// [knows] : ce que ce jeu sait recevoir (1 : les coffres offerts, 2 : aussi les coups de pouce).
-async function view(env, me, knows = 0) {
+async function view(env, me, knows = 0, fid = null) {
   const gifts = knows >= 1;
   const now = Date.now(), day = dayOf(now), week = weekOf(now);
   const [members, invites, signs, done, mail, said] = await env.DB.batch([
     env.DB.prepare(
-      `SELECT c.id, c.name AS crew, c.points AS total, c.flag, p.id AS player, p.name, m.chief, m.points, f.look, r.at, r.state, s.value AS best
+      `SELECT c.id, c.name AS crew, c.points AS total, ${SHOWN_FLAG} AS flag, p.id AS player, p.name, m.chief, m.points, f.look, r.at, r.state, s.value AS best
        FROM crew_members mine JOIN crews c ON c.id = mine.crew_id JOIN crew_members m ON m.crew_id = c.id
        JOIN players p ON p.id = m.player_id LEFT JOIN profiles f ON f.player_id = p.id LEFT JOIN presence r ON r.player_id = p.id
        LEFT JOIN scores s ON s.player_id = p.id AND s.board = 'rank_depth'
+       ${FLAG_AUTHOR}
        WHERE mine.player_id = ? ORDER BY m.points DESC, m.joined_at`,
     ).bind(me.id),
     env.DB.prepare(
@@ -223,6 +229,8 @@ async function view(env, me, knows = 0) {
   const [c] = members.results;
   const shared = c ? await sharedOf(env, c.id, week) : [];
   const giants = c ? await giantsWon(env, c.id, me.id, week) : [];
+  // Le jeu a déjà ce fanion (il donne son numéro) : inutile de renvoyer le dessin à chaque signe de vie.
+  const flagId = c?.flag ? String(flagHash(c.flag)) : null;
   return json({
     now,
     // Le dernier message du chat écrit par un autre.
@@ -234,7 +242,8 @@ async function view(env, me, knows = 0) {
     crew: c ? {
       name: c.crew,
       points: c.total,
-      flag: c.flag ? JSON.parse(c.flag) : null,
+      flagId,
+      ...(flagId && flagId === fid ? {} : { flag: flagOf(c.flag) }),
       shared,
       giants,
       members: members.results.map((m) => ({
@@ -417,15 +426,41 @@ async function kick(request, env, me) {
   return view(env, me);
 }
 
-/// Le fanion : une forme, un symbole et deux couleurs, chacun un numéro dans les tables du jeu.
+/// Le fanion : un dessin, ou (jeux pas à jour) une forme, un symbole et deux couleurs, des numéros des tables du jeu.
 async function flag(request, env, me) {
   const { flag: f } = await readBody(request);
-  if (!Array.isArray(f) || f.length !== 4 || f.some((n) => !Number.isInteger(n) || n < 0 || n > 99)) throw new Refusal(400, 'Demande illisible.');
+  const logo = Array.isArray(f) && f.length === 4 && f.every((n) => Number.isInteger(n) && n >= 0 && n <= 99);
+  if (!logo && !isDrawing(f)) throw new Refusal(400, 'Demande illisible.');
   const m = await mustBelong(env, me);
   mustLead(m);
   if (levelOf(m.points) < FLAG_LEVEL) throw new Refusal(403, 'Le fanion s\'ouvre au niveau 3.');
-  await env.DB.prepare('UPDATE crews SET flag = ? WHERE id = ?').bind(JSON.stringify(f), m.crew).run();
+  await env.DB.prepare('UPDATE crews SET flag = ? WHERE id = ?').bind(JSON.stringify(logo ? f : { d: f, by: me.id }), m.crew).run();
   return view(env, me);
+}
+
+/// Signaler un fanion dessiné : le mien, ou celui du joueur [name] (vu sur son profil). Comme un message du chat,
+/// la demande est au nom de son auteur, pour que « Bannir » vise la bonne personne.
+async function reportFlag(request, env, me) {
+  const { name } = await readBody(request);
+  const crew = name === undefined ? (await mustBelong(env, me)).crew : (await memberOf(env, (await playerNamed(env, name)).id))?.crew;
+  const c = crew && await env.DB.prepare(
+    `SELECT c.name, c.flag, a.id AS author, a.name AS by FROM crews c ${FLAG_AUTHOR} WHERE c.id = ?`,
+  ).bind(crew).first();
+  if (!c?.author) throw new Refusal(404, 'Ce fanion n\'existe plus.');
+  if (c.author === me.id) throw new Refusal(409, 'C\'est toi qui l\'as dessiné.');
+  // Numéro négatif : jamais celui d'un message du chat, qui partage cette table et la limite du jour.
+  const link = `${new URL(request.url).origin}/api/flag?crew=${crew}`;
+  await fileReport(env, me, -1 - flagHash(c.flag), c.author,
+    `[Signalement] ${me.name} signale le fanion dessiné par ${c.by} (équipage ${c.name}) : ${link}`);
+  return json({ ok: true });
+}
+
+/// L'image d'un fanion signalé, telle qu'il est maintenant.
+export async function readFlag(url, env) {
+  const c = await env.DB.prepare('SELECT flag FROM crews WHERE id = ?').bind(url.searchParams.get('crew') ?? '').first();
+  const f = c && flagOf(c.flag);
+  if (!isDrawing(f)) throw new Refusal(404, 'Ce fanion n\'existe plus.');
+  return new Response(flagSvg(f), { headers: { 'content-type': 'image/svg+xml', 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' } });
 }
 
 /// Une mission réussie. Celle d'hier ou de la semaine passée compte encore quelques heures, pour les parties jouées hors ligne.
@@ -495,6 +530,7 @@ export const crewRoute = (at, request, env, me) => ({
   'POST /api/crew/leave': () => leave(env, me),
   'POST /api/crew/kick': () => kick(request, env, me),
   'POST /api/crew/flag': () => flag(request, env, me),
+  'POST /api/crew/report-flag': () => reportFlag(request, env, me),
   'POST /api/crew/mission': () => mission(request, env, me),
   'POST /api/crew/sign': () => sign(request, env, me),
   'POST /api/crew/boost': () => boost(request, env, me),
@@ -524,15 +560,15 @@ export async function writeProfile(env, playerId, profile, now) {
 export async function readProfile(url, env) {
   const { key } = checkName(url.searchParams.get('name'));
   const p = key && await env.DB.prepare(
-    `SELECT p.name, f.data, c.name AS crew, c.points, c.flag, t.player_id IS NOT NULL AS port
+    `SELECT p.name, f.data, c.name AS crew, c.points, ${SHOWN_FLAG} AS flag, t.player_id IS NOT NULL AS port
      FROM players p JOIN profiles f ON f.player_id = p.id LEFT JOIN crew_members m ON m.player_id = p.id
-     LEFT JOIN crews c ON c.id = m.crew_id LEFT JOIN towns t ON t.player_id = p.id WHERE p.name_key = ? AND p.banned = 0`,
+     LEFT JOIN crews c ON c.id = m.crew_id ${FLAG_AUTHOR} LEFT JOIN towns t ON t.player_id = p.id WHERE p.name_key = ? AND p.banned = 0`,
   ).bind(key).first();
   if (!p) throw new Refusal(404, 'Ce joueur n\'a pas encore de profil : il apparaîtra à sa prochaine partie.');
   return json({
     name: p.name,
     port: !!p.port,
-    crew: p.crew ? { name: p.crew, level: levelOf(p.points), flag: p.flag ? JSON.parse(p.flag) : null } : null,
+    crew: p.crew ? { name: p.crew, level: levelOf(p.points), flag: flagOf(p.flag) } : null,
     data: JSON.parse(p.data),
   });
 }

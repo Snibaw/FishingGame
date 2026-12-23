@@ -38,6 +38,8 @@ export const ENGLISH = {
   'L\'équipage est complet.': 'The crew is full.',
   'Trop d\'invitations en attente.': 'Too many invitations waiting.',
   'Cette invitation n\'existe plus.': 'This invitation no longer exists.',
+  'Ce fanion n\'existe plus.': 'This pennant no longer exists.',
+  'C\'est toi qui l\'as dessiné.': 'You drew it yourself.',
   'Seul le chef d\'équipage peut le faire.': 'Only the crew leader can do this.',
   'Le fanion s\'ouvre au niveau 3.': 'The pennant opens at level 3.',
   'La coop se joue avec son équipage.': 'Co-op is played with your crew.',
