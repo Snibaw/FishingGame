@@ -23,7 +23,7 @@ class CoopDice {
 
 /// Un essai en cours, vu par ce téléphone. Le défi y lit le temps, les hameçons et les prises, et y annonce ce qui m'arrive.
 class CoopRun {
-  CoopRun({required this.level, required this.seed, required this.names, required this.me, required this.send, required this.time, this.kept = 0})
+  CoopRun({required this.level, required this.seed, required this.names, required this.me, required this.send, required this.time, this.kept = 0, this.gear = const []})
       : hooks = [for (var i = 0; i < names.length; i++) Offset(coopW * (i + 1) / (names.length + 1), 150)];
 
   final CoopLevel level;
@@ -35,6 +35,10 @@ class CoopRun {
 
   /// Donné par les boss : la barre remplie, envoyée avec une défaite pour que le groupe en garde la moitié.
   int Function()? score;
+
+  /// L'hameçon et la traînée de chacun.
+  final List<(String, String)> gear;
+  (String, String) gearOf(int i) => i < gear.length ? gear[i] : ('classique', 'classique');
 
   /// Ma place dans le groupe : ma couleur.
   final int me;

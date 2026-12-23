@@ -11,6 +11,7 @@ import '../game/coop/coop_run.dart';
 import '../game/coop/stages.dart';
 import '../game/feel.dart';
 import '../game/hook_painter.dart';
+import '../game/trail_painter.dart';
 import '../lang.dart';
 import '../state/coop.dart';
 import '../state/crew.dart';
@@ -683,6 +684,7 @@ class CoopView extends StatefulWidget {
 
 class _CoopViewState extends State<CoopView> with SingleTickerProviderStateMixin {
   late final CoopRun run = widget.room.run!;
+  late final List<HookTrail> trails = [for (var i = 0; i < run.players; i++) HookTrail(run.gearOf(i).$2)];
   late final CoopStage stage = coopStage(run);
   late final Ticker _ticker = createTicker(_tick);
   final _frame = ValueNotifier<int>(0);
@@ -728,6 +730,9 @@ class _CoopViewState extends State<CoopView> with SingleTickerProviderStateMixin
     final dt = (at - _at).inMicroseconds / 1e6;
     _at = at;
     widget.room.glide(min(dt, 0.1));
+    for (final (i, trail) in trails.indexed) {
+      trail.update(min(dt, 0.1), run.hooks[i], emit: true);
+    }
     final t = run.time();
     final count = t < 0 ? (-t).ceil() : 0;
     if (count != _count) {
@@ -879,6 +884,9 @@ class _CoopPainter extends CustomPainter {
     }
     final shown = max(t, 0.0);
     v.stage.draw(canvas, shown);
+    for (final trail in v.trails) {
+      trail.paint(canvas);
+    }
     for (var i = 0; i < run.players; i++) {
       if (i != run.me) _hook(canvas, i);
     }
@@ -906,7 +914,7 @@ class _CoopPainter extends CustomPainter {
             ..strokeWidth = 2.5
             ..color = color);
     }
-    drawHook(canvas, p, alpha: mine ? 1 : 0.8, skin: 'classique');
+    drawHook(canvas, p, alpha: mine ? 1 : 0.8, skin: run.gearOf(i).$1);
     if (mine) return;
     final name = _names[(run.names[i], i)] ??= TextPainter(
       text: TextSpan(text: run.names[i], style: _light.copyWith(fontSize: 12, color: color)),

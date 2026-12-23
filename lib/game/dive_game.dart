@@ -1524,7 +1524,7 @@ class DiveGame extends FlameGame {
     _bubbleTimer -= dt;
     // Pas de traînée pendant un boss : elle gênerait la lecture de ses attaques.
     _trail.update(dt, Offset(hookX, hookY), emit: hookY > ppm && _boss == null && !_hookEaten);
-    if (_bubbleTimer <= 0 && hookY > ppm && (trailSkinName == 'classique' || _boss != null)) {
+    if (_bubbleTimer <= 0 && hookY > ppm && (trailSkinName == 'classique' || _boss != null && trailSkinName != 'aucune')) {
       _bubbleTimer = 0.12 + rng.nextDouble() * 0.2;
       // Au combat, l'hameçon est dans la gueule du boss : les bulles en partent.
       final from = switch (_boss) { final _BossFight b => b.mouth + Offset(0, camY), _ => Offset(hookX, hookY) };

@@ -51,6 +51,11 @@ export async function joinCoop(request, env) {
   }
   const next = Math.min(LEVELS, Math.max(1, Math.floor(Number(url.searchParams.get('niveau'))) || 1));
   const who = { id: me.id, name: me.name, look: worn(me.look ? JSON.parse(me.look) : {}), next, won: Number(url.searchParams.get('gagnes')) || 0 };
+  // Son hameçon et sa traînée, pour que les autres les voient ; la version de ses niveaux ; sa langue.
+  const item = (k) => (/^\w{1,24}$/.test(url.searchParams.get(k) ?? '') ? url.searchParams.get(k) : 'classique');
+  who.gear = [item('hamecon'), item('trainee')];
+  who.content = Number(url.searchParams.get('contenu')) || 1;
+  who.lang = url.searchParams.get('langue') === 'en' ? 'en' : 'fr';
   const headers = new Headers(request.headers);
   headers.set('x-joueur', encodeURIComponent(JSON.stringify(who)));
   headers.set('x-hote', host.id === me.id ? '1' : '0');

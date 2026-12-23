@@ -311,7 +311,7 @@ void main() {
   test('traînées : gagnées en jouant, jamais portées avant', () {
     final p = Player()..wearTrail(TrailSkin.braises);
     expect(p.trailSkin, TrailSkin.classique);
-    expect(TrailSkin.values.where(p.trailUnlocked), [TrailSkin.classique]);
+    expect(TrailSkin.values.where(p.trailUnlocked), [TrailSkin.classique, TrailSkin.aucune]);
     p.biggestFishCm = 1999;
     expect(p.trailUnlocked(TrailSkin.braises), isFalse);
     p.biggestFishCm = 2000;

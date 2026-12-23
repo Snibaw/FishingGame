@@ -286,7 +286,7 @@ extension DiveWatch on DiveGame {
     // Les petites bulles et la traînée se refont sur place : elles ne valent pas la peine d'être envoyées.
     _bubbleTimer -= dt;
     _trail.update(dt, Offset(hookX, hookY), emit: hookY > ppm && _boss == null);
-    if (_bubbleTimer <= 0 && hookY > ppm && (trailSkinName == 'classique' || _boss != null)) {
+    if (_bubbleTimer <= 0 && hookY > ppm && (trailSkinName == 'classique' || _boss != null && trailSkinName != 'aucune')) {
       _bubbleTimer = 0.18;
       bubbles.add((hookX + (rng.nextDouble() - 0.5) * 8, hookY - 6, 0));
     }

@@ -2425,7 +2425,7 @@ class Player extends ChangeNotifier {
         for (final s in HookSkin.values.skip(1))
           if (!openedSkins.contains('hook_${s.name}') && hookUnlocked(s)) 'hook_${s.name}',
         for (final s in TrailSkin.values.skip(1))
-          if (!openedSkins.contains('trail_${s.name}') && trailUnlocked(s)) 'trail_${s.name}',
+          if (s != TrailSkin.aucune && !openedSkins.contains('trail_${s.name}') && trailUnlocked(s)) 'trail_${s.name}',
       };
 
   void openSkin(String key) {

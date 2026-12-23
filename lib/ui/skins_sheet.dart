@@ -24,7 +24,7 @@ bool _rodDrawn(RodSkin s) => Sprites.rods[s.name] != null;
 
 /// Nombre d'habillages gagnés et proposés (bateaux, personnages, cannes, hameçons et traînées), sans compter ceux de départ.
 (int, int) skinCount(Player p) {
-  final boats = BoatSkin.values.skip(1).where(_drawn), hooks = HookSkin.values.skip(1).where(_hookDrawn), trails = TrailSkin.values.skip(1);
+  final boats = BoatSkin.values.skip(1).where(_drawn), hooks = HookSkin.values.skip(1).where(_hookDrawn), trails = TrailSkin.values.where((s) => s != TrailSkin.classique && s != TrailSkin.aucune);
   final sailors = CharSkin.values.skip(2).where(_charDrawn), rods = RodSkin.values.skip(1).where(_rodDrawn);
   return (
     sailors.where(p.charUnlocked).length + rods.where(p.rodUnlocked).length +
@@ -183,7 +183,7 @@ class TrailPicture extends CustomPainter {
               ..strokeWidth = 1.2
               ..color = const Color(0xCCFFFFFF));
       }
-    } else {
+    } else if (skin != 'aucune') {
       HookTrail.preview(canvas, skin, p);
     }
     drawHook(canvas, p, skin: hook);

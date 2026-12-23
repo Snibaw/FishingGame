@@ -9,6 +9,8 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import '../data/coop.dart';
 import '../game/boat_painter.dart' show sailorBodies;
 import '../game/coop/coop_run.dart';
+import '../game/hook_painter.dart';
+import '../game/trail_painter.dart';
 import '../lang.dart';
 import 'online.dart';
 
@@ -84,6 +86,9 @@ class CoopRoom extends ChangeNotifier {
 
   // --- Connexion ---
 
+  /// Version des niveaux : le groupe n'en lance un que si tous les téléphones ont la même (server/live/worker.js).
+  static const _content = 2;
+
   WebSocketChannel? _ws;
   StreamSubscription<dynamic>? _heard;
   Timer? _clock, _retry;
@@ -94,7 +99,7 @@ class CoopRoom extends ChangeNotifier {
     if (_gone) return;
     _heard?.cancel();
     final site = Online.address;
-    final uri = site.replace(scheme: site.scheme == 'http' ? 'ws' : 'wss', path: '/api/coop', queryParameters: {'avec': host, 'niveau': '$next', 'gagnes': '$won', 'langue': Lang.en ? 'en' : 'fr'});
+    final uri = site.replace(scheme: site.scheme == 'http' ? 'ws' : 'wss', path: '/api/coop', queryParameters: {'avec': host, 'niveau': '$next', 'gagnes': '$won', 'langue': Lang.en ? 'en' : 'fr', 'hamecon': hookSkinName, 'trainee': trailSkinName, 'contenu': '$_content'});
     try {
       final ws = _ws = _open(uri, ['fe1', token]);
       ws.ready.then((_) {
@@ -243,6 +248,7 @@ class CoopRoom extends ChangeNotifier {
         send: (m) => _say({...m, 'n': n}),
         time: () => (now - startsAt) / 1000,
         kept: (j['kept'] as num? ?? 0).toInt(),
+        gear: [for (final g in j['gear'] as List? ?? const []) ((g as List)[0] as String, g[1] as String)],
       );
       _aims
         ..clear()

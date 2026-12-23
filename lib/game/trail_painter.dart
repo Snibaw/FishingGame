@@ -16,6 +16,11 @@ class _Grain {
 
 /// Ce que l'hameçon laisse derrière lui. Purement décoratif : son hasard est à part, pour ne pas changer la plongée.
 class HookTrail {
+  /// Sans [skin], la traînée portée par le joueur ; en coop, celle de chacun.
+  HookTrail([this.skin]);
+  final String? skin;
+  String get _skin => skin ?? trailSkinName;
+
   static const _life = 2.0;
 
   /// Un grain tous les 14 points parcourus, sans jamais dépasser 20 par seconde.
@@ -33,14 +38,15 @@ class HookTrail {
     }
     _grains.removeWhere((g) => g.age >= _life);
     _wait += dt;
-    if (!emit || trailSkinName == 'classique' || _wait < _minWait) return;
+    // Les bulles de la plongée sont dessinées à part ; en coop, c'est ici.
+    if (!emit || _skin == 'aucune' || (skin == null && _skin == 'classique') || _wait < _minWait) return;
     if ((hook - _last).distance < _step && _wait < _maxWait) return;
     _wait = 0;
     _last = hook;
     _grains.add(_Grain(hook + const Offset(3, -14), _rng.nextDouble()));
   }
 
-  void paint(Canvas canvas) => _paint(canvas, trailSkinName, _grains);
+  void paint(Canvas canvas) => _paint(canvas, _skin, _grains);
 
   /// Aperçu immobile pour le menu : la traînée d'un hameçon qui descend tout droit et se trouve en [hook].
   static void preview(Canvas canvas, String skin, Offset hook, {double height = 60}) {
@@ -66,6 +72,8 @@ class HookTrail {
       canvas.translate(p.dx, p.dy);
       if (!still) canvas.scale(1.25);
       switch (skin) {
+        case 'classique':
+          canvas.drawCircle(Offset.zero, 2 + 2.2 * g.luck, _stroke(const Color(0xFFFFFFFF), fade * 0.8, 1.2));
         case 'equipage':
           // De petits fanions aux couleurs de l'équipage, qui battent en remontant.
           final (a, b) = crewColors;
