@@ -101,6 +101,17 @@ class _CrewDeckState extends State<CrewDeck> {
       // Même place que dans la scène : ligne d'eau à 36 % de la hauteur.
       final boat = Offset(box.maxWidth / 2 - (Sprites.boat != null ? 50 : 0), box.maxHeight * 0.36);
       return Stack(clipBehavior: Clip.none, children: [
+        // Toucher le personnage ouvre sa fiche, comme toucher son nom.
+        for (final (i, m) in aboard.take(3).indexed)
+          Positioned(
+            left: boat.dx + mateFace(i).dx - 30,
+            top: boat.dy + mateFace(i).dy - 30,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => showMate(context, widget.player, m),
+              child: const SizedBox(width: 60, height: 80),
+            ),
+          ),
         for (final (i, m) in aboard.take(3).indexed)
           () {
             final face = boat + mateFace(i);
