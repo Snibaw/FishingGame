@@ -898,7 +898,16 @@ enum CharSkin {
   cire(Tr('Le ciré jaune', 'The Yellow Raincoat'), Tr('Joue 30 jours différents', 'Play on 30 different days'), kind: SkinGoal.jours, goal: 30),
   chat(Tr('Le chat', 'The Cat'), Tr('Remonte 20 poissons en une seule plongée', 'Bring up 20 fish in a single dive'), kind: SkinGoal.filet, goal: 20),
   robot(Tr('Le petit robot', 'The Little Robot'), Tr('Monte 3 compagnons au niveau 10', 'Raise 3 companions to level 10'), kind: SkinGoal.compagnons, goal: 3),
-  championne(Tr('La championne', 'The Champion'), Tr('Termine le défilé des 16 boss d\'un monde', 'Clear the 16-boss gauntlet of one world'), kind: SkinGoal.defile, goal: 16);
+  championne(Tr('La championne', 'The Champion'), Tr('Termine le défilé des 16 boss d\'un monde', 'Clear the 16-boss gauntlet of one world'), kind: SkinGoal.defile, goal: 16),
+  manchot(Tr('Le manchot', 'The Penguin'), Tr('Fais 300 plongées', 'Do 300 dives'), kind: SkinGoal.plongees, goal: 300),
+  loutre(Tr('La loutre', 'The Otter'), Tr('Complète la collection de 6 régions au bestiaire', 'Complete 6 region collections in the bestiary'), kind: SkinGoal.region, goal: 6),
+  grenouille(Tr('La grenouille', 'The Frog'), Tr('Fais 50 récoltes au port', 'Collect 50 times in the harbor'), kind: SkinGoal.recoltes, goal: 50),
+  chevalier(Tr('Le chevalier', 'The Knight'), Tr('Ramasse 60 succès', 'Collect 60 achievements'), kind: SkinGoal.succes, goal: 60),
+  ninja(Tr('La ninja', 'The Ninja'), Tr('Réussis une prise parfaite 20 plongées de suite', 'Make a perfect catch 20 dives in a row'), kind: SkinGoal.parfaites, goal: 20),
+  bucheronne(Tr('La bûcheronne', 'The Lumberjack'), Tr('Livre 40 commandes au marchand', 'Fill 40 orders for the merchant'), kind: SkinGoal.livraisons, goal: 40),
+  surfeur(Tr('Le surfeur', 'The Surfer'), Tr('Traverse 60 bancs de poissons sans rien toucher', 'Cross 60 schools of fish without touching any'), kind: SkinGoal.bancs, goal: 60),
+  fillette(Tr('La petite à la bouée', 'The Girl with the Swim Ring'), Tr('Joue 7 jours différents', 'Play on 7 different days'), kind: SkinGoal.jours, goal: 7),
+  apneiste(Tr('L\'apnéiste', 'The Freediver'), Tr('Descends 30 fois à plus de 2 000 m', 'Dive past 2,000 m 30 times'), kind: SkinGoal.profondes, goal: 30);
 
   const CharSkin(this._label, this._how, {this.kind = SkinGoal.aucun, this.goal = 0, this.boat});
   final Tr _label, _how;
@@ -1029,8 +1038,9 @@ const boatSkinOrder = <BoatSkin>[
   .viking, .astral,
 ];
 const charSkinOrder = <CharSkin>[
-  .classique, .pirate, .banquise, .ado, .grandMere, .cire, .forbanne, .chat, .cuisinier, .viking, .scaphandrier, .robot, .squelette,
-  .volcan, .championne, .astronaute, .astral,
+  .classique, .fillette, .pirate, .banquise, .grenouille, .ado, .loutre, .grandMere, .manchot, .cire, .forbanne, .chat, .surfeur,
+  .cuisinier, .viking, .bucheronne, .scaphandrier, .chevalier, .robot, .apneiste, .squelette, .volcan, .ninja, .championne,
+  .astronaute, .astral,
 ];
 const hookSkinOrder = <HookSkin>[
   .classique, .bambou, .champion, .corail, .prehistorique, .radeau, .mecanique, .pirate, .banquise, .mediterraneen, .abysses, .cristal,

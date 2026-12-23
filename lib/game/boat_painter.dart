@@ -50,6 +50,15 @@ const sailorBodies = <String, (Rect, Size)>{
   'astronaute': (Rect.fromLTRB(0, 134, 163, 353), Size(417, 353)),
   'banquise': (Rect.fromLTRB(2, 147, 161, 384), Size(399, 386)),
   'classique': (Rect.fromLTRB(1, 152, 132, 351), Size(371, 353)),
+  'manchot': (Rect.fromLTRB(1, 147, 141, 352), Size(418, 353)),
+  'loutre': (Rect.fromLTRB(1, 152, 179, 352), Size(418, 353)),
+  'grenouille': (Rect.fromLTRB(1, 152, 148, 352), Size(418, 353)),
+  'chevalier': (Rect.fromLTRB(1, 120, 188, 352), Size(418, 353)),
+  'ninja': (Rect.fromLTRB(1, 127, 167, 352), Size(418, 353)),
+  'bucheronne': (Rect.fromLTRB(1, 130, 174, 352), Size(418, 353)),
+  'surfeur': (Rect.fromLTRB(1, 140, 141, 352), Size(418, 353)),
+  'fillette': (Rect.fromLTRB(1, 157, 181, 352), Size(418, 353)),
+  'apneiste': (Rect.fromLTRB(1, 132, 164, 352), Size(418, 353)),
   'championne': (Rect.fromLTRB(1, 120, 171, 352), Size(418, 353)),
   'cire': (Rect.fromLTRB(1, 137, 159, 352), Size(418, 353)),
   'chat': (Rect.fromLTRB(1, 144, 178, 352), Size(418, 353)),
@@ -86,7 +95,14 @@ Rect boatArtBounds(String boat, String char) {
   if (img == null) return Rect.zero;
   final hull = Offset.zero & Size(img.width.toDouble(), img.height.toDouble());
   if (mark == null || p == null) return hull;
-  return hull.expandToInclude((mark.seat - p.seat) & Size(p.image.width.toDouble(), p.image.height.toDouble()));
+  return hull.expandToInclude(_sailorAt(boat, boatSailor(boat, char)) & Size(p.image.width.toDouble(), p.image.height.toDouble()));
+}
+
+/// Coin du dessin du marin dans le repère du bateau : son dessous de fesses tombe sur la caisse. Les caisses dessinées
+/// sur certains bateaux sont un peu décalées par rapport au repère des vieux marins.
+Offset _sailorAt(String boat, String name) {
+  final mark = Sprites.boatMarks[boat]!;
+  return mark.seat - Sprites.persos[name]!.seat + Offset(_oldSailors.contains(name) ? 0 : mark.shift, 0);
 }
 
 /// Le marin seul (et sa caisse s'il en faut une), dans le repère de l'image du bateau.
@@ -95,8 +111,9 @@ void _drawSailor(Canvas canvas, String boat, String char, String rod) {
   if (mark == null || p == null) return;
   final paint = Paint()..filterQuality = FilterQuality.medium;
   if (!mark.crate && Sprites.crate != null) canvas.drawImage(Sprites.crate!, mark.seat + const Offset(-42, -2), paint);
-  drawRod(canvas, rod, mark.seat - p.seat + p.grip, mark.seat - p.seat + p.tip);
-  canvas.drawImage(p.image, mark.seat - p.seat, paint);
+  final at = _sailorAt(boat, name);
+  drawRod(canvas, rod, at + p.grip, at + p.tip);
+  canvas.drawImage(p.image, at, paint);
 }
 
 /// Bateau et marin, dans le repère de l'image du bateau.
@@ -120,7 +137,7 @@ Offset? paintBoatAfloat(Canvas canvas, String boat, String char, Offset c, doubl
   final k = min(boatSpriteWidth * 1.2 / img.width, maxWidth / box.width);
   // Centré sur tout le dessin, pour que la canne ne sorte pas de l'écran.
   final origin = Offset(box.center.dx, mark.waterline);
-  final tip = ((p == null ? mark.seat : mark.seat - p.seat + p.tip) - origin) * k;
+  final tip = ((p == null ? mark.seat : _sailorAt(shown, boatSailor(shown, char)) + p.tip) - origin) * k;
   canvas.save();
   canvas.translate(c.dx, c.dy);
   canvas.rotate(tilt);
@@ -152,13 +169,8 @@ class _SailorArtPainter extends CustomPainter {
     final p = Sprites.persos[name], crate = Sprites.crate;
     if (p == null) return;
     final body = Offset.zero & Size(p.image.width.toDouble(), p.image.height.toDouble());
-    // Les vieux marins ont les jambes qui pendent : la caisse va sous leurs fesses, comme sur le bateau. Les autres
-    // sont assis les genoux pliés : elle va sous leurs pieds.
-    final at = crate == null
-        ? Rect.zero
-        : _oldSailors.contains(name)
-            ? (p.seat + const Offset(-42, -2)) & Size(crate.width.toDouble(), crate.height.toDouble())
-            : Rect.fromLTWH(p.seat.dx - 50, body.bottom - 14, 130, 130 * crate.height / crate.width);
+    // La caisse est à la même place que sur un bateau.
+    final at = crate == null ? Rect.zero : (p.seat + const Offset(-42, -2)) & Size(crate.width.toDouble(), crate.height.toDouble());
     final box = crate == null ? body : body.expandToInclude(at);
     final k = min(size.width / box.width, size.height / box.height);
     canvas.translate((size.width - box.width * k) / 2, (size.height - box.height * k) / 2);
@@ -309,7 +321,7 @@ String get _wornName => boatImage(boatSkinName) != null && Sprites.boatMarks[boa
 (Image, double, Offset)? get _worn {
   final name = _wornName, img = boatImage(name), mark = Sprites.boatMarks[name], p = Sprites.persos[boatSailor(name, charSkinName)];
   if (img == null || mark == null) return null;
-  return (img, mark.waterline, p == null ? mark.seat : mark.seat - p.seat + p.tip);
+  return (img, mark.waterline, p == null ? mark.seat : _sailorAt(name, boatSailor(name, charSkinName)) + p.tip);
 }
 
 /// Bout de la canne par rapport au centre de la ligne de flottaison du bateau.
