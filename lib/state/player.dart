@@ -1164,6 +1164,14 @@ class Player extends ChangeNotifier {
     if (seenFeatures.add(f.name)) _changed();
   }
 
+  /// Pastille du bouton Ascension : elle est devenue possible et l'écran n'a pas encore été ouvert.
+  /// La marque porte le numéro du cycle : la pastille revient une fois au suivant.
+  bool get ascensionDot => canAscend && !seenFeatures.contains('ascension:$ascensions');
+
+  void markAscensionSeen() {
+    if (canAscend && seenFeatures.add('ascension:$ascensions')) _changed();
+  }
+
   /// Éléments débloqués entre deux niveaux (pour les annoncer après un gain de niveau).
   static List<Feature> unlockedBetween(int before, int after) =>
       Feature.values.where((f) => f.level > before && f.level <= after).toList();

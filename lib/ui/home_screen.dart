@@ -481,7 +481,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   /// Écran d'ascension, puis la carte améliorée offerte.
   Future<void> _ascension() async {
+    player.markAscensionSeen();
     final done = await showAscensionSheet(context, player);
+    // Le bathyscaphe construit depuis l'écran lève le blocage sous ses yeux : c'est vu.
+    if (!done) player.markAscensionSeen();
     if (done && mounted) {
       await showAscensionFx(context, player.ascensions, player.ascensionGoldMult, player.ascensionScaleMult, oaths: player.lastOathResults, voie: player.voie);
     }
@@ -849,6 +852,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     label: ascOpen ? 'Ascension' : tr('Niv. ${player.currentAscensionLevel}', 'Lv. ${player.currentAscensionLevel}'),
                                     locked: !ascOpen,
                                     highlight: player.isNew(Feature.ascension),
+                                    badge: player.ascensionDot,
                                     pulse: _waves,
                                     // Verrouillé : on voit les explications, le bouton reste fermé jusqu'au niveau 25.
                                     onTap: () {
