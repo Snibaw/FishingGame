@@ -14,9 +14,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Icon
 import android.os.Build
@@ -68,20 +66,6 @@ object Push {
         return out
     }
 
-    // La porte de la coop, avec celui qui invite à gauche.
-    private fun invitation(context: Context, host: Bitmap): Bitmap {
-        val scene = BitmapFactory.decodeResource(context.resources, R.drawable.notif_porte, BitmapFactory.Options().apply { inScaled = false })
-            .copy(Bitmap.Config.ARGB_8888, true)
-        val canvas = Canvas(scene)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { isFilterBitmap = true }
-        // Les mesures sont celles de l'image, 644 × 322.
-        val k = scene.width / 644f
-        val face = RectF(28 * k, 128 * k, 160 * k, 260 * k)
-        canvas.drawBitmap(host, null, face, paint)
-        canvas.drawOval(face, paint.apply { style = Paint.Style.STROKE; strokeWidth = 6 * k; color = Color.WHITE })
-        return scene
-    }
-
     fun show(context: Context, data: Map<String, String>) {
         if (visible) return
         val kind = data["k"] ?: return
@@ -119,27 +103,21 @@ object Push {
             .setContentText(body)
             .setContentIntent(tap)
             .setAutoCancel(true)
-        if (kind == "invite") {
-            builder
-                .setLargeIcon(face)
-                .setStyle(Notification.BigPictureStyle().bigPicture(invitation(context, face)).bigLargeIcon(null as Bitmap?))
+        val team = kind == "team"
+        val flag = if (team) BitmapFactory.decodeFile(File(context.filesDir, FLAG).path) else null
+        val picture = if (team) flag?.let(::round) ?: drawable(context, R.drawable.ic_jeu) else face
+        builder.setLargeIcon(picture).setCategory(Notification.CATEGORY_MESSAGE)
+        if (Build.VERSION.SDK_INT >= 28) {
+            conversation(context, builder, tag, open, picture, face, from, data["text"]?.ifEmpty { null } ?: body, if (team) title else null)
         } else {
-            val team = kind == "team"
-            val flag = if (team) BitmapFactory.decodeFile(File(context.filesDir, FLAG).path) else null
-            val picture = if (team) flag?.let(::round) ?: drawable(context, R.drawable.ic_jeu) else face
-            builder.setLargeIcon(picture).setCategory(Notification.CATEGORY_MESSAGE)
-            if (Build.VERSION.SDK_INT >= 28) {
-                conversation(context, builder, tag, open, picture, face, from, data["text"] ?: body, if (team) title else null)
-            } else {
-                builder.setStyle(Notification.BigTextStyle().bigText(body))
-            }
+            builder.setStyle(Notification.BigTextStyle().bigText(body))
         }
         // Autorisation refusée : Android ignore simplement la notification.
         manager.notify(tag, 1, builder.build())
     }
 
     // Déclarée comme une conversation, la notification montre le visage ou le fanion en grand, avec l'icône du jeu
-    // en couleur dans le coin (Android 11 et plus). [crew] : le nom de l'équipage, pour son canal.
+    // en couleur dans le coin (Android 11 et plus). [crew] : le nom de l'équipage, titre de sa conversation.
     @TargetApi(28)
     private fun conversation(
         context: Context, builder: Notification.Builder, tag: String, open: Intent,

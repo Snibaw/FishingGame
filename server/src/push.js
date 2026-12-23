@@ -68,7 +68,7 @@ export async function notify(env, me, to, kind, text = '') {
 
 function words(kind, lang, { from, text, crew }) {
   const en = lang === 'en';
-  if (kind === 'invite') return en ? [`${from} invites you to co-op`, 'Tap to join'] : [`${from} t'invite en coop`, 'Touche pour rejoindre'];
+  if (kind === 'invite') return [from, en ? 'Invites you to co-op' : "T'invite en coop"];
   if (kind === 'team') return [crew || (en ? 'Crew' : 'Équipage'), `${from}${en ? '' : ' '}: ${text}`];
   return [from, text];
 }
