@@ -366,14 +366,14 @@ List<Widget> _deck(BuildContext context, Player player, Crew crew) {
     const SizedBox(height: 12),
     if (crew.giant != null || crew.giantDue != null) ...[_Giant(crew: crew, player: player), const SizedBox(height: 12)],
     RopeButton(
-        label: crew.chatUnread > 0 ? tr('Chat : nouveau message !', 'Chat: new message!') : tr('Discuter', 'Chat'),
+        label: crew.chatUnread > 0 ? tr('Chat : ${crew.chatUnread} non lu${crew.chatUnread > 1 ? 's' : ''}', 'Chat: ${crew.chatUnread} unread') : tr('Discuter', 'Chat'),
         height: 54,
         fontSize: 18,
         color: crew.chatUnread > 0 ? Sea.coral : Sea.teal,
         shadow: crew.chatUnread > 0 ? Sea.coralShadow : Sea.tealShadow,
         onTap: () => showCrewChat(context)),
     const SizedBox(height: 8),
-    RopeButton(label: tr('Mode coop', 'Co-op'), icon: 'crew', height: 58, fontSize: 20, onTap: () => showCoop(context, player)),
+    RopeButton(label: tr('Jouer à plusieurs', 'Play together'), icon: 'crew', height: 58, fontSize: 20, onTap: () => showCoop(context, player)),
     const SizedBox(height: 8),
     if (crew.mates.length < crewSize)
       RopeButton(
@@ -392,10 +392,6 @@ List<Widget> _deck(BuildContext context, Player player, Crew crew) {
         ),
       ),
     const SizedBox(height: 8),
-    Row(children: [
-      Expanded(child: Text(tr('Me rendre invisible', 'Make me invisible'), style: _strong)),
-      Switch(value: crew.hidden, activeTrackColor: Sea.teal, onChanged: crew.setHidden),
-    ]),
     Center(
       child: TextButton(
         onPressed: () async {
@@ -604,9 +600,9 @@ Future<void> showMate(BuildContext context, Player player, Mate first) {
                   RopeButton(label: tr('Regarder en direct', 'Watch live'), height: 54, fontSize: 18, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => showWatch(ctx, m.name)),
                   const SizedBox(height: 10),
                 ],
-                m.doing == MateDoing.coop
-                    ? RopeButton(label: tr('Le rejoindre en coop', 'Join them in co-op'), icon: 'crew', height: 54, fontSize: 18, onTap: () => showCoop(ctx, player, host: m.coopHost))
-                    : RopeButton(label: tr('Jouer en coop ensemble', 'Play co-op together'), icon: 'crew', height: 54, fontSize: 18, onTap: () => showCoop(ctx, player, invite: m)),
+                m.doing == MateDoing.coop || m.salon != null
+                    ? RopeButton(label: tr('Rejoindre son salon', 'Join their lobby'), icon: 'crew', height: 54, fontSize: 18, onTap: () => showCoop(ctx, player, host: m.groupHost))
+                    : RopeButton(label: tr('Plonger ensemble', 'Dive together'), icon: 'crew', height: 54, fontSize: 18, onTap: () => showCoop(ctx, player, invite: m)),
                 const SizedBox(height: 10),
               ],
               Row(children: [

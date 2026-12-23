@@ -14,6 +14,7 @@ import '../data/features.dart';
 import 'account_sheet.dart';
 import 'boss_book.dart';
 import 'coach.dart';
+import 'coop_screen.dart' show salonDive;
 import 'crew_chat.dart';
 import 'crew_deck.dart';
 import 'crew_sheet.dart';
@@ -106,6 +107,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     Wallet.listenable = widget.player;
     Wallet.read = () => (widget.player.gold, widget.player.scales, widget.player.pearls);
     Wallet.readNacre = () => widget.player.blackNacre;
+    salonDive = _dive;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // Retour de Google (navigateur) : le joueur attend sa partie, avant tout le reste.
       await finishGoogleReturn(context);
@@ -447,6 +449,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           context,
           player,
           DiveReport(
+            // Plongée lancée d'un salon : on y retourne, et le chef relance.
+            again: Crew.instance.salon == null,
+            chat: Crew.instance.salon != null,
             depth: outcome.maxDepth,
             catches: results,
             chests: rewards,

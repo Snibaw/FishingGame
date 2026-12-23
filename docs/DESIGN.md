@@ -248,8 +248,13 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Direct (`lib/game/live_view.dart`, `lib/state/live.dart`, `lib/ui/watch_screen.dart`, `server/live/`) :** depuis la
   fiche d'un équipier, « Regarder en direct » montre sa plongée (hameçon, poissons, dangers, prises, ferrage, ses skins)
   d'une plongée à l'autre ; le plongeur voit qui regarde. Il n'envoie huit photos de sa scène par seconde que tant que
-  quelqu'un regarde. Un joueur invisible n'est pas regardable et ne peut pas regarder. D'un combat de boss on voit le
+  quelqu'un regarde. D'un combat de boss on voit le
   boss, le doigt et la barre de capture, pas ses attaques.
+- **Salon (`lib/ui/coop_screen.dart`, `server/live/`) :** « Jouer à plusieurs » ouvre un groupe de 4 places avec deux
+  onglets, Plongée (d'office) et Niveaux de coop, et le chat d'équipage. Le chef (marqué sous sa place) choisit l'onglet,
+  lance, et peut nommer un autre chef ; s'il part, le suivant devient chef. « Lancer la plongée » : sa plongée commence
+  dès que les autres sont entrés (10 s au plus), ils la rejoignent sans demande, et après le bilan tout le monde revient
+  au salon.
 - **Plongée à plusieurs (`lib/game/team_dive.dart`, `lib/data/team_dive.dart`) :** depuis le direct, un équipier demande
   à plonger avec celui qui pêche ; accepté (3 invités au plus, donc 4 en tout), il dirige avec lui : l'hameçon vise la
   moyenne des doigts posés. Canne, cartes et pouvoirs sont ceux de l'hôte.

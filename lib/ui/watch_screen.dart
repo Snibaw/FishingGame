@@ -27,13 +27,15 @@ import 'dive_report.dart';
 import 'theme.dart';
 
 /// Regarder en direct la pêche d'un équipier. On reste là d'une plongée à l'autre.
-Future<void> showWatch(BuildContext context, String name, {LiveOpen? open}) {
+/// [salon] : la plongée du chef de mon groupe. Je la rejoins d'office, et l'écran se ferme avec elle.
+Future<void> showWatch(BuildContext context, String name, {LiveOpen? open, bool salon = false}) {
   Feel.play(Sfx.clic);
-  return Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WatchScreen(name: name, open: open)));
+  return Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WatchScreen(name: name, open: open, salon: salon)));
 }
 
 class WatchScreen extends StatefulWidget {
-  const WatchScreen({super.key, required this.name, this.open, this.token});
+  const WatchScreen({super.key, required this.name, this.open, this.token, this.salon = false});
+  final bool salon;
   final String name;
   final LiveOpen? open;
 
@@ -72,6 +74,9 @@ class _WatchScreenState extends State<WatchScreen> {
 
   /// Son jeu accepte des invités ; ma demande est partie ; il a dit oui.
   bool _joinable = false, _asked = false, _joined = false;
+
+  /// Je suis venu pour plonger avec lui : la demande part toute seule.
+  late bool _wantJoin = widget.salon;
 
   /// Contre un boss, son combat rejoué ici à l'identique.
   DiveGame? _fight;
@@ -203,6 +208,7 @@ class _WatchScreenState extends State<WatchScreen> {
             if (got.newBosses.isNotEmpty) tr('Première victoire contre ${got.newBosses.join(', ')} : un tirage de carte offert', 'First win against ${got.newBosses.join(', ')}: a free card draw'),
           ],
           again: false,
+          chat: true,
         ));
   }
 
@@ -212,6 +218,14 @@ class _WatchScreenState extends State<WatchScreen> {
     _earnedTimer = Timer(const Duration(seconds: 8), () {
       if (mounted) setState(() => _earned = null);
     });
+  }
+
+  /// Le bilan de la plongée partagée est à l'écran.
+  bool _paying = false;
+
+  /// Plongée de salon finie : retour au salon.
+  void _back() {
+    if (widget.salon && mounted && !_paying && ModalRoute.of(context)?.isCurrent == true) Navigator.of(context).pop();
   }
 
   /// Secondes passées à attendre une image alors que l'ami plonge.
@@ -279,6 +293,7 @@ class _WatchScreenState extends State<WatchScreen> {
             _game!.watch(m);
           }
           if (_team(m)) rebuild = true;
+          if (_wantJoin && _joinable && !_joined && !_asked) _join();
           if (rebuild) setState(() {});
         } catch (_) {
           // Photo d'une version trop différente : on attend la suivante.
@@ -292,6 +307,7 @@ class _WatchScreenState extends State<WatchScreen> {
           _down = false;
           _catches = const [];
         });
+        _back();
       // Coupure : le groupe me rend ma place au retour (« joined »), et le combat en cours repart du début.
       case 'cut':
         setState(() {
@@ -305,6 +321,8 @@ class _WatchScreenState extends State<WatchScreen> {
           _joined = m['ok'] == true;
           _asked = false;
         });
+        // Accepté ou refusé : on ne redemande pas tout seul.
+        _wantJoin = false;
         if (!_joined) _earn(m['full'] == true ? tr('Sa plongée est complète.', 'The dive is full.') : tr('${widget.name} préfère plonger sans aide.', '${widget.name} would rather dive alone.'));
       case 'k':
         try {
@@ -314,7 +332,11 @@ class _WatchScreenState extends State<WatchScreen> {
           setState(() => _fight = null);
         }
       case 'end':
-        _paid(m).catchError((_) {});
+        _paying = true;
+        _paid(m).catchError((_) {}).whenComplete(() {
+          _paying = false;
+          _back();
+        });
       case 'crew':
         if (m['points'] case final num points) _earn(tr('+$points XP d\'équipage', '+$points crew XP'));
       case 'no':
@@ -360,13 +382,13 @@ class _WatchScreenState extends State<WatchScreen> {
   String get _waiting {
     final name = widget.name, mate = _mate;
     if (_refused != null) return _refused!;
-    if (crew.hidden) return tr('Tu es en mode invisible : $name ne peut pas savoir que tu regardes. Désactive-le dans ton équipage.', 'You\'re invisible, so $name can\'t know you\'re watching. Turn it off in your crew.');
     if (mate == null || !mate.online) return tr('$name n\'est plus là.', '$name has left.');
     if (_diving) {
       return _waited < 15
           ? tr('$name plonge, l\'image arrive…', '$name is diving, the picture is coming…')
           : tr('Rien n\'arrive. $name doit peut-être mettre son jeu à jour.', 'Nothing is coming. $name may need to update the game.');
     }
+    if (_wantJoin) return tr('$name lance la plongée, l\'image arrive…', '$name is starting the dive, the picture is coming…');
     return tr('$name n\'est pas en plongée. Reste ici : la prochaine s\'affichera toute seule.', '$name isn\'t diving. Stay here: the next dive will show up on its own.');
   }
 

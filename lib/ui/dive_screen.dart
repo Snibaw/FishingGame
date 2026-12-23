@@ -66,10 +66,29 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
       if (t.tick.isEven && Crew.instance.aboard.isNotEmpty) Crew.instance.beat();
     });
     HardwareKeyboard.instance.addHandler(_onKey);
+    // Plongée de salon : elle attend que l'équipage soit entré, dix secondes au plus.
+    if (_expected.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => game.loaded.then((_) {
+            if (mounted && _waiting.value) game.pauseEngine();
+          }));
+      _waitTimer = Timer(const Duration(seconds: 10), _go);
+    }
     if (widget.boss case final b?) {
       // Le jeu connaît sa taille une fois affiché.
       WidgetsBinding.instance.addPostFrameCallback((_) => game.loaded.then((_) => game.startBossTrial(b)));
     }
+  }
+
+  late final List<String> _expected = widget.stats.weekly || widget.boss != null ? const [] : Crew.instance.salonMates;
+  late final ValueNotifier<bool> _waiting = ValueNotifier(_expected.isNotEmpty);
+  Timer? _waitTimer;
+
+  /// L'équipage est là (ou on ne l'attend plus) : la plongée commence.
+  void _go() {
+    _waitTimer?.cancel();
+    if (!mounted || !_waiting.value) return;
+    _waiting.value = false;
+    if (!_paused) game.resumeEngine();
   }
 
   late final Timer _report;
@@ -85,6 +104,8 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     if (!mounted) return;
     final from = m['from'];
     switch (m['a']) {
+      case 'ask' when from is String && !game.stats.weekly && Crew.instance.salonMates.contains(from):
+        _accept(from, true);
       case 'ask' when from is String && !game.stats.weekly:
         Feel.play(Sfx.clic);
         _asking.value = from;
@@ -96,6 +117,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
           game.helpers[name] = Helper();
         }
         game.resendFight();
+        if (_expected.every(game.helpers.containsKey)) _go();
       case 'h' when from is String:
         if (m case {'x': num x, 'y': num y, 'd': num d}) game.helperMoved(from, x.toDouble(), y.toDouble(), d == 1);
       case 'i' when from is String:
@@ -111,9 +133,14 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     if (name == null) return;
     _askTimer?.cancel();
     _asking.value = null;
+    _accept(name, yes);
+  }
+
+  void _accept(String name, bool yes) {
     if (yes) {
       game.helpers[name] = Helper();
       game.resendFight();
+      if (_expected.every(game.helpers.containsKey)) _go();
     }
     _cast.tell({'a': 'ok', 'to': name, 'yes': yes});
   }
@@ -156,6 +183,8 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     _cast.dispose();
     _askTimer?.cancel();
     _asking.dispose();
+    _waitTimer?.cancel();
+    _waiting.dispose();
     _cheerTimer?.cancel();
     _cheer.dispose();
     WidgetsBinding.instance.removeObserver(this);
@@ -220,6 +249,26 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
                           Expanded(child: RopeButton(label: tr('Accepter', 'Accept'), height: 46, fontSize: 16, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => _answer(true))),
                         ]),
                       ]),
+                    ),
+            ),
+          ),
+          Positioned.fill(
+            child: ValueListenableBuilder(
+              valueListenable: _waiting,
+              builder: (_, waiting, _) => !waiting
+                  ? const SizedBox.shrink()
+                  : GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {},
+                      child: Center(
+                        child: Parchment(
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            Text(tr('On attend l\'équipage…', 'Waiting for the crew…'), style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 17)),
+                            const SizedBox(height: 10),
+                            RopeButton(label: tr('Plonger sans attendre', 'Dive now'), width: 230, height: 46, fontSize: 16, onTap: _go),
+                          ]),
+                        ),
+                      ),
                     ),
             ),
           ),
@@ -322,7 +371,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
       Navigator.of(context).pop();
     } else {
       game.pointerUp();
-      game.resumeEngine();
+      if (!_waiting.value) game.resumeEngine();
     }
   }
 
@@ -331,7 +380,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     if (state == AppLifecycleState.resumed) {
       game.pointerUp();
       // La pause reste active tant que le menu est ouvert.
-      if (!_paused) game.resumeEngine();
+      if (!_paused && !_waiting.value) game.resumeEngine();
     } else {
       game.pauseEngine();
     }

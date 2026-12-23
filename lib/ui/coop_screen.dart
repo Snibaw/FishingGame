@@ -19,14 +19,19 @@ import '../state/player.dart';
 import '../game/sprites.dart';
 import 'account_sheet.dart' show askSure, tryOnline;
 import 'cards_sheet.dart' show CardToken;
+import 'crew_chat.dart';
 import 'crew_sheet.dart' show CharacterPicture;
 import 'theme.dart';
+import 'watch_screen.dart';
 
 const _soft = TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 14.5, height: 1.25);
 const _strong = TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16);
 const _light = TextStyle(color: Colors.white, fontWeight: FontWeight.w900, shadows: [Shadow(color: Color(0x99052338), blurRadius: 5)]);
 
 bool _open = false;
+
+/// Ma plongée ordinaire, lancée depuis le salon : c'est l'accueil qui sait la mener jusqu'au bilan.
+Future<void> Function()? salonDive;
 
 /// Le mode coop : mon groupe, ou celui de [host] si je rejoins un ami.
 Future<void> showCoop(BuildContext context, Player player, {String? host, Mate? invite}) async {
@@ -40,6 +45,9 @@ Future<void> showCoop(BuildContext context, Player player, {String? host, Mate? 
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CoopScreen(player: player, room: room)));
   } finally {
     _open = false;
+    Crew.instance
+      ..salon = null
+      ..salonMates = const [];
     room.dispose();
   }
 }
@@ -59,6 +67,38 @@ class _CoopScreenState extends State<CoopScreen> {
   bool _first = false;
   (String, String)? _sign;
   Timer? _signTimer;
+
+  /// Le chat suit l'écran (onglet, clavier) sans repartir de zéro.
+  final _chat = GlobalKey();
+
+  /// La dernière plongée du groupe suivie, et si c'est moi qui viens d'en lancer une.
+  int _dived = 0;
+  bool _launching = false, _away = false;
+
+  /// Le chef lance : je le suis en direct. Si c'est moi, ma plongée commence.
+  Future<void> _follow() async {
+    final d = room.diving;
+    if (d == null || d.n == _dived || _away || !mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    _dived = d.n;
+    _away = true;
+    try {
+      if (d.by != room.me) {
+        await showWatch(context, d.by, salon: true);
+      } else if (_launching) {
+        _launching = false;
+        await Sprites.focus(widget.player.world);
+        await salonDive?.call();
+        room.surface();
+      } else {
+        // Revenu après avoir fermé le jeu en pleine plongée.
+        room.surface();
+      }
+    } finally {
+      _away = false;
+    }
+    // Le chef a pu relancer pendant que je lisais mon bilan.
+    if (mounted) unawaited(_follow());
+  }
 
   /// Déjà invités pendant cette visite.
   final Set<String> _asked = {};
@@ -92,7 +132,14 @@ class _CoopScreenState extends State<CoopScreen> {
   CoopPhase _before = CoopPhase.joining;
   void _news() {
     if (!mounted) return;
-    Crew.instance.doing(MateDoing.coop, what: '${room.here}:${room.host}', depth: room.level);
+    final crew = Crew.instance;
+    if (room.phase != CoopPhase.joining && room.phase != CoopPhase.closed) {
+      crew.salon = room.host;
+      crew.salonMates = [for (final m in room.mates) if (m.here && m.name != room.me) m.name];
+    }
+    // Pendant une plongée, c'est elle qui dit ce que je fais.
+    if (!_away) crew.doing(MateDoing.coop, what: '${room.here}:${room.host}', depth: room.level);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _follow());
     if (room.phase != _before) {
       if (room.phase == CoopPhase.lost) {
         Feel.play(Sfx.echappe);
@@ -203,9 +250,16 @@ class _CoopScreenState extends State<CoopScreen> {
     final missing = [for (final m in room.mates) if (m.won & (1 << (level.number - 1)) == 0) m.name == room.me ? tr('toi', 'you') : m.name];
     final lowest = room.mates.map((m) => min(m.next, coopLevels.length)).fold(coopLevels.length, min);
     final gains = p.coop.gains(level);
+    final chat = Crew.instance.joined ? CrewChatBox(key: _chat) : null;
+    // Clavier ouvert : la place va au chat.
+    if (chat != null && MediaQuery.viewInsetsOf(context).bottom > 0) {
+      return Padding(padding: const EdgeInsets.fromLTRB(8, 60, 8, 8), child: Column(children: [Expanded(child: chat)]));
+    }
     return Column(children: [
       const SizedBox(height: 12),
-      Text(tr('Mode coop', 'Co-op'), style: _light.copyWith(fontSize: 28, fontFamily: 'serif')),
+      Text(tr('À plusieurs', 'Together'), style: _light.copyWith(fontSize: 28, fontFamily: 'serif')),
+      const SizedBox(height: 8),
+      _modes(),
       const SizedBox(height: 12),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -215,9 +269,10 @@ class _CoopScreenState extends State<CoopScreen> {
       ),
       const SizedBox(height: 12),
       Expanded(
+        flex: room.dive ? 2 : 3,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: WoodPanel(
+          child: room.dive ? _divePanel() : WoodPanel(
             padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
             child: ListView(padding: EdgeInsets.zero, children: [
               if (room.lead && room.mates.length > 1 && lowest != room.top) ...[
@@ -265,28 +320,89 @@ class _CoopScreenState extends State<CoopScreen> {
           ),
         ),
       ),
+      if (chat != null) Expanded(flex: room.dive ? 3 : 2, child: Padding(padding: const EdgeInsets.fromLTRB(8, 8, 8, 0), child: chat)),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
         child: room.here < 2
             ? RopeButton(label: tr('Inviter un ami', 'Invite a friend'), height: 60, fontSize: 21, onTap: _invite)
+            : room.dive && room.diving != null && room.diving!.by != room.me
+                ? RopeButton(label: tr('Rejoindre la plongée', 'Join the dive'), height: 60, fontSize: 21, onTap: () {
+                    _dived = 0;
+                    unawaited(_follow());
+                  })
             : room.lead
-                ? RopeButton(label: tr('C\'est parti !', 'Let\'s go!'), height: 60, fontSize: 22, serif: true, onTap: room.start)
+                ? RopeButton(label: room.dive ? tr('Lancer la plongée', 'Start the dive') : tr('C\'est parti !', 'Let\'s go!'), height: 60, fontSize: 22, serif: true, onTap: room.dive ? _launch : room.start)
                 : Parchment(
                     child: Text(
                         room.busy
                             ? tr('Tu entres au prochain essai.', 'You join on the next try.')
-                            : tr('${room.mates.first.name} choisit le niveau et lance.', '${room.mates.first.name} picks the level and starts.'),
+                            : room.dive
+                                ? tr('${room.mates.first.name} lance la plongée.', '${room.mates.first.name} starts the dive.')
+                                : tr('${room.mates.first.name} choisit le niveau et lance.', '${room.mates.first.name} picks the level and starts.'),
                         textAlign: TextAlign.center,
                         style: _strong)),
       ),
     ]);
   }
 
+  void _launch() {
+    _launching = true;
+    room.launchDive();
+  }
+
+  /// Plongée (la pêche du chef, à plusieurs) ou niveaux de coop : le chef choisit pour le groupe.
+  Widget _modes() => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(children: [
+          for (final (i, (label, dive)) in [(tr('Plongée', 'Dive'), true), (tr('Niveaux', 'Levels'), false)].indexed) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(
+              child: RopeButton(
+                  label: label,
+                  height: 44,
+                  fontSize: 17,
+                  color: room.dive == dive ? Sea.coral : Sea.teal,
+                  shadow: room.dive == dive ? Sea.coralShadow : Sea.tealShadow,
+                  onTap: room.lead ? () => room.mode(dive: dive) : null),
+            ),
+          ],
+        ]),
+      );
+
+  Widget _divePanel() {
+    final chief = room.mates.first.name, mine = room.lead;
+    return WoodPanel(
+      padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
+      child: ListView(padding: EdgeInsets.zero, children: [
+        Text(mine ? tr('Ta plongée', 'Your dive') : tr('La plongée de $chief', '$chief\'s dive'), textAlign: TextAlign.center, style: Sea.titleStyle.copyWith(fontSize: 23)),
+        const SizedBox(height: 6),
+        Text(
+            mine
+                ? tr('Ta canne, tes cartes, ton monde. Tout le monde dirige l\'hameçon et affronte les boss avec toi.', 'Your rod, your cards, your world. Everyone steers the hook and fights the bosses with you.')
+                : tr('Sa canne, ses cartes, son monde. Tu diriges l\'hameçon et affrontes les boss avec l\'équipe.', 'Their rod, their cards, their world. You steer the hook and fight the bosses with the team.'),
+            textAlign: TextAlign.center,
+            style: _soft.copyWith(fontSize: 15.5)),
+        const SizedBox(height: 10),
+        Text(tr('Chacun gagne selon ses propres records, et de l\'XP d\'équipage.', 'Everyone earns by their own records, plus crew XP.'), textAlign: TextAlign.center, style: _soft),
+        if (mine && room.mates.length > 1) ...[
+          const SizedBox(height: 10),
+          Text(tr('Touche un équipier pour le nommer chef : il lancera alors sa propre plongée.', 'Tap a crewmate to make them leader: they\'ll then start their own dive.'), textAlign: TextAlign.center, style: _soft),
+        ],
+      ]),
+    );
+  }
+
+  Future<void> _promote(String name) async {
+    if (await askSure(context, tr('Nommer $name chef ?', 'Make $name leader?'), tr('C\'est $name qui choisira et lancera.', '$name will choose and start.'), tr('Nommer', 'Make leader')) && mounted) {
+      room.chief(name);
+    }
+  }
+
   Widget _seat(int i) {
     final m = i < room.mates.length ? room.mates[i] : null;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: m == null ? _invite : null,
+      onTap: m == null ? _invite : (room.lead && m.name != room.me && m.here ? () => _promote(m.name) : null),
       child: Column(children: [
         Container(
           width: 72,
@@ -298,7 +414,14 @@ class _CoopScreenState extends State<CoopScreen> {
         ),
         const SizedBox(height: 4),
         Text(m == null ? tr('Inviter', 'Invite') : (m.name == room.me ? tr('Toi', 'You') : m.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: _light.copyWith(fontSize: 14)),
-        if (m != null) Text(tr('Niveau ${min(m.next, coopLevels.length)}', 'Level ${min(m.next, coopLevels.length)}'), style: _light.copyWith(fontSize: 12.5, color: const Color(0xFFD6F3FA))),
+        if (m != null)
+          Text(
+              i == 0
+                  ? tr('Chef', 'Leader')
+                  : room.dive
+                      ? tr('Prêt', 'Ready')
+                      : tr('Niveau ${min(m.next, coopLevels.length)}', 'Level ${min(m.next, coopLevels.length)}'),
+              style: _light.copyWith(fontSize: 12.5, color: const Color(0xFFD6F3FA))),
       ]),
     );
   }

@@ -141,6 +141,6 @@ const crewSigns = [
   Tr('Salut !', 'Hi!'),
   Tr('Bien joué !', 'Nice one!'),
   // L'invitation en coop s'ouvre au lieu de s'afficher. Les signes qu'on choisit sont avant elle.
-  Tr('Viens en coop !', 'Join me in co-op!'),
+  Tr('Viens jouer avec moi !', 'Come play with me!'),
   Tr('Je t\'offre un petit coffre !', 'I\'m sending you a small chest!'),
 ];

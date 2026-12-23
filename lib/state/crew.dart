@@ -28,6 +28,7 @@ class Mate {
         doing = MateDoing.values.where((d) => d.name == _map(j['state'])['k']).firstOrNull ?? MateDoing.home,
         depth = _whole(_map(j['state'])['d']),
         what = _map(j['state'])['w'] is String ? _map(j['state'])['w'] as String : '',
+        salon = _map(j['state'])['r'] is String ? _map(j['state'])['r'] as String : null,
         depths = _depths(_map(j['look'])['b'], j['best']);
 
   /// Son marin, son bateau et sa canne (noms de skins).
@@ -38,6 +39,12 @@ class Mate {
 
   /// Profondeur en mètres (plongée), ou niveau (coop).
   final int depth;
+
+  /// Le salon où il est (le nom qui permet de l'y rejoindre), même pendant qu'il plonge.
+  final String? salon;
+
+  /// Le nom par lequel on rejoint son groupe.
+  String get groupHost => salon ?? (doing == MateDoing.coop ? coopHost : name);
 
   /// Menu ouvert, boss affronté ; en coop, « nombre de joueurs:chef du groupe ».
   final String what;
@@ -75,7 +82,7 @@ class Crew extends ChangeNotifier {
   Player? _player;
   Player? get player => _player;
   SharedPreferences? _prefs;
-  static const _cacheKey = 'equipage_vu', _hiddenKey = 'equipage_invisible', _chatKey = 'equipage_chat_lu';
+  static const _cacheKey = 'equipage_vu', _chatKey = 'equipage_chat_lu';
 
   String? name;
   int points = 0;
@@ -117,15 +124,6 @@ class Crew extends ChangeNotifier {
   Iterable<Mate> get others => mates.where((m) => !m.me);
   List<Mate> get aboard => [for (final m in others) if (m.online) m];
 
-  /// Invisible : les autres me voient endormi.
-  bool hidden = false;
-  void setHidden(bool v) {
-    hidden = v;
-    _prefs?.setBool(_hiddenKey, v);
-    notifyListeners();
-    beat();
-  }
-
   Timer? _timer;
   bool _awake = false;
 
@@ -134,7 +132,6 @@ class Crew extends ChangeNotifier {
   Future<void> start(Player p) async {
     _player = p;
     final prefs = _prefs = await SharedPreferences.getInstance();
-    hidden = prefs.getBool(_hiddenKey) ?? false;
     _chatRead = prefs.getInt(_chatKey) ?? 0;
     try {
       // Le dernier équipage connu, sans personne à bord : l'écran n'est pas vide hors ligne.
@@ -202,13 +199,18 @@ class Crew extends ChangeNotifier {
   Timer? _soon;
   bool _busy = false;
 
+  /// Le salon où je suis, et les autres qui y sont : leur demande de plonger avec moi est acceptée d'office,
+  /// et mon direct s'ouvre pour eux sans attendre leur signe de vie.
+  String? salon;
+  List<String> salonMates = const [];
+
   Future<void> beat() async {
     _soon?.cancel();
     _soon = null;
     if (!_awake || _busy || _player == null || !_online.signedIn) return;
     _busy = true;
     try {
-      final state = hidden || !joined ? null : {'k': _doing.name, if (_what != '') 'w': _what, if (_depth > 0) 'd': _depth};
+      final state = !joined ? null : {'k': _doing.name, if (_what != '') 'w': _what, if (salon != null) 'r': salon, if (_depth > 0) 'd': _depth};
       // « g » : ce jeu sait recevoir les coffres offerts.
       final totals = joined ? _player!.crew.weekTotals() : null;
       final news = totals != null && jsonEncode(totals) != _sentTotals;

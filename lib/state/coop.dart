@@ -34,6 +34,12 @@ class CoopRoom extends ChangeNotifier {
   List<CoopMate> mates = const [];
   int level = 1, top = 1;
 
+  /// Plongée à plusieurs (celle du chef) ou niveaux de coop. Un serveur d'avant le salon ne fait que des niveaux.
+  bool dive = false;
+
+  /// La plongée du groupe en cours : qui la mène, et son numéro.
+  ({String by, int n})? diving;
+
   /// Pourquoi le groupe s'est fermé, ou la connexion est coupée.
   String? problem;
 
@@ -176,6 +182,9 @@ class CoopRoom extends ChangeNotifier {
         problem = null;
         level = (j['level'] as num).toInt();
         top = min(coopLevels.length, (j['top'] as num).toInt());
+        dive = j['mode'] == 'dive';
+        final d = j['diving'];
+        diving = d is Map ? (by: d['by'] as String, n: (d['n'] as num).toInt()) : null;
         mates = [
           for (final m in (j['players'] as List).cast<Map<String, dynamic>>())
             (name: m['name'] as String, character: _face(m['look']), next: (m['next'] as num).toInt(), won: (m['won'] as num).toInt(), here: m['here'] == true),
@@ -272,4 +281,8 @@ class CoopRoom extends ChangeNotifier {
   void start() => _say({'a': 'start'});
   void stop() => _say({'a': 'stop'});
   void sign(int kind) => _say({'a': 'sign', 'kind': kind});
+  void mode({required bool dive}) => _say({'a': 'mode', 'mode': dive ? 'dive' : 'levels'});
+  void chief(String name) => _say({'a': 'chief', 'name': name});
+  void launchDive() => _say({'a': 'dive'});
+  void surface() => _say({'a': 'surface'});
 }

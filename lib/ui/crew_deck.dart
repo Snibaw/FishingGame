@@ -86,8 +86,9 @@ class _CrewDeckState extends State<CrewDeck> {
 
   /// Un ami m'attend en coop.
   Future<void> _invited(String who) async {
-    if (await askSure(context, tr('$who t\'invite en coop', '$who invites you to co-op'), tr('Des niveaux courts à réussir ensemble, sans cartes.', 'Short levels to beat together, without cards.'), tr('J\'y vais !', 'I\'m in!')) && mounted) {
-      await showCoop(context, widget.player, host: who);
+    if (await askSure(context, tr('$who t\'invite dans son salon', '$who invites you to their lobby'), tr('Pour plonger à plusieurs, ou jouer les niveaux de coop.', 'To dive together, or play the co-op levels.'), tr('J\'y vais !', 'I\'m in!')) && mounted) {
+      final mate = crew.others.where((m) => m.name == who).firstOrNull;
+      await showCoop(context, widget.player, host: mate?.groupHost ?? who);
     }
     crew.closeInvite(who);
     _nextSign();

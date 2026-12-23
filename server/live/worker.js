@@ -29,6 +29,12 @@ export class Room extends DurableObject {
   players = [];
   level = 1;
 
+  /// « dive » : on se prépare à plonger ensemble (la plongée du chef) ; « levels » : les niveaux de coop.
+  /// [diving] : la plongée en cours du groupe, { by, n }.
+  mode = 'dive';
+  diving = null;
+  dives = 0;
+
   /// lobby : on choisit ; run : un essai en cours ; lost : un joueur touché, l'essai suivant arrive ; won : réussi.
   phase = 'lobby';
   run = null;
@@ -244,7 +250,7 @@ export class Room extends DurableObject {
   tellRoom() {
     this.level = Math.min(this.level, this.top);
     this.tell({
-      a: 'room', level: this.level, top: this.top, phase: this.phase,
+      a: 'room', level: this.level, top: this.top, phase: this.phase, mode: this.mode, diving: this.diving,
       players: this.players.map((p) => ({ name: p.name, look: p.look, next: p.next, won: p.won, here: !!p.ws })),
     });
   }
@@ -259,6 +265,7 @@ export class Room extends DurableObject {
     }
     const lead = this.players[0] === p, run = this.run;
     const live = this.phase === 'run' && m.n === run?.n;
+    const idle = this.phase === 'lobby' || this.phase === 'won';
     switch (m.a) {
       case 'ping':
         return this.send(p, { a: 'ping', c: m.c, s: Date.now() });
@@ -266,13 +273,39 @@ export class Room extends DurableObject {
         // L'hameçon d'un joueur : simplement transmis aux autres.
         if (live) this.tell({ a: 'p', i: run.names.indexOf(p.name), x: m.x, y: m.y }, p);
         return;
+      case 'mode':
+        if (!lead || !idle || (m.mode !== 'dive' && m.mode !== 'levels')) return;
+        this.mode = m.mode;
+        this.phase = 'lobby';
+        return this.tellRoom();
+      case 'chief': {
+        // Le chef passe la main : le nouveau passe en tête.
+        const next = this.players.find((x) => x.name === m.name && x.ws);
+        if (!lead || !idle || !next || next === p) return;
+        this.players = [next, ...this.players.filter((x) => x !== next)];
+        return this.tellRoom();
+      }
+      case 'dive':
+        // Le chef lance sa plongée : les autres la rejoignent par le direct.
+        if (!lead || !idle || this.mode !== 'dive' || this.here.length < 2) return;
+        this.diving = { by: p.name, n: ++this.dives };
+        return this.tellRoom();
+      case 'surface':
+        if (this.diving?.by !== p.name) return;
+        this.diving = null;
+        return this.tellRoom();
       case 'pick':
         if (!lead || this.phase === 'run' || this.phase === 'lost' || !Number.isInteger(m.level)) return;
+        // Un jeu d'avant le salon ne connaît que les niveaux.
+        this.mode = 'levels';
         this.level = Math.max(1, Math.min(this.top, m.level));
         this.phase = 'lobby';
         return this.tellRoom();
       case 'start':
-        if (lead && this.here.length > 1 && (this.phase === 'lobby' || this.phase === 'won')) this.go(FIRST_START);
+        if (lead && this.here.length > 1 && idle) {
+          this.mode = 'levels';
+          this.go(FIRST_START);
+        }
         return;
       case 'stop':
         if (lead && this.phase !== 'lobby') this.toLobby();
@@ -356,6 +389,7 @@ export class Room extends DurableObject {
     setTimeout(() => {
       if (p.ws || !this.players.includes(p)) return;
       this.players = this.players.filter((x) => x !== p);
+      if (this.diving?.by === p.name) this.diving = null;
       if (!this.players.length) {
         clearTimeout(this.timer);
         this.phase = 'lobby';

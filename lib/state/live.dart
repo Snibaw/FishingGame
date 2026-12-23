@@ -121,9 +121,10 @@ class LiveCast {
 
   void _check() {
     final me = Online.instance.playerName, token = Online.instance.token;
-    final names = _crew.hidden || me == null
+    final names = me == null
         ? const <String>[]
-        : [for (final m in _crew.aboard) if (m.doing == MateDoing.watch && m.what == me) m.name];
+        // Ceux du salon sont attendus sans que leur signe de vie soit arrivé.
+        : {..._crew.salonMates, for (final m in _crew.aboard) if (m.doing == MateDoing.watch && m.what == me) m.name}.toList();
     if (!listEquals(names, viewers.value)) viewers.value = names;
     if (names.isEmpty || token == null) {
       _link?.close();
