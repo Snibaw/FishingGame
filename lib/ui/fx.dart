@@ -1653,14 +1653,48 @@ class _AscensionFxState extends State<_AscensionFx> with TickerProviderStateMixi
   }
 }
 
+/// « Améliorer » et son prix en perles, grisé quand ce n'est pas possible.
+class CardUpgradeButton extends StatelessWidget {
+  const CardUpgradeButton({super.key, required this.player, required this.card, required this.onTap});
+  final Player player;
+  final CardDef card;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cost = player.cardUpgradeCost(card.id);
+    final can = player.canUpgradeCard(card.id);
+    return RopeButton(
+      label: cost == null ? tr('Niveau maximum', 'Max level') : tr('Améliorer', 'Upgrade'),
+      width: 240,
+      height: 58,
+      color: can ? Sea.teal : const Color(0xFF7D9BA3),
+      shadow: can ? Sea.tealShadow : const Color(0xFF5E7A82),
+      trailing: cost == null
+          ? null
+          : Row(mainAxisSize: MainAxisSize.min, children: [
+              const SizedBox(width: 10),
+              const GameIcon('pearl', size: 24),
+              const SizedBox(width: 3),
+              Text('${cost.$2}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17)),
+            ]),
+      onTap: onTap,
+    );
+  }
+}
+
 /// Amélioration d'une carte : elle arrive, se retourne en brillant, puis montre son nouveau niveau.
-Future<void> showCardUpgradeFx(BuildContext context, CardDef card, int before, int after) =>
-    _overlay(context, _CardUpgradeFx(card, before, after));
+/// Avec [player] et [button] (la place du bouton « Améliorer » à l'écran), ce bouton reste là pendant l'animation :
+/// chaque tape dessus la passe et lance l'amélioration suivante.
+Future<void> showCardUpgradeFx(BuildContext context, CardDef card, int before, int after, {Player? player, Rect? button}) =>
+    _overlay(context, _CardUpgradeFx(card, before, after, player, button));
 
 class _CardUpgradeFx extends StatefulWidget {
-  const _CardUpgradeFx(this.card, this.before, this.after);
+  const _CardUpgradeFx(this.card, this.before, this.after, this.player, this.button);
   final CardDef card;
   final int before, after;
+  final Player? player;
+  final Rect? button;
 
   @override
   State<_CardUpgradeFx> createState() => _CardUpgradeFxState();
@@ -1670,6 +1704,23 @@ class _CardUpgradeFxState extends State<_CardUpgradeFx> with TickerProviderState
   late final AnimationController _in = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..forward();
   late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(seconds: 20))..repeat();
   bool _flipped = false;
+  late int _before = widget.before, _after = widget.after;
+
+  /// Tape sur le bouton. Quand la série est finie, elle ne fait rien (et ne ferme pas l'écran).
+  void _next() {
+    final p = widget.player!, id = widget.card.id;
+    if (!p.canUpgradeCard(id)) return;
+    setState(() {
+      _before = p.cardLevel(id);
+      p.upgradeCard(id);
+      _after = p.cardLevel(id);
+    });
+    _flipped = false;
+    Feel.medium();
+    Feel.play(Sfx.clic);
+    // La carte est déjà là : elle se retourne tout de suite.
+    _in.forward(from: 0.3);
+  }
 
   @override
   void initState() {
@@ -1716,8 +1767,14 @@ class _CardUpgradeFxState extends State<_CardUpgradeFx> with TickerProviderState
               children: [
                 Positioned.fill(child: CustomPaint(painter: SunburstPainter(_spin.value * 2 * pi * 5, color.withValues(alpha: 0.5 * enter), rays: 16))),
                 Positioned.fill(child: CustomPaint(painter: BurstPainter(((t - 0.45) * 1.8).clamp(0.0, 1.0), [color, Colors.white, const Color(0xFFFFD166)], count: 50, seed: 11))),
-                Center(
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                // Au-dessus du bouton, sans jamais le recouvrir.
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: widget.button == null ? 0 : MediaQuery.paddingOf(context).top,
+                  bottom: widget.button == null ? 0 : null,
+                  height: widget.button == null ? null : max(0.0, widget.button!.top - MediaQuery.paddingOf(context).top - 8),
+                  child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisSize: MainAxisSize.min, children: [
                     Transform.scale(
                       scale: 0.5 + 0.5 * enter,
                       child: Transform(
@@ -1730,7 +1787,7 @@ class _CardUpgradeFxState extends State<_CardUpgradeFx> with TickerProviderState
                             borderRadius: BorderRadius.circular(16),
                             boxShadow: [BoxShadow(color: Colors.white.withValues(alpha: 0.8 * glow), blurRadius: 40, spreadRadius: 6)],
                           ),
-                          child: CardFace(card: widget.card, width: w, level: showNew ? widget.after : widget.before),
+                          child: CardFace(card: widget.card, width: w, level: showNew ? _after : _before),
                         ),
                       ),
                     ),
@@ -1739,11 +1796,13 @@ class _CardUpgradeFxState extends State<_CardUpgradeFx> with TickerProviderState
                       opacity: text,
                       child: Column(children: [
                         Text(tr('CARTE AMÉLIORÉE', 'CARD UPGRADED'), style: TextStyle(color: Colors.white70, fontSize: 16, letterSpacing: 4, fontWeight: FontWeight.w800)),
-                        Text(tr('Niveau ${widget.after}', 'Level ${widget.after}'), style: const TextStyle(color: Color(0xFFFFD166), fontSize: 40, fontWeight: FontWeight.w900)),
+                        Text(tr('Niveau $_after', 'Level $_after'), style: const TextStyle(color: Color(0xFFFFD166), fontSize: 40, fontWeight: FontWeight.w900)),
                       ]),
                     ),
-                  ]),
+                  ]))),
                 ),
+                if (widget.button case final r?)
+                  Positioned.fromRect(rect: r, child: CardUpgradeButton(player: widget.player!, card: widget.card, onTap: _next)),
               ],
             );
           },
