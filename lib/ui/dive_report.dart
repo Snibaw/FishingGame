@@ -308,7 +308,7 @@ class _Mastery extends StatelessWidget {
   @override
   Widget build(BuildContext context) => c.species.boss
       ? const SizedBox.shrink()
-      : MasteryBadge(count: player.bestiary[c.species.id]?.count ?? 0, up: c.masteryUp);
+      : MasteryBadge(species: c.species, count: player.bestiary[c.species.id]?.count ?? 0, up: c.masteryUp);
 }
 
 /// La prise mise en avant. Un toucher montre sa fiche en grand, avec la taille comparée.

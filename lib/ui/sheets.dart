@@ -713,7 +713,7 @@ class _LootSpecies extends StatelessWidget {
                         style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13.5))),
                 SizedBox(
                     width: 92,
-                    child: MasteryBadge(count: list.map((c) => c.speciesCount).reduce(max), up: list.any((c) => c.masteryUp))),
+                    child: MasteryBadge(species: s, count: list.map((c) => c.speciesCount).reduce(max), up: list.any((c) => c.masteryUp))),
               ]),
             ),
         ]),
@@ -1709,7 +1709,8 @@ Future<bool?> showUpdateDialog(BuildContext context, NewVersion v) async {
 }
 
 /// Carte des régions : une coupe de l'océan, de la surface à la fosse, avec ce qu'on y a trouvé.
-Future<void> showRegionMap(BuildContext context, Player player) {
+Future<void> showRegionMap(BuildContext context, Player player, {int? world}) {
+  final w = world ?? player.world;
   Feel.play(Sfx.clic);
   return showWoodSheet(
     context: context,
@@ -1720,15 +1721,18 @@ Future<void> showRegionMap(BuildContext context, Player player) {
         controller: scroll,
         padding: const EdgeInsets.fromLTRB(14, 16, 14, 24),
         children: [
-          Text(tr('Carte des régions', 'Map of the regions'), style: Sea.titleStyle, textAlign: TextAlign.center),
-          Text(tr('${Player.worldNames[player.world]}, ton record : ${player.worldBest.round()} m', '${Player.worldNames[player.world]}, your record: ${player.worldBest.round()} m'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 36),
+            child: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Carte des régions', 'Map of the regions'), style: Sea.titleStyle)),
+          ),
+          Text(tr('${Player.worldNames[w]}, ton record : ${player.bestDepthOf(w).round()} m', '${Player.worldNames[w]}, your record: ${player.bestDepthOf(w).round()} m'),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(18),
             child: Column(children: [
-              for (final z in Zone.of(player.world).where((z) => z.top < abyssDepth || player.abyssUnlockedOf(player.world)))
+              for (final z in Zone.of(w).where((z) => z.top < abyssDepth || player.abyssUnlockedOf(w)))
                 _RegionBand(player: player, zone: z),
             ]),
           ),
@@ -1795,7 +1799,7 @@ class _RegionBand extends StatelessWidget {
               GestureDetector(
                 onTap: () {
                   Feel.play(Sfx.clic);
-                  showBossBook(context, player);
+                  showBossBook(context, player, world: z.world);
                 },
                 child: Padding(
                 padding: const EdgeInsets.only(left: 6),

@@ -1423,7 +1423,7 @@ class Player extends ChangeNotifier {
     final e = bestiary.putIfAbsent(c.species.id, BestiaryEntry.new);
     final isNewVariant = c.variant != Variant.normal && e.variants.add(c.variant.name);
     if (c.mutation != Mutation.aucune) e.mutations.add(c.mutation.name);
-    final starsBefore = masteryStars(e.count);
+    final starsBefore = masteryStars(c.species, e.count);
     e.count++;
     if (c.sizeCm > e.bestSize) e.bestSize = c.sizeCm;
     _addGold(c.value, countTotal: false);
@@ -1449,7 +1449,7 @@ class Player extends ChangeNotifier {
         isNew: isNew,
         isNewVariant: isNewVariant,
         isRecord: isRecord,
-        masteryUp: masteryStars(e.count) > starsBefore,
+        masteryUp: masteryStars(c.species, e.count) > starsBefore,
         speciesCount: e.count,
         blackNacre: nacreEarned);
   }
@@ -1552,7 +1552,7 @@ class Player extends ChangeNotifier {
   }
 
   /// Multiplicateur de valeur dû à la maîtrise de l'espèce.
-  double masteryOf(String id) => masteryMult(bestiary[id]?.count ?? 0);
+  double masteryOf(String id) => masteryMult(speciesById(id), bestiary[id]?.count ?? 0);
 
   // --- Défis du jour ---
 
@@ -2277,7 +2277,9 @@ class Player extends ChangeNotifier {
         SkinGoal.defile => gauntletBest.values.fold(0, max),
         SkinGoal.defileTotal => gauntletScore,
         SkinGoal.ascensions => ascensions,
-        SkinGoal.maitrises => bestiary.values.where((e) => masteryStars(e.count) >= masterySteps.length).length,
+        SkinGoal.maitrises => bestiary.entries
+            .where((e) => masteryStars(speciesById(e.key), e.value.count) >= masteryStepsOf(speciesById(e.key)).length)
+            .length,
         SkinGoal.compagnons => mascotLevels.values.where((l) => l >= 10).length,
         SkinGoal.boss3 => bossStars.values.where((v) => starCount(v) >= 3).length,
         SkinGoal.livraisons || SkinGoal.groupe || SkinGoal.bancs || SkinGoal.quetes || SkinGoal.recoltes || SkinGoal.bravos ||

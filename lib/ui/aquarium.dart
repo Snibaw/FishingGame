@@ -53,18 +53,16 @@ Future<void> showAquarium(BuildContext context, Player player) {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(14),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Exemple d\'espèce et de variante', 'Species and variant example'), style: Sea.titleStyle)),
-            const SizedBox(height: 4),
-            Text(tr('Toutes les formes qu\'un poisson peut prendre, ici sur une sardine. La chance est celle de chaque poisson qui apparaît.', 'Every form a fish can take, shown here on a sardine. The odds are for each fish that appears.'),
-                style: TextStyle(color: Sea.inkSoft)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 36),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Exemple d\'espèce et de variante', 'Species and variant example'), style: Sea.titleStyle)),
+            ),
             const SizedBox(height: 12),
             Text(tr('Variantes', 'Variants'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Sea.title)),
             const SizedBox(height: 6),
             grid(forms),
             const SizedBox(height: 14),
             const Text('Mutations', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Sea.title)),
-            const SizedBox(height: 2),
-            Text(tr('Elles se cumulent avec une variante.', 'They stack with a variant.'), style: TextStyle(color: Sea.inkSoft)),
             const SizedBox(height: 6),
             grid(mutations),
           ]),

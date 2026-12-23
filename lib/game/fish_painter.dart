@@ -209,7 +209,9 @@ void _drawSprite(Canvas canvas, String id, Image img, double length, double wobb
   }
   if (silhouette) {
     paint.colorFilter = ColorFilter.mode(silhouetteColor, BlendMode.srcIn);
-    draw(paint);
+    // Sans le maillage de la nage : le moteur d'Android y perd le filtre et le poisson sort en couleurs.
+    canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+        Rect.fromCenter(center: Offset.zero, width: length, height: h), paint);
     return;
   }
   if (v != Variant.normal) _variantOutline(canvas, id, img, length, h, wobble, v);

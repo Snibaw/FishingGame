@@ -1899,10 +1899,15 @@ class DiveGame extends FlameGame {
     }
   }
 
+  int _starsOf(Species s) => masteryStars(s, stats.cards.catchCounts?[s.id] ?? 0);
+
+  /// Les espèces bien maîtrisées apparaissent plus souvent mutées.
+  double _mutationLuck(Species s) => stats.cards.mutationLuck * masteryMutationMult(s, stats.cards.catchCounts?[s.id] ?? 0);
+
   SwimmingFish _makeFish(Species s, double x, double y, double dir, double speed) {
     // Les boss n'ont ni variante ni mutation.
     final variant = s.boss ? Variant.normal : Variant.roll(rng, stats.cards.variantLuck * (stats.cards.masteredVariants.contains(s.id) ? 2 : 1));
-    final mutation = s.boss ? Mutation.aucune : Mutation.roll(rng, stats.cards.mutationLuck);
+    final mutation = s.boss ? Mutation.aucune : Mutation.roll(rng, _mutationLuck(s));
     final len = (s.length * fishScale * (0.85 + rng.nextDouble() * 0.3) * mutation.sizeMult).clamp(14.0, size.x * 0.45);
     final SwimmingFish f;
     if (_fishPool.isNotEmpty) {
@@ -2459,7 +2464,7 @@ class DiveGame extends FlameGame {
       // Un boss peut porter une mutation : elle reste cachée pendant le combat et se révèle à la capture.
       final f = SwimmingFish(s, size.x * (0.3 + 0.4 * rng.nextDouble()), y, rng.nextBool() ? 1 : -1,
           s.speed * (stats.apexMode ? 1.0 : 0.5), len,
-          mutation: Mutation.roll(rng, stats.cards.mutationLuck))
+          mutation: Mutation.roll(rng, _mutationLuck(s)))
         ..wobble = 0;
       if (stats.apexMode) {
         _floaters.add(_Floater(tr('Boss Apex : ${s.name} !', 'Apex boss: ${s.name}!'), size.x / 2, camY + size.y * 0.35, const Color(0xFFFFD166), big: true));
@@ -3342,7 +3347,7 @@ class DiveGame extends FlameGame {
     _gaugeLast = _gaugeTop = _reelTick = _beatTick = 0;
     if (_apexBoss) _startRage();
     if (f.s.boss) return _startBoss(f);
-    eclair = masteryStars(stats.cards.catchCounts?[f.s.id] ?? 0) >= eclairStars;
+    eclair = _starsOf(f.s) >= eclairStars;
     if (eclair) {
       _inverted = false;
       _eclairTime = 0;
@@ -3667,7 +3672,7 @@ class DiveGame extends FlameGame {
     final flashCatch = eclair;
     eclair = false;
     // Une prise éclair n'est parfaite qu'à partir de la maîtrise voulue.
-    final perfect = flashCatch ? masteryStars(stats.cards.catchCounts?[hooked?.s.id] ?? 0) >= eclairPerfectStars : _cleanReel;
+    final perfect = flashCatch ? hooked != null && _starsOf(hooked!.s) >= eclairPerfectStars : _cleanReel;
     reelPerfect = perfect;
     if (perfect) _perfectCatch();
     if (_cleanReel && stats.cards.cleanReelBonus > 0) {
@@ -4964,10 +4969,10 @@ class DiveGame extends FlameGame {
     }
   }
 
-  /// Cinq petites étoiles centrées : la maîtrise d'une espèce.
-  void _drawStars(Canvas canvas, Offset center, int stars, {double r = 9, double pop = 1}) {
-    for (var i = 0; i < masterySteps.length; i++) {
-      final c = center + Offset((i - (masterySteps.length - 1) / 2) * r * 2.5, 0);
+  /// Les petites étoiles centrées : la maîtrise d'une espèce ([max] : 5 pour un poisson, 3 pour un boss).
+  void _drawStars(Canvas canvas, Offset center, int stars, {required int max, double r = 9, double pop = 1}) {
+    for (var i = 0; i < max; i++) {
+      final c = center + Offset((i - (max - 1) / 2) * r * 2.5, 0);
       final k = i == stars - 1 ? pop : 1.0;
       final path = Path();
       for (var j = 0; j < 10; j++) {
@@ -5008,19 +5013,20 @@ class DiveGame extends FlameGame {
     _drawCreamPanel(canvas, panel);
     final k = Curves.easeInOut.transform(((t - 0.35) / 0.9).clamp(0.0, 1.0));
     final count = m.before + (m.after - m.before) * k;
-    final stars = masteryStars(count.floor());
-    final gained = stars > masteryStars(m.before);
+    final steps = masteryStepsOf(m.s);
+    final stars = masteryStars(m.s, count.floor());
+    final gained = stars > masteryStars(m.s, m.before);
     _text(canvas, m.s.name, Offset(w / 2, panel.top + 7), size: 14, bold: true, center: true, shadow: false, color: const Color(0xFF123C4C), maxWidth: 220);
-    _drawStars(canvas, Offset(w / 2, panel.top + 36), stars, pop: gained ? 1 + 0.6 * (1 - ((t - 1.25) / 0.4).clamp(0.0, 1.0)) : 1);
-    final maxed = stars >= masterySteps.length;
-    final from = stars == 0 ? 0 : masterySteps[stars - 1];
-    final to = maxed ? from : masterySteps[stars];
+    _drawStars(canvas, Offset(w / 2, panel.top + 36), stars, max: steps.length, pop: gained ? 1 + 0.6 * (1 - ((t - 1.25) / 0.4).clamp(0.0, 1.0)) : 1);
+    final maxed = stars >= steps.length;
+    final from = stars == 0 ? 0 : steps[stars - 1];
+    final to = maxed ? from : steps[stars];
     final bar = Rect.fromLTWH(panel.left + 24, panel.top + 50, panel.width - 48, 6);
     canvas.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(3)), Paint()..color = const Color(0x33004050));
     final part = maxed ? 1.0 : ((count - from) / (to - from)).clamp(0.0, 1.0);
     canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.top, bar.width * part, bar.height), const Radius.circular(3)),
         Paint()..color = const Color(0xFFFFC02E));
-    final unlocked = gained && masteryStars(m.before) < eclairStars && stars >= eclairStars;
+    final unlocked = gained && masteryStars(m.s, m.before) < eclairStars && stars >= eclairStars;
     _text(
         canvas,
         unlocked
@@ -5048,14 +5054,15 @@ class DiveGame extends FlameGame {
     final k = Curves.easeInOut.transform(((t - 0.35) / 0.9).clamp(0.0, 1.0));
     for (final (i, m) in list.indexed) {
       final count = m.before + (m.after - m.before) * k;
-      final stars = masteryStars(count.floor());
-      final gained = stars > masteryStars(m.before);
-      final maxed = stars >= masterySteps.length;
-      final from = stars == 0 ? 0 : masterySteps[stars - 1];
-      final to = maxed ? from : masterySteps[stars];
+      final steps = masteryStepsOf(m.s);
+      final stars = masteryStars(m.s, count.floor());
+      final gained = stars > masteryStars(m.s, m.before);
+      final maxed = stars >= steps.length;
+      final from = stars == 0 ? 0 : steps[stars - 1];
+      final to = maxed ? from : steps[stars];
       final y = panel.top + 8 + 30.0 * i;
       _text(canvas, m.s.name, Offset(panel.left + 14, y + 5), size: 12, bold: true, shadow: false, color: const Color(0xFF123C4C));
-      _drawStars(canvas, Offset(panel.right - 106, y + 12), stars, r: 5, pop: gained ? 1 + 0.6 * (1 - ((t - 1.25) / 0.4).clamp(0.0, 1.0)) : 1);
+      _drawStars(canvas, Offset(panel.right - 106, y + 12), stars, max: steps.length, r: 5, pop: gained ? 1 + 0.6 * (1 - ((t - 1.25) / 0.4).clamp(0.0, 1.0)) : 1);
       final part = maxed ? 1.0 : ((count - from) / (to - from)).clamp(0.0, 1.0);
       final bar = Rect.fromLTWH(panel.right - 137, y + 21, 62, 4);
       canvas.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(2)), Paint()..color = const Color(0x33004050));
@@ -5074,9 +5081,9 @@ class DiveGame extends FlameGame {
     _drawCreamPanel(canvas, panel);
     _text(canvas, f.s.name, Offset(w / 2, panel.top + 9), size: 17, outline: true, center: true, maxWidth: 240,
         color: f.variant != Variant.normal ? f.variant.color : f.s.rarity.color);
-    _drawStars(canvas, Offset(w / 2, panel.top + 45), masteryStars(stats.cards.catchCounts?[f.s.id] ?? 0));
+    _drawStars(canvas, Offset(w / 2, panel.top + 45), _starsOf(f.s), max: masteryStepsOf(f.s).length);
     drawFish(canvas, f.s, Offset(w / 2 + sin(clock * 12) * 6, panel.top + 79), length: 46, wobble: clock * 14, showMouth: false, variant: f.variant);
-    _text(canvas, masteryStars(stats.cards.catchCounts?[f.s.id] ?? 0) >= eclairPerfectStars ? tr('PRISE ÉCLAIR PARFAITE', 'PERFECT FLASH CATCH') : tr('PRISE ÉCLAIR', 'FLASH CATCH'), Offset(w / 2, panel.top + 93), size: 11, bold: true, center: true, shadow: false, color: const Color(0xFF0F8EA0));
+    _text(canvas, _starsOf(f.s) >= eclairPerfectStars ? tr('PRISE ÉCLAIR PARFAITE', 'PERFECT FLASH CATCH') : tr('PRISE ÉCLAIR', 'FLASH CATCH'), Offset(w / 2, panel.top + 93), size: 11, bold: true, center: true, shadow: false, color: const Color(0xFF0F8EA0));
     if (_eclairTime >= 0.25) {
       final bounce = sin(clock * 7) * 6;
       _text(canvas, finger ? tr('Glisse vers le haut !', 'Flick up!') : tr('Touche l\'écran !', 'Tap the screen!'), Offset(w / 2, h * 0.5 - 20 + bounce),

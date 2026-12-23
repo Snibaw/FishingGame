@@ -6,22 +6,25 @@ import '../lang.dart';
 import 'fx.dart' show CardStars;
 import 'theme.dart';
 
+/// Ce que donne l'étoile [n] d'une espèce (de 1 à 5, ou de 1 à 3 pour un boss).
+String masteryGainLabel(Species s, int n) {
+  final gold = (masteryGoldBonus * 100).round(), muta = (masteryMutationBonus * 100).round();
+  final perfect = (perfectReelBonus * 100).round(), top = (bossMaxGoldBonus * 100).round();
+  return switch (n) {
+    1 => tr('+$gold % d\'or', '+$gold% gold'),
+    2 => tr('+$muta % de chances de mutation', '+$muta% mutation chance'),
+    3 => s.boss
+        ? tr('Maîtrise complète : +$top % d\'or de plus', 'Full mastery: +$top% more gold')
+        : tr('Prise éclair : un seul geste', 'Flash catch: a single gesture'),
+    4 => tr('Prise éclair toujours parfaite (+$perfect % d\'or)', 'Every flash catch is perfect (+$perfect% gold)'),
+    _ => tr('+100 % de variantes', '+100% variants'),
+  };
+}
+
 /// L'explication des étoiles d'une espèce : chaque palier, ce qu'il donne, et où en est ce poisson.
 Future<void> showMasterySheet(BuildContext context, Species s, int count) {
-  final stars = masteryStars(count);
-  final pct = (perfectReelBonus * 100).round();
-  // Les boss n'ont ni prise éclair ni variantes.
-  final gains = [
-    tr('+10 % d\'or', '+10% gold'),
-    tr('+10 % d\'or de plus (+20 % en tout)', '+10% more gold (+20% total)'),
-    s.boss
-        ? tr('+10 % d\'or de plus (+30 % en tout)', '+10% more gold (+30% total)')
-        : tr('+10 % d\'or de plus (+30 % en tout) et prise éclair : un seul geste', '+10% more gold (+30% total) and flash catch: a single gesture'),
-    s.boss
-        ? tr('+15 % d\'écailles', '+15% scales')
-        : tr('+15 % d\'écailles, et la prise éclair est toujours parfaite (+$pct % d\'or)', '+15% scales, and every flash catch is perfect (+$pct% gold)'),
-    s.hasVariants ? tr('Deux fois plus de chances de le croiser en variante', 'Twice the chance to meet it as a variant') : tr('Maîtrise complète', 'Full mastery'),
-  ];
+  final steps = masteryStepsOf(s);
+  final stars = masteryStars(s, count);
   return showWoodSheet(
     context: context,
     wallet: false,
@@ -35,7 +38,7 @@ Future<void> showMasterySheet(BuildContext context, Species s, int count) {
         Text(tr('${s.name} : $count attrapé${count > 1 ? 's' : ''}', '${s.name}: $count caught'),
             textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 14)),
         const SizedBox(height: 10),
-        for (final (i, need) in masterySteps.indexed)
+        for (final (i, need) in steps.indexed)
           Container(
             margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -44,7 +47,7 @@ Future<void> showMasterySheet(BuildContext context, Species s, int count) {
               SizedBox(
                 width: 84,
                 child: Column(children: [
-                  CardStars(level: i + 1, max: masterySteps.length, size: 16),
+                  CardStars(level: i + 1, max: steps.length, size: 16),
                   const SizedBox(height: 2),
                   Text(tr('$need prises', '$need catches'), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 12)),
                 ]),
@@ -52,7 +55,7 @@ Future<void> showMasterySheet(BuildContext context, Species s, int count) {
               const SizedBox(width: 8),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(gains[i], style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 13.5)),
+                  Text(masteryGainLabel(s, i + 1), style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 13.5)),
                   // Le palier suivant montre ce qu'il reste à faire.
                   if (i == stars) ...[
                     const SizedBox(height: 4),
@@ -60,7 +63,7 @@ Future<void> showMasterySheet(BuildContext context, Species s, int count) {
                       borderRadius: BorderRadius.circular(3),
                       child: LinearProgressIndicator(
                           minHeight: 6,
-                          value: (count - (i == 0 ? 0 : masterySteps[i - 1])) / (need - (i == 0 ? 0 : masterySteps[i - 1])),
+                          value: (count - (i == 0 ? 0 : steps[i - 1])) / (need - (i == 0 ? 0 : steps[i - 1])),
                           color: Sea.rare,
                           backgroundColor: const Color(0x22004050)),
                     ),

@@ -400,7 +400,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               fx.scaleMult *
               player.ascensionScaleMult *
               (h.species.world == 2 && (h.species.boss || h.variant != Variant.normal) ? 1 + fx.emberScales : 1) *
-              masteryScaleMult(player.bestiary[h.species.id]?.count ?? 0) *
               soul *
               (h.species.boss ? fx.bossLoot * (outcome.wandererCaught ? wandererLoot : 1) : 1),
           extraScales: fx.flatScales * outcome.team,
