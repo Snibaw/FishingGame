@@ -77,6 +77,30 @@ void paintBoatArt(Canvas canvas, String boat, String char) {
   _drawSailor(canvas, boat, char);
 }
 
+/// Le bateau d'un joueur à flot, entier : coque, fanion, marin et sa canne. [c] est le centre de l'image à la ligne
+/// de flottaison ; le tout tient dans [maxWidth]. Renvoie le bout de la canne, d'où part le fil (null sans image).
+Offset? paintBoatAfloat(Canvas canvas, String boat, String char, Offset c, double maxWidth, {double tilt = 0, double? wind}) {
+  final shown = boatImage(boat) == null ? 'classique' : boat;
+  final img = boatImage(shown), mark = Sprites.boatMarks[shown], p = Sprites.persos[boatSailor(shown, char)];
+  if (img == null || mark == null) return null;
+  final box = boatArtBounds(shown, char);
+  final k = min(boatSpriteWidth * 1.2 / img.width, maxWidth / box.width);
+  // Centré sur tout le dessin, pour que la canne ne sorte pas de l'écran.
+  final origin = Offset(box.center.dx, mark.waterline);
+  final tip = ((p == null ? mark.seat : mark.seat - p.seat + p.tip) - origin) * k;
+  canvas.save();
+  canvas.translate(c.dx, c.dy);
+  canvas.rotate(tilt);
+  canvas.scale(k);
+  canvas.translate(-origin.dx, -origin.dy);
+  canvas.drawImage(img, Offset.zero, Paint()..filterQuality = FilterQuality.medium);
+  final mast = Sprites.flagMarks[shown];
+  if (mast != null) drawFlag(canvas, mast, const Size(118, 78), crewFlag, wind: wind ?? 1);
+  _drawSailor(canvas, shown, char);
+  canvas.restore();
+  return c + Offset(tip.dx * cos(tilt) - tip.dy * sin(tilt), tip.dx * sin(tilt) + tip.dy * cos(tilt));
+}
+
 /// Vignette d'un bateau et de son marin, pour les menus.
 class BoatArt extends StatelessWidget {
   const BoatArt(this.boat, {super.key, this.char = 'marin'});

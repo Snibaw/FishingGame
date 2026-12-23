@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flame/game.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/crew.dart';
@@ -10,13 +13,13 @@ import '../game/dive_game.dart';
 import '../game/feel.dart';
 import '../game/flag_painter.dart';
 import '../game/hook_painter.dart';
+import '../game/scenery.dart';
 import '../game/sprites.dart';
 import '../game/trail_painter.dart';
 import '../lang.dart';
 import '../state/crew.dart';
 import '../state/live.dart';
 import '../state/online.dart';
-import 'crew_sheet.dart' show CharacterPicture;
 import 'theme.dart';
 
 /// Regarder en direct la pêche d'un équipier. On reste là d'une plongée à l'autre.
@@ -187,9 +190,8 @@ class _WatchScreenState extends State<WatchScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFF06283D),
       body: Stack(children: [
-        // La mer, en attendant l'image.
-        if (game == null)
-          const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2E9BC0), Color(0xFF06283D)])))),
+        // En attendant l'image : l'ami sur son bateau, à la surface.
+        if (game == null) Positioned.fill(child: _Waiting(boat: _mate?.boat ?? 'classique', sailor: _mate?.character ?? 'classique')),
         if (game != null)
           // La scène est dessinée à la taille de l'écran de l'ami, puis ajustée au mien.
           Positioned.fill(
@@ -198,25 +200,22 @@ class _WatchScreenState extends State<WatchScreen> {
             ),
           )
         else
-          Positioned.fill(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 28),
-                child: Parchment(
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    CharacterPicture(_mate?.character ?? 'classique', size: 110, asleep: !(_mate?.online ?? false)),
-                    const SizedBox(height: 10),
-                    if (_last case final last?) ...[
-                      Text(
-                          last.isEmpty ? tr('Plongée terminée, sans prise.', 'Dive over, nothing caught.') : tr('Plongée terminée : ${_names(last)}', 'Dive over: ${_names(last)}'),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: Sea.tealShadow, fontWeight: FontWeight.w900, fontSize: 17)),
-                      const SizedBox(height: 8),
-                    ],
-                    Text(_waiting, textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 16)),
-                  ]),
-                ),
-              ),
+          Positioned(
+            left: 28,
+            right: 28,
+            // Sous la coque et l'hameçon.
+            top: MediaQuery.sizeOf(context).height * _Waiting.waterline + 104,
+            child: Parchment(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (_last case final last?) ...[
+                  Text(
+                      last.isEmpty ? tr('Plongée terminée, sans prise.', 'Dive over, nothing caught.') : tr('Plongée terminée : ${_names(last)}', 'Dive over: ${_names(last)}'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Sea.tealShadow, fontWeight: FontWeight.w900, fontSize: 17)),
+                  const SizedBox(height: 8),
+                ],
+                Text(_waiting, textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 16)),
+              ]),
             ),
           ),
         Positioned(
@@ -248,6 +247,81 @@ class _WatchScreenState extends State<WatchScreen> {
       ]),
     );
   }
+}
+
+/// La surface de la mer avec le bateau de l'ami, son marin et sa ligne, qui se balancent doucement.
+class _Waiting extends StatefulWidget {
+  const _Waiting({required this.boat, required this.sailor});
+  final String boat, sailor;
+
+  /// Hauteur de la ligne d'eau, en part de l'écran.
+  static const waterline = 0.42;
+
+  @override
+  State<_Waiting> createState() => _WaitingState();
+}
+
+class _WaitingState extends State<_Waiting> with SingleTickerProviderStateMixin {
+  final _time = ValueNotifier<double>(0);
+  late final Ticker _ticker = createTicker((e) => _time.value = e.inMicroseconds / 1e6);
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker.start();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _time.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: Size.infinite, painter: _WaitingPainter(widget.boat, widget.sailor, _time));
+}
+
+class _WaitingPainter extends CustomPainter {
+  _WaitingPainter(this.boat, this.sailor, this.time) : super(repaint: time);
+  final String boat, sailor;
+  final ValueNotifier<double> time;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height, horizon = h * _Waiting.waterline;
+    // La même allure que l'accueil : une vague toutes les six secondes.
+    final t = time.value * pi / 3;
+    drawSky(canvas, w, horizon, t);
+    final sea = Rect.fromLTWH(0, horizon, w, h - horizon);
+    canvas.drawRect(
+        sea,
+        Paint()
+          ..shader = ui.Gradient.linear(Offset(0, horizon), Offset(0, h),
+              const [Color(0xFF1E8FB5), Color(0xFF0E5C8C), Color(0xFF06345C), Color(0xFF021A33)], const [0, 0.3, 0.7, 1]));
+    drawLightRays(canvas, sea, t, 1);
+    drawSeabed(canvas, Rect.fromLTWH(0, h - 220, w, 220), t);
+
+    final wave = Path()..moveTo(0, horizon);
+    for (double x = 0; x <= w; x += 8) {
+      wave.lineTo(x, horizon + sin(x / 30 + t * 2) * 2.5);
+    }
+    canvas.drawPath(
+        wave,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = const Color(0x88E6F6FF));
+
+    final tip = paintBoatAfloat(canvas, boat, sailor, Offset(w / 2, horizon + sin(t * 1.6) * 2), w * 0.92, tilt: sin(t) * 0.02, wind: t);
+    if (tip == null) return;
+    final hook = Offset(tip.dx + sin(t * 0.8) * 4, horizon + 70);
+    canvas.drawLine(tip, hook, Paint()..color = const Color(0xBBFFFFFF)..strokeWidth = 1.1);
+    drawHook(canvas, hook - hookEye, skin: 'classique');
+  }
+
+  @override
+  bool shouldRepaint(_WaitingPainter old) => old.boat != boat || old.sailor != sailor;
 }
 
 class _Pill extends StatelessWidget {
