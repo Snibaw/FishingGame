@@ -134,15 +134,14 @@ class _AppLayerState extends State<AppLayer> {
       );
 }
 
-/// La bulle de discussion, sans rond autour, et le nombre de messages à lire. Dessin provisoire.
+/// La bulle de discussion, sans rond autour, et le nombre de messages à lire.
 class ChatIcon extends StatelessWidget {
   const ChatIcon({super.key, required this.unread});
   final int unread;
 
   @override
   Widget build(BuildContext context) => Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-        const Icon(Icons.chat_bubble_rounded, color: Sea.title, size: 46),
-        const Icon(Icons.chat_bubble_rounded, color: Sea.cream, size: 37),
+        const GameIcon('bulle', size: 52),
         if (unread > 0)
           Positioned(
             right: 0,

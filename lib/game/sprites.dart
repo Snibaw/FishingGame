@@ -49,6 +49,9 @@ class Sprites {
   /// Hameçons à gagner (dossier assets/sprites/hooks), avec le centre de leur anneau en pixels de l'image.
   static final Map<String, (ui.Image, ui.Offset)> hooks = {};
 
+  /// Les boules de magma de la coop (assets/sprites/coop).
+  static final Map<String, ui.Image> coop = {};
+
   /// Décors (assets/sprites/decor), nommés « monde_nom ». Le 5 regroupe les objets : grotte, coffres, portails...
   static final Map<String, ui.Image> decor = {};
   static const _decor = [
@@ -178,6 +181,10 @@ class Sprites {
     for (final id in (meta['hazards'] as Map<String, dynamic>? ?? {}).keys) {
       final img = await _image('assets/sprites/hazards/$id.webp');
       if (img != null) hazards[id] = img;
+    }
+    for (final n in const ['magma', 'magma_ronde', 'magma_pics']) {
+      final img = await _image('assets/sprites/coop/$n.webp');
+      if (img != null) coop[n] = img;
     }
     unawaited(loadTown());
   }

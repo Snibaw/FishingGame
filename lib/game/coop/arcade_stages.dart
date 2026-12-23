@@ -484,7 +484,7 @@ class ThreadStage extends _FingerStage {
       if (!lit) _label(canvas, _digits, s.$2, at, size: 14);
     }
     for (final m in _meteors) {
-      drawMeteor(canvas, _meteor(m, t), 18, m.$3, t);
+      drawMeteor(canvas, _meteor(m, t), 18, 0, t + m.$2, art: 'magma_pics');
     }
   }
 

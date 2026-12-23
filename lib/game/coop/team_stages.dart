@@ -33,27 +33,27 @@ void _hazard(Canvas canvas, String id, Offset p, double width, double angle, Col
   canvas.restore();
 }
 
-/// Un météore (ou une boule de lave) qui file vers [dir].
-void drawMeteor(Canvas canvas, Offset p, double r, double dir, double t, {Color hot = const Color(0xFFFF8A3D)}) {
-  final back = dir > 0 ? -1.0 : 1.0;
-  for (var i = 3; i >= 1; i--) {
-    canvas.drawCircle(p + Offset(back * i * r * 0.5, sin(t * 9 + i) * 2), r * (0.9 - i * 0.17), Paint()..color = hot.withValues(alpha: 0.42 - i * 0.1));
+/// Une boule de magma de rayon [r] : avec sa queue de flammes, elle file vers [dir] ; sans [dir], elle tourne sur elle-même.
+void drawMeteor(Canvas canvas, Offset p, double r, double dir, double t, {String art = 'magma_ronde'}) {
+  final img = Sprites.coop[dir == 0 ? art : 'magma'];
+  if (img == null) {
+    canvas.drawCircle(p, r, Paint()..color = const Color(0xFFFF6A1A));
+    return;
   }
-  final rock = Path();
-  for (var i = 0; i < 9; i++) {
-    final a = i * 2 * pi / 9 + t * 0.8, k = r * (i.isEven ? 0.95 : 0.74);
-    final v = p + Offset(cos(a) * k, sin(a) * k);
-    i == 0 ? rock.moveTo(v.dx, v.dy) : rock.lineTo(v.dx, v.dy);
+  canvas.save();
+  canvas.translate(p.dx, p.dy);
+  final Rect to;
+  if (dir == 0) {
+    canvas.rotate(t * 0.8);
+    to = Rect.fromCenter(center: Offset.zero, width: r * 2.25, height: r * 2.25 * img.height / img.width);
+  } else {
+    if (dir < 0) canvas.scale(-1, 1);
+    // La boule est au bout droit du dessin, les flammes derrière.
+    final w = r * 4.2, h = w * img.height / img.width;
+    to = Rect.fromLTWH(-w * 0.76, -h * 0.53, w, h);
   }
-  rock.close();
-  canvas.drawPath(rock, Paint()..color = const Color(0xFF5A3A34));
-  canvas.drawPath(
-      rock,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5
-        ..color = hot);
-  canvas.drawCircle(p + Offset(-r * 0.2, -r * 0.15), r * 0.2, Paint()..color = hot.withValues(alpha: 0.85));
+  canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), to, Paint()..filterQuality = FilterQuality.medium);
+  canvas.restore();
 }
 
 // --- La corde ---
@@ -107,7 +107,7 @@ class RopeStage extends ShoalStage {
 
   @override
   void drawDanger(Canvas canvas, Offset p, double t) =>
-      _lava ? drawMeteor(canvas, p, 22, 0, t + p.dx, hot: const Color(0xFFFF6A1A)) : drawUrchin(canvas, p, t);
+      _lava ? drawMeteor(canvas, p, 22, 0, t + p.dx) : drawUrchin(canvas, p, t);
 
   @override
   void drawOver(Canvas canvas, double t) {

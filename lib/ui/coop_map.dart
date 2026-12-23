@@ -30,8 +30,10 @@ class CoopMap extends StatefulWidget {
 class _CoopMapState extends State<CoopMap> {
   /// La place de chaque île, en part de la largeur : une montée en diagonale, puis l'autre.
   static const _lanes = [0.22, 0.41, 0.59, 0.78, 0.59, 0.41];
-  static const _step = 124.0, _foot = 76.0;
-  static const _island = Size(108, 112);
+  static const _step = 138.0, _foot = 82.0;
+  static const _island = Size(124, 132);
+
+  static const _bridge = 84.0;
 
   final _scroll = ScrollController();
   double _view = 0;
@@ -76,7 +78,17 @@ class _CoopMapState extends State<CoopMap> {
               width: w,
               height: height,
               child: Stack(clipBehavior: Clip.none, children: [
-                Positioned.fill(child: CustomPaint(painter: _PathPainter([for (var i = 0; i < coopLevels.length; i++) at(i)], open))),
+                // De la porte d'une île à la suivante : une passerelle, retournée quand le chemin repart vers la gauche.
+                for (var i = 0; i + 1 < coopLevels.length; i++)
+                  Positioned(
+                    left: (at(i).dx + at(i + 1).dx) / 2 - _bridge / 2,
+                    top: (at(i).dy + at(i + 1).dy) / 2 - _bridge * 0.41 + 24,
+                    width: _bridge,
+                    child: _Greyed(
+                      grey: i + 2 > open,
+                      child: Transform.flip(flipX: at(i + 1).dx < at(i).dx, child: Image.asset('assets/sprites/coop/passerelle.webp', filterQuality: FilterQuality.medium)),
+                    ),
+                  ),
                 for (var i = 0; i < coopLevels.length; i++)
                   Positioned(
                     left: at(i).dx - _island.width / 2,
@@ -115,8 +127,7 @@ class _CoopMapState extends State<CoopMap> {
           for (var k = 0; k < 3; k++)
             Padding(
               padding: EdgeInsets.only(bottom: k == 1 ? 4 : 0),
-              child: Icon(k < stars ? Icons.star_rounded : Icons.star_outline_rounded,
-                  size: 21, color: k < stars ? Sea.gold : const Color(0xCCFFFFFF), shadows: const [Shadow(color: Color(0x99052338), blurRadius: 4)]),
+              child: GameIcon(k < stars ? 'coop_etoile' : 'coop_etoile_vide', size: 23),
             ),
         ]),
         Expanded(
@@ -130,7 +141,7 @@ class _CoopMapState extends State<CoopMap> {
                 child: Text('${l.number}', style: TextStyle(color: chosen ? Colors.white : Sea.title, fontWeight: FontWeight.w900, fontSize: 15)),
               ),
             ),
-            if (!open) const Icon(Icons.lock_rounded, color: Colors.white, size: 26, shadows: [Shadow(color: Color(0xCC000000), blurRadius: 4)]),
+            if (!open) const GameIcon('coop_cadenas', size: 34),
             if (open && widget.gifts.contains(l.number)) const Positioned(right: 6, top: 0, child: Icon(Icons.redeem_rounded, color: Sea.gold, size: 24, shadows: [Shadow(color: Color(0xCC000000), blurRadius: 4)])),
           ]),
         ),
@@ -150,7 +161,7 @@ class _CoopMapState extends State<CoopMap> {
         Text(l.how, maxLines: 6, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 11.5, height: 1.2)),
         for (var k = 1; k < 3; k++)
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(bits & (1 << k) != 0 ? Icons.star_rounded : Icons.star_outline_rounded, size: 14, color: bits & (1 << k) != 0 ? Sea.gold : Sea.inkSoft),
+            GameIcon(bits & (1 << k) != 0 ? 'coop_etoile' : 'coop_etoile_vide', size: 14),
             const SizedBox(width: 3),
             Expanded(child: Text(l.starTexts[k], style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 11.5, height: 1.2))),
           ]),
@@ -159,116 +170,41 @@ class _CoopMapState extends State<CoopMap> {
   }
 }
 
-/// Le chemin d'une île à l'autre : des planches.
-class _PathPainter extends CustomPainter {
-  const _PathPainter(this.points, this.open);
-  final List<Offset> points;
-  final int open;
+/// En gris tant que le niveau est fermé.
+class _Greyed extends StatelessWidget {
+  const _Greyed({required this.grey, required this.child});
+  final bool grey;
+  final Widget child;
+
+  static const _filter = ColorFilter.matrix([0.33, 0.33, 0.33, 0, 10, 0.33, 0.33, 0.33, 0, 14, 0.33, 0.33, 0.33, 0, 18, 0, 0, 0, 1, 0]);
 
   @override
-  void paint(Canvas canvas, Size size) {
-    for (var i = 0; i + 1 < points.length; i++) {
-      final a = points[i] + const Offset(0, 24), b = points[i + 1] + const Offset(0, 24);
-      final way = b - a, angle = atan2(way.dy, way.dx);
-      final paint = Paint()..color = i + 2 <= open ? const Color(0xFFC89A62) : const Color(0xFF7F8E94);
-      final planks = way.distance ~/ 15;
-      for (var k = 1; k < planks; k++) {
-        final c = a + way * (k / planks);
-        canvas
-          ..save()
-          ..translate(c.dx, c.dy)
-          ..rotate(angle)
-          ..drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 10, height: 24), const Radius.circular(3)), paint)
-          ..restore();
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PathPainter old) => old.open != open || old.points.first != points.first || old.points.last != points.last;
+  Widget build(BuildContext context) => grey ? ColorFiltered(colorFilter: _filter, child: child) : child;
 }
 
-/// Une île et sa porte. Dessin provisoire : les images de Romain prendront sa place.
+/// Une île et sa porte : deux sortes par monde, et la porte du boss tous les cinq niveaux. La choisie grossit.
 class CoopIsland extends StatelessWidget {
   const CoopIsland({super.key, required this.level, required this.world, required this.open, this.chosen = false});
   final int level, world;
   final bool open, chosen;
 
-  static const _grey = ColorFilter.matrix([0.33, 0.33, 0.33, 0, 10, 0.33, 0.33, 0.33, 0, 14, 0.33, 0.33, 0.33, 0, 18, 0, 0, 0, 1, 0]);
-
-  @override
-  Widget build(BuildContext context) {
-    final art = CustomPaint(size: Size.infinite, painter: _IslandPainter(level, world, chosen));
-    return open ? art : ColorFiltered(colorFilter: _grey, child: art);
-  }
-}
-
-class _IslandPainter extends CustomPainter {
-  const _IslandPainter(this.level, this.world, this.chosen);
-  final int level, world;
-  final bool chosen;
-
-  /// Par monde : le dessus de l'île, le rocher, le cadre de la porte, et ce qu'on voit derrière.
-  static const _palettes = [
-    (Color(0xFFE9D08F), Color(0xFF8A6A4A), Color(0xFFB57A45), Color(0xFF1D5E86)),
-    (Color(0xFF8CC56A), Color(0xFF6B6F52), Color(0xFFA9A48B), Color(0xFF1F5B4A)),
-    (Color(0xFF8C5A4C), Color(0xFF453236), Color(0xFF5B4750), Color(0xFFE2622B)),
-    (Color(0xFF9C8AE0), Color(0xFF4A3F7A), Color(0xFFD9D2F5), Color(0xFF241B52)),
+  static const _doors = [
+    ['corail', 'epave'],
+    ['os', 'ammonite'],
+    ['lave', 'temple'],
+    ['cristaux', 'etoiles'],
   ];
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final (top, rock, frame, beyond) = _palettes[world.clamp(0, 3)];
-    final w = size.width, h = size.height, ground = h * 0.7;
-    final boss = level % 5 == 0;
-    canvas.drawPath(
-        Path()
-          ..moveTo(4, ground)
-          ..quadraticBezierTo(w * 0.14, h * 0.98, w * 0.42, h)
-          ..quadraticBezierTo(w * 0.9, h * 0.95, w - 4, ground)
-          ..close(),
-        Paint()..color = rock);
-    final land = Rect.fromCenter(center: Offset(w / 2, ground), width: w - 6, height: h * 0.24);
-    canvas.drawOval(land, Paint()..color = top);
-    if (chosen) {
-      canvas.drawOval(
-          land.inflate(3),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 3.5
-            ..color = Colors.white);
-    }
-    // La porte : ronde, droite ou pointue selon le niveau ; plus grande devant un boss.
-    final dw = w * (boss ? 0.48 : 0.4), dh = h * (boss ? 0.68 : 0.58);
-    final door = Rect.fromLTWH((w - dw) / 2, ground - dh, dw, dh);
-    Path arch(Rect r) => switch (level % 3) {
-          0 => Path()..addRRect(RRect.fromRectAndCorners(r, topLeft: const Radius.circular(5), topRight: const Radius.circular(5))),
-          1 => Path()..addRRect(RRect.fromRectAndCorners(r, topLeft: Radius.circular(r.width / 2), topRight: Radius.circular(r.width / 2))),
-          _ => Path()
-            ..moveTo(r.left, r.bottom)
-            ..lineTo(r.left, r.top + r.height * 0.34)
-            ..quadraticBezierTo(r.left + r.width * 0.12, r.top + r.height * 0.1, r.center.dx, r.top)
-            ..quadraticBezierTo(r.right - r.width * 0.12, r.top + r.height * 0.1, r.right, r.top + r.height * 0.34)
-            ..lineTo(r.right, r.bottom)
-            ..close(),
-        };
-    canvas.drawPath(arch(door), Paint()..color = boss ? const Color(0xFF8E2F3A) : frame);
-    canvas.drawPath(arch(Rect.fromLTRB(door.left + 6, door.top + 7, door.right - 6, door.bottom)), Paint()..color = beyond);
-    canvas.drawPath(
-        arch(door),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
-          ..color = const Color(0xFF2A2A33));
-    if (boss) {
-      for (final dx in [-0.16, 0.16]) {
-        canvas.drawCircle(Offset(w / 2 + dw * dx, door.center.dy - 4), 3.5, Paint()..color = const Color(0xFFFFD23F));
-      }
-    }
+  Widget build(BuildContext context) {
+    final door = level % 5 == 0 ? 'boss' : _doors[world.clamp(0, 3)][level % 2];
+    return AnimatedScale(
+      scale: chosen ? 1.14 : 1,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutBack,
+      child: _Greyed(grey: !open, child: Image.asset('assets/sprites/coop/porte_$door.webp', filterQuality: FilterQuality.medium)),
+    );
   }
-
-  @override
-  bool shouldRepaint(_IslandPainter old) => old.level != level || old.world != world || old.chosen != chosen;
 }
 
 /// Le fond du mode coop : un aquarium, avec le sable du menu principal et un décor différent de chaque côté.

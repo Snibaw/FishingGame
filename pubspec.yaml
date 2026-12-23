@@ -35,6 +35,7 @@ flutter:
     - assets/sprites/
     - assets/sprites/shark/
     - assets/sprites/boats/
+    - assets/sprites/coop/
     - assets/sprites/decor/
     - assets/sprites/fish/
     - assets/sprites/forge/

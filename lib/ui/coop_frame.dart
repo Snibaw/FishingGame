@@ -139,8 +139,8 @@ class CoopSeat extends StatelessWidget {
                   ? Icon(locked ? Icons.lock_rounded : Icons.add_rounded, color: Sea.tealShadow, size: size * 0.5)
                   : CharacterPicture(face!, size: size - 12, asleep: away),
             ),
-            // La casquette du chef (dessin provisoire).
-            if (chief) Positioned(left: -3, top: -5, child: Icon(Icons.star_rounded, color: Sea.gold, size: size * 0.42, shadows: const [Shadow(color: Color(0xAA000000), blurRadius: 3)])),
+            // La casquette du chef.
+            if (chief) Positioned(left: -5, top: -9, child: Transform.rotate(angle: -0.3, child: GameIcon('casquette', size: size * 0.6))),
             if (leave)
               Positioned(
                 right: -4,

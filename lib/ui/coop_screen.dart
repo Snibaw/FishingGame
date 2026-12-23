@@ -394,7 +394,7 @@ class _CoopScreenState extends State<CoopScreen> {
               const SizedBox(height: 8),
               for (final (i, goal) in l.starTexts.indexed)
                 Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(widget.player.coop.starBits(l.number) & 1 << i != 0 ? Icons.star_rounded : Icons.star_outline_rounded, color: Sea.rare, size: 24),
+                  GameIcon(widget.player.coop.starBits(l.number) & 1 << i != 0 ? 'coop_etoile' : 'coop_etoile_vide', size: 24),
                   const SizedBox(width: 4),
                   Flexible(child: Text(goal, style: _soft.copyWith(fontSize: 13.5))),
                 ]),
