@@ -411,6 +411,9 @@ class DiveGame extends FlameGame {
   final void Function(DiveOutcome) onEnd;
   final Random rng;
 
+  /// Ordre des apparitions à l'arrière-plan, propre à chaque plongée. Tiré à part pour ne pas toucher à [rng].
+  final int _sceneSeed = Random().nextInt(1 << 30);
+
   DivePhase phase = DivePhase.descending;
 
   /// Le direct : ce qui est reçu quand on regarde la plongée d'un autre (null en jouant).
@@ -3714,7 +3717,7 @@ class DiveGame extends FlameGame {
       drawBoat(canvas, Offset(boatX, surface + boatBob), tilt: boatTilt, time: clock * pi / 3);
     }
 
-    drawZoneDecor(canvas, w, h, camY, clock, realm, ppm);
+    drawZoneDecor(canvas, w, h, camY, clock, realm, ppm, seed: _sceneSeed);
 
     canvas.save();
     canvas.translate(0, -camY);
@@ -3980,7 +3983,7 @@ class DiveGame extends FlameGame {
 
       // Ce qui brille quand même dans le noir (sauf avec le défi Nuit noire, où tout reste vraiment caché).
       final nuitNoire = stats.curses.contains('nuitNoire');
-      if (!nuitNoire && !inBossFight) drawZoneDecor(canvas, w, h, camY, clock, realm, ppm, dark: dark);
+      if (!nuitNoire && !inBossFight) drawZoneDecor(canvas, w, h, camY, clock, realm, ppm, seed: _sceneSeed, dark: dark);
       canvas.save();
       canvas.translate(0, -camY);
       if (!nuitNoire && !inBossFight) {
