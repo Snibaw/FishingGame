@@ -872,7 +872,7 @@ enum BoatSkin {
 
 /// `quatreDefis` : le plus haut niveau d'une ascension faite avec les quatre défis à la fois.
 /// `quatreDefis` : le plus haut niveau d'une ascension faite avec les quatre défis à la fois.
-enum SkinGoal { aucun, succes, defi, rangMax, quatreDefis, equipage, region, carnet, bassins, prises, coop, errants, medaillesOr, marins, cartesMax, flotte, constellations, bathyscaphe, sardine, fanionsOr, monuments, apexTous, plongees, geant, mutations, etoiles }
+enum SkinGoal { aucun, succes, defi, rangMax, quatreDefis, equipage, region, carnet, bassins, prises, coop, errants, medaillesOr, marins, cartesMax, flotte, constellations, bathyscaphe, sardine, fanionsOr, monuments, apexTous, plongees, geant, mutations, etoiles, defile, grosses }
 
 /// Qui pêche sur le bateau. Chacun va sur n'importe lequel. [marin] (« celui du bateau ») n'est plus proposé : il reste
 /// pour lire les anciennes parties et les joueurs pas encore à jour.
@@ -938,19 +938,30 @@ enum HookSkin {
   final SkinGoal? kind;
 }
 
-/// Cannes, portées avec n'importe quel marin et bateau. Celles-ci viennent avec le bateau du même thème.
+/// Cannes, portées avec n'importe quel marin et bateau. La plupart viennent avec le bateau du même thème.
 enum RodSkin {
   classique(Tr('Le bois', 'Wood'), Tr('La canne de toujours', 'The good old rod')),
   pirate(Tr('La pirate', 'The Pirate'), Tr('Offerte avec le bateau pirate', 'Comes with the Pirate boat'), boat: BoatSkin.pirate),
   banquise(Tr('La glace', 'The Ice'), Tr('Offerte avec le bateau banquise', 'Comes with the Ice Floe boat'), boat: BoatSkin.banquise),
+  radeau(Tr('La branche', 'The Branch'), Tr('Offerte avec le radeau', 'Comes with the Raft'), boat: BoatSkin.radeau),
+  equipage(Tr('La canne d\'équipage', 'The Crew Rod'), Tr('Offerte avec le navire d\'équipage', 'Comes with the Crew Ship'), boat: BoatSkin.equipage),
+  mediterraneen(Tr('La méditerranéenne', 'The Mediterranean'), Tr('Offerte avec le méditerranéen', 'Comes with the Mediterranean boat'), boat: BoatSkin.mediterraneen),
+  epave(Tr('L\'épave', 'The Wreck'), Tr('Offerte avec l\'épave', 'Comes with the Wreck boat'), boat: BoatSkin.epave),
   volcan(Tr('La lave', 'The Lava'), Tr('Offerte avec le bateau volcan', 'Comes with the Volcano boat'), boat: BoatSkin.volcan),
+  amiral(Tr('L\'amirale', 'The Admiral'), Tr('Offerte avec le vaisseau amiral', 'Comes with the Flagship'), boat: BoatSkin.amiral),
+  devoreur(Tr('La dévoreuse d\'étoiles', 'The Star Eater'), Tr('Offerte avec le dévoreur d\'étoiles', 'Comes with the Star Eater'), boat: BoatSkin.devoreur),
+  champion(Tr('La championne', 'The Champion'), Tr('Enchaîne 10 boss au défilé d\'un monde', 'Beat 10 bosses in a row in one world\'s gauntlet'), kind: SkinGoal.defile, goal: 10),
+  harpon(Tr('Le harpon d\'or', 'The Golden Harpoon'), Tr('Réussis 4 pêches au gros avec ton équipage', 'Win 4 big catches with your crew'), kind: SkinGoal.grosses, goal: 4),
+  viking(Tr('Le dragon', 'The Dragon'), Tr('Offerte avec le drakkar', 'Comes with the Longship'), boat: BoatSkin.viking),
   astral(Tr('L\'astrale', 'The Astral'), Tr('Offerte avec le bateau astral', 'Comes with the Astral boat'), boat: BoatSkin.astral);
 
-  const RodSkin(this._label, this._how, {this.boat});
+  const RodSkin(this._label, this._how, {this.boat, this.kind, this.goal = 0});
   final Tr _label, _how;
   String get label => _label.text;
   String get how => boat == null ? _how.text : '${_how.text}${tr(' : ', ': ')}${boat!.how}';
   final BoatSkin? boat;
+  final SkinGoal? kind;
+  final int goal;
 }
 
 /// Traînées de l'hameçon, portées avec n'importe lequel (dessin : trail_painter.dart). Ce sont les skins les plus durs du

@@ -2261,6 +2261,8 @@ class Player extends ChangeNotifier {
         SkinGoal.plongees => dives,
         SkinGoal.geant => biggestFishCm.floor(),
         SkinGoal.mutations => bestiary.values.where((e) => Mutation.values.skip(1).every((m) => e.mutations.contains(m.name))).length,
+        SkinGoal.defile => gauntletBest.values.fold(0, max),
+        SkinGoal.grosses => crew.giantWins,
         SkinGoal.etoiles => [for (var w = 0; w < 4; w++) bossStarsOf(w).$1].fold(0, (a, b) => a + b),
       });
 
@@ -2289,8 +2291,12 @@ class Player extends ChangeNotifier {
   // --- Cannes ---
   RodSkin rodSkin = RodSkin.classique;
 
-  int rodGoal(RodSkin s) => s.boat?.goal ?? 0;
-  int rodProgress(RodSkin s) => s.boat != null ? skinProgress(s.boat!) : 0;
+  int rodGoal(RodSkin s) => s.boat?.goal ?? s.goal;
+  int rodProgress(RodSkin s) => s.boat != null
+      ? skinProgress(s.boat!)
+      : s.kind != null
+          ? goalProgress(s.kind!, s.goal)
+          : 0;
   bool rodUnlocked(RodSkin s) => rodProgress(s) >= rodGoal(s);
   void wearRod(RodSkin s) {
     if (!rodUnlocked(s)) return;

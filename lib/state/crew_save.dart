@@ -75,9 +75,13 @@ class CrewSave {
   /// La force que j'ai arrachée au géant cette semaine, et la dernière semaine dont le butin est pris.
   int _giant = 0, giantPaid = 0;
 
+  /// Pêches au gros réussies dont le butin est pris.
+  int giantWins = 0;
+
   Map<String, int> openGiant(int week) {
     if (week <= giantPaid) return const {};
     giantPaid = week;
+    giantWins++;
     final gains = {
       'coin': p.roadGold(giantLoot.dives),
       'scale': p.roadScales(giantLoot.scales),
@@ -145,6 +149,7 @@ class CrewSave {
         'x': _chestWeek,
         'g': _giant,
         'gp': giantPaid,
+        'gw': giantWins,
       };
 
   void fromJson(Object? raw) {
@@ -170,5 +175,6 @@ class CrewSave {
     _chestWeek = whole(j['x']);
     _giant = whole(j['g']);
     giantPaid = whole(j['gp']);
+    giantWins = whole(j['gw']);
   }
 }
