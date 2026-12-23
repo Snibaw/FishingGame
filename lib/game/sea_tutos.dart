@@ -63,7 +63,7 @@ extension SeaTutos on DiveGame {
           ..color = Color.fromRGBO(255, 209, 102, (0.5 + 0.5 * glow) * fade));
 
     final text = switch (tuto) {
-      SeaTuto.banc => tr('Passe à travers sans rien toucher.\nDeux bancs, et un poisson rare arrive !', 'Cross it without touching anything.\nTwo schools, and a rare fish shows up!'),
+      SeaTuto.banc => tr('Passe à travers sans rien toucher :\nun poisson rare arrive !', 'Cross it without touching anything:\na rare fish shows up!'),
       SeaTuto.portailOr => tr('Passe dans le portail doré :\nil mène à la salle au trésor.', 'Go through the golden portal:\nit leads to the treasure room.'),
       SeaTuto.portailBleu => tr('Passe dans le portail bleu :\nil t\'emmène bien plus bas.', 'Go through the blue portal:\nit takes you much deeper.'),
       SeaTuto.trouNoir => tr('Fais des ronds avec ton doigt :\nle trou noir te lance vers le fond.', 'Circle with your finger:\nthe black hole flings you down.'),
