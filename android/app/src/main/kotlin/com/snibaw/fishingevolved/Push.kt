@@ -98,7 +98,7 @@ object Push {
         val face = round(portrait(context, data["face"] ?: ""))
         builder
             .setSmallIcon(R.drawable.ic_notif)
-            .setColor(0xFF0E9E92.toInt())
+            .setColor(0xFF02B4A8.toInt())
             .setContentTitle(title)
             .setContentText(body)
             .setContentIntent(tap)

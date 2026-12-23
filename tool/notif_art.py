@@ -1,6 +1,7 @@
 """Les images des notifications Android (android/…/Push.kt), à relancer depuis la racine du dépôt.
 
-La petite icône vient de tool/notif/icone.png (blanc sur transparent) : la remplacer suffit pour en changer.
+La petite icône vient de tool/notif/icone.png (blanc sur transparent), le logo rond de tool/notif/logo.png :
+les remplacer suffit pour en changer.
 Les portraits reprennent le cadrage de lib/ui/portrait.dart : à relancer quand un skin de marin arrive.
 """
 import re
@@ -42,7 +43,7 @@ def portraits(d=192):
 
 def logo(d=192):
     """L'icône du jeu en rond, pour les notifications sans visage ni fanion."""
-    im = Image.open(f'{RES}/mipmap-xxxhdpi/ic_launcher.png').convert('RGBA').resize((d, d), Image.LANCZOS)
+    im = Image.open('tool/notif/logo.png').convert('RGBA').resize((d, d), Image.LANCZOS)
     mask = Image.new('L', (d * 4, d * 4), 0)
     ImageDraw.Draw(mask).ellipse((0, 0, d * 4 - 1, d * 4 - 1), fill=255)
     im.putalpha(mask.resize((d, d), Image.LANCZOS))
