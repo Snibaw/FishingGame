@@ -896,7 +896,7 @@ enum CharSkin {
   astronaute(Tr('L\'astronaute', 'The Astronaut'), Tr('Gagne les 100 étoiles de constellation', 'Earn all 100 constellation stars'), kind: SkinGoal.constellations, goal: 100),
   scaphandrier(Tr('Le scaphandrier', 'The Deep-Sea Diver'), Tr('Monte le bathyscaphe à l\'étape 4', 'Upgrade the bathyscaphe to stage 4'), kind: SkinGoal.bathyscaphe, goal: 4),
   cire(Tr('Le ciré jaune', 'The Yellow Raincoat'), Tr('Joue 30 jours différents', 'Play on 30 different days'), kind: SkinGoal.jours, goal: 30),
-  chat(Tr('Le chat', 'The Cat'), Tr('Remonte 20 poissons en une seule plongée', 'Bring up 20 fish in a single dive'), kind: SkinGoal.filet, goal: 20),
+  chat(Tr('Le chat', 'The Cat'), Tr('Remonte 10 poissons en une seule plongée', 'Bring up 10 fish in a single dive'), kind: SkinGoal.filet, goal: 10),
   robot(Tr('Le petit robot', 'The Little Robot'), Tr('Monte 3 compagnons au niveau 10', 'Raise 3 companions to level 10'), kind: SkinGoal.compagnons, goal: 3),
   championne(Tr('La championne', 'The Champion'), Tr('Termine le défilé des 16 boss d\'un monde', 'Clear the 16-boss gauntlet of one world'), kind: SkinGoal.defile, goal: 16),
   manchot(Tr('Le manchot', 'The Penguin'), Tr('Fais 300 plongées', 'Do 300 dives'), kind: SkinGoal.plongees, goal: 300),

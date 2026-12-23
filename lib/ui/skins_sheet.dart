@@ -54,7 +54,7 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
           child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(12, 8, 12, 12), children: [
             Text('Skins', style: Sea.titleStyle, textAlign: TextAlign.center),
             const SizedBox(height: 10),
-            Tabs(labels: [tr('Bateau', 'Boat'), tr('Marin', 'Sailor'), tr('Canne', 'Rod'), tr('Hameçon', 'Hook'), tr('Traînée', 'Trail')], selected: tab, badges: [
+            Tabs(labels: [tr('Bateau', 'Boat'), tr('Marin', 'Sailor'), tr('Canne', 'Rod'), tr('Hameçon', 'Hook'), tr('Traînée', 'Trail')], selected: tab, icons: const ['port', 'crew', 'rod', 'skins', 'tide'], badges: [
               for (final k in kinds) player.newSkins.any((s) => s.startsWith('${k}_')),
             ], onTap: (i) => setTab(() => tab = i)),
             const SizedBox(height: 12),
@@ -259,7 +259,7 @@ class _SkinTileState extends State<_SkinTile> with SingleTickerProviderStateMixi
     if (reveal < 1) {
       picture = ColorFiltered(colorFilter: ColorFilter.mode(Sea.ink.withValues(alpha: 1 - reveal), BlendMode.srcATop), child: picture);
     }
-    return Container(
+    final card = Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -292,17 +292,7 @@ class _SkinTileState extends State<_SkinTile> with SingleTickerProviderStateMixi
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Flexible(child: Text(widget.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 18))),
-              if (locked) ...[
-                const SizedBox(width: 8),
-                Container(
-                  width: 14,
-                  height: 14,
-                  decoration: BoxDecoration(color: Sea.coral, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
-                ),
-              ],
-            ]),
+            Text(widget.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 18)),
             const SizedBox(height: 3),
             if (earned && !locked && _showHow)
               Text(widget.how, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w600, fontSize: 13.5))
@@ -354,6 +344,20 @@ class _SkinTileState extends State<_SkinTile> with SingleTickerProviderStateMixi
           ),
       ]),
     );
+    if (!locked) return card;
+    // La pastille est posée sur le coin de la case : elle ne prend rien au nom.
+    return Stack(children: [
+      card,
+      Positioned(
+        top: 8,
+        right: 8,
+        child: Container(
+          width: 14,
+          height: 14,
+          decoration: BoxDecoration(color: Sea.coral, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+        ),
+      ),
+    ]);
   }
 
   Widget _padlock(IconData icon, double size) => Container(

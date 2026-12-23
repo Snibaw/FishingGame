@@ -1476,49 +1476,66 @@ Future<void> showChallengesSheet(BuildContext context, Player player, {bool achi
 }
 
 /// Onglets en pastilles (crème et lagon), avec un point corail quand il y a quelque chose à ramasser.
+/// Le point est posé par-dessus, dans le coin : qu'il soit là ou non, le mot ne bouge pas.
+/// Avec des [icons], chaque dessin est au-dessus de son mot ; et si les onglets ne tiennent plus, la rangée défile.
 class Tabs extends StatelessWidget {
-  const Tabs({super.key, required this.labels, required this.selected, required this.onTap, this.badges = const []});
+  const Tabs({super.key, required this.labels, required this.selected, required this.onTap, this.badges = const [], this.icons = const []});
 
-  final List<String> labels;
+  final List<String> labels, icons;
   final List<bool> badges;
   final int selected;
   final ValueChanged<int> onTap;
+
+  /// Sous cette largeur, un onglet à dessin n'est plus lisible.
+  static const _minIconTab = 62.0;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(color: Sea.rowA, borderRadius: BorderRadius.circular(22), border: Border.all(color: Sea.border, width: 2)),
-      child: Row(children: [
-        for (var i = 0; i < labels.length; i++)
-          Expanded(
-            child: GestureDetector(
-              onTap: () {
-                Feel.play(Sfx.clic);
-                onTap(i);
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(vertical: 9),
-                decoration: BoxDecoration(color: i == selected ? Sea.teal : Colors.transparent, borderRadius: BorderRadius.circular(18)),
-                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(labels[i],
-                          style: TextStyle(color: i == selected ? Colors.white : Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
-                    ),
-                  ),
-                  if (i < badges.length && badges[i]) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(color: Sea.coral, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5)),
-                    ),
-                  ],
-                ]),
-              ),
+      child: icons.isEmpty
+          ? Row(children: [for (var i = 0; i < labels.length; i++) Expanded(child: _tab(i))])
+          : LayoutBuilder(builder: (context, box) {
+              final width = max(_minIconTab, box.maxWidth / labels.length);
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                clipBehavior: width * labels.length > box.maxWidth + 0.5 ? Clip.hardEdge : Clip.none,
+                child: Row(children: [for (var i = 0; i < labels.length; i++) SizedBox(width: width, child: _tab(i))]),
+              );
+            }),
+    );
+  }
+
+  Widget _tab(int i) {
+    final text = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(labels[i],
+          maxLines: 1,
+          style: TextStyle(color: i == selected ? Colors.white : Sea.ink, fontWeight: FontWeight.w900, fontSize: icons.isEmpty ? 15 : 12.5)),
+    );
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        Feel.play(Sfx.clic);
+        onTap(i);
+      },
+      child: Stack(clipBehavior: Clip.none, fit: StackFit.passthrough, children: [
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: EdgeInsets.symmetric(horizontal: 2, vertical: icons.isEmpty ? 9 : 6),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: i == selected ? Sea.teal : Colors.transparent, borderRadius: BorderRadius.circular(18)),
+          child: icons.isEmpty ? text : Column(mainAxisSize: MainAxisSize.min, children: [GameIcon(icons[i], size: 34), const SizedBox(height: 2), text]),
+        ),
+        if (i < badges.length && badges[i])
+          Positioned(
+            top: 1,
+            right: 1,
+            child: Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(color: Sea.coral, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5)),
             ),
           ),
       ]),
