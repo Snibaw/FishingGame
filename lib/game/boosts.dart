@@ -602,9 +602,9 @@ class DiveBoosts {
     f.x = f.x.clamp(_w * 0.2, _w * 0.8);
     if (f.x <= _w * 0.2) f.dir = 1;
     if (f.x >= _w * 0.8) f.dir = -1;
-    // Il faut toucher son corps, avec une petite marge : on peut passer à côté. L'ovale suit le dessin, dont le
+    // Il faut toucher son dessin, avec une bonne marge : on peut encore passer à côté. L'ovale suit le dessin, dont le
     // corps est sous le centre et en arrière de la tête.
-    final dx = (g.hookX - f.x + f.dir * f.len * 0.08) / (f.len * 0.38), dy = (g.hookY - f.y - f.h * 0.14) / (f.h * 0.14 + 14);
+    final dx = (g.hookX - f.x + f.dir * f.len * 0.04) / (f.len * 0.52), dy = (g.hookY - f.y - f.h * 0.14) / (f.h * 0.14 + 28);
     if (_bossNear || dx * dx + dy * dy > 1) return;
     final to = min(g.hookY + reach * ppm * _far, _limit);
     if (to < g.hookY + 20 * ppm) return;

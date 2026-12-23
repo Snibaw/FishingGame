@@ -150,7 +150,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   et un portail ou un trou noir qui ne pourrait pas emmener ne se montre pas (`works`). Le bouclier n'arrête pas un portail.
   Un débutant les découvre une par une (niveaux 2, 4, 7 et 9). Dès le niveau 6, la mer se sépare parfois en deux chemins :
   à gauche un passage plein de poissons, à droite un couloir étroit et rapide.
-  Le géant nous prend quand on touche son corps (on peut passer à côté), puis il suffit de garder le doigt sur lui. Une paroi de lave touchée
+  Le géant nous prend quand on touche son dessin, avec une bonne marge (on peut passer à côté), puis il suffit de garder le doigt sur lui. Une paroi de lave touchée
   éteint le couloir (sauf bouclier). Les geysers sont énormes et poussent sur toute la largeur de leur jet.
 - **Mer vivante :** à l'arrière-plan, de grands paysages lointains et des animaux qui passent, tous les 200 à 500 m au hasard, jamais l'un des 2 derniers vus (`assets/sprites/decor`,
   `lib/game/zone_decor.dart`). Rien au second plan ni collé aux bords : Romain trouve ces morceaux petits, répétitifs et coupés, et pas de décor dessiné en code. En descendant, une fois sur deux un banc à traverser sans le toucher (chaque banc réussi attire un
