@@ -156,7 +156,7 @@ class Catch {
         variant: variant,
         mutation: mutation,
         isDaily: isDaily,
-        isNew: isNew && !roaming,
+        isNew: isNew,
         isNewVariant: isNewVariant,
         isRecord: isRecord,
         masteryUp: masteryUp,
@@ -1430,7 +1430,7 @@ class Player extends ChangeNotifier {
     }
     _changed();
     return c.annotate(
-        isNew: isNew,
+        isNew: isNew && !roaming,
         isNewVariant: isNewVariant,
         isRecord: isRecord,
         masteryUp: !roaming && masteryStars(e.count) > starsBefore,
