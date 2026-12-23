@@ -553,9 +553,19 @@ class Player extends ChangeNotifier {
     return (!raw.isFinite || raw >= Upgrade.maxSafeGold) ? Upgrade.maxSafeGold : max(1, raw.round());
   }
 
-  /// Le changeur n'ouvre qu'une fois la canne du monde en cours surchargée (sinon on surcharge sa canne en début
-  /// de monde sans avoir pêché, Romain) ; il ferme aussi pendant un défi d'ascension.
-  bool get exchangerClosed => oaths.isNotEmpty || currentRodOvercharge == 0;
+  /// Le changeur n'ouvre qu'une fois au maximum toutes les améliorations achetables de la canne du monde en cours
+  /// (sinon on surcharge sa canne en début de monde sans avoir pêché, Romain) ; il ferme aussi pendant un défi
+  /// d'ascension. Comme pour la Surcharge de canne, le scaphandre des abysses ne compte pas.
+  bool get exchangerClosed => oaths.isNotEmpty || !_buyableUpgradesMaxed;
+
+  bool get _buyableUpgradesMaxed {
+    final buyable = [
+      for (final u in Upgrade.values)
+        if (u.maxLevel > 0 && u != Upgrade.scaphandre && upgradeVisible(u) && upgradeOpen(u) && (level >= u.unlockLevel || levelOf(u) > 0)) u,
+    ];
+    // Au tout début d'un cycle, rien n'est encore achetable : fermé.
+    return buyable.isNotEmpty && buyable.every((u) => levelOf(u) >= u.maxLevel);
+  }
 
   bool exchangeScalesForGold(int scalesAmount) {
     if (exchangerClosed || scalesAmount <= 0 || scales < scalesAmount) return false;

@@ -579,7 +579,7 @@ class _ExchangerState extends State<_Exchanger> {
           Text(
               p.oaths.isNotEmpty
                   ? tr('Fermé pendant un défi d\'ascension.', 'Closed during an ascension challenge.')
-                  : tr('Ouvre après la première Surcharge de canne de ce monde.', 'Opens after your first Rod Overcharge in this world.'),
+                  : tr('Ouvre quand toutes les améliorations de ta canne sont au maximum.', 'Opens once all your rod upgrades are maxed.'),
               textAlign: TextAlign.center, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800, fontSize: 14)),
         ],
         const SizedBox(height: 12),

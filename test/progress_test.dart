@@ -81,9 +81,11 @@ void main() {
 
   test('échangeur : seulement écailles vers or, et l\'or échangé ne compte pas comme pêché', () {
     final p = playerAt(12)..scales = 1000;
-    // Fermé tant que la canne n'est pas surchargée.
+    // Fermé tant que les améliorations de la canne ne sont pas au maximum.
     expect(p.exchangeScalesForGold(400), isFalse);
-    p.rodOvercharge[0] = 1;
+    for (final u in Upgrade.values) {
+      p.upgrades[u] = u.maxLevel;
+    }
     final total = p.totalGoldEarned, gain = p.exchangeGain(400);
     expect(p.exchangeScalesForGold(400), isTrue);
     expect(p.scales, 600);
