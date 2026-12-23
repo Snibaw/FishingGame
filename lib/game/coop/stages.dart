@@ -423,7 +423,7 @@ class _Wave {
 }
 
 mixin _Charges on CoopStage {
-  static const cross = 0.55, across = 6, down = 9;
+  static const cross = 0.55, across = 6, rowCount = 9;
   /// Temps pour annoncer sa place avant que la ligne s'affiche : elle reste ainsi visible tout son préavis.
   static const _aimLead = 0.45, minWarn = 0.5;
 
@@ -434,7 +434,7 @@ mixin _Charges on CoopStage {
   Species get beast;
   double get beastSize => 190;
 
-  static double _slot(bool vertical) => vertical ? coopW / across : coopH / down;
+  static double _slot(bool vertical) => vertical ? coopW / across : coopH / rowCount;
 
   Set<(bool, int)> _lanes(_Wave w) => {
         ...w.extra,
@@ -457,7 +457,7 @@ mixin _Charges on CoopStage {
         _aimed = w.n;
         if (t < w.at - _aimLead / 2) {
           final h = run.hook;
-          run.take('v${w.n}.${((w.vertical ? h.dx : h.dy) / _slot(w.vertical)).floor().clamp(0, (w.vertical ? across : down) - 1)}');
+          run.take('v${w.n}.${((w.vertical ? h.dx : h.dy) / _slot(w.vertical)).floor().clamp(0, (w.vertical ? across : rowCount) - 1)}');
         }
       }
       if (t < w.go) continue;
@@ -516,7 +516,7 @@ mixin _Charges on CoopStage {
   /// [lines] lignes en tout avec celles qui visent les joueurs, sur les deux axes. Il reste toujours au moins deux
   /// colonnes et trois rangées libres, donc des cases où se mettre.
   static List<(bool, int)> crossing(CoopDice d, bool vertical, int lines, int players) {
-    final columns = [for (var i = 0; i < across; i++) i], rows = [for (var i = 0; i < down; i++) i];
+    final columns = [for (var i = 0; i < across; i++) i], rows = [for (var i = 0; i < rowCount; i++) i];
     var roomColumns = 4 - (vertical ? players : 0), roomRows = 6 - (vertical ? 0 : players);
     final out = <(bool, int)>[];
     for (var i = players; i < lines && roomColumns + roomRows > 0; i++) {
