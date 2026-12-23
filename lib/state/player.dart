@@ -2255,7 +2255,8 @@ class Player extends ChangeNotifier {
         SkinGoal.bassins => aquariumLevels.where((l) => l > 0).length,
         SkinGoal.prises => totalCatches,
         SkinGoal.coop => coop.won.fold(0, max),
-        SkinGoal.errants => wanderersBeaten,
+        // Le requin squelette. Ceux qui l'avaient gagnée avec 15 boss errants la gardent.
+        SkinGoal.errants => bestiary.containsKey(skeletonId) || wanderersBeaten >= 15 ? 1 : 0,
         SkinGoal.medaillesOr => weeklyGolds,
         SkinGoal.marins => ownedSailors.length,
         SkinGoal.cartesMax => cards.where((id) => cardById(id) != null && cardLevel(id) >= cardById(id)!.maxLevel).length,

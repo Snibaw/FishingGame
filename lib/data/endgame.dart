@@ -889,7 +889,7 @@ enum CharSkin {
   astral(Tr('Le vieux magicien', 'The Old Wizard'), Tr('Offert avec le bateau astral', 'Comes with the Astral boat'), boat: BoatSkin.astral),
   ado(Tr('L\'ado', 'The Teenager'), Tr('Atteins la page 10 du carnet de bord', 'Reach page 10 of the logbook'), kind: SkinGoal.carnet, goal: 9),
   grandMere(Tr('La grand-mère', 'Grandma'), Tr('Attrape une sardine de couleur alternative et une sardine zébrée', 'Catch an alternate-color sardine and a striped sardine'), kind: SkinGoal.sardine, goal: 2),
-  forbanne(Tr('La femme pirate', 'The Buccaneer'), Tr('Ramène 15 boss errants', 'Bring back 15 roaming bosses'), kind: SkinGoal.errants, goal: 15),
+  forbanne(Tr('La femme pirate', 'The Buccaneer'), Tr('Ramène le requin squelette', 'Bring back the skeleton shark'), kind: SkinGoal.errants, goal: 1),
   cuisinier(Tr('Le cuisinier', 'The Cook'), Tr('Gagne 4 médailles d\'or à la plongée de la semaine', 'Win 4 gold medals in the weekly dive'), kind: SkinGoal.medaillesOr, goal: 4),
   squelette(Tr('Le squelette', 'The Skeleton'), Tr('Monte 20 cartes au niveau maximum', 'Max out 20 cards'), kind: SkinGoal.cartesMax, goal: 20),
   viking(Tr('Le viking', 'The Viking'), Tr('Possède les 8 bateaux de la flotte', 'Own all 8 fleet boats'), kind: SkinGoal.flotte, goal: 8),
