@@ -38,6 +38,9 @@ class _CardsBodyState extends State<_CardsBody> {
   CardTag? _tag;
   CardGoal? _goal;
 
+  /// Vrai : toutes les cartes portées sont montrées, chacune avec son nom et une croix pour la retirer.
+  bool _wholeDeck = false;
+
   Player get p => widget.player;
 
   /// La liste affichée, dans l'ordre du tri : on passe de l'une à l'autre en glissant sur la carte.
@@ -219,7 +222,7 @@ class _CardsBodyState extends State<_CardsBody> {
     );
   }
 
-  /// Ce qui part en plongée : les pouvoirs, puis les cartes équipées en jetons.
+  /// Ce qui part en plongée : les pouvoirs, puis les cartes équipées en jetons (deux rangées, ou toutes).
   Widget _deck() {
     final two = p.stats.cards.twoPowers;
     final worn = p.equippedCards.where(p.cards.contains).map(cardById).whereType<CardDef>().where(Player.usesSlot).toList()
@@ -262,34 +265,150 @@ class _CardsBodyState extends State<_CardsBody> {
           _power(p.equippedPower),
           if (two) ...[const SizedBox(width: 8), _power(p.equippedPower2)],
           const SizedBox(width: 10),
-          Container(width: 2, height: 46, color: Colors.white24),
-          const SizedBox(width: 10),
           Expanded(
-            child: SizedBox(
-              height: 50,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: worn.length + (free > 0 ? 1 : 0),
-                separatorBuilder: (_, _) => const SizedBox(width: 6),
-                itemBuilder: (ctx, i) => i < worn.length
-                    ? GestureDetector(onTap: () => showCardDetail(ctx, p, worn[i], among: worn), child: CardToken(card: worn[i], size: 50))
-                    : Container(
-                        width: 50,
-                        alignment: Alignment.center,
+            child: worn.isEmpty
+                ? const SizedBox.shrink()
+                : Align(
+                    alignment: Alignment.centerRight,
+                    child: GestureDetector(
+                      onTap: () {
+                        Feel.select();
+                        setState(() => _wholeDeck = !_wholeDeck);
+                      },
+                      child: Container(
+                        height: 44,
+                        padding: const EdgeInsets.only(left: 16, right: 10),
                         decoration: BoxDecoration(
-                          color: const Color(0x22FFFFFF),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.white38, width: 2),
+                          color: _wholeDeck ? Sea.title : Sea.rowA,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: _wholeDeck ? Colors.white54 : Sea.border, width: 2),
                         ),
-                        child: Text('+$free', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(_wholeDeck ? tr('Réduire', 'Show less') : tr('Tout voir', 'See all'),
+                                  style: TextStyle(color: _wholeDeck ? Colors.white : Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(_wholeDeck ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                              color: _wholeDeck ? Colors.white : Sea.ink, size: 24),
+                        ]),
                       ),
-              ),
-            ),
+                    ),
+                  ),
           ),
         ]),
+        const SizedBox(height: 10),
+        _wholeDeck && worn.isNotEmpty ? _openDeck(worn, free) : _shortDeck(worn, free),
       ]),
     );
   }
+
+  /// Deux rangées de jetons ; s'il y en a plus, la dernière case dit combien et ouvre tout.
+  Widget _shortDeck(List<CardDef> worn, int free) => LayoutBuilder(builder: (context, box) {
+        const gap = 6.0;
+        final columns = max(1, (box.maxWidth + gap) ~/ (46 + gap));
+        final size = (box.maxWidth - gap * (columns - 1)) / columns;
+        final cells = worn.length + (free > 0 ? 1 : 0);
+        final over = cells > columns * 2;
+        final count = over ? columns * 2 - 1 : worn.length;
+        return Wrap(spacing: gap, runSpacing: gap, children: [
+          for (final c in worn.take(count))
+            GestureDetector(onTap: () => showCardDetail(context, p, c, among: worn), child: CardToken(card: c, size: size)),
+          if (over)
+            GestureDetector(
+              onTap: () {
+                Feel.select();
+                setState(() => _wholeDeck = true);
+              },
+              child: _deckCell('+${worn.length - count}', size),
+            )
+          else if (free > 0)
+            _deckCell('+$free', size, empty: true),
+        ]);
+      });
+
+  /// Toutes les cartes portées, avec leur nom : toucher la carte la montre en grand, la croix la retire.
+  Widget _openDeck(List<CardDef> worn, int free) => LayoutBuilder(builder: (context, box) {
+        const gap = 6.0;
+        final width = (box.maxWidth - gap * 3) / 4;
+        final size = min(58.0, width - 14);
+        return Wrap(spacing: gap, runSpacing: 8, children: [
+          for (final c in worn)
+            SizedBox(
+              width: width,
+              child: Stack(children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => showCardDetail(context, p, c, among: worn),
+                  child: Column(children: [
+                    const SizedBox(height: 7),
+                    Center(child: CardToken(card: c, size: size)),
+                    const SizedBox(height: 3),
+                    Text(c.name,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11.5, height: 1.15)),
+                  ]),
+                ),
+                // La zone touchée est plus large que la pastille.
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      Feel.select();
+                      p.toggleEquip(c.id);
+                    },
+                    child: Semantics(
+                      button: true,
+                      label: tr('Retirer ${c.name}', 'Remove ${c.name}'),
+                      child: SizedBox(
+                        width: 34,
+                        height: 34,
+                        child: Align(
+                          alignment: Alignment.topRight,
+                          child: Container(
+                            width: 23,
+                            height: 23,
+                            decoration: BoxDecoration(
+                              color: Sea.coral,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 2),
+                            ),
+                            child: const Icon(Icons.close_rounded, color: Colors.white, size: 15),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+          if (free > 0)
+            SizedBox(width: width, child: Padding(padding: const EdgeInsets.only(top: 7), child: Center(child: _deckCell('+$free', size, empty: true)))),
+        ]);
+      });
+
+  /// Case de texte de la taille d'un jeton : places libres, ou cartes pas encore montrées.
+  Widget _deckCell(String text, double size, {bool empty = false}) => Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Color(empty ? 0x22FFFFFF : 0x55FFFFFF),
+          borderRadius: BorderRadius.circular(size * 0.24),
+          border: Border.all(color: empty ? Colors.white38 : Colors.white, width: 2),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(text, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
+        ),
+      );
 
   Widget _power(String? id) {
     final c = id == null || !p.cards.contains(id) ? null : cardById(id);
