@@ -25,7 +25,7 @@ void main() {
   testWidgets('un menu se ferme par sa croix, à côté, sur les monnaies et sur son bord, pas au milieu', (tester) async {
     final size = tester.view.physicalSize / tester.view.devicePixelRatio;
     for (final close in <Future<void> Function()>[
-      () => tester.tap(find.byIcon(Icons.close_rounded)),
+      () => tester.tap(find.byType(CrossDot)),
       () => tester.tapAt(Offset(size.width / 2, 20)),
       () => tester.tapAt(tester.getCenter(find.byType(WalletRow))),
       () => tester.tapAt(Offset(3 + (size.width - tester.getSize(find.byType(ClosablePanel)).width) / 2, size.height / 2)),
