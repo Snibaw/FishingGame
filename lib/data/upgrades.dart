@@ -38,7 +38,7 @@ enum Upgrade {
   // --- Canne en os de la mer préhistorique (Monde 2) ---
   discretion(Tr('Discrétion', 'Stealth'), Tr('Rétrécit la zone verte du ferrage : le poisson qui te chasse a plus de mal à y entrer', 'Shrinks the green zone when reeling: a fish that hunts you has a harder time getting in'), 8000,
       maxLevel: 20, unlockLevel: 3, growth: 1.50, worlds: _second),
-  harponOs(Tr('Harpon d\'os', 'Bone harpoon'), Tr('Perce la coquille des carapacés plus vite et augmente le butin', 'Breaks armored fish shells faster and gives more loot'), 25000,
+  harponOs(Tr('Harpon d\'os', 'Bone harpoon'), Tr('Perce la coquille des carapacés plus vite et augmente leur or et XP', 'Breaks armored fish shells faster and raises their gold and XP'), 25000,
       maxLevel: 5, unlockLevel: 4, growth: 4.5, worlds: _second),
   cage(Tr('Cage à prises', 'Catch cage'), Tr('Chance de ne perdre ni air ni Élan quand un prédateur mord', 'Chance to lose no air or Momentum when a predator bites'), 15000,
       maxLevel: 15, unlockLevel: 8, growth: 1.60, worlds: _second),

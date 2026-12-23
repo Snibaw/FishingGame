@@ -2135,6 +2135,8 @@ class DiveGame extends FlameGame {
     final below = max(0.0, f.y / ppm - abyssDepth);
     final abyssMult = below > 0 ? 1.0 + 0.08 * (below / 100) : 1.0;
     f.mult = lootMult * abyssMult * (f.wanderer ? wandererLoot : 1);
+    // Harpon d'os, niveaux 4 et 5 : les carapacés rapportent plus.
+    if (armoredSpecies.contains(f.s.id)) f.mult *= stats.shellLootMult;
     if (realm == 2 && f.y / ppm >= magmaDepth) f.mult *= stats.cards.magmaMult;
     if (_inEclipse) {
       f.mult *= 2 * (1 + stats.cards.eclipseGold);
@@ -2847,7 +2849,7 @@ class DiveGame extends FlameGame {
       if (f.s.boss || f.mount || f.carrier != null || caughtFish.contains(f) || f.charge > 0 || f.windup > 0 || f.shell > 0 || f.closedT > 0) continue;
       if ((f.mouth - at).distance >= stats.mouthRadius * stats.cards.twinReach) continue;
       final below = max(0.0, f.y / ppm - abyssDepth);
-      f.mult = lootMult * (below > 0 ? 1 + 0.08 * below / 100 : 1);
+      f.mult = lootMult * (below > 0 ? 1 + 0.08 * below / 100 : 1) * (armoredSpecies.contains(f.s.id) ? stats.shellLootMult : 1);
       twinCatch = f;
       fishes.remove(f);
       _floaters.add(_Floater(tr('Ligne jumelle !', 'Twin line!'), at.dx, at.dy - 26, const Color(0xFFFFD54F)));
