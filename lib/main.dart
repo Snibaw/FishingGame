@@ -198,7 +198,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(39),
-                          child: Image.asset('assets/ui/logo.png', fit: BoxFit.cover),
+                          child: Image.asset('assets/ui/logo.webp', fit: BoxFit.cover),
                         ),
                       ),
                     ),

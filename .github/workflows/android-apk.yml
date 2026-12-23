@@ -116,12 +116,15 @@ jobs:
             flutter build apk --release --target-platform android-arm64 \
               --build-name=0.1.${{ github.run_number }} \
               --build-number=${{ github.run_number }} \
+              --split-debug-info=build/symboles \
               --dart-define=BUILD=${{ github.run_number }} && exit 0
             [ "$essai" = 3 ] || sleep $((essai * 60))
           done
           exit 1
 
+      # Google Play est en pause : ce fichier ne sert qu'à lui. Lancer le workflow à la main (« Run workflow ») pour l'obtenir.
       - name: Build AAB (Google Play)
+        if: github.event_name == 'workflow_dispatch'
         run: >
           flutter build appbundle --release
           --build-name=0.1.${{ github.run_number }}
@@ -132,7 +135,9 @@ jobs:
       - name: Renommer
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk Fishing-Evolved.apk
-          cp build/app/outputs/bundle/release/app-release.aab Fishing-Evolved-GooglePlay.aab
+          if [ -f build/app/outputs/bundle/release/app-release.aab ]; then
+            cp build/app/outputs/bundle/release/app-release.aab Fishing-Evolved-GooglePlay.aab
+          fi
 
       # Le message du commit sert de notes de version : il s'affiche dans Obtainium.
       - name: Notes de version
@@ -148,7 +153,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: build-${{ github.run_number }}
         run: |
-          files="Fishing-Evolved.apk Fishing-Evolved-GooglePlay.aab empreintes.txt"
+          files="Fishing-Evolved.apk empreintes.txt"
+          [ -f Fishing-Evolved-GooglePlay.aab ] && files="$files Fishing-Evolved-GooglePlay.aab"
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" $files --clobber
           else

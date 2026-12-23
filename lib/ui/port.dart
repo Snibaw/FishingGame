@@ -928,7 +928,7 @@ class BoatPicture extends StatelessWidget {
     }
     switch (type) {
       case BoatType.chalutier:
-        return Image.asset('assets/sprites/boat.png', width: width, height: h, fit: BoxFit.contain);
+        return Image.asset('assets/sprites/boat.webp', width: width, height: h, fit: BoxFit.contain);
       case BoatType.palangrier:
         return ColorFiltered(
           colorFilter: const ColorFilter.matrix([
@@ -937,7 +937,7 @@ class BoatPicture extends StatelessWidget {
             0.6, 0.3, 0.3, 0, 10,
             0, 0, 0, 1, 0,
           ]),
-          child: Image.asset('assets/sprites/boat.png', width: width, height: h, fit: BoxFit.contain),
+          child: Image.asset('assets/sprites/boat.webp', width: width, height: h, fit: BoxFit.contain),
         );
       case BoatType.barque:
       case BoatType.sousMarin:
@@ -946,17 +946,17 @@ class BoatPicture extends StatelessWidget {
       case BoatType.briseGlace:
         return ColorFiltered(
           colorFilter: const ColorFilter.mode(Color(0x6680DEEA), BlendMode.srcATop),
-          child: Image.asset('assets/sprites/boat.png', width: width, height: h, fit: BoxFit.contain),
+          child: Image.asset('assets/sprites/boat.webp', width: width, height: h, fit: BoxFit.contain),
         );
       case BoatType.galionAbysses:
         return ColorFiltered(
           colorFilter: const ColorFilter.mode(Color(0x66FF8A65), BlendMode.srcATop),
-          child: Image.asset('assets/sprites/boat.png', width: width, height: h, fit: BoxFit.contain),
+          child: Image.asset('assets/sprites/boat.webp', width: width, height: h, fit: BoxFit.contain),
         );
       case BoatType.vaisseauAstral:
         return ColorFiltered(
           colorFilter: const ColorFilter.mode(Color(0x66B388FF), BlendMode.srcATop),
-          child: Image.asset('assets/sprites/boat.png', width: width, height: h, fit: BoxFit.contain),
+          child: Image.asset('assets/sprites/boat.webp', width: width, height: h, fit: BoxFit.contain),
         );
     }
   }

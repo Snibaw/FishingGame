@@ -214,7 +214,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   elles aident la pêche en solo, pas contre les boss ; leurs doublons viennent des boss de coop. Le niveau 20 donne aussi
   un bateau (dessin provisoire).
   Les récompenses suivent la meilleure plongée de chacun (×1 au niveau 1, ×3 au 10, ×5 au 20), en entier à la première
-  victoire et trois fois par jour, au quart ensuite. `test/coop_test.dart` fait jouer un groupe automatique : un nouveau
+  victoire et trois fois par jour, au quart ensuite. `test/coop_bots_*_test.dart` font jouer un groupe automatique : un nouveau
   défi doit y dire où aller (`cost`).
 - **Direct (`lib/game/live_view.dart`, `lib/state/live.dart`, `lib/ui/watch_screen.dart`, `server/live/`) :** depuis la
   fiche d'un équipier, « Regarder en direct » montre sa plongée (hameçon, poissons, dangers, prises, ferrage, ses skins)

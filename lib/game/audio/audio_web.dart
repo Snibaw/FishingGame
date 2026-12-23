@@ -31,7 +31,7 @@ class SoundBank {
   final Map<String, web.AudioBuffer> _sounds = {};
 
   Future<void> load(Iterable<String> names) =>
-      Future.wait([for (final n in names) _fetch('assets/assets/sounds/$n.wav').then((b) => _sounds[n] = b)]);
+      Future.wait([for (final n in names) _fetch('assets/assets/sounds/$n.flac').then((b) => _sounds[n] = b)]);
 
   void play(String name, double volume) {
     final sound = _sounds[name];
@@ -55,7 +55,7 @@ class LoopTrack {
   bool _wanted = false;
   int _request = 0;
 
-  Future<void> loadSound(String name) => _load('assets/assets/sounds/$name.wav');
+  Future<void> loadSound(String name) => _load('assets/assets/sounds/$name.flac');
 
   /// Safari ne lit pas les .ogg : le navigateur reçoit les mêmes musiques en .mp3 (dossier web/music).
   Future<void> loadMusic(String name) => _load('music/$name.mp3');

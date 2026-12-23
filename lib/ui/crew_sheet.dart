@@ -66,7 +66,7 @@ class CharacterPicture extends StatelessWidget {
                 maxWidth: full.width,
                 minHeight: full.height,
                 maxHeight: full.height,
-                child: Transform.translate(offset: -body.topLeft, child: Image.asset('assets/sprites/persos/$id.png', filterQuality: FilterQuality.medium)),
+                child: Transform.translate(offset: -body.topLeft, child: Image.asset('assets/sprites/persos/$id.webp', filterQuality: FilterQuality.medium)),
               ),
             ),
           ),

@@ -182,8 +182,8 @@ def slice_all():
                 cropped = cropped.resize((max(1, round(w * scale)), max(1, round(h * scale))), Image.Resampling.LANCZOS)
                 w, h = cropped.size
 
-            out_path = os.path.join(OUT_DIR, f"{fish_id}.png")
-            cropped.save(out_path, "PNG", optimize=True)
+            out_path = os.path.join(OUT_DIR, f"{fish_id}.webp")
+            cropped.save(out_path, "WEBP", lossless=True, method=6)
 
             # Estimate mouth y near the rightmost opaque pixels.
             px = cropped.load()

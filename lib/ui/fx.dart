@@ -950,7 +950,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
                         )
                       : ClipRRect(
                           borderRadius: BorderRadius.circular(16),
-                          child: Image.asset('assets/ui/cardback.png', fit: BoxFit.fill, filterQuality: FilterQuality.medium),
+                          child: Image.asset('assets/ui/cardback.webp', fit: BoxFit.fill, filterQuality: FilterQuality.medium),
                         ),
                 ),
               ),

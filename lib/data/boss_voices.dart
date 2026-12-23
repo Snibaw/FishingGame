@@ -1,7 +1,7 @@
 import 'species.dart';
 
 /// Familles de boss : un cri chacune, qui sonne différemment d'un monde à l'autre
-/// (fichiers assets/sounds/cri_<famille>_<monde>.wav, fabriqués par tool/make_sounds.py).
+/// (fichiers assets/sounds/cri_<famille>_<monde>.flac, fabriqués par tool/make_sounds.py).
 enum BossVoice { carapace, poisson, requin, baleine, tentacule, serpent, colosse, astre }
 
 const _voices = <BossVoice, List<String>>{

@@ -237,7 +237,7 @@ class GoogleButton extends StatelessWidget {
         onPressed: onTap,
         child: FittedBox(
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Image.asset('assets/ui/google.png', width: 22, height: 22),
+            Image.asset('assets/ui/google.webp', width: 22, height: 22),
             const SizedBox(width: 10),
             Text(label ?? tr('Continuer avec Google', 'Continue with Google'), style: const TextStyle(color: Color(0xFF1F1F1F), fontSize: 16, fontWeight: FontWeight.w700)),
           ]),

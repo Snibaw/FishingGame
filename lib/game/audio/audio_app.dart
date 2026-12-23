@@ -7,7 +7,7 @@ class SoundBank {
   Future<void> load(Iterable<String> names) async {
     await AudioPlayer.global.setAudioContext(AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers).build());
     for (final n in names) {
-      _pools[n] = await AudioPool.create(source: AssetSource('sounds/$n.wav'), maxPlayers: 3);
+      _pools[n] = await AudioPool.create(source: AssetSource('sounds/$n.flac'), maxPlayers: 3);
     }
   }
 
@@ -18,7 +18,7 @@ class SoundBank {
 class LoopTrack {
   final _player = AudioPlayer()..setReleaseMode(ReleaseMode.loop);
 
-  Future<void> loadSound(String name) => _load('sounds/$name.wav');
+  Future<void> loadSound(String name) => _load('sounds/$name.flac');
   Future<void> loadMusic(String name) => _load('music/$name.ogg');
 
   Future<void> _load(String path) async {

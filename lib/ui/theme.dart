@@ -135,7 +135,7 @@ class GameIcon extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => Image.asset('assets/ui/icons/$name.png',
+  Widget build(BuildContext context) => Image.asset('assets/ui/icons/$name.webp',
       width: size,
       height: size,
       filterQuality: FilterQuality.medium,

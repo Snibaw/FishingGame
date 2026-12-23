@@ -15,78 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-/// Un groupe entier sur une seule machine : chaque joueur a son propre calcul, et un petit serveur les relie avec du retard.
-class Table {
-  Table(this.level, this.players, int seed, {this.lag = 0.08}) {
-    final names = [for (var i = 0; i < players; i++) 'J$i'];
-    for (var i = 0; i < players; i++) {
-      final run = CoopRun(level: level, seed: seed, names: names, me: i, time: () => t, send: (m) => _mail.add((t + lag / 2, i, m)));
-      runs.add(run);
-      stages.add(coopStage(run));
-    }
-  }
-  final CoopLevel level;
-  final int players;
-  final double lag;
-  final List<CoopRun> runs = [];
-  final List<CoopStage> stages = [];
-  final Map<int, Offset> aims = {};
-  final List<(double, int, Map<String, dynamic>)> _mail = [];
-  final List<(double, String, int, double)> _news = [];
-  final Set<String> _taken = {};
-  double t = 0;
-  Map<String, dynamic>? end;
-  int loser = -1;
-
-  void step(double dt) {
-    t += dt;
-    for (final m in [..._mail.where((m) => m.$1 <= t)]) {
-      _mail.remove(m);
-      final (_, i, j) = m;
-      if (j['a'] == 'take') {
-        if (_taken.add(j['id'] as String)) _news.add((t + lag / 2, j['id'] as String, i, t));
-      } else {
-        end ??= j;
-        if (loser < 0) loser = i;
-      }
-    }
-    for (final n in [..._news.where((n) => n.$1 <= t)]) {
-      _news.remove(n);
-      for (final r in runs) {
-        r.takes[n.$2] = (n.$3, n.$4);
-      }
-    }
-    for (final (i, s) in stages.indexed) {
-      for (final (k, r) in runs.indexed) {
-        if (k != i) runs[i].hooks[k] = r.hook;
-      }
-      s.tick(t);
-    }
-  }
-}
-
-/// Un joueur correct : il regarde autour de lui et va vers l'endroit le plus sûr, à la vitesse d'un pouce.
-void steer(Table g, int i, double dt, Random rng) {
-  final s = g.stages[i], run = g.runs[i], from = run.hook;
-  const speed = 420.0;
-  Offset? best;
-  var bestCost = double.infinity;
-  for (var k = 0; k < 40; k++) {
-    final a = k * 2.399, d = k == 0 ? 0.0 : 12.0 + 170 * sqrt(k / 40);
-    final p = Offset((from.dx + cos(a) * d).clamp(14, coopW - 14), (from.dy + sin(a) * d).clamp(70, coopH - 16));
-    final c = s.cost(p, g.t, (p - from).distance / speed) + (p - from).distance * 0.0004;
-    if (c < bestCost) {
-      bestCost = c;
-      best = p;
-    }
-  }
-  // Comme un humain : il garde son cap tant que celui-ci reste bon, sans hésiter entre deux abris.
-  final aim = g.aims[i];
-  if (aim != null && s.cost(aim, g.t, (aim - from).distance / speed) < bestCost + 0.03) best = aim;
-  g.aims[i] = best!;
-  final to = best - from, far = to.distance;
-  run.hooks[run.me] = far < speed * dt ? best : from + to / far * speed * dt;
-}
+import 'coop_table.dart';
 
 /// Une liaison sans serveur : le test dit ce que le groupe envoie, et relève ce que le jeu répond.
 class Line implements WebSocketChannel {
@@ -123,35 +52,6 @@ void main() {
     expect([for (var i = 0; i < 2000; i++) d.next()].every((v) => v >= 0 && v < 1), isTrue);
   });
 
-  for (final level in coopLevels) {
-    for (final players in [2, 3, 4]) {
-      test('niveau ${level.number} à $players : des joueurs corrects finissent par gagner, et ne rien faire perd', () {
-        var wins = 0;
-        final log = <String>[];
-        const tries = 12;
-        for (var seed = 1; seed <= tries; seed++) {
-          final g = Table(level, players, seed * 7919), rng = Random(seed);
-          while (g.end == null && g.t < level.seconds + 5) {
-            for (var i = 0; i < players; i++) {
-              steer(g, i, 1 / 30, rng);
-            }
-            g.step(1 / 30);
-          }
-          if (g.end?['a'] == 'won') wins++;
-          log.add('${g.end?['a']}${g.end?['why'] ?? ''}@${g.t.round()}');
-        }
-        // ignore: avoid_print
-        print('niveau ${level.number} à $players : $wins/$tries $log');
-        expect(wins, greaterThan(0), reason: '$log');
-        final idle = Table(level, players, 4242);
-        while (idle.end == null && idle.t < level.seconds + 5) {
-          idle.step(1 / 30);
-        }
-        expect(idle.end?['a'], isNot('won'));
-      });
-    }
-  }
-
   test('boss : la barre gardée après un échec compte, et repart dans la défaite suivante', () {
     for (final level in coopLevels.where((l) => const [5, 10, 15, 20].contains(l.number))) {
       final said = <Map<String, dynamic>>[];
@@ -165,7 +65,7 @@ void main() {
 
   test('tous les téléphones voient la même chose', () {
     for (final level in coopLevels) {
-      final g = Table(level, 3, 99, lag: 0.3);
+      final g = CoopTable(level, 3, 99, lag: 0.3);
       while (g.end == null && g.t < 25) {
         g.step(1 / 30);
         expect({for (final s in g.stages) s.progress(g.t)}.length, 1);

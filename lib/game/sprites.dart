@@ -117,7 +117,7 @@ class Sprites {
     final e = _fishMeta[key] as Map<String, dynamic>;
     final full = (e['w'] as num?)?.toDouble();
     final small = !_inWorld(key, world) && full != null && full > _smallWidth;
-    final img = await _image('assets/sprites/fish/$key.png', width: small ? _smallWidth : null);
+    final img = await _image('assets/sprites/fish/$key.webp', width: small ? _smallWidth : null);
     if (img == null || _focus != world) return;
     final m = (e['mouth'] as List?)?.cast<num>();
     final k = full == null ? 1.0 : img.width / full;
@@ -134,22 +134,22 @@ class Sprites {
       return; // Pas d'images : tout reste dessiné en code.
     }
     await Future.wait([
-      _image('assets/sprites/boat.png').then((i) => boat = i),
-      _image('assets/sprites/persos/caisse.png').then((i) => crate = i),
+      _image('assets/sprites/boat.webp').then((i) => boat = i),
+      _image('assets/sprites/persos/caisse.webp').then((i) => crate = i),
       for (final MapEntry(key: n, value: m) in (meta['persos'] as Map<String, dynamic>? ?? const {}).entries)
-        _image('assets/sprites/persos/$n.png').then((i) {
+        _image('assets/sprites/persos/$n.webp').then((i) {
           if (i != null) persos[n] = (image: i, seat: _point((m as Map<String, dynamic>)['seat']), tip: _point(m['tip']));
         }),
-      _image('assets/sprites/bg_surface.png').then((i) => bgSurface = i),
-      _image('assets/sprites/seabed.png').then((i) => seabed = i),
-      _image('assets/sprites/forge/anvil.png').then((i) => anvil = i),
-      _image('assets/sprites/forge/hammer.png').then((i) => hammer = i),
+      _image('assets/sprites/bg_surface.webp').then((i) => bgSurface = i),
+      _image('assets/sprites/seabed.webp').then((i) => seabed = i),
+      _image('assets/sprites/forge/anvil.webp').then((i) => anvil = i),
+      _image('assets/sprites/forge/hammer.webp').then((i) => hammer = i),
       for (final n in (meta['boats'] as List? ?? const []).cast<String>())
-        _image('assets/sprites/boats/$n.png').then((i) {
+        _image('assets/sprites/boats/$n.webp').then((i) {
           if (i != null) boats[n] = i;
         }),
       for (final MapEntry(key: n, value: ring) in (meta['hooks'] as Map<String, dynamic>? ?? const {}).entries)
-        _image('assets/sprites/hooks/$n.png').then((i) {
+        _image('assets/sprites/hooks/$n.webp').then((i) {
           final [x, y] = (ring as List).cast<num>();
           if (i != null) hooks[n] = (i, ui.Offset(x.toDouble(), y.toDouble()));
         }),
@@ -166,7 +166,7 @@ class Sprites {
     _fishMeta = meta['fish'] as Map<String, dynamic>? ?? const {};
     await focus(world);
     for (final id in (meta['hazards'] as Map<String, dynamic>? ?? {}).keys) {
-      final img = await _image('assets/sprites/hazards/$id.png');
+      final img = await _image('assets/sprites/hazards/$id.webp');
       if (img != null) hazards[id] = img;
     }
     unawaited(loadTown());

@@ -1,7 +1,7 @@
 """Fabrique les bruitages du jeu (synthèse, donc libres de droits).
-Usage : python3 tool/make_sounds.py  ->  assets/sounds/*.wav
+Usage : python3 tool/make_sounds.py  ->  assets/sounds/*.flac (il faut ffmpeg)
 """
-import numpy as np, wave, os
+import numpy as np, wave, os, subprocess
 
 SR = 22050
 OUT = os.path.join(os.path.dirname(__file__), '..', 'assets', 'sounds')
@@ -37,6 +37,10 @@ def save(name, x, gain=0.8):
     with wave.open(os.path.join(OUT, name + '.wav'), 'wb') as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
         w.writeframes((x * 32767).astype('<i2').tobytes())
+    # FLAC : le même son, au bit près, dans un fichier deux fois plus petit.
+    wav = os.path.join(OUT, name + '.wav')
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', wav, '-compression_level', '12', os.path.join(OUT, name + '.flac')], check=True)
+    os.remove(wav)
 
 # Plouf : bruit filtré qui se ferme + petite bulle qui monte.
 n = t(0.45); noise = rng.standard_normal(len(n))

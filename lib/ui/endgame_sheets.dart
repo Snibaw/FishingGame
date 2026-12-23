@@ -1491,7 +1491,7 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
     super.dispose();
   }
 
-  static String _spritePath(Mascot m) => 'assets/sprites/mascots/${m.name}.png';
+  static String _spritePath(Mascot m) => 'assets/sprites/mascots/${m.name}.webp';
 
   @override
   Widget build(BuildContext context) {
@@ -2369,10 +2369,10 @@ class _MonumentCard extends StatelessWidget {
   final Monument monument;
 
   static String _assetPath(Monument m) => switch (m) {
-        Monument.phareOr => 'assets/ui/monument_phare.png',
-        Monument.statueKraken => 'assets/ui/monument_kraken.png',
-        Monument.observatoire => 'assets/ui/monument_observatoire.png',
-        Monument.grandQuai => 'assets/ui/monument_quai.png',
+        Monument.phareOr => 'assets/ui/monument_phare.webp',
+        Monument.statueKraken => 'assets/ui/monument_kraken.webp',
+        Monument.observatoire => 'assets/ui/monument_observatoire.webp',
+        Monument.grandQuai => 'assets/ui/monument_quai.webp',
       };
 
   @override
