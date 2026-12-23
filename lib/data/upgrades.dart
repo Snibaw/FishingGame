@@ -422,12 +422,12 @@ class DiveStats {
         c.scaleMult *= 2.5;
         c.chestGoldMult *= 2;
       case 2:
-        c.sellMult *= 3.0;
-        c.scaleMult *= 4.0;
+        c.sellMult *= 3.6;
+        c.scaleMult *= 4.8;
         c.chestGoldMult *= 3;
       case 3:
-        c.sellMult *= 6.0;
-        c.scaleMult *= 6.0;
+        c.sellMult *= 7.2;
+        c.scaleMult *= 7.2;
         c.chestGoldMult *= 4;
     }
     // Niveaux achetés au-delà d'un effet plafonné : un peu d'or en plus.

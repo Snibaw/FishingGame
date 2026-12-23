@@ -2389,18 +2389,23 @@ class DiveGame extends FlameGame {
         continue;
       }
       // Un portail n'est pas un choc : le bouclier ne doit ni le bloquer ni s'y user.
-      if (hz.kind != Hazard.courants && hz.kind != Hazard.portails && hz.cooldown <= 0 && _absorbHit()) {
+      // Un geyser pousse sans blesser et la cendre ne fait que cacher : le bouclier ne s'y use pas non plus.
+      const harmless = {Hazard.courants, Hazard.portails, Hazard.geysers, Hazard.cendres};
+      if (!harmless.contains(hz.kind) && hz.cooldown <= 0 && _absorbHit()) {
         hz.cooldown = 1.5;
         Feel.light();
         continue;
       }
       switch (hz.kind) {
         case Hazard.geysers:
-          hookX = (hookX + hz.dir * 85 * (1 - stats.heatResist * 0.5) * (1 - stats.cards.geyserGuard) * dt).clamp(14.0, w - 14.0);
+          final push = hz.dir * 85 * (1 - stats.heatResist * 0.5) * (1 - stats.cards.geyserGuard) * dt;
+          hookX = (hookX + push).clamp(14.0, w - 14.0);
+          // Pousse aussi la cible, sinon le suivi de la canne annule la poussée.
+          targetX = (targetX + push).clamp(14.0, w - 14.0);
         case Hazard.cendres:
           break;
         case Hazard.lave:
-          if (hz.cooldown <= 0 && (Offset(hookX, hookY) - Offset(hz.x, hz.y)).distance < 26) {
+          if (hz.cooldown <= 0) {
             hz.cooldown = 1.2;
             timeLeft = max(0.0, timeLeft - 1.1 * (1 - stats.heatResist) * stats.cards.hitCost);
             bumpFlash = 0.4;
@@ -2408,7 +2413,7 @@ class DiveGame extends FlameGame {
             Feel.play(Sfx.rebond);
           }
         case Hazard.meteores:
-          if (hz.cooldown <= 0 && (Offset(hookX, hookY) - Offset(hz.x, hz.y)).distance < 24) {
+          if (hz.cooldown <= 0) {
             hz.cooldown = 1.2;
             _breakCombo();
             timeLeft = max(0.0, timeLeft - 1.0 * stats.cards.hitCost);
@@ -5103,6 +5108,11 @@ class HazardObj {
         // Tout l'anneau dessiné emmène, pas seulement son centre.
         final dx = (px - x) / 34, dy = (py - y) / 40;
         return dx * dx + dy * dy < 1;
+      // La lave et la tête du météore touchent dès qu'on les frôle, le geyser sur toute la hauteur de son jet.
+      case Hazard.lave || Hazard.meteores:
+        return (Offset(px, py) - Offset(x, y)).distance < 24;
+      case Hazard.geysers:
+        return (px - x).abs() < 24 && py > y - 40 && py < y + 20;
       default:
         return (Offset(px, py) - Offset(x, y)).distance < r + 6;
     }
