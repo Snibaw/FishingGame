@@ -79,6 +79,8 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
                 if (!kIsWeb) _Toggle(tr('Vibrations', 'Vibration'), Icons.vibration_rounded, Feel.hapticsOn, (v) => set(() => Feel.setHaptics(v))),
               ]),
               _Group(tr('Affichage', 'Display'), [
+                _Toggle(tr('Bilan de plongée réduit', 'Short dive report'), Icons.receipt_long_rounded, Feel.shortReport, (v) => set(() => Feel.setShortReport(v)),
+                    hint: tr('Tout sur un seul écran au retour, sans les animations une par une', 'Everything on one screen when you surface, without the step by step animations')),
                 _Toggle(tr('Fluidité maximale', 'Maximum smoothness'), Icons.speed_rounded, Feel.targetFps >= 60, (v) => set(() => Feel.setTargetFps(v ? 60 : 30)),
                     hint: tr('Coupé : 30 images par seconde, la batterie dure plus longtemps', 'Off: 30 frames per second, the battery lasts longer')),
                 _Toggle(tr('Effets doux', 'Soft effects'), Icons.blur_on_rounded, Feel.calmEffects, (v) => set(() => Feel.setCalmEffects(v)),

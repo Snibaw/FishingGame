@@ -6,6 +6,7 @@ import '../data/cards.dart';
 import '../data/endgame.dart' show bathyscapheMinAsc;
 import '../data/road.dart';
 import '../data/species.dart';
+import '../data/variants.dart';
 import '../game/boat_painter.dart';
 import '../game/feel.dart';
 import '../lang.dart';
@@ -995,4 +996,12 @@ class _ChestOpeningState extends State<_ChestOpening> with SingleTickerProviderS
           },
         ),
       );
+}
+
+/// Les vrais coffres d'une plongée s'ouvrent un par un, avant le butin.
+Future<void> openDiveChests(BuildContext context, List<ChestReward> rewards) async {
+  for (final r in rewards.where((r) => !r.tier.small)) {
+    if (!context.mounted) return;
+    await showChestOpening(context, r.tier.label, {'coin': r.gold, 'scale': r.scales}, big: r.tier == ChestTier.grosCoffre, card: r.card);
+  }
 }

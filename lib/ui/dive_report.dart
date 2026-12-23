@@ -13,7 +13,7 @@ import 'fx.dart';
 import 'sheets.dart';
 import 'theme.dart';
 
-/// Le bilan unique d'après plongée : tout ce qui a été gagné sur un seul écran, qui se remplit tout seul.
+/// Le bilan réduit (réglage) : les prises défilent, le niveau et les gains restent visibles.
 class DiveReport {
   const DiveReport({
     required this.depth,
@@ -54,7 +54,7 @@ class DiveReport {
   final String? goal;
 }
 
-/// Ouvre le bilan. Renvoie true si le joueur veut replonger tout de suite.
+/// Ouvre le bilan réduit. Renvoie true si le joueur veut replonger tout de suite.
 Future<bool> showDiveReport(BuildContext context, Player player, DiveReport r) async {
   final gold = r.catches.fold<int>(0, (a, c) => a + c.value) + r.chests.fold<int>(0, (a, x) => a + x.gold);
   final scales = r.catches.fold<int>(0, (a, c) => a + c.scales) + r.chests.fold<int>(0, (a, x) => a + x.scales);
@@ -86,20 +86,16 @@ class _Report extends StatelessWidget {
   final DiveReport r;
   final Map<String, int> gains;
 
-  /// La prise mise en avant : le boss, puis la nouveauté, puis la plus précieuse.
-  Catch? get _best {
+  /// Les prises dans l'ordre d'affichage : les boss, puis les nouveautés, puis les plus précieuses.
+  List<Catch> get _sorted {
     int rank(Catch c) => c.species.boss ? 3 : (c.isNew ? 2 : (c.isNewVariant ? 1 : 0));
-    Catch? best;
-    for (final c in r.catches) {
-      if (best == null || rank(c) > rank(best) || (rank(c) == rank(best) && c.value > best.value)) best = c;
-    }
-    return best;
+    return [...r.catches]..sort((a, b) => rank(a) != rank(b) ? rank(b) - rank(a) : b.value.compareTo(a.value));
   }
 
   @override
   Widget build(BuildContext context) {
-    final best = _best;
-    final others = [for (final c in r.catches) if (!identical(c, best)) c];
+    final sorted = _sorted;
+    final best = sorted.firstOrNull;
     final unlocks = player.level > r.levelBefore ? levelUnlocks(player, r.levelBefore, player.level) : const <String>[];
     final big = r.chests.where((c) => !c.tier.small).toList();
     final small = <ChestTier, List<ChestReward>>{};
@@ -115,33 +111,12 @@ class _Report extends StatelessWidget {
       delay += sound == null ? 110 : 320;
     }
 
-    if (r.hull case final h?) add(_line(Icons.warning_rounded, tr('Trop profond ! $h', 'Too deep! $h'), const Color(0xFFE0573A)));
     if (best != null) add(_Hero(best, player), sound: best.isNew || best.isNewVariant || best.species.boss ? Sfx.rarete : null, buzz: best.worthReveal);
-    for (final (i, c) in others.indexed) {
+    for (final (i, c) in sorted.skip(1).indexed) {
       add(_CatchRow(c, player, i));
     }
     if (r.fight != null && r.stars.isNotEmpty) {
       add(_box(Column(children: [BossStarsRow(player: player, result: r.fight!, won: r.stars, size: 40)])), sound: Sfx.carteRare);
-    }
-    if (player.level > r.levelBefore) {
-      add(
-          _box(
-              Column(children: [
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  const Icon(Icons.star_rounded, color: Sea.rare, size: 30),
-                  const SizedBox(width: 6),
-                  Text(tr('Niveau ${player.level} !', 'Level ${player.level}!'),
-                      style: const TextStyle(color: Sea.title, fontSize: 22, fontWeight: FontWeight.w900)),
-                ]),
-                for (final u in unlocks)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 3),
-                    child: Text(u, textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w700, fontSize: 13)),
-                  ),
-              ]),
-              rare: true),
-          sound: Sfx.niveau,
-          buzz: true);
     }
     if (r.records.isNotEmpty) {
       add(
@@ -164,7 +139,6 @@ class _Report extends StatelessWidget {
               list.length > 1 ? '${tier.label} ×${list.length}' : tier.label),
       ])));
     }
-    add(_totals());
     for (final n in r.notes) {
       add(_line(Icons.info_outline_rounded, n, Sea.inkSoft));
     }
@@ -180,11 +154,23 @@ class _Report extends StatelessWidget {
               if (r.depth > 0)
                 Text(tr('REMONTÉ DE ${r.depth.round()} M', 'BACK FROM ${r.depth.round()} M'),
                     style: const TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w800, letterSpacing: 1.5, fontSize: 12)),
+              if (r.hull case final h?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: _line(Icons.warning_rounded, tr('Trop profond ! $h', 'Too deep! $h'), const Color(0xFFE0573A)),
+                ),
+              // Seules les prises défilent : le niveau et les gains restent sous les yeux.
               Flexible(
                 child: SingleChildScrollView(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: blocks),
                 ),
               ),
+              if (player.level > r.levelBefore)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: _Pop(delay: 0, sound: Sfx.niveau, buzz: true, child: _level(unlocks)),
+                ),
+              Padding(padding: const EdgeInsets.only(top: 8), child: _totals()),
               const SizedBox(height: 8),
               if (r.goal case final g?)
                 Padding(
@@ -195,10 +181,10 @@ class _Report extends StatelessWidget {
                     Flexible(child: Text(g, textAlign: TextAlign.center, style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w800, fontSize: 13.5))),
                   ]),
                 ),
-              RopeButton(label: tr('Replonger', 'Dive again'), width: 240, height: 58, fontSize: 22, onTap: () => Navigator.pop(context, true)),
+              RopeButton(label: 'OK', width: 240, height: 58, fontSize: 22, onTap: () => Navigator.pop(context, false)),
               TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(tr('Retour au bateau', 'Back to the boat'), style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w900, fontSize: 15)),
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(tr('Replonger', 'Dive again'), style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w900, fontSize: 15)),
               ),
             ]),
           ),
@@ -206,6 +192,25 @@ class _Report extends StatelessWidget {
       ),
     );
   }
+
+  Widget _level(List<String> unlocks) => _box(
+      Column(children: [
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          const Icon(Icons.star_rounded, color: Sea.rare, size: 30),
+          const SizedBox(width: 6),
+          Text(tr('Niveau ${player.level} !', 'Level ${player.level}!'), style: const TextStyle(color: Sea.title, fontSize: 22, fontWeight: FontWeight.w900)),
+        ]),
+        if (unlocks.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Text(unlocks.join('\n'),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w700, fontSize: 13)),
+          ),
+      ]),
+      rare: true);
 
   Widget _totals() => _box(Column(children: [
         Wrap(alignment: WrapAlignment.center, spacing: 16, runSpacing: 6, children: [

@@ -448,6 +448,9 @@ class _Gain extends StatelessWidget {
 // ---------------------------------------------------------------------------
 // Nouveau niveau
 
+Future<void> showLevelUp(BuildContext context, Player player, int before, int after) =>
+    _overlay(context, _LevelUp(after, levelUnlocks(player, before, after)));
+
 /// Ce que les niveaux gagnés (de [before], exclu, à [after]) viennent d'ouvrir.
 List<String> levelUnlocks(Player player, int before, int after) {
   final unlocks = <String>[
@@ -460,6 +463,101 @@ List<String> levelUnlocks(Player player, int before, int after) {
       if (m > before && m <= after && (m != cardMilestones.first || player.ascensions > 0)) tr('Une nouvelle carte à choisir', 'A new card to choose'),
   ];
   return unlocks;
+}
+
+class _LevelUp extends StatefulWidget {
+  const _LevelUp(this.level, this.unlocks);
+  final int level;
+  final List<String> unlocks;
+
+  @override
+  State<_LevelUp> createState() => _LevelUpState();
+}
+
+class _LevelUpState extends State<_LevelUp> with TickerProviderStateMixin {
+  late final AnimationController _in = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..forward();
+  late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(seconds: 20))..repeat();
+
+  @override
+  void initState() {
+    super.initState();
+    Feel.heavy();
+    Feel.play(Sfx.niveau);
+  }
+
+  @override
+  void dispose() {
+    _in.dispose();
+    _spin.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const gold = Color(0xFFFFD166);
+    return GestureDetector(
+      onTap: () => Navigator.pop(context),
+      child: Material(
+        color: const Color(0xDD03111F),
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_in, _spin]),
+          builder: (context, _) {
+            final t = _in.value;
+            final pop = Curves.elasticOut.transform((t / 0.55).clamp(0.0, 1.0));
+            return Stack(
+              children: [
+                Positioned.fill(child: CustomPaint(painter: SunburstPainter(_spin.value * 2 * pi * 6, gold, rays: 18))),
+                Positioned.fill(child: CustomPaint(painter: BurstPainter(t * 1.3, const [gold, Colors.white, Color(0xFF8BE9FD)], count: 60, seed: 3))),
+                Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Transform.scale(
+                        scale: pop,
+                        child: Column(children: [
+                          const Icon(Icons.star_rounded, color: gold, size: 90),
+                          Text(tr('NIVEAU', 'LEVEL'), style: TextStyle(color: Colors.white70, fontSize: 20, letterSpacing: 6, fontWeight: FontWeight.w700)),
+                          Text('${widget.level}',
+                              style: const TextStyle(color: gold, fontSize: 80, fontWeight: FontWeight.w900, height: 1)),
+                        ]),
+                      ),
+                      const SizedBox(height: 20),
+                      for (var i = 0; i < widget.unlocks.length; i++)
+                        Builder(builder: (_) {
+                          final k = ((t - 0.45 - i * 0.12) / 0.25).clamp(0.0, 1.0);
+                          return Opacity(
+                            opacity: k,
+                            child: Transform.translate(
+                              offset: Offset(0, 20 * (1 - k)),
+                              child: Container(
+                                margin: const EdgeInsets.symmetric(horizontal: 32, vertical: 4),
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: const Color(0x33FFD166),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: const Color(0x88FFD166)),
+                                ),
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                  const Icon(Icons.lock_open_rounded, color: gold, size: 20),
+                                  const SizedBox(width: 8),
+                                  Flexible(child: Text(widget.unlocks[i], style: const TextStyle(color: Colors.white, fontSize: 16))),
+                                ]),
+                              ),
+                            ),
+                          );
+                        }),
+                      const SizedBox(height: 26),
+                      Opacity(opacity: (t - 0.7).clamp(0.0, 0.3) / 0.3, child: Text(tr('Touche pour continuer', 'Tap to continue'), style: TextStyle(color: Colors.white54))),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1173,6 +1271,103 @@ class CopiesBar extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// « Nouveau record ! » : panneau qui rebondit, avec chaque record battu (icône, intitulé, valeur).
+Future<void> showNewRecords(BuildContext context, List<(String, String, String)> records) =>
+    _overlay(context, _NewRecords(records));
+
+class _NewRecords extends StatefulWidget {
+  const _NewRecords(this.records);
+  final List<(String, String, String)> records;
+
+  @override
+  State<_NewRecords> createState() => _NewRecordsState();
+}
+
+class _NewRecordsState extends State<_NewRecords> with TickerProviderStateMixin {
+  late final AnimationController _in = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..forward();
+  late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(seconds: 20))..repeat();
+
+  @override
+  void initState() {
+    super.initState();
+    Feel.heavy();
+    Feel.play(Sfx.rarete);
+  }
+
+  @override
+  void dispose() {
+    _in.dispose();
+    _spin.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => Navigator.pop(context),
+      child: Material(
+        color: const Color(0xB303111F),
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_in, _spin]),
+          builder: (context, _) {
+            final t = _in.value;
+            final pop = Curves.elasticOut.transform((t / 0.8).clamp(0.0, 1.0));
+            return Stack(
+              children: [
+                Positioned.fill(child: CustomPaint(painter: SunburstPainter(_spin.value * 2 * pi * 8, Sea.rare))),
+                Center(
+                  child: Transform.scale(
+                    scale: 0.4 + 0.6 * pop,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 28),
+                      child: WoodPanel(
+                        padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const GameIcon('trophy', size: 64),
+                            const SizedBox(height: 6),
+                            Text(widget.records.length > 1 ? tr('Nouveaux records !', 'New records!') : tr('Nouveau record !', 'New record!'),
+                                style: Sea.titleStyle.copyWith(color: Sea.coralShadow)),
+                            const SizedBox(height: 12),
+                            for (var i = 0; i < widget.records.length; i++)
+                              Opacity(
+                                opacity: ((t - 0.3 - 0.12 * i) / 0.3).clamp(0.0, 1.0),
+                                child: Container(
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  decoration: Sea.row(i, rare: true),
+                                  child: Row(
+                                    children: [
+                                      GameIcon(widget.records[i].$1, size: 34),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(widget.records[i].$2,
+                                            style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w700, fontSize: 15)),
+                                      ),
+                                      Text(widget.records[i].$3,
+                                          style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 18)),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            const SizedBox(height: 4),
+                            Text(tr('Touche pour continuer', 'Tap to continue'), style: TextStyle(color: Sea.inkFaint, fontSize: 12)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

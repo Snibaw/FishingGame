@@ -12,6 +12,7 @@ import '../data/daily.dart';
 import '../data/endgame.dart';
 import '../data/features.dart';
 import 'account_sheet.dart';
+import 'boss_book.dart';
 import 'coach.dart';
 import 'crew_deck.dart';
 import 'crew_sheet.dart';
@@ -413,9 +414,28 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       fish: [for (final c in results) c.species.name],
       note: note.join('\n'),
     ));
-    // Un seul bilan pour tout : prises, coffres, étoiles, records, niveau, et ce qui a arrêté la descente.
+    // Bilan réduit (réglage) : tout sur un seul écran. Sinon le bilan complet, une étape après l'autre.
     var again = false;
-    if (mounted) {
+    if (!Feel.shortReport) {
+      // Mise en scène pour les belles prises seulement : le reste est dans le butin de plongée.
+      for (final c in results.where((c) => c.worthReveal)) {
+        if (!mounted) return;
+        await showCatchReveal(context, c);
+      }
+      if (mounted) await openDiveChests(context, rewards);
+      if ((rewards.isNotEmpty || results.isNotEmpty) && mounted) {
+        await showDiveLoot(context,
+            depth: outcome.maxDepth,
+            catches: results,
+            chests: rewards,
+            pearls: wandererPearls,
+            mult: outcome.catches.fold<double>(1, (a, h) => max(a, h.mult)));
+      }
+      if (stars.isNotEmpty && mounted) await showBossResult(context, player, fight!, won: stars);
+      if (records.isNotEmpty && mounted) await showNewRecords(context, records);
+      if (player.level > before && mounted) await showLevelUp(context, player, before, player.level);
+      if (outcome.sharkAte && mounted) await _hullPopup(outcome.maxDepth);
+    } else if (mounted) {
       again = await showDiveReport(
           context,
           player,
@@ -884,7 +904,27 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
-  /// Réglages : son et vibrations.
+  /// Le monstre a gobé l'hameçon : la fenêtre du bilan complet.
+  Future<void> _hullPopup(double maxDepth) {
+    return showDialog<void>(
+      context: context,
+      builder: (d) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: WoodPanel(
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(tr('Trop profond !', 'Too deep!'),
+                textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w900, fontSize: 22)),
+            const SizedBox(height: 10),
+            _GoalPill(text: _hullMessage(maxDepth)),
+            const SizedBox(height: 16),
+            RopeButton(label: tr('Compris', 'Got it'), width: 200, height: 52, fontSize: 18, onTap: () => Navigator.pop(d)),
+          ]),
+        ),
+      ),
+    );
+  }
+
   /// Le monstre a gobé l'hameçon (1200 m ou 2000 m) : le véritable prérequis bloquant.
   String _hullMessage(double maxDepth) {
     final w = player.world;

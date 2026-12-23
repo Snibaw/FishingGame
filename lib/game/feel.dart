@@ -61,6 +61,9 @@ class Feel {
   /// Allège les éclairs, les secousses et les flashs de couleur.
   static bool calmEffects = false;
   static bool showFps = false;
+
+  /// Après la plongée : un seul écran résumé au lieu des fenêtres qui se suivent.
+  static bool shortReport = false;
   static bool hapticsOn = true;
 
   /// 60 : aussi fluide que l'écran le permet (90 ou 120 compris). 30 : pour économiser la batterie.
@@ -113,6 +116,7 @@ class Feel {
     musicVolume = (prefs.getDouble('reglage_volume_musique') ?? 0.7).clamp(0.0, 1.0);
     calmEffects = prefs.getBool('reglage_effets_calmes') ?? false;
     showFps = prefs.getBool('reglage_ips') ?? false;
+    shortReport = prefs.getBool('reglage_bilan_reduit') ?? false;
     hapticsOn = prefs.getBool('reglage_vibration') ?? true;
     final fps = prefs.getInt('reglage_fps') ?? 60;
     targetFps = fps >= 60 ? 60 : 30;
@@ -306,6 +310,11 @@ class Feel {
   static void setCalmEffects(bool on) {
     calmEffects = on;
     _saveBool('reglage_effets_calmes', on);
+  }
+
+  static void setShortReport(bool on) {
+    shortReport = on;
+    _saveBool('reglage_bilan_reduit', on);
   }
 
   static void setShowFps(bool on) {
