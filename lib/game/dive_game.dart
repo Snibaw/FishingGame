@@ -1312,7 +1312,9 @@ class DiveGame extends FlameGame {
     _trail.update(dt, Offset(hookX, hookY), emit: hookY > ppm && _boss == null && !_hookEaten);
     if (_bubbleTimer <= 0 && hookY > ppm && (trailSkinName == 'classique' || _boss != null)) {
       _bubbleTimer = 0.12 + rng.nextDouble() * 0.2;
-      bubbles.add((hookX + (rng.nextDouble() - 0.5) * 8, hookY - 6, 0));
+      // Au combat, l'hameçon est dans la gueule du boss : les bulles en partent.
+      final from = switch (_boss) { final _BossFight b => b.mouth + Offset(0, camY), _ => Offset(hookX, hookY) };
+      bubbles.add((from.dx + (rng.nextDouble() - 0.5) * 8, from.dy - 6, 0));
     }
     for (var i = bubbles.length - 1; i >= 0; i--) {
       final (bx, by, age) = bubbles[i];
@@ -3880,7 +3882,8 @@ class DiveGame extends FlameGame {
     _drawTwin(canvas);
 
     // Ligne et hameçon (pendant la prise d'un boss, c'est elle qui les dessine).
-    if (_boss is! _LandFight) {
+    // Pendant l'entrée en rage, le combat n'est pas encore dessiné : ils restent ici.
+    if (_boss is! _LandFight && (_boss is! _BossFight || _rageIn >= 0.3)) {
       canvas.drawLine(
         rodTip,
         Offset(hookX, hookY) + hookEye,

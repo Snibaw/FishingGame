@@ -101,6 +101,9 @@ class _BossFight implements _Fight {
   double t = 0;
   final List<_WeakPoint> points = [];
 
+  static const _cheers = [Tr('Bravo !', 'Bravo!'), Tr('Bien joué !', 'Nice one!'), Tr('Super !', 'Great!'), Tr('Excellent !', 'Excellent!'), Tr('Quel talent !', 'What talent!')];
+  int _cheer = 0;
+
   /// Prologue : secondes écoulées depuis que la ligne a lâché (-1 tant qu'elle tient).
   double _snapT = -1;
 
@@ -604,7 +607,14 @@ class _BossFight implements _Fight {
         Feel.light();
         _enrage();
       }
-      g._floaters.add(_Floater(perfect ? (comboMult > 1 ? tr('Parfait ! ×$comboMult', 'Perfect! ×$comboMult') : tr('Parfait !', 'Perfect!')) : tr('Trop tôt', 'Too early'), p.dx, p.dy + g.camY - 30,
+      final String word;
+      if (g.prologueEnd != null) {
+        // Prologue : on encourage à chaque toucher.
+        word = perfect ? _cheers[_cheer++ % _cheers.length].text : tr('Presque ! Attends l\'or', 'Almost! Wait for gold');
+      } else {
+        word = perfect ? (comboMult > 1 ? tr('Parfait ! ×$comboMult', 'Perfect! ×$comboMult') : tr('Parfait !', 'Perfect!')) : tr('Trop tôt', 'Too early');
+      }
+      g._floaters.add(_Floater(word, p.dx, p.dy + g.camY - 30,
           perfect ? const Color(0xFFFFD166) : const Color(0xFFFFFFFF),
           big: perfect));
     } else if (best != null && bestD > 110 && harpoon < 1 && t - lastMissTap > 0.8) {
@@ -715,14 +725,21 @@ class _BossFight implements _Fight {
     if (before < _fleeAt && _snapT >= _fleeAt) Feel.cry(bossCry(fish.s));
   }
 
-  /// La ligne casse entre l'hameçon et sa gueule, et le monstre s'enfuit.
+  /// Le haut de la canne, à l'écran (bien au-dessus : la surface est loin).
+  Offset get _rod => g.rodTip - Offset(0, g.camY);
+
+  Paint get _linePaint => Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round
+    ..strokeWidth = 1.2
+    ..color = const Color(0xCCFFFFFF);
+
+  /// La ligne casse au-dessus de l'hameçon, et le monstre s'enfuit avec.
   void _drawSnap(Canvas canvas, double w, double h) {
-    final hook = Offset(g.hookX, g.hookY - g.camY);
-    final line = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 1.8
-      ..color = const Color(0xCCFFFFFF);
+    final eye = _snapMouth + hookEye;
+    final top = _rod;
+    // Point de cassure, un peu au-dessus de l'hameçon.
+    final cut = Offset.lerp(eye, top, min(1.0, 45 / max(1.0, (top - eye).distance)))!;
 
     final turn = Curves.easeInOut.transform(((_snapT - _turnAt) / 0.5).clamp(0.0, 1.0));
     final flee = Curves.easeInCubic.transform(((_snapT - _fleeAt) / (snapTime - _fleeAt - 0.2)).clamp(0.0, 1.0));
@@ -732,7 +749,6 @@ class _BossFight implements _Fight {
     var flip = cos(pi * turn);
     if (flip.abs() < 0.08) flip = flip < 0 ? -0.08 : 0.08;
     final m = _snapMouth - _snapFrom;
-    final mouthNow = c + Offset(m.dx * flip, m.dy) * (len / _len);
 
     canvas.save();
     canvas.translate(c.dx, c.dy);
@@ -744,42 +760,37 @@ class _BossFight implements _Fight {
     final wobble = t * (8 + 8 * turn);
     g._drawBossFish(canvas, fish.s, c, length: len, wobble: wobble, variant: fish.variant, showMouth: false);
     drawFish(canvas, fish.s, c, length: len, wobble: wobble, silhouette: true, silhouetteColor: Color.fromRGBO(2, 10, 20, 0.85 * flee));
+    // L'hameçon reste planté dans sa gueule.
+    final bite = c + m * (len / _len);
+    g._drawHook(canvas, bite);
+    if (_snapT >= _breakAt) canvas.drawLine(bite + hookEye, Offset.lerp(bite + hookEye, cut - _snapMouth + bite, 0.6)!, _linePaint);
     canvas.restore();
     canvas.restore();
 
     if (_snapT < _breakAt) {
       // Tendue à l'extrême : elle vibre et rougit.
       final k = _snapT / _breakAt;
-      final mid = Offset.lerp(hook, _snapMouth, 0.5)! + Offset(sin(_snapT * 90) * 5 * k, 0);
+      final mid = Offset.lerp(cut, top, min(1.0, 180 / max(1.0, (top - cut).distance)))! + Offset(sin(_snapT * 90) * 5 * k, 0);
       canvas.drawPath(
         Path()
-          ..moveTo(hook.dx, hook.dy)
-          ..quadraticBezierTo(mid.dx, mid.dy, _snapMouth.dx, _snapMouth.dy),
-        line..color = Color.lerp(const Color(0xFFFFFFFF), const Color(0xFFFF5252), k)!,
+          ..moveTo(eye.dx, eye.dy)
+          ..quadraticBezierTo(mid.dx, mid.dy, top.dx, top.dy),
+        _linePaint..color = Color.lerp(const Color(0xFFFFFFFF), const Color(0xFFFF5252), k)!,
       );
       return;
     }
 
-    // Les deux bouts se recroquevillent : l'un vers l'hameçon, l'autre part avec lui.
+    // Le fil, libéré, remonte d'un coup et se balance.
     final k = Curves.easeOut.transform(((_snapT - _breakAt) / 0.5).clamp(0.0, 1.0));
-    final cut = Offset.lerp(hook, _snapMouth, 0.5)!;
-    final top = Offset.lerp(cut, hook + const Offset(-26, 24), k)! + Offset(sin(t * 9) * 8 * (1 - k * 0.6), 0);
+    final dir = (top - cut) / max(1.0, (top - cut).distance);
+    final end = cut + dir * (90 * k) + Offset(sin(t * 7) * 22 * k, 0);
+    final bend = end + dir * 120 + Offset(-sin(t * 7) * 18 * k, 0);
     canvas.drawPath(
       Path()
-        ..moveTo(hook.dx, hook.dy)
-        ..quadraticBezierTo(hook.dx + 34 * k, hook.dy + 40 * k, top.dx, top.dy),
-      line,
+        ..moveTo(end.dx, end.dy)
+        ..quadraticBezierTo(bend.dx, bend.dy, top.dx, top.dy),
+      _linePaint,
     );
-    if (flee < 1) {
-      final end = Offset.lerp(cut, mouthNow + Offset(34 * flip, 46), k)!;
-      final bend = Offset.lerp(mouthNow, end, 0.5)! + Offset(sin(t * 11) * 14 * k, 10);
-      canvas.drawPath(
-        Path()
-          ..moveTo(mouthNow.dx, mouthNow.dy)
-          ..quadraticBezierTo(bend.dx, bend.dy, end.dx, end.dy),
-        line..color = Color.fromRGBO(255, 255, 255, 0.8 * (1 - flee)),
-      );
-    }
 
     // Éclats à l'endroit de la cassure.
     final burst = ((_snapT - _breakAt) / 0.35).clamp(0.0, 1.0);
@@ -813,9 +824,6 @@ class _BossFight implements _Fight {
     if (chargeWarn > 0) {
       canvas.drawRect(Offset.zero & Size(w, h), Paint()..color = Color.fromRGBO(255, 60, 40, 0.12 + 0.1 * sin(t * 20)));
     }
-    // Le fil, de l'hameçon à sa gueule.
-    final hook = Offset(g.hookX, g.hookY - g.camY);
-    canvas.drawLine(hook, mouth, Paint()..color = const Color(0xCCFFFFFF)..strokeWidth = 1.5);
 
     // Le boss, grand.
     if (_twist == _Twist.twins) {
@@ -828,6 +836,11 @@ class _BossFight implements _Fight {
           alpha: angry && hitFlash <= 0 && chargeWarn <= 0 ? (0.16 + 0.17 * _anger + 0.1 * sin(t * (4 + 3 * _anger))).clamp(0.0, 0.95) : 0.9);
     }
     g._drawBossFish(canvas, fish.s, c, length: _len, dir: dir, wobble: t * 8, variant: fish.variant, showMouth: false);
+
+    // La ligne, de la canne à sa gueule, où l'hameçon est planté.
+    final bite = mouth;
+    canvas.drawLine(_rod, bite + hookEye, _linePaint);
+    g._drawHook(canvas, bite);
 
     // Points faibles : un cœur lumineux, un anneau doré fixe (la cible) et un cercle qui se resserre.
     for (final p in points) {

@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' show lerpDouble;
 
 import 'package:flame/game.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
@@ -280,7 +281,8 @@ class _FilmPainter extends CustomPainter {
           Color.lerp(const Color(0xFF07374C), const Color(0xFF01060C), dive)!,
         ]).createShader(water),
     );
-    var tip = Offset(w / 2, -20);
+    final bob = sin(t * 1.6) * 2;
+    final boatAt = Offset(w / 2 - 50, horizon + bob);
     if (horizon > -h * 0.3) {
       canvas.save();
       canvas.clipRect(Rect.fromLTRB(0, 0, w, max(0, horizon)));
@@ -288,14 +290,14 @@ class _FilmPainter extends CustomPainter {
       // Le soir tombe.
       canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0x88101B45));
       canvas.restore();
-      final bob = sin(t * 1.6) * 2;
-      final rod = drawBoat(canvas, Offset(w / 2 - 50, horizon + bob), tilt: sin(t * 1.1) * 0.03);
-      tip = Offset(rod.dx, max(-20, rod.dy));
     }
+    // Dessiné même une fois sorti de l'écran : le fil garde ainsi son point de départ, et l'hameçon ne saute pas.
+    final rod = drawBoat(canvas, boatAt, tilt: sin(t * 1.1) * 0.03);
+    final tip = Offset(rod.dx, max(-20, rod.dy));
 
     // L'hameçon file vers le milieu de l'écran.
     final sink = Curves.easeInOut.transform(((t - 2.6) / 2.6).clamp(0.0, 1.0));
-    final hook = Offset(tip.dx + (w / 2 - tip.dx) * dive + sin(t * 2.3) * 6 * dive, tip.dy + 46 + (h * 0.42 - tip.dy - 46) * sink);
+    var hook = Offset(tip.dx + (w / 2 - tip.dx) * dive + sin(t * 2.3) * 6 * dive, tip.dy + 46 + (h * 0.36 - tip.dy - 46) * sink);
 
     // Les poissons croisés, de plus en plus vite.
     for (final (id, at, x, dir) in _passing) {
@@ -318,11 +320,13 @@ class _FilmPainter extends CustomPainter {
       final s = speciesById(_monster);
       final creep = Curves.easeOut.transform(((t - _descent) / 2.4).clamp(0.0, 1.0));
       final rush = Curves.easeInCubic.transform(((t - (_film - 1.1)) / 1.0).clamp(0.0, 1.0));
-      final len = w * (0.8 + 0.35 * creep + 0.55 * rush);
-      final m = fishMouthOffset(s, len);
-      final far = Offset(-len * 0.45, h * 0.8), near = Offset(w * 0.02, h * 0.6);
+      // Il finit exactement là où le combat commence (même taille, même place) : aucun saut entre les deux.
+      final len = lerpDouble(w * (0.8 + 0.35 * creep), min(w * 0.8, 300.0), rush)!;
+      final far = Offset(-w * 0.4, h * 0.8), near = Offset(w * 0.02, h * 0.6);
       final lurking = Offset.lerp(far, near, creep)!;
-      final at = Offset.lerp(lurking, hook - m, rush)!;
+      final at = Offset.lerp(lurking, Offset(w / 2, h * 0.61), rush)!;
+      // Il happe l'hameçon au passage et l'emporte dans sa gueule.
+      hook = Offset.lerp(hook, at + fishMouthOffset(s, len), rush)!;
       canvas.saveLayer(null, Paint()..color = Colors.white.withValues(alpha: ((t - _descent + 0.2) / 0.8).clamp(0.0, 1.0)));
       drawFish(canvas, s, at, length: len, wobble: t * 3);
       // Il n'apparaît vraiment qu'en entrant dans la lumière.
