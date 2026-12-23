@@ -228,12 +228,9 @@ class DiveEncounters {
     spikes.add(h);
   }
 
-  ChestTier _prize(double depth) {
-    final r = _rng.nextDouble();
-    if (depth >= ChestTier.grosCoffre.minDepth && r < 0.08) return ChestTier.grosCoffre;
-    if (depth >= ChestTier.coffre.minDepth && r < 0.4) return ChestTier.coffre;
-    return ChestTier.bouteille;
-  }
+  /// Toujours un vrai coffre : risquer les oursins pour une bouteille n'en vaut pas la peine.
+  ChestTier _prize(double depth) =>
+      depth >= ChestTier.grosCoffre.minDepth && _rng.nextDouble() < 0.08 ? ChestTier.grosCoffre : ChestTier.coffre;
 
   /// Un trésor au milieu d'une couronne d'oursins, ouverte en haut et en bas.
   void _addTreasure(double y) {
