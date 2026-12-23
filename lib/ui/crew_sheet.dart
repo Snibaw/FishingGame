@@ -17,6 +17,7 @@ import 'crew_chat.dart';
 import 'invite_link.dart';
 import 'coop_screen.dart';
 import 'crew_deck.dart' show mateDoing;
+import 'flag_studio.dart';
 import 'profile_sheet.dart';
 import 'road.dart' show showChestOpening;
 import 'sheets.dart' show FishIcon, Tabs;
@@ -227,7 +228,7 @@ class _Header extends StatelessWidget {
     final (level, left, need) = crewLevelOf(crew.points);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        if (crew.flag case final f?) ...[FlagPicture(f, width: 74), const SizedBox(width: 10)] else const Padding(padding: EdgeInsets.only(right: 10), child: GameIcon('crew', size: 62)),
+        if (crew.flag case final f?) ...[GestureDetector(onTap: () => showFlag(context, f), child: FlagPicture(f, width: 74)), const SizedBox(width: 10)] else const Padding(padding: EdgeInsets.only(right: 10), child: GameIcon('crew', size: 62)),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             FittedBox(fit: BoxFit.scaleDown, child: Text(crew.name!, style: Sea.titleStyle)),
@@ -522,7 +523,7 @@ List<Widget> _levels(BuildContext context, Crew crew) => [
                 Text(how.text, style: _soft.copyWith(fontSize: 13.5)),
                 if (icon == 'flag' && crew.chief && crew.level >= level) ...[
                   const SizedBox(height: 8),
-                  RopeButton(label: tr('Dessiner le fanion', 'Design the pennant'), height: 44, fontSize: 16, onTap: () => _designFlag(context, crew)),
+                  RopeButton(label: tr('Dessiner le fanion', 'Design the pennant'), height: 44, fontSize: 16, onTap: () => designFlag(context, crew)),
                 ],
               ]),
             ),
@@ -530,65 +531,6 @@ List<Widget> _levels(BuildContext context, Crew crew) => [
           ]),
         ),
     ];
-
-Future<void> _designFlag(BuildContext context, Crew crew) {
-  Feel.play(Sfx.clic);
-  var f = [...crew.flag ?? defaultFlag];
-  return showWoodSheet<void>(
-    context: context,
-    wallet: false,
-    builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
-      void pick(int part, int v) {
-        Feel.light();
-        set(() => f = [...f]..[part] = v);
-      }
-
-      Widget choice(int part, int v, Widget child) => GestureDetector(
-            onTap: () => pick(part, v),
-            child: Container(
-              width: 54,
-              height: 48,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: Sea.rowA,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: f[part] == v ? Sea.rare : Sea.rowABorder, width: f[part] == v ? 4 : 2),
-              ),
-              child: child,
-            ),
-          );
-      Widget row(List<Widget> all) => Padding(padding: const EdgeInsets.only(bottom: 14), child: Wrap(alignment: WrapAlignment.center, spacing: 7, runSpacing: 7, children: all));
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(6, 6, 6, 12),
-        child: Column(children: [
-          Text(tr('Votre fanion', 'Your pennant'), style: Sea.titleStyle),
-          const SizedBox(height: 10),
-          FlagPicture(f, width: 170),
-          const SizedBox(height: 14),
-          row([for (var i = 0; i < flagShapes; i++) choice(0, i, FlagPicture([i, f[1], f[2], f[3]], width: 38))]),
-          row([for (var i = 0; i < flagSymbols.length; i++) choice(1, i, Icon(flagSymbols[i], color: Sea.ink, size: 28))]),
-          // Les deux couleurs ne peuvent pas être identiques : le symbole disparaîtrait.
-          for (final (part, other) in const [(2, 3), (3, 2)])
-            row([
-              for (final (i, c) in flagColors.indexed)
-                if (i != f[other]) choice(part, i, Container(width: 30, height: 30, decoration: BoxDecoration(color: c, shape: BoxShape.circle, border: Border.all(color: Sea.inkFaint)))),
-            ]),
-          RopeButton(
-            label: tr('Hisser le fanion', 'Raise the pennant'),
-            height: 54,
-            fontSize: 18,
-            onTap: () async {
-              if (await tryOnline(ctx, () => crew.design(f)) && ctx.mounted) {
-                Feel.play(Sfx.carteRare);
-                Navigator.pop(ctx);
-              }
-            },
-          ),
-        ]),
-      );
-    }),
-  );
-}
 
 /// Un équipier : lui faire signe, voir son profil, visiter son port.
 Future<void> showMate(BuildContext context, Player player, Mate first) {

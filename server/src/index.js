@@ -1,5 +1,5 @@
 import { joinCoop } from './coop.js';
-import { crewRoute, crewWipe, writeProfile, readProfile, readLink } from './crews.js';
+import { crewRoute, crewWipe, writeProfile, readProfile, readLink, readFlag } from './crews.js';
 import { googleUrl, googleUser } from './google.js';
 import { json, readBody, Refusal } from './http.js';
 import { localized } from './messages.js';
@@ -361,6 +361,7 @@ async function route(request, env) {
     return joinCoop(request, env);
   }
   if (at === 'GET /api/invite') return readLink(url, env);
+  if (at === 'GET /api/flag') return readFlag(url, env);
   const me = await sessionOf(request, env);
   if (me) await seen(env, me);
   // Banni : il garde sa partie en ligne, mais plus rien qui le mette devant les autres ou devant le développeur.

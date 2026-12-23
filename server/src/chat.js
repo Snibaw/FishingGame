@@ -67,16 +67,21 @@ async function report(request, env, me) {
      JOIN players p ON p.id = x.player_id JOIN crews c ON c.id = x.crew_id WHERE x.id = ? AND x.crew_id = ? AND x.player_id <> ?`,
   ).bind(id, crew, me.id).first();
   if (!m) throw new Refusal(404, 'Ce message n\'existe plus.');
+  await fileReport(env, me, id, m.author, `[Signalement] ${me.name} signale ce message de ${m.name} (équipage ${m.crew}) : « ${m.text} »`);
+  return json({ ok: true });
+}
+
+/// Range un signalement avec les messages « Nous écrire », au nom de [author]. [id] : ce qui est signalé.
+export async function fileReport(env, me, id, author, message) {
   const now = Date.now();
   const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM crew_reports WHERE reporter_id = ? AND at > ?').bind(me.id, now - DAY).first();
   if (n >= REPORTS_PER_DAY) throw new Refusal(429, 'Trop de signalements aujourd\'hui, réessaie demain.');
-  // Signaler deux fois le même message ne fait qu'une demande.
+  // Signaler deux fois la même chose ne fait qu'une demande.
   const fresh = await env.DB.prepare('INSERT OR IGNORE INTO crew_reports (message_id, reporter_id, at) VALUES (?, ?, ?)').bind(id, me.id, now).run();
   if (fresh.meta.changes) {
     await env.DB.prepare('INSERT INTO requests (player_id, message, version, device, at) VALUES (?, ?, ?, ?, ?)')
-      .bind(m.author, `[Signalement] ${me.name} signale ce message de ${m.name} (équipage ${m.crew}) : « ${m.text} »`, '', me.device, now).run();
+      .bind(author, message, '', me.device, now).run();
   }
-  return json({ ok: true });
 }
 
 /// Bloquer un joueur ([on] : false pour le débloquer) : ses messages et ses signes ne me parviennent plus.
