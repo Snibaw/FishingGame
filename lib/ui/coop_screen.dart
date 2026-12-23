@@ -46,6 +46,9 @@ class CoopScreen extends StatefulWidget {
 
 class _CoopScreenState extends State<CoopScreen> {
   CoopRoom get room => widget.room;
+
+  /// La hauteur montée sur la carte : le fond la suit.
+  final _depth = ValueNotifier<double>(0);
   Map<String, int>? _gains;
 
   /// Ce que chacun a pris pendant la manche gagnée, du meilleur au moins bon. Null : ce niveau ne compte pas par joueur.
@@ -114,6 +117,7 @@ class _CoopScreenState extends State<CoopScreen> {
   void dispose() {
     room.removeListener(_news);
     _signTimer?.cancel();
+    _depth.dispose();
     Feel.scene(boss: false, deep: false);
     unawaited(Sprites.focus(widget.player.world));
     super.dispose();
@@ -226,7 +230,7 @@ class _CoopScreenState extends State<CoopScreen> {
           if (playing)
             CoopView(key: ObjectKey(room.run), room: room)
           else ...[
-            const CoopBackground(),
+            CoopBackground(depth: _depth),
             SafeArea(child: _lobby()),
           ],
           if (room.phase == CoopPhase.lost) _lost(),
@@ -286,6 +290,7 @@ class _CoopScreenState extends State<CoopScreen> {
             player: p,
             top: room.top,
             chosen: level.number,
+            depth: _depth,
             gifts: {
               for (final l in coopLevels)
                 if (room.mates.any((m) => m.won & (1 << (l.number - 1)) == 0)) l.number,

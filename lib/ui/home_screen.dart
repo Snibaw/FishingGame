@@ -12,6 +12,7 @@ import '../data/daily.dart';
 import '../data/endgame.dart';
 import '../data/features.dart';
 import 'account_sheet.dart';
+import 'app_layer.dart' show ChatBubble, homeFront;
 import 'boss_book.dart';
 import 'coach.dart';
 import 'coop_lobby.dart';
@@ -79,6 +80,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   void didChangeDependencies() {
     super.didChangeDependencies();
     final front = ModalRoute.isCurrentOf(context) ?? true;
+    // Après la construction en cours : la bulle au-dessus de tout s'efface devant celle de l'accueil.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) homeFront.value = front;
+    });
     if (front) _askSaveConflict();
     // Ce que voient les équipiers : l'accueil, ou le menu ouvert (la plongée s'annonce elle-même).
     if (front) {
@@ -712,6 +717,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     },
                                   ),
                                 ],
+                                // La discussion, à sa place fixe sous le bouton Équipage.
+                                ListenableBuilder(
+                                  listenable: Crew.instance,
+                                  builder: (_, _) => !Crew.instance.joined
+                                      ? const SizedBox.shrink()
+                                      : const Padding(
+                                          padding: EdgeInsets.only(top: 8, right: (_FeatureButton.size - ChatBubble.size) / 2),
+                                          child: ChatBubble(),
+                                        ),
+                                ),
                             ]),
                           ],
                         ),

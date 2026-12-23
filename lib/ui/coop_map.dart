@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/coop.dart';
@@ -12,7 +13,7 @@ import 'theme.dart';
 
 /// La carte des niveaux de coop : des îles à porte qui montent en diagonale. Le chemin est gris tant qu'il est fermé.
 class CoopMap extends StatefulWidget {
-  const CoopMap({super.key, required this.player, required this.top, required this.chosen, required this.gifts, this.onPick});
+  const CoopMap({super.key, required this.player, required this.top, required this.chosen, required this.gifts, required this.depth, this.onPick});
   final Player player;
 
   /// Le plus haut niveau ouvert, et celui qui est choisi.
@@ -20,6 +21,9 @@ class CoopMap extends StatefulWidget {
 
   /// Les niveaux où quelqu'un du groupe a encore sa première victoire à gagner.
   final Set<int> gifts;
+
+  /// Reçoit la hauteur montée, pour que le fond bouge avec.
+  final ValueNotifier<double> depth;
 
   /// Null : je ne suis pas le chef.
   final void Function(int level)? onPick;
@@ -37,7 +41,7 @@ class _CoopMapState extends State<CoopMap> {
 
   static const _bridge = 84.0;
 
-  final _scroll = ScrollController();
+  late final _scroll = ScrollController()..addListener(() => widget.depth.value = _scroll.offset);
   double _view = 0;
 
   /// La caméra monte jusqu'à l'île la plus haute atteinte.
@@ -220,50 +224,78 @@ class CoopIsland extends StatelessWidget {
   }
 }
 
-/// Le fond du mode coop : un aquarium, avec le sable du menu principal et un décor différent de chaque côté.
+/// Le fond du mode coop : un aquarium, avec le sable du menu principal. Ses trois plans de décor descendent avec la
+/// carte, d'autant plus vite qu'ils sont proches.
 class CoopBackground extends StatelessWidget {
-  const CoopBackground({super.key});
+  const CoopBackground({super.key, required this.depth});
 
-  /// Image, côté (true : à gauche), hauteur en part de l'écran, largeur.
-  static const _decor = [
-    ('1_banc', false, 0.13, 110.0),
-    ('1_monts', true, 0.27, 150.0),
-    ('1_arche', false, 0.46, 130.0),
-    ('1_carcasse', true, 0.60, 140.0),
-    ('2_arche', true, 0.79, 120.0),
-    ('5_grotte', false, 0.77, 130.0),
+  /// La hauteur montée sur la carte.
+  final ValueListenable<double> depth;
+
+  /// Vitesse du plan (1 : celle des portes), opacité, et ses décors : (image, à gauche ?, place dans la boucle, largeur).
+  static const _planes = [
+    (0.12, 0.3, [('1_monts', false, 0.05, 110.0), ('2_arche', true, 0.38, 90.0), ('1_monts', true, 0.71, 100.0)]),
+    (0.28, 0.55, [('1_banc', false, 0.16, 110.0), ('5_grotte', false, 0.55, 120.0), ('1_carcasse', true, 0.86, 125.0)]),
+    (0.55, 0.85, [('1_arche', false, 0.33, 150.0), ('1_monts', true, 0.62, 165.0), ('2_arche', true, 0.97, 140.0)]),
   ];
 
+  /// Au-delà de l'écran : un décor sort entièrement avant de revenir par le haut.
+  static const _margin = 220.0;
+
   @override
-  Widget build(BuildContext context) => RepaintBoundary(
-        child: Container(
-          decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF3FA9C9), Color(0xFF0B3F66)])),
-          child: LayoutBuilder(
-            builder: (context, box) => Stack(fit: StackFit.expand, clipBehavior: Clip.hardEdge, children: [
-              const CustomPaint(painter: _SeaPainter()),
-              for (final (image, left, height, width) in _decor)
-                Positioned(
-                  left: left ? -width * 0.35 : null,
-                  right: left ? null : -width * 0.35,
-                  top: box.maxHeight * height,
-                  width: width,
-                  child: Opacity(opacity: 0.75, child: Image.asset('assets/sprites/decor/$image.webp', filterQuality: FilterQuality.medium)),
-                ),
-            ]),
-          ),
+  Widget build(BuildContext context) => Container(
+        decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF3FA9C9), Color(0xFF0B3F66)])),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final loop = box.maxHeight + _margin;
+            // Les images sont construites une fois ; seul leur placement suit la carte.
+            final pictures = [
+              for (final (_, opacity, decor) in _planes)
+                [
+                  for (final (image, _, _, width) in decor)
+                    RepaintBoundary(child: Opacity(opacity: opacity, child: Image.asset('assets/sprites/decor/$image.webp', width: width, filterQuality: FilterQuality.medium))),
+                ],
+            ];
+            const rays = RepaintBoundary(child: CustomPaint(painter: _RaysPainter()));
+            const bed = RepaintBoundary(child: CustomPaint(painter: _BedPainter()));
+            return AnimatedBuilder(
+              animation: depth,
+              builder: (_, _) => Stack(fit: StackFit.expand, clipBehavior: Clip.hardEdge, children: [
+                rays,
+                for (final (p, (speed, _, decor)) in _planes.indexed)
+                  for (final (i, (_, left, at, width)) in decor.indexed)
+                    Positioned(
+                      left: left ? -width * 0.35 : null,
+                      right: left ? null : -width * 0.35,
+                      top: (at * loop + depth.value * speed) % loop - _margin * 0.6,
+                      width: width,
+                      child: pictures[p][i],
+                    ),
+                // Le sable reste au fond : on le quitte en montant.
+                Positioned(left: 0, right: 0, bottom: -depth.value * 0.7, height: 220, child: bed),
+              ]),
+            );
+          },
         ),
       );
 }
 
-class _SeaPainter extends CustomPainter {
-  const _SeaPainter();
+class _RaysPainter extends CustomPainter {
+  const _RaysPainter();
 
   @override
-  void paint(Canvas canvas, Size size) {
-    drawLightRays(canvas, Offset.zero & size, 0, 1);
-    drawSeabed(canvas, Rect.fromLTWH(0, size.height - 220, size.width, 220), 0);
-  }
+  void paint(Canvas canvas, Size size) => drawLightRays(canvas, Offset.zero & size, 0, 1);
 
   @override
-  bool shouldRepaint(_SeaPainter old) => false;
+  bool shouldRepaint(_RaysPainter old) => false;
+}
+
+class _BedPainter extends CustomPainter {
+  const _BedPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) => drawSeabed(canvas, Offset.zero & size, 0);
+
+  @override
+  bool shouldRepaint(_BedPainter old) => false;
 }

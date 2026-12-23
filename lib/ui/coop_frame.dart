@@ -83,7 +83,7 @@ class _CoopFrameState extends State<CoopFrame> {
                           size: size,
                           face: seat?.$2,
                           label: seat == null
-                              ? (locked ? null : (room == null ? tr('Venir', 'Join') : tr('Inviter', 'Invite')))
+                              ? (locked ? null : (room == null ? tr('Rejoindre', 'Join') : tr('Inviter', 'Invite')))
                               : (seat.$1 == me ? tr('Toi', 'You') : seat.$1),
                           chief: seat != null && i == 0,
                           off: seat != null && !seat.$3,

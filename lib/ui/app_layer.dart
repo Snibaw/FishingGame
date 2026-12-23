@@ -11,6 +11,9 @@ final appNavigator = GlobalKey<NavigatorState>();
 /// Le nombre d'écrans ouverts où l'on ne dérange pas (plongée, direct, niveau de coop en cours).
 final quietScreens = ValueNotifier<int>(0);
 
+/// L'accueil est devant : il porte lui-même la bulle, sous son bouton Équipage.
+final homeFront = ValueNotifier<bool>(false);
+
 /// Tant qu'il est [active], la bulle se cache et le salon attend.
 class Quiet extends StatefulWidget {
   const Quiet({super.key, required this.child, this.active = true});
@@ -73,7 +76,7 @@ class AppLayer extends StatefulWidget {
 }
 
 class _AppLayerState extends State<AppLayer> {
-  static const _size = 52.0;
+  static const _size = ChatBubble.size;
 
   /// La place de la bulle, en part de l'écran : on peut la glisser ailleurs si elle gêne.
   static bool _left = false;
@@ -85,35 +88,27 @@ class _AppLayerState extends State<AppLayer> {
         type: MaterialType.transparency,
         child: LayoutBuilder(
           builder: (context, box) => ListenableBuilder(
-            listenable: Listenable.merge([Crew.instance, quietScreens, chatOpen, appNote]),
+            listenable: Listenable.merge([Crew.instance, quietScreens, chatOpen, appNote, homeFront]),
             builder: (context, _) {
-              final crew = Crew.instance, unread = crew.chatUnread;
+              final crew = Crew.instance;
               final pad = MediaQuery.paddingOf(context);
               final rest = Offset(_left ? 4 : box.maxWidth - _size - 4, (box.maxHeight * _height).clamp(pad.top, box.maxHeight - _size - pad.bottom));
               final at = _drag ?? rest;
               return Stack(children: [
-                if (crew.joined && quietScreens.value == 0 && !chatOpen.value)
+                if (crew.joined && quietScreens.value == 0 && !chatOpen.value && !homeFront.value)
                   Positioned(
                     left: at.dx,
                     top: at.dy,
-                    child: Semantics(
-                      button: true,
-                      label: tr('Chat d\'équipage', 'Crew chat'),
-                      child: GestureDetector(
-                        onTap: () {
-                          final under = appNavigator.currentState?.overlay?.context;
-                          if (under != null) showCrewChat(under);
-                        },
-                        onPanUpdate: (d) => setState(() => _drag = (_drag ?? rest) + d.delta),
-                        onPanEnd: (_) => setState(() {
-                          if (_drag case final end?) {
-                            _left = end.dx + _size / 2 < box.maxWidth / 2;
-                            _height = (end.dy / box.maxHeight).clamp(0.0, 1.0);
-                          }
-                          _drag = null;
-                        }),
-                        child: SizedBox(width: _size, height: _size, child: ChatIcon(unread: unread)),
-                      ),
+                    child: GestureDetector(
+                      onPanUpdate: (d) => setState(() => _drag = (_drag ?? rest) + d.delta),
+                      onPanEnd: (_) => setState(() {
+                        if (_drag case final end?) {
+                          _left = end.dx + _size / 2 < box.maxWidth / 2;
+                          _height = (end.dy / box.maxHeight).clamp(0.0, 1.0);
+                        }
+                        _drag = null;
+                      }),
+                      child: const ChatBubble(faded: true),
                     ),
                   ),
                 if (appNote.value case final note?)
@@ -134,14 +129,41 @@ class _AppLayerState extends State<AppLayer> {
       );
 }
 
-/// La bulle de discussion, sans rond autour, et le nombre de messages à lire.
+/// La bulle qui ouvre la discussion : le seul accès.
+class ChatBubble extends StatelessWidget {
+  const ChatBubble({super.key, this.faded = false});
+
+  /// Ailleurs que sur l'accueil : presque effacée, pour ne pas prendre l'œil. Le nombre rouge reste net.
+  final bool faded;
+
+  static const size = 40.0;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: tr('Chat d\'équipage', 'Crew chat'),
+        child: GestureDetector(
+          onTap: () {
+            final under = appNavigator.currentState?.overlay?.context;
+            if (under != null) showCrewChat(under);
+          },
+          child: ListenableBuilder(
+            listenable: Crew.instance,
+            builder: (_, _) => SizedBox(width: size, height: size, child: ChatIcon(unread: Crew.instance.chatUnread, faded: faded)),
+          ),
+        ),
+      );
+}
+
+/// La bulle dessinée, sans rond autour, et le nombre de messages à lire.
 class ChatIcon extends StatelessWidget {
-  const ChatIcon({super.key, required this.unread});
+  const ChatIcon({super.key, required this.unread, this.faded = false});
   final int unread;
+  final bool faded;
 
   @override
   Widget build(BuildContext context) => Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-        const GameIcon('bulle', size: 52),
+        Opacity(opacity: faded ? 0.4 : 1, child: const GameIcon('bulle', size: ChatBubble.size)),
         if (unread > 0)
           Positioned(
             right: 0,

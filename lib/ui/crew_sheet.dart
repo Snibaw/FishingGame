@@ -15,7 +15,6 @@ import '../state/player.dart';
 import 'account_sheet.dart';
 import 'invite_link.dart';
 import 'coop_frame.dart';
-import 'crew_chat.dart' show showCrewChat;
 import 'portrait.dart';
 import 'coop_lobby.dart';
 import 'crew_deck.dart' show mateDoing;
@@ -71,7 +70,7 @@ Future<void> showCrew(BuildContext context, Player player, {int tab = 0}) {
                         : _alone(ctx, player, crew),
                   ),
                 ),
-                if (crew.joined && t == 0) _Actions(crew: crew),
+                if (crew.joined && t == 0 && crew.mates.length < crewSize) _Actions(crew: crew),
               ]),
             ),
           ),
@@ -119,120 +118,22 @@ class _Title extends StatelessWidget {
   }
 }
 
-/// Les deux boutons du bas de l'onglet « À bord ».
+/// En bas de l'onglet « À bord » : inviter, et en dessous par un lien.
 class _Actions extends StatelessWidget {
   const _Actions({required this.crew});
   final Crew crew;
 
   @override
-  Widget build(BuildContext context) {
-    Widget button(String label, VoidCallback onTap) =>
-        Expanded(child: RopeButton(label: label, serif: true, height: 48, fontSize: 15, color: Sea.teal, shadow: Sea.tealShadow, onTap: onTap));
-    final unread = crew.chatUnread;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-      child: Row(children: [
-        if (crew.mates.length < crewSize) ...[button(tr('Inviter un joueur', 'Invite a player'), () => _invitePlayer(context, crew)), const SizedBox(width: 10)],
-        button(unread > 0 ? 'Discussion ($unread)' : 'Discussion', () => showCrewChat(context)),
-      ]),
-    );
-  }
-}
-
-List<Widget> _alone(BuildContext context, Player player, Crew crew) => [
-      Text(tr('Équipage', 'Crew'), style: Sea.titleStyle, textAlign: TextAlign.center),
-      const SizedBox(height: 6),
-      const Center(child: GameIcon('crew', size: 120)),
-      const SizedBox(height: 6),
-      Text(
-          tr('Pêche avec tes amis : ils montent sur ton bateau quand ils sont connectés, et vos missions font monter l\'équipage. Chaque niveau donne 10$pct d\'XP en plus à tous.',
-              'Fish with your friends: they climb aboard your boat when they\'re online, and your missions level up the crew. Every level gives everyone 10$pct more XP.'),
-          textAlign: TextAlign.center,
-          style: _soft),
-      const SizedBox(height: 16),
-      if (!Online.instance.signedIn) ...[
-        Text(tr('Il te faut un compte pour rejoindre tes amis.', 'You need an account to join your friends.'), textAlign: TextAlign.center, style: _strong),
-        const SizedBox(height: 10),
-        RopeButton(label: tr('Mon compte', 'My account'), height: 54, fontSize: 18, onTap: () => showAccountSheet(context, player)),
-      ] else ...[
-        for (final (i, x) in crew.invites.indexed) _InviteCard(crew: crew, invite: x, index: i),
-        if (crew.invites.isEmpty)
-          Text(tr('Un ami a déjà un équipage ? Donne-lui ton pseudo, ${Online.instance.playerName} : son invitation arrivera ici.', 'Does a friend already have a crew? Give them your nickname, ${Online.instance.playerName}: their invitation will show up here.'),
-              textAlign: TextAlign.center, style: _soft),
-        const SizedBox(height: 14),
-        RopeButton(
-          label: tr('Créer un équipage', 'Create a crew'),
-          height: 56,
-          fontSize: 19,
-          onTap: () async {
-            final ok = await askText(context,
-                title: tr('Ton équipage', 'Your crew'),
-                text: tr('Choisis son nom. Il ne changera plus.', 'Choose its name. It can\'t be changed later.'),
-                button: tr('Créer', 'Create'),
-                maxLength: 20,
-                send: crew.create);
-            if (ok) Feel.play(Sfx.carteRare);
-          },
-        ),
-      ],
-    ];
-
-/// Une invitation reçue. Avec un équipage, l'accepter veut dire le quitter.
-class _InviteCard extends StatelessWidget {
-  const _InviteCard({required this.crew, required this.invite, required this.index});
-  final Crew crew;
-  final CrewInvite invite;
-  final int index;
-
-  Future<void> _join(BuildContext context) async {
-    final swap = crew.joined;
-    if (swap) {
-      final sure = await askSure(
-          context,
-          tr('Changer d\'équipage ?', 'Switch crews?'),
-          tr('Tu quittes « ${crew.name} » pour « ${invite.name} ». Si tu y es seul à bord, « ${crew.name} » disparaît avec son niveau.',
-              'You leave “${crew.name}” for “${invite.name}”. If you\'re its only member, “${crew.name}” disappears along with its level.'),
-          tr('Changer', 'Switch'));
-      if (!sure || !context.mounted) return;
-    }
-    if (await tryOnline(context, () => crew.join(invite, swap: swap))) Feel.play(Sfx.carteRare);
-  }
-
-  @override
-  Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(12),
-        decoration: Sea.row(index, rare: true),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(invite.name, style: _strong.copyWith(fontSize: 19)),
-          Text(tr('${invite.by} t\'invite dans son équipage de niveau ${invite.level}', '${invite.by} invites you to their level ${invite.level} crew'), style: _soft),
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: RopeButton(label: tr('Rejoindre', 'Join'), height: 48, fontSize: 17, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => _join(context))),
-            TextButton(onPressed: () => tryOnline(context, () => crew.decline(invite)), child: Text(tr('Refuser', 'Decline'), style: _soft)),
-          ]),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          RopeButton(label: tr('Inviter un joueur', 'Invite a player'), serif: true, height: 48, fontSize: 17, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => _invitePlayer(context, crew)),
+          TextButton(
+            onPressed: () => showInviteLink(context, crew),
+            child: Text(tr('Inviter par un lien', 'Invite with a link'), style: gameText(15, Sea.tealShadow)),
+          ),
         ]),
       );
-}
-
-/// Demande un pseudo, puis dit toujours ce qu'est devenue l'invitation.
-Future<void> _invitePlayer(BuildContext context, Crew crew) async {
-  ({String name, String? crew})? sent;
-  final ok = await askText(context,
-      title: tr('Inviter un joueur', 'Invite a player'),
-      text: tr('Écris son pseudo. L\'invitation l\'attendra dans son bouton Équipage.', 'Type their nickname. The invitation will wait in their Crew button.'),
-      button: tr('Inviter', 'Invite'),
-      maxLength: 16,
-      send: (v) async => sent = await crew.invite(v));
-  if (!ok || !context.mounted) return;
-  final (:name, crew: other) = sent!;
-  await tell(
-      context,
-      tr('Invitation envoyée', 'Invitation sent'),
-      other == null
-          ? tr('$name la trouvera dans son bouton Équipage, avec le jeu à jour.', '$name will find it in their Crew button, with the game up to date.')
-          : tr('Attention : $name est déjà dans l\'équipage « $other ». Pour te rejoindre, il faut ouvrir son bouton Équipage et accepter. Sur une ancienne version du jeu, il faut d\'abord quitter « $other ».',
-              'Heads up: $name is already in the crew “$other”. To join you, they need to open their Crew button and accept. On an older version of the game, they have to leave “$other” first.'));
 }
 
 class _Header extends StatelessWidget {
@@ -356,13 +257,6 @@ List<Widget> _deck(BuildContext context, Player player, Crew crew) {
     ],
     const SizedBox(height: 18),
     if (crew.giant != null || crew.giantDue != null) ...[_Giant(crew: crew, player: player), const SizedBox(height: 12)],
-    if (crew.mates.length < crewSize)
-      Center(
-        child: TextButton(
-          onPressed: () => showInviteLink(context, crew),
-          child: Text(tr('Inviter par un lien', 'Invite with a link'), style: gameText(15, Sea.tealShadow)),
-        ),
-      ),
     Center(
       child: TextButton(
         onPressed: () async {
