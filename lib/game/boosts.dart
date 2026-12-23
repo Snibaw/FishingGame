@@ -59,7 +59,6 @@ class DiveBoosts {
     if (elan >= 1) {
       Feel.medium();
       Feel.play(Sfx.esquive);
-      _teach('elan', tr('Élan plein ! Un appui bref lance le plongeon', 'Momentum full! A quick tap starts the plunge'), const Color(0xFF80DEEA));
     }
   }
 
@@ -207,12 +206,6 @@ class DiveBoosts {
 
   bool get _bossNear => g.fishes.any((f) => f.s.boss && !g.caughtFish.contains(f));
 
-  void _teach(String key, String text, Color color) {
-    final k = 'elan_$key';
-    if (g.stats.cards.bossTutosSeen.contains(k) || !g._bossTutosTaught.add(k)) return;
-    g._showBanner(text, 3.5, color);
-  }
-
   /// Le doigt bouge : dans l'orbite d'un trou noir, on compte ses tours où qu'il soit sur l'écran.
   void finger(Offset p) {
     if (!orbiting) return;
@@ -283,23 +276,27 @@ class DiveBoosts {
     if (orbiting) return _updateOrbit(dt);
     if (riding) return _updateRide(dt);
     _schedule();
-    _teachPortals();
+    _explain();
     _updatePaths(dt);
     _updateGiant();
     return false;
   }
 
-  /// La première fois qu'un portail de chaque couleur arrive à l'écran, on dit ce qu'il fait.
-  void _teachPortals() {
-    for (final h in g.hazards) {
-      if (h.kind != Hazard.portails || h.cooldown > 0 || h.y < g.camY || h.y > g.camY + g.size.y || !works(h)) continue;
-      if (h.dir < 0) {
-        _teach('portail_or', tr('Portail doré : traverse-le, il ouvre la salle au trésor', 'Golden portal: go through it to open the treasure room'),
-            const Color(0xFFFFD166));
-      } else {
-        _teach('portail_bleu', tr('Portail bleu : traverse-le, il t\'emmène bien plus bas', 'Blue portal: go through it to jump much deeper'),
-            const Color(0xFF82B1FF));
-      }
+  /// La première fois qu'on en croise un, un tuto arrête le jeu et montre le geste.
+  void _explain() {
+    final h = g.size.y;
+    if (elanReady && !busy && !_bossNear) g.seaTuto(SeaTuto.elan, () => elanButton);
+    for (final hz in g.hazards) {
+      if (hz.kind != Hazard.portails || hz.cooldown > 0 || hz.y < g.hookY || hz.y - g.camY > h * 0.75 || !works(hz)) continue;
+      g.seaTuto(hz.dir < 0 ? SeaTuto.portailOr : SeaTuto.portailBleu, () => Offset(hz.x, hz.y - g.camY));
+    }
+    for (final p in paths) {
+      if (p.kind != PathKind.lave || p.done || p.top < g.hookY || p.top - g.camY > h * 0.7) continue;
+      g.seaTuto(SeaTuto.lave, () => Offset(p.xAt(p.top + 60), p.top + 60 - g.camY));
+    }
+    final f = giant;
+    if (f != null && !busy && !_bossNear && f.y > g.hookY && f.y - g.camY < h * 0.75) {
+      g.seaTuto(SeaTuto.geant, () => Offset(f.x, f.y - g.camY));
     }
   }
 
@@ -480,20 +477,6 @@ class DiveBoosts {
     paths.removeWhere((p) => p.bottom < g.camY - 200 || (_bossNear && p.kind == PathKind.couloir && !identical(p, path)));
     _keepLeft();
     final y = g.hookY, x = g.hookX;
-    for (final p in paths) {
-      if (!p.done && p.top < g.camY + g.size.y * 0.85) {
-        switch (p.kind) {
-          case PathKind.courant:
-            _teach('courant', tr('Courant plongeant ! Glisse dedans et suis ses virages', 'Diving current! Slide in and follow its turns'), const Color(0xFFB3E5FC));
-          case PathKind.grotte:
-            _teach('grotte', tr('Une grotte ! Un coffre t\'attend au bout', 'A cave! A chest awaits at the end'), const Color(0xFFFFD166));
-          case PathKind.couloir:
-            _teach('chemins', tr('Deux chemins ! À gauche plein de poissons, à droite un couloir rapide', 'Two paths! Lots of fish on the left, a fast corridor on the right'), const Color(0xFFFFD166));
-          case PathKind.lave:
-            _teach('lave', tr('Couloir de lave ! Longe la paroi pour foncer, sans la toucher', 'Lava corridor! Hug the wall to speed up, but don\'t touch it'), const Color(0xFFFFAB40));
-        }
-      }
-    }
     final cur = path;
     if (cur == null) {
       if (_bossNear) return;
@@ -593,9 +576,6 @@ class DiveBoosts {
     f.x = f.x.clamp(_w * 0.2, _w * 0.8);
     if (f.x <= _w * 0.2) f.dir = 1;
     if (f.x >= _w * 0.8) f.dir = -1;
-    if (f.y < g.camY + g.size.y * 0.8) {
-      _teach('geant', tr('Un géant ! Accroche-toi à son dos, il plonge', 'A giant! Grab its back, it is about to dive'), const Color(0xFFC5E1A5));
-    }
     final dx = (g.hookX - f.x).abs(), dy = g.hookY - f.y;
     if (_bossNear || dx > f.len * 0.36 || dy < -26 || dy > 34) return;
     final to = min(g.hookY + reach * ppm * _far, _limit);
@@ -606,7 +586,6 @@ class DiveBoosts {
     _rideT = 0;
     _rideDur = 3.2;
     _rideX = f.x;
-    g._spawnFloater(tr('Accroché ! Suis-le', 'Hold on! Follow it'), g.hookX, g.hookY - 46, const Color(0xFFC5E1A5), big: true);
     Feel.heavy();
     Feel.play(Sfx.accroche);
   }
@@ -648,8 +627,7 @@ class DiveBoosts {
     _moved();
     final lost = _rideT > 0.9 && (g.hookX - f.x).abs() > f.len * 0.46;
     if (k >= 1 || lost) {
-      g._spawnFloater(lost ? tr('Lâché !', 'Lost grip!') : tr('Quelle descente !', 'What a ride!'), g.hookX, g.hookY - 40,
-          lost ? const Color(0xFFFFCC80) : const Color(0xFFC5E1A5), big: true);
+      if (lost) g._spawnFloater(tr('Lâché !', 'Lost grip!'), g.hookX, g.hookY - 40, const Color(0xFFFFCC80), big: true);
       f
         ..mount = false
         ..fleeTimer = 3
@@ -681,7 +659,6 @@ class DiveBoosts {
     _rideTo = to;
     _rideT = 0;
     _rideDur = 1.8;
-    g._spawnFloater(tr('Accroché au météore !', 'Riding the meteor!'), g.hookX, g.hookY - 40, const Color(0xFFFFCC80), big: true);
     Feel.heavy();
     Feel.play(Sfx.accroche);
     return true;
@@ -709,6 +686,7 @@ class DiveBoosts {
 
   bool _updateOrbit(double dt) {
     final hz = hole!;
+    g.seaTuto(SeaTuto.trouNoir, () => Offset(hz.x, hz.y - g.camY));
     hz.phase += dt * 6;
     // Le temps ne part qu'au premier tour : on a toujours le temps de comprendre.
     final first = !g.stats.cards.bossTutosSeen.contains('elan_fronde');
@@ -761,7 +739,6 @@ class DiveBoosts {
       _coins.clear();
       _coinIn = 0.3;
       g.flash = 0.6;
-      g._showBanner(tr('Salle au trésor ! Attrape les pièces', 'Treasure room! Grab the coins'), 2.4, const Color(0xFFFFD166));
       Feel.play(Sfx.legendaire);
       Feel.heavy();
     } else if (_glide(reach * _far, 1.6)) {
@@ -902,10 +879,6 @@ class DiveBoosts {
       if (y < p.top + 60 || y > p.bottom - 60) continue;
       canvas.drawCircle(Offset(p.wallAt(y) + 9 + 12 * DiveGame._hash(i * 5 + 2), y), 2.5 + 3.5 * DiveGame._hash(i + 9), Paint()..color = light.withValues(alpha: 0.55));
     }
-    if (p.top > g.camY + 90) {
-      g._text(canvas, tr('Poissons', 'Fish'), Offset(p.wallAt(p.top) / 2, p.top - 34), size: 20, bold: true, center: true, outline: true, color: const Color(0xFFFFD166));
-      g._text(canvas, tr('Rapide', 'Fast'), Offset(p.center, p.top - 34), size: 20, bold: true, center: true, outline: true, color: const Color(0xFFB3E5FC));
-    }
   }
 
   void _drawCave(Canvas canvas, BoostPath p, List<Offset> left, List<Offset> right, double w, double y0, double y1, double alpha) {
@@ -1026,11 +999,9 @@ class DiveBoosts {
     if (hz.cooldown > 50) return;
     final gold = hz.dir < 0;
     final main = gold ? const Color(0xFFFFC93C) : const Color(0xFF448AFF);
-    final light = gold ? const Color(0xFFFFF3C4) : const Color(0xFFBBDEFB);
     final p = Offset(hz.x, hz.y);
     canvas.drawCircle(p, 62, Paint()..shader = Gradient.radial(p, 62, [main.withValues(alpha: 0.6), main.withValues(alpha: 0)]));
     g._drawObject(canvas, gold ? 'portail_or' : 'portail', p, gold ? 88 : 72, stretch: 1 + 0.04 * sin(g.clock * 4));
-    g._text(canvas, gold ? tr('Trésor', 'Treasure') : tr('Plongée', 'Dive'), p + const Offset(0, 42), size: 14, bold: true, center: true, outline: true, color: light);
   }
 
   /// Trou noir : un grand anneau lumineux qu'on voit de loin.
@@ -1042,7 +1013,7 @@ class DiveBoosts {
     g._drawObject(canvas, 'trounoir', p, 168 * pulse);
   }
 
-  /// Orbite : « Tourne ! », les tours comptés et la flèche qui s'allonge (coordonnées de l'écran).
+  /// Orbite : les tours comptés et la flèche qui s'allonge (coordonnées de l'écran).
   void drawOrbit(Canvas canvas, double w, double h) {
     final hz = hole;
     if (hz == null) return;
@@ -1066,11 +1037,8 @@ class DiveBoosts {
     // Temps restant autour du trou noir.
     canvas.drawArc(Rect.fromCircle(center: c, radius: 100), -pi / 2, 2 * pi * (1 - (_orbitT / orbitTime).clamp(0.0, 1.0)), false,
         Paint()..style = PaintingStyle.stroke..strokeWidth = 5..strokeCap = StrokeCap.round..color = const Color(0xCCFFFFFF));
-    g._text(canvas, tr('Tourne !', 'Spin!'), Offset(w / 2, max(96, c.dy - 168)), size: 34, bold: true, center: true, outline: true, color: const Color(0xFFFFD166));
     if (!_spun) {
       // Un doigt qui montre le geste, tant qu'on n'a pas commencé.
-      g._text(canvas, tr('Fais des ronds avec ton doigt', 'Draw circles with your finger'), Offset(w / 2, max(96, c.dy - 168) + 44),
-          size: 16, center: true, outline: true);
       final o = Offset(w / 2, h * 0.78);
       final a = g.clock * 5;
       canvas.drawCircle(o, 46, Paint()..style = PaintingStyle.stroke..strokeWidth = 4..color = const Color(0x88FFFFFF));

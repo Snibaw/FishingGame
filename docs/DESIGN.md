@@ -141,8 +141,12 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   à gauche un passage plein de poissons, à droite un couloir étroit et rapide.
 - **Mer vivante :** à l'arrière-plan, de grands paysages lointains et des animaux qui passent (`assets/sprites/decor`,
   `lib/game/zone_decor.dart`). Rien au second plan ni collé aux bords : Romain trouve ces morceaux petits, répétitifs et coupés, et pas de décor dessiné en code. En descendant, une fois sur deux un banc à traverser sans le toucher (deux bancs attirent un
-  poisson rare), l'autre fois une rencontre à choix sans menu : trésor entouré d'oursins, poisson rare escorté, passage
-  risqué (`lib/game/encounters.dart`). Ni pendant une descente accélérée, ni près d'un boss, ni dans les premières plongées.
+  poisson rare), l'autre fois une rencontre à choix sans menu : trésor entouré d'oursins ou poisson rare escorté
+  (`lib/game/encounters.dart`). Ni pendant une descente accélérée, ni près d'un boss, ni dans les premières plongées.
+- **Aucun texte dans la mer (`lib/game/sea_tutos.dart`) :** ni nom, ni consigne au-dessus des choses, cela casse
+  l'immersion (Romain). Ce qui ne se devine pas (banc, portails, trou noir, géant, lave, Élan, prédateur) a un tuto la
+  première fois : écran noir, la chose éclairée, un doigt, une phrase, jamais deux coup sur coup. Ce qui se devine
+  (courant, grotte, deux chemins, trésor) n'a rien.
 - **Prologue (`lib/ui/prologue.dart`) :** une partie neuve commence par une cinématique d'environ 13 s vers le fond, puis un
   combat d'aperçu contre le Léviathan (un cercle à la fois, impossible à perdre) ; la ligne casse avant la prise. Rien
   n'est gagné ni compté. « Passer » est toujours là. Une partie déjà commencée ne le voit pas

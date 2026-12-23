@@ -37,9 +37,8 @@ class DiveEncounters {
 
   final List<Swarm> swarms = [];
 
-  /// Oursins posés par une rencontre (ils luisent dans le noir), et les noms écrits au-dessus.
+  /// Oursins posés par une rencontre (ils luisent dans le noir).
   final List<HazardObj> spikes = [];
-  final List<(String, double, double, Color)> signs = [];
 
   /// Bandes de mer réservées : aucun poisson ni danger au hasard n'y apparaît.
   final List<(double, double)> _bands = [];
@@ -81,24 +80,15 @@ class DiveEncounters {
     if (school) {
       _addSchool(y + 30, rows);
     } else {
-      final kind = _rng.nextInt(3);
-      if (kind == 0) {
+      if (_rng.nextBool()) {
         _addTreasure(y);
-      } else if (kind == 1) {
-        _addEscort(y);
       } else {
-        _addPassage(y, length);
+        _addEscort(y);
       }
     }
     // Les descentes accélérées attendent que la rencontre soit passée.
     b._nextY = max(b._nextY, y + length + v * 3);
     _next = y + length + max(v * 9, 90 * ppm) + _rng.nextDouble() * v * 5;
-  }
-
-  void _teach(String key, String text, Color color) {
-    final k = 'mer_$key';
-    if (g.stats.cards.bossTutosSeen.contains(k) || !g._bossTutosTaught.add(k)) return;
-    g._showBanner(text, 3.5, color);
   }
 
   // --- Poissons ---
@@ -184,7 +174,6 @@ class DiveEncounters {
       }
     }
     swarms.add(school);
-    signs.add((tr('Banc : traverse sans toucher', 'School: cross without touching'), _w / 2, y - 46, const Color(0xFF80DEEA)));
   }
 
   void _checkSchools() {
@@ -192,8 +181,9 @@ class DiveEncounters {
     for (final s in swarms) {
       if (!s.school || s.scattered || s.counted) continue;
       if (g.hookY < s.top - 80) continue;
-      _teach('banc', tr('Un banc ! Traverse-le sans rien toucher : il attire un poisson rare', 'A school! Cross it without touching: it lures a rare fish'),
-          const Color(0xFF80DEEA));
+      if (!g.boosts.busy && !g._ghost && s.top - g.camY < g.size.y * 0.7) {
+        g.seaTuto(SeaTuto.banc, () => Offset(s.cx, (s.top + s.bottom) / 2 - g.camY));
+      }
       // Une descente accélérée ou le fantôme passent au travers : rien à gagner.
       if (g.boosts.busy || g._ghost) {
         if (g.hookY > s.top - 30) s.scattered = true;
@@ -206,7 +196,6 @@ class DiveEncounters {
       }
       if (bumped) {
         s.scattered = true;
-        g._spawnFloater(tr('Banc effrayé !', 'School scared off!'), g.hookX, g.hookY - 30, const Color(0xFFFFCC80));
         Feel.light();
         continue;
       }
@@ -222,17 +211,12 @@ class DiveEncounters {
     schools++;
     Feel.medium();
     Feel.play(Sfx.esquive);
-    if (schools < schoolsNeeded) {
-      g._spawnFloater(tr('Banc traversé ! $schools/$schoolsNeeded', 'School crossed! $schools/$schoolsNeeded'), g.hookX, g.hookY - 40,
-          const Color(0xFF80DEEA), big: true);
-      return;
-    }
+    if (schools < schoolsNeeded) return;
     schools = 0;
     final y = min(g.hookY + g.size.y * 0.85, g.boosts._limitFrom(g.hookY / ppm));
     final f = _rare(_w * (0.25 + 0.5 * _rng.nextDouble()), y);
     if (f == null) return;
     f.speed = f.s.speed * 0.8;
-    g._showBanner(tr('Le banc attire un poisson rare !', 'The school lures a rare fish!'), 2.4, const Color(0xFFFFD166));
     Feel.play(Sfx.rarete);
   }
 
@@ -264,8 +248,6 @@ class DiveEncounters {
       ..add(Chest(_prize(y / ppm), cx, cy))
       ..add(Chest(ChestTier.bouteille, cx, cy - 46))
       ..add(Chest(ChestTier.bouteille, cx, cy + 46));
-    signs.add((tr('Trésor gardé', 'Guarded treasure'), cx, y + 36, const Color(0xFFFFD166)));
-    _teach('tresor', tr('Trésor gardé : entre par le haut si tu oses', 'Guarded treasure: go in from the top if you dare'), const Color(0xFFFFD166));
   }
 
   /// Un poisson rare entouré de gardes qui tournent : un garde accroché prend sa place.
@@ -286,27 +268,6 @@ class DiveEncounters {
       escort.members.add((f, Offset(i * 2 * pi / 5, 0)));
     }
     swarms.add(escort);
-    signs.add((tr('Poisson escorté', 'Escorted fish'), _w / 2, y + 40, rare.sparkleColor));
-    _teach('escorte', tr('Un poisson rare et ses gardes : faufile-toi jusqu\'à sa bouche', 'A rare fish and its guards: slip through to its mouth'),
-        const Color(0xFFFFD166));
-  }
-
-  /// D'un côté, un passage hérissé d'oursins et plein de butin ; de l'autre, de l'eau calme.
-  void _addPassage(double y, double length) {
-    final left = _rng.nextBool();
-    double at(double fromEdge) => left ? fromEdge : _w - fromEdge;
-    final wall = _w * 0.36;
-    for (var yy = y + 40; yy < y + length - 30; yy += 46) {
-      _spike(at(wall), yy);
-    }
-    _spike(at(26), y + length * 0.33);
-    _spike(at(wall * 0.55), y + length * 0.66);
-    for (var i = 1; i <= 3; i++) {
-      g.chests.add(Chest(ChestTier.bouteille, at(wall * (i.isOdd ? 0.62 : 0.3)), y + length * i / 4.6));
-    }
-    g.chests.add(Chest(_prize(y / ppm), at(wall * 0.45), y + length - 40));
-    signs.add((tr('Passage risqué', 'Risky passage'), at(wall * 0.6), y - 6, const Color(0xFFFF8A65)));
-    _teach('passage', tr('Passage risqué : des oursins, mais du butin', 'Risky passage: urchins, but loot'), const Color(0xFFFF8A65));
   }
 
   /// Fait avancer les bancs et les escortes.
@@ -358,15 +319,6 @@ class DiveEncounters {
       }
     }
     spikes.removeWhere((h) => h.y < g.camY - 300);
-    signs.removeWhere((s) => s.$3 < g.camY - 100);
-  }
-
-  /// Les noms des rencontres et les bancs déjà traversés (coordonnées du monde).
-  void drawSigns(Canvas canvas, double h) {
-    for (final (text, x, y, color) in signs) {
-      if (y < g.camY - 30 || y > g.camY + h + 30) continue;
-      g._text(canvas, text, Offset(x.clamp(100.0, max(100.0, _w - 100)), y), size: 15, center: true, outline: true, color: color);
-    }
   }
 
   /// Jauge des bancs, sous la jauge d'air (coordonnées de l'écran).

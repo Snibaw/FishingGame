@@ -37,6 +37,7 @@ part 'prehistoric_fights.dart';
 part 'sea_fights.dart';
 part 'chase_fights.dart';
 part 'encounters.dart';
+part 'sea_tutos.dart';
 part 'volcanic_fights.dart';
 part 'forge_fights.dart';
 part 'star_fights.dart';
@@ -676,6 +677,11 @@ class DiveGame extends FlameGame {
   int _brakeTuto = 0;
   double _brakeTutoTime = 0;
 
+  /// Tuto de la mer affiché (jeu en pause), ce qu'il éclaire, et depuis quand.
+  SeaTuto? _seaTuto;
+  Offset Function()? _seaTarget;
+  double _seaTutoTime = 0, _seaTutoClosed = -1e9;
+
   /// Vitesse du poisson dans la barre, et petit tremblement qui annonce une saccade.
   double reelSpeed = 3.2, reelTell = 0, reelPending = 0.5;
 
@@ -746,6 +752,13 @@ class DiveGame extends FlameGame {
       _primary ??= id;
       finger = true;
       targetX = p.dx;
+      return;
+    }
+    if (_seaTuto != null) {
+      // Le toucher ferme le tuto sans déplacer l'hameçon.
+      _primary ??= id;
+      finger = true;
+      _closeSeaTuto();
       return;
     }
     if (_boss != null) {
@@ -843,6 +856,7 @@ class DiveGame extends FlameGame {
       _boss!.move(p);
       return;
     }
+    if (_seaTuto != null) return;
     if (_swipeTuto) {
       _swipeMoved += (p.dx - targetX).abs();
       if (_swipeMoved > 140) _swipeTuto = false;
@@ -1390,6 +1404,10 @@ class DiveGame extends FlameGame {
     if (_brakeTuto == 0 && stats.cards.brakeTutorial && !brakeTutoSeen && clock > 3 && !_swipeTuto) _brakeTuto = 1;
     if (_brakeTuto == 1) {
       _brakeTutoTime += dt;
+      return;
+    }
+    if (_seaTuto != null) {
+      _seaTutoTime += dt;
       return;
     }
     if (maxDepthPx / ppm > 900 && (!stats.hull || !stats.abyssOpen)) Sprites.loadShark();
@@ -1980,9 +1998,8 @@ class DiveGame extends FlameGame {
     final otherAttacking = fishes.any((o) => !identical(o, f) && (o.windup > 0 || o.charge > 0));
     if (!otherAttacking && f.chargeCd <= 0 && dist < 170 && f.y > camY + 50 && !boosts.busy && !f.mount) {
       f.windup = 0.65;
-      if (stats.cards.predatorTutorial && !predatorTutoSeen) {
+      if (stats.cards.predatorTutorial && !predatorTutoSeen && seaTuto(SeaTuto.predateur, () => Offset(f.x, f.y - camY))) {
         predatorTutoSeen = true;
-        _showBanner(tr('Prédateur ! Glisse sur le côté pour l\'esquiver : s\'il rate, il s\'en va !', 'Predator! Slide sideways to dodge it: if it misses, it leaves!'), 3.5, const Color(0xFFFFD166));
       }
       Feel.light();
       return true;
@@ -4037,7 +4054,6 @@ class DiveGame extends FlameGame {
         _drawWantedPin(canvas, Offset(f.x, f.y - f.h * 0.5 - 10));
       }
     }
-    if (phase == DivePhase.descending) encounters.drawSigns(canvas, h);
     canvas.restore();
 
     boosts.drawSpeed(canvas, w, h);
@@ -4655,6 +4671,7 @@ class DiveGame extends FlameGame {
     }
     if (bannerTime > 0 && _rageIn <= 0 && banner != null) _drawBanner(canvas, w, phase == DivePhase.reeling ? 250 : h * 0.2);
     if (phase != DivePhase.reeling) _drawMastery(canvas, w, h);
+    if (_seaTuto != null && phase == DivePhase.descending) _drawSeaTuto(canvas, w, h);
   }
 
   /// Le requin squelette géant : l'écran s'assombrit, le monstre traverse de la tête à la queue et avale l'hameçon.
