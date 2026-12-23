@@ -122,7 +122,7 @@ class _ChatState extends State<_Chat> {
         (d) => [
               Text(m.name, textAlign: TextAlign.center, style: panelTitle),
               const SizedBox(height: 8),
-              Text('« ${m.text} »', textAlign: TextAlign.center, style: panelText),
+              Text(tr('« ${m.text} »', '"${m.text}"'), textAlign: TextAlign.center, style: panelText),
               const SizedBox(height: 16),
               RopeButton(label: tr('Signaler ce message', 'Report this message'), width: 250, height: 50, fontSize: 17, onTap: () => Navigator.pop(d, 1)),
               const SizedBox(height: 8),
