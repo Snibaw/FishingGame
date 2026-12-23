@@ -47,6 +47,7 @@ export class Room extends DurableObject {
   cheered = new Map();
 
   /// Les spectateurs que le plongeur a laissés entrer dans sa plongée (pseudos), et ceux qui l'ont demandé.
+  /// Accepté, on le reste d'une plongée à l'autre et après une coupure, jusqu'à ce qu'on quitte ([leave]).
   helpers = new Set();
   asked = new Set();
 
@@ -96,8 +97,8 @@ export class Room extends DurableObject {
       const name = this.names.get(ws);
       this.names.delete(ws);
       if (this.watchers.delete(ws)) {
-        // Un invité qui s'en va ne dirige plus.
-        if (name && ![...this.names.values()].some((p) => p.name === name.name) && this.helpers.delete(name.name)) {
+        // Un invité qui n'est plus là ne dirige plus ; sa place dans le groupe reste.
+        if (name && this.helpers.has(name.name) && !this.hereHelpers.includes(name.name)) {
           post(this.diver, JSON.stringify({ a: 'left', from: name.name }));
         }
         return eyes();
@@ -129,10 +130,14 @@ export class Room extends DurableObject {
         if (m?.a === 'i' && this.helpers.has(name) && ['d', 'm', 'u'].includes(m.k) && [m.n, m.x, m.y].every(Number.isFinite)) {
           return post(this.diver, JSON.stringify({ a: 'i', from: name, n: m.n, k: m.k, x: m.x, y: m.y }));
         }
+        if (m?.a === 'leave') {
+          if (this.helpers.delete(name)) post(this.diver, JSON.stringify({ a: 'left', from: name }));
+          return;
+        }
         if (m?.a === 'join') {
           if (!this.diver) return;
           if (this.helpers.has(name)) return post(ws, '{"a":"joined","ok":true}');
-          if (this.helpers.size >= MAX_HELPERS) return post(ws, '{"a":"joined","ok":false,"full":true}');
+          if (this.hereHelpers.length >= MAX_HELPERS) return post(ws, '{"a":"joined","ok":false,"full":true}');
           if (now - (this.cheered.get(`${name}:join`) ?? 0) < ASK_EVERY) return;
           this.cheered.set(`${name}:join`, now);
           this.asked.add(name);
@@ -144,6 +149,11 @@ export class Room extends DurableObject {
         this.cheered.set(key, now);
         post(this.diver, JSON.stringify({ a: 'cheer', k: m.k, from: name }));
       });
+      // Déjà accepté : il retrouve sa place sans redemander.
+      if (this.helpers.has(name)) {
+        post(ws, '{"a":"joined","ok":true}');
+        post(this.diver, JSON.stringify({ a: 'crew', names: [name] }));
+      }
       eyes();
     } else {
       this.diver?.close(4001, 'ailleurs');
@@ -163,17 +173,23 @@ export class Room extends DurableObject {
           return;
         }
         if (m?.a === 'ok' && this.asked.delete(m.to)) {
-          if (m.yes === true && this.helpers.size < MAX_HELPERS) this.helpers.add(m.to);
+          if (m.yes === true && this.hereHelpers.length < MAX_HELPERS) this.helpers.add(m.to);
           this.toWatchers((p) => p.name === m.to, { a: 'joined', ok: this.helpers.has(m.to) });
         } else if (m?.a === 'end') {
           this.toWatchers((p) => this.helpers.has(p.name), e.data);
           this.rewardDive(who, m);
         }
       });
-      if (this.helpers.size) post(ws, JSON.stringify({ a: 'crew', names: [...this.helpers] }));
+      const back = this.hereHelpers;
+      if (back.length) post(ws, JSON.stringify({ a: 'crew', names: back }));
       eyes();
     }
     return new Response(null, { status: 101, webSocket: client, headers: { 'sec-websocket-protocol': PROTOCOL } });
+  }
+
+  /// Les invités connectés en ce moment.
+  get hereHelpers() {
+    return [...new Set([...this.watchers].map((w) => this.names.get(w)?.name).filter((n) => this.helpers.has(n)))];
   }
 
   /// Au direct : à chaque spectateur dont le joueur convient.

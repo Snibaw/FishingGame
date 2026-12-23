@@ -290,6 +290,14 @@ class _WatchScreenState extends State<WatchScreen> {
           _down = false;
           _catches = const [];
         });
+      // Coupure : le groupe me rend ma place au retour (« joined »), et le combat en cours repart du début.
+      case 'cut':
+        setState(() {
+          _joined = false;
+          _asked = false;
+          _fight = null;
+          _down = false;
+        });
       case 'joined':
         setState(() {
           _joined = m['ok'] == true;
@@ -322,6 +330,8 @@ class _WatchScreenState extends State<WatchScreen> {
     _beat.cancel();
     _earnedTimer?.cancel();
     crew.removeListener(_news);
+    // Quitter l'écran, c'est quitter le groupe.
+    if (_joined || _asked) _link?.send({'a': 'leave'});
     _link?.close();
     // Sans attendre : l'ami peut arrêter d'envoyer.
     crew.doing(MateDoing.home);

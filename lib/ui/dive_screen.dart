@@ -91,7 +91,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
         _askTimer?.cancel();
         _askTimer = Timer(const Duration(seconds: 15), () => _asking.value = null);
       // Ceux que j'ai acceptés à la plongée d'avant.
-      case 'crew':
+      case 'crew' when !game.stats.weekly:
         for (final name in (m['names'] as List).cast<String>()) {
           game.helpers[name] = Helper();
         }

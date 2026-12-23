@@ -241,6 +241,8 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Plongée à plusieurs (`lib/game/team_dive.dart`, `lib/data/team_dive.dart`) :** depuis le direct, un équipier demande
   à plonger avec celui qui pêche ; accepté (3 invités au plus, donc 4 en tout), il dirige avec lui : l'hameçon vise la
   moyenne des doigts posés. Canne, cartes et pouvoirs sont ceux de l'hôte.
+  Le groupe reste ensemble : quand l'hôte relance, les invités repartent avec lui sans redemander (après une coupure
+  aussi), jusqu'à ce qu'ils quittent l'écran.
   Contre un boss, il n'y a qu'un combat, celui de l'hôte : l'invité le rejoue à l'identique (même hasard, puis chaque
   image et chaque toucher dans le même ordre). Une réussite vaut pour tous, on voit où les autres touchent, toucher à
   côté ne compte plus, et le même coup donné à deux n'en fait qu'un. Les gestes tracés ou maintenus se font un joueur à
