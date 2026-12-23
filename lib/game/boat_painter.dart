@@ -45,19 +45,19 @@ String boatSailor(String boat, String char) => char != 'marin' ? char : (_oldSai
 /// Les marins des skins en buste : la place du corps dans leur image (assets/sprites/persos), et la taille
 /// de celle-ci. C'est ainsi qu'un équipier se montre, sur le bateau comme dans les menus.
 const sailorBodies = <String, (Rect, Size)>{
-  'ado': (Rect.fromLTRB(1, 142, 142, 352), Size(418, 352)),
-  'astral': (Rect.fromLTRB(3, 120, 198, 381), Size(405, 384)),
-  'astronaute': (Rect.fromLTRB(0, 134, 164, 353), Size(417, 353)),
-  'banquise': (Rect.fromLTRB(2, 147, 191, 384), Size(399, 386)),
-  'classique': (Rect.fromLTRB(1, 152, 162, 351), Size(371, 353)),
-  'cuisinier': (Rect.fromLTRB(1, 123, 153, 352), Size(417, 353)),
-  'forbanne': (Rect.fromLTRB(5, 146, 133, 351), Size(417, 352)),
-  'grandMere': (Rect.fromLTRB(1, 153, 150, 352), Size(416, 352)),
-  'pirate': (Rect.fromLTRB(4, 144, 202, 374), Size(406, 376)),
-  'scaphandrier': (Rect.fromLTRB(1, 134, 155, 353), Size(418, 353)),
-  'squelette': (Rect.fromLTRB(3, 133, 120, 351), Size(419, 354)),
-  'viking': (Rect.fromLTRB(3, 135, 171, 351), Size(417, 351)),
-  'volcan': (Rect.fromLTRB(6, 140, 196, 378), Size(398, 381)),
+  'ado': (Rect.fromLTRB(1, 142, 146, 352), Size(418, 352)),
+  'astral': (Rect.fromLTRB(3, 120, 180, 381), Size(405, 384)),
+  'astronaute': (Rect.fromLTRB(0, 134, 163, 353), Size(417, 353)),
+  'banquise': (Rect.fromLTRB(2, 147, 161, 384), Size(399, 386)),
+  'classique': (Rect.fromLTRB(1, 152, 132, 351), Size(371, 353)),
+  'cuisinier': (Rect.fromLTRB(1, 123, 152, 352), Size(417, 353)),
+  'forbanne': (Rect.fromLTRB(5, 146, 150, 351), Size(417, 352)),
+  'grandMere': (Rect.fromLTRB(1, 153, 146, 352), Size(416, 352)),
+  'pirate': (Rect.fromLTRB(4, 144, 159, 374), Size(406, 376)),
+  'scaphandrier': (Rect.fromLTRB(1, 134, 163, 353), Size(418, 353)),
+  'squelette': (Rect.fromLTRB(3, 133, 152, 351), Size(419, 354)),
+  'viking': (Rect.fromLTRB(3, 135, 179, 351), Size(417, 351)),
+  'volcan': (Rect.fromLTRB(6, 140, 174, 378), Size(398, 381)),
 };
 
 /// Le marin qu'on voit chez un joueur, d'après son bateau et son marin (noms de skins reçus du serveur).
