@@ -263,32 +263,33 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
   );
 }
 
-const _upgradeIcons = {
-  Upgrade.poumons: Icons.air_rounded,
-  Upgrade.plomb: Icons.fitness_center_rounded,
-  Upgrade.criee: Icons.storefront_rounded,
-  Upgrade.ferrage: Icons.gps_fixed_rounded,
-  Upgrade.lanterne: Icons.flashlight_on_rounded,
-  Upgrade.moulinet: Icons.settings_backup_restore_rounded,
-  Upgrade.esquive: Icons.surfing_rounded,
-  Upgrade.coque: Icons.shield_rounded,
-  Upgrade.epuisette: Icons.sports_tennis_rounded,
-  Upgrade.flotteur: Icons.school_rounded,
-  Upgrade.grattoir: Icons.layers_rounded,
-  Upgrade.combinaison: Icons.scuba_diving_rounded,
-  Upgrade.cuillere: Icons.auto_awesome_rounded,
-  Upgrade.boiteAppats: Icons.inventory_2_rounded,
-  Upgrade.discretion: Icons.visibility_off_rounded,
-  Upgrade.harponOs: Icons.arrow_outward_rounded,
-  Upgrade.cage: Icons.grid_on_rounded,
-  Upgrade.refroidisseur: Icons.ac_unit_rounded,
-  Upgrade.trempeDoree: Icons.local_fire_department_rounded,
-  Upgrade.pinceThermique: Icons.device_thermostat_rounded,
-  Upgrade.ancreGravite: Icons.anchor_rounded,
-  Upgrade.prismeAstral: Icons.diamond_rounded,
-  Upgrade.filConstellation: Icons.hub_rounded,
-  Upgrade.scaphandre: Icons.compress_rounded,
-  Upgrade.hydrodynamisme: Icons.keyboard_double_arrow_down_rounded,
+/// Le dessin de chaque amélioration, dans assets/ui/icons.
+const _upgradeArt = {
+  Upgrade.poumons: 'poumons',
+  Upgrade.plomb: 'plomb',
+  Upgrade.criee: 'criee',
+  Upgrade.ferrage: 'ferrage',
+  Upgrade.lanterne: 'lanterne',
+  Upgrade.moulinet: 'moulinet',
+  Upgrade.esquive: 'frole',
+  Upgrade.coque: 'coque',
+  Upgrade.epuisette: 'epuisette',
+  Upgrade.flotteur: 'flotteur',
+  Upgrade.grattoir: 'grattoir',
+  Upgrade.combinaison: 'combinaison',
+  Upgrade.cuillere: 'cuillere',
+  Upgrade.boiteAppats: 'boite',
+  Upgrade.discretion: 'discretion',
+  Upgrade.harponOs: 'harpon',
+  Upgrade.cage: 'cage',
+  Upgrade.refroidisseur: 'glaciere',
+  Upgrade.trempeDoree: 'trempe',
+  Upgrade.pinceThermique: 'pince',
+  Upgrade.ancreGravite: 'ancre_gravite',
+  Upgrade.prismeAstral: 'prisme',
+  Upgrade.filConstellation: 'fil_etoiles',
+  Upgrade.scaphandre: 'scaphandre',
+  Upgrade.hydrodynamisme: 'hydro',
 };
 
 class _UpgradeTile extends StatelessWidget {
@@ -339,7 +340,7 @@ class _UpgradeTile extends StatelessWidget {
                       colors: over ? const [Color(0xFFFFC94D), Color(0xFFE08A1A)] : const [Color(0xFF2CC5C0), Color(0xFF0F7E95)]),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(_upgradeIcons[upgrade] ?? Icons.build_rounded, color: Colors.white, size: 31),
+                child: Center(child: GameIcon(_upgradeArt[upgrade] ?? 'rod', size: 46)),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -2097,16 +2098,27 @@ class _LeaderboardState extends State<_Leaderboard> {
                             padding: EdgeInsets.zero,
                             children: [
                               // Podium : 2e, 1er, 3e.
-                              SizedBox(
-                                height: 215,
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    _Podium(rank: 2, height: 56, entry: entries.length > 1 ? entries[1] : null, unit: b.unit),
-                                    _Podium(rank: 1, height: 80, entry: entries.first, unit: b.unit),
-                                    _Podium(rank: 3, height: 40, entry: entries.length > 2 ? entries[2] : null, unit: b.unit),
-                                  ],
+                              // Le podium dessiné, chacun debout sur sa marche.
+                              Center(
+                                child: SizedBox(
+                                  width: 264,
+                                  height: 272,
+                                  child: Stack(children: [
+                                    Positioned(
+                                      left: 0,
+                                      right: 0,
+                                      bottom: 0,
+                                      height: 162,
+                                      child: Image.asset('assets/ui/icons/podium.webp', fit: BoxFit.fill, filterQuality: FilterQuality.medium),
+                                    ),
+                                    Positioned.fill(
+                                      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                                        _Podium(rank: 2, height: 108, entry: entries.length > 1 ? entries[1] : null, unit: b.unit),
+                                        _Podium(rank: 1, height: 162, entry: entries.first, unit: b.unit),
+                                        _Podium(rank: 3, height: 108, entry: entries.length > 2 ? entries[2] : null, unit: b.unit),
+                                      ]),
+                                    ),
+                                  ]),
                                 ),
                               ),
                               const SizedBox(height: 10),
@@ -2199,12 +2211,11 @@ class _Podium extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final col = switch (rank) { 1 => Sea.rare, 2 => const Color(0xFFB8C7CC), _ => const Color(0xFFD08A52) };
     final e = entry;
     return GestureDetector(
       onTap: e == null || e.me ? null : () => showProfile(context, e.name),
       child: SizedBox(
-      width: 104,
+      width: 88,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
@@ -2220,20 +2231,17 @@ class _Podium extends StatelessWidget {
           ] else
             const Text('—', style: TextStyle(color: Sea.inkFaint, fontSize: 20, fontWeight: FontWeight.w900)),
           const SizedBox(height: 4),
-          Container(
+          // La marche, et la place écrite sur ses caisses.
+          SizedBox(
             height: height,
-            margin: const EdgeInsets.symmetric(horizontal: 4),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                  colors: [Color.lerp(col, Colors.white, 0.35)!, col], begin: Alignment.topCenter, end: Alignment.bottomCenter),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+            child: Align(
+              alignment: const Alignment(0, 0.35),
+              child: Text('$rank',
+                  style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900, shadows: [
+                    Shadow(color: Color(0xCC3A2410), blurRadius: 4),
+                    Shadow(color: Color(0xFF3A2410), offset: Offset(0, 2)),
+                  ])),
             ),
-            alignment: Alignment.topCenter,
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(rank > 0 ? '$rank' : '-',
-                style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900, shadows: [
-                  Shadow(color: Color(0x55000000), blurRadius: 4),
-                ])),
           ),
         ],
       ),

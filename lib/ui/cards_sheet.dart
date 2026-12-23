@@ -432,8 +432,9 @@ class _CardsBodyState extends State<_CardsBody> {
           color: c == null ? const Color(0x22FFFFFF) : c.rarity.color,
           border: Border.all(color: c == null ? Colors.white38 : Sea.gold, width: 3),
         ),
-        child: Icon(c == null ? Icons.add_rounded : cardIcon(c),
-            color: Colors.white, size: 30, shadows: const [Shadow(color: Color(0x880B2B3B), offset: Offset(0, 2))]),
+        child: c == null
+            ? const Icon(Icons.add_rounded, color: Colors.white, size: 30, shadows: [Shadow(color: Color(0x880B2B3B), offset: Offset(0, 2))])
+            : CardArt(c, size: 30),
       ),
     );
   }

@@ -48,14 +48,14 @@ class GauntletButton extends StatelessWidget {
 
 /// Les bonus proposés entre deux boss.
 enum _Boon {
-  rescue(Tr('Seconde chance', 'Second chance'), Tr('Une erreur fatale de plus est pardonnée', 'One more fatal mistake is forgiven'), Icons.favorite_rounded),
-  grip(Tr('Poigne', 'Grip'), Tr('Les boss suivants sont 15 % moins coriaces', 'The next bosses are 15% less tough'), Icons.fitness_center_rounded),
-  calm(Tr('Sang-froid', 'Cool head'), Tr('Les combats vont 10 % moins vite', 'Fights run 10% slower'), Icons.hourglass_bottom_rounded),
-  hide(Tr('Cuir épais', 'Thick hide'), Tr('Tes erreurs coûtent 40 % de barre en moins', 'Your mistakes cost 40% less of the bar'), Icons.shield_rounded);
+  rescue(Tr('Seconde chance', 'Second chance'), Tr('Une erreur fatale de plus est pardonnée', 'One more fatal mistake is forgiven'), 'seconde_chance'),
+  grip(Tr('Poigne', 'Grip'), Tr('Les boss suivants sont 15 % moins coriaces', 'The next bosses are 15% less tough'), 'moulinet'),
+  calm(Tr('Sang-froid', 'Cool head'), Tr('Les combats vont 10 % moins vite', 'Fights run 10% slower'), 'p_ralenti'),
+  hide(Tr('Cuir épais', 'Thick hide'), Tr('Tes erreurs coûtent 40 % de barre en moins', 'Your mistakes cost 40% less of the bar'), 'coque');
 
   const _Boon(this._label, this._text, this.icon);
   final Tr _label, _text;
-  final IconData icon;
+  final String icon;
   String get label => _label.text;
   String get text => _text.text;
 }
@@ -150,7 +150,7 @@ Future<_Boon?> _pickBoon(BuildContext context, List<_Boon> boons, int wins, Spec
                 padding: const EdgeInsets.all(10),
                 decoration: Sea.row(i),
                 child: Row(children: [
-                  Icon(b.icon, color: Sea.title, size: 30),
+                  GameIcon(b.icon, size: 40),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -25,8 +25,7 @@ class SettingsButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
         onPressed: onTap,
-        icon: const Icon(Icons.settings_rounded,
-            color: Colors.white, size: 30, shadows: [Shadow(color: Color(0x88003250), blurRadius: 6, offset: Offset(0, 2))]),
+        icon: const GameIcon('engrenage', size: 34),
         tooltip: tr('Réglages', 'Settings'),
       );
 }
@@ -54,7 +53,7 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
         _Group(tr('Son', 'Sound'), [
           _Volume(
             label: tr('Musique', 'Music'),
-            icon: Icons.music_note_rounded,
+            icon: 'music',
             on: Feel.musicOn,
             value: Feel.musicVolume,
             onToggle: (v) => set(() => Feel.setMusic(v)),
@@ -62,21 +61,21 @@ Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Playe
           ),
           _Volume(
             label: tr('Bruitages', 'Effects'),
-            icon: Icons.volume_up_rounded,
+            icon: 'son',
             on: Feel.soundOn,
             value: Feel.soundVolume,
             onToggle: (v) => set(() => Feel.setSound(v)),
             onChanged: (v) => set(() => Feel.setSoundVolume(v)),
             onEnd: () => Feel.play(Sfx.pieces),
           ),
-          if (!kIsWeb) _Toggle(tr('Vibrations', 'Vibration'), Icons.vibration_rounded, Feel.hapticsOn, (v) => set(() => Feel.setHaptics(v))),
+          if (!kIsWeb) _Toggle(tr('Vibrations', 'Vibration'), 'vibration', Feel.hapticsOn, (v) => set(() => Feel.setHaptics(v))),
         ]),
         const SizedBox(height: 6),
-        _Menu(tr('Affichage', 'Display'), Icons.visibility_rounded, () => _showDisplay(ctx)),
-        _Menu(tr('Jeu', 'Game'), Icons.sports_esports_rounded, () => _showGame(ctx, inDive: inDive, player: player)),
-        if (!inDive) _Menu(tr('Langue', 'Language'), Icons.language_rounded, () => _showLanguage(ctx)),
-        if (!inDive && player != null) _Menu(tr('Compte', 'Account'), Icons.person_rounded, () => _showAccount(ctx, player)),
-        if (!inDive) _Menu(tr('Nous écrire et mises à jour', 'Contact and updates'), Icons.mail_outline_rounded, () => _showHelp(ctx)),
+        _Menu(tr('Affichage', 'Display'), 'affichage', () => _showDisplay(ctx)),
+        _Menu(tr('Jeu', 'Game'), 'jeu', () => _showGame(ctx, inDive: inDive, player: player)),
+        if (!inDive) _Menu(tr('Langue', 'Language'), 'globe', () => _showLanguage(ctx)),
+        if (!inDive && player != null) _Menu(tr('Compte', 'Account'), 'compte', () => _showAccount(ctx, player)),
+        if (!inDive) _Menu(tr('Nous écrire et mises à jour', 'Contact and updates'), 'envoyer', () => _showHelp(ctx)),
         if (!inDive)
           Padding(
             padding: const EdgeInsets.only(top: 12),
@@ -152,7 +151,7 @@ Future<void> _showGame(BuildContext context, {required bool inDive, Player? play
           _Toggle(tr('Tirages de cartes plus tard', 'Card draws later'), Icons.style_rounded, player.deferCardDraws, (v) => set(() => player.setDeferCardDraws(v)),
               hint: tr('Ils attendent sur le bouton carte de l\'accueil', 'They wait on the home screen card button')),
         if (!inDive && !kIsWeb)
-          _Toggle(tr('Prévenir quand le port est plein', 'Tell me when the port is full'), Icons.notifications_rounded, Notifier.fleetOn, (v) => set(() => Notifier.setFleet(v))),
+          _Toggle(tr('Prévenir quand le port est plein', 'Tell me when the port is full'), 'cloche', Notifier.fleetOn, (v) => set(() => Notifier.setFleet(v))),
         Theme(
           data: Theme.of(ctx).copyWith(dividerColor: Colors.transparent),
           child: ExpansionTile(
@@ -195,7 +194,7 @@ Future<void> _showHelp(BuildContext context) => _sub(context, () => tr('Nous éc
 class _Menu extends StatelessWidget {
   const _Menu(this.label, this.icon, this.onTap);
   final String label;
-  final IconData icon;
+  final String icon;
   final VoidCallback onTap;
 
   @override
@@ -210,8 +209,8 @@ class _Menu extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 13, 8, 13),
               decoration: Sea.row(0),
               child: Row(children: [
-                Icon(icon, color: Sea.title, size: 24),
-                const SizedBox(width: 12),
+                GameIcon(icon, size: 34),
+                const SizedBox(width: 10),
                 Expanded(child: Text(label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16))),
                 const Icon(Icons.chevron_right_rounded, color: Sea.title, size: 24),
               ]),
@@ -284,7 +283,9 @@ class _Toggle extends StatelessWidget {
   const _Toggle(this.label, this.icon, this.value, this.onChanged, {this.hint});
   final String label;
   final String? hint;
-  final IconData? icon;
+
+  /// Un dessin (son nom) ou un pictogramme ([IconData]).
+  final Object? icon;
   final bool value;
   final ValueChanged<bool> onChanged;
 
@@ -294,7 +295,12 @@ class _Toggle extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
           child: Row(children: [
-            if (icon != null) ...[Icon(icon, color: Sea.title, size: 24), const SizedBox(width: 12)] else const SizedBox(width: 36),
+            if (icon case final String art)
+              ...[GameIcon(art, size: 32), const SizedBox(width: 4)]
+            else if (icon case final IconData pic)
+              ...[Icon(pic, color: Sea.title, size: 24), const SizedBox(width: 12)]
+            else
+              const SizedBox(width: 36),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 15)),
@@ -311,7 +317,7 @@ class _Toggle extends StatelessWidget {
 class _Volume extends StatelessWidget {
   const _Volume({required this.label, required this.icon, required this.on, required this.value, required this.onToggle, required this.onChanged, this.onEnd});
   final String label;
-  final IconData icon;
+  final String icon;
   final bool on;
   final double value;
   final ValueChanged<bool> onToggle;
@@ -322,8 +328,8 @@ class _Volume extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
         child: Row(children: [
-          Icon(icon, color: on ? Sea.title : Sea.inkFaint, size: 24),
-          const SizedBox(width: 12),
+          Opacity(opacity: on ? 1 : 0.35, child: GameIcon(icon, size: 34)),
+          const SizedBox(width: 6),
           SizedBox(width: 78, child: Text(label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 15))),
           Expanded(
             child: Slider(

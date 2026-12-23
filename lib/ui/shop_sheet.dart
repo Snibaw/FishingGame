@@ -359,12 +359,12 @@ class _PackTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = pack == CardPack.marins ? const Color(0xFF3C8FE0) : (pack.atLeast ?? CardRarity.commune).color;
-    final (what, icon) = switch (pack) {
-      CardPack.surprise => (tr('1 tirage', '1 draw'), Icons.style_rounded),
-      CardPack.rare => (tr('Rare ou mieux', 'Rare or better'), Icons.star_rounded),
-      CardPack.epique => (tr('Épique ou mieux', 'Epic or better'), Icons.diamond_rounded),
-      CardPack.legendaire => (tr('Légendaire', 'Legendary'), Icons.workspace_premium_rounded),
-      CardPack.marins => (tr('Marin rare ou mieux', 'Rare or better sailor'), Icons.anchor_rounded),
+    final what = switch (pack) {
+      CardPack.surprise => tr('1 tirage', '1 draw'),
+      CardPack.rare => tr('Rare ou mieux', 'Rare or better'),
+      CardPack.epique => tr('Épique ou mieux', 'Epic or better'),
+      CardPack.legendaire => tr('Légendaire', 'Legendary'),
+      CardPack.marins => tr('Marin rare ou mieux', 'Rare or better sailor'),
     };
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
@@ -374,7 +374,7 @@ class _PackTile extends StatelessWidget {
         border: Border.all(color: color, width: 2.5),
       ),
       child: Column(children: [
-        SizedBox(width: 74, height: 92, child: CustomPaint(painter: _PackPainter(color), child: Center(child: Icon(icon, color: Colors.white, size: 36, shadows: const [Shadow(color: Color(0x990B2B3B), offset: Offset(0, 2), blurRadius: 3)])))),
+        SizedBox(width: 74, height: 92, child: Image.asset('assets/ui/icons/paquet_${pack.name}.webp', fit: BoxFit.contain, filterQuality: FilterQuality.medium)),
         const SizedBox(height: 8),
         FittedBox(
           fit: BoxFit.scaleDown,
@@ -392,55 +392,6 @@ class _PackTile extends StatelessWidget {
   }
 }
 
-/// Un paquet scellé : bords dentelés en haut et en bas, reflet en diagonale.
-class _PackPainter extends CustomPainter {
-  const _PackPainter(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const teeth = 9;
-    final w = size.width / teeth;
-    final path = Path()..moveTo(0, 5);
-    for (var i = 0; i < teeth; i++) {
-      path
-        ..lineTo(w * (i + 0.5), 0)
-        ..lineTo(w * (i + 1), 5);
-    }
-    path.lineTo(size.width, size.height - 5);
-    for (var i = teeth; i > 0; i--) {
-      path
-        ..lineTo(w * (i - 0.5), size.height)
-        ..lineTo(w * (i - 1), size.height - 5);
-    }
-    path.close();
-    final dark = Color.lerp(color, const Color(0xFF0B2B3B), 0.45)!;
-    canvas.drawPath(path.shift(const Offset(0, 3)), Paint()..color = const Color(0x33003250));
-    canvas.drawPath(
-        path,
-        Paint()
-          ..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(color, Colors.white, 0.3)!, color, dark])
-              .createShader(Offset.zero & size));
-    canvas.save();
-    canvas.clipPath(path);
-    canvas.drawPath(
-        Path()
-          ..moveTo(size.width * 0.12, size.height)
-          ..lineTo(size.width * 0.62, 0)
-          ..lineTo(size.width * 0.84, 0)
-          ..lineTo(size.width * 0.34, size.height)
-          ..close(),
-        Paint()..color = const Color(0x33FFFFFF));
-    final band = Paint()..color = dark.withValues(alpha: 0.55);
-    canvas.drawRect(Rect.fromLTWH(0, 11, size.width, 3), band);
-    canvas.drawRect(Rect.fromLTWH(0, size.height - 14, size.width, 3), band);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _PackPainter old) => old.color != color;
-}
-
 class _BaitTile extends StatelessWidget {
   const _BaitTile({required this.bait, required this.price, required this.enabled, required this.onBuy, this.ready});
   final Bait bait;
@@ -451,15 +402,15 @@ class _BaitTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (icon, color) = switch (bait) {
-      Bait.shiny => (Icons.auto_awesome_rounded, const Color(0xFFF2A81D)),
-      Bait.profond => (Icons.south_rounded, const Color(0xFF4A5FC1)),
-      Bait.tresor => (Icons.inventory_2_rounded, const Color(0xFFB9772B)),
-      Bait.duJour => (Icons.today_rounded, const Color(0xFFFF7A59)),
-      Bait.experience => (Icons.school_rounded, const Color(0xFF3C8FE0)),
-      Bait.boss => (Icons.dangerous_rounded, const Color(0xFFD64545)),
-      Bait.oxygene => (Icons.air_rounded, const Color(0xFF20A9C3)),
-      Bait.pile => (Icons.battery_charging_full_rounded, const Color(0xFF2FAE5E)),
+    final art = switch (bait) {
+      Bait.shiny => 'variante',
+      Bait.profond => 'profondeur',
+      Bait.tresor => 'chest',
+      Bait.duJour => 'calendrier',
+      Bait.experience => 'xp',
+      Bait.boss => 'crane',
+      Bait.oxygene => 'p_bulle_air',
+      Bait.pile => 'pile',
     };
     return Container(
       padding: const EdgeInsets.all(10),
@@ -470,12 +421,7 @@ class _BaitTile extends StatelessWidget {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
-            child: Icon(icon, color: Colors.white, size: 21),
-          ),
+          GameIcon(art, size: 38),
           const SizedBox(width: 8),
           Expanded(
             child: Text(bait.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13.5, height: 1.1)),

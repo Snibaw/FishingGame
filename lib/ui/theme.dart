@@ -415,12 +415,7 @@ class BackArrow extends StatelessWidget {
             Feel.play(Sfx.clic);
             onTap == null ? Navigator.pop(context) : onTap!();
           },
-          child: Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(16), border: Border.all(color: Sea.border, width: 3)),
-            child: const Icon(Icons.arrow_back_rounded, color: Sea.title, size: 28),
-          ),
+          child: const GameIcon('retour', size: size),
         ),
       );
 }
@@ -430,12 +425,7 @@ class CrossDot extends StatelessWidget {
   const CrossDot({super.key});
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: 30,
-        height: 30,
-        decoration: const BoxDecoration(color: Color(0x80123C4C), shape: BoxShape.circle),
-        child: const Icon(Icons.close_rounded, color: Color(0xE6FFFFFF), size: 20),
-      );
+  Widget build(BuildContext context) => const Opacity(opacity: 0.85, child: GameIcon('fermer', size: 32));
 }
 
 /// Un panneau et sa croix, à cheval sur le coin en haut à gauche : elle ne cache rien du contenu.

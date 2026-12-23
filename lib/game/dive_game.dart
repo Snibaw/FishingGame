@@ -94,6 +94,15 @@ enum ReelStyle {
 }
 
 /// Icône du bouton de chaque pouvoir (constantes, pour que la police d'icônes les garde).
+/// Le dessin de chaque pouvoir, dans assets/ui/icons.
+const Map<String, String> powerArt = {
+  'bulle_air': 'p_bulle_air', 'coup_filet': 'p_coup_filet', 'hamecon_collant': 'p_hamecon_collant', 'gros_hamecon': 'p_gros_hamecon',
+  'sonar_flash': 'p_sonar_flash', 'bouclier': 'p_bouclier', 'souffle_profond': 'p_souffle_profond', 'repulsif': 'p_repulsif',
+  'grappin': 'p_grappin', 'onde_choc': 'p_onde_choc', 'remontee': 'p_remontee', 'turbo': 'p_turbo', 'ralenti': 'p_ralenti',
+  'leurre': 'p_leurre', 'gel': 'p_gel', 'appat_dore': 'p_appat_dore', 'pilote_auto': 'pilote_auto', 'jumeau': 'jumeau',
+  'banc_or': 'banc_or', 'coup_de_plomb': 'coup_de_plomb',
+};
+
 const Map<String, IconData> powerIcons = {
   'coup_de_plomb': Icons.arrow_downward_rounded,
   'gros_hamecon': Icons.phishing_rounded,
@@ -4736,8 +4745,11 @@ class DiveGame extends FlameGame {
             ..strokeCap = StrokeCap.round
             ..color = const Color(0x99FFD166));
     }
-    final tp = _icon(powerIcons[slot.id] ?? Icons.bolt_rounded, 34, ready || active ? const Color(0xFFFFFFFF) : const Color(0x66FFFFFF));
-    tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
+    final art = powerArt[slot.id];
+    if (!_drawArt(canvas, art, c, 44, alpha: ready || active ? 1 : 0.4)) {
+      final tp = _icon(powerIcons[slot.id] ?? Icons.bolt_rounded, 34, ready || active ? const Color(0xFFFFFFFF) : const Color(0x66FFFFFF));
+      tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
+    }
     // Pastille : utilisations restantes.
     final b = c + const Offset(powerRadius * 0.72, -powerRadius * 0.72);
     canvas.drawCircle(b, 11, Paint()..color = slot.uses > 0 ? const Color(0xFFFFD166) : const Color(0xFF555555));
@@ -4776,8 +4788,11 @@ class DiveGame extends FlameGame {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 3
           ..color = on ? const Color(0xFFFFD166) : const Color(0xFF8FDCD3));
-    final tp = _icon(on ? Icons.lock_rounded : Icons.lock_open_rounded, 30);
-    tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
+    // Le cadenas dessiné est toujours fermé : ouvert, il reste le pictogramme.
+    if (!on || !_drawArt(canvas, 'coop_cadenas', c, 38)) {
+      final tp = _icon(on ? Icons.lock_rounded : Icons.lock_open_rounded, 30);
+      tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
+    }
     // Attente avant le prochain changement : un arc qui se vide.
     final wait = _lockReadyAt - clock;
     if (wait > 0 && stats.cards.hookLockDelay > 0) {
@@ -4805,8 +4820,10 @@ class DiveGame extends FlameGame {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 3
           ..color = const Color(0xFFFF8A65));
-    final tp = _icon(Icons.content_cut_rounded, 30);
-    tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
+    if (!_drawArt(canvas, 'ciseaux', c, 40)) {
+      final tp = _icon(Icons.content_cut_rounded, 30);
+      tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
+    }
     final b = c + const Offset(powerRadius * 0.72, -powerRadius * 0.72);
     canvas.drawCircle(b, 11, Paint()..color = const Color(0xFFFF8A65));
     _text(canvas, '$cutsLeft', b - const Offset(0, 9), size: 13, bold: true, center: true, color: const Color(0xFF4A2E17));
@@ -5287,6 +5304,17 @@ class DiveGame extends FlameGame {
       oldest?.$2?.dispose();
     }
     return _tpCache[key] = make();
+  }
+
+  /// Pose un dessin de [Sprites.icons] centré en [c] ; faux s'il n'est pas chargé.
+  bool _drawArt(Canvas canvas, String? name, Offset c, double size, {double alpha = 1, double squash = 1}) {
+    final img = Sprites.icons[name];
+    if (img == null) return false;
+    canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), Rect.fromCenter(center: c, width: size * squash, height: size),
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..color = Color.fromRGBO(255, 255, 255, alpha));
+    return true;
   }
 
   /// Icône d'un bouton, prête à dessiner.

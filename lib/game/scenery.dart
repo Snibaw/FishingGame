@@ -175,8 +175,21 @@ void _volcano(Canvas canvas, double t, double cx, double base, double hw, double
   }
 }
 
+/// Ciel dessiné d'un monde, posé sur l'horizon ; [top] prolonge le haut sur les écrans très longs.
+bool _paintedSky(Canvas canvas, double w, double horizon, int world, Color top) {
+  final img = Sprites.skies[world];
+  if (img == null) return false;
+  final k = w / img.width;
+  final y = horizon - img.height * k;
+  canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), Rect.fromLTWH(0, y, w, img.height * k),
+      Paint()..filterQuality = FilterQuality.medium);
+  if (y > 0) canvas.drawRect(Rect.fromLTWH(0, 0, w, y + 1), Paint()..color = top);
+  return true;
+}
+
 /// Ciel de la mer préhistorique : couchant orangé, volcans fumants à l'horizon, ptérosaures au loin.
 void drawPrehistoricSky(Canvas canvas, double w, double horizon, double t) {
+  if (_paintedSky(canvas, w, horizon, 1, const Color(0xFFF55631))) return;
   canvas.drawRect(
       Rect.fromLTWH(0, 0, w, horizon),
       Paint()
@@ -212,6 +225,7 @@ void drawPrehistoricSky(Canvas canvas, double w, double horizon, double t) {
 
 /// Ciel des mers volcaniques (Monde 3) : ciel ambré/braise, volcans actifs et cendres dorées.
 void drawVolcanicSky(Canvas canvas, double w, double horizon, double t) {
+  if (_paintedSky(canvas, w, horizon, 2, const Color(0xFF9D2425))) return;
   canvas.drawRect(
     Rect.fromLTWH(0, 0, w, horizon),
     Paint()
@@ -244,6 +258,7 @@ void drawVolcanicSky(Canvas canvas, double w, double horizon, double t) {
 
 /// Ciel de la mer astrale (Monde 4) : nuit indigo, aurore boréale, planète à anneaux et étoiles.
 void drawAstralSky(Canvas canvas, double w, double horizon, double t) {
+  if (_paintedSky(canvas, w, horizon, 3, const Color(0xFF1B1D67))) return;
   canvas.drawRect(
     Rect.fromLTWH(0, 0, w, horizon),
     Paint()

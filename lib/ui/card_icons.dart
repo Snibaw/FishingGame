@@ -1,7 +1,10 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/cards.dart';
-import '../game/dive_game.dart' show powerIcons;
+import '../game/dive_game.dart' show powerArt, powerIcons;
+import 'theme.dart';
 
 /// Un symbole par carte : on la reconnaît sans lire son nom.
 const _icons = {
@@ -115,6 +118,94 @@ const _icons = {
   'marin_ligne': Icons.phishing_rounded,
 };
 
+/// Les dessins de chaque carte : le symbole principal (ce qu'elle donne), puis après « + » le petit symbole qui précise
+/// (profondeur, boss…). « /sardine » désigne un poisson du jeu. Un pouvoir a son dessin dans [powerArt].
+const _art = {
+  'double_crochet': 'double_hamecon',
+  'verrou_hamecon': 'coop_cadenas',
+  'oeil_shiny': 'variante',
+  'chasseur_tresors': 'chest',
+  'aimant': 'aimant',
+  'seconde_chance': 'seconde_chance',
+  'coupe_fil': 'ciseaux',
+  'sonar': 'p_sonar_flash',
+  'poumons_acier': 'poumons',
+  'lampe_frontale': 'lanterne',
+  'lest': 'plomb',
+  'main_sure': 'ferrage',
+  'fil_tresse': 'moulinet',
+  'expert_ferrage': 'ferrage+xp',
+  'plongeur_profond': 'poumons+profondeur',
+  'peau_dure': 'combinaison',
+  'ricochet': 'p_onde_choc',
+  'bancs_fournis': 'banc',
+  'chasseur_boss': 'crane',
+  'funambule': 'frole+coin',
+  'nerfs_acier': 'coque+coin',
+  'second_souffle': 'frole+p_bulle_air',
+  'combo_fou': 'flamme',
+  'sens_marche': 'prix',
+  'sagesse': 'xp',
+  'collectionneur': 'scale',
+  'ecailleur': 'grattoir',
+  'perlier': 'pearl',
+  'coup_chance': 'coin+star',
+  'premier_lancer': 'coin+calendrier',
+  'fidele': 'calendrier+coin',
+  'trophee_boss': 'trophy+crane',
+  'chance_shiny': 'variante',
+  'treve': 'coque',
+  'catalyseur': 'mutation',
+  'echo_coquille': 'banc',
+  'cocon_taille': 'mutation',
+  'cocon_mutant': 'variante',
+  'evolution_legendaire': 'crane',
+  'coeur_froid': 'glaciere',
+  'maitre_trempe': 'trempe',
+  'pare_geyser': 'coque',
+  'forgeron_abysses': 'pince',
+  'ecaille_braise': 'scale',
+  'sang_magma': 'coin+xp',
+  'stabilisateur': 'ancre_gravite',
+  'oeil_etoiles': 'fil_etoiles',
+  'comete_doree': 'coin+star',
+  'chasseur_eclipse': 'coin+xp',
+  'lien_celeste': 'lanterne',
+  'ame_cosmos': 'variante+coin',
+  'mutagene': 'mutation',
+  'roi_lagon': 'coin+profondeur',
+  'gardien_recif': 'coin+profondeur',
+  'grand_large': 'coin+profondeur',
+  'veilleur_crepuscule': 'coin+profondeur',
+  'seigneur_abysses': 'coin+profondeur',
+  'maitre_fosse': 'coin+profondeur',
+  'sardinier': 'coin+/sardine',
+  'petits_tresors': 'coin+/hippocampe',
+  'poissonnier': 'coin+/dorade',
+  'thonier': 'coin+/thon',
+  'roche_secrete': 'coin+/merou',
+  'lumieres_profondes': 'coin+/lanterne',
+  'coffre_chanceux': 'chest+star',
+  'nez_tresor': 'chest',
+  'pilleur_epaves': 'coin+chest',
+  'coffre_ecailles': 'scale+chest',
+  'marche_du_jour': 'prix+calendrier',
+  'appat_du_jour': 'calendrier',
+  'naturaliste': 'book',
+  'mouette_apprivoisee': 'bottle',
+  'relance': 'card+exchange',
+  'grand_choix': 'card',
+  'doublon': 'card+jumeau',
+  'ame_ancienne': 'ascension',
+  'esprit_equipe': 'xp',
+  'froleur': 'frole',
+  'commande_speciale': 'prix',
+  'tresor_partage': 'chest',
+  'crochet_sup': 'double_hamecon',
+  'hamecon_total': 'p_gros_hamecon',
+  'quatrieme_choix': 'card',
+};
+
 IconData cardIcon(CardDef c) =>
     _icons[c.id] ??
     powerIcons[c.id] ??
@@ -140,12 +231,53 @@ class CardPicture extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final icon = Center(child: Icon(cardIcon(card), color: Colors.white, size: iconSize, shadows: shadows));
+    final icon = CardArt(card, size: iconSize, shadows: shadows);
     if (!card.isSailor) return icon;
     return Padding(
       padding: margin,
       child: Image.asset('assets/sprites/sailors/${card.id}.webp',
           width: double.infinity, height: double.infinity, alignment: Alignment.bottomCenter, filterQuality: FilterQuality.medium, errorBuilder: (_, _, _) => icon),
+    );
+  }
+}
+
+/// Le symbole dessiné d'une carte, et en bas à droite dans une pastille ce qui le précise : le monde de la carte,
+/// la coop, une profondeur, un boss… de quoi reconnaître de loin ce qu'elle fait. Sans dessin, le pictogramme.
+class CardArt extends StatelessWidget {
+  const CardArt(this.card, {super.key, required this.size, this.shadows});
+  final CardDef card;
+  final double size;
+  final List<Shadow>? shadows;
+
+  @override
+  Widget build(BuildContext context) {
+    final [main, ...extra] = (_art[card.id] ?? powerArt[card.id] ?? '').split('+');
+    if (main.isEmpty) return Center(child: Icon(cardIcon(card), color: Colors.white, size: size, shadows: shadows));
+    final badge = card.coop != null
+        ? 'monde_coop'
+        : switch (card.world) { 1 => 'monde_prehistoire', 2 => 'monde_volcan', 3 => 'monde_astral', _ => extra.firstOrNull };
+    final side = size * 1.2;
+    return Center(
+      child: SizedBox.square(
+        dimension: side,
+        child: Stack(clipBehavior: Clip.none, children: [
+          Positioned.fill(child: GameIcon(main, size: side)),
+          if (badge != null)
+            Positioned(
+              right: -side * 0.12,
+              bottom: -side * 0.08,
+              child: Container(
+                width: side * 0.48,
+                height: side * 0.48,
+                padding: EdgeInsets.all(side * 0.04),
+                decoration: BoxDecoration(color: Sea.cream, shape: BoxShape.circle, border: Border.all(color: const Color(0xFF0B2B36), width: max(1, side * 0.02))),
+                child: badge.startsWith('/')
+                    ? Image.asset('assets/sprites/fish$badge.webp', filterQuality: FilterQuality.medium)
+                    : GameIcon(badge, size: side * 0.4),
+              ),
+            ),
+        ]),
+      ),
     );
   }
 }

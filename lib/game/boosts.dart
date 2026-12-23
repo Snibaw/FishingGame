@@ -871,6 +871,7 @@ class DiveBoosts {
     for (var y = (y0 / gap).floor() * gap + flow; y < y1 - 14; y += gap) {
       if (y < y0 + 6) continue;
       final c = p.xAt(y), a = 0.75 * alpha * ((y - p.top) / 90).clamp(0.25, 1.0);
+      if (g._drawArt(canvas, 'chevron', Offset(c, y), 32, alpha: a)) continue;
       final chevron = Path()
         ..moveTo(c - 15, y - 8)
         ..lineTo(p.xAt(y + 8), y + 6)
@@ -1127,6 +1128,9 @@ class DiveBoosts {
 
   void _coin(Canvas canvas, Offset c, double r) {
     final k = 0.35 + 0.65 * cos(g.clock * 4 + c.dy / 60).abs();
+    // La pièce tourne : de face quand elle est large, de trois quarts sinon.
+    final art = k > 0.8 ? 'piece' : 'piece_tranche';
+    if (g._drawArt(canvas, art, c, r * 2.2, squash: k > 0.8 ? k : (k / 0.8).clamp(0.45, 1))) return;
     canvas.drawOval(Rect.fromCenter(center: c, width: r * 2 * k, height: r * 2), Paint()..color = const Color(0xFFB8860B));
     canvas.drawOval(Rect.fromCenter(center: c, width: r * 1.6 * k, height: r * 1.6), Paint()..color = const Color(0xFFFFD54F));
   }
@@ -1152,6 +1156,10 @@ class DiveBoosts {
       ..strokeJoin = StrokeJoin.round
       ..color = Color.fromRGBO(255, 255, 255, ready ? 1 : 0.55);
     final dy = ready ? 3 * beat : 0.0;
+    if (g._drawArt(canvas, 'double_chevron', c + Offset(0, dy), 34, alpha: ready ? 1 : 0.55)) {
+      if (ready) g._text(canvas, tr('Plonge !', 'Plunge!'), c + const Offset(0, r + 8), size: 13, bold: true, center: true, outline: true);
+      return;
+    }
     for (final y in const [-11.0, 2.0]) {
       canvas.drawPath(
           Path()

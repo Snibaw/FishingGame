@@ -224,6 +224,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
             child: ClipRRect(
               borderRadius: BorderRadius.circular(18),
               child: Stack(children: [
+                Positioned.fill(child: Image.asset('assets/sprites/fond_aquarium.webp', fit: BoxFit.cover, alignment: Alignment.bottomCenter, filterQuality: FilterQuality.medium)),
                 Positioned.fill(
                   child: AnimatedBuilder(
                     animation: _anim,
@@ -290,7 +291,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 Row(children: [
-                                  const Icon(Icons.restaurant_rounded, size: 14, color: Sea.coral),
+                                  const GameIcon('nourriture', size: 22),
                                   const SizedBox(width: 4),
                                   Expanded(
                                     child: Text(tr('Nourrir $feedUses/${Player.aquariumMaxUses}', 'Feed $feedUses/${Player.aquariumMaxUses}'),
@@ -344,7 +345,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 Row(children: [
-                                  const Icon(Icons.spa_rounded, size: 14, color: Sea.teal),
+                                  const GameIcon('arche', size: 22),
                                   const SizedBox(width: 4),
                                   Expanded(
                                     child: Text(tr('Déco $decorUses/${Player.aquariumMaxUses}', 'Decor $decorUses/${Player.aquariumMaxUses}'),
@@ -548,32 +549,6 @@ class _LiveTankPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF0FA3B1), Color(0xFF0B5F7A), Color(0xFF042B42)],
-        ).createShader(Offset.zero & size),
-    );
-    // Sable et algues.
-    canvas.drawRect(Rect.fromLTWH(0, h - 42, w, 42), Paint()..color = const Color(0xFFCBB07A));
-    final weed = Paint()
-      ..color = const Color(0xFF2E9E5B)
-      ..strokeWidth = 6
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-    for (var i = 0; i < 6; i++) {
-      final x = w * (0.08 + i * 0.17);
-      final ht = 55.0 + (i % 3) * 24;
-      canvas.drawPath(
-        Path()
-          ..moveTo(x, h - 38)
-          ..quadraticBezierTo(x + sin(t + i) * 14, h - 38 - ht * 0.5, x + sin(t * 1.4 + i) * 10, h - 38 - ht),
-        weed,
-      );
-    }
     // Poissons exposés qui nagent librement !
     for (var i = 0; i < 6; i++) {
       final id = player.aquariumFish[i];

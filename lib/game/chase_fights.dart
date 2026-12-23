@@ -195,6 +195,7 @@ class _TrackerFight extends _ArenaFight {
       final a = min(1.0, left);
       final pulse = 1 + 0.12 * sin(t * 7 + p.dx);
       canvas.drawCircle(p, 34 * pulse, Paint()..shader = Gradient.radial(p, 34 * pulse, [const Color(0xFFFFD166).withValues(alpha: 0.75 * a), const Color(0x00FFD166)]));
+      if (g._drawArt(canvas, 'ecaille_or', p, 32 * pulse, alpha: a)) continue;
       final s = Path()
         ..moveTo(p.dx, p.dy - 13)
         ..quadraticBezierTo(p.dx + 15, p.dy - 8, p.dx + 10, p.dy + 5)

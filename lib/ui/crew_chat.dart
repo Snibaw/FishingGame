@@ -336,7 +336,7 @@ class _ChatState extends State<_Chat> {
             suffixIcon: IconButton(
               tooltip: tr('Envoyer', 'Send'),
               onPressed: _sending ? null : _send,
-              icon: const Icon(Icons.send_rounded, color: Sea.tealShadow),
+              icon: const GameIcon('envoyer', size: 30),
             ),
           ),
         ),

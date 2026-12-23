@@ -341,7 +341,7 @@ class SizeCompare extends StatelessWidget {
                 painter: _StandingFish(species, fishH),
               ),
               const SizedBox(width: 14),
-              CustomPaint(size: Size(humanH * 0.36, humanH), painter: _Human(color)),
+              Image.asset('assets/ui/icons/pecheur.webp', height: humanH, filterQuality: FilterQuality.medium),
             ],
           ),
         ),
@@ -368,32 +368,6 @@ class _StandingFish extends CustomPainter {
 
   @override
   bool shouldRepaint(_StandingFish old) => old.length != length || old.s != s;
-}
-
-/// Silhouette d'un humain debout.
-class _Human extends CustomPainter {
-  _Human(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final h = size.height, w = size.width;
-    final p = Paint()..color = color.withValues(alpha: 0.8);
-    final cx = w / 2;
-    canvas.drawCircle(Offset(cx, h * 0.075), h * 0.07, p);
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(cx - w * 0.26, h * 0.165, w * 0.52, h * 0.38), Radius.circular(w * 0.18)), p);
-    for (final s in [-1.0, 1.0]) {
-      canvas.drawRRect(
-          RRect.fromRectAndRadius(Rect.fromLTWH(cx + s * w * 0.36 - w * 0.09, h * 0.18, w * 0.18, h * 0.34), Radius.circular(w * 0.09)),
-          p);
-      canvas.drawRRect(
-          RRect.fromRectAndRadius(Rect.fromLTWH(cx + s * w * 0.13 - w * 0.11, h * 0.5, w * 0.22, h * 0.5), Radius.circular(w * 0.1)), p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Human old) => old.color != color;
 }
 
 /// Règle verticale : trait en bas, trait vertical, trait en haut.

@@ -9,6 +9,7 @@ import '../data/species.dart';
 import '../data/variants.dart';
 import '../game/boat_painter.dart';
 import '../game/feel.dart';
+import '../game/sprites.dart';
 import '../lang.dart';
 import '../state/player.dart';
 import 'boss_book.dart';
@@ -460,6 +461,22 @@ class _WaterPainter extends CustomPainter {
     final x = onLeft ? 0.0 : size.width, y = size.height * (0.35 + 0.3 * rng.nextDouble());
     final dir = onLeft ? 1.0 : -1.0;
     void blob(Color c, double r, [double dy = 0]) => canvas.drawOval(Rect.fromCenter(center: Offset(x, y + dy), width: r * 2, height: r * 1.1), Paint()..color = c);
+    // Les îles et les astres dessinés, posés sur la rive ; le code reste là tant qu'ils ne sont pas chargés.
+    final names = switch (region) {
+      RoadRegion.crique => const ['ile_palmier', 'recif', 'ile_epave'],
+      RoadRegion.large => const ['ile_phare', 'bouee', 'recif'],
+      RoadRegion.volcans => const ['monde_volcan'],
+      RoadRegion.astral => const ['monde_astral'],
+      _ => const <String>[],
+    };
+    final img = names.isEmpty ? null : Sprites.icons[names[rng.nextInt(names.length)]];
+    if (img != null) {
+      final k = 84 / max(img.width, img.height);
+      final dw = img.width * k, dh = img.height * k;
+      canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), Rect.fromLTWH(onLeft ? 2 : size.width - dw - 2, y - dh * 0.6, dw, dh),
+          Paint()..filterQuality = FilterQuality.medium);
+      return;
+    }
     switch (region) {
       case RoadRegion.crique:
       case RoadRegion.large:

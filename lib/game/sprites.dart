@@ -134,6 +134,18 @@ class Sprites {
     fish[key] = img;
   }
 
+  /// Ciels dessinés des mondes 2 à 4 (la mer a le sien : [bgSurface]), par numéro de monde.
+  static final Map<int, ui.Image> skies = {};
+
+  /// Dessins posés directement sur la toile : boutons et objets de la plongée.
+  static final Map<String, ui.Image> icons = {};
+  static const _diveIcons = [
+    'p_bulle_air', 'p_coup_filet', 'p_hamecon_collant', 'p_gros_hamecon', 'p_sonar_flash', 'p_bouclier', 'p_souffle_profond', 'p_repulsif', //
+    'p_grappin', 'p_onde_choc', 'p_remontee', 'p_turbo', 'p_ralenti', 'p_leurre', 'p_gel', 'p_appat_dore', 'pilote_auto', 'jumeau', 'banc_or',
+    'coup_de_plomb', 'ciseaux', 'coop_cadenas', 'piece', 'piece_tranche', 'ecaille_or', 'cible', 'chevron', 'double_chevron',
+    'ile_palmier', 'ile_phare', 'ile_epave', 'bouee', 'recif', 'monde_volcan', 'monde_astral', // la route des récompenses
+  ];
+
   /// Charge tout ; les poissons de [world] d'abord, les autres arrivent derrière sans faire attendre.
   static Future<void> load({int world = 0}) async {
     Map<String, dynamic> meta = {};
@@ -151,6 +163,14 @@ class Sprites {
         }),
       _image('assets/sprites/bg_surface.webp').then((i) => bgSurface = i),
       _image('assets/sprites/seabed.webp').then((i) => seabed = i),
+      for (final (world, n) in const [(1, 'prehistoire'), (2, 'volcan'), (3, 'astral')])
+        _image('assets/sprites/ciel_$n.webp').then((i) {
+          if (i != null) skies[world] = i;
+        }),
+      for (final n in _diveIcons)
+        _image('assets/ui/icons/$n.webp').then((i) {
+          if (i != null) icons[n] = i;
+        }),
       _image('assets/sprites/forge/anvil.webp').then((i) => anvil = i),
       _image('assets/sprites/forge/hammer.webp').then((i) => hammer = i),
       for (final MapEntry(key: n, value: m) in (meta['rods'] as Map<String, dynamic>? ?? const {}).entries)

@@ -632,15 +632,15 @@ class _UpgradeBox extends StatelessWidget {
   final Boat boat;
   final BoatUpgrade upgrade;
 
-  IconData get _icon => switch (upgrade) {
-        BoatUpgrade.filet => Icons.set_meal_rounded,
-        BoatUpgrade.cale => Icons.inventory_2_rounded,
-        BoatUpgrade.sonar => Icons.radar_rounded,
-        BoatUpgrade.radio => Icons.cell_tower_rounded,
-        BoatUpgrade.moteur => Icons.speed_rounded,
-        BoatUpgrade.treuil => Icons.precision_manufacturing_rounded,
-        BoatUpgrade.vivier => Icons.water_rounded,
-        BoatUpgrade.nacre => Icons.diamond_rounded,
+  String get _icon => switch (upgrade) {
+        BoatUpgrade.filet => 'epuisette',
+        BoatUpgrade.cale => 'caisses',
+        BoatUpgrade.sonar => 'p_sonar_flash',
+        BoatUpgrade.radio => 'radio',
+        BoatUpgrade.moteur => 'moteur',
+        BoatUpgrade.treuil => 'treuil',
+        BoatUpgrade.vivier => 'vivier',
+        BoatUpgrade.nacre => 'black_nacre',
       };
 
   @override
@@ -665,7 +665,7 @@ class _UpgradeBox extends StatelessWidget {
             width: 48,
             height: 48,
             decoration: BoxDecoration(color: Sea.teal, borderRadius: BorderRadius.circular(14)),
-            child: Icon(_icon, color: Colors.white, size: 28),
+            child: Center(child: GameIcon(_icon, size: 42)),
           ),
           const SizedBox(width: 12),
           Expanded(

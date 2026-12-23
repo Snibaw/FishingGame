@@ -411,7 +411,7 @@ class _Bubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      _Pin(child: place == Place.fumoir ? const Icon(Icons.restaurant_rounded, color: Sea.coral, size: 28) : GameIcon(place.icon, size: 30));
+      _Pin(child: place == Place.fumoir ? const GameIcon('grillade', size: 34) : GameIcon(place.icon, size: 30));
 }
 
 /// La pastille ronde posée sur un bâtiment où quelque chose attend.
@@ -909,7 +909,7 @@ class _PlaceSheetState extends State<_PlaceSheet> {
           padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
           decoration: Sea.row(i, rare: town.activeDish == d),
           child: Row(children: [
-            Icon(switch (d) { Dish.grillade => Icons.outdoor_grill_rounded, Dish.bouillabaisse => Icons.soup_kitchen_rounded, Dish.cafe => Icons.coffee_rounded }, color: Sea.coral, size: 34),
+            GameIcon(switch (d) { Dish.grillade => 'grillade', Dish.bouillabaisse => 'bouillabaisse', Dish.cafe => 'cafe' }, size: 46),
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -6,10 +6,9 @@ import '../state/dive_setup.dart';
 import '../state/player.dart';
 import 'theme.dart';
 
-const _medalColors = [Color(0xFFC98249), Color(0xFFAEBFC8), Color(0xFFF2B632)];
 List<String> get _medalNames => ['Bronze', tr('Argent', 'Silver'), tr('Or', 'Gold')];
 
-/// Médaille dessinée en code : ruban et pièce, grisée tant qu'elle n'est pas gagnée.
+/// Une médaille de la semaine, pâlie tant qu'elle n'est pas gagnée.
 class Medal extends StatelessWidget {
   const Medal({super.key, required this.rank, required this.won, this.size = 40});
   final int rank;
@@ -17,47 +16,11 @@ class Medal extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        width: size,
-        height: size * 1.2,
-        child: CustomPaint(painter: _MedalPainter(won ? _medalColors[rank] : const Color(0xFFD3E2E4), won)),
+  Widget build(BuildContext context) => Opacity(
+        opacity: won ? 1 : 0.35,
+        child: Image.asset('assets/ui/icons/medaille_${const ['bronze', 'argent', 'or'][rank]}.webp',
+            width: size, height: size * 1.2, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
       );
-}
-
-class _MedalPainter extends CustomPainter {
-  const _MedalPainter(this.color, this.won);
-  final Color color;
-  final bool won;
-
-  @override
-  void paint(Canvas canvas, Size s) {
-    final dark = Color.lerp(color, const Color(0xFF0B2B3B), 0.45)!;
-    final ribbon = Paint()..color = won ? Sea.coral : const Color(0xFFBFD2D5);
-    final w = s.width;
-    canvas.drawPath(
-        Path()
-          ..moveTo(w * 0.18, 0)
-          ..lineTo(w * 0.42, 0)
-          ..lineTo(w * 0.62, w * 0.5)
-          ..lineTo(w * 0.4, w * 0.58)
-          ..close(),
-        ribbon);
-    canvas.drawPath(
-        Path()
-          ..moveTo(w * 0.82, 0)
-          ..lineTo(w * 0.58, 0)
-          ..lineTo(w * 0.38, w * 0.5)
-          ..lineTo(w * 0.6, w * 0.58)
-          ..close(),
-        Paint()..color = won ? Sea.coralShadow : const Color(0xFFA9C0C4));
-    final c = Offset(w / 2, s.height - w * 0.37);
-    canvas.drawCircle(c, w * 0.37, Paint()..color = dark);
-    canvas.drawCircle(c, w * 0.32, Paint()..color = color);
-    canvas.drawCircle(c, w * 0.22, Paint()..color = Color.lerp(color, Colors.white, 0.4)!);
-  }
-
-  @override
-  bool shouldRepaint(covariant _MedalPainter old) => old.color != color || old.won != won;
 }
 
 /// La plongée de la semaine, en tête des quêtes : canne prêtée, trois médailles à prendre.
