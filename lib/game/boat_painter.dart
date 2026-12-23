@@ -4,7 +4,7 @@ import 'dart:ui';
 import 'package:flutter/widgets.dart' show BuildContext, CustomPaint, CustomPainter, StatelessWidget, Widget;
 
 import '../data/crew.dart';
-import 'flag_painter.dart' show crewFlag, drawFlag;
+import 'flag_painter.dart' show crewFlag, crewFlying, drawFlag;
 import 'sprites.dart';
 
 /// Largeur à l'écran du bateau dessiné à partir de l'image.
@@ -77,6 +77,9 @@ void paintBoatArt(Canvas canvas, String boat, String char) {
   _drawSailor(canvas, boat, char);
 }
 
+/// Les navires d'équipage gardent un fanion au mât même après avoir quitté l'équipage ; les autres, seulement dedans.
+Offset? _mastOf(String boat) => crewFlying || boat == 'equipage' || boat == 'amiral' ? Sprites.flagMarks[boat] : null;
+
 /// Le bateau d'un joueur à flot, entier : coque, fanion, marin et sa canne. [c] est le centre de l'image à la ligne
 /// de flottaison ; le tout tient dans [maxWidth]. Renvoie le bout de la canne, d'où part le fil (null sans image).
 Offset? paintBoatAfloat(Canvas canvas, String boat, String char, Offset c, double maxWidth, {double tilt = 0, double? wind}) {
@@ -94,7 +97,7 @@ Offset? paintBoatAfloat(Canvas canvas, String boat, String char, Offset c, doubl
   canvas.scale(k);
   canvas.translate(-origin.dx, -origin.dy);
   canvas.drawImage(img, Offset.zero, Paint()..filterQuality = FilterQuality.medium);
-  final mast = Sprites.flagMarks[shown];
+  final mast = _mastOf(shown);
   if (mast != null) drawFlag(canvas, mast, const Size(118, 78), crewFlag, wind: wind ?? 1);
   _drawSailor(canvas, shown, char);
   canvas.restore();
@@ -271,7 +274,7 @@ Offset drawBoat(Canvas canvas, Offset c, {double tilt = 0, double? time}) {
       Rect.fromLTWH(-boatSpriteWidth / 2, -water * k, boatSpriteWidth, img.height * k),
       Paint()..filterQuality = FilterQuality.medium,
     );
-    final mast = Sprites.flagMarks[_wornName];
+    final mast = _mastOf(_wornName);
     canvas.scale(k);
     canvas.translate(-img.width / 2, -water);
     if (mast != null) drawFlag(canvas, mast, const Size(118, 78), crewFlag, wind: time ?? 1);

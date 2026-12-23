@@ -281,6 +281,7 @@ class Crew extends ChangeNotifier {
     points = (c?['points'] as num? ?? 0).toInt();
     flag = c?['flag'] == null ? null : cleanFlag(c!['flag']);
     crewFlag = flag ?? defaultFlag;
+    crewFlying = flag != null;
     mates = [
       for (final m in (c?['members'] as List? ?? const []).cast<Map<String, dynamic>>()) Mate(cached ? ({...m}..remove('state')) : m),
     ];

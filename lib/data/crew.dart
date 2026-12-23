@@ -27,7 +27,7 @@ const friendBubbleShare = 0.1;
 const crewFlagLevel = 3, crewTrailLevel = 5, crewChestLevel = 7, crewBoatLevel = 10, crewHookLevel = 15, crewBoat2Level = 20;
 
 const crewGifts = <(int, String, Tr, Tr)>[
-  (crewFlagLevel, 'flag', Tr('Votre fanion', 'Your pennant'), Tr('Le chef le dessine : forme, symbole et couleurs', 'The leader designs it: shape, symbol and colors')),
+  (crewFlagLevel, 'flag', Tr('Votre fanion', 'Your pennant'), Tr('Dessiné par le chef, il flotte sur le bateau de tous les membres', 'Designed by the leader, it flies on every member\'s boat')),
   (crewTrailLevel, 'trail', Tr('Traînée : le sillage d\'équipage', 'Trail: the Crew Wake'), Tr('À équiper dans les Skins', 'Equip it in Skins')),
   (crewChestLevel, 'chest', Tr('Le coffre d\'équipage', 'The crew chest'), Tr('Un par semaine, meilleur à chaque niveau', 'One per week, better with every level')),
   (crewBoatLevel, 'skin_equipage', Tr('Bateau : le navire d\'équipage', 'Boat: the Crew Ship'), Tr('Votre fanion flotte au mât', 'Your pennant flies on the mast')),

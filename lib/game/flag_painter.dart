@@ -42,8 +42,11 @@ List<int> cleanFlag(Object? raw) {
   return [f[0].toInt() % flagShapes, f[1].toInt() % flagSymbols.length, f[2].toInt() % flagColors.length, f[3].toInt() % flagColors.length];
 }
 
-/// Le fanion de l'équipage du joueur : porté au mât des bateaux d'équipage, et par la traînée du même nom.
+/// Le fanion de l'équipage du joueur : porté au mât des bateaux, et par la traînée du même nom.
 List<int> crewFlag = defaultFlag;
+
+/// L'équipage a dessiné son fanion : il flotte alors sur le bateau de chaque membre, quel que soit son skin.
+bool crewFlying = false;
 (Color, Color) get crewColors => (flagColors[crewFlag[2]], flagColors[crewFlag[3]]);
 
 /// Le symbole ne change qu'avec le fanion : son texte est préparé une fois.

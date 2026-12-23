@@ -39,7 +39,7 @@ class Sprites {
   /// La caisse glissée sous un vieux marin quand le bateau n'en a pas.
   static ui.Image? crate;
 
-  /// Mât des bateaux d'équipage, où flotte le fanion, en pixels de l'image.
+  /// Mât de chaque bateau, où flotte le fanion de l'équipage, en pixels de l'image.
   static final Map<String, ui.Offset> flagMarks = {};
 
   /// Hameçons à gagner (dossier assets/sprites/hooks), avec le centre de leur anneau en pixels de l'image.
