@@ -36,18 +36,21 @@ void main() {
     final from = _depth(g);
     g.boosts.debugStart('plongeon');
     _run(g, 2.2);
-    expect(_depth(g) - from, closeTo(300 * (1 + g.stats.hydro), 5));
+    expect(_depth(g) - from, closeTo(400 * (1 + g.stats.hydro), 5));
     expect(g.boosts.elan, lessThan(0.5));
   });
 
-  test('un plongeon s\'arrête toujours au-dessus d\'un boss à battre', () {
-    final boss = bossLadderOf(0)[7].minDepth;
-    final g = _game(0, boss - 70);
+  test('un plongeon traverse la profondeur d\'un boss, qui n\'arrive qu\'après', () {
+    final boss = bossLadderOf(0)[7];
+    final g = _game(0, boss.minDepth - 70);
     g.boosts.debugStart('plongeon');
     for (var i = 0; i < 125; i++) {
       g.update(1 / 60);
-      expect(_depth(g), lessThan(boss));
+      expect(g.fishes.where((f) => f.s.boss), isEmpty);
     }
+    expect(_depth(g), greaterThan(boss.minDepth + 200));
+    _run(g, 1);
+    expect(g.fishes.where((f) => f.s.id == boss.id), isNotEmpty);
   });
 
   test('un appui bref lance le plongeon, un appui long non', () {
@@ -103,7 +106,7 @@ void main() {
   });
 
   for (final (world, what) in const [(0, 'courant'), (0, 'grotte'), (2, 'lave')]) {
-    test('$what : 300 m en quelques secondes, en suivant les virages avec un doigt ordinaire', () {
+    test('$what : 400 m en quelques secondes, en suivant les virages avec un doigt ordinaire', () {
       final g = _game(world, 850);
       g.stats.cards.bosses = false;
       g.boosts.debugStart(what);
@@ -115,11 +118,11 @@ void main() {
         g.update(1 / 60);
         if (i > 20 && g.hookY < p.bottom - 100) expect(g.boosts.path, same(p), reason: 'sorti à ${_depth(g) - from} m');
       }
-      expect(_depth(g) - from, greaterThan(280));
+      expect(_depth(g) - from, greaterThan(380));
     });
   }
 
-  test('deux chemins : le couloir pris descend de 300 m', () {
+  test('deux chemins : le couloir pris descend de 400 m', () {
     final g = _game(0, 805);
     g.stats.cards.bosses = false;
     g.pointerMove(const Offset(350, 400), 1);
@@ -130,10 +133,10 @@ void main() {
       g.timeLeft = 30;
       g.update(1 / 60);
     }
-    expect((g.hookY - top) / ppm, greaterThan(280));
+    expect((g.hookY - top) / ppm, greaterThan(380));
   });
 
-  test('Turbo et Coup de plomb : 300 m, sans jamais passer un boss', () {
+  test('Turbo et Coup de plomb emmènent loin', () {
     final g = _game(0, 850);
     g.stats.cards.bosses = false;
     var from = _depth(g);
@@ -145,14 +148,6 @@ void main() {
     g.usePowerForTest(g.slots.last);
     _run(g, 5);
     expect(_depth(g) - from, greaterThan(280));
-    final boss = bossLadderOf(0)[7].minDepth;
-    final near = _game(0, boss - 70);
-    near.slots.add(PowerSlot('turbo', 1, 1, 0));
-    near.usePowerForTest(near.slots.last);
-    for (var i = 0; i < 60; i++) {
-      near.update(1 / 60);
-      expect(_depth(near), lessThan(boss));
-    }
   });
 
   test('géant et portails emmènent plus bas, la salle au trésor donne des pièces', () {
@@ -166,7 +161,7 @@ void main() {
         if (f != null) g.pointerMove(Offset(f.x, 400), 1);
         g.update(1 / 60);
       }
-      expect(_depth(g) - from, greaterThan(280), reason: what);
+      expect(_depth(g) - from, greaterThan(380), reason: what);
     }
     final g = _game(3, 1240);
     g.boosts.debugStart('tresor');
@@ -225,7 +220,7 @@ void main() {
     });
   }
 
-  test('la mer se sépare d\'elle-même pendant une plongée, jamais près d\'un boss', () {
+  test('la mer se sépare d\'elle-même pendant une plongée', () {
     var seen = 0;
     for (var world = 0; world < 4; world++) {
       final g = _game(world, 300);
@@ -240,8 +235,5 @@ void main() {
       seen += met.length;
     }
     expect(seen, greaterThan(3));
-    final boss = bossLadderOf(0)[7].minDepth;
-    final g = _game(0, boss - 110)..boosts.debugStart('chemins');
-    expect(g.boosts.paths.single.bottom, lessThan(boss * ppm));
   });
 }

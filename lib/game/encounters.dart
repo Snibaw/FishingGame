@@ -65,8 +65,9 @@ class DiveEncounters {
     final length = school ? rows * 3 + 60 : 420.0;
     final b = g.boosts;
     final blocked = b._bossNear ||
+        g._bossQueue.isNotEmpty ||
         b.giant != null ||
-        y + length + g.size.y * 0.6 > b._limitFrom(g.hookY / ppm) ||
+        y + length + g.size.y * 0.6 > b._clearOfBoss(g.hookY / ppm) ||
         b.paths.any((p) => y - 120 < p.bottom && y + length + 120 > p.top);
     if (blocked) {
       _next = y + 30 * ppm;
@@ -213,7 +214,7 @@ class DiveEncounters {
     Feel.play(Sfx.esquive);
     if (schools < schoolsNeeded) return;
     schools = 0;
-    final y = min(g.hookY + g.size.y * 0.85, g.boosts._limitFrom(g.hookY / ppm));
+    final y = min(g.hookY + g.size.y * 0.85, g.boosts._clearOfBoss(g.hookY / ppm));
     final f = _rare(_w * (0.25 + 0.5 * _rng.nextDouble()), y);
     if (f == null) return;
     f.speed = f.s.speed * 0.8;

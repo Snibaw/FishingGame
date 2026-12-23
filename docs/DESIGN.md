@@ -134,8 +134,9 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Profondeurs :** 4000 m. Boss normaux jusqu'à 2000 m, engloutis en dessous ; fosse à 1200 m, grands fonds à 2000 m
   (`trenchDepth`, `abyssDepth`). Un boss se classe par son rang (`bossRank`), jamais par sa profondeur.
 - **Descentes accélérées (`lib/game/boosts.dart`) :** l'Élan et son plongeon partout ; courants et grottes en mer, géant à
-  chevaucher en préhistoire, couloir de lave, trous noirs et portails dans l'espace. Chacune vaut 300 m (`DiveBoosts.reach`,
-  Turbo et Coup de plomb compris ; 400 m au trou noir avec cinq tours), plus avec l'Hydrodynamisme. Elles s'arrêtent avant un boss à battre,
+  chevaucher en préhistoire, couloir de lave, trous noirs et portails dans l'espace. Chacune vaut 400 m (`DiveBoosts.reach`,
+  Turbo compris ; Coup de plomb de 400 à 500 m ; 500 m au trou noir avec cinq tours), plus avec l'Hydrodynamisme. Seules la coque et
+  la fosse les raccourcissent : un boss passé pendant une accélération arrive après elle (`holdsBoss`),
   et un portail ou un trou noir qui ne pourrait pas emmener ne se montre pas (`works`). Le bouclier n'arrête pas un portail.
   Un débutant les découvre une par une (niveaux 2, 4, 7 et 9). Dès le niveau 6, la mer se sépare parfois en deux chemins :
   à gauche un passage plein de poissons, à droite un couloir étroit et rapide.

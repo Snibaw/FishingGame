@@ -454,6 +454,9 @@ class DiveGame extends FlameGame {
   double stunTimer = 0;
   bool _wandererDone = false;
 
+  /// Boss dont la profondeur est passée mais qui attendent la fin d'une accélération.
+  final List<Species> _bossQueue = [];
+
   /// Explosions d'oursins : position et âge.
   final List<(double, double, double)> booms = [];
 
@@ -1489,7 +1492,7 @@ class DiveGame extends FlameGame {
     final brake = (finger && !_slowMode) || _ghost ? 1.0 : brakeFactor;
     final held = bumpTimer > 0 || stunTimer > 0 ? 0.0 : 1.0;
     final speed = stats.descentSpeed * ppm * held * boosts.speedMult * brake;
-    // Ce que le Turbo ajoute s'arrête avant un boss à battre.
+    // Ce que le Turbo ajoute s'arrête aux limites, et devant un boss déjà là.
     final rush = turboPart > 0 ? max(0.0, _turboPace * ppm * held * turboPart - speed) : 0.0;
     // Après un rebond, l'hameçon remonte un peu puis repart.
     final pushed = rush > 0 ? min(rush * dt, boosts.turboRoom) : 0.0;
@@ -2218,7 +2221,7 @@ class DiveGame extends FlameGame {
     }
     // Boss errant : il surgit à une profondeur tirée au départ, même s'il a déjà été vaincu.
     final roam = stats.wandererId;
-    if (roam != null && !_wandererDone && depth >= stats.wandererDepth) {
+    if (roam != null && !_wandererDone && depth >= stats.wandererDepth && !boosts.holdsBoss && !boosts._bossNear) {
       _wandererDone = true;
       final s = speciesById(roam);
       _bossSpawned.add(s.id);
@@ -2231,19 +2234,18 @@ class DiveGame extends FlameGame {
       Feel.heavy();
     }
     // Chaque boss attend à sa profondeur, une fois par plongée (fenêtre vérifiée sur l'intervalle parcouru).
-    final boss = _realmBosses
-        .where((b) =>
-            (b.minDepth < abyssDepth || stats.abyssOpen) &&
-            !_bossSpawned.contains(b.id) &&
-            prev < b.minDepth &&
-            depth >= b.minDepth - 9)
-        .firstOrNull;
-    if (boss != null) {
-      _bossSpawned.add(boss.id);
+    for (final b in _realmBosses) {
+      if ((b.minDepth >= abyssDepth && !stats.abyssOpen) || _bossSpawned.contains(b.id) || prev >= b.minDepth || depth < b.minDepth - 9) continue;
+      _bossSpawned.add(b.id);
       // En mode normal : le boss ne revient plus après victoire. En mode Apex : il revient une 2e fois puis reste vaincu.
-      final alreadyBeaten = stats.apexMode ? stats.apexBossesBeaten.contains(boss.id) : stats.cards.bossesBeaten.contains(boss.id);
-      if (!stats.cards.bosses || alreadyBeaten) return;
-      final s = boss;
+      final alreadyBeaten = stats.apexMode ? stats.apexBossesBeaten.contains(b.id) : stats.cards.bossesBeaten.contains(b.id);
+      if (stats.cards.bosses && !alreadyBeaten) _bossQueue.add(b);
+    }
+    // Passé pendant une accélération, il n'arrive qu'après elle.
+    if (_bossQueue.isNotEmpty && !boosts.holdsBoss && !boosts._bossNear) {
+      final s = _bossQueue.removeAt(0);
+      // Aucun passage ne reste posé sous lui.
+      boosts.paths.removeWhere((p) => p.top > camY + size.y);
       final len = min(s.length * 0.75, size.x * 0.62);
       // Il arrive d'en dessous, hors de l'écran : l'annonce laisse le temps de se préparer.
       final y = max(s.minDepth * ppm, camY + size.y * 1.35);

@@ -44,7 +44,10 @@ class DiveBoosts {
   double get _far => 1 + g.stats.hydro;
 
   /// Ce qu'une accélération fait gagner, en mètres, avant Hydrodynamisme.
-  static const reach = 300.0;
+  static const reach = 400.0;
+
+  /// Longueur qui règle la vitesse dans un passage : un passage plus long dure plus longtemps, sans aller plus vite.
+  static const _paceReach = 300.0;
 
   // --- Élan ---
   static const grazesToFill = 12;
@@ -84,28 +87,38 @@ class DiveBoosts {
   double _from = 0, _to = 0, _t = 0, _dur = 0;
   bool get gliding => _t < _dur;
 
-  /// Le plus bas qu'une descente accélérée peut atteindre : jamais au-delà d'un boss à battre ou d'une limite.
+  /// Le plus bas qu'une descente accélérée peut atteindre : les limites de la coque et de la fosse. Les boss ne
+  /// l'arrêtent pas, ils attendent qu'elle soit finie (voir [holdsBoss]).
   double get _limit => _limitFrom(g.hookY / ppm);
 
   double _limitFrom(double now) {
     var m = 1e9;
     if (!g.stats.hull) m = min(m, trenchDepth - 1);
     if (!g.stats.abyssOpen) m = min(m, abyssDepth - 1);
+    return m * ppm;
+  }
+
+  /// Jusqu'où poser une rencontre : jamais au-delà du prochain boss à battre.
+  double _clearOfBoss(double now) {
+    var m = _limitFrom(now);
     if (g.stats.cards.bosses) {
       final beaten = g.stats.apexMode ? g.stats.apexBossesBeaten : g.stats.cards.bossesBeaten;
       for (final b in g._realmBosses) {
         if (b.minDepth > now && !beaten.contains(b.id) && !g._bossSpawned.contains(b.id)) {
-          m = min(m, b.minDepth - 14);
+          m = min(m, (b.minDepth - 14) * ppm);
           break;
         }
       }
     }
-    if (g.stats.wandererId != null && !g._wandererDone && g.stats.wandererDepth > now) m = min(m, g.stats.wandererDepth - 2);
-    return m * ppm;
+    if (g.stats.wandererId != null && !g._wandererDone && g.stats.wandererDepth > now) m = min(m, (g.stats.wandererDepth - 2) * ppm);
+    return m;
   }
 
-  /// Ce portail ou ce trou noir peut-il nous emmener ? Sinon il ne se montre pas et n'attire pas : près d'un boss
-  /// ou d'une limite de profondeur, il n'aurait rien fait.
+  /// Un boss ne surgit pas pendant une accélération, ni tant qu'un passage est devant ou autour de l'hameçon.
+  bool get holdsBoss => busy || g._ghost || paths.any((p) => !p.done && p.bottom > g.hookY && p.top < g.camY + g.size.y * 1.35);
+
+  /// Ce portail ou ce trou noir peut-il nous emmener ? Sinon il ne se montre pas et n'attire pas : face à un boss
+  /// ou près d'une limite de profondeur, il n'aurait rien fait.
   bool works(HazardObj hz) {
     if (hz == hole || (hz.kind != Hazard.portails && hz.kind != Hazard.trouNoir)) return true;
     if (_bossNear) return false;
@@ -124,13 +137,13 @@ class DiveBoosts {
     return true;
   }
 
-  /// Mètres que le Turbo peut encore ajouter sans dépasser un boss ou une limite.
+  /// Mètres que le Turbo peut encore ajouter sans dépasser une limite.
   double get turboRoom => _bossNear ? 0 : max(0.0, _limit - g.hookY);
 
   bool _glide(double meters, double seconds) {
     final to = min(g.hookY + meters * ppm, _limit);
     if (to < g.hookY + 12 * ppm) {
-      g._spawnFloater(tr('Un boss est tout près !', 'A boss is very close!'), g.hookX, g.hookY - 40, const Color(0xFFFF8A65));
+      g._spawnFloater(tr('La ligne ne va pas plus loin !', 'The line can\'t go any further!'), g.hookX, g.hookY - 40, const Color(0xFFFF8A65));
       return false;
     }
     _from = g.hookY;
@@ -321,7 +334,7 @@ class DiveBoosts {
   void _schedule() {
     final horizon = g.hookY + g.size.y * 1.15;
     if (_nextY < 0) _nextY = max(20 * ppm, g.hookY + g.size.y * 0.9);
-    if (horizon < _nextY || _bossNear) return;
+    if (horizon < _nextY || _bossNear || g._bossQueue.isNotEmpty) return;
     final v = g.stats.descentSpeed * ppm;
     final y = max(_nextY, horizon);
     // De temps en temps, la mer se sépare en deux chemins.
@@ -369,8 +382,8 @@ class DiveBoosts {
   double _addPath(PathKind kind, double y, double length) {
     final bottom = min(y + length, _limit - 4 * ppm);
     if (bottom - y < 14 * ppm) return y;
-    // Les 300 m passent en quelques secondes, juste le temps de suivre les virages.
-    final pace = max(g.stats.descentSpeed * 2.2, reach * _far / (kind == PathKind.courant ? 4.0 : 4.5));
+    // Ça passe en quelques secondes, juste le temps de suivre les virages.
+    final pace = max(g.stats.descentSpeed * 2.2, _paceReach * _far / (kind == PathKind.courant ? 4.0 : 4.5));
     final half = switch (kind) { PathKind.courant => 46.0, PathKind.grotte => 58.0, _ => 76.0 };
     // Une grotte s'ouvre sur un côté, puis revient au milieu.
     final center = kind == PathKind.grotte ? _w / 2 : _w * (0.42 + 0.16 * _rng.nextDouble());
@@ -405,7 +418,7 @@ class DiveBoosts {
 
   double _forkAt = -1;
 
-  /// Sépare la mer sous [y], sur six secondes de descente normale. Jamais au-delà d'un boss à battre.
+  /// Sépare la mer sous [y], sur six secondes de descente normale.
   bool _addFork(double y, double v) {
     final bottom = min(y + v * 6, _limit - 4 * ppm);
     if (bottom - y < 18 * ppm) return false;
@@ -418,12 +431,12 @@ class DiveBoosts {
     return true;
   }
 
-  /// On a pris le couloir de droite : il file jusqu'à 300 m plus bas, sans rien dedans. À gauche, la mer se
+  /// On a pris le couloir de droite : il file jusqu'à [reach] mètres plus bas, sans rien dedans. À gauche, la mer se
   /// referme au même endroit qu'avant.
   void _rush(BoostPath p) {
     final to = min(g.hookY + reach * ppm * _far, _limit - 4 * ppm);
     p.bottom = max(p.bottom, to);
-    p.pace = max(g.stats.descentSpeed * 2.4, reach * _far / 3.5);
+    p.pace = max(g.stats.descentSpeed * 2.4, _paceReach * _far / 3.5);
     g.hazards.removeWhere((h) => h.y > g.hookY - 30 && h.y < p.bottom + 30);
     paths.removeWhere((o) => !identical(o, p) && o.top > g.hookY && o.top < p.bottom + g.size.y * 0.3);
     _nextY = max(_nextY, p.bottom + 220 * ppm);
@@ -718,8 +731,8 @@ class DiveBoosts {
       } else {
         g.hookX = hz.x.clamp(14.0, _w - 14.0);
         final from = g.hookY;
-        // Quatre tours valent les 300 m des autres accélérations, cinq les dépassent.
-        if (_glide(80 * n * _far, 0.9 + 0.14 * n)) {
+        // Quatre tours valent les [reach] mètres des autres accélérations, cinq les dépassent.
+        if (_glide(reach / 4 * n * _far, 0.9 + 0.14 * n)) {
           g._spawnFloater('+${((_to - from) / ppm).round()} m', g.hookX, g.hookY - 40, const Color(0xFFEA80FC), big: true);
         }
       }
