@@ -557,7 +557,9 @@ class _CoopScreenState extends State<CoopScreen> {
       CoopKind.espadons || CoopKind.orques || CoopKind.rafale => tr('ronds', 'circles'),
       CoopKind.ver => tr('anneaux', 'rings'),
       CoopKind.nautile || CoopKind.devoreur => tr('coups', 'hits'),
-      CoopKind.fil => tr('étoiles', 'stars'),
+      CoopKind.fil || CoopKind.signaux => tr('étoiles', 'stars'),
+      CoopKind.silence || CoopKind.lignes => tr('esquives', 'dodges'),
+      CoopKind.vannes => tr('passages', 'passes'),
       CoopKind.lanterne => tr('perles', 'pearls'),
       _ => tr('poissons', 'fish'),
     };

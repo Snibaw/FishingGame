@@ -285,6 +285,10 @@ class SilentStage extends CoopStage {
     }
   }
 
+  /// Geste commun : les rangées de poissons évitées, les mêmes pour tous.
+  @override
+  int? tally(int i) => _rows.where((r) => r.y < _fallen(run.wonAt ?? run.level.seconds) + coopH / 2).length;
+
   @override
   void tick(double t) {
     for (final r in _rows) {
@@ -548,6 +552,10 @@ class LinesStage extends CoopStage with _Charges {
       at = w.end + 0.7 - 0.35 * k;
     }
   }
+  /// Geste commun : les charges esquivées, les mêmes pour tous.
+  @override
+  int? tally(int i) => waves.where((w) => w.go < (run.wonAt ?? run.level.seconds)).length;
+
   @override
   // ignore: library_private_types_in_public_api
   final List<_Wave> waves = [];

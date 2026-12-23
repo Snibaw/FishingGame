@@ -281,6 +281,10 @@ class GatesStage extends CoopStage {
         if (passed >= 2) Offset(coopW / 2 + sin(t * 1.05 + 4) * 170, 625 + sin(t * 1.5) * 34),
       ];
 
+  /// Geste commun : les passages réussis ensemble.
+  @override
+  int? tally(int i) => passed;
+
   @override
   void tick(double t) {
     _now = t;
@@ -392,6 +396,9 @@ class SignalStage extends CoopStage {
   final List<(double, double, double)> _meteors = [];
 
   int get step => run.takes.length;
+
+  @override
+  int? tally(int i) => took(i, 's');
 
   @override
   bool earned(CoopStar s, double t) {
