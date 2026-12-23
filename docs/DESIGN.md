@@ -230,7 +230,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   hameçon 15, second bateau 20. Quitter l'équipage fait perdre le bonus, pas les skins.
   Pêche au gros : un boss géant par semaine (quête partagée `gros`, 1 500 de force par joueur actif). Une plongée avec au
   moins un poisson lui en prend jusqu'à 100 (part du record personnel) plus 50 par boss ; une fois pris, chaque équipier qui
-  a tiré ouvre un butin.
+  a tiré ouvre un butin. Elle a son onglet dans Équipage (« Au gros », `lib/ui/giant_tab.dart`).
   Chat (`lib/ui/crew_chat.dart`, `server/src/chat.js`) : texte libre entre membres (200 caractères, 100 derniers messages
   gardés). Sur l'accueil, une petite bulle sous le bouton Équipage l'ouvre directement, avec le nombre de messages non
   lus ; dans le chat, un repère « Nouveaux messages » marque où on s'était arrêté. Toucher un message : le signaler (il arrive sur le

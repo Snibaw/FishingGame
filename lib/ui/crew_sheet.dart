@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../data/boss_voices.dart';
 import '../data/crew.dart';
 import '../data/species.dart';
 import '../game/feel.dart';
@@ -19,10 +18,12 @@ import 'coop_frame.dart';
 import 'portrait.dart';
 import 'coop_lobby.dart';
 import 'crew_deck.dart' show mateDoing;
+import 'crew_missions.dart';
 import 'flag_studio.dart';
+import 'giant_tab.dart';
 import 'profile_sheet.dart';
 import 'road.dart' show showChestOpening;
-import 'sheets.dart' show FishIcon, Tabs;
+import 'sheets.dart' show Tabs;
 import 'skins_sheet.dart' show HookPicture, TrailPicture;
 import 'theme.dart';
 import '../game/boat_painter.dart' show BoatArt;
@@ -63,7 +64,12 @@ Future<void> showCrew(BuildContext context, Player player, {int tab = 0}) {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       _Header(crew: crew),
                       const SizedBox(height: 8),
-                      Tabs(labels: [tr('À bord', 'Aboard'), 'Missions', tr('Niveaux', 'Levels')], selected: t, onTap: (i) => set(() => t = i)),
+                      Tabs(
+                        labels: [tr('À bord', 'Aboard'), 'Missions', tr('Au gros', 'Giant'), tr('Niveaux', 'Levels')],
+                        // Un point tant qu'une part du géant attend.
+                        badges: [false, false, crew.giantDue != null],
+                        selected: t,
+                        onTap: (i) => set(() => t = i)),
                     ]),
                   ),
                 Expanded(
@@ -75,7 +81,12 @@ Future<void> showCrew(BuildContext context, Player player, {int tab = 0}) {
                         ? [
                             if (player.crew.chestReady) _ChestButton(player: player),
                             for (final (i, x) in crew.invites.indexed) _InviteCard(crew: crew, invite: x, index: i),
-                            ...switch (t) { 0 => _deck(ctx, player, crew), 1 => _missions(player, crew), _ => _levels(ctx, crew) },
+                            ...switch (t) {
+                              0 => _deck(ctx, player, crew),
+                              1 => crewMissions(ctx, player, crew),
+                              2 => giantTab(ctx, player, crew),
+                              _ => _levels(ctx, crew),
+                            },
                           ]
                         : _alone(ctx, player, crew),
                   ),
@@ -97,20 +108,13 @@ class _Title extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (level, _, _) = crewLevelOf(crew.points);
-    final count = crew.mates.length;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
       child: Row(children: [
         const BackArrow(onDark: false),
         const SizedBox(width: 6),
         Expanded(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (crew.joined) ...[
-              FittedBox(fit: BoxFit.scaleDown, child: Text(crew.name!, style: gameText(25, Sea.title))),
-              Text(tr('Niveau $level · $count marin${count > 1 ? 's' : ''}', 'Level $level · $count sailor${count > 1 ? 's' : ''}'), style: gameText(13, Sea.inkSoft)),
-            ],
-          ]),
+          child: crew.joined ? FittedBox(fit: BoxFit.scaleDown, child: Text(crew.name!, style: gameText(25, Sea.title))) : const SizedBox.shrink(),
         ),
         const SizedBox(width: 6),
         // La même largeur que la flèche, pour que le nom reste au milieu.
@@ -242,6 +246,7 @@ Future<void> _invitePlayer(BuildContext context, Crew crew) async {
               'Heads up: $name is already in the crew “$other”. To join you, they need to open their Crew button and accept. On an older version of the game, they have to leave “$other” first.'));
 }
 
+/// Le niveau de l'équipage et sa barre. Le bonus d'XP se lit en touchant le rond.
 class _Header extends StatelessWidget {
   const _Header({required this.crew});
   final Crew crew;
@@ -249,12 +254,28 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (level, left, need) = crewLevelOf(crew.points);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      ProgressLine(value: left / need, height: 11),
-      const SizedBox(height: 3),
-      Text(tr('$left / $need points  ·  +${(crewXpPerLevel * 100 * level).round()}$pct d\'XP pour tous', '$left / $need points  ·  +${(crewXpPerLevel * 100 * level).round()}$pct XP for everyone'),
-          textAlign: TextAlign.center, style: _soft.copyWith(fontSize: 12.5)),
-    ]);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => tell(context, tr('Niveau $level', 'Level $level'),
+          tr('+${(crewXpPerLevel * 100 * level).round()}$pct d\'XP pour tout l\'équipage.', '+${(crewXpPerLevel * 100 * level).round()}$pct XP for the whole crew.')),
+      child: Row(children: [
+        Container(
+          width: 40,
+          height: 40,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: Sea.teal, shape: BoxShape.circle, border: Border.all(color: Sea.cream, width: 2), boxShadow: const [BoxShadow(color: Sea.tealShadow, spreadRadius: 2)]),
+          child: Text('$level', style: gameText(18, Colors.white)),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            ProgressLine(value: left / need, height: 13),
+            const SizedBox(height: 3),
+            Text('$left / $need', textAlign: TextAlign.right, style: _soft.copyWith(fontSize: 12)),
+          ]),
+        ),
+      ]),
+    );
   }
 }
 
@@ -276,66 +297,6 @@ class _ChestButton extends StatelessWidget {
           },
         ),
       );
-}
-
-/// La pêche au gros : un poisson géant que tout l'équipage fatigue, chacun pendant ses plongées.
-class _Giant extends StatelessWidget {
-  const _Giant({required this.crew, required this.player});
-  final Crew crew;
-  final Player player;
-
-  @override
-  Widget build(BuildContext context) {
-    final q = crew.giant, due = crew.giantDue;
-    final fish = speciesById(giantOf(missionWeek(missionDay())));
-    final me = crew.mates.where((m) => m.me).firstOrNull?.name;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-      decoration: Sea.row(0, rare: q?.done ?? true),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(tr('La pêche au gros', 'The big catch'), textAlign: TextAlign.center, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 16)),
-        if (q != null) ...[
-          GestureDetector(
-            onTap: () => Feel.cry(bossCry(fish)),
-            child: Center(child: FishIcon(species: fish, size: 190)),
-          ),
-          Text(q.done ? tr('${fish.name} : dans le filet !', '${fish.name}: in the net!') : fish.name, textAlign: TextAlign.center, style: _strong),
-          const SizedBox(height: 6),
-          // Sa force : la barre se vide à mesure que l'équipage tire.
-          ProgressLine(value: max(0, 1 - q.n / q.goal), color: Sea.coral, height: 14),
-          const SizedBox(height: 3),
-          Text(
-              q.done
-                  ? tr('Un nouveau géant arrive lundi.', 'A new giant shows up on Monday.')
-                  : tr('Encore ${shortNumber(q.goal - q.n)} de force à lui prendre avant lundi', '${shortNumber(q.goal - q.n)} strength left to drain before Monday'),
-              textAlign: TextAlign.center,
-              style: _soft),
-          if (q.by.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text([for (final (name, n) in q.by) '${name == me ? tr('Toi', 'You') : name}\u00A0$n'].join('  ·  '), textAlign: TextAlign.center, style: _soft.copyWith(fontSize: 12.5)),
-          ],
-          if (!q.done) ...[
-            const SizedBox(height: 4),
-            Text(tr('Chaque plongée avec un poisson le fatigue : plus tu approches ton record, plus tu tires fort.', 'Every dive with a catch wears it out: the closer you get to your record, the harder you pull.'),
-                textAlign: TextAlign.center, style: _soft.copyWith(fontSize: 12.5)),
-          ],
-        ],
-        if (due != null) ...[
-          const SizedBox(height: 8),
-          RopeButton(
-            label: tr('Prendre ma part du butin', 'Take my share of the haul'),
-            icon: 'chest',
-            height: 54,
-            fontSize: 17,
-            onTap: () {
-              final gains = player.crew.openGiant(due);
-              if (gains.isNotEmpty) showChestOpening(context, tr('La pêche au gros', 'The big catch'), gains, big: true);
-            },
-          ),
-        ],
-      ]),
-    );
-  }
 }
 
 /// À bord : le groupe de coop, puis les connectés en grand et les autres en petit et en gris.
@@ -368,7 +329,6 @@ List<Widget> _deck(BuildContext context, Player player, Crew crew) {
       grid(offline, 5, 56, off: true),
     ],
     const SizedBox(height: 18),
-    if (crew.giant != null || crew.giantDue != null) ...[_Giant(crew: crew, player: player), const SizedBox(height: 12)],
     Center(
       child: TextButton(
         onPressed: () async {
@@ -378,83 +338,6 @@ List<Widget> _deck(BuildContext context, Player player, Crew crew) {
         child: Text(tr('Quitter l\'équipage', 'Leave the crew'), style: gameText(14, Sea.coralShadow)),
       ),
     ),
-  ];
-}
-
-List<Widget> _missions(Player player, Crew crew) {
-  final all = player.crew.missions();
-  Widget row(int i, (String, CrewMission, int) x, int points) {
-    final (_, m, n) = x;
-    final done = n >= m.goal;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(14, 10, 12, 12),
-      decoration: Sea.row(i, rare: done),
-      child: Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(m.label, style: _strong),
-            const SizedBox(height: 6),
-            Row(children: [
-              Expanded(child: ProgressLine(value: n / m.goal, color: done ? Sea.rare : Sea.teal, height: 11)),
-              const SizedBox(width: 8),
-              Text('$n / ${m.goal}', style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13)),
-            ]),
-          ]),
-        ),
-        const SizedBox(width: 12),
-        SizedBox(
-          width: 58,
-          child: done
-              ? const Icon(Icons.check_circle_rounded, color: Sea.rare, size: 34)
-              : Text('+$points', textAlign: TextAlign.center, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 19)),
-        ),
-      ]),
-    );
-  }
-
-  Widget title(String s) => Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 6), child: Text(s, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 16)));
-  final me = crew.mates.where((m) => m.me).firstOrNull?.name;
-  Widget together(int i, SharedQuest q) => Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.fromLTRB(14, 10, 12, 12),
-        decoration: Sea.row(i, rare: q.done),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(sharedLabel(q.kind, q.goal), style: _strong),
-              const SizedBox(height: 6),
-              Row(children: [
-                Expanded(child: ProgressLine(value: min(1, q.n / q.goal), color: q.done ? Sea.rare : Sea.teal, height: 11)),
-                const SizedBox(width: 8),
-                Text('${min(q.n, q.goal)} / ${q.goal}', style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13)),
-              ]),
-              // La part de chacun : c'est elle qui donne envie de s'y mettre.
-              if (q.by.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text([for (final (name, n) in q.by) '${name == me ? tr('Toi', 'You') : name}\u00A0$n'].join('  ·  '), style: _soft.copyWith(fontSize: 12.5)),
-              ],
-            ]),
-          ),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 58,
-            child: q.done
-                ? const Icon(Icons.check_circle_rounded, color: Sea.rare, size: 34)
-                : FittedBox(fit: BoxFit.scaleDown, child: Text('+${q.points}', style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 19))),
-          ),
-        ]),
-      );
-  return [
-    if (crew.shared.isNotEmpty) ...[
-      title(tr('Tous ensemble, cette semaine', 'All together, this week')),
-      // Le géant a sa carte sur le pont.
-      for (final (i, q) in crew.shared.where((q) => q.kind != giantKind).indexed) together(i, q),
-    ],
-    title(tr('Chacun de son côté, aujourd\'hui', 'On your own, today')),
-    row(0, all.first, dailyMissionPoints),
-    title(tr('Chacun de son côté, cette semaine', 'On your own, this week')),
-    for (final (i, x) in all.skip(1).indexed) row(i + 1, x, weeklyMissionPoints),
   ];
 }
 
