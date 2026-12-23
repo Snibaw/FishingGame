@@ -41,7 +41,7 @@ extension DiveLive on DiveGame {
       'c': camY.round(),
       't': _r2((timeLeft / stats.diveTime).clamp(0.0, 1.0)),
       'l': [stats.lightRadius.round(), stats.curses.contains('nuitNoire') ? 1 : 0, stats.apexMode ? 1 : 0, _r2(stats.astralWindow)],
-      'k': [boatSkinName, charSkinName, hookSkinName, trailSkinName],
+      'k': [boatSkinName, charSkinName, hookSkinName, trailSkinName, rodSkinName],
       'f': [
         for (final f in fishes.where(seen).take(60))
           [
@@ -169,6 +169,8 @@ extension DiveWatch on DiveGame {
     charSkinName = skins[1];
     hookSkinName = skins[2];
     trailSkinName = skins[3];
+    // Un ami pas encore à jour n'envoie pas sa canne.
+    rodSkinName = skins.length > 4 ? skins[4] : 'classique';
     // Mes équipiers ne sont pas sur son bateau.
     boatMates = const [];
     final first = !_ready;

@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../lang.dart';
 import '../data/endgame.dart';
-import '../game/boat_painter.dart' show BoatArt, SailorArt;
+import '../game/boat_painter.dart' show BoatArt, RodArt, SailorArt;
 import '../game/feel.dart';
 import '../game/hook_painter.dart';
 import '../game/sprites.dart';
@@ -20,21 +20,23 @@ bool _charDrawn(CharSkin s) => s != CharSkin.marin && Sprites.persos[s.name] != 
 
 bool _hookDrawn(HookSkin s) => s == HookSkin.classique || Sprites.hooks[s.name] != null;
 
-/// Nombre d'habillages gagnés et proposés (bateaux, personnages, hameçons et traînées), sans compter ceux de départ.
+bool _rodDrawn(RodSkin s) => Sprites.rods[s.name] != null;
+
+/// Nombre d'habillages gagnés et proposés (bateaux, personnages, cannes, hameçons et traînées), sans compter ceux de départ.
 (int, int) skinCount(Player p) {
   final boats = BoatSkin.values.skip(1).where(_drawn), hooks = HookSkin.values.skip(1).where(_hookDrawn), trails = TrailSkin.values.skip(1);
-  final sailors = CharSkin.values.skip(2).where(_charDrawn);
+  final sailors = CharSkin.values.skip(2).where(_charDrawn), rods = RodSkin.values.skip(1).where(_rodDrawn);
   return (
-    sailors.where(p.charUnlocked).length +
+    sailors.where(p.charUnlocked).length + rods.where(p.rodUnlocked).length +
     boats.where(p.skinUnlocked).length + hooks.where(p.hookUnlocked).length + trails.where(p.trailUnlocked).length,
-    sailors.length + boats.length + hooks.length + trails.length,
+    sailors.length + rods.length + boats.length + hooks.length + trails.length,
   );
 }
 
-/// Tous les skins au même endroit, bateau ([tab] 0), personnage (1), hameçon (2) et traînée (3) : ceux qu'on a gagnés, et comment gagner les autres.
+/// Tous les skins au même endroit, bateau ([tab] 0), personnage (1), canne (2), hameçon (3) et traînée (4) : ceux qu'on a gagnés, et comment gagner les autres.
 Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) {
   Feel.play(Sfx.clic);
-  const kinds = ['boat', 'char', 'hook', 'trail'];
+  const kinds = ['boat', 'char', 'rod', 'hook', 'trail'];
   // S'il y a un cadenas à ouvrir, on arrive sur son onglet.
   final fresh = player.newSkins;
   if (!fresh.any((s) => s.startsWith('${kinds[tab]}_'))) {
@@ -52,7 +54,7 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
           child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(12, 8, 12, 12), children: [
             Text('Skins', style: Sea.titleStyle, textAlign: TextAlign.center),
             const SizedBox(height: 10),
-            Tabs(labels: [tr('Bateau', 'Boat'), tr('Marin', 'Sailor'), tr('Hameçon', 'Hook'), tr('Traînée', 'Trail')], selected: tab, badges: [
+            Tabs(labels: [tr('Bateau', 'Boat'), tr('Marin', 'Sailor'), tr('Canne', 'Rod'), tr('Hameçon', 'Hook'), tr('Traînée', 'Trail')], selected: tab, badges: [
               for (final k in kinds) player.newSkins.any((s) => s.startsWith('${k}_')),
             ], onTap: (i) => setTab(() => tab = i)),
             const SizedBox(height: 12),
@@ -60,7 +62,7 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
               for (final s in skinsInOrder(BoatSkin.values, boatSkinOrder))
                 if (_drawn(s))
                   _SkinTile(
-                    picture: BoatArt(s.name, char: player.charSkin.name),
+                    picture: BoatArt(s.name, char: player.charSkin.name, rod: player.rodSkin.name),
                     key: ValueKey('boat_${s.name}'),
                     isNew: player.newSkins.contains('boat_${s.name}'),
                     onOpen: () => player.openSkin('boat_${s.name}'),
@@ -75,7 +77,7 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
               for (final s in skinsInOrder(CharSkin.values, charSkinOrder))
                 if (_charDrawn(s))
                   _SkinTile(
-                    picture: SailorArt(s.name),
+                    picture: SailorArt(s.name, rod: player.rodSkin.name),
                     key: ValueKey('char_${s.name}'),
                     isNew: player.newSkins.contains('char_${s.name}'),
                     onOpen: () => player.openSkin('char_${s.name}'),
@@ -87,6 +89,22 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
                     onWear: () => player.wearChar(s),
                   ),
             if (tab == 2)
+              for (final s in RodSkin.values)
+                if (_rodDrawn(s))
+                  _SkinTile(
+                    picture: RodArt(s.name),
+                    pictureWidth: 100,
+                    key: ValueKey('rod_${s.name}'),
+                    isNew: player.newSkins.contains('rod_${s.name}'),
+                    onOpen: () => player.openSkin('rod_${s.name}'),
+                    label: s.label,
+                    how: s.how,
+                    progress: player.rodProgress(s),
+                    goal: player.rodGoal(s),
+                    worn: player.rodSkin == s,
+                    onWear: () => player.wearRod(s),
+                  ),
+            if (tab == 3)
               for (final s in skinsInOrder(HookSkin.values, hookSkinOrder))
                 if (_hookDrawn(s))
                   _SkinTile(
@@ -102,7 +120,7 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
                     worn: player.hookSkin == s,
                     onWear: () => player.wearHook(s),
                   ),
-            if (tab == 3)
+            if (tab == 4)
               for (final s in skinsInOrder(TrailSkin.values, trailSkinOrder))
                 _SkinTile(
                   picture: CustomPaint(painter: TrailPicture(s.name, player.hookSkin.name)),

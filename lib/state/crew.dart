@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/crew.dart';
-import '../game/boat_painter.dart' show wornSailor;
+import '../game/boat_painter.dart' show wornRod, wornSailor;
 import '../game/flag_painter.dart';
 import '../lang.dart';
 import '../ui/theme.dart' show shortNumber;
@@ -22,6 +22,7 @@ class Mate {
         points = _whole(j['points']),
         character = wornSailor(_map(j['look'])['k'], _map(j['look'])['p']),
         boat = _map(j['look'])['k'] is String ? _map(j['look'])['k'] as String : 'classique',
+        rod = wornRod(_map(j['look'])['d'], _map(j['look'])['k'], _map(j['look'])['p']),
         level = _whole(_map(j['look'])['n']),
         online = j['state'] is Map,
         doing = MateDoing.values.where((d) => d.name == _map(j['state'])['k']).firstOrNull ?? MateDoing.home,
@@ -29,8 +30,8 @@ class Mate {
         what = _map(j['state'])['w'] is String ? _map(j['state'])['w'] as String : '',
         depths = _depths(_map(j['look'])['b'], j['best']);
 
-  /// Son marin et son bateau (noms de skins).
-  final String name, character, boat;
+  /// Son marin, son bateau et sa canne (noms de skins).
+  final String name, character, boat, rod;
   final bool me, chief, online;
   final int points, level;
   final MateDoing doing;

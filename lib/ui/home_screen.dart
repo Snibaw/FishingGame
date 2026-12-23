@@ -544,6 +544,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         builder: (context, _) {
           boatSkinName = player.boatSkin.name;
           charSkinName = player.charSkin.name;
+          rodSkinName = player.rodSkin.name;
           hookSkinName = player.hookSkin.name;
           trailSkinName = player.trailSkin.name;
           // Monde changé (ascension, carte des mondes, partie importée) : ses poissons passent en pleine définition.

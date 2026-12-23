@@ -33,8 +33,12 @@ class Sprites {
   /// Repères des bateaux, en pixels de l'image : où s'assoit le marin, la ligne de flottaison, et s'il y a déjà une caisse.
   static final Map<String, ({ui.Offset seat, double waterline, bool crate})> boatMarks = {};
 
-  /// Marins qui pêchent (dossier assets/sprites/persos), à l'échelle des bateaux : leur assise et le bout de leur canne.
-  static final Map<String, ({ui.Image image, ui.Offset seat, ui.Offset tip})> persos = {};
+  /// Marins qui pêchent (dossier assets/sprites/persos), à l'échelle des bateaux, sans leur canne : leur assise, le
+  /// haut de leur poing ([grip]) et la place du bout de la canne ([tip]).
+  static final Map<String, ({ui.Image image, ui.Offset seat, ui.Offset grip, ui.Offset tip})> persos = {};
+
+  /// Les cannes (dossier assets/sprites/rods), dessinées derrière le marin : leur prise et leur bout, dans leur image.
+  static final Map<String, ({ui.Image image, ui.Offset grip, ui.Offset tip})> rods = {};
 
   /// La caisse glissée sous un vieux marin quand le bateau n'en a pas.
   static ui.Image? crate;
@@ -140,12 +144,16 @@ class Sprites {
       _image('assets/sprites/persos/caisse.webp').then((i) => crate = i),
       for (final MapEntry(key: n, value: m) in (meta['persos'] as Map<String, dynamic>? ?? const {}).entries)
         _image('assets/sprites/persos/$n.webp').then((i) {
-          if (i != null) persos[n] = (image: i, seat: _point((m as Map<String, dynamic>)['seat']), tip: _point(m['tip']));
+          if (i != null) persos[n] = (image: i, seat: _point((m as Map<String, dynamic>)['seat']), grip: _point(m['grip']), tip: _point(m['tip']));
         }),
       _image('assets/sprites/bg_surface.webp').then((i) => bgSurface = i),
       _image('assets/sprites/seabed.webp').then((i) => seabed = i),
       _image('assets/sprites/forge/anvil.webp').then((i) => anvil = i),
       _image('assets/sprites/forge/hammer.webp').then((i) => hammer = i),
+      for (final MapEntry(key: n, value: m) in (meta['rods'] as Map<String, dynamic>? ?? const {}).entries)
+        _image('assets/sprites/rods/$n.webp').then((i) {
+          if (i != null) rods[n] = (image: i, grip: _point((m as Map<String, dynamic>)['grip']), tip: _point(m['tip']));
+        }),
       for (final n in (meta['boats'] as List? ?? const []).cast<String>())
         _image('assets/sprites/boats/$n.webp').then((i) {
           if (i != null) boats[n] = i;

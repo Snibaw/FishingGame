@@ -216,7 +216,7 @@ class _WatchScreenState extends State<WatchScreen> {
   int _waited = 0;
 
   // Le bateau, le marin et l'hameçon de l'ami prennent la place des miens le temps de regarder.
-  late final _mine = (boatSkinName, charSkinName, hookSkinName, trailSkinName, boatMates, crewFlag);
+  late final _mine = (boatSkinName, charSkinName, hookSkinName, trailSkinName, boatMates, crewFlag, rodSkinName);
 
   Mate? get _mate => crew.others.where((m) => m.name == widget.name).firstOrNull;
   bool get _diving {
@@ -335,9 +335,10 @@ class _WatchScreenState extends State<WatchScreen> {
     _link?.close();
     // Sans attendre : l'ami peut arrêter d'envoyer.
     crew.doing(MateDoing.home);
-    final (boat, sailor, hook, trail, mates, flag) = _mine;
+    final (boat, sailor, hook, trail, mates, flag, rod) = _mine;
     boatSkinName = boat;
     charSkinName = sailor;
+    rodSkinName = rod;
     hookSkinName = hook;
     trailSkinName = trail;
     boatMates = mates;
@@ -374,7 +375,7 @@ class _WatchScreenState extends State<WatchScreen> {
       backgroundColor: const Color(0xFF06283D),
       body: Stack(children: [
         // En attendant l'image : l'ami sur son bateau, à la surface.
-        if (game == null) Positioned.fill(child: _Waiting(boat: _mate?.boat ?? 'classique', sailor: _mate?.character ?? 'classique')),
+        if (game == null) Positioned.fill(child: _Waiting(boat: _mate?.boat ?? 'classique', sailor: _mate?.character ?? 'classique', rod: _mate?.rod ?? 'classique')),
         if (game != null)
           // La scène est dessinée à la taille de l'écran de l'ami, puis ajustée au mien.
           Positioned.fill(
@@ -477,8 +478,8 @@ class _WatchScreenState extends State<WatchScreen> {
 
 /// La surface de la mer avec le bateau de l'ami, son marin et sa ligne, qui se balancent doucement.
 class _Waiting extends StatefulWidget {
-  const _Waiting({required this.boat, required this.sailor});
-  final String boat, sailor;
+  const _Waiting({required this.boat, required this.sailor, required this.rod});
+  final String boat, sailor, rod;
 
   /// Hauteur de la ligne d'eau, en part de l'écran.
   static const waterline = 0.42;
@@ -505,12 +506,12 @@ class _WaitingState extends State<_Waiting> with SingleTickerProviderStateMixin 
   }
 
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.infinite, painter: _WaitingPainter(widget.boat, widget.sailor, _time));
+  Widget build(BuildContext context) => CustomPaint(size: Size.infinite, painter: _WaitingPainter(widget.boat, widget.sailor, widget.rod, _time));
 }
 
 class _WaitingPainter extends CustomPainter {
-  _WaitingPainter(this.boat, this.sailor, this.time) : super(repaint: time);
-  final String boat, sailor;
+  _WaitingPainter(this.boat, this.sailor, this.rod, this.time) : super(repaint: time);
+  final String boat, sailor, rod;
   final ValueNotifier<double> time;
 
   @override
@@ -539,7 +540,7 @@ class _WaitingPainter extends CustomPainter {
           ..strokeWidth = 2
           ..color = const Color(0x88E6F6FF));
 
-    final tip = paintBoatAfloat(canvas, boat, sailor, Offset(w / 2, horizon + sin(t * 1.6) * 2), w * 0.92, tilt: sin(t) * 0.02, wind: t);
+    final tip = paintBoatAfloat(canvas, boat, sailor, Offset(w / 2, horizon + sin(t * 1.6) * 2), w * 0.92, tilt: sin(t) * 0.02, wind: t, rod: rod);
     if (tip == null) return;
     final hook = Offset(tip.dx + sin(t * 0.8) * 4, horizon + 70);
     canvas.drawLine(tip, hook, Paint()..color = const Color(0xBBFFFFFF)..strokeWidth = 1.1);

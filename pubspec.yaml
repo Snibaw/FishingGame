@@ -42,6 +42,7 @@ flutter:
     - assets/sprites/hooks/
     - assets/sprites/mascots/
     - assets/sprites/persos/
+    - assets/sprites/rods/
     - assets/sprites/sailors/
     - assets/sprites/town/
     - assets/sounds/

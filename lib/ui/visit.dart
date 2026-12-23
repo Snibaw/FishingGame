@@ -227,7 +227,7 @@ class _Showcase extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(20), border: Border.all(color: Sea.border, width: 3)),
       child: Row(children: [
-        SizedBox(width: 78, height: 62, child: BoatArt(v.skin.name, char: v.sailor.name)),
+        SizedBox(width: 78, height: 62, child: BoatArt(v.skin.name, char: v.sailor.name, rod: v.rod)),
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

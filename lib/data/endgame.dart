@@ -938,6 +938,21 @@ enum HookSkin {
   final SkinGoal? kind;
 }
 
+/// Cannes, portées avec n'importe quel marin et bateau. Celles-ci viennent avec le bateau du même thème.
+enum RodSkin {
+  classique(Tr('Le bois', 'Wood'), Tr('La canne de toujours', 'The good old rod')),
+  pirate(Tr('La pirate', 'The Pirate'), Tr('Offerte avec le bateau pirate', 'Comes with the Pirate boat'), boat: BoatSkin.pirate),
+  banquise(Tr('La glace', 'The Ice'), Tr('Offerte avec le bateau banquise', 'Comes with the Ice Floe boat'), boat: BoatSkin.banquise),
+  volcan(Tr('La lave', 'The Lava'), Tr('Offerte avec le bateau volcan', 'Comes with the Volcano boat'), boat: BoatSkin.volcan),
+  astral(Tr('L\'astrale', 'The Astral'), Tr('Offerte avec le bateau astral', 'Comes with the Astral boat'), boat: BoatSkin.astral);
+
+  const RodSkin(this._label, this._how, {this.boat});
+  final Tr _label, _how;
+  String get label => _label.text;
+  String get how => boat == null ? _how.text : '${_how.text}${tr(' : ', ': ')}${boat!.how}';
+  final BoatSkin? boat;
+}
+
 /// Traînées de l'hameçon, portées avec n'importe lequel (dessin : trail_painter.dart). Ce sont les skins les plus durs du
 /// jeu, au-delà des bateaux : tout finir quelque part. L'objectif chiffré est dans `Player.trailGoal`.
 enum TrailSkin {

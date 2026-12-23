@@ -207,7 +207,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 19;
+  static const saveFormat = 20;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -2286,6 +2286,18 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
+  // --- Cannes ---
+  RodSkin rodSkin = RodSkin.classique;
+
+  int rodGoal(RodSkin s) => s.boat?.goal ?? 0;
+  int rodProgress(RodSkin s) => s.boat != null ? skinProgress(s.boat!) : 0;
+  bool rodUnlocked(RodSkin s) => rodProgress(s) >= rodGoal(s);
+  void wearRod(RodSkin s) {
+    if (!rodUnlocked(s)) return;
+    rodSkin = s;
+    _changed();
+  }
+
   int hookGoal(HookSkin s) => s.boat?.goal ?? s.goal;
 
   /// Avancée vers un hameçon (plafonnée à son objectif).
@@ -2347,7 +2359,7 @@ class Player extends ChangeNotifier {
   }
 
   // --- Skins gagnés à ouvrir : cadenas et pastille rouge ---
-  /// Skins gagnés dont le joueur a ouvert le cadenas (« boat_… », « char_… », « hook_… », « trail_… »).
+  /// Skins gagnés dont le joueur a ouvert le cadenas (« boat_… », « char_… », « rod_… », « hook_… », « trail_… »).
   final Set<String> openedSkins = {};
 
   /// Skins gagnés encore sous cadenas, sans ceux de départ.
@@ -2356,6 +2368,8 @@ class Player extends ChangeNotifier {
           if (!openedSkins.contains('boat_${s.name}') && skinUnlocked(s)) 'boat_${s.name}',
         for (final s in CharSkin.values.skip(2))
           if (!openedSkins.contains('char_${s.name}') && charUnlocked(s)) 'char_${s.name}',
+        for (final s in RodSkin.values.skip(1))
+          if (!openedSkins.contains('rod_${s.name}') && rodUnlocked(s)) 'rod_${s.name}',
         for (final s in HookSkin.values.skip(1))
           if (!openedSkins.contains('hook_${s.name}') && hookUnlocked(s)) 'hook_${s.name}',
         for (final s in TrailSkin.values.skip(1))
@@ -3428,6 +3442,7 @@ class Player extends ChangeNotifier {
         'kept': keptSkins.toList(),
         'openSkins': openedSkins.toList(),
         'hook': hookSkin.name,
+        'rod': rodSkin.name,
         'trail': _trail.name,
         'wander': wanderersBeaten,
         'cyBestG': cycleBestGold,
@@ -3719,6 +3734,9 @@ class Player extends ChangeNotifier {
     boatSkin = BoatSkin.values.where((s) => s.name == j['skin']).firstOrNull ?? BoatSkin.classique;
     charSkin = CharSkin.values.where((s) => s.name == j['perso']).firstOrNull ?? CharSkin.marin;
     hookSkin = HookSkin.values.where((s) => s.name == j['hook']).firstOrNull ?? HookSkin.classique;
+    // Avant les cannes à choisir, chaque vieux marin avait la sienne : une ancienne partie la garde en main.
+    final held = j['rod'] ?? (charSkin == CharSkin.marin ? j['skin'] : j['perso']);
+    rodSkin = RodSkin.values.where((s) => s.name == held).firstOrNull ?? RodSkin.classique;
     _trail = TrailSkin.values.where((s) => s.name == j['trail']).firstOrNull ?? TrailSkin.classique;
     wanderersBeaten = j['wander'] as int? ?? 0;
     _dailyCardDay = j['dailyCardDay'] as String? ?? '';

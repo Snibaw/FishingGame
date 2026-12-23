@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/widgets.dart' show BuildContext, CustomPaint, CustomPainter, StatelessWidget, Widget;
 
 import '../data/crew.dart';
+import '../data/endgame.dart' show RodSkin;
 import 'flag_painter.dart' show crewFlag, crewFlying, drawFlag;
 import 'sprites.dart';
 
@@ -19,13 +20,29 @@ List<({String character, MateDoing doing})> boatMates = const [];
 /// Marin porté (nom de CharSkin) ; « marin » garde celui du bateau.
 String charSkinName = 'marin';
 
+/// Canne portée (nom de RodSkin).
+String rodSkinName = 'classique';
+
+/// Dessine la canne [rod] derrière un marin dont le poing est en [grip] et le bout de canne en [tip].
+void drawRod(Canvas canvas, String rod, Offset grip, Offset tip) {
+  final r = Sprites.rods[rod] ?? Sprites.rods['classique'];
+  if (r == null) return;
+  final from = r.tip - r.grip, to = tip - grip;
+  canvas.save();
+  canvas.translate(grip.dx, grip.dy);
+  canvas.rotate(to.direction - from.direction);
+  canvas.scale(to.distance / from.distance);
+  canvas.drawImage(r.image, -r.grip, Paint()..filterQuality = FilterQuality.medium);
+  canvas.restore();
+}
+
 /// Les marins d'origine, assis sur une caisse.
 const _oldSailors = ['classique', 'pirate', 'banquise', 'volcan', 'astral'];
 
 /// Qui est assis sur [boat] quand le joueur a choisi [char].
 String boatSailor(String boat, String char) => char != 'marin' ? char : (_oldSailors.contains(boat) ? boat : 'classique');
 
-/// Les marins des skins, sans leur canne : la place du corps dans leur image (assets/sprites/persos), et la taille
+/// Les marins des skins en buste : la place du corps dans leur image (assets/sprites/persos), et la taille
 /// de celle-ci. C'est ainsi qu'un équipier se montre, sur le bateau comme dans les menus.
 const sailorBodies = <String, (Rect, Size)>{
   'ado': (Rect.fromLTRB(1, 142, 142, 352), Size(418, 352)),
@@ -49,6 +66,14 @@ String wornSailor(Object? boat, Object? char) {
   return sailorBodies.containsKey(name) ? name : 'classique';
 }
 
+/// La canne qu'on voit chez un joueur (noms reçus du serveur). Un jeu pas encore à jour n'en envoie pas : chaque vieux
+/// marin tenait alors la sienne.
+String wornRod(Object? rod, Object? boat, Object? char) {
+  if (rod is String && RodSkin.values.any((s) => s.name == rod)) return rod;
+  final sailor = wornSailor(boat, char);
+  return RodSkin.values.any((s) => s.name == sailor) ? sailor : 'classique';
+}
+
 Image? boatImage(String boat) => boat == 'classique' ? Sprites.boat : Sprites.boats['skin_$boat'];
 
 /// Place du bateau et de son marin dans le repère de l'image du bateau, canne comprise.
@@ -61,20 +86,21 @@ Rect boatArtBounds(String boat, String char) {
 }
 
 /// Le marin seul (et sa caisse s'il en faut une), dans le repère de l'image du bateau.
-void _drawSailor(Canvas canvas, String boat, String char) {
+void _drawSailor(Canvas canvas, String boat, String char, String rod) {
   final mark = Sprites.boatMarks[boat], name = boatSailor(boat, char), p = Sprites.persos[name];
   if (mark == null || p == null) return;
   final paint = Paint()..filterQuality = FilterQuality.medium;
   if (!mark.crate && _oldSailors.contains(name) && Sprites.crate != null) canvas.drawImage(Sprites.crate!, mark.seat + const Offset(-42, -2), paint);
+  drawRod(canvas, rod, mark.seat - p.seat + p.grip, mark.seat - p.seat + p.tip);
   canvas.drawImage(p.image, mark.seat - p.seat, paint);
 }
 
 /// Bateau et marin, dans le repère de l'image du bateau.
-void paintBoatArt(Canvas canvas, String boat, String char) {
+void paintBoatArt(Canvas canvas, String boat, String char, {String? rod}) {
   final img = boatImage(boat);
   if (img == null) return;
   canvas.drawImage(img, Offset.zero, Paint()..filterQuality = FilterQuality.medium);
-  _drawSailor(canvas, boat, char);
+  _drawSailor(canvas, boat, char, rod ?? rodSkinName);
 }
 
 /// Les navires d'équipage gardent un fanion au mât même après avoir quitté l'équipage ; les autres, seulement dedans.
@@ -82,7 +108,7 @@ Offset? _mastOf(String boat) => crewFlying || boat == 'equipage' || boat == 'ami
 
 /// Le bateau d'un joueur à flot, entier : coque, fanion, marin et sa canne. [c] est le centre de l'image à la ligne
 /// de flottaison ; le tout tient dans [maxWidth]. Renvoie le bout de la canne, d'où part le fil (null sans image).
-Offset? paintBoatAfloat(Canvas canvas, String boat, String char, Offset c, double maxWidth, {double tilt = 0, double? wind}) {
+Offset? paintBoatAfloat(Canvas canvas, String boat, String char, Offset c, double maxWidth, {double tilt = 0, double? wind, String? rod}) {
   final shown = boatImage(boat) == null ? 'classique' : boat;
   final img = boatImage(shown), mark = Sprites.boatMarks[shown], p = Sprites.persos[boatSailor(shown, char)];
   if (img == null || mark == null) return null;
@@ -99,23 +125,23 @@ Offset? paintBoatAfloat(Canvas canvas, String boat, String char, Offset c, doubl
   canvas.drawImage(img, Offset.zero, Paint()..filterQuality = FilterQuality.medium);
   final mast = _mastOf(shown);
   if (mast != null) drawFlag(canvas, mast, const Size(118, 78), crewFlag, wind: wind ?? 1);
-  _drawSailor(canvas, shown, char);
+  _drawSailor(canvas, shown, char, rod ?? rodSkinName);
   canvas.restore();
   return c + Offset(tip.dx * cos(tilt) - tip.dy * sin(tilt), tip.dx * sin(tilt) + tip.dy * cos(tilt));
 }
 
 /// Le marin seul, entier, assis sur sa caisse, pour les menus.
 class SailorArt extends StatelessWidget {
-  const SailorArt(this.name, {super.key});
-  final String name;
+  SailorArt(this.name, {super.key, String? rod}) : rod = rod ?? rodSkinName;
+  final String name, rod;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.infinite, painter: _SailorArtPainter(name));
+  Widget build(BuildContext context) => CustomPaint(size: Size.infinite, painter: _SailorArtPainter(name, rod));
 }
 
 class _SailorArtPainter extends CustomPainter {
-  const _SailorArtPainter(this.name);
-  final String name;
+  const _SailorArtPainter(this.name, this.rod);
+  final String name, rod;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -136,25 +162,57 @@ class _SailorArtPainter extends CustomPainter {
     canvas.translate(-box.left, -box.top);
     final paint = Paint()..filterQuality = FilterQuality.medium;
     if (crate != null) canvas.drawImageRect(crate, Offset.zero & Size(crate.width.toDouble(), crate.height.toDouble()), at, paint);
+    drawRod(canvas, rod, p.grip, p.tip);
     canvas.drawImage(p.image, Offset.zero, paint);
   }
 
   @override
-  bool shouldRepaint(_SailorArtPainter old) => old.name != name;
+  bool shouldRepaint(_SailorArtPainter old) => old.name != name || old.rod != rod;
+}
+
+/// Une canne seule, pour les menus.
+class RodArt extends StatelessWidget {
+  const RodArt(this.name, {super.key});
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: Size.infinite, painter: _RodArtPainter(name));
+}
+
+class _RodArtPainter extends CustomPainter {
+  const _RodArtPainter(this.name);
+  final String name;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Sprites.rods[name];
+    if (r == null) return;
+    final w = r.image.width.toDouble(), h = r.image.height.toDouble();
+    final k = min(size.width / w, size.height / h);
+    canvas.translate((size.width - w * k) / 2, (size.height - h * k) / 2);
+    canvas.scale(k);
+    canvas.drawImage(r.image, Offset.zero, Paint()..filterQuality = FilterQuality.medium);
+  }
+
+  @override
+  bool shouldRepaint(_RodArtPainter old) => true;
 }
 
 /// Vignette d'un bateau et de son marin, pour les menus.
 class BoatArt extends StatelessWidget {
-  const BoatArt(this.boat, {super.key, this.char = 'marin'});
+  const BoatArt(this.boat, {super.key, this.char = 'marin', this.rod});
   final String boat, char;
 
+  /// Sa canne ; sans elle, la mienne.
+  final String? rod;
+
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.infinite, painter: _BoatArtPainter(boat, char));
+  Widget build(BuildContext context) => CustomPaint(size: Size.infinite, painter: _BoatArtPainter(boat, char, rod ?? rodSkinName));
 }
 
 class _BoatArtPainter extends CustomPainter {
-  const _BoatArtPainter(this.boat, this.char);
-  final String boat, char;
+  const _BoatArtPainter(this.boat, this.char, this.rod);
+  final String boat, char, rod;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -166,7 +224,7 @@ class _BoatArtPainter extends CustomPainter {
     canvas.translate((size.width - box.width * k) / 2, (size.height - box.height * k) / 2);
     canvas.scale(k);
     canvas.translate(-box.left, -box.top);
-    paintBoatArt(canvas, shown, char);
+    paintBoatArt(canvas, shown, char, rod: rod);
   }
 
   @override
@@ -279,7 +337,7 @@ Offset drawBoat(Canvas canvas, Offset c, {double tilt = 0, double? time}) {
     canvas.translate(-img.width / 2, -water);
     if (mast != null) drawFlag(canvas, mast, const Size(118, 78), crewFlag, wind: time ?? 1);
     if (time != null && boatMates.isNotEmpty) _drawMates(canvas, img, time);
-    _drawSailor(canvas, _wornName, charSkinName);
+    _drawSailor(canvas, _wornName, charSkinName, rodSkinName);
     canvas.restore();
     final t = boatRodTip;
     return c + Offset(t.dx * cos(tilt) - t.dy * sin(tilt), t.dx * sin(tilt) + t.dy * cos(tilt));

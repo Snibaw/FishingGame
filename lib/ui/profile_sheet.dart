@@ -90,7 +90,7 @@ class _Page extends StatelessWidget {
           gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, 0.79, 0.79, 1], colors: [Color(0xFFBFEAF4), Color(0xFF8FD8EC), Color(0xFF2A9BBE), Color(0xFF15789C)]),
         ),
         child: Stack(children: [
-          Positioned(left: 12, right: 40, top: 10, bottom: 22, child: BoatArt(p.boat.name, char: p.sailor.name)),
+          Positioned(left: 12, right: 40, top: 10, bottom: 22, child: BoatArt(p.boat.name, char: p.sailor.name, rod: p.rod)),
           Positioned(right: 12, top: 8, child: CustomPaint(size: const Size(26, 44), painter: _Hook(p.hook.name))),
         ]),
       ),

@@ -1,4 +1,5 @@
 import '../data/endgame.dart';
+import '../game/boat_painter.dart' show wornRod;
 import '../data/species.dart';
 import '../data/titles.dart';
 import '../data/town.dart';
@@ -6,12 +7,13 @@ import 'player.dart';
 
 /// Le profil public d'un joueur : ce qu'il montre de lui, et rien d'autre.
 class Profile {
-  Profile._(this.level, this.ascensions, this.character, this.boat, this.sailor, this.hook, this.trail, this.title, this.fish, this.fishCm, this.bestiary, this.stats);
+  Profile._(this.level, this.ascensions, this.character, this.boat, this.sailor, this.rod, this.hook, this.trail, this.title, this.fish, this.fishCm, this.bestiary, this.stats);
 
   final int level, ascensions;
   final String character;
   final BoatSkin boat;
   final CharSkin sailor;
+  final String rod;
   final HookSkin hook;
   final TrailSkin trail;
   final TownTitle title;
@@ -27,7 +29,7 @@ class Profile {
   static const statNames = ['plongees', 'prises', 'especes', 'variantes', 'boss', 'etoiles', 'or', 'plongee', 'combo', 'coffres', 'm0', 'm1', 'm2', 'm3', 'taille'];
 
   /// Ce que les équipiers voient sur leur bateau.
-  static Map<String, dynamic> look(Player p) => {'c': p.crew.character, 'n': p.level, 'a': p.ascensions, 'k': p.boatSkin.name, 'p': p.charSkin.name, 'b': [for (var w = 0; w < 4; w++) p.bestDepthOf(w).round()]};
+  static Map<String, dynamic> look(Player p) => {'c': p.crew.character, 'n': p.level, 'a': p.ascensions, 'k': p.boatSkin.name, 'p': p.charSkin.name, 'd': p.rodSkin.name, 'b': [for (var w = 0; w < 4; w++) p.bestDepthOf(w).round()]};
 
   static Map<String, dynamic> data(Player p) {
     final fish = p.town.favourite;
@@ -71,6 +73,7 @@ class Profile {
       sailorPlace.containsKey(j['c']) ? j['c'] as String : 'marin_mousse',
       named(BoatSkin.values, j['k']) ?? BoatSkin.classique,
       named(CharSkin.values, j['p']) ?? CharSkin.marin,
+      wornRod(j['d'], j['k'], j['p']),
       named(HookSkin.values, j['h']) ?? HookSkin.classique,
       named(TrailSkin.values, j['r']) ?? TrailSkin.classique,
       named(TownTitle.values, j['t']) ?? TownTitle.mousse,

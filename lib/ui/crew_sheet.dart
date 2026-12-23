@@ -614,7 +614,7 @@ Future<void> showMate(BuildContext context, Player player, Mate first) {
                 padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(color: const Color(0xFF8FD8EC), borderRadius: BorderRadius.circular(20), border: Border.all(color: Sea.border, width: 3)),
-                child: BoatArt(m.boat, char: m.character),
+                child: BoatArt(m.boat, char: m.character, rod: m.rod),
               ),
               Row(children: [
                 Expanded(
