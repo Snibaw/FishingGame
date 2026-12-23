@@ -668,6 +668,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   _FeatureButton(
                                     icon: 'skins',
                                     label: 'Skins',
+                                    badge: player.newSkins.isNotEmpty,
                                     pulse: _waves,
                                     onTap: () => showSkinsSheet(context, player),
                                   ),

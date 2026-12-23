@@ -206,7 +206,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 18;
+  static const saveFormat = 19;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -2253,6 +2253,26 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
+  // --- Skins gagnés à ouvrir : cadenas et pastille rouge ---
+  /// Skins gagnés dont le joueur a ouvert le cadenas (« boat_… », « char_… », « hook_… », « trail_… »).
+  final Set<String> openedSkins = {};
+
+  /// Skins gagnés encore sous cadenas, sans ceux de départ.
+  Set<String> get newSkins => {
+        for (final s in BoatSkin.values.skip(1))
+          if (!openedSkins.contains('boat_${s.name}') && skinUnlocked(s)) 'boat_${s.name}',
+        for (final s in CharSkin.values.skip(2))
+          if (!openedSkins.contains('char_${s.name}') && charUnlocked(s)) 'char_${s.name}',
+        for (final s in HookSkin.values.skip(1))
+          if (!openedSkins.contains('hook_${s.name}') && hookUnlocked(s)) 'hook_${s.name}',
+        for (final s in TrailSkin.values.skip(1))
+          if (!openedSkins.contains('trail_${s.name}') && trailUnlocked(s)) 'trail_${s.name}',
+      };
+
+  void openSkin(String key) {
+    if (openedSkins.add(key)) _changed();
+  }
+
   // --- Boss errant ---
   int wanderersBeaten = 0;
 
@@ -3312,6 +3332,7 @@ class Player extends ChangeNotifier {
         'skin': boatSkin.name,
         'perso': charSkin.name,
         'kept': keptSkins.toList(),
+        'openSkins': openedSkins.toList(),
         'hook': hookSkin.name,
         'trail': _trail.name,
         'wander': wanderersBeaten,
@@ -3862,6 +3883,11 @@ class Player extends ChangeNotifier {
     if (j['kept'] == null) _keepOldSkins();
     // Cartes de coop des niveaux déjà réussis, une fois les emplacements connus.
     coop.grantCards();
+    // Partie d'avant le format 19 : les skins déjà gagnés restent ouverts.
+    openedSkins
+      ..clear()
+      ..addAll((j['openSkins'] as List<dynamic>? ?? []).whereType<String>());
+    if (j['openSkins'] == null) openedSkins.addAll(newSkins);
   }
 }
 
