@@ -112,7 +112,7 @@ enum Bait {
 
 /// Maîtrise d'une espèce : une étoile à 3, 10, 25, 50 et 100 prises
 /// (un joueur très avancé a moins de 1 000 prises pour 157 espèces).
-/// ★1-3 : +10 % d'or par étoile ; ★4 : +15 % écailles ; ★5 : chance de variante ×2 sur l'espèce.
+/// ★1-3 : +10 % d'or par étoile ; ★4 : +15 % écailles et prise éclair parfaite ; ★5 : chance de variante ×2 sur l'espèce.
 const masterySteps = [3, 10, 25, 50, 100];
 int masteryStars(int count) => masterySteps.where((s) => count >= s).length;
 double masteryMult(int count) => 1 + 0.1 * (masteryStars(count) > 3 ? 3 : masteryStars(count));
@@ -121,6 +121,9 @@ double masteryVariantMult(int count) => masteryStars(count) >= 5 ? 2.0 : 1.0;
 
 /// Prise éclair : à partir de cette maîtrise, un poisson ordinaire se ferre d'un seul geste.
 const eclairStars = 3;
+
+/// À partir de cette maîtrise, la prise éclair donne aussi le bonus de prise parfaite.
+const eclairPerfectStars = 4;
 
 /// Prise parfaite : le poisson est resté dans la zone du début à la fin, l'or de la prise monte de cette part.
 /// La prise éclair, donnée d'avance, ne la touche pas.

@@ -118,7 +118,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Cartes :** cinq niveaux au plus, montés avec des doublons et des perles. 10 emplacements, plus 2 par ascension.
   Une carte de zone ou de famille sert dans les quatre mondes.
 - **Ferrage :** une espèce à 3 étoiles de maîtrise se ferre d’un seul geste (prise éclair). Sans sortir de la zone, prise parfaite :
-  +25 % d’or. Après la plongée, le bilan complet (une fenêtre
+  +25 % d’or. À 4 étoiles, la prise éclair est toujours parfaite. Après la plongée, le bilan complet (une fenêtre
   après l’autre). Le réglage « Bilan de plongée réduit » le remplace par un seul écran : prises qui défilent, niveau et gains
   fixes, « OK » (retour au bateau) puis « Replonger ».
 - **Échangeur :** écailles vers or uniquement. L'or échangé ne compte ni dans les records ni dans les quêtes.

@@ -1186,7 +1186,7 @@ class MasteryBadge extends StatelessWidget {
 
 /// Ce que donne l'étoile qu'on vient de gagner.
 String _masteryGain(int count) => switch (masteryStars(count)) {
-      4 => tr('Maîtrise ★4 : +15 % d\'écailles', 'Mastery ★4: +15% scales'),
+      4 => tr('Maîtrise ★4 : +15 % d\'écailles et prise éclair parfaite', 'Mastery ★4: +15% scales and perfect flash catch'),
       5 => tr('Maîtrise ★5 : deux fois plus de variantes', 'Mastery ★5: twice as many variants'),
       3 => tr('Maîtrise ★3 : +10 % d\'or et prise éclair', 'Mastery ★3: +10% gold and flash catch'),
       final n => tr('Maîtrise ★$n : +10 % d\'or', 'Mastery ★$n: +10% gold'),

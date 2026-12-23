@@ -3427,7 +3427,9 @@ class DiveGame extends FlameGame {
   void _reelSuccess() {
     final flashCatch = eclair;
     eclair = false;
-    if (_cleanReel && !flashCatch) _perfectCatch();
+    // Une prise éclair n'est parfaite qu'à partir de la maîtrise voulue.
+    final perfect = flashCatch ? masteryStars(stats.cards.catchCounts?[hooked?.s.id] ?? 0) >= eclairPerfectStars : _cleanReel;
+    if (perfect) _perfectCatch();
     if (_cleanReel && stats.cards.cleanReelBonus > 0) {
       for (final f in caughtFish) {
         f.mult *= 1 + stats.cards.cleanReelBonus;
@@ -4818,7 +4820,7 @@ class DiveGame extends FlameGame {
         color: f.variant != Variant.normal ? f.variant.color : f.s.rarity.color);
     _drawStars(canvas, Offset(w / 2, panel.top + 45), masteryStars(stats.cards.catchCounts?[f.s.id] ?? 0));
     drawFish(canvas, f.s, Offset(w / 2 + sin(clock * 12) * 6, panel.top + 79), length: 46, wobble: clock * 14, showMouth: false, variant: f.variant);
-    _text(canvas, tr('PRISE ÉCLAIR', 'FLASH CATCH'), Offset(w / 2, panel.top + 93), size: 11, bold: true, center: true, shadow: false, color: const Color(0xFF0F8EA0));
+    _text(canvas, masteryStars(stats.cards.catchCounts?[f.s.id] ?? 0) >= eclairPerfectStars ? tr('PRISE ÉCLAIR PARFAITE', 'PERFECT FLASH CATCH') : tr('PRISE ÉCLAIR', 'FLASH CATCH'), Offset(w / 2, panel.top + 93), size: 11, bold: true, center: true, shadow: false, color: const Color(0xFF0F8EA0));
     if (_eclairTime >= 0.25) {
       final bounce = sin(clock * 7) * 6;
       _text(canvas, finger ? tr('Glisse vers le haut !', 'Flick up!') : tr('Touche l\'écran !', 'Tap the screen!'), Offset(w / 2, h * 0.5 - 20 + bounce),

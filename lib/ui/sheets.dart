@@ -23,6 +23,7 @@ import '../state/updates.dart';
 import '../state/player.dart';
 import 'aquarium.dart';
 import 'boss_book.dart';
+import 'mastery_sheet.dart';
 import 'fx.dart' show CardStars, MasteryBadge, SizeCompare;
 import 'stats_sheet.dart' show showStatsSheet;
 import 'theme.dart';
@@ -1015,7 +1016,26 @@ Future<void> showSpeciesSheet(BuildContext context, Player player, Species s) {
                   child: Center(child: FishIcon(species: s, size: 220)),
                 ),
                 const SizedBox(height: 10),
-                CardStars(level: stars, max: masterySteps.length, size: 28),
+                // Les étoiles s'expliquent d'un toucher.
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () {
+                      Feel.select();
+                      showMasterySheet(context, s, e.count);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                      decoration: Sea.row(0, rare: true),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        CardStars(level: stars, max: masterySteps.length, size: 28),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.info_outline_rounded, color: Sea.tealShadow, size: 22),
+                      ]),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 10),
                 Row(children: [
                   fact(tr('Attrapés', 'Caught'), '${e.count}'),
