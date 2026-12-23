@@ -372,7 +372,7 @@ extension DiveTeam on DiveGame {
   String? remotePowerAt(Offset p) {
     if (phase != DivePhase.descending) return null;
     for (var i = 0; i < remotePowers.length; i++) {
-      if ((p - powerButtonOf(i)).distance < powerRadius + 10) return remotePowers[i].id;
+      if ((p - powerButtonOf(i)).distance < DiveGame.powerRadius + 10) return remotePowers[i].id;
     }
     return null;
   }
