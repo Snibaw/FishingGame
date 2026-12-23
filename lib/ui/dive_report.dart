@@ -58,7 +58,7 @@ class DiveReport {
   /// Propose de replonger (pas après la plongée d'un ami).
   final bool again;
 
-  /// Pêche à plusieurs : « Rejouer » en premier pour le chef.
+  /// Pêche à plusieurs : pas de « Replonger », la suite se joue sur l'écran coop.
   final bool together;
 
   /// Pêche à plusieurs, invité : quitter le groupe.
@@ -193,9 +193,7 @@ class _Report extends StatelessWidget {
                     Flexible(child: Text(g, textAlign: TextAlign.center, style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w800, fontSize: 13.5))),
                   ]),
                 ),
-              RopeButton(label: r.together ? tr('Rejouer', 'Play again') : 'OK', width: 240, height: 58, fontSize: 22, onTap: () => Navigator.pop(context, r.together)),
-              if (r.together)
-                TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('OK', style: TextStyle(color: Sea.title, fontWeight: FontWeight.w900, fontSize: 15))),
+              RopeButton(label: 'OK', width: 240, height: 58, fontSize: 22, onTap: () => Navigator.pop(context, false)),
               if (r.quit case final quit?)
                 TextButton(
                   onPressed: () {

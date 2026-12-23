@@ -113,11 +113,11 @@ class _CoopFrameState extends State<CoopFrame> {
 
 /// Une place du groupe : un rond, et le nom dessous. Libre : un « + ».
 class CoopSeat extends StatelessWidget {
-  const CoopSeat({super.key, required this.color, required this.face, required this.name, this.chief = false, this.away = false, this.leave = false, this.locked = false, this.size = 56});
+  const CoopSeat({super.key, required this.color, required this.face, required this.name, this.chief = false, this.away = false, this.leave = false, this.locked = false, this.ready = false, this.size = 56});
   final Color color;
   final String? face;
   final String name;
-  final bool chief, away, leave, locked;
+  final bool chief, away, leave, locked, ready;
   final double size;
 
   @override
@@ -141,6 +141,15 @@ class CoopSeat extends StatelessWidget {
             ),
             // La casquette du chef.
             if (chief) Positioned(left: -5, top: -9, child: Transform.rotate(angle: -0.3, child: GameIcon('casquette', size: size * 0.6))),
+            if (ready)
+              Positioned(
+                right: -4,
+                bottom: -2,
+                child: Container(
+                  decoration: BoxDecoration(color: Sea.teal, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+                  child: Icon(Icons.check_rounded, color: Colors.white, size: size * 0.32),
+                ),
+              ),
             if (leave)
               Positioned(
                 right: -4,

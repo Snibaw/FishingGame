@@ -15,7 +15,8 @@ import '../lang.dart';
 import 'online.dart';
 
 /// [on] : son écran coop est ouvert (sinon il se balade encore dans le jeu).
-typedef CoopMate = ({String name, String character, int next, int won, bool here, bool on});
+/// [ready] : il a touché « Prêt ».
+typedef CoopMate = ({String name, String character, int next, int won, bool here, bool on, bool ready});
 
 enum CoopPhase { joining, lobby, run, lost, won, closed }
 
@@ -50,7 +51,8 @@ class CoopRoom extends ChangeNotifier {
   bool dive = false;
 
   /// La plongée du groupe en cours : qui la mène, et son numéro.
-  ({String by, int n})? diving;
+  /// [names] : ceux qu'elle emmène d'office (null : tout le monde).
+  ({String by, int n, List<String>? names})? diving;
 
   /// Pourquoi le groupe s'est fermé, ou la connexion est coupée.
   String? problem;
@@ -97,7 +99,7 @@ class CoopRoom extends ChangeNotifier {
   // --- Connexion ---
 
   /// Version des niveaux : le groupe n'en lance un que si tous les téléphones ont la même (server/live/worker.js).
-  static const _content = 2;
+  static const _content = 3;
 
   WebSocketChannel? _ws;
   StreamSubscription<dynamic>? _heard;
@@ -199,10 +201,10 @@ class CoopRoom extends ChangeNotifier {
         top = min(coopLevels.length, (j['top'] as num).toInt());
         dive = j['mode'] == 'dive';
         final d = j['diving'];
-        diving = d is Map ? (by: d['by'] as String, n: (d['n'] as num).toInt()) : null;
+        diving = d is Map ? (by: d['by'] as String, n: (d['n'] as num).toInt(), names: (d['names'] as List?)?.cast<String>()) : null;
         mates = [
           for (final m in (j['players'] as List).cast<Map<String, dynamic>>())
-            (name: m['name'] as String, character: _face(m['look']), next: (m['next'] as num).toInt(), won: (m['won'] as num).toInt(), here: m['here'] == true, on: m['on'] != false),
+            (name: m['name'] as String, character: _face(m['look']), next: (m['next'] as num).toInt(), won: (m['won'] as num).toInt(), here: m['here'] == true, on: m['on'] != false, ready: m['ok'] != false),
         ];
         open = j['open'] == true;
         // Le serveur ne sait pas (ou plus, après une coupure) que mon écran est ouvert.
@@ -243,7 +245,12 @@ class CoopRoom extends ChangeNotifier {
 
   void _start(Map<String, dynamic> j) {
     final names = (j['names'] as List).cast<String>(), place = names.indexOf(me), number = (j['level'] as num).toInt();
-    if (place < 0) return;
+    // Parti sans moi : je reste avec le groupe, pour la manche suivante.
+    if (place < 0) {
+      phase = CoopPhase.lobby;
+      run = null;
+      return;
+    }
     if (number > coopLevels.length) return _close(tr('Mets le jeu à jour pour jouer ce niveau.', 'Update the game to play this level.'));
     final n = (j['n'] as num).toInt();
     // Le même essai, retrouvé après une coupure : mon hameçon ne bouge pas.
@@ -314,11 +321,13 @@ class CoopRoom extends ChangeNotifier {
   }
 
   void pick(int level) => _say({'a': 'pick', 'level': level});
-  void start() => _say({'a': 'start'});
+  /// [force] : sans ceux qui ne sont pas prêts.
+  void start({bool force = false}) => _say({'a': 'start', if (force) 'force': true});
+  void ready(bool ok) => _say({'a': 'ready', 'ok': ok});
   void stop() => _say({'a': 'stop'});
   void sign(int kind) => _say({'a': 'sign', 'kind': kind});
   void mode({required bool dive}) => _say({'a': 'mode', 'mode': dive ? 'dive' : 'levels'});
   void chief(String name) => _say({'a': 'chief', 'name': name});
-  void launchDive() => _say({'a': 'dive'});
+  void launchDive({bool force = false}) => _say({'a': 'dive', if (force) 'force': true});
   void surface() => _say({'a': 'surface'});
 }
