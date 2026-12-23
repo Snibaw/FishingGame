@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/boss_stars.dart';
-import '../data/daily.dart';
 import '../data/variants.dart';
 import '../game/feel.dart';
 import '../lang.dart';
@@ -278,37 +277,16 @@ Widget _tag(String text, Color color) => Container(
 String _sizeText(double cm) =>
     cm >= 100 ? '${(cm / 100).toStringAsFixed(2).dec} m' : '${cm.round()} cm';
 
-/// La maîtrise de l'espèce : ses étoiles et le chemin vers la suivante. Rien pour un boss.
+/// La maîtrise de l'espèce. Rien pour un boss.
 class _Mastery extends StatelessWidget {
   const _Mastery(this.c, this.player);
   final Catch c;
   final Player player;
 
   @override
-  Widget build(BuildContext context) {
-    if (c.species.boss) return const SizedBox.shrink();
-    final count = player.bestiary[c.species.id]?.count ?? 0;
-    final stars = masteryStars(count);
-    final maxed = stars >= masterySteps.length;
-    final from = stars == 0 ? 0 : masterySteps[stars - 1];
-    final to = maxed ? from : masterySteps[stars];
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      CardStars(level: stars, max: masterySteps.length, size: 15),
-      const SizedBox(height: 2),
-      SizedBox(
-        width: 80,
-        height: 5,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(3),
-          child: LinearProgressIndicator(
-              value: maxed ? 1 : (count - from) / (to - from), color: Sea.rare, backgroundColor: const Color(0x22004050)),
-        ),
-      ),
-      Text(
-          c.masteryUp ? tr('Une étoile de plus !', 'One more star!') : (maxed ? tr('Maîtrisé', 'Mastered') : '$count / $to'),
-          style: TextStyle(color: c.masteryUp ? const Color(0xFFE0573A) : Sea.inkSoft, fontWeight: FontWeight.w900, fontSize: 11)),
-    ]);
-  }
+  Widget build(BuildContext context) => c.species.boss
+      ? const SizedBox.shrink()
+      : MasteryBadge(count: player.bestiary[c.species.id]?.count ?? 0, up: c.masteryUp);
 }
 
 /// La prise mise en avant. Un toucher montre sa fiche en grand, avec la taille comparée.

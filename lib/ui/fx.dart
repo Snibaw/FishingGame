@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../lang.dart';
 import '../data/cards.dart';
+import '../data/daily.dart';
 import '../data/endgame.dart' show Oath;
 import '../data/features.dart';
 import '../data/species.dart';
@@ -216,7 +217,7 @@ class _CatchRevealState extends State<_CatchReveal> with TickerProviderStateMixi
                         if (c.isNewVariant) _Chip(tr('Nouvelle variante : ${c.variant.label}', 'New variant: ${c.variant.label}'), c.variant.color),
                         if (c.isDaily) _Chip(tr('Poisson du jour ×3', 'Fish of the day ×3'), Color(0xFFFF8A50)),
                         if (c.isRecord) _Chip(tr('Record de taille !', 'Size record!'), Color(0xFF7CFC9A)),
-                        if (c.masteryUp) _Chip(tr('Maîtrise : une étoile de plus, +10 % de valeur', 'Mastery: one more star, +10% value'), Color(0xFFFFD54F)),
+                        if (c.masteryUp) _Chip(c.species.boss ? tr('Une étoile de maîtrise de plus', 'One more mastery star') : _masteryGain(c.speciesCount), Color(0xFFFFD54F)),
                       ],
                     ),
                   ),
@@ -268,6 +269,10 @@ class _CatchRevealState extends State<_CatchReveal> with TickerProviderStateMixi
                             ),
                             const SizedBox(height: 6),
                             _Gain('xp', '+${shortNumber((c.xp * count).round())} XP', const Color(0xFF8BE9FD)),
+                            if (!c.species.boss && c.speciesCount > 0) ...[
+                              const SizedBox(height: 8),
+                              MasteryBadge(count: c.speciesCount, up: c.masteryUp, size: 18, color: Colors.white),
+                            ],
                           ],
                         ),
                       ),
@@ -1143,6 +1148,49 @@ class CardStars extends StatelessWidget {
         ),
       );
 }
+
+/// La maîtrise d'une espèce : ses étoiles et le chemin vers la suivante.
+class MasteryBadge extends StatelessWidget {
+  const MasteryBadge({super.key, required this.count, this.up = false, this.size = 15, this.color = Sea.inkSoft});
+  final int count;
+
+  /// Une étoile vient d'être gagnée.
+  final bool up;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final stars = masteryStars(count);
+    final maxed = stars >= masterySteps.length;
+    final from = stars == 0 ? 0 : masterySteps[stars - 1];
+    final to = maxed ? from : masterySteps[stars];
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      CardStars(level: stars, max: masterySteps.length, size: size),
+      const SizedBox(height: 2),
+      SizedBox(
+        width: size * 5.4,
+        height: 5,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(3),
+          child: LinearProgressIndicator(
+              value: maxed ? 1 : (count - from) / (to - from), color: Sea.rare, backgroundColor: color.withValues(alpha: 0.2)),
+        ),
+      ),
+      Text(
+          up ? tr('Une étoile de plus !', 'One more star!') : (maxed ? tr('Maîtrisé', 'Mastered') : '$count / $to'),
+          style: TextStyle(color: up ? const Color(0xFFFF7A5C) : color, fontWeight: FontWeight.w900, fontSize: size * 0.75)),
+    ]);
+  }
+}
+
+/// Ce que donne l'étoile qu'on vient de gagner.
+String _masteryGain(int count) => switch (masteryStars(count)) {
+      4 => tr('Maîtrise ★4 : +15 % d\'écailles', 'Mastery ★4: +15% scales'),
+      5 => tr('Maîtrise ★5 : deux fois plus de variantes', 'Mastery ★5: twice as many variants'),
+      3 => tr('Maîtrise ★3 : +10 % d\'or et prise éclair', 'Mastery ★3: +10% gold and flash catch'),
+      final n => tr('Maîtrise ★$n : +10 % d\'or', 'Mastery ★$n: +10% gold'),
+    };
 
 /// Fond d'une illustration de carte : la couleur de la rareté, des rayons doux et quelques bulles.
 class _CardArtPainter extends CustomPainter {
