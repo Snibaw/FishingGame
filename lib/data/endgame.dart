@@ -1043,15 +1043,16 @@ enum Mascot {
 /// La voie d'un cycle : de forts bonus contre de forts malus, et un marin pour la montrer. On équilibre ici.
 /// Les bonus et malus ne portent que sur la plongée (ni port, ni bateaux, ni coffres).
 enum Voie {
-  marchand(Tr('Marchand', 'Merchant'), Tr('Or des poissons ×3\nNacre noire ×3', 'Fish gold ×3\nBlack nacre ×3'),
-      Tr('-30 % d\'écailles\n-30 % d\'air\nPas de départ différé', '-30% scales\n-30% air\nNo deep start'), 'tresorier'),
-  explorateur(Tr('Explorateur', 'Explorer'), Tr('XP ×2\n+25 % d\'air\nDescente 25 % plus rapide', 'XP ×2\n+25% air\nHook sinks 25% faster'),
-      Tr('-50 % d\'or des poissons\n-50 % d\'écailles\n-30 % de poissons dans la mer', '-50% fish gold\n-50% scales\n30% fewer fish in the sea'), 'vigie'),
+  // Une ligne par effet, toutes écrites pareil : signe, pourcentage, puis ce que ça change (×2 = +100 %).
+  marchand(Tr('Marchand', 'Merchant'), Tr('+200 % or des poissons\n+200 % nacre noire', '+200% fish gold\n+200% black nacre'),
+      Tr('-30 % écailles\n-30 % air\nPas de départ différé', '-30% scales\n-30% air\nNo deep start'), 'tresorier'),
+  explorateur(Tr('Explorateur', 'Explorer'), Tr('+100 % XP\n+25 % air\n+25 % vitesse de descente', '+100% XP\n+25% air\n+25% sinking speed'),
+      Tr('-50 % or des poissons\n-50 % écailles\n-30 % poissons dans la mer', '-50% fish gold\n-50% scales\n-30% fish in the sea'), 'vigie'),
   chasseur(
       Tr('Chasseur', 'Hunter'),
-      Tr('Hameçons ×2\nMini-jeux 10 % plus lents (hors Apex)\n+50 % de chance de variante',
-          'Hooks ×2\nMini-games 10% slower (not Apex)\n+50% variant chance'),
-      Tr('-50 % d\'XP\n-50 % d\'or des poissons', '-50% XP\n-50% fish gold'),
+      Tr('+100 % hameçons\n+10 % facilité de ferrage et de combat (hors Apex)\n+50 % chance de variante',
+          '+100% hooks\n+10% easier reeling and fights (not Apex)\n+50% variant chance'),
+      Tr('-50 % XP\n-50 % or des poissons', '-50% XP\n-50% fish gold'),
       'harponneur'),
   aucune(Tr('Aucune voie', 'No path'), Tr('Aucun bonus, aucun malus', 'No bonus, no penalty'), Tr('', ''), null);
 
