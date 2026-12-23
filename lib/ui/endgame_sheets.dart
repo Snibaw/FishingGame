@@ -86,7 +86,7 @@ Future<void> showPrepareSheet(BuildContext context, Player player, {required Voi
         return Padding(
           padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(tr('Préparer la plongée', 'Prepare the dive'), style: Sea.titleStyle, textAlign: TextAlign.center),
+            SheetTitle(tr('Préparer la plongée', 'Prepare the dive')),
             if (player.oaths.isNotEmpty)
               Container(
                 margin: const EdgeInsets.only(top: 10),
@@ -676,7 +676,7 @@ class _AquariumFishPickerState extends State<_AquariumFishPicker> {
       Padding(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(tr('Choisir un poisson', 'Choose a fish'), style: Sea.titleStyle),
+          SheetTitle(tr('Choisir un poisson', 'Choose a fish')),
           const SizedBox(height: 8),
           TextField(
             controller: _searchCtrl,
@@ -1973,7 +1973,8 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
 
         return Column(children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+            // À gauche, la place de la croix.
+            padding: const EdgeInsets.fromLTRB(38, 8, 12, 6),
             child: Row(children: [
               const GameIcon('bathyscaphe', size: 28),
               const SizedBox(width: 8),

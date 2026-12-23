@@ -428,12 +428,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           mutation: h.mutation,
           isDaily: player.dailyActive && h.species.id == daily.id,
           // Chaque ascension : +50 % d'or et d'XP, +25 % d'écailles. Boss Apex : +150 % XP.
-          xpMult: outcome.team * fx.xpMult * h.xpMult * player.ascensionGoldMult * soul * (h.species.boss && player.apexMode ? 2.5 : 1),
+          xpMult: outcome.team * fx.xpMult * h.xpMult * player.masteryXpOf(h.species.id) * player.ascensionGoldMult * soul * (h.species.boss && player.apexMode ? 2.5 : 1),
           scaleMult: outcome.team *
               fx.scaleMult *
               player.ascensionScaleMult *
               (h.species.world == 2 && (h.species.boss || h.variant != Variant.normal) ? 1 + fx.emberScales : 1) *
-              masteryScaleMult(player.bestiary[h.species.id]?.count ?? 0) *
               soul *
               (h.species.boss ? fx.bossLoot * (outcome.wandererCaught ? wandererLoot : 1) : 1),
           extraScales: fx.flatScales * outcome.team,

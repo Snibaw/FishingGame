@@ -118,8 +118,11 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Cartes :** cinq niveaux au plus, montés avec des doublons et des perles. 10 emplacements, plus 2 par ascension, sans jamais dépasser le
   nombre de cartes qui peuvent servir en même temps (58, plus les cartes de coop possédées).
   Une carte de zone ou de famille sert dans les quatre mondes.
+- **Maîtrise (`lib/data/daily.dart`) :** poisson, 5 étoiles à 3, 10, 25, 35 et 50 prises (+20 % d’or, +30 % de mutation,
+  prise éclair, prise éclair parfaite, variantes ×2). Boss, 3 étoiles à 3, 10 et 30 prises (+20 % d’or, +30 % de mutation,
+  +100 % d’XP).
 - **Ferrage :** une espèce à 3 étoiles de maîtrise se ferre d’un seul geste (prise éclair). Sans sortir de la zone, prise parfaite :
-  +25 % d’or. À 4 étoiles, la prise éclair est toujours parfaite. Après la plongée, le bilan complet (une fenêtre
+  +25 % d’or sur toute la grappe. À 4 étoiles, la prise éclair est toujours parfaite. Après la plongée, le bilan complet (une fenêtre
   après l’autre). Le réglage « Bilan de plongée réduit » le remplace par un seul écran : prises qui défilent, niveau et gains
   fixes, « OK » (retour au bateau) puis « Replonger ».
 - **Échangeur :** écailles vers or uniquement, ouvert quand toutes les améliorations achetables de la canne du monde en cours sont au maximum, au cours ×2,5. L'or échangé ne compte ni dans les records ni dans les quêtes.

@@ -135,6 +135,8 @@ class _CardsBodyState extends State<_CardsBody> {
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                 sliver: SliverList.list(children: [
                   Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    // À droite de la croix.
+                    const SizedBox(width: 34),
                     Text(tr('Cartes', 'Cards'), style: Sea.titleStyle),
                     const Spacer(),
                     Padding(

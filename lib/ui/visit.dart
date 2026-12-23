@@ -257,7 +257,7 @@ Future<void> fishGrid(BuildContext context, String title, List<Widget> tiles) {
     wallet: false,
     builder: (_) => TallSheet(
       builder: (_, scroll) => CustomScrollView(controller: scroll, slivers: [
-        SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(14, 10, 14, 12), child: Text(title, style: Sea.titleStyle, textAlign: TextAlign.center))),
+        SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(14, 10, 14, 12), child: SheetTitle(title))),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
           sliver: SliverGrid.builder(

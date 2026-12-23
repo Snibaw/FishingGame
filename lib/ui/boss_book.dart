@@ -31,13 +31,20 @@ Future<void> showBossBook(BuildContext context, Player player, {int? world, bool
         builder: (ctx, set) {
           final (got, all) = player.bossStarsOf(w, sunken: sunken);
           return ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(12, 10, 12, 16), children: [
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text(test ? tr('Essayer un boss', 'Try a boss') : (sunken == true ? tr('Boss engloutis', 'Sunken bosses') : 'Boss'), style: Sea.titleStyle),
-              if (!test) ...[
-                const SizedBox(width: 14),
-                BossStarCount(got, all),
-              ],
-            ]),
+            // De chaque côté, la place de la croix.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 28),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(test ? tr('Essayer un boss', 'Try a boss') : (sunken == true ? tr('Boss engloutis', 'Sunken bosses') : 'Boss'), style: Sea.titleStyle),
+                  if (!test) ...[
+                    const SizedBox(width: 14),
+                    BossStarCount(got, all),
+                  ],
+                ]),
+              ),
+            ),
             const SizedBox(height: 10),
             if (worlds.length > 1) ...[
               Tabs(labels: [for (final w in worlds) names[w]], selected: worlds.indexOf(w), onTap: (i) => set(() => w = worlds[i])),

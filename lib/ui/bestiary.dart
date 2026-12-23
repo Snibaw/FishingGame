@@ -37,8 +37,8 @@ Future<void> _open(BuildContext context, Widget page) => Navigator.of(context).p
 const _sea = LinearGradient(
   begin: Alignment.topCenter,
   end: Alignment.bottomCenter,
-  colors: [Color(0xFF8FD3EC), Color(0xFF3B93BD), Color(0xFF13557F), Color(0xFF072A47)],
-  stops: [0, 0.4, 0.75, 1],
+  colors: [Color(0xFF8FD3EC), Color(0xFF3B93BD), Color(0xFF1B6C98)],
+  stops: [0, 0.5, 1],
 );
 
 const _shadow = [Shadow(color: Color(0x99052338), offset: Offset(0, 2), blurRadius: 3)];
@@ -188,7 +188,7 @@ class _BestiaryPageState extends State<_BestiaryPage> {
                   SizedBox(
                     width: 92,
                     child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                      _tool('globe', tr('Carte des régions', 'Map of the regions'), () => showRegionMap(context, player)),
+                      _tool('globe', tr('Carte des régions', 'Map of the regions'), () => showRegionMap(context, player, world: _world)),
                       _tool('aquarium', tr('Exemple d\'espèce et de variante', 'Species and variant example'), () => showAquarium(context, player)),
                     ]),
                   ),
@@ -343,27 +343,7 @@ class _RegionsState extends State<_Regions> with AutomaticKeepAliveClientMixin {
           ]),
         ),
       ),
-      _chest(context, player, zone),
-      Container(
-        width: double.infinity,
-        margin: const EdgeInsets.fromLTRB(10, 2, 10, 6),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(color: const Color(0xFF052338), borderRadius: BorderRadius.circular(12)),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(children: [
-            for (final r in Rarity.values)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Row(children: [
-                  Container(width: 9, height: 9, decoration: BoxDecoration(color: r.color, shape: BoxShape.circle)),
-                  const SizedBox(width: 3),
-                  Text(r.label, style: _serif(11)),
-                ]),
-              ),
-          ]),
-        ),
-      ),
+      Padding(padding: const EdgeInsets.only(bottom: 8), child: _chest(player, zone)),
     ]);
   }
 
@@ -417,41 +397,22 @@ class _RegionsState extends State<_Regions> with AutomaticKeepAliveClientMixin {
   }
 
   /// Le coffre de la région : toutes ses espèces (sans les boss) attrapées = écailles et un tirage de carte.
-  Widget _chest(BuildContext context, Player player, Zone z) {
+  Widget _chest(Player player, Zone z) {
     final list = Player.speciesOfZone(z);
     final got = list.where((s) => player.bestiary[s.id]?.claimed ?? false).length;
     final done = player.zoneCollections.contains(z.name);
     final ready = player.zoneCollectionClaimable(z);
-    final scales = Player.zoneCollectionScales(z);
     void tap() {
-      if (ready) {
-        Feel.play(Sfx.coffre);
-        Feel.medium();
-        player.claimZoneCollection(z);
-        return;
-      }
-      Feel.play(Sfx.clic);
-      showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          content: Text(
-            done
-                ? tr('Tu as déjà ramassé ce coffre.', 'You have already collected this chest.')
-                : tr('Attrape tous les poissons de la région (sans les boss) pour l\'ouvrir : $scales écailles et une carte.',
-                    'Catch every fish of the area (bosses aside) to open it: $scales scales and a card.'),
-            textAlign: TextAlign.center,
-            style: _serif(16, Sea.ink),
-          ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
-        ),
-      );
+      Feel.play(Sfx.coffre);
+      Feel.medium();
+      player.claimZoneCollection(z);
     }
 
     return Padding(
       padding: const EdgeInsets.only(top: 2),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: tap,
+        onTap: ready ? tap : null,
         child: Container(
           height: 36,
           padding: const EdgeInsets.fromLTRB(8, 0, 14, 0),
@@ -550,7 +511,7 @@ class _TileState extends State<_Tile> with SingleTickerProviderStateMixin {
             ),
             if (shown) ...[
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                for (var i = 0; i < masterySteps.length; i++) GameIcon(i < masteryStars(e.count) ? 'coop_etoile' : 'coop_etoile_vide', size: 17),
+                for (var i = 0; i < masteryStepsOf(s).length; i++) GameIcon(i < masteryStars(s, e.count) ? 'coop_etoile' : 'coop_etoile_vide', size: 17),
               ]),
               if (s.hasVariants) ...[
                 const SizedBox(height: 3),
@@ -649,10 +610,8 @@ class _SpeciesPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = species;
     final zone = Zone.at(s.boss ? s.minDepth - 1 : s.minDepth, s.world);
-    final top = Color.lerp(zone.color, const Color(0xFF8FD3EC), 0.8)!;
-    final bottom = Color.lerp(zone.color, const Color(0xFF3B93BD), 0.6)!;
-    return DecoratedBox(
-      decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [top, bottom])),
+    return _Sea(
+      color: zone.color,
       child: SafeArea(
         child: ListenableBuilder(
           listenable: player,
@@ -700,7 +659,7 @@ class _SpeciesPage extends StatelessWidget {
 
   Widget _water(BuildContext context, BestiaryEntry e) {
     final s = species;
-    final stars = masteryStars(e.count);
+    final stars = masteryStars(s, e.count);
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
@@ -723,41 +682,28 @@ class _SpeciesPage extends StatelessWidget {
           const SizedBox(width: BackArrow.size),
         ]),
       ),
-      Stack(alignment: Alignment.bottomCenter, children: [
-        // Le fond dessiné pour la fiche ; en attendant, celui de la mer, entier.
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: Image.asset('assets/sprites/fiche_fond.webp',
-              fit: BoxFit.fitWidth,
-              errorBuilder: (_, _, _) => Image.asset('assets/sprites/seabed.webp', fit: BoxFit.fitWidth)),
+      SizedBox(
+        height: 190,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: FittedBox(fit: BoxFit.scaleDown, child: FishIcon(species: s, size: 330)),
         ),
-        Column(children: [
-          SizedBox(
-            height: 190,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: FittedBox(fit: BoxFit.scaleDown, child: FishIcon(species: s, size: 330)),
-            ),
-          ),
-          // Les étoiles s'expliquent d'un toucher.
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              Feel.select();
-              showMasterySheet(context, s, e.count);
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                for (var i = 0; i < masterySteps.length; i++) GameIcon(i < stars ? 'coop_etoile' : 'coop_etoile_vide', size: 32),
-              ]),
-            ),
-          ),
-          const SizedBox(height: 40),
-        ]),
-      ]),
+      ),
+      // Les étoiles s'expliquent d'un toucher.
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          Feel.select();
+          showMasterySheet(context, s, e.count);
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            for (var i = 0; i < masteryStepsOf(s).length; i++) GameIcon(i < stars ? 'coop_etoile' : 'coop_etoile_vide', size: 32),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 40),
     ]);
   }
 
@@ -843,4 +789,77 @@ class _SpeciesPage extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// L'eau d'une région derrière la fiche : sa couleur, des rais de lumière qui oscillent et des bulles qui montent.
+class _Sea extends StatefulWidget {
+  const _Sea({required this.color, required this.child});
+
+  final Color color;
+  final Widget child;
+
+  @override
+  State<_Sea> createState() => _SeaState();
+}
+
+class _SeaState extends State<_Sea> with SingleTickerProviderStateMixin {
+  late final AnimationController _anim = AnimationController(vsync: this, duration: const Duration(seconds: 12))..repeat();
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color.lerp(widget.color, Colors.white, 0.25)!, Color.lerp(widget.color, Colors.black, 0.25)!],
+          ),
+        ),
+        child: Stack(children: [
+          Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _SeaPainter(_anim)))),
+          Positioned.fill(child: widget.child),
+        ]),
+      );
+}
+
+class _SeaPainter extends CustomPainter {
+  _SeaPainter(this.anim) : super(repaint: anim);
+  final Animation<double> anim;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = anim.value, w = size.width, h = size.height;
+    final ray = Paint()
+      ..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x33FFFFFF), Color(0x00FFFFFF)])
+          .createShader(Rect.fromLTWH(0, 0, w, h * 0.7));
+    for (var i = 0; i < 3; i++) {
+      final x = w * (0.2 + 0.3 * i) + sin(2 * pi * t + i * 2.1) * 18;
+      canvas.drawPath(
+          Path()
+            ..moveTo(x - 14, 0)
+            ..lineTo(x + 14, 0)
+            ..lineTo(x - 30, h * 0.7)
+            ..lineTo(x - 100, h * 0.7)
+            ..close(),
+          ray);
+    }
+    final bubble = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = const Color(0x55FFFFFF);
+    for (var i = 0; i < 12; i++) {
+      // Chaque bulle fait un nombre entier de montées par boucle : pas de saut quand elle recommence.
+      final up = (t * (1 + i % 3) + i * 0.618) % 1;
+      final x = w * ((i * 0.381 + 0.07) % 1) + sin(2 * pi * (up * 2 + i * 0.3)) * 7;
+      canvas.drawCircle(Offset(x, h * (1.04 - up * 1.1)), 2.5 + (i % 4) * 1.6, bubble);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SeaPainter old) => false;
 }

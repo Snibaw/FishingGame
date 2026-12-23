@@ -132,13 +132,19 @@ void main() {
     }
   });
 
-  test('maîtrise : une étoile à 3, 10, 25, 50 et 100 prises', () {
-    expect(masteryStars(2), 0);
-    expect(masteryStars(3), 1);
-    expect(masteryStars(100), 5);
-    expect(masteryMult(10), closeTo(1.2, 1e-9));
-    expect(masteryVariantMult(99), 1);
-    expect(masteryVariantMult(100), 2);
+  test('maîtrise : 5 étoiles pour un poisson, 3 pour un boss', () {
+    final fish = allSpecies.firstWhere((s) => !s.boss);
+    final boss = allSpecies.firstWhere((s) => s.boss);
+    expect(masteryStars(fish, 2), 0);
+    expect(masteryStars(fish, 3), 1);
+    expect(masteryStars(fish, 50), 5);
+    expect(masteryStars(boss, 30), 3);
+    expect(masteryMult(fish, 10), closeTo(1.2, 1e-9));
+    expect(masteryMult(boss, 30), closeTo(1.2, 1e-9));
+    expect(masteryXpMult(boss, 30), closeTo(2, 1e-9));
+    expect(masteryMutationMult(fish, 10), closeTo(1.3, 1e-9));
+    expect(masteryVariantMult(fish, 49), 1);
+    expect(masteryVariantMult(fish, 50), 2);
   });
 
   test('une carte au niveau maximum ou sans niveaux ne revient plus', () {

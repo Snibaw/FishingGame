@@ -485,6 +485,20 @@ class _Glyph extends CustomPainter {
   bool shouldRepaint(_Glyph old) => old.arrow != arrow || old.color != color;
 }
 
+/// Titre d'une fenêtre : centré, avec la place de la croix de chaque côté. Un titre long rétrécit au lieu de
+/// passer dessous.
+class SheetTitle extends StatelessWidget {
+  const SheetTitle(this.text, {super.key, this.style = Sea.titleStyle});
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: FittedBox(fit: BoxFit.scaleDown, child: Text(text, style: style)),
+      );
+}
+
 /// Un panneau et sa croix, dans le coin en haut à gauche.
 class ClosablePanel extends StatelessWidget {
   const ClosablePanel({super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(8, 16, 8, 0), this.onDark = false});

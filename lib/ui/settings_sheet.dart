@@ -105,7 +105,7 @@ Widget _page(String title, List<Widget> children) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [Text(title, style: Sea.titleStyle, textAlign: TextAlign.center), ...children],
+          children: [SheetTitle(title), ...children],
         ),
       ),
     );

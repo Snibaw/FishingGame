@@ -110,14 +110,19 @@ enum Bait {
       };
 }
 
-/// Maîtrise d'une espèce : une étoile à 3, 10, 25, 50 et 100 prises
-/// (un joueur très avancé a moins de 1 000 prises pour 157 espèces).
-/// ★1-3 : +10 % d'or par étoile ; ★4 : +15 % écailles et prise éclair parfaite ; ★5 : chance de variante ×2 sur l'espèce.
-const masterySteps = [3, 10, 25, 50, 100];
-int masteryStars(int count) => masterySteps.where((s) => count >= s).length;
-double masteryMult(int count) => 1 + 0.1 * (masteryStars(count) > 3 ? 3 : masteryStars(count));
-double masteryScaleMult(int count) => masteryStars(count) >= 4 ? 1.15 : 1.0;
-double masteryVariantMult(int count) => masteryStars(count) >= 5 ? 2.0 : 1.0;
+/// Maîtrise d'une espèce : des étoiles selon le nombre de prises (Romain, 23/12).
+/// Poisson : ★1 +20 % d'or, ★2 +30 % de chances de mutation, ★3 prise éclair, ★4 prise éclair parfaite,
+/// ★5 chance de variante ×2. Boss (3 étoiles) : ★1 +20 % d'or, ★2 mutation, ★3 +100 % d'XP.
+const fishMasterySteps = [3, 10, 25, 35, 50];
+const bossMasterySteps = [3, 10, 30];
+List<int> masteryStepsOf(Species s) => s.boss ? bossMasterySteps : fishMasterySteps;
+int masteryStars(Species s, int count) => masteryStepsOf(s).where((n) => count >= n).length;
+
+const masteryGoldBonus = 0.2, masteryMutationBonus = 0.3, bossMaxXpBonus = 1.0;
+double masteryMult(Species s, int count) => masteryStars(s, count) >= 1 ? 1 + masteryGoldBonus : 1.0;
+double masteryXpMult(Species s, int count) => s.boss && masteryStars(s, count) >= 3 ? 1 + bossMaxXpBonus : 1.0;
+double masteryMutationMult(Species s, int count) => masteryStars(s, count) >= 2 ? 1 + masteryMutationBonus : 1.0;
+double masteryVariantMult(Species s, int count) => !s.boss && masteryStars(s, count) >= 5 ? 2.0 : 1.0;
 
 /// Prise éclair : à partir de cette maîtrise, un poisson ordinaire se ferre d'un seul geste.
 const eclairStars = 3;

@@ -174,7 +174,7 @@ extension DiveSetup on Player {
     final ouroBonus = activeMascots.contains(Mascot.ouroboros) ? 1 + 0.02 * mascotLevel(Mascot.ouroboros) : 1.0;
     fx.masteredVariants = {
       for (final e in bestiary.entries)
-        if (masteryVariantMult(e.value.count) > 1) e.key,
+        if (masteryVariantMult(speciesById(e.key), e.value.count) > 1) e.key,
     };
     // Cartes de coop.
     fx.xpMult *= 1 + fx.teamXp * min(4, Crew.instance.aboard.length);
