@@ -543,15 +543,19 @@ class Player extends ChangeNotifier {
     return max(1, raw.round());
   }
 
+  /// Le changeur rapporte bien plus que le cours brut, pour compenser son ouverture tardive (Romain, 23/12).
+  static const double exchangerBonus = 2.5;
+
   /// Or reçu pour [scalesAmount] écailles, au cours du moment.
   int exchangeGain(int scalesAmount) {
     if (scalesAmount <= 0) return 0;
-    final raw = scalesAmount * max(1.0, currentExchangerRate);
+    final raw = scalesAmount * max(1.0, currentExchangerRate) * exchangerBonus;
     return (!raw.isFinite || raw >= Upgrade.maxSafeGold) ? Upgrade.maxSafeGold : max(1, raw.round());
   }
 
-  /// Le changeur ferme tant qu'un défi d'ascension est en cours : pas d'or contre des écailles.
-  bool get exchangerClosed => oaths.isNotEmpty;
+  /// Le changeur n'ouvre qu'une fois la canne du monde en cours surchargée (sinon on surcharge sa canne en début
+  /// de monde sans avoir pêché, Romain) ; il ferme aussi pendant un défi d'ascension.
+  bool get exchangerClosed => oaths.isNotEmpty || currentRodOvercharge == 0;
 
   bool exchangeScalesForGold(int scalesAmount) {
     if (exchangerClosed || scalesAmount <= 0 || scales < scalesAmount) return false;

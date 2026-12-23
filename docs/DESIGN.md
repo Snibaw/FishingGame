@@ -122,7 +122,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   +25 % d’or. À 4 étoiles, la prise éclair est toujours parfaite. Après la plongée, le bilan complet (une fenêtre
   après l’autre). Le réglage « Bilan de plongée réduit » le remplace par un seul écran : prises qui défilent, niveau et gains
   fixes, « OK » (retour au bateau) puis « Replonger ».
-- **Échangeur :** écailles vers or uniquement. L'or échangé ne compte ni dans les records ni dans les quêtes.
+- **Échangeur :** écailles vers or uniquement, ouvert après la 1re Surcharge de canne du monde en cours, au cours ×2,5. L'or échangé ne compte ni dans les records ni dans les quêtes.
 - **Quêtes :** trois par jour plus un bonus ; elles remplacent aussi les contrats. Les récompenses suivent la
   meilleure plongée du cycle dans le monde en cours.
 - **Voies (`Voie` de `lib/data/endgame.dart`) :** Marchand, Explorateur ou Chasseur, choisie en faisant l'ascension sur un

@@ -670,13 +670,17 @@ class _UpgradeBox extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(upgrade.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 19)),
-              Text(upgrade.description, style: const TextStyle(color: Sea.inkSoft, fontSize: 14)),
+              FitText(upgrade.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 19)),
+              FitText(upgrade.description, lines: 2, style: const TextStyle(color: Sea.inkSoft, fontSize: 14)),
             ]),
           ),
           const SizedBox(width: 8),
-          Text(tr('Niv. $lv/${BoatUpgrade.maxLevel}', 'Lv. $lv/${BoatUpgrade.maxLevel}'),
-              style: const TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w900, fontSize: 15)),
+          // Largeur fixe : passer de 9 à 10 ne déplace rien.
+          SizedBox(
+            width: 76,
+            child: FitText(tr('Niv. $lv/${BoatUpgrade.maxLevel}', 'Lv. $lv/${BoatUpgrade.maxLevel}'),
+                align: TextAlign.center, style: const TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w900, fontSize: 15)),
+          ),
         ]),
         const SizedBox(height: 10),
         // Niveaux : une case par niveau.
@@ -699,16 +703,15 @@ class _UpgradeBox extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(color: Sea.rowA, borderRadius: BorderRadius.circular(12)),
           child: maxed
-              ? Text(now, textAlign: TextAlign.center, style: valueStyle.copyWith(color: Sea.teal))
+              ? FitText(now, align: TextAlign.center, style: valueStyle.copyWith(color: Sea.teal))
               : Row(children: [
-                  Expanded(child: Text(now, textAlign: TextAlign.center, style: valueStyle)),
+                  Expanded(child: FitText(now, align: TextAlign.center, style: valueStyle)),
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 6),
                     child: Icon(Icons.arrow_forward_rounded, color: Sea.teal, size: 24),
                   ),
                   Expanded(
-                    child: Text(next,
-                        textAlign: TextAlign.center, style: valueStyle.copyWith(color: Sea.teal, fontWeight: FontWeight.w900)),
+                    child: FitText(next, align: TextAlign.center, style: valueStyle.copyWith(color: Sea.teal, fontWeight: FontWeight.w900)),
                   ),
                 ]),
         ),
@@ -717,7 +720,7 @@ class _UpgradeBox extends StatelessWidget {
         _diveBonus(maxed),
         const SizedBox(height: 12),
         if (maxed)
-          Center(child: Text(tr('Niveau maximum', 'Max level'), style: TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w900, fontSize: 16)))
+          SizedBox(height: 50, child: Center(child: Text(tr('Niveau maximum', 'Max level'), style: TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w900, fontSize: 16))))
         else
           SizedBox(
             height: 50,
@@ -734,7 +737,7 @@ class _UpgradeBox extends StatelessWidget {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
               onPressed: onTap,
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
+              child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Text(tr('Améliorer', 'Upgrade'), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
                 const SizedBox(width: 12),
                 Text(shortNumber(player.boatUpgradeCost(boat, upgrade)), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
@@ -746,7 +749,7 @@ class _UpgradeBox extends StatelessWidget {
                   const SizedBox(width: 4),
                   const GameIcon('pearl', size: 20),
                 ],
-              ]),
+              ])),
               ),
             ),
           ),
@@ -763,7 +766,7 @@ class _UpgradeBox extends StatelessWidget {
       child: Column(children: [
         Text(tr('En plongée (toute la flotte)', 'When diving (whole fleet)'), style: TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w900, fontSize: 13)),
         const SizedBox(height: 2),
-        Text.rich(
+        FitText.rich(
           TextSpan(style: base, children: [
             TextSpan(text: BoatUpgrade.diveEffect(upgrade, total)),
             if (!maxed) ...[
@@ -773,7 +776,7 @@ class _UpgradeBox extends StatelessWidget {
                   style: const TextStyle(color: Sea.teal, fontWeight: FontWeight.w900)),
             ],
           ]),
-          textAlign: TextAlign.center,
+          align: TextAlign.center,
         ),
       ]),
     );

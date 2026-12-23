@@ -524,7 +524,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                               ),
                             )
                           else
-                            const Text('Max', style: TextStyle(color: Sea.teal, fontWeight: FontWeight.w900, fontSize: 12)),
+                            const SizedBox(height: 36, child: Center(child: Text('Max', style: TextStyle(color: Sea.teal, fontWeight: FontWeight.w900, fontSize: 12)))),
                         ],
                       ),
                     );
@@ -1605,9 +1605,10 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                           ],
                         ]),
                         const SizedBox(height: 4),
-                        Text(
+                        FitText(
                           unlocked ? _view.descriptionAt(lv) : tr('Débloqué à l\'Ascension\u00A0${_view.ascensions}', 'Unlocked at Ascension\u00A0${_view.ascensions}'),
-                          textAlign: TextAlign.center,
+                          lines: 3,
+                          align: TextAlign.center,
                           style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w700),
                         ),
                         const SizedBox(height: 8),
@@ -1616,9 +1617,9 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                             Icon(Icons.star_rounded, color: i < lv ? Sea.gold : const Color(0x337D4E24), size: 26),
                         ]),
                         const SizedBox(height: 10),
-                        Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 8, children: [
-                          if (lv > 0)
-                            FilledButton.icon(
+                        SizedBox(height: 48, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          // Deux places fixes : adopter ou finir d'améliorer ne déplace aucun bouton.
+                          Expanded(child: lv == 0 ? const SizedBox() : Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: FilledButton.icon(
                               style: FilledButton.styleFrom(
                                 backgroundColor: active ? Sea.teal : const Color(0xFF607D8B),
                                 foregroundColor: Colors.white,
@@ -1628,11 +1629,9 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                                 p.selectMascot(active ? null : _view);
                               },
                               icon: Icon(active ? Icons.check_circle_rounded : Icons.sailing_rounded, size: 18),
-                              label: Text(active ? tr('Embarqué', 'Aboard') : tr('Embarquer', 'Take aboard'), style: const TextStyle(fontWeight: FontWeight.w900)),
-                            ),
-                          if (lv < Mascot.maxLevel && unlocked)
-                            HoldToRepeat(
-                              key: ValueKey(_view),
+                              label: FittedBox(fit: BoxFit.scaleDown, child: Text(active ? tr('Embarqué', 'Aboard') : tr('Embarquer', 'Take aboard'), style: const TextStyle(fontWeight: FontWeight.w900))),
+                            ))),
+                          Expanded(key: ValueKey(_view), child: lv >= Mascot.maxLevel || !unlocked ? const SizedBox() : Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: HoldToRepeat(
                               can: () => p.mascotLevel(_view) < Mascot.maxLevel && p.gold >= p.mascotCost(_view) && p.blackNacre >= p.mascotNacre(_view),
                               act: () {
                                 Feel.play(Sfx.pieces);
@@ -1642,7 +1641,7 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                               style: FilledButton.styleFrom(backgroundColor: Sea.coral, foregroundColor: Colors.white),
                               onPressed: onTap,
                               icon: const GameIcon('coin', size: 18),
-                              label: Row(mainAxisSize: MainAxisSize.min, children: [
+                              label: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [
                                 Text(
                                   tr('${lv == 0 ? 'Adopter' : 'Niv. ${lv + 1}'} / ${_fmt(p.mascotCost(_view))}', '${lv == 0 ? 'Adopt' : 'Lv. ${lv + 1}'} / ${_fmt(p.mascotCost(_view))}'),
                                   style: const TextStyle(fontWeight: FontWeight.w900),
@@ -1653,10 +1652,10 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                                   const SizedBox(width: 2),
                                   Text('${p.mascotNacre(_view)}', style: const TextStyle(fontWeight: FontWeight.w900)),
                                 ],
-                              ]),
+                              ])),
                               ),
-                            ),
-                        ]),
+                            ))),
+                        ])),
                       ]),
                     ),
                   ],
@@ -2440,7 +2439,7 @@ class _MonumentCard extends StatelessWidget {
                 children: [
                   Row(children: [
                     Expanded(
-                      child: Text(
+                      child: FitText(
                         monument.label,
                         style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 18, height: 1.1),
                       ),
@@ -2453,15 +2452,21 @@ class _MonumentCard extends StatelessWidget {
                       ),
                   ]),
                   const SizedBox(height: 6),
-                  Text(
+                  FitText(
                     monument.descriptionAt(lv),
+                    lines: 4,
                     style: const TextStyle(color: Sea.inkSoft, fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.25),
                   ),
                   const SizedBox(height: 12),
                   if (maxed)
-                    Text(
-                      tr('Monument au maximum', 'Monument at max level'),
-                      style: TextStyle(color: Color(0xFF11998D), fontWeight: FontWeight.w900, fontSize: 12),
+                    SizedBox(
+                      height: 40,
+                      child: Center(
+                        child: Text(
+                          tr('Monument au maximum', 'Monument at max level'),
+                          style: TextStyle(color: Color(0xFF11998D), fontWeight: FontWeight.w900, fontSize: 12),
+                        ),
+                      ),
                     )
                   else
                     SizedBox(

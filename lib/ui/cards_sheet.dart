@@ -837,6 +837,14 @@ Future<void> showCardDetail(BuildContext context, Player player, CardDef c,
                                 }
                               : null,
                         ),
+                        )
+                      // Carte au maximum : la place du bouton reste, les autres ne bougent pas.
+                      else if (c.maxLevel > 1 && player.cards.contains(c.id))
+                        SizedBox(
+                          height: 58 * 1.08,
+                          child: Center(
+                            child: Text(tr('Niveau maximum', 'Max level'), style: const TextStyle(color: Sea.gold, fontWeight: FontWeight.w900, fontSize: 18)),
+                          ),
                         ),
                       if (Player.usesSlot(c)) ...[
                         const SizedBox(height: 12),

@@ -312,78 +312,92 @@ class _UpgradeTile extends StatelessWidget {
                 : null;
     final cost = player.upgradeCost(upgrade);
     final isNew = !player.seenUpgrades.contains(upgrade.name);
+    // Au-delà du dernier effet utile, la surcharge ne donne plus que de l'or : on n'écrit que ça.
+    final beyond = upgrade.overflowAt(lvl + 1) > 0;
+    String goldBonus(int level) => '+${(upgrade.overflowAt(level) * 100).round()}$pct';
+    final effect = maxed
+        ? upgrade.effectAt(lvl)
+        : beyond
+            ? tr('${goldBonus(lvl)}  »  ${goldBonus(lvl + 1)} d\'or', '${goldBonus(lvl)}  »  ${goldBonus(lvl + 1)} gold')
+            : '${upgrade.effectValue(lvl)}  »  ${upgrade.effectValue(lvl + 1)}${upgrade.effectUnit}';
     return Stack(clipBehavior: Clip.none, children: [
       Card(
       color: over ? const Color(0xFFFFF8E1) : const Color(0xFFF0FBFB),
       child: Padding(
         padding: const EdgeInsets.all(12),
-        child: Row(
+        // Toutes les cases ont la même taille et le bouton ne bouge jamais, quels que soient les chiffres.
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: over ? const [Color(0xFFFFC94D), Color(0xFFE08A1A)] : const [Color(0xFF2CC5C0), Color(0xFF0F7E95)]),
-                borderRadius: BorderRadius.circular(14),
+            Row(children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: over ? const [Color(0xFFFFC94D), Color(0xFFE08A1A)] : const [Color(0xFF2CC5C0), Color(0xFF0F7E95)]),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(_upgradeIcons[upgrade] ?? Icons.build_rounded, color: Colors.white, size: 31),
               ),
-              child: Icon(_upgradeIcons[upgrade] ?? Icons.build_rounded, color: Colors.white, size: 31),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text.rich(TextSpan(children: [
-                    TextSpan(text: upgrade.label, style: const TextStyle(fontWeight: FontWeight.bold, color: Sea.ink, fontSize: 16)),
-                    TextSpan(
-                        text: over ? tr('   Surcharge +${lvl - upgrade.maxLevel}', '   Overcharge +${lvl - upgrade.maxLevel}') : tr('   niv. $lvl/${upgrade.maxLevel}', '   lv. $lvl/${upgrade.maxLevel}'),
-                        style: TextStyle(color: over ? Sea.coral : Sea.inkSoft, fontSize: 13, fontWeight: over ? FontWeight.w800 : FontWeight.normal)),
-                  ])),
-                  Text(upgrade.description, style: const TextStyle(color: Sea.inkSoft)),
-                  const SizedBox(height: 4),
-                  Text(
-                    maxed ? upgrade.effectAt(lvl) : '${upgrade.effectValue(lvl)}  »  ${upgrade.effectValue(lvl + 1)}${upgrade.effectUnit}',
-                    style: const TextStyle(color: Color(0xFF0F8EA0), fontWeight: FontWeight.w800),
-                  ),
-                  if (!over) ...[
-                    const SizedBox(height: 6),
-                    ProgressLine(value: lvl / max(1, upgrade.maxLevel)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    FitText(upgrade.label, style: const TextStyle(fontWeight: FontWeight.bold, color: Sea.ink, fontSize: 16)),
+                    FitText(
+                      over ? tr('Surcharge +${lvl - upgrade.maxLevel}', 'Overcharge +${lvl - upgrade.maxLevel}') : tr('niv. $lvl/${upgrade.maxLevel}', 'lv. $lvl/${upgrade.maxLevel}'),
+                      style: TextStyle(color: over ? Sea.coral : Sea.inkSoft, fontSize: 13, fontWeight: over ? FontWeight.w800 : FontWeight.normal),
+                    ),
                   ],
-                ],
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            HoldToRepeat(
-              can: () => player.canBuy(upgrade),
-              // La rafale s'arrête au dernier niveau normal : la surcharge se paie un toucher à la fois (Romain).
-              repeats: () => player.levelOf(upgrade) < upgrade.maxLevel,
-              act: () {
-                player.buy(upgrade);
-                Feel.select();
-                Feel.play(Sfx.clic, volume: 0.4);
-              },
-              builder: (onTap) => FilledButton(
-                onPressed: onTap,
-                style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
-                child: maxed
-                    ? const Text('Max')
-                    : lock != null
-                        // Cadenas : ce qui manque pour l'acheter.
-                        ? Row(mainAxisSize: MainAxisSize.min, children: [
-                            const Icon(Icons.lock_rounded, size: 16),
-                            const SizedBox(width: 4),
-                            Text(lock),
-                          ])
-                    : Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text(_short(cost)),
-                        const SizedBox(width: 4),
-                        const GameIcon('coin', size: 18),
-                      ]),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 108,
+                child: HoldToRepeat(
+                  can: () => player.canBuy(upgrade),
+                  // La rafale s'arrête en arrivant à la surcharge ; un nouvel appui long continue sans fin.
+                  stage: () => player.levelOf(upgrade) >= upgrade.maxLevel,
+                  act: () {
+                    player.buy(upgrade);
+                    Feel.select();
+                    Feel.play(Sfx.clic, volume: 0.4);
+                  },
+                  builder: (onTap) => FilledButton(
+                    onPressed: onTap,
+                    style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: maxed
+                          ? const Text('Max')
+                          : lock != null
+                              // Cadenas : ce qui manque pour l'acheter.
+                              ? Row(mainAxisSize: MainAxisSize.min, children: [
+                                  const Icon(Icons.lock_rounded, size: 16),
+                                  const SizedBox(width: 4),
+                                  Text(lock),
+                                ])
+                              : Row(mainAxisSize: MainAxisSize.min, children: [
+                                  Text(_short(cost)),
+                                  const SizedBox(width: 4),
+                                  const GameIcon('coin', size: 18),
+                                ]),
+                    ),
+                  ),
+                ),
               ),
-            ),
+            ]),
+            const SizedBox(height: 8),
+            FitText(effect, style: const TextStyle(color: Color(0xFF0F8EA0), fontWeight: FontWeight.w800, fontSize: 14)),
+            const SizedBox(height: 2),
+            FitText(upgrade.description, lines: 2, style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
+            const SizedBox(height: 6),
+            // En surcharge, la barre reste pleine : la case garde sa taille.
+            ProgressLine(value: over ? 1 : lvl / max(1, upgrade.maxLevel), color: over ? Sea.gold : Sea.teal),
           ],
         ),
       ),

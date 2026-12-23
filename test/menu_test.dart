@@ -47,7 +47,7 @@ void main() {
         builder: (_, set) => Center(
           child: HoldToRepeat(
             can: () => level < 20,
-            repeats: () => level < 8,
+            stage: () => level >= 8,
             act: () => set(() => level++),
             builder: (onTap) => FilledButton(onPressed: onTap, child: const Text('acheter')),
           ),
@@ -70,13 +70,16 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(level, 8, reason: 'lâcher après une rafale n\'achète rien de plus');
 
-    // Dans la surcharge : un appui, même long, n'achète qu'un niveau.
+    // Dans la surcharge : un nouvel appui long repart en boucle, tant qu'on peut payer.
     finger = await tester.startGesture(at);
-    await tester.pump(const Duration(seconds: 2));
-    expect(level, 8);
+    await tester.pump(const Duration(milliseconds: 400));
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(level, 20);
     await finger.up();
     await tester.pump(const Duration(seconds: 1));
-    expect(level, 9);
+    expect(level, 20);
 
     // Faire défiler en partant du bouton n'achète rien.
     level = 0;

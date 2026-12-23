@@ -1053,41 +1053,54 @@ class _PlaceSheetState extends State<_PlaceSheet> {
       decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(18), border: Border.all(color: can ? Sea.teal : Sea.border, width: 2.5)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text(u.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 17))),
+          Expanded(child: FitText(u.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 17))),
           Text(tr('Niv. $lv/${town.cap}', 'Lv. $lv/${town.cap}'), style: const TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w900, fontSize: 14)),
         ]),
         const SizedBox(height: 6),
         Row(children: [
-          Expanded(child: Text(_effect(t, u, lv), textAlign: TextAlign.center, style: _soft)),
+          Expanded(child: FitText(_effect(t, u, lv), align: TextAlign.center, style: _soft)),
           if (!top) ...[
             const Icon(Icons.arrow_forward_rounded, color: Sea.teal, size: 20),
-            Expanded(child: Text(_effect(t, u, lv + 1), textAlign: TextAlign.center, style: _soft.copyWith(color: Sea.teal, fontWeight: FontWeight.w900))),
+            Expanded(child: FitText(_effect(t, u, lv + 1), align: TextAlign.center, style: _soft.copyWith(color: Sea.teal, fontWeight: FontWeight.w900))),
           ],
         ]),
-        if (!top) ...[
-          const SizedBox(height: 8),
-          if (capped)
-            Text(tr('Prochaine ascension : 5 niveaux de plus', 'Next ascension: 5 more levels'), textAlign: TextAlign.center, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800, fontSize: 14))
-          else
-            HoldToRepeat(
-              can: () => town.canUpgrade(t, u),
-              act: () {
-                final flag = t.flag;
-                town.upgrade(t, u);
-                Feel.play(t.flag != flag ? Sfx.niveau : Sfx.pieces);
-                Feel.medium();
-              },
-              builder: (onTap) => RopeButton(
-              label: tr('Améliorer', 'Upgrade'),
-              height: 48,
-              fontSize: 16,
-              color: Sea.teal,
-              shadow: Sea.tealShadow,
-              trailing: _price([('coin', town.costOf(t, u)), ('pearl', u.pearlsAt(lv)), ('black_nacre', u.nacreAt(lv))]),
-              onTap: onTap,
-              ),
-            ),
-        ],
+        const SizedBox(height: 8),
+        // Toujours la même hauteur, avec le bouton, « prochaine ascension » ou le niveau maximum.
+        SizedBox(
+          height: 52,
+          child: top || capped
+              ? Center(
+                  child: FitText(
+                      top ? tr('Niveau maximum', 'Max level') : tr('Prochaine ascension : 5 niveaux de plus', 'Next ascension: 5 more levels'),
+                      align: TextAlign.center,
+                      style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800, fontSize: 14)),
+                )
+              : HoldToRepeat(
+                  can: () => town.canUpgrade(t, u),
+                  act: () {
+                    final flag = t.flag;
+                    town.upgrade(t, u);
+                    Feel.play(t.flag != flag ? Sfx.niveau : Sfx.pieces);
+                    Feel.medium();
+                  },
+                  builder: (onTap) => RopeButton(
+                    label: tr('Améliorer', 'Upgrade'),
+                    height: 48,
+                    fontSize: 16,
+                    color: Sea.teal,
+                    shadow: Sea.tealShadow,
+                    // Trois monnaies avec de gros montants : le prix rapetisse au lieu de déborder.
+                    trailing: Flexible(
+                      flex: 2,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: _price([('coin', town.costOf(t, u)), ('pearl', u.pearlsAt(lv)), ('black_nacre', u.nacreAt(lv))]),
+                      ),
+                    ),
+                    onTap: onTap,
+                  ),
+                ),
+        ),
       ]),
     );
   }

@@ -209,7 +209,8 @@ class _Done extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        height: 40,
+        // La hauteur du bouton de prix, ombre comprise : acheter ne décale rien.
+        height: 40 * 1.08,
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(color: const Color(0xFFDDF6E6), borderRadius: BorderRadius.circular(12)),
@@ -526,7 +527,7 @@ class _ExchangerState extends State<_Exchanger> {
             const SizedBox(width: 3),
             const GameIcon('scale', size: 22),
             const Text('  =  ', style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w900, fontSize: 17)),
-            Text(shortNumber(max(1, rate.round())), style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 17)),
+            Text(shortNumber((max(1.0, rate) * Player.exchangerBonus).round()), style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 17)),
             const SizedBox(width: 3),
             const GameIcon('coin', size: 22),
             if (history.length >= 2) ...[
@@ -537,7 +538,7 @@ class _ExchangerState extends State<_Exchanger> {
         ),
         if (_chart) ...[
           const SizedBox(height: 10),
-          SizedBox(height: 140, child: CustomPaint(painter: _RateHistoryPainter(List.of(history)))),
+          SizedBox(height: 140, child: CustomPaint(painter: _RateHistoryPainter([for (final r in history) r * Player.exchangerBonus]))),
         ],
         const SizedBox(height: 12),
         Row(children: [
@@ -564,7 +565,7 @@ class _ExchangerState extends State<_Exchanger> {
             ),
         ]),
         const SizedBox(height: 12),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [
           Text('-${shortNumber(sell)}', style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w900, fontSize: 16)),
           const SizedBox(width: 4),
           const GameIcon('scale', size: 22),
@@ -572,10 +573,13 @@ class _ExchangerState extends State<_Exchanger> {
           Text('+${shortNumber(gain)}', style: const TextStyle(color: Color(0xFF1E7A41), fontWeight: FontWeight.w900, fontSize: 20)),
           const SizedBox(width: 4),
           const GameIcon('coin', size: 26),
-        ]),
+        ])),
         if (p.exchangerClosed) ...[
           const SizedBox(height: 10),
-          Text(tr('Fermé pendant un défi d\'ascension.', 'Closed during an ascension challenge.'),
+          Text(
+              p.oaths.isNotEmpty
+                  ? tr('Fermé pendant un défi d\'ascension.', 'Closed during an ascension challenge.')
+                  : tr('Ouvre après la première Surcharge de canne de ce monde.', 'Opens after your first Rod Overcharge in this world.'),
               textAlign: TextAlign.center, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800, fontSize: 14)),
         ],
         const SizedBox(height: 12),

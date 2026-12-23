@@ -440,14 +440,15 @@ class ClosablePanel extends StatelessWidget {
 
 /// Bouton d'achat qui achète en rafale tant que le doigt reste posé.
 class HoldToRepeat extends StatefulWidget {
-  const HoldToRepeat({super.key, required this.can, required this.act, required this.builder, this.repeats});
+  const HoldToRepeat({super.key, required this.can, required this.act, required this.builder, this.stage});
 
   /// Encore possible maintenant ? Relu avant chaque achat.
   final bool Function() can;
   final VoidCallback act;
 
-  /// La rafale peut-elle continuer ? Un toucher simple marche toujours (la canne s'arrête avant la surcharge).
-  final bool Function()? repeats;
+  /// Palier en cours (la canne : avant ou dans la surcharge). La rafale s'arrête quand il change ; un nouvel appui
+  /// long repart de ce palier.
+  final Object Function()? stage;
 
   /// Dessine le bouton avec l'action à lui donner (null : bouton grisé).
   final Widget Function(VoidCallback? onTap) builder;
@@ -463,12 +464,16 @@ class _HoldToRepeatState extends State<HoldToRepeat> {
   /// La rafale a déjà acheté : le relâchement ne doit pas acheter une fois de plus.
   bool _held = false;
 
-  bool get _more => widget.can() && (widget.repeats?.call() ?? true);
+  /// Le palier au moment où le doigt s'est posé.
+  Object? _stage;
+
+  bool get _more => widget.can() && widget.stage?.call() == _stage;
 
   void _down(PointerDownEvent e) {
     _stop();
     _held = false;
     _from = e.position;
+    _stage = widget.stage?.call();
     if (!_more) return;
     _timer = Timer(const Duration(milliseconds: 350), () {
       _held = true;
@@ -504,6 +509,64 @@ class _HoldToRepeatState extends State<HoldToRepeat> {
         onPointerCancel: (_) => _stop(),
         child: widget.builder(widget.can() ? _tap : null),
       );
+}
+
+/// Texte dans une case de taille fixe : s'il est trop long, il rapetisse au lieu de passer à la ligne et de faire
+/// grandir la case (un bouton ne doit jamais bouger sous le doigt). La hauteur est toujours celle de [lines] lignes.
+class FitText extends StatelessWidget {
+  const FitText(this.text, {super.key, this.style, this.lines = 1, this.align = TextAlign.start})
+      : span = null;
+  const FitText.rich(InlineSpan this.span, {super.key, this.style, this.lines = 1, this.align = TextAlign.start})
+      : text = null;
+  final String? text;
+  final InlineSpan? span;
+  final TextStyle? style;
+  final int lines;
+  final TextAlign align;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = DefaultTextStyle.of(context).style.merge(style);
+    final scaler = MediaQuery.textScalerOf(context);
+    final size = base.fontSize ?? 14;
+    final content = span ?? TextSpan(text: text);
+    final height = (scaler.scale(size) * (base.height ?? 1.25) * lines).ceilToDouble();
+    final side = align == TextAlign.center ? Alignment.center : Alignment.centerLeft;
+    return SizedBox(
+      height: height,
+      child: lines == 1
+          ? FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: side,
+              child: Text.rich(content, style: style, textAlign: align, maxLines: 1, softWrap: false),
+            )
+          // Plusieurs lignes : la police diminue jusqu'à ce que tout tienne.
+          : LayoutBuilder(builder: (context, box) {
+              var f = 1.0;
+              while (f > 0.6) {
+                final painter = TextPainter(
+                  text: TextSpan(style: base, children: [content]),
+                  textDirection: TextDirection.ltr,
+                  textScaler: TextScaler.linear(scaler.scale(size) / size * f),
+                  maxLines: lines,
+                )..layout(maxWidth: box.maxWidth);
+                final fits = !painter.didExceedMaxLines && painter.height <= height;
+                painter.dispose();
+                if (fits) break;
+                f -= 0.05;
+              }
+              return Align(
+                alignment: side,
+                child: Text.rich(content,
+                    style: style,
+                    textAlign: align,
+                    maxLines: lines,
+                    overflow: TextOverflow.ellipsis,
+                    textScaler: TextScaler.linear(scaler.scale(size) / size * f)),
+              );
+            }),
+    );
+  }
 }
 
 /// Contenu défilant d'un grand menu. Il s'ouvre à sa taille finale : faire défiler ne le redimensionne jamais
