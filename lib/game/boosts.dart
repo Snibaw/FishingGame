@@ -283,9 +283,24 @@ class DiveBoosts {
     if (orbiting) return _updateOrbit(dt);
     if (riding) return _updateRide(dt);
     _schedule();
+    _teachPortals();
     _updatePaths(dt);
     _updateGiant();
     return false;
+  }
+
+  /// La première fois qu'un portail de chaque couleur arrive à l'écran, on dit ce qu'il fait.
+  void _teachPortals() {
+    for (final h in g.hazards) {
+      if (h.kind != Hazard.portails || h.cooldown > 0 || h.y < g.camY || h.y > g.camY + g.size.y || !works(h)) continue;
+      if (h.dir < 0) {
+        _teach('portail_or', tr('Portail doré : traverse-le, il ouvre la salle au trésor', 'Golden portal: go through it to open the treasure room'),
+            const Color(0xFFFFD166));
+      } else {
+        _teach('portail_bleu', tr('Portail bleu : traverse-le, il t\'emmène bien plus bas', 'Blue portal: go through it to jump much deeper'),
+            const Color(0xFF82B1FF));
+      }
+    }
   }
 
   void _moved() {
@@ -746,7 +761,7 @@ class DiveBoosts {
       _coins.clear();
       _coinIn = 0.3;
       g.flash = 0.6;
-      g._showBanner(tr('Salle au trésor !', 'Treasure room!'), 2, const Color(0xFFFFD166));
+      g._showBanner(tr('Salle au trésor ! Attrape les pièces', 'Treasure room! Grab the coins'), 2.4, const Color(0xFFFFD166));
       Feel.play(Sfx.legendaire);
       Feel.heavy();
     } else if (_glide(reach * _far, 1.6)) {
@@ -1040,6 +1055,7 @@ class DiveBoosts {
             ..color = i.isEven ? main : light);
     }
     canvas.restore();
+    g._text(canvas, gold ? tr('Trésor', 'Treasure') : tr('Plongée', 'Dive'), p + const Offset(0, 38), size: 14, bold: true, center: true, outline: true, color: light);
   }
 
   /// Trou noir : un grand anneau lumineux qu'on voit de loin.

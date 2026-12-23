@@ -106,7 +106,7 @@ enum Zone {
         Hazard.cendres => tr('Nuages de cendre : ils cachent des poissons rares', 'Ash clouds: they hide rare fish'),
         Hazard.lave => tr('Lave : la toucher coûte de l\'air', 'Lava: touching it costs air'),
         Hazard.meteores => tr('Météores : la tête pique, la queue t\'emmène', 'Meteors: the head stings, the tail takes you along'),
-        Hazard.portails => tr('Portails : bleu, 100 m plus bas ; or, salle au trésor', 'Portals: blue, 100 m down; gold, treasure room'),
+        Hazard.portails => tr('Portails : bleu, bien plus bas ; or, salle au trésor', 'Portals: blue, much deeper; gold, treasure room'),
         Hazard.eclipse => tr('Éclipses périodiques : valeur doublée dans le noir', 'Periodic eclipses: double value in the dark'),
         Hazard.trouNoir => tr('Trous noirs : tourne vite, ou tu es aspiré', 'Black holes: spin fast, or get sucked in'),
       };

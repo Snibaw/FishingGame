@@ -2418,7 +2418,7 @@ class DiveGame extends FlameGame {
             Feel.play(Sfx.rebond);
           }
         case Hazard.portails:
-          if (hz.cooldown <= 0 && (Offset(hookX, hookY) - Offset(hz.x, hz.y)).distance < 28) {
+          if (hz.cooldown <= 0) {
             boosts.enterPortal(hz);
             return;
           }
@@ -5146,6 +5146,10 @@ class HazardObj {
         final tail = x - dir * 90;
         final lo = min(x, tail), hi = max(x, tail);
         return px > lo - 8 && px < hi + 8 && (py - y - sin(phase + (px - x) / 20) * 5).abs() < 10;
+      case Hazard.portails:
+        // Tout l'anneau dessiné emmène, pas seulement son centre.
+        final dx = (px - x) / 34, dy = (py - y) / 40;
+        return dx * dx + dy * dy < 1;
       default:
         return (Offset(px, py) - Offset(x, y)).distance < r + 6;
     }
