@@ -31,7 +31,7 @@ class Sprites {
   static final Map<String, ui.Image> boats = {};
 
   /// Repères des bateaux, en pixels de l'image : où s'assoit le marin, la ligne de flottaison, et s'il y a déjà une caisse.
-  static final Map<String, ({ui.Offset seat, double waterline, bool crate})> boatMarks = {};
+  static final Map<String, ({ui.Offset seat, double deck, double waterline, bool crate})> boatMarks = {};
 
   /// Marins qui pêchent (dossier assets/sprites/persos), à l'échelle des bateaux, sans leur canne : leur assise, le
   /// haut de leur poing ([grip]) et la place du bout de la canne ([tip]).
@@ -171,7 +171,7 @@ class Sprites {
     for (final MapEntry(key: k, value: m) in skins.entries) {
       if (m == null) continue;
       if (m['flag'] case final List<dynamic> f) flagMarks[k] = _point(f);
-      boatMarks[k] = (seat: _point(m['seat']), waterline: (m['waterline'] as num).toDouble(), crate: k == 'classique' || m['crate'] == true);
+      boatMarks[k] = (seat: _point(m['sit'] ?? m['seat']), deck: _point(m['seat']).dy, waterline: (m['waterline'] as num).toDouble(), crate: k == 'classique' || m['crate'] == true);
     }
     _fishMeta = meta['fish'] as Map<String, dynamic>? ?? const {};
     await focus(world);

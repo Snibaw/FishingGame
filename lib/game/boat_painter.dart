@@ -94,7 +94,7 @@ void _drawSailor(Canvas canvas, String boat, String char, String rod) {
   final mark = Sprites.boatMarks[boat], name = boatSailor(boat, char), p = Sprites.persos[name];
   if (mark == null || p == null) return;
   final paint = Paint()..filterQuality = FilterQuality.medium;
-  if (!mark.crate && _oldSailors.contains(name) && Sprites.crate != null) canvas.drawImage(Sprites.crate!, mark.seat + const Offset(-42, -2), paint);
+  if (!mark.crate && Sprites.crate != null) canvas.drawImage(Sprites.crate!, mark.seat + const Offset(-42, -2), paint);
   drawRod(canvas, rod, mark.seat - p.seat + p.grip, mark.seat - p.seat + p.tip);
   canvas.drawImage(p.image, mark.seat - p.seat, paint);
 }
@@ -247,7 +247,7 @@ const _bustHeight = 185.0;
 Offset mateFace(int i) => (_seats[i].$1 + Offset(0, _deckShift) - Offset(450, _bustHeight * 0.55 + (_worn?.$2 ?? 525))) * (boatSpriteWidth / 900);
 
 /// Écart entre le pont du bateau porté et celui du chalutier, sur lequel les places sont réglées.
-double get _deckShift => (Sprites.boatMarks[_wornName]?.seat.dy ?? 368) - 368;
+double get _deckShift => (Sprites.boatMarks[_wornName]?.deck ?? 368) - 368;
 
 /// Dessine les équipiers dans le repère de l'image du bateau, puis remet la coque devant eux.
 void _drawMates(Canvas canvas, Image boat, double time) {
