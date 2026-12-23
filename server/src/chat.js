@@ -12,10 +12,17 @@ const DAY = 86_400_000;
 /// Ce que [?1] ne voit pas : les joueurs qu'il a bloqués, et les bannis (la requête joint players p).
 const SHOWN = 'p.banned = 0 AND x.player_id NOT IN (SELECT blocked_id FROM crew_blocks WHERE player_id = ?1)';
 
-/// Les derniers messages reçus des autres, pour compter les non lus (lus avec le signe de vie).
+/// Les messages privés reçus, pour compter les non lus (lus avec le signe de vie).
+export const lastPrivate = (env, me) => env.DB.prepare(
+  `SELECT x.id, p.name FROM crew_messages x JOIN players p ON p.id = x.player_id
+   WHERE x.crew_id = (SELECT crew_id FROM crew_members WHERE player_id = ?1) AND x.to_id = ?1 AND ${SHOWN}
+   ORDER BY x.id DESC LIMIT ${KEPT}`,
+).bind(me.id);
+
+/// Les derniers messages de tous reçus des autres, pour compter les non lus (lus avec le signe de vie).
 export const lastMessages = (env, me) => env.DB.prepare(
   `SELECT x.id, p.name FROM crew_messages x JOIN players p ON p.id = x.player_id
-   WHERE x.crew_id = (SELECT crew_id FROM crew_members WHERE player_id = ?1) AND x.player_id <> ?1 AND ${SHOWN}
+   WHERE x.crew_id = (SELECT crew_id FROM crew_members WHERE player_id = ?1) AND x.to_id IS NULL AND x.player_id <> ?1 AND ${SHOWN}
    ORDER BY x.id DESC LIMIT ${KEPT}`,
 ).bind(me.id);
 
@@ -26,15 +33,24 @@ async function crewOf(env, me) {
 }
 
 /// Lit les messages après [after] et, s'il y a un [text], l'envoie d'abord.
+/// [to] : la conversation privée avec cet équipier ; sinon le canal de tout l'équipage.
 async function chat(request, env, me) {
-  const { after, text } = await readBody(request);
+  const { after, text, to } = await readBody(request);
   const crew = await crewOf(env, me);
-  if (text !== undefined) await post(env, me, crew, text);
+  let other = null;
+  if (typeof to === 'string') {
+    other = await env.DB.prepare('SELECT p.id FROM players p JOIN crew_members m ON m.player_id = p.id WHERE p.name = ? AND m.crew_id = ? AND p.id <> ?')
+      .bind(to, crew, me.id).first('id');
+    if (!other) throw new Refusal(404, 'Ce joueur n\'est plus dans l\'équipage.');
+  }
+  if (text !== undefined) await post(env, me, crew, text, other);
+  const where = other ? '((x.player_id = ?1 AND x.to_id = ?4) OR (x.player_id = ?4 AND x.to_id = ?1))' : 'x.to_id IS NULL';
+  const seen = Number.isInteger(after) && after > 0 ? after : 0;
   const [messages, blocked] = await env.DB.batch([
     env.DB.prepare(
       `SELECT x.id, p.name, x.text, x.at, x.player_id = ?1 AS me FROM crew_messages x JOIN players p ON p.id = x.player_id
-       WHERE x.crew_id = ?2 AND x.id > ?3 AND ${SHOWN} ORDER BY x.id DESC LIMIT ${KEPT}`,
-    ).bind(me.id, crew, Number.isInteger(after) && after > 0 ? after : 0),
+       WHERE x.crew_id = ?2 AND x.id > ?3 AND ${where} AND ${SHOWN} ORDER BY x.id DESC LIMIT ${KEPT}`,
+    ).bind(...(other ? [me.id, crew, seen, other] : [me.id, crew, seen])),
     env.DB.prepare('SELECT p.name FROM crew_blocks b JOIN players p ON p.id = b.blocked_id WHERE b.player_id = ?').bind(me.id),
   ]);
   return json({
@@ -43,20 +59,23 @@ async function chat(request, env, me) {
   });
 }
 
-async function post(env, me, crew, raw) {
+async function post(env, me, crew, raw, to) {
   // Une seule ligne, sans caractères de contrôle.
   const text = typeof raw === 'string' ? raw.replace(/[\s\p{Cc}]+/gu, ' ').trim() : '';
   if (!text) throw new Refusal(400, 'Demande illisible.');
   if ([...text].length > MAX_TEXT) throw new Refusal(400, 'Message trop long.');
   const now = Date.now();
   const r = await env.DB.prepare(
-    `INSERT INTO crew_messages (crew_id, player_id, text, at) SELECT ?1, ?2, ?3, ?4
+    `INSERT INTO crew_messages (crew_id, player_id, text, at, to_id) SELECT ?1, ?2, ?3, ?4, ?5
      WHERE (SELECT COUNT(*) FROM crew_messages WHERE crew_id = ?1 AND player_id = ?2 AND at > ?4 - 60000) < ${PER_MINUTE}`,
-  ).bind(crew, me.id, text, now).run();
+  ).bind(crew, me.id, text, now, to).run();
   if (!r.meta.changes) throw new Refusal(429, 'Tu écris trop vite, attends un peu.');
+  // Chaque conversation garde ses derniers messages.
+  const same = to ? '((player_id = ?2 AND to_id = ?3) OR (player_id = ?3 AND to_id = ?2))' : 'to_id IS NULL';
   await env.DB.prepare(
-    `DELETE FROM crew_messages WHERE crew_id = ?1 AND id <= (SELECT id FROM crew_messages WHERE crew_id = ?1 ORDER BY id DESC LIMIT 1 OFFSET ${KEPT})`,
-  ).bind(crew).run();
+    `DELETE FROM crew_messages WHERE crew_id = ?1 AND ${same}
+     AND id <= (SELECT id FROM crew_messages WHERE crew_id = ?1 AND ${same} ORDER BY id DESC LIMIT 1 OFFSET ${KEPT})`,
+  ).bind(...(to ? [crew, me.id, to] : [crew])).run();
 }
 
 async function report(request, env, me) {
@@ -64,8 +83,8 @@ async function report(request, env, me) {
   const crew = await crewOf(env, me);
   const m = Number.isInteger(id) && await env.DB.prepare(
     `SELECT x.player_id AS author, p.name, x.text, c.name AS crew FROM crew_messages x
-     JOIN players p ON p.id = x.player_id JOIN crews c ON c.id = x.crew_id WHERE x.id = ? AND x.crew_id = ? AND x.player_id <> ?`,
-  ).bind(id, crew, me.id).first();
+     JOIN players p ON p.id = x.player_id JOIN crews c ON c.id = x.crew_id WHERE x.id = ? AND x.crew_id = ? AND x.player_id <> ? AND (x.to_id IS NULL OR x.to_id = ?)`,
+  ).bind(id, crew, me.id, me.id).first();
   if (!m) throw new Refusal(404, 'Ce message n\'existe plus.');
   await fileReport(env, me, id, m.author, `[Signalement] ${me.name} signale ce message de ${m.name} (équipage ${m.crew}) : « ${m.text} »`);
   return json({ ok: true });
@@ -103,7 +122,7 @@ export const chatRoute = (at, request, env, me) => ({
 
 /// Suppression d'un compte.
 export const chatWipe = (env, me) => [
-  env.DB.prepare('DELETE FROM crew_messages WHERE player_id = ?').bind(me.id),
+  env.DB.prepare('DELETE FROM crew_messages WHERE player_id = ? OR to_id = ?').bind(me.id, me.id),
   env.DB.prepare('DELETE FROM crew_blocks WHERE player_id = ? OR blocked_id = ?').bind(me.id, me.id),
   env.DB.prepare('DELETE FROM crew_reports WHERE reporter_id = ?').bind(me.id),
 ];

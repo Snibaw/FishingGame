@@ -10,7 +10,6 @@ import '../state/player.dart';
 import 'boss_book.dart';
 import 'fx.dart';
 import 'sheets.dart';
-import 'crew_chat.dart';
 import 'theme.dart';
 
 /// Le bilan réduit (réglage) : les prises défilent, le niveau et les gains restent visibles.
@@ -29,7 +28,6 @@ class DiveReport {
     this.notes = const [],
     this.goal,
     this.again = true,
-    this.chat = false,
   });
 
   final double depth;
@@ -58,8 +56,6 @@ class DiveReport {
   /// Propose de replonger (pas après la plongée d'un ami).
   final bool again;
 
-  /// Plongée faite à plusieurs : la bulle du chat est sur le bilan.
-  final bool chat;
 }
 
 /// Ouvre le bilan réduit. Renvoie true si le joueur veut replonger tout de suite.
@@ -75,12 +71,7 @@ Future<bool> showDiveReport(BuildContext context, Player player, DiveReport r) a
   final again = await Navigator.of(context).push<bool>(PageRouteBuilder(
     opaque: false,
     transitionDuration: const Duration(milliseconds: 220),
-    pageBuilder: (_, _, _) => Material(
-        color: const Color(0xCC03111F),
-        child: Stack(fit: StackFit.expand, children: [
-          _Report(player, r, gains),
-          if (r.chat) const SafeArea(child: Align(alignment: Alignment.topRight, child: Padding(padding: EdgeInsets.all(8), child: ChatBubble()))),
-        ])),
+    pageBuilder: (_, _, _) => Material(color: const Color(0xCC03111F), child: _Report(player, r, gains)),
     transitionsBuilder: (_, anim, _, c) => FadeTransition(opacity: anim, child: c),
   ));
   if (!context.mounted) {

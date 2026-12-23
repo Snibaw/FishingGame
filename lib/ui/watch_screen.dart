@@ -25,6 +25,7 @@ import '../state/crew.dart';
 import '../state/live.dart';
 import '../state/online.dart';
 import 'dive_report.dart';
+import 'app_layer.dart';
 import 'theme.dart';
 
 /// Regarder en direct la pêche d'un équipier. On reste là d'une plongée à l'autre.
@@ -244,7 +245,6 @@ class _WatchScreenState extends State<WatchScreen> {
             if (got.newBosses.isNotEmpty) tr('Première victoire contre ${got.newBosses.join(', ')} : un tirage de carte offert', 'First win against ${got.newBosses.join(', ')}: a free card draw'),
           ],
           again: false,
-          chat: true,
         ));
   }
 
@@ -385,8 +385,9 @@ class _WatchScreenState extends State<WatchScreen> {
           setState(() => _fight = null);
         }
       case 'end':
-        _paying = true;
+        setState(() => _paying = true);
         _paid(m).catchError((_) {}).whenComplete(() {
+          if (mounted) setState(() {});
           _paying = false;
           _back();
         });
@@ -447,7 +448,9 @@ class _WatchScreenState extends State<WatchScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Quiet(active: _game != null && !_paying, child: _body(context));
+
+  Widget _body(BuildContext context) {
     final game = _game;
     return Scaffold(
       backgroundColor: const Color(0xFF06283D),

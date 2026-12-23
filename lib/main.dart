@@ -11,6 +11,7 @@ import 'state/online.dart';
 import 'state/play_games.dart';
 import 'state/updates.dart';
 import 'state/player.dart';
+import 'ui/app_layer.dart';
 import 'ui/home_screen.dart';
 import 'ui/prologue.dart';
 import 'ui/theme.dart';
@@ -66,10 +67,12 @@ class FishingEvolvedApp extends StatelessWidget {
       title: 'Fishing Evolved',
       debugShowCheckedModeBanner: false,
       theme: Sea.materialTheme(),
+      navigatorKey: appNavigator,
       builder: (context, child) => Stack(
         fit: StackFit.expand,
         children: [
           ?child,
+          const AppLayer(),
           const _FpsBadge(),
         ],
       ),

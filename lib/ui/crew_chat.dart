@@ -10,66 +10,121 @@ import '../state/online.dart';
 import 'account_sheet.dart';
 import 'theme.dart';
 
-/// Le chat de l'équipage : texte libre entre membres. Toucher le message d'un autre permet de le signaler ou de le bloquer.
-Future<void> showCrewChat(BuildContext context) {
+/// La discussion est-elle ouverte ? La bulle se cache pendant ce temps.
+final chatOpen = ValueNotifier<bool>(false);
+
+/// La discussion : un panneau à part, qui s'ouvre par-dessus n'importe quel menu et le laisse en place en se fermant.
+/// Un canal pour tout l'équipage, et un par équipier pour les messages privés.
+Future<void> showCrewChat(BuildContext context) async {
+  if (chatOpen.value) return;
+  chatOpen.value = true;
   Feel.play(Sfx.clic);
-  return showWoodSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    // Faire défiler les messages ne doit pas fermer le chat.
-    enableDrag: false,
-    wallet: false,
-    builder: (_) => const _Chat(),
-  );
+  try {
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: tr('Fermer', 'Close'),
+      barrierColor: const Color(0x66031523),
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (_, _, _) => const _ChatPanel(),
+      transitionBuilder: (_, a, _, child) =>
+          SlideTransition(position: Tween(begin: const Offset(-1, 0), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)), child: child),
+    );
+  } finally {
+    chatOpen.value = false;
+  }
 }
 
-/// Le même chat, posé dans un écran : les derniers messages et de quoi écrire.
-class CrewChatBox extends StatelessWidget {
-  const CrewChatBox({super.key});
+class _ChatPanel extends StatefulWidget {
+  const _ChatPanel();
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-        decoration: BoxDecoration(color: const Color(0xF2FFFDF7), borderRadius: BorderRadius.circular(18), border: Border.all(color: Sea.border, width: 3)),
-        child: const _Chat(embedded: true),
-      );
+  State<_ChatPanel> createState() => _ChatPanelState();
 }
 
-/// La bulle du chat, avec le nombre de messages pas encore lus. Rien sans équipage.
-class ChatBubble extends StatelessWidget {
-  const ChatBubble({super.key});
+class _ChatPanelState extends State<_ChatPanel> {
+  /// L'équipier de la conversation privée, ou null : tout l'équipage.
+  String? _to;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Crew.instance,
-        builder: (context, _) {
-          final crew = Crew.instance, n = crew.chatUnread;
-          if (!crew.joined) return const SizedBox.shrink();
-          return Semantics(
-            button: true,
-            label: tr('Chat d\'équipage', 'Crew chat'),
-            child: GestureDetector(
-              onTap: () => showCrewChat(context),
-              child: Badge(
-                isLabelVisible: n > 0,
-                label: Text('$n'),
-                backgroundColor: Sea.coral,
-                child: Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(color: Sea.cream, shape: BoxShape.circle, border: Border.all(color: Sea.border, width: 3)),
-                  child: const Icon(Icons.chat_bubble_rounded, color: Sea.title, size: 23),
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context), keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final crew = Crew.instance;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        // Le champ reste au-dessus du clavier.
+        padding: EdgeInsets.only(bottom: keyboard),
+        child: SizedBox(
+          width: min(400, size.width * 0.9),
+          height: double.infinity,
+          child: Material(
+            color: const Color(0xFFFFFDF7),
+            elevation: 12,
+            borderRadius: const BorderRadius.horizontal(right: Radius.circular(24)),
+            clipBehavior: Clip.antiAlias,
+            child: SafeArea(
+              right: false,
+              child: Column(children: [
+                Container(
+                  color: const Color(0xFF0E5C8C),
+                  padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
+                  child: Row(children: [
+                    Expanded(
+                      child: ListenableBuilder(
+                        listenable: crew,
+                        builder: (_, _) => SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(children: [
+                            _channel(null, tr('Équipage', 'Crew'), crew.unreadIn(null)),
+                            for (final m in crew.others) _channel(m.name, m.name, crew.unreadIn(m.name), online: m.online),
+                          ]),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: tr('Fermer', 'Close'),
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
+                    ),
+                  ]),
                 ),
-              ),
+                Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: _Chat(key: ValueKey(_to), to: _to))),
+              ]),
             ),
-          );
-        },
-      );
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _channel(String? name, String label, int unread, {bool online = false}) {
+    final chosen = name == _to;
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: GestureDetector(
+        onTap: () => setState(() => _to = name),
+        child: Badge(
+          isLabelVisible: unread > 0 && !chosen,
+          label: Text('$unread'),
+          backgroundColor: Sea.coral,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(color: chosen ? Sea.cream : const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(16)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (online) const Padding(padding: EdgeInsets.only(right: 5), child: Icon(Icons.circle, size: 9, color: Color(0xFF7CE38B))),
+              Text(label, style: TextStyle(color: chosen ? Sea.title : Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _Chat extends StatefulWidget {
-  const _Chat({this.embedded = false});
-  final bool embedded;
+  const _Chat({super.key, this.to});
+  final String? to;
 
   @override
   State<_Chat> createState() => _ChatState();
@@ -96,11 +151,11 @@ class _ChatState extends State<_Chat> {
   @override
   void initState() {
     super.initState();
-    _since = crew.chatRead;
+    _since = crew.chatReadOf(widget.to);
     _load();
     _timer = Timer.periodic(_pace, (_) {
-      // Recouvert (une plongée par-dessus) : rien n'est lu à la place du joueur.
-      if (mounted && (!widget.embedded || ModalRoute.of(context)?.isCurrent == true)) _load();
+      // Recouvert (une question par-dessus) : rien n'est lu à la place du joueur.
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) _load();
     });
   }
 
@@ -125,9 +180,9 @@ class _ChatState extends State<_Chat> {
   }
 
   Future<void> _ask(int round, {String? text}) async {
-    final news = await crew.chat(after: _messages.keys.fold(0, max), text: text);
+    final news = await crew.chat(after: _messages.keys.fold(0, max), text: text, to: widget.to);
     if (!mounted || round != _round) return;
-    final opening = !_loaded && round == 0 && !widget.embedded;
+    final opening = !_loaded && round == 0;
     setState(() {
       for (final m in news.messages) {
         _messages[m.id] = m;
@@ -144,7 +199,7 @@ class _ChatState extends State<_Chat> {
         if (at != null && at.mounted) Scrollable.ensureVisible(at, alignment: 1);
       });
     }
-    crew.readChat(_messages.keys.fold(0, max));
+    crew.readChat(_messages.keys.fold(0, max), from: widget.to);
   }
 
   Future<void> _send() async {
@@ -223,7 +278,7 @@ class _ChatState extends State<_Chat> {
               border: Border.all(color: m.me ? Sea.teal : Sea.rowABorder, width: 2),
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (!m.me) Text(m.name, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 13)),
+              if (!m.me && widget.to == null) Text(m.name, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 13)),
               Text(m.text, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 16, height: 1.25)),
               Text(_time(m.at), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 11)),
             ]),
@@ -234,7 +289,6 @@ class _ChatState extends State<_Chat> {
   @override
   Widget build(BuildContext context) {
     const soft = TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13.5, height: 1.25);
-    final screen = MediaQuery.sizeOf(context).height, keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final lines = _messages.values.toList()..sort((a, b) => a.id - b.id);
     final list = Expanded(
       child: lines.isEmpty
@@ -293,26 +347,15 @@ class _ChatState extends State<_Chat> {
       ),
     );
     final error = _error != null && lines.isNotEmpty ? Text(_error!, textAlign: TextAlign.center, style: soft.copyWith(color: Sea.coralShadow)) : null;
-    if (widget.embedded) return Column(children: [list, ?error, field]);
-    return Padding(
-      // Le champ reste au-dessus du clavier.
-      padding: EdgeInsets.only(bottom: keyboard),
-      child: SizedBox(
-        height: max(220.0, screen * 0.8 - keyboard),
-        child: Column(children: [
-          Text(tr('Chat d\'équipage', 'Crew chat'), style: Sea.titleStyle),
-          Text(tr('Touche un message pour le signaler ou bloquer son auteur.', 'Tap a message to report it or block its author.'), textAlign: TextAlign.center, style: soft),
-          const SizedBox(height: 4),
-          list,
-          if (_blocked.isNotEmpty)
-            Wrap(alignment: WrapAlignment.center, children: [
-              for (final name in _blocked)
-                TextButton(onPressed: () => _block(name, false), child: Text(tr('Débloquer $name', 'Unblock $name'), style: soft)),
-            ]),
-          ?error,
-          field,
+    return Column(children: [
+      list,
+      if (_blocked.isNotEmpty)
+        Wrap(alignment: WrapAlignment.center, children: [
+          for (final name in _blocked)
+            TextButton(onPressed: () => _block(name, false), child: Text(tr('Débloquer $name', 'Unblock $name'), style: soft)),
         ]),
-      ),
-    );
+      ?error,
+      field,
+    ]);
   }
 }

@@ -16,6 +16,7 @@ import '../state/live.dart';
 import '../state/online.dart';
 import '../lang.dart';
 import 'sheets.dart' show SettingsButton, showSettingsSheet;
+import 'app_layer.dart';
 import 'theme.dart';
 
 /// Écran de plongée : affiche le jeu Flame et lui transmet le doigt.
@@ -212,7 +213,9 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Quiet(child: _body(context));
+
+  Widget _body(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(

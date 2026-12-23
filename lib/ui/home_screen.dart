@@ -15,7 +15,6 @@ import 'account_sheet.dart';
 import 'boss_book.dart';
 import 'coach.dart';
 import 'coop_screen.dart' show salonDive;
-import 'crew_chat.dart';
 import 'crew_deck.dart';
 import 'crew_sheet.dart';
 import 'endgame_sheets.dart';
@@ -451,7 +450,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           DiveReport(
             // Plongée lancée d'un salon : on y retourne, et le chef relance.
             again: Crew.instance.salon == null,
-            chat: Crew.instance.salon != null,
             depth: outcome.maxDepth,
             catches: results,
             chests: rewards,
@@ -698,24 +696,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                         onTap: () => showCrew(context, player),
                                       );
                                     },
-                                  ),
-                                  // La bulle du chat, centrée sous l'équipage.
-                                  ListenableBuilder(
-                                    listenable: Crew.instance,
-                                    builder: (context, _) => !Crew.instance.joined
-                                        ? const SizedBox.shrink()
-                                        : Padding(
-                                            padding: const EdgeInsets.only(top: 8, right: (_FeatureButton.size - 50) / 2),
-                                            child: _SmallRound(
-                                              icon: Icons.chat_bubble_rounded,
-                                              count: Crew.instance.chatUnread,
-                                              tooltip: tr('Chat d\'équipage', 'Crew chat'),
-                                              onTap: () {
-                                                _FeatureButton.last = 'crew';
-                                                showCrewChat(context);
-                                              },
-                                            ),
-                                          ),
                                   ),
                                 ],
                             ]),
