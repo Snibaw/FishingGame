@@ -181,9 +181,12 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   boss déjà rencontré.
 - **Hameçons :** douze apparences, sans effet sur le jeu. Quatre viennent avec le bateau du même thème, six se gagnent en
   jouant (table `HookSkin` de `lib/data/endgame.dart`).
+- **Cannes :** quatorze, sans effet sur le jeu, portées avec n'importe quel personnage et bateau. Douze viennent avec le
+  bateau du même thème, la championne avec le défilé des boss, le harpon d'or avec la pêche au gros (table `RodSkin`).
+  La canne est une image à part (`assets/sprites/rods`), dessinée derrière les mains du personnage.
 - **Traînées :** dix effets derrière l'hameçon, sans effet sur le jeu et absents pendant les boss (table `TrailSkin`).
   Du plus simple au plus dur : hameçon (normal), bateau (défis d'ascension), traînée (tout finir quelque part).
-  Tous les skins, bateau, hameçon et traînée, se choisissent dans un seul écran, le bouton
+  Tous les skins, bateau, personnage, canne, hameçon et traînée, se choisissent dans un seul écran, le bouton
   Skins de l'accueil.
 - **Route des récompenses :** une récompense tous les quelques niveaux, prise une seule fois, selon le plus haut niveau
   jamais atteint (`lib/data/road.dart`). Les tirages de carte des paliers reviennent, eux, à chaque ascension.
