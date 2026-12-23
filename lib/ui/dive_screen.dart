@@ -13,6 +13,7 @@ import '../game/feel.dart';
 import '../state/crash_report.dart';
 import '../state/crew.dart';
 import '../state/live.dart';
+import '../state/online.dart';
 import '../lang.dart';
 import 'sheets.dart' show SettingsButton, showSettingsSheet;
 import 'theme.dart';
@@ -55,6 +56,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
   @override
   void initState() {
     super.initState();
+    game.myName = Online.instance.playerName ?? '';
     WidgetsBinding.instance.addObserver(this);
     CrashReport.event('debut de plongee');
     // Les équipiers voient où en est la plongée.
@@ -116,12 +118,15 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
         for (final name in (m['names'] as List).cast<String>()) {
           game.helpers[name] = Helper();
         }
+        game.team = [game.myName, ...game.helpers.keys];
         game.resendFight();
         if (_expected.every(game.helpers.containsKey)) _go();
       case 'h' when from is String:
         if (m case {'x': num x, 'y': num y, 'd': num d}) game.helperMoved(from, x.toDouble(), y.toDouble(), d == 1);
       case 'i' when from is String:
         if (m case {'n': num n, 'k': String k, 'x': num x, 'y': num y}) game.helperTouch(from, n.toInt(), k, x.toDouble(), y.toDouble());
+      case 'w' when from is String:
+        if (m['id'] case final String id) game.helperPower(from, id);
       case 'left':
         game.helpers.remove(from);
         game.marks = const [];
@@ -139,6 +144,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
   void _accept(String name, bool yes) {
     if (yes) {
       game.helpers[name] = Helper();
+      game.team = [game.myName, ...game.helpers.keys];
       game.resendFight();
       if (_expected.every(game.helpers.containsKey)) _go();
     }

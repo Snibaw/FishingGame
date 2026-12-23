@@ -136,6 +136,10 @@ export class Room extends DurableObject {
         if (m?.a === 'i' && this.helpers.has(name) && ['d', 'm', 'u'].includes(m.k) && [m.n, m.x, m.y].every(Number.isFinite)) {
           return post(this.diver, JSON.stringify({ a: 'i', from: name, n: m.n, k: m.k, x: m.x, y: m.y }));
         }
+        // Un pouvoir du plongeur déclenché par un invité.
+        if (m?.a === 'w' && this.helpers.has(name) && typeof m.id === 'string' && m.id.length <= 30) {
+          return post(this.diver, JSON.stringify({ a: 'w', from: name, id: m.id }));
+        }
         if (m?.a === 'leave') {
           if (this.helpers.delete(name)) post(this.diver, JSON.stringify({ a: 'left', from: name }));
           return;

@@ -26,10 +26,19 @@ extension DiveLive on DiveGame {
     return {
       'a': 'f',
       'i': _liveId,
-      // Ce jeu sait recevoir les encouragements (1) et des invités (2, sauf la plongée de la semaine, classée) ;
+      // Ce jeu sait recevoir les encouragements (1) et des invités (3, sauf la plongée de la semaine, classée) ;
       // « x » : la bulle d'air de cette plongée est déjà donnée.
-      'v': stats.weekly ? 1 : 2,
-      if (helpers.isNotEmpty) 'u': [for (final e in helpers.entries) if (e.value.down) [e.key, _r2(e.value.x), _r2(e.value.y)]],
+      'v': stats.weekly ? 1 : 3,
+      // Le groupe, et les doigts posés : le mien aussi, pour que les invités voient où je suis.
+      if (helpers.isNotEmpty) 'tm': [myName, ...helpers.keys],
+      if (helpers.isNotEmpty)
+        'u': [
+          if (finger) [myName, _r2((targetX / size.x).clamp(0.0, 1.0)), _r2(((_touch?.dy ?? 0) / h).clamp(0.0, 1.0))],
+          for (final e in helpers.entries)
+            if (e.value.down) [e.key, _r2(e.value.x), _r2(e.value.y)],
+        ],
+      if (helpers.isNotEmpty && phase == DivePhase.descending)
+        'pw': [for (final s in slots) [s.id, s.uses, _r2(s.timer), _r2(s.timerMax), _r2(s.cooldown), s.delay]],
       // Un combat est en cours : ses invités le rejouent ([takeFightLog]).
       if (_sharing) 'bf': _share.serial,
       if (friendBubbleUsed) 'x': 1,
@@ -79,8 +88,8 @@ extension DiveLive on DiveGame {
 class _LiveFeed {
   Map<String, dynamic>? next;
   double since = 0, span = 0.125;
-  Offset hookFrom = Offset.zero, hookTo = Offset.zero;
-  double camFrom = 0, camTo = 0;
+  Offset hookTo = Offset.zero;
+  double camTo = 0;
   final fish = <int, (SwimmingFish, Offset, Offset)>{};
   final hazards = <int, (HazardObj, Offset, Offset)>{};
 }
@@ -126,12 +135,14 @@ extension DiveWatch on DiveGame {
     }
     if (!_ready) return;
     feed.since += dt;
-    final k = (feed.since / feed.span).clamp(0.0, 1.0);
+    // Un peu de marge : une photo en retard ne fige pas la scène.
+    final k = (feed.since / (feed.span * 1.15)).clamp(0.0, 1.0);
     Offset at((Offset, Offset) way) => Offset.lerp(way.$1, way.$2, k)!;
-    final hook = at((feed.hookFrom, feed.hookTo));
-    hookX = hook.dx;
-    hookY = hook.dy;
-    camY = feed.camFrom + (feed.camTo - feed.camFrom) * k;
+    // L'hameçon et la caméra glissent vers leur place sans jamais s'arrêter net entre deux photos.
+    final glide = 1 - exp(-dt * 14);
+    hookX += (feed.hookTo.dx - hookX) * glide;
+    hookY += (feed.hookTo.dy - hookY) * glide;
+    camY += (feed.camTo - camY) * glide;
     for (final (f, from, to) in feed.fish.values) {
       final p = at((from, to));
       f.x = p.dx;
@@ -182,8 +193,11 @@ extension DiveWatch on DiveGame {
     feed.camTo = _n(m['c']);
     // Au premier coup, ou après un grand saut (passage, grotte), tout est posé sans glisser.
     final jump = first || (feed.camTo - camY).abs() > size.y * 0.6;
-    feed.hookFrom = jump ? feed.hookTo : Offset(hookX, hookY);
-    feed.camFrom = jump ? feed.camTo : camY;
+    if (jump) {
+      hookX = feed.hookTo.dx;
+      hookY = feed.hookTo.dy;
+      camY = feed.camTo;
+    }
     phase = _pick(DivePhase.values, m['p']);
     zone = _pick(Zone.values, m['z']);
     timeLeft = _n(m['t']);
