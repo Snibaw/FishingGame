@@ -604,9 +604,8 @@ class DiveGame extends FlameGame {
   /// Maîtrise montrée juste après la prise : l'espèce, ses prises avant et après, et le temps d'affichage.
   ({Species s, int before, int after})? _mastery;
 
-  /// Sons du ferrage : niveau précédent de la barre, plus haut atteint, et prochains moulinet et battement.
+  /// Retours du ferrage : niveau précédent de la barre, plus haut atteint, et prochaines vibration et battement.
   double _gaugeLast = 0, _gaugeTop = 0, _reelTick = 0, _beatTick = 0;
-  int _reelClicks = 0;
   double _masteryTime = 0;
   static const _masteryShow = 3.4;
   ReelStyle reelStyle = ReelStyle.simple;
@@ -3464,16 +3463,14 @@ class DiveGame extends FlameGame {
     _gaugeTop = max(_gaugeTop, gauge);
     _reelTick -= dt;
     _beatTick -= dt;
+    // Pas de cliquetis pendant que la barre monte (il fatiguait) : seulement une vibration légère, espacée.
     if (rising) {
       if (_reelTick <= 0) {
-        Feel.reel(gauge);
-        // Une vibration sur deux seulement : à chaque cliquet, le téléphone bourdonnerait.
-        _reelClicks++;
-        if (_reelClicks.isOdd) Feel.select();
-        _reelTick = 0.2 - 0.12 * gauge.clamp(0.0, 1.0);
+        Feel.select();
+        _reelTick = 0.4 - 0.16 * gauge.clamp(0.0, 1.0);
       }
     } else {
-      // Un gain d'un coup (combats) s'entend tout de suite.
+      // Un gain d'un coup (combats) se sent tout de suite.
       _reelTick = min(_reelTick, 0);
     }
     // Le cœur seulement quand la barre est redescendue : pas au départ d'un combat qui commence vide.

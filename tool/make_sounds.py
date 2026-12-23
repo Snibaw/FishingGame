@@ -132,16 +132,6 @@ for k in range(5):
 save('ambiance_fond', seamless(deep, L), 0.2)
 print('ok')
 
-# Moulinet du ferrage : un cliquet bref, de plus en plus aigu à mesure que la barre se remplit.
-for i in range(8):
-    f = 620 * 2 ** (i / 7 * 1.3)
-    n = t(0.07)
-    tick = rng.standard_normal(len(n)) * env(len(n), 0.001, 0.004) * 0.5
-    ring = np.sin(2 * np.pi * f * n) * env(len(n), 0.001, 0.012)
-    ring2 = np.sin(2 * np.pi * f * 2.4 * n) * env(len(n), 0.001, 0.006) * 0.4
-    one = tick + ring + ring2
-    save('moulinet_%d' % i, mix((0, one), (0.032, one * 0.6)), 0.55)
-
 # Battement de cœur, quand la barre est presque vide : « boum-boum » assez haut pour un haut-parleur de téléphone.
 def beat(f, d):
     n = t(d)
