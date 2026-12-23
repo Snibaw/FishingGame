@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import '../lang.dart';
 import '../data/boss_stars.dart';
 import '../data/crew.dart';
-import '../data/daily.dart';
 import '../data/endgame.dart';
 import '../data/features.dart';
 import 'account_sheet.dart';
@@ -161,7 +160,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Future<void> _openPush() async {
     final push = await Push.opened();
     if (push == null || !mounted) return;
-    final crew = Crew.instance, (:kind, :from) = push;
+    final crew = Crew.instance;
+    final (:kind, :from) = push;
     // Après un redémarrage, l'invitation ne doit pas être proposée une deuxième fois.
     if (kind == 'invite') crew.closeInvite(from);
     await crew.refresh();

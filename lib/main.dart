@@ -44,7 +44,7 @@ Future<Player> _boot() async {
   Updates.start();
   // Sons, notifications, images et partie en ligne se préparent en même temps : l'accueil arrive plus vite.
   final sounds = Feel.init()..ignore();
-  final notifier = Future.wait([Notifier.init(), Push.init()])..ignore();
+  final notifier = Future.wait([Notifier.init(), Push.init()]).then((_) {})..ignore();
   final player = Player();
   await player.load();
   final sprites = Sprites.load(world: player.world);

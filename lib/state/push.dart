@@ -32,7 +32,7 @@ class Push {
       invite = prefs.getBool(_inviteKey) ?? true;
       _loaded = true;
     } catch (e) {
-      debugPrint('Réglages des notifications illisibles : $e');
+      debugPrint('Push settings unreadable: $e');
     }
   }
 
@@ -63,7 +63,7 @@ class Push {
       _sent = key;
     } catch (e) {
       // Hors ligne : ce sera pour le prochain signe de vie.
-      debugPrint('Notifications non enregistrées : $e');
+      debugPrint('Push registration failed: $e');
     } finally {
       _busy = false;
     }
@@ -88,7 +88,7 @@ class Push {
       await _channel.invokeMethod<void>('flag', png.buffer.asUint8List());
       _flag = flag;
     } catch (e) {
-      debugPrint('Fanion non gardé : $e');
+      debugPrint('Crew flag not saved: $e');
     }
   }
 

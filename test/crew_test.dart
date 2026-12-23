@@ -139,7 +139,7 @@ void main() {
       },
     });
     for (final open in <void Function(BuildContext)>[
-      for (var t = 0; t < 3; t++) (c) => showCrew(c, p, tab: t),
+      for (var t = 0; t < 4; t++) (c) => showCrew(c, p, tab: t),
       (c) => showMate(c, p, Crew.instance.others.first),
       (c) => showMyProfile(c, p),
     ]) {
