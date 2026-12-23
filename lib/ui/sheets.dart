@@ -922,7 +922,7 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
                                 ],
                               ])
                             : Text(
-                                fresh ? tr('Touche pour découvrir', 'Tap to reveal') : (s.id == skeletonId ? tr('Errant', 'Roaming') : '${s.minDepth.round()}–${s.maxDepth.round()} m'),
+                                fresh ? tr('Touche pour découvrir', 'Tap to reveal') : (s.id == skeletonId ? tr('1000 m et plus', '1000 m and more') : '${s.minDepth.round()}–${s.maxDepth.round()} m'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.center,
@@ -1065,8 +1065,16 @@ Future<void> showSpeciesSheet(BuildContext context, Player player, Species s) {
                 Row(children: [
                   fact(tr('Zone', 'Area'), s.id == skeletonId ? tr('Tous les mondes', 'All worlds') : zone.label),
                   const SizedBox(width: 8),
-                  fact(tr('Profondeur', 'Depth'), s.id == skeletonId ? tr('Errant', 'Roaming') : '${s.minDepth.round()}–${s.maxDepth.round()} m'),
+                  fact(tr('Profondeur', 'Depth'), s.id == skeletonId ? tr('1000 m et plus', '1000 m and more') : '${s.minDepth.round()}–${s.maxDepth.round()} m'),
                 ]),
+                if (s.id == skeletonId) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                      tr('Très rare : une plongée sur cent qui descend à plus de 1000 m, avec le bathyscaphe.',
+                          'Very rare: one dive in a hundred that goes past 1000 m, with the bathyscaphe.'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Sea.inkSoft, fontSize: 14, fontWeight: FontWeight.w700)),
+                ],
                 if (s.hasVariants) ...[
                 const SizedBox(height: 12),
                 Align(

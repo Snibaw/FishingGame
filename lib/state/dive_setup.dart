@@ -202,16 +202,16 @@ extension DiveSetup on Player {
     );
   }
 
-  /// Boss errant : de temps en temps, le requin squelette surgit. Sa profondeur est peu profonde, pour qu'on le
-  /// rencontre vraiment. Le boss renvoyé ne sert qu'à fixer son or et son XP.
+  /// Boss errant : le requin squelette, très rare. Il faut le bathyscaphe, et il attend à plus de 1000 m : la chance
+  /// est donc par plongée qui descend jusque-là. Le boss renvoyé ne sert qu'à fixer son or et son XP.
   (Species, double)? _rollWanderer(Random rng) {
-    // Chasseur de boss : il rôde plus souvent, et dès le premier cycle.
-    final rate = stats.cards.wandererRate;
-    if ((ascensions < 1 && rate <= 1) || worldCycleBest < 90 || rng.nextDouble() > 0.08 * rate) return null;
-    final pool = bossLadderOf(world).where((b) => b.minDepth < trenchDepth && bestiary.containsKey(b.id)).toList();
-    if (pool.isEmpty) return null;
-    final deepest = max(90.0, min(300.0, worldCycleBest * 0.4));
-    return (pool[rng.nextInt(pool.length)], max(startDepth, 0) + 80 + rng.nextDouble() * (deepest - 80));
+    // Chasseur de boss : il rôde plus souvent.
+    if (bathyscapheStage < 1 || rng.nextDouble() >= 0.01 * stats.cards.wandererRate) return null;
+    final ladder = bossLadderOf(world).where((b) => b.minDepth < trenchDepth).toList();
+    final met = ladder.where((b) => bestiary.containsKey(b.id)).toList();
+    final pool = met.isEmpty ? [ladder.first] : met;
+    // L'alerte sonne un peu avant : même ainsi, elle reste sous les 1000 m.
+    return (pool[rng.nextInt(pool.length)], max(startDepth, 1000) + 30 + rng.nextDouble() * 140);
   }
 
   /// Essai d'un boss : la canne du joueur dans ce monde, au moins à mi-chemin, sans boss errant ni départ différé.
