@@ -9,9 +9,22 @@ double _turn(double from, double to) {
 
 // --- Le Nautile-Forteresse ---
 
-const _nautile = Offset(coopW / 2, 390);
+const _lair = Offset(coopW / 2, 390);
 const _shellR = 58.0, _weakAt = 94.0, _weakR = 26.0;
-const _biteEvery = 3.2, _biteSnap = 0.25, _biteReach = 210.0, _biteHalf = 0.62;
+
+/// Son jet traverse tout le terrain : s'éloigner ne protège pas, il faut sortir de l'axe.
+const _jetReach = 850.0, _jetHalf = 0.42, _jetSnap = 0.25;
+
+/// Il avance vers sa cible et tire dès qu'elle est à [_fireAt], ou après [_chaseMax] s si elle lui échappe.
+const _fireAt = 230.0, _stopAt = 170.0, _chaseMin = 0.6, _chaseMax = 2.8;
+
+/// Un tir : annoncé par le téléphone de la cible, donc le même chez tous (heure, place du boss, direction).
+class _Shot {
+  _Shot(this.n, this.at, this.from, this.dir);
+  final int n;
+  final double at, dir;
+  final Offset from;
+}
 
 class NautilusStage extends CoopStage {
   NautilusStage(super.run) {
@@ -21,93 +34,148 @@ class NautilusStage extends CoopStage {
   late final Species beast = _s('boss_orthocone');
   late final Species shell = _s('ammonite_geante');
 
-  int get hits => run.kept + run.takes.length;
-  int get need => 16 + 2 * run.players;
+  /// Les coups portés au point faible ; les autres prises ne sont que les annonces des tirs.
+  Iterable<double> get _strikes => run.takes.entries.where((e) => e.key.startsWith('h')).map((e) => e.value.$2);
+  int get hits => run.kept + _strikes.length;
+  int get need => 8 + 2 * run.players;
 
-  /// Le préavis de la morsure raccourcit avec la barre, relevée au début de la morsure : il ne change pas en route.
-  double _biteWarn(double t) {
-    final start = t - t % _biteEvery;
-    return 1.05 - 0.45 * min(1.0, (run.kept + run.takes.values.where((v) => v.$2 < start).length) / need);
-  }
+  /// Le préavis du tir raccourcit avec la barre, relevée au début du tir : il ne change pas en route.
+  double _warn(_Shot shot) => 1.15 - 0.35 * min(1.0, (run.kept + _strikes.where((at) => at < shot.at).length) / need);
 
-  /// Celui qu'il regarde : il change tous les deux coups.
+  /// Celui qu'il poursuit : il change tous les deux coups.
   int get lure => (hits ~/ 2) % run.players;
 
+  Offset _pos = _lair;
   double _face = pi / 2;
   double _last = 0;
+  _Shot? _shot;
 
-  /// Direction figée de la morsure en cours.
-  double? _bite;
+  /// Depuis quand il poursuit, et l'annonce envoyée qui n'est pas encore revenue.
+  double _chase = 0;
+  double? _sent;
 
-  double _angleTo(Offset p) => atan2(p.dy - _nautile.dy, p.dx - _nautile.dx);
-  Offset get weak => _nautile - Offset(cos(_face), sin(_face)) * _weakAt;
-  double get _openAt => run.takes.values.fold(0.0, (a, v) => max(a, v.$2)) + 2.2;
-
-  /// Secondes depuis le début de la morsure en cours ; négatif : pas de morsure.
-  double _biting(double t) {
-    if (t < _biteEvery) return -1;
-    final s = t % _biteEvery;
-    return s < _biteWarn(t) + _biteSnap ? s : -1;
+  /// Le tir le plus récent ; à rang égal, le premier annoncé.
+  _Shot? _latest() {
+    _Shot? best;
+    for (final e in run.takes.entries) {
+      if (!e.key.startsWith('b')) continue;
+      final v = [for (final part in e.key.substring(1).split('.')) int.tryParse(part)];
+      if (v.length != 4 || v.contains(null)) continue;
+      final n = v[0]!;
+      if (best != null && (n < best.n || (n == best.n && e.value.$2 >= best.at))) continue;
+      best = _Shot(n, e.value.$2, Offset(v[1]!.toDouble(), v[2]!.toDouble()), v[3]! * pi / 180);
+    }
+    return best;
   }
 
-  bool _inJaws(Offset p, double dir) {
-    final d = (p - _nautile).distance;
-    return d < _biteReach && _turn(dir, _angleTo(p)).abs() < _biteHalf;
+  double _angle(Offset from, Offset to) => atan2(to.dy - from.dy, to.dx - from.dx);
+  Offset get weak => _pos - Offset(cos(_face), sin(_face)) * _weakAt;
+  double get _openAt => _strikes.fold(0.0, max) + 2.2;
+
+  /// Secondes depuis le début du tir en cours ; négatif : pas de tir.
+  double _firing(double t) {
+    final shot = _shot;
+    if (shot == null) return -1;
+    final s = t - shot.at;
+    return s >= 0 && s < _warn(shot) + _jetSnap ? s : -1;
   }
+
+  bool _inJet(Offset p, _Shot shot) => (p - shot.from).distance < _jetReach && _turn(shot.dir, _angle(shot.from, p)).abs() < _jetHalf;
 
   @override
   void tick(double t) {
     final dt = (t - _last).clamp(0.0, 0.1);
     _last = t;
-    final s = _biting(t);
-    if (s < 0) {
-      _bite = null;
-      // Il se tourne lentement vers sa cible, et s'arrête de tourner quand il mord.
-      final turn = _turn(_face, _angleTo(run.hooks[lure]));
-      final speed = 1.8 + 0.8 * min(1.0, hits / need);
-      _face += turn.clamp(-speed * dt, speed * dt);
-    } else {
-      _bite ??= _face;
-      if (s >= _biteWarn(t) && _inJaws(run.hook, _bite!)) return run.hit('machoire');
+    final latest = _latest();
+    if (latest != null && latest.n != _shot?.n) {
+      _shot = latest;
+      _sent = null;
+      _pos = latest.from;
+      _face = latest.dir;
+      _chase = latest.at + _warn(latest) + _jetSnap;
     }
-    if (t > 1 && (run.hook - _nautile).distance < _shellR + _touch) return run.hit('boss');
+    final s = _firing(t);
+    if (s >= 0) {
+      if (s >= _warn(_shot!) && _inJet(run.hook, _shot!)) return run.hit('machoire');
+    } else {
+      final target = run.hooks[lure];
+      // Une annonce perdue : on recommence.
+      if (_sent != null && t - _sent! > 1.5) _sent = null;
+      if (_sent == null) {
+        // Il se tourne vers sa cible et lui fonce dessus, sans sortir du terrain ni se coller à elle.
+        final speed = 2.0 + 0.8 * min(1.0, hits / need);
+        _face += _turn(_face, _angle(_pos, target)).clamp(-speed * dt, speed * dt);
+        final far = (target - _pos).distance;
+        if (far > _stopAt) {
+          final step = min((80 + 50 * min(1.0, hits / need)) * dt, far - _stopAt);
+          final to = _pos + (target - _pos) / far * step;
+          _pos = Offset(to.dx.clamp(110, coopW - 110), to.dy.clamp(170, coopH - 110));
+        }
+        final chased = t - _chase;
+        if (run.me == lure && t > 1.5 && chased >= _chaseMin && (far <= _fireAt || chased >= _chaseMax)) {
+          _sent = t;
+          final deg = (_angle(_pos, target) * 180 / pi).round();
+          run.take('b${(_shot?.n ?? 0) + 1}.${_pos.dx.round()}.${_pos.dy.round()}.$deg');
+        }
+      }
+    }
+    if (t > 1 && (run.hook - _pos).distance < _shellR + _touch) return run.hit('boss');
     if (run.me != lure && t >= _openAt && (run.hook - weak).distance < _weakR + _touch) run.take('h$hits');
     if (hits >= need) return run.won();
     if (t > run.level.seconds) run.blame(null, '');
   }
 
   @override
+  bool audible(String id) => !id.startsWith('b');
+
+  @override
   double cost(Offset p, double t, double away) {
     var c = 0.0;
     for (var k = 1; k <= 8; k++) {
       final at = Offset.lerp(run.hook, p, k / 8)!;
-      if ((at - _nautile).distance < _shellR + 16) c += 4;
+      if ((at - _pos).distance < _shellR + 22) c += 4;
     }
-    if (_bite != null && _inJaws(p, _bite!)) c += 6;
-    if (run.me == lure) {
-      final s = _biting(t);
-      return c + _pull(p, s >= 0 && _bite != null ? _nautile + Offset(cos(_bite! + 1), sin(_bite! + 1)) * 150 : _nautile + const Offset(0, 150));
-    }
+    if (_firing(t) >= 0 && _inJet(p, _shot!)) c += 6;
+    if (run.me == lure) return c + ((p - _pos).distance - 200).abs() / 200;
     return c + _pull(p, weak + Offset((run.me - 1.5) * 8, 0));
   }
 
   @override
   void draw(Canvas canvas, double t) {
-    final s = _biting(t);
-    if (s >= 0 && _bite != null) {
-      final warn = _biteWarn(t), k = (s / warn).clamp(0.0, 1.0), snap = s >= warn;
-      canvas.drawArc(Rect.fromCircle(center: _nautile, radius: _biteReach), _bite! - _biteHalf, 2 * _biteHalf, true,
-          Paint()..color = const Color(0xFFFF2E2E).withValues(alpha: snap ? 0.7 : 0.14 + 0.3 * k));
+    final s = _firing(t);
+    var snap = false;
+    if (s >= 0) {
+      final shot = _shot!, warn = _warn(shot), k = (s / warn).clamp(0.0, 1.0);
+      snap = s >= warn;
+      canvas.drawArc(Rect.fromCircle(center: shot.from, radius: _jetReach), shot.dir - _jetHalf, 2 * _jetHalf, true,
+          Paint()..color = const Color(0xFFFF2E2E).withValues(alpha: snap ? 0.55 : 0.14 + 0.3 * k));
+      // Le jet qui part : des vagues qui filent jusqu'au bout.
+      if (snap) {
+        final front = _shellR + (s - warn) / _jetSnap * 700;
+        for (var i = 0; i < 3; i++) {
+          final r = front - i * 70;
+          if (r < _shellR) continue;
+          canvas.drawArc(
+              Rect.fromCircle(center: shot.from, radius: r),
+              shot.dir - _jetHalf,
+              2 * _jetHalf,
+              false,
+              Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 14 - 3.0 * i
+                ..color = const Color(0xFFBDF4FF).withValues(alpha: 0.95 - 0.25 * i));
+        }
+      }
     }
     // La tête d'abord, sous la coquille.
     canvas.save();
-    canvas.translate(_nautile.dx, _nautile.dy);
+    canvas.translate(_pos.dx, _pos.dy);
     canvas.rotate(_face);
     if (cos(_face) < 0) canvas.scale(1, -1);
-    drawFish(canvas, beast, Offset(36 + (s >= _biteWarn(t) ? 40 : 0), 4), length: 140, wobble: t * 6, showMouth: false);
+    drawFish(canvas, beast, Offset(36 + (snap ? 40 : 0), 4), length: 140, wobble: t * 6, showMouth: false);
     canvas.restore();
-    _ring(canvas, _nautile, _shellR + 8, const Color(0xFFFFE0B0), width: 4, fill: 0.14);
-    drawFish(canvas, shell, _nautile, length: 134, dir: cos(_face) >= 0 ? 1 : -1, wobble: t, showMouth: false);
+    _ring(canvas, _pos, _shellR + 8, const Color(0xFFFFE0B0), width: 4, fill: 0.14);
+    drawFish(canvas, shell, _pos, length: 134, dir: cos(_face) >= 0 ? 1 : -1, wobble: t, showMouth: false);
     // Le point faible, dans son dos.
     final open = t >= _openAt;
     canvas.drawCircle(weak, _weakR, Paint()..color = const Color(0xFFFF4FA0).withValues(alpha: open ? 0.75 + 0.2 * sin(t * 6) : 0.18));
@@ -117,7 +185,7 @@ class NautilusStage extends CoopStage {
   }
 
   @override
-  String? hint(double t) => lure == run.me ? tr('Il te regarde : attire-le', 'It\'s watching you: lure it') : tr('Frappe dans son dos', 'Strike its back');
+  String? hint(double t) => lure == run.me ? tr('Il te poursuit : esquive son jet', 'It\'s after you: dodge its jet') : tr('Frappe dans son dos', 'Strike its back');
   @override
   double progress(double t) => hits / need;
   @override
