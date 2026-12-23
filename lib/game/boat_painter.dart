@@ -99,10 +99,10 @@ Rect boatArtBounds(String boat, String char) {
 }
 
 /// Coin du dessin du marin dans le repère du bateau : son dessous de fesses tombe sur la caisse. Les caisses dessinées
-/// sur certains bateaux sont un peu décalées par rapport au repère des vieux marins.
+/// sur certains bateaux sont un peu décalées par rapport à leur repère.
 Offset _sailorAt(String boat, String name) {
   final mark = Sprites.boatMarks[boat]!;
-  return mark.seat - Sprites.persos[name]!.seat + Offset(_oldSailors.contains(name) ? 0 : mark.shift, 0);
+  return mark.seat - Sprites.persos[name]!.seat + Offset(mark.shift, 0);
 }
 
 /// Le marin seul (et sa caisse s'il en faut une), dans le repère de l'image du bateau.
@@ -114,6 +114,20 @@ void _drawSailor(Canvas canvas, String boat, String char, String rod) {
   final at = _sailorAt(boat, name);
   drawRod(canvas, rod, at + p.grip, at + p.tip);
   canvas.drawImage(p.image, at, paint);
+  // Le bord de devant repasse par-dessus : la caisse et le marin sont dans le bateau, pas devant.
+  final img = boatImage(boat);
+  if (img == null || mark.rim.isEmpty) return;
+  final front = Path()..moveTo(mark.rim.first.dx, img.height.toDouble());
+  for (final q in mark.rim) {
+    front.lineTo(q.dx, q.dy);
+  }
+  front
+    ..lineTo(mark.rim.last.dx, img.height.toDouble())
+    ..close();
+  canvas.save();
+  canvas.clipPath(front);
+  canvas.drawImage(img, Offset.zero, paint);
+  canvas.restore();
 }
 
 /// Bateau et marin, dans le repère de l'image du bateau.
