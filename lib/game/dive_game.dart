@@ -2269,8 +2269,12 @@ class DiveGame extends FlameGame {
       case Hazard.pression:
         break;
       case Hazard.geysers:
-        if (rng.nextDouble() < 0.08) {
-          hazards.add(HazardObj(Hazard.geysers, 24 + rng.nextDouble() * (w - 48), y, dir: rng.nextBool() ? 1 : -1));
+        // Énormes, donc jamais deux l'un sur l'autre, ni un jet qui déborde dans un passage.
+        if (rng.nextDouble() < 0.08 &&
+            !boosts.covers(y - 340) &&
+            !hazards.any((h) => h.kind == Hazard.geysers && (y - h.y).abs() < 620)) {
+          final wide = min(220.0, w * 0.55);
+          hazards.add(HazardObj(Hazard.geysers, wide / 2 + rng.nextDouble() * (w - wide), y, dir: rng.nextBool() ? 1 : -1)..wide = wide);
         }
       case Hazard.cendres:
         if (rng.nextDouble() < 0.08) {
@@ -2540,7 +2544,9 @@ class DiveGame extends FlameGame {
 
   void _drawHazards(Canvas canvas, double w, double h) {
     for (final hz in hazards) {
-      if (hz.y < camY - 80 || hz.y > camY + h + 80 || !boosts.works(hz)) continue;
+      // Le jet d'un geyser monte bien au-dessus de sa base.
+      final tall = hz.kind == Hazard.geysers ? hz.wide * 1.6 : 80.0;
+      if (hz.y < camY - 80 || hz.y > camY + h + tall || !boosts.works(hz)) continue;
       if (_drawHazardSprite(canvas, hz)) continue;
       switch (hz.kind) {
         case Hazard.geysers:
@@ -2675,9 +2681,19 @@ class DiveGame extends FlameGame {
     }
   }
 
-  /// Geyser : un jet de vapeur qui monte d'une bouche brûlante.
-  void _drawGeyser(Canvas canvas, HazardObj hz) =>
-      _drawObject(canvas, 'geyser', Offset(hz.x, hz.y + 14), 56, anchor: const Offset(0.5, 0.84), stretch: 1 + 0.05 * sin(clock * 7 + hz.y));
+  /// Geyser : un jet de vapeur qui monte d'une bouche brûlante. La vapeur est étirée et bat, la roche ne bouge pas.
+  void _drawGeyser(Canvas canvas, HazardObj hz) {
+    final img = Sprites.decor['5_geyser'];
+    if (img == null) return;
+    // Hauteur, dans l'image, où le jet sort de la roche.
+    const mouth = 0.59;
+    final iw = img.width.toDouble(), ih = img.height.toDouble();
+    final ht = hz.wide * ih / iw, left = hz.x - hz.wide * 0.51, base = hz.y + 20;
+    final top = base - ht * (1 - mouth), steam = ht * mouth * (1.5 + 0.08 * sin(clock * 6 + hz.y));
+    final paint = Paint()..filterQuality = FilterQuality.medium;
+    canvas.drawImageRect(img, Rect.fromLTWH(0, 0, iw, ih * mouth), Rect.fromLTWH(left, top - steam, hz.wide, steam + 0.5), paint);
+    canvas.drawImageRect(img, Rect.fromLTRB(0, ih * mouth, iw, ih), Rect.fromLTRB(left, top, left + hz.wide, base), paint);
+  }
 
   /// Météore : la tête pique, la longue queue s'attrape.
   void _drawMeteor(Canvas canvas, HazardObj hz) =>
@@ -5156,6 +5172,9 @@ class HazardObj {
   double x, y, vx, dir;
   double cooldown = 0, phase = 0;
 
+  /// Largeur d'un geyser à l'écran : son dessin et sa poussée la suivent.
+  double wide = 220;
+
   /// Rayon de contact (les courants sont des bandes, voir [inside]).
   double get r => switch (kind) {
         Hazard.oursins => 13,
@@ -5185,7 +5204,7 @@ class HazardObj {
       case Hazard.lave || Hazard.meteores:
         return (Offset(px, py) - Offset(x, y)).distance < 24;
       case Hazard.geysers:
-        return (px - x).abs() < 24 && py > y - 40 && py < y + 20;
+        return (px - x).abs() < wide * 0.2 && py > y + 20 - wide * 1.45 && py < y + 20;
       default:
         return (Offset(px, py) - Offset(x, y)).distance < r + 6;
     }

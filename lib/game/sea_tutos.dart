@@ -67,8 +67,8 @@ extension SeaTutos on DiveGame {
       SeaTuto.portailOr => tr('Passe dans le portail doré :\nil mène à la salle au trésor.', 'Go through the golden portal:\nit leads to the treasure room.'),
       SeaTuto.portailBleu => tr('Passe dans le portail bleu :\nil t\'emmène bien plus bas.', 'Go through the blue portal:\nit takes you much deeper.'),
       SeaTuto.trouNoir => tr('Fais des ronds avec ton doigt :\nle trou noir te lance vers le fond.', 'Circle with your finger:\nthe black hole flings you down.'),
-      SeaTuto.geant => tr('Accroche-toi à son dos\net suis-le : il plonge.', 'Grab its back\nand follow it: it dives.'),
-      SeaTuto.lave => tr('Longe la paroi pour foncer,\nsans la toucher.', 'Hug the wall to speed up,\nwithout touching it.'),
+      SeaTuto.geant => tr('Il t\'emmène vers le fond :\ngarde ton doigt sur lui.', 'It takes you down:\nkeep your finger on it.'),
+      SeaTuto.lave => tr('Longe la paroi pour foncer.\nSi tu la touches, la lave s\'éteint.', 'Hug the wall to speed up.\nTouch it and the lava goes out.'),
       SeaTuto.elan => tr('Élan plein !\nUn appui bref, et tu plonges.', 'Momentum full!\nA quick tap, and you plunge.'),
       SeaTuto.predateur => tr('Il va foncer !\nGlisse sur le côté pour l\'esquiver.', 'It\'s about to charge!\nSlide sideways to dodge it.'),
     };

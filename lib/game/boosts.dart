@@ -15,6 +15,9 @@ class BoostPath {
   bool done = false;
   double entered = 0;
 
+  /// Lave touchée : quand et où le couloir s'est éteint (-1 : toujours allumé).
+  double lostAt = -1, lostY = 0;
+
   /// Milieu du passage à la hauteur [y]. Les virages arrivent doucement après l'entrée.
   double xAt(double y) {
     final k = ((y - top) / (wave * 0.5)).clamp(0.0, 1.0);
@@ -190,6 +193,10 @@ class DiveBoosts {
   // --- Géant (préhistoire) et météore (espace) : on s'accroche, ils nous emmènent ---
   SwimmingFish? giant;
   double _rideT = -1, _rideDur = 0, _rideFrom = 0, _rideTo = 0, _rideX = 0;
+
+  /// Depuis combien de temps le doigt n'est plus sur le géant.
+  double _off = 0;
+  static const _gripAfter = 1.5, _letGo = 0.9;
   HazardObj? _meteor;
   bool get riding => _rideT >= 0;
 
@@ -408,7 +415,10 @@ class DiveBoosts {
     }
     if (kind == PathKind.lave) {
       for (final s in const [-1.0, 1.0]) {
-        g.hazards.add(HazardObj(Hazard.geysers, center + s * (half + 62), y - 10, dir: s)..cooldown = 1e9);
+        // De part et d'autre de l'entrée, au-dessus d'elle, en laissant le milieu libre.
+        g.hazards.add(HazardObj(Hazard.geysers, (center + s * 125).clamp(75.0, _w - 75), y - 40, dir: s)
+          ..wide = 150
+          ..cooldown = 1e9);
       }
     }
     return bottom;
@@ -538,6 +548,9 @@ class DiveBoosts {
           g._breakCombo();
           g.bumpFlash = 0.45;
           g.flash = max(g.flash, 0.3);
+          cur
+            ..lostAt = g.clock
+            ..lostY = y;
           g._spawnFloater(tr('Brûlé !', 'Burned!'), g.hookX, y - 28, const Color(0xFFFF7043), big: true);
           Feel.heavy();
           Feel.play(Sfx.rebond);
@@ -590,7 +603,8 @@ class DiveBoosts {
     if (f.x <= _w * 0.2) f.dir = 1;
     if (f.x >= _w * 0.8) f.dir = -1;
     final dx = (g.hookX - f.x).abs(), dy = g.hookY - f.y;
-    if (_bossNear || dx > f.len * 0.36 || dy < -26 || dy > 34) return;
+    // Arriver à sa hauteur suffit, même un peu à côté : il nous prend et la descente part toute seule.
+    if (_bossNear || dx > f.len * 0.9 || dy < -80 || dy > 90) return;
     final to = min(g.hookY + reach * ppm * _far, _limit);
     if (to < g.hookY + 20 * ppm) return;
     paths.removeWhere((p) => p.kind == PathKind.couloir);
@@ -599,6 +613,7 @@ class DiveBoosts {
     _rideT = 0;
     _rideDur = 3.2;
     _rideX = f.x;
+    _off = 0;
     Feel.heavy();
     Feel.play(Sfx.accroche);
   }
@@ -630,15 +645,21 @@ class DiveBoosts {
     }
     final ease = Curves.easeInOut.transform(k);
     g.hookY = _rideFrom + (_rideTo - _rideFrom) * ease;
-    // Il serpente de plus en plus large : le doigt doit le suivre.
-    final want = _w / 2 + _w * 0.3 * sin(_rideT * 2.5 + (_rideX > _w / 2 ? pi / 2 : -pi / 2));
+    // Il serpente doucement : le doigt n'a qu'à rester sur lui.
+    final turn = _rideT * 1.8 + (_rideX > _w / 2 ? pi / 2 : -pi / 2);
+    final want = _w / 2 + _w * 0.2 * sin(turn);
     f.x += (want - f.x) * min(1.0, dt * 5);
     f.y = g.hookY + 12;
     f.wobble += dt * 9;
-    f.dir = cos(_rideT * 2.5 + (_rideX > _w / 2 ? pi / 2 : -pi / 2)) >= 0 ? 1 : -1;
+    f.dir = cos(turn) >= 0 ? 1 : -1;
     _follow(dt);
+    // Au départ, l'hameçon est attiré sur son dos, le temps d'y amener le doigt.
+    final pull = max(0.0, 1 - _rideT / _gripAfter);
+    g.hookX += (f.x - g.hookX) * min(1.0, pull * dt * 14);
     _moved();
-    final lost = _rideT > 0.9 && (g.hookX - f.x).abs() > f.len * 0.46;
+    final away = _rideT > _gripAfter && (g.targetX - f.x).abs() > f.len * 0.55;
+    _off = away ? _off + dt : 0;
+    final lost = _off > _letGo;
     if (k >= 1 || lost) {
       if (lost) g._spawnFloater(tr('Lâché !', 'Lost grip!'), g.hookX, g.hookY - 40, const Color(0xFFFFCC80), big: true);
       f
@@ -931,7 +952,10 @@ class DiveBoosts {
 
   void _drawLava(Canvas canvas, BoostPath p, List<Offset> left, List<Offset> right, double y0, double y1, double alpha) {
     final beat = 0.85 + 0.15 * sin(g.clock * 5);
-    canvas.drawPath(_ribbon(left, right), Paint()..color = Color.fromRGBO(255, 120, 40, 0.10 * alpha));
+    // Perdu : en une demi-seconde, la lave s'éteint en roche froide.
+    final since = p.lostAt < 0 ? -1.0 : g.clock - p.lostAt;
+    final cold = (since / 0.5).clamp(0.0, 1.0);
+    canvas.drawPath(_ribbon(left, right), Paint()..color = Color.fromRGBO(255, 120, 40, 0.10 * alpha * (1 - cold)));
     for (final side in [left, right]) {
       final out = identical(side, left) ? -1.0 : 1.0;
       final wall = _line([for (final o in side) o + Offset(out * 11, 0)]);
@@ -943,10 +967,20 @@ class DiveBoosts {
             ..strokeWidth = width
             ..strokeCap = StrokeCap.round
             ..color = c.withValues(alpha: c.a * alpha));
-      stroke(44, const Color(0x33FF5722));
-      stroke(28, const Color(0xFF5D1F12));
-      stroke(20, const Color(0xFFE64A19));
-      stroke(10, Color.lerp(const Color(0xFFFF9800), const Color(0xFFFFE082), beat)!);
+      stroke(44, Color.lerp(const Color(0x33FF5722), const Color(0x00000000), cold)!);
+      stroke(28, Color.lerp(const Color(0xFF5D1F12), const Color(0xFF221D1F), cold)!);
+      stroke(20, Color.lerp(const Color(0xFFE64A19), const Color(0xFF4B4346), cold)!);
+      stroke(10, Color.lerp(Color.lerp(const Color(0xFFFF9800), const Color(0xFFFFE082), beat), const Color(0xFF6E6468), cold)!);
+    }
+    // Une bouffée de fumée part de l'endroit touché.
+    if (since >= 0 && since < 1.2 && alpha == 1) {
+      final k = since / 1.2;
+      for (var i = 0; i < 16; i++) {
+        final y = p.lostY + (DiveGame._hash(i) - 0.5) * 220;
+        final s = i.isEven ? -1.0 : 1.0;
+        final q = Offset(p.xAt(y) + s * (p.halfAt(y) + 6 - 50 * k * DiveGame._hash(i + 5)), y - 60 * k);
+        canvas.drawCircle(q, 10 + 26 * k, Paint()..color = Color.fromRGBO(170, 160, 160, 0.55 * (1 - k)));
+      }
     }
     if (identical(p, path) && alpha == 1) {
       // Plus on longe la paroi, plus les étincelles volent.
@@ -982,7 +1016,19 @@ class DiveBoosts {
   /// Anneau « accroche-toi » autour du géant.
   void drawGiantMark(Canvas canvas) {
     final f = giant;
-    if (f == null || riding) return;
+    if (f == null) return;
+    if (riding) {
+      // Sur son dos : un anneau discret, qui devient orange et bat quand on va le lâcher.
+      final slip = _off > 0;
+      canvas.drawCircle(
+          Offset(f.x, f.y - f.h * 0.12),
+          slip ? 40 + 6 * sin(g.clock * 16) : 34,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = slip ? 5 : 2.5
+            ..color = slip ? const Color(0xFFFF9800) : const Color(0x99F1F8E9));
+      return;
+    }
     final r = 34 + 4 * sin(g.clock * 5);
     final c = Offset(f.x, f.y - f.h * 0.12);
     canvas.drawCircle(c, r, Paint()..color = const Color(0x33C5E1A5));
