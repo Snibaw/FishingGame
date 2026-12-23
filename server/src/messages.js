@@ -46,6 +46,10 @@ export const ENGLISH = {
   'Trop de spectateurs en même temps.': 'Too many spectators at once.',
   'Ce groupe n\'est plus là.': 'This group is gone.',
   'Ce joueur n\'a pas encore de profil : il apparaîtra à sa prochaine partie.': 'This player has no profile yet: it will appear the next time they play.',
+  'Message trop long.': 'Message too long.',
+  'Tu écris trop vite, attends un peu.': 'You\'re typing too fast, wait a moment.',
+  'Ce message n\'existe plus.': 'This message no longer exists.',
+  'Trop de signalements aujourd\'hui, réessaie demain.': 'Too many reports today, try again tomorrow.',
   'Tu ne peux plus envoyer de messages.': 'You can\'t send messages anymore.',
   'Le jeu en ligne est fermé pour ce compte.': 'Online play is closed for this account.',
 };
