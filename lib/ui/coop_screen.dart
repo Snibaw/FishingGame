@@ -11,6 +11,7 @@ import '../game/coop/coop_run.dart';
 import '../game/coop/stages.dart';
 import '../game/feel.dart';
 import '../game/hook_painter.dart';
+import '../game/trail_painter.dart';
 import '../lang.dart';
 import '../state/coop.dart';
 import '../state/crew.dart';
@@ -150,7 +151,8 @@ class _CoopScreenState extends State<CoopScreen> {
     if (number > coopLevels.length) return;
     final p = widget.player, l = coopLevels[number - 1];
     _first = !p.coop.won.contains(number);
-    final got = p.coop.win(l, seed);
+    final run = room.run;
+    final got = p.coop.win(l, seed, players: run?.players ?? room.here, stars: run?.judge?.call(run.wonAt ?? run.time()) ?? 0);
     if (got == null) return;
     _gains = got;
     Feel.play(Sfx.legendaire);
@@ -239,8 +241,10 @@ class _CoopScreenState extends State<CoopScreen> {
       );
     }
     final level = coopLevels[min(room.level, coopLevels.length) - 1], p = widget.player;
-    final gains = p.coop.gains(level);
-    final ready = room.mates.where((m) => m.here && m.on).length >= 2;
+    // Ceux dont l'écran est ouvert : ils partiront avec moi, et la récompense les compte.
+    final playing = room.mates.where((m) => m.here && m.on).length;
+    final gains = p.coop.gains(level, max(1, playing));
+    final ready = playing >= 2;
     final diving = room.diving;
     return Column(children: [
       const SizedBox(height: 6),
@@ -384,6 +388,13 @@ class _CoopScreenState extends State<CoopScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(tr('Réussi !', 'You did it!'), style: Sea.titleStyle.copyWith(fontSize: 32)),
               Text(tr('Niveau ${l.number} : ${l.name}', 'Level ${l.number}: ${l.name}'), textAlign: TextAlign.center, style: _strong),
+              const SizedBox(height: 8),
+              for (final (i, goal) in l.starTexts.indexed)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(widget.player.coop.starBits(l.number) & 1 << i != 0 ? Icons.star_rounded : Icons.star_outline_rounded, color: Sea.rare, size: 24),
+                  const SizedBox(width: 4),
+                  Flexible(child: Text(goal, style: _soft.copyWith(fontSize: 13.5))),
+                ]),
               const SizedBox(height: 10),
               Wrap(alignment: WrapAlignment.center, spacing: 6, children: [
                 for (final (i, n) in room.run!.names.indexed)
@@ -397,6 +408,7 @@ class _CoopScreenState extends State<CoopScreen> {
                 if (_first) Text(tr('Première victoire', 'First win'), style: _strong.copyWith(color: Sea.coralShadow)),
                 const SizedBox(height: 4),
                 _Gains(gains),
+                if (room.run!.players > 1) Text(tr('Récompense ×${room.run!.players}', '×${room.run!.players} reward'), style: _soft),
                 if (room.crewPoints > 0) ...[
                   const SizedBox(height: 6),
                   Text(tr('+${room.crewPoints} points d\'équipage', '+${room.crewPoints} crew points'), style: _strong.copyWith(color: Sea.tealShadow)),
@@ -513,6 +525,7 @@ class CoopView extends StatefulWidget {
 
 class _CoopViewState extends State<CoopView> with SingleTickerProviderStateMixin {
   late final CoopRun run = widget.room.run!;
+  late final List<HookTrail> trails = [for (var i = 0; i < run.players; i++) HookTrail(run.gearOf(i).$2)];
   late final CoopStage stage = coopStage(run);
   late final Ticker _ticker = createTicker(_tick);
   final _frame = ValueNotifier<int>(0);
@@ -520,6 +533,7 @@ class _CoopViewState extends State<CoopView> with SingleTickerProviderStateMixin
   /// Le haut de l'écran ne se redessine que lorsque son contenu change.
   final _hud = ValueNotifier<String>('');
   double _scale = 1;
+  Size _size = Size.zero;
   Duration _at = Duration.zero;
   int _count = 4;
 
@@ -557,32 +571,66 @@ class _CoopViewState extends State<CoopView> with SingleTickerProviderStateMixin
     final dt = (at - _at).inMicroseconds / 1e6;
     _at = at;
     widget.room.glide(min(dt, 0.1));
+    for (final (i, trail) in trails.indexed) {
+      trail.update(min(dt, 0.1), run.hooks[i], emit: true);
+    }
     final t = run.time();
     final count = t < 0 ? (-t).ceil() : 0;
     if (count != _count) {
       _count = count;
       if (count < 4) count == 0 ? Feel.play(Sfx.plouf) : Feel.light();
     }
-    if (t >= 0 && widget.room.phase == CoopPhase.run) stage.tick(t);
+    if (t >= 0 && widget.room.phase == CoopPhase.run) {
+      stage.watch(t);
+      stage.tick(t);
+    }
     _frame.value++;
     // Le décompte en fait partie : sans lui, l'écran restait figé sur « 4 » jusqu'au départ.
     _hud.value = '$_count|${stage.hint(max(0, t))}|${stage.label(max(0, t))}|${stage.timeLeft(max(0, t)).ceil()}|${(stage.progress(max(0, t)) * 200).round()}|${[for (var i = 0; i < run.players; i++) stage.share(i)]}';
   }
 
-  /// Le doigt pousse l'hameçon sans le cacher : il peut se poser n'importe où.
+  /// Le doigt pousse l'hameçon sans le cacher : il peut se poser n'importe où. Dans les défis à toucher, l'hameçon
+  /// est là où est le doigt.
+  int? _finger;
+  bool get _playing => widget.room.phase == CoopPhase.run && run.time() >= 0;
+  Offset _clamped(Offset p) => Offset(p.dx.clamp(12, coopW - 12), p.dy.clamp(60, coopH - 14));
+  Offset _field(Offset p) => _clamped((p - Offset(_size.width - coopW * _scale, _size.height - coopH * _scale) / 2) / _scale);
+
+  void _press(PointerDownEvent e) {
+    if (!stage.direct || _finger != null || !_playing) return;
+    _finger = e.pointer;
+    run.hooks[run.me] = _field(e.localPosition);
+    stage.down(run.time());
+  }
+
   void _drag(PointerMoveEvent e) {
     if (widget.room.phase != CoopPhase.run) return;
-    final p = run.hook + e.delta / _scale * 1.25;
-    run.hooks[run.me] = Offset(p.dx.clamp(12, coopW - 12), p.dy.clamp(60, coopH - 14));
+    if (!stage.direct) {
+      run.hooks[run.me] = _clamped(run.hook + e.delta / _scale * 1.25);
+    } else if (_finger == e.pointer && _playing) {
+      final from = run.hook;
+      run.hooks[run.me] = _field(e.localPosition);
+      stage.slide(from, run.hook, run.time());
+    }
+  }
+
+  void _release(PointerEvent e) {
+    if (_finger != e.pointer) return;
+    _finger = null;
+    if (_playing) stage.up(run.time());
   }
 
   @override
   Widget build(BuildContext context) => Listener(
         behavior: HitTestBehavior.opaque,
+        onPointerDown: _press,
         onPointerMove: _drag,
+        onPointerUp: _release,
+        onPointerCancel: _release,
         child: Stack(fit: StackFit.expand, children: [
           LayoutBuilder(builder: (_, box) {
             _scale = min(box.maxWidth / coopW, box.maxHeight / coopH);
+            _size = box.biggest;
             return RepaintBoundary(child: CustomPaint(painter: _CoopPainter(this, _frame), size: Size.infinite));
           }),
           SafeArea(child: IgnorePointer(child: ValueListenableBuilder(valueListenable: _hud, builder: (_, _, _) => _top()))),
@@ -677,6 +725,9 @@ class _CoopPainter extends CustomPainter {
     }
     final shown = max(t, 0.0);
     v.stage.draw(canvas, shown);
+    for (final trail in v.trails) {
+      trail.paint(canvas);
+    }
     for (var i = 0; i < run.players; i++) {
       if (i != run.me) _hook(canvas, i);
     }
@@ -704,7 +755,7 @@ class _CoopPainter extends CustomPainter {
             ..strokeWidth = 2.5
             ..color = color);
     }
-    drawHook(canvas, p, alpha: mine ? 1 : 0.8, skin: 'classique');
+    drawHook(canvas, p, alpha: mine ? 1 : 0.8, skin: run.gearOf(i).$1);
     if (mine) return;
     final name = _names[(run.names[i], i)] ??= TextPainter(
       text: TextSpan(text: run.names[i], style: _light.copyWith(fontSize: 12, color: color)),

@@ -378,6 +378,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           h.species,
           _rng,
           stats.sellMultiplier *
+              outcome.team *
               player.masteryOf(h.species.id) *
               h.mult *
               player.ascensionGoldMult *
@@ -389,21 +390,22 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           mutation: h.mutation,
           isDaily: player.dailyActive && h.species.id == daily.id,
           // Chaque ascension : +50 % d'or et d'XP, +25 % d'écailles. Boss Apex : +150 % XP.
-          xpMult: fx.xpMult * h.xpMult * player.ascensionGoldMult * soul * (h.species.boss && player.apexMode ? 2.5 : 1),
-          scaleMult: fx.scaleMult *
+          xpMult: outcome.team * fx.xpMult * h.xpMult * player.ascensionGoldMult * soul * (h.species.boss && player.apexMode ? 2.5 : 1),
+          scaleMult: outcome.team *
+              fx.scaleMult *
               player.ascensionScaleMult *
               (h.species.world == 2 && (h.species.boss || h.variant != Variant.normal) ? 1 + fx.emberScales : 1) *
               masteryScaleMult(player.bestiary[h.species.id]?.count ?? 0) *
               soul *
               (h.species.boss ? fx.bossLoot * (outcome.wandererCaught ? wandererLoot : 1) : 1),
-          extraScales: fx.flatScales,
-        )),
+          extraScales: fx.flatScales * outcome.team,
+        ), outcome.team),
     ];
     for (final c in results) {
       player.town.noteCatch(c.species.id);
     }
     player.addPearls([for (final _ in results) if (_rng.nextDouble() < fx.pearlChance) 1].length);
-    final rewards = player.openChests([for (final c in outcome.chests) (c.tier, c.depth)], _rng, outcome.chestBonus);
+    final rewards = player.openChests([for (final c in outcome.chests) (c.tier, c.depth)], _rng, outcome.chestBonus, outcome.team);
     final newBosses = [
       for (final c in results)
         if (c.species.boss && c.species.id != skeletonId && player.beatBoss(c.species.id)) c.species.name,
@@ -416,10 +418,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final apexCount = player.apexMode ? results.where((c) => c.species.boss && c.species.id != skeletonId).length : 0;
     final records = player.recordDiveResults(
         catches: results, maxDepth: outcome.maxDepth, chests: outcome.chests.length, dodges: outcome.perfectDodges, bestCombo: outcome.bestCombo,
-        perfect: outcome.perfect, together: outcome.together, schools: outcome.schools);
+        perfect: outcome.perfect, together: outcome.together, schools: outcome.schools, team: outcome.team);
     Online.instance.flush();
     final giftedTo = outcome.chests.isEmpty ? null : Crew.instance.shareChest(fx.giftsPerDay, _rng);
     final note = [
+        if (outcome.team > 1) tr('Plongée à ${outcome.team} : récompense ×${outcome.team}', 'Dive of ${outcome.team}: ×${outcome.team} reward'),
         if (newBosses.isNotEmpty) tr('Première victoire contre ${newBosses.join(', ')} : un tirage de carte offert', 'First win against ${newBosses.join(', ')}: a free card draw'),
         if (giftedTo != null) tr('Trésor partagé : un petit coffre offert à $giftedTo', 'Shared treasure: a small chest sent to $giftedTo'),
         if (wandererPearls > 0) tr('Boss errant vaincu : +$wandererPearls perles', 'Roaming boss beaten: +$wandererPearls pearls'),

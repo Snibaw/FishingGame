@@ -12,6 +12,7 @@ import 'coop_run.dart';
 
 part 'team_stages.dart';
 part 'boss_stages.dart';
+part 'arcade_stages.dart';
 
 CoopStage coopStage(CoopRun run) => switch (run.level.kind) {
       CoopKind.banc => ShoalStage(run),
@@ -26,8 +27,11 @@ CoopStage coopStage(CoopRun run) => switch (run.level.kind) {
       CoopKind.ver => WormStage(run),
       CoopKind.signaux => SignalStage(run),
       CoopKind.devoreur => EaterStage(run),
-      // Provisoire, le temps d'écrire ces défis.
-      CoopKind.orques || CoopKind.decoupe || CoopKind.rafale || CoopKind.fil || CoopKind.moulinet => ShoalStage(run),
+      CoopKind.orques => OrcaStage(run),
+      CoopKind.decoupe => SliceStage(run),
+      CoopKind.rafale => BurstStage(run),
+      CoopKind.fil => ThreadStage(run),
+      CoopKind.moulinet => ReelStage(run),
     };
 
 /// Les petits poissons de chaque monde, pour les défis de pêche et de descente.
@@ -199,6 +203,14 @@ class ShoalStage extends _SeaStage {
   int get goal => bancGoal * run.players;
 
   @override
+  bool earned(CoopStar s, double t) {
+    if (!super.earned(s, t)) return false;
+    if (s.rule != StarRule.balanced) return true;
+    final by = [for (var i = 0; i < run.players; i++) count((_, who) => who == i)];
+    return by.reduce(max) - by.reduce(min) <= s.n;
+  }
+
+  @override
   void tick(double t) {
     super.tick(t);
     if (stung(t)) return run.hit('oursin');
@@ -354,6 +366,8 @@ class OrderStage extends _SeaStage {
   /// Chaque erreur d'un joueur lui reprend aussi une prise : impossible de tout ratisser.
   int _done(int i) => max(0, count((kind, by) => kind == i && by == i) - count((kind, by) => kind != i && by == i));
   int get _wrong => count((kind, by) => kind != by);
+  @override
+  int get mistakes => _wrong;
 
   @override
   bool good(String id, int by) => _named(id)?.kind == by;
@@ -601,6 +615,19 @@ class TwinsStage extends CoopStage with _Charges {
 
   int get life => twinHits + twinHitsEach * run.players;
 
+  @override
+  int get mistakes => _pauses.where((p) => p.close < _now && _hitAt(p) == null).length;
+  double _now = 0;
+
+  @override
+  bool earned(CoopStar s, double t) =>
+      super.earned(s, t) &&
+      (s.rule != StarRule.sync ||
+          _pauses.every((p) {
+            final a = run.takes['c${p.n}.0'], b = run.takes['c${p.n}.1'];
+            return _hitAt(p) == null || (a!.$2 - b!.$2).abs() <= s.n;
+          }));
+
   /// Écart permis entre les deux touches : de [twinTogether] à la moitié, selon la barre.
   static double together(double hard) => twinTogether * (1 - 0.5 * hard);
 
@@ -629,6 +656,7 @@ class TwinsStage extends CoopStage with _Charges {
 
   @override
   void tick(double t) {
+    _now = t;
     // La marge après les cercles laisse arriver les dernières touches de tous.
     while (_pauses.last.close + 0.8 <= t && _pauses.last.close < run.level.seconds) {
       _cycle(_pauses.last.close + 1.4);

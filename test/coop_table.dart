@@ -81,7 +81,9 @@ void steer(CoopTable g, int i, double dt, Random rng) {
 
 /// Chaque niveau à [players] : un fichier par nombre de joueurs, pour que les trois tournent en même temps.
 void botTests(int players) {
-  for (final level in coopLevels) {
+  // Les défis qui se jouent du doigt n'ont pas de joueur automatique.
+  final played = coopLevels.where((l) => !coopStage(CoopRun(level: l, seed: 1, names: ['A', 'B'], me: 0, time: () => 0, send: (_) {})).direct);
+  for (final level in played) {
     test('niveau ${level.number} à $players : des joueurs corrects finissent par gagner, et ne rien faire perd', () {
       var wins = 0;
       final log = <String>[];

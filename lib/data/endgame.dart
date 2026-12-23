@@ -1003,6 +1003,7 @@ enum RodSkin {
 /// jeu, au-delà des bateaux : tout finir quelque part. L'objectif chiffré est dans `Player.trailGoal`.
 enum TrailSkin {
   classique(Tr('Les bulles', 'Bubbles'), Tr('La traînée de toujours', 'The good old trail')),
+  aucune(Tr('Aucune', 'None'), Tr('Pas de traînée du tout', 'No trail at all')),
   eclairs(Tr('Les éclairs', 'Lightning'), Tr('Fais 40 ascensions', 'Ascend 40 times'), metric: AchMetric.ascensions, goal: 40),
   arcEnCiel(Tr('L\'arc-en-ciel', 'Rainbow'), Tr('Trouve 300 variantes différentes', 'Find 300 different variants'), metric: AchMetric.variantes, goal: 300),
   pieces(Tr('Les pièces d\'or', 'Gold Coins'), Tr('Atteins le niveau 5 000', 'Reach level 5,000'), metric: AchMetric.niveau, goal: 5000),
@@ -1047,7 +1048,7 @@ const hookSkinOrder = <HookSkin>[
   .or, .epave, .arete, .quatreDefis, .ancre, .equipage, .bonbon, .arcEnCiel, .requin, .volcan, .amiral, .devoreur, .viking, .astral,
 ];
 const trailSkinOrder = <TrailSkin>[
-  .classique, .equipage, .coeurs, .lauriers, .notes, .meduses, .braises, .savon, .flocons, .eclairs, .pieces, .arcEnCiel, .plancton,
+  .classique, .aucune, .equipage, .coeurs, .lauriers, .notes, .meduses, .braises, .savon, .flocons, .eclairs, .pieces, .arcEnCiel, .plancton,
   .etoiles, .confettis,
 ];
 

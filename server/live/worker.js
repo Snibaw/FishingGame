@@ -1,11 +1,15 @@
 import { DurableObject } from 'cloudflare:workers';
 import { joinCoop, LEVELS, PROTOCOL, refuse } from '../src/coop.js';
 import { coopWon, teamDive } from '../src/crews.js';
+import { localized } from '../src/messages.js';
 
 /// Un groupe de coop : 2 à 4 joueurs du même équipage.
 /// Chaque téléphone calcule le même niveau (même tirage, même horloge) et juge seul s'il est touché. Le groupe, ici,
 /// donne le départ, transmet les hameçons, départage les prises, et annonce la défaite ou la victoire.
 const MAX_PLAYERS = 4;
+
+/// Version des niveaux (lib/state/coop.dart).
+const CONTENT = 2;
 
 /// Le direct d'une plongée : spectateurs au plus, et taille d'une photo de la scène.
 const MAX_WATCHERS = 8, MAX_FRAME = 8_000;
@@ -338,6 +342,8 @@ export class Room extends DurableObject {
         return this.tellRoom();
       case 'start':
         if (lead && this.ready.length > 1 && idle) {
+          // Des niveaux différents d'un téléphone à l'autre ne se joueraient pas pareil.
+          if (this.turnAway()) return;
           this.mode = 'levels';
           this.go(FIRST_START);
         }
@@ -366,7 +372,7 @@ export class Room extends DurableObject {
           this.learn(x, run.level);
           this.reward(x, run);
         }
-        this.tell({ a: 'won', n: run.n, level: run.level, seed: run.seed });
+        this.tell({ a: 'won', n: run.n, level: run.level, seed: run.seed, t: Date.now() - run.at });
         return this.tellRoom();
       case 'sign':
         if (Number.isInteger(m.kind)) this.tell({ a: 'sign', name: p.name, kind: m.kind }, p);
@@ -388,12 +394,23 @@ export class Room extends DurableObject {
     p.next = Math.min(LEVELS, Math.max(p.next, level + 1));
   }
 
+  /// Ferme la porte à ceux dont le jeu n'a pas les niveaux actuels, avec un mot pour le leur dire. Vrai s'il y en a.
+  turnAway() {
+    const old = this.here.filter((p) => (p.content ?? 1) < CONTENT);
+    for (const p of old) {
+      const text = localized('Mets le jeu à jour pour jouer les niveaux à plusieurs.', new Request('https://jeu/', { headers: { 'accept-language': p.lang ?? 'fr' } }));
+      this.send(p, { a: 'no', text });
+      p.ws.close(4000, 'non');
+    }
+    return old.length > 0;
+  }
+
   go(wait) {
     clearTimeout(this.timer);
     this.phase = 'run';
     this.run = {
       n: ++this.attempt, level: this.level, seed: Math.floor(Math.random() * 1e9), at: Date.now() + wait,
-      names: this.ready.map((p) => p.name), looks: this.ready.map((p) => p.look), takes: [],
+      names: this.ready.map((p) => p.name), looks: this.ready.map((p) => p.look), gear: this.ready.map((p) => p.gear ?? ['classique', 'classique']), takes: [],
       kept: this.carry?.level === this.level ? this.carry.n : 0,
     };
     this.tellRoom();

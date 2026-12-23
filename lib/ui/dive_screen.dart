@@ -168,6 +168,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     _cast.tell({
       'a': 'end',
       'd': o.maxDepth.round(),
+      'n': o.team,
       'c': [for (final f in o.catches.take(20)) [f.species.id, f.variant.index, f.mutation.index]],
       if (o.wandererCaught) 'w': 1,
       't': DateTime.now().difference(_start).inSeconds,

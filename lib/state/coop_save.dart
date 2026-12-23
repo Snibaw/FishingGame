@@ -36,16 +36,24 @@ class CoopSave {
   int get fullWinsLeft => max(0, coopFullWins - (_day == missionDay() ? _wins : 0));
 
   /// Ce que ce niveau me donnerait maintenant : le même niveau paie chacun selon sa meilleure plongée.
-  Map<String, int> gains(CoopLevel l) {
+  /// Le tout multiplié par le nombre de joueurs [players] : jouer à plusieurs paie vraiment.
+  Map<String, int> gains(CoopLevel l, [int players = 1]) {
     final first = !won.contains(l.number), share = first || fullWinsLeft > 0 ? 1.0 : coopLaterShare, d = l.dives * share;
+    final team = players.clamp(1, coopMaxPlayers);
     return {
-      'coin': p.roadGold(d),
-      'xp': max(20 * l.number, (bestXp[p.world.clamp(0, 3)] * d).round()),
-      'scale': p.roadScales(d),
-      if (first) 'pearl': p.roadPearls(l.firstPearls) else 'pearl': max(1, p.roadPearls(l.firstPearls * 0.1 * share)),
-      if (p.maxBlackNacreHeld > 0) 'black_nacre': max(1, (p.maxBlackNacreHeld * l.nacre * share).round()),
+      'coin': p.roadGold(d) * team,
+      'xp': max(20 * l.number, (bestXp[p.world.clamp(0, 3)] * d).round()) * team,
+      'scale': p.roadScales(d) * team,
+      'pearl': (first ? p.roadPearls(l.firstPearls) : max(1, p.roadPearls(l.firstPearls * 0.1 * share))) * team,
+      if (p.maxBlackNacreHeld > 0) 'black_nacre': max(1, (p.maxBlackNacreHeld * l.nacre * share).round()) * team,
     };
   }
+
+  /// Perles d'un défi d'étoile réussi pour la première fois.
+  int starPearls(CoopLevel l) => max(1, p.roadPearls(l.firstPearls * 0.5));
+
+  /// Les défis nouvellement réussis par la dernière victoire, un par bit.
+  int lastStars = 0;
 
   /// La carte et le doublon donnés par la dernière victoire.
   String? lastCard, lastCopy;
@@ -92,10 +100,15 @@ class CoopSave {
   }
 
   /// Victoire : les gains, ou null si cet essai est déjà payé.
-  Map<String, int>? win(CoopLevel l, int seed) {
+  Map<String, int>? win(CoopLevel l, int seed, {int players = 1, int stars = 0}) {
     if (seed == _lastSeed) return null;
     _lastSeed = seed;
-    final got = gains(l);
+    final got = gains(l, players);
+    lastStars = stars & 3 & ~(challenges[l.number] ?? 0);
+    if (lastStars != 0) {
+      challenges[l.number] = (challenges[l.number] ?? 0) | lastStars;
+      got['pearl'] = got['pearl']! + starPearls(l) * ((lastStars & 1) + (lastStars >> 1)) * players.clamp(1, coopMaxPlayers);
+    }
     final full = !won.contains(l.number) || fullWinsLeft > 0;
     if (_day != missionDay()) {
       _day = missionDay();

@@ -225,6 +225,14 @@ class WormStage extends CoopStage {
   late final double _phase;
 
   int get each => const [0, 0, 5, 4, 3][run.players];
+
+  @override
+  bool earned(CoopStar s, double t) {
+    if (!super.earned(s, t)) return false;
+    if (s.rule != StarRule.turns) return true;
+    final order = run.takes.values.toList()..sort((a, b) => a.$2.compareTo(b.$2));
+    return [for (var i = 1; i < order.length; i++) order[i].$1 != order[i - 1].$1].every((v) => v);
+  }
   int get _size => each * run.players;
   int get round => min(_wormRounds - 1, _filled ~/ _size);
 
@@ -257,8 +265,12 @@ class WormStage extends CoopStage {
     if ((run.hook - _at(t, 0)).distance < _headR + _touch) return run.hit('boss');
     for (var i = 0; i < _size; i++) {
       final (who, n) = _bodies[round][i];
-      // Les anneaux des autres ne me font rien.
-      if (who != run.me || _done(i) || (run.hook - _segment(t, i)).distance >= _ringR + _touch) continue;
+      if (_done(i) || (run.hook - _segment(t, i)).distance >= _ringR + _touch) continue;
+      // Toucher l'anneau d'un autre fait perdre, comme un mauvais numéro.
+      if (who != run.me) {
+        if (run.gone('r$round.$i')) continue;
+        return run.hit('anneau');
+      }
       if (n == _next(run.me)) {
         run.take('r$round.$i');
       } else if (!run.gone('r$round.${_bodies[round].indexWhere((b) => b.$1 == run.me && b.$2 == n - 1)}')) {
@@ -282,7 +294,7 @@ class WormStage extends CoopStage {
       if ((at - _at(t + s, 0)).distance < _headR + 22) c += 6;
       for (var i = 0; i < _size; i++) {
         final (who, n) = _bodies[round][i];
-        if (who == run.me && n > next && !_done(i) && (at - _segment(t + s, i)).distance < _ringR + 14) c += 2;
+        if ((who != run.me || n > next) && !_done(i) && (at - _segment(t + s, i)).distance < _ringR + 14) c += 2;
       }
     }
     return c + (target == null || t - _from < _wormGrace ? _pull(p, Offset(coopW * (run.me + 0.5) / run.players, 120)) : _pull(p, _segment(t + away, target)));
@@ -375,6 +387,12 @@ class EaterStage extends CoopStage with _Charges {
 
   int get hits => run.kept + run.takes.keys.where((k) => k.startsWith('k')).length;
   int get need => 14 + run.players;
+
+  @override
+  bool earned(CoopStar s, double t) =>
+      super.earned(s, t) &&
+      (s.rule != StarRule.meal ||
+          _meals.where((m) => m.to <= t).every((m) => run.takes.entries.where((e) => e.key.startsWith('k') && e.value.$2 >= m.from && e.value.$2 <= m.to).length >= s.n));
   double get _lastHit => run.takes.entries.where((e) => e.key.startsWith('k')).fold(-9.0, (a, e) => max(a, e.value.$2));
 
   _Meal? _meal(double t) => _meals.where((m) => t >= m.from - _ready && t < m.to).firstOrNull;

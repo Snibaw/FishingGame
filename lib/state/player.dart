@@ -1416,7 +1416,7 @@ class Player extends ChangeNotifier {
   }
 
   /// Enregistre une prise (vente automatique) et renvoie la prise annotée (nouvelle espèce, record).
-  Catch registerCatch(Catch c) {
+  Catch registerCatch(Catch c, [int team = 1]) {
     final entry = bestiary[c.species.id];
     final isNew = entry == null;
     final isRecord = !isNew && c.sizeCm > entry.bestSize;
@@ -1434,12 +1434,12 @@ class Player extends ChangeNotifier {
       final nMult = 1.0 + constellationBonuses.nacrePct / 100;
       if (c.species.boss) {
         final n = ((c.species.minDepth >= hadalDepth ? 15 : 8) * (apexMode ? 2.5 : 1.0) * nMult).round();
-        nacreEarned = max(1, n) * (voie == Voie.marchand ? Voie.merchantNacre : 1);
+        nacreEarned = max(1, n) * (voie == Voie.marchand ? Voie.merchantNacre : 1) * team;
         blackNacre += nacreEarned;
       } else {
         final chance = (c.species.rarity == Rarity.legendaire ? 0.12 : 0.025) * nMult;
         if (Random().nextDouble() < chance) {
-          nacreEarned = voie == Voie.marchand ? Voie.merchantNacre : 1;
+          nacreEarned = (voie == Voie.marchand ? Voie.merchantNacre : 1) * team;
           blackNacre += nacreEarned;
         }
       }
@@ -1459,10 +1459,11 @@ class Player extends ChangeNotifier {
   /// s'il m'emmène plus profond que mon record, moins s'il reste en surface. Mes records de profondeur ne bougent pas.
   /// [fish] : la prise. [boss] : le combat de la plongée.
   ({List<Catch> catches, List<BossStar> stars, int pearls, List<String> newBosses}) shareDive(
-      {required double depth, required List<(Species, Variant, Mutation)> fish, BossResult? boss, bool wanderer = false, Random? rng}) {
+      {required double depth, required List<(Species, Variant, Mutation)> fish, BossResult? boss, bool wanderer = false, int team = 1, Random? rng}) {
     rng ??= Random();
     if (fish.isEmpty) return (catches: const [], stars: const [], pearls: 0, newBosses: const []);
-    final share = (helpShare * depth / max(30.0, worldBest)).clamp(helpLeast, helpMost);
+    // La récompense est multipliée par le nombre de joueurs.
+    final share = (helpShare * depth / max(30.0, worldBest)).clamp(helpLeast, helpMost) * team.clamp(1, coopMaxPlayers);
     final w = world.clamp(0, 3), n = fish.length;
     final gold = max(cycleBestGold[w].toDouble(), town.diveGold) * share;
     final earned = max(coop.bestXp[w] * share, xpForLevel(level) * helpXpFloor) * crew.xpMult;
@@ -1478,7 +1479,7 @@ class Player extends ChangeNotifier {
           scales: max(1, (shells / n).round()),
           variant: variant,
           mutation: mutation,
-        )),
+        ), team.clamp(1, coopMaxPlayers)),
     ];
     for (final c in catches) {
       town.noteCatch(c.species.id);
@@ -1504,15 +1505,15 @@ class Player extends ChangeNotifier {
   }
 
   /// Ouvre les coffres ramenés : or et écailles, plus généreux en profondeur.
-  List<ChestReward> openChests(List<(ChestTier, double)> found, [Random? rng, double goldBonus = 1]) {
+  List<ChestReward> openChests(List<(ChestTier, double)> found, [Random? rng, double goldBonus = 1, int team = 1]) {
     rng ??= Random();
     final fx = stats.cards;
     final rewards = [
       for (final (tier, depth) in found)
         ChestReward(
           tier,
-          (tier.gold * (1 + depth / 60) * fx.chestGoldMult * goldBonus * ascensionGoldMult).round(),
-          (tier.scales * (1 + depth / 150) * fx.scaleMult * fx.chestScaleMult * ascensionScaleMult).round(),
+          (tier.gold * (1 + depth / 60) * fx.chestGoldMult * goldBonus * ascensionGoldMult).round() * team,
+          (tier.scales * (1 + depth / 150) * fx.scaleMult * fx.chestScaleMult * ascensionScaleMult).round() * team,
           unlocked(Feature.cartes) && canDrawMoreCards && rng.nextDouble() < fx.chestCardChance * tier.weight,
         ),
     ];
@@ -1689,13 +1690,14 @@ class Player extends ChangeNotifier {
 
   List<(String, String, String)> recordDiveResults(
       {required List<Catch> catches, required double maxDepth, required int chests, required int dodges, int bestCombo = 0,
-      bool? perfect, bool together = false, int schools = 0}) {
+      bool? perfect, bool together = false, int schools = 0, int team = 1}) {
     final broken = <(String, String, String)>[];
     _noteSkinDive(maxDepth, catches.length, perfect, together, schools, DateTime.now());
     // Radios de la flotte : petite chance d'un tirage de carte en fin de plongée.
     final radio = 0.005 * fleetLevel(BoatUpgrade.radio);
     if (radio > 0 && unlocked(Feature.cartes) && canDrawMoreCards && Random().nextDouble() < radio) bonusCardPicks++;
-    coop.noteDive(world, catches.fold(0, (a, c) => a + c.xp));
+    // Les records, sur lesquels se calculent les récompenses suivantes, restent ceux d'un seul joueur.
+    coop.noteDive(world, catches.fold(0, (a, c) => a + c.xp) ~/ team);
     crew.noteDive(catches: catches, chests: chests, depth: maxDepth, record: worldBest);
     cycleBestDepth[world] = max(cycleBestDepth[world] ?? 0, maxDepth);
     switch (world) {
@@ -1716,12 +1718,12 @@ class Player extends ChangeNotifier {
     totalGoldEarned = _safeSum(totalGoldEarned, diveGold);
     cycleGoldEarned = _safeSum(cycleGoldEarned, diveGold);
     final wi = world.clamp(0, 3);
-    town.noteDive(wi, diveGold, catches.fold<int>(0, (a, c) => a + c.scales));
+    town.noteDive(wi, diveGold ~/ team, catches.fold<int>(0, (a, c) => a + c.scales) ~/ team);
     for (final c in catches.where((c) => !c.species.boss)) {
       town.addCrates(Zone.at(c.species.minDepth, c.species.world), 4);
     }
-    cycleBestGold[wi] = max(cycleBestGold[wi], diveGold);
-    cycleBestScales[wi] = max(cycleBestScales[wi], catches.fold<int>(0, (a, c) => a + c.scales));
+    cycleBestGold[wi] = max(cycleBestGold[wi], diveGold ~/ team);
+    cycleBestScales[wi] = max(cycleBestScales[wi], catches.fold<int>(0, (a, c) => a + c.scales) ~/ team);
     totalCatches += catches.length;
     totalChests += chests;
     if (bestDiveGold > 0 && diveGold > bestDiveGold) broken.add(('rank_dive', tr('Meilleure plongée', 'Best dive'), tr('${_shortAmt(diveGold)} or', '${_shortAmt(diveGold)} gold')));
@@ -2423,7 +2425,7 @@ class Player extends ChangeNotifier {
         for (final s in HookSkin.values.skip(1))
           if (!openedSkins.contains('hook_${s.name}') && hookUnlocked(s)) 'hook_${s.name}',
         for (final s in TrailSkin.values.skip(1))
-          if (!openedSkins.contains('trail_${s.name}') && trailUnlocked(s)) 'trail_${s.name}',
+          if (s != TrailSkin.aucune && !openedSkins.contains('trail_${s.name}') && trailUnlocked(s)) 'trail_${s.name}',
       };
 
   void openSkin(String key) {

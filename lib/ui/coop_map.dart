@@ -91,7 +91,7 @@ class _CoopMapState extends State<CoopMap> {
                     return Positioned(
                       left: onLeft ? p.dx + _island.width / 2 : 6,
                       right: onLeft ? 6 : w - p.dx + _island.width / 2,
-                      top: max(0, p.dy - 62),
+                      top: max(0.0, p.dy - 62),
                       child: IgnorePointer(child: _about(coopLevels[i])),
                     );
                   }(),
