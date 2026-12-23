@@ -28,6 +28,11 @@ Future<void> chooseCyclePath(BuildContext context, Player player) async {
 
 const _gainInk = Color(0xFF1E7A41);
 
+/// Le marin d'une voie ; sans voie, un simple signe.
+Widget voiePortrait(Voie v, double size) => v.image == null
+    ? SizedBox(width: size, height: size, child: Icon(Icons.do_not_disturb_alt_rounded, color: const Color(0xFF8CA4A9), size: size * 0.6))
+    : Image.asset(v.image!, width: size, height: size, filterQuality: FilterQuality.medium);
+
 class _VoieScreen extends StatefulWidget {
   const _VoieScreen({required this.player, this.pearls});
   final Player player;
@@ -177,16 +182,20 @@ class _VoieScreenState extends State<_VoieScreen> with TickerProviderStateMixin 
                   duration: const Duration(milliseconds: 220),
                   curve: Curves.easeOutBack,
                   scale: on ? 1.12 : 1,
-                  child: Image.asset(v.image, width: 92, height: 96, filterQuality: FilterQuality.medium),
+                  child: voiePortrait(v, 84),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(v.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 19)),
                     const SizedBox(height: 3),
-                    _line(Icons.add_circle_rounded, v.gain, _gainInk),
-                    const SizedBox(height: 3),
-                    _line(Icons.remove_circle_rounded, v.cost, Sea.coralShadow),
+                    if (v == Voie.aucune)
+                      Text(v.gain, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 13.5))
+                    else ...[
+                      _line(Icons.add_circle_rounded, v.gain, _gainInk),
+                      const SizedBox(height: 3),
+                      _line(Icons.remove_circle_rounded, v.cost, Sea.coralShadow),
+                    ],
                   ]),
                 ),
               ]),

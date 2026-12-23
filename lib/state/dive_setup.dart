@@ -144,16 +144,25 @@ extension DiveSetup on Player {
     bonusAir += oathBonus(Oath.souffleCourt);
     if (oaths.contains(Oath.mainsNues)) fx.powers = const [];
     // Voie du cycle.
+    var airMult = 1.0;
     switch (voie) {
       case Voie.marchand:
-        sell *= Voie.goldMult;
-        fx.hooks += 1;
+        sell *= Voie.merchantGold;
+        fx.scaleMult *= Voie.merchantScales;
+        airMult = Voie.merchantAir;
       case Voie.explorateur:
-        fx.variantLuck *= Voie.variantMult;
-        fx.xpMult *= Voie.xpMult;
+        fx.xpMult *= Voie.explorerXp;
+        sell *= Voie.explorerGold;
+        fx.scaleMult *= Voie.explorerScales;
+        fx.fishDensity *= Voie.explorerFish;
+        airMult = Voie.explorerAir;
       case Voie.chasseur:
-        fx.bossLoot *= Voie.bossLoot;
-        fx.hitCost *= Voie.hitCost;
+        fx.hooks *= Voie.hunterHooks;
+        fx.miniGameSpeed *= Voie.hunterMiniGameSpeed;
+        fx.variantLuck *= Voie.hunterVariants;
+        fx.xpMult *= Voie.hunterXp;
+        sell *= Voie.hunterGold;
+      case Voie.aucune:
       case null:
         break;
     }
@@ -180,13 +189,11 @@ extension DiveSetup on Player {
     }
     final wanderer = rng == null ? null : _rollWanderer(rng);
     return st.copyWith(
-      diveTime: (st.diveTime + bonusAir) * (oaths.contains(Oath.souffleCourt) ? Oath.airMult : 1),
+      diveTime: (st.diveTime + bonusAir) * airMult * (oaths.contains(Oath.souffleCourt) ? Oath.airMult : 1),
       gameSpeed: oaths.contains(Oath.plein) ? Oath.speed : 1,
       // L'Explorateur passe au-dessus du plafond : c'est sa règle.
-      descentSpeed: min(cap, st.descentSpeed * descMult) * (voie == Voie.explorateur ? Voie.speed : 1),
-      lightRadius: st.lightRadius * (activeCurses.contains(Curse.nuitNoire) ? 0.45 : 1) * (voie == Voie.explorateur ? Voie.light : 1),
-      // En mer préhistorique la zone est celle à éviter : plus dure veut dire plus large.
-      reelZone: voie == Voie.marchand ? st.reelZone * (1 + (world == 1 ? Voie.zoneHarder : -Voie.zoneHarder)) : null,
+      descentSpeed: min(cap, st.descentSpeed * descMult) * (voie == Voie.explorateur ? Voie.explorerSpeed : 1),
+      lightRadius: st.lightRadius * (activeCurses.contains(Curse.nuitNoire) ? 0.45 : 1),
       sellMultiplier: sell,
       cards: fx,
       constellationTime: st.constellationTime * ouroBonus,
@@ -198,7 +205,7 @@ extension DiveSetup on Player {
   /// Boss errant : de temps en temps, un boss du monde (hors grands fonds) rôde loin de son repaire.
   (Species, double)? _rollWanderer(Random rng) {
     // Chasseur de boss : il rôde plus souvent, et dès le premier cycle.
-    final rate = stats.cards.wandererRate * (voie == Voie.chasseur ? Voie.wanderers : 1);
+    final rate = stats.cards.wandererRate * (voie == Voie.chasseur ? Voie.hunterWanderers : 1);
     if ((ascensions < 1 && rate <= 1) || worldCycleBest < 90 || rng.nextDouble() > 0.06 * rate) return null;
     final pool = bossLadderOf(world).where((b) => b.minDepth < trenchDepth && bestiary.containsKey(b.id)).toList();
     if (pool.isEmpty) return null;

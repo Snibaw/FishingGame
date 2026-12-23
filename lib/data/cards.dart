@@ -788,6 +788,9 @@ class CardEffects {
   int freeHits = 0;
 
   int hooks = 1;
+
+  /// Voie du cycle : part des poissons dans la mer, et vitesse des mini-jeux (combats et ferrage).
+  double fishDensity = 1, miniGameSpeed = 1;
   double variantLuck = 1, mutationLuck = 1, chestChance = 1;
   double extraDiveTime = 0, sellMult = 1, lightMult = 1, descentMult = 1, reelZoneBonus = 0;
   double xpMult = 1, scaleMult = 1;

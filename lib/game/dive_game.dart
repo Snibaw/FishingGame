@@ -1206,6 +1206,8 @@ class DiveGame extends FlameGame {
       }
     }
     dt *= stats.gameSpeed;
+    // Voie du Chasseur : les combats et le ferrage vont moins vite, sauf contre les boss Apex.
+    if (!stats.apexMode && (phase == DivePhase.reeling || _boss != null)) dt *= stats.cards.miniGameSpeed;
     // Ralenti des grosses prises : le temps du jeu passe au quart, puis revient en douceur.
     if (_slowMo > 0) {
       _slowMo = max(0.0, _slowMo - dt);
@@ -1630,7 +1632,7 @@ class DiveGame extends FlameGame {
     while (nextSpawnY < hookY + size.y * 1.1) {
       // Au-delà de 32 poissons actifs, on laisse l'écran respirer.
       if (fishes.length < 32 && !encounters.covers(nextSpawnY)) _spawn(nextSpawnY);
-      nextSpawnY += _spawnGap(nextSpawnY / ppm) * (boosts.crowded(nextSpawnY) ? 0.55 : 1);
+      nextSpawnY += _spawnGap(nextSpawnY / ppm) / stats.cards.fishDensity * (boosts.crowded(nextSpawnY) ? 0.55 : 1);
     }
   }
 

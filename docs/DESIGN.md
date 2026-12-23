@@ -125,10 +125,12 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Échangeur :** écailles vers or uniquement, ouvert quand toutes les améliorations achetables de la canne du monde en cours sont au maximum, au cours ×2,5. L'or échangé ne compte ni dans les records ni dans les quêtes.
 - **Quêtes :** trois par jour plus un bonus ; elles remplacent aussi les contrats. Les récompenses suivent la
   meilleure plongée du cycle dans le monde en cours.
-- **Voies (`Voie` de `lib/data/endgame.dart`) :** Marchand, Explorateur ou Chasseur, choisie en faisant l'ascension sur un
-  écran plein et animé (`lib/ui/voie_screen.dart`), qui sert de confirmation ; elle dure tout le cycle. Un cycle commencé
-  sans voie en prend une plus tard (proposée au lancement, « Plus tard » possible). Les défis se cochent avant, sur l'écran
-  d'ascension.
+- **Voies (`Voie` de `lib/data/endgame.dart`) :** Marchand (or des poissons et nacre noire ×3 ; -30 % d'écailles et d'air,
+  pas de départ différé), Explorateur (XP ×2, +25 % d'air, descente plus rapide ; -50 % d'or et d'écailles, -30 % de
+  poissons), Chasseur (hameçons ×2, mini-jeux 10 % plus lents hors Apex, +50 % de variantes, boss errant ×6 ; -50 % d'XP
+  et d'or) ou aucune. Bonus et malus ne portent que sur la plongée. Choisie en faisant l'ascension sur un écran plein et
+  animé (`lib/ui/voie_screen.dart`), qui sert de confirmation ; elle dure tout le cycle. Un cycle commencé sans voie en
+  prend une plus tard (proposée au lancement, « Plus tard » possible). Les défis se cochent avant, sur l'écran d'ascension.
 - **Défis d'ascension (dès la troisième) :** une à quatre contraintes au choix, cumulées pour tout un cycle (sans pouvoirs, 30 % d'air en moins
   sans départ différé, jeu 1,3 fois plus vite, 10 cartes). Le niveau atteint donne son rang à chaque défi : 100, 250, 600, 1500, 4000.
   Un cycle peut valider plusieurs rangs, et chaque rang ajoute un bonus permanent.

@@ -827,6 +827,7 @@ class Player extends ChangeNotifier {
   void chooseVoie(Voie v) {
     if (voie != null || ascensions < 1) return;
     voie = v;
+    if (startDepthForbidden) startDepth = 0;
     _changed();
   }
 
@@ -1415,13 +1416,13 @@ class Player extends ChangeNotifier {
       final nMult = 1.0 + constellationBonuses.nacrePct / 100;
       if (c.species.boss) {
         final n = ((c.species.minDepth >= hadalDepth ? 15 : 8) * (apexMode ? 2.5 : 1.0) * nMult).round();
-        nacreEarned = max(1, n);
+        nacreEarned = max(1, n) * (voie == Voie.marchand ? Voie.merchantNacre : 1);
         blackNacre += nacreEarned;
       } else {
         final chance = (c.species.rarity == Rarity.legendaire ? 0.12 : 0.025) * nMult;
         if (Random().nextDouble() < chance) {
-          nacreEarned = 1;
-          blackNacre += 1;
+          nacreEarned = voie == Voie.marchand ? Voie.merchantNacre : 1;
+          blackNacre += nacreEarned;
         }
       }
     }
@@ -1778,8 +1779,8 @@ class Player extends ChangeNotifier {
   double cycleBestDepthOf(int w) => cycleBestDepth[w] ?? 0;
   double get worldCycleBest => cycleBestDepthOf(world);
 
-  /// Le défi « Souffle court » oblige à partir de la surface.
-  bool get startDepthForbidden => oaths.contains(Oath.souffleCourt);
+  /// Le défi « Souffle court » et la voie du Marchand obligent à partir de la surface.
+  bool get startDepthForbidden => oaths.contains(Oath.souffleCourt) || voie == Voie.marchand;
 
   List<double> get availableStartDepths {
     if (startDepthForbidden) return const [0];

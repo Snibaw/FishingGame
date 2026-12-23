@@ -1040,32 +1040,48 @@ enum Mascot {
 
 /// --- Contrats du Marchand Itinérant ---
 /// --- Synergies de Cartes ---
-/// La voie d'un cycle : un bonus fort contre un prix, et un marin pour la montrer. On équilibre ici.
+/// La voie d'un cycle : de forts bonus contre de forts malus, et un marin pour la montrer. On équilibre ici.
+/// Les bonus et malus ne portent que sur la plongée (ni port, ni bateaux, ni coffres).
 enum Voie {
-  marchand(Tr('Marchand', 'Merchant'), Tr('+60 % d\'or des poissons et un crochet de plus', '+60% fish gold and one more hook'),
-      Tr('La zone de ferrage est 15 % plus dure', 'The reeling zone is 15% harder'), 'tresorier'),
-  explorateur(Tr('Explorateur', 'Explorer'), Tr('Chance de variante ×2, +50 % d\'XP, hameçon 25 % plus rapide', 'Variant chance ×2, +50% XP, hook sinks 25% faster'),
-      Tr('On voit 25 % moins loin', 'You see 25% less far'), 'vigie'),
-  chasseur(Tr('Chasseur', 'Hunter'), Tr('Boss : or et écailles ×2. Ils rôdent bien plus souvent', 'Bosses: gold and scales ×2. They roam far more often'),
-      Tr('Chaque choc coûte 40 % d\'air en plus', 'Every hit costs 40% more air'), 'harponneur');
+  marchand(Tr('Marchand', 'Merchant'), Tr('Or des poissons ×3\nNacre noire ×3', 'Fish gold ×3\nBlack nacre ×3'),
+      Tr('-30 % d\'écailles\n-30 % d\'air\nPas de départ différé', '-30% scales\n-30% air\nNo deep start'), 'tresorier'),
+  explorateur(Tr('Explorateur', 'Explorer'), Tr('XP ×2\n+25 % d\'air\nDescente 25 % plus rapide', 'XP ×2\n+25% air\nHook sinks 25% faster'),
+      Tr('-50 % d\'or des poissons\n-50 % d\'écailles\n-30 % de poissons dans la mer', '-50% fish gold\n-50% scales\n30% fewer fish in the sea'), 'vigie'),
+  chasseur(
+      Tr('Chasseur', 'Hunter'),
+      Tr('Hameçons ×2\nMini-jeux 10 % plus lents (hors Apex)\n+50 % de chance de variante\nBoss errant 6 fois plus souvent',
+          'Hooks ×2\nMini-games 10% slower (not Apex)\n+50% variant chance\nRoaming boss 6 times more often'),
+      Tr('-50 % d\'XP\n-50 % d\'or des poissons', '-50% XP\n-50% fish gold'),
+      'harponneur'),
+  aucune(Tr('Aucune voie', 'No path'), Tr('Aucun bonus, aucun malus', 'No bonus, no penalty'), Tr('', ''), null);
 
   const Voie(this._label, this._gain, this._cost, this._sailor);
   final Tr _label, _gain, _cost;
-  final String _sailor;
+  final String? _sailor;
   String get label => _label.text;
   String get gain => _gain.text;
   String get cost => _cost.text;
-  String get image => 'assets/sprites/sailors/marin_$_sailor.webp';
+  String? get image => _sailor == null ? null : 'assets/sprites/sailors/marin_$_sailor.webp';
 
-  static const goldMult = 1.6;
-  static const zoneHarder = 0.15;
-  static const variantMult = 2.0;
-  static const xpMult = 1.5;
-  static const speed = 1.25;
-  static const light = 0.75;
-  static const bossLoot = 2.0;
-  static const wanderers = 6.0;
-  static const hitCost = 1.4;
+  // Marchand.
+  static const merchantGold = 3.0;
+  static const merchantNacre = 3;
+  static const merchantScales = 0.7;
+  static const merchantAir = 0.7;
+  // Explorateur.
+  static const explorerXp = 2.0;
+  static const explorerAir = 1.25;
+  static const explorerSpeed = 1.25;
+  static const explorerGold = 0.5;
+  static const explorerScales = 0.5;
+  static const explorerFish = 0.7;
+  // Chasseur.
+  static const hunterHooks = 2;
+  static const hunterMiniGameSpeed = 0.9;
+  static const hunterVariants = 1.5;
+  static const hunterWanderers = 6.0;
+  static const hunterXp = 0.5;
+  static const hunterGold = 0.5;
 }
 
 enum CardTag {

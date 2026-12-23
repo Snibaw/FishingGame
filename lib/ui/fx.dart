@@ -7,6 +7,7 @@ import '../lang.dart';
 import '../data/cards.dart';
 import '../data/daily.dart';
 import '../data/endgame.dart' show Oath, Voie;
+import 'voie_screen.dart' show voiePortrait;
 import '../data/features.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
@@ -1617,7 +1618,7 @@ class _AscensionFxState extends State<_AscensionFx> with TickerProviderStateMixi
                             if (widget.voie case final v?) ...[
                               const SizedBox(height: 8),
                               Row(mainAxisSize: MainAxisSize.min, children: [
-                                Image.asset(v.image, width: 36, height: 36),
+                                voiePortrait(v, 36),
                                 const SizedBox(width: 8),
                                 Text(tr('Voie : ${v.label}', 'Path: ${v.label}'),
                                     style: const TextStyle(color: Color(0xFF0B6C82), fontSize: 17, fontWeight: FontWeight.w900)),

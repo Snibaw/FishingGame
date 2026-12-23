@@ -133,8 +133,8 @@ class _Ascension extends StatelessWidget {
               for (final v in Voie.values)
                 Expanded(
                   child: Column(children: [
-                    Image.asset(v.image, height: 62, filterQuality: FilterQuality.medium),
-                    Text(v.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 13.5)),
+                    voiePortrait(v, 62),
+                    Text(v.label, textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 13)),
                   ]),
                 ),
             ]),
@@ -325,13 +325,13 @@ class _VoieTile extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(color: const Color(0xFFDFF6F2), borderRadius: BorderRadius.circular(16), border: Border.all(color: _path, width: 3)),
         child: Row(children: [
-          Image.asset(voie.image, width: 62, height: 62, filterQuality: FilterQuality.medium),
+          voiePortrait(voie, 62),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(voie.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15.5)),
               Text(voie.gain, style: const TextStyle(color: _gain, fontWeight: FontWeight.w800, fontSize: 13.5)),
-              Text(voie.cost, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w700, fontSize: 13)),
+              if (voie.cost.isNotEmpty) Text(voie.cost, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w700, fontSize: 13)),
             ]),
           ),
         ]),
