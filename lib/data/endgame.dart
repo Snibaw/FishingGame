@@ -896,7 +896,7 @@ enum CharSkin {
   astronaute(Tr('L\'astronaute', 'The Astronaut'), Tr('Gagne les 100 étoiles de constellation', 'Earn all 100 constellation stars'), kind: SkinGoal.constellations, goal: 100),
   scaphandrier(Tr('Le scaphandrier', 'The Deep-Sea Diver'), Tr('Monte le bathyscaphe à l\'étape 4', 'Upgrade the bathyscaphe to stage 4'), kind: SkinGoal.bathyscaphe, goal: 4),
   cire(Tr('Le ciré jaune', 'The Yellow Raincoat'), Tr('Joue 30 jours différents', 'Play on 30 different days'), kind: SkinGoal.jours, goal: 30),
-  chat(Tr('Le chat', 'The Cat'), Tr('Remonte 12 poissons en une seule plongée', 'Bring up 12 fish in a single dive'), kind: SkinGoal.filet, goal: 12),
+  chat(Tr('Le chat', 'The Cat'), Tr('Remonte 15 poissons en une seule plongée', 'Bring up 15 fish in a single dive'), kind: SkinGoal.filet, goal: 15),
   robot(Tr('Le petit robot', 'The Little Robot'), Tr('Monte 3 compagnons au niveau 10', 'Raise 3 companions to level 10'), kind: SkinGoal.compagnons, goal: 3),
   championne(Tr('La championne', 'The Champion'), Tr('Termine le défilé des 16 boss d\'un monde', 'Clear the 16-boss gauntlet of one world'), kind: SkinGoal.defile, goal: 16),
   manchot(Tr('Le manchot', 'The Penguin'), Tr('Fais 300 plongées', 'Do 300 dives'), kind: SkinGoal.plongees, goal: 300),
@@ -1034,13 +1034,13 @@ enum TrailSkin {
 /// Ordre d'affichage des skins, du plus simple au plus dur (celui d'origine d'abord). Ne change que l'écran : la
 /// sauvegarde retient les skins par leur nom.
 const boatSkinOrder = <BoatSkin>[
-  .classique, .pirate, .banquise, .radeau, .equipage, .mediterraneen, .sousmarin, .epave, .canot, .canard, .volcan, .amiral, .devoreur, .arene,
-  .viking, .astral,
+  .classique, .pirate, .banquise, .radeau, .equipage, .mediterraneen, .sousmarin, .epave, .canot, .canard, .volcan, .amiral, .devoreur,
+  .viking, .astral, .arene,
 ];
 const charSkinOrder = <CharSkin>[
-  .classique, .fillette, .pirate, .banquise, .grenouille, .ado, .loutre, .grandMere, .manchot, .cire, .forbanne, .chat, .surfeur,
+  .classique, .fillette, .pirate, .banquise, .grenouille, .ado, .loutre, .grandMere, .manchot, .cire, .forbanne, .surfeur,
   .cuisinier, .viking, .bucheronne, .scaphandrier, .chevalier, .robot, .apneiste, .squelette, .volcan, .ninja, .championne,
-  .astronaute, .astral,
+  .astronaute, .chat, .astral,
 ];
 const hookSkinOrder = <HookSkin>[
   .classique, .bambou, .champion, .corail, .prehistorique, .radeau, .mecanique, .pirate, .banquise, .mediterraneen, .abysses, .cristal,
