@@ -7,27 +7,31 @@ import '../data/species.dart';
 import '../data/variants.dart';
 import '../data/zones.dart';
 import '../game/feel.dart';
-import '../game/fish_painter.dart';
 import '../lang.dart';
 import '../state/player.dart';
 import 'aquarium.dart';
+import 'fx.dart' show SizeCompare;
 import 'mastery_sheet.dart';
 import 'sheets.dart' show FishIcon, showRegionMap;
 import 'theme.dart';
 
 /// Le bestiaire et la fiche d'un poisson : deux pages plein écran, avec la flèche de retour en haut à gauche.
 
-/// Le bestiaire s'ouvre sur toute la mer (une bande par région) ; toucher une région y descend.
+/// Le bestiaire : les régions d'un monde les unes sous les autres, un monde par page.
 Future<void> showBestiarySheet(BuildContext context, Player player) => _open(context, _BestiaryPage(player: player));
 
 /// Fiche d'une espèce déjà attrapée : ses étoiles, ses variantes, sa taille, et le bouton « Rechercher ».
-Future<void> showSpeciesSheet(BuildContext context, Player player, Species s) => _open(context, _SpeciesPage(player: player, species: s));
+Future<void> showSpeciesSheet(BuildContext context, Player player, Species s) => _open(context, _SpeciesPages(player: player, first: s));
 
+// La page glisse depuis la droite, comme le port, à l'aller comme au retour.
 Future<void> _open(BuildContext context, Widget page) => Navigator.of(context).push<void>(PageRouteBuilder<void>(
-      transitionDuration: const Duration(milliseconds: 180),
-      reverseTransitionDuration: const Duration(milliseconds: 150),
+      transitionDuration: const Duration(milliseconds: 260),
+      reverseTransitionDuration: const Duration(milliseconds: 200),
       pageBuilder: (_, _, _) => Material(color: const Color(0xFF072A47), child: page),
-      transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
+      transitionsBuilder: (_, a, _, child) => SlideTransition(
+        position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
+        child: child,
+      ),
     ));
 
 const _sea = LinearGradient(
@@ -43,9 +47,9 @@ const _shadow = [Shadow(color: Color(0x99052338), offset: Offset(0, 2), blurRadi
 TextStyle _serif(double size, [Color color = Colors.white]) =>
     TextStyle(fontFamily: 'serif', fontWeight: FontWeight.w900, fontSize: size, color: color, shadows: color == Sea.ink ? null : _shadow);
 
-/// « 7 / 8 » : doré quand il ne manque rien.
-Widget _count(int got, int total, double size, {Color color = Colors.white}) =>
-    Text('$got / $total', style: _serif(size, got >= total && color == Colors.white ? Sea.gold : color));
+/// « 7 / 8 » sur fond clair, sans ombre : orange, et vert quand il ne manque rien.
+Widget _count(int got, int total, double size) => Text('$got / $total',
+    style: _serif(size, got >= total ? const Color(0xFF12823F) : const Color(0xFFD1441F)).copyWith(shadows: const []));
 
 /// Espèces d'une région, les boss à la fin. Les grands fonds restent cachés tant qu'ils sont fermés.
 List<Species> _speciesIn(Player player, Zone z) {
@@ -97,27 +101,12 @@ class _BestiaryPageState extends State<_BestiaryPage> {
       if (w == 0 || player.ascensions >= Player.worldAscensions[w] || player.bestiary.keys.any((id) => speciesById(id).world == w)) w,
   ];
   late int _world = _worlds.contains(player.world) ? player.world : 0;
+  late final PageController _pages = PageController(initialPage: _worlds.indexOf(_world));
 
-  /// Région ouverte ; null : la vue d'ensemble.
-  int? _region;
-  double _overviewAt = 0;
-
-  void _setWorld(int w) {
-    if (w == _world) return;
-    Feel.select();
-    setState(() {
-      _world = w;
-      _overviewAt = 0;
-      if (_region != null) _region = 0;
-    });
-  }
-
-  /// Glisser vers la droite ou la gauche change de monde.
-  void _swipe(DragEndDetails d) {
-    final v = d.primaryVelocity ?? 0;
-    if (v.abs() < 250) return;
-    final i = _worlds.indexOf(_world) + (v < 0 ? 1 : -1);
-    if (i >= 0 && i < _worlds.length) _setWorld(_worlds[i]);
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
   }
 
   bool _hasFresh(int w) => player.bestiary.entries.any((e) {
@@ -130,13 +119,16 @@ class _BestiaryPageState extends State<_BestiaryPage> {
     if (_worlds.length < 2) return const SizedBox.shrink();
     final names = [tr('La mer', 'The Sea'), tr('Préhistoire', 'Prehistory'), tr('Volcan', 'Volcano'), tr('Astral', 'Astral')];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
       child: Row(children: [
         for (final w in _worlds)
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => _setWorld(w),
+              onTap: () {
+                Feel.select();
+                _pages.animateToPage(_worlds.indexOf(w), duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
+              },
               child: Stack(clipBehavior: Clip.none, children: [
                 Container(
                   width: double.infinity,
@@ -161,234 +153,97 @@ class _BestiaryPageState extends State<_BestiaryPage> {
     );
   }
 
+  Widget _tool(String icon, String label, VoidCallback onTap) => Semantics(
+        button: true,
+        label: label,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            Feel.play(Sfx.clic);
+            onTap();
+          },
+          child: Container(
+            width: 40,
+            height: 40,
+            margin: const EdgeInsets.only(left: 6),
+            decoration: BoxDecoration(color: Sea.cream, shape: BoxShape.circle, border: Border.all(color: Sea.border, width: 2)),
+            alignment: Alignment.center,
+            child: GameIcon(icon, size: 28),
+          ),
+        ),
+      );
+
   @override
-  Widget build(BuildContext context) => PopScope(
-        // Depuis une région, le retour du téléphone ramène à la vue d'ensemble, pas à l'accueil.
-        canPop: _region == null,
-        onPopInvokedWithResult: (popped, _) {
-          if (!popped) setState(() => _region = null);
-        },
-        child: DecoratedBox(
-          decoration: const BoxDecoration(gradient: _sea),
-          child: SafeArea(
-            child: GestureDetector(
-              onHorizontalDragEnd: _swipe,
-              child: ListenableBuilder(
-                listenable: player,
-                builder: (context, _) => _region == null
-                    ? _Overview(
-                        key: ValueKey(_world),
-                        player: player,
-                        world: _world,
-                        tabs: _tabs(),
-                        offset: _overviewAt,
-                        onScroll: (o) => _overviewAt = o,
-                        onOpen: (i) {
-                          Feel.play(Sfx.clic);
-                          setState(() => _region = i);
-                        },
-                      )
-                    : _Regions(
-                        key: ValueKey(_world),
-                        player: player,
-                        world: _world,
-                        tabs: _tabs(),
-                        initial: _region!,
-                        onBack: () => setState(() => _region = null),
-                      ),
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: const BoxDecoration(gradient: _sea),
+        child: SafeArea(
+          child: ListenableBuilder(
+            listenable: player,
+            builder: (context, _) => Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
+                child: Row(children: [
+                  const SizedBox(width: 92, child: Align(alignment: Alignment.centerLeft, child: BackArrow())),
+                  Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Bestiaire', 'Bestiary'), style: _serif(27)))),
+                  SizedBox(
+                    width: 92,
+                    child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                      _tool('globe', tr('Carte des régions', 'Map of the regions'), () => showRegionMap(context, player)),
+                      _tool('aquarium', tr('Exemple d\'espèce et de variante', 'Species and variant example'), () => showAquarium(context, player)),
+                    ]),
+                  ),
+                ]),
               ),
-            ),
+              _tabs(),
+              // Glisser sur le côté change de monde : la page suit le doigt.
+              Expanded(
+                child: PageView(
+                  controller: _pages,
+                  onPageChanged: (i) => setState(() => _world = _worlds[i]),
+                  children: [for (final w in _worlds) _Regions(key: ValueKey(w), player: player, world: w)],
+                ),
+              ),
+              if (player.unclaimedSpecies > 1)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: RopeButton(
+                    label: tr('Tout découvrir (${player.unclaimedSpecies})', 'Reveal all (${player.unclaimedSpecies})'),
+                    height: 38,
+                    fontSize: 15,
+                    onTap: () {
+                      player.claimAllSpecies();
+                      Feel.play(Sfx.pieces);
+                      Feel.medium();
+                    },
+                  ),
+                ),
+            ]),
           ),
         ),
       );
 }
 
-/// Toute la mer : une bande par région avec ses poissons en petit, ses étoiles et ses variétés.
-class _Overview extends StatefulWidget {
-  const _Overview(
-      {super.key, required this.player, required this.world, required this.tabs, required this.offset, required this.onScroll, required this.onOpen});
+const _tileH = 122.0, _headH = 32.0, _gap = 10.0, _sideW = 68.0;
+
+/// Les régions d'un monde les unes sous les autres, et à droite ce monde en petit pour sauter d'une région à l'autre.
+class _Regions extends StatefulWidget {
+  const _Regions({super.key, required this.player, required this.world});
 
   final Player player;
   final int world;
-  final Widget tabs;
-  final double offset;
-  final ValueChanged<double> onScroll;
-  final ValueChanged<int> onOpen;
-
-  @override
-  State<_Overview> createState() => _OverviewState();
-}
-
-class _OverviewState extends State<_Overview> {
-  late final ScrollController _scroll = ScrollController(initialScrollOffset: widget.offset)
-    ..addListener(() => widget.onScroll(_scroll.offset));
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final player = widget.player;
-    final zones = _zonesOf(player, widget.world);
-    Widget tool(String icon, String label, VoidCallback onTap) => Semantics(
-          button: true,
-          label: label,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              Feel.play(Sfx.clic);
-              onTap();
-            },
-            child: Container(
-              width: 40,
-              height: 40,
-              margin: const EdgeInsets.only(left: 6),
-              decoration: BoxDecoration(color: Sea.cream, shape: BoxShape.circle, border: Border.all(color: Sea.border, width: 2)),
-              alignment: Alignment.center,
-              child: GameIcon(icon, size: 28),
-            ),
-          ),
-        );
-    return Column(children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
-        child: Row(children: [
-          const SizedBox(width: 92, child: Align(alignment: Alignment.centerLeft, child: BackArrow())),
-          Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Bestiaire', 'Bestiary'), style: _serif(27)))),
-          SizedBox(
-            width: 92,
-            child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-              tool('globe', tr('Carte des régions', 'Map of the regions'), () => showRegionMap(context, player)),
-              tool('aquarium', tr('Exemple d\'espèce et de variante', 'Species and variant example'), () => showAquarium(context, player)),
-            ]),
-          ),
-        ]),
-      ),
-      widget.tabs,
-      Expanded(
-        child: ListView.builder(
-          controller: _scroll,
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-          itemCount: zones.length,
-          itemBuilder: (context, i) => _card(player, zones[i], i),
-        ),
-      ),
-      if (player.unclaimedSpecies > 1)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-          child: RopeButton(
-            label: tr('Tout découvrir (${player.unclaimedSpecies})', 'Reveal all (${player.unclaimedSpecies})'),
-            height: 50,
-            fontSize: 18,
-            onTap: () {
-              player.claimAllSpecies();
-              Feel.play(Sfx.pieces);
-              Feel.medium();
-            },
-          ),
-        ),
-    ]);
-  }
-
-  Widget _card(Player player, Zone z, int i) {
-    final list = _speciesIn(player, z);
-    var got = 0, stars = 0, variants = 0, varied = 0;
-    for (final s in list) {
-      final e = player.bestiary[s.id];
-      if (s.hasVariants) varied++;
-      if (e == null) continue;
-      got++;
-      stars += masteryStars(e.count);
-      variants += Variant.values.skip(1).where((v) => e.variants.contains(v.name)).length;
-    }
-    Widget gauge(String icon, int value, int max, Color color) => Expanded(
-          child: Row(children: [
-            GameIcon(icon, size: 21),
-            const SizedBox(width: 6),
-            Expanded(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: LinearProgressIndicator(
-                    value: max == 0 ? 0 : value / max, minHeight: 9, color: color, backgroundColor: const Color(0x33FFFFFF)),
-              ),
-            ),
-          ]),
-        );
-    return GestureDetector(
-      onTap: () => widget.onOpen(i),
-      child: RepaintBoundary(
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 9),
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-          decoration: BoxDecoration(
-            color: const Color(0x55052338),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0x998FDCD3), width: 2),
-          ),
-          child: Column(children: [
-            Row(children: [
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FittedBox(fit: BoxFit.scaleDown, child: Text(_zoneName(player, z), style: _serif(16))),
-                ),
-              ),
-              if (list.any((s) => _fresh(player, s))) const Padding(padding: EdgeInsets.only(right: 8), child: _redDot),
-              Padding(
-                padding: const EdgeInsets.only(right: 10),
-                child: Text('${z.top.round()} m', style: _serif(12, const Color(0xFFCDEFF7))),
-              ),
-              _count(got, list.length, 16),
-            ]),
-            const SizedBox(height: 4),
-            LayoutBuilder(builder: (context, box) {
-              final w = (box.maxWidth / 4).floorToDouble();
-              return Wrap(children: [
-                for (final s in list)
-                  SizedBox(
-                    width: w,
-                    height: 44,
-                    child: Stack(alignment: Alignment.center, children: [
-                      FishIcon(species: s, size: min(w, 70.0), silhouette: !player.bestiary.containsKey(s.id) || _fresh(player, s)),
-                      if (!player.bestiary.containsKey(s.id)) Text('?', style: _serif(22)),
-                    ]),
-                  ),
-              ]);
-            }),
-            const SizedBox(height: 4),
-            Row(children: [
-              gauge('coop_etoile', stars, list.length * masterySteps.length, Sea.gold),
-              const SizedBox(width: 18),
-              gauge('variante', variants, varied * (Variant.values.length - 1), const Color(0xFFFF6BD6)),
-            ]),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
-const _tileH = 122.0, _headH = 32.0, _gap = 10.0, _sideW = 68.0;
-
-/// Les régions d'un monde les unes sous les autres, et à droite la mer en petit pour sauter d'une région à l'autre.
-class _Regions extends StatefulWidget {
-  const _Regions({super.key, required this.player, required this.world, required this.tabs, required this.initial, required this.onBack});
-
-  final Player player;
-  final int world, initial;
-  final Widget tabs;
-  final VoidCallback onBack;
 
   @override
   State<_Regions> createState() => _RegionsState();
 }
 
-class _RegionsState extends State<_Regions> {
+class _RegionsState extends State<_Regions> with AutomaticKeepAliveClientMixin {
   ScrollController? _scroll;
-  late int _current = widget.initial;
+  // On s'ouvre sur la région la plus profonde atteinte.
+  late int _current = max(0, _zonesOf(widget.player, widget.world).lastIndexWhere((z) => _reached(widget.player, z)));
+
+  /// Chaque monde garde sa place quand on glisse vers un autre.
+  @override
+  bool get wantKeepAlive => true;
 
   /// Où commence chaque région dans la liste.
   List<double> _offsets = const [];
@@ -411,6 +266,7 @@ class _RegionsState extends State<_Regions> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final player = widget.player;
     final zones = _zonesOf(player, widget.world);
     final lists = [for (final z in zones) _speciesIn(player, z)];
@@ -421,47 +277,15 @@ class _RegionsState extends State<_Regions> {
     ];
     _current = _current.clamp(0, zones.length - 1);
     final zone = zones[_current];
-    final all = lists.expand((l) => l);
-    final back = [
-      tr('Toute la mer', 'Whole sea'),
-      tr('Toute la préhistoire', 'All prehistory'),
-      tr('Tout le volcan', 'Whole volcano'),
-      tr('Tout l\'astral', 'All astral'),
-    ][widget.world];
+    final all = lists.expand((l) => l).toList();
+    final got = all.where((s) => player.bestiary.containsKey(s.id)).length;
 
     return Column(children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
-        child: Row(children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              Feel.play(Sfx.clic);
-              widget.onBack();
-            },
-            child: Container(
-              height: 46,
-              constraints: const BoxConstraints(maxWidth: 175),
-              padding: const EdgeInsets.only(left: 5, right: 12),
-              decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(23), border: Border.all(color: Sea.teal, width: 3)),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const GameIcon('retour', size: 32),
-                const SizedBox(width: 6),
-                Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(back, style: _serif(13.5, Sea.title).copyWith(shadows: const [])))),
-              ]),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: Text(_zoneName(player, zone), style: _serif(23)))),
-        ]),
-      ),
-      widget.tabs,
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Text(
-          tr('${all.where((s) => player.bestiary.containsKey(s.id)).length} espèces sur ${all.length}',
-              '${all.where((s) => player.bestiary.containsKey(s.id)).length} species of ${all.length}'),
-          style: _serif(14),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(tr('$got espèces sur ${all.length}', '$got species of ${all.length}'), style: _serif(15)),
         ),
       ),
       Expanded(
@@ -558,7 +382,7 @@ class _RegionsState extends State<_Regions> {
           width: _sideW,
           constraints: const BoxConstraints(maxHeight: 96),
           decoration: BoxDecoration(
-            color: current ? Sea.cream : const Color(0xC9D8F1F6),
+            color: current ? Sea.cream : const Color(0xFFE4F5F8),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: current ? Sea.coral : Sea.border, width: current ? 3 : 2),
           ),
@@ -569,15 +393,20 @@ class _RegionsState extends State<_Regions> {
               width: 60,
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Text('${z.top.round()} m', style: _serif(12.5, Sea.ink)),
-                _count(caught.length, list.length, 11.5, color: Sea.title),
-                if (_reached(player, z))
-                  RepaintBoundary(
-                    child: Wrap(children: [
-                      for (final s in shown) FishIcon(species: s, size: 30, silhouette: !has(s)),
-                    ]),
-                  )
-                else
-                  const GameIcon('lock', size: 28),
+                _count(caught.length, list.length, 15),
+                RepaintBoundary(
+                  child: Wrap(children: [
+                    for (final s in shown)
+                      SizedBox(
+                        width: 30,
+                        height: 19,
+                        child: Stack(alignment: Alignment.center, children: [
+                          FishIcon(species: s, size: 30, silhouette: !has(s)),
+                          if (!has(s)) Text('?', style: _serif(13).copyWith(shadows: const [])),
+                        ]),
+                      ),
+                  ]),
+                ),
               ]),
             ),
           ),
@@ -594,44 +423,50 @@ class _RegionsState extends State<_Regions> {
     final done = player.zoneCollections.contains(z.name);
     final ready = player.zoneCollectionClaimable(z);
     final scales = Player.zoneCollectionScales(z);
+    void tap() {
+      if (ready) {
+        Feel.play(Sfx.coffre);
+        Feel.medium();
+        player.claimZoneCollection(z);
+        return;
+      }
+      Feel.play(Sfx.clic);
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          content: Text(
+            done
+                ? tr('Tu as déjà ramassé ce coffre.', 'You have already collected this chest.')
+                : tr('Attrape tous les poissons de la région (sans les boss) pour l\'ouvrir : $scales écailles et une carte.',
+                    'Catch every fish of the area (bosses aside) to open it: $scales scales and a card.'),
+            textAlign: TextAlign.center,
+            style: _serif(16, Sea.ink),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+        ),
+      );
+    }
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),
-      child: RopeButton(
-        label: done
-            ? tr('Coffre ramassé', 'Chest collected')
-            : ready
-                ? tr('Ouvrir le coffre · $scales écailles', 'Open the chest · $scales scales')
-                : tr('Coffre de la région · $got / ${list.length}', 'Area chest · $got / ${list.length}'),
-        icon: 'chest',
-        height: 52,
-        fontSize: 17,
-        serif: true,
-        width: double.infinity,
-        color: done ? Sea.teal : Sea.coral,
-        shadow: done ? Sea.tealShadow : Sea.coralShadow,
-        onTap: () {
-          if (ready) {
-            Feel.play(Sfx.coffre);
-            Feel.medium();
-            player.claimZoneCollection(z);
-            return;
-          }
-          Feel.play(Sfx.clic);
-          showDialog<void>(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              content: Text(
-                done
-                    ? tr('Tu as déjà ramassé ce coffre.', 'You have already collected this chest.')
-                    : tr('Attrape tous les poissons de la région (sans les boss) pour l\'ouvrir : $scales écailles et une carte.',
-                        'Catch every fish of the area (bosses aside) to open it: $scales scales and a card.'),
-                textAlign: TextAlign.center,
-                style: _serif(16, Sea.ink),
-              ),
-              actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
-            ),
-          );
-        },
+      padding: const EdgeInsets.only(top: 2),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: tap,
+        child: Container(
+          height: 36,
+          padding: const EdgeInsets.fromLTRB(8, 0, 14, 0),
+          decoration: BoxDecoration(
+            color: ready ? Sea.coral : Sea.cream,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: ready ? Colors.white : Sea.border, width: 2),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const GameIcon('chest', size: 28),
+            const SizedBox(width: 6),
+            Text(done ? tr('Ramassé', 'Collected') : (ready ? tr('Ouvrir', 'Open') : '$got / ${list.length}'),
+                style: _serif(15, ready ? Colors.white : Sea.ink).copyWith(shadows: const [])),
+          ]),
+        ),
       ),
     );
   }
@@ -766,9 +601,46 @@ class _TileState extends State<_Tile> with SingleTickerProviderStateMixin {
   }
 }
 
+/// Les fiches des espèces du même monde déjà découvertes : glisser à gauche ou à droite passe à la voisine.
+class _SpeciesPages extends StatefulWidget {
+  const _SpeciesPages({required this.player, required this.first});
+
+  final Player player;
+  final Species first;
+
+  @override
+  State<_SpeciesPages> createState() => _SpeciesPagesState();
+}
+
+class _SpeciesPagesState extends State<_SpeciesPages> {
+  late final List<Species> _list = () {
+    final player = widget.player;
+    final list = [
+      for (final z in _zonesOf(player, widget.first.world))
+        for (final s in _speciesIn(player, z))
+          if (s.id == widget.first.id || player.bestiary[s.id]?.claimed == true) s
+    ];
+    return list.any((s) => s.id == widget.first.id) ? list : [widget.first];
+  }();
+  late final PageController _pages = PageController(initialPage: _list.indexWhere((s) => s.id == widget.first.id));
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => PageView.builder(
+        controller: _pages,
+        itemCount: _list.length,
+        itemBuilder: (context, i) => _SpeciesPage(key: ValueKey(_list[i].id), player: widget.player, species: _list[i]),
+      );
+}
+
 /// La fiche : le poisson dans son eau, ses chiffres en dessous.
 class _SpeciesPage extends StatelessWidget {
-  const _SpeciesPage({required this.player, required this.species});
+  const _SpeciesPage({super.key, required this.player, required this.species});
 
   final Player player;
   final Species species;
@@ -851,28 +723,41 @@ class _SpeciesPage extends StatelessWidget {
           const SizedBox(width: BackArrow.size),
         ]),
       ),
-      SizedBox(
-        height: 190,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: FittedBox(fit: BoxFit.scaleDown, child: FishIcon(species: s, size: 330)),
+      Stack(alignment: Alignment.bottomCenter, children: [
+        // Le fond dessiné pour la fiche ; en attendant, celui de la mer, entier.
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Image.asset('assets/sprites/fiche_fond.webp',
+              fit: BoxFit.fitWidth,
+              errorBuilder: (_, _, _) => Image.asset('assets/sprites/seabed.webp', fit: BoxFit.fitWidth)),
         ),
-      ),
-      // Les étoiles s'expliquent d'un toucher.
-      GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          Feel.select();
-          showMasterySheet(context, s, e.count);
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            for (var i = 0; i < masterySteps.length; i++) GameIcon(i < stars ? 'coop_etoile' : 'coop_etoile_vide', size: 32),
-          ]),
-        ),
-      ),
-      Image.asset('assets/sprites/seabed.webp', width: double.infinity, height: 46, fit: BoxFit.cover, alignment: Alignment.topCenter),
+        Column(children: [
+          SizedBox(
+            height: 190,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: FittedBox(fit: BoxFit.scaleDown, child: FishIcon(species: s, size: 330)),
+            ),
+          ),
+          // Les étoiles s'expliquent d'un toucher.
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              Feel.select();
+              showMasterySheet(context, s, e.count);
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                for (var i = 0; i < masterySteps.length; i++) GameIcon(i < stars ? 'coop_etoile' : 'coop_etoile_vide', size: 32),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 40),
+        ]),
+      ]),
     ]);
   }
 
@@ -953,58 +838,9 @@ class _SpeciesPage extends StatelessWidget {
           ]),
         ],
         const SizedBox(height: 10),
-        _Compare(species: s),
+        // Le poisson debout le long de sa règle, et le pêcheur qui le regarde.
+        SizeCompare(species: s, sizeCm: s.sizeCm, color: Sea.ink),
       ]),
     );
   }
-}
-
-/// Le pêcheur et le poisson, à la même échelle.
-class _Compare extends StatelessWidget {
-  const _Compare({required this.species});
-  final Species species;
-
-  static const _humanCm = 175.0;
-
-  static String _size(double cm) => cm >= 100
-      ? '${(cm / 100).toStringAsFixed(cm < 1000 ? 2 : 1).dec} m'
-      : '${cm.toStringAsFixed(cm < 20 ? 1 : 0).replaceAll('.0', '').dec} cm';
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        final cm = species.sizeCm.toDouble();
-        final ratio = fishHeightRatio(species);
-        // Un poisson dessiné debout (hippocampe) se mesure en hauteur.
-        final upright = ratio > 1.2;
-        var human = 92.0;
-        var length = human * cm / _humanCm / (upright ? ratio : 1);
-        // Un géant rapetisse tout le monde, le pêcheur compris.
-        final k = min(1.0, min((box.maxWidth - 100) / length, 96 / (length * ratio)));
-        human = max(14.0, human * k);
-        length = max(8.0, length * k);
-        Widget labelled(Widget child, String text) => Column(mainAxisSize: MainAxisSize.min, children: [
-              child,
-              Text(text, style: _serif(13, Sea.ink)),
-            ]);
-        return Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-          labelled(Image.asset('assets/ui/icons/pecheur.webp', height: human, filterQuality: FilterQuality.medium), _size(_humanCm)),
-          const SizedBox(width: 14),
-          labelled(
-            CustomPaint(size: Size(length, length * ratio), painter: _ScaledFish(species, length)),
-            _size(cm),
-          ),
-        ]);
-      });
-}
-
-class _ScaledFish extends CustomPainter {
-  _ScaledFish(this.species, this.length);
-  final Species species;
-  final double length;
-
-  @override
-  void paint(Canvas canvas, Size size) => drawFish(canvas, species, size.center(Offset.zero), length: length, showMouth: false, wobble: 2);
-
-  @override
-  bool shouldRepaint(_ScaledFish old) => old.length != length || old.species != species;
 }

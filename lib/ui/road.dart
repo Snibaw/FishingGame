@@ -268,11 +268,8 @@ class _RoadScreenState extends State<RoadScreen> with SingleTickerProviderStateM
               left: 0,
               right: 0,
               top: 0,
-              child: Container(
+              child: Padding(
                 padding: EdgeInsets.fromLTRB(8 + BackArrow.size + 8, pad.top + 62, 12, 14),
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0.82, 1], colors: [Color(0xF00C5E73), Color(0x000C5E73)]),
-                ),
                 child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _backToMe, child: _BigChest(player: p)),
               ),
             ),
