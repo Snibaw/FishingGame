@@ -4,6 +4,7 @@ import '../data/species.dart';
 import '../data/titles.dart';
 import '../data/town.dart';
 import '../data/variants.dart';
+import '../game/boat_painter.dart' show wornRod;
 import 'player.dart';
 
 /// Un port vu par un visiteur : tout ce qui est public, et rien d'autre.
