@@ -2,22 +2,23 @@ import 'package:audioplayers/audioplayers.dart';
 
 /// Bruitages courts, plusieurs à la fois.
 ///
-/// Un seul lecteur par son, en mode « latence courte » (SoundPool sur Android) : le son est décodé une fois en
-/// mémoire. Avec des lecteurs ordinaires, Android gardait un décodeur ouvert par lecteur, des dizaines au fil d'une
-/// plongée, de quoi faire planter le téléphone.
+/// Lecteurs en mode « latence courte » (SoundPool sur Android) : chaque son est décodé une seule fois en mémoire,
+/// et ses lecteurs le partagent. Avec des lecteurs ordinaires, Android gardait un décodeur ouvert par lecteur, des
+/// dizaines au fil d'une plongée, de quoi faire planter le téléphone.
 class SoundBank {
-  final Map<String, AudioPlayer> _players = {};
+  /// Un même son peut se superposer à lui-même jusqu'à ce nombre de fois.
+  static const _maxVoices = 4;
+
+  /// Au-delà, un son est forcément fini : son lecteur est libre.
+  static const _longest = Duration(milliseconds: 1500);
+
+  final Map<String, List<_Voice>> _voices = {};
 
   Future<void> load(Iterable<String> names) async {
     await AudioPlayer.global.setAudioContext(AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers).build());
     for (final n in names) {
       try {
-        // Sans suivi de la position : il interrogerait Android à chaque image.
-        final p = AudioPlayer()..positionUpdater = null;
-        await p.setPlayerMode(PlayerMode.lowLatency);
-        await p.setReleaseMode(ReleaseMode.stop);
-        await p.setSource(AssetSource('sounds/$n.flac'));
-        _players[n] = p;
+        _voices[n] = [await _Voice.create(n)];
       } catch (_) {
         // Ce son-là manquera, les autres restent.
       }
@@ -25,15 +26,49 @@ class SoundBank {
   }
 
   void play(String name, double volume) {
-    final p = _players[name];
-    if (p != null) _restart(p, volume).ignore();
+    final voices = _voices[name];
+    if (voices != null) _play(name, voices, volume).ignore();
   }
 
-  // En latence courte, rien ne signale la fin d'un son : on l'arrête avant de le relancer.
-  Future<void> _restart(AudioPlayer p, double volume) async {
-    await p.stop();
-    await p.setVolume(volume);
-    await p.resume();
+  Future<void> _play(String name, List<_Voice> voices, double volume) async {
+    final now = DateTime.now();
+    var voice = voices.reduce((a, b) => a.started.isBefore(b.started) ? a : b);
+    // Tous encore en train de jouer : un lecteur de plus, plutôt que de couper un son.
+    if (now.difference(voice.started) < _longest && voices.length < _maxVoices) {
+      final extra = voice = _Voice(AudioPlayer()..positionUpdater = null)..started = now;
+      voices.add(extra);
+      try {
+        await extra.prepare(name);
+      } catch (_) {
+        voices.remove(extra);
+        return;
+      }
+    }
+    voice.started = now;
+    // En latence courte, rien ne signale la fin d'un son : on arrête le lecteur avant de le relancer.
+    await voice.player.stop();
+    await voice.player.setVolume(volume);
+    await voice.player.resume();
+  }
+}
+
+class _Voice {
+  /// [player] est créé sans suivi de la position : il interrogerait Android à chaque image.
+  _Voice(this.player);
+
+  static Future<_Voice> create(String name) async {
+    final v = _Voice(AudioPlayer()..positionUpdater = null);
+    await v.prepare(name);
+    return v;
+  }
+
+  final AudioPlayer player;
+  DateTime started = DateTime.fromMillisecondsSinceEpoch(0);
+
+  Future<void> prepare(String name) async {
+    await player.setPlayerMode(PlayerMode.lowLatency);
+    await player.setReleaseMode(ReleaseMode.stop);
+    await player.setSource(AssetSource('sounds/$name.flac'));
   }
 }
 

@@ -11,20 +11,34 @@ import java.io.File
 object CrashLog {
     private fun javaFile(context: Context) = File(context.filesDir, "plantage.txt")
 
+    // Le dernier écran ou boss signalé par le jeu, écrit avec l'erreur.
+    @Volatile
+    private var doing = "inconnu"
+
     // La pile d'une erreur Java, qu'Android ne garde pas de lui-même.
     fun install(context: Context) {
         val file = javaFile(context.applicationContext)
         val next = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            runCatching { file.writeText(error.stackTraceToString().take(1500)) }
+            runCatching { file.writeText(describe(thread, error)) }
             next?.uncaughtException(thread, error)
         }
     }
 
-    fun note(context: Context, doing: String) {
+    // La cause d'origine d'abord : c'est elle qui compte si le texte est coupé.
+    private fun describe(thread: Thread, error: Throwable): String {
+        val causes = generateSequence(error) { it.cause }.take(5).toList().asReversed()
+        val trace = causes.joinToString("\n") { cause ->
+            "$cause\n" + cause.stackTrace.take(12).joinToString("\n") { "  $it" }
+        }
+        return "En cours : $doing, fil ${thread.name}\n$trace".take(1600)
+    }
+
+    fun note(context: Context, what: String) {
+        doing = what
         if (Build.VERSION.SDK_INT < 30) return
         val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val bytes = doing.toByteArray()
+        val bytes = what.toByteArray()
         manager.setProcessStateSummary(bytes.copyOf(minOf(bytes.size, 128)))
     }
 
