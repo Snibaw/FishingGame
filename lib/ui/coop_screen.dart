@@ -416,7 +416,7 @@ class _CoopScreenState extends State<CoopScreen> {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 if (i >= 0) CharacterPicture(_faceOf(who!), size: 84),
                 if (who != null) Text(who == room.me ? tr('C\'est toi !', 'It was you!') : tr('C\'est $who !', 'It was $who!'), style: Sea.titleStyle.copyWith(color: Sea.coralShadow, fontSize: 28)),
-                Text(who == room.me ? _mine(why) : coopLossText(why), textAlign: TextAlign.center, style: _strong),
+                Text(who == room.me ? _myLoss(why) : coopLossText(why), textAlign: TextAlign.center, style: _strong),
                 const SizedBox(height: 4),
                 Text(tr('On recommence…', 'Starting over…'), style: _soft),
               ]),
@@ -433,7 +433,7 @@ class _CoopScreenState extends State<CoopScreen> {
 
   String _faceOf(String name) => room.mates.where((m) => m.name == name).firstOrNull?.character ?? 'classique';
 
-  static String _mine(String why) => switch (why) {
+  static String _myLoss(String why) => switch (why) {
         'oursin' => tr('Tu as touché un oursin', 'You touched an urchin'),
         'poisson' => tr('Tu as touché un poisson', 'You touched a fish'),
         'ligne' => tr('Tu étais sur la ligne', 'You were on the line'),
