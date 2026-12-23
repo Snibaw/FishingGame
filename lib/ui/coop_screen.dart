@@ -8,6 +8,7 @@ import '../data/cards.dart';
 import '../data/coop.dart';
 import '../data/crew.dart';
 import '../game/coop/coop_run.dart';
+import '../game/coop/coop_scenery.dart';
 import '../game/coop/stages.dart';
 import '../game/feel.dart';
 import '../game/hook_painter.dart';
@@ -882,6 +883,8 @@ class _CoopPainter extends CustomPainter {
             ..close(),
           Paint()..color = const Color(0x12FFFFFF));
     }
+    final side = (size.width / k - coopW) / 2, above = (size.height / k - coopH) / 2;
+    drawCoopAquarium(canvas, Rect.fromLTRB(-side, -above, coopW + side, coopH + above), run.level.number, run.level.world, t);
     final shown = max(t, 0.0);
     v.stage.draw(canvas, shown);
     for (final trail in v.trails) {
