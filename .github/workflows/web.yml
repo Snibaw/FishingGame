@@ -1,19 +1,12 @@
 name: Jeu sur internet (Cloudflare)
 
-# Construit la version navigateur à chaque push sur main et la met en ligne avec son serveur.
+# Construit la version navigateur quand on lance une version (fichier livraison.txt modifié sur main, voir CLAUDE.md)
+# et la met en ligne avec son serveur.
 on:
   push:
     branches: [main]
     paths:
-      - "lib/**"
-      - "assets/**"
-      - "web/**"
-      - "server/**"
-      - "test/**"
-      - "tool/finish_web.mjs"
-      - "pubspec.yaml"
-      - "pubspec.lock"
-      - ".github/workflows/web.yml"
+      - "livraison.txt"
   workflow_dispatch:
 
 permissions:
@@ -55,6 +48,8 @@ jobs:
       - name: Version navigateur
         run: |
           flutter build web --release --wasm --no-web-resources-cdn --dart-define=BUILD=web-${{ github.run_number }}
+          # Lu par le Worker qui envoie le mail « version sortie » (dépôt Snibaw/dashboard).
+          echo "{\"build\": ${{ github.run_number }}, \"sha\": \"$GITHUB_SHA\"}" > build/web/build.json
           node tool/finish_web.mjs
 
       # La clé ne sert qu'ici, après les tests. Seul le projet Pages « snibawfishing » et sa base sont touchés.

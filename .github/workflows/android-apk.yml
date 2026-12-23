@@ -1,18 +1,13 @@
 name: APK Android (Release GitHub)
 
-# Construit l'APK à chaque push sur main et le publie dans une Release GitHub.
+# Construit l'APK quand on lance une version (fichier livraison.txt modifié sur main, voir CLAUDE.md) et le publie
+# dans une Release GitHub. Un push ordinaire ne construit rien : les demandes sont groupées en une seule version.
 # Sur le téléphone, Obtainium surveille ces Releases et propose la mise à jour.
 on:
   push:
     branches: [main]
     paths:
-      - "lib/**"
-      - "android/**"
-      - "assets/**"
-      - "test/**"
-      - "pubspec.yaml"
-      - "pubspec.lock"
-      - ".github/workflows/android-apk.yml"
+      - "livraison.txt"
   workflow_dispatch:
 
 permissions:
@@ -153,7 +148,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: build-${{ github.run_number }}
         run: |
-          files="Fishing-Evolved.apk empreintes.txt"
+          # Lu par le Worker qui envoie le mail « version sortie » (dépôt Snibaw/dashboard).
+          jq -n --argjson build "${{ github.run_number }}" --arg sha "$GITHUB_SHA" \
+            --arg notes "$(sed '/^Co-Authored-By:/d;/^Claude-Session:/d' release-notes.md)" \
+            '{build: $build, sha: $sha, notes: $notes}' > build.json
+          files="Fishing-Evolved.apk empreintes.txt build.json"
           [ -f Fishing-Evolved-GooglePlay.aab ] && files="$files Fishing-Evolved-GooglePlay.aab"
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" $files --clobber

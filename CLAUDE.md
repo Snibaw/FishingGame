@@ -18,9 +18,22 @@ en lire « État du jeu » et « Règles à tenir » avant de toucher au gamepla
   vérifie avant de publier.
 - Seule exception : une analyse unique (`flutter analyze` et un contrôle rapide de `server/`, sans les tests) une fois
   tous les fils finis, lancée par le coordinateur.
-- On pousse sur `main`. Cela publie l'APK (Release `build-N`) et le site https://snibawfishing.pages.dev. Le message
-  du commit devient les notes de version, lues par les joueurs : l'écrire en français, sur ce qui change dans le jeu.
-- Après le push, s'arrêter là : ne regarder la CI que si Romain le demande.
+- On pousse sur `main`. **Un push ne construit plus rien** (demande de Romain, 23/12 : une seule version pour tout un
+  groupe de demandes, donc un seul mail). Un fil de travail pousse et s'arrête là : il ne lance pas de version.
+- **Lancer la version**, une seule fois, quand le coordinateur dit que tout est fini : modifier `livraison.txt` sur `main`.
+  Cela construit ensemble l'APK (Release `build-N`) et le site https://snibawfishing.pages.dev. Le message de ce commit
+  devient les notes de version, lues par les joueurs : l'écrire en français, sur tout ce qui change depuis la dernière
+  version (`git log` depuis le dernier changement de `livraison.txt`). Depuis un `main` à jour :
+
+  ```sh
+  date -u +"%F %H:%M" > livraison.txt
+  git add livraison.txt && git commit -F notes.txt && git push origin HEAD:main
+  gh api "repos/Snibaw/FishingGame/actions/runs?head_sha=$(git rev-parse HEAD)" --jq '.workflow_runs[] | "\(.name) : \(.run_number)"'
+  ```
+
+  La dernière ligne donne les numéros à annoncer à Romain (Android N, site web-M), quelques secondes après le push.
+- Quand la version est sortie, Romain reçoit un mail (Worker `snibaw-alertes`, `alertes/sortie.js` du dépôt
+  `Snibaw/dashboard`) : ne rien surveiller. Après le push, s'arrêter là : ne regarder la CI que si Romain le demande.
 
 ## Pièges du code
 
