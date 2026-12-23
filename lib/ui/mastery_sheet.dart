@@ -9,12 +9,12 @@ import 'theme.dart';
 /// Ce que donne l'étoile [n] d'une espèce (de 1 à 5, ou de 1 à 3 pour un boss).
 String masteryGainLabel(Species s, int n) {
   final gold = (masteryGoldBonus * 100).round(), muta = (masteryMutationBonus * 100).round();
-  final perfect = (perfectReelBonus * 100).round(), top = (bossMaxGoldBonus * 100).round();
+  final perfect = (perfectReelBonus * 100).round(), top = (bossMaxXpBonus * 100).round();
   return switch (n) {
     1 => tr('+$gold % d\'or', '+$gold% gold'),
     2 => tr('+$muta % de chances de mutation', '+$muta% mutation chance'),
     3 => s.boss
-        ? tr('Maîtrise complète : +$top % d\'or de plus', 'Full mastery: +$top% more gold')
+        ? tr('Maîtrise complète : +$top % d\'XP', 'Full mastery: +$top% XP')
         : tr('Prise éclair : un seul geste', 'Flash catch: a single gesture'),
     4 => tr('Prise éclair toujours parfaite (+$perfect % d\'or)', 'Every flash catch is perfect (+$perfect% gold)'),
     _ => tr('+100 % de variantes', '+100% variants'),

@@ -1553,6 +1553,7 @@ class Player extends ChangeNotifier {
 
   /// Multiplicateur de valeur dû à la maîtrise de l'espèce.
   double masteryOf(String id) => masteryMult(speciesById(id), bestiary[id]?.count ?? 0);
+  double masteryXpOf(String id) => masteryXpMult(speciesById(id), bestiary[id]?.count ?? 0);
 
   // --- Défis du jour ---
 

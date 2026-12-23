@@ -120,7 +120,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   Une carte de zone ou de famille sert dans les quatre mondes.
 - **Maîtrise (`lib/data/daily.dart`) :** poisson, 5 étoiles à 3, 10, 25, 35 et 50 prises (+20 % d’or, +30 % de mutation,
   prise éclair, prise éclair parfaite, variantes ×2). Boss, 3 étoiles à 3, 10 et 30 prises (+20 % d’or, +30 % de mutation,
-  +50 % d’or de plus).
+  +100 % d’XP).
 - **Ferrage :** une espèce à 3 étoiles de maîtrise se ferre d’un seul geste (prise éclair). Sans sortir de la zone, prise parfaite :
   +25 % d’or sur toute la grappe. À 4 étoiles, la prise éclair est toujours parfaite. Après la plongée, le bilan complet (une fenêtre
   après l’autre). Le réglage « Bilan de plongée réduit » le remplace par un seul écran : prises qui défilent, niveau et gains

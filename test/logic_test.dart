@@ -140,7 +140,8 @@ void main() {
     expect(masteryStars(fish, 50), 5);
     expect(masteryStars(boss, 30), 3);
     expect(masteryMult(fish, 10), closeTo(1.2, 1e-9));
-    expect(masteryMult(boss, 30), closeTo(1.7, 1e-9));
+    expect(masteryMult(boss, 30), closeTo(1.2, 1e-9));
+    expect(masteryXpMult(boss, 30), closeTo(2, 1e-9));
     expect(masteryMutationMult(fish, 10), closeTo(1.3, 1e-9));
     expect(masteryVariantMult(fish, 49), 1);
     expect(masteryVariantMult(fish, 50), 2);
