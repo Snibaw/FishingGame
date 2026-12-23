@@ -205,7 +205,7 @@ extension DiveSetup on Player {
   /// Boss errant : de temps en temps, un boss du monde (hors grands fonds) rôde loin de son repaire.
   (Species, double)? _rollWanderer(Random rng) {
     // Chasseur de boss : il rôde plus souvent, et dès le premier cycle.
-    final rate = stats.cards.wandererRate * (voie == Voie.chasseur ? Voie.hunterWanderers : 1);
+    final rate = stats.cards.wandererRate;
     if ((ascensions < 1 && rate <= 1) || worldCycleBest < 90 || rng.nextDouble() > 0.06 * rate) return null;
     final pool = bossLadderOf(world).where((b) => b.minDepth < trenchDepth && bestiary.containsKey(b.id)).toList();
     if (pool.isEmpty) return null;

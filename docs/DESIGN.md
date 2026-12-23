@@ -127,7 +127,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   meilleure plongée du cycle dans le monde en cours.
 - **Voies (`Voie` de `lib/data/endgame.dart`) :** Marchand (or des poissons et nacre noire ×3 ; -30 % d'écailles et d'air,
   pas de départ différé), Explorateur (XP ×2, +25 % d'air, descente plus rapide ; -50 % d'or et d'écailles, -30 % de
-  poissons), Chasseur (hameçons ×2, mini-jeux 10 % plus lents hors Apex, +50 % de variantes, boss errant ×6 ; -50 % d'XP
+  poissons), Chasseur (hameçons ×2, mini-jeux 10 % plus lents hors Apex, +50 % de variantes ; -50 % d'XP
   et d'or) ou aucune. Bonus et malus ne portent que sur la plongée. Choisie en faisant l'ascension sur un écran plein et
   animé (`lib/ui/voie_screen.dart`), qui sert de confirmation ; elle dure tout le cycle. Un cycle commencé sans voie en
   prend une plus tard (proposée au lancement, « Plus tard » possible). Les défis se cochent avant, sur l'écran d'ascension.

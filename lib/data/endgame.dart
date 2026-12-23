@@ -1049,8 +1049,8 @@ enum Voie {
       Tr('-50 % d\'or des poissons\n-50 % d\'écailles\n-30 % de poissons dans la mer', '-50% fish gold\n-50% scales\n30% fewer fish in the sea'), 'vigie'),
   chasseur(
       Tr('Chasseur', 'Hunter'),
-      Tr('Hameçons ×2\nMini-jeux 10 % plus lents (hors Apex)\n+50 % de chance de variante\nBoss errant 6 fois plus souvent',
-          'Hooks ×2\nMini-games 10% slower (not Apex)\n+50% variant chance\nRoaming boss 6 times more often'),
+      Tr('Hameçons ×2\nMini-jeux 10 % plus lents (hors Apex)\n+50 % de chance de variante',
+          'Hooks ×2\nMini-games 10% slower (not Apex)\n+50% variant chance'),
       Tr('-50 % d\'XP\n-50 % d\'or des poissons', '-50% XP\n-50% fish gold'),
       'harponneur'),
   aucune(Tr('Aucune voie', 'No path'), Tr('Aucun bonus, aucun malus', 'No bonus, no penalty'), Tr('', ''), null);
@@ -1079,7 +1079,6 @@ enum Voie {
   static const hunterHooks = 2;
   static const hunterMiniGameSpeed = 0.9;
   static const hunterVariants = 1.5;
-  static const hunterWanderers = 6.0;
   static const hunterXp = 0.5;
   static const hunterGold = 0.5;
 }
