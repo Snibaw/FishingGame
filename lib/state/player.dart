@@ -2436,7 +2436,7 @@ class Player extends ChangeNotifier {
   /// Un boss errant ramené : des perles en plus de son butin multiplié.
   int beatWanderer() {
     wanderersBeaten++;
-    final p = (60 * ascensionScaleMult).round();
+    final p = (500 * ascensionScaleMult).round();
     pearls += p;
     _changed();
     return p;

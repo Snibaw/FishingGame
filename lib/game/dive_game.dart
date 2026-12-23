@@ -142,7 +142,7 @@ class IntroFish {
 /// Jumeau sur un boss : multiplicateurs d'or et d'XP selon le niveau de la carte.
 double twinBossGold(int lv) => const [2.0, 2.3, 2.4, 2.5, 2.5][lv.clamp(1, 5) - 1];
 /// Boss errant : tout son butin est multiplié.
-const double wandererLoot = 4;
+const double wandererLoot = 50;
 double twinBossXp(int lv) => const [2.0, 2.3, 2.3, 2.5, 2.5][lv.clamp(1, 5) - 1];
 
 class HookedFish {
