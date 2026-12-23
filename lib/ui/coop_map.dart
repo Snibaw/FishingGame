@@ -41,7 +41,7 @@ class _CoopMapState extends State<CoopMap> {
 
   static const _bridge = 84.0;
 
-  late final _scroll = ScrollController()..addListener(() => widget.depth.value = _scroll.offset);
+  late final ScrollController _scroll = ScrollController()..addListener(() => widget.depth.value = _scroll.offset);
   double _view = 0;
 
   /// La caméra monte jusqu'à l'île la plus haute atteinte.
