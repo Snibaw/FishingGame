@@ -15,6 +15,8 @@ import '../state/player.dart';
 import 'account_sheet.dart';
 import 'invite_link.dart';
 import 'coop_frame.dart';
+import 'crew_chat.dart' show showCrewChat;
+import 'portrait.dart';
 import 'coop_lobby.dart';
 import 'crew_deck.dart' show mateDoing;
 import 'flag_studio.dart';
@@ -23,7 +25,7 @@ import 'road.dart' show showChestOpening;
 import 'sheets.dart' show FishIcon, Tabs;
 import 'skins_sheet.dart' show HookPicture, TrailPicture;
 import 'theme.dart';
-import '../game/boat_painter.dart' show BoatArt, sailorBodies;
+import '../game/boat_painter.dart' show BoatArt;
 import 'watch_screen.dart';
 import 'visit.dart' show showVisit;
 
@@ -37,89 +39,104 @@ String bossName(String id) => id == skeletonId ? skeletonBoss.name : allSpecies.
 const _menuIcons = {'card', 'port', 'shop', 'book', 'quest', 'rod', 'ascension', 'skins', 'globe', 'monument', 'crew', 'trophy', 'settings', 'chest'};
 String menuIcon(String what) => _menuIcons.contains(what) ? what : 'menu';
 
-/// Le marin d'un joueur (skin, ou carte de marin du port). Endormi : gris, avec un « z ».
-class CharacterPicture extends StatelessWidget {
-  const CharacterPicture(this.id, {super.key, this.size = 64, this.asleep = false});
-  final String id;
-  final double size;
-  final bool asleep;
-
-  @override
-  Widget build(BuildContext context) {
-    final skin = sailorBodies[id];
-    final Widget face;
-    if (skin == null) {
-      face = Image.asset('assets/sprites/sailors/$id.webp',
-          width: size, height: size, cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(), fit: BoxFit.contain, alignment: Alignment.bottomCenter, filterQuality: FilterQuality.medium);
-    } else {
-      // Le marin de son skin, découpé dans son image (la canne dépasse, on la laisse de côté).
-      final (body, full) = skin;
-      face = SizedBox(
-        width: size,
-        height: size,
-        child: FittedBox(
-          alignment: Alignment.bottomCenter,
-          child: SizedBox.fromSize(
-            size: body.size,
-            child: ClipRect(
-              child: OverflowBox(
-                alignment: Alignment.topLeft,
-                minWidth: full.width,
-                maxWidth: full.width,
-                minHeight: full.height,
-                maxHeight: full.height,
-                child: Transform.translate(offset: -body.topLeft, child: Image.asset('assets/sprites/persos/$id.webp', filterQuality: FilterQuality.medium)),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-    if (!asleep) return face;
-    return Stack(clipBehavior: Clip.none, children: [
-      Opacity(
-        opacity: 0.55,
-        child: ColorFiltered(
-          colorFilter: const ColorFilter.matrix([0.33, 0.33, 0.33, 0, 20, 0.33, 0.33, 0.33, 0, 30, 0.33, 0.33, 0.33, 0, 40, 0, 0, 0, 1, 0]),
-          child: face,
-        ),
-      ),
-      Positioned(right: 0, top: -2, child: Text('z z', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: size * 0.2))),
-    ]);
-  }
-}
-
-/// L'écran d'équipage. Sans équipage : les invitations reçues, ou en créer un.
+/// L'écran d'équipage, en pleine page. Sans équipage : les invitations reçues, ou en créer un.
 Future<void> showCrew(BuildContext context, Player player, {int tab = 0}) {
   Feel.play(Sfx.clic);
   final crew = Crew.instance..beat();
   var t = tab;
-  return showWoodSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    wallet: false,
-    builder: (_) => TallSheet(
-      builder: (_, scroll) => StatefulBuilder(
-        builder: (_, set) => ListenableBuilder(
-          listenable: Listenable.merge([crew, player]),
-          builder: (ctx, _) => ListView(
-            controller: scroll,
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
-            children: crew.joined
-                ? [
-                    _Header(crew: crew, player: player),
-                    const SizedBox(height: 12),
-                    for (final (i, x) in crew.invites.indexed) _InviteCard(crew: crew, invite: x, index: i),
-                    Tabs(labels: [tr('À bord', 'Aboard'), 'Missions', tr('Niveaux', 'Levels')], selected: t, onTap: (i) => set(() => t = i)),
-                    const SizedBox(height: 12),
-                    ...switch (t) { 0 => _deck(ctx, player, crew), 1 => _missions(player, crew), _ => _levels(ctx, crew) },
-                  ]
-                : _alone(ctx, player, crew),
+  return Navigator.of(context).push(MaterialPageRoute<void>(
+    builder: (_) => Scaffold(
+      backgroundColor: Sea.cream,
+      // Jamais la police de base sur cet écran.
+      body: DefaultTextStyle.merge(
+        style: const TextStyle(fontFamily: 'serif'),
+        child: SafeArea(
+          child: StatefulBuilder(
+            builder: (_, set) => ListenableBuilder(
+              listenable: Listenable.merge([crew, player]),
+              builder: (ctx, _) => Column(children: [
+                _Title(crew: crew),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
+                    children: crew.joined
+                        ? [
+                            _Header(crew: crew, player: player),
+                            const SizedBox(height: 10),
+                            for (final (i, x) in crew.invites.indexed) _InviteCard(crew: crew, invite: x, index: i),
+                            Tabs(labels: [tr('À bord', 'Aboard'), 'Missions', tr('Niveaux', 'Levels')], selected: t, onTap: (i) => set(() => t = i)),
+                            const SizedBox(height: 12),
+                            ...switch (t) { 0 => _deck(ctx, player, crew), 1 => _missions(player, crew), _ => _levels(ctx, crew) },
+                          ]
+                        : _alone(ctx, player, crew),
+                  ),
+                ),
+                if (crew.joined && t == 0) _Actions(crew: crew),
+              ]),
+            ),
           ),
         ),
       ),
     ),
-  );
+  ));
+}
+
+/// Le haut : la flèche, le nom de l'équipage, et son fanion.
+class _Title extends StatelessWidget {
+  const _Title({required this.crew});
+  final Crew crew;
+
+  @override
+  Widget build(BuildContext context) {
+    final (level, _, _) = crewLevelOf(crew.points);
+    final count = crew.mates.length;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+      child: Row(children: [
+        const BackArrow(),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (crew.joined) ...[
+              FittedBox(fit: BoxFit.scaleDown, child: Text(crew.name!, style: gameText(25, Sea.title))),
+              Text(tr('Niveau $level · $count marin${count > 1 ? 's' : ''}', 'Level $level · $count sailor${count > 1 ? 's' : ''}'), style: gameText(13, Sea.inkSoft)),
+            ],
+          ]),
+        ),
+        const SizedBox(width: 6),
+        // La même largeur que la flèche, pour que le nom reste au milieu.
+        SizedBox(
+          width: BackArrow.size,
+          child: !crew.joined
+              ? null
+              : switch (crew.flag) {
+                  final f? => GestureDetector(onTap: () => showFlag(context, f), child: FlagPicture(f, width: BackArrow.size)),
+                  _ => const GameIcon('crew', size: BackArrow.size),
+                },
+        ),
+      ]),
+    );
+  }
+}
+
+/// Les deux boutons du bas de l'onglet « À bord ».
+class _Actions extends StatelessWidget {
+  const _Actions({required this.crew});
+  final Crew crew;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget button(String label, VoidCallback onTap) =>
+        Expanded(child: RopeButton(label: label, serif: true, height: 48, fontSize: 15, color: Sea.teal, shadow: Sea.tealShadow, onTap: onTap));
+    final unread = crew.chatUnread;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+      child: Row(children: [
+        if (crew.mates.length < crewSize) ...[button(tr('Inviter un joueur', 'Invite a player'), () => _invitePlayer(context, crew)), const SizedBox(width: 10)],
+        button(unread > 0 ? 'Discussion ($unread)' : 'Discussion', () => showCrewChat(context)),
+      ]),
+    );
+  }
 }
 
 List<Widget> _alone(BuildContext context, Player player, Crew crew) => [
@@ -227,20 +244,10 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final (level, left, need) = crewLevelOf(crew.points);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        if (crew.flag case final f?) ...[GestureDetector(onTap: () => showFlag(context, f), child: FlagPicture(f, width: 74)), const SizedBox(width: 10)] else const Padding(padding: EdgeInsets.only(right: 10), child: GameIcon('crew', size: 62)),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            FittedBox(fit: BoxFit.scaleDown, child: Text(crew.name!, style: Sea.titleStyle)),
-            Text(tr('Niveau $level : +${(crewXpPerLevel * 100 * level).round()}$pct d\'XP pour tous', 'Level $level: +${(crewXpPerLevel * 100 * level).round()}$pct XP for everyone'),
-                style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 14.5)),
-          ]),
-        ),
-      ]),
-      const SizedBox(height: 8),
-      ProgressLine(value: left / need, height: 14),
+      ProgressLine(value: left / need, height: 11),
       const SizedBox(height: 3),
-      Text(tr('$left / $need points pour le niveau ${level + 1}', '$left / $need points to level ${level + 1}'), textAlign: TextAlign.center, style: _soft),
+      Text(tr('$left / $need points  ·  +${(crewXpPerLevel * 100 * level).round()}$pct d\'XP pour tous', '$left / $need points  ·  +${(crewXpPerLevel * 100 * level).round()}$pct XP for everyone'),
+          textAlign: TextAlign.center, style: _soft.copyWith(fontSize: 12.5)),
       if (player.crew.chestReady) ...[
         const SizedBox(height: 8),
         RopeButton(
@@ -318,79 +325,51 @@ class _Giant extends StatelessWidget {
   }
 }
 
-/// Le pont : les connectés pêchent, les absents dorment.
+/// À bord : le groupe de coop, puis les connectés en grand et les autres en petit et en gris.
 List<Widget> _deck(BuildContext context, Player player, Crew crew) {
-  final all = [...crew.mates.where((m) => m.me), ...crew.aboard, ...crew.others.where((m) => !m.online)];
-  return [
-    Container(
-      padding: const EdgeInsets.fromLTRB(6, 14, 6, 8),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Sea.border, width: 3),
-        gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF8FD8EC), Color(0xFF3FA9C9)]),
-      ),
-      child: LayoutBuilder(
-        builder: (_, box) => Wrap(alignment: WrapAlignment.center, runSpacing: 10, children: [
-          for (final m in all)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => showMate(context, player, m),
-              child: SizedBox(
-                width: box.maxWidth / 4,
-                child: Column(children: [
-                  CharacterPicture(m.character, size: 66, asleep: !m.online && !m.me),
-                  // Une planche du pont sous chacun.
-                  Container(height: 5, color: const Color(0xFF8A5A3A)),
-                  const SizedBox(height: 3),
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    if (m.chief) const Icon(Icons.star_rounded, size: 14, color: Sea.gold),
-                    Flexible(
-                      child: Text(m.me ? tr('Toi', 'You') : m.name,
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13, height: 1.15)),
-                    ),
-                  ]),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(m.me ? '' : (m.online ? mateDoing(m) : tr('Endormi', 'Asleep')),
-                          style: TextStyle(color: m.online ? const Color(0xFFFFF0B8) : const Color(0xCCFFFFFF), fontWeight: FontWeight.w800, fontSize: 12, height: 1.15)),
-                    ),
-                  ),
-                ]),
+  final online = [...crew.mates.where((m) => m.me), ...crew.aboard];
+  final offline = [...crew.others.where((m) => !m.online)];
+  Widget grid(List<Mate> list, int columns, double largest, {bool off = false}) => LayoutBuilder(
+        builder: (_, box) {
+          final width = box.maxWidth / columns, size = min(largest, width - 14);
+          return Wrap(runSpacing: 10, children: [
+            for (final m in list)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => showMate(context, player, m),
+                child: SizedBox(
+                  width: width,
+                  child: Center(child: Portrait(face: m.character, size: size, label: m.me ? tr('Toi', 'You') : m.name, chief: m.chief, online: !off, off: off)),
+                ),
               ),
-            ),
-        ]),
-      ),
-    ),
-    const SizedBox(height: 12),
+          ]);
+        },
+      );
+  Widget heading(String text) => Padding(padding: const EdgeInsets.fromLTRB(8, 14, 8, 12), child: Text(text, style: gameText(16, Sea.title)));
+  return [
     CoopFrame(player: player),
-    const SizedBox(height: 12),
+    heading(tr('En ligne · ${online.length}', 'Online · ${online.length}')),
+    grid(online, 4, 70),
+    if (offline.isNotEmpty) ...[
+      heading(tr('Hors ligne · ${offline.length}', 'Offline · ${offline.length}')),
+      grid(offline, 5, 56, off: true),
+    ],
+    const SizedBox(height: 18),
     if (crew.giant != null || crew.giantDue != null) ...[_Giant(crew: crew, player: player), const SizedBox(height: 12)],
-    if (crew.mates.length < crewSize)
-      RopeButton(
-        label: tr('Inviter un joueur', 'Invite a player'),
-        height: 54,
-        fontSize: 18,
-        color: Sea.teal,
-        shadow: Sea.tealShadow,
-        onTap: () => _invitePlayer(context, crew),
-      ),
     if (crew.mates.length < crewSize)
       Center(
         child: TextButton(
           onPressed: () => showInviteLink(context, crew),
-          child: Text(tr('Inviter par un lien', 'Invite with a link'), style: const TextStyle(color: Sea.tealShadow, fontWeight: FontWeight.w900, fontSize: 15.5)),
+          child: Text(tr('Inviter par un lien', 'Invite with a link'), style: gameText(15, Sea.tealShadow)),
         ),
       ),
-    const SizedBox(height: 8),
     Center(
       child: TextButton(
         onPressed: () async {
           final sure = await askSure(context, tr('Quitter l\'équipage ?', 'Leave the crew?'), tr('Tu gardes tes skins, mais tu perds le bonus d\'XP.', 'You keep your skins, but you lose the XP bonus.'), tr('Quitter', 'Leave'));
           if (sure && context.mounted) await tryOnline(context, crew.leave);
         },
-        child: Text(tr('Quitter l\'équipage', 'Leave the crew'), style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800, fontSize: 14.5)),
+        child: Text(tr('Quitter l\'équipage', 'Leave the crew'), style: gameText(14, Sea.coralShadow)),
       ),
     ),
   ];

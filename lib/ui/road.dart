@@ -895,7 +895,7 @@ Future<void> showChestOpening(BuildContext context, String title, Map<String, in
   return Navigator.of(context).push(PageRouteBuilder<void>(
     opaque: false,
     transitionDuration: const Duration(milliseconds: 180),
-    pageBuilder: (_, _, _) => Material(type: MaterialType.transparency, child: _ChestOpening(title: title, gains: gains, big: big, card: card, sunken: sunken)),
+    pageBuilder: (_, _, _) => Material(type: MaterialType.transparency, child: DefaultTextStyle.merge(style: const TextStyle(fontFamily: 'serif'), child: _ChestOpening(title: title, gains: gains, big: big, card: card, sunken: sunken))),
     transitionsBuilder: (_, a, _, c) => FadeTransition(opacity: a, child: c),
   ));
 }

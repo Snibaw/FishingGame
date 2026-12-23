@@ -7,6 +7,7 @@ import '../data/coop.dart';
 import '../game/feel.dart';
 import '../game/scenery.dart';
 import '../state/player.dart';
+import 'portrait.dart' show gameText;
 import 'theme.dart';
 
 /// La carte des niveaux de coop : des îles à porte qui montent en diagonale. Le chemin est gris tant qu'il est fermé.
@@ -30,7 +31,8 @@ class CoopMap extends StatefulWidget {
 class _CoopMapState extends State<CoopMap> {
   /// La place de chaque île, en part de la largeur : une montée en diagonale, puis l'autre.
   static const _lanes = [0.22, 0.41, 0.59, 0.78, 0.59, 0.41];
-  static const _step = 138.0, _foot = 82.0;
+  // Sous l'île 1, la place du groupe posé en bas de l'écran.
+  static const _step = 138.0, _foot = 160.0;
   static const _island = Size(124, 132);
 
   static const _bridge = 84.0;
@@ -103,8 +105,14 @@ class _CoopMapState extends State<CoopMap> {
                     return Positioned(
                       left: onLeft ? p.dx + _island.width / 2 : 6,
                       right: onLeft ? 6 : w - p.dx + _island.width / 2,
-                      top: max(0.0, p.dy - 62),
-                      child: IgnorePointer(child: _about(coopLevels[i])),
+                      top: max(0.0, p.dy - 50),
+                      // Pas plus large qu'il ne faut, du côté de sa porte.
+                      child: IgnorePointer(
+                        child: Align(
+                          alignment: onLeft ? Alignment.centerLeft : Alignment.centerRight,
+                          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 184), child: _about(coopLevels[i])),
+                        ),
+                      ),
                     );
                   }(),
               ]),
@@ -151,22 +159,25 @@ class _CoopMapState extends State<CoopMap> {
     );
   }
 
-  /// Le texte du niveau choisi, à côté de sa porte.
+  /// Le nom et les trois défis du niveau choisi, à côté de sa porte.
   Widget _about(CoopLevel l) {
     final bits = widget.player.coop.starBits(l.number);
     return Container(
-      padding: const EdgeInsets.fromLTRB(9, 6, 9, 7),
-      decoration: BoxDecoration(color: const Color(0xF2FFFDF7), borderRadius: BorderRadius.circular(14), border: Border.all(color: Sea.border, width: 2.5)),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(l.name, style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w900, fontSize: 13.5, height: 1.15)),
-        const SizedBox(height: 2),
-        Text(l.how, maxLines: 6, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 11.5, height: 1.2)),
-        for (var k = 1; k < 3; k++)
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            GameIcon(bits & (1 << k) != 0 ? 'coop_etoile' : 'coop_etoile_vide', size: 14),
-            const SizedBox(width: 3),
-            Expanded(child: Text(l.starTexts[k], style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 11.5, height: 1.2))),
-          ]),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(14), border: Border.all(color: Sea.border, width: 2.5)),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(color: Sea.teal, padding: const EdgeInsets.fromLTRB(6, 4, 6, 4), child: Text(l.name, textAlign: TextAlign.center, style: gameText(13.5, Colors.white))),
+        const SizedBox(height: 3),
+        for (final (k, goal) in l.starTexts.indexed)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(5, 1, 5, 1),
+            child: Row(children: [
+              GameIcon(bits & (1 << k) != 0 ? 'coop_etoile' : 'coop_etoile_vide', size: 15),
+              const SizedBox(width: 3),
+              Expanded(child: Text(goal, style: gameText(10.5, Sea.ink))),
+            ]),
+          ),
+        const SizedBox(height: 4),
       ]),
     );
   }

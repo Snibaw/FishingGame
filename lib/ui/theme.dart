@@ -254,6 +254,7 @@ class RopeButton extends StatelessWidget {
     this.serif = false,
     this.width,
     this.trailing,
+    this.textColor = Colors.white,
   }) : labelLift = 0;
   final String label;
   final String? icon;
@@ -265,7 +266,7 @@ class RopeButton extends StatelessWidget {
   final VoidCallback? onTap;
   final double height;
   final double fontSize;
-  final Color color, shadow;
+  final Color color, shadow, textColor;
   final bool serif;
   final double? width;
 
@@ -276,6 +277,7 @@ class RopeButton extends StatelessWidget {
   const RopeButton.fish({super.key, required this.label, required this.onTap, this.height = 76, this.fontSize = 34, this.width = 172, this.labelLift = 0})
       : icon = null,
         trailing = null,
+        textColor = Colors.white,
         color = Sea.teal,
         shadow = Sea.tealShadow,
         serif = true;
@@ -308,7 +310,7 @@ class RopeButton extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   child: Text(label,
                       style: TextStyle(
-                        color: Colors.white,
+                        color: onTap == null ? Colors.white : textColor,
                         fontSize: fontSize,
                         fontWeight: FontWeight.w900,
                         letterSpacing: serif ? 1.5 : 0.3,

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -11,7 +12,7 @@ import '../state/crew.dart';
 import '../state/player.dart';
 import 'account_sheet.dart' show askSure, tryOnline;
 import 'coop_lobby.dart';
-import 'crew_sheet.dart' show CharacterPicture;
+import 'portrait.dart';
 import 'theme.dart';
 
 /// Le cadre « Coop » de l'équipage : quatre places. Toucher une place libre inscrit dans le groupe, sans changer de menu.
@@ -60,15 +61,17 @@ class _CoopFrameState extends State<CoopFrame> {
           final me = room?.me;
           return Container(
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
-            decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(20), border: Border.all(color: Sea.teal, width: 3)),
+            decoration: BoxDecoration(color: Sea.rowA, borderRadius: BorderRadius.circular(20), border: Border.all(color: Sea.teal, width: 3)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('Coop', textAlign: TextAlign.center, style: Sea.titleStyle.copyWith(fontSize: 20)),
-              const SizedBox(height: 6),
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                for (var i = 0; i < coopMaxPlayers; i++)
-                  Expanded(
-                    child: () {
+              Text('Coop', textAlign: TextAlign.center, style: gameText(19, Sea.title)),
+              const SizedBox(height: 8),
+              LayoutBuilder(builder: (context, box) {
+                final size = min(70.0, box.maxWidth / coopMaxPlayers - 14);
+                return Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  for (var i = 0; i < coopMaxPlayers; i++)
+                    () {
                       final seat = i < seats.length ? seats[i] : null;
+                      final locked = seat == null && room == null && playing;
                       return GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: seat == null
@@ -76,97 +79,41 @@ class _CoopFrameState extends State<CoopFrame> {
                                 ? () => inviteToCoop(context)
                                 : (playing ? null : () => lobby.join(widget.player)))
                             : (seat.$1 == me ? lobby.leave : (room != null && room.lead && seat.$3 ? () => _promote(room, seat.$1) : null)),
-                        child: CoopSeat(
-                          color: coopColors[i],
+                        child: Portrait(
+                          size: size,
                           face: seat?.$2,
-                          name: seat == null ? '' : (seat.$1 == me ? tr('Toi', 'You') : seat.$1),
+                          label: seat == null
+                              ? (locked ? null : (room == null ? tr('Venir', 'Join') : tr('Inviter', 'Invite')))
+                              : (seat.$1 == me ? tr('Toi', 'You') : seat.$1),
                           chief: seat != null && i == 0,
-                          away: seat != null && !seat.$3,
+                          off: seat != null && !seat.$3,
                           leave: seat != null && seat.$1 == me,
-                          locked: seat == null && room == null && playing,
+                          locked: locked,
                         ),
                       );
                     }(),
-                  ),
-              ]),
+                ]);
+              }),
               if (room != null) ...[
                 const SizedBox(height: 8),
                 if (room.mates.isEmpty)
                   const Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3)))
                 else if (room.lead)
-                  RopeButton(label: tr('Commencer', 'Start'), height: 50, fontSize: 19, onTap: () {
+                  RopeButton(label: tr('Commencer', 'Start'), serif: true, height: 50, fontSize: 19, onTap: () {
                     Feel.play(Sfx.clic);
                     room.validate();
                   })
                 else
                   Text(tr('${room.mates.first.name} lance', '${room.mates.first.name} starts'),
-                      textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w900, fontSize: 14.5)),
+                      textAlign: TextAlign.center, style: gameText(14.5, Sea.inkSoft)),
               ] else if (playing) ...[
                 const SizedBox(height: 6),
-                Text(tr('En partie', 'Playing'), textAlign: TextAlign.center, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 14.5)),
+                Text(tr('En partie', 'Playing'), textAlign: TextAlign.center, style: gameText(14.5, Sea.coralShadow)),
               ],
             ]),
           );
         },
       );
-}
-
-/// Une place du groupe : un rond, et le nom dessous. Libre : un « + ».
-class CoopSeat extends StatelessWidget {
-  const CoopSeat({super.key, required this.color, required this.face, required this.name, this.chief = false, this.away = false, this.leave = false, this.locked = false, this.ready = false, this.size = 56});
-  final Color color;
-  final String? face;
-  final String name;
-  final bool chief, away, leave, locked, ready;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
-        SizedBox(
-          width: size,
-          height: size,
-          child: Stack(clipBehavior: Clip.none, children: [
-            Container(
-              width: size,
-              height: size,
-              alignment: Alignment.center,
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                  color: face == null ? const Color(0x66BFEAF4) : const Color(0xFFBFEAF4),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: face == null ? Sea.teal : color, width: 3.5)),
-              child: face == null
-                  ? Icon(locked ? Icons.lock_rounded : Icons.add_rounded, color: Sea.tealShadow, size: size * 0.5)
-                  : CharacterPicture(face!, size: size - 12, asleep: away),
-            ),
-            // La casquette du chef.
-            if (chief) Positioned(left: -5, top: -9, child: Transform.rotate(angle: -0.3, child: GameIcon('casquette', size: size * 0.6))),
-            if (ready)
-              Positioned(
-                right: -4,
-                bottom: -2,
-                child: Container(
-                  decoration: BoxDecoration(color: Sea.teal, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
-                  child: Icon(Icons.check_rounded, color: Colors.white, size: size * 0.32),
-                ),
-              ),
-            if (leave)
-              Positioned(
-                right: -4,
-                top: -4,
-                child: Container(
-                  decoration: BoxDecoration(color: Sea.coral, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
-                  child: const Icon(Icons.close_rounded, color: Colors.white, size: 15),
-                ),
-              ),
-          ]),
-        ),
-        const SizedBox(height: 3),
-        Text(name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 12.5)),
-      ]);
 }
 
 /// Inviter dans le groupe un équipier connecté.
@@ -196,7 +143,7 @@ Future<void> inviteToCoop(BuildContext context) async {
                   padding: const EdgeInsets.fromLTRB(8, 6, 10, 6),
                   decoration: Sea.row(i),
                   child: Row(children: [
-                    CharacterPicture(m.character, size: 48),
+                    Portrait(face: m.character, size: 46),
                     const SizedBox(width: 10),
                     Expanded(child: Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16))),
                     RopeButton(
