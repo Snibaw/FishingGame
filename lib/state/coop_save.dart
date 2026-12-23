@@ -7,6 +7,18 @@ class CoopSave {
 
   final Set<int> won = {};
 
+  /// Les défis réussis, par niveau : 1 pour la 2ᵉ étoile, 2 pour la 3ᵉ.
+  final Map<int, int> challenges = {};
+
+  /// Les étoiles d'un niveau, une par bit : réussi, puis les deux défis.
+  int starBits(int level) => won.contains(level) ? 1 | (challenges[level] ?? 0) << 1 : 0;
+
+  /// Combien d'étoiles sur 3.
+  int starsOf(int level) {
+    final b = starBits(level);
+    return (b & 1) + (b >> 1 & 1) + (b >> 2 & 1);
+  }
+
   /// Victoires payées aujourd'hui, et dernier essai payé (une reconnexion ne paie pas deux fois).
   int _day = 0, _wins = 0, _lastSeed = 0;
 
@@ -108,7 +120,7 @@ class CoopSave {
     return got;
   }
 
-  Map<String, dynamic> toJson() => {'w': won.toList()..sort(), 'd': _day, 'n': _wins, 's': _lastSeed, 'x': bestXp, 'g': [_giftDay, _sent, _received]};
+  Map<String, dynamic> toJson() => {'w': won.toList()..sort(), 'd': _day, 'n': _wins, 's': _lastSeed, 'x': bestXp, 'g': [_giftDay, _sent, _received], 't': {for (final e in challenges.entries) '${e.key}': e.value}};
 
   void fromJson(Object? raw) {
     final j = raw is Map<String, dynamic> ? raw : const <String, dynamic>{};
@@ -116,6 +128,12 @@ class CoopSave {
     won
       ..clear()
       ..addAll([if (j['w'] case final List<dynamic> l) ...l.map(whole).where((n) => n >= 1 && n <= 40)]);
+    challenges.clear();
+    if (j['t'] case final Map<String, dynamic> m) {
+      for (final e in m.entries) {
+        if (int.tryParse(e.key) case final l? when l >= 1 && l <= 40) challenges[l] = whole(e.value) & 3;
+      }
+    }
     _day = whole(j['d']);
     _wins = whole(j['n']);
     _lastSeed = whole(j['s']);

@@ -1,6 +1,6 @@
 part of 'stages.dart';
 
-/// Les défis d'équipe des niveaux 6 à 20 : la corde, le coffre lourd, la lanterne, les vannes et les signaux.
+/// Les défis d'équipe des niveaux 6 à 20 : la corde, la lanterne, les vannes et les signaux.
 /// Tout ce qui doit être pareil chez tous passe par les prises (run.takes) ; le reste se calcule d'après l'heure.
 
 const _gold = Color(0xFFFFD23F);
@@ -121,118 +121,6 @@ class RopeStage extends ShoalStage {
             ..color = Color.lerp(const Color(0xFFE8D3A0), const Color(0xFFFF2E2E), max(0, (k - 0.65) / 0.35))!);
     }
   }
-}
-
-// --- Le coffre lourd ---
-
-/// Un prédateur part d'un bord et fonce sur le coffre.
-class _Hunter {
-  _Hunter(this.at, this.from);
-  final double at;
-  final Offset from;
-}
-
-const _chestSteps = 24, _chestRise = 0.62, _chestFall = 0.45, _hunt = 2.9;
-
-class ChestStage extends CoopStage {
-  ChestStage(super.run) {
-    final d = CoopDice(run.seed);
-    final gap = (run.players == 2 ? 4.4 : 3.8 - 0.4 * run.players / 4) / run.level.speed;
-    // De plus en plus rapprochés, de tous les bords.
-    for (var at = 3.5; at < run.level.seconds; at += d.between(gap * 0.85, gap * 1.15) * (1 - 0.3 * min(1.0, at / 70))) {
-      final from = d.next() < 0.3
-          ? Offset(d.between(30, coopW - 30), d.next() < 0.5 ? -40 : coopH + 40)
-          : Offset(d.next() < 0.5 ? -40 : coopW + 40, d.between(190, 660));
-      _hunters.add(_Hunter(at, from));
-    }
-  }
-  final List<_Hunter> _hunters = [];
-  late final Species beast = _s(const ['boss_requin', 'cladoselache', 'raie_pyroclaste', 'avaleur_noir'][run.level.world]);
-
-  int _count(String kind) => run.takes.keys.where((k) => k.startsWith(kind)).length;
-  int get _height => (_count('u') - _count('d')).clamp(0, _chestSteps);
-
-  /// La hauteur affichée glisse d'un cran à l'autre.
-  double _shown = 0;
-  Offset chest(double t) => Offset(coopW / 2 + sin(t * 0.45 * run.level.speed) * 95, 620 - _shown * 20);
-
-  bool _carries(Offset hook, double t) => (hook - chest(t)).distance < 54;
-  bool _live(int i, double t) => t >= _hunters[i].at && !run.takes.containsKey('x$i');
-  Offset _hunter(int i, double t) => Offset.lerp(_hunters[i].from, chest(t), ((t - _hunters[i].at) / _hunt).clamp(0.0, 1.0))!;
-
-  double _last = 0, _sum = 0;
-  int _seq = 0;
-
-  @override
-  void tick(double t) {
-    final dt = (t - _last).clamp(0.0, 0.1);
-    _last = t;
-    _shown += (_height - _shown) * min(1.0, dt * 4);
-    for (var i = 0; i < _hunters.length; i++) {
-      if (!_live(i, t)) continue;
-      // Seul un hameçon qui ne porte pas le coffre peut le chasser.
-      if (!_carries(run.hook, t) && (run.hook - _hunter(i, t)).distance < 36) run.take('x$i');
-      if (run.me == 0 && t > _hunters[i].at + _hunt + 0.35) return run.blame(null, 'predateur');
-    }
-    // Un seul téléphone compte la montée, et l'annonce cran par cran : tous voient la même hauteur.
-    if (run.me == 0) {
-      final carriers = run.hooks.where((h) => _carries(h, t)).length;
-      _sum += dt * (carriers >= 2 ? _chestRise * (1 + 0.15 * (carriers - 2)) : (_height > 0 ? -_chestFall : 0));
-      if (_sum.abs() >= 1) {
-        run.take('${_sum > 0 ? 'u' : 'd'}${_seq++}');
-        _sum -= _sum.sign;
-      }
-      if (_height >= _chestSteps) return run.won();
-      if (t > run.level.seconds) run.blame(null, '');
-    }
-  }
-
-  @override
-  bool audible(String id) => id.startsWith('x');
-
-  @override
-  double cost(Offset p, double t, double away) {
-    for (var i = 0; i < _hunters.length; i++) {
-      // Chacun son tour.
-      if (i % run.players == run.me && _live(i, t) && t - _hunters[i].at > 0.4) return _pull(p, _hunter(i, t + away));
-    }
-    return _pull(p, chest(t + away) + Offset((run.me - (run.players - 1) / 2) * 20, 0));
-  }
-
-  @override
-  void draw(Canvas canvas, double t) {
-    final c = chest(t), carried = run.hooks.where((h) => _carries(h, t)).length;
-    // La ligne d'arrivée.
-    final goal = Paint()
-      ..strokeWidth = 4
-      ..color = _gold.withValues(alpha: 0.7);
-    for (var x = 8.0; x < coopW; x += 28) {
-      canvas.drawLine(Offset(x, 620 - _chestSteps * 20), Offset(x + 15, 620 - _chestSteps * 20), goal);
-    }
-    _ring(canvas, c, 54, carried >= 2 ? const Color(0xFF7CE38B) : const Color(0x88FFFFFF), width: carried >= 2 ? 4 : 2, fill: 0.1);
-    final box = RRect.fromRectAndRadius(Rect.fromCenter(center: c, width: 66, height: 46), const Radius.circular(9));
-    canvas.drawRRect(box, Paint()..color = const Color(0xFF9B5A2C));
-    canvas.drawRRect(
-        box,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3.5
-          ..color = const Color(0xFF4A2410));
-    final iron = Paint()..color = const Color(0xFFE9B949);
-    canvas.drawRect(Rect.fromCenter(center: c + const Offset(0, -6), width: 66, height: 6), iron);
-    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: c + const Offset(0, 3), width: 14, height: 17), const Radius.circular(4)), iron);
-    for (var i = 0; i < _hunters.length; i++) {
-      if (!_live(i, t)) continue;
-      final at = _hunter(i, t), dir = c.dx - _hunters[i].from.dx;
-      _ring(canvas, at, 34, const Color(0xCCFF6B5E), width: 2.5);
-      drawFish(canvas, beast, at, length: 84, dir: dir, wobble: t * 9, showMouth: false);
-    }
-  }
-
-  @override
-  double progress(double t) => _height / _chestSteps;
-  @override
-  String label(double t) => tr('Le coffre : ${(progress(t) * 100).round()} %', 'The chest: ${(progress(t) * 100).round()}%');
 }
 
 // --- La lanterne ---

@@ -20,13 +20,14 @@ CoopStage coopStage(CoopRun run) => switch (run.level.kind) {
       CoopKind.lignes => LinesStage(run),
       CoopKind.espadons => TwinsStage(run),
       CoopKind.corde => RopeStage(run),
-      CoopKind.coffre => ChestStage(run),
       CoopKind.nautile => NautilusStage(run),
       CoopKind.lanterne => LanternStage(run),
       CoopKind.vannes => GatesStage(run),
       CoopKind.ver => WormStage(run),
       CoopKind.signaux => SignalStage(run),
       CoopKind.devoreur => EaterStage(run),
+      // Provisoire, le temps d'écrire ces défis.
+      CoopKind.orques || CoopKind.decoupe || CoopKind.rafale || CoopKind.fil || CoopKind.moulinet => ShoalStage(run),
     };
 
 /// Les petits poissons de chaque monde, pour les défis de pêche et de descente.
