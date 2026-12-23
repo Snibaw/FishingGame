@@ -176,8 +176,12 @@ class Sprites {
   /// Chargé seulement quand on approche de la profondeur où il surgit.
   static (ui.Image, ui.Image)? shark;
   static Future<void>? _shark;
+  // Décodées à moitié : en entier, les deux moitiés prendraient 50 Mo d'un coup, en pleine plongée.
   static Future<void> loadShark() => _shark ??= () async {
-        final (a, b) = (await _image('assets/sprites/shark/requin_0.webp'), await _image('assets/sprites/shark/requin_1.webp'));
+        final (a, b) = (
+          await _image('assets/sprites/shark/requin_0.webp', width: 1450),
+          await _image('assets/sprites/shark/requin_1.webp', width: 1450),
+        );
         if (a != null && b != null) shark = (a, b);
       }();
 

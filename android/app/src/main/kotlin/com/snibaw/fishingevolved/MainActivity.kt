@@ -3,9 +3,33 @@ package com.snibaw.fishingevolved
 import android.os.Bundle
 import com.google.android.gms.games.PlayGamesSdk
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import kotlin.concurrent.thread
 
 class MainActivity : FlutterActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fishing/plantage").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "note" -> {
+                    CrashLog.note(this, call.arguments as String)
+                    result.success(null)
+                }
+                "exits" -> {
+                    val since = (call.arguments as Number).toLong()
+                    thread {
+                        val exits = runCatching { CrashLog.exits(applicationContext, since) }.getOrDefault(emptyList())
+                        runOnUiThread { result.success(exits) }
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        CrashLog.install(this)
         // Google Play Jeux (classements, sauvegarde dans le cloud) : à initialiser avant la connexion.
         PlayGamesSdk.initialize(this)
         super.onCreate(savedInstanceState)

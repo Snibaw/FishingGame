@@ -6,6 +6,7 @@ import 'lang.dart';
 import 'game/feel.dart';
 import 'game/notifier.dart';
 import 'game/sprites.dart';
+import 'state/crash_report.dart';
 import 'state/online.dart';
 import 'state/play_games.dart';
 import 'state/updates.dart';
@@ -46,6 +47,8 @@ Future<Player> _boot() async {
   final sprites = Sprites.load(world: player.world);
   // La partie jouée sur un autre appareil arrive avant l'accueil.
   await Future.wait([Online.instance.start(player), sprites]);
+  // Le jeu s'est arrêté brutalement la dernière fois ? Le rapport part sans faire attendre.
+  CrashReport.send().ignore();
   await Sprites.focus(player.world); // Elle peut être dans un autre monde.
   await sounds.timeout(const Duration(seconds: 4), onTimeout: () {});
   Feel.ambience(Ambience.surface);

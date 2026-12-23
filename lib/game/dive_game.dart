@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:material_ui/material_ui.dart' show Icons, IconData;
 
 import '../lang.dart';
+import '../state/crash_report.dart';
 import 'feel.dart';
 
 import '../data/boss_stars.dart';
@@ -636,6 +637,7 @@ class DiveGame extends FlameGame {
   BossResult? _bossResult;
 
   void _bossOver(SwimmingFish f, {required bool won, required int errors}) {
+    CrashReport.note('après un combat de boss');
     // Il s'échappe en poussant son cri.
     if (!won && f.s.boss) Feel.cry(bossCry(f.s));
     if (!f.s.boss || f.wanderer) return;
@@ -3026,6 +3028,7 @@ class DiveGame extends FlameGame {
   /// Combat d'un boss : une mécanique par palier de chaque monde.
   void _startBoss(SwimmingFish f) {
     _foe = f.s;
+    CrashReport.note('combat ${f.s.id}${f.wanderer ? ' errant' : ''} à ${(hookY / ppm).round()} m');
     Feel.cry(bossCry(f.s));
     _bossSeconds = 0;
     _inverted = false;
@@ -4669,7 +4672,8 @@ class DiveGame extends FlameGame {
     final at = mouth - const Offset(4886, 1135) * k;
     final paint = Paint()..filterQuality = FilterQuality.medium;
     for (final (img, x) in [(left, 0), (right, 2899)]) {
-      final dst = Rect.fromLTWH(at.dx + x * k, at.dy, img.width * k, img.height * k);
+      // Taille d'origine d'une moitié, quelle que soit la définition chargée.
+      final dst = Rect.fromLTWH(at.dx + x * k, at.dy, 2901 * k, 2153 * k);
       if (dst.right < 0 || dst.left > w) continue;
       canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), dst, paint);
     }
