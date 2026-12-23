@@ -455,6 +455,13 @@ class DiveGame extends FlameGame {
 
   /// Les doigts des autres, à dessiner (pendant la descente).
   List<(String, Offset)> marks = const [];
+
+  /// Le groupe, l'hôte d'abord (il donne la couleur de chacun), et mon pseudo dedans.
+  List<String> team = const [];
+  String myName = '';
+
+  /// Chez l'invité : les pouvoirs de l'hôte, qu'il peut déclencher.
+  List<PowerSlot> remotePowers = const [];
   bool _ready = false;
   bool _ended = false;
 
@@ -4324,6 +4331,9 @@ class DiveGame extends FlameGame {
     if (phase == DivePhase.descending) {
       for (var i = 0; i < slots.length; i++) {
         _drawPowerButton(canvas, slots[i], powerButtonOf(i));
+      }
+      for (var i = 0; i < remotePowers.length; i++) {
+        _drawPowerButton(canvas, remotePowers[i], powerButtonOf(i));
       }
       _drawPowerAuras(canvas);
       if (!spectating) boosts.drawElan(canvas);

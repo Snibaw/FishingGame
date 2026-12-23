@@ -56,6 +56,9 @@ class _BossFight implements _Fight {
   final DiveGame g;
   final SwimmingFish fish;
 
+  /// À plusieurs, le toucher d'un invité arrive en retard : les cercles l'attendent un peu plus.
+  double get _linger => g.sharedFight ? 0.5 : _WeakPoint.grace;
+
   /// -1 premier sang, 0 traque, 1 rafale : plus profond = plus dur.
   final int tier;
 
@@ -337,7 +340,7 @@ class _BossFight implements _Fight {
         points.removeAt(i);
         continue;
       }
-      if (p.age >= p.life + _WeakPoint.grace) {
+      if (p.age >= p.life + _linger) {
         // Trop tard : il t'entraîne un peu plus bas, le combo retombe, mais pas de cœur perdu.
         points.removeAt(i);
         _late(pointPos(p));
@@ -482,7 +485,7 @@ class _BossFight implements _Fight {
     // Ne jamais faire perdre le round tant que tous les cercles numérotés ne sont pas apparus.
     if (salvo.any((n) => salvoT < n.born)) return;
     // Un rond s'éteint avant d'être touché : la rafale est ratée.
-    if (salvo.any((n) => salvoT > n.life + _WeakPoint.grace)) _salvoFail(tr('Trop lent !', 'Too slow!'));
+    if (salvo.any((n) => salvoT > n.life + _linger)) _salvoFail(tr('Trop lent !', 'Too slow!'));
   }
 
   void _salvoFail(String text) {
@@ -579,7 +582,7 @@ class _BossFight implements _Fight {
         best = w;
       }
     }
-    if (best != null && bestD < 58) {
+    if (best != null && bestD < (g.sharedFight ? 70 : 58)) {
       if (_covered(best)) {
         g._floaters.add(_Floater(tr('Protégé !', 'Guarded!'), p.dx, p.dy + g.camY - 30, const Color(0xFFCFD8DC)));
         return;

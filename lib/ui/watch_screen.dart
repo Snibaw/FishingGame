@@ -78,8 +78,9 @@ class _WatchScreenState extends State<WatchScreen> {
   /// Je suis venu pour plonger avec lui : la demande part toute seule.
   late bool _wantJoin = widget.salon;
 
-  /// Contre un boss, son combat rejoué ici à l'identique.
+  /// Contre un boss, son combat rejoué ici à l'identique, à la taille exacte de son écran.
   DiveGame? _fight;
+  Size _fightSize = Size.zero;
 
   /// Mon doigt, en parts de l'écran de l'ami, et la dernière photo reçue.
   Offset _finger = const Offset(0.5, 0.5);
@@ -112,7 +113,8 @@ class _WatchScreenState extends State<WatchScreen> {
     final changed = down != _down;
     _down = down;
     _finger = Offset((p.dx / _screen.width).clamp(0.0, 1.0), (p.dy / _screen.height).clamp(0.0, 1.0));
-    if (changed || DateTime.now().difference(_sent).inMilliseconds > 60) _sendFinger();
+    _placeMarks();
+    if (changed || DateTime.now().difference(_sent).inMilliseconds > 45) _sendFinger();
   }
 
   /// Un doigt immobile reste posé ; et sans nouvelles de l'ami (pause, coupure), mon combat attend.
@@ -126,13 +128,17 @@ class _WatchScreenState extends State<WatchScreen> {
 
   DateTime _moved = DateTime(2000);
 
+  /// Le doigt qui a touché un pouvoir : il ne dirige pas.
+  int? _onButton;
+
   /// Mon toucher dans le combat : il part chez l'ami, qui le joue et me le renvoie.
   void _touch(String kind, Offset p) {
     final fight = _fight;
     if (fight == null || _screen.isEmpty) return;
     if (kind == 'm' && DateTime.now().difference(_moved).inMilliseconds < 40) return;
     if (kind != 'u') _moved = DateTime.now();
-    if (kind == 'd') fight.myTap(tr('Toi', 'You'), p);
+    if (kind == 'd') fight.myTap(fight.myName, p);
+    fight.myFinger(kind == 'u' ? null : p);
     _link?.send({'a': 'i', 'n': fight.fightSerial, 'k': kind, 'x': (p.dx * 10).round() / 10, 'y': (p.dy * 10).round() / 10});
   }
 
@@ -140,7 +146,11 @@ class _WatchScreenState extends State<WatchScreen> {
   void _fightLog(Map<String, dynamic> m) {
     if (!_joined || _game == null) return;
     if (m['i'] == 0 && m['head'] != null && m['n'] != _fight?.fightSerial) {
-      setState(() => _fight = helperFight(m, me: Online.instance.playerName ?? '', host: widget.name));
+      final size = (m['head']['size'] as List).cast<num>();
+      setState(() {
+        _fightSize = Size(size[0].toDouble(), size[1].toDouble());
+        _fight = helperFight(m, me: Online.instance.playerName ?? '', host: widget.name)..team = _game!.team;
+      });
     } else {
       _fight?.feedFight(m);
     }
@@ -149,7 +159,7 @@ class _WatchScreenState extends State<WatchScreen> {
   /// Ce que la photo change pour un invité ; renvoie true s'il faut reconstruire l'écran.
   bool _team(Map<String, dynamic> m) {
     _seen = DateTime.now();
-    final joinable = (m['v'] as num? ?? 0) >= 2;
+    final joinable = (m['v'] as num? ?? 0) >= 3;
     var rebuild = joinable != _joinable;
     _joinable = joinable;
     final watched = _game;
@@ -158,18 +168,42 @@ class _WatchScreenState extends State<WatchScreen> {
       _fight = null;
       rebuild = true;
     }
-    // Les doigts des autres pendant la descente.
-    final me = Online.instance.playerName;
+    _shared = m;
+    final me = Online.instance.playerName ?? '';
+    watched
+      ..myName = me
+      ..team = (m['tm'] as List?)?.cast<String>() ?? [widget.name, me]
+      ..remotePowers = [
+        for (final p in (m['pw'] as List? ?? const []).cast<List<dynamic>>())
+          PowerSlot(p[0] as String, 1, (p[1] as num).toInt(), (p[5] as num).toDouble())
+            ..timer = (p[2] as num).toDouble()
+            ..timerMax = (p[3] as num).toDouble()
+            ..cooldown = (p[4] as num).toDouble(),
+      ];
+    _fight?.team = watched.team;
+    _placeMarks();
+    return rebuild;
+  }
+
+  /// La dernière photo de la plongée que je partage.
+  Map<String, dynamic>? _shared;
+
+  /// Les doigts pendant la descente (contre un boss, c'est son combat qui les montre). Le mien suit sans attendre.
+  void _placeMarks() {
+    final watched = _game, m = _shared;
+    if (watched == null || m == null || !_joined) return;
+    final me = watched.myName;
     final h = m['h'] as List, cam = (m['c'] as num).toDouble();
     final reeling = m['p'] == DivePhase.reeling.index;
     Offset place(double x, double y) =>
         Offset(x * _screen.width, reeling ? y * _screen.height : ((h[1] as num).toDouble() - cam + 46).clamp(60.0, _screen.height - 60));
-    watched.marks = [
-      for (final u in (m['u'] as List? ?? const []).cast<List<dynamic>>())
-        if (u[0] != me) (u[0] as String, place((u[1] as num).toDouble(), (u[2] as num).toDouble())),
-      if (_down) (tr('Toi', 'You'), place(_finger.dx, _finger.dy)),
-    ];
-    return rebuild;
+    watched.marks = _fight != null
+        ? const []
+        : [
+            for (final u in (m['u'] as List? ?? const []).cast<List<dynamic>>())
+              if (u[0] != me) (u[0] as String, place((u[1] as num).toDouble(), (u[2] as num).toDouble())),
+            if (_down) (me, place(_finger.dx, _finger.dy)),
+          ];
   }
 
   /// La plongée partagée est finie : elle compte pour moi comme la mienne, avec des gains selon mes records.
@@ -410,14 +444,22 @@ class _WatchScreenState extends State<WatchScreen> {
                 child: Listener(
                   behavior: HitTestBehavior.opaque,
                   onPointerDown: (e) {
+                    final power = _joined && _fight == null ? _game?.remotePowerAt(e.localPosition) : null;
+                    if (power != null) {
+                      _link?.send({'a': 'w', 'id': power});
+                      _onButton = e.pointer;
+                      return;
+                    }
                     _touch('d', e.localPosition);
                     _steer(e.localPosition, true);
                   },
                   onPointerMove: (e) {
+                    if (e.pointer == _onButton) return;
                     _touch('m', e.localPosition);
                     _steer(e.localPosition, true);
                   },
                   onPointerUp: (e) {
+                    if (e.pointer == _onButton) return;
                     _touch('u', e.localPosition);
                     _steer(e.localPosition, false);
                   },
@@ -428,7 +470,7 @@ class _WatchScreenState extends State<WatchScreen> {
                   // La pêche reste en place dessous : le combat vient se poser par-dessus.
                   child: Stack(fit: StackFit.expand, children: [
                     GameWidget(key: ValueKey(game), game: game),
-                    if (_fight case final fight?) GameWidget(key: ValueKey(fight), game: fight),
+                    if (_fight case final fight?) Positioned(left: 0, top: 0, width: _fightSize.width, height: _fightSize.height, child: GameWidget(key: ValueKey(fight), game: fight)),
                   ]),
                 ),
               ),

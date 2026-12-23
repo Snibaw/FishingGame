@@ -84,10 +84,10 @@ class LiveCast {
       : _crew = crew ?? Crew.instance,
         _opener = open {
     _crew.addListener(_check);
-    // Avec des invités, deux fois plus de photos : ils dirigent d'après elles.
-    _sender = Timer.periodic(pace ~/ 2, (t) {
+    // Avec des invités, deux fois plus de photos (ils dirigent d'après elles), et la suite du combat encore plus souvent.
+    _sender = Timer.periodic(pace ~/ 4, (t) {
       final team = fast?.call() ?? false;
-      if (t.tick.isEven || team) _send();
+      if (t.tick % 4 == 0 || team && t.tick.isEven) _send();
       // La suite du combat, pour les invités.
       if (team) {
         if (more?.call() case final m?) _link?.send(m);
@@ -138,7 +138,7 @@ class LiveCast {
         hear: (m) {
           if (m['a'] == 'eyes') _eyes = (m['n'] as num).toInt();
           if (m['a'] == 'cut') _eyes = 0;
-          if (const {'ask', 'crew', 'h', 'i', 'left'}.contains(m['a'])) onTeam?.call(m);
+          if (const {'ask', 'crew', 'h', 'i', 'w', 'left'}.contains(m['a'])) onTeam?.call(m);
           if (m['a'] == 'cheer') {
             if (m['from'] case final String from) onCheer?.call(from, m['k'] == 1);
           }

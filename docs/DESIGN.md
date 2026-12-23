@@ -268,6 +268,10 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   La plongée compte pour l'invité comme la sienne (poissons, variantes, mutations, boss, étoiles) avec son bilan ; or,
   XP et écailles sont calculés sur ses records et la profondeur atteinte (`Player.shareDive`), sans toucher à ses records
   de profondeur. Chacun gagne de l'XP d'équipage. Pas pendant la plongée de la semaine.
+  Chacun voit les doigts de tous (nom et couleur). Les invités ont les boutons de pouvoir de l'hôte (même réserve, même
+  attente). Contre un boss, l'hôte reste seul maître : l'invité rejoue exactement ses images et ses touchers (`f` =
+  image, `u` = doigt levé, `p` = position d'un doigt).
+
 - **Profil (`lib/state/profile.dart`, `lib/ui/profile_sheet.dart`) :** le marin et le bateau portés (menu Skins, montrés
   ainsi partout chez les équipiers), titre, bateau, équipage, poisson préféré,
   bestiaire et statistiques. Il part avec la sauvegarde en ligne et s'ouvre depuis le classement, l'équipage et le port.

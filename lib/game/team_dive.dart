@@ -55,7 +55,16 @@ class _FightShare {
   final queue = <List<dynamic>>[];
   int received = 0;
   double? bar;
+
+  /// Chez l'invité : le temps de combat qu'il reste à jouer à cette image.
+  double budget = 0;
+
+  /// Les doigts posés pendant le combat (leur pseudo, « '' » pour l'hôte dans le journal de l'hôte).
+  final fingers = <String, Offset>{};
 }
+
+/// Une couleur par joueur, dans l'ordre du groupe : l'hôte d'abord.
+const _teamColors = [Color(0xFFFFD23F), Color(0xFF80DEEA), Color(0xFFFF8A80), Color(0xFFB9F6CA)];
 
 extension DiveTeam on DiveGame {
   /// Là où l'hameçon veut aller : la moyenne des doigts posés.
@@ -99,7 +108,8 @@ extension DiveTeam on DiveGame {
       ..holder = null
       ..held.clear()
       ..recent.clear()
-      ..taps.clear();
+      ..taps.clear()
+      ..fingers.clear();
     sharedFight = false;
     if (helper) return;
     // Tiré du hasard de la plongée : une plongée rejouée avec la même graine donne les mêmes combats.
@@ -110,6 +120,7 @@ extension DiveTeam on DiveGame {
       'seed': seed,
       'id': f.s.id,
       'w': f.wanderer ? 1 : 0,
+      'size': [size.x, size.y],
       'at': [hookX, hookY, camY, targetX],
       'second': secondChancesLeft,
       'tuto': [bossTutoSeen ? 0 : (stats.cards.bossTutorial ? 1 : 0), harpoonTutoSeen ? 0 : (stats.cards.harpoonTutorial ? 1 : 0)],
@@ -143,7 +154,8 @@ extension DiveTeam on DiveGame {
     // Où sont l'hameçon et la caméra à la première image (ils ont pu bouger depuis le départ du combat).
     if (s.time == 0) s.head['now'] = [hookX, hookY, camY];
     s.time += dt;
-    s.log.add(['u', dt]);
+    // « f » : une image. (« u » est le doigt levé : les confondre faisait diverger les combats.)
+    s.log.add(['f', dt]);
     _boss!.update(dt);
   }
 
@@ -154,6 +166,14 @@ extension DiveTeam on DiveGame {
     final s = _share;
     var p = Offset((at.dx * 10).round() / 10, (at.dy * 10).round() / 10);
     var k = kind;
+    // Son doigt, pour le montrer aux autres, que le toucher compte ou non.
+    final up = kind == 'u';
+    if (up) {
+      s.fingers.remove(who);
+    } else {
+      s.fingers[who] = p;
+    }
+    if (helpers.isNotEmpty) s.log.add(['p', up ? -1.0 : p.dx, up ? -1.0 : p.dy, who]);
     if (fight.steered) {
       // La moyenne des doigts posés.
       if (k == 'u') {
@@ -218,10 +238,12 @@ extension DiveTeam on DiveGame {
   /// Un paquet du journal de l'hôte.
   void feedFight(Map<String, dynamic> m) {
     final s = _share;
-    if (m['n'] != s.start?['n'] || m['i'] != s.received) return;
-    final e = (m['e'] as List).cast<List<dynamic>>();
-    s.queue.addAll(e);
-    s.received += e.length;
+    if (m['n'] != s.start?['n']) return;
+    final i = (m['i'] as num).toInt(), e = (m['e'] as List).cast<List<dynamic>>();
+    // Un renvoi (nouvel arrivant) recoupe ce que j'ai déjà : j'en garde la suite. Un trou ne se joue pas.
+    if (i > s.received || i + e.length <= s.received) return;
+    s.queue.addAll(e.skip(s.received - i));
+    s.received = i + e.length;
     s.bar = (m['b'] as num?)?.toDouble();
   }
 
@@ -229,6 +251,9 @@ extension DiveTeam on DiveGame {
 
   /// Mon toucher, montré tout de suite : le combat, lui, attend la réponse de l'hôte.
   void myTap(String name, Offset at) => _share.taps.add((name, at, clock));
+
+  /// Mon doigt posé dans le combat (null : levé).
+  void myFinger(Offset? at) => at == null ? _share.fingers.remove(myName) : _share.fingers[myName] = at;
 
   void _startHelperFight(Map<String, dynamic> m) {
     if (!_ready) _init();
@@ -268,28 +293,37 @@ extension DiveTeam on DiveGame {
       land.update(dt);
       return;
     }
-    var behind = s.queue.fold(0.0, (a, e) => e[0] == 'u' ? a + _n(e[1]) : a) > 0.2;
-    var budget = dt;
+    // On suit l'hôte avec un dixième de seconde d'avance en réserve, pour que les paquets ne fassent pas d'à-coups.
+    final queued = s.queue.fold(0.0, (a, e) => e[0] == 'f' ? a + _n(e[1]) : a);
+    s.budget += dt * (queued > 0.15 ? 1.3 : (queued < 0.05 ? 0.85 : 1.0));
+    // Trop de retard (arrivée en cours de combat, coupure) : on rattrape d'un coup.
+    if (queued > 0.6) s.budget = queued - 0.1;
     var done = 0;
     for (final e in s.queue) {
       if (_boss == null || _boss is _LandFight) break;
       final kind = e[0] as String;
-      if (kind == 'u') {
+      if (kind == 'f') {
         final step = _n(e[1]);
-        if (!behind && step > budget + 0.004) break;
-        budget -= step;
-        behind = behind && budget > -1.5;
+        // Le reste se garde pour l'image suivante : un écran plus rapide que celui de l'hôte avance aussi.
+        if (step > s.budget + 0.002) break;
+        s.budget -= step;
         _boss!.update(step);
       } else if (kind == 't') {
         sharedFight = e[1] == 1;
       } else {
         final p = Offset(_n(e[1]), _n(e[2]));
-        final who = e[3] as String;
-        if (kind == 'd' && who != s.me) s.taps.add((who.isEmpty ? s.host : who, p, clock));
-        _play(kind, p);
+        final who = (e[3] as String).isEmpty ? s.host : e[3] as String;
+        if (kind == 'p') {
+          if (who != s.me) p.dx < 0 ? s.fingers.remove(who) : s.fingers[who] = p;
+        } else {
+          if (kind == 'd' && who != s.me) s.taps.add((who, p, clock));
+          _play(kind, p);
+        }
       }
       done++;
     }
+    // Rien à jouer : la réserve de temps ne s'accumule pas.
+    s.budget = s.budget.clamp(-0.05, 0.1);
     s.queue.removeRange(0, done);
     if (s.queue.isEmpty && _sharing && s.bar != null) _boss!.capture = s.bar!;
   }
@@ -301,6 +335,12 @@ extension DiveTeam on DiveGame {
     for (final (name, at) in marks) {
       _drawMark(canvas, name, at, 1, 19);
     }
+    if (_sharing) {
+      for (final e in _share.fingers.entries) {
+        // Chez l'hôte, son propre doigt est déjà sous son pouce.
+        if (e.key.isNotEmpty) _drawMark(canvas, e.key, e.value, 0.9, 19);
+      }
+    }
     final taps = _share.taps;
     taps.removeWhere((t) => clock - t.$3 > 0.7);
     for (final (name, at, since) in taps) {
@@ -310,12 +350,34 @@ extension DiveTeam on DiveGame {
   }
 
   void _drawMark(Canvas canvas, String name, Offset at, double alpha, double r) {
-    canvas.drawCircle(at, r, Paint()..color = const Color(0xFF80DEEA).withValues(alpha: 0.22 * alpha));
+    final color = _teamColors[max(0, team.indexOf(name)) % _teamColors.length];
+    canvas.drawCircle(at, r, Paint()..color = color.withValues(alpha: 0.22 * alpha));
     canvas.drawCircle(at, r, Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3
-      ..color = const Color(0xFF80DEEA).withValues(alpha: 0.9 * alpha));
-    if (alpha > 0.4) _text(canvas, name, at + Offset(0, r + 3), size: 11, center: true, outline: true, color: const Color(0xFFB2EBF2));
+      ..color = color.withValues(alpha: 0.9 * alpha));
+    if (alpha > 0.4) _text(canvas, name == myName ? tr('Toi', 'You') : name, at + Offset(0, r + 3), size: 12, center: true, outline: true, color: color);
+  }
+
+  // --- Les pouvoirs ---
+
+  /// Chez l'hôte : un invité déclenche un de mes pouvoirs, avec la même réserve et la même attente.
+  void helperPower(String name, String id) {
+    if (!helpers.containsKey(name) || phase != DivePhase.descending || paused) return;
+    final slot = slots.where((p) => p.id == id).firstOrNull;
+    if (slot == null || !slot.ready) return;
+    final before = slot.uses;
+    _usePower(slot);
+    if (slot.uses < before) _showBanner(tr('$name : ${slot.card.name}', '$name: ${slot.card.name}'), 1.6);
+  }
+
+  /// Chez l'invité : le pouvoir de l'hôte dont le bouton est sous [p].
+  String? remotePowerAt(Offset p) {
+    if (phase != DivePhase.descending) return null;
+    for (var i = 0; i < remotePowers.length; i++) {
+      if ((p - powerButtonOf(i)).distance < powerRadius + 10) return remotePowers[i].id;
+    }
+    return null;
   }
 
   /// Chez l'hôte : les doigts des invités pendant la descente (contre un boss, on voit leurs touchers).
@@ -358,7 +420,9 @@ DiveGame helperFight(Map<String, dynamic> first, {required String me, required S
       gameSpeed: g[12],
     ),
     onEnd: (_) {},
-  )..helper = true;
+  )
+    ..helper = true
+    ..myName = me;
   game._share
     ..me = me
     ..host = host
