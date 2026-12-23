@@ -51,7 +51,8 @@ TextStyle _serif(double size, [Color color = Colors.white]) =>
 Widget _count(int got, int total, double size) => Text('$got / $total',
     style: _serif(size, got >= total ? const Color(0xFF12823F) : const Color(0xFFD1441F)).copyWith(shadows: const []));
 
-/// Espèces d'une région, les boss à la fin. Les grands fonds restent cachés tant qu'ils sont fermés.
+/// Espèces d'une région, les boss à la fin. Les grands fonds restent cachés tant qu'ils sont fermés, sauf ce qu'on y a
+/// déjà attrapé (chez un ami, par exemple) : sinon la pastille de l'accueil n'aurait rien à montrer.
 List<Species> _speciesIn(Player player, Zone z) {
   final list = allSpecies.where((s) => s.world == z.world && Zone.at(s.boss ? s.minDepth - 1 : s.minDepth, s.world) == z).toList()
     ..sort((a, b) => a.boss != b.boss ? (a.boss ? 1 : -1) : a.minDepth.compareTo(b.minDepth));
@@ -59,12 +60,12 @@ List<Species> _speciesIn(Player player, Zone z) {
   if (z == Zone.lagon) list.add(skeletonBoss);
   return [
     for (final s in list)
-      if (s.minDepth < abyssDepth || player.abyssUnlockedOf(z.world)) s
+      if (s.minDepth < abyssDepth || player.abyssUnlockedOf(z.world) || player.bestiary.containsKey(s.id)) s
   ];
 }
 
 List<Zone> _zonesOf(Player player, int world) =>
-    [for (final z in Zone.of(world)) if (z.top < abyssDepth || player.abyssUnlockedOf(world)) z];
+    [for (final z in Zone.of(world)) if (z.top < abyssDepth || player.abyssUnlockedOf(world) || _speciesIn(player, z).isNotEmpty) z];
 
 /// Le nom d'une région n'est connu qu'une fois qu'on l'a atteinte.
 bool _reached(Player player, Zone z) => player.reachOf(z.world) >= z.top;
@@ -100,8 +101,10 @@ class _BestiaryPageState extends State<_BestiaryPage> {
     for (var w = 0; w < Player.playableWorlds; w++)
       if (w == 0 || player.ascensions >= Player.worldAscensions[w] || player.bestiary.keys.any((id) => speciesById(id).world == w)) w,
   ];
-  late int _world = _worlds.contains(player.world) ? player.world : 0;
-  late final PageController _pages = PageController(initialPage: _worlds.indexOf(_world));
+  // On s'ouvre toujours sur le premier monde, à la surface.
+  int _world = 0;
+  final PageController _pages = PageController();
+  final _spot = _Spot();
 
   @override
   void dispose() {
@@ -109,11 +112,10 @@ class _BestiaryPageState extends State<_BestiaryPage> {
     super.dispose();
   }
 
-  bool _hasFresh(int w) => player.bestiary.entries.any((e) {
-        if (e.value.claimed) return false;
-        final s = speciesById(e.key);
-        return s.world == w && (s.minDepth < abyssDepth || player.abyssUnlockedOf(w));
-      });
+  /// Il y a quelque chose à voir ou à ramasser dans ce monde : une espèce à révéler ou un coffre de région.
+  bool _hasNews(int w) =>
+      player.bestiary.entries.any((e) => !e.value.claimed && speciesById(e.key).world == w) ||
+      _zonesOf(player, w).any(player.zoneCollectionClaimable);
 
   Widget _tabs() {
     if (_worlds.length < 2) return const SizedBox.shrink();
@@ -145,7 +147,7 @@ class _BestiaryPageState extends State<_BestiaryPage> {
                         style: TextStyle(fontFamily: 'serif', fontWeight: FontWeight.w900, fontSize: 13, color: w == _world ? Colors.white : Sea.title)),
                   ),
                 ),
-                if (_hasFresh(w)) const Positioned(right: 1, top: -3, child: _redDot),
+                if (_hasNews(w)) const Positioned(right: 1, top: -3, child: _redDot),
               ]),
             ),
           ),
@@ -200,7 +202,7 @@ class _BestiaryPageState extends State<_BestiaryPage> {
                 child: PageView(
                   controller: _pages,
                   onPageChanged: (i) => setState(() => _world = _worlds[i]),
-                  children: [for (final w in _worlds) _Regions(key: ValueKey(w), player: player, world: w)],
+                  children: [for (final w in _worlds) _Regions(key: ValueKey(w), player: player, world: w, spot: _spot)],
                 ),
               ),
               if (player.unclaimedSpecies > 1)
@@ -225,25 +227,27 @@ class _BestiaryPageState extends State<_BestiaryPage> {
 
 const _tileH = 122.0, _headH = 32.0, _gap = 10.0, _sideW = 68.0;
 
+/// La profondeur regardée, commune à tous les mondes : la région, et de combien on est descendu dedans.
+class _Spot {
+  int zone = 0;
+  double delta = 0;
+}
+
 /// Les régions d'un monde les unes sous les autres, et à droite ce monde en petit pour sauter d'une région à l'autre.
 class _Regions extends StatefulWidget {
-  const _Regions({super.key, required this.player, required this.world});
+  const _Regions({super.key, required this.player, required this.world, required this.spot});
 
   final Player player;
   final int world;
+  final _Spot spot;
 
   @override
   State<_Regions> createState() => _RegionsState();
 }
 
-class _RegionsState extends State<_Regions> with AutomaticKeepAliveClientMixin {
+class _RegionsState extends State<_Regions> {
   ScrollController? _scroll;
-  // On s'ouvre sur la région la plus profonde atteinte.
-  late int _current = max(0, _zonesOf(widget.player, widget.world).lastIndexWhere((z) => _reached(widget.player, z)));
-
-  /// Chaque monde garde sa place quand on glisse vers un autre.
-  @override
-  bool get wantKeepAlive => true;
+  late int _current = widget.spot.zone;
 
   /// Où commence chaque région dans la liste.
   List<double> _offsets = const [];
@@ -255,18 +259,34 @@ class _RegionsState extends State<_Regions> with AutomaticKeepAliveClientMixin {
     super.dispose();
   }
 
-  void _follow() {
-    final at = _scroll!.offset + _view * 0.4;
+  /// La région qui commence avant [at].
+  int _regionAt(double at) {
     var i = 0;
     while (i + 1 < _offsets.length && _offsets[i + 1] <= at) {
       i++;
     }
+    return i;
+  }
+
+  /// Entoure à droite la région qu'on regarde.
+  void _highlight() {
+    if (!mounted || !(_scroll?.hasClients ?? false)) return;
+    final i = _regionAt(_scroll!.offset + _view * 0.4);
     if (i != _current) setState(() => _current = i);
+  }
+
+  /// Le doigt a fait défiler : on retient la profondeur pour les autres mondes.
+  void _follow() {
+    final at = max(0.0, _scroll!.offset);
+    final i = _regionAt(at + 1);
+    widget.spot
+      ..zone = i
+      ..delta = max(0.0, at - _offsets[i]);
+    _highlight();
   }
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     final player = widget.player;
     final zones = _zonesOf(player, widget.world);
     final lists = [for (final z in zones) _speciesIn(player, z)];
@@ -295,7 +315,15 @@ class _RegionsState extends State<_Regions> with AutomaticKeepAliveClientMixin {
             Expanded(
               child: LayoutBuilder(builder: (context, box) {
                 _view = box.maxHeight;
-                _scroll ??= ScrollController(initialScrollOffset: _offsets[_current])..addListener(_follow);
+                if (_scroll == null) {
+                  // Même profondeur que dans le monde d'avant, ou la plus proche s'il ne descend pas jusque-là.
+                  final spot = widget.spot;
+                  final i = min(spot.zone, zones.length - 1);
+                  final at = _offsets[i] + (i == spot.zone ? min(spot.delta, heights[i] - 1) : 0);
+                  final end = max(_offsets.last, _offsets.last + heights.last - box.maxHeight);
+                  _scroll = ScrollController(initialScrollOffset: min(at, end), keepScrollOffset: false)..addListener(_follow);
+                  WidgetsBinding.instance.addPostFrameCallback((_) => _highlight());
+                }
                 final tileW = (box.maxWidth / 2).floorToDouble();
                 return ListView.builder(
                   controller: _scroll,
@@ -391,7 +419,7 @@ class _RegionsState extends State<_Regions> with AutomaticKeepAliveClientMixin {
             ),
           ),
         ),
-        if (list.any((s) => _fresh(player, s))) const Positioned(left: -3, top: -3, child: _redDot),
+        if (list.any((s) => _fresh(player, s)) || player.zoneCollectionClaimable(z)) const Positioned(left: -3, top: -3, child: _redDot),
       ]),
     );
   }
