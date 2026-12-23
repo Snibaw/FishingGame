@@ -17,6 +17,15 @@ class _Bone {
   Offset get pos => Offset.lerp(from, to, k)! - Offset(0, lift * 4 * k * (1 - k));
 }
 
+/// Le trait d'un doigt : ses derniers points et leur heure.
+class _Slash {
+  final List<(Offset, double)> trail = [];
+  bool down = false;
+
+  /// Ce trait a déjà traversé une fêlure : il faut lever le doigt pour recommencer.
+  bool spent = false;
+}
+
 class _SkeletonFight extends _HuntFight {
   _SkeletonFight(super.g, super.fish) {
     capture = 0.2;
@@ -33,17 +42,14 @@ class _SkeletonFight extends _HuntFight {
   double _wait = 0.8;
   final List<_Bone> _bones = [];
 
-  /// Trait du doigt : ses derniers points et leur heure.
-  final List<(Offset, double)> _trail = [];
-  bool _down = false;
+  /// Un trait par joueur : à plusieurs, les doigts ne se mélangent pas.
+  final Map<String, _Slash> _slashes = {};
+  _Slash get _mine => _slashes.putIfAbsent(g.fightWho, _Slash.new);
 
   // Le crâne : la fêlure en cours, son angle, le temps restant et ce qu'il reste à fendre.
   Offset _crackAt = Offset.zero;
   double _crack = 0, _crackT = 0, _crackDur = 1.6;
   int _cracks = 0;
-
-  /// Ce trait a déjà traversé une fêlure : il faut lever le doigt pour recommencer.
-  bool _spent = false;
 
   @override
   bool get _midRound => _busy;
@@ -67,7 +73,9 @@ class _SkeletonFight extends _HuntFight {
     _common(dt);
     final real = dt;
     _sway += real * (_hard && _stage == 1 ? 2.2 : 0.7);
-    _trail.removeWhere((p) => t - p.$2 > 0.22);
+    for (final s in _slashes.values) {
+      s.trail.removeWhere((p) => t - p.$2 > 0.22);
+    }
     g.camY = startY - g.size.y * 0.36;
     g.hookY = startY;
     if (!_busy) {
@@ -75,14 +83,15 @@ class _SkeletonFight extends _HuntFight {
       if (_wait <= 0 && capture < 1) _startRound();
     } else if (_stage == 3) {
       _crackT += real;
-      if (_crackT >= _crackDur) _crackMissed();
+      if (_crackT >= _crackDur + g.netSlack * 2) _crackMissed();
     } else {
       for (final b in _bones) {
         if (b.done) continue;
         b.age += real;
         if (b.born && b.k >= 1) {
           b.done = true;
-          if (!b.urchin) {
+          // Un os manqué ne coûte rien à plusieurs.
+          if (!b.urchin && !g.sharedFight) {
             errors++;
             _hurt(_stage == 1 ? 0.0225 : 0.045);
             shake = 0.3;
@@ -156,7 +165,9 @@ class _SkeletonFight extends _HuntFight {
     _crack = r.nextDouble() * pi;
     _crackT = 0;
     _crackDur = 1.8 - 0.6 * _pressure;
-    _spent = _down;
+    for (final s in _slashes.values) {
+      s.spent = s.down;
+    }
   }
 
   void _crackDone() {
@@ -187,11 +198,18 @@ class _SkeletonFight extends _HuntFight {
     return (p - (a + ab * k)).distance;
   }
 
-  void _cut(Offset a, Offset b) {
+  void _cut(_Slash s, Offset a, Offset b) {
     if (!_busy) return;
     if (_stage < 3) {
       for (final bone in _bones) {
-        if (bone.done || !bone.born || _toSegment(bone.pos, a, b) > 30) continue;
+        if (bone.done || !bone.born) continue;
+        // À plusieurs, l'os se tranche aussi là où l'invité le voyait il y a un instant ; l'oursin, lui, au plus juste.
+        var near = _toSegment(bone.pos, a, b) <= 30;
+        if (!near && g.sharedFight && !bone.urchin) {
+          final k = ((bone.age - bone.delay - g.netSlack) / bone.dur).clamp(0.0, 1.0);
+          near = _toSegment(Offset.lerp(bone.from, bone.to, k)! - Offset(0, bone.lift * 4 * k * (1 - k)), a, b) <= 40;
+        }
+        if (!near) continue;
         bone.done = true;
         if (bone.urchin) {
           errors++;
@@ -209,21 +227,21 @@ class _SkeletonFight extends _HuntFight {
       }
       return;
     }
-    if (_spent || _trail.isEmpty) return;
-    final from = _trail.first.$1;
+    if (s.spent || s.trail.isEmpty) return;
+    final from = s.trail.first.$1;
     final d = b - from;
     if (d.distance < 90 || _toSegment(_crackAt, from, b) > 40) return;
-    _spent = true;
+    s.spent = true;
     // Écart entre le trait et la fêlure, quel que soit le sens du trait.
     var gap = (atan2(d.dy, d.dx) - _crack) % pi;
     if (gap > pi / 2) gap = pi - gap;
-    if (gap < 0.45) {
+    if (gap < (g.sharedFight ? 0.6 : 0.45)) {
       _gain(0.034, tr('Fendu !', 'Split!'), _crackAt - const Offset(0, 40));
       shake = 0.3;
       Feel.heavy();
       Feel.play(Sfx.ferre);
       _crackDone();
-    } else {
+    } else if (!g.sharedFight) {
       g._floaters.add(_Floater(tr('De travers !', 'Wrong way!'), _crackAt.dx, _crackAt.dy + g.camY - 40, const Color(0xFFFFAB91)));
       Feel.light();
     }
@@ -231,27 +249,24 @@ class _SkeletonFight extends _HuntFight {
 
   @override
   void down(Offset p) {
-    _down = true;
-    _spent = false;
-    _trail
-      ..clear()
-      ..add((p, t));
+    _mine
+      ..down = true
+      ..spent = false
+      ..trail.clear()
+      ..trail.add((p, t));
   }
 
   @override
   void move(Offset p) {
-    if (!_down) return down(p);
-    final last = _trail.isEmpty ? p : _trail.last.$1;
-    _trail.add((p, t));
-    _cut(last, p);
+    final s = _mine;
+    if (!s.down) return down(p);
+    final last = s.trail.isEmpty ? p : s.trail.last.$1;
+    s.trail.add((p, t));
+    _cut(s, last, p);
   }
 
   @override
-  void up() {
-    _down = false;
-    _spent = false;
-    _trail.clear();
-  }
+  void up() => _slashes.remove(g.fightWho);
 
   @override
   Offset? ideal() {
@@ -283,15 +298,16 @@ class _SkeletonFight extends _HuntFight {
         _drawBone(canvas, b.pos, b.spin * b.age);
       }
     }
-    if (_trail.length > 1) {
-      for (var i = 1; i < _trail.length; i++) {
+    for (final slash in _slashes.values) {
+      final trail = slash.trail;
+      for (var i = 1; i < trail.length; i++) {
         canvas.drawLine(
-            _trail[i - 1].$1,
-            _trail[i].$1,
+            trail[i - 1].$1,
+            trail[i].$1,
             Paint()
               ..color = const Color(0xDDFFFFFF)
               ..strokeCap = StrokeCap.round
-              ..strokeWidth = 2 + 6 * i / _trail.length);
+              ..strokeWidth = 2 + 6 * i / trail.length);
       }
     }
     _drawBar(

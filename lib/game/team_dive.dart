@@ -44,7 +44,6 @@ class _FightShare {
   /// Qui tient le geste, les doigts qui guident, et les touchers qui viennent de compter.
   String? holder;
   final held = <String, Offset>{};
-  final recent = <(double, String, Offset)>[];
 
   /// Les touchers des autres, à montrer un instant : (qui, où, quand).
   final taps = <(String, Offset, double)>[];
@@ -80,6 +79,9 @@ extension DiveTeam on DiveGame {
     return sum / n;
   }
 
+  /// À plusieurs, un geste arrive en retard chez l'hôte : ce qui se joue à l'instant près lui laisse ce temps.
+  double get netSlack => sharedFight ? 0.3 : 0;
+
   void helperMoved(String name, double x, double y, bool down) {
     final h = helpers[name];
     if (h == null) return;
@@ -107,7 +109,6 @@ extension DiveTeam on DiveGame {
       ..time = 0
       ..holder = null
       ..held.clear()
-      ..recent.clear()
       ..taps.clear()
       ..fingers.clear();
     sharedFight = false;
@@ -153,6 +154,8 @@ extension DiveTeam on DiveGame {
     }
     // Où sont l'hameçon et la caméra à la première image (ils ont pu bouger depuis le départ du combat).
     if (s.time == 0) s.head['now'] = [hookX, hookY, camY];
+    // Un invité parti en tenant le geste le rend.
+    if (s.holder != null && s.holder != '' && !helpers.containsKey(s.holder)) s.holder = null;
     s.time += dt;
     // « f » : une image. (« u » est le doigt levé : les confondre faisait diverger les combats.)
     s.log.add(['f', dt]);
@@ -186,21 +189,15 @@ extension DiveTeam on DiveGame {
     } else if (fight.exclusive) {
       if (s.holder != null && s.holder != who) return;
       s.holder = k == 'u' ? null : who;
-    } else if (k == 'd') {
-      // Le même coup donné à deux ne compte qu'une fois : ni raté, ni erreur pour le second.
-      s.recent.removeWhere((r) => s.time - r.$1 > 0.6);
-      if (s.recent.any((r) => r.$2 != who && (fight.anywhere || (r.$3 - p).distance < 45))) return;
-      s.recent.add((s.time, who, p));
-      s.holder = who;
-    } else if (s.holder != null && s.holder != who) {
-      return;
     }
     if (k == 'd' && who.isNotEmpty) s.taps.add((who, p, clock));
     s.log.add([k, p.dx, p.dy, who]);
-    _play(k, p);
+    _play(k, p, who);
   }
 
-  void _play(String kind, Offset p) {
+  /// [who] : le joueur dont c'est le doigt (« '' » pour l'hôte), le même chez tous.
+  void _play(String kind, Offset p, String who) {
+    fightWho = who;
     switch (kind) {
       case 'd':
         _boss?.down(p);
@@ -317,7 +314,7 @@ extension DiveTeam on DiveGame {
           if (who != s.me) p.dx < 0 ? s.fingers.remove(who) : s.fingers[who] = p;
         } else {
           if (kind == 'd' && who != s.me) s.taps.add((who, p, clock));
-          _play(kind, p);
+          _play(kind, p, e[3] as String);
         }
       }
       done++;

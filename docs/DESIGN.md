@@ -261,9 +261,13 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   Le groupe reste ensemble : quand l'hôte relance, les invités repartent avec lui sans redemander (après une coupure
   aussi), jusqu'à ce qu'ils quittent l'écran.
   Contre un boss, il n'y a qu'un combat, celui de l'hôte : l'invité le rejoue à l'identique (même hasard, puis chaque
-  image et chaque toucher dans le même ordre). Une réussite vaut pour tous, on voit où les autres touchent, toucher à
-  côté ne compte plus, et le même coup donné à deux n'en fait qu'un. Les gestes tracés ou maintenus se font un joueur à
-  la fois ; là où le doigt fuit un boss, l'hameçon suit la moyenne. **Toute mécanique de boss doit donc tirer son hasard
+  image et chaque toucher dans le même ordre). Une réussite vaut pour tous et on voit où les autres touchent.
+  **À plusieurs, un geste raté ne coûte rien** (règle de Romain, `g.sharedFight`, le solo ne change pas) : à côté, trop
+  tôt, trop tard, leurre, mauvais ordre, mauvais sens, trait coupé ou manche non finie à temps. Restent ce que le boss
+  inflige (morsure, charge, jet, météore, oursin, éclipse, éruption) et les chronos qui font perdre le combat.
+  Le toucher d'un invité arrive en retard chez l'hôte : les fenêtres et les zones sont élargies de `g.netSlack`.
+  Un os, une fêlure ou une étoile se prend à plusieurs doigts (un trait par joueur, `g.fightWho`) ; les autres tracés et
+  les gestes maintenus se font un joueur à la fois ; là où le doigt fuit un boss, l'hameçon suit la moyenne. **Toute mécanique de boss doit donc tirer son hasard
   dans `g.fightRng` et ne dépendre que de ses images et touchers** (ni horloge, ni doigt lu ailleurs).
   La plongée compte pour l'invité comme la sienne (poissons, variantes, mutations, boss, étoiles) avec son bilan ; or,
   XP et écailles sont calculés sur ses records et la profondeur atteinte (`Player.shareDive`), sans toucher à ses records

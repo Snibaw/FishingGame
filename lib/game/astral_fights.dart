@@ -4,8 +4,6 @@ part of 'dive_game.dart';
 /// Mécanique de capture des poissons du monde 4 :
 /// Constellation — relie les étoiles numérotées 1, 2, 3… dans l'ordre avant qu'elles s'éteignent !
 class _ConstellationFight extends _HuntFight {
-  @override
-  bool get exclusive => true;
   _ConstellationFight(super.g, super.fish) {
     capture = 0.35;
     _spawnSet();
@@ -54,7 +52,9 @@ class _ConstellationFight extends _HuntFight {
   void update(double dt) {
     _common(dt);
     _timer -= dt;
-    if (_timer <= 0) {
+    if (_timer <= 0 && g.sharedFight) {
+      _spawnSet();
+    } else if (_timer <= 0) {
       capture -= 0.16;
       _bitten(tr('Éteinte !', 'Gone out!'));
       _spawnSet();

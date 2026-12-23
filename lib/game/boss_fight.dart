@@ -140,7 +140,8 @@ class _BossFight implements _Fight {
   /// Charge de la phase 3 : avertissement en cours (> 0), direction à glisser, prochaine charge.
   double chargeWarn = 0, nextCharge = 2.5;
   int chargeDir = 1;
-  double? swipeFrom;
+  /// Où chaque doigt s'est posé, pour juger son glissé.
+  final Map<String, double> _swipes = {};
 
   /// Tuto : 0 aucun, 1 toucher le point, 2 descente et cœurs, 3 rafale chargée.
   int tuto = 0;
@@ -370,9 +371,9 @@ class _BossFight implements _Fight {
         nextCharge -= dt;
         // Il ne charge que quand aucun rond n'est affiché : on sait toujours quoi faire.
         if (nextCharge <= 0 && points.isEmpty) {
-          chargeWarn = 1.1 - 0.12 * tier;
+          chargeWarn = 1.1 - 0.12 * tier + g.netSlack;
           chargeDir = g.fightRng.nextBool() ? 1 : -1;
-          swipeFrom = null;
+          _swipes.clear();
           Feel.medium();
           g._showBanner(tr('Il charge !', 'It charges!'), 1.0, const Color(0xFFFF8A65));
         }
@@ -491,6 +492,8 @@ class _BossFight implements _Fight {
   void _salvoFail(String text) {
     salvo.clear();
     harpoon = 0;
+    // À plusieurs, la rafale ratée ne coûte rien.
+    if (g.sharedFight) return;
     if (_twist == _Twist.tentacles) {
       // Raté : un tentacule vient cacher un coin.
       final free = [for (var i = 0; i < 4; i++) if (!_corners.containsKey(i)) i];
@@ -512,6 +515,8 @@ class _BossFight implements _Fight {
     }
     if (best == null || bestD > 56) return;
     if (best.n != salvoNext) {
+      // Déjà pris par un autre, ou trop en avance : rien.
+      if (g.sharedFight) return;
       _salvoFail(tr('Pas dans l\'ordre !', 'Not in order!'));
       return;
     }
@@ -537,7 +542,7 @@ class _BossFight implements _Fight {
   @override
   void down(Offset p) {
     if (_snapT >= 0) return;
-    swipeFrom = p.dx;
+    _swipes[g.fightWho] = p.dx;
     lastTapT = t;
     if (inSalvo) {
       _salvoTap(p);
@@ -587,6 +592,8 @@ class _BossFight implements _Fight {
         g._floaters.add(_Floater(tr('Protégé !', 'Guarded!'), p.dx, p.dy + g.camY - 30, const Color(0xFFCFD8DC)));
         return;
       }
+      // À plusieurs, un leurre ou un toucher trop tôt ne fait rien : le cercle reste là.
+      if (g.sharedFight && (best.fake || best.age / best.life < perfectFrom - 0.12)) return;
       points.remove(best);
       if (best.fake) {
         points.clear();
@@ -595,7 +602,8 @@ class _BossFight implements _Fight {
       }
       if (_twist == _Twist.twins) points.clear();
       // Seul le moment doré compte : trop tôt, ça ne remplit rien et ça casse le combo.
-      final perfect = best.age / best.life >= perfectFrom;
+      // À plusieurs, le doré compte un peu en avance : le toucher d'un invité voyage.
+      final perfect = best.age / best.life >= perfectFrom - (g.sharedFight ? 0.12 : 0);
       if (perfect) {
         capture = min(1.0, capture + _perfectGain * (1 + 0.35 * (comboMult - 1)));
       } else {
@@ -636,7 +644,7 @@ class _BossFight implements _Fight {
   @override
   void move(Offset p) {
     if (inSalvo) return;
-    final from = swipeFrom;
+    final from = _swipes[g.fightWho];
     if (chargeWarn > 0 && from != null && (p.dx - from) * chargeDir > 60) {
       chargeWarn = 0;
       nextCharge = 3.2 - 0.3 * tier;
@@ -666,6 +674,7 @@ class _BossFight implements _Fight {
   }
 
   void _late(Offset at) {
+    if (g.sharedFight) return;
     errors++;
     streak = 0;
     _hurt(0.04);

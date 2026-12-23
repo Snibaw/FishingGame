@@ -144,8 +144,10 @@ class _ThermalForgeFight extends _HuntFight {
   }
 
   void _miss(String msg) {
-    _clean = false;
     _heat = 0;
+    // À plusieurs : la chauffe repart, sans temps perdu.
+    if (g.sharedFight) return;
+    _clean = false;
     _timer = max(0, _timer - (fish.s.boss ? 3.0 : 2.6));
     // La barre de capture reflète strictement _hits / _goalHits (ne baisse pas sur une erreur).
     shake = 0.4;
@@ -215,7 +217,8 @@ class _ThermalForgeFight extends _HuntFight {
     if (fish.s.boss && !_armed) return;
     if (!_holding) return;
     _holding = false;
-    final inZone = _inArc(_heat, _zoneStart, _zoneWidth);
+    // Le doigt levé par un invité arrive un peu tard : la chauffe d'il y a un instant compte aussi.
+    final inZone = _inArc(_heat, _zoneStart, _zoneWidth + _heatSpeed * g.netSlack);
     if (inZone) {
       _hits++;
       _flash = 1.0;
@@ -429,11 +432,13 @@ class _VolcanicPulseRingFight extends _HuntFight {
     if (_pause > 0) return;
     // Accélération avec la barre.
     _speed = min(1.28, _baseSpeed + _hits / _stamina * 0.025);
-    if (_double && !_half && _inArc(_pos, _zoneStart, _zoneWidth)) {
+    // À plusieurs, l'aiguille qui vient de sortir de la zone compte encore.
+    final late = _paceAt(_pos) * g.netSlack;
+    if (_double && !_half && _inArc(_pos, _zoneStart, _zoneWidth + late)) {
       _half = true;
       Feel.medium();
       Feel.play(Sfx.clic);
-    } else if (_inArc(_pos, _double ? _second : _zoneStart, _zoneWidth) && (!_double || _half)) {
+    } else if (_inArc(_pos, _double ? _second : _zoneStart, _zoneWidth + late) && (!_double || _half)) {
       _hits++;
       _flash = 1.0;
       _pause = 0.08;
@@ -446,7 +451,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
       final done = _hits >= _goalHits;
       _gain(0, done ? tr('Brisé !', 'Broken!') : tr('Touché !', 'Hit!'), Offset(g.size.x / 2, g.size.y * 0.36));
       if (!done) _pickZone();
-    } else {
+    } else if (!g.sharedFight) {
       errors++;
       _half = false;
       _timer = max(0, _timer - 2.5);
@@ -683,11 +688,15 @@ class _VolcanicReverseRingFight extends _HuntFight {
       return;
     }
     if (_pause > 0) return;
+    // À plusieurs, seul un appui réussi agit : un raté n'inverse rien et ne coûte rien.
+    final late = _speed * g.netSlack;
+    final good = _inArc(_pos, _zoneStart - (_dir < 0 ? late : 0), _zoneWidth + late);
+    if (g.sharedFight && !good) return;
     // Inversion du sens à chaque appui, plus vite à mesure que la barre monte.
     _dir = -_dir;
     _speed = min(1.22, _baseSpeed + _hits / _stamina * 0.022);
     final burnt = _burn && _inArc(_pos, _fake, _zoneWidth);
-    if (_inArc(_pos, _zoneStart, _zoneWidth)) {
+    if (good) {
       _hits++;
       _flash = 1.0;
       _pause = 0.08;

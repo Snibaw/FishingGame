@@ -448,6 +448,9 @@ class DiveGame extends FlameGame {
 
   /// Le combat se joue à plusieurs : toucher à côté ne compte pas.
   bool sharedFight = false;
+
+  /// Le joueur dont le combat reçoit le doigt en ce moment (pour les gestes que plusieurs font à la fois).
+  String fightWho = '';
   final _share = _FightShare();
 
   /// Le hasard des combats, à part : le même chez l'hôte et ses invités.

@@ -8,8 +8,10 @@ abstract class _StarFight extends _HuntFight {
     capture = 0.28;
   }
 
-  /// Position du doigt, null quand il est levé.
-  Offset? _finger;
+  /// Position du doigt de chacun, null quand il est levé (seul, celui du joueur).
+  final Map<String, Offset> _fingers = {};
+  Offset? get _finger => _fingers[g.fightWho];
+  set _finger(Offset? p) => p == null ? _fingers.remove(g.fightWho) : _fingers[g.fightWho] = p;
 
   Offset get _c => Offset(g.size.x / 2, g.size.y * 0.55);
 
@@ -74,6 +76,10 @@ abstract class _StarFight extends _HuntFight {
 /// la dernière étoile du narval est une comète à rattraper.
 class _DriftFight extends _StarFight {
   _DriftFight(super.g, super.fish);
+
+  /// Chacun son doigt : tout le monde peut relier les étoiles.
+  @override
+  bool get exclusive => false;
 
   int get _kind => bossRank(fish.s).clamp(0, 2);
 
@@ -172,12 +178,13 @@ class _DriftFight extends _StarFight {
       }
     }
     _left -= dt;
-    final f = _finger;
     if (_left <= 0) {
-      _slip(tr('Éteinte !', 'Gone out!'), 0.11);
+      if (!g.sharedFight) _slip(tr('Éteinte !', 'Gone out!'), 0.11);
       _again();
-    } else if (f != null) {
-      _touch(f);
+    } else {
+      for (final f in _fingers.values.toList()) {
+        _touch(f);
+      }
     }
     _checkEnd();
   }
@@ -190,6 +197,7 @@ class _DriftFight extends _StarFight {
   void _touch(Offset p) {
     if (_nodes.isEmpty) return;
     if (_traps.any((o) => (_at(o) - p).distance < 20)) {
+      if (g.sharedFight) return;
       _slip(tr('Étoile piège !', 'Trap star!'), 0.1);
       return _again();
     }
@@ -348,8 +356,14 @@ class _SlingFight extends _StarFight {
         _flee = 1.1 + g.fightRng.nextDouble() * 0.9;
         _reset();
       } else if (_shotT > 0.6) {
-        _slip(tr('À côté !', 'Missed!'), 0.1);
-        _reset();
+        if (g.sharedFight) {
+          // Tir manqué à plusieurs : l'élan reste, on retire.
+          _shot = null;
+          _rest = 0.35;
+        } else {
+          _slip(tr('À côté !', 'Missed!'), 0.1);
+          _reset();
+        }
       }
       _checkEnd();
       return;
@@ -379,7 +393,7 @@ class _SlingFight extends _StarFight {
         if (_power < 1 && _power + gain >= 1) Feel.medium();
         _power = max(_power, min(1.0, _power + gain));
         _turned += step.abs();
-      } else if (!_ready && step.abs() > 1.2 * dt) {
+      } else if (!_ready && !g.sharedFight && step.abs() > 1.2 * dt) {
         _power = max(0, _power - gain * 1.5);
       }
       if (_kind == 2 && _turned >= 2 * pi && !_ready) {
@@ -427,12 +441,13 @@ class _SlingFight extends _StarFight {
     _finger = null;
     if (_shot != null || _rest > 0 || _power < 0.35) return;
     if (!_ready) {
+      if (g.sharedFight) return;
       _slip(tr('Pas assez vite !', 'Not fast enough!'), 0.05);
       return _reset();
     }
     // Un doigt se lève toujours un peu tard : si la ligne était dorée à l'instant, le tir part sur lui.
     final to = _bossAt((_bossAt() - _pos).distance / 1500) - _pos;
-    _shot = _sinceAimed < 0.17 ? to / to.distance : _tangent;
+    _shot = _sinceAimed < 0.17 + g.netSlack ? to / to.distance : _tangent;
     _shotT = 0;
     Feel.heavy();
     Feel.play(Sfx.esquive);
@@ -555,6 +570,9 @@ class _SlingFight extends _StarFight {
 class _MemoryFight extends _StarFight {
   _MemoryFight(super.g, super.fish);
 
+  @override
+  bool get exclusive => false;
+
   int get _kind => (bossRank(fish.s) - 10).clamp(0, 2);
   bool get _two => _kind == 1;
   bool get _turning => _kind == 2;
@@ -630,7 +648,7 @@ class _MemoryFight extends _StarFight {
       _left -= dt;
       _leak(dt * 0.0033);
       if (_left <= 0) {
-        _slip(tr('Oubliée !', 'Forgotten!'), 0.1);
+        if (!g.sharedFight) _slip(tr('Oubliée !', 'Forgotten!'), 0.1);
         _stars.clear();
         _wait = 0.5;
       }
@@ -668,7 +686,7 @@ class _MemoryFight extends _StarFight {
       return;
     }
     final wrong = [for (var i = _next + 1; i < _stars.length; i++) if ((_at(i) - p).distance < (tap ? 40 : 24)) i].firstOrNull;
-    if (wrong == null || _wrong == wrong && _oops > 0) return;
+    if (wrong == null || g.sharedFight || _wrong == wrong && _oops > 0) return;
     _wrong = wrong;
     _oops = 1;
     _slip(tr('Pas celle-là !', 'Not that one!'), 0.07);
@@ -795,6 +813,16 @@ class _TraceFight extends _StarFight {
     _again(0.6);
   }
 
+  /// Une maladresse (trait croisé, lâché, temps du tracé) : à plusieurs, on reprend les mêmes étoiles sans rien perdre.
+  void _fumble(String text) {
+    if (!g.sharedFight) return _break(text);
+    _trail.clear();
+    _held = false;
+    _back = false;
+    _next = 0;
+    _left = _full;
+  }
+
   @override
   void onSecondChance() => _again(0.9);
 
@@ -821,7 +849,7 @@ class _TraceFight extends _StarFight {
     _left -= dt;
     final f = _finger;
     if (_left <= 0) {
-      _break(tr('Trop lent !', 'Too slow!'));
+      _fumble(tr('Trop lent !', 'Too slow!'));
     } else if (_held && f != null && _hit(f)) {
       _break(tr('Météore !', 'Meteor!'));
     }
@@ -898,7 +926,7 @@ class _TraceFight extends _StarFight {
       final q = Offset.lerp(from, p, i / steps)!;
       _touch(q);
       if (_held && _trail.isNotEmpty && (_trail.last - q).distance > 9) {
-        if (_crosses(q)) return _break(tr('Tu as coupé ton trait !', 'You crossed your line!'));
+        if (_crosses(q)) return _fumble(tr('Tu as coupé ton trait !', 'You crossed your line!'));
         _trail.add(q);
       }
     }
@@ -907,7 +935,7 @@ class _TraceFight extends _StarFight {
   @override
   void up() {
     _finger = null;
-    if (_held) _break(tr('Trait lâché !', 'You let go!'));
+    if (_held) _fumble(tr('Trait lâché !', 'You let go!'));
   }
 
   Offset? _way;

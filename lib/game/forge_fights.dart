@@ -110,9 +110,15 @@ class _HammerFight extends _ForgeFight {
       if (_blow == 0 && _k == 0) _level = _ramp(9);
       _leak(dt * 0.01);
       _k += dt / _time;
-      if (_off > _half) {
-        _bad(0.07, tr('Trop tard', 'Too late'));
-        _restart(0.55);
+      if (_off > _half + g.netSlack) {
+        if (g.sharedFight) {
+          // La pièce garde ses coups déjà donnés.
+          _k = 0;
+          _wait = 0.55;
+        } else {
+          _bad(0.07, tr('Trop tard', 'Too late'));
+          _restart(0.55);
+        }
       }
     }
     _checkEnd();
@@ -122,7 +128,9 @@ class _HammerFight extends _ForgeFight {
   void down(Offset p) {
     if (_wait > 0) return;
     _swing = 1;
-    if (!_gold) {
+    final gold = _off >= -_half - g.netSlack / 3 && _off <= _half + g.netSlack;
+    if (!gold && g.sharedFight) return;
+    if (!gold) {
       _bad(0.07, _off < 0 ? tr('Trop tôt', 'Too early') : tr('Trop tard', 'Too late'));
       return _restart(0.55);
     }
@@ -292,7 +300,7 @@ class _ChimneyFight extends _ForgeFight {
         continue;
       }
       v.v += v.speed * dt;
-      if (v.v < 1) continue;
+      if (v.v < 1 + v.speed * g.netSlack) continue;
       v
         ..v = 0
         ..rest = 0.8
@@ -310,6 +318,7 @@ class _ChimneyFight extends _ForgeFight {
       if (!_rect(i).inflate(7).contains(Offset(p.dx, _base - 10))) continue;
       if (v.rest > 0) return;
       if (v.v < _gold) {
+        if (g.sharedFight) return;
         _bad(0.05, tr('Trop tôt', 'Too early'));
         v.v = max(0, v.v - 0.12);
         return;
@@ -469,9 +478,9 @@ class _HeartFight extends _ForgeFight {
       p.k += dt / p.time;
       if (p.ghost) {
         if (p.k > 0.62) pulses.removeAt(i);
-      } else if (_off(p) > _half) {
+      } else if (_off(p) > _half + g.netSlack) {
         pulses.removeAt(i);
-        _bad(0.07, tr('Trop tard', 'Too late'));
+        if (!g.sharedFight) _bad(0.07, tr('Trop tard', 'Too late'));
       }
     }
     _checkEnd();
@@ -479,7 +488,8 @@ class _HeartFight extends _ForgeFight {
 
   @override
   void down(Offset p) {
-    final live = pulses.where((q) => !q.ghost && _off(q).abs() <= _half).firstOrNull;
+    final live = pulses.where((q) => !q.ghost && _off(q) >= -_half && _off(q) <= _half + g.netSlack).firstOrNull;
+    if (live == null && g.sharedFight) return;
     if (live == null) return _bad(0.06, pulses.any((q) => q.ghost) ? tr('Piégé !', 'Tricked!') : tr('Raté !', 'Missed!'));
     pulses.remove(live);
     _good(0.034, tr('Parfait !', 'Perfect!'));

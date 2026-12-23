@@ -74,7 +74,13 @@ class _BlindFight extends _HuntFight {
       _leak(dt * (0.016 + 0.002 * _ramp(8)) * const [1.0, 0.0, 1 / 3][_kind]);
       // Le deuxième éclat du calmar colossal, loin de lui.
       if (_kind == 2 && _age >= spots.last.from && _age - dt < spots.last.from) Feel.light();
-      if (_age > _time) {
+      // À plusieurs : un peu plus de temps, et la manche manquée ne coûte rien.
+      if (_age > _time + g.netSlack) {
+        if (g.sharedFight) {
+          _endRound();
+          _checkEnd();
+          return;
+        }
         errors++;
         final missed = spots.where((s) => !s.hit && !s.decoy).length;
         _hurt((_kind == 2 ? 0.03 : 0.05) * missed);
@@ -157,6 +163,8 @@ class _BlindFight extends _HuntFight {
       g._floaters.add(_Floater(tr('À côté !', 'Missed!'), p.dx, p.dy + g.camY - 24, const Color(0xFFFF8A80)));
       return;
     }
+    // Toucher un leurre ne coûte rien à plusieurs.
+    if (best.decoy && g.sharedFight) return;
     best
       ..hit = true
       ..flash = 1;
@@ -334,7 +342,11 @@ class _StrokeFight extends _HuntFight {
     } else {
       _left -= dt;
       _leak(dt * 0.014 / 3);
-      if (_left <= 0) _fail(_kind == 0 ? tr('Il se referme !', 'It closes up!') : tr('Trop lent !', 'Too slow!'), 0.1);
+      if (_left <= 0 && g.sharedFight) {
+        _reset(_kind == 0 ? 1.1 : 0.6);
+      } else if (_left <= 0) {
+        _fail(_kind == 0 ? tr('Il se referme !', 'It closes up!') : tr('Trop lent !', 'Too slow!'), 0.1);
+      }
     }
     _checkEnd();
   }
@@ -378,6 +390,13 @@ class _StrokeFight extends _HuntFight {
   }
 
   void _fail(String why, double cost) {
+    // À plusieurs, un trait raté s'efface : mêmes numéros, même temps, on recommence.
+    if (g.sharedFight) {
+      _trail.clear();
+      _drawing = false;
+      _next = 0;
+      return;
+    }
     errors++;
     _hurt(_isApex ? cost * 1.4 : cost);
     shake = 0.3;
