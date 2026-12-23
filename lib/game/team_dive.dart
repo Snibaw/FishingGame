@@ -102,7 +102,8 @@ extension DiveTeam on DiveGame {
       ..taps.clear();
     sharedFight = false;
     if (helper) return;
-    final seed = Random().nextInt(2147483000);
+    // Tiré du hasard de la plongée : une plongée rejouée avec la même graine donne les mêmes combats.
+    final seed = rng.nextInt(2147483000);
     fightRng = _FightRandom(seed);
     final f = hooked!;
     s.head = {
