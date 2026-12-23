@@ -1,4 +1,4 @@
-import { chatRoute, chatWipe, fileReport, lastMessage } from './chat.js';
+import { chatRoute, chatWipe, fileReport, lastMessages } from './chat.js';
 import { json, readBody, Refusal } from './http.js';
 import { checkName } from './names.js';
 import { flagHash, flagOf, flagSvg, isDrawing } from './flag.js';
@@ -217,7 +217,7 @@ async function view(env, me, knows = 0, fid = null) {
     env.DB.prepare('SELECT id, from_name AS name, kind, at FROM crew_signs WHERE to_id = ? AND (kind <> ? OR ?) ORDER BY id LIMIT 20').bind(me.id, GIFT, gifts ? 1 : 0),
     env.DB.prepare('SELECT period, slot FROM crew_missions WHERE player_id = ? AND period IN (?, ?)').bind(me.id, `d${day}`, `w${week}`),
     env.DB.prepare('SELECT 1 FROM gifts WHERE player_id = ? AND claimed_at IS NULL AND (taken_by IS NULL OR taken_by = ?) LIMIT 1').bind(me.id, me.tokenHash),
-    lastMessage(env, me),
+    lastMessages(env, me),
   ]);
   const hi = signs.results;
   if (hi.length) await env.DB.prepare('DELETE FROM crew_signs WHERE to_id = ? AND id <= ? AND (kind <> ? OR ?)').bind(me.id, hi.at(-1).id, GIFT, gifts ? 1 : 0).run();
@@ -233,8 +233,8 @@ async function view(env, me, knows = 0, fid = null) {
   const flagId = c?.flag ? String(flagHash(c.flag)) : null;
   return json({
     now,
-    // Le dernier message du chat écrit par un autre.
-    ...(said.results.length ? { chat: said.results[0] } : {}),
+    // Le dernier message du chat écrit par un autre, et les numéros de ceux qui l'ont précédé : le jeu compte ses non lus.
+    ...(said.results.length ? { chat: { ...said.results[0], ids: said.results.map((x) => x.id) } } : {}),
     // Un message ou un cadeau attend : le jeu viendra le prendre (POST /api/gifts/claim).
     ...(mail.results.length ? { mail: true } : {}),
     day,

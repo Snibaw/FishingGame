@@ -43,17 +43,21 @@ class _ChatState extends State<_Chat> {
   /// Change quand la liste repart de zéro : une réponse demandée avant est jetée.
   int _round = 0;
 
+  /// Le premier message pas encore lu à l'ouverture : le repère « nouveaux messages » se pose juste avant.
+  late final int _since;
+  int? _firstNew;
+  final _mark = GlobalKey();
+
   @override
   void initState() {
     super.initState();
-    crew.chatOpen = true;
+    _since = crew.chatRead;
     _load();
     _timer = Timer.periodic(_pace, (_) => _load());
   }
 
   @override
   void dispose() {
-    crew.chatOpen = false;
     _timer?.cancel();
     _field.dispose();
     super.dispose();
@@ -75,6 +79,7 @@ class _ChatState extends State<_Chat> {
   Future<void> _ask(int round, {String? text}) async {
     final news = await crew.chat(after: _messages.keys.fold(0, max), text: text);
     if (!mounted || round != _round) return;
+    final opening = !_loaded && round == 0;
     setState(() {
       for (final m in news.messages) {
         _messages[m.id] = m;
@@ -82,7 +87,15 @@ class _ChatState extends State<_Chat> {
       _blocked = news.blocked;
       _loaded = true;
       _error = null;
+      if (opening) _firstNew = news.messages.where((m) => !m.me && m.id > _since).firstOrNull?.id;
     });
+    // Beaucoup de nouveautés : le repère monte en haut de l'écran.
+    if (opening && _firstNew != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final at = _mark.currentContext;
+        if (at != null && at.mounted) Scrollable.ensureVisible(at, alignment: 1);
+      });
+    }
     crew.readChat(_messages.keys.fold(0, max));
   }
 
@@ -174,7 +187,7 @@ class _ChatState extends State<_Chat> {
   Widget build(BuildContext context) {
     const soft = TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13.5, height: 1.25);
     final screen = MediaQuery.sizeOf(context).height, keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    final lines = _messages.values.toList()..sort((a, b) => b.id - a.id);
+    final lines = _messages.values.toList()..sort((a, b) => a.id - b.id);
     return Padding(
       // Le champ reste au-dessus du clavier.
       padding: EdgeInsets.only(bottom: keyboard),
@@ -187,11 +200,28 @@ class _ChatState extends State<_Chat> {
           Expanded(
             child: lines.isEmpty
                 ? Center(child: Text(_loaded ? tr('Personne n\'a encore écrit.', 'Nobody has written yet.') : (_error ?? tr('Un instant…', 'One moment…')), textAlign: TextAlign.center, style: soft))
-                : ListView.builder(
+                : SingleChildScrollView(
+                    // Ancré en bas, sur le dernier message.
                     reverse: true,
                     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                    itemCount: lines.length,
-                    itemBuilder: (_, i) => _bubble(lines[i]),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      for (final m in lines) ...[
+                        if (m.id == _firstNew)
+                          Padding(
+                            key: _mark,
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(children: [
+                              const Expanded(child: Divider(color: Sea.coral, thickness: 2)),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 8),
+                                child: Text(tr('Nouveaux messages', 'New messages'), style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 12.5)),
+                              ),
+                              const Expanded(child: Divider(color: Sea.coral, thickness: 2)),
+                            ]),
+                          ),
+                        _bubble(m),
+                      ],
+                    ]),
                   ),
           ),
           if (_blocked.isNotEmpty)

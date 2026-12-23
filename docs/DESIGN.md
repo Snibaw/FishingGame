@@ -228,7 +228,8 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   moins un poisson lui en prend jusqu'à 100 (part du record personnel) plus 50 par boss ; une fois pris, chaque équipier qui
   a tiré ouvre un butin.
   Chat (`lib/ui/crew_chat.dart`, `server/src/chat.js`) : texte libre entre membres (200 caractères, 100 derniers messages
-  gardés, pastille et mot sur l'accueil pour un nouveau message). Toucher un message : le signaler (il arrive sur le
+  gardés). Sur l'accueil, une petite bulle sous le bouton Équipage l'ouvre directement, avec le nombre de messages non
+  lus ; dans le chat, un repère « Nouveaux messages » marque où on s'était arrêté. Toucher un message : le signaler (il arrive sur le
   tableau de bord avec les messages « Nous écrire », au nom de son auteur) ou bloquer cette personne.
 - **Sons :** un fond sous-marin par monde, un cri par famille de boss et par monde (`lib/data/boss_voices.dart`), une
   annonce par variante rare. Tout est synthétisé par `tool/make_sounds.py`.

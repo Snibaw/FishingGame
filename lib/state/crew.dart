@@ -160,7 +160,7 @@ class Crew extends ChangeNotifier {
     _fillCrew(null);
     invites = const [];
     mail = false;
-    _chatLast = 0;
+    _chatIds = const [];
     signs.clear();
     notifyListeners();
   }
@@ -237,13 +237,7 @@ class Crew extends ChangeNotifier {
     _seen = DateTime.now();
     mail = j['mail'] == true;
     _fillCrew(j['crew'] as Map<String, dynamic>?);
-    final said = j['chat'] as Map<String, dynamic>?;
-    _chatLast = (said?['id'] as num? ?? 0).toInt();
-    // Un nouveau message : un mot sur l'accueil, une seule fois.
-    if (chatNew && !chatOpen && _chatLast > _chatTold) {
-      _chatTold = _chatLast;
-      signs.add((tr('${said!['name']} a écrit dans le chat d\'équipage', '${said['name']} wrote in the crew chat'), boostSign));
-    }
+    _chatIds = [for (final id in ((j['chat'] as Map<String, dynamic>?)?['ids'] as List? ?? const [])) (id as num).toInt()];
     invites = [
       for (final i in (j['invites'] as List? ?? const []).cast<Map<String, dynamic>>())
         (id: i['id'] as String, name: i['name'] as String, by: i['by'] as String, level: (i['level'] as num).toInt()),
@@ -331,11 +325,11 @@ class Crew extends ChangeNotifier {
 
   // --- Actions, qui lancent [OnlineError] avec l'explication du serveur ---
 
-  int _chatLast = 0, _chatRead = 0, _chatTold = 0;
-
-  /// Le chat est à l'écran : inutile d'annoncer ce qui y arrive.
-  bool chatOpen = false;
-  bool get chatNew => joined && _chatLast > _chatRead;
+  /// Les derniers messages des autres, et jusqu'où j'ai lu.
+  List<int> _chatIds = const [];
+  int _chatRead = 0;
+  int get chatRead => _chatRead;
+  int get chatUnread => joined ? _chatIds.where((id) => id > _chatRead).length : 0;
 
   void readChat(int id) {
     if (id <= _chatRead) return;

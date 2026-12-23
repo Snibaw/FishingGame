@@ -12,11 +12,11 @@ const DAY = 86_400_000;
 /// Ce que [?1] ne voit pas : les joueurs qu'il a bloqués, et les bannis (la requête joint players p).
 const SHOWN = 'p.banned = 0 AND x.player_id NOT IN (SELECT blocked_id FROM crew_blocks WHERE player_id = ?1)';
 
-/// Le dernier message reçu d'un autre, pour la pastille « nouveau message » (lu avec le signe de vie).
-export const lastMessage = (env, me) => env.DB.prepare(
+/// Les derniers messages reçus des autres, pour compter les non lus (lus avec le signe de vie).
+export const lastMessages = (env, me) => env.DB.prepare(
   `SELECT x.id, p.name FROM crew_messages x JOIN players p ON p.id = x.player_id
    WHERE x.crew_id = (SELECT crew_id FROM crew_members WHERE player_id = ?1) AND x.player_id <> ?1 AND ${SHOWN}
-   ORDER BY x.id DESC LIMIT 1`,
+   ORDER BY x.id DESC LIMIT ${KEPT}`,
 ).bind(me.id);
 
 async function crewOf(env, me) {

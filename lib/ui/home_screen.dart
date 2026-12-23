@@ -14,6 +14,7 @@ import '../data/features.dart';
 import 'account_sheet.dart';
 import 'boss_book.dart';
 import 'coach.dart';
+import 'crew_chat.dart';
 import 'crew_deck.dart';
 import 'crew_sheet.dart';
 import 'endgame_sheets.dart';
@@ -686,12 +687,30 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                       return _FeatureButton(
                                         icon: 'crew',
                                         label: tr('Équipage', 'Crew'),
-                                        // Une invitation, un coffre ou un butin à ouvrir, un message à lire.
-                                        badge: crew.invites.isNotEmpty || player.crew.chestReady || crew.giantDue != null || crew.chatNew,
+                                        // Une invitation, un coffre ou un butin à ouvrir.
+                                        badge: crew.invites.isNotEmpty || player.crew.chestReady || crew.giantDue != null,
                                         pulse: _waves,
                                         onTap: () => showCrew(context, player),
                                       );
                                     },
+                                  ),
+                                  // La bulle du chat, centrée sous l'équipage.
+                                  ListenableBuilder(
+                                    listenable: Crew.instance,
+                                    builder: (context, _) => !Crew.instance.joined
+                                        ? const SizedBox.shrink()
+                                        : Padding(
+                                            padding: const EdgeInsets.only(top: 8, right: (_FeatureButton.size - 50) / 2),
+                                            child: _SmallRound(
+                                              icon: Icons.chat_bubble_rounded,
+                                              count: Crew.instance.chatUnread,
+                                              tooltip: tr('Chat d\'équipage', 'Crew chat'),
+                                              onTap: () {
+                                                _FeatureButton.last = 'crew';
+                                                showCrewChat(context);
+                                              },
+                                            ),
+                                          ),
                                   ),
                                 ],
                             ]),
