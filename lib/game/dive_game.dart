@@ -1305,6 +1305,7 @@ class DiveGame extends FlameGame {
     // Une erreur qui sort d'ici arrête la boucle du jeu pour de bon : l'écran se fige jusqu'à ce qu'on tue
     // l'appli. On la signale et on continue à l'image suivante. Les essais, eux, doivent toujours la voir.
     try {
+      super.update(dt);
       _step(dt);
     } catch (e, stack) {
       if (kDebugMode) rethrow;
@@ -1313,7 +1314,6 @@ class DiveGame extends FlameGame {
   }
 
   void _step(double dt) {
-    super.update(dt);
     if (size.x == 0) return;
     if (spectating) {
       _watch(min(dt, 1 / 15));
