@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:flame/game.dart';
 import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle, FontWeight, Shadow;
 import 'package:flutter/animation.dart' show Curves;
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show kDebugMode, visibleForTesting;
 import 'package:material_ui/material_ui.dart' show Icons, IconData;
 
 import '../lang.dart';
@@ -1302,6 +1302,17 @@ class DiveGame extends FlameGame {
 
   @override
   void update(double dt) {
+    // Une erreur qui sort d'ici arrête la boucle du jeu pour de bon : l'écran se fige jusqu'à ce qu'on tue
+    // l'appli. On la signale et on continue à l'image suivante. Les essais, eux, doivent toujours la voir.
+    try {
+      _step(dt);
+    } catch (e, stack) {
+      if (kDebugMode) rethrow;
+      CrashReport.error(e, stack, crashState);
+    }
+  }
+
+  void _step(double dt) {
     super.update(dt);
     if (size.x == 0) return;
     if (spectating) {
@@ -1392,6 +1403,10 @@ class DiveGame extends FlameGame {
           ));
         }
     }
+
+    // Un tuto de la mer ouvert à l'image même où la ligne se remplit resterait invisible derrière le ferrage,
+    // et avalerait tous les touchers. Il reviendra à la prochaine occasion.
+    if (_seaTuto != null && phase != DivePhase.descending) _dropSeaTuto();
 
     if (Feel.calmEffects) flash = min(flash, 0.12);
     if (flash > 0) flash -= dt;
@@ -1505,6 +1520,10 @@ class DiveGame extends FlameGame {
 
   void _updateDescent(double dt) {
     if (_alertT >= 0) return _updateAlert(dt);
+    if (_lureDue) {
+      _lureDue = false;
+      _lureRare();
+    }
     if (stats.wandererId != null &&
         !_wandererDone &&
         _fastDropT >= _fastDropDur &&
@@ -1544,7 +1563,7 @@ class DiveGame extends FlameGame {
         }
       }
     }
-    if (_brakeTuto == 0 && stats.cards.brakeTutorial && !brakeTutoSeen && clock > 3 && !_swipeTuto) _brakeTuto = 1;
+    if (_brakeTuto == 0 && stats.cards.brakeTutorial && !brakeTutoSeen && clock > 3 && !_swipeTuto && _seaTuto == null) _brakeTuto = 1;
     if (_brakeTuto == 1) {
       _brakeTutoTime += dt;
       return;
@@ -3005,6 +3024,9 @@ class DiveGame extends FlameGame {
     _drawHook(canvas, at, alpha: 0.85);
   }
 
+  /// Attend la prochaine image : le combo est compté pendant qu'on parcourt les poissons.
+  bool _lureDue = false;
+
   /// Carte « Frôleur » : un poisson rare de cette profondeur arrive sous l'hameçon.
   void _lureRare() {
     final y = hookY + size.y * 0.55, depth = min(y / ppm, abyssDepth - 10);
@@ -3028,7 +3050,7 @@ class DiveGame extends FlameGame {
     comboFlash = 0.35;
     comboShow = 1.4;
     if (stats.cards.grazeAir > 0 && phase == DivePhase.descending) timeLeft += stats.cards.grazeAir;
-    if (stats.cards.grazeRare > 0 && phase == DivePhase.descending && comboCount % stats.cards.grazeRare == 0) _lureRare();
+    if (stats.cards.grazeRare > 0 && phase == DivePhase.descending && comboCount % stats.cards.grazeRare == 0) _lureDue = true;
     for (final (n, name, col) in comboTiers) {
       if (comboCount == n) _floaters.add(_Floater(name, hookX, hookY - 40, col, big: true));
     }

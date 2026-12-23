@@ -45,6 +45,23 @@ class CrashReport {
     }).then((_) {}, onError: (_) {});
   }
 
+  static bool _errorSent = false;
+
+  /// Une erreur du jeu rattrapée en cours de partie : envoyée tout de suite, une seule fois par lancement.
+  static Future<void> error(Object e, StackTrace stack, String doing) async {
+    if (_errorSent || !Online.enabled) return;
+    _errorSent = true;
+    event('erreur en plongee');
+    try {
+      final report = '[Plantage automatique] erreur rattrapee en plongee\nEn cours : $doing\n$e\n$stack';
+      await Online.instance.call('POST', 'request', {
+        'message': report.length > _maxLength ? report.substring(0, _maxLength) : report,
+        'version': buildNumber,
+        'device': Online.deviceName,
+      });
+    } catch (_) {}
+  }
+
   static Future<void> send() async {
     if (!_on || !Online.enabled) return;
     try {

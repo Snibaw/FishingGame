@@ -24,6 +24,13 @@ extension SeaTutos on DiveGame {
     return true;
   }
 
+  /// Fermé avant d'avoir pu être lu : il n'est pas compté comme vu.
+  void _dropSeaTuto() {
+    _bossTutosTaught.remove('vu_${_seaTuto!.name}');
+    _seaTuto = null;
+    _seaTarget = null;
+  }
+
   void _closeSeaTuto() {
     // Un doigt qui guidait déjà ne doit pas le fermer avant qu'on l'ait vu.
     if (_seaTutoTime < 0.8) return;
