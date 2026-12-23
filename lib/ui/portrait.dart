@@ -130,12 +130,12 @@ class Portrait extends StatelessWidget {
             child: _badge(size * 0.38, Sea.teal, Icon(locked ? Icons.lock_rounded : Icons.add_rounded, color: Colors.white, size: size * 0.26)),
           ),
         if (online) Positioned(left: size * 0.03, top: size * 0.07, child: _badge(size * 0.2, const Color(0xFF5CCB6B), null)),
-        if (chief) Positioned(left: size * 0.6, top: -size * 0.13, child: IgnorePointer(child: Transform.rotate(angle: 0.38, child: GameIcon('casquette', size: size * 0.5)))),
+        if (chief) Positioned(left: size * 0.6, top: -size * 0.22, child: IgnorePointer(child: Transform.rotate(angle: 0.38, child: GameIcon('casquette', size: size * 0.5)))),
         if (leave) Positioned(left: -3, top: -3, child: _badge(size * 0.28, Sea.coral, Icon(Icons.close_rounded, color: Colors.white, size: size * 0.18))),
         if (label case final name?)
           Positioned(
-            left: -7,
-            right: -7,
+            left: -11,
+            right: -11,
             top: size - font * 1.15,
             child: Center(
               child: Container(
