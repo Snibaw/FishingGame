@@ -4498,7 +4498,7 @@ class DiveGame extends FlameGame {
       !f.s.boss && !f.mount && !stats.cards.known.contains(f.s.id) && !caughtFish.any((c) => c.s.id == f.s.id);
 
   /// Carte « Sonar » : une grosse flèche vers chaque espèce qui manque au bestiaire (la plus proche de chaque,
-  /// deux au plus), et une pastille au-dessus du poisson quand il est là. Les variantes n'ont que leur étoile.
+  /// deux au plus), et une pastille au-dessus du poisson quand il est là. Les variantes ont leur étoile.
   void _drawSonar(Canvas canvas, double w, double h) {
     final lv = stats.cards.sonarLevel;
     final hook = Offset(hookX, hookY - camY);
@@ -4523,15 +4523,21 @@ class DiveGame extends FlameGame {
         _sonarArrow(canvas, hook, p, color, 34, i == 0 ? tr('Nouveau !', 'New!') : null, w, h);
       }
     }
-    // Niveau 5 : les coffres aussi, d'une petite flèche, quand il n'y a rien de nouveau autour.
+    // Niveau 5 : quand aucune espèce nouvelle n'est à portée, une petite flèche vers la variante qui manque.
+    // Jamais vers les coffres ni les bouteilles : une flèche annonce toujours une nouveauté (Romain, 23/12).
     if (lv >= 5 && targets.isEmpty) {
-      for (final c in chests) {
-        final p = Offset(c.x, c.y - camY);
-        final d = (p - hook).distance;
-        if (c.taken || d > range || d < stats.lightRadius) continue;
-        _sonarArrow(canvas, hook, p, const Color(0xFFFFE9B0), 18, null, w, h);
-        break;
+      SwimmingFish? best;
+      var bestD = range;
+      for (final f in fishes) {
+        if (f.s.boss || f.mount || f.y < hookY - 30 || !_isNewVariant(f)) continue;
+        if (caughtFish.any((c) => c.s.id == f.s.id && c.variant == f.variant)) continue;
+        final d = (Offset(f.x, f.y - camY) - hook).distance;
+        // Dans la lumière, son étoile suffit.
+        if (d < stats.lightRadius || d > bestD) continue;
+        best = f;
+        bestD = d;
       }
+      if (best != null) _sonarArrow(canvas, hook, Offset(best.x, best.y - camY), best.variant.color, 18, null, w, h);
     }
   }
 

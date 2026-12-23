@@ -315,7 +315,7 @@ const List<CardDef> allCards = [
     Tr('En plus, une étoile marque les variantes que tu n\'as pas encore.', 'Plus, a star marks the variants you don\'t have yet.'),
     Tr('Les flèches et l\'étoile, avec une portée plus longue (+50 %).', 'Arrows and star, with a longer range (+50%).'),
     Tr('La flèche prend aussi la couleur de la rareté du poisson.', 'The arrow also takes the color of the fish\'s rarity.'),
-    Tr('Quand rien n\'est nouveau autour, une petite flèche mène au coffre le plus proche.', 'When nothing around is new, a small arrow leads to the nearest chest.'),
+    Tr('Sans espèce nouvelle autour, une petite flèche mène aux variantes que tu n\'as pas encore.', 'With no new species around, a small arrow leads to variants you don\'t have yet.'),
   ]),
   CardDef('poumons_acier', Tr('Poumons d\'acier', 'Lungs of Steel'), CardFamily.bonus, CardRarity.commune, Tr('+{v} s sous l\'eau.', '+{v} s underwater.'), v: [4, 8, 12, 14, 16]),
   CardDef('lampe_frontale', Tr('Lampe frontale', 'Headlamp'), CardFamily.bonus, CardRarity.commune, Tr('+{v} % de lumière autour de l\'hameçon.', '+{v}% light around the hook.'),
