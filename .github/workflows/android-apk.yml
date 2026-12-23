@@ -21,6 +21,8 @@ concurrency:
 
 jobs:
   build:
+    # Le numéro de version apparaît ainsi dans le mail « Run failed » de GitHub.
+    name: Android build-${{ github.run_number }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

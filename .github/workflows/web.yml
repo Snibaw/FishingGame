@@ -18,6 +18,8 @@ concurrency:
 
 jobs:
   publish:
+    # Le numéro de version apparaît ainsi dans le mail « Run failed » de GitHub.
+    name: Site web-${{ github.run_number }}
     runs-on: ubuntu-latest
     env:
       WRANGLER_SEND_METRICS: "false"
