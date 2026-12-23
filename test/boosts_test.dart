@@ -137,7 +137,8 @@ void main() {
   });
 
   test('Turbo et Coup de plomb emmènent loin', () {
-    final g = _game(0, 850);
+    // Parti assez haut pour que la ligne ne soit pas au bout avant la fin de la mesure.
+    final g = _game(0, 500);
     g.stats.cards.bosses = false;
     var from = _depth(g);
     expect(g.boosts.dive(300), isTrue);
@@ -147,7 +148,7 @@ void main() {
     from = _depth(g);
     g.usePowerForTest(g.slots.last);
     _run(g, 5);
-    expect(_depth(g) - from, greaterThan(280));
+    expect(_depth(g) - from, greaterThan(380));
   });
 
   test('géant et portails emmènent plus bas, la salle au trésor donne des pièces', () {
