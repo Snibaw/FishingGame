@@ -11,7 +11,7 @@ TextStyle gameText(double size, Color color, {double height = 1.15}) =>
     TextStyle(fontFamily: 'serif', fontWeight: FontWeight.w900, fontSize: size, color: color, height: height);
 
 /// Le cadrage de chaque marin de skin : milieu de la tête (compté depuis le coin du corps) et côté du carré montré,
-/// en points de son image. Les têtes ont ainsi toutes la même taille et sont toutes au milieu.
+/// en points de son image. Après un changement, relancer tool/notif_art.py (notifications). Les têtes ont ainsi toutes la même taille et sont toutes au milieu.
 const _faces = <String, (double, double, double)>{
   'ado': (55, 49, 112),
   'astral': (80, 56, 134),

@@ -73,7 +73,8 @@ class Notifier {
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails('flotte', tr('Le port', 'The Port'),
               channelDescription: tr('Quand tout est prêt à récolter', 'When everything is ready to collect'),
-              importance: Importance.defaultImportance, largeIcon: const DrawableResourceAndroidBitmap('ic_jeu'), color: const Color(0xFF0E5C8C)),
+              importance: Importance.defaultImportance, largeIcon: const DrawableResourceAndroidBitmap('notif_port'), color: const Color(0xFF0E9E92),
+              styleInformation: const BigPictureStyleInformation(DrawableResourceAndroidBitmap('notif_port'), hideExpandedLargeIcon: true)),
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       );

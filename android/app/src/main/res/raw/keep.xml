@@ -1,3 +1,3 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Icône de notification chargée par son nom : à garder malgré la réduction des ressources. -->
-<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/ic_notif,@drawable/ic_jeu" />
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/ic_notif,@drawable/ic_jeu,@drawable/visage_*,@drawable/notif_*" />

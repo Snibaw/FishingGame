@@ -13,7 +13,7 @@ async function sha256(text) {
 
 /// Le marin que les autres doivent voir : celui du skin choisi, sinon celui du bateau (comme lib/game/boat_painter.dart).
 const OWN_SAILORS = ['pirate', 'banquise', 'volcan', 'astral'];
-const worn = ({ k, p }) => (typeof p === 'string' && p !== 'marin' ? p.slice(0, 20) : OWN_SAILORS.includes(k) ? k : 'classique');
+export const worn = ({ k, p }) => (typeof p === 'string' && p !== 'marin' ? p.slice(0, 20) : OWN_SAILORS.includes(k) ? k : 'classique');
 
 /// La salle de l'équipage : qui est dans le groupe, pour les quatre places du cadre « Coop ». null : personne.
 export async function coopRoster(env, crew) {

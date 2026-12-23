@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../game/flag_painter.dart';
 import '../game/notifier.dart';
 import '../lang.dart';
 import 'online.dart';
@@ -63,6 +66,29 @@ class Push {
       debugPrint('Notifications non enregistrées : $e');
     } finally {
       _busy = false;
+    }
+  }
+
+  static CrewFlag? _flag;
+
+  /// Garde sur le téléphone l'image du fanion : la notification d'un message d'équipage le montre, jeu fermé compris.
+  static Future<void> keepFlag(CrewFlag flag) async {
+    if (kIsWeb || flag == _flag) return;
+    try {
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      canvas.drawColor(const Color(0xFFD9F6FB), BlendMode.src);
+      drawFlag(canvas, const Offset(30, 52), const Size(132, 88), flag);
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(192, 192);
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      picture.dispose();
+      image.dispose();
+      if (png == null) return;
+      await _channel.invokeMethod<void>('flag', png.buffer.asUint8List());
+      _flag = flag;
+    } catch (e) {
+      debugPrint('Fanion non gardé : $e');
     }
   }
 

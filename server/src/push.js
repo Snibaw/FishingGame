@@ -1,3 +1,4 @@
+import { worn } from './coop.js';
 import { json, readBody, Refusal } from './http.js';
 
 /// Notifications Android, envoyées par Firebase. Sans le secret FCM_SERVICE_ACCOUNT (la clé du compte de service),
@@ -49,7 +50,13 @@ export async function notify(env, me, to, kind, text = '') {
        AND NOT EXISTS (SELECT 1 FROM crew_blocks b WHERE b.player_id = d.player_id AND b.blocked_id = ?)`,
     ).bind(...to, me.id).all();
     if (!results.length) return false;
-    const sending = send(env, account, results, kind, me.name, text).catch((e) => console.error('notification', e));
+    // Ce que la notification montre : le marin de l'expéditeur, et le nom de son équipage.
+    const who = await env.DB.prepare(
+      `SELECT f.look, c.name AS crew FROM players p LEFT JOIN profiles f ON f.player_id = p.id
+       LEFT JOIN crew_members m ON m.player_id = p.id LEFT JOIN crews c ON c.id = m.crew_id WHERE p.id = ?`,
+    ).bind(me.id).first();
+    const shown = { from: me.name, text, face: worn(who?.look ? JSON.parse(who.look) : {}), crew: who?.crew ?? '' };
+    const sending = send(env, account, results, kind, shown).catch((e) => console.error('notification', e));
     await (env.later ? env.later(sending) : sending);
     return true;
   } catch (e) {
@@ -59,22 +66,22 @@ export async function notify(env, me, to, kind, text = '') {
   }
 }
 
-function words(kind, lang, from, text) {
+function words(kind, lang, { from, text, crew }) {
   const en = lang === 'en';
-  if (kind === 'invite') return ['Coop', en ? `${from} invites you to co-op` : `${from} t'invite en coop`];
-  if (kind === 'team') return [`${from} · ${en ? 'Crew' : 'Équipage'}`, text];
+  if (kind === 'invite') return en ? [`${from} invites you to co-op`, 'Tap to join'] : [`${from} t'invite en coop`, 'Touche pour rejoindre'];
+  if (kind === 'team') return [crew || (en ? 'Crew' : 'Équipage'), `${from}${en ? '' : ' '}: ${text}`];
   return [from, text];
 }
 
-async function send(env, account, devices, kind, from, text) {
+async function send(env, account, devices, kind, shown) {
   const auth = `Bearer ${await accessToken(account)}`;
   await Promise.all(devices.map(async (d) => {
-    const [title, body] = words(kind, d.lang, from, text);
+    const [title, body] = words(kind, d.lang, shown);
     // Des données seules : c'est le jeu qui dessine la notification (android/…/Push.kt).
     const r = await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
       method: 'POST',
       headers: { authorization: auth, 'content-type': 'application/json' },
-      body: JSON.stringify({ message: { token: d.token, data: { k: kind, from, title, body }, android: { priority: 'HIGH', ttl: `${KINDS[kind]}s` } } }),
+      body: JSON.stringify({ message: { token: d.token, data: { k: kind, from: shown.from, face: shown.face, text: shown.text, title, body }, android: { priority: 'HIGH', ttl: `${KINDS[kind]}s` } } }),
     });
     // Jeu désinstallé : cette adresse ne servira plus.
     if (r.status === 404) await env.DB.prepare('DELETE FROM push_devices WHERE token = ?').bind(d.token).run();

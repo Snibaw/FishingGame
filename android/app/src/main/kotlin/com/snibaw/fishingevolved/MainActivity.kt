@@ -15,6 +15,10 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "token" -> Push.token(applicationContext) { result.success(it) }
                 "opened" -> result.success(opened())
+                "flag" -> {
+                    (call.arguments as? ByteArray)?.let { runCatching { Push.keepFlag(applicationContext, it) } }
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
