@@ -7,6 +7,7 @@ import '../data/endgame.dart';
 import '../data/road.dart';
 import '../game/feel.dart';
 import '../state/player.dart';
+import 'endgame_sheets.dart';
 import 'theme.dart';
 import 'voie_screen.dart';
 
@@ -37,9 +38,11 @@ class _Ascension extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = player;
     final need = p.currentAscensionLevel;
-    final ready = p.level >= need;
+    final leveled = p.level >= need, locked = p.ascensionNeedsBathyscaphe;
+    final ready = p.canAscend;
+    final stage = p.bathyscapheStageRequired;
     // En dessous du niveau demandé, on montre ce que donnerait le premier palier.
-    final at = ready ? p.level : need;
+    final at = leveled ? p.level : need;
     final pearls = (p.pearlsAt(at) * p.pearlGainMult).round();
     final chest = nextBigChest(p.bestLevelEver), left = chest - p.bestLevelEver;
     final now = p.ascensionGoldMult, after = now + 0.5 + p.pendingAscensionBossBonus;
@@ -56,6 +59,27 @@ class _Ascension extends StatelessWidget {
             const SizedBox(height: 10),
             _Climb(player: p, need: need),
             const SizedBox(height: 14),
+            if (locked) ...[
+              Container(
+                padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
+                decoration: Sea.row(0, rare: true),
+                child: Column(children: [
+                  Row(children: [
+                    const GameIcon('bathyscaphe', size: 44),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                          tr('Pour passer à l\'ascension ${p.ascensions + 1}, il te faut le bathyscaphe au niveau $stage (tu as le niveau ${p.bathyscapheStage}).',
+                              'To reach ascension ${p.ascensions + 1}, you need the bathyscaphe at level $stage (yours is level ${p.bathyscapheStage}).'),
+                          style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 14.5)),
+                    ),
+                  ]),
+                  const SizedBox(height: 8),
+                  RopeButton(label: tr('Voir le bathyscaphe', 'See the bathyscaphe'), width: 250, height: 50, fontSize: 17, onTap: () => showBathyscapheSheet(context, p)),
+                ]),
+              ),
+              const SizedBox(height: 10),
+            ],
             // Les gains, en grand.
             Row(children: [
               _Prize(icon: 'pearl', value: '+${shortNumber(pearls)}', label: tr('perles', 'pearls')),
@@ -160,7 +184,11 @@ class _Ascension extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
           child: RopeButton(
-            label: ready ? tr('Faire l\'ascension', 'Ascend') : tr('Niveau $need requis', 'Level $need required'),
+            label: ready
+                ? tr('Faire l\'ascension', 'Ascend')
+                : leveled
+                    ? tr('Bathyscaphe $stage requis', 'Bathyscaphe $stage required')
+                    : tr('Niveau $need requis', 'Level $need required'),
             width: 280,
             height: 58,
             fontSize: 20,

@@ -698,6 +698,15 @@ class Player extends ChangeNotifier {
   /// Niveau requis pour la prochaine ascension : 25 + somme(10 * n) pour n = 1..asc.
   int get currentAscensionLevel => ascensionLevelFor(ascensions);
 
+  /// Étape de Bathyscaphe exigée pour la prochaine ascension : elle bloque la dernière avant que l'étape
+  /// suivante devienne achetable (19 → 20, 24 → 25, 29 → 30, 34 → 35). Les ascensions déjà faites restent acquises.
+  int get bathyscapheStageRequired => bathyscapheMinAsc.where((a) => ascensions >= a + 4).length;
+
+  bool get ascensionNeedsBathyscaphe => bathyscapheStage < bathyscapheStageRequired;
+
+  /// Niveau atteint et Bathyscaphe à jour.
+  bool get canAscend => level >= currentAscensionLevel && !ascensionNeedsBathyscaphe;
+
   /// Perles gagnées en faisant l'ascension maintenant.
   int get pearlsForAscension => (pearlsAt(level) * pearlGainMult).round();
 
@@ -737,7 +746,7 @@ class Player extends ChangeNotifier {
 
   /// Repart au niveau 1 : on perd l'or, l'XP et la canne ; on garde les cartes, le bestiaire, les monuments et l'aquarium.
   void ascend({Voie? path}) {
-    if (level < currentAscensionLevel) return;
+    if (!canAscend) return;
     // Les cales pleines ne sont pas perdues : elles comptent dans le cycle qui se termine.
     for (final b in fleet.values) {
       collectBoat(b, save: false);

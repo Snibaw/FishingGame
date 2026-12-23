@@ -997,8 +997,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     for (var w = 1; w < Player.playableWorlds; w++) {
       if (player.worldUnlocked(w) && player.bestDepthOf(w) == 0) return tr('Plonge dans ce nouveau monde : ${Player.worldNames[w]}', 'Dive into this new world: ${Player.worldNames[w]}');
     }
-    if (player.level >= player.currentAscensionLevel) return tr('Fais ton ascension', 'Do your ascension');
+    if (player.canAscend) return tr('Fais ton ascension', 'Do your ascension');
     if (player.ascensions >= 10 && player.canBuyBathyscaphe()) return tr('Améliore ton bathyscaphe (Port)', 'Upgrade your bathyscaphe (Port)');
+    if (player.level >= player.currentAscensionLevel && player.ascensionNeedsBathyscaphe) {
+      return tr('Bathyscaphe niveau ${player.bathyscapheStageRequired} requis pour ton ascension (Port)', 'Bathyscaphe level ${player.bathyscapheStageRequired} needed to ascend (Port)');
+    }
     if (player.abyssUnlocked && record < 4000) return tr('Descends à 4000 m dans les grands fonds', 'Dive to 4000 m in the deep');
     if (player.apexMode && player.apexRemaining > 0) {
       return tr('Bats les boss Apex : encore ${player.apexRemaining}', 'Beat the Apex bosses: ${player.apexRemaining} left');

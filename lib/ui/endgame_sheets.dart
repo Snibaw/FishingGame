@@ -2282,6 +2282,10 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                           tr('Ouvre $worldLabel de 2000 à 4000 m', 'Opens ${worldLabel.replaceFirst('The ', 'the ')} from 2000 to 4000 m'),
                           style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 12),
                         ),
+                        Text(
+                          tr('Obligatoire pour passer à l\'ascension ${nextAsc + 5}', 'Required to reach ascension ${nextAsc + 5}'),
+                          style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800, fontSize: 12),
+                        ),
                         const SizedBox(height: 10),
                         _reqRow(
                           ok: p.ascensions >= nextAsc,
