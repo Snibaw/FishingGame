@@ -641,7 +641,7 @@ class DiveGame extends FlameGame {
   BossResult? _bossResult;
 
   void _bossOver(SwimmingFish f, {required bool won, required int errors}) {
-    CrashReport.note('après un combat de boss');
+    CrashReport.note('fin du combat de boss');
     // Il s'échappe en poussant son cri.
     if (!won && f.s.boss) Feel.cry(bossCry(f.s));
     if (!f.s.boss || f.wanderer) return;
@@ -3048,7 +3048,7 @@ class DiveGame extends FlameGame {
   /// Combat d'un boss : une mécanique par palier de chaque monde.
   void _startBoss(SwimmingFish f) {
     _foe = f.s;
-    CrashReport.note('combat ${f.s.id}${f.wanderer ? ' errant' : ''} à ${(hookY / ppm).round()} m');
+    CrashReport.note('combat ${f.s.id}${f.wanderer ? ' errant' : ''} (${(hookY / ppm).round()} m)');
     Feel.cry(bossCry(f.s));
     _bossSeconds = 0;
     _inverted = false;
