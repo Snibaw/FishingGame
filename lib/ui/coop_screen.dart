@@ -468,7 +468,7 @@ class _CoopScreenState extends State<CoopScreen> {
                     CharacterPicture(_faceOf(n), size: 64),
                     Row(mainAxisSize: MainAxisSize.min, children: [
                       if (room.mates.skip(1).any((m) => m.name == n && m.ready)) const Icon(Icons.check_circle_rounded, color: Sea.tealShadow, size: 16),
-                      Text(n == room.me ? tr('Toi', 'You') : n, style: TextStyle(color: Color.lerp(coopColors[i], Sea.ink, 0.45), fontWeight: FontWeight.w900, fontSize: 13)),
+                      Flexible(child: Text(n == room.me ? tr('Toi', 'You') : n, textAlign: TextAlign.center, style: TextStyle(color: Color.lerp(coopColors[i], Sea.ink, 0.45), fontWeight: FontWeight.w900, fontSize: 13))),
                     ]),
                   ]),
               ]),
