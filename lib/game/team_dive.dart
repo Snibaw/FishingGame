@@ -45,6 +45,9 @@ class _FightShare {
   String? holder;
   final held = <String, Offset>{};
 
+  /// L'heure du dernier toucher de chacun dans le combat.
+  final seen = <String, double>{};
+
   /// Les touchers des autres, à montrer un instant : (qui, où, quand).
   final taps = <(String, Offset, double)>[];
 
@@ -66,16 +69,20 @@ class _FightShare {
 const _teamColors = [Color(0xFFFFD23F), Color(0xFF80DEEA), Color(0xFFFF8A80), Color(0xFFB9F6CA)];
 
 extension DiveTeam on DiveGame {
-  /// Là où l'hameçon veut aller : la moyenne des doigts posés.
+  /// Là où l'hameçon veut aller : à plusieurs, la moyenne des doigts posés, hôte compris, à parts égales.
+  /// Qui ne touche pas ne compte pas ; personne : l'hameçon reste où il allait.
   double get aim {
     if (helpers.isEmpty) return targetX;
-    var sum = targetX, n = 1;
+    var sum = finger ? targetX : 0.0, n = finger ? 1 : 0;
     for (final h in helpers.values) {
       // Sans nouvelles depuis un instant, le doigt ne compte plus.
       if (!h.down || clock - h.at > 1.2) continue;
       sum += (h.x * size.x).clamp(14.0, size.x - 14.0);
       n++;
     }
+    if (n == 0) return targetX;
+    // Sans le doigt de l'hôte, on retient où le groupe allait, pour y rester quand tout le monde lève le doigt.
+    if (!finger) targetX = sum / n;
     return sum / n;
   }
 
@@ -109,6 +116,7 @@ extension DiveTeam on DiveGame {
       ..time = 0
       ..holder = null
       ..held.clear()
+      ..seen.clear()
       ..taps.clear()
       ..fingers.clear();
     sharedFight = false;
@@ -154,8 +162,14 @@ extension DiveTeam on DiveGame {
     }
     // Où sont l'hameçon et la caméra à la première image (ils ont pu bouger depuis le départ du combat).
     if (s.time == 0) s.head['now'] = [hookX, hookY, camY];
-    // Un invité parti en tenant le geste le rend.
-    if (s.holder != null && s.holder != '' && !helpers.containsKey(s.holder)) s.holder = null;
+    // Un invité parti, ou dont le « doigt levé » s'est perdu, rend le geste : sinon il bloquerait les autres.
+    for (final who in {?s.holder, ...s.held.keys}) {
+      if (who.isEmpty) continue;
+      final h = helpers[who];
+      if (h == null || (!h.down || clock - h.at > 1.2) && clock - (s.seen[who] ?? 0) > 1) {
+        _fightInput(who, 'u', s.fingers[who] ?? Offset.zero);
+      }
+    }
     s.time += dt;
     // « f » : une image. (« u » est le doigt levé : les confondre faisait diverger les combats.)
     s.log.add(['f', dt]);
@@ -169,6 +183,7 @@ extension DiveTeam on DiveGame {
     final s = _share;
     var p = Offset((at.dx * 10).round() / 10, (at.dy * 10).round() / 10);
     var k = kind;
+    s.seen[who] = clock;
     // Son doigt, pour le montrer aux autres, que le toucher compte ou non.
     final up = kind == 'u';
     if (up) {
