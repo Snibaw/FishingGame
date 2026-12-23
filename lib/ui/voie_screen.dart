@@ -43,7 +43,7 @@ class _VoieScreen extends StatefulWidget {
 }
 
 class _VoieScreenState extends State<_VoieScreen> with TickerProviderStateMixin {
-  late final AnimationController _in = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..forward();
+  late final AnimationController _in = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..forward();
   late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(seconds: 20))..repeat();
 
   /// La voie confirmée grandit, les deux autres s'en vont.
@@ -149,9 +149,10 @@ class _VoieScreenState extends State<_VoieScreen> with TickerProviderStateMixin 
     );
   }
 
-  /// Une voie : elle arrive par le côté, l'une après l'autre.
+  /// Une voie : elle arrive par le côté, l'une après l'autre. Décalage et durée tiennent dans l'animation
+  /// pour chaque carte (0,15 × 3 + 0,5 ≤ 1), sinon la dernière s'arrête à côté de sa place.
   Widget _card(int i, Voie v, double out) {
-    final enter = Curves.easeOutBack.transform(((_in.value - 0.15 * i) / 0.6).clamp(0.0, 1.0));
+    final enter = Curves.easeOutBack.transform(((_in.value - 0.15 * i) / 0.5).clamp(0.0, 1.0));
     final on = _picked == v;
     final gone = on ? 0.0 : out;
     final side = i.isEven ? -1.0 : 1.0;

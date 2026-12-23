@@ -202,11 +202,14 @@ class _Climb extends StatelessWidget {
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           const GameIcon('ascension', size: 40),
           const SizedBox(width: 10),
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(tr('Niveau ${player.level} sur $need', 'Level ${player.level} of $need'), style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900, height: 1.05)),
-            Text(n == 0 ? tr('Première ascension', 'First ascension') : tr('Déjà $n faite${n > 1 ? 's' : ''}', 'Already done $n time${n > 1 ? 's' : ''}'),
-                style: const TextStyle(color: Color(0xDDFFFFFF), fontSize: 14, fontWeight: FontWeight.w700)),
-          ]),
+          // Avec de grands niveaux, le texte rétrécit pour rester dans la case.
+          Flexible(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              FitText(tr('Niveau ${player.level} sur $need', 'Level ${player.level} of $need'), style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900, height: 1.05)),
+              Text(n == 0 ? tr('Première ascension', 'First ascension') : tr('Déjà $n faite${n > 1 ? 's' : ''}', 'Already done $n time${n > 1 ? 's' : ''}'),
+                  style: const TextStyle(color: Color(0xDDFFFFFF), fontSize: 14, fontWeight: FontWeight.w700)),
+            ]),
+          ),
         ]),
         const SizedBox(height: 12),
         ProgressLine(value: player.level / need, color: Sea.gold, height: 12),
