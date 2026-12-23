@@ -879,7 +879,7 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
       if (b.airSec > 0) (tr('Air de plongée', 'Dive air'), '+${b.airSec.toStringAsFixed(b.airSec % 1 == 0 ? 0 : 1).dec} s', const Color(0xFF4FC3F7)),
       if (b.descentPct > 0) (tr('Vitesse de descente', 'Descent speed'), '+${b.descentPct.round()}$pct', const Color(0xFF81D4FA)),
       if (b.freeHits > 0) (tr('Chocs ignorés', 'Ignored hits'), '+${b.freeHits}', const Color(0xFF4FC3F7)),
-      if (b.bossLootPct > 0) (tr('Butin des boss', 'Boss loot'), '+${b.bossLootPct.round()}$pct', const Color(0xFFFF7043)),
+      if (b.bossLootPct > 0) (tr('Or et écailles des boss', 'Boss gold and scales'), '+${b.bossLootPct.round()}$pct', const Color(0xFFFF7043)),
       if (b.bossPearls > 0) (tr('Perles par boss', 'Pearls per boss'), '+${b.bossPearls}', const Color(0xFFFFAB91)),
       if (b.extraPowerUses > 0) (tr('Utilisations pouvoir', 'Power uses'), '+${b.extraPowerUses}', const Color(0xFFFF8A65)),
       if (b.fleetPct > 0) (tr('Or de la flotte', 'Fleet gold'), '+${b.fleetPct.round()}$pct', const Color(0xFF66BB6A)),

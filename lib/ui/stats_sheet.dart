@@ -85,7 +85,7 @@ List<Widget> _bonuses(Player p) {
       (tr('Variantes', 'Variants'), _x(fx.variantLuck)),
       ('Mutations', _x(fx.mutationLuck)),
       (tr('Coffres', 'Chests'), _x(fx.chestChance)),
-      (tr('Butin des boss', 'Boss loot'), _x(fx.bossLoot)),
+      (tr('Or et écailles des boss', 'Boss gold and scales'), _x(fx.bossLoot)),
       if (cb.bossPearls > 0) (tr('Perles par boss', 'Pearls per boss'), '+${cb.bossPearls}'),
       (tr('Choix par tirage', 'Choices per draw'), '${3 + fx.extraChoices + cb.extraChoices}'),
     ]),

@@ -937,11 +937,29 @@ class Player extends ChangeNotifier {
     return true;
   }
 
-  /// 10 emplacements, +2 par ascension (+1 avec la Statue du Kraken, +1 toutes les 3 ★).
+  /// Jamais plus d'emplacements que de cartes qui peuvent servir : celles de tous les mondes, celles d'un seul
+  /// monde (les autres n'y font rien), et les cartes de coop ou retirées que le joueur possède.
+  int get maxCardSlots {
+    final perWorld = <int, int>{};
+    var common = 0;
+    for (final c in allCards) {
+      if (!usesSlot(c)) continue;
+      if (c.coop != null || c.retired) {
+        if (cards.contains(c.id)) common++;
+      } else if (c.world case final w?) {
+        perWorld[w] = (perWorld[w] ?? 0) + 1;
+      } else {
+        common++;
+      }
+    }
+    return common + perWorld.values.fold<int>(0, max);
+  }
+
+  /// 10 emplacements, +2 par ascension (+1 avec la Statue du Kraken, +1 toutes les 3 ★), jusqu'à [maxCardSlots].
   int get cardSlots {
     final k = monumentLevel(Monument.statueKraken);
     final krakenBonus = k <= 0 ? 0 : 1 + (k - 1) ~/ 3;
-    final slots = 10 + 2 * ascensions + krakenBonus + constellationBonuses.cardSlots;
+    final slots = min(10 + 2 * ascensions + krakenBonus + constellationBonuses.cardSlots, maxCardSlots);
     return oaths.contains(Oath.mainLegere) ? min(Oath.lightHandSlots, slots) : slots;
   }
 

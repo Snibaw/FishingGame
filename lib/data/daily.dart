@@ -86,7 +86,7 @@ enum Bait {
   tresor(Tr('Appât à trésors', 'Treasure bait'), Tr('Trois fois plus de coffres et de bouteilles', 'Three times more chests and bottles'), 25),
   duJour(Tr('Appât du jour', 'Bait of the day'), Tr('Le poisson du jour se montre beaucoup plus souvent', 'The fish of the day shows up much more often'), 20),
   experience(Tr('Appât d\'expérience', 'Experience bait'), Tr('+50 % d\'XP pendant la plongée', '+50% XP during the dive'), 25),
-  boss(Tr('Appât de boss', 'Boss bait'), Tr('Le prochain boss battu donne +50 % de butin', 'The next boss you beat drops +50% loot'), 60),
+  boss(Tr('Appât de boss', 'Boss bait'), Tr('Le prochain boss battu donne +50 % d\'or et d\'écailles', 'The next boss you beat drops +50% gold and scales'), 60),
   oxygene(Tr('Bouteille d\'oxygène', 'Oxygen tank'), Tr('+10 s d\'air pour la plongée', '+10 s of air for the dive'), 30),
   pile(Tr('Pile', 'Battery'), Tr('Une utilisation de pouvoir en plus pendant la plongée', 'One more power use during the dive'), 40);
 

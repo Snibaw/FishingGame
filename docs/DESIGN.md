@@ -115,7 +115,8 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Mondes :** la mer, la mer préhistorique, les mers volcaniques, la mer astrale. Chacun a ses poissons, ses
   boss, sa canne et son or. Aucun autre monde n'est prévu. Après une ascension, les mondes 2, 3 et 4 se
   rouvrent aux niveaux 50, 100 et 250.
-- **Cartes :** cinq niveaux au plus, montés avec des doublons et des perles. 10 emplacements, plus 2 par ascension.
+- **Cartes :** cinq niveaux au plus, montés avec des doublons et des perles. 10 emplacements, plus 2 par ascension, sans jamais dépasser le
+  nombre de cartes qui peuvent servir en même temps (58, plus les cartes de coop possédées).
   Une carte de zone ou de famille sert dans les quatre mondes.
 - **Ferrage :** une espèce à 3 étoiles de maîtrise se ferre d’un seul geste (prise éclair). Sans sortir de la zone, prise parfaite :
   +25 % d’or. À 4 étoiles, la prise éclair est toujours parfaite. Après la plongée, le bilan complet (une fenêtre

@@ -217,7 +217,7 @@ class ConstellationNode {
     if (airSec > 0) out.add(tr('+${n(airSec)} s d\'air', '+${n(airSec)} s of air'));
     if (descentPct > 0) out.add(tr('+${n(descentPct)} % de vitesse de descente', '+${n(descentPct)}% descent speed'));
     if (freeHits > 0) out.add(tr('+$freeHits choc${freeHits > 1 ? 's' : ''} ignoré${freeHits > 1 ? 's' : ''}', '+$freeHits ignored hit${freeHits > 1 ? 's' : ''}'));
-    if (bossLootPct > 0) out.add(tr('+${n(bossLootPct)} % de butin des boss', '+${n(bossLootPct)}% boss loot'));
+    if (bossLootPct > 0) out.add(tr('+${n(bossLootPct)} % d\'or et d\'écailles des boss', '+${n(bossLootPct)}% boss gold and scales'));
     if (bossPearls > 0) out.add(tr('+$bossPearls perle${bossPearls > 1 ? 's' : ''} par boss vaincu', '+$bossPearls pearl${bossPearls > 1 ? 's' : ''} per boss beaten'));
     if (fleetPct > 0) out.add(tr('+${n(fleetPct)} % d\'or de la flotte', '+${n(fleetPct)}% fleet gold'));
     if (variantPct > 0) out.add(tr('+${n(variantPct)} % de chance de variante', '+${n(variantPct)}% variant chance'));
@@ -531,21 +531,21 @@ List<ConstellationNode> _buildConstellationTree() {
       _MinorSpec(Tr('Air éternel', 'Eternal Air'), Tr('+3 s d\'air', '+3 s of air'), air: 3),
     ],
     ConstellationSector.chasse: [
-      _MinorSpec(Tr('Œil affûté', 'Sharp Eye'), Tr('+4 % de butin des boss', '+4% boss loot'), bossLoot: 4),
+      _MinorSpec(Tr('Œil affûté', 'Sharp Eye'), Tr('+4 % d\'or et d\'écailles des boss', '+4% boss gold and scales'), bossLoot: 4),
       _MinorSpec(Tr('Griffe d\'écume', 'Foam Claw'), Tr('+2 % d\'XP de pêche', '+2% fishing XP'), xp: 2),
-      _MinorSpec(Tr('Flair marin', 'Sea Instinct'), Tr('+4 % de butin des boss', '+4% boss loot'), bossLoot: 4),
-      _MinorSpec(Tr('Pointe de harpon', 'Harpoon Tip'), Tr('+5 % de butin des boss', '+5% boss loot'), bossLoot: 5),
-      _MinorSpec(Tr('Cri du large', 'Call of the Open Sea'), Tr('+3 % d\'XP et +2 % boss', '+3% XP and +2% boss'), xp: 3, bossLoot: 2),
-      _MinorSpec(Tr('Trophée naissant', 'Budding Trophy'), Tr('+5 % de butin des boss', '+5% boss loot'), bossLoot: 5),
-      _MinorSpec(Tr('Dent de requin', 'Shark Tooth'), Tr('+5 % de butin des boss', '+5% boss loot'), bossLoot: 5),
+      _MinorSpec(Tr('Flair marin', 'Sea Instinct'), Tr('+4 % d\'or et d\'écailles des boss', '+4% boss gold and scales'), bossLoot: 4),
+      _MinorSpec(Tr('Pointe de harpon', 'Harpoon Tip'), Tr('+5 % d\'or et d\'écailles des boss', '+5% boss gold and scales'), bossLoot: 5),
+      _MinorSpec(Tr('Cri du large', 'Call of the Open Sea'), Tr('+3 % d\'XP et +2 % or/écailles boss', '+3% XP and +2% boss gold/scales'), xp: 3, bossLoot: 2),
+      _MinorSpec(Tr('Trophée naissant', 'Budding Trophy'), Tr('+5 % d\'or et d\'écailles des boss', '+5% boss gold and scales'), bossLoot: 5),
+      _MinorSpec(Tr('Dent de requin', 'Shark Tooth'), Tr('+5 % d\'or et d\'écailles des boss', '+5% boss gold and scales'), bossLoot: 5),
       _MinorSpec(Tr('Trace du géant', 'Giant\'s Trail'), Tr('+3 % d\'XP de pêche', '+3% fishing XP'), xp: 3),
-      _MinorSpec(Tr('Écaille royale', 'Royal Scale'), Tr('+6 % de butin des boss', '+6% boss loot'), bossLoot: 6),
-      _MinorSpec(Tr('Chasse vive', 'Lively Hunt'), Tr('+4 % boss et +2 % écailles', '+4% boss and +2% scales'), bossLoot: 4, scale: 2),
-      _MinorSpec(Tr('Sceau du titan', 'Titan\'s Seal'), Tr('+6 % de butin des boss', '+6% boss loot'), bossLoot: 6),
-      _MinorSpec(Tr('Traque abyssale', 'Abyssal Pursuit'), Tr('+6 % de butin des boss', '+6% boss loot'), bossLoot: 6),
-      _MinorSpec(Tr('Rage maîtrisée', 'Tamed Rage'), Tr('+4 % boss et +3 % XP', '+4% boss and +3% XP'), bossLoot: 4, xp: 3),
-      _MinorSpec(Tr('Trophée d\'or', 'Golden Trophy'), Tr('+7 % de butin des boss', '+7% boss loot'), bossLoot: 7),
-      _MinorSpec(Tr('Fléau des géants', 'Bane of Giants'), Tr('+7 % de butin des boss', '+7% boss loot'), bossLoot: 7),
+      _MinorSpec(Tr('Écaille royale', 'Royal Scale'), Tr('+6 % d\'or et d\'écailles des boss', '+6% boss gold and scales'), bossLoot: 6),
+      _MinorSpec(Tr('Chasse vive', 'Lively Hunt'), Tr('+4 % or/écailles boss et +2 % écailles', '+4% boss gold/scales and +2% scales'), bossLoot: 4, scale: 2),
+      _MinorSpec(Tr('Sceau du titan', 'Titan\'s Seal'), Tr('+6 % d\'or et d\'écailles des boss', '+6% boss gold and scales'), bossLoot: 6),
+      _MinorSpec(Tr('Traque abyssale', 'Abyssal Pursuit'), Tr('+6 % d\'or et d\'écailles des boss', '+6% boss gold and scales'), bossLoot: 6),
+      _MinorSpec(Tr('Rage maîtrisée', 'Tamed Rage'), Tr('+4 % or/écailles boss et +3 % XP', '+4% boss gold/scales and +3% XP'), bossLoot: 4, xp: 3),
+      _MinorSpec(Tr('Trophée d\'or', 'Golden Trophy'), Tr('+7 % d\'or et d\'écailles des boss', '+7% boss gold and scales'), bossLoot: 7),
+      _MinorSpec(Tr('Fléau des géants', 'Bane of Giants'), Tr('+7 % d\'or et d\'écailles des boss', '+7% boss gold and scales'), bossLoot: 7),
     ],
     ConstellationSector.flotte: [
       _MinorSpec(Tr('Voile tendue', 'Taut Sail'), Tr('+4 % d\'or de la flotte', '+4% fleet gold'), fleet: 4),
@@ -603,7 +603,7 @@ List<ConstellationNode> _buildConstellationTree() {
   const notables = <ConstellationSector, _MajorSpec>{
     ConstellationSector.fortune: _MajorSpec(Tr('Bourse scintillante', 'Shimmering Purse'), Tr('+15 % d\'or de vente et +10 % d\'XP', '+15% sale gold and +10% XP'), gold: 15, xp: 10),
     ConstellationSector.plongee: _MajorSpec(Tr('Peau de corail', 'Coral Skin'), Tr('1 choc ignoré de plus, +6 s d\'air et +6 % descente', '1 more ignored hit, +6 s of air and +6% descent'), freeHits: 1, air: 6, descent: 6),
-    ConstellationSector.chasse: _MajorSpec(Tr('Perles des géants', 'Pearls of the Giants'), Tr('+3 perles par boss vaincu et +15 % butin boss', '+3 pearls per boss beaten and +15% boss loot'), bossPearls: 3, bossLoot: 15),
+    ConstellationSector.chasse: _MajorSpec(Tr('Perles des géants', 'Pearls of the Giants'), Tr('+3 perles par boss vaincu et +15 % or/écailles boss', '+3 pearls per boss beaten and +15% boss gold and scales'), bossPearls: 3, bossLoot: 15),
     ConstellationSector.flotte: _MajorSpec(Tr('Navigation inter-mondes', 'Cross-World Sailing'), Tr('La flotte peut pêcher dans les mondes débloqués', 'The fleet can fish in every unlocked world'), interWorld: true),
     ConstellationSector.tresors: _MajorSpec(Tr('Double appât', 'Double Bait'), Tr('Débloque un 2e emplacement d\'appât actif', 'Unlocks a 2nd active bait slot'), doubleBait: true),
     ConstellationSector.collection: _MajorSpec(Tr('Œil avisé', 'Wise Eye'), Tr('+1 choix de carte et +10 % variantes', '+1 card choice and +10% variants'), extraChoices: 1, variant: 10),
@@ -612,7 +612,7 @@ List<ConstellationNode> _buildConstellationTree() {
   const notables2 = <ConstellationSector, _MajorSpec>{
     ConstellationSector.fortune: _MajorSpec(Tr('Veine royale', 'Royal Vein'), Tr('+20 % d\'or de vente et +8 % écailles', '+20% sale gold and +8% scales'), gold: 20, scale: 8),
     ConstellationSector.plongee: _MajorSpec(Tr('Départs rapides', 'Quick Starts'), Tr('Débloque les départs différés à 300, 800 et 1200\u00A0m', 'Unlocks deep starts at 300, 800 and 1200\u00A0m'), startDepthUnlocks: [300, 800, 1200]),
-    ConstellationSector.chasse: _MajorSpec(Tr('Marque du Léviathan', 'Mark of the Leviathan'), Tr('+2 perles boss et +20 % butin boss', '+2 boss pearls and +20% boss loot'), bossPearls: 2, bossLoot: 20),
+    ConstellationSector.chasse: _MajorSpec(Tr('Marque du Léviathan', 'Mark of the Leviathan'), Tr('+2 perles boss et +20 % or/écailles boss', '+2 boss pearls and +20% boss gold and scales'), bossPearls: 2, bossLoot: 20),
     ConstellationSector.flotte: _MajorSpec(Tr('Route marchande', 'Trade Route'), Tr('+25 % d\'or de la flotte et +6 % perles', '+25% fleet gold and +6% pearls'), fleet: 25, pearl: 6),
     ConstellationSector.tresors: _MajorSpec(Tr('Mine de nacre', 'Nacre Mine'), Tr('+20 % écailles et +10 % perles', '+20% scales and +10% pearls'), scale: 20, pearl: 10),
     ConstellationSector.collection: _MajorSpec(Tr('Chroma astral', 'Astral Chroma'), Tr('+15 % variantes et +15 % mutations', '+15% variants and +15% mutations'), variant: 15, mutation: 15),
@@ -621,7 +621,7 @@ List<ConstellationNode> _buildConstellationTree() {
   const notables3 = <ConstellationSector, _MajorSpec>{
     ConstellationSector.fortune: _MajorSpec(Tr('Trésor du zénith', 'Treasure of the Zenith'), Tr('+25 % d\'or et +15 % d\'XP', '+25% gold and +15% XP'), gold: 25, xp: 15),
     ConstellationSector.plongee: _MajorSpec(Tr('Sonde abyssale', 'Abyssal Probe'), Tr('+20 % d\'or, +15 % écailles et +8 % perles', '+20% gold, +15% scales and +8% pearls'), gold: 20, scale: 15, pearl: 8),
-    ConstellationSector.chasse: _MajorSpec(Tr('Chasse céleste', 'Celestial Hunt'), Tr('+3 perles boss et +25 % butin boss', '+3 boss pearls and +25% boss loot'), bossPearls: 3, bossLoot: 25),
+    ConstellationSector.chasse: _MajorSpec(Tr('Chasse céleste', 'Celestial Hunt'), Tr('+3 perles boss et +25 % or/écailles boss', '+3 boss pearls and +25% boss gold and scales'), bossPearls: 3, bossLoot: 25),
     ConstellationSector.flotte: _MajorSpec(Tr('Escadre stellaire', 'Stellar Squadron'), Tr('+30 % d\'or de la flotte et +10 % or', '+30% fleet gold and +10% gold'), fleet: 30, gold: 10),
     ConstellationSector.tresors: _MajorSpec(Tr('Gisement divin', 'Divine Deposit'), Tr('+25 % écailles et +12 % perles', '+25% scales and +12% pearls'), scale: 25, pearl: 12),
     ConstellationSector.collection: _MajorSpec(Tr('Constellation rare', 'Rare Constellation'), Tr('+20 % variantes et +20 % mutations', '+20% variants and +20% mutations'), variant: 20, mutation: 20),
@@ -630,7 +630,7 @@ List<ConstellationNode> _buildConstellationTree() {
   const keystones = <ConstellationSector, _MajorSpec>{
     ConstellationSector.fortune: _MajorSpec(Tr('Cœur d\'or', 'Heart of Gold'), Tr('+35 % d\'or, +15 % perles et +15 % écailles', '+35% gold, +15% pearls and +15% scales'), gold: 35, pearl: 15, scale: 15),
     ConstellationSector.plongee: _MajorSpec(Tr('Maître des abysses', 'Master of the Abyss'), Tr('Débloque les départs différés à 2000 et 3000\u00A0m', 'Unlocks deep starts at 2000 and 3000\u00A0m'), startDepthUnlocks: [2000, 3000]),
-    ConstellationSector.chasse: _MajorSpec(Tr('Instinct de chasseur', 'Hunter\'s Instinct'), Tr('+5 perles par boss, +30 % butin boss et +1 pouvoir', '+5 pearls per boss, +30% boss loot and +1 power'), bossPearls: 5, bossLoot: 30, extraPower: 1),
+    ConstellationSector.chasse: _MajorSpec(Tr('Instinct de chasseur', 'Hunter\'s Instinct'), Tr('+5 perles par boss, +30 % or/écailles boss et +1 pouvoir', '+5 pearls per boss, +30% boss gold and scales and +1 power'), bossPearls: 5, bossLoot: 30, extraPower: 1),
     ConstellationSector.flotte: _MajorSpec(Tr('Cales sans fond', 'Bottomless Holds'), Tr('+40 % d\'or de la flotte, +1 place, +10 % nacre noir et tous les bateaux en ramènent en excursion', '+40% fleet gold, +1 slot, +10% black nacre and every boat brings some back from expeditions'),
         fleet: 40, cardSlots: 1, nacre: 10, allBoatsNacre: true),
     ConstellationSector.tresors: _MajorSpec(Tr('Écho de chance', 'Echo of Luck'), Tr('+30 % écailles, +15 % perles, +10 % d\'or et +10 % nacre noir', '+30% scales, +15% pearls, +10% gold and +10% black nacre'),
@@ -737,9 +737,9 @@ List<ConstellationNode> _buildConstellationTree() {
   final bridges = <_MajorSpec>[
     const _MajorSpec(Tr('Courant doré', 'Golden Current'), Tr('+25 % d\'or de vente\n+8 s d\'air\n+8 % de vitesse de descente', '+25% sale gold\n+8 s of air\n+8% descent speed'),
         gold: 25, air: 8, descent: 8),
-    const _MajorSpec(Tr('Harpon des profondeurs', 'Harpoon of the Deep'), Tr('+8 s d\'air\n+8 % de vitesse de descente\n+25 % de butin des boss', '+8 s of air\n+8% descent speed\n+25% boss loot'),
+    const _MajorSpec(Tr('Harpon des profondeurs', 'Harpoon of the Deep'), Tr('+8 s d\'air\n+8 % de vitesse de descente\n+25 % d\'or et d\'écailles des boss', '+8 s of air\n+8% descent speed\n+25% boss gold and scales'),
         air: 8, descent: 8, bossLoot: 25),
-    const _MajorSpec(Tr('Chasseurs du large', 'Open Sea Hunters'), Tr('+25 % de butin des boss\n+30 % d\'or de la flotte\n+10 % de perles', '+25% boss loot\n+30% fleet gold\n+10% pearls'),
+    const _MajorSpec(Tr('Chasseurs du large', 'Open Sea Hunters'), Tr('+25 % d\'or et d\'écailles des boss\n+30 % d\'or de la flotte\n+10 % de perles', '+25% boss gold and scales\n+30% fleet gold\n+10% pearls'),
         bossLoot: 25, fleet: 30, pearl: 10),
     const _MajorSpec(Tr('Convoi de nacre', 'Nacre Convoy'), Tr('+30 % d\'or de la flotte\n+25 % d\'écailles\n+8 % de perles', '+30% fleet gold\n+25% scales\n+8% pearls'),
         fleet: 30, scale: 25, pearl: 8),
@@ -994,7 +994,7 @@ enum Mascot {
   crabe(Tr('Crabe doré', 'Golden Crab'), Tr('+15 % d\'or de vente par niveau', '+15% sale gold per level'), 4, 10000000),
   dragonnet(Tr('Dragonnet', 'Little Dragon'), Tr('+10 % de chance de variante par niveau', '+10% variant chance per level'), 6, 50000000),
   narval(Tr('Narval', 'Narwhal'), Tr('+15 % d\'écailles gagnées par niveau', '+15% scales earned per level'), 8, 180000000),
-  pieuvre(Tr('Pieuvre astrale', 'Astral Octopus'), Tr('+10 % perles et +10 % butin boss par niveau', '+10% pearls and +10% boss loot per level'), 10, 600000000),
+  pieuvre(Tr('Pieuvre astrale', 'Astral Octopus'), Tr('+10 % de perles, +10 % d\'or et d\'écailles des boss par niveau', '+10% pearls and +10% boss gold and scales per level'), 10, 600000000),
   cachalot(Tr('Bébé cachalot', 'Baby Sperm Whale'), Tr('-2 % de pression abyssale par niveau', '-2% abyssal pressure per level'), 15, 3000000000),
   ophthalmosaure(Tr('Petit Ophthalmosaure', 'Little Ophthalmosaurus'), Tr('+12 % de lumière et vision abyssale par niveau', '+12% light and abyssal vision per level'), 20, 15000000000),
   salamandre(Tr('Salamandre de poche', 'Pocket Salamander'), Tr('-3 % de chauffe de la ligne par niveau', '-3% line heating per level'), 25, 80000000000),
@@ -1026,7 +1026,7 @@ enum Mascot {
       Mascot.crabe => ('+', 15, tr(' % d\'or de vente', '% sale gold'), tr('+15 % / niv.', '+15% / lv.')),
       Mascot.dragonnet => ('+', 10, tr(' % de chance de variante', '% variant chance'), tr('+10 % / niv.', '+10% / lv.')),
       Mascot.narval => ('+', 15, tr(' % d\'écailles gagnées', '% scales earned'), tr('+15 % / niv.', '+15% / lv.')),
-      Mascot.pieuvre => ('+', 10, tr(' % perles et butin boss', '% pearls and boss loot'), tr('+10 % / niv.', '+10% / lv.')),
+      Mascot.pieuvre => ('+', 10, tr(' % de perles, d\'or et d\'écailles des boss', '% pearls, boss gold and scales'), tr('+10 % / niv.', '+10% / lv.')),
       Mascot.cachalot => ('-', 2, tr(' % de pression abyssale', '% abyssal pressure'), tr('-2 % / niv.', '-2% / lv.')),
       Mascot.ophthalmosaure => ('+', 12, tr(' % de lumière et vision abyssale', '% light and abyssal vision'), tr('+12 % / niv.', '+12% / lv.')),
       Mascot.salamandre => ('-', 3, tr(' % de chauffe de la ligne', '% line heating'), tr('-3 % / niv.', '-3% / lv.')),
@@ -1042,11 +1042,11 @@ enum Mascot {
 /// --- Synergies de Cartes ---
 /// La voie d'un cycle : un bonus fort contre un prix, et un marin pour la montrer. On équilibre ici.
 enum Voie {
-  marchand(Tr('Marchand', 'Merchant'), Tr('+60 % d\'or et un crochet de plus', '+60% gold and one more hook'),
+  marchand(Tr('Marchand', 'Merchant'), Tr('+60 % d\'or des poissons et un crochet de plus', '+60% fish gold and one more hook'),
       Tr('La zone de ferrage est 15 % plus dure', 'The reeling zone is 15% harder'), 'tresorier'),
-  explorateur(Tr('Explorateur', 'Explorer'), Tr('Variantes ×2, +50 % d\'XP, hameçon 25 % plus rapide', 'Variants ×2, +50% XP, hook sinks 25% faster'),
+  explorateur(Tr('Explorateur', 'Explorer'), Tr('Chance de variante ×2, +50 % d\'XP, hameçon 25 % plus rapide', 'Variant chance ×2, +50% XP, hook sinks 25% faster'),
       Tr('On voit 25 % moins loin', 'You see 25% less far'), 'vigie'),
-  chasseur(Tr('Chasseur', 'Hunter'), Tr('Les boss rapportent le double et rôdent bien plus souvent', 'Bosses give double and roam far more often'),
+  chasseur(Tr('Chasseur', 'Hunter'), Tr('Boss : or et écailles ×2. Ils rôdent bien plus souvent', 'Bosses: gold and scales ×2. They roam far more often'),
       Tr('Chaque choc coûte 40 % d\'air en plus', 'Every hit costs 40% more air'), 'harponneur');
 
   const Voie(this._label, this._gain, this._cost, this._sailor);
