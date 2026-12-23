@@ -716,7 +716,21 @@ const List<Species> allSpecies = [
   Species(id: 'boss_ouroboros_ab', name: Tr('Ouroboros, serpent du temps', 'Ouroboros, Serpent of Time'), minDepth: 3850, maxDepth: 3850, world: 3, rarity: Rarity.legendaire, value: 120000000, xp: 180000, sizeCm: 5200, speed: 98, length: 330, bodyRatio: 0.48, boss: true, glows: true, color: Color(0xFF0D0628), belly: Color(0xFFFFD600)),
 ];
 
-final Map<String, Species> _byId = {for (final s in allSpecies.reversed) s.id: s};
+/// Le boss errant : le requin squelette, dans tous les mondes. Il n'est pas dans [allSpecies] : il n'attend à aucune
+/// profondeur et n'entre ni au bestiaire ni dans l'échelle des boss. Son or et son XP sont ceux d'un boss déjà vaincu
+/// du monde ([skeletonLike]).
+const String skeletonId = 'boss_squelette';
+const Species skeletonBoss = Species(
+    id: skeletonId, name: Tr('Requin squelette', 'Skeleton Shark'), minDepth: 0, maxDepth: 0, rarity: Rarity.legendaire,
+    value: 7500, xp: 1500, sizeCm: 2400, speed: 80, length: 320, bodyRatio: 0.37, boss: true, glows: true,
+    color: Color(0xFFE6DCC0), belly: Color(0xFF565C66));
+
+Species skeletonLike(Species other) => Species(
+    id: skeletonId, name: const Tr('Requin squelette', 'Skeleton Shark'), minDepth: 0, maxDepth: 0, rarity: Rarity.legendaire,
+    value: other.value, xp: other.xp, sizeCm: 2400, speed: 80, length: 320, bodyRatio: 0.37, boss: true, glows: true,
+    color: const Color(0xFFE6DCC0), belly: const Color(0xFF565C66));
+
+final Map<String, Species> _byId = {for (final s in allSpecies.reversed) s.id: s, skeletonId: skeletonBoss};
 Species speciesById(String id) => _byId[id] ?? (throw StateError('species $id'));
 
 /// Caractère de chaque espèce dans le mini-jeu de ferrage (nom d'un style de `ReelStyle`).

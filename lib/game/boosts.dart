@@ -224,7 +224,7 @@ class DiveBoosts {
   /// Fondu des poissons vers l'arrière-plan.
   double calm = 0;
 
-  bool get _bossNear => g.fishes.any((f) => f.s.boss && !g.caughtFish.contains(f));
+  bool get _bossNear => g._alertT >= 0 || g.fishes.any((f) => f.s.boss && !g.caughtFish.contains(f));
 
   /// Le doigt bouge : dans l'orbite d'un trou noir, on compte ses tours où qu'il soit sur l'écran.
   void finger(Offset p) {

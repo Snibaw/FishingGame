@@ -82,6 +82,8 @@ class Sprites {
     for (final s in allSpecies) {
       (m[s.spriteId ?? s.id] ??= {}).add(s.world);
     }
+    // Le boss errant rôde dans tous les mondes.
+    m[skeletonId] = {0, 1, 2, 3};
     return m;
   }();
   static bool _inWorld(String key, int world) =>

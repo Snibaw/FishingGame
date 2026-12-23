@@ -29,7 +29,7 @@ const _soft = TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSiz
 const _strong = TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16);
 
 /// Nom d'un boss reçu du serveur ; un boss inconnu (jeu plus récent) reste « un boss ».
-String bossName(String id) => allSpecies.where((s) => s.id == id).firstOrNull?.name ?? tr('Un boss', 'A boss');
+String bossName(String id) => id == skeletonId ? skeletonBoss.name : allSpecies.where((s) => s.id == id).firstOrNull?.name ?? tr('Un boss', 'A boss');
 
 /// Symbole du menu ouvert chez un équipier.
 const _menuIcons = {'card', 'port', 'shop', 'book', 'quest', 'rod', 'ascension', 'skins', 'globe', 'monument', 'crew', 'trophy', 'settings', 'chest'};

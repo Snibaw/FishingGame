@@ -135,7 +135,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   sans départ différé, jeu 1,3 fois plus vite, 10 cartes). Le niveau atteint donne son rang à chaque défi : 100, 250, 600, 1500, 4000.
   Un cycle peut valider plusieurs rangs, et chaque rang ajoute un bonus permanent.
 - **Plongée de la semaine :** même mer et même canne pour tous, trois médailles.
-- **Boss errant :** un boss rare qui traverse la mer, avec un butin multiplié.
+- **Boss errant :** le requin squelette, dans les quatre mondes. Alerte plein écran « boss errant en approche » un peu avant sa profondeur (80 à 300 m, 8 % des plongées, plus avec Chasseur de boss), puis il vient mordre l'hameçon. Combat au trait en trois phases : os à trancher (pas les oursins), os à briser avant qu'ils le recomposent, crâne à fendre le long des fêlures. Butin multiplié, et le perdre ne fait pas perdre les prises déjà accrochées.
 - **Apparences du bateau :** 30 succès, une ascension avec au moins un défi, un défi au rang V, les quatre à la fois au niveau 4000.
   Jamais vendues.
 - **Profondeurs :** 4000 m. Boss normaux jusqu'à 2000 m, engloutis en dessous ; fosse à 1200 m, grands fonds à 2000 m

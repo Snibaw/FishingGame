@@ -73,7 +73,7 @@ void main() {
     // Une plongée au hasard peut finir avant 60 m : on en joue trois.
     for (var seed = 1; seed < 4; seed++) {
       playDive(rod(0).copyWith(wandererId: id, wandererDepth: 60), seed,
-          each: (g) => seen = seen || g.fishes.any((f) => f.s.id == id && f.wanderer));
+          each: (g) => seen = seen || g.fishes.any((f) => f.s.id == skeletonId && f.wanderer));
     }
     expect(seen, isTrue);
   });

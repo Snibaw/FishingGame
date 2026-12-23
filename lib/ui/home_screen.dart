@@ -393,14 +393,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final rewards = player.openChests([for (final c in outcome.chests) (c.tier, c.depth)], _rng, outcome.chestBonus);
     final newBosses = [
       for (final c in results)
-        if (c.species.boss && player.beatBoss(c.species.id)) c.species.name,
+        if (c.species.boss && c.species.id != skeletonId && player.beatBoss(c.species.id)) c.species.name,
     ];
     // Défi « Sans filet » : les coffres donnent aussi des perles.
     if (player.activeCurses.contains(Curse.sansFilet) && rewards.isNotEmpty) player.addPearls((2.5 * rewards.fold<int>(0, (a, r) => a + r.tier.weight)).ceil());
     final fight = outcome.boss;
     final stars = fight == null ? const <BossStar>[] : player.recordBossFight(fight);
     final wandererPearls = outcome.wandererCaught ? player.beatWanderer() : 0;
-    final apexCount = player.apexMode ? results.where((c) => c.species.boss).length : 0;
+    final apexCount = player.apexMode ? results.where((c) => c.species.boss && c.species.id != skeletonId).length : 0;
     final records = player.recordDiveResults(
         catches: results, maxDepth: outcome.maxDepth, chests: outcome.chests.length, dodges: outcome.perfectDodges, bestCombo: outcome.bestCombo);
     Online.instance.flush();

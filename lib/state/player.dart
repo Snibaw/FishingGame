@@ -156,7 +156,7 @@ class Catch {
         variant: variant,
         mutation: mutation,
         isDaily: isDaily,
-        isNew: isNew,
+        isNew: isNew && !roaming,
         isNewVariant: isNewVariant,
         isRecord: isRecord,
         masteryUp: masteryUp,
@@ -1402,7 +1402,9 @@ class Player extends ChangeNotifier {
     final entry = bestiary[c.species.id];
     final isNew = entry == null;
     final isRecord = !isNew && c.sizeCm > entry.bestSize;
-    final e = bestiary.putIfAbsent(c.species.id, BestiaryEntry.new);
+    // Le boss errant n'entre pas au bestiaire.
+    final roaming = c.species.id == skeletonId;
+    final e = roaming ? BestiaryEntry() : bestiary.putIfAbsent(c.species.id, BestiaryEntry.new);
     final isNewVariant = c.variant != Variant.normal && e.variants.add(c.variant.name);
     if (c.mutation != Mutation.aucune) e.mutations.add(c.mutation.name);
     final starsBefore = masteryStars(e.count);
@@ -1431,7 +1433,7 @@ class Player extends ChangeNotifier {
         isNew: isNew,
         isNewVariant: isNewVariant,
         isRecord: isRecord,
-        masteryUp: masteryStars(e.count) > starsBefore,
+        masteryUp: !roaming && masteryStars(e.count) > starsBefore,
         speciesCount: e.count,
         blackNacre: nacreEarned);
   }

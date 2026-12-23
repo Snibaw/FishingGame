@@ -95,6 +95,9 @@ abstract class _HuntFight implements _Fight {
   /// Barre rendue par une Seconde chance. Les combats qui comptent des coups (X sur Y) gardent leur compte.
   double get _secondBar => 0.45;
 
+  /// Perdu : les prises déjà au bout de la ligne restent (sinon tout est relâché).
+  bool get _keepsCatches => false;
+
   /// Fin du combat : renvoie true si c'est terminé.
   bool _checkEnd() {
     if (_dead) {
@@ -132,9 +135,9 @@ abstract class _HuntFight implements _Fight {
       g._bossOver(fish, won: false, errors: errors);
       g._boss = null;
       for (final f in g.caughtFish) {
-        g._release(f);
+        if (!_keepsCatches || f == fish) g._release(f);
       }
-      g.caughtFish.clear();
+      g.caughtFish.removeWhere((f) => !_keepsCatches || f == fish);
       g.hooked = null;
       Feel.heavy();
       Feel.play(Sfx.echappe);

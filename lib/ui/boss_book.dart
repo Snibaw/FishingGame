@@ -47,8 +47,10 @@ Future<void> showBossBook(BuildContext context, Player player, {int? world, bool
               GauntletButton(player: player, world: w, onDone: () => set(() {})),
               const SizedBox(height: 10),
             ],
+            // Le boss errant, à l'essai : l'alerte puis le combat.
+            if (test) _BossRow(player: player, boss: skeletonBoss, world: w, index: 1, test: true),
             for (final (i, b) in bossLadderOf(w).indexed)
-              if (sunken != null ? (b.minDepth >= abyssDepth) == sunken : test || b.minDepth < abyssDepth || player.abyssUnlockedOf(w)) _BossRow(player: player, boss: b, index: i, test: test),
+              if (sunken != null ? (b.minDepth >= abyssDepth) == sunken : test || b.minDepth < abyssDepth || player.abyssUnlockedOf(w)) _BossRow(player: player, boss: b, world: w, index: i, test: test),
           ]);
         },
       ),
@@ -132,10 +134,10 @@ class BossStarsRow extends StatelessWidget {
 }
 
 class _BossRow extends StatelessWidget {
-  const _BossRow({required this.player, required this.boss, required this.index, required this.test});
+  const _BossRow({required this.player, required this.boss, required this.world, required this.index, required this.test});
   final Player player;
   final Species boss;
-  final int index;
+  final int world, index;
   final bool test;
 
   @override
@@ -155,7 +157,7 @@ class _BossRow extends StatelessWidget {
               Expanded(
                 child: Text(met ? boss.name : '???', style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
               ),
-              Text('${boss.minDepth.round()} m', style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13)),
+              Text(boss.id == skeletonId ? tr('Errant', 'Roaming') : '${boss.minDepth.round()} m', style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13)),
             ]),
             if (met && !test) ...[
               const SizedBox(height: 4),
@@ -165,12 +167,12 @@ class _BossRow extends StatelessWidget {
               const SizedBox(height: 6),
               if (test)
                 Row(children: [
-                  Expanded(child: RopeButton(label: 'Normal', height: 42, fontSize: 15, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => _train(context, player, boss, test: true))),
+                  Expanded(child: RopeButton(label: 'Normal', height: 42, fontSize: 15, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => _train(context, player, boss, world: world, test: true))),
                   const SizedBox(width: 8),
-                  Expanded(child: RopeButton(label: 'Apex', height: 42, fontSize: 15, onTap: () => _train(context, player, boss, apex: true, test: true))),
+                  Expanded(child: RopeButton(label: 'Apex', height: 42, fontSize: 15, onTap: () => _train(context, player, boss, world: world, apex: true, test: true))),
                 ])
               else
-                RopeButton(label: tr('S\'entraîner', 'Practice'), height: 42, fontSize: 15, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => _train(context, player, boss)),
+                RopeButton(label: tr('S\'entraîner', 'Practice'), height: 42, fontSize: 15, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => _train(context, player, boss, world: world)),
             ],
           ]),
         ),
@@ -179,12 +181,12 @@ class _BossRow extends StatelessWidget {
   }
 }
 
-Future<void> _train(BuildContext context, Player player, Species boss, {bool apex = false, bool test = false}) async {
+Future<void> _train(BuildContext context, Player player, Species boss, {required int world, bool apex = false, bool test = false}) async {
   Feel.play(Sfx.clic);
-  await Sprites.focus(boss.world);
+  await Sprites.focus(world);
   if (!context.mounted) return;
-  Feel.ambience(Ambience.fond, world: boss.world);
-  final stats = player.trialDive(boss.world, apex: apex);
+  Feel.ambience(Ambience.fond, world: world);
+  final stats = player.trialDive(world, apex: apex);
   // En essai, l'explication du combat revient à chaque fois : c'est elle aussi qu'on vérifie.
   if (test) {
     stats.cards

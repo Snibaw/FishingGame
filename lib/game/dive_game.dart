@@ -42,7 +42,7 @@ part 'volcanic_fights.dart';
 part 'forge_fights.dart';
 part 'star_fights.dart';
 part 'astral_fights.dart';
-part 'abyss_fights.dart';
+part 'skeleton_fight.dart';
 part 'live_view.dart';
 
 /// Pixels par mètre de profondeur.
@@ -454,6 +454,105 @@ class DiveGame extends FlameGame {
   double stunTimer = 0;
   bool _wandererDone = false;
 
+  /// Boss errant : temps depuis le début de l'alerte (-1 : pas d'alerte), et le squelette qui arrive sur l'hameçon.
+  double _alertT = -1, _alertBeat = 0;
+  SwimmingFish? _skeleton;
+  Offset _skeletonFrom = Offset.zero;
+  static const _alertTime = 3.0, _arrival = 1.5;
+
+  /// L'alerte se déclenche ces quelques mètres avant sa profondeur.
+  static const _alertLead = 25.0;
+
+  void _startAlert() {
+    _wandererDone = true;
+    _alertT = 0;
+    _alertBeat = 0;
+    _skeleton = null;
+    bannerTime = 0;
+    stunTimer = 0;
+    CrashReport.event('alerte boss errant (${(hookY / ppm).round()} m)');
+    Feel.play(Sfx.legendaire);
+    Feel.heavy();
+  }
+
+  /// Pendant l'alerte : l'air, les dangers et les pouvoirs attendent, les poissons fuient, puis il arrive et mord.
+  void _updateAlert(double dt) {
+    _alertT += dt;
+    hookX += (targetX - hookX) * min(1.0, dt * 10);
+    hookY += stats.descentSpeed * ppm * 0.3 * dt;
+    maxDepthPx = max(maxDepthPx, hookY);
+    camY = hookY - size.y * 0.36;
+    _prevDepth = hookY / ppm;
+    if ((_alertBeat -= dt) <= 0 && _alertT < _alertTime) {
+      _alertBeat = 0.6;
+      Feel.medium();
+    }
+    for (final f in fishes) {
+      if (f == _skeleton || caughtFish.contains(f)) continue;
+      f.x += f.dir * (f.speed + 80) * 3 * dt;
+      f.wobble += dt * 20;
+    }
+    if (_alertT < _alertTime) return;
+    var f = _skeleton;
+    if (f == null) {
+      final ref = stats.wandererId;
+      final s = ref == null ? skeletonBoss : skeletonLike(speciesById(ref));
+      f = _skeleton = SwimmingFish(s, -size.x, hookY, 1, s.speed, size.x * 1.15)..wanderer = true;
+      _skeletonFrom = Offset(-size.x * 0.7, size.y * 0.3);
+      fishes.add(f);
+      Feel.cry(bossCry(s));
+      Feel.heavy();
+    }
+    final k = Curves.easeInCubic.transform(((_alertT - _alertTime) / _arrival).clamp(0.0, 1.0));
+    final mouth = fishMouthOffset(f.s, f.len);
+    final to = Offset(hookX - mouth.dx, hookY - mouth.dy);
+    f.x = to.dx + (_skeletonFrom.dx - to.dx) * (1 - k);
+    f.y = to.dy + _skeletonFrom.dy * (1 - k);
+    f.wobble += dt * 9;
+    if (_alertT < _alertTime + _arrival) return;
+    _alertT = -1;
+    _skeleton = null;
+    _hookFish(f);
+  }
+
+  /// L'alerte plein écran : bandes rayées, voile rouge qui bat, et l'annonce.
+  void _drawAlert(Canvas canvas, double w, double h) {
+    final t = _alertT;
+    final fade = min(1.0, t * 4) * (1 - ((t - _alertTime) / 0.4).clamp(0.0, 1.0));
+    if (fade <= 0) return;
+    final beat = Feel.calmEffects ? 0.5 : (sin(t * 10) + 1) / 2;
+    canvas.drawRect(
+        Offset.zero & Size(w, h),
+        Paint()
+          ..shader = Gradient.radial(Offset(w / 2, h / 2), h * 0.62,
+              [const Color(0x00B00020), Color.fromRGBO(190, 0, 30, (0.25 + 0.4 * beat) * fade)], const [0.35, 1]));
+    final mid = h * 0.24;
+    canvas.drawRect(Rect.fromLTWH(0, mid - 70, w, 140), Paint()..color = Color.fromRGBO(20, 0, 4, 0.82 * fade));
+    for (final (y, way) in [(mid - 88, 1.0), (mid + 70, -1.0)]) {
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(0, y, w, 18));
+      canvas.drawRect(Rect.fromLTWH(0, y, w, 18), Paint()..color = Color.fromRGBO(20, 10, 10, fade));
+      final slide = (t * 60 * way) % 36;
+      for (var x = -54.0 + slide; x < w + 36; x += 36) {
+        canvas.drawPath(
+            Path()
+              ..moveTo(x, y + 18)
+              ..lineTo(x + 18, y)
+              ..lineTo(x + 36, y)
+              ..lineTo(x + 18, y + 18)
+              ..close(),
+            Paint()..color = Color.fromRGBO(255, 193, 7, fade));
+      }
+      canvas.restore();
+    }
+    // Couleurs fixes : chaque nuance serait un nouveau texte à mettre en page.
+    if (fade < 0.5) return;
+    _text(canvas, tr('⚠ ALERTE ⚠', '⚠ WARNING ⚠'), Offset(w / 2, mid - 58),
+        size: 34, bold: true, center: true, outline: true, color: beat > 0.5 ? const Color(0xFFFF5252) : const Color(0xFFFFD166));
+    _text(canvas, tr('BOSS ERRANT\nEN APPROCHE', 'ROAMING BOSS\nINCOMING'), Offset(w / 2, mid - 10),
+        size: 25, bold: true, center: true, outline: true, maxWidth: w - 24);
+  }
+
   /// Boss dont la profondeur est passée mais qui attendent la fin d'une accélération.
   final List<Species> _bossQueue = [];
 
@@ -764,6 +863,12 @@ class DiveGame extends FlameGame {
       _primary ??= id;
       finger = true;
       _closeSeaTuto();
+      return;
+    }
+    if (_alertT >= 0) {
+      _primary ??= id;
+      finger = true;
+      targetX = p.dx;
       return;
     }
     if (_boss != null) {
@@ -1379,6 +1484,17 @@ class DiveGame extends FlameGame {
   }
 
   void _updateDescent(double dt) {
+    if (_alertT >= 0) return _updateAlert(dt);
+    if (stats.wandererId != null &&
+        !_wandererDone &&
+        _fastDropT >= _fastDropDur &&
+        hookY / ppm >= stats.wandererDepth - _alertLead &&
+        !boosts.holdsBoss &&
+        !boosts._bossNear &&
+        _bossQueue.isEmpty &&
+        _shark < 0) {
+      return _startAlert();
+    }
     // Descente accélérée fluide (2 s) pour les départs en profondeur :
     // aucune capture, aucun boss et aucune perte d'air pendant la transition.
     if (_fastDropT < _fastDropDur) {
@@ -1909,6 +2025,14 @@ class DiveGame extends FlameGame {
   /// Lance tout de suite le combat contre ce boss (essai depuis les réglages, tests).
   void startBossTrial(Species s) {
     if (!_ready) _init();
+    // Le boss errant : l'essai montre tout, depuis l'alerte.
+    if (s.id == skeletonId) {
+      hookY = 150 * ppm;
+      camY = hookY - size.y * 0.36;
+      _prevDepth = 150;
+      _fastDropT = _fastDropDur;
+      return _startAlert();
+    }
     hookY = s.minDepth * ppm;
     camY = hookY - size.y * 0.36;
     final f = SwimmingFish(s, hookX, hookY + 30, 1, s.speed * 0.5, min(s.length * 0.75, size.x * 0.62));
@@ -2221,20 +2345,6 @@ class DiveGame extends FlameGame {
       zone = z;
       // Nom de la région : un fondu discret, à part des annonces.
       zoneFade = 0;
-    }
-    // Boss errant : il surgit à une profondeur tirée au départ, même s'il a déjà été vaincu.
-    final roam = stats.wandererId;
-    if (roam != null && !_wandererDone && depth >= stats.wandererDepth && !boosts.holdsBoss && !boosts._bossNear) {
-      _wandererDone = true;
-      final s = speciesById(roam);
-      _bossSpawned.add(s.id);
-      fishes.add(SwimmingFish(s, size.x * (0.3 + 0.4 * rng.nextDouble()), camY + size.y * 1.35, rng.nextBool() ? 1 : -1,
-          s.speed * 0.6, min(s.length * 0.75, size.x * 0.62))
-        ..wanderer = true);
-      _showBanner(tr('Boss errant : ${s.name} !', 'Roaming boss: ${s.name}!'), 2.4, const Color(0xFFFFD166));
-      Feel.play(Sfx.legendaire);
-      Feel.cry(bossCry(s));
-      Feel.heavy();
     }
     // Chaque boss attend à sa profondeur, une fois par plongée (fenêtre vérifiée sur l'intervalle parcouru).
     for (final b in _realmBosses) {
@@ -3090,15 +3200,10 @@ class DiveGame extends FlameGame {
       _boss = _BossFight(this, f, -1, tutorial: false);
       return;
     }
-    // Le boss errant garde ses propres combats : le sonar en mer, la porte en préhistoire, les geysers au volcan.
-    if (f.wanderer && tier > 0 && realm < 3) {
-      final (fight, tuto) = switch (realm) {
-        0 => (_AbyssSonarFight(this, f), 'abyss_sonar'),
-        1 => (_AbyssShellFight(this, f), 'abyss_shell'),
-        _ => (_VolcanicGeyserFight(this, f), 'volc_geyser'),
-      };
-      _boss = fight;
-      _showBossTuto(tuto);
+    if (f.s.id == skeletonId) {
+      _boss = _SkeletonFight(this, f);
+      _showBossTuto('squelette');
+      _showBanner(tr('Combat de boss !', 'Boss fight!'), 1.6, const Color(0xFFFF8A65));
       return;
     }
     final (fight, tuto) = switch ((realm, tier)) {
@@ -4106,7 +4211,7 @@ class DiveGame extends FlameGame {
       _drawHook(canvas, Offset(hookX, hookY - camY));
     }
     boosts.drawOrbit(canvas, w, h);
-    if (stats.cards.sonar && phase == DivePhase.descending && !boosts.active) _drawSonar(canvas, w, h);
+    if (stats.cards.sonar && phase == DivePhase.descending && !boosts.active && _alertT < 0) _drawSonar(canvas, w, h);
 
     if (flash > 0) {
       canvas.drawRect(
@@ -4210,21 +4315,13 @@ class DiveGame extends FlameGame {
           tr('Forge inversée', 'Reversed forge'),
           tr('La zone dorée bouge sans arrêt.\nÀ chaque clic, l\'aiguille change de sens.\nReste précis : le chrono ne remonte jamais.', 'The golden zone never stops moving.\nOn each tap, the needle reverses!\nBe precise: the timer never goes back up.')
         ),
-      'volc_geyser' => (
-          tr('Geysers du magma', 'Magma geysers'),
-          tr('Des colonnes de lave et de vapeur surgissent.\nEsquive les jets et touche les orbes bleus\npour refroidir la ligne et capturer le boss !', 'Columns of lava and steam burst out.\nDodge the jets and touch the blue orbs\nto cool the line and capture the boss!')
+      'squelette' => (
+          tr('Le requin squelette', 'The skeleton shark'),
+          tr('Glisse le doigt pour trancher ses os.\nNe touche pas les oursins.\nÀ la fin, fends son crâne en suivant la fêlure.', 'Swipe to slash its bones.\nDon\'t touch the urchins.\nAt the end, split its skull along the crack.')
         ),
       'astral_eclipse' => (
           tr('Éclipse astrale', 'Astral eclipse'),
           tr('Touche l\'écran pour démarrer.\nEsquive les rayons et les obstacles fixes tout en\nattrapant les étoiles dorées !', 'Tap the screen to start.\nDodge the rays and fixed obstacles while\ncatching the golden stars!')
-        ),
-      'abyss_sonar' => (
-          tr('Sonar aveugle', 'Blind sonar'),
-          tr('Le boss est invisible dans le noir.\nUn ping sonar révèle la zone verte un court instant !\nEn phase 2, la zone verte devient nettement plus petite.', 'The boss is invisible in the dark.\nA sonar ping reveals the green zone for a moment!\nIn phase 2, the green zone gets much smaller.')
-        ),
-      'abyss_shell' => (
-          tr('La Porte', 'The Door'),
-          tr('Le boss fonce vers la porte blindée !\nPhase 1 : ferme quand le chrono atteint 0 (il accélère).\nPhase 2 : le chrono disparaît, garde le rythme !', 'The boss rushes at the armored door!\nPhase 1: close when the timer hits 0 (it speeds up).\nPhase 2: the timer disappears, keep the rhythm!')
         ),
       'volc_marteau' => (
           tr('Le marteau', 'The hammer'),
@@ -4714,6 +4811,7 @@ class DiveGame extends FlameGame {
     if (bannerTime > 0 && _rageIn <= 0 && banner != null) _drawBanner(canvas, w, phase == DivePhase.reeling ? 250 : h * 0.2);
     if (phase != DivePhase.reeling) _drawMastery(canvas, w, h);
     if (_seaTuto != null && phase == DivePhase.descending) _drawSeaTuto(canvas, w, h);
+    if (_alertT >= 0 && phase == DivePhase.descending) _drawAlert(canvas, w, h);
   }
 
   /// Le requin squelette géant : l'écran s'assombrit, le monstre traverse de la tête à la queue et avale l'hameçon.
