@@ -643,7 +643,7 @@ class DiveGame extends FlameGame {
   BossResult? _bossResult;
 
   void _bossOver(SwimmingFish f, {required bool won, required int errors}) {
-    CrashReport.note('fin du combat de boss');
+    CrashReport.event('fin du combat ${f.s.id}, ${won ? 'gagne' : 'perdu'}, erreurs $errors');
     // Il s'échappe en poussant son cri.
     if (!won && f.s.boss) Feel.cry(bossCry(f.s));
     if (!f.s.boss || f.wanderer) return;
@@ -3060,12 +3060,23 @@ class DiveGame extends FlameGame {
     return tr('$from t\'envoie une bulle d\'air', '$from sends you an air bubble');
   }
 
+  /// La situation du moment, pour le rapport de plantage.
+  String get crashState {
+    final b = _boss;
+    final fight = b == null
+        ? ''
+        : ', combat ${_foe?.id} (${b.runtimeType}), barre ${(b.capture * 100).round()} %'
+            '${b is _HuntFight ? ', phase ${b._currentPhase}' : b is _BossFight ? ', phase ${b.phase}' : ''}';
+    return 'Plongee : monde ${realm + 1}, ${(hookY / ppm).round()} m, ${phase.name}, ${caughtFish.length} prises'
+        '${stats.apexMode ? ', Apex' : ''}$fight';
+  }
+
   ({int depth, String? boss}) get report => (depth: max(0, (hookY / ppm).round()), boss: _bossOn ? _foe?.id : null);
 
   /// Combat d'un boss : une mécanique par palier de chaque monde.
   void _startBoss(SwimmingFish f) {
     _foe = f.s;
-    CrashReport.note('combat ${f.s.id}${f.wanderer ? ' errant' : ''} (${(hookY / ppm).round()} m)');
+    CrashReport.event('combat ${f.s.id}${f.wanderer ? ' errant' : ''} (${(hookY / ppm).round()} m)');
     Feel.cry(bossCry(f.s));
     _bossSeconds = 0;
     _inverted = false;

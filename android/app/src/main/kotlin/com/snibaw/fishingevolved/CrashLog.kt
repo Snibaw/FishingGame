@@ -5,22 +5,39 @@ import android.app.ActivityManager.RunningAppProcessInfo
 import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
+import android.os.Debug
+import android.os.Process
+import android.os.SystemClock
 import java.io.File
+import java.util.concurrent.Executors
 
 // Pourquoi le jeu s'est arrêté la dernière fois (lib/state/crash_report.dart).
 object CrashLog {
-    private fun javaFile(context: Context) = File(context.filesDir, "plantage.txt")
+    // Par lancement du jeu : un journal de bord, et la pile si une erreur Java le ferme. Les cinq derniers gardés.
+    private fun files(context: Context, prefix: String) =
+        context.filesDir.listFiles { f -> f.name.startsWith(prefix) }.orEmpty().sortedByDescending { it.lastModified() }
 
-    // Le dernier écran ou boss signalé par le jeu, écrit avec l'erreur.
+    private fun prune(context: Context, prefix: String) = files(context, prefix).drop(5).forEach { it.delete() }
+
+    private val started = SystemClock.elapsedRealtime()
+    private val writer = Executors.newSingleThreadExecutor()
+
     @Volatile
-    private var doing = "inconnu"
+    private var journal = ""
+
+    // Alertes de mémoire envoyées par Android pendant ce lancement, la plus récente d'abord.
+    @Volatile
+    private var warnings = ""
 
     // La pile d'une erreur Java, qu'Android ne garde pas de lui-même.
     fun install(context: Context) {
-        val file = javaFile(context.applicationContext)
         val next = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            runCatching { file.writeText(describe(thread, error)) }
+            runCatching {
+                File(context.filesDir, "plantage-${Process.myPid()}-.txt").writeText(describe(thread, error))
+                File(context.filesDir, "journal-${Process.myPid()}-.txt").writeText(snapshot(context))
+                prune(context, "plantage-")
+            }
             next?.uncaughtException(thread, error)
         }
     }
@@ -28,18 +45,47 @@ object CrashLog {
     // La cause d'origine d'abord : c'est elle qui compte si le texte est coupé.
     private fun describe(thread: Thread, error: Throwable): String {
         val causes = generateSequence(error) { it.cause }.take(5).toList().asReversed()
-        val trace = causes.joinToString("\n") { cause ->
-            "$cause\n" + cause.stackTrace.take(12).joinToString("\n") { "  $it" }
+        val trace = causes.joinToString("\ncause de : ") { cause ->
+            "$cause\n" + cause.stackTrace.take(25).joinToString("\n") { "  $it" }
         }
-        return "En cours : $doing, fil ${thread.name}\n$trace".take(1600)
+        return "Fil ${thread.name}\n$trace".take(4000)
     }
 
-    fun note(context: Context, what: String) {
-        doing = what
+    // Temps de jeu et mémoire au moment de l'écriture, puis ce que le jeu a raconté.
+    private fun snapshot(context: Context): String {
+        val runtime = Runtime.getRuntime()
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val phone = ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }
+        val seconds = (SystemClock.elapsedRealtime() - started) / 1000
+        return "Jeu ouvert depuis ${seconds / 60} min ${seconds % 60} s\n" +
+            "Mémoire Java ${(runtime.totalMemory() - runtime.freeMemory()) shr 20}/${runtime.maxMemory() shr 20} Mo, " +
+            "native ${Debug.getNativeHeapAllocatedSize() shr 20} Mo, " +
+            "téléphone ${phone.availMem shr 20} Mo libres sur ${phone.totalMem shr 20}" +
+            (if (phone.lowMemory) " (mémoire basse)" else "") + "\n" + warnings + journal
+    }
+
+    // Aussi gardé par Android avec la raison de l'arrêt, même sans journal.
+    fun note(context: Context, short: String) {
         if (Build.VERSION.SDK_INT < 30) return
         val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val bytes = what.toByteArray()
+        val bytes = short.toByteArray()
         manager.setProcessStateSummary(bytes.copyOf(minOf(bytes.size, 128)))
+    }
+
+    // Écrit à part, pour ne jamais faire attendre le jeu.
+    fun keep(context: Context, text: String) {
+        journal = text
+        writer.execute {
+            runCatching {
+                File(context.filesDir, "journal-${Process.myPid()}-.txt").writeText(snapshot(context))
+                prune(context, "journal-")
+            }
+        }
+    }
+
+    fun memoryWarning(level: Int) {
+        val seconds = (SystemClock.elapsedRealtime() - started) / 1000
+        warnings = "Alerte mémoire d'Android (niveau $level) après $seconds s\n" + warnings.take(300)
     }
 
     // Les arrêts anormaux après [since], du plus récent au plus ancien.
@@ -54,7 +100,7 @@ object CrashLog {
                 mapOf(
                     "at" to info.timestamp,
                     "reason" to reason,
-                    "doing" to (info.processStateSummary?.let { String(it) } ?: "inconnu"),
+                    "doing" to (info.processStateSummary?.let { String(it) } ?: "inconnu (ancienne version)"),
                     "details" to details(context, info),
                 )
             }
@@ -75,22 +121,28 @@ object CrashLog {
         }
     }
 
+    // Le fichier de ce lancement-là : même numéro de processus, écrit avant son arrêt.
+    private fun ofRun(context: Context, prefix: String, info: ApplicationExitInfo) =
+        files(context, "$prefix-${info.pid}-").firstOrNull { it.lastModified() <= info.timestamp + 30_000 }?.readText()
+
     private fun details(context: Context, info: ApplicationExitInfo): String {
-        val head = "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, " +
-            "${info.pss / 1024} Mo (${info.rss / 1024} Mo en tout)\n${info.description ?: ""}\n"
-        val java = javaFile(context)
-        if (info.reason == ApplicationExitInfo.REASON_CRASH && java.exists() &&
-            kotlin.math.abs(java.lastModified() - info.timestamp) < 30_000
-        ) {
-            return head + java.readText()
-        }
+        val where = if (info.importance <= RunningAppProcessInfo.IMPORTANCE_VISIBLE) "à l'écran" else "en arrière-plan"
+        val head = "Le jeu était $where\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n" +
+            "Mémoire du jeu : ${info.pss / 1024} Mo (${info.rss / 1024} Mo en tout)\n${info.description ?: ""}\n"
+        val error = if (info.reason == ApplicationExitInfo.REASON_CRASH) ofRun(context, "plantage", info) else null
+        val journal = ofRun(context, "journal", info)
+        return head +
+            "== Erreur ==\n" + (error ?: trace(info) ?: "Android n'a pas gardé le détail.") + "\n" +
+            "== Ce qu'il faisait ==\n" + (journal ?: "Pas de journal (ancienne version).")
+    }
+
+    private fun trace(info: ApplicationExitInfo): String? {
         val trace = runCatching { info.traceInputStream?.use { String(it.readBytes(), Charsets.ISO_8859_1) } }.getOrNull()
-            ?: return head
+            ?: return null
         // Un blocage : la pile du fil principal. Une erreur native : un format binaire, dont on garde les mots.
         if (info.reason == ApplicationExitInfo.REASON_ANR) {
-            return head + trace.substring(maxOf(0, trace.indexOf("\"main\""))).take(1700)
+            return trace.substring(maxOf(0, trace.indexOf("\"main\""))).take(4000)
         }
-        val words = Regex("[ -~]{4,}").findAll(trace).map { it.value }.distinct()
-        return head + words.joinToString("\n").take(1700)
+        return Regex("[ -~]{4,}").findAll(trace).map { it.value }.distinct().joinToString("\n").take(4000)
     }
 }

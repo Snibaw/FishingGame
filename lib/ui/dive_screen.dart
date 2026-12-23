@@ -55,11 +55,12 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    CrashReport.note('dive');
+    CrashReport.event('debut de plongee');
     // Les équipiers voient où en est la plongée.
     _tell();
     _report = Timer.periodic(const Duration(seconds: 3), (t) {
       _tell();
+      CrashReport.now(game.crashState);
       // Un équipier connecté peut vouloir regarder : un signe de vie plus fréquent le découvre vite.
       if (t.tick.isEven && Crew.instance.aboard.isNotEmpty) Crew.instance.beat();
     });
@@ -91,7 +92,8 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
 
   @override
   void dispose() {
-    CrashReport.note('hors plongee');
+    CrashReport.event('retour de plongee');
+    CrashReport.now('Hors plongee');
     _report.cancel();
     _cast.dispose();
     _cheerTimer?.cancel();

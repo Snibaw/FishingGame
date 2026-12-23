@@ -12,8 +12,9 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fishing/plantage").setMethodCallHandler { call, result ->
             when (call.method) {
-                "note" -> {
-                    CrashLog.note(this, call.arguments as String)
+                "journal" -> {
+                    call.argument<String>("short")?.let { CrashLog.note(this, it) }
+                    CrashLog.keep(applicationContext, call.argument<String>("text") ?: "")
                     result.success(null)
                 }
                 "exits" -> {
@@ -29,7 +30,6 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        CrashLog.install(this)
         // Google Play Jeux (classements, sauvegarde dans le cloud) : à initialiser avant la connexion.
         PlayGamesSdk.initialize(this)
         super.onCreate(savedInstanceState)

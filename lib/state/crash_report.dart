@@ -5,18 +5,44 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'online.dart';
 import 'updates.dart';
 
-/// Android garde la raison de la dernière fermeture brutale du jeu (plantage, blocage, mémoire pleine).
-/// Au lancement suivant, elle part toute seule au tableau de bord, avec les messages de « Nous écrire ».
+/// Boîte noire du jeu : les dernières actions et la situation en cours, gardées côté Android. Si le jeu s'arrête
+/// brutalement (plantage, blocage, mémoire pleine), tout part au tableau de bord au lancement suivant.
+/// Uniquement des informations sur la partie en cours et l'appareil, rien de personnel.
 class CrashReport {
   static const _channel = MethodChannel('fishing/plantage');
   static const _seenKey = 'plantage_vu';
 
+  /// Ce que le serveur accepte pour un rapport (server/src/index.js).
+  static const _maxLength = 8000;
+  static const _maxEvents = 30;
+
+  static final List<String> _events = [];
+  static String _now = '';
+
   static bool get _on => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-  /// Ce que fait le jeu en ce moment : Android le rend avec le rapport si le jeu s'arrête là.
-  static void note(String doing) {
+  /// Une action du joueur ou un moment du jeu, gardé avec son heure.
+  static void event(String what) {
     if (!_on) return;
-    _channel.invokeMethod<void>('note', '$buildNumber $doing').then((_) {}, onError: (_) {});
+    final t = DateTime.now().toIso8601String().substring(11, 19);
+    _events.add('$t $what');
+    if (_events.length > _maxEvents) _events.removeAt(0);
+    _write('$buildNumber $what');
+  }
+
+  /// La situation du moment (plongée en cours), remplacée à chaque appel.
+  static void now(String state) {
+    if (!_on) return;
+    _now = state;
+    _write(null);
+  }
+
+  // Android garde le texte et l'écrit à part du jeu : la plongée n'attend rien.
+  static void _write(String? short) {
+    _channel.invokeMethod<void>('journal', {
+      'short': short,
+      'text': 'Build $buildNumber\n$_now\n${_events.reversed.join('\n')}',
+    }).then((_) {}, onError: (_) {});
   }
 
   static Future<void> send() async {
@@ -30,7 +56,7 @@ class CrashReport {
         final report = '[Plantage automatique] ${e['reason']}, le ${DateTime.fromMillisecondsSinceEpoch(at).toIso8601String()}\n'
             'En cours : ${e['doing']}\n${e['details']}';
         await Online.instance.call('POST', 'request', {
-          'message': report.length > 2000 ? report.substring(0, 2000) : report,
+          'message': report.length > _maxLength ? report.substring(0, _maxLength) : report,
           'version': buildNumber,
           'device': Online.deviceName,
         });

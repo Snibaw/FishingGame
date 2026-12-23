@@ -77,7 +77,9 @@ async function seen(env, me) {
 async function sendRequest(request, env, me) {
   const b = await readBody(request);
   const message = typeof b.message === 'string' ? b.message.trim() : '';
-  if (!message || message.length > 2000) throw new Refusal(400, 'Demande illisible.');
+  // Les rapports de plantage du jeu (lib/state/crash_report.dart) sont bien plus longs qu'un message écrit à la main.
+  const max = message.startsWith('[Plantage automatique]') ? 8000 : 2000;
+  if (!message || message.length > max) throw new Refusal(400, 'Demande illisible.');
   const now = Date.now();
   const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM requests WHERE at > ?').bind(now - DAY).first();
   if (n >= MAX_REQUESTS_PER_DAY) throw new Refusal(429, 'Trop de messages aujourd\'hui, réessaie demain.');

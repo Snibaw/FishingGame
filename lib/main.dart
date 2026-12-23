@@ -24,6 +24,7 @@ Future<void> main() async {
   // Son coupé quand l'appli passe en arrière-plan.
   AppLifecycleListener(onStateChange: (s) {
     Feel.setPaused(s != AppLifecycleState.resumed);
+    CrashReport.event('jeu ${s.name}');
     if (s == AppLifecycleState.paused) PlayGames.instance.onPause();
     // « hidden » : le seul signal donné par un navigateur quand on change d'onglet ou d'appli.
     if (s == AppLifecycleState.hidden) Online.instance.flush();
