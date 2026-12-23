@@ -47,8 +47,6 @@ Future<void> showBossBook(BuildContext context, Player player, {int? world, bool
               GauntletButton(player: player, world: w, onDone: () => set(() {})),
               const SizedBox(height: 10),
             ],
-            // Le boss errant, à l'essai : l'alerte puis le combat.
-            if (test) _BossRow(player: player, boss: skeletonBoss, world: w, index: 1, test: true),
             for (final (i, b) in bossLadderOf(w).indexed)
               if (sunken != null ? (b.minDepth >= abyssDepth) == sunken : test || b.minDepth < abyssDepth || player.abyssUnlockedOf(w)) _BossRow(player: player, boss: b, world: w, index: i, test: test),
           ]);
@@ -157,7 +155,7 @@ class _BossRow extends StatelessWidget {
               Expanded(
                 child: Text(met ? boss.name : '???', style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
               ),
-              Text(boss.id == skeletonId ? tr('Errant', 'Roaming') : '${boss.minDepth.round()} m', style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13)),
+              Text('${boss.minDepth.round()} m', style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13)),
             ]),
             if (met && !test) ...[
               const SizedBox(height: 4),

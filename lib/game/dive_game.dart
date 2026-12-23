@@ -2090,14 +2090,6 @@ class DiveGame extends FlameGame {
   /// Lance tout de suite le combat contre ce boss (essai depuis les réglages, tests).
   void startBossTrial(Species s) {
     if (!_ready) _init();
-    // Le boss errant : l'essai montre tout, depuis l'alerte.
-    if (s.id == skeletonId) {
-      hookY = 150 * ppm;
-      camY = hookY - size.y * 0.36;
-      _prevDepth = 150;
-      _fastDropT = _fastDropDur;
-      return _startAlert();
-    }
     hookY = s.minDepth * ppm;
     camY = hookY - size.y * 0.36;
     final f = SwimmingFish(s, hookX, hookY + 30, 1, s.speed * 0.5, min(s.length * 0.75, size.x * 0.62));
