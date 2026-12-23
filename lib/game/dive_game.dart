@@ -605,11 +605,10 @@ class DiveGame extends FlameGame {
   Offset? _eclairFrom;
 
   /// Maîtrise montrée juste après la prise : l'espèce, ses prises avant et après, et le temps d'affichage.
-  ({Species s, int before, int after})? _mastery;
+  List<({Species s, int before, int after})>? _mastery;
 
-  /// Sons du ferrage : niveau précédent de la barre, plus haut atteint, et prochains moulinet et battement.
+  /// Retours du ferrage : niveau précédent de la barre, plus haut atteint, et prochaines vibration et battement.
   double _gaugeLast = 0, _gaugeTop = 0, _reelTick = 0, _beatTick = 0;
-  int _reelClicks = 0;
   double _masteryTime = 0;
   static const _masteryShow = 3.4;
   ReelStyle reelStyle = ReelStyle.simple;
@@ -3466,16 +3465,14 @@ class DiveGame extends FlameGame {
     _gaugeTop = max(_gaugeTop, gauge);
     _reelTick -= dt;
     _beatTick -= dt;
+    // Pas de cliquetis pendant que la barre monte (il fatiguait) : seulement une vibration légère, espacée.
     if (rising) {
       if (_reelTick <= 0) {
-        Feel.reel(gauge);
-        // Une vibration sur deux seulement : à chaque cliquet, le téléphone bourdonnerait.
-        _reelClicks++;
-        if (_reelClicks.isOdd) Feel.select();
-        _reelTick = 0.2 - 0.12 * gauge.clamp(0.0, 1.0);
+        Feel.select();
+        _reelTick = 0.4 - 0.16 * gauge.clamp(0.0, 1.0);
       }
     } else {
-      // Un gain d'un coup (combats) s'entend tout de suite.
+      // Un gain d'un coup (combats) se sent tout de suite.
       _reelTick = min(_reelTick, 0);
     }
     // Le cœur seulement quand la barre est redescendue : pas au départ d'un combat qui commence vide.
@@ -3486,12 +3483,20 @@ class DiveGame extends FlameGame {
     }
   }
 
-  /// La carte de maîtrise de l'espèce ferrée, avec ses prises de cette plongée.
-  void _showMastery(Species s) {
-    final before = stats.cards.catchCounts?[s.id] ?? (stats.cards.catchCounts == null ? -1 : 0);
-    if (before < 0 || s.boss) return;
-    final got = caughtFish.where((f) => f.s.id == s.id).fold(0, (n, f) => n + (f.twin > 0 ? 2 : 1));
-    _mastery = (s: s, before: before, after: before + got);
+  /// La carte de maîtrise après la prise : une ligne par espèce remontée, [first] (celle qu'on a ferrée) en tête.
+  void _showMastery(Species first) {
+    final counts = stats.cards.catchCounts;
+    if (counts == null) return;
+    final got = <Species, int>{};
+    for (final f in [...caughtFish.where((f) => f.s.id == first.id), ...caughtFish, ?twinCatch]) {
+      if (!f.s.boss) got[f.s] = 0;
+    }
+    if (got.isEmpty) return;
+    for (final f in caughtFish) {
+      if (!f.s.boss) got[f.s] = got[f.s]! + (f.twin > 0 ? 2 : 1);
+    }
+    if (twinCatch case final t? when !t.s.boss) got[t.s] = got[t.s]! + 1;
+    _mastery = [for (final MapEntry(key: s, value: n) in got.entries) (s: s, before: counts[s.id] ?? 0, after: (counts[s.id] ?? 0) + n)];
     _masteryTime = 0;
   }
 
@@ -4732,8 +4737,10 @@ class DiveGame extends FlameGame {
 
   /// La maîtrise qui avance, juste après la prise : une petite carte qui ne demande rien.
   void _drawMastery(Canvas canvas, double w, double h) {
-    final m = _mastery;
-    if (m == null) return;
+    final list = _mastery;
+    if (list == null) return;
+    if (list.length > 1) return _drawMasteryList(canvas, w, h, list);
+    final m = list.first;
     final t = _masteryTime;
     final alpha = min(1.0, min(t / 0.2, (_masteryShow - t) / 0.3)).clamp(0.0, 1.0);
     if (alpha <= 0) return;
@@ -4769,6 +4776,36 @@ class DiveGame extends FlameGame {
         center: true,
         shadow: false,
         color: gained ? const Color(0xFFE0573A) : const Color(0xFF4A7A88));
+    canvas.restore();
+  }
+
+  /// Plusieurs espèces remontées : chacune sa ligne, avec ses étoiles et son propre compteur.
+  void _drawMasteryList(Canvas canvas, double w, double h, List<({Species s, int before, int after})> list) {
+    final t = _masteryTime;
+    final alpha = min(1.0, min(t / 0.2, (_masteryShow - t) / 0.3)).clamp(0.0, 1.0);
+    if (alpha <= 0) return;
+    final panel = Rect.fromLTWH(w / 2 - 140, h * 0.2 + 46, 280, 16 + 30.0 * list.length);
+    canvas.saveLayer(panel.inflate(10), Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
+    _drawCreamPanel(canvas, panel);
+    final k = Curves.easeInOut.transform(((t - 0.35) / 0.9).clamp(0.0, 1.0));
+    for (final (i, m) in list.indexed) {
+      final count = m.before + (m.after - m.before) * k;
+      final stars = masteryStars(count.floor());
+      final gained = stars > masteryStars(m.before);
+      final maxed = stars >= masterySteps.length;
+      final from = stars == 0 ? 0 : masterySteps[stars - 1];
+      final to = maxed ? from : masterySteps[stars];
+      final y = panel.top + 8 + 30.0 * i;
+      _text(canvas, m.s.name, Offset(panel.left + 14, y + 5), size: 12, bold: true, shadow: false, color: const Color(0xFF123C4C));
+      _drawStars(canvas, Offset(panel.right - 106, y + 12), stars, r: 5, pop: gained ? 1 + 0.6 * (1 - ((t - 1.25) / 0.4).clamp(0.0, 1.0)) : 1);
+      final part = maxed ? 1.0 : ((count - from) / (to - from)).clamp(0.0, 1.0);
+      final bar = Rect.fromLTWH(panel.right - 137, y + 21, 62, 4);
+      canvas.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(2)), Paint()..color = const Color(0x33004050));
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.top, bar.width * part, bar.height), const Radius.circular(2)),
+          Paint()..color = const Color(0xFFFFC02E));
+      _text(canvas, maxed ? tr('Maîtrisé', 'Mastered') : '${count.floor()} / $to', Offset(panel.right - 14, y + 6),
+          size: 11, bold: true, alignRight: true, shadow: false, color: gained ? const Color(0xFFE0573A) : const Color(0xFF4A7A88));
+    }
     canvas.restore();
   }
 

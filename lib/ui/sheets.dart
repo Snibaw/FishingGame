@@ -23,7 +23,7 @@ import '../state/updates.dart';
 import '../state/player.dart';
 import 'aquarium.dart';
 import 'boss_book.dart';
-import 'fx.dart' show CardStars, SizeCompare;
+import 'fx.dart' show CardStars, MasteryBadge, SizeCompare;
 import 'stats_sheet.dart' show showStatsSheet;
 import 'theme.dart';
 import 'profile_sheet.dart';
@@ -1203,6 +1203,10 @@ Future<void> showDiveLoot(BuildContext context,
                 ),
               ),
             ],
+            if (catches.any((c) => !c.species.boss && c.speciesCount > 0)) ...[
+              const SizedBox(height: 12),
+              Flexible(child: _LootSpecies(catches)),
+            ],
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -1241,6 +1245,43 @@ Future<void> showDiveLoot(BuildContext context,
     final size = MediaQuery.sizeOf(context);
     Wallet.fly(context, Offset(size.width / 2, size.height / 2), gains);
   });
+}
+
+/// Les espèces remontées, chacune avec ses étoiles et son propre compteur.
+class _LootSpecies extends StatelessWidget {
+  const _LootSpecies(this.catches);
+  final List<Catch> catches;
+
+  @override
+  Widget build(BuildContext context) {
+    final bySpecies = <Species, List<Catch>>{};
+    for (final c in catches) {
+      if (!c.species.boss && c.speciesCount > 0) (bySpecies[c.species] ??= []).add(c);
+    }
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 160),
+      child: SingleChildScrollView(
+        child: Column(children: [
+          for (final (i, MapEntry(key: s, value: list)) in bySpecies.entries.indexed)
+            Container(
+              margin: EdgeInsets.only(top: i == 0 ? 0 : 6),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: Sea.row(i + 1),
+              child: Row(children: [
+                FishIcon(species: s, size: 44),
+                const SizedBox(width: 8),
+                Expanded(
+                    child: Text(list.length > 1 ? '${s.name} ×${list.length}' : s.name,
+                        style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13.5))),
+                SizedBox(
+                    width: 92,
+                    child: MasteryBadge(count: list.map((c) => c.speciesCount).reduce(max), up: list.any((c) => c.masteryUp))),
+              ]),
+            ),
+        ]),
+      ),
+    );
+  }
 }
 
 class _LootTile extends StatelessWidget {

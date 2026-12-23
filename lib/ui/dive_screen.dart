@@ -10,6 +10,7 @@ import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../game/dive_game.dart';
 import '../game/feel.dart';
+import '../state/crash_report.dart';
 import '../state/crew.dart';
 import '../state/live.dart';
 import '../lang.dart';
@@ -54,6 +55,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    CrashReport.note('dive');
     // Les équipiers voient où en est la plongée.
     _tell();
     _report = Timer.periodic(const Duration(seconds: 3), (t) {
@@ -89,6 +91,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
 
   @override
   void dispose() {
+    CrashReport.note('hors plongee');
     _report.cancel();
     _cast.dispose();
     _cheerTimer?.cancel();

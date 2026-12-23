@@ -125,7 +125,6 @@ class Feel {
     try {
       await _sounds.load([
         ...Sfx.values.map((s) => s.file),
-        for (var i = 0; i < reelSteps; i++) 'moulinet_$i',
         for (final v in _announcedVariants) 'var_$v',
       ]);
       _ambient = LoopTrack();
@@ -141,17 +140,6 @@ class Feel {
     if (!soundOn || soundVolume <= 0) return;
     try {
       _sounds.play(s.file, volume * soundVolume);
-    } catch (_) {}
-  }
-
-  /// Hauteurs différentes du moulinet (moulinet_0 à moulinet_7).
-  static const reelSteps = 8;
-
-  /// Un cliquet du moulinet : plus la barre est pleine ([gauge], de 0 à 1), plus il est aigu.
-  static void reel(double gauge) {
-    if (!soundOn || soundVolume <= 0) return;
-    try {
-      _sounds.play('moulinet_${(gauge * reelSteps).floor().clamp(0, reelSteps - 1)}', 0.7 * soundVolume);
     } catch (_) {}
   }
 

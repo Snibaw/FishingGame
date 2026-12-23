@@ -44,6 +44,7 @@ class Catch {
     this.isNewVariant = false,
     this.isRecord = false,
     this.masteryUp = false,
+    this.speciesCount = 0,
   });
 
   final Species species;
@@ -63,6 +64,9 @@ class Catch {
 
   /// Cette prise fait gagner une étoile de maîtrise sur l'espèce.
   final bool masteryUp;
+
+  /// Prises de l'espèce, celle-ci comprise (rempli à l'enregistrement).
+  final int speciesCount;
 
   /// Écailles de base par rareté de poisson.
   static const scalesByRarity = [1, 2, 4, 8, 20];
@@ -142,7 +146,7 @@ class Catch {
       variant.index >= Variant.dore.index ||
       mutation != Mutation.aucune;
 
-  Catch annotate({required bool isNew, required bool isNewVariant, required bool isRecord, bool masteryUp = false, int? blackNacre}) => Catch(
+  Catch annotate({required bool isNew, required bool isNewVariant, required bool isRecord, bool masteryUp = false, int speciesCount = 0, int? blackNacre}) => Catch(
         species: species,
         sizeCm: sizeCm,
         value: value,
@@ -156,6 +160,7 @@ class Catch {
         isNewVariant: isNewVariant,
         isRecord: isRecord,
         masteryUp: masteryUp,
+        speciesCount: speciesCount,
       );
 }
 
@@ -1398,6 +1403,7 @@ class Player extends ChangeNotifier {
         isNewVariant: isNewVariant,
         isRecord: isRecord,
         masteryUp: masteryStars(e.count) > starsBefore,
+        speciesCount: e.count,
         blackNacre: nacreEarned);
   }
 
