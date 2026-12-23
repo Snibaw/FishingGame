@@ -21,16 +21,15 @@ import '../state/boards.dart';
 import '../state/online.dart';
 import '../state/updates.dart';
 import '../state/player.dart';
-import 'aquarium.dart';
 import 'boss_book.dart';
-import 'mastery_sheet.dart';
-import 'fx.dart' show CardStars, MasteryBadge, SizeCompare;
+import 'fx.dart' show MasteryBadge;
 import 'stats_sheet.dart' show showStatsSheet;
 import 'theme.dart';
 import 'profile_sheet.dart';
 import 'weekly.dart';
 
 export 'ascension_sheet.dart';
+export 'bestiary.dart';
 export 'cards_sheet.dart';
 export 'settings_sheet.dart';
 export 'shop_sheet.dart' show showShopSheet;
@@ -292,6 +291,37 @@ const _upgradeArt = {
   Upgrade.hydrodynamisme: 'hydro',
 };
 
+/// À quoi sert l'amélioration, en une petite phrase.
+String _upgradeHint(Upgrade u) => switch (u) {
+      Upgrade.poumons => tr('Plus de souffle pour plonger', 'More breath to dive'),
+      Upgrade.plomb => tr('L\'hameçon descend plus vite', 'The hook goes down faster'),
+      Upgrade.criee => tr('Tes poissons se vendent plus cher', 'Your fish sell for more'),
+      Upgrade.ferrage => tr('Zone verte plus large au ferrage', 'Wider green zone when reeling'),
+      Upgrade.lanterne => tr('Plus de lumière dans le noir', 'More light in the dark'),
+      Upgrade.moulinet => tr('L\'hameçon suit mieux ton doigt', 'The hook follows your finger faster'),
+      Upgrade.esquive => tr('Frôler un poisson rapporte plus', 'Grazing a fish pays more'),
+      Upgrade.coque => tr('Ouvre la fosse, sous 1200 m', 'Opens the trench, below 1200 m'),
+      Upgrade.epuisette => tr('Rattrape parfois un poisson raté', 'Sometimes saves a lost fish'),
+      Upgrade.flotteur => tr('Plus d\'XP à chaque plongée', 'More XP on every dive'),
+      Upgrade.grattoir => tr('Plus d\'écailles par poisson', 'More scales per fish'),
+      Upgrade.combinaison => tr('Les chocs coûtent moins d\'air', 'Hits cost less air'),
+      Upgrade.cuillere => tr('Plus de poissons argentés, dorés…', 'More silver and golden fish'),
+      Upgrade.boiteAppats => tr('Tes appâts durent plus longtemps', 'Your bait lasts longer'),
+      Upgrade.discretion => tr('Plus dur pour le poisson qui te chasse', 'Harder for the fish hunting you'),
+      Upgrade.harponOs => tr('Perce les carapaces plus vite', 'Breaks shells faster'),
+      Upgrade.cage => tr('Protège des prédateurs', 'Protects from predators'),
+      Upgrade.refroidisseur => tr('La lave te gêne moins', 'Lava bothers you less'),
+      Upgrade.trempeDoree => tr('Une trempe sans faute vaut plus d\'or', 'A flawless quench pays more'),
+      Upgrade.pinceThermique => tr('Trempe plus facile', 'Easier quenching'),
+      Upgrade.ancreGravite => tr('Résiste aux trous noirs', 'Resists black holes'),
+      Upgrade.prismeAstral => tr('Des éclipses plus longues', 'Longer eclipses'),
+      Upgrade.filConstellation => tr('Plus de temps pour relier les étoiles', 'More time to link the stars'),
+      Upgrade.scaphandre => tr('Moins d\'air perdu sous 2000 m', 'Less air lost below 2000 m'),
+      Upgrade.hydrodynamisme => tr('Les accélérations vont plus loin', 'Boosts take you further'),
+      Upgrade.hamecon => u.description,
+    };
+
+/// Une case comme au quai : le dessin, le nom et l'effet en haut, une petite phrase, puis le gros bouton.
 class _UpgradeTile extends StatelessWidget {
   const _UpgradeTile({required this.player, required this.upgrade});
 
@@ -321,43 +351,57 @@ class _UpgradeTile extends StatelessWidget {
             ? tr('${goldBonus(lvl)}  »  ${goldBonus(lvl + 1)} d\'or', '${goldBonus(lvl)}  »  ${goldBonus(lvl + 1)} gold')
             : '${upgrade.effectValue(lvl)}  »  ${upgrade.effectValue(lvl + 1)}${upgrade.effectUnit}';
     return Stack(clipBehavior: Clip.none, children: [
-      Card(
-      color: over ? const Color(0xFFFFF8E1) : const Color(0xFFF0FBFB),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
+      Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF0FBFB),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: over ? Sea.gold : Sea.border, width: 2.5),
+        ),
         // Toutes les cases ont la même taille et le bouton ne bouge jamais, quels que soient les chiffres.
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: over ? const [Color(0xFFFFC94D), Color(0xFFE08A1A)] : const [Color(0xFF2CC5C0), Color(0xFF0F7E95)]),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Center(child: GameIcon(_upgradeArt[upgrade] ?? 'rod', size: 46)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: over ? const [Color(0xFFFFF8E1), Color(0xFFFFE9AE)] : const [Color(0xFFE2F8FB), Color(0xFFABE4EE)],
               ),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(15.5)),
+            ),
+            child: Row(children: [
+              GameIcon(_upgradeArt[upgrade] ?? 'rod', size: 66),
               const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    FitText(upgrade.label, style: const TextStyle(fontWeight: FontWeight.bold, color: Sea.ink, fontSize: 16)),
-                    FitText(
-                      over ? tr('Surcharge +${lvl - upgrade.maxLevel}', 'Overcharge +${lvl - upgrade.maxLevel}') : tr('niv. $lvl/${upgrade.maxLevel}', 'lv. $lvl/${upgrade.maxLevel}'),
-                      style: TextStyle(color: over ? Sea.coral : Sea.inkSoft, fontSize: 13, fontWeight: over ? FontWeight.w800 : FontWeight.normal),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  FitText(upgrade.label, style: const TextStyle(fontFamily: 'serif', fontWeight: FontWeight.w900, color: Sea.ink, fontSize: 19)),
+                  FitText(effect, style: const TextStyle(color: Color(0xFF0F8EA0), fontWeight: FontWeight.w900, fontSize: 15)),
+                  const SizedBox(height: 4),
+                  Row(children: [
+                    // En surcharge, la barre reste pleine : la case garde sa taille.
+                    Expanded(child: ProgressLine(value: over ? 1 : lvl / max(1, upgrade.maxLevel), color: over ? Sea.gold : Sea.teal)),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 72,
+                      child: FitText(
+                        over ? '+${lvl - upgrade.maxLevel}' : '$lvl/${upgrade.maxLevel}',
+                        style: TextStyle(color: over ? Sea.coralShadow : Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w800),
+                      ),
                     ),
-                  ],
-                ),
+                  ]),
+                ]),
               ),
-              const SizedBox(width: 8),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              FitText(_upgradeHint(upgrade),
+                  align: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
               SizedBox(
-                width: 108,
+                height: 48,
                 child: HoldToRepeat(
                   can: () => player.canBuy(upgrade),
                   // La rafale s'arrête en arrivant à la surcharge ; un nouvel appui long continue sans fin.
@@ -369,304 +413,33 @@ class _UpgradeTile extends StatelessWidget {
                   },
                   builder: (onTap) => FilledButton(
                     onPressed: onTap,
-                    style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: maxed
-                          ? const Text('Max')
+                          ? const Text('Max', style: TextStyle(fontSize: 17))
                           : lock != null
                               // Cadenas : ce qui manque pour l'acheter.
                               ? Row(mainAxisSize: MainAxisSize.min, children: [
-                                  const Icon(Icons.lock_rounded, size: 16),
-                                  const SizedBox(width: 4),
-                                  Text(lock),
+                                  const Icon(Icons.lock_rounded, size: 18),
+                                  const SizedBox(width: 6),
+                                  Text(lock, style: const TextStyle(fontSize: 17)),
                                 ])
                               : Row(mainAxisSize: MainAxisSize.min, children: [
-                                  Text(_short(cost)),
-                                  const SizedBox(width: 4),
-                                  const GameIcon('coin', size: 18),
+                                  Text(tr('Améliorer · ${_short(cost)}', 'Upgrade · ${_short(cost)}'), style: const TextStyle(fontSize: 17)),
+                                  const SizedBox(width: 6),
+                                  const GameIcon('coin', size: 22),
                                 ]),
                     ),
                   ),
                 ),
               ),
             ]),
-            const SizedBox(height: 8),
-            FitText(effect, style: const TextStyle(color: Color(0xFF0F8EA0), fontWeight: FontWeight.w800, fontSize: 14)),
-            const SizedBox(height: 2),
-            FitText(upgrade.description, lines: 2, style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
-            const SizedBox(height: 6),
-            // En surcharge, la barre reste pleine : la case garde sa taille.
-            ProgressLine(value: over ? 1 : lvl / max(1, upgrade.maxLevel), color: over ? Sea.gold : Sea.teal),
-          ],
-        ),
-      ),
+          ),
+        ]),
       ),
       // « Nouveau » toujours dans le coin en haut à droite de la carte.
-      if (isNew) Positioned(right: 2, top: -4, child: _Tag(tr('Nouveau', 'New'), Sea.coralShadow, solid: true)),
+      if (isNew) Positioned(right: 4, top: -6, child: _Tag(tr('Nouveau', 'New'), Sea.coralShadow, solid: true)),
     ]);
-  }
-}
-
-Future<void> showBestiarySheet(BuildContext context, Player player) {
-  final shortWorldNames = [tr('La mer', 'The Sea'), tr('Préhistoire', 'Prehistory'), tr('Volcanique', 'Volcanic'), tr('Astrale', 'Astral')];
-  final unlockedWorlds = [
-    for (var w = 0; w < Player.playableWorlds; w++)
-      if (w == 0 || player.ascensions >= Player.worldAscensions[w] || player.bestiary.keys.any((id) => speciesById(id).world == w)) w,
-  ];
-  var selectedWorld = unlockedWorlds.contains(player.world) ? player.world : 0;
-
-  return showWoodSheet(
-    context: context,
-    backgroundColor: _sheetColor,
-    isScrollControlled: true,
-    builder: (ctx) => TallSheet(
-      builder: (ctx, scroll) => StatefulBuilder(
-        builder: (ctx, setSheet) => ListenableBuilder(
-          listenable: player,
-          builder: (ctx, _) {
-            bool hasUnclaimed(int w) => player.bestiary.entries.any((e) {
-                  if (e.value.claimed) return false;
-                  final s = speciesById(e.key);
-                  return s.world == w && (s.minDepth < abyssDepth || player.abyssUnlockedOf(w));
-                });
-            final worldSpecies = [
-              ...allSpecies.where((s) => s.world == selectedWorld && (s.minDepth < abyssDepth || player.abyssUnlockedOf(selectedWorld))),
-              if (selectedWorld == 0) skeletonBoss,
-            ];
-            final worldGot = worldSpecies.where((s) => player.bestiary.containsKey(s.id)).length;
-            final zones = Zone.of(selectedWorld).where((z) => z.top < abyssDepth || player.abyssUnlockedOf(selectedWorld)).toList();
-
-            return CustomScrollView(
-              controller: scroll,
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
-                  sliver: SliverToBoxAdapter(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(children: [
-                          Expanded(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Text(tr('Bestiaire', 'Bestiary'), style: Sea.titleStyle),
-                            ),
-                          ),
-                          FilledButton.icon(
-                            style: FilledButton.styleFrom(backgroundColor: Sea.teal, padding: const EdgeInsets.symmetric(horizontal: 12)),
-                            onPressed: () => showRegionMap(ctx, player),
-                            icon: const Icon(Icons.map_rounded, size: 18),
-                            label: Text(tr('Carte', 'Map')),
-                          ),
-                          const SizedBox(width: 6),
-                          IconButton.filled(
-                            style: IconButton.styleFrom(backgroundColor: Sea.coral),
-                            tooltip: tr('Exemple d\'espèce et de variante', 'Species and variant example'),
-                            onPressed: () => showAquarium(ctx, player),
-                            icon: const Icon(Icons.water_rounded, size: 20),
-                          ),
-                        ]),
-                        const SizedBox(height: 10),
-                        Row(children: [
-                          Expanded(child: ProgressLine(value: worldGot / max(1, worldSpecies.length), height: 14)),
-                          const SizedBox(width: 10),
-                          Text(tr('$worldGot sur ${worldSpecies.length}', '$worldGot of ${worldSpecies.length}'),
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Sea.inkSoft)),
-                        ]),
-                        if (player.unclaimedSpecies > 1) ...[
-                          const SizedBox(height: 10),
-                          Builder(
-                            builder: (btn) => RopeButton(
-                              label: tr('Tout découvrir (${player.unclaimedSpecies})', 'Reveal all (${player.unclaimedSpecies})'),
-                              height: 50,
-                              fontSize: 18,
-                              onTap: () {
-                                final got = player.claimAllSpecies();
-                                Feel.play(Sfx.pieces);
-                                Feel.medium();
-                                Wallet.hold({'coin': got});
-                                final rb = btn.findRenderObject() as RenderBox?;
-                                if (rb != null) {
-                                  Wallet.fly(ctx, rb.localToGlobal(rb.size.center(Offset.zero)), {'coin': got});
-                                } else {
-                                  Wallet.release({'coin': got});
-                                }
-                              },
-                            ),
-                          ),
-                        ],
-                        if (unlockedWorlds.length > 1) ...[
-                          const SizedBox(height: 10),
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            padding: const EdgeInsets.only(top: 4, right: 4),
-                            child: Row(
-                              children: [
-                                for (final w in unlockedWorlds)
-                                  Padding(
-                                    padding: const EdgeInsets.only(right: 8),
-                                    child: GestureDetector(
-                                      onTap: () {
-                                        Feel.select();
-                                        setSheet(() => selectedWorld = w);
-                                        if (scroll.hasClients) scroll.jumpTo(0);
-                                      },
-                                      child: Stack(
-                                        clipBehavior: Clip.none,
-                                        children: [
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                            decoration: BoxDecoration(
-                                              color: selectedWorld == w ? Sea.teal : Sea.rowA,
-                                              borderRadius: BorderRadius.circular(14),
-                                              border: Border.all(
-                                                color: selectedWorld == w ? Sea.title : Sea.border,
-                                                width: 1.5,
-                                              ),
-                                            ),
-                                            child: Text(
-                                              shortWorldNames[w],
-                                              style: TextStyle(
-                                                color: selectedWorld == w ? Colors.white : Sea.ink,
-                                                fontWeight: FontWeight.w800,
-                                                fontSize: 13,
-                                              ),
-                                            ),
-                                          ),
-                                          if (hasUnclaimed(w))
-                                            Positioned(
-                                              right: 2,
-                                              top: 2,
-                                              child: Container(
-                                                width: 11,
-                                                height: 11,
-                                                decoration: BoxDecoration(
-                                                  color: const Color(0xFFE53935),
-                                                  shape: BoxShape.circle,
-                                                  border: Border.all(color: Colors.white, width: 1.6),
-                                                ),
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-                // Une section par zone du monde sélectionné : on ne voit le nom d'une zone qu'une fois qu'on l'a atteinte.
-                for (final z in zones) ...[
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                    sliver: SliverToBoxAdapter(
-                      child: Text(
-                        player.reachOf(z.world) >= z.top
-                            ? tr('${z.label}  (${z.top.round()} m${z.bottomless ? ' et plus' : ' à ${z.bottom.round()} m'})', '${z.label}  (${z.top.round()} m${z.bottomless ? ' and more' : ' to ${z.bottom.round()} m'})')
-                            : tr('Zone inconnue', 'Unknown area'),
-                        style: const TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w800, fontSize: 16),
-                      ),
-                    ),
-                  ),
-                  if (player.reachOf(z.world) >= z.top)
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-                      sliver: SliverToBoxAdapter(child: _ZoneCollection(player: player, zone: z)),
-                    ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                    sliver: SliverGrid.builder(
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        childAspectRatio: 0.9,
-                        mainAxisSpacing: 10,
-                        crossAxisSpacing: 10,
-                      ),
-                      itemCount: _speciesOf(z).where((s) => s.minDepth < abyssDepth || player.abyssUnlockedOf(z.world)).length,
-                      itemBuilder: (ctx, i) {
-                        final list = _speciesOf(z).where((s) => s.minDepth < abyssDepth || player.abyssUnlockedOf(z.world)).toList();
-                        return _BestiaryTile(player: player, species: list[i]);
-                      },
-                    ),
-                  ),
-                ],
-                const SliverToBoxAdapter(child: SizedBox(height: 16)),
-              ],
-            );
-          },
-        ),
-      ),
-    ),
-  );
-}
-
-/// Collection d'une région : toutes ses espèces attrapées = écailles et un tirage de carte.
-class _ZoneCollection extends StatelessWidget {
-  const _ZoneCollection({required this.player, required this.zone});
-
-  final Player player;
-  final Zone zone;
-
-  @override
-  Widget build(BuildContext context) {
-    final list = Player.speciesOfZone(zone);
-    final got = list.where((s) => player.bestiary[s.id]?.claimed ?? false).length;
-    final claimed = player.zoneCollections.contains(zone.name);
-    final ready = player.zoneCollectionClaimable(zone);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-      decoration: BoxDecoration(
-        color: ready ? const Color(0xFFFFF6EF) : Sea.rowA,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: ready ? Sea.coral : Sea.rowABorder, width: 2),
-      ),
-      child: Row(children: [
-        const GameIcon('chest', size: 40),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(
-                child: Text(claimed ? tr('Collection complète', 'Collection complete') : tr('Collection', 'Collection'),
-                    style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
-              ),
-              if (claimed)
-                const Icon(Icons.check_circle_rounded, color: Sea.teal, size: 22)
-              else ...[
-                Text('${Player.zoneCollectionScales(zone)}', style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
-                const SizedBox(width: 3),
-                const GameIcon('scale', size: 20),
-                const SizedBox(width: 6),
-                const GameIcon('card', size: 22),
-              ],
-            ]),
-            const SizedBox(height: 5),
-            Row(children: [
-              Expanded(child: ProgressLine(value: got / max(1, list.length), color: ready ? Sea.coral : Sea.teal)),
-              const SizedBox(width: 8),
-              Text('$got/${list.length}', style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 13)),
-            ]),
-          ]),
-        ),
-        const SizedBox(width: 6),
-        if (ready)
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Sea.coral, padding: const EdgeInsets.symmetric(horizontal: 12)),
-            onPressed: () {
-              Feel.play(Sfx.coffre);
-              Feel.medium();
-              player.claimZoneCollection(zone);
-            },
-            child: Text(tr('Ramasser', 'Collect')),
-          ),
-      ]),
-    );
   }
 }
 
@@ -794,372 +567,6 @@ class _StreakTile extends StatelessWidget {
       ),
     ]);
   }
-}
-
-/// Espèces rangées par zone (selon le haut de leur profondeur), boss à la fin.
-List<Species> _speciesOf(Zone z) {
-  final list = allSpecies.where((s) => s.world == z.world && Zone.at(s.boss ? s.minDepth - 1 : s.minDepth, s.world) == z).toList()
-    ..sort((a, b) => a.boss != b.boss ? (a.boss ? 1 : -1) : a.minDepth.compareTo(b.minDepth));
-  // Le boss errant n'a pas de région : il est rangé avec la première.
-  if (z == Zone.lagon) list.add(skeletonBoss);
-  return list;
-}
-
-/// Eau claire teintée par la région d'une espèce : même les abysses restent lisibles.
-LinearGradient seaTint(Species s, {bool known = true}) {
-  final z = Zone.at(s.boss ? s.minDepth - 1 : s.minDepth, s.world).color;
-  if (!known) return const LinearGradient(colors: [Color(0xFFDCE9EA), Color(0xFFC9DDDF)], begin: Alignment.topCenter, end: Alignment.bottomCenter);
-  final h = HSLColor.fromColor(z);
-  final hue = h.withSaturation(0.55);
-  return LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [hue.withLightness(0.82).toColor(), hue.withLightness(0.58).toColor()],
-  );
-}
-
-/// Case du bestiaire. Une espèce tout juste découverte a un point jaune :
-/// la toucher révèle sa fiche et rapporte de l'or, avec une petite animation.
-class _BestiaryTile extends StatefulWidget {
-  const _BestiaryTile({required this.player, required this.species});
-
-  final Player player;
-  final Species species;
-
-  @override
-  State<_BestiaryTile> createState() => _BestiaryTileState();
-}
-
-class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderStateMixin {
-  late final AnimationController _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300));
-  int _gained = 0;
-
-  @override
-  void dispose() {
-    _anim.dispose();
-    super.dispose();
-  }
-
-  void _tap() {
-    final g = widget.player.claimSpecies(widget.species.id);
-    if (g == 0) return;
-    // Les pièces volent de la case vers le compteur d'or.
-    Wallet.hold({'coin': g});
-    final rb = context.findRenderObject() as RenderBox?;
-    if (rb != null) Wallet.fly(context, rb.localToGlobal(rb.size.center(Offset.zero)), {'coin': g});
-    Feel.medium();
-    Feel.play(Sfx.pieces);
-    setState(() => _gained = g);
-    _anim.forward(from: 0);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = widget.species;
-    final e = widget.player.bestiary[s.id];
-    final known = e != null;
-    final fresh = known && !e.claimed;
-    final deep = deepTint(s.rarity.color);
-    return GestureDetector(
-      onTap: fresh ? _tap : (known ? () => showSpeciesSheet(context, widget.player, s) : null),
-      child: AnimatedBuilder(
-        animation: _anim,
-        builder: (context, _) {
-          final t = _anim.value;
-          final bump = t > 0 && t < 1 ? 1 + 0.12 * sin(t * pi) : 1.0;
-          return Transform.scale(
-            scale: bump,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Container(
-                  // Toute la case, contenu centré (même pour les petites cases inconnues).
-                  constraints: const BoxConstraints.expand(),
-                  decoration: BoxDecoration(
-                    color: Sea.cream,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: fresh ? Sea.coral : (known ? deep : const Color(0xFFBFD8DB)), width: 3),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(13),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      // Le poisson dans l'eau de sa région.
-                      Expanded(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(gradient: seaTint(s, known: known)),
-                          child: Center(child: FishIcon(species: s, size: 112, silhouette: !known || fresh)),
-                        ),
-                      ),
-                      Container(
-                        color: fresh ? Sea.coral : (known ? deep : const Color(0xFFBFD8DB)),
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(known && !fresh ? s.name : (fresh ? tr('Nouveau !', 'New!') : '???'),
-                              style: TextStyle(color: known ? Colors.white : Sea.inkSoft, fontWeight: FontWeight.w900, fontSize: 15)),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(6, 5, 6, 6),
-                        child: known && !fresh
-                            ? Column(children: [
-                                CardStars(level: masteryStars(e.count), max: masterySteps.length, size: 17),
-                                if (s.hasVariants) ...[
-                                  const SizedBox(height: 4),
-                                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                    for (final v in Variant.values.skip(1))
-                                      Container(
-                                        width: 12,
-                                        height: 12,
-                                        margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: e.variants.contains(v.name) ? v.color : Sea.barBack,
-                                          border: Border.all(color: e.variants.contains(v.name) ? deepTint(v.color) : const Color(0xFFBFD8DB), width: 1.5),
-                                        ),
-                                      ),
-                                  ]),
-                                ],
-                              ])
-                            : Text(
-                                fresh ? tr('Touche pour découvrir', 'Tap to reveal') : (s.id == skeletonId ? tr('1000 m et plus', '1000 m and more') : '${s.minDepth.round()}–${s.maxDepth.round()} m'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w700),
-                              ),
-                      ),
-                    ]),
-                  ),
-                ),
-                if (widget.player.wanted == s.id)
-                  const Positioned(
-                    left: 8,
-                    top: 8,
-                    child: Row(children: [
-                      GameIcon('wanted', size: 22),
-                      Text(' ×1,5', style: TextStyle(color: Sea.rareShadow, fontSize: 12, fontWeight: FontWeight.w900)),
-                    ]),
-                  ),
-                if (fresh)
-                  Positioned(
-                    right: 6,
-                    top: 6,
-                    child: Container(
-                      width: 14,
-                      height: 14,
-                      decoration: const BoxDecoration(color: Color(0xFFE0573A), shape: BoxShape.circle),
-                    ),
-                  ),
-                if (t > 0 && t < 1)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: Align(
-                        alignment: Alignment(0, -0.2 - t * 1.2),
-                        child: Opacity(
-                          opacity: (1 - t).clamp(0.0, 1.0),
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            const GameIcon('coin', size: 26),
-                            Text(' +$_gained',
-                                style: const TextStyle(color: Color(0xFFE0573A), fontSize: 26, fontWeight: FontWeight.w900, shadows: [
-                                  Shadow(color: Colors.black, blurRadius: 6),
-                                ])),
-                          ]),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-
-/// Fiche détaillée d'une espèce : taille, rareté, profondeurs, variantes, taille comparée,
-/// et le bouton pour la marquer « recherchée » (repère doré pendant la plongée).
-Future<void> showSpeciesSheet(BuildContext context, Player player, Species s) {
-  return showWoodSheet(
-    context: context,
-    wallet: false,
-    backgroundColor: _sheetColor,
-    isScrollControlled: true,
-    builder: (ctx) => ListenableBuilder(
-      listenable: player,
-      builder: (ctx, _) {
-        final e = player.bestiary[s.id]!;
-        final stars = masteryStars(e.count);
-        final zone = Zone.at(s.boss ? s.minDepth - 1 : s.minDepth, s.world);
-        final wanted = player.wanted == s.id;
-        // Une donnée par case : le nom en petit, la valeur en grand.
-        Widget fact(String k, String v, [Color? c]) => Expanded(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                decoration: Sea.row(0),
-                child: Column(children: [
-                  FittedBox(fit: BoxFit.scaleDown, child: Text(k, style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w700))),
-                  const SizedBox(height: 2),
-                  FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(v, style: TextStyle(color: c ?? Sea.ink, fontSize: 17, fontWeight: FontWeight.w900))),
-                ]),
-              ),
-            );
-        return SafeArea(
-          child: Stack(children: [
-          SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 36),
-                  child: FittedBox(fit: BoxFit.scaleDown, child: Text(s.name, style: Sea.titleStyle)),
-                ),
-                Text(s.boss ? tr('Boss ${s.rarity.label.toLowerCase()}', '${s.rarity.label} boss') : s.rarity.label,
-                    style: TextStyle(color: s.rarity.color, fontSize: 16, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 10),
-                Container(
-                  height: 170,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    gradient: seaTint(s),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: deepTint(s.rarity.color), width: 3),
-                  ),
-                  child: Center(child: FishIcon(species: s, size: 220)),
-                ),
-                const SizedBox(height: 10),
-                // Les étoiles s'expliquent d'un toucher.
-                Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(18),
-                    onTap: () {
-                      Feel.select();
-                      showMasterySheet(context, s, e.count);
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                      decoration: Sea.row(0, rare: true),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        CardStars(level: stars, max: masterySteps.length, size: 28),
-                        const SizedBox(width: 8),
-                        const Icon(Icons.info_outline_rounded, color: Sea.tealShadow, size: 22),
-                      ]),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(children: [
-                  fact(tr('Attrapés', 'Caught'), '${e.count}'),
-                  const SizedBox(width: 8),
-                  fact(tr('Ton record', 'Your record'), '${e.bestSize.round()} cm', Sea.coralShadow),
-                  const SizedBox(width: 8),
-                  fact(tr('Prix moyen', 'Average price'), tr('${shortNumber(s.value)} or', '${shortNumber(s.value)} gold')),
-                ]),
-                const SizedBox(height: 8),
-                Row(children: [
-                  fact(tr('Zone', 'Area'), s.id == skeletonId ? tr('Tous les mondes', 'All worlds') : zone.label),
-                  const SizedBox(width: 8),
-                  fact(tr('Profondeur', 'Depth'), s.id == skeletonId ? tr('1000 m et plus', '1000 m and more') : '${s.minDepth.round()}–${s.maxDepth.round()} m'),
-                ]),
-                if (s.id == skeletonId) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                      tr('Très rare : une plongée sur cent qui descend à plus de 1000 m, avec le bathyscaphe.',
-                          'Very rare: one dive in a hundred that goes past 1000 m, with the bathyscaphe.'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Sea.inkSoft, fontSize: 14, fontWeight: FontWeight.w700)),
-                ],
-                if (s.hasVariants) ...[
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(tr('Variantes', 'Variants'), style: TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w800, fontSize: 16)),
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  alignment: WrapAlignment.center,
-                  children: [
-                    for (final v in Variant.values.skip(1))
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            decoration: BoxDecoration(
-                              color: Sea.rowA,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: e.variants.contains(v.name) ? v.color : Sea.rowABorder),
-                            ),
-                            // Variante manquante : silhouette grise (le noir est réservé aux espèces jamais attrapées).
-                            child: FishIcon(species: s, size: 56, variant: v, grey: !e.variants.contains(v.name)),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(e.variants.contains(v.name) ? v.label : '???',
-                              style: TextStyle(color: e.variants.contains(v.name) ? v.color : Sea.inkFaint, fontSize: 12)),
-                        ],
-                      ),
-                  ],
-                ),
-                ],
-                const SizedBox(height: 14),
-                SizeCompare(species: s, sizeCm: s.sizeCm, color: Sea.inkSoft),
-                const SizedBox(height: 16),
-                // Bouton « Rechercher » : encadré d'or avec une bulle ×1,5 quand l'espèce est recherchée.
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: wanted ? Sea.rare : Colors.transparent, width: 3),
-                      ),
-                      child: RopeButton(
-                        label: wanted ? tr('Recherché', 'Wanted') : tr('Rechercher', 'Set as wanted'),
-                        icon: 'wanted',
-                        color: wanted ? Sea.teal : Sea.coral,
-                        shadow: wanted ? Sea.tealShadow : Sea.coralShadow,
-                        width: 230,
-                        onTap: () {
-                          Feel.select();
-                          player.toggleWanted(s.id);
-                        },
-                        height: 54,
-                        fontSize: 18,
-                      ),
-                    ),
-                    if (wanted)
-                      Positioned(
-                        right: -12,
-                        top: -14,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Sea.rare,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: Sea.cream, width: 2),
-                            boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(0, 2))],
-                          ),
-                          child: const Text('×1,5', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15)),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          ]),
-        );
-      },
-    ),
-  );
 }
 
 /// Récapitulatif « Butin de plongée » (maquette du style final) : profondeur, trouvailles, multiplicateur et gains.
