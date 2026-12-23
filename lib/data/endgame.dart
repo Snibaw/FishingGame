@@ -962,6 +962,27 @@ enum TrailSkin {
   final bool allAchievements;
 }
 
+/// Ordre d'affichage des skins, du plus simple au plus dur (celui d'origine d'abord). Ne change que l'écran : la
+/// sauvegarde retient les skins par leur nom.
+const boatSkinOrder = <BoatSkin>[
+  .classique, .pirate, .banquise, .radeau, .equipage, .mediterraneen, .epave, .volcan, .amiral, .devoreur, .viking, .astral,
+];
+const charSkinOrder = <CharSkin>[
+  .marin, .classique, .pirate, .banquise, .ado, .grandMere, .forbanne, .cuisinier, .viking, .scaphandrier, .squelette,
+  .volcan, .astronaute, .astral,
+];
+const hookSkinOrder = <HookSkin>[
+  .classique, .bambou, .corail, .prehistorique, .mecanique, .pirate, .banquise, .abysses, .or, .arete, .quatreDefis,
+  .ancre, .equipage, .bonbon, .requin, .volcan, .astral,
+];
+const trailSkinOrder = <TrailSkin>[
+  .classique, .equipage, .braises, .flocons, .eclairs, .pieces, .arcEnCiel, .plancton, .etoiles, .confettis,
+];
+
+/// [values] rangées comme dans [order] ; un skin oublié dans la liste passe à la fin.
+List<T> skinsInOrder<T>(List<T> values, List<T> order) =>
+    [...order, ...values.where((v) => !order.contains(v))];
+
 /// Points à atteindre pour le bronze, l'argent et l'or de la plongée de la semaine.
 const weeklyMedalPoints = [100, 220, 400];
 

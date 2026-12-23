@@ -57,7 +57,7 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
             ], onTap: (i) => setTab(() => tab = i)),
             const SizedBox(height: 12),
             if (tab == 0)
-              for (final s in BoatSkin.values)
+              for (final s in skinsInOrder(BoatSkin.values, boatSkinOrder))
                 if (_drawn(s))
                   _SkinTile(
                     picture: BoatArt(s.name, char: player.charSkin.name),
@@ -72,7 +72,7 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
                     onWear: () => player.wearSkin(s),
                   ),
             if (tab == 1)
-              for (final s in CharSkin.values)
+              for (final s in skinsInOrder(CharSkin.values, charSkinOrder))
                 if (_charDrawn(s))
                   _SkinTile(
                     picture: _SailorPicture(s == CharSkin.marin ? boatSailor(player.boatSkin.name, s.name) : s.name),
@@ -87,7 +87,7 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
                     onWear: () => player.wearChar(s),
                   ),
             if (tab == 2)
-              for (final s in HookSkin.values)
+              for (final s in skinsInOrder(HookSkin.values, hookSkinOrder))
                 if (_hookDrawn(s))
                   _SkinTile(
                     picture: CustomPaint(painter: HookPicture(s.name)),
@@ -103,7 +103,7 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
                     onWear: () => player.wearHook(s),
                   ),
             if (tab == 3)
-              for (final s in TrailSkin.values)
+              for (final s in skinsInOrder(TrailSkin.values, trailSkinOrder))
                 _SkinTile(
                   picture: CustomPaint(painter: TrailPicture(s.name, player.hookSkin.name)),
                   pictureWidth: 84,
