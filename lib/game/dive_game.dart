@@ -463,6 +463,10 @@ class DiveGame extends FlameGame {
   /// L'alerte se déclenche ces quelques mètres avant sa profondeur.
   static const _alertLead = 25.0;
 
+  /// Le boss errant arrive bientôt : plus rien de neuf n'est posé sur le chemin, pour ne pas le retarder.
+  bool get _alertDue =>
+      stats.wandererId != null && !_wandererDone && (hookY + size.y * 1.35) / ppm >= stats.wandererDepth - _alertLead;
+
   void _startAlert() {
     _wandererDone = true;
     _alertT = 0;

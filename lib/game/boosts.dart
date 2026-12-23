@@ -341,7 +341,7 @@ class DiveBoosts {
   void _schedule() {
     final horizon = g.hookY + g.size.y * 1.15;
     if (_nextY < 0) _nextY = max(20 * ppm, g.hookY + g.size.y * 0.9);
-    if (horizon < _nextY || _bossNear || g._bossQueue.isNotEmpty) return;
+    if (horizon < _nextY || _bossNear || g._bossQueue.isNotEmpty || g._alertDue) return;
     final v = g.stats.descentSpeed * ppm;
     final y = max(_nextY, horizon);
     // De temps en temps, la mer se sépare en deux chemins.
