@@ -326,7 +326,7 @@ class DiveBoosts {
   }
 
   void _follow(double dt, [double k = 1]) {
-    g.hookX = (g.hookX + (g.targetX - g.hookX) * min(1.0, g.stats.follow * dt * k)).clamp(14.0, _w - 14.0);
+    g.hookX = (g.hookX + (g.aim - g.hookX) * min(1.0, g.stats.follow * dt * k)).clamp(14.0, _w - 14.0);
   }
 
   bool _updateGlide(double dt) {

@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/crew.dart';
+import '../data/boss_stars.dart';
 import '../data/species.dart';
 import '../game/boat_painter.dart';
 import '../game/dive_game.dart';
@@ -63,6 +64,133 @@ class _WatchScreenState extends State<WatchScreen> {
     setState(() => kind == 1 ? _blown = true : _clapped = true);
   }
 
+  // --- Plonger avec lui ---
+
+  /// Son jeu accepte des invités ; ma demande est partie ; il a dit oui.
+  bool _joinable = false, _asked = false, _joined = false;
+
+  /// Contre un boss, le même combat, joué ici.
+  DiveGame? _fight;
+  Object? _fightSerial;
+  double _bar = 0;
+
+  /// Mon doigt, en parts de l'écran de l'ami, et la dernière photo reçue.
+  Offset _finger = const Offset(0.5, 0.5);
+  bool _down = false;
+  DateTime _sent = DateTime(2000), _seen = DateTime(2000);
+  late final Timer _beat;
+
+  /// Ce que la dernière plongée partagée m'a rapporté.
+  String? _earned;
+  Timer? _earnedTimer;
+
+  void _join() {
+    Feel.play(Sfx.clic);
+    _link?.send({'a': 'join'});
+    setState(() => _asked = true);
+    // Sans réponse, on pourra redemander.
+    Timer(const Duration(seconds: 16), () {
+      if (mounted && !_joined) setState(() => _asked = false);
+    });
+  }
+
+  void _sendFinger() {
+    _sent = DateTime.now();
+    _link?.send({'a': 'h', 'x': (_finger.dx * 1000).round() / 1000, 'y': (_finger.dy * 1000).round() / 1000, 'd': _down ? 1 : 0});
+  }
+
+  /// [p] : sur l'écran de l'ami. La liaison n'a pas besoin de chaque mouvement.
+  void _steer(Offset p, bool down) {
+    if (!_joined || _screen.isEmpty) return;
+    final changed = down != _down;
+    _down = down;
+    _finger = Offset((p.dx / _screen.width).clamp(0.0, 1.0), (p.dy / _screen.height).clamp(0.0, 1.0));
+    if (changed || DateTime.now().difference(_sent).inMilliseconds > 60) _sendFinger();
+  }
+
+  /// Un doigt immobile reste posé ; et sans nouvelles de l'ami (pause, coupure), mon combat attend.
+  void _keepAlive() {
+    if (_down) _sendFinger();
+    final fight = _fight;
+    if (fight == null) return;
+    final stale = DateTime.now().difference(_seen).inMilliseconds > 1500;
+    if (stale != fight.paused) stale ? fight.pauseEngine() : fight.resumeEngine();
+  }
+
+  /// Ce que la photo change pour un invité ; renvoie true s'il faut reconstruire l'écran.
+  bool _team(Map<String, dynamic> m) {
+    _seen = DateTime.now();
+    final joinable = (m['v'] as num? ?? 0) >= 2;
+    var rebuild = joinable != _joinable;
+    _joinable = joinable;
+    final watched = _game;
+    if (!_joined || watched == null) return rebuild;
+    final c = m['bf'] as List?;
+    if (c == null) {
+      if (_fight != null) rebuild = true;
+      _fight = null;
+    } else {
+      final bar = (c[3] as num).toDouble();
+      if (_fight == null || c[0] != _fightSerial) {
+        _fightSerial = c[0];
+        final serial = (c[0] as num).toInt();
+        _fight = helperFight(m,
+            seen: {...?crew.player?.bossTutosSeen},
+            onScore: (v) => _link?.send({'a': 'g', 'n': serial, 'v': (v * 10000).round() / 10000}));
+        rebuild = true;
+      } else {
+        _fight!.syncBar(bar);
+      }
+      if ((bar * 100).round() != (_bar * 100).round()) rebuild = true;
+      _bar = bar;
+    }
+    // Les doigts des autres : ceux des invités, et celui de l'hôte pendant un combat.
+    final me = Online.instance.playerName;
+    final h = m['h'] as List, cam = (m['c'] as num).toDouble();
+    final reeling = m['p'] == DivePhase.reeling.index;
+    Offset place(double x, double y) =>
+        Offset(x * _screen.width, reeling ? y * _screen.height : ((h[1] as num).toDouble() - cam + 46).clamp(60.0, _screen.height - 60));
+    final marks = <(String, Offset)>[
+      for (final u in (m['u'] as List? ?? const []).cast<List<dynamic>>())
+        if (u[0] != me) (u[0] as String, place((u[1] as num).toDouble(), (u[2] as num).toDouble())),
+      if (m['j'] case [num x, num y]) (widget.name, Offset(x.toDouble(), y.toDouble())),
+    ];
+    _fight?.marks = marks;
+    watched.marks = [...marks, if (_down) (tr('Toi', 'You'), place(_finger.dx, _finger.dy))];
+    return rebuild;
+  }
+
+  /// La plongée partagée est finie : je suis payé sur mes propres records.
+  void _paid(Map<String, dynamic> m) {
+    final player = crew.player;
+    if (player == null) return;
+    BossResult? boss;
+    if (m['b'] case [String id, num won, num errors, num seconds, num apex]) {
+      boss = BossResult(id, won: won == 1, errors: errors.toInt(), seconds: seconds.toDouble(), apex: apex == 1);
+    }
+    final g = player.helpReward(
+      depth: (m['d'] as num).toDouble(),
+      catches: [for (final id in (m['c'] as List).cast<String>()) if (allSpecies.any((s) => s.id == id)) speciesById(id)],
+      boss: boss,
+    );
+    if (g.gold == 0 && g.xp == 0) return;
+    _earn([
+      tr('+${g.gold} or', '+${g.gold} gold'),
+      '+${g.xp} XP',
+      tr('+${g.scales} écailles', '+${g.scales} scales'),
+      if (g.nacre > 0) tr('+${g.nacre} nacre noire', '+${g.nacre} black nacre'),
+      if (g.pearls > 0) tr('+${g.pearls} perles', '+${g.pearls} pearls'),
+    ].join(' · '));
+  }
+
+  void _earn(String text) {
+    setState(() => _earned = _earned == null ? text : '$_earned · $text');
+    _earnedTimer?.cancel();
+    _earnedTimer = Timer(const Duration(seconds: 8), () {
+      if (mounted) setState(() => _earned = null);
+    });
+  }
+
   /// Secondes passées à attendre une image alors que l'ami plonge.
   int _waited = 0;
 
@@ -84,6 +212,7 @@ class _WatchScreenState extends State<WatchScreen> {
     final token = widget.token ?? Online.instance.token;
     if (token != null) _link = LiveLink(token: token, host: widget.name, hear: _hear, open: widget.open);
     crew.addListener(_news);
+    _beat = Timer.periodic(const Duration(milliseconds: 300), (_) => _keepAlive());
     _clock = Timer.periodic(const Duration(seconds: 3), (_) {
       _tell();
       if (_game == null && _diving) setState(() => _waited += 3);
@@ -126,6 +255,7 @@ class _WatchScreenState extends State<WatchScreen> {
           } else {
             _game!.watch(m);
           }
+          if (_team(m)) rebuild = true;
           if (rebuild) setState(() {});
         } catch (_) {
           // Photo d'une version trop différente : on attend la suivante.
@@ -135,12 +265,27 @@ class _WatchScreenState extends State<WatchScreen> {
         setState(() {
           _last = _catches;
           _game = null;
+          _fight = null;
+          _down = false;
           _catches = const [];
         });
+      case 'joined':
+        setState(() {
+          _joined = m['ok'] == true;
+          _asked = false;
+        });
+        if (!_joined) _earn(m['full'] == true ? tr('Sa plongée est complète.', 'The dive is full.') : tr('${widget.name} préfère plonger sans aide.', '${widget.name} would rather dive alone.'));
+      case 'end':
+        try {
+          _paid(m);
+        } catch (_) {}
+      case 'crew':
+        if (m['points'] case final num points) _earn(tr('+$points XP d\'équipage', '+$points crew XP'));
       case 'no':
         setState(() {
           _refused = m['text'] as String;
           _game = null;
+          _fight = null;
         });
     }
   }
@@ -148,6 +293,8 @@ class _WatchScreenState extends State<WatchScreen> {
   @override
   void dispose() {
     _clock.cancel();
+    _beat.cancel();
+    _earnedTimer?.cancel();
     crew.removeListener(_news);
     _link?.close();
     // Sans attendre : l'ami peut arrêter d'envoyer.
@@ -196,7 +343,34 @@ class _WatchScreenState extends State<WatchScreen> {
           // La scène est dessinée à la taille de l'écran de l'ami, puis ajustée au mien.
           Positioned.fill(
             child: FittedBox(
-              child: SizedBox.fromSize(size: _screen, child: GameWidget(key: ValueKey(game), game: game)),
+              child: SizedBox.fromSize(
+                size: _screen,
+                // Invité : le doigt dirige avec l'ami, et joue le boss quand il y en a un.
+                child: Listener(
+                  behavior: HitTestBehavior.opaque,
+                  onPointerDown: (e) {
+                    _fight?.pointerDown(e.localPosition, e.pointer);
+                    _steer(e.localPosition, true);
+                  },
+                  onPointerMove: (e) {
+                    _fight?.pointerMove(e.localPosition, e.pointer);
+                    _steer(e.localPosition, true);
+                  },
+                  onPointerUp: (e) {
+                    _fight?.pointerUp(e.pointer);
+                    _steer(e.localPosition, false);
+                  },
+                  onPointerCancel: (e) {
+                    _fight?.pointerUp(e.pointer);
+                    _steer(e.localPosition, false);
+                  },
+                  // La pêche reste en place dessous : le combat vient se poser par-dessus.
+                  child: Stack(fit: StackFit.expand, children: [
+                    GameWidget(key: ValueKey(game), game: game),
+                    if (_fight case final fight?) GameWidget(key: ValueKey(fight), game: fight),
+                  ]),
+                ),
+              ),
             ),
           )
         else
@@ -218,6 +392,15 @@ class _WatchScreenState extends State<WatchScreen> {
               ]),
             ),
           ),
+        if (_earned case final text?)
+          Positioned(left: 16, right: 16, top: MediaQuery.paddingOf(context).top + 12, child: IgnorePointer(child: Center(child: _Pill(text)))),
+        if (_fight != null)
+          Positioned(
+            left: 16,
+            right: 16,
+            top: MediaQuery.paddingOf(context).top + 12,
+            child: IgnorePointer(child: Center(child: _Pill(tr('Barre commune : ${pct((_bar * 100).round())}', 'Shared bar: ${pct((_bar * 100).round())}')))),
+          ),
         Positioned(
           left: 12,
           right: 12,
@@ -228,7 +411,21 @@ class _WatchScreenState extends State<WatchScreen> {
                 padding: const EdgeInsets.only(bottom: 6),
                 child: _Pill(tr('Accroché : ${_names(_catches)}', 'Hooked: ${_names(_catches)}')),
               ),
-            if (game != null && _canCheer)
+            if (game != null && _joinable && !_joined)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: RopeButton(
+                    label: _asked ? tr('Demande envoyée…', 'Request sent…') : tr('Plonger avec ${widget.name}', 'Dive with ${widget.name}'),
+                    height: 50,
+                    fontSize: 17,
+                    onTap: _asked ? null : _join),
+              ),
+            if (game != null && _joined && _fight == null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: _Pill(tr('Glisse le doigt pour diriger avec ${widget.name}', 'Drag to steer with ${widget.name}')),
+              ),
+            if (game != null && _canCheer && _fight == null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Row(children: [

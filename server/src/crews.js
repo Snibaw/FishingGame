@@ -84,6 +84,17 @@ async function settle(env, crew, week) {
   }
 }
 
+/// Une plongée faite à plusieurs (annoncée par le direct) : les points d'équipage de chacun de ceux qui y étaient.
+export async function teamDive(env, player) {
+  const m = await memberOf(env, player);
+  if (!m) return 0;
+  await env.DB.batch([
+    env.DB.prepare('UPDATE crews SET points = points + ? WHERE id = ?').bind(COOP_AGAIN, m.crew),
+    env.DB.prepare('UPDATE crew_members SET points = points + ? WHERE player_id = ?').bind(COOP_AGAIN, player),
+  ]);
+  return COOP_AGAIN;
+}
+
 /// Un niveau de coop réussi (annoncé par le groupe, server/live/worker.js) : les points d'équipage gagnés par ce joueur.
 export async function coopWon(env, player, level) {
   const m = await memberOf(env, player);

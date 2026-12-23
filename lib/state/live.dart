@@ -80,11 +80,14 @@ class LiveLink {
 /// Côté plongeur : ne s'allume que si un équipier dit me regarder, et n'envoie que tant que la liaison
 /// confirme qu'il est là. Sans spectateur, rien ne part et rien n'est calculé.
 class LiveCast {
-  LiveCast({required this.frame, required Duration pace, this.onCheer, Crew? crew, LiveOpen? open})
+  LiveCast({required this.frame, required Duration pace, this.onCheer, this.onTeam, this.fast, Crew? crew, LiveOpen? open})
       : _crew = crew ?? Crew.instance,
         _opener = open {
     _crew.addListener(_check);
-    _sender = Timer.periodic(pace, (_) => _send());
+    // Avec des invités, deux fois plus de photos : ils dirigent d'après elles.
+    _sender = Timer.periodic(pace ~/ 2, (t) {
+      if (t.tick.isEven || (fast?.call() ?? false)) _send();
+    });
     _check();
   }
 
@@ -93,7 +96,14 @@ class LiveCast {
 
   /// Un spectateur m'encourage : son pseudo, et si c'est une bulle d'air (sinon un bravo).
   final void Function(String from, bool air)? onCheer;
+
+  /// Ce qui concerne les invités : une demande pour plonger avec moi, leurs doigts, leurs coups.
+  final void Function(Map<String, dynamic>)? onTeam;
+  final bool Function()? fast;
   final Crew _crew;
+
+  /// Ma réponse à une demande, ou la fin de la plongée et ce qu'elle a donné.
+  void tell(Map<String, dynamic> m) => _link?.send(m);
   final LiveOpen? _opener;
 
   /// Les équipiers qui regardent, pour le dire au plongeur.
@@ -121,6 +131,7 @@ class LiveCast {
         hear: (m) {
           if (m['a'] == 'eyes') _eyes = (m['n'] as num).toInt();
           if (m['a'] == 'cut') _eyes = 0;
+          if (const {'ask', 'crew', 'h', 'g', 'left'}.contains(m['a'])) onTeam?.call(m);
           if (m['a'] == 'cheer') {
             if (m['from'] case final String from) onCheer?.call(from, m['k'] == 1);
           }

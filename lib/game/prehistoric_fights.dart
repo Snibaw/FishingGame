@@ -4,6 +4,13 @@ part of 'dive_game.dart';
 /// Un combat de boss en cours (monde 1 : points faibles et rafale ; mer préhistorique : poursuite, zones rouges).
 abstract class _Fight {
   double get capture;
+  set capture(double v);
+
+  /// Une barre qui compte des coups réussis : elle ne se règle pas de l'extérieur.
+  bool get counted;
+
+  /// Un invité a réussi un coup qui vaut [x] de barre.
+  void helped(double x);
   void update(double dt);
   void render(Canvas canvas, double w, double h);
   void down(Offset p);
@@ -25,6 +32,15 @@ abstract class _HuntFight implements _Fight {
   @override
   double capture = 0.35;
   double t = 0, shake = 0;
+
+  @override
+  bool get counted => false;
+
+  @override
+  void helped(double x) => _fill(x);
+
+  /// Chez un invité, un combat qui compte ses coups repart au début une fois fini.
+  void _restartCount() {}
 
   double get _len => min(g.size.x * 0.8, 320);
 
@@ -100,6 +116,12 @@ abstract class _HuntFight implements _Fight {
 
   /// Fin du combat : renvoie true si c'est terminé.
   bool _checkEnd() {
+    // Le combat d'un invité ne finit jamais de lui-même : c'est celui de l'hôte qui décide.
+    if (g.helper) {
+      _dead = false;
+      if (counted && (capture >= 1 || capture <= 0)) _restartCount();
+      return false;
+    }
     if (_dead) {
       _dead = false;
       capture = 0;

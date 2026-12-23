@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { joinCoop, LEVELS, PROTOCOL, refuse } from '../src/coop.js';
-import { coopWon } from '../src/crews.js';
+import { coopWon, teamDive } from '../src/crews.js';
 
 /// Un groupe de coop : 2 à 4 joueurs du même équipage.
 /// Chaque téléphone calcule le même niveau (même tirage, même horloge) et juge seul s'il est touché. Le groupe, ici,
@@ -13,6 +13,9 @@ const MAX_WATCHERS = 8, MAX_FRAME = 8_000;
 /// Un spectateur n'envoie que ses encouragements (0 : bravo, 1 : bulle d'air), pas plus d'un de chaque sorte par
 /// tranche de ce temps. Le jeu de celui qui plonge n'en accepte de toute façon qu'un par plongée.
 const CHEER_EVERY = 5_000;
+
+/// Plonger à plusieurs : invités au plus, et ce qu'il faut pour qu'une plongée compte pour l'équipage.
+const MAX_HELPERS = 3, MIN_SHARED_SECONDS = 30, ASK_EVERY = 5_000, SHARED_EVERY = 60_000;
 
 /// Temps laissé pour revenir après une coupure.
 const COME_BACK = 10_000;
@@ -37,9 +40,18 @@ export class Room extends DurableObject {
   /// Une salle de direct (à part des groupes de coop) : celui qui plonge, et ceux qui le regardent.
   diver = null;
   watchers = new Set();
+  /// Liaison du direct → { id, name }.
+  names = new Map();
 
   /// « pseudo:sorte » : dernier encouragement transmis.
   cheered = new Map();
+
+  /// Les spectateurs que le plongeur a laissés entrer dans sa plongée (pseudos), et ceux qui l'ont demandé.
+  helpers = new Set();
+  asked = new Set();
+
+  /// Identifiant du joueur → dernière plongée partagée comptée.
+  shared = new Map();
 
   async fetch(request) {
     const role = request.headers.get('x-direct');
@@ -81,26 +93,52 @@ export class Room extends DurableObject {
     };
     const eyes = () => post(this.diver, JSON.stringify({ a: 'eyes', n: this.watchers.size }));
     const gone = () => {
-      if (this.watchers.delete(ws)) return eyes();
+      const name = this.names.get(ws);
+      this.names.delete(ws);
+      if (this.watchers.delete(ws)) {
+        // Un invité qui s'en va ne dirige plus.
+        if (name && ![...this.names.values()].some((p) => p.name === name.name) && this.helpers.delete(name.name)) {
+          post(this.diver, JSON.stringify({ a: 'left', from: name.name }));
+        }
+        return eyes();
+      }
       if (this.diver !== ws) return;
       this.diver = null;
       for (const w of this.watchers) post(w, '{"a":"gone"}');
     };
     ws.addEventListener('close', gone);
     ws.addEventListener('error', gone);
+    const who = JSON.parse(decodeURIComponent(request.headers.get('x-joueur')));
+    this.names.set(ws, who);
     if (role === 'spectateur') {
       this.watchers.add(ws);
-      const { name } = JSON.parse(decodeURIComponent(request.headers.get('x-joueur')));
+      const { name } = who;
       ws.addEventListener('message', (e) => {
-        if (!this.watchers.has(ws) || typeof e.data !== 'string' || e.data.length > 40) return;
+        if (!this.watchers.has(ws) || typeof e.data !== 'string' || e.data.length > 80) return;
         let m;
         try {
           m = JSON.parse(e.data);
         } catch {
           return;
         }
+        const now = Date.now();
+        if (m?.a === 'h' && this.helpers.has(name) && [m.x, m.y].every(Number.isFinite)) {
+          return post(this.diver, JSON.stringify({ a: 'h', from: name, x: m.x, y: m.y, d: m.d === 1 ? 1 : 0 }));
+        }
+        if (m?.a === 'g' && this.helpers.has(name) && Number.isFinite(m.v) && Number.isInteger(m.n)) {
+          return post(this.diver, JSON.stringify({ a: 'g', from: name, n: m.n, v: m.v }));
+        }
+        if (m?.a === 'join') {
+          if (!this.diver) return;
+          if (this.helpers.has(name)) return post(ws, '{"a":"joined","ok":true}');
+          if (this.helpers.size >= MAX_HELPERS) return post(ws, '{"a":"joined","ok":false,"full":true}');
+          if (now - (this.cheered.get(`${name}:join`) ?? 0) < ASK_EVERY) return;
+          this.cheered.set(`${name}:join`, now);
+          this.asked.add(name);
+          return post(this.diver, JSON.stringify({ a: 'ask', from: name }));
+        }
         if (m?.a !== 'cheer' || (m.k !== 0 && m.k !== 1)) return;
-        const key = `${name}:${m.k}`, now = Date.now();
+        const key = `${name}:${m.k}`;
         if (now - (this.cheered.get(key) ?? 0) < CHEER_EVERY) return;
         this.cheered.set(key, now);
         post(this.diver, JSON.stringify({ a: 'cheer', k: m.k, from: name }));
@@ -110,12 +148,58 @@ export class Room extends DurableObject {
       this.diver?.close(4001, 'ailleurs');
       this.diver = ws;
       ws.addEventListener('message', (e) => {
-        if (this.diver !== ws || typeof e.data !== 'string' || e.data.length > MAX_FRAME || !e.data.startsWith('{"a":"f"')) return;
-        for (const w of this.watchers) post(w, e.data);
+        if (this.diver !== ws || typeof e.data !== 'string' || e.data.length > MAX_FRAME) return;
+        if (e.data.startsWith('{"a":"f"')) {
+          for (const w of this.watchers) post(w, e.data);
+          return;
+        }
+        let m;
+        try {
+          m = JSON.parse(e.data);
+        } catch {
+          return;
+        }
+        if (m?.a === 'ok' && this.asked.delete(m.to)) {
+          if (m.yes === true && this.helpers.size < MAX_HELPERS) this.helpers.add(m.to);
+          this.toWatchers((p) => p.name === m.to, { a: 'joined', ok: this.helpers.has(m.to) });
+        } else if (m?.a === 'end') {
+          this.toWatchers((p) => this.helpers.has(p.name), e.data);
+          this.rewardDive(who, m);
+        }
       });
+      if (this.helpers.size) post(ws, JSON.stringify({ a: 'crew', names: [...this.helpers] }));
       eyes();
     }
     return new Response(null, { status: 101, webSocket: client, headers: { 'sec-websocket-protocol': PROTOCOL } });
+  }
+
+  /// Au direct : à chaque spectateur dont le joueur convient.
+  toWatchers(fits, m) {
+    const text = typeof m === 'string' ? m : JSON.stringify(m);
+    for (const w of this.watchers) {
+      const p = this.names.get(w);
+      if (!p || !fits(p)) continue;
+      try {
+        w.send(text);
+      } catch {}
+    }
+  }
+
+  /// L'XP d'équipage d'une plongée faite à plusieurs, pour le plongeur et chacun de ses invités.
+  async rewardDive(diver, m) {
+    if (!this.helpers.size || !(m.t >= MIN_SHARED_SECONDS) || !Array.isArray(m.c) || !(m.c.length || m.b?.[1] === 1)) return;
+    const players = [diver, ...[...this.names.values()].filter((p) => this.helpers.has(p.name))];
+    for (const p of players) {
+      const now = Date.now();
+      if (now - (this.shared.get(p.id) ?? 0) < SHARED_EVERY) continue;
+      this.shared.set(p.id, now);
+      try {
+        const points = await teamDive(this.env, p.id);
+        if (points && p !== diver) this.toWatchers((x) => x.id === p.id, { a: 'crew', points });
+      } catch (e) {
+        console.error('points d\'équipage', e);
+      }
+    }
   }
 
   send(p, m) {

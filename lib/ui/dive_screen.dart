@@ -47,6 +47,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     // Pas de rencontres pendant les premières plongées ni à l'entraînement contre un boss.
     lively: !widget.tutorial && widget.boss == null,
     onEnd: (outcome) {
+      _payHelpers(outcome);
       if (mounted) Navigator.of(context).pop(outcome);
     },
   );
@@ -72,7 +73,59 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
   }
 
   late final Timer _report;
-  late final LiveCast _cast = LiveCast(frame: () => game.liveFrame(), pace: liveFramePace, onCheer: _cheered);
+  late final LiveCast _cast =
+      LiveCast(frame: () => game.liveFrame(), pace: liveFramePace, onCheer: _cheered, onTeam: _team, fast: () => game.helpers.isNotEmpty);
+
+  /// L'équipier qui demande à plonger avec moi, en attente de ma réponse.
+  final ValueNotifier<String?> _asking = ValueNotifier(null);
+  Timer? _askTimer;
+  final DateTime _start = DateTime.now();
+
+  void _team(Map<String, dynamic> m) {
+    if (!mounted) return;
+    final from = m['from'];
+    switch (m['a']) {
+      case 'ask' when from is String && !game.stats.weekly:
+        Feel.play(Sfx.clic);
+        _asking.value = from;
+        _askTimer?.cancel();
+        _askTimer = Timer(const Duration(seconds: 15), () => _asking.value = null);
+      // Ceux que j'ai acceptés à la plongée d'avant.
+      case 'crew':
+        for (final name in (m['names'] as List).cast<String>()) {
+          game.helpers[name] = Helper();
+        }
+      case 'h' when from is String:
+        if (m case {'x': num x, 'y': num y, 'd': num d}) game.helperMoved(from, x.toDouble(), y.toDouble(), d == 1);
+      case 'g' when from is String:
+        if (m case {'n': num n, 'v': num v}) game.helperScored(from, n.toInt(), v.toDouble());
+      case 'left':
+        game.helpers.remove(from);
+        game.marks = const [];
+    }
+  }
+
+  void _answer(bool yes) {
+    final name = _asking.value;
+    if (name == null) return;
+    _askTimer?.cancel();
+    _asking.value = null;
+    if (yes) game.helpers[name] = Helper();
+    _cast.tell({'a': 'ok', 'to': name, 'yes': yes});
+  }
+
+  /// La prise reste à moi ; mes invités apprennent ce qui a été fait pour être payés chez eux.
+  void _payHelpers(DiveOutcome o) {
+    if (game.helpers.isEmpty) return;
+    final b = o.boss;
+    _cast.tell({
+      'a': 'end',
+      'd': o.maxDepth.round(),
+      'c': [for (final f in o.catches.take(20)) f.species.id],
+      't': DateTime.now().difference(_start).inSeconds,
+      if (b != null) 'b': [b.id, b.won ? 1 : 0, b.errors, b.seconds.round(), b.apex ? 1 : 0],
+    });
+  }
 
   /// Le dernier encouragement reçu, affiché un instant à côté de « te regarde ».
   final ValueNotifier<String?> _cheer = ValueNotifier(null);
@@ -96,6 +149,8 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     CrashReport.now('Hors plongee');
     _report.cancel();
     _cast.dispose();
+    _askTimer?.cancel();
+    _asking.dispose();
     _cheerTimer?.cancel();
     _cheer.dispose();
     WidgetsBinding.instance.removeObserver(this);
@@ -138,6 +193,29 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
                   ]);
                 },
               ),
+            ),
+          ),
+          // Une demande pour plonger avec moi : la plongée continue pendant que je réponds.
+          Positioned(
+            left: 20,
+            right: 20,
+            bottom: MediaQuery.paddingOf(context).bottom + 80,
+            child: ValueListenableBuilder(
+              valueListenable: _asking,
+              builder: (_, name, _) => name == null
+                  ? const SizedBox.shrink()
+                  : Parchment(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text(tr('$name veut plonger avec toi', '$name wants to dive with you'),
+                            textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+                        const SizedBox(height: 10),
+                        Row(children: [
+                          Expanded(child: RopeButton(label: tr('Refuser', 'Decline'), height: 46, fontSize: 16, onTap: () => _answer(false))),
+                          const SizedBox(width: 10),
+                          Expanded(child: RopeButton(label: tr('Accepter', 'Accept'), height: 46, fontSize: 16, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => _answer(true))),
+                        ]),
+                      ]),
+                    ),
             ),
           ),
           // Même roue des réglages que sur l'accueil : met en pause.

@@ -18,6 +18,7 @@ import '../data/features.dart';
 import '../data/fleet.dart';
 import '../data/road.dart';
 import '../data/species.dart';
+import '../data/team_dive.dart';
 import '../data/titles.dart';
 import '../data/town.dart';
 import '../data/upgrades.dart';
@@ -1436,6 +1437,47 @@ class Player extends ChangeNotifier {
         masteryUp: !roaming && masteryStars(e.count) > starsBefore,
         speciesCount: e.count,
         blackNacre: nacreEarned);
+  }
+
+  /// Ce que je gagne pour avoir plongé avec un ami : sa prise reste à lui, mais je suis payé sur ma meilleure plongée,
+  /// davantage s'il m'emmène plus profond que mon record, moins s'il reste en surface.
+  /// [depth] : la profondeur atteinte, [catches] : les espèces ramenées, [boss] : le combat de la plongée.
+  ({int gold, int xp, int scales, int nacre, int pearls}) helpReward(
+      {required double depth, required List<Species> catches, BossResult? boss, Random? rng}) {
+    rng ??= Random();
+    if (catches.isEmpty && !(boss?.won ?? false)) return (gold: 0, xp: 0, scales: 0, nacre: 0, pearls: 0);
+    final share = (helpShare * depth / max(30.0, worldBest)).clamp(helpLeast, helpMost);
+    final w = world.clamp(0, 3);
+    final gold = max(cycleBestGold[w].toDouble(), town.diveGold) * share;
+    final xpBase = max(coop.bestXp[w] * share, xpForLevel(level) * helpXpFloor);
+    final coins = gold >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : gold.round();
+    final earned = (xpBase * crew.xpMult).round();
+    final sc = (max(cycleBestScales[w].toDouble(), town.diveScales) * share).round();
+    _addGold(coins);
+    xp += earned;
+    scales += sc;
+    // Nacre noire : comme si j'avais ramené les mêmes poissons des abysses.
+    var nacre = 0;
+    for (final s in catches.where((s) => s.minDepth >= abyssDepth)) {
+      final mult = 1.0 + constellationBonuses.nacrePct / 100;
+      final got = s.boss
+          ? max(1, ((s.minDepth >= hadalDepth ? 15 : 8) * mult).round())
+          : (rng.nextDouble() < (s.rarity == Rarity.legendaire ? 0.12 : 0.025) * mult ? 1 : 0);
+      nacre += got * (voie == Voie.marchand ? Voie.merchantNacre : 1);
+    }
+    blackNacre += nacre;
+    // Perles : les étoiles que ce combat m'apporte, contre un boss que j'ai déjà atteint.
+    var won = 0;
+    if (boss != null && boss.won) {
+      final s = speciesById(boss.id);
+      if (bossStars.containsKey(s.id) || bestiary.containsKey(s.id) || bestDepthOf(s.world) >= s.minDepth) {
+        final before = pearls;
+        recordBossFight(boss);
+        won = pearls - before;
+      }
+    }
+    _changed();
+    return (gold: coins, xp: earned, scales: sc, nacre: nacre, pearls: won);
   }
 
   /// Ouvre les coffres ramenés : or et écailles, plus généreux en profondeur.

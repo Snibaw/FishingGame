@@ -95,6 +95,12 @@ class _BossFight implements _Fight {
   @override
   double capture = 0.35;
 
+  @override
+  bool get counted => false;
+
+  @override
+  void helped(double x) => capture = min(1.0, capture + x);
+
   /// Erreurs du combat : sans aucune, il rapporte une étoile.
   int errors = 0;
   double get hp => 1 - capture;
@@ -617,7 +623,7 @@ class _BossFight implements _Fight {
       g._floaters.add(_Floater(word, p.dx, p.dy + g.camY - 30,
           perfect ? const Color(0xFFFFD166) : const Color(0xFFFFFFFF),
           big: perfect));
-    } else if (best != null && bestD > 110 && harpoon < 1 && t - lastMissTap > 0.8) {
+    } else if (best != null && bestD > 110 && harpoon < 1 && t - lastMissTap > 0.8 && !g.together) {
       // Taper loin des points faibles le fait tirer plus fort (une fois par rafale, pas à chaque doigt).
       lastMissTap = t;
       _miss(tr('À côté !', 'Missed!'));
@@ -679,11 +685,13 @@ class _BossFight implements _Fight {
   }
 
   void _win() {
+    if (g.helper) return;
     g._bossOver(fish, won: true, errors: errors);
     g._boss = _LandFight(g, fish, this);
   }
 
   void _lose(String text) {
+    if (g.helper) return;
     // Mode Apex : ni Seconde chance, ni aucune carte qui pèse sur le combat.
     if (g.secondChancesLeft > 0 && !g.stats.apexMode) {
       g.secondChancesLeft--;

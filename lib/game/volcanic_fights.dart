@@ -163,6 +163,31 @@ class _ThermalForgeFight extends _HuntFight {
   }
 
   @override
+  bool get counted => true;
+
+  /// Les réussites des invités s'ajoutent, par fractions de coup.
+  double _owed = 0;
+
+  @override
+  void helped(double x) {
+    _owed += x * _goalHits;
+    final n = _owed.floor();
+    if (n <= 0) return;
+    _owed -= n;
+    _hits = min(_goalHits, _hits + n);
+    capture = min(1.0, _hits / _goalHits);
+  }
+
+  @override
+  void _restartCount() {
+    _hits = 0;
+    _lastPhase = 1;
+    _timer = _maxTimer;
+    capture = 0;
+    _pickZone();
+  }
+
+  @override
   void update(double dt) {
     _common(dt);
     if (_flash > 0) _flash = max(0, _flash - dt * 3);
@@ -390,6 +415,31 @@ class _VolcanicPulseRingFight extends _HuntFight {
   @override
   void onSecondChance() {
     _timer = min(_maxTimer, max(_timer, 10.0));
+  }
+
+  @override
+  bool get counted => true;
+
+  /// Les réussites des invités s'ajoutent, par fractions de coup.
+  double _owed = 0;
+
+  @override
+  void helped(double x) {
+    _owed += x * _goalHits;
+    final n = _owed.floor();
+    if (n <= 0) return;
+    _owed -= n;
+    _hits = min(_goalHits, _hits + n);
+    capture = min(1.0, _hits / _goalHits);
+  }
+
+  @override
+  void _restartCount() {
+    _hits = 0;
+    _lastPhase = 1;
+    _timer = _maxTimer;
+    capture = 0;
+    _pickZone();
   }
 
   @override
@@ -642,6 +692,31 @@ class _VolcanicReverseRingFight extends _HuntFight {
   @override
   void onSecondChance() {
     _timer = min(_maxTimer, max(_timer, 10.0));
+  }
+
+  @override
+  bool get counted => true;
+
+  /// Les réussites des invités s'ajoutent, par fractions de coup.
+  double _owed = 0;
+
+  @override
+  void helped(double x) {
+    _owed += x * _goalHits;
+    final n = _owed.floor();
+    if (n <= 0) return;
+    _owed -= n;
+    _hits = min(_goalHits, _hits + n);
+    capture = min(1.0, _hits / _goalHits);
+  }
+
+  @override
+  void _restartCount() {
+    _hits = 0;
+    _lastPhase = 1;
+    _timer = _maxTimer;
+    capture = 0;
+    _teleportZone();
   }
 
   @override

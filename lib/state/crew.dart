@@ -69,6 +69,7 @@ class Crew extends ChangeNotifier {
 
   final Online _online;
   Player? _player;
+  Player? get player => _player;
   SharedPreferences? _prefs;
   static const _cacheKey = 'equipage_vu', _hiddenKey = 'equipage_invisible';
 

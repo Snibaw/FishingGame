@@ -18,6 +18,7 @@ import '../data/cards.dart';
 import '../data/crew.dart';
 import '../data/daily.dart';
 import '../data/species.dart';
+import '../data/team_dive.dart';
 import '../data/upgrades.dart';
 import '../data/variants.dart';
 import '../data/zones.dart';
@@ -44,6 +45,7 @@ part 'star_fights.dart';
 part 'astral_fights.dart';
 part 'skeleton_fight.dart';
 part 'live_view.dart';
+part 'team_dive.dart';
 
 /// Pixels par mètre de profondeur.
 const double ppm = 22;
@@ -428,6 +430,16 @@ class DiveGame extends FlameGame {
   double _friendAir = 0;
   final Set<String> _cheeredBy = {};
   Offset? _touch;
+
+  /// Plongée à plusieurs : les invités chez l'hôte ; chez l'invité, son jeu de combat ([helper]).
+  final Map<String, Helper> helpers = {};
+  bool helper = false;
+  void Function(double)? onScore;
+  Map<String, dynamic>? _helperStart;
+  int _fightSerial = 0;
+
+  /// Les doigts des autres, à dessiner (chez l'hôte : ses invités ; chez l'invité : reçus de l'hôte).
+  List<(String, Offset)> marks = const [];
   bool _ready = false;
   bool _ended = false;
 
@@ -482,7 +494,7 @@ class DiveGame extends FlameGame {
   /// Pendant l'alerte : l'air, les dangers et les pouvoirs attendent, les poissons fuient, puis il arrive et mord.
   void _updateAlert(double dt) {
     _alertT += dt;
-    hookX += (targetX - hookX) * min(1.0, dt * 10);
+    hookX += (aim - hookX) * min(1.0, dt * 10);
     hookY += stats.descentSpeed * ppm * 0.3 * dt;
     maxDepthPx = max(maxDepthPx, hookY);
     camY = hookY - size.y * 0.36;
@@ -885,7 +897,7 @@ class DiveGame extends FlameGame {
         }
         return;
       }
-      _boss!.down(p);
+      _scored(() => _boss!.down(p));
       return;
     }
     if (phase == DivePhase.descending) {
@@ -967,7 +979,7 @@ class DiveGame extends FlameGame {
       return;
     }
     if (_boss != null) {
-      _boss!.move(p);
+      _scored(() => _boss!.move(p));
       return;
     }
     if (_seaTuto != null) return;
@@ -1016,7 +1028,7 @@ class DiveGame extends FlameGame {
     } else {
       _pointers.remove(id);
     }
-    if (_rageIn <= 0) _boss?.up();
+    if (_rageIn <= 0) _scored(() => _boss?.up());
     if (id == null || id == _powerPointer) _powerPointer = null;
     if (id != null && id == _primary && phase == DivePhase.descending && _tapAt >= 0 && clock - _tapAt < 0.22) {
       // Appui bref : le plongeon. On attend un instant si un double tap peut lancer un pouvoir.
@@ -1297,6 +1309,7 @@ class DiveGame extends FlameGame {
     if (!_ready) {
       _init();
       _frameDirty = true;
+      if (_helperStart case final start?) _startHelperFight(start);
     } else {
       // Fluidité maximale : on suit chaque image de l'écran (60, 90 ou 120 par seconde). Comparer à 1/60 pile
       // en sautait, car deux images arrivent parfois un rien trop tôt.
@@ -1628,7 +1641,7 @@ class DiveGame extends FlameGame {
     }
 
     final prevX = hookX;
-    hookX += (targetX - hookX) * min(1.0, stats.follow * dt * (bumpTimer > 0 ? 0.3 : 1) * (stunTimer > 0 ? 0 : 1)) + bounceVx * dt;
+    hookX += (aim - hookX) * min(1.0, stats.follow * dt * (bumpTimer > 0 ? 0.3 : 1) * (stunTimer > 0 ? 0 : 1)) + bounceVx * dt;
     _updateHazards(_powerOn('gel') ? 0.0 : (_powerOn('ralenti') ? dt * 0.3 : dt));
     hookX = boosts.hold(hookX.clamp(14.0, size.x - 14.0));
     hookVx = (hookX - prevX) / dt;
@@ -3239,6 +3252,7 @@ class DiveGame extends FlameGame {
   }
 
   void _startFinalReel() {
+    _fightSerial++;
     _cleanReel = true;
     final f = _hardest;
     hooked = f;
@@ -3286,7 +3300,7 @@ class DiveGame extends FlameGame {
     tension = 0;
     pullTime = 0;
     pullCooldown = 1.2;
-    reelZone = ((targetX - reelBar.left) / reelBar.width - stats.reelZone / 2).clamp(0.0, 1 - stats.reelZone);
+    reelZone = ((aim - reelBar.left) / reelBar.width - stats.reelZone / 2).clamp(0.0, 1 - stats.reelZone);
     reelProgress = 0.35;
     _shock = 0;
     _shockCd = 0.6;
@@ -3409,7 +3423,7 @@ class DiveGame extends FlameGame {
         }
         fight.capture = max(fight.capture, 0.15);
       }
-      _boss!.update(dt);
+      _scored(() => _boss!.update(dt));
       return;
     }
     for (final f in caughtFish) {
@@ -3431,7 +3445,7 @@ class DiveGame extends FlameGame {
     }
 
     final bar0 = reelBar;
-    final want0 = ((targetX - bar0.left) / bar0.width - stats.reelZone / 2).clamp(0.0, 1 - stats.reelZone);
+    final want0 = ((aim - bar0.left) / bar0.width - stats.reelZone / 2).clamp(0.0, 1 - stats.reelZone);
     if (_reelWaitTap) {
       // Le combat attend le joueur (toucher ou bouger le doigt) : le poisson attend, la jauge ne bouge pas.
       _reelWaitTime += dt;
@@ -3494,7 +3508,7 @@ class DiveGame extends FlameGame {
 
     // La zone suit le doigt : on glisse à gauche ou à droite pour garder le poisson dedans.
     final bar = reelBar;
-    final want = ((targetX - bar.left) / bar.width - stats.reelZone / 2).clamp(0.0, 1 - stats.reelZone);
+    final want = ((aim - bar.left) / bar.width - stats.reelZone / 2).clamp(0.0, 1 - stats.reelZone);
     _moveZone(dt, want, stats.reelZone);
 
     final inside = reelFish >= reelZone && reelFish <= reelZone + stats.reelZone;
@@ -3525,7 +3539,7 @@ class DiveGame extends FlameGame {
     final d = reelDifficulty * (hooked?.s.boss ?? false ? 1 + min(1.0, _invT / 25) : 1);
     final zw = stats.reelZone;
     final bar = reelBar;
-    final want = ((targetX - bar.left) / bar.width - zw / 2).clamp(0.0, 1 - zw);
+    final want = ((aim - bar.left) / bar.width - zw / 2).clamp(0.0, 1 - zw);
     _moveZone(dt, want, zw);
     final center = reelZone + zw / 2;
     // Il vise la zone avec un temps de retard, et bondit de temps en temps.
@@ -4279,6 +4293,8 @@ class DiveGame extends FlameGame {
       }
       if (_rageIn > 0) _drawRageIntro(canvas, w, h);
     }
+    if (helpers.isNotEmpty) marks = _helperMarks;
+    _drawMarks(canvas);
   }
 
   void _drawBossTutoOverlay(Canvas canvas, double w, double h) {

@@ -52,6 +52,12 @@ class _LandFight implements _Fight {
 
   @override
   double get capture => 1;
+  @override
+  set capture(double v) {}
+  @override
+  bool get counted => true;
+  @override
+  void helped(double x) {}
 
   @override
   void update(double dt) {

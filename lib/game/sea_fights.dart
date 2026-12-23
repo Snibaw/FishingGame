@@ -149,6 +149,8 @@ class _BlindFight extends _HuntFight {
     }
     if (best == null) return;
     if ((best.at - p).distance > 58) {
+      // À plusieurs, toucher à côté ne compte pas.
+      if (g.together) return;
       errors++;
       _hurt(0.045);
       Feel.light();
