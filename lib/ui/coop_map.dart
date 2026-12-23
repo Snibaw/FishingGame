@@ -123,13 +123,14 @@ class _CoopMapState extends State<CoopMap> {
             }
           : null,
       child: Column(children: [
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        // Porte fermée : le cadenas devant, pas d'étoiles au-dessus (la place reste, l'île ne bouge pas).
+        Visibility(visible: open, maintainSize: true, maintainAnimation: true, maintainState: true, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           for (var k = 0; k < 3; k++)
             Padding(
               padding: EdgeInsets.only(bottom: k == 1 ? 4 : 0),
               child: GameIcon(k < stars ? 'coop_etoile' : 'coop_etoile_vide', size: 23),
             ),
-        ]),
+        ])),
         Expanded(
           child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
             Positioned.fill(child: CoopIsland(level: l.number, world: l.world, open: open, chosen: chosen)),
@@ -141,7 +142,8 @@ class _CoopMapState extends State<CoopMap> {
                 child: Text('${l.number}', style: TextStyle(color: chosen ? Colors.white : Sea.title, fontWeight: FontWeight.w900, fontSize: 15)),
               ),
             ),
-            if (!open) const GameIcon('coop_cadenas', size: 34),
+            // Le cadenas posé sur la porte (elle est un peu à droite du milieu de l'île).
+            if (!open) Transform.translate(offset: const Offset(5, 0), child: const GameIcon('coop_cadenas', size: 44)),
             if (open && widget.gifts.contains(l.number)) const Positioned(right: 6, top: 0, child: Icon(Icons.redeem_rounded, color: Sea.gold, size: 24, shadows: [Shadow(color: Color(0xCC000000), blurRadius: 4)])),
           ]),
         ),

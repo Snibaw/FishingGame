@@ -594,8 +594,6 @@ class _ExchangerState extends State<_Exchanger> {
           label: tr('Changer', 'Exchange'),
           height: 48,
           fontSize: 18,
-          color: sell > 0 && !p.exchangerClosed ? Sea.teal : const Color(0xFFAFC3C7),
-          shadow: sell > 0 && !p.exchangerClosed ? Sea.tealShadow : const Color(0xFF8CA4A9),
           onTap: sell <= 0 || p.exchangerClosed
               ? null
               : () {

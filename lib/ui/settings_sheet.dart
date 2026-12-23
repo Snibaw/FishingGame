@@ -31,129 +31,194 @@ class SettingsButton extends StatelessWidget {
       );
 }
 
-/// Réglages, rangés par sujet. Renvoie true si le joueur abandonne la plongée.
+/// Réglages : le son tout de suite, le reste dans des sous-menus. Renvoie true si le joueur abandonne la plongée.
 Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Player? player, String? quitLabel}) async {
   final quit = await showWoodSheet<bool>(
     context: context,
     wallet: false,
     isScrollControlled: true,
     builder: (ctx) => StatefulBuilder(
-      builder: (ctx, set) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(inDive ? 'Pause' : tr('Réglages', 'Settings'), style: Sea.titleStyle, textAlign: TextAlign.center),
-              if (inDive) ...[
-                const SizedBox(height: 10),
-                Center(
-                  child: RopeButton(
-                      label: tr('Reprendre', 'Resume'),
-                      width: 240,
-                      height: 56,
-                      color: Sea.teal,
-                      shadow: Sea.tealShadow,
-                      onTap: () => Navigator.pop(ctx, false)),
-                ),
-              ],
-              _Group(tr('Son', 'Sound'), [
-                _Volume(
-                  label: tr('Musique', 'Music'),
-                  icon: Icons.music_note_rounded,
-                  on: Feel.musicOn,
-                  value: Feel.musicVolume,
-                  onToggle: (v) => set(() => Feel.setMusic(v)),
-                  onChanged: (v) => set(() => Feel.setMusicVolume(v)),
-                ),
-                _Volume(
-                  label: tr('Bruitages', 'Effects'),
-                  icon: Icons.volume_up_rounded,
-                  on: Feel.soundOn,
-                  value: Feel.soundVolume,
-                  onToggle: (v) => set(() => Feel.setSound(v)),
-                  onChanged: (v) => set(() => Feel.setSoundVolume(v)),
-                  onEnd: () => Feel.play(Sfx.pieces),
-                ),
-                if (!kIsWeb) _Toggle(tr('Vibrations', 'Vibration'), Icons.vibration_rounded, Feel.hapticsOn, (v) => set(() => Feel.setHaptics(v))),
-              ]),
-              _Group(tr('Affichage', 'Display'), [
-                _Toggle(tr('Bilan de plongée réduit', 'Short dive report'), Icons.receipt_long_rounded, Feel.shortReport, (v) => set(() => Feel.setShortReport(v)),
-                    hint: tr('Tout sur un seul écran au retour, sans les animations une par une', 'Everything on one screen when you surface, without the step by step animations')),
-                _Toggle(tr('Fluidité maximale', 'Maximum smoothness'), Icons.speed_rounded, Feel.targetFps >= 60, (v) => set(() => Feel.setTargetFps(v ? 60 : 30)),
-                    hint: tr('Coupé : 30 images par seconde, la batterie dure plus longtemps', 'Off: 30 frames per second, the battery lasts longer')),
-                _Toggle(tr('Effets doux', 'Soft effects'), Icons.blur_on_rounded, Feel.calmEffects, (v) => set(() => Feel.setCalmEffects(v)),
-                    hint: tr('Moins de flashs et de secousses', 'Fewer flashes and shakes')),
-                _Toggle(tr('Compteur d\'images', 'Frame counter'), Icons.timer_rounded, Feel.showFps, (v) => set(() => Feel.setShowFps(v))),
-              ]),
-              if (!inDive) _Group(tr('Langue', 'Language'), const [_LanguagePicker()]),
-              _Group(tr('Jeu', 'Game'), [
-                if (!inDive && player != null)
-                  ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                    leading: const Icon(Icons.movie_rounded, color: Sea.title),
-                    title: Text(tr('Revoir le prologue', 'Replay the prologue'), style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 15)),
-                    trailing: const Icon(Icons.play_arrow_rounded, color: Sea.inkSoft),
-                    onTap: () {
-                      final nav = Navigator.of(ctx)..pop(false);
-                      nav.push(MaterialPageRoute<void>(builder: (c) => PrologueScreen(player: player, onDone: () => Navigator.of(c).pop())));
-                    },
-                  ),
-                if (player != null && player.unlocked(Feature.cartes))
-                  _Toggle(tr('Tirages de cartes plus tard', 'Card draws later'), Icons.style_rounded, player.deferCardDraws, (v) => set(() => player.setDeferCardDraws(v)),
-                      hint: tr('Ils attendent sur le bouton carte de l\'accueil', 'They wait on the home screen card button')),
-                if (!inDive && !kIsWeb)
-                  _Toggle(tr('Prévenir quand le port est plein', 'Tell me when the port is full'), Icons.notifications_rounded, Notifier.fleetOn, (v) => set(() => Notifier.setFleet(v))),
-                Theme(
-                  data: Theme.of(ctx).copyWith(dividerColor: Colors.transparent),
-                  child: ExpansionTile(
-                    tilePadding: const EdgeInsets.symmetric(horizontal: 12),
-                    leading: const Icon(Icons.campaign_rounded, color: Sea.title),
-                    title: Text(tr('Annonces en plongée', 'Dive announcements'), style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 15)),
-                    subtitle: Text(tr('${Feel.announces.length} sur ${Feel.announceKinds.length} affichées', '${Feel.announces.length} of ${Feel.announceKinds.length} shown'),
-                        style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
-                    children: [
-                      for (final (key, label) in Feel.announceKinds)
-                        _Toggle(label, null, Feel.announce(key), (v) => set(() => Feel.setAnnounce(key, v))),
-                    ],
-                  ),
-                ),
-              ]),
-              if (!inDive && player != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 14),
-                  child: RopeButton(label: tr('Mon profil', 'My profile'), height: 52, fontSize: 17, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => showMyProfile(ctx, player)),
-                ),
-              if (!inDive && player != null) SaveGroup(player: player),
-              if (!inDive && player != null && Online.instance.tester)
-                Padding(
-                  padding: const EdgeInsets.only(top: 14),
-                  child: RopeButton(label: tr('Essayer un boss', 'Try a boss'), icon: 'rank_boss', height: 52, fontSize: 17, onTap: () => showBossBook(ctx, player, test: true)),
-                ),
-              if (!inDive) const _ContactBox(),
-              if (!inDive && Updates.enabled) const _UpdateBox(),
-              if (!inDive)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text('Build $buildNumber',
-                      textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w700)),
-                ),
-              if (inDive)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: TextButton(
-                    onPressed: () => Navigator.pop(ctx, true),
-                    child: Text(quitLabel ?? tr('Abandonner et tout perdre', 'Give up and lose everything'), style: TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800, fontSize: 15)),
-                  ),
-                ),
-            ],
+      builder: (ctx, set) => _page(inDive ? 'Pause' : tr('Réglages', 'Settings'), [
+        if (inDive) ...[
+          const SizedBox(height: 10),
+          Center(
+            child: RopeButton(
+                label: tr('Reprendre', 'Resume'),
+                width: 240,
+                height: 56,
+                color: Sea.teal,
+                shadow: Sea.tealShadow,
+                onTap: () => Navigator.pop(ctx, false)),
           ),
-        ),
-      ),
+        ],
+        _Group(tr('Son', 'Sound'), [
+          _Volume(
+            label: tr('Musique', 'Music'),
+            icon: Icons.music_note_rounded,
+            on: Feel.musicOn,
+            value: Feel.musicVolume,
+            onToggle: (v) => set(() => Feel.setMusic(v)),
+            onChanged: (v) => set(() => Feel.setMusicVolume(v)),
+          ),
+          _Volume(
+            label: tr('Bruitages', 'Effects'),
+            icon: Icons.volume_up_rounded,
+            on: Feel.soundOn,
+            value: Feel.soundVolume,
+            onToggle: (v) => set(() => Feel.setSound(v)),
+            onChanged: (v) => set(() => Feel.setSoundVolume(v)),
+            onEnd: () => Feel.play(Sfx.pieces),
+          ),
+          if (!kIsWeb) _Toggle(tr('Vibrations', 'Vibration'), Icons.vibration_rounded, Feel.hapticsOn, (v) => set(() => Feel.setHaptics(v))),
+        ]),
+        const SizedBox(height: 6),
+        _Menu(tr('Affichage', 'Display'), Icons.visibility_rounded, () => _showDisplay(ctx)),
+        _Menu(tr('Jeu', 'Game'), Icons.sports_esports_rounded, () => _showGame(ctx, inDive: inDive, player: player)),
+        if (!inDive) _Menu(tr('Langue', 'Language'), Icons.language_rounded, () => _showLanguage(ctx)),
+        if (!inDive && player != null) _Menu(tr('Compte', 'Account'), Icons.person_rounded, () => _showAccount(ctx, player)),
+        if (!inDive) _Menu(tr('Nous écrire et mises à jour', 'Contact and updates'), Icons.mail_outline_rounded, () => _showHelp(ctx)),
+        if (!inDive)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text('Build $buildNumber',
+                textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w700)),
+          ),
+        if (inDive)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(quitLabel ?? tr('Abandonner et tout perdre', 'Give up and lose everything'), style: TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800, fontSize: 15)),
+            ),
+          ),
+      ]),
     ),
   );
   return quit == true;
+}
+
+/// Le contenu d'une fenêtre des réglages : son titre, puis ses lignes.
+Widget _page(String title, List<Widget> children) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [Text(title, style: Sea.titleStyle, textAlign: TextAlign.center), ...children],
+        ),
+      ),
+    );
+
+/// Un sous-menu : une fenêtre par-dessus les réglages, que sa croix referme.
+Future<void> _sub(BuildContext context, String Function() title, List<Widget> Function(BuildContext, StateSetter) children) {
+  Feel.play(Sfx.clic);
+  return showWoodSheet<void>(
+    context: context,
+    wallet: false,
+    isScrollControlled: true,
+    builder: (ctx) => StatefulBuilder(builder: (ctx, set) => _page(title(), children(ctx, set))),
+  );
+}
+
+Future<void> _showDisplay(BuildContext context) => _sub(context, () => tr('Affichage', 'Display'), (ctx, set) => [
+      _Group(null, [
+        _Toggle(tr('Bilan de plongée réduit', 'Short dive report'), Icons.receipt_long_rounded, Feel.shortReport, (v) => set(() => Feel.setShortReport(v)),
+            hint: tr('Tout sur un seul écran au retour, sans les animations une par une', 'Everything on one screen when you surface, without the step by step animations')),
+        _Toggle(tr('Fluidité maximale', 'Maximum smoothness'), Icons.speed_rounded, Feel.targetFps >= 60, (v) => set(() => Feel.setTargetFps(v ? 60 : 30)),
+            hint: tr('Coupé : 30 images par seconde, la batterie dure plus longtemps', 'Off: 30 frames per second, the battery lasts longer')),
+        _Toggle(tr('Effets doux', 'Soft effects'), Icons.blur_on_rounded, Feel.calmEffects, (v) => set(() => Feel.setCalmEffects(v)),
+            hint: tr('Moins de flashs et de secousses', 'Fewer flashes and shakes')),
+        _Toggle(tr('Compteur d\'images', 'Frame counter'), Icons.timer_rounded, Feel.showFps, (v) => set(() => Feel.setShowFps(v))),
+      ]),
+    ]);
+
+Future<void> _showGame(BuildContext context, {required bool inDive, Player? player}) => _sub(context, () => tr('Jeu', 'Game'), (ctx, set) => [
+      _Group(null, [
+        if (!inDive && player != null)
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+            leading: const Icon(Icons.movie_rounded, color: Sea.title),
+            title: Text(tr('Revoir le prologue', 'Replay the prologue'), style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 15)),
+            trailing: const Icon(Icons.play_arrow_rounded, color: Sea.inkSoft),
+            onTap: () {
+              // Ferme ce sous-menu et les réglages.
+              final nav = Navigator.of(ctx)
+                ..pop()
+                ..pop(false);
+              nav.push(MaterialPageRoute<void>(builder: (c) => PrologueScreen(player: player, onDone: () => Navigator.of(c).pop())));
+            },
+          ),
+        if (player != null && player.unlocked(Feature.cartes))
+          _Toggle(tr('Tirages de cartes plus tard', 'Card draws later'), Icons.style_rounded, player.deferCardDraws, (v) => set(() => player.setDeferCardDraws(v)),
+              hint: tr('Ils attendent sur le bouton carte de l\'accueil', 'They wait on the home screen card button')),
+        if (!inDive && !kIsWeb)
+          _Toggle(tr('Prévenir quand le port est plein', 'Tell me when the port is full'), Icons.notifications_rounded, Notifier.fleetOn, (v) => set(() => Notifier.setFleet(v))),
+        Theme(
+          data: Theme.of(ctx).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+            leading: const Icon(Icons.campaign_rounded, color: Sea.title),
+            title: Text(tr('Annonces en plongée', 'Dive announcements'), style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 15)),
+            subtitle: Text(tr('${Feel.announces.length} sur ${Feel.announceKinds.length} affichées', '${Feel.announces.length} of ${Feel.announceKinds.length} shown'),
+                style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
+            children: [
+              for (final (key, label) in Feel.announceKinds)
+                _Toggle(label, null, Feel.announce(key), (v) => set(() => Feel.setAnnounce(key, v))),
+            ],
+          ),
+        ),
+      ]),
+      if (!inDive && player != null && Online.instance.tester)
+        Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: RopeButton(label: tr('Essayer un boss', 'Try a boss'), icon: 'rank_boss', height: 52, fontSize: 17, onTap: () => showBossBook(ctx, player, test: true)),
+        ),
+    ]);
+
+Future<void> _showLanguage(BuildContext context) =>
+    _sub(context, () => tr('Langue', 'Language'), (_, _) => const [_Group(null, [_LanguagePicker()])]);
+
+Future<void> _showAccount(BuildContext context, Player player) => _sub(context, () => tr('Compte', 'Account'), (ctx, _) => [
+      Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: RopeButton(label: tr('Mon profil', 'My profile'), height: 52, fontSize: 17, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => showMyProfile(ctx, player)),
+      ),
+      SaveGroup(player: player),
+    ]);
+
+Future<void> _showHelp(BuildContext context) => _sub(context, () => tr('Nous écrire', 'Contact us'), (_, _) => [
+      const _ContactBox(),
+      if (Updates.enabled) const _UpdateBox(),
+    ]);
+
+/// Une ligne qui ouvre un sous-menu.
+class _Menu extends StatelessWidget {
+  const _Menu(this.label, this.icon, this.onTap);
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Semantics(
+          button: true,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(12, 13, 8, 13),
+              decoration: Sea.row(0),
+              child: Row(children: [
+                Icon(icon, color: Sea.title, size: 24),
+                const SizedBox(width: 12),
+                Expanded(child: Text(label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16))),
+                const Icon(Icons.chevron_right_rounded, color: Sea.title, size: 24),
+              ]),
+            ),
+          ),
+        ),
+      );
 }
 
 /// Langue du jeu : celle de l'appareil, ou un choix du joueur. Tout change tout de suite.
@@ -195,15 +260,18 @@ class _LanguagePicker extends StatelessWidget {
 
 class _Group extends StatelessWidget {
   const _Group(this.title, this.children);
-  final String title;
+  final String? title;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
-          child: Text(title, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 16)),
-        ),
+        if (title case final title?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
+            child: Text(title, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 16)),
+          )
+        else
+          const SizedBox(height: 14),
         Container(
           clipBehavior: Clip.antiAlias,
           decoration: Sea.row(0),

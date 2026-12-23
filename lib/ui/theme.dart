@@ -283,6 +283,9 @@ class RopeButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = height * 0.3;
+    // Inactif : gris, comme tous les boutons qu'on ne peut pas toucher.
+    final color = onTap == null ? const Color(0xFFAFC3C7) : this.color;
+    final shadow = onTap == null ? const Color(0xFF8CA4A9) : this.shadow;
     return GestureDetector(
       onTap: onTap,
       // L'ombre épouse le bouton (sans largeur imposée, il prend la taille de son texte).
@@ -394,7 +397,48 @@ class _WoodSheetRoute<T> extends ModalBottomSheetRoute<T> {
   }
 }
 
-/// Un panneau et sa croix, à cheval sur le coin en haut à droite : elle ne cache rien du contenu.
+/// Flèche de retour des pages plein écran : toujours en haut à gauche, comme la croix des fenêtres.
+class BackArrow extends StatelessWidget {
+  const BackArrow({super.key, this.onTap});
+
+  /// Par défaut : fermer la page.
+  final VoidCallback? onTap;
+
+  static const size = 48.0;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: tr('Retour', 'Back'),
+        child: GestureDetector(
+          onTap: () {
+            Feel.play(Sfx.clic);
+            onTap == null ? Navigator.pop(context) : onTap!();
+          },
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(16), border: Border.all(color: Sea.border, width: 3)),
+            child: const Icon(Icons.arrow_back_rounded, color: Sea.title, size: 28),
+          ),
+        ),
+      );
+}
+
+/// La petite croix discrète des fenêtres (le dessin seul).
+class CrossDot extends StatelessWidget {
+  const CrossDot({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 30,
+        height: 30,
+        decoration: const BoxDecoration(color: Color(0x80123C4C), shape: BoxShape.circle),
+        child: const Icon(Icons.close_rounded, color: Color(0xE6FFFFFF), size: 20),
+      );
+}
+
+/// Un panneau et sa croix, à cheval sur le coin en haut à gauche : elle ne cache rien du contenu.
 class ClosablePanel extends StatelessWidget {
   const ClosablePanel({super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(8, 16, 8, 0)});
   final Widget child;
@@ -410,7 +454,7 @@ class ClosablePanel extends StatelessWidget {
           child: GestureDetector(behavior: HitTestBehavior.opaque, excludeFromSemantics: true, onTap: () {}, child: child),
         ),
         Positioned(
-          right: 0,
+          left: 0,
           top: 0,
           child: Semantics(
             button: true,
@@ -421,17 +465,7 @@ class ClosablePanel extends StatelessWidget {
                 Feel.play(Sfx.clic);
                 Navigator.maybePop(context);
               },
-              child: SizedBox.square(
-                dimension: 50,
-                child: Center(
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(color: Sea.coral, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 3)),
-                    child: const Icon(Icons.close_rounded, color: Colors.white, size: 25),
-                  ),
-                ),
-              ),
+              child: const SizedBox.square(dimension: 50, child: Center(child: CrossDot())),
             ),
           ),
         ),

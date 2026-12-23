@@ -62,11 +62,7 @@ class _VisitScreenState extends State<VisitScreen> with SingleTickerProviderStat
             future: widget.load,
             builder: (context, snap) => Stack(children: [
               if (snap.data case final v?) ..._town(v) else Center(child: snap.hasError ? _closed(snap.error!) : const CircularProgressIndicator(color: Colors.white)),
-              Positioned(
-                left: 12,
-                bottom: 12 + MediaQuery.paddingOf(context).bottom,
-                child: const TownBack(),
-              ),
+              Positioned(left: 8, top: 10 + MediaQuery.paddingOf(context).top, child: const BackArrow()),
               if (snap.data case final v?)
                 Positioned(
                   right: 12,
@@ -107,7 +103,7 @@ class _VisitScreenState extends State<VisitScreen> with SingleTickerProviderStat
         right: 0,
         top: 0,
         child: Container(
-          padding: EdgeInsets.fromLTRB(12, pad.top + 10, 12, 18),
+          padding: EdgeInsets.fromLTRB(8 + BackArrow.size + 8, pad.top + 10, 12, 18),
           decoration: const BoxDecoration(
             gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0.8, 1], colors: [Color(0xE60C5E73), Color(0x000C5E73)]),
           ),
@@ -251,29 +247,6 @@ class _Showcase extends StatelessWidget {
 }
 
 String _size(double cm) => cm >= 100 ? '${(cm / 100).toStringAsFixed(1).dec} m' : '${cm.round()} cm';
-
-/// Bouton rond de retour, en bas à gauche des ports.
-class TownBack extends StatelessWidget {
-  const TownBack({super.key});
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: tr('Retour', 'Back'),
-        child: GestureDetector(
-          onTap: () {
-            Feel.play(Sfx.clic);
-            Navigator.pop(context);
-          },
-          child: Container(
-            width: 58,
-            height: 58,
-            decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(18), border: Border.all(color: Sea.border, width: 3)),
-            child: const Icon(Icons.arrow_back_rounded, color: Sea.title, size: 30),
-          ),
-        ),
-      );
-}
 
 /// Une grille de poissons (ou de personnages) dans un grand menu.
 Future<void> fishGrid(BuildContext context, String title, List<Widget> tiles) {

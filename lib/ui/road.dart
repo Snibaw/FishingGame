@@ -268,35 +268,20 @@ class _RoadScreenState extends State<RoadScreen> with SingleTickerProviderStateM
               right: 0,
               top: 0,
               child: Container(
-                padding: EdgeInsets.fromLTRB(12, pad.top + 62, 12, 14),
+                padding: EdgeInsets.fromLTRB(8 + BackArrow.size + 8, pad.top + 62, 12, 14),
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0.82, 1], colors: [Color(0xF00C5E73), Color(0x000C5E73)]),
                 ),
                 child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _backToMe, child: _BigChest(player: p)),
               ),
             ),
+            // Sous les monnaies.
+            Positioned(left: 8, top: pad.top + 62, child: const BackArrow()),
             Positioned(
               left: 12,
               right: 12,
               bottom: 12 + pad.bottom,
               child: Row(children: [
-                Semantics(
-                  button: true,
-                  label: tr('Retour', 'Back'),
-                  child: GestureDetector(
-                    onTap: () {
-                      Feel.play(Sfx.clic);
-                      Navigator.pop(context);
-                    },
-                    child: Container(
-                      width: 58,
-                      height: 58,
-                      decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(18), border: Border.all(color: Sea.border, width: 3)),
-                      child: const Icon(Icons.arrow_back_rounded, color: Sea.title, size: 30),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
                 if (piles.isNotEmpty || gifts.isNotEmpty)
                   Expanded(
                     child: Builder(

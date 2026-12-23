@@ -731,25 +731,29 @@ class _UpgradeBox extends StatelessWidget {
                 Feel.medium();
                 player.upgradeBoat(boat, upgrade);
               },
-              builder: (onTap) => FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: Sea.teal,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-              onPressed: onTap,
-              child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(tr('Améliorer', 'Upgrade'), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
-                const SizedBox(width: 12),
-                Text(shortNumber(player.boatUpgradeCost(boat, upgrade)), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
-                const SizedBox(width: 4),
-                const GameIcon('coin', size: 20),
-                if (player.boatUpgradePearls(boat, upgrade) > 0) ...[
-                  const SizedBox(width: 10),
-                  Text('+ ${player.boatUpgradePearls(boat, upgrade)}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
-                  const SizedBox(width: 4),
-                  const GameIcon('pearl', size: 20),
-                ],
-              ])),
+              builder: (onTap) => RopeButton(
+                label: tr('Améliorer', 'Upgrade'),
+                height: 46,
+                fontSize: 17,
+                trailing: Flexible(
+                  flex: 2,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const SizedBox(width: 12),
+                      Text(shortNumber(player.boatUpgradeCost(boat, upgrade)), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17)),
+                      const SizedBox(width: 4),
+                      const GameIcon('coin', size: 20),
+                      if (player.boatUpgradePearls(boat, upgrade) > 0) ...[
+                        const SizedBox(width: 10),
+                        Text('+ ${player.boatUpgradePearls(boat, upgrade)}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17)),
+                        const SizedBox(width: 4),
+                        const GameIcon('pearl', size: 20),
+                      ],
+                    ]),
+                  ),
+                ),
+                onTap: onTap,
               ),
             ),
           ),
@@ -820,14 +824,12 @@ class _BuyButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FilledButton(
-      style: FilledButton.styleFrom(backgroundColor: Sea.teal, padding: const EdgeInsets.symmetric(vertical: 12)),
-      onPressed: enabled ? onTap : null,
-      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Text('$label  ${shortNumber(cost)}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-        const SizedBox(width: 6),
-        const GameIcon('coin', size: 20),
-      ]),
+    return RopeButton(
+      label: '$label  ${shortNumber(cost)}',
+      height: 50,
+      fontSize: 18,
+      trailing: const Padding(padding: EdgeInsets.only(left: 6), child: GameIcon('coin', size: 22)),
+      onTap: enabled ? onTap : null,
     );
   }
 }

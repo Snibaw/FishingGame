@@ -219,19 +219,7 @@ class _CoopScreenState extends State<CoopScreen> {
               alignment: Alignment.topLeft,
               child: Padding(
                 padding: const EdgeInsets.all(8),
-                child: Semantics(
-                  button: true,
-                  label: tr('Retour', 'Back'),
-                  child: GestureDetector(
-                    onTap: _leave,
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(color: Sea.cream, shape: BoxShape.circle, border: Border.all(color: Sea.border, width: 3)),
-                      child: const Icon(Icons.arrow_back_rounded, color: Sea.title, size: 26),
-                    ),
-                  ),
-                ),
+                child: BackArrow(onTap: _leave),
               ),
             ),
           ),

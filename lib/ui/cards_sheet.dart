@@ -939,12 +939,13 @@ Future<void> showCardDetail(BuildContext context, Player player, CardDef c,
                       ),
                     ]),
                   ),
+                // Sous les monnaies.
                 Positioned(
-                  right: 8,
-                  top: 8,
+                  left: 4,
+                  top: 50,
                   child: IconButton(
                     onPressed: () => Navigator.pop(ctx),
-                    icon: const Icon(Icons.close_rounded, color: Colors.white, size: 34),
+                    icon: const CrossDot(),
                     tooltip: tr('Fermer', 'Close'),
                   ),
                 ),

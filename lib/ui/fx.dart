@@ -1668,8 +1668,9 @@ class CardUpgradeButton extends StatelessWidget {
       label: cost == null ? tr('Niveau maximum', 'Max level') : tr('Améliorer', 'Upgrade'),
       width: 240,
       height: 58,
-      color: can ? Sea.teal : const Color(0xFF7D9BA3),
-      shadow: can ? Sea.tealShadow : const Color(0xFF5E7A82),
+      // Gris mais touchable : un toucher passe encore l'animation.
+      color: can ? Sea.coral : const Color(0xFFAFC3C7),
+      shadow: can ? Sea.coralShadow : const Color(0xFF8CA4A9),
       trailing: cost == null
           ? null
           : Row(mainAxisSize: MainAxisSize.min, children: [

@@ -216,7 +216,6 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
                               width: double.infinity,
                               height: 36,
                               child: FilledButton(
-                                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF4527A0)),
                                 onPressed: player.gold >= player.rodOverchargeCost()
                                     ? () {
                                         Feel.play(Sfx.legendaire);
@@ -1965,195 +1964,170 @@ class _LeaderboardState extends State<_Leaderboard> {
           ),
         ),
         child: SafeArea(
-          child: Column(
-            children: [
-              // En-tête : retour, titre.
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 6, 12, 0),
-                child: Row(children: [
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 28),
-                  ),
-                  Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(tr('Classements', 'Leaderboards'),
-                          style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900, fontFamily: 'serif', shadows: [
-                            Shadow(color: Color(0x66000000), blurRadius: 8, offset: Offset(0, 2)),
-                          ])),
-                    ),
-                  ),
-                  // Statistiques globales du joueur.
-                  GestureDetector(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+            child: Column(
+              children: [
+                // La flèche en haut à gauche, les statistiques globales du joueur en face.
+                Row(children: [
+                  const BackArrow(),
+                  const Spacer(),
+                  RopeButton(
+                    label: tr('Mes stats', 'My stats'),
+                    height: 42,
+                    fontSize: 15,
+                    color: Sea.teal,
+                    shadow: Sea.tealShadow,
                     onTap: () {
                       Feel.play(Sfx.clic);
                       showStatsSheet(context, widget.player);
                     },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: Sea.cream,
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: Sea.border, width: 2.5),
-                        boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 6, offset: Offset(0, 2))],
-                      ),
-                      child: const Text('Stats', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
-                    ),
                   ),
                 ]),
-              ),
-              const SizedBox(height: 10),
-              // Catégories.
-              SizedBox(
-                height: 98,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  itemCount: _boards.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 10),
-                  itemBuilder: (_, i) {
-                    final sel = i == _cat;
-                    return GestureDetector(
-                      onTap: () {
-                        Feel.select();
-                        setState(() => _cat = i);
-                        // Actualisation en cours : cet onglet passe devant les autres.
-                        _src.focus = _boards[i].icon;
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        width: 82,
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        decoration: BoxDecoration(
-                          color: sel ? Sea.cream : const Color(0x33FFFFFF),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: sel ? Sea.rare : const Color(0x55FFFFFF), width: sel ? 3 : 1.5),
+                const SizedBox(height: 8),
+                // Le même panneau crème que les autres menus.
+                Expanded(
+                  child: WoodPanel(
+                    padding: const EdgeInsets.fromLTRB(8, 10, 8, 6),
+                    child: Column(children: [
+                      Text(tr('Classements', 'Leaderboards'), style: Sea.titleStyle),
+                      const SizedBox(height: 8),
+                      // Catégories.
+                      SizedBox(
+                        height: 98,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          padding: EdgeInsets.zero,
+                          itemCount: _boards.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 10),
+                          itemBuilder: (_, i) {
+                            final sel = i == _cat;
+                            return GestureDetector(
+                              onTap: () {
+                                Feel.select();
+                                setState(() => _cat = i);
+                                // Actualisation en cours : cet onglet passe devant les autres.
+                                _src.focus = _boards[i].icon;
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                width: 82,
+                                padding: const EdgeInsets.symmetric(vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: sel ? const Color(0xFFFFF6EF) : Sea.rowA,
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(color: sel ? Sea.coral : Sea.rowABorder, width: sel ? 3 : 2),
+                                ),
+                                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                  GameIcon(_boards[i].icon, size: 38),
+                                  const SizedBox(height: 2),
+                                  // Les noms longs passent à la ligne au lieu d'être coupés.
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                                    child: Text(_boards[i].title,
+                                        textAlign: TextAlign.center,
+                                        maxLines: 2,
+                                        style: const TextStyle(color: Sea.ink, fontSize: 12, fontWeight: FontWeight.w800, height: 1.1)),
+                                  ),
+                                ]),
+                              ),
+                            );
+                          },
                         ),
-                        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          GameIcon(_boards[i].icon, size: 38),
-                          const SizedBox(height: 2),
-                          // Les noms longs passent à la ligne au lieu d'être coupés.
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: Text(_boards[i].title,
-                                textAlign: TextAlign.center,
-                                maxLines: 2,
-                                style: TextStyle(color: sel ? Sea.ink : Colors.white, fontSize: 12, fontWeight: FontWeight.w800, height: 1.1)),
-                          ),
-                        ]),
                       ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 12),
-              // Actualisation en cours : une petite roue, pour que le joueur sache que ça arrive.
-              // Sinon : l'âge du classement affiché.
-              if (_src.online && !_src.boardLoading(key) && _src.signedIn && _src.boardsAt != null && online != null && online.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                    decoration: BoxDecoration(color: const Color(0x33000000), borderRadius: BorderRadius.circular(14)),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.update_rounded, color: Colors.white, size: 16),
-                      const SizedBox(width: 6),
-                      Text(_ago(_src.boardsAt!), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
-                    ]),
-                  ),
-                ),
-              if (_src.online && _src.boardLoading(key))
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                    decoration: BoxDecoration(color: const Color(0x33000000), borderRadius: BorderRadius.circular(14)),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
-                      SizedBox(width: 8),
-                      Text(tr('Actualisation…', 'Updating…'), style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
-                    ]),
-                  ),
-                ),
-              // Sans réseau ou sans compte : tes records seulement, et on le dit.
-              if (!_src.online || ((online == null || online.isEmpty) && !_src.boardLoading(key)))
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                    decoration: BoxDecoration(color: const Color(0x33000000), borderRadius: BorderRadius.circular(14)),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.cloud_off_rounded, color: Colors.white, size: 18),
-                      const SizedBox(width: 6),
-                      Text(
-                          !_src.online
-                              ? (online == null || online.isEmpty ? tr('Hors ligne : tes records seulement', 'Offline: your records only') : tr('Hors ligne : dernier classement connu', 'Offline: last known leaderboard'))
-                              : (_src.signedIn ? tr('Classement indisponible : tes records seulement', 'Leaderboard unavailable: your records only') : tr('Non connecté : tes records seulement', 'Not signed in: your records only')),
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
-                    ]),
-                  ),
-                ),
-              const SizedBox(height: 14),
-              // Podium : 2e, 1er, 3e.
-              SizedBox(
-                height: 215,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    _Podium(rank: 2, height: 56, entry: entries.length > 1 ? entries[1] : null, unit: b.unit),
-                    _Podium(rank: 1, height: 80, entry: entries.first, unit: b.unit),
-                    _Podium(rank: 3, height: 40, entry: entries.length > 2 ? entries[2] : null, unit: b.unit),
-                  ],
-                ),
-              ),
-              // Liste des rangs.
-              Expanded(
-                child: Container(
-                  margin: const EdgeInsets.fromLTRB(12, 0, 12, 0),
-                  decoration: const BoxDecoration(
-                    color: Sea.cream,
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                  ),
-                  // Glisser vers le bas : actualisation tout de suite, même avant la minute.
-                  child: RefreshIndicator(
-                    color: Sea.coral,
-                    onRefresh: () {
-                      _src.focus = b.icon;
-                      return _src.refreshBoards();
-                    },
-                    child: ListView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
-                      children: [
-                        for (var i = 0; i < entries.length; i++)
-                          GestureDetector(
-                            onTap: () => entries[i].me ? showMyProfile(context, widget.player) : showProfile(context, entries[i].name),
-                            child: _RankRow(rank: i + 1, entry: entries[i], unit: b.unit),
+                      const SizedBox(height: 12),
+                      // Actualisation en cours : une petite roue, pour que le joueur sache que ça arrive.
+                      // Sinon : l'âge du classement affiché.
+                      if (_src.online && !_src.boardLoading(key) && _src.signedIn && _src.boardsAt != null && online != null && online.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                            decoration: BoxDecoration(color: Sea.barBack, borderRadius: BorderRadius.circular(14)),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              const Icon(Icons.update_rounded, color: Sea.inkSoft, size: 16),
+                              const SizedBox(width: 6),
+                              Text(_ago(_src.boardsAt!), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 13)),
+                            ]),
                           ),
-                        for (var i = entries.length; i < 6; i++) _RankRow(rank: i + 1, entry: null, unit: b.unit),
-                      ],
-                    ),
+                        ),
+                      if (_src.online && _src.boardLoading(key))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                            decoration: BoxDecoration(color: Sea.barBack, borderRadius: BorderRadius.circular(14)),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Sea.inkSoft)),
+                              SizedBox(width: 8),
+                              Text(tr('Actualisation…', 'Updating…'), style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 13)),
+                            ]),
+                          ),
+                        ),
+                      // Sans réseau ou sans compte : tes records seulement, et on le dit.
+                      if (!_src.online || ((online == null || online.isEmpty) && !_src.boardLoading(key)))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                            decoration: BoxDecoration(color: Sea.barBack, borderRadius: BorderRadius.circular(14)),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              const Icon(Icons.cloud_off_rounded, color: Sea.inkSoft, size: 18),
+                              const SizedBox(width: 6),
+                              Flexible(child: Text(
+                                  !_src.online
+                                      ? (online == null || online.isEmpty ? tr('Hors ligne : tes records seulement', 'Offline: your records only') : tr('Hors ligne : dernier classement connu', 'Offline: last known leaderboard'))
+                                      : (_src.signedIn ? tr('Classement indisponible : tes records seulement', 'Leaderboard unavailable: your records only') : tr('Non connecté : tes records seulement', 'Not signed in: your records only')),
+                                  style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 13))),
+                            ]),
+                          ),
+                        ),
+                      const SizedBox(height: 8),
+                      // Le podium défile avec la liste : sur un petit téléphone, il ne l'écrase pas.
+                      Expanded(
+                        // Glisser vers le bas : actualisation tout de suite, même avant la minute.
+                        child: RefreshIndicator(
+                          color: Sea.coral,
+                          onRefresh: () {
+                            _src.focus = b.icon;
+                            return _src.refreshBoards();
+                          },
+                          child: ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: EdgeInsets.zero,
+                            children: [
+                              // Podium : 2e, 1er, 3e.
+                              SizedBox(
+                                height: 215,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    _Podium(rank: 2, height: 56, entry: entries.length > 1 ? entries[1] : null, unit: b.unit),
+                                    _Podium(rank: 1, height: 80, entry: entries.first, unit: b.unit),
+                                    _Podium(rank: 3, height: 40, entry: entries.length > 2 ? entries[2] : null, unit: b.unit),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              for (var i = 0; i < entries.length; i++)
+                                GestureDetector(
+                                  onTap: () => entries[i].me ? showMyProfile(context, widget.player) : showProfile(context, entries[i].name),
+                                  child: _RankRow(rank: i + 1, entry: entries[i], unit: b.unit),
+                                ),
+                              for (var i = entries.length; i < 6; i++) _RankRow(rank: i + 1, entry: null, unit: b.unit),
+                            ],
+                          ),
+                        ),
+                      ),
+                      // Ta position, toujours visible.
+                      const SizedBox(height: 4),
+                      _RankRow(rank: myRank, entry: meEntry, unit: b.unit, sticky: true),
+                    ]),
                   ),
                 ),
-              ),
-              // Ta position, toujours visible.
-              Container(
-                margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                decoration: BoxDecoration(
-                  color: Sea.cream,
-                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
-                  boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, -2))],
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
-                  child: _RankRow(rank: myRank, entry: meEntry, unit: b.unit, sticky: true),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -2234,17 +2208,17 @@ class _Podium extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          if (rank == 1) const Icon(Icons.workspace_premium_rounded, color: Sea.gold, size: 30),
+          if (rank == 1) const Icon(Icons.workspace_premium_rounded, color: Sea.rare, size: 30),
           if (e != null) ...[
             _Avatar(name: e.name, size: rank == 1 ? 58 : 46, me: e.me, icon: e.icon),
             const SizedBox(height: 4),
-            Text(e.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
+            Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 14)),
             Text('${e.score} $unit',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Sea.gold, fontWeight: FontWeight.w800, fontSize: 12)),
+                style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w800, fontSize: 12)),
           ] else
-            const Text('—', style: TextStyle(color: Color(0x88FFFFFF), fontSize: 20, fontWeight: FontWeight.w900)),
+            const Text('—', style: TextStyle(color: Sea.inkFaint, fontSize: 20, fontWeight: FontWeight.w900)),
           const SizedBox(height: 4),
           Container(
             height: height,

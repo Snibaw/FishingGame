@@ -364,7 +364,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                 const SizedBox(height: 4),
                                 FilledButton(
                                   style: FilledButton.styleFrom(
-                                    backgroundColor: decorUses >= Player.aquariumMaxUses ? const Color(0xFF2E7D32) : Sea.teal,
+                                    backgroundColor: decorUses >= Player.aquariumMaxUses ? const Color(0xFF2E7D32) : Sea.coral,
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                                     minimumSize: const Size(0, 38),
                                   ),
@@ -2333,7 +2333,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                           height: 44,
                           child: FilledButton(
                             style: FilledButton.styleFrom(
-                              backgroundColor: canBuy ? const Color(0xFF4527A0) : const Color(0x6678909C),
+                              backgroundColor: canBuy ? Sea.coral : const Color(0x6678909C),
                               foregroundColor: Colors.white,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                             ),
@@ -2487,7 +2487,7 @@ class _MonumentCard extends StatelessWidget {
                         },
                         builder: (onTap) => FilledButton(
                         style: FilledButton.styleFrom(
-                          backgroundColor: canBuy ? tint : const Color(0x5578909C),
+                          backgroundColor: canBuy ? Sea.coral : const Color(0x5578909C),
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 14),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),

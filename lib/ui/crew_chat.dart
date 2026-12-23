@@ -70,6 +70,7 @@ class _ChatPanelState extends State<_ChatPanel> {
                   color: const Color(0xFF0E5C8C),
                   padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
                   child: Row(children: [
+                    IconButton(tooltip: tr('Fermer', 'Close'), onPressed: () => Navigator.pop(context), icon: const CrossDot()),
                     Expanded(
                       child: ListenableBuilder(
                         listenable: crew,
@@ -81,11 +82,6 @@ class _ChatPanelState extends State<_ChatPanel> {
                           ]),
                         ),
                       ),
-                    ),
-                    IconButton(
-                      tooltip: tr('Fermer', 'Close'),
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
                     ),
                   ]),
                 ),

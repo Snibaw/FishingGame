@@ -257,23 +257,27 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
                     gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0.8, 1], colors: [Color(0xE60C5E73), Color(0x000C5E73)]),
                   ),
                   child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    TownGoal(player: p, onTap: (x) => _tapSpot(TownSpot.of(x))),
+                    // La flèche de retour est à gauche de l'objectif.
+                    Padding(
+                      padding: const EdgeInsets.only(left: BackArrow.size + 4),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: BackArrow.size),
+                        child: TownGoal(player: p, onTap: (x) => _tapSpot(TownSpot.of(x))),
+                      ),
+                    ),
                     if (merchant != null) ...[const SizedBox(height: 8), _MerchantCard(player: p, onTap: () => showMerchant(context, p))],
                   ]),
                 ),
               ),
-              Positioned(
-                left: 12,
-                right: 12,
-                bottom: 12 + pad.bottom,
-                child: Row(children: [
-                  const TownBack(),
-                  if (ready.isNotEmpty) ...[
-                    const SizedBox(width: 12),
-                    Expanded(child: RopeButton(label: tr('Tout récolter', 'Collect all'), icon: 'chest', height: 54, onTap: _all)),
-                  ],
-                ]),
-              ),
+              // Sous les monnaies.
+              Positioned(left: 8, top: pad.top + 60, child: const BackArrow()),
+              if (ready.isNotEmpty)
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 12 + pad.bottom,
+                  child: RopeButton(label: tr('Tout récolter', 'Collect all'), icon: 'chest', height: 54, onTap: _all),
+                ),
             ]);
           },
         ),
@@ -1087,8 +1091,6 @@ class _PlaceSheetState extends State<_PlaceSheet> {
                     label: tr('Améliorer', 'Upgrade'),
                     height: 48,
                     fontSize: 16,
-                    color: Sea.teal,
-                    shadow: Sea.tealShadow,
                     // Trois monnaies avec de gros montants : le prix rapetisse au lieu de déborder.
                     trailing: Flexible(
                       flex: 2,
