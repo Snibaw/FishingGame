@@ -62,7 +62,7 @@ class Profile {
 
   /// Lit un profil reçu du serveur. Tout ce qui est inconnu (jeu plus récent) ou abîmé est ignoré.
   static Profile read(Map<String, dynamic> j) {
-    final known = {for (final s in allSpecies) s.id: s};
+    final known = {for (final s in allSpecies) s.id: s, skeletonId: skeletonBoss};
     int whole(Object? v) => v is num && v.isFinite ? v.toInt().clamp(0, 9000000000000000000) : 0;
     T? named<T extends Enum>(List<T> all, Object? n) => all.where((e) => e.name == n).firstOrNull;
     Map<String, dynamic> map(Object? v) => v is Map<String, dynamic> ? v : const {};

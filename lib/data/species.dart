@@ -717,8 +717,8 @@ const List<Species> allSpecies = [
 ];
 
 /// Le boss errant : le requin squelette, dans tous les mondes. Il n'est pas dans [allSpecies] : il n'attend à aucune
-/// profondeur et n'entre ni au bestiaire ni dans l'échelle des boss. Son or et son XP sont ceux d'un boss déjà vaincu
-/// du monde ([skeletonLike]).
+/// profondeur et n'entre pas dans l'échelle des boss. Il a sa fiche au bestiaire (avec la mer) et sa place à
+/// l'aquarium. En plongée, son or et son XP sont ceux d'un boss déjà vaincu du monde ([skeletonLike]).
 const String skeletonId = 'boss_squelette';
 const Species skeletonBoss = Species(
     id: skeletonId, name: Tr('Requin squelette', 'Skeleton Shark'), minDepth: 0, maxDepth: 0, rarity: Rarity.legendaire,

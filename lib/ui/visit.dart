@@ -393,7 +393,7 @@ Future<void> showTravel(BuildContext context, Player p) {
 }
 
 Future<void> pickFish(BuildContext context, Player p) {
-  final all = [for (final s in allSpecies) if ((p.bestiary[s.id]?.count ?? 0) > 0) s]..sort((a, b) => p.bestiary[b.id]!.bestSize.compareTo(p.bestiary[a.id]!.bestSize));
+  final all = [for (final s in [...allSpecies, skeletonBoss]) if ((p.bestiary[s.id]?.count ?? 0) > 0) s]..sort((a, b) => p.bestiary[b.id]!.bestSize.compareTo(p.bestiary[a.id]!.bestSize));
   return fishGrid(context, tr('Mon poisson', 'My fish'), [
     for (final (i, s) in all.indexed)
       Builder(

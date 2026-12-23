@@ -265,7 +265,7 @@ void main() {
 
   test('format de la partie : toute nouvelle information augmente Player.saveFormat', () {
     final keys = (jsonDecode(Player().exportSave()) as Map<String, dynamic>).keys.toList()..sort();
-    expect((Player.saveFormat, keys.length, keys.join(' ')), (21, _keys.split(' ').length, _keys),
+    expect((Player.saveFormat, keys.length, keys.join(' ')), (22, _keys.split(' ').length, _keys),
         reason: 'La partie a changé : augmente Player.saveFormat, puis recopie la nouvelle liste ici.');
   });
 }

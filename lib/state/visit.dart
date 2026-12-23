@@ -65,7 +65,7 @@ class TownView {
 
   /// Lit un port reçu du serveur. Tout ce qui est inconnu (jeu plus récent) ou abîmé est ignoré.
   static TownView read(Map<String, dynamic> j) {
-    final known = {for (final s in allSpecies) s.id: s};
+    final known = {for (final s in allSpecies) s.id: s, skeletonId: skeletonBoss};
     int whole(Object? v, [int most = 1000000]) => v is num && v.isFinite ? v.toInt().clamp(0, most) : 0;
     T? named<T extends Enum>(List<T> all, Object? n) => all.where((e) => e.name == n).firstOrNull;
     List<dynamic> list(Object? v) => v is List ? v : const [];

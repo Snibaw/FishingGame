@@ -430,9 +430,10 @@ Future<void> showBestiarySheet(BuildContext context, Player player) {
                   final s = speciesById(e.key);
                   return s.world == w && (s.minDepth < abyssDepth || player.abyssUnlockedOf(w));
                 });
-            final worldSpecies = allSpecies
-                .where((s) => s.world == selectedWorld && (s.minDepth < abyssDepth || player.abyssUnlockedOf(selectedWorld)))
-                .toList();
+            final worldSpecies = [
+              ...allSpecies.where((s) => s.world == selectedWorld && (s.minDepth < abyssDepth || player.abyssUnlockedOf(selectedWorld))),
+              if (selectedWorld == 0) skeletonBoss,
+            ];
             final worldGot = worldSpecies.where((s) => player.bestiary.containsKey(s.id)).length;
             final zones = Zone.of(selectedWorld).where((z) => z.top < abyssDepth || player.abyssUnlockedOf(selectedWorld)).toList();
 
@@ -799,6 +800,8 @@ class _StreakTile extends StatelessWidget {
 List<Species> _speciesOf(Zone z) {
   final list = allSpecies.where((s) => s.world == z.world && Zone.at(s.boss ? s.minDepth - 1 : s.minDepth, s.world) == z).toList()
     ..sort((a, b) => a.boss != b.boss ? (a.boss ? 1 : -1) : a.minDepth.compareTo(b.minDepth));
+  // Le boss errant n'a pas de région : il est rangé avec la première.
+  if (z == Zone.lagon) list.add(skeletonBoss);
   return list;
 }
 
@@ -919,7 +922,7 @@ class _BestiaryTileState extends State<_BestiaryTile> with SingleTickerProviderS
                                 ],
                               ])
                             : Text(
-                                fresh ? tr('Touche pour découvrir', 'Tap to reveal') : '${s.minDepth.round()}–${s.maxDepth.round()} m',
+                                fresh ? tr('Touche pour découvrir', 'Tap to reveal') : (s.id == skeletonId ? tr('Errant', 'Roaming') : '${s.minDepth.round()}–${s.maxDepth.round()} m'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.center,
@@ -1060,9 +1063,9 @@ Future<void> showSpeciesSheet(BuildContext context, Player player, Species s) {
                 ]),
                 const SizedBox(height: 8),
                 Row(children: [
-                  fact(tr('Zone', 'Area'), zone.label),
+                  fact(tr('Zone', 'Area'), s.id == skeletonId ? tr('Tous les mondes', 'All worlds') : zone.label),
                   const SizedBox(width: 8),
-                  fact(tr('Profondeur', 'Depth'), '${s.minDepth.round()}–${s.maxDepth.round()} m'),
+                  fact(tr('Profondeur', 'Depth'), s.id == skeletonId ? tr('Errant', 'Roaming') : '${s.minDepth.round()}–${s.maxDepth.round()} m'),
                 ]),
                 if (s.hasVariants) ...[
                 const SizedBox(height: 12),

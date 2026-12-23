@@ -24,6 +24,12 @@ class _SkeletonFight extends _HuntFight {
 
   int _stage = 1;
   bool _busy = false;
+
+  /// Seconde moitié de la première phase : plus vite, et des oursins parmi les os.
+  bool _hard = false;
+
+  /// Avancée de son va-et-vient, plus rapide quand il s'énerve.
+  double _sway = 0;
   double _wait = 0.8;
   final List<_Bone> _bones = [];
 
@@ -60,6 +66,7 @@ class _SkeletonFight extends _HuntFight {
   void update(double dt) {
     _common(dt);
     final real = dt;
+    _sway += real * (_hard && _stage == 1 ? 2.2 : 0.7);
     _trail.removeWhere((p) => t - p.$2 > 0.22);
     g.camY = startY - g.size.y * 0.36;
     g.hookY = startY;
@@ -77,7 +84,7 @@ class _SkeletonFight extends _HuntFight {
           b.done = true;
           if (!b.urchin) {
             errors++;
-            _hurt(0.045);
+            _hurt(_stage == 1 ? 0.0225 : 0.045);
             shake = 0.3;
             if (_stage == 2) {
               g._floaters.add(_Floater(tr('Il se répare !', 'It\'s mending!'), b.to.dx, b.to.dy + g.camY, const Color(0xFFFF5252)));
@@ -99,18 +106,23 @@ class _SkeletonFight extends _HuntFight {
       _stage = 3;
       _triggerPhaseAnim(3);
     }
+    if (_stage == 1 && !_hard && capture >= 0.32) {
+      _hard = true;
+      g._showBanner(tr('Il s\'énerve : attention aux oursins !', 'It\'s angry: watch out for urchins!'), 2, const Color(0xFFFF8A65));
+      Feel.heavy();
+    }
     _busy = true;
     _bones.clear();
     final w = g.size.x, h = g.size.y, r = g.fightRng;
     if (_stage == 1) {
-      // Les os jaillissent d'en bas et retombent ; des oursins s'y mêlent quand la barre monte.
-      final urchins = _pressure > 0.8 ? 2 : (_pressure > 0.3 ? 1 : 0);
-      final n = 3 + _ramp(2) + urchins;
+      // Les os jaillissent d'en bas et retombent. Quand il s'énerve : plus nombreux, plus vifs, avec des oursins.
+      final urchins = _hard ? (capture >= 0.38 ? 2 : 1) : 0;
+      final n = (_hard ? 4 : 3) + urchins;
       final order = List.generate(n, (i) => i < urchins)..shuffle(r);
       for (var i = 0; i < n; i++) {
         final x = w * (0.15 + 0.7 * r.nextDouble());
         final end = (x + (r.nextDouble() - 0.5) * w * 0.5).clamp(30.0, w - 30);
-        _bones.add(_Bone(Offset(x, h + 30), Offset(end, h + 30), 2.3 - 0.4 * _pressure, i * 0.3,
+        _bones.add(_Bone(Offset(x, h + 30), Offset(end, h + 30), _hard ? 1.75 : 2.3, i * (_hard ? 0.22 : 0.3),
             lift: h * (0.45 + 0.2 * r.nextDouble()), urchin: order[i], spin: (r.nextDouble() - 0.5) * 8));
       }
     } else if (_stage == 2) {
@@ -183,14 +195,15 @@ class _SkeletonFight extends _HuntFight {
         bone.done = true;
         if (bone.urchin) {
           errors++;
-          _hurt(0.12);
+          _hurt(0.06);
           shake = 0.5;
           g.flash = max(g.flash, 0.3);
           g._floaters.add(_Floater(tr('Un oursin !', 'An urchin!'), bone.pos.dx, bone.pos.dy + g.camY, const Color(0xFFFF5252), big: true));
           Feel.heavy();
           Feel.play(Sfx.rebond);
         } else {
-          _gain(0.018, tr('Crac !', 'Crack!'), bone.pos);
+          // La première phase dure deux fois plus : chaque os y pèse moitié moins, et encore un peu moins quand il s'énerve.
+          _gain(_stage == 2 ? 0.018 : (_hard ? 0.007 : 0.009), tr('Crac !', 'Crack!'), bone.pos);
           Feel.play(Sfx.esquive);
         }
       }
@@ -257,7 +270,7 @@ class _SkeletonFight extends _HuntFight {
     canvas.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = const Color(0x66020A14));
     final jitter = shake > 0 && !Feel.calmEffects ? sin(t * 60) * 6 * shake : 0.0;
     if (_stage < 3 || !_busy) {
-      g._drawBossFish(canvas, fish.s, Offset(w / 2 + sin(t * 0.7) * w * 0.08 + jitter, h * 0.3 + sin(t * 1.3) * 8),
+      g._drawBossFish(canvas, fish.s, Offset(w / 2 + sin(_sway) * w * (_hard && _stage == 1 ? 0.16 : 0.08) + jitter, h * 0.3 + sin(t * 1.3) * 8),
           length: min(w * 0.95, 390), wobble: t * 3, showMouth: false);
     } else {
       _drawSkull(canvas, w, h, jitter);
@@ -285,7 +298,7 @@ class _SkeletonFight extends _HuntFight {
         canvas,
         w,
         switch (_stage) {
-          1 => tr('Tranche ses os d\'un trait. Pas les oursins !', 'Slash its bones. Not the urchins!'),
+          1 => _hard ? tr('Tranche ses os. Pas les oursins !', 'Slash its bones. Not the urchins!') : tr('Tranche ses os d\'un trait !', 'Slash its bones!'),
           2 => tr('Il se recompose : brise les os avant qu\'ils le rejoignent !', 'It\'s rebuilding: break the bones before they reach it!'),
           _ => tr('Fends le crâne d\'un trait, le long de la fêlure !', 'Split the skull with one stroke, along the crack!'),
         });
@@ -340,10 +353,18 @@ class _SkeletonFight extends _HuntFight {
       ..color = const Color(0xFF241238)
       ..strokeWidth = 4
       ..strokeCap = StrokeCap.round;
-    for (var i = 0; i < 12; i++) {
-      final a = i * pi / 6 + t;
-      canvas.drawLine(at, at + Offset(cos(a), sin(a)) * 27, spike);
+    // Un liseré clair : sombre sur sombre, il ne se voyait pas.
+    final edge = Paint()
+      ..color = const Color(0xFFD1B3FF)
+      ..strokeWidth = 7
+      ..strokeCap = StrokeCap.round;
+    for (final paint in [edge, spike]) {
+      for (var i = 0; i < 12; i++) {
+        final a = i * pi / 6 + t;
+        canvas.drawLine(at, at + Offset(cos(a), sin(a)) * 27, paint);
+      }
     }
+    canvas.drawCircle(at, 16, Paint()..color = const Color(0xFFD1B3FF));
     canvas.drawCircle(at, 14, Paint()..color = const Color(0xFF3B1F5C));
   }
 }

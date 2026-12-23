@@ -4387,7 +4387,7 @@ class DiveGame extends FlameGame {
         ),
       'squelette' => (
           tr('Le requin squelette', 'The skeleton shark'),
-          tr('Glisse le doigt pour trancher ses os.\nNe touche pas les oursins.\nÀ la fin, fends son crâne en suivant la fêlure.', 'Swipe to slash its bones.\nDon\'t touch the urchins.\nAt the end, split its skull along the crack.')
+          tr('Glisse le doigt pour trancher ses os,\npuis empêche-le de se recomposer.\nÀ la fin, fends son crâne en suivant la fêlure.', 'Swipe to slash its bones,\nthen stop it from rebuilding.\nAt the end, split its skull along the crack.')
         ),
       'astral_eclipse' => (
           tr('Éclipse astrale', 'Astral eclipse'),

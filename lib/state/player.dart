@@ -207,7 +207,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 21;
+  static const saveFormat = 22;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -1412,9 +1412,7 @@ class Player extends ChangeNotifier {
     final entry = bestiary[c.species.id];
     final isNew = entry == null;
     final isRecord = !isNew && c.sizeCm > entry.bestSize;
-    // Le boss errant n'entre pas au bestiaire.
-    final roaming = c.species.id == skeletonId;
-    final e = roaming ? BestiaryEntry() : bestiary.putIfAbsent(c.species.id, BestiaryEntry.new);
+    final e = bestiary.putIfAbsent(c.species.id, BestiaryEntry.new);
     final isNewVariant = c.variant != Variant.normal && e.variants.add(c.variant.name);
     if (c.mutation != Mutation.aucune) e.mutations.add(c.mutation.name);
     final starsBefore = masteryStars(e.count);
@@ -1440,10 +1438,10 @@ class Player extends ChangeNotifier {
     }
     _changed();
     return c.annotate(
-        isNew: isNew && !roaming,
+        isNew: isNew,
         isNewVariant: isNewVariant,
         isRecord: isRecord,
-        masteryUp: !roaming && masteryStars(e.count) > starsBefore,
+        masteryUp: masteryStars(e.count) > starsBefore,
         speciesCount: e.count,
         blackNacre: nacreEarned);
   }
@@ -2355,7 +2353,7 @@ class Player extends ChangeNotifier {
 
   /// Compteur de succès, ou boss différents déjà ramenés d'un monde.
   int _lookProgress(AchMetric? metric, int? bossWorld, int goal) => min(
-      goal, metric != null ? achValue(metric).floor() : bestiary.keys.map(speciesById).where((b) => b.boss && b.world == bossWorld).length);
+      goal, metric != null ? achValue(metric).floor() : bestiary.keys.map(speciesById).where((b) => b.boss && b.id != skeletonId && b.world == bossWorld).length);
 
   bool hookUnlocked(HookSkin s) => hookProgress(s) >= hookGoal(s);
   void wearHook(HookSkin s) {
@@ -3970,7 +3968,7 @@ class Player extends ChangeNotifier {
     }
     bestiary.clear();
     (j['bestiary'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
-      if (allSpecies.any((s) => s.id == k)) {
+      if (k == skeletonId || allSpecies.any((s) => s.id == k)) {
         bestiary[k] = BestiaryEntry.fromJson(v as Map<String, dynamic>);
       }
     });
@@ -4009,6 +4007,14 @@ class Player extends ChangeNotifier {
           if (h is Map<String, dynamic>) DiveLog.fromJson(h),
       ]);
     goalSeen = j['goalSeen'] as String? ?? '';
+    // Requin squelette battu avant d'avoir sa fiche : on la lui rend s'il reste une trace de la prise
+    // (record de taille, ou carnet des dernières plongées).
+    if (!bestiary.containsKey(skeletonId) &&
+        (biggestFishId == skeletonId || history.any((h) => h.fish.any((n) => n == 'Requin squelette' || n == 'Skeleton Shark')))) {
+      bestiary[skeletonId] = BestiaryEntry()
+        ..count = 1
+        ..bestSize = biggestFishId == skeletonId ? biggestFishCm : skeletonBoss.sizeCm;
+    }
     // Anciennes sauvegardes : on reprend les records du bestiaire.
     if (j['rec'] == null) {
       for (final e in bestiary.entries) {
@@ -4022,7 +4028,7 @@ class Player extends ChangeNotifier {
     // avec la nouvelle formule douce (+5 % par boss unique, +0,5 % estimé par cycle répété).
     if (j['econV2'] != true) {
       for (final id in bestiary.keys) {
-        if (speciesById(id).boss) trophyBosses.add(id);
+        if (id != skeletonId && speciesById(id).boss) trophyBosses.add(id);
       }
       trophyBosses.addAll(bossesBeaten);
       trophyApexBosses.addAll(apexBossesBeaten);
