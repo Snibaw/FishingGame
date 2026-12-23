@@ -89,6 +89,79 @@ extension DiveTeam on DiveGame {
   /// À plusieurs, un geste arrive en retard chez l'hôte : ce qui se joue à l'instant près lui laisse ce temps.
   double get netSlack => sharedFight ? 0.3 : 0;
 
+  /// Les doigts posés qui dirigent l'hameçon (qui, où en largeur) ; vide quand on pêche seul.
+  List<(String, double)> get _pullers {
+    if (phase != DivePhase.descending) return const [];
+    double px(double share) => (share * size.x).clamp(14.0, size.x - 14.0);
+    final feed = _feed;
+    if (feed != null) {
+      if (!feed.together) return const [];
+      return [
+        if (localFinger case final x?) (myName, px(x)),
+        for (final (name, x) in feed.others) (name, px(x)),
+      ];
+    }
+    if (helpers.isEmpty) return const [];
+    return [
+      if (finger) (myName, targetX),
+      for (final e in helpers.entries)
+        if (e.value.down && clock - e.value.at <= 1.2) (e.key, px(e.value.x)),
+    ];
+  }
+
+  void _updatePull(double dt) {
+    final all = _pullers;
+    final to = all.isEmpty ? 0.0 : all.fold(0.0, (sum, p) => sum + p.$2) / all.length - hookX;
+    _pull += (to - _pull) * min(1.0, dt * 8);
+  }
+
+  /// La flèche commune (longue quand tout le monde tire du même côté, presque rien quand on s'oppose), et un petit
+  /// triangle à la couleur de chaque joueur du côté où il tire.
+  void _drawPull(Canvas canvas) {
+    final all = _pullers;
+    if (all.isEmpty) return;
+    final hook = Offset(hookX, hookY - camY);
+    final len = min(1.0, _pull.abs() / (size.x * 0.3)) * 46;
+    if (len > 4) {
+      final way = _pull.sign;
+      final from = hook + Offset(way * 16, 0), tip = from + Offset(way * (len + 8), 0);
+      final path = Path()
+        ..moveTo(from.dx, from.dy)
+        ..lineTo(tip.dx, tip.dy)
+        ..moveTo(tip.dx - way * 8, tip.dy - 7)
+        ..lineTo(tip.dx, tip.dy)
+        ..lineTo(tip.dx - way * 8, tip.dy + 7);
+      for (final (color, width) in const [(Color(0xAA0B2B36), 6.0), (Color(0xE6FFFFFF), 3.0)]) {
+        canvas.drawPath(
+            path,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeCap = StrokeCap.round
+              ..strokeJoin = StrokeJoin.round
+              ..strokeWidth = width
+              ..color = color);
+      }
+    }
+    for (final (name, x) in all) {
+      final d = x - hookX;
+      if (d.abs() < 14) continue;
+      final i = max(0, team.indexOf(name));
+      final way = d.sign, at = hook + Offset(way * 14, -12 - 8.0 * i);
+      final mark = Path()
+        ..moveTo(at.dx + way * 8, at.dy)
+        ..lineTo(at.dx, at.dy - 4)
+        ..lineTo(at.dx, at.dy + 4)
+        ..close();
+      canvas.drawPath(
+          mark,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2
+            ..color = const Color(0xAA0B2B36));
+      canvas.drawPath(mark, Paint()..color = _teamColors[i % _teamColors.length]);
+    }
+  }
+
   /// À plusieurs, chaque réussite remplit la barre un quart de plus qu'en solo, pour tout le monde.
   double get coopGain => sharedFight ? 1.25 : 1;
 

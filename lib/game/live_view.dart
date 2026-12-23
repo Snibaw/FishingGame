@@ -172,6 +172,9 @@ class _LiveFeed {
 
   /// Les doigts posés des autres pendant la descente, en parts de largeur.
   List<(String, double)> others = const [];
+
+  /// On pêche à plusieurs.
+  bool together = false;
 }
 
 class _Way {
@@ -273,6 +276,7 @@ extension DiveWatch on DiveGame {
     if (zoneFade >= 0) zoneFade = zoneFade > 4 ? -1 : zoneFade + dt;
     if (_alertT >= 0) _alertT += dt;
     if (_shark >= 0) _shark += dt;
+    _updatePull(dt);
     if (_rageIn > 0) _rageIn = max(0, _rageIn - dt);
     for (final c in chests) {
       c.bob += dt * 3;
@@ -427,6 +431,8 @@ extension DiveWatch on DiveGame {
     feed.follow = _n(m['fw'] ?? 8);
     feed.others = [for (final u in (m['u'] as List? ?? const []).cast<List<dynamic>>()) if (u[0] != myName) (u[0] as String, _n(u[1]))];
     liveSonar = (m['sn'] as num?)?.toInt() ?? 0;
+    feed.together = m['tm'] != null;
+    if (m['tm'] case final List<dynamic> names) team = names.cast<String>();
     final cd = m['cd'] as List?;
     stats.cards
       ..mechLevel = cd == null ? 0 : (cd[0] as num).toInt()

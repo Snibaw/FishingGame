@@ -440,6 +440,9 @@ class DiveGame extends FlameGame {
 
   /// Direct, côté spectateur : mon doigt (part de largeur, null s'il est levé), et ce que le sonar du plongeur marque.
   double? localFinger;
+
+  /// À plusieurs : où le groupe tire l'hameçon en ce moment (pixels vers la droite), lissé pour sa flèche.
+  double _pull = 0;
   int liveSonar = 0;
   final Set<int> liveNew = {}, liveStar = {}, liveWanted = {};
 
@@ -1452,6 +1455,7 @@ class DiveGame extends FlameGame {
 
     if (Feel.calmEffects) flash = min(flash, 0.12);
     if (flash > 0) flash -= dt;
+    _updatePull(dt);
     // Le thème suit la scène : combat de boss, grands fonds, puis retour à la musique du monde.
     Feel.scene(boss: _boss != null, deep: hookY / ppm >= abyssDepth);
     if (comboFlash > 0) comboFlash -= dt;
@@ -4338,6 +4342,8 @@ class DiveGame extends FlameGame {
       }
     }
     if (_shark >= 0 && _shark <= 2.2) _drawShark(canvas, w, h);
+    // Après le noir, pour rester lisible dans tous les mondes.
+    _drawPull(canvas);
     _drawHud(canvas, w, h);
     if (phase == DivePhase.descending) {
       for (var i = 0; i < slots.length; i++) {
