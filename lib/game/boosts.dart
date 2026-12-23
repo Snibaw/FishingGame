@@ -602,9 +602,10 @@ class DiveBoosts {
     f.x = f.x.clamp(_w * 0.2, _w * 0.8);
     if (f.x <= _w * 0.2) f.dir = 1;
     if (f.x >= _w * 0.8) f.dir = -1;
-    final dx = (g.hookX - f.x).abs(), dy = g.hookY - f.y;
-    // Arriver à sa hauteur suffit, même un peu à côté : il nous prend et la descente part toute seule.
-    if (_bossNear || dx > f.len * 0.9 || dy < -80 || dy > 90) return;
+    // Il faut toucher son corps, avec une petite marge : on peut passer à côté. L'ovale suit le dessin, dont le
+    // corps est sous le centre et en arrière de la tête.
+    final dx = (g.hookX - f.x + f.dir * f.len * 0.08) / (f.len * 0.38), dy = (g.hookY - f.y - f.h * 0.14) / (f.h * 0.14 + 14);
+    if (_bossNear || dx * dx + dy * dy > 1) return;
     final to = min(g.hookY + reach * ppm * _far, _limit);
     if (to < g.hookY + 20 * ppm) return;
     paths.removeWhere((p) => p.kind == PathKind.couloir);
