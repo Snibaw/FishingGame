@@ -582,7 +582,7 @@ class _CoopScreenState extends State<CoopScreen> {
             Row(children: [
               const SizedBox(width: 30),
               Expanded(child: Text(tr('Les scores', 'Scores'), textAlign: TextAlign.center, style: gameText(22, Sea.title))),
-              GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => Navigator.pop(d), child: const SizedBox.square(dimension: 30, child: Center(child: GameIcon('fermer', size: 26)))),
+              GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => Navigator.pop(d), child: const SizedBox(width: 30, height: 34, child: OverflowBox(maxWidth: 34, child: CrossDot()))),
             ]),
             const SizedBox(height: 16),
             LayoutBuilder(builder: (_, box) {

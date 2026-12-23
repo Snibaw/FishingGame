@@ -1,15 +1,17 @@
 import 'dart:math';
 
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../lang.dart';
 import '../data/endgame.dart';
-import '../game/boat_painter.dart' show BoatArt, RodArt, SailorArt;
+import '../game/boat_painter.dart' show BoatArt, RodArt, SailorArt, paintBoatAfloat;
 import '../game/feel.dart';
 import '../game/hook_painter.dart';
 import '../game/sprites.dart';
 import '../game/trail_painter.dart';
 import '../state/player.dart';
+import 'portrait.dart' show gameText;
 import 'sheets.dart' show Tabs;
 import 'theme.dart';
 
@@ -33,7 +35,8 @@ bool _rodDrawn(RodSkin s) => Sprites.rods[s.name] != null;
   );
 }
 
-/// Tous les skins au même endroit, bateau ([tab] 0), personnage (1), canne (2), hameçon (3) et traînée (4) : ceux qu'on a gagnés, et comment gagner les autres.
+/// Tous les skins au même endroit, bateau ([tab] 0), personnage (1), canne (2), hameçon (3) et traînée (4).
+/// La cabine d'essayage : ce qu'on touche se voit en jeu en haut, « Porter » le garde.
 Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) {
   Feel.play(Sfx.clic);
   const kinds = ['boat', 'char', 'rod', 'hook', 'trail'];
@@ -43,103 +46,441 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
     final i = kinds.indexWhere((k) => fresh.any((s) => s.startsWith('${k}_')));
     if (i >= 0) tab = i;
   }
-  return showWoodSheet<void>(
-    context: context,
-    wallet: false,
-    isScrollControlled: true,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setTab) => ListenableBuilder(
-        listenable: player,
-        builder: (ctx, _) => SafeArea(
-          child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(12, 8, 12, 12), children: [
-            Text('Skins', style: Sea.titleStyle, textAlign: TextAlign.center),
-            const SizedBox(height: 10),
-            Tabs(labels: [tr('Bateau', 'Boat'), tr('Marin', 'Sailor'), tr('Canne', 'Rod'), tr('Hameçon', 'Hook'), tr('Traînée', 'Trail')], selected: tab, icons: const ['port', 'crew', 'rod', 'skins', 'tide'], badges: [
-              for (final k in kinds) player.newSkins.any((s) => s.startsWith('${k}_')),
-            ], onTap: (i) => setTab(() => tab = i)),
-            const SizedBox(height: 12),
-            if (tab == 0)
-              for (final s in skinsInOrder(BoatSkin.values, boatSkinOrder))
-                if (_drawn(s))
-                  _SkinTile(
-                    picture: BoatArt(s.name, char: player.charSkin.name, rod: player.rodSkin.name),
-                    key: ValueKey('boat_${s.name}'),
-                    isNew: player.newSkins.contains('boat_${s.name}'),
-                    onOpen: () => player.openSkin('boat_${s.name}'),
+  return Navigator.of(context).push<void>(PageRouteBuilder(
+    transitionDuration: const Duration(milliseconds: 300),
+    transitionsBuilder: (_, anim, _, child) => SlideTransition(
+      position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
+      child: child,
+    ),
+    pageBuilder: (_, _, _) => _SkinsPage(player: player, tab: tab),
+  ));
+}
+
+/// Un habillage dans la liste d'un onglet.
+class _Skin {
+  const _Skin({
+    required this.kind,
+    required this.name,
+    required this.label,
+    required this.how,
+    required this.progress,
+    required this.goal,
+    required this.worn,
+    required this.wear,
+    required this.picture,
+  });
+  final String kind, name, label, how;
+  final int progress, goal;
+  final bool worn;
+  final VoidCallback wear;
+  final Widget Function() picture;
+
+  String get key => '${kind}_$name';
+  bool get earned => progress >= goal;
+}
+
+class _SkinsPage extends StatefulWidget {
+  const _SkinsPage({required this.player, required this.tab});
+  final Player player;
+  final int tab;
+
+  @override
+  State<_SkinsPage> createState() => _SkinsPageState();
+}
+
+class _SkinsPageState extends State<_SkinsPage> {
+  late int _tab = widget.tab;
+
+  /// Ce qu'on essaie dans chaque onglet ; sans essai, ce qu'on porte.
+  final _tried = <int, String>{};
+
+  /// Le dernier cadenas ouvert : sa case le montre qui saute.
+  String? _opened;
+
+  Player get p => widget.player;
+
+  List<_Skin> _skins(int tab) => switch (tab) {
+        0 => [
+            for (final s in skinsInOrder(BoatSkin.values, boatSkinOrder))
+              if (_drawn(s))
+                _Skin(
+                    kind: 'boat',
+                    name: s.name,
                     label: s.label,
                     how: s.how,
-                    progress: player.skinProgress(s),
+                    progress: p.skinProgress(s),
                     goal: s.goal,
-                    worn: player.boatSkin == s,
-                    onWear: () => player.wearSkin(s),
-                  ),
-            if (tab == 1)
-              for (final s in skinsInOrder(CharSkin.values, charSkinOrder))
-                if (_charDrawn(s))
-                  _SkinTile(
-                    picture: SailorArt(s.name, rod: player.rodSkin.name),
-                    key: ValueKey('char_${s.name}'),
-                    isNew: player.newSkins.contains('char_${s.name}'),
-                    onOpen: () => player.openSkin('char_${s.name}'),
+                    worn: p.boatSkin == s,
+                    wear: () => p.wearSkin(s),
+                    picture: () => BoatArt(s.name, char: p.charSkin.name, rod: p.rodSkin.name)),
+          ],
+        1 => [
+            for (final s in skinsInOrder(CharSkin.values, charSkinOrder))
+              if (_charDrawn(s))
+                _Skin(
+                    kind: 'char',
+                    name: s.name,
                     label: s.label,
                     how: s.how,
-                    progress: player.charProgress(s),
-                    goal: player.charGoal(s),
-                    worn: player.charSkin == s,
-                    onWear: () => player.wearChar(s),
-                  ),
-            if (tab == 2)
-              for (final s in RodSkin.values)
-                if (_rodDrawn(s))
-                  _SkinTile(
-                    picture: RodArt(s.name),
-                    pictureWidth: 100,
-                    key: ValueKey('rod_${s.name}'),
-                    isNew: player.newSkins.contains('rod_${s.name}'),
-                    onOpen: () => player.openSkin('rod_${s.name}'),
+                    progress: p.charProgress(s),
+                    goal: p.charGoal(s),
+                    worn: p.charSkin == s,
+                    wear: () => p.wearChar(s),
+                    picture: () => SailorArt(s.name, rod: p.rodSkin.name)),
+          ],
+        2 => [
+            for (final s in RodSkin.values)
+              if (_rodDrawn(s))
+                _Skin(
+                    kind: 'rod',
+                    name: s.name,
                     label: s.label,
                     how: s.how,
-                    progress: player.rodProgress(s),
-                    goal: player.rodGoal(s),
-                    worn: player.rodSkin == s,
-                    onWear: () => player.wearRod(s),
-                  ),
-            if (tab == 3)
-              for (final s in skinsInOrder(HookSkin.values, hookSkinOrder))
-                if (_hookDrawn(s))
-                  _SkinTile(
-                    picture: CustomPaint(painter: HookPicture(s.name)),
-                    pictureWidth: 84,
-                    key: ValueKey('hook_${s.name}'),
-                    isNew: player.newSkins.contains('hook_${s.name}'),
-                    onOpen: () => player.openSkin('hook_${s.name}'),
+                    progress: p.rodProgress(s),
+                    goal: p.rodGoal(s),
+                    worn: p.rodSkin == s,
+                    wear: () => p.wearRod(s),
+                    picture: () => RodArt(s.name)),
+          ],
+        3 => [
+            for (final s in skinsInOrder(HookSkin.values, hookSkinOrder))
+              if (_hookDrawn(s))
+                _Skin(
+                    kind: 'hook',
+                    name: s.name,
                     label: s.label,
                     how: s.how,
-                    progress: player.hookProgress(s),
-                    goal: player.hookGoal(s),
-                    worn: player.hookSkin == s,
-                    onWear: () => player.wearHook(s),
-                  ),
-            if (tab == 4)
-              for (final s in skinsInOrder(TrailSkin.values, trailSkinOrder))
-                _SkinTile(
-                  picture: CustomPaint(painter: TrailPicture(s.name, player.hookSkin.name)),
-                  pictureWidth: 84,
-                  key: ValueKey('trail_${s.name}'),
-                  isNew: player.newSkins.contains('trail_${s.name}'),
-                  onOpen: () => player.openSkin('trail_${s.name}'),
+                    progress: p.hookProgress(s),
+                    goal: p.hookGoal(s),
+                    worn: p.hookSkin == s,
+                    wear: () => p.wearHook(s),
+                    picture: () => CustomPaint(size: Size.infinite, painter: HookPicture(s.name))),
+          ],
+        _ => [
+            for (final s in skinsInOrder(TrailSkin.values, trailSkinOrder))
+              _Skin(
+                  kind: 'trail',
+                  name: s.name,
                   label: s.label,
                   how: s.how,
-                  progress: player.trailProgress(s),
-                  goal: player.trailGoal(s),
-                  worn: player.trailSkin == s,
-                  onWear: () => player.wearTrail(s),
-                ),
-          ]),
+                  progress: p.trailProgress(s),
+                  goal: p.trailGoal(s),
+                  worn: p.trailSkin == s,
+                  wear: () => p.wearTrail(s),
+                  picture: () => CustomPaint(size: Size.infinite, painter: TrailPicture(s.name, p.hookSkin.name))),
+          ],
+      };
+
+  /// Toucher une case : l'essayer, et ouvrir son cadenas s'il vient d'être gagné.
+  void _try(_Skin s) {
+    final isNew = p.newSkins.contains(s.key);
+    Feel.play(isNew ? Sfx.carte : Sfx.clic);
+    setState(() {
+      _tried[_tab] = s.name;
+      if (isNew) _opened = s.key;
+    });
+    if (isNew) p.openSkin(s.key);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Sea.cream,
+        // Jamais la police de base sur cet écran.
+        body: DefaultTextStyle.merge(
+          style: const TextStyle(fontFamily: 'serif', color: Sea.ink),
+          child: SafeArea(
+            child: ListenableBuilder(listenable: p, builder: (context, _) => _page(context)),
+          ),
         ),
+      );
+
+  Widget _page(BuildContext context) {
+    final skins = _skins(_tab);
+    final tried = _tried[_tab];
+    final shown = skins.where((s) => tried == null ? s.worn : s.name == tried).firstOrNull;
+    final fresh = p.newSkins;
+    // En essai : ce que porterait le joueur avec la case touchée.
+    String of(int tab, String worn) => tab == _tab ? (shown?.name ?? worn) : worn;
+    final height = (MediaQuery.sizeOf(context).height * 0.31).clamp(170.0, 290.0);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const BackArrow(onDark: false),
+          Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: Text('Skins', style: gameText(26, Sea.title)))),
+          const SizedBox(width: BackArrow.size),
+        ]),
+        const SizedBox(height: 4),
+        SizedBox(
+          height: height,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Stack(fit: StackFit.expand, children: [
+              SkinStage(
+                underwater: _tab >= 3,
+                boat: of(0, p.boatSkin.name),
+                char: of(1, p.charSkin.name),
+                rod: of(2, p.rodSkin.name),
+                hook: of(3, p.hookSkin.name),
+                trail: of(4, p.trailSkin.name),
+              ),
+              if (shown != null)
+                Positioned(
+                  left: 8,
+                  right: 8,
+                  bottom: 8,
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                      decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(20), border: Border.all(color: Sea.border, width: 2)),
+                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(shown.label, style: gameText(15, Sea.ink))),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Tabs(
+          labels: [tr('Bateau', 'Boat'), tr('Marin', 'Sailor'), tr('Canne', 'Rod'), tr('Hameçon', 'Hook'), tr('Traînée', 'Trail')],
+          selected: _tab,
+          icons: const ['port', 'crew', 'rod', 'skins', 'tide'],
+          badges: [for (final k in const ['boat', 'char', 'rod', 'hook', 'trail']) fresh.any((s) => s.startsWith('${k}_'))],
+          onTap: (i) => setState(() => _tab = i),
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: GridView.builder(
+            key: ValueKey('grid_$_tab'),
+            padding: EdgeInsets.zero,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 7, crossAxisSpacing: 7, childAspectRatio: 1.08),
+            itemCount: skins.length,
+            itemBuilder: (_, i) {
+              final s = skins[i];
+              return _SkinCell(
+                key: ValueKey(s.key),
+                skin: s,
+                chosen: shown?.name == s.name,
+                isNew: fresh.contains(s.key),
+                opening: _opened == s.key,
+                onTap: () => _try(s),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        _condition(shown),
+        const SizedBox(height: 8),
+        RopeButton(
+          label: shown == null
+              ? tr('Porter', 'Wear')
+              : shown.worn
+                  ? tr('Déjà porté', 'Wearing it')
+                  : shown.earned
+                      ? tr('Porter', 'Wear')
+                      : tr('Pas encore gagné', 'Not earned yet'),
+          height: 52,
+          fontSize: 20,
+          onTap: shown == null || shown.worn || !shown.earned
+              ? null
+              : () {
+                  Feel.play(Sfx.carte);
+                  if (fresh.contains(shown.key)) p.openSkin(shown.key);
+                  shown.wear();
+                },
+        ),
+      ]),
+    );
+  }
+
+  /// Comment on gagne ce qu'on essaie, et où l'on en est.
+  Widget _condition(_Skin? s) => Container(
+        constraints: const BoxConstraints(minHeight: 54),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: Sea.row(0),
+        alignment: Alignment.center,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(s == null ? tr('Touche un skin pour l\'essayer', 'Tap a skin to try it on') : s.how,
+              textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: gameText(13, Sea.ink)),
+          if (s != null && !s.earned) ...[
+            const SizedBox(height: 5),
+            Row(children: [
+              Expanded(child: ProgressLine(value: s.progress / s.goal, color: Sea.coral)),
+              const SizedBox(width: 8),
+              Text('${shortNumber(s.progress)} / ${shortNumber(s.goal)}', style: gameText(12, Sea.inkSoft)),
+            ]),
+          ],
+        ]),
+      );
+}
+
+/// Une case de la grille. Grisée sous cadenas tant que le skin n'est pas gagné, dorée quand il reste à ouvrir.
+class _SkinCell extends StatelessWidget {
+  const _SkinCell({super.key, required this.skin, required this.chosen, required this.isNew, required this.opening, required this.onTap});
+  final _Skin skin;
+  final bool chosen, isNew, opening;
+  final VoidCallback onTap;
+
+  static const _grey = ColorFilter.matrix(<double>[
+    0.13, 0.43, 0.04, 0, 20, //
+    0.13, 0.43, 0.04, 0, 20,
+    0.13, 0.43, 0.04, 0, 20,
+    0, 0, 0, 0.7, 0,
+  ]);
+
+  @override
+  Widget build(BuildContext context) {
+    var picture = skin.picture();
+    if (!skin.earned) picture = ColorFiltered(colorFilter: _grey, child: picture);
+    // Gagné mais pas ouvert : une silhouette, les couleurs viennent avec le toucher.
+    if (isNew) picture = ColorFiltered(colorFilter: const ColorFilter.mode(Sea.ink, BlendMode.srcATop), child: picture);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: isNew
+                  ? const [Color(0xFFFFF1C2), Color(0xFFFFD873)]
+                  : skin.earned
+                      ? const [Color(0xFFE6FBFD), Color(0xFFA9E4EE)]
+                      : const [Color(0xFFEEF4F5), Color(0xFFE2ECEE)]),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: chosen ? Sea.coral : (isNew ? Sea.rare : Sea.border), width: chosen ? 4 : 2),
+        ),
+        child: Stack(children: [
+          Positioned.fill(child: Padding(padding: const EdgeInsets.all(7), child: picture)),
+          if (isNew)
+            Center(child: _padlock(Icons.lock_rounded))
+          else if (!skin.earned)
+            const Center(child: GameIcon('lock', size: 30))
+          else if (opening)
+            // Le cadenas saute, s'ouvre puis s'efface.
+            Center(
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 900),
+                builder: (_, t, child) => Opacity(
+                  opacity: (1 - (t - 0.6) / 0.4).clamp(0.0, 1.0),
+                  child: Transform.scale(scale: 1 + 0.6 * sin(pi * min(1.0, t / 0.6)), child: child),
+                ),
+                child: _padlock(Icons.lock_open_rounded),
+              ),
+            ),
+          if (skin.worn) const Positioned(right: 3, bottom: 3, child: Icon(Icons.check_circle_rounded, color: Sea.tealShadow, size: 22)),
+        ]),
       ),
-    ),
-  );
+    );
+  }
+
+  Widget _padlock(IconData icon) => Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(color: Sea.cream, shape: BoxShape.circle, border: Border.all(color: Sea.rare, width: 3)),
+        child: Icon(icon, color: Sea.rareShadow, size: 24),
+      );
+}
+
+/// L'aperçu en jeu : le bateau à flot avec son marin, sa canne et sa ligne ; ou, sous l'eau, l'hameçon qui descend
+/// en laissant sa traînée.
+class SkinStage extends StatefulWidget {
+  const SkinStage({super.key, required this.underwater, required this.boat, required this.char, required this.rod, required this.hook, required this.trail});
+  final bool underwater;
+  final String boat, char, rod, hook, trail;
+
+  @override
+  State<SkinStage> createState() => _SkinStageState();
+}
+
+class _SkinStageState extends State<SkinStage> with SingleTickerProviderStateMixin {
+  late final Ticker _ticker;
+  final _time = ValueNotifier(0.0);
+  HookTrail? _trail;
+  Size _size = Size.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker((elapsed) {
+      final t = elapsed.inMicroseconds / 1e6, dt = min(0.05, t - _time.value);
+      if (widget.underwater && !_size.isEmpty) {
+        if (_trail?.skin != widget.trail) _trail = HookTrail(widget.trail);
+        _trail!.update(dt, _StagePainter.hookAt(_size, t), emit: true);
+      }
+      _time.value = t;
+    })
+      ..start();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _time.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (_, box) {
+        _size = box.biggest;
+        return RepaintBoundary(child: CustomPaint(size: _size, painter: _StagePainter(this)));
+      });
+}
+
+class _StagePainter extends CustomPainter {
+  _StagePainter(this.state) : super(repaint: state._time);
+  final _SkinStageState state;
+
+  /// Sous l'eau, tout est dessiné deux fois plus grand qu'en plongée.
+  static const _zoom = 1.7;
+
+  /// Le point de l'hameçon sous l'eau, dans le repère agrandi : il va et vient en bas de l'aperçu.
+  static Offset hookAt(Size size, double t) => Offset(size.width / _zoom * (0.5 + 0.22 * sin(t * 1.3)), size.height / _zoom * 0.68);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = state.widget, t = state._time.value;
+    if (w.underwater) {
+      _water(canvas, Offset.zero & size);
+      canvas.save();
+      canvas.scale(_zoom);
+      final hook = hookAt(size, t);
+      canvas.drawLine(Offset(size.width / _zoom / 2, -10), hook + const Offset(0, -14), _line);
+      // Les bulles de toujours sont dessinées par la plongée elle-même : la traînée de l'aperçu les imite.
+      state._trail?.paint(canvas);
+      drawHook(canvas, hook, skin: w.hook);
+      canvas.restore();
+      return;
+    }
+    final sea = size.height * 0.68;
+    final sky = Sprites.bgSurface;
+    if (sky != null) {
+      paintImage(canvas: canvas, rect: Rect.fromLTWH(0, 0, size.width, sea + 4), image: sky, fit: BoxFit.cover, alignment: Alignment.bottomCenter, filterQuality: FilterQuality.medium);
+    } else {
+      canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF8FD3EC));
+    }
+    _water(canvas, Rect.fromLTRB(0, sea, size.width, size.height));
+    final tip = paintBoatAfloat(canvas, w.boat, w.char, Offset(size.width / 2, sea + sin(t * 1.6) * 2), min(size.width * 0.82, size.height * 1.2),
+        tilt: sin(t * 1.1) * 0.015, rod: w.rod);
+    if (tip == null) return;
+    final hook = Offset(tip.dx, size.height - 22 + sin(t * 1.6) * 3);
+    canvas.drawLine(tip, hook + const Offset(0, -14), _line);
+    drawHook(canvas, hook, skin: w.hook);
+  }
+
+  static final _line = Paint()
+    ..color = const Color(0xCCFFFFFF)
+    ..strokeWidth = 1.2;
+
+  static void _water(Canvas canvas, Rect rect) => canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2C8FBB), Color(0xFF0B3F66)])
+            .createShader(rect));
+
+  @override
+  bool shouldRepaint(_StagePainter old) => true;
 }
 
 /// L'hameçon tel qu'en plongée, en deux fois plus grand.
@@ -191,179 +532,4 @@ class TrailPicture extends CustomPainter {
 
   @override
   bool shouldRepaint(TrailPicture old) => old.skin != skin || old.hook != hook;
-}
-
-class _SkinTile extends StatefulWidget {
-  const _SkinTile(
-      {super.key,
-      required this.picture,
-      this.pictureWidth = 132,
-      required this.label,
-      required this.how,
-      required this.progress,
-      required this.goal,
-      required this.worn,
-      required this.onWear,
-      required this.isNew,
-      required this.onOpen});
-  final Widget picture;
-  final double pictureWidth;
-  final String label, how;
-  final int progress, goal;
-  final bool worn;
-
-  /// Gagné, mais encore sous cadenas.
-  final bool isNew;
-  final VoidCallback onWear, onOpen;
-
-  @override
-  State<_SkinTile> createState() => _SkinTileState();
-}
-
-class _SkinTileState extends State<_SkinTile> with SingleTickerProviderStateMixin {
-  /// Le « i » est ouvert : on rappelle la condition d'un skin déjà débloqué.
-  bool _showHow = false;
-
-  /// Ouverture du cadenas : 1 quand il n'y a rien à montrer.
-  late final _opening = AnimationController(vsync: this, duration: const Duration(milliseconds: 900), value: 1);
-
-  @override
-  void dispose() {
-    _opening.dispose();
-    super.dispose();
-  }
-
-  void _tap() {
-    if (widget.isNew) {
-      Feel.play(Sfx.carte);
-      _opening.forward(from: 0);
-      widget.onOpen();
-    } else if (widget.progress >= widget.goal && !widget.worn) {
-      Feel.play(Sfx.carte);
-      widget.onWear();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _tap,
-        child: AnimatedBuilder(animation: _opening, builder: (context, _) => _tile()),
-      );
-
-  Widget _tile() {
-    final earned = widget.progress >= widget.goal, locked = widget.isNew, t = _opening.value;
-    // Le dessin passe de la silhouette noire aux couleurs pendant que le cadenas s'ouvre.
-    final reveal = locked ? 0.0 : Curves.easeIn.transform(((t - 0.35) / 0.65).clamp(0.0, 1.0));
-    var picture = widget.picture;
-    if (reveal < 1) {
-      picture = ColorFiltered(colorFilter: ColorFilter.mode(Sea.ink.withValues(alpha: 1 - reveal), BlendMode.srcATop), child: picture);
-    }
-    final card = Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            // Fond doré : gagné, à ouvrir.
-            colors: locked ? const [Color(0xFFFFF1C2), Color(0xFFFFD873)] : const [Color(0xFFDDF1FB), Color(0xFFA8DDEA)]),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: widget.worn || locked ? Sea.rare : Sea.border, width: widget.worn || locked ? 4 : 2),
-      ),
-      child: Row(children: [
-        SizedBox(
-          width: widget.pictureWidth,
-          height: 88,
-          child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-            Positioned.fill(child: Opacity(opacity: earned ? 1 : 0.45, child: picture)),
-            if (!earned)
-              const Icon(Icons.lock_rounded, color: Sea.title, size: 30)
-            else if (locked)
-              _padlock(Icons.lock_rounded, 46)
-            else if (t < 1)
-              // Le cadenas saute, s'ouvre puis s'efface.
-              Opacity(
-                opacity: (1 - (t - 0.6) / 0.4).clamp(0.0, 1.0),
-                child: Transform.scale(scale: 1 + 0.6 * sin(pi * min(1.0, t / 0.6)), child: _padlock(Icons.lock_open_rounded, 46)),
-              ),
-          ]),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(widget.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 18)),
-            const SizedBox(height: 3),
-            if (earned && !locked && _showHow)
-              Text(widget.how, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w600, fontSize: 13.5))
-            else if (earned)
-              Text(
-                  locked
-                      ? tr('Gagné ! Touche pour ouvrir', 'Unlocked! Tap to open')
-                      : widget.worn
-                          ? tr('En mer', 'At sea')
-                          : tr('Touche pour l\'équiper', 'Tap to equip'),
-                  style: TextStyle(color: locked ? Sea.ink : widget.worn ? Sea.rareShadow : Sea.title, fontWeight: FontWeight.w800, fontSize: 14))
-            else ...[
-              Text(widget.how, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w600, fontSize: 13.5)),
-              const SizedBox(height: 7),
-              Row(children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(5),
-                    child: LinearProgressIndicator(
-                        value: widget.progress / widget.goal, minHeight: 9, color: Sea.coral, backgroundColor: const Color(0x88FFFFFF)),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text('${shortNumber(widget.progress)} / ${shortNumber(widget.goal)}',
-                    style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13)),
-              ]),
-            ],
-          ]),
-        ),
-        if (earned && !locked)
-          SizedBox(
-            width: 34,
-            height: 88,
-            child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.end, children: [
-              // Le « i » a sa propre zone : le toucher n'équipe pas le skin.
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  Feel.play(Sfx.clic);
-                  setState(() => _showHow = !_showHow);
-                },
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 6, bottom: 10),
-                  child: Icon(_showHow ? Icons.info_rounded : Icons.info_outline_rounded, color: Sea.title, size: 26),
-                ),
-              ),
-              if (widget.worn) const Icon(Icons.check_circle_rounded, color: Sea.rare, size: 30),
-            ]),
-          ),
-      ]),
-    );
-    if (!locked) return card;
-    // La pastille est posée sur le coin de la case : elle ne prend rien au nom.
-    return Stack(children: [
-      card,
-      Positioned(
-        top: 8,
-        right: 8,
-        child: Container(
-          width: 14,
-          height: 14,
-          decoration: BoxDecoration(color: Sea.coral, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
-        ),
-      ),
-    ]);
-  }
-
-  Widget _padlock(IconData icon, double size) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(color: Sea.cream, shape: BoxShape.circle, border: Border.all(color: Sea.rare, width: 3)),
-        child: Icon(icon, color: Sea.rareShadow, size: size * 0.6),
-      );
 }

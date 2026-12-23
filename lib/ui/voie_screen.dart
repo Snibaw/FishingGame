@@ -87,6 +87,7 @@ class _VoieScreenState extends State<_VoieScreen> with TickerProviderStateMixin 
             Positioned.fill(
               child: SafeArea(
                 child: ClosablePanel(
+                  onDark: true,
                   padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
                   child: Column(children: [
                     const SizedBox(height: 40),

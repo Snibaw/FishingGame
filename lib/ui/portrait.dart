@@ -42,7 +42,7 @@ const _faces = <String, (double, double, double)>{
 };
 
 class Portrait extends StatelessWidget {
-  const Portrait({super.key, required this.face, this.size = 72, this.label, this.chief = false, this.online = false, this.off = false, this.leave = false, this.locked = false});
+  const Portrait({super.key, required this.face, this.size = 72, this.label, this.chief = false, this.online = false, this.off = false, this.leave = false, this.locked = false, this.ring});
 
   /// Le marin montré. Null : la place est libre (silhouette grise et « + »).
   final String? face;
@@ -51,6 +51,9 @@ class Portrait extends StatelessWidget {
 
   /// [off] : hors ligne ou pas là, en gris.
   final bool chief, online, off, leave, locked;
+
+  /// La couleur du tour ; turquoise sans elle.
+  final Color? ring;
 
   static const _grey = ColorFilter.matrix([0.33, 0.45, 0.22, 0, 6, 0.33, 0.45, 0.22, 0, 6, 0.33, 0.45, 0.22, 0, 6, 0, 0, 0, 1, 0]);
   static const _silhouette = ColorFilter.mode(Color(0xFFADADAD), BlendMode.srcIn);
@@ -95,7 +98,7 @@ class Portrait extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final empty = face == null, ring = (size * 0.055).clamp(3.0, 9.0), font = _font(size);
+    final empty = face == null, ring = (size * 0.055).clamp(3.0, 9.0), font = _font(size), rim = this.ring ?? Sea.teal;
     final inner = size - ring * 3.2;
     final pale = off && !empty;
     return SizedBox(
@@ -107,7 +110,7 @@ class Portrait extends StatelessWidget {
           height: size,
           padding: EdgeInsets.all(ring),
           decoration: BoxDecoration(
-              color: empty ? const Color(0xFFC5D5D9) : Sea.teal,
+              color: empty ? const Color(0xFFC5D5D9) : rim,
               shape: BoxShape.circle,
               boxShadow: const [BoxShadow(color: Color(0x33000000), offset: Offset(0, 3))]),
           child: Container(

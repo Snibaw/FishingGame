@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../game/boat_painter.dart' show wornSailor;
 import '../lang.dart';
 import 'boards.dart';
 import 'visit.dart';
@@ -627,6 +628,9 @@ class Online extends ChangeNotifier implements BoardSource {
         notifyListeners();
       });
 
+  /// Le marin montré par un joueur du classement ; rien si le serveur ne le connaît pas.
+  static String? _faceOf(Object? look) => look is Map ? wornSailor(look['k'], look['p']) : null;
+
   Future<void> _loadBoards() async {
     // Les records d'ici d'abord, pour se voir à la bonne place.
     if (_dirty) await sync();
@@ -645,7 +649,7 @@ class Online extends ChangeNotifier implements BoardSource {
       final rows = ((b as Map<String, dynamic>)['rows'] as List).cast<Map<String, dynamic>>();
       boardRows[board] = [
         for (final (i, r) in rows.indexed)
-          (rank: i + 1, name: r['name'] as String, raw: (r['value'] as num).toInt(), me: r['me'] as bool, id: null),
+          (rank: i + 1, name: r['name'] as String, raw: (r['value'] as num).toInt(), me: r['me'] as bool, id: null, face: _faceOf(r['look'])),
       ];
       boardRank[board] = (b['rank'] as num).toInt();
     }

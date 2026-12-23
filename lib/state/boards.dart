@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'online.dart';
 
 /// Une ligne de classement.
-typedef BoardRow = ({int rank, String name, int raw, bool me, String? id});
+typedef BoardRow = ({int rank, String name, int raw, bool me, String? id, String? face});
 
 /// D'où viennent les classements affichés : notre serveur.
 abstract interface class BoardSource implements Listenable {

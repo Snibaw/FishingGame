@@ -169,7 +169,7 @@ class _PrepTitle extends StatelessWidget {
 
 Widget _topBar(BuildContext context, String title, {Widget? trailing}) {
   return Padding(
-    padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
+    padding: const EdgeInsets.fromLTRB(40, 2, 8, 8),
     child: Row(children: [
       Expanded(
         child: Text(title, style: Sea.titleStyle.copyWith(fontSize: 24)),

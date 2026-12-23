@@ -329,12 +329,13 @@ async function boards(env, me) {
   const keys = Object.keys(BOARDS);
   const lists = await env.DB.batch(keys.map((k) =>
     env.DB.prepare(
-      `SELECT p.id, p.name, s.value FROM scores s JOIN players p ON p.id = s.player_id
+      `SELECT p.id, p.name, s.value, f.look FROM scores s JOIN players p ON p.id = s.player_id LEFT JOIN profiles f ON f.player_id = p.id
        WHERE s.board = ? AND p.hidden = 0 AND p.banned = 0 ORDER BY s.value DESC, s.at LIMIT ${TOP}`,
     ).bind(k)));
   const out = {};
   keys.forEach((k, i) => {
-    out[k] = { rows: lists[i].results.map((r) => ({ name: r.name, value: r.value, me: r.id === me?.id })), rank: 0 };
+    // look : le bateau et le marin qu'il montre, pour son portrait.
+    out[k] = { rows: lists[i].results.map((r) => ({ name: r.name, value: r.value, me: r.id === me?.id, ...(r.look && { look: JSON.parse(r.look) }) })), rank: 0 };
   });
   const far = me ? keys.filter((k) => out[k].rows.length === TOP && !out[k].rows.some((r) => r.me)) : [];
   if (far.length) {

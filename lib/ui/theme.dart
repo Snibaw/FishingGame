@@ -400,11 +400,15 @@ class _WoodSheetRoute<T> extends ModalBottomSheetRoute<T> {
 }
 
 /// Flèche de retour des pages plein écran : toujours en haut à gauche, comme la croix des fenêtres.
+/// Un petit trait dans un rond très léger ; la zone à toucher reste bien plus grande que le dessin.
 class BackArrow extends StatelessWidget {
-  const BackArrow({super.key, this.onTap});
+  const BackArrow({super.key, this.onTap, this.onDark = true});
 
   /// Par défaut : fermer la page.
   final VoidCallback? onTap;
+
+  /// Sur un décor ou sur la mer (blanc), sinon sur un fond crème (turquoise).
+  final bool onDark;
 
   static const size = 48.0;
 
@@ -413,30 +417,84 @@ class BackArrow extends StatelessWidget {
         button: true,
         label: tr('Retour', 'Back'),
         child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: () {
             Feel.play(Sfx.clic);
             onTap == null ? Navigator.pop(context) : onTap!();
           },
-          child: const GameIcon('retour', size: size),
+          child: SizedBox.square(dimension: size, child: Center(child: _SoftRound(arrow: true, onDark: onDark))),
         ),
       );
 }
 
-/// La petite croix discrète des fenêtres (le dessin seul).
+/// La petite croix des fenêtres (le dessin seul).
 class CrossDot extends StatelessWidget {
-  const CrossDot({super.key});
+  const CrossDot({super.key, this.onDark = false});
+  final bool onDark;
 
   @override
-  Widget build(BuildContext context) => const Opacity(opacity: 0.85, child: GameIcon('fermer', size: 32));
+  Widget build(BuildContext context) => _SoftRound(arrow: false, onDark: onDark);
 }
 
-/// Un panneau et sa croix, à cheval sur le coin en haut à gauche : elle ne cache rien du contenu.
+/// Le rond très léger de la flèche et de la croix.
+class _SoftRound extends StatelessWidget {
+  const _SoftRound({required this.arrow, required this.onDark});
+  final bool arrow, onDark;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          // Sur le crème, la teinte est mélangée au fond : ce qui défile dessous ne traverse pas.
+          color: onDark ? const Color(0x4D052338) : Color.alphaBlend(Sea.title.withValues(alpha: 0.12), Sea.cream),
+        ),
+        child: CustomPaint(painter: _Glyph(arrow: arrow, color: onDark ? Colors.white : Sea.title)),
+      );
+}
+
+class _Glyph extends CustomPainter {
+  const _Glyph({required this.arrow, required this.color});
+  final bool arrow;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final pen = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = arrow ? 3.4 : 3
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    if (arrow) {
+      canvas.drawPath(
+          Path()
+            ..moveTo(c.dx + 2.5, c.dy - 6)
+            ..lineTo(c.dx - 3.5, c.dy)
+            ..lineTo(c.dx + 2.5, c.dy + 6),
+          pen);
+    } else {
+      canvas.drawLine(c + const Offset(-5, -5), c + const Offset(5, 5), pen);
+      canvas.drawLine(c + const Offset(5, -5), c + const Offset(-5, 5), pen);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Glyph old) => old.arrow != arrow || old.color != color;
+}
+
+/// Un panneau et sa croix, dans le coin en haut à gauche.
 class ClosablePanel extends StatelessWidget {
-  const ClosablePanel({super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(8, 16, 8, 0)});
+  const ClosablePanel({super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(8, 16, 8, 0), this.onDark = false});
   final Widget child;
 
-  /// Place autour du panneau : la croix y déborde.
+  /// Place autour du panneau.
   final EdgeInsets padding;
+
+  /// Le contenu est sombre : la croix est blanche.
+  final bool onDark;
 
   @override
   Widget build(BuildContext context) => Stack(children: [
@@ -446,8 +504,8 @@ class ClosablePanel extends StatelessWidget {
           child: GestureDetector(behavior: HitTestBehavior.opaque, excludeFromSemantics: true, onTap: () {}, child: child),
         ),
         Positioned(
-          left: 0,
-          top: 0,
+          left: padding.left + 2,
+          top: padding.top + 2,
           child: Semantics(
             button: true,
             label: tr('Fermer', 'Close'),
@@ -457,7 +515,7 @@ class ClosablePanel extends StatelessWidget {
                 Feel.play(Sfx.clic);
                 Navigator.maybePop(context);
               },
-              child: const SizedBox.square(dimension: 50, child: Center(child: CrossDot())),
+              child: SizedBox.square(dimension: 46, child: Center(child: CrossDot(onDark: onDark))),
             ),
           ),
         ),

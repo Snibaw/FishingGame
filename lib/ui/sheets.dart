@@ -13,6 +13,7 @@ import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../data/variants.dart';
 import '../data/zones.dart';
+import '../game/boat_painter.dart' show wornSailor;
 import '../game/fish_painter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -21,7 +22,9 @@ import '../state/boards.dart';
 import '../state/online.dart';
 import '../state/updates.dart';
 import '../state/player.dart';
+import '../state/profile.dart';
 import 'boss_book.dart';
+import 'portrait.dart' show Portrait, gameText;
 import 'fx.dart' show MasteryBadge;
 import 'stats_sheet.dart' show showStatsSheet;
 import 'theme.dart';
@@ -809,11 +812,15 @@ Future<void> showChallengesSheet(BuildContext context, Player player, {bool achi
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Tabs(
-                      labels: [tr('Quêtes', 'Quests'), tr('Succès', 'Achievements'), tr('Carnet', 'Logbook')],
-                      badges: [player.claimableChallenges > 0, player.claimableAchievements > 0, player.carnetReady],
-                      selected: tab,
-                      onTap: (i) => setTab(() => tab = i),
+                    // À droite de la croix.
+                    Padding(
+                      padding: const EdgeInsets.only(left: 34),
+                      child: Tabs(
+                        labels: [tr('Quêtes', 'Quests'), tr('Succès', 'Achievements'), tr('Carnet', 'Logbook')],
+                        badges: [player.claimableChallenges > 0, player.claimableAchievements > 0, player.carnetReady],
+                        selected: tab,
+                        onTap: (i) => setTab(() => tab = i),
+                      ),
                     ),
                     const SizedBox(height: 14),
                     if (tab == 2)
@@ -1345,7 +1352,8 @@ class _LeaderboardState extends State<_Leaderboard> {
     final g = _src;
     // Ton pseudo quand tu es connecté.
     final onlineMe = online?.where((e) => e.me).firstOrNull;
-    final meEntry = (name: g.playerName ?? onlineMe?.name ?? tr('Toi', 'You'), score: b.text, me: true, icon: g.myPhoto);
+    final look = Profile.look(widget.player);
+    final _BoardEntry meEntry = (name: g.playerName ?? onlineMe?.name ?? tr('Toi', 'You'), score: b.text, me: true, icon: g.myPhoto, face: wornSailor(look['k'], look['p']));
     // Ton record local passe avant un score en ligne pas encore à jour : le haut et le bas concordent.
     final localRaw = Online.scoresOf(widget.player)[b.icon] ?? 0;
     final sorted = online == null
@@ -1355,203 +1363,194 @@ class _LeaderboardState extends State<_Leaderboard> {
         ? [meEntry]
         : [
             for (final e in sorted)
-              (name: e.row.name, score: _fmt(b.icon, e.raw), me: e.row.me, icon: g.photoOf(e.row))
+              (name: e.row.name, score: _fmt(b.icon, e.raw), me: e.row.me, icon: g.photoOf(e.row), face: e.row.me ? meEntry.face : e.row.face)
           ];
     final meIndex = sorted?.indexWhere((e) => e.row.me) ?? -1;
     final myRank = sorted == null || sorted.isEmpty
         ? 1
         : (meIndex >= 0 ? meIndex + 1 : (_src.boardRank[key] ?? 0));
+    final loading = _src.online && _src.boardLoading(key);
+    final empty = online == null || online.isEmpty;
+    // Sans réseau ou sans compte : tes records seulement, et on le dit. Sinon : l'âge du classement affiché.
+    final String? status = loading
+        ? tr('Actualisation…', 'Updating…')
+        : !_src.online
+            ? (empty ? tr('Hors ligne : tes records seulement', 'Offline: your records only') : tr('Hors ligne : dernier classement connu', 'Offline: last known leaderboard'))
+            : empty
+                ? (_src.signedIn ? tr('Classement indisponible : tes records seulement', 'Leaderboard unavailable: your records only') : tr('Non connecté : tes records seulement', 'Not signed in: your records only'))
+                : (_src.signedIn && _src.boardsAt != null ? _ago(_src.boardsAt!) : null);
+    final pad = MediaQuery.paddingOf(context);
+    _BoardEntry? at(int i) => i < entries.length ? entries[i] : null;
+    void open(_BoardEntry e) => e.me ? showMyProfile(context, widget.player) : showProfile(context, e.name);
     return Scaffold(
       backgroundColor: const Color(0xFF0E5C8C),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF5FB8E0), Color(0xFF1E8FB5), Color(0xFF0E5C8C), Color(0xFF06345C)],
+      // Jamais la police de base sur cet écran.
+      body: DefaultTextStyle.merge(
+        style: const TextStyle(fontFamily: 'serif', color: Sea.ink),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF8FD3EC), Color(0xFF3B93BD), Color(0xFF13557F), Color(0xFF072A47)],
+              stops: [0, 0.4, 0.75, 1],
+            ),
           ),
-        ),
-        child: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-            child: Column(
-              children: [
-                // La flèche en haut à gauche, les statistiques globales du joueur en face.
-                Row(children: [
+            padding: EdgeInsets.only(top: pad.top + 8),
+            child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                // La flèche en haut à gauche, les statistiques du joueur en face.
+                child: Row(children: [
                   const BackArrow(),
-                  const Spacer(),
-                  RopeButton(
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(tr('Classements', 'Leaderboards'),
+                          style: gameText(27, Colors.white).copyWith(shadows: const [Shadow(color: Color(0x88052338), blurRadius: 4, offset: Offset(0, 2))])),
+                    ),
+                  ),
+                  Semantics(
+                    button: true,
                     label: tr('Mes stats', 'My stats'),
-                    height: 42,
-                    fontSize: 15,
-                    color: Sea.teal,
-                    shadow: Sea.tealShadow,
-                    onTap: () {
-                      Feel.play(Sfx.clic);
-                      showStatsSheet(context, widget.player);
-                    },
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        Feel.play(Sfx.clic);
+                        showStatsSheet(context, widget.player);
+                      },
+                      child: const SizedBox.square(dimension: BackArrow.size, child: Center(child: GameIcon('rank_level', size: 36))),
+                    ),
                   ),
                 ]),
-                const SizedBox(height: 8),
-                // Le même panneau crème que les autres menus.
-                Expanded(
-                  child: WoodPanel(
-                    padding: const EdgeInsets.fromLTRB(8, 10, 8, 6),
-                    child: Column(children: [
-                      Text(tr('Classements', 'Leaderboards'), style: Sea.titleStyle),
-                      const SizedBox(height: 8),
-                      // Catégories.
-                      SizedBox(
-                        height: 98,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          padding: EdgeInsets.zero,
-                          itemCount: _boards.length,
-                          separatorBuilder: (_, _) => const SizedBox(width: 10),
-                          itemBuilder: (_, i) {
-                            final sel = i == _cat;
-                            return GestureDetector(
-                              onTap: () {
-                                Feel.select();
-                                setState(() => _cat = i);
-                                // Actualisation en cours : cet onglet passe devant les autres.
-                                _src.focus = _boards[i].icon;
-                              },
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                width: 82,
-                                padding: const EdgeInsets.symmetric(vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: sel ? const Color(0xFFFFF6EF) : Sea.rowA,
-                                  borderRadius: BorderRadius.circular(18),
-                                  border: Border.all(color: sel ? Sea.coral : Sea.rowABorder, width: sel ? 3 : 2),
-                                ),
-                                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                  GameIcon(_boards[i].icon, size: 38),
-                                  const SizedBox(height: 2),
-                                  // Les noms longs passent à la ligne au lieu d'être coupés.
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                                    child: Text(_boards[i].title,
-                                        textAlign: TextAlign.center,
-                                        maxLines: 2,
-                                        style: const TextStyle(color: Sea.ink, fontSize: 12, fontWeight: FontWeight.w800, height: 1.1)),
-                                  ),
-                                ]),
-                              ),
-                            );
-                          },
+              ),
+              const SizedBox(height: 8),
+              // Catégories.
+              SizedBox(
+                height: 82,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  itemCount: _boards.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 7),
+                  itemBuilder: (_, i) {
+                    final sel = i == _cat;
+                    return GestureDetector(
+                      onTap: () {
+                        Feel.select();
+                        setState(() => _cat = i);
+                        // Actualisation en cours : cet onglet passe devant les autres.
+                        _src.focus = _boards[i].icon;
+                      },
+                      child: Container(
+                        width: 70,
+                        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: sel ? const Color(0xFFFFF1EA) : Sea.rowA,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: sel ? Sea.coral : Sea.border, width: sel ? 3 : 2),
                         ),
+                        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          GameIcon(_boards[i].icon, size: 34),
+                          const SizedBox(height: 2),
+                          // Les noms longs passent à la ligne au lieu d'être coupés.
+                          Text(_boards[i].title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: gameText(10.5, Sea.ink, height: 1.05)),
+                        ]),
                       ),
-                      const SizedBox(height: 12),
-                      // Actualisation en cours : une petite roue, pour que le joueur sache que ça arrive.
-                      // Sinon : l'âge du classement affiché.
-                      if (_src.online && !_src.boardLoading(key) && _src.signedIn && _src.boardsAt != null && online != null && online.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                height: 24,
+                child: status == null
+                    ? null
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                            decoration: BoxDecoration(color: Sea.barBack, borderRadius: BorderRadius.circular(14)),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+                            decoration: BoxDecoration(color: const Color(0x55052338), borderRadius: BorderRadius.circular(14)),
                             child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              const Icon(Icons.update_rounded, color: Sea.inkSoft, size: 16),
+                              if (loading) const SizedBox.square(dimension: 13, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) else Icon(_src.online && !empty ? Icons.update_rounded : Icons.cloud_off_rounded, color: Colors.white, size: 15),
                               const SizedBox(width: 6),
-                              Text(_ago(_src.boardsAt!), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 13)),
+                              Text(status, style: gameText(12, Colors.white)),
                             ]),
-                          ),
-                        ),
-                      if (_src.online && _src.boardLoading(key))
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                            decoration: BoxDecoration(color: Sea.barBack, borderRadius: BorderRadius.circular(14)),
-                            child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Sea.inkSoft)),
-                              SizedBox(width: 8),
-                              Text(tr('Actualisation…', 'Updating…'), style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 13)),
-                            ]),
-                          ),
-                        ),
-                      // Sans réseau ou sans compte : tes records seulement, et on le dit.
-                      if (!_src.online || ((online == null || online.isEmpty) && !_src.boardLoading(key)))
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                            decoration: BoxDecoration(color: Sea.barBack, borderRadius: BorderRadius.circular(14)),
-                            child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              const Icon(Icons.cloud_off_rounded, color: Sea.inkSoft, size: 18),
-                              const SizedBox(width: 6),
-                              Flexible(child: Text(
-                                  !_src.online
-                                      ? (online == null || online.isEmpty ? tr('Hors ligne : tes records seulement', 'Offline: your records only') : tr('Hors ligne : dernier classement connu', 'Offline: last known leaderboard'))
-                                      : (_src.signedIn ? tr('Classement indisponible : tes records seulement', 'Leaderboard unavailable: your records only') : tr('Non connecté : tes records seulement', 'Not signed in: your records only')),
-                                  style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 13))),
-                            ]),
-                          ),
-                        ),
-                      const SizedBox(height: 8),
-                      // Le podium défile avec la liste : sur un petit téléphone, il ne l'écrase pas.
-                      Expanded(
-                        // Glisser vers le bas : actualisation tout de suite, même avant la minute.
-                        child: RefreshIndicator(
-                          color: Sea.coral,
-                          onRefresh: () {
-                            _src.focus = b.icon;
-                            return _src.refreshBoards();
-                          },
-                          child: ListView(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: EdgeInsets.zero,
-                            children: [
-                              // Podium : 2e, 1er, 3e.
-                              // Le podium dessiné, chacun debout sur sa marche.
-                              Center(
-                                child: SizedBox(
-                                  width: 264,
-                                  height: 272,
-                                  child: Stack(children: [
-                                    Positioned(
-                                      left: 0,
-                                      right: 0,
-                                      bottom: 0,
-                                      height: 162,
-                                      child: Image.asset('assets/ui/icons/podium.webp', fit: BoxFit.fill, filterQuality: FilterQuality.medium),
-                                    ),
-                                    Positioned.fill(
-                                      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                                        _Podium(rank: 2, height: 108, entry: entries.length > 1 ? entries[1] : null, unit: b.unit),
-                                        _Podium(rank: 1, height: 162, entry: entries.first, unit: b.unit),
-                                        _Podium(rank: 3, height: 108, entry: entries.length > 2 ? entries[2] : null, unit: b.unit),
-                                      ]),
-                                    ),
-                                  ]),
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              for (var i = 0; i < entries.length; i++)
-                                GestureDetector(
-                                  onTap: () => entries[i].me ? showMyProfile(context, widget.player) : showProfile(context, entries[i].name),
-                                  child: _RankRow(rank: i + 1, entry: entries[i], unit: b.unit),
-                                ),
-                              for (var i = entries.length; i < 6; i++) _RankRow(rank: i + 1, entry: null, unit: b.unit),
-                            ],
                           ),
                         ),
                       ),
-                      // Ta position, toujours visible.
-                      const SizedBox(height: 4),
-                      _RankRow(rank: myRank, entry: meEntry, unit: b.unit, sticky: true),
-                    ]),
+              ),
+              // Le podium défile avec la liste : sur un petit téléphone, il ne l'écrase pas.
+              Expanded(
+                // Glisser vers le bas : actualisation tout de suite, même avant la minute.
+                child: RefreshIndicator(
+                  color: Sea.coral,
+                  onRefresh: () {
+                    _src.focus = b.icon;
+                    return _src.refreshBoards();
+                  },
+                  child: CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 340),
+                              // Podium : 2e, 1er, 3e, chacun debout sur sa marche.
+                              child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                                for (final rank in const [2, 1, 3])
+                                  Expanded(child: _Podium(rank: rank, entry: at(rank - 1), unit: b.unit, onTap: open)),
+                              ]),
+                            ),
+                          ),
+                        ),
+                      ),
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 6),
+                          padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
+                          decoration: const BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+                          child: Column(children: [
+                            for (var i = 3; i < max(entries.length, 6); i++)
+                              GestureDetector(
+                                onTap: at(i) == null ? null : () => open(at(i)!),
+                                child: _RankRow(rank: i + 1, entry: at(i), unit: b.unit),
+                              ),
+                          ]),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+              // Ta position, toujours visible.
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 6),
+                color: Sea.cream,
+                padding: EdgeInsets.fromLTRB(8, 6, 8, pad.bottom + 6),
+                child: _RankRow(rank: myRank, entry: meEntry, unit: b.unit, sticky: true),
+              ),
+            ]),
           ),
         ),
       ),
     );
   }
+}
+
+typedef _BoardEntry = ({String name, String score, bool me, String? icon, String? face});
+
+/// Le portrait d'un joueur : son marin quand le serveur le connaît, sinon son initiale.
+Widget _boardFace(_BoardEntry e, double size, {Color? ring}) {
+  final face = e.face, photo = e.icon;
+  if (face != null && (photo == null || photo.isEmpty)) return SizedBox.square(dimension: size, child: Portrait(face: face, size: size, ring: ring));
+  return _Avatar(name: e.name, size: size, me: e.me, icon: photo);
 }
 
 /// Avatar rond du joueur (initiale sur fond corail).
@@ -1609,50 +1608,69 @@ class _Avatar extends StatelessWidget {
       );
 }
 
+/// Une place du podium : le joueur, son score, puis sa marche numérotée.
 class _Podium extends StatelessWidget {
-  const _Podium({required this.rank, required this.height, required this.entry, required this.unit});
+  const _Podium({required this.rank, required this.entry, required this.unit, required this.onTap});
   final int rank;
-  final double height;
-  final ({String name, String score, bool me, String? icon})? entry;
+  final _BoardEntry? entry;
   final String unit;
+  final void Function(_BoardEntry) onTap;
+
+  static const _colors = [
+    (Color(0xFFFFD76A), Color(0xFFE5A81C)),
+    (Color(0xFFDCE5EC), Color(0xFFA7B7C3)),
+    (Color(0xFFF0B184), Color(0xFFC97B45)),
+  ];
+
+  /// La marche seule : une image de podium dessinée viendrait ici.
+  Widget _step() {
+    final (top, bottom) = _colors[rank - 1];
+    return Container(
+      height: const [112.0, 84.0, 64.0][rank - 1],
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [top, bottom]),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(10), bottom: Radius.circular(4)),
+        border: Border.all(color: Sea.ink, width: 3),
+      ),
+      child: Column(children: [
+        Container(height: 8, color: const Color(0x66FFFFFF)),
+        Expanded(
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('$rank', style: gameText(40, Colors.white).copyWith(shadows: const [Shadow(color: Color(0x66000000), offset: Offset(0, 3))])),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final e = entry;
+    final size = rank == 1 ? 88.0 : 72.0;
     return GestureDetector(
-      onTap: e == null || e.me ? null : () => showProfile(context, e.name),
-      child: SizedBox(
-      width: 88,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          if (rank == 1) const Icon(Icons.workspace_premium_rounded, color: Sea.rare, size: 30),
-          if (e != null) ...[
-            _Avatar(name: e.name, size: rank == 1 ? 58 : 46, me: e.me, icon: e.icon),
-            const SizedBox(height: 4),
-            Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 14)),
-            Text('${e.score} $unit',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w800, fontSize: 12)),
-          ] else
-            const Text('—', style: TextStyle(color: Sea.inkFaint, fontSize: 20, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 4),
-          // La marche, et la place écrite sur ses caisses.
-          SizedBox(
-            height: height,
-            child: Align(
-              alignment: const Alignment(0, 0.35),
-              child: Text('$rank',
-                  style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900, shadows: [
-                    Shadow(color: Color(0xCC3A2410), blurRadius: 4),
-                    Shadow(color: Color(0xFF3A2410), offset: Offset(0, 2)),
-                  ])),
-            ),
+      behavior: HitTestBehavior.opaque,
+      onTap: e == null ? null : () => onTap(e),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (e != null) ...[
+          _boardFace(e, size, ring: rank == 1 ? Sea.rare : null),
+          const SizedBox(height: 5),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: gameText(14, Colors.white)),
           ),
-        ],
-      ),
-      ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: FittedBox(fit: BoxFit.scaleDown, child: Text('${e.score} $unit', maxLines: 1, style: gameText(14, Sea.gold))),
+          ),
+        ] else
+          Text('—', style: gameText(20, const Color(0x99FFFFFF))),
+        const SizedBox(height: 4),
+        _step(),
+      ]),
     );
   }
 }
@@ -1660,7 +1678,7 @@ class _Podium extends StatelessWidget {
 class _RankRow extends StatelessWidget {
   const _RankRow({required this.rank, required this.entry, required this.unit, this.sticky = false});
   final int rank;
-  final ({String name, String score, bool me, String? icon})? entry;
+  final _BoardEntry? entry;
   final String unit;
   final bool sticky;
 
@@ -1668,34 +1686,26 @@ class _RankRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final e = entry;
     final me = e?.me ?? false;
+    final ink = sticky ? Colors.white : (e == null ? Sea.inkFaint : Sea.ink);
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      height: 52,
+      margin: EdgeInsets.only(bottom: sticky ? 0 : 7),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
-        color: me ? const Color(0xFFFFF1E0) : Sea.rowA,
+        color: sticky ? Sea.teal : (me ? const Color(0xFFFFF1E0) : (rank.isEven ? Sea.rowA : Sea.rowB)),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: me ? Sea.rare : Sea.rowABorder, width: me ? 2.5 : 1.5),
+        border: sticky ? null : Border.all(color: me ? Sea.rare : Sea.border, width: me ? 2.5 : 1.5),
       ),
       child: Row(children: [
         SizedBox(
-          width: 34,
-          child: Text(rank > 0 ? '$rank' : '-',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: rank <= 3 && e != null ? Sea.rareShadow : Sea.inkSoft, fontWeight: FontWeight.w900, fontSize: 18)),
+          width: 30,
+          child: FittedBox(fit: BoxFit.scaleDown, child: Text(rank > 0 ? '$rank' : '-', style: gameText(17, sticky ? Colors.white : Sea.inkSoft))),
         ),
-        const SizedBox(width: 8),
-        if (e != null) _Avatar(name: e.name, size: 36, me: me, icon: e.icon) else const SizedBox(width: 36),
+        const SizedBox(width: 6),
+        if (e != null) _boardFace(e, 40) else const SizedBox(width: 40),
         const SizedBox(width: 10),
-        Expanded(
-          child: Text(e?.name ?? '—',
-              style: TextStyle(color: e == null ? Sea.inkFaint : Sea.ink, fontWeight: FontWeight.w800, fontSize: 16)),
-        ),
-        if (e != null)
-          Text.rich(TextSpan(children: [
-            TextSpan(text: e.score, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 17)),
-            TextSpan(text: ' $unit', style: const TextStyle(color: Sea.inkSoft, fontSize: 12)),
-          ])),
-        if (e != null && !me) const Icon(Icons.chevron_right_rounded, color: Sea.title, size: 22),
+        Expanded(child: Text(e?.name ?? '—', maxLines: 1, overflow: TextOverflow.ellipsis, style: gameText(15, ink))),
+        if (e != null) Text('${e.score} $unit', style: gameText(15, sticky ? Colors.white : Sea.title)),
       ]),
     );
   }
@@ -1887,131 +1897,126 @@ class _RegionBand extends StatelessWidget {
   }
 }
 
-/// Choix du monde : la mer, puis la mer préhistorique (ascension 2). Les mondes 3 et 4 sont annoncés, verrouillés.
+/// Choix du monde : quatre grands paysages, un par monde. Un monde fermé est grisé, avec ce qu'il demande.
 Future<void> showWorldsSheet(BuildContext context, Player player) {
   Feel.play(Sfx.clic);
-  final blurbs = [
-    tr('Du lagon à la fosse.', 'From the lagoon to the trench.'),
-    tr('On y est chassé : prédateurs en colère, cocons qui évoluent, carapaces à percer. Sa propre canne en os.', 'Here you are hunted: angry predators, evolving cocoons, shells to break. It has its own bone rod.'),
-    tr('Chaleur, geysers de magma et ruines d\'orichalque. Canne d\'obsidienne.', 'Heat, magma geysers and orichalcum ruins. Obsidian rod.'),
-    tr('Gravité variable, météores, éclipses et constellations. Canne stellaire.', 'Shifting gravity, meteors, eclipses and constellations. Stellar rod.'),
-  ];
-  const icons = ['sardine', 'ammonite', 'hippocampe_pyro', 'poisson_saturne'];
-  const colors = [Color(0xFF1E8FB5), Color(0xFF2A9E8F), Color(0xFFB84A27), Color(0xFF3F3D9E)];
-  return showWoodSheet(
-    context: context,
-    wallet: false,
-    isScrollControlled: true,
-    builder: (ctx) => ListenableBuilder(
-      listenable: player,
-      builder: (ctx, _) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.all(14),
-          children: [
-            Text(tr('Mondes', 'Worlds'), style: Sea.titleStyle, textAlign: TextAlign.center),
-            const SizedBox(height: 10),
-            for (var w = 0; w < Player.worldNames.length; w++)
-              Builder(builder: (_) {
-                final open = player.worldUnlocked(w);
-                final soon = w >= Player.playableWorlds;
-                final chosen = player.world == w;
-                final icon = icons[w];
-                return GestureDetector(
-                  onTap: open
-                      ? () {
-                          Feel.play(Sfx.clic);
-                          player.setWorld(w);
-                          Navigator.of(ctx).pop();
-                        }
-                      : null,
-                  child: Opacity(
-                    opacity: open ? 1 : 0.6,
-                    child: Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(colors: [colors[w], Color.lerp(colors[w], Colors.black, 0.35)!]),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: chosen ? Sea.gold : Colors.white24, width: chosen ? 3 : 2),
-                      ),
-                      child: Row(children: [
-                        SizedBox(
-                          width: 56,
-                          height: 44,
-                          child: (open || w == 1)
-                              ? FishIcon(species: speciesById(icon), size: 56)
-                              : const GameIcon('lock', size: 36),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(soon && !open ? '???' : Player.worldNames[w],
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17)),
-                            const SizedBox(height: 2),
-                            Text(
-                                open
-                                    ? blurbs[w]
-                                    : soon
-                                        ? tr('Ascension ${Player.worldAscensions[w]} requise', 'Ascension ${Player.worldAscensions[w]} required')
-                                        : [
-                                            if (player.ascensions < Player.worldAscensions[w])
-                                              tr('Ascension ${Player.worldAscensions[w]} requise (${player.ascensions}/${Player.worldAscensions[w]})', 'Ascension ${Player.worldAscensions[w]} required (${player.ascensions}/${Player.worldAscensions[w]})'),
-                                            if (player.level < Player.worldMinLevels[w])
-                                              tr('Niv. ${Player.worldMinLevels[w]} requis (${player.level}/${Player.worldMinLevels[w]})', 'Lv. ${Player.worldMinLevels[w]} required (${player.level}/${Player.worldMinLevels[w]})'),
-                                          ].join(' / '),
-                                style: const TextStyle(color: Color(0xDDFFFFFF), fontWeight: FontWeight.w600)),
-                            if (open && player.ascensions >= 10 && w <= player.bathyscapheStage) ...[
-                              const SizedBox(height: 6),
-                              Builder(builder: (_) {
-                                final abOpen = player.abyssUnlockedOf(w);
-                                final oc = player.rodOverchargeOf(w);
-                                final msg = abOpen
-                                    ? tr('Surcharge $oc/10', 'Overcharge $oc/10')
-                                    : tr('Nécessite Bathyscaphe niveau ${w + 1}', 'Requires Bathyscaphe level ${w + 1}');
-                                return Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: abOpen ? const Color(0x6611998D) : const Color(0x66000000),
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(
-                                      color: abOpen ? const Color(0xFF4ADE80) : Colors.white30,
-                                      width: 1,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (!abOpen) ...[
-                                        const Icon(Icons.lock_rounded, color: Color(0xFFFFD54F), size: 13),
-                                        const SizedBox(width: 5),
-                                      ],
-                                      Flexible(
-                                        child: Text(
-                                          msg,
-                                          style: TextStyle(
-                                            color: abOpen ? const Color(0xFFA7F3D0) : const Color(0xFFFFECB3),
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              }),
-                            ],
-                          ]),
-                        ),
-                        if (chosen) const Icon(Icons.check_circle_rounded, color: Sea.gold, size: 28),
-                      ]),
+  return Navigator.of(context).push<void>(PageRouteBuilder(
+    transitionDuration: const Duration(milliseconds: 300),
+    transitionsBuilder: (_, anim, _, child) => SlideTransition(
+      position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
+      child: child,
+    ),
+    pageBuilder: (_, _, _) => _WorldsPage(player: player),
+  ));
+}
+
+class _WorldsPage extends StatelessWidget {
+  const _WorldsPage({required this.player});
+  final Player player;
+
+  static const _skies = ['bg_surface', 'ciel_prehistoire', 'ciel_volcan', 'ciel_astral'];
+
+  static const _grey = ColorFilter.matrix(<double>[
+    0.12, 0.3, 0.04, 0, 0, //
+    0.07, 0.35, 0.04, 0, 0,
+    0.07, 0.3, 0.09, 0, 0,
+    0, 0, 0, 1, 0,
+  ]);
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Sea.cream,
+        // Jamais la police de base sur cet écran.
+        body: DefaultTextStyle.merge(
+          style: const TextStyle(fontFamily: 'serif'),
+          child: SafeArea(
+            child: ListenableBuilder(
+              listenable: player,
+              builder: (context, _) => Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    const BackArrow(onDark: false),
+                    Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Mondes', 'Worlds'), style: gameText(26, Sea.title)))),
+                    const SizedBox(width: BackArrow.size),
+                  ]),
+                  const SizedBox(height: 6),
+                  for (var w = 0; w < Player.worldNames.length; w++) Expanded(child: _band(context, w)),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  Widget _band(BuildContext context, int w) {
+    final open = player.worldUnlocked(w);
+    final soon = w >= Player.playableWorlds;
+    final chosen = player.world == w;
+    final line = [
+      tr('Du lagon à la fosse', 'From the lagoon to the trench'),
+      tr('On y est chassé', 'Here you are hunted'),
+      tr('Magma et ruines', 'Magma and ruins'),
+      tr('Météores et constellations', 'Meteors and constellations'),
+    ][w];
+    final need = soon
+        ? tr('Ascension ${Player.worldAscensions[w]} requise', 'Ascension ${Player.worldAscensions[w]} required')
+        : [
+            if (player.ascensions < Player.worldAscensions[w])
+              tr('Ascension ${Player.worldAscensions[w]} requise (${player.ascensions}/${Player.worldAscensions[w]})', 'Ascension ${Player.worldAscensions[w]} required (${player.ascensions}/${Player.worldAscensions[w]})'),
+            if (player.level < Player.worldMinLevels[w])
+              tr('Niv. ${Player.worldMinLevels[w]} requis (${player.level}/${Player.worldMinLevels[w]})', 'Lv. ${Player.worldMinLevels[w]} required (${player.level}/${Player.worldMinLevels[w]})'),
+          ].join(' / ');
+    // Les abysses : la surcharge de la canne de ce monde, ou ce qui l'ouvre.
+    final abyss = !open || player.ascensions < 10 || w > player.bathyscapheStage
+        ? null
+        : player.abyssUnlockedOf(w)
+            ? tr('Surcharge ${player.rodOverchargeOf(w)}/10', 'Overcharge ${player.rodOverchargeOf(w)}/10')
+            : tr('Nécessite Bathyscaphe niveau ${w + 1}', 'Requires Bathyscaphe level ${w + 1}');
+    const shadows = [Shadow(color: Colors.black, blurRadius: 4, offset: Offset(0, 2)), Shadow(color: Colors.black, blurRadius: 8)];
+    Widget sky = Image.asset('assets/sprites/${_skies[w]}.webp', fit: BoxFit.cover, filterQuality: FilterQuality.medium);
+    if (!open) sky = ColorFiltered(colorFilter: _grey, child: sky);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: GestureDetector(
+        onTap: open
+            ? () {
+                Feel.play(Sfx.clic);
+                player.setWorld(w);
+                Navigator.pop(context);
+              }
+            : null,
+        child: Container(
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: chosen ? Sea.gold : (open ? Colors.white : const Color(0xFF8A9598)), width: chosen ? 4 : 3),
+          ),
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), color: const Color(0xFF123C4C)),
+          child: Stack(fit: StackFit.expand, children: [
+            sky,
+            if (!open) const Align(alignment: Alignment(0.75, 0), child: GameIcon('lock', size: 54)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.bottomLeft,
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(soon && !open ? '???' : Player.worldNames[w], style: gameText(23, Colors.white).copyWith(shadows: shadows)),
+                  Text(open ? line : need, style: gameText(13, Colors.white).copyWith(shadows: shadows)),
+                  if (abyss != null)
+                    Container(
+                      margin: const EdgeInsets.only(top: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(color: const Color(0x99052338), borderRadius: BorderRadius.circular(10)),
+                      child: Text(abyss, style: gameText(11.5, player.abyssUnlockedOf(w) ? const Color(0xFFA7F3D0) : const Color(0xFFFFECB3))),
                     ),
-                  ),
-                );
-              }),
-          ],
+                ]),
+              ),
+            ),
+          ]),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

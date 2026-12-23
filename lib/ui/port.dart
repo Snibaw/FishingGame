@@ -311,15 +311,10 @@ Future<void> _boatSheet(BuildContext context, Player player, Boat boat, String t
           controller: scroll,
           padding: const EdgeInsets.all(16),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text('$title : ${boat.type.label.toLowerCase()}', style: Sea.titleStyle),
-                ),
-              ),
-            ]),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 30),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text('$title : ${boat.type.label.toLowerCase()}', style: Sea.titleStyle)),
+            ),
             const SizedBox(height: 12),
             ...body(ctx),
           ]),

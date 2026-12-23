@@ -22,7 +22,7 @@ Future<void> showResourceSheet(BuildContext context, Player player, String first
           return Padding(
             padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 30), child: Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
                 for (final x in list)
                   GestureDetector(
                     onTap: () {
@@ -41,7 +41,7 @@ Future<void> showResourceSheet(BuildContext context, Player player, String first
                       child: GameIcon(x.icon, size: 30),
                     ),
                   ),
-              ]),
+              ])),
               const SizedBox(height: 12),
               Text(r.name, style: Sea.titleStyle, textAlign: TextAlign.center),
               Text(tr('Tu en as ${shortNumber(r.amount)}', 'You have ${shortNumber(r.amount)}'),

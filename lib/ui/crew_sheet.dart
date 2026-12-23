@@ -92,7 +92,7 @@ class _Title extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
       child: Row(children: [
-        const BackArrow(),
+        const BackArrow(onDark: false),
         const SizedBox(width: 6),
         Expanded(
           child: Column(mainAxisSize: MainAxisSize.min, children: [

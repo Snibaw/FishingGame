@@ -1079,7 +1079,7 @@ class _SaveWarning extends StatelessWidget {
           const Icon(Icons.warning_rounded, color: Colors.white, size: 24),
           const SizedBox(width: 10),
           Expanded(child: Text(text, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14))),
-          if (onClose != null) IconButton(onPressed: onClose, icon: const Icon(Icons.close_rounded, color: Colors.white)) else const SizedBox(width: 8),
+          if (onClose != null) IconButton(onPressed: onClose, icon: const CrossDot(onDark: true)) else const SizedBox(width: 8),
         ]),
       );
 }

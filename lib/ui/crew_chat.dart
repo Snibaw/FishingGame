@@ -70,7 +70,7 @@ class _ChatPanelState extends State<_ChatPanel> {
                   color: const Color(0xFF0E5C8C),
                   padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
                   child: Row(children: [
-                    IconButton(tooltip: tr('Fermer', 'Close'), onPressed: () => Navigator.pop(context), icon: const CrossDot()),
+                    IconButton(tooltip: tr('Fermer', 'Close'), onPressed: () => Navigator.pop(context), icon: const CrossDot(onDark: true)),
                     Expanded(
                       child: ListenableBuilder(
                         listenable: crew,

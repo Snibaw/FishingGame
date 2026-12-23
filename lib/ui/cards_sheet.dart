@@ -946,7 +946,7 @@ Future<void> showCardDetail(BuildContext context, Player player, CardDef c,
                   top: 50,
                   child: IconButton(
                     onPressed: () => Navigator.pop(ctx),
-                    icon: const CrossDot(),
+                    icon: const CrossDot(onDark: true),
                     tooltip: tr('Fermer', 'Close'),
                   ),
                 ),
