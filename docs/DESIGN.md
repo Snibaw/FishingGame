@@ -235,6 +235,12 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   d'une plongée à l'autre ; le plongeur voit qui regarde. Il n'envoie huit photos de sa scène par seconde que tant que
   quelqu'un regarde. Un joueur invisible n'est pas regardable et ne peut pas regarder. D'un combat de boss on voit le
   boss, le doigt et la barre de capture, pas ses attaques.
+- **Plongée à plusieurs (`lib/game/team_dive.dart`, `lib/data/team_dive.dart`) :** depuis le direct, un équipier demande
+  à plonger avec celui qui pêche ; accepté (3 invités au plus, donc 4 en tout), il dirige avec lui : l'hameçon vise la
+  moyenne des doigts posés. Canne, cartes, pouvoirs et prise sont ceux de l'hôte. Contre un boss, chacun joue le même
+  combat sur son écran avec la même barre : les réussites des invités la remplissent (part réduite), leurs erreurs ne
+  comptent pas, et toucher à côté ne compte plus pour personne. L'invité est payé sur ses propres records, selon la
+  profondeur atteinte (`Player.helpReward`), et chacun gagne de l'XP d'équipage. Pas pendant la plongée de la semaine.
 - **Profil (`lib/state/profile.dart`, `lib/ui/profile_sheet.dart`) :** le marin et le bateau portés (menu Skins, montrés
   ainsi partout chez les équipiers), titre, bateau, équipage, poisson préféré,
   bestiaire et statistiques. Il part avec la sauvegarde en ligne et s'ouvre depuis le classement, l'équipage et le port.
