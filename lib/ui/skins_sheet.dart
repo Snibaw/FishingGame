@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../lang.dart';
 import '../data/endgame.dart';
-import '../game/boat_painter.dart' show BoatArt;
+import '../game/boat_painter.dart' show BoatArt, SailorArt;
 import '../game/feel.dart';
 import '../game/hook_painter.dart';
 import '../game/sprites.dart';
@@ -75,7 +75,7 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
               for (final s in skinsInOrder(CharSkin.values, charSkinOrder))
                 if (_charDrawn(s))
                   _SkinTile(
-                    picture: _SailorPicture(s.name),
+                    picture: SailorArt(s.name),
                     key: ValueKey('char_${s.name}'),
                     isNew: player.newSkins.contains('char_${s.name}'),
                     onOpen: () => player.openSkin('char_${s.name}'),
@@ -122,15 +122,6 @@ Future<void> showSkinsSheet(BuildContext context, Player player, {int tab = 0}) 
       ),
     ),
   );
-}
-
-/// Le marin avec sa canne.
-class _SailorPicture extends StatelessWidget {
-  const _SailorPicture(this.name);
-  final String name;
-
-  @override
-  Widget build(BuildContext context) => RawImage(image: Sprites.persos[name]?.image, fit: BoxFit.contain, filterQuality: FilterQuality.medium);
 }
 
 /// L'hameçon tel qu'en plongée, en deux fois plus grand.

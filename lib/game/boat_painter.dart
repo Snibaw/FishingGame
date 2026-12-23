@@ -101,6 +101,45 @@ Offset? paintBoatAfloat(Canvas canvas, String boat, String char, Offset c, doubl
   return c + Offset(tip.dx * cos(tilt) - tip.dy * sin(tilt), tip.dx * sin(tilt) + tip.dy * cos(tilt));
 }
 
+/// Le marin seul, entier, assis sur sa caisse, pour les menus.
+class SailorArt extends StatelessWidget {
+  const SailorArt(this.name, {super.key});
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: Size.infinite, painter: _SailorArtPainter(name));
+}
+
+class _SailorArtPainter extends CustomPainter {
+  const _SailorArtPainter(this.name);
+  final String name;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Sprites.persos[name], crate = Sprites.crate;
+    if (p == null) return;
+    final body = Offset.zero & Size(p.image.width.toDouble(), p.image.height.toDouble());
+    // Les vieux marins ont les jambes qui pendent : la caisse va sous leurs fesses, comme sur le bateau. Les autres
+    // sont assis les genoux pliés : elle va sous leurs pieds.
+    final at = crate == null
+        ? Rect.zero
+        : _oldSailors.contains(name)
+            ? (p.seat + const Offset(-42, -2)) & Size(crate.width.toDouble(), crate.height.toDouble())
+            : Rect.fromLTWH(p.seat.dx - 50, body.bottom - 14, 130, 130 * crate.height / crate.width);
+    final box = crate == null ? body : body.expandToInclude(at);
+    final k = min(size.width / box.width, size.height / box.height);
+    canvas.translate((size.width - box.width * k) / 2, (size.height - box.height * k) / 2);
+    canvas.scale(k);
+    canvas.translate(-box.left, -box.top);
+    final paint = Paint()..filterQuality = FilterQuality.medium;
+    if (crate != null) canvas.drawImageRect(crate, Offset.zero & Size(crate.width.toDouble(), crate.height.toDouble()), at, paint);
+    canvas.drawImage(p.image, Offset.zero, paint);
+  }
+
+  @override
+  bool shouldRepaint(_SailorArtPainter old) => old.name != name;
+}
+
 /// Vignette d'un bateau et de son marin, pour les menus.
 class BoatArt extends StatelessWidget {
   const BoatArt(this.boat, {super.key, this.char = 'marin'});
