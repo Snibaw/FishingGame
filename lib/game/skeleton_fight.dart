@@ -101,7 +101,7 @@ class _SkeletonFight extends _HuntFight {
     }
     _busy = true;
     _bones.clear();
-    final w = g.size.x, h = g.size.y, r = g.rng;
+    final w = g.size.x, h = g.size.y, r = g.fightRng;
     if (_stage == 1) {
       // Les os jaillissent d'en bas et retombent ; des oursins s'y mêlent quand la barre monte.
       final urchins = _pressure > 0.8 ? 2 : (_pressure > 0.3 ? 1 : 0);
@@ -139,7 +139,7 @@ class _SkeletonFight extends _HuntFight {
   }
 
   void _nextCrack() {
-    final w = g.size.x, h = g.size.y, r = g.rng;
+    final w = g.size.x, h = g.size.y, r = g.fightRng;
     _crackAt = Offset(w * (0.32 + 0.36 * r.nextDouble()), h * (0.46 + 0.16 * r.nextDouble()));
     _crack = r.nextDouble() * pi;
     _crackT = 0;

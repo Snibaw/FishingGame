@@ -125,8 +125,9 @@ export class Room extends DurableObject {
         if (m?.a === 'h' && this.helpers.has(name) && [m.x, m.y].every(Number.isFinite)) {
           return post(this.diver, JSON.stringify({ a: 'h', from: name, x: m.x, y: m.y, d: m.d === 1 ? 1 : 0 }));
         }
-        if (m?.a === 'g' && this.helpers.has(name) && Number.isFinite(m.v) && Number.isInteger(m.n)) {
-          return post(this.diver, JSON.stringify({ a: 'g', from: name, n: m.n, v: m.v }));
+        // Un toucher d'invité dans le combat de boss, joué par le plongeur.
+        if (m?.a === 'i' && this.helpers.has(name) && ['d', 'm', 'u'].includes(m.k) && [m.n, m.x, m.y].every(Number.isFinite)) {
+          return post(this.diver, JSON.stringify({ a: 'i', from: name, n: m.n, k: m.k, x: m.x, y: m.y }));
         }
         if (m?.a === 'join') {
           if (!this.diver) return;
@@ -153,6 +154,8 @@ export class Room extends DurableObject {
           for (const w of this.watchers) post(w, e.data);
           return;
         }
+        // Le journal du combat de boss : pour les invités seulement.
+        if (e.data.startsWith('{"a":"k"')) return this.toWatchers((p) => this.helpers.has(p.name), e.data);
         let m;
         try {
           m = JSON.parse(e.data);

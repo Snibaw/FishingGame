@@ -87,6 +87,8 @@ void _drawRingTimer(
 /// Forge Thermique — maintiens pour chauffer, relâche dans la zone dorée qui rétrécit à chaque coup,
 /// avec chronomètre au centre qui ne fait que descendre (malus sur erreur/surchauffe).
 class _ThermalForgeFight extends _HuntFight {
+  @override
+  bool get exclusive => true;
   _ThermalForgeFight(super.g, super.fish) {
     final apex = g.stats.apexMode && fish.s.boss;
     capture = 0.0;
@@ -138,7 +140,7 @@ class _ThermalForgeFight extends _HuntFight {
       (_apex ? 1.32 : 1.0);
 
   void _pickZone() {
-    _zoneStart = 0.24 + g.rng.nextDouble() * (0.94 - 0.24 - _zoneWidth);
+    _zoneStart = 0.24 + g.fightRng.nextDouble() * (0.94 - 0.24 - _zoneWidth);
   }
 
   void _miss(String msg) {
@@ -160,31 +162,6 @@ class _ThermalForgeFight extends _HuntFight {
   @override
   void onSecondChance() {
     _timer = min(_maxTimer, max(_timer, 10.0));
-  }
-
-  @override
-  bool get counted => true;
-
-  /// Les réussites des invités s'ajoutent, par fractions de coup.
-  double _owed = 0;
-
-  @override
-  void helped(double x) {
-    _owed += x * _goalHits;
-    final n = _owed.floor();
-    if (n <= 0) return;
-    _owed -= n;
-    _hits = min(_goalHits, _hits + n);
-    capture = min(1.0, _hits / _goalHits);
-  }
-
-  @override
-  void _restartCount() {
-    _hits = 0;
-    _lastPhase = 1;
-    _timer = _maxTimer;
-    capture = 0;
-    _pickZone();
   }
 
   @override
@@ -333,6 +310,8 @@ class _ThermalForgeFight extends _HuntFight {
 /// L'aiguille tourne en continu. Tape quand elle passe dans la zone dorée.
 /// À chaque réussite, la rotation accélère, la zone rétrécit et se déplace.
 class _VolcanicPulseRingFight extends _HuntFight {
+  @override
+  bool get anywhere => true;
   _VolcanicPulseRingFight(super.g, super.fish) {
     final apex = g.stats.apexMode;
     capture = 0.0;
@@ -394,12 +373,12 @@ class _VolcanicPulseRingFight extends _HuntFight {
     _half = false;
     _pickFirst();
     // La deuxième zone vient toujours après la première, sans la toucher.
-    _second = (_zoneStart + _zoneWidth + 0.14 + 0.22 * g.rng.nextDouble()) % 1.0;
+    _second = (_zoneStart + _zoneWidth + 0.14 + 0.22 * g.fightRng.nextDouble()) % 1.0;
   }
 
   void _pickFirst() {
     for (var i = 0; i < 20; i++) {
-      final candidate = g.rng.nextDouble();
+      final candidate = g.fightRng.nextDouble();
       final dist = (((candidate + _zoneWidth / 2 - _pos) % 1.0) + 1.0) % 1.0;
       if (dist >= 0.26 && dist <= 0.85) {
         _zoneStart = candidate;
@@ -415,31 +394,6 @@ class _VolcanicPulseRingFight extends _HuntFight {
   @override
   void onSecondChance() {
     _timer = min(_maxTimer, max(_timer, 10.0));
-  }
-
-  @override
-  bool get counted => true;
-
-  /// Les réussites des invités s'ajoutent, par fractions de coup.
-  double _owed = 0;
-
-  @override
-  void helped(double x) {
-    _owed += x * _goalHits;
-    final n = _owed.floor();
-    if (n <= 0) return;
-    _owed -= n;
-    _hits = min(_goalHits, _hits + n);
-    capture = min(1.0, _hits / _goalHits);
-  }
-
-  @override
-  void _restartCount() {
-    _hits = 0;
-    _lastPhase = 1;
-    _timer = _maxTimer;
-    capture = 0;
-    _pickZone();
   }
 
   @override
@@ -599,6 +553,8 @@ class _VolcanicPulseRingFight extends _HuntFight {
 /// L'aiguille tourne en continu et INVERSE SON SENS à chaque clic !
 /// La zone dorée se déplace en permanence et rétrécit à chaque réussite.
 class _VolcanicReverseRingFight extends _HuntFight {
+  @override
+  bool get anywhere => true;
   _VolcanicReverseRingFight(super.g, super.fish) {
     final apex = g.stats.apexMode;
     capture = 0.0;
@@ -669,7 +625,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
   /// Téléporte instantanément la zone dorée à un tout autre endroit du cercle (loin de l'ancienne et de l'aiguille).
   void _teleportZone() {
     for (var i = 0; i < 24; i++) {
-      final candidate = g.rng.nextDouble();
+      final candidate = g.fightRng.nextDouble();
       final center = (candidate + _zoneWidth / 2) % 1.0;
       final oldCenter = (_zoneStart + _zoneWidth / 2) % 1.0;
       final dOld = (center - oldCenter).abs();
@@ -692,31 +648,6 @@ class _VolcanicReverseRingFight extends _HuntFight {
   @override
   void onSecondChance() {
     _timer = min(_maxTimer, max(_timer, 10.0));
-  }
-
-  @override
-  bool get counted => true;
-
-  /// Les réussites des invités s'ajoutent, par fractions de coup.
-  double _owed = 0;
-
-  @override
-  void helped(double x) {
-    _owed += x * _goalHits;
-    final n = _owed.floor();
-    if (n <= 0) return;
-    _owed -= n;
-    _hits = min(_goalHits, _hits + n);
-    capture = min(1.0, _hits / _goalHits);
-  }
-
-  @override
-  void _restartCount() {
-    _hits = 0;
-    _lastPhase = 1;
-    _timer = _maxTimer;
-    capture = 0;
-    _teleportZone();
   }
 
   @override

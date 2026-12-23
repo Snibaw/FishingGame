@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/crew.dart';
 import '../data/boss_stars.dart';
 import '../data/species.dart';
+import '../data/variants.dart';
 import '../game/boat_painter.dart';
 import '../game/dive_game.dart';
 import '../game/feel.dart';
@@ -21,6 +22,7 @@ import '../lang.dart';
 import '../state/crew.dart';
 import '../state/live.dart';
 import '../state/online.dart';
+import 'dive_report.dart';
 import 'theme.dart';
 
 /// Regarder en direct la pêche d'un équipier. On reste là d'une plongée à l'autre.
@@ -69,10 +71,8 @@ class _WatchScreenState extends State<WatchScreen> {
   /// Son jeu accepte des invités ; ma demande est partie ; il a dit oui.
   bool _joinable = false, _asked = false, _joined = false;
 
-  /// Contre un boss, le même combat, joué ici.
+  /// Contre un boss, son combat rejoué ici à l'identique.
   DiveGame? _fight;
-  Object? _fightSerial;
-  double _bar = 0;
 
   /// Mon doigt, en parts de l'écran de l'ami, et la dernière photo reçue.
   Offset _finger = const Offset(0.5, 0.5);
@@ -80,7 +80,7 @@ class _WatchScreenState extends State<WatchScreen> {
   DateTime _sent = DateTime(2000), _seen = DateTime(2000);
   late final Timer _beat;
 
-  /// Ce que la dernière plongée partagée m'a rapporté.
+  /// Un message qui passe : une réponse, l'XP d'équipage.
   String? _earned;
   Timer? _earnedTimer;
 
@@ -117,6 +117,28 @@ class _WatchScreenState extends State<WatchScreen> {
     if (stale != fight.paused) stale ? fight.pauseEngine() : fight.resumeEngine();
   }
 
+  DateTime _moved = DateTime(2000);
+
+  /// Mon toucher dans le combat : il part chez l'ami, qui le joue et me le renvoie.
+  void _touch(String kind, Offset p) {
+    final fight = _fight;
+    if (fight == null || _screen.isEmpty) return;
+    if (kind == 'm' && DateTime.now().difference(_moved).inMilliseconds < 40) return;
+    if (kind != 'u') _moved = DateTime.now();
+    if (kind == 'd') fight.myTap(tr('Toi', 'You'), p);
+    _link?.send({'a': 'i', 'n': fight.fightSerial, 'k': kind, 'x': (p.dx * 10).round() / 10, 'y': (p.dy * 10).round() / 10});
+  }
+
+  /// La suite du combat, envoyée par l'ami.
+  void _fightLog(Map<String, dynamic> m) {
+    if (!_joined || _game == null) return;
+    if (m['i'] == 0 && m['head'] != null && m['n'] != _fight?.fightSerial) {
+      setState(() => _fight = helperFight(m, me: Online.instance.playerName ?? '', host: widget.name));
+    } else {
+      _fight?.feedFight(m);
+    }
+  }
+
   /// Ce que la photo change pour un invité ; renvoie true s'il faut reconstruire l'écran.
   bool _team(Map<String, dynamic> m) {
     _seen = DateTime.now();
@@ -125,62 +147,61 @@ class _WatchScreenState extends State<WatchScreen> {
     _joinable = joinable;
     final watched = _game;
     if (!_joined || watched == null) return rebuild;
-    final c = m['bf'] as List?;
-    if (c == null) {
-      if (_fight != null) rebuild = true;
+    if (_fight != null && m['bf'] != _fight!.fightSerial) {
       _fight = null;
-    } else {
-      final bar = (c[3] as num).toDouble();
-      if (_fight == null || c[0] != _fightSerial) {
-        _fightSerial = c[0];
-        final serial = (c[0] as num).toInt();
-        _fight = helperFight(m,
-            seen: {...?crew.player?.bossTutosSeen},
-            onScore: (v) => _link?.send({'a': 'g', 'n': serial, 'v': (v * 10000).round() / 10000}));
-        rebuild = true;
-      } else {
-        _fight!.syncBar(bar);
-      }
-      if ((bar * 100).round() != (_bar * 100).round()) rebuild = true;
-      _bar = bar;
+      rebuild = true;
     }
-    // Les doigts des autres : ceux des invités, et celui de l'hôte pendant un combat.
+    // Les doigts des autres pendant la descente.
     final me = Online.instance.playerName;
     final h = m['h'] as List, cam = (m['c'] as num).toDouble();
     final reeling = m['p'] == DivePhase.reeling.index;
     Offset place(double x, double y) =>
         Offset(x * _screen.width, reeling ? y * _screen.height : ((h[1] as num).toDouble() - cam + 46).clamp(60.0, _screen.height - 60));
-    final marks = <(String, Offset)>[
+    watched.marks = [
       for (final u in (m['u'] as List? ?? const []).cast<List<dynamic>>())
         if (u[0] != me) (u[0] as String, place((u[1] as num).toDouble(), (u[2] as num).toDouble())),
-      if (m['j'] case [num x, num y]) (widget.name, Offset(x.toDouble(), y.toDouble())),
+      if (_down) (tr('Toi', 'You'), place(_finger.dx, _finger.dy)),
     ];
-    _fight?.marks = marks;
-    watched.marks = [...marks, if (_down) (tr('Toi', 'You'), place(_finger.dx, _finger.dy))];
     return rebuild;
   }
 
-  /// La plongée partagée est finie : je suis payé sur mes propres records.
-  void _paid(Map<String, dynamic> m) {
+  /// La plongée partagée est finie : elle compte pour moi comme la mienne, avec des gains selon mes records.
+  Future<void> _paid(Map<String, dynamic> m) async {
     final player = crew.player;
     if (player == null) return;
     BossResult? boss;
     if (m['b'] case [String id, num won, num errors, num seconds, num apex]) {
       boss = BossResult(id, won: won == 1, errors: errors.toInt(), seconds: seconds.toDouble(), apex: apex == 1);
     }
-    final g = player.helpReward(
-      depth: (m['d'] as num).toDouble(),
-      catches: [for (final id in (m['c'] as List).cast<String>()) if (allSpecies.any((s) => s.id == id)) speciesById(id)],
-      boss: boss,
-    );
-    if (g.gold == 0 && g.xp == 0) return;
-    _earn([
-      tr('+${g.gold} or', '+${g.gold} gold'),
-      '+${g.xp} XP',
-      tr('+${g.scales} écailles', '+${g.scales} scales'),
-      if (g.nacre > 0) tr('+${g.nacre} nacre noire', '+${g.nacre} black nacre'),
-      if (g.pearls > 0) tr('+${g.pearls} perles', '+${g.pearls} pearls'),
-    ].join(' · '));
+    T pick<T>(List<T> all, Object? i) => all[(i as num).toInt().clamp(0, all.length - 1)];
+    final fish = <(Species, Variant, Mutation)>[
+      for (final c in (m['c'] as List).cast<List<dynamic>>())
+        if (c[0] == skeletonId || allSpecies.any((s) => s.id == c[0]))
+          (speciesById(c[0] as String), pick(Variant.values, c[1]), pick(Mutation.values, c[2])),
+    ];
+    final before = player.level;
+    final depth = (m['d'] as num).toDouble();
+    final got = player.shareDive(depth: depth, fish: fish, boss: boss, wanderer: m['w'] == 1);
+    if (got.catches.isEmpty) return;
+    Online.instance.flush();
+    await showDiveReport(
+        context,
+        player,
+        DiveReport(
+          depth: depth,
+          catches: got.catches,
+          chests: const [],
+          mult: 1,
+          levelBefore: before,
+          pearls: got.pearls,
+          fight: boss,
+          stars: got.stars,
+          notes: [
+            tr('Pêché avec ${widget.name}', 'Fished with ${widget.name}'),
+            if (got.newBosses.isNotEmpty) tr('Première victoire contre ${got.newBosses.join(', ')} : un tirage de carte offert', 'First win against ${got.newBosses.join(', ')}: a free card draw'),
+          ],
+          again: false,
+        ));
   }
 
   void _earn(String text) {
@@ -275,10 +296,15 @@ class _WatchScreenState extends State<WatchScreen> {
           _asked = false;
         });
         if (!_joined) _earn(m['full'] == true ? tr('Sa plongée est complète.', 'The dive is full.') : tr('${widget.name} préfère plonger sans aide.', '${widget.name} would rather dive alone.'));
-      case 'end':
+      case 'k':
         try {
-          _paid(m);
-        } catch (_) {}
+          _fightLog(m);
+        } catch (_) {
+          // Combat d'une version différente : on continue à regarder.
+          setState(() => _fight = null);
+        }
+      case 'end':
+        _paid(m).catchError((_) {});
       case 'crew':
         if (m['points'] case final num points) _earn(tr('+$points XP d\'équipage', '+$points crew XP'));
       case 'no':
@@ -349,19 +375,19 @@ class _WatchScreenState extends State<WatchScreen> {
                 child: Listener(
                   behavior: HitTestBehavior.opaque,
                   onPointerDown: (e) {
-                    _fight?.pointerDown(e.localPosition, e.pointer);
+                    _touch('d', e.localPosition);
                     _steer(e.localPosition, true);
                   },
                   onPointerMove: (e) {
-                    _fight?.pointerMove(e.localPosition, e.pointer);
+                    _touch('m', e.localPosition);
                     _steer(e.localPosition, true);
                   },
                   onPointerUp: (e) {
-                    _fight?.pointerUp(e.pointer);
+                    _touch('u', e.localPosition);
                     _steer(e.localPosition, false);
                   },
                   onPointerCancel: (e) {
-                    _fight?.pointerUp(e.pointer);
+                    _touch('u', e.localPosition);
                     _steer(e.localPosition, false);
                   },
                   // La pêche reste en place dessous : le combat vient se poser par-dessus.
@@ -394,13 +420,6 @@ class _WatchScreenState extends State<WatchScreen> {
           ),
         if (_earned case final text?)
           Positioned(left: 16, right: 16, top: MediaQuery.paddingOf(context).top + 12, child: IgnorePointer(child: Center(child: _Pill(text)))),
-        if (_fight != null)
-          Positioned(
-            left: 16,
-            right: 16,
-            top: MediaQuery.paddingOf(context).top + 12,
-            child: IgnorePointer(child: Center(child: _Pill(tr('Barre commune : ${pct((_bar * 100).round())}', 'Shared bar: ${pct((_bar * 100).round())}')))),
-          ),
         Positioned(
           left: 12,
           right: 12,

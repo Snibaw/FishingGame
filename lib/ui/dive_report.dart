@@ -27,6 +27,7 @@ class DiveReport {
     this.hull,
     this.notes = const [],
     this.goal,
+    this.again = true,
   });
 
   final double depth;
@@ -51,6 +52,9 @@ class DiveReport {
 
   /// Le prochain but.
   final String? goal;
+
+  /// Propose de replonger (pas après la plongée d'un ami).
+  final bool again;
 }
 
 /// Ouvre le bilan réduit. Renvoie true si le joueur veut replonger tout de suite.
@@ -181,6 +185,7 @@ class _Report extends StatelessWidget {
                   ]),
                 ),
               RopeButton(label: 'OK', width: 240, height: 58, fontSize: 22, onTap: () => Navigator.pop(context, false)),
+              if (r.again)
               TextButton(
                 onPressed: () => Navigator.pop(context, true),
                 child: Text(tr('Replonger', 'Dive again'), style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w900, fontSize: 15)),

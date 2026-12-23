@@ -2,6 +2,8 @@ part of 'dive_game.dart';
 
 /// Base des combats de la mer astrale où l'on trace du doigt entre des étoiles.
 abstract class _StarFight extends _HuntFight {
+  @override
+  bool get exclusive => true;
   _StarFight(super.g, super.fish) {
     capture = 0.28;
   }
@@ -109,7 +111,7 @@ class _DriftFight extends _StarFight {
     final rMax = g.size.x * 0.4;
     var best = Offset(0, rMax * 0.6), bestD = -1.0;
     for (var i = 0; i < 40; i++) {
-      final a = g.rng.nextDouble() * 2 * pi, r = 58 + (rMax - 58) * sqrt(g.rng.nextDouble());
+      final a = g.fightRng.nextDouble() * 2 * pi, r = 58 + (rMax - 58) * sqrt(g.fightRng.nextDouble());
       final p = Offset(cos(a) * r, sin(a) * r);
       final others = [..._nodes, ..._traps];
       final d = others.isEmpty ? 999.0 : others.map((o) => (o - p).distance).reduce(min);
@@ -163,7 +165,7 @@ class _DriftFight extends _StarFight {
         _swap = max(1.2, 2.1 - 0.09 * _ramp(10));
         final later = [for (var i = _next + 1; i < _nodes.length; i++) i];
         if (later.isNotEmpty) {
-          _moving = later[g.rng.nextInt(later.length)];
+          _moving = later[g.fightRng.nextInt(later.length)];
           _nodes[_moving] = _free();
           _fade = 0;
         }
@@ -343,7 +345,7 @@ class _SlingFight extends _StarFight {
         _gain(0.145, tr('Percuté !', 'Direct hit!'), _bossAt());
         Feel.heavy();
         Feel.play(Sfx.ferre);
-        _flee = 1.1 + g.rng.nextDouble() * 0.9;
+        _flee = 1.1 + g.fightRng.nextDouble() * 0.9;
         _reset();
       } else if (_shotT > 0.6) {
         _slip(tr('À côté !', 'Missed!'), 0.1);
@@ -587,13 +589,13 @@ class _MemoryFight extends _StarFight {
     _stars.clear();
     _next = 0;
     _turn = 0;
-    _spin = (1 + g.rng.nextInt(3)) * pi / 2;
+    _spin = (1 + g.fightRng.nextInt(3)) * pi / 2;
     // Qui pivote tient dans un rond : il reste à l'écran dans tous les sens.
     final rx = g.size.x * 0.4, ry = _turning ? rx : min(g.size.y * 0.27, 230.0);
     var minD = _turning ? 90.0 : 105.0;
     for (var i = 0; i < _count; i++) {
       for (var tries = 0;; tries++) {
-        final a = g.rng.nextDouble() * 2 * pi, r = sqrt(g.rng.nextDouble());
+        final a = g.fightRng.nextDouble() * 2 * pi, r = sqrt(g.fightRng.nextDouble());
         final p = Offset(cos(a) * r * rx, sin(a) * r * ry);
         if (_stars.every((o) => (o - p).distance > minD)) {
           _stars.add(p);
@@ -755,8 +757,8 @@ class _TraceFight extends _StarFight {
     for (var i = 0; i < _count; i++) {
       for (var tries = 0;; tries++) {
         final p = _kind == 1
-            ? _c + Offset.fromDirection(g.rng.nextDouble() * 2 * pi, round * (0.25 + 0.75 * sqrt(g.rng.nextDouble())))
-            : Offset(_area.left + 12 + g.rng.nextDouble() * (_area.width - 24), _area.top + 20 + g.rng.nextDouble() * (_area.height - 40));
+            ? _c + Offset.fromDirection(g.fightRng.nextDouble() * 2 * pi, round * (0.25 + 0.75 * sqrt(g.fightRng.nextDouble())))
+            : Offset(_area.left + 12 + g.fightRng.nextDouble() * (_area.width - 24), _area.top + 20 + g.fightRng.nextDouble() * (_area.height - 40));
         if (_stars.every((o) => (o - p).distance > minD)) {
           _stars.add(p);
           break;
@@ -769,11 +771,11 @@ class _TraceFight extends _StarFight {
     for (var i = 0; i < n; i++) {
       var p = _c;
       for (var tries = 0; tries < 40; tries++) {
-        p = Offset(_area.left + g.rng.nextDouble() * _area.width, _area.top + g.rng.nextDouble() * _area.height);
+        p = Offset(_area.left + g.fightRng.nextDouble() * _area.width, _area.top + g.fightRng.nextDouble() * _area.height);
         if ((p - _stars.first).distance > 130) break;
       }
       // Toujours en biais : un météore à l'horizontale tournerait en rond dans le même couloir.
-      final a = pi / 4 + g.rng.nextInt(4) * pi / 2 + (g.rng.nextDouble() - 0.5) * 0.6;
+      final a = pi / 4 + g.fightRng.nextInt(4) * pi / 2 + (g.fightRng.nextDouble() - 0.5) * 0.6;
       _meteors.add((p, Offset.fromDirection(a, 48 + 9.0 * _level + (_kind == 0 ? 8 : 0))));
     }
     _full = _left = (2.2 + 0.85 * _count) * _ease * max(0.72, 1 - 0.045 * _level);
@@ -1035,7 +1037,7 @@ class _WinchFight extends _StarFight {
         } else {
           _slip(tr('Il t\'arrache du fil !', 'It rips the line away!'), 0.12);
         }
-        _calm = 4.0 + g.rng.nextDouble() * 2;
+        _calm = 4.0 + g.fightRng.nextDouble() * 2;
       }
     } else {
       _calm -= dt;

@@ -74,7 +74,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
 
   late final Timer _report;
   late final LiveCast _cast =
-      LiveCast(frame: () => game.liveFrame(), pace: liveFramePace, onCheer: _cheered, onTeam: _team, fast: () => game.helpers.isNotEmpty);
+      LiveCast(frame: () => game.liveFrame(), pace: liveFramePace, onCheer: _cheered, onTeam: _team, fast: () => game.helpers.isNotEmpty, more: () => game.takeFightLog());
 
   /// L'équipier qui demande à plonger avec moi, en attente de ma réponse.
   final ValueNotifier<String?> _asking = ValueNotifier(null);
@@ -95,10 +95,11 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
         for (final name in (m['names'] as List).cast<String>()) {
           game.helpers[name] = Helper();
         }
+        game.resendFight();
       case 'h' when from is String:
         if (m case {'x': num x, 'y': num y, 'd': num d}) game.helperMoved(from, x.toDouble(), y.toDouble(), d == 1);
-      case 'g' when from is String:
-        if (m case {'n': num n, 'v': num v}) game.helperScored(from, n.toInt(), v.toDouble());
+      case 'i' when from is String:
+        if (m case {'n': num n, 'k': String k, 'x': num x, 'y': num y}) game.helperTouch(from, n.toInt(), k, x.toDouble(), y.toDouble());
       case 'left':
         game.helpers.remove(from);
         game.marks = const [];
@@ -110,7 +111,10 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     if (name == null) return;
     _askTimer?.cancel();
     _asking.value = null;
-    if (yes) game.helpers[name] = Helper();
+    if (yes) {
+      game.helpers[name] = Helper();
+      game.resendFight();
+    }
     _cast.tell({'a': 'ok', 'to': name, 'yes': yes});
   }
 
@@ -121,7 +125,8 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     _cast.tell({
       'a': 'end',
       'd': o.maxDepth.round(),
-      'c': [for (final f in o.catches.take(20)) f.species.id],
+      'c': [for (final f in o.catches.take(20)) [f.species.id, f.variant.index, f.mutation.index]],
+      if (o.wandererCaught) 'w': 1,
       't': DateTime.now().difference(_start).inSeconds,
       if (b != null) 'b': [b.id, b.won ? 1 : 0, b.errors, b.seconds.round(), b.apex ? 1 : 0],
     });

@@ -91,7 +91,7 @@ class _BlindFight extends _HuntFight {
     final f = _flash, n = _count;
     if (_kind == 1) {
       // Sa lanterne passe d'un point à l'autre, bons et leurres mêlés.
-      final decoys = [for (var i = 0; i < n + 1 + min(_ramp(5), 2); i++) i >= n]..shuffle(g.rng);
+      final decoys = [for (var i = 0; i < n + 1 + min(_ramp(5), 2); i++) i >= n]..shuffle(g.fightRng);
       spots.addAll([for (final (i, d) in decoys.indexed) _Spot(_c, decoy: d, from: i * f, to: (i + 1) * f)]);
     } else {
       spots.addAll([for (var i = 0; i < n; i++) if (_kind == 2 && i >= 3) _Spot(_c, from: f + 0.25, to: 2 * f + 0.25) else _Spot(_c, to: f)]);
@@ -116,7 +116,7 @@ class _BlindFight extends _HuntFight {
     var best = _c;
     var bestD = -1.0;
     for (var i = 0; i < 80; i++) {
-      final p = Offset(area.left + g.rng.nextDouble() * area.width, area.top + g.rng.nextDouble() * area.height);
+      final p = Offset(area.left + g.fightRng.nextDouble() * area.width, area.top + g.fightRng.nextDouble() * area.height);
       if (outside && body.inflate(24).contains(p)) continue;
       final d = placed.isEmpty ? 999.0 : placed.map((o) => (o.at - p).distance).reduce(min);
       if (d > bestD) {
@@ -135,9 +135,9 @@ class _BlindFight extends _HuntFight {
     }
     spots.clear();
     _hunting = false;
-    _toC = Offset(g.size.x * (0.44 + 0.12 * g.rng.nextDouble()), g.size.y * (0.44 + 0.16 * g.rng.nextDouble()));
+    _toC = Offset(g.size.x * (0.44 + 0.12 * g.fightRng.nextDouble()), g.size.y * (0.44 + 0.16 * g.fightRng.nextDouble()));
     // Le cachalot laisse de moins en moins souffler : à la fin il revient presque aussitôt.
-    _wait = _kind == 0 ? max(0.18, 1.7 - 0.17 * _ramp(8)) * (0.85 + 0.3 * g.rng.nextDouble()) : max(0.4, 0.75 - 0.03 * _ramp(5));
+    _wait = _kind == 0 ? max(0.18, 1.7 - 0.17 * _ramp(8)) * (0.85 + 0.3 * g.fightRng.nextDouble()) : max(0.4, 0.75 - 0.03 * _ramp(5));
   }
 
   @override
@@ -150,7 +150,7 @@ class _BlindFight extends _HuntFight {
     if (best == null) return;
     if ((best.at - p).distance > 58) {
       // À plusieurs, toucher à côté ne compte pas.
-      if (g.together) return;
+      if (g.sharedFight) return;
       errors++;
       _hurt(0.045);
       Feel.light();
@@ -258,6 +258,8 @@ class _BlindFight extends _HuntFight {
 /// L'isopode se roule en boule entre deux ouvertures, le corps de Jörmungandr fait le tour de l'écran,
 /// le tourbillon de Charybde entraîne les points.
 class _StrokeFight extends _HuntFight {
+  @override
+  bool get exclusive => true;
   _StrokeFight(super.g, super.fish) {
     capture = 0.3;
   }
@@ -344,11 +346,11 @@ class _StrokeFight extends _HuntFight {
     pts.clear();
     if (_kind == 1) {
       // Tout le tour du serpent, dans le désordre : jamais une simple ronde.
-      final a0 = g.rng.nextDouble() * 2 * pi;
+      final a0 = g.fightRng.nextDouble() * 2 * pi;
       final slots = List.generate(n, (i) => i);
       bool round() => [for (var i = 1; i < n; i++) (slots[i] - slots[i - 1]) % n].where((d) => d == 1 || d == n - 1).length > 2;
       do {
-        slots.shuffle(g.rng);
+        slots.shuffle(g.fightRng);
       } while (round());
       pts.addAll([for (final k in slots) Offset(a0 + k * 2 * pi / n, 0)]);
     } else {
@@ -356,7 +358,7 @@ class _StrokeFight extends _HuntFight {
       var minD = 112.0;
       for (var i = 0; i < n; i++) {
         for (var tries = 0;; tries++) {
-          final a = g.rng.nextDouble() * 2 * pi, r = sqrt(g.rng.nextDouble());
+          final a = g.fightRng.nextDouble() * 2 * pi, r = sqrt(g.fightRng.nextDouble());
           final p = Offset(cos(a) * r * rx, sin(a) * r * ry);
           if (pts.every((o) => (o - p).distance > minD)) {
             pts.add(p);

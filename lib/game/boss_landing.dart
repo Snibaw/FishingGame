@@ -24,6 +24,14 @@ class _BossPose {
 /// sa gueule et le remonte. La fin de l'animation est exactement la première image de la remontée. Le combat est
 /// déjà joué (étoiles et temps comptés), le doigt n'a plus d'effet.
 class _LandFight implements _Fight {
+  @override
+  bool get steered => false;
+  @override
+  bool get exclusive => false;
+  @override
+  bool get anywhere => false;
+  @override
+  set capture(double v) {}
   _LandFight(this.g, this.fish, _Fight from) : camY0 = g.camY, hookX0 = g.hookX {
     // La dernière image du combat, sans le boss : elle s'efface en fondu pendant qu'il bouge.
     final rec = PictureRecorder();
@@ -52,12 +60,6 @@ class _LandFight implements _Fight {
 
   @override
   double get capture => 1;
-  @override
-  set capture(double v) {}
-  @override
-  bool get counted => true;
-  @override
-  void helped(double x) {}
 
   @override
   void update(double dt) {

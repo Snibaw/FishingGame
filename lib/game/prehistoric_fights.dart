@@ -6,11 +6,12 @@ abstract class _Fight {
   double get capture;
   set capture(double v);
 
-  /// Une barre qui compte des coups réussis : elle ne se règle pas de l'extérieur.
-  bool get counted;
-
-  /// Un invité a réussi un coup qui vaut [x] de barre.
-  void helped(double x);
+  /// À plusieurs (lib/game/team_dive.dart) : le doigt guide en continu (la moyenne des doigts posés), ou un seul
+  /// joueur à la fois tient le geste, ou le toucher compte où qu'il soit (deux touches au même instant n'en font
+  /// qu'une). Sinon, chaque toucher compte.
+  bool get steered;
+  bool get exclusive;
+  bool get anywhere;
   void update(double dt);
   void render(Canvas canvas, double w, double h);
   void down(Offset p);
@@ -34,13 +35,11 @@ abstract class _HuntFight implements _Fight {
   double t = 0, shake = 0;
 
   @override
-  bool get counted => false;
-
+  bool get steered => false;
   @override
-  void helped(double x) => _fill(x);
-
-  /// Chez un invité, un combat qui compte ses coups repart au début une fois fini.
-  void _restartCount() {}
+  bool get exclusive => false;
+  @override
+  bool get anywhere => false;
 
   double get _len => min(g.size.x * 0.8, 320);
 
@@ -116,12 +115,6 @@ abstract class _HuntFight implements _Fight {
 
   /// Fin du combat : renvoie true si c'est terminé.
   bool _checkEnd() {
-    // Le combat d'un invité ne finit jamais de lui-même : c'est celui de l'hôte qui décide.
-    if (g.helper) {
-      _dead = false;
-      if (counted && (capture >= 1 || capture <= 0)) _restartCount();
-      return false;
-    }
     if (_dead) {
       _dead = false;
       capture = 0;
@@ -257,6 +250,8 @@ abstract class _HuntFight implements _Fight {
 
 /// Combats où l'hameçon suit le doigt dans tout l'écran, pour esquiver.
 abstract class _ArenaFight extends _HuntFight {
+  @override
+  bool get steered => true;
   _ArenaFight(super.g, super.fish) {
     hook = target = Offset(g.size.x / 2, g.size.y * 0.55);
     camY0 = g.hookY - g.size.y * 0.55;
@@ -387,7 +382,7 @@ class _RedZoneFight extends _ArenaFight {
             if (other != null) {
               // De l'autre côté du joueur, vers le milieu de l'écran : là où il a de la place pour fuir.
               final away = Offset(g.size.x / 2, g.size.y * 0.55) - other.c;
-              final dir = away.distance < 30 ? Offset.fromDirection(g.rng.nextDouble() * 2 * pi) : away / away.distance;
+              final dir = away.distance < 30 ? Offset.fromDirection(g.fightRng.nextDouble() * 2 * pi) : away / away.distance;
               z.c = _inside(other.c + dir * (z.r + other.r + 34));
             }
           }
@@ -417,7 +412,7 @@ class _RedZoneFight extends _ArenaFight {
     zones.clear();
     final level = _ramp(7);
     final a = _area;
-    Offset anywhere(double r) => Offset(a.left + r * 0.5 + g.rng.nextDouble() * (a.width - r), a.top + r * 0.5 + g.rng.nextDouble() * (a.height - r));
+    Offset anywhere(double r) => Offset(a.left + r * 0.5 + g.fightRng.nextDouble() * (a.width - r), a.top + r * 0.5 + g.fightRng.nextDouble() * (a.height - r));
     final volleys = _kind == 2 ? 3 : 3 + min(2, level ~/ 2);
     final gap = _fuse * (_kind == 0 ? max(0.5, 0.86 - 0.05 * level) : (_kind == 1 ? 0.8 : 0.78));
     for (var v = 0; v < volleys; v++) {
@@ -426,11 +421,11 @@ class _RedZoneFight extends _ArenaFight {
         case 0:
           final n = level < 2 ? 2 : (level < 5 ? 3 : 4);
           for (var i = 0; i < n; i++) {
-            final r = 54.0 + g.rng.nextDouble() * 24;
+            final r = 54.0 + g.fightRng.nextDouble() * 24;
             zones.add(_RedZone(anywhere(r), r, born + i * 0.05, bite + i * 0.05, aimed: i == 0));
           }
         case 1:
-          final r = 66.0 + g.rng.nextDouble() * 12;
+          final r = 66.0 + g.fightRng.nextDouble() * 12;
           final first = _RedZone(anywhere(r), r, born, bite, aimed: true);
           zones
             ..add(first)
@@ -588,8 +583,8 @@ class _LaneFight extends _ArenaFight {
         if (_kind == 2 && !_aimedLast && stateT >= _warn - _lateWarn) {
           // La dernière ligne vise toujours l'endroit où se trouve le joueur.
           _aimedLast = true;
-          final vertical = g.rng.nextBool();
-          lanes.add(_Lane(vertical, vertical ? hook.dx : hook.dy, g.rng.nextBool() ? 1 : -1)..born = stateT);
+          final vertical = g.fightRng.nextBool();
+          lanes.add(_Lane(vertical, vertical ? hook.dx : hook.dy, g.fightRng.nextBool() ? 1 : -1)..born = stateT);
           Feel.medium();
         }
         if (stateT >= _warn) {
@@ -645,7 +640,7 @@ class _LaneFight extends _ArenaFight {
       final lo = vertical ? a.left : a.top, hi = vertical ? a.right : a.bottom;
       final slots = max(2, ((hi - lo) / _band).floor());
       final slotW = (hi - lo) / slots;
-      final free = List.generate(slots, (i) => i)..shuffle(g.rng);
+      final free = List.generate(slots, (i) => i)..shuffle(g.fightRng);
       final taken = <int>[];
       for (final pass in [true, false]) {
         for (final i in free) {
@@ -659,7 +654,7 @@ class _LaneFight extends _ArenaFight {
         if (!taken.contains(hookSlot)) taken[0] = hookSlot;
       }
       for (final i in taken) {
-        lanes.add(_Lane(vertical, lo + (i + 0.5) * slotW, g.rng.nextBool() ? 1 : -1));
+        lanes.add(_Lane(vertical, lo + (i + 0.5) * slotW, g.fightRng.nextBool() ? 1 : -1));
       }
     }
 
@@ -675,8 +670,8 @@ class _LaneFight extends _ArenaFight {
       addAxis(waves.isOdd, _count, true);
     } else {
       // Ensuite : tirage aléatoire parmi 4 patterns de difficulté équivalente (sans répétition immédiate).
-      var pattern = g.rng.nextInt(4);
-      if (pattern == _lastPattern) pattern = (pattern + 1 + g.rng.nextInt(3)) % 4;
+      var pattern = g.fightRng.nextInt(4);
+      if (pattern == _lastPattern) pattern = (pattern + 1 + g.fightRng.nextInt(3)) % 4;
       _lastPattern = pattern;
       switch (pattern) {
         case 0:
@@ -684,23 +679,23 @@ class _LaneFight extends _ArenaFight {
           final hCount = max(1, _count ~/ 2);
           final vCount = max(1, _count - hCount);
           addAxis(false, hCount, true);
-          addAxis(true, vCount, g.rng.nextBool());
+          addAxis(true, vCount, g.fightRng.nextBool());
         case 1:
           // Assaut parallèle dense sur un seul axe.
-          addAxis(g.rng.nextBool(), min(5, _count + 1), true);
+          addAxis(g.fightRng.nextBool(), min(5, _count + 1), true);
         case 2:
           // Croisement asymétrique (1 ligne d'un axe + rafale de l'autre).
-          final mainVert = g.rng.nextBool();
+          final mainVert = g.fightRng.nextBool();
           addAxis(mainVert, max(2, _count - 1), true);
-          addAxis(!mainVert, 1, g.rng.nextBool());
+          addAxis(!mainVert, 1, g.fightRng.nextBool());
         default:
           // Étau sur les deux bords + ligne ciblant l'hameçon.
-          final vert = g.rng.nextBool();
+          final vert = g.fightRng.nextBool();
           final lo = vert ? a.left : a.top, hi = vert ? a.right : a.bottom;
           final slots = max(3, ((hi - lo) / _band).floor());
           final slotW = (hi - lo) / slots;
-          lanes.add(_Lane(vert, lo + 0.5 * slotW, g.rng.nextBool() ? 1 : -1));
-          lanes.add(_Lane(vert, lo + (slots - 0.5) * slotW, g.rng.nextBool() ? 1 : -1));
+          lanes.add(_Lane(vert, lo + 0.5 * slotW, g.fightRng.nextBool() ? 1 : -1));
+          lanes.add(_Lane(vert, lo + (slots - 0.5) * slotW, g.fightRng.nextBool() ? 1 : -1));
           addAxis(!vert, max(1, _count - 2), true);
       }
     }

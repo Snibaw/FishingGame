@@ -39,6 +39,12 @@ class _Numbered {
 /// Rafale : les Parfait chargent une jauge ; pleine, des ronds numérotés se touchent dans l'ordre, très vite.
 /// Chaque boss y ajoute sa surprise ([_twist]).
 class _BossFight implements _Fight {
+  @override
+  bool get steered => false;
+  @override
+  bool get exclusive => false;
+  @override
+  bool get anywhere => false;
   _BossFight(this.g, this.fish, this.tier, {required this.tutorial, this.harpoonTutorial = false}) : startY = g.hookY {
     if (tutorial) {
       tuto = 1;
@@ -94,12 +100,6 @@ class _BossFight implements _Fight {
   /// Pleine : il est pris. Vide : il s'échappe. Plus de cœurs ni d'air pendant le combat.
   @override
   double capture = 0.35;
-
-  @override
-  bool get counted => false;
-
-  @override
-  void helped(double x) => capture = min(1.0, capture + x);
 
   /// Erreurs du combat : sans aucune, il rapporte une étoile.
   int errors = 0;
@@ -307,20 +307,20 @@ class _BossFight implements _Fight {
     // Points faibles.
     spawnTimer -= dt;
     if (spawnTimer <= 0 && !full && !_leaving && !(hasHarpoon && harpoon >= 1) && points.length < _maxPoints && chargeWarn <= 0 && !(phase == 3 && !_easy && nextCharge <= 0)) {
-      spawnTimer = _gap * (0.8 + g.rng.nextDouble() * 0.4);
+      spawnTimer = _gap * (0.8 + g.fightRng.nextDouble() * 0.4);
       final h = _spanH;
       // Jamais deux ronds proches : un seul doigt ne doit pas pouvoir toucher les deux. Sans place, on attend.
       for (var tries = 0; tries < 20; tries++) {
-        final u = -0.42 + g.rng.nextDouble() * 0.84, v = -0.4 + g.rng.nextDouble() * 0.8;
+        final u = -0.42 + g.fightRng.nextDouble() * 0.84, v = -0.4 + g.fightRng.nextDouble() * 0.8;
         final far = points.every((o) => (Offset(o.u * _len, o.v * h) - Offset(u * _len, v * h)).distance > 120);
         if (far) {
           if (_twist == _Twist.twins) {
             // Un point sur chaque orque, un seul est le bon.
             if (points.isNotEmpty) break;
-            final real = g.rng.nextBool();
+            final real = g.fightRng.nextBool();
             points
               ..add(_WeakPoint(u, v * 0.4, _life, second: real))
-              ..add(_WeakPoint(-u, -v * 0.4, points.last.life, second: !real, fake: true, crack: g.rng.nextDouble() * 2 * pi));
+              ..add(_WeakPoint(-u, -v * 0.4, points.last.life, second: !real, fake: true, crack: g.fightRng.nextDouble() * 2 * pi));
             break;
           }
           points.add(_WeakPoint(u, v, _life));
@@ -368,7 +368,7 @@ class _BossFight implements _Fight {
         // Il ne charge que quand aucun rond n'est affiché : on sait toujours quoi faire.
         if (nextCharge <= 0 && points.isEmpty) {
           chargeWarn = 1.1 - 0.12 * tier;
-          chargeDir = g.rng.nextBool() ? 1 : -1;
+          chargeDir = g.fightRng.nextBool() ? 1 : -1;
           swipeFrom = null;
           Feel.medium();
           g._showBanner(tr('Il charge !', 'It charges!'), 1.0, const Color(0xFFFF8A65));
@@ -406,7 +406,7 @@ class _BossFight implements _Fight {
     var minDist = 100.0;
     // Ordre d'apparition mélangé : le premier rond qui arrive n'est pas forcément le 1.
     final count = _salvoCount;
-    final order = List.generate(count, (i) => i)..shuffle(g.rng);
+    final order = List.generate(count, (i) => i)..shuffle(g.fightRng);
     final maxBorn = 0.25 + (count - 1) * _salvoAppear;
     var deadline = maxBorn;
     for (var i = 1; i <= count; i++) {
@@ -419,7 +419,7 @@ class _BossFight implements _Fight {
       var bestD = -1.0;
       for (var tries = 0; placed == null && tries < 80; tries++) {
         if (tries == 60) minDist *= 0.85;
-        final p = Offset(area.left + g.rng.nextDouble() * area.width, area.top + g.rng.nextDouble() * area.height);
+        final p = Offset(area.left + g.fightRng.nextDouble() * area.width, area.top + g.fightRng.nextDouble() * area.height);
         final d = salvo.isEmpty ? double.infinity : salvo.map((o) => (_salvoPos(o) - p).distance).reduce(min);
         if (d > bestD) {
           bestD = d;
@@ -461,7 +461,7 @@ class _BossFight implements _Fight {
       var best = center;
       var bestD = -1.0;
       for (var i = 0; i < 12; i++) {
-        final p = center + Offset((g.rng.nextDouble() - 0.5) * _len, (g.rng.nextDouble() - 0.5) * _spanH);
+        final p = center + Offset((g.fightRng.nextDouble() - 0.5) * _len, (g.fightRng.nextDouble() - 0.5) * _spanH);
         final d = _inks.isEmpty ? 999.0 : _inks.map((o) => (o.$1 - p).distance).reduce(min);
         if (d > bestD) {
           bestD = d;
@@ -491,7 +491,7 @@ class _BossFight implements _Fight {
     if (_twist == _Twist.tentacles) {
       // Raté : un tentacule vient cacher un coin.
       final free = [for (var i = 0; i < 4; i++) if (!_corners.containsKey(i)) i];
-      if (free.isNotEmpty) _corners[free[g.rng.nextInt(free.length)]] = 9;
+      if (free.isNotEmpty) _corners[free[g.fightRng.nextInt(free.length)]] = 9;
     }
     _miss(text);
   }
@@ -623,7 +623,7 @@ class _BossFight implements _Fight {
       g._floaters.add(_Floater(word, p.dx, p.dy + g.camY - 30,
           perfect ? const Color(0xFFFFD166) : const Color(0xFFFFFFFF),
           big: perfect));
-    } else if (best != null && bestD > 110 && harpoon < 1 && t - lastMissTap > 0.8 && !g.together) {
+    } else if (best != null && bestD > 110 && harpoon < 1 && t - lastMissTap > 0.8 && !g.sharedFight) {
       // Taper loin des points faibles le fait tirer plus fort (une fois par rafale, pas à chaque doigt).
       lastMissTap = t;
       _miss(tr('À côté !', 'Missed!'));
@@ -685,13 +685,11 @@ class _BossFight implements _Fight {
   }
 
   void _win() {
-    if (g.helper) return;
     g._bossOver(fish, won: true, errors: errors);
     g._boss = _LandFight(g, fish, this);
   }
 
   void _lose(String text) {
-    if (g.helper) return;
     // Mode Apex : ni Seconde chance, ni aucune carte qui pèse sur le combat.
     if (g.secondChancesLeft > 0 && !g.stats.apexMode) {
       g.secondChancesLeft--;

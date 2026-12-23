@@ -2,9 +2,12 @@ part of 'dive_game.dart';
 
 /// La plongée à plusieurs.
 ///
-/// Chez l'hôte, rien ne change dans le jeu : l'hameçon vise la moyenne de son doigt et de ceux des invités posés.
-/// Contre un boss, chaque invité joue le même combat sur son téléphone (une copie, qui ne peut ni gagner ni perdre
-/// seule) ; ses réussites remplissent la barre de l'hôte, ses erreurs ne comptent pas.
+/// Chez l'hôte, l'hameçon vise la moyenne de son doigt et de ceux des invités posés.
+///
+/// Contre un boss, il n'y a qu'un combat, celui de l'hôte. Chaque téléphone d'invité le rejoue à l'identique : même
+/// départ, même hasard ([_FightRandom]), puis dans le même ordre chaque image et chaque toucher que l'hôte note dans
+/// son journal ([_FightShare.log]). Les touchers d'un invité partent chez l'hôte, qui les joue et les note comme les
+/// siens. Mêmes cercles aux mêmes endroits au même moment, et une réussite vaut pour tous.
 
 /// Un invité, vu par l'hôte : son doigt, en parts de l'écran.
 class Helper {
@@ -12,13 +15,49 @@ class Helper {
   bool down = false;
 }
 
-/// Ce qu'il faut à un invité pour jouer le même combat que l'hôte.
-const _fightStats = 13;
+/// Un hasard qui donne la même suite sur Android et dans un navigateur.
+class _FightRandom implements Random {
+  _FightRandom(int seed) : _s = seed % 2147483646 + 1;
+  int _s;
+
+  @override
+  double nextDouble() {
+    _s = _s * 48271 % 2147483647;
+    return (_s - 1) / 2147483646;
+  }
+
+  @override
+  int nextInt(int max) => (nextDouble() * max).floor();
+  @override
+  bool nextBool() => nextDouble() < 0.5;
+}
+
+/// Ce qu'il faut pour rejouer un combat.
+class _FightShare {
+  /// Chez l'hôte : le départ du combat en cours, son journal, et ce qui en a déjà été envoyé.
+  Map<String, dynamic> head = const {};
+  final log = <List<Object>>[];
+  int sent = 0;
+  int serial = 0;
+  double time = 0;
+
+  /// Qui tient le geste, les doigts qui guident, et les touchers qui viennent de compter.
+  String? holder;
+  final held = <String, Offset>{};
+  final recent = <(double, String, Offset)>[];
+
+  /// Les touchers des autres, à montrer un instant : (qui, où, quand).
+  final taps = <(String, Offset, double)>[];
+
+  /// Chez l'invité : son nom, celui de l'hôte, le départ reçu, et le journal qui reste à jouer.
+  String me = '', host = '';
+  Map<String, dynamic>? start;
+  final queue = <List<dynamic>>[];
+  int received = 0;
+  double? bar;
+}
 
 extension DiveTeam on DiveGame {
-  /// À plusieurs : toucher à côté ne compte pas.
-  bool get together => helper || helpers.isNotEmpty;
-
   /// Là où l'hameçon veut aller : la moyenne des doigts posés.
   double get aim {
     if (helpers.isEmpty) return targetX;
@@ -42,25 +81,38 @@ extension DiveTeam on DiveGame {
       ..at = clock;
   }
 
-  /// Un invité a réussi un coup contre le boss numéro [serial] : [v] de barre chez lui.
-  void helperScored(String name, int serial, double v) {
-    final fight = _boss;
-    if (fight == null || serial != _fightSerial || !helpers.containsKey(name) || !v.isFinite || v <= 0) return;
-    final gain = min(v, 0.5) * helperGain[helpers.length.clamp(1, helperGain.length) - 1];
-    fight.helped(gain);
-    final h = helpers[name]!;
-    final pct = (gain * 100).round();
-    _floaters.add(_Floater('$name +$pct %', h.x * size.x, camY + (h.y * size.y).clamp(190.0, size.y - 60), const Color(0xFF80DEEA), big: true));
+  /// Chez l'hôte : le toucher d'un invité dans le combat numéro [serial] (« d » posé, « m » glissé, « u » levé).
+  void helperTouch(String name, int serial, String kind, double x, double y) {
+    if (serial != _share.serial || !helpers.containsKey(name) || phase != DivePhase.reeling || paused) return;
+    if (_rageIn > 0 || _bossTutoKey != null || !x.isFinite || !y.isFinite) return;
+    _fightInput(name, kind, Offset(x.clamp(0.0, size.x), y.clamp(0.0, size.y)));
   }
 
-  /// Le combat en cours, pour les invités : numéro, poisson, errant, barre.
-  List<Object>? get _fightShot {
-    final f = hooked, fight = _boss;
-    if (f == null || fight == null || fight is _LandFight) return null;
-    return [_fightSerial, f.s.id, f.wanderer ? 1 : 0, _r2(fight.capture.clamp(0.0, 1.0))];
-  }
-
-  List<num> get _fightConfig => [
+  /// Un combat commence : on en note le départ.
+  void _newFight() {
+    final s = _share;
+    s
+      ..serial = s.serial + 1
+      ..log.clear()
+      ..sent = 0
+      ..time = 0
+      ..holder = null
+      ..held.clear()
+      ..recent.clear()
+      ..taps.clear();
+    sharedFight = false;
+    if (helper) return;
+    final seed = Random().nextInt(2147483000);
+    fightRng = _FightRandom(seed);
+    final f = hooked!;
+    s.head = {
+      'seed': seed,
+      'id': f.s.id,
+      'w': f.wanderer ? 1 : 0,
+      'at': [hookX, hookY, camY, targetX],
+      'second': secondChancesLeft,
+      'tuto': [bossTutoSeen ? 0 : (stats.cards.bossTutorial ? 1 : 0), harpoonTutoSeen ? 0 : (stats.cards.harpoonTutorial ? 1 : 0)],
+      'g': [
         realm,
         stats.apexMode ? 1 : 0,
         stats.cards.bossEase,
@@ -74,71 +126,219 @@ extension DiveTeam on DiveGame {
         stats.temperBonus,
         stats.thermalZone,
         stats.gameSpeed,
-      ];
-
-  /// Met en place, sur un jeu d'invité, le combat de la photo [m].
-  void _startHelperFight(Map<String, dynamic> m) {
-    if (!_ready) _init();
-    final c = m['bf'] as List;
-    final s = speciesById(c[1] as String);
-    hookY = _n((m['h'] as List)[1]);
-    camY = _n(m['c']);
-    hookX = targetX = size.x / 2;
-    final f = SwimmingFish(s, hookX, hookY + 30, 1, s.speed * 0.5, min(s.length * 0.75, size.x * 0.62))..wanderer = c[2] == 1;
-    fishes.add(f);
-    caughtFish.add(f);
-    _startFinalReel();
-    syncBar(_n(c[3]));
+      ],
+    };
   }
 
-  /// La barre de l'hôte, reprise chez l'invité. Les combats qui comptent leurs coups gardent leur compte.
-  void syncBar(double bar) {
+  /// Vrai tant qu'un combat à rejouer est en cours.
+  bool get _sharing => _boss != null && _boss is! _LandFight && phase == DivePhase.reeling;
+
+  void _fightUpdate(double dt) {
+    final s = _share;
+    if (sharedFight != helpers.isNotEmpty) {
+      sharedFight = helpers.isNotEmpty;
+      s.log.add(['t', sharedFight ? 1 : 0]);
+    }
+    // Où sont l'hameçon et la caméra à la première image (ils ont pu bouger depuis le départ du combat).
+    if (s.time == 0) s.head['now'] = [hookX, hookY, camY];
+    s.time += dt;
+    s.log.add(['u', dt]);
+    _boss!.update(dt);
+  }
+
+  /// Un toucher dans le combat, de l'hôte ([who] vide) ou d'un invité : on décide s'il compte, on le note, on le joue.
+  void _fightInput(String who, String kind, Offset at) {
     final fight = _boss;
-    if (fight != null && !fight.counted) fight.capture = bar.clamp(0.05, 0.97);
+    if (fight == null || fight is _LandFight) return;
+    final s = _share;
+    var p = Offset((at.dx * 10).round() / 10, (at.dy * 10).round() / 10);
+    var k = kind;
+    if (fight.steered) {
+      // La moyenne des doigts posés.
+      if (k == 'u') {
+        s.held.remove(who);
+        if (s.held.isNotEmpty) k = 'm';
+      } else {
+        s.held[who] = p;
+      }
+      if (s.held.isNotEmpty) p = s.held.values.reduce((a, b) => a + b) / s.held.length.toDouble();
+    } else if (fight.exclusive) {
+      if (s.holder != null && s.holder != who) return;
+      s.holder = k == 'u' ? null : who;
+    } else if (k == 'd') {
+      // Le même coup donné à deux ne compte qu'une fois : ni raté, ni erreur pour le second.
+      s.recent.removeWhere((r) => s.time - r.$1 > 0.6);
+      if (s.recent.any((r) => r.$2 != who && (fight.anywhere || (r.$3 - p).distance < 45))) return;
+      s.recent.add((s.time, who, p));
+      s.holder = who;
+    } else if (s.holder != null && s.holder != who) {
+      return;
+    }
+    if (k == 'd' && who.isNotEmpty) s.taps.add((who, p, clock));
+    s.log.add([k, p.dx, p.dy, who]);
+    _play(k, p);
   }
 
-  /// Un geste dans un combat : ce qu'il ajoute à la barre part chez l'hôte.
-  void _scored(void Function() act) {
-    final fight = _boss;
-    final before = fight?.capture ?? 0;
-    act();
-    if (helper && fight != null && fight.capture > before) onScore?.call(fight.capture - before);
-  }
-
-  /// Les doigts des autres, posés par-dessus la scène.
-  void _drawMarks(Canvas canvas) {
-    for (final (name, at) in marks) {
-      canvas.drawCircle(at, 19, Paint()..color = const Color(0x3380DEEA));
-      canvas.drawCircle(at, 19, Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5
-        ..color = const Color(0xCC80DEEA));
-      _text(canvas, name, at + const Offset(0, 22), size: 11, center: true, outline: true, color: const Color(0xFFB2EBF2));
+  void _play(String kind, Offset p) {
+    switch (kind) {
+      case 'd':
+        _boss?.down(p);
+      case 'm':
+        _boss?.move(p);
+      case 'u':
+        _boss?.up();
     }
   }
 
-  /// Chez l'hôte : les invités. Pendant la descente, leur marque est à hauteur de l'hameçon.
+  /// La suite du journal à envoyer aux invités, par petits paquets ; null s'il n'y a rien de neuf.
+  Map<String, dynamic>? takeFightLog() {
+    final s = _share;
+    if (helpers.isEmpty || s.sent >= s.log.length || !s.head.containsKey('now')) return null;
+    // Combat déjà fini : inutile de l'apprendre à un nouveau venu.
+    if (s.sent == 0 && !_sharing) return null;
+    final from = s.sent;
+    s.sent = min(s.log.length, from + 100);
+    return {
+      'a': 'k',
+      'n': s.serial,
+      'i': from,
+      if (from == 0) 'head': s.head,
+      'e': s.log.sublist(from, s.sent),
+      // La barre à la fin du paquet, pour rattraper le moindre écart.
+      if (s.sent == s.log.length && _sharing) 'b': _boss!.capture,
+    };
+  }
+
+  /// Un invité arrive : le combat en cours lui est renvoyé depuis le début.
+  void resendFight() => _share.sent = 0;
+
+  // --- Chez l'invité ---
+
+  /// Un paquet du journal de l'hôte.
+  void feedFight(Map<String, dynamic> m) {
+    final s = _share;
+    if (m['n'] != s.start?['n'] || m['i'] != s.received) return;
+    final e = (m['e'] as List).cast<List<dynamic>>();
+    s.queue.addAll(e);
+    s.received += e.length;
+    s.bar = (m['b'] as num?)?.toDouble();
+  }
+
+  int get fightSerial => (_share.start?['n'] as num?)?.toInt() ?? -1;
+
+  /// Mon toucher, montré tout de suite : le combat, lui, attend la réponse de l'hôte.
+  void myTap(String name, Offset at) => _share.taps.add((name, at, clock));
+
+  void _startHelperFight(Map<String, dynamic> m) {
+    if (!_ready) _init();
+    final head = m['head'] as Map<String, dynamic>;
+    final at = (head['at'] as List).map(_n).toList();
+    final s = speciesById(head['id'] as String);
+    hookX = at[0];
+    hookY = at[1];
+    camY = at[2];
+    targetX = at[3];
+    secondChancesLeft = (head['second'] as num).toInt();
+    final tuto = head['tuto'] as List;
+    stats.cards
+      ..bossTutorial = tuto[0] == 1
+      ..harpoonTutorial = tuto[1] == 1;
+    final f = SwimmingFish(s, hookX, hookY + 30, 1, s.speed * 0.5, min(s.length * 0.75, size.x * 0.62))..wanderer = head['w'] == 1;
+    fishes.add(f);
+    caughtFish.add(f);
+    fightRng = _FightRandom((head['seed'] as num).toInt());
+    _startFinalReel();
+    // Ce qui met le jeu en attente chez l'hôte ne se voit pas dans son journal.
+    _rageIn = 0;
+    _slowMo = 0;
+    _bossTutoKey = null;
+    final now = (head['now'] as List).map(_n).toList();
+    hookX = now[0];
+    hookY = now[1];
+    camY = now[2];
+  }
+
+  /// Joue la suite du journal, au rythme de l'hôte ; avec du retard, on rattrape d'un coup.
+  void _replay(double dt) {
+    final s = _share;
+    // Les explications de boss s'affichent chez l'hôte : ici, elles ne retiennent rien.
+    _bossTutoKey = null;
+    if (_boss case final _LandFight land) {
+      land.update(dt);
+      return;
+    }
+    var behind = s.queue.fold(0.0, (a, e) => e[0] == 'u' ? a + _n(e[1]) : a) > 0.2;
+    var budget = dt;
+    var done = 0;
+    for (final e in s.queue) {
+      if (_boss == null || _boss is _LandFight) break;
+      final kind = e[0] as String;
+      if (kind == 'u') {
+        final step = _n(e[1]);
+        if (!behind && step > budget + 0.004) break;
+        budget -= step;
+        behind = behind && budget > -1.5;
+        _boss!.update(step);
+      } else if (kind == 't') {
+        sharedFight = e[1] == 1;
+      } else {
+        final p = Offset(_n(e[1]), _n(e[2]));
+        final who = e[3] as String;
+        if (kind == 'd' && who != s.me) s.taps.add((who.isEmpty ? s.host : who, p, clock));
+        _play(kind, p);
+      }
+      done++;
+    }
+    s.queue.removeRange(0, done);
+    if (s.queue.isEmpty && _sharing && s.bar != null) _boss!.capture = s.bar!;
+  }
+
+  // --- Les autres à l'écran ---
+
+  /// Les doigts posés des autres pendant la descente, et les endroits qu'ils viennent de toucher.
+  void _drawMarks(Canvas canvas) {
+    for (final (name, at) in marks) {
+      _drawMark(canvas, name, at, 1, 19);
+    }
+    final taps = _share.taps;
+    taps.removeWhere((t) => clock - t.$3 > 0.7);
+    for (final (name, at, since) in taps) {
+      final k = ((clock - since) / 0.7).clamp(0.0, 1.0);
+      _drawMark(canvas, name, at, 1 - k, 16 + 20 * k);
+    }
+  }
+
+  void _drawMark(Canvas canvas, String name, Offset at, double alpha, double r) {
+    canvas.drawCircle(at, r, Paint()..color = const Color(0xFF80DEEA).withValues(alpha: 0.22 * alpha));
+    canvas.drawCircle(at, r, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..color = const Color(0xFF80DEEA).withValues(alpha: 0.9 * alpha));
+    if (alpha > 0.4) _text(canvas, name, at + Offset(0, r + 3), size: 11, center: true, outline: true, color: const Color(0xFFB2EBF2));
+  }
+
+  /// Chez l'hôte : les doigts des invités pendant la descente (contre un boss, on voit leurs touchers).
   List<(String, Offset)> get _helperMarks => [
-        for (final e in helpers.entries)
-          if (e.value.down && clock - e.value.at < 1.2)
-            (e.key, Offset(e.value.x * size.x, phase == DivePhase.reeling ? e.value.y * size.y : (hookY - camY + 46).clamp(60.0, size.y - 60))),
+        if (!_sharing)
+          for (final e in helpers.entries)
+            if (e.value.down && clock - e.value.at < 1.2)
+              (e.key, Offset(e.value.x * size.x, phase == DivePhase.reeling ? e.value.y * size.y : (hookY - camY + 46).clamp(60.0, size.y - 60))),
       ];
 }
 
-/// Le combat d'un boss, joué par un invité à la taille de l'écran de l'hôte. Créé à la photo [first] où le combat
-/// apparaît ; [seen] : les explications de boss qu'il connaît déjà.
-DiveGame helperFight(Map<String, dynamic> first, {required Set<String> seen, required void Function(double) onScore}) {
-  final g = (first['g'] as List).map((v) => (v as num).toDouble()).toList();
-  if (g.length < _fightStats) throw const FormatException('combat');
+/// Le combat d'un boss, rejoué chez un invité à la taille de l'écran de l'hôte. Créé au premier paquet [first] du
+/// journal ; les suivants vont dans [DiveTeam.feedFight].
+DiveGame helperFight(Map<String, dynamic> first, {required String me, required String host}) {
+  final head = first['head'] as Map<String, dynamic>;
+  final g = (head['g'] as List).map(_n).toList();
   final cards = CardEffects(const {})
     ..bossEase = g[2]
     ..bossHurt = g[3]
     ..forgeZone = g[4]
     ..gravityGuard = g[5]
     ..starTime = g[6]
-    ..miniGameSpeed = g[7]
-    ..bossTutosSeen = seen;
-  return DiveGame(
+    ..miniGameSpeed = g[7];
+  final game = DiveGame(
     stats: DiveStats(
       diveTime: 60,
       descentSpeed: 4,
@@ -157,8 +357,11 @@ DiveGame helperFight(Map<String, dynamic> first, {required Set<String> seen, req
       gameSpeed: g[12],
     ),
     onEnd: (_) {},
-  )
-    ..helper = true
-    ..onScore = onScore
-    .._helperStart = first;
+  )..helper = true;
+  game._share
+    ..me = me
+    ..host = host
+    ..start = first;
+  game.feedFight(first);
+  return game;
 }

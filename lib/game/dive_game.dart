@@ -434,11 +434,15 @@ class DiveGame extends FlameGame {
   /// Plongée à plusieurs : les invités chez l'hôte ; chez l'invité, son jeu de combat ([helper]).
   final Map<String, Helper> helpers = {};
   bool helper = false;
-  void Function(double)? onScore;
-  Map<String, dynamic>? _helperStart;
-  int _fightSerial = 0;
 
-  /// Les doigts des autres, à dessiner (chez l'hôte : ses invités ; chez l'invité : reçus de l'hôte).
+  /// Le combat se joue à plusieurs : toucher à côté ne compte pas.
+  bool sharedFight = false;
+  final _share = _FightShare();
+
+  /// Le hasard des combats, à part : le même chez l'hôte et ses invités.
+  Random fightRng = Random();
+
+  /// Les doigts des autres, à dessiner (pendant la descente).
   List<(String, Offset)> marks = const [];
   bool _ready = false;
   bool _ended = false;
@@ -897,7 +901,7 @@ class DiveGame extends FlameGame {
         }
         return;
       }
-      _scored(() => _boss!.down(p));
+      _fightInput('', 'd', p);
       return;
     }
     if (phase == DivePhase.descending) {
@@ -979,7 +983,7 @@ class DiveGame extends FlameGame {
       return;
     }
     if (_boss != null) {
-      _scored(() => _boss!.move(p));
+      _fightInput('', 'm', p);
       return;
     }
     if (_seaTuto != null) return;
@@ -1028,7 +1032,7 @@ class DiveGame extends FlameGame {
     } else {
       _pointers.remove(id);
     }
-    if (_rageIn <= 0) _scored(() => _boss?.up());
+    if (_rageIn <= 0) _fightInput('', 'u', Offset.zero);
     if (id == null || id == _powerPointer) _powerPointer = null;
     if (id != null && id == _primary && phase == DivePhase.descending && _tapAt >= 0 && clock - _tapAt < 0.22) {
       // Appui bref : le plongeon. On attend un instant si un double tap peut lancer un pouvoir.
@@ -1309,7 +1313,7 @@ class DiveGame extends FlameGame {
     if (!_ready) {
       _init();
       _frameDirty = true;
-      if (_helperStart case final start?) _startHelperFight(start);
+      if (_share.start case final start?) _startHelperFight(start);
     } else {
       // Fluidité maximale : on suit chaque image de l'écran (60, 90 ou 120 par seconde). Comparer à 1/60 pile
       // en sautait, car deux images arrivent parfois un rien trop tôt.
@@ -3252,10 +3256,10 @@ class DiveGame extends FlameGame {
   }
 
   void _startFinalReel() {
-    _fightSerial++;
     _cleanReel = true;
     final f = _hardest;
     hooked = f;
+    _newFight();
     phase = DivePhase.reeling;
     eclair = false;
     _mastery = null;
@@ -3403,6 +3407,11 @@ class DiveGame extends FlameGame {
       _updateRage(dt);
       return;
     }
+    if (helper) {
+      // Le combat de l'invité n'avance qu'avec ce que l'hôte a joué.
+      _replay(dt);
+      return;
+    }
     if (_boss != null) {
       if (_bossTutoKey != null) {
         _bossTutoTime += dt;
@@ -3423,7 +3432,7 @@ class DiveGame extends FlameGame {
         }
         fight.capture = max(fight.capture, 0.15);
       }
-      _scored(() => _boss!.update(dt));
+      _fightUpdate(dt);
       return;
     }
     for (final f in caughtFish) {

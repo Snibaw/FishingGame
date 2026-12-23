@@ -237,10 +237,15 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   boss, le doigt et la barre de capture, pas ses attaques.
 - **Plongée à plusieurs (`lib/game/team_dive.dart`, `lib/data/team_dive.dart`) :** depuis le direct, un équipier demande
   à plonger avec celui qui pêche ; accepté (3 invités au plus, donc 4 en tout), il dirige avec lui : l'hameçon vise la
-  moyenne des doigts posés. Canne, cartes, pouvoirs et prise sont ceux de l'hôte. Contre un boss, chacun joue le même
-  combat sur son écran avec la même barre : les réussites des invités la remplissent (part réduite), leurs erreurs ne
-  comptent pas, et toucher à côté ne compte plus pour personne. L'invité est payé sur ses propres records, selon la
-  profondeur atteinte (`Player.helpReward`), et chacun gagne de l'XP d'équipage. Pas pendant la plongée de la semaine.
+  moyenne des doigts posés. Canne, cartes et pouvoirs sont ceux de l'hôte.
+  Contre un boss, il n'y a qu'un combat, celui de l'hôte : l'invité le rejoue à l'identique (même hasard, puis chaque
+  image et chaque toucher dans le même ordre). Une réussite vaut pour tous, on voit où les autres touchent, toucher à
+  côté ne compte plus, et le même coup donné à deux n'en fait qu'un. Les gestes tracés ou maintenus se font un joueur à
+  la fois ; là où le doigt fuit un boss, l'hameçon suit la moyenne. **Toute mécanique de boss doit donc tirer son hasard
+  dans `g.fightRng` et ne dépendre que de ses images et touchers** (ni horloge, ni doigt lu ailleurs).
+  La plongée compte pour l'invité comme la sienne (poissons, variantes, mutations, boss, étoiles) avec son bilan ; or,
+  XP et écailles sont calculés sur ses records et la profondeur atteinte (`Player.shareDive`), sans toucher à ses records
+  de profondeur. Chacun gagne de l'XP d'équipage. Pas pendant la plongée de la semaine.
 - **Profil (`lib/state/profile.dart`, `lib/ui/profile_sheet.dart`) :** le marin et le bateau portés (menu Skins, montrés
   ainsi partout chez les équipiers), titre, bateau, équipage, poisson préféré,
   bestiaire et statistiques. Il part avec la sauvegarde en ligne et s'ouvre depuis le classement, l'équipage et le port.

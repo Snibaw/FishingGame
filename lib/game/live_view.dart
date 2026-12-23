@@ -30,7 +30,8 @@ extension DiveLive on DiveGame {
       // « x » : la bulle d'air de cette plongée est déjà donnée.
       'v': stats.weekly ? 1 : 2,
       if (helpers.isNotEmpty) 'u': [for (final e in helpers.entries) if (e.value.down) [e.key, _r2(e.value.x), _r2(e.value.y)]],
-      if (_fightShot case final shot?) ...{'bf': shot, 'g': _fightConfig},
+      // Un combat est en cours : ses invités le rejouent ([takeFightLog]).
+      if (_sharing) 'bf': _share.serial,
       if (friendBubbleUsed) 'x': 1,
       's': [size.x.round(), h.round()],
       'r': realm,
@@ -69,8 +70,7 @@ extension DiveLive on DiveGame {
       if (phase == DivePhase.reeling && boss == null && f != null)
         'y': [_r2(reelFish), _r2(reelZone), _r2(stats.reelZone), _r2(reelProgress), _r2(tension), reelStyle.index, (pulling ? 1 : 0) | (_inverted ? 2 : 0) | (reelPhase2 ? 4 : 0)],
       if (boss != null && f != null) 'b': [_r2(boss.capture.clamp(0.0, 1.0)), _touch?.dx.round(), _touch?.dy.round()],
-      // Le doigt de l'hôte, pour ses invités.
-      if (helpers.isNotEmpty && boss != null && _touch != null) 'j': [_touch!.dx.round(), _touch!.dy.round()],
+
     };
   }
 }
@@ -282,9 +282,11 @@ class _WatchFight implements _Fight {
   @override
   double capture = 0.35;
   @override
-  bool get counted => true;
+  bool get steered => false;
   @override
-  void helped(double x) {}
+  bool get exclusive => false;
+  @override
+  bool get anywhere => false;
   Offset? touch;
   double t = 0;
 

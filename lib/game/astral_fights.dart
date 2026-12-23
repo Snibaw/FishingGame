@@ -4,6 +4,8 @@ part of 'dive_game.dart';
 /// Mécanique de capture des poissons du monde 4 :
 /// Constellation — relie les étoiles numérotées 1, 2, 3… dans l'ordre avant qu'elles s'éteignent !
 class _ConstellationFight extends _HuntFight {
+  @override
+  bool get exclusive => true;
   _ConstellationFight(super.g, super.fish) {
     capture = 0.35;
     _spawnSet();
@@ -26,7 +28,7 @@ class _ConstellationFight extends _HuntFight {
     for (var i = 0; i < _nodeCount; i++) {
       Offset chosen = Offset((left + right) / 2, top + i * 50);
       for (var tries = 0; tries < 50; tries++) {
-        final p = Offset(left + g.rng.nextDouble() * (right - left), top + g.rng.nextDouble() * (bottom - top));
+        final p = Offset(left + g.fightRng.nextDouble() * (right - left), top + g.fightRng.nextDouble() * (bottom - top));
         if (_nodes.every((o) => (o - p).distance >= 74)) {
           chosen = p;
           break;
@@ -117,6 +119,8 @@ class _ConstellationFight extends _HuntFight {
 /// rapprochent ; elles valent plus quand les faisceaux sont serrés. La manta cache un faisceau, ceux de l'astrolabe
 /// changent de sens, le requin plonge tout dans le noir, le corps du serpent ferme peu à peu l'écran.
 class _AstralEclipseFight extends _HuntFight {
+  @override
+  bool get exclusive => true;
   _AstralEclipseFight(super.g, super.fish) {
     capture = 0.36;
     hook = target = Offset(g.size.x / 2, g.size.y * 0.52 + 130);
@@ -196,8 +200,8 @@ class _AstralEclipseFight extends _HuntFight {
     final maxR = min(g.size.x * 0.39, 148.0);
     for (var i = 0; i < _obstacleCount; i++) {
       for (var tries = 0; tries < 40; tries++) {
-        final ang = (i * (2 * pi / _obstacleCount)) + (g.rng.nextDouble() - 0.5) * 0.55;
-        final r = minR + g.rng.nextDouble() * max(10.0, maxR - minR);
+        final ang = (i * (2 * pi / _obstacleCount)) + (g.fightRng.nextDouble() - 0.5) * 0.55;
+        final r = minR + g.fightRng.nextDouble() * max(10.0, maxR - minR);
         final p = Offset(
           (c.dx + cos(ang) * r).clamp(40, g.size.x - 40),
           (c.dy + sin(ang) * r).clamp(185, g.size.y - 55),
@@ -214,8 +218,8 @@ class _AstralEclipseFight extends _HuntFight {
 
   void _spawnStar() {
     for (var tries = 0; tries < 40; tries++) {
-      final ang = g.rng.nextDouble() * 2 * pi;
-      final r = min(g.size.x * 0.34, 108.0) + g.rng.nextDouble() * 38;
+      final ang = g.fightRng.nextDouble() * 2 * pi;
+      final r = min(g.size.x * 0.34, 108.0) + g.fightRng.nextDouble() * 38;
       final p = Offset(
         (_center.dx + cos(ang) * r).clamp(36, g.size.x - 36),
         (_center.dy + sin(ang) * r).clamp(185, g.size.y - 50),
@@ -250,7 +254,7 @@ class _AstralEclipseFight extends _HuntFight {
       _turnIn -= dt;
       if (_turnIn <= 0) {
         // Assez long pour que les rayons balaient tout l'écran avant de repartir.
-        _turnIn = 5.0 + g.rng.nextDouble() * 1.5;
+        _turnIn = 5.0 + g.fightRng.nextDouble() * 1.5;
         _way = -_way;
         _since = 0;
         Feel.medium();

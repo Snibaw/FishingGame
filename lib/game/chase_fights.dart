@@ -96,7 +96,7 @@ class _TrackerFight extends _ArenaFight {
     } else if (_cuts) {
       _nextCut -= dt;
       if (_nextCut <= 0 && _safe <= 0) {
-        _nextCut = 3.6 + g.rng.nextDouble() * 1.6;
+        _nextCut = 3.6 + g.fightRng.nextDouble() * 1.6;
         _warnT = 0.55;
         Feel.medium();
         g._showBanner(tr('Il te fonce dessus !', 'It charges at you!'), 0.9, const Color(0xFFFF8A65));
@@ -129,7 +129,7 @@ class _TrackerFight extends _ArenaFight {
       _nextScale = 0.75;
       var best = hook;
       for (var i = 0; i < 20; i++) {
-        final p = Offset(_area.left + 20 + g.rng.nextDouble() * (_area.width - 40), _area.top + 20 + g.rng.nextDouble() * (_area.height - 40));
+        final p = Offset(_area.left + 20 + g.fightRng.nextDouble() * (_area.width - 40), _area.top + 20 + g.fightRng.nextDouble() * (_area.height - 40));
         final free = _saws.every((s) => (s.$1 - p).distance > 60) && _scales.every((s) => (s.$1 - p).distance > 120);
         if (free && (p - hook).distance > (best - hook).distance) best = p;
         if (free && (p - hook).distance > 190) break;
@@ -396,7 +396,7 @@ class _EyesFight extends _ArenaFight {
     double place() {
       // Jamais collé au joueur : il faut le temps de voir venir.
       for (var i = 0; i < 30; i++) {
-        final a = g.rng.nextDouble() * 4;
+        final a = g.fightRng.nextDouble() * 4;
         if ((_edge(a) - hook).distance > 210 && _eyes.every((e) => (_edge(e.around) - _edge(a)).distance > 130)) return a;
       }
       return hook.dy > g.size.y / 2 ? 0.5 : 2.5;
@@ -576,7 +576,7 @@ class _JawsFight extends _TrackerFight {
     final lo = _gapW / 2 + 14, hi = g.size.x - lo;
     var best = lo, bestScore = double.infinity;
     for (var i = 0; i < 24; i++) {
-      final x = lo + g.rng.nextDouble() * (hi - lo);
+      final x = lo + g.fightRng.nextDouble() * (hi - lo);
       final d = (x - hook.dx).abs();
       final score = d < from ? from - d : max(0.0, d - to);
       if (score < bestScore) {

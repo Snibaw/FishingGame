@@ -1439,45 +1439,52 @@ class Player extends ChangeNotifier {
         blackNacre: nacreEarned);
   }
 
-  /// Ce que je gagne pour avoir plongé avec un ami : sa prise reste à lui, mais je suis payé sur ma meilleure plongée,
-  /// davantage s'il m'emmène plus profond que mon record, moins s'il reste en surface.
-  /// [depth] : la profondeur atteinte, [catches] : les espèces ramenées, [boss] : le combat de la plongée.
-  ({int gold, int xp, int scales, int nacre, int pearls}) helpReward(
-      {required double depth, required List<Species> catches, BossResult? boss, Random? rng}) {
+  /// La plongée d'un ami que j'ai faite avec lui compte comme la mienne : mêmes poissons, mêmes variantes et mutations,
+  /// même boss et mêmes étoiles. Seuls les montants sont les miens : ils viennent de ma meilleure plongée, davantage
+  /// s'il m'emmène plus profond que mon record, moins s'il reste en surface. Mes records de profondeur ne bougent pas.
+  /// [fish] : la prise. [boss] : le combat de la plongée.
+  ({List<Catch> catches, List<BossStar> stars, int pearls, List<String> newBosses}) shareDive(
+      {required double depth, required List<(Species, Variant, Mutation)> fish, BossResult? boss, bool wanderer = false, Random? rng}) {
     rng ??= Random();
-    if (catches.isEmpty && !(boss?.won ?? false)) return (gold: 0, xp: 0, scales: 0, nacre: 0, pearls: 0);
+    if (fish.isEmpty) return (catches: const [], stars: const [], pearls: 0, newBosses: const []);
     final share = (helpShare * depth / max(30.0, worldBest)).clamp(helpLeast, helpMost);
-    final w = world.clamp(0, 3);
+    final w = world.clamp(0, 3), n = fish.length;
     final gold = max(cycleBestGold[w].toDouble(), town.diveGold) * share;
-    final xpBase = max(coop.bestXp[w] * share, xpForLevel(level) * helpXpFloor);
-    final coins = gold >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : gold.round();
-    final earned = (xpBase * crew.xpMult).round();
-    final sc = (max(cycleBestScales[w].toDouble(), town.diveScales) * share).round();
-    _addGold(coins);
-    xp += earned;
-    scales += sc;
-    // Nacre noire : comme si j'avais ramené les mêmes poissons des abysses.
-    var nacre = 0;
-    for (final s in catches.where((s) => s.minDepth >= abyssDepth)) {
-      final mult = 1.0 + constellationBonuses.nacrePct / 100;
-      final got = s.boss
-          ? max(1, ((s.minDepth >= hadalDepth ? 15 : 8) * mult).round())
-          : (rng.nextDouble() < (s.rarity == Rarity.legendaire ? 0.12 : 0.025) * mult ? 1 : 0);
-      nacre += got * (voie == Voie.marchand ? Voie.merchantNacre : 1);
-    }
-    blackNacre += nacre;
-    // Perles : les étoiles que ce combat m'apporte, contre un boss que j'ai déjà atteint.
-    var won = 0;
-    if (boss != null && boss.won) {
-      final s = speciesById(boss.id);
-      if (bossStars.containsKey(s.id) || bestiary.containsKey(s.id) || bestDepthOf(s.world) >= s.minDepth) {
-        final before = pearls;
-        recordBossFight(boss);
-        won = pearls - before;
+    final earned = max(coop.bestXp[w] * share, xpForLevel(level) * helpXpFloor) * crew.xpMult;
+    final shells = max(cycleBestScales[w].toDouble(), town.diveScales) * share;
+    final part = gold / n >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : max(1, (gold / n).round());
+    final catches = [
+      for (final (s, variant, mutation) in fish)
+        registerCatch(Catch(
+          species: s,
+          sizeCm: Catch.roll(s, rng, 1, variant: variant, mutation: mutation).sizeCm,
+          value: part,
+          xp: max(1, (earned / n).round()),
+          scales: max(1, (shells / n).round()),
+          variant: variant,
+          mutation: mutation,
+        )),
+    ];
+    for (final c in catches) {
+      town.noteCatch(c.species.id);
+      if (!c.species.boss) town.addCrates(Zone.at(c.species.minDepth, c.species.world), 4);
+      totalGoldEarned = _safeSum(totalGoldEarned, c.value);
+      cycleGoldEarned = _safeSum(cycleGoldEarned, c.value);
+      if (c.sizeCm > biggestFishCm) {
+        biggestFishCm = c.sizeCm;
+        biggestFishId = c.species.id;
       }
     }
+    totalCatches += catches.length;
+    crew.noteDive(catches: catches, chests: 0, depth: depth, record: worldBest);
+    final newBosses = [
+      for (final c in catches)
+        if (c.species.boss && c.species.id != skeletonId && beatBoss(c.species.id, apex: boss?.apex ?? false)) c.species.name,
+    ];
+    final stars = boss == null ? const <BossStar>[] : recordBossFight(boss);
+    final pearls = wanderer ? beatWanderer() : 0;
     _changed();
-    return (gold: coins, xp: earned, scales: sc, nacre: nacre, pearls: won);
+    return (catches: catches, stars: stars, pearls: pearls, newBosses: newBosses);
   }
 
   /// Ouvre les coffres ramenés : or et écailles, plus généreux en profondeur.
@@ -2661,12 +2668,13 @@ class Player extends ChangeNotifier {
   }
 
   /// Un boss ramené : la première victoire donne un tirage de carte. Renvoie true si c'est la première.
-  bool beatBoss(String id) {
+  /// [apex] : pour le combat d'un ami, son mode à lui et non le mien.
+  bool beatBoss(String id, {bool? apex}) {
     if (id == 'boss_leviathan') _leviathanDay = _dayKey(DateTime.now());
     final first = bossesBeaten.add(id);
     bossWins++;
     if (first) bonusCardPicks++;
-    final firstApex = apexMode && apexBossesBeaten.add(id);
+    final firstApex = (apex ?? apexMode) && apexBossesBeaten.add(id);
     if (firstApex) trophyApexBosses.add(id);
     final bp = constellationBonuses.bossPearls + (firstApex ? apexBossPearls : 0);
     if (bp > 0) pearls += _boostPearls(activeCurses.contains(Curse.sansFilet) ? bp * 1.5 : bp);

@@ -62,6 +62,8 @@ abstract class _ForgeFight extends _HuntFight {
 /// trois coups par pièce. Le crabe-volcan est régulier, le homard donne deux coups rapides et un lent,
 /// la fumée de la murène cache le métal avant le dernier coup.
 class _HammerFight extends _ForgeFight {
+  @override
+  bool get anywhere => true;
   _HammerFight(super.g, super.fish);
 
   int get _kind => bossRank(fish.s).clamp(0, 2);
@@ -245,12 +247,12 @@ class _ChimneyFight extends _ForgeFight {
 
   void _launch(_Chimney v, int i) {
     // Jamais deux fois la même vitesse, pour casser la routine.
-    final rush = (1 + min(0.8, 0.028 * _ramp(28))) * _pace * (0.8 + 0.4 * g.rng.nextDouble());
+    final rush = (1 + min(0.8, 0.028 * _ramp(28))) * _pace * (0.8 + 0.4 * g.fightRng.nextDouble());
     v.speed = rush *
         switch (_kind) {
           0 => 0.34,
           1 => const [0.23, 0.33, 0.46][i],
-          _ => 0.26 + 0.1 * g.rng.nextDouble(),
+          _ => 0.26 + 0.1 * g.fightRng.nextDouble(),
         };
   }
 
@@ -315,11 +317,11 @@ class _ChimneyFight extends _ForgeFight {
       v
         ..v = 0
         ..puff = 1
-        ..rest = _kind == 0 ? 0.9 : 0.35 + 0.5 * g.rng.nextDouble();
-      if (_kind == 2 && g.rng.nextDouble() < 0.4) {
+        ..rest = _kind == 0 ? 0.9 : 0.35 + 0.5 * g.fightRng.nextDouble();
+      if (_kind == 2 && g.fightRng.nextDouble() < 0.4) {
         v
           ..rest = 1.4
-          ..reopen = 0.7 + 0.4 * g.rng.nextDouble();
+          ..reopen = 0.7 + 0.4 * g.fightRng.nextDouble();
       }
       _launch(v, i);
       _good(_kind == 2 ? 0.029 : 0.037, tr('Fermée !', 'Closed!'));
@@ -405,6 +407,8 @@ class _Pulse {
 /// croise le cercle doré, et le battement accélère. Les anneaux du wyrm partent par deux, le cœur de Typhon
 /// saute un battement pour piéger, Surtr fait les deux puis dix battements à fond.
 class _HeartFight extends _ForgeFight {
+  @override
+  bool get anywhere => true;
   _HeartFight(super.g, super.fish);
 
   int get _kind => (bossRank(fish.s) - 13).clamp(0, 2);
@@ -454,7 +458,7 @@ class _HeartFight extends _ForgeFight {
       _beats++;
       _beat = 1;
       Feel.light();
-      final trap = _kind != 0 && _finale <= 0 && _beats > 3 && g.rng.nextDouble() < 0.28;
+      final trap = _kind != 0 && _finale <= 0 && _beats > 3 && g.fightRng.nextDouble() < 0.28;
       pulses.add(_Pulse(_travel, ghost: trap));
       if (!trap && _pairs) pulses.add(_Pulse(_travel)..k = -max(0.25, 0.3 / _rush) / _travel);
       _next = _gap;
