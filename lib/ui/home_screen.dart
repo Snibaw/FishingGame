@@ -570,15 +570,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   },
                 )),
               ),
-                // Zone tactile centrée sur la mer : évite de lancer la pêche en touchant les réglages ou les bords.
-                Positioned(
-                  top: 170,
-                  bottom: 210,
-                  left: 64,
-                  right: 64,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onTap: _dive,
+                // La pêche ne se lance qu'en touchant la mer sous le bateau : au niveau du pont et au-dessus,
+                // on touche les équipiers sans partir à la pêche par erreur.
+                Positioned.fill(
+                  child: LayoutBuilder(
+                    builder: (_, box) => Padding(
+                      // Ligne d'eau à 36 % de la hauteur, puis la coque et les noms qui s'y posent.
+                      padding: EdgeInsets.fromLTRB(64, box.maxHeight * 0.36 + 56, 64, 210),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onTap: _dive,
+                      ),
+                    ),
                   ),
                 ),
                 Positioned.fill(child: CrewDeck(player: player)),
@@ -1214,7 +1217,7 @@ class _CastButton extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             decoration: BoxDecoration(color: const Color(0xCC062B3D), borderRadius: BorderRadius.circular(14)),
-            child: Text(tr('Touche l\'écran pour pêcher', 'Tap the screen to fish'),
+            child: Text(tr('Touche sous le bateau pour pêcher', 'Tap below the boat to fish'),
                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
           ),
         ],
