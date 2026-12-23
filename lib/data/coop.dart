@@ -7,7 +7,7 @@ import '../lang.dart';
 enum CoopKind { banc, silence, commande, lignes, espadons, corde, nautile, lanterne, vannes, ver, signaux, devoreur, orques, decoupe, rafale, fil, moulinet }
 
 /// Les défis des 2ᵉ et 3ᵉ étoiles. La 1ʳᵉ, c'est de réussir le niveau. Le même nom sert au calcul (lib/game/coop/).
-enum StarRule { fast, clean, balanced, low, centre, apart, together, slack, turns, chain, holder, sync, perfect, combo, escaped, meal }
+enum StarRule { fast, clean, balanced, low, centre, apart, together, slack, turns, chain, holder, sync, perfect, combo, escaped, meal, unbroken, forward }
 
 class CoopStar {
   const CoopStar(this.rule, [this.n = 0]);
@@ -34,6 +34,8 @@ class CoopStar {
       StarRule.perfect => tr('Que des « Parfait »', '“Perfect” every time'),
       StarRule.combo => tr('$v coups de 3 poissons d\'un seul trait', '$v slashes of 3 fish at once'),
       StarRule.escaped => tr('Laissez filer $v poissons au plus', 'Let no more than $v fish get away'),
+      StarRule.unbroken => tr('Chaque constellation tracée sans lever le doigt', 'Each constellation drawn without lifting your finger'),
+      StarRule.forward => tr('Personne ne mouline à l\'envers', 'Nobody reels backwards'),
       StarRule.meal => tr('Au moins $v coups au cœur à chaque repas', 'At least $v heart strikes every meal'),
     };
   }
@@ -89,10 +91,10 @@ const coopLevels = [
   CoopLevel(14, CoopKind.corde, Tr('La corde dans la lave', 'The Rope in the Lava'), Tr('La corde est plus courte et les boules de lave plus rapides', 'The rope is shorter and the lava balls faster'), seconds: 75, stars: (CoopStar(StarRule.slack), CoopStar(StarRule.low)), world: 2, speed: 1.2),
   CoopLevel(15, CoopKind.ver, Tr('Le Ver de forge', 'The Forge Worm'), Tr('Touchez les anneaux de votre couleur, dans l\'ordre des numéros. Toucher celui d\'un autre fait perdre', 'Hit the rings of your color, in number order. Touching someone else\'s loses'), seconds: 130, stars: (CoopStar(StarRule.fast, 80), CoopStar(StarRule.turns)), world: 2),
   // --- L'espace ---
-  CoopLevel(16, CoopKind.fil, Tr('Le fil d\'étoiles', 'The Star Thread'), Tr('Reliez du doigt les étoiles de votre couleur dans l\'ordre, sans toucher celles des autres ni les météores', 'Join the stars of your color in order with your finger, avoiding the others\' stars and the meteors'), seconds: 120, stars: (CoopStar(StarRule.clean), CoopStar(StarRule.fast, 55)), world: 3),
+  CoopLevel(16, CoopKind.fil, Tr('Le fil d\'étoiles', 'The Star Thread'), Tr('Reliez du doigt les étoiles de votre couleur dans l\'ordre, sans toucher celles des autres ni les météores', 'Join the stars of your color in order with your finger, avoiding the others\' stars and the meteors'), seconds: 120, stars: (CoopStar(StarRule.unbroken), CoopStar(StarRule.fast, 55)), world: 3),
   CoopLevel(17, CoopKind.signaux, Tr('Les signaux', 'The Signals'), Tr('L\'un voit l\'étoile et la montre, l\'autre la touche. Une erreur et tout recommence', 'One sees the star and points, the other touches it. One mistake and you start over'), seconds: 110, stars: (CoopStar(StarRule.fast, 60), CoopStar(StarRule.chain, 3.5)), world: 3),
   CoopLevel(18, CoopKind.decoupe, Tr('La découpe des étoiles', 'The Star Slash'), Tr('Plus de poissons, plus vite, et plus d\'oursins', 'More fish, faster, and more urchins'), seconds: 80, stars: (CoopStar(StarRule.escaped, 8), CoopStar(StarRule.combo, 6)), world: 3, speed: 1.2),
-  CoopLevel(19, CoopKind.moulinet, Tr('Le grand moulinet', 'The Great Reel'), Tr('Moulinez tous en tournant le doigt. Quand le moulinet vire au rouge, plus personne ne bouge !', 'Reel by circling your finger. When the reel turns red, nobody moves!'), seconds: 100, stars: (CoopStar(StarRule.fast, 65), CoopStar(StarRule.together)), world: 3),
+  CoopLevel(19, CoopKind.moulinet, Tr('Le grand moulinet', 'The Great Reel'), Tr('Moulinez tous en tournant le doigt. Quand le moulinet vire au rouge, plus personne ne bouge !', 'Reel by circling your finger. When the reel turns red, nobody moves!'), seconds: 100, stars: (CoopStar(StarRule.fast, 65), CoopStar(StarRule.forward)), world: 3),
   CoopLevel(20, CoopKind.devoreur, Tr('Le Dévoreur d\'étoiles', 'The Star Eater'), Tr('Il avale l\'un de vous : tenez sa gueule ouverte pendant qu\'il frappe le cœur', 'It swallows one of you: hold its jaws open while they strike the heart'), seconds: 180, stars: (CoopStar(StarRule.meal, 4), CoopStar(StarRule.fast, 110)), world: 3),
 ];
 

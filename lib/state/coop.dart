@@ -206,6 +206,7 @@ class CoopRoom extends ChangeNotifier {
         if (!sameRun) return;
         _posTimer?.cancel();
         phase = CoopPhase.won;
+        run?.wonAt = j['t'] is num ? (j['t'] as num) / 1000 : run?.time();
         onWon?.call((j['level'] as num).toInt(), (j['seed'] as num).toInt());
     }
     notifyListeners();
@@ -213,6 +214,11 @@ class CoopRoom extends ChangeNotifier {
 
   void _taken(Map<String, dynamic> t) {
     final id = t['id'] as String, by = (t['i'] as num).toInt();
+    // Un défi d'étoile manqué : ce n'est pas une prise.
+    if (id.startsWith('z')) {
+      run?.faults.add(id);
+      return;
+    }
     run?.takes[id] = (by, (t['t'] as num) / 1000);
     onTake?.call(id, by);
   }
@@ -243,7 +249,12 @@ class CoopRoom extends ChangeNotifier {
         ..addAll(run!.hooks);
     }
     for (final t in (j['takes'] as List).cast<Map<String, dynamic>>()) {
-      run!.takes[t['id'] as String] = ((t['i'] as num).toInt(), (t['t'] as num) / 1000);
+      final id = t['id'] as String;
+      if (id.startsWith('z')) {
+        run!.faults.add(id);
+      } else {
+        run!.takes[id] = ((t['i'] as num).toInt(), (t['t'] as num) / 1000);
+      }
     }
     final p = j['phase'];
     if (p == 'won' && phase != CoopPhase.won) onWon?.call(number, run!.seed);

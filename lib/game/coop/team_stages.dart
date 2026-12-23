@@ -78,6 +78,11 @@ class RopeStage extends ShoalStage {
   double? _taut;
 
   @override
+  bool broken(StarRule rule) => rule == StarRule.slack
+      ? links.any((l) => (l.$1 == run.me || l.$2 == run.me) && (run.hooks[l.$1] - run.hooks[l.$2]).distance > length * 0.75)
+      : super.broken(rule);
+
+  @override
   void tick(double t) {
     final far = links.any((l) => (l.$1 == run.me || l.$2 == run.me) && (run.hooks[l.$1] - run.hooks[l.$2]).distance > length);
     _taut = far ? _taut ?? t : null;
@@ -148,6 +153,9 @@ class LanternStage extends CoopStage {
   /// Trois perles à la fois, les mêmes chez tous.
   Iterable<int> get _open => Iterable<int>.generate(_pearls.length).where((i) => !run.takes.containsKey('p$i')).take(3);
   int _holder(double t) => (t ~/ _lampTurn) % run.players;
+
+  @override
+  bool earned(CoopStar s, double t) => super.earned(s, t) && (s.rule != StarRule.holder || run.takes.values.every((v) => v.$1 != _holder(v.$2)));
 
   @override
   void tick(double t) {
@@ -247,10 +255,20 @@ class GatesStage extends CoopStage {
 
   bool _isOpen(_Gate g) => run.hooks.any((h) => (h - g.above).distance < _valve || (h - g.below).distance < _valve);
 
-  /// Depuis quand chaque vanne est lâchée : la porte met un instant à retomber, le temps que la nouvelle arrive chez tous.
+  /// Quand un équipier tenait la vanne pour la dernière fois. La porte tombe dès qu'elle est lâchée ; seul le doigt
+  /// d'un autre, qui arrive avec un peu de retard, a un dixième de seconde de marge. La mienne n'en a aucune.
   final Map<_Gate, double> _held = {};
   double _now = 0;
-  bool _passable(_Gate g) => _isOpen(g) || _now - (_held[g] ?? -9) < 0.45;
+  bool _passable(_Gate g) => _isOpen(g) || _now - (_held[g] ?? -9) < 0.12;
+  bool _on(_Gate g, Offset h) => (h - g.above).distance < _valve || (h - g.below).distance < _valve;
+
+  /// Ma place à l'image d'avant : un coup de doigt rapide ne saute pas la porte.
+  Offset? _before;
+  bool _crossed(_Gate g, Offset a, Offset b) {
+    if ((a.dy - g.y) * (b.dy - g.y) >= 0) return false;
+    final x = a.dx + (b.dx - a.dx) * (g.y - a.dy) / (b.dy - a.dy);
+    return !_passable(g) || (x - g.door).abs() > _doorHalf - _touch;
+  }
   bool _solid(_Gate g, Offset p) => (p.dy - g.y).abs() < _wallHalf + _touch && (!_passable(g) || (p.dx - g.door).abs() > _doorHalf - _touch);
 
   /// Une méduse au milieu, puis une de plus en haut et en bas après le premier et le deuxième passage.
@@ -264,9 +282,11 @@ class GatesStage extends CoopStage {
   void tick(double t) {
     _now = t;
     for (final g in _gates) {
-      if (_isOpen(g)) _held[g] = t;
+      if ([for (var i = 0; i < run.players; i++) if (i != run.me) run.hooks[i]].any((h) => _on(g, h))) _held[g] = t;
     }
-    if (_gates.any((g) => _solid(g, run.hook))) return run.hit('mur');
+    final from = _before ?? run.hook;
+    _before = run.hook;
+    if (_gates.any((g) => _solid(g, run.hook) || _crossed(g, from, run.hook))) return run.hit('mur');
     if (_jellies(t).any((j) => (run.hook - j).distance < 20 + _touch)) return run.hit('meduse');
     if (run.hooks.every((h) => _down ? h.dy > _gates[1].y + 25 : h.dy < _gates[0].y - 25)) run.take('g$passed');
     if (passed >= _passes) return run.won();
@@ -369,6 +389,14 @@ class SignalStage extends CoopStage {
   final List<(double, double, double)> _meteors = [];
 
   int get step => run.takes.length;
+
+  @override
+  bool earned(CoopStar s, double t) {
+    if (!super.earned(s, t)) return false;
+    if (s.rule != StarRule.chain) return true;
+    final at = [for (final v in run.takes.values) v.$2]..sort();
+    return [for (var i = 1; i < at.length; i++) at[i] - at[i - 1] <= s.n].every((v) => v);
+  }
   int _toucher(int k) => k % run.players;
   int _shower(int k) => (k + run.players - 1) % run.players;
   Offset _meteor((double, double, double) m, double t) => Offset((m.$1 + m.$3 * t) % (coopW + 120) - 60, m.$2);

@@ -65,6 +65,15 @@ class CoopRun {
 
   bool gone(String id) => takes.containsKey(id) || _asked.contains(id);
 
+  /// Les défis d'étoile manqués par quelqu'un du groupe (« z<défi>.<joueur> »), à part des prises.
+  final Set<String> faults = {};
+  void fault(StarRule rule) => take('z${rule.index}.$me');
+  bool faulted(StarRule rule) => faults.any((f) => f.startsWith('z${rule.index}.'));
+
+  /// Les défis réussis (1 pour la 2ᵉ étoile, 2 pour la 3ᵉ) à [t] secondes, et le moment de la victoire.
+  int Function(double t)? judge;
+  double? wonAt;
+
   void hit(String why) => _end({'a': 'hit', 'why': why});
   void won() => _end({'a': 'won'});
 
@@ -80,8 +89,48 @@ class CoopRun {
 
 /// Un défi : son calcul, son dessin, et ce qu'affiche le haut de l'écran.
 abstract class CoopStage {
-  CoopStage(this.run);
+  CoopStage(this.run) {
+    run.judge = (t) => (earned(run.level.stars.$1, t) ? 1 : 0) | (earned(run.level.stars.$2, t) ? 2 : 0);
+  }
   final CoopRun run;
+
+  /// Le défi est-il réussi, la victoire tombant à [t] ? Se juge sur ce que tout le groupe sait.
+  bool earned(CoopStar s, double t) =>
+      !run.faulted(s.rule) &&
+      switch (s.rule) {
+        StarRule.fast => t <= s.n,
+        StarRule.clean => mistakes == 0,
+        _ => true,
+      };
+
+  /// Ratés qui ne font pas perdre.
+  int get mistakes => 0;
+
+  /// Ce téléphone est-il en train de manquer ce défi ?
+  bool broken(StarRule rule) {
+    final others = [for (var i = 0; i < run.players; i++) if (i != run.me) run.hooks[i]];
+    return switch (rule) {
+      StarRule.low => run.hook.dy < coopH / 2,
+      StarRule.centre => !const Rect.fromLTRB(60, 150, 340, 570).contains(run.hook),
+      StarRule.apart => others.any((h) => (h - run.hook).distance < 50),
+      StarRule.together => others.any((h) => (h - run.hook).distance > 170),
+      _ => false,
+    };
+  }
+
+  /// Chaque image : signale au groupe un défi manqué. Trois secondes pour se placer.
+  void watch(double t) {
+    if (t < 3) return;
+    for (final s in [run.level.stars.$1, run.level.stars.$2]) {
+      if (broken(s.rule)) run.fault(s.rule);
+    }
+  }
+
+  /// L'hameçon est-il posé sous le doigt (défis à toucher) plutôt que poussé ?
+  bool get direct => false;
+  void down(double t) {}
+  void slide(Offset from, Offset to, double t) {}
+  void up(double t) {}
 
   /// Chaque image, une fois parti.
   void tick(double t);

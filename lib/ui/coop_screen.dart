@@ -691,6 +691,7 @@ class _CoopViewState extends State<CoopView> with SingleTickerProviderStateMixin
   /// Le haut de l'écran ne se redessine que lorsque son contenu change.
   final _hud = ValueNotifier<String>('');
   double _scale = 1;
+  Size _size = Size.zero;
   Duration _at = Duration.zero;
   int _count = 4;
 
@@ -734,26 +735,57 @@ class _CoopViewState extends State<CoopView> with SingleTickerProviderStateMixin
       _count = count;
       if (count < 4) count == 0 ? Feel.play(Sfx.plouf) : Feel.light();
     }
-    if (t >= 0 && widget.room.phase == CoopPhase.run) stage.tick(t);
+    if (t >= 0 && widget.room.phase == CoopPhase.run) {
+      stage.watch(t);
+      stage.tick(t);
+    }
     _frame.value++;
     // Le décompte en fait partie : sans lui, l'écran restait figé sur « 4 » jusqu'au départ.
     _hud.value = '$_count|${stage.hint(max(0, t))}|${stage.label(max(0, t))}|${stage.timeLeft(max(0, t)).ceil()}|${(stage.progress(max(0, t)) * 200).round()}|${[for (var i = 0; i < run.players; i++) stage.share(i)]}';
   }
 
-  /// Le doigt pousse l'hameçon sans le cacher : il peut se poser n'importe où.
+  /// Le doigt pousse l'hameçon sans le cacher : il peut se poser n'importe où. Dans les défis à toucher, l'hameçon
+  /// est là où est le doigt.
+  int? _finger;
+  bool get _playing => widget.room.phase == CoopPhase.run && run.time() >= 0;
+  Offset _clamped(Offset p) => Offset(p.dx.clamp(12, coopW - 12), p.dy.clamp(60, coopH - 14));
+  Offset _field(Offset p) => _clamped((p - Offset(_size.width - coopW * _scale, _size.height - coopH * _scale) / 2) / _scale);
+
+  void _press(PointerDownEvent e) {
+    if (!stage.direct || _finger != null || !_playing) return;
+    _finger = e.pointer;
+    run.hooks[run.me] = _field(e.localPosition);
+    stage.down(run.time());
+  }
+
   void _drag(PointerMoveEvent e) {
     if (widget.room.phase != CoopPhase.run) return;
-    final p = run.hook + e.delta / _scale * 1.25;
-    run.hooks[run.me] = Offset(p.dx.clamp(12, coopW - 12), p.dy.clamp(60, coopH - 14));
+    if (!stage.direct) {
+      run.hooks[run.me] = _clamped(run.hook + e.delta / _scale * 1.25);
+    } else if (_finger == e.pointer && _playing) {
+      final from = run.hook;
+      run.hooks[run.me] = _field(e.localPosition);
+      stage.slide(from, run.hook, run.time());
+    }
+  }
+
+  void _release(PointerEvent e) {
+    if (_finger != e.pointer) return;
+    _finger = null;
+    if (_playing) stage.up(run.time());
   }
 
   @override
   Widget build(BuildContext context) => Listener(
         behavior: HitTestBehavior.opaque,
+        onPointerDown: _press,
         onPointerMove: _drag,
+        onPointerUp: _release,
+        onPointerCancel: _release,
         child: Stack(fit: StackFit.expand, children: [
           LayoutBuilder(builder: (_, box) {
             _scale = min(box.maxWidth / coopW, box.maxHeight / coopH);
+            _size = box.biggest;
             return RepaintBoundary(child: CustomPaint(painter: _CoopPainter(this, _frame), size: Size.infinite));
           }),
           SafeArea(child: IgnorePointer(child: ValueListenableBuilder(valueListenable: _hud, builder: (_, _, _) => _top()))),
