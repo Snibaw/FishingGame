@@ -124,128 +124,16 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
           controller: scroll,
           padding: const EdgeInsets.all(16),
           children: [
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                switch (player.world) {
-                  1 => tr('Canne en os', 'Bone rod'),
-                  2 => tr('Canne d\'obsidienne', 'Obsidian rod'),
-                  3 => tr('Canne stellaire', 'Stellar rod'),
-                  _ => tr('Améliorations', 'Upgrades'),
-                },
-                style: Sea.titleStyle,
-              ),
-            ),
+            SheetTitle(switch (player.world) {
+              1 => tr('Canne en os', 'Bone rod'),
+              2 => tr('Canne d\'obsidienne', 'Obsidian rod'),
+              3 => tr('Canne stellaire', 'Stellar rod'),
+              _ => tr('Améliorations', 'Upgrades'),
+            }),
             const SizedBox(height: 12),
-            if (player.bathyscapheStage <= player.world && player.ascensions >= bathyscapheMinAsc.first && player.rodAllMaxed())
-              Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFECEFF1),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFF90A4AE), width: 2),
-                ),
-                child: Row(children: [
-                  const Icon(Icons.lock_rounded, color: Color(0xFF607D8B), size: 22),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(tr('Surcharge de canne', 'Rod overcharge'),
-                          style: const TextStyle(color: Color(0xFF546E7A), fontWeight: FontWeight.w900, fontSize: 15)),
-                      Text(
-                        tr('Demande le bathyscaphe niveau ${player.world + 1} (tu es au ${player.bathyscapheStage}), à partir de ${bathyscapheMinAsc[player.world]} ascensions.',
-                            'Needs bathyscaphe level ${player.world + 1} (you are at ${player.bathyscapheStage}), from ${bathyscapheMinAsc[player.world]} ascensions.'),
-                        style: const TextStyle(color: Color(0xFF546E7A), fontWeight: FontWeight.w800, fontSize: 12),
-                      ),
-                    ]),
-                  ),
-                ]),
-              ),
-            if (player.bathyscapheStage > player.world && player.ascensions >= bathyscapheMinAsc[player.world])
-              Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFFE8EAF6), Color(0xFFE1F5FE)]),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: player.rodAllMaxed() ? const Color(0xFF4527A0) : const Color(0xFF90A4AE),
-                    width: 2,
-                  ),
-                ),
-                child: player.rodAllMaxed()
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(children: [
-                            Expanded(
-                              child: Text(tr('Surcharge de canne', 'Rod overcharge'),
-                                  style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
-                            ),
-                            Text('${player.currentRodOvercharge}/10',
-                                style: const TextStyle(color: Color(0xFF4527A0), fontWeight: FontWeight.w900, fontSize: 14)),
-                          ]),
-                          const SizedBox(height: 6),
-                          for (final line in [
-                            player.currentRodOvercharge >= 10
-                                ? tr('+30 % d\'or', '+30% gold')
-                                : tr('+${player.currentRodOvercharge * 3} % d\'or (+3 % / niv.)', '+${player.currentRodOvercharge * 3}% gold (+3% / lv.)'),
-                            player.currentRodOvercharge >= 10
-                                ? tr('+30 % d\'air', '+30% air')
-                                : tr('+${player.currentRodOvercharge * 3} % d\'air (+3 % / niv.)', '+${player.currentRodOvercharge * 3}% air (+3% / lv.)'),
-                            player.currentRodOvercharge >= 10
-                                ? tr('+30 % de vitesse', '+30% speed')
-                                : tr('+${player.currentRodOvercharge * 3} % de vitesse (+3 % / niv.)', '+${player.currentRodOvercharge * 3}% speed (+3% / lv.)'),
-                            player.currentRodOvercharge >= 10
-                                ? tr('Abysses 2000–4000 m ouverts', 'Abyss 2000–4000 m open')
-                                : tr('Niv. 10 : ouvre 2000–4000 m', 'Lv. 10: opens 2000–4000 m'),
-                          ])
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 2),
-                              child: Text(
-                                line,
-                                style: const TextStyle(
-                                  color: Color(0xFF2E7D32),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                          if (player.currentRodOvercharge < 10) ...[
-                            const SizedBox(height: 8),
-                            SizedBox(
-                              width: double.infinity,
-                              height: 36,
-                              child: FilledButton(
-                                onPressed: player.gold >= player.rodOverchargeCost()
-                                    ? () {
-                                        Feel.play(Sfx.legendaire);
-                                        player.buyRodOvercharge();
-                                      }
-                                    : null,
-                                child: Text(
-                                  tr('Surcharger : ${shortNumber(player.rodOverchargeCost())} or', 'Overcharge: ${shortNumber(player.rodOverchargeCost())} gold'),
-                                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      )
-                    : Row(
-                        children: [
-                          Icon(Icons.lock_rounded, color: Color(0xFF607D8B), size: 22),
-                          SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              tr('Surcharge de canne', 'Rod overcharge'),
-                              style: TextStyle(color: Color(0xFF546E7A), fontWeight: FontWeight.w900, fontSize: 15),
-                            ),
-                          ),
-                        ],
-                      ),
-              ),
+            if (player.ascensions >= bathyscapheMinAsc.first &&
+                (player.bathyscapheStage > player.world ? player.ascensions >= bathyscapheMinAsc[player.world] : player.rodAllMaxed()))
+              _OverchargeTile(player: player),
             for (final u in [...Upgrade.values]..sort((a, b) => a.unlockLevel - b.unlockLevel))
               if (player.upgradeVisible(u) && (player.level >= u.unlockLevel || player.levelOf(u) > 0 || u == Upgrade.coque))
                 _UpgradeTile(player: player, upgrade: u),
@@ -353,13 +241,144 @@ class _UpgradeTile extends StatelessWidget {
         : beyond
             ? tr('${goldBonus(lvl)}  »  ${goldBonus(lvl + 1)} d\'or', '${goldBonus(lvl)}  »  ${goldBonus(lvl + 1)} gold')
             : '${upgrade.effectValue(lvl)}  »  ${upgrade.effectValue(lvl + 1)}${upgrade.effectUnit}';
+    return _Case(
+      art: _upgradeArt[upgrade] ?? 'rod',
+      title: upgrade.label,
+      effect: effect,
+      progress: over ? 1 : lvl / max(1, upgrade.maxLevel),
+      level: over ? '+${lvl - upgrade.maxLevel}' : '$lvl/${upgrade.maxLevel}',
+      hint: _upgradeHint(upgrade),
+      golden: over,
+      isNew: isNew,
+      button: HoldToRepeat(
+        can: () => player.canBuy(upgrade),
+        // La rafale s'arrête en arrivant à la surcharge ; un nouvel appui long continue sans fin.
+        stage: () => player.levelOf(upgrade) >= upgrade.maxLevel,
+        act: () {
+          player.buy(upgrade);
+          Feel.select();
+          Feel.play(Sfx.clic, volume: 0.4);
+        },
+        builder: (onTap) => _CaseButton(
+          onTap: onTap,
+          max: maxed,
+          lock: lock,
+          label: tr('Améliorer · ${_short(cost)}', 'Upgrade · ${_short(cost)}'),
+        ),
+      ),
+    );
+  }
+}
+
+/// La surcharge de la canne du monde choisi, dans la même case que les améliorations.
+class _OverchargeTile extends StatelessWidget {
+  const _OverchargeTile({required this.player});
+
+  final Player player;
+
+  @override
+  Widget build(BuildContext context) {
+    final bathyscaphe = player.bathyscapheStage > player.world;
+    final open = bathyscaphe && player.rodAllMaxed();
+    final lvl = player.currentRodOvercharge;
+    final maxed = lvl >= 10;
+    final cost = player.rodOverchargeCost();
+    String bonus(int level) => '+${level * 3}$pct';
+    return _Case(
+      art: 'rod',
+      title: tr('Surcharge de canne', 'Rod overcharge'),
+      effect: maxed
+          ? tr('${bonus(10)} or, air, vitesse', '${bonus(10)} gold, air, speed')
+          : tr('${bonus(lvl)}  »  ${bonus(lvl + 1)} or, air, vitesse', '${bonus(lvl)}  »  ${bonus(lvl + 1)} gold, air, speed'),
+      progress: lvl / 10,
+      level: '$lvl/10',
+      hint: !bathyscaphe
+          ? tr('À partir de ${bathyscapheMinAsc[player.world]} ascensions', 'From ${bathyscapheMinAsc[player.world]} ascensions')
+          : maxed
+              ? tr('Les abysses (2000–4000 m) sont ouverts', 'The abyss (2000–4000 m) is open')
+              : tr('Au niveau 10, ouvre les 2000–4000 m', 'At level 10, opens 2000–4000 m'),
+      golden: open,
+      button: _CaseButton(
+        onTap: open && !maxed && player.gold >= cost
+            ? () {
+                Feel.play(Sfx.legendaire);
+                player.buyRodOvercharge();
+              }
+            : null,
+        max: maxed,
+        lock: !bathyscaphe
+            ? tr('Bathyscaphe niveau ${player.world + 1}', 'Bathyscaphe level ${player.world + 1}')
+            : !open
+                ? tr('Canne au maximum', 'Rod fully upgraded')
+                : null,
+        label: tr('Surcharger · ${_short(cost)}', 'Overcharge · ${_short(cost)}'),
+      ),
+    );
+  }
+}
+
+/// Le gros bouton d'une case : le prix, « Max », ou le cadenas avec ce qui manque.
+class _CaseButton extends StatelessWidget {
+  const _CaseButton({required this.onTap, required this.max, required this.lock, required this.label});
+
+  final VoidCallback? onTap;
+  final bool max;
+  final String? lock;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+        onPressed: onTap,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: max
+              ? const Text('Max', style: TextStyle(fontSize: 17))
+              : lock != null
+                  // Cadenas : ce qui manque pour l'acheter.
+                  ? Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.lock_rounded, size: 18),
+                      const SizedBox(width: 6),
+                      Text(lock!, style: const TextStyle(fontSize: 17)),
+                    ])
+                  : Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(label, style: const TextStyle(fontSize: 17)),
+                      const SizedBox(width: 6),
+                      const GameIcon('coin', size: 22),
+                    ]),
+        ),
+      );
+}
+
+/// Une case comme au quai : le dessin, le nom et l'effet en haut, une petite phrase, puis le gros bouton.
+class _Case extends StatelessWidget {
+  const _Case({
+    required this.art,
+    required this.title,
+    required this.effect,
+    required this.progress,
+    required this.level,
+    required this.hint,
+    required this.button,
+    this.golden = false,
+    this.isNew = false,
+  });
+
+  final String art, title, effect, level, hint;
+  final double progress;
+  final Widget button;
+
+  /// Surcharge : la case passe à l'or.
+  final bool golden, isNew;
+
+  @override
+  Widget build(BuildContext context) {
     return Stack(clipBehavior: Clip.none, children: [
       Container(
         margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
           color: const Color(0xFFF0FBFB),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: over ? Sea.gold : Sea.border, width: 2.5),
+          border: Border.all(color: golden ? Sea.gold : Sea.border, width: 2.5),
         ),
         // Toutes les cases ont la même taille et le bouton ne bouge jamais, quels que soient les chiffres.
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -369,28 +388,25 @@ class _UpgradeTile extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: over ? const [Color(0xFFFFF8E1), Color(0xFFFFE9AE)] : const [Color(0xFFE2F8FB), Color(0xFFABE4EE)],
+                colors: golden ? const [Color(0xFFFFF8E1), Color(0xFFFFE9AE)] : const [Color(0xFFE2F8FB), Color(0xFFABE4EE)],
               ),
               borderRadius: const BorderRadius.vertical(top: Radius.circular(15.5)),
             ),
             child: Row(children: [
-              GameIcon(_upgradeArt[upgrade] ?? 'rod', size: 66),
+              GameIcon(art, size: 66),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  FitText(upgrade.label, style: const TextStyle(fontFamily: 'serif', fontWeight: FontWeight.w900, color: Sea.ink, fontSize: 19)),
+                  FitText(title, style: const TextStyle(fontFamily: 'serif', fontWeight: FontWeight.w900, color: Sea.ink, fontSize: 19)),
                   FitText(effect, style: const TextStyle(color: Color(0xFF0F8EA0), fontWeight: FontWeight.w900, fontSize: 15)),
                   const SizedBox(height: 4),
                   Row(children: [
                     // En surcharge, la barre reste pleine : la case garde sa taille.
-                    Expanded(child: ProgressLine(value: over ? 1 : lvl / max(1, upgrade.maxLevel), color: over ? Sea.gold : Sea.teal)),
+                    Expanded(child: ProgressLine(value: progress, color: golden ? Sea.gold : Sea.teal)),
                     const SizedBox(width: 8),
                     SizedBox(
                       width: 72,
-                      child: FitText(
-                        over ? '+${lvl - upgrade.maxLevel}' : '$lvl/${upgrade.maxLevel}',
-                        style: TextStyle(color: over ? Sea.coralShadow : Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w800),
-                      ),
+                      child: FitText(level, style: TextStyle(color: golden ? Sea.coralShadow : Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w800)),
                     ),
                   ]),
                 ]),
@@ -400,42 +416,9 @@ class _UpgradeTile extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              FitText(_upgradeHint(upgrade),
-                  align: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w800)),
+              FitText(hint, align: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
-              SizedBox(
-                height: 48,
-                child: HoldToRepeat(
-                  can: () => player.canBuy(upgrade),
-                  // La rafale s'arrête en arrivant à la surcharge ; un nouvel appui long continue sans fin.
-                  stage: () => player.levelOf(upgrade) >= upgrade.maxLevel,
-                  act: () {
-                    player.buy(upgrade);
-                    Feel.select();
-                    Feel.play(Sfx.clic, volume: 0.4);
-                  },
-                  builder: (onTap) => FilledButton(
-                    onPressed: onTap,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: maxed
-                          ? const Text('Max', style: TextStyle(fontSize: 17))
-                          : lock != null
-                              // Cadenas : ce qui manque pour l'acheter.
-                              ? Row(mainAxisSize: MainAxisSize.min, children: [
-                                  const Icon(Icons.lock_rounded, size: 18),
-                                  const SizedBox(width: 6),
-                                  Text(lock, style: const TextStyle(fontSize: 17)),
-                                ])
-                              : Row(mainAxisSize: MainAxisSize.min, children: [
-                                  Text(tr('Améliorer · ${_short(cost)}', 'Upgrade · ${_short(cost)}'), style: const TextStyle(fontSize: 17)),
-                                  const SizedBox(width: 6),
-                                  const GameIcon('coin', size: 22),
-                                ]),
-                    ),
-                  ),
-                ),
-              ),
+              SizedBox(height: 48, child: button),
             ]),
           ),
         ]),
@@ -622,7 +605,7 @@ Future<void> showDiveLoot(BuildContext context,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            FittedBox(fit: BoxFit.scaleDown, child: Text(lootTitle, style: Sea.titleStyle)),
+            SheetTitle(lootTitle),
             if (depth > 0) ...[
               const SizedBox(height: 4),
               Text(tr('REMONTÉ DE ${depth.round()} M', 'BACK FROM ${depth.round()} M'),
@@ -1876,19 +1859,19 @@ class _RegionBand extends StatelessWidget {
 /// Choix du monde : quatre grands paysages, un par monde. Un monde fermé est grisé, avec ce qu'il demande.
 Future<void> showWorldsSheet(BuildContext context, Player player) {
   Feel.play(Sfx.clic);
-  return Navigator.of(context).push<void>(PageRouteBuilder(
-    transitionDuration: const Duration(milliseconds: 300),
-    transitionsBuilder: (_, anim, _, child) => SlideTransition(
-      position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
-      child: child,
+  return showWoodSheet(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => TallSheet(
+      builder: (ctx, scroll) => _WorldsPage(player: player, scroll: scroll),
     ),
-    pageBuilder: (_, _, _) => _WorldsPage(player: player),
-  ));
+  );
 }
 
 class _WorldsPage extends StatelessWidget {
-  const _WorldsPage({required this.player});
+  const _WorldsPage({required this.player, required this.scroll});
   final Player player;
+  final ScrollController scroll;
 
   static const _skies = ['bg_surface', 'ciel_prehistoire', 'ciel_volcan', 'ciel_astral'];
 
@@ -1900,25 +1883,27 @@ class _WorldsPage extends StatelessWidget {
   ]);
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: Sea.cream,
+  Widget build(BuildContext context) => DefaultTextStyle.merge(
         // Jamais la police de base sur cet écran.
-        body: DefaultTextStyle.merge(
-          style: const TextStyle(fontFamily: 'serif'),
-          child: SafeArea(
-            child: ListenableBuilder(
-              listenable: player,
-              builder: (context, _) => Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(children: [
-                    const BackArrow(onDark: false),
-                    Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Mondes', 'Worlds'), style: gameText(26, Sea.title)))),
-                    const SizedBox(width: BackArrow.size),
-                  ]),
-                  const SizedBox(height: 6),
-                  for (var w = 0; w < Player.worldNames.length; w++) Expanded(child: _band(context, w)),
-                ]),
+        style: const TextStyle(fontFamily: 'serif'),
+        child: SafeArea(
+          child: ListenableBuilder(
+            listenable: player,
+            // Les quatre paysages se partagent la hauteur ; le défilement sert à tirer la fenêtre vers le bas.
+            builder: (context, _) => LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                controller: scroll,
+                child: SizedBox(
+                  height: box.maxHeight,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      SheetTitle(tr('Mondes', 'Worlds')),
+                      const SizedBox(height: 8),
+                      for (var w = 0; w < Player.worldNames.length; w++) Expanded(child: _band(context, w)),
+                    ]),
+                  ),
+                ),
               ),
             ),
           ),

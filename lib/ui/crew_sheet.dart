@@ -55,16 +55,25 @@ Future<void> showCrew(BuildContext context, Player player, {int tab = 0}) {
               listenable: Listenable.merge([crew, player]),
               builder: (ctx, _) => Column(children: [
                 _Title(crew: crew),
+                // La barre d'XP et les onglets ne défilent pas.
+                if (crew.joined)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      _Header(crew: crew),
+                      const SizedBox(height: 8),
+                      Tabs(labels: [tr('À bord', 'Aboard'), 'Missions', tr('Niveaux', 'Levels')], selected: t, onTap: (i) => set(() => t = i)),
+                    ]),
+                  ),
                 Expanded(
                   child: ListView(
+                    // Chaque onglet repart du haut.
+                    key: ValueKey(t),
                     padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
                     children: crew.joined
                         ? [
-                            _Header(crew: crew, player: player),
-                            const SizedBox(height: 10),
+                            if (player.crew.chestReady) _ChestButton(player: player),
                             for (final (i, x) in crew.invites.indexed) _InviteCard(crew: crew, invite: x, index: i),
-                            Tabs(labels: [tr('À bord', 'Aboard'), 'Missions', tr('Niveaux', 'Levels')], selected: t, onTap: (i) => set(() => t = i)),
-                            const SizedBox(height: 12),
                             ...switch (t) { 0 => _deck(ctx, player, crew), 1 => _missions(player, crew), _ => _levels(ctx, crew) },
                           ]
                         : _alone(ctx, player, crew),
@@ -233,9 +242,8 @@ Future<void> _invitePlayer(BuildContext context, Crew crew) async {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.crew, required this.player});
+  const _Header({required this.crew});
   final Crew crew;
-  final Player player;
 
   @override
   Widget build(BuildContext context) {
@@ -245,9 +253,18 @@ class _Header extends StatelessWidget {
       const SizedBox(height: 3),
       Text(tr('$left / $need points  ·  +${(crewXpPerLevel * 100 * level).round()}$pct d\'XP pour tous', '$left / $need points  ·  +${(crewXpPerLevel * 100 * level).round()}$pct XP for everyone'),
           textAlign: TextAlign.center, style: _soft.copyWith(fontSize: 12.5)),
-      if (player.crew.chestReady) ...[
-        const SizedBox(height: 8),
-        RopeButton(
+    ]);
+  }
+}
+
+class _ChestButton extends StatelessWidget {
+  const _ChestButton({required this.player});
+  final Player player;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: RopeButton(
           label: tr('Ouvrir le coffre de la semaine', 'Open this week\'s chest'),
           icon: 'chest',
           height: 54,
@@ -257,9 +274,7 @@ class _Header extends StatelessWidget {
             showChestOpening(context, tr('Coffre d\'équipage', 'Crew chest'), gains, big: true);
           },
         ),
-      ],
-    ]);
-  }
+      );
 }
 
 /// La pêche au gros : un poisson géant que tout l'équipage fatigue, chacun pendant ses plongées.
@@ -430,9 +445,6 @@ List<Widget> _missions(Player player, Crew crew) {
         ]),
       );
   return [
-    Text(tr('Un niveau de coop réussi rapporte aussi ${dailyMissionPoints ~/ 2} points (${dailyMissionPoints ~/ 4} s\'il est déjà réussi aujourd\'hui).', 'Clearing a co-op level also earns ${dailyMissionPoints ~/ 2} points (${dailyMissionPoints ~/ 4} if already cleared today).'),
-        textAlign: TextAlign.center, style: _soft),
-    const SizedBox(height: 10),
     if (crew.shared.isNotEmpty) ...[
       title(tr('Tous ensemble, cette semaine', 'All together, this week')),
       // Le géant a sa carte sur le pont.

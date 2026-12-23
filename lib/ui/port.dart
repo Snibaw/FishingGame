@@ -498,7 +498,8 @@ class _SailorRow extends StatelessWidget {
                 );
             return CustomScrollView(controller: scroll, slivers: [
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+                // À gauche, la place de la croix.
+                padding: const EdgeInsets.fromLTRB(36, 16, 16, 6),
                 sliver: SliverToBoxAdapter(
                   child: Row(children: [
                     Expanded(
@@ -868,7 +869,7 @@ Future<void> showExcursionLoot(BuildContext context, ExcursionLoot loot) {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(loot.doubled ? tr('Butin d\'excursion ×2 !', 'Expedition loot ×2!') : tr('Butin d\'excursion', 'Expedition loot'), style: Sea.titleStyle),
+          SheetTitle(loot.doubled ? tr('Butin d\'excursion ×2 !', 'Expedition loot ×2!') : tr('Butin d\'excursion', 'Expedition loot')),
           const SizedBox(height: 14),
           Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 8, children: [
             if (loot.gold > 0) _LootChip(icon: 'coin', text: '+${shortNumber(loot.gold)}'),

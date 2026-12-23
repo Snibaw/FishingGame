@@ -530,7 +530,7 @@ class _AccountState extends State<_Account> {
   Widget build(BuildContext context) {
     final o = Online.instance;
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(o.signedIn ? o.playerName ?? '' : tr('Mon compte', 'My account'), textAlign: TextAlign.center, style: Sea.titleStyle),
+      SheetTitle(o.signedIn ? o.playerName ?? '' : tr('Mon compte', 'My account')),
       if (o.signedIn) Text(_syncState, textAlign: TextAlign.center, style: _hint),
       _group(tr('Compte', 'Account'), [
         if (o.signedIn) ...[
