@@ -16,6 +16,7 @@ import '../game/feel.dart';
 import '../data/endgame.dart' show SkinGoal;
 import '../game/flag_painter.dart';
 import '../game/hook_painter.dart';
+import '../game/live_delta.dart';
 import '../game/scenery.dart';
 import '../game/sprites.dart';
 import '../game/trail_painter.dart';
@@ -51,6 +52,9 @@ class _WatchScreenState extends State<WatchScreen> {
   LiveLink? _link;
   DiveGame? _game;
   Object? _dive;
+
+  /// Reconstitue la photo entière à partir de ce qui a changé.
+  final _merge = LiveMerge();
   Size _screen = Size.zero;
 
   /// Les prises accrochées à la dernière photo, rappelées quand la plongée est finie.
@@ -112,6 +116,7 @@ class _WatchScreenState extends State<WatchScreen> {
     if (!_joined || _screen.isEmpty) return;
     final changed = down != _down;
     _down = down;
+    _game?.localFinger = down ? (p.dx / _screen.width).clamp(0.0, 1.0) : null;
     _finger = Offset((p.dx / _screen.width).clamp(0.0, 1.0), (p.dy / _screen.height).clamp(0.0, 1.0));
     _placeMarks();
     if (changed || DateTime.now().difference(_sent).inMilliseconds > 45) _sendFinger();
@@ -137,7 +142,11 @@ class _WatchScreenState extends State<WatchScreen> {
     if (fight == null || _screen.isEmpty) return;
     if (kind == 'm' && DateTime.now().difference(_moved).inMilliseconds < 40) return;
     if (kind != 'u') _moved = DateTime.now();
-    if (kind == 'd') fight.myTap(fight.myName, p);
+    if (kind == 'd') {
+      fight.myTap(fight.myName, p);
+      // Senti tout de suite, sans attendre la réponse de l'ami.
+      Feel.light();
+    }
     fight.myFinger(kind == 'u' ? null : p);
     _link?.send({'a': 'i', 'n': fight.fightSerial, 'k': kind, 'x': (p.dx * 10).round() / 10, 'y': (p.dy * 10).round() / 10});
   }
@@ -172,14 +181,7 @@ class _WatchScreenState extends State<WatchScreen> {
     final me = Online.instance.playerName ?? '';
     watched
       ..myName = me
-      ..team = (m['tm'] as List?)?.cast<String>() ?? [widget.name, me]
-      ..remotePowers = [
-        for (final p in (m['pw'] as List? ?? const []).cast<List<dynamic>>())
-          PowerSlot(p[0] as String, 1, (p[1] as num).toInt(), (p[5] as num).toDouble())
-            ..timer = (p[2] as num).toDouble()
-            ..timerMax = (p[3] as num).toDouble()
-            ..cooldown = (p[4] as num).toDouble(),
-      ];
+      ..team = (m['tm'] as List?)?.cast<String>() ?? [widget.name, me];
     _fight?.team = watched.team;
     _placeMarks();
     return rebuild;
@@ -305,6 +307,9 @@ class _WatchScreenState extends State<WatchScreen> {
     switch (m['a']) {
       case 'f':
         try {
+          final whole = _merge.apply(m);
+          if (whole == null) return;
+          m = whole;
           final s = m['s'] as List;
           final screen = Size((s[0] as num).toDouble(), (s[1] as num).toDouble());
           final catches = [for (final id in m['q'] as List) for (final f in (m['f'] as List).cast<List<dynamic>>()) if (f[0] == id) f[1] as String];
@@ -320,6 +325,7 @@ class _WatchScreenState extends State<WatchScreen> {
             _screen = screen;
             Sprites.focus((m['r'] as num).toInt());
             _game = watchedDive(m);
+            Feel.ambience(Ambience.fond, world: (m['r'] as num).toInt());
             _last = null;
             _waited = 0;
             rebuild = true;
@@ -327,13 +333,24 @@ class _WatchScreenState extends State<WatchScreen> {
             _game!.watch(m);
           }
           if (_team(m)) rebuild = true;
+          // Ses sons, ses vibrations et ses textes ; contre un boss, le combat rejoué ici fait les siens.
+          for (final e in (m['ev'] as List? ?? const []).cast<List<dynamic>>()) {
+            if (e.first == 't') {
+              _game!.liveText(e);
+            } else if (_fight == null) {
+              Feel.replay(e);
+            }
+          }
+          Feel.scene(boss: m['bf'] != null || m['b'] != null, deep: _game!.liveDeep);
           if (_wantJoin && _joinable && !_joined && !_asked) _join();
           if (rebuild) setState(() {});
         } catch (_) {
           // Photo d'une version trop différente : on attend la suivante.
         }
       case 'gone':
+        _merge.reset();
         if (_game == null) return;
+        Feel.ambience(Ambience.surface, world: crew.player?.world ?? 0);
         setState(() {
           _last = _catches;
           _game = null;
@@ -344,6 +361,8 @@ class _WatchScreenState extends State<WatchScreen> {
         _back();
       // Coupure : le groupe me rend ma place au retour (« joined »), et le combat en cours repart du début.
       case 'cut':
+        _merge.reset();
+        _game?.localFinger = null;
         setState(() {
           _joined = false;
           _asked = false;
@@ -384,6 +403,7 @@ class _WatchScreenState extends State<WatchScreen> {
 
   @override
   void dispose() {
+    Feel.ambience(Ambience.surface, world: crew.player?.world ?? 0);
     _clock.cancel();
     _beat.cancel();
     _earnedTimer?.cancel();

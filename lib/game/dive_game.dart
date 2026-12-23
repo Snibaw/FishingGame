@@ -28,6 +28,7 @@ import 'scenery.dart';
 import 'sprites.dart';
 import 'trail_painter.dart';
 import 'zone_decor.dart';
+import 'live_delta.dart';
 
 part 'apex_rage.dart';
 part 'boss_landing.dart';
@@ -433,6 +434,15 @@ class DiveGame extends FlameGame {
   _LiveFeed? _feed;
   bool get spectating => _feed != null;
 
+  /// Direct, côté plongeur : ce qui a déjà été dit, et l'horloge des routes.
+  final LiveEncoder _encoder = LiveEncoder();
+  final Stopwatch _liveClock = Stopwatch()..start();
+
+  /// Direct, côté spectateur : mon doigt (part de largeur, null s'il est levé), et ce que le sonar du plongeur marque.
+  double? localFinger;
+  int liveSonar = 0;
+  final Set<int> liveNew = {}, liveStar = {}, liveWanted = {};
+
   /// Numéro de cette plongée pour les spectateurs, et le doigt posé, qu'ils voient pendant un boss.
   final int _liveId = Random().nextInt(1 << 30);
 
@@ -640,7 +650,7 @@ class DiveGame extends FlameGame {
   /// Le seul doigt qui guide l'hameçon : le premier posé.
   int? _primary;
   String? get power => slots.isEmpty ? null : slots.first.id;
-  bool _powerOn(String id) => slots.any((p) => p.id == id && p.timer > 0);
+  bool _powerOn(String id) => slots.any((p) => p.id == id && p.timer > 0) || remotePowers.any((p) => p.id == id && p.timer > 0);
 
   /// Après le turbo, on ralentit doucement en restant fantôme un instant.
   double turboTail = 0, _turboPace = 0;
@@ -2359,6 +2369,9 @@ class DiveGame extends FlameGame {
   /// Le plus coriace des poissons accrochés : c'est lui qu'il faut ferrer.
   /// Variante encore jamais attrapée d'une espèce connue (marquée d'une étoile).
   bool _isNewVariant(SwimmingFish f) =>
+      spectating ? liveStar.contains(f.uid) : _isMyNewVariant(f);
+
+  bool _isMyNewVariant(SwimmingFish f) =>
       f.variant != Variant.normal &&
       stats.cards.known.contains(f.s.id) &&
       !stats.cards.knownVariants.contains('${f.s.id}:${f.variant.name}');
@@ -4078,7 +4091,7 @@ class DiveGame extends FlameGame {
           length: f.len, dir: f.dir, wobble: f.wobble, closed: closed, variant: f.variant, mutation: f.s.boss ? Mutation.aucune : f.mutation);
       if (prehistoric && !inBossFight) _drawPrehistoricMarks(canvas, f);
       // Petite étoile : variante encore jamais attrapée d'une espèce connue.
-      if (!inBossFight && stats.cards.sonarLevel >= 2 && _isNewVariant(f)) {
+      if (!inBossFight && (spectating ? liveSonar : stats.cards.sonarLevel) >= 2 && _isNewVariant(f)) {
         _drawNewStar(canvas, Offset(f.x + f.len * 0.35, f.y - f.h * 0.6 - 8));
       }
     }
@@ -4266,9 +4279,9 @@ class DiveGame extends FlameGame {
     }
     // Le poisson recherché porte un repère doré au-dessus de lui, visible même dans le noir.
     final wanted = stats.cards.wanted, ordered = stats.cards.orderSpecies;
-    if ((wanted != null || ordered != null) && phase == DivePhase.descending) {
+    if ((wanted != null || ordered != null || liveWanted.isNotEmpty) && phase == DivePhase.descending) {
       for (final f in fishes) {
-        if ((f.s.id != wanted && f.s.id != ordered) || caughtFish.contains(f) || f.y < camY - 50 || f.y > camY + h + 50) continue;
+        if ((f.s.id != wanted && f.s.id != ordered && !liveWanted.contains(f.uid)) || caughtFish.contains(f) || f.y < camY - 50 || f.y > camY + h + 50) continue;
         _drawWantedPin(canvas, Offset(f.x, f.y - f.h * 0.5 - 10));
       }
     }
@@ -4281,7 +4294,7 @@ class DiveGame extends FlameGame {
       _drawHook(canvas, Offset(hookX, hookY - camY));
     }
     boosts.drawOrbit(canvas, w, h);
-    if (stats.cards.sonar && phase == DivePhase.descending && !boosts.active && _alertT < 0) _drawSonar(canvas, w, h);
+    if ((stats.cards.sonar || liveSonar > 0) && phase == DivePhase.descending && !boosts.active && _alertT < 0) _drawSonar(canvas, w, h);
 
     if (flash > 0) {
       canvas.drawRect(
@@ -4500,12 +4513,15 @@ class DiveGame extends FlameGame {
 
   /// Espèce encore jamais pêchée, ni accrochée pendant cette plongée.
   bool _isNewSpecies(SwimmingFish f) =>
+      spectating ? liveNew.contains(f.uid) : _isMyNewSpecies(f);
+
+  bool _isMyNewSpecies(SwimmingFish f) =>
       !f.s.boss && !f.mount && !stats.cards.known.contains(f.s.id) && !caughtFish.any((c) => c.s.id == f.s.id);
 
   /// Carte « Sonar » : une grosse flèche vers chaque espèce qui manque au bestiaire (la plus proche de chaque,
   /// deux au plus), et une pastille au-dessus du poisson quand il est là. Les variantes ont leur étoile.
   void _drawSonar(Canvas canvas, double w, double h) {
-    final lv = stats.cards.sonarLevel;
+    final lv = spectating ? liveSonar : stats.cards.sonarLevel;
     final hook = Offset(hookX, hookY - camY);
     final range = lv >= 3 ? 1350.0 : 900.0;
     final nearest = <String, (SwimmingFish, double)>{};
@@ -4721,7 +4737,7 @@ class DiveGame extends FlameGame {
     if (_powerOn('gros_hamecon')) {
       canvas.drawCircle(hook, stats.mouthRadius * 2.4, Paint()..color = Color.fromRGBO(255, 209, 102, 0.18 + 0.1 * pulse));
     }
-    final sticky = slots.where((p) => p.id == 'hamecon_collant' && p.timer > 0).firstOrNull;
+    final sticky = [...slots, ...remotePowers].where((p) => p.id == 'hamecon_collant' && p.timer > 0).firstOrNull;
     if (sticky != null) {
       canvas.drawCircle(hook, stats.mouthRadius * sticky.value, Paint()..color = Color.fromRGBO(128, 222, 234, 0.18 + 0.1 * pulse));
     }
@@ -5413,6 +5429,9 @@ class _Floater {
   bool big;
   double age = 0;
 
+  /// Déjà annoncé aux spectateurs.
+  bool told = false;
+
   void reset(String text, double x, double y, Color color, {bool big = false}) {
     this.text = text;
     this.x = x;
@@ -5420,6 +5439,7 @@ class _Floater {
     this.color = color;
     this.big = big;
     age = 0;
+    told = false;
   }
 }
 

@@ -213,6 +213,7 @@ class _SkeletonFight extends _HuntFight {
         bone.done = true;
         if (bone.urchin) {
           errors++;
+          _struck(g.fightWho);
           _hurt(0.06);
           shake = 0.5;
           g.flash = max(g.flash, 0.3);

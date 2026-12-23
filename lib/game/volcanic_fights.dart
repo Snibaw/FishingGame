@@ -159,7 +159,7 @@ class _ThermalForgeFight extends _HuntFight {
   }
 
   @override
-  double get _secondBar => _hits / _goalHits;
+  double get _secondBar => min(1.0, _hits * g.coopGain / _goalHits);
 
   @override
   void onSecondChance() {
@@ -224,13 +224,13 @@ class _ThermalForgeFight extends _HuntFight {
       _flash = 1.0;
       _pause = 0.06;
       _heat = 0;
-      capture = min(1.0, _hits / _goalHits);
+      capture = min(1.0, _hits * g.coopGain / _goalHits);
       Feel.play(Sfx.pieces);
       if (fish.s.boss && _phase > _lastPhase) {
         _lastPhase = _phase;
         g._showBanner(tr('Phase $_phase ! La forge s\'embrase !', 'Phase $_phase! The forge ignites!'), 1.4, const Color(0xFFFF8A65));
       }
-      final done = _hits >= _goalHits;
+      final done = _hits * g.coopGain >= _goalHits;
       _gain(0, done ? tr('Parfait !', 'Perfect!') : tr('Trempe !', 'Quenched!'), Offset(g.size.x / 2, g.size.y * 0.36));
       if (done && _clean && !fish.s.boss) {
         for (final f in g.caughtFish) {
@@ -392,7 +392,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
   }
 
   @override
-  double get _secondBar => _hits / _goalHits;
+  double get _secondBar => min(1.0, _hits * g.coopGain / _goalHits);
 
   @override
   void onSecondChance() {
@@ -442,13 +442,13 @@ class _VolcanicPulseRingFight extends _HuntFight {
       _hits++;
       _flash = 1.0;
       _pause = 0.08;
-      capture = min(1.0, _hits / _goalHits);
+      capture = min(1.0, _hits * g.coopGain / _goalHits);
       Feel.play(Sfx.pieces);
       if (_phase > _lastPhase) {
         _lastPhase = _phase;
         g._showBanner(tr('Phase $_phase ! Plus vite !', 'Phase $_phase! Faster!'), 1.4, const Color(0xFFFF8A65));
       }
-      final done = _hits >= _goalHits;
+      final done = _hits * g.coopGain >= _goalHits;
       _gain(0, done ? tr('Brisé !', 'Broken!') : tr('Touché !', 'Hit!'), Offset(g.size.x / 2, g.size.y * 0.36));
       if (!done) _pickZone();
     } else if (!g.sharedFight) {
@@ -648,7 +648,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
   }
 
   @override
-  double get _secondBar => _hits / _goalHits;
+  double get _secondBar => min(1.0, _hits * g.coopGain / _goalHits);
 
   @override
   void onSecondChance() {
@@ -700,13 +700,13 @@ class _VolcanicReverseRingFight extends _HuntFight {
       _hits++;
       _flash = 1.0;
       _pause = 0.08;
-      capture = min(1.0, _hits / _goalHits);
+      capture = min(1.0, _hits * g.coopGain / _goalHits);
       Feel.play(Sfx.pieces);
       if (_phase > _lastPhase) {
         _lastPhase = _phase;
         g._showBanner(tr('Phase $_phase ! La forge s\'emballe !', 'Phase $_phase! The forge goes wild!'), 1.4, const Color(0xFFFF5252));
       }
-      final done = _hits >= _goalHits;
+      final done = _hits * g.coopGain >= _goalHits;
       _gain(0, done ? tr('Vaincu !', 'Beaten!') : tr('Revers !', 'Reversed!'), Offset(g.size.x / 2, g.size.y * 0.36));
       if (!done) _teleportZone();
       if (_twin) {

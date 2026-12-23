@@ -136,7 +136,35 @@ class Feel {
     }
   }
 
+  /// Plongée regardée : ce que joue le plongeur, à rejouer chez ses spectateurs. Null hors plongée.
+  static List<List<Object>>? echo;
+
+  static void _echo(List<Object> e) {
+    final list = echo;
+    if (list != null && list.length < 16) list.add(e);
+  }
+
+  /// Rejoue un son ou une vibration reçus d'un ami.
+  static void replay(List<dynamic> e) {
+    switch (e) {
+      case ['s', String name]:
+        final s = Sfx.values.where((x) => x.name == name).firstOrNull;
+        if (s != null) play(s);
+      case ['r', String variant]:
+        rare(variant);
+      case ['c', String name]:
+        cry(name);
+      case ['h', 0]:
+        light();
+      case ['h', 1]:
+        medium();
+      case ['h', 2]:
+        heavy();
+    }
+  }
+
   static void play(Sfx s, {double volume = 1}) {
+    _echo(['s', s.name]);
     if (!soundOn || soundVolume <= 0) return;
     try {
       _sounds.play(s.file, volume * soundVolume);
@@ -148,6 +176,7 @@ class Feel {
 
   /// L'annonce d'une variante rare ; le scintillement commun pour le reste.
   static void rare(String variant) {
+    if (_announcedVariants.contains(variant)) _echo(['r', variant]);
     if (!_announcedVariants.contains(variant)) return play(Sfx.rarete);
     if (!soundOn || soundVolume <= 0) return;
     try {
@@ -168,6 +197,7 @@ class Feel {
 
   /// Le cri d'un boss (nom donné par bossCry, lib/data/boss_voices.dart).
   static void cry(String name, {double volume = 1}) {
+    _echo(['c', name]);
     if (!soundOn || soundVolume <= 0) return;
     _loadCry(name)?.then((_) => _sounds.play(name, volume * soundVolume)).catchError((Object _) {});
   }
@@ -339,14 +369,17 @@ class Feel {
   }
 
   static void light() {
+    _echo(['h', 0]);
     if (hapticsOn) HapticFeedback.lightImpact();
   }
 
   static void medium() {
+    _echo(['h', 1]);
     if (hapticsOn) HapticFeedback.mediumImpact();
   }
 
   static void heavy() {
+    _echo(['h', 2]);
     if (hapticsOn) HapticFeedback.heavyImpact();
   }
 

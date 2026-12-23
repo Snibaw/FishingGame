@@ -522,7 +522,7 @@ class _BossFight implements _Fight {
     }
     salvo.remove(best);
     salvoNext++;
-    capture = min(1.0, capture + (g.stats.apexMode ? 0.016 : 0.02) * _bonus / _stamina);
+    capture = min(1.0, capture + (g.stats.apexMode ? 0.016 : 0.02) * _bonus * g.coopGain / _stamina);
     Feel.light();
     Feel.play(Sfx.ferre, volume: 0.4);
     g._floaters.add(_Floater('${best.n}', p.dx, p.dy + g.camY - 30, const Color(0xFFFFD166), big: true));
@@ -553,7 +553,7 @@ class _BossFight implements _Fight {
       // Il faut toucher le point montré.
       if ((pointPos(points.first) - p).distance < 60) {
         points.clear();
-        capture = min(1.0, capture + _perfectGain);
+        capture = min(1.0, capture + _perfectGain * g.coopGain);
         hitFlash = 0.3;
         Feel.medium();
         g._floaters.add(_Floater(tr('Touché !', 'Hit!'), p.dx, p.dy + g.camY - 30, const Color(0xFFFFD166), big: true));
@@ -605,7 +605,7 @@ class _BossFight implements _Fight {
       // À plusieurs, le doré compte un peu en avance : le toucher d'un invité voyage.
       final perfect = best.age / best.life >= perfectFrom - (g.sharedFight ? 0.12 : 0);
       if (perfect) {
-        capture = min(1.0, capture + _perfectGain * (1 + 0.35 * (comboMult - 1)));
+        capture = min(1.0, capture + _perfectGain * g.coopGain * (1 + 0.35 * (comboMult - 1)));
       } else {
         _hurt(0.04);
       }
@@ -655,7 +655,7 @@ class _BossFight implements _Fight {
 
   void _harpoon() {
     harpoon = 0;
-    capture = min(1.0, capture + (g.stats.apexMode ? 0.2 : 0.25) * _bonus / _stamina);
+    capture = min(1.0, capture + (g.stats.apexMode ? 0.2 : 0.25) * _bonus * g.coopGain / _stamina);
     hitFlash = 0.5;
     g.flash = 0.5;
     _shift -= 6;

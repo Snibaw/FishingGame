@@ -67,6 +67,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
       // Un équipier connecté peut vouloir regarder : un signe de vie plus fréquent le découvre vite.
       if (t.tick.isEven && Crew.instance.aboard.isNotEmpty) Crew.instance.beat();
     });
+    Feel.echo = _echo;
     HardwareKeyboard.instance.addHandler(_onKey);
     // Plongée de salon : elle attend que l'équipage soit entré, dix secondes au plus.
     if (_expected.isNotEmpty) {
@@ -95,12 +96,15 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
 
   late final Timer _report;
   late final LiveCast _cast =
-      LiveCast(frame: () => game.liveFrame(), pace: liveFramePace, onCheer: _cheered, onTeam: _team, fast: () => game.helpers.isNotEmpty, more: () => game.takeFightLog());
+      LiveCast(frame: () => game.liveDelta(), fresh: () => game.liveReset(), pace: liveFramePace, onCheer: _cheered, onTeam: _team, fast: () => game.helpers.isNotEmpty, more: () => game.takeFightLog());
 
   /// L'équipier qui demande à plonger avec moi, en attente de ma réponse.
   final ValueNotifier<String?> _asking = ValueNotifier(null);
   Timer? _askTimer;
   final DateTime _start = DateTime.now();
+
+  /// Mes sons et vibrations, repris chez ceux qui regardent.
+  final List<List<Object>> _echo = [];
 
   void _team(Map<String, dynamic> m) {
     if (!mounted) return;
@@ -124,7 +128,10 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
       case 'h' when from is String:
         if (m case {'x': num x, 'y': num y, 'd': num d}) game.helperMoved(from, x.toDouble(), y.toDouble(), d == 1);
       case 'i' when from is String:
-        if (m case {'n': num n, 'k': String k, 'x': num x, 'y': num y}) game.helperTouch(from, n.toInt(), k, x.toDouble(), y.toDouble());
+        if (m case {'n': num n, 'k': String k, 'x': num x, 'y': num y}) {
+          game.helperTouch(from, n.toInt(), k, x.toDouble(), y.toDouble());
+          if (k != 'm') _cast.flush();
+        }
       case 'w' when from is String:
         if (m['id'] case final String id) game.helperPower(from, id);
       case 'left':
@@ -183,6 +190,8 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
 
   @override
   void dispose() {
+    // La plongée suivante a pu commencer avant que cet écran se ferme.
+    if (identical(Feel.echo, _echo)) Feel.echo = null;
     CrashReport.event('retour de plongee');
     CrashReport.now('Hors plongee');
     _report.cancel();

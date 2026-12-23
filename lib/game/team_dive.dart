@@ -89,6 +89,21 @@ extension DiveTeam on DiveGame {
   /// À plusieurs, un geste arrive en retard chez l'hôte : ce qui se joue à l'instant près lui laisse ce temps.
   double get netSlack => sharedFight ? 0.3 : 0;
 
+  /// À plusieurs, chaque réussite remplit la barre un quart de plus qu'en solo, pour tout le monde.
+  double get coopGain => sharedFight ? 1.25 : 1;
+
+  /// Chez l'hôte, à qui la faute : celui nommé par le combat ([by]), celui qui tient le geste, ou celui dont le doigt
+  /// posé est le plus près de l'hameçon (il l'a emmené là). Null si personne.
+  String? culprit(String? by) {
+    if (helpers.isEmpty) return null;
+    final s = _share, hook = Offset(hookX, hookY - camY);
+    var who = by ?? s.holder;
+    if (who == null && s.held.isNotEmpty) {
+      who = s.held.entries.reduce((a, b) => (a.value - hook).distanceSquared <= (b.value - hook).distanceSquared ? a : b).key;
+    }
+    return who == null ? null : (who.isEmpty ? myName : who);
+  }
+
   void helperMoved(String name, double x, double y, bool down) {
     final h = helpers[name];
     if (h == null) return;
@@ -305,11 +320,11 @@ extension DiveTeam on DiveGame {
       land.update(dt);
       return;
     }
-    // On suit l'hôte avec un dixième de seconde d'avance en réserve, pour que les paquets ne fassent pas d'à-coups.
+    // On suit l'hôte avec quelques centièmes de seconde d'avance en réserve, pour que les paquets ne fassent pas d'à-coups.
     final queued = s.queue.fold(0.0, (a, e) => e[0] == 'f' ? a + _n(e[1]) : a);
-    s.budget += dt * (queued > 0.15 ? 1.3 : (queued < 0.05 ? 0.85 : 1.0));
+    s.budget += dt * (queued > 0.09 ? 1.3 : (queued < 0.03 ? 0.85 : 1.0));
     // Trop de retard (arrivée en cours de combat, coupure) : on rattrape d'un coup.
-    if (queued > 0.6) s.budget = queued - 0.1;
+    if (queued > 0.6) s.budget = queued - 0.06;
     var done = 0;
     for (final e in s.queue) {
       if (_boss == null || _boss is _LandFight) break;

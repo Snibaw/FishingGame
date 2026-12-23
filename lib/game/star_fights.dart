@@ -26,6 +26,7 @@ abstract class _StarFight extends _HuntFight {
 
   void _slip(String text, double cost) {
     errors++;
+    _struck();
     _hurt(_isApex ? cost * 1.3 : cost);
     shake = 0.35;
     Feel.heavy();

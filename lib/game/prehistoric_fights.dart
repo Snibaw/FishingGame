@@ -60,7 +60,7 @@ abstract class _HuntFight implements _Fight {
   bool get _midRound => false;
 
   /// Ajoute à la barre, sans dépasser le plein : une erreur ensuite la fait redescendre.
-  void _fill(double x) => capture = min(1.0, capture + x);
+  void _fill(double x) => capture = min(1.0, capture + x * g.coopGain);
 
   void _common(double dt) {
     t += _isApex ? dt * 1.32 : dt;
@@ -93,7 +93,17 @@ abstract class _HuntFight implements _Fight {
   bool get _fatal => fish.s.boss && fish.s.world == 1;
   bool _dead = false;
 
+  /// Le dernier coup reçu (son heure, et le joueur en cause quand le combat le sait).
+  double _struckT = -1;
+  String? _struckBy;
+
+  void _struck([String? by]) {
+    _struckT = t;
+    _struckBy = by;
+  }
+
   void _bitten(String text) {
+    _struck();
     if (_fatal) _dead = true;
     errors++;
     _hurt(_isApex ? 0.25 : 0.20);
@@ -156,7 +166,13 @@ abstract class _HuntFight implements _Fight {
       g.hooked = null;
       Feel.heavy();
       Feel.play(Sfx.echappe);
-      g._showBanner(tr('Il s\'est échappé…', 'It got away…'), 2.2, const Color(0xFFFF8A80));
+      // La faute n'est donnée que si c'est un coup qui a tout fait perdre, pas le temps ni la barre qui fuit.
+      final who = t - _struckT < 0.15 ? g.culprit(_struckBy) : null;
+      if (who == null) {
+        g._showBanner(tr('Il s\'est échappé…', 'It got away…'), 2.2, const Color(0xFFFF8A80));
+      } else {
+        g._showBanner(tr('C\'est la faute de $who !', 'It\'s $who\'s fault!'), 3.5, const Color(0xFFFF8A80));
+      }
       g.phase = DivePhase.ascending;
       return true;
     }
