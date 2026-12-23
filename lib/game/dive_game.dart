@@ -4032,7 +4032,7 @@ class DiveGame extends FlameGame {
     boosts.drawSpeed(canvas, w, h);
     if (boosts.inRoom) {
       boosts.drawRoom(canvas, w, h);
-      canvas.drawLine(Offset(hookX, 0), Offset(hookX, hookY - camY - 12), Paint()..color = const Color(0xCCFFFFFF)..strokeWidth = 1.2);
+      canvas.drawLine(Offset(hookX + hookEye.dx, 0), Offset(hookX, hookY - camY) + hookEye, Paint()..color = const Color(0xCCFFFFFF)..strokeWidth = 1.2);
       _drawHook(canvas, Offset(hookX, hookY - camY));
     }
     boosts.drawOrbit(canvas, w, h);

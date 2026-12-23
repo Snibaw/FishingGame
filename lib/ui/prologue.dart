@@ -286,7 +286,7 @@ class _FilmPainter extends CustomPainter {
 
     // L'hameçon file vers le milieu de l'écran.
     final sink = Curves.easeInOut.transform(((t - 2.6) / 2.6).clamp(0.0, 1.0));
-    final hook = Offset(tip.dx + (w / 2 - tip.dx) * dive + sin(t * 2.3) * 6 * dive, tip.dy + 26 + (h * 0.42 - tip.dy - 26) * sink);
+    final hook = Offset(tip.dx + (w / 2 - tip.dx) * dive + sin(t * 2.3) * 6 * dive, tip.dy + 46 + (h * 0.42 - tip.dy - 46) * sink);
 
     // Les poissons croisés, de plus en plus vite.
     for (final (id, at, x, dir) in _passing) {
@@ -322,7 +322,7 @@ class _FilmPainter extends CustomPainter {
     }
 
     // La ligne, l'hameçon et sa lumière.
-    canvas.drawLine(tip, hook, Paint()..color = const Color(0xAAFFFFFF)..strokeWidth = 1.4);
+    canvas.drawLine(tip, hook + hookEye, Paint()..color = const Color(0xAAFFFFFF)..strokeWidth = 1.4);
     if (dive > 0) {
       canvas.drawRect(
         Offset.zero & size,
