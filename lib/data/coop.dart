@@ -42,7 +42,7 @@ const coopLevels = [
   CoopLevel(7, CoopKind.silence, Tr('La descente des anciens', 'The Ancient Descent'), Tr('Descendez tous sans toucher un seul poisson, plus vite qu\'en mer', 'Everyone goes down without touching a fish, faster than at sea'), seconds: 65, world: 1, speed: 1.04),
   CoopLevel(8, CoopKind.coffre, Tr('Le coffre lourd', 'The Heavy Chest'), Tr('Il faut deux hameçons pour le monter. Les autres, ou l\'un des deux, chassent les prédateurs', 'It takes two hooks to lift it. The others, or one of you, chase off predators'), seconds: 110, world: 1),
   CoopLevel(9, CoopKind.lignes, Tr('La charge du Mosasaure', 'The Mosasaur\'s Charge'), Tr('Des lignes rouges plus nombreuses : laissez-vous de la place', 'More red lines: leave each other room'), seconds: 65, world: 1, speed: 1.15),
-  CoopLevel(10, CoopKind.nautile, Tr('Le Nautile-Forteresse', 'The Fortress Nautilus'), Tr('Il regarde l\'un de vous : les autres frappent dans son dos', 'It stares at one of you: the others strike from behind'), seconds: 150, world: 1),
+  CoopLevel(10, CoopKind.nautile, Tr('Le Nautile-Forteresse', 'The Fortress Nautilus'), Tr('Il poursuit l\'un de vous et tire très loin : sortez de son jet, les autres frappent dans son dos', 'It chases one of you and shoots very far: get out of its jet while the others strike from behind'), seconds: 120, world: 1),
   // --- Les volcans ---
   CoopLevel(11, CoopKind.lanterne, Tr('La lanterne', 'The Lantern'), Tr('Un seul d\'entre vous éclaire, et la lanterne change de main', 'Only one of you has light, and the lantern changes hands'), seconds: 90, world: 2),
   CoopLevel(12, CoopKind.vannes, Tr('Les vannes', 'The Sluice Gates'), Tr('Une porte reste ouverte tant qu\'un hameçon est sur sa vanne. Passez tous, cinq fois', 'A gate stays open while a hook is on its valve. All get through, five times'), seconds: 130, world: 2),
@@ -89,7 +89,7 @@ String coopLossText(String why) => switch (why) {
       'mur' => tr('Coincé contre la vanne', 'Caught by the gate'),
       'predateur' => tr('Un prédateur a atteint le coffre', 'A predator reached the chest'),
       'boss' => tr('Le boss touché', 'Touched the boss'),
-      'machoire' => tr('Happé par la mâchoire', 'Snapped by the jaws'),
+      'machoire' => tr('Touché par son jet', 'Hit by its jet'),
       'anneau' => tr('Le mauvais anneau', 'Wrong ring'),
       'etoile' => tr('La mauvaise étoile', 'Wrong star'),
       'acide' => tr('Une bulle d\'acide', 'An acid bubble'),
