@@ -262,6 +262,9 @@ class _CardsBodyState extends State<_CardsBody> {
         if (p.oaths.contains(Oath.mainLegere))
           Text(tr('Défi Main légère : ${Oath.lightHandSlots} cartes au maximum', 'Light Hand challenge: ${Oath.lightHandSlots} cards at most'),
               style: const TextStyle(color: Color(0xFFFFE08A), fontSize: 13, fontWeight: FontWeight.w800)),
+        if (p.powersBlockedBy case final name?)
+          Text(tr('Pouvoirs coupés par le défi $name', 'Powers turned off by the $name challenge'),
+              style: const TextStyle(color: Color(0xFFFFE08A), fontSize: 13, fontWeight: FontWeight.w800)),
         const SizedBox(height: 10),
         Row(children: [
           _power(p.equippedPower),

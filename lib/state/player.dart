@@ -907,6 +907,13 @@ class Player extends ChangeNotifier {
           (equippedPower2!, cardLevel(equippedPower2!)),
       ];
 
+  /// Le défi qui coupe les pouvoirs en ce moment, ou null. Ils restent équipés : ils reviennent dès qu'il s'arrête.
+  String? get powersBlockedBy => activeCurses.contains(Curse.sansFilet)
+      ? Curse.sansFilet.label
+      : oaths.contains(Oath.mainsNues)
+          ? Oath.mainsNues.label
+          : null;
+
   /// Caractéristiques recalculées à neuf : l'appelant peut modifier leurs effets sans toucher au reste du jeu.
   DiveStats freshStats() {
     _cachedStats = null;

@@ -597,9 +597,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final p = player;
     final depths = p.availableStartDepths.length > 1;
     final baits = [?p.bait, ?p.bait2];
-    if (!depths && p.ascensions < 6 && baits.isEmpty && p.oaths.isEmpty) return null;
+    if (!depths && p.ascensions < 6 && baits.isEmpty && p.oaths.isEmpty && p.powersBlockedBy == null) return null;
     final n = p.activeCurses.length;
     final parts = [
+      if (p.powersBlockedBy != null && p.divePowers.isNotEmpty) tr('Sans pouvoirs', 'No powers'),
       if (depths) tr('Départ ${p.startDepth.round()} m', 'Start ${p.startDepth.round()} m'),
       if (n > 0) tr('$n défi${n > 1 ? 's' : ''}', '$n challenge${n > 1 ? 's' : ''}'),
       if (p.apexMode) 'Apex',
