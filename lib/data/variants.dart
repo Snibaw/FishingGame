@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import '../lang.dart';
 import 'species.dart';
+import 'zones.dart';
 
 /// Variantes de couleur d'un poisson (façon shiny). Une seule par poisson.
 /// [chance] : probabilité de base à chaque poisson qui apparaît.
@@ -118,10 +119,21 @@ enum ChestTier {
   final int scales;
 }
 
+/// L'or d'un poisson selon sa difficulté (la profondeur où l'espèce apparaît) : ×1,5 en surface, ×0,2 à partir de
+/// 3 000 m, en courbe pour qu'un poisson plus profond reste plus rentable. Les boss ne sont pas touchés.
+double fishGoldCurve(Species s) => s.boss ? 1 : 1.5 * pow(0.2 / 1.5, min(s.minDepth, 3000) / 3000).toDouble();
+
+/// Poissons des mondes engloutis (mondes 5 à 8), monde par monde : sans ce facteur ils vaudraient moins que ceux des
+/// mondes normaux. L'échelle des huit mondes doit toujours monter.
+const sunkenFishGold = [96.0, 19.0, 23.0, 26.0];
+
+/// Le prix propre d'une espèce, avant la courbe [fishGoldCurve] : ce n'est pas la part du boss des variantes.
+double ownGold(Species s) => !s.boss && s.minDepth >= abyssDepth ? s.value * sunkenFishGold[s.world] : s.value.toDouble();
+
 /// Valeur de base (en or, avant taille et bonus) d'une espèce dans une variante : une part du boss au-dessus,
 /// jamais moins que l'ancien multiplicateur (on ne baisse jamais un gain).
 double variantValue(Species s, Variant v) =>
-    v == Variant.normal || s.boss ? s.value.toDouble() : max(bossAbove(s).value * v.bossShare, s.value * v.valueMult);
+    v == Variant.normal || s.boss ? ownGold(s) : max(bossAbove(s).value * v.bossShare, ownGold(s) * v.valueMult);
 
 /// Même principe pour l'XP.
 double variantXp(Species s, Variant v) =>

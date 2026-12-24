@@ -28,7 +28,7 @@ Future<void> showAquarium(BuildContext context, Player player) {
   final s = allSpecies.first;
   final forms = [
     for (final v in Variant.values)
-      _Form(v.label, v == Variant.normal ? 1 : v.chance, variantValue(s, v) / s.value, variant: v),
+      _Form(v.label, v == Variant.normal ? 1 : v.chance, variantValue(s, v) / ownGold(s), variant: v),
   ];
   final mutations = [
     _Form(tr('Normale', 'Normal'), 1, 1),

@@ -768,7 +768,7 @@ class _SpeciesPage extends StatelessWidget {
           const SizedBox(width: 8),
           fact('rank_size', tr('Ton record', 'Your record'), '${e.bestSize.round()} cm'),
           const SizedBox(width: 8),
-          fact('coin', tr('Prix moyen', 'Average price'), shortNumber(s.value)),
+          fact('coin', tr('Prix moyen', 'Average price'), shortNumber(max(1, (ownGold(s) * fishGoldCurve(s)).round()))),
         ]),
         const SizedBox(height: 10),
         Text(
