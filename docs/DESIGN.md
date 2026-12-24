@@ -295,7 +295,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   ainsi partout chez les équipiers), titre, bateau, équipage, poisson préféré,
   bestiaire et statistiques. Il part avec la sauvegarde en ligne et s'ouvre depuis le classement, l'équipage et le port.
 - **Bulle de boss :** quand un boss est ramené, une bulle grimpe de rang pendant la remontée (7 rangs, affichés ×2 à
-  ×1000) et multiplie toute la pêche : or, écailles, et l'XP entre ×1 et ×5. Ni coffres, ni perles, ni nacre noire. Une
+  ×1000) et multiplie toute la pêche : or, écailles, et l'XP sans plafond (jamais sous le gain normal). Ni coffres, ni perles, ni nacre noire. Une
   seule bulle par pêche. Ce que le joueur voit n'est pas ce qu'il touche (demande de Romain, 24/12) : le vrai gain est
   le chiffre affiché divisé par 10, et les chances affichées sont plus rares que les vraies. Table dans
   `lib/data/bubble.dart` (moyenne ×1,19, au moins Épique après 10 bulles en dessous). Les références du port, de la

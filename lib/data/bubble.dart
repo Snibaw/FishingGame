@@ -32,10 +32,8 @@ const bubbleTiers = [
 /// Premier rang « gros coup » : après [bubblePityMax] bulles en dessous, la suivante l'atteint d'office.
 const bubbleEpic = 3, bubblePityMax = 10;
 
-/// L'XP suit la bulle sans jamais descendre sous le gain normal ni dépasser ce plafond.
-const bubbleXpMin = 1.0, bubbleXpMax = 5.0;
-
-double bubbleXp(int tier) => bubbleTiers[tier].real.clamp(bubbleXpMin, bubbleXpMax).toDouble();
+/// L'XP suit la bulle en entier, sans plafond (Romain, 24/12), mais ne descend jamais sous le gain normal.
+double bubbleXp(int tier) => max(1.0, bubbleTiers[tier].real);
 
 /// Tire un rang. [pity] : bulles d'affilée sous Épique. [boost] : Épique et mieux plus fréquents (quitte ou double).
 int rollBubble(Random rng, {int pity = 0, double boost = 1}) {
