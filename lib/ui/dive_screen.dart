@@ -100,9 +100,6 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
   late final LiveCast _cast =
       LiveCast(frame: () => game.liveDelta(), fresh: () => game.liveReset(), pace: liveFramePace, onCheer: _cheered, onTeam: _team, fast: () => game.helpers.isNotEmpty, more: () => game.takeFightLog());
 
-  /// L'équipier qui demande à plonger avec moi, en attente de ma réponse.
-  final ValueNotifier<String?> _asking = ValueNotifier(null);
-  Timer? _askTimer;
   final DateTime _start = DateTime.now();
 
   /// Mes sons et vibrations, repris chez ceux qui regardent.
@@ -113,13 +110,10 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     if (!mounted) return;
     final from = m['from'];
     switch (m['a']) {
-      case 'ask' when from is String && !game.stats.weekly && Crew.instance.salonMates.contains(from):
-        _accept(from, true);
-      case 'ask' when from is String && !game.stats.weekly:
-        Feel.play(Sfx.clic);
-        _asking.value = from;
-        _askTimer?.cancel();
-        _askTimer = Timer(const Duration(seconds: 15), () => _asking.value = null);
+      // Seuls ceux de mon groupe de coop plongent avec moi. Aux autres (une version d'avant le demande encore
+      // depuis « Regarder en direct »), c'est non sans me déranger.
+      case 'ask' when from is String:
+        _accept(from, !game.stats.weekly && Crew.instance.salonMates.contains(from));
       // Ceux que j'ai acceptés à la plongée d'avant.
       case 'crew' when !game.stats.weekly:
         for (final name in (m['names'] as List).cast<String>()) {
@@ -142,14 +136,6 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
         if (game.helpers.remove(from) != null && !_over) showAppNote(tr('$from a quitté la pêche', '$from left the fishing'), seconds: 4);
         game.marks = const [];
     }
-  }
-
-  void _answer(bool yes) {
-    final name = _asking.value;
-    if (name == null) return;
-    _askTimer?.cancel();
-    _asking.value = null;
-    _accept(name, yes);
   }
 
   void _accept(String name, bool yes) {
@@ -206,8 +192,6 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     CrashReport.now('Hors plongee');
     _report.cancel();
     _cast.dispose();
-    _askTimer?.cancel();
-    _asking.dispose();
     _waitTimer?.cancel();
     _waiting.dispose();
     _cheerTimer?.cancel();
@@ -254,29 +238,6 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
                   ]);
                 },
               ),
-            ),
-          ),
-          // Une demande pour plonger avec moi : la plongée continue pendant que je réponds.
-          Positioned(
-            left: 20,
-            right: 20,
-            bottom: MediaQuery.paddingOf(context).bottom + 80,
-            child: ValueListenableBuilder(
-              valueListenable: _asking,
-              builder: (_, name, _) => name == null
-                  ? const SizedBox.shrink()
-                  : Parchment(
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text(tr('$name veut plonger avec toi', '$name wants to dive with you'),
-                            textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16)),
-                        const SizedBox(height: 10),
-                        Row(children: [
-                          Expanded(child: RopeButton(label: tr('Refuser', 'Decline'), height: 46, fontSize: 16, onTap: () => _answer(false))),
-                          const SizedBox(width: 10),
-                          Expanded(child: RopeButton(label: tr('Accepter', 'Accept'), height: 46, fontSize: 16, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => _answer(true))),
-                        ]),
-                      ]),
-                    ),
             ),
           ),
           Positioned.fill(

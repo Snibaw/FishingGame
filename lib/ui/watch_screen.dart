@@ -375,6 +375,11 @@ class _WatchScreenState extends State<WatchScreen> {
           _down = false;
         });
       case 'joined':
+        // Hors coop on ne fait que regarder : le direct garde pourtant sa place à qui a plongé avec lui sans la rendre.
+        if (!widget.salon) {
+          _link?.send({'a': 'leave'});
+          return;
+        }
         setState(() {
           _joined = m['ok'] == true;
           _asked = false;
@@ -543,7 +548,7 @@ class _WatchScreenState extends State<WatchScreen> {
                 padding: const EdgeInsets.only(bottom: 6),
                 child: _Pill(tr('Accroché : ${_names(_catches)}', 'Hooked: ${_names(_catches)}')),
               ),
-            if (game != null && _joinable && !_joined)
+            if (game != null && widget.salon && _joinable && !_joined)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: RopeButton(

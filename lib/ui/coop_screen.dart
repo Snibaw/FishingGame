@@ -69,12 +69,13 @@ class _CoopScreenState extends State<CoopScreen> {
   bool get _enough => _playing >= 2;
 
   /// Le chef lance : je le suis en direct. Si c'est moi, ma plongée commence.
-  Future<void> _follow() async {
+  /// [asked] : par le bouton « Rejoindre la pêche », même quand elle a été lancée sans moi.
+  Future<void> _follow({bool asked = false}) async {
     final d = room.diving;
     if (d == null || d.n == _dived || _away || !mounted || ModalRoute.of(context)?.isCurrent != true) return;
     _dived = d.n;
     // Parti sans moi : je peux encore la rejoindre avec le bouton.
-    if (d.by != room.me && !(d.names?.contains(room.me) ?? true)) return;
+    if (!asked && d.by != room.me && !(d.names?.contains(room.me) ?? true)) return;
     _away = true;
     _fished = true;
     try {
@@ -347,7 +348,7 @@ class _CoopScreenState extends State<CoopScreen> {
           if (diving != null && diving.by != room.me)
             RopeButton(label: tr('Rejoindre la pêche', 'Join the fishing'), serif: true, height: 56, fontSize: 20, onTap: () {
               _dived = 0;
-              unawaited(_follow());
+              unawaited(_follow(asked: true));
             })
           else if (room.lead) ...[
             RopeButton(label: tr('Lancer le niveau ${level.number}', 'Start level ${level.number}'), serif: true, height: 54, fontSize: 20, onTap: ready ? room.start : null),

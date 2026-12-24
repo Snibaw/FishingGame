@@ -263,11 +263,11 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   lance, et peut nommer un autre chef ; s'il part, le suivant devient chef. « Lancer la plongée » : sa plongée commence
   dès que les autres sont entrés (10 s au plus), ils la rejoignent sans demande, et après le bilan tout le monde revient
   au salon.
-- **Plongée à plusieurs (`lib/game/team_dive.dart`, `lib/data/team_dive.dart`) :** depuis le direct, un équipier demande
-  à plonger avec celui qui pêche ; accepté (3 invités au plus, donc 4 en tout), il dirige avec lui : l'hameçon vise la
-  moyenne des doigts posés. Canne, cartes et pouvoirs sont ceux de l'hôte.
-  Le groupe reste ensemble : quand l'hôte relance, les invités repartent avec lui sans redemander (après une coupure
-  aussi), jusqu'à ce qu'ils quittent l'écran.
+- **Plongée à plusieurs (`lib/game/team_dive.dart`, `lib/data/team_dive.dart`) :** par le salon seulement. Depuis le
+  direct on regarde et on encourage (Bravo, bulle d'air), sans pouvoir rejoindre ; la demande d'une ancienne version est
+  refusée sans rien montrer au plongeur. Ceux du salon (3 invités au plus, donc 4 en tout) dirigent avec le chef :
+  l'hameçon vise la moyenne des doigts posés. Canne, cartes et pouvoirs sont ceux de l'hôte.
+  Après une coupure, l'invité retrouve sa place. Arrivé en retard, il entre par « Rejoindre la pêche ».
   Contre un boss, il n'y a qu'un combat, celui de l'hôte : l'invité le rejoue à l'identique (même hasard, puis chaque
   image et chaque toucher dans le même ordre). Une réussite vaut pour tous et on voit où les autres touchent.
   **À plusieurs, un geste raté ne coûte rien** (règle de Romain, `g.sharedFight`, le solo ne change pas) : à côté, trop
