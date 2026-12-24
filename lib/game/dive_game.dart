@@ -202,6 +202,7 @@ class DiveOutcome {
       this.bossTutosTaught = const {},
       this.sharkAte = false,
       this.bubble = -1,
+      this.doubled = false,
       this.firstBoss,
       this.chestBonus = 1,
       this.wandererCaught = false,
@@ -269,6 +270,9 @@ class DiveOutcome {
 
   /// Rang de la bulle qui multiplie toute la pêche (-1 : pas de boss ramené).
   final int bubble;
+
+  /// Quitte ou double réussi : le deuxième boss est remonté.
+  final bool doubled;
 
   /// Quitte ou double : le combat du premier boss ([boss] est alors celui du second).
   final BossResult? firstBoss;
@@ -1480,6 +1484,7 @@ class DiveGame extends FlameGame {
             boss: _bossResult,
             firstBoss: _firstResult,
             bubble: caught ? _bubble : -1,
+            doubled: _doubling != null && caughtFish.any((f) => f.s.id == _doubling!.id),
             chests: keep ? taken : const [],
             chestsLost: keep ? 0 : chests.where((c) => c.dropped).length,
             maxDepth: maxDepthPx / ppm,
@@ -1711,7 +1716,7 @@ class DiveGame extends FlameGame {
       final depthM = hookY / ppm;
       final pressMult = depthM >= abyssDepth
           ? DiveStats.abyssPressureMult(depthM, stats.pressureResist)
-          : (zone.hazard == Hazard.pression ? 1.3 : 1.0);
+          : (zone.hazard == Hazard.pression ? 1 + 0.3 * (1 - stats.pressureResist) : 1.0);
       if (_friendAir > 0) {
         timeLeft += _friendAir;
         _floaters.add(_Floater(tr('+${CardDef.fmt(_friendAir)} s d\'air', '+${CardDef.fmt(_friendAir)} s of air'), hookX, hookY - 24, const Color(0xFF80DEEA), big: true));

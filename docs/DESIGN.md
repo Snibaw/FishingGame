@@ -217,6 +217,11 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   Cinq objectifs par lieu, puis un coffre. Une seule notification pour le port, quand tout est plein ; les autres préviennent d'un message ou d'une invitation
   en coop (envoi par le serveur, réglable dans Réglages > Notifications). Les îles sont des images
   (`assets/sprites/town/`, `lib/ui/town_painter.dart`).
+- **Compagnons (`Mascot` de `lib/data/endgame.dart`) :** un à bord, deux dès 15 ascensions, trois dès 25, effets
+  cumulés, 25 niveaux. Plus un compagnon arrive tard, plus il est fort (Romain, 24/12) : mouette XP ; phoque air et
+  pression ; crabe or ; dragonnet variantes et mutations ; narval port et écailles ; pieuvre perles, butin des boss et
+  prise en double ; cachalot nacre noire et port ; ophthalmosaure bulle des boss ; salamandre or et quitte ou double ×2 ;
+  Ouroboros or, XP, écailles et nacre noire.
 - **Marchand (`lib/state/town.dart`) :** dès le port, il demande une espèce déjà connue, à pêcher en plongée, et paie en
   or, écailles et perles. Il reste jusqu'à la livraison ou au refus, puis revient 6 h après.
 - **Ma journée (`lib/ui/my_day.dart`) :** le bouton cible de l'accueil. Le prochain objectif, puis route, quêtes, carte du

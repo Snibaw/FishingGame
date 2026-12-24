@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../lang.dart';
+import 'bubble.dart';
 import 'achievements.dart';
 import 'crew.dart';
 import 'species.dart';
@@ -1069,15 +1070,15 @@ const weeklyMedalPoints = [100, 220, 400];
 /// --- Mascottes du bateau (améliorables en or + Nacre noire à chaque Éveil) ---
 enum Mascot {
   mouette(Tr('Mouette', 'Seagull'), Tr('+15 % d\'XP de pêche par niveau', '+15% fishing XP per level'), 0, 500000),
-  phoque(Tr('Phoque', 'Seal'), Tr('+3 s d\'air par niveau', '+3 s of air per level'), 2, 2000000),
+  phoque(Tr('Phoque', 'Seal'), Tr('+3 s d\'air et -2 % de pression par niveau', '+3 s of air and -2% pressure per level'), 2, 2000000),
   crabe(Tr('Crabe doré', 'Golden Crab'), Tr('+15 % d\'or de vente par niveau', '+15% sale gold per level'), 4, 10000000),
-  dragonnet(Tr('Dragonnet', 'Little Dragon'), Tr('+10 % de chance de variante par niveau', '+10% variant chance per level'), 6, 50000000),
-  narval(Tr('Narval', 'Narwhal'), Tr('+15 % d\'écailles gagnées par niveau', '+15% scales earned per level'), 8, 180000000),
-  pieuvre(Tr('Pieuvre astrale', 'Astral Octopus'), Tr('+10 % de perles, +10 % d\'or et d\'écailles des boss par niveau', '+10% pearls and +10% boss gold and scales per level'), 10, 600000000),
-  cachalot(Tr('Bébé cachalot', 'Baby Sperm Whale'), Tr('-2 % de pression abyssale par niveau', '-2% abyssal pressure per level'), 15, 3000000000),
-  ophthalmosaure(Tr('Petit Ophthalmosaure', 'Little Ophthalmosaurus'), Tr('+12 % de lumière et vision abyssale par niveau', '+12% light and abyssal vision per level'), 20, 15000000000),
-  salamandre(Tr('Salamandre de poche', 'Pocket Salamander'), Tr('-3 % de chauffe de la ligne par niveau', '-3% line heating per level'), 25, 80000000000),
-  ouroboros(Tr('Mini-Ouroboros', 'Mini Ouroboros'), Tr('+2 % de temps dans les combats de boss par niveau', '+2% time in boss fights per level'), 30, 400000000000);
+  dragonnet(Tr('Dragonnet', 'Little Dragon'), Tr('+10 % de chance de variante et +4 % de mutation par niveau', '+10% variant chance and +4% mutation chance per level'), 6, 50000000),
+  narval(Tr('Narval', 'Narwhal'), Tr('+10 % de production du port et +10 % d\'écailles par niveau', '+10% harbor production and +10% scales per level'), 8, 180000000),
+  pieuvre(Tr('Pieuvre astrale', 'Astral Octopus'), Tr('+10 % de perles, d\'or et d\'écailles des boss, et 2 % de chance de prise en double par niveau', '+10% pearls, boss gold and scales, and 2% double catch chance per level'), 10, 600000000),
+  cachalot(Tr('Bébé cachalot', 'Baby Sperm Whale'), Tr('+4 % de nacre noire et +10 % de production du port par niveau', '+4% black nacre and +10% harbor production per level'), 15, 3000000000),
+  ophthalmosaure(Tr('Petit Ophthalmosaure', 'Little Ophthalmosaurus'), Tr('Bulles de boss Épiques ou mieux plus fréquentes (jusqu\'à 2 fois plus) et Épique garanti plus tôt (jusqu\'à 5 bulles)', 'Epic or better boss bubbles more often (up to twice) and guaranteed Epic sooner (down to 5 bubbles)'), 20, 15000000000),
+  salamandre(Tr('Salamandre de poche', 'Pocket Salamander'), Tr('+15 % d\'or par niveau. Quitte ou double réussi (carte Ligne jumelle) : pêche ×2', '+15% gold per level. Double or nothing won (Twin line card): catch ×2'), 25, 80000000000),
+  ouroboros(Tr('Mini-Ouroboros', 'Mini Ouroboros'), Tr('+20 % d\'or, d\'XP, d\'écailles et de nacre noire par niveau', '+20% gold, XP, scales and black nacre per level'), 30, 400000000000);
 
   const Mascot(this._label, this._description, this.ascensions, this.baseCost);
   final Tr _label, _description;
@@ -1099,22 +1100,36 @@ enum Mascot {
   /// Texte avec le bonus déjà calculé au niveau [lv], puis le gain par niveau restant.
   String descriptionAt(int lv) {
     final maxed = lv >= maxLevel;
-    final per = switch (this) {
-      Mascot.mouette => ('+', 15, tr(' % d\'XP de pêche', '% fishing XP'), tr('+15 % / niv.', '+15% / lv.')),
-      Mascot.phoque => ('+', 3, tr(' s d\'air', ' s of air'), tr('+3 s / niv.', '+3 s / lv.')),
-      Mascot.crabe => ('+', 15, tr(' % d\'or de vente', '% sale gold'), tr('+15 % / niv.', '+15% / lv.')),
-      Mascot.dragonnet => ('+', 10, tr(' % de chance de variante', '% variant chance'), tr('+10 % / niv.', '+10% / lv.')),
-      Mascot.narval => ('+', 15, tr(' % d\'écailles gagnées', '% scales earned'), tr('+15 % / niv.', '+15% / lv.')),
-      Mascot.pieuvre => ('+', 10, tr(' % de perles, d\'or et d\'écailles des boss', '% pearls, boss gold and scales'), tr('+10 % / niv.', '+10% / lv.')),
-      Mascot.cachalot => ('-', 2, tr(' % de pression abyssale', '% abyssal pressure'), tr('-2 % / niv.', '-2% / lv.')),
-      Mascot.ophthalmosaure => ('+', 12, tr(' % de lumière et vision abyssale', '% light and abyssal vision'), tr('+12 % / niv.', '+12% / lv.')),
-      Mascot.salamandre => ('-', 3, tr(' % de chauffe de la ligne', '% line heating'), tr('-3 % / niv.', '-3% / lv.')),
-      Mascot.ouroboros => ('+', 2, tr(' % de temps en combat de boss', '% time in boss fights'), tr('+2 % / niv.', '+2% / lv.')),
-    };
     if (lv <= 0) return description;
-    final cur = '${per.$1}${per.$2 * lv}${per.$3}';
-    return maxed ? cur : '$cur (${per.$4})';
+    // Un effet : signe, gain par niveau, ce que ça change. Une ligne par effet.
+    String line(String sign, int per, String unit) =>
+        maxed ? '$sign${per * lv}$unit' : '$sign${per * lv}$unit (${tr('$sign$per / niv.', '$sign$per / lv.')})';
+    final air = tr(' s d\'air', ' s of air'), gold = tr(' % d\'or de vente', '% sale gold'), xp = tr(' % d\'XP de pêche', '% fishing XP');
+    final scales = tr(' % d\'écailles', '% scales'), nacre = tr(' % de nacre noire', '% black nacre');
+    final port = tr(' % de production du port', '% harbor production');
+    return switch (this) {
+      Mascot.mouette => [line('+', 15, xp)],
+      Mascot.phoque => [line('+', 3, air), line('-', 2, tr(' % de pression', '% pressure'))],
+      Mascot.crabe => [line('+', 15, gold)],
+      Mascot.dragonnet => [line('+', 10, tr(' % de chance de variante', '% variant chance')), line('+', 4, tr(' % de chance de mutation', '% mutation chance'))],
+      Mascot.narval => [line('+', 10, port), line('+', 10, scales)],
+      Mascot.pieuvre => [
+          line('+', 10, tr(' % de perles, d\'or et d\'écailles des boss', '% pearls, boss gold and scales')),
+          line('', 2, tr(' % de chance de prise en double', '% double catch chance')),
+        ],
+      Mascot.cachalot => [line('+', 4, nacre), line('+', 10, port)],
+      Mascot.ophthalmosaure => [
+          line('+', 4, tr(' % de bulles Épiques ou mieux', '% Epic or better bubbles')),
+          tr('Épique garanti après ${pityAt(lv)} bulles', 'Guaranteed Epic after ${pityAt(lv)} bubbles'),
+        ],
+      Mascot.salamandre => [line('+', 15, gold), tr('Quitte ou double réussi (carte Ligne jumelle) : pêche ×2', 'Double or nothing won (Twin line card): catch ×2')],
+      Mascot.ouroboros => [line('+', 20, gold), line('+', 20, xp), line('+', 20, scales), line('+', 20, nacre)],
+    }
+        .join('\n');
   }
+
+  /// Ophthalmosaure : bulles d'affilée sous Épique avant la garantie, de [bubblePityMax] à la moitié au niveau max.
+  static int pityAt(int lv) => bubblePityMax - lv ~/ 5;
 }
 
 /// --- Contrats du Marchand Itinérant ---

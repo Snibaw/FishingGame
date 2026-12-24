@@ -106,8 +106,8 @@ extension _Prize on DiveGame {
     if (_bubble < 0) {
       // Celui qui regarde reçoit la bulle du plongeur, il n'en tire pas.
       if (_trial || prologueEnd != null || spectating || _bubbleBoss == null) return;
-      _bubbleBoost = _doubling != null ? stats.cards.twinBoost : 1;
-      _bubble = rollBubble(rng, pity: stats.cards.bubblePity, boost: _bubbleBoost);
+      _bubbleBoost = (_doubling != null ? stats.cards.twinBoost : 1) * stats.cards.epicBoost;
+      _bubble = rollBubble(rng, pity: stats.cards.bubblePity, boost: _bubbleBoost, pityMax: stats.cards.pityMax);
       _bubbleAge = 0;
       _bubbleHeard = -1;
       Feel.duck(true);

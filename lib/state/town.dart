@@ -283,6 +283,8 @@ class Town {
   /// Ce que donne un lieu (ou un seul casier) rempli à [f], avant le tirage de qualité.
   Map<String, int> yieldOf(TownPlace t, double f) {
     final m = mult(t), long = hours(t) / t.place.hours;
+    // La nacre de la cale a ses propres compagnons (voir [Player.nacreRecord]).
+    if (t.place != Place.cale) f *= p.companionPortMult;
     return switch (t.place) {
       Place.casiers => {'scale': (diveScales * potDive * m * long * f).round()},
       Place.huitres => {'pearl': (oysterPearls * p.ascensionScaleMult * p.pearlGainMult * sqrt(m) * long * f).floor()},

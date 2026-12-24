@@ -1582,7 +1582,7 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                         const SizedBox(height: 4),
                         FitText(
                           unlocked ? _view.descriptionAt(lv) : tr('Débloqué à l\'Ascension\u00A0${_view.ascensions}', 'Unlocked at Ascension\u00A0${_view.ascensions}'),
-                          lines: 3,
+                          lines: 4,
                           align: TextAlign.center,
                           style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w700),
                         ),

@@ -416,8 +416,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final bubble = outcome.bubble;
     final prize = bubble < 0 ? 1.0 : bubbleTiers[bubble].real, prizeXp = bubble < 0 ? 1.0 : bubbleXp(bubble);
     if (bubble >= 0) player.noteBubble(bubble);
-    final results = [
+    // Salamandre : un quitte ou double réussi paie le double. Pieuvre : un poisson (pas un boss) peut remonter en double.
+    final twice = outcome.doubled ? fx.doubleWin : 1.0;
+    final extra = [
       for (final h in outcome.catches)
+        if (!h.species.boss && _rng.nextDouble() < fx.doubleCatch) h,
+    ];
+    final results = [
+      for (final h in [...outcome.catches, ...extra])
         player.registerCatch(Catch.roll(
           h.species,
           _rng,
@@ -428,6 +434,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               player.ascensionGoldMult *
               diveGold *
               prize *
+              twice *
               (h.species.boss ? fx.bossLoot * (player.apexMode ? 2.5 : 1) : 1) *
               (_rng.nextDouble() < fx.luckyChance ? 5 : 1) *
               fx.valueFor(h.species, daily: player.dailyActive && h.species.id == daily.id),
@@ -435,8 +442,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           mutation: h.mutation,
           isDaily: player.dailyActive && h.species.id == daily.id,
           // Chaque ascension : +50 % d'or et d'XP, +25 % d'écailles. Boss Apex : +150 % XP.
-          xpMult: prizeXp * outcome.team * fx.xpMult * h.xpMult * player.masteryXpOf(h.species.id) * player.ascensionGoldMult * soul * (h.species.boss && player.apexMode ? 2.5 : 1),
+          xpMult: prizeXp * twice * outcome.team * fx.xpMult * h.xpMult * player.masteryXpOf(h.species.id) * player.ascensionGoldMult * soul * (h.species.boss && player.apexMode ? 2.5 : 1),
           scaleMult: prize *
+              twice *
               outcome.team *
               fx.scaleMult *
               player.ascensionScaleMult *
@@ -467,10 +475,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final apexCount = player.apexMode ? results.where((c) => c.species.boss && c.species.id != skeletonId).length : 0;
     final records = player.recordDiveResults(
         catches: results, maxDepth: outcome.maxDepth, chests: outcome.chests.length, dodges: outcome.perfectDodges, bestCombo: outcome.bestCombo,
-        perfect: outcome.perfect, together: outcome.together, schools: outcome.schools, team: outcome.team, prize: prize, prizeXp: prizeXp);
+        perfect: outcome.perfect, together: outcome.together, schools: outcome.schools, team: outcome.team, prize: prize * twice, prizeXp: prizeXp * twice);
     Online.instance.flush();
     final giftedTo = outcome.chests.isEmpty ? null : Crew.instance.shareChest(fx.giftsPerDay, _rng);
     final note = [
+        if (twice > 1) tr('Salamandre : quitte ou double réussi, pêche ×2', 'Salamander: double or nothing won, catch ×2'),
+        if (extra.isNotEmpty) tr('Pieuvre : prise remontée en double', 'Octopus: double catch'),
         if (outcome.team > 1) tr('Plongée à ${outcome.team} : récompense ×${outcome.team}', 'Dive of ${outcome.team}: ×${outcome.team} reward'),
         if (newBosses.isNotEmpty) tr('Première victoire contre ${newBosses.join(', ')} : un tirage de carte offert', 'First win against ${newBosses.join(', ')}: a free card draw'),
         if (giftedTo != null) tr('Trésor partagé : un petit coffre offert à $giftedTo', 'Shared treasure: a small chest sent to $giftedTo'),

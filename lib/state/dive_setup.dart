@@ -86,14 +86,23 @@ extension DiveSetup on Player {
           sell *= 1 + 0.15 * mlv;
         case Mascot.dragonnet:
           fx.variantLuck *= 1 + 0.10 * mlv;
+          fx.mutationLuck *= 1 + 0.04 * mlv;
         case Mascot.narval:
-          fx.scaleMult *= 1 + 0.15 * mlv;
+          fx.scaleMult *= 1 + 0.10 * mlv;
         case Mascot.pieuvre:
           fx.bossLoot *= 1 + 0.10 * mlv;
-        case Mascot.cachalot:
+          fx.doubleCatch = 0.02 * mlv;
         case Mascot.ophthalmosaure:
+          fx.epicBoost = 1 + 0.04 * mlv;
+          fx.pityMax = Mascot.pityAt(mlv);
         case Mascot.salamandre:
+          sell *= 1 + 0.15 * mlv;
+          fx.doubleWin = 2;
         case Mascot.ouroboros:
+          sell *= 1 + 0.20 * mlv;
+          fx.xpMult *= 1 + 0.20 * mlv;
+          fx.scaleMult *= 1 + 0.20 * mlv;
+        case Mascot.cachalot:
           break;
       }
     }
@@ -172,7 +181,6 @@ extension DiveSetup on Player {
     final wish = (4.0 + 0.44 * levelOf(Upgrade.plomb)) * fx.descentMult * (1 + 0.03 * currentRodOvercharge) * descMult;
     final cap = DiveStats.maxDescentSpeed + st.leadOvercharge * 0.4;
     if (wish > cap) sell *= 1 + min(1.0, 0.25 * (wish / cap - 1));
-    final ouroBonus = activeMascots.contains(Mascot.ouroboros) ? 1 + 0.02 * mascotLevel(Mascot.ouroboros) : 1.0;
     fx.masteredVariants = {
       for (final e in bestiary.entries)
         if (masteryVariantMult(speciesById(e.key), e.value.count) > 1) e.key,
@@ -197,7 +205,6 @@ extension DiveSetup on Player {
       lightRadius: st.lightRadius * (activeCurses.contains(Curse.nuitNoire) ? 0.45 : 1),
       sellMultiplier: sell,
       cards: fx,
-      constellationTime: st.constellationTime * ouroBonus,
       wandererId: wanderer?.$1.id,
       wandererDepth: wanderer?.$2,
     );

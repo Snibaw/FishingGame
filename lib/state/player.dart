@@ -468,7 +468,8 @@ class Player extends ChangeNotifier {
   int maxBlackNacreHeld = 0;
 
   /// Le record tel qu'il compte dans les gains, divisé par [part] : voir [nacreRecordFloor].
-  int nacreRecord([int part = nacrePart]) => max(min(maxBlackNacreHeld, nacreRecordFloor), maxBlackNacreHeld ~/ part);
+  int nacreRecord([int part = nacrePart]) =>
+      (max(min(maxBlackNacreHeld, nacreRecordFloor), maxBlackNacreHeld ~/ part) * companionNacreMult).round();
   final List<List<double>> exchangerHistory = List.generate(4, (_) => <double>[]);
   static const int _maxHistoryPts = 60;
 
@@ -929,16 +930,11 @@ class Player extends ChangeNotifier {
             canne, activeCards, cardLevels, crewOnBoard, {for (final u in BoatUpgrade.values) u: fleetLevel(u)}, world);
         final oc = currentRodOvercharge;
         final ocMult = 1 + 0.03 * oc;
-        final cachalot = activeMascots.contains(Mascot.cachalot) ? 0.02 * mascotLevel(Mascot.cachalot) : 0.0;
-        final ophthalmo = activeMascots.contains(Mascot.ophthalmosaure) ? 1 + 0.12 * mascotLevel(Mascot.ophthalmosaure) : 1.0;
-        final sala = activeMascots.contains(Mascot.salamandre) ? 0.03 * mascotLevel(Mascot.salamandre) : 0.0;
         return base.copyWith(
           diveTime: base.diveTime * ocMult,
           descentSpeed: min(DiveStats.maxDescentSpeed + base.leadOvercharge * 0.4, base.descentSpeed * ocMult),
-          lightRadius: base.lightRadius * ophthalmo,
           sellMultiplier: base.sellMultiplier * ocMult,
-          heatResist: min(0.85, base.heatResist + sala),
-          pressureResist: min(0.75, base.pressureResist + cachalot),
+          pressureResist: min(0.75, base.pressureResist + 0.02 * activeLevel(Mascot.phoque)),
           abyssOpen: abyssUnlocked,
           startDepth: startDepth,
           curses: activeCurses.map((c) => c.name).toSet(),
@@ -1500,13 +1496,13 @@ class Player extends ChangeNotifier {
     if (c.species.minDepth >= abyssDepth) {
       final nMult = 1.0 + constellationBonuses.nacrePct / 100;
       if (c.species.boss) {
-        final n = ((c.species.minDepth >= hadalDepth ? 15 : 8) * (apexMode ? 2.5 : 1.0) * nMult).round();
+        final n = ((c.species.minDepth >= hadalDepth ? 15 : 8) * (apexMode ? 2.5 : 1.0) * nMult * companionNacreMult).round();
         nacreEarned = max(1, n) * (voie == Voie.marchand ? Voie.merchantNacre : 1) * team;
         blackNacre += nacreEarned;
       } else {
         final chance = (c.species.rarity == Rarity.legendaire ? 0.12 : 0.025) * nMult;
         if (Random().nextDouble() < chance) {
-          nacreEarned = (voie == Voie.marchand ? Voie.merchantNacre : 1) * team;
+          nacreEarned = (companionNacreMult * (voie == Voie.marchand ? Voie.merchantNacre : 1) * team).round();
           blackNacre += nacreEarned;
         }
       }
@@ -2607,6 +2603,13 @@ class Player extends ChangeNotifier {
   final List<Mascot> activeMascots = [];
   final Map<Mascot, int> mascotLevels = {};
   int mascotLevel(Mascot m) => mascotLevels[m] ?? 0;
+
+  /// Le niveau d'un compagnon s'il est à bord, sinon 0.
+  int activeLevel(Mascot m) => activeMascots.contains(m) ? mascotLevel(m) : 0;
+
+  /// Narval et cachalot : production des lieux du port. Cachalot et Ouroboros : tous les gains de nacre noire.
+  double get companionPortMult => 1 + 0.10 * (activeLevel(Mascot.narval) + activeLevel(Mascot.cachalot));
+  double get companionNacreMult => 1 + 0.04 * activeLevel(Mascot.cachalot) + 0.20 * activeLevel(Mascot.ouroboros);
   int get maxActiveMascots => ascensions >= 25 ? 3 : (ascensions >= 15 ? 2 : 1);
 
   int mascotCost(Mascot m) {

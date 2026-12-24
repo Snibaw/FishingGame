@@ -2,6 +2,7 @@ import 'dart:math';
 import 'dart:ui';
 
 import '../lang.dart';
+import 'bubble.dart';
 import 'species.dart';
 import 'zones.dart';
 
@@ -736,6 +737,11 @@ class CardEffects {
   /// Cartes de coop : XP par équipier, frôlements pour un rare, valeur de l'espèce commandée, cadeaux par jour,
   /// et portée du deuxième hameçon (0 : pas de carte).
   double teamXp = 0, orderValue = 0, twinBoost = 0;
+
+  /// Compagnons : bulles Épiques et mieux plus fréquentes, garantie plus tôt, chance de prise en double, et gain d'un
+  /// quitte ou double réussi.
+  double epicBoost = 1, doubleCatch = 0, doubleWin = 1;
+  int pityMax = bubblePityMax;
 
   /// Bulles de boss d'affilée sous Épique (garantie).
   int bubblePity = 0;
