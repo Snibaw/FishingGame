@@ -63,7 +63,8 @@ class CardDef {
   /// Carte propre à un monde : gagnable seulement en plongeant dans ce monde (null = tous).
   final int? world;
 
-  /// Carte de coop : offerte à la première victoire de ce niveau, jamais tirée. Ses doublons viennent des boss de coop.
+  /// Carte de coop : offerte à la première victoire de ce niveau. Tirée ensuite en doublon, comme les autres (et donnée
+  /// aussi en doublon par les boss de coop) ; jamais tirée tant qu'on ne l'a pas.
   final int? coop;
 
   /// Nombre de niveaux imposé (sinon : 5, ou 3 pour les légendaires et la mythique).
@@ -556,7 +557,7 @@ List<CardDef> drawCards(Random rng, Set<String> owned, int count,
   // Une carte déjà possédée peut revenir en doublon tant qu'elle n'est pas au niveau maximum
   // (les doublons servent à l'améliorer avec des perles).
   final pool = allCards
-      .where((c) => !c.retired && c.coop == null && lvl(c.id) < c.maxLevel && !full.contains(c.id) && (sailors || !c.isSailor) && (!onlySailors || c.isSailor) && (c.world == null || c.world == world))
+      .where((c) => !c.retired && (c.coop == null || owned.contains(c.id)) && lvl(c.id) < c.maxLevel && !full.contains(c.id) && (sailors || !c.isSailor) && (!onlySailors || c.isSailor) && (c.world == null || c.world == world))
       .toList();
   // Les cartes de départ non choisies reviennent plus tard, aussi rares qu'une épique.
   double weight(CardDef c) =>

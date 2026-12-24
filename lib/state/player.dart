@@ -1336,8 +1336,15 @@ class Player extends ChangeNotifier {
     return null;
   }
 
-  /// [inWorld] : les cartes d'un autre monde que celui où l'on pêche (« Tout ouvrir aléatoirement »).
-  List<CardDef> drawCardChoice(Random rng, {int? inWorld}) {
+  /// Les mondes où chercher une carte : celui où l'on pêche, puis les autres mondes ouverts s'il n'a plus rien à donner.
+  Iterable<int> get _cardWorlds sync* {
+    yield world;
+    for (var w = 0; w < playableWorlds; w++) {
+      if (w != world && (w == 0 || worldUnlocked(w))) yield w;
+    }
+  }
+
+  List<CardDef> drawCardChoice(Random rng) {
     if (nextPickIsStarter) return allCards.where((c) => c.starter).toList();
     final fx = stats.cards;
     final first = packMins.isEmpty ? 0 : packMins.first;
@@ -1345,26 +1352,32 @@ class Player extends ChangeNotifier {
     final onlySailors = first == -1 && sailorsUnlocked;
     final atLeast = first <= 0 ? null : CardRarity.values[first];
     final choiceCount = 3 + fx.extraChoices + constellationBonuses.extraChoices;
-    final list = drawCards(rng, cards, choiceCount,
-        noCommons: fx.noCommons,
-        noUncommons: fx.noUncommons,
-        rareBoost: fx.rareBoost,
-        levels: cardLevels,
-        atLeast: onlySailors ? CardRarity.rare : atLeast,
-        sailors: sailorsUnlocked,
-        onlySailors: onlySailors,
-        world: inWorld ?? world,
-        full: fullCards);
-    return list.isEmpty && onlySailors
-        ? drawCards(rng, cards, choiceCount, levels: cardLevels, sailors: sailorsUnlocked, world: inWorld ?? world, full: fullCards)
-        : list;
+    final full = fullCards;
+    for (final w in _cardWorlds) {
+      var list = drawCards(rng, cards, choiceCount,
+          noCommons: fx.noCommons,
+          noUncommons: fx.noUncommons,
+          rareBoost: fx.rareBoost,
+          levels: cardLevels,
+          atLeast: onlySailors ? CardRarity.rare : atLeast,
+          sailors: sailorsUnlocked,
+          onlySailors: onlySailors,
+          world: w,
+          full: full);
+      // Plus aucun marin à gagner : les autres cartes.
+      if (list.isEmpty && onlySailors) {
+        list = drawCards(rng, cards, choiceCount, levels: cardLevels, sailors: sailorsUnlocked, world: w, full: full);
+      }
+      if (list.isNotEmpty) return list;
+    }
+    return const [];
   }
 
   /// Tirages et doublons au choix qui attendent.
   int get waitingCards => max(0, pendingCardPicks) + dupesAside;
 
   /// « Tout ouvrir aléatoirement » : chaque tirage en attente prend au hasard une des cartes qu'il aurait proposées
-  /// (dans un autre monde ouvert quand celui-ci n'a plus rien à donner), puis les doublons au choix.
+  /// puis les doublons au choix.
   /// Quand tout est gagné, les tirages restants sont vidés, avec la même compensation qu'un par un.
   ({Map<String, int> got, Set<String> fresh, int scales, int pearls}) openAllCards(Random rng) {
     final got = <String, int>{};
@@ -1373,10 +1386,7 @@ class Player extends ChangeNotifier {
     void add(String id) => got[id] = (got[id] ?? 0) + 1;
     _batching = true;
     while (pendingCardPicks > 0) {
-      var choices = drawCardChoice(rng);
-      for (var w = 0; choices.isEmpty && w < playableWorlds; w++) {
-        if (w == 0 || worldUnlocked(w)) choices = drawCardChoice(rng, inWorld: w);
-      }
+      final choices = drawCardChoice(rng);
       final card = choices.isEmpty ? null : choices[rng.nextInt(choices.length)];
       pickCard(card, rng);
       if (card != null) {
@@ -2675,7 +2685,7 @@ class Player extends ChangeNotifier {
 
   /// Une carte précise en vente chaque jour (la même toute la journée).
   CardDef? get dailyShopCard {
-    final pool = allCards.where((c) => !c.retired && !c.starter && c.coop == null && (sailorsUnlocked || !c.isSailor) && c.world == null && !cardFull(c.id)).toList()
+    final pool = allCards.where((c) => !c.retired && !c.starter && (c.coop == null || cards.contains(c.id)) && (sailorsUnlocked || !c.isSailor) && c.world == null && !cardFull(c.id)).toList()
       ..sort((a, b) => a.id.compareTo(b.id));
     if (pool.isEmpty) return null;
     final now = DateTime.now();
@@ -2713,7 +2723,7 @@ class Player extends ChangeNotifier {
 
   /// Cartes qui peuvent recevoir un doublon (possédées, pas au maximum, et pas déjà assez de doublons).
   List<CardDef> get doublonTargets =>
-      cards.map(cardById).whereType<CardDef>().where((c) => !c.retired && c.coop == null && !cardFull(c.id)).toList();
+      cards.map(cardById).whereType<CardDef>().where((c) => !c.retired && !cardFull(c.id)).toList();
 
   /// Doublons qu'il faut encore pour amener la carte au niveau maximum.
   int copiesToMax(String id) {
@@ -2753,8 +2763,11 @@ class Player extends ChangeNotifier {
     return first ? mult : 1;
   }
 
-  /// Reste-t-il des cartes (ou des niveaux de cartes) à gagner ?
-  bool get canDrawMoreCards => drawCards(Random(0), cards, 1, levels: cardLevels, sailors: sailorsUnlocked, world: world, full: fullCards).isNotEmpty;
+  /// Reste-t-il des cartes (ou des niveaux de cartes) à gagner, ici ou dans un autre monde ouvert ?
+  bool get canDrawMoreCards {
+    final full = fullCards;
+    return _cardWorlds.any((w) => drawCards(Random(0), cards, 1, levels: cardLevels, sailors: sailorsUnlocked, world: w, full: full).isNotEmpty);
+  }
 
   /// Les marins sortent dans les tirages à partir du niveau 15 (le port).
   bool get sailorsUnlocked => unlocked(Feature.port);

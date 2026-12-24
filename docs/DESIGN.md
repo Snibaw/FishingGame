@@ -258,8 +258,9 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   de forge ; météores, signaux, Dévoreur d'étoiles (`stages.dart`, `team_stages.dart`, `boss_stages.dart`). Un touché et
   tout le groupe recommence, avec le nom du fautif. Chaque téléphone calcule le même niveau (même tirage, même horloge) ;
   le Worker « snibawfishing-live » transmet les hameçons et départage les prises. Tout ce qui doit être pareil chez tous
-  passe par ces prises. Cinq cartes (`coop` dans `cards.dart`) se gagnent aux niveaux 2, 7, 10, 15 et 20, jamais tirées :
-  elles aident la pêche en solo, pas contre les boss ; leurs doublons viennent des boss de coop. Le niveau 20 donne aussi
+  passe par ces prises. Cinq cartes (`coop` dans `cards.dart`) se gagnent aux niveaux 2, 7, 10, 15 et 20 ; une fois
+  débloquées, leurs doublons sortent dans les paquets et les boss de coop (jamais tirées avant). Elles aident la pêche en
+  solo, pas contre les boss. Le niveau 20 donne aussi
   un bateau (dessin provisoire).
   Les récompenses suivent la meilleure plongée de chacun (×1 au niveau 1, ×3 au 10, ×5 au 20), en entier à la première
   victoire et trois fois par jour, au quart ensuite. `test/coop_bots_*_test.dart` font jouer un groupe automatique : un nouveau

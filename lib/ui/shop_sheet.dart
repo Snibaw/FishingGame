@@ -59,7 +59,7 @@ Future<void> showShopSheet(BuildContext context, Player player) {
                 ] else
                   Padding(
                     padding: EdgeInsets.all(12),
-                    child: Text(tr('Tu as déjà toutes les cartes.', 'You already have every card.'),
+                    child: Text(tr('Plus aucune carte à tirer pour l\'instant.', 'No card left to draw for now.'),
                         textAlign: TextAlign.center, style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
                   ),
               ],

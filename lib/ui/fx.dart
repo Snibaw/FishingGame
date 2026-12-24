@@ -866,7 +866,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
                         Text(tr('Glisse à gauche ou à droite pour voir les autres', 'Swipe left or right to see the others'), textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)),
                       const Spacer(),
                       if (n == 0)
-                        Text(widget.upgrade ? tr('Toutes tes cartes sont au maximum : +100 perles à la place.', 'All your cards are at max level: +100 pearls instead.') : tr('Tu as déjà toutes les cartes ! +50 écailles à la place.', 'You already have every card! +50 scales instead.'),
+                        Text(widget.upgrade ? tr('Toutes tes cartes sont au maximum : +100 perles à la place.', 'All your cards are at max level: +100 pearls instead.') : tr('Plus aucune carte à tirer pour l\'instant : +50 écailles à la place.', 'No card left to draw for now: +50 scales instead.'),
                             textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 18)),
                       if (_ready && picked == null && n > 0) ...[
                         Row(

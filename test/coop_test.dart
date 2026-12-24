@@ -97,7 +97,7 @@ void main() {
     expect(q.coop.wonBits, 1);
   });
 
-  test('cartes de coop : offertes au bon niveau, jamais tirées, doublons par les boss, gardées dans la sauvegarde', () async {
+  test('cartes de coop : offertes au bon niveau, tirées seulement en doublon, gardées dans la sauvegarde', () async {
     final p = Player();
     for (var i = 0; i < 40; i++) {
       expect(drawCards(Random(i), p.cards, 20).any((c) => c.coop != null), isFalse);
@@ -109,7 +109,10 @@ void main() {
     p.coop.win(coopLevels[4], 2);
     expect(p.coop.lastCopy, 'esprit_equipe');
     expect(p.copiesOf('esprit_equipe'), 1);
-    expect(p.doublonTargets.any((c) => c.coop != null), isFalse);
+    // Débloquée, elle sort en doublon dans les paquets ; les autres cartes de coop n'y sortent toujours pas.
+    expect(p.doublonTargets.where((c) => c.coop != null).map((c) => c.id), ['esprit_equipe']);
+    final drawn = {for (var i = 0; i < 200; i++) ...drawCards(Random(i), p.cards, 20).where((c) => c.coop != null).map((c) => c.id)};
+    expect(drawn, {'esprit_equipe'});
 
     // Un niveau réussi avant que sa carte existe la donne au chargement.
     final old = jsonDecode(p.exportSave()) as Map<String, dynamic>;
