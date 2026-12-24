@@ -288,7 +288,7 @@ class Town {
       Place.huitres => {'pearl': (oysterPearls * p.ascensionScaleMult * p.pearlGainMult * sqrt(m) * long * f).floor()},
       Place.aquarium => {'coin': _cap(diveGold * aquariumDive * m * long * f * (1 + 0.1 * _tanks))},
       Place.atelier => {'shard': (workshopShards * sqrt(m) * long * f).floor()},
-      Place.cale => {'black_nacre': (max(3, p.nacreRecord * abyssNacre) * sqrt(m) * long * f).floor()},
+      Place.cale => {'black_nacre': (max(3, p.nacreRecord(nacreTownPart) * abyssNacre) * sqrt(m) * long * f).floor()},
       _ => const {},
     };
   }

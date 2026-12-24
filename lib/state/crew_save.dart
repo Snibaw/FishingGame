@@ -86,7 +86,7 @@ class CrewSave {
       'coin': p.roadGold(giantLoot.dives),
       'scale': p.roadScales(giantLoot.scales),
       'pearl': p.roadPearls(giantLoot.pearls),
-      if (p.maxBlackNacreHeld > 0) 'black_nacre': max(3, (p.nacreRecord * giantLoot.nacre).round()),
+      if (p.maxBlackNacreHeld > 0) 'black_nacre': max(3, (p.nacreRecord() * giantLoot.nacre).round()),
     };
     p._gain(gains);
     p._changed();
@@ -132,7 +132,7 @@ class CrewSave {
       'coin': p.roadGold(c.dives),
       'scale': p.roadScales(c.scales),
       'pearl': p.roadPearls(c.pearls),
-      if (p.maxBlackNacreHeld > 0) 'black_nacre': max(3, (p.nacreRecord * c.nacre).round()),
+      if (p.maxBlackNacreHeld > 0) 'black_nacre': max(3, (p.nacreRecord() * c.nacre).round()),
     };
     p._gain(gains);
     p.countSkin(SkinGoal.coffresEquipage);

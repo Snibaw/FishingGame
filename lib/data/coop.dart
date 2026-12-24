@@ -68,7 +68,7 @@ class CoopLevel {
   /// Perles de la première victoire.
   double get firstPearls => 60 + 20.0 * number;
 
-  /// Part du plus gros stock de nacre noire jamais eu (plafonné par `nacreRecordCap`).
+  /// Part du plus gros stock de nacre noire jamais eu (divisé, voir `nacreRecordFloor`).
   double get nacre => 0.01 * dives;
 }
 

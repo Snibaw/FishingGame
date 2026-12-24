@@ -167,7 +167,7 @@ const oysterPearls = 12;
 /// Fragments d'un atelier plein à 6 h, et ce qu'il en faut pour un doublon au choix.
 const workshopShards = 1.0, shardsPerCopy = 10;
 
-/// Part du record de nacre noire (plafonné par `nacreRecordCap`) ramenée quand la cale abyssale est pleine à 6 h.
+/// Part du record de nacre noire (divisé, voir `nacreRecordFloor`) ramenée quand la cale abyssale est pleine à 6 h.
 const abyssNacre = 0.015;
 
 /// Les plats du fumoir : un seul à la fois, pour les prochaines plongées.
