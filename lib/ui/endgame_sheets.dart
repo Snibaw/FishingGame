@@ -1468,6 +1468,14 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
 
   static String _spritePath(Mascot m) => 'assets/sprites/mascots/${m.name}.webp';
 
+  /// Toujours 5 étoiles : chaque tranche de 5 niveaux les repeint une par une avec la teinte suivante.
+  static const List<Color> _starTints = [Sea.gold, Color(0xFFFF8A1F), Color(0xFFE53935), Color(0xFFD0207A), Color(0xFF8E3FD6)];
+
+  static Color _mascotStarColor(int lv, int i) {
+    if (lv <= i) return const Color(0x337D4E24);
+    return _starTints[min((lv - 1 - i) ~/ 5, _starTints.length - 1)];
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = widget.player;
@@ -1589,7 +1597,7 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                         const SizedBox(height: 8),
                         Row(mainAxisSize: MainAxisSize.min, children: [
                           for (var i = 0; i < 5; i++)
-                            Icon(Icons.star_rounded, color: i < lv ? Sea.gold : const Color(0x337D4E24), size: 26),
+                            Icon(Icons.star_rounded, color: _mascotStarColor(lv, i), size: 26),
                         ]),
                         const SizedBox(height: 10),
                         SizedBox(height: 48, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
