@@ -10,8 +10,9 @@ import '../game/feel.dart';
 import '../lang.dart';
 import '../state/player.dart';
 import 'aquarium.dart';
-import 'fx.dart' show SizeCompare;
+import 'fx.dart' show SizeCompare, drawPendingCards;
 import 'mastery_sheet.dart';
+import 'road.dart' show showChestOpening;
 import 'sheets.dart' show FishIcon, showRegionMap;
 import 'theme.dart';
 
@@ -430,10 +431,14 @@ class _RegionsState extends State<_Regions> {
     final got = list.where((s) => player.bestiary[s.id]?.claimed ?? false).length;
     final done = player.zoneCollections.contains(z.name);
     final ready = player.zoneCollectionClaimable(z);
-    void tap() {
-      Feel.play(Sfx.coffre);
-      Feel.medium();
+    Future<void> tap() async {
+      if (!player.zoneCollectionClaimable(z)) return;
+      final scales = player.scales, picks = player.pendingCardPicks;
       player.claimZoneCollection(z);
+      final card = player.pendingCardPicks > picks;
+      await showChestOpening(context, tr('Coffre : ${z.label}', 'Chest: ${z.label}'), {'scale': player.scales - scales}, big: true, card: card);
+      // La carte promise par le coffre se choisit tout de suite.
+      if (card && mounted) await drawPendingCards(context, player, Random(), one: true);
     }
 
     return Padding(
