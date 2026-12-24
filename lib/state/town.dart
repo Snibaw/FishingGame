@@ -7,7 +7,7 @@ class FishOrder {
   final int count;
 
   /// Prix, en plongées moyennes.
-  final double share;
+  double share;
 }
 
 /// Un lieu construit.
@@ -140,13 +140,35 @@ class Town {
     p.gold -= costOf(t, u);
     p.pearls -= u.pearlsAt(lv);
     p.blackNacre -= u.nacreAt(lv);
-    // Ce qui est déjà rempli le reste : on garde la même part du nouveau temps.
-    final fills = [for (var i = 0; i < t.since.length; i++) fill(t, i, now)];
-    t.levels[u] = lv + 1;
-    for (var i = 0; i < t.since.length; i++) {
-      t.since[i] = _ms(now) - (fills[i] * hours(t) * 3600000).round();
-    }
+    _keepStored(() => t.levels[u] = lv + 1, now);
     p._changed();
+  }
+
+  /// Ce que contient un lieu plein, à une constante près : sert à comparer avant et après un changement.
+  double _room(TownPlace t) => switch (t.place) {
+        Place.fumoir => maxMeals(t.level(TownUpgrade.stock)).toDouble(),
+        Place.casiers || Place.aquarium => mult(t) * hours(t),
+        _ => sqrt(mult(t)) * hours(t),
+      };
+
+  /// Une amélioration ou un marin ne changent que la suite : ce qui est déjà produit (or, repas, prix des
+  /// commandes en attente) garde sa valeur, au lieu d'être recompté avec les nouveaux chiffres.
+  void _keepStored(void Function() change, [DateTime? now]) {
+    final before = [
+      for (final t in places.values) (t, _room(t), mult(t), [for (var i = 0; i < t.since.length; i++) fill(t, i, now)]),
+    ];
+    change();
+    for (final (t, room, m, fills) in before) {
+      for (var i = 0; i < fills.length; i++) {
+        final f = min(1.0, fills[i] * room / _room(t));
+        t.since[i] = _ms(now) - (f * hours(t) * 3600000).round();
+      }
+      if (t.place == Place.criee) {
+        for (final o in orders) {
+          o.share *= m / mult(t);
+        }
+      }
+    }
   }
 
   // --- Marins ---
@@ -162,18 +184,20 @@ class Town {
 
   bool hire(TownPlace t, int post, String? id, [DateTime? now]) {
     if (post >= t.openPosts) return false;
-    if (id != null) {
-      if (!p.ownedSailors.contains(id)) return false;
-      for (final o in places.values) {
-        for (var i = 0; i < 2; i++) {
-          if (o.posts[i] == id) o.posts[i] = null;
+    if (id != null && !p.ownedSailors.contains(id)) return false;
+    _keepStored(() {
+      if (id != null) {
+        for (final o in places.values) {
+          for (var i = 0; i < 2; i++) {
+            if (o.posts[i] == id) o.posts[i] = null;
+          }
+        }
+        for (final b in p.fleet.values) {
+          if (b.sailor == id) p.setSailor(b, null);
         }
       }
-      for (final b in p.fleet.values) {
-        if (b.sailor == id) p.setSailor(b, null);
-      }
-    }
-    t.posts[post] = id;
+      t.posts[post] = id;
+    }, now);
     p._changed();
     return true;
   }
@@ -562,7 +586,7 @@ class Town {
         'v': {for (final e in visits.entries) e.key.name: e.value},
         'c': [for (final x in chestsTaken) x.name],
         'w': {for (final e in work.entries) e.key: (e.value * 100).round() / 100},
-        'o': [for (final o in orders) [o.zone.name, o.count, (o.share * 1000).round() / 1000]],
+        'o': [for (final o in orders) [o.zone.name, o.count, (o.share * 1000000).round() / 1000000]],
         'os': _orderSince,
         'k': {for (final e in crates.entries) e.key.name: e.value},
         'd': [dish?.name, dishDives, dishForce],

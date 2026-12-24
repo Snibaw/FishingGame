@@ -215,7 +215,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   niveau puis par les ascensions, plus le podium des boss. L'ancien Domaine y est : monuments, constellations et
   compagnons ont leur bâtiment (dès 3 ascensions), les bassins sont dans l'aquarium et le
   bathyscaphe à la cale abyssale. Un lieu se paie en or, garde tout à l'ascension, a trois
-  améliorations (plafond 10, plus 5 par ascension), et sa production suit les vingt dernières plongées. Un marin y donne
+  améliorations (plafond 10, plus 5 par ascension), et sa production suit les vingt dernières plongées. Une amélioration ou un marin ne changent que la suite : ce qui est déjà produit garde sa valeur. Un marin y donne
   au moins +50 %, le double dans son lieu préféré, et progresse dans son métier ; dix duos doublent la production.
   Cinq objectifs par lieu, puis un coffre. Une seule notification pour le port, quand tout est plein ; les autres préviennent d'un message ou d'une invitation
   en coop (envoi par le serveur, réglable dans Réglages > Notifications). Les îles sont des images
