@@ -1809,31 +1809,17 @@ class _MonumentsScreen extends StatelessWidget {
           _topBar(
             context,
             'Monuments',
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (p.blackNacre > 0 || p.ascensions >= 15) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(color: const Color(0xFF311B92), borderRadius: BorderRadius.circular(12)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const GameIcon('black_nacre', size: 14),
-                    const SizedBox(width: 4),
-                    Text('${p.blackNacre}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
-                  ]),
-                ),
-                const SizedBox(width: 6),
-              ],
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: builtCount == totalCount ? Sea.rare : Sea.teal,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  tr('$builtCount/$totalCount bâtis', '$builtCount/$totalCount built'),
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12),
-                ),
+            trailing: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: builtCount == totalCount ? Sea.rare : Sea.teal,
+                borderRadius: BorderRadius.circular(12),
               ),
-            ]),
+              child: Text(
+                tr('$builtCount/$totalCount bâtis', '$builtCount/$totalCount built'),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12),
+              ),
+            ),
           ),
           Expanded(
             child: ListView(
@@ -1841,7 +1827,7 @@ class _MonumentsScreen extends StatelessWidget {
               children: [
                 for (final m in Monument.values) ...[
                   _MonumentCard(player: p, monument: m),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                 ],
               ],
             ),
@@ -2377,7 +2363,7 @@ class _MonumentCard extends StatelessWidget {
               ? const [Color(0xFFFFFBE0), Color(0xFFFFE7A0)]
               : const [Color(0xFFFFFFFF), Color(0xFFF0F6F8)],
         ),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: built ? Sea.gold : tint.withValues(alpha: 0.45), width: built ? 3.2 : 2.2),
         boxShadow: [
           BoxShadow(
@@ -2388,21 +2374,21 @@ class _MonumentCard extends StatelessWidget {
         ],
       ),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(10),
         child: Row(
           children: [
             // Grande vitrine visuelle du monument
             Container(
-              width: 118,
-              height: 118,
-              padding: const EdgeInsets.all(8),
+              width: 96,
+              height: 96,
+              padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
                 gradient: RadialGradient(
                   colors: built
                       ? const [Color(0xFFFFF8D6), Color(0xFFFFE082)]
                       : [tint.withValues(alpha: 0.14), tint.withValues(alpha: 0.04)],
                 ),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: built ? Sea.gold : tint.withValues(alpha: 0.25), width: 2),
               ),
               child: Image.asset(
@@ -2411,36 +2397,32 @@ class _MonumentCard extends StatelessWidget {
                 errorBuilder: (_, _, _) => CustomPaint(painter: _MonumentArtPainter(monument, built: built)),
               ),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(children: [
-                    Expanded(
-                      child: FitText(
-                        monument.label,
-                        style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 18, height: 1.1),
-                      ),
-                    ),
-                    if (built)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(color: Sea.teal, borderRadius: BorderRadius.circular(10)),
-                        child: Text(tr('Niv. $lv/${Monument.maxStars}', 'Lv. $lv/${Monument.maxStars}'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
-                      ),
-                  ]),
+                  FitText(
+                    monument.label,
+                    style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 18, height: 1.15),
+                  ),
+                  const SizedBox(height: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(color: built ? Sea.teal : Sea.inkSoft, borderRadius: BorderRadius.circular(9)),
+                    child: Text(tr('Niv. $lv/${Monument.maxStars}', 'Lv. $lv/${Monument.maxStars}'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11.5)),
+                  ),
                   const SizedBox(height: 6),
                   FitText(
                     monument.descriptionAt(lv),
-                    lines: 4,
-                    style: const TextStyle(color: Sea.inkSoft, fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.25),
+                    lines: 2,
+                    style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w700, height: 1.25),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   if (maxed)
                     SizedBox(
-                      height: 40,
+                      height: 38,
                       child: Center(
                         child: Text(
                           tr('Monument au maximum', 'Monument at max level'),
@@ -2450,7 +2432,7 @@ class _MonumentCard extends StatelessWidget {
                     )
                   else
                     SizedBox(
-                      height: 40,
+                      height: 38,
                       width: double.infinity,
                       child: HoldToRepeat(
                         can: () =>
