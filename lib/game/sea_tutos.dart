@@ -2,7 +2,7 @@ part of 'dive_game.dart';
 
 /// Ce qu'on ne devine pas tout seul en descendant. Aucun texte ne reste dans la mer : la première fois, l'écran
 /// passe au noir sauf autour de la chose, un doigt montre le geste, et le jeu attend un toucher.
-enum SeaTuto { banc, portailOr, portailBleu, trouNoir, geant, lave, elan, predateur }
+enum SeaTuto { banc, portailOr, portailBleu, trouNoir, geant, lave, elan, predateur, carapace }
 
 extension SeaTutos on DiveGame {
   /// Affiche le tuto [t] s'il n'a jamais été vu. [target] : ce qu'il éclaire, en coordonnées de l'écran.
@@ -77,6 +77,7 @@ extension SeaTutos on DiveGame {
       SeaTuto.geant => tr('Il t\'emmène vers le fond :\ngarde ton doigt sur lui.', 'It takes you down:\nkeep your finger on it.'),
       SeaTuto.lave => tr('Longe la paroi pour foncer.\nSi tu la touches, la lave s\'éteint.', 'Hug the wall to speed up.\nTouch it and the lava goes out.'),
       SeaTuto.elan => tr('Élan plein !\nUn appui bref, et tu plonges.', 'Momentum full!\nA quick tap, and you plunge.'),
+      SeaTuto.carapace => tr('Cogne sa carapace autant de fois qu\'indiqué,\npuis attrape-le par la bouche.', 'Hit its shell as many times as shown,\nthen catch it by the mouth.'),
       SeaTuto.predateur => tr('Il va foncer !\nGlisse sur le côté pour l\'esquiver.', 'It\'s about to charge!\nSlide sideways to dodge it.'),
     };
     // Le texte, là où il reste de la place : sous la chose si elle est en haut, sinon au-dessus.

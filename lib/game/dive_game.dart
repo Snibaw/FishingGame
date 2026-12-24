@@ -317,8 +317,8 @@ class SwimmingFish {
   /// Ammonite rentrée dans sa coquille (secondes restantes).
   double closedT = 0;
 
-  /// Après un coup sur la carapace, l'hameçon repart sans que ce poisson compte un choc (heure de fin).
-  double tapGrace = 0;
+  /// L'hameçon n'est pas encore ressorti depuis son coup sur la carapace : un contact ne vaut qu'un coup.
+  bool tapping = false;
 
   /// Cocon : progression de l'évolution (null = pas de cocon).
   double? cocoon;
@@ -386,7 +386,7 @@ class SwimmingFish {
     shell = 0;
     crack = 0;
     closedT = 0;
-    tapGrace = 0;
+    tapping = false;
     cocoon = null;
     carrier = null;
     rideDx = 0;
@@ -1829,7 +1829,10 @@ class DiveGame extends FlameGame {
         f.comboCounted = true;
         _addCombo(f);
       }
-      if ((f.y - hookY).abs() > 120) continue;
+      if ((f.y - hookY).abs() > 120) {
+        f.tapping = false;
+        continue;
+      }
       final ex = (hookX - f.x) / (f.len * 0.48), ey = (hookY - f.y) / (f.h * 0.5);
       // En mode fantôme (turbo), on traverse tout : pas d'esquive qui compte.
       if (!_ghost && ex * ex + ey * ey < 3.2) f.grazed = true;
@@ -1844,16 +1847,14 @@ class DiveGame extends FlameGame {
         // Un prédateur qui fonce ne se laisse pas accrocher : il mord.
         if (f.charge > 0 || f.windup > 0) continue;
         final touching = mouthHit || f.bodyContains(hookX, hookY);
-        if (touching && hookCooldown <= 0 && !_ghost && (f.closedT > 0 || f.shell > 0)) {
-          hookCooldown = 0.45;
-          f.tapGrace = clock + 0.45;
-          bounceVy = -bounceSpeed * 0.8;
-          bounceVx = (hookX < f.x ? -1 : 1) * 120;
-          f.touched = true;
-          if (f.closedT > 0) {
-            _floaters.add(_Floater(tr('Fermée !', 'Closed!'), hookX, hookY - 24, const Color(0xFFFFCC80)));
-            Feel.light();
-          } else {
+        // Tout contact avec la carapace est un coup, d'où qu'il vienne, coquille refermée ou non : jamais un choc.
+        if (touching && !_ghost && f.shell > 0) {
+          if (hookCooldown <= 0 && !f.tapping) {
+            f.tapping = true;
+            hookCooldown = 0.45;
+            bounceVy = -bounceSpeed * 0.8;
+            bounceVx = (hookX < f.x ? -1 : 1) * 120;
+            f.touched = true;
             f.shell--;
             f.crack = 0.4;
             if (f.shell == 0) {
@@ -1867,12 +1868,15 @@ class DiveGame extends FlameGame {
           }
           continue;
         }
+        // Le contact du dernier coup dure encore : ni choc ni prise tant que l'hameçon n'est pas ressorti.
+        if (!touching) f.tapping = false;
+        if (f.tapping) continue;
       }
       if (!hookLocked && hookCooldown <= 0 && !_ghost && (mouthHit || (anyPart && f.bodyContains(hookX, hookY)))) {
         _hookFish(f);
         return;
       }
-      if (bumpTimer <= 0 && !boosts.busy && clock >= f.tapGrace && f.bodyContains(hookX, hookY)) {
+      if (bumpTimer <= 0 && !boosts.busy && f.bodyContains(hookX, hookY)) {
         // Turbo et pilote automatique : on traverse sans choc.
         if (_ghost || _powerOn('pilote_auto')) continue;
         if (_absorbHit()) {
@@ -2215,6 +2219,10 @@ class DiveGame extends FlameGame {
       if (f.closedT > 0) f.closedT -= dt;
       // Coquille percée, elle ne se referme plus : sa bouche est devant, on ne pourrait jamais l'accrocher.
       if (f.shell > 0 && descending && toHook.dx * f.dir > 0 && dist < f.len * 0.5 + 70) f.closedT = 1.1;
+    }
+    // La première carapace : elle est expliquée avant que l'hameçon l'atteigne.
+    if (f.shell > 0 && descending && f.y > hookY + 40 && f.y - camY < size.y * 0.8) {
+      seaTuto(SeaTuto.carapace, () => Offset(f.x, f.y - camY));
     }
     // Cocon : il évolue si l'hameçon reste près de lui (le frein aide).
     if (f.cocoon != null) {
