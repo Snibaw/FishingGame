@@ -106,7 +106,9 @@ class _BlindFight extends _HuntFight {
       s.at = _spotFor(spots.take(i), outside: _kind == 2 && i >= 3);
     }
     _show = spots.map((s) => s.to).reduce(max);
-    _time = _show + (_kind == 2 ? 0.9 : 0.6) + (_kind == 0 ? 0.52 : 0.62) * n;
+    // Romain (24/12) : trop de temps pour toucher les points, surtout en Apex. La coop garde le sien.
+    final tight = g.sharedFight ? 1.0 : (_isApex ? 0.82 : 0.92);
+    _time = _show + ((_kind == 2 ? 0.9 : 0.6) + (_kind == 0 ? 0.52 : 0.62) * n) * tight;
     _hunting = true;
     _age = 0;
     _wave = 0;
@@ -382,11 +384,14 @@ class _StrokeFight extends _HuntFight {
       }
     }
     // De quoi chercher les numéros, puis de quoi tracer. Le temps se resserre un peu à chaque coup réussi.
-    _full = _left = switch (_kind) {
-      0 => max(2.0 + 0.32 * n, 2.3 + 0.46 * n - 0.1 * _level),
-      1 => max(2.4 + 0.5 * n, 3.0 + 0.6 * n - 0.1 * _level),
-      _ => max(3.4 + 0.65 * n, 4.0 + 0.75 * n - 0.1 * _level),
-    };
+    // Romain (24/12) : trop de temps, surtout en Apex (qui va déjà 1,2 fois plus vite). La coop garde le sien.
+    final tight = g.sharedFight ? 1.0 : (_isApex ? 0.85 : 0.92);
+    _full = _left = tight *
+        switch (_kind) {
+          0 => max(2.0 + 0.32 * n, 2.3 + 0.46 * n - 0.1 * _level),
+          1 => max(2.4 + 0.5 * n, 3.0 + 0.6 * n - 0.1 * _level),
+          _ => max(3.4 + 0.65 * n, 4.0 + 0.75 * n - 0.1 * _level),
+        };
     Feel.light();
   }
 
