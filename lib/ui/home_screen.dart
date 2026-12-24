@@ -484,7 +484,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         if (outcome.team > 1) tr('Plongée à ${outcome.team} : récompense ×${outcome.team}', 'Dive of ${outcome.team}: ×${outcome.team} reward'),
         if (newBosses.isNotEmpty) tr('Première victoire contre ${newBosses.join(', ')} : un tirage de carte offert', 'First win against ${newBosses.join(', ')}: a free card draw'),
         if (giftedTo != null) tr('Trésor partagé : un petit coffre offert à $giftedTo', 'Shared treasure: a small chest sent to $giftedTo'),
-        if (wandererPearls > 0) tr('Boss errant vaincu : +$wandererPearls perles', 'Roaming boss beaten: +$wandererPearls pearls'),
+        if (wandererPearls > 0)
+          tr('Boss errant vaincu : +${shortNumber(player.wandererGold)} or et +${shortNumber(wandererPearls)} perles',
+              'Roaming boss beaten: +${shortNumber(player.wandererGold)} gold and +${shortNumber(wandererPearls)} pearls'),
         if (apexCount > 0) tr('Boss Apex vaincu${apexCount > 1 ? 's' : ''} ($apexCount) : bonus de perles', 'Apex boss${apexCount > 1 ? 'es' : ''} beaten ($apexCount): bonus pearls'),
         if (outcome.chestsLost > 0) outcome.chestsLost > 1 ? tr('${outcome.chestsLost} coffres perdus', '${outcome.chestsLost} chests lost') : tr('Coffre perdu', 'Chest lost'),
     ];

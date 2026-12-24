@@ -130,11 +130,15 @@ List<RoadReward> roadRewardsAt(int level) => _cache[level] ??= _rewards(level);
 List<RoadReward> _rewards(int level) {
   if (level < 1) return const [];
   final out = <RoadReward>[...?_early[level]];
+  // Passé ce niveau, les multiplicateurs sont tels qu'on ramasse des centaines de récompenses d'un coup : les coffres
+  // et les perles de la route y sont plus petits.
+  final late = level > 1000;
   if (level > 50) {
     final big = level <= 250 ? 50 : 100;
     if (level % big == 0) {
+      final pearls = 150 + 50 * min(17, level ~/ 50);
       out.add(RoadReward(RoadGift.chest,
-          amount: 5, scales: 3, pearls: 150 + 50 * min(17, level ~/ 50), min: level % 500 == 0 ? CardRarity.legendaire : CardRarity.epique));
+          amount: late ? 2 : 5, scales: late ? 1 : 3, pearls: late ? pearls ~/ 3 : pearls, min: level % 500 == 0 ? CardRarity.legendaire : CardRarity.epique));
     } else if (level <= 250 && level % 10 == 0) {
       out.add(_small(_cycle[(level ~/ 10) % 5 - 1]));
     } else if (level > 250 && level <= 1000 && level % 25 == 0) {
@@ -152,7 +156,7 @@ List<RoadReward> _rewards(int level) {
     }
   }
   if (_overshoot(level) case final r?) out.add(RoadReward(RoadGift.draw, min: r));
-  if (level > 25 && level % 5 == 0) out.add(const RoadReward(RoadGift.pearls, amount: 75));
+  if (level > 25 && level % 5 == 0) out.add(RoadReward(RoadGift.pearls, amount: late ? 25 : 75));
   return List.unmodifiable(out);
 }
 

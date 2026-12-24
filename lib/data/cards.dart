@@ -337,7 +337,7 @@ const List<CardDef> allCards = [
   CardDef('bancs_fournis', Tr('Bancs fournis', 'Packed Shoals'), CardFamily.bonus, CardRarity.commune, Tr('+{v} % de poissons dans les bancs.', '+{v}% fish in shoals.'),
       v: [15, 25, 35, 40, 45]),
   CardDef('chasseur_boss', Tr('Chasseur de boss', 'Boss Hunter'), CardFamily.gameplay, CardRarity.epique,
-      Tr('Le boss errant rôde ×{v} plus souvent. Il faut le bathyscaphe.', 'The roaming boss prowls ×{v} more often. Requires the bathyscaphe.'), v: [2, 3, 4, 5, 6]),
+      Tr('Le boss errant rôde ×{v} plus souvent. Il faut le bathyscaphe.', 'The roaming boss prowls ×{v} more often. Requires the bathyscaphe.'), v: [1.5, 1.75, 2, 2.25, 2.5]),
 
   // --- Esquive et combo ---
   CardDef('funambule', Tr('Funambule', 'Tightrope Walker'), CardFamily.gameplay, CardRarity.peuCommune, Tr('Chaque poisson frôlé ajoute +{v} % au bonus d\'or et d\'XP.', 'Each fish you graze adds +{v}% to your gold and XP bonus.'),

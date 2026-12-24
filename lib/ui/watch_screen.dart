@@ -249,6 +249,8 @@ class _WatchScreenState extends State<WatchScreen> {
           stars: got.stars,
           notes: [
             tr('Pêché avec ${widget.name}', 'Fished with ${widget.name}'),
+            if (m['w'] == 1 && got.pearls > 0)
+              tr('Boss errant vaincu : +${shortNumber(player.wandererGold)} or', 'Roaming boss beaten: +${shortNumber(player.wandererGold)} gold'),
             if (got.newBosses.isNotEmpty) tr('Première victoire contre ${got.newBosses.join(', ')} : un tirage de carte offert', 'First win against ${got.newBosses.join(', ')}: a free card draw'),
           ],
           again: false,

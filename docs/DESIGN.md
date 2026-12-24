@@ -145,7 +145,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   sans départ différé, jeu 1,3 fois plus vite, 10 cartes). Le niveau atteint donne son rang à chaque défi : 100, 250, 600, 1500, 4000.
   Un cycle peut valider plusieurs rangs, et chaque rang ajoute un bonus permanent.
 - **Plongée de la semaine :** même mer et même canne pour tous, trois médailles.
-- **Boss errant :** le requin squelette, dans les quatre mondes. Alerte plein écran « boss errant en approche » un peu avant sa profondeur. Très rare : il faut le bathyscaphe, et c'est 1 % des plongées qui passent 1000 m (2 à 6 % avec Chasseur de boss), entre 1030 et 1170 m, puis il vient mordre l'hameçon. Combat au trait en trois phases : os à trancher (pas les oursins), os à briser avant qu'ils le recomposent, crâne à fendre le long des fêlures. Butin ×50 (or, XP et écailles) et 500 perles (multipliées selon les ascensions). Aucun essai possible. Le perdre ne fait pas perdre les prises déjà accrochées. La phase des os est en deux moitiés : la seconde va plus vite et mêle des oursins. Une fois battu, il a sa fiche au bestiaire (avec la mer) et peut aller à l'aquarium.
+- **Boss errant :** le requin squelette, dans les quatre mondes. Alerte plein écran « boss errant en approche » un peu avant sa profondeur. Très rare : il faut le bathyscaphe, et c'est 1 % des plongées qui passent 1000 m (1,5 à 2,5 % avec Chasseur de boss), entre 1030 et 1170 m, puis il vient mordre l'hameçon. Combat au trait en trois phases : os à trancher (pas les oursins), os à briser avant qu'ils le recomposent, crâne à fendre le long des fêlures. Butin ×50 (or, XP et écailles), plus 10 % du record d'or détenu dans ce monde et 1 % des perles détenues (au moins 500 perles, multipliées selon les ascensions). Aucun essai possible. Le perdre ne fait pas perdre les prises déjà accrochées. La phase des os est en deux moitiés : la seconde va plus vite et mêle des oursins. Une fois battu, il a sa fiche au bestiaire (avec la mer) et peut aller à l'aquarium.
 - **Apparences du bateau :** 30 succès, une ascension avec au moins un défi, un défi au rang V, les quatre à la fois au niveau 4000.
   Jamais vendues.
 - **Profondeurs :** 4000 m. Boss normaux jusqu'à 2000 m, engloutis en dessous ; fosse à 1200 m, grands fonds à 2000 m
@@ -209,6 +209,8 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   Elle s'ouvre par le coffre de l'accueil et arrive sur le niveau du joueur. Les mondes engloutis y sont au niveau de
   l'ascension qui les ouvre (15, 20, 25, 30 : niveaux 1075, 1925, 3025, 4375).
   Chacun commence par un coffre englouti (carte légendaire garantie, nacre noire), puis donne de la nacre tous les 50 niveaux.
+  Passé le niveau 1000, un grand coffre vaut 2 meilleures plongées d'or, 1 d'écailles et trois fois moins de perles
+  (au lieu de 5, 3), et les perles de tous les 5 niveaux sont divisées par trois.
 - **Fanions du port :** bronze, argent, or selon le total des niveaux d'un lieu (10, 60, 150 : table `TownFlag`).
 - **Cales :** 2 h au départ, 12 h seulement pour le bateau le plus avancé au niveau maximum.
 - **Port (`lib/data/town.dart`, `lib/state/town.dart`, `lib/ui/town.dart`) :** une ville de dix lieux, ouverts par le
