@@ -228,10 +228,11 @@ class _BossFight implements _Fight {
   Offset get _twinCenter => center + Offset(sin(t * 0.9) * 14, max(_len * fishHeightRatio(fish.s), 110) + 34);
 
   /// Le rostre de l'espadon balaie son corps de haut en bas, de plus en plus vite : les points passent derrière.
+  /// Il fige leur cercle sans empêcher de les toucher (Romain, 24/12 : bloquer les touchers était trop stressant).
   double _swordT = 0;
   double get _swordY => center.dy + sin(_swordT) * _spanH * 0.42;
 
-  /// Ce point est caché : son cercle attend, on ne peut pas le toucher.
+  /// Ce point est caché : son cercle attend. Sous les pinces, on ne peut pas non plus le toucher.
   bool _covered(_WeakPoint p) => switch (_twist) {
         // Les pinces se ferment une seconde sur trois.
         _Twist.claws => tuto == 0 && t % 3 > 2,
@@ -536,7 +537,7 @@ class _BossFight implements _Fight {
   Offset? ideal() {
     if (inSalvo) return salvo.where((n) => n.n == salvoNext && salvoT >= n.born).map(_salvoPos).firstOrNull;
     if (tuto > 0) return tuto == 1 ? pointPos(points.first) : Offset(g.size.x / 2, 300);
-    return points.where((p) => !p.fake && !_covered(p) && p.age / p.life > perfectFrom + 0.08).map(pointPos).firstOrNull;
+    return points.where((p) => !p.fake && !(_twist == _Twist.claws && _covered(p)) && p.age / p.life > perfectFrom + 0.08).map(pointPos).firstOrNull;
   }
 
   @override
@@ -588,7 +589,7 @@ class _BossFight implements _Fight {
       }
     }
     if (best != null && bestD < (g.sharedFight ? 70 : 58)) {
-      if (_covered(best)) {
+      if (_twist == _Twist.claws && _covered(best)) {
         g._floaters.add(_Floater(tr('Protégé !', 'Guarded!'), p.dx, p.dy + g.camY - 30, const Color(0xFFCFD8DC)));
         return;
       }
@@ -946,6 +947,8 @@ class _BossFight implements _Fight {
   /// Le rostre de l'espadon barre l'écran.
   void _drawSword(Canvas canvas, double w) {
     final y = _swordY;
+    // Un peu transparent : on doit voir où en est le cercle qu'on touche au travers.
+    canvas.saveLayer(Rect.fromLTRB(-12, y - 20, w + 8, y + 20), Paint()..color = const Color(0xB3FFFFFF));
     final blade = Path()
       ..moveTo(-10, y - 17)
       ..lineTo(w * 0.8, y - 8)
@@ -955,6 +958,7 @@ class _BossFight implements _Fight {
       ..close();
     canvas.drawPath(blade, Paint()..shader = Gradient.linear(Offset(0, y - 17), Offset(0, y + 17), const [Color(0xFFECEFF1), Color(0xFF90A4AE), Color(0xFF546E7A)], const [0, 0.5, 1]));
     canvas.drawPath(blade, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFF0B2B36));
+    canvas.restore();
   }
 
   void _drawInk(Canvas canvas, Offset p, double a) {
