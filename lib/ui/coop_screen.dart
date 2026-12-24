@@ -242,7 +242,8 @@ class _CoopScreenState extends State<CoopScreen> {
           if (room.phase == CoopPhase.lost) _lost(),
           if (_cheering)
             _Cheer(
-              key: ObjectKey(room.run),
+              // Pas la même clé que le terrain, son voisin : deux enfants d'une pile ne peuvent pas en partager une.
+              key: ValueKey(('fete', room.run)),
               stars: widget.player.coop.starsOf(room.run!.level.number),
               onDone: () => setState(() => _cheering = false),
             ),
