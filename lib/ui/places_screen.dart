@@ -29,9 +29,9 @@ class PlacesScreen extends StatefulWidget {
 class _PlacesScreenState extends State<PlacesScreen> {
   /// Trois équipiers d'exemple, de tailles différentes.
   static const _mates = [
-    (character: 'chevalier', doing: MateDoing.idle),
-    (character: 'grandMere', doing: MateDoing.idle),
-    (character: 'loutre', doing: MateDoing.idle),
+    (character: 'chevalier', doing: MateDoing.home),
+    (character: 'grandMere', doing: MateDoing.home),
+    (character: 'loutre', doing: MateDoing.home),
   ];
 
   final _boats = [for (final s in skinsInOrder(BoatSkin.values, boatSkinOrder)) if (boatImage(s.name) != null) s];
