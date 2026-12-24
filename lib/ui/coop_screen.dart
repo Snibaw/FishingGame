@@ -134,8 +134,14 @@ class _CoopScreenState extends State<CoopScreen> {
   };
 
   CoopPhase _before = CoopPhase.joining;
+
+  /// La victoire se fête sur le terrain, avant le bilan.
+  bool _cheering = false;
+
   void _news() {
     if (!mounted) return;
+    // Seulement si j'ai vu la manche finir ; une nouvelle manche coupe court.
+    _cheering = room.phase == CoopPhase.won && room.run != null && (_cheering || _before == CoopPhase.run || _before == CoopPhase.lost);
     final crew = Crew.instance;
     if (room.phase != CoopPhase.joining && room.phase != CoopPhase.closed) {
       crew.salon = room.host;
@@ -218,8 +224,8 @@ class _CoopScreenState extends State<CoopScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final playing = room.run != null && (room.phase == CoopPhase.run || room.phase == CoopPhase.lost);
-    final won = room.phase == CoopPhase.won && room.run != null;
+    final playing = room.run != null && (room.phase == CoopPhase.run || room.phase == CoopPhase.lost || _cheering);
+    final won = room.phase == CoopPhase.won && room.run != null && !_cheering;
     return Quiet(active: playing, child: PopScope(
       canPop: !_ask,
       onPopInvokedWithResult: (done, _) => done ? null : _leave(),
@@ -234,6 +240,12 @@ class _CoopScreenState extends State<CoopScreen> {
             SafeArea(child: _lobby()),
           ],
           if (room.phase == CoopPhase.lost) _lost(),
+          if (_cheering)
+            _Cheer(
+              key: ObjectKey(room.run),
+              stars: widget.player.coop.starsOf(room.run!.level.number),
+              onDone: () => setState(() => _cheering = false),
+            ),
           if (won) _victory(),
           SafeArea(
             child: Align(
@@ -296,6 +308,9 @@ class _CoopScreenState extends State<CoopScreen> {
                 if (room.mates.any((m) => m.won & (1 << (l.number - 1)) == 0)) l.number,
             },
             onPick: room.lead ? room.pick : null,
+            // La carte des autres suit celle du chef.
+            follow: room.lead ? null : room.view,
+            onLook: room.lead ? room.look : null,
           ),
           // Le coffre d'équipage, discret, en face du bouton retour.
           Positioned(
@@ -633,6 +648,75 @@ class _ScoreButton extends StatelessWidget {
       );
 }
 
+/// « Victoire ! » sur le dernier instant de la manche : le titre rebondit, les étoiles tombent une à une, des
+/// confettis pleuvent. Puis le bilan.
+class _Cheer extends StatelessWidget {
+  const _Cheer({super.key, required this.stars, required this.onDone});
+  final int stars;
+  final VoidCallback onDone;
+
+  static const _length = 2.6;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: _length),
+          duration: Duration(milliseconds: (_length * 1000).round()),
+          onEnd: onDone,
+          builder: (_, t, _) {
+            double pop(double from, [double over = 0.45]) => Curves.easeOutBack.transform(((t - from) / over).clamp(0.0, 1.0));
+            return Stack(fit: StackFit.expand, children: [
+              ColoredBox(color: const Color(0xFF052338).withValues(alpha: 0.5 * (t / 0.3).clamp(0.0, 1.0))),
+              CustomPaint(painter: _Confetti(t)),
+              Center(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Transform.scale(
+                    scale: Curves.elasticOut.transform((t / 0.9).clamp(0.0, 1.0)),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Victoire !', 'Victory!'), style: gameText(54, Sea.gold))),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    for (var k = 0; k < 3; k++)
+                      Padding(
+                        padding: EdgeInsets.only(left: 4, right: 4, bottom: k == 1 ? 14 : 0),
+                        child: Transform.scale(scale: pop(0.55 + k * 0.35), child: GameIcon(k < stars ? 'coop_etoile' : 'coop_etoile_vide', size: k == 1 ? 84 : 70)),
+                      ),
+                  ]),
+                ]),
+              ),
+            ]);
+          },
+        ),
+      );
+}
+
+/// Des confettis aux couleurs des joueurs, qui tombent en tournoyant.
+class _Confetti extends CustomPainter {
+  _Confetti(this.t);
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final dice = CoopDice(7), paint = Paint();
+    for (var i = 0; i < 80; i++) {
+      final x = dice.next() * size.width, speed = dice.between(0.3, 0.7), sway = dice.between(1.5, 5);
+      final y = -dice.next() * size.height * 0.6 + t * speed * size.height;
+      if (y < -10 || y > size.height) continue;
+      canvas.save();
+      canvas.translate(x + sin(t * sway + i) * 14, y);
+      canvas.rotate(t * sway + i);
+      canvas.drawRect(const Rect.fromLTWH(-5, -3, 10, 6), paint..color = i % 5 == 0 ? Sea.gold : coopColors[i % coopColors.length]);
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Confetti old) => old.t != t;
+}
+
 /// La porte du niveau gagné, et ses trois étoiles en arc.
 class _Door extends StatelessWidget {
   const _Door({required this.level, required this.world, required this.stars});
@@ -822,6 +906,9 @@ class _CoopViewState extends State<CoopView> with SingleTickerProviderStateMixin
     }
   }
 
+  /// L'heure de la manche, arrêtée à la victoire : le terrain reste figé sous la fête.
+  double get _time => widget.room.phase == CoopPhase.won ? run.wonAt ?? run.time() : run.time();
+
   void _tick(Duration at) {
     final dt = (at - _at).inMicroseconds / 1e6;
     _at = at;
@@ -829,7 +916,7 @@ class _CoopViewState extends State<CoopView> with SingleTickerProviderStateMixin
     for (final (i, trail) in trails.indexed) {
       trail.update(min(dt, 0.1), run.hooks[i], emit: true);
     }
-    final t = run.time();
+    final t = _time;
     final count = t < 0 ? (-t).ceil() : 0;
     if (count != _count) {
       _count = count;
@@ -893,7 +980,7 @@ class _CoopViewState extends State<CoopView> with SingleTickerProviderStateMixin
       );
 
   Widget _top() {
-    final t = max(0.0, run.time()), left = stage.timeLeft(t).ceil();
+    final t = max(0.0, _time), left = stage.timeLeft(t).ceil();
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(60, 8, 14, 0),
@@ -961,7 +1048,7 @@ class _CoopPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final run = v.run, t = run.time(), k = v._scale;
+    final run = v.run, t = v._time, k = v._scale;
     canvas.drawRect(Offset.zero & size, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: _water[run.level.world]).createShader(Offset.zero & size));
     canvas.save();
     canvas.translate((size.width - coopW * k) / 2, (size.height - coopH * k) / 2);

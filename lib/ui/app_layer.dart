@@ -60,10 +60,10 @@ class _QuietState extends State<Quiet> {
 /// Un court message qui passe par-dessus tout (« Vous êtes maintenant le chef »).
 final appNote = ValueNotifier<String?>(null);
 int _noteRound = 0;
-void showAppNote(String text) {
+void showAppNote(String text, {int seconds = 3}) {
   appNote.value = text;
   final round = ++_noteRound;
-  Future<void>.delayed(const Duration(seconds: 3), () {
+  Future<void>.delayed(Duration(seconds: seconds), () {
     if (round == _noteRound) appNote.value = null;
   });
 }

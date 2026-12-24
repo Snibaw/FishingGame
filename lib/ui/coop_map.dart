@@ -13,7 +13,7 @@ import 'theme.dart';
 
 /// La carte des niveaux de coop : des îles à porte qui montent en diagonale. Le chemin est gris tant qu'il est fermé.
 class CoopMap extends StatefulWidget {
-  const CoopMap({super.key, required this.player, required this.top, required this.chosen, required this.gifts, required this.depth, this.onPick});
+  const CoopMap({super.key, required this.player, required this.top, required this.chosen, required this.gifts, required this.depth, this.onPick, this.follow, this.onLook});
   final Player player;
 
   /// Le plus haut niveau ouvert, et celui qui est choisi.
@@ -28,6 +28,11 @@ class CoopMap extends StatefulWidget {
   /// Null : je ne suis pas le chef.
   final void Function(int level)? onPick;
 
+  /// La vue du chef, à suivre (null : c'est moi), et la mienne à lui envoyer quand c'est moi. Une vue est la hauteur,
+  /// depuis le bas de la carte, du milieu de l'écran : la même place sur tous les téléphones.
+  final ValueListenable<double?>? follow;
+  final void Function(double y)? onLook;
+
   @override
   State<CoopMap> createState() => _CoopMapState();
 }
@@ -41,12 +46,26 @@ class _CoopMapState extends State<CoopMap> {
 
   static const _bridge = 84.0;
 
-  late final ScrollController _scroll = ScrollController()..addListener(() => widget.depth.value = _scroll.offset);
+  late final ScrollController _scroll = ScrollController()..addListener(_scrolled);
   double _view = 0;
+
+  void _scrolled() {
+    widget.depth.value = _scroll.offset;
+    widget.onLook?.call(_scroll.offset + _view / 2);
+  }
+
+  /// Ma carte va où le chef regarde. Je peux la faire défiler entre-temps : il me reprend dès qu'il bouge.
+  void _mirror() {
+    final y = widget.follow?.value;
+    if (y == null || !mounted || !_scroll.hasClients) return;
+    final to = (y - _view / 2).clamp(0.0, _scroll.position.maxScrollExtent);
+    unawaited(_scroll.animateTo(to, duration: const Duration(milliseconds: 160), curve: Curves.linear));
+  }
 
   /// La caméra monte jusqu'à l'île la plus haute atteinte.
   void _climb() => WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_scroll.hasClients) return;
+        if (widget.follow?.value != null) return _mirror();
         final to = (_foot + (widget.top - 1) * _step - _view * 0.5).clamp(0.0, _scroll.position.maxScrollExtent);
         unawaited(_scroll.animateTo(to, duration: const Duration(milliseconds: 1400), curve: Curves.easeInOutCubic));
       });
@@ -54,17 +73,26 @@ class _CoopMapState extends State<CoopMap> {
   @override
   void initState() {
     super.initState();
+    widget.follow?.addListener(_mirror);
     _climb();
   }
 
   @override
   void didUpdateWidget(CoopMap old) {
     super.didUpdateWidget(old);
+    if (old.follow != widget.follow) {
+      old.follow?.removeListener(_mirror);
+      widget.follow?.addListener(_mirror);
+      _mirror();
+    }
+    // Je viens de passer chef : le groupe voit maintenant ce que je vois.
+    if (old.onLook == null && _scroll.hasClients) widget.onLook?.call(_scroll.offset + _view / 2);
     if (old.top != widget.top) _climb();
   }
 
   @override
   void dispose() {
+    widget.follow?.removeListener(_mirror);
     _scroll.dispose();
     super.dispose();
   }

@@ -138,7 +138,8 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
       case 'w' when from is String:
         if (m['id'] case final String id) game.helperPower(from, id);
       case 'left':
-        game.helpers.remove(from);
+        // Après la prise, les invités repartent d'eux-mêmes : rien à annoncer.
+        if (game.helpers.remove(from) != null && !_over) showAppNote(tr('$from a quitté la pêche', '$from left the fishing'), seconds: 4);
         game.marks = const [];
     }
   }
@@ -161,8 +162,12 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     _cast.tell({'a': 'ok', 'to': name, 'yes': yes});
   }
 
+  /// La plongée est finie.
+  bool _over = false;
+
   /// La prise reste à moi ; mes invités apprennent ce qui a été fait pour être payés chez eux.
   void _payHelpers(DiveOutcome o) {
+    _over = true;
     if (game.helpers.isEmpty) return;
     final b = o.boss;
     _cast.tell({

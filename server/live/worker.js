@@ -38,6 +38,9 @@ export class Room extends DurableObject {
   players = [];
   level = 1;
 
+  /// Où le chef regarde sur la carte des niveaux : les autres la voient pareil.
+  view = null;
+
   /// Salle d'équipage : d'abord on se regroupe (cadre « Coop » du jeu), puis le chef valide et ouvre l'écran à tous.
   open = false;
 
@@ -282,7 +285,7 @@ export class Room extends DurableObject {
     this.level = Math.min(this.level, this.top);
     this.tell({
       a: 'room', level: this.level, top: this.top, phase: this.phase, mode: this.mode, diving: this.diving,
-      open: this.open,
+      open: this.open, view: this.view,
       players: this.players.map((p) => ({ name: p.name, look: p.look, next: p.next, won: p.won, here: !!p.ws, on: p.on !== false })),
     });
   }
@@ -310,6 +313,15 @@ export class Room extends DurableObject {
         if (!lead || this.open) return;
         this.open = true;
         return this.tellRoom();
+      case 'view':
+        if (!lead || !Number.isFinite(m.y)) return;
+        this.view = m.y;
+        return this.tell({ a: 'view', y: m.y }, p);
+      case 'bye':
+        // Il quitte le groupe pour de bon : pas d'attente.
+        p.ws = null;
+        ws.close(1000, 'parti');
+        return this.drop(p);
       case 'screen':
         if (p.on === true) return;
         p.on = true;
@@ -324,6 +336,7 @@ export class Room extends DurableObject {
         const next = this.players.find((x) => x.name === m.name && x.ws);
         if (!lead || !idle || !next || next === p) return;
         this.players = [next, ...this.players.filter((x) => x !== next)];
+        this.view = null;
         return this.tellRoom();
       }
       case 'dive': {
@@ -458,24 +471,30 @@ export class Room extends DurableObject {
     p.ws = null;
     this.tellRoom();
     setTimeout(() => {
-      if (p.ws || !this.players.includes(p)) return;
-      this.players = this.players.filter((x) => x !== p);
-      if (this.diving?.by === p.name) this.diving = null;
-      if (!this.players.length) {
-        clearTimeout(this.timer);
-        this.phase = 'lobby';
-        this.run = null;
-        this.carry = null;
-        this.diving = null;
-        this.open = false;
-        return;
-      }
-      // Le niveau repart, à la taille de ceux qui restent.
-      if (this.phase === 'run' && this.run.names.includes(p.name)) {
-        if (this.ready.length > 1) return this.go(FIRST_START);
-        return this.toLobby();
-      }
-      this.tellRoom();
+      if (!p.ws) this.drop(p);
     }, COME_BACK);
+  }
+
+  /// Il n'est plus du groupe.
+  drop(p) {
+    if (!this.players.includes(p)) return;
+    if (this.players[0] === p) this.view = null;
+    this.players = this.players.filter((x) => x !== p);
+    if (this.diving?.by === p.name) this.diving = null;
+    if (!this.players.length) {
+      clearTimeout(this.timer);
+      this.phase = 'lobby';
+      this.run = null;
+      this.carry = null;
+      this.diving = null;
+      this.open = false;
+      return;
+    }
+    // Le niveau repart, à la taille de ceux qui restent.
+    if (this.phase === 'run' && this.run.names.includes(p.name)) {
+      if (this.ready.length > 1) return this.go(FIRST_START);
+      return this.toLobby();
+    }
+    this.tellRoom();
   }
 }

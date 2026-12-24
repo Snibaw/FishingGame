@@ -28,6 +28,7 @@ class CoopLobby extends ChangeNotifier {
 
   int _holding = 0;
   String? _chief;
+  Set<String> _inside = {};
   bool _listening = false;
 
   /// Une pêche en solo et tout ce qui la suit : on ne coupe pas la parole.
@@ -49,6 +50,7 @@ class CoopLobby extends ChangeNotifier {
     Feel.play(Sfx.clic);
     _player = player;
     _chief = null;
+    _inside = {};
     quitAsked = false;
     room = CoopRoom(token: token, me: me, host: me, next: player.coop.next, won: player.coop.wonBits, crew: true)..addListener(_news);
     notifyListeners();
@@ -78,9 +80,17 @@ class CoopLobby extends ChangeNotifier {
       return;
     }
     if (r.mates.isNotEmpty) {
+      // Qui n'est plus là : on le dit à tous, où qu'ils soient dans le jeu.
+      final names = {for (final m in r.mates) m.name};
       final chief = r.mates.first.name;
-      if (_chief != null && _chief != chief && chief == r.me) showAppNote(tr('Vous êtes maintenant le chef', 'You are now the leader'));
+      final notes = [
+        for (final name in _inside.difference(names))
+          if (name != r.me) tr('$name a quitté le groupe', '$name left the group'),
+        if (_chief != null && _chief != chief && chief == r.me) tr('Vous êtes maintenant le chef', 'You are now the leader'),
+      ];
+      _inside = names;
       _chief = chief;
+      if (notes.isNotEmpty) showAppNote(notes.join('\n'), seconds: 4);
     }
     notifyListeners();
     unawaited(_show());

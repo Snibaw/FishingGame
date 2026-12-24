@@ -43,6 +43,11 @@ class CoopRoom extends ChangeNotifier {
   final WebSocketChannel Function(Uri, List<String>) _open;
 
   CoopPhase phase = CoopPhase.joining;
+
+  /// Où le chef regarde sur la carte (hauteur du milieu de son écran). Null : il ne l'a pas encore dit.
+  final view = ValueNotifier<double?>(null);
+  Timer? _viewTimer;
+  double _viewNext = 0;
   List<CoopMate> mates = const [];
   int level = 1, top = 1;
 
@@ -149,6 +154,7 @@ class CoopRoom extends ChangeNotifier {
   }
 
   void _shut() {
+    _viewTimer?.cancel();
     _clock?.cancel();
     _retry?.cancel();
     _posTimer?.cancel();
@@ -160,6 +166,8 @@ class CoopRoom extends ChangeNotifier {
   @override
   void dispose() {
     _gone = true;
+    // Parti pour de bon : le groupe n'attend pas mon retour.
+    _say({'a': 'bye'});
     _shut();
     super.dispose();
   }
@@ -186,6 +194,9 @@ class CoopRoom extends ChangeNotifier {
       case 'take':
         if (sameRun) _taken(j);
         return;
+      case 'view':
+        view.value = (j['y'] as num).toDouble();
+        return;
       case 'crew':
         if (sameRun) crewPoints = (j['points'] as num).toInt();
       case 'sign':
@@ -206,6 +217,7 @@ class CoopRoom extends ChangeNotifier {
             (name: m['name'] as String, character: _face(m['look']), next: (m['next'] as num).toInt(), won: (m['won'] as num).toInt(), here: m['here'] == true, on: m['on'] != false),
         ];
         open = j['open'] == true;
+        view.value = (j['view'] as num?)?.toDouble();
         // Le serveur ne sait pas (ou plus, après une coupure) que mon écran est ouvert.
         if (onScreen && mates.any((m) => m.name == me && !m.on)) _say({'a': 'screen'});
         final p = j['phase'];
@@ -312,6 +324,15 @@ class CoopRoom extends ChangeNotifier {
   }
 
   // --- Ce que je demande au groupe ---
+
+  /// Je suis le chef et ma carte bouge : dix envois par seconde au plus, le dernier compris.
+  void look(double y) {
+    _viewNext = y;
+    _viewTimer ??= Timer(const Duration(milliseconds: 100), () {
+      _viewTimer = null;
+      _say({'a': 'view', 'y': _viewNext.round()});
+    });
+  }
 
   void validate() => _say({'a': 'open'});
   void screen() {
