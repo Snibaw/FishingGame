@@ -1326,7 +1326,8 @@ class Player extends ChangeNotifier {
     return null;
   }
 
-  List<CardDef> drawCardChoice(Random rng) {
+  /// [inWorld] : les cartes d'un autre monde que celui où l'on pêche (« Tout ouvrir aléatoirement »).
+  List<CardDef> drawCardChoice(Random rng, {int? inWorld}) {
     if (nextPickIsStarter) return allCards.where((c) => c.starter).toList();
     final fx = stats.cards;
     final first = packMins.isEmpty ? 0 : packMins.first;
@@ -1342,11 +1343,46 @@ class Player extends ChangeNotifier {
         atLeast: onlySailors ? CardRarity.rare : atLeast,
         sailors: sailorsUnlocked,
         onlySailors: onlySailors,
-        world: world,
+        world: inWorld ?? world,
         full: fullCards);
     return list.isEmpty && onlySailors
-        ? drawCards(rng, cards, choiceCount, levels: cardLevels, sailors: sailorsUnlocked, world: world, full: fullCards)
+        ? drawCards(rng, cards, choiceCount, levels: cardLevels, sailors: sailorsUnlocked, world: inWorld ?? world, full: fullCards)
         : list;
+  }
+
+  /// Tirages et doublons au choix qui attendent.
+  int get waitingCards => max(0, pendingCardPicks) + dupesAside;
+
+  /// « Tout ouvrir aléatoirement » : chaque tirage en attente prend au hasard une des cartes qu'il aurait proposées
+  /// (dans un autre monde ouvert quand celui-ci n'a plus rien à donner), puis les doublons au choix.
+  /// Quand tout est gagné, les tirages restants sont vidés, avec la même compensation qu'un par un.
+  ({Map<String, int> got, Set<String> fresh, int scales, int pearls}) openAllCards(Random rng) {
+    final got = <String, int>{};
+    final owned = {...cards};
+    final scalesBefore = scales, pearlsBefore = pearls;
+    void add(String id) => got[id] = (got[id] ?? 0) + 1;
+    _batching = true;
+    while (pendingCardPicks > 0) {
+      var choices = drawCardChoice(rng);
+      for (var w = 0; choices.isEmpty && w < playableWorlds; w++) {
+        if (w == 0 || worldUnlocked(w)) choices = drawCardChoice(rng, inWorld: w);
+      }
+      final card = choices.isEmpty ? null : choices[rng.nextInt(choices.length)];
+      pickCard(card, rng);
+      if (card != null) {
+        add(card.id);
+        if (lastPickBonusCopy) add(card.id);
+      }
+    }
+    while (dupesAside > 0) {
+      final targets = doublonTargets;
+      final id = targets.isEmpty ? null : targets[rng.nextInt(targets.length)].id;
+      takeAsideDuplicate(id);
+      if (id != null) add(id);
+    }
+    _batching = false;
+    _changed();
+    return (got: got, fresh: got.keys.toSet().difference(owned), scales: scales - scalesBefore, pearls: pearls - pearlsBefore);
   }
 
   /// Carte « Doublon » : parfois un doublon en plus de la carte choisie.
@@ -3391,11 +3427,14 @@ class Player extends ChangeNotifier {
   // --- Sauvegarde ---
 
   Timer? _saveTimer;
+  bool _batching = false;
   Future<void> _saveQueue = Future.value();
 
   void _changed() {
     _syncExchangerRecords();
     _cachedStats = null;
+    // Une longue série de changements (tout ouvrir) n'est signalée et enregistrée qu'à la fin.
+    if (_batching) return;
     notifyListeners();
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: 150), () {

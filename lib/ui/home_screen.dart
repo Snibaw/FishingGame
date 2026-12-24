@@ -589,8 +589,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       player.takeAsideCard();
       await drawPendingCards(context, player, _rng, one: true);
     } else {
-      final c = await pickDuplicate(context, player, _rng);
-      player.takeAsideDuplicate(c?.id);
+      var all = false;
+      final c = await pickDuplicate(context, player, _rng, onOpenAll: () => all = true);
+      if (!all) {
+        player.takeAsideDuplicate(c?.id);
+      } else if (mounted) {
+        await openAllCards(context, player, _rng);
+      }
     }
   }
 

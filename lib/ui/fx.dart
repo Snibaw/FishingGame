@@ -15,6 +15,7 @@ import '../data/variants.dart';
 import '../state/player.dart';
 import 'sheets.dart';
 import 'card_icons.dart';
+import 'cards_sheet.dart' show CardToken, showCardDetail;
 import 'mastery_sheet.dart' show masteryGainLabel;
 import '../game/fish_painter.dart';
 import 'theme.dart';
@@ -547,8 +548,17 @@ class _LevelUpState extends State<_LevelUp> with TickerProviderStateMixin {
 /// Les cartes sortent du bas de l'écran, face cachée, puis se retournent une à une.
 /// Plus elles sont rares, plus la révélation est spectaculaire. Renvoie la carte choisie.
 /// Pas de retour arrière : il faut choisir une carte.
-Future<CardDef?> showCardDraw(BuildContext context, Player player, Random rng) =>
-    _overlay<CardDef?>(context, PopScope(canPop: false, child: _CardDraw(player, rng)));
+/// [onOpenAll] : le joueur a demandé « Tout ouvrir aléatoirement » (le résultat est alors null).
+Future<CardDef?> showCardDraw(BuildContext context, Player player, Random rng, {VoidCallback? onOpenAll}) =>
+    _overlay<CardDef?>(context, PopScope(canPop: false, child: _CardDraw(player, rng, onOpenAll: onOpenAll)));
+
+/// Ouvre au hasard tout ce qui attend, puis montre ce qui a été gagné.
+Future<void> openAllCards(BuildContext context, Player player, Random rng) async {
+  final won = player.openAllCards(rng);
+  Feel.heavy();
+  Feel.play(Sfx.legendaire);
+  await _overlay<void>(context, _AllOpened(player, won.got, won.fresh, scales: won.scales, pearls: won.pearls));
+}
 
 /// Tire toutes les cartes en attente par-dessus l'écran courant (Échoppe, Port…), qui reste ouvert ensuite.
 /// [one] : un seul tirage (bouton carte de l'accueil, quand les tirages sont gardés pour plus tard).
@@ -557,7 +567,12 @@ Future<void> drawPendingCards(BuildContext context, Player player, Random rng, {
   // Sans [one], les tirages mis de côté restent au chaud.
   var left = one ? 1 : 1 << 30;
   while ((one ? player.pendingCardPicks : player.pendingCardPicks - player.cardsAside) > 0 && context.mounted && left-- > 0) {
-    final card = await showCardDraw(context, player, rng);
+    var all = false;
+    final card = await showCardDraw(context, player, rng, onOpenAll: () => all = true);
+    if (all) {
+      if (context.mounted) await openAllCards(context, player, rng);
+      return;
+    }
     player.pickCard(card, rng);
     if (player.lastPickBonusCopy && context.mounted) {
       Feel.play(Sfx.carteRare);
@@ -569,20 +584,21 @@ Future<void> drawPendingCards(BuildContext context, Player player, Random rng, {
 }
 
 /// Doublon au choix : 3 cartes du joueur, celle qu'il prend reçoit un exemplaire. Null s'il n'y en a aucune.
-Future<CardDef?> pickDuplicate(BuildContext context, Player player, Random rng) async {
+Future<CardDef?> pickDuplicate(BuildContext context, Player player, Random rng, {VoidCallback? onOpenAll}) async {
   final targets = [...player.doublonTargets]..shuffle(rng);
   if (targets.isEmpty) return null;
   final c = await showCardUpgradePick(context, player, targets.take(3).toList(),
       title: tr('Doublon au choix', 'Duplicate of your choice'),
       subtitle: tr('Celle que tu choisis reçoit un exemplaire.', 'The one you choose gets one more copy.'),
-      copies: true);
+      copies: true,
+      onOpenAll: onOpenAll);
   if (c != null) Feel.play(Sfx.carteRare);
   return c;
 }
 
 /// Choisir une carte à améliorer, avec le même écran que le tirage.
 Future<CardDef?> showCardUpgradePick(BuildContext context, Player player, List<CardDef> choices,
-        {String? title, String? subtitle, bool copies = false, bool canCancel = false}) =>
+        {String? title, String? subtitle, bool copies = false, bool canCancel = false, VoidCallback? onOpenAll}) =>
     _overlay<CardDef?>(
         context,
         PopScope(
@@ -591,10 +607,12 @@ Future<CardDef?> showCardUpgradePick(BuildContext context, Player player, List<C
                 preset: choices,
                 title: title ?? tr('Carte à améliorer', 'Card to upgrade'),
                 subtitle: subtitle ?? tr('Celle que tu choisis gagne un niveau.', 'The one you choose gains a level.'),
-                showCopies: copies, canCancel: canCancel)));
+                showCopies: copies, canCancel: canCancel, onOpenAll: onOpenAll)));
 
 class _CardDraw extends StatefulWidget {
-  const _CardDraw(this.player, this.rng, {this.preset, this.title, this.subtitle, this.showCopies = false, this.canCancel = false});
+  const _CardDraw(this.player, this.rng,
+      {this.preset, this.title, this.subtitle, this.showCopies = false, this.canCancel = false, this.onOpenAll});
+  final VoidCallback? onOpenAll;
   final Player player;
   final Random rng;
   final String? title, subtitle;
@@ -709,6 +727,38 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
     _snap.forward(from: 0);
     Feel.select();
     Feel.play(Sfx.carte, volume: 0.5);
+  }
+
+  /// Bouton discret : absent au premier choix, et quand il n'y a qu'une carte à ouvrir.
+  bool get _canOpenAll => widget.onOpenAll != null && !starter && widget.player.waitingCards > 1;
+
+  Future<void> _confirmOpenAll() async {
+    Feel.select();
+    final count = widget.player.waitingCards;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (d) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: WoodPanel(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(tr('Tout ouvrir aléatoirement ?', 'Open all at random?'),
+                textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 6),
+            Text(tr('Le hasard choisit à ta place pour les $count cartes en attente.', 'Chance picks for you for all $count waiting cards.'),
+                textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontSize: 14, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 14),
+            RopeButton(label: tr('Tout ouvrir', 'Open all'), width: 240, height: 48, fontSize: 18, onTap: () => Navigator.pop(d, true)),
+            TextButton(
+                onPressed: () => Navigator.pop(d, false),
+                child: Text(tr('Annuler', 'Cancel'), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800))),
+          ]),
+        ),
+      ),
+    );
+    if (yes != true || !mounted) return;
+    widget.onOpenAll!();
+    Navigator.pop(context);
   }
 
   Future<void> _pick() async {
@@ -848,7 +898,14 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
                       if (n == 0) TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK')),
                       if (widget.canCancel && n > 0 && picked == null)
                         TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Annuler', 'Cancel'), style: TextStyle(color: Colors.white70))),
-                      const SizedBox(height: 24),
+                      if (_canOpenAll && picked == null && (_ready || n == 0))
+                        TextButton(
+                          onPressed: _confirmOpenAll,
+                          child: Text(tr('Tout ouvrir aléatoirement', 'Open all at random'),
+                              style: const TextStyle(color: Colors.white38, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                        )
+                      else
+                        const SizedBox(height: 24),
                     ],
                   ),
                 ),
@@ -960,6 +1017,85 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
     final p = widget.player;
     if (!p.cards.contains(c.id)) return null;
     return p.copiesShown(c.id);
+  }
+}
+
+/// Ce que « Tout ouvrir aléatoirement » a donné : une pastille par carte, les nouvelles puis les plus rares d'abord.
+class _AllOpened extends StatelessWidget {
+  const _AllOpened(this.player, this.got, this.fresh, {required this.scales, required this.pearls});
+  final Player player;
+  final Map<String, int> got;
+  final Set<String> fresh;
+  final int scales, pearls;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = got.keys.map(cardById).whereType<CardDef>().toList()
+      ..sort((a, b) {
+        final n = (fresh.contains(b.id) ? 1 : 0) - (fresh.contains(a.id) ? 1 : 0);
+        return n != 0 ? n : b.rarity.index - a.rarity.index;
+      });
+    final total = got.values.fold(0, (a, b) => a + b);
+    return Material(
+      color: const Color(0xF503111F),
+      child: SafeArea(
+        child: Column(children: [
+          const SizedBox(height: 24),
+          Text(tr('Tout est ouvert !', 'All opened!'), style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 4),
+          Text(
+              tr('Cartes reçues : $total · Nouvelles : ${fresh.length}', 'Cards received: $total · New: ${fresh.length}'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFFFFD166), fontSize: 16, fontWeight: FontWeight.w800)),
+          if (scales > 0 || pearls > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+              child: Text(
+                  [
+                    if (scales > 0) tr('+$scales écailles', '+$scales scales'),
+                    if (pearls > 0) tr('+$pearls perles', '+$pearls pearls'),
+                  ].join(' · '),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.w700)),
+            ),
+          const SizedBox(height: 16),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: SizedBox(
+                width: double.infinity,
+                child: Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 14, children: [
+                  for (final c in list)
+                    SizedBox(
+                      width: 80,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => showCardDetail(context, player, c, among: list),
+                        child: Column(children: [
+                          CardToken(card: c, size: 58),
+                          const SizedBox(height: 3),
+                          Text(c.name,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white, fontSize: 11.5, height: 1.15, fontWeight: FontWeight.w800)),
+                          Text('×${got[c.id]}', style: const TextStyle(color: Color(0xFFFFD166), fontSize: 14, fontWeight: FontWeight.w900)),
+                          if (fresh.contains(c.id))
+                            Text(tr('Nouvelle', 'New'), style: const TextStyle(color: Color(0xFF6EE7A0), fontSize: 11.5, fontWeight: FontWeight.w900)),
+                        ]),
+                      ),
+                    ),
+                ]),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: RopeButton(label: tr('Continuer', 'Continue'), height: 54, fontSize: 20, onTap: () => Navigator.pop(context)),
+          ),
+        ]),
+      ),
+    );
   }
 }
 

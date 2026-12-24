@@ -198,6 +198,9 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   Du plus simple au plus dur : hameçon (normal), bateau (défis d'ascension), traînée (tout finir quelque part).
   Tous les skins, bateau, personnage, canne, hameçon et traînée, se choisissent dans un seul écran, le bouton
   Skins de l'accueil.
+- **Tout ouvrir aléatoirement :** quand plusieurs cartes attendent, un bouton discret sous le tirage les ouvre toutes,
+  le hasard choisissant parmi ce que chaque tirage aurait proposé (mêmes raretés, doublons au choix compris). Quand tout
+  est gagné, les tirages restants sont vidés contre la compensation habituelle en écailles. Absent au premier choix.
 - **Route des récompenses :** une récompense tous les quelques niveaux, prise une seule fois, selon le plus haut niveau
   jamais atteint (`lib/data/road.dart`). Les tirages de carte des paliers reviennent, eux, à chaque ascension.
   Elle s'ouvre par le coffre de l'accueil et arrive sur le niveau du joueur. Les mondes engloutis y sont au niveau de
