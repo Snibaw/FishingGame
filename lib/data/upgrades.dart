@@ -44,11 +44,11 @@ enum Upgrade {
       maxLevel: 15, unlockLevel: 8, growth: 1.60, worlds: _second),
 
   // --- Canne d'obsidienne des mers volcaniques (Monde 3) ---
-  refroidisseur(Tr('Refroidisseur', 'Cooler'), Tr('La lave brûle moins ton air, les geysers te poussent moins fort', 'Lava burns less of your air, geysers push you less'), 40000,
+  refroidisseur(Tr('Pare-lave', 'Lava Guard'), Tr('Tu perds moins d\'air quand la lave te touche, et les geysers te poussent moins fort', 'You lose less air when lava touches you, and geysers push you less'), 40000,
       maxLevel: 15, unlockLevel: 3, growth: 1.50, worlds: _third),
   trempeDoree(Tr('Trempe dorée', 'Golden quenching'), Tr('Un poisson pris sans rater une seule trempe vaut plus d\'or', 'A fish caught without a single missed quench is worth more gold'), 60000,
       maxLevel: 15, unlockLevel: 6, growth: 1.55, worlds: _third),
-  pinceThermique(Tr('Pince thermique', 'Thermal tongs'), Tr('Agrandit la fenêtre idéale de trempe pendant le ferrage', 'Widens the ideal quenching window when reeling'), 50000,
+  pinceThermique(Tr('Pince thermique', 'Thermal tongs'), Tr('À la forge, la zone dorée est plus large', 'At the forge, the golden zone is wider'), 50000,
       maxLevel: 15, unlockLevel: 9, growth: 1.50, worlds: _third),
 
   // --- Canne stellaire de la mer astrale (Monde 4) ---
@@ -175,7 +175,7 @@ enum Upgrade {
       case Upgrade.cage:
         return '${(DiveStats.cageChanceAt(level) * 100).round()}$pct';
       case Upgrade.refroidisseur:
-        return tr('-${min(65, 4 * level)} % de brûlure', '-${min(65, 4 * level)}% burn');
+        return tr('-${min(65, 4 * level)} % d\'air perdu à la lave', '-${min(65, 4 * level)}% air lost to lava');
       case Upgrade.trempeDoree:
         return tr('+${(30 + 6 * level)} % or', '+${(30 + 6 * level)}% gold');
       case Upgrade.pinceThermique:

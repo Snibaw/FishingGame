@@ -382,7 +382,7 @@ const List<CardDef> allCards = [
 
   // --- Monde 3 : les mers volcaniques ---
   CardDef('coeur_froid', Tr('Cœur froid', 'Cold Heart'), CardFamily.gameplay, CardRarity.rare,
-      Tr('Mers volcaniques : la lave brûle {v} % d\'air en moins.', 'Volcanic Seas: lava burns {v}% less air.'), v: [20, 30, 40, 50, 60], world: 2),
+      Tr('Mers volcaniques : quand la lave te touche, tu perds {v} % d\'air en moins.', 'Volcanic Seas: you lose {v}% less air when lava touches you.'), v: [20, 30, 40, 50, 60], world: 2),
   CardDef('maitre_trempe', Tr('Maître de trempe', 'Quenching Master'), CardFamily.bonus, CardRarity.rare,
       Tr('Mers volcaniques : une prise sans rater une seule trempe vaut encore +{v} % d\'or.', 'Volcanic Seas: a catch without a single missed quench is worth another +{v}% gold.'), v: [25, 45, 65, 85, 110], world: 2),
   CardDef('pare_geyser', Tr('Pare-geyser', 'Geyser Guard'), CardFamily.gameplay, CardRarity.peuCommune,
