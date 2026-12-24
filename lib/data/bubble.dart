@@ -50,3 +50,27 @@ int rollBubble(Random rng, {int pity = 0, double boost = 1}) {
   }
   return first;
 }
+
+// Le temps de la bulle (Romain, 24/12) : chaque coque casse de la même façon quel que soit le rang qu'on aura, et la
+// suivante se fait attendre plus longtemps. Plus le rang est haut, plus la remontée dure.
+
+/// Secondes d'attente avant que casse la coque qui mène au rang 1, 2… 6. Les sons `bulle_monte_i` durent autant.
+const bubbleStep = [1.0, 1.2, 1.45, 1.75, 2.1, 2.5];
+
+/// Les trois « toum » d'une attente, en part de sa durée.
+const bubbleBeats = [0.42, 0.66, 0.86];
+
+/// Instant où l'on atteint le rang [tier].
+double bubbleAt(int tier) {
+  var t = 0.0;
+  for (var i = 0; i < tier; i++) {
+    t += bubbleStep[i];
+  }
+  return t;
+}
+
+/// Instant de l'explosion : après une dernière coque qui tient bon (ou, à l'Abyssal, une dernière charge).
+double bubbleReveal(int tier) => bubbleAt(tier) + (tier < bubbleStep.length ? bubbleStep[tier] + 0.5 : 1.2);
+
+/// Durée de la remontée avec la bulle, explosion comprise.
+double bubbleTotal(int tier) => bubbleReveal(tier) + 1.6 + tier * 0.3;

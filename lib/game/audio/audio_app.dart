@@ -30,6 +30,13 @@ class SoundBank {
     if (voices != null) _play(name, voices, volume).ignore();
   }
 
+  /// Coupe un son en cours.
+  void stop(String name) {
+    for (final v in _voices[name] ?? const <_Voice>[]) {
+      v.player.stop().ignore();
+    }
+  }
+
   Future<void> _play(String name, List<_Voice> voices, double volume) async {
     final now = DateTime.now();
     var voice = voices.reduce((a, b) => a.started.isBefore(b.started) ? a : b);

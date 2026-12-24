@@ -2,9 +2,8 @@ part of 'dive_game.dart';
 
 /// La bulle du boss pendant la remontée, et le quitte ou double de la Ligne jumelle.
 extension _Prize on DiveGame {
-  /// Durée de la montée des rangs : un commun est vite dit, un gros coup se fait attendre.
-  double get _bubbleTime => const [2.0, 2.2, 2.5, 3.0, 3.4, 3.8, 4.2][_bubble];
-  bool get _bubbleRising => _bubble >= 0 && _bubbleAge < _bubbleTime;
+  /// La bulle occupe l'écran : du début de la remontée jusqu'à la fin de l'explosion.
+  bool get _bubbleRunning => _bubble >= 0 && _bubbleAge < bubbleTotal(_bubble);
 
   double get _trophyLength => min(size.x * 0.46, 180.0);
 
@@ -109,33 +108,48 @@ extension _Prize on DiveGame {
       if (_trial || prologueEnd != null || spectating || _bubbleBoss == null) return;
       _bubble = rollBubble(rng, pity: stats.cards.bubblePity, boost: _doubling != null ? stats.cards.twinBoost : 1);
       _bubbleAge = 0;
-      _bubbleStep = 0;
+      _bubbleHeard = -1;
+      Feel.duck(true);
     }
     _bubbleAge += dt;
-    // Chaque cran franchi s'entend, de plus en plus fort.
-    final step = _bubbleShown;
-    if (step > _bubbleStep) {
-      _bubbleStep = step;
-      flash = max(flash, 0.1 + 0.05 * step);
-      step >= bubbleEpic ? Feel.heavy() : Feel.medium();
-      Feel.play(step >= bubbleEpic ? Sfx.parfait : Sfx.combo);
+    _bubbleSounds();
+    if (_bubbleAge >= bubbleTotal(_bubble)) Feel.duck(false);
+  }
+
+  /// Sons et vibrations tombés depuis l'image d'avant. Avant que la coque casse ou tienne, rien ne dépend du rang.
+  void _bubbleSounds() {
+    final from = _bubbleHeard, to = _bubbleAge, rank = _bubble;
+    bool due(double at) => from < at && at <= to;
+    for (var i = 0; i <= min(rank, bubbleStep.length); i++) {
+      final last = i == bubbleStep.length;
+      if (due(bubbleAt(i))) {
+        if (i > 0) {
+          Feel.bubble('bulle_casse_$i');
+          i >= bubbleEpic ? Feel.heavy() : Feel.medium();
+        }
+        Feel.bubble('bulle_monte_$i');
+      }
+      if (!last && bubbleBeats.any((b) => due(bubbleAt(i) + b * bubbleStep[i]))) i >= bubbleEpic ? Feel.medium() : Feel.light();
     }
+    if (due(bubbleReveal(rank))) {
+      Feel.bubble('bulle_fin_$rank');
+      Feel.heavy();
+    }
+    _bubbleHeard = to;
   }
 
-  /// Le rang affiché à cet instant : il grimpe cran par cran jusqu'au bon.
-  int get _bubbleShown {
-    final k = (_bubbleAge / (_bubbleTime * 0.85)).clamp(0.0, 1.0);
-    return min(_bubble, (k * (_bubble + 1)).floor());
-  }
-
+  /// Un toucher passe : d'abord à l'explosion, puis à la fin.
   void _skipBubble() {
-    if (_bubbleAge < _bubbleTime - 0.35) _bubbleAge = _bubbleTime - 0.35;
-  }
-
-  void _popBubble() {
-    _bubbleAge = max(_bubbleAge, _bubbleTime);
-    flash = max(flash, 0.4);
-    Feel.play(_bubble >= bubbleEpic ? Sfx.legendaire : Sfx.pieces);
+    // Le doigt du combat traîne encore : il ne doit rien passer.
+    if (_bubbleAge < 0.6) return;
+    final reveal = bubbleReveal(_bubble);
+    if (_bubbleAge < reveal - 0.05) {
+      Feel.stopBubble();
+      _bubbleAge = reveal - 0.05;
+      _bubbleHeard = _bubbleAge;
+    } else if (_bubbleAge > reveal + 0.8) {
+      _bubbleAge = max(_bubbleAge, bubbleTotal(_bubble) - 0.15);
+    }
   }
 
   /// Le milieu du corps du boss pendu, à l'écran.
@@ -145,62 +159,6 @@ extension _Prize on DiveGame {
     final mouth = onTwin ? twinHook : Offset(hookX, hookY) + _hangOffset(max(0, caughtFish.indexOf(f)));
     final m = fishMouthOffset(f.s, len), a = _hangAngle(f);
     return mouth - Offset(m.dx * cos(a) - m.dy * sin(a), m.dx * sin(a) + m.dy * cos(a)) - Offset(0, camY);
-  }
-
-  void _drawBubble(Canvas canvas, double w, double h) {
-    final f = _bubbleBoss;
-    if (_bubble < 0 || f == null || _boss != null || (phase != DivePhase.ascending && phase != DivePhase.done)) return;
-    final rank = _bubbleShown, tier = bubbleTiers[rank];
-    final len = f == _trophy ? _trophyLength : _hangLength(f);
-    final c = _bubbleCenter(f);
-    final grown = Curves.easeOutBack.transform((_bubbleAge / 0.35).clamp(0.0, 1.0));
-    final radius = len * (0.52 + 0.04 * rank) * grown;
-    if (phase == DivePhase.done) {
-      // Éclatée : des gouttes de sa couleur partent tout autour.
-      final k = (1 - endDelay / 1.4).clamp(0.0, 1.0);
-      final drop = Paint()..color = tier.color.withValues(alpha: 1 - k);
-      for (var i = 0; i < 18; i++) {
-        final a = i * pi / 9;
-        canvas.drawCircle(c + Offset(cos(a), sin(a)) * (radius + 110 * k), (4 + rank) * (1 - k), drop);
-      }
-    } else {
-      // Elle tremble tant qu'elle monte, plus fort à chaque cran.
-      final shiver = _bubbleRising ? sin(clock * 40) * (1 + rank) * 0.8 : 0.0;
-      final at = c + Offset(shiver, 0);
-      canvas.drawCircle(at, radius, Paint()..color = tier.color.withValues(alpha: 0.16 + 0.03 * rank));
-      canvas.drawCircle(
-          at,
-          radius,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 3 + rank * 0.7
-            ..color = tier.color);
-      canvas.drawArc(
-          Rect.fromCircle(center: at, radius: radius * 0.82),
-          pi * 1.1,
-          pi * 0.3,
-          false,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 5
-            ..strokeCap = StrokeCap.round
-            ..color = const Color(0xCCFFFFFF));
-    }
-    // L'étiquette reste dans son cadre, au-dessus de la prise.
-    final box = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(w / 2, h * 0.17), width: 230, height: 92), const Radius.circular(18));
-    canvas.drawRRect(box, Paint()..color = const Color(0xF2FFFDF7));
-    canvas.drawRRect(
-        box,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 4
-          ..color = tier.color);
-    final top = box.top;
-    _text(canvas, tier.name.text, Offset(w / 2, top + 8), size: 17, bold: true, center: true, color: const Color(0xFF0F8EA0), shadow: false);
-    _text(canvas, '×${tier.shown}', Offset(w / 2, top + 28), size: 32, bold: true, center: true, color: const Color(0xFF123C4C), shadow: false);
-    if (tier.odds > 0) {
-      _text(canvas, tr('1 chance sur ${tier.odds}', '1 in ${tier.odds} chance'), Offset(w / 2, top + 68), size: 13, center: true, color: const Color(0xFF4F7380), shadow: false);
-    }
   }
 
   void _drawOffer(Canvas canvas, double w, double h) {

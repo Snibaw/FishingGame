@@ -1,4 +1,4 @@
-import 'dart:async' show Timer;
+import 'dart:async' show FutureExtensions, Timer;
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/services.dart' show HapticFeedback;
@@ -127,6 +127,8 @@ class Feel {
         ...Sfx.values.map((s) => s.file),
         for (final v in _announcedVariants) 'var_$v',
       ]);
+      // La bulle ne sert qu'aux boss : ses sons se chargent derrière, sans retarder le démarrage.
+      _sounds.load(_bubbleSounds).ignore();
       _ambient = LoopTrack();
       for (var i = 0; i < 2; i++) {
         _decks.add(LoopTrack());
@@ -150,6 +152,10 @@ class Feel {
       case ['s', String name]:
         final s = Sfx.values.where((x) => x.name == name).firstOrNull;
         if (s != null) play(s);
+      case ['b', String name]:
+        bubble(name);
+      case ['bx']:
+        stopBubble();
       case ['r', String variant]:
         rare(variant);
       case ['c', String name]:
@@ -170,6 +176,40 @@ class Feel {
       _sounds.play(s.file, volume * soundVolume);
     } catch (_) {}
   }
+
+  /// La bande-son de la bulle des boss (tool/make_bubble_sounds.py).
+  static final _bubbleSounds = [
+    for (var i = 0; i <= 6; i++) 'bulle_monte_$i',
+    for (var i = 1; i <= 6; i++) 'bulle_casse_$i',
+    for (var i = 0; i <= 6; i++) 'bulle_fin_$i',
+  ];
+
+  static void bubble(String name) {
+    _echo(['b', name]);
+    if (!soundOn || soundVolume <= 0) return;
+    try {
+      _sounds.play(name, soundVolume);
+    } catch (_) {}
+  }
+
+  /// La bulle est passée au doigt : son grondement et ses craquements se taisent.
+  static void stopBubble() {
+    _echo(['bx']);
+    for (final name in _bubbleSounds) {
+      if (!name.startsWith('bulle_fin')) _sounds.stop(name);
+    }
+  }
+
+  /// Musique et ambiance en retrait le temps d'une bulle, pour qu'on l'entende bien.
+  static void duck(bool on) {
+    final level = on ? 0.2 : 1.0;
+    if (_duck == level) return;
+    _duck = level;
+    _ambient?.setVolume(_ambientVolume).catchError((_) {});
+    _refreshMusic();
+  }
+
+  static double _duck = 1;
 
   /// Variantes qui ont leur propre annonce.
   static const _announcedVariants = ['argente', 'dore', 'arcEnCiel', 'fantome', 'shiny'];
@@ -212,6 +252,7 @@ class Feel {
     _world = world;
     _deep = false;
     _boss = false;
+    duck(false);
     _chooseMusic();
     final p = _ambient;
     if (p == null || !moved) return;
@@ -231,7 +272,7 @@ class Feel {
     _chooseMusic();
   }
 
-  static double get _ambientVolume => (_ambience == Ambience.surface ? 0.22 : 0.26) * soundVolume;
+  static double get _ambientVolume => (_ambience == Ambience.surface ? 0.22 : 0.26) * soundVolume * _duck;
 
   static bool get _musicPlays => musicOn && musicVolume > 0 && !_paused;
 
@@ -275,8 +316,8 @@ class Feel {
 
   static Future<void> _mix() async {
     try {
-      await _decks[_deck].setVolume(musicVolume * 0.75 * _fade);
-      await _decks[1 - _deck].setVolume(musicVolume * 0.75 * (1 - _fade));
+      await _decks[_deck].setVolume(musicVolume * _duck * 0.75 * _fade);
+      await _decks[1 - _deck].setVolume(musicVolume * _duck * 0.75 * (1 - _fade));
     } catch (_) {}
   }
 

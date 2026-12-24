@@ -300,6 +300,10 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   affichées sont les vraies. Table dans
   `lib/data/bubble.dart` (moyenne ×1,19, au moins Épique après 10 bulles en dessous). Les références du port, de la
   flotte et de la coop sont prises sans la bulle. Essais de boss : pas de bulle.
+  Animation « l'abîme » (`lib/game/bubble_scene.dart`, choix de Romain, 24/12) : la bulle est faite de coques qui
+  cassent une à une, chacune plus longue à venir (`bubbleStep`), donc la remontée dure de 3 à 15 secondes selon le rang.
+  Rien avant que la coque casse ou tienne ne dépend du rang. Un toucher passe à l'explosion. Sons :
+  `tool/make_bubble_sounds.py` (`bulle_*.flac`, remplaçables un par un à durée égale).
 - **Quitte ou double (carte Ligne jumelle) :** le boss battu passe sur le deuxième hameçon ; on remonte, ou on descend
   d'un trait vers le boss suivant avec l'air refait. S'il est perdu, toute la pêche l'est. Pas à plusieurs.
 - **Échelle de l'or :** huit mondes dans l'ordre mer, préhistorique, volcans, astrale, puis les quatre engloutis

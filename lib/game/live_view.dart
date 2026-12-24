@@ -279,6 +279,7 @@ extension DiveWatch on DiveGame {
     if (zoneFade >= 0) zoneFade = zoneFade > 4 ? -1 : zoneFade + dt;
     if (_alertT >= 0) _alertT += dt;
     if (_shark >= 0) _shark += dt;
+    if (_bubble >= 0) _bubbleAge += dt;
     _updatePull(dt);
     if (_rageIn > 0) _rageIn = max(0, _rageIn - dt);
     for (final c in chests) {
@@ -463,7 +464,8 @@ extension DiveWatch on DiveGame {
     _shark = m['sk'] == null ? -1 : _n(m['sk']);
     final bu = m['bu'] as List?;
     _bubble = bu == null ? -1 : (bu[0] as num).toInt().clamp(0, bubbleTiers.length - 1);
-    if (bu != null) _bubbleAge = _n(bu[1]);
+    // L'âge avance tout seul entre deux envois : on ne le recale que s'il s'est vraiment écarté.
+    if (bu != null && (_n(bu[1]) - _bubbleAge).abs() > 0.4) _bubbleAge = _n(bu[1]);
     stats.cards.twinBoost = m['tl'] == 1 ? 1 : 0;
     _trophy = fish[m['tw']]?.$1;
     final fx = m['fx'] as List?;

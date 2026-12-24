@@ -34,6 +34,7 @@ import 'live_delta.dart';
 part 'apex_rage.dart';
 part 'boss_landing.dart';
 part 'prize.dart';
+part 'bubble_scene.dart';
 part 'boosts.dart';
 part 'boss_fight.dart';
 part 'prehistoric_fights.dart';
@@ -718,10 +719,10 @@ class DiveGame extends FlameGame {
   /// Un essai de boss : rien à gagner, donc pas de bulle.
   bool _trial = false;
 
-  /// La bulle du boss : son rang (-1 : aucune) et son âge.
+  /// La bulle du boss : son rang (-1 : aucune), son âge, et jusqu'où ses sons ont été joués.
   int _bubble = -1;
   double _bubbleAge = 0;
-  int _bubbleStep = 0;
+  double _bubbleHeard = -1;
   Offset get twinHook => Offset((hookX + 66 * _twinSide).clamp(10.0, size.x - 10.0), hookY + 34);
   bool get caught => caughtFish.isNotEmpty;
   bool secondChanceUsed = false;
@@ -955,7 +956,7 @@ class DiveGame extends FlameGame {
       return;
     }
     if (_offer != null) return _tapOffer(p);
-    if (_bubbleRising) _skipBubble();
+    if (_bubbleRunning && phase != DivePhase.descending && _boss == null) _skipBubble();
     if (_seaTuto != null) {
       // Le toucher ferme le tuto sans déplacer l'hameçon.
       _primary ??= id;
@@ -1454,7 +1455,9 @@ class DiveGame extends FlameGame {
         }
         _updateAscent(dt);
       case DivePhase.done:
-        endDelay -= dt;
+        // Arrivé en haut avant la fin de la bulle (ligne très courte) : on la laisse finir.
+        if (_bubble >= 0 && caught) _updateBubble(dt);
+        if (!_bubbleRunning) endDelay -= dt;
         if (endDelay <= 0 && !_ended) {
           _ended = true;
           final taken = chests.where((c) => c.taken && !c.dropped).map((c) => ChestFound(c.tier, c.y / ppm)).toList();
@@ -3097,7 +3100,7 @@ class DiveGame extends FlameGame {
     canvas.drawLine(Offset(hookX, hookY - 26), Offset(at.dx, at.dy - 14), Paint()..color = const Color(0x99FFE9A8)..strokeWidth = 1.2);
     _drawHook(canvas, at, alpha: 0.85);
     // Pendant la prise, c'est l'animation qui le dessine.
-    if (_trophy case final f? when _boss is! _LandFight && caughtFish.contains(f)) _drawHung(canvas, f, at, _trophyLength);
+    if (_trophy case final f? when _boss is! _LandFight && caughtFish.contains(f) && !_inBubble(f)) _drawHung(canvas, f, at, _trophyLength);
   }
 
   /// Attend la prochaine image : le combo est compté pendant qu'on parcourt les poissons.
@@ -3823,8 +3826,8 @@ class DiveGame extends FlameGame {
     _updateBubble(dt);
     _ascentEase = min(1.0, _ascentEase + dt / 0.7);
     var speed = max(hookY / 1.3, ppm * 30);
-    // Avec une bulle, la remontée dure le temps de la suspense.
-    if (_bubbleRising) speed = min(speed, hookY / max(0.05, _bubbleTime - _bubbleAge));
+    // Avec une bulle, la remontée dure aussi longtemps qu'elle : plus le rang est haut, plus c'est long.
+    if (_bubbleRunning) speed = min(speed, hookY / max(0.05, bubbleTotal(_bubble) - _bubbleAge));
     speed *= _ascentEase;
     hookY = max(0, hookY - speed * dt);
     hookX += (rodTip.dx - hookX) * min(1.0, dt * 2.5 * _ascentEase);
@@ -3833,8 +3836,7 @@ class DiveGame extends FlameGame {
       endDelay = 0.35;
       if (caught) {
         // Gerbe d'eau quand la prise sort de l'eau.
-        endDelay = _bubble < 0 ? 0.9 : 1.4;
-        if (_bubble >= 0) _popBubble();
+        endDelay = _bubble < 0 ? 0.9 : 0.6;
         Feel.heavy();
         Feel.play(Sfx.plouf);
         for (var i = 0; i < 26; i++) {
@@ -4693,7 +4695,7 @@ class DiveGame extends FlameGame {
   void _drawCaught(Canvas canvas) {
     if (_boss != null) return;
     _drawHanging(canvas, Offset(hookX, hookY));
-    if (_trophy case final f? when caughtFish.contains(f)) _drawHung(canvas, f, twinHook, _trophyLength);
+    if (_trophy case final f? when caughtFish.contains(f) && !_inBubble(f)) _drawHung(canvas, f, twinHook, _trophyLength);
   }
 
   double get _landPull => switch (_boss) { final _LandFight f => f.pull, _ => 0 };
@@ -4717,7 +4719,8 @@ class DiveGame extends FlameGame {
     for (var i = 0; i < caughtFish.length; i++) {
       final f = caughtFish[i];
       if (f == skip || f == _trophy) continue;
-      _drawHung(canvas, f, hook + _hangOffset(i), _hangLength(f));
+      // Le boss de la bulle est dessiné par elle, au milieu de l'écran.
+      if (!_inBubble(f)) _drawHung(canvas, f, hook + _hangOffset(i), _hangLength(f));
     }
   }
 

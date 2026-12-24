@@ -29,6 +29,7 @@ Future<web.AudioBuffer> _fetch(String path) async {
 /// Bruitages courts, plusieurs à la fois.
 class SoundBank {
   final Map<String, web.AudioBuffer> _sounds = {};
+  final Map<String, Set<web.AudioBufferSourceNode>> _playing = {};
 
   Future<void> load(Iterable<String> names) =>
       Future.wait([for (final n in names) _fetch('assets/assets/sounds/$n.flac').then((b) => _sounds[n] = b)]);
@@ -41,8 +42,20 @@ class SoundBank {
     gain.connect(_audio.destination);
     final source = _audio.createBufferSource()..buffer = sound;
     source.connect(gain);
-    source.onended = ((web.Event _) => gain.disconnect()).toJS;
+    final playing = _playing[name] ??= {};
+    source.onended = ((web.Event _) {
+      playing.remove(source);
+      gain.disconnect();
+    }).toJS;
+    playing.add(source);
     source.start();
+  }
+
+  /// Coupe un son en cours.
+  void stop(String name) {
+    for (final s in _playing[name]?.toList() ?? const <web.AudioBufferSourceNode>[]) {
+      s.stop();
+    }
   }
 }
 

@@ -144,6 +144,7 @@ class Sprites {
     'p_grappin', 'p_onde_choc', 'p_remontee', 'p_turbo', 'p_ralenti', 'p_leurre', 'p_gel', 'p_appat_dore', 'pilote_auto', 'jumeau', 'banc_or',
     'coup_de_plomb', 'ciseaux', 'coop_cadenas', 'piece', 'piece_tranche', 'ecaille_or', 'cible', 'chevron', 'double_chevron',
     'ile_palmier', 'ile_phare', 'ile_epave', 'bouee', 'recif', 'monde_volcan', 'monde_astral', // la route des récompenses
+    'coin', 'scale', 'xp', // la pluie de la bulle des boss
   ];
 
   /// Charge tout ; les poissons de [world] d'abord, les autres arrivent derrière sans faire attendre.
