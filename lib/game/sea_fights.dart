@@ -566,8 +566,22 @@ class _StrokeFight extends _HuntFight {
     Offset at(double a) => c + Offset(cos(a) * (_ring.width + 3 * sin(a * 6 + t * 4)), sin(a) * (_ring.height + 3 * cos(a * 5 + t * 4)));
     double angle(int i) => head - i / steps * 5.55;
     double radius(int i) => 29 * (1 - 0.8 * pow(i / steps, 2.4));
+    // En Apex, le corps a le même halo de braise que la tête.
+    if (g._apexBoss) {
+      final left = <Offset>[], right = <Offset>[];
+      for (var i = 0; i <= steps; i += 2) {
+        final p = at(angle(i)), out = p - c, n = out / out.distance, r = radius(i) + 12;
+        left.add(p + n * r);
+        right.add(p - n * r);
+      }
+      canvas.drawPath(
+          Path()..addPolygon([...left, ...right.reversed], true),
+          Paint()
+            ..color = const Color(0xFFFF2A1A).withValues(alpha: 0.75 + 0.25 * sin(g.clock * 9))
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9));
+    }
     // Contour et nageoire, corps, ventre clair, puis ses taches lumineuses.
-    final fin = Paint()..color = const Color(0xFF58B7C9);
+    final fin = Paint()..color = g._furious(const Color(0xFF58B7C9));
     for (var i = steps; i >= 0; i -= 2) {
       final p = at(angle(i)), out = p - c, r = radius(i);
       final n = out / out.distance, side = Offset(-n.dy, n.dx);
@@ -580,7 +594,7 @@ class _StrokeFight extends _HuntFight {
           fin);
     }
     for (final (grow, shift, color) in const [(3.0, 0.0, Color(0xFF07182A)), (0.0, 0.0, Color(0xFF2C5873)), (-8.0, -0.24, Color(0xFF4A8CA3))]) {
-      final paint = Paint()..color = color;
+      final paint = Paint()..color = g._furious(color);
       for (var i = steps; i >= 0; i--) {
         final p = at(angle(i)), out = p - c, r = radius(i);
         canvas.drawCircle(p + out / out.distance * r * shift, max(2, r + grow), paint);
@@ -588,7 +602,7 @@ class _StrokeFight extends _HuntFight {
     }
     for (var i = 5; i < steps; i += 5) {
       final p = at(angle(i)), r = radius(i);
-      canvas.drawCircle(p, r * 0.62, Paint()..shader = Gradient.radial(p, r * 0.62, const [Color(0xFFD9FFEE), Color(0xCC5CF2AE), Color(0x005CF2AE)], const [0, 0.35, 1]));
+      canvas.drawCircle(p, r * 0.62, Paint()..shader = Gradient.radial(p, r * 0.62, [g._furious(const Color(0xFFD9FFEE)), g._furious(const Color(0xCC5CF2AE)), g._furious(const Color(0x005CF2AE))], const [0, 0.35, 1]));
     }
     // La tête du dessin, coupée au cou, prolonge le corps.
     final len = _len * 0.76;

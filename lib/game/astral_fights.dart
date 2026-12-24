@@ -401,7 +401,7 @@ class _AstralEclipseFight extends _HuntFight {
     final r = _room + 34;
     final rect = Rect.fromCircle(center: c, radius: r);
     for (final (w, color) in const [(56.0, Color(0xFF0B0722)), (48.0, Color(0xFF312A7A)), (26.0, Color(0xFF4B45B0))]) {
-      canvas.drawOval(rect, Paint()..style = PaintingStyle.stroke..strokeWidth = w..color = color);
+      canvas.drawOval(rect, Paint()..style = PaintingStyle.stroke..strokeWidth = w..color = g._furious(color));
     }
     for (var i = 0; i < 28; i++) {
       final a = i * 2 * pi / 28 + t * 0.22;

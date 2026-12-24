@@ -10,6 +10,9 @@ extension _ApexRage on DiveGame {
 
   bool get _apexBoss => stats.apexMode && (hooked?.s.boss ?? false);
 
+  /// La couleur d'un morceau de boss dessiné par le code : en Apex, il rougit comme le reste.
+  Color _furious(Color c) => _apexBoss ? Color.lerp(c, const Color(0xFFFF3A22), 0.32)! : c;
+
   void _startRage() {
     _rageIn = length;
     _roared = false;
