@@ -164,15 +164,8 @@ class BossStarCount extends StatelessWidget {
 String _starGoal(BossStar s, Species b, {bool short = false}) => switch (s) {
       BossStar.beaten => tr('Vaincu', 'Beaten'),
       BossStar.clean => tr('Sans erreur', 'No mistake'),
-      BossStar.fast => _fastGoal(b, short: short),
+      BossStar.fast => short ? '${bossParOf(b.id)} s' : tr('En ${bossParOf(b.id)} s', 'In ${bossParOf(b.id)} s'),
     };
-
-/// Le temps à tenir, et celui de l'Apex quand il diffère.
-String _fastGoal(Species b, {required bool short}) {
-  final normal = bossParOf(b.id), apex = bossParOf(b.id, apex: true);
-  final base = short ? '$normal s' : tr('En $normal s', 'In $normal s');
-  return apex == normal ? base : '$base\nApex $apex s';
-}
 
 class _Star extends StatelessWidget {
   const _Star(this.star, this.boss, {required this.won, this.size = 26, this.card = false});

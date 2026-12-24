@@ -446,9 +446,10 @@ void main() {
     expect(p.recordBossFight(const BossResult('boss_crabe', won: true, errors: 2, seconds: 9)), [BossStar.beaten, BossStar.fast]);
     expect(p.recordBossFight(const BossResult('boss_crabe', won: true, errors: 0, seconds: 99)), [BossStar.clean]);
     expect(p.recordBossFight(const BossResult('boss_crabe', won: true, errors: 0, seconds: 9)), isEmpty);
-    // En Apex, le combat est plus long : l'étoile de vitesse a son propre temps.
-    final furious = bossParOf('boss_helicoprion', apex: true) + 0.0;
-    expect(BossResult('boss_helicoprion', won: true, errors: 1, seconds: furious, apex: true).stars & BossStar.fast.bit, isNot(0));
+    // En Apex, l'étoile de vitesse garde le temps du mode normal.
+    final par = bossParOf('boss_helicoprion') + 0.0;
+    expect(BossResult('boss_helicoprion', won: true, errors: 1, seconds: par, apex: true).stars & BossStar.fast.bit, isNot(0));
+    expect(BossResult('boss_helicoprion', won: true, errors: 1, seconds: par + 1, apex: true).stars & BossStar.fast.bit, 0);
     expect(p.pearls - before, BossStar.values.fold(0, (n, s) => n + s.pearls));
     expect(p.bossStarsOf(0).$1, 3);
     final again = Player();

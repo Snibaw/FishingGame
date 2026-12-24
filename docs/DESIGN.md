@@ -182,8 +182,8 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Durée des boss :** sans erreur, 15 à 35 s. Elle se règle par boss dans `bossStamina` (`lib/data/boss_stars.dart`), puis
   `bossPar` suit. Ni couleur ni surbrillance qui donne la réponse : à partir de Jörmungandr, on cherche soi-même le prochain
   numéro, et toucher un mauvais numéro fait rater le trait.
-- **Étoiles de boss (`lib/data/boss_stars.dart`) :** vaincu, sans erreur, assez vite (un temps normal et un
-  temps Apex dans `bossPar`). Payées une fois en perles, gardées à
+- **Étoiles de boss (`lib/data/boss_stars.dart`) :** vaincu, sans erreur, assez vite (un seul temps par
+  boss dans `bossPar`, le même en Apex). Payées une fois en perles, gardées à
   l'ascension. Un seul écran des boss (carte du bestiaire, port,
   route), une grande carte par boss avec sa tranche de profondeur : coche verte s'il est battu depuis la dernière
   ascension, rouge s'il l'est en Apex, ses trois étoiles, l'entraînement sans récompense d'un boss déjà rencontré, et le
