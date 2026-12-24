@@ -74,7 +74,7 @@ async function post(env, me, crew, raw, to) {
   const readers = to
     ? [to]
     : (await env.DB.prepare('SELECT player_id AS id FROM crew_members WHERE crew_id = ? AND player_id <> ?').bind(crew, me.id).all()).results.map((m) => m.id);
-  await notify(env, me, readers, to ? 'dm' : 'team', text);
+  await notify(env, me, readers, to ? 'dm' : 'team', text, now);
   // Chaque conversation garde ses derniers messages.
   const same = to ? '((player_id = ?2 AND to_id = ?3) OR (player_id = ?3 AND to_id = ?2))' : 'to_id IS NULL';
   await env.DB.prepare(

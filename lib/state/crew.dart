@@ -368,6 +368,21 @@ class Crew extends ChangeNotifier {
           : _dms.where((d) => d.$2 == from && d.$1 > (_dmRead[from] ?? 0)).length;
   int get chatUnread => !joined ? 0 : unreadIn(null) + _dms.where((d) => d.$1 > (_dmRead[d.$2] ?? 0)).length;
 
+  /// La discussion à ouvrir : celle qui a le message non lu le plus récent (null : le canal de tous).
+  String? get newestUnread {
+    if (!joined) return null;
+    var newest = _chatIds.where((id) => id > _chatRead).fold<int>(0, max);
+    String? from;
+    for (final (id, name) in _dms) {
+      // Un équipier parti n'a plus d'onglet.
+      if (id > newest && id > (_dmRead[name] ?? 0) && others.any((m) => m.name == name)) {
+        newest = id;
+        from = name;
+      }
+    }
+    return from;
+  }
+
   void readChat(int id, {String? from}) {
     if (id <= chatReadOf(from)) return;
     if (from == null) {

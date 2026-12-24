@@ -373,7 +373,8 @@ async function route(request, env) {
   if (at === 'GET /api/flag') return readFlag(url, env);
   if (at === 'POST /api/gifts/notify') return notifyGifts(env);
   const me = await sessionOf(request, env);
-  if (me) await seen(env, me);
+  // Le rattrapage des notifications part tout seul, jeu fermé : il ne compte pas comme une présence.
+  if (me && at !== 'POST /api/push/missed') await seen(env, me);
   // Banni : il garde sa partie en ligne, mais plus rien qui le mette devant les autres ou devant le développeur.
   if (me?.banned && (at === 'POST /api/request' || at === 'GET /api/town' || at === 'GET /api/profile' || at.includes(' /api/crew/'))) {
     throw new Refusal(403, at === 'POST /api/request' ? 'Tu ne peux plus envoyer de messages.' : 'Le jeu en ligne est fermé pour ce compte.');

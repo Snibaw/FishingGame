@@ -4,7 +4,10 @@ import { json, readBody, Refusal } from './http.js';
 /// Notifications Android, envoyées par Firebase. Sans le secret FCM_SERVICE_ACCOUNT (la clé du compte de service),
 /// rien ne part et le reste du jeu marche comme avant.
 
-const KINDS = { team: 86_400, dm: 86_400, invite: 180, admin: 604_800 };
+// Temps pendant lequel Firebase garde une notification pour un téléphone éteint ou sans réseau (28 jours au plus).
+const KINDS = { team: 2_419_200, dm: 2_419_200, invite: 180, admin: 604_800 };
+/// Le rattrapage (POST /api/push/missed) ne remonte pas plus loin.
+const CATCH_UP = 7 * 86_400_000;
 const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 const MAX_DEVICES = 5;
 
@@ -59,11 +62,40 @@ export async function notifyGifts(env) {
   return json({ ok: true });
 }
 
-export const pushRoute = (at, request, env, me) => ({ 'POST /api/push': () => register(request, env, me) })[at];
+/// Filet de secours si Firebase n'a rien livré : le téléphone demande de temps en temps, jeu fermé, les messages reçus
+/// depuis qu'il a quitté l'écran (android/…/MailCheck.kt). Le dernier de chaque conversation suffit. [ago] est une durée,
+/// pour ne pas dépendre de l'horloge du téléphone.
+async function missed(request, env, me) {
+  const b = await readBody(request);
+  if (!Number.isFinite(b.ago) || b.ago < 0) throw new Refusal(400, 'Demande illisible.');
+  if (me.banned) return json({ messages: [] });
+  const { results } = await env.DB.prepare(
+    `SELECT x.text, x.at, x.to_id, p.name, f.look, c.name AS crew FROM crew_messages x
+     JOIN players p ON p.id = x.player_id JOIN crews c ON c.id = x.crew_id LEFT JOIN profiles f ON f.player_id = p.id
+     WHERE x.crew_id = (SELECT crew_id FROM crew_members WHERE player_id = ?1) AND x.player_id <> ?1 AND x.at > ?2
+     AND ((x.to_id = ?1 AND ?3) OR (x.to_id IS NULL AND ?4)) AND p.banned = 0
+     AND x.player_id NOT IN (SELECT blocked_id FROM crew_blocks WHERE player_id = ?1) ORDER BY x.id DESC LIMIT 100`,
+  ).bind(me.id, Date.now() - Math.min(b.ago, CATCH_UP), b.dm === false ? 0 : 1, b.team === false ? 0 : 1).all();
+  const latest = new Map();
+  for (const m of results) {
+    const key = m.to_id ? `dm:${m.name}` : 'team';
+    if (!latest.has(key)) latest.set(key, m);
+  }
+  return json({
+    messages: [...latest.values()].reverse().map((m) => payload(m.to_id ? 'dm' : 'team', b.lang, {
+      from: m.name, text: m.text, face: worn(m.look ? JSON.parse(m.look) : {}), crew: m.crew, at: m.at,
+    })),
+  });
+}
+
+export const pushRoute = (at, request, env, me) => ({
+  'POST /api/push': () => register(request, env, me),
+  'POST /api/push/missed': () => missed(request, env, me),
+})[at];
 
 /// Prévient les joueurs [to] que [me] leur a écrit ([kind] « team » ou « dm ») ou les invite (« invite »). Qui a bloqué
 /// [me] ne reçoit rien. Renvoie vrai si un téléphone va être prévenu ; l'envoi lui-même ne fait attendre personne.
-export async function notify(env, me, to, kind, text = '') {
+export async function notify(env, me, to, kind, text = '', at = Date.now()) {
   const account = accountOf(env);
   if (!account || !to.length) return false;
   try {
@@ -78,7 +110,7 @@ export async function notify(env, me, to, kind, text = '') {
       `SELECT f.look, c.name AS crew FROM players p LEFT JOIN profiles f ON f.player_id = p.id
        LEFT JOIN crew_members m ON m.player_id = p.id LEFT JOIN crews c ON c.id = m.crew_id WHERE p.id = ?`,
     ).bind(me.id).first();
-    const shown = { from: me.name, text, face: worn(who?.look ? JSON.parse(who.look) : {}), crew: who?.crew ?? '' };
+    const shown = { from: me.name, text, at, face: worn(who?.look ? JSON.parse(who.look) : {}), crew: who?.crew ?? '' };
     const sending = send(env, account, results, kind, shown).catch((e) => console.error('notification', e));
     await (env.later ? env.later(sending) : sending);
     return true;
@@ -97,15 +129,20 @@ function words(kind, lang, { from, text, crew }) {
   return [from, text];
 }
 
+/// Les données d'une notification, envoyées telles quelles : c'est le jeu qui la dessine (android/…/Push.kt).
+/// [at] : l'heure du message, pour ne pas l'annoncer deux fois.
+function payload(kind, lang, shown) {
+  const [title, body] = words(kind, lang, shown);
+  return { k: kind, from: shown.from, face: shown.face, text: kind === 'admin' ? body : shown.text, title, body, at: String(shown.at ?? Date.now()) };
+}
+
 async function send(env, account, devices, kind, shown) {
   const auth = `Bearer ${await accessToken(account)}`;
   await Promise.all(devices.map(async (d) => {
-    const [title, body] = words(kind, d.lang, shown);
-    // Des données seules : c'est le jeu qui dessine la notification (android/…/Push.kt).
     const r = await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
       method: 'POST',
       headers: { authorization: auth, 'content-type': 'application/json' },
-      body: JSON.stringify({ message: { token: d.token, data: { k: kind, from: shown.from, face: shown.face, text: kind === 'admin' ? body : shown.text, title, body }, android: { priority: 'HIGH', ttl: `${KINDS[kind]}s` } } }),
+      body: JSON.stringify({ message: { token: d.token, data: payload(kind, d.lang, shown), android: { priority: 'HIGH', ttl: `${KINDS[kind]}s` } } }),
     });
     // Jeu désinstallé : cette adresse ne servira plus.
     if (r.status === 404) await env.DB.prepare('DELETE FROM push_devices WHERE token = ?').bind(d.token).run();

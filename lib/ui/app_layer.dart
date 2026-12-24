@@ -145,7 +145,7 @@ class ChatBubble extends StatelessWidget {
         child: GestureDetector(
           onTap: () {
             final under = appNavigator.currentState?.overlay?.context;
-            if (under != null) showCrewChat(under);
+            if (under != null) showCrewChat(under, newest: true);
           },
           child: ListenableBuilder(
             listenable: Crew.instance,

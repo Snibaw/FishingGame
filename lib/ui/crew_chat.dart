@@ -15,8 +15,10 @@ final chatOpen = ValueNotifier<bool>(false);
 
 /// La discussion : un panneau à part, qui s'ouvre par-dessus n'importe quel menu et le laisse en place en se fermant.
 /// Un canal pour tout l'équipage, et un par équipier pour les messages privés.
-Future<void> showCrewChat(BuildContext context, {String? to}) async {
+/// [newest] : ouvre la discussion qui a le dernier message non lu, au lieu de [to].
+Future<void> showCrewChat(BuildContext context, {String? to, bool newest = false}) async {
   if (chatOpen.value) return;
+  if (newest) to = Crew.instance.newestUnread;
   chatOpen.value = true;
   Feel.play(Sfx.clic);
   try {
@@ -46,6 +48,19 @@ class _ChatPanel extends StatefulWidget {
 class _ChatPanelState extends State<_ChatPanel> {
   /// L'équipier de la conversation privée, ou null : tout l'équipage.
   late String? _to = widget.to;
+
+  /// L'onglet choisi à l'ouverture, amené à l'écran s'il est au bout de la rangée.
+  final _opened = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.to == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final at = _opened.currentContext;
+      if (at != null && at.mounted) Scrollable.ensureVisible(at, alignment: 0.5);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -98,6 +113,7 @@ class _ChatPanelState extends State<_ChatPanel> {
   Widget _channel(String? name, String label, int unread, {bool online = false}) {
     final chosen = name == _to;
     return Padding(
+      key: name != null && name == widget.to ? _opened : null,
       padding: const EdgeInsets.only(right: 6),
       child: GestureDetector(
         onTap: () => setState(() => _to = name),

@@ -89,6 +89,8 @@ object Push {
         return out
     }
 
+    // Appelé par Firebase et par le rattrapage (MailCheck.kt), parfois en même temps.
+    @Synchronized
     fun show(context: Context, data: Map<String, String>) {
         if (visible) return
         val kind = data["k"] ?: return
@@ -113,6 +115,9 @@ object Push {
         }
         // Une notification par discussion, la dernière remplace la précédente.
         val tag = if (kind == "team") "$PREFIX$kind" else "$PREFIX$kind:$from"
+        // Un message déjà annoncé (par l'autre chemin) ne sonne pas une deuxième fois.
+        val at = data["at"]?.toLongOrNull()
+        if (at != null && (kind == "team" || kind == "dm") && !MailCheck.fresh(context, tag, at)) return
         val open = intent(context)
             .putExtra("push", kind)
             .putExtra("from", from)

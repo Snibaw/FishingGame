@@ -58,6 +58,8 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT"/>
             </intent-filter>
         </service>
+        <!-- Rattrapage des messages que Firebase n'aurait pas livrés (MailCheck.kt). -->
+        <service android:name=".MailJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- Google Play Jeux : classements et sauvegarde dans le cloud. -->
         <meta-data
             android:name="com.google.android.gms.games.APP_ID"

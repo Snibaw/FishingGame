@@ -15,6 +15,13 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "token" -> Push.token(applicationContext) { result.success(it) }
                 "opened" -> result.success(opened())
+                "watch" -> {
+                    MailCheck.watch(
+                        applicationContext, call.argument<String>("url") ?: "", call.argument<String>("session") ?: "",
+                        call.argument<Boolean>("team") == true, call.argument<Boolean>("dm") == true, call.argument<String>("lang") ?: "fr",
+                    )
+                    result.success(null)
+                }
                 "flag" -> {
                     (call.arguments as? ByteArray)?.let { runCatching { Push.keepFlag(applicationContext, it) } }
                     result.success(null)
@@ -59,11 +66,13 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         Push.visible = true
+        MailCheck.onScreen(this)
         Push.clear(this)
     }
 
     override fun onPause() {
         Push.visible = false
+        MailCheck.onScreen(this)
         super.onPause()
     }
 

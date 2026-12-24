@@ -56,9 +56,11 @@ class Push {
     if (key == _sent) return;
     _busy = true;
     try {
+      // Le rattrapage des messages (MailCheck.kt) marche même si Firebase ne répond pas.
+      await _channel.invokeMethod<void>('watch', {'url': '${Online.address}', 'session': account, ...wanted});
+      if (team || dm || invite) await Notifier.requestPermission();
       final token = await _channel.invokeMethod<String>('token');
       if (token == null) return;
-      if (team || dm || invite) await Notifier.requestPermission();
       await online.call('POST', 'push', {'token': token, ...wanted});
       _sent = key;
     } catch (e) {
