@@ -866,23 +866,10 @@ const Set<String> obsidianSpecies = {'raie_obsidienne', 'requin_charbon', 'tortu
 const Set<String> phaseSpecies = {'ange_astral', 'calmar_prisme', 'pieuvre_ombre', 'dragon_pulsar'};
 const Set<String> constellationSpecies = {'carpe_zodiaque', 'espadon_lyre', 'murene_voie_lactee', 'etoile_filante'};
 
-/// Évolution en direct : un poisson dans un cocon devient l'espèce suivante s'il reste près de l'hameçon.
-const Map<String, String> evolutions = {
-  'trilobite': 'opabinia',
-  'pikaia': 'sacabambaspis',
-  'sacabambaspis': 'opabinia',
-  'dipterus': 'bothriolepis',
-  'bothriolepis': 'eurypteride',
-  'cladoselache': 'stethacanthus',
-  'stethacanthus': 'xiphactinus',
-  'belemnite': 'ichtyosaure',
-  'ichtyosaure': 'plesiosaure',
-  'plesiosaure': 'onchopristis',
-  'edestus': 'basilosaurus',
-  'basilosaurus': 'tanystropheus',
-  'tanystropheus': 'elasmosaure',
-  'livyatan': 'shonisaurus',
-  'shonisaurus': 'requin_fantome',
+/// Espèces qui peuvent porter un cocon (une « bulle ») : s'il éclot, le poisson gagne une variante ou une mutation.
+const Set<String> bubbleSpecies = {
+  'trilobite', 'pikaia', 'sacabambaspis', 'dipterus', 'bothriolepis', 'cladoselache', 'stethacanthus', 'belemnite',
+  'ichtyosaure', 'plesiosaure', 'edestus', 'basilosaurus', 'tanystropheus', 'livyatan', 'shonisaurus',
 };
 
 /// Le géant plateforme : il porte de petits poissons sur son dos.

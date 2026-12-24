@@ -1987,7 +1987,7 @@ class DiveGame extends FlameGame {
     f.calm = f.angry && rng.nextDouble() < stats.cards.truceChance;
     f.chargeCd = 2 + rng.nextDouble() * 3;
     f.shell = armoredSpecies.contains(id) ? stats.shellHits : 0;
-    f.cocoon = evolutions.containsKey(id) && rng.nextDouble() < 0.22 ? 0 : null;
+    f.cocoon = bubbleSpecies.contains(id) && rng.nextDouble() < 0.22 ? 0 : null;
   }
 
   /// Le géant plateforme porte quelques petits poissons sur son dos, à cueillir un par un.
@@ -2224,11 +2224,13 @@ class DiveGame extends FlameGame {
     if (f.shell > 0 && descending && f.y > hookY + 40 && f.y - camY < size.y * 0.8) {
       seaTuto(SeaTuto.carapace, () => Offset(f.x, f.y - camY));
     }
-    // Cocon : il évolue si l'hameçon reste près de lui (le frein aide).
+    // Un poisson qui a déjà une variante et une mutation n'a jamais de cocon : il n'aurait plus rien à y gagner.
+    if (f.variant != Variant.normal && f.mutation != Mutation.aucune) f.cocoon = null;
+    // Cocon : il éclot si l'hameçon reste près de lui (le frein aide).
     if (f.cocoon != null) {
       final near = descending && dist < f.len * 0.5 + 75;
       f.cocoon = (f.cocoon! + (near ? dt * stats.cards.catalyst / 3.2 : -dt * 0.08)).clamp(0.0, 1.0);
-      if (f.cocoon! >= 1) _evolve(f);
+      if (f.cocoon! >= 1) _hatch(f);
     }
     // Écho d'une carapace percée : les poissons voisins viennent voir.
     if (f.lureT > 0) {
@@ -2338,8 +2340,10 @@ class DiveGame extends FlameGame {
     if (n > 0) _floaters.add(_Floater(tr('Écho !', 'Echo!'), f.x, f.y - 40, const Color(0xFFB2EBF2)));
   }
 
-  /// Le cocon s'ouvre : le poisson devient l'espèce suivante (ou un boss, avec l'Évolution légendaire).
-  void _evolve(SwimmingFish f) {
+  /// Le cocon s'ouvre : le poisson garde son espèce et gagne ce qui lui manque, variante ou mutation (l'une des deux au
+  /// hasard s'il n'a ni l'une ni l'autre ; les cartes de cocon peuvent ajouter l'autre). Avec l'Évolution légendaire,
+  /// il peut devenir un boss.
+  void _hatch(SwimmingFish f) {
     f.cocoon = null;
     final fx = stats.cards;
     if (fx.bossEvolve > 0 && fx.bosses && rng.nextDouble() < fx.bossEvolve) {
@@ -2362,26 +2366,26 @@ class DiveGame extends FlameGame {
         return;
       }
     }
-    final id = evolutions[f.s.id];
-    if (id == null) return;
-    final next = speciesById(id);
-    final old = f.s;
-    f.s = next;
-    f.len = (f.len * next.length / max(1.0, old.length)).clamp(14.0, size.x * 0.45);
-    _setupPrehistoric(f);
-    f.cocoon = null;
-    var extra = '';
-    if (f.mutation == Mutation.aucune && rng.nextDouble() < fx.sizeCocoon) {
-      f.mutation = rng.nextBool() ? Mutation.geant : Mutation.minuscule;
-      f.len = (f.len * f.mutation.sizeMult).clamp(14.0, size.x * 0.6);
-      extra = ' ${f.mutation.label}';
+    var variant = f.variant, mutation = f.mutation;
+    if (variant == Variant.normal && (mutation != Mutation.aucune || rng.nextBool())) {
+      variant = Variant.rollSure(rng);
+    } else if (mutation == Mutation.aucune) {
+      mutation = Mutation.rollSure(rng);
     }
-    if (rng.nextDouble() < fx.mutantCocoon) {
-      f.variant = Variant.values[1 + rng.nextInt(Variant.values.length - 1)];
-      extra += ' ${f.variant.label}';
+    if (mutation == Mutation.aucune && rng.nextDouble() < fx.sizeCocoon) {
+      mutation = rng.nextBool() ? Mutation.geant : Mutation.minuscule;
     }
+    if (variant == Variant.normal && rng.nextDouble() < fx.mutantCocoon) {
+      variant = Variant.values[1 + rng.nextInt(Variant.values.length - 1)];
+    }
+    final gained = [if (mutation != f.mutation) mutation.label, if (variant != f.variant) variant.label].join(' ');
+    final color = variant != f.variant ? variant.color : const Color(0xFFC5E1A5);
+    if (mutation != f.mutation) f.len = (f.len * mutation.sizeMult).clamp(14.0, size.x * 0.6);
+    f
+      ..variant = variant
+      ..mutation = mutation;
     flash = max(flash, 0.25);
-    _floaters.add(_Floater(tr('Évolution ! ${next.name}$extra', 'Evolution! ${next.name}$extra'), f.x, f.y - 40, const Color(0xFFC5E1A5), big: true));
+    _floaters.add(_Floater(tr('$gained !', '$gained!'), f.x, f.y - 40, color, big: true));
     Feel.medium();
   }
 

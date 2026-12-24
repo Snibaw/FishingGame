@@ -44,6 +44,12 @@ enum Variant {
     }
     return Variant.normal;
   }
+
+  /// Tire une variante à coup sûr, avec les mêmes proportions entre elles que [roll].
+  static Variant rollSure(Random rng) {
+    final v = roll(rng, 1 / Variant.values.fold<double>(0, (a, v) => a + v.chance));
+    return v == Variant.normal ? Variant.argente : v;
+  }
 }
 
 /// Mutations, cumulables avec une variante. Une seule par poisson.
@@ -83,6 +89,12 @@ enum Mutation {
       if (r < acc) return m;
     }
     return Mutation.aucune;
+  }
+
+  /// Tire une mutation à coup sûr, avec les mêmes proportions entre elles que [roll].
+  static Mutation rollSure(Random rng) {
+    final m = roll(rng, 1 / Mutation.values.fold<double>(0, (a, m) => a + m.chance));
+    return m == Mutation.aucune ? Mutation.geant : m;
   }
 }
 
