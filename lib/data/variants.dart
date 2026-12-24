@@ -119,15 +119,18 @@ enum ChestTier {
   final int scales;
 }
 
-/// L'or d'un poisson selon sa difficulté (la profondeur où l'espèce apparaît) : ×1,5 en surface, ×0,2 à partir de
-/// 3 000 m, en courbe pour qu'un poisson plus profond reste plus rentable. Les boss ne sont pas touchés.
-double fishGoldCurve(Species s) => s.boss ? 1 : 1.5 * pow(0.2 / 1.5, min(s.minDepth, 3000) / 3000).toDouble();
+/// L'or selon la difficulté (la profondeur où l'espèce apparaît). Poissons : ×1,5 en surface, ×0,2 à partir de
+/// 3 000 m, en courbe pour qu'un poisson plus profond reste plus rentable. Boss : ×1,5 en surface, qui revient à ×1
+/// à 1 000 m, sans jamais rien diviser.
+double goldCurve(Species s) => s.boss
+    ? pow(1.5, 1 - min(s.minDepth, 1000) / 1000).toDouble()
+    : 1.5 * pow(0.2 / 1.5, min(s.minDepth, 3000) / 3000).toDouble();
 
 /// Poissons des mondes engloutis (mondes 5 à 8), monde par monde : sans ce facteur ils vaudraient moins que ceux des
 /// mondes normaux. L'échelle des huit mondes doit toujours monter.
 const sunkenFishGold = [96.0, 19.0, 23.0, 26.0];
 
-/// Le prix propre d'une espèce, avant la courbe [fishGoldCurve] : ce n'est pas la part du boss des variantes.
+/// Le prix propre d'une espèce, avant la courbe [goldCurve] : ce n'est pas la part du boss des variantes.
 double ownGold(Species s) => !s.boss && s.minDepth >= abyssDepth ? s.value * sunkenFishGold[s.world] : s.value.toDouble();
 
 /// Valeur de base (en or, avant taille et bonus) d'une espèce dans une variante : une part du boss au-dessus,

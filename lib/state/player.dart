@@ -105,7 +105,7 @@ class Catch {
     final isAbyss = s.minDepth >= abyssDepth;
     final abyssGoldBonus = isAbyss ? (s.world == 0 ? 1.5 : 1.2) * (s.boss ? 1.25 : 1.0) : 1.0;
     final abyssScaleBonus = isAbyss ? (s.boss ? 1.5 : 1.25) : 1.0;
-    final rawValue = base * mult * abyssGoldBonus * fishGoldCurve(s);
+    final rawValue = base * mult * abyssGoldBonus * goldCurve(s);
     final value = !rawValue.isFinite || rawValue >= Upgrade.maxSafeGold
         ? Upgrade.maxSafeGold
         : max(1, rawValue.round());
@@ -3185,7 +3185,7 @@ class Player extends ChangeNotifier {
     for (var i = 0; i < count; i++) {
       final pick = pickOne();
       haul.fish[pick.id] = (haul.fish[pick.id] ?? 0) + 1;
-      haul.gold += ownGold(pick) * fishGoldCurve(pick) * sell * (0.6 + 0.8 * rng.nextDouble()) * (pick.id == daily ? dailyMult : 1);
+      haul.gold += ownGold(pick) * goldCurve(pick) * sell * (0.6 + 0.8 * rng.nextDouble()) * (pick.id == daily ? dailyMult : 1);
       haul.scales += Catch.scalesByRarity[pick.rarity.index] * 0.5;
       haul.xp += pick.xp * 0.1;
       // Le sous-marin ramène parfois une variante (argentée ou dorée).
@@ -3193,7 +3193,7 @@ class Player extends ChangeNotifier {
         final v = rng.nextDouble() < 0.8 ? Variant.argente : Variant.dore;
         final e = bestiary[pick.id];
         if (e != null && e.variants.add(v.name)) haul.newVariants.add('${pick.name} ${v.label.toLowerCase()}');
-        haul.gold += (variantValue(pick, v) - ownGold(pick)) * fishGoldCurve(pick) * sell;
+        haul.gold += (variantValue(pick, v) - ownGold(pick)) * goldCurve(pick) * sell;
       }
     }
     // Tirages par heure de travail : coffres (plongeur), gros poissons (harponneur), perles (mouettes).
