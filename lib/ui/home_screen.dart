@@ -569,7 +569,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     await drawPendingCards(context, player, _rng);
   }
 
-  bool get _cardsDeferred => player.deferCardDraws && !player.nextPickIsStarter && player.pendingCardPicks > 0;
+  /// Cartes qui attendent que le joueur les demande : tirages plus tard, ou mises de côté par « Tout ouvrir ».
+  int get _keptCards => player.keptCardPicks + player.dupesAside;
+
+  Future<void> _openKeptCard() async {
+    if (player.keptCardPicks > 0) {
+      player.takeAsideCard();
+      await drawPendingCards(context, player, _rng, one: true);
+    } else {
+      final c = await pickDuplicate(context, player, _rng);
+      player.takeAsideDuplicate(c?.id);
+    }
+  }
 
   /// Tap sur un bouton : on note que l'élément a été vu, puis on ouvre l'écran.
   /// Repères des éléments que montrent les tutoriels au doigt.
@@ -702,12 +713,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     onTap: _myDay,
                                   ),
                                   const SizedBox(width: 8),
-                                  if (_cardsDeferred) ...[
+                                  if (_keptCards > 0) ...[
                                     _SmallRound(
                                       icon: Icons.style_rounded,
-                                      count: player.pendingCardPicks,
+                                      count: _keptCards,
                                       tooltip: tr('Tirer une carte', 'Draw a card'),
-                                      onTap: () => _open(Feature.cartes, () => drawPendingCards(context, player, _rng, one: true)),
+                                      onTap: () => _open(Feature.cartes, _openKeptCard),
                                     ),
                                   ],
                                 ]),
@@ -767,12 +778,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       ],
                       const Spacer(),
                       const SizedBox(height: 14),
-                      if (player.pendingCardPicks > 0 && !_cardsDeferred)
+                      if (player.freshCardPicks > 0)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 14),
                           child: _RoundAction(
                             key: player.isNew(Feature.cartes) ? _coachKeys[Feature.cartes] : null,
-                            label: player.nextPickIsStarter ? tr('Carte offerte !', 'Free card!') : tr('Choisir une carte (${player.pendingCardPicks})', 'Choose a card (${player.pendingCardPicks})'),
+                            label: player.nextPickIsStarter ? tr('Carte offerte !', 'Free card!') : tr('Choisir une carte (${player.freshCardPicks})', 'Choose a card (${player.freshCardPicks})'),
                             color: const Color(0xFFBA68C8),
                             onTap: () => _open(Feature.cartes, _pickPendingCards),
                             pulse: _waves,

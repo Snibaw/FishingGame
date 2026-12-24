@@ -207,7 +207,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 25;
+  static const saveFormat = 26;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -1262,6 +1262,25 @@ class Player extends ChangeNotifier {
     return gains;
   }
 
+  /// Toute la route d'un coup. Les cartes gagnées sont mises de côté.
+  ({Map<String, int> gains, int cards, int duplicates, bool boat, int bait}) claimWholeRoad() {
+    final gains = <String, int>{};
+    final picks = max(0, pendingCardPicks), baits = baitDives;
+    final hadBoat = fleet.containsKey(BoatType.barque);
+    var duplicates = 0;
+    for (final opens in [false, true]) {
+      for (final l in roadWaiting(opens: opens)) {
+        if (opens && doublonTargets.isNotEmpty && roadRewardsAt(l).any((r) => r.gift == RoadGift.duplicate)) duplicates++;
+        claimRoad(l, opens: opens).forEach((k, v) => gains[k] = _capped((gains[k] ?? 0) + v.toDouble()));
+      }
+    }
+    final won = max(0, pendingCardPicks) - picks;
+    cardsAside += won;
+    dupesAside += duplicates;
+    _changed();
+    return (gains: gains, cards: won, duplicates: duplicates, boat: !hadBoat && fleet.containsKey(BoatType.barque), bait: baitDives - baits);
+  }
+
   void _gain(Map<String, int> gains) {
     _addGold(gains['coin'] ?? 0);
     scales += gains['scale'] ?? 0;
@@ -1359,6 +1378,7 @@ class Player extends ChangeNotifier {
       scales += 50; // Plus aucune carte à gagner.
     }
     cardPicksDone++;
+    cardsAside = max(0, min(cardsAside, pendingCardPicks));
     if (!wasStarter && packMins.isNotEmpty) packMins.removeAt(0);
     // Une légendaire (ou mieux) remet le compteur de pity à zéro.
     if (card != null && card.rarity.index >= CardRarity.legendaire.index) packPity = 0;
@@ -1776,6 +1796,35 @@ class Player extends ChangeNotifier {
   Bait? bait2;
   int cardPacksBought = 0;
   int bonusCardPicks = 0;
+
+  /// « Tout ouvrir » de la route : les tirages (comptés dans [pendingCardPicks]) et les doublons au choix mis de côté.
+  /// Ils ne s'ouvrent jamais tout seuls : le joueur les prend depuis l'accueil, un par un.
+  int cardsAside = 0, dupesAside = 0;
+
+  /// Tirages que le joueur ouvre quand il veut, avec le bouton carte de l'accueil.
+  int get keptCardPicks => max(0, deferCardDraws && !nextPickIsStarter ? pendingCardPicks : min(cardsAside, pendingCardPicks));
+
+  /// Tirages à proposer tout de suite.
+  int get freshCardPicks => max(0, pendingCardPicks - keptCardPicks);
+
+  /// Le joueur ouvre un des tirages mis de côté.
+  void takeAsideCard() {
+    if (cardsAside <= 0) return;
+    cardsAside--;
+    _changed();
+  }
+
+  /// Le joueur choisit un des doublons mis de côté. [id] : null s'il n'y a plus de carte à doubler (perles à la place).
+  void takeAsideDuplicate(String? id) {
+    if (dupesAside <= 0) return;
+    dupesAside--;
+    if (id == null) {
+      pearls += roadPearls(75);
+    } else {
+      giveDuplicate(id);
+    }
+    _changed();
+  }
 
   /// Plongées restantes pour l'appât en cours (Boîte à appâts : il dure plus longtemps).
   int baitDives = 0;
@@ -3576,6 +3625,8 @@ class Player extends ChangeNotifier {
         'ascBoss': ascensionBossBonus,
         'econV2': true,
         'bonusPicks': bonusCardPicks,
+        'aside': cardsAside,
+        'asideDup': dupesAside,
         'bosses': bossesBeaten.toList(),
         'cardLv': cardLevels,
         'power': equippedPower,
@@ -3924,6 +3975,8 @@ class Player extends ChangeNotifier {
       ..clear()
       ..addAll((j['packMins'] as List<dynamic>? ?? []).cast<int>());
     bonusCardPicks = j['bonusPicks'] as int? ?? 0;
+    cardsAside = j['aside'] as int? ?? 0;
+    dupesAside = j['asideDup'] as int? ?? 0;
     packPity = j['pity'] as int? ?? 0;
     ascensionBossBonus = (j['ascBoss'] as num?)?.toDouble() ?? 0;
     cardLevels

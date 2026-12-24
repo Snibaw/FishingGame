@@ -554,8 +554,9 @@ Future<CardDef?> showCardDraw(BuildContext context, Player player, Random rng) =
 /// [one] : un seul tirage (bouton carte de l'accueil, quand les tirages sont gardés pour plus tard).
 Future<void> drawPendingCards(BuildContext context, Player player, Random rng, {bool one = false}) async {
   player.markSeen(Feature.cartes);
+  // Sans [one], les tirages mis de côté restent au chaud.
   var left = one ? 1 : 1 << 30;
-  while (player.pendingCardPicks > 0 && context.mounted && left-- > 0) {
+  while ((one ? player.pendingCardPicks : player.pendingCardPicks - player.cardsAside) > 0 && context.mounted && left-- > 0) {
     final card = await showCardDraw(context, player, rng);
     player.pickCard(card, rng);
     if (player.lastPickBonusCopy && context.mounted) {
@@ -565,6 +566,18 @@ Future<void> drawPendingCards(BuildContext context, Player player, Random rng, {
         ..showSnackBar(SnackBar(content: Text(tr('Doublon ! Un exemplaire de plus de ${card?.name ?? 'cette carte'}.', 'Duplicate! One more copy of ${card?.name ?? 'this card'}.'))));
     }
   }
+}
+
+/// Doublon au choix : 3 cartes du joueur, celle qu'il prend reçoit un exemplaire. Null s'il n'y en a aucune.
+Future<CardDef?> pickDuplicate(BuildContext context, Player player, Random rng) async {
+  final targets = [...player.doublonTargets]..shuffle(rng);
+  if (targets.isEmpty) return null;
+  final c = await showCardUpgradePick(context, player, targets.take(3).toList(),
+      title: tr('Doublon au choix', 'Duplicate of your choice'),
+      subtitle: tr('Celle que tu choisis reçoit un exemplaire.', 'The one you choose gets one more copy.'),
+      copies: true);
+  if (c != null) Feel.play(Sfx.carteRare);
+  return c;
 }
 
 /// Choisir une carte à améliorer, avec le même écran que le tirage.

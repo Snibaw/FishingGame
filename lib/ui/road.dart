@@ -13,7 +13,7 @@ import '../game/sprites.dart';
 import '../lang.dart';
 import '../state/player.dart';
 import 'boss_book.dart';
-import 'fx.dart' show SunburstPainter, drawPendingCards, showCardUpgradePick;
+import 'fx.dart' show SunburstPainter, drawPendingCards, pickDuplicate;
 import 'sheets.dart' show FishIcon;
 import 'theme.dart';
 
@@ -230,15 +230,28 @@ class _RoadScreenState extends State<RoadScreen> with SingleTickerProviderStateM
           await drawPendingCards(context, p, _rng, one: true);
         }
         if (duplicate && mounted) {
-          final targets = [...p.doublonTargets]..shuffle(_rng);
-          final c = await showCardUpgradePick(context, p, targets.take(3).toList(),
-              title: tr('Doublon au choix', 'Duplicate of your choice'),
-              subtitle: tr('Celle que tu choisis reçoit un exemplaire.', 'The one you choose gets one more copy.'),
-              copies: true);
-          if (c != null) {
-            p.giveDuplicate(c.id);
-            Feel.play(Sfx.carteRare);
-          }
+          final c = await pickDuplicate(context, p, _rng);
+          if (c != null) p.giveDuplicate(c.id);
+        }
+      });
+
+  /// Toute la route d'un coup, avec un seul récapitulatif. Les cartes attendent sur l'accueil.
+  Future<void> _openAll() => _guard(() async {
+        final all = p.claimWholeRoad();
+        final gains = all.gains;
+        Wallet.hold(gains);
+        await showChestOpening(context, tr('Tout est ouvert !', 'All opened!'), gains, big: true, notes: [
+          if (all.boat) tr('La barque est à toi', 'The rowboat is yours'),
+          if (all.bait > 0) tr('${Player.roadBait.label} : ${all.bait} plongées', '${Player.roadBait.label}: ${all.bait} dives'),
+          if (all.cards > 0) all.cards > 1 ? tr('${all.cards} cartes mises de côté', '${all.cards} cards set aside') : tr('1 carte mise de côté', '1 card set aside'),
+          if (all.duplicates > 0) all.duplicates > 1 ? tr('${all.duplicates} doublons à choisir', '${all.duplicates} duplicates to choose') : tr('1 doublon à choisir', '1 duplicate to choose'),
+          if (all.cards + all.duplicates > 0) tr('Ouvre-les quand tu veux depuis l\'accueil', 'Open them whenever you like from the home screen'),
+        ]);
+        if (mounted) {
+          final size = MediaQuery.sizeOf(context);
+          Wallet.fly(context, Offset(size.width / 2, size.height / 2), gains);
+        } else {
+          Wallet.release(gains);
         }
       });
 
@@ -284,10 +297,10 @@ class _RoadScreenState extends State<RoadScreen> with SingleTickerProviderStateM
                   Expanded(
                     child: Builder(
                       builder: (b) => RopeButton(
-                        label: piles.isNotEmpty ? tr('Tout récupérer', 'Collect all') : (gifts.length > 1 ? tr('Ouvrir (${gifts.length})', 'Open (${gifts.length})') : tr('Ouvrir', 'Open')),
-                        icon: piles.isNotEmpty ? 'coin' : 'chest',
+                        label: gifts.length > 1 ? tr('Tout ouvrir (${gifts.length})', 'Open all (${gifts.length})') : (piles.isNotEmpty ? tr('Tout récupérer', 'Collect all') : tr('Ouvrir', 'Open')),
+                        icon: gifts.length > 1 || piles.isEmpty ? 'chest' : 'coin',
                         height: 54,
-                        onTap: () => piles.isNotEmpty ? _collect(b, piles) : _open(gifts.first),
+                        onTap: () => gifts.length > 1 ? _openAll() : (piles.isNotEmpty ? _collect(b, piles) : _open(gifts.first)),
                       ),
                     ),
                   ),
@@ -887,21 +900,22 @@ class _Tile extends StatelessWidget {
 }
 
 /// Un coffre qui s'ouvre : il tremble, éclate de lumière et montre ce qu'il contient.
-Future<void> showChestOpening(BuildContext context, String title, Map<String, int> gains, {bool big = false, bool card = false, bool sunken = false}) {
+Future<void> showChestOpening(BuildContext context, String title, Map<String, int> gains, {bool big = false, bool card = false, bool sunken = false, List<String> notes = const []}) {
   Feel.play(Sfx.coffre);
   return Navigator.of(context).push(PageRouteBuilder<void>(
     opaque: false,
     transitionDuration: const Duration(milliseconds: 180),
-    pageBuilder: (_, _, _) => Material(type: MaterialType.transparency, child: DefaultTextStyle.merge(style: const TextStyle(fontFamily: 'serif'), child: _ChestOpening(title: title, gains: gains, big: big, card: card, sunken: sunken))),
+    pageBuilder: (_, _, _) => Material(type: MaterialType.transparency, child: DefaultTextStyle.merge(style: const TextStyle(fontFamily: 'serif'), child: _ChestOpening(title: title, gains: gains, big: big, card: card, sunken: sunken, notes: notes))),
     transitionsBuilder: (_, a, _, c) => FadeTransition(opacity: a, child: c),
   ));
 }
 
 class _ChestOpening extends StatefulWidget {
-  const _ChestOpening({required this.title, required this.gains, required this.big, required this.card, required this.sunken});
+  const _ChestOpening({required this.title, required this.gains, required this.big, required this.card, required this.sunken, required this.notes});
   final String title;
   final Map<String, int> gains;
   final bool big, card, sunken;
+  final List<String> notes;
 
   @override
   State<_ChestOpening> createState() => _ChestOpeningState();
@@ -989,6 +1003,15 @@ class _ChestOpeningState extends State<_ChestOpening> with SingleTickerProviderS
                       ]),
                     ),
                   ),
+                  if (widget.notes.isNotEmpty) const SizedBox(height: 14),
+                  for (final n in widget.notes)
+                    Opacity(
+                      opacity: open,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 3, 20, 3),
+                        child: Text(n, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+                      ),
+                    ),
                 ]),
               ]),
             );
