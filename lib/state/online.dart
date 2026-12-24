@@ -394,12 +394,14 @@ class Online extends ChangeNotifier implements BoardSource {
   /// jusqu'à [giftSeen] ; chacun n'est crédité qu'une fois. La partie est d'abord mise à jour avec celle en ligne,
   /// pour que le cadeau s'ajoute à la bonne.
   Future<List<Gift>> claimGifts() async {
-    if (!signedIn || conflict != null || tooOld) return waitingGifts;
-    await sync();
+    if (!signedIn) return waitingGifts;
+    if (conflict == null && !tooOld) await sync();
     final player = _player;
-    if (!signedIn || conflict != null || lastError != null || player == null) return waitingGifts;
+    if (!signedIn || player == null) return waitingGifts;
+    // Partie en ligne pas à jour : un cadeau risquerait de se perdre, mais un message seul passe quand même.
+    final messages = conflict != null || tooOld || lastError != null;
     try {
-      final j = await _call('POST', 'gifts/claim', {'ack': true});
+      final j = await _call('POST', 'gifts/claim', {'ack': true, 'messages': messages});
       final waiting = waitingGifts, done = _prefs.getStringList(_giftsDoneKey) ?? const [];
       final known = {for (final g in waiting) g.id};
       var added = false;
@@ -409,7 +411,7 @@ class Online extends ChangeNotifier implements BoardSource {
           // Déjà vu, mais la confirmation s'était perdue.
           again.add(g.id);
         } else if (!known.contains(g.id)) {
-          player.receiveGift(gold: g.gold, scales: g.scales, pearls: g.pearls, nacre: g.nacre);
+          if (g.hasResources) player.receiveGift(gold: g.gold, scales: g.scales, pearls: g.pearls, nacre: g.nacre);
           waiting.add(g);
           added = true;
         }

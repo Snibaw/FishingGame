@@ -162,6 +162,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (push == null || !mounted) return;
     final crew = Crew.instance;
     final (:kind, :from) = push;
+    // Un message de Snibaw : il s'affiche avec les cadeaux, juste après.
+    if (kind == 'admin') return;
     // Après un redémarrage, l'invitation ne doit pas être proposée une deuxième fois.
     if (kind == 'invite') crew.closeInvite(from);
     await crew.refresh();

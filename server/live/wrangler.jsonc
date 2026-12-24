@@ -7,6 +7,8 @@
   "send_metrics": false,
   "workers_dev": false,
   "preview_urls": false,
+  // Les notifications des messages du tableau de bord (worker.js).
+  "triggers": { "crons": ["* * * * *"] },
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
   // La même base que le site : pour reconnaître le joueur et son équipage. Ses tables se changent dans server/migrations.

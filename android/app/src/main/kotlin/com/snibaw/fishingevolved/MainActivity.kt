@@ -71,6 +71,7 @@ class MainActivity : FlutterActivity() {
         // Google Play Jeux (classements, sauvegarde dans le cloud) : à initialiser avant la connexion.
         PlayGamesSdk.initialize(this)
         super.onCreate(savedInstanceState)
+        Push.gameShortcut(this)
         requestFastestDisplay()
     }
 

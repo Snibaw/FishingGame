@@ -35,6 +35,9 @@ object Push {
     private const val PREFIX = "push:"
     private const val FLAG = "fanion.png"
 
+    // La conversation des messages du jeu (port plein, lib/game/notifier.dart) : le capitaine.
+    private const val GAME = "jeu"
+
     fun token(context: Context, done: (String?) -> Unit) {
         if (FirebaseApp.getApps(context).isEmpty()) return done(null)
         FirebaseMessaging.getInstance().token.addOnCompleteListener { done(if (it.isSuccessful) it.result else null) }
@@ -50,6 +53,26 @@ object Push {
     fun keepFlag(context: Context, png: ByteArray) = File(context.filesDir, FLAG).writeBytes(png)
 
     private fun drawable(context: Context, id: Int): Bitmap = BitmapFactory.decodeResource(context.resources, id)
+
+    private fun captain(context: Context): Bitmap = round(drawable(context, R.drawable.ic_capitaine))
+
+    private fun intent(context: Context) = Intent(context, MainActivity::class.java)
+        .setAction(Intent.ACTION_VIEW)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+    // Déclarée au lancement du jeu, elle sert aux notifications programmées par le jeu, qui passent sans ce fichier.
+    fun gameShortcut(context: Context) {
+        if (Build.VERSION.SDK_INT < 30) return
+        val face = Icon.createWithBitmap(captain(context))
+        val shortcut = ShortcutInfo.Builder(context, GAME)
+            .setLongLived(true)
+            .setShortLabel("Fishing Evolved")
+            .setIcon(face)
+            .setPerson(Person.Builder().setName("Fishing Evolved").setKey(GAME).setIcon(face).build())
+            .setIntent(intent(context))
+            .build()
+        runCatching { context.getSystemService(ShortcutManager::class.java).pushDynamicShortcut(shortcut) }
+    }
 
     // Le portrait d'un marin (tool/notif_art.py). Un skin plus récent que ce jeu : le marin classique.
     private fun portrait(context: Context, face: String): Bitmap {
@@ -77,6 +100,7 @@ object Push {
             "team" -> "equipage" to if (french) "Messages d'équipage" else "Crew messages"
             "dm" -> "prives" to if (french) "Messages privés" else "Private messages"
             "invite" -> "coop" to if (french) "Invitations en coop" else "Co-op invites"
+            "admin" -> "snibaw" to if (french) "Messages de Snibaw" else "Messages from Snibaw"
             else -> return
         }
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -89,13 +113,11 @@ object Push {
         }
         // Une notification par discussion, la dernière remplace la précédente.
         val tag = if (kind == "team") "$PREFIX$kind" else "$PREFIX$kind:$from"
-        val open = Intent(context, MainActivity::class.java)
-            .setAction(Intent.ACTION_VIEW)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val open = intent(context)
             .putExtra("push", kind)
             .putExtra("from", from)
         val tap = PendingIntent.getActivity(context, tag.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val face = round(portrait(context, data["face"] ?: ""))
+        val face = if (kind == "admin") captain(context) else round(portrait(context, data["face"] ?: ""))
         builder
             .setSmallIcon(R.drawable.ic_notif)
             .setColor(0xFF02B4A8.toInt())
@@ -105,7 +127,7 @@ object Push {
             .setAutoCancel(true)
         val team = kind == "team"
         val flag = if (team) BitmapFactory.decodeFile(File(context.filesDir, FLAG).path) else null
-        val picture = if (team) flag?.let(::round) ?: drawable(context, R.drawable.ic_jeu) else face
+        val picture = flag?.let(::round) ?: face
         builder.setLargeIcon(picture).setCategory(Notification.CATEGORY_MESSAGE)
         if (Build.VERSION.SDK_INT >= 28) {
             conversation(context, builder, tag, open, picture, face, from, data["text"]?.ifEmpty { null } ?: body, if (team) title else null)
@@ -117,7 +139,7 @@ object Push {
     }
 
     // Déclarée comme une conversation, la notification montre le visage ou le fanion en grand, avec l'icône du jeu
-    // en couleur dans le coin (Android 11 et plus). [crew] : le nom de l'équipage, titre de sa conversation.
+    // dans le coin (Android 11 et plus). [crew] : le nom de l'équipage, titre de sa conversation.
     @TargetApi(28)
     private fun conversation(
         context: Context, builder: Notification.Builder, tag: String, open: Intent,

@@ -13,7 +13,7 @@ import '../lang.dart';
 import 'online.dart';
 
 /// Notifications envoyées par le serveur, Android seulement : messages d'équipage, messages privés, invitations en
-/// coop. Le serveur trie selon les réglages. Sans les identifiants Firebase (android/…/Push.kt), rien ne se passe.
+/// coop, et messages de Snibaw. Le serveur trie selon les réglages. Sans les identifiants Firebase (android/…/Push.kt), rien ne se passe.
 class Push {
   static const _channel = MethodChannel('fishing/push');
   static const _teamKey = 'reglage_notif_equipage', _dmKey = 'reglage_notif_prives', _inviteKey = 'reglage_notif_coop';
@@ -92,7 +92,7 @@ class Push {
     }
   }
 
-  /// La notification qui vient d'ouvrir le jeu, une seule fois. [kind] : « team », « dm » ou « invite ».
+  /// La notification qui vient d'ouvrir le jeu, une seule fois. [kind] : « team », « dm », « invite » ou « admin ».
   static Future<({String kind, String from})?> opened() async {
     if (kIsWeb) return null;
     try {

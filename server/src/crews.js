@@ -218,7 +218,8 @@ async function view(env, me, knows = 0, fid = null) {
     ).bind(me.id),
     env.DB.prepare('SELECT id, from_name AS name, kind, at FROM crew_signs WHERE to_id = ? AND (kind <> ? OR ?) ORDER BY id LIMIT 20').bind(me.id, GIFT, gifts ? 1 : 0),
     env.DB.prepare('SELECT period, slot FROM crew_missions WHERE player_id = ? AND period IN (?, ?)').bind(me.id, `d${day}`, `w${week}`),
-    env.DB.prepare('SELECT 1 FROM gifts WHERE player_id = ? AND claimed_at IS NULL AND (taken_by IS NULL OR taken_by = ?) LIMIT 1').bind(me.id, me.tokenHash),
+    env.DB.prepare(`SELECT 1 FROM gifts WHERE player_id = ? AND claimed_at IS NULL AND (taken_by IS NULL OR taken_by = ?
+      OR gold + scales + pearls + nacre = 0 OR taken_by NOT IN (SELECT token_hash FROM sessions)) LIMIT 1`).bind(me.id, me.tokenHash),
     lastMessages(env, me),
     lastPrivate(env, me),
   ]);

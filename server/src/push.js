@@ -4,7 +4,7 @@ import { json, readBody, Refusal } from './http.js';
 /// Notifications Android, envoyées par Firebase. Sans le secret FCM_SERVICE_ACCOUNT (la clé du compte de service),
 /// rien ne part et le reste du jeu marche comme avant.
 
-const KINDS = { team: 86_400, dm: 86_400, invite: 180 };
+const KINDS = { team: 86_400, dm: 86_400, invite: 180, admin: 604_800 };
 const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 const MAX_DEVICES = 5;
 
@@ -33,6 +33,29 @@ async function register(request, env, me) {
        (SELECT token FROM push_devices WHERE player_id = ?1 ORDER BY at DESC LIMIT ${MAX_DEVICES})`,
     ).bind(me.id),
   ]);
+  return json({ ok: true });
+}
+
+/// Prévient les joueurs à qui le tableau de bord vient d'écrire (message ou cadeau). Appelé chaque minute par le
+/// Worker du direct : ouvert à tous sans risque, car il n'envoie que ce qui attend dans la base, une seule fois.
+export async function notifyGifts(env) {
+  const account = accountOf(env);
+  if (!account) return json({ ok: true });
+  const { results } = await env.DB.prepare(
+    `UPDATE gifts SET notified_at = ? WHERE id IN (SELECT id FROM gifts WHERE notified_at IS NULL ORDER BY id LIMIT 100)
+     AND notified_at IS NULL RETURNING id, player_id, message, claimed_at`,
+  ).bind(Date.now()).all();
+  for (const gift of results.sort((a, b) => a.id - b.id)) {
+    if (gift.claimed_at) continue; // Déjà lu dans le jeu.
+    try {
+      const { results: devices } = await env.DB.prepare(
+        'SELECT d.token, d.lang FROM push_devices d JOIN sessions s ON s.token_hash = d.session WHERE d.player_id = ?',
+      ).bind(gift.player_id).all();
+      if (devices.length) await send(env, account, devices, 'admin', { from: 'Snibaw', face: '', text: gift.message });
+    } catch (e) {
+      console.error('notification', e);
+    }
+  }
   return json({ ok: true });
 }
 
@@ -68,6 +91,7 @@ export async function notify(env, me, to, kind, text = '') {
 
 function words(kind, lang, { from, text, crew }) {
   const en = lang === 'en';
+  if (kind === 'admin') return [from, text || (en ? 'A present for you!' : 'Un cadeau pour toi !')];
   if (kind === 'invite') return [from, en ? 'Invites you to co-op' : "T'invite en coop"];
   if (kind === 'team') return [crew || (en ? 'Crew' : 'Équipage'), `${from}${en ? '' : ' '}: ${text}`];
   return [from, text];
@@ -81,7 +105,7 @@ async function send(env, account, devices, kind, shown) {
     const r = await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
       method: 'POST',
       headers: { authorization: auth, 'content-type': 'application/json' },
-      body: JSON.stringify({ message: { token: d.token, data: { k: kind, from: shown.from, face: shown.face, text: shown.text, title, body }, android: { priority: 'HIGH', ttl: `${KINDS[kind]}s` } } }),
+      body: JSON.stringify({ message: { token: d.token, data: { k: kind, from: shown.from, face: shown.face, text: kind === 'admin' ? body : shown.text, title, body }, android: { priority: 'HIGH', ttl: `${KINDS[kind]}s` } } }),
     });
     // Jeu désinstallé : cette adresse ne servira plus.
     if (r.status === 404) await env.DB.prepare('DELETE FROM push_devices WHERE token = ?').bind(d.token).run();

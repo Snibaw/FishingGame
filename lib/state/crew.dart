@@ -231,10 +231,9 @@ class Crew extends ChangeNotifier {
       _read(await _ask('live', {'s': state, 'g': 2, if (news) 'w': totals, if (_flagId != null) 'fid': _flagId}));
       if (news) _sentTotals = jsonEncode(totals);
       await _sendMissions();
-      if (joined) {
-        unawaited(Push.sync(_online));
-        unawaited(Push.keepFlag(crewFlag));
-      }
+      // Aussi sans équipage : les messages de Snibaw s'annoncent à tous.
+      unawaited(Push.sync(_online));
+      if (joined) unawaited(Push.keepFlag(crewFlag));
     } on OnlineError catch (_) {
       // Hors ligne : on garde ce qu'on sait, sans montrer personne à bord depuis trop longtemps.
       if (_seen != null && DateTime.now().difference(_seen!) > const Duration(minutes: 1) && aboard.isNotEmpty) {

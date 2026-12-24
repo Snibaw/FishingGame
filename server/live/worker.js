@@ -25,8 +25,13 @@ const MAX_HELPERS = 3, MIN_SHARED_SECONDS = 30, ASK_EVERY = 5_000, SHARED_EVERY 
 const COME_BACK = 10_000;
 const FIRST_START = 3_500, NEXT_START = 1_600, SHOW_LOSS = 2_200;
 
-/// Le site passe les joueurs au groupe (/api/coop). Cette entrée ne sert qu'aux essais sur la machine.
-export default { fetch: joinCoop };
+/// Le site passe les joueurs au groupe (/api/coop). « fetch » ne sert qu'aux essais sur la machine.
+export default {
+  fetch: joinCoop,
+  /// Chaque minute (wrangler.jsonc) : le site prévient ceux à qui le tableau de bord vient d'écrire. C'est lui qui a
+  /// la clé des notifications.
+  scheduled: (event, env, ctx) => ctx.waitUntil(fetch('https://snibawfishing.pages.dev/api/gifts/notify', { method: 'POST' })),
+};
 
 export class Room extends DurableObject {
   /// Joueurs présents, dans l'ordre d'arrivée : { id, name, look, next, won, ws }.

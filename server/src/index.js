@@ -4,7 +4,7 @@ import { googleUrl, googleUser } from './google.js';
 import { json, readBody, Refusal } from './http.js';
 import { localized } from './messages.js';
 import { checkName } from './names.js';
-import { pushRoute } from './push.js';
+import { notifyGifts, pushRoute } from './push.js';
 
 /// Classements et valeur la plus haute acceptée : au-delà, c'est forcément une triche ou une erreur.
 const BOARDS = {
@@ -91,12 +91,16 @@ async function sendRequest(request, env, me) {
 
 /// Les cadeaux qui attendent, réservés dans la même écriture : un seul appareil les reçoit. Il les redemande tant
 /// qu'il n'a pas confirmé les avoir affichés (POST /api/gifts/seen). Un jeu plus ancien ne confirme rien : pour lui,
-/// pris vaut reçu.
+/// pris vaut reçu. Un appareil déconnecté depuis ne garde rien, et un message sans cadeau va au premier qui le demande.
+/// « messages » : la partie du jeu n'est pas à jour en ligne, il ne prend que les messages sans cadeau.
 async function claimGifts(request, env, me) {
-  const { ack } = await readBody(request);
+  const { ack, messages } = await readBody(request);
+  const empty = 'gold + scales + pearls + nacre = 0';
   const fields = 'RETURNING id, gold, scales, pearls, nacre, message';
   const { results } = await (ack
-    ? env.DB.prepare(`UPDATE gifts SET taken_by = ?1 WHERE player_id = ?2 AND claimed_at IS NULL AND (taken_by IS NULL OR taken_by = ?1) ${fields}`)
+    ? env.DB.prepare(`UPDATE gifts SET taken_by = ?1 WHERE player_id = ?2 AND claimed_at IS NULL
+      AND (taken_by IS NULL OR taken_by = ?1 OR ${empty} OR taken_by NOT IN (SELECT token_hash FROM sessions))
+      ${messages === true ? `AND ${empty}` : ''} ${fields}`)
       .bind(me.tokenHash, me.id)
     : env.DB.prepare(`UPDATE gifts SET claimed_at = ? WHERE player_id = ? AND claimed_at IS NULL AND taken_by IS NULL ${fields}`)
       .bind(Date.now(), me.id)).all();
@@ -367,6 +371,7 @@ async function route(request, env) {
   }
   if (at === 'GET /api/invite') return readLink(url, env);
   if (at === 'GET /api/flag') return readFlag(url, env);
+  if (at === 'POST /api/gifts/notify') return notifyGifts(env);
   const me = await sessionOf(request, env);
   if (me) await seen(env, me);
   // Banni : il garde sa partie en ligne, mais plus rien qui le mette devant les autres ou devant le développeur.
