@@ -31,7 +31,7 @@ class Sprites {
   static final Map<String, ui.Image> boats = {};
 
   /// Repères des bateaux, en pixels de l'image : où s'assoit le marin, la ligne de flottaison, et s'il y a déjà une caisse.
-  static final Map<String, ({ui.Offset seat, double deck, double shift, double waterline, bool crate, List<ui.Offset> rim})> boatMarks = {};
+  static final Map<String, ({ui.Offset seat, double deck, double shift, double waterline, bool crate, List<ui.Offset> rim, ui.Path? front})> boatMarks = {};
 
   /// Marins qui pêchent (dossier assets/sprites/persos), à l'échelle des bateaux, sans leur canne : leur assise, le
   /// haut de leur poing ([grip]) et la place du bout de la canne ([tip]).
@@ -147,6 +147,23 @@ class Sprites {
   ];
 
   /// Charge tout ; les poissons de [world] d'abord, les autres arrivent derrière sans faire attendre.
+  /// Le devant d'un bateau : ses morceaux, réunis en un seul contour. Tous tournent dans le même sens, sinon deux
+  /// morceaux qui se recouvrent se creusent l'un l'autre.
+  static ui.Path? _front(List<dynamic>? polys) {
+    if (polys == null) return null;
+    final path = ui.Path();
+    for (final poly in polys) {
+      final q = [for (final xy in poly as List) _point(xy)];
+      var area = 0.0;
+      for (var i = 0; i < q.length; i++) {
+        final a = q[i], b = q[(i + 1) % q.length];
+        area += a.dx * b.dy - b.dx * a.dy;
+      }
+      path.addPolygon(area < 0 ? q.reversed.toList() : q, true);
+    }
+    return path;
+  }
+
   static Future<void> load({int world = 0}) async {
     Map<String, dynamic> meta = {};
     try {
@@ -194,7 +211,7 @@ class Sprites {
     for (final MapEntry(key: k, value: m) in skins.entries) {
       if (m == null) continue;
       if (m['flag'] case final List<dynamic> f) flagMarks[k] = _point(f);
-      boatMarks[k] = (seat: _point(m['sit'] ?? m['seat']), deck: _point(m['seat']).dy, shift: (m['shift'] as num? ?? 0).toDouble(), waterline: (m['waterline'] as num).toDouble(), crate: k == 'classique' || m['crate'] == true, rim: [for (final q in m['rim'] as List? ?? const []) _point(q)]);
+      boatMarks[k] = (seat: _point(m['sit'] ?? m['seat']), deck: _point(m['seat']).dy, shift: (m['shift'] as num? ?? 0).toDouble(), waterline: (m['waterline'] as num).toDouble(), crate: k == 'classique' || m['crate'] == true, rim: [for (final q in m['rim'] as List? ?? const []) _point(q)], front: _front(m['front'] as List?));
     }
     _fishMeta = meta['fish'] as Map<String, dynamic>? ?? const {};
     await focus(world);

@@ -10,7 +10,10 @@ import '../game/feel.dart';
 import '../game/hook_painter.dart';
 import '../game/sprites.dart';
 import '../game/trail_painter.dart';
+import '../state/boat_places.dart';
+import '../state/online.dart';
 import '../state/player.dart';
+import 'places_screen.dart';
 import 'portrait.dart' show gameText;
 import 'sheets.dart' show Tabs;
 import 'theme.dart';
@@ -89,6 +92,13 @@ class _SkinsPage extends StatefulWidget {
 }
 
 class _SkinsPageState extends State<_SkinsPage> {
+  @override
+  void initState() {
+    super.initState();
+    // Qui peut déplacer les personnages se demande au serveur.
+    if (Online.instance.signedIn) BoatPlaces.instance.refresh().ignore();
+  }
+
   late int _tab = widget.tab;
 
   /// Ce qu'on essaie dans chaque onglet ; sans essai, ce qu'on porte.
@@ -189,7 +199,7 @@ class _SkinsPageState extends State<_SkinsPage> {
         body: DefaultTextStyle.merge(
           style: const TextStyle(fontFamily: 'serif', color: Sea.ink),
           child: SafeArea(
-            child: ListenableBuilder(listenable: p, builder: (context, _) => _page(context)),
+            child: ListenableBuilder(listenable: Listenable.merge([p, BoatPlaces.instance]), builder: (context, _) => _page(context)),
           ),
         ),
       );
@@ -289,6 +299,17 @@ class _SkinsPageState extends State<_SkinsPage> {
                   shown.wear();
                 },
         ),
+        // L'administrateur seul : le serveur le dit, et le revérifie à chaque envoi.
+        if (BoatPlaces.instance.editor) ...[
+          const SizedBox(height: 6),
+          RopeButton(
+            label: tr('Déplacer les personnages', 'Move the crew'),
+            height: 40,
+            fontSize: 15,
+            onTap: () => Navigator.of(context)
+                .push(MaterialPageRoute<void>(builder: (_) => PlacesScreen(boat: of(0, p.boatSkin.name), char: of(1, p.charSkin.name)))),
+          ),
+        ],
       ]),
     );
   }

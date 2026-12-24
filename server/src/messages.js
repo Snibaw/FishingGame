@@ -3,6 +3,7 @@
 export const ENGLISH = {
   'Envoi trop lourd.': 'Too much data sent.',
   'Demande illisible.': 'Unreadable request.',
+  'Réservé à l\'administrateur.': 'Administrator only.',
   'Trop de messages aujourd\'hui, réessaie demain.': 'Too many messages today, try again tomorrow.',
   'Trop de nouveaux comptes aujourd\'hui, réessaie demain.': 'Too many new accounts today, try again tomorrow.',
   'Ce compte Google a déjà une partie. Recommence la connexion.': 'This Google account already has a game. Sign in again.',

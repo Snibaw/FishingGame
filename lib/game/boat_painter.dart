@@ -23,6 +23,20 @@ String charSkinName = 'marin';
 /// Canne portée (nom de RodSkin).
 String rodSkinName = 'classique';
 
+/// Places choisies dans « Déplacer les personnages », par bateau : moi puis les trois équipiers, en pixels de l'image
+/// du bateau (le dessus de leur caisse). Une place absente ou vide reste celle d'origine.
+Map<String, List<Offset?>> boatPlaces = {};
+
+Offset? _placed(String boat, int slot, List<Offset?>? places) => (places ?? boatPlaces[boat])?.elementAtOrNull(slot);
+
+/// La place d'origine sur [boat] : [slot] 0, c'est moi ; 1 à 3, les équipiers.
+Offset defaultPlace(String boat, int slot) {
+  if (slot > 0) return _defaultMateSeat(boat, slot - 1);
+  final mark = Sprites.boatMarks[boat]!;
+  // Les caisses dessinées sur certains bateaux sont un peu décalées par rapport à leur repère.
+  return mark.seat + Offset(mark.shift, 0);
+}
+
 /// Dessine la canne [rod] derrière un marin dont le poing est en [grip] et le bout de canne en [tip].
 void drawRod(Canvas canvas, String rod, Offset grip, Offset tip) {
   final r = Sprites.rods[rod] ?? Sprites.rods['classique'];
@@ -98,35 +112,32 @@ Rect boatArtBounds(String boat, String char) {
   return hull.expandToInclude(_sailorAt(boat, boatSailor(boat, char)) & Size(p.image.width.toDouble(), p.image.height.toDouble()));
 }
 
-/// Coin du dessin du marin dans le repère du bateau : son dessous de fesses tombe sur la caisse. Les caisses dessinées
-/// sur certains bateaux sont un peu décalées par rapport à leur repère.
-Offset _sailorAt(String boat, String name) {
-  final mark = Sprites.boatMarks[boat]!;
-  return mark.seat - Sprites.persos[name]!.seat + Offset(mark.shift, 0);
-}
+/// Coin du dessin du marin dans le repère du bateau : son dessous de fesses tombe sur la caisse.
+Offset _sailorAt(String boat, String name, [List<Offset?>? places]) =>
+    (_placed(boat, 0, places) ?? defaultPlace(boat, 0)) - Sprites.persos[name]!.seat;
 
 /// Le marin seul (et sa caisse s'il en faut une), dans le repère de l'image du bateau.
-void _drawSailor(Canvas canvas, String boat, String char, String rod) {
+void _drawSailor(Canvas canvas, String boat, String char, String rod, [List<Offset?>? places]) {
   final mark = Sprites.boatMarks[boat], name = boatSailor(boat, char), p = Sprites.persos[name];
   if (mark == null || p == null) return;
   final paint = Paint()..filterQuality = FilterQuality.medium;
-  if (!mark.crate && Sprites.crate != null) canvas.drawImage(Sprites.crate!, mark.seat + const Offset(-42, -2), paint);
-  final at = _sailorAt(boat, name);
+  // Déplacé, il quitte la caisse dessinée sur le bateau : il lui faut la sienne.
+  final moved = _placed(boat, 0, places);
+  if ((!mark.crate || moved != null) && Sprites.crate != null) {
+    canvas.drawImage(Sprites.crate!, (moved ?? mark.seat) + const Offset(-42, -2), paint);
+  }
+  final at = _sailorAt(boat, name, places);
   drawRod(canvas, rod, at + p.grip, at + p.tip);
   canvas.drawImage(p.image, at, paint);
-  // Le bord de devant repasse par-dessus : la caisse et le marin sont dans le bateau, pas devant.
-  final img = boatImage(boat);
-  if (img == null || mark.rim.isEmpty) return;
-  final front = Path()..moveTo(mark.rim.first.dx, img.height.toDouble());
-  for (final q in mark.rim) {
-    front.lineTo(q.dx, q.dy);
-  }
-  front
-    ..lineTo(mark.rim.last.dx, img.height.toDouble())
-    ..close();
+}
+
+/// Le devant du bateau, redessiné par-dessus ceux qui sont à bord : ils sont dans le bateau, pas devant.
+void _drawFront(Canvas canvas, String boat) {
+  final img = boatImage(boat), front = Sprites.boatMarks[boat]?.front;
+  if (img == null || front == null) return;
   canvas.save();
   canvas.clipPath(front);
-  canvas.drawImage(img, Offset.zero, paint);
+  canvas.drawImage(img, Offset.zero, Paint()..filterQuality = FilterQuality.medium);
   canvas.restore();
 }
 
@@ -136,6 +147,17 @@ void paintBoatArt(Canvas canvas, String boat, String char, {String? rod}) {
   if (img == null) return;
   canvas.drawImage(img, Offset.zero, Paint()..filterQuality = FilterQuality.medium);
   _drawSailor(canvas, boat, char, rod ?? rodSkinName);
+  _drawFront(canvas, boat);
+}
+
+/// Le bateau avec ses quatre personnages aux places [places], pour la page qui les déplace.
+void paintCrewedBoat(Canvas canvas, String boat, String char, List<Offset?> places, List<({String character, MateDoing doing})> mates) {
+  final img = boatImage(boat);
+  if (img == null) return;
+  canvas.drawImage(img, Offset.zero, Paint()..filterQuality = FilterQuality.medium);
+  _drawMates(canvas, boat, mates, 0, places);
+  _drawSailor(canvas, boat, char, rodSkinName, places);
+  _drawFront(canvas, boat);
 }
 
 /// Les navires d'équipage gardent un fanion au mât même après avoir quitté l'équipage ; les autres, seulement dedans.
@@ -161,6 +183,7 @@ Offset? paintBoatAfloat(Canvas canvas, String boat, String char, Offset c, doubl
   final mast = _mastOf(shown);
   if (mast != null) drawFlag(canvas, mast, const Size(118, 78), crewFlag, wind: wind ?? 1);
   _drawSailor(canvas, shown, char, rod ?? rodSkinName);
+  _drawFront(canvas, shown);
   canvas.restore();
   return c + Offset(tip.dx * cos(tilt) - tip.dy * sin(tilt), tip.dx * sin(tilt) + tip.dy * cos(tilt));
 }
@@ -284,36 +307,27 @@ const _gunwales = <String, (double, double)>{'sousmarin': (345, 355), 'viking': 
 }
 
 /// Dessus de la caisse de l'équipier numéro [i] : un peu au-dessus du bord, pour que le bas de la caisse passe derrière.
-Offset _mateSeat(String boat, int i) {
+Offset _defaultMateSeat(String boat, int i) {
   final (stern, bow) = _gunwale(boat);
   // Le sous-marin n'a que son hélice tout à l'arrière : on s'y serre vers la tourelle.
   final x = boat == 'sousmarin' && i != 1 ? (i == 0 ? 268.0 : 150.0) : _seats[i].$1;
   return Offset(x, i == 1 ? bow - 24 : stern - 26);
 }
 
+Offset _mateSeat(String boat, int i, [List<Offset?>? places]) => _placed(boat, i + 1, places) ?? _defaultMateSeat(boat, i);
+
 /// Milieu du visage de l'équipier numéro [i], par rapport au centre du bateau à la ligne de flottaison.
 Offset mateFace(int i) => (_mateSeat(_wornName, i) - Offset(450, 80 + (_worn?.$2 ?? 525))) * (boatSpriteWidth / 900);
 
-/// Dessine les équipiers, chacun sur sa caisse, dans le repère de l'image du bateau, puis remet la coque devant eux.
-void _drawMates(Canvas canvas, Image boat, double time) {
-  final name = _wornName, (stern, _) = _gunwale(name), rim = Sprites.boatMarks[name]?.rim ?? const <Offset>[];
+/// Dessine les équipiers [mates], chacun sur sa caisse, dans le repère de l'image du bateau.
+void _drawMates(Canvas canvas, String name, List<({String character, MateDoing doing})> mates, double time, [List<Offset?>? places]) {
+  final (stern, _) = _gunwale(name);
   final dy = stern - 418, paint = Paint()..filterQuality = FilterQuality.medium;
-  // Le bord du bateau, rambarde de proue comprise ; sans repère, presque plat, il remonte vers la proue.
-  final edge = rim.isNotEmpty
-      ? [Offset(0, stern), ...rim, Offset(900, rim.last.dy)]
-      : [for (final q in const [Offset(0, 418), Offset(430, 424), Offset(660, 402), Offset(870, 372), Offset(900, 372)]) q.translate(0, dy)];
-  final hull = Path()..moveTo(0, boat.height.toDouble());
-  for (final q in edge) {
-    hull.lineTo(q.dx, q.dy);
-  }
-  hull
-    ..lineTo(900, boat.height.toDouble())
-    ..close();
-  canvas.save();
-  for (var i = 0; i < boatMates.length && i < _seats.length; i++) {
-    final m = boatMates[i], p = Sprites.persos[m.character], body = sailorBodies[m.character]?.$1;
+  for (var i = 0; i < mates.length && i < _seats.length; i++) {
+    final m = mates[i], p = Sprites.persos[m.character], body = sailorBodies[m.character]?.$1;
     if (p == null || body == null) continue;
-    final seat = _mateSeat(name, i), tip = _seats[i].$2.translate(0, dy);
+    // La ligne suit l'équipier qu'on déplace, sans changer de côté.
+    final seat = _mateSeat(name, i, places), tip = seat + (_seats[i].$2.translate(0, dy) - _defaultMateSeat(name, i));
     final left = tip.dx < seat.dx, fishing = m.doing == MateDoing.dive || m.doing == MateDoing.boss;
     final k = _bustHeight / body.height, w = body.width * k;
     // Le buste dans le repère des fesses, et un point de l'image du marin qu'on y reporte.
@@ -352,9 +366,6 @@ void _drawMates(Canvas canvas, Image boat, double time) {
     canvas.drawImageRect(p.image, body, dest, paint);
     canvas.restore();
   }
-  canvas.clipPath(hull);
-  canvas.drawImage(boat, Offset.zero, paint);
-  canvas.restore();
 }
 
 /// Le skin porté, ou le chalutier tant que son image n'est pas là.
@@ -395,8 +406,9 @@ Offset drawBoat(Canvas canvas, Offset c, {double tilt = 0, double? time}) {
     canvas.scale(k);
     canvas.translate(-img.width / 2, -water);
     if (mast != null) drawFlag(canvas, mast, const Size(118, 78), crewFlag, wind: time ?? 1);
-    if (time != null && boatMates.isNotEmpty) _drawMates(canvas, img, time);
+    if (time != null && boatMates.isNotEmpty) _drawMates(canvas, _wornName, boatMates, time);
     _drawSailor(canvas, _wornName, charSkinName, rodSkinName);
+    _drawFront(canvas, _wornName);
     canvas.restore();
     final t = boatRodTip;
     return c + Offset(t.dx * cos(tilt) - t.dy * sin(tilt), t.dx * sin(tilt) + t.dy * cos(tilt));

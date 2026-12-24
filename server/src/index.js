@@ -359,6 +359,33 @@ async function boards(env, me) {
   return json({ boards: out });
 }
 
+/// Qui peut déplacer les personnages sur les bateaux : le compte de l'administrateur, relié à Google.
+const isAdmin = async (env, me) => !!me && !!(await env.DB.prepare(
+  'SELECT 1 FROM players p JOIN admins a ON a.google_hash = p.google_hash WHERE p.id = ?').bind(me.id).first());
+
+/// Les places choisies sur les bateaux, les mêmes pour tous les joueurs.
+async function readPlaces(env, me) {
+  const { results } = await env.DB.prepare('SELECT boat, seats FROM places').all();
+  return json({ places: Object.fromEntries(results.map((r) => [r.boat, JSON.parse(r.seats)])), editor: await isAdmin(env, me) });
+}
+
+/// Quatre places [x, y] ou vides ; toutes vides, le bateau reprend les siennes d'origine.
+async function writePlaces(request, env, me) {
+  if (!await isAdmin(env, me)) throw new Refusal(403, 'Réservé à l\'administrateur.');
+  const { boat, seats } = await readBody(request);
+  const coord = (v) => Number.isInteger(v) && v >= -300 && v <= 1500;
+  const seat = (s) => s === null || (Array.isArray(s) && s.length === 2 && s.every(coord));
+  if (typeof boat !== 'string' || !/^[a-zA-Z]{2,30}$/.test(boat) || !Array.isArray(seats) || seats.length !== 4 || !seats.every(seat)) {
+    throw new Refusal(400, 'Demande illisible.');
+  }
+  if (seats.every((s) => s === null)) await env.DB.prepare('DELETE FROM places WHERE boat = ?').bind(boat).run();
+  else {
+    await env.DB.prepare('INSERT INTO places (boat, seats, at) VALUES (?, ?, ?) ON CONFLICT (boat) DO UPDATE SET seats = excluded.seats, at = excluded.at')
+      .bind(boat, JSON.stringify(seats), Date.now()).run();
+  }
+  return json({ ok: true });
+}
+
 async function route(request, env) {
   const url = new URL(request.url);
   const at = `${request.method} ${url.pathname}`;
@@ -382,6 +409,8 @@ async function route(request, env) {
   if (at === 'POST /api/request') return sendRequest(request, env, me);
   if (at === 'POST /api/google') return google(request, env, me);
   if (at === 'GET /api/boards') return boards(env, me);
+  if (at === 'GET /api/places') return readPlaces(env, me);
+  if (at === 'PUT /api/places') return writePlaces(request, env, me);
   if (at === 'GET /api/town') return readTown(url, env);
   if (at === 'GET /api/profile') return readProfile(url, env);
   const mine = {
