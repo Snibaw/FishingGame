@@ -615,7 +615,8 @@ class _StrokeFight extends _HuntFight {
       return (s < 0 ? at(a0) - d * s : at(a), Offset(d.dy, -d.dx));
     }
 
-    final samples = [for (var s = -14.0; s < length; s += 6) s, length];
+    final under = -170 * hs; // le corps passe sous la tête, jusqu'à ses premiers piquants
+    final samples = [for (var s = under; s < length; s += 6) s, length];
     if (g._apexBoss) {
       // Le même halo de braise que la tête, tout le long du corps.
       final left = <Offset>[], right = <Offset>[];
@@ -675,7 +676,7 @@ class _StrokeFight extends _HuntFight {
       mesh.dispose();
     }
 
-    ribbon(body, TileMode.repeated, -14, tailStart, (s) => (tailStart - s) / kx, 98, 58);
+    ribbon(body, TileMode.repeated, under, tailStart, (s) => (tailStart - s) / kx, 98, 58);
     ribbon(tail, TileMode.clamp, tailStart, length, (s) => tail.width - (s - tailStart) / kx, 90, 66);
     onNeck(() => canvas.drawImage(head, headBox.topLeft, Paint()..filterQuality = FilterQuality.medium));
   }
