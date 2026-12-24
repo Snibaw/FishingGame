@@ -184,8 +184,10 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   numéro, et toucher un mauvais numéro fait rater le trait.
 - **Étoiles de boss (`lib/data/boss_stars.dart`) :** vaincu, sans erreur, assez vite (un temps normal et un
   temps Apex dans `bossPar`). Payées une fois en perles, gardées à
-  l'ascension. L'écran Boss (depuis la route et la carte des régions) les montre et permet de refaire sans récompense un
-  boss déjà rencontré.
+  l'ascension. Un seul écran des boss (carte du bestiaire, port,
+  route), une grande carte par boss avec sa tranche de profondeur : coche verte s'il est battu depuis la dernière
+  ascension, rouge s'il l'est en Apex, ses trois étoiles, l'entraînement sans récompense d'un boss déjà rencontré, et le
+  défilé en bas.
 - **Hameçons :** douze apparences, sans effet sur le jeu. Quatre viennent avec le bateau du même thème, six se gagnent en
   jouant (table `HookSkin` de `lib/data/endgame.dart`).
 - **Cannes :** vingt-trois, sans effet sur le jeu, portées avec n'importe quel personnage et bateau : celles des thèmes

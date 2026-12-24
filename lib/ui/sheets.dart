@@ -13,7 +13,6 @@ import '../data/endgame.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../data/variants.dart';
-import '../data/zones.dart';
 import '../game/boat_painter.dart' show wornSailor;
 import '../game/fish_painter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -24,7 +23,6 @@ import '../state/online.dart';
 import '../state/updates.dart';
 import '../state/player.dart';
 import '../state/profile.dart';
-import 'boss_book.dart';
 import 'portrait.dart' show Portrait, gameText;
 import 'fx.dart' show MasteryBadge;
 import 'stats_sheet.dart' show showStatsSheet;
@@ -1764,171 +1762,6 @@ Future<bool?> showUpdateDialog(BuildContext context, NewVersion v) async {
   // Lien direct vers l'APK : le téléphone le télécharge, il n'y a plus qu'à l'ouvrir.
   if (go == true) await launchUrl(Uri.parse(v.url), mode: LaunchMode.externalApplication);
   return go;
-}
-
-/// Carte des régions du monde affiché : une page, et une grande carte par région, de la surface à la fosse.
-Future<void> showRegionMap(BuildContext context, Player player, {int? world}) {
-  final w = world ?? player.world;
-  Feel.play(Sfx.clic);
-  return Navigator.of(context).push(MaterialPageRoute<void>(
-    builder: (_) => Scaffold(
-      backgroundColor: Sea.cream,
-      body: DefaultTextStyle.merge(
-        style: const TextStyle(fontFamily: 'serif'),
-        child: SafeArea(
-          child: ListenableBuilder(
-            listenable: player,
-            builder: (ctx, _) {
-              final zones = [for (final z in Zone.of(w)) if (z.top < abyssDepth || player.abyssUnlockedOf(w)) z];
-              return Column(children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-                  child: Row(children: [
-                    const BackArrow(onDark: false),
-                    Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: Text(Player.worldNames[w], style: Sea.titleStyle))),
-                    // La même largeur que la flèche, pour que le nom reste au milieu.
-                    const SizedBox(width: BackArrow.size),
-                  ]),
-                ),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
-                    children: [
-                      for (final (i, z) in zones.indexed)
-                        _RegionCard(player: player, zone: z, next: zones[min(i + 1, zones.length - 1)]),
-                    ],
-                  ),
-                ),
-              ]);
-            },
-          ),
-        ),
-      ),
-    ),
-  ));
-}
-
-class _RegionCard extends StatelessWidget {
-  const _RegionCard({required this.player, required this.zone, required this.next});
-
-  final Player player;
-  final Zone zone, next;
-
-  @override
-  Widget build(BuildContext context) {
-    final z = zone;
-    final first = z == Zone.of(z.world).first;
-    final known = first || player.reachOf(z.world) >= z.top;
-    final species = Player.speciesOfZone(z);
-    final got = species.where((s) => player.bestiary.containsKey(s.id)).length;
-    final boss = speciesById(z.bossId);
-    final beaten = player.bossesBeaten.contains(z.bossId);
-    final locked = z == Zone.fosse && player.levelOf(Upgrade.coque) == 0;
-    final best = player.bestDepthOf(z.world);
-    final here = best > 0 && Zone.at(best, z.world) == z;
-    final depth = !known
-        ? '${z.top.round()} m'
-        : z.bottomless
-            ? tr('${z.top.round()} m et plus', '${z.top.round()} m and more')
-            : tr('${z.top.round()} à ${z.bottom.round()} m', '${z.top.round()} to ${z.bottom.round()} m');
-    Widget tag(Widget child) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-          decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(20)),
-          child: child,
-        );
-    const tagText = TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13);
-    final tags = Wrap(spacing: 6, runSpacing: 4, children: [
-      tag(Text(depth, style: tagText)),
-      // Le record du monde, sur la région où il est.
-      if (here)
-        tag(Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.flag_rounded, color: Sea.coralShadow, size: 15),
-          Text(' ${best.round()} m', style: tagText),
-        ])),
-      if (known && locked)
-        tag(Row(mainAxisSize: MainAxisSize.min, children: [
-          const GameIcon('lock', size: 15),
-          Text(tr(' Coque', ' Hull'), style: tagText),
-        ])),
-    ]);
-    Widget picture = FishIcon(species: boss, size: 138, silhouette: !known);
-    // Inconnu : une ombre claire sur le fond sombre.
-    if (!known) picture = ColorFiltered(colorFilter: const ColorFilter.mode(Color(0x38FFFFFF), BlendMode.srcIn), child: picture);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: !known
-          ? null
-          : () {
-              Feel.play(Sfx.clic);
-              showBossBook(context, player, world: z.world);
-            },
-      child: Container(
-        height: 112,
-        margin: const EdgeInsets.only(bottom: 10),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(colors: [Color.lerp(z.color, Colors.white, 0.07)!, next.color]),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: beaten ? const Color(0xFFFFD54A) : Sea.border, width: 4),
-        ),
-        child: Stack(clipBehavior: Clip.none, children: [
-          Positioned(right: 4, top: 0, bottom: 0, child: Center(child: picture)),
-          if (known)
-            Positioned(
-              left: 12,
-              right: 12,
-              top: 8,
-              bottom: 8,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(
-                  width: 220,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(z.label,
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 19, shadows: [Shadow(color: Color(0x77000000), offset: Offset(0, 2), blurRadius: 3)])),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                tags,
-                const Spacer(),
-                Row(children: [
-                  SizedBox(
-                    width: 132,
-                    child: LinearProgressIndicator(
-                      value: species.isEmpty ? 0 : got / species.length,
-                      minHeight: 11,
-                      color: got == species.length ? const Color(0xFFFFD54A) : const Color(0xFF4FE0D0),
-                      backgroundColor: const Color(0x44FFFFFF),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text('$got/${species.length}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
-                ]),
-              ]),
-            )
-          else
-            Positioned(
-              left: 18,
-              top: 0,
-              bottom: 0,
-              child: Row(children: [const GameIcon('lock', size: 44), const SizedBox(width: 16), tags]),
-            ),
-          if (beaten)
-            Positioned(
-              right: 2,
-              top: 2,
-              child: Container(
-                width: 26,
-                height: 26,
-                decoration: BoxDecoration(color: const Color(0xFF22C55E), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2.5)),
-                child: const Icon(Icons.check_rounded, color: Colors.white, size: 15),
-              ),
-            ),
-        ]),
-      ),
-    );
-  }
 }
 
 /// Choix du monde : quatre grands paysages, un par monde. Un monde fermé est grisé, avec ce qu'il demande.

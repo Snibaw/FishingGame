@@ -13,7 +13,8 @@ import 'aquarium.dart';
 import 'fx.dart' show SizeCompare, drawPendingCards;
 import 'mastery_sheet.dart';
 import 'road.dart' show showChestOpening;
-import 'sheets.dart' show FishIcon, showRegionMap;
+import 'boss_book.dart';
+import 'sheets.dart' show FishIcon;
 import 'theme.dart';
 
 /// Le bestiaire et la fiche d'un poisson : deux pages plein écran, avec la flèche de retour en haut à gauche.
@@ -191,7 +192,7 @@ class _BestiaryPageState extends State<_BestiaryPage> {
                   SizedBox(
                     width: 92,
                     child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                      _tool('globe', tr('Carte des régions', 'Map of the regions'), () => showRegionMap(context, player, world: _world)),
+                      _tool('globe', tr('Carte des boss', 'Boss map'), () => showBossBook(context, player, world: _world)),
                       _tool('aquarium', tr('Exemple d\'espèce et de variante', 'Species and variant example'), () => showAquarium(context, player)),
                     ]),
                   ),

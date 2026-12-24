@@ -195,6 +195,9 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
     for (final (i, b) in bossLadderOf(p.world).take(5).indexed) {
       p.recordBossFight(BossResult(b.id, won: i < 4, errors: i % 2, seconds: i < 2 ? 5 : 90));
     }
+    p
+      ..bossesBeaten.addAll([for (final b in bossLadderOf(p.world).take(3)) b.id])
+      ..apexBossesBeaten.add(bossLadderOf(p.world).first.id);
     showBossBook(c, p);
   },
   'etoiles': (c, p) => showBossResult(c, p, const BossResult('boss_kraken', won: true, errors: 0, seconds: 12.4), won: p.recordBossFight(const BossResult('boss_kraken', won: true, errors: 0, seconds: 12.4))),
@@ -220,11 +223,6 @@ final Map<String, void Function(BuildContext, Player)> _menus = {
   'monuments': showMonumentsSheet,
   'constellations': showConstellationsSheet,
   'aquarium': showAquariumSheet,
-  // Par-dessus le bestiaire, comme en jeu.
-  'regions': (c, p) {
-    showBestiarySheet(c, p);
-    showRegionMap(c, p);
-  },
   'espece': (c, p) => showSpeciesSheet(c, p, allSpecies.first),
   'reglages': (c, p) => showSettingsSheet(c, player: p),
 };

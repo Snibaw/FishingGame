@@ -1076,7 +1076,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (task == null || !mounted) return;
     switch (task) {
       case DayTask.carte:
-        await showRegionMap(context, player);
+        await showBossBook(context, player);
       case DayTask.route:
         await showRoad(context, player);
         await _pickPendingCards();
