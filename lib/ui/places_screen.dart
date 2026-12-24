@@ -49,11 +49,11 @@ class _PlacesScreenState extends State<PlacesScreen> {
   Future<bool> _drop() async =>
       !_changed || await askSure(context, tr('Abandonner ?', 'Discard?'), tr('Ces places ne sont pas enregistrées.', 'These spots are not saved.'), tr('Abandonner', 'Discard'));
 
-  Future<void> _turn(int step) async {
-    if (!await _drop() || !mounted) return;
+  Future<void> _show(int index) async {
+    if (index == _index || !await _drop() || !mounted) return;
     Feel.play(Sfx.clic);
     setState(() {
-      _index = (_index + step) % _boats.length;
+      _index = index;
       _seats = _read();
       _changed = false;
     });
@@ -63,7 +63,8 @@ class _PlacesScreenState extends State<PlacesScreen> {
     setState(() => _sending = true);
     final boat = _boat;
     try {
-      await BoatPlaces.instance.save(boat, _seats);
+      // Les quatre places telles qu'on les voit, caisse comprise ; toutes d'origine, le bateau n'en garde aucune.
+      await BoatPlaces.instance.save(boat, _seats.every((s) => s == null) ? _seats : [for (var i = 0; i < 4; i++) _at(i)]);
       showAppNote(tr('Enregistré pour tout le monde', 'Saved for everyone'));
       _changed = false;
     } on OnlineError catch (e) {
@@ -102,11 +103,35 @@ class _PlacesScreenState extends State<PlacesScreen> {
                   const SizedBox(width: BackArrow.size),
                 ]),
                 const SizedBox(height: 6),
-                Row(children: [
-                  IconButton(onPressed: () => _turn(-1), icon: const Icon(Icons.chevron_left_rounded, size: 34, color: Sea.ink)),
-                  Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: Text(_boats[_index].label, style: gameText(18, Sea.ink)))),
-                  IconButton(onPressed: () => _turn(1), icon: const Icon(Icons.chevron_right_rounded, size: 34, color: Sea.ink)),
-                ]),
+                // Tous les bateaux ; une coche sur ceux déjà enregistrés.
+                SizedBox(
+                  height: 62,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _boats.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 6),
+                    itemBuilder: (_, i) => GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _show(i),
+                      child: Container(
+                        width: 74,
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE6FBFD),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: i == _index ? Sea.coral : Sea.border, width: i == _index ? 4 : 2),
+                        ),
+                        child: Stack(children: [
+                          Positioned.fill(child: BoatArt(_boats[i].name, char: widget.char)),
+                          if (boatPlaces[_boats[i].name] != null) const Positioned(right: 0, bottom: 0, child: Icon(Icons.check_circle_rounded, color: Sea.tealShadow, size: 18)),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(_boats[_index].label, textAlign: TextAlign.center, style: gameText(17, Sea.ink)),
+                const SizedBox(height: 4),
                 Expanded(
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(22),
@@ -126,7 +151,7 @@ class _PlacesScreenState extends State<PlacesScreen> {
                             _seats[_slot] = Offset(to.dx.clamp(0, img.width.toDouble()), to.dy.clamp(0, img.height.toDouble()));
                             _changed = true;
                           }),
-                          child: CustomPaint(size: Size.infinite, painter: _PlacesPainter(_boat, widget.char, [for (var i = 0; i < 4; i++) _seats[i]], _mates, origin, k, _at(_slot))),
+                          child: CustomPaint(size: Size.infinite, painter: _PlacesPainter(_boat, widget.char, [for (var i = 0; i < 4; i++) _at(i)], _mates, origin, k, _slot)),
                         );
                       }),
                     ),
@@ -134,7 +159,7 @@ class _PlacesScreenState extends State<PlacesScreen> {
                 ),
                 const SizedBox(height: 8),
                 Tabs(
-                  labels: [tr('Moi', 'Me'), tr('Équipier 1', 'Mate 1'), tr('Équipier 2', 'Mate 2'), tr('Équipier 3', 'Mate 3')],
+                  labels: [tr('1 (moi)', '1 (me)'), '2', '3', '4'],
                   selected: _slot,
                   onTap: (i) => setState(() => _slot = i),
                 ),
@@ -162,10 +187,11 @@ class _PlacesScreenState extends State<PlacesScreen> {
 class _PlacesPainter extends CustomPainter {
   const _PlacesPainter(this.boat, this.char, this.seats, this.mates, this.origin, this.scale, this.chosen);
   final String boat, char;
-  final List<Offset?> seats;
+  final List<Offset> seats;
   final List<({String character, MateDoing doing})> mates;
-  final Offset origin, chosen;
+  final Offset origin;
   final double scale;
+  final int chosen;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -173,15 +199,14 @@ class _PlacesPainter extends CustomPainter {
     canvas.translate(origin.dx, origin.dy);
     canvas.scale(scale);
     paintCrewedBoat(canvas, boat, char, seats, mates);
-    // Un repère au-dessus de la tête de celui qu'on déplace.
-    final top = chosen - const Offset(0, 215);
-    canvas.drawPath(
-        Path()
-          ..moveTo(top.dx - 22, top.dy - 30)
-          ..lineTo(top.dx + 22, top.dy - 30)
-          ..lineTo(top.dx, top.dy)
-          ..close(),
-        Paint()..color = Sea.coral);
+    // Le numéro de chacun au-dessus de sa tête, en rouge pour celui qu'on déplace.
+    for (var i = 0; i < seats.length; i++) {
+      final at = seats[i] - const Offset(0, 225);
+      canvas.drawCircle(at, 27, Paint()..color = i == chosen ? Sea.coral : Sea.ink);
+      final number = TextPainter(text: TextSpan(text: '${i + 1}', style: gameText(34, Colors.white)), textDirection: TextDirection.ltr)..layout();
+      number.paint(canvas, at - Offset(number.width / 2, number.height / 2));
+      number.dispose();
+    }
   }
 
   @override
