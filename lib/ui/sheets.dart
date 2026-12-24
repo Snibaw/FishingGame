@@ -297,26 +297,33 @@ class _OverchargeTile extends StatelessWidget {
               ? tr('Les abysses (2000–4000 m) sont ouverts', 'The abyss (2000–4000 m) is open')
               : tr('Au niveau 10, ouvre les 2000–4000 m', 'At level 10, opens 2000–4000 m'),
       golden: open,
-      button: _CaseButton(
-        onTap: open && !maxed && player.gold >= cost
-            ? () {
-                Feel.play(Sfx.legendaire);
-                player.buyRodOvercharge();
-              }
-            : null,
-        max: maxed,
-        lock: !bathyscaphe
-            ? tr('Bathyscaphe niveau ${player.world + 1}', 'Bathyscaphe level ${player.world + 1}')
-            : !open
-                ? tr('Canne au maximum', 'Rod fully upgraded')
-                : null,
-        label: tr('Surcharger · ${_short(cost)}', 'Overcharge · ${_short(cost)}'),
+      button: HoldToRepeat(
+        can: () => player.bathyscapheStage > player.world && player.rodAllMaxed() && player.currentRodOvercharge < 10 && player.gold >= player.rodOverchargeCost(),
+        tap: () {
+          Feel.play(Sfx.legendaire);
+          player.buyRodOvercharge();
+        },
+        act: () {
+          Feel.select();
+          Feel.play(Sfx.clic, volume: 0.4);
+          player.buyRodOvercharge();
+        },
+        builder: (onTap) => _CaseButton(
+          onTap: onTap,
+          max: maxed,
+          lock: !bathyscaphe
+              ? tr('Bathyscaphe niveau ${player.world + 1}', 'Bathyscaphe level ${player.world + 1}')
+              : !open
+                  ? tr('Canne au maximum', 'Rod fully upgraded')
+                  : null,
+          label: tr('Surcharger · ${_short(cost)}', 'Overcharge · ${_short(cost)}'),
+        ),
       ),
     );
   }
 }
 
-/// Le gros bouton d'une case : le prix, « Max », ou le cadenas avec ce qui manque.
+/// Le gros bouton d'une case : le prix, « Niveau max », ou le cadenas avec ce qui manque.
 class _CaseButton extends StatelessWidget {
   const _CaseButton({required this.onTap, required this.max, required this.lock, required this.label});
 
@@ -326,13 +333,11 @@ class _CaseButton extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => FilledButton(
+  Widget build(BuildContext context) => max ? const MaxButton() : FilledButton(
         onPressed: onTap,
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: max
-              ? const Text('Max', style: TextStyle(fontSize: 17))
-              : lock != null
+          child: lock != null
                   // Cadenas : ce qui manque pour l'acheter.
                   ? Row(mainAxisSize: MainAxisSize.min, children: [
                       const Icon(Icons.lock_rounded, size: 18),

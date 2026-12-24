@@ -716,7 +716,7 @@ class _UpgradeBox extends StatelessWidget {
         _diveBonus(maxed),
         const SizedBox(height: 12),
         if (maxed)
-          SizedBox(height: 50, child: Center(child: Text(tr('Niveau maximum', 'Max level'), style: TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w900, fontSize: 16))))
+          const SizedBox(height: 50, child: MaxButton(height: 46))
         else
           SizedBox(
             height: 50,

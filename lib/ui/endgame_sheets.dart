@@ -525,7 +525,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                               ),
                             )
                           else
-                            const SizedBox(height: 36, child: Center(child: Text('Max', style: TextStyle(color: Sea.teal, fontWeight: FontWeight.w900, fontSize: 12)))),
+                            const SizedBox(height: 36, child: MaxButton(height: 34)),
                         ],
                       ),
                     );
@@ -1614,7 +1614,7 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                               icon: Icon(active ? Icons.check_circle_rounded : Icons.sailing_rounded, size: 18),
                               label: FittedBox(fit: BoxFit.scaleDown, child: Text(active ? tr('Embarqué', 'Aboard') : tr('Embarquer', 'Take aboard'), style: const TextStyle(fontWeight: FontWeight.w900))),
                             ))),
-                          Expanded(key: ValueKey(_view), child: lv >= Mascot.maxLevel || !unlocked ? const SizedBox() : Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: HoldToRepeat(
+                          Expanded(key: ValueKey(_view), child: !unlocked ? const SizedBox() : lv >= Mascot.maxLevel ? const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: MaxButton(height: 40)) : Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: HoldToRepeat(
                               can: () => p.mascotLevel(_view) < Mascot.maxLevel && p.gold >= p.mascotCost(_view) && p.blackNacre >= p.mascotNacre(_view),
                               act: () {
                                 Feel.play(Sfx.pieces);
@@ -2429,15 +2429,7 @@ class _MonumentCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   if (maxed)
-                    SizedBox(
-                      height: 38,
-                      child: Center(
-                        child: Text(
-                          tr('Monument au maximum', 'Monument at max level'),
-                          style: TextStyle(color: Color(0xFF11998D), fontWeight: FontWeight.w900, fontSize: 12),
-                        ),
-                      ),
-                    )
+                    const SizedBox(height: 38, child: MaxButton(height: 36))
                   else
                     SizedBox(
                       height: 38,

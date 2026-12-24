@@ -822,31 +822,33 @@ Future<void> showCardDetail(BuildContext context, Player player, CardDef c,
                         // Grisé quand il manque des doublons ou des perles : le toucher ne ferme pas la carte.
                         GestureDetector(
                           onTap: () {},
+                          // Un toucher : la mise en scène. Le doigt gardé : les niveaux s'enchaînent sur place.
                           child: Builder(
-                            builder: (btn) => CardUpgradeButton(
-                              player: player,
-                              card: c,
-                              onTap: player.canUpgradeCard(c.id)
-                                  ? () {
-                                      // La place du bouton : l'animation le redessine au même endroit, pour enchaîner.
-                                      final box = btn.findRenderObject() as RenderBox;
-                                      final at = box.localToGlobal(Offset.zero, ancestor: Navigator.of(ctx).overlay!.context.findRenderObject()) & box.size;
-                                      final before = player.cardLevel(c.id);
-                                      player.upgradeCard(c.id);
-                                      // Même mise en scène que le tirage : la carte se retourne et brille.
-                                      showCardUpgradeFx(ctx, c, before, player.cardLevel(c.id), player: player, button: at);
-                                    }
-                                  : null,
+                            builder: (btn) => HoldToRepeat(
+                              can: () => player.canUpgradeCard(c.id),
+                              tap: () {
+                                // La place du bouton : l'animation le redessine au même endroit, pour enchaîner.
+                                final box = btn.findRenderObject() as RenderBox;
+                                final at = box.localToGlobal(Offset.zero, ancestor: Navigator.of(ctx).overlay!.context.findRenderObject()) & box.size;
+                                final before = player.cardLevel(c.id);
+                                player.upgradeCard(c.id);
+                                // Même mise en scène que le tirage : la carte se retourne et brille.
+                                showCardUpgradeFx(ctx, c, before, player.cardLevel(c.id), player: player, button: at);
+                              },
+                              act: () {
+                                Feel.medium();
+                                Feel.play(Sfx.clic);
+                                player.upgradeCard(c.id);
+                              },
+                              builder: (onTap) => CardUpgradeButton(player: player, card: c, onTap: onTap),
                             ),
                           ),
                         )
                       // Carte au maximum : la place du bouton reste, les autres ne bougent pas.
                       else if (c.maxLevel > 1 && player.cards.contains(c.id))
-                        SizedBox(
-                          height: 58 * 1.08,
-                          child: Center(
-                            child: Text(tr('Niveau maximum', 'Max level'), style: const TextStyle(color: Sea.gold, fontWeight: FontWeight.w900, fontSize: 18)),
-                          ),
+                        GestureDetector(
+                          onTap: () {},
+                          child: const SizedBox(height: 58 * 1.08, child: MaxButton(height: 58, width: 240)),
                         ),
                       if (Player.usesSlot(c)) ...[
                         const SizedBox(height: 12),

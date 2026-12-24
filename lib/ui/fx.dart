@@ -1788,21 +1788,20 @@ class CardUpgradeButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final cost = player.cardUpgradeCost(card.id);
     final can = player.canUpgradeCard(card.id);
+    if (cost == null) return const MaxButton(height: 58, width: 240);
     return RopeButton(
-      label: cost == null ? tr('Niveau maximum', 'Max level') : tr('Améliorer', 'Upgrade'),
+      label: tr('Améliorer', 'Upgrade'),
       width: 240,
       height: 58,
       // Gris mais touchable : un toucher passe encore l'animation.
       color: can ? Sea.coral : const Color(0xFFAFC3C7),
       shadow: can ? Sea.coralShadow : const Color(0xFF8CA4A9),
-      trailing: cost == null
-          ? null
-          : Row(mainAxisSize: MainAxisSize.min, children: [
-              const SizedBox(width: 10),
-              const GameIcon('pearl', size: 24),
-              const SizedBox(width: 3),
-              Text('${cost.$2}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17)),
-            ]),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        const SizedBox(width: 10),
+        const GameIcon('pearl', size: 24),
+        const SizedBox(width: 3),
+        Text('${cost.$2}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17)),
+      ]),
       onTap: onTap,
     );
   }
@@ -1832,7 +1831,8 @@ class _CardUpgradeFxState extends State<_CardUpgradeFx> with TickerProviderState
   late int _before = widget.before, _after = widget.after;
 
   /// Tape sur le bouton. Quand la série est finie, elle ne fait rien (et ne ferme pas l'écran).
-  void _next() {
+  /// [quick] : appui long, la carte montre son nouveau niveau sans se retourner.
+  void _next({bool quick = false}) {
     final p = widget.player!, id = widget.card.id;
     if (!p.canUpgradeCard(id)) return;
     setState(() {
@@ -1840,11 +1840,11 @@ class _CardUpgradeFxState extends State<_CardUpgradeFx> with TickerProviderState
       p.upgradeCard(id);
       _after = p.cardLevel(id);
     });
-    _flipped = false;
+    _flipped = quick;
     Feel.medium();
     Feel.play(Sfx.clic);
     // La carte est déjà là : elle se retourne tout de suite.
-    _in.forward(from: 0.3);
+    _in.forward(from: quick ? 0.95 : 0.3);
   }
 
   @override
@@ -1927,7 +1927,19 @@ class _CardUpgradeFxState extends State<_CardUpgradeFx> with TickerProviderState
                   ]))),
                 ),
                 if (widget.button case final r?)
-                  Positioned.fromRect(rect: r, child: CardUpgradeButton(player: widget.player!, card: widget.card, onTap: _next)),
+                  Positioned.fromRect(
+                    rect: r,
+                    // Toucher le bouton ne ferme jamais l'écran, même grisé ou au maximum.
+                    child: GestureDetector(
+                      onTap: () {},
+                      child: HoldToRepeat(
+                        can: () => widget.player!.canUpgradeCard(widget.card.id),
+                        tap: _next,
+                        act: () => _next(quick: true),
+                        builder: (onTap) => CardUpgradeButton(player: widget.player!, card: widget.card, onTap: onTap ?? () {}),
+                      ),
+                    ),
+                  ),
               ],
             );
           },

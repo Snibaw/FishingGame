@@ -1052,6 +1052,8 @@ class _PlaceSheetState extends State<_PlaceSheet> {
     final lv = t.level(u), top = lv >= TownUpgrade.maxLevel, capped = !top && lv >= town.cap;
     final can = town.canUpgrade(t, u);
     return Container(
+      // La clé garde l'appui long en cours même si des lignes s'ajoutent au-dessus.
+      key: ValueKey(u),
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(18), border: Border.all(color: can ? Sea.teal : Sea.border, width: 2.5)),
@@ -1069,16 +1071,11 @@ class _PlaceSheetState extends State<_PlaceSheet> {
           ],
         ]),
         const SizedBox(height: 8),
-        // Toujours la même hauteur, avec le bouton, « prochaine ascension » ou le niveau maximum.
+        // Toujours la même hauteur, avec le bouton d'achat ou celui du niveau maximum.
         SizedBox(
           height: 52,
           child: top || capped
-              ? Center(
-                  child: FitText(
-                      top ? tr('Niveau maximum', 'Max level') : tr('Prochaine ascension : 5 niveaux de plus', 'Next ascension: 5 more levels'),
-                      align: TextAlign.center,
-                      style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800, fontSize: 14)),
-                )
+              ? MaxButton(label: top ? null : tr('Niveau max · +5 à la prochaine ascension', 'Max level · +5 next ascension'))
               : HoldToRepeat(
                   can: () => town.canUpgrade(t, u),
                   act: () {

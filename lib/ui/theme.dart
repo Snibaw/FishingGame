@@ -22,6 +22,8 @@ class Sea {
   static const rowA = Color(0xFFF0FBFB), rowABorder = Color(0xFFD4F1EE);
   static const rowB = Color(0xFFFFF6EF), rowBBorder = Color(0xFFFFE0D2);
   static const coral = Color(0xFFFF7A59), coralShadow = Color(0xFFE0573A);
+  /// Le corail foncé d'un bouton au niveau maximum.
+  static const coralMax = Color(0xFFC9604A), coralMaxShadow = Color(0xFFA2452F);
   static const teal = Color(0xFF20C3B5), tealShadow = Color(0xFF11998D);
   static const rare = Color(0xFFF2A81D), rareShadow = Color(0xFFCF8806);
   static const barBack = Color(0xFFD7EEF0);
@@ -255,7 +257,12 @@ class RopeButton extends StatelessWidget {
     this.width,
     this.trailing,
     this.textColor = Colors.white,
+    this.off = const Color(0xFFAFC3C7),
+    this.offShadow = const Color(0xFF8CA4A9),
   }) : labelLift = 0;
+
+  /// Couleurs du bouton inactif.
+  final Color off, offShadow;
   final String label;
   final String? icon;
 
@@ -280,14 +287,16 @@ class RopeButton extends StatelessWidget {
         textColor = Colors.white,
         color = Sea.teal,
         shadow = Sea.tealShadow,
+        off = const Color(0xFFAFC3C7),
+        offShadow = const Color(0xFF8CA4A9),
         serif = true;
 
   @override
   Widget build(BuildContext context) {
     final r = height * 0.3;
     // Inactif : gris, comme tous les boutons qu'on ne peut pas toucher.
-    final color = onTap == null ? const Color(0xFFAFC3C7) : this.color;
-    final shadow = onTap == null ? const Color(0xFF8CA4A9) : this.shadow;
+    final color = onTap == null ? off : this.color;
+    final shadow = onTap == null ? offShadow : this.shadow;
     return GestureDetector(
       onTap: onTap,
       // L'ombre épouse le bouton (sans largeur imposée, il prend la taille de son texte).
@@ -325,6 +334,26 @@ class RopeButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Le bouton d'achat quand il n'y a plus rien à acheter : il reste en place, corail foncé, et ne se touche plus.
+class MaxButton extends StatelessWidget {
+  const MaxButton({super.key, this.height = 48, this.width = double.infinity, this.label});
+  final double height, width;
+
+  /// Par défaut « Niveau max ».
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) => RopeButton(
+        label: label ?? tr('Niveau max', 'Max level'),
+        width: width,
+        height: height,
+        fontSize: (height * 0.36).clamp(14.0, 20.0),
+        off: Sea.coralMax,
+        offShadow: Sea.coralMaxShadow,
+        onTap: null,
+      );
 }
 
 /// Feuille du bas dans un panneau de bois teinté (canne, bestiaire, cartes, réglages).
@@ -538,11 +567,14 @@ class ClosablePanel extends StatelessWidget {
 
 /// Bouton d'achat qui achète en rafale tant que le doigt reste posé.
 class HoldToRepeat extends StatefulWidget {
-  const HoldToRepeat({super.key, required this.can, required this.act, required this.builder, this.stage});
+  const HoldToRepeat({super.key, required this.can, required this.act, required this.builder, this.stage, this.tap});
 
   /// Encore possible maintenant ? Relu avant chaque achat.
   final bool Function() can;
   final VoidCallback act;
+
+  /// Ce que fait un toucher simple, s'il diffère d'un achat de la rafale (par défaut [act]).
+  final VoidCallback? tap;
 
   /// Palier en cours (la canne : avant ou dans la surcharge). La rafale s'arrête quand il change ; un nouvel appui
   /// long repart de ce palier.
@@ -588,7 +620,7 @@ class _HoldToRepeatState extends State<HoldToRepeat> {
   }
 
   void _tap() {
-    if (!_held && widget.can()) widget.act();
+    if (!_held && widget.can()) (widget.tap ?? widget.act)();
     _held = false;
   }
 
