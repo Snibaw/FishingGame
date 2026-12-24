@@ -721,6 +721,9 @@ class DiveGame extends FlameGame {
 
   /// La bulle du boss : son rang (-1 : aucune), son âge, et jusqu'où ses sons ont été joués.
   int _bubble = -1;
+
+  /// Le coup de pouce du tirage en cours (quitte ou double), pour les chances affichées.
+  double _bubbleBoost = 1;
   double _bubbleAge = 0;
   double _bubbleHeard = -1;
   Offset get twinHook => Offset((hookX + 66 * _twinSide).clamp(10.0, size.x - 10.0), hookY + 34);

@@ -300,7 +300,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Bulle de boss :** quand un boss est ramené, une bulle grimpe de rang pendant la remontée (7 rangs, affichés ×2 à
   ×1000) et multiplie toute la pêche : or, écailles, et l'XP sans plafond (jamais sous le gain normal). Ni coffres, ni perles, ni nacre noire. Une
   seule bulle par pêche. Le vrai gain est le chiffre affiché divisé par 10 (demande de Romain, 24/12) ; les chances
-  affichées sont les vraies. Table dans
+  affichées sont les vraies : celles de tomber pile sur le rang, avec le coup de pouce du quitte ou double. Table dans
   `lib/data/bubble.dart` (moyenne ×1,19, au moins Épique après 10 bulles en dessous). Les références du port, de la
   flotte et de la coop sont prises sans la bulle. Essais de boss : pas de bulle.
   Animation « l'abîme » (`lib/game/bubble_scene.dart`, choix de Romain, 24/12) : la bulle est faite de coques qui

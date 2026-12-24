@@ -410,8 +410,9 @@ extension _BubbleScene on DiveGame {
     _text(canvas, tier.name.text, const Offset(0, -43), size: 15, bold: true, center: true, color: const Color(0xFF123C4C), shadow: false);
     _text(canvas, '×${tier.shown}', const Offset(0, -23), size: 36, bold: true, center: true, color: const Color(0xFF0F8EA0), shadow: false);
     // La chance ne s'affiche qu'une fois le rang connu pour de bon.
-    if (done && tier.odds > 0) {
-      _text(canvas, tr('1 chance sur ${tier.odds}', '1 in ${tier.odds} chance'), const Offset(0, 21),
+    if (done && i > 0) {
+      final odds = bubbleOdds(i, boost: _bubbleBoost);
+      _text(canvas, tr('1 chance sur $odds', '1 in $odds chance'), const Offset(0, 21),
           size: 12, center: true, color: const Color(0xFF4F7380), shadow: false);
     }
     for (var j = 0; j < bubbleTiers.length; j++) {
