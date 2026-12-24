@@ -148,7 +148,8 @@ class _BlindFight extends _HuntFight {
 
   @override
   void down(Offset p) {
-    if (!_hunting) return;
+    // Tant que les points s'allument, toucher ne compte pas : sinon on les prend sans avoir à les retenir.
+    if (!_hunting || _age < _show) return;
     _Spot? best;
     for (final s in spots) {
       if (!s.hit && (best == null || (s.at - p).distance < (best.at - p).distance)) best = s;
@@ -189,7 +190,7 @@ class _BlindFight extends _HuntFight {
   double _light(double from, double to) => !_hunting || _age < from || _age >= to ? 0 : 1 - Curves.easeIn.transform((_age - from) / (to - from)) * 0.5;
 
   @override
-  Offset? ideal() => !_hunting || _age < (_kind == 0 ? _show * 0.6 : _show)
+  Offset? ideal() => !_hunting || _age < _show
       ? null
       : spots.where((s) => !s.hit && !s.decoy).map((s) => s.at).firstOrNull;
 

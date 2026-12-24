@@ -585,6 +585,9 @@ class _MemoryFight extends _StarFight {
   int _next = 0, _wrong = -1;
   double _show = 0, _turn = 0, _left = 0, _full = 1, _wait = 0.7, _oops = 0;
 
+  /// Le doigt s'est posé après le départ du chrono : un doigt gardé appuyé depuis avant ne compte pas.
+  final Set<String> _armed = {};
+
   int get _count => switch (_kind) { 1 => min(8, 6 + 2 * (_ramp(5) ~/ 3)), 2 => min(6, 4 + _ramp(5) ~/ 2), _ => min(6, 4 + _ramp(5) ~/ 3) };
 
   @override
@@ -607,6 +610,7 @@ class _MemoryFight extends _StarFight {
   void _deal() {
     _stars.clear();
     _next = 0;
+    _armed.clear();
     _turn = 0;
     _spin = (1 + g.fightRng.nextInt(3)) * pi / 2;
     // Qui pivote tient dans un rond : il reste à l'écran dans tous les sens.
@@ -660,13 +664,14 @@ class _MemoryFight extends _StarFight {
   @override
   void down(Offset p) {
     _finger = p;
+    _playing ? _armed.add(g.fightWho) : _armed.remove(g.fightWho);
     _touch(p, true);
   }
 
   @override
   void move(Offset p) {
     _finger = p;
-    _touch(p, false);
+    if (_armed.contains(g.fightWho)) _touch(p, false);
   }
 
   /// En glissant, on ne valide que la bonne étoile ; en touchant, une mauvaise est une erreur.
