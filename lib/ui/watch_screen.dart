@@ -349,7 +349,7 @@ class _WatchScreenState extends State<WatchScreen> {
               Feel.replay(e);
             }
           }
-          Feel.scene(boss: m['bf'] != null || m['b'] != null, deep: _game!.liveDeep);
+          Feel.scene(boss: m['bf'] != null || m['b'] != null, apex: _game!.liveApex, deep: _game!.liveDeep);
           if (_wantJoin && _joinable && !_joined && !_asked) _join();
           if (rebuild) setState(() {});
         } catch (_) {

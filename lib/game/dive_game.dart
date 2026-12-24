@@ -1515,7 +1515,7 @@ class DiveGame extends FlameGame {
     if (flash > 0) flash -= dt;
     _updatePull(dt);
     // Le thème suit la scène : combat de boss, grands fonds, puis retour à la musique du monde.
-    Feel.scene(boss: _boss != null, deep: hookY / ppm >= abyssDepth);
+    Feel.scene(boss: _boss != null, apex: _apexBoss, deep: hookY / ppm >= abyssDepth);
     if (comboFlash > 0) comboFlash -= dt;
     if (comboShow > 0) comboShow -= dt;
     for (var i = _floaters.length - 1; i >= 0; i--) {

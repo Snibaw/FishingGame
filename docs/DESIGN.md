@@ -322,7 +322,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   surface à ×0,2 à 3 000 m. Les boss ont ×1,5 en surface, qui revient à ×1 à 1 000 m, sans rien diviser
   (`lib/data/variants.dart`, décisions de Romain, 24/12).
 - **Coffres :** rares (2 ou 3 par plongée avec toutes les cartes) et riches ; les bouteilles restent fréquentes.
-- **Musique :** composée par `tool/make_music.py`, une ambiance par monde, une pour les abysses, une pour les boss.
+- **Musique :** composée par `tool/make_music.py`, une ambiance par monde, une pour les abysses, une pour les boss (lente, façon monstre géant) et une pour les boss en Apex (compte à rebours).
 - **Images :** les dessins sont des sprites (`assets/sprites/`, `assets/ui/`), avec un repli dessiné en code.
 
 ## Règles à tenir

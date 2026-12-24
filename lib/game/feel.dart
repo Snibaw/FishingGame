@@ -35,7 +35,7 @@ enum Sfx {
 
 enum Ambience { surface, fond }
 
-/// Musiques du jeu (assets/music, fabriquées par tool/make_music.py). Une par monde, plus trois thèmes communs.
+/// Musiques du jeu (assets/music, fabriquées par tool/make_music.py). Une par monde, plus quatre thèmes communs.
 enum Music {
   surface,
   mer,
@@ -43,7 +43,8 @@ enum Music {
   volcan,
   astral,
   abysses,
-  boss;
+  boss,
+  apex;
 
   static Music ofWorld(int world) => const [mer, prehistoire, volcan, astral][world.clamp(0, 3)];
 }
@@ -84,6 +85,7 @@ class Feel {
   static int _world = 0;
   static bool _deep = false;
   static bool _boss = false;
+  static bool _apex = false;
   static bool _paused = false;
 
   /// Annonces en plongée (clé, intitulé). Le joueur choisit lesquelles s'affichent.
@@ -252,6 +254,7 @@ class Feel {
     _world = world;
     _deep = false;
     _boss = false;
+    _apex = false;
     duck(false);
     _chooseMusic();
     final p = _ambient;
@@ -264,10 +267,11 @@ class Feel {
     } catch (_) {}
   }
 
-  /// En plongée : le combat de boss et les grands fonds ont leur propre thème.
-  static void scene({required bool boss, required bool deep}) {
-    if (boss == _boss && deep == _deep) return;
+  /// En plongée : le combat de boss (en Apex aussi) et les grands fonds ont leur propre thème.
+  static void scene({required bool boss, required bool deep, bool apex = false}) {
+    if (boss == _boss && deep == _deep && apex == _apex) return;
     _boss = boss;
+    _apex = apex;
     _deep = deep;
     _chooseMusic();
   }
@@ -280,7 +284,7 @@ class Feel {
     final m = _ambience == Ambience.surface
         ? Music.surface
         : _boss
-            ? Music.boss
+            ? (_apex ? Music.apex : Music.boss)
             : _deep
                 ? Music.abysses
                 : Music.ofWorld(_world);

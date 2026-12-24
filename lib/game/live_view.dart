@@ -223,6 +223,9 @@ extension DiveWatch on DiveGame {
   /// La plongée regardée est dans les grands fonds (pour sa musique).
   bool get liveDeep => hookY / ppm >= abyssDepth;
 
+  /// Le boss qu'on regarde est en Apex.
+  bool get liveApex => _apexBoss;
+
   /// Une nouvelle photo ; elle est mise en place à l'image suivante.
   void watch(Map<String, dynamic> frame) => _feed?.next = frame;
 
