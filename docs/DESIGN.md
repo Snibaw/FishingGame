@@ -296,8 +296,8 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   bestiaire et statistiques. Il part avec la sauvegarde en ligne et s'ouvre depuis le classement, l'équipage et le port.
 - **Bulle de boss :** quand un boss est ramené, une bulle grimpe de rang pendant la remontée (7 rangs, affichés ×2 à
   ×1000) et multiplie toute la pêche : or, écailles, et l'XP sans plafond (jamais sous le gain normal). Ni coffres, ni perles, ni nacre noire. Une
-  seule bulle par pêche. Ce que le joueur voit n'est pas ce qu'il touche (demande de Romain, 24/12) : le vrai gain est
-  le chiffre affiché divisé par 10, et les chances affichées sont plus rares que les vraies. Table dans
+  seule bulle par pêche. Le vrai gain est le chiffre affiché divisé par 10 (demande de Romain, 24/12) ; les chances
+  affichées sont les vraies. Table dans
   `lib/data/bubble.dart` (moyenne ×1,19, au moins Épique après 10 bulles en dessous). Les références du port, de la
   flotte et de la coop sont prises sans la bulle. Essais de boss : pas de bulle.
 - **Quitte ou double (carte Ligne jumelle) :** le boss battu passe sur le deuxième hameçon ; on remonte, ou on descend

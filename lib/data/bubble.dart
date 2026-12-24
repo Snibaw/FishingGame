@@ -5,8 +5,8 @@ import '../lang.dart';
 
 /// La bulle d'un boss : une rareté qui multiplie toute la pêche.
 ///
-/// Le joueur voit [shown] et « 1 sur [odds] » ; le jeu applique [real] avec les chances [chance] (sur 100). Les chances
-/// affichées sont volontairement plus rares que les vraies, à la demande de Romain : aucune bulle n'est à vendre.
+/// Le joueur voit [shown] ; le jeu applique [real] avec les chances [chance] (sur 100). « 1 sur [odds] » est la vraie
+/// chance d'atteindre ce rang ou mieux, garantie comprise (Romain, 24/12).
 /// Réglage : la moyenne tombe à ×1,19 par rapport au gain sans bulle, garantie comprise.
 class BubbleTier {
   const BubbleTier(this.name, this.shown, this.real, this.chance, this.odds, this.color);
@@ -14,19 +14,19 @@ class BubbleTier {
   final int shown;
   final double real, chance;
 
-  /// Chance affichée d'obtenir ce rang ou mieux (0 : aucune).
+  /// « 1 chance sur N » d'obtenir ce rang ou mieux (0 : rien à afficher).
   final int odds;
   final Color color;
 }
 
 const bubbleTiers = [
   BubbleTier(Tr('Commun', 'Common'), 2, 0.2, 46, 0, Color(0xFFB8D4DA)),
-  BubbleTier(Tr('Peu commun', 'Uncommon'), 5, 0.5, 28, 3, Color(0xFF7CDB8A)),
-  BubbleTier(Tr('Rare', 'Rare'), 10, 1, 16.5, 10, Color(0xFF4FC3F7)),
-  BubbleTier(Tr('Épique', 'Epic'), 20, 2, 6.4, 30, Color(0xFFB388FF)),
-  BubbleTier(Tr('Légendaire', 'Legendary'), 50, 5, 2.2, 100, Color(0xFFFFC043)),
-  BubbleTier(Tr('Mythique', 'Mythic'), 150, 15, 0.7, 500, Color(0xFFFF6B6B)),
-  BubbleTier(Tr('Abyssal', 'Abyssal'), 1000, 100, 0.2, 5000, Color(0xFF39FFD4)),
+  BubbleTier(Tr('Peu commun', 'Uncommon'), 5, 0.5, 28, 2, Color(0xFF7CDB8A)),
+  BubbleTier(Tr('Rare', 'Rare'), 10, 1, 16.5, 3, Color(0xFF4FC3F7)),
+  BubbleTier(Tr('Épique', 'Epic'), 20, 2, 6.4, 7, Color(0xFFB388FF)),
+  BubbleTier(Tr('Légendaire', 'Legendary'), 50, 5, 2.2, 21, Color(0xFFFFC043)),
+  BubbleTier(Tr('Mythique', 'Mythic'), 150, 15, 0.7, 74, Color(0xFFFF6B6B)),
+  BubbleTier(Tr('Abyssal', 'Abyssal'), 1000, 100, 0.2, 330, Color(0xFF39FFD4)),
 ];
 
 /// Premier rang « gros coup » : après [bubblePityMax] bulles en dessous, la suivante l'atteint d'office.
