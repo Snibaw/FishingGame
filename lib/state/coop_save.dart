@@ -45,7 +45,7 @@ class CoopSave {
       'xp': max(20 * l.number, (bestXp[p.world.clamp(0, 3)] * d).round()) * team,
       'scale': p.roadScales(d) * team,
       'pearl': (first ? p.roadPearls(l.firstPearls) : max(1, p.roadPearls(l.firstPearls * 0.1 * share))) * team,
-      if (p.maxBlackNacreHeld > 0) 'black_nacre': max(1, (p.maxBlackNacreHeld * l.nacre * share).round()) * team,
+      if (p.maxBlackNacreHeld > 0) 'black_nacre': max(1, (p.nacreRecord * l.nacre * share).round()) * team,
     };
   }
 
@@ -88,7 +88,7 @@ class CoopSave {
       'xp': max(500, (bestXp[p.world.clamp(0, 3)] * dives).round()),
       'scale': p.roadScales(dives),
       'pearl': max(1, p.roadPearls(300)),
-      if (p.maxBlackNacreHeld > 0) 'black_nacre': max(1, (p.maxBlackNacreHeld * 0.05).round()),
+      if (p.maxBlackNacreHeld > 0) 'black_nacre': max(1, (p.nacreRecord * 0.05).round()),
     };
     final pool = [for (final c in allCards) if (p.cards.contains(c.id) && !p.cardFull(c.id)) c.id];
     if (pool.isNotEmpty) {

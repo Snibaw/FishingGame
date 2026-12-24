@@ -28,6 +28,10 @@ int aquariumUpgradeCost(int tankIdx, int level) {
   return raw.round();
 }
 
+/// Les gains « en part de record » (excursions, cale, coop, coffres, route, cadeau du jour) comptent le record détenu
+/// jusqu'à ce plafond : au-delà, le stock ne se nourrit plus de lui-même et la nacre reste rare.
+const nacreRecordCap = 200;
+
 /// Nacre noire demandée pour passer du niveau [level] au suivant dans un bassin (à partir du niv. 10).
 int aquariumNacreCost(int tankIdx, int level) {
   if (tankIdx >= 6 && level == 0) return 15 + (tankIdx - 6) * 15;

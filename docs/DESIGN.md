@@ -301,6 +301,8 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 ## Règles à tenir
 
 - Ne jamais réduire les gains : rendre plus dur et mieux récompenser.
+- La nacre noire reste rare : un gain « en part de record » compte le record jusqu'à `nacreRecordCap` (200), jamais
+  au-delà, sinon le stock se nourrit de lui-même (demande de Romain, 24/12).
 - La difficulté d'un boss suit sa barre de capture, jamais le temps : presque vide c'est facile, presque pleine c'est dur.
   On a toujours une deuxième chance. Aucune carte ne le facilite.
 - Un mini-jeu commencé se finit avant la capture ou le changement de phase. Barre encore pleine à la fin : il est pris.

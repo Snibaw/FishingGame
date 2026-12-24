@@ -465,6 +465,9 @@ class Player extends ChangeNotifier {
   /// (sinon, vendre des écailles ferait monter le cours tout seul).
   final List<int> exchangedGold = List<int>.filled(4, 0);
   int maxBlackNacreHeld = 0;
+
+  /// Le record tel qu'il compte dans les gains, voir [nacreRecordCap].
+  int get nacreRecord => min(maxBlackNacreHeld, nacreRecordCap);
   final List<List<double>> exchangerHistory = List.generate(4, (_) => <double>[]);
   static const int _maxHistoryPts = 60;
 
@@ -1217,7 +1220,7 @@ class Player extends ChangeNotifier {
         RoadGift.gold => {'coin': roadGold(r.amount)},
         RoadGift.scales => {'scale': roadScales(r.amount)},
         RoadGift.pearls => {'pearl': roadPearls(r.amount)},
-        RoadGift.nacre => {'black_nacre': max(r.nacre, (maxBlackNacreHeld * r.amount).round())},
+        RoadGift.nacre => {'black_nacre': max(r.nacre, (nacreRecord * r.amount).round())},
         // La première barque est offerte. Déjà achetée : son équivalent en or.
         RoadGift.boat => fleet.containsKey(BoatType.barque) ? {'coin': max(BoatType.barque.price, roadGold(2))} : const {},
         // Un autre appât est en place : son prix en écailles.
@@ -1226,7 +1229,7 @@ class Player extends ChangeNotifier {
             'coin': roadGold(r.amount),
             if (r.scales > 0) 'scale': roadScales(r.scales),
             if (r.pearls > 0) 'pearl': roadPearls(r.pearls.toDouble()),
-            if (r.nacre > 0) 'black_nacre': max(r.nacre, maxBlackNacreHeld ~/ 10),
+            if (r.nacre > 0) 'black_nacre': max(r.nacre, nacreRecord ~/ 10),
           },
         RoadGift.duplicate => doublonTargets.isEmpty ? {'pearl': roadPearls(75)} : const {},
         RoadGift.draw || RoadGift.sailor => canDrawMoreCards ? const {} : {'pearl': roadPearls(75)},
@@ -2884,7 +2887,7 @@ class Player extends ChangeNotifier {
       if (gold > 0) 'coin': gold,
       if (scalesGain > 0) 'scale': scalesGain,
       if (pearlsGain > 0) 'pearl': pearlsGain,
-      if (g.nacre && maxBlackNacreHeld > 0) 'black_nacre': max(2, maxBlackNacreHeld ~/ 20),
+      if (g.nacre && maxBlackNacreHeld > 0) 'black_nacre': max(2, nacreRecord ~/ 20),
     };
   }
 
@@ -3205,7 +3208,7 @@ class Player extends ChangeNotifier {
     if (!isBathy && !constellationBonuses.allBoatsNacre) return 0;
     final ratio = isBathy ? 1.0 : ((b.type.index + 1) / BoatType.values.length) * 0.7;
     final nMult = 1.0 + constellationBonuses.nacrePct / 100;
-    final raw = maxBlackNacreHeld * 0.01 * (e.hours / 2.0) * ratio * nMult;
+    final raw = nacreRecord * 0.01 * (e.hours / 2.0) * ratio * nMult;
     return max(1, raw.round());
   }
 
