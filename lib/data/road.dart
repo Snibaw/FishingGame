@@ -136,7 +136,7 @@ List<RoadReward> _rewards(int level) {
   if (level > 50) {
     final big = level <= 250 ? 50 : 100;
     if (level % big == 0) {
-      final pearls = 150 + 50 * min(17, level ~/ 50);
+      final int pearls = 150 + 50 * min(17, level ~/ 50);
       out.add(RoadReward(RoadGift.chest,
           amount: late ? 2 : 5, scales: late ? 1 : 3, pearls: late ? pearls ~/ 3 : pearls, min: level % 500 == 0 ? CardRarity.legendaire : CardRarity.epique));
     } else if (level <= 250 && level % 10 == 0) {
