@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
+import '../data/bubble.dart';
 import '../lang.dart';
 import '../data/boss_stars.dart';
 import '../data/crew.dart';
@@ -412,6 +413,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final soul = 1 + fx.ancientSoul * player.ascensions;
     final diveGold = player.takeFirstDiveBonus(fx.firstDiveMult) * (1 + min(fx.loyalCap, 0.02 * player.streakDay)) * soul;
     player.town.refreshMerchant();
+    // La bulle du boss multiplie toute la pêche (pas les coffres, les perles ni la nacre noire).
+    final bubble = outcome.bubble;
+    final prize = bubble < 0 ? 1.0 : bubbleTiers[bubble].real, prizeXp = bubble < 0 ? 1.0 : bubbleXp(bubble);
+    if (bubble >= 0) player.noteBubble(bubble);
     final results = [
       for (final h in outcome.catches)
         player.registerCatch(Catch.roll(
@@ -423,6 +428,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               h.mult *
               player.ascensionGoldMult *
               diveGold *
+              prize *
               (h.species.boss ? fx.bossLoot * (player.apexMode ? 2.5 : 1) : 1) *
               (_rng.nextDouble() < fx.luckyChance ? 5 : 1) *
               fx.valueFor(h.species, daily: player.dailyActive && h.species.id == daily.id),
@@ -430,8 +436,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           mutation: h.mutation,
           isDaily: player.dailyActive && h.species.id == daily.id,
           // Chaque ascension : +50 % d'or et d'XP, +25 % d'écailles. Boss Apex : +150 % XP.
-          xpMult: outcome.team * fx.xpMult * h.xpMult * player.masteryXpOf(h.species.id) * player.ascensionGoldMult * soul * (h.species.boss && player.apexMode ? 2.5 : 1),
-          scaleMult: outcome.team *
+          xpMult: prizeXp * outcome.team * fx.xpMult * h.xpMult * player.masteryXpOf(h.species.id) * player.ascensionGoldMult * soul * (h.species.boss && player.apexMode ? 2.5 : 1),
+          scaleMult: prize *
+              outcome.team *
               fx.scaleMult *
               player.ascensionScaleMult *
               (h.species.world == 2 && (h.species.boss || h.variant != Variant.normal) ? 1 + fx.emberScales : 1) *
@@ -452,12 +459,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     // Défi « Sans filet » : les coffres donnent aussi des perles.
     if (player.activeCurses.contains(Curse.sansFilet) && rewards.isNotEmpty) player.addPearls((2.5 * rewards.fold<int>(0, (a, r) => a + r.tier.weight)).ceil());
     final fight = outcome.boss;
-    final stars = fight == null ? const <BossStar>[] : player.recordBossFight(fight);
+    // Quitte ou double réussi ou non, les étoiles du premier combat restent acquises.
+    final stars = [
+      if (outcome.firstBoss case final first?) ...player.recordBossFight(first),
+      if (fight != null) ...player.recordBossFight(fight),
+    ];
     final wandererPearls = outcome.wandererCaught ? player.beatWanderer() : 0;
     final apexCount = player.apexMode ? results.where((c) => c.species.boss && c.species.id != skeletonId).length : 0;
     final records = player.recordDiveResults(
         catches: results, maxDepth: outcome.maxDepth, chests: outcome.chests.length, dodges: outcome.perfectDodges, bestCombo: outcome.bestCombo,
-        perfect: outcome.perfect, together: outcome.together, schools: outcome.schools, team: outcome.team);
+        perfect: outcome.perfect, together: outcome.together, schools: outcome.schools, team: outcome.team, prize: prize, prizeXp: prizeXp);
     Online.instance.flush();
     final giftedTo = outcome.chests.isEmpty ? null : Crew.instance.shareChest(fx.giftsPerDay, _rng);
     final note = [
@@ -490,6 +501,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             catches: results,
             chests: rewards,
             pearls: wandererPearls,
+            bubble: bubble,
             mult: outcome.catches.fold<double>(1, (a, h) => max(a, h.mult)));
       }
       if (stars.isNotEmpty && mounted) await showBossResult(context, player, fight!, won: stars);
@@ -507,6 +519,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             catches: results,
             chests: rewards,
             mult: outcome.catches.fold<double>(1, (a, h) => max(a, h.mult)),
+            bubble: bubble,
             levelBefore: before,
             pearls: wandererPearls,
             fight: fight,

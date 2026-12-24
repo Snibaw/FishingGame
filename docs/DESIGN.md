@@ -294,13 +294,22 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Profil (`lib/state/profile.dart`, `lib/ui/profile_sheet.dart`) :** le marin et le bateau portés (menu Skins, montrés
   ainsi partout chez les équipiers), titre, bateau, équipage, poisson préféré,
   bestiaire et statistiques. Il part avec la sauvegarde en ligne et s'ouvre depuis le classement, l'équipage et le port.
+- **Bulle de boss :** quand un boss est ramené, une bulle grimpe de rang pendant la remontée (7 rangs, affichés ×2 à
+  ×1000) et multiplie toute la pêche : or, écailles, et l'XP entre ×1 et ×5. Ni coffres, ni perles, ni nacre noire. Une
+  seule bulle par pêche. Ce que le joueur voit n'est pas ce qu'il touche (demande de Romain, 24/12) : le vrai gain est
+  le chiffre affiché divisé par 10, et les chances affichées sont plus rares que les vraies. Table dans
+  `lib/data/bubble.dart` (moyenne ×1,19, au moins Épique après 10 bulles en dessous). Les références du port, de la
+  flotte et de la coop sont prises sans la bulle. Essais de boss : pas de bulle.
+- **Quitte ou double (carte Ligne jumelle) :** le boss battu passe sur le deuxième hameçon ; on remonte, ou on descend
+  d'un trait vers le boss suivant avec l'air refait. S'il est perdu, toute la pêche l'est. Pas à plusieurs.
 - **Coffres :** rares (2 ou 3 par plongée avec toutes les cartes) et riches ; les bouteilles restent fréquentes.
 - **Musique :** composée par `tool/make_music.py`, une ambiance par monde, une pour les abysses, une pour les boss.
 - **Images :** les dessins sont des sprites (`assets/sprites/`, `assets/ui/`), avec un repli dessiné en code.
 
 ## Règles à tenir
 
-- Ne jamais réduire les gains : rendre plus dur et mieux récompenser.
+- Ne jamais réduire les gains : rendre plus dur et mieux récompenser. Seule exception voulue par Romain : la bulle de
+  boss, qui paie moins 7 fois sur 10 et beaucoup plus les autres fois.
 - La nacre noire reste rare : un gain « en part de record » ne compte qu'une petite fraction du record (excursions 1/60,
   cale 1/15, le reste 1/30), sinon le stock se nourrit de lui-même. Pas de plafond fixe (demandes de Romain, 24/12).
 - La difficulté d'un boss suit sa barre de capture, jamais le temps : presque vide c'est facile, presque pleine c'est dur.

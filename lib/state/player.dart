@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../lang.dart';
 import '../data/achievements.dart';
 import '../data/boss_stars.dart';
+import '../data/bubble.dart';
 import '../data/cards.dart';
 import '../data/coop.dart';
 import '../data/crew.dart';
@@ -207,7 +208,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 26;
+  static const saveFormat = 27;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -1489,7 +1490,7 @@ class Player extends ChangeNotifier {
   /// s'il m'emmène plus profond que mon record, moins s'il reste en surface. Mes records de profondeur ne bougent pas.
   /// [fish] : la prise. [boss] : le combat de la plongée.
   ({List<Catch> catches, List<BossStar> stars, int pearls, List<String> newBosses}) shareDive(
-      {required double depth, required List<(Species, Variant, Mutation)> fish, BossResult? boss, bool wanderer = false, int team = 1, Random? rng}) {
+      {required double depth, required List<(Species, Variant, Mutation)> fish, BossResult? boss, bool wanderer = false, int team = 1, int bubble = -1, Random? rng}) {
     rng ??= Random();
     if (fish.isEmpty) return (catches: const [], stars: const [], pearls: 0, newBosses: const []);
     // La récompense est multipliée par le nombre de joueurs.
@@ -1498,15 +1499,17 @@ class Player extends ChangeNotifier {
     final gold = max(cycleBestGold[w].toDouble(), town.diveGold) * share;
     final earned = max(coop.bestXp[w] * share, xpForLevel(level) * helpXpFloor) * crew.xpMult;
     final shells = max(cycleBestScales[w].toDouble(), town.diveScales) * share;
-    final part = gold / n >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : max(1, (gold / n).round());
+    // La bulle de l'hôte vaut pour toute la pêche, chez lui comme chez moi.
+    final prize = bubble < 0 ? 1.0 : bubbleTiers[bubble].real;
+    final part = gold * prize / n >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : max(1, (gold * prize / n).round());
     final catches = [
       for (final (s, variant, mutation) in fish)
         registerCatch(Catch(
           species: s,
           sizeCm: Catch.roll(s, rng, 1, variant: variant, mutation: mutation).sizeCm,
           value: part,
-          xp: max(1, (earned / n).round()),
-          scales: max(1, (shells / n).round()),
+          xp: max(1, (earned * (bubble < 0 ? 1 : bubbleXp(bubble)) / n).round()),
+          scales: max(1, (shells * prize / n).round()),
           variant: variant,
           mutation: mutation,
         ), team.clamp(1, coopMaxPlayers)),
@@ -1721,14 +1724,15 @@ class Player extends ChangeNotifier {
 
   List<(String, String, String)> recordDiveResults(
       {required List<Catch> catches, required double maxDepth, required int chests, required int dodges, int bestCombo = 0,
-      bool? perfect, bool together = false, int schools = 0, int team = 1}) {
+      bool? perfect, bool together = false, int schools = 0, int team = 1, double prize = 1, double prizeXp = 1}) {
     final broken = <(String, String, String)>[];
     _noteSkinDive(maxDepth, catches.length, perfect, together, schools, DateTime.now());
     // Radios de la flotte : petite chance d'un tirage de carte en fin de plongée.
     final radio = 0.005 * fleetLevel(BoatUpgrade.radio);
     if (radio > 0 && unlocked(Feature.cartes) && canDrawMoreCards && Random().nextDouble() < radio) bonusCardPicks++;
     // Les records, sur lesquels se calculent les récompenses suivantes, restent ceux d'un seul joueur.
-    coop.noteDive(world, catches.fold(0, (a, c) => a + c.xp) ~/ team);
+    // La bulle d'un boss n'entre pas dans ces références : un ×100 gonflerait ensuite le port, la flotte et la coop.
+    coop.noteDive(world, catches.fold(0, (a, c) => a + c.xp) ~/ team ~/ prizeXp);
     crew.noteDive(catches: catches, chests: chests, depth: maxDepth, record: worldBest);
     cycleBestDepth[world] = max(cycleBestDepth[world] ?? 0, maxDepth);
     switch (world) {
@@ -1749,12 +1753,13 @@ class Player extends ChangeNotifier {
     totalGoldEarned = _safeSum(totalGoldEarned, diveGold);
     cycleGoldEarned = _safeSum(cycleGoldEarned, diveGold);
     final wi = world.clamp(0, 3);
-    town.noteDive(wi, diveGold ~/ team, catches.fold<int>(0, (a, c) => a + c.scales) ~/ team);
+    final refGold = diveGold ~/ team ~/ prize, refScales = catches.fold<int>(0, (a, c) => a + c.scales) ~/ team ~/ prize;
+    town.noteDive(wi, refGold, refScales);
     for (final c in catches.where((c) => !c.species.boss)) {
       town.addCrates(Zone.at(c.species.minDepth, c.species.world), 4);
     }
-    cycleBestGold[wi] = max(cycleBestGold[wi], diveGold ~/ team);
-    cycleBestScales[wi] = max(cycleBestScales[wi], catches.fold<int>(0, (a, c) => a + c.scales) ~/ team);
+    cycleBestGold[wi] = max(cycleBestGold[wi], refGold);
+    cycleBestScales[wi] = max(cycleBestScales[wi], refScales);
     totalCatches += catches.length;
     totalChests += chests;
     if (bestDiveGold > 0 && diveGold > bestDiveGold) broken.add(('rank_dive', tr('Meilleure plongée', 'Best dive'), tr('${_shortAmt(diveGold)} or', '${_shortAmt(diveGold)} gold')));
@@ -2804,6 +2809,14 @@ class Player extends ChangeNotifier {
     return won;
   }
 
+  /// Bulles de boss d'affilée sous Épique : au bout de [bubblePityMax], la suivante est au moins Épique.
+  int bubblePity = 0;
+
+  void noteBubble(int tier) {
+    bubblePity = tier >= bubbleEpic ? 0 : bubblePity + 1;
+    _changed();
+  }
+
   /// Un boss ramené : la première victoire donne un tirage de carte. Renvoie true si c'est la première.
   /// [apex] : pour le combat d'un ami, son mode à lui et non le mien.
   bool beatBoss(String id, {bool? apex}) {
@@ -3528,6 +3541,7 @@ class Player extends ChangeNotifier {
   }
 
   Map<String, dynamic> _toJson() => {
+        'bubblePity': bubblePity,
         'seenAt': DateTime.now().millisecondsSinceEpoch,
         'seenDots': seenDots,
         'power2': equippedPower2,
@@ -3788,6 +3802,7 @@ class Player extends ChangeNotifier {
     _readInts(j['cyBestG'], cycleBestGold);
     _readInts(j['cyBestS'], cycleBestScales);
     cycleGoldEarned = j['cyGold'] as int? ?? 0;
+    bubblePity = j['bubblePity'] as int? ?? 0;
     maxBlackNacreHeld = max(j['exMaxNacre'] as int? ?? 0, blackNacre);
     final rawExHist = j['exHist'] as List<dynamic>?;
     for (var i = 0; i < 4; i++) {

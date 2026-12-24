@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'bubble_line.dart';
 import '../data/boss_stars.dart';
 import '../data/variants.dart';
 import '../game/feel.dart';
@@ -19,6 +20,7 @@ class DiveReport {
     required this.catches,
     required this.chests,
     required this.mult,
+    this.bubble = -1,
     required this.levelBefore,
     this.pearls = 0,
     this.fight,
@@ -38,6 +40,9 @@ class DiveReport {
 
   /// Meilleur multiplicateur d'esquives.
   final double mult;
+
+  /// Rang de la bulle de boss (-1 : pas de bulle).
+  final int bubble;
   final int levelBefore;
 
   /// Perles du boss errant.
@@ -243,6 +248,7 @@ class _Report extends StatelessWidget {
                 Text('+${shortNumber(v)}', style: const TextStyle(color: Sea.ink, fontSize: 19, fontWeight: FontWeight.w900)),
               ]),
         ]),
+        if (r.bubble >= 0) BubbleLine(r.bubble, r.catches.fold<int>(0, (a, c) => a + c.value)),
         if (r.mult > 1.001)
           Text(tr('Dont esquives ×${r.mult.toStringAsFixed(1).dec}', 'Including dodges ×${r.mult.toStringAsFixed(1)}'),
               style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w800, fontSize: 13)),

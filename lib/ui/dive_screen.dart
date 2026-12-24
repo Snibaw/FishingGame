@@ -162,6 +162,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
       'n': o.team,
       'c': [for (final f in o.catches.take(20)) [f.species.id, f.variant.index, f.mutation.index]],
       if (o.wandererCaught) 'w': 1,
+      if (o.bubble >= 0) 'z': o.bubble,
       't': DateTime.now().difference(_start).inSeconds,
       if (b != null) 'b': [b.id, b.won ? 1 : 0, b.errors, b.seconds.round(), b.apex ? 1 : 0],
     });

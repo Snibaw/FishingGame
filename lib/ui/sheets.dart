@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'bubble_line.dart';
 import '../game/feel.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -616,6 +617,7 @@ Future<void> showDiveLoot(BuildContext context,
     required List<Catch> catches,
     required List<ChestReward> chests,
     required double mult,
+    int bubble = -1,
     int pearls = 0,
     String? title}) {
   final lootTitle = title ?? tr('Butin de plongée', 'Dive loot');
@@ -681,6 +683,7 @@ Future<void> showDiveLoot(BuildContext context,
                   ],
                 ],
               ),
+            if (bubble >= 0) BubbleLine(bubble, catches.fold<int>(0, (a, c) => a + c.value)),
             if (mult > 1.001) ...[
               const SizedBox(height: 12),
               CustomPaint(

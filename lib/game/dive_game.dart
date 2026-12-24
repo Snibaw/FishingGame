@@ -14,6 +14,7 @@ import 'feel.dart';
 
 import '../data/boss_stars.dart';
 import '../data/boss_voices.dart';
+import '../data/bubble.dart';
 import '../data/cards.dart';
 import '../data/crew.dart';
 import '../data/daily.dart';
@@ -32,6 +33,7 @@ import 'live_delta.dart';
 
 part 'apex_rage.dart';
 part 'boss_landing.dart';
+part 'prize.dart';
 part 'boosts.dart';
 part 'boss_fight.dart';
 part 'prehistoric_fights.dart';
@@ -198,6 +200,8 @@ class DiveOutcome {
       this.predatorTaught = false,
       this.bossTutosTaught = const {},
       this.sharkAte = false,
+      this.bubble = -1,
+      this.firstBoss,
       this.chestBonus = 1,
       this.wandererCaught = false,
       this.boss});
@@ -261,6 +265,12 @@ class DiveOutcome {
   /// Coffres perdus faute de poisson.
   final int chestsLost;
   final double maxDepth;
+
+  /// Rang de la bulle qui multiplie toute la pêche (-1 : pas de boss ramené).
+  final int bubble;
+
+  /// Quitte ou double : le combat du premier boss ([boss] est alors celui du second).
+  final BossResult? firstBoss;
 }
 
 class Chest {
@@ -528,7 +538,7 @@ class DiveGame extends FlameGame {
 
   /// Le boss errant arrive bientôt : plus rien de neuf n'est posé sur le chemin, pour ne pas le retarder.
   bool get _alertDue =>
-      stats.wandererId != null && !_wandererDone && (hookY + size.y * 1.35) / ppm >= stats.wandererDepth - _alertLead;
+      stats.wandererId != null && !_wandererDone && _doubling == null && (hookY + size.y * 1.35) / ppm >= stats.wandererDepth - _alertLead;
 
   void _startAlert() {
     _wandererDone = true;
@@ -677,6 +687,8 @@ class DiveGame extends FlameGame {
   Offset get cutButton => Offset(44, size.y * 0.64);
   bool get _cutVisible =>
       cutsLeft > 0 &&
+      _doubling == null &&
+      _offer == null &&
       _boss == null &&
       !_reelTuto &&
       ((phase == DivePhase.descending && caughtFish.isNotEmpty) || (phase == DivePhase.reeling && hooked != null && !hooked!.s.boss));
@@ -694,9 +706,22 @@ class DiveGame extends FlameGame {
   /// Poissons déjà ferrés pendant cette plongée (plusieurs avec les cartes de crochets).
   final List<SwimmingFish> caughtFish = [];
 
-  /// Carte « Ligne jumelle » : le poisson pris par le deuxième hameçon, ramené avec la prise.
-  SwimmingFish? twinCatch;
+  /// Carte « Ligne jumelle » : le deuxième hameçon porte le premier boss battu.
+  SwimmingFish? _trophy;
   double _twinSide = 1;
+
+  /// Quitte ou double : le boss proposé, puis celui qu'on est allé chercher.
+  Species? _offer, _doubling;
+  double _offerT = 0;
+  BossResult? _firstResult;
+
+  /// Un essai de boss : rien à gagner, donc pas de bulle.
+  bool _trial = false;
+
+  /// La bulle du boss : son rang (-1 : aucune) et son âge.
+  int _bubble = -1;
+  double _bubbleAge = 0;
+  int _bubbleStep = 0;
   Offset get twinHook => Offset((hookX + 66 * _twinSide).clamp(10.0, size.x - 10.0), hookY + 34);
   bool get caught => caughtFish.isNotEmpty;
   bool secondChanceUsed = false;
@@ -929,6 +954,8 @@ class DiveGame extends FlameGame {
       targetX = p.dx;
       return;
     }
+    if (_offer != null) return _tapOffer(p);
+    if (_bubbleRising) _skipBubble();
     if (_seaTuto != null) {
       // Le toucher ferme le tuto sans déplacer l'hameçon.
       _primary ??= id;
@@ -1181,6 +1208,7 @@ class DiveGame extends FlameGame {
         _twinNext = slot.level;
         _showBanner(tr('Jumeau : le prochain poisson compte double !', 'Twin: the next fish counts double!'), 1.6, const Color(0xFFFFD166));
       case 'remontee':
+        if (_doubling != null) return nothing(tr('Quitte ou double en cours', 'Double or nothing in progress'));
         // Remontée express : on garde tout, sans combat, avec un bonus de butin.
         for (final f in caughtFish) {
           f.mult *= 1 + v / 100;
@@ -1321,9 +1349,13 @@ class DiveGame extends FlameGame {
   double _fastDropT = 0;
   double _fastDropDur = 0;
 
+  /// D'où part et où arrive la descente accélérée (en pixels).
+  double _dropFrom = 0, _dropTo = 0;
+
   void _init() {
     hookX = rodTip.dx;
     targetX = hookX;
+    _dropTo = stats.startDepth * ppm;
     if (stats.startDepth > 0) {
       hookY = 0;
       _fastDropT = 0;
@@ -1429,7 +1461,6 @@ class DiveGame extends FlameGame {
           final keep = caught || stats.cards.keepChestsWithoutFish;
           onEnd(DiveOutcome(
             catches: [
-              if (caught && twinCatch != null) HookedFish(twinCatch!.s, twinCatch!.variant, twinCatch!.mutation, twinCatch!.mult),
               for (final f in caughtFish) ...[
                 if (f.twin > 0 && f.s.boss)
                   HookedFish(f.s, f.variant, f.mutation, f.mult * twinBossGold(f.twin), f.mult * twinBossXp(f.twin))
@@ -1441,6 +1472,8 @@ class DiveGame extends FlameGame {
             chestBonus: chestBonus,
             wandererCaught: caughtFish.any((f) => f.wanderer),
             boss: _bossResult,
+            firstBoss: _firstResult,
+            bubble: caught ? _bubble : -1,
             chests: keep ? taken : const [],
             chestsLost: keep ? 0 : chests.where((c) => c.dropped).length,
             maxDepth: maxDepthPx / ppm,
@@ -1586,6 +1619,7 @@ class DiveGame extends FlameGame {
     }
     if (stats.wandererId != null &&
         !_wandererDone &&
+        _doubling == null &&
         _fastDropT >= _fastDropDur &&
         hookY / ppm >= stats.wandererDepth - _alertLead &&
         !boosts.holdsBoss &&
@@ -1599,15 +1633,15 @@ class DiveGame extends FlameGame {
     if (_fastDropT < _fastDropDur) {
       _fastDropT = min(_fastDropDur, _fastDropT + dt);
       final k = Curves.easeInOutCubic.transform(_fastDropT / _fastDropDur);
-      hookY = stats.startDepth * ppm * k;
+      hookY = _dropFrom + (_dropTo - _dropFrom) * k;
       camY = hookY - size.y * 0.42;
       _prevDepth = hookY / ppm;
       maxDepthPx = max(maxDepthPx, hookY);
       if (_fastDropT >= _fastDropDur) {
-        hookY = stats.startDepth * ppm;
-        _prevDepth = stats.startDepth;
+        hookY = _dropTo;
+        _prevDepth = _dropTo / ppm;
         maxDepthPx = max(maxDepthPx, hookY);
-        zone = Zone.at(stats.startDepth, realm);
+        zone = Zone.at(_prevDepth, realm);
         nextSpawnY = hookY + stats.descentSpeed * ppm * 0.6 + 30;
       }
       return;
@@ -1681,7 +1715,9 @@ class DiveGame extends FlameGame {
     }
     if (timeLeft <= 0) {
       timeLeft = 0;
-      if (caught) {
+      if (_doubling != null) {
+        _forceDouble();
+      } else if (caught) {
         _startFinalReel();
       } else {
         _showBanner(tr('Plus d\'air…', 'Out of air…'));
@@ -2129,6 +2165,7 @@ class DiveGame extends FlameGame {
   /// Lance tout de suite le combat contre ce boss (essai depuis les réglages, tests).
   void startBossTrial(Species s) {
     if (!_ready) _init();
+    _trial = true;
     hookY = s.minDepth * ppm;
     camY = hookY - size.y * 0.36;
     final f = SwimmingFish(s, hookX, hookY + 30, 1, s.speed * 0.5, min(s.length * 0.75, size.x * 0.62));
@@ -2340,6 +2377,8 @@ class DiveGame extends FlameGame {
   /// Un poisson mord : il reste accroché, et on continue de descendre tant qu'il reste des crochets.
   /// Le ferrage se fait une seule fois, quand les crochets sont pleins ou que l'air manque.
   void _hookFish(SwimmingFish f) {
+    // Quitte ou double : on ne pêche plus que le boss annoncé.
+    if (_doubling != null && !f.s.boss) return;
     caughtFish.add(f);
     if (_goldenNext > 0) {
       if (!f.s.boss && f.variant.index < Variant.dore.index && rng.nextDouble() < _goldenNext) {
@@ -2403,7 +2442,7 @@ class DiveGame extends FlameGame {
       !stats.cards.knownVariants.contains('${f.s.id}:${f.variant.name}');
 
   /// Une variante passe toujours devant un poisson normal (plus rare), puis la difficulté départage.
-  SwimmingFish get _hardest => caughtFish.reduce((a, b) {
+  SwimmingFish get _hardest => caughtFish.where((f) => f != _trophy).reduce((a, b) {
         // Un boss accroché passe toujours en premier : c'est lui qu'on combat.
         if (a.s.boss != b.s.boss) return b.s.boss ? b : a;
         if (a.variant.index != b.variant.index) return b.variant.index > a.variant.index ? b : a;
@@ -3045,43 +3084,20 @@ class DiveGame extends FlameGame {
     return false;
   }
 
-  /// Le deuxième hameçon se range du côté où il y a de la place, et attrape par la bouche, comme le premier.
+  /// Le deuxième hameçon se range du côté où il y a de la place.
   void _updateTwin(double dt) {
-    if (stats.cards.twinReach <= 0) return;
+    if (stats.cards.twinBoost <= 0) return;
     final side = hookX < size.x * 0.4 ? 1.0 : (hookX > size.x * 0.6 ? -1.0 : _twinSide.sign);
     _twinSide += (side - _twinSide) * min(1.0, dt * 6);
-    final held = twinCatch;
-    if (held != null) {
-      return;
-    }
-    if (boosts.busy || _ghost || hookLocked) return;
-    final at = twinHook;
-    for (final f in fishes) {
-      if (f.s.boss || f.mount || f.carrier != null || caughtFish.contains(f) || f.charge > 0 || f.windup > 0 || f.shell > 0 || f.closedT > 0) continue;
-      if ((f.mouth - at).distance >= stats.mouthRadius * stats.cards.twinReach) continue;
-      final below = max(0.0, f.y / ppm - abyssDepth);
-      f.mult = lootMult * (below > 0 ? 1 + 0.08 * below / 100 : 1) * (armoredSpecies.contains(f.s.id) ? stats.shellLootMult : 1);
-      twinCatch = f;
-      fishes.remove(f);
-      _floaters.add(_Floater(tr('Ligne jumelle !', 'Twin line!'), at.dx, at.dy - 26, const Color(0xFFFFD54F)));
-      Feel.medium();
-      Feel.play(Sfx.accroche);
-      return;
-    }
   }
 
   void _drawTwin(Canvas canvas) {
-    if (stats.cards.twinReach <= 0) return;
+    if (stats.cards.twinBoost <= 0) return;
     final at = twinHook;
     canvas.drawLine(Offset(hookX, hookY - 26), Offset(at.dx, at.dy - 14), Paint()..color = const Color(0x99FFE9A8)..strokeWidth = 1.2);
-    if (twinCatch case final f?) {
-      f
-        ..wobble += 0.15
-        ..x = at.dx
-        ..y = at.dy + 20;
-      drawFish(canvas, f.s, Offset(f.x, f.y), length: f.len, dir: f.dir, wobble: f.wobble, variant: f.variant, mutation: f.mutation);
-    }
     _drawHook(canvas, at, alpha: 0.85);
+    // Pendant la prise, c'est l'animation qui le dessine.
+    if (_trophy case final f? when _boss is! _LandFight && caughtFish.contains(f)) _drawHung(canvas, f, at, _trophyLength);
   }
 
   /// Attend la prochaine image : le combo est compté pendant qu'on parcourt les poissons.
@@ -3735,14 +3751,13 @@ class DiveGame extends FlameGame {
     final counts = stats.cards.catchCounts;
     if (counts == null) return;
     final got = <Species, int>{};
-    for (final f in [...caughtFish.where((f) => f.s.id == first.id), ...caughtFish, ?twinCatch]) {
+    for (final f in [...caughtFish.where((f) => f.s.id == first.id), ...caughtFish]) {
       if (!f.s.boss) got[f.s] = 0;
     }
     if (got.isEmpty) return;
     for (final f in caughtFish) {
       if (!f.s.boss) got[f.s] = got[f.s]! + (f.twin > 0 ? 2 : 1);
     }
-    if (twinCatch case final t? when !t.s.boss) got[t.s] = got[t.s]! + 1;
     _mastery = [for (final MapEntry(key: s, value: n) in got.entries) (s: s, before: counts[s.id] ?? 0, after: (counts[s.id] ?? 0) + n)];
     _masteryTime = 0;
   }
@@ -3787,7 +3802,6 @@ class DiveGame extends FlameGame {
     }
     final n = caughtFish.length;
     caughtFish.clear();
-    twinCatch = null;
     hooked = null;
     Feel.heavy();
     Feel.play(Sfx.echappe);
@@ -3802,8 +3816,16 @@ class DiveGame extends FlameGame {
   }
 
   void _updateAscent(double dt) {
+    if (_offer != null) {
+      _offerT += dt;
+      return;
+    }
+    _updateBubble(dt);
     _ascentEase = min(1.0, _ascentEase + dt / 0.7);
-    final speed = max(hookY / 1.3, ppm * 30) * _ascentEase;
+    var speed = max(hookY / 1.3, ppm * 30);
+    // Avec une bulle, la remontée dure le temps de la suspense.
+    if (_bubbleRising) speed = min(speed, hookY / max(0.05, _bubbleTime - _bubbleAge));
+    speed *= _ascentEase;
     hookY = max(0, hookY - speed * dt);
     hookX += (rodTip.dx - hookX) * min(1.0, dt * 2.5 * _ascentEase);
     if (hookY <= 0) {
@@ -3811,7 +3833,8 @@ class DiveGame extends FlameGame {
       endDelay = 0.35;
       if (caught) {
         // Gerbe d'eau quand la prise sort de l'eau.
-        endDelay = 0.9;
+        endDelay = _bubble < 0 ? 0.9 : 1.4;
+        if (_bubble >= 0) _popBubble();
         Feel.heavy();
         Feel.play(Sfx.plouf);
         for (var i = 0; i < 26; i++) {
@@ -4389,6 +4412,8 @@ class DiveGame extends FlameGame {
       }
       if (_rageIn > 0) _drawRageIntro(canvas, w, h);
     }
+    _drawBubble(canvas, w, h);
+    if (_offer != null) _drawOffer(canvas, w, h);
     if (helpers.isNotEmpty) marks = _helperMarks;
     _drawMarks(canvas);
   }
@@ -4668,6 +4693,7 @@ class DiveGame extends FlameGame {
   void _drawCaught(Canvas canvas) {
     if (_boss != null) return;
     _drawHanging(canvas, Offset(hookX, hookY));
+    if (_trophy case final f? when caughtFish.contains(f)) _drawHung(canvas, f, twinHook, _trophyLength);
   }
 
   double get _landPull => switch (_boss) { final _LandFight f => f.pull, _ => 0 };
@@ -4681,6 +4707,7 @@ class DiveGame extends FlameGame {
     var y = 2.0;
     for (var i = 0; i < index; i++) {
       final f = caughtFish[i];
+      if (f == _trophy) continue;
       y += _hangLength(f) * (f.s.boss ? 0.4 : 0.85);
     }
     return Offset(index.isOdd ? 6 : 0, y);
@@ -4689,17 +4716,19 @@ class DiveGame extends FlameGame {
   void _drawHanging(Canvas canvas, Offset hook, {SwimmingFish? skip}) {
     for (var i = 0; i < caughtFish.length; i++) {
       final f = caughtFish[i];
-      if (f == skip) continue;
-      final len = _hangLength(f);
-      final at = hook + _hangOffset(i);
-      canvas.save();
-      canvas.translate(at.dx, at.dy);
-      canvas.rotate(_hangAngle(f));
-      final m = fishMouthOffset(f.s, len);
-      drawFish(canvas, f.s, Offset(-m.dx, -m.dy),
-          length: len, wobble: f.wobble, variant: f.variant, mutation: f.mutation, showMouth: false);
-      canvas.restore();
+      if (f == skip || f == _trophy) continue;
+      _drawHung(canvas, f, hook + _hangOffset(i), _hangLength(f));
     }
+  }
+
+  /// Un poisson pendu par la gueule en [at].
+  void _drawHung(Canvas canvas, SwimmingFish f, Offset at, double len) {
+    canvas.save();
+    canvas.translate(at.dx, at.dy);
+    canvas.rotate(_hangAngle(f));
+    final m = fishMouthOffset(f.s, len);
+    drawFish(canvas, f.s, Offset(-m.dx, -m.dy), length: len, wobble: f.wobble, variant: f.variant, mutation: f.mutation, showMouth: false);
+    canvas.restore();
   }
 
   void _drawHook(Canvas canvas, Offset p, {double alpha = 1.0}) {
@@ -4941,7 +4970,7 @@ class DiveGame extends FlameGame {
       canvas.drawLine(Offset(w / 2 - 60 * a, zy + 32), Offset(w / 2 + 60 * a, zy + 32),
           Paint()..color = Color.fromRGBO(220, 245, 250, 0.6 * a)..strokeWidth = 1.5);
     }
-    if (bannerTime > 0 && _rageIn <= 0 && banner != null) _drawBanner(canvas, w, phase == DivePhase.reeling ? 250 : h * 0.2);
+    if (bannerTime > 0 && _rageIn <= 0 && banner != null && _bubble < 0) _drawBanner(canvas, w, phase == DivePhase.reeling ? 250 : h * 0.2);
     if (phase != DivePhase.reeling) _drawMastery(canvas, w, h);
     if (_seaTuto != null && phase == DivePhase.descending) _drawSeaTuto(canvas, w, h);
     if (_alertT >= 0 && phase == DivePhase.descending) _drawAlert(canvas, w, h);

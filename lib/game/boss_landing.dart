@@ -86,6 +86,7 @@ class _LandFight implements _Fight {
     Feel.play(Sfx.legendaire);
     g._showBanner(tr('Boss vaincu !', 'Boss beaten!'), 2.4, const Color(0xFFFFD166));
     g.phase = DivePhase.ascending;
+    g._afterBoss(fish);
   }
 
   @override
@@ -114,9 +115,11 @@ class _LandFight implements _Fight {
 
     // Sa place au bout de la ligne, celle que dessine la remontée.
     final index = max(0, g.caughtFish.indexOf(fish));
-    final rest = g._hangOffset(index);
-    final hangLen = g._hangLength(fish);
-    final hook = Offset(g.hookX, g.hookY - g.camY);
+    // Avec la Ligne jumelle, le premier boss va sur le deuxième hameçon.
+    final twin = g._toTwin(fish);
+    final rest = twin ? Offset.zero : g._hangOffset(index);
+    final hangLen = twin ? g._trophyLength : g._hangLength(fish);
+    final hook = twin ? g.twinHook - Offset(0, g.camY) : Offset(g.hookX, g.hookY - g.camY);
 
     // Retour au milieu, puis montée vers l'hameçon.
     var length = from.length + (mid.length - from.length) * glide;

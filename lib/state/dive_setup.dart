@@ -33,6 +33,7 @@ extension DiveSetup on Player {
         for (final v in e.value.variants) '${e.key}:$v',
     };
     fx.bossesBeaten = bossesBeaten.toSet();
+    fx.bubblePity = bubblePity;
     fx.tensionTutorial = world == 1 && !invertTutoSeen;
     fx.bossTutorial = !bossTutoSeen;
     fx.harpoonTutorial = !harpoonTutoSeen;

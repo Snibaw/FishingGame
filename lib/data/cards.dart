@@ -485,10 +485,10 @@ const List<CardDef> allCards = [
   CardDef('tresor_partage', Tr('Trésor partagé', 'Shared Treasure'), CardFamily.bonus, CardRarity.epique,
       Tr('Un coffre ou une bouteille que tu ramènes en offre un à un équipier connecté. {v} cadeau{s} par jour au plus.', 'A chest or bottle you bring back also gives one to a crewmate online. Gifts per day: {v} at most.'),
       v: [1, 2, 3, 4, 5], coop: 15),
-  CardDef('ligne_jumelle', Tr('Ligne jumelle', 'Twin Line'), CardFamily.gameplay, CardRarity.legendaire, Tr.same(''), coop: 20, v: [1, 1.4, 1.8], steps: [
-    Tr('Un deuxième hameçon suit le tien et attrape un poisson de plus, jamais un boss.', 'A second hook follows yours and catches one more fish, never a boss.'),
-    Tr('Le deuxième hameçon attrape un poisson de plus, et vise plus large.', 'The second hook catches one more fish, with a wider reach.'),
-    Tr('Le deuxième hameçon attrape un poisson de plus, et vise encore plus large.', 'The second hook catches one more fish, with an even wider reach.'),
+  CardDef('ligne_jumelle', Tr('Ligne jumelle', 'Twin Line'), CardFamily.gameplay, CardRarity.legendaire, Tr.same(''), coop: 20, v: [1.5, 1.75, 2], steps: [
+    Tr('Le boss pris passe sur un deuxième hameçon. Remonte avec, ou tente un quitte ou double contre le boss suivant.', 'A beaten boss moves to a second hook. Head up with it, or go double or nothing against the next boss.'),
+    Tr('Après un quitte ou double réussi, la bulle a encore plus de chances d\'être rare.', 'After winning a double or nothing, the bubble is even more likely to be rare.'),
+    Tr('Après un quitte ou double réussi, la bulle a les meilleures chances d\'être rare.', 'After winning a double or nothing, the bubble has the best odds of being rare.'),
   ]),
 
   // --- Retirées (gardées pour les anciennes sauvegardes) ---
@@ -677,7 +677,7 @@ class CardEffects {
     grazeRare = v('froleur').round();
     orderValue = v('commande_speciale');
     giftsPerDay = v('tresor_partage').round();
-    twinReach = v('ligne_jumelle');
+    twinBoost = v('ligne_jumelle');
     dodgeBonus = pct('funambule');
     softTouch = has('nerfs_acier');
     comboLoss = has('nerfs_acier') ? pct('nerfs_acier') : 0.5;
@@ -735,7 +735,10 @@ class CardEffects {
 
   /// Cartes de coop : XP par équipier, frôlements pour un rare, valeur de l'espèce commandée, cadeaux par jour,
   /// et portée du deuxième hameçon (0 : pas de carte).
-  double teamXp = 0, orderValue = 0, twinReach = 0;
+  double teamXp = 0, orderValue = 0, twinBoost = 0;
+
+  /// Bulles de boss d'affilée sous Épique (garantie).
+  int bubblePity = 0;
   int grazeRare = 0, giftsPerDay = 0;
 
   /// L'espèce de la commande spéciale, tirée au départ de la plongée.

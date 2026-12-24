@@ -59,6 +59,9 @@ extension DiveLive on DiveGame {
       if (stats.cards.sonar) 'sn': stats.cards.sonarLevel,
       if (_alertT >= 0) 'al': _r2(_alertT),
       if (_shark >= 0) 'sk': _r2(_shark),
+      if (_bubble >= 0) 'bu': [_bubble, _r2(_bubbleAge)],
+      if (_trophy case final f?) 'tw': f.uid,
+      if (stats.cards.twinBoost > 0) 'tl': 1,
       if (flash > 0 || bumpFlash > 0 || shield || turboTail > 0 || _hookEaten)
         'fx': [_r2(max(0, flash)), _r2(max(0, bumpFlash)), shield ? 1 : 0, _r2(max(0, turboTail)), _hookEaten ? 1 : 0],
       if (booms.isNotEmpty) 'bo': [for (final (x, y, age) in booms) [x.round(), y.round(), _r2(age)]],
@@ -458,6 +461,11 @@ extension DiveWatch on DiveGame {
     ];
     _alertT = m['al'] == null ? -1 : _n(m['al']);
     _shark = m['sk'] == null ? -1 : _n(m['sk']);
+    final bu = m['bu'] as List?;
+    _bubble = bu == null ? -1 : (bu[0] as num).toInt().clamp(0, bubbleTiers.length - 1);
+    if (bu != null) _bubbleAge = _n(bu[1]);
+    stats.cards.twinBoost = m['tl'] == 1 ? 1 : 0;
+    _trophy = fish[m['tw']]?.$1;
     final fx = m['fx'] as List?;
     flash = fx == null ? 0 : _n(fx[0]);
     bumpFlash = fx == null ? 0 : _n(fx[1]);

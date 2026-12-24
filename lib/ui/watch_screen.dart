@@ -6,6 +6,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/bubble.dart';
 import '../data/coop.dart';
 import '../data/crew.dart';
 import '../data/boss_stars.dart';
@@ -229,7 +230,8 @@ class _WatchScreenState extends State<WatchScreen> {
     final before = player.level;
     final depth = (m['d'] as num).toDouble();
     final team = (m['n'] as num? ?? 2).toInt().clamp(2, coopMaxPlayers);
-    final got = player.shareDive(depth: depth, fish: fish, boss: boss, wanderer: m['w'] == 1, team: team);
+    final bubble = m['z'] is num ? (m['z'] as num).toInt().clamp(0, bubbleTiers.length - 1) : -1;
+    final got = player.shareDive(depth: depth, fish: fish, boss: boss, wanderer: m['w'] == 1, team: team, bubble: bubble);
     if (got.catches.isEmpty) return;
     Online.instance.flush();
     await showDiveReport(
@@ -240,6 +242,7 @@ class _WatchScreenState extends State<WatchScreen> {
           catches: got.catches,
           chests: const [],
           mult: 1,
+          bubble: bubble,
           levelBefore: before,
           pearls: got.pearls,
           fight: boss,
