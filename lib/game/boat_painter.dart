@@ -261,44 +261,70 @@ class _BoatArtPainter extends CustomPainter {
   bool shouldRepaint(_BoatArtPainter old) => true;
 }
 
-/// Places à bord : deux à la poupe, une à la proue. Le bas du buste, puis le bout de la canne, dans un bateau de 900 de large.
+/// Places à bord : deux à la poupe, une à la proue. L'abscisse des fesses, puis le bout de la canne, dans un bateau de
+/// 900 de large ; les hauteurs viennent du bord du bateau porté.
 const _seats = [
-  (Offset(192, 428), Offset(-34, 262)),
-  (Offset(792, 384), Offset(985, 300)),
-  (Offset(74, 430), Offset(4, 300)),
+  (192.0, Offset(-34, 262)),
+  (792.0, Offset(985, 300)),
+  (74.0, Offset(4, 300)),
 ];
 const _bustHeight = 185.0;
 
+/// Bateaux dont le bord (à la poupe, à la proue) ne se déduit pas de leur repère.
+const _gunwales = <String, (double, double)>{'sousmarin': (345, 355), 'viking': (344, 350), 'arene': (528, 510)};
+
+/// Hauteur du bord de [boat], à la poupe et à la proue.
+(double, double) _gunwale(String boat) {
+  final fixed = _gunwales[boat];
+  if (fixed != null) return fixed;
+  final mark = Sprites.boatMarks[boat];
+  if (mark != null && mark.rim.isNotEmpty) return (mark.rim.first.dy, mark.rim.first.dy - 40);
+  final shift = (mark?.deck ?? 368) - 368;
+  return (418 + shift, 378 + shift);
+}
+
+/// Dessus de la caisse de l'équipier numéro [i] : un peu au-dessus du bord, pour que le bas de la caisse passe derrière.
+Offset _mateSeat(String boat, int i) {
+  final (stern, bow) = _gunwale(boat);
+  // Le sous-marin n'a que son hélice tout à l'arrière : on s'y serre vers la tourelle.
+  final x = boat == 'sousmarin' && i != 1 ? (i == 0 ? 268.0 : 150.0) : _seats[i].$1;
+  return Offset(x, i == 1 ? bow - 24 : stern - 26);
+}
+
 /// Milieu du visage de l'équipier numéro [i], par rapport au centre du bateau à la ligne de flottaison.
-Offset mateFace(int i) => (_seats[i].$1 + Offset(0, _deckShift) - Offset(450, _bustHeight * 0.55 + (_worn?.$2 ?? 525))) * (boatSpriteWidth / 900);
+Offset mateFace(int i) => (_mateSeat(_wornName, i) - Offset(450, 80 + (_worn?.$2 ?? 525))) * (boatSpriteWidth / 900);
 
-/// Écart entre le pont du bateau porté et celui du chalutier, sur lequel les places sont réglées.
-double get _deckShift => (Sprites.boatMarks[_wornName]?.deck ?? 368) - 368;
-
-/// Dessine les équipiers dans le repère de l'image du bateau, puis remet la coque devant eux.
+/// Dessine les équipiers, chacun sur sa caisse, dans le repère de l'image du bateau, puis remet la coque devant eux.
 void _drawMates(Canvas canvas, Image boat, double time) {
-  // Le bord du pont : presque plat, il remonte vers la proue.
-  final hull = Path()
-    ..moveTo(0, 418)
-    ..lineTo(430, 424)
-    ..lineTo(660, 402)
-    ..lineTo(870, 372)
-    ..lineTo(900, 372)
-    ..lineTo(900, 900)
-    ..lineTo(0, 900)
+  final name = _wornName, (stern, _) = _gunwale(name), rim = Sprites.boatMarks[name]?.rim ?? const <Offset>[];
+  final dy = stern - 418, paint = Paint()..filterQuality = FilterQuality.medium;
+  // Le bord du bateau, rambarde de proue comprise ; sans repère, presque plat, il remonte vers la proue.
+  final edge = rim.isNotEmpty
+      ? [Offset(0, stern), ...rim, Offset(900, rim.last.dy)]
+      : [for (final q in const [Offset(0, 418), Offset(430, 424), Offset(660, 402), Offset(870, 372), Offset(900, 372)]) q.translate(0, dy)];
+  final hull = Path()..moveTo(0, boat.height.toDouble());
+  for (final q in edge) {
+    hull.lineTo(q.dx, q.dy);
+  }
+  hull
+    ..lineTo(900, boat.height.toDouble())
     ..close();
   canvas.save();
-  canvas.translate(0, _deckShift);
   for (var i = 0; i < boatMates.length && i < _seats.length; i++) {
-    final (seat, tip) = _seats[i];
-    final m = boatMates[i], sprite = Sprites.persos[m.character]?.image, body = sailorBodies[m.character]?.$1;
-    if (sprite == null || body == null) continue;
+    final m = boatMates[i], p = Sprites.persos[m.character], body = sailorBodies[m.character]?.$1;
+    if (p == null || body == null) continue;
+    final seat = _mateSeat(name, i), tip = _seats[i].$2.translate(0, dy);
     final left = tip.dx < seat.dx, fishing = m.doing == MateDoing.dive || m.doing == MateDoing.boss;
+    final k = _bustHeight / body.height, w = body.width * k;
+    // Le buste dans le repère des fesses, et un point de l'image du marin qu'on y reporte.
+    final dest = Rect.fromLTWH(-w / 2, -(p.seat.dy - body.top) * k, w, _bustHeight);
+    Offset at(Offset q) => dest.topLeft + (q - body.topLeft) * k;
     if (fishing) {
       final fight = m.doing == MateDoing.boss;
       // Face à un boss, la canne plie et tremble.
       final end = tip + (fight ? Offset(left ? 26 : -26, 66 + sin(time * 21 + i) * 9) : Offset(0, sin(time * 1.7 + i * 2) * 4));
-      final hand = seat + Offset(left ? -50 : 50, -82);
+      final grip = at(p.grip);
+      final hand = seat + Offset(left ? -grip.dx : grip.dx, grip.dy);
       final rod = Path()
         ..moveTo(hand.dx, hand.dy)
         ..quadraticBezierTo((hand.dx * 0.35 + end.dx * 0.65), min(hand.dy, end.dy) - (fight ? 96 : 34), end.dx, end.dy);
@@ -309,22 +335,25 @@ void _drawMates(Canvas canvas, Image boat, double time) {
             ..style = PaintingStyle.stroke
             ..strokeCap = StrokeCap.round
             ..strokeWidth = 7);
-      canvas.drawLine(end, Offset(end.dx + (fight ? sin(time * 13 + i) * 12 : 0), 700), Paint()
+      canvas.drawLine(end, Offset(end.dx + (fight ? sin(time * 13 + i) * 12 : 0), 700 + dy), Paint()
         ..color = const Color(0xBBFFFFFF)
         ..strokeWidth = 3.4);
     }
-    final w = _bustHeight * body.width / body.height;
     canvas.save();
-    canvas.translate(seat.dx, seat.dy + sin(time * 1.9 + i * 1.3) * 2.5);
+    canvas.translate(seat.dx, seat.dy);
     // Les portraits regardent à droite : à la poupe, on se tourne vers sa ligne.
     if (left) canvas.scale(-1, 1);
-    canvas.drawImageRect(sprite, body, Rect.fromLTWH(-w / 2, 14 - _bustHeight, w, _bustHeight),
-        Paint()..filterQuality = FilterQuality.medium);
+    // La caisse est sous les fesses, à la même place que sous le joueur.
+    final crate = Sprites.crate;
+    if (crate != null) {
+      final size = Size(crate.width.toDouble(), crate.height.toDouble());
+      canvas.drawImageRect(crate, Offset.zero & size, at(p.seat + const Offset(-42, -2)) & size * k, paint);
+    }
+    canvas.drawImageRect(p.image, body, dest, paint);
     canvas.restore();
   }
   canvas.clipPath(hull);
-  canvas.translate(0, -_deckShift);
-  canvas.drawImage(boat, Offset.zero, Paint()..filterQuality = FilterQuality.medium);
+  canvas.drawImage(boat, Offset.zero, paint);
   canvas.restore();
 }
 
