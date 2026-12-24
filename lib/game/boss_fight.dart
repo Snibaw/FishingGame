@@ -937,7 +937,7 @@ class _BossFight implements _Fight {
         ..quadraticBezierTo(-10, 4, -18, 8)
         ..quadraticBezierTo(-10, 30, 26, 14)
         ..close();
-      canvas.drawPath(claw, Paint()..color = Color.lerp(fish.s.color, const Color(0xFFD84315), 0.35)!);
+      canvas.drawPath(claw, Paint()..color = g._furious(Color.lerp(fish.s.color, const Color(0xFFD84315), 0.35)!));
       canvas.drawPath(claw, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFF3E1408));
       canvas.restore();
     }
@@ -976,12 +976,12 @@ class _BossFight implements _Fight {
     for (final edge in const [true, false]) {
       for (var i = 0; i <= 26; i++) {
         final s = i / 26, r = 54 * (1 - 0.35 * s) + (edge ? 4 : 0);
-        canvas.drawCircle(at(s), r, Paint()..color = edge ? const Color(0xFF1B0B16) : Color.lerp(fish.s.color, const Color(0xFF3A1230), 0.35)!);
+        canvas.drawCircle(at(s), r, Paint()..color = edge ? const Color(0xFF1B0B16) : g._furious(Color.lerp(fish.s.color, const Color(0xFF3A1230), 0.35)!));
       }
     }
     for (var i = 1; i < 12; i++) {
       final s = i / 12;
-      canvas.drawCircle(at(s) + Offset(26 * (1 - 0.3 * s), 0), 9 * (1 - 0.3 * s), Paint()..color = Color.lerp(fish.s.belly, const Color(0xFFFFFFFF), 0.25)!);
+      canvas.drawCircle(at(s) + Offset(26 * (1 - 0.3 * s), 0), 9 * (1 - 0.3 * s), Paint()..color = g._furious(Color.lerp(fish.s.belly, const Color(0xFFFFFFFF), 0.25)!));
     }
     canvas.restore();
   }

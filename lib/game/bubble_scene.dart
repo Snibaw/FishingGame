@@ -43,20 +43,20 @@ extension _BubbleScene on DiveGame {
     canvas.restore();
   }
 
-  /// Des traits de lumière qui s'éteignent en douceur au bout.
+  /// Des traits de lumière. [len] dépasse le coin de l'écran : on ne voit jamais leur bout, à aucun rang (Romain, 24/12).
   void _rays(Canvas canvas, Offset at, Color color, double turn, int n, double len, double a) {
     if (a <= 0.01 || len <= 0) return;
     final shader = _rayShaders[color.toARGB32()] ??= Gradient.radial(
-        Offset.zero, 1, [color, color.withValues(alpha: 0.6), color.withValues(alpha: 0)], const [0, 0.45, 1]);
+        Offset.zero, 1, [color, color.withValues(alpha: 0.75), color.withValues(alpha: 0.45)], const [0, 0.45, 1]);
     final path = _rayPaths[n] ??= () {
       final p = Path();
       for (var j = 0; j < n; j++) {
-        final angle = (j + 1) * 2 * pi / n, l = j.isOdd ? 0.72 : 1.0;
-        final c = cos(angle), s = sin(angle), side = l * 0.075;
+        final angle = (j + 1) * 2 * pi / n;
+        final c = cos(angle), s = sin(angle), side = j.isOdd ? 0.045 : 0.085;
         p
           ..moveTo(0, 0)
-          ..lineTo(c * l + s * side, s * l - c * side)
-          ..lineTo(c * l - s * side, s * l + c * side)
+          ..lineTo(c + s * side, s - c * side)
+          ..lineTo(c - s * side, s + c * side)
           ..close();
       }
       return p;
@@ -239,6 +239,8 @@ extension _BubbleScene on DiveGame {
     final calm = Feel.calmEffects ? 0.3 : 1.0;
     final s = min(w / 390, h / 700), half = w / 2 / s, up = h * 0.52 / s, down = h * 0.48 / s;
     final screen = Rect.fromLTRB(-half - 40, -up - 40, half + 40, down + 40);
+    // Jusqu'où vont les traits de lumière : plus loin que le coin de l'écran, même sur un grand écran secoué.
+    final reach = Offset(half + 40, max(up, down) + 40).distance;
     void veil(Color c, double a) {
       if (a > 0.01) canvas.drawRect(screen, Paint()..color = c.withValues(alpha: _unit(a)));
     }
@@ -271,10 +273,12 @@ extension _BubbleScene on DiveGame {
     }
     if (done) {
       if (rank >= 4) veil(_night, (0.3 + 0.2 * (rank - 4)) * _unit(k / 0.2));
+      // La rareté se voit à leur couleur, leur nombre et leur éclat ; à la fin, ils s'effacent en douceur.
       final spread = _back(k / 0.55), settle = 1 - 0.45 * _unit((k - 1.2) / 1.6), shine = bubbleTiers[rank].color;
-      _rays(canvas, at, shine, age * 0.5, 9 + rank * 2, (190.0 + rank * 75) * spread, (0.3 + rank * 0.07) * settle);
-      if (rank >= 3) _rays(canvas, at, shine, -age * 0.8, 7, (150.0 + rank * 60) * spread, 0.25 * settle);
-      if (rank >= 5) _rays(canvas, at, _white, -age * 1.6, 8, 520 * spread, 0.3 * settle);
+      final fade = settle * _unit(bubbleTotal(rank) + 0.6 - age);
+      _rays(canvas, at, shine, age * 0.5, 9 + rank * 2, reach * spread, (0.3 + rank * 0.06) * fade);
+      if (rank >= 3) _rays(canvas, at, shine, -age * 0.8, 7, reach * spread, 0.2 * fade);
+      if (rank >= 5) _rays(canvas, at, _white, -age * 1.6, 8, reach * spread, 0.2 * fade);
     }
 
     canvas.save();
@@ -294,9 +298,9 @@ extension _BubbleScene on DiveGame {
     if (!done) {
       _glow(canvas, at, radius * (1.7 + pulse * 0.4), color, 0.2 + 0.06 * i + charge * 0.3);
       if (top) {
-        _rays(canvas, at, color, age * 1.4, 12, 160 + 140 * p, 0.2 + 0.4 * p);
+        _rays(canvas, at, color, age * 1.4, 12, reach, 0.15 + 0.3 * p);
       } else {
-        _rays(canvas, at, next, age * 0.7, 9, radius * (1.2 + grow * 1.3), grow * 0.4 + pulse * 0.2);
+        _rays(canvas, at, next, age * 0.7, 9, reach, grow * 0.3 + pulse * 0.15);
       }
       _bubbleFish(canvas, f, fishAt, length, angle, 0.7 * charge, -up);
       _dot(canvas, at, radius, color, 0.13 + i * 0.015);
