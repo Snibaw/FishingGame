@@ -271,7 +271,7 @@ const _seats = [
 const _bustHeight = 185.0;
 
 /// Bateaux dont le bord (à la poupe, à la proue) ne se déduit pas de leur repère.
-const _gunwales = <String, (double, double)>{'sousmarin': (345, 355), 'viking': (344, 350), 'arene': (528, 510)};
+const _gunwales = <String, (double, double)>{'sousmarin': (345, 355), 'viking': (344, 336), 'arene': (528, 510)};
 
 /// Hauteur du bord de [boat], à la poupe et à la proue.
 (double, double) _gunwale(String boat) {
