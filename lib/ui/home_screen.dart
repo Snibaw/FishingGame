@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/bubble.dart';
 import '../lang.dart';
-import '../data/boss_stars.dart';
 import '../data/crew.dart';
 import '../data/endgame.dart';
 import '../data/features.dart';
