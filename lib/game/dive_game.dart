@@ -317,6 +317,9 @@ class SwimmingFish {
   /// Ammonite rentrée dans sa coquille (secondes restantes).
   double closedT = 0;
 
+  /// Après un coup sur la carapace, l'hameçon repart sans que ce poisson compte un choc (heure de fin).
+  double tapGrace = 0;
+
   /// Cocon : progression de l'évolution (null = pas de cocon).
   double? cocoon;
 
@@ -383,6 +386,7 @@ class SwimmingFish {
     shell = 0;
     crack = 0;
     closedT = 0;
+    tapGrace = 0;
     cocoon = null;
     carrier = null;
     rideDx = 0;
@@ -1842,6 +1846,7 @@ class DiveGame extends FlameGame {
         final touching = mouthHit || f.bodyContains(hookX, hookY);
         if (touching && hookCooldown <= 0 && !_ghost && (f.closedT > 0 || f.shell > 0)) {
           hookCooldown = 0.45;
+          f.tapGrace = clock + 0.45;
           bounceVy = -bounceSpeed * 0.8;
           bounceVx = (hookX < f.x ? -1 : 1) * 120;
           f.touched = true;
@@ -1852,6 +1857,7 @@ class DiveGame extends FlameGame {
             f.shell--;
             f.crack = 0.4;
             if (f.shell == 0) {
+              f.closedT = 0;
               _floaters.add(_Floater(tr('Carapace percée !', 'Shell broken!'), hookX, hookY - 28, const Color(0xFFFFF3E0), big: true));
               _shellEcho(f);
             } else {
@@ -1866,7 +1872,7 @@ class DiveGame extends FlameGame {
         _hookFish(f);
         return;
       }
-      if (bumpTimer <= 0 && !boosts.busy && f.bodyContains(hookX, hookY)) {
+      if (bumpTimer <= 0 && !boosts.busy && clock >= f.tapGrace && f.bodyContains(hookX, hookY)) {
         // Turbo et pilote automatique : on traverse sans choc.
         if (_ghost || _powerOn('pilote_auto')) continue;
         if (_absorbHit()) {
@@ -2207,7 +2213,8 @@ class DiveGame extends FlameGame {
     // L'ammonite rentre dans sa coquille quand l'hameçon arrive par devant.
     if (shellSpecies.contains(f.s.id)) {
       if (f.closedT > 0) f.closedT -= dt;
-      if (descending && toHook.dx * f.dir > 0 && dist < f.len * 0.5 + 70) f.closedT = 1.1;
+      // Coquille percée, elle ne se referme plus : sa bouche est devant, on ne pourrait jamais l'accrocher.
+      if (f.shell > 0 && descending && toHook.dx * f.dir > 0 && dist < f.len * 0.5 + 70) f.closedT = 1.1;
     }
     // Cocon : il évolue si l'hameçon reste près de lui (le frein aide).
     if (f.cocoon != null) {
