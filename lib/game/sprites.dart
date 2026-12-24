@@ -19,6 +19,13 @@ class Sprites {
   static ui.Image? anvil, hammer;
   static final Map<String, ui.Image> fish = {};
 
+  /// Morceaux de boss dessinés à part (assets/sprites/parts) : le serpent, le tentacule, les pinces et le rostre.
+  static final Map<String, ui.Image> parts = {};
+  static const _parts = [
+    'serpent_tete', 'serpent_tete_ouverte', 'serpent_corps', 'serpent_queue', 'serpent_nageoire', //
+    'tentacule', 'pince_ouverte', 'pince_fermee', 'rostre',
+  ];
+
 
   /// Position de la bouche de chaque poisson, en pixels de l'image.
   static final Map<String, ui.Offset> fishMouth = {};
@@ -188,6 +195,10 @@ class Sprites {
       for (final n in _diveIcons)
         _image('assets/ui/icons/$n.webp').then((i) {
           if (i != null) icons[n] = i;
+        }),
+      for (final n in _parts)
+        _image('assets/sprites/parts/$n.webp').then((i) {
+          if (i != null) parts[n] = i;
         }),
       _image('assets/sprites/forge/anvil.webp').then((i) => anvil = i),
       _image('assets/sprites/forge/hammer.webp').then((i) => hammer = i),

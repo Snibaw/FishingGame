@@ -564,20 +564,66 @@ class _StrokeFight extends _HuntFight {
     }
   }
 
-  /// Jörmungandr : son corps fait le tour de l'écran, sa tête rejoint presque sa queue.
+  /// Jörmungandr : son corps fait le tour de l'écran, sa tête rejoint presque sa queue. La tête, un morceau de
+  /// corps répété, la queue et les nageoires sont des images ; le corps et la queue sont pliés le long de l'anneau.
   void _drawSerpent(Canvas canvas, Offset c) {
-    const steps = 96;
-    final head = _turn * 1.0 - 0.35;
-    Offset at(double a) => c + Offset(cos(a) * (_ring.width + 3 * sin(a * 6 + t * 4)), sin(a) * (_ring.height + 3 * cos(a * 5 + t * 4)));
-    double angle(int i) => head - i / steps * 5.55;
-    double radius(int i) => 29 * (1 - 0.8 * pow(i / steps, 2.4));
-    // En Apex, le corps a le même halo de braise que la tête.
+    g._bossPose = _BossPose.of(canvas.getTransform(), c, _len * 0.76, 1, 0);
+    if (g._hideBoss) return;
+    final body = g._part('serpent_corps'), tail = g._part('serpent_queue'), fin = g._part('serpent_nageoire');
+    final open = _slash > 0 || shake > 0 || (g._apexBoss && sin(t * 2.2) > 0.55);
+    final headName = open ? 'serpent_tete_ouverte' : 'serpent_tete';
+    final head = g._part(headName);
+    if (body == null || tail == null || fin == null || head == null) return;
+
+    Offset at(double a) => c + Offset(cos(a) * (_ring.width + 2 * sin(a * 6 + t * 4)), sin(a) * (_ring.height + 2 * cos(a * 5 + t * 4)));
+    Offset heading(double a) {
+      final d = at(a + 0.004) - at(a - 0.004);
+      return d / d.distance;
+    }
+
+    // Le tour de l'anneau, de la tête vers la queue : les angles et la distance parcourue.
+    final a0 = _turn - 0.35;
+    const n = 220;
+    final angles = [for (var i = 0; i <= n; i++) a0 - i * 2 * pi / n];
+    final along = [0.0];
+    for (var i = 1; i <= n; i++) {
+      along.add(along.last + (at(angles[i]) - at(angles[i - 1])).distance);
+    }
+    double angleAt(double s) {
+      var i = 1;
+      while (i < n && along[i] < s) {
+        i++;
+      }
+      return angles[i - 1] + (angles[i] - angles[i - 1]) * (s - along[i - 1]) / (along[i] - along[i - 1]);
+    }
+
+    final hs = _ring.width / 555; // échelle de la tête : elle s'accorde à la taille de l'anneau
+    final thick = _ring.width * 29 / 144, thin = _ring.width * 22 / 144;
+    double radius(double s) {
+      final x = (s / 130).clamp(0.0, 1.0);
+      return thick + (thin - thick) * x * x * (3 - 2 * x);
+    }
+
+    final length = along.last - 850 * hs; // la tête occupe le reste du tour
+    final kx = thin / 58; // 58 : demi-épaisseur du corps dans son image
+    final tailStart = length - tail.width * kx;
+
+    // Le point, et sa normale vers l'extérieur, à la distance [s] du cou. Avant le cou, tout droit sous la tête.
+    (Offset, Offset) spot(double s) {
+      final a = s < 0 ? a0 : angleAt(s);
+      final d = heading(a);
+      return (s < 0 ? at(a0) - d * s : at(a), Offset(d.dy, -d.dx));
+    }
+
+    final samples = [for (var s = -14.0; s < length; s += 6) s, length];
     if (g._apexBoss) {
+      // Le même halo de braise que la tête, tout le long du corps.
       final left = <Offset>[], right = <Offset>[];
-      for (var i = 0; i <= steps; i += 2) {
-        final p = at(angle(i)), out = p - c, n = out / out.distance, r = radius(i) + 12;
-        left.add(p + n * r);
-        right.add(p - n * r);
+      for (final s in samples) {
+        if (s > length - 30) break;
+        final (p, out) = spot(s);
+        left.add(p + out * (radius(s) + 12));
+        right.add(p - out * (radius(s) + 12));
       }
       canvas.drawPath(
           Path()..addPolygon([...left, ...right.reversed], true),
@@ -585,41 +631,52 @@ class _StrokeFight extends _HuntFight {
             ..color = const Color(0xFFFF2A1A).withValues(alpha: 0.75 + 0.25 * sin(g.clock * 9))
             ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9));
     }
-    // Contour et nageoire, corps, ventre clair, puis ses taches lumineuses.
-    final fin = Paint()..color = g._furious(const Color(0xFF58B7C9));
-    for (var i = steps; i >= 0; i -= 2) {
-      final p = at(angle(i)), out = p - c, r = radius(i);
-      final n = out / out.distance, side = Offset(-n.dy, n.dx);
-      canvas.drawPath(
-          Path()
-            ..moveTo((p + n * (r - 4) + side * 9).dx, (p + n * (r - 4) + side * 9).dy)
-            ..lineTo((p + n * (r + 13) - side * 6).dx, (p + n * (r + 13) - side * 6).dy)
-            ..lineTo((p + n * (r - 4) - side * 9).dx, (p + n * (r - 4) - side * 9).dy)
-            ..close(),
-          fin);
+    final headBox = Rect.fromLTWH(-70, -313, head.width.toDouble(), head.height.toDouble());
+    final neck = at(a0), turn = heading(a0).direction + 0.47; // 0,47 : la pente du cou dans le dessin
+    void onNeck(void Function() draw) {
+      canvas.save();
+      canvas.translate(neck.dx, neck.dy);
+      canvas.rotate(turn);
+      canvas.scale(hs);
+      draw();
+      canvas.restore();
     }
-    for (final (grow, shift, color) in const [(3.0, 0.0, Color(0xFF07182A)), (0.0, 0.0, Color(0xFF2C5873)), (-8.0, -0.24, Color(0xFF4A8CA3))]) {
-      final paint = Paint()..color = g._furious(color);
-      for (var i = steps; i >= 0; i--) {
-        final p = at(angle(i)), out = p - c, r = radius(i);
-        canvas.drawCircle(p + out / out.distance * r * shift, max(2, r + grow), paint);
+
+    // Le halo de la tête passe sous le corps, pour ne pas marquer la coupe du cou.
+    if (g._apexBoss) onNeck(() => drawImageGlow(canvas, headName, head, headBox, color: const Color(0xFFFF2A1A)));
+
+    // Les nageoires, sous le corps, qui battent.
+    for (final s in [110.0, length * 0.55]) {
+      final (p, out) = spot(s);
+      final root = p - out * radius(s) * 0.55;
+      canvas.save();
+      canvas.translate(root.dx, root.dy);
+      canvas.rotate(heading(angleAt(s)).direction + sin(t * 5 + s) * 0.25);
+      canvas.scale(hs * 0.75);
+      canvas.drawImage(fin, const Offset(-150, -25), Paint()..filterQuality = FilterQuality.medium);
+      canvas.restore();
+    }
+
+    // Un ruban le long de l'anneau, texturé par [img] : [u] donne la colonne de l'image à la distance s, [mid] et
+    // [half] la ligne de l'échine et sa demi-épaisseur.
+    void ribbon(Image img, TileMode tile, double from, double to, double Function(double s) u, double mid, double half) {
+      final points = <Offset>[], uvs = <Offset>[];
+      for (final s in [from, for (final s in samples) if (s > from && s < to) s, to]) {
+        final (p, out) = spot(s);
+        final k = radius(s) / half;
+        points.addAll([p + out * (mid * k), p - out * ((img.height - mid) * k)]);
+        uvs.addAll([Offset(u(s), 0), Offset(u(s), img.height.toDouble())]);
       }
+      final mesh = Vertices(VertexMode.triangleStrip, points, textureCoordinates: uvs);
+      final paint = Paint()
+        ..shader = ImageShader(img, tile, TileMode.clamp, Float64List.fromList([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+            filterQuality: FilterQuality.medium);
+      canvas.drawVertices(mesh, BlendMode.srcOver, paint);
+      mesh.dispose();
     }
-    for (var i = 5; i < steps; i += 5) {
-      final p = at(angle(i)), r = radius(i);
-      canvas.drawCircle(p, r * 0.62, Paint()..shader = Gradient.radial(p, r * 0.62, [g._furious(const Color(0xFFD9FFEE)), g._furious(const Color(0xCC5CF2AE)), g._furious(const Color(0x005CF2AE))], const [0, 0.35, 1]));
-    }
-    // La tête du dessin, coupée au cou, prolonge le corps.
-    final len = _len * 0.76;
-    final box = Size(len, len * fishHeightRatio(fish.s));
-    final neck = Offset(box.width * 0.05, -box.height * 0.27);
-    final p = at(head);
-    canvas.save();
-    canvas.translate(p.dx, p.dy);
-    canvas.rotate((at(head + 0.06) - p).direction - 0.2);
-    canvas.translate(-neck.dx, -neck.dy);
-    canvas.clipRect(Rect.fromLTRB(neck.dx, -box.height, box.width, box.height * 0.04));
-    g._drawBossFish(canvas, fish.s, Offset.zero, length: len, variant: fish.variant, showMouth: false);
-    canvas.restore();
+
+    ribbon(body, TileMode.repeated, -14, tailStart, (s) => (tailStart - s) / kx, 98, 58);
+    ribbon(tail, TileMode.clamp, tailStart, length, (s) => tail.width - (s - tailStart) / kx, 90, 66);
+    onNeck(() => canvas.drawImage(head, headBox.topLeft, Paint()..filterQuality = FilterQuality.medium));
   }
 }

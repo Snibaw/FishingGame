@@ -414,6 +414,20 @@ Image _glowImage(String id, Image img) {
   return out;
 }
 
+/// Le même contour autour d'une image posée dans [dest] (les morceaux de boss). [key] la désigne pour le cache.
+void drawImageGlow(Canvas canvas, String key, Image img, Rect dest, {required Color color, double alpha = 0.8}) {
+  final glow = _glowImage(key, img);
+  canvas.drawImageRect(
+    glow,
+    Rect.fromLTWH(0, 0, glow.width.toDouble(), glow.height.toDouble()),
+    Rect.fromCenter(center: dest.center, width: dest.width * _glowW, height: dest.height * _glowH),
+    Paint()
+      ..color = Color.fromRGBO(255, 255, 255, alpha.clamp(0.0, 1.0))
+      ..colorFilter = ColorFilter.mode(color.withValues(alpha: 1), BlendMode.modulate)
+      ..filterQuality = FilterQuality.low,
+  );
+}
+
 /// Contour lumineux qui épouse la forme du poisson (raretés, variantes), à sa taille.
 void drawFishGlow(Canvas canvas, Species s, Offset center,
     {required double length, double dir = 1, required Color color, double alpha = 0.8}) {

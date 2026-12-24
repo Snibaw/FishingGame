@@ -925,21 +925,16 @@ class _BossFight implements _Fight {
   /// Deux pinces fermées sur le point : il faut attendre qu'elles s'ouvrent.
   void _drawClaws(Canvas canvas, Offset at) {
     final k = min(1.0, min((t % 3 - 2) / 0.12, (3 - t % 3) / 0.12));
+    final claw = g._part(k > 0.85 ? 'pince_fermee' : 'pince_ouverte');
+    if (claw == null) return;
+    final size = Size(60, 60 * claw.height / claw.width);
     for (final d in const [-1.0, 1.0]) {
       canvas.save();
-      canvas.translate(at.dx + d * (34 - 14 * k), at.dy);
-      canvas.scale(d, 1);
-      canvas.rotate(0.35 - 0.35 * k);
-      final claw = Path()
-        ..moveTo(26, 14)
-        ..quadraticBezierTo(24, -30, -4, -32)
-        ..quadraticBezierTo(-22, -26, -20, -4)
-        ..quadraticBezierTo(-8, -14, 0, -6)
-        ..quadraticBezierTo(-10, 4, -18, 8)
-        ..quadraticBezierTo(-10, 30, 26, 14)
-        ..close();
-      canvas.drawPath(claw, Paint()..color = g._furious(Color.lerp(fish.s.color, const Color(0xFFD84315), 0.35)!));
-      canvas.drawPath(claw, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFF3E1408));
+      canvas.translate(at.dx + d * (38 - 16 * k), at.dy);
+      canvas.scale(-d, 1); // le dessin pince vers la droite
+      canvas.rotate(0.3 * k - 0.3);
+      canvas.drawImageRect(claw, Offset.zero & Size(claw.width.toDouble(), claw.height.toDouble()),
+          Rect.fromCenter(center: Offset.zero, width: size.width, height: size.height), Paint()..filterQuality = FilterQuality.medium);
       canvas.restore();
     }
   }
@@ -948,16 +943,15 @@ class _BossFight implements _Fight {
   void _drawSword(Canvas canvas, double w) {
     final y = _swordY;
     // Un peu transparent : on doit voir où en est le cercle qu'on touche au travers.
-    canvas.saveLayer(Rect.fromLTRB(-12, y - 20, w + 8, y + 20), Paint()..color = const Color(0xB3FFFFFF));
-    final blade = Path()
-      ..moveTo(-10, y - 17)
-      ..lineTo(w * 0.8, y - 8)
-      ..lineTo(w + 6, y)
-      ..lineTo(w * 0.8, y + 8)
-      ..lineTo(-10, y + 17)
-      ..close();
-    canvas.drawPath(blade, Paint()..shader = Gradient.linear(Offset(0, y - 17), Offset(0, y + 17), const [Color(0xFFECEFF1), Color(0xFF90A4AE), Color(0xFF546E7A)], const [0, 0.5, 1]));
-    canvas.drawPath(blade, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFF0B2B36));
+    canvas.saveLayer(Rect.fromLTRB(-12, y - 60, w + 8, y + 60), Paint()..color = const Color(0xB3FFFFFF));
+    final sword = g._part('rostre');
+    if (sword != null) {
+      final width = w + 46, height = width * sword.height / sword.width;
+      canvas.translate(0, y);
+      canvas.rotate(0.058); // le dessin monte un peu vers la pointe
+      canvas.drawImageRect(sword, Offset.zero & Size(sword.width.toDouble(), sword.height.toDouble()),
+          Rect.fromLTWH(-40, -height * 0.39, width, height), Paint()..filterQuality = FilterQuality.medium);
+    }
     canvas.restore();
   }
 
@@ -972,21 +966,16 @@ class _BossFight implements _Fight {
 
   /// Un tentacule replié sur un coin de l'écran de combat.
   void _drawTentacle(Canvas canvas, double w, double h, int corner, double k) {
+    final arm = g._part('tentacule');
+    if (arm == null) return;
     canvas.save();
     canvas.translate(corner.isEven ? 0 : w, corner < 2 ? 150 : h);
     canvas.scale(corner.isEven ? 1 : -1, corner < 2 ? 1 : -1);
-    canvas.translate(-140 * (1 - k), 0);
-    Offset at(double s) => Offset(170 - 150 * s * s + sin(t * 1.6 + s * 5) * 8, 20 + 300 * s * (1 - 0.25 * s));
-    for (final edge in const [true, false]) {
-      for (var i = 0; i <= 26; i++) {
-        final s = i / 26, r = 54 * (1 - 0.35 * s) + (edge ? 4 : 0);
-        canvas.drawCircle(at(s), r, Paint()..color = edge ? const Color(0xFF1B0B16) : g._furious(Color.lerp(fish.s.color, const Color(0xFF3A1230), 0.35)!));
-      }
-    }
-    for (var i = 1; i < 12; i++) {
-      final s = i / 12;
-      canvas.drawCircle(at(s) + Offset(26 * (1 - 0.3 * s), 0), 9 * (1 - 0.3 * s), Paint()..color = g._furious(Color.lerp(fish.s.belly, const Color(0xFFFFFFFF), 0.25)!));
-    }
+    canvas.translate(-360 * (1 - k), 20);
+    canvas.rotate(0.6 + sin(t * 1.6) * 0.06);
+    canvas.scale(250 / arm.width);
+    // Sa base, coupée net, reste hors de l'écran.
+    canvas.drawImage(arm, Offset(-60, -arm.height * 0.42), Paint()..filterQuality = FilterQuality.medium);
     canvas.restore();
   }
 

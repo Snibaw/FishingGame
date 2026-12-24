@@ -13,6 +13,27 @@ extension _ApexRage on DiveGame {
   /// La couleur d'un morceau de boss dessiné par le code : en Apex, il rougit comme le reste.
   Color _furious(Color c) => _apexBoss ? Color.lerp(c, const Color(0xFFFF3A22), 0.32)! : c;
 
+  /// Un morceau de boss en image, rougi en Apex. La version rouge est faite une seule fois.
+  Image? _part(String name) {
+    final img = Sprites.parts[name];
+    if (img == null || !_apexBoss) return img;
+    return _reddened[img] ??= () {
+      final rec = PictureRecorder();
+      Canvas(rec).drawImage(img, Offset.zero, Paint()..colorFilter = _toRed);
+      return rec.endRecording().toImageSync(img.width, img.height);
+    }();
+  }
+
+  static final Expando<Image> _reddened = Expando();
+
+  /// Deux tiers de rouge selon la clarté du dessin, un tiers de ses couleurs : les détails restent lisibles.
+  static const _toRed = ColorFilter.matrix([
+    0.633, 0.556, 0.104, 0, 29, //
+    0.074, 0.496, 0.027, 0, 0, //
+    0.055, 0.107, 0.370, 0, 0, //
+    0, 0, 0, 1, 0,
+  ]);
+
   void _startRage() {
     _rageIn = length;
     _roared = false;

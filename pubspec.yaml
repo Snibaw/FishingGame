@@ -41,6 +41,7 @@ flutter:
     - assets/sprites/forge/
     - assets/sprites/hazards/
     - assets/sprites/hooks/
+    - assets/sprites/parts/
     - assets/sprites/mascots/
     - assets/sprites/persos/
     - assets/sprites/rods/
