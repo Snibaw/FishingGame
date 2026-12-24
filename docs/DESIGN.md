@@ -187,7 +187,8 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   l'ascension. Un seul écran des boss (carte du bestiaire, port,
   route), une grande carte par boss avec sa tranche de profondeur : coche verte s'il est battu depuis la dernière
   ascension, rouge s'il l'est en Apex, ses trois étoiles, l'entraînement sans récompense d'un boss déjà rencontré, et le
-  défilé en bas.
+  défilé en bas. Les deux compteurs du haut (sceaux vert et rouge) comptent les boss différents battus depuis
+  toujours, en normal et en Apex ; seules les coches des cartes repartent à l'ascension.
 - **Hameçons :** douze apparences, sans effet sur le jeu. Quatre viennent avec le bateau du même thème, six se gagnent en
   jouant (table `HookSkin` de `lib/data/endgame.dart`).
 - **Cannes :** vingt-trois, sans effet sur le jeu, portées avec n'importe quel personnage et bateau : celles des thèmes

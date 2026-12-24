@@ -278,6 +278,20 @@ class Player extends ChangeNotifier {
   final Set<String> trophyBosses = {};
   final Set<String> trophyApexBosses = {};
 
+  /// Palmarès des boss depuis toujours, pour l'affichage seulement : les trophées (notés à l'ascension) et ce
+  /// cycle, plus ce que disent le bestiaire et les étoiles d'une partie d'avant les trophées.
+  Set<String> get everBeatenBosses => {
+        ...trophyBosses,
+        ...bossesBeaten,
+        for (final id in bestiary.keys)
+          if (id != skeletonId && speciesById(id).boss) id,
+        for (final e in bossStars.entries)
+          if (e.value & BossStar.beaten.bit != 0) e.key,
+      };
+
+  /// Idem en Apex. Les victoires d'un cycle clos avant les trophées (20/12) n'ont laissé aucune trace.
+  Set<String> get everBeatenApexBosses => {...trophyApexBosses, ...apexBossesBeaten};
+
   /// Score « Boss vaincus » : 1 par boss unique + 1 par boss Apex unique (max = nb boss × 2).
   int get uniqueBossesScore =>
       {...trophyBosses, ...bossesBeaten}.length + {...trophyApexBosses, ...apexBossesBeaten}.length;

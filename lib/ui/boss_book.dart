@@ -68,6 +68,7 @@ class _BossPageState extends State<_BossPage> {
               final wanted = _world ?? widget.world ?? player.world;
               final w = worlds.contains(wanted) ? wanted : worlds.first;
               final all = [for (final w in worlds) ..._bosses(w)];
+              final ever = player.everBeatenBosses, everApex = player.everBeatenApexBosses;
               final names = [tr('Mer', 'Sea'), tr('Préhist.', 'Prehist.'), tr('Volcans', 'Volcanoes'), 'Astral'];
               return Column(children: [
                 Padding(
@@ -88,13 +89,13 @@ class _BossPageState extends State<_BossPage> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
                     child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                      _Count('coche_verte', all.where((b) => player.bossesBeaten.contains(b.id)).length, all.length),
+                      _Count('palmares_vert', all.where((b) => ever.contains(b.id)).length, all.length),
                       // Les étoiles du monde affiché.
                       () {
                         final (got, max) = player.bossStarsOf(w, sunken: widget.sunken);
                         return BossStarCount(got, max);
                       }(),
-                      _Count('coche_rouge', all.where((b) => player.apexBossesBeaten.contains(b.id)).length, all.length),
+                      _Count('palmares_rouge', all.where((b) => everApex.contains(b.id)).length, all.length),
                     ]),
                   ),
                 if (worlds.length > 1)
@@ -126,7 +127,8 @@ class _BossPageState extends State<_BossPage> {
   }
 }
 
-/// « (coche) 26/40 »
+/// « (sceau) 26/40 » : les boss battus depuis toujours. Un autre dessin que les coches des cartes, qui ne valent
+/// que pour l'ascension en cours.
 class _Count extends StatelessWidget {
   const _Count(this.icon, this.got, this.all);
   final String icon;
@@ -137,7 +139,7 @@ class _Count extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(5, 3, 12, 3),
         decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(22), border: Border.all(color: Sea.border, width: 2.5)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          GameIcon(icon, size: 26),
+          GameIcon(icon, size: 30),
           const SizedBox(width: 6),
           Text('$got/$all', style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16)),
         ]),
@@ -231,7 +233,7 @@ class _BossCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = boss.world;
     final beaten = player.bossesBeaten.contains(boss.id), apex = player.apexBossesBeaten.contains(boss.id);
-    final met = test || beaten || player.bossStars.containsKey(boss.id) || player.trophyBosses.contains(boss.id);
+    final met = test || beaten || player.bossStars.containsKey(boss.id) || player.trophyBosses.contains(boss.id) || player.bestiary.containsKey(boss.id);
     final ladder = bossLadderOf(w);
     final i = ladder.indexOf(boss);
     final from = i <= 0 ? 0 : ladder[i - 1].minDepth.round() + 1;
