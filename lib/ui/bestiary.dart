@@ -103,9 +103,9 @@ class _BestiaryPageState extends State<_BestiaryPage> {
     for (var w = 0; w < Player.playableWorlds; w++)
       if (w == 0 || player.ascensions >= Player.worldAscensions[w] || player.bestiary.keys.any((id) => speciesById(id).world == w)) w,
   ];
-  // On s'ouvre toujours sur le premier monde, à la surface.
-  int _world = 0;
-  final PageController _pages = PageController();
+  // On s'ouvre sur le monde où le joueur se trouve ; la carte des boss reprend celui qu'on regarde.
+  late int _world = _worlds.contains(player.world) ? player.world : 0;
+  late final PageController _pages = PageController(initialPage: _worlds.indexOf(_world));
   final _spot = _Spot();
 
   @override
