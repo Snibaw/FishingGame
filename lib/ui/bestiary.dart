@@ -58,8 +58,6 @@ Widget _count(int got, int total, double size) => Text('$got / $total',
 List<Species> _speciesIn(Player player, Zone z) {
   final list = allSpecies.where((s) => s.world == z.world && Zone.at(s.boss ? s.minDepth - 1 : s.minDepth, s.world) == z).toList()
     ..sort((a, b) => a.boss != b.boss ? (a.boss ? 1 : -1) : a.minDepth.compareTo(b.minDepth));
-  // Le boss errant n'a pas de région : il est rangé avec la première.
-  if (z == Zone.lagon) list.add(skeletonBoss);
   return [
     for (final s in list)
       if (s.minDepth < abyssDepth || player.abyssUnlockedOf(z.world) || player.bestiary.containsKey(s.id)) s
@@ -293,6 +291,8 @@ class _RegionsState extends State<_Regions> {
     final zones = _zonesOf(player, widget.world);
     final lists = [for (final z in zones) _speciesIn(player, z)];
     final heights = [for (final l in lists) _headH + ((l.length + 1) ~/ 2) * _tileH + _gap];
+    // Sous la dernière région : le boss errant, à part et hors du compte, car presque personne ne l'a au début.
+    const errantH = _headH + _tileH + _gap;
     var top = 0.0;
     _offsets = [
       for (final h in heights) (top += h) - h,
@@ -322,7 +322,7 @@ class _RegionsState extends State<_Regions> {
                   final spot = widget.spot;
                   final i = min(spot.zone, zones.length - 1);
                   final at = _offsets[i] + (i == spot.zone ? min(spot.delta, heights[i] - 1) : 0);
-                  final end = max(_offsets.last, _offsets.last + heights.last - box.maxHeight);
+                  final end = max(_offsets.last, _offsets.last + heights.last + errantH - box.maxHeight);
                   _scroll = ScrollController(initialScrollOffset: min(at, end), keepScrollOffset: false)..addListener(_follow);
                   WidgetsBinding.instance.addPostFrameCallback((_) => _highlight());
                 }
@@ -330,10 +330,24 @@ class _RegionsState extends State<_Regions> {
                 return ListView.builder(
                   controller: _scroll,
                   // La dernière région peut, elle aussi, monter jusqu'en haut.
-                  padding: EdgeInsets.only(bottom: max(0.0, box.maxHeight - heights.last)),
-                  itemCount: zones.length,
-                  itemExtentBuilder: (i, _) => i < heights.length ? heights[i] : null,
+                  padding: EdgeInsets.only(bottom: max(0.0, box.maxHeight - heights.last - errantH)),
+                  itemCount: zones.length + 1,
+                  itemExtentBuilder: (i, _) => i < heights.length ? heights[i] : (i == heights.length ? errantH : null),
                   itemBuilder: (context, i) {
+                    if (i == zones.length) {
+                      return Column(children: [
+                        SizedBox(
+                          height: _headH,
+                          child: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(tr('Boss errant · très rare', 'Wandering boss · very rare'), style: _serif(14, const Color(0xFFFFF3C9))),
+                            ),
+                          ),
+                        ),
+                        SizedBox(width: tileW, height: _tileH, child: _Tile(player: player, species: skeletonBoss)),
+                      ]);
+                    }
                     final z = zones[i];
                     return Column(children: [
                       SizedBox(
@@ -366,6 +380,22 @@ class _RegionsState extends State<_Regions> {
                         _scroll?.animateTo(_offsets[i], duration: const Duration(milliseconds: 350), curve: Curves.easeInOut);
                       },
                       child: _mini(player, zones[i], lists[i], i == _current),
+                    ),
+                  ),
+                // Le boss errant vient d'être pris : une pastille y mène, tout en bas.
+                if (_fresh(player, skeletonBoss))
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      Feel.select();
+                      _scroll?.animateTo(_scroll!.position.maxScrollExtent, duration: const Duration(milliseconds: 350), curve: Curves.easeInOut);
+                    },
+                    child: const SizedBox(
+                      height: 40,
+                      child: Stack(alignment: Alignment.center, children: [
+                        FishIcon(species: skeletonBoss, size: 44, silhouette: true),
+                        Positioned(right: 4, top: 0, child: _redDot),
+                      ]),
                     ),
                   ),
               ]),
@@ -628,7 +658,9 @@ class _SpeciesPagesState extends State<_SpeciesPages> {
     final list = [
       for (final z in _zonesOf(player, widget.first.world))
         for (final s in _speciesIn(player, z))
-          if (s.id == widget.first.id || player.bestiary[s.id]?.claimed == true) s
+          if (s.id == widget.first.id || player.bestiary[s.id]?.claimed == true) s,
+      // Le boss errant vient après toutes les régions.
+      if (widget.first.id == skeletonId || player.bestiary[skeletonId]?.claimed == true) skeletonBoss
     ];
     return list.any((s) => s.id == widget.first.id) ? list : [widget.first];
   }();
