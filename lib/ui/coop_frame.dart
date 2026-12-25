@@ -56,8 +56,8 @@ class _CoopFrameState extends State<CoopFrame> {
         builder: (context, _) {
           final room = lobby.room;
           final seats = room != null
-              ? [for (final m in room.mates) (m.name, m.character, m.here)]
-              : [for (final (name, face) in crew.coop?.players ?? const <(String, String)>[]) (name, face, true)];
+              ? [for (final m in room.mates) (m.name, m.character, m.here, m.asleep)]
+              : [for (final (name, face, asleep) in crew.coop?.players ?? const <(String, String, bool)>[]) (name, face, true, asleep)];
           final playing = room != null ? room.phase == CoopPhase.run || room.phase == CoopPhase.lost || room.diving != null : (crew.coop?.playing ?? false);
           final me = room?.me;
           return Container(
@@ -79,7 +79,7 @@ class _CoopFrameState extends State<CoopFrame> {
                             ? (room != null
                                 ? () => inviteToCoop(context)
                                 : (playing ? null : () => lobby.join(widget.player)))
-                            : (seat.$1 == me ? lobby.leave : (room != null && room.lead && seat.$3 ? () => _promote(room, seat.$1) : null)),
+                            : (seat.$1 == me ? lobby.leave : (room != null && room.lead && seat.$3 && !seat.$4 ? () => _promote(room, seat.$1) : null)),
                         child: Portrait(
                           size: size,
                           face: seat?.$2,
@@ -88,6 +88,7 @@ class _CoopFrameState extends State<CoopFrame> {
                               : (seat.$1 == me ? tr('Toi', 'You') : seat.$1),
                           chief: seat != null && i == 0,
                           off: seat != null && !seat.$3,
+                          asleep: seat != null && seat.$4,
                           leave: seat != null && seat.$1 == me,
                           locked: locked,
                         ),

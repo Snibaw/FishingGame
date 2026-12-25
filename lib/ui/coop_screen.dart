@@ -139,7 +139,8 @@ class _CoopScreenState extends State<CoopScreen> {
 
   /// En un mot, ce que fait un membre du groupe. Null : rien à dire.
   String? _doing(CoopMate m) {
-    if (m.name == room.me) return null;
+    // Endormi : le « Zzz » du portrait le dit.
+    if (m.name == room.me || m.asleep) return null;
     if (!m.here) return tr('Absent', 'Away');
     // Dit par le groupe lui-même : tout de suite, sans attendre le signe de vie.
     if (m.doing == 'report') return tr('Bilan', 'Results');
@@ -437,7 +438,7 @@ class _CoopScreenState extends State<CoopScreen> {
     final m = i < room.mates.length ? room.mates[i] : null;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: m == null ? () => inviteToCoop(context) : (room.lead && m.name != room.me && m.here ? () => _promote(m.name) : null),
+      onTap: m == null ? () => inviteToCoop(context) : (room.lead && m.name != room.me && m.here && !m.asleep ? () => _promote(m.name) : null),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Portrait(
           size: size,
@@ -445,7 +446,8 @@ class _CoopScreenState extends State<CoopScreen> {
           label: m == null ? tr('Inviter', 'Invite') : (m.name == room.me ? tr('Toi', 'You') : m.name),
           chief: m != null && i == 0,
           // Grisé : parti, ou pas sur cet écran.
-          off: m != null && (!m.here || !m.on),
+          off: m != null && !m.asleep && (!m.here || !m.on),
+          asleep: m?.asleep ?? false,
         ),
         const SizedBox(height: 3),
         // Toujours la même hauteur : les portraits ne bougent pas.
@@ -619,11 +621,11 @@ class _CoopScreenState extends State<CoopScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text(tr('En attente de', 'Waiting for'), style: gameText(17, Colors.white)),
             FittedBox(fit: BoxFit.scaleDown, child: Text(chief.name, style: gameText(26, Colors.white))),
-            if (chief.doing.isNotEmpty) Text(_doing(chief)!, style: gameText(16, Colors.white)),
+            if (chief.doing.isNotEmpty && !chief.asleep) Text(_doing(chief) ?? '', style: gameText(16, Colors.white)),
           ]),
         ),
         const SizedBox(width: 10),
-        Portrait(face: chief.character, size: 68, chief: true),
+        Portrait(face: chief.character, size: 68, chief: true, asleep: chief.asleep),
       ]),
     );
   }

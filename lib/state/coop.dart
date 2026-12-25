@@ -16,7 +16,8 @@ import 'online.dart';
 
 /// [on] : son écran coop est ouvert (sinon il se balade encore dans le jeu).
 /// [doing] : « report » (il lit son bilan), « shop », « rod », ou vide.
-typedef CoopMate = ({String name, String character, int next, int won, bool here, bool on, String doing});
+/// [asleep] : téléphone en veille ou autre application ; il reste du groupe.
+typedef CoopMate = ({String name, String character, int next, int won, bool here, bool on, bool asleep, String doing});
 
 enum CoopPhase { joining, lobby, run, lost, won, closed }
 
@@ -41,6 +42,9 @@ class CoopRoom extends ChangeNotifier {
 
   /// Parti dans les menus sans quitter le groupe.
   bool _wandering = false;
+
+  /// Depuis quand mon téléphone dort (null : je suis là).
+  DateTime? _asleepAt;
 
   /// La dernière plongée du groupe suivie, et s'il a déjà pêché ensemble : gardés d'une visite de l'écran à l'autre.
   int seenDive = 0;
@@ -122,6 +126,7 @@ class CoopRoom extends ChangeNotifier {
   void _connect() {
     if (_gone) return;
     _heard?.cancel();
+    _ws?.sink.close();
     final site = Online.address;
     final uri = site.replace(scheme: site.scheme == 'http' ? 'ws' : 'wss', path: '/api/coop', queryParameters: {'avec': host, 'niveau': '$next', 'gagnes': '$won', 'langue': Lang.en ? 'en' : 'fr', 'hamecon': hookSkinName, 'trainee': trailSkinName, 'contenu': '$_content', if (crew) 'equipage': '1'});
     try {
@@ -142,6 +147,8 @@ class CoopRoom extends ChangeNotifier {
   void _cut(WebSocketChannel? ws) {
     if (_gone || phase == CoopPhase.closed || ws != null && ws != _ws) return;
     _ws = null;
+    // Endormi, le téléphone coupe souvent la liaison : on la refait au réveil, sans abandonner le groupe.
+    if (_asleepAt != null) return;
     _lostAt ??= DateTime.now();
     if (DateTime.now().difference(_lostAt!) > const Duration(seconds: 12)) {
       return _close(phase == CoopPhase.joining
@@ -222,7 +229,7 @@ class CoopRoom extends ChangeNotifier {
         diving = d is Map ? (by: d['by'] as String, n: (d['n'] as num).toInt(), names: (d['names'] as List?)?.cast<String>()) : null;
         mates = [
           for (final m in (j['players'] as List).cast<Map<String, dynamic>>())
-            (name: m['name'] as String, character: _face(m['look']), next: (m['next'] as num).toInt(), won: (m['won'] as num).toInt(), here: m['here'] == true, on: m['on'] != false, doing: m['doing'] as String? ?? ''),
+            (name: m['name'] as String, character: _face(m['look']), next: (m['next'] as num).toInt(), won: (m['won'] as num).toInt(), here: m['here'] == true, on: m['on'] != false, asleep: m['asleep'] == true, doing: m['doing'] as String? ?? ''),
         ];
         open = j['open'] == true;
         view.value = (j['view'] as num?)?.toDouble();
@@ -358,6 +365,26 @@ class CoopRoom extends ChangeNotifier {
     // La victoire est vue : au retour, c'est la carte.
     if (phase == CoopPhase.won) run = null;
     _say({'a': 'away'});
+  }
+
+  /// Le jeu passe derrière ([on]) ou revient : le groupe voit un « Zzz » au lieu d'une déconnexion.
+  void sleep(bool on) {
+    if (_gone || phase == CoopPhase.closed || on == (_asleepAt != null)) return;
+    if (on) {
+      _asleepAt = DateTime.now();
+      _retry?.cancel();
+      _say({'a': 'sleep', 'on': true});
+      return;
+    }
+    final long = DateTime.now().difference(_asleepAt!) > const Duration(seconds: 5);
+    _asleepAt = null;
+    _lostAt = null;
+    // Après un moment, la liaison peut être morte sans le dire : on la refait.
+    if (_ws == null || long) {
+      _connect();
+    } else {
+      _say({'a': 'sleep', 'on': false});
+    }
   }
 
   void pick(int level) => _say({'a': 'pick', 'level': level});

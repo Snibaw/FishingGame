@@ -71,7 +71,7 @@ String boostGains(Map<String, int> g) =>
 typedef CrewInvite = ({String id, String name, String by, int level});
 
 /// Le groupe de coop de l'équipage, tel que le serveur le voit : les places prises, et s'il est en partie.
-typedef CoopRoster = ({bool open, bool playing, List<(String, String)> players});
+typedef CoopRoster = ({bool open, bool playing, List<(String, String, bool)> players});
 
 /// Un message du chat d'équipage.
 typedef ChatLine = ({int id, String name, String text, int at, bool me});
@@ -323,7 +323,7 @@ class Crew extends ChangeNotifier {
         : (
             open: group['open'] == true,
             playing: group['playing'] == true,
-            players: [for (final p in (group['players'] as List).cast<Map<String, dynamic>>()) (p['name'] as String, wornSailor(null, p['look']))],
+            players: [for (final p in (group['players'] as List).cast<Map<String, dynamic>>()) (p['name'] as String, wornSailor(null, p['look']), p['asleep'] == true)],
           );
     giants = [for (final w in (c?['giants'] as List? ?? const [])) (w as num).toInt()];
     if (cached) return;

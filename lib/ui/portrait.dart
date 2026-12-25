@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../game/boat_painter.dart' show sailorBodies;
@@ -42,7 +44,7 @@ const _faces = <String, (double, double, double)>{
 };
 
 class Portrait extends StatelessWidget {
-  const Portrait({super.key, required this.face, this.size = 72, this.label, this.chief = false, this.online = false, this.off = false, this.leave = false, this.locked = false, this.ring});
+  const Portrait({super.key, required this.face, this.size = 72, this.label, this.chief = false, this.online = false, this.off = false, this.leave = false, this.locked = false, this.asleep = false, this.ring});
 
   /// Le marin montré. Null : la place est libre (silhouette grise et « + »).
   final String? face;
@@ -51,6 +53,9 @@ class Portrait extends StatelessWidget {
 
   /// [off] : hors ligne ou pas là, en gris.
   final bool chief, online, off, leave, locked;
+
+  /// Téléphone en veille ou autre application : visage assombri et « Zzz » qui monte.
+  final bool asleep;
 
   /// La couleur du tour ; turquoise sans elle.
   final Color? ring;
@@ -126,6 +131,14 @@ class Portrait extends StatelessWidget {
             ),
           ),
         ),
+        if (asleep && !empty) ...[
+          Positioned(
+            left: ring,
+            top: ring,
+            child: IgnorePointer(child: Container(width: size - ring * 2, height: size - ring * 2, decoration: const BoxDecoration(color: Color(0x66052338), shape: BoxShape.circle))),
+          ),
+          Positioned(left: -size * 0.1, top: -size * 0.24, child: IgnorePointer(child: _Zzz(size * 0.6))),
+        ],
         if (empty)
           Positioned(
             left: size * 0.31,
@@ -152,4 +165,48 @@ class Portrait extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// Trois « z » de plus en plus grands, qui s'élèvent l'un après l'autre.
+class _Zzz extends StatefulWidget {
+  const _Zzz(this.size);
+  final double size;
+
+  @override
+  State<_Zzz> createState() => _ZzzState();
+}
+
+class _ZzzState extends State<_Zzz> with SingleTickerProviderStateMixin {
+  late final _time = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat();
+
+  @override
+  void dispose() {
+    _time.dispose();
+    super.dispose();
+  }
+
+  Widget _letter(int i) {
+    final side = widget.size, font = side * (0.26 + i * 0.1);
+    // Chacun monte et s'efface un peu à son tour, sans jamais disparaître tout à fait.
+    final k = (_time.value - i * 0.18) % 1.0;
+    final style = gameText(font, Colors.white, height: 1);
+    return Positioned(
+      left: side * i * 0.27,
+      bottom: side * (i * 0.22 + 0.1 * sin(k * 2 * pi)),
+      child: Opacity(
+        opacity: 0.75 + 0.25 * sin(k * 2 * pi),
+        child: Stack(children: [
+          Text(i == 0 ? 'z' : 'Z', style: TextStyle(fontFamily: style.fontFamily, fontWeight: style.fontWeight, fontSize: font, height: 1, foreground: Paint()..style = PaintingStyle.stroke..strokeWidth = font * 0.22..color = Sea.tealShadow)),
+          Text(i == 0 ? 'z' : 'Z', style: style),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: widget.size,
+        height: widget.size,
+        child: AnimatedBuilder(animation: _time, builder: (_, _) => Stack(clipBehavior: Clip.none, children: [for (var i = 0; i < 3; i++) _letter(i)])),
+      );
 }

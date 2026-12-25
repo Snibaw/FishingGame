@@ -23,6 +23,8 @@ const MAX_HELPERS = 3, MIN_SHARED_SECONDS = 30, ASK_EVERY = 5_000, SHARED_EVERY 
 
 /// Temps laissé pour revenir après une coupure.
 const COME_BACK = 10_000;
+/// Téléphone en veille ou autre application (« Zzz ») : sa place est gardée bien plus longtemps.
+const ASLEEP_FOR = 10 * 60_000;
 const FIRST_START = 3_500, NEXT_START = 1_600, SHOW_LOSS = 2_200;
 
 /// Le site passe les joueurs au groupe (/api/coop). « fetch » ne sert qu'aux essais sur la machine.
@@ -81,7 +83,7 @@ export class Room extends DurableObject {
       return Response.json({
         open: this.open,
         playing: this.phase === 'run' || this.phase === 'lost' || !!this.diving,
-        players: this.players.filter((p) => p.ws).map((p) => ({ name: p.name, look: p.look })),
+        players: this.players.filter((p) => p.ws || p.asleep).map((p) => ({ name: p.name, look: p.look, asleep: !!p.asleep })),
       });
     }
     const role = request.headers.get('x-direct');
@@ -96,6 +98,7 @@ export class Room extends DurableObject {
     const on = request.headers.get('x-equipage') !== '1';
     if (p) {
       const old = p.ws;
+      this.wake(p);
       Object.assign(p, who, { ws, doing: '' });
       old?.close(4001, 'ailleurs');
     } else {
@@ -107,8 +110,9 @@ export class Room extends DurableObject {
     ws.addEventListener('close', () => this.left(p, ws));
     ws.addEventListener('error', () => this.left(p, ws));
     this.tellRoom();
-    // De retour après une coupure : l'essai en cours, avec ce qui est déjà pris.
-    if (this.run && this.phase !== 'lobby' && this.run.names.includes(p.name)) this.send(p, { a: 'go', ...this.run, takes: this.run.takes, phase: this.phase });
+    // De retour après une coupure : l'essai en cours, avec ce qui est déjà pris. Parti sans lui entre-temps : son
+    // jeu l'apprend ainsi, et attend la manche suivante.
+    if (this.run && this.phase !== 'lobby') this.send(p, { a: 'go', ...this.run, takes: this.run.takes, phase: this.phase });
     return new Response(null, { status: 101, webSocket: client, headers: { 'sec-websocket-protocol': PROTOCOL } });
   }
 
@@ -273,7 +277,7 @@ export class Room extends DurableObject {
 
   /// Ceux qui sont sur l'écran coop : les seuls qu'un essai emmène.
   get ready() {
-    return this.here.filter((p) => p.on !== false);
+    return this.here.filter((p) => p.on !== false && !p.asleep);
   }
 
   /// Le plus haut niveau que le groupe peut lancer : le prochain du joueur le plus avancé.
@@ -286,7 +290,11 @@ export class Room extends DurableObject {
     this.tell({
       a: 'room', level: this.level, top: this.top, phase: this.phase, mode: this.mode, diving: this.diving,
       open: this.open, view: this.view,
-      players: this.players.map((p) => ({ name: p.name, look: p.look, next: p.next, won: p.won, here: !!p.ws, on: p.on !== false, doing: p.doing ?? '' })),
+      players: this.players.map((p) => ({
+        name: p.name, look: p.look, next: p.next, won: p.won, doing: p.doing ?? '',
+        // Endormi, il reste du groupe même coupé ; un jeu pas à jour le voit grisé.
+        here: !!p.ws || !!p.asleep, on: p.on !== false && !p.asleep, asleep: !!p.asleep,
+      })),
     });
   }
 
@@ -322,6 +330,11 @@ export class Room extends DurableObject {
         p.ws = null;
         ws.close(1000, 'parti');
         return this.drop(p);
+      case 'sleep':
+        if (m.on === true) return this.doze(p);
+        if (!p.asleep) return;
+        this.wake(p);
+        return this.tellRoom();
       case 'screen':
         if (p.on === true) return;
         p.on = true;
@@ -477,18 +490,52 @@ export class Room extends DurableObject {
     this.tellRoom();
   }
 
+  /// Son téléphone s'endort : toujours du groupe, et la manche qui l'attend repart sans lui au bout d'un moment.
+  doze(p) {
+    if (p.asleep) return;
+    p.asleep = true;
+    p.nap = setTimeout(() => {
+      if (p.asleep && (this.phase === 'run' || this.phase === 'lost') && this.run.names.includes(p.name)) {
+        // Après une défaite, le prochain essai se fait déjà sans lui.
+        if (this.phase === 'run') this.ready.length > 1 ? this.go(FIRST_START) : this.toLobby();
+      }
+      p.nap = setTimeout(() => {
+        if (p.asleep) this.expel(p);
+      }, ASLEEP_FOR - COME_BACK);
+    }, COME_BACK);
+    this.tellRoom();
+  }
+
+  wake(p) {
+    clearTimeout(p.nap);
+    p.asleep = false;
+  }
+
+  /// Endormi trop longtemps.
+  expel(p) {
+    const ws = p.ws;
+    p.ws = null;
+    try {
+      ws?.close(1000, 'endormi');
+    } catch {}
+    this.drop(p);
+  }
+
   left(p, ws) {
     if (p.ws !== ws) return;
     p.ws = null;
     this.tellRoom();
+    // Endormi, c'est son réveil qu'on attend (doze).
+    if (p.asleep) return;
     setTimeout(() => {
-      if (!p.ws) this.drop(p);
+      if (!p.ws && !p.asleep) this.drop(p);
     }, COME_BACK);
   }
 
   /// Il n'est plus du groupe.
   drop(p) {
     if (!this.players.includes(p)) return;
+    clearTimeout(p.nap);
     if (this.players[0] === p) this.view = null;
     this.players = this.players.filter((x) => x !== p);
     if (this.diving?.by === p.name) this.diving = null;

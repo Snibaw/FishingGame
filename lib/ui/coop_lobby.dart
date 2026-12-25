@@ -37,6 +37,7 @@ class CoopLobby extends ChangeNotifier {
   String? _chief;
   Set<String> _inside = {};
   bool _listening = false;
+  AppLifecycleListener? _life;
 
   /// Une pêche en solo et tout ce qui la suit : on ne coupe pas la parole.
   void hold(bool on) {
@@ -50,6 +51,8 @@ class CoopLobby extends ChangeNotifier {
     if (room != null || me == null || token == null) return;
     if (!_listening) {
       _listening = true;
+      // Veille ou autre application : les autres voient un « Zzz ».
+      _life ??= AppLifecycleListener(onHide: () => room?.sleep(true), onShow: () => room?.sleep(false));
       quietScreens.addListener(() => unawaited(_show()));
       online.addListener(() {
         if (!Online.instance.signedIn && !screen) leave();
