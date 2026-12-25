@@ -5,3 +5,7 @@
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+
+# Lisible depuis l’ancienne adresse, qui vérifie que le jeu répond bien ici avant d’y envoyer une partie (index.html).
+/build.json
+  Access-Control-Allow-Origin: *

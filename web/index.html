@@ -141,8 +141,9 @@
       const limite = () => ({ cache: 'no-store', signal: AbortSignal.timeout(4000) });
       const { actif } = await (await fetch('/api/demenagement', limite())).json();
       if (!actif) return;
-      // La nouvelle adresse doit répondre : sinon on joue ici, comme avant.
-      await fetch(`https://${NOUVELLE}/build.json`, { ...limite(), mode: 'no-cors' });
+      // La nouvelle adresse doit servir le jeu lui-même (une autre page peut y répondre) : sinon on joue ici, comme avant.
+      const jeu = await fetch(`https://${NOUVELLE}/build.json`, limite());
+      if (!jeu.ok || !(await jeu.json()).build) return;
       const partie = {};
       for (let i = 0; i < localStorage.length; i++) {
         const cle = localStorage.key(i);
