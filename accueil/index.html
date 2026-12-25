@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Snibaw · Jeux et applis</title>
+<meta name="description" content="Les jeux et applis de Snibaw : Fishing Evolved et Raconte Moi Ton Histoire.">
+<meta property="og:title" content="Snibaw · Jeux et applis">
+<meta property="og:description" content="Fishing Evolved et Raconte Moi Ton Histoire.">
+<meta property="og:url" content="https://snibaw.com/">
+<meta property="og:image" content="https://snibaw.com/img/partage.jpg">
+<meta name="theme-color" content="#1478d4">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="apple-touch-icon" href="img/apple-180.png">
+<link rel="stylesheet" href="style.css">
+<script>
+  // Français pour les appareils en français, anglais pour les autres ; le choix fait ici est gardé.
+  var langue;
+  try { langue = localStorage.getItem('langue'); } catch (e) {}
+  if (langue !== 'fr' && langue !== 'en') langue = (navigator.language || 'fr').toLowerCase().indexOf('fr') === 0 ? 'fr' : 'en';
+  document.documentElement.lang = langue;
+</script>
+</head>
+<body>
+<header>
+  <button type="button" id="langue"><span class="fr">English</span><span class="en" lang="en">Français</span></button>
+  <h1>Snibaw</h1>
+  <p><span class="fr">Mes jeux et mes applis</span><span class="en" lang="en">My games and apps</span></p>
+  <div class="mer">
+    <img class="bateau" src="img/bateau.webp" alt="" width="600" height="385">
+    <img class="mouette" src="img/mouette.webp" alt="" width="240" height="276">
+    <svg class="vagues" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30q75-30 150 0t150 0t150 0t150 0t150 0t150 0t150 0t150 0V60H0Z"/></svg>
+  </div>
+</header>
+
+<main>
+  <img class="nage n1" src="img/poisson_clown.webp" alt="">
+  <img class="nage n2" src="img/cachalot.webp" alt="">
+  <img class="nage n3" src="img/hippocampe.webp" alt="">
+
+  <article class="carte peche">
+    <div class="titre">
+      <img src="img/fishing.webp" alt="" width="256" height="256">
+      <div>
+        <h2>Fishing Evolved</h2>
+        <p class="genre"><span class="fr">Jeu de pêche · gratuit</span><span class="en" lang="en">Fishing game · free</span></p>
+      </div>
+    </div>
+    <p><span class="fr">Plonge toujours plus profond, affronte des boss géants et remplis ton bestiaire.</span><span class="en" lang="en">Dive ever deeper, fight giant bosses and fill your bestiary.</span></p>
+    <div class="captures"><img class="fr" src="img/fr-1.webp" alt="" width="420" height="747" loading="lazy"><img class="en" src="img/en-1.webp" alt="" width="420" height="747" loading="lazy"><img class="fr" src="img/fr-2.webp" alt="" width="420" height="747" loading="lazy"><img class="en" src="img/en-2.webp" alt="" width="420" height="747" loading="lazy"><img class="fr" src="img/fr-3.webp" alt="" width="420" height="747" loading="lazy"><img class="en" src="img/en-3.webp" alt="" width="420" height="747" loading="lazy"></div>
+    <a class="bouton" href="https://fishing.snibaw.com/"><span class="fr">Jouer</span><span class="en" lang="en">Play</span></a>
+    <p class="note"><span class="fr">Sur téléphone ou ordinateur, sans rien installer.</span><span class="en" lang="en">On phone or computer, nothing to install.</span></p>
+  </article>
+
+  <article class="carte livre">
+    <div class="titre">
+      <img src="img/rmth.webp" alt="" width="300" height="324">
+      <div>
+        <h2>Raconte Moi Ton Histoire</h2>
+        <p class="genre"><span class="fr">Livre de souvenirs en famille</span><span class="en" lang="en">A family memory book</span></p>
+      </div>
+    </div>
+    <blockquote><span class="fr">« Quel est ton tout premier souvenir d’enfance ? »</span><span class="en" lang="en">“What is your very first childhood memory?”</span></blockquote>
+    <p><span class="fr">Une question chaque jour. Chacun répond, et les réponses forment petit à petit le livre de la famille.</span><span class="en" lang="en">One question a day. Everyone answers, and little by little the answers become the family’s book.</span></p>
+    <a class="bouton" href="https://rmth.snibaw.com/"><span class="fr">Ouvrir le livre</span><span class="en" lang="en">Open the book</span></a>
+  </article>
+
+  <img class="nage n4" src="img/ange_astral.webp" alt="">
+</main>
+
+<footer>
+  <img class="crabe" src="img/crabe.webp" alt="" width="240" height="242">
+  <p>snibaw.com</p>
+</footer>
+<script src="page.js"></script>
+</body>
+</html>
