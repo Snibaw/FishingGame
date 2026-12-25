@@ -20,11 +20,18 @@ class Seagull extends StatefulWidget {
 }
 
 class _SeagullState extends State<Seagull> with SingleTickerProviderStateMixin {
-  late final Ticker _ticker = createTicker(_tick)..start();
+  late final Ticker _ticker;
   final _rng = Random();
   Duration _last = Duration.zero;
   double _wait = 12, _t = -1, _y = 0.15, _dir = 1, _flap = 0;
   static const _flight = 9.0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Lancé ici : en `late final` paresseux, rien ne le lisait et la mouette ne passait jamais.
+    _ticker = createTicker(_tick)..start();
+  }
 
   void _tick(Duration now) {
     final dt = (now - _last).inMicroseconds / 1e6;
