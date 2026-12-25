@@ -1049,12 +1049,6 @@ class _BossFight implements _Fight {
           ..color = const Color(0x88FFD166)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
       }
-      if (g._drawArt(canvas, 'cible', at, r * 2.3, alpha: next ? 1 : 0.8)) {
-        // Le numéro dans le blanc de la cible.
-        final size = max(10.0, r * 0.62);
-        g._text(canvas, '${n.n}', at - Offset(0, size * 0.62), size: size, bold: true, center: true, shadow: false, color: const Color(0xFF123C4C));
-        continue;
-      }
       canvas.drawCircle(at, r, Paint()..color = next ? const Color(0xFFFF7A59) : const Color(0xFFB2533F));
       canvas.drawCircle(at, r, Paint()
         ..style = PaintingStyle.stroke
