@@ -56,6 +56,9 @@ en lire « État du jeu » et « Règles à tenir » avant de toucher au gamepla
 
 ## Hors du dépôt
 
+- Adresses : fishing.snibaw.com et snibawfishing.pages.dev servent le même site. Ne jamais retirer l'ancienne : l'APK,
+  l'API et les icônes d'écran d'accueil s'en servent. Le passage des navigateurs vers la nouvelle (`web/index.html`) se
+  coupe ou s'allume sans build : ligne `demenagement` de la table D1 `reglages` (`1` = allumé).
 - Le dépôt est public. La clé de signature n'existe que dans les secrets GitHub et dans
   `D:\Github_Projects\FishingGame-signature\` : ne jamais la copier ici ni la remplacer. Sans elle, les joueurs devraient
   désinstaller le jeu et perdraient leur partie.

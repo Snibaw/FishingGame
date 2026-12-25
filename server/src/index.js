@@ -398,6 +398,10 @@ async function route(request, env) {
   }
   if (at === 'GET /api/invite') return readLink(url, env);
   if (at === 'GET /api/flag') return readFlag(url, env);
+  if (at === 'GET /api/demenagement') {
+    const row = await env.DB.prepare("SELECT valeur FROM reglages WHERE cle = 'demenagement'").first();
+    return json({ actif: row?.valeur === '1' });
+  }
   if (at === 'POST /api/gifts/notify') return notifyGifts(env);
   const me = await sessionOf(request, env);
   // Le rattrapage des notifications part tout seul, jeu fermé : il ne compte pas comme une présence.

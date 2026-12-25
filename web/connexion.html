@@ -27,6 +27,8 @@
     if (etat?.startsWith('dash-')) {
       // Le tableau de bord privé emprunte cette adresse de retour, déjà connue de Google.
       suite = `https://dash.snibaw.pages.dev/#${reponse}`;
+    } else if (etat?.startsWith('dashc-')) {
+      suite = `https://dash.snibaw.com/#${reponse}`;
     } else if (etat?.startsWith('app-')) {
       suite = `fishingevolved://connexion?${reponse}`;
     } else if (reponse) {

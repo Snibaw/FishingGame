@@ -86,13 +86,79 @@
         await new Promise(() => {});
       }
     }
+    // Déménagement vers fishing.snibaw.com. La partie vit dans le navigateur, attachée à l'adresse : elle part avec
+    // le joueur, après le « # » (aucun serveur ne la voit). L'ancienne adresse garde l'application Android, l'API et
+    // les icônes d'écran d'accueil, dont le stockage est à part sur iPhone.
+    const ANCIENNE = 'snibawfishing.pages.dev', NOUVELLE = 'fishing.snibaw.com';
+    const PARTIE = 'flutter.save_v1', INVITATION = 'flutter.invitation_equipage';
+
+    async function passer(flux, texteOuOctets) {
+      return new Response(new Blob([texteOuOctets]).stream().pipeThrough(flux)).arrayBuffer();
+    }
+    async function emballer(objet) {
+      const texte = JSON.stringify(objet), serre = !!window.CompressionStream;
+      const octets = new Uint8Array(serre ? await passer(new CompressionStream('gzip'), texte) : new TextEncoder().encode(texte));
+      let bin = '';
+      for (let i = 0; i < octets.length; i += 0x8000) bin += String.fromCharCode(...octets.subarray(i, i + 0x8000));
+      return `${serre ? 'z' : 'j'}.${btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+    }
+    async function deballer(serre, b64) {
+      const bin = atob(b64.replace(/-/g, '+').replace(/_/g, '/'));
+      let octets = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+      if (serre) octets = await passer(new DecompressionStream('gzip'), octets);
+      return JSON.parse(new TextDecoder().decode(octets));
+    }
+    // Avancée d'une partie : ascensions, puis expérience.
+    function avancee(brut) {
+      try { const j = JSON.parse(JSON.parse(brut)); return [j.ascensions || 0, j.xp || 0]; } catch { return null; }
+    }
+    const devant = (a, b) => !b || a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]);
+
+    async function recevoir() {
+      const colis = location.hash.match(/^#demenagement=([zj])\.([\w-]+)$/);
+      if (location.hostname !== NOUVELLE || !colis) return;
+      history.replaceState(null, '', location.pathname + location.search);
+      // Seule l'ancienne adresse peut apporter une partie : un lien fabriqué ailleurs est ignoré.
+      if (!document.referrer.startsWith(`https://${ANCIENNE}/`)) return;
+      const recu = await deballer(colis[1] === 'z', colis[2]);
+      const la = localStorage.getItem(PARTIE), venue = avancee(recu[PARTIE]), ici = avancee(la);
+      const deja = JSON.parse(localStorage.getItem('demenagement_recu'));
+      // Jamais par-dessus une partie au moins aussi avancée, ni deux fois la même (une partie effacée le reste).
+      const prendre = venue ? (!la || (ici && devant(venue, ici))) && devant(venue, deja) : !la && !deja;
+      if (prendre) {
+        if (la) localStorage.setItem('demenagement_avant', la);
+        for (const [cle, v] of Object.entries(recu)) if (cle.startsWith('flutter.')) localStorage.setItem(cle, v);
+        if (venue) localStorage.setItem('demenagement_recu', JSON.stringify(venue));
+      } else if (recu[INVITATION]) {
+        localStorage.setItem(INVITATION, recu[INVITATION]);
+      }
+    }
+
+    // Seulement dans un onglet, et si le serveur dit que la nouvelle adresse est prête (table « reglages »).
+    async function partir() {
+      if (location.hostname !== ANCIENNE) return;
+      if (navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) return;
+      const limite = () => ({ cache: 'no-store', signal: AbortSignal.timeout(4000) });
+      const { actif } = await (await fetch('/api/demenagement', limite())).json();
+      if (!actif) return;
+      // La nouvelle adresse doit répondre : sinon on joue ici, comme avant.
+      await fetch(`https://${NOUVELLE}/build.json`, { ...limite(), mode: 'no-cors' });
+      const partie = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const cle = localStorage.key(i);
+        if (cle.startsWith('flutter.')) partie[cle] = localStorage.getItem(cle);
+      }
+      location.replace(`https://${NOUVELLE}${location.pathname}${location.search}#demenagement=${await emballer(partie)}`);
+      await new Promise(() => {});
+    }
+
     function lancer() {
       const s = document.createElement('script');
       s.src = 'flutter_bootstrap.js';
       s.onerror = () => { document.getElementById('message').textContent = pasDeConnexion; };
       document.body.append(s);
     }
-    versionPrete().catch(() => {}).then(lancer);
+    versionPrete().catch(() => {}).then(recevoir).catch(() => {}).then(partir).catch(() => {}).then(lancer);
     navigator.storage?.persist?.();
   </script>
 </body>
