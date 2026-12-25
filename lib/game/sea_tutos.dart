@@ -38,8 +38,8 @@ extension SeaTutos on DiveGame {
     _seaTarget = null;
     _seaTutoClosed = clock;
     _tapAt = -1;
-    boosts._lastP = null;
-    boosts._lastA = null;
+    boosts._lastP.clear();
+    boosts._lastA.clear();
     Feel.light();
   }
 
