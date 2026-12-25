@@ -421,13 +421,25 @@ class _RegionsState extends State<_Regions> {
             ),
           ),
         ),
-        if (list.any((s) => _fresh(player, s)) || player.zoneCollectionClaimable(z)) const Positioned(left: -3, top: -3, child: _redDot),
+        if (list.any((s) => _fresh(player, s))) const Positioned(left: -3, top: -3, child: _redDot),
+        // Un coffre à ouvrir se voit comme tel, avec sa pastille.
+        if (player.zoneCollectionClaimable(z))
+          const Positioned(
+            right: -3,
+            top: -4,
+            child: Stack(clipBehavior: Clip.none, children: [GameIcon('chest', size: 24), Positioned(right: -3, top: -2, child: _redDot)]),
+          ),
       ]),
     );
   }
 
   /// Le coffre de la région : toutes ses espèces (sans les boss) attrapées = écailles et un tirage de carte.
-  Widget _chest(Player player, Zone z) {
+  /// Si un coffre attend dans une autre région du monde, c'est lui que le bouton propose, avec le nom de sa région :
+  /// la pastille mène ainsi toujours jusqu'à quelque chose à toucher.
+  Widget _chest(Player player, Zone shown) {
+    final z = player.zoneCollectionClaimable(shown)
+        ? shown
+        : _zonesOf(player, shown.world).where(player.zoneCollectionClaimable).firstOrNull ?? shown;
     final list = Player.speciesOfZone(z);
     final got = list.where((s) => player.bestiary[s.id]?.claimed ?? false).length;
     final done = player.zoneCollections.contains(z.name);
@@ -447,7 +459,7 @@ class _RegionsState extends State<_Regions> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: ready ? tap : null,
-        child: Container(
+        child: Stack(clipBehavior: Clip.none, children: [Container(
           height: 36,
           padding: const EdgeInsets.fromLTRB(8, 0, 14, 0),
           decoration: BoxDecoration(
@@ -458,10 +470,13 @@ class _RegionsState extends State<_Regions> {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             const GameIcon('chest', size: 28),
             const SizedBox(width: 6),
-            Text(done ? tr('Ramassé', 'Collected') : (ready ? tr('Ouvrir', 'Open') : '$got / ${list.length}'),
+            Text(
+                done
+                    ? tr('Ramassé', 'Collected')
+                    : (ready ? (z == shown ? tr('Ouvrir', 'Open') : '${tr('Ouvrir', 'Open')} · ${z.label}') : '$got / ${list.length}'),
                 style: _serif(15, ready ? Colors.white : Sea.ink).copyWith(shadows: const [])),
           ]),
-        ),
+        ), if (ready) const Positioned(right: -2, top: -4, child: _redDot)]),
       ),
     );
   }
