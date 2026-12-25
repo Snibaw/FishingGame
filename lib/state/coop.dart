@@ -340,6 +340,12 @@ class CoopRoom extends ChangeNotifier {
     _say({'a': 'screen'});
   }
 
+  /// Je reste dans le groupe, mais parti faire un tour (canne, échoppe) : rien ne m'emmène avant [screen].
+  void away() {
+    onScreen = false;
+    _say({'a': 'away'});
+  }
+
   void pick(int level) => _say({'a': 'pick', 'level': level});
   void start() => _say({'a': 'start'});
   void stop() => _say({'a': 'stop'});

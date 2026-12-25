@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/cards.dart';
 import '../data/coop.dart';
 import '../data/crew.dart';
+import '../data/features.dart';
 import '../game/coop/coop_run.dart';
 import '../game/coop/coop_scenery.dart';
 import '../game/coop/stages.dart';
@@ -25,6 +26,7 @@ import 'coop_lobby.dart';
 import 'coop_map.dart';
 import 'cards_sheet.dart' show CardToken;
 import 'portrait.dart';
+import 'sheets.dart' show showShopSheet, showUpgradesSheet;
 import 'theme.dart';
 import 'watch_screen.dart';
 
@@ -60,6 +62,9 @@ class _CoopScreenState extends State<CoopScreen> {
   /// La dernière plongée du groupe suivie, et si c'est moi qui viens d'en lancer une.
   int _dived = 0;
   bool _launching = false, _away = false;
+
+  /// L'échoppe ou la canne est ouverte par-dessus cet écran : le groupe ne m'emmène pas.
+  bool _shopping = false;
 
   /// Le groupe a déjà pêché ensemble : le bouton du chef dit « Rejouer ».
   bool _fished = false;
@@ -108,6 +113,7 @@ class _CoopScreenState extends State<CoopScreen> {
       ..addListener(_news)
       ..onWon = _won
       ..onSign = _signed;
+    Crew.instance.addListener(_mates);
     // Le groupe est déjà là quand l'écran s'ouvre depuis le cadre de l'équipage.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (room.phase != CoopPhase.joining) _news();
@@ -117,6 +123,7 @@ class _CoopScreenState extends State<CoopScreen> {
   @override
   void dispose() {
     room.removeListener(_news);
+    Crew.instance.removeListener(_mates);
     _signTimer?.cancel();
     _depth.dispose();
     Feel.scene(boss: false, deep: false);
@@ -134,6 +141,56 @@ class _CoopScreenState extends State<CoopScreen> {
     CoopKind.devoreur: 'cri_astre_3',
   };
 
+  /// Des nouvelles de ce que font les équipiers.
+  void _mates() {
+    if (mounted) setState(() {});
+  }
+
+  /// En un mot, ce que fait un membre du groupe. Null : rien à dire.
+  String? _doing(CoopMate m) {
+    if (m.name == room.me) return null;
+    if (!m.here) return tr('Absent', 'Away');
+    Mate? mate(String name) => Crew.instance.mates.where((x) => x.name == name && x.online).firstOrNull;
+    var seen = mate(m.name);
+    // Il regarde la pêche d'un autre : c'est elle qui compte.
+    if (seen?.doing == MateDoing.watch) seen = mate(seen!.what) ?? seen;
+    return switch (seen?.doing) {
+      MateDoing.dive => '${seen!.depth} m',
+      MateDoing.boss => 'Boss',
+      MateDoing.watch => tr('En pêche', 'Fishing'),
+      _ when m.on => tr('Ici', 'Here'),
+      MateDoing.menu => switch (seen!.what) {
+          'shop' => tr('Échoppe', 'Shop'),
+          'rod' => tr('Canne', 'Rod'),
+          'port' => 'Port',
+          'book' => tr('Bestiaire', 'Bestiary'),
+          'card' => tr('Cartes', 'Cards'),
+          'ascension' => 'Ascension',
+          _ => 'Menu',
+        },
+      MateDoing.home => tr('Accueil', 'Home'),
+      _ => null,
+    };
+  }
+
+  /// L'échoppe ou la canne, sans quitter le groupe.
+  Future<void> _shop(String what, Future<void> Function() open) async {
+    if (_shopping) return;
+    Feel.play(Sfx.clic);
+    _shopping = true;
+    room.away();
+    Crew.instance.doing(MateDoing.menu, what: what);
+    try {
+      await open();
+    } finally {
+      _shopping = false;
+      if (mounted) {
+        room.screen();
+        _news();
+      }
+    }
+  }
+
   CoopPhase _before = CoopPhase.joining;
 
   /// La victoire se fête sur le terrain, avant le bilan.
@@ -149,7 +206,7 @@ class _CoopScreenState extends State<CoopScreen> {
       crew.salonMates = [for (final m in room.mates) if (m.here && m.on && m.name != room.me) m.name];
     }
     // Pendant une plongée, c'est elle qui dit ce que je fais.
-    if (!_away) crew.doing(MateDoing.coop, what: '${room.here}:${room.host}', depth: room.level);
+    if (!_away && !_shopping) crew.doing(MateDoing.coop, what: '${room.here}:${room.host}', depth: room.level);
     WidgetsBinding.instance.addPostFrameCallback((_) => _follow());
     if (room.phase != _before) {
       if (room.phase == CoopPhase.lost) {
@@ -324,6 +381,25 @@ class _CoopScreenState extends State<CoopScreen> {
               child: _ChestGauge(p.coop.chestStars),
             ),
           ),
+          // La canne et l'échoppe, sous le coffre.
+          Positioned(
+            top: 62,
+            right: 10,
+            child: Column(children: [
+              if (p.unlocked(Feature.canne))
+                _SideButton(
+                    icon: 'rod',
+                    label: tr('Canne', 'Rod'),
+                    onTap: () => _shop('rod', () async {
+                          await showUpgradesSheet(context, p);
+                          p.markUpgradesSeen();
+                        })),
+              if (p.unlocked(Feature.boutique)) ...[
+                const SizedBox(height: 8),
+                _SideButton(icon: 'shop', label: tr('Échoppe', 'Shop'), onTap: () => _shop('shop', () => showShopSheet(context, p))),
+              ],
+            ]),
+          ),
           // Le groupe, en bas, sur un bandeau qui laisse voir la carte.
           Positioned(
             left: 0,
@@ -389,14 +465,23 @@ class _CoopScreenState extends State<CoopScreen> {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: m == null ? () => inviteToCoop(context) : (room.lead && m.name != room.me && m.here ? () => _promote(m.name) : null),
-      child: Portrait(
-        size: size,
-        face: m?.character,
-        label: m == null ? tr('Inviter', 'Invite') : (m.name == room.me ? tr('Toi', 'You') : m.name),
-        chief: m != null && i == 0,
-        // Grisé : parti, ou pas encore arrivé sur cet écran.
-        off: m != null && (!m.here || !m.on),
-      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Portrait(
+          size: size,
+          face: m?.character,
+          label: m == null ? tr('Inviter', 'Invite') : (m.name == room.me ? tr('Toi', 'You') : m.name),
+          chief: m != null && i == 0,
+          // Grisé : parti, ou pas sur cet écran.
+          off: m != null && (!m.here || !m.on),
+        ),
+        const SizedBox(height: 3),
+        // Toujours la même hauteur : les portraits ne bougent pas.
+        SizedBox(
+          width: size + 10,
+          height: 18,
+          child: FittedBox(fit: BoxFit.scaleDown, child: Text(m == null ? '' : _doing(m) ?? '', maxLines: 1, style: _light.copyWith(fontSize: 13.5))),
+        ),
+      ]),
     );
   }
 
@@ -622,6 +707,35 @@ class _CoopScreenState extends State<CoopScreen> {
       ),
     );
   }
+}
+
+/// La canne ou l'échoppe, à portée sur la carte.
+class _SideButton extends StatelessWidget {
+  const _SideButton({required this.icon, required this.label, required this.onTap});
+  final String icon, label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: label,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: 62,
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            decoration: BoxDecoration(
+                color: const Color(0xF2FFFDF7),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Sea.border, width: 2),
+                boxShadow: const [BoxShadow(color: Color(0x55052338), offset: Offset(0, 3))]),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              GameIcon(icon, size: 34),
+              FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: gameText(11.5, Sea.ink))),
+            ]),
+          ),
+        ),
+      );
 }
 
 /// Le bouton des scores, en haut à droite.

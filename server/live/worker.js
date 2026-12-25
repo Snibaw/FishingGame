@@ -326,6 +326,11 @@ export class Room extends DurableObject {
         if (p.on === true) return;
         p.on = true;
         return this.tellRoom();
+      case 'away':
+        // Parti faire un tour (canne, échoppe) : toujours du groupe, mais aucun essai ne l'emmène.
+        if (p.on === false || ((this.phase === 'run' || this.phase === 'lost') && run.names.includes(p.name))) return;
+        p.on = false;
+        return this.tellRoom();
       case 'mode':
         if (!lead || !idle || (m.mode !== 'dive' && m.mode !== 'levels')) return;
         this.mode = m.mode;
