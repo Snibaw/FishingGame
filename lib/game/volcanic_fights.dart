@@ -319,10 +319,10 @@ class _VolcanicPulseRingFight extends _HuntFight {
     final apex = g.stats.apexMode;
     capture = 0.0;
     // Le gardien demande deux touches par coup.
-    _goalHits = ((const [18, 18, 12, 21][(bossRank(fish.s) - 3).clamp(0, 3)] + (apex ? (_double || _ash ? 2 : 4) : 0)) * _stamina).round();
+    _goalHits = ((const [18, 18, 12, 21][(bossRank(fish.s) - 3).clamp(0, 3)] + (apex ? (_double || _eased ? 2 : 4) : 0)) * _stamina).round();
     _maxTimer = (apex ? 37.0 : 40.0) * _stamina;
     _timer = _maxTimer;
-    _baseSpeed = (0.46 + ((bossRank(fish.s) - 3) / 3).clamp(0.0, 1.0) * 0.14) * (apex ? (_ash ? 1.15 : 1.32) : 1.0);
+    _baseSpeed = (0.46 + ((bossRank(fish.s) - 3) / 3).clamp(0.0, 1.0) * 0.14) * (apex ? (_eased ? 1.15 : 1.32) : 1.0);
     _speed = _baseSpeed;
     _pickZone();
   }
@@ -348,10 +348,13 @@ class _VolcanicPulseRingFight extends _HuntFight {
   bool get _double => fish.s.id == 'boss_golem_orichalque';
   bool get _burst => fish.s.id == 'boss_requin_obsidienne';
 
+  /// Adoucis par Romain (raie le 24/12, requin le 25/12) : zone qui rétrécit moins, aiguille moins rapide.
+  bool get _eased => _ash || _burst;
+
   /// Gardien : deuxième zone, et si la première est déjà touchée.
   double _second = 0;
   bool _half = false;
-  double _paceAt(double pos) => _speed * (_turtle ? 1.6 : 1) * (_burst ? (pos % 1 >= 0.5 ? 1.6 : 0.8) : 1);
+  double _paceAt(double pos) => _speed * (_turtle ? 1.6 : 1) * (_burst ? (pos % 1 >= 0.5 ? 1.45 : 0.8) : 1);
 
   @override
   Offset? ideal() {
@@ -369,9 +372,9 @@ class _VolcanicPulseRingFight extends _HuntFight {
 
   double get _zoneWidth {
     final startW = (g.stats.thermalZone * (_apex ? 0.56 : 0.74)).clamp(0.14, 0.24);
-    // La raie de cendre cache déjà l'approche : sa zone rétrécit moins vite (Romain, 24/12 : presque impossible en Apex).
-    final shrink = _ash ? 0.006 : (_apex ? 0.009 : 0.008);
-    final least = _apex ? (_ash ? 0.072 : 0.048) : 0.064;
+    // La raie cache l'approche et le requin accélère : leur zone rétrécit moins vite (presque impossibles en Apex).
+    final shrink = _eased ? 0.006 : (_apex ? 0.009 : 0.008);
+    final least = _apex ? (_eased ? 0.072 : 0.048) : 0.064;
     return (startW - _hits / _stamina * shrink).clamp(least, 0.24) * (_turtle ? 1.7 : 1);
   }
 
@@ -434,7 +437,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
     }
     if (_pause > 0) return;
     // Accélération avec la barre.
-    _speed = min(_ash ? 1.05 : 1.28, _baseSpeed + _hits / _stamina * 0.025);
+    _speed = min(_eased ? 1.05 : 1.28, _baseSpeed + _hits / _stamina * 0.025);
     // À plusieurs, l'aiguille qui vient de sortir de la zone compte encore.
     final late = _paceAt(_pos) * g.netSlack;
     if (_double && !_half && _inArc(_pos, _zoneStart, _zoneWidth + late)) {
