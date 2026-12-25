@@ -103,13 +103,10 @@ class _CardsBodyState extends State<_CardsBody> {
         _Show.manquantes => !own,
       };
     }).toList();
-    int rank(CardDef c) => !p.cards.contains(c.id) ? 2 : (p.canUpgradeCard(c.id) ? 0 : 1);
     return list
       ..sort((a, b) {
         // Les cartes de départ d'abord, avant même les mythiques (Romain).
         if (a.starter != b.starter) return a.starter ? -1 : 1;
-        final r = rank(a) - rank(b);
-        if (r != 0) return r;
         final q = b.rarity.index - a.rarity.index;
         return q != 0 ? q : p.cardLevel(b.id) - p.cardLevel(a.id);
       });
