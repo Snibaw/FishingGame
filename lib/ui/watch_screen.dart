@@ -269,8 +269,13 @@ class _WatchScreenState extends State<WatchScreen> {
   /// Le bilan de la plongée partagée est à l'écran.
   bool _paying = false;
 
+  /// La plongée dont je viens de lire le bilan.
+  Object? _paidDive;
+
   /// Plongée de salon finie : retour au salon.
   void _back() {
+    // Une nouvelle plongée a commencé pendant que je lisais mon bilan : j'y suis déjà.
+    if (_game != null && _dive != _paidDive && CoopLobby.instance.room?.diving?.by == widget.name) return;
     if (widget.salon && mounted && !_paying && ModalRoute.of(context)?.isCurrent == true) Navigator.of(context).pop();
   }
 
@@ -295,6 +300,7 @@ class _WatchScreenState extends State<WatchScreen> {
     final token = widget.token ?? Online.instance.token;
     if (token != null) _link = LiveLink(token: token, host: widget.name, hear: _hear, open: widget.open);
     crew.addListener(_news);
+    if (widget.salon) CoopLobby.instance.room?.addListener(_room);
     _beat = Timer.periodic(const Duration(milliseconds: 300), (_) => _keepAlive());
     _clock = Timer.periodic(const Duration(seconds: 3), (_) {
       _tell();
@@ -310,6 +316,11 @@ class _WatchScreenState extends State<WatchScreen> {
 
   void _news() {
     if (mounted) setState(() {});
+  }
+
+  /// Le chef n'est plus en pêche et je n'ai aucune image : inutile d'attendre, retour au salon.
+  void _room() {
+    if (_game == null && CoopLobby.instance.room?.diving?.by != widget.name) _back();
   }
 
   void _hear(Map<String, dynamic> m) {
@@ -400,8 +411,13 @@ class _WatchScreenState extends State<WatchScreen> {
           setState(() => _fight = null);
         }
       case 'end':
-        setState(() => _paying = true);
+        setState(() {
+          _paying = true;
+          _paidDive = _dive;
+        });
+        final room = CoopLobby.instance.room?..busyWith('report');
         _paid(m).catchError((_) {}).whenComplete(() {
+          room?.busyWith('');
           if (mounted) setState(() {});
           _paying = false;
           _back();
@@ -424,6 +440,7 @@ class _WatchScreenState extends State<WatchScreen> {
     _beat.cancel();
     _earnedTimer?.cancel();
     crew.removeListener(_news);
+    CoopLobby.instance.room?.removeListener(_room);
     // Quitter l'écran, c'est quitter le groupe.
     if (_joined || _asked) _link?.send({'a': 'leave'});
     _link?.close();

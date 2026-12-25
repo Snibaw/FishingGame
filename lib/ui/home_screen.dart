@@ -345,6 +345,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     try {
       await _goDive();
     } finally {
+      CoopLobby.instance.room?.busyWith('');
       CoopLobby.instance.hold(false);
     }
   }
@@ -352,6 +353,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Future<void> _goDive() async {
     if (_diving) return;
     _diving = true;
+    CoopLobby.instance.room?.busyWith('');
     Feel.ambience(Ambience.fond, world: player.world);
     final baits = player.useBaits();
     final diveStats = player.prepareDive(baits: baits, rng: _rng);
@@ -376,6 +378,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       // De retour à la surface : la nouvelle version qui attendait peut s'afficher.
       Updates.diving = false;
     }
+    // La pêche est finie dès maintenant pour le groupe, pas quand le bilan est refermé.
+    CoopLobby.instance.room
+      ?..surface()
+      ..busyWith('report');
     final waiting = _updateWaiting;
     if (waiting != null) Future.delayed(const Duration(milliseconds: 1500), () => _showUpdate(waiting));
     Feel.ambience(Ambience.surface, world: player.world);

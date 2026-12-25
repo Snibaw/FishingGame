@@ -150,6 +150,15 @@ class _CoopScreenState extends State<CoopScreen> {
   String? _doing(CoopMate m) {
     if (m.name == room.me) return null;
     if (!m.here) return tr('Absent', 'Away');
+    // Dit par le groupe lui-même : tout de suite, sans attendre le signe de vie.
+    switch (m.doing) {
+      case 'report':
+        return tr('Bilan', 'Results');
+      case 'shop':
+        return tr('Échoppe', 'Shop');
+      case 'rod':
+        return tr('Canne', 'Rod');
+    }
     Mate? mate(String name) => Crew.instance.mates.where((x) => x.name == name && x.online).firstOrNull;
     var seen = mate(m.name);
     // Il regarde la pêche d'un autre : c'est elle qui compte.
@@ -178,14 +187,18 @@ class _CoopScreenState extends State<CoopScreen> {
     if (_shopping) return;
     Feel.play(Sfx.clic);
     _shopping = true;
-    room.away();
+    room
+      ..away()
+      ..busyWith(what);
     Crew.instance.doing(MateDoing.menu, what: what);
     try {
       await open();
     } finally {
       _shopping = false;
       if (mounted) {
-        room.screen();
+        room
+          ..busyWith('')
+          ..screen();
         _news();
       }
     }
@@ -646,6 +659,7 @@ class _CoopScreenState extends State<CoopScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text(tr('En attente de', 'Waiting for'), style: gameText(17, Colors.white)),
             FittedBox(fit: BoxFit.scaleDown, child: Text(chief.name, style: gameText(26, Colors.white))),
+            if (chief.doing.isNotEmpty) Text(_doing(chief)!, style: gameText(16, Colors.white)),
           ]),
         ),
         const SizedBox(width: 10),

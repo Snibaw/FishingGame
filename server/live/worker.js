@@ -96,7 +96,7 @@ export class Room extends DurableObject {
     const on = request.headers.get('x-equipage') !== '1';
     if (p) {
       const old = p.ws;
-      Object.assign(p, who, { ws });
+      Object.assign(p, who, { ws, doing: '' });
       old?.close(4001, 'ailleurs');
     } else {
       p = { ...who, ws, on };
@@ -286,7 +286,7 @@ export class Room extends DurableObject {
     this.tell({
       a: 'room', level: this.level, top: this.top, phase: this.phase, mode: this.mode, diving: this.diving,
       open: this.open, view: this.view,
-      players: this.players.map((p) => ({ name: p.name, look: p.look, next: p.next, won: p.won, here: !!p.ws, on: p.on !== false })),
+      players: this.players.map((p) => ({ name: p.name, look: p.look, next: p.next, won: p.won, here: !!p.ws, on: p.on !== false, doing: p.doing ?? '' })),
     });
   }
 
@@ -331,6 +331,12 @@ export class Room extends DurableObject {
         if (p.on === false || ((this.phase === 'run' || this.phase === 'lost') && run.names.includes(p.name))) return;
         p.on = false;
         return this.tellRoom();
+      case 'doing': {
+        const what = ['report', 'shop', 'rod'].includes(m.what) ? m.what : '';
+        if ((p.doing ?? '') === what) return;
+        p.doing = what;
+        return this.tellRoom();
+      }
       case 'mode':
         if (!lead || !idle || (m.mode !== 'dive' && m.mode !== 'levels')) return;
         this.mode = m.mode;

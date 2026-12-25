@@ -15,7 +15,8 @@ import '../lang.dart';
 import 'online.dart';
 
 /// [on] : son écran coop est ouvert (sinon il se balade encore dans le jeu).
-typedef CoopMate = ({String name, String character, int next, int won, bool here, bool on});
+/// [doing] : « report » (il lit son bilan), « shop », « rod », ou vide.
+typedef CoopMate = ({String name, String character, int next, int won, bool here, bool on, String doing});
 
 enum CoopPhase { joining, lobby, run, lost, won, closed }
 
@@ -214,7 +215,7 @@ class CoopRoom extends ChangeNotifier {
         diving = d is Map ? (by: d['by'] as String, n: (d['n'] as num).toInt(), names: (d['names'] as List?)?.cast<String>()) : null;
         mates = [
           for (final m in (j['players'] as List).cast<Map<String, dynamic>>())
-            (name: m['name'] as String, character: _face(m['look']), next: (m['next'] as num).toInt(), won: (m['won'] as num).toInt(), here: m['here'] == true, on: m['on'] != false),
+            (name: m['name'] as String, character: _face(m['look']), next: (m['next'] as num).toInt(), won: (m['won'] as num).toInt(), here: m['here'] == true, on: m['on'] != false, doing: m['doing'] as String? ?? ''),
         ];
         open = j['open'] == true;
         view.value = (j['view'] as num?)?.toDouble();
@@ -354,4 +355,7 @@ class CoopRoom extends ChangeNotifier {
   void chief(String name) => _say({'a': 'chief', 'name': name});
   void launchDive() => _say({'a': 'dive'});
   void surface() => _say({'a': 'surface'});
+
+  /// Ce que je fais hors de l'écran coop, pour que le groupe le voie tout de suite.
+  void busyWith(String what) => _say({'a': 'doing', 'what': what});
 }
