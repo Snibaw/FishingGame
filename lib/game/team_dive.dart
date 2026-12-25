@@ -75,8 +75,7 @@ extension DiveTeam on DiveGame {
     if (helpers.isEmpty) return targetX;
     var sum = finger ? targetX : 0.0, n = finger ? 1 : 0;
     for (final h in helpers.values) {
-      // Sans nouvelles depuis un instant, le doigt ne compte plus.
-      if (!h.down || clock - h.at > 1.2) continue;
+      if (!_pressing(h)) continue;
       sum += (h.x * size.x).clamp(14.0, size.x - 14.0);
       n++;
     }
@@ -85,6 +84,12 @@ extension DiveTeam on DiveGame {
     if (!finger) targetX = sum / n;
     return sum / n;
   }
+
+  /// Sans nouvelles depuis un instant, le doigt d'un invité ne compte plus.
+  bool _pressing(Helper h) => h.down && clock - h.at <= 1.2;
+
+  /// Quelqu'un guide l'hameçon, hôte ou invité : il descend à pleine vitesse.
+  bool get steering => finger || helpers.values.any(_pressing);
 
   /// À plusieurs, un geste arrive en retard chez l'hôte : ce qui se joue à l'instant près lui laisse ce temps.
   double get netSlack => sharedFight ? 0.3 : 0;
@@ -185,6 +190,12 @@ extension DiveTeam on DiveGame {
       ..y = y.clamp(0.0, 1.0)
       ..down = down
       ..at = clock;
+    // Ses tours dans l'orbite d'un trou noir comptent comme ceux de l'hôte.
+    if (down && !paused) {
+      boosts.finger(Offset(h.x * size.x, h.y * size.y), name);
+    } else {
+      boosts.lift(name);
+    }
   }
 
   /// Chez l'hôte : le toucher d'un invité dans le combat numéro [serial] (« d » posé, « m » glissé, « u » levé).

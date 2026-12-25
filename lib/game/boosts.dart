@@ -204,8 +204,15 @@ class DiveBoosts {
   HazardObj? hole;
   double _orbitT = 0, _spin = 0, _angle0 = 0;
   bool _spun = false;
-  Offset? _lastP;
-  double? _lastA;
+  /// Par joueur (« '' » pour l'hôte) : où était son doigt, sa direction, et ses tours dans l'orbite.
+  final _lastP = <String, Offset>{};
+  final _lastA = <String, double>{};
+  final _spins = <String, double>{};
+
+  void lift(String who) {
+    _lastP.remove(who);
+    _lastA.remove(who);
+  }
   double get turns => _spin.abs() / (2 * pi);
   bool get orbiting => hole != null;
 
@@ -226,27 +233,29 @@ class DiveBoosts {
 
   bool get _bossNear => g._alertT >= 0 || g.fishes.any((f) => f.s.boss && !g.caughtFish.contains(f));
 
-  /// Le doigt bouge : dans l'orbite d'un trou noir, on compte ses tours où qu'il soit sur l'écran.
-  void finger(Offset p) {
+  /// Un doigt bouge : dans l'orbite d'un trou noir, on compte ses tours où qu'il soit sur l'écran. À plusieurs,
+  /// celui qui a le plus tourné l'emporte : les tours ne s'additionnent pas.
+  void finger(Offset p, [String who = '']) {
     if (!orbiting) return;
-    final last = _lastP;
+    final last = _lastP[who];
     if (last == null) {
-      _lastP = p;
+      _lastP[who] = p;
       return;
     }
     final d = p - last;
     if (d.distance < 6) return;
-    _lastP = p;
+    _lastP[who] = p;
     final a = d.direction;
-    final before = _lastA;
-    _lastA = a;
+    final before = _lastA[who];
+    _lastA[who] = a;
     if (before == null) return;
     var turn = a - before;
     if (turn > pi) turn -= 2 * pi;
     if (turn < -pi) turn += 2 * pi;
     if (turn.abs() > 1.9) return;
     final was = turns.floor();
-    _spin += turn;
+    final mine = _spins[who] = (_spins[who] ?? 0) + turn;
+    if (mine.abs() >= _spin.abs()) _spin = mine;
     if (turns > 0.15) _spun = true;
     if (turns.floor() > was && turns < 6) Feel.select();
   }
@@ -658,7 +667,7 @@ class DiveBoosts {
     final pull = max(0.0, 1 - _rideT / _gripAfter);
     g.hookX += (f.x - g.hookX) * min(1.0, pull * dt * 14);
     _moved();
-    final away = _rideT > _gripAfter && (g.targetX - f.x).abs() > f.len * 0.55;
+    final away = _rideT > _gripAfter && (g.aim - f.x).abs() > f.len * 0.55;
     _off = away ? _off + dt : 0;
     final lost = _off > _letGo;
     if (k >= 1 || lost) {
@@ -710,8 +719,9 @@ class DiveBoosts {
     _orbitT = 0;
     _spin = 0;
     _spun = false;
-    _lastP = null;
-    _lastA = null;
+    _lastP.clear();
+    _lastA.clear();
+    _spins.clear();
     _angle0 = atan2(g.hookY - hz.y, g.hookX - hz.x);
     g._bossTutosTaught.add('elan_fronde');
     Feel.medium();

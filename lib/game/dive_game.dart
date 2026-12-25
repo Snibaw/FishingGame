@@ -1033,8 +1033,7 @@ class DiveGame extends FlameGame {
     if (!boosts.inRoom && !boosts.orbiting && clock - lastTap < 0.3) boosts.cancelPlunge();
     _tapAt = clock;
     _tapFrom = p;
-    boosts._lastP = null;
-    boosts._lastA = null;
+    boosts.lift('');
     targetX = p.dx;
     if (_reelTuto && _reelTutoTime > 0.8 && !_reelTutoNeedLift) _endReelTuto();
     if (_tensionTuto && _tensionTutoTime > 1.0) _tensionTuto = false;
@@ -1756,7 +1755,7 @@ class DiveGame extends FlameGame {
       _turboPace = max(stats.descentSpeed * 3, DiveBoosts.reach * (1 + stats.hydro) / seconds);
     }
     final turboPart = turbo ? 1.0 : max(0.0, turboTail / turboTailTime);
-    final brake = (finger && !_slowMode) || _ghost ? 1.0 : brakeFactor;
+    final brake = (steering && !_slowMode) || _ghost ? 1.0 : brakeFactor;
     final held = bumpTimer > 0 || stunTimer > 0 ? 0.0 : 1.0;
     final speed = stats.descentSpeed * ppm * held * boosts.speedMult * brake;
     // Ce que le Turbo ajoute s'arrête aux limites, et devant un boss déjà là.
