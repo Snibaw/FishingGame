@@ -66,7 +66,7 @@ class Sprites {
     'banc,plesiosaure,mosasaure,monts,arche,carcasse',
     'volcan,volcan2,monts,arche,anneau,dragon',
     'baleine,constellation,nebuleuse,eclipse,planete,galaxie',
-    'grotte,coffre,groscoffre,bouteille,portail,portail_or,trounoir,meteore,geyser,perle,nid',
+    'grotte,coffre,groscoffre,bouteille,portail,portail_or,trounoir,meteore,perle,nid',
   ];
 
   /// Ne garde que les décors du monde où l'on pêche, plus les objets.

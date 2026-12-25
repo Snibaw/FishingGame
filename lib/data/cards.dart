@@ -385,8 +385,8 @@ const List<CardDef> allCards = [
       Tr('Mers volcaniques : quand la lave te touche, tu perds {v} % d\'air en moins.', 'Volcanic Seas: you lose {v}% less air when lava touches you.'), v: [20, 30, 40, 50, 60], world: 2),
   CardDef('maitre_trempe', Tr('Maître de trempe', 'Quenching Master'), CardFamily.bonus, CardRarity.rare,
       Tr('Mers volcaniques : une prise sans rater une seule trempe vaut encore +{v} % d\'or.', 'Volcanic Seas: a catch without a single missed quench is worth another +{v}% gold.'), v: [25, 45, 65, 85, 110], world: 2),
-  CardDef('pare_geyser', Tr('Pare-geyser', 'Geyser Guard'), CardFamily.gameplay, CardRarity.peuCommune,
-      Tr('Mers volcaniques : les geysers te poussent {v} % moins fort et la cendre est plus claire.', 'Volcanic Seas: geysers push you {v}% less and ash clouds are thinner.'), v: [25, 40, 55, 70, 85], world: 2),
+  CardDef('pare_geyser', Tr('Pare-cendre', 'Ash Guard'), CardFamily.gameplay, CardRarity.peuCommune,
+      Tr('Mers volcaniques : les nuages de cendre sont {v} % plus transparents.', 'Volcanic Seas: ash clouds are {v}% more see-through.'), v: [25, 40, 55, 70, 85], world: 2),
   CardDef('forgeron_abysses', Tr('Forgeron des abysses', 'Abyssal Blacksmith'), CardFamily.gameplay, CardRarity.epique,
       Tr('Mers volcaniques : la zone de trempe des poissons est {v} % plus large (pas celle des boss).', 'Volcanic Seas: the quenching zone of fish is {v}% wider (not for bosses).'), v: [15, 25, 35, 45, 55], world: 2),
   CardDef('ecaille_braise', Tr('Écaille de braise', 'Ember Scale'), CardFamily.bonus, CardRarity.epique,
@@ -719,7 +719,7 @@ class CardEffects {
     bossEvolve = pct('evolution_legendaire');
     lavaGuard = pct('coeur_froid');
     temperGold = pct('maitre_trempe');
-    geyserGuard = pct('pare_geyser');
+    ashGuard = pct('pare_geyser');
     forgeZone = pct('forgeron_abysses');
     emberScales = pct('ecaille_braise');
     magmaMult = has('sang_magma') ? v('sang_magma') : 1;
@@ -732,7 +732,7 @@ class CardEffects {
   }
 
   /// Cartes des mers volcaniques et de la mer astrale. Rien ici ne rend un boss plus facile.
-  double lavaGuard = 0, temperGold = 0, geyserGuard = 0, forgeZone = 0, emberScales = 0, magmaMult = 1;
+  double lavaGuard = 0, temperGold = 0, ashGuard = 0, forgeZone = 0, emberScales = 0, magmaMult = 1;
   double gravityGuard = 0, starTime = 0, meteorGold = 0, eclipseGold = 0, eclipseLight = 0, cosmosGold = 0;
 
   /// Cartes de coop : XP par équipier, frôlements pour un rare, valeur de l'espèce commandée, cadeaux par jour,

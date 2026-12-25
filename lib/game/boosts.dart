@@ -422,14 +422,6 @@ class DiveBoosts {
         g.chests.add(Chest(ChestTier.perleFeu, p.xAt(yy) + side * (half - 20), yy));
       }
     }
-    if (kind == PathKind.lave) {
-      for (final s in const [-1.0, 1.0]) {
-        // De part et d'autre de l'entrée, au-dessus d'elle, en laissant le milieu libre.
-        g.hazards.add(HazardObj(Hazard.geysers, (center + s * 125).clamp(75.0, _w - 75), y - 40, dir: s)
-          ..wide = 150
-          ..cooldown = 1e9);
-      }
-    }
     return bottom;
   }
 

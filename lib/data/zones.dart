@@ -5,7 +5,7 @@ import '../lang.dart';
 /// Les zones de chaque monde, chacune avec son ambiance, son danger et son boss.
 /// Monde 0 : la mer.
 /// Monde 1 : la mer préhistorique (bulles de gaz et algues géantes).
-/// Monde 2 : les mers volcaniques (geysers, cendres, lave et chaleur).
+/// Monde 2 : les mers volcaniques (cendres, lave et chaleur).
 /// Monde 3 : la mer astrale (météores, portails, éclipses et trous noirs).
 /// Entrée de la fosse (coque renforcée), des grands fonds (bathyscaphe) et de leur deuxième moitié, en mètres.
 const double trenchDepth = 1200, abyssDepth = 2000, hadalDepth = 3000;
@@ -19,7 +19,6 @@ enum Hazard {
   pression,
   bulles,
   algues,
-  geysers,
   cendres,
   lave,
   meteores,
@@ -51,12 +50,12 @@ enum Zone {
 
   // --- Monde 3 : les mers volcaniques ---
   eauxSoufrees(Tr('Les eaux soufrées', 'The Sulfur Waters'), 0, 65, Hazard.aucun, 'boss_homard_braise', Color(0xFFC97B2E), world: 2),
-  recifsBasalte(Tr('Les récifs de basalte', 'The Basalt Reefs'), 65, 200, Hazard.geysers, 'boss_murene_fumeuse', Color(0xFF9C4B26), world: 2),
+  recifsBasalte(Tr('Les récifs de basalte', 'The Basalt Reefs'), 65, 200, Hazard.cendres, 'boss_murene_fumeuse', Color(0xFF9C4B26), world: 2),
   chemineesNoires(Tr('Les cheminées noires', 'The Black Smokers'), 200, 400, Hazard.cendres, 'boss_tortue_caldeira', Color(0xFF6B2D1F), world: 2),
-  ruinesOrichalque(Tr('Les ruines d\'orichalque', 'The Orichalcum Ruins'), 400, 700, Hazard.geysers, 'boss_requin_obsidienne', Color(0xFF4F221A), world: 2),
+  ruinesOrichalque(Tr('Les ruines d\'orichalque', 'The Orichalcum Ruins'), 400, 700, Hazard.cendres, 'boss_requin_obsidienne', Color(0xFF4F221A), world: 2),
   failleMagma(Tr('La faille de magma', 'The Magma Rift'), 700, 1200, Hazard.lave, 'boss_hydre_soufre', Color(0xFF331410), world: 2),
   coeurVolcan(Tr('Le cœur du volcan', 'The Heart of the Volcano'), 1200, 2000, Hazard.lave, 'boss_ignis_leviathan', Color(0xFF1A0706), world: 2),
-  chambreMagmatique(Tr('La chambre magmatique', 'The Magma Chamber'), 2000, 3000, Hazard.geysers, 'boss_crabe_yeti_ab', Color(0xFF140504), world: 2),
+  chambreMagmatique(Tr('La chambre magmatique', 'The Magma Chamber'), 2000, 3000, Hazard.cendres, 'boss_crabe_yeti_ab', Color(0xFF140504), world: 2),
   forgeNoyau(Tr('La forge du noyau', 'The Core Forge'), 3000, 100000, Hazard.lave, 'boss_surtr', Color(0xFF0A0202), world: 2),
 
   // --- Monde 4 : la mer astrale ---
@@ -102,7 +101,6 @@ enum Zone {
         Hazard.pression => tr('La pression : l\'air baisse plus vite', 'Pressure: air runs out faster'),
         Hazard.bulles => tr('Prédateurs en colère. Les bulles donnent 2 s d\'air', 'Angry predators. Bubbles give 2 s of air'),
         Hazard.algues => tr('Prédateurs en colère. Les algues te cachent', 'Angry predators. Kelp hides you'),
-        Hazard.geysers => tr('Geysers : ils poussent, et annoncent les couloirs de lave', 'Geysers: they push you, and mark lava corridors'),
         Hazard.cendres => tr('Nuages de cendre : ils cachent des poissons rares', 'Ash clouds: they hide rare fish'),
         Hazard.lave => tr('Lave : la toucher coûte de l\'air', 'Lava: touching it costs air'),
         Hazard.meteores => tr('Météores : la tête pique, la queue t\'emmène', 'Meteors: the head stings, the tail takes you along'),

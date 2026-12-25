@@ -44,7 +44,7 @@ enum Upgrade {
       maxLevel: 15, unlockLevel: 8, growth: 1.60, worlds: _second),
 
   // --- Canne d'obsidienne des mers volcaniques (Monde 3) ---
-  refroidisseur(Tr('Pare-lave', 'Lava Guard'), Tr('Tu perds moins d\'air quand la lave te touche, et les geysers te poussent moins fort', 'You lose less air when lava touches you, and geysers push you less'), 40000,
+  refroidisseur(Tr('Pare-lave', 'Lava Guard'), Tr('Tu perds moins d\'air quand la lave te touche', 'You lose less air when lava touches you'), 40000,
       maxLevel: 15, unlockLevel: 3, growth: 1.50, worlds: _third),
   trempeDoree(Tr('Trempe dorée', 'Golden quenching'), Tr('Un poisson pris sans rater une seule trempe vaut plus d\'or', 'A fish caught without a single missed quench is worth more gold'), 60000,
       maxLevel: 15, unlockLevel: 6, growth: 1.55, worlds: _third),
