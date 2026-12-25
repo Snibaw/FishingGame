@@ -39,6 +39,13 @@ class CoopRoom extends ChangeNotifier {
   /// Mon écran coop est ouvert : le groupe peut m'emmener.
   bool onScreen = false;
 
+  /// Parti dans les menus sans quitter le groupe.
+  bool _wandering = false;
+
+  /// La dernière plongée du groupe suivie, et s'il a déjà pêché ensemble : gardés d'une visite de l'écran à l'autre.
+  int seenDive = 0;
+  bool fished = false;
+
   /// Ma progression au moment d'entrer : elle fixe ce que le groupe peut lancer.
   final int next, won;
   final WebSocketChannel Function(Uri, List<String>) _open;
@@ -221,6 +228,8 @@ class CoopRoom extends ChangeNotifier {
         view.value = (j['view'] as num?)?.toDouble();
         // Le serveur ne sait pas (ou plus, après une coupure) que mon écran est ouvert.
         if (onScreen && mates.any((m) => m.name == me && !m.on)) _say({'a': 'screen'});
+        // De même s'il me croit encore devant alors que je suis parti.
+        if (_wandering && mates.any((m) => m.name == me && m.on)) _say({'a': 'away'});
         final p = j['phase'];
         busy = p == 'run' || p == 'lost';
         if (p == 'lobby' || phase == CoopPhase.joining) {
@@ -338,12 +347,16 @@ class CoopRoom extends ChangeNotifier {
   void validate() => _say({'a': 'open'});
   void screen() {
     onScreen = true;
+    _wandering = false;
     _say({'a': 'screen'});
   }
 
-  /// Je reste dans le groupe, mais parti faire un tour (canne, échoppe) : rien ne m'emmène avant [screen].
+  /// Je reste dans le groupe, mais parti dans les menus : rien ne m'emmène avant [screen].
   void away() {
     onScreen = false;
+    _wandering = true;
+    // La victoire est vue : au retour, c'est la carte.
+    if (phase == CoopPhase.won) run = null;
     _say({'a': 'away'});
   }
 

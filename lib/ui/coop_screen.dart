@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import '../data/cards.dart';
 import '../data/coop.dart';
 import '../data/crew.dart';
-import '../data/features.dart';
 import '../game/coop/coop_run.dart';
 import '../game/coop/coop_scenery.dart';
 import '../game/coop/stages.dart';
@@ -26,7 +25,6 @@ import 'coop_lobby.dart';
 import 'coop_map.dart';
 import 'cards_sheet.dart' show CardToken;
 import 'portrait.dart';
-import 'sheets.dart' show showShopSheet, showUpgradesSheet;
 import 'theme.dart';
 import 'watch_screen.dart';
 
@@ -59,15 +57,8 @@ class _CoopScreenState extends State<CoopScreen> {
   (String, String)? _sign;
   Timer? _signTimer;
 
-  /// La dernière plongée du groupe suivie, et si c'est moi qui viens d'en lancer une.
-  int _dived = 0;
+  /// Si c'est moi qui viens de lancer une plongée.
   bool _launching = false, _away = false;
-
-  /// L'échoppe ou la canne est ouverte par-dessus cet écran : le groupe ne m'emmène pas.
-  bool _shopping = false;
-
-  /// Le groupe a déjà pêché ensemble : le bouton du chef dit « Rejouer ».
-  bool _fished = false;
 
   /// Ceux dont l'écran coop est ouvert : ils partent avec le chef. Être là, c'est être prêt.
   int get _playing => room.mates.where((m) => m.here && m.on).length;
@@ -77,12 +68,12 @@ class _CoopScreenState extends State<CoopScreen> {
   /// [asked] : par le bouton « Rejoindre la pêche », même quand elle a été lancée sans moi.
   Future<void> _follow({bool asked = false}) async {
     final d = room.diving;
-    if (d == null || d.n == _dived || _away || !mounted || ModalRoute.of(context)?.isCurrent != true) return;
-    _dived = d.n;
+    if (d == null || d.n == room.seenDive || _away || !mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    room.seenDive = d.n;
     // Parti sans moi : je peux encore la rejoindre avec le bouton.
     if (!asked && d.by != room.me && !(d.names?.contains(room.me) ?? true)) return;
     _away = true;
-    _fished = true;
+    room.fished = true;
     try {
       if (d.by != room.me) {
         await showWatch(context, d.by, salon: true);
@@ -151,14 +142,7 @@ class _CoopScreenState extends State<CoopScreen> {
     if (m.name == room.me) return null;
     if (!m.here) return tr('Absent', 'Away');
     // Dit par le groupe lui-même : tout de suite, sans attendre le signe de vie.
-    switch (m.doing) {
-      case 'report':
-        return tr('Bilan', 'Results');
-      case 'shop':
-        return tr('Échoppe', 'Shop');
-      case 'rod':
-        return tr('Canne', 'Rod');
-    }
+    if (m.doing == 'report') return tr('Bilan', 'Results');
     Mate? mate(String name) => Crew.instance.mates.where((x) => x.name == name && x.online).firstOrNull;
     var seen = mate(m.name);
     // Il regarde la pêche d'un autre : c'est elle qui compte.
@@ -182,28 +166,6 @@ class _CoopScreenState extends State<CoopScreen> {
     };
   }
 
-  /// L'échoppe ou la canne, sans quitter le groupe.
-  Future<void> _shop(String what, Future<void> Function() open) async {
-    if (_shopping) return;
-    Feel.play(Sfx.clic);
-    _shopping = true;
-    room
-      ..away()
-      ..busyWith(what);
-    Crew.instance.doing(MateDoing.menu, what: what);
-    try {
-      await open();
-    } finally {
-      _shopping = false;
-      if (mounted) {
-        room
-          ..busyWith('')
-          ..screen();
-        _news();
-      }
-    }
-  }
-
   CoopPhase _before = CoopPhase.joining;
 
   /// La victoire se fête sur le terrain, avant le bilan.
@@ -219,7 +181,7 @@ class _CoopScreenState extends State<CoopScreen> {
       crew.salonMates = [for (final m in room.mates) if (m.here && m.on && m.name != room.me) m.name];
     }
     // Pendant une plongée, c'est elle qui dit ce que je fais.
-    if (!_away && !_shopping) crew.doing(MateDoing.coop, what: '${room.here}:${room.host}', depth: room.level);
+    if (!_away) crew.doing(MateDoing.coop, what: '${room.here}:${room.host}', depth: room.level);
     WidgetsBinding.instance.addPostFrameCallback((_) => _follow());
     if (room.phase != _before) {
       if (room.phase == CoopPhase.lost) {
@@ -272,12 +234,21 @@ class _CoopScreenState extends State<CoopScreen> {
     _signTimer = Timer(const Duration(seconds: 3), () => mounted ? setState(() => _sign = null) : null);
   }
 
-  /// Quitter fait perdre quelque chose aux autres : on le demande d'abord.
-  bool get _ask =>
-      room.phase == CoopPhase.run || room.phase == CoopPhase.lost || room.phase == CoopPhase.won || (room.phase == CoopPhase.lobby && room.mates.length > 1);
+  /// En plein niveau, il n'y a pas d'écran où revenir : la flèche propose de quitter.
+  bool get _midGame => room.run != null && (room.phase == CoopPhase.run || room.phase == CoopPhase.lost);
 
-  Future<void> _leave() async {
-    if (_ask) {
+  /// La flèche : retour aux menus du jeu, en restant dans le groupe.
+  void _back() {
+    if (_midGame) {
+      unawaited(_quit());
+    } else {
+      Navigator.pop(context);
+    }
+  }
+
+  /// Quitter fait perdre quelque chose aux autres : on le demande d'abord.
+  Future<void> _quit() async {
+    if (_midGame || room.mates.length > 1) {
       final sure = await showPanel<bool>(
           context,
           (d) => [
@@ -290,7 +261,9 @@ class _CoopScreenState extends State<CoopScreen> {
               ]);
       if (sure != true) return;
     }
-    if (mounted) Navigator.pop(context);
+    if (!mounted) return;
+    CoopLobby.instance.quitAsked = true;
+    Navigator.pop(context);
   }
 
   @override
@@ -298,8 +271,8 @@ class _CoopScreenState extends State<CoopScreen> {
     final playing = room.run != null && (room.phase == CoopPhase.run || room.phase == CoopPhase.lost || _cheering);
     final won = room.phase == CoopPhase.won && room.run != null && !_cheering;
     return Quiet(active: playing, child: PopScope(
-      canPop: !_ask,
-      onPopInvokedWithResult: (done, _) => done ? null : _leave(),
+      canPop: !_midGame,
+      onPopInvokedWithResult: (done, _) => done ? null : _quit(),
       child: Scaffold(
         backgroundColor: const Color(0xFF0B3F66),
         // Jamais la police de base sur cet écran.
@@ -324,7 +297,7 @@ class _CoopScreenState extends State<CoopScreen> {
               alignment: Alignment.topLeft,
               child: Padding(
                 padding: const EdgeInsets.all(8),
-                child: BackArrow(onTap: _leave),
+                child: BackArrow(onTap: _back),
               ),
             ),
           ),
@@ -394,24 +367,11 @@ class _CoopScreenState extends State<CoopScreen> {
               child: _ChestGauge(p.coop.chestStars),
             ),
           ),
-          // La canne et l'échoppe, sous le coffre.
+          // La seule façon de sortir du groupe, discrète, sous le coffre.
           Positioned(
             top: 62,
             right: 10,
-            child: Column(children: [
-              if (p.unlocked(Feature.canne))
-                _SideButton(
-                    icon: 'rod',
-                    label: tr('Canne', 'Rod'),
-                    onTap: () => _shop('rod', () async {
-                          await showUpgradesSheet(context, p);
-                          p.markUpgradesSeen();
-                        })),
-              if (p.unlocked(Feature.boutique)) ...[
-                const SizedBox(height: 8),
-                _SideButton(icon: 'shop', label: tr('Échoppe', 'Shop'), onTap: () => _shop('shop', () => showShopSheet(context, p))),
-              ],
-            ]),
+            child: _QuitButton(onTap: _quit),
           ),
           // Le groupe, en bas, sur un bandeau qui laisse voir la carte.
           Positioned(
@@ -436,7 +396,7 @@ class _CoopScreenState extends State<CoopScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (diving != null && diving.by != room.me)
             RopeButton(label: tr('Rejoindre la pêche', 'Join the fishing'), serif: true, height: 56, fontSize: 20, onTap: () {
-              _dived = 0;
+              room.seenDive = 0;
               unawaited(_follow(asked: true));
             })
           else if (room.lead) ...[
@@ -444,7 +404,7 @@ class _CoopScreenState extends State<CoopScreen> {
             const _OrElse(),
             Center(
               child: RopeButton(
-                  label: _fished ? tr('Rejouer la pêche', 'Fish again') : tr('Lancer une pêche', 'Go fishing'),
+                  label: room.fished ? tr('Rejouer la pêche', 'Fish again') : tr('Lancer une pêche', 'Go fishing'),
                   serif: true,
                   width: 260,
                   height: 42,
@@ -644,7 +604,7 @@ class _CoopScreenState extends State<CoopScreen> {
     ]);
   }
 
-  /// Chez un équipier : on attend le chef. Pour ne pas continuer, la flèche en haut.
+  /// Chez un équipier : on attend le chef. La flèche en haut ramène aux menus en attendant.
   Widget _waiting() {
     final chief = room.mates.first;
     return Container(
@@ -723,30 +683,20 @@ class _CoopScreenState extends State<CoopScreen> {
   }
 }
 
-/// La canne ou l'échoppe, à portée sur la carte.
-class _SideButton extends StatelessWidget {
-  const _SideButton({required this.icon, required this.label, required this.onTap});
-  final String icon, label;
+/// Sortir du groupe. La flèche, elle, ramène au menu sans le quitter.
+class _QuitButton extends StatelessWidget {
+  const _QuitButton({required this.onTap});
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Semantics(
         button: true,
-        label: label,
         child: GestureDetector(
           onTap: onTap,
           child: Container(
-            width: 62,
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            decoration: BoxDecoration(
-                color: const Color(0xF2FFFDF7),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Sea.border, width: 2),
-                boxShadow: const [BoxShadow(color: Color(0x55052338), offset: Offset(0, 3))]),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              GameIcon(icon, size: 34),
-              FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: gameText(11.5, Sea.ink))),
-            ]),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(color: const Color(0xF2FFFDF7), borderRadius: BorderRadius.circular(16), border: Border.all(color: Sea.coral, width: 2)),
+            child: Text(tr('Quitter', 'Leave'), style: gameText(14, Sea.coralShadow)),
           ),
         ),
       );

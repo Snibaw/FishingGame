@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../lang.dart';
 import '../state/crew.dart';
+import 'coop_lobby.dart';
 import 'crew_chat.dart';
 import 'theme.dart';
 
@@ -83,18 +84,33 @@ class _AppLayerState extends State<AppLayer> {
   static double _height = 0.66;
   Offset? _drag;
 
+  /// La pastille de retour en coop, qu'on peut glisser aussi.
+  static Offset? _coop;
+
   @override
   Widget build(BuildContext context) => Material(
         type: MaterialType.transparency,
         child: LayoutBuilder(
           builder: (context, box) => ListenableBuilder(
-            listenable: Listenable.merge([Crew.instance, quietScreens, chatOpen, appNote, homeFront]),
+            listenable: Listenable.merge([Crew.instance, CoopLobby.instance, quietScreens, chatOpen, appNote, homeFront]),
             builder: (context, _) {
               final crew = Crew.instance;
               final pad = MediaQuery.paddingOf(context);
               final rest = Offset(_left ? 4 : box.maxWidth - _size - 4, (box.maxHeight * _height).clamp(pad.top, box.maxHeight - _size - pad.bottom));
               final at = _drag ?? rest;
+              final lobby = CoopLobby.instance;
+              final coopAt = _coop ?? Offset(8, box.maxHeight * 0.24);
               return Stack(children: [
+                if (lobby.room != null && lobby.minimized && !lobby.holding && quietScreens.value == 0 && !chatOpen.value)
+                  Positioned(
+                    left: coopAt.dx.clamp(0.0, box.maxWidth - 90),
+                    top: coopAt.dy.clamp(pad.top, box.maxHeight - pad.bottom - 44),
+                    child: GestureDetector(
+                      onPanUpdate: (d) => setState(() => _coop = (_coop ?? coopAt) + d.delta),
+                      onTap: lobby.comeBack,
+                      child: const _CoopPill(),
+                    ),
+                  ),
                 if (crew.joined && quietScreens.value == 0 && !chatOpen.value && !homeFront.value)
                   Positioned(
                     left: at.dx,
@@ -125,6 +141,30 @@ class _AppLayerState extends State<AppLayer> {
               ]);
             },
           ),
+        ),
+      );
+}
+
+/// Toujours dans un groupe de coop : de quoi y retourner depuis n'importe quel menu.
+class _CoopPill extends StatelessWidget {
+  const _CoopPill();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: tr('Revenir à la coop', 'Back to co-op'),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(9, 6, 12, 6),
+          decoration: BoxDecoration(
+              color: Sea.teal,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: Colors.white, width: 2.5),
+              boxShadow: const [BoxShadow(color: Sea.tealShadow, offset: Offset(0, 3))]),
+          child: const Row(mainAxisSize: MainAxisSize.min, children: [
+            GameIcon('crew', size: 28),
+            SizedBox(width: 6),
+            Text('Coop', style: TextStyle(fontFamily: 'serif', color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
+          ]),
         ),
       );
 }

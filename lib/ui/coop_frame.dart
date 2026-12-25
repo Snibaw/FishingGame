@@ -99,6 +99,11 @@ class _CoopFrameState extends State<CoopFrame> {
                 const SizedBox(height: 8),
                 if (room.mates.isEmpty)
                   const Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3)))
+                else if (lobby.minimized)
+                  RopeButton(label: tr('Revenir à la coop', 'Back to co-op'), serif: true, height: 50, fontSize: 18, onTap: () {
+                    Feel.play(Sfx.clic);
+                    lobby.comeBack();
+                  })
                 else if (room.lead)
                   RopeButton(label: tr('Commencer', 'Start'), serif: true, height: 50, fontSize: 19, onTap: () {
                     Feel.play(Sfx.clic);

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/crew.dart';
 import '../game/feel.dart';
 import '../lang.dart';
 import '../state/coop.dart';
@@ -23,8 +24,14 @@ class CoopLobby extends ChangeNotifier {
   /// L'écran coop est ouvert.
   bool screen = false;
 
-  /// « Quitter » demandé sur un bilan : l'écran coop se fermera au retour.
+  /// « Quitter » demandé (bouton de l'écran coop, ou sur un bilan) : fermer l'écran fait alors sortir du groupe.
   bool quitAsked = false;
+
+  /// Sorti de l'écran coop pour aller dans les menus, sans quitter le groupe.
+  bool minimized = false;
+
+  /// Une pêche solo est en cours, bilan compris.
+  bool get holding => _holding > 0;
 
   int _holding = 0;
   String? _chief;
@@ -34,6 +41,7 @@ class CoopLobby extends ChangeNotifier {
   /// Une pêche en solo et tout ce qui la suit : on ne coupe pas la parole.
   void hold(bool on) {
     _holding += on ? 1 : -1;
+    notifyListeners();
     if (!on) unawaited(_show());
   }
 
@@ -52,6 +60,7 @@ class CoopLobby extends ChangeNotifier {
     _chief = null;
     _inside = {};
     quitAsked = false;
+    minimized = false;
     room = CoopRoom(token: token, me: me, host: me, next: player.coop.next, won: player.coop.wonBits, crew: true)..addListener(_news);
     notifyListeners();
   }
@@ -60,6 +69,7 @@ class CoopLobby extends ChangeNotifier {
     final r = room;
     if (r == null) return;
     room = null;
+    minimized = false;
     r
       ..removeListener(_news)
       ..dispose();
@@ -69,6 +79,14 @@ class CoopLobby extends ChangeNotifier {
       ..coop = null
       ..beat();
     notifyListeners();
+  }
+
+  /// Retour à l'écran coop, depuis n'importe quel menu.
+  void comeBack() {
+    if (room == null) return;
+    minimized = false;
+    notifyListeners();
+    unawaited(_show());
   }
 
   void _news() {
@@ -98,15 +116,26 @@ class CoopLobby extends ChangeNotifier {
 
   Future<void> _show() async {
     final r = room, navigator = appNavigator.currentState, player = _player;
-    if (r == null || navigator == null || player == null || screen || !r.open || _holding > 0 || quietScreens.value > 0 || r.phase == CoopPhase.closed) return;
+    if (r == null || navigator == null || player == null || screen || minimized || !r.open || _holding > 0 || quietScreens.value > 0 || r.phase == CoopPhase.closed) return;
     screen = true;
     r.screen();
     try {
       await navigator.push(MaterialPageRoute<void>(builder: (_) => CoopScreen(player: player, room: r)));
     } finally {
       screen = false;
-      // Sortir de l'écran, c'est quitter le groupe.
-      leave();
+      // Revenir en arrière ne fait pas quitter le groupe : seul « Quitter » le fait.
+      if (room == r) {
+        if (quitAsked || r.phase == CoopPhase.closed) {
+          leave();
+        } else {
+          minimized = true;
+          r.away();
+          Crew.instance
+            ..salonMates = const []
+            ..doing(MateDoing.menu);
+          notifyListeners();
+        }
+      }
     }
   }
 }
