@@ -45,6 +45,8 @@ class Sprites {
   static const _fx = [
     'gencive_haut', 'gencive_bas', 'ver_tete', 'ver_anneau', 'ver_eteint', 'coeur', 'barre_rouge', 'barre_doree', 'cheminee', 'couvercle',
     'scie', 'oeil_jaune', 'oeil_rouge', 'moulinet', 'manivelle', 'mine', 'os', 'encre', 'tourbillon', 'mur', 'vanne', 'acide', 'etoile',
+    'roc_lave_1', 'roc_lave_2', 'roc_lave_3', 'roc_froid', 'roc_grotte_1', 'roc_grotte_2', 'roc_cristal', 'roc_clair_1', 'roc_clair_2', //
+    'eau_1', 'eau_2', 'bulle', 'algue_1', 'algue_2', 'boule_lave', 'cendre',
   ];
   static final Map<String, ui.Image> fish = {};
 

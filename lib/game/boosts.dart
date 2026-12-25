@@ -851,6 +851,20 @@ class DiveBoosts {
   static Path _line(List<Offset> a) => Path()..addPolygon(a, false);
   static Path _ribbon(List<Offset> a, List<Offset> b) => Path()..addPolygon([...a, ...b.reversed], true);
 
+  /// Une paroi faite de rochers serrés le long d'un bord qui serpente, calés sur le monde pour ne pas trembler.
+  /// [side] vaut -1 à gauche, 1 à droite ; [out] écarte leur centre du bord, vers la roche.
+  void _rocks(Canvas canvas, BoostPath p, double y0, double y1, double side, List<String> names,
+      {required double out, required double size, required double step, double alpha = 1, Color? tint, int seed = 0}) {
+    final lo = max(y0 - size, p.top + size * 0.3), hi = min(y1 + size, p.bottom - size * 0.3);
+    for (var i = (lo / step).ceil(); i * step <= hi; i++) {
+      final k = i * 7 + seed + (side > 0 ? 3001 : 0);
+      final y = i * step + (DiveGame._hash(k) - 0.5) * step * 0.35;
+      final name = names[(DiveGame._hash(k + 1) * names.length).floor().clamp(0, names.length - 1)];
+      drawFxAt(canvas, name, Offset(p.xAt(y) + side * (p.halfAt(y) + out + (DiveGame._hash(k + 2) - 0.5) * 7), y), size * (0.86 + 0.3 * DiveGame._hash(k + 3)),
+          angle: (DiveGame._hash(k + 4) - 0.5) * 1.3, alpha: alpha, tint: tint);
+    }
+  }
+
   void _drawStream(Canvas canvas, BoostPath p, List<Offset> left, List<Offset> right, double y0, double y1, double alpha) {
     final inside = identical(p, path);
     canvas.drawPath(
@@ -860,32 +874,27 @@ class DiveBoosts {
             Color.fromRGBO(200, 245, 255, 0.10 * alpha),
             Color.fromRGBO(150, 230, 255, (inside ? 0.34 : 0.26) * alpha),
           ]));
-    final edge = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..strokeCap = StrokeCap.round
-      ..color = Color.fromRGBO(225, 250, 255, 0.55 * alpha);
-    canvas.drawPath(_line(left), edge);
-    canvas.drawPath(_line(right), edge);
+    // Des filets d'eau coulent le long des deux bords, assez serrés pour n'en faire qu'un.
+    const step = 58.0;
+    final flow = g.clock * 330;
+    for (final side in const [-1.0, 1.0]) {
+      for (var i = ((y0 - 50 - flow) / step).ceil(); i * step + flow <= y1 + 50; i++) {
+        final y = i * step + flow;
+        if (y < p.top + 20 || y > p.bottom) continue;
+        canvas.save();
+        canvas.translate(p.xAt(y) + side * p.halfAt(y), y);
+        canvas.rotate(-atan2(p.xAt(y + 12) - p.xAt(y - 12), 24));
+        canvas.scale(-side, 1);
+        drawFxAt(canvas, i.isEven ? 'eau_1' : 'eau_2', Offset.zero, 52, alpha: 0.9 * alpha * ((y - p.top) / 90).clamp(0.3, 1.0));
+        canvas.restore();
+      }
+    }
     // Des chevrons coulent vers le bas : on comprend tout de suite le sens et la vitesse.
-    const gap = 74.0;
-    final flow = (g.clock * 330) % gap;
-    for (var y = (y0 / gap).floor() * gap + flow; y < y1 - 14; y += gap) {
+    const gap = 84.0;
+    final slide = flow % gap;
+    for (var y = (y0 / gap).floor() * gap + slide; y < y1 - 14; y += gap) {
       if (y < y0 + 6) continue;
-      final c = p.xAt(y), a = 0.75 * alpha * ((y - p.top) / 90).clamp(0.25, 1.0);
-      if (g._drawArt(canvas, 'chevron', Offset(c, y), 32, alpha: a)) continue;
-      final chevron = Path()
-        ..moveTo(c - 15, y - 8)
-        ..lineTo(p.xAt(y + 8), y + 6)
-        ..lineTo(c + 15, y - 8);
-      canvas.drawPath(
-          chevron,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 5
-            ..strokeCap = StrokeCap.round
-            ..strokeJoin = StrokeJoin.round
-            ..color = Color.fromRGBO(255, 255, 255, a));
+      g._drawArt(canvas, 'chevron', Offset(p.xAt(y), y), 42, alpha: 0.85 * alpha * ((y - p.top) / 90).clamp(0.25, 1.0));
     }
   }
 
@@ -893,29 +902,23 @@ class DiveBoosts {
   void _drawFork(Canvas canvas, BoostPath p, List<Offset> left, List<Offset> right, double w, double y0, double y1, double alpha) {
     _drawStream(canvas, p, left, right, y0, y1, alpha);
     final (rock, light) = switch (g.realm) {
-      0 => (const Color(0xFF3B4C57), const Color(0xFF6F8794)),
-      1 => (const Color(0xFF4A4A36), const Color(0xFF869060)),
-      2 => (const Color(0xFF3A211C), const Color(0xFFC4572E)),
-      _ => (const Color(0xFF33265C), const Color(0xFF9B7BEA)),
+      0 => (const Color(0xFF3B4C57), const Color(0xFF8FABBC)),
+      1 => (const Color(0xFF4A4A36), const Color(0xFFADB982)),
+      2 => (const Color(0xFF3A211C), const Color(0xFFD27A58)),
+      _ => (const Color(0xFF33265C), const Color(0xFFAB90F0)),
     };
     final fill = Paint()..color = rock.withValues(alpha: alpha);
-    final edge = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 5
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = light.withValues(alpha: alpha);
     final far = [for (final o in left) Offset(p.wallAt(o.dy), o.dy)];
     canvas.drawPath(_ribbon(far, left), fill);
     canvas.drawPath(_ribbon(right, [Offset(w + 10, y0), Offset(w + 10, y1)]), fill);
-    canvas.drawPath(_line(far), edge);
-    canvas.drawPath(_line(left), edge);
-    canvas.drawPath(_line(right), edge);
-    if (alpha < 1) return;
-    for (var i = (y0 / 46).floor(); i < y1 / 46; i++) {
-      final y = i * 46.0 + DiveGame._hash(i) * 30;
-      if (y < p.top + 60 || y > p.bottom - 60) continue;
-      canvas.drawCircle(Offset(p.wallAt(y) + 9 + 12 * DiveGame._hash(i * 5 + 2), y), 2.5 + 3.5 * DiveGame._hash(i + 9), Paint()..color = light.withValues(alpha: 0.55));
+    _rocks(canvas, p, y0, y1, 1, const ['roc_clair_1', 'roc_clair_2'], out: 14, size: 38, step: 21, alpha: alpha, tint: light);
+    // Le mur du milieu : une colonne de rochers qui s'affine aux deux pointes.
+    const step = 19.0;
+    for (var i = (max(y0 - 40, p.top) / step).ceil(); i * step <= min(y1 + 40, p.bottom); i++) {
+      final y = i * step;
+      final a = p.wallAt(y), b = p.xAt(y) - p.halfAt(y);
+      drawFxAt(canvas, DiveGame._hash(i + 5) < 0.5 ? 'roc_clair_1' : 'roc_clair_2', Offset((a + b) / 2 + (DiveGame._hash(i) - 0.5) * 4, y), b - a + 10,
+          angle: (DiveGame._hash(i * 3 + 1) - 0.5) * 1.3, alpha: alpha, tint: light);
     }
   }
 
@@ -932,25 +935,22 @@ class DiveBoosts {
     }
     // Le fondu d'entrée évite que la roche surgisse d'un coup.
     final fade = ((g.clock - p.entered) / 0.35).clamp(0.0, 1.0);
-    final rock = Paint()..color = const Color(0xFF26323A).withValues(alpha: fade);
-    final light = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 7
-      ..strokeJoin = StrokeJoin.round
-      ..color = const Color(0xFF55656F).withValues(alpha: fade);
+    final rock = Paint()..color = const Color(0xFF1B242C).withValues(alpha: fade);
     canvas.drawPath(_ribbon([Offset(-10, y0), Offset(-10, y1)], left), rock);
     canvas.drawPath(_ribbon([Offset(w + 10, y0), Offset(w + 10, y1)], right), rock);
-    canvas.drawPath(_line(left), light);
-    canvas.drawPath(_line(right), light);
-    // Cailloux et cristaux pris dans la roche.
-    for (var i = (y0 / 60).floor(); i < y1 / 60; i++) {
-      final y = i * 60.0 + DiveGame._hash(i) * 40;
-      if (y < y0 || y > y1) continue;
+    const rocks = ['roc_grotte_1', 'roc_grotte_2'];
+    for (final side in const [-1.0, 1.0]) {
+      // Trois rangs, de plus en plus sombres vers le fond.
+      _rocks(canvas, p, y0, y1, side, rocks, out: 104, size: 70, step: 46, alpha: fade, tint: const Color(0xFF45505A), seed: 900);
+      _rocks(canvas, p, y0, y1, side, rocks, out: 58, size: 64, step: 40, alpha: fade, tint: const Color(0xFF7F8C96), seed: 500);
+      _rocks(canvas, p, y0, y1, side, rocks, out: 17, size: 48, step: 27, alpha: fade);
+    }
+    // Des cristaux pointent de la paroi.
+    for (var i = (y0 / 170).floor(); i < y1 / 170; i++) {
+      final y = i * 170.0 + DiveGame._hash(i) * 90;
+      if (y < p.top + 60 || y > p.bottom - 40) continue;
       final s = DiveGame._hash(i * 3 + 1) < 0.5 ? -1.0 : 1.0;
-      final x = p.xAt(y) + s * (p.halfAt(y) + 22 + 40 * DiveGame._hash(i * 5 + 2));
-      final crystal = DiveGame._hash(i * 11 + 4) > 0.6;
-      canvas.drawCircle(Offset(x, y), crystal ? 5 : 8 + 8 * DiveGame._hash(i + 9),
-          Paint()..color = (crystal ? const Color(0xFF80DEEA) : const Color(0xFF36444D)).withValues(alpha: fade));
+      drawFxAt(canvas, 'roc_cristal', Offset(p.xAt(y) + s * (p.halfAt(y) + 14), y), 42, angle: -s * pi / 2, alpha: fade);
     }
   }
 
@@ -961,8 +961,8 @@ class DiveBoosts {
     final cold = (since / 0.5).clamp(0.0, 1.0);
     canvas.drawPath(_ribbon(left, right), Paint()..color = Color.fromRGBO(255, 120, 40, 0.10 * alpha * (1 - cold)));
     for (final side in [left, right]) {
-      final out = identical(side, left) ? -1.0 : 1.0;
-      final wall = _line([for (final o in side) o + Offset(out * 11, 0)]);
+      final s = identical(side, left) ? -1.0 : 1.0;
+      final wall = _line([for (final o in side) o + Offset(s * 17, 0)]);
       void stroke(double width, Color c) => canvas.drawPath(
           wall,
           Paint()
@@ -971,10 +971,18 @@ class DiveBoosts {
             ..strokeWidth = width
             ..strokeCap = StrokeCap.round
             ..color = c.withValues(alpha: c.a * alpha));
-      stroke(44, Color.lerp(const Color(0x33FF5722), const Color(0x00000000), cold)!);
-      stroke(28, Color.lerp(const Color(0xFF5D1F12), const Color(0xFF221D1F), cold)!);
-      stroke(20, Color.lerp(const Color(0xFFE64A19), const Color(0xFF4B4346), cold)!);
-      stroke(10, Color.lerp(Color.lerp(const Color(0xFFFF9800), const Color(0xFFFFE082), beat), const Color(0xFF6E6468), cold)!);
+      // La coulée, sous les rochers, les soude en une seule paroi.
+      stroke(58, Color.lerp(const Color(0x33FF5722), const Color(0x00000000), cold)!);
+      stroke(34, Color.lerp(const Color(0xFF5D1F12), const Color(0xFF221D1F), cold)!);
+      stroke(18, Color.lerp(Color.lerp(const Color(0xFFE64A19), const Color(0xFFFF9800), beat), const Color(0xFF3A3437), cold)!);
+      void row(List<String> names, double a, {double out = 14, double size = 40, double step = 23, Color? tint, int seed = 0}) =>
+          _rocks(canvas, p, y0, y1, s, names, out: out, size: size, step: step, alpha: a * alpha, tint: tint, seed: seed);
+      const hot = ['roc_lave_1', 'roc_lave_2', 'roc_lave_1', 'roc_lave_2', 'roc_lave_3'];
+      const dead = ['roc_froid'];
+      if (cold < 1) row(hot, 1, out: 33, size: 34, step: 29, tint: const Color(0xFFB09A96), seed: 700);
+      if (cold > 0) row(dead, cold, out: 33, size: 34, step: 29, tint: const Color(0xFFB09A96), seed: 700);
+      if (cold < 1) row(hot, 1);
+      if (cold > 0) row(dead, cold);
     }
     // Une bouffée de fumée part de l'endroit touché.
     if (since >= 0 && since < 1.2 && alpha == 1) {

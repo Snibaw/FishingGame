@@ -2820,8 +2820,7 @@ class DiveGame extends FlameGame {
         case Hazard.lave:
           final p = Offset(hz.x, hz.y);
           canvas.drawCircle(p, 34, Paint()..shader = Gradient.radial(p, 34, const [Color(0xAAFF5722), Color(0x00FF5722)]));
-          canvas.drawCircle(p, 17 + sin(clock * 4 + hz.y) * 1.5, Paint()..color = const Color(0xFFE64A19));
-          canvas.drawCircle(p, 10, Paint()..color = const Color(0xFFFFE082));
+          drawFxAt(canvas, 'boule_lave', p, 42 + sin(clock * 4 + hz.y) * 2, angle: sin(clock * 1.3 + hz.y) * 0.4);
         case Hazard.meteores:
           _drawMeteor(canvas, hz);
         case Hazard.portails:
@@ -2884,19 +2883,12 @@ class DiveGame extends FlameGame {
           break;
         case Hazard.bulles:
           // Une grosse bulle d'air à attraper, avec sa grappe de petites.
-          final p = Offset(hz.x + sin(hz.phase * 0.6) * 5, hz.y);
-          for (final (dx, dy, r) in const [(0.0, 0.0, 19.0), (-20.0, 14.0, 7.0), (18.0, 17.0, 9.0), (13.0, -21.0, 5.0)]) {
-            final q = p + Offset(dx, dy + sin(clock * 3 + dx) * 2);
-            canvas.drawCircle(q, r, Paint()..color = const Color(0x4480DEEA));
-            canvas.drawCircle(q, r, Paint()..color = const Color(0xDDE0F7FA)..style = PaintingStyle.stroke..strokeWidth = 2);
-            canvas.drawCircle(q - Offset(r * 0.35, r * 0.35), r * 0.24, Paint()..color = const Color(0xDDFFFFFF));
-          }
-          _text(canvas, '+2 s', p - const Offset(0, 9), size: 13, bold: true, center: true, outline: true);
+          final p = Offset(hz.x + sin(hz.phase * 0.6) * 5, hz.y + sin(clock * 3) * 2);
+          drawFxAt(canvas, 'bulle', p, 62 + 2 * sin(clock * 5));
+          _text(canvas, '+2 s', p - const Offset(3, 9), size: 13, bold: true, center: true, outline: true);
         case Hazard.algues:
-          // Nappe d'algues fixes étirée en hauteur et fondue en haut, en bas et sur les côtés.
-          const strands = 9;
+          // Trois touffes qui ondulent, avec un halo très discret pour les fondre dans l'eau.
           final halfH = ppm * 3.2;
-          // Halo très discret pour fondre la nappe dans l'eau.
           canvas.drawOval(
             Rect.fromCenter(center: Offset(hz.x, hz.y), width: 118, height: halfH * 2.0),
             Paint()
@@ -2906,37 +2898,14 @@ class DiveGame extends FlameGame {
                 const [Color(0x1E6B8E23), Color(0x006B8E23)],
               ),
           );
-          for (var i = 0; i < strands; i++) {
-            final sideFrac = i / (strands - 1); // 0..1
-            final sideFade = sin(sideFrac * pi).clamp(0.18, 1.0); // fondu latéral
-            final x0 = hz.x - 48 + sideFrac * 96;
-            final topY = hz.y - halfH;
-            final botY = hz.y + halfH;
-            final path = Path()..moveTo(x0, topY);
-            for (var k = 1; k <= 10; k++) {
-              final f = k / 10.0;
-              path.lineTo(x0 + sin(hz.phase + f * 6.0 + i) * 7.5, topY + f * halfH * 2);
-            }
-            final baseColor = i.isEven ? const Color(0xFF6B8E23) : const Color(0xFF8D6E3F);
-            final alpha = 0.52 * sideFade;
-            canvas.drawPath(
-              path,
-              Paint()
-                ..shader = Gradient.linear(
-                  Offset(x0, topY),
-                  Offset(x0, botY),
-                  [
-                    baseColor.withValues(alpha: 0),
-                    baseColor.withValues(alpha: alpha),
-                    baseColor.withValues(alpha: alpha),
-                    baseColor.withValues(alpha: 0),
-                  ],
-                  const [0.0, 0.28, 0.72, 1.0],
-                )
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = 5.5
-                ..strokeCap = StrokeCap.round,
-            );
+          for (final (name, dx, dy, wd, flip) in const [('algue_2', 6.0, -28.0, 56.0, -1.0), ('algue_1', -24.0, 14.0, 70.0, 1.0), ('algue_2', 27.0, 22.0, 62.0, 1.0)]) {
+            canvas.save();
+            canvas.translate(hz.x + dx, hz.y + dy);
+            canvas.scale(flip, 1);
+            // Le pied reste en place, la tête balance.
+            canvas.skew(sin(hz.phase + dx) * 0.09, 0);
+            drawFxAt(canvas, name, Offset.zero, wd, alpha: 0.82);
+            canvas.restore();
           }
         case Hazard.pression:
         case Hazard.aucun:
@@ -2955,10 +2924,8 @@ class DiveGame extends FlameGame {
       if (hz.kind != Hazard.cendres || hz.y < camY - 120 || hz.y > camY + h + 120) continue;
       final d = (Offset(hookX, hookY) - Offset(hz.x, hz.y)).distance;
       final a = ((d - 40) / 110).clamp(0.25, 1.0) * (1 - stats.cards.ashGuard);
-      for (var i = 0; i < 9; i++) {
-        final q = Offset(hz.x + cos(i * 2.4) * 46 + sin(clock * 0.6 + i) * 5, hz.y + sin(i * 2.4) * 24);
-        final r = 34.0 + _hash(i * 7) * 14;
-        canvas.drawCircle(q, r, Paint()..shader = Gradient.radial(q, r, [Color.fromRGBO(84, 72, 70, 0.95 * a), Color.fromRGBO(84, 72, 70, 0.75 * a), const Color(0x00544846)], const [0, 0.6, 1]));
+      for (final (dx, dy, wd) in const [(-44.0, 8.0, 110.0), (46.0, -10.0, 116.0), (2.0, 2.0, 158.0)]) {
+        drawFxAt(canvas, 'cendre', Offset(hz.x + dx + sin(clock * 0.6 + dx) * 5, hz.y + dy), wd, alpha: a.clamp(0.0, 1.0));
       }
     }
   }
