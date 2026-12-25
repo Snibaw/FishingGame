@@ -1003,6 +1003,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ),
               ),
                 Seagull(
+                  // Clé : l'attente ne repart pas de zéro quand l'écran change autour d'elle.
+                  key: const ValueKey('mouette'),
                   enabled: player.dives >= 3,
                   rate: player.stats.cards.seagullRate,
                   onCaught: () async {

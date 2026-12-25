@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/variants.dart';
 import '../game/sprites.dart';
 
 /// Mouette baladeuse : elle traverse le ciel de temps en temps. Un toucher et elle lâche une bouteille.
@@ -23,13 +24,14 @@ class _SeagullState extends State<Seagull> with SingleTickerProviderStateMixin {
   late final Ticker _ticker;
   final _rng = Random();
   Duration _last = Duration.zero;
-  double _wait = 12, _t = -1, _y = 0.15, _dir = 1, _flap = 0;
+  double _wait = 0, _t = -1, _y = 0.15, _dir = 1, _flap = 0;
   static const _flight = 9.0;
 
   @override
   void initState() {
     super.initState();
     // Lancé ici : en `late final` paresseux, rien ne le lisait et la mouette ne passait jamais.
+    _wait = _pause(gullFirstWait);
     _ticker = createTicker(_tick)..start();
   }
 
@@ -55,8 +57,10 @@ class _SeagullState extends State<Seagull> with SingleTickerProviderStateMixin {
 
   void _reset() {
     _t = -1;
-    _wait = (40 + _rng.nextDouble() * 50) / widget.rate;
+    _wait = _pause(gullWait);
   }
+
+  double _pause((double, double) range) => (range.$1 + _rng.nextDouble() * (range.$2 - range.$1)) / widget.rate;
 
   @override
   void dispose() {

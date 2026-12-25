@@ -455,7 +455,7 @@ const List<CardDef> allCards = [
       Tr('Les récompenses de découverte du bestiaire sont ×{v}.', 'Bestiary discovery rewards are ×{v}.'), v: _x5),
   CardDef('mouette_apprivoisee', Tr('Mouette apprivoisée', 'Tame Seagull'), CardFamily.meta, CardRarity.rare,
       Tr('La mouette de l\'accueil passe ×{v} plus souvent et sa bouteille vaut +{w} %.', 'The home screen seagull flies by ×{v} more often and its bottle is worth +{w}%.'),
-      v: [1.5, 2, 2.5, 2.75, 3], w: _pctBig),
+      v: [1.25, 1.35, 1.5, 1.6, 1.75], w: _pctBig),
 
   // --- Cartes et progression ---
   CardDef('relance', Tr('Relance', 'Reroll'), CardFamily.meta, CardRarity.rare, Tr('Relancer jusqu\'à {v} carte{s} proposée{s}, à chaque tirage.', 'Reroll up to {v} offered card{s} on every draw.'),

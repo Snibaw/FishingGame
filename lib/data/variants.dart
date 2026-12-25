@@ -100,6 +100,13 @@ enum Mutation {
 
 /// Coffres et bouteilles trouvés pendant la plongée.
 /// On ne les garde que si on remonte avec au moins un poisson.
+/// Mouette de l'accueil : attente en secondes avant le premier passage puis entre deux passages (au moins, au plus),
+/// et part de la meilleure plongée du cycle (or et écailles du monde) que sa bouteille ajoute. Romain, 25/12 :
+/// il y en avait trop et elles donnaient trop peu.
+const gullFirstWait = (120.0, 180.0);
+const gullWait = (240.0, 360.0);
+const gullShare = 0.15;
+
 enum ChestTier {
   bouteille(Tr('Bouteille à la mer', 'Message in a bottle'), Color(0xFF9CE6C9), 0, 30, 3),
   coffre(Tr('Coffre', 'Chest'), Color(0xFFC98B4A), 65, 1200, 100),

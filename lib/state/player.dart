@@ -2907,7 +2907,16 @@ class Player extends ChangeNotifier {
   }
 
   /// La mouette baladeuse lâche une bouteille.
-  List<ChestReward> gullReward() => openChests([(ChestTier.bouteille, 25 + level * 4.0)], null, stats.cards.seagullLoot);
+  /// S'y ajoute une part de la meilleure plongée du cycle dans ce monde.
+  List<ChestReward> gullReward() {
+    final loot = stats.cards.seagullLoot;
+    final r = openChests([(ChestTier.bouteille, 25 + level * 4.0)], null, loot).single;
+    final g = _capped(_bestGold * gullShare * loot), s = _capped(_bestScales * gullShare * loot);
+    _addGold(g);
+    scales += s;
+    _changed();
+    return [ChestReward(r.tier, r.gold + g, r.scales + s, r.card)];
+  }
 
   // --- Succès, collections et série de connexion ---
 
