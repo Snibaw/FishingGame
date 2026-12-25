@@ -956,12 +956,8 @@ class _BossFight implements _Fight {
   }
 
   void _drawInk(Canvas canvas, Offset p, double a) {
-    for (var i = 0; i < 9; i++) {
-      final b = i * 0.7 + t * 0.15;
-      final c = p + Offset(cos(b) * 62 * (i % 3) / 2, sin(b) * 50 * (i % 3) / 2);
-      final r = 46.0 + (i * 13) % 22;
-      canvas.drawCircle(c, r, Paint()..shader = Gradient.radial(c, r, [const Color(0xFF0A0614).withValues(alpha: 0.95 * a), const Color(0xFF0A0614).withValues(alpha: 0.85 * a), const Color(0x000A0614)], const [0, 0.65, 1]));
-    }
+    // Le nuage remue un peu.
+    drawFxAt(canvas, 'encre', p, 280 * (1 + 0.03 * sin(t * 2.3)), angle: sin(t * 0.9) * 0.12, alpha: a * 0.95);
   }
 
   /// Un tentacule replié sur un coin de l'écran de combat.

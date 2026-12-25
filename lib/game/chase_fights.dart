@@ -236,22 +236,9 @@ class _TrackerFight extends _ArenaFight {
   }
 
   void _drawSaw(Canvas canvas, Offset p, double a, bool harmless) {
-    canvas.save();
-    canvas.translate(p.dx, p.dy);
-    canvas.rotate(t * 9);
-    final saw = Path();
-    for (var i = 0; i < 12; i++) {
-      final b = i * 2 * pi / 12;
-      final tip = Offset(cos(b) * 25, sin(b) * 25), back = Offset(cos(b + 0.42) * 16, sin(b + 0.42) * 16);
-      i == 0 ? saw.moveTo(tip.dx, tip.dy) : saw.lineTo(tip.dx, tip.dy);
-      saw.lineTo(back.dx, back.dy);
-    }
-    saw.close();
     final k = harmless ? 0.45 : 1.0;
-    canvas.drawPath(saw, Paint()..color = const Color(0xFFECEFF1).withValues(alpha: a * k));
-    canvas.drawPath(saw, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.5..color = const Color(0xFFFF5252).withValues(alpha: a * k));
-    canvas.drawCircle(Offset.zero, 6, Paint()..color = const Color(0xFF78909C).withValues(alpha: a * k));
-    canvas.restore();
+    if (!harmless) canvas.drawCircle(p, 36, Paint()..shader = Gradient.radial(p, 36, [const Color(0xFFFF5252).withValues(alpha: 0.7 * a), const Color(0x00FF5252)]));
+    drawFxAt(canvas, 'scie', p, 56, angle: t * 9, alpha: a * k);
   }
 }
 
@@ -470,10 +457,12 @@ class _EyesFight extends _ArenaFight {
       canvas.drawCircle(c, 34, Paint()..shader = Gradient.radial(c, 34, [color.withValues(alpha: 0.65), color.withValues(alpha: 0)]));
       canvas.save();
       canvas.translate(c.dx, c.dy);
-      canvas.rotate(side.direction + d * 0.3);
-      canvas.scale(1, open);
-      canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: 27, height: red ? 15 : 20), Paint()..color = color);
-      canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: 5, height: red ? 14 : 18), Paint()..color = const Color(0xFF14060A));
+      // Toujours à l'endroit, et le second en miroir : les paupières se froncent vers le milieu.
+      var angle = side.direction;
+      if (cos(angle) < 0) angle += pi;
+      canvas.rotate(angle);
+      canvas.scale(cos(side.direction) < 0 ? -d : d, open);
+      drawFxAt(canvas, red ? 'oeil_rouge' : 'oeil_jaune', Offset.zero, 42);
       canvas.restore();
     }
   }
@@ -636,10 +625,9 @@ class _JawsFight extends _TrackerFight {
   void _jaw(Canvas canvas, double w, double tip, double side) {
     const tooth = 92.0;
     final gum = tip + side * tooth;
-    final gumPaint = Paint()..shader = Gradient.linear(Offset(0, gum), Offset(0, gum + side * 120), const [Color(0xFFB23A48), Color(0xFF3B0A14)]);
     final l = _gap - _gapW / 2, r = _gap + _gapW / 2;
     // La gencive est continue : le passage ne se lit qu'aux dents qui manquent.
-    canvas.drawRect(Rect.fromLTRB(-20, min(gum, gum + side * 900), w + 20, max(gum, gum + side * 900)), gumPaint);
+    drawGum(canvas, -20, w + 40, gum - side * 7, side, beyond: 900);
     void row(double from, double to) {
       final n = max(1, ((to - from) / 46).round());
       final tw = (to - from) / n;

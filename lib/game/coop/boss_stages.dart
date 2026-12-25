@@ -313,22 +313,26 @@ class WormStage extends CoopStage {
     for (var i = _size - 1; i >= 0; i--) {
       final at = _segment(here, i), done = _done(i);
       final (who, n) = _bodies[round][i];
-      canvas.drawCircle(at, _ringR + 3, Paint()..color = const Color(0xFF3A201C));
-      canvas.drawCircle(at, _ringR, Paint()..color = done ? const Color(0xFF6B6260) : coopColors[who].withValues(alpha: grace ? 0.55 : 1));
-      if (done) continue;
+      const size = (_ringR + 4) * 2;
+      if (done) {
+        drawFxAt(canvas, 'ver_eteint', at, size);
+        continue;
+      }
+      // L'anneau clair prend la couleur de son joueur, comme le disque où s'écrit le numéro.
+      final color = coopColors[who].withValues(alpha: 1);
+      canvas.drawCircle(at, _ringR * 0.85, Paint()..color = color.withValues(alpha: grace ? 0.55 : 1));
+      drawFxAt(canvas, 'ver_anneau', at, size, tint: color, alpha: grace ? 0.55 : 1);
       final text = _digit(n);
       text.paint(canvas, at - Offset(text.width / 2, text.height / 2));
     }
     final head = _at(here, 0), ahead = _at(here + 0.05, 0) - head;
-    canvas.drawCircle(head, _headR + 4, Paint()..color = const Color(0xFF3A201C));
-    canvas.drawCircle(head, _headR, Paint()..color = const Color(0xFFE2571E));
     final dir = atan2(ahead.dy, ahead.dx);
-    for (final side in const [-1.0, 1.0]) {
-      final eye = head + Offset(cos(dir + side * 0.6), sin(dir + side * 0.6)) * 16;
-      canvas.drawCircle(eye, 7, Paint()..color = const Color(0xFFFFE9A8));
-      canvas.drawCircle(eye, 3, Paint()..color = const Color(0xFF200A06));
-    }
-    canvas.drawCircle(head + Offset(cos(dir), sin(dir)) * 24, 8, Paint()..color = const Color(0xFF200A06));
+    canvas.save();
+    canvas.translate(head.dx, head.dy);
+    canvas.rotate(dir);
+    if (cos(dir) < 0) canvas.scale(1, -1);
+    drawFxAt(canvas, 'ver_tete', Offset.zero, (_headR + 4) * 2.3);
+    canvas.restore();
   }
 
   static final Map<int, TextPainter> _digits = {};
@@ -465,14 +469,15 @@ class EaterStage extends CoopStage with _Charges {
     if (m == null) return;
     final inside = t >= m.from, open = _held(m, t), victim = _victim(m);
     final k = ((t - m.from + _ready) / _ready).clamp(0.0, 1.0);
-    // Le ventre, et la gueule au-dessus.
-    canvas.drawRect(const Rect.fromLTWH(-200, 330, coopW + 400, coopH), Paint()..color = const Color(0xFF5A1340).withValues(alpha: 0.6 * k));
+    // La gueule, et le ventre entre ses deux gencives.
+    final gap = open ? 62.0 : 20.0;
+    canvas.drawRect(Rect.fromLTRB(-200, 330 - gap, coopW + 200, 330 + gap), Paint()..color = const Color(0xFF3B0A14).withValues(alpha: 0.6 * k));
     canvas.save();
     canvas.translate(coopW / 2, 300 - 210 * k);
     drawFish(canvas, maw, Offset.zero, length: 250, wobble: t * 3, showMouth: false);
     canvas.restore();
-    final gap = open ? 62.0 : 20.0;
     for (final (y, sign) in [(330.0 - gap, 1.0), (330.0 + gap, -1.0)]) {
+      drawGum(canvas, -20, coopW + 40, y - sign * 9, -sign, alpha: k, beyond: sign < 0 ? coopH : 0.0);
       final teeth = Path()..moveTo(-20, y - sign * 16);
       for (var x = -20.0; x < coopW + 20; x += 36) {
         teeth
@@ -488,14 +493,9 @@ class EaterStage extends CoopStage with _Charges {
     if (!inside) return;
     final heart = _heart(t), ready = open && t - _lastHit >= _beat;
     final r = _heartR * (1 + 0.08 * sin(t * 9));
-    canvas.drawPath(
-        Path()
-          ..moveTo(heart.dx, heart.dy + r)
-          ..cubicTo(heart.dx - r * 1.7, heart.dy - r * 0.2, heart.dx - r * 0.6, heart.dy - r * 1.4, heart.dx, heart.dy - r * 0.35)
-          ..cubicTo(heart.dx + r * 0.6, heart.dy - r * 1.4, heart.dx + r * 1.7, heart.dy - r * 0.2, heart.dx, heart.dy + r),
-        Paint()..color = const Color(0xFFFF3D6E).withValues(alpha: ready ? 1 : 0.35));
+    drawFxAt(canvas, 'coeur', heart, r * 2.1, alpha: ready ? 1 : 0.4);
     for (final b in _bubbles(t)) {
-      _ring(canvas, b, 15, const Color(0xFFB6FF5A), width: 2.5, fill: 0.45);
+      drawFxAt(canvas, 'acide', b, 34);
     }
   }
 

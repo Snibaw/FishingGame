@@ -39,6 +39,7 @@ flutter:
     - assets/sprites/decor/
     - assets/sprites/fish/
     - assets/sprites/forge/
+    - assets/sprites/fx/
     - assets/sprites/hazards/
     - assets/sprites/hooks/
     - assets/sprites/parts/

@@ -350,19 +350,7 @@ class _SkeletonFight extends _HuntFight {
   }
 
   void _drawBone(Canvas canvas, Offset at, double angle) {
-    canvas.save();
-    canvas.translate(at.dx, at.dy);
-    canvas.rotate(angle);
-    for (final (color, grow) in const [(Color(0xFF3A2E24), 3.0), (Color(0xFFEDE3C8), 0.0)]) {
-      final paint = Paint()..color = color;
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 40 + grow * 2, height: 11 + grow * 2), const Radius.circular(8)), paint);
-      for (final x in const [-20.0, 20.0]) {
-        for (final y in const [-6.0, 6.0]) {
-          canvas.drawCircle(Offset(x, y), 8 + grow, paint);
-        }
-      }
-    }
-    canvas.restore();
+    drawFxAt(canvas, 'os', at, 62, angle: angle);
   }
 
   void _drawUrchin(Canvas canvas, Offset at) {

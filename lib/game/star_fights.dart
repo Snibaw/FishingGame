@@ -38,15 +38,7 @@ abstract class _StarFight extends _HuntFight {
 
   void _star(Canvas canvas, Offset p, double r, Color color, String label, {bool halo = false, double alpha = 1}) {
     if (halo) canvas.drawCircle(p, r * 2.1, Paint()..shader = Gradient.radial(p, r * 2.1, [color.withValues(alpha: 0.7 * alpha), color.withValues(alpha: 0)]));
-    final path = Path();
-    for (var i = 0; i < 10; i++) {
-      final a = -pi / 2 + i * pi / 5, d = i.isEven ? r * 1.25 : r * 0.74;
-      final q = p + Offset(cos(a) * d, sin(a) * d);
-      i == 0 ? path.moveTo(q.dx, q.dy) : path.lineTo(q.dx, q.dy);
-    }
-    path.close();
-    canvas.drawPath(path, Paint()..color = color.withValues(alpha: alpha));
-    canvas.drawPath(path, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.5..strokeJoin = StrokeJoin.round..color = const Color(0xFFFFFFFF).withValues(alpha: 0.9 * alpha));
+    drawFxStar(canvas, p, r, color, alpha: alpha);
     if (label.isNotEmpty) g._text(canvas, label, p - const Offset(0, 11), size: 17, bold: true, outline: true, center: true);
   }
 
@@ -1160,17 +1152,20 @@ class _WinchFight extends _StarFight {
     final c = _reel;
     if (fast) canvas.drawCircle(c, _reelR + 44, Paint()..shader = Gradient.radial(c, _reelR + 44, const [Color(0xAAFFB300), Color(0x00FFB300)], const [0.55, 1]));
     canvas.drawCircle(c, _reelR, Paint()..style = PaintingStyle.stroke..strokeWidth = 18..color = const Color(0x33FFFFFF));
-    canvas.drawCircle(c, 46, Paint()..color = const Color(0xFF8D6E63));
-    canvas.drawCircle(c, 46, Paint()..style = PaintingStyle.stroke..strokeWidth = 5..color = const Color(0xFF3E2723));
-    for (var i = 0; i < 6; i++) {
-      final a = _angle + i * pi / 3;
-      canvas.drawLine(c, c + Offset.fromDirection(a, 42), Paint()..strokeWidth = 4..color = const Color(0xFFD7CCC8));
-    }
+    drawFxAt(canvas, 'moulinet', c, 112, angle: _angle);
+    // La manivelle : son pivot au centre du moulinet, sa boule sur le cercle.
     final knob = c + Offset.fromDirection(_angle, _reelR);
-    canvas.drawLine(c, knob, Paint()..strokeWidth = 11..strokeCap = StrokeCap.round..color = const Color(0xFFCFD8DC));
-    canvas.drawCircle(c, 11, Paint()..color = const Color(0xFF455A64));
-    canvas.drawCircle(knob, 22, Paint()..color = fast ? const Color(0xFFFFD54F) : const Color(0xFFFF7A59));
-    canvas.drawCircle(knob, 22, Paint()..style = PaintingStyle.stroke..strokeWidth = 4..color = const Color(0xFFFFFFFF));
+    if (fast) canvas.drawCircle(knob, 34, Paint()..shader = Gradient.radial(knob, 34, const [Color(0xFFFFD54F), Color(0x00FFD54F)], const [0.5, 1]));
+    final crank = Sprites.fx['manivelle'];
+    if (crank != null) {
+      // Pivot et boule dans le dessin, en parts de sa taille.
+      final scale = _reelR / (crank.width * 0.715);
+      canvas.save();
+      canvas.translate(c.dx, c.dy);
+      canvas.rotate(_angle + 0.033);
+      drawFx(canvas, 'manivelle', Rect.fromLTWH(-crank.width * 0.11 * scale, -crank.height * 0.55 * scale, crank.width * scale, crank.height * scale));
+      canvas.restore();
+    }
     if (fast) {
       for (var i = 0; i < 10; i++) {
         final a = _angle - i * 0.55 + sin(t * 30 + i), r = _reelR + 20 + (i * 17 + t * 200) % 34;

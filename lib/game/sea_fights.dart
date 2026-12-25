@@ -549,19 +549,7 @@ class _StrokeFight extends _HuntFight {
   }
 
   void _drawWhirl(Canvas canvas, Offset c, double w) {
-    for (var i = 0; i < 9; i++) {
-      final r = w * (0.12 + 0.055 * i);
-      canvas.drawArc(
-          Rect.fromCircle(center: c, radius: r),
-          _turn * (2.6 - i * 0.18) + i * 0.9,
-          pi * 1.15,
-          false,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeCap = StrokeCap.round
-            ..strokeWidth = 7 - i * 0.5
-            ..color = const Color(0xFF80DEEA).withValues(alpha: 0.34 - i * 0.025));
-    }
+    drawFxAt(canvas, 'tourbillon', c, w * 1.12, angle: _turn * 2, alpha: 0.45);
   }
 
   /// Jörmungandr : son corps fait le tour de l'écran, sa tête rejoint presque sa queue. La tête, un morceau de

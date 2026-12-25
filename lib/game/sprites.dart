@@ -8,6 +8,28 @@ import '../data/species.dart';
 
 /// Images du jeu (style 2, rendues en 3D), chargées au démarrage.
 /// Si une image manque, le jeu dessine la version vectorielle à la place.
+/// Pose un dessin des combats dans [to]. [tint] le colore (dessins clairs), [src] n'en prend qu'un morceau.
+void drawFx(ui.Canvas canvas, String name, ui.Rect to, {double alpha = 1, ui.Color? tint, ui.Rect? src}) {
+  final img = Sprites.fx[name];
+  if (img == null || alpha <= 0) return;
+  final paint = ui.Paint()
+    ..filterQuality = ui.FilterQuality.medium
+    ..color = ui.Color.fromRGBO(0, 0, 0, alpha.clamp(0.0, 1.0));
+  if (tint != null) paint.colorFilter = ui.ColorFilter.mode(tint, ui.BlendMode.modulate);
+  canvas.drawImageRect(img, src ?? ui.Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), to, paint);
+}
+
+/// Le même, centré sur [at] : [width] de large, proportions du dessin gardées.
+void drawFxAt(ui.Canvas canvas, String name, ui.Offset at, double width, {double angle = 0, double alpha = 1, ui.Color? tint}) {
+  final img = Sprites.fx[name];
+  if (img == null) return;
+  canvas.save();
+  canvas.translate(at.dx, at.dy);
+  if (angle != 0) canvas.rotate(angle);
+  drawFx(canvas, name, ui.Rect.fromCenter(center: ui.Offset.zero, width: width, height: width * img.height / img.width), alpha: alpha, tint: tint);
+  canvas.restore();
+}
+
 class Sprites {
   Sprites._();
 
@@ -17,6 +39,13 @@ class Sprites {
 
   /// Outils du combat au marteau.
   static ui.Image? anvil, hammer;
+
+  /// Dessins des combats de boss (assets/sprites/fx), voir [drawFx].
+  static final Map<String, ui.Image> fx = {};
+  static const _fx = [
+    'gencive_haut', 'gencive_bas', 'ver_tete', 'ver_anneau', 'ver_eteint', 'coeur', 'barre_rouge', 'barre_doree', 'cheminee', 'couvercle',
+    'scie', 'oeil_jaune', 'oeil_rouge', 'moulinet', 'manivelle', 'mine', 'os', 'encre', 'tourbillon', 'mur', 'vanne', 'acide', 'etoile',
+  ];
   static final Map<String, ui.Image> fish = {};
 
   /// Morceaux de boss dessinés à part (assets/sprites/parts) : le serpent, le tentacule, les pinces et le rostre.
@@ -202,6 +231,10 @@ class Sprites {
         }),
       _image('assets/sprites/forge/anvil.webp').then((i) => anvil = i),
       _image('assets/sprites/forge/hammer.webp').then((i) => hammer = i),
+      for (final n in _fx)
+        _image('assets/sprites/fx/$n.webp').then((i) {
+          if (i != null) fx[n] = i;
+        }),
       for (final MapEntry(key: n, value: m) in (meta['rods'] as Map<String, dynamic>? ?? const {}).entries)
         _image('assets/sprites/rods/$n.webp').then((i) {
           if (i != null) rods[n] = (image: i, grip: _point((m as Map<String, dynamic>)['grip']), tip: _point(m['tip']));
@@ -285,4 +318,28 @@ class Sprites {
       return null;
     }
   }
+}
+
+/// L'étoile des combats de la mer astrale, teintée : [r] comme son rayon moyen, centrée sur [at].
+void drawFxStar(ui.Canvas canvas, ui.Offset at, double r, ui.Color color, {double alpha = 1}) {
+  final img = Sprites.fx['etoile'];
+  if (img == null) return;
+  final w = r * 2.6, h = w * img.height / img.width;
+  drawFx(canvas, 'etoile', ui.Rect.fromLTWH(at.dx - w / 2, at.dy - h * 0.553, w, h), alpha: alpha, tint: color);
+}
+
+/// La gencive d'une grande gueule, de [left] sur [width] : [edge] est le bord où plantent les dents, [side] vaut -1 pour
+/// celle du haut, 1 pour celle du bas. [beyond] remplit le fond jusqu'à cette distance.
+void drawGum(ui.Canvas canvas, double left, double width, double edge, double side, {double alpha = 1, double beyond = 0}) {
+  final name = side < 0 ? 'gencive_haut' : 'gencive_bas';
+  final img = Sprites.fx[name];
+  if (img == null) return;
+  final height = width * img.height / img.width;
+  final far = edge + side * height;
+  if (beyond > 0) {
+    final end = far + side * beyond, start = far - side * 2;
+    canvas.drawRect(ui.Rect.fromLTRB(left, start < end ? start : end, left + width, start < end ? end : start),
+        ui.Paint()..color = const ui.Color(0xFF3B0A14).withValues(alpha: alpha));
+  }
+  drawFx(canvas, name, ui.Rect.fromLTRB(left, side < 0 ? far : edge, left + width, side < 0 ? edge : far), alpha: alpha);
 }

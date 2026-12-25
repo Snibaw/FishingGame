@@ -185,11 +185,11 @@ class _HammerFight extends _ForgeFight {
     _drawAnvil(canvas, Rect.fromLTWH(c.dx - 92, c.dy + 27, 200, 103));
     // Le métal : rouge, puis doré au bon moment. Il s'affine à chaque coup.
     final gold = _wait <= 0 && _gold;
-    final metal = gold ? const Color(0xFFFFE082) : Color.lerp(const Color(0xFF8E1B0E), const Color(0xFFFF6D2E), _wait > 0 ? 0.2 : min(1.0, _k))!;
-    final bar = RRect.fromRectAndRadius(Rect.fromCenter(center: c + Offset(0, 18 - 2.0 * _blow), width: 88 + 22.0 * _blow, height: 30 - 6.0 * _blow), const Radius.circular(8));
+    final warm = _wait > 0 ? 0.2 : min(1.0, _k);
+    final bar = Rect.fromCenter(center: c + Offset(0, 18 - 2.0 * _blow), width: 92 + 22.0 * _blow, height: 34 - 6.0 * _blow);
     _glow(canvas, bar.center, 100, gold ? const Color(0xFFFFD54F) : const Color(0xFFFF5722), gold ? 0.95 : 0.4);
-    canvas.drawRRect(bar, Paint()..color = metal);
-    canvas.drawRRect(bar, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.5..color = const Color(0xFF3E0D05));
+    // Le métal : rouge sombre, de plus en plus vif, puis doré au bon moment.
+    drawFx(canvas, gold ? 'barre_doree' : 'barre_rouge', bar, tint: gold ? null : Color.lerp(const Color(0xFF999999), const Color(0xFFFFFFFF), warm));
     if (_hot > 0) {
       for (var i = 0; i < 12; i++) {
         final a = -pi * (0.08 + 0.84 * i / 11), d = 40 + 110 * (1 - _hot);
@@ -347,6 +347,21 @@ class _ChimneyFight extends _ForgeFight {
     return best < 0 ? null : _rect(best).center;
   }
 
+  /// La roche autour de la fente : le dessin est découpé en neuf pour que sa fente tombe sur [tube].
+  void _drawRock(Canvas canvas, Rect r, Rect tube, double bottom) {
+    final img = Sprites.fx['cheminee'];
+    if (img == null) return;
+    // La fente dans le dessin, en pixels.
+    final sx = [0.0, 101.0, 155.0, img.width.toDouble()], sy = [0.0, 67.0, 312.0, img.height.toDouble()];
+    final dx = [r.left - 8, tube.left, tube.right, r.right + 8], dy = [tube.top - 40, tube.top, tube.bottom, bottom];
+    for (var x = 0; x < 3; x++) {
+      for (var y = 0; y < 3; y++) {
+        drawFx(canvas, 'cheminee', Rect.fromLTRB(dx[x], dy[y], dx[x + 1] + 0.5, dy[y + 1] + 0.5),
+            src: Rect.fromLTRB(sx[x], sy[y], sx[x + 1], sy[y + 1]));
+      }
+    }
+  }
+
   @override
   void render(Canvas canvas, double w, double h) {
     final j = _jolt;
@@ -354,17 +369,10 @@ class _ChimneyFight extends _ForgeFight {
     for (final (i, v) in vents.indexed) {
       final r = _rect(i).shift(j);
       final gold = v.rest <= 0 && v.v >= _gold;
-      // La cheminée de roche.
-      final rock = Path()
-        ..moveTo(r.left + 4, r.top)
-        ..lineTo(r.right - 4, r.top)
-        ..lineTo(r.right + 8, h + 10)
-        ..lineTo(r.left - 8, h + 10)
-        ..close();
-      canvas.drawPath(rock, Paint()..shader = Gradient.linear(r.centerLeft, r.centerRight, const [Color(0xFF4E3330), Color(0xFF2B1A1C), Color(0xFF1C1013)], const [0, 0.55, 1]));
-      canvas.drawPath(rock, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFF0E0608));
-      final tube = Rect.fromLTRB(r.left + 14, r.top + 12, r.right - 14, r.bottom);
-      canvas.drawRRect(RRect.fromRectAndRadius(tube, const Radius.circular(10)), Paint()..color = const Color(0xFF0E0608));
+      // La cheminée de roche, et la lave dans sa fente.
+      final tube = Rect.fromLTRB(r.center.dx - r.width * 0.19, r.top + 26, r.center.dx + r.width * 0.19, h - 34 + j.dy);
+      _drawRock(canvas, r, tube, h + 10 + j.dy);
+      canvas.drawRRect(RRect.fromRectAndRadius(tube.inflate(1), const Radius.circular(6)), Paint()..color = const Color(0xFF0E0608));
       double y(double k) => tube.bottom - tube.height * k;
       canvas.drawRect(Rect.fromLTRB(tube.left, y(_top), tube.right, y(_gold)), Paint()..color = const Color(0x44FFD54F));
       if (v.v > 0) {
@@ -384,9 +392,8 @@ class _ChimneyFight extends _ForgeFight {
       // Le couvercle posé quand elle est fermée.
       if (v.rest > 0 && v.burst <= 0) {
         final shiver = v.reopen > 0 && v.reopen < 0.45 ? sin(t * 60) * 3 : 0.0;
-        final lid = RRect.fromRectAndRadius(Rect.fromLTRB(r.left - 2 + shiver, r.top - 12, r.right + 2 + shiver, r.top + 10), const Radius.circular(8));
-        canvas.drawRRect(lid, Paint()..color = const Color(0xFF90A4AE));
-        canvas.drawRRect(lid, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFF1C2A30));
+        final width = r.width * 0.9;
+        drawFx(canvas, 'couvercle', Rect.fromLTWH(r.center.dx - width / 2 + shiver, r.top + 4 - width * 0.4, width, width * 0.48));
       }
       if (v.puff > 0) {
         for (var s = 0; s < 6; s++) {
@@ -516,13 +523,7 @@ class _HeartFight extends _ForgeFight {
     // Le cœur, qui bat sous la peau du boss.
     final s = 24 * (1 + 0.45 * _beat);
     _glow(canvas, c, s * 2.4, const Color(0xFFFF6D00), 0.9);
-    final heart = Path()
-      ..moveTo(c.dx, c.dy + s)
-      ..cubicTo(c.dx - s * 1.7, c.dy - s * 0.1, c.dx - s * 0.8, c.dy - s * 1.3, c.dx, c.dy - s * 0.4)
-      ..cubicTo(c.dx + s * 0.8, c.dy - s * 1.3, c.dx + s * 1.7, c.dy - s * 0.1, c.dx, c.dy + s)
-      ..close();
-    canvas.drawPath(heart, Paint()..shader = Gradient.radial(c, s * 1.3, const [Color(0xFFFFF59D), Color(0xFFFF6D00), Color(0xFFB71C1C)], const [0, 0.5, 1]));
-    canvas.drawPath(heart, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.5..color = const Color(0xFF4A0E05));
+    drawFxAt(canvas, 'coeur', c, s * 2.1);
     if (_finale > 0) g._text(canvas, '$_finale', Offset(w / 2, c.dy + _r + 28), size: 30, outline: true, center: true, color: const Color(0xFFFFD54F));
     _drawBar(canvas, w, tr('Touche quand l\'anneau croise l\'or !', 'Tap when the ring crosses the gold!'));
   }

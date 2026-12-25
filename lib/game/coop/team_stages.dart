@@ -336,23 +336,31 @@ class GatesStage extends CoopStage {
     return c;
   }
 
+  /// Un pan de mur de pierre, de la porte ([x]) vers le bord ([side]) : deux rangs de blocs, répétés.
+  void _wall(Canvas canvas, double x, double y, double side) {
+    final img = Sprites.fx['mur'];
+    if (img == null) return;
+    const tall = 2 * _wallHalf + 4;
+    final src = Rect.fromLTWH(0, 0, img.width.toDouble(), img.height * 2 / 3);
+    final wide = tall * src.width / src.height;
+    for (var left = side < 0 ? x - wide : x; left < coopW + 200 && left + wide > -200; left += side * wide) {
+      drawFx(canvas, 'mur', Rect.fromLTWH(left, y - tall / 2, wide, tall), src: src);
+    }
+  }
+
   @override
   void draw(Canvas canvas, double t) {
     for (final g in _gates) {
       final open = _passable(g), color = open ? const Color(0xFF7CE38B) : const Color(0xFFFF6B5E);
-      final stone = Paint()..color = const Color(0xFF6B4A45);
-      canvas.drawRect(Rect.fromLTRB(-200, g.y - _wallHalf, g.door - _doorHalf, g.y + _wallHalf), stone);
-      canvas.drawRect(Rect.fromLTRB(g.door + _doorHalf, g.y - _wallHalf, coopW + 200, g.y + _wallHalf), stone);
+      _wall(canvas, g.door - _doorHalf, g.y, -1);
+      _wall(canvas, g.door + _doorHalf, g.y, 1);
       if (!open) canvas.drawRect(Rect.fromLTRB(g.door - _doorHalf, g.y - 7, g.door + _doorHalf, g.y + 7), Paint()..color = const Color(0xFFB0443A));
       for (final x in [g.door - _doorHalf, g.door + _doorHalf]) {
         canvas.drawCircle(Offset(x, g.y), 9, Paint()..color = color);
       }
       for (final v in [g.above, g.below]) {
         _ring(canvas, v, _valve, color.withValues(alpha: 0.9), width: 3, fill: 0.14);
-        for (var i = 0; i < 4; i++) {
-          final a = i * pi / 4 + (open ? t * 2 : 0);
-          canvas.drawLine(v - Offset(cos(a), sin(a)) * 18, v + Offset(cos(a), sin(a)) * 18, Paint()..strokeWidth = 4..color = color);
-        }
+        drawFxAt(canvas, 'vanne', v, _valve * 1.6, angle: open ? t * 2 : 0);
       }
     }
     for (final j in _jellies(t)) {

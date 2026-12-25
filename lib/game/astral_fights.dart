@@ -357,22 +357,13 @@ class _AstralEclipseFight extends _HuntFight {
     final pulse = 0.92 + 0.08 * sin(t * 7);
     for (final o in _obstacles) {
       canvas.drawCircle(o, 22 * pulse, Paint()..color = const Color(0x44FF1744));
-      canvas.drawCircle(o, 15, Paint()..color = const Color(0xFF280614));
-      canvas.drawCircle(
-        o,
-        15,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..color = const Color(0xFFFF5252),
-      );
-      canvas.drawCircle(o, 6, Paint()..color = const Color(0xFFFF8A80));
+      drawFxAt(canvas, 'mine', o, 46 * pulse);
     }
     if (_star != null) {
       final sPulse = 1 + 0.15 * sin(t * 9);
       // Plus les faisceaux sont serrés, plus elle brille et plus elle vaut.
       canvas.drawCircle(_star!, (24 + 14 * _tight) * sPulse, Paint()..color = const Color(0x55FFD54F));
-      canvas.drawCircle(_star!, 12 * sPulse, Paint()..color = const Color(0xFFFFD54F));
+      drawFxStar(canvas, _star!, 14 * sPulse, const Color(0xFFFFD54F));
     }
     if (_invuln > 0) {
       canvas.drawCircle(hook, 20, Paint()..color = const Color(0x55FFFFFF));
