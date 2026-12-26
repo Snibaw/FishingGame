@@ -183,6 +183,8 @@ void main() {
     expect(_depth(g) - from, greaterThan(60));
     expect(g.shield, isTrue);
     final low = _game(3, 600, hull: false);
+    // Aucun boss à l'écran : devant lui, un portail ne se montre pas de toute façon.
+    low.fishes.removeWhere((f) => f.s.boss);
     expect(low.boosts.works(HazardObj(Hazard.portails, 200, low.hookY + 30)), isTrue);
     expect(low.boosts.works(HazardObj(Hazard.portails, 200, (trenchDepth - 5) * ppm)), isFalse);
   });
