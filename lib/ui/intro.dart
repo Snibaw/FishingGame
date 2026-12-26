@@ -7,22 +7,25 @@ import 'package:material_ui/material_ui.dart';
 import '../game/feel.dart';
 
 /// Intro au lancement : le logo Snibaw s'assemble, l'étoile tinte, les lettres sautent, puis « snibaw.com ».
-/// Jouée par-dessus l'écran de démarrage, qu'elle découvre en s'effaçant : le jeu charge pendant ce temps.
+/// Le jeu charge pendant ce temps ; s'il n'a pas fini à la fin, un rond tourne entre le nom et le lien.
 /// Vue à chaque lancement. Un appui la passe, mais seulement une fois le jeu chargé.
 class SnibawIntro extends StatefulWidget {
-  const SnibawIntro({super.key, required this.onDone, required this.canSkip});
+  const SnibawIntro({super.key, required this.onDone, required this.loaded});
 
   final VoidCallback onDone;
 
   /// Faux tant que le jeu charge : l'appui est alors ignoré.
-  final bool Function() canSkip;
+  final bool Function() loaded;
 
   @override
   State<SnibawIntro> createState() => _SnibawIntroState();
 }
 
-/// Fin de l'animation puis durée du fondu, en secondes (le son est calé dessus).
-const _fadeAt = 3.2, _end = 3.65;
+/// Durée de l'animation, en secondes (le son est calé dessus).
+const _end = 3.2;
+
+/// Hauteur du rond de chargement sur l'écran de 720 × 1280 du dessin, entre « Snibaw » et « snibaw.com ».
+const _spinnerY = 900.0;
 
 const _cream = Color(0xFFFDFBF8), _ink = Color(0xFF24112F), _pink = Color(0xFFCE3AA1);
 
@@ -50,6 +53,7 @@ class _SnibawIntroState extends State<SnibawIntro> with SingleTickerProviderStat
   );
   final _images = <String, ui.Image>{};
   bool _done = false;
+  bool _waiting = false;
 
   @override
   void initState() {
@@ -84,12 +88,15 @@ class _SnibawIntroState extends State<SnibawIntro> with SingleTickerProviderStat
   void _finish() {
     if (_done || !mounted) return;
     _done = true;
+    if (!widget.loaded()) setState(() => _waiting = true);
     widget.onDone();
   }
 
   void _skip() {
-    if (!widget.canSkip()) return;
+    if (_done || !widget.loaded()) return;
     Feel.stopIntro();
+    // L'accueil arrive en fondu par-dessus le logo complet, pas sur un logo à moitié assemblé.
+    _clock.value = 1;
     _finish();
   }
 
@@ -107,7 +114,24 @@ class _SnibawIntroState extends State<SnibawIntro> with SingleTickerProviderStat
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: (_) => _skip(),
-      child: CustomPaint(size: Size.infinite, painter: _IntroPainter(_clock, _images)),
+      child: LayoutBuilder(builder: (context, box) {
+        // Même cadrage que le dessin (_IntroPainter).
+        final fit = math.min(box.maxWidth / 720, box.maxHeight / 1280);
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            CustomPaint(painter: _IntroPainter(_clock, _images)),
+            if (_waiting)
+              Positioned(
+                left: box.maxWidth / 2 - 13,
+                top: (box.maxHeight - 1280 * fit) / 2 + _spinnerY * fit - 13,
+                width: 26,
+                height: 26,
+                child: const CircularProgressIndicator(strokeWidth: 3, color: _pink),
+              ),
+          ],
+        );
+      }),
     );
   }
 }
@@ -128,11 +152,7 @@ class _IntroPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final t = clock.value * _end;
-    final alpha = 1 - _part(t, _fadeAt, _end - _fadeAt);
-    if (alpha <= 0) return;
-    final screen = Offset.zero & size;
-    canvas.saveLayer(screen, Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
-    canvas.drawRect(screen, Paint()..color = _cream);
+    canvas.drawRect(Offset.zero & size, Paint()..color = _cream);
     if (images.length == _layers.length) {
       final fit = math.min(size.width / 720, size.height / 1280);
       canvas.translate((size.width - 720 * fit) / 2, (size.height - 1280 * fit) / 2);
@@ -146,7 +166,6 @@ class _IntroPainter extends CustomPainter {
       _sparks(canvas, t, .95, const Offset(_dx + 817 * _scale, _dy + 457 * _scale), 9, 150);
       _site(canvas, t, 1.95);
     }
-    canvas.restore();
   }
 
   void _logo(Canvas canvas, double t) {
