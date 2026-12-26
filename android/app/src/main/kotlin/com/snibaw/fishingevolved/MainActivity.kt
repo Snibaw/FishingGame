@@ -1,7 +1,11 @@
 package com.snibaw.fishingevolved
 
+import android.app.NotificationManager
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import com.google.android.gms.games.PlayGamesSdk
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -15,6 +19,13 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "token" -> Push.token(applicationContext) { result.success(it) }
                 "opened" -> result.success(opened())
+                "allowed" -> result.success(
+                    Build.VERSION.SDK_INT < 24 || getSystemService(NotificationManager::class.java).areNotificationsEnabled(),
+                )
+                "settings" -> {
+                    openNotificationSettings()
+                    result.success(null)
+                }
                 "watch" -> {
                     MailCheck.watch(
                         applicationContext, call.argument<String>("url") ?: "", call.argument<String>("session") ?: "",
@@ -46,6 +57,16 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    // La page « Notifications » du jeu dans les réglages du téléphone (sa fiche, avant Android 8).
+    private fun openNotificationSettings() {
+        val page = if (Build.VERSION.SDK_INT >= 26) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+        }
+        runCatching { startActivity(page) }
     }
 
     // La notification touchée, rendue une seule fois au jeu.

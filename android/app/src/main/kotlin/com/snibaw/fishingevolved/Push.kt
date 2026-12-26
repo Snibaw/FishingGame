@@ -94,7 +94,8 @@ object Push {
     fun show(context: Context, data: Map<String, String>) {
         if (visible) return
         val kind = data["k"] ?: return
-        val from = data["from"] ?: ""
+        // « from » : le rattrapage d'un serveur pas encore à jour.
+        val from = data["who"] ?: data["from"] ?: ""
         val title = data["title"] ?: ""
         val body = data["body"] ?: ""
         val french = Locale.getDefault().language == "fr"
