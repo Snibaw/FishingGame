@@ -129,6 +129,8 @@ class Feel {
     final ann = prefs.getStringList('reglage_annonces');
     if (ann != null) announces = ann.toSet();
     try {
+      // Le son de l'intro d'abord : le téléphone les décode un par un, il ne doit pas faire la queue.
+      await _introLoad?.timeout(const Duration(seconds: 3), onTimeout: () => false);
       await _sounds.load([
         ...Sfx.values.map((s) => s.file),
         for (final v in _announcedVariants) 'var_$v',
@@ -145,15 +147,18 @@ class Feel {
   }
 
   static bool _introStopped = false;
+  static Future<bool>? _introLoad;
 
-  /// Le son de l'intro, chargé à part : elle commence avant que [init] soit fini. Faux si le joueur a coupé les sons.
-  static Future<bool> loadIntro() async {
+  /// Le son de l'intro, chargé à part et avant tous les autres (demandé dès main) : elle commence avant que [init]
+  /// soit fini. Faux si le joueur a coupé les sons.
+  static Future<bool> loadIntro() => _introLoad ??= _loadIntro();
+
+  static Future<bool> _loadIntro() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final on = prefs.getBool('reglage_son') ?? true;
       soundVolume = (prefs.getDouble('reglage_volume_sons') ?? 1).clamp(0.0, 1.0);
       if (!on || soundVolume <= 0) return false;
-      _introStopped = false;
       await _sounds.load(['intro']);
       return true;
     } catch (_) {

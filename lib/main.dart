@@ -25,6 +25,8 @@ import 'ui/web_fonts.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Le son de l'intro se prépare tout de suite, pour partir avec elle. Sur le site, c'est la page qui le joue.
+  if (!kIsWeb) Feel.loadIntro().ignore();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   // Plein écran : barres du système cachées (un glissement depuis le bord les rappelle).
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);

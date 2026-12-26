@@ -70,11 +70,12 @@ class _SnibawIntroState extends State<SnibawIntro> with SingleTickerProviderStat
     _prepare();
   }
 
-  /// Les images et le son d'abord (quelques dizaines de millisecondes), puis les deux partent ensemble.
+  /// Les images et le son d'abord, puis les deux partent ensemble. Au démarrage à froid, le son peut demander plus
+  /// d'une demi-seconde : on l'attend (l'écran est encore vide), sans dépasser deux secondes.
   Future<void> _prepare() async {
     final sound = webIntro
         ? Future.value(false)
-        : Feel.loadIntro().timeout(const Duration(milliseconds: 600), onTimeout: () => false);
+        : Feel.loadIntro().timeout(const Duration(seconds: 2), onTimeout: () => false);
     try {
       for (final name in _layers.keys) {
         final data = await rootBundle.load('assets/ui/intro/$name.webp');

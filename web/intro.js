@@ -1,5 +1,21 @@
 // Intro Snibaw sur l'écran de chargement du site : la même que lib/ui/intro.dart (mêmes images, mêmes temps),
 // jouée pendant que le jeu se télécharge. Quand le jeu a affiché la même image finale, ce calque est retiré.
+// Le son est demandé dès l'arrivée sur la page, avec les réglages du jeu. Web Audio et non une balise audio : la copie
+// hors ligne (sw.js) rend le fichier entier, ce que Safari refuse à une balise.
+const sonIntro = (() => {
+  try {
+    const reglage = (cle, defaut) => { const v = localStorage.getItem(`flutter.${cle}`); return v === null ? defaut : JSON.parse(v); };
+    const volume = Math.max(0, Math.min(1, reglage('reglage_volume_sons', 1)));
+    if (!reglage('reglage_son', true) || !volume) return null;
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const son = fetch('assets/assets/sounds/intro.flac')
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+      .then((octets) => new Promise((ok, non) => ctx.decodeAudioData(octets, ok, non)))
+      .catch(() => null);
+    return { ctx, volume, son };
+  } catch { return null; }
+})();
+
 function introSnibaw() {
   const FIN = 3.2, S = 0.86, OX = 360 - 642 * S, OY = 560 - 632 * S, ENCRE = '#24112F', ROSE = '#CE3AA1';
   const cadre = document.getElementById('intro'), toile = cadre.querySelector('canvas'), g = toile.getContext('2d');
@@ -13,7 +29,7 @@ function introSnibaw() {
     img[nom].src = `assets/assets/ui/intro/${nom}.webp`;
   }
 
-  let debut = null, saute = false, finie = false, affiche = false, son = null, finir;
+  let debut = null, temps = 0, saute = false, finie = false, affiche = false, source = null, finir;
   const fin = new Promise((ok) => { finir = ok; });
   // Dialogue avec le jeu (lib/ui/web_intro_web.dart).
   const intro = (window.introEtat = {
@@ -76,7 +92,7 @@ function introSnibaw() {
   function image(maintenant) {
     if (!cadre.isConnected) return;
     debut ??= maintenant;
-    const t = saute ? FIN : Math.min(FIN, (maintenant - debut) / 1000);
+    const t = (temps = saute ? FIN : Math.max(0, Math.min(FIN, (maintenant - debut) / 1000)));
     if (t >= FIN && !finie) { finie = true; finir(); retirer(); }
     if (!cadre.isConnected) return;
     const dpr = devicePixelRatio || 1, l = cadre.clientWidth, h = cadre.clientHeight;
@@ -100,21 +116,40 @@ function introSnibaw() {
     requestAnimationFrame(image);
   }
 
-  // Le son, si le navigateur le laisse partir sans appui, et avec les réglages du jeu.
-  try {
-    const reglage = (cle, defaut) => { const v = localStorage.getItem(`flutter.${cle}`); return v === null ? defaut : JSON.parse(v); };
-    const volume = reglage('reglage_volume_sons', 1);
-    if (reglage('reglage_son', true) && volume > 0) {
-      son = new Audio('assets/assets/sounds/intro.flac');
-      son.volume = cl(volume);
-      son.play().catch(() => {});
-    }
-  } catch {}
+  // Le son part à l'endroit où en est l'image. Le navigateur peut l'interdire tant que la page n'a pas été touchée.
+  const joue = () => sonIntro.ctx.state === 'running';
+  function lancerSon(tampon) {
+    if (!tampon || source || saute || finie || !joue() || temps >= tampon.duration) return;
+    const gain = sonIntro.ctx.createGain();
+    gain.gain.value = sonIntro.volume;
+    gain.connect(sonIntro.ctx.destination);
+    source = sonIntro.ctx.createBufferSource();
+    source.buffer = tampon;
+    source.connect(gain);
+    source.onended = () => sonIntro.ctx.close().catch(() => {});
+    source.start(0, temps);
+  }
 
-  cadre.addEventListener('pointerdown', () => {
-    if (!intro.pret || finie) return;
+  cadre.addEventListener('pointerup', () => {
+    if (finie) return;
+    // Son interdit jusqu'ici : ce premier appui le fait partir, il ne passe pas encore l'intro.
+    if (sonIntro && !source && !joue()) {
+      sonIntro.ctx.resume().then(() => sonIntro.son.then(lancerSon)).catch(() => {});
+      return;
+    }
+    if (!intro.pret) return;
     saute = true;
-    son?.pause();
+    source?.stop();
   });
-  requestAnimationFrame(image);
+
+  // Image et son partent ensemble : on attend que le son soit prêt, sans dépasser une seconde.
+  const patiente = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const pret = sonIntro
+    ? Promise.race([Promise.all([sonIntro.son, Promise.race([sonIntro.ctx.resume(), patiente(200)])]), patiente(1000)])
+    : Promise.resolve();
+  pret.catch(() => {}).then(() => {
+    requestAnimationFrame(image);
+    // Arrivé en retard, il prend l'intro en route.
+    sonIntro?.son.then(lancerSon);
+  });
 }
