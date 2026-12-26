@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../game/feel.dart';
 import '../lang.dart';
+import 'anims.dart';
 
 /// Thème « lagon » : formes douces de « Sable et corail », couleurs de « Lagon clair »
 /// (maquettes-ui/style-final/LISEZMOI.md). Panneaux crème bordés de turquoise, boutons corail.
@@ -297,12 +298,19 @@ class RopeButton extends StatelessWidget {
     // Inactif : gris, comme tous les boutons qu'on ne peut pas toucher.
     final color = onTap == null ? off : this.color;
     final shadow = onTap == null ? offShadow : this.shadow;
-    return GestureDetector(
+    final lift = height * 0.08;
+    return Squish.pressed(
+      enabled: onTap != null,
+      ring: true,
+      builder: (down) => GestureDetector(
       onTap: onTap,
       // L'ombre épouse le bouton (sans largeur imposée, il prend la taille de son texte).
-      child: Container(
+      // Appuyé, le dessus descend sur son ombre.
+      child: Padding(
+        padding: EdgeInsets.only(top: down ? lift : 0),
+        child: Container(
         width: width,
-        padding: EdgeInsets.only(bottom: height * 0.08),
+        padding: EdgeInsets.only(bottom: down ? 0 : lift),
         decoration: BoxDecoration(color: shadow, borderRadius: BorderRadius.circular(r)),
         child: Container(
           height: height,
@@ -331,6 +339,8 @@ class RopeButton extends StatelessWidget {
             ],
           ),
         ),
+      ),
+      ),
       ),
     );
   }

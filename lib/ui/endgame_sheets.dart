@@ -13,6 +13,7 @@ import '../game/fish_painter.dart';
 import '../state/player.dart';
 import 'sheets.dart' show FishIcon;
 import 'theme.dart';
+import 'anims.dart';
 
 String _fmt(num n) => shortNumber(n.round());
 
@@ -308,7 +309,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                 Text(tr('×1,2 or pendant 2 h', '×1.2 gold for 2 h'),
                                     style: TextStyle(color: Color(0xFF6D4C41), fontSize: 12, fontWeight: FontWeight.w700)),
                                 const SizedBox(height: 4),
-                                FilledButton(
+                                PopButton(
                                   style: FilledButton.styleFrom(
                                     backgroundColor: feedUses >= Player.aquariumMaxUses ? const Color(0xFF2E7D32) : Sea.coral,
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
@@ -363,7 +364,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                     style: TextStyle(color: Color(0xFF00695C), fontSize: 12, fontWeight: FontWeight.w700),
                                     overflow: TextOverflow.ellipsis),
                                 const SizedBox(height: 4),
-                                FilledButton(
+                                PopButton(
                                   style: FilledButton.styleFrom(
                                     backgroundColor: decorUses >= Player.aquariumMaxUses ? const Color(0xFF2E7D32) : Sea.coral,
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
@@ -470,7 +471,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                             SizedBox(
                               height: 36,
                               width: double.infinity,
-                              child: FilledButton(
+                              child: PopButton(
                                 style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6)),
                                 onPressed: p.gold >= unlockGold && p.blackNacre >= unlockNacre
                                     ? () {
@@ -504,7 +505,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                                   Feel.play(Sfx.pieces);
                                   p.upgradeTank(i);
                                 },
-                                builder: (onTap) => FilledButton(
+                                builder: (onTap) => PopButton(
                                 style: FilledButton.styleFrom(backgroundColor: Sea.coral, padding: const EdgeInsets.symmetric(horizontal: 6)),
                                 onPressed: onTap,
                                 child: FittedBox(
@@ -731,7 +732,7 @@ class _AquariumFishPickerState extends State<_AquariumFishPicker> {
                       ),
                     ]),
                   ),
-                  FilledButton(
+                  PopButton(
                     style: FilledButton.styleFrom(backgroundColor: Sea.teal, padding: const EdgeInsets.symmetric(horizontal: 12)),
                     onPressed: () {
                       Feel.play(Sfx.clic);
@@ -976,7 +977,7 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
                               onPressed: () => Navigator.of(d).pop(false),
                               child: Text(tr('Annuler', 'Cancel'), style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800)),
                             ),
-                            FilledButton(
+                            PopButton(
                               style: FilledButton.styleFrom(backgroundColor: Sea.coral, foregroundColor: Colors.white),
                               onPressed: p.pearls >= cost ? () => Navigator.of(d).pop(true) : null,
                               child: Text(tr('Confirmer', 'Confirm'), style: TextStyle(fontWeight: FontWeight.w900)),
@@ -1212,7 +1213,7 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
                   child: Text(tr('Allumée', 'Lit'), style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
                 )
               else
-                FilledButton(
+                PopButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: Sea.coral,
                     foregroundColor: Colors.white,
@@ -1602,7 +1603,7 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                         const SizedBox(height: 10),
                         SizedBox(height: 48, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                           // Deux places fixes : adopter ou finir d'améliorer ne déplace aucun bouton.
-                          Expanded(child: lv == 0 ? const SizedBox() : Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: FilledButton.icon(
+                          Expanded(child: lv == 0 ? const SizedBox() : Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: PopButton.icon(
                               style: FilledButton.styleFrom(
                                 backgroundColor: active ? Sea.teal : const Color(0xFF607D8B),
                                 foregroundColor: Colors.white,
@@ -1620,7 +1621,7 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                                 Feel.play(Sfx.pieces);
                                 p.buyOrUpgradeMascot(_view);
                               },
-                              builder: (onTap) => FilledButton.icon(
+                              builder: (onTap) => PopButton.icon(
                               style: FilledButton.styleFrom(backgroundColor: Sea.coral, foregroundColor: Colors.white),
                               onPressed: onTap,
                               icon: const GameIcon('coin', size: 18),
@@ -2301,7 +2302,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                         SizedBox(
                           width: double.infinity,
                           height: 44,
-                          child: FilledButton(
+                          child: PopButton(
                             style: FilledButton.styleFrom(
                               backgroundColor: canBuy ? Sea.coral : const Color(0x6678909C),
                               foregroundColor: Colors.white,
@@ -2443,7 +2444,7 @@ class _MonumentCard extends StatelessWidget {
                           Feel.play(Sfx.legendaire);
                           player.buyMonument(monument);
                         },
-                        builder: (onTap) => FilledButton(
+                        builder: (onTap) => PopButton(
                         style: FilledButton.styleFrom(
                           backgroundColor: canBuy ? Sea.coral : const Color(0x5578909C),
                           foregroundColor: Colors.white,

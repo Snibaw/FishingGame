@@ -13,6 +13,8 @@ import '../state/player.dart';
 import 'fx.dart' show drawPendingCards, CardFace, LivelyCard;
 import 'sheets.dart' show showCardDetail;
 import 'theme.dart';
+import 'anims.dart';
+import 'road.dart' show showChestOpening;
 
 /// Le quai : la flotte.
 Future<void> showFleetSheet(BuildContext context, Player player) {
@@ -334,7 +336,7 @@ class _BoatAction extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => FilledButton(
+  Widget build(BuildContext context) => PopButton(
         style: FilledButton.styleFrom(
           backgroundColor: color,
           padding: const EdgeInsets.fromLTRB(6, 7, 6, 10),
@@ -408,7 +410,7 @@ class _HoldBar extends StatelessWidget {
       ),
       if (withButton) ...[
         const SizedBox(width: 10),
-        FilledButton(
+        PopButton(
           style: FilledButton.styleFrom(backgroundColor: Sea.coral),
           onPressed: player.boatWork(b) * player.boatFishPerHour(b) < 1
               ? null
@@ -605,13 +607,11 @@ class _ExcursionState extends StatelessWidget {
       Expanded(
         child: Text(tr('Le bateau est rentré de son excursion !', 'The boat is back from its expedition!'), style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w800)),
       ),
-      FilledButton(
+      PopButton(
         style: FilledButton.styleFrom(backgroundColor: Sea.coral),
         onPressed: () async {
           final loot = player.claimExcursion(boat);
           if (loot == null) return;
-          Feel.play(Sfx.coffre);
-          Feel.heavy();
           await showExcursionLoot(context, loot);
           if (context.mounted && (!player.deferCardDraws || player.nextPickIsStarter)) await drawPendingCards(context, player, Random());
         },
@@ -861,56 +861,24 @@ void flyHaul(BuildContext context, IdleHaul haul, Player player) {
   Wallet.fly(context, from, gains);
 }
 
-/// Butin d'une excursion.
+/// Butin d'une excursion : un coffre rapporté par le bateau.
 Future<void> showExcursionLoot(BuildContext context, ExcursionLoot loot) {
-  return showWoodSheet(
-    context: context,
-    builder: (ctx) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          SheetTitle(loot.doubled ? tr('Butin d\'excursion ×2 !', 'Expedition loot ×2!') : tr('Butin d\'excursion', 'Expedition loot')),
-          const SizedBox(height: 14),
-          Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 8, children: [
-            if (loot.gold > 0) _LootChip(icon: 'coin', text: '+${shortNumber(loot.gold)}'),
-            _LootChip(icon: 'scale', text: '+${shortNumber(loot.scales)}'),
-            _LootChip(icon: 'pearl', text: '+${shortNumber(loot.pearls)}'),
-            if (loot.blackNacre > 0) _LootChip(icon: 'black_nacre', text: '+${shortNumber(loot.blackNacre)}'),
-          ]),
-          if (loot.card != null) ...[
-            const SizedBox(height: 10),
-            _LootChip(icon: 'card', text: tr('Une carte ${loot.card!.label.toLowerCase()} ou mieux !', 'A ${loot.card!.label.toLowerCase()} or better card!')),
-          ] else ...[
-            const SizedBox(height: 10),
-            Text(tr('Pas de carte cette fois.', 'No card this time.'), style: TextStyle(color: Sea.inkSoft)),
-          ],
-          const SizedBox(height: 16),
-          RopeButton(label: tr('Super !', 'Great!'), width: 200, onTap: () => Navigator.of(ctx).pop()),
-        ]),
-      ),
-    ),
+  return showChestOpening(
+    context,
+    loot.doubled ? tr('Butin d\'excursion ×2 !', 'Expedition loot ×2!') : tr('Butin d\'excursion', 'Expedition loot'),
+    {
+      if (loot.gold > 0) 'coin': loot.gold,
+      'scale': loot.scales,
+      'pearl': loot.pearls,
+      if (loot.blackNacre > 0) 'black_nacre': loot.blackNacre,
+    },
+    big: loot.doubled,
+    more: [
+      if (loot.card case final card?)
+        (const GameIcon('card', size: 40), tr('Une carte ${card.label.toLowerCase()} ou mieux !', 'A ${card.label.toLowerCase()} or better card!')),
+    ],
+    notes: [if (loot.card == null) tr('Pas de carte cette fois.', 'No card this time.')],
   );
-}
-
-class _LootChip extends StatelessWidget {
-  const _LootChip({required this.icon, required this.text});
-
-  final String icon, text;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
-        decoration: BoxDecoration(
-          color: Sea.cream,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Sea.border, width: 2),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          GameIcon(icon, size: 26),
-          const SizedBox(width: 6),
-          Text(text, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16)),
-        ]),
-      );
 }
 
 /// Dessin d'un bateau de la flotte (provisoire : le visuel définitif viendra plus tard).

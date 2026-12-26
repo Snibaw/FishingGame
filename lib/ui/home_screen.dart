@@ -55,6 +55,7 @@ import 'skins_sheet.dart';
 import 'gift_dialog.dart';
 import 'invite_link.dart';
 import 'theme.dart';
+import 'anims.dart';
 import 'voie_screen.dart';
 import 'weekly.dart';
 
@@ -1462,7 +1463,8 @@ class _FeatureButton extends StatelessWidget {
   /// Bouton carré arrondi crème (64 px), l'icône en haut et le nom dessous, comme sur la maquette.
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Squish(
+      child: GestureDetector(
       onTap: () {
         last = icon;
         onTap();
@@ -1541,6 +1543,7 @@ class _FeatureButton extends StatelessWidget {
             ),
           );
         },
+      ),
       ),
     );
   }

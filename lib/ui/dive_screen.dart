@@ -52,7 +52,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
       _payHelpers(outcome);
       if (mounted) Navigator.of(context).pop(outcome);
     },
-  );
+  )..bossIntros = true;
 
   @override
   void initState() {

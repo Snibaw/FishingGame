@@ -28,6 +28,9 @@ import 'portrait.dart' show Portrait, gameText;
 import 'fx.dart' show MasteryBadge;
 import 'stats_sheet.dart' show showStatsSheet;
 import 'theme.dart';
+import 'anims.dart';
+import 'buy_fx.dart';
+import 'road.dart' show showChestOpening;
 import 'profile_sheet.dart';
 import 'weekly.dart';
 
@@ -133,10 +136,10 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
             const SizedBox(height: 12),
             if (player.ascensions >= bathyscapheMinAsc.first &&
                 (player.bathyscapheStage > player.world ? player.ascensions >= bathyscapheMinAsc[player.world] : player.rodAllMaxed()))
-              _OverchargeTile(player: player),
+              _OverchargeTile(key: ValueKey('surcharge ${player.world}'), player: player),
             for (final u in [...Upgrade.values]..sort((a, b) => a.unlockLevel - b.unlockLevel))
               if (player.upgradeVisible(u) && (player.level >= u.unlockLevel || player.levelOf(u) > 0 || u == Upgrade.coque))
-                _UpgradeTile(player: player, upgrade: u),
+                _UpgradeTile(key: ValueKey(u), player: player, upgrade: u),
             if (Upgrade.values.any((u) => u != Upgrade.coque && player.upgradeVisible(u) && u.maxLevel > 0 && player.level < u.unlockLevel && player.levelOf(u) == 0))
               Padding(
                 padding: const EdgeInsets.all(12),
@@ -214,7 +217,7 @@ String _upgradeHint(Upgrade u) => switch (u) {
 
 /// Une case comme au quai : le dessin, le nom et l'effet en haut, une petite phrase, puis le gros bouton.
 class _UpgradeTile extends StatelessWidget {
-  const _UpgradeTile({required this.player, required this.upgrade});
+  const _UpgradeTile({super.key, required this.player, required this.upgrade});
 
   final Player player;
   final Upgrade upgrade;
@@ -241,7 +244,12 @@ class _UpgradeTile extends StatelessWidget {
         : beyond
             ? tr('${goldBonus(lvl)}  »  ${goldBonus(lvl + 1)} d\'or', '${goldBonus(lvl)}  »  ${goldBonus(lvl + 1)} gold')
             : '${upgrade.effectValue(lvl)}  »  ${upgrade.effectValue(lvl + 1)}${upgrade.effectUnit}';
-    return _Case(
+    return BuyFx(
+      level: lvl,
+      // Avec une surcharge, le dernier niveau normal n'est pas la fin : « MAX » seulement s'il n'y a plus rien à acheter.
+      stampAt: upgrade.maxLevel,
+      stamp: upgrade.canOvercharge ? tr('SURCHARGE !', 'OVERCHARGE!') : 'MAX',
+      child: _Case(
       art: _upgradeArt[upgrade] ?? 'rod',
       title: upgrade.label,
       effect: effect,
@@ -257,7 +265,6 @@ class _UpgradeTile extends StatelessWidget {
         act: () {
           player.buy(upgrade);
           Feel.select();
-          Feel.play(Sfx.clic, volume: 0.4);
         },
         builder: (onTap) => _CaseButton(
           onTap: onTap,
@@ -266,13 +273,14 @@ class _UpgradeTile extends StatelessWidget {
           label: tr('Améliorer · ${_short(cost)}', 'Upgrade · ${_short(cost)}'),
         ),
       ),
+    ),
     );
   }
 }
 
 /// La surcharge de la canne du monde choisi, dans la même case que les améliorations.
 class _OverchargeTile extends StatelessWidget {
-  const _OverchargeTile({required this.player});
+  const _OverchargeTile({super.key, required this.player});
 
   final Player player;
 
@@ -284,7 +292,12 @@ class _OverchargeTile extends StatelessWidget {
     final maxed = lvl >= 10;
     final cost = player.rodOverchargeCost();
     String bonus(int level) => '+${level * 3}$pct';
-    return _Case(
+    return BuyFx(
+      level: lvl,
+      stampAt: 10,
+      stamp: 'MAX',
+      sound: false,
+      child: _Case(
       art: 'rod',
       title: tr('Surcharge de canne', 'Rod overcharge'),
       effect: maxed
@@ -320,6 +333,7 @@ class _OverchargeTile extends StatelessWidget {
           label: tr('Surcharger · ${_short(cost)}', 'Overcharge · ${_short(cost)}'),
         ),
       ),
+    ),
     );
   }
 }
@@ -334,7 +348,7 @@ class _CaseButton extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => max ? const MaxButton() : FilledButton(
+  Widget build(BuildContext context) => max ? const MaxButton() : PopButton(
         onPressed: onTap,
         child: FittedBox(
           fit: BoxFit.scaleDown,
@@ -411,7 +425,15 @@ class _Case extends StatelessWidget {
                     const SizedBox(width: 8),
                     SizedBox(
                       width: 72,
-                      child: FitText(level, style: TextStyle(color: golden ? Sea.coralShadow : Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w800)),
+                      child: ClipRect(
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 120),
+                          transitionBuilder: (child, a) => SlideTransition(
+                              position: Tween(begin: Offset(0, child.key == ValueKey(level) ? 1 : -1), end: Offset.zero).animate(a), child: child),
+                          child: FitText(level,
+                              key: ValueKey(level), style: TextStyle(color: golden ? Sea.coralShadow : Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w800)),
+                        ),
+                      ),
                     ),
                   ]),
                 ]),
@@ -435,8 +457,7 @@ class _Case extends StatelessWidget {
 }
 
 /// Série de connexion : la semaine en cours, et le cadeau du jour à ramasser.
-Future<void> showStreakSheet(BuildContext context, Player player, int day) {
-  var claimed = false;
+Future<void> showStreakSheet(BuildContext context, Player player, int day) async {
   // Fixés à l'ouverture : après le ramassage, l'écran montre toujours ce qui vient d'être donné.
   final gift = player.streakGift(day);
   final gains = player.streakGains(day);
@@ -444,10 +465,10 @@ Future<void> showStreakSheet(BuildContext context, Player player, int day) {
   final first = (day - 1) ~/ 7 * 7 + 1;
   final next = StreakGift.nextMilestone(day);
   // Toucher à côté ferme aussi le cadeau : il est alors ramassé quand même.
-  return showWoodSheet(
+  final bait = gift.bait > 0 && (player.bait == null || player.bait == Player.roadBait);
+  await showWoodSheet<void>(
     context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, set) => PopScope(
+    builder: (ctx) => PopScope(
         canPop: true,
         child: SafeArea(
           child: Padding(
@@ -463,7 +484,7 @@ Future<void> showStreakSheet(BuildContext context, Player player, int day) {
                 runSpacing: 8,
                 children: [
                   for (var d = first; d < first + 7; d++)
-                    _StreakTile(player: player, day: d, today: day, claimed: claimed, gift: d == day ? gift : player.streakGift(d)),
+                    _StreakTile(player: player, day: d, today: day, claimed: false, gift: d == day ? gift : player.streakGift(d)),
                 ],
               ),
               const SizedBox(height: 12),
@@ -490,15 +511,8 @@ Future<void> showStreakSheet(BuildContext context, Player player, int day) {
                   label: tr('Récupérer', 'Collect'),
                   width: 200,
                   onTap: () {
-                    if (claimed) return;
-                    Feel.play(Sfx.pieces);
                     Feel.medium();
-                    player.claimStreak(day);
-                    set(() => claimed = true);
-                    // Le temps de voir la case cochée, puis on ferme.
-                    Future.delayed(const Duration(milliseconds: 700), () {
-                      if (ctx.mounted && Navigator.of(ctx).canPop()) Navigator.of(ctx).pop();
-                    });
+                    Navigator.of(ctx).pop();
                   },
                 ),
               ),
@@ -506,12 +520,21 @@ Future<void> showStreakSheet(BuildContext context, Player player, int day) {
           ),
         ),
       ),
-    ),
-  ).then((_) {
-    if (claimed) return;
-    Feel.play(Sfx.pieces);
-    player.claimStreak(day);
-  });
+  );
+  player.claimStreak(day);
+  if (!context.mounted) return;
+  // Le coffre montre tout ce que la case donne (déjà dans la partie).
+  await showChestOpening(
+    context,
+    day % 7 == 0 ? tr('Jour $day : le gros cadeau', 'Day $day: the big gift') : tr('Cadeau du jour', 'Gift of the day'),
+    gains,
+    big: day % 7 == 0,
+    more: [
+      if (gift.pack case final pack?) (const GameIcon('card', size: 40), _packLabel(pack)),
+      if (bait) (const GameIcon('boite', size: 40), '${Player.roadBait.label} ×${gift.bait}'),
+      if (copy != null) (const GameIcon('card', size: 40), tr('Doublon : ${copy.name}', 'Duplicate: ${copy.name}')),
+    ],
+  );
 }
 
 class _StreakTile extends StatelessWidget {
@@ -923,10 +946,11 @@ Future<void> showChallengesSheet(BuildContext context, Player player, {bool achi
                             ),
                             const SizedBox(width: 8),
                             if (player.allChallengesClaimed && !player.challengeBonusClaimed)
-                              FilledButton(
+                              PopButton(
                                 onPressed: () {
-                                  Feel.play(Sfx.pieces);
+                                  final gains = {'coin': player.questBonusGold, 'scale': player.questBonusScales};
                                   player.claimChallengeBonus();
+                                  showChestOpening(context, tr('Coffre du jour', 'Chest of the day'), gains);
                                 },
                                 child: Text(tr('Ouvrir', 'Open')),
                               ),
@@ -1140,8 +1164,7 @@ class _AchievementTile extends StatelessWidget {
           pearls: a.pearls,
           onClaim: ready
               ? () {
-                  Feel.play(Sfx.pieces);
-                  Feel.medium();
+                  _claimFx(context, {'scale': a.scales, 'pearl': a.pearls});
                   if (onClaim != null) {
                     onClaim!();
                   } else {
@@ -1175,7 +1198,7 @@ class _RewardChips extends StatelessWidget {
           ]),
     ]);
     if (onClaim == null) return col;
-    return FilledButton(
+    return PopButton(
       style: FilledButton.styleFrom(backgroundColor: Sea.coral, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
       onPressed: onClaim,
       child: col,
@@ -1219,7 +1242,9 @@ class _ChallengeTile extends StatelessWidget {
     final p = player.challengeProgress[index];
     final done = player.challengeDone(index);
     final claimed = player.challengeClaimed[index];
-    return Container(
+    return Jolt(
+      trigger: claimed,
+      child: Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -1252,9 +1277,9 @@ class _ChallengeTile extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           if (done && !claimed)
-            FilledButton(
+            PopButton(
               onPressed: () {
-                Feel.play(Sfx.pieces);
+                _claimFx(context, {'coin': player.questGold(index), 'scale': player.questScales(index), 'pearl': player.questPearls(index)});
                 player.claimChallenge(index);
               },
               child: _QuestReward(player: player, index: index, color: Colors.white),
@@ -1263,8 +1288,20 @@ class _ChallengeTile extends StatelessWidget {
             _QuestReward(player: player, index: index, color: Sea.inkSoft),
         ],
       ),
+    ),
     );
   }
+}
+
+/// Une récompense prise : le tampon claque sur la ligne et les gains volent vers les compteurs.
+void _claimFx(BuildContext row, Map<String, int> gains) {
+  stampDone(row);
+  Feel.play(Sfx.pieces);
+  final rb = row.findRenderObject() as RenderBox?;
+  final won = {for (final g in gains.entries) if (g.value > 0) g.key: g.value};
+  if (rb == null || !rb.hasSize || won.isEmpty) return;
+  Wallet.hold(won);
+  Wallet.fly(row, rb.localToGlobal(Offset(rb.size.width - 60, rb.size.height / 2)), won);
 }
 
 /// Nombre court : 1 250 → « 1,3 k », 2 400 000 → « 2,4 M », 5 000 000 000 → « 5 Md ».

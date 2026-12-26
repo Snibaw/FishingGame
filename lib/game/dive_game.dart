@@ -32,6 +32,7 @@ import 'zone_decor.dart';
 import 'live_delta.dart';
 
 part 'apex_rage.dart';
+part 'boss_intro.dart';
 part 'boss_landing.dart';
 part 'prize.dart';
 part 'bubble_scene.dart';
@@ -965,6 +966,11 @@ class DiveGame extends FlameGame {
   void pointerDown(Offset p, [int id = 0]) {
     _pointers.add(id);
     _touch = p;
+    if (_bossShow >= 0) {
+      _showFinger = id;
+      _skipIntro();
+      return;
+    }
     if (eclair && phase == DivePhase.reeling) {
       _primary ??= id;
       finger = true;
@@ -1061,6 +1067,7 @@ class DiveGame extends FlameGame {
   }
 
   void pointerMove(Offset p, [int id = 0]) {
+    if (_bossShow >= 0 || id == _showFinger) return;
     _touch = p;
     // Un doigt resté posé pendant une pause ou un tuto : il compte de nouveau comme posé.
     if (_pointers.add(id) && _primary == null && id != _powerPointer) {
@@ -1129,7 +1136,9 @@ class DiveGame extends FlameGame {
     } else {
       _pointers.remove(id);
     }
-    if (_rageIn <= 0) _fightInput('', 'u', Offset.zero);
+    final skipper = id != null && id == _showFinger;
+    if (id == null || skipper) _showFinger = null;
+    if (_rageIn <= 0 && _bossShow < 0 && !skipper) _fightInput('', 'u', Offset.zero);
     if (id == null || id == _powerPointer) _powerPointer = null;
     if (id != null && id == _primary && phase == DivePhase.descending && _tapAt >= 0 && clock - _tapAt < 0.22) {
       // Appui bref : le plongeon. On attend un instant si un double tap peut lancer un pouvoir.
@@ -1457,6 +1466,10 @@ class DiveGame extends FlameGame {
         _fpsFrames = 0;
         _fpsTimer = 0;
       }
+    }
+    if (_bossShow >= 0) {
+      _updateIntro(dt);
+      return;
     }
     dt *= stats.gameSpeed;
     // Voie du Chasseur : les combats et le ferrage vont moins vite, sauf contre les boss Apex.
@@ -3297,11 +3310,24 @@ class DiveGame extends FlameGame {
 
   ({int depth, String? boss}) get report => (depth: max(0, (hookY / ppm).round()), boss: _bossOn ? _foe?.id : null);
 
+  /// Le boss se présente avant le combat (voir [BossIntro]) : seulement à l'écran de plongée, ni au prologue ni
+  /// dans les essais.
+  bool bossIntros = false;
+  double _bossShow = -1;
+
+  /// Le doigt qui a passé la présentation : il ne compte pas dans le combat.
+  int? _showFinger;
+
   /// Combat d'un boss : une mécanique par palier de chaque monde.
   void _startBoss(SwimmingFish f) {
     _foe = f.s;
     CrashReport.event('combat ${f.s.id}${f.wanderer ? ' errant' : ''} (${(hookY / ppm).round()} m)');
-    Feel.cry(bossCry(f.s));
+    // Seul à bord : chez un ami ou avec des invités, personne n'attend.
+    if (bossIntros && prologueEnd == null && helpers.isEmpty && _share.start == null && !spectating) {
+      _startIntro();
+    } else {
+      Feel.cry(bossCry(f.s));
+    }
     _bossSeconds = 0;
     _inverted = false;
     final tier = bossTier(f.s);
@@ -4406,6 +4432,7 @@ class DiveGame extends FlameGame {
         if (_rageIn < 0.3) _drawReel(canvas, w, h);
       }
       if (_rageIn > 0) _drawRageIntro(canvas, w, h);
+      if (_bossShow >= 0 && _boss != null) _drawIntro(canvas, w, h);
     }
     _drawBubble(canvas, w, h);
     if (_offer != null) _drawOffer(canvas, w, h);

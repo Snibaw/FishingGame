@@ -25,9 +25,9 @@ class SoundBank {
     }
   }
 
-  void play(String name, double volume) {
+  void play(String name, double volume, [double rate = 1]) {
     final voices = _voices[name];
-    if (voices != null) _play(name, voices, volume).ignore();
+    if (voices != null) _play(name, voices, volume, rate).ignore();
   }
 
   /// Coupe un son en cours.
@@ -37,7 +37,7 @@ class SoundBank {
     }
   }
 
-  Future<void> _play(String name, List<_Voice> voices, double volume) async {
+  Future<void> _play(String name, List<_Voice> voices, double volume, double rate) async {
     final now = DateTime.now();
     var voice = voices.reduce((a, b) => a.started.isBefore(b.started) ? a : b);
     // Tous encore en train de jouer : un lecteur de plus, plutôt que de couper un son.
@@ -55,6 +55,13 @@ class SoundBank {
     // En latence courte, rien ne signale la fin d'un son : on arrête le lecteur avant de le relancer.
     await voice.player.stop();
     await voice.player.setVolume(volume);
+    // La hauteur ne change que si on la demande ; un refus laisse le son normal.
+    if (voice.rate != rate) {
+      try {
+        await voice.player.setPlaybackRate(rate);
+        voice.rate = rate;
+      } catch (_) {}
+    }
     await voice.player.resume();
   }
 }
@@ -71,6 +78,7 @@ class _Voice {
 
   final AudioPlayer player;
   DateTime started = DateTime.fromMillisecondsSinceEpoch(0);
+  double rate = 1;
 
   Future<void> prepare(String name) async {
     await player.setPlayerMode(PlayerMode.lowLatency);

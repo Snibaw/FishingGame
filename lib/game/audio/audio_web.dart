@@ -34,13 +34,14 @@ class SoundBank {
   Future<void> load(Iterable<String> names) =>
       Future.wait([for (final n in names) _fetch('assets/assets/sounds/$n.flac').then((b) => _sounds[n] = b)]);
 
-  void play(String name, double volume) {
+  void play(String name, double volume, [double rate = 1]) {
     final sound = _sounds[name];
     // Son encore endormi : sans ça, tous les bruitages en attente partiraient d'un coup au réveil.
     if (sound == null || _audio.state != 'running') return;
     final gain = _audio.createGain()..gain.value = volume;
     gain.connect(_audio.destination);
     final source = _audio.createBufferSource()..buffer = sound;
+    source.playbackRate.value = rate;
     source.connect(gain);
     final playing = _playing[name] ??= {};
     source.onended = ((web.Event _) {

@@ -171,11 +171,11 @@ class Feel {
     }
   }
 
-  static void play(Sfx s, {double volume = 1}) {
+  static void play(Sfx s, {double volume = 1, double rate = 1}) {
     _echo(['s', s.name]);
     if (!soundOn || soundVolume <= 0) return;
     try {
-      _sounds.play(s.file, volume * soundVolume);
+      _sounds.play(s.file, volume * soundVolume, rate);
     } catch (_) {}
   }
 

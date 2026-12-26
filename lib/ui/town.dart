@@ -19,6 +19,9 @@ import 'fx.dart' show drawPendingCards, showCardUpgradePick;
 import 'port.dart' show BoatPicture, durationText, flyHaul, showExcursionLoot, showExcursions, showFleetSheet;
 import 'sheets.dart' show FishIcon, showCardDetail;
 import 'theme.dart';
+import 'anims.dart';
+import 'road.dart' show showChestOpening;
+import 'port_show.dart';
 import 'town_painter.dart';
 import 'visit.dart';
 
@@ -516,10 +519,8 @@ class TownGoal extends StatelessWidget {
       builder: (ctx) => GestureDetector(
         onTap: () {
           if (chest == null || openOnly) return onTap(place);
-          final rb = ctx.findRenderObject() as RenderBox;
           final gains = town.takeChest(place);
-          Feel.play(Sfx.coffre);
-          flyGains(ctx, rb.localToGlobal(rb.size.center(Offset.zero)), gains);
+          if (gains.isNotEmpty) showChestOpening(ctx, tr('Coffre : ${place.label}', 'Chest: ${place.label}'), gains, big: true);
         },
         child: Container(
           padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
@@ -717,9 +718,8 @@ class _PlaceSheetState extends State<_PlaceSheet> {
                 trailing: _price([('coin', town.priceOf(x))]),
                 onTap: town.canBuild(x)
                     ? () {
-                        Feel.play(Sfx.niveau);
-                        Feel.heavy();
                         town.build(x);
+                        showBuildShow(context, TownSpot.of(x));
                       }
                     : null,
               ),
@@ -796,7 +796,7 @@ class _PlaceSheetState extends State<_PlaceSheet> {
                 ]),
               ),
               const SizedBox(width: 10),
-              FilledButton(
+              PopButton(
                 onPressed: now < 1
                     ? null
                     : () {
@@ -861,7 +861,7 @@ class _PlaceSheetState extends State<_PlaceSheet> {
               ),
               const SizedBox(width: 8),
               Column(children: [
-                FilledButton(
+                PopButton(
                   onPressed: can
                       ? () {
                           final r = town.deliver(o);
@@ -935,7 +935,7 @@ class _PlaceSheetState extends State<_PlaceSheet> {
                     style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 13)),
               ]),
             ),
-            FilledButton(
+            PopButton(
               onPressed: n > 0 && (town.activeDish == null || town.activeDish == d)
                   ? () {
                       town.serve(d);
@@ -1051,7 +1051,7 @@ class _PlaceSheetState extends State<_PlaceSheet> {
                 ]),
               ),
               if (!b.away())
-                FilledButton(
+                PopButton(
                   style: b.excursion == null ? FilledButton.styleFrom(backgroundColor: Sea.teal) : null,
                   onPressed: () => b.excursion != null ? _openLoot(context, p, b) : showExcursions(context, p, b),
                   child: Text(b.excursion != null ? tr('Ouvrir', 'Open') : tr('Partir', 'Set off')),
@@ -1097,6 +1097,7 @@ class _PlaceSheetState extends State<_PlaceSheet> {
                     town.upgrade(t, u);
                     Feel.play(t.flag != flag ? Sfx.niveau : Sfx.pieces);
                     Feel.medium();
+                    UpgradePop.show(context, TownSpot.of(t.place), t.flag, tr('${u.label} : niveau ${t.level(u)}', '${u.label}: level ${t.level(u)}'));
                   },
                   builder: (onTap) => RopeButton(
                     label: tr('Améliorer', 'Upgrade'),
@@ -1287,8 +1288,6 @@ Future<void> _pickSailor(BuildContext context, Player p, TownPlace t, int post) 
 Future<void> _openLoot(BuildContext context, Player p, Boat b) async {
   final loot = p.claimExcursion(b);
   if (loot == null) return;
-  Feel.play(Sfx.coffre);
-  Feel.heavy();
   await showExcursionLoot(context, loot);
   if (context.mounted && (!p.deferCardDraws || p.nextPickIsStarter)) await drawPendingCards(context, p, Random());
 }

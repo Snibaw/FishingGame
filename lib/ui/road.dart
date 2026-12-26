@@ -16,6 +16,7 @@ import 'boss_book.dart';
 import 'fx.dart' show SunburstPainter, drawPendingCards, pickDuplicate;
 import 'sheets.dart' show FishIcon;
 import 'theme.dart';
+import 'chest_show.dart';
 
 /// La route des récompenses : une remontée de rivière, du niveau 1 en bas vers le large en haut.
 /// Le bateau est au niveau du joueur, les prochaines récompenses se voient au-dessus.
@@ -217,7 +218,7 @@ class _RoadScreenState extends State<RoadScreen> with SingleTickerProviderStateM
         if (gains.isNotEmpty) {
           Wallet.hold(gains);
           if (chest && mounted) {
-            await showChestOpening(context, sunken ? tr('Coffre du ${RoadRegion.at(level).label.replaceFirst('M', 'm')}', 'Chest of ${RoadRegion.at(level).label}') : tr('Grand coffre du niveau $level', 'Great chest of level $level'), gains, big: true, sunken: sunken, card: p.pendingCardPicks > picksBefore);
+            await showChestOpening(context, sunken ? tr('Coffre du ${RoadRegion.at(level).label.replaceFirst('M', 'm')}', 'Chest of ${RoadRegion.at(level).label}') : tr('Grand coffre du niveau $level', 'Great chest of level $level'), gains, big: true, sunken: sunken, card: p.pendingCardPicks > picksBefore, fly: false);
           }
           if (mounted) {
             final size = MediaQuery.sizeOf(context);
@@ -240,7 +241,7 @@ class _RoadScreenState extends State<RoadScreen> with SingleTickerProviderStateM
         final all = p.claimWholeRoad();
         final gains = all.gains;
         Wallet.hold(gains);
-        await showChestOpening(context, tr('Tout est ouvert !', 'All opened!'), gains, big: true, notes: [
+        await showChestOpening(context, tr('Tout est ouvert !', 'All opened!'), gains, big: true, fly: false, notes: [
           if (all.boat) tr('La barque est à toi', 'The rowboat is yours'),
           if (all.bait > 0) tr('${Player.roadBait.label} : ${all.bait} plongées', '${Player.roadBait.label}: ${all.bait} dives'),
           if (all.cards > 0) all.cards > 1 ? tr('${all.cards} cartes mises de côté', '${all.cards} cards set aside') : tr('1 carte mise de côté', '1 card set aside'),
@@ -899,23 +900,49 @@ class _Tile extends StatelessWidget {
   }
 }
 
-/// Un coffre qui s'ouvre : il tremble, éclate de lumière et montre ce qu'il contient.
-Future<void> showChestOpening(BuildContext context, String title, Map<String, int> gains, {bool big = false, bool card = false, bool sunken = false, List<String> notes = const []}) {
+/// Un coffre reçu (cadeau, message, équipage, route, bestiaire…) : voir [ChestShow]. [fly] : les compteurs montent
+/// quand les pièces y arrivent (faux quand l'appelant les fait voler lui-même). [more] : ce qui n'est pas une monnaie.
+Future<void> showChestOpening(BuildContext context, String title, Map<String, int> gains,
+    {bool big = false, bool card = false, bool sunken = false, List<String> notes = const [], bool fly = true, List<ChestItem> more = const []}) {
+  return Navigator.of(context).push(PageRouteBuilder<void>(
+    opaque: false,
+    transitionDuration: const Duration(milliseconds: 180),
+    pageBuilder: (_, _, _) => Material(
+      type: MaterialType.transparency,
+      child: ChestShow(
+        title: title,
+        gains: gains,
+        big: big,
+        chest: sunken ? const SunkenChest(size: 190) : null,
+        notes: notes,
+        fly: fly,
+        items: [
+          for (final e in gains.entries) (GameIcon(e.key, size: 40), '+${shortNumber(e.value)}'),
+          if (card) (const CardLogo(Color(0xFFBA68C8), size: 40), tr('Une carte', 'A card')),
+          ...more,
+        ],
+      ),
+    ),
+    transitionsBuilder: (_, a, _, c) => FadeTransition(opacity: a, child: c),
+  ));
+}
+
+/// L'ouverture d'un vrai coffre pêché : il tremble, éclate de lumière et montre ce qu'il contient.
+Future<void> _showDiveChest(BuildContext context, String title, Map<String, int> gains, {bool big = false, bool card = false}) {
   Feel.play(Sfx.coffre);
   return Navigator.of(context).push(PageRouteBuilder<void>(
     opaque: false,
     transitionDuration: const Duration(milliseconds: 180),
-    pageBuilder: (_, _, _) => Material(type: MaterialType.transparency, child: DefaultTextStyle.merge(style: const TextStyle(fontFamily: 'serif'), child: _ChestOpening(title: title, gains: gains, big: big, card: card, sunken: sunken, notes: notes))),
+    pageBuilder: (_, _, _) => Material(type: MaterialType.transparency, child: DefaultTextStyle.merge(style: const TextStyle(fontFamily: 'serif'), child: _ChestOpening(title: title, gains: gains, big: big, card: card))),
     transitionsBuilder: (_, a, _, c) => FadeTransition(opacity: a, child: c),
   ));
 }
 
 class _ChestOpening extends StatefulWidget {
-  const _ChestOpening({required this.title, required this.gains, required this.big, required this.card, required this.sunken, required this.notes});
+  const _ChestOpening({required this.title, required this.gains, required this.big, required this.card});
   final String title;
   final Map<String, int> gains;
-  final bool big, card, sunken;
-  final List<String> notes;
+  final bool big, card;
 
   @override
   State<_ChestOpening> createState() => _ChestOpeningState();
@@ -972,7 +999,7 @@ class _ChestOpeningState extends State<_ChestOpening> with SingleTickerProviderS
                   const SizedBox(height: 18),
                   Transform.rotate(
                     angle: shake,
-                    child: Transform.scale(scale: 1 + 0.25 * sin(open * pi), child: widget.sunken ? SunkenChest(size: size) : GameIcon('chest', size: size)),
+                    child: Transform.scale(scale: 1 + 0.25 * sin(open * pi), child: GameIcon('chest', size: size)),
                   ),
                   const SizedBox(height: 18),
                   Opacity(
@@ -1003,15 +1030,6 @@ class _ChestOpeningState extends State<_ChestOpening> with SingleTickerProviderS
                       ]),
                     ),
                   ),
-                  if (widget.notes.isNotEmpty) const SizedBox(height: 14),
-                  for (final n in widget.notes)
-                    Opacity(
-                      opacity: open,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 3, 20, 3),
-                        child: Text(n, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
-                      ),
-                    ),
                 ]),
               ]),
             );
@@ -1024,6 +1042,6 @@ class _ChestOpeningState extends State<_ChestOpening> with SingleTickerProviderS
 Future<void> openDiveChests(BuildContext context, List<ChestReward> rewards) async {
   for (final r in rewards.where((r) => !r.tier.small)) {
     if (!context.mounted) return;
-    await showChestOpening(context, r.tier.label, {'coin': r.gold, 'scale': r.scales}, big: r.tier == ChestTier.grosCoffre, card: r.card);
+    await _showDiveChest(context, r.tier.label, {'coin': r.gold, 'scale': r.scales}, big: r.tier == ChestTier.grosCoffre, card: r.card);
   }
 }
