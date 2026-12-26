@@ -5567,6 +5567,17 @@ void drawRecordSign(Canvas canvas, double w, double surfaceY, double record, dou
   final x = w * 0.8 + sin(clock * 0.8) * 3;
   final sway = sin(clock * 1.1) * 0.05;
   canvas.drawLine(Offset(w * 0.8, surfaceY), Offset(x, y - 26), Paint()..color = const Color(0xCCD7C29A)..strokeWidth = 2);
+  if (Sprites.buoy case final img?) {
+    // La ligne de flottaison est tout en bas du dessin.
+    const h = 62.0;
+    final bw = h * img.width / img.height;
+    canvas.save();
+    canvas.translate(w * 0.8, surfaceY + sin(clock * 1.6 + 1) * 2);
+    canvas.rotate(sin(clock * 1.1 + 1) * 0.07);
+    canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), Rect.fromLTWH(-bw / 2, -h * 0.9, bw, h),
+        Paint()..filterQuality = FilterQuality.medium);
+    canvas.restore();
+  }
   canvas.save();
   canvas.translate(x, y);
   canvas.rotate(sway);

@@ -18,6 +18,9 @@ import 'buy_fx.dart';
 
 String _fmt(num n) => shortNumber(n.round());
 
+/// Le dessin du bathyscaphe à ce niveau (pas encore acheté : celui du niveau 1).
+String bathyArt(int stage) => 'assets/ui/bathy_${stage.clamp(1, 4)}.webp';
+
 /// Ouvre les Constellations dans un grand panneau lagon clair (monnaies visibles en haut).
 Future<void> showConstellationsSheet(BuildContext context, Player player) {
   Feel.play(Sfx.clic);
@@ -1512,30 +1515,28 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    AnimatedBuilder(
+                    // Le compagnon est posé sur son socle, et rapetisse avec lui sur les petits écrans.
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: SizedBox(
+                          width: 250,
+                          height: 340,
+                          child: Stack(alignment: Alignment.topCenter, children: [
+                            Positioned(bottom: 0, child: Image.asset('assets/sprites/town/socle.webp', width: 230)),
+                            Positioned(
+                              top: 0,
+                              child: AnimatedBuilder(
                       animation: _anim,
                       builder: (_, child) {
+                        // Il respire, les pieds sur le socle.
                         final t = _anim.value * 2 * pi;
-                        final bob = sin(t) * 7;
-                        final tilt = sin(t * 0.5) * 0.03;
-                        return Column(mainAxisSize: MainAxisSize.min, children: [
-                          Transform.translate(
-                            offset: Offset(0, bob),
-                            child: Transform.rotate(angle: tilt, child: child),
-                          ),
-                          // Ombre douce sur le pont qui suit le rebond
-                          Transform.scale(
-                            scale: 1.0 - bob * 0.018,
-                            child: Container(
-                              width: 145,
-                              height: 22,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(50),
-                                color: const Color(0x45000000),
-                              ),
-                            ),
-                          ),
-                        ]);
+                        return Transform.scale(
+                          alignment: Alignment.bottomCenter,
+                          scaleY: 1 + sin(t) * 0.02,
+                          scaleX: 1 - sin(t) * 0.01,
+                          child: child,
+                        );
                       },
                       child: Stack(alignment: Alignment.center, children: [
                         Container(
@@ -1576,6 +1577,11 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                             child: const Icon(Icons.lock_rounded, color: Colors.white, size: 32),
                           ),
                       ]),
+                    ),
+                            ),
+                          ]),
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 10),
                     BuyFx(
@@ -2121,7 +2127,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                                       ),
                                     ],
                                   ),
-                                  child: const GameIcon('bathyscaphe', size: 74),
+                                  child: Image.asset(bathyArt(stage), width: 104, height: 92, fit: BoxFit.contain),
                                 ),
                               ),
                             ),

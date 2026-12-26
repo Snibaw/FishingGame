@@ -80,7 +80,7 @@ class SpotPainter extends CustomPainter {
         Paint()
           ..filterQuality = FilterQuality.medium
           ..colorFilter = state == SpotState.closed ? _closed : null);
-    if (flag != null && state == SpotState.open) _flag(canvas, Offset(left + w * 0.66, base - w * 0.13), w, flag!.color);
+    if (flag != null && state == SpotState.open) _flag(canvas, Offset(left + w * 0.66, base - w * 0.13), w, flag!);
     if (spot != TownSpot.trophees) return;
     // Le meilleur en dernier : il passe devant les deux autres.
     for (final (i, id) in trophies.take(3).indexed.toList().reversed) {
@@ -93,42 +93,14 @@ class SpotPainter extends CustomPainter {
     }
   }
 
-  /// Un mât et son fanion à deux pointes, au trait comme les images.
-  static void _flag(Canvas canvas, Offset foot, double w, Color color) {
-    final ink = Paint()
-      ..color = const Color(0xFF2A1B12)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.011
-      ..strokeJoin = StrokeJoin.round;
-    void part(Path p, Color c) {
-      canvas.drawPath(p, Paint()..color = c);
-      canvas.drawPath(p, ink);
-    }
-
-    canvas.save();
-    canvas.translate(foot.dx, foot.dy);
-    final h = w * 0.27, l = w * 0.18, t = w * 0.12;
-    part(Path()..addRRect(RRect.fromLTRBR(-w * 0.012, -h, w * 0.012, 0, Radius.circular(w * 0.01))), const Color(0xFF9A6A3E));
-    final top = -h + w * 0.012;
-    part(
-        Path()
-          ..moveTo(w * 0.012, top)
-          ..quadraticBezierTo(l * 0.45, top - t * 0.18, l, top + t * 0.08)
-          ..lineTo(l * 0.76, top + t * 0.54)
-          ..lineTo(l, top + t * 1.04)
-          ..quadraticBezierTo(l * 0.45, top + t * 0.8, w * 0.012, top + t)
-          ..close(),
-        color);
-    canvas.drawPath(
-        Path()
-          ..moveTo(w * 0.018, top + t * 0.72)
-          ..quadraticBezierTo(l * 0.45, top + t * 0.52, l * 0.83, top + t * 0.72)
-          ..lineTo(l * 0.95, top + t * 0.95)
-          ..quadraticBezierTo(l * 0.45, top + t * 0.72, w * 0.018, top + t * 0.93)
-          ..close(),
-        Paint()..color = const Color(0x33000000));
-    part(Path()..addOval(Rect.fromCircle(center: Offset(0, -h), radius: w * 0.02)), color);
-    canvas.restore();
+  /// Le fanion du niveau, le pied du mât en [foot].
+  static void _flag(Canvas canvas, Offset foot, double w, TownFlag flag) {
+    final img = Sprites.town['fanion_${flag.name}'];
+    if (img == null) return;
+    final h = w * 0.36, fw = h * img.width / img.height;
+    // Le mât est au quart gauche de l'image.
+    canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+        Rect.fromLTWH(foot.dx - fw * 0.22, foot.dy - h * 0.96, fw, h), Paint()..filterQuality = FilterQuality.medium);
   }
 
   @override

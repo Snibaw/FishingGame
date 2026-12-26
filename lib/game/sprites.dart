@@ -34,6 +34,8 @@ class Sprites {
   Sprites._();
 
   static ui.Image? boat;
+  /// La bouée qui tient la planche du record, à la surface.
+  static ui.Image? buoy;
   static ui.Image? bgSurface;
   static ui.Image? seabed;
 
@@ -212,6 +214,7 @@ class Sprites {
     }
     await Future.wait([
       _image('assets/sprites/boat.webp').then((i) => boat = i),
+      _image('assets/sprites/bouee.webp').then((i) => buoy = i),
       _image('assets/sprites/persos/caisse.webp').then((i) => crate = i),
       for (final MapEntry(key: n, value: m) in (meta['persos'] as Map<String, dynamic>? ?? const {}).entries)
         _image('assets/sprites/persos/$n.webp').then((i) {
@@ -290,7 +293,7 @@ class Sprites {
   static final Map<String, ui.Image> town = {};
   static Future<void>? _town;
   static Future<void> loadTown() => _town ??= Future.wait([
-        for (final n in const ['quai', 'casiers', 'criee', 'auberge', 'phare', 'fumoir', 'huitres', 'aquarium', 'atelier', 'cale', 'trophees', 'voyage', 'monuments', 'constellations', 'compagnons', 'bathyscaphe', 'chantier', 'passants'])
+        for (final n in const ['quai', 'casiers', 'criee', 'auberge', 'phare', 'fumoir', 'huitres', 'aquarium', 'atelier', 'cale', 'trophees', 'voyage', 'monuments', 'constellations', 'compagnons', 'bathyscaphe', 'chantier', 'passants', 'fanion_bronze', 'fanion_argent', 'fanion_or', 'socle'])
           _image('assets/sprites/town/$n.webp').then((i) {
             if (i != null) town[n] = i;
           }),
