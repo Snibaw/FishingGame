@@ -108,6 +108,7 @@ class _CoopScreenState extends State<CoopScreen> {
     // Le groupe est déjà là quand l'écran s'ouvre depuis le cadre de l'équipage.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (room.phase != CoopPhase.joining) _news();
+      if (CoopLobby.instance.takeLaunch()) _launch();
     });
   }
 

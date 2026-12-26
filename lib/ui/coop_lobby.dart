@@ -84,12 +84,33 @@ class CoopLobby extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Retour à l'écran coop, depuis n'importe quel menu.
-  void comeBack() {
+  /// Chef, et au moins un équipier attend sur l'écran coop : une pêche partirait à plusieurs.
+  bool get wouldLeadDive {
+    final r = room;
+    return r != null &&
+        r.lead &&
+        r.open &&
+        (r.phase == CoopPhase.lobby || r.phase == CoopPhase.won) &&
+        r.diving == null &&
+        r.mates.any((m) => m.name != r.me && m.here && m.on);
+  }
+
+  /// À lancer dès que l'écran coop est ouvert.
+  bool _launch = false;
+  bool takeLaunch() {
+    final asked = _launch;
+    _launch = false;
+    return asked;
+  }
+
+  /// Retour à l'écran coop, depuis n'importe quel menu. [launch] : et la plongée du groupe part aussitôt.
+  void comeBack({bool launch = false}) {
     if (room == null) return;
     minimized = false;
+    _launch = launch;
     notifyListeners();
     unawaited(_show());
+    if (!screen) _launch = false;
   }
 
   void _news() {

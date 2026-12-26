@@ -340,6 +340,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         sea: (world, t, surge) => _SeaPainter(t, hour: hour, fleet: player.fleet.length, world: world, surge: surge));
   }
 
+  /// « Pêcher » touché sur l'accueil. Chef d'un groupe de coop prêt à partir : on demande d'abord, car ce bouton
+  /// se touche par réflexe. Oui : la pêche part avec le groupe. Non : on reste sur l'accueil.
+  Future<void> _tapFish() async {
+    if (!CoopLobby.instance.wouldLeadDive) return _dive();
+    final yes = await askSure(context, tr('Tu es en coop', 'You\'re in co-op'),
+        tr('Attention, tu vas pêcher à plusieurs, avec ton groupe.', 'Careful, you\'re about to fish together with your group.'), tr('Oui, on pêche', 'Yes, let\'s fish'));
+    if (!yes || !mounted) return;
+    // Le groupe a pu partir pendant la question : la pêche se fait alors seul.
+    if (!CoopLobby.instance.wouldLeadDive) return _dive();
+    CoopLobby.instance.comeBack(launch: true);
+  }
+
   /// Le groupe de coop attend la fin de la pêche (et de son bilan) pour ouvrir son écran.
   Future<void> _dive() async {
     CoopLobby.instance.hold(true);
@@ -787,7 +799,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       padding: EdgeInsets.fromLTRB(64, box.maxHeight * 0.36 + 56, 64, 210),
                       child: GestureDetector(
                         behavior: HitTestBehavior.translucent,
-                        onTap: _dive,
+                        onTap: _tapFish,
                       ),
                     ),
                   ),
@@ -1030,7 +1042,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   ),
                                 ),
                               _CastButton(
-                                  onTap: _dive,
+                                  onTap: _tapFish,
                                   pulse: _waves,
                                   firstTime: !started,
                                   level: started ? player.level : null,
