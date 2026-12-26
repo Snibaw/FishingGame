@@ -8,11 +8,14 @@ import '../game/feel.dart';
 
 /// Intro au lancement : le logo Snibaw s'assemble, l'étoile tinte, les lettres sautent, puis « snibaw.com ».
 /// Jouée par-dessus l'écran de démarrage, qu'elle découvre en s'effaçant : le jeu charge pendant ce temps.
-/// Vue à chaque lancement, un appui la passe tout de suite.
+/// Vue à chaque lancement. Un appui la passe, mais seulement une fois le jeu chargé.
 class SnibawIntro extends StatefulWidget {
-  const SnibawIntro({super.key, required this.onDone});
+  const SnibawIntro({super.key, required this.onDone, required this.canSkip});
 
   final VoidCallback onDone;
+
+  /// Faux tant que le jeu charge : l'appui est alors ignoré.
+  final bool Function() canSkip;
 
   @override
   State<SnibawIntro> createState() => _SnibawIntroState();
@@ -85,6 +88,7 @@ class _SnibawIntroState extends State<SnibawIntro> with SingleTickerProviderStat
   }
 
   void _skip() {
+    if (!widget.canSkip()) return;
     Feel.stopIntro();
     _finish();
   }

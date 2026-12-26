@@ -145,6 +145,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
   final _snibawDone = Completer<void>();
   bool _showSnibaw = true;
+  bool _loaded = false;
 
   @override
   void initState() {
@@ -154,7 +155,10 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
   Future<void> _start() async {
     final results = await Future.wait<Object?>([
-      (widget.boot ?? _boot)(),
+      (widget.boot ?? _boot)().then((player) {
+        _loaded = true;
+        return player;
+      }),
       _snibawDone.future,
     ]);
     if (!mounted) return;
@@ -254,7 +258,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
       fit: StackFit.expand,
       children: [
         splash,
-        if (_showSnibaw) SnibawIntro(onDone: _endSnibaw),
+        if (_showSnibaw) SnibawIntro(onDone: _endSnibaw, canSkip: () => _loaded),
       ],
     );
   }
