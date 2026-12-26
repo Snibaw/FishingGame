@@ -70,7 +70,11 @@ class _CaptainSays extends StatelessWidget {
       child: PopScope(
         // Une demande se refuse aussi avec le retour ; un message se lit.
         canPop: onRefuse != null,
-        child: SafeArea(
+        // Toucher à côté refuse aussi la demande. Sans refus possible (un message), ça ne fait rien.
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onRefuse,
+          child: SafeArea(
           child: LayoutBuilder(
             // En bas de l'écran ; réduit d'un bloc s'il est trop petit.
             builder: (_, box) => Align(
@@ -83,10 +87,10 @@ class _CaptainSays extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
                     child: Stack(clipBehavior: Clip.none, children: [
-                      Positioned(left: -14, top: 0, child: Image.asset('assets/sprites/sailors/marin_capitaine.webp', height: _captain, filterQuality: FilterQuality.medium)),
+                      Positioned(left: -14, top: 0, child: _keep(Image.asset('assets/sprites/sailors/marin_capitaine.webp', height: _captain, filterQuality: FilterQuality.medium))),
                       Padding(
                         padding: const EdgeInsets.only(top: _captain - _overlap),
-                        child: Container(
+                        child: _keep(Container(
                           width: double.infinity,
                           padding: const EdgeInsets.fromLTRB(22, 36, 22, 18),
                           decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(22), border: Border.all(color: Sea.border, width: 4)),
@@ -109,17 +113,17 @@ class _CaptainSays extends StatelessWidget {
                             if (refuse case final no?)
                               TextButton(onPressed: onRefuse, child: Text(no, style: gameText(16, Sea.inkSoft))),
                           ]),
-                        ),
+                        )),
                       ),
                       // Qui parle.
                       Positioned(
                         left: 16,
                         top: _captain - _overlap - 18,
-                        child: Container(
+                        child: _keep(Container(
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                           decoration: BoxDecoration(color: Sea.teal, borderRadius: BorderRadius.circular(18), boxShadow: const [BoxShadow(color: Sea.tealShadow, offset: Offset(0, 4))]),
                           child: Text('Snibaw', style: gameText(16, Colors.white)),
-                        ),
+                        )),
                       ),
                       if (present)
                         Positioned(
@@ -141,8 +145,12 @@ class _CaptainSays extends StatelessWidget {
               ),
             ),
           ),
+          ),
         ),
       ),
     );
   }
+
+  /// Un appui sur le capitaine ou sa bulle ne ferme rien.
+  static Widget _keep(Widget child) => GestureDetector(behavior: HitTestBehavior.opaque, onTap: () {}, child: child);
 }
