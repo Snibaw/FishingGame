@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fond de lancement : même couleur que l'écran de démarrage du jeu. -->
+<!-- Fond de lancement : la couleur du début de l'intro Snibaw. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/splash_bg" />
 </layer-list>

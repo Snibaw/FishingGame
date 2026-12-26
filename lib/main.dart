@@ -1,3 +1,5 @@
+import 'dart:async' show Completer;
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +17,7 @@ import 'state/updates.dart';
 import 'state/player.dart';
 import 'ui/app_layer.dart';
 import 'ui/home_screen.dart';
+import 'ui/intro.dart';
 import 'ui/prologue.dart';
 import 'ui/theme.dart';
 import 'ui/web_fonts.dart';
@@ -57,7 +60,6 @@ Future<Player> _boot() async {
   CrashReport.send().ignore();
   await Sprites.focus(player.world); // Elle peut être dans un autre monde.
   await sounds.timeout(const Duration(seconds: 4), onTimeout: () {});
-  Feel.ambience(Ambience.surface);
   await notifier.timeout(const Duration(seconds: 3), onTimeout: () {});
   return player;
 }
@@ -126,7 +128,7 @@ class _FpsBadge extends StatelessWidget {
   }
 }
 
-/// Écran de démarrage : logo et titre pendant le chargement, puis fondu vers l'accueil.
+/// Écran de démarrage : l'intro Snibaw, puis le logo et le titre tant que le chargement n'est pas fini.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key, this.boot});
 
@@ -141,6 +143,9 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   late final AnimationController _intro =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))..forward();
 
+  final _snibawDone = Completer<void>();
+  bool _showSnibaw = true;
+
   @override
   void initState() {
     super.initState();
@@ -150,14 +155,21 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   Future<void> _start() async {
     final results = await Future.wait<Object?>([
       (widget.boot ?? _boot)(),
-      Future<void>.delayed(const Duration(milliseconds: 1300)),
+      _snibawDone.future,
     ]);
     if (!mounted) return;
     final player = results.first as Player;
+    // La musique attend la fin de l'intro, qui a son propre son.
+    Feel.ambience(Ambience.surface);
     Navigator.of(context).pushReplacement(_fadeTo(player.needsPrologue
         // Toute première partie : le prologue, puis l'accueil.
         ? Builder(builder: (c) => PrologueScreen(player: player, onDone: () => Navigator.of(c).pushReplacement(_fadeTo(HomeScreen(player: player)))))
         : HomeScreen(player: player)));
+  }
+
+  void _endSnibaw() {
+    setState(() => _showSnibaw = false);
+    _snibawDone.complete();
   }
 
   static Route<void> _fadeTo(Widget page) => PageRouteBuilder<void>(
@@ -174,7 +186,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final splash = Scaffold(
       body: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -237,6 +249,13 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
           ),
         ),
       ),
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        splash,
+        if (_showSnibaw) SnibawIntro(onDone: _endSnibaw),
+      ],
     );
   }
 }

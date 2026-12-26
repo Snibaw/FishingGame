@@ -144,6 +144,38 @@ class Feel {
     }
   }
 
+  static bool _introStopped = false;
+
+  /// Le son de l'intro, chargé à part : elle commence avant que [init] soit fini. Faux si le joueur a coupé les sons.
+  static Future<bool> loadIntro() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final on = prefs.getBool('reglage_son') ?? true;
+      soundVolume = (prefs.getDouble('reglage_volume_sons') ?? 1).clamp(0.0, 1.0);
+      if (!on || soundVolume <= 0) return false;
+      _introStopped = false;
+      await _sounds.load(['intro']);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Sur le site, reste muet tant que le navigateur n'a pas laissé démarrer le son.
+  static void playIntro() {
+    if (_introStopped) return;
+    try {
+      _sounds.play('intro', soundVolume);
+    } catch (_) {}
+  }
+
+  static void stopIntro() {
+    _introStopped = true;
+    try {
+      _sounds.stop('intro');
+    } catch (_) {}
+  }
+
   /// Plongée regardée : ce que joue le plongeur, à rejouer chez ses spectateurs. Null hors plongée.
   static List<List<Object>>? echo;
 
