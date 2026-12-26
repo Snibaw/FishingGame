@@ -39,7 +39,7 @@ Future<void> showCaptainRating(BuildContext context) async {
     barrierColor: const Color(0xB3052338),
     useSafeArea: false,
     builder: (d) => _CaptainSays(
-      message: tr('Salut ! J\'ai vraiment besoin de ton aide. Tu peux mettre une note au jeu sur le Play Store ?', 'Hi! I really need your help. Could you rate the game on the Play Store?'),
+      message: tr('Peux-tu m\'aider et soutenir le jeu en donnant ton avis sur Google Play ?', 'Can you help me and support the game by leaving your review on Google Play?'),
       button: tr('Donner une note', 'Rate the game'),
       onDone: () => Navigator.pop(d, true),
       refuse: tr('Non merci', 'No thanks'),

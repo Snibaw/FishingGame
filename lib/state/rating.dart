@@ -2,11 +2,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'updates.dart';
 
-/// La demande de note sur le Play Store : une seule fois, après un quart d'heure de jeu, et seulement si le jeu vient
+/// La demande de note sur le Play Store : une seule fois, après une demi-heure de jeu, et seulement si le jeu vient
 /// du Play Store. Aucune récompense et aucun tri des joueurs : Google l'interdit.
 class Rating {
   static const _secondsKey = 'note_temps', _askedKey = 'note_demandee';
-  static const _after = 15 * 60;
+  static const _after = 30 * 60;
 
   static final Stopwatch _open = Stopwatch();
 
