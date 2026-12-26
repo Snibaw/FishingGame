@@ -46,7 +46,7 @@ class Sprites {
     'gencive_haut', 'gencive_bas', 'ver_tete', 'ver_anneau', 'ver_eteint', 'coeur', 'barre_rouge', 'barre_doree', 'cheminee', 'couvercle',
     'scie', 'oeil_jaune', 'oeil_rouge', 'moulinet', 'manivelle', 'mine', 'os', 'encre', 'tourbillon', 'mur', 'vanne', 'acide', 'etoile',
     'roc_lave_1', 'roc_lave_2', 'roc_lave_3', 'roc_froid', 'roc_grotte_1', 'roc_grotte_2', 'roc_cristal', 'roc_clair_1', 'roc_clair_2', //
-    'eau_1', 'eau_2', 'bulle', 'algue_1', 'algue_2', 'boule_lave', 'cendre',
+    'eau_1', 'eau_2', 'bulle', 'algue_1', 'algue_2', 'boule_lave', 'cendre', 'filet_titan_ouvert', 'filet_titan_ferme',
   ];
   static final Map<String, ui.Image> fish = {};
 
@@ -179,7 +179,7 @@ class Sprites {
   static final Map<String, ui.Image> icons = {};
   static const _diveIcons = [
     'p_bulle_air', 'p_coup_filet', 'p_hamecon_collant', 'p_gros_hamecon', 'p_sonar_flash', 'p_bouclier', 'p_souffle_profond', 'p_repulsif', //
-    'p_grappin', 'p_onde_choc', 'p_remontee', 'p_turbo', 'p_ralenti', 'p_leurre', 'p_gel', 'p_appat_dore', 'pilote_auto', 'jumeau', 'banc_or',
+    'p_grappin', 'p_onde_choc', 'p_remontee', 'p_turbo', 'p_ralenti', 'p_leurre', 'p_gel', 'p_appat_dore', 'pilote_auto', 'jumeau', 'banc_or', 'p_filet_titan',
     'coup_de_plomb', 'ciseaux', 'coop_cadenas', 'piece', 'piece_tranche', 'ecaille_or', 'chevron', 'double_chevron',
     'ile_palmier', 'ile_phare', 'ile_epave', 'bouee', 'recif', 'monde_volcan', 'monde_astral', // la route des récompenses
     'coin', 'scale', 'xp', // la pluie de la bulle des boss

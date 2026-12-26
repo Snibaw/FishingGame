@@ -204,6 +204,9 @@ const _art = {
   'crochet_sup': 'double_hamecon',
   'hamecon_total': 'p_gros_hamecon',
   'quatrieme_choix': 'card',
+  'main_doree': 'main_doree',
+  'deux_mains': 'deux_mains',
+  'ligne_jumelle': 'ligne_jumelle',
 };
 
 IconData cardIcon(CardDef c) =>

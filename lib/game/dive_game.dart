@@ -104,7 +104,7 @@ const Map<String, String> powerArt = {
   'sonar_flash': 'p_sonar_flash', 'bouclier': 'p_bouclier', 'souffle_profond': 'p_souffle_profond', 'repulsif': 'p_repulsif',
   'grappin': 'p_grappin', 'onde_choc': 'p_onde_choc', 'remontee': 'p_remontee', 'turbo': 'p_turbo', 'ralenti': 'p_ralenti',
   'leurre': 'p_leurre', 'gel': 'p_gel', 'appat_dore': 'p_appat_dore', 'pilote_auto': 'pilote_auto', 'jumeau': 'jumeau',
-  'banc_or': 'banc_or', 'coup_de_plomb': 'coup_de_plomb',
+  'banc_or': 'banc_or', 'coup_de_plomb': 'coup_de_plomb', titanNetId: 'p_filet_titan',
 };
 
 const Map<String, IconData> powerIcons = {
@@ -128,7 +128,6 @@ const Map<String, IconData> powerIcons = {
   'appat_dore': Icons.star_rounded,
   'jumeau': Icons.content_copy_rounded,
   'banc_or': Icons.auto_awesome_rounded,
-  // Pas encore de dessin dans [powerArt] : à ajouter avec l'image p_filet_titan.
   titanNetId: Icons.grid_4x4_rounded,
 };
 

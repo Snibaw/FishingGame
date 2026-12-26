@@ -1,7 +1,7 @@
 part of 'dive_game.dart';
 
 /// Le Filet titan (carte mythique) : un filet immense monte du fond, se referme sur l'écran et remonte tous les
-/// poissons. Dessiné ici en attendant ses images : [_drawTitanNet] et [_drawNetBag] sont les deux seuls dessins.
+/// poissons. Ses deux images (ouvert, refermé) sont dans assets/sprites/fx ; les mailles du refermé sont translucides.
 
 const titanNetId = 'filet_titan';
 
@@ -69,7 +69,7 @@ extension TitanNet on DiveGame {
     final k = Curves.easeInOutCubic.transform(((_netT - _netRise * 0.7) / (_netClose - _netRise * 0.7)).clamp(0.0, 1.0));
     final r = _netRadius;
     for (final (i, (f, from)) in _netPrey.indexed) {
-      final to = Offset(hookX, hookY + r) + _netSpot(i, _netPrey.length, r * 0.85);
+      final to = Offset(hookX, hookY + r * 1.7) + _netSpot(i, _netPrey.length, r * 0.75);
       f.x = from.dx + (to.dx - from.dx) * k;
       f.y = from.dy + (to.dy - from.dy) * k;
       f.wobble += dt * (6 + 14 * k);
@@ -103,69 +103,15 @@ extension TitanNet on DiveGame {
     _showBanner(tr('${caughtFish.length} dans le filet ! Ferre le plus coriace', '${caughtFish.length} in the net! Reel in the toughest one'), 2.4, const Color(0xFFFFD166));
   }
 
-  /// Un sac de filet : une bouche de [left] à [right], profond de [depth], large de [foot] au fond et ventru de
-  /// [belly]. [point] donne la place d'une maille (u en travers, v en profondeur, de 0 à 1).
-  void _drawMesh(Canvas canvas, Offset left, Offset right,
-      {required double depth, required double foot, double belly = 0, double cells = 12, double alpha = 1, double thick = 1}) {
-    final mid = (left.dx + right.dx) / 2;
-    Offset point(double u, double v) {
-      final top = Offset.lerp(left, right, u)!;
-      final bottom = mid + (u - 0.5) * foot;
-      return Offset(
-        top.dx + (bottom - top.dx) * v + sin(pi * v) * belly * (u - 0.5) * 2 + sin(clock * 7 + v * 5 + u * 9) * 2 * v,
-        top.dy + depth * v * (0.45 + 0.55 * sin(pi * u)),
-      );
-    }
-
-    // Des fils en biais, dans les deux sens : les mailles en losange d'un vrai filet.
-    final mesh = Path();
-    for (var k = -6; k <= cells + 6; k++) {
-      for (final way in const [1.0, -1.0]) {
-        var pen = false;
-        for (var j = 0; j <= 10; j++) {
-          final v = j / 10, u = k / cells + way * v * 0.45;
-          if (u < 0 || u > 1) {
-            pen = false;
-            continue;
-          }
-          final p = point(u, v);
-          pen ? mesh.lineTo(p.dx, p.dy) : mesh.moveTo(p.dx, p.dy);
-          pen = true;
-        }
-      }
-    }
-    // La bordure du sac.
-    for (final u in const [0.0, 1.0]) {
-      mesh.moveTo(point(u, 0).dx, point(u, 0).dy);
-      for (var j = 1; j <= 10; j++) {
-        mesh.lineTo(point(u, j / 10).dx, point(u, j / 10).dy);
-      }
-    }
-    mesh.moveTo(point(0, 1).dx, point(0, 1).dy);
-    for (var j = 1; j <= 16; j++) {
-      mesh.lineTo(point(j / 16, 1).dx, point(j / 16, 1).dy);
-    }
-    Paint line(Color color, double width) => Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = width * thick
-      ..strokeCap = StrokeCap.round
-      ..color = color.withValues(alpha: color.a * alpha);
-    canvas.drawPath(mesh, line(const Color(0x55FF5252), 7));
-    canvas.drawPath(mesh, line(const Color(0xF2FFD166), 2));
-
-    // La grosse corde de la bouche, avec ses flotteurs.
-    final rope = Path()..moveTo(left.dx, left.dy);
-    for (var j = 1; j <= 16; j++) {
-      rope.lineTo(point(j / 16, 0).dx, point(j / 16, 0).dy);
-    }
-    canvas.drawPath(rope, line(const Color(0xFF6D4220), 9));
-    canvas.drawPath(rope, line(const Color(0xFFC98E4B), 4));
-    for (var j = 0; j <= 8; j++) {
-      final p = point(j / 8, 0);
-      canvas.drawCircle(p, 8 * thick, Paint()..color = const Color(0xFF7A1F1F).withValues(alpha: alpha));
-      canvas.drawCircle(p, 6 * thick, Paint()..color = const Color(0xFFFF5252).withValues(alpha: alpha));
-      canvas.drawCircle(p.translate(-2 * thick, -2 * thick), 2 * thick, Paint()..color = const Color(0xCCFFFFFF).withValues(alpha: 0.8 * alpha));
-    }
+  /// Une des deux images du filet, large de [width] et haute de [height] (sinon ses proportions), [top] au milieu du haut.
+  void _drawNetImage(Canvas canvas, String name, Offset top, double width, {double? height, double alpha = 1}) {
+    final img = Sprites.fx[name];
+    if (img == null || alpha <= 0) return;
+    canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+        Rect.fromLTWH(top.dx - width / 2, top.dy, width, height ?? width * img.height / img.width),
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..color = Color.fromRGBO(0, 0, 0, alpha));
   }
 
   /// L'animation, par-dessus le noir des profondeurs : elle doit se voir à toute profondeur.
@@ -199,26 +145,26 @@ extension TitanNet on DiveGame {
     // Il se serre d'un coup sec une fois refermé.
     final squeeze = 1 - 0.08 * sin(pi * min(1.0, haul * 2));
     double mix(double a, double b) => a + (b - a) * close;
-    final top = mix(h + 50 - (h + 10) * rise, hook.dy + 6);
-    final mouth = mix(w * 1.04, r * 1.1) * squeeze;
+    final top = mix(h + 50 - (h + 10) * rise, hook.dy - r * 0.2);
+    final mouth = mix(w * 1.08, r * 1.6) * squeeze;
     final mx = mix(w / 2, hook.dx);
-    _drawMesh(canvas, Offset(mx - mouth / 2, top), Offset(mx + mouth / 2, top),
-        depth: mix(h * 0.8, r * 2.2),
-        foot: mix(w * 0.55, r * 0.9) * squeeze,
-        belly: mix(w * 0.04, r * 0.85) * squeeze,
-        cells: 13,
-        thick: mix(1.3, 1));
 
-    // Les deux cordes qui le tirent.
+    // Les deux cordes qui le tirent, d'un bord à l'autre puis réunies au col du sac.
     final cord = Paint()
       ..strokeWidth = 4
       ..color = const Color(0xFFC98E4B);
-    canvas.drawLine(rodTip - Offset(0, camY), Offset(mx - mouth / 2, top), cord);
-    canvas.drawLine(rodTip - Offset(0, camY), Offset(mx + mouth / 2, top), cord);
+    final rim = mix(mouth * 0.47, 0);
+    canvas.drawLine(rodTip - Offset(0, camY), Offset(mx - rim, top + 8), cord);
+    canvas.drawLine(rodTip - Offset(0, camY), Offset(mx + rim, top + 8), cord);
+
+    // Grand ouvert, puis il se resserre et laisse la place au sac fermé.
+    final shut = ((close - 0.35) / 0.4).clamp(0.0, 1.0);
+    _drawNetImage(canvas, 'filet_titan_ouvert', Offset(mx, top), mouth, height: mix(w * 0.55, r * 2.2), alpha: 1 - shut);
+    _drawNetImage(canvas, 'filet_titan_ferme', Offset(mx, top), r * 2.4 * squeeze * mix(1.6, 1), alpha: shut);
 
     // L'onde au moment où il se ferme.
     if (t >= _netClose) {
-      final c = hook.translate(0, r);
+      final c = hook.translate(0, r * 1.7);
       for (var i = 0; i < 2; i++) {
         final k = (haul * 1.6 - i * 0.25).clamp(0.0, 1.0);
         if (k <= 0 || k >= 1) continue;
@@ -244,13 +190,14 @@ extension TitanNet on DiveGame {
     if (prey.isEmpty) return;
     final shown = min(prey.length, _netShown);
     final r = min(62.0, 22 + 9 * sqrt(shown));
-    final centre = hook.translate(0, r + 12);
+    final width = r * 2.4, height = width * 638 / 480;
+    final centre = hook.translate(0, height * 0.66);
     for (var i = 0; i < shown; i++) {
       final f = prey[i];
       final len = min(f.len, 40.0);
       drawFish(canvas, f.s, centre + _netSpot(i, shown, r * 0.75), length: len, dir: i.isEven ? 1 : -1, wobble: f.wobble, variant: f.variant, mutation: f.mutation, showMouth: false);
     }
-    _drawMesh(canvas, hook.translate(-9, 8), hook.translate(9, 8), depth: r * 2.1, foot: r * 0.8, belly: r * 0.95, cells: 8, alpha: 0.85, thick: 0.6);
-    _text(canvas, '×${prey.length}', centre.translate(0, r + 8), size: 18, center: true, outline: true, color: const Color(0xFFFFD166));
+    _drawNetImage(canvas, 'filet_titan_ferme', hook, width);
+    _text(canvas, '×${prey.length}', hook.translate(0, height + 8), size: 18, center: true, outline: true, color: const Color(0xFFFFD166));
   }
 }

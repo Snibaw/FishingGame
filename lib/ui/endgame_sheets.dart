@@ -2570,11 +2570,11 @@ class _AltarPanel extends StatelessWidget {
   const _AltarPanel({required this.player});
   final Player player;
 
-  static IconData _curseIcon(Curse c) => switch (c) {
-        Curse.nuitNoire => Icons.dark_mode_rounded,
-        Curse.eauxDechainees => Icons.tsunami_rounded,
-        Curse.sansFilet => Icons.block_rounded,
-        Curse.pressionMortelle => Icons.compress_rounded,
+  static String _curseIcon(Curse c) => switch (c) {
+        Curse.nuitNoire => 'curse_nuit',
+        Curse.eauxDechainees => 'curse_eaux',
+        Curse.sansFilet => 'curse_filet',
+        Curse.pressionMortelle => 'curse_pression',
       };
 
   static List<String> _rewardsOf(Curse c) => switch (c) {
@@ -2627,7 +2627,7 @@ class _AltarPanel extends StatelessWidget {
                               color: on ? Sea.teal : const Color(0xFFDCEEEF),
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: Icon(_curseIcon(c), color: on ? Colors.white : Sea.title, size: 22),
+                            child: Center(child: GameIcon(_curseIcon(c), size: 34)),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
