@@ -104,30 +104,34 @@ class BurstPainter extends CustomPainter {
 // ---------------------------------------------------------------------------
 // Révélation d'une prise
 
-Future<void> showCatchReveal(BuildContext context, Catch c) => _overlay(context, _CatchReveal(c));
+/// [landed] : le poisson vient de grandir au milieu de l'écran de plongée, il ne ressaute pas.
+Future<void> showCatchReveal(BuildContext context, Catch c, {bool landed = false}) => _overlay(context, _CatchReveal(c, landed: landed));
 
 class _CatchReveal extends StatefulWidget {
-  const _CatchReveal(this.c);
+  const _CatchReveal(this.c, {this.landed = false});
   final Catch c;
+  final bool landed;
 
   @override
   State<_CatchReveal> createState() => _CatchRevealState();
 }
 
 class _CatchRevealState extends State<_CatchReveal> with TickerProviderStateMixin {
-  late final AnimationController _in = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..forward();
+  late final AnimationController _in = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..forward(from: widget.landed ? .45 : 0);
   late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(seconds: 20))..repeat();
 
   /// Nouvelle espèce : d'abord une silhouette noire, puis elle se révèle en couleur.
   late final AnimationController _reveal =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1300), value: widget.c.isNew ? 0 : 1);
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1300), value: widget.c.isNew && !widget.landed ? 0 : 1);
 
   @override
   void initState() {
     super.initState();
     Feel.medium();
     Feel.play(Sfx.pieces);
-    if (widget.c.isNew) {
+    if (widget.c.isNew && widget.landed) {
+      Feel.play(Sfx.rarete);
+    } else if (widget.c.isNew) {
       Future.delayed(const Duration(milliseconds: 750), () {
         if (!mounted) return;
         _reveal.forward();

@@ -38,15 +38,36 @@ Offset defaultPlace(String boat, int slot) {
 }
 
 /// Dessine la canne [rod] derrière un marin dont le poing est en [grip] et le bout de canne en [tip].
+/// De combien le bout de la canne plie (pixels de l'écran), le temps de la scène où la prise arrive.
+double rodBend = 0;
+
 void drawRod(Canvas canvas, String rod, Offset grip, Offset tip) {
   final r = Sprites.rods[rod] ?? Sprites.rods['classique'];
   if (r == null) return;
   final from = r.tip - r.grip, to = tip - grip;
   canvas.save();
   canvas.translate(grip.dx, grip.dy);
-  canvas.rotate(to.direction - from.direction);
-  canvas.scale(to.distance / from.distance);
-  canvas.drawImage(r.image, -r.grip, Paint()..filterQuality = FilterQuality.medium);
+  canvas.rotate(to.direction);
+  final k = to.distance / from.distance;
+  canvas.scale(k);
+  final paint = Paint()..filterQuality = FilterQuality.medium;
+  if (rodBend == 0) {
+    canvas.rotate(-from.direction);
+    canvas.drawImage(r.image, -r.grip, paint);
+  } else {
+    // La canne en tranches, chacune un peu plus basse vers le bout.
+    const n = 26;
+    final length = from.distance, sag = rodBend / (boatSpriteWidth / (boatImage(_wornName)?.width ?? boatSpriteWidth)) / k;
+    for (var i = -3; i < n; i++) {
+      final a = i / n * length, q = (i / n).clamp(0.0, 1.0);
+      canvas.save();
+      canvas.translate(0, sag * q * q);
+      canvas.clipRect(Rect.fromLTWH(a, -length, length / n + 1.5, length * 2));
+      canvas.rotate(-from.direction);
+      canvas.drawImage(r.image, -r.grip, paint);
+      canvas.restore();
+    }
+  }
   canvas.restore();
 }
 

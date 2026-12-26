@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart' show Icons, IconData;
 
 import '../lang.dart';
 import '../state/crash_report.dart';
+import '../ui/anims.dart' show wob, seg;
 import 'feel.dart';
 
 import '../data/boss_stars.dart';
@@ -34,6 +35,7 @@ import 'live_delta.dart';
 part 'apex_rage.dart';
 part 'boss_intro.dart';
 part 'boss_landing.dart';
+part 'landing.dart';
 part 'prize.dart';
 part 'bubble_scene.dart';
 part 'titan_net.dart';
@@ -796,11 +798,11 @@ class DiveGame extends FlameGame {
   final _trail = HookTrail();
 
   /// Le bateau tangue doucement ; le fil part du bout de la canne (monde : surface en y = 0).
-  double get boatBob => sin(clock * 1.6) * 2;
+  double get boatBob => sin(clock * 1.6) * 2 + _landDip;
 
   /// Le bateau est un peu à gauche, pour que la canne tombe au milieu de l'écran.
   double get boatX => size.x / 2 - (Sprites.boat != null ? 50 : 0);
-  double get boatTilt => sin(clock * 1.1) * 0.03;
+  double get boatTilt => sin(clock * 1.1) * 0.03 + _landTilt;
   Offset get rodTip {
     final t = boatTilt;
     return Offset(boatX, boatBob) +
@@ -969,6 +971,10 @@ class DiveGame extends FlameGame {
     if (_bossShow >= 0) {
       _showFinger = id;
       _skipIntro();
+      return;
+    }
+    if (_landing) {
+      _skipLanding();
       return;
     }
     if (eclair && phase == DivePhase.reeling) {
@@ -1500,6 +1506,7 @@ class DiveGame extends FlameGame {
         // Arrivé en haut avant la fin de la bulle (ligne très courte) : on la laisse finir.
         if (_bubble >= 0 && caught) _updateBubble(dt);
         if (!_bubbleRunning) endDelay -= dt;
+        if (_landing) _updateLanding(dt);
         if (endDelay <= 0 && !_ended) {
           _ended = true;
           final taken = chests.where((c) => c.taken && !c.dropped).map((c) => ChestFound(c.tier, c.y / ppm)).toList();
@@ -3318,6 +3325,13 @@ class DiveGame extends FlameGame {
   /// Le doigt qui a passé la présentation : il ne compte pas dans le combat.
   int? _showFinger;
 
+  /// Temps de la scène de la prise qui arrive (-1 : pas de scène), voir [Landing].
+  double _land = -1;
+
+  /// La prise qui mérite de grandir jusqu'à son écran, et sa place dans [caughtFish] (-1 : aucune).
+  bool Function(SwimmingFish)? grows;
+  int _star = -1;
+
   /// Combat d'un boss : une mécanique par palier de chaque monde.
   void _startBoss(SwimmingFish f) {
     _foe = f.s;
@@ -3862,6 +3876,10 @@ class DiveGame extends FlameGame {
           final v = 120 + rng.nextDouble() * 220;
           splash.add([hookX, 0, cos(a) * v, sin(a) * v, 0]);
         }
+        // La scène de la prise : comme la présentation des boss, seulement à l'écran de plongée et seul à bord.
+        if (bossIntros && prologueEnd == null && helpers.isEmpty && _share.start == null && !spectating && _bubble < 0 && caughtFish.isNotEmpty) {
+          _startLanding();
+        }
       }
     }
   }
@@ -4011,7 +4029,9 @@ class DiveGame extends FlameGame {
           ..strokeWidth = 2
           ..color = const Color(0x88E6F6FF),
       );
+      rodBend = _landBend;
       drawBoat(canvas, Offset(boatX, surface + boatBob), tilt: boatTilt, time: clock * pi / 3);
+      rodBend = 0;
     }
 
     drawZoneDecor(canvas, w, h, camY, clock, realm, ppm, seed: _sceneSeed);
@@ -4203,9 +4223,9 @@ class DiveGame extends FlameGame {
 
     // Ligne et hameçon (pendant la prise d'un boss, c'est elle qui les dessine).
     // Pendant l'entrée en rage, le combat n'est pas encore dessiné : ils restent ici.
-    if (_boss is! _LandFight && (_boss is! _BossFight || _rageIn >= 0.3)) {
+    if ((!_landing || _landT < Landing._jump) && _boss is! _LandFight && (_boss is! _BossFight || _rageIn >= 0.3)) {
       canvas.drawLine(
-        rodTip,
+        rodTip + Offset(0, _landBend),
         Offset(hookX, hookY) + hookEye,
         Paint()
           ..color = const Color(0xCCFFFFFF)
@@ -4224,7 +4244,7 @@ class DiveGame extends FlameGame {
       }
     }
 
-    _drawCaught(canvas);
+    if (!_landing) _drawCaught(canvas);
     if (bumpFlash > 0) {
       canvas.drawCircle(
         Offset(hookX, hookY),
@@ -4435,6 +4455,7 @@ class DiveGame extends FlameGame {
       if (_bossShow >= 0 && _boss != null) _drawIntro(canvas, w, h);
     }
     _drawBubble(canvas, w, h);
+    if (_landing) _drawLanding(canvas, w, h);
     if (_offer != null) _drawOffer(canvas, w, h);
     if (helpers.isNotEmpty) marks = _helperMarks;
     _drawMarks(canvas);

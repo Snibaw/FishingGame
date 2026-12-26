@@ -339,6 +339,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final diveStats = player.prepareDive(baits: baits, rng: _rng);
     Updates.diving = true;
     DiveOutcome? outcome;
+    // La belle prise a grandi au milieu de l'écran en sortant de l'eau : son écran la reprend là.
+    var landed = false;
     try {
       outcome = await Navigator.of(context).push<DiveOutcome>(
         PageRouteBuilder(
@@ -347,6 +349,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             intro: _SeaPainter.ambientAt(_clock.elapsedMilliseconds / 1000 * 2 * pi / 6, MediaQuery.sizeOf(context), world: player.world),
             tutorial: player.dives < 2,
             reelTutorial: player.bestiary.isEmpty,
+            // Les mêmes prises que celles de la mise en scène (Catch.worthReveal), à ce qu'on en sait avant le bilan.
+            grows: (f) {
+              final big = !Feel.shortReport &&
+                  (f.s.boss || f.s.rarity.index >= Rarity.epique.index || f.variant != Variant.normal || f.mutation != Mutation.aucune || !player.bestiary.containsKey(f.s.id));
+              landed |= big;
+              return big;
+            },
           ),
           // Même ciel, même bateau au même endroit : on passe à la plongée sans changement de plan.
           transitionDuration: const Duration(milliseconds: 250),
@@ -489,7 +498,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       // Mise en scène pour les belles prises seulement : le reste est dans le butin de plongée.
       for (final c in results.where((c) => c.worthReveal)) {
         if (!mounted) return;
-        await showCatchReveal(context, c);
+        await showCatchReveal(context, c, landed: landed);
+        landed = false;
       }
       if (mounted) await openDiveChests(context, rewards);
       if ((rewards.isNotEmpty || results.isNotEmpty) && mounted) {
