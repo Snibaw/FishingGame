@@ -15,6 +15,12 @@ class BoostPath {
   bool done = false;
   double entered = 0;
 
+  /// Depuis combien de temps l'hameçon est à côté, une fois l'entrée passée. Et le calme autour (pixels).
+  double off = 0, quiet = 30 * ppm;
+
+  /// Deux chemins : le couloir rapide est à droite (1) ou à gauche (-1). La phase le dit, elle voyage avec le direct.
+  double get side => kind == PathKind.couloir && phase.abs() > 1 ? -1 : 1;
+
   /// Lave touchée : quand et où le couloir s'est éteint (-1 : toujours allumé).
   double lostAt = -1, lostY = 0;
 
@@ -27,12 +33,12 @@ class BoostPath {
   /// Demi-largeur : l'entrée est évasée, pour être vue et prise facilement.
   double halfAt(double y) => half + switch (kind) { PathKind.grotte => 26, PathKind.couloir => 6, _ => 34 } * (1 - ((y - top) / 150).clamp(0.0, 1.0));
 
-  /// Là où la mer se sépare, un mur de roche sépare le couloir (à droite) du passage plein de poissons (à gauche).
+  /// Là où la mer se sépare, un mur de roche sépare le couloir d'un côté du passage plein de poissons de l'autre.
   static const wall = 30.0;
   bool holds(double y) => kind == PathKind.couloir && y >= top && y <= bottom;
 
-  /// Face gauche du mur. Il est pointu en haut et en bas.
-  double wallAt(double y) => xAt(y) - halfAt(y) - wall / 2 - wall / 2 * (min(y - top, bottom - y) / 60).clamp(0.0, 1.0);
+  /// Face du mur côté poissons. Il est pointu en haut et en bas.
+  double wallAt(double y) => xAt(y) - side * (halfAt(y) + wall / 2 + wall / 2 * (min(y - top, bottom - y) / 60).clamp(0.0, 1.0));
 }
 
 /// Les façons d'aller plus vite : la jauge d'Élan et son plongeon, dans tous les mondes, puis une par monde.
@@ -46,8 +52,58 @@ class DiveBoosts {
   int get _level => g.stats.cards.mechLevel;
   double get _far => 1 + g.stats.hydro;
 
-  /// Ce qu'une accélération fait gagner, en mètres, avant Hydrodynamisme.
+  /// Ce que le Turbo fait gagner, en mètres, avant Hydrodynamisme. Les cartes gardent leur longueur.
   static const reach = 400.0;
+
+  // --- Règles de la descente (Romain, 26/12) ---
+
+  /// Aucun boost ne dépose à moins de [margin] mètres d'une barrière fermée.
+  static const margin = 100.0;
+
+  /// Boosts pris ou posés pendant la plongée : un grand d'abord, puis de plus petits.
+  int _used = 0;
+
+  /// Le maximum du joueur dans ce monde, sans dépasser une barrière fermée.
+  double get _record {
+    var m = g.stats.cards.recordDepth;
+    if (!g.stats.hull) m = min(m, trenchDepth);
+    if (!g.stats.abyssOpen) m = min(m, abyssDepth);
+    return m;
+  }
+
+  /// Longueur du prochain boost, en mètres : un quart du record, entre 200 et 800 m, plus l'Hydrodynamisme.
+  double get boostMeters => ((_record / 4).clamp(200.0, 800.0) * const [1.2, 1.0, 0.85][min(_used, 2)]).clamp(200.0, 800.0) * _far;
+
+  /// Reste-t-il, sous [y] (pixels), la place pour au moins la moitié d'un boost ?
+  bool _roomFor(double y) => _limit - y >= boostMeters / 2 * ppm;
+
+  /// Profondeur (mètres) du premier boost d'une sorte : entre [low] et [high] du record, jamais avant [least].
+  double _firstDepth(double least, double low, double high) {
+    final d = max(least, _record * (low + (high - low) * _rng.nextDouble()));
+    final from = g.stats.startDepth + 100;
+    return g.stats.startDepth > 0 && d < from ? from + 300 * _rng.nextDouble() : d;
+  }
+
+  /// Écart jusqu'au boost suivant de la même sorte : trois fois sa longueur, au moins 1 000 m, et un peu au hasard.
+  double _gapAfter(double meters) => max(1000.0, 3 * meters) + 300 * _rng.nextDouble();
+
+  /// Rien de gros ne se pose au-dessus de [freeY] : une distance, jamais la même, entre deux événements.
+  double freeY = 0;
+  void reserve(double end) => freeY = max(freeY, end + (30 + 60 * _rng.nextDouble()) * ppm);
+
+  final _picks = <String, (int, int)>{};
+
+  /// Une position parmi [n]. À deux côtés, jamais 3 fois de suite le même ; à trois places, jamais 2 fois de suite.
+  int pick(String what, int n, [Random? rng]) {
+    rng ??= _rng;
+    var k = rng.nextInt(n);
+    final last = _picks[what];
+    if (last != null && last.$1 == k && last.$2 >= (n == 2 ? 2 : 1)) k = (k + 1 + rng.nextInt(n - 1)) % n;
+    _picks[what] = (k, last != null && last.$1 == k ? last.$2 + 1 : 1);
+    return k;
+  }
+
+  bool side(String what, [Random? rng]) => pick(what, 2, rng) == 1;
 
   /// Longueur qui règle la vitesse dans un passage : un passage plus long dure plus longtemps, sans aller plus vite.
   static const _paceReach = 300.0;
@@ -80,7 +136,8 @@ class DiveBoosts {
 
   void _plunge() {
     _plungeAt = -1;
-    if (_glide(reach * _far, 2.0)) {
+    if (_glide(boostMeters, 2.0)) {
+      _used++;
       elan = 0;
       g._spawnFloater(tr('Plongeon !', 'Plunge!'), g.hookX, g.hookY - 40, const Color(0xFF80DEEA), big: true);
     }
@@ -90,9 +147,14 @@ class DiveBoosts {
   double _from = 0, _to = 0, _t = 0, _dur = 0;
   bool get gliding => _t < _dur;
 
-  /// Le plus bas qu'une descente accélérée peut atteindre : les limites de la coque et de la fosse. Les boss ne
+  /// Le plus bas qu'une descente accélérée peut atteindre : un peu au-dessus d'une barrière fermée. Les boss ne
   /// l'arrêtent pas, ils attendent qu'elle soit finie (voir [holdsBoss]).
-  double get _limit => _limitFrom(g.hookY / ppm);
+  double get _limit {
+    var m = 1e9;
+    if (!g.stats.hull) m = min(m, trenchDepth - margin);
+    if (!g.stats.abyssOpen) m = min(m, abyssDepth - margin);
+    return m * ppm;
+  }
 
   double _limitFrom(double now) {
     var m = 1e9;
@@ -131,9 +193,9 @@ class DiveBoosts {
     if (_bossNear) return false;
     // La salle au trésor ne descend pas.
     if (hz.kind == Hazard.portails && hz.dir < 0) return true;
-    // De quoi descendre d'au moins 12 m depuis l'endroit où il nous prend (un trou noir nous prend en orbite).
-    final reach = hz.kind == Hazard.trouNoir ? orbitRadius : 28.0;
-    return _limitFrom(hz.y / ppm) >= hz.y + reach + 12 * ppm;
+    // La place pour la moitié d'un boost depuis l'endroit où il nous prend (un trou noir nous prend en orbite).
+    final grab = hz.kind == Hazard.trouNoir ? orbitRadius : 28.0;
+    return _roomFor(hz.y + grab);
   }
 
   /// Le Coup de plomb : un plongeon immédiat de [meters]. Faux s'il ne mènerait nulle part.
@@ -161,6 +223,9 @@ class DiveBoosts {
     path = null;
     // Ceux qu'on survole en filant s'effacent : on ne peut plus les toucher.
     g.hazards.removeWhere((h) => (h.kind == Hazard.portails || h.kind == Hazard.trouNoir) && h.y > g.hookY - 30 && h.y < to + 30);
+    // Rien de dangereux juste à l'arrivée.
+    g.hazards.removeWhere((h) => (h.kind == Hazard.oursins || h.kind == Hazard.meduses) && h.y > to - 8 * ppm && h.y < to + 15 * ppm);
+    reserve(to);
     // Les poissons reprennent un peu sous le point d'arrivée.
     g.nextSpawnY = to + g.size.y * 0.35;
     paths.removeWhere((p) => p.kind == PathKind.couloir || p.top > g.hookY && p.top < to + g.size.y * 0.3);
@@ -177,33 +242,42 @@ class DiveBoosts {
   double _nextY = -1;
   int _count = 0;
 
-  /// Courant ou grotte en mer, couloir de lave aux volcans : un seul par plongée, jamais avant 1000 m, pour qu'on ait
-  /// le temps de descendre et de pêcher (Romain, 26/12). Profondeur en mètres ; -1 : pas encore tirée.
+  /// Courant ou grotte en mer, couloir de lave aux volcans : deux au plus par plongée, très espacés.
+  /// Profondeur du suivant, en mètres ; -1 : pas encore tirée.
   double _pathDepth = -1;
-  bool _pathPlaced = false;
-
-  /// Trois places possibles (1000-2000, 2000-3000, 3000-4000 m), une seule tirée : on ne sait jamais laquelle. Un départ
-  /// différé ne tire que parmi celles qui restent sous lui.
-  double _drawPathDepth() {
-    final from = g.stats.startDepth + 30.0;
-    final slots = [for (var k = 1; k <= 3; k++) if ((k + 1) * 1000 > from) k];
-    if (slots.isEmpty) return double.infinity;
-    final k = slots[_rng.nextInt(slots.length)];
-    final low = max(k * 1000.0, from);
-    return low + _rng.nextDouble() * ((k + 1) * 1000 - low);
-  }
+  int _pathCount = 0;
+  bool _lastWasCave = false;
 
   void _schedulePath(double horizon) {
-    if (_pathPlaced || !(g.realm == 2 || g.realm == 0 && _level >= 2)) return;
-    if (_pathDepth < 0) _pathDepth = _drawPathDepth();
-    if (horizon < _pathDepth * ppm) return;
+    if (_pathCount >= 2 || !(g.realm == 2 || g.realm == 0 && _level >= 2)) return;
+    if (_pathDepth < 0) _pathDepth = _firstDepth(300, 0.25, 0.45);
+    if (horizon < _pathDepth * ppm || horizon < freeY) return;
     // Jamais par-dessus les deux chemins : on attend qu'ils soient passés.
     if (paths.any((p) => p.bottom + 40 * ppm > horizon)) return;
-    final end = _addPath(g.realm == 2 ? PathKind.lave : (_level >= 9 && _rng.nextDouble() < 0.25 ? PathKind.grotte : PathKind.courant), horizon,
-        reach * ppm * _far);
+    if (!_roomFor(horizon)) return;
+    final meters = boostMeters;
+    final cave = g.realm == 0 && _level >= 9 && !_lastWasCave && _rng.nextDouble() < 0.4;
+    final end = _addPath(g.realm == 2 ? PathKind.lave : (cave ? PathKind.grotte : PathKind.courant), horizon, meters * ppm);
     if (end <= horizon) return;
-    _pathPlaced = true;
+    _lastWasCave = cave;
+    _pathCount++;
+    _used++;
+    _pathDepth = end / ppm + _gapAfter(meters);
+    reserve(end);
     _nextY = max(_nextY, end + g.stats.descentSpeed * ppm * 6);
+  }
+
+  /// Le dinosaure, le trou noir et le portail bleu : deux au plus par plongée, eux aussi.
+  double _mountDepth = -1;
+  int _mounts = 0;
+
+  bool _mountDue(double y) {
+    if (_mountDepth < 0) _mountDepth = _firstDepth(60, 0.15, 0.4);
+    if (_mounts >= 2 || y < _mountDepth * ppm || !_roomFor(y)) return false;
+    final meters = boostMeters;
+    _mounts++;
+    _mountDepth = y / ppm + meters + _gapAfter(meters);
+    return true;
   }
 
   /// Vitesse donnée par le passage en cours, en multiple de la vitesse normale.
@@ -290,7 +364,7 @@ class DiveBoosts {
     final mine = _spins[who] = (_spins[who] ?? 0) + turn;
     if (mine.abs() >= _spin.abs()) _spin = mine;
     if (turns > 0.15) _spun = true;
-    if (turns.floor() > was && turns < 6) Feel.select();
+    if (turns.floor() > was && turns < maxTurns) Feel.select();
   }
 
   /// Pour les tests et les photos : place l'hameçon à l'entrée d'une accélération.
@@ -304,9 +378,9 @@ class DiveBoosts {
         elan = 1;
         askPlunge(0);
       case 'chemins':
-        _addFork(y, g.stats.descentSpeed * ppm);
+        _addFork(y, g.stats.descentSpeed * ppm, right: true);
       case 'courant' || 'grotte' || 'lave':
-        _addPath(PathKind.values.byName(what), y, reach * ppm * _far);
+        _addPath(PathKind.values.byName(what), y, boostMeters * ppm);
         g.hookX = g.targetX = paths.first.xAt(y);
       case 'geant':
         _spawnGiant(y);
@@ -385,7 +459,7 @@ class DiveBoosts {
     if (_nextY < 0) _nextY = max(20 * ppm, g.hookY + g.size.y * 0.9);
     if (_bossNear || g._bossQueue.isNotEmpty || g._alertDue) return;
     _schedulePath(horizon);
-    if (horizon < _nextY) return;
+    if (horizon < _nextY || horizon < freeY) return;
     final v = g.stats.descentSpeed * ppm;
     final y = max(_nextY, horizon);
     // De temps en temps, la mer se sépare en deux chemins.
@@ -393,6 +467,7 @@ class DiveBoosts {
     if (_level >= 6 && y / ppm >= _forkAt && _addFork(y, v)) {
       _forkAt = paths.last.bottom / ppm + 200 + 150 * _rng.nextDouble();
       _nextY = paths.last.bottom + v * 6;
+      reserve(paths.last.bottom);
       // Le couloir pris file beaucoup plus loin : voir [hold].
       return;
     }
@@ -401,43 +476,59 @@ class DiveBoosts {
     switch (g.realm) {
       case 0 || 2:
         // Leur passage est posé à part (voir [_schedulePath]) ; on garde le même écart entre les deux chemins.
-        end = y + reach * ppm * _far;
+        end = y + boostMeters * ppm;
       case 1:
-        if (giant == null || !g.fishes.contains(giant)) _spawnGiant(y);
+        if ((giant == null || !g.fishes.contains(giant)) && _mountDue(y)) {
+          _spawnGiant(y);
+          reserve(y);
+        }
         if (_count % 3 != 0) {
           final nestY = y + v * 6;
-          final left = _rng.nextBool();
+          final left = side('nid');
           final x = left ? 34.0 : _w - 34;
           g.chests.add(Chest(ChestTier.nid, x, nestY));
           _guard(x + (left ? 90 : -90), nestY - 30);
         }
       default:
-        final r = _rng.nextDouble();
-        if (r < 0.6) {
-          g.hazards.add(HazardObj(Hazard.trouNoir, _w * (0.25 + 0.5 * _rng.nextDouble()), y));
-        } else {
-          _addPortal(y);
+        // Un trou noir ou un portail bleu quand c'est leur tour ; sinon, parfois, un portail or.
+        if (_mountDue(y)) {
+          if (_rng.nextDouble() < 0.6) {
+            g.hazards.add(HazardObj(Hazard.trouNoir, _w * (0.25 + 0.5 * _rng.nextDouble()), y));
+          } else {
+            _addPortal(y, gold: false);
+          }
+          reserve(y);
+        } else if (_rng.nextDouble() < 0.3) {
+          _addPortal(y, gold: true);
+          reserve(y);
         }
     }
     // Chaque accélération emmène loin : on a de quoi pêcher entre deux.
     final rest = switch (g.realm) { 1 || 3 => max(v * 19, 330 * ppm), _ => max(v * 6, 220 * ppm) };
     _nextY = end + rest + v * 5 * _rng.nextDouble();
+    // Le premier dinosaure ou trou noir n'attend pas un long repos après sa profondeur.
+    if (_mounts == 0 && _mountDepth > 0 && (g.realm == 1 || g.realm == 3)) _nextY = min(_nextY, max(y + v * 6, _mountDepth * ppm));
   }
 
-  void _addPortal(double y) =>
-      g.hazards.add(HazardObj(Hazard.portails, 50 + _rng.nextDouble() * (_w - 100), y, dir: _rng.nextDouble() < 0.3 ? -1 : 1));
+  void _addPortal(double y, {required bool gold}) =>
+      g.hazards.add(HazardObj(Hazard.portails, 50 + _rng.nextDouble() * (_w - 100), y, dir: gold ? -1 : 1));
 
   double _addPath(PathKind kind, double y, double length) {
-    final bottom = min(y + length, _limit - 4 * ppm);
+    final bottom = min(y + length, _limit);
     if (bottom - y < 14 * ppm) return y;
     // Ça passe en quelques secondes, juste le temps de suivre les virages.
     final pace = max(g.stats.descentSpeed * 2.2, _paceReach * _far / (kind == PathKind.courant ? 4.0 : 4.5));
     final half = switch (kind) { PathKind.courant => 46.0, PathKind.grotte => 58.0, _ => 76.0 };
-    // Une grotte s'ouvre sur un côté, puis revient au milieu.
-    final center = kind == PathKind.grotte ? _w / 2 : _w * (0.42 + 0.16 * _rng.nextDouble());
+    // L'entrée d'une grotte ou d'un couloir de lave est à gauche, au milieu ou à droite.
+    final center = switch (kind) {
+      PathKind.grotte => _w * const [0.36, 0.5, 0.64][pick('grotte', 3)],
+      PathKind.lave => _w * const [0.4, 0.5, 0.6][pick('lave', 3)],
+      _ => _w * (0.42 + 0.16 * _rng.nextDouble()),
+    };
     // Des virages larges en temps : à cette vitesse, le doigt doit pouvoir suivre.
     final p = BoostPath(kind, y, bottom, center, _w * (kind == PathKind.lave ? 0.14 : 0.18), pace * ppm * 2.4, _rng.nextBool() ? 0 : pi, half)
-      ..pace = pace;
+      ..pace = pace
+      ..quiet = (15 + 25 * _rng.nextDouble()) * ppm;
     paths.add(p);
     if (kind == PathKind.grotte) {
       g.chests.add(Chest(_rng.nextDouble() < 0.25 ? ChestTier.grosCoffre : ChestTier.coffre, p.xAt(bottom - 60), bottom - 60));
@@ -457,39 +548,44 @@ class DiveBoosts {
     return bottom;
   }
 
-  // --- Deux chemins : à gauche large et plein de poissons, à droite étroit et rapide ---
+  // --- Deux chemins : d'un côté large et plein de poissons, de l'autre étroit et rapide ---
 
   double _forkAt = -1;
 
   /// Sépare la mer sous [y], sur six secondes de descente normale.
-  bool _addFork(double y, double v) {
-    final bottom = min(y + v * 6, _limit - 4 * ppm);
+  bool _addFork(double y, double v, {bool? right}) {
+    final bottom = min(y + v * 6, _limit);
     if (bottom - y < 18 * ppm) return false;
-    // Étroit : à droite il n'y a rien à faire, la place va aux poissons de gauche (Romain, 26/12).
-    final p = BoostPath(PathKind.couloir, y, bottom, _w * 0.9 - 4, 10, 20 * ppm, 0, _w * 0.08);
+    right ??= side('chemins');
+    // Étroit : dedans il n'y a rien à faire, la place va aux poissons de l'autre côté (Romain, 26/12).
+    final p = BoostPath(PathKind.couloir, y, bottom, right ? _w * 0.9 - 4 : _w * 0.1 + 4, 10, 20 * ppm, right ? 0.0 : pi, _w * 0.08)
+      ..quiet = (15 + 25 * _rng.nextDouble()) * ppm;
     paths.add(p);
     // Ni oursin ni autre danger entre les deux murs.
-    g.hazards.removeWhere((h) => h.y > y - 60 && h.y < bottom + 30);
+    g.hazards.removeWhere((h) => h.y > y - p.quiet && h.y < bottom + p.quiet);
     for (var i = 1; i <= 2; i++) {
       final yy = y + (bottom - y) * i / 3;
-      g.chests.add(Chest(ChestTier.bouteille, _w * (0.1 + 0.45 * _rng.nextDouble()), yy));
+      final x = _w * (0.1 + 0.45 * _rng.nextDouble());
+      g.chests.add(Chest(ChestTier.bouteille, right ? x : _w - x, yy));
     }
     return true;
   }
 
-  /// On a pris le couloir de droite : il file jusqu'à [reach] mètres plus bas, sans rien dedans. À gauche, la mer se
-  /// referme au même endroit qu'avant.
+  /// On a pris le couloir : il file beaucoup plus bas, sans rien dedans. De l'autre côté, la mer se referme au même
+  /// endroit qu'avant.
   void _rush(BoostPath p) {
-    final to = min(g.hookY + reach * ppm * _far, _limit - 4 * ppm);
+    final to = min(g.hookY + boostMeters * ppm, _limit);
+    if (to > p.bottom) _used++;
     p.bottom = max(p.bottom, to);
     p.pace = max(g.stats.descentSpeed * 2.4, _paceReach * _far / 3.5);
     g.hazards.removeWhere((h) => h.y > g.hookY - 30 && h.y < p.bottom + 30);
     paths.removeWhere((o) => !identical(o, p) && o.top > g.hookY && o.top < p.bottom + g.size.y * 0.3);
     _nextY = max(_nextY, p.bottom + 220 * ppm);
+    reserve(p.bottom);
     _forkAt = max(_forkAt, p.bottom / ppm + 200);
   }
 
-  /// Le passage de gauche à la hauteur [y] : on y croise presque deux fois plus de poissons.
+  /// Le passage plein de poissons à la hauteur [y] : on y en croise presque deux fois plus.
   bool crowded(double y) => paths.any((p) => p.holds(y));
 
   /// Les murs des deux chemins retiennent l'hameçon. Le côté se choisit en arrivant à la pointe du mur.
@@ -498,7 +594,7 @@ class DiveBoosts {
       if (!p.holds(g.hookY)) continue;
       if (p.entered == 0) {
         p.entered = g.clock;
-        if (x >= p.xAt(g.hookY) - p.halfAt(g.hookY) - BoostPath.wall / 2) {
+        if ((x - p.xAt(g.hookY)) * p.side >= -p.halfAt(g.hookY) - BoostPath.wall / 2) {
           path = p;
           _rush(p);
           Feel.medium();
@@ -506,36 +602,57 @@ class DiveBoosts {
         }
       }
       final c = p.xAt(g.hookY), h = p.halfAt(g.hookY) - 9;
-      return identical(p, path) ? x.clamp(c - h, min(c + h, _w - 14)) : min(x, p.wallAt(g.hookY) - 9);
+      if (identical(p, path)) return x.clamp(max(c - h, 14.0), min(c + h, _w - 14));
+      return p.side > 0 ? min(x, p.wallAt(g.hookY) - 9) : max(x, p.wallAt(g.hookY) + 9);
     }
     return x;
   }
 
-  /// Poissons et trésors restent du côté gauche.
-  void _keepLeft() {
+  /// Poissons et trésors restent de leur côté du mur.
+  void _keepAside() {
     for (final p in paths) {
       if (p.kind != PathKind.couloir) continue;
       for (final f in g.fishes) {
         if (f.s.boss || f.mount || f.carrier != null || !p.holds(f.y) || g.caughtFish.contains(f)) continue;
-        final most = p.wallAt(f.y) - f.len * 0.5;
-        if (f.x > most) {
+        final most = p.wallAt(f.y) - p.side * f.len * 0.5;
+        if ((f.x - most) * p.side > 0) {
           f.x = most;
-          f.dir = -1;
+          f.dir = -p.side;
         }
       }
       for (final c in g.chests) {
-        if (!c.taken && p.holds(c.y) && !identical(p, path)) c.x = min(c.x, p.wallAt(c.y) - 24);
+        if (c.taken || !p.holds(c.y) || identical(p, path)) continue;
+        final most = p.wallAt(c.y) - p.side * 24;
+        if ((c.x - most) * p.side > 0) c.x = most;
       }
     }
   }
 
   /// Vrai si [y] tombe dans un passage : les dangers au hasard n'y apparaissent pas.
-  bool covers(double y) => paths.any((p) => y > p.top - 60 && y < p.bottom + 30);
+  bool covers(double y) => paths.any((p) => y > p.top - p.quiet && y < p.bottom + p.quiet);
+
+  /// Passage pas pris, ou quitté depuis 2 s : il s'arrête sous l'écran, et un boss peut revenir (Romain, 26/12).
+  void _cut(BoostPath p) {
+    p.done = true;
+    final end = min(p.bottom, g.camY + g.size.y + _fadeLen);
+    bool below(double y) => y > g.camY + g.size.y && y < p.bottom + 30;
+    g.hazards.removeWhere((h) => below(h.y) && (h.kind == Hazard.oursins || h.kind == Hazard.meduses));
+    g.chests.removeWhere((c) => !c.taken && below(c.y));
+    p.bottom = end;
+  }
 
   void _updatePaths(double dt) {
     paths.removeWhere((p) => p.bottom < g.camY - 200 || (_bossNear && p.kind == PathKind.couloir && !identical(p, path)));
-    _keepLeft();
+    _keepAside();
     final y = g.hookY, x = g.hookX;
+    for (final p in paths) {
+      if (identical(p, path)) {
+        p.off = 0;
+      } else if (!p.done && p.kind != PathKind.couloir && y > p.top) {
+        p.off += dt;
+        if (p.off >= 2) _cut(p);
+      }
+    }
     final cur = path;
     if (cur == null) {
       if (_bossNear) return;
@@ -612,7 +729,7 @@ class DiveBoosts {
 
   void _spawnGiant(double y) {
     final s = speciesById(giantSpecies);
-    final dir = _rng.nextBool() ? 1.0 : -1.0;
+    final dir = side('geant') ? 1.0 : -1.0;
     final f = SwimmingFish(s, dir > 0 ? _w * 0.12 : _w * 0.88, y, dir, 26, _w * 0.62)..mount = true;
     g.fishes.add(f);
     giant = f;
@@ -645,8 +762,9 @@ class DiveBoosts {
     // corps est sous le centre et en arrière de la tête.
     final dx = (g.hookX - f.x + f.dir * f.len * 0.04) / (f.len * 0.52), dy = (g.hookY - f.y - f.h * 0.14) / (f.h * 0.14 + 28);
     if (_bossNear || dx * dx + dy * dy > 1) return;
-    final to = min(g.hookY + reach * ppm * _far, _limit);
+    final to = min(g.hookY + boostMeters * ppm, _limit);
     if (to < g.hookY + 20 * ppm) return;
+    _used++;
     paths.removeWhere((p) => p.kind == PathKind.couloir);
     _rideFrom = g.hookY;
     _rideTo = to;
@@ -725,8 +843,9 @@ class DiveBoosts {
     if (busy || _bossNear || hz.cooldown > 0) return false;
     final tail = Offset(hz.x - hz.dir * 46, hz.y - 12);
     if ((tail - Offset(g.hookX, g.hookY)).distance > 26) return false;
-    final to = min(g.hookY + reach * ppm * _far, _limit);
+    final to = min(g.hookY + boostMeters * ppm, _limit);
     if (to < g.hookY + 10 * ppm) return false;
+    _used++;
     _meteor = hz;
     paths.removeWhere((p) => p.kind == PathKind.couloir);
     _rideFrom = g.hookY;
@@ -740,7 +859,10 @@ class DiveBoosts {
 
   // --- Trou noir ---
 
-  static const orbitTime = 2.0, orbitRadius = 74.0, maxTurns = 5.0;
+  static const orbitTime = 2.0, orbitRadius = 74.0, fullTurns = 8.0, maxTurns = 9.0;
+
+  /// Mètres lancés pour [n] tours : 8 tours valent un boost entier, le 9e un quart de plus (Romain, 26/12).
+  double holeMeters(double n) => boostMeters * (n <= fullTurns ? n / fullTurns : 1 + 0.25 * (n - fullTurns));
 
   /// L'hameçon entre en orbite.
   bool enterHole(HazardObj hz) {
@@ -793,8 +915,8 @@ class DiveBoosts {
       } else {
         g.hookX = hz.x.clamp(14.0, _w - 14.0);
         final from = g.hookY;
-        // Quatre tours valent les [reach] mètres des autres accélérations, cinq les dépassent.
-        if (_glide(reach / 4 * n * _far, 0.9 + 0.14 * n)) {
+        if (_glide(holeMeters(n), 0.9 + 0.08 * n)) {
+          _used++;
           g._spawnFloater('+${((_to - from) / ppm).round()} m', g.hookX, g.hookY - 40, const Color(0xFFEA80FC), big: true);
         }
       }
@@ -816,7 +938,8 @@ class DiveBoosts {
       g.flash = 0.6;
       Feel.play(Sfx.legendaire);
       Feel.heavy();
-    } else if (_glide(reach * _far, 1.6)) {
+    } else if (_glide(boostMeters, 1.6)) {
+      _used++;
       g._spawnFloater('+${((_to - _from) / ppm).round()} m', g.hookX, g.hookY - 40, const Color(0xFF82B1FF), big: true);
     }
   }
@@ -956,16 +1079,19 @@ class DiveBoosts {
       _ => (const Color(0xFF33265C), const Color(0xFFAB90F0)),
     };
     final fill = Paint()..shader = _faded(p, rock.withValues(alpha: alpha));
-    final far = [for (final o in left) Offset(p.wallAt(o.dy), o.dy)];
-    canvas.drawPath(_ribbon(far, left), fill);
-    canvas.drawPath(_ribbon(right, [Offset(w + 10, y0), Offset(w + 10, y1)]), fill);
-    _rocks(canvas, p, y0, y1, 1, const ['roc_clair_1', 'roc_clair_2'], out: 14, size: 38, step: 21, alpha: alpha, tint: light);
+    final s = p.side;
+    final inner = s > 0 ? left : right, outer = s > 0 ? right : left;
+    final edge = s > 0 ? w + 10 : -10.0;
+    final far = [for (final o in inner) Offset(p.wallAt(o.dy), o.dy)];
+    canvas.drawPath(_ribbon(far, inner), fill);
+    canvas.drawPath(_ribbon(outer, [Offset(edge, y0), Offset(edge, y1)]), fill);
+    _rocks(canvas, p, y0, y1, s, const ['roc_clair_1', 'roc_clair_2'], out: 14, size: 38, step: 21, alpha: alpha, tint: light);
     // Le mur du milieu : une colonne de rochers qui s'affine aux deux pointes.
     const step = 19.0;
     for (var i = (max(y0 - 40, p.top) / step).ceil(); i * step <= min(y1 + 40, p.bottom); i++) {
       final y = i * step;
-      final a = p.wallAt(y), b = p.xAt(y) - p.halfAt(y);
-      _rock(canvas, DiveGame._hash(i + 5) < 0.5 ? 'roc_clair_1' : 'roc_clair_2', Offset((a + b) / 2 + (DiveGame._hash(i) - 0.5) * 4, y), b - a + 10, i * 3 + 1,
+      final a = p.wallAt(y), b = p.xAt(y) - s * p.halfAt(y);
+      _rock(canvas, DiveGame._hash(i + 5) < 0.5 ? 'roc_clair_1' : 'roc_clair_2', Offset((a + b) / 2 + (DiveGame._hash(i) - 0.5) * 4, y), (b - a).abs() + 10, i * 3 + 1,
           alpha: alpha * _fade(p, y), tint: light);
     }
   }
@@ -1138,7 +1264,7 @@ class DiveBoosts {
     if (hz == null) return;
     final c = Offset(hz.x, hz.y - g.camY);
     final n = min(maxTurns, turns);
-    final len = 60 + 52 * n;
+    final len = 60 + 29 * n;
     final tip = Offset(c.dx, min(h - 30, c.dy + 60 + len));
     final arrow = Paint()
       ..strokeWidth = 12
@@ -1152,7 +1278,7 @@ class DiveBoosts {
           ..lineTo(tip.dx + 24, tip.dy - 14)
           ..close(),
         Paint()..color = arrow.color);
-    if (n >= 0.6) g._text(canvas, '${(50 * n * _far).round()} m', Offset(c.dx + 26, tip.dy - 34), size: 20, bold: true, outline: true);
+    if (n >= 0.6) g._text(canvas, '${holeMeters(n).round()} m', Offset(c.dx + 26, tip.dy - 34), size: 20, bold: true, outline: true);
     // Temps restant autour du trou noir.
     canvas.drawArc(Rect.fromCircle(center: c, radius: 100), -pi / 2, 2 * pi * (1 - (_orbitT / orbitTime).clamp(0.0, 1.0)), false,
         Paint()..style = PaintingStyle.stroke..strokeWidth = 5..strokeCap = StrokeCap.round..color = const Color(0xCCFFFFFF));

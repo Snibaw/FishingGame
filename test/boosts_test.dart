@@ -11,6 +11,8 @@ import 'dive_test.dart' show rod;
 
 DiveGame _game(int world, double depth, {bool hull = true}) {
   final g = DiveGame(stats: rod(world).copyWith(startDepth: depth, hull: hull), onEnd: (_) {}, seed: 3)..onGameResize(Vector2(400, 860));
+  // Un record de 1600 m : un boost fait 400 m, le premier un peu plus.
+  g.stats.cards.recordDepth = 1600;
   // Le départ différé dure deux secondes.
   _run(g, 2.4);
   g.pointerDown(const Offset(200, 400), 1);
@@ -33,10 +35,10 @@ void main() {
   test('le plongeon descend d\'un coup et vide la jauge', () {
     final g = _game(0, 850);
     g.stats.cards.bosses = false;
-    final from = _depth(g);
+    final from = _depth(g), meters = g.boosts.boostMeters;
     g.boosts.debugStart('plongeon');
     _run(g, 2.2);
-    expect(_depth(g) - from, closeTo(400 * (1 + g.stats.hydro), 5));
+    expect(_depth(g) - from, closeTo(meters, 5));
     expect(g.boosts.elan, lessThan(0.5));
   });
 
@@ -180,16 +182,16 @@ void main() {
     _run(g, 2);
     expect(_depth(g) - from, greaterThan(60));
     expect(g.shield, isTrue);
-    final low = _game(3, 1175, hull: false);
+    final low = _game(3, 850, hull: false);
     expect(low.boosts.works(HazardObj(Hazard.portails, 200, low.hookY + 30)), isTrue);
     expect(low.boosts.works(HazardObj(Hazard.portails, 200, (trenchDepth - 5) * ppm)), isFalse);
   });
 
-  test('sans coque renforcée, une accélération ne passe pas l\'entrée de la fosse', () {
-    final g = _game(0, 1175, hull: false);
+  test('sans coque renforcée, une accélération s\'arrête 100 m avant la fosse', () {
+    final g = _game(0, 850, hull: false);
     g.boosts.debugStart('plongeon');
-    _run(g, 0.9);
-    expect(_depth(g), lessThan(1201));
+    _run(g, 2.2);
+    expect(_depth(g), lessThan(1110));
   });
 
   for (var world = 0; world < 4; world++) {

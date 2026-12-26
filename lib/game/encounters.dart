@@ -40,8 +40,10 @@ class DiveEncounters {
   final List<(double, double)> _bands = [];
   bool covers(double y) => _bands.any((b) => y > b.$1 && y < b.$2);
 
+  /// Pas de danger au hasard tout près d'une rencontre : on ne doit pas tout enchaîner.
+  bool quiet(double y) => _bands.any((b) => y > b.$1 - 15 * ppm && y < b.$2 + 25 * ppm);
+
   double _next = -1;
-  int _count = 0;
 
   void update(double dt) {
     _checkSchools();
@@ -51,18 +53,19 @@ class DiveEncounters {
   void _schedule() {
     if (_level < 3) return;
     final horizon = g.hookY + g.size.y * 1.25;
-    if (_next < 0) _next = 45 * ppm;
+    if (_next < 0) _next = (40 + 80 * _rng.nextDouble()) * ppm;
     if (horizon < _next) return;
     final y = max(_next, horizon);
     final v = g.stats.descentSpeed * ppm;
-    // Une fois sur deux un banc ; l'autre, une rencontre à choix (dès le niveau 5).
-    final school = _count.isEven || _level < 5;
+    // Un banc ou une rencontre à choix (dès le niveau 5), jamais 3 fois de suite la même sorte.
+    final school = _level < 5 || g.boosts.side('banc', _rng);
     final rows = max(75.0, min(130.0, v * 0.45));
     final length = school ? rows * 3 + 60 : 420.0;
     final b = g.boosts;
     final blocked = b._bossNear ||
         g._bossQueue.isNotEmpty ||
         b.giant != null ||
+        y < b.freeY ||
         y + length + g.size.y * 0.6 > b._clearOfBoss(g.hookY / ppm) ||
         b.paths.any((p) => y - 120 < p.bottom && y + length + 120 > p.top);
     if (blocked) {
@@ -73,7 +76,7 @@ class DiveEncounters {
     _bands.add((y - 70, y + length + 70));
     g.fishes.removeWhere((f) => !f.s.boss && !f.mount && f.carrier == null && !g.caughtFish.contains(f) && f.y > y - 70 && f.y < y + length + 70 && f.y > g.camY + g.size.y);
     g.hazards.removeWhere((h) => h.y > y - 70 && h.y < y + length + 70 && h.y > g.camY + g.size.y);
-    _count++;
+    b.reserve(y + length);
     if (school) {
       _addSchool(y + 30, rows);
     } else {
@@ -230,12 +233,14 @@ class DiveEncounters {
 
   /// Un trésor au milieu d'une couronne d'oursins, ouverte en haut et en bas.
   void _addTreasure(double y) {
-    final cx = _rng.nextBool() ? _w * 0.3 : _w * 0.7, cy = y + 180;
+    // À gauche, au milieu ou à droite, l'ouverture parfois de biais.
+    final cx = _w * const [0.3, 0.5, 0.7][g.boosts.pick('tresor', 3, _rng)], cy = y + 180;
+    final tilt = (_rng.nextInt(3) - 1) * pi / 6;
     for (var i = 0; i < 12; i++) {
       // Rien à moins de 50 degrés du haut ni du bas.
       final a = i * pi / 6;
       if (sin(a).abs() > 0.8) continue;
-      _spike(cx + cos(a) * 84, cy + sin(a) * 84);
+      _spike(cx + cos(a + tilt) * 84, cy + sin(a + tilt) * 84);
     }
     g.chests
       ..add(Chest(_prize(y / ppm), cx, cy))

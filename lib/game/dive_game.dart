@@ -1870,7 +1870,8 @@ class DiveGame extends FlameGame {
           Feel.select();
           Feel.play(Sfx.coffre);
         }
-        _floaters.add(_Floater(c.tier.label, hookX, hookY - 30, const Color(0xFFFFD166)));
+        final text = c.tier == ChestTier.nid ? tr('Œufs de géant : de l\'or au retour !', 'Giant eggs: gold when you get back!') : c.tier.label;
+        _floaters.add(_Floater(text, hookX, hookY - 30, const Color(0xFFFFD166)));
       }
     }
 
@@ -2039,11 +2040,11 @@ class DiveGame extends FlameGame {
   void _setupPrehistoric(SwimmingFish f) {
     final id = f.s.id;
     // Prédateurs moins fréquents pour laisser le joueur pêcher et esquiver.
-    f.angry = angrySpecies.contains(id) && rng.nextDouble() < 0.12;
+    f.angry = angrySpecies.contains(id) && rng.nextDouble() < 0.06;
     f.calm = f.angry && rng.nextDouble() < stats.cards.truceChance;
     f.chargeCd = 2 + rng.nextDouble() * 3;
     f.shell = armoredSpecies.contains(id) ? stats.shellHits : 0;
-    f.cocoon = bubbleSpecies.contains(id) && rng.nextDouble() < 0.22 ? 0 : null;
+    f.cocoon = bubbleSpecies.contains(id) && rng.nextDouble() < 0.11 ? 0 : null;
   }
 
   /// Le géant plateforme porte quelques petits poissons sur son dos, à cueillir un par un.
@@ -2110,7 +2111,7 @@ class DiveGame extends FlameGame {
       _spawnRiders(f);
     }
 
-    if (!boosts.covers(y)) _spawnHazard(y);
+    if (!boosts.covers(y) && !encounters.quiet(y)) _spawnHazard(y);
 
     // Coffres et bouteilles, plus gros en profondeur.
     // Les bouteilles sont fréquentes ; un vrai coffre est dix fois plus rare, et vaut dix fois plus.
@@ -2450,9 +2451,12 @@ class DiveGame extends FlameGame {
 
   /// Mer d'éclipse : 5 s de lumière, puis le noir, plus long avec le Prisme astral.
   /// Un poisson accroché dans le noir vaut le double.
+  late final double _eclipseShift = rng.nextDouble() * 5;
+
   bool get _inEclipse {
     if (realm != 3 || zone.hazard != Hazard.eclipse) return false;
-    return clock % (5 + 5 * stats.astralWindow) >= 5;
+    // La première éclipse n'arrive pas toujours au même moment.
+    return (clock + _eclipseShift) % (5 + 5 * stats.astralWindow) >= 5;
   }
 
   /// Un météore vient d'être frôlé (carte Comète dorée) : le prochain poisson accroché vaut plus.
@@ -2607,9 +2611,14 @@ class DiveGame extends FlameGame {
     }
   }
 
+  /// Dernière bulle d'air ou dernière algue posée (mètres).
+  double _lastHelp = 0;
+
   void _spawnHazard(double y) {
     final depth = y / ppm;
     final z = Zone.at(depth, realm);
+    // Un peu d'eau libre entre les dangers de deux zones.
+    if (z.top > 0 && depth - z.top < 25) return;
     final w = size.x;
     switch (z.hazard) {
       case Hazard.aucun:
@@ -2627,25 +2636,23 @@ class DiveGame extends FlameGame {
         }
       case Hazard.lave:
         if (rng.nextDouble() < 0.18) {
-          final left = rng.nextBool();
+          final left = boosts.side('boule');
           hazards.add(HazardObj(Hazard.lave, left ? 18 + rng.nextDouble() * 34 : w - 18 - rng.nextDouble() * 34, y));
         }
       case Hazard.meteores:
         if (rng.nextDouble() < 0.18) {
-          final dir = rng.nextBool() ? 1.0 : -1.0;
+          final dir = boosts.side('meteore') ? 1.0 : -1.0;
           hazards.add(HazardObj(Hazard.meteores, dir > 0 ? -30 : w + 30, y, vx: dir * 135, dir: dir));
         }
       case Hazard.portails:
-        if (rng.nextDouble() < 0.008) boosts._addPortal(y);
+        // Au hasard, seulement des portails or : les boosts ont leur tour (voir [DiveBoosts]).
+        if (y > boosts.freeY && rng.nextDouble() < 0.003) boosts._addPortal(y, gold: true);
       case Hazard.eclipse:
-        break;
       case Hazard.trouNoir:
-        if (rng.nextDouble() < 0.004) {
-          hazards.add(HazardObj(Hazard.trouNoir, 48 + rng.nextDouble() * (w - 96), y));
-        }
+        break;
       case Hazard.oursins:
         if (rng.nextDouble() < 0.4) {
-          final left = rng.nextBool();
+          final left = boosts.side('oursin');
           hazards.add(HazardObj(Hazard.oursins, left ? 14 + rng.nextDouble() * 30 : w - 14 - rng.nextDouble() * 30, y));
         }
       case Hazard.courants:
@@ -2657,15 +2664,22 @@ class DiveGame extends FlameGame {
         }
       case Hazard.anguilles:
         if (rng.nextDouble() < 0.14) {
-          final dir = rng.nextBool() ? 1.0 : -1.0;
+          final dir = boosts.side('anguille') ? 1.0 : -1.0;
           hazards.add(HazardObj(Hazard.anguilles, dir > 0 ? -40 : w + 40, y, vx: dir * (120 + rng.nextDouble() * 60), dir: dir));
         }
       case Hazard.bulles:
         // Une bulle d'air à attraper : 2 s de plus.
-        if (rng.nextDouble() < 0.02) hazards.add(HazardObj(Hazard.bulles, 30 + rng.nextDouble() * (w - 60), y)..phase = rng.nextDouble() * 6);
+        // Jamais 300 m sans en voir dans leurs zones.
+        if (rng.nextDouble() < 0.02 || depth - max(_lastHelp, z.top) > 300) {
+          _lastHelp = depth;
+          hazards.add(HazardObj(Hazard.bulles, 30 + rng.nextDouble() * (w - 60), y)..phase = rng.nextDouble() * 6);
+        }
       case Hazard.algues:
         // Nappe d'algues flottantes : une cachette contre les prédateurs.
-        if (rng.nextDouble() < 0.10) hazards.add(HazardObj(Hazard.algues, 40 + rng.nextDouble() * (w - 80), y)..phase = rng.nextDouble() * 6);
+        if (rng.nextDouble() < 0.10 || depth - max(_lastHelp, z.top) > 300) {
+          _lastHelp = depth;
+          hazards.add(HazardObj(Hazard.algues, 40 + rng.nextDouble() * (w - 80), y)..phase = rng.nextDouble() * 6);
+        }
     }
   }
 
@@ -4097,11 +4111,16 @@ class DiveGame extends FlameGame {
 
     Chest? repChest;
     Chest? repBottle;
+    Chest? repNest;
+    var takenNests = 0;
     var takenChests = 0;
     var takenBottles = 0;
     for (final c in chests) {
       if (c.taken && !c.dropped) {
-        if (c.tier.small) {
+        if (c.tier == ChestTier.nid) {
+          takenNests++;
+          repNest ??= c;
+        } else if (c.tier.small) {
           takenBottles++;
           repBottle ??= c;
         } else {
@@ -4141,6 +4160,7 @@ class DiveGame extends FlameGame {
     }
     if (repChest != null && takenChests > 0) drawGroup(repChest, takenChests, _chestPop);
     if (repBottle != null && takenBottles > 0) drawGroup(repBottle, takenBottles, _bottlePop);
+    if (repNest != null) drawGroup(repNest, takenNests, _bottlePop);
 
     final inBossFight = _boss != null;
     bool onScreen(SwimmingFish f) => f.y >= camY - 100 && f.y <= camY + h + 100;
