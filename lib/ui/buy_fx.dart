@@ -146,18 +146,20 @@ class _BuyFxState extends State<BuyFx> with SingleTickerProviderStateMixin {
             bottom: widget.inset.bottom,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(widget.radius),
                 boxShadow: heat > 0 ? [BoxShadow(color: const Color(0xFFFF6E3C).withValues(alpha: heat), blurRadius: 30 * heat)] : null,
               ),
             ),
           ),
           widget.child,
           Positioned.fill(
-            bottom: 12,
+            left: widget.inset.left,
+            right: widget.inset.right,
+            bottom: widget.inset.bottom,
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(widget.radius),
                   color: const Color(0xFFFF7A2E).withValues(alpha: heat * .13),
                   border: heat > .5 ? Border.all(color: Sea.coral, width: 2.5 + heat * 1.5) : null,
                 ),
@@ -166,7 +168,9 @@ class _BuyFxState extends State<BuyFx> with SingleTickerProviderStateMixin {
           ),
           if (_stamped >= _stampIn && _stamped < _stampOut)
             Positioned.fill(
-              bottom: 12,
+              left: widget.inset.left,
+              right: widget.inset.right,
+              bottom: widget.inset.bottom,
               child: IgnorePointer(
                 child: Center(
                   child: Opacity(
@@ -176,11 +180,11 @@ class _BuyFxState extends State<BuyFx> with SingleTickerProviderStateMixin {
                       child: Transform.scale(
                         scale: 3.2 - 2.2 * Curves.easeInCubic.transform(drop),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+                          padding: EdgeInsets.symmetric(horizontal: widget.soft ? 12 : 18, vertical: widget.soft ? 3 : 6),
                           decoration: BoxDecoration(
-                              color: const Color(0xF0FFFDF7), borderRadius: BorderRadius.circular(10), border: Border.all(color: Sea.coralShadow, width: 5)),
+                              color: const Color(0xF0FFFDF7), borderRadius: BorderRadius.circular(10), border: Border.all(color: Sea.coralShadow, width: widget.soft ? 3.5 : 5)),
                           child: Text(widget.stamp,
-                              style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 34, height: 1.1)),
+                              style: TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: widget.soft ? 24 : 34, height: 1.1)),
                         ),
                       ),
                     ),

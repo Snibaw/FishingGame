@@ -14,6 +14,7 @@ import '../state/player.dart';
 import 'sheets.dart' show FishIcon;
 import 'theme.dart';
 import 'anims.dart';
+import 'buy_fx.dart';
 
 String _fmt(num n) => shortNumber(n.round());
 
@@ -410,7 +411,16 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                     final unlockNacre = aquariumNacreCost(i, 0);
                     final upGold = p.tankUpgradeCost(i);
                     final upNacre = aquariumNacreCost(i, lv);
-                    return Container(
+                    return BuyFx(
+                      key: ValueKey(i),
+                      level: lv,
+                      stampAt: aquariumMaxLevel,
+                      stamp: 'MAX',
+                      soft: true,
+                      sound: false,
+                      inset: EdgeInsets.zero,
+                      radius: 14,
+                      child: Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
                         color: lv > 0
@@ -529,6 +539,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                             const SizedBox(height: 36, child: MaxButton(height: 34)),
                         ],
                       ),
+                    ),
                     );
                   },
                 ),
@@ -1567,7 +1578,17 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                       ]),
                     ),
                     const SizedBox(height: 10),
-                    Container(
+                    BuyFx(
+                      // Une clé par compagnon : passer de l'un à l'autre n'est pas un achat.
+                      key: ValueKey(_view),
+                      level: lv,
+                      stampAt: Mascot.maxLevel,
+                      stamp: 'MAX',
+                      soft: true,
+                      sound: false,
+                      inset: const EdgeInsets.symmetric(horizontal: 24),
+                      radius: 22,
+                      child: Container(
                       margin: const EdgeInsets.symmetric(horizontal: 24),
                       padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
                       decoration: BoxDecoration(
@@ -1641,6 +1662,7 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                             ))),
                         ])),
                       ]),
+                    ),
                     ),
                   ],
                 ),

@@ -14,6 +14,7 @@ import 'fx.dart' show drawPendingCards, CardFace, LivelyCard;
 import 'sheets.dart' show showCardDetail;
 import 'theme.dart';
 import 'anims.dart';
+import 'buy_fx.dart';
 import 'road.dart' show showChestOpening;
 
 /// Le quai : la flotte.
@@ -243,7 +244,16 @@ class _OwnedBoat extends StatelessWidget {
             label: tr('Améliorer', 'Upgrade'),
             color: Sea.teal,
             onTap: () => _boatSheet(context, player, b, tr('Améliorer', 'Upgrade'), (ctx) => [
-                  for (final u in BoatUpgrade.values) _UpgradeBox(player: player, boat: b, upgrade: u),
+                  for (final u in BoatUpgrade.values)
+                    BuyFx(
+                      key: ValueKey((b.type, u)),
+                      level: b.level(u),
+                      stampAt: BoatUpgrade.maxLevel,
+                      stamp: 'MAX',
+                      soft: true,
+                      sound: false,
+                      child: _UpgradeBox(player: player, boat: b, upgrade: u),
+                    ),
                 ]),
           ),
         ),
