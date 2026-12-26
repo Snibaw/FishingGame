@@ -369,8 +369,8 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - Pendant une descente accélérée, aucun poisson ordinaire ne gêne.
 - La descente varie sans enchaîner (Romain, 26/12) : jamais 3 fois de suite du même côté, toujours un peu d'eau entre deux
   événements, rien de dangereux à l'arrivée d'un boost.
-- Un boost fait un quart du record du monde (200 à 800 m, le premier un peu plus long), deux au plus par plongée, écartés de
-  trois fois sa longueur et d'au moins 1 000 m ; aucun à moins de 100 m d'une barrière fermée ; un passage pas pris se coupe
+- Un boost fait un quart du record du monde (200 à 800 m, le premier un peu plus long). Par plongée, un par tranche de
+  1 000 m du record (arrondi au-dessus), environ tous les 1 000 m avec une pause ; aucun à moins de 100 m d'une barrière fermée ; un passage pas pris se coupe
   après 2 s. Coup de plomb et Turbo gardent leur longueur. Dans le code : `DiveBoosts`.
 - Tous les menus sont grands, défilent et se ferment en touchant à côté.
 - Monnaies : devant le voile noir d'un menu où l'on en dépense ou gagne, derrière lui sinon, jamais retirées ni décalées.

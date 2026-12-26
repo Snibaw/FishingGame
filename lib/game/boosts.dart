@@ -84,8 +84,12 @@ class DiveBoosts {
     return g.stats.startDepth > 0 && d < from ? from + 300 * _rng.nextDouble() : d;
   }
 
-  /// Écart jusqu'au boost suivant de la même sorte : trois fois sa longueur, au moins 1 000 m, et un peu au hasard.
-  double _gapAfter(double meters) => max(1000.0, 3 * meters) + 300 * _rng.nextDouble();
+  /// Boosts de chaque sorte par plongée : un par tranche de 1 000 m du record, arrondi au-dessus (Romain, 26/12).
+  int get _quota => max(1, (_record / 1000).ceil());
+
+  /// Profondeur (mètres) du boost suivant après un boost de [start] à [end] : environ 1 000 m plus loin, jamais la même
+  /// distance, et toujours une vraie pause après le précédent.
+  double _nextBoost(double start, double end) => max(start + 800 + 400 * _rng.nextDouble(), end + 200 + 200 * _rng.nextDouble());
 
   /// Rien de gros ne se pose au-dessus de [freeY] : une distance, jamais la même, entre deux événements.
   double freeY = 0;
@@ -242,15 +246,15 @@ class DiveBoosts {
   double _nextY = -1;
   int _count = 0;
 
-  /// Courant ou grotte en mer, couloir de lave aux volcans : deux au plus par plongée, très espacés.
+  /// Courant ou grotte en mer, couloir de lave aux volcans : environ un tous les 1 000 m (voir [_quota]).
   /// Profondeur du suivant, en mètres ; -1 : pas encore tirée.
   double _pathDepth = -1;
   int _pathCount = 0;
   bool _lastWasCave = false;
 
   void _schedulePath(double horizon) {
-    if (_pathCount >= 2 || !(g.realm == 2 || g.realm == 0 && _level >= 2)) return;
-    if (_pathDepth < 0) _pathDepth = _firstDepth(300, 0.25, 0.45);
+    if (_pathCount >= _quota || !(g.realm == 2 || g.realm == 0 && _level >= 2)) return;
+    if (_pathDepth < 0) _pathDepth = _firstDepth(300, 0.25, 0.33);
     if (horizon < _pathDepth * ppm || horizon < freeY) return;
     // Jamais par-dessus les deux chemins : on attend qu'ils soient passés.
     if (paths.any((p) => p.bottom + 40 * ppm > horizon)) return;
@@ -262,21 +266,20 @@ class DiveBoosts {
     _lastWasCave = cave;
     _pathCount++;
     _used++;
-    _pathDepth = end / ppm + _gapAfter(meters);
+    _pathDepth = _nextBoost(horizon / ppm, end / ppm);
     reserve(end);
     _nextY = max(_nextY, end + g.stats.descentSpeed * ppm * 6);
   }
 
-  /// Le dinosaure, le trou noir et le portail bleu : deux au plus par plongée, eux aussi.
+  /// Le dinosaure, le trou noir et le portail bleu : au même rythme.
   double _mountDepth = -1;
   int _mounts = 0;
 
   bool _mountDue(double y) {
     if (_mountDepth < 0) _mountDepth = _firstDepth(60, 0.15, 0.4);
-    if (_mounts >= 2 || y < _mountDepth * ppm || !_roomFor(y)) return false;
-    final meters = boostMeters;
+    if (_mounts >= _quota || y < _mountDepth * ppm || !_roomFor(y)) return false;
     _mounts++;
-    _mountDepth = y / ppm + meters + _gapAfter(meters);
+    _mountDepth = _nextBoost(y / ppm, y / ppm + boostMeters);
     return true;
   }
 
@@ -506,8 +509,8 @@ class DiveBoosts {
     // Chaque accélération emmène loin : on a de quoi pêcher entre deux.
     final rest = switch (g.realm) { 1 || 3 => max(v * 19, 330 * ppm), _ => max(v * 6, 220 * ppm) };
     _nextY = end + rest + v * 5 * _rng.nextDouble();
-    // Le premier dinosaure ou trou noir n'attend pas un long repos après sa profondeur.
-    if (_mounts == 0 && _mountDepth > 0 && (g.realm == 1 || g.realm == 3)) _nextY = min(_nextY, max(y + v * 6, _mountDepth * ppm));
+    // Le dinosaure ou le trou noir suivant n'attend pas un long repos après sa profondeur.
+    if (_mounts < _quota && _mountDepth > 0 && (g.realm == 1 || g.realm == 3)) _nextY = min(_nextY, max(y + v * 6, _mountDepth * ppm));
   }
 
   void _addPortal(double y, {required bool gold}) =>
