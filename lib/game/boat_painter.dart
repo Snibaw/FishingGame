@@ -37,10 +37,10 @@ Offset defaultPlace(String boat, int slot) {
   return mark.seat + Offset(mark.shift, 0);
 }
 
-/// Dessine la canne [rod] derrière un marin dont le poing est en [grip] et le bout de canne en [tip].
 /// De combien le bout de la canne plie (pixels de l'écran), le temps de la scène où la prise arrive.
 double rodBend = 0;
 
+/// Dessine la canne [rod] derrière un marin dont le poing est en [grip] et le bout de canne en [tip].
 void drawRod(Canvas canvas, String rod, Offset grip, Offset tip) {
   final r = Sprites.rods[rod] ?? Sprites.rods['classique'];
   if (r == null) return;
