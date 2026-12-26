@@ -345,7 +345,7 @@ export class Room extends DurableObject {
         p.on = false;
         return this.tellRoom();
       case 'doing': {
-        const what = ['report', 'shop', 'rod'].includes(m.what) ? m.what : '';
+        const what = ['report', 'card', 'shop', 'rod'].includes(m.what) ? m.what : '';
         if ((p.doing ?? '') === what) return;
         p.doing = what;
         return this.tellRoom();

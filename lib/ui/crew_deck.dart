@@ -18,7 +18,12 @@ import 'theme.dart';
 /// Ce que fait un équipier, en quelques mots.
 String mateDoing(Mate m) => switch (m.doing) {
       MateDoing.home => tr('Sur le bateau', 'On the boat'),
-      MateDoing.menu => tr('Dans un menu', 'In a menu'),
+      MateDoing.menu => switch (m.what) {
+          'report' => tr('Lit son bilan', 'Reading results'),
+          'card' => tr('Choisit ses cartes', 'Picking cards'),
+          'shop' => tr('Améliore son bateau', 'Upgrading the boat'),
+          _ => tr('Dans un menu', 'In a menu'),
+        },
       MateDoing.dive => '${m.depth} m',
       MateDoing.boss => bossName(m.what),
       MateDoing.watch => tr('Regarde ${m.what}', 'Watching ${m.what}'),
@@ -199,7 +204,8 @@ class _Bubble extends StatelessWidget {
         Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 11.5, height: 1.15)),
         switch (m.doing) {
           MateDoing.home => const SizedBox.shrink(),
-          MateDoing.menu => GameIcon(menuIcon(m.what), size: 17),
+          // Après une pêche, en toutes lettres : une icône ne dit pas assez qu'il n'est plus au fond.
+          MateDoing.menu when m.what != 'report' && m.what != 'card' => GameIcon(menuIcon(m.what), size: 17),
           _ => Text(mateDoing(m),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

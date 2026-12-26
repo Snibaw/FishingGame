@@ -95,6 +95,12 @@ class CoopLobby extends ChangeNotifier {
         r.mates.any((m) => m.name != r.me && m.here && m.on);
   }
 
+  /// Équipier d'un groupe : une pêche lancée de l'accueil le ferait partir seul.
+  bool get wouldLeaveGroup {
+    final r = room;
+    return r != null && !r.lead && r.phase != CoopPhase.closed && r.mates.length > 1;
+  }
+
   /// À lancer dès que l'écran coop est ouvert.
   bool _launch = false;
   bool takeLaunch() {

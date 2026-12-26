@@ -313,12 +313,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     Feel.ambience(Ambience.surface, world: player.world);
     unawaited(Sprites.focus(player.world));
     if (outcome == null || !mounted) return;
+    _FeatureButton.last = 'report';
     final points = DiveSetup.weeklyScore(
         outcome.maxDepth, outcome.catches.map((h) => (h.species.rarity, h.variant != Variant.normal, h.mutation != Mutation.aucune)));
     final before = player.weeklyBest;
     final won = player.recordWeekly(points);
     await showWeeklyResult(context, player, points: points, before: before, won: won);
     if (mounted) await _pickPendingCards();
+    _FeatureButton.last = '';
   }
 
   /// Le choix du monde, puis, la première fois qu'on arrive dans un monde, sa découverte.
@@ -340,9 +342,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         sea: (world, t, surge) => _SeaPainter(t, hour: hour, fleet: player.fleet.length, world: world, surge: surge));
   }
 
-  /// « Pêcher » touché sur l'accueil. Chef d'un groupe de coop prêt à partir : on demande d'abord, car ce bouton
-  /// se touche par réflexe. Oui : la pêche part avec le groupe. Non : on reste sur l'accueil.
+  /// « Pêcher » touché sur l'accueil. En coop, on demande d'abord, car ce bouton se touche par réflexe.
+  /// Chef d'un groupe prêt à partir : oui lance la pêche du groupe. Équipier : oui part pêcher seul.
   Future<void> _tapFish() async {
+    if (CoopLobby.instance.wouldLeaveGroup) {
+      final solo = await askSure(context, tr('Tu es en coop', 'You\'re in co-op'),
+          tr('Tu pars pour une pêche solo. Tu ne pourras rejoindre la coop qu\'à la fin de ta pêche.', 'You\'re going fishing on your own. You can only rejoin co-op once your dive is over.'),
+          tr('Pêcher seul', 'Fish alone'));
+      if (solo && mounted) await _dive();
+      return;
+    }
     if (!CoopLobby.instance.wouldLeadDive) return _dive();
     final yes = await askSure(context, tr('Tu es en coop', 'You\'re in co-op'),
         tr('Attention, tu vas pêcher à plusieurs, avec ton groupe.', 'Careful, you\'re about to fish together with your group.'), tr('Oui, on pêche', 'Yes, let\'s fish'));
@@ -350,6 +359,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     // Le groupe a pu partir pendant la question : la pêche se fait alors seul.
     if (!CoopLobby.instance.wouldLeadDive) return _dive();
     CoopLobby.instance.comeBack(launch: true);
+  }
+
+  /// Ce que les équipiers voient que je fais après la pêche : « report », « card » ou « shop ».
+  void _showing(String what) {
+    _FeatureButton.last = what;
+    Crew.instance.doing(MateDoing.menu, what: what);
+    CoopLobby.instance.room?.busyWith(what);
   }
 
   /// Le groupe de coop attend la fin de la pêche (et de son bilan) pour ouvrir son écran.
@@ -416,6 +432,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     Feel.ambience(Ambience.surface, world: player.world);
     if (!mounted) return;
     player.registerDive();
+    if (outcome != null) _showing('report');
     if (outcome == null) {
       // Abandon : rien n'est ramené, mais les appâts reviennent.
       player.refundBaits(baits);
@@ -599,6 +616,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         outcome.predatorTaught ||
         outcome.bossTutosTaught.isNotEmpty ||
         outcome.sharkAte;
+    // Plus rien à lire : les équipiers ne doivent plus voir « Bilan » ni « cartes ».
+    _FeatureButton.last = '';
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) Crew.instance.doing(MateDoing.home);
     if (!again && !taught && mounted) setState(() => _bossTour = player.bossMapTourDue && !Feature.values.any(player.isNew));
     if (again && mounted) {
       await _goDive();
@@ -688,6 +708,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   Future<void> _pickAscensionCard() async {
     if (!player.ascensionPickPending || !mounted) return;
+    _showing('card');
     final choices = player.ascensionChoices(_rng);
     final picked = await showCardUpgradePick(context, player, choices);
     final before = picked == null ? 0 : player.cardLevel(picked.id);
@@ -702,6 +723,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   /// demandé (bouton carte de l'accueil, un à la fois) s'ouvrent.
   Future<void> _pickPendingCards() async {
     if (player.deferCardDraws && !player.nextPickIsStarter) return;
+    if (player.pendingCardPicks > 0) _showing('card');
     await drawPendingCards(context, player, _rng);
   }
 
@@ -1203,6 +1225,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       case DepthAction.ascension:
         await _ascension();
       case DepthAction.upgrades:
+        _showing('shop');
         await showUpgradesSheet(context, player);
         player.markUpgradesSeen();
       case DepthAction.bathyscaphe:

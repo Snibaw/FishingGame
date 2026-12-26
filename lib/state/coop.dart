@@ -15,7 +15,7 @@ import '../lang.dart';
 import 'online.dart';
 
 /// [on] : son écran coop est ouvert (sinon il se balade encore dans le jeu).
-/// [doing] : « report » (il lit son bilan), « shop », « rod », ou vide.
+/// [doing] : « report » (il lit son bilan), « card » (il choisit ses cartes), « shop », « rod », ou vide.
 /// [asleep] : téléphone en veille ou autre application ; il reste du groupe.
 typedef CoopMate = ({String name, String character, int next, int won, bool here, bool on, bool asleep, String doing});
 

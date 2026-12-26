@@ -145,6 +145,8 @@ class _CoopScreenState extends State<CoopScreen> {
     if (!m.here) return tr('Absent', 'Away');
     // Dit par le groupe lui-même : tout de suite, sans attendre le signe de vie.
     if (m.doing == 'report') return tr('Bilan', 'Results');
+    if (m.doing == 'card') return tr('Cartes', 'Cards');
+    if (m.doing == 'shop') return tr('Échoppe', 'Shop');
     Mate? mate(String name) => Crew.instance.mates.where((x) => x.name == name && x.online).firstOrNull;
     var seen = mate(m.name);
     // Il regarde la pêche d'un autre : c'est elle qui compte.
@@ -160,6 +162,7 @@ class _CoopScreenState extends State<CoopScreen> {
           'port' => 'Port',
           'book' => tr('Bestiaire', 'Bestiary'),
           'card' => tr('Cartes', 'Cards'),
+          'report' => tr('Bilan', 'Results'),
           'ascension' => 'Ascension',
           _ => 'Menu',
         },

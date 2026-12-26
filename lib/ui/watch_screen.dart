@@ -311,7 +311,7 @@ class _WatchScreenState extends State<WatchScreen> {
 
   /// L'ami apprend que je regarde par mon signe de vie : c'est ce qui le fait envoyer sa plongée.
   void _tell() {
-    if (mounted) crew.doing(MateDoing.watch, what: widget.name);
+    if (mounted && !_paying) crew.doing(MateDoing.watch, what: widget.name);
   }
 
   void _news() {
@@ -416,6 +416,7 @@ class _WatchScreenState extends State<WatchScreen> {
           _paidDive = _dive;
         });
         final room = CoopLobby.instance.room?..busyWith('report');
+        crew.doing(MateDoing.menu, what: 'report');
         _paid(m).catchError((_) {}).whenComplete(() {
           room?.busyWith('');
           if (mounted) setState(() {});

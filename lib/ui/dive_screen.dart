@@ -56,7 +56,9 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     lively: !widget.tutorial && widget.boss == null,
     onEnd: (outcome) {
       _payHelpers(outcome);
-      if (mounted) Navigator.of(context).pop(outcome);
+      if (!mounted) return;
+      _surfaced();
+      Navigator.of(context).pop(outcome);
     },
   )
     ..bossIntros = true
@@ -188,6 +190,12 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     _cheerTimer?.cancel();
     _cheerTimer = Timer(const Duration(seconds: 3), () => _cheer.value = null);
   }
+  /// La pêche est finie : les équipiers ne doivent pas rester sur la dernière profondeur.
+  void _surfaced() {
+    _report.cancel();
+    Crew.instance.doing(MateDoing.menu, what: widget.boss == null ? 'report' : 'book');
+  }
+
   void _tell() {
     final (:depth, :boss) = game.report;
     Crew.instance.doing(boss == null ? MateDoing.dive : MateDoing.boss, what: boss ?? '', depth: depth);
@@ -373,6 +381,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     _paused = false;
     if (!mounted) return;
     if (quit) {
+      _surfaced();
       Navigator.of(context).pop();
     } else {
       game.pointerUp();
