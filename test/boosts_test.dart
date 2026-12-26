@@ -182,7 +182,7 @@ void main() {
     _run(g, 2);
     expect(_depth(g) - from, greaterThan(60));
     expect(g.shield, isTrue);
-    final low = _game(3, 850, hull: false);
+    final low = _game(3, 600, hull: false);
     expect(low.boosts.works(HazardObj(Hazard.portails, 200, low.hookY + 30)), isTrue);
     expect(low.boosts.works(HazardObj(Hazard.portails, 200, (trenchDepth - 5) * ppm)), isFalse);
   });
