@@ -93,12 +93,6 @@ extension TitanNet on DiveGame {
     }
     hookCooldown = 0.8;
     bumpTimer = 0.8;
-    // Encore un filet en réserve : la prise reste pendue et la descente continue. Le ferrage viendra après le dernier,
-    // ou quand l'air manquera.
-    if (timeLeft > 1 && slots.any((s) => s.id == titanNetId && s.uses > 0)) {
-      _showBanner(tr('${caughtFish.length} dans le filet ! Encore un filet', '${caughtFish.length} in the net! One more net'), 2.4, const Color(0xFFFFD166));
-      return;
-    }
     _startFinalReel();
     _showBanner(tr('${caughtFish.length} dans le filet ! Ferre le plus coriace', '${caughtFish.length} in the net! Reel in the toughest one'), 2.4, const Color(0xFFFFD166));
   }

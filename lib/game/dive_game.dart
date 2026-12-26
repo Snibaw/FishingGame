@@ -658,7 +658,8 @@ class DiveGame extends FlameGame {
   late final List<PowerSlot> slots = [
     for (final (id, lv) in stats.cards.powers)
       if (cardById(id) != null)
-        PowerSlot(id, lv, cardById(id)!.usesAt(lv) + stats.cards.extraPowerUses, cardById(id)!.delay * stats.cards.powerDelayMult),
+        // Filet titan : un seul par plongée, les utilisations en plus ne comptent pas pour lui.
+        PowerSlot(id, lv, cardById(id)!.usesAt(lv) + (id == titanNetId ? 0 : stats.cards.extraPowerUses), cardById(id)!.delay * stats.cards.powerDelayMult),
   ];
   bool shield = false;
   double shieldAir = 0;
@@ -1218,7 +1219,6 @@ class DiveGame extends FlameGame {
         Feel.play(Sfx.coffre);
         _showBanner(n > 1 ? tr('Coup de filet : $n coffres !', 'Net sweep: $n chests!') : tr('Coup de filet : un coffre !', 'Net sweep: one chest!'));
       case 'grappin':
-        if (_netBag) return nothing(tr('La prise est déjà dans le filet', 'Your catch is already in the net'));
         SwimmingFish? best;
         var bestD = v * ppm;
         for (final f in fishes) {
@@ -1912,8 +1912,7 @@ class DiveGame extends FlameGame {
         if (!touching) f.tapping = false;
         if (f.tapping) continue;
       }
-      // Filet plein accroché sous l'hameçon : plus rien d'autre ne s'y prend, sauf un boss.
-      if (!hookLocked && !(_netBag && !f.s.boss) && hookCooldown <= 0 && !_ghost && (mouthHit || (anyPart && f.bodyContains(hookX, hookY)))) {
+      if (!hookLocked && hookCooldown <= 0 && !_ghost && (mouthHit || (anyPart && f.bodyContains(hookX, hookY)))) {
         _hookFish(f);
         return;
       }

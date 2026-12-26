@@ -248,10 +248,10 @@ const List<CardDef> allCards = [
   // La seconde mythique (idée d'un ami de Romain) : un filet géant qui prend tout ce qui est à l'écran.
   // {v} n'est pas affiché : c'est le bonus d'or, en pourcentage, sur ce que le filet remonte.
   CardDef('filet_titan', Tr('Filet titan', 'Titan Net'), CardFamily.pouvoir, CardRarity.mythique, Tr.same(''), steps: [
-    Tr('Un filet géant attrape tous les poissons à l\'écran, même au-delà de tes crochets. Ferre ensuite le plus coriace : raté, tu perds tout. Sans effet sur les boss.', 'A giant net catches every fish on screen, even beyond your hooks. Then reel in the toughest one: miss it and you lose everything. No effect on bosses.'),
-    Tr('2 filets par plongée : le ferrage vient après le second, ou quand l\'air manque.', '2 nets per dive: you reel in after the second one, or when your air runs out.'),
-    Tr('2 filets par plongée, et +25 % d\'or sur ce qu\'ils remontent.', '2 nets per dive, and +25% gold on what they bring up.'),
-  ], v: [0, 0, 25], uses: [1, 2, 2], delay: 10, minAscension: 20),
+    Tr('Une fois par plongée, un filet géant attrape tous les poissons à l\'écran, même au-delà de tes crochets. Ferre ensuite le plus coriace : raté, tu perds tout. Sans effet sur les boss.', 'Once per dive, a giant net catches every fish on screen, even beyond your hooks. Then reel in the toughest one: miss it and you lose everything. No effect on bosses.'),
+    Tr('+10 % d\'or sur tout ce que le filet remonte.', '+10% gold on everything the net brings up.'),
+    Tr('+25 % d\'or sur tout ce que le filet remonte.', '+25% gold on everything the net brings up.'),
+  ], v: [0, 10, 25], minAscension: 20),
 
   // --- Marins : pêche de la flotte ---
   CardDef('marin_mousse', Tr('Le mousse', 'The Cabin Boy'), CardFamily.marin, CardRarity.commune,
