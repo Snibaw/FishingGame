@@ -6,7 +6,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import com.google.android.gms.games.PlayGamesSdk
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -98,8 +97,6 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Google Play Jeux (classements, sauvegarde dans le cloud) : à initialiser avant la connexion.
-        PlayGamesSdk.initialize(this)
         super.onCreate(savedInstanceState)
         Push.gameShortcut(this)
         requestFastestDisplay()
