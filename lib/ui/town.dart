@@ -50,8 +50,14 @@ const _rows = <List<TownSpot?>>[
   [TownSpot.monuments, TownSpot.constellations],
   [TownSpot.compagnons, TownSpot.trophees],
   [TownSpot.atelier, TownSpot.cale],
-  [null, TownSpot.voyage],
 ];
+
+/// Le bathyscaphe : tout en haut tant qu'il est fermé, puis tout en bas, sous le pouce.
+List<List<TownSpot?>> _rowsFor(bool bathyscaphe) => [
+      if (bathyscaphe) const [null, TownSpot.bathyscaphe],
+      ..._rows,
+      [bathyscaphe ? null : TownSpot.bathyscaphe, TownSpot.voyage],
+    ];
 
 /// Largeur d'une île et écart entre deux lignes, en part de la largeur de l'écran.
 const islandShare = 0.44, _rowShare = 0.55;
@@ -61,7 +67,10 @@ double _islandLeft(int col) => col == 0 ? 0.02 : 1 - 0.02 - islandShare;
 
 /// La mer, les îles et ce qui vit entre elles. Sert à ta ville et à celles des autres.
 class TownMap extends StatelessWidget {
-  const TownMap({super.key, required this.life, required this.top, required this.bottom, required this.has, required this.spot});
+  const TownMap({super.key, required this.life, required this.top, required this.bottom, required this.has, required this.spot, required this.bathyscaphe});
+
+  /// Le bathyscaphe est ouvert.
+  final bool bathyscaphe;
   final Animation<double> life;
 
   /// Place laissée libre au-dessus et en dessous des îles.
@@ -72,14 +81,15 @@ class TownMap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context), w = size.width;
+    final rows = _rowsFor(bathyscaphe);
     return SingleChildScrollView(
       reverse: true,
       child: SizedBox(
-        height: max(_rows.length * w * _rowShare + top + bottom, size.height),
+        height: max(rows.length * w * _rowShare + top + bottom, size.height),
         child: Stack(children: [
           const Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _SeaPainter()))),
-          Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _BridgePainter(bottom)))),
-          for (final (i, r) in _rows.indexed.toList().reversed)
+          Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _BridgePainter(rows, bottom)))),
+          for (final (i, r) in rows.indexed.toList().reversed)
             for (final (j, s) in r.indexed)
               if (s != null) Positioned(
                 left: _islandLeft(j) * w,
@@ -89,7 +99,7 @@ class TownMap extends StatelessWidget {
               ),
           Positioned.fill(
             child: IgnorePointer(
-              child: RepaintBoundary(child: CustomPaint(painter: _LifePainter(life, bottom, has))),
+              child: RepaintBoundary(child: CustomPaint(painter: _LifePainter(life, rows, bottom, has))),
             ),
           ),
         ]),
@@ -198,7 +208,7 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
         await showBossBook(context, p);
       case TownSpot.voyage:
         await showTravel(context, p);
-      case TownSpot.monuments || TownSpot.constellations || TownSpot.compagnons when p.ascensions < s.ascensions:
+      case TownSpot.monuments || TownSpot.constellations || TownSpot.compagnons || TownSpot.bathyscaphe when p.ascensions < s.ascensions:
         await _locked(s);
       case TownSpot.monuments:
         await showMonumentsSheet(context, p);
@@ -206,9 +216,10 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
         await showConstellationsSheet(context, p);
       case TownSpot.compagnons:
         await showCompanionsSheet(context, p);
-      // La cale abyssale n'ouvre que plus tard : d'ici là, on y trouve le bathyscaphe.
-      case TownSpot.cale when p.ascensions >= 10 && !town.open(Place.cale):
+      case TownSpot.bathyscaphe:
         await showBathyscapheSheet(context, p);
+      case TownSpot.aquarium when town.open(Place.aquarium):
+        await showAquariumSheet(context, p);
       case TownSpot.quai when town.open(Place.quai):
         final had = p.fleet.isNotEmpty;
         await showFleetSheet(context, p);
@@ -245,7 +256,7 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
             final merchant = town.merchantFish;
             return Stack(children: [
               Positioned.fill(
-                child: TownMap(life: _life, top: pad.top + (merchant == null ? 190 : 260), bottom: 96 + pad.bottom, has: town.has, spot: _spot),
+                child: TownMap(life: _life, top: pad.top + (merchant == null ? 190 : 260), bottom: 96 + pad.bottom, has: town.has, spot: _spot, bathyscaphe: p.ascensions >= TownSpot.bathyscaphe.ascensions),
               ),
               Positioned(
                 left: 0,
@@ -287,13 +298,13 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
 
   Widget _spot(TownSpot s) {
     final x = s.place;
-    // La cale sert au bathyscaphe avant d'ouvrir elle-même.
-    final bathy = x == Place.cale && p.ascensions >= 10 && !town.open(Place.cale);
-    final open = bathy || (x == null ? p.ascensions >= s.ascensions : town.open(x));
-    final state = !open ? SpotState.closed : (bathy || x == null || town.has(x) ? SpotState.open : SpotState.toBuild);
+    final open = x == null ? p.ascensions >= s.ascensions : town.open(x);
+    final state = !open ? SpotState.closed : (x == null || town.has(x) ? SpotState.open : SpotState.toBuild);
     final t = town.places[x];
     final (got, all) = p.bossStarsOf(p.world);
-    final ready = x != null && !bathy && open && town.ready(x);
+    final ready = x != null && open && town.ready(x);
+    // Quelque chose à améliorer : un bassin de l'aquarium, ou le bathyscaphe.
+    final dot = open && (s == TownSpot.aquarium ? p.aquariumCanImprove : s == TownSpot.bathyscaphe && p.canBuyBathyscaphe());
     final stars = s == TownSpot.constellations && open && p.ascStarsFree > 0;
     final w = MediaQuery.sizeOf(context).width * islandShare;
     return GestureDetector(
@@ -317,7 +328,6 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
             top: w * 0.9,
             child: switch (state) {
               SpotState.closed => TownTag(text: x?.unlockText ?? _ascensionsText(s.ascensions), lock: true),
-              SpotState.open when bathy => const TownTag(text: 'Bathyscaphe'),
               SpotState.toBuild => TownTag(text: shortNumber(town.priceOf(x!)), icon: 'coin', bright: town.canBuild(x)),
               SpotState.open when s == TownSpot.voyage => TownTag(text: tr('Visites', 'Visits')),
               SpotState.open => s == TownSpot.trophees
@@ -336,6 +346,18 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
                   behavior: HitTestBehavior.opaque,
                   onTap: () => _bubble(x),
                   child: _Bubble(x),
+                ),
+              ),
+            ),
+          if (dot)
+            Positioned(
+              top: w * 0.16,
+              right: w * 0.12,
+              child: IgnorePointer(
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(color: Sea.coral, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 3)),
                 ),
               ),
             ),
@@ -682,14 +704,6 @@ class _PlaceSheetState extends State<_PlaceSheet> {
                 ),
               ),
             const SizedBox(height: 10),
-            if (x == Place.aquarium && p.ascensions >= 3) ...[
-              RopeButton(label: tr('Les bassins', 'The tanks'), height: 54, fontSize: 18, onTap: () => showAquariumSheet(context, p)),
-              const SizedBox(height: 14),
-            ],
-            if (x == Place.cale && p.ascensions >= 10) ...[
-              RopeButton(label: 'Bathyscaphe', height: 54, fontSize: 18, onTap: () => showBathyscapheSheet(context, p)),
-              const SizedBox(height: 14),
-            ],
             if (state == SpotState.closed) ...[
               Text(_what(x), textAlign: TextAlign.center, style: _soft),
               const SizedBox(height: 12),
@@ -736,7 +750,7 @@ class _PlaceSheetState extends State<_PlaceSheet> {
         Place.criee => tr('Des commandes qui paient cher tes poissons.', 'Orders that pay well for your fish.'),
         Place.fumoir => tr('Un bon repas aide tes prochaines plongées.', 'A good meal helps your next dives.'),
         Place.huitres => tr('Des perles, sans plonger.', 'Pearls, without diving.'),
-        Place.aquarium => tr('Les visiteurs paient pour voir tes poissons.', 'Visitors pay to see your fish.'),
+        Place.aquarium => tr('Tes plus beaux poissons y donnent des bonus pour toujours.', 'Your finest fish give lasting bonuses there.'),
         Place.atelier => tr('$shardsPerCopy fragments font le doublon de ton choix.', '$shardsPerCopy shards make the duplicate of your choice.'),
         Place.cale => tr('Un robot remonte de la nacre noire.', 'A robot brings up black nacre.'),
         Place.auberge => tr('Les marins s\'y retrouvent.', 'Where the sailors gather.'),
@@ -1319,7 +1333,8 @@ Offset _islandAt(Size s, double bottom, int row, int col) {
 
 /// Les passerelles de bois entre les îles.
 class _BridgePainter extends CustomPainter {
-  _BridgePainter(this.bottom);
+  _BridgePainter(this.rows, this.bottom);
+  final List<List<TownSpot?>> rows;
   final double bottom;
 
   @override
@@ -1336,31 +1351,33 @@ class _BridgePainter extends CustomPainter {
       }
     }
 
-    for (var i = 0; i < _rows.length; i++) {
-      if (!_rows[i].contains(null)) bridge(_islandAt(s, bottom, i, 0), _islandAt(s, bottom, i, 1));
-      if (i + 1 < _rows.length) {
-        final col = i.isEven ? 1 : 0;
+    for (var i = 0; i < rows.length; i++) {
+      if (!rows[i].contains(null)) bridge(_islandAt(s, bottom, i, 0), _islandAt(s, bottom, i, 1));
+      if (i + 1 < rows.length) {
+        var col = i.isEven ? 1 : 0;
+        if (rows[i][col] == null || rows[i + 1][col] == null) col = 1 - col;
         bridge(_islandAt(s, bottom, i, col), _islandAt(s, bottom, i + 1, col));
       }
     }
   }
 
   @override
-  bool shouldRepaint(_BridgePainter old) => old.bottom != bottom;
+  bool shouldRepaint(_BridgePainter old) => old.bottom != bottom || old.rows.length != rows.length || old.rows.first.first != rows.first.first;
 }
 
 /// Ce qui bouge : les marins sur les passerelles, la fumée du fumoir, le faisceau du phare, les mouettes.
 class _LifePainter extends CustomPainter {
-  _LifePainter(this.life, this.bottom, this.has) : super(repaint: life);
+  _LifePainter(this.life, this.rows, this.bottom, this.has) : super(repaint: life);
   final Animation<double> life;
+  final List<List<TownSpot?>> rows;
   final double bottom;
   final bool Function(Place) has;
 
   @override
   void paint(Canvas canvas, Size s) {
     final t = life.value;
-    for (var i = 0; i < _rows.length; i++) {
-      final walkers = _rows[i].map((x) => x?.place).whereType<Place>().where(has).length;
+    for (var i = 0; i < rows.length; i++) {
+      final walkers = rows[i].map((x) => x?.place).whereType<Place>().where(has).length;
       if (walkers < 2) continue;
       final a = _islandAt(s, bottom, i, 0), b = _islandAt(s, bottom, i, 1);
       for (var k = 0; k < 2; k++) {
@@ -1369,7 +1386,7 @@ class _LifePainter extends CustomPainter {
       }
     }
     if (has(Place.fumoir)) {
-      final o = _islandAt(s, bottom, 2, 1) + Offset(s.width * 0.19, -s.width * 0.47) * islandShare;
+      final o = _islandAt(s, bottom, rows.indexWhere((r) => r.contains(TownSpot.fumoir)), 1) + Offset(s.width * 0.19, -s.width * 0.47) * islandShare;
       for (var i = 0; i < 5; i++) {
         final u = (t * 2 + i / 5) % 1;
         canvas.drawCircle(o + Offset(10 * sin(u * 4 + i), -46 * u), 4 + 8 * u, Paint()..color = Colors.white.withValues(alpha: 0.55 * (1 - u)));
@@ -1409,5 +1426,5 @@ class _LifePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LifePainter old) => old.bottom != bottom;
+  bool shouldRepaint(_LifePainter old) => old.bottom != bottom || old.rows.length != rows.length;
 }

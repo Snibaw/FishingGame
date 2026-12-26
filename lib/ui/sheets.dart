@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'bubble_line.dart';
+import 'endgame_sheets.dart' show showBathyscapheSheet;
 import '../game/feel.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -1841,12 +1842,9 @@ class _WorldsPage extends StatelessWidget {
             if (player.level < Player.worldMinLevels[w])
               tr('Niv. ${Player.worldMinLevels[w]} requis (${player.level}/${Player.worldMinLevels[w]})', 'Lv. ${Player.worldMinLevels[w]} required (${player.level}/${Player.worldMinLevels[w]})'),
           ].join(' / ');
-    // Les abysses : la surcharge de la canne de ce monde, ou ce qui l'ouvre.
-    final abyss = !open || player.ascensions < 10 || w > player.bathyscapheStage
-        ? null
-        : player.abyssUnlockedOf(w)
-            ? tr('Surcharge ${player.rodOverchargeOf(w)}/10', 'Overcharge ${player.rodOverchargeOf(w)}/10')
-            : tr('Nécessite Bathyscaphe niveau ${w + 1}', 'Requires Bathyscaphe level ${w + 1}');
+    // Les abysses : la surcharge de la canne de ce monde, ou, faute de bathyscaphe, un raccourci pour aller l'améliorer.
+    final toBathyscaphe = open && player.ascensions >= 10 && w >= player.bathyscapheStage;
+    final abyss = !open || player.ascensions < 10 || toBathyscaphe ? null : tr('Surcharge ${player.rodOverchargeOf(w)}/10', 'Overcharge ${player.rodOverchargeOf(w)}/10');
     const shadows = [Shadow(color: Colors.black, blurRadius: 4, offset: Offset(0, 2)), Shadow(color: Colors.black, blurRadius: 8)];
     Widget sky = Image.asset('assets/sprites/${_skies[w]}.webp', fit: BoxFit.cover, filterQuality: FilterQuality.medium);
     if (!open) sky = ColorFiltered(colorFilter: _grey, child: sky);
@@ -1883,7 +1881,22 @@ class _WorldsPage extends StatelessWidget {
                       margin: const EdgeInsets.only(top: 4),
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(color: const Color(0x99052338), borderRadius: BorderRadius.circular(10)),
-                      child: Text(abyss, style: gameText(11.5, player.abyssUnlockedOf(w) ? const Color(0xFFA7F3D0) : const Color(0xFFFFECB3))),
+                      child: Text(abyss, style: gameText(11.5, const Color(0xFFA7F3D0))),
+                    ),
+                  if (toBathyscaphe)
+                    GestureDetector(
+                      onTap: () => showBathyscapheSheet(context, player),
+                      child: Container(
+                        margin: const EdgeInsets.only(top: 4),
+                        padding: const EdgeInsets.fromLTRB(8, 4, 6, 4),
+                        decoration: BoxDecoration(color: Sea.coral, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white, width: 2)),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const GameIcon('bathyscaphe', size: 20),
+                          const SizedBox(width: 6),
+                          Text(tr('Abysses fermés : bathyscaphe niveau ${w + 1}', 'Abyss closed: bathyscaphe level ${w + 1}'), style: gameText(11.5, Colors.white)),
+                          const Icon(Icons.chevron_right_rounded, color: Colors.white, size: 18),
+                        ]),
+                      ),
                     ),
                 ]),
               ),

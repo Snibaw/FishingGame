@@ -217,8 +217,10 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Cales :** 2 h au départ, 12 h seulement pour le bateau le plus avancé au niveau maximum.
 - **Port (`lib/data/town.dart`, `lib/state/town.dart`, `lib/ui/town.dart`) :** une ville de dix lieux, ouverts par le
   niveau puis par les ascensions, plus le podium des boss. L'ancien Domaine y est : monuments, constellations et
-  compagnons ont leur bâtiment (dès 3 ascensions), les bassins sont dans l'aquarium et le
-  bathyscaphe à la cale abyssale. Un lieu se paie en or, garde tout à l'ascension, a trois
+  compagnons ont leur bâtiment (dès 3 ascensions). L'aquarium (3 ascensions) n'est pas un lieu à construire : on le
+  touche et on arrive sur ses bassins, sans or à récolter (Romain, 26/12 ; ceux qui avaient payé le bâtiment sont
+  remboursés). Le bathyscaphe a son île (10 ascensions, tout en bas du port une fois ouvert) et un raccourci dans
+  « Mondes » sur les abysses fermés. Une pastille rouge signale un bassin ou un bathyscaphe améliorable. Un lieu se paie en or, garde tout à l'ascension, a trois
   améliorations (plafond 10, plus 5 par ascension), et sa production suit les vingt dernières plongées. Une amélioration ou un marin ne changent que la suite : ce qui est déjà produit garde sa valeur. Un marin y donne
   au moins +50 %, le double dans son lieu préféré, et progresse dans son métier ; dix duos doublent la production.
   Cinq objectifs par lieu, puis un coffre. Une seule notification pour le port, quand tout est plein ; les autres préviennent d'un message ou d'une invitation

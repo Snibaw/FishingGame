@@ -96,6 +96,7 @@ class _VisitScreenState extends State<VisitScreen> with SingleTickerProviderStat
           bottom: 96 + pad.bottom,
           has: (x) => x.works ? v.levels.containsKey(x) : (x == Place.quai ? v.boats.isNotEmpty : true),
           spot: (s) => _spot(v, s),
+          bathyscaphe: v.ascensions >= TownSpot.bathyscaphe.ascensions,
         ),
       ),
       Positioned(
@@ -136,7 +137,7 @@ class _VisitScreenState extends State<VisitScreen> with SingleTickerProviderStat
               child: CustomPaint(
                 painter: SpotPainter(s,
                     flag: x != null && x.works ? TownFlag.of(v.total(x)) : null,
-                    state: built ? SpotState.open : SpotState.toBuild,
+                    state: x == null && v.ascensions < s.ascensions ? SpotState.closed : (built ? SpotState.open : SpotState.toBuild),
                     trophies: s == TownSpot.trophees ? v.trophies.take(3).toList() : const []),
               ),
             ),

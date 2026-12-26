@@ -2083,6 +2083,13 @@ class Player extends ChangeNotifier {
     return true;
   }
 
+  /// Un bassin peut être ouvert ou amélioré : la pastille rouge de l'aquarium au port.
+  bool get aquariumCanImprove => [for (var i = 0; i < aquariumMaxTanks; i++) i].any((i) {
+        final lv = aquariumLevels[i];
+        if (lv >= aquariumMaxLevel || blackNacre < aquariumNacreCost(i, lv)) return false;
+        return gold >= (lv == 0 ? tankUnlockCost(i) : tankUpgradeCost(i));
+      });
+
   Variant tankVariant(int i) {
     final id = (i >= 0 && i < aquariumMaxTanks) ? aquariumFish[i] : null;
     if (id == null) return Variant.normal;
@@ -2389,7 +2396,8 @@ class Player extends ChangeNotifier {
         SkinGoal.bathyscaphe => bathyscapheStage,
         SkinGoal.sardine => ((bestiary['sardine']?.variants.contains(Variant.shiny.name) ?? false) ? 1 : 0) +
             ((bestiary['sardine']?.mutations.contains(Mutation.zebre.name) ?? false) ? 1 : 0),
-        SkinGoal.fanionsOr => Place.values.where((x) => (town.places[x]?.total ?? 0) >= TownFlag.or.from).length,
+        SkinGoal.fanionsOr =>
+          Place.values.where((x) => (town.places[x]?.total ?? 0) >= TownFlag.or.from).length + (skinCounts['aquariumOr'] ?? 0),
         SkinGoal.monuments => Monument.values.fold(0, (n, m) => n + monumentLevel(m)),
         SkinGoal.apexTous => {...trophyApexBosses, ...apexBossesBeaten}.length,
         SkinGoal.plongees => dives,

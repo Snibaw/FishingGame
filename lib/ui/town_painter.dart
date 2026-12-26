@@ -21,7 +21,8 @@ enum TownSpot {
   // L'ancien Domaine : des bâtiments sans production, ouverts par les ascensions.
   monuments(null, 3),
   constellations(null, 3),
-  compagnons(null, 3);
+  compagnons(null, 3),
+  bathyscaphe(null, 10);
 
   const TownSpot(this.place, [this.ascensions = 0]);
   final Place? place;
@@ -32,6 +33,7 @@ enum TownSpot {
         monuments => 'Monuments',
         constellations => 'Constellations',
         compagnons => tr('Compagnons', 'Companions'),
+        bathyscaphe => 'Bathyscaphe',
         _ => place?.label ?? '',
       };
   static TownSpot of(Place p) => values.firstWhere((s) => s.place == p);

@@ -147,7 +147,7 @@ class Town {
   /// Ce que contient un lieu plein, à une constante près : sert à comparer avant et après un changement.
   double _room(TownPlace t) => switch (t.place) {
         Place.fumoir => maxMeals(t.level(TownUpgrade.stock)).toDouble(),
-        Place.casiers || Place.aquarium => mult(t) * hours(t),
+        Place.casiers => mult(t) * hours(t),
         _ => sqrt(mult(t)) * hours(t),
       };
 
@@ -312,15 +312,11 @@ class Town {
     return switch (t.place) {
       Place.casiers => {'scale': (diveScales * potDive * m * long * f).round()},
       Place.huitres => {'pearl': (oysterPearls * p.ascensionScaleMult * p.pearlGainMult * sqrt(m) * long * f).floor()},
-      Place.aquarium => {'coin': _cap(diveGold * aquariumDive * m * long * f * (1 + 0.1 * _tanks))},
       Place.atelier => {'shard': (workshopShards * sqrt(m) * long * f).floor()},
       Place.cale => {'black_nacre': (max(3, p.nacreRecord(nacreTownPart) * abyssNacre) * sqrt(m) * long * f).floor()},
       _ => const {},
     };
   }
-
-  /// Poissons exposés dans l'aquarium du joueur : chacun attire des visiteurs.
-  int get _tanks => p.aquariumFish.whereType<String>().length;
 
   /// Vide un lieu (ou le casier [i]). [doubled] : la qualité a doublé la récolte.
   ({Map<String, int> gains, bool doubled}) collect(TownPlace t, {int i = 0, DateTime? now, Random? rng}) {
@@ -505,6 +501,16 @@ class Town {
           (tr('Recrute 6 marins', 'Recruit 6 sailors'), sailors >= 6),
           (tr('Forme un duo dans un lieu', 'Form a duo in one place'), places.values.any((t) => duoOf(t) != null)),
         ];
+      case Place.aquarium:
+        final tanks = p.aquariumLevels.where((l) => l > 0).length;
+        final shown = p.aquariumFish.whereType<String>().length;
+        return [
+          (tr('Ouvre un bassin', 'Open a tank'), tanks >= 1),
+          (tr('Mets un poisson dans un bassin', 'Put a fish in a tank'), shown >= 1),
+          (tr('Ouvre 3 bassins', 'Open 3 tanks'), tanks >= 3),
+          (tr('Monte un bassin au niveau 5', 'Raise a tank to level 5'), p.aquariumLevels.any((l) => l >= 5)),
+          (tr('Expose 5 poissons', 'Show 5 fish'), shown >= 5),
+        ];
       case Place.phare:
         return [
           for (final n in const [1, 3, 8, 20, 50])
@@ -598,6 +604,25 @@ class Town {
         },
       };
 
+  /// L'aquarium n'est plus un bâtiment : sa construction et ses améliorations sont rendues, au tarif du monde en
+  /// cours. Il n'est plus réécrit dans la partie, qui n'est donc remboursée qu'une fois ; ses marins sont libres.
+  void _refundAquarium(List<dynamic> levels) {
+    var gold = _cap(oldAquariumPrice.toDouble() * p.worldCostMult).toDouble();
+    var total = 0;
+    for (final (i, n) in levels.indexed.take(TownUpgrade.values.length)) {
+      final u = TownUpgrade.values[i], top = (n as num).toInt().clamp(0, TownUpgrade.maxLevel);
+      total += top;
+      for (var lv = 0; lv < top; lv++) {
+        gold += _cap(u.costFor(oldAquariumPrice, lv) * p.worldCostMult);
+        p.pearls += u.pearlsAt(lv);
+        p.blackNacre += u.nacreAt(lv);
+      }
+    }
+    p._addGold(_cap(gold), countTotal: false);
+    // Son fanion d'or compte toujours pour le bateau qui en demande.
+    if (total >= TownFlag.or.from) p.skinCounts['aquariumOr'] = 1;
+  }
+
   void fromJson(Map<String, dynamic>? j) {
     places.clear();
     visits.clear();
@@ -621,6 +646,7 @@ class Town {
     final now = _ms();
     map('l').forEach((k, v) {
       final x = named(Place.values, k);
+      if (x == Place.aquarium && v is Map<String, dynamic>) _refundAquarium(list(v['n']));
       if (x == null || !x.works || v is! Map<String, dynamic>) return;
       final t = places[x] = TownPlace(x, now);
       for (final (i, s) in list(v['s']).indexed.take(t.since.length)) {

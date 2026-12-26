@@ -290,7 +290,7 @@ class Sprites {
   static final Map<String, ui.Image> town = {};
   static Future<void>? _town;
   static Future<void> loadTown() => _town ??= Future.wait([
-        for (final n in const ['quai', 'casiers', 'criee', 'auberge', 'phare', 'fumoir', 'huitres', 'aquarium', 'atelier', 'cale', 'trophees', 'voyage', 'monuments', 'constellations', 'compagnons', 'chantier', 'passants'])
+        for (final n in const ['quai', 'casiers', 'criee', 'auberge', 'phare', 'fumoir', 'huitres', 'aquarium', 'atelier', 'cale', 'trophees', 'voyage', 'monuments', 'constellations', 'compagnons', 'bathyscaphe', 'chantier', 'passants'])
           _image('assets/sprites/town/$n.webp').then((i) {
             if (i != null) town[n] = i;
           }),

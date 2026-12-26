@@ -13,7 +13,7 @@ enum Place {
   phare(Tr('Le phare', 'The lighthouse'), 'chest', level: 20),
   fumoir(Tr('Le fumoir', 'The smokehouse'), 'fish', ascensions: 1, price: 100000, hours: 1, maxHours: 1),
   huitres(Tr('Le parc à huîtres', 'The oyster beds'), 'pearl', ascensions: 2, price: 200000, hours: 4, maxHours: 12),
-  aquarium(Tr('L\'aquarium', 'The aquarium'), 'coin', ascensions: 3, price: 400000, hours: 3, maxHours: 12),
+  aquarium(Tr('L\'aquarium', 'The aquarium'), 'coin', ascensions: 3),
   atelier(Tr('L\'atelier de cartes', 'The card workshop'), 'card', ascensions: 5, price: 15000000, hours: 6, maxHours: 12),
   cale(Tr('La cale abyssale', 'The abyssal dock'), 'black_nacre', ascensions: 15, price: 10000000000, hours: 6, maxHours: 12);
 
@@ -33,7 +33,8 @@ enum Place {
   /// Heures pour être plein, au premier niveau de stock et au dernier. Jamais plus de 12 h.
   final double hours, maxHours;
 
-  /// Un lieu qu'on construit et qu'on améliore. Le quai a ses bateaux, l'auberge ses marins, le phare ses excursions.
+  /// Un lieu qu'on construit et qu'on améliore. Le quai a ses bateaux, l'auberge ses marins, le phare ses excursions,
+  /// l'aquarium ses bassins.
   bool get works => price > 0;
 
   String get unlockText => ascensions > 0
@@ -73,7 +74,8 @@ enum TownUpgrade {
   static double productionMult(int level) => 1 + 2 * curve(level);
   static double doubleChance(int level) => 0.5 * curve(level);
 
-  double costAt(Place p, int level) => p.price * 0.25 * (this == production ? 1.2 : 1) * pow(1.22, level);
+  double costAt(Place p, int level) => costFor(p.price, level);
+  double costFor(int price, int level) => price * 0.25 * (this == production ? 1.2 : 1) * pow(1.22, level);
 
   /// Des perles tous les 5 niveaux, de la nacre noire à partir du niveau 50.
   int pearlsAt(int level) => (level + 1) % 5 == 0 ? 10 + 2 * (level + 1) : 0;
@@ -116,9 +118,9 @@ const sailorPlace = <String, Place>{
   'marin_conteuse': Place.fumoir,
   'marin_perliere': Place.huitres,
   'marin_dresseur': Place.huitres,
-  'marin_soigneuse': Place.aquarium,
-  'marin_ligne': Place.aquarium,
-  'marin_apprentie': Place.aquarium,
+  'marin_soigneuse': Place.fumoir,
+  'marin_ligne': Place.fumoir,
+  'marin_apprentie': Place.huitres,
   'marin_cartographe': Place.atelier,
   'marin_joueur': Place.atelier,
   'marin_second': Place.atelier,
@@ -153,7 +155,9 @@ enum Duo {
 /// Gains d'un lieu sans amélioration ni marin, en « plongées moyennes » du joueur.
 const potDive = 0.1; // écailles, par casier
 const orderDive = 0.12; // or, par commande
-const aquariumDive = 0.08; // or, quand il est plein à 3 h
+
+/// L'aquarium était un bâtiment qui rapportait de l'or : ce prix sert à rembourser ceux qui l'avaient construit.
+const oldAquariumPrice = 400000;
 
 /// Commandes en attente au plus : 3, puis une de plus tous les 25 niveaux de stock.
 int maxOrders(int stock) => 3 + min(2, stock ~/ 25);
