@@ -118,7 +118,11 @@ class DiveBoosts {
   }
 
   /// Un boss ne surgit pas pendant une accélération, ni tant qu'un passage est devant ou autour de l'hameçon.
-  bool get holdsBoss => busy || g._ghost || paths.any((p) => !p.done && p.bottom > g.hookY && p.top < g.camY + g.size.y * 1.35);
+  /// Ni tant qu'un reste de lave éteinte est à l'écran : il passerait devant sans s'en soucier.
+  bool get holdsBoss =>
+      busy ||
+      g._ghost ||
+      paths.any((p) => !p.done && p.bottom > g.hookY && p.top < g.camY + g.size.y * 1.35 || p.lostAt >= 0 && p.bottom > g.camY);
 
   /// Ce portail ou ce trou noir peut-il nous emmener ? Sinon il ne se montre pas et n'attire pas : face à un boss
   /// ou près d'une limite de profondeur, il n'aurait rien fait.
@@ -461,8 +465,11 @@ class DiveBoosts {
   bool _addFork(double y, double v) {
     final bottom = min(y + v * 6, _limit - 4 * ppm);
     if (bottom - y < 18 * ppm) return false;
-    final p = BoostPath(PathKind.couloir, y, bottom, _w * 0.85 - 4, 10, 20 * ppm, 0, _w * 0.13);
+    // Étroit : à droite il n'y a rien à faire, la place va aux poissons de gauche (Romain, 26/12).
+    final p = BoostPath(PathKind.couloir, y, bottom, _w * 0.9 - 4, 10, 20 * ppm, 0, _w * 0.08);
     paths.add(p);
+    // Ni oursin ni autre danger entre les deux murs.
+    g.hazards.removeWhere((h) => h.y > y - 60 && h.y < bottom + 30);
     for (var i = 1; i <= 2; i++) {
       final yy = y + (bottom - y) * i / 3;
       g.chests.add(Chest(ChestTier.bouteille, _w * (0.1 + 0.45 * _rng.nextDouble()), yy));
@@ -577,9 +584,12 @@ class DiveBoosts {
           g._breakCombo();
           g.bumpFlash = 0.45;
           g.flash = max(g.flash, 0.3);
+          // Le couloir éteint s'arrête juste sous l'écran, sans que la coupure se voie (le fondu du bout reste dessous).
           cur
             ..lostAt = g.clock
-            ..lostY = y;
+            ..lostY = y
+            ..bottom = min(cur.bottom, g.camY + g.size.y + _fadeLen);
+          g.chests.removeWhere((c) => c.tier == ChestTier.perleFeu && !c.taken && c.y > g.camY + g.size.y);
           g._spawnFloater(tr('Brûlé !', 'Burned!'), g.hookX, y - 28, const Color(0xFFFF7043), big: true);
           Feel.heavy();
           Feel.play(Sfx.rebond);
