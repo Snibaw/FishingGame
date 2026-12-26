@@ -43,6 +43,7 @@ import '../state/dive_setup.dart';
 import '../state/player.dart';
 import '../game/notifier.dart';
 import 'dive_screen.dart';
+import 'world_show.dart';
 import 'town.dart';
 import 'road.dart';
 import 'dive_report.dart';
@@ -317,6 +318,25 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final won = player.recordWeekly(points);
     await showWeeklyResult(context, player, points: points, before: before, won: won);
     if (mounted) await _pickPendingCards();
+  }
+
+  /// Le choix du monde, puis, la première fois qu'on arrive dans un monde, sa découverte.
+  Future<void> _worlds() async {
+    final from = player.world;
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    await showWorldsSheet(context, player);
+    final to = player.world;
+    if (!mounted || to == from) return;
+    final seen = prefs.getStringList('mondes_vus') ?? [];
+    await prefs.setStringList('mondes_vus', {...seen, '$from', '$to'}.toList());
+    if (!mounted || seen.contains('$to')) return;
+    final hour = DateTime.now().hour + DateTime.now().minute / 60;
+    await showWorldShow(context,
+        from: from,
+        to: to,
+        name: Player.worldNames[to],
+        sea: (world, t, surge) => _SeaPainter(t, hour: hour, fleet: player.fleet.length, world: world, surge: surge));
   }
 
   /// Le groupe de coop attend la fin de la pêche (et de son bilan) pour ouvrir son écran.
@@ -882,7 +902,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     icon: 'globe',
                                     label: tr('Mondes', 'Worlds'),
                                     pulse: _waves,
-                                    onTap: () => showWorldsSheet(context, player),
+                                    onTap: _worlds,
                                   ),
                                   const SizedBox(height: 10),
                                 ],
@@ -1590,7 +1610,10 @@ class _RoundAction extends StatelessWidget {
 /// Décor de la surface (style réaliste) : ciel, montagnes, barque, et la mer vue en coupe
 /// avec ses rayons de lumière, quelques poissons et le fond.
 class _SeaPainter extends CustomPainter {
-  _SeaPainter(this.t, {this.hour = 12, this.fleet = 0, this.record = 0, this.world = 0});
+  _SeaPainter(this.t, {this.hour = 12, this.fleet = 0, this.record = 0, this.world = 0, this.surge = 0});
+
+  /// Le bateau qui file vers un nouveau monde (0 à 1).
+  final double surge;
 
   /// Monde choisi : la mer préhistorique a son ciel de volcans et ses propres poissons.
   final int world;
@@ -1697,8 +1720,8 @@ class _SeaPainter extends CustomPainter {
     );
 
     // Barque, et le fil qui descend jusqu'à l'hameçon.
-    final boatC = Offset(w / 2 - (Sprites.boat != null ? 50 : 0), horizon + sin(t * 1.6) * 2);
-    final tip = drawBoat(canvas, boatC, tilt: sin(t) * 0.02, time: t);
+    final boatC = Offset(w / 2 - (Sprites.boat != null ? 50 : 0) + surge * 40, horizon + sin(t * 1.6) * 2 * (1 + surge * 3));
+    final tip = drawBoat(canvas, boatC, tilt: sin(t) * 0.02 - surge * .07, time: t);
     final hookP = Offset(tip.dx + 6 + sin(t * 0.8) * 6, horizon + (h - horizon) * 0.42);
     canvas.drawLine(tip, hookP, Paint()..color = const Color(0xBBFFFFFF)..strokeWidth = 1.1);
     drawHook(canvas, hookP - hookEye);
