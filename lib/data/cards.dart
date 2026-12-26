@@ -246,12 +246,12 @@ const List<CardDef> allCards = [
       Tr('Fait apparaître sous l\'hameçon un banc de {v} poissons dorés.', 'Summons a shoal of {v} golden fish below the hook.'), v: [5, 7, 9], uses: [1, 1, 2], delay: 60),
 
   // La seconde mythique (idée d'un ami de Romain) : un filet géant qui prend tout ce qui est à l'écran.
-  // {v} n'est pas affiché : c'est le bonus d'or, en pourcentage, sur ce que le filet remonte.
+  // v : chance (%) qu'un poisson pris sans mutation en reçoive une ; w : de même pour les variantes.
   CardDef('filet_titan', Tr('Filet titan', 'Titan Net'), CardFamily.pouvoir, CardRarity.mythique, Tr.same(''), steps: [
     Tr('Une fois par plongée, un filet géant attrape tous les poissons à l\'écran, même au-delà de tes crochets. Ferre ensuite le plus coriace : raté, tu perds tout. Sans effet sur les boss.', 'Once per dive, a giant net catches every fish on screen, even beyond your hooks. Then reel in the toughest one: miss it and you lose everything. No effect on bosses.'),
-    Tr('+10 % d\'or sur tout ce que le filet remonte.', '+10% gold on everything the net brings up.'),
-    Tr('+25 % d\'or sur tout ce que le filet remonte.', '+25% gold on everything the net brings up.'),
-  ], v: [0, 10, 25], minAscension: 20),
+    Tr('Dans le filet, chaque poisson sans mutation a 25 % de chance d\'en recevoir une.', 'In the net, each fish without a mutation has a 25% chance to gain one.'),
+    Tr('Dans le filet, chaque poisson a 25 % de chance de recevoir une mutation et 25 % de chance de recevoir une variante, s\'il n\'en a pas déjà.', 'In the net, each fish has a 25% chance to gain a mutation and a 25% chance to gain a variant, if it has none yet.'),
+  ], v: [0, 25, 25], w: [0, 0, 25], minAscension: 20),
 
   // --- Marins : pêche de la flotte ---
   CardDef('marin_mousse', Tr('Le mousse', 'The Cabin Boy'), CardFamily.marin, CardRarity.commune,

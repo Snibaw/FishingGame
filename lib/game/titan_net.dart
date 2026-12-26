@@ -23,8 +23,9 @@ extension TitanNet on DiveGame {
   // Chez un spectateur, la liste n'est pas connue : une taille moyenne.
   double get _netRadius => _netPrey.isEmpty ? 90 : min(size.x * 0.36, 34 + 13 * sqrt(_netPrey.length));
 
-  /// Lance le filet sur tout ce qui est à l'écran ; faux s'il n'y a rien à prendre. [gold] : bonus d'or en %.
-  bool _castNet(double gold) {
+  /// Lance le filet sur tout ce qui est à l'écran ; faux s'il n'y a rien à prendre. [mutation] et [variant] : la chance
+  /// de chaque poisson sans l'une ou sans l'autre d'en recevoir une.
+  bool _castNet(double mutation, double variant) {
     final prey = [
       for (final f in fishes)
         if (!f.s.boss &&
@@ -41,7 +42,9 @@ extension TitanNet on DiveGame {
     _netPrey
       ..clear()
       ..addAll(prey);
-    _netGoldMult = 1 + gold / 100;
+    _netMutation = mutation;
+    _netVariant = variant;
+    _netLucky.clear();
     _netT = 0;
     _showBanner(tr('FILET TITAN !', 'TITAN NET!'), _netEnd, const Color(0xFFFFD166));
     Feel.play(Sfx.legendaire);
@@ -64,6 +67,7 @@ extension TitanNet on DiveGame {
       Feel.play(Sfx.coffre);
       Feel.heavy();
       flash = 0.6;
+      _netBless();
     }
     // Une fois le filet passé sur eux, les poissons sont ramenés vers l'hameçon.
     final k = Curves.easeInOutCubic.transform(((_netT - _netRise * 0.7) / (_netClose - _netRise * 0.7)).clamp(0.0, 1.0));
@@ -77,6 +81,30 @@ extension TitanNet on DiveGame {
     if (_netT >= _netEnd) _haulNet();
   }
 
+  /// Le filet se referme : des mutations et des variantes apparaissent, avec les proportions habituelles du jeu.
+  /// Un poisson qui en a déjà une la garde, sans nouveau tirage.
+  void _netBless() {
+    var mutations = 0, variants = 0;
+    for (final (f, _) in _netPrey) {
+      if (f.mutation == Mutation.aucune && rng.nextDouble() < _netMutation) {
+        f.mutation = Mutation.rollSure(rng);
+        f.len = (f.len * f.mutation.sizeMult).clamp(14.0, size.x * 0.6);
+        mutations++;
+        _netLucky.add(f);
+      }
+      if (f.variant == Variant.normal && rng.nextDouble() < _netVariant) {
+        f.variant = Variant.rollSure(rng);
+        variants++;
+        _netLucky.add(f);
+      }
+    }
+    if (_netLucky.isEmpty) return;
+    Feel.play(Sfx.rarete);
+    void shout(String text, double dy) => _floaters.add(_Floater(text, size.x / 2, camY + size.y * 0.22 + dy, const Color(0xFFFFD166), big: true));
+    if (mutations > 0) shout(tr('$mutations mutation${mutations > 1 ? 's' : ''} !', '$mutations mutation${mutations > 1 ? 's' : ''}!'), 0);
+    if (variants > 0) shout(tr('$variants variante${variants > 1 ? 's' : ''} !', '$variants variant${variants > 1 ? 's' : ''}!'), 26);
+  }
+
   /// Tout ce que le filet a pris passe sur la ligne, puis on ferre le plus coriace.
   void _haulNet() {
     _netT = -1;
@@ -88,9 +116,7 @@ extension TitanNet on DiveGame {
       _take(f, quiet: true);
     }
     _netPrey.clear();
-    for (final f in caughtFish) {
-      f.netGold = _netGoldMult;
-    }
+    _netLucky.clear();
     hookCooldown = 0.8;
     bumpTimer = 0.8;
     _startFinalReel();
@@ -133,6 +159,8 @@ extension TitanNet on DiveGame {
     for (final (f, _) in _netPrey) {
       drawFish(canvas, f.s, Offset(f.x, f.y - camY),
           length: f.len * (1 - 0.3 * close), dir: f.dir, wobble: f.wobble, variant: f.variant, mutation: f.mutation);
+      // Une étoile sur ceux que le filet vient de changer.
+      if (_netLucky.contains(f)) _drawNewStar(canvas, Offset(f.x, f.y - camY - f.h * 0.5 - 8));
     }
 
     final r = _netRadius;

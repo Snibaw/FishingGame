@@ -322,9 +322,6 @@ class SwimmingFish {
   /// Ammonite rentrée dans sa coquille (secondes restantes).
   double closedT = 0;
 
-  /// Remonté par le Filet titan : multiplicateur d'or seul (pas d'XP).
-  double netGold = 1;
-
   /// L'hameçon n'est pas encore ressorti depuis son coup sur la carapace : un contact ne vaut qu'un coup.
   bool tapping = false;
 
@@ -394,7 +391,6 @@ class SwimmingFish {
     shell = 0;
     crack = 0;
     closedT = 0;
-    netGold = 1;
     tapping = false;
     cocoon = null;
     carrier = null;
@@ -723,10 +719,12 @@ class DiveGame extends FlameGame {
   double nextSpawnY = 0;
   SwimmingFish? hooked;
 
-  /// Filet titan : temps écoulé de l'animation (-1 : pas de filet), ce qu'il est en train de prendre, son bonus
-  /// d'or, et « la prise est dans un filet » jusqu'à la fin de la plongée.
-  double _netT = -1, _netGoldMult = 1;
+  /// Filet titan : temps écoulé de l'animation (-1 : pas de filet), ce qu'il est en train de prendre, ses chances de
+  /// donner une mutation et une variante, les poissons qui en ont reçu une, et « la prise est dans un filet »
+  /// jusqu'à la fin de la plongée.
+  double _netT = -1, _netMutation = 0, _netVariant = 0;
   final List<(SwimmingFish, Offset)> _netPrey = [];
+  final Set<SwimmingFish> _netLucky = {};
   bool _netBag = false;
 
   /// Poissons déjà ferrés pendant cette plongée (plusieurs avec les cartes de crochets).
@@ -1205,7 +1203,7 @@ class DiveGame extends FlameGame {
         if (phase != DivePhase.descending) return nothing(tr('Seulement à la descente', 'Only on the way down'));
         if (_doubling != null) return nothing(tr('Quitte ou double en cours', 'Double or nothing in progress'));
         if (boosts.busy || _alertT >= 0 || _shark >= 0 || _fastDropT < _fastDropDur) return nothing(tr('Pas maintenant', 'Not now'));
-        if (!_castNet(v)) return nothing(tr('Aucun poisson en vue', 'No fish in sight'));
+        if (!_castNet(v / 100, slot.card.wAt(slot.level) / 100)) return nothing(tr('Aucun poisson en vue', 'No fish in sight'));
       case 'coup_filet':
         var n = 0;
         for (final c in chests) {
@@ -1517,8 +1515,8 @@ class DiveGame extends FlameGame {
                 if (f.twin > 0 && f.s.boss)
                   HookedFish(f.s, f.variant, f.mutation, f.mult * twinBossGold(f.twin), f.mult * twinBossXp(f.twin))
                 else
-                  HookedFish(f.s, f.variant, f.mutation, f.mult * f.netGold, f.mult),
-                if (f.twin > 0 && !f.s.boss) HookedFish(f.s, f.variant, f.mutation, f.mult * f.netGold, f.mult),
+                  HookedFish(f.s, f.variant, f.mutation, f.mult),
+                if (f.twin > 0 && !f.s.boss) HookedFish(f.s, f.variant, f.mutation, f.mult),
               ],
             ],
             chestBonus: chestBonus,
