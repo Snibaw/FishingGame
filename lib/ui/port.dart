@@ -15,6 +15,7 @@ import 'sheets.dart' show showCardDetail;
 import 'theme.dart';
 import 'anims.dart';
 import 'buy_fx.dart';
+import 'arrivals.dart';
 import 'road.dart' show showChestOpening;
 
 /// Le quai : la flotte.
@@ -85,7 +86,7 @@ class _PortState extends State<_Port> {
             }),
           ],
           const SizedBox(height: 12),
-          for (final t in BoatType.values) _BoatCard(player: p, type: t),
+          for (final t in BoatType.values) _BoatCard(key: ValueKey(t), player: p, type: t),
         ],
       ),
     );
@@ -109,7 +110,7 @@ String durationText(Duration d) {
 }
 
 class _BoatCard extends StatelessWidget {
-  const _BoatCard({required this.player, required this.type});
+  const _BoatCard({super.key, required this.player, required this.type});
 
   final Player player;
   final BoatType type;
@@ -118,12 +119,12 @@ class _BoatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final owned = player.fleet[type];
     final unlocked = player.boatUnlocked(type);
-    return Container(
+    return BoatArrival(owned: owned != null, builder: (context, t) => Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: Sea.cream,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: owned != null && player.boatFill(owned) >= 1 ? Sea.coral : Sea.border, width: 3),
+        border: Border.all(color: t > .9 ? Sea.gold : (owned != null && player.boatFill(owned) >= 1 ? Sea.coral : Sea.border), width: 3),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         // Le bateau sur l'eau ; pas encore à toi, il attend dans la brume.
@@ -132,11 +133,11 @@ class _BoatCard extends StatelessWidget {
           child: SizedBox(
             height: 112,
             child: CustomPaint(
-              painter: _QuayPainter(misty: owned == null),
-              foregroundPainter: _QuayPainter(misty: owned == null, front: true),
-              child: Row(children: [
+              painter: _QuayPainter(misty: owned == null || t >= 0 && t < .35),
+              foregroundPainter: _QuayPainter(misty: owned == null || t >= 0 && t < .35, front: true),
+              child: CustomPaint(foregroundPainter: ArrivalPainter(t), child: Row(children: [
                 const SizedBox(width: 12),
-                Opacity(opacity: unlocked ? 1 : 0.35, child: BoatPicture(type: type, width: 132)),
+                Opacity(opacity: unlocked ? 1 : 0.35, child: boatSlide(t, BoatPicture(type: type, width: 132))),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Padding(
@@ -157,7 +158,7 @@ class _BoatCard extends StatelessWidget {
                     ]),
                   ),
                 ),
-              ]),
+              ])),
             ),
           ),
         ),
@@ -182,7 +183,7 @@ class _BoatCard extends StatelessWidget {
           ]),
         ),
       ]),
-    );
+    ));
   }
 }
 

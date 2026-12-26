@@ -16,6 +16,7 @@ import 'theme.dart';
 import 'anims.dart';
 import 'buy_fx.dart';
 import 'bathy_show.dart';
+import 'arrivals.dart';
 
 String _fmt(num n) => shortNumber(n.round());
 
@@ -1466,9 +1467,23 @@ class _CompanionsScreen extends StatefulWidget {
   State<_CompanionsScreen> createState() => _CompanionsScreenState();
 }
 
-class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerProviderStateMixin {
+class _CompanionsScreenState extends State<_CompanionsScreen> with TickerProviderStateMixin {
   late final AnimationController _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 3200))..repeat();
   Mascot _view = Mascot.mouette;
+
+  /// La scène d'adoption, et l'instant déjà joué.
+  late final AnimationController _adopt = AnimationController(vsync: this, duration: const Duration(milliseconds: 3400))..addListener(_adoptTick);
+  double _adoptAt = 0;
+
+  void _adoptTick() {
+    final t = _adopt.value * AdoptShow.length;
+    AdoptShow.sounds(context, _adoptAt, t);
+    if (_adoptAt < 1.4 && t >= 1.4) {
+      final size = MediaQuery.sizeOf(context);
+      Fx.at(context, Offset(size.width / 2, size.height * .28), (s, p) => s.confetti(p, 55));
+    }
+    _adoptAt = t;
+  }
 
   @override
   void initState() {
@@ -1479,6 +1494,7 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
   @override
   void dispose() {
     _anim.dispose();
+    _adopt.dispose();
     super.dispose();
   }
 
@@ -1553,7 +1569,10 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                             ),
                           ),
                         ),
-                        SizedBox(
+                        AdoptShow(
+                          anim: _adopt,
+                          kind: switch (_view) { Mascot.phoque || Mascot.cachalot || Mascot.narval => 0, Mascot.crabe || Mascot.pieuvre => 1, _ => 2 },
+                          child: SizedBox(
                           width: 220,
                           height: 220,
                           child: ColorFiltered(
@@ -1566,6 +1585,7 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                               errorBuilder: (_, _, _) => _mascotFallback(_view, 110),
                             ),
                           ),
+                        ),
                         ),
                         if (!unlocked)
                           Container(
@@ -1647,7 +1667,12 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                               can: () => p.mascotLevel(_view) < Mascot.maxLevel && p.gold >= p.mascotCost(_view) && p.blackNacre >= p.mascotNacre(_view),
                               act: () {
                                 Feel.play(Sfx.pieces);
+                                final first = p.mascotLevel(_view) == 0;
                                 p.buyOrUpgradeMascot(_view);
+                                if (first && p.mascotLevel(_view) > 0) {
+                                  _adoptAt = 0;
+                                  _adopt.forward(from: 0);
+                                }
                               },
                               builder: (onTap) => PopButton.icon(
                               style: FilledButton.styleFrom(backgroundColor: Sea.coral, foregroundColor: Colors.white),
@@ -1686,6 +1711,7 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with SingleTickerP
                         child: GestureDetector(
                           onTap: () {
                             Feel.play(Sfx.clic);
+                            _adopt.reset();
                             setState(() => _view = m);
                           },
                           child: Container(
