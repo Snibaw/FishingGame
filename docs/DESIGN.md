@@ -158,9 +158,9 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   Courants, grottes et lave, qu'on ne peut pas vraiment contourner : **un seul par plongée, jamais avant 1000 m**, tiré
   dans l'une de trois tranches (1000-2000, 2000-3000, 3000-4000 m) sans qu'on sache laquelle (Romain, 26/12).
   Un débutant les découvre une par une (niveaux 2, 4, 7 et 9). Dès le niveau 6, la mer se sépare parfois en deux chemins :
-  à gauche un passage plein de poissons, à droite un couloir étroit et rapide.
+  à gauche un passage plein de poissons, à droite un couloir étroit et rapide, sans aucun danger.
   Le géant nous prend quand on touche son dessin, avec une bonne marge (on peut passer à côté), puis il suffit de garder le doigt sur lui. Une paroi de lave touchée
-  éteint le couloir (sauf bouclier).
+  éteint le couloir (sauf bouclier), qui s'arrête juste sous l'écran ; le boss attend qu'il soit passé.
 - **Mer vivante :** à l'arrière-plan, de grands paysages lointains et des animaux qui passent, tous les 200 à 500 m au hasard, jamais l'un des 2 derniers vus (`assets/sprites/decor`,
   `lib/game/zone_decor.dart`). Rien au second plan ni collé aux bords : Romain trouve ces morceaux petits, répétitifs et coupés, et pas de décor dessiné en code. En descendant, une fois sur deux un banc à traverser sans le toucher (chaque banc réussi attire un
   poisson rare), l'autre fois une rencontre à choix sans menu : trésor entouré d'oursins ou poisson rare escorté
