@@ -208,7 +208,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 27;
+  static const saveFormat = 28;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -3056,6 +3056,16 @@ class Player extends ChangeNotifier {
     return streakDay;
   }
 
+  /// Une série revenue au jour 1 après le jour 7, avant la série sans fin : il lui manque 7 jours.
+  /// La partie ne garde pas la date de début : seule une très grosse partie (500 plongées) dont le petit compteur
+  /// est reparti à partir du 24/12 est reconnue, pour ne pas offrir 7 jours à un joueur vraiment au jour 3.
+  static bool _streakLooped(int day, String last, int dives) {
+    final d = last.split('-').map(int.tryParse).toList();
+    if (day < 1 || dives < 500 || d.length != 3 || d.contains(null)) return false;
+    final since = DateTime.utc(d[0]!, d[1]!, d[2]!).difference(DateTime.utc(2026, 12, 24)).inDays;
+    return since >= 0 && since <= 7 && day <= since + 1;
+  }
+
   /// Le cadeau d'un jour de la série, tel que ce joueur le recevrait.
   StreakGift streakGift(int day) => StreakGift.forDay(day, milestones: day > streakBest);
 
@@ -3812,6 +3822,7 @@ class Player extends ChangeNotifier {
           'sd': streakDay,
           'sb': streakBest,
           'sl': _streakLast,
+          'sf': true,
           'cp': carnetStep,
         },
         'defis': {
@@ -4257,6 +4268,11 @@ class Player extends ChangeNotifier {
     // Une partie d'avant le jour 8 : les jours déjà atteints comptent comme ramassés.
     streakBest = ach?['sb'] as int? ?? streakDay;
     _streakLast = ach?['sl'] as String? ?? '';
+    // Une seule fois par partie : la marque « sf » part avec la sauvegarde, en ligne aussi.
+    if (ach != null && ach['sf'] != true && _streakLooped(streakDay, _streakLast, j['dives'] as int? ?? 0)) {
+      streakDay += 7;
+      streakBest = max(streakBest, streakDay);
+    }
     carnetStep = ach?['cp'] as int? ?? 0;
     history
       ..clear()
