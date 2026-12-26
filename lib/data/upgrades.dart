@@ -385,6 +385,14 @@ class DiveStats {
   /// Plafond strict de vitesse de descente (demande joueur : 14–16 m/s max).
   static const double maxDescentSpeed = 15.5;
 
+  /// Air d'une plongée au niveau [level] de Poumons, sans les cartes : 7 s par niveau jusqu'au 10, puis 5 s.
+  static double lungAir(int level) => 18.0 + 5.0 * level + 2.0 * min(level, 10);
+
+  /// Vitesse de descente au niveau [level] de Plomb, sans les cartes ni le plafond : 0,55 m/s par niveau jusqu'au 15,
+  /// puis 0,33. Jamais moins que 0,44 m/s par niveau (les surcharges au-delà du 30).
+  static double sinkerSpeed(int level) =>
+      max(4.0 + 0.55 * min(level, 15) + 0.33 * max(0, level - 15), 4.0 + 0.44 * level);
+
   /// Les cartes possédées ([cards]) s'ajoutent aux améliorations de la canne.
   factory DiveStats.fromLevels(Map<Upgrade, int> levels,
       [Set<String> cards = const {},
@@ -442,8 +450,8 @@ class DiveStats {
     final harponLv = l(Upgrade.harponOs);
     return DiveStats(
       hydro: 0.04 * l(Upgrade.hydrodynamisme),
-      diveTime: 18.0 + 5.0 * l(Upgrade.poumons) + c.extraDiveTime,
-      descentSpeed: min(maxDescentSpeed, (4.0 + 0.44 * l(Upgrade.plomb)) * c.descentMult),
+      diveTime: lungAir(l(Upgrade.poumons)) + c.extraDiveTime,
+      descentSpeed: min(maxDescentSpeed, sinkerSpeed(l(Upgrade.plomb)) * c.descentMult),
       follow: 5.0 + 1.1 * l(Upgrade.moulinet),
       lightRadius: (170.0 + 28 * l(Upgrade.lanterne)) * c.lightMult,
       reelZone: world == 1

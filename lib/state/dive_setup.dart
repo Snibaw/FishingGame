@@ -178,7 +178,7 @@ extension DiveSetup on Player {
     }
     // La vitesse de descente est plafonnée : ce qui dépasse devient un peu d'or.
     final descMult = 1 + cb.descentPct / 100;
-    final wish = (4.0 + 0.44 * levelOf(Upgrade.plomb)) * fx.descentMult * (1 + 0.03 * currentRodOvercharge) * descMult;
+    final wish = DiveStats.sinkerSpeed(levelOf(Upgrade.plomb)) * fx.descentMult * (1 + 0.03 * currentRodOvercharge) * descMult;
     final cap = DiveStats.maxDescentSpeed + st.leadOvercharge * 0.4;
     if (wish > cap) sell *= 1 + min(1.0, 0.25 * (wish / cap - 1));
     fx.masteredVariants = {
