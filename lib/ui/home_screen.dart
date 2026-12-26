@@ -561,7 +561,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     await _pickPendingCards();
     await _dailyGift();
     await _pickAscensionCard();
-    if (again && mounted) await _goDive();
+    if (results.any((c) => c.species.boss)) _bossWon = true;
+    if (again && mounted) {
+      await _goDive();
+    } else if (mounted) {
+      await _askRating();
+    }
   }
 
   /// Le prochain but montré au bilan : le boss qui attend un peu plus bas, sinon le but de l'accueil.
@@ -576,13 +581,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     return _goal();
   }
 
-  /// La canne ; au retour, si elle a été améliorée, le capitaine peut demander une note.
-  Future<void> _upgrades() async {
-    int rod() => player.canne.values.fold(0, (a, n) => a + n) + player.rodOvercharge[player.world];
-    final before = rod();
-    await showUpgradesSheet(context, player);
-    player.markUpgradesSeen();
-    if (rod() <= before || !await Rating.due()) return;
+  /// Un boss vient d'être battu : le capitaine peut demander une note au retour sur l'accueil.
+  bool _bossWon = false;
+
+  Future<void> _askRating() async {
+    final won = _bossWon;
+    _bossWon = false;
+    if (!won || player.ascensions < 1 || !await Rating.due()) return;
     if (!mounted || _diving || ModalRoute.of(context)?.isCurrent != true) return;
     await Rating.asked();
     if (mounted) await showCaptainRating(context);
@@ -939,7 +944,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     label: tr('Améliorer', 'Upgrades'),
                                     highlight: player.isNew(Feature.canne),
                                     pulse: _waves,
-                                    onTap: () => _open(Feature.canne, _upgrades),
+                                    onTap: () => _open(Feature.canne, () async {
+                                      await showUpgradesSheet(context, player);
+                                      player.markUpgradesSeen();
+                                    }),
                                   ),
                               ],
                             ),
