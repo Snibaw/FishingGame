@@ -51,7 +51,8 @@ class Push {
     final account = online.token;
     // Réglages pas encore lus : on n'envoie pas des « oui » que le joueur a peut-être retirés.
     if (kIsWeb || _busy || !_loaded || account == null) return;
-    final wanted = {'team': team, 'dm': dm, 'invite': invite, 'lang': Lang.en ? 'en' : 'fr'};
+    // « v » : ce jeu lit l'expéditeur sous « who » (server/src/push.js).
+    final wanted = {'team': team, 'dm': dm, 'invite': invite, 'lang': Lang.en ? 'en' : 'fr', 'v': 2};
     final key = '$account ${jsonEncode(wanted)}';
     if (key == _sent) return;
     _busy = true;
@@ -68,6 +69,25 @@ class Push {
       debugPrint('Push registration failed: $e');
     } finally {
       _busy = false;
+    }
+  }
+
+  /// Faux : le joueur ou son téléphone a coupé les notifications du jeu.
+  static Future<bool> allowed() async {
+    if (kIsWeb) return true;
+    try {
+      return await _channel.invokeMethod<bool>('allowed') ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// La page du téléphone où les notifications du jeu se rallument.
+  static Future<void> openSystemSettings() async {
+    try {
+      await _channel.invokeMethod<void>('settings');
+    } catch (e) {
+      debugPrint('Notification settings unavailable: $e');
     }
   }
 

@@ -33,6 +33,8 @@ class Updates {
   static const _fromStore = String.fromEnvironment('STORE') == 'play';
   static const _skipKey = 'update_skipped';
 
+  static bool get fromStore => !kIsWeb && Platform.isAndroid && _fromStore;
+
   static bool get enabled => !kIsWeb && Platform.isAndroid && !_fromStore && installed > 0;
 
   /// Vérification lancée dès l'écran de démarrage, récupérée par l'accueil.

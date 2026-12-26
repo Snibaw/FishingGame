@@ -7,6 +7,7 @@ import '../data/endgame.dart';
 import '../data/road.dart';
 import '../game/feel.dart';
 import '../state/player.dart';
+import 'account_sheet.dart' show showPanel;
 import 'endgame_sheets.dart';
 import 'theme.dart';
 import 'voie_screen.dart';
@@ -202,14 +203,69 @@ class _Ascension extends StatelessWidget {
     ]);
   }
 
-  /// Le choix de la voie sert de confirmation : le fermer annule l'ascension.
+  /// Le choix de la voie, puis une dernière question qui rappelle ce qu'on perd. Fermer l'un ou l'autre annule.
   Future<void> _leave(BuildContext context, int pearls) async {
     final voie = await showVoieScreen(context, player, pearls: pearls);
     if (voie == null || !context.mounted) return;
+    if (!await _confirmAscension(context, player) || !context.mounted) return;
     player.ascend(path: voie);
     Navigator.pop(context, true);
   }
 }
+
+/// « Es-tu sûr ? » : tout ce qui sera perdu, en rouge, avec les vrais montants.
+Future<bool> _confirmAscension(BuildContext context, Player p) async {
+  final golds = [p.gold0, p.gold2, p.gold3, p.gold4];
+  final relocked = [for (var w = 1; w < Player.playableWorlds; w++) if (p.ascensions >= Player.worldAscensions[w]) w];
+  Widget loss(String icon, String text) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(children: [
+          GameIcon(icon, size: 30),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: const TextStyle(color: _loss, fontWeight: FontWeight.w900, fontSize: 15.5))),
+        ]),
+      );
+  final sure = await showPanel<bool>(
+    context,
+    (d) => [
+      const GameIcon('ascension', size: 60),
+      const SizedBox(height: 8),
+      Text(tr('Es-tu sûr de vouloir faire une ascension ?', 'Are you sure you want to ascend?'),
+          textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 20)),
+      const SizedBox(height: 12),
+      Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: BoxDecoration(color: const Color(0xFFFFE9E1), borderRadius: BorderRadius.circular(16), border: Border.all(color: _loss, width: 3)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(tr('TU VAS PERDRE', 'YOU WILL LOSE'), textAlign: TextAlign.center, style: const TextStyle(color: _loss, fontWeight: FontWeight.w900, fontSize: 19, letterSpacing: 1)),
+          const SizedBox(height: 6),
+          if (golds.every((g) => g <= 0)) loss('coin', tr('Tout ton or', 'All your gold')),
+          for (var w = 0; w < golds.length; w++)
+            if (golds[w] > 0)
+              loss('coin', golds.where((g) => g > 0).length > 1
+                  ? tr('${shortNumber(golds[w])} or (${Player.worldNames[w]})', '${shortNumber(golds[w])} gold (${Player.worldNames[w]})')
+                  : tr('Tout ton or : ${shortNumber(golds[w])}', 'All your gold: ${shortNumber(golds[w])}')),
+          loss('star', tr('Ton niveau ${p.level} (retour au niveau 1)', 'Your level ${p.level} (back to level 1)')),
+          loss('rod', tr('Toutes les améliorations de ta canne', 'Every upgrade on your rod')),
+          if (p.bait != null || p.bait2 != null) loss('shop', tr('Tes appâts en cours', 'Your active bait')),
+          loss('target', tr('Tes boss vaincus (ils reviennent)', 'Your beaten bosses (they come back)')),
+          for (final w in relocked)
+            loss('globe', tr('${Player.worldNames[w]} : fermé jusqu\'au niveau ${Player.worldMinLevels[w]}', '${Player.worldNames[w]}: closed until level ${Player.worldMinLevels[w]}')),
+        ]),
+      ),
+      const SizedBox(height: 10),
+      Text(tr('Tes cartes, écailles, perles et bateaux restent.', 'Your cards, scales, pearls and boats stay.'),
+          textAlign: TextAlign.center, style: const TextStyle(color: _gain, fontWeight: FontWeight.w800, fontSize: 13.5)),
+      const SizedBox(height: 14),
+      RopeButton(label: tr('Oui, je monte', 'Yes, ascend'), width: 230, height: 52, fontSize: 18, color: Sea.coral, shadow: Sea.coralShadow, onTap: () => Navigator.pop(d, true)),
+      const SizedBox(height: 10),
+      RopeButton(label: tr('Non, pas maintenant', 'No, not now'), width: 230, height: 48, fontSize: 16, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => Navigator.pop(d, false)),
+    ],
+  );
+  return sure == true;
+}
+
+const _loss = Color(0xFFC0261B);
 
 /// La montée : le niveau actuel vers le niveau demandé.
 class _Climb extends StatelessWidget {

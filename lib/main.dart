@@ -9,7 +9,6 @@ import 'game/sprites.dart';
 import 'state/boat_places.dart';
 import 'state/crash_report.dart';
 import 'state/online.dart';
-import 'state/play_games.dart';
 import 'state/push.dart';
 import 'state/updates.dart';
 import 'state/player.dart';
@@ -28,7 +27,6 @@ Future<void> main() async {
   AppLifecycleListener(onStateChange: (s) {
     Feel.setPaused(s != AppLifecycleState.resumed);
     CrashReport.event('jeu ${s.name}');
-    if (s == AppLifecycleState.paused) PlayGames.instance.onPause();
     // « hidden » : le seul signal donné par un navigateur quand on change d'onglet ou d'appli.
     if (s == AppLifecycleState.hidden) Online.instance.flush();
     if (s == AppLifecycleState.resumed) Online.instance.sync();

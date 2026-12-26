@@ -9,7 +9,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../lang.dart';
 import '../state/online.dart';
-import '../state/play_games.dart';
 import '../state/player.dart';
 import 'theme.dart';
 
@@ -452,7 +451,7 @@ class SaveGroup extends StatelessWidget {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(signedIn ? o.playerName ?? '' : tr('Seulement sur cet appareil', 'Only on this device'), style: _strong.copyWith(fontSize: 16)),
-                      Text(signedIn ? _syncState : o.lastError ?? tr('Relie ta partie pour la retrouver partout et entrer au classement.', 'Link your game to get it back anywhere and enter the leaderboard.'), style: _hint),
+                      Text(signedIn ? _syncState : o.lastError ?? tr('Relie ta partie : sinon elle est perdue si tu changes d\'appareil ou effaces le jeu.', 'Link your game: otherwise it is lost if you change devices or erase the game.'), style: _hint),
                     ]),
                   ),
                 ]),
@@ -555,7 +554,6 @@ class _AccountState extends State<_Account> {
         }, hint: tr('Un long code à coller dans une note', 'A long code to paste in a note')),
         _row(Icons.content_paste_rounded, tr('Remettre une partie copiée', 'Restore a copied game'), _import),
         if (_aside != null) _row(Icons.history_rounded, tr('Reprendre la partie mise de côté', 'Resume the game set aside'), _takeAside),
-        if (PlayGames.instance.available) _row(Icons.sports_esports_rounded, tr('Ancienne sauvegarde Play Jeux', 'Old Play Games save'), _oldSave),
       ]),
       if (o.signedIn)
         Padding(
@@ -615,16 +613,6 @@ class _AccountState extends State<_Account> {
     if (!await widget.player.importSave(_aside!)) return;
     await (await SharedPreferences.getInstance()).remove(Player.refusedKey);
     await _readAside();
-  }
-
-  Future<void> _oldSave() async {
-    final cloud = await PlayGames.instance.readCloud();
-    if (!mounted) return;
-    if (cloud == null) return _tell(context, tr('Aucune sauvegarde trouvée', 'No save found'), tr('Google Play Jeux n\'a pas de partie pour ce compte.', 'Google Play Games has no save for this account.'));
-    if (await _sure(context, tr('Récupérer cette partie ?', 'Recover this game?'),
-        tr('Niveau ${cloud.level}, ${shortNumber(cloud.totalGold)} or gagnés. Elle remplace la partie de cet appareil.', 'Level ${cloud.level}, ${shortNumber(cloud.totalGold)} gold earned. It replaces the game on this device.'), tr('Récupérer', 'Recover'))) {
-      await widget.player.importSave(cloud.raw);
-    }
   }
 
   void _rename(BuildContext context) => unawaited(_ask(

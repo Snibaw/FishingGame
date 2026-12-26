@@ -204,7 +204,14 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
   }
 
   @override
-  Widget build(BuildContext context) => Quiet(child: _body(context));
+  Widget build(BuildContext context) => PopScope(
+        // Le bouton ou le geste retour d'Android met en pause, il ne fait jamais perdre la pêche.
+        canPop: false,
+        onPopInvokedWithResult: (done, _) {
+          if (!done) _pause();
+        },
+        child: Quiet(child: _body(context)),
+      );
 
   Widget _body(BuildContext context) {
     return Scaffold(

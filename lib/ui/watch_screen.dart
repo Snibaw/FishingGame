@@ -480,7 +480,19 @@ class _WatchScreenState extends State<WatchScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Quiet(active: _game != null && !_paying, child: _body(context));
+  Widget build(BuildContext context) => PopScope(
+        // Invité dans la pêche d'un ami : le retour d'Android ouvre le menu au lieu de quitter.
+        canPop: !widget.salon,
+        onPopInvokedWithResult: (done, _) {
+          if (!done) _menu();
+        },
+        child: Quiet(active: _game != null && !_paying, child: _body(context)),
+      );
+
+  Future<void> _menu() async {
+    final quit = await showSettingsSheet(context, inDive: true, quitLabel: tr('Quitter cette pêche', 'Leave this fishing'));
+    if (quit && mounted) Navigator.pop(context);
+  }
 
   Widget _body(BuildContext context) {
     final game = _game;
@@ -554,9 +566,7 @@ class _WatchScreenState extends State<WatchScreen> {
           Positioned(
             right: 4,
             top: MediaQuery.paddingOf(context).top + 30,
-            child: SettingsButton(onTap: () async {
-              if (await showSettingsSheet(context, inDive: true, quitLabel: tr('Quitter cette pêche', 'Leave this fishing')) && context.mounted) Navigator.pop(context);
-            }),
+            child: SettingsButton(onTap: _menu),
           ),
         if (_earned case final text?)
           Positioned(left: 16, right: 16, top: MediaQuery.paddingOf(context).top + 12, child: IgnorePointer(child: Center(child: _Pill(text)))),

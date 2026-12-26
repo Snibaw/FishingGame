@@ -1,8 +1,11 @@
 package com.snibaw.fishingevolved
 
+import android.app.NotificationManager
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
-import com.google.android.gms.games.PlayGamesSdk
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -15,6 +18,13 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "token" -> Push.token(applicationContext) { result.success(it) }
                 "opened" -> result.success(opened())
+                "allowed" -> result.success(
+                    Build.VERSION.SDK_INT < 24 || getSystemService(NotificationManager::class.java).areNotificationsEnabled(),
+                )
+                "settings" -> {
+                    openNotificationSettings()
+                    result.success(null)
+                }
                 "watch" -> {
                     MailCheck.watch(
                         applicationContext, call.argument<String>("url") ?: "", call.argument<String>("session") ?: "",
@@ -48,6 +58,16 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    // La page « Notifications » du jeu dans les réglages du téléphone (sa fiche, avant Android 8).
+    private fun openNotificationSettings() {
+        val page = if (Build.VERSION.SDK_INT >= 26) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+        }
+        runCatching { startActivity(page) }
+    }
+
     // La notification touchée, rendue une seule fois au jeu.
     private fun opened(): Map<String, String>? {
         val kind = intent?.getStringExtra("push") ?: return null
@@ -77,8 +97,6 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Google Play Jeux (classements, sauvegarde dans le cloud) : à initialiser avant la connexion.
-        PlayGamesSdk.initialize(this)
         super.onCreate(savedInstanceState)
         Push.gameShortcut(this)
         requestFastestDisplay()

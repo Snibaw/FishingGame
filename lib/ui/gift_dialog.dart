@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../game/feel.dart';
 import '../lang.dart';
@@ -15,7 +16,12 @@ Future<void> showGift(BuildContext context, Gift gift) async {
     barrierDismissible: false,
     barrierColor: const Color(0xB3052338),
     useSafeArea: false,
-    builder: (d) => _CaptainSays(gift: gift, onDone: () => Navigator.pop(d)),
+    builder: (d) => _CaptainSays(
+      message: gift.message.isNotEmpty ? gift.message : tr('Un cadeau pour toi !', 'A present for you!'),
+      present: gift.hasResources,
+      button: gift.hasResources ? tr('Récupérer', 'Collect') : tr('Compris', 'Got it'),
+      onDone: () => Navigator.pop(d),
+    ),
   );
   if (!gift.hasResources || !context.mounted) return;
   // Le cadeau est déjà dans la partie : le coffre ne fait que le montrer.
@@ -25,22 +31,43 @@ Future<void> showGift(BuildContext context, Gift gift) async {
   }, big: true);
 }
 
+/// Le capitaine demande une note : même arrivée qu'un message. « Donner une note » ouvre la fiche du Play Store.
+Future<void> showCaptainRating(BuildContext context) async {
+  final rate = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    barrierColor: const Color(0xB3052338),
+    useSafeArea: false,
+    builder: (d) => _CaptainSays(
+      message: tr('Salut ! J\'ai vraiment besoin de ton aide. Tu peux mettre une note au jeu sur le Play Store ?', 'Hi! I really need your help. Could you rate the game on the Play Store?'),
+      button: tr('Donner une note', 'Rate the game'),
+      onDone: () => Navigator.pop(d, true),
+      refuse: tr('Non merci', 'No thanks'),
+      onRefuse: () => Navigator.pop(d, false),
+    ),
+  );
+  if (rate != true) return;
+  await launchUrl(Uri.parse('https://play.google.com/store/apps/details?id=com.snibaw.fishingevolved'), mode: LaunchMode.externalApplication);
+}
+
 class _CaptainSays extends StatelessWidget {
-  const _CaptainSays({required this.gift, required this.onDone});
-  final Gift gift;
+  const _CaptainSays({required this.message, required this.button, required this.onDone, this.present = false, this.refuse, this.onRefuse});
+  final String message, button;
+  final String? refuse;
+  final bool present;
   final VoidCallback onDone;
+  final VoidCallback? onRefuse;
 
   /// La part du capitaine cachée derrière la bulle.
   static const _overlap = 40.0, _captain = 250.0;
 
   @override
   Widget build(BuildContext context) {
-    final present = gift.hasResources;
-    final message = gift.message.isNotEmpty ? gift.message : tr('Un cadeau pour toi !', 'A present for you!');
     return Material(
       type: MaterialType.transparency,
       child: PopScope(
-        canPop: false,
+        // Une demande se refuse aussi avec le retour ; un message se lit.
+        canPop: onRefuse != null,
         child: SafeArea(
           child: LayoutBuilder(
             // En bas de l'écran ; réduit d'un bloc s'il est trop petit.
@@ -68,7 +95,7 @@ class _CaptainSays extends StatelessWidget {
                             ),
                             const SizedBox(height: 16),
                             RopeButton(
-                                label: present ? tr('Récupérer', 'Collect') : tr('Compris', 'Got it'),
+                                label: button,
                                 serif: true,
                                 width: double.infinity,
                                 height: 58,
@@ -77,6 +104,8 @@ class _CaptainSays extends StatelessWidget {
                                   Feel.play(Sfx.clic);
                                   onDone();
                                 }),
+                            if (refuse case final no?)
+                              TextButton(onPressed: onRefuse, child: Text(no, style: gameText(16, Sea.inkSoft))),
                           ]),
                         ),
                       ),

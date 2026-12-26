@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/bubble.dart';
 import '../lang.dart';
@@ -35,7 +36,7 @@ import '../game/feel.dart';
 import '../state/crew.dart';
 import '../state/push.dart';
 import '../state/online.dart';
-import '../state/play_games.dart';
+import '../state/rating.dart';
 import '../state/site_update.dart';
 import '../state/updates.dart';
 import '../state/dive_setup.dart';
@@ -132,18 +133,21 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     Crew.instance.addListener(_checkMail);
     Online.instance.addListener(_askSaveConflict);
     unawaited(Crew.instance.start(player));
-    // Ancienne sauvegarde Google Play Jeux : gardée en silence tant que la partie n'est pas reliée à Google.
-    PlayGames.instance.start(widget.player, onConflict: _askCloudSave);
+    // Temps de jeu, pour la demande de note (version Play Store seulement).
+    Rating.resume();
+    unawaited(_readGoogleSnooze());
     // Nouvelle version sur GitHub ? On propose, le joueur choisit.
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpdate());
     // Retour dans l'appli : vérification de mise à jour et cadeau du jour (sans vider la cale automatiquement).
     _life = AppLifecycleListener(
         onHide: () {
+          Rating.pause();
           player.flushSave();
           Crew.instance.sleep();
           Notifier.scheduleFleet(player);
         },
         onResume: () {
+      Rating.resume();
       Crew.instance.wake();
       // Retour dans l'appli : on regarde à nouveau s'il y a une nouvelle version.
       Updates.start();
@@ -258,31 +262,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final go = await showUpdateDialog(context, v);
     _updateOpen = false;
     if (go != true) await Updates.skip(v.build);
-  }
-
-  /// Une sauvegarde Google plus avancée existe : on demande avant de remplacer quoi que ce soit.
-  Future<bool> _askCloudSave(CloudSave cloud) async {
-    if (!mounted) return false;
-    final ok = await showDialog<bool>(
-      context: context,
-      barrierDismissible: true,
-      builder: (d) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: WoodPanel(
-          padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(tr('Ancienne partie trouvée', 'Older game found'), textAlign: TextAlign.center, style: TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 10),
-            Text(tr('Sur Google Play Jeux : niveau ${cloud.level}, ${shortNumber(cloud.totalGold)} or gagnés.\nIci : niveau ${player.level}, ${shortNumber(player.totalGoldEarned)} or gagnés.', 'On Google Play Games: level ${cloud.level}, ${shortNumber(cloud.totalGold)} gold earned.\nHere: level ${player.level}, ${shortNumber(player.totalGoldEarned)} gold earned.'),
-                textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontSize: 15, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 16),
-            RopeButton(label: tr('Récupérer', 'Recover'), width: 230, height: 54, fontSize: 19, onTap: () => Navigator.pop(d, true)),
-            TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Garder la partie de cet appareil', 'Keep this device\'s game'), style: TextStyle(color: Sea.inkSoft))),
-          ]),
-        ),
-      ),
-    );
-    return ok == true;
   }
 
   /// Série de connexion : le cadeau du jour, au premier passage de la journée.
@@ -564,6 +543,57 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       return tr('Encore ${d - depth.round()} m pour trouver ${b.name}', '${d - depth.round()} m more to find ${b.name}');
     }
     return _goal();
+  }
+
+  /// La canne ; au retour, si elle a été améliorée, le capitaine peut demander une note.
+  Future<void> _upgrades() async {
+    int rod() => player.canne.values.fold(0, (a, n) => a + n) + player.rodOvercharge[player.world];
+    final before = rod();
+    await showUpgradesSheet(context, player);
+    player.markUpgradesSeen();
+    if (rod() <= before || !await Rating.due()) return;
+    if (!mounted || _diving || ModalRoute.of(context)?.isCurrent != true) return;
+    await Rating.asked();
+    if (mounted) await showCaptainRating(context);
+  }
+
+  /// Rappel « relie ta partie à Google », caché quelques jours après « Plus tard ».
+  static const _googleSnooze = 'rappel_google';
+  bool _googleSnoozed = true;
+
+  Future<void> _readGoogleSnooze() async {
+    final until = (await SharedPreferences.getInstance()).getInt(_googleSnooze) ?? 0;
+    if (mounted) setState(() => _googleSnoozed = DateTime.now().millisecondsSinceEpoch < until);
+  }
+
+  Future<void> _googleReminder() async {
+    Feel.play(Sfx.clic);
+    final code = Online.instance.signedIn;
+    final link = await showPanel<bool>(
+      context,
+      (d) => [
+        Text(tr('Protège ta partie', 'Protect your game'), textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 10),
+        Text(
+            code
+                ? tr('Pour l\'instant, tu ne la retrouves qu\'avec ton code secret. Relie-la à Google pour ne plus dépendre de ce code.', 'For now you can only get it back with your secret code. Link it to Google so you no longer depend on that code.')
+                : kIsWeb
+                    ? tr('Elle n\'est que sur cet appareil. Si tu effaces les données du navigateur ou changes d\'appareil, tu la perds.', 'It is only on this device. If you clear the browser data or change devices, you lose it.')
+                    : tr('Elle n\'est que sur ce téléphone. Si tu désinstalles le jeu ou changes de téléphone, tu la perds.', 'It is only on this phone. If you uninstall the game or change phones, you lose it.'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Sea.inkSoft, fontSize: 15, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 16),
+        GoogleButton(label: tr('Relier à Google', 'Link to Google'), onTap: () => Navigator.pop(d, true)),
+        TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Plus tard', 'Later'), style: const TextStyle(color: Sea.inkSoft))),
+      ],
+    );
+    if (link == true) {
+      if (mounted) await continueWithGoogle(context);
+    } else if (link == false) {
+      final until = DateTime.now().add(const Duration(days: 3)).millisecondsSinceEpoch;
+      await (await SharedPreferences.getInstance()).setInt(_googleSnooze, until);
+      if (mounted) setState(() => _googleSnoozed = true);
+    }
   }
 
   /// Écran d'ascension, puis la carte améliorée offerte.
@@ -878,10 +908,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     label: tr('Améliorer', 'Upgrades'),
                                     highlight: player.isNew(Feature.canne),
                                     pulse: _waves,
-                                    onTap: () => _open(Feature.canne, () async {
-                                      await showUpgradesSheet(context, player);
-                                      player.markUpgradesSeen();
-                                    }),
+                                    onTap: () => _open(Feature.canne, _upgrades),
                                   ),
                               ],
                             ),
@@ -889,6 +916,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              // Partie pas reliée à Google : un rappel discret. Au milieu, il ne pousse pas les boutons.
+                              ListenableBuilder(
+                                listenable: Online.instance,
+                                builder: (_, _) => !Online.enabled || Online.instance.google || _googleSnoozed || player.dives < 3
+                                    ? const SizedBox.shrink()
+                                    : _GoogleReminder(onTap: _googleReminder),
+                              ),
                               if (_prepSummary() case final prep?)
                                 GestureDetector(
                                   onTap: () => showPrepareSheet(context, player, onShop: () => showShopSheet(context, player)),
@@ -1164,6 +1198,30 @@ class _SaveWarning extends StatelessWidget {
           Expanded(child: Text(text, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14))),
           if (onClose != null) IconButton(onPressed: onClose, icon: const CrossDot(onDark: true)) else const SizedBox(width: 8),
         ]),
+      );
+}
+
+class _GoogleReminder extends StatelessWidget {
+  const _GoogleReminder({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          constraints: const BoxConstraints(maxWidth: 172, minHeight: 34),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(17), border: Border.all(color: Sea.coral, width: 2.5)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.cloud_off_rounded, color: Sea.coralShadow, size: 18),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(tr('Partie à protéger', 'Protect your game'),
+                  maxLines: 2, textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontSize: 13, fontWeight: FontWeight.w900, height: 1.1)),
+            ),
+          ]),
+        ),
       );
 }
 
