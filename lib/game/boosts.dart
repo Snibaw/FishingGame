@@ -173,6 +173,35 @@ class DiveBoosts {
   double _nextY = -1;
   int _count = 0;
 
+  /// Courant ou grotte en mer, couloir de lave aux volcans : un seul par plongée, jamais avant 1000 m, pour qu'on ait
+  /// le temps de descendre et de pêcher (Romain, 26/12). Profondeur en mètres ; -1 : pas encore tirée.
+  double _pathDepth = -1;
+  bool _pathPlaced = false;
+
+  /// Trois places possibles (1000-2000, 2000-3000, 3000-4000 m), une seule tirée : on ne sait jamais laquelle. Un départ
+  /// différé ne tire que parmi celles qui restent sous lui.
+  double _drawPathDepth() {
+    final from = g.stats.startDepth + 30.0;
+    final slots = [for (var k = 1; k <= 3; k++) if ((k + 1) * 1000 > from) k];
+    if (slots.isEmpty) return double.infinity;
+    final k = slots[_rng.nextInt(slots.length)];
+    final low = max(k * 1000.0, from);
+    return low + _rng.nextDouble() * ((k + 1) * 1000 - low);
+  }
+
+  void _schedulePath(double horizon) {
+    if (_pathPlaced || !(g.realm == 2 || g.realm == 0 && _level >= 2)) return;
+    if (_pathDepth < 0) _pathDepth = _drawPathDepth();
+    if (horizon < _pathDepth * ppm) return;
+    // Jamais par-dessus les deux chemins : on attend qu'ils soient passés.
+    if (paths.any((p) => p.bottom + 40 * ppm > horizon)) return;
+    final end = _addPath(g.realm == 2 ? PathKind.lave : (_level >= 9 && _rng.nextDouble() < 0.25 ? PathKind.grotte : PathKind.courant), horizon,
+        reach * ppm * _far);
+    if (end <= horizon) return;
+    _pathPlaced = true;
+    _nextY = max(_nextY, end + g.stats.descentSpeed * ppm * 6);
+  }
+
   /// Vitesse donnée par le passage en cours, en multiple de la vitesse normale.
   double get speedMult {
     final p = path;
@@ -350,7 +379,9 @@ class DiveBoosts {
   void _schedule() {
     final horizon = g.hookY + g.size.y * 1.15;
     if (_nextY < 0) _nextY = max(20 * ppm, g.hookY + g.size.y * 0.9);
-    if (horizon < _nextY || _bossNear || g._bossQueue.isNotEmpty || g._alertDue) return;
+    if (_bossNear || g._bossQueue.isNotEmpty || g._alertDue) return;
+    _schedulePath(horizon);
+    if (horizon < _nextY) return;
     final v = g.stats.descentSpeed * ppm;
     final y = max(_nextY, horizon);
     // De temps en temps, la mer se sépare en deux chemins.
@@ -364,10 +395,9 @@ class DiveBoosts {
     _count++;
     var end = y;
     switch (g.realm) {
-      case 0:
-        if (_level < 2) break;
-        // Une grotte de temps en temps, sinon un courant.
-        end = _addPath(_count % 4 == 0 && _level >= 9 ? PathKind.grotte : PathKind.courant, y, reach * ppm * _far);
+      case 0 || 2:
+        // Leur passage est posé à part (voir [_schedulePath]) ; on garde le même écart entre les deux chemins.
+        end = y + reach * ppm * _far;
       case 1:
         if (giant == null || !g.fishes.contains(giant)) _spawnGiant(y);
         if (_count % 3 != 0) {
@@ -377,8 +407,6 @@ class DiveBoosts {
           g.chests.add(Chest(ChestTier.nid, x, nestY));
           _guard(x + (left ? 90 : -90), nestY - 30);
         }
-      case 2:
-        end = _addPath(PathKind.lave, y, reach * ppm * _far);
       default:
         final r = _rng.nextDouble();
         if (r < 0.6) {

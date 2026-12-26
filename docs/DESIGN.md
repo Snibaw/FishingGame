@@ -155,6 +155,8 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   Turbo compris ; Coup de plomb de 400 à 500 m ; 500 m au trou noir avec cinq tours), plus avec l'Hydrodynamisme. Seules la coque et
   la fosse les raccourcissent : un boss passé pendant une accélération arrive après elle (`holdsBoss`),
   et un portail ou un trou noir qui ne pourrait pas emmener ne se montre pas (`works`). Le bouclier n'arrête pas un portail.
+  Courants, grottes et lave, qu'on ne peut pas vraiment contourner : **un seul par plongée, jamais avant 1000 m**, tiré
+  dans l'une de trois tranches (1000-2000, 2000-3000, 3000-4000 m) sans qu'on sache laquelle (Romain, 26/12).
   Un débutant les découvre une par une (niveaux 2, 4, 7 et 9). Dès le niveau 6, la mer se sépare parfois en deux chemins :
   à gauche un passage plein de poissons, à droite un couloir étroit et rapide.
   Le géant nous prend quand on touche son dessin, avec une bonne marge (on peut passer à côté), puis il suffit de garder le doigt sur lui. Une paroi de lave touchée
