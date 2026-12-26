@@ -364,7 +364,7 @@ class _RegionsState extends State<_Regions> {
                           child: Center(
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
-                              child: Text(tr('Boss errant · très rare', 'Wandering boss · very rare'), style: _serif(14, const Color(0xFFFFF3C9))),
+                              child: Text(tr('Boss errant', 'Wandering boss'), style: _serif(14, const Color(0xFFFFF3C9))),
                             ),
                           ),
                         ),
