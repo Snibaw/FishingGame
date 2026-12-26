@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../game/feel.dart';
 import '../lang.dart';
 import 'theme.dart';
 
@@ -17,12 +18,17 @@ class CoachMark extends StatefulWidget {
     required this.title,
     required this.text,
     this.onDismiss,
+    this.framed = false,
   });
 
   final GlobalKey target;
   final String title;
   final String text;
   final VoidCallback? onDismiss;
+
+  /// Avec [onDismiss] : un cadre autour d'un grand élément, le texte tout en bas, sans doigt.
+  /// L'appui est ignoré la première seconde, le temps de voir.
+  final bool framed;
 
   @override
   State<CoachMark> createState() => _CoachMarkState();
@@ -34,6 +40,7 @@ class _CoachMarkState extends State<CoachMark> with TickerProviderStateMixin {
   late final AnimationController _fade =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 350))..forward();
   Rect? _rect;
+  final _shown = Stopwatch()..start();
 
   @override
   void dispose() {
@@ -59,7 +66,11 @@ class _CoachMarkState extends State<CoachMark> with TickerProviderStateMixin {
     // L'élément peut bouger (mise en page, animation) : on le remesure à chaque image.
     WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
     final r = _rect;
-    final block = widget.onDismiss ?? () {};
+    final framed = widget.framed && widget.onDismiss != null;
+    void block() {
+      if (framed && _shown.elapsedMilliseconds < rareSkipAfter * 1000) return;
+      widget.onDismiss?.call();
+    }
     return LayoutBuilder(
       builder: (context, box) {
         final size = box.biggest;
@@ -68,7 +79,7 @@ class _CoachMarkState extends State<CoachMark> with TickerProviderStateMixin {
         }
         // Le doigt se place du côté où il y a de la place (au-dessus si l'élément est en bas).
         final above = r.center.dy > size.height * 0.5;
-        if (widget.onDismiss != null) return _spotlight(r, size, block);
+        if (widget.onDismiss != null && !framed) return _spotlight(r, size, block);
         return FadeTransition(
           opacity: _fade,
           child: Stack(
@@ -92,7 +103,8 @@ class _CoachMarkState extends State<CoachMark> with TickerProviderStateMixin {
               Positioned(
                 left: 18,
                 right: 18,
-                top: MediaQuery.paddingOf(context).top + (above ? 90 : size.height * 0.62),
+                top: framed ? null : MediaQuery.paddingOf(context).top + (above ? 90 : size.height * 0.62),
+                bottom: framed ? MediaQuery.paddingOf(context).bottom + 14 : null,
                 child: IgnorePointer(
                   child: Parchment(
                     padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),
@@ -114,7 +126,7 @@ class _CoachMarkState extends State<CoachMark> with TickerProviderStateMixin {
                 ),
               ),
               // Le doigt qui tapote.
-              AnimatedBuilder(
+              if (!framed) AnimatedBuilder(
                 animation: _anim,
                 builder: (_, _) {
                   final t = _anim.value;

@@ -12,6 +12,7 @@ import '../game/sprites.dart';
 import '../lang.dart';
 import '../state/dive_setup.dart';
 import '../state/player.dart';
+import 'coach.dart';
 import 'dive_screen.dart';
 import 'gauntlet.dart';
 import 'sheets.dart' show FishIcon, Tabs;
@@ -22,17 +23,20 @@ import 'theme.dart';
 /// entraînement (un boss déjà rencontré se refait quand on veut, sans récompense et sans rien changer à la partie).
 /// [sunken] : seulement les boss engloutis, ou seulement les autres (null : tous).
 /// [test] : tous les boss, en normal et en Apex (comptes que le serveur marque comme testeurs).
-Future<void> showBossBook(BuildContext context, Player player, {int? world, bool? sunken, bool test = false}) {
+/// [tour] : tuto d'après le crabe géant, les premiers boss sont encadrés.
+Future<void> showBossBook(BuildContext context, Player player, {int? world, bool? sunken, bool test = false, bool tour = false}) {
   Feel.play(Sfx.clic);
-  return Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _BossPage(player: player, world: world, sunken: sunken, test: test)));
+  if (!test) player.markBossMapSeen();
+  return Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => _BossPage(player: player, world: world, sunken: sunken, test: test, tour: tour)));
 }
 
 class _BossPage extends StatefulWidget {
-  const _BossPage({required this.player, required this.world, required this.sunken, required this.test});
+  const _BossPage({required this.player, required this.world, required this.sunken, required this.test, required this.tour});
   final Player player;
   final int? world;
   final bool? sunken;
-  final bool test;
+  final bool test, tour;
 
   @override
   State<_BossPage> createState() => _BossPageState();
@@ -40,6 +44,8 @@ class _BossPage extends StatefulWidget {
 
 class _BossPageState extends State<_BossPage> {
   int? _world;
+  late bool _tour = widget.tour;
+  final _firstKey = GlobalKey();
 
   /// Les boss montrés pour un monde. Les engloutis n'apparaissent qu'une fois leur monde ouvert.
   List<Species> _bosses(int w) {
@@ -53,7 +59,7 @@ class _BossPageState extends State<_BossPage> {
   @override
   Widget build(BuildContext context) {
     final player = widget.player, test = widget.test;
-    return Scaffold(
+    final page = Scaffold(
       backgroundColor: Sea.cream,
       body: DefaultTextStyle.merge(
         style: const TextStyle(fontFamily: 'serif'),
@@ -110,7 +116,9 @@ class _BossPageState extends State<_BossPage> {
                     key: ValueKey(w),
                     padding: const EdgeInsets.fromLTRB(12, 6, 12, 20),
                     children: [
-                      for (final b in _bosses(w)) _BossCard(player: player, boss: b, test: test),
+                      // Le crabe et les deux suivants, d'un bloc : c'est ce que le tuto encadre.
+                      Column(key: _firstKey, children: [for (final b in _bosses(w).take(3)) _BossCard(player: player, boss: b, test: test)]),
+                      for (final b in _bosses(w).skip(3)) _BossCard(player: player, boss: b, test: test),
                       if (!test) ...[
                         const SizedBox(height: 10),
                         GauntletButton(player: player, world: w, onDone: () => setState(() {})),
@@ -124,6 +132,23 @@ class _BossPageState extends State<_BossPage> {
         ),
       ),
     );
+    return Stack(children: [
+      Positioned.fill(child: page),
+      if (_tour)
+        Positioned.fill(
+          child: Material(
+            type: MaterialType.transparency,
+            child: CoachMark(
+              target: _firstKey,
+              framed: true,
+              title: tr('Crabe géant : battu !', 'Giant crab: beaten!'),
+              text: tr('La coche verte le dit. Plus bas, d\'autres boss t\'attendent : descends jusqu\'à leur profondeur pour les découvrir.',
+                  'The green tick says so. Deeper down, more bosses are waiting: dive to their depth to discover them.'),
+              onDismiss: () => setState(() => _tour = false),
+            ),
+          ),
+        ),
+    ]);
   }
 }
 

@@ -2879,6 +2879,19 @@ class Player extends ChangeNotifier {
 
   /// Le grondement du fond ne se montre qu'une fois, à un joueur de niveau 2 qui n'a ni battu le crabe ni fait d'ascension.
   bool get needsRumble => level >= 2 && ascensions == 0 && world == 0 && crabUnbeaten && !rumbleSeen;
+  /// Le tuto « Bestiaire puis carte des boss », une fois le crabe battu. Une partie qui a déjà ascensionné ou battu
+  /// plusieurs boss connaît la carte : rien ne notait encore qu'elle l'avait ouverte.
+  bool get bossMapTourDue =>
+      !seenFeatures.contains('carteBoss') &&
+      ascensions == 0 &&
+      world == 0 &&
+      !crabUnbeaten &&
+      everBeatenBosses.length <= 2 &&
+      unlocked(Feature.bestiaire);
+  void markBossMapSeen() {
+    if (seenFeatures.add('carteBoss')) _changed();
+  }
+
   bool get rumbleSeen => seenFeatures.contains('grondement');
   void markRumble() {
     if (seenFeatures.add('grondement')) _changed();

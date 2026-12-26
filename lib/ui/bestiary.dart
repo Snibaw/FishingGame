@@ -14,13 +14,16 @@ import 'fx.dart' show SizeCompare, drawPendingCards;
 import 'mastery_sheet.dart';
 import 'road.dart' show showChestOpening;
 import 'boss_book.dart';
+import 'coach.dart';
 import 'sheets.dart' show FishIcon;
 import 'theme.dart';
 
 /// Le bestiaire et la fiche d'un poisson : deux pages plein écran, avec la flèche de retour en haut à gauche.
 
 /// Le bestiaire : les régions d'un monde les unes sous les autres, un monde par page.
-Future<void> showBestiarySheet(BuildContext context, Player player) => _open(context, _BestiaryPage(player: player));
+/// [bossTour] : le doigt montre la carte des boss (tuto d'après le crabe géant).
+Future<void> showBestiarySheet(BuildContext context, Player player, {bool bossTour = false}) =>
+    _open(context, _BestiaryPage(player: player, bossTour: bossTour));
 
 /// Fiche d'une espèce déjà attrapée : ses étoiles, ses variantes, sa taille, et le bouton « Rechercher ».
 Future<void> showSpeciesSheet(BuildContext context, Player player, Species s) => _open(context, _SpeciesPages(player: player, first: s));
@@ -87,8 +90,9 @@ const _redDot = SizedBox.square(
 );
 
 class _BestiaryPage extends StatefulWidget {
-  const _BestiaryPage({required this.player});
+  const _BestiaryPage({required this.player, required this.bossTour});
   final Player player;
+  final bool bossTour;
 
   @override
   State<_BestiaryPage> createState() => _BestiaryPageState();
@@ -105,6 +109,8 @@ class _BestiaryPageState extends State<_BestiaryPage> {
   late int _world = _worlds.contains(player.world) ? player.world : 0;
   late final PageController _pages = PageController(initialPage: _worlds.indexOf(_world));
   final _spot = _Spot();
+  final _mapKey = GlobalKey();
+  late bool _tour = widget.bossTour;
 
   @override
   void dispose() {
@@ -155,7 +161,8 @@ class _BestiaryPageState extends State<_BestiaryPage> {
     );
   }
 
-  Widget _tool(String icon, String label, VoidCallback onTap) => Semantics(
+  Widget _tool(String icon, String label, VoidCallback onTap, {Key? key}) => Semantics(
+        key: key,
         button: true,
         label: label,
         child: GestureDetector(
@@ -176,7 +183,19 @@ class _BestiaryPageState extends State<_BestiaryPage> {
       );
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
+  Widget build(BuildContext context) => Stack(children: [
+        Positioned.fill(child: _content()),
+        if (_tour)
+          Positioned.fill(
+            child: CoachMark(
+              target: _mapKey,
+              title: tr('La carte des boss', 'The boss map'),
+              text: tr('Touche le globe : ton crabe y est, et les suivants aussi.', 'Tap the globe: your crab is there, and so are the next ones.'),
+            ),
+          ),
+      ]);
+
+  Widget _content() => DecoratedBox(
         decoration: const BoxDecoration(gradient: _sea),
         child: SafeArea(
           child: ListenableBuilder(
@@ -190,7 +209,11 @@ class _BestiaryPageState extends State<_BestiaryPage> {
                   SizedBox(
                     width: 92,
                     child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                      _tool('globe', tr('Carte des boss', 'Boss map'), () => showBossBook(context, player, world: _world)),
+                      _tool('globe', tr('Carte des boss', 'Boss map'), () {
+                        final tour = _tour;
+                        if (tour) setState(() => _tour = false);
+                        showBossBook(context, player, world: tour ? 0 : _world, tour: tour);
+                      }, key: _mapKey),
                       _tool('aquarium', tr('Exemple d\'espèce et de variante', 'Species and variant example'), () => showAquarium(context, player)),
                     ]),
                   ),

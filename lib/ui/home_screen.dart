@@ -351,9 +351,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
   }
 
+  /// Armé au retour d'une plongée sans aucun autre tuto : le doigt montre alors le bestiaire, puis la carte des boss.
+  bool _bossTour = false;
+
   Future<void> _goDive() async {
     if (_diving) return;
     _diving = true;
+    _bossTour = false;
     CoopLobby.instance.room?.busyWith('');
     Feel.ambience(Ambience.fond, world: player.world);
     final baits = player.useBaits();
@@ -574,6 +578,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     await _dailyGift();
     await _pickAscensionCard();
     if (results.any((c) => c.species.boss)) _bossWon = true;
+    // Jamais deux tutos à la suite : ni après un tuto en mer, ni après le capitaine, ni avant une bulle « Nouveau ».
+    final taught = outcome.tensionTaught ||
+        outcome.bossTaught ||
+        outcome.harpoonTaught ||
+        outcome.brakeTaught ||
+        outcome.starTaught ||
+        outcome.predatorTaught ||
+        outcome.bossTutosTaught.isNotEmpty ||
+        outcome.sharkAte;
+    if (!again && !taught && mounted) setState(() => _bossTour = player.bossMapTourDue && !Feature.values.any(player.isNew));
     if (again && mounted) {
       await _goDive();
     } else if (mounted) {
@@ -1052,10 +1066,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     highlight: player.isNew(Feature.bestiaire),
                                     badge: player.unclaimedSpecies > 0 || player.claimableCollections > 0,
                                     pulse: _waves,
-                                    onTap: () => _open(Feature.bestiaire, () async {
-                                      await showBestiarySheet(context, player);
-                                      await _pickPendingCards();
-                                    }),
+                                    onTap: () {
+                                      // Lu avant que _open note le bestiaire comme vu.
+                                      final tour = (_bossTour || player.isNew(Feature.bestiaire)) && player.bossMapTourDue;
+                                      _bossTour = false;
+                                      _open(Feature.bestiaire, () async {
+                                        await showBestiarySheet(context, player, bossTour: tour);
+                                        await _pickPendingCards();
+                                      });
+                                    },
                                   ),
                                 // Visible (verrouillée) dès le bestiaire, pour donner envie d'atteindre le niveau 25.
                                 if (player.unlocked(Feature.bestiaire)) ...[
@@ -1114,6 +1133,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   },
                 ),
               if (newFeature != null && !_gift) _coach(newFeature),
+              if (_bossTour && newFeature == null && !_gift && player.bossMapTourDue)
+                Positioned.fill(
+                  child: CoachMark(
+                    key: const ValueKey('tutoBoss'),
+                    target: _coachKeys[Feature.bestiaire]!,
+                    title: tr('Le crabe géant est battu !', 'The giant crab is beaten!'),
+                    text: tr('Ouvre le bestiaire pour voir ce qui t\'attend plus bas.', 'Open the bestiary to see what awaits you below.'),
+                  ),
+                ),
             ],
           );
         },
@@ -1129,7 +1157,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         key: ValueKey(f),
         target: _coachKeys[f]!,
         title: tr('Nouveau : ${f.title}', 'New: ${f.title}'),
-        text: f.tip,
+        // Crabe battu avant le déblocage du bestiaire : un seul tuto, qui continue jusqu'à la carte des boss.
+        text: f == Feature.bestiaire && player.bossMapTourDue
+            ? tr('Tes prises y sont notées. Et ton crabe géant battu ? Viens voir qui t\'attend plus bas.',
+                'Your catches are recorded there. And your beaten giant crab? Come see who awaits you below.')
+            : f.tip,
         onDismiss: isButton ? null : () => player.markSeen(f),
       ),
     );
