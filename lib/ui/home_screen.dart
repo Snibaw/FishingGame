@@ -1143,10 +1143,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       case DepthAction.upgrades:
         await showUpgradesSheet(context, player);
         player.markUpgradesSeen();
-      case DepthAction.bosses:
-        await showBossBook(context, player, world: step.world, sunken: step.sunken);
-      case DepthAction.apex:
-        await showPrepareSheet(context, player, onShop: () => showShopSheet(context, player));
       case DepthAction.bathyscaphe:
         await showBathyscapheSheet(context, player);
     }
@@ -1157,7 +1153,25 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Future<void> _myDay() async {
     final goal = _goal();
     if (goal != null) player.markGoalSeen(goal);
-    final task = await showMyDay(context, player, goal: goal == null ? null : _GoalPill(text: goal));
+    // Bloqué à 1200 ou 2000 m : la ligne rouge rouvre les étapes du capitaine, sans replonger.
+    final help = DepthHelp.blocked(player);
+    var askedHelp = false;
+    final task = await showMyDay(context, player,
+        goal: help != null
+            ? Builder(
+                builder: (c) => DepthLine(
+                    text: help.line,
+                    onTap: () {
+                      askedHelp = true;
+                      Navigator.pop(c);
+                    }))
+            : goal == null
+                ? null
+                : _GoalPill(text: goal));
+    if (askedHelp && mounted) {
+      await _depthHelp(help!);
+      return;
+    }
     if (task == null || !mounted) return;
     switch (task) {
       case DayTask.carte:

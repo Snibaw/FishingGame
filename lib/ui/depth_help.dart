@@ -10,17 +10,13 @@ import 'portrait.dart' show gameText;
 import 'theme.dart';
 
 /// Le menu qu'ouvre le bouton du capitaine.
-enum DepthAction { ascension, upgrades, bosses, apex, bathyscaphe }
+enum DepthAction { ascension, upgrades, bathyscaphe }
 
 class DepthStep {
-  const DepthStep({required this.title, required this.detail, required this.done, required this.button, required this.action, this.world, this.sunken});
+  const DepthStep({required this.title, required this.detail, required this.done, required this.button, required this.action});
   final String title, detail, button;
   final bool done;
   final DepthAction action;
-
-  /// Le livre des boss à montrer.
-  final int? world;
-  final bool? sunken;
 }
 
 /// Le monstre a gobé l'hameçon (1200 m sans coque, 2000 m sans bathyscaphe) : ce qu'il reste à faire, dans l'ordre.
@@ -39,6 +35,13 @@ class DepthHelp {
   String get line => tr('Trop profond ! À faire : ${next.title}', 'Too deep! Next: ${next.title}');
 
   static DepthHelp of(Player p, double depth) => depth >= abyssDepth && !p.abyssUnlocked ? _abyss(p) : _hull(p);
+
+  /// Le même mur, hors plongée (« Ma journée ») : le record du monde s'est arrêté dessus. Null sinon.
+  static DepthHelp? blocked(Player p) {
+    if (p.worldBest >= abyssDepth && !p.abyssUnlocked) return _abyss(p);
+    if (p.worldBest >= trenchDepth && p.levelOf(Upgrade.coque) <= 0) return _hull(p);
+    return null;
+  }
 
   static DepthStep _ascension({required String title, required bool done, required String detail}) =>
       DepthStep(title: title, detail: detail, done: done, button: tr('Voir l\'ascension', 'See the ascension'), action: DepthAction.ascension);
@@ -65,20 +68,6 @@ class DepthHelp {
   static DepthHelp _abyss(Player p) {
     // Les niveaux du bathyscaphe s'achètent un par un : on montre le prochain.
     final stage = p.bathyscapheStage.clamp(0, 3), level = stage + 1, minAsc = bathyscapheMinAsc[stage];
-    final (done, need, apex) = p.abyssBossProgress(stage);
-    final first = Player.worldNames[0], third = Player.worldNames[2];
-    final bosses = switch (stage) {
-      0 => tr('Battre les boss des 4 mondes', 'Beat the bosses of all 4 worlds'),
-      1 => tr('Battre les boss sous 2000 m : $first', 'Beat the bosses below 2000 m: $first'),
-      2 => tr('Battre en Apex les boss des 4 mondes et ceux sous 2000 m : $first', 'Beat in Apex the bosses of all 4 worlds and those below 2000 m: $first'),
-      _ => tr('Battre en Apex les boss sous 2000 m : $third', 'Beat in Apex the bosses below 2000 m: $third'),
-    };
-    final price = [
-      tr('${shortNumber(bathyscapheGoldCosts[stage])} d\'or (${Player.worldNames[stage]})', '${shortNumber(bathyscapheGoldCosts[stage])} gold (${Player.worldNames[stage]})'),
-      tr('${shortNumber(bathyscapheScaleCosts[stage])} écailles', '${shortNumber(bathyscapheScaleCosts[stage])} scales'),
-      tr('${shortNumber(bathyscaphePearlCosts[stage])} perles', '${shortNumber(bathyscaphePearlCosts[stage])} pearls'),
-      if (bathyscapheNacreCosts[stage] > 0) tr('${bathyscapheNacreCosts[stage]} nacres noires', '${bathyscapheNacreCosts[stage]} black nacre'),
-    ].join(', ');
     final steps = [
       _ascension(
           title: tr('Arriver à l\'ascension $minAsc', 'Reach ascension $minAsc'),
@@ -86,18 +75,8 @@ class DepthHelp {
           detail: tr('Tu en es à ${p.ascensions}. La prochaine se fait au niveau ${p.currentAscensionLevel}, bouton « Ascension » de l\'accueil.',
               'You are at ${p.ascensions}. The next one is at level ${p.currentAscensionLevel}, "Ascension" button on the home screen.')),
       DepthStep(
-          title: '$bosses ($done/$need)',
-          detail: apex
-              ? tr('Active le mode Apex dans « Préparer la plongée ». Tous pendant la même ascension.', 'Turn on Apex mode in "Prepare the dive". All in the same ascension.')
-              : tr('Tous pendant la même ascension.', 'All in the same ascension.'),
-          done: done >= need,
-          button: apex && !p.apexMode ? tr('Activer le mode Apex', 'Turn on Apex mode') : tr('Voir les boss', 'See the bosses'),
-          action: apex && !p.apexMode ? DepthAction.apex : DepthAction.bosses,
-          world: switch (stage) { 1 => 0, 3 => 2, _ => null },
-          sunken: stage.isOdd ? true : null),
-      DepthStep(
           title: tr('Acheter le Bathyscaphe niveau $level', 'Buy the Bathyscaphe level $level'),
-          detail: tr('Au Port. Il coûte $price.', 'At the Port. It costs $price.'),
+          detail: tr('Au Port. Ses conditions et son prix y sont écrits.', 'At the Port. Its requirements and price are listed there.'),
           done: false,
           button: tr('Voir le Bathyscaphe', 'See the Bathyscaphe'),
           action: DepthAction.bathyscaphe),

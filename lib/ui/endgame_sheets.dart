@@ -2283,6 +2283,16 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                           },
                           value: '$bDone / $bNeed',
                         ),
+                        if (bDone < bNeed)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+                            child: Text(
+                              needApex
+                                  ? tr('Tous dans la même ascension, en mode Apex (« Préparer la plongée »).', 'All in the same ascension, in Apex mode ("Prepare the dive").')
+                                  : tr('Tous dans la même ascension.', 'All in the same ascension.'),
+                              style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 12),
+                            ),
+                          ),
                         _reqRow(
                           ok: wallet >= nextGold,
                           icon: 'coin',
