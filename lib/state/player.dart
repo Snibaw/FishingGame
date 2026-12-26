@@ -2869,6 +2869,17 @@ class Player extends ChangeNotifier {
   // --- Boss de zone ---
 
   final Set<String> bossesBeaten = {};
+
+  /// Le crabe géant n'a encore jamais été battu, dans aucun cycle.
+  bool get crabUnbeaten =>
+      !bossesBeaten.contains(Species.firstCrabId) && !trophyBosses.contains(Species.firstCrabId) && !bestiary.containsKey(Species.firstCrabId);
+
+  /// Le grondement du fond ne se montre qu'une fois, à un joueur de niveau 2 qui n'a ni battu le crabe ni fait d'ascension.
+  bool get needsRumble => level >= 2 && ascensions == 0 && world == 0 && crabUnbeaten && !rumbleSeen;
+  bool get rumbleSeen => seenFeatures.contains('grondement');
+  void markRumble() {
+    if (seenFeatures.add('grondement')) _changed();
+  }
   String _leviathanDay = '';
 
   bool get leviathanAvailable => _leviathanDay != _dayKey(DateTime.now());

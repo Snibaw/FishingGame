@@ -79,7 +79,9 @@ class _WorldShowState extends State<_WorldShow> with SingleTickerProviderStateMi
     final clock = t * 2 * pi / 6;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: _close,
+      onTap: () {
+        if (_t >= rareSkipAfter) _close();
+      },
       child: Material(
         type: MaterialType.transparency,
         child: Stack(fit: StackFit.expand, children: [

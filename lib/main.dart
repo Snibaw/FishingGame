@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'data/species.dart';
 import 'lang.dart';
 import 'game/feel.dart';
 import 'game/notifier.dart';
@@ -46,6 +47,7 @@ Future<Player> _boot() async {
   final notifier = Future.wait([Notifier.init(), Push.init()]).then((_) {})..ignore();
   final player = Player();
   await player.load();
+  Species.crabNear = () => player.crabUnbeaten;
   final sprites = Sprites.load(world: player.world);
   // La partie jouée sur un autre appareil arrive avant l'accueil.
   await Future.wait([Online.instance.start(player), sprites]);

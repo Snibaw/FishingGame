@@ -86,6 +86,7 @@ class _BuildShowState extends State<_BuildShow> with SingleTickerProviderStateMi
   }
 
   void _tap() {
+    if (_t < rareSkipAfter) return;
     if (_t < _reveal) {
       _t = _reveal;
     } else if (_t > _reveal + .3) {

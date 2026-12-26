@@ -29,8 +29,8 @@ class Species {
   const Species({
     required this.id,
     required this._name,
-    required this.minDepth,
-    required this.maxDepth,
+    required this._minDepth,
+    required this._maxDepth,
     required this.rarity,
     required this.value,
     required this.xp,
@@ -57,8 +57,19 @@ class Species {
   String get name => _name.text;
 
   /// Zone de profondeur en mètres.
-  final double minDepth;
-  final double maxDepth;
+  final double _minDepth;
+  final double _maxDepth;
+  double get minDepth => _near ? firstCrabDepth : _minDepth;
+  double get maxDepth => _near ? firstCrabDepth : _maxDepth;
+
+  /// La profondeur de la table, pour les gains : ils ne baissent pas quand le boss attend moins profond.
+  double get homeDepth => _minDepth;
+
+  /// Tant qu'il n'a jamais été battu, le premier boss de la mer attend plus près : un but dès le début.
+  static bool Function() crabNear = () => false;
+  static const firstCrabId = 'boss_crabe';
+  static const firstCrabDepth = 50.0;
+  bool get _near => id == firstCrabId && crabNear();
   final Rarity rarity;
 
   /// Prix de vente moyen en or, pour une taille moyenne.

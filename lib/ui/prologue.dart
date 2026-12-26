@@ -182,7 +182,9 @@ class _PrologueScreenState extends State<PrologueScreen> with SingleTickerProvid
             right: 12,
             top: pad.top + 10,
             child: GestureDetector(
-              onTap: _leave,
+              onTap: () {
+                if (_last.inMilliseconds >= rareSkipAfter * 1000) _leave();
+              },
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                 decoration: BoxDecoration(color: const Color(0xCCFFFDF7), borderRadius: BorderRadius.circular(20)),

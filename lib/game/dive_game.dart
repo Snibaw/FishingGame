@@ -34,6 +34,7 @@ import 'live_delta.dart';
 
 part 'apex_rage.dart';
 part 'boss_intro.dart';
+part 'rumble_intro.dart';
 part 'boss_landing.dart';
 part 'landing.dart';
 part 'prize.dart';
@@ -967,9 +968,15 @@ class DiveGame extends FlameGame {
   void pointerDown(Offset p, [int id = 0]) {
     _pointers.add(id);
     _touch = p;
+    if (_rumble >= 0) {
+      _showFinger = id;
+      _tapRumble();
+      return;
+    }
     if (_bossShow >= 0) {
       _showFinger = id;
-      _skipIntro();
+      // La première présentation d'un boss jamais pris ne se passe pas d'un appui accidentel.
+      if (stats.cards.known.contains(_foe!.id) || _bossShow >= rareSkipAfter) _skipIntro();
       return;
     }
     if (_landing) {
@@ -1072,7 +1079,7 @@ class DiveGame extends FlameGame {
   }
 
   void pointerMove(Offset p, [int id = 0]) {
-    if (_bossShow >= 0 || id == _showFinger) return;
+    if (_rumble >= 0 || _bossShow >= 0 || id == _showFinger) return;
     _touch = p;
     // Un doigt resté posé pendant une pause ou un tuto : il compte de nouveau comme posé.
     if (_pointers.add(id) && _primary == null && id != _powerPointer) {
@@ -1396,6 +1403,7 @@ class DiveGame extends FlameGame {
   double _dropFrom = 0, _dropTo = 0;
 
   void _init() {
+    if (rumble && helpers.isEmpty && !spectating) _rumble = 0;
     hookX = rodTip.dx;
     targetX = hookX;
     _dropTo = stats.startDepth * ppm;
@@ -1470,6 +1478,10 @@ class DiveGame extends FlameGame {
         _fpsFrames = 0;
         _fpsTimer = 0;
       }
+    }
+    if (_rumble >= 0) {
+      _updateRumble(dt);
+      return;
     }
     if (_bossShow >= 0) {
       _updateIntro(dt);
@@ -2560,7 +2572,10 @@ class DiveGame extends FlameGame {
     }
     // Chaque boss attend à sa profondeur, une fois par plongée (fenêtre vérifiée sur l'intervalle parcouru).
     for (final b in _realmBosses) {
-      if ((b.minDepth >= abyssDepth && !stats.abyssOpen) || _bossSpawned.contains(b.id) || prev >= b.minDepth || depth < b.minDepth - 9) continue;
+      // Le premier boss, tant qu'il attend près de la surface, arrive assez tôt pour être rencontré pile à sa
+      // profondeur : sinon, lancé sous l'écran, on ne le croiserait que 30 m plus bas, hors d'atteinte d'un débutant.
+      final early = b.id == Species.firstCrabId && b.minDepth < b.homeDepth ? size.y * 0.99 / ppm : 0.0;
+      if ((b.minDepth >= abyssDepth && !stats.abyssOpen) || _bossSpawned.contains(b.id) || prev >= b.minDepth || depth < b.minDepth - max(9.0, early)) continue;
       _bossSpawned.add(b.id);
       // En mode normal : le boss ne revient plus après victoire. En mode Apex : il revient une 2e fois puis reste vaincu.
       final alreadyBeaten = stats.apexMode ? stats.apexBossesBeaten.contains(b.id) : stats.cards.bossesBeaten.contains(b.id);
@@ -3319,6 +3334,10 @@ class DiveGame extends FlameGame {
   /// dans les essais.
   bool bossIntros = false;
   double _bossShow = -1;
+
+  /// Le temps de la scène du grondement (voir [RumbleIntro]), -1 quand elle ne joue pas. Demandée par [rumble].
+  double _rumble = -1;
+  bool rumble = false;
 
   /// Le doigt qui a passé la présentation : il ne compte pas dans le combat.
   int? _showFinger;
@@ -4394,7 +4413,7 @@ class DiveGame extends FlameGame {
       );
     }
 
-    if (tutorial && phase == DivePhase.descending && caughtFish.isEmpty) {
+    if (tutorial && _rumble < 0 && phase == DivePhase.descending && caughtFish.isEmpty) {
       SwimmingFish? best;
       var bestD = double.infinity;
       for (final f in fishes) {
@@ -4425,6 +4444,8 @@ class DiveGame extends FlameGame {
     // Après le noir, pour rester lisible dans tous les mondes.
     _drawPull(canvas);
     _drawTitanNet(canvas, w, h);
+    // Pendant le grondement, l'écran est à la scène : ni jauges ni boutons.
+    if (_rumble >= 0) return _drawRumble(canvas, w, h);
     _drawHud(canvas, w, h);
     if (phase == DivePhase.descending) {
       for (var i = 0; i < slots.length; i++) {

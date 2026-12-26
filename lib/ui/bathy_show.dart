@@ -98,6 +98,7 @@ class _BathyShowState extends State<_BathyShow> with SingleTickerProviderStateMi
   }
 
   void _tap() {
+    if (_t < rareSkipAfter) return;
     if (_t < _boom - .3) {
       setState(() {
         _t = _boom - .3;

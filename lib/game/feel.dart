@@ -7,6 +7,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../lang.dart';
 import 'audio/audio.dart';
 
+/// Les animations qu'on ne voit qu'une fois (ou presque) ne se passent qu'après ce délai, en secondes : un appui
+/// accidentel ne les fait pas manquer. Avant, l'appui est ignoré. Les animations de tous les jours se passent de suite.
+const rareSkipAfter = 1.0;
+
 /// Bruitages du jeu (fichiers de assets/sounds, fabriqués par tool/make_sounds.py).
 enum Sfx {
   plouf,

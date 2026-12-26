@@ -142,7 +142,7 @@ enum ChestTier {
 /// 3 000 m, en courbe pour qu'un poisson plus profond reste plus rentable. Boss : ×1,5 en surface, qui revient à ×1
 /// à 1 000 m, sans jamais rien diviser.
 double goldCurve(Species s) => s.boss
-    ? pow(1.5, 1 - min(s.minDepth, 1000) / 1000).toDouble()
+    ? pow(1.5, 1 - min(s.homeDepth, 1000) / 1000).toDouble()
     : 1.5 * pow(0.2 / 1.5, min(s.minDepth, 3000) / 3000).toDouble();
 
 /// Poissons des mondes engloutis (mondes 5 à 8), monde par monde : sans ce facteur ils vaudraient moins que ceux des
@@ -162,7 +162,7 @@ double variantXp(Species s, Variant v) =>
     v == Variant.normal || s.boss ? s.xp.toDouble() : max(bossAbove(s).xp * v.bossShare, s.xp * v.xpMult);
 
 /// Écailles d'un boss : 200, plus 1 par mètre de profondeur.
-double bossScales(Species b) => 200.0 + b.minDepth;
+double bossScales(Species b) => 200.0 + b.homeDepth;
 
 /// Écailles d'une espèce (de base [normal]) dans une variante : une part des écailles du boss au-dessus,
 /// jamais moins que l'ancien multiplicateur.

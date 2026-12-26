@@ -22,7 +22,10 @@ import 'theme.dart';
 /// Écran de plongée : affiche le jeu Flame et lui transmet le doigt.
 /// Se ferme tout seul en renvoyant un [DiveOutcome].
 class DiveScreen extends StatefulWidget {
-  const DiveScreen({super.key, required this.stats, this.tutorial = false, this.reelTutorial = false, this.intro = const [], this.seed, this.boss, this.grows});
+  const DiveScreen({super.key, required this.stats, this.tutorial = false, this.reelTutorial = false, this.intro = const [], this.seed, this.boss, this.grows, this.rumble = false});
+
+  /// Commencer par le grondement du fond (première plongée au niveau 2).
+  final bool rumble;
 
   /// Essai d'un boss : le combat commence tout de suite.
   final Species? boss;
@@ -57,6 +60,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     },
   )
     ..bossIntros = true
+    ..rumble = widget.rumble
     ..grows = widget.grows;
 
   @override

@@ -780,7 +780,7 @@ class CardEffects {
 
   /// Valeur d'une espèce selon les cartes de zone et d'espèce, et le poisson du jour.
   double valueFor(Species s, {bool daily = false}) =>
-      (zoneValue[Zone.at(s.boss ? s.minDepth - 1 : s.minDepth, s.world)] ?? 1) * (speciesValue[s.id] ?? 1) * (daily ? dailyMult : 1);
+      (zoneValue[Zone.at(s.boss ? s.homeDepth - 1 : s.minDepth, s.world)] ?? 1) * (speciesValue[s.id] ?? 1) * (daily ? dailyMult : 1);
 
   Map<Zone, double> zoneValue = {};
   final Map<String, double> speciesValue = {};

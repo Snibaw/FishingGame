@@ -358,6 +358,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     Feel.ambience(Ambience.fond, world: player.world);
     final baits = player.useBaits();
     final diveStats = player.prepareDive(baits: baits, rng: _rng);
+    // Le grondement du fond, une seule fois, et jamais à plusieurs.
+    final rumble = player.needsRumble && Crew.instance.salonMates.isEmpty;
+    if (rumble) player.markRumble();
     Updates.diving = true;
     DiveOutcome? outcome;
     // La belle prise a grandi au milieu de l'écran en sortant de l'eau : son écran la reprend là.
@@ -367,6 +370,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         PageRouteBuilder(
           pageBuilder: (_, _, _) => DiveScreen(
             stats: diveStats,
+            rumble: rumble,
             intro: _SeaPainter.ambientAt(_clock.elapsedMilliseconds / 1000 * 2 * pi / 6, MediaQuery.sizeOf(context), world: player.world),
             tutorial: player.dives < 2,
             reelTutorial: player.bestiary.isEmpty,
@@ -585,7 +589,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       final d = b.minDepth.round();
       if (player.bossesBeaten.contains(b.id) || d <= depth.round()) continue;
       if (d >= trenchDepth && !hull) break;
-      return tr('Encore ${d - depth.round()} m pour trouver ${b.name}', '${d - depth.round()} m more to find ${b.name}');
+      // Après le grondement, le crabe reste un mystère jusqu'à la victoire.
+      final hidden = _crabHunt && b.id == Species.firstCrabId;
+      return tr('Encore ${d - depth.round()} m pour trouver ${hidden ? 'ce qui se cache en bas' : b.name}', '${d - depth.round()} m more to find ${hidden ? 'what hides below' : b.name}');
     }
     return _goal();
   }
@@ -887,6 +893,19 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           ],
                         ),
                       ],
+                      // Le premier grand but, sous les yeux jusqu'à la victoire. Un toucher mène aux améliorations.
+                      if (_crabHunt) ...[
+                        const SizedBox(height: 12),
+                        GestureDetector(
+                          onTap: !player.unlocked(Feature.canne)
+                              ? null
+                              : () => _open(Feature.canne, () async {
+                                    await showUpgradesSheet(context, player);
+                                    player.markUpgradesSeen();
+                                  }),
+                          child: _GoalPill(text: _goal()!),
+                        ),
+                      ],
                       const Spacer(),
                       const SizedBox(height: 14),
                       if (player.freshCardPicks > 0)
@@ -1149,6 +1168,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     return true;
   }
 
+  /// Le grondement a été entendu et le crabe géant attend toujours : l'objectif reste sur l'accueil.
+  bool get _crabHunt => player.rumbleSeen && player.crabUnbeaten && player.ascensions == 0 && player.world == 0;
+
   /// « Ma journée » : le prochain objectif et ce qu'il reste à faire, puis on y va.
   Future<void> _myDay() async {
     final goal = _goal();
@@ -1194,6 +1216,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   /// Le prochain objectif du joueur (« Ma journée » et bilan de plongée).
   String? _goal() {
+    if (_crabHunt) {
+      final what = tr('Trouve ce qui se cache à ${Species.firstCrabDepth.round()} m', 'Find what hides at ${Species.firstCrabDepth.round()} m');
+      return player.unlocked(Feature.canne) ? tr('$what. Améliore ta canne pour y arriver !', '$what. Upgrade your rod to get there!') : what;
+    }
     final record = player.worldBest;
     final hull = player.levelOf(Upgrade.coque) > 0 || player.world == 1;
     for (final b in bossLadderOf(player.world)) {
