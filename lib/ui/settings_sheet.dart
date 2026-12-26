@@ -175,6 +175,7 @@ Future<void> _showGame(BuildContext context, {required bool inDive, Player? play
     ]);
 
 Future<void> _showNotifications(BuildContext context) => _sub(context, () => 'Notifications', (ctx, set) => [
+      const _NotificationsOff(),
       _Group(null, [
         _Toggle(tr('Port plein', 'Port full'), Icons.anchor_rounded, Notifier.fleetOn, (v) => set(() => Notifier.setFleet(v))),
         _Toggle(tr('Messages d\'équipage', 'Crew messages'), Icons.forum_rounded, Push.team, (v) => set(() => Push.setTeam(v))),
@@ -182,6 +183,51 @@ Future<void> _showNotifications(BuildContext context) => _sub(context, () => 'No
         _Toggle(tr('Invitations en coop', 'Co-op invites'), Icons.group_add_rounded, Push.invite, (v) => set(() => Push.setInvite(v))),
       ]),
     ]);
+
+/// Coupées dans le téléphone, les interrupteurs ci-dessous ne servent à rien : on le dit, avec le chemin pour les rallumer.
+class _NotificationsOff extends StatefulWidget {
+  const _NotificationsOff();
+
+  @override
+  State<_NotificationsOff> createState() => _NotificationsOffState();
+}
+
+class _NotificationsOffState extends State<_NotificationsOff> {
+  bool _off = false;
+  // Au retour des réglages du téléphone, on regarde à nouveau.
+  late final AppLifecycleListener _back = AppLifecycleListener(onResume: _check);
+
+  @override
+  void initState() {
+    super.initState();
+    _back;
+    _check();
+  }
+
+  Future<void> _check() async {
+    final off = !await Push.allowed();
+    if (mounted && off != _off) setState(() => _off = off);
+  }
+
+  @override
+  void dispose() {
+    _back.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => !_off
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(tr('Ton téléphone bloque les notifications du jeu.', 'Your phone is blocking the game\'s notifications.'),
+                textAlign: TextAlign.center, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 15)),
+            const SizedBox(height: 8),
+            RopeButton(label: tr('Les autoriser', 'Allow them'), height: 48, fontSize: 16, color: Sea.teal, shadow: Sea.tealShadow, onTap: Push.openSystemSettings),
+          ]),
+        );
+}
 
 Future<void> _showLanguage(BuildContext context) =>
     _sub(context, () => tr('Langue', 'Language'), (_, _) => const [_Group(null, [_LanguagePicker()])]);

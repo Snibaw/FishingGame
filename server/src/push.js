@@ -5,7 +5,7 @@ import { json, readBody, Refusal } from './http.js';
 /// rien ne part et le reste du jeu marche comme avant.
 
 // Temps pendant lequel Firebase garde une notification pour un téléphone éteint ou sans réseau (28 jours au plus).
-const KINDS = { team: 2_419_200, dm: 2_419_200, invite: 180, admin: 604_800 };
+const KINDS = { team: 2_419_200, dm: 2_419_200, invite: 1800, admin: 604_800 };
 /// Le rattrapage (POST /api/push/missed) ne remonte pas plus loin.
 const CATCH_UP = 7 * 86_400_000;
 const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
@@ -27,10 +27,10 @@ async function register(request, env, me) {
   const on = (k) => (b[k] === false ? 0 : 1);
   await env.DB.batch([
     env.DB.prepare(
-      `INSERT INTO push_devices (token, player_id, session, team, dm, invite, lang, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO push_devices (token, player_id, session, team, dm, invite, lang, at, v) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (token) DO UPDATE SET player_id = excluded.player_id, session = excluded.session, team = excluded.team,
-       dm = excluded.dm, invite = excluded.invite, lang = excluded.lang, at = excluded.at`,
-    ).bind(b.token, me.id, me.tokenHash, on('team'), on('dm'), on('invite'), b.lang === 'en' ? 'en' : 'fr', Date.now()),
+       dm = excluded.dm, invite = excluded.invite, lang = excluded.lang, at = excluded.at, v = excluded.v`,
+    ).bind(b.token, me.id, me.tokenHash, on('team'), on('dm'), on('invite'), b.lang === 'en' ? 'en' : 'fr', Date.now(), b.v === 2 ? 2 : 1),
     env.DB.prepare(
       `DELETE FROM push_devices WHERE player_id = ?1 AND token NOT IN
        (SELECT token FROM push_devices WHERE player_id = ?1 ORDER BY at DESC LIMIT ${MAX_DEVICES})`,
@@ -52,7 +52,7 @@ export async function notifyGifts(env) {
     if (gift.claimed_at) continue; // Déjà lu dans le jeu.
     try {
       const { results: devices } = await env.DB.prepare(
-        'SELECT d.token, d.lang FROM push_devices d JOIN sessions s ON s.token_hash = d.session WHERE d.player_id = ?',
+        'SELECT d.token, d.lang FROM push_devices d JOIN sessions s ON s.token_hash = d.session WHERE d.player_id = ? AND d.v >= 2',
       ).bind(gift.player_id).all();
       if (devices.length) await send(env, account, devices, 'admin', { from: 'Snibaw', face: '', text: gift.message });
     } catch (e) {
@@ -82,9 +82,10 @@ async function missed(request, env, me) {
     if (!latest.has(key)) latest.set(key, m);
   }
   return json({
-    messages: [...latest.values()].reverse().map((m) => payload(m.to_id ? 'dm' : 'team', b.lang, {
+    // « from » : pour les jeux pas encore mis à jour.
+    messages: [...latest.values()].reverse().map((m) => ({ from: m.name, ...payload(m.to_id ? 'dm' : 'team', b.lang, {
       from: m.name, text: m.text, face: worn(m.look ? JSON.parse(m.look) : {}), crew: m.crew, at: m.at,
-    })),
+    }) })),
   });
 }
 
@@ -94,14 +95,15 @@ export const pushRoute = (at, request, env, me) => ({
 })[at];
 
 /// Prévient les joueurs [to] que [me] leur a écrit ([kind] « team » ou « dm ») ou les invite (« invite »). Qui a bloqué
-/// [me] ne reçoit rien. Renvoie vrai si un téléphone va être prévenu ; l'envoi lui-même ne fait attendre personne.
+/// [me] ne reçoit rien. Renvoie vrai si un téléphone va être prévenu. Pour un message, l'envoi ne fait attendre personne ;
+/// pour une invitation, on attend la réponse de Firebase pour dire à celui qui invite si elle est vraiment partie.
 export async function notify(env, me, to, kind, text = '', at = Date.now()) {
   const account = accountOf(env);
   if (!account || !to.length) return false;
   try {
     const { results } = await env.DB.prepare(
       `SELECT d.token, d.lang FROM push_devices d JOIN sessions s ON s.token_hash = d.session
-       WHERE d.player_id IN (${to.map(() => '?')}) AND d.${kind} = 1
+       WHERE d.player_id IN (${to.map(() => '?')}) AND d.${kind} = 1 AND d.v >= 2
        AND NOT EXISTS (SELECT 1 FROM crew_blocks b WHERE b.player_id = d.player_id AND b.blocked_id = ?)`,
     ).bind(...to, me.id).all();
     if (!results.length) return false;
@@ -111,8 +113,9 @@ export async function notify(env, me, to, kind, text = '', at = Date.now()) {
        LEFT JOIN crew_members m ON m.player_id = p.id LEFT JOIN crews c ON c.id = m.crew_id WHERE p.id = ?`,
     ).bind(me.id).first();
     const shown = { from: me.name, text, at, face: worn(who?.look ? JSON.parse(who.look) : {}), crew: who?.crew ?? '' };
-    const sending = send(env, account, results, kind, shown).catch((e) => console.error('notification', e));
-    await (env.later ? env.later(sending) : sending);
+    const sending = send(env, account, results, kind, shown).catch((e) => (console.error('notification', e), false));
+    if (kind === 'invite' || !env.later) return await sending;
+    await env.later(sending);
     return true;
   } catch (e) {
     // Une notification manquée ne doit jamais faire échouer le message ou l'invitation.
@@ -130,15 +133,17 @@ function words(kind, lang, { from, text, crew }) {
 }
 
 /// Les données d'une notification, envoyées telles quelles : c'est le jeu qui la dessine (android/…/Push.kt).
+/// Firebase refuse tout l'envoi si une clé s'appelle « from » ou « message_type », ou commence par « google. » ou
+/// « gcm.notification. » : l'expéditeur est donc « who ».
 /// [at] : l'heure du message, pour ne pas l'annoncer deux fois.
 function payload(kind, lang, shown) {
   const [title, body] = words(kind, lang, shown);
-  return { k: kind, from: shown.from, face: shown.face, text: kind === 'admin' ? body : shown.text, title, body, at: String(shown.at ?? Date.now()) };
+  return { k: kind, who: shown.from, face: shown.face, text: kind === 'admin' ? body : shown.text, title, body, at: String(shown.at ?? Date.now()) };
 }
 
 async function send(env, account, devices, kind, shown) {
   const auth = `Bearer ${await accessToken(account)}`;
-  await Promise.all(devices.map(async (d) => {
+  const sent = await Promise.all(devices.map(async (d) => {
     const r = await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
       method: 'POST',
       headers: { authorization: auth, 'content-type': 'application/json' },
@@ -147,7 +152,9 @@ async function send(env, account, devices, kind, shown) {
     // Jeu désinstallé : cette adresse ne servira plus.
     if (r.status === 404) await env.DB.prepare('DELETE FROM push_devices WHERE token = ?').bind(d.token).run();
     else if (!r.ok) console.error('notification', r.status, await r.text());
+    return r.ok;
   }));
+  return sent.includes(true);
 }
 
 let cached = null;
