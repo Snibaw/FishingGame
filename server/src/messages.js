@@ -37,6 +37,7 @@ export const ENGLISH = {
   'Ce joueur est déjà dans l\'équipage.': 'This player is already in the crew.',
   'Ce joueur n\'est plus dans l\'équipage.': 'This player is no longer in the crew.',
   'L\'équipage est complet.': 'The crew is full.',
+  'Cet équipage n\'est plus ouvert.': 'This crew is no longer open.',
   'Trop d\'invitations en attente.': 'Too many invitations waiting.',
   'Cette invitation n\'existe plus.': 'This invitation no longer exists.',
   'Ce fanion n\'existe plus.': 'This pennant no longer exists.',

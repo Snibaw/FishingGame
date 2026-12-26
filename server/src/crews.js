@@ -206,7 +206,7 @@ async function view(env, me, knows = 0, fid = null) {
   const now = Date.now(), day = dayOf(now), week = weekOf(now);
   const [members, invites, signs, done, mail, said, whispers] = await env.DB.batch([
     env.DB.prepare(
-      `SELECT c.id, c.name AS crew, c.points AS total, ${SHOWN_FLAG} AS flag, p.id AS player, p.name, m.chief, m.points, f.look, r.at, r.state, s.value AS best
+      `SELECT c.id, c.name AS crew, c.points AS total, c.open, ${SHOWN_FLAG} AS flag, p.id AS player, p.name, m.chief, m.points, f.look, r.at, r.state, s.value AS best
        FROM crew_members mine JOIN crews c ON c.id = mine.crew_id JOIN crew_members m ON m.crew_id = c.id
        JOIN players p ON p.id = m.player_id LEFT JOIN profiles f ON f.player_id = p.id LEFT JOIN presence r ON r.player_id = p.id
        LEFT JOIN scores s ON s.player_id = p.id AND s.board = 'rank_depth'
@@ -248,6 +248,7 @@ async function view(env, me, knows = 0, fid = null) {
     crew: c ? {
       name: c.crew,
       points: c.total,
+      open: !!c.open,
       flagId,
       ...(flagId && flagId === fid ? {} : { flag: flagOf(c.flag) }),
       shared,
@@ -300,6 +301,8 @@ async function invite(request, env, me) {
   if (here.results.some((x) => x.player_id === p.id)) throw new Refusal(409, 'Ce joueur est déjà dans l\'équipage.');
   if (here.results.length >= MAX_MEMBERS) throw new Refusal(409, 'L\'équipage est complet.');
   if (waiting.results[0].n >= MAX_INVITES) throw new Refusal(429, 'Trop d\'invitations en attente.');
+  // Une invitation efface un ancien retrait.
+  await env.DB.prepare('DELETE FROM crew_kicked WHERE crew_id = ? AND player_id = ?').bind(m.crew, p.id).run();
   await env.DB.prepare('INSERT INTO crew_invites (player_id, crew_id, by_name, at) VALUES (?, ?, ?, ?) ON CONFLICT (player_id, crew_id) DO UPDATE SET at = excluded.at')
     .bind(p.id, m.crew, me.name, Date.now()).run();
   // L'invité a déjà un équipage : l'invitation attend quand même, et celui qui invite en est prévenu.
@@ -400,6 +403,49 @@ async function enter(request, env, me) {
   return view(env, me);
 }
 
+/// Les équipages où entrer sans invitation : ceux qui ont du monde en ligne d'abord, puis les plus avancés.
+async function find(env, me) {
+  const r = await env.DB.prepare(
+    `SELECT c.id, c.name, c.points, COUNT(*) AS n, TOTAL(r.at > ?1) AS online FROM crews c
+     JOIN crew_members m ON m.crew_id = c.id LEFT JOIN presence r ON r.player_id = m.player_id
+     WHERE c.open = 1
+     AND NOT EXISTS (SELECT 1 FROM crew_members b JOIN players p ON p.id = b.player_id WHERE b.crew_id = c.id AND b.chief = 1 AND p.banned = 1)
+     AND NOT EXISTS (SELECT 1 FROM crew_kicked k WHERE k.crew_id = c.id AND k.player_id = ?2)
+     GROUP BY c.id HAVING COUNT(*) < ${MAX_MEMBERS} ORDER BY online DESC, c.points DESC LIMIT 20`,
+  ).bind(Date.now() - AWAY, me.id).all();
+  return json({ crews: r.results.map((c) => ({ id: c.id, name: c.name, level: levelOf(c.points), members: c.n, max: MAX_MEMBERS, online: c.online })) });
+}
+
+/// Entrer dans un équipage ouvert. Seulement pour qui n'en a pas.
+async function walkIn(request, env, me) {
+  const { id } = await readBody(request);
+  if (typeof id !== 'string') throw new Refusal(400, 'Demande illisible.');
+  if (await memberOf(env, me.id)) throw new Refusal(409, 'Tu es déjà dans un équipage.');
+  // Ouvert, avec de la place et sans retrait : vérifié au moment même de l'entrée.
+  const r = await env.DB.prepare(
+    `INSERT OR IGNORE INTO crew_members (player_id, crew_id, joined_at)
+     SELECT ?1, id, ?3 FROM crews WHERE id = ?2 AND open = 1
+     AND (SELECT COUNT(*) FROM crew_members WHERE crew_id = ?2) < ${MAX_MEMBERS}
+     AND NOT EXISTS (SELECT 1 FROM crew_kicked WHERE crew_id = ?2 AND player_id = ?1)`,
+  ).bind(me.id, id, Date.now()).run();
+  if (!r.meta.changes) {
+    const full = await env.DB.prepare('SELECT 1 FROM crews WHERE id = ?1 AND open = 1 AND (SELECT COUNT(*) FROM crew_members WHERE crew_id = ?1) >= ?2').bind(id, MAX_MEMBERS).first();
+    throw new Refusal(409, full ? 'L\'équipage est complet.' : 'Cet équipage n\'est plus ouvert.');
+  }
+  await env.DB.prepare('DELETE FROM crew_invites WHERE player_id = ?').bind(me.id).run();
+  return view(env, me);
+}
+
+/// Le chef ouvre son équipage à tous, ou le referme.
+async function setOpen(request, env, me) {
+  const { open } = await readBody(request);
+  if (typeof open !== 'boolean') throw new Refusal(400, 'Demande illisible.');
+  const m = await mustBelong(env, me);
+  mustLead(m);
+  await env.DB.prepare('UPDATE crews SET open = ? WHERE id = ?').bind(open ? 1 : 0, m.crew).run();
+  return view(env, me);
+}
+
 /// Sortie d'un membre : le plus ancien devient chef si besoin, et un équipage vide disparaît.
 const exit = (env, id) => [
   env.DB.prepare(
@@ -410,7 +456,7 @@ const exit = (env, id) => [
   env.DB.prepare('DELETE FROM crew_invites WHERE crew_id NOT IN (SELECT crew_id FROM crew_members)'),
   env.DB.prepare('DELETE FROM crews WHERE id NOT IN (SELECT crew_id FROM crew_members)'),
   env.DB.prepare('DELETE FROM crew_links WHERE by_id = ? OR crew_id NOT IN (SELECT id FROM crews)').bind(id),
-  ...['crew_shared', 'crew_shared_done', 'crew_messages'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE crew_id NOT IN (SELECT id FROM crews)`)),
+  ...['crew_shared', 'crew_shared_done', 'crew_messages', 'crew_kicked'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE crew_id NOT IN (SELECT id FROM crews)`)),
 ];
 
 async function leave(env, me) {
@@ -429,7 +475,11 @@ async function kick(request, env, me) {
   const p = await playerNamed(env, name);
   const there = await memberOf(env, p.id);
   // Le lien en cours est annulé avec : sinon, celui qu'on retire pourrait revenir par là.
-  if (there?.crew === m.crew && p.id !== me.id) await env.DB.batch([...exit(env, p.id), env.DB.prepare('DELETE FROM crew_links WHERE crew_id = ?').bind(m.crew)]);
+  if (there?.crew === m.crew && p.id !== me.id) await env.DB.batch([
+    env.DB.prepare('INSERT OR IGNORE INTO crew_kicked (crew_id, player_id) VALUES (?, ?)').bind(m.crew, p.id),
+    ...exit(env, p.id),
+    env.DB.prepare('DELETE FROM crew_links WHERE crew_id = ?').bind(m.crew),
+  ]);
   return view(env, me);
 }
 
@@ -538,6 +588,9 @@ export const crewRoute = (at, request, env, me) => ({
   'POST /api/crew/decline': () => decline(request, env, me),
   'POST /api/crew/leave': () => leave(env, me),
   'POST /api/crew/kick': () => kick(request, env, me),
+  'POST /api/crew/find': () => find(env, me),
+  'POST /api/crew/walkin': () => walkIn(request, env, me),
+  'POST /api/crew/open': () => setOpen(request, env, me),
   'POST /api/crew/flag': () => flag(request, env, me),
   'POST /api/crew/report-flag': () => reportFlag(request, env, me),
   'POST /api/crew/mission': () => mission(request, env, me),
@@ -553,7 +606,7 @@ export const crewWipe = (env, me) => [
   env.DB.prepare('DELETE FROM crew_invites WHERE player_id = ? OR by_name = ?').bind(me.id, me.name),
   env.DB.prepare('DELETE FROM crew_signs WHERE to_id = ? OR from_name = ?').bind(me.id, me.name),
   env.DB.prepare('DELETE FROM boosts WHERE to_id = ? OR from_id = ?').bind(me.id, me.id),
-  ...['crew_missions', 'presence'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
+  ...['crew_missions', 'presence', 'crew_kicked'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
 ];
 
 /// Le profil public part avec la partie. Absent (ancienne version du jeu, ou rien de neuf) : rien ne change.

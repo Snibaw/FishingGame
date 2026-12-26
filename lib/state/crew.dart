@@ -70,6 +70,9 @@ String boostGains(Map<String, int> g) =>
 
 typedef CrewInvite = ({String id, String name, String by, int level});
 
+/// Un équipage où entrer sans invitation.
+typedef OpenCrew = ({String id, String name, int level, int members, int max, int online});
+
 /// Le groupe de coop de l'équipage, tel que le serveur le voit : les places prises, et s'il est en partie.
 typedef CoopRoster = ({bool open, bool playing, List<(String, String, bool)> players});
 
@@ -91,6 +94,9 @@ class Crew extends ChangeNotifier {
   String? name;
   int points = 0;
   CrewFlag? flag;
+
+  /// Mon équipage se rejoint sans invitation (choix du chef).
+  bool open = false;
 
   /// Qui occupe les places du cadre « Coop ».
   CoopRoster? coop;
@@ -297,6 +303,7 @@ class Crew extends ChangeNotifier {
     if (c?['name'] != name) _sentTotals = null;
     name = c?['name'] as String?;
     points = (c?['points'] as num? ?? 0).toInt();
+    open = c?['open'] == true;
     // Fanion inchangé : la réponse n'en porte que le numéro, on garde celui qu'on a (aussi pour le cache).
     if (c != null && !c.containsKey('flag') && c['flagId'] == _flagId) c['flag'] = flag?.wire;
     flag = c?['flag'] == null ? null : cleanFlag(c!['flag']);
@@ -414,6 +421,21 @@ class Crew extends ChangeNotifier {
   /// [swap] : quitte mon équipage actuel pour celui qui m'invite.
   Future<void> join(CrewInvite i, {bool swap = false}) async => _read(await _ask('join', {'id': i.id, if (swap) 'swap': true}));
   Future<void> decline(CrewInvite i) async => _read(await _ask('decline', {'id': i.id}));
+  /// Les équipages ouverts qui ont de la place, pour un joueur sans équipage.
+  Future<List<OpenCrew>> openCrews() async => [
+        for (final c in ((await _ask('find', {}))['crews'] as List).cast<Map<String, dynamic>>())
+          (
+            id: c['id'] as String,
+            name: c['name'] as String,
+            level: (c['level'] as num).toInt(),
+            members: (c['members'] as num).toInt(),
+            max: (c['max'] as num).toInt(),
+            online: (c['online'] as num).toInt(),
+          ),
+      ];
+  Future<void> walkIn(OpenCrew c) async => _read(await _ask('walkin', {'id': c.id}));
+  Future<void> setOpen(bool open) async => _read(await _ask('open', {'open': open}));
+
   /// Le lien d'invitation de l'équipage, à envoyer à un ami, et sa date de fin.
   Future<({Uri url, DateTime until})> link() async {
     final j = await _ask('link', {});
