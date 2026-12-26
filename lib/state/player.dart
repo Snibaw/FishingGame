@@ -1363,10 +1363,11 @@ class Player extends ChangeNotifier {
           sailors: sailorsUnlocked,
           onlySailors: onlySailors,
           world: w,
+          ascensions: ascensions,
           full: full);
       // Plus aucun marin à gagner : les autres cartes.
       if (list.isEmpty && onlySailors) {
-        list = drawCards(rng, cards, choiceCount, levels: cardLevels, sailors: sailorsUnlocked, world: w, full: full);
+        list = drawCards(rng, cards, choiceCount, levels: cardLevels, sailors: sailorsUnlocked, world: w, ascensions: ascensions, full: full);
       }
       if (list.isNotEmpty) return list;
     }
@@ -2699,7 +2700,7 @@ class Player extends ChangeNotifier {
 
   /// Une carte précise en vente chaque jour (la même toute la journée).
   CardDef? get dailyShopCard {
-    final pool = allCards.where((c) => !c.retired && !c.starter && (c.coop == null || cards.contains(c.id)) && (sailorsUnlocked || !c.isSailor) && c.world == null && !cardFull(c.id)).toList()
+    final pool = allCards.where((c) => !c.retired && !c.starter && (c.coop == null || cards.contains(c.id)) && (sailorsUnlocked || !c.isSailor) && c.world == null && ascensions >= c.minAscension && !cardFull(c.id)).toList()
       ..sort((a, b) => a.id.compareTo(b.id));
     if (pool.isEmpty) return null;
     final now = DateTime.now();
@@ -2780,7 +2781,7 @@ class Player extends ChangeNotifier {
   /// Reste-t-il des cartes (ou des niveaux de cartes) à gagner, ici ou dans un autre monde ouvert ?
   bool get canDrawMoreCards {
     final full = fullCards;
-    return _cardWorlds.any((w) => drawCards(Random(0), cards, 1, levels: cardLevels, sailors: sailorsUnlocked, world: w, full: full).isNotEmpty);
+    return _cardWorlds.any((w) => drawCards(Random(0), cards, 1, levels: cardLevels, sailors: sailorsUnlocked, world: w, ascensions: ascensions, full: full).isNotEmpty);
   }
 
   /// Les marins sortent dans les tirages à partir du niveau 15 (le port).
@@ -3066,7 +3067,7 @@ class Player extends ChangeNotifier {
       // Plus de mythique à gagner : une légendaire.
       var min = g.pack!;
       if (min == CardRarity.mythique.index &&
-          !drawCards(Random(0), cards, 1, levels: cardLevels, world: world, full: fullCards, atLeast: CardRarity.mythique)
+          !drawCards(Random(0), cards, 1, levels: cardLevels, world: world, ascensions: ascensions, full: fullCards, atLeast: CardRarity.mythique)
               .any((c) => c.rarity == CardRarity.mythique)) {
         min = CardRarity.legendaire.index;
       }

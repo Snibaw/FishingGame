@@ -56,6 +56,8 @@ extension DiveLive on DiveGame {
       ],
       'rc': [stats.cards.recordDepth.round(), [for (final (name, depth) in stats.cards.mateRecords) [name, depth]]],
       if (_rageIn > 0) 'rg': _r2(_rageIn),
+      if (_netT >= 0) 'nt': _r2(_netT),
+      if (_netBag) 'nb': 1,
       if (stats.cards.sonar) 'sn': stats.cards.sonarLevel,
       if (_alertT >= 0) 'al': _r2(_alertT),
       if (_shark >= 0) 'sk': _r2(_shark),
@@ -456,6 +458,8 @@ extension DiveWatch on DiveGame {
         ..mateRecords = [for (final r in mates.cast<List<dynamic>>()) (r[0] as String, (r[1] as num).toInt())];
     }
     _rageIn = m['rg'] == null ? 0 : _n(m['rg']);
+    _netT = m['nt'] == null ? -1 : _n(m['nt']);
+    _netBag = m['nb'] == 1;
     remotePowers = [
       for (final p in (m['pw'] as List? ?? const []).cast<List<dynamic>>())
         PowerSlot(p[0] as String, p.length > 6 ? (p[6] as num).toInt() : 1, (p[1] as num).toInt(), _n(p[5]))

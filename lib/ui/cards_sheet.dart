@@ -683,7 +683,13 @@ class _UnknownCard extends StatelessWidget {
           border: Border.all(color: Color.lerp(card.rarity.color, const Color(0xFFDCE9EA), 0.35)!, width: 3),
         ),
         alignment: Alignment.center,
-        child: card.coop == null
+        child: card.minAscension > 0
+            // Dit à partir de quand elle peut tomber.
+            ? Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.lock_rounded, color: Sea.inkFaint, size: width * 0.42),
+                Text('Asc. ${card.minAscension}', style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w900, fontSize: width * 0.14)),
+              ])
+            : card.coop == null
             ? Icon(Icons.question_mark_rounded, color: Sea.inkFaint, size: width * 0.42)
             // Une carte de coop dit où la gagner.
             : Column(mainAxisSize: MainAxisSize.min, children: [

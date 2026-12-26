@@ -58,7 +58,8 @@ class CardDef {
       this.delay = 0,
       this.levels,
       this.world,
-      this.coop});
+      this.coop,
+      this.minAscension = 0});
 
   /// Carte propre à un monde : gagnable seulement en plongeant dans ce monde (null = tous).
   final int? world;
@@ -66,6 +67,9 @@ class CardDef {
   /// Carte de coop : offerte à la première victoire de ce niveau. Tirée ensuite en doublon, comme les autres (et donnée
   /// aussi en doublon par les boss de coop) ; jamais tirée tant qu'on ne l'a pas.
   final int? coop;
+
+  /// Jamais tirée avant cette ascension.
+  final int minAscension;
 
   /// Nombre de niveaux imposé (sinon : 5, ou 3 pour les légendaires et la mythique).
   final int? levels;
@@ -240,6 +244,14 @@ const List<CardDef> allCards = [
       Tr('Pendant {v} s, l\'hameçon esquive seul les poissons (et chaque esquive compte pour le bonus d\'or et d\'XP).', 'For {v} s, the hook dodges fish on its own (and every dodge counts toward your gold and XP bonus).'), v: [4, 6, 8], uses: [1, 1, 2], delay: 40),
   CardDef('banc_or', Tr('Banc d\'or', 'Golden Shoal'), CardFamily.pouvoir, CardRarity.legendaire,
       Tr('Fait apparaître sous l\'hameçon un banc de {v} poissons dorés.', 'Summons a shoal of {v} golden fish below the hook.'), v: [5, 7, 9], uses: [1, 1, 2], delay: 60),
+
+  // La seconde mythique (idée d'un ami de Romain) : un filet géant qui prend tout ce qui est à l'écran.
+  // {v} n'est pas affiché : c'est le bonus d'or, en pourcentage, sur ce que le filet remonte.
+  CardDef('filet_titan', Tr('Filet titan', 'Titan Net'), CardFamily.pouvoir, CardRarity.mythique, Tr.same(''), steps: [
+    Tr('Un filet géant attrape tous les poissons à l\'écran, même au-delà de tes crochets. Ferre ensuite le plus coriace : raté, tu perds tout. Sans effet sur les boss.', 'A giant net catches every fish on screen, even beyond your hooks. Then reel in the toughest one: miss it and you lose everything. No effect on bosses.'),
+    Tr('2 filets par plongée : le ferrage vient après le second, ou quand l\'air manque.', '2 nets per dive: you reel in after the second one, or when your air runs out.'),
+    Tr('2 filets par plongée, et +25 % d\'or sur ce qu\'ils remontent.', '2 nets per dive, and +25% gold on what they bring up.'),
+  ], v: [0, 0, 25], uses: [1, 2, 2], delay: 10, minAscension: 20),
 
   // --- Marins : pêche de la flotte ---
   CardDef('marin_mousse', Tr('Le mousse', 'The Cabin Boy'), CardFamily.marin, CardRarity.commune,
@@ -511,7 +523,7 @@ enum CardGoal {
     'seigneur_abysses', 'maitre_fosse', 'sardinier', 'petits_tresors', 'poissonnier', 'thonier', 'roche_secrete', 'lumieres_profondes',
     'double_crochet', 'funambule', 'nerfs_acier', 'combo_fou', 'expert_ferrage', 'pilleur_epaves', 'marche_du_jour', 'appat_du_jour',
     'commande_speciale', 'ligne_jumelle', 'ame_cosmos', 'sang_magma', 'maitre_trempe', 'comete_doree', 'chasseur_eclipse',
-    'coup_filet', 'appat_dore', 'banc_or', 'jumeau', 'remontee', 'leurre',
+    'coup_filet', 'appat_dore', 'banc_or', 'jumeau', 'remontee', 'leurre', 'filet_titan',
   }),
   profondeur(Tr('Air et profondeur', 'Air and depth'), {
     'poumons_acier', 'plongeur_profond', 'peau_dure', 'second_souffle', 'lest', 'lampe_frontale', 'ricochet', 'coeur_froid', //
@@ -552,12 +564,13 @@ List<CardDef> drawCards(Random rng, Set<String> owned, int count,
     bool sailors = false,
     bool onlySailors = false,
     int world = 0,
+    int ascensions = 0,
     Set<String> full = const {}}) {
   int lvl(String id) => owned.contains(id) ? (levels[id] ?? 1) : 0;
   // Une carte déjà possédée peut revenir en doublon tant qu'elle n'est pas au niveau maximum
   // (les doublons servent à l'améliorer avec des perles).
   final pool = allCards
-      .where((c) => !c.retired && (c.coop == null || owned.contains(c.id)) && lvl(c.id) < c.maxLevel && !full.contains(c.id) && (sailors || !c.isSailor) && (!onlySailors || c.isSailor) && (c.world == null || c.world == world))
+      .where((c) => !c.retired && (c.coop == null || owned.contains(c.id)) && lvl(c.id) < c.maxLevel && !full.contains(c.id) && (sailors || !c.isSailor) && (!onlySailors || c.isSailor) && (c.world == null || c.world == world) && ascensions >= c.minAscension)
       .toList();
   // Les cartes de départ non choisies reviennent plus tard, aussi rares qu'une épique.
   double weight(CardDef c) =>

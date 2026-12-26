@@ -68,6 +68,8 @@ Source principale de nouveauté et de hasard ; une carte obtenue est conservée 
 - **Paliers de niveau :** 1 carte parmi 3, environ 3 à 4 la première heure, puis plus lentement.
 - **Coffres de cartes** en écailles, de plusieurs raretés.
 - **Raretés :** commune, peu commune, rare, épique, légendaire, mythique.
+  Deux mythiques : Âme ancienne, et Filet titan (pouvoir, dès l'ascension 20 : un filet prend tous les poissons à l'écran,
+  puis un seul ferrage ; raté, tout est perdu).
 - **Familles :** Gameplay (non améliorables), Bonus (améliorables en perles), Méta (agissent sur les cartes).
 - **Emplacements :** on équipe ses cartes avant chaque plongée (ex. 1 ferrage, 1 accroche, plusieurs bonus).
 

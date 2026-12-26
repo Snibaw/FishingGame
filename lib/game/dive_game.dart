@@ -35,6 +35,7 @@ part 'apex_rage.dart';
 part 'boss_landing.dart';
 part 'prize.dart';
 part 'bubble_scene.dart';
+part 'titan_net.dart';
 part 'boosts.dart';
 part 'boss_fight.dart';
 part 'prehistoric_fights.dart';
@@ -127,6 +128,8 @@ const Map<String, IconData> powerIcons = {
   'appat_dore': Icons.star_rounded,
   'jumeau': Icons.content_copy_rounded,
   'banc_or': Icons.auto_awesome_rounded,
+  // Pas encore de dessin dans [powerArt] : à ajouter avec l'image p_filet_titan.
+  titanNetId: Icons.grid_4x4_rounded,
 };
 
 /// Un pouvoir emporté en plongée : ses utilisations, sa durée qui s'écoule et son délai avant la suivante.
@@ -317,6 +320,9 @@ class SwimmingFish {
   /// Ammonite rentrée dans sa coquille (secondes restantes).
   double closedT = 0;
 
+  /// Remonté par le Filet titan : multiplicateur d'or seul (pas d'XP).
+  double netGold = 1;
+
   /// L'hameçon n'est pas encore ressorti depuis son coup sur la carapace : un contact ne vaut qu'un coup.
   bool tapping = false;
 
@@ -386,6 +392,7 @@ class SwimmingFish {
     shell = 0;
     crack = 0;
     closedT = 0;
+    netGold = 1;
     tapping = false;
     cocoon = null;
     carrier = null;
@@ -700,6 +707,7 @@ class DiveGame extends FlameGame {
       _offer == null &&
       _boss == null &&
       !_reelTuto &&
+      !_netBag &&
       ((phase == DivePhase.descending && caughtFish.isNotEmpty) || (phase == DivePhase.reeling && hooked != null && !hooked!.s.boss));
   static const powerRadius = 32.0;
 
@@ -711,6 +719,12 @@ class DiveGame extends FlameGame {
   double _bottlePop = 0.0;
   double nextSpawnY = 0;
   SwimmingFish? hooked;
+
+  /// Filet titan : temps écoulé de l'animation (-1 : pas de filet), ce qu'il est en train de prendre, son bonus
+  /// d'or, et « la prise est dans un filet » jusqu'à la fin de la plongée.
+  double _netT = -1, _netGoldMult = 1;
+  final List<(SwimmingFish, Offset)> _netPrey = [];
+  bool _netBag = false;
 
   /// Poissons déjà ferrés pendant cette plongée (plusieurs avec les cartes de crochets).
   final List<SwimmingFish> caughtFish = [];
@@ -1146,7 +1160,7 @@ class DiveGame extends FlameGame {
 
   /// Déclenche un pouvoir emporté.
   void _usePower(PowerSlot slot) {
-    if (!slot.ready) {
+    if (!slot.ready || _netT >= 0) {
       Feel.light();
       return;
     }
@@ -1172,6 +1186,11 @@ class DiveGame extends FlameGame {
       case 'bouclier':
         shield = true;
         shieldAir = v;
+      case titanNetId:
+        if (phase != DivePhase.descending) return nothing(tr('Seulement à la descente', 'Only on the way down'));
+        if (_doubling != null) return nothing(tr('Quitte ou double en cours', 'Double or nothing in progress'));
+        if (boosts.busy || _alertT >= 0 || _shark >= 0 || _fastDropT < _fastDropDur) return nothing(tr('Pas maintenant', 'Not now'));
+        if (!_castNet(v)) return nothing(tr('Aucun poisson en vue', 'No fish in sight'));
       case 'coup_filet':
         var n = 0;
         for (final c in chests) {
@@ -1185,6 +1204,7 @@ class DiveGame extends FlameGame {
         Feel.play(Sfx.coffre);
         _showBanner(n > 1 ? tr('Coup de filet : $n coffres !', 'Net sweep: $n chests!') : tr('Coup de filet : un coffre !', 'Net sweep: one chest!'));
       case 'grappin':
+        if (_netBag) return nothing(tr('La prise est déjà dans le filet', 'Your catch is already in the net'));
         SwimmingFish? best;
         var bestD = v * ppm;
         for (final f in fishes) {
@@ -1478,8 +1498,8 @@ class DiveGame extends FlameGame {
                 if (f.twin > 0 && f.s.boss)
                   HookedFish(f.s, f.variant, f.mutation, f.mult * twinBossGold(f.twin), f.mult * twinBossXp(f.twin))
                 else
-                  HookedFish(f.s, f.variant, f.mutation, f.mult),
-                if (f.twin > 0 && !f.s.boss) HookedFish(f.s, f.variant, f.mutation, f.mult),
+                  HookedFish(f.s, f.variant, f.mutation, f.mult * f.netGold, f.mult),
+                if (f.twin > 0 && !f.s.boss) HookedFish(f.s, f.variant, f.mutation, f.mult * f.netGold, f.mult),
               ],
             ],
             chestBonus: chestBonus,
@@ -1597,7 +1617,7 @@ class DiveGame extends FlameGame {
     final baseFishDt = _powerOn('gel') ? 0.0 : (_powerOn('ralenti') ? dt * 0.3 : dt);
     final fishDt = baseFishDt * (stats.curses.contains('eauxDechainees') ? 1.4 : 1.0);
     for (final f in fishes) {
-      if (identical(f, hooked) || caughtFish.contains(f)) continue;
+      if (identical(f, hooked) || caughtFish.contains(f) || _inNet(f)) continue;
       _updateFish(f, fishDt);
     }
     if (lively) encounters.animate(fishDt);
@@ -1627,6 +1647,8 @@ class DiveGame extends FlameGame {
 
   void _updateDescent(double dt) {
     if (_alertT >= 0) return _updateAlert(dt);
+    // Le filet géant se referme : rien d'autre ne bouge, et l'air ne baisse pas.
+    if (_netT >= 0) return _updateNet(dt);
     if (_lureDue) {
       _lureDue = false;
       _lureRare();
@@ -1871,7 +1893,8 @@ class DiveGame extends FlameGame {
         if (!touching) f.tapping = false;
         if (f.tapping) continue;
       }
-      if (!hookLocked && hookCooldown <= 0 && !_ghost && (mouthHit || (anyPart && f.bodyContains(hookX, hookY)))) {
+      // Filet plein accroché sous l'hameçon : plus rien d'autre ne s'y prend, sauf un boss.
+      if (!hookLocked && !(_netBag && !f.s.boss) && hookCooldown <= 0 && !_ghost && (mouthHit || (anyPart && f.bodyContains(hookX, hookY)))) {
         _hookFish(f);
         return;
       }
@@ -2403,11 +2426,8 @@ class DiveGame extends FlameGame {
 
   // --- Ferrage ---
 
-  /// Un poisson mord : il reste accroché, et on continue de descendre tant qu'il reste des crochets.
-  /// Le ferrage se fait une seule fois, quand les crochets sont pleins ou que l'air manque.
-  void _hookFish(SwimmingFish f) {
-    // Quitte ou double : on ne pêche plus que le boss annoncé.
-    if (_doubling != null && !f.s.boss) return;
+  /// Met un poisson sur la ligne, avec sa valeur. [quiet] : sans les textes qui s'envolent (le filet en prend trop).
+  void _take(SwimmingFish f, {bool quiet = false}) {
     caughtFish.add(f);
     if (_goldenNext > 0) {
       if (!f.s.boss && f.variant.index < Variant.dore.index && rng.nextDouble() < _goldenNext) {
@@ -2430,13 +2450,21 @@ class DiveGame extends FlameGame {
     if (realm == 2 && f.y / ppm >= magmaDepth) f.mult *= stats.cards.magmaMult;
     if (_inEclipse) {
       f.mult *= 2 * (1 + stats.cards.eclipseGold);
-      _floaters.add(_Floater(tr('Éclipse ! Valeur ×2', 'Eclipse! Value ×2'), hookX, hookY - 58, const Color(0xFFB388FF), big: true));
+      if (!quiet) _floaters.add(_Floater(tr('Éclipse ! Valeur ×2', 'Eclipse! Value ×2'), hookX, hookY - 58, const Color(0xFFB388FF), big: true));
     }
     if (_meteorGold && !f.s.boss) {
       _meteorGold = false;
       f.mult *= 1 + stats.cards.meteorGold;
       _floaters.add(_Floater(tr('Comète dorée !', 'Golden comet!'), hookX, hookY - 76, const Color(0xFFFFD166), big: true));
     }
+  }
+
+  /// Un poisson mord : il reste accroché, et on continue de descendre tant qu'il reste des crochets.
+  /// Le ferrage se fait une seule fois, quand les crochets sont pleins ou que l'air manque.
+  void _hookFish(SwimmingFish f) {
+    // Quitte ou double : on ne pêche plus que le boss annoncé.
+    if (_doubling != null && !f.s.boss) return;
+    _take(f);
     hookCooldown = 0.8;
     if (f.s.boss || f.s.rarity.index >= Rarity.epique.index || f.variant.announced) {
       _slowMo = _slowMoLen;
@@ -3350,7 +3378,8 @@ class DiveGame extends FlameGame {
       return;
     }
     // Plus la grappe est grosse, plus le combat est dur (+10 % par poisson en plus).
-    reelDifficulty = _difficultyOf(f) * (1 + 0.1 * (caughtFish.length - 1));
+    // Le filet en remonte des dizaines : la grappe ne pèse pas plus que six poissons.
+    reelDifficulty = _difficultyOf(f) * (1 + 0.1 * min(caughtFish.length - 1, _netBag ? 5 : 999));
     reelStyle = ReelStyle.of(f.s);
     reelStart = 0;
     _reelWaitTap = true;
@@ -3728,7 +3757,8 @@ class DiveGame extends FlameGame {
   }
 
   void _reelFailed({bool lineBroke = false}) {
-    if (secondChancesLeft > 0) {
+    // Filet titan : raté, tout est perdu, sans seconde chance ni épuisette.
+    if (secondChancesLeft > 0 && !_netBag) {
       secondChancesLeft--;
       secondChanceUsed = true;
       if (caughtFish.length > 1) {
@@ -3748,7 +3778,7 @@ class DiveGame extends FlameGame {
       return;
     }
     // Épuisette : chaque poisson a une petite chance d'être rattrapé.
-    final saved = [for (final f in caughtFish) if (!f.s.boss && rng.nextDouble() < stats.cards.netChance) f];
+    final saved = [for (final f in caughtFish) if (!_netBag && !f.s.boss && rng.nextDouble() < stats.cards.netChance) f];
     if (saved.isNotEmpty) {
       for (final f in caughtFish.where((f) => !saved.contains(f)).toList()) {
         _release(f);
@@ -3767,6 +3797,7 @@ class DiveGame extends FlameGame {
     }
     final n = caughtFish.length;
     caughtFish.clear();
+    _netBag = false;
     hooked = null;
     Feel.heavy();
     Feel.play(Sfx.echappe);
@@ -4350,6 +4381,7 @@ class DiveGame extends FlameGame {
     if (_shark >= 0 && _shark <= 2.2) _drawShark(canvas, w, h);
     // Après le noir, pour rester lisible dans tous les mondes.
     _drawPull(canvas);
+    _drawTitanNet(canvas, w, h);
     _drawHud(canvas, w, h);
     if (phase == DivePhase.descending) {
       for (var i = 0; i < slots.length; i++) {
@@ -4678,6 +4710,7 @@ class DiveGame extends FlameGame {
   }
 
   void _drawHanging(Canvas canvas, Offset hook, {SwimmingFish? skip}) {
+    if (_netBag) return _drawNetBag(canvas, hook, skip);
     for (var i = 0; i < caughtFish.length; i++) {
       final f = caughtFish[i];
       if (f == skip || f == _trophy) continue;
@@ -4887,7 +4920,9 @@ class DiveGame extends FlameGame {
       ..strokeWidth = 2
       ..color = const Color(0xFF0F8EA0));
     canvas.drawCircle(bc + const Offset(-2.5, -2.5), 2.4, Paint()..color = const Color(0xFFFFFFFF));
-    if (stats.cards.hooks > 1) {
+    if (_netBag) {
+      _text(canvas, tr('Filet ${caughtFish.length}', 'Net ${caughtFish.length}'), Offset(18, 72), size: 13, outline: true);
+    } else if (stats.cards.hooks > 1) {
       _text(canvas, tr('Crochets ${caughtFish.length}/${stats.cards.hooks}', 'Hooks ${caughtFish.length}/${stats.cards.hooks}'), Offset(18, 72), size: 13, outline: true);
     }
     _drawCombo(canvas);
@@ -4996,7 +5031,8 @@ class DiveGame extends FlameGame {
   void _drawMastery(Canvas canvas, double w, double h) {
     final list = _mastery;
     if (list == null) return;
-    if (list.length > 1) return _drawMasteryList(canvas, w, h, list);
+    // Le filet remonte bien plus d'espèces que l'écran n'en tient : les huit premières.
+    if (list.length > 1) return _drawMasteryList(canvas, w, h, list.take(8).toList());
     final m = list.first;
     final t = _masteryTime;
     final alpha = min(1.0, min(t / 0.2, (_masteryShow - t) / 0.3)).clamp(0.0, 1.0);
