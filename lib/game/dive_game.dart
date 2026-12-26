@@ -1485,7 +1485,8 @@ class DiveGame extends FlameGame {
     }
     clock += dt;
     if (bannerTime > 0 && _rageIn <= 0) bannerTime -= dt;
-    if (_mastery != null && (_masteryTime += dt) > _masteryShow) _mastery = null;
+    // Pendant l'arrivée de la prise, elle ne s'efface pas : elle reste lisible jusqu'au bout.
+    if (_mastery != null && (_masteryTime = min(_masteryTime + dt, _landing ? _masteryShow - 0.3 : double.infinity)) > _masteryShow) _mastery = null;
     if (zoneFade >= 0) zoneFade = zoneFade > 4 ? -1 : zoneFade + dt;
 
     switch (phase) {
@@ -4453,6 +4454,8 @@ class DiveGame extends FlameGame {
     }
     _drawBubble(canvas, w, h);
     if (_landing) _drawLanding(canvas, w, h);
+    // La fenêtre de maîtrise au premier plan : devant le bateau, la prise qui arrive et le voile de fin.
+    if (phase != DivePhase.reeling) _drawMastery(canvas, w, h);
     if (_offer != null) _drawOffer(canvas, w, h);
     if (helpers.isNotEmpty) marks = _helperMarks;
     _drawMarks(canvas);
@@ -5015,7 +5018,6 @@ class DiveGame extends FlameGame {
           Paint()..color = Color.fromRGBO(220, 245, 250, 0.6 * a)..strokeWidth = 1.5);
     }
     if (bannerTime > 0 && _rageIn <= 0 && banner != null && _bubble < 0) _drawBanner(canvas, w, phase == DivePhase.reeling ? 250 : h * 0.2);
-    if (phase != DivePhase.reeling) _drawMastery(canvas, w, h);
     if (_seaTuto != null && phase == DivePhase.descending) _drawSeaTuto(canvas, w, h);
     if (_alertT >= 0 && phase == DivePhase.descending) _drawAlert(canvas, w, h);
   }
