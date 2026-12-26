@@ -590,7 +590,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (!won || player.ascensions < 1 || !await Rating.due()) return;
     if (!mounted || _diving || ModalRoute.of(context)?.isCurrent != true) return;
     await Rating.asked();
-    if (mounted) await showCaptainRating(context);
+    if (mounted && await showCaptainRating(context)) await Rating.given();
   }
 
   /// Rappel « relie ta partie à Google », caché quelques jours après « Plus tard ».

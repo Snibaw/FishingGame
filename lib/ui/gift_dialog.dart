@@ -32,7 +32,8 @@ Future<void> showGift(BuildContext context, Gift gift) async {
 }
 
 /// Le capitaine demande une note : même arrivée qu'un message. « Donner une note » ouvre la fiche du Play Store.
-Future<void> showCaptainRating(BuildContext context) async {
+/// Renvoie true si le joueur a touché « Donner une note ».
+Future<bool> showCaptainRating(BuildContext context) async {
   final rate = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
@@ -46,8 +47,9 @@ Future<void> showCaptainRating(BuildContext context) async {
       onRefuse: () => Navigator.pop(d, false),
     ),
   );
-  if (rate != true) return;
+  if (rate != true) return false;
   await launchUrl(Uri.parse('https://play.google.com/store/apps/details?id=com.snibaw.fishingevolved'), mode: LaunchMode.externalApplication);
+  return true;
 }
 
 class _CaptainSays extends StatelessWidget {
