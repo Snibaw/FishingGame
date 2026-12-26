@@ -2874,6 +2874,9 @@ class Player extends ChangeNotifier {
   bool get crabUnbeaten =>
       !bossesBeaten.contains(Species.firstCrabId) && !trophyBosses.contains(Species.firstCrabId) && !bestiary.containsKey(Species.firstCrabId);
 
+  /// Le grondement a été entendu et le crabe attend toujours : il est plus près de la surface.
+  bool get crabHunted => rumbleSeen && crabUnbeaten;
+
   /// Le grondement du fond ne se montre qu'une fois, à un joueur de niveau 2 qui n'a ni battu le crabe ni fait d'ascension.
   bool get needsRumble => level >= 2 && ascensions == 0 && world == 0 && crabUnbeaten && !rumbleSeen;
   bool get rumbleSeen => seenFeatures.contains('grondement');

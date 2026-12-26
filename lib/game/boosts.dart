@@ -108,7 +108,7 @@ class DiveBoosts {
       final beaten = g.stats.apexMode ? g.stats.apexBossesBeaten : g.stats.cards.bossesBeaten;
       for (final b in g._realmBosses) {
         if (b.minDepth > now && !beaten.contains(b.id) && !g._bossSpawned.contains(b.id)) {
-          m = min(m, (b.minDepth - 14) * ppm);
+          m = min(m, (b.minDepth - g._bossLead - 4) * ppm);
           break;
         }
       }

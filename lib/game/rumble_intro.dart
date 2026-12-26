@@ -36,6 +36,7 @@ extension RumbleIntro on DiveGame {
 
   void _endRumble() {
     _rumble = -1;
+    rumble?.call();
     camY = _surfaceCam;
     _frameDirty = true;
   }

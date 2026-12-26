@@ -358,9 +358,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     Feel.ambience(Ambience.fond, world: player.world);
     final baits = player.useBaits();
     final diveStats = player.prepareDive(baits: baits, rng: _rng);
-    // Le grondement du fond, une seule fois, et jamais à plusieurs.
-    final rumble = player.needsRumble && Crew.instance.salonMates.isEmpty;
-    if (rumble) player.markRumble();
+    // Le grondement du fond, une seule fois, et jamais à plusieurs. Il compte comme vu une fois fini ou passé.
+    final rumble = player.needsRumble && Crew.instance.salonMates.isEmpty ? player.markRumble : null;
     Updates.diving = true;
     DiveOutcome? outcome;
     // La belle prise a grandi au milieu de l'écran en sortant de l'eau : son écran la reprend là.
@@ -1169,7 +1168,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   /// Le grondement a été entendu et le crabe géant attend toujours : l'objectif reste sur l'accueil.
-  bool get _crabHunt => player.rumbleSeen && player.crabUnbeaten && player.ascensions == 0 && player.world == 0;
+  bool get _crabHunt => player.crabHunted && player.world == 0;
 
   /// « Ma journée » : le prochain objectif et ce qu'il reste à faire, puis on y va.
   Future<void> _myDay() async {

@@ -65,7 +65,7 @@ class Species {
   /// La profondeur de la table, pour les gains : ils ne baissent pas quand le boss attend moins profond.
   double get homeDepth => _minDepth;
 
-  /// Tant qu'il n'a jamais été battu, le premier boss de la mer attend plus près : un but dès le début.
+  /// Une fois son ombre vue (le grondement) et tant qu'il n'est pas battu, le premier boss de la mer attend plus près.
   static bool Function() crabNear = () => false;
   static const firstCrabId = 'boss_crabe';
   static const firstCrabDepth = 50.0;

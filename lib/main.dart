@@ -47,7 +47,7 @@ Future<Player> _boot() async {
   final notifier = Future.wait([Notifier.init(), Push.init()]).then((_) {})..ignore();
   final player = Player();
   await player.load();
-  Species.crabNear = () => player.crabUnbeaten;
+  Species.crabNear = () => player.crabHunted;
   final sprites = Sprites.load(world: player.world);
   // La partie jouée sur un autre appareil arrive avant l'accueil.
   await Future.wait([Online.instance.start(player), sprites]);

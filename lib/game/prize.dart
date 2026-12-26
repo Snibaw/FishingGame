@@ -78,7 +78,7 @@ extension _Prize on DiveGame {
       ..add(next);
     // Une descente d'un trait jusqu'au-dessus de lui, l'air refait.
     _dropFrom = hookY;
-    _dropTo = max(hookY, (next.minDepth - 8) * ppm);
+    _dropTo = max(hookY, (next.minDepth - _bossLead) * ppm);
     _fastDropT = 0;
     _fastDropDur = 2.0;
     timeLeft = stats.diveTime * (stats.curses.contains('pressionMortelle') ? 0.65 : 1.0);

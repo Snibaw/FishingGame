@@ -1403,7 +1403,7 @@ class DiveGame extends FlameGame {
   double _dropFrom = 0, _dropTo = 0;
 
   void _init() {
-    if (rumble && helpers.isEmpty && !spectating) _rumble = 0;
+    if (rumble != null && helpers.isEmpty && !spectating) _rumble = 0;
     hookX = rodTip.dx;
     targetX = hookX;
     _dropTo = stats.startDepth * ppm;
@@ -2555,6 +2555,9 @@ class DiveGame extends FlameGame {
   // --- Zones, boss et dangers ---
 
   late final List<Species> _realmBosses = bossLadderOf(realm);
+
+  /// Combien de mètres avant sa profondeur un boss est lancé.
+  double get _bossLead => size.y * 0.99 / ppm;
   double _prevDepth = 0;
   static final Paint _wandererGlow = Paint()
     ..color = const Color(0x77FFC83D)
@@ -2572,10 +2575,8 @@ class DiveGame extends FlameGame {
     }
     // Chaque boss attend à sa profondeur, une fois par plongée (fenêtre vérifiée sur l'intervalle parcouru).
     for (final b in _realmBosses) {
-      // Le premier boss, tant qu'il attend près de la surface, arrive assez tôt pour être rencontré pile à sa
-      // profondeur : sinon, lancé sous l'écran, on ne le croiserait que 30 m plus bas, hors d'atteinte d'un débutant.
-      final early = b.id == Species.firstCrabId && b.minDepth < b.homeDepth ? size.y * 0.99 / ppm : 0.0;
-      if ((b.minDepth >= abyssDepth && !stats.abyssOpen) || _bossSpawned.contains(b.id) || prev >= b.minDepth || depth < b.minDepth - max(9.0, early)) continue;
+      // Il est lancé assez tôt pour arriver de sous l'écran et être rencontré à sa profondeur affichée.
+      if ((b.minDepth >= abyssDepth && !stats.abyssOpen) || _bossSpawned.contains(b.id) || prev >= b.minDepth || depth < b.minDepth - _bossLead) continue;
       _bossSpawned.add(b.id);
       // En mode normal : le boss ne revient plus après victoire. En mode Apex : il revient une 2e fois puis reste vaincu.
       final alreadyBeaten = stats.apexMode ? stats.apexBossesBeaten.contains(b.id) : stats.cards.bossesBeaten.contains(b.id);
@@ -2588,7 +2589,7 @@ class DiveGame extends FlameGame {
       boosts.paths.removeWhere((p) => p.top > camY + size.y);
       final len = min(s.length * 0.75, size.x * 0.62);
       // Il arrive d'en dessous, hors de l'écran : l'annonce laisse le temps de se préparer.
-      final y = max(s.minDepth * ppm, camY + size.y * 1.35);
+      final y = max(s.minDepth * ppm, camY + size.y * 1.1);
       // Un boss peut porter une mutation : elle reste cachée pendant le combat et se révèle à la capture.
       final f = SwimmingFish(s, size.x * (0.3 + 0.4 * rng.nextDouble()), y, rng.nextBool() ? 1 : -1,
           s.speed * (stats.apexMode ? 1.0 : 0.5), len,
@@ -3337,7 +3338,7 @@ class DiveGame extends FlameGame {
 
   /// Le temps de la scène du grondement (voir [RumbleIntro]), -1 quand elle ne joue pas. Demandée par [rumble].
   double _rumble = -1;
-  bool rumble = false;
+  void Function()? rumble;
 
   /// Le doigt qui a passé la présentation : il ne compte pas dans le combat.
   int? _showFinger;

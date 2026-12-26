@@ -219,7 +219,7 @@ extension DiveSetup on Player {
     final met = ladder.where((b) => bestiary.containsKey(b.id)).toList();
     final pool = met.isEmpty ? [ladder.first] : met;
     // L'alerte sonne un peu avant : même ainsi, elle reste sous les 1000 m.
-    return (pool[rng.nextInt(pool.length)], max(startDepth, 1000) + 30 + rng.nextDouble() * 140);
+    return (pool[rng.nextInt(pool.length)], max(startDepth, 1000) + 30 + rng.nextDouble() * 120);
   }
 
   /// Essai d'un boss : la canne du joueur dans ce monde, au moins à mi-chemin, sans boss errant ni départ différé.
