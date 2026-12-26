@@ -551,8 +551,6 @@ class _WatchFight implements _Fight {
   void render(Canvas canvas, double w, double h) {
     final at = Offset(w / 2 + sin(t * 0.9) * w * 0.08, h * 0.46 + sin(t * 1.7) * 14);
     final dir = cos(t * 0.9) >= 0 ? 1.0 : -1.0, len = min(w * 0.8, 300.0);
-    final m = fishMouthOffset(fish.s, len);
-    canvas.drawLine(Offset(g.hookX, g.hookY - g.camY), at + Offset(m.dx * dir, m.dy), Paint()..color = const Color(0xCCFFFFFF)..strokeWidth = 1.5);
     g._drawBossFish(canvas, fish.s, at, length: len, dir: dir, wobble: t * 7, variant: fish.variant, showMouth: false);
     if (touch case final p?) {
       canvas.drawCircle(p, 22, Paint()..color = const Color(0x55FFD166));

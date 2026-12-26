@@ -856,10 +856,12 @@ class _BossFight implements _Fight {
     }
     g._drawBossFish(canvas, fish.s, c, length: _len, dir: dir, wobble: t * 8, variant: fish.variant, showMouth: false);
 
-    // La ligne, de la canne à sa gueule, où l'hameçon est planté.
-    final bite = mouth;
-    canvas.drawLine(_rod, bite + hookEye, _linePaint);
-    g._drawHook(canvas, bite);
+    // Prologue seulement : la ligne et l'hameçon planté dans sa gueule, que la ligne va perdre en cassant.
+    if (g.prologueEnd != null) {
+      final bite = mouth;
+      canvas.drawLine(_rod, bite + hookEye, _linePaint);
+      g._drawHook(canvas, bite);
+    }
 
     // Points faibles : un cœur lumineux, un anneau doré fixe (la cible) et un cercle qui se resserre.
     for (final p in points) {

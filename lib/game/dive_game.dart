@@ -531,6 +531,11 @@ class DiveGame extends FlameGame {
   late final DiveBoosts boosts = DiveBoosts(this);
   bool get _bossOn => _boss != null;
 
+  /// Combat de boss : ni fil ni hameçon dans sa gueule, le seul est celui qui vient le prendre si on gagne (Romain,
+  /// 26/12). Il reste là où le doigt le guide pour esquiver.
+  bool get _hookAway =>
+      _boss is _BossFight || (_boss != null && _boss is! _ArenaFight && _boss is! _AstralEclipseFight && (hooked?.s.boss ?? false));
+
   final List<SwimmingFish> fishes = [];
   final List<HazardObj> hazards = [];
   Zone zone = Zone.lagon;
@@ -1630,9 +1635,9 @@ class DiveGame extends FlameGame {
     _bubbleTimer -= dt;
     // Pas de traînée pendant un boss : elle gênerait la lecture de ses attaques.
     _trail.update(dt, Offset(hookX, hookY), emit: hookY > ppm && _boss == null && !_hookEaten);
-    if (_bubbleTimer <= 0 && hookY > ppm && (trailSkinName == 'classique' || _boss != null && trailSkinName != 'aucune')) {
+    if (_bubbleTimer <= 0 && hookY > ppm && (!_hookAway || prologueEnd != null) && (trailSkinName == 'classique' || _boss != null && trailSkinName != 'aucune')) {
       _bubbleTimer = 0.12 + rng.nextDouble() * 0.2;
-      // Au combat, l'hameçon est dans la gueule du boss : les bulles en partent.
+      // Au prologue, l'hameçon est dans la gueule du monstre : les bulles en partent.
       final from = switch (_boss) { final _BossFight b => b.mouth + Offset(0, camY), _ => Offset(hookX, hookY) };
       bubbles.add((from.dx + (rng.nextDouble() - 0.5) * 8, from.dy - 6, 0));
     }
@@ -4237,11 +4242,10 @@ class DiveGame extends FlameGame {
     }
 
     _trail.paint(canvas);
-    _drawTwin(canvas);
+    if (!_hookAway) _drawTwin(canvas);
 
     // Ligne et hameçon (pendant la prise d'un boss, c'est elle qui les dessine).
-    // Pendant l'entrée en rage, le combat n'est pas encore dessiné : ils restent ici.
-    if ((!_landing || _landT < Landing._jump) && _boss is! _LandFight && (_boss is! _BossFight || _rageIn >= 0.3)) {
+    if ((!_landing || _landT < Landing._jump) && _boss is! _LandFight && !_hookAway) {
       canvas.drawLine(
         rodTip + Offset(0, _landBend),
         Offset(hookX, hookY) + hookEye,

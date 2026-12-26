@@ -36,13 +36,8 @@ extension BossIntro on DiveGame {
   void _drawIntro(Canvas canvas, double w, double h) {
     final t = _bossShow, s = _foe!, k = w / 390, cy = h * .46;
     final screen = Rect.fromLTWH(0, 0, w, h);
-    canvas.drawRect(
-        screen,
-        Paint()
-          ..shader = Gradient.linear(Offset.zero, Offset(0, h), [
-            const Color(0xFF0A4266).withValues(alpha: min(1, t / .35)),
-            const Color(0xFF021A33).withValues(alpha: min(1, t / .35)),
-          ]));
+    // Opaque dès le contact : aucune image du combat avant la présentation (Romain, 26/12).
+    canvas.drawRect(screen, Paint()..shader = Gradient.linear(Offset.zero, Offset(0, h), const [Color(0xFF0A4266), Color(0xFF021A33)]));
     double length(double wide) => min(wide * k, h * .34 / max(.25, fishHeightRatio(s)));
     void text(String value, Offset at, double size, {double alpha = 1, Color edge = const Color(0xFF021A33)}) {
       TextPainter paint(Paint? stroke) {

@@ -188,16 +188,9 @@ extension _BubbleScene on DiveGame {
     canvas.drawArc(inner, pi * 0.18, pi * 0.12, false, shine);
   }
 
-  /// Le boss pêché, sa gueule à l'hameçon et la ligne qui monte. [dark] l'assombrit avant le coup.
-  void _bubbleFish(Canvas canvas, SwimmingFish f, Offset at, double length, double angle, double dark, double top) {
-    final m = fishMouthOffset(f.s, length);
-    final mouth = at + Offset(m.dx * cos(angle) - m.dy * sin(angle), m.dx * sin(angle) + m.dy * cos(angle));
-    canvas.drawLine(
-        Offset(mouth.dx + 6, top),
-        mouth + const Offset(4, -30),
-        Paint()
-          ..strokeWidth = 2
-          ..color = const Color(0xD9FFFFFF));
+  /// Le boss pêché, sans fil ni hameçon : le seul reste en bas de la ligne (Romain, 26/12). [dark] l'assombrit avant le
+  /// coup.
+  void _bubbleFish(Canvas canvas, SwimmingFish f, Offset at, double length, double angle, double dark) {
     canvas.save();
     canvas.translate(at.dx, at.dy);
     canvas.rotate(angle);
@@ -207,7 +200,6 @@ extension _BubbleScene on DiveGame {
           length: length, wobble: f.wobble + _bubbleAge * 8, silhouette: true, silhouetteColor: _night.withValues(alpha: _unit(dark)), showMouth: false);
     }
     canvas.restore();
-    _drawHook(canvas, mouth);
   }
 
   void _drawBubble(Canvas canvas, double w, double h) {
@@ -302,7 +294,7 @@ extension _BubbleScene on DiveGame {
       } else {
         _rays(canvas, at, next, age * 0.7, 9, reach, grow * 0.3 + pulse * 0.15);
       }
-      _bubbleFish(canvas, f, fishAt, length, angle, 0.7 * charge, -up);
+      _bubbleFish(canvas, f, fishAt, length, angle, 0.7 * charge);
       _dot(canvas, at, radius, color, 0.13 + i * 0.015);
       _shell(canvas, at, radius, color, i);
       for (var j = 1; j <= i; j++) {
@@ -320,7 +312,7 @@ extension _BubbleScene on DiveGame {
       }
       if (hold > 0) _glow(canvas, at, radius * 1.3, _white, hold * 0.7);
     } else {
-      _bubbleFish(canvas, f, fishAt, length, angle, 0, -up);
+      _bubbleFish(canvas, f, fishAt, length, angle, 0);
     }
     // La coque précédente vole en éclats : toujours dans le même temps.
     if (i > 0 && u < 0.7 && !done) {

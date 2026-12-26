@@ -191,6 +191,8 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   fait jouer un joueur automatique : un nouveau combat doit y dire où mettre le doigt (`ideal`).
   Dans l'espace : constellation qui dérive, éclipse, fronde (le Dragon du Cosmos a son bras de fer au moulinet),
   constellation de mémoire, fil d'étoiles (un seul trait sans le recouper, entre des météores).
+  Pendant le combat, le boss n'a ni fil ni hameçon dans la gueule (sauf au prologue, où la ligne casse) : un seul
+  hameçon à l'écran, celui de la prise puis de la remontée. Sa présentation couvre l'écran dès le contact.
   Un boss vaincu finit toujours par la prise (`boss_landing.dart`) : l'hameçon se plante dans sa gueule,
   sans coupure : il part de la dernière image du combat et finit sur la première de la remontée.
 - **Durée des boss :** sans erreur, 15 à 35 s. Elle se règle par boss dans `bossStamina` (`lib/data/boss_stars.dart`), puis
