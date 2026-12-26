@@ -13,7 +13,7 @@ extension Landing on DiveGame {
   void _startLanding() {
     _land = 0;
     endDelay = _length + .05;
-    _star = grows == null ? -1 : caughtFish.indexWhere(grows!);
+    _landStar = grows == null ? -1 : caughtFish.indexWhere(grows!);
   }
 
   void _updateLanding(double dt) {
@@ -53,7 +53,7 @@ extension Landing on DiveGame {
 
   /// Le voile et les poissons, en coordonnées de l'écran.
   void _drawLanding(Canvas canvas, double w, double h) {
-    final t = _landT, n = min(caughtFish.length, 6), star = _star;
+    final t = _landT, n = min(caughtFish.length, 6), star = _landStar;
     final veil = seg(t, _up, _finish);
     if (veil > 0) {
       final screen = Rect.fromLTWH(0, 0, w, h);

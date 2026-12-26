@@ -3330,7 +3330,7 @@ class DiveGame extends FlameGame {
 
   /// La prise qui mérite de grandir jusqu'à son écran, et sa place dans [caughtFish] (-1 : aucune).
   bool Function(SwimmingFish)? grows;
-  int _star = -1;
+  int _landStar = -1;
 
   /// Combat d'un boss : une mécanique par palier de chaque monde.
   void _startBoss(SwimmingFish f) {
