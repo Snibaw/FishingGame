@@ -16,7 +16,7 @@ Future<void> showGift(BuildContext context, Gift gift) async {
     barrierDismissible: false,
     barrierColor: const Color(0xB3052338),
     useSafeArea: false,
-    builder: (d) => _CaptainSays(
+    builder: (d) => CaptainSays(
       message: gift.message.isNotEmpty ? gift.message : tr('Un cadeau pour toi !', 'A present for you!'),
       present: gift.hasResources,
       button: gift.hasResources ? tr('Récupérer', 'Collect') : tr('Compris', 'Got it'),
@@ -39,7 +39,7 @@ Future<bool> showCaptainRating(BuildContext context) async {
     barrierDismissible: false,
     barrierColor: const Color(0xB3052338),
     useSafeArea: false,
-    builder: (d) => _CaptainSays(
+    builder: (d) => CaptainSays(
       message: tr('Peux-tu m\'aider et soutenir le jeu en donnant ton avis sur Google Play ?', 'Can you help me and support the game by leaving your review on Google Play?'),
       button: tr('Donner une note', 'Rate the game'),
       onDone: () => Navigator.pop(d, true),
@@ -52,11 +52,13 @@ Future<bool> showCaptainRating(BuildContext context) async {
   return true;
 }
 
-class _CaptainSays extends StatelessWidget {
-  const _CaptainSays({required this.message, required this.button, required this.onDone, this.present = false, this.refuse, this.onRefuse});
+/// Le capitaine en bas de l'écran, avec sa bulle. [body] se place entre le message et le bouton.
+class CaptainSays extends StatelessWidget {
+  const CaptainSays({super.key, required this.message, required this.button, required this.onDone, this.present = false, this.body, this.refuse, this.onRefuse});
   final String message, button;
   final String? refuse;
   final bool present;
+  final Widget? body;
   final VoidCallback onDone;
   final VoidCallback? onRefuse;
 
@@ -96,9 +98,10 @@ class _CaptainSays extends StatelessWidget {
                           decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(22), border: Border.all(color: Sea.border, width: 4)),
                           child: Column(mainAxisSize: MainAxisSize.min, children: [
                             ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 96, maxHeight: 250),
+                              constraints: BoxConstraints(minHeight: body == null ? 96 : 0, maxHeight: 250),
                               child: SingleChildScrollView(child: Text(message, textAlign: TextAlign.center, style: gameText(21, Sea.ink, height: 1.45))),
                             ),
+                            ?body,
                             const SizedBox(height: 16),
                             RopeButton(
                                 label: button,

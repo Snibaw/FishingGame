@@ -11,6 +11,7 @@ import '../state/player.dart';
 import 'boss_book.dart';
 import 'fx.dart';
 import 'sheets.dart';
+import 'depth_help.dart';
 import 'theme.dart';
 
 /// Le bilan réduit (réglage) : les prises défilent, le niveau et les gains restent visibles.
@@ -27,6 +28,7 @@ class DiveReport {
     this.stars = const [],
     this.records = const [],
     this.hull,
+    this.onHull,
     this.notes = const [],
     this.goal,
     this.again = true,
@@ -55,6 +57,9 @@ class DiveReport {
 
   /// Ce qui a empêché de descendre plus bas.
   final String? hull;
+
+  /// La ligne « Trop profond » a été touchée : le bilan se ferme, puis les étapes s'ouvrent.
+  final VoidCallback? onHull;
   final List<String> notes;
 
   /// Le prochain but.
@@ -174,7 +179,12 @@ class _Report extends StatelessWidget {
               if (r.hull case final h?)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: _line(Icons.warning_rounded, tr('Trop profond ! $h', 'Too deep! $h'), const Color(0xFFE0573A)),
+                  child: DepthLine(
+                      text: h,
+                      onTap: () {
+                        r.onHull?.call();
+                        Navigator.pop(context, false);
+                      }),
                 ),
               // Seules les prises défilent : le niveau et les gains restent sous les yeux.
               Flexible(

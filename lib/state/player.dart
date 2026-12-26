@@ -1119,6 +1119,13 @@ class Player extends ChangeNotifier {
   }
 
   /// Le poisson du jour ne compte qu'une fois présenté au joueur.
+  /// Vrai la première fois seulement pour [key] : ce que le capitaine a déjà expliqué.
+  bool firstDepthHelp(String key) {
+    if (!seenFeatures.add(key)) return false;
+    _changed();
+    return true;
+  }
+
   bool get dailyActive => seenFeatures.contains(Feature.poissonDuJour.name);
 
   /// Le prologue ne se montre qu'à une partie qui n'a encore rien fait.

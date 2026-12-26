@@ -46,6 +46,7 @@ import 'dive_screen.dart';
 import 'world_show.dart';
 import 'town.dart';
 import 'road.dart';
+import 'depth_help.dart';
 import 'dive_report.dart';
 import 'fx.dart';
 import 'seagull.dart';
@@ -534,8 +535,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       if (stars.isNotEmpty && mounted) await showBossResult(context, player, fight!, won: stars);
       if (records.isNotEmpty && mounted) await showNewRecords(context, records);
       if (player.level > before && mounted) await showLevelUp(context, player, before, player.level);
-      if (outcome.sharkAte && mounted) await _hullPopup(outcome.maxDepth);
+      if (outcome.sharkAte && mounted) await _tooDeep(outcome.maxDepth);
     } else if (mounted) {
+      final help = outcome.sharkAte ? DepthHelp.of(player, outcome.maxDepth) : null;
+      var askedHelp = false;
       again = await showDiveReport(
           context,
           player,
@@ -552,10 +555,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             fight: fight,
             stars: stars,
             records: records,
-            hull: outcome.sharkAte ? _hullMessage(outcome.maxDepth) : null,
+            hull: help?.line,
+            onHull: () => askedHelp = true,
             notes: note,
             goal: _nextGoal(outcome.maxDepth),
           ));
+      // Le capitaine vient après le bilan, pour qu'on puisse aller tout de suite au bon menu.
+      if (help != null && mounted) {
+        final first = player.firstDepthHelp(help.key);
+        if ((first || askedHelp) && await _depthHelp(help)) again = false;
+      }
     }
     // Une carte débloquée s'ouvre tout de suite : le choix est obligatoire.
     await _pickPendingCards();
@@ -1108,47 +1117,40 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
-  /// Le monstre a gobé l'hameçon : la fenêtre du bilan complet.
-  Future<void> _hullPopup(double maxDepth) {
-    return showDialog<void>(
-      context: context,
-      builder: (d) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: WoodPanel(
-          padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(tr('Trop profond !', 'Too deep!'),
-                textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w900, fontSize: 22)),
-            const SizedBox(height: 10),
-            _GoalPill(text: _hullMessage(maxDepth)),
-            const SizedBox(height: 16),
-            RopeButton(label: tr('Compris', 'Got it'), width: 200, height: 52, fontSize: 18, onTap: () => Navigator.pop(d)),
-          ]),
+  /// Le monstre a gobé l'hameçon, en bilan complet : le capitaine la première fois, ensuite une simple ligne.
+  Future<void> _tooDeep(double depth) async {
+    final help = DepthHelp.of(player, depth);
+    if (!player.firstDepthHelp(help.key)) {
+      final open = await showDialog<bool>(
+        context: context,
+        builder: (d) => Dialog(
+          backgroundColor: Colors.transparent,
+          child: DepthLine(text: help.line, onTap: () => Navigator.pop(d, true)),
         ),
-      ),
-    );
+      );
+      if (open != true || !mounted) return;
+    }
+    await _depthHelp(help);
   }
 
-  /// Le monstre a gobé l'hameçon (1200 m ou 2000 m) : le véritable prérequis bloquant.
-  String _hullMessage(double maxDepth) {
-    final w = player.world;
-    final String msg;
-    if (maxDepth >= abyssDepth && !player.abyssUnlocked) {
-      final minAsc = bathyscapheMinAsc[w.clamp(0, bathyscapheMinAsc.length - 1)];
-      if (player.ascensions < minAsc) {
-        msg = tr('Ascension $minAsc nécessaire pour descendre sous 2000 m', 'Ascension $minAsc needed to go below 2000 m');
-      } else if (player.bathyscapheStage <= w) {
-        msg = tr('Bathyscaphe niveau ${w + 1} nécessaire pour descendre sous 2000 m', 'Bathyscaphe level ${w + 1} needed to go below 2000 m');
-      } else {
-        final (bDone, bNeed, isApex) = player.abyssBossProgress(w);
-        msg = tr('Boss vaincus : $bDone / $bNeed ${isApex ? 'Apex ' : ''}pour descendre sous 2000 m', '${isApex ? 'Apex bosses' : 'Bosses'} beaten: $bDone / $bNeed to go below 2000 m');
-      }
-    } else if (player.levelOf(Upgrade.coque) <= 0) {
-      msg = tr('Achète la Coque renforcée pour descendre sous 1200 m', 'Buy the Reinforced hull to go below 1200 m');
-    } else {
-      msg = tr('Améliore ta canne à pêche pour descendre plus bas', 'Upgrade your fishing rod to go deeper');
+  /// Les étapes, puis le menu demandé. Vrai si le joueur y est allé.
+  Future<bool> _depthHelp(DepthHelp help) async {
+    final step = await showDepthHelp(context, help);
+    if (step == null || !mounted) return false;
+    switch (step.action) {
+      case DepthAction.ascension:
+        await _ascension();
+      case DepthAction.upgrades:
+        await showUpgradesSheet(context, player);
+        player.markUpgradesSeen();
+      case DepthAction.bosses:
+        await showBossBook(context, player, world: step.world, sunken: step.sunken);
+      case DepthAction.apex:
+        await showPrepareSheet(context, player, onShop: () => showShopSheet(context, player));
+      case DepthAction.bathyscaphe:
+        await showBathyscapheSheet(context, player);
     }
-    return msg;
+    return true;
   }
 
   /// « Ma journée » : le prochain objectif et ce qu'il reste à faire, puis on y va.

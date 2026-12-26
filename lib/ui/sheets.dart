@@ -307,9 +307,7 @@ class _OverchargeTile extends StatelessWidget {
       level: '$lvl/10',
       hint: !bathyscaphe
           ? tr('À partir de ${bathyscapheMinAsc[player.world]} ascensions', 'From ${bathyscapheMinAsc[player.world]} ascensions')
-          : maxed
-              ? tr('Les abysses (2000–4000 m) sont ouverts', 'The abyss (2000–4000 m) is open')
-              : tr('Au niveau 10, ouvre les 2000–4000 m', 'At level 10, opens 2000–4000 m'),
+          : tr('Plus d\'or, d\'air et de vitesse à chaque niveau', 'More gold, air and speed at each level'),
       golden: open,
       button: HoldToRepeat(
         can: () => player.bathyscapheStage > player.world && player.rodAllMaxed() && player.currentRodOvercharge < 10 && player.gold >= player.rodOverchargeCost(),
