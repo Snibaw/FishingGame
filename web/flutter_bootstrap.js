@@ -5,7 +5,6 @@ _flutter.loader.load({
   config: { hostElement: document.getElementById('jeu') },
   onEntrypointLoaded: async (engine) => {
     const app = await engine.initializeEngine({ hostElement: document.getElementById('jeu') });
-    document.getElementById('attente')?.remove();
     await app.runApp();
     // Après le lancement : la copie hors ligne ne ralentit pas le premier affichage.
     if ('serviceWorker' in navigator) setTimeout(async () => {

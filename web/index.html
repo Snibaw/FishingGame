@@ -23,12 +23,15 @@
       font-family: system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
     }
     /* Le jeu reste au format téléphone : au centre sur un écran large. */
+    @font-face { font-family: IntroRoboto; src: url(fonts/Roboto-Bold.ttf); font-weight: 700; }
+    /* L'écran de chargement : l'intro Snibaw (intro.js), posée à la place exacte du jeu. */
+    #intro { position: absolute; z-index: 2; top: env(safe-area-inset-top); bottom: env(safe-area-inset-bottom); left: env(safe-area-inset-left); right: env(safe-area-inset-right); margin: 0 auto; background: #FDFBF8; touch-action: none; }
+    #intro canvas { display: block; width: 100%; height: 100%; }
+    #message { position: absolute; left: 0; right: 0; bottom: 12%; padding: 0 24px; color: #24112F; font-weight: 800; text-align: center; }
     #jeu { position: relative; z-index: 1; height: 100%; width: 100%; margin: 0 auto; overflow: hidden; touch-action: none; }
-    #attente { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; color: #fff6df; font-weight: 800; text-align: center; }
-    #attente img { width: 150px; border-radius: 34px; }
     #bulles { display: none; }
     @media (min-aspect-ratio: 3/4) {
-      #jeu { width: calc(100vh * 0.56); box-shadow: 0 0 60px #00203a99; }
+      #jeu, #intro { width: calc(100vh * 0.56); box-shadow: 0 0 60px #00203a99; }
       #bulles { display: block; position: absolute; inset: 0; }
       #bulles i { position: absolute; bottom: -60px; border-radius: 50%; border: 2px solid #ffffff55; background: #ffffff1f; animation: monte linear infinite; }
       #aide { position: absolute; left: 0; bottom: 20px; width: calc((100vw - 56vh) / 2); padding: 0 16px; box-sizing: border-box; color: #ffffffb0; font-size: 14px; line-height: 1.6; text-align: center; }
@@ -42,10 +45,10 @@
 <body>
   <div id="bulles" aria-hidden="true"></div>
   <div id="aide">Souris, ou flèches du clavier<br>Espace : toucher ou pouvoir<br>Échap : pause</div>
-  <div id="jeu">
-    <div id="attente"><img src="icons/icon-192.png" alt=""><span id="message">Chargement…</span></div>
-  </div>
+  <div id="jeu"></div>
+  <div id="intro"><canvas></canvas><div id="message"></div></div>
   <noscript>Active JavaScript pour jouer. / Turn on JavaScript to play.</noscript>
+  <script src="intro.js"></script>
   <script>
     // Lien d'invitation dans un équipage : mis de côté pour le jeu (lu par lib/ui/invite_link.dart), puis retiré de l'adresse.
     const equipage = new URLSearchParams(location.search).get('equipage');
@@ -63,7 +66,6 @@
     const pasDeConnexion = anglais ? 'No connection. Try again in a moment.' : 'Pas de connexion. Réessaie dans un instant.';
     if (anglais) {
       document.documentElement.lang = 'en';
-      document.getElementById('message').textContent = 'Loading…';
       document.getElementById('aide').innerHTML = 'Mouse, or arrow keys<br>Space: tap or power<br>Esc: pause';
     }
     const bulles = document.getElementById('bulles');
@@ -154,6 +156,8 @@
     }
 
     function lancer() {
+      // Après la mise à jour et le déménagement, qui rechargent la page : l'intro ne se joue qu'une fois.
+      introSnibaw();
       const s = document.createElement('script');
       s.src = 'flutter_bootstrap.js';
       s.onerror = () => { document.getElementById('message').textContent = pasDeConnexion; };

@@ -5,10 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/feel.dart';
+import 'web_intro.dart';
 
 /// Intro au lancement : le logo Snibaw s'assemble, l'étoile tinte, les lettres sautent, puis « snibaw.com ».
 /// Le jeu charge pendant ce temps ; s'il n'a pas fini à la fin, un rond tourne entre le nom et le lien.
 /// Vue à chaque lancement. Un appui la passe, mais seulement une fois le jeu chargé.
+/// Sur le site, elle a déjà été jouée pendant le téléchargement (web/intro.js) : le jeu reprend sur son image finale.
 class SnibawIntro extends StatefulWidget {
   const SnibawIntro({super.key, required this.onDone, required this.loaded});
 
@@ -58,15 +60,21 @@ class _SnibawIntroState extends State<SnibawIntro> with SingleTickerProviderStat
   @override
   void initState() {
     super.initState();
-    _clock.addStatusListener((s) {
-      if (s == AnimationStatus.completed) _finish();
-    });
+    if (webIntro) {
+      webIntroEnd().then((_) => _finish());
+    } else {
+      _clock.addStatusListener((s) {
+        if (s == AnimationStatus.completed) _finish();
+      });
+    }
     _prepare();
   }
 
   /// Les images et le son d'abord (quelques dizaines de millisecondes), puis les deux partent ensemble.
   Future<void> _prepare() async {
-    final sound = Feel.loadIntro().timeout(const Duration(milliseconds: 600), onTimeout: () => false);
+    final sound = webIntro
+        ? Future.value(false)
+        : Feel.loadIntro().timeout(const Duration(milliseconds: 600), onTimeout: () => false);
     try {
       for (final name in _layers.keys) {
         final data = await rootBundle.load('assets/ui/intro/$name.webp');
@@ -77,7 +85,13 @@ class _SnibawIntroState extends State<SnibawIntro> with SingleTickerProviderStat
         _images[name] = image;
       }
     } catch (_) {
-      return _finish();
+      return webIntro ? webIntroShown() : _finish();
+    }
+    if (webIntro) {
+      _clock.value = 1;
+      // Le calque du site s'en va une fois cette image à l'écran.
+      WidgetsBinding.instance.addPostFrameCallback((_) => webIntroShown());
+      return;
     }
     final ready = await sound;
     if (!mounted || _done) return;

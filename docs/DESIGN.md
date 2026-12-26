@@ -155,7 +155,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Tuto de la carte des boss :** une fois le crabe géant battu, le doigt mène au bestiaire puis au globe, et le crabe et
   les deux boss suivants sont encadrés. Bestiaire pas encore débloqué : un seul tuto à son déblocage. Sinon après une
   plongée sans autre tuto. Une seule fois, jamais après une ascension.
-- **Intro Snibaw (`lib/ui/intro.dart`, 26/12) :** à chaque lancement, le logo s'assemble avec son son (réglage des sons respecté), puis
+- **Intro Snibaw (`lib/ui/intro.dart`, et `web/intro.js` sur le site, 26/12) :** à chaque lancement, le logo s'assemble avec son son (réglage des sons respecté), puis
   « snibaw.com », pendant que le jeu charge. S’il n’a pas fini, un rond tourne entre le nom et le lien sur ce même écran (plus d’écran
   Fishing Evolved au lancement). Un appui la passe, mais seulement une fois le jeu chargé (avant, il est ignoré). La musique ne commence qu’après.
 - **Animations qu'on passe :** les rares (grondement, prologue, boss jamais pris, nouveau monde, bâtiment, bathyscaphe,

@@ -20,6 +20,7 @@ import 'ui/home_screen.dart';
 import 'ui/intro.dart';
 import 'ui/prologue.dart';
 import 'ui/theme.dart';
+import 'ui/web_intro.dart';
 import 'ui/web_fonts.dart';
 
 Future<void> main() async {
@@ -153,6 +154,7 @@ class _SplashScreenState extends State<SplashScreen> {
     final results = await Future.wait<Object?>([
       (widget.boot ?? _boot)().then((player) {
         _loaded = true;
+        webIntroReady();
         return player;
       }),
       _introDone.future,
