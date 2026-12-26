@@ -96,10 +96,11 @@ void main() {
     final invite = {'name': 'Ami', 'kind': coopInviteSign};
     crew.debugShow(p, {'signs': [invite, invite]});
     crew.debugShow(p, {'signs': [invite]});
-    expect(crew.signs, [('Ami', coopInviteSign)]);
+    expect(crew.coopInvite?.$1, 'Ami');
+    expect(crew.signs, isEmpty);
     crew.closeInvite('Ami');
     crew.debugShow(p, {'signs': [invite]});
-    expect(crew.signs, isEmpty);
+    expect(crew.coopInvite, isNull);
   });
 
   test('quitter l\'équipage garde les skins, pas le bonus', () {

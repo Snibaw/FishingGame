@@ -122,14 +122,24 @@ class Crew extends ChangeNotifier {
   /// Invitations en coop : quand la dernière est arrivée, et quand j'y ai répondu.
   final Map<String, DateTime> _invited = {}, _answered = {};
 
+  String? _caller;
+
+  /// L'invitation en coop qui attend ma réponse (affichée par-dessus tout, voir AppLayer) et son heure d'arrivée.
+  /// Sans réponse, elle reste tant que l'ami attend dans le cadre « Coop », et au moins trois minutes.
+  (String, DateTime)? get coopInvite {
+    final who = _caller, at = _invited[who];
+    if (who == null || at == null) return null;
+    final waiting = coop?.players.any((p) => p.$1 == who) ?? false;
+    return waiting || DateTime.now().difference(at) < const Duration(minutes: 3) ? (who, at) : null;
+  }
+
   /// Une invitation fermée, acceptée ou refusée ne revient pas : ses doublons sont jetés pendant une minute.
   void closeInvite(String who) {
     _answered[who] = DateTime.now();
-    signs.removeWhere((s) => s == (who, coopInviteSign));
+    if (_caller != who) return;
+    _caller = null;
+    notifyListeners();
   }
-
-  /// Arrivée il y a trop longtemps (j'étais parti pêcher) : l'ami n'attend plus.
-  bool staleInvite(String who) => DateTime.now().difference(_invited[who] ?? DateTime(0)) > const Duration(minutes: 3);
 
   bool get joined => name != null;
   int get level => joined ? crewLevelOf(points).$1 : 0;
@@ -179,6 +189,7 @@ class Crew extends ChangeNotifier {
     _chatIds = const [];
     _dms = const [];
     signs.clear();
+    _caller = null;
     notifyListeners();
   }
 
@@ -277,7 +288,8 @@ class Crew extends ChangeNotifier {
         final answered = _answered[who];
         if (answered != null && DateTime.now().difference(answered) < const Duration(minutes: 1)) continue;
         _invited[who] = DateTime.now();
-        signs.remove((who, kind));
+        _caller = who;
+        continue;
       }
       signs.add((who, kind));
     }

@@ -59,6 +59,8 @@ class CoopLobby extends ChangeNotifier {
       });
     }
     Feel.play(Sfx.clic);
+    // Entré par un autre chemin (le cadre « Coop ») : la question ne se pose plus.
+    if (Crew.instance.coopInvite case (final who, _)) Crew.instance.closeInvite(who);
     _player = player;
     _chief = null;
     _inside = {};

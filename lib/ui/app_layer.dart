@@ -1,12 +1,15 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../game/feel.dart';
 import '../lang.dart';
 import '../state/crew.dart';
 import 'coop_lobby.dart';
 import 'crew_chat.dart';
 import 'theme.dart';
 
-/// Ce qui vit au-dessus de tous les menus : la bulle de discussion et les courts messages.
+/// Ce qui vit au-dessus de tous les menus : la bulle de discussion, l'invitation en coop et les courts messages.
 final appNavigator = GlobalKey<NavigatorState>();
 
 /// Le nombre d'écrans ouverts où l'on ne dérange pas (plongée, direct, niveau de coop en cours).
@@ -127,6 +130,9 @@ class _AppLayerState extends State<AppLayer> {
                       child: const ChatBubble(faded: true),
                     ),
                   ),
+                // Déjà dans un groupe : rien à proposer.
+                if (crew.coopInvite case (final who, final at) when crew.joined && lobby.room == null)
+                  _CoopInvite(key: ValueKey((who, at)), who: who, fishing: quietScreens.value > 0, top: pad.top + 84),
                 if (appNote.value case final note?)
                   Positioned(
                     left: 24,
@@ -143,6 +149,92 @@ class _AppLayerState extends State<AppLayer> {
           ),
         ),
       );
+}
+
+/// « Untel t'invite en coop », par-dessus tout : accepter ou refuser. Dans les menus, la fenêtre bloque l'écran tant
+/// qu'on n'a pas répondu. En pleine pêche, elle se tient en haut sans rien bloquer, s'efface au bout de dix secondes
+/// pour rendre la vue, et la question revient à la sortie.
+class _CoopInvite extends StatefulWidget {
+  const _CoopInvite({super.key, required this.who, required this.fishing, required this.top});
+  final String who;
+  final bool fishing;
+  final double top;
+
+  @override
+  State<_CoopInvite> createState() => _CoopInviteState();
+}
+
+class _CoopInviteState extends State<_CoopInvite> {
+  Timer? _hide;
+  bool _hidden = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Feel.play(Sfx.clic);
+    Feel.light();
+    _announce();
+  }
+
+  @override
+  void didUpdateWidget(_CoopInvite old) {
+    super.didUpdateWidget(old);
+    if (widget.fishing != old.fishing) _announce();
+  }
+
+  void _announce() {
+    _hide?.cancel();
+    _hidden = false;
+    if (widget.fishing) _hide = Timer(const Duration(seconds: 10), () => setState(() => _hidden = true));
+  }
+
+  @override
+  void dispose() {
+    _hide?.cancel();
+    super.dispose();
+  }
+
+  void _accept() {
+    final player = Crew.instance.player;
+    if (player == null) return;
+    Crew.instance.closeInvite(widget.who);
+    CoopLobby.instance.join(player);
+    if (CoopLobby.instance.room == null) return;
+    showAppNote(widget.fishing
+        ? tr('Tu es dans le groupe. Finis ta pêche.', 'You\'re in the group. Finish your fishing.')
+        : tr('Tu es dans le groupe', 'You\'re in the group'));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final card = Center(
+      child: Parchment(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(tr('${widget.who} t\'invite en coop', '${widget.who} invites you to co-op'),
+              textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'serif', color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 18)),
+          const SizedBox(height: 10),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            RopeButton(label: tr('Accepter', 'Accept'), width: 140, height: 46, fontSize: 17, onTap: _accept),
+            const SizedBox(width: 8),
+            TextButton(
+              onPressed: () => Crew.instance.closeInvite(widget.who),
+              child: Text(tr('Refuser', 'Decline'), style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+            ),
+          ]),
+        ]),
+      ),
+    );
+    return Positioned.fill(
+      child: Stack(children: [
+        if (!widget.fishing) ...[
+          const ModalBarrier(dismissible: false, color: Color(0x8A000000)),
+          Positioned.fill(left: 20, right: 20, child: card),
+        ] else if (!_hidden)
+          // En haut, loin du pouce qui dirige l'hameçon ; le reste de l'écran va au jeu.
+          Positioned(left: 20, right: 20, top: widget.top, child: card),
+      ]),
+    );
+  }
 }
 
 /// Toujours dans un groupe de coop : de quoi y retourner depuis n'importe quel menu.

@@ -9,9 +9,6 @@ import '../game/sprites.dart';
 import '../lang.dart';
 import '../state/crew.dart';
 import '../state/player.dart';
-import 'account_sheet.dart' show askSure;
-import 'app_layer.dart';
-import 'coop_lobby.dart';
 import 'crew_sheet.dart';
 import 'theme.dart';
 
@@ -73,14 +70,6 @@ class _CrewDeckState extends State<CrewDeck> {
       Feel.play(Sfx.clic);
       Feel.light();
       final sign = crew.signs.removeAt(0);
-      if (sign.$2 == coopInviteSign) {
-        if (crew.staleInvite(sign.$1)) {
-          _nextSign();
-        } else {
-          unawaited(_invited(sign.$1));
-        }
-        return;
-      }
       setState(() => _sign = sign);
       _signTimer = Timer(const Duration(seconds: 4), () {
         if (!mounted) return;
@@ -88,16 +77,6 @@ class _CrewDeckState extends State<CrewDeck> {
         _nextSign();
       });
     });
-  }
-
-  /// Un ami m'attend en coop.
-  Future<void> _invited(String who) async {
-    if (await askSure(context, tr('$who t\'invite en coop', '$who invites you to co-op'), tr('Tu gardes la main jusqu\'au départ.', 'You keep playing until it starts.'), tr('J\'y vais !', 'I\'m in!')) && mounted) {
-      CoopLobby.instance.join(widget.player);
-      showAppNote(tr('Tu es dans le groupe', 'You\'re in the group'));
-    }
-    crew.closeInvite(who);
-    _nextSign();
   }
 
   @override
