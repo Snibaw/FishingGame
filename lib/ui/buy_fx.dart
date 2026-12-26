@@ -10,7 +10,16 @@ import 'theme.dart';
 /// La case d'une amélioration qui réagit à chaque achat : elle s'écrase, fait des étincelles et chauffe quand les
 /// achats s'enchaînent. En arrivant à [stampAt], un tampon tombe dessus. L'achat lui-même n'attend rien.
 class BuyFx extends StatefulWidget {
-  const BuyFx({super.key, required this.level, required this.stampAt, required this.stamp, required this.child, this.sound = true});
+  const BuyFx(
+      {super.key,
+      required this.level,
+      required this.stampAt,
+      required this.stamp,
+      required this.child,
+      this.sound = true,
+      this.soft = false,
+      this.inset = const EdgeInsets.only(bottom: 12),
+      this.radius = 18});
 
   final int level;
 
@@ -21,6 +30,13 @@ class BuyFx extends StatefulWidget {
 
   /// Faux quand l'achat a déjà son propre bruit.
   final bool sound;
+
+  /// Version discrète, pour les autres améliorations : sans secousse ni confettis, tampon plus petit.
+  final bool soft;
+
+  /// La marge et l'arrondi de la case, pour que la lueur tombe juste.
+  final EdgeInsets inset;
+  final double radius;
 
   @override
   State<BuyFx> createState() => _BuyFxState();
@@ -66,16 +82,19 @@ class _BuyFxState extends State<BuyFx> with SingleTickerProviderStateMixin {
       _last = Duration.zero;
       _ticker.start();
     }
-    final heat = _heat;
+    final heat = _shown;
     WidgetsBinding.instance.addPostFrameCallback((_) => _burst((s, size) => s.burst(
-          Offset(size.width / 2, size.height - 36),
+          Offset(size.width / 2, size.height - (widget.soft ? min(36, size.height / 3) : 36)),
           Bit.spark,
-          6 + (heat * 14).round(),
-          v: 140 + heat * 180,
+          (widget.soft ? 4 : 6) + (heat * 14).round(),
+          v: (widget.soft ? 100 : 140) + heat * 180,
           grav: 260,
           color: heat > .6 ? Sea.coral : Sea.gold,
         )));
   }
+
+  /// La chaleur qu'on voit : en version discrète, elle reste sous les seuils de secousse et de bord corail.
+  double get _shown => widget.soft ? _heat * .45 : _heat;
 
   /// Des éclats placés par rapport à la case.
   void _burst(void Function(Sparks s, Size size) add) {
@@ -91,8 +110,9 @@ class _BuyFxState extends State<BuyFx> with SingleTickerProviderStateMixin {
 
   void _slam() {
     Feel.play(Sfx.niveau);
-    Feel.heavy();
+    widget.soft ? Feel.medium() : Feel.heavy();
     _burst((s, size) {
+      if (widget.soft) return s.burst(Offset(size.width / 2, size.height / 2), Bit.spark, 14, v: 200, grav: 260, color: Sea.gold);
       final c = Offset(size.width / 2, size.height / 2);
       s.confetti(c);
       s.ring(c, 90);
@@ -107,8 +127,8 @@ class _BuyFxState extends State<BuyFx> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final heat = _heat;
-    final w = wob(_hit, 26, 9) * .07;
+    final heat = _shown;
+    final w = wob(_hit, 26, 9) * (widget.soft ? .04 : .07);
     final shake = heat > .75 && !Feel.calmEffects ? Offset(_rng.nextDouble() * 3 - 1.5, _rng.nextDouble() * 2 - 1) : Offset.zero;
     final drop = seg(_stamped, _stampIn, _stampIn + .16);
     final fade = 1 - seg(_stamped, _stampOut - .3, _stampOut);
@@ -118,10 +138,12 @@ class _BuyFxState extends State<BuyFx> with SingleTickerProviderStateMixin {
         alignment: Alignment.center,
         transform: Matrix4.diagonal3Values(1 + w, 1 / (1 + w), 1),
         transformHitTests: false,
-        child: Stack(clipBehavior: Clip.none, children: [
-          // La lueur derrière la case (la case garde 12 de marge en bas).
+        child: Stack(clipBehavior: Clip.none, fit: StackFit.passthrough, children: [
+          // La lueur derrière la case.
           Positioned.fill(
-            bottom: 12,
+            left: widget.inset.left,
+            right: widget.inset.right,
+            bottom: widget.inset.bottom,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(18),
