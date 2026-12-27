@@ -59,6 +59,18 @@ class _Ascension extends StatelessWidget {
             const Text('Ascension', style: Sea.titleStyle, textAlign: TextAlign.center),
             const SizedBox(height: 10),
             _Climb(player: p, need: need),
+            // Le prochain blocage, annoncé à l'avance.
+            if (p.nextBathyscapheGate case (final asc, final level)?) ...[
+              const SizedBox(height: 8),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                const GameIcon('bathyscaphe', size: 22),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(tr('Ascension $asc : bathyscaphe niveau $level requis', 'Ascension $asc: bathyscaphe level $level required'),
+                      textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13)),
+                ),
+              ]),
+            ],
             const SizedBox(height: 14),
             if (locked) ...[
               Container(

@@ -723,6 +723,12 @@ class Player extends ChangeNotifier {
 
   bool get ascensionNeedsBathyscaphe => bathyscapheStage < bathyscapheStageRequired;
 
+  /// Prochain palier qui bloquera, à annoncer sur l'écran d'ascension dès que le Bathyscaphe est au port :
+  /// le numéro de l'ascension et le niveau qu'elle demandera. Rien quand on est déjà bloqué.
+  (int, int)? get nextBathyscapheGate => ascensions < bathyscapheMinAsc.first - 5 || bathyscapheStage >= bathyscapheMinAsc.length || ascensionNeedsBathyscaphe
+      ? null
+      : (bathyscapheMinAsc[bathyscapheStage] + 5, bathyscapheStage + 1);
+
   /// Niveau atteint et Bathyscaphe à jour.
   bool get canAscend => level >= currentAscensionLevel && !ascensionNeedsBathyscaphe;
 
