@@ -423,14 +423,20 @@ class _Case extends StatelessWidget {
                     const SizedBox(width: 8),
                     SizedBox(
                       width: 72,
-                      child: ClipRect(
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 120),
-                          transitionBuilder: (child, a) => SlideTransition(
-                              position: Tween(begin: Offset(0, child.key == ValueKey(level) ? 1 : -1), end: Offset.zero).animate(a), child: child),
-                          child: FitText(level,
-                              key: ValueKey(level), style: TextStyle(color: golden ? Sea.coralShadow : Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w800)),
+                      // Le niveau change en fondu, avec un léger glissement, sans cadre qui coupe le texte.
+                      // L'ancien s'efface très vite pour rester lisible quand l'appui long enchaîne les niveaux.
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 140),
+                        switchInCurve: Curves.easeOut,
+                        switchOutCurve: const Interval(0.6, 1),
+                        transitionBuilder: (child, a) => FadeTransition(
+                          opacity: a,
+                          child: SlideTransition(
+                              position: Tween(begin: Offset(0, child.key == ValueKey(level) ? 0.4 : -0.4), end: Offset.zero).animate(a),
+                              child: child),
                         ),
+                        child: FitText(level,
+                            key: ValueKey(level), style: TextStyle(color: golden ? Sea.coralShadow : Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w800)),
                       ),
                     ),
                   ]),
