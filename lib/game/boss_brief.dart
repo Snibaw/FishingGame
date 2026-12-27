@@ -1,18 +1,21 @@
 part of 'dive_game.dart';
 
-/// Avant chaque combat de boss, seul à bord : l'écran est noir, on ne voit que la consigne, et rien ne tourne (ni
-/// air, ni barre, ni chrono de l'étoile) tant qu'on n'a pas touché. La consigne monte alors à sa place, sous la
-/// jauge de capture, et le combat commence. Contre les orques, la première fois, on apprend d'abord à reconnaître
-/// le leurre, sans aucun danger (Romain, 27/12).
+/// Avant chaque combat de boss, seul à bord : rien ne tourne (ni air, ni barre, ni chrono de l'étoile) tant qu'on
+/// n'a pas touché. La première fois, l'écran est noir, on ne voit que la consigne ; au toucher elle monte à sa
+/// place, sous la jauge de capture, et le combat commence. Ensuite, plus d'écran noir : on voit le jeu figé et prêt,
+/// la consigne déjà sous la jauge, et « Touche pour lancer » au milieu (Romain, 27/12 : le noir cassait
+/// l'immersion). Contre les orques, la première fois, on apprend d'abord à reconnaître le leurre, sans danger.
 class _Brief {
   _Brief(this.key, {required this.seen, required this.lesson}) : step = lesson ? 1 : 0;
 
   /// Sous quelle clé retenir qu'on l'a lue.
   final String key;
 
-  /// Déjà lue : le toucher est accepté plus tôt et tout va plus vite.
   final bool seen;
   final bool lesson;
+
+  /// Déjà lue : le jeu reste visible, et le toucher lance le combat aussitôt.
+  bool get live => seen && !lesson;
 
   /// Leçon des orques : 1, 2, 3, puis 0 (la consigne seule).
   int step;
@@ -29,8 +32,8 @@ class _Brief {
   double errorTime = 0;
 
   /// Un toucher du pouce qui pêchait ne doit pas passer l'écran.
-  double get wait => seen ? 0.3 : 0.7;
-  double get riseTime => seen ? 0.18 : 0.6;
+  double get wait => live ? 0.3 : 0.7;
+  static const riseTime = 0.6;
 }
 
 extension BossBriefing on DiveGame {
@@ -47,6 +50,18 @@ extension BossBriefing on DiveGame {
     _tapAt = -1;
   }
 
+  /// Le combat vient d'être créé. Jeu visible : il se met en place, sans que rien n'avance ni ne se dévoile.
+  void _readyBrief() {
+    final b = _brief;
+    if (b == null) return;
+    bannerTime = 0;
+    if (!b.live) return;
+    _share.head['armed'] = 1;
+    _boss!
+      ..arm()
+      ..update(0);
+  }
+
   void _updateBrief(double dt) {
     final b = _brief!;
     // Un équipier arrive : on ne fait attendre personne.
@@ -55,7 +70,7 @@ extension BossBriefing on DiveGame {
     if (b.errorTime > 0) b.errorTime -= dt;
     if (b.rise >= 0) {
       b.rise += dt;
-      if (b.rise >= b.riseTime) _closeBrief();
+      if (b.rise >= _Brief.riseTime) _closeBrief();
     }
   }
 
@@ -68,7 +83,7 @@ extension BossBriefing on DiveGame {
 
   void _closeBrief() {
     final b = _brief!;
-    if (b.rise < 0) _startRise(b);
+    if (b.rise < 0 && !b.live) _startRise(b);
     _bossTutosTaught.add(b.key);
     _brief = null;
     // L'écran a déjà annoncé le combat : pas de bandeau par-dessus.
@@ -80,8 +95,9 @@ extension BossBriefing on DiveGame {
     if (b.rise >= 0) return;
     if (b.step > 0) return _tapLesson(b, p);
     if (b.time < b.wait) return;
-    _startRise(b);
     Feel.light();
+    if (b.live) return _closeBrief();
+    _startRise(b);
   }
 
   // --- La leçon des orques ---
@@ -124,7 +140,8 @@ extension BossBriefing on DiveGame {
 
   void _drawBrief(Canvas canvas, double w, double h) {
     final b = _brief!;
-    final q = b.rise < 0 ? 0.0 : Curves.easeInOutCubic.transform(min(1.0, b.rise / b.riseTime));
+    if (b.live) return _drawReady(canvas, b, w, h);
+    final q = b.rise < 0 ? 0.0 : Curves.easeInOutCubic.transform(min(1.0, b.rise / _Brief.riseTime));
     canvas.drawRect(Offset.zero & Size(w, h), Paint()..color = Color.fromRGBO(0, 4, 10, 1 - q));
     if (b.step > 0) return _drawLesson(canvas, b, w, h);
 
@@ -143,6 +160,17 @@ extension BossBriefing on DiveGame {
       _text(canvas, tr('Touche pour commencer', 'Tap to start'), Offset(w / 2, h * 0.72), size: 17, center: true,
           color: Color.fromRGBO(255, 209, 102, 0.5 + 0.5 * blink));
     }
+  }
+
+  /// Déjà vu : le jeu tel quel, et juste de quoi savoir qu'il attend un toucher.
+  void _drawReady(Canvas canvas, _Brief b, double w, double h) {
+    if (b.time < b.wait) return;
+    final at = Offset(w / 2, h * 0.43);
+    final pill = RRect.fromRectAndRadius(Rect.fromCenter(center: at, width: min(w - 48, 290), height: 52), const Radius.circular(26));
+    canvas.drawRRect(pill, Paint()..color = const Color(0xB3000812));
+    final blink = (sin(b.time * 5) + 1) / 2;
+    _text(canvas, tr('Touche pour lancer', 'Tap to start'), at - const Offset(0, 13), size: 22, bold: true, center: true,
+        color: Color.fromRGBO(255, 209, 102, 0.65 + 0.35 * blink));
   }
 
   void _drawLesson(Canvas canvas, _Brief b, double w, double h) {

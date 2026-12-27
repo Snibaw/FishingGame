@@ -3463,7 +3463,10 @@ class DiveGame extends FlameGame {
     _mastery = null;
     _gaugeLast = _gaugeTop = _reelTick = _beatTick = 0;
     if (_apexBoss) _startRage();
-    if (f.s.boss) return _startBoss(f);
+    if (f.s.boss) {
+      _startBoss(f);
+      return _readyBrief();
+    }
     eclair = _starsOf(f.s) >= eclairStars;
     if (eclair) {
       _inverted = false;
@@ -4522,7 +4525,7 @@ class DiveGame extends FlameGame {
         canvas.drawRect(screen, Paint()..color = const Color(0xFF04101C).withValues(alpha: 0.4 * fade));
         if (_apexBoss) _drawRageAura(canvas, w, h, fade);
         // Rien du combat avant que l'écran de la consigne ne s'efface.
-        if (_rageIn < 0.3 && (_brief == null || _brief!.rise >= 0)) _boss!.render(canvas, w, h);
+        if (_rageIn < 0.3 && (_brief == null || _brief!.live || _brief!.rise >= 0)) _boss!.render(canvas, w, h);
       } else {
         if (_apexBoss) _drawRageAura(canvas, w, h);
         if (_rageIn < 0.3) _drawReel(canvas, w, h);
