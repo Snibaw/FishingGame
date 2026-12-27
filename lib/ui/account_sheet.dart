@@ -166,6 +166,34 @@ Future<void> _tell(BuildContext context, String title, String text) => _panel<vo
       TextButton(onPressed: () => Navigator.pop(d), child: const Text('OK', style: _text)),
     ]);
 
+/// La page des règles (web/confidentialite.html).
+void openPrivacy() => unawaited(launchUrl(Uri.parse('https://snibawfishing.pages.dev/confidentialite'), mode: LaunchMode.externalApplication));
+
+const _rulesKey = 'regles_acceptees';
+
+/// Avant de montrer quoi que ce soit aux autres joueurs (pseudo, nom d'équipage, fanion, message), les règles
+/// s'acceptent, une fois par appareil : Google l'exige. Le texte est celui de web/confidentialite.html.
+Future<bool> acceptRules(BuildContext context) async {
+  final prefs = await SharedPreferences.getInstance();
+  if (prefs.getBool(_rulesKey) == true) return true;
+  if (!context.mounted) return false;
+  final ok = await _panel<bool>(context, (d) => [
+        Text(tr('Règles à respecter', 'Rules to follow'), textAlign: TextAlign.center, style: _title),
+        const SizedBox(height: 10),
+        Text(tr('Les pseudos, noms d\'équipage, fanions et messages sont vus par d\'autres joueurs.', 'Nicknames, crew names, flags and messages are seen by other players.'), textAlign: TextAlign.center, style: _text),
+        const SizedBox(height: 8),
+        Text(tr('Sont interdits : les insultes, le harcèlement, les propos haineux ou sexuels, la violence, la publicité et la diffusion d\'informations personnelles.', 'Forbidden: insults, harassment, hateful or sexual content, violence, advertising and sharing personal information.'), textAlign: TextAlign.center, style: _text.copyWith(color: Sea.ink)),
+        const SizedBox(height: 8),
+        Text(tr('Tu peux signaler et bloquer un joueur dans le jeu. Le développeur peut retirer un contenu et bannir son auteur.', 'You can report and block a player in the game. The developer can remove content and ban its author.'), textAlign: TextAlign.center, style: _text),
+        TextButton(onPressed: openPrivacy, child: Text(tr('Règles de confidentialité', 'Privacy policy'), style: TextStyle(color: Sea.title, fontWeight: FontWeight.w900))),
+        RopeButton(label: tr('J\'accepte', 'I agree'), width: 230, height: 52, fontSize: 18, onTap: () => Navigator.pop(d, true)),
+        TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Annuler', 'Cancel'), style: _text)),
+      ]);
+  if (ok != true) return false;
+  await prefs.setBool(_rulesKey, true);
+  return true;
+}
+
 /// La petite fenêtre du compte, pour les autres écrans qui en ont besoin.
 const panelTitle = _title, panelText = _text;
 Future<T?> showPanel<T>(BuildContext context, List<Widget> Function(BuildContext d) children) => _panel<T>(context, children);
@@ -206,6 +234,7 @@ Future<void> _finishGoogle(BuildContext context, Map<String, String> answer) asy
     return _tell(context, linking ? tr('Partie reliée à Google', 'Game linked to Google') : tr('Content de te revoir, ${Online.instance.playerName} !', 'Good to see you again, ${Online.instance.playerName}!'),
         linking ? tr('Sur un nouvel appareil, touche « Continuer avec Google » pour tout retrouver.', 'On a new device, tap “Continue with Google” to get everything back.') : tr('Ta partie est sauvegardée en ligne.', 'Your game is saved online.'));
   }
+  if (!await acceptRules(context) || !context.mounted) return;
   await _ask(
     context,
     _Ask(
@@ -246,6 +275,7 @@ class GoogleButton extends StatelessWidget {
 
 /// Nouveau compte, puis le code secret à garder. Renvoie true si le compte est créé.
 Future<bool> showCreateAccount(BuildContext context) async {
+  if (!await acceptRules(context) || !context.mounted) return false;
   final ok = await _ask(
     context,
     _Ask(
@@ -615,15 +645,18 @@ class _AccountState extends State<_Account> {
     await _readAside();
   }
 
-  void _rename(BuildContext context) => unawaited(_ask(
-      context,
-      _Ask(
-          title: tr('Nouveau pseudo', 'New nickname'),
-          text: tr('Il s\'affichera dans les classements.', 'It will show in the leaderboards.'),
-          hint: Online.instance.playerName ?? '',
-          button: tr('Changer', 'Change'),
-          maxLength: 16,
-          send: (v) => _try(() => Online.instance.rename(v)))));
+  Future<void> _rename(BuildContext context) async {
+    if (!await acceptRules(context) || !context.mounted) return;
+    await _ask(
+        context,
+        _Ask(
+            title: tr('Nouveau pseudo', 'New nickname'),
+            text: tr('Il s\'affichera dans les classements.', 'It will show in the leaderboards.'),
+            hint: Online.instance.playerName ?? '',
+            button: tr('Changer', 'Change'),
+            maxLength: 16,
+            send: (v) => _try(() => Online.instance.rename(v))));
+  }
 
   /// Sans Google, il ne reste que le code : le joueur doit l'avoir vu avant.
   Future<void> _unlink(BuildContext context) async {

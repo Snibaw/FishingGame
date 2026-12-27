@@ -176,6 +176,7 @@ List<Widget> _alone(BuildContext context, Player player, Crew crew) => [
           height: 56,
           fontSize: 19,
           onTap: () async {
+            if (!await acceptRules(context) || !context.mounted) return;
             final ok = await askText(context,
                 title: tr('Ton équipage', 'Your crew'),
                 text: tr('Choisis son nom. Il ne changera plus.', 'Choose its name. It can\'t be changed later.'),

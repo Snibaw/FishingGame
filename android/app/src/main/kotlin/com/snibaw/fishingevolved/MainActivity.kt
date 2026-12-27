@@ -6,6 +6,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory
+import com.google.android.play.core.install.model.UpdateAvailability
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -36,6 +38,18 @@ class MainActivity : FlutterActivity() {
                     (call.arguments as? ByteArray)?.let { runCatching { Push.keepFlag(applicationContext, it) } }
                     result.success(null)
                 }
+                else -> result.notImplemented()
+            }
+        }
+        // Jeu venu du Play Store : le numéro de la version que le Play Store propose, 0 s'il n'y en a pas (lib/state/updates.dart).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fishing/play").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "update" -> AppUpdateManagerFactory.create(applicationContext).appUpdateInfo
+                    .addOnSuccessListener {
+                        val there = it.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE
+                        result.success(if (there) it.availableVersionCode() else 0)
+                    }
+                    .addOnFailureListener { result.error("play", it.message, null) }
                 else -> result.notImplemented()
             }
         }

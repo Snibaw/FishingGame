@@ -244,7 +244,11 @@ Future<void> _showAccount(BuildContext context, Player player) => _sub(context, 
 
 Future<void> _showHelp(BuildContext context) => _sub(context, () => tr('Nous écrire', 'Contact us'), (_, _) => [
       const _ContactBox(),
-      if (Updates.enabled) const _UpdateBox(),
+      if (Updates.canCheck) const _UpdateBox(),
+      TextButton(
+        onPressed: openPrivacy,
+        child: Text(tr('Règles de confidentialité', 'Privacy policy'), style: const TextStyle(color: Sea.inkSoft, fontSize: 13, fontWeight: FontWeight.w700)),
+      ),
     ]);
 
 /// Une ligne qui ouvre un sous-menu.

@@ -2,16 +2,17 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lang.dart';
 
-/// Une version plus récente publiée sur GitHub (Releases).
+/// Une version plus récente : sur GitHub (Releases) pour l'APK, sur le Play Store pour le jeu qui en vient.
 class NewVersion {
   const NewVersion(this.build, this.url, this.notes);
   final int build;
 
-  /// Lien direct vers l'APK (sinon, la page de la version).
+  /// Lien direct vers l'APK (sinon, la page de la version), ou la fiche du Play Store.
   final String url;
   final String notes;
 }
@@ -26,16 +27,23 @@ class UpdateCheck {
 
 const String buildNumber = String.fromEnvironment('BUILD', defaultValue: 'dev');
 
-/// Vérifie s'il existe une version plus récente que celle installée.
-/// Seulement pour l'APK des Releases : la version Play Store se met à jour toute seule.
+/// La fiche du jeu : l'application Play Store l'ouvre.
+const storeUrl = 'https://play.google.com/store/apps/details?id=com.snibaw.fishingevolved';
+
+/// Vérifie s'il existe une version plus récente que celle installée. Chacun chez soi : l'APK des Releases regarde
+/// GitHub, le jeu venu du Play Store demande au Play Store (MainActivity.kt), et jamais l'inverse.
 class Updates {
   static const installed = int.fromEnvironment('BUILD', defaultValue: 0);
   static const _fromStore = String.fromEnvironment('STORE') == 'play';
   static const _skipKey = 'update_skipped';
+  static const _play = MethodChannel('fishing/play');
 
   static bool get fromStore => !kIsWeb && Platform.isAndroid && _fromStore;
 
   static bool get enabled => !kIsWeb && Platform.isAndroid && !_fromStore && installed > 0;
+
+  /// Il y a où regarder : GitHub ou le Play Store.
+  static bool get canCheck => enabled || fromStore;
 
   /// Vérification lancée dès l'écran de démarrage, récupérée par l'accueil.
   static Future<UpdateCheck>? pending;
@@ -44,11 +52,12 @@ class Updates {
   static bool diving = false;
 
   static void start() {
-    if (enabled) pending = check();
+    if (canCheck) pending = check();
   }
 
   static Future<UpdateCheck> check() async {
-    if (!enabled) return UpdateCheck(error: tr('Version Play Store : elle se met à jour toute seule.', 'Play Store version: it updates on its own.'));
+    if (fromStore) return _checkStore();
+    if (!enabled) return UpdateCheck(error: tr('Pas de mise à jour à chercher ici.', 'No updates to look for here.'));
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 6);
     try {
       final req = await client.getUrl(Uri.parse('https://api.github.com/repos/Snibaw/FishingGame/releases/latest'));
@@ -78,6 +87,16 @@ class Updates {
       return UpdateCheck(error: tr('Vérification impossible pour le moment.', 'Can\'t check right now.'));
     } finally {
       client.close();
+    }
+  }
+
+  /// Le Play Store ne donne que le numéro de la version qu'il propose à ce téléphone, sans notes.
+  static Future<UpdateCheck> _checkStore() async {
+    try {
+      final n = await _play.invokeMethod<int>('update').timeout(const Duration(seconds: 8)) ?? 0;
+      return n <= installed ? const UpdateCheck() : UpdateCheck(version: NewVersion(n, storeUrl, ''));
+    } catch (_) {
+      return UpdateCheck(error: tr('Le Play Store ne répond pas pour le moment.', 'The Play Store isn\'t responding right now.'));
     }
   }
 

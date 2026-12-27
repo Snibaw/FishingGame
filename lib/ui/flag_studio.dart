@@ -29,9 +29,10 @@ Future<void> showFlag(BuildContext context, CrewFlag flag, {String? owner}) asyn
 }
 
 /// L'atelier où le chef dessine le fanion au doigt.
-Future<void> designFlag(BuildContext context, Crew crew) {
+Future<void> designFlag(BuildContext context, Crew crew) async {
   Feel.play(Sfx.clic);
-  return Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _Studio(crew)));
+  if (!await acceptRules(context) || !context.mounted) return;
+  await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _Studio(crew)));
 }
 
 class _Studio extends StatefulWidget {

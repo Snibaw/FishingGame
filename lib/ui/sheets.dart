@@ -1841,7 +1841,7 @@ class _RankRow extends StatelessWidget {
   }
 }
 
-/// Fenêtre « Nouvelle version disponible ». Renvoie true si le joueur télécharge.
+/// Fenêtre « Nouvelle version disponible ». Renvoie true si le joueur va la chercher.
 Future<bool?> showUpdateDialog(BuildContext context, NewVersion v) async {
   final go = await showDialog<bool>(
     context: context,
@@ -1856,6 +1856,11 @@ Future<bool?> showUpdateDialog(BuildContext context, NewVersion v) async {
               textAlign: TextAlign.center, style: TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
           Text(tr('Build ${v.build} (tu as le build ${Updates.installed})', 'Build ${v.build} (you have build ${Updates.installed})'),
               style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
+          if (Updates.fromStore) ...[
+            const SizedBox(height: 8),
+            Text(tr('Elle t\'attend sur le Play Store.', 'It\'s waiting for you on the Play Store.'),
+                textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800)),
+          ],
           if (v.notes.isNotEmpty) ...[
             const SizedBox(height: 10),
             Container(
@@ -1866,7 +1871,7 @@ Future<bool?> showUpdateDialog(BuildContext context, NewVersion v) async {
             ),
           ],
           const SizedBox(height: 14),
-          RopeButton(label: tr('Télécharger', 'Download'), width: 220, height: 54, fontSize: 19, onTap: () => Navigator.pop(d, true)),
+          RopeButton(label: Updates.fromStore ? tr('Mettre à jour', 'Update') : tr('Télécharger', 'Download'), width: 220, height: 54, fontSize: 19, onTap: () => Navigator.pop(d, true)),
           TextButton(
               onPressed: () => Navigator.pop(d, false),
               child: Text(tr('Plus tard', 'Later'), style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700))),
@@ -1874,7 +1879,7 @@ Future<bool?> showUpdateDialog(BuildContext context, NewVersion v) async {
       ),
     ),
   );
-  // Lien direct vers l'APK : le téléphone le télécharge, il n'y a plus qu'à l'ouvrir.
+  // APK : le téléphone le télécharge, il n'y a plus qu'à l'ouvrir. Play Store : sa fiche s'ouvre.
   if (go == true) await launchUrl(Uri.parse(v.url), mode: LaunchMode.externalApplication);
   return go;
 }

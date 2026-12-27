@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../game/feel.dart';
 import '../lang.dart';
 import '../state/online.dart';
+import '../state/updates.dart';
 import 'portrait.dart' show gameText;
 import 'road.dart' show showChestOpening;
 import 'theme.dart';
@@ -48,7 +49,7 @@ Future<bool> showCaptainRating(BuildContext context) async {
     ),
   );
   if (rate != true) return false;
-  await launchUrl(Uri.parse('https://play.google.com/store/apps/details?id=com.snibaw.fishingevolved'), mode: LaunchMode.externalApplication);
+  await launchUrl(Uri.parse(storeUrl), mode: LaunchMode.externalApplication);
   return true;
 }
 

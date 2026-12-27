@@ -69,4 +69,6 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     // Notifications envoyées par le serveur (Push.kt), configurées par res/values/push.xml.
     implementation("com.google.firebase:firebase-messaging:25.0.1")
+    // Savoir si le Play Store a une version plus récente (MainActivity.kt).
+    implementation("com.google.android.play:app-update:2.1.0")
 }

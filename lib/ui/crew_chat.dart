@@ -218,6 +218,7 @@ class _ChatState extends State<_Chat> {
   Future<void> _send() async {
     final text = _field.text.trim();
     if (text.isEmpty || _sending) return;
+    if (!await acceptRules(context) || !mounted || _sending) return;
     setState(() => _sending = true);
     try {
       await _ask(_round, text: text);
