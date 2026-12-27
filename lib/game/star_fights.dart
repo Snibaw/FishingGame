@@ -732,7 +732,7 @@ class _SlingFight extends _StarFight {
 /// Monde 4, quatrième palier : la constellation de mémoire. On la voit, elle s'éteint, on la retrace.
 /// Le dorado la montre simplement, le delphinus en mélange deux de couleurs différentes (la dorée d'abord, puis la
 /// bleue), le capricorne la montre tournée puis elle pivote d'un quart, d'un demi ou de trois quarts de tour.
-/// Chez le dorado et le capricorne, elle ne reste visible que de 1 à 0,2 seconde.
+/// Chez les trois, elle ne reste visible que de 1 à 0,2 seconde (barre vide → pleine), en normal comme en Apex.
 class _MemoryFight extends _StarFight {
   _MemoryFight(super.g, super.fish);
 
@@ -792,7 +792,7 @@ class _MemoryFight extends _StarFight {
         if (tries % 15 == 14) minD *= 0.92;
       }
     }
-    _showFull = _show = _two ? (0.7 + 0.32 * _count) * _ease * max(0.62, 1 - 0.05 * _ramp(5)) : 1 - 0.8 * _pressure;
+    _showFull = _show = 1 - 0.8 * _pressure;
     _full = _left = 1.6 + 0.75 * _count;
     Feel.medium();
   }
