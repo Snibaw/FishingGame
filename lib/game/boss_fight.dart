@@ -54,15 +54,15 @@ class _BossFight implements _Fight {
 
   @override
   String get brief => switch (_twist) {
-        _Twist.claws => tr('Touche au doré, quand les pinces s\'ouvrent', 'Tap on gold, when the claws open'),
+        _Twist.claws => tr('Touche quand le cercle est doré et les pinces ouvertes', 'Tap when the circle is gold and the claws open'),
         _Twist.slide => tr('Touche le point qui glisse quand il est doré', 'Tap the sliding dot when golden'),
-        _Twist.dash => tr('Touche au doré, avant qu\'il file', 'Tap on gold, before it dashes off'),
-        _Twist.temper => tr('Touche au doré : chaque raté l\'énerve', 'Tap on gold: each miss angers it'),
-        _Twist.sword => tr('Touche au doré, même derrière le rostre', 'Tap on gold, even behind the bill'),
-        _Twist.twins => tr('Touche le cercle entier, jamais le fêlé', 'Tap the full circle, never the cracked one'),
-        _Twist.ink => tr('Touche au doré, même sous l\'encre', 'Tap on gold, even through the ink'),
-        _Twist.headToTail || _Twist.tentacles => hasHarpoon ? tr('Touche au doré, puis les numéros dans l\'ordre', 'Tap on gold, then numbers in order') : tr('Touche le point quand son cercle est doré', 'Tap the dot when its circle turns gold'),
-        _Twist.none => tr('Touche le point quand son cercle est doré', 'Tap the dot when its circle turns gold'),
+        _Twist.dash => tr('Touche quand c\'est doré. Ensuite il change de côté', 'Tap on gold. Then it switches sides'),
+        _Twist.temper => tr('Touche quand c\'est doré : chaque raté l\'accélère', 'Tap on gold: each miss speeds it up'),
+        _Twist.sword => tr('Touche quand c\'est doré, même à travers son épée', 'Tap on gold, even through its sword'),
+        _Twist.twins => tr('Touche le cercle entier quand il est doré, jamais le fêlé', 'Tap the full circle on gold, never the cracked one'),
+        _Twist.ink => tr('Touche quand c\'est doré, même sous l\'encre', 'Tap on gold, even through the ink'),
+        // Le Léviathan n'a pas de surprise, mais des numéros comme la baleine et le kraken.
+        _Twist.headToTail || _Twist.tentacles || _Twist.none => hasHarpoon ? tr('Touche quand c\'est doré. Puis 1, 2, 3, très vite !', 'Tap on gold. Then 1, 2, 3, very fast!') : tr('Touche le point quand son cercle est doré', 'Tap the dot when its circle turns gold'),
       };
   _BossFight(this.g, this.fish, this.tier, {required this.tutorial, this.harpoonTutorial = false}) : startY = g.hookY {
     if (tutorial) {

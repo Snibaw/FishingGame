@@ -178,7 +178,9 @@ class _HammerFight extends _ForgeFight {
   Offset? ideal() => _wait <= 0 && (_off + _ForgeFight.lead).abs() < 0.03 ? _c : null;
 
   @override
-  String get _hint => tr('Touche quand l\'anneau est dans l\'or', 'Tap when the ring is in the gold');
+  String get _hint => _kind == 2
+      ? tr('Touche l\'anneau sur l\'or, même dans la fumée', 'Tap the ring on gold, even in the smoke')
+      : tr('Touche quand l\'anneau est dans l\'or', 'Tap when the ring is in the gold');
 
   @override
   void render(Canvas canvas, double w, double h) {
@@ -366,7 +368,9 @@ class _ChimneyFight extends _ForgeFight {
   }
 
   @override
-  String get _hint => tr('Touche chaque cheminée quand elle est dorée', 'Tap each chimney when it turns golden');
+  String get _hint => _kind == 2
+      ? tr('Touche les cheminées dorées. Elles peuvent se rouvrir !', 'Tap golden chimneys. They can reopen!')
+      : tr('Touche chaque cheminée quand elle est dorée', 'Tap each chimney when it turns golden');
 
   @override
   void render(Canvas canvas, double w, double h) {
@@ -512,7 +516,9 @@ class _HeartFight extends _ForgeFight {
   Offset? ideal() => pulses.any((p) => !p.ghost && (_off(p) + _ForgeFight.lead).abs() < 0.025) ? _c : null;
 
   @override
-  String get _hint => tr('Touche l\'anneau doré, sauf s\'il s\'éteint avant', 'Tap the gold ring, unless it fades first');
+  String get _hint => _kind == 0
+      ? tr('Touche chaque anneau sur l\'or. Ils vont par deux !', 'Tap each ring on gold. They come in pairs!')
+      : tr('Touche l\'anneau doré, sauf s\'il s\'éteint avant', 'Tap the gold ring, unless it fades first');
 
   @override
   void render(Canvas canvas, double w, double h) {

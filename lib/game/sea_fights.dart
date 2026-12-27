@@ -520,7 +520,9 @@ class _StrokeFight extends _HuntFight with _LineFight {
   }
 
   @override
-  String get _hint => tr('Un seul trait : 1, 2, 3… sans lever', 'One stroke: 1, 2, 3… don\'t lift');
+  String get _hint => _kind == 0
+      ? tr('Quand il s\'ouvre, relie 1, 2, 3 sans lever le doigt', 'When it opens, link 1, 2, 3 without lifting')
+      : tr('Relie 1, 2, 3 sans lever le doigt', 'Link 1, 2, 3 without lifting your finger');
 
   @override
   void render(Canvas canvas, double w, double h) {

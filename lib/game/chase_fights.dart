@@ -221,7 +221,11 @@ class _TrackerFight extends _ArenaFight {
   /// Ce qui passe devant lui (la gueule du dernier palier).
   void _drawFront(Canvas canvas, double w, double h) {}
   @override
-  String get _hint => tr('Ne t\'arrête pas : prends les écailles dorées', 'Keep moving: grab the golden scales');
+  String get _hint => _drops
+      ? tr('Bouge sans cesse, prends l\'or, évite les scies', 'Keep moving, grab the gold, avoid saws')
+      : _speeds
+          ? tr('Bouge sans cesse, prends l\'or. Il accélère !', 'Keep moving, grab the gold. It speeds up!')
+          : tr('Bouge sans cesse, prends l\'or. Il te fonce dessus !', 'Keep moving, grab the gold. It charges!');
 
   void _drawHunter(Canvas canvas, double len) {
     final hot = _rush > 0 || _warnT > 0;
@@ -416,7 +420,11 @@ class _EyesFight extends _ArenaFight {
   }
 
   @override
-  String get _hint => tr('Yeux rouges ? Écarte-toi vite !', 'Red eyes? Move away fast!');
+  String get _hint => switch (_kind) {
+        0 => tr('Yeux rouges ? Écarte-toi ! Ses pinces reviennent', 'Red eyes? Move! Its claws come back'),
+        2 => tr('Seuls les yeux rouges comptent : écarte-toi !', 'Only red eyes matter: move away!'),
+        _ => tr('Yeux rouges ? Écarte-toi vite !', 'Red eyes? Move away fast!'),
+      };
 
   @override
   void render(Canvas canvas, double w, double h) {
@@ -602,7 +610,11 @@ class _JawsFight extends _TrackerFight {
   Offset? ideal() => _state == 0 ? (_chasing ? super.ideal() : hook) : Offset(_gapTo, g.size.y * 0.55);
 
   @override
-  String get _hint => _state == 0 && _chasing ? super._hint : tr('Va là où il manque des dents !', 'Go where teeth are missing!');
+  String get _hint => switch (_kind) {
+        0 => tr('Prends l\'or, puis va au trou entre les dents', 'Grab the gold, then reach the gap in the teeth'),
+        1 => tr('Prends l\'or. Aux dents, suis le trou : il bouge !', 'Grab the gold. Follow the gap: it moves!'),
+        _ => tr('Va où il manque des dents. Deux fois, et ça bouge !', 'Go where teeth are missing. Twice, and it moves!'),
+      };
 
   @override
   void _drawFront(Canvas canvas, double w, double h) {

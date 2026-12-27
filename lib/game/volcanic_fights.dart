@@ -480,7 +480,13 @@ class _VolcanicPulseRingFight extends _HuntFight {
   void move(Offset p) {}
 
   @override
-  String get _hint => tr('Tape quand l\'aiguille est dans l\'or', 'Tap when the needle is in the gold');
+  String get _hint => _ash
+      ? tr('Tape dans l\'or, même caché par la cendre', 'Tap in gold, even hidden by ash')
+      : _double
+          ? tr('Deux zones dorées : la 1, puis la 2', 'Two gold zones: 1, then 2')
+          : _burst
+              ? tr('Tape dans l\'or. Attention, l\'aiguille accélère', 'Tap in gold. Watch out, the needle speeds up')
+              : tr('Tape quand l\'aiguille est dans l\'or', 'Tap when the needle is in the gold');
 
   @override
   void arm() => _armed = true;
@@ -559,15 +565,9 @@ class _VolcanicPulseRingFight extends _HuntFight {
       }
     }
     _drawRingTimer(canvas, g, c, r, timer: _timer, maxTimer: _maxTimer, hits: _hits, goalHits: _goalHits, phase: _phase, flash: _flash > 0.3);
-    g._text(
-      canvas,
-      !_armed ? tr('APPUIE POUR COMMENCER', 'TAP TO START') : tr('TAPE DANS LA ZONE DORÉE !', 'TAP IN THE GOLDEN ZONE!'),
-      Offset(w / 2, c.dy + r + 32),
-      size: 14,
-      outline: true,
-      center: true,
-      color: !_armed ? const Color(0xFFFFFFFF) : const Color(0xFFFFE082),
-    );
+    if (!_armed) {
+      g._text(canvas, tr('APPUIE POUR COMMENCER', 'TAP TO START'), Offset(w / 2, c.dy + r + 32), size: 14, outline: true, center: true);
+    }
     _drawBar(canvas, w);
   }
 }
@@ -732,7 +732,11 @@ class _VolcanicReverseRingFight extends _HuntFight {
   void move(Offset p) {}
 
   @override
-  String get _hint => _twin ? tr('Ignore l\'aiguille grise : tape dans l\'or', 'Ignore the grey needle: tap in gold') : tr('Tape dans l\'or : l\'aiguille change de sens', 'Tap in gold: the needle reverses');
+  String get _hint => _twin
+      ? tr('Seule l\'aiguille blanche compte : tape dans l\'or', 'Only the white needle counts: tap in gold')
+      : _slide
+          ? tr('Tape dans l\'or : la zone glisse, l\'aiguille repart à l\'envers', 'Tap in gold: the zone slides, the needle reverses')
+          : tr('Tape dans l\'or : l\'aiguille change de sens', 'Tap in gold: the needle reverses');
 
   @override
   void arm() => _armed = true;
@@ -785,19 +789,9 @@ class _VolcanicReverseRingFight extends _HuntFight {
     canvas.drawCircle(tip, 14, Paint()..color = const Color(0xFFFFFFFF));
     canvas.drawCircle(tip, 8.5, Paint()..color = _dir > 0 ? const Color(0xFF00B0FF) : const Color(0xFFFF1744));
     _drawRingTimer(canvas, g, c, r, timer: _timer, maxTimer: _maxTimer, hits: _hits, goalHits: _goalHits, phase: _phase, flash: _flash > 0.3);
-    g._text(
-      canvas,
-      !_armed
-          ? tr('APPUIE POUR COMMENCER', 'TAP TO START')
-          : (_dir > 0 ? tr('SENS HORAIRE ↻ - INVERSE AU CLIC', 'CLOCKWISE ↻ - REVERSES ON TAP') : tr('SENS INVERSE ↺ - INVERSE AU CLIC', 'COUNTERCLOCKWISE ↺ - REVERSES ON TAP')),
-      Offset(w / 2, c.dy + r + 32),
-      size: 13,
-      outline: true,
-      center: true,
-      color: !_armed
-          ? const Color(0xFFFFFFFF)
-          : (_dir > 0 ? const Color(0xFF81D4FA) : const Color(0xFFFF80AB)),
-    );
+    if (!_armed) {
+      g._text(canvas, tr('APPUIE POUR COMMENCER', 'TAP TO START'), Offset(w / 2, c.dy + r + 32), size: 13, outline: true, center: true);
+    }
     _drawBar(canvas, w);
   }
 }

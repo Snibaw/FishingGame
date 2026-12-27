@@ -363,7 +363,11 @@ class _AstralEclipseFight extends _HuntFight {
   }
 
   @override
-  String get _hint => tr('Glisse : prends les étoiles, évite les rayons', 'Slide: grab stars, avoid rays');
+  String get _hint => _turns
+      ? tr('Prends les étoiles. Les rayons changent de sens !', 'Grab the stars. The rays switch direction!')
+      : _dark
+          ? tr('Prends les étoiles, évite les rayons, même dans le noir', 'Grab stars, avoid rays, even in the dark')
+          : tr('Glisse : prends les étoiles, évite les rayons', 'Slide: grab stars, avoid rays');
 
   @override
   void arm() => _armed = true;

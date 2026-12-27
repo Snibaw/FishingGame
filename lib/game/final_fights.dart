@@ -450,7 +450,7 @@ class _BreakerFight extends _LivesFight {
   }
 
   @override
-  String get _hint => tr('Glisse la raquette : renvoie la perle', 'Slide the paddle: bounce the pearl');
+  String get _hint => tr('Renvoie la perle avec la raquette : le corps d\'abord', 'Bounce the pearl with the paddle: body first');
 
   @override
   void render(Canvas canvas, double w, double h) {
@@ -737,9 +737,9 @@ class _DuelFight extends _LivesFight {
 
   @override
   String get _hint => switch (_act) {
-        1 => tr('Glisse le pouce : évite les boules', 'Slide your thumb: dodge the orbs'),
+        1 => tr('Tu tires tout seul : évite les boules', 'You shoot on your own: dodge the orbs'),
         2 => tr('Sors de l\'anneau par l\'ouverture', 'Leave the ring through the gap'),
-        3 => tr('Ton double tire avec toi', 'Your past self shoots with you'),
+        3 => tr('Évite les boules, ton double t\'aide', 'Dodge the orbs, your past self helps'),
         _ => tr('Fais des cercles, le plus vite possible !', 'Circle as fast as you can!'),
       };
 

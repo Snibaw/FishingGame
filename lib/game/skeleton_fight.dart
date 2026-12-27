@@ -284,7 +284,7 @@ class _SkeletonFight extends _HuntFight {
   @override
   String get _hint => switch (_stage) {
         1 => _hard ? tr('Tranche ses os. Pas les oursins !', 'Slash its bones. Not the urchins!') : tr('Glisse sur ses os pour les trancher', 'Swipe across its bones to slash them'),
-        2 => tr('Brise les os avant qu\'ils reviennent', 'Break the bones before they return'),
+        2 => tr('Brise les os avant qu\'ils se recollent', 'Break the bones before they rejoin'),
         _ => tr('Fends le crâne le long de la fêlure', 'Split the skull along the crack'),
       };
 

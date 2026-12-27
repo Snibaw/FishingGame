@@ -317,7 +317,11 @@ class _DriftFight extends _StarFight with _LineFight {
   }
 
   @override
-  String get _hint => tr('Relie les étoiles dans l\'ordre, pas les rouges', 'Link stars in order, skip the red ones');
+  String get _hint => switch (_kind) {
+        1 => tr('Relie les étoiles 1, 2, 3. Elles changent de place !', 'Link stars 1, 2, 3. They swap places!'),
+        2 => tr('Relie 1, 2, 3, pas les rouges. La dernière file !', 'Link 1, 2, 3, not red. The last one flies!'),
+        _ => tr('Relie les étoiles dans l\'ordre, pas les rouges', 'Link stars in order, skip the red ones'),
+      };
 
   @override
   void render(Canvas canvas, double w, double h) {
@@ -975,7 +979,11 @@ class _MemoryFight extends _StarFight with _LineFight {
       : (_turning ? tr('Retiens-la : elle va pivoter !', 'Remember it: it will rotate!') : tr('Retiens-la !', 'Remember it!'));
 
   @override
-  String get brief => tr('Retiens l\'ordre des étoiles, puis relie-les', 'Remember the star order, then link them');
+  String get brief => switch (_kind) {
+        1 => tr('Retiens : les dorées d\'abord, les bleues ensuite', 'Remember: golden ones first, then blue'),
+        2 => tr('Retiens l\'ordre : les étoiles vont tourner !', 'Remember the order: the stars will turn!'),
+        _ => tr('Retiens l\'ordre des étoiles, puis relie-les', 'Remember the star order, then link them'),
+      };
 
   @override
   void render(Canvas canvas, double w, double h) {
@@ -1351,7 +1359,9 @@ class _TraceFight extends _StarFight with _LineFight {
   @override
   String get _hint => _kind == 2
       ? (_back ? tr('Reviens jusqu\'au 1, doigt posé !', 'Back down to 1, finger down!') : tr('Va au bout, puis reviens sans lever', 'Go to the end, come back, don\'t lift'))
-      : tr('Un seul trait. Météores loin du doigt !', 'One stroke. Keep meteors off your finger!');
+      : _kind == 1
+          ? tr('Un seul trait sans croiser. Les étoiles tournent !', 'One stroke, no crossing. The stars turn!')
+          : tr('Relie 1, 2, 3 sans lever ni croiser. Évite les météores', 'Link 1, 2, 3: no lifting or crossing. Avoid meteors');
 
   @override
   void render(Canvas canvas, double w, double h) {

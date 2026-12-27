@@ -475,7 +475,9 @@ class _RedZoneFight extends _ArenaFight {
   }
 
   @override
-  String get _hint => tr('Sors des cercles rouges avant la morsure', 'Leave the red circles before the bite');
+  String get _hint => _kind == 2
+      ? tr('Sa gueule est énorme : sors vite du cercle rouge', 'Huge jaws: get out of the red circle fast')
+      : tr('Sors des cercles rouges avant la morsure', 'Leave the red circles before the bite');
 
   @override
   void render(Canvas canvas, double w, double h) {
@@ -747,7 +749,12 @@ class _LaneFight extends _ArenaFight {
   }
 
   @override
-  String get _hint => tr('Couloir rouge ? Glisse ailleurs !', 'Red lane? Slide away!');
+  String get _hint => switch (_kind) {
+        1 => tr('Évite le rouge : il reste après son passage', 'Avoid red: it stays after it passes'),
+        2 => tr('Évite le rouge. Le dernier couloir te vise !', 'Avoid red. The last lane aims at you!'),
+        3 => tr('Évite le rouge. Deux vagues à la suite !', 'Avoid red. Two waves in a row!'),
+        _ => tr('Couloir rouge ? Glisse ailleurs !', 'Red lane? Slide away!'),
+      };
 
   @override
   void render(Canvas canvas, double w, double h) {
