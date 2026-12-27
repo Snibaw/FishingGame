@@ -1757,7 +1757,9 @@ class _AscensionFxState extends State<_AscensionFx> with TickerProviderStateMixi
                               Text(
                                   after > before
                                       ? tr('${o.label} : rang ${Oath.rankNames[after - 1]}, +${o.rankGains.sublist(before, after).fold(0, (a, b) => a + b)}${o.unit} ${o.gain}', '${o.label}: rank ${Oath.rankNames[after - 1]}, +${o.rankGains.sublist(before, after).fold(0, (a, b) => a + b)}${o.unit} ${o.gain}')
-                                      : tr('${o.label} tenu, sans nouveau rang', '${o.label} held, no new rank'),
+                                      : after == Oath.maxRank
+                                          ? tr('${o.label} : rang V déjà gagné. Ton bonus de +${o.rankGains.fold(0, (a, b) => a + b)}${o.unit} ${o.gain} est bien actif.', '${o.label}: rank V already earned. Your +${o.rankGains.fold(0, (a, b) => a + b)}${o.unit} ${o.gain} bonus is active.')
+                                          : tr('${o.label} tenu, sans nouveau rang', '${o.label} held, no new rank'),
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(color: Color(0xFF7A4DB8), fontSize: 15, fontWeight: FontWeight.w900)),
                             ],

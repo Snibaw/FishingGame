@@ -500,7 +500,7 @@ class _CurrentOath extends StatelessWidget {
                   ? tr('Rang ${Oath.rankNames[reached - 1]} gagné si tu fais l\'ascension maintenant.', 'Rank ${Oath.rankNames[reached - 1]} earned if you ascend now.')
                   : next < Oath.maxRank
                       ? tr('Rang ${Oath.rankNames[next]} au niveau ${Oath.rankLevels[next]}.', 'Rank ${Oath.rankNames[next]} at level ${Oath.rankLevels[next]}.')
-                      : tr('Tous les rangs sont gagnés.', 'Every rank is earned.'),
+                      : tr('Maximum atteint : +${player.oathBonus(oath)}${oath.unit} ${oath.gain}, acquis pour toujours. Il n\'y a plus rien à gagner, tu peux abandonner sans rien perdre.', 'Maxed out: +${player.oathBonus(oath)}${oath.unit} ${oath.gain}, yours forever. Nothing left to earn, you can give up without losing anything.'),
               style: const TextStyle(color: _gain, fontWeight: FontWeight.w800, fontSize: 13.5)),
           const SizedBox(height: 8),
           _Ranks(oath: oath, rank: rank, reached: reached),
@@ -539,7 +539,7 @@ class _OathTile extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(oath.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15.5)),
                 Text(oath.penalty, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w700, fontSize: 13.5)),
-                Text(bonus > 0 ? tr('Bonus gagné : +$bonus${oath.unit} ${oath.gain}', 'Bonus earned: +$bonus${oath.unit} ${oath.gain}') : tr('Chaque rang donne plus ${oath.gain}, pour toujours', 'Each rank gives more ${oath.gain.replaceFirst('of ', '')}, forever'),
+                Text(player.oathRankOf(oath) == Oath.maxRank ? tr('Maximum atteint : +$bonus${oath.unit} ${oath.gain}, toujours actif. Plus rien à gagner.', 'Maxed out: +$bonus${oath.unit} ${oath.gain}, always active. Nothing left to earn.') : bonus > 0 ? tr('Bonus gagné : +$bonus${oath.unit} ${oath.gain}', 'Bonus earned: +$bonus${oath.unit} ${oath.gain}') : tr('Chaque rang donne plus ${oath.gain}, pour toujours', 'Each rank gives more ${oath.gain.replaceFirst('of ', '')}, forever'),
                     style: const TextStyle(color: _gain, fontWeight: FontWeight.w800, fontSize: 13.5)),
               ]),
             ),
