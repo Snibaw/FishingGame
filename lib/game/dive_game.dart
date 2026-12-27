@@ -1929,7 +1929,8 @@ class DiveGame extends FlameGame {
         if (!touching) f.tapping = false;
         if (f.tapping) continue;
       }
-      if (!hookLocked && hookCooldown <= 0 && !_ghost && (mouthHit || (anyPart && f.bodyContains(hookX, hookY)))) {
+      // Juste après une prise, l'hameçon n'accroche pas encore le suivant ; un boss, si : sinon il rebondissait dessus.
+      if (!hookLocked && (hookCooldown <= 0 || f.s.boss) && !_ghost && (mouthHit || (anyPart && f.bodyContains(hookX, hookY)))) {
         _hookFish(f);
         return;
       }
