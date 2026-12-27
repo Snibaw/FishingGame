@@ -201,7 +201,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (mounted && !_diving && ModalRoute.of(context)?.isCurrent == true) reloadSite();
   }
 
+  /// Le serveur signale un message que cet appareil ne peut pas prendre (parties à départager, jeu à mettre à jour) :
+  /// on ne le redemande pas à chaque signe de vie.
+  DateTime? _nothingAt;
+
   void _checkMail() {
+    final last = _nothingAt;
+    if (Online.instance.waitingGifts.isEmpty && last != null && DateTime.now().difference(last) < const Duration(minutes: 5)) return;
     if (Crew.instance.mail || Online.instance.waitingGifts.isNotEmpty) _checkGifts();
   }
 
@@ -214,7 +220,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     _claiming = true;
     Crew.instance.mail = false;
     try {
-      for (final gift in await Online.instance.claimGifts()) {
+      final gifts = await Online.instance.claimGifts();
+      _nothingAt = gifts.isEmpty ? DateTime.now() : null;
+      for (final gift in gifts) {
         // Parti en plongée ou dans un menu entre-temps : le message attendra le retour à l'accueil.
         if (!mounted || _diving || ModalRoute.of(context)?.isCurrent != true) break;
         await showGift(context, gift);

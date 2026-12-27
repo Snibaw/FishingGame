@@ -273,6 +273,7 @@ class Crew extends ChangeNotifier {
       if (news) _sentTotals = jsonEncode(totals);
       await _sendMissions();
       // Aussi sans équipage : les messages de Snibaw s'annoncent à tous.
+      Push.crewed = joined;
       unawaited(Push.sync(_online));
       if (joined) unawaited(Push.keepFlag(crewFlag));
     } on OnlineError catch (_) {

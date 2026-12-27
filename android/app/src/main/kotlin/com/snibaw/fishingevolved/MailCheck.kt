@@ -11,12 +11,13 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
 
-// Filet de secours des notifications de messages : Android réveille ce travail environ tous les quarts d'heure, et dès
+// Filet de secours des notifications de messages : Android réveille ce travail environ toutes les heures, et dès
 // le retour du réseau s'il était dû. Il demande au serveur les messages arrivés depuis que le jeu a quitté l'écran, et
 // annonce ceux que Firebase n'a pas livrés.
 object MailCheck {
     private const val JOB = 41
-    private const val EVERY = 15 * 60 * 1000L
+    // Chaque passage compte dans les 100 000 requêtes par jour du serveur, jeu fermé compris.
+    private const val EVERY = 60 * 60 * 1000L
 
     private fun prefs(context: Context) = context.getSharedPreferences("mail", Context.MODE_PRIVATE)
 
@@ -31,7 +32,7 @@ object MailCheck {
             .apply()
         if (prefs(context).getLong("seen", 0) == 0L) onScreen(context)
         // Le reprogrammer à chaque lancement repousserait sans fin le prochain passage.
-        if (scheduler(context).getPendingJob(JOB) != null) return
+        if (scheduler(context).getPendingJob(JOB)?.intervalMillis == EVERY) return
         scheduler(context).schedule(
             JobInfo.Builder(JOB, ComponentName(context, MailJob::class.java))
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)

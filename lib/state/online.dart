@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:archive/archive.dart' show GZipEncoder;
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -146,6 +147,8 @@ class Online extends ChangeNotifier implements BoardSource {
 
   // --- Échanges ---
 
+  static const _zipAbove = 20000;
+
   Future<Map<String, dynamic>> _call(String method, String path, [Map<String, dynamic>? body]) async {
     final req = http.Request(method, _server.resolve('/api/$path'));
     // Le serveur répond ses messages dans cette langue.
@@ -155,6 +158,8 @@ class Online extends ChangeNotifier implements BoardSource {
     if (body != null) {
       req.headers['content-type'] = 'application/json; charset=utf-8';
       req.body = jsonEncode(body);
+      // Une grosse partie (jusqu'à 280 Ko) part compressée, environ dix fois plus petite (server/src/http.js).
+      if (req.bodyBytes.length > _zipAbove) req.bodyBytes = const GZipEncoder().encodeBytes(req.bodyBytes, level: 1);
     }
     final http.Response res;
     try {
