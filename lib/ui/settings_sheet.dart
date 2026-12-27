@@ -131,7 +131,6 @@ Future<void> _showDisplay(BuildContext context) => _sub(context, () => tr('Affic
             hint: tr('Coupé : 30 images par seconde, la batterie dure plus longtemps', 'Off: 30 frames per second, the battery lasts longer')),
         _Toggle(tr('Effets doux', 'Soft effects'), Icons.blur_on_rounded, Feel.calmEffects, (v) => set(() => Feel.setCalmEffects(v)),
             hint: tr('Moins de flashs et de secousses', 'Fewer flashes and shakes')),
-        _Toggle(tr('Compteur d\'images', 'Frame counter'), Icons.timer_rounded, Feel.showFps, (v) => set(() => Feel.setShowFps(v))),
       ]),
     ]);
 

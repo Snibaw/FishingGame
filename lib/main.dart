@@ -82,51 +82,9 @@ class FishingEvolvedApp extends StatelessWidget {
         children: [
           ?child,
           const AppLayer(),
-          const _FpsBadge(),
         ],
       ),
       home: const SplashScreen(),
-    );
-  }
-}
-
-/// Compteur de FPS discret en haut à droite.
-class _FpsBadge extends StatelessWidget {
-  const _FpsBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: Feel.currentFps,
-      builder: (context, _) {
-        if (!Feel.showFps) return const SizedBox.shrink();
-        return IgnorePointer(
-          child: SafeArea(
-            child: Align(
-              alignment: Alignment.topRight,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 4, right: 6),
-                child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0x88000000),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      tr('${Feel.currentFps.value} images/s', '${Feel.currentFps.value} fps'),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        decoration: TextDecoration.none,
-                      ),
-                    ),
-                  ),
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }

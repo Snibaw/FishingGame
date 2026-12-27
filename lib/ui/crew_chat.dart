@@ -52,9 +52,13 @@ class _ChatPanelState extends State<_ChatPanel> {
   /// L'onglet choisi à l'ouverture, amené à l'écran s'il est au bout de la rangée.
   final _opened = GlobalKey();
 
+  /// Ce qui était lu à l'ouverture : l'ordre des onglets en dépend.
+  late final Map<String, int> _readAtOpening;
+
   @override
   void initState() {
     super.initState();
+    _readAtOpening = Crew.instance.dmReadMarks;
     if (widget.to == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final at = _opened.currentContext;
@@ -94,7 +98,7 @@ class _ChatPanelState extends State<_ChatPanel> {
                           scrollDirection: Axis.horizontal,
                           child: Row(children: [
                             _channel(null, tr('Équipage', 'Crew'), crew.unreadIn(null)),
-                            for (final m in crew.others) _channel(m.name, m.name, crew.unreadIn(m.name), online: m.online),
+                            for (final m in crew.chatOrder(_readAtOpening)) _channel(m.name, m.name, crew.unreadIn(m.name), online: m.online),
                           ]),
                         ),
                       ),

@@ -1,6 +1,5 @@
 import 'dart:async' show FutureExtensions, Timer;
 
-import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -71,7 +70,6 @@ class Feel {
 
   /// Allège les éclairs, les secousses et les flashs de couleur.
   static bool calmEffects = false;
-  static bool showFps = false;
 
   /// Après la plongée : un seul écran résumé au lieu des fenêtres qui se suivent.
   static bool shortReport = false;
@@ -79,7 +77,6 @@ class Feel {
 
   /// 60 : aussi fluide que l'écran le permet (90 ou 120 compris). 30 : pour économiser la batterie.
   static int targetFps = 60;
-  static final currentFps = ValueNotifier<int>(60);
 
   static final _sounds = SoundBank();
   static LoopTrack? _ambient;
@@ -128,7 +125,6 @@ class Feel {
     soundVolume = (prefs.getDouble('reglage_volume_sons') ?? 1).clamp(0.0, 1.0);
     musicVolume = (prefs.getDouble('reglage_volume_musique') ?? 0.7).clamp(0.0, 1.0);
     calmEffects = prefs.getBool('reglage_effets_calmes') ?? false;
-    showFps = prefs.getBool('reglage_ips') ?? false;
     shortReport = prefs.getBool('reglage_bilan_reduit') ?? false;
     hapticsOn = prefs.getBool('reglage_vibration') ?? true;
     final fps = prefs.getInt('reglage_fps') ?? 60;
@@ -439,12 +435,6 @@ class Feel {
     _saveBool('reglage_bilan_reduit', on);
   }
 
-  static void setShowFps(bool on) {
-    showFps = on;
-    currentFps.value = targetFps;
-    _saveBool('reglage_ips', on);
-  }
-
   static void _saveBool(String key, bool v) {
     SharedPreferences.getInstance().then((p) => p.setBool(key, v));
   }
@@ -456,7 +446,6 @@ class Feel {
 
   static void setTargetFps(int fps) {
     targetFps = fps >= 60 ? 60 : 30;
-    currentFps.value = targetFps;
     SharedPreferences.getInstance().then((p) => p.setInt('reglage_fps', targetFps));
   }
 

@@ -412,6 +412,27 @@ class Crew extends ChangeNotifier {
           : _dms.where((d) => d.$2 == from && d.$1 > (_dmRead[from] ?? 0)).length;
   int get chatUnread => !joined ? 0 : unreadIn(null) + _dms.where((d) => d.$1 > (_dmRead[d.$2] ?? 0)).length;
 
+  /// Mes repères de lecture des messages privés, à cet instant.
+  Map<String, int> get dmReadMarks => Map.of(_dmRead);
+
+  /// Les équipiers dans l'ordre de la discussion : ceux qui ont un message privé non lu (le plus récent devant),
+  /// puis les connectés, puis les autres. [read] : les repères de lecture pris à l'ouverture, pour qu'un onglet
+  /// ne change pas de place quand on le lit.
+  List<Mate> chatOrder(Map<String, int> read) {
+    final last = <String, int>{};
+    for (final (id, name) in _dms) {
+      last[name] = max(id, last[name] ?? 0);
+    }
+    int unread(Mate m) => (last[m.name] ?? 0) > (read[m.name] ?? 0) ? last[m.name]! : 0;
+    return others.toList()
+      ..sort((a, b) {
+        var by = unread(b).compareTo(unread(a));
+        if (by == 0) by = (b.online ? 1 : 0) - (a.online ? 1 : 0);
+        if (by == 0) by = (last[b.name] ?? 0).compareTo(last[a.name] ?? 0);
+        return by != 0 ? by : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+  }
+
   /// La discussion à ouvrir : celle qui a le message non lu le plus récent (null : le canal de tous).
   String? get newestUnread {
     if (!joined) return null;
