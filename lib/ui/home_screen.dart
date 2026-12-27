@@ -801,7 +801,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             children: [
               Positioned.fill(
                 // Derrière un menu, la mer devient une image fixe : rien à redessiner pendant qu'on fait défiler.
-                child: SnapshotWidget(
+                // À part : la mer bouge à chaque image, sans faire redessiner les boutons posés dessus.
+                child: RepaintBoundary(child: SnapshotWidget(
                   controller: _seaShot,
                   autoresize: true,
                   child: AnimatedBuilder(
@@ -817,7 +818,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             record: player.worldBest,
                             world: player.world));
                   },
-                )),
+                ))),
               ),
                 // La pêche ne se lance qu'en touchant la mer sous le bateau : au niveau du pont et au-dessus,
                 // on touche les équipiers sans partir à la pêche par erreur.

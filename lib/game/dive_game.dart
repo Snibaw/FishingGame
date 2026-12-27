@@ -5038,6 +5038,15 @@ class DiveGame extends FlameGame {
     }
   }
 
+  /// Ouvre ce qu'un `restore` refermera : un calque pour un fondu, et rien de coûteux à pleine opacité.
+  void _fadeLayer(Canvas canvas, Rect bounds, double alpha) {
+    if (alpha >= 1) {
+      canvas.save();
+    } else {
+      canvas.saveLayer(bounds, Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
+    }
+  }
+
   void _drawCreamPanel(Canvas canvas, Rect panel) {
     final rr = RRect.fromRectAndRadius(panel, const Radius.circular(20));
     canvas.drawRRect(rr.shift(const Offset(0, 5)), Paint()..color = const Color(0x44000000));
@@ -5062,7 +5071,7 @@ class DiveGame extends FlameGame {
     if (alpha <= 0) return;
     // Sous le bandeau « Ferré ! ».
     final panel = Rect.fromLTWH(w / 2 - 120, h * 0.2 + 46, 240, 78);
-    canvas.saveLayer(panel.inflate(10), Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
+    _fadeLayer(canvas, panel.inflate(10), alpha);
     _drawCreamPanel(canvas, panel);
     final k = Curves.easeInOut.transform(((t - 0.35) / 0.9).clamp(0.0, 1.0));
     final count = m.before + (m.after - m.before) * k;
@@ -5102,7 +5111,7 @@ class DiveGame extends FlameGame {
     final alpha = min(1.0, min(t / 0.2, (_masteryShow - t) / 0.3)).clamp(0.0, 1.0);
     if (alpha <= 0) return;
     final panel = Rect.fromLTWH(w / 2 - 140, h * 0.2 + 46, 280, 16 + 30.0 * list.length);
-    canvas.saveLayer(panel.inflate(10), Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
+    _fadeLayer(canvas, panel.inflate(10), alpha);
     _drawCreamPanel(canvas, panel);
     final k = Curves.easeInOut.transform(((t - 0.35) / 0.9).clamp(0.0, 1.0));
     for (final (i, m) in list.indexed) {
@@ -5459,7 +5468,7 @@ class DiveGame extends FlameGame {
     canvas.scale(0.6 + 0.4 * pop);
     canvas.translate(-r.center.dx, -r.center.dy);
     final rr = RRect.fromRectAndRadius(r, Radius.circular(r.height / 2));
-    canvas.saveLayer(r.inflate(12), Paint()..color = Color.fromRGBO(0, 0, 0, a));
+    _fadeLayer(canvas, r.inflate(12), a);
     canvas.drawRRect(rr.shift(const Offset(0, 4)), Paint()..color = const Color(0x55000000));
     canvas.drawRRect(rr, Paint()..color = const Color(0xFFFFFDF7));
     // Liseré de couleur (rareté, variante…) et petit reflet.
@@ -5557,6 +5566,9 @@ List<(String, int, double)> mateRecordLabels(List<(String, int)> records, double
   return out;
 }
 
+/// Les textes de la planche, mis en page une seule fois : elle est redessinée à chaque image sur l'accueil.
+final _signTexts = <String, TextPainter>{};
+
 /// La planche du record : pendue par une corde à la surface ([surfaceY]), à 7 m dessous, à 80 % de la largeur.
 /// Dessinée pareil sur l'accueil et en plongée, pour qu'il n'y ait pas de faux raccord.
 void drawRecordSign(Canvas canvas, double w, double surfaceY, double record, double clock) {
@@ -5592,7 +5604,7 @@ void drawRecordSign(Canvas canvas, double w, double surfaceY, double record, dou
     canvas.drawCircle(Offset(nx, -18), 2.6, Paint()..color = const Color(0xFF5C3A1B));
   }
   void label(String text, double dy, double size, Color color) {
-    final tp = TextPainter(
+    final tp = _signTexts[text] ??= TextPainter(
       text: TextSpan(text: text, style: TextStyle(fontSize: size, fontWeight: FontWeight.w900, color: color)),
       textDirection: TextDirection.ltr,
     )..layout();

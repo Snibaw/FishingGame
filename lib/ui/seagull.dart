@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/scheduler.dart';
@@ -21,7 +22,13 @@ class Seagull extends StatefulWidget {
 }
 
 class _SeagullState extends State<Seagull> with SingleTickerProviderStateMixin {
+  /// Ne tourne que pendant un passage : un ticker allumé en continu faisait redessiner tout l'écran à chaque image,
+  /// même sur un menu immobile.
   late final Ticker _ticker;
+  Timer? _timer;
+
+  /// Faux quand une autre page couvre l'accueil (plongée, bestiaire) : l'attente ne s'écoule pas.
+  bool _onStage = true;
   final _rng = Random();
   Duration _last = Duration.zero;
   double _wait = 0, _t = -1, _y = 0.15, _dir = 1, _flap = 0;
@@ -32,22 +39,34 @@ class _SeagullState extends State<Seagull> with SingleTickerProviderStateMixin {
     super.initState();
     // Lancé ici : en `late final` paresseux, rien ne le lisait et la mouette ne passait jamais.
     _wait = _pause(gullFirstWait);
-    _ticker = createTicker(_tick)..start();
+    _ticker = createTicker(_tick);
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _countDown());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _onStage = TickerMode.valuesOf(context).enabled;
+  }
+
+  void _countDown() {
+    final awake = WidgetsBinding.instance.lifecycleState;
+    if (_t >= 0 || !widget.enabled || !_onStage || (awake != null && awake != AppLifecycleState.resumed)) return;
+    _wait -= 1;
+    if (_wait > 0) return;
+    setState(() {
+      _t = 0;
+      _y = 0.1 + _rng.nextDouble() * 0.16;
+      _dir = _rng.nextBool() ? 1 : -1;
+    });
+    _last = Duration.zero;
+    _ticker.start();
   }
 
   void _tick(Duration now) {
     final dt = (now - _last).inMicroseconds / 1e6;
     _last = now;
-    if (!widget.enabled || dt > 0.5) return;
-    if (_t < 0) {
-      _wait -= dt;
-      if (_wait <= 0) {
-        _t = 0;
-        _y = 0.1 + _rng.nextDouble() * 0.16;
-        _dir = _rng.nextBool() ? 1 : -1;
-      }
-      return;
-    }
+    if (!widget.enabled || dt > 0.5 || _t < 0) return;
     setState(() {
       _t += dt / _flight;
       _flap += dt * 7;
@@ -56,6 +75,7 @@ class _SeagullState extends State<Seagull> with SingleTickerProviderStateMixin {
   }
 
   void _reset() {
+    _ticker.stop();
     _t = -1;
     _wait = _pause(gullWait);
   }
@@ -64,6 +84,7 @@ class _SeagullState extends State<Seagull> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    _timer?.cancel();
     _ticker.dispose();
     super.dispose();
   }
