@@ -11,6 +11,11 @@ import 'sprites.dart';
 /// Largeur à l'écran du bateau dessiné à partir de l'image.
 const double boatSpriteWidth = 270;
 
+/// Les bateaux au dessin plus massif que les autres, ramenés à la même allure sur l'eau.
+const _boatSizes = <String, double>{'ramen': .78, 'requin': .9, 'chat': .92, 'loutre': .92, 'capybara': .92};
+
+double _boatWidth(String boat) => boatSpriteWidth * (_boatSizes[boat] ?? 1);
+
 /// Habillage porté par le bateau (nom de BoatSkin). Sans image, le bateau garde son dessin habituel.
 String boatSkinName = 'classique';
 
@@ -57,7 +62,7 @@ void drawRod(Canvas canvas, String rod, Offset grip, Offset tip) {
   } else {
     // La canne en tranches, chacune un peu plus basse vers le bout.
     const n = 26;
-    final length = from.distance, sag = rodBend / (boatSpriteWidth / (boatImage(_wornName)?.width ?? boatSpriteWidth)) / k;
+    final length = from.distance, sag = rodBend / (_boatWidth(_wornName) / (boatImage(_wornName)?.width ?? boatSpriteWidth)) / k;
     for (var i = -3; i < n; i++) {
       final a = i / n * length, q = (i / n).clamp(0.0, 1.0);
       canvas.save();
@@ -218,7 +223,7 @@ Offset? paintBoatAfloat(Canvas canvas, String boat, String char, Offset c, doubl
   final img = boatImage(shown), mark = Sprites.boatMarks[shown], p = Sprites.persos[boatSailor(shown, char)];
   if (img == null || mark == null) return null;
   final box = boatArtBounds(shown, char);
-  final k = min(boatSpriteWidth * 1.2 / img.width, maxWidth / box.width);
+  final k = min(_boatWidth(shown) * 1.2 / img.width, maxWidth / box.width);
   // Centré sur tout le dessin, pour que la canne ne sorte pas de l'écran.
   final origin = Offset(box.center.dx, mark.waterline);
   final tip = ((p == null ? mark.seat : _sailorAt(shown, boatSailor(shown, char)) + p.tip) - origin) * k;
@@ -387,7 +392,7 @@ Offset _plainMateSeat(String boat, int i) {
 Offset _mateSeat(String boat, int i, [List<Offset?>? places]) => _placed(boat, i + 1, places) ?? _defaultMateSeat(boat, i);
 
 /// Milieu du visage de l'équipier numéro [i], par rapport au centre du bateau à la ligne de flottaison.
-Offset mateFace(int i) => (_mateSeat(_wornName, i) - Offset(450, 80 + (_worn?.$2 ?? 525))) * (boatSpriteWidth / 900);
+Offset mateFace(int i) => (_mateSeat(_wornName, i) - Offset(450, 80 + (_worn?.$2 ?? 525))) * (_boatWidth(_wornName) / 900);
 
 /// Dessine les équipiers [mates], chacun sur sa caisse, dans le repère de l'image du bateau.
 void _drawMates(Canvas canvas, String name, List<({String character, MateDoing doing})> mates, double time, [List<Offset?>? places]) {
@@ -455,7 +460,7 @@ Offset get boatRodTip {
   final worn = _worn;
   if (worn == null) return const Offset(78, -66);
   final (img, water, tip) = worn;
-  final k = boatSpriteWidth / img.width;
+  final k = _boatWidth(_wornName) / img.width;
   return Offset((tip.dx - img.width / 2) * k, (tip.dy - water) * k);
 }
 
@@ -467,11 +472,11 @@ Offset drawBoat(Canvas canvas, Offset c, {double tilt = 0, double? time}) {
   canvas.translate(c.dx, c.dy);
   canvas.rotate(tilt);
   if (_worn case (final img, final water, _)) {
-    final k = boatSpriteWidth / img.width;
+    final width = _boatWidth(_wornName), k = width / img.width;
     canvas.drawImageRect(
       img,
       Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
-      Rect.fromLTWH(-boatSpriteWidth / 2, -water * k, boatSpriteWidth, img.height * k),
+      Rect.fromLTWH(-width / 2, -water * k, width, img.height * k),
       Paint()..filterQuality = FilterQuality.medium,
     );
     final mast = _mastOf(_wornName);

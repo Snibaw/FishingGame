@@ -817,6 +817,11 @@ class _PlaceSheetState extends State<_PlaceSheet> {
           trailing: Text('  ${town.shards}/$shardsPerCopy', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17)),
           onTap: town.canCraft ? _craft : null,
         ),
+        if (p.doublonTargets.isEmpty) ...[
+          const SizedBox(height: 4),
+          Text(tr('Plus aucune carte à doubler.', 'No card left to duplicate.'),
+              textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 12)),
+        ],
       ],
     ];
   }

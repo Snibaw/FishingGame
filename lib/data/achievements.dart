@@ -396,4 +396,12 @@ const List<CarnetPage> carnet = [
       Tr('Bats 60 boss', 'Beat 60 bosses'), AchMetric.boss, 60, scales: 12000, pearls: 400),
   CarnetPage(Tr('Légende éternelle', 'Eternal Legend'), Tr('Ton sillage restera gravé dans la mémoire de chaque port.', 'Your wake will live on in the memory of every port.'),
       Tr('Fais 25 ascensions', 'Ascend 25 times'), AchMetric.ascensions, 25, scales: 15000, pearls: 500),
+  CarnetPage(Tr('Au bout de la ligne', 'The End of the Line'), Tr('Personne n\'avait jamais déroulé autant de fil. La mer descend encore.', 'No one had ever let out so much line. The sea goes further down still.'),
+      Tr('Descends à 3 000 m', 'Dive to 3,000 m'), AchMetric.profondeur, 3000, scales: 18000, pearls: 600),
+  CarnetPage(Tr('Toutes les couleurs de l\'eau', 'Every Color of the Water'), Tr('Tes dernières pages débordent de reflets que personne ne croira.', 'Your latest pages overflow with shimmers no one will believe.'),
+      Tr('Trouve 200 variantes', 'Find 200 variants'), AchMetric.variantes, 200, scales: 22000, pearls: 700),
+  CarnetPage(Tr('Le centième trophée', 'The Hundredth Trophy'), Tr('Il n\'y a plus de place au mur de la cabine. Accroche quand même.', 'There is no room left on the cabin wall. Hang it up anyway.'),
+      Tr('Bats 100 boss', 'Beat 100 bosses'), AchMetric.boss, 100, scales: 28000, pearls: 800),
+  CarnetPage(Tr('La toute dernière page', 'The Very Last Page'), Tr('Trente renaissances. Referme le carnet : c\'est toi qu\'on racontera.', 'Thirty rebirths. Close the logbook: you are the story they will tell.'),
+      Tr('Fais 30 ascensions', 'Ascend 30 times'), AchMetric.ascensions, 30, scales: 40000, pearls: 1000),
 ];

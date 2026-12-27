@@ -41,6 +41,7 @@ class _Ascension extends StatelessWidget {
     final need = p.currentAscensionLevel;
     final leveled = p.level >= need, locked = p.ascensionNeedsBathyscaphe;
     final ready = p.canAscend;
+    final boost = p.hasCardToBoost;
     final stage = p.bathyscapheStageRequired;
     // En dessous du niveau demandé, on montre ce que donnerait le premier palier.
     final at = leveled ? p.level : need;
@@ -99,8 +100,16 @@ class _Ascension extends StatelessWidget {
               const SizedBox(width: 8),
               _Prize(icon: 'star', value: '+${p.starsIfAscendNow}', label: p.starsIfAscendNow > 1 ? tr('étoiles', 'stars') : tr('étoile', 'star')),
               const SizedBox(width: 8),
-              _Prize(icon: 'card', value: tr('+1 niveau', '+1 level'), label: tr('carte au choix', 'card of your choice')),
+              if (boost)
+                _Prize(icon: 'card', value: tr('+1 niveau', '+1 level'), label: tr('carte au choix', 'card of your choice'))
+              else
+                _Prize(icon: 'pearl', value: '+100', label: tr('perles bonus', 'bonus pearls')),
             ]),
+            if (!boost) ...[
+              const SizedBox(height: 6),
+              Text(tr('Toutes tes cartes sont au maximum : des perles à la place.', 'All your cards are at max level: pearls instead.'),
+                  textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 12)),
+            ],
             const SizedBox(height: 10),
             _Box(
               children: [

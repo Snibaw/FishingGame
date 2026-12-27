@@ -570,7 +570,14 @@ Future<void> drawPendingCards(BuildContext context, Player player, Random rng, {
   player.markSeen(Feature.cartes);
   // Sans [one], les tirages mis de côté restent au chaud.
   var left = one ? 1 : 1 << 30;
+  var empty = 0;
   while ((one ? player.pendingCardPicks : player.pendingCardPicks - player.cardsAside) > 0 && context.mounted && left-- > 0) {
+    // Plus aucune carte à proposer : pas d'écran de tirage, juste un mot en bas.
+    if (player.drawCardChoice(rng).isEmpty) {
+      player.pickCard(null);
+      empty++;
+      continue;
+    }
     var all = false;
     final card = await showCardDraw(context, player, rng, onOpenAll: () => all = true);
     if (all) {
@@ -585,12 +592,23 @@ Future<void> drawPendingCards(BuildContext context, Player player, Random rng, {
         ..showSnackBar(SnackBar(content: Text(tr('Doublon ! Un exemplaire de plus de ${card?.name ?? 'cette carte'}.', 'Duplicate! One more copy of ${card?.name ?? 'this card'}.'))));
     }
   }
+  if (empty > 0 && context.mounted) {
+    noCardNote(context, tr('Plus aucune carte à obtenir pour l\'instant : +${50 * empty} écailles à la place.', 'No more cards to get for now: +${50 * empty} scales instead.'));
+  }
 }
+
+/// Le petit mot en bas quand il n'y a plus de carte à proposer.
+void noCardNote(BuildContext context, String text) => ScaffoldMessenger.maybeOf(context)
+  ?..hideCurrentSnackBar()
+  ..showSnackBar(SnackBar(content: Text(text)));
 
 /// Doublon au choix : 3 cartes du joueur, celle qu'il prend reçoit un exemplaire. Null s'il n'y en a aucune.
 Future<CardDef?> pickDuplicate(BuildContext context, Player player, Random rng, {VoidCallback? onOpenAll}) async {
   final targets = [...player.doublonTargets]..shuffle(rng);
-  if (targets.isEmpty) return null;
+  if (targets.isEmpty) {
+    noCardNote(context, tr('Plus aucune carte à doubler.', 'No card left to duplicate.'));
+    return null;
+  }
   final c = await showCardUpgradePick(context, player, targets.take(3).toList(),
       title: tr('Doublon au choix', 'Duplicate of your choice'),
       subtitle: tr('Celle que tu choisis reçoit un exemplaire.', 'The one you choose gets one more copy.'),

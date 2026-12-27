@@ -512,7 +512,8 @@ class HookPicture extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.translate(size.width / 2, size.height / 2);
-    canvas.scale(1.8);
+    // L'hameçon fait 46 points de haut : à la taille de sa case, sans jamais en sortir.
+    canvas.scale(min(1.8, min(size.height / 52, size.width / 40)));
     drawHook(canvas, const Offset(0, 8), skin: skin);
   }
 

@@ -897,6 +897,9 @@ class Player extends ChangeNotifier {
     return list.take(3).toList();
   }
 
+  /// Reste-t-il une carte à monter d'un niveau ?
+  bool get hasCardToBoost => cards.map(cardById).whereType<CardDef>().any((c) => cardLevel(c.id) < c.maxLevel);
+
   void pickAscensionCard(CardDef? c) {
     ascensionPickPending = false;
     if (c != null && cardLevel(c.id) < c.maxLevel) {

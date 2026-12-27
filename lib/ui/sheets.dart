@@ -1191,31 +1191,38 @@ class _AchievementTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: ready ? Sea.coral : Sea.rowABorder, width: 2),
       ),
-      child: Row(children: [
-        IconPlate(child: GameIcon(a.metric.icon, size: 36)),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(a.title, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
-            Text(a.text, style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
-            const SizedBox(height: 6),
-            ProgressLine(value: v / a.goal, color: ready ? Sea.coral : Sea.teal),
-            const SizedBox(height: 3),
-            Text('${fmt(min(v, a.goal))} / ${fmt(a.goal)}', style: const TextStyle(color: Sea.inkSoft, fontSize: 12)),
-            if (_skinReward(a, player) case (final picture, final name)?) ...[
+      // La récompense a sa propre ligne, sur toute la largeur : les grands nombres ne débordent plus.
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          IconPlate(child: GameIcon(a.metric.icon, size: 36)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(a.title, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+              Text(a.text, style: const TextStyle(color: Sea.inkSoft, fontSize: 13)),
               const SizedBox(height: 6),
-              Row(children: [
-                SizedBox(width: 64, height: 52, child: picture),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(tr('Skin à gagner : $name', 'Skin to win: $name'),
-                      style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w700, fontSize: 12)),
-                ),
-              ]),
-            ],
-          ]),
-        ),
-        const SizedBox(width: 10),
+              ProgressLine(value: v / a.goal, color: ready ? Sea.coral : Sea.teal),
+              const SizedBox(height: 3),
+              Text('${fmt(min(v, a.goal))} / ${fmt(a.goal)}', style: const TextStyle(color: Sea.inkSoft, fontSize: 12)),
+            ]),
+          ),
+        ]),
+        if (_skinReward(a, player) case (final picture, final name)?) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(color: Sea.cream, borderRadius: BorderRadius.circular(12), border: Border.all(color: Sea.rowABorder, width: 2)),
+            child: Row(children: [
+              SizedBox(width: 76, height: 60, child: ClipRect(child: picture)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(tr('Skin à gagner : $name', 'Skin to win: $name'),
+                    style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w700, fontSize: 12)),
+              ),
+            ]),
+          ),
+        ],
+        const SizedBox(height: 8),
         _RewardChips(
           scales: scales,
           pearls: pearls,
@@ -1244,21 +1251,29 @@ class _RewardChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = onClaim != null ? Colors.white : Sea.inkSoft;
-    final col = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+    final color = onClaim != null ? Colors.white : Sea.ink;
+    final gains = Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, spacing: 14, runSpacing: 2, children: [
       for (final (n, icon) in [(scales, 'scale'), (pearls, 'pearl')])
         if (n > 0)
           Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(_short(n), style: TextStyle(color: color, fontWeight: FontWeight.w800)),
+            Text(_short(n), style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 14)),
             const SizedBox(width: 4),
-            GameIcon(icon, size: 16),
+            GameIcon(icon, size: 18),
           ]),
     ]);
-    if (onClaim == null) return col;
+    if (onClaim == null) {
+      return Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
+        Text(tr('Récompense', 'Reward'), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 12)),
+        gains,
+      ]);
+    }
     return PopButton(
       style: FilledButton.styleFrom(backgroundColor: Sea.coral, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
       onPressed: onClaim,
-      child: col,
+      child: Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, children: [
+        Text(tr('Ramasser', 'Claim'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15)),
+        gains,
+      ]),
     );
   }
 }

@@ -710,8 +710,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   Future<void> _pickAscensionCard() async {
     if (!player.ascensionPickPending || !mounted) return;
-    _showing('card');
     final choices = player.ascensionChoices(_rng);
+    if (choices.isEmpty) {
+      player.pickAscensionCard(null);
+      noCardNote(context, tr('Toutes tes cartes sont au maximum : +100 perles à la place.', 'All your cards are at max level: +100 pearls instead.'));
+      return;
+    }
+    _showing('card');
     final picked = await showCardUpgradePick(context, player, choices);
     final before = picked == null ? 0 : player.cardLevel(picked.id);
     player.pickAscensionCard(picked);
