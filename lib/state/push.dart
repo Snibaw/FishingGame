@@ -19,6 +19,9 @@ class Push {
   static const _teamKey = 'reglage_notif_equipage', _dmKey = 'reglage_notif_prives', _inviteKey = 'reglage_notif_coop';
   static bool team = true, dm = true, invite = true;
 
+  /// Sans équipage, aucun message à rattraper : le téléphone ne demande rien au serveur, jeu fermé.
+  static bool crewed = false;
+
   /// Ce que le serveur sait déjà, pour ne pas le lui redire à chaque signe de vie.
   static String? _sent;
   static bool _busy = false, _loaded = false;
@@ -53,12 +56,12 @@ class Push {
     if (kIsWeb || _busy || !_loaded || account == null) return;
     // « v » : ce jeu lit l'expéditeur sous « who » (server/src/push.js).
     final wanted = {'team': team, 'dm': dm, 'invite': invite, 'lang': Lang.en ? 'en' : 'fr', 'v': 2};
-    final key = '$account ${jsonEncode(wanted)}';
+    final key = '$account $crewed ${jsonEncode(wanted)}';
     if (key == _sent) return;
     _busy = true;
     try {
       // Le rattrapage des messages (MailCheck.kt) marche même si Firebase ne répond pas.
-      await _channel.invokeMethod<void>('watch', {'url': '${Online.address}', 'session': account, ...wanted});
+      await _channel.invokeMethod<void>('watch', {'url': '${Online.address}', 'session': account, ...wanted, 'team': team && crewed, 'dm': dm && crewed});
       if (team || dm || invite) await Notifier.requestPermission();
       final token = await _channel.invokeMethod<String>('token');
       if (token == null) return;
