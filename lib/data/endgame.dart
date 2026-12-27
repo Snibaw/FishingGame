@@ -117,10 +117,10 @@ enum Monument {
 }
 
 /// Étapes du Bathyscaphe (0 → 4), payées respectivement avec l'or des mondes 1, 2, 3 et 4.
-const List<int> bathyscapheGoldCosts = [500000000000, 100000000000000, 20000000000000000, 500000000000000000];
-const List<int> bathyscapheScaleCosts = [2000000, 20000000, 200000000, 1500000000];
-const List<int> bathyscaphePearlCosts = [20000, 50000, 150000, 400000];
-const List<int> bathyscapheNacreCosts = [200, 1500, 5000, 12000];
+const List<int> bathyscapheGoldCosts = [5000000000, 500000000000, 20000000000000000, 500000000000000000];
+const List<int> bathyscapheScaleCosts = [25000, 2000000, 200000000, 1500000000];
+const List<int> bathyscaphePearlCosts = [250, 20000, 150000, 400000];
+const List<int> bathyscapheNacreCosts = [0, 200, 2000, 5000];
 const List<int> bathyscapheMinAsc = [15, 20, 25, 30];
 
 /// --- Arbre d'Ascension : Constellations Marines (style radial, 103 nœuds) ---
