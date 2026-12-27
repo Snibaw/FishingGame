@@ -208,7 +208,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 29;
+  static const saveFormat = 30;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -480,6 +480,7 @@ class Player extends ChangeNotifier {
   /// (sinon, vendre des écailles ferait monter le cours tout seul).
   final List<int> exchangedGold = List<int>.filled(4, 0);
   int maxBlackNacreHeld = 0;
+  int maxPearlsHeld = 0;
 
   /// Le record tel qu'il compte dans les gains, divisé par [part] : voir [nacreRecordFloor].
   int nacreRecord([int part = nacrePart]) =>
@@ -508,6 +509,7 @@ class Player extends ChangeNotifier {
     if (blackNacre > maxBlackNacreHeld) {
       maxBlackNacreHeld = blackNacre;
     }
+    if (pearls > maxPearlsHeld) maxPearlsHeld = pearls;
     final w = world.clamp(0, 3);
     if (exchangedGold[w] > gold) exchangedGold[w] = gold;
     final wg = gold - exchangedGold[w];
@@ -1144,31 +1146,48 @@ class Player extends ChangeNotifier {
 
   static int discoveryReward(Species s) => 20 + s.value * 5;
 
+  /// Découvrir une espèce paie au moins un quart de la meilleure plongée du cycle, et un peu du record d'écailles.
+  static const discoveryGoldShare = 0.25, discoveryScaleShare = 0.002, zoneScaleShare = 0.02;
+
+  /// Or et écailles d'une découverte.
+  (int, int) _discovery(Species s) {
+    final k = stats.cards.discoveryMult;
+    return (
+      _capped(max(discoveryReward(s).toDouble(), _bestGold * discoveryGoldShare) * k),
+      _capped(max(maxScalesHeld, scales) * discoveryScaleShare * k),
+    );
+  }
+
   /// Score du classement « Espèces et variantes ».
   int get speciesAndVariants => bestiary.length + bestiary.values.fold<int>(0, (a, e) => a + e.variants.length);
 
   int get unclaimedSpecies => bestiary.values.where((e) => !e.claimed).length;
 
-  /// Ramasse la récompense d'une nouvelle espèce. Renvoie l'or gagné (0 si déjà ramassée).
+  /// Ramasse la récompense d'une nouvelle espèce (or et écailles). Renvoie l'or gagné (0 si déjà ramassée).
   int claimSpecies(String id) {
     final e = bestiary[id];
     if (e == null || e.claimed) return 0;
+    final (gold, shells) = _discovery(speciesById(id));
     e.claimed = true;
-    final gold = (discoveryReward(speciesById(id)) * stats.cards.discoveryMult).round();
     _addGold(gold);
+    scales = _safeSum(scales, shells);
     _changed();
     return gold;
   }
 
   /// Découvre d'un coup toutes les nouvelles espèces. Renvoie l'or gagné.
   int claimAllSpecies() {
-    var gold = 0;
+    // Tout est compté sur les records d'avant : ramasser d'un coup ne fait pas grimper la mise.
+    var gold = 0, shells = 0;
     for (final e in bestiary.entries) {
       if (e.value.claimed) continue;
+      final (g, s) = _discovery(speciesById(e.key));
       e.value.claimed = true;
-      gold += (discoveryReward(speciesById(e.key)) * stats.cards.discoveryMult).round();
+      gold = _safeSum(gold, g);
+      shells = _safeSum(shells, s);
     }
     _addGold(gold);
+    scales = _safeSum(scales, shells);
     _changed();
     return gold;
   }
@@ -3021,10 +3040,18 @@ class Player extends ChangeNotifier {
   bool achDone(Achievement a) => achValue(a.metric) >= a.goal;
   int get claimableAchievements => achievements.where((a) => achDone(a) && !achClaimed.contains(a.id)).length;
 
+  /// Ce que paie un succès maintenant : ses montants, ou sa part des records si c'est plus.
+  (int, int) achReward(Achievement a) => (
+        _capped(max(a.scales.toDouble(), max(maxScalesHeld, scales) * a.share / 100)),
+        _capped(max(a.pearls.toDouble(), max(maxPearlsHeld, pearls) * a.share / 100)),
+      );
+
   void claimAchievement(Achievement a) {
-    if (!achDone(a) || !achClaimed.add(a.id)) return;
-    scales += a.scales;
-    pearls += a.pearls;
+    if (!achDone(a) || achClaimed.contains(a.id)) return;
+    final (s, p) = achReward(a);
+    achClaimed.add(a.id);
+    scales = _safeSum(scales, s);
+    pearls = _safeSum(pearls, p);
     _changed();
   }
 
@@ -3052,7 +3079,7 @@ class Player extends ChangeNotifier {
   int get claimableCollections => Zone.values.where(zoneCollectionClaimable).length;
 
   /// Écailles d'une collection de région (en plus d'un tirage de carte).
-  static int zoneCollectionScales(Zone z) => 80 * (z.index + 1);
+  int zoneCollectionScales(Zone z) => _capped(max(80.0 * (z.index + 1), max(maxScalesHeld, scales) * zoneScaleShare));
 
   void claimZoneCollection(Zone z) {
     if (!zoneCollectionClaimable(z)) return;
@@ -3744,6 +3771,7 @@ class Player extends ChangeNotifier {
         'exMaxScales': maxScalesHeld,
         'exSold': exchangedGold,
         'exMaxNacre': maxBlackNacreHeld,
+        'exMaxPearls': maxPearlsHeld,
         'exHist': exchangerHistory,
         'cNodes': constellationNodes.toList(),
         'cStars': constellationStars,
@@ -3975,6 +4003,7 @@ class Player extends ChangeNotifier {
     cycleGoldEarned = j['cyGold'] as int? ?? 0;
     bubblePity = j['bubblePity'] as int? ?? 0;
     maxBlackNacreHeld = max(j['exMaxNacre'] as int? ?? 0, blackNacre);
+    maxPearlsHeld = max(j['exMaxPearls'] as int? ?? 0, pearls);
     final rawExHist = j['exHist'] as List<dynamic>?;
     for (var i = 0; i < 4; i++) {
       exchangerHistory[i].clear();

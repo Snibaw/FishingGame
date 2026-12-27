@@ -813,6 +813,7 @@ class _SpeciesPage extends StatelessWidget {
 
   Widget _panel(BestiaryEntry e) {
     final s = species;
+    final mutations = Mutation.values.skip(1).where((m) => e.mutations.contains(m.name)).length;
     final zone = Zone.at(s.boss ? s.minDepth - 1 : s.minDepth, s.world);
     Widget fact(String icon, String label, String value) => Expanded(
           child: Container(
@@ -882,6 +883,36 @@ class _SpeciesPage extends StatelessWidget {
                     ),
                     FitText(e.variants.contains(v.name) ? v.label : '???',
                         align: TextAlign.center, style: const TextStyle(color: Sea.ink, fontSize: 11, fontWeight: FontWeight.w800)),
+                  ]),
+                ),
+              ),
+          ]),
+          const SizedBox(height: 10),
+          Text(tr('Mutations : $mutations sur ${Mutation.values.length - 1}', 'Mutations: $mutations of ${Mutation.values.length - 1}'),
+              style: _serif(14, Sea.title).copyWith(shadows: const [])),
+          const SizedBox(height: 4),
+          Row(children: [
+            for (final m in Mutation.values.skip(1))
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: Column(children: [
+                    Container(
+                      height: 40,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: Sea.rowA,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: e.mutations.contains(m.name) ? Sea.teal : Sea.rowABorder, width: 2),
+                      ),
+                      child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: FishIcon(species: s, size: 56, mutation: m, grey: !e.mutations.contains(m.name))),
+                    ),
+                    // Le nom reste lisible même manquante : on sait quoi chercher.
+                    FitText(m.label,
+                        align: TextAlign.center,
+                        style: TextStyle(color: e.mutations.contains(m.name) ? Sea.ink : Sea.inkSoft, fontSize: 11, fontWeight: FontWeight.w800)),
                   ]),
                 ),
               ),

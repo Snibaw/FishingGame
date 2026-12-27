@@ -1156,6 +1156,7 @@ class _AchievementTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final v = player.achValue(a.metric);
     final ready = v >= a.goal;
+    final (scales, pearls) = player.achReward(a);
     String fmt(num n) => n >= 10000 ? _short(n.round()) : '${n.floor()}';
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -1180,11 +1181,11 @@ class _AchievementTile extends StatelessWidget {
         ),
         const SizedBox(width: 10),
         _RewardChips(
-          scales: a.scales,
-          pearls: a.pearls,
+          scales: scales,
+          pearls: pearls,
           onClaim: ready
               ? () {
-                  _claimFx(context, {'scale': a.scales, 'pearl': a.pearls});
+                  _claimFx(context, {'scale': scales, 'pearl': pearls});
                   if (onClaim != null) {
                     onClaim!();
                   } else {

@@ -166,6 +166,9 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   engloutis, variantes monde par monde puis toutes, port, bathyscaphe 4, compagnons, boss, Apex, maîtrise, mutations,
   étoiles des boss, défis au rang V, aquarium, monuments, constellations). « Monde N » ne compte pas les engloutis. Le
   boss errant est hors compte. La traînée confettis les demande tous ; qui l'avait avant la garde.
+- **Récompenses en part du record (27/12, Romain) :** jamais moins que les montants fixes. Succès « 100 % » : 2 à 10 % du record
+  d'écailles et de perles (`share`). Découverte d'une espèce : au moins un quart de la meilleure plongée du cycle en or et
+  0,2 % du record d'écailles ; coffre d'une région : au moins 2 %. La fiche du bestiaire montre les 5 mutations, eues ou non.
 - **Apparences du bateau :** 30 succès, une ascension avec au moins un défi, un défi au rang V, les quatre à la fois au niveau 4000.
   Jamais vendues.
 - **Profondeurs :** 4000 m. Boss normaux jusqu'à 2000 m, engloutis en dessous ; fosse à 1200 m, grands fonds à 2000 m
