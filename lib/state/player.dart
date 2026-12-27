@@ -208,7 +208,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 28;
+  static const saveFormat = 29;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -2993,7 +2993,30 @@ class Player extends ChangeNotifier {
         AchMetric.ascensions => ascensions,
         AchMetric.cartes => cards.length,
         AchMetric.taille => biggestFishCm,
+        AchMetric.especesSurface => completionSpecies(sunken: false).where((s) => bestiary.containsKey(s.id)).length,
+        AchMetric.especesEnglouties => completionSpecies(sunken: true).where((s) => bestiary.containsKey(s.id)).length,
+        AchMetric.variantesMer => _variantsFound(completionSpecies(world: 0, sunken: false)),
+        AchMetric.variantesPrehistoire => _variantsFound(completionSpecies(world: 1, sunken: false)),
+        AchMetric.variantesVolcan => _variantsFound(completionSpecies(world: 2, sunken: false)),
+        AchMetric.variantesAstral => _variantsFound(completionSpecies(world: 3, sunken: false)),
+        AchMetric.variantesToutes => _variantsFound(completionSpecies()),
+        AchMetric.port => town.places.values.fold<int>(0, (n, t) => n + t.total),
+        AchMetric.bathyscaphe => bathyscapheStage,
+        AchMetric.compagnons => mascotLevels.values.where((l) => l >= Mascot.maxLevel).length,
+        AchMetric.bossTous => everBeatenBosses.where((id) => id != skeletonId).length,
+        AchMetric.bossApex => everBeatenApexBosses.where((id) => id != skeletonId).length,
+        AchMetric.maitrise => completionSpecies().where((s) => masteryStars(s, bestiary[s.id]?.count ?? 0) >= masteryStepsOf(s).length).length,
+        AchMetric.mutations => completionSpecies().fold<int>(
+            0, (n, s) => n + Mutation.values.skip(1).where((m) => bestiary[s.id]?.mutations.contains(m.name) ?? false).length),
+        AchMetric.etoilesBoss => [for (var w = 0; w < 4; w++) bossStarsOf(w).$1].fold<int>(0, (a, b) => a + b),
+        AchMetric.defis => Oath.values.fold<int>(0, (n, o) => n + oathRankOf(o)),
+        AchMetric.aquarium => aquariumLevels.fold<int>(0, (n, l) => n + l),
+        AchMetric.monuments => Monument.values.fold<int>(0, (n, m) => n + monumentLevel(m)),
+        AchMetric.constellations => constellationStars,
       };
+
+  int _variantsFound(List<Species> species) => species.fold(
+      0, (n, s) => n + Variant.values.skip(1).where((v) => bestiary[s.id]?.variants.contains(v.name) ?? false).length);
 
   bool achDone(Achievement a) => achValue(a.metric) >= a.goal;
   int get claimableAchievements => achievements.where((a) => achDone(a) && !achClaimed.contains(a.id)).length;
@@ -3750,6 +3773,7 @@ class Player extends ChangeNotifier {
         'skin': boatSkin.name,
         'perso': charSkin.name,
         'kept': keptSkins.toList(),
+        'cent': 1,
         'openSkins': openedSkins.toList(),
         'hook': hookSkin.name,
         'rod': rodSkin.name,
@@ -4330,6 +4354,8 @@ class Player extends ChangeNotifier {
       ..clear()
       ..addAll((j['kept'] as List<dynamic>? ?? []).whereType<String>());
     if (j['kept'] == null) _keepOldSkins();
+    // Les succès « 100 % » s'ajoutent : qui avait ramassé tous les anciens garde les confettis.
+    if (j['cent'] == null && baseAchievements.every((a) => achClaimed.contains(a.id))) keptSkins.add('trail_confettis');
     // Cartes de coop des niveaux déjà réussis, une fois les emplacements connus.
     coop.grantCards();
     // Ancien choix « le marin du bateau » : on garde celui qu'on voyait, s'il est débloqué.

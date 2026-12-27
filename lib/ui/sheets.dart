@@ -1067,11 +1067,27 @@ class _AchievementsList extends StatelessWidget {
       ]),
       const SizedBox(height: 12),
       for (final a in claimable) _AchievementTile(player: player, a: a),
-      for (final a in current) _AchievementTile(player: player, a: a),
+      for (final a in current) ...[
+        // Les succès « 100 % » forment leur propre rubrique, à la fin.
+        if (a == current.where((c) => c.metric.index >= AchMetric.especesSurface.index).firstOrNull)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(2, 6, 2, 8),
+            child: _AchievementSection(),
+          ),
+        _AchievementTile(player: player, a: a),
+      ],
       if (claimable.isEmpty && current.isEmpty)
         Text(tr('Tous les succès sont réussis. Chapeau !', 'Every achievement is complete. Hats off!'), style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w700)),
     ]);
   }
+}
+
+class _AchievementSection extends StatelessWidget {
+  const _AchievementSection();
+
+  @override
+  Widget build(BuildContext context) => Text(tr('Le 100$pct', 'The 100$pct'),
+      style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 17));
 }
 
 /// Le carnet de bord : la page en cours en grand, les pages lues au-dessus, la suite cachée.

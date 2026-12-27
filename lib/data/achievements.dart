@@ -1,6 +1,12 @@
 import 'dart:math';
 
 import '../lang.dart';
+import 'boss_stars.dart';
+import 'endgame.dart';
+import 'species.dart';
+import 'town.dart';
+import 'variants.dart';
+import 'zones.dart';
 
 /// Succès permanents : des objectifs à long terme, payés en écailles et en perles.
 /// On équilibre ici (paliers et récompenses).
@@ -16,7 +22,28 @@ enum AchMetric {
   niveau('xp'),
   ascensions('ascension'),
   cartes('card'),
-  taille('rank_size');
+  taille('rank_size'),
+
+  // Le « 100 % » : un succès chacun, avec son propre compteur.
+  especesSurface('book'),
+  especesEnglouties('recif'),
+  variantesMer('variante'),
+  variantesPrehistoire('monde_prehistoire'),
+  variantesVolcan('monde_volcan'),
+  variantesAstral('monde_astral'),
+  variantesToutes('star'),
+  port('port'),
+  bathyscaphe('bathyscaphe'),
+  compagnons('paw'),
+  bossTous('rank_boss'),
+  bossApex('crane'),
+  maitrise('rank_species'),
+  mutations('mutation'),
+  etoilesBoss('trophy'),
+  defis('flamme'),
+  aquarium('aquarium'),
+  monuments('monument'),
+  constellations('constellation');
 
   const AchMetric(this.icon);
 
@@ -40,7 +67,7 @@ List<Achievement> _tiers(AchMetric m, String id, List<(Tr, Tr, num, int, int)> t
       for (var i = 0; i < t.length; i++) Achievement('${id}_$i', t[i].$1, t[i].$2, m, t[i].$3, scales: t[i].$4, pearls: t[i].$5),
     ];
 
-final List<Achievement> achievements = [
+final List<Achievement> baseAchievements = [
   ..._tiers(AchMetric.prises, 'prises', [
     (Tr('Premières prises', 'First Catches'), Tr('Attrape 10 poissons', 'Catch 10 fish'), 10, 20, 0),
     (Tr('Pêcheur du dimanche', 'Sunday Fisher'), Tr('Attrape 100 poissons', 'Catch 100 fish'), 100, 60, 0),
@@ -132,6 +159,59 @@ final List<Achievement> achievements = [
     (Tr('Plus long que le bateau', 'Longer than the Boat'), Tr('Attrape un poisson de plus de 15 m', 'Catch a fish over 15 m long'), 1500, 4000, 200),
   ]),
 ];
+
+/// Les espèces (hors boss) d'un monde, ou de tous ([world] null), englouties ou non ([sunken] null : les deux).
+List<Species> completionSpecies({int? world, bool? sunken}) => [
+      for (final s in allSpecies)
+        if (!s.boss && (world == null || s.world == world) && (sunken == null || (s.homeDepth >= abyssDepth) == sunken)) s,
+    ];
+
+final int _species = completionSpecies().length;
+final int _bosses = allSpecies.where((s) => s.boss).length;
+final int _variants = Variant.values.length - 1, _mutations = Mutation.values.length - 1;
+
+/// Tout finir : un succès par sujet. Les objectifs suivent les tables du jeu.
+final List<Achievement> completionAchievements = [
+  Achievement('cent_especes', const Tr('La mer au grand complet', 'The Whole Sea'), const Tr('Découvre toutes les espèces des mers non englouties', 'Discover every species of the seas that are not sunken'),
+      AchMetric.especesSurface, completionSpecies(sunken: false).length, scales: 20000, pearls: 600),
+  Achievement('cent_engloutis', const Tr('Rien ne reste englouti', 'Nothing Stays Sunken'), const Tr('Découvre toutes les espèces des mondes engloutis', 'Discover every species of the sunken worlds'),
+      AchMetric.especesEnglouties, completionSpecies(sunken: true).length, scales: 40000, pearls: 1000),
+  for (final (w, m, title, text, scales, pearls) in const [
+    (0, AchMetric.variantesMer, Tr('Les couleurs de la mer', 'Colors of the Sea'), Tr('Toutes les variantes de la mer (hors engloutis)', 'Every variant of the Sea (sunken excluded)'), 40000, 1000),
+    (1, AchMetric.variantesPrehistoire, Tr('Les couleurs d\'antan', 'Colors of the Past'), Tr('Toutes les variantes de la préhistoire (hors engloutis)', 'Every variant of Prehistory (sunken excluded)'), 50000, 1200),
+    (2, AchMetric.variantesVolcan, Tr('Les couleurs du feu', 'Colors of Fire'), Tr('Toutes les variantes du volcan (hors engloutis)', 'Every variant of the Volcano (sunken excluded)'), 60000, 1400),
+    (3, AchMetric.variantesAstral, Tr('Les couleurs des astres', 'Colors of the Stars'), Tr('Toutes les variantes de la mer astrale (hors engloutis)', 'Every variant of the Astral Sea (sunken excluded)'), 70000, 1600),
+  ])
+    Achievement('cent_variantes_$w', title, text, m, completionSpecies(world: w, sunken: false).length * _variants, scales: scales, pearls: pearls),
+  Achievement('cent_variantes', const Tr('Toutes les couleurs', 'Every Color'), const Tr('Toutes les variantes de toutes les espèces, engloutis compris', 'Every variant of every species, sunken included'),
+      AchMetric.variantesToutes, _species * _variants, scales: 200000, pearls: 5000),
+  Achievement('cent_port', const Tr('Le port parfait', 'The Perfect Harbor'), const Tr('Monte toutes les améliorations des lieux du port au maximum', 'Max out every upgrade of the harbor places'),
+      AchMetric.port, Place.values.where((p) => p.works).length * TownUpgrade.values.length * TownUpgrade.maxLevel, scales: 100000, pearls: 2500),
+  Achievement('cent_bathyscaphe', const Tr('Maître des abysses', 'Master of the Abyss'), const Tr('Monte le bathyscaphe au niveau 4', 'Upgrade the bathyscaphe to level 4'),
+      AchMetric.bathyscaphe, bathyscapheGoldCosts.length, scales: 60000, pearls: 1500),
+  Achievement('cent_compagnons', const Tr('La fine équipe', 'The Dream Team'), const Tr('Monte tous les compagnons au niveau maximum', 'Max out every companion'),
+      AchMetric.compagnons, Mascot.values.length, scales: 100000, pearls: 2500),
+  Achievement('cent_boss', const Tr('Aucun ne manque', 'Not One Missing'), Tr('Bats les $_bosses boss différents', 'Beat all $_bosses different bosses'),
+      AchMetric.bossTous, _bosses, scales: 30000, pearls: 800),
+  Achievement('cent_apex', const Tr('Au sommet de la chaîne', 'Apex of the Apex'), Tr('Bats les $_bosses boss en mode Apex', 'Beat all $_bosses bosses in Apex mode'),
+      AchMetric.bossApex, _bosses, scales: 80000, pearls: 2000),
+  Achievement('cent_maitrise', const Tr('Sur le bout des doigts', 'Know Them by Heart'), const Tr('Gagne les 5 étoiles de toutes les espèces', 'Earn all 5 stars of every species'),
+      AchMetric.maitrise, _species, scales: 80000, pearls: 2000),
+  Achievement('cent_mutations', const Tr('Le cabinet de curiosités', 'Cabinet of Curiosities'), const Tr('Attrape toutes les mutations de toutes les espèces', 'Catch every mutation of every species'),
+      AchMetric.mutations, _species * _mutations, scales: 150000, pearls: 4000),
+  Achievement('cent_etoiles', const Tr('Sans faute', 'Flawless'), const Tr('Gagne les 3 étoiles de tous les boss', 'Earn all 3 stars of every boss'),
+      AchMetric.etoilesBoss, _bosses * BossStar.values.length, scales: 100000, pearls: 2500),
+  Achievement('cent_defis', const Tr('Parole tenue', 'Word Kept'), const Tr('Monte les 4 défis d\'ascension au rang V', 'Bring all 4 ascension challenges to rank V'),
+      AchMetric.defis, Oath.values.length * Oath.maxRank, scales: 60000, pearls: 1500),
+  Achievement('cent_aquarium', const Tr('Le grand aquarium', 'The Grand Aquarium'), const Tr('Monte les 10 bassins de l\'aquarium au niveau maximum', 'Max out all 10 aquarium tanks'),
+      AchMetric.aquarium, aquariumMaxTanks * aquariumMaxLevel, scales: 60000, pearls: 1500),
+  Achievement('cent_monuments', const Tr('La ville monumentale', 'The Monumental Town'), const Tr('Monte tous les monuments à 10 étoiles', 'Raise every monument to 10 stars'),
+      AchMetric.monuments, Monument.values.length * Monument.maxStars, scales: 80000, pearls: 2000),
+  Achievement('cent_constellations', const Tr('La tête dans les étoiles', 'Head in the Stars'), const Tr('Gagne les 100 étoiles de constellation', 'Earn all 100 constellation stars'),
+      AchMetric.constellations, 100, scales: 60000, pearls: 1500),
+];
+
+final List<Achievement> achievements = [...baseAchievements, ...completionAchievements];
 
 /// Série de connexion : la récompense d'un jour, sans fin. L'or est multiplié par le niveau.
 class StreakGift {

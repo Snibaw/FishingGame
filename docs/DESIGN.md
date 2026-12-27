@@ -162,6 +162,10 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Animations qu'on passe :** les rares (grondement, prologue, boss jamais pris, nouveau monde, bâtiment, bathyscaphe,
   ascension) ignorent l'appui pendant au moins une seconde (`rareSkipAfter`) ; les quotidiennes se passent de suite.
 - **Boss errant :** le requin squelette, dans les quatre mondes. Alerte plein écran « boss errant en approche » un peu avant sa profondeur. Très rare : il faut le bathyscaphe, et c'est 1 % des plongées qui passent 1000 m (1,5 à 2,5 % avec Chasseur de boss), entre 1030 et 1150 m, puis il vient mordre l'hameçon. Combat au trait en trois phases : os à trancher (pas les oursins), os à briser avant qu'ils le recomposent, crâne à fendre le long des fêlures. Butin ×50 (or, XP et écailles), plus 10 % du record d'or détenu dans ce monde et 1 % des perles détenues (au moins 500 perles, multipliées selon les ascensions). Aucun essai possible. Le perdre ne fait pas perdre les prises déjà accrochées. La phase des os est en deux moitiés : la seconde va plus vite et mêle des oursins. Une fois battu, il a sa fiche au bestiaire et peut aller à l'aquarium. Au bestiaire, il est à part, sous la dernière région de chaque monde, hors du compte des espèces.
+- **Succès « 100 % » (27/12, `completionAchievements`) :** rubrique à part, un succès par sujet (espèces non englouties,
+  engloutis, variantes monde par monde puis toutes, port, bathyscaphe 4, compagnons, boss, Apex, maîtrise, mutations,
+  étoiles des boss, défis au rang V, aquarium, monuments, constellations). « Monde N » ne compte pas les engloutis. Le
+  boss errant est hors compte. La traînée confettis les demande tous ; qui l'avait avant la garde.
 - **Apparences du bateau :** 30 succès, une ascension avec au moins un défi, un défi au rang V, les quatre à la fois au niveau 4000.
   Jamais vendues.
 - **Profondeurs :** 4000 m. Boss normaux jusqu'à 2000 m, engloutis en dessous ; fosse à 1200 m, grands fonds à 2000 m
