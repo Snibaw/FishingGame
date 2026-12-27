@@ -208,7 +208,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 31;
+  static const saveFormat = 32;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -2462,6 +2462,7 @@ class Player extends ChangeNotifier {
         SkinGoal.livraisons || SkinGoal.groupe || SkinGoal.bancs || SkinGoal.quetes || SkinGoal.recoltes || SkinGoal.bravos ||
         SkinGoal.coffresEquipage || SkinGoal.jours || SkinGoal.filet || SkinGoal.profondes || SkinGoal.parfaites =>
           skinCounts[kind.name] ?? 0,
+        SkinGoal.beta => betaSkinsDrawn && betaTester ? 1 : 0,
         SkinGoal.grosses => crew.giantWins,
         SkinGoal.etoiles => [for (var w = 0; w < 4; w++) bossStarsOf(w).$1].fold(0, (a, b) => a + b),
       });
@@ -2599,6 +2600,12 @@ class Player extends ChangeNotifier {
 
   /// Skins gagnés avant que leur condition durcisse (« hook_… », « trail_… ») : ils restent à qui les avait.
   final Set<String> keptSkins = {};
+
+  /// Avait une partie avant la sortie du jeu : marqué une fois pour toutes dans [keptSkins].
+  bool get betaTester => keptSkins.contains('beta');
+
+  /// L'ensemble des bêta-testeurs ne se montre qu'à eux, une fois dessiné.
+  bool skinHidden(String name) => name == 'beta' && !(betaSkinsDrawn && betaTester);
 
   void _keepOldSkins() {
     if (totalChests >= 100) keptSkins.add('hook_bonbon');
@@ -3855,6 +3862,7 @@ class Player extends ChangeNotifier {
         'perso': charSkin.name,
         'kept': keptSkins.toList(),
         'cent': 1,
+        'beta': 1,
         'openSkins': openedSkins.toList(),
         'hook': hookSkin.name,
         'rod': rodSkin.name,
@@ -4438,6 +4446,8 @@ class Player extends ChangeNotifier {
     if (j['kept'] == null) _keepOldSkins();
     // Les succès « 100 % » s'ajoutent : qui avait ramassé tous les anciens garde les confettis.
     if (j['cent'] == null && baseAchievements.every((a) => achClaimed.contains(a.id))) keptSkins.add('trail_confettis');
+    // Partie commencée avant le format 32, donc avant la sortie : un bêta-testeur. Une partie neuve n'a rien à lire.
+    if (j.isNotEmpty && j['beta'] == null) keptSkins.add('beta');
     // Cartes de coop des niveaux déjà réussis, une fois les emplacements connus.
     coop.grantCards();
     // Ancien choix « le marin du bateau » : on garde celui qu'on voyait, s'il est débloqué.

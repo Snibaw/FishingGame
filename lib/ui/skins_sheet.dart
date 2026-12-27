@@ -29,8 +29,10 @@ bool _rodDrawn(RodSkin s) => Sprites.rods[s.name] != null;
 
 /// Nombre d'habillages gagnés et proposés (bateaux, personnages, cannes, hameçons et traînées), sans compter ceux de départ.
 (int, int) skinCount(Player p) {
-  final boats = BoatSkin.values.skip(1).where(_drawn), hooks = HookSkin.values.skip(1).where(_hookDrawn), trails = TrailSkin.values.where((s) => s != TrailSkin.classique && s != TrailSkin.aucune);
-  final sailors = CharSkin.values.skip(2).where(_charDrawn), rods = RodSkin.values.skip(1).where(_rodDrawn);
+  bool shown(Enum s) => !p.skinHidden(s.name);
+  final boats = BoatSkin.values.skip(1).where(_drawn).where(shown), hooks = HookSkin.values.skip(1).where(_hookDrawn).where(shown);
+  final trails = TrailSkin.values.where((s) => s != TrailSkin.classique && s != TrailSkin.aucune).where(shown);
+  final sailors = CharSkin.values.skip(2).where(_charDrawn).where(shown), rods = RodSkin.values.skip(1).where(_rodDrawn).where(shown);
   return (
     sailors.where(p.charUnlocked).length + rods.where(p.rodUnlocked).length +
     boats.where(p.skinUnlocked).length + hooks.where(p.hookUnlocked).length + trails.where(p.trailUnlocked).length,
@@ -112,7 +114,7 @@ class _SkinsPageState extends State<_SkinsPage> {
   List<_Skin> _skins(int tab) => switch (tab) {
         0 => [
             for (final s in skinsInOrder(BoatSkin.values, boatSkinOrder))
-              if (_drawn(s))
+              if (_drawn(s) && !p.skinHidden(s.name))
                 _Skin(
                     kind: 'boat',
                     name: s.name,
@@ -126,7 +128,7 @@ class _SkinsPageState extends State<_SkinsPage> {
           ],
         1 => [
             for (final s in skinsInOrder(CharSkin.values, charSkinOrder))
-              if (_charDrawn(s))
+              if (_charDrawn(s) && !p.skinHidden(s.name))
                 _Skin(
                     kind: 'char',
                     name: s.name,
@@ -140,7 +142,7 @@ class _SkinsPageState extends State<_SkinsPage> {
           ],
         2 => [
             for (final s in RodSkin.values)
-              if (_rodDrawn(s))
+              if (_rodDrawn(s) && !p.skinHidden(s.name))
                 _Skin(
                     kind: 'rod',
                     name: s.name,
@@ -154,7 +156,7 @@ class _SkinsPageState extends State<_SkinsPage> {
           ],
         3 => [
             for (final s in skinsInOrder(HookSkin.values, hookSkinOrder))
-              if (_hookDrawn(s))
+              if (_hookDrawn(s) && !p.skinHidden(s.name))
                 _Skin(
                     kind: 'hook',
                     name: s.name,
@@ -168,6 +170,7 @@ class _SkinsPageState extends State<_SkinsPage> {
           ],
         _ => [
             for (final s in skinsInOrder(TrailSkin.values, trailSkinOrder))
+              if (!p.skinHidden(s.name))
               _Skin(
                   kind: 'trail',
                   name: s.name,

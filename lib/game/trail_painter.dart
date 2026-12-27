@@ -185,6 +185,17 @@ class HookTrail {
             canvas.drawCircle(Offset(x - r * 0.3, -r * 0.3), r * 0.3, _fill(const Color(0xFFFFFFFF), fade));
           }
           if (g.luck < 0.2) canvas.drawPath(_star(4 + 8 * g.luck), _fill(const Color(0xFFFFFFFF), fade));
+        case 'beta':
+          // De petites coccinelles (les « bugs ») qui trottent derrière l'hameçon.
+          canvas.rotate(side * 0.7 + sin(g.age * 8 + g.luck * 9) * 0.25);
+          final r = 4 + 2.5 * g.luck, ink = const Color(0xFF241014);
+          canvas.drawCircle(Offset(0, -r), r * 0.5, _fill(ink, fade));
+          canvas.drawCircle(Offset.zero, r, _fill(const Color(0xFFE63B32), fade));
+          canvas.drawLine(Offset(0, -r), Offset(0, r), _stroke(ink, fade, 1.1));
+          for (final dot in const [Offset(-0.48, -0.2), Offset(0.48, -0.2), Offset(-0.38, 0.45), Offset(0.38, 0.45)]) {
+            canvas.drawCircle(dot * r, r * 0.18, _fill(ink, fade));
+          }
+          canvas.drawCircle(Offset.zero, r, _stroke(ink, fade, 1));
         case 'maudit':
           if (g.luck < 0.22) {
             _soul(canvas, g, side, fade);
