@@ -101,7 +101,7 @@ mixin _LineFight on _HuntFight {
     canvas.drawCircle(p, 30 + 4 * sin(t * 12), red);
     canvas.drawLine(p + const Offset(-10, -10), p + const Offset(10, 10), red);
     canvas.drawLine(p + const Offset(10, -10), p + const Offset(-10, 10), red);
-    final x = p.dx.clamp(130.0, max(130.0, g.size.x - 130));
+    final x = p.dx.clamp(130.0, max(130.0, g.size.x - 130)).toDouble();
     g._text(canvas, _markText, Offset(x, p.dy < 230 ? p.dy + 44 : p.dy - 92), size: 17, bold: true, outline: true, center: true, color: const Color(0xFFFFCDD2));
   }
 }
