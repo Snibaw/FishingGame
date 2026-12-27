@@ -8,6 +8,10 @@ extension _ApexRage on DiveGame {
   /// Moment du rugissement, depuis le début de la scène.
   static const roarAt = 1.15;
 
+  /// Le son démarre avant : ses trois coups de tambour annoncent le grand, qui tombe sur le rugissement
+  /// (HIT dans tool/make_apex_sound.py).
+  static const soundAt = roarAt - 0.66;
+
   bool get _apexBoss => stats.apexMode && (hooked?.s.boss ?? false);
 
   /// La couleur d'un morceau de boss dessiné par le code : en Apex, il rougit comme le reste.
@@ -48,13 +52,15 @@ extension _ApexRage on DiveGame {
     for (final beat in const [0.35, 0.62, 0.84, 1.0]) {
       if (before < beat && now >= beat) Feel.light();
     }
-    if (!_roared && now >= roarAt) {
-      _roared = true;
-      Feel.heavy();
-      // Un son rien qu'à l'Apex : le cri du boss a déjà retenti à la rencontre (Romain, 27/12).
+    // Un son rien qu'à l'Apex : le cri du boss a déjà retenti à la rencontre (Romain, 27/12).
+    if (before < soundAt && now >= soundAt) {
       final foe = hooked;
       if (foe != null) Feel.hushCry(bossCry(foe.s));
       Feel.play(Sfx.apex);
+    }
+    if (!_roared && now >= roarAt) {
+      _roared = true;
+      Feel.heavy();
     }
   }
 
