@@ -29,10 +29,12 @@ enum Sfx {
   rarete,
   clic,
   coeur,
-  parfait;
+  parfait,
+  apex;
 
   String get file => switch (this) {
         carteRare => 'carte_rare',
+        apex => 'apex_cri',
         _ => name,
       };
 }
@@ -203,6 +205,8 @@ class Feel {
         rare(variant);
       case ['c', String name]:
         cry(name);
+      case ['cx', String name]:
+        hushCry(name);
       case ['h', 0]:
         light();
       case ['h', 1]:
@@ -283,6 +287,12 @@ class Feel {
     _echo(['c', name]);
     if (!soundOn || soundVolume <= 0) return;
     _loadCry(name)?.then((_) => _sounds.play(name, volume * soundVolume)).catchError((Object _) {});
+  }
+
+  /// Coupe le cri d'un boss encore en cours, pour qu'il ne se mélange pas au son qui suit.
+  static void hushCry(String name) {
+    _echo(['cx', name]);
+    if (_cries.containsKey(name)) _sounds.stop(name);
   }
 
   /// Boucle d'ambiance (vagues ou grondement) et musique du lieu.

@@ -51,10 +51,10 @@ extension _ApexRage on DiveGame {
     if (!_roared && now >= roarAt) {
       _roared = true;
       Feel.heavy();
-      Feel.play(Sfx.legendaire);
+      // Un son rien qu'à l'Apex : le cri du boss a déjà retenti à la rencontre (Romain, 27/12).
       final foe = hooked;
-      if (foe != null) Feel.cry(bossCry(foe.s));
-      Feel.play(Sfx.rebond);
+      if (foe != null) Feel.hushCry(bossCry(foe.s));
+      Feel.play(Sfx.apex);
     }
   }
 
