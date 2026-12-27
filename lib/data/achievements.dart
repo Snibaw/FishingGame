@@ -43,7 +43,19 @@ enum AchMetric {
   defis('flamme'),
   aquarium('aquarium'),
   monuments('monument'),
-  constellations('constellation');
+  constellations('constellation'),
+
+  // Les succès à skins : un chacun, avec le skin à gagner.
+  combatsBoss('trophy'),
+  comboParfait('rank_combo'),
+  niveauGivre('xp'),
+  sardines('rank_species'),
+  grandsCoffres('chest'),
+  serieQuotidienne('flamme'),
+  bredouilles('rank_size'),
+  nuits('constellation'),
+  apexAscension('crane'),
+  toutLeReste('trophy');
 
   const AchMetric(this.icon);
 
@@ -214,7 +226,24 @@ final List<Achievement> completionAchievements = [
       AchMetric.constellations, 100, scales: 60000, pearls: 1500, share: 3),
 ];
 
-final List<Achievement> achievements = [...baseAchievements, ...completionAchievements];
+/// Les succès à skins : chacun donne un bateau, ou tout un ensemble (bateau, marin, canne, hameçon, traînée).
+final List<Achievement> skinAchievements = [
+  const Achievement('skin_guerrier', Tr('Cœur de lion', 'Lion Heart'), Tr('Gagne 100 combats de boss', 'Win 100 boss fights'), AchMetric.combatsBoss, 100, scales: 30000, pearls: 800, share: 2),
+  const Achievement('skin_samourai', Tr('L\'œil du cyclone', 'Eye of the Storm'), Tr('Fais un combo de 150', 'Reach a combo of 150'), AchMetric.comboParfait, 150, scales: 60000, pearls: 1500, share: 3),
+  const Achievement('skin_glace', Tr('Plus vieux que la banquise', 'Older than the Ice'), Tr('Atteins le niveau 100 000', 'Reach level 100,000'), AchMetric.niveauGivre, 100000, scales: 80000, pearls: 2000, share: 4),
+  const Achievement('skin_chat', Tr('La part du chat', 'The Cat\'s Share'), Tr('Attrape 100 sardines', 'Catch 100 sardines'), AchMetric.sardines, 100, scales: 500, pearls: 50),
+  const Achievement('skin_loutre', Tr('Le trésor de la loutre', 'The Otter\'s Hoard'), Tr('Remonte 1 000 coffres ou bouteilles', 'Bring up 1,000 chests or bottles'), AchMetric.grandsCoffres, 1000, scales: 30000, pearls: 800, share: 2),
+  const Achievement('skin_capybara', Tr('Sans se presser', 'No Rush'), Tr('Atteins le jour 14 de la série quotidienne', 'Reach day 14 of the daily streak'), AchMetric.serieQuotidienne, 14, scales: 2000, pearls: 100),
+  const Achievement('skin_requin', Tr('Bredouille et fier', 'Empty-Handed and Proud'), Tr('Rentre 20 fois bredouille', 'Come back empty-handed 20 times'), AchMetric.bredouilles, 20, scales: 1000, pearls: 80),
+  const Achievement('skin_ramen', Tr('Petit creux de minuit', 'Midnight Snack'), Tr('Plonge 10 fois entre minuit et 5 h', 'Dive 10 times between midnight and 5 a.m.'), AchMetric.nuits, 10, scales: 1000, pearls: 80),
+  const Achievement('skin_souverain', Tr('Souverain des mers', 'Ruler of the Seas'), Tr('Bats les 64 boss en mode Apex dans la même ascension', 'Beat all 64 bosses in Apex mode within one ascension'), AchMetric.apexAscension, 64, scales: 150000, pearls: 4000, share: 8),
+];
+
+/// Le dernier de tous : il demande tous les autres.
+final Achievement lastAchievement = Achievement('skin_maudit', const Tr('La malédiction', 'The Curse'), const Tr('Ramasse tous les autres succès du jeu', 'Collect every other achievement in the game'),
+    AchMetric.toutLeReste, baseAchievements.length + completionAchievements.length + skinAchievements.length, scales: 200000, pearls: 5000, share: 10);
+
+final List<Achievement> achievements = [...baseAchievements, ...completionAchievements, ...skinAchievements, lastAchievement];
 
 /// Série de connexion : la récompense d'un jour, sans fin. L'or est multiplié par le niveau.
 class StreakGift {

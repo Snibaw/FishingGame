@@ -238,9 +238,14 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   Du plus simple au plus dur : hameçon (normal), bateau (défis d'ascension), traînée (tout finir quelque part).
   Tous les skins, bateau, personnage, canne, hameçon et traînée, se choisissent dans un seul écran, le bouton
   Skins de l'accueil.
-- **Skins du « 100 % » :** un skin par succès « 100 % » (5 bateaux, 5 personnages, 3 cannes, 4 hameçons, 2 traînées) et,
-  pour qui ramasse tous les succès, l'ensemble du Souverain (un de chaque). Champ `cent` des tables de skins. Les
-  confettis demandent 66 succès.
+- **Skins du « 100 % » :** un skin par succès « 100 % » (5 bateaux, 5 personnages, 3 cannes, 4 hameçons, 2 traînées).
+  Champ `cent` des tables de skins. Les confettis demandent 66 succès, n'importe lesquels.
+- **Succès à skins (27/12, `skinAchievements`) :** un succès par skin, affiché avec sa progression et le skin à gagner.
+  Ensembles complets (bateau, marin, canne, hameçon, traînée) : 100 combats de boss (roi guerrier), combo de 150
+  (samouraï), niveau 100 000 (glaces), 64 boss Apex dans la même ascension (Souverain), et tous les autres succès
+  (capitaine maudit, le skin final). Bateaux funs : 100 sardines (chat), 1 000 coffres (loutre), jour 14 de la série
+  (capybara), 20 retours bredouilles (requin), 10 plongées entre minuit et 5 h (ramen). Bredouilles et nuits se comptent
+  à partir de cette version.
 - **Tout ouvrir aléatoirement :** quand plusieurs cartes attendent, un bouton discret sous le tirage les ouvre toutes,
   le hasard choisissant parmi ce que chaque tirage aurait proposé (mêmes raretés, doublons au choix compris). Quand tout
   est gagné, les tirages restants sont vidés contre la compensation habituelle en écailles. Absent au premier choix.

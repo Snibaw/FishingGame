@@ -208,7 +208,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 30;
+  static const saveFormat = 31;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -2405,13 +2405,12 @@ class Player extends ChangeNotifier {
   int skinGoal(BoatSkin s) => s.cent == null ? s.goal : centGoal(s.cent!);
   int skinProgress(BoatSkin s) => s.cent == null ? goalProgress(s.goalKind, s.goal) : centProgress(s.cent!);
 
-  /// L'objectif d'un skin du « 100 % » : celui de son succès, ou le nombre de succès pour [allSkin].
-  int centGoal(String cent) => cent == allSkin ? achievements.length : completionAchievements.firstWhere((a) => a.id == cent).goal.toInt();
+  /// L'objectif d'un skin donné par un succès : celui du succès.
+  int centGoal(String cent) => achievements.firstWhere((a) => a.id == cent).goal.toInt();
 
   /// Un succès ramassé garde son skin ; sinon on montre où l'on en est.
   int centProgress(String cent) {
-    if (cent == allSkin) return achievements.where((a) => achClaimed.contains(a.id)).length;
-    final a = completionAchievements.firstWhere((a) => a.id == cent), goal = a.goal.toInt();
+    final a = achievements.firstWhere((a) => a.id == cent), goal = a.goal.toInt();
     return achClaimed.contains(cent) ? goal : min(goal, achValue(a.metric).floor());
   }
 
@@ -2463,6 +2462,9 @@ class Player extends ChangeNotifier {
         SkinGoal.etoiles => [for (var w = 0; w < 4; w++) bossStarsOf(w).$1].fold(0, (a, b) => a + b),
       });
 
+  /// Boss différents battus en Apex depuis la dernière ascension (le requin errant ne compte pas).
+  int get _apexThisCycle => apexBossesBeaten.where((id) => id != skeletonId).length;
+
   /// Ce que certaines conditions de skin comptent, par nom de [SkinGoal]. « serie » : prises parfaites de suite en cours ;
   /// « jour » : le dernier jour compté.
   final Map<String, int> skinCounts = {};
@@ -2480,6 +2482,8 @@ class Player extends ChangeNotifier {
       countSkin(SkinGoal.jours);
     }
     best(SkinGoal.filet, fish);
+    if (fish == 0) skinCounts['bredouilles'] = (skinCounts['bredouilles'] ?? 0) + 1;
+    if (now.hour < 5) skinCounts['nuits'] = (skinCounts['nuits'] ?? 0) + 1;
     final streak = perfect == true ? (skinCounts['serie'] ?? 0) + 1 : 0;
     skinCounts['serie'] = streak;
     best(SkinGoal.parfaites, streak);
@@ -2564,6 +2568,7 @@ class Player extends ChangeNotifier {
   int trailGoal(TrailSkin s) => switch (s) {
         TrailSkin.etoiles => [for (var w = 0; w < 4; w++) bossStarsOf(w).$2].fold(0, (a, b) => a + b),
         TrailSkin(:final cent?) => centGoal(cent),
+        TrailSkin(:final boat?) => skinGoal(boat),
         _ => s.goal,
       };
   int trailProgress(TrailSkin s) => keptSkins.contains('trail_${s.name}')
@@ -2571,6 +2576,7 @@ class Player extends ChangeNotifier {
       : switch (s) {
           TrailSkin.equipage => min(s.goal, crew.best),
           TrailSkin(:final cent?) => centProgress(cent),
+          TrailSkin(:final boat?) => skinProgress(boat),
           TrailSkin(:final kind?) => goalProgress(kind, trailGoal(s)),
           TrailSkin(:final metric?) => min(s.goal, achValue(metric).floor()),
           _ => 0,
@@ -2987,7 +2993,11 @@ class Player extends ChangeNotifier {
     bossWins++;
     if (first) bonusCardPicks++;
     final firstApex = (apex ?? apexMode) && apexBossesBeaten.add(id);
-    if (firstApex) trophyApexBosses.add(id);
+    if (firstApex) {
+      trophyApexBosses.add(id);
+      // Retenu à part : l'ascension vide la liste, le Souverain reste gagné.
+      skinCounts['apexCycle'] = max(skinCounts['apexCycle'] ?? 0, _apexThisCycle);
+    }
     final bp = constellationBonuses.bossPearls + (firstApex ? apexBossPearls : 0);
     if (bp > 0) pearls += _boostPearls(activeCurses.contains(Curse.sansFilet) ? bp * 1.5 : bp);
     _checkBathyBossSteps();
@@ -3051,6 +3061,16 @@ class Player extends ChangeNotifier {
         AchMetric.aquarium => aquariumLevels.fold<int>(0, (n, l) => n + l),
         AchMetric.monuments => Monument.values.fold<int>(0, (n, m) => n + monumentLevel(m)),
         AchMetric.constellations => constellationStars,
+        AchMetric.combatsBoss => bossWins,
+        AchMetric.comboParfait => bestCombo,
+        AchMetric.niveauGivre => bestLevelEver,
+        AchMetric.sardines => bestiary['sardine']?.count ?? 0,
+        AchMetric.grandsCoffres => totalChests,
+        AchMetric.serieQuotidienne => max(streakDay, streakBest),
+        AchMetric.bredouilles => skinCounts['bredouilles'] ?? 0,
+        AchMetric.nuits => skinCounts['nuits'] ?? 0,
+        AchMetric.apexAscension => max(skinCounts['apexCycle'] ?? 0, _apexThisCycle),
+        AchMetric.toutLeReste => achClaimed.where((id) => id != lastAchievement.id).length,
       };
 
   int _variantsFound(List<Species> species) => species.fold(

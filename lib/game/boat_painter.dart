@@ -112,6 +112,10 @@ const sailorBodies = <String, (Rect, Size)>{
   'visiteur': (Rect.fromLTRB(1, 129, 161, 352), Size(418, 353)),
   'atlante': (Rect.fromLTRB(1, 122, 170, 352), Size(418, 353)),
   'roi': (Rect.fromLTRB(1, 111, 209, 352), Size(418, 353)),
+  'maudit': (Rect.fromLTRB(1, 116, 228, 352), Size(418, 353)),
+  'guerrier': (Rect.fromLTRB(1, 132, 219, 352), Size(418, 353)),
+  'samourai': (Rect.fromLTRB(1, 139, 197, 352), Size(418, 353)),
+  'glace': (Rect.fromLTRB(1, 124, 246, 352), Size(418, 353)),
 };
 
 /// Le marin qu'on voit chez un joueur, d'après son bateau et son marin (noms de skins reçus du serveur).
@@ -362,6 +366,15 @@ const _mateSpots = <String, List<Offset>>{
   'portFlottant': [Offset(200, 390), Offset(440, 402), Offset(80, 386)],
   'koi': [Offset(268, 256), Offset(372, 273), Offset(178, 214)],
   'souverain': [Offset(285, 420), Offset(400, 430), Offset(172, 374)],
+  'maudit': [Offset(230, 478), Offset(345, 505), Offset(110, 440)],
+  'guerrier': [Offset(265, 495), Offset(375, 505), Offset(140, 480)],
+  'samourai': [Offset(270, 480), Offset(375, 495), Offset(130, 465)],
+  'glace': [Offset(230, 470), Offset(310, 478), Offset(110, 440)],
+  'chat': [Offset(230, 262), Offset(480, 392), Offset(105, 440)],
+  'loutre': [Offset(220, 225), Offset(320, 232), Offset(105, 300)],
+  'capybara': [Offset(200, 335), Offset(305, 345), Offset(95, 310)],
+  'requin': [Offset(300, 405), Offset(190, 392), Offset(105, 420)],
+  'ramen': [Offset(230, 540), Offset(690, 525), Offset(110, 505)],
 };
 
 Offset _plainMateSeat(String boat, int i) {

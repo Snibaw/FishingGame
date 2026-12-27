@@ -14,7 +14,7 @@ import '../data/endgame.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../data/variants.dart';
-import '../game/boat_painter.dart' show wornSailor;
+import '../game/boat_painter.dart' show BoatArt, RodArt, SailorArt, wornSailor;
 import '../game/fish_painter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -32,6 +32,7 @@ import 'anims.dart';
 import 'buy_fx.dart';
 import 'road.dart' show showChestOpening;
 import 'profile_sheet.dart';
+import 'skins_sheet.dart' show HookPicture, TrailPicture;
 import 'weekly.dart';
 
 export 'ascension_sheet.dart';
@@ -1068,12 +1069,11 @@ class _AchievementsList extends StatelessWidget {
       const SizedBox(height: 12),
       for (final a in claimable) _AchievementTile(player: player, a: a),
       for (final a in current) ...[
-        // Les succès « 100 % » forment leur propre rubrique, à la fin.
-        if (a == current.where((c) => c.metric.index >= AchMetric.especesSurface.index).firstOrNull)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(2, 6, 2, 8),
-            child: _AchievementSection(),
-          ),
+        // Les succès « 100 % » puis les succès à skins forment leurs propres rubriques, à la fin.
+        if (a == current.where((c) => c.metric.index >= AchMetric.especesSurface.index && c.metric.index < AchMetric.combatsBoss.index).firstOrNull)
+          _AchievementSection(tr('Le 100$pct', 'The 100$pct')),
+        if (a == current.where((c) => c.metric.index >= AchMetric.combatsBoss.index).firstOrNull)
+          _AchievementSection(tr('Les succès à skins', 'Skin achievements')),
         _AchievementTile(player: player, a: a),
       ],
       if (claimable.isEmpty && current.isEmpty)
@@ -1083,11 +1083,36 @@ class _AchievementsList extends StatelessWidget {
 }
 
 class _AchievementSection extends StatelessWidget {
-  const _AchievementSection();
+  const _AchievementSection(this.title);
+  final String title;
 
   @override
-  Widget build(BuildContext context) => Text(tr('Le 100$pct', 'The 100$pct'),
-      style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 17));
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(2, 6, 2, 8),
+        child: Text(title, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 17)),
+      );
+}
+
+/// Le skin (ou l'ensemble) qu'un succès fait gagner : son dessin et son nom.
+(Widget, String)? _skinReward(Achievement a, Player p) {
+  if (BoatSkin.values.where((s) => s.cent == a.id).firstOrNull case final boat?) {
+    final sailor = CharSkin.values.where((s) => s.boat == boat).firstOrNull;
+    return (
+      BoatArt(boat.name, char: sailor?.name ?? p.charSkin.name),
+      sailor == null
+          ? boat.label
+          : tr('${boat.label}, avec son marin, sa canne, son hameçon et sa traînée', '${boat.label}, with its sailor, rod, hook and trail'),
+    );
+  }
+  if (CharSkin.values.where((s) => s.cent == a.id).firstOrNull case final s?) return (SailorArt(s.name), s.label);
+  if (RodSkin.values.where((s) => s.cent == a.id).firstOrNull case final s?) return (RodArt(s.name), s.label);
+  if (HookSkin.values.where((s) => s.cent == a.id).firstOrNull case final s?) {
+    return (CustomPaint(size: Size.infinite, painter: HookPicture(s.name)), s.label);
+  }
+  if (TrailSkin.values.where((s) => s.cent == a.id).firstOrNull case final s?) {
+    return (CustomPaint(size: Size.infinite, painter: TrailPicture(s.name, p.hookSkin.name)), s.label);
+  }
+  return null;
 }
 
 /// Le carnet de bord : la page en cours en grand, les pages lues au-dessus, la suite cachée.
@@ -1177,6 +1202,17 @@ class _AchievementTile extends StatelessWidget {
             ProgressLine(value: v / a.goal, color: ready ? Sea.coral : Sea.teal),
             const SizedBox(height: 3),
             Text('${fmt(min(v, a.goal))} / ${fmt(a.goal)}', style: const TextStyle(color: Sea.inkSoft, fontSize: 12)),
+            if (_skinReward(a, player) case (final picture, final name)?) ...[
+              const SizedBox(height: 6),
+              Row(children: [
+                SizedBox(width: 64, height: 52, child: picture),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(tr('Skin à gagner : $name', 'Skin to win: $name'),
+                      style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w700, fontSize: 12)),
+                ),
+              ]),
+            ],
           ]),
         ),
         const SizedBox(width: 10),
