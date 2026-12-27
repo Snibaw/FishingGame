@@ -512,7 +512,7 @@ class _HeartFight extends _ForgeFight {
   Offset? ideal() => pulses.any((p) => !p.ghost && (_off(p) + _ForgeFight.lead).abs() < 0.025) ? _c : null;
 
   @override
-  String get _hint => tr('Touche l\'anneau sur l\'or. S\'il s\'éteint, non !', 'Tap the ring on gold. Fading? Don\'t!');
+  String get _hint => tr('Touche l\'anneau doré, sauf s\'il s\'éteint avant', 'Tap the gold ring, unless it fades first');
 
   @override
   void render(Canvas canvas, double w, double h) {

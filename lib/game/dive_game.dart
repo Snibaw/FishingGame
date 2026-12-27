@@ -2526,7 +2526,8 @@ class DiveGame extends FlameGame {
     if (_doubling != null && !f.s.boss) return;
     _take(f);
     hookCooldown = 0.8;
-    if (f.s.boss || f.s.rarity.index >= Rarity.epique.index || f.variant.announced) {
+    // Pas pour un boss : figé par sa présentation et sa consigne, le zoom partait quand on les touchait (Romain, 27/12).
+    if ((!f.s.boss || prologueEnd != null) && (f.s.boss || f.s.rarity.index >= Rarity.epique.index || f.variant.announced)) {
       _slowMo = _slowMoLen;
       flash = max(flash, 0.35);
     }
@@ -3841,7 +3842,8 @@ class DiveGame extends FlameGame {
     }
     // Le cœur seulement quand la barre est redescendue : pas au départ d'un combat qui commence vide.
     if (!waiting && gauge < 0.22 && _gaugeTop - gauge > 0.08 && _beatTick <= 0) {
-      Feel.play(Sfx.coeur);
+      // Doux : à plein volume, ce battement gênait (Romain, 27/12).
+      Feel.play(Sfx.coeur, volume: 0.35);
       Feel.medium();
       _beatTick = gauge < 0.1 ? 0.5 : 0.75;
     }
