@@ -3148,8 +3148,10 @@ class DiveGame extends FlameGame {
     // L'hameçon s'efface au décollage, comme le premier.
     if (_landing && _landT >= Landing._jump && (!hung || carried)) return;
     final at = twinHook;
-    canvas.drawLine(Offset(hookX, hookY - 26), Offset(at.dx, at.dy - 14), Paint()..color = const Color(0x99FFE9A8)..strokeWidth = 1.2);
-    _drawHook(canvas, at, alpha: 0.85);
+    // À moitié effacé tant qu'aucun boss n'y pend.
+    canvas.drawLine(Offset(hookX, hookY - 26), Offset(at.dx, at.dy - 14),
+        Paint()..color = Color(hung ? 0x99FFE9A8 : 0x40FFE9A8)..strokeWidth = 1.2);
+    _drawHook(canvas, at, alpha: hung ? 0.85 : 0.35);
     if (hung && !carried) _drawHung(canvas, f, at, _trophyLength);
   }
 
