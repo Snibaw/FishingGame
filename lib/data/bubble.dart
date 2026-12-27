@@ -7,7 +7,7 @@ import '../lang.dart';
 ///
 /// Le joueur voit [shown] ; le jeu applique [real] avec les chances [chance] (sur 100). « 1 sur N » ([bubbleOdds]) est la
 /// vraie chance de tomber exactement sur ce rang, garantie comprise (Romain, 24/12).
-/// Réglage : la moyenne tombe à ×1,5 par rapport au gain sans bulle, garantie comprise.
+/// Réglage : la moyenne tombe à ×1,72 par rapport au gain sans bulle, garantie comprise.
 class BubbleTier {
   const BubbleTier(this.name, this.shown, this.real, this.chance, this.color);
   final Tr name;
@@ -17,13 +17,13 @@ class BubbleTier {
 }
 
 const bubbleTiers = [
-  BubbleTier(Tr('Commun', 'Common'), 2, 0.2, 44.05, Color(0xFFB8D4DA)),
-  BubbleTier(Tr('Peu commun', 'Uncommon'), 5, 0.5, 28, Color(0xFF7CDB8A)),
-  BubbleTier(Tr('Rare', 'Rare'), 10, 1, 16.5, Color(0xFF4FC3F7)),
-  BubbleTier(Tr('Épique', 'Epic'), 20, 2, 6.4, Color(0xFFB388FF)),
-  BubbleTier(Tr('Légendaire', 'Legendary'), 50, 5, 3.5, Color(0xFFFFC043)),
-  BubbleTier(Tr('Mythique', 'Mythic'), 150, 15, 1.2, Color(0xFFFF6B6B)),
-  BubbleTier(Tr('Abyssal', 'Abyssal'), 1000, 100, 0.35, Color(0xFF39FFD4)),
+  BubbleTier(Tr('Commun', 'Common'), 2, 0.2, 29.87, Color(0xFFB8D4DA)),
+  BubbleTier(Tr('Peu commun', 'Uncommon'), 5, 0.5, 27, Color(0xFF7CDB8A)),
+  BubbleTier(Tr('Rare', 'Rare'), 10, 1, 24, Color(0xFF4FC3F7)),
+  BubbleTier(Tr('Épique', 'Epic'), 20, 2, 12, Color(0xFFB388FF)),
+  BubbleTier(Tr('Légendaire', 'Legendary'), 50, 5, 5, Color(0xFFFFC043)),
+  BubbleTier(Tr('Mythique', 'Mythic'), 150, 15, 1.7, Color(0xFFFF6B6B)),
+  BubbleTier(Tr('Abyssal', 'Abyssal'), 1000, 100, 0.43, Color(0xFF39FFD4)),
 ];
 
 /// Premier rang « gros coup » : après [bubblePityMax] bulles en dessous, la suivante l'atteint d'office.
