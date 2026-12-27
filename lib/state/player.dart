@@ -2402,7 +2402,18 @@ class Player extends ChangeNotifier {
   int weeklyGolds = 0;
 
   /// Avancée vers un habillage (plafonnée à son objectif).
-  int skinProgress(BoatSkin s) => goalProgress(s.goalKind, s.goal);
+  int skinGoal(BoatSkin s) => s.cent == null ? s.goal : centGoal(s.cent!);
+  int skinProgress(BoatSkin s) => s.cent == null ? goalProgress(s.goalKind, s.goal) : centProgress(s.cent!);
+
+  /// L'objectif d'un skin du « 100 % » : celui de son succès, ou le nombre de succès pour [allSkin].
+  int centGoal(String cent) => cent == allSkin ? achievements.length : completionAchievements.firstWhere((a) => a.id == cent).goal.toInt();
+
+  /// Un succès ramassé garde son skin ; sinon on montre où l'on en est.
+  int centProgress(String cent) {
+    if (cent == allSkin) return achievements.where((a) => achClaimed.contains(a.id)).length;
+    final a = completionAchievements.firstWhere((a) => a.id == cent), goal = a.goal.toInt();
+    return achClaimed.contains(cent) ? goal : min(goal, achValue(a.metric).floor());
+  }
 
   /// Avancée vers une condition de skin (plafonnée à son objectif). Tout vient de compteurs gardés depuis le début.
   int goalProgress(SkinGoal kind, int goal) => min(
@@ -2477,7 +2488,7 @@ class Player extends ChangeNotifier {
     if (schools > 0) countSkin(SkinGoal.bancs, schools);
   }
 
-  bool skinUnlocked(BoatSkin s) => skinProgress(s) >= s.goal;
+  bool skinUnlocked(BoatSkin s) => skinProgress(s) >= skinGoal(s);
   void wearSkin(BoatSkin s) {
     if (!skinUnlocked(s)) return;
     boatSkin = s;
@@ -2490,8 +2501,12 @@ class Player extends ChangeNotifier {
   // --- Personnage sur le bateau ---
   CharSkin charSkin = CharSkin.classique;
 
-  int charGoal(CharSkin s) => s.boat?.goal ?? s.goal;
-  int charProgress(CharSkin s) => s.boat != null ? skinProgress(s.boat!) : goalProgress(s.kind, s.goal);
+  int charGoal(CharSkin s) => s.cent != null ? centGoal(s.cent!) : (s.boat != null ? skinGoal(s.boat!) : s.goal);
+  int charProgress(CharSkin s) => s.cent != null
+      ? centProgress(s.cent!)
+      : s.boat != null
+          ? skinProgress(s.boat!)
+          : goalProgress(s.kind, s.goal);
   bool charUnlocked(CharSkin s) => charProgress(s) >= charGoal(s);
   void wearChar(CharSkin s) {
     if (!charUnlocked(s)) return;
@@ -2502,8 +2517,10 @@ class Player extends ChangeNotifier {
   // --- Cannes ---
   RodSkin rodSkin = RodSkin.classique;
 
-  int rodGoal(RodSkin s) => s.boat?.goal ?? s.goal;
-  int rodProgress(RodSkin s) => s.boat != null
+  int rodGoal(RodSkin s) => s.cent != null ? centGoal(s.cent!) : (s.boat != null ? skinGoal(s.boat!) : s.goal);
+  int rodProgress(RodSkin s) => s.cent != null
+      ? centProgress(s.cent!)
+      : s.boat != null
       ? skinProgress(s.boat!)
       : s.kind != null
           ? goalProgress(s.kind!, s.goal)
@@ -2515,10 +2532,11 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
-  int hookGoal(HookSkin s) => s.boat?.goal ?? s.goal;
+  int hookGoal(HookSkin s) => s.cent != null ? centGoal(s.cent!) : (s.boat != null ? skinGoal(s.boat!) : s.goal);
 
   /// Avancée vers un hameçon (plafonnée à son objectif).
   int hookProgress(HookSkin s) {
+    if (s.cent case final cent?) return centProgress(cent);
     if (s.boat case final boat?) return skinProgress(boat);
     if (s == HookSkin.equipage) return min(s.goal, crew.best);
     if (keptSkins.contains('hook_${s.name}')) return s.goal;
@@ -2545,14 +2563,14 @@ class Player extends ChangeNotifier {
 
   int trailGoal(TrailSkin s) => switch (s) {
         TrailSkin.etoiles => [for (var w = 0; w < 4; w++) bossStarsOf(w).$2].fold(0, (a, b) => a + b),
-        TrailSkin(allAchievements: true) => achievements.length,
+        TrailSkin(:final cent?) => centGoal(cent),
         _ => s.goal,
       };
   int trailProgress(TrailSkin s) => keptSkins.contains('trail_${s.name}')
       ? trailGoal(s)
       : switch (s) {
           TrailSkin.equipage => min(s.goal, crew.best),
-          TrailSkin(allAchievements: true) => achievements.where((a) => achClaimed.contains(a.id)).length,
+          TrailSkin(:final cent?) => centProgress(cent),
           TrailSkin(:final kind?) => goalProgress(kind, trailGoal(s)),
           TrailSkin(:final metric?) => min(s.goal, achValue(metric).floor()),
           _ => 0,

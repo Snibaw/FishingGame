@@ -119,7 +119,7 @@ class _SkinsPageState extends State<_SkinsPage> {
                     label: s.label,
                     how: s.how,
                     progress: p.skinProgress(s),
-                    goal: s.goal,
+                    goal: p.skinGoal(s),
                     worn: p.boatSkin == s,
                     wear: () => p.wearSkin(s),
                     picture: () => BoatArt(s.name, char: p.charSkin.name, rod: p.rodSkin.name)),
@@ -483,7 +483,7 @@ class _StagePainter extends CustomPainter {
     }
     _water(canvas, Rect.fromLTRB(0, sea, size.width, size.height));
     final tip = paintBoatAfloat(canvas, w.boat, w.char, Offset(size.width / 2, sea + sin(t * 1.6) * 2), min(size.width * 0.82, size.height * 1.2),
-        tilt: sin(t * 1.1) * 0.015, rod: w.rod);
+        tilt: sin(t * 1.1) * 0.015, wind: t, rod: w.rod);
     if (tip == null) return;
     final hook = Offset(tip.dx, size.height - 22 + sin(t * 1.6) * 3);
     canvas.drawLine(tip, hook + const Offset(0, -14), _line);

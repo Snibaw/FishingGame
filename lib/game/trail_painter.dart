@@ -58,10 +58,13 @@ class HookTrail {
   }
 
   static const _rainbow = [Color(0xFFFF5A5F), Color(0xFFFFA53C), Color(0xFFFFE14D), Color(0xFF4CD97B), Color(0xFF3FA9F5), Color(0xFFA56BFF)];
+  static const _royal = [Color(0xFF1E3A8A), Color(0xFFE8A92C), Color(0xFFFFE9A8), Color(0xFFE8A92C), Color(0xFF1E3A8A)];
   static const _party = [Color(0xFFFF5A7A), Color(0xFFFFD447), Color(0xFF3FD0C9), Color(0xFFB57BFF), Color(0xFFFFFFFF)];
 
   static void _paint(Canvas canvas, String skin, List<_Grain> grains, {bool still = false}) {
-    if (skin == 'arcEnCiel') return _ribbon(canvas, grains, still);
+    if (skin == 'arcEnCiel') return _ribbon(canvas, grains, _rainbow, still);
+    // Le sillage royal : un ruban d'or, puis des couronnes et des perles par-dessus.
+    if (skin == 'souverain') _ribbon(canvas, grains, _royal, still);
     for (final g in grains) {
       final k = g.age / _life, fade = 1 - k * k, side = g.luck * 2 - 1;
       // Tout remonte un peu, pour que la traînée reste longue même au frein ; les braises filent, les pièces traînent.
@@ -154,6 +157,49 @@ class HookTrail {
             ..quadraticBezierTo(-r * 0.75, 0, 0, -r);
           canvas.drawPath(leaf, _fill(g.luck < 0.7 ? const Color(0xFFFFCE45) : const Color(0xFF7FC65A), fade));
           canvas.drawPath(leaf, _stroke(const Color(0xFF7A4B00), fade, 1));
+        case 'mille':
+          // Des poissons miniatures de toutes les couleurs, qui frétillent derrière l'hameçon.
+          final r = 4 + 2.5 * g.luck, color = _rainbow[(g.luck * 97).floor() % _rainbow.length];
+          if (side < 0) canvas.scale(-1, 1);
+          canvas.rotate(sin(g.age * 10 + g.luck * 9) * 0.25);
+          final fish = Path()
+            ..moveTo(r, 0)
+            ..quadraticBezierTo(0, -r * 0.85, -r * 0.6, 0)
+            ..lineTo(-r * 1.3, -r * 0.55)
+            ..lineTo(-r * 1.3, r * 0.55)
+            ..lineTo(-r * 0.6, 0)
+            ..quadraticBezierTo(0, r * 0.85, r, 0);
+          canvas.drawPath(fish, _fill(color, fade));
+          canvas.drawPath(fish, _stroke(const Color(0xFF12314A), fade, 1));
+          canvas.drawCircle(Offset(r * 0.45, -r * 0.12), r * 0.14, _fill(const Color(0xFF12314A), fade));
+        case 'metamorphose':
+          // Une double hélice dont les perles changent de couleur en remontant.
+          final turn = g.age * 7 + g.luck * 2, w = 7 * sin(turn);
+          final a = _rainbow[(g.age * 4).floor() % _rainbow.length], b = _rainbow[((g.age * 4).floor() + 3) % _rainbow.length];
+          canvas.drawLine(Offset(-w, 0), Offset(w, 0), _stroke(const Color(0xFFFFFFFF), fade * 0.6, 1));
+          canvas.drawCircle(Offset(-w, 0), 2.6 + cos(turn) * 0.8, _fill(a, fade));
+          canvas.drawCircle(Offset(w, 0), 2.6 - cos(turn) * 0.8, _fill(b, fade));
+        case 'souverain':
+          final r = 4 + 2 * g.luck, edge = _stroke(const Color(0xFF7A4B00), fade, 1);
+          if (g.luck < 0.45) {
+            canvas.rotate(side * 0.35);
+            final crown = Path()
+              ..moveTo(-r, r * 0.6)
+              ..lineTo(-r * 1.15, -r * 0.7)
+              ..lineTo(-r * 0.45, -r * 0.05)
+              ..lineTo(0, -r)
+              ..lineTo(r * 0.45, -r * 0.05)
+              ..lineTo(r * 1.15, -r * 0.7)
+              ..lineTo(r, r * 0.6)
+              ..close();
+            canvas.drawPath(crown, _fill(const Color(0xFFFFCE45), fade));
+            canvas.drawPath(crown, edge);
+          } else if (g.luck < 0.7) {
+            canvas.drawCircle(Offset.zero, r * 0.65, _fill(const Color(0xFFFFF6E6), fade));
+            canvas.drawCircle(Offset.zero, r * 0.65, edge);
+          } else {
+            canvas.drawPath(_star(r * (0.8 + 0.35 * sin(g.age * 9 + g.luck * 9))), _fill(const Color(0xFFFFF1B0), fade));
+          }
         case 'eclairs':
           canvas.rotate(side * 0.9);
           final bolt = Path()
@@ -168,15 +214,15 @@ class HookTrail {
     }
   }
 
-  /// L'arc-en-ciel est un ruban continu : six fils côte à côte qui ondulent et s'effacent.
-  static void _ribbon(Canvas canvas, List<_Grain> grains, bool still) {
+  /// Un ruban continu : des fils côte à côte qui ondulent et s'effacent (l'arc-en-ciel, et l'or du sillage royal).
+  static void _ribbon(Canvas canvas, List<_Grain> grains, List<Color> colors, bool still) {
     for (var i = 1; i < grains.length; i++) {
       final a = grains[i - 1], b = grains[i];
       if ((a.from - b.from).distance > 160 || a.from.dy < 0 || b.from.dy < 0) continue; // Départ différé, sortie de l'eau.
       final k = a.age / _life, fade = 1 - k * k;
-      for (var c = 0; c < _rainbow.length; c++) {
-        Offset at(_Grain g) => g.from + Offset((c - 2.5) * 2.4 + sin(g.age * 6) * 3 * g.age, still ? 0 : -48 * g.age);
-        canvas.drawLine(at(a), at(b), _stroke(_rainbow[c], fade * 0.9, 2.6, cap: StrokeCap.butt));
+      for (var c = 0; c < colors.length; c++) {
+        Offset at(_Grain g) => g.from + Offset((c - (colors.length - 1) / 2) * 2.4 + sin(g.age * 6) * 3 * g.age, still ? 0 : -48 * g.age);
+        canvas.drawLine(at(a), at(b), _stroke(colors[c], fade * 0.9, 2.6, cap: StrokeCap.butt));
       }
     }
   }

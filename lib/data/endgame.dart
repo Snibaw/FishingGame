@@ -855,6 +855,9 @@ enum Oath {
 }
 
 /// Habillages du bateau principal, gagnés par les succès et les défis. Rien à acheter, rien à perdre.
+/// `cent` des skins réservés à qui a tous les succès : l'ensemble du Souverain.
+const allSkin = '*';
+
 enum BoatSkin {
   classique(Tr('Le chalutier', 'The Trawler'), Tr('Le bateau de toujours', 'The good old boat'), SkinGoal.aucun, 0),
   pirate(Tr('Le pirate', 'The Pirate'), Tr('Ramasse 30 succès', 'Collect 30 achievements'), SkinGoal.succes, 30),
@@ -872,9 +875,18 @@ enum BoatSkin {
   canot(Tr('Le canot verni', 'The Varnished Canoe'), Tr('Gagne 3 étoiles contre 30 boss', 'Earn 3 stars against 30 bosses'), SkinGoal.boss3, 30),
   sousmarin(Tr('Le sous-marin jaune', 'The Yellow Submarine'), Tr('Descends 10 fois à plus de 2 000 m', 'Dive past 2,000 m 10 times'), SkinGoal.profondes, 10),
   canard(Tr('Le canard géant', 'The Giant Duck'), Tr('Réussis une prise parfaite 10 plongées de suite', 'Make a perfect catch 10 dives in a row'), SkinGoal.parfaites, 10),
-  arene(Tr('La galère du champion', 'The Champion Galley'), Tr('Enchaîne 64 boss au défilé, les quatre mers ajoutées', 'Beat 64 gauntlet bosses, all four seas added up'), SkinGoal.defileTotal, 64);
+  arene(Tr('La galère du champion', 'The Champion Galley'), Tr('Enchaîne 64 boss au défilé, les quatre mers ajoutées', 'Beat 64 gauntlet bosses, all four seas added up'), SkinGoal.defileTotal, 64),
+  compagnons(Tr('L\'arche des compagnons', 'The Companions\' Ark'), Tr('Succès « La fine équipe »', '“The Dream Team” achievement'), SkinGoal.aucun, 0, 'cent_compagnons'),
+  machoire(Tr('La mâchoire', 'The Jaws'), Tr('Succès « Au sommet de la chaîne »', '“Apex of the Apex” achievement'), SkinGoal.aucun, 0, 'cent_apex'),
+  ivoire(Tr('Le galion d\'ivoire', 'The Ivory Galleon'), Tr('Succès « Sans faute »', '“Flawless” achievement'), SkinGoal.aucun, 0, 'cent_etoiles'),
+  portFlottant(Tr('Le port flottant', 'The Floating Harbor'), Tr('Succès « Le port parfait »', '“The Perfect Harbor” achievement'), SkinGoal.aucun, 0, 'cent_port'),
+  koi(Tr('La carpe koï', 'The Koi'), Tr('Succès « Sur le bout des doigts »', '“Know Them by Heart” achievement'), SkinGoal.aucun, 0, 'cent_maitrise'),
+  souverain(Tr('Le Souverain des mers', 'The Sovereign of the Seas'), Tr('Ramasse tous les succès du jeu', 'Collect every achievement in the game'), SkinGoal.aucun, 0, allSkin);
 
-  const BoatSkin(this._label, this._how, this.goalKind, this.goal);
+  const BoatSkin(this._label, this._how, this.goalKind, this.goal, [this.cent]);
+
+  /// Skin du « 100 % » : le succès qui le donne, ou [allSkin]. Son objectif est celui du succès (`Player.centGoal`).
+  final String? cent;
   final Tr _label, _how;
   String get label => _label.text;
   String get how => _how.text;
@@ -915,9 +927,16 @@ enum CharSkin {
   bucheronne(Tr('La bûcheronne', 'The Lumberjack'), Tr('Livre 40 commandes au marchand', 'Fill 40 orders for the merchant'), kind: SkinGoal.livraisons, goal: 40),
   surfeur(Tr('Le surfeur', 'The Surfer'), Tr('Traverse 60 bancs de poissons sans rien toucher', 'Cross 60 schools of fish without touching any'), kind: SkinGoal.bancs, goal: 60),
   fillette(Tr('La petite à la bouée', 'The Girl with the Swim Ring'), Tr('Joue 7 jours différents', 'Play on 7 different days'), kind: SkinGoal.jours, goal: 7),
-  apneiste(Tr('L\'apnéiste', 'The Freediver'), Tr('Descends 30 fois à plus de 2 000 m', 'Dive past 2,000 m 30 times'), kind: SkinGoal.profondes, goal: 30);
+  apneiste(Tr('L\'apnéiste', 'The Freediver'), Tr('Descends 30 fois à plus de 2 000 m', 'Dive past 2,000 m 30 times'), kind: SkinGoal.profondes, goal: 30),
+  sirene(Tr('La sirène', 'The Mermaid'), Tr('Succès « Les couleurs de la mer »', '“Colors of the Sea” achievement'), cent: 'cent_variantes_0'),
+  chasseuse(Tr('La chasseuse préhistorique', 'The Prehistoric Huntress'), Tr('Succès « Les couleurs d\'antan »', '“Colors of the Past” achievement'), cent: 'cent_variantes_1'),
+  gardienne(Tr('La gardienne du feu', 'The Fire Keeper'), Tr('Succès « Les couleurs du feu »', '“Colors of Fire” achievement'), cent: 'cent_variantes_2'),
+  visiteur(Tr('Le visiteur des étoiles', 'The Star Visitor'), Tr('Succès « Les couleurs des astres »', '“Colors of the Stars” achievement'), cent: 'cent_variantes_3'),
+  atlante(Tr('La prêtresse d\'Atlantide', 'The Priestess of Atlantis'), Tr('Succès « Rien ne reste englouti »', '“Nothing Stays Sunken” achievement'), cent: 'cent_engloutis'),
+  roi(Tr('Le roi des mers', 'The Sea King'), Tr('Ramasse tous les succès du jeu', 'Collect every achievement in the game'), cent: allSkin);
 
-  const CharSkin(this._label, this._how, {this.kind = SkinGoal.aucun, this.goal = 0, this.boat});
+  const CharSkin(this._label, this._how, {this.kind = SkinGoal.aucun, this.goal = 0, this.boat, this.cent});
+  final String? cent;
   final Tr _label, _how;
   String get label => _label.text;
   String get how => boat == null ? _how.text : '${_how.text}${tr(' : ', ': ')}${boat!.how}';
@@ -955,9 +974,15 @@ enum HookSkin {
   devoreur(Tr('L\'étoile dévorée', 'The Devoured Star'), Tr('Offert avec le bateau du dévoreur', 'Comes with the Star Eater boat'), boat: BoatSkin.devoreur),
   amiral(Tr('La cloche de l\'amiral', 'The Admiral Bell'), Tr('Offert avec le navire amiral', 'Comes with the Flagship'), boat: BoatSkin.amiral),
   cristal(Tr('Le cristal', 'The Crystal'), Tr('Encourage un ami en direct 25 fois', 'Cheer a friend live 25 times'), kind: SkinGoal.bravos, goal: 25),
-  arcEnCiel(Tr('L\'arc-en-ciel', 'Rainbow'), Tr('Ouvre 10 coffres d\'équipage', 'Open 10 crew chests'), kind: SkinGoal.coffresEquipage, goal: 10);
+  arcEnCiel(Tr('L\'arc-en-ciel', 'Rainbow'), Tr('Ouvre 10 coffres d\'équipage', 'Open 10 crew chests'), kind: SkinGoal.coffresEquipage, goal: 10),
+  loupe(Tr('La loupe', 'The Magnifying Glass'), Tr('Succès « La mer au grand complet »', '“The Whole Sea” achievement'), cent: 'cent_especes'),
+  tentacule(Tr('Le tentacule', 'The Tentacle'), Tr('Succès « Aucun ne manque »', '“Not One Missing” achievement'), cent: 'cent_boss'),
+  planete(Tr('La planète', 'The Planet'), Tr('Succès « La tête dans les étoiles »', '“Head in the Stars” achievement'), cent: 'cent_constellations'),
+  hippocampe(Tr('L\'hippocampe', 'The Seahorse'), Tr('Succès « Le grand aquarium »', '“The Grand Aquarium” achievement'), cent: 'cent_aquarium'),
+  souverain(Tr('L\'hameçon du Souverain', 'The Sovereign Hook'), Tr('Ramasse tous les succès du jeu', 'Collect every achievement in the game'), cent: allSkin);
 
-  const HookSkin(this._label, this._how, {this.metric, this.bossWorld, this.goal = 0, this.boat, this.kind});
+  const HookSkin(this._label, this._how, {this.metric, this.bossWorld, this.goal = 0, this.boat, this.kind, this.cent});
+  final String? cent;
   final Tr _label, _how;
   String get label => _label.text;
 
@@ -996,9 +1021,14 @@ enum RodSkin {
   harpon(Tr('Le harpon d\'or', 'The Golden Harpoon'), Tr('Réussis 4 pêches au gros avec ton équipage', 'Win 4 big catches with your crew'), kind: SkinGoal.grosses, goal: 4),
   arcEnCiel(Tr('L\'arc-en-ciel', 'Rainbow'), Tr('Ouvre 10 coffres d\'équipage', 'Open 10 crew chests'), kind: SkinGoal.coffresEquipage, goal: 10),
   viking(Tr('Le dragon', 'The Dragon'), Tr('Offerte avec le drakkar', 'Comes with the Longship'), boat: BoatSkin.viking),
-  astral(Tr('L\'astrale', 'The Astral'), Tr('Offerte avec le bateau astral', 'Comes with the Astral boat'), boat: BoatSkin.astral);
+  astral(Tr('L\'astrale', 'The Astral'), Tr('Offerte avec le bateau astral', 'Comes with the Astral boat'), boat: BoatSkin.astral),
+  serment(Tr('La canne du serment', 'The Oath Rod'), Tr('Succès « Parole tenue »', '“Word Kept” achievement'), cent: 'cent_defis'),
+  bathyscaphe(Tr('La canne du bathyscaphe', 'The Bathyscaphe Rod'), Tr('Succès « Maître des abysses »', '“Master of the Abyss” achievement'), cent: 'cent_bathyscaphe'),
+  phare(Tr('La canne du phare', 'The Lighthouse Rod'), Tr('Succès « La ville monumentale »', '“The Monumental Town” achievement'), cent: 'cent_monuments'),
+  souverain(Tr('La canne du Souverain', 'The Sovereign Rod'), Tr('Ramasse tous les succès du jeu', 'Collect every achievement in the game'), cent: allSkin);
 
-  const RodSkin(this._label, this._how, {this.boat, this.kind, this.goal = 0});
+  const RodSkin(this._label, this._how, {this.boat, this.kind, this.goal = 0, this.cent});
+  final String? cent;
   final Tr _label, _how;
   String get label => _label.text;
   String get how => boat == null ? _how.text : '${_how.text}${tr(' : ', ': ')}${boat!.how}';
@@ -1015,7 +1045,7 @@ enum TrailSkin {
   eclairs(Tr('Les éclairs', 'Lightning'), Tr('Fais 40 ascensions', 'Ascend 40 times'), metric: AchMetric.ascensions, goal: 40),
   arcEnCiel(Tr('L\'arc-en-ciel', 'Rainbow'), Tr('Trouve 300 variantes différentes', 'Find 300 different variants'), metric: AchMetric.variantes, goal: 300),
   pieces(Tr('Les pièces d\'or', 'Gold Coins'), Tr('Atteins le niveau 5 000', 'Reach level 5,000'), metric: AchMetric.niveau, goal: 5000),
-  confettis(Tr('Les confettis', 'Confetti'), Tr('Ramasse tous les succès', 'Collect every achievement'), allAchievements: true),
+  confettis(Tr('Les confettis', 'Confetti'), Tr('Ramasse 66 succès', 'Collect 66 achievements'), kind: SkinGoal.succes, goal: 66),
   plancton(Tr('Le plancton lumineux', 'Glowing Plankton'), Tr('Attrape les 5 mutations sur 20 espèces', 'Catch all 5 mutations on 20 species'), kind: SkinGoal.mutations, goal: 20),
   flocons(Tr('Les flocons', 'Snowflakes'), Tr('Fais 1 500 plongées', 'Do 1,500 dives'), kind: SkinGoal.plongees, goal: 1500),
   braises(Tr('Les braises', 'Embers'), Tr('Pêche un poisson de 20 m', 'Catch a 20 m fish'), kind: SkinGoal.geant, goal: 2000),
@@ -1027,9 +1057,12 @@ enum TrailSkin {
   meduses(Tr('Les petites méduses', 'Little Jellyfish'), Tr('Traverse 100 bancs de poissons sans rien toucher', 'Cross 100 schools of fish without touching any'),
       kind: SkinGoal.bancs, goal: 100),
   lauriers(Tr('Les lauriers', 'Laurels'), Tr('Enchaîne 32 boss au défilé, les mers ajoutées', 'Beat 32 gauntlet bosses, all seas added up'),
-      kind: SkinGoal.defileTotal, goal: 32);
+      kind: SkinGoal.defileTotal, goal: 32),
+  mille(Tr('Le banc de mille couleurs', 'The Thousand Colors Shoal'), Tr('Succès « Toutes les couleurs »', '“Every Color” achievement'), cent: 'cent_variantes'),
+  metamorphose(Tr('La métamorphose', 'Metamorphosis'), Tr('Succès « Le cabinet de curiosités »', '“Cabinet of Curiosities” achievement'), cent: 'cent_mutations'),
+  souverain(Tr('Le sillage royal', 'The Royal Wake'), Tr('Ramasse tous les succès du jeu', 'Collect every achievement in the game'), cent: allSkin);
 
-  const TrailSkin(this._label, this._how, {this.metric, this.goal = 0, this.kind, this.allAchievements = false});
+  const TrailSkin(this._label, this._how, {this.metric, this.goal = 0, this.kind, this.cent});
   final Tr _label, _how;
   String get label => _label.text;
   String get how => _how.text;
@@ -1037,27 +1070,27 @@ enum TrailSkin {
   final int goal;
 
   final SkinGoal? kind;
-  final bool allAchievements;
+  final String? cent;
 }
 
 /// Ordre d'affichage des skins, du plus simple au plus dur (celui d'origine d'abord). Ne change que l'écran : la
 /// sauvegarde retient les skins par leur nom.
 const boatSkinOrder = <BoatSkin>[
   .classique, .pirate, .banquise, .radeau, .equipage, .mediterraneen, .sousmarin, .epave, .canot, .canard, .volcan, .amiral, .devoreur,
-  .viking, .astral, .arene,
+  .viking, .astral, .arene, .portFlottant, .ivoire, .machoire, .koi, .compagnons, .souverain,
 ];
 const charSkinOrder = <CharSkin>[
   .classique, .fillette, .pirate, .banquise, .grenouille, .ado, .loutre, .grandMere, .manchot, .cire, .forbanne, .surfeur,
   .cuisinier, .viking, .bucheronne, .scaphandrier, .chevalier, .robot, .apneiste, .squelette, .volcan, .ninja, .championne,
-  .astronaute, .chat, .astral,
+  .astronaute, .chat, .astral, .atlante, .sirene, .chasseuse, .gardienne, .visiteur, .roi,
 ];
 const hookSkinOrder = <HookSkin>[
   .classique, .bambou, .champion, .corail, .prehistorique, .radeau, .mecanique, .pirate, .banquise, .mediterraneen, .abysses, .cristal,
-  .or, .epave, .arete, .quatreDefis, .ancre, .equipage, .bonbon, .arcEnCiel, .requin, .volcan, .amiral, .devoreur, .viking, .astral,
+  .or, .epave, .arete, .quatreDefis, .ancre, .equipage, .bonbon, .arcEnCiel, .requin, .volcan, .amiral, .devoreur, .viking, .astral, .loupe, .tentacule, .planete, .hippocampe, .souverain,
 ];
 const trailSkinOrder = <TrailSkin>[
   .classique, .aucune, .equipage, .coeurs, .lauriers, .notes, .meduses, .braises, .savon, .flocons, .eclairs, .pieces, .arcEnCiel, .plancton,
-  .etoiles, .confettis,
+  .etoiles, .confettis, .mille, .metamorphose, .souverain,
 ];
 
 /// [values] rangées comme dans [order] ; un skin oublié dans la liste passe à la fin.
