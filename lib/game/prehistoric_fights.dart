@@ -271,8 +271,8 @@ abstract class _HuntFight implements _Fight {
       );
     }
     g._text(canvas, _totalPhases > 1 ? 'Phase $p' : 'Capture', Offset(bar.center.dx, bar.top + 1), size: 12.5, outline: true, center: true);
-    // Pendant l'écran de la consigne, c'est elle qui monte jusqu'ici.
-    if (g._brief == null) g._text(canvas, _hint, Offset(w / 2, _BossFight.hintTop), size: _BossFight.hintSize, bold: true, outline: true, center: true, maxWidth: w - 40);
+    // Pendant l'écran noir de la consigne, c'est elle qui monte jusqu'ici.
+    if (g._brief?.live ?? true) g._text(canvas, _hint, Offset(w / 2, _BossFight.hintTop), size: _BossFight.hintSize, bold: true, outline: true, center: true, maxWidth: w - 40);
   }
 
   @override

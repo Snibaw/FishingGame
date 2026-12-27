@@ -1033,7 +1033,7 @@ class _BossFight implements _Fight {
       }
       g._text(canvas, tr('Colère', 'Anger'), Offset(w / 2, bar.bottom + 74), size: 12.5, outline: true, center: true);
     }
-    if (g._brief == null && g.prologueEnd == null && tuto == 0) {
+    if ((g._brief?.live ?? true) && g.prologueEnd == null && tuto == 0) {
       g._text(canvas, brief, Offset(w / 2, hintTop), size: hintSize, bold: true, outline: true, center: true, maxWidth: w - 40);
     }
     if (comboMult > 1) {

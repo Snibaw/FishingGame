@@ -196,9 +196,10 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   combat d'aperçu contre le Léviathan (un cercle à la fois, impossible à perdre) ; la ligne casse avant la prise. Rien
   n'est gagné ni compté. « Passer » est toujours là. Une partie déjà commencée ne le voit pas
   d’elle-même ; on le revoit depuis les réglages, sans rien changer à la partie.
-- **Consigne avant un combat (`lib/game/boss_brief.dart`, 27/12) :** écran noir avec une seule phrase (une dizaine de
-  mots, le geste d'abord), rien ne tourne avant le toucher, puis la phrase monte sous la jauge de capture. Déjà lue : tout
-  va plus vite. Elle remplace les cartes d'explication et le « appuie pour commencer » des combats. Contre les orques, la
+- **Consigne avant un combat (`lib/game/boss_brief.dart`, 27/12) :** la première fois, écran noir
+  avec une seule phrase (une dizaine de mots, le geste d'abord), puis au toucher la phrase monte sous la jauge de capture.
+  Déjà lue : pas de noir (Romain : cela casse l'immersion), le jeu figé, la phrase sous la jauge et « Touche pour
+  lancer ». Dans les deux cas rien n'avance avant le toucher. Elle remplace les cartes d'explication et le « appuie pour commencer » des combats. Contre les orques, la
   première fois (et à l'entraînement), trois essais sans danger pour reconnaître le leurre. À plusieurs, rien n'attend :
   la phrase est seulement sous la jauge.
 - **Combats de boss :** cinq paliers par monde (`bossTier`), une mécanique par palier, une surprise par boss. Mer :
