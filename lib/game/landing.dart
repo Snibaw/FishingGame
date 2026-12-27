@@ -98,7 +98,10 @@ extension Landing on DiveGame {
       final f = caughtFish[i];
       final deckLength = f.s.boss ? min(w * .46, 190.0) : min(f.len * 1.4, 120.0) * shrink;
       final jump = _jump + i * _stagger(n, .09, .45), down = _down + i * _stagger(n, .12, .6);
-      final hang = Offset(tip.dx + (i - (n - 1) / 2) * _stagger(n, 7, 42), water + 6 + deckLength * .42 + i * _stagger(n, 16, 80));
+      // Le boss de la Ligne jumelle part de son hameçon à lui.
+      final hang = f == _trophy
+          ? Offset(twinHook.dx, twinHook.dy - camY + deckLength * .42)
+          : Offset(tip.dx + (i - (n - 1) / 2) * _stagger(n, 7, 42), water + 6 + deckLength * .42 + i * _stagger(n, 16, 80));
       final deck = n > 6
           ? Offset(boatX - 75 + i * 150 / (n - 1), water + boatBob - 46 - i % 3 * 14)
           : Offset(boatX + 45 - n * 20 + i * 30, water + boatBob - 46 - i * 8);

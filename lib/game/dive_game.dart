@@ -3139,11 +3139,18 @@ class DiveGame extends FlameGame {
 
   void _drawTwin(Canvas canvas) {
     if (stats.cards.twinBoost <= 0) return;
+    final f = _trophy;
+    // Pendant la prise d'un boss, c'est l'animation qui le dessine.
+    final hung = f != null && _boss is! _LandFight && caughtFish.contains(f) && !_inBubble(f);
+    // À l'arrivée sur le bateau aussi : sans quoi il resterait en double à l'hameçon. Le sac du Filet titan ne le
+    // contient pas : il n'en sort que si c'est la belle prise.
+    final carried = _landing && hung && (!_netBag || _landStar >= 0 && caughtFish[_landStar] == f);
+    // L'hameçon s'efface au décollage, comme le premier.
+    if (_landing && _landT >= Landing._jump && (!hung || carried)) return;
     final at = twinHook;
     canvas.drawLine(Offset(hookX, hookY - 26), Offset(at.dx, at.dy - 14), Paint()..color = const Color(0x99FFE9A8)..strokeWidth = 1.2);
     _drawHook(canvas, at, alpha: 0.85);
-    // Pendant la prise, c'est l'animation qui le dessine.
-    if (_trophy case final f? when _boss is! _LandFight && caughtFish.contains(f) && !_inBubble(f)) _drawHung(canvas, f, at, _trophyLength);
+    if (hung && !carried) _drawHung(canvas, f!, at, _trophyLength);
   }
 
   /// Attend la prochaine image : le combo est compté pendant qu'on parcourt les poissons.
