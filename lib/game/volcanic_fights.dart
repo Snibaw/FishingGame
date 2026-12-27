@@ -570,9 +570,9 @@ class _VolcanicReverseRingFight extends _HuntFight {
     final apex = g.stats.apexMode;
     capture = 0.0;
     _goalHits = (((bossRank(fish.s) >= 7 ? 22 : 18) + (apex ? 2 : 0)) * _stamina).round();
-    _maxTimer = (apex ? 37.0 : 40.0) * _stamina * (_mild ? 1.15 : 1);
+    _maxTimer = (apex ? 37.0 : 40.0) * _stamina * (_first ? 1.15 : 1);
     _timer = _maxTimer;
-    _baseSpeed = (_mild ? 0.9 : 1) * (0.42 + ((bossRank(fish.s) - 6) / 2).clamp(0.0, 1.0) * 0.10) * (apex ? 1.32 : 1.0);
+    _baseSpeed = (_first ? 0.9 : 1) * (0.42 + ((bossRank(fish.s) - 6) / 2).clamp(0.0, 1.0) * 0.10) * (apex ? 1.32 : 1.0);
     _speed = _baseSpeed;
     _zoneStart = 0.48;
     _fake = 0.2;
@@ -593,14 +593,14 @@ class _VolcanicReverseRingFight extends _HuntFight {
   int _lastPhase = 1;
   bool _armed = false;
 
-  /// Surprise du boss : l'hydre n'a que l'inversion, pour l'apprendre. Le kraken y ajoute une deuxième aiguille qui ne
-  /// compte pas (elles échangent à chaque touche), Ignis une fausse zone rouge qui brûle.
-  bool get _twin => fish.s.id == 'boss_kraken_lave';
+  /// Surprise du boss : l'hydre n'a que l'inversion, pour l'apprendre. La zone du kraken glisse pendant qu'on vise,
+  /// Ignis a une fausse zone rouge qui brûle.
+  bool get _slide => fish.s.id == 'boss_kraken_lave';
   bool get _burn => fish.s.id == 'boss_ignis_leviathan';
 
-  /// Les deux premiers : aiguille un peu moins rapide et zone plus large.
-  bool get _mild => _twin || fish.s.id == 'boss_hydre_soufre';
-  double _other = 0.5, _fake = 0;
+  /// Le premier des trois : aiguille un peu moins rapide, zone plus large et chrono plus long.
+  bool get _first => fish.s.id == 'boss_hydre_soufre';
+  double _fake = 0;
 
   @override
   Offset? ideal() {
@@ -614,7 +614,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
 
   double get _zoneWidth {
     final startW = (g.stats.thermalZone * (_apex ? 0.54 : 0.72)).clamp(0.14, 0.23);
-    return (startW - _hits / _stamina * (_apex ? 0.0075 : 0.007)).clamp(_apex ? 0.052 : 0.062, 0.23) * (_mild ? 1.2 : 1);
+    return (startW - _hits / _stamina * (_apex ? 0.0075 : 0.007)).clamp(_apex ? 0.052 : 0.062, 0.23) * (_first ? 1.2 : 1);
   }
 
   /// Trois cassures en zigzag à travers l'anneau.
@@ -682,7 +682,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
       return;
     }
     _pos = ((_pos + _dir * _speed * dt) % 1.0 + 1.0) % 1.0;
-    _other = ((_other - _dir * _speed * 0.8 * dt) % 1.0 + 1.0) % 1.0;
+    if (_slide) _zoneStart = (_zoneStart + sin(t * 0.9) * 0.16 * dt) % 1.0;
     if (capture >= 1) _checkEnd();
   }
 
@@ -716,13 +716,6 @@ class _VolcanicReverseRingFight extends _HuntFight {
       final done = _hits * g.coopGain >= _goalHits;
       _gain(0, done ? tr('Vaincu !', 'Beaten!') : tr('Revers !', 'Reversed!'), Offset(g.size.x / 2, g.size.y * 0.36));
       if (!done) _teleportZone();
-      if (_twin) {
-        // L'autre tête prend le relais, d'où elle se trouve.
-        final mine = _pos;
-        _pos = _other;
-        _other = mine;
-        if (!done) _teleportZone();
-      }
     } else {
       errors++;
       _timer = max(0, _timer - (burnt ? 4.5 : 3.0));
@@ -765,13 +758,6 @@ class _VolcanicReverseRingFight extends _HuntFight {
       _drawCracks(canvas, c, r, startBase + _fake * 2 * pi, _zoneWidth * 2 * pi);
     }
     canvas.drawArc(rect, startBase + _zoneStart * 2 * pi, _zoneWidth * 2 * pi, false, _flash > 0 ? (gold..color = const Color(0xFFFFFFFF)) : gold);
-    if (_twin) {
-      // L'aiguille de l'autre tête : éteinte, elle ne compte pas encore.
-      final a = startBase + _other * 2 * pi;
-      final q = c + Offset(cos(a) * r, sin(a) * r);
-      canvas.drawCircle(q, 13, Paint()..color = const Color(0xFF6D5A55));
-      canvas.drawCircle(q, 7, Paint()..color = const Color(0xFF3B2A27));
-    }
     // Traînée indiquant le sens actuel.
     final tailLen = 0.13 * _dir;
     canvas.drawArc(

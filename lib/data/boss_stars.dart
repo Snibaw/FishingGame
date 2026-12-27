@@ -152,7 +152,7 @@ const bossPar = <String, int>{
   'boss_golem_orichalque': 31,
   'boss_requin_obsidienne': 27,
   'boss_hydre_soufre': 28,
-  'boss_kraken_lave': 28,
+  'boss_kraken_lave': 27,
   'boss_ignis_leviathan': 27,
   'boss_crabe_yeti_ab': 31,
   'boss_cerbere_cheminees': 28,
