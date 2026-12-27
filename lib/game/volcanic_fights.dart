@@ -570,12 +570,11 @@ class _VolcanicReverseRingFight extends _HuntFight {
     final apex = g.stats.apexMode;
     capture = 0.0;
     _goalHits = (((bossRank(fish.s) >= 7 ? 22 : 18) + (apex ? 2 : 0)) * _stamina).round();
-    _maxTimer = (apex ? 37.0 : 40.0) * _stamina * (_first ? 1.15 : 1);
+    _maxTimer = (apex ? 37.0 : 40.0) * _stamina * 1.15;
     _timer = _maxTimer;
-    _baseSpeed = (_first ? 0.9 : 1) * (0.42 + ((bossRank(fish.s) - 6) / 2).clamp(0.0, 1.0) * 0.10) * (apex ? 1.32 : 1.0);
+    _baseSpeed = 0.9 * (0.42 + ((bossRank(fish.s) - 6) / 2).clamp(0.0, 1.0) * 0.10) * (apex ? 1.32 : 1.0);
     _speed = _baseSpeed;
     _zoneStart = 0.48;
-    _fake = 0.2;
   }
 
   late final int _goalHits;
@@ -594,13 +593,10 @@ class _VolcanicReverseRingFight extends _HuntFight {
   bool _armed = false;
 
   /// Surprise du boss : l'hydre n'a que l'inversion, pour l'apprendre. La zone du kraken glisse pendant qu'on vise,
-  /// Ignis a une fausse zone rouge qui brûle.
+  /// Ignis a une deuxième aiguille qui ne compte pas : elles échangent leur rôle à chaque touche.
   bool get _slide => fish.s.id == 'boss_kraken_lave';
-  bool get _burn => fish.s.id == 'boss_ignis_leviathan';
-
-  /// Le premier des trois : aiguille un peu moins rapide, zone plus large et chrono plus long.
-  bool get _first => fish.s.id == 'boss_hydre_soufre';
-  double _fake = 0;
+  bool get _twin => fish.s.id == 'boss_ignis_leviathan';
+  double _other = 0.5;
 
   @override
   Offset? ideal() {
@@ -614,25 +610,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
 
   double get _zoneWidth {
     final startW = (g.stats.thermalZone * (_apex ? 0.54 : 0.72)).clamp(0.14, 0.23);
-    return (startW - _hits / _stamina * (_apex ? 0.0075 : 0.007)).clamp(_apex ? 0.052 : 0.062, 0.23) * (_first ? 1.2 : 1);
-  }
-
-  /// Trois cassures en zigzag à travers l'anneau.
-  void _drawCracks(Canvas canvas, Offset c, double r, double from, double sweep) {
-    Offset at(double a, double d) => c + Offset(cos(a), sin(a)) * (r + d);
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..strokeJoin = StrokeJoin.round
-      ..color = const Color(0xFF26120E);
-    for (final k in const [0.18, 0.5, 0.82]) {
-      final a = from + sweep * k;
-      canvas.drawPath(
-          Path()
-            ..addPolygon([at(a - 0.02, -13), at(a + 0.035, -4), at(a - 0.03, 3), at(a + 0.025, 13)], false)
-            ..addPolygon([at(a + 0.035, -4), at(a + 0.075, 1)], false),
-          paint);
-    }
+    return (startW - _hits / _stamina * (_apex ? 0.0075 : 0.007)).clamp(_apex ? 0.052 : 0.062, 0.23) * (_twin ? 1.15 : 1.2);
   }
 
   /// Téléporte instantanément la zone dorée à un tout autre endroit du cercle (loin de l'ancienne et de l'aiguille).
@@ -647,8 +625,6 @@ class _VolcanicReverseRingFight extends _HuntFight {
       final distPos = min(dPos, 1.0 - dPos);
       if (distOld >= 0.28 && distPos >= 0.24) {
         _zoneStart = candidate;
-        // La fausse zone se met du côté d'où vient l'aiguille : on la croise avant la bonne.
-        _fake = (candidate - _dir * (_zoneWidth + 0.09) + 1) % 1.0;
         return;
       }
     }
@@ -682,6 +658,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
       return;
     }
     _pos = ((_pos + _dir * _speed * dt) % 1.0 + 1.0) % 1.0;
+    _other = ((_other - _dir * _speed * 0.8 * dt) % 1.0 + 1.0) % 1.0;
     if (_slide) _zoneStart = (_zoneStart + sin(t * 0.9) * 0.16 * dt) % 1.0;
     if (capture >= 1) _checkEnd();
   }
@@ -702,7 +679,6 @@ class _VolcanicReverseRingFight extends _HuntFight {
     // Inversion du sens à chaque appui, plus vite à mesure que la barre monte.
     _dir = -_dir;
     _speed = min(1.22, _baseSpeed + _hits / _stamina * (_apex ? 0.018 : 0.022));
-    final burnt = _burn && _inArc(_pos, _fake, _zoneWidth);
     if (good) {
       _hits++;
       _flash = 1.0;
@@ -715,16 +691,25 @@ class _VolcanicReverseRingFight extends _HuntFight {
       }
       final done = _hits * g.coopGain >= _goalHits;
       _gain(0, done ? tr('Vaincu !', 'Beaten!') : tr('Revers !', 'Reversed!'), Offset(g.size.x / 2, g.size.y * 0.36));
+      if (_twin) {
+        // L'autre aiguille prend le relais, d'où elle se trouve.
+        final mine = _pos;
+        _pos = _other;
+        _other = mine;
+      }
+      // Un seul saut, après l'échange : la zone ne peut pas retomber à son ancienne place.
       if (!done) _teleportZone();
     } else {
       errors++;
-      _timer = max(0, _timer - (burnt ? 4.5 : 3.0));
+      _timer = max(0, _timer - 3.0);
       // La barre de capture reflète strictement _hits / _goalHits (ne baisse pas sur une erreur).
       shake = 0.4;
       g.flash = max(g.flash, 0.25);
-      g._floaters.add(_Floater(burnt ? tr('Brûlé ! -4,5s', 'Burnt! -4.5s') : tr('Raté ! -3,0s', 'Missed! -3.0s'), g.hookX, g.hookY - 30, const Color(0xFFFF5252), big: true));
+      g._floaters.add(_Floater(tr('Raté ! -3,0s', 'Missed! -3.0s'), g.hookX, g.hookY - 30, const Color(0xFFFF5252), big: true));
       Feel.heavy();
       Feel.play(Sfx.rebond);
+      // La zone change de place à chaque appui, raté compris.
+      _teleportZone();
     }
   }
 
@@ -747,17 +732,20 @@ class _VolcanicReverseRingFight extends _HuntFight {
         ..color = _phase >= 3 ? const Color(0xCC4A0E0E) : const Color(0xCC26120E),
     );
     const startBase = -pi / 2;
-    // Zone mobile dorée. Ignis en pose une fausse, de la même couleur : seules ses fêlures la trahissent.
+    // Zone mobile dorée.
     final gold = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 24
       ..strokeCap = StrokeCap.round
       ..color = _phase >= 3 ? const Color(0xFFFF6D00) : const Color(0xFFFFD54F);
-    if (_burn) {
-      canvas.drawArc(rect, startBase + _fake * 2 * pi, _zoneWidth * 2 * pi, false, gold);
-      _drawCracks(canvas, c, r, startBase + _fake * 2 * pi, _zoneWidth * 2 * pi);
-    }
     canvas.drawArc(rect, startBase + _zoneStart * 2 * pi, _zoneWidth * 2 * pi, false, _flash > 0 ? (gold..color = const Color(0xFFFFFFFF)) : gold);
+    if (_twin) {
+      // La deuxième aiguille : éteinte, elle ne compte pas encore.
+      final a = startBase + _other * 2 * pi;
+      final q = c + Offset(cos(a) * r, sin(a) * r);
+      canvas.drawCircle(q, 13, Paint()..color = const Color(0xFF6D5A55));
+      canvas.drawCircle(q, 7, Paint()..color = const Color(0xFF3B2A27));
+    }
     // Traînée indiquant le sens actuel.
     final tailLen = 0.13 * _dir;
     canvas.drawArc(
@@ -789,6 +777,6 @@ class _VolcanicReverseRingFight extends _HuntFight {
           ? const Color(0xFFFFFFFF)
           : (_dir > 0 ? const Color(0xFF81D4FA) : const Color(0xFFFF80AB)),
     );
-    _drawBar(canvas, w, _burn ? tr('La zone fêlée est un leurre : elle brûle !', 'The cracked zone is a decoy: it burns!') : tr('Cible mobile - chaque clic inverse le sens', 'Moving target - each tap reverses direction'));
+    _drawBar(canvas, w, _twin ? tr('L\'aiguille grise ne compte pas encore', 'The grey needle doesn\'t count yet') : tr('Cible mobile - chaque clic inverse le sens', 'Moving target - each tap reverses direction'));
   }
 }
