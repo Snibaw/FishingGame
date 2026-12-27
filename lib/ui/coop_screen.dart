@@ -1080,13 +1080,20 @@ class _CoopViewState extends State<CoopView> with SingleTickerProviderStateMixin
       (final n, final of) => '$n/$of',
     };
     final style = _light.copyWith(fontSize: 13);
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Container(width: 11, height: 11, decoration: BoxDecoration(color: coopColors[i], shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5))),
-      const SizedBox(width: 4),
-      Flexible(child: Text(i == run.me ? tr('Toi', 'You') : run.names[i], maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: style)),
-      if (score != null) Text(tr(' : $score', ': $score'), style: style),
-      const SizedBox(width: 6),
-    ]);
+    // Le score ne dépasse jamais sa moitié de ligne : sur un très petit écran, il rétrécit.
+    return LayoutBuilder(
+      builder: (_, box) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 11, height: 11, decoration: BoxDecoration(color: coopColors[i], shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5))),
+        const SizedBox(width: 4),
+        Flexible(child: Text(i == run.me ? tr('Toi', 'You') : run.names[i], maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: style)),
+        if (score != null)
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: max(0, box.maxWidth - 21)),
+            child: FittedBox(fit: BoxFit.scaleDown, child: Text(tr(' : $score', ': $score'), style: style)),
+          ),
+        const SizedBox(width: 6),
+      ]),
+    );
   }
 
   Widget _top() {
