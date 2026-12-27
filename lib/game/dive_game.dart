@@ -4585,7 +4585,7 @@ class DiveGame extends FlameGame {
         ),
       'astral_fronde' => (
           tr('La fronde', 'The slingshot'),
-          tr('Tourne le doigt autour du trou noir\npour prendre de la vitesse, puis lâche\nquand la ligne passe sur le boss !', 'Circle the black hole with your finger\nto gain speed, then let go\nwhen the line crosses the boss!')
+          tr('Tourne le doigt autour du trou noir\npour prendre de la vitesse, puis lâche\nquand la ligne passe sur le boss !\nÀ mi-combat, tourne à toute vitesse.', 'Circle the black hole with your finger\nto gain speed, then let go\nwhen the line crosses the boss!\nHalfway through, spin flat out.')
         ),
       'astral_memoire' => (
           tr('La constellation de mémoire', 'Constellation from memory'),

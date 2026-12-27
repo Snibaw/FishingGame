@@ -267,11 +267,14 @@ class _DriftFight extends _StarFight {
 }
 
 /// Monde 4, troisième palier : la fronde. On fait tourner le doigt autour du trou noir pour prendre de la vitesse,
-/// puis on lâche quand la ligne de tir passe sur le boss, qui nage en haut de l'écran et file dès qu'il est touché.
-/// Le trou noir du calmar quasar crache un jet à éviter, la baleine demande de changer de sens à chaque tour.
+/// puis on lâche quand la ligne de tir passe sur le boss, qui nage au hasard en haut de l'écran et file dès qu'il est
+/// touché. Le trou noir du calmar quasar crache un jet à éviter, la baleine demande de changer de sens à chaque tour.
+/// À mi-barre, le tourbillon : annoncé, puis deux secondes à tourner le plus vite possible, chaque tour remplit la
+/// barre. La fronde reprend ensuite, annoncée elle aussi, contre un boss plus nerveux.
 class _SlingFight extends _StarFight {
   _SlingFight(super.g, super.fish) {
     _pos = _hole + Offset(0, _radius);
+    _swimAhead();
   }
 
   int get _kind => (bossRank(fish.s) - 7).clamp(0, 2);
@@ -300,11 +303,76 @@ class _SlingFight extends _StarFight {
   /// En Apex, seule l'ancre compte : la carte Stabilisateur n'aide pas.
   double get _grip => (1 + 0.4 * (_isApex ? 1 - (1 - g.stats.gravityControl) / (1 - g.stats.cards.gravityGuard) : g.stats.gravityControl)) * (_isApex ? 0.85 : 1);
 
-  double get _bossSpeed => (0.46 + 0.035 * _ramp(6)) * (_isApex ? 1.12 : 1);
+  /// Gain d'un boulet qui touche (avant l'endurance du boss).
+  static const _hitGain = 0.19;
+
+  /// Barre à laquelle le tourbillon se déclenche, sa durée, et ce que rapporte chaque tour (10 tours : un quart).
+  static const _spinAt = 0.5, _spinTime = 2.0, _turnGain = 0.025;
+  static const _warnSpin = 2.4, _warnBack = 1.8;
+
+  /// Où en est le combat : la fronde, l'annonce, le tourbillon, l'annonce du retour, puis la fronde finale.
+  int _stage = 0;
+  double _clock = 0, _turns = 0, _spinWon = 0;
+
+  /// Pendant le tourbillon, pour chaque doigt : sa direction, ce qu'il a tourné dans son sens et le plus loin atteint.
+  final Map<String, double> _aim = {}, _wound = {}, _peak = {};
+
+  bool get _sling => _stage == 0 || _stage == 4;
+  bool get _warning => _stage == 1 || _stage == 3;
+
+  @override
+  bool get _midRound => _stage == 2;
+
+  @override
+  int get _currentPhase => _stage == 0 ? 1 : (_stage < 3 ? 2 : 3);
+
+  @override
+  int get _totalPhases => 3;
+
+  /// Sa nage : des courbes tirées au hasard (départ, point qui les tord, arrivée, en parts de sa zone), préparées à
+  /// l'avance pour que la ligne de tir sache où il va. Il glisse, fonce, fait de grandes boucles ou feinte.
+  final List<({Offset a, Offset via, Offset b, double start, double span})> _swim = [];
+
+  double get _rate => (1 + 0.06 * _ramp(6)) * (_isApex ? 1.12 : 1) * (_stage >= 3 ? 1.12 : 1) * (_kind == 0 ? 0.9 : 1);
+
+  /// Sa zone : de -1 à 1 dans les deux sens.
+  Offset _place(Offset p) => Offset(g.size.x / 2 + p.dx * g.size.x * 0.37, g.size.y * 0.31 + p.dy * g.size.y * 0.085);
+
+  void _swimAhead() {
+    final r = g.fightRng;
+    Offset any() => Offset(r.nextDouble() * 2 - 1, r.nextDouble() * 2 - 1);
+    while (_swim.isEmpty || _swim.last.start + _swim.last.span < _bossT + 5) {
+      final from = _swim.isEmpty ? Offset.zero : _swim.last.b;
+      var to = any();
+      for (var i = 0; i < 8 && (to.dx - from.dx).abs() < 0.6; i++) {
+        to = any();
+      }
+      var via = Offset.lerp(from, to, 0.5)!;
+      var pace = 0.8;
+      switch (r.nextInt(4)) {
+        case 0: // Il fonce tout droit.
+          pace = 1.7;
+        case 1: // Il feinte : il part d'un côté et revient presque d'où il vient.
+          to = Offset((from.dx + (r.nextDouble() - 0.5) * 0.5).clamp(-1.0, 1.0), to.dy);
+          via = Offset(from.dx > 0 ? -1.6 : 1.6, any().dy);
+          pace = 1.25;
+        case 2: // Une grande boucle.
+          via = any() * 1.3;
+          pace = 1.05;
+      }
+      final length = (_place(via) - _place(from)).distance + (_place(to) - _place(via)).distance;
+      _swim.add((a: from, via: via, b: to, start: _swim.isEmpty ? 0 : _swim.last.start + _swim.last.span, span: max(0.35, length / (g.size.x * 0.34 * pace))));
+    }
+    while (_swim.first.start + _swim.first.span < _bossT - 1) {
+      _swim.removeAt(0);
+    }
+  }
 
   Offset _bossAt([double ahead = 0]) {
-    final a = _bossT + ahead * _bossSpeed;
-    return Offset(g.size.x / 2 + sin(a * 2.1) * g.size.x * 0.37, g.size.y * 0.31 + sin(a * 3.3) * g.size.y * 0.085);
+    final at = _bossT + ahead * _rate;
+    final s = _swim.firstWhere((s) => at < s.start + s.span, orElse: () => _swim.last);
+    final k = ((at - s.start) / s.span).clamp(0.0, 1.0);
+    return _place(Offset.lerp(Offset.lerp(s.a, s.via, k), Offset.lerp(s.via, s.b, k), k)!);
   }
 
   double get _bossLen => min(g.size.x * 0.27, 108);
@@ -321,6 +389,22 @@ class _SlingFight extends _StarFight {
   @override
   void onSecondChance() => _reset();
 
+  /// Change d'étape en le faisant bien voir : rien ne compte tant que l'annonce dure.
+  void _warn(int stage, double seconds) {
+    _stage = stage;
+    _clock = seconds;
+    _reset();
+    _jetT = -1.8;
+    Feel.heavy();
+    Feel.play(Sfx.ferre);
+  }
+
+  /// L'hameçon revient à son orbite en glissant, sans sauter.
+  void _orbit(double dt) {
+    final away = _hole + Offset(cos(_angle), sin(_angle)) * _radius - _pos;
+    _pos += away.distance < 40 ? away : away / away.distance * min(away.distance, 1500 * dt);
+  }
+
   void _reset() {
     _power = 0;
     _turned = 0;
@@ -333,8 +417,33 @@ class _SlingFight extends _StarFight {
     _tick(dt);
     final dash = min(_flee, dt * 4.5);
     _flee -= dash;
-    _bossT += dt * _bossSpeed + dash;
+    _bossT += dt * _rate + dash;
+    _swimAhead();
     if (_rest > 0) _rest -= dt;
+    if (_stage == 0 && _shot == null && capture >= _spinAt && capture < 1) _warn(1, _warnSpin);
+    if (!_sling) {
+      _clock -= dt;
+      if (_clock <= 0) {
+        if (_stage == 1) {
+          _stage = 2;
+          _clock = _spinTime;
+          _aim.clear();
+          _wound.clear();
+          _peak.clear();
+          Feel.heavy();
+          Feel.play(Sfx.esquive);
+        } else if (_stage == 2) {
+          _warn(3, _warnBack);
+        } else {
+          _stage = 4;
+          _turned = 0;
+          _want = 1;
+        }
+      }
+      _orbit(dt);
+      _checkEnd();
+      return;
+    }
     // Le jet vit sa vie : toucher le boss ne l'éteint pas.
     if (_kind == 0) _updateJet(dt);
     final shot = _shot;
@@ -343,7 +452,7 @@ class _SlingFight extends _StarFight {
       _pos += shot * 1500 * dt;
       if (_flee <= 0 && (_pos - _bossAt()).distance < _bossLen * 0.45) {
         g.flash = 0.4;
-        _gain(0.145, tr('Percuté !', 'Direct hit!'), _bossAt());
+        _gain(_hitGain, tr('Percuté !', 'Direct hit!'), _bossAt());
         Feel.heavy();
         Feel.play(Sfx.ferre);
         _flee = 1.1 + g.fightRng.nextDouble() * 0.9;
@@ -395,10 +504,7 @@ class _SlingFight extends _StarFight {
         Feel.medium();
       }
     }
-    // Il revient à son orbite en glissant, sans sauter.
-    final spot = _hole + Offset(cos(_angle), sin(_angle)) * _radius;
-    final away = spot - _pos;
-    _pos += away.distance < 40 ? away : away / away.distance * min(away.distance, 1500 * dt);
+    _orbit(dt);
     _checkEnd();
   }
 
@@ -424,15 +530,51 @@ class _SlingFight extends _StarFight {
   }
 
   @override
-  void down(Offset p) => _finger = p;
+  void down(Offset p) {
+    _finger = p;
+    _aim.remove(g.fightWho);
+    _wind(p);
+  }
 
   @override
-  void move(Offset p) => _finger = p;
+  void move(Offset p) {
+    _finger = p;
+    _wind(p);
+  }
+
+  /// Pendant le tourbillon, chaque tour du doigt autour du trou noir remplit la barre, sans limite de vitesse.
+  void _wind(Offset p) {
+    final v = p - _hole;
+    if (_stage != 2 || v.distance < 24) return;
+    final who = g.fightWho, last = _aim[who];
+    _aim[who] = _angle = v.direction;
+    if (last == null) return;
+    final d = (v.direction - last + pi) % (2 * pi) - pi;
+    if (d != 0) _dir = d.sign;
+    final wound = (_wound[who] ?? 0) + d, peak = _peak[who] ?? 0;
+    _wound[who] = wound;
+    if (wound.abs() > peak) {
+      final turn = (wound.abs() - peak) / (2 * pi), won = turn * _turnGain * (_isApex ? 0.78 : 1);
+      _peak[who] = wound.abs();
+      if ((_turns + turn).floor() > _turns.floor()) {
+        Feel.light();
+        Feel.play(Sfx.clic);
+      }
+      _turns += turn;
+      _spinWon += won;
+      _fill(won);
+    } else if (peak - wound.abs() > 1.2) {
+      // Reparti dans l'autre sens : ce sens-là compte à son tour. Trembler sur place ne rapporte rien.
+      _wound[who] = 0;
+      _peak[who] = 0;
+    }
+  }
 
   @override
   void up() {
     _finger = null;
-    if (_shot != null || _rest > 0 || _power < 0.35) return;
+    _aim.remove(g.fightWho);
+    if (!_sling || _shot != null || _rest > 0 || _power < 0.35) return;
     if (!_ready) {
       if (g.sharedFight) return;
       _slip(tr('Pas assez vite !', 'Not fast enough!'), 0.05);
@@ -448,7 +590,8 @@ class _SlingFight extends _StarFight {
 
   @override
   Offset? ideal() {
-    if (_shot != null || _rest > 0) return null;
+    if (_stage == 2) return _hole + Offset.fromDirection(t * 10, _radius);
+    if (_warning || _shot != null || _rest > 0) return null;
     if (_ready && _aimed(0.12)) return null;
     // Le jet est annoncé : on va se garer à l'opposé.
     if (_kind == 0 && _jetT >= 0 && _jetT < _jetWarn + _jetFire) return _hole + Offset.fromDirection(_jet + pi, _radius);
@@ -490,6 +633,8 @@ class _SlingFight extends _StarFight {
         canvas.drawCircle(_bossAt(-k * 0.09), _bossLen * 0.22, Paint()..color = const Color(0xFF80D8FF).withValues(alpha: 0.26 - k * 0.06));
       }
     }
+    // Pendant une annonce tout s'assombrit derrière, pour que personne ne la rate.
+    if (_warning) canvas.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = const Color(0x99000000));
     {
       final c = _hole;
       if (_kind == 0 && _jetT >= 0) {
@@ -524,14 +669,18 @@ class _SlingFight extends _StarFight {
       canvas.drawArc(
           Rect.fromCircle(center: c, radius: _radius + 20),
           -pi / 2,
-          2 * pi * _power,
+          2 * pi * (_stage == 2 ? _turns % 1 : _power),
           false,
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = 8
             ..strokeCap = StrokeCap.round
             ..color = _ready ? const Color(0xFFFFD54F) : const Color(0xFF80D8FF));
-      if (_kind == 2 && !_ready) _arrow(canvas, c, _radius + 40, _want);
+      if (_kind == 2 && !_ready && _sling) _arrow(canvas, c, _radius + 40, _want);
+      if (_stage == 2) {
+        _arrow(canvas, c, _radius + 40, _dir);
+        _arrow(canvas, c, _radius + 40, -_dir);
+      }
     }
     // L'hameçon et sa traînée.
     for (var k = 1; k < 9; k++) {
@@ -540,7 +689,31 @@ class _SlingFight extends _StarFight {
     }
     canvas.drawCircle(_pos, 13, Paint()..color = _ready ? const Color(0xFFFFD54F) : const Color(0xFF4FC3F7));
     canvas.drawCircle(_pos, 13, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFFFFFFFF));
-    _drawBar(canvas, w, _ready ? tr('Lâche quand la ligne passe sur lui !', 'Let go when the line crosses it!') : tr('Tourne autour du trou noir !', 'Circle around the black hole!'));
+    final mid = Offset(w / 2, h * 0.4);
+    const gold = Color(0xFFFFD54F);
+    if (_stage == 1) {
+      g._text(canvas, tr('ATTENTION !', 'WATCH OUT!'), mid, size: 34, color: const Color(0xFFFF8A65), outline: true, center: true);
+      g._text(canvas, tr('Tourne le plus vite possible\nautour du trou noir !', 'Circle the black hole\nas fast as you can!'), mid + const Offset(0, 48), size: 19, outline: true, center: true, maxWidth: w - 40);
+      g._text(canvas, '${(_clock / (_warnSpin / 3)).ceil().clamp(1, 3)}', mid + const Offset(0, 108), size: 54, color: gold, outline: true, center: true);
+    } else if (_stage == 2) {
+      g._text(canvas, tr('TOURNE !', 'SPIN!'), mid - const Offset(0, 30), size: 30, color: gold, outline: true, center: true);
+      g._text(canvas, '${_turns.floor()}', mid + const Offset(0, 14), size: 64, outline: true, center: true);
+      g._text(canvas, '+${(_spinWon * 100).round()}$pct', mid + const Offset(0, 90), size: 22, color: gold, outline: true, center: true);
+      _timeLeft(canvas, w, h, _clock / _spinTime);
+    } else if (_stage == 3) {
+      final turns = _turns.floor(), won = (_spinWon * 100).round();
+      g._text(canvas, tr('$turns tours : +$won$pct', '$turns turns: +$won$pct'), mid, size: 26, color: gold, outline: true, center: true);
+      g._text(canvas, tr('Retour à la fronde :\nil est plus nerveux !', 'Back to the slingshot:\nit is twitchier now!'), mid + const Offset(0, 48), size: 19, outline: true, center: true, maxWidth: w - 40);
+    }
+    _drawBar(
+        canvas,
+        w,
+        switch (_stage) {
+          1 => tr('Prépare ton doigt…', 'Get your finger ready…'),
+          2 => tr('Tourne le plus vite possible !', 'Circle as fast as you can!'),
+          3 => tr('Prépare-toi à viser…', 'Get ready to aim…'),
+          _ => _ready ? tr('Lâche quand la ligne passe sur lui !', 'Let go when the line crosses it!') : tr('Tourne autour du trou noir !', 'Circle around the black hole!'),
+        });
   }
 
   /// Flèche courbe qui montre dans quel sens tourner.
