@@ -570,9 +570,9 @@ class _VolcanicReverseRingFight extends _HuntFight {
     final apex = g.stats.apexMode;
     capture = 0.0;
     _goalHits = (((bossRank(fish.s) >= 7 ? 22 : 18) + (apex ? 2 : 0)) * _stamina).round();
-    _maxTimer = (apex ? 37.0 : 40.0) * _stamina * (_twin ? 1.15 : 1);
+    _maxTimer = (apex ? 37.0 : 40.0) * _stamina * (_mild ? 1.15 : 1);
     _timer = _maxTimer;
-    _baseSpeed = (_twin ? 0.9 : 1) * (0.42 + ((bossRank(fish.s) - 6) / 2).clamp(0.0, 1.0) * 0.10) * (apex ? 1.32 : 1.0);
+    _baseSpeed = (_mild ? 0.9 : 1) * (0.42 + ((bossRank(fish.s) - 6) / 2).clamp(0.0, 1.0) * 0.10) * (apex ? 1.32 : 1.0);
     _speed = _baseSpeed;
     _zoneStart = 0.48;
     _fake = 0.2;
@@ -593,11 +593,13 @@ class _VolcanicReverseRingFight extends _HuntFight {
   int _lastPhase = 1;
   bool _armed = false;
 
-  /// Surprise du boss : l'hydre a une deuxième aiguille qui ne compte pas (celle de l'autre tête, elles échangent
-  /// à chaque touche), la zone du kraken glisse pendant qu'on vise, Ignis a une fausse zone rouge qui brûle.
-  bool get _twin => fish.s.id == 'boss_hydre_soufre';
-  bool get _slide => fish.s.id == 'boss_kraken_lave';
+  /// Surprise du boss : l'hydre n'a que l'inversion, pour l'apprendre. Le kraken y ajoute une deuxième aiguille qui ne
+  /// compte pas (elles échangent à chaque touche), Ignis une fausse zone rouge qui brûle.
+  bool get _twin => fish.s.id == 'boss_kraken_lave';
   bool get _burn => fish.s.id == 'boss_ignis_leviathan';
+
+  /// Les deux premiers : aiguille un peu moins rapide et zone plus large.
+  bool get _mild => _twin || fish.s.id == 'boss_hydre_soufre';
   double _other = 0.5, _fake = 0;
 
   @override
@@ -612,7 +614,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
 
   double get _zoneWidth {
     final startW = (g.stats.thermalZone * (_apex ? 0.54 : 0.72)).clamp(0.14, 0.23);
-    return (startW - _hits / _stamina * (_apex ? 0.0075 : 0.007)).clamp(_apex ? 0.052 : 0.062, 0.23) * (_twin ? 1.2 : 1);
+    return (startW - _hits / _stamina * (_apex ? 0.0075 : 0.007)).clamp(_apex ? 0.052 : 0.062, 0.23) * (_mild ? 1.2 : 1);
   }
 
   /// Trois cassures en zigzag à travers l'anneau.
@@ -681,7 +683,6 @@ class _VolcanicReverseRingFight extends _HuntFight {
     }
     _pos = ((_pos + _dir * _speed * dt) % 1.0 + 1.0) % 1.0;
     _other = ((_other - _dir * _speed * 0.8 * dt) % 1.0 + 1.0) % 1.0;
-    if (_slide) _zoneStart = (_zoneStart + sin(t * 0.9) * 0.16 * dt) % 1.0;
     if (capture >= 1) _checkEnd();
   }
 
