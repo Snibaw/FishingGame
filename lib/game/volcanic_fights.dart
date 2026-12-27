@@ -569,7 +569,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
   _VolcanicReverseRingFight(super.g, super.fish) {
     final apex = g.stats.apexMode;
     capture = 0.0;
-    _goalHits = (((bossRank(fish.s) >= 7 ? 22 : 18) + (apex ? 4 : 0)) * _stamina).round();
+    _goalHits = (((bossRank(fish.s) >= 7 ? 22 : 18) + (apex ? 2 : 0)) * _stamina).round();
     _maxTimer = (apex ? 37.0 : 40.0) * _stamina * (_twin ? 1.15 : 1);
     _timer = _maxTimer;
     _baseSpeed = (_twin ? 0.9 : 1) * (0.42 + ((bossRank(fish.s) - 6) / 2).clamp(0.0, 1.0) * 0.10) * (apex ? 1.32 : 1.0);
@@ -612,7 +612,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
 
   double get _zoneWidth {
     final startW = (g.stats.thermalZone * (_apex ? 0.54 : 0.72)).clamp(0.14, 0.23);
-    return (startW - _hits / _stamina * (_apex ? 0.008 : 0.007)).clamp(_apex ? 0.048 : 0.062, 0.23) * (_twin ? 1.2 : 1);
+    return (startW - _hits / _stamina * (_apex ? 0.0075 : 0.007)).clamp(_apex ? 0.052 : 0.062, 0.23) * (_twin ? 1.2 : 1);
   }
 
   /// Trois cassures en zigzag à travers l'anneau.
@@ -700,7 +700,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
     if (g.sharedFight && !good) return;
     // Inversion du sens à chaque appui, plus vite à mesure que la barre monte.
     _dir = -_dir;
-    _speed = min(1.22, _baseSpeed + _hits / _stamina * 0.022);
+    _speed = min(1.22, _baseSpeed + _hits / _stamina * (_apex ? 0.018 : 0.022));
     final burnt = _burn && _inArc(_pos, _fake, _zoneWidth);
     if (good) {
       _hits++;
