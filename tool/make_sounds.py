@@ -340,24 +340,3 @@ for k in range(11):
     f = float(rng.choice([1319, 1480, 1760, 1976, 2217, 2637]))
     put(y, k * 8 / 11 + rng.uniform(0, 0.4), echo(bell(f, 0.8, 0.25), 0.24, 0.45) * rng.uniform(0.03, 0.08))
 save('ambiance_fond_3', y, 0.22)
-
-# Le passage en Apex (lib/game/apex_rage.dart) : un son à lui, qui ne ressemble à aucun cri de boss. Coup de tonnerre,
-# deux sirènes de guerre qui grimpent et grincent, puis un grondement haché.
-rng = np.random.default_rng(31)
-n = t(0.5)
-coup = crest(voice(45 + 120 * np.exp(-n / 0.05), 0.5, 6) + band(noise(len(n)), 60, 1800) * np.exp(-n / 0.07) * 2, 2.5) * env(len(n), 0.002, 0.16)
-def sirene(d, bas, haut):
-    n = t(d)
-    f = bas + (haut - bas) * np.clip(n / (d * 0.7), 0, 1) ** 0.6
-    y = voice(f, d, 14, 0.012, 13, 0.7) + voice(f * 1.414, d, 10, 0.012, 11, 0.8) * 0.7
-    return crest(y, 2.6) * hump(len(n), 0.06, 0.2)
-d = 0.9
-n = t(d)
-grogne = voice(np.interp(n, [0, 0.2, d], [95, 130, 55]), d, 24, 0.1, 29, 0.6) + band(noise(len(n)), 300, 2500) * 1.5
-grogne = crest(grogne * (0.55 + 0.45 * np.sign(np.sin(2 * np.pi * 24 * n))), 2.8) * hump(len(n), 0.08, 0.45)
-y = np.zeros(int(SR * 2.0))
-for at, x in ((0, coup), (0.04, sirene(0.38, 220, 370) * 0.6), (0.46, sirene(0.62, 262, 523) * 0.7), (1.02, grogne * 0.85)):
-    y[int(at * SR):int(at * SR) + len(x)] += x
-y = echo(band(y, 45, 7000), 0.13, 0.3, 2, 0.3)
-y[-900:] *= np.linspace(1, 0, 900)
-save('apex_cri', y, 0.95)
