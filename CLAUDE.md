@@ -50,8 +50,8 @@ en lire « État du jeu » et « Règles à tenir » avant de toucher au gamepla
 - **Musique** : Safari ne lit pas les `.ogg`. Quand un morceau de `assets/music` change, refaire son `.mp3` dans `web/music`
   avec ffmpeg.
 - **Interface** : mode portrait, jouable à une main.
-- **Poids du jeu** : images en WebP presque sans perte (`cwebp -near_lossless 40 -m 6 -q 100`, écart invisible ; pas de
-  PNG dans `assets/`), bruitages en FLAC. Passer aussi les nouvelles images par cette commande, une seule fois.
+- **Poids du jeu** : images en WebP compressé (`cwebp -q 90 -m 6 -alpha_q 100 -sharp_yuv`, choix de Romain le 27/12 ;
+  pas de PNG dans `assets/`), bruitages en FLAC. Partir de l'image d'origine et ne la compresser qu'une fois.
 - **Essais** : ils doivent tenir en 5 minutes (demande de Romain, 23/12). Un essai qui joue des parties entières
   s'arrête dès que la réponse est connue.
 
