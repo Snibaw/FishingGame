@@ -186,16 +186,32 @@ class HookTrail {
           }
           if (g.luck < 0.2) canvas.drawPath(_star(4 + 8 * g.luck), _fill(const Color(0xFFFFFFFF), fade));
         case 'beta':
-          // De petites coccinelles (les « bugs ») qui trottent derrière l'hameçon.
-          canvas.rotate(side * 0.7 + sin(g.age * 8 + g.luck * 9) * 0.25);
-          final r = 4 + 2.5 * g.luck, ink = const Color(0xFF241014);
-          canvas.drawCircle(Offset(0, -r), r * 0.5, _fill(ink, fade));
-          canvas.drawCircle(Offset.zero, r, _fill(const Color(0xFFE63B32), fade));
-          canvas.drawLine(Offset(0, -r), Offset(0, r), _stroke(ink, fade, 1.1));
-          for (final dot in const [Offset(-0.48, -0.2), Offset(0.48, -0.2), Offset(-0.38, 0.45), Offset(0.38, 0.45)]) {
-            canvas.drawCircle(dot * r, r * 0.18, _fill(ink, fade));
+          canvas.rotate(g.luck * 6 + g.age * (side < 0 ? -3 : 3));
+          final ink = const Color(0xFF241014);
+          if (g.luck < 0.4) {
+            // La mire des essais de choc : un rond en quartiers noirs et blancs.
+            final r = 4.5 + 4 * g.luck;
+            final dial = Rect.fromCircle(center: Offset.zero, radius: r);
+            canvas.drawCircle(Offset.zero, r, _fill(const Color(0xFFFFF8E8), fade));
+            canvas.drawArc(dial, 0, pi / 2, true, _fill(ink, fade));
+            canvas.drawArc(dial, pi, pi / 2, true, _fill(ink, fade));
+            canvas.drawCircle(Offset.zero, r, _stroke(const Color(0xFFFFC928), fade, 1.6));
+          } else if (g.luck < 0.75) {
+            // Un écrou qui se desserre.
+            final r = 3.5 + 2.5 * (g.luck - 0.4) / 0.35;
+            final nut = Path()..addPolygon([for (var i = 0; i < 6; i++) Offset(cos(i * pi / 3), sin(i * pi / 3)) * r], true);
+            canvas.drawPath(nut, _fill(const Color(0xFFC9CFD6), fade));
+            canvas.drawPath(nut, _stroke(ink, fade, 1.1));
+            canvas.drawCircle(Offset.zero, r * 0.4, _fill(ink, fade));
+          } else {
+            // Un bout de ruban de chantier, jaune à rayures noires.
+            final tape = Rect.fromCenter(center: Offset.zero, width: 12, height: 5);
+            canvas.drawRect(tape, _fill(const Color(0xFFFFC928), fade));
+            for (final x in const [-3.0, 1.0]) {
+              canvas.drawLine(Offset(x, 2.5), Offset(x + 2.5, -2.5), _stroke(ink, fade, 1.8));
+            }
+            canvas.drawRect(tape, _stroke(ink, fade, 0.9));
           }
-          canvas.drawCircle(Offset.zero, r, _stroke(ink, fade, 1));
         case 'maudit':
           if (g.luck < 0.22) {
             _soul(canvas, g, side, fade);

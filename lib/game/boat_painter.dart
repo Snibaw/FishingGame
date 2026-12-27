@@ -121,6 +121,7 @@ const sailorBodies = <String, (Rect, Size)>{
   'guerrier': (Rect.fromLTRB(1, 132, 219, 352), Size(418, 353)),
   'samourai': (Rect.fromLTRB(1, 139, 197, 352), Size(418, 353)),
   'glace': (Rect.fromLTRB(1, 124, 246, 352), Size(418, 353)),
+  'beta': (Rect.fromLTRB(1, 127, 166, 352), Size(418, 353)),
 };
 
 /// Le marin qu'on voit chez un joueur, d'après son bateau et son marin (noms de skins reçus du serveur).
@@ -365,6 +366,7 @@ Offset _defaultMateSeat(String boat, int i) => _mateSpots[boat]?[i] ?? _plainMat
 
 /// Bateaux à la forme à part (mâchoire, koï…) : le dessus des trois caisses des équipiers, posées à la main.
 const _mateSpots = <String, List<Offset>>{
+  'beta': [Offset(225, 544), Offset(345, 552), Offset(105, 518)],
   'compagnons': [Offset(190, 368), Offset(765, 366), Offset(80, 364)],
   'machoire': [Offset(215, 372), Offset(340, 406), Offset(95, 322)],
   'ivoire': [Offset(200, 346), Offset(400, 386), Offset(95, 300)],

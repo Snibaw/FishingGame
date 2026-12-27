@@ -51,6 +51,7 @@ const _faces = <String, (double, double, double)>{
   'maudit': (116, 60, 122),
   'glace': (130, 62, 120),
   'guerrier': (122, 56, 116),
+  'beta': (68, 46, 112),
 };
 
 class Portrait extends StatelessWidget {

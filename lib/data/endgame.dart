@@ -855,8 +855,7 @@ enum Oath {
 }
 
 /// L'ensemble des bêta-testeurs ('beta' dans chaque catégorie) : à qui avait une partie avant la sortie, pour toujours.
-/// Il reste caché tant que ses dessins ne sont pas là.
-const betaSkinsDrawn = false;
+const betaSkinsDrawn = true;
 
 /// Habillages du bateau principal, gagnés par les succès et les défis. Rien à acheter, rien à perdre.
 enum BoatSkin {
@@ -1091,7 +1090,7 @@ enum TrailSkin {
   samourai(Tr('L\'orage aux pétales', 'Storm and Petals'), Tr('Offert avec la jonque des tempêtes', 'Comes with the Storm Junk'), boat: BoatSkin.samourai),
   glace(Tr('Le givre', 'Frost'), Tr('Offert avec le vaisseau de givre', 'Comes with the Frost Ship'), boat: BoatSkin.glace),
   maudit(Tr('Les âmes maudites', 'Cursed Souls'), Tr('Offerte avec le vaisseau maudit', 'Comes with the Cursed Ship'), boat: BoatSkin.maudit),
-  beta(Tr('Les coccinelles', 'Ladybugs'), Tr('Offertes avec le prototype', 'Come with the Prototype'), boat: BoatSkin.beta);
+  beta(Tr('Les pièces détachées', 'Loose Parts'), Tr('Offertes avec le prototype', 'Come with the Prototype'), boat: BoatSkin.beta);
 
   const TrailSkin(this._label, this._how, {this.metric, this.goal = 0, this.kind, this.cent, this.boat});
   final BoatSkin? boat;
