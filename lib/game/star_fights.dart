@@ -271,6 +271,8 @@ class _DriftFight extends _StarFight {
 /// touché. Le trou noir du calmar quasar crache un jet à éviter, la baleine demande de changer de sens à chaque tour.
 /// À mi-barre, le tourbillon : annoncé, puis deux secondes à tourner le plus vite possible, chaque tour remplit la
 /// barre. La fronde reprend ensuite, annoncée elle aussi, contre un boss plus nerveux.
+// Plus aucun boss ne l'utilise (Romain, 27/12) : gardée pour resservir.
+// ignore: unused_element
 class _SlingFight extends _StarFight {
   _SlingFight(super.g, super.fish) {
     _pos = _hole + Offset(0, _radius);
@@ -898,13 +900,16 @@ class _MemoryFight extends _StarFight {
   }
 }
 
-/// Monde 4, dernier palier : le fil d'étoiles. On relie les étoiles numérotées d'un seul trait, sans jamais le
-/// recouper, pendant que des météores traversent la zone. Cetus lâche le plus de météores, les étoiles d'Hydrus
-/// tournent, et chez Ouroboros le temps revient en arrière : on refait un trait dans l'autre sens.
+/// Monde 4, troisième palier : le fil d'étoiles. On relie les étoiles numérotées d'un seul trait, sans jamais le
+/// recouper. La première manche est sans météores, ils arrivent ensuite. Les étoiles du Dragon du Cosmos tournent,
+/// et chez la baleine galactique on refait le trait dans l'autre sens.
 class _TraceFight extends _StarFight {
   _TraceFight(super.g, super.fish);
 
-  int get _kind => (bossRank(fish.s) - 13).clamp(0, 2);
+  int get _kind => (bossRank(fish.s) - 7).clamp(0, 2);
+
+  /// Manches déjà distribuées.
+  int _rounds = 0;
 
   final List<Offset> _stars = [], _trail = [];
   final List<(Offset, Offset)> _meteors = [];
@@ -915,12 +920,12 @@ class _TraceFight extends _StarFight {
   /// Cran de la manche, fixé quand ses étoiles apparaissent.
   int _level = 0;
 
-  int get _count => min(8, 5 + _level ~/ 2);
+  int get _count => min(7, 4 + _level ~/ 2);
 
   @override
   bool get _midRound => _stars.isNotEmpty;
 
-  double get _spin => _kind == 1 ? 0.2 + 0.03 * _level : 0;
+  double get _spin => _kind == 1 && _rounds > 1 ? 0.14 + 0.025 * _level : 0;
 
   Rect get _area => Rect.fromLTRB(34, 200, g.size.x - 34, g.size.y - 100);
 
@@ -956,7 +961,8 @@ class _TraceFight extends _StarFight {
       }
     }
     _meteors.clear();
-    final n = (_kind == 0 ? 3 : 2) + (_level >= 3 ? 1 : 0) + (_isApex ? 1 : 0);
+    // La première manche montre le trait seul.
+    final n = _rounds++ == 0 ? 0 : (_kind == 2 ? 3 : 2) + (_level >= 3 ? 1 : 0) + (_isApex ? 1 : 0);
     for (var i = 0; i < n; i++) {
       var p = _c;
       for (var tries = 0; tries < 40; tries++) {
@@ -965,9 +971,9 @@ class _TraceFight extends _StarFight {
       }
       // Toujours en biais : un météore à l'horizontale tournerait en rond dans le même couloir.
       final a = pi / 4 + g.fightRng.nextInt(4) * pi / 2 + (g.fightRng.nextDouble() - 0.5) * 0.6;
-      _meteors.add((p, Offset.fromDirection(a, 48 + 9.0 * _level + (_kind == 0 ? 8 : 0))));
+      _meteors.add((p, Offset.fromDirection(a, 40 + 7.0 * _level)));
     }
-    _full = _left = (2.2 + 0.85 * _count) * _ease * max(0.72, 1 - 0.045 * _level);
+    _full = _left = (2.6 + 0.9 * _count) * _ease * max(0.75, 1 - 0.04 * _level);
     Feel.medium();
   }
 
@@ -1058,7 +1064,7 @@ class _TraceFight extends _StarFight {
     Feel.play(Sfx.clic);
     if (_next < _stars.length) return;
     if (_kind == 2 && !_back) {
-      // Ouroboros : on repart de la dernière étoile, le trait effacé.
+      // La baleine : on repart de la dernière étoile, le trait effacé.
       _back = true;
       _next = 1;
       _trail
@@ -1066,11 +1072,11 @@ class _TraceFight extends _StarFight {
         ..add(p);
       _full = _left = (1.8 + 0.6 * _count) * _ease;
       Feel.medium();
-      g._showBanner(tr('Le temps revient en arrière !', 'Time runs backwards!'), 1.0, const Color(0xFFEA80FC));
+      g._showBanner(tr('Refais-le à l\'envers !', 'Now do it backwards!'), 1.0, const Color(0xFFEA80FC));
       return;
     }
     g.flash = 0.25;
-    _gain(0.11, tr('Constellation !', 'Constellation!'), p);
+    _gain(0.14, tr('Constellation !', 'Constellation!'), p);
     Feel.play(Sfx.pieces);
     _again(0.45);
   }
@@ -1191,6 +1197,8 @@ class _TraceFight extends _StarFight {
 
 /// Le Dragon du Cosmos : le bras de fer. Il fuit dans un trou noir, et on mouline comme un forcené pour l'en
 /// arracher : des cercles avec le doigt, le plus vite possible. Par moments il enrage et tire deux fois plus fort.
+// Plus aucun boss ne l'utilise (Romain, 27/12) : gardée pour resservir.
+// ignore: unused_element
 class _WinchFight extends _StarFight {
   _WinchFight(super.g, super.fish);
 

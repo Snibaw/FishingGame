@@ -48,6 +48,7 @@ part 'chase_fights.dart';
 part 'encounters.dart';
 part 'sea_tutos.dart';
 part 'volcanic_fights.dart';
+part 'final_fights.dart';
 part 'forge_fights.dart';
 part 'star_fights.dart';
 part 'astral_fights.dart';
@@ -3448,9 +3449,14 @@ class DiveGame extends FlameGame {
       (2, _) => (_HeartFight(this, f), 'volc_coeur'),
       (_, 0) => (_DriftFight(this, f), 'astral_derive'),
       (_, 1) => (_AstralEclipseFight(this, f), 'astral_eclipse'),
-      (_, 2) => f.s.id == 'boss_dragon_cosmos' ? (_WinchFight(this, f), 'astral_treuil') : (_SlingFight(this, f), 'astral_fronde'),
+      // Monde 4 : la fronde (_SlingFight) et le bras de fer (_WinchFight) restent dans star_fights.dart, sans boss.
+      (_, 2) => (_TraceFight(this, f), 'astral_fil'),
       (_, 3) => (_MemoryFight(this, f), 'astral_memoire'),
-      _ => (_TraceFight(this, f), 'astral_fil'),
+      _ => switch (bossRank(f.s)) {
+          13 => (_RockFight(this, f), 'astral_rochers'),
+          14 => (_BreakerFight(this, f), 'astral_casse'),
+          _ => (_DuelFight(this, f), 'astral_duel'),
+        },
     };
     _boss = fight;
     if (tuto != null) _showBossTuto(tuto);
@@ -4612,6 +4618,18 @@ class DiveGame extends FlameGame {
       'astral_fronde' => (
           tr('La fronde', 'The slingshot'),
           tr('Tourne le doigt autour du trou noir\npour prendre de la vitesse, puis lâche\nquand la ligne passe sur le boss !\nÀ mi-combat, tourne à toute vitesse.', 'Circle the black hole with your finger\nto gain speed, then let go\nwhen the line crosses the boss!\nHalfway through, spin flat out.')
+        ),
+      'astral_rochers' => (
+          tr('Retour à l\'envoyeur', 'Return to sender'),
+          tr('Il crache des rochers. Attrape-les et lance-les\nd\'un coup de pouce dans sa gueule,\nquand elle est grande ouverte.', 'It spits rocks. Grab them and flick them\nwith your thumb into its mouth,\nwhen it is wide open.')
+        ),
+      'astral_casse' => (
+          tr('Le casse-écailles', 'Scale breaker'),
+          tr('Glisse le pouce pour bouger la raquette.\nRenvoie la perle pour briser son corps,\npuis sa tête. Ne la laisse pas tomber !', 'Slide your thumb to move the paddle.\nBounce the pearl to smash its body,\nthen its head. Don\'t let it fall!')
+        ),
+      'astral_duel' => (
+          tr('Le duel final', 'The final duel'),
+          tr('Glisse le pouce n\'importe où :\nton hameçon suit et tire tout seul.\nÉvite ses boules !', 'Slide your thumb anywhere:\nyour hook follows and fires by itself.\nDodge its orbs!')
         ),
       'astral_memoire' => (
           tr('La constellation de mémoire', 'Constellation from memory'),

@@ -193,8 +193,10 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   `boss_fight.dart`, `sea_fights.dart` ; préhistoire : `prehistoric_fights.dart`, `chase_fights.dart` ; volcans :
   `volcanic_fights.dart`, `forge_fights.dart` ; espace : `astral_fights.dart`, `star_fights.dart`. `test/bosses_test.dart` y
   fait jouer un joueur automatique : un nouveau combat doit y dire où mettre le doigt (`ideal`).
-  Dans l'espace : constellation qui dérive, éclipse, fronde (le Dragon du Cosmos a son bras de fer au moulinet),
-  constellation de mémoire, fil d'étoiles (un seul trait sans le recouper, entre des météores).
+  Dans l'espace : constellation qui dérive, éclipse, fil d'étoiles (un seul trait sans le recouper, entre des
+  météores), constellation de mémoire. Les trois derniers ont chacun le leur (`final_fights.dart`) : Cetus, des rochers
+  à renvoyer dans sa gueule ; Hydrus, un casse-briques contre son corps ; Ouroboros, un duel de tir en quatre actes
+  (salves, anneau à quitter, temps qui recule avec un double, moulinage).
   Pendant le combat, le boss n'a ni fil ni hameçon dans la gueule (sauf au prologue, où la ligne casse) : un seul
   hameçon à l'écran, celui de la prise puis de la remontée. Sa présentation couvre l'écran dès le contact.
   Un boss vaincu finit toujours par la prise (`boss_landing.dart`) : l'hameçon se plante dans sa gueule,

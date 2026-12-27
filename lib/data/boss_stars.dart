@@ -101,8 +101,8 @@ const bossStamina = <String, double>{
   'boss_dorado_ab': 1.1,
   'boss_capricorne_ab': 1.1,
   'boss_cetus_ab': 1.2,
-  'boss_hydrus_ab': 1.15,
-  'boss_ouroboros_ab': 0.85,
+  'boss_hydrus_ab': 1.0,
+  'boss_ouroboros_ab': 1.0,
 };
 
 /// Secondes à ne pas dépasser pour l'étoile de vitesse : un seul temps, le même en Apex. Seul le combat compte : ni la
@@ -168,13 +168,13 @@ const bossPar = <String, int>{
   'boss_pieuvre_astrolabe': 40,
   'boss_requin_eclipse': 30,
   'boss_hydre_constellation': 36,
-  'boss_calmar_quasar': 38,
-  'boss_dragon_cosmos': 25,
-  'boss_baleine_galactique': 46,
+  'boss_calmar_quasar': 34,
+  'boss_dragon_cosmos': 36,
+  'boss_baleine_galactique': 48,
   'boss_dorado_ab': 22,
   'boss_delphinus_ab': 35,
   'boss_capricorne_ab': 28,
-  'boss_cetus_ab': 31,
-  'boss_hydrus_ab': 35,
+  'boss_cetus_ab': 32,
+  'boss_hydrus_ab': 48,
   'boss_ouroboros_ab': 55,
 };
