@@ -570,7 +570,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
     final apex = g.stats.apexMode;
     capture = 0.0;
     _goalHits = (((bossRank(fish.s) >= 7 ? 22 : 18) + (apex ? 2 : 0)) * _stamina).round();
-    _maxTimer = (apex ? 37.0 : 40.0) * _stamina * 1.15;
+    _maxTimer = (apex ? 37.0 : 40.0) * _stamina * (_slide ? 1.04 : 1.15);
     _timer = _maxTimer;
     _baseSpeed = 0.9 * (0.42 + ((bossRank(fish.s) - 6) / 2).clamp(0.0, 1.0) * 0.10) * (apex ? 1.32 : 1.0);
     _speed = _baseSpeed;
