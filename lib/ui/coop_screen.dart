@@ -1065,6 +1065,23 @@ class _CoopViewState extends State<CoopView> with SingleTickerProviderStateMixin
         ]),
       );
 
+  /// Un joueur en haut de l'écran : un nom trop long se raccourcit avec « … », son score reste entier.
+  Widget _player(int i) {
+    final score = switch (stage.share(i)) {
+      null => null,
+      (final n, 0) => '$n',
+      (final n, final of) => '$n/$of',
+    };
+    final style = _light.copyWith(fontSize: 13);
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(width: 11, height: 11, decoration: BoxDecoration(color: coopColors[i], shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5))),
+      const SizedBox(width: 4),
+      Flexible(child: Text(i == run.me ? tr('Toi', 'You') : run.names[i], maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: style)),
+      if (score != null) Text(tr(' : $score', ': $score'), style: style),
+      const SizedBox(width: 6),
+    ]);
+  }
+
   Widget _top() {
     final t = max(0.0, _time), left = stage.timeLeft(t).ceil();
     return Column(children: [
@@ -1072,32 +1089,19 @@ class _CoopViewState extends State<CoopView> with SingleTickerProviderStateMixin
         padding: const EdgeInsets.fromLTRB(60, 8, 14, 0),
         child: Column(children: [
           Row(children: [
-            Expanded(child: Text(stage.label(t), maxLines: 1, overflow: TextOverflow.ellipsis, style: _light.copyWith(fontSize: 19))),
+            // Rétrécit plutôt que de couper : un nom long ne doit pas cacher le décompte.
+            Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(stage.label(t), maxLines: 1, style: _light.copyWith(fontSize: 19)))),
+            const SizedBox(width: 6),
             Text('$left s', style: _light.copyWith(fontSize: 19, color: left <= 10 ? const Color(0xFFFFD23F) : Colors.white)),
           ]),
           const SizedBox(height: 3),
           ProgressLine(value: stage.progress(t), color: Sea.rare, height: 11),
           const SizedBox(height: 5),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            for (final (i, name) in run.names.indexed)
-              Flexible(
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Container(width: 11, height: 11, decoration: BoxDecoration(color: coopColors[i], shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5))),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                        switch (stage.share(i)) {
-                          null => i == run.me ? tr('Toi', 'You') : name,
-                          (final n, 0) => '${i == run.me ? tr('Toi', 'You') : name} $n',
-                          (final n, final of) => '${i == run.me ? tr('Toi', 'You') : name} $n/$of',
-                        },
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: _light.copyWith(fontSize: 13)),
-                  ),
-                ]),
-              ),
-          ]),
+          // Deux par ligne : à quatre de front, un petit écran n'a plus la place des noms.
+          for (var first = 0; first < run.players; first += 2)
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              for (var i = first; i < min(first + 2, run.players); i++) Flexible(child: _player(i)),
+            ]),
           if (stage.hint(t) case final role? when _count == 0) ...[
             const SizedBox(height: 4),
             Text(role, textAlign: TextAlign.center, style: _light.copyWith(fontSize: 16, color: const Color(0xFFFFE9A8))),
