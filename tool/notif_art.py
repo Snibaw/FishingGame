@@ -50,6 +50,54 @@ def captain(d=192):
     out.save(f'{NODPI}/ic_capitaine.webp', lossless=True)
 
 
+# Les grandes images, propres à chaque cas, montrées quand la notification est dépliée.
+
+def sprite(path, width):
+    im = Image.open(f'assets/{path}.webp').convert('RGBA')
+    return im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
+
+
+def scene():
+    """Le ciel et l'eau, 644 × 322 (le format 2:1 d'une notification dépliée)."""
+    sky = Image.open('assets/sprites/bg_surface.webp').convert('RGBA').resize((644, 644), Image.LANCZOS)
+    return sky.crop((0, 200, 644, 522))
+
+
+def water(im, y):
+    im.alpha_composite(gradient(644, 322 - y, (0x3F, 0xA9, 0xCF), (0x0B, 0x4A, 0x70)), (0, y))
+
+
+def invitation():
+    """La porte de la coop. Celui qui invite est ajouté à gauche par le jeu (Push.kt)."""
+    im = scene()
+    water(im, 236)
+    im.alpha_composite(sprite('sprites/coop/porte_corail', 296), (174, 6))
+    # La place à prendre, en face.
+    d = 132
+    seat = Image.open(f'{NODPI}/visage_classique.webp').convert('L').convert('RGBA').resize((d, d), Image.LANCZOS)
+    mask = Image.new('L', (d * 4, d * 4), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, d * 4 - 1, d * 4 - 1), fill=190)
+    seat.putalpha(mask.resize((d, d), Image.LANCZOS))
+    im.alpha_composite(seat, (488, 128))
+    ring = Image.new('RGBA', (d * 4, d * 4), (0, 0, 0, 0))
+    for a in range(0, 360, 24):
+        ImageDraw.Draw(ring).arc((0, 0, d * 4 - 1, d * 4 - 1), a, a + 14, fill='white', width=24)
+    im.alpha_composite(ring.resize((d, d), Image.LANCZOS), (488, 128))
+    im.convert('RGB').save(f'{NODPI}/notif_porte.webp', lossless=True)
+
+
+def port():
+    """Le bateau rentré, avec le coffre et les pièces."""
+    im = scene()
+    water(im, 220)
+    im.alpha_composite(sprite('sprites/boat', 416), (108, 28))
+    im.alpha_composite(sprite('ui/icons/chest', 124), (472, 176))
+    im.alpha_composite(sprite('ui/icons/coin', 76), (52, 192))
+    im.convert('RGB').save(f'{NODPI}/notif_port.webp', lossless=True)
+
+
 icon()
 portraits()
 captain()
+invitation()
+port()

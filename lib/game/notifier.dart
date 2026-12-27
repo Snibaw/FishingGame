@@ -66,8 +66,6 @@ class Notifier {
     if (when == null || !when.isAfter(now.add(const Duration(minutes: 1)))) return;
     final title = tr('Ton port est plein', 'Your port is full');
     final body = tr('Tout est prêt à récolter !', 'Everything is ready to collect!');
-    // Présentée comme un message du capitaine : son portrait en grand, l'icône du jeu en coin (Push.kt, « jeu »).
-    final captain = Person(name: title, key: 'jeu', icon: const DrawableResourceAndroidIcon('ic_capitaine'));
     try {
       await _plugin.zonedSchedule(
         id: _id,
@@ -75,11 +73,11 @@ class Notifier {
         title: title,
         body: body,
         notificationDetails: NotificationDetails(
+          // Le capitaine à côté du texte, et le bateau rentré quand la notification est dépliée.
           android: AndroidNotificationDetails('flotte', tr('Le port', 'The Port'),
               channelDescription: tr('Quand tout est prêt à récolter', 'When everything is ready to collect'),
               importance: Importance.defaultImportance, largeIcon: const DrawableResourceAndroidBitmap('ic_capitaine'), color: const Color(0xFF02B4A8),
-              category: AndroidNotificationCategory.message, shortcutId: 'jeu',
-              styleInformation: MessagingStyleInformation(Person(name: tr('Toi', 'You')), messages: [Message(body, when, captain)])),
+              styleInformation: const BigPictureStyleInformation(DrawableResourceAndroidBitmap('notif_port'))),
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       );

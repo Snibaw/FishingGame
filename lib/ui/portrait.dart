@@ -41,6 +41,16 @@ const _faces = <String, (double, double, double)>{
   'squelette': (62, 48, 112),
   'viking': (80, 54, 118),
   'volcan': (80, 46, 108),
+  'sirene': (112, 58, 116),
+  'chasseuse': (92, 52, 112),
+  'gardienne': (96, 62, 120),
+  'visiteur': (84, 52, 108),
+  'atlante': (80, 54, 112),
+  'roi': (104, 58, 120),
+  'samourai': (110, 56, 126),
+  'maudit': (116, 60, 122),
+  'glace': (130, 62, 120),
+  'guerrier': (122, 56, 116),
 };
 
 class Portrait extends StatelessWidget {

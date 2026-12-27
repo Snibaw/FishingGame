@@ -14,7 +14,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Icon
 import android.os.Build
@@ -34,9 +36,6 @@ object Push {
 
     private const val PREFIX = "push:"
     private const val FLAG = "fanion.png"
-
-    // La conversation des messages du jeu (port plein, lib/game/notifier.dart) : le capitaine.
-    private const val GAME = "jeu"
 
     fun token(context: Context, done: (String?) -> Unit) {
         if (FirebaseApp.getApps(context).isEmpty()) return done(null)
@@ -60,20 +59,6 @@ object Push {
         .setAction(Intent.ACTION_VIEW)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
-    // Déclarée au lancement du jeu, elle sert aux notifications programmées par le jeu, qui passent sans ce fichier.
-    fun gameShortcut(context: Context) {
-        if (Build.VERSION.SDK_INT < 30) return
-        val face = Icon.createWithBitmap(captain(context))
-        val shortcut = ShortcutInfo.Builder(context, GAME)
-            .setLongLived(true)
-            .setShortLabel("Fishing Evolved")
-            .setIcon(face)
-            .setPerson(Person.Builder().setName("Fishing Evolved").setKey(GAME).setIcon(face).build())
-            .setIntent(intent(context))
-            .build()
-        runCatching { context.getSystemService(ShortcutManager::class.java).pushDynamicShortcut(shortcut) }
-    }
-
     // Le portrait d'un marin (tool/notif_art.py). Un skin plus récent que ce jeu : le marin classique.
     private fun portrait(context: Context, face: String): Bitmap {
         @Suppress("DiscouragedApi")
@@ -87,6 +72,20 @@ object Push {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
         Canvas(out).drawCircle(source.width / 2f, source.height / 2f, source.width / 2f, paint)
         return out
+    }
+
+    // La porte de la coop, avec celui qui invite à gauche.
+    private fun invitation(context: Context, host: Bitmap): Bitmap {
+        val raw = BitmapFactory.Options().apply { inScaled = false }
+        val scene = BitmapFactory.decodeResource(context.resources, R.drawable.notif_porte, raw).copy(Bitmap.Config.ARGB_8888, true)
+        val canvas = Canvas(scene)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { isFilterBitmap = true }
+        // Les mesures sont celles de l'image, 644 × 322.
+        val k = scene.width / 644f
+        val face = RectF(28 * k, 128 * k, 160 * k, 260 * k)
+        canvas.drawBitmap(host, null, face, paint)
+        canvas.drawOval(face, paint.apply { style = Paint.Style.STROKE; strokeWidth = 6 * k; color = Color.WHITE })
+        return scene
     }
 
     // Appelé par Firebase et par le rattrapage (MailCheck.kt), parfois en même temps.
@@ -131,14 +130,21 @@ object Push {
             .setContentText(body)
             .setContentIntent(tap)
             .setAutoCancel(true)
-        val team = kind == "team"
-        val flag = if (team) BitmapFactory.decodeFile(File(context.filesDir, FLAG).path) else null
-        val picture = flag?.let(::round) ?: face
-        builder.setLargeIcon(picture).setCategory(Notification.CATEGORY_MESSAGE)
-        if (Build.VERSION.SDK_INT >= 28) {
-            conversation(context, builder, tag, open, picture, face, from, data["text"]?.ifEmpty { null } ?: body, if (team) title else null)
+        if (kind == "invite") {
+            // Une image propre à l'invitation, dépliée. Android n'a pas les deux : elle n'est donc pas une conversation.
+            builder
+                .setLargeIcon(face)
+                .setStyle(Notification.BigPictureStyle().bigPicture(invitation(context, face)).bigLargeIcon(null as Bitmap?))
         } else {
-            builder.setStyle(Notification.BigTextStyle().bigText(body))
+            val team = kind == "team"
+            val flag = if (team) BitmapFactory.decodeFile(File(context.filesDir, FLAG).path) else null
+            val picture = flag?.let(::round) ?: face
+            builder.setLargeIcon(picture).setCategory(Notification.CATEGORY_MESSAGE)
+            if (Build.VERSION.SDK_INT >= 28) {
+                conversation(context, builder, tag, open, picture, face, from, data["text"]?.ifEmpty { null } ?: body, if (team) title else null)
+            } else {
+                builder.setStyle(Notification.BigTextStyle().bigText(body))
+            }
         }
         // Autorisation refusée : Android ignore simplement la notification.
         manager.notify(tag, 1, builder.build())
