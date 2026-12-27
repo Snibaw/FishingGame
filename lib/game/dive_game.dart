@@ -3150,7 +3150,7 @@ class DiveGame extends FlameGame {
     final at = twinHook;
     canvas.drawLine(Offset(hookX, hookY - 26), Offset(at.dx, at.dy - 14), Paint()..color = const Color(0x99FFE9A8)..strokeWidth = 1.2);
     _drawHook(canvas, at, alpha: 0.85);
-    if (hung && !carried) _drawHung(canvas, f!, at, _trophyLength);
+    if (hung && !carried) _drawHung(canvas, f, at, _trophyLength);
   }
 
   /// Attend la prochaine image : le combo est compté pendant qu'on parcourt les poissons.
