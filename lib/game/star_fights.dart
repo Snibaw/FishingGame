@@ -64,11 +64,70 @@ abstract class _StarFight extends _HuntFight {
   }
 }
 
+/// Les combats où l'on relie des points avec un fil : un seul doigt compte à la fois (la paume ou l'autre pouce ne
+/// font rien), et la faute reste montrée là où elle est arrivée.
+mixin _LineFight on _HuntFight {
+  /// Le doigt qui mène le fil.
+  int? _owner;
+
+  Offset _markAt = Offset.zero;
+  String _markText = '';
+  double _markT = 0;
+
+  /// Le combat est figé sur la faute, le temps de la voir.
+  bool _frozen = false;
+
+  void _mark(Offset at, String why, {bool freeze = false}) {
+    _markAt = at;
+    _markText = why;
+    _markT = freeze ? 1.3 : 1.6;
+    _frozen = freeze;
+  }
+
+  /// Fait vieillir la marque. Vrai tant que le combat est figé ; [after] est joué quand il repart.
+  bool _holdFault(double dt, void Function() after) {
+    _markT -= dt;
+    if (!_frozen) return false;
+    if (_markT <= 0) {
+      _frozen = false;
+      after();
+    }
+    return true;
+  }
+
+  void _drawMark(Canvas canvas) {
+    if (_markT <= 0 && !_frozen) return;
+    final p = _markAt, red = Paint()..style = PaintingStyle.stroke..strokeWidth = 5..strokeCap = StrokeCap.round..color = const Color(0xFFFF5252);
+    canvas.drawCircle(p, 30 + 4 * sin(t * 12), red);
+    canvas.drawLine(p + const Offset(-10, -10), p + const Offset(10, 10), red);
+    canvas.drawLine(p + const Offset(10, -10), p + const Offset(-10, 10), red);
+    final x = p.dx.clamp(130.0, max(130.0, g.size.x - 130));
+    g._text(canvas, _markText, Offset(x, p.dy < 230 ? p.dy + 44 : p.dy - 92), size: 17, bold: true, outline: true, center: true, color: const Color(0xFFFFCDD2));
+  }
+}
+
 /// Monde 4, premier palier : la constellation qui dérive. On relie les étoiles dans l'ordre pendant qu'elles
 /// tournent autour du boss. Chez le crabe du Zodiaque une étoile s'éteint et une autre s'allume ailleurs,
 /// la dernière étoile du narval est une comète à rattraper.
-class _DriftFight extends _StarFight {
+class _DriftFight extends _StarFight with _LineFight {
   _DriftFight(super.g, super.fish);
+
+  /// La paume posée pendant qu'on relie ne doit pas tirer le fil jusqu'à elle.
+  @override
+  bool takes(String kind, Offset p, int? id) {
+    if (id == null) {
+      _owner = null;
+      return true;
+    }
+    if (kind == 'd') {
+      if (_owner != null && (_nodes.isEmpty || (_node(_next) - p).distance > 60)) return false;
+      _owner = id;
+      return true;
+    }
+    if (id != _owner) return false;
+    if (kind == 'u') _owner = null;
+    return true;
+  }
 
   /// Chacun son doigt : tout le monde peut relier les étoiles.
   @override
@@ -148,6 +207,12 @@ class _DriftFight extends _StarFight {
   @override
   void update(double dt) {
     _tick(dt);
+    if (_holdFault(dt, () {
+      _again();
+      _checkEnd();
+    })) {
+      return;
+    }
     if (_nodes.isEmpty) {
       _wait -= dt;
       if (_wait <= 0) _deal();
@@ -172,8 +237,12 @@ class _DriftFight extends _StarFight {
     }
     _left -= dt;
     if (_left <= 0) {
-      if (!g.sharedFight) _slip(tr('Éteinte !', 'Gone out!'), 0.11);
-      _again();
+      if (g.sharedFight) {
+        _again();
+      } else {
+        _fault(_node(_next), tr('Temps écoulé !', 'Time\'s up!'), 0.11);
+        return;
+      }
     } else {
       for (final f in _fingers.values.toList()) {
         _touch(f);
@@ -187,12 +256,22 @@ class _DriftFight extends _StarFight {
     _wait = 0.35;
   }
 
+  void _fault(Offset at, String why, double cost) {
+    errors++;
+    _struck();
+    _hurt(_isApex ? cost * 1.3 : cost);
+    shake = 0.35;
+    Feel.heavy();
+    _mark(at, why, freeze: true);
+  }
+
   void _touch(Offset p) {
-    if (_nodes.isEmpty) return;
-    if (_traps.any((o) => (_at(o) - p).distance < 20)) {
+    if (_nodes.isEmpty || _frozen) return;
+    for (final o in _traps) {
+      // La pastille rouge fait 15 de rayon : il faut vraiment être dessus.
+      if ((_at(o) - p).distance >= 17) continue;
       if (g.sharedFight) return;
-      _slip(tr('Étoile piège !', 'Trap star!'), 0.1);
-      return _again();
+      return _fault(_at(o), tr('Étoile piège !', 'Trap star!'), 0.1);
     }
     if ((_node(_next) - p).distance > 40) return;
     _next++;
@@ -223,7 +302,7 @@ class _DriftFight extends _StarFight {
 
   @override
   Offset? ideal() {
-    if (_nodes.isEmpty) return null;
+    if (_nodes.isEmpty || _frozen) return null;
     final to = _node(_next, 0.14), from = _finger ?? to;
     // Contourner les étoiles pièges.
     for (final o in _traps) {
@@ -262,6 +341,7 @@ class _DriftFight extends _StarFight {
       }
       _timeLeft(canvas, w, h, _left / _full);
     }
+    _drawMark(canvas);
     _drawBar(canvas, w, tr('Relie les étoiles dans l\'ordre !', 'Link the stars in order!'));
   }
 }
@@ -736,8 +816,25 @@ class _SlingFight extends _StarFight {
 /// bleue), le capricorne la montre tournée puis elle pivote d'un quart, d'un demi ou de trois quarts de tour.
 /// Elle ne reste visible que de 1 à 0,2 seconde (barre vide → pleine), de 1,5 à 0,8 chez le delphinus qui a plus
 /// d'étoiles, en normal comme en Apex.
-class _MemoryFight extends _StarFight {
+class _MemoryFight extends _StarFight with _LineFight {
   _MemoryFight(super.g, super.fish);
+
+  @override
+  bool takes(String kind, Offset p, int? id) {
+    if (id == null) {
+      _owner = null;
+      return true;
+    }
+    if (kind == 'd') {
+      // Un autre doigt ne prend la main que sur l'étoile à toucher.
+      if (_owner != null && (_next >= _stars.length || (_at(_next) - p).distance > 40)) return false;
+      _owner = id;
+      return true;
+    }
+    if (id != _owner) return false;
+    if (kind == 'u') _owner = null;
+    return true;
+  }
 
   @override
   bool get exclusive => false;
@@ -902,9 +999,10 @@ class _MemoryFight extends _StarFight {
 }
 
 /// Monde 4, troisième palier : le fil d'étoiles. On relie les étoiles numérotées d'un seul trait, sans jamais le
-/// recouper. La première manche est sans météores, ils arrivent ensuite. Les étoiles du Dragon du Cosmos tournent,
-/// et chez la baleine galactique on refait le trait dans l'autre sens.
-class _TraceFight extends _StarFight {
+/// recouper. La première manche est sans météores, ils arrivent ensuite : ils ne craignent que le doigt, pas le fil
+/// déjà tracé. Les étoiles du Dragon du Cosmos tournent, et chez la baleine galactique, arrivé au bout, on fait
+/// demi-tour sans lever le doigt : les numéros ne changent pas, on les redescend.
+class _TraceFight extends _StarFight with _LineFight {
   _TraceFight(super.g, super.fish);
 
   int get _kind => (bossRank(fish.s) - 7).clamp(0, 2);
@@ -917,6 +1015,13 @@ class _TraceFight extends _StarFight {
   int _next = 0;
   bool _held = false, _back = false;
   double _wait = 0.6, _left = 0, _full = 1, _turn = 0;
+
+  /// Doigt perdu en plein trait : le temps qu'il reste pour le reposer au bout du fil.
+  double _lifted = 0;
+  static const _grace = 0.45;
+
+  /// Au demi-tour, chrono et météores attendent : le temps de comprendre.
+  double _pause = 0;
 
   /// Cran de la manche, fixé quand ses étoiles apparaissent.
   int _level = 0;
@@ -935,7 +1040,7 @@ class _TraceFight extends _StarFight {
     return _c + Offset(d.dx * c - d.dy * s, d.dx * s + d.dy * c);
   }
 
-  /// L'étoile à toucher : dans l'ordre, ou à rebours quand le temps recule.
+  /// L'étoile à toucher : dans l'ordre, ou à rebours au retour.
   int get _target => (_back ? _stars.length - 1 - _next : _next).clamp(0, _stars.length - 1);
 
   void _deal() {
@@ -983,22 +1088,35 @@ class _TraceFight extends _StarFight {
     _trail.clear();
     _meteors.clear();
     _held = false;
+    _back = false;
+    _lifted = 0;
+    _pause = 0;
     _wait = wait;
   }
 
-  void _break(String text) {
-    _slip(text, 0.13);
-    _again(0.6);
-  }
-
-  /// Une maladresse (trait croisé, lâché, temps du tracé) : à plusieurs, on reprend les mêmes étoiles sans rien perdre.
-  void _fumble(String text) {
-    if (!g.sharedFight) return _break(text);
+  void _drop() {
     _trail.clear();
     _held = false;
     _back = false;
     _next = 0;
-    _left = _full;
+    _lifted = 0;
+    _pause = 0;
+  }
+
+  /// Une faute, montrée en [at]. À plusieurs, seul un météore coûte : sinon on reprend les mêmes étoiles.
+  void _lose(Offset at, String why, {bool meteor = false}) {
+    if (g.sharedFight && !meteor) {
+      _mark(at, why);
+      _drop();
+      _left = _full;
+      return;
+    }
+    errors++;
+    _struck();
+    _hurt(_isApex ? 0.13 * 1.3 : 0.13);
+    shake = 0.35;
+    Feel.heavy();
+    _mark(at, why, freeze: true);
   }
 
   @override
@@ -1007,6 +1125,12 @@ class _TraceFight extends _StarFight {
   @override
   void update(double dt) {
     _tick(dt);
+    if (_holdFault(dt, () {
+      _again(0.2);
+      _checkEnd();
+    })) {
+      return;
+    }
     if (_stars.isEmpty) {
       _wait -= dt;
       if (_wait <= 0) _deal();
@@ -1016,36 +1140,60 @@ class _TraceFight extends _StarFight {
     if (_isApex) dt *= 1.1;
     _turn += _spin * dt;
     _leak(dt * 0.006);
-    final area = _area;
-    for (var i = 0; i < _meteors.length; i++) {
-      var (p, v) = _meteors[i];
-      p += v * dt;
-      if (p.dx < area.left && v.dx < 0 || p.dx > area.right && v.dx > 0) v = Offset(-v.dx, v.dy);
-      if (p.dy < area.top && v.dy < 0 || p.dy > area.bottom && v.dy > 0) v = Offset(v.dx, -v.dy);
-      _meteors[i] = (p, v);
+    if (_pause > 0) {
+      _pause -= dt;
+    } else {
+      final area = _area;
+      for (var i = 0; i < _meteors.length; i++) {
+        var (p, v) = _meteors[i];
+        p += v * dt;
+        if (p.dx < area.left && v.dx < 0 || p.dx > area.right && v.dx > 0) v = Offset(-v.dx, v.dy);
+        if (p.dy < area.top && v.dy < 0 || p.dy > area.bottom && v.dy > 0) v = Offset(v.dx, -v.dy);
+        _meteors[i] = (p, v);
+      }
+      _left -= dt;
     }
-    _left -= dt;
     final f = _finger;
-    if (_left <= 0) {
-      _fumble(tr('Trop lent !', 'Too slow!'));
+    if (_lifted > 0 && (_lifted -= dt) <= 0) {
+      _letGo();
+    } else if (_left <= 0) {
+      _lose(_at(_target), tr('Temps écoulé !', 'Time\'s up!'));
     } else if (_held && f != null && _hit(f)) {
-      _break(tr('Météore !', 'Meteor!'));
+      _lose(f, _meteorText, meteor: true);
     }
     _checkEnd();
   }
 
-  bool _hit(Offset p) => _meteors.any((m) => (m.$1 - p).distance < 24);
+  String get _meteorText => tr('Météore sur ton doigt !', 'A meteor hit your finger!');
 
-  /// Le trait se recoupe-t-il en allant jusqu'à [p] ? Il faut vraiment le traverser : trembler sur place ou
-  /// faire demi-tour sous le doigt ne compte pas.
+  /// Le doigt n'est pas revenu à temps.
+  void _letGo() {
+    if (_next > 1) return _lose(_trail.last, tr('Doigt levé ici !', 'Finger lifted here!'));
+    // Rien de tracé encore : on recommence sans rien perdre, au début de l'aller ou du retour.
+    _held = false;
+    _trail.clear();
+    if (_back) _mark(_at(_stars.length - 1), tr('Ne lève pas le doigt !\nRepose-le ici', 'Don\'t lift your finger!\nPut it back here'));
+  }
+
+  /// Le météore fait 18 de rayon : il faut que le doigt soit dedans.
+  bool _hit(Offset p) => _meteors.any((m) => (m.$1 - p).distance < 18);
+
+  /// Le trait se recoupe-t-il en allant jusqu'à [p] ? Il faut vraiment le traverser : trembler sur place, faire
+  /// demi-tour sous le doigt, se frôler presque à plat ou se croiser sur une étoile déjà prise ne compte pas.
   bool _crosses(Offset p) {
     if (_trail.length < 2) return false;
     final from = _trail.last;
+    for (var i = 0; i < _next; i++) {
+      if ((_at(_back ? _stars.length - 1 - i : i) - p).distance < 30) return false;
+    }
+    final d = p - from;
     var near = 0.0;
     for (var i = _trail.length - 1; i > 0; i--) {
-      final a = _trail[i - 1], b = _trail[i];
-      near += (b - a).distance;
-      if (near > 40 && _cut(from, p, a, b)) return true;
+      final a = _trail[i - 1], b = _trail[i], e = b - a;
+      near += e.distance;
+      if (near <= 70 || !_cut(from, p, a, b)) continue;
+      // Sinus de l'angle entre les deux bouts de trait.
+      if ((d.dx * e.dy - d.dy * e.dx).abs() > 0.35 * d.distance * e.distance) return true;
     }
     return false;
   }
@@ -1056,8 +1204,8 @@ class _TraceFight extends _StarFight {
   }
 
   void _touch(Offset p) {
-    if (!_held) return;
-    if (_hit(p)) return _break(tr('Météore !', 'Meteor!'));
+    if (!_held || _frozen) return;
+    if (_hit(p)) return _lose(p, _meteorText, meteor: true);
     if ((_at(_target) - p).distance > 36) return;
     _next++;
     _fill(0.008);
@@ -1071,9 +1219,10 @@ class _TraceFight extends _StarFight {
       _trail
         ..clear()
         ..add(p);
-      _full = _left = (1.8 + 0.6 * _count) * _ease;
-      Feel.medium();
-      g._showBanner(tr('Refais-le à l\'envers !', 'Now do it backwards!'), 1.0, const Color(0xFFEA80FC));
+      _full = _left = (2.6 + 0.9 * _stars.length) * _ease * max(0.75, 1 - 0.04 * _level);
+      _pause = 1.2;
+      Feel.heavy();
+      g._showBanner(tr('Demi-tour ! Sans lever le doigt', 'Turn back! Don\'t lift your finger'), 1.6, const Color(0xFFEA80FC));
       return;
     }
     g.flash = 0.25;
@@ -1083,9 +1232,33 @@ class _TraceFight extends _StarFight {
   }
 
   @override
+  bool takes(String kind, Offset p, int? id) {
+    // Pause ou appli quittée : le trait s'efface, sans faute.
+    if (id == null) {
+      if (!_frozen) _drop();
+      return false;
+    }
+    if (_held) {
+      if (_lifted <= 0) return id == _owner;
+      // Le doigt perdu revient, au bout du fil.
+      if (kind != 'd' || (p - _trail.last).distance > 70) return false;
+    }
+    _owner = id;
+    return true;
+  }
+
+  @override
   void down(Offset p) {
+    if (_held && !_frozen && _stars.isNotEmpty) {
+      if (_lifted <= 0 || (p - _trail.last).distance > 70) return;
+      _lifted = 0;
+      _finger = _trail.last;
+      return move(p);
+    }
     _finger = p;
-    if (_held || _stars.isEmpty || (_at(0) - p).distance > 60) return;
+    if (_frozen || _stars.isEmpty) return;
+    final start = _back ? _stars.length - 1 : 0;
+    if ((_at(start) - p).distance > 60) return;
     _held = true;
     _next = 1;
     _trail
@@ -1098,13 +1271,15 @@ class _TraceFight extends _StarFight {
   void move(Offset p) {
     final from = _finger ?? p;
     _finger = p;
+    if (_frozen) return;
     if (!_held) return down(p);
+    if (_lifted > 0) return;
     final steps = max(1, ((p - from).distance / 8).ceil());
-    for (var i = 1; i <= steps && _held; i++) {
+    for (var i = 1; i <= steps && _held && !_frozen; i++) {
       final q = Offset.lerp(from, p, i / steps)!;
       _touch(q);
-      if (_held && _trail.isNotEmpty && (_trail.last - q).distance > 9) {
-        if (_crosses(q)) return _fumble(tr('Tu as coupé ton trait !', 'You crossed your line!'));
+      if (_held && !_frozen && _trail.isNotEmpty && (_trail.last - q).distance > 9) {
+        if (_crosses(q)) return _lose(q, tr('Tu as coupé ton trait ici !', 'You crossed your line here!'));
         _trail.add(q);
       }
     }
@@ -1113,7 +1288,7 @@ class _TraceFight extends _StarFight {
   @override
   void up() {
     _finger = null;
-    if (_held) _fumble(tr('Trait lâché !', 'You let go!'));
+    if (_held && !_frozen && _lifted <= 0) _lifted = _grace;
   }
 
   Offset? _way;
@@ -1121,10 +1296,10 @@ class _TraceFight extends _StarFight {
   /// Pour les essais : le plus court chemin vers l'étoile, sur un quadrillage, sans recouper le trait.
   @override
   Offset? ideal() {
-    if (_stars.isEmpty) return null;
+    if (_stars.isEmpty || _frozen) return null;
     if (!_held) {
       _way = null;
-      return _at(0);
+      return _at(_back ? _stars.length - 1 : 0);
     }
     // Une étape à la fois : on ne revient jamais sur ses pas pour une consigne en retard.
     final way = _way;
@@ -1171,14 +1346,26 @@ class _TraceFight extends _StarFight {
   void render(Canvas canvas, double w, double h) {
     g._drawBossFish(canvas, fish.s, _c, length: _len * 0.6, wobble: t * 5, variant: fish.variant, showMouth: false);
     if (_stars.isNotEmpty) {
+      final n = _stars.length;
       if (_trail.isNotEmpty) {
-        _thread(canvas, [..._trail, ?_finger], _back ? const Color(0xFFEA80FC) : const Color(0xFFFFD54F));
+        _thread(canvas, [..._trail, if (_lifted <= 0 && !_frozen) ?_finger], _back ? const Color(0xFFEA80FC) : const Color(0xFFFFD54F));
       }
-      for (var i = _stars.length - 1; i >= 0; i--) {
-        final rank = _back ? _stars.length - 1 - i : i;
-        final done = _held && rank < _next;
-        final active = rank == (_held ? _next : 0);
-        _star(canvas, _at(i), active ? 20 : 17, done ? const Color(0xFFFFB300) : (active ? const Color(0xFF29B6F6) : const Color(0xFF5C6BC0)), '${rank + 1}', halo: active);
+      // Au retour, des flèches montrent vers quelle étoile repartir.
+      if (_back && !_frozen) {
+        final from = _at((_target + 1).clamp(0, n - 1)), d = _at(_target) - from;
+        final unit = d / max(1.0, d.distance), side = Offset(-unit.dy, unit.dx);
+        final arrow = Paint()..style = PaintingStyle.stroke..strokeWidth = 4..strokeCap = StrokeCap.round..color = const Color(0xFFEA80FC);
+        for (var k = 28 + (t * 50) % 26; k < d.distance - 26; k += 26) {
+          final p = from + unit * k;
+          canvas.drawLine(p - unit * 7 + side * 7, p, arrow);
+          canvas.drawLine(p - unit * 7 - side * 7, p, arrow);
+        }
+      }
+      // Les numéros ne changent jamais : au retour, on les redescend.
+      for (var i = n - 1; i >= 0; i--) {
+        final done = _back ? i > n - 1 - _next : _held && i < _next;
+        final active = i == (_held ? _target : (_back ? n - 1 : 0));
+        _star(canvas, _at(i), active ? 20 : 17, active ? const Color(0xFF29B6F6) : (done ? const Color(0xFFFFB300) : const Color(0xFF5C6BC0)), '${i + 1}', halo: active);
       }
       for (final (p, v) in _meteors) {
         final back = -v / v.distance;
@@ -1190,9 +1377,20 @@ class _TraceFight extends _StarFight {
         canvas.drawCircle(p + const Offset(-5, -4), 5, Paint()..color = const Color(0xFF2E1B16));
         canvas.drawCircle(p + const Offset(6, 6), 3.5, Paint()..color = const Color(0xFF2E1B16));
       }
+      if (_pause > 0 && !_frozen && _markT <= 0) {
+        final p = _at(n - 1);
+        g._text(canvas, tr('Demi-tour !\nGarde le doigt posé', 'Turn back!\nKeep your finger down'), Offset(p.dx.clamp(120.0, max(120.0, w - 120)), p.dy < 260 ? p.dy + 44 : p.dy - 90),
+            size: 18, bold: true, outline: true, center: true, color: const Color(0xFFF3C4FF));
+      }
       _timeLeft(canvas, w, h, _left / _full);
     }
-    _drawBar(canvas, w, tr('Un seul trait, sans le croiser ni toucher les météores !', 'One stroke: don\'t cross it or hit a meteor!'));
+    _drawMark(canvas);
+    _drawBar(
+        canvas,
+        w,
+        _kind == 2
+            ? (_back ? tr('Redescends les numéros jusqu\'au 1, doigt posé !', 'Count back down to 1, finger down!') : tr('Jusqu\'au bout, puis demi-tour sans lever le doigt !', 'Reach the end, then turn back without lifting!'))
+            : tr('Un seul trait. Les météores ne craignent que ton doigt !', 'One stroke. Meteors only hurt your finger!'));
   }
 }
 

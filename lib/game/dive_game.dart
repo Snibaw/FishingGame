@@ -1053,7 +1053,7 @@ class DiveGame extends FlameGame {
         }
         return;
       }
-      _fightInput('', 'd', p);
+      if (_takes('d', p, id)) _fightInput('', 'd', p);
       return;
     }
     if (phase == DivePhase.descending) {
@@ -1130,7 +1130,7 @@ class DiveGame extends FlameGame {
       return;
     }
     if (_boss != null) {
-      _fightInput('', 'm', p);
+      if (_takes('m', p, id)) _fightInput('', 'm', p);
       return;
     }
     if (_seaTuto != null) return;
@@ -1181,7 +1181,7 @@ class DiveGame extends FlameGame {
     }
     final skipper = id != null && id == _showFinger;
     if (id == null || skipper) _showFinger = null;
-    if (_rageIn <= 0 && _bossShow < 0 && !skipper) _fightInput('', 'u', Offset.zero);
+    if (_rageIn <= 0 && _bossShow < 0 && !skipper && _takes('u', Offset.zero, id)) _fightInput('', 'u', Offset.zero);
     if (id == null || id == _powerPointer) _powerPointer = null;
     if (id != null && id == _primary && phase == DivePhase.descending && _tapAt >= 0 && clock - _tapAt < 0.22) {
       // Appui bref : le plongeon. On attend un instant si un double tap peut lancer un pouvoir.
@@ -1194,6 +1194,8 @@ class DiveGame extends FlameGame {
     }
     if (_pointers.isEmpty) _reelTutoNeedLift = false;
   }
+
+  bool _takes(String kind, Offset p, int? id) => switch (_boss) { final _HuntFight f => f.takes(kind, p, id), _ => true };
 
   void _toggleBrake() {
     _slowMode = !_slowMode;
@@ -1599,7 +1601,7 @@ class DiveGame extends FlameGame {
     if (flash > 0) flash -= dt;
     _updatePull(dt);
     // Le thème suit la scène : combat de boss, grands fonds, puis retour à la musique du monde.
-    Feel.scene(boss: _boss != null, apex: _apexBoss, deep: hookY / ppm >= abyssDepth);
+    Feel.scene(boss: _boss != null, apex: _apexBoss, deep: hookY / ppm >= abyssDepth, thread: _boss is _LineFight);
     if (comboFlash > 0) comboFlash -= dt;
     if (comboShow > 0) comboShow -= dt;
     for (var i = _floaters.length - 1; i >= 0; i--) {
@@ -3449,7 +3451,8 @@ class DiveGame extends FlameGame {
       (_, 0) => (_DriftFight(this, f), 'astral_derive'),
       (_, 1) => (_AstralEclipseFight(this, f), 'astral_eclipse'),
       // Monde 4 : la fronde (_SlingFight) et le bras de fer (_WinchFight) restent dans star_fights.dart, sans boss.
-      (_, 2) => (_TraceFight(this, f), 'astral_fil'),
+      // La baleine galactique a son demi-tour à expliquer.
+      (_, 2) => (_TraceFight(this, f), bossRank(f.s) >= 9 ? 'astral_fil_retour' : 'astral_fil'),
       (_, 3) => (_MemoryFight(this, f), 'astral_memoire'),
       _ => switch (bossRank(f.s)) {
           13 => (_RockFight(this, f), 'astral_rochers'),
@@ -4638,9 +4641,13 @@ class DiveGame extends FlameGame {
           tr('Le bras de fer', 'The tug of war'),
           tr('Il fuit dans le trou noir !\nFais des cercles avec le doigt, à fond,\npour le remonter. S\'il enrage, accélère !', 'It flees into the black hole!\nCircle your finger as fast as you can\nto haul it back. When it rages, speed up!')
         ),
+      'astral_fil_retour' => (
+          tr('Le fil aller-retour', 'There and back'),
+          tr('Relie les étoiles du 1 au dernier numéro.\nAu bout, NE LÈVE PAS LE DOIGT :\nfais demi-tour et redescends jusqu\'au 1.\nUn météore sur ton doigt, et c\'est raté.', 'Link the stars from 1 to the last one.\nThere, DO NOT LIFT YOUR FINGER:\nturn back and count down to 1.\nA meteor on your finger and you miss.')
+        ),
       _ => (
           tr('Le fil d\'étoiles', 'The star thread'),
-          tr('Relie les étoiles d\'un seul trait.\nNe recoupe jamais ton trait\net évite les météores !', 'Link the stars in one stroke.\nNever cross your own line\nand avoid the meteors!')
+          tr('Relie les étoiles d\'un seul trait,\nsans lever le doigt ni croiser ton fil.\nUn météore sur ton doigt, et c\'est raté\n(sur le fil, il ne fait rien).', 'Link the stars in one stroke,\nwithout lifting or crossing your line.\nA meteor on your finger and you miss\n(on the line it does nothing).')
         ),
     };
     final box = Rect.fromLTWH(20, h * 0.25, w - 40, 134);

@@ -50,7 +50,11 @@ enum Music {
   astral,
   abysses,
   boss,
-  apex;
+  apex,
+  apexFil;
+
+  /// Le fichier dans assets/music (et web/music).
+  String get file => this == apexFil ? 'apex_fil' : name;
 
   static Music ofWorld(int world) => const [mer, prehistoire, volcan, astral][world.clamp(0, 3)];
 }
@@ -92,6 +96,7 @@ class Feel {
   static bool _deep = false;
   static bool _boss = false;
   static bool _apex = false;
+  static bool _thread = false;
   static bool _paused = false;
 
   /// Annonces en plongée (clé, intitulé). Le joueur choisit lesquelles s'affichent.
@@ -306,6 +311,7 @@ class Feel {
     _deep = false;
     _boss = false;
     _apex = false;
+    _thread = false;
     duck(false);
     _chooseMusic();
     final p = _ambient;
@@ -319,8 +325,10 @@ class Feel {
   }
 
   /// En plongée : le combat de boss (en Apex aussi) et les grands fonds ont leur propre thème.
-  static void scene({required bool boss, required bool deep, bool apex = false}) {
-    if (boss == _boss && deep == _deep && apex == _apex) return;
+  /// [thread] : un combat où l'on tire un fil, dont le thème Apex n'a pas le battement de cœur (Romain, 27/12).
+  static void scene({required bool boss, required bool deep, bool apex = false, bool thread = false}) {
+    if (boss == _boss && deep == _deep && apex == _apex && thread == _thread) return;
+    _thread = thread;
     _boss = boss;
     _apex = apex;
     _deep = deep;
@@ -335,7 +343,7 @@ class Feel {
     final m = _ambience == Ambience.surface
         ? Music.surface
         : _boss
-            ? (_apex ? Music.apex : Music.boss)
+            ? (_apex ? (_thread ? Music.apexFil : Music.apex) : Music.boss)
             : _deep
                 ? Music.abysses
                 : Music.ofWorld(_world);
@@ -357,7 +365,7 @@ class Feel {
 
   static Future<void> _startDeck(LoopTrack p, Music m) async {
     try {
-      await p.loadMusic(m.name);
+      await p.loadMusic(m.file);
       await p.setVolume(0);
       if (_musicPlays && _music == m) await p.resume();
     } catch (_) {}

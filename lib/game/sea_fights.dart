@@ -268,7 +268,7 @@ class _BlindFight extends _HuntFight {
 /// comme un coup de harpon, pendant que le boss bouge.
 /// L'isopode se roule en boule entre deux ouvertures, le corps de Jörmungandr fait le tour de l'écran,
 /// le tourbillon de Charybde entraîne les points.
-class _StrokeFight extends _HuntFight {
+class _StrokeFight extends _HuntFight with _LineFight {
   @override
   bool get exclusive => true;
   _StrokeFight(super.g, super.fish) {
@@ -287,6 +287,31 @@ class _StrokeFight extends _HuntFight {
 
   double _left = 0, _full = 1, _wait = 0.8, _turn = 0, _move = 0, _slash = 0, _curl = 0;
   List<Offset> _slashPath = const [];
+
+  /// Doigt perdu en plein trait : le temps qu'il reste pour le reposer au bout.
+  double _lifted = 0;
+
+  @override
+  bool takes(String kind, Offset p, int? id) {
+    // Pause ou appli quittée : le trait s'efface, sans faute.
+    if (id == null) {
+      if (!_frozen) _erase();
+      return false;
+    }
+    if (_drawing) {
+      if (_lifted <= 0) return id == _owner;
+      if (kind != 'd' || (p - _trail.last).distance > 70) return false;
+    }
+    _owner = id;
+    return true;
+  }
+
+  void _erase() {
+    _trail.clear();
+    _drawing = false;
+    _next = 0;
+    _lifted = 0;
+  }
 
   int get _kind => (bossRank(fish.s) - 13).clamp(0, 2);
   bool get _open => _wait <= 0;
@@ -322,9 +347,7 @@ class _StrokeFight extends _HuntFight {
 
   void _reset(double wait) {
     pts.clear();
-    _trail.clear();
-    _drawing = false;
-    _next = 0;
+    _erase();
     _wait = wait;
   }
 
@@ -333,6 +356,12 @@ class _StrokeFight extends _HuntFight {
     _common(dt);
     if (_isApex) dt *= 1.2;
     g.camY = startY - g.size.y * 0.5;
+    if (_holdFault(dt, () {
+      _reset(_kind == 0 ? 0.6 : 0.2);
+      _checkEnd();
+    })) {
+      return;
+    }
     _slash = max(0, _slash - dt * 2.2);
     _move += dt;
     _turn += _spin * dt;
@@ -348,7 +377,14 @@ class _StrokeFight extends _HuntFight {
       if (_left <= 0 && g.sharedFight) {
         _reset(_kind == 0 ? 1.1 : 0.6);
       } else if (_left <= 0) {
-        _fail(_kind == 0 ? tr('Il se referme !', 'It closes up!') : tr('Trop lent !', 'Too slow!'), 0.1);
+        _fail(_at(min(_next, pts.length - 1)), _kind == 0 ? tr('Il se referme !', 'It closes up!') : tr('Temps écoulé !', 'Time\'s up!'), 0.1);
+      } else if (_lifted > 0 && (_lifted -= dt) <= 0) {
+        // Un seul numéro pris : rien n'est tracé, rien n'est perdu.
+        if (_next > 1) {
+          _fail(_trail.last, tr('Doigt levé ici !', 'Finger lifted here!'), 0.06);
+        } else {
+          _erase();
+        }
       }
     }
     _checkEnd();
@@ -395,25 +431,28 @@ class _StrokeFight extends _HuntFight {
     Feel.light();
   }
 
-  void _fail(String why, double cost) {
+  void _fail(Offset at, String why, double cost) {
     // À plusieurs, un trait raté s'efface : mêmes numéros, même temps, on recommence.
     if (g.sharedFight) {
-      _trail.clear();
-      _drawing = false;
-      _next = 0;
+      _mark(at, why);
+      _erase();
       return;
     }
     errors++;
     _hurt(_isApex ? cost * 1.4 : cost);
     shake = 0.3;
     Feel.heavy();
-    g._floaters.add(_Floater(why, g.size.x / 2, g.camY + g.size.y * 0.36, const Color(0xFFFF8A80), big: true));
-    _reset(_kind == 0 ? 1.1 : 0.6);
+    _mark(at, why, freeze: true);
   }
 
   @override
   void down(Offset p) {
-    if (!_open || pts.isEmpty) return;
+    if (!_open || _frozen || pts.isEmpty) return;
+    if (_drawing) {
+      if (_lifted <= 0 || (p - _trail.last).distance > 70) return;
+      _lifted = 0;
+      return move(p);
+    }
     if ((_at(0) - p).distance > 64) return;
     _drawing = true;
     _next = 1;
@@ -425,7 +464,7 @@ class _StrokeFight extends _HuntFight {
 
   @override
   void move(Offset p) {
-    if (!_drawing || !_open) return;
+    if (!_drawing || !_open || _frozen || _lifted > 0) return;
     final from = _trail.last;
     if ((p - from).distance < 2) return;
     _trail.add(p);
@@ -436,7 +475,7 @@ class _StrokeFight extends _HuntFight {
       Feel.play(Sfx.ferre, volume: 0.35);
     }
     for (var i = _next + 1; i < pts.length; i++) {
-      if (_distTo(_at(i), from, p) < _wrongAt) return _fail(tr('Mauvais numéro !', 'Wrong number!'), 0.08);
+      if (_distTo(_at(i), from, p) < _wrongAt) return _fail(_at(i), tr('Mauvais numéro !', 'Wrong number!'), 0.08);
     }
     if (_next < pts.length) return;
     _slash = 1;
@@ -460,12 +499,12 @@ class _StrokeFight extends _HuntFight {
 
   @override
   void up() {
-    if (_drawing && _open) _fail(tr('Trait coupé !', 'Stroke broken!'), 0.06);
+    if (_drawing && _open && !_frozen && _lifted <= 0) _lifted = 0.45;
   }
 
   @override
   Offset? ideal() {
-    if (!_open || pts.isEmpty) return null;
+    if (!_open || _frozen || pts.isEmpty) return null;
     final goal = _at(min(_drawing ? _next : 0, pts.length - 1));
     if (!_drawing || _trail.isEmpty) return goal;
     // Un mauvais numéro sur le chemin : il le contourne.
@@ -532,6 +571,7 @@ class _StrokeFight extends _HuntFight {
       canvas.drawRRect(r, Paint()..color = k < 0.3 ? const Color(0xFFFF5252) : const Color(0xFFFFD166));
     }
     if (_slash > 0) _drawStroke(canvas, _slashPath, _slash);
+    _drawMark(canvas);
     _drawBar(canvas, w, tr('Un seul trait, dans l\'ordre, sans toucher un autre numéro !', 'One stroke, in order, without touching another number!'));
   }
 

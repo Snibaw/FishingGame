@@ -194,7 +194,9 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   `volcanic_fights.dart`, `forge_fights.dart` ; espace : `astral_fights.dart`, `star_fights.dart`. `test/bosses_test.dart` y
   fait jouer un joueur automatique : un nouveau combat doit y dire où mettre le doigt (`ideal`).
   Dans l'espace : constellation qui dérive, éclipse, fil d'étoiles (un seul trait sans le recouper, entre des
-  météores), constellation de mémoire. Les trois derniers ont chacun le leur (`final_fights.dart`) : Cetus, des rochers
+  météores qui ne craignent que le doigt ; la Baleine Galactique le fait aller puis retour sans lever), constellation de
+  mémoire. Là où l'on tire un fil, un seul doigt compte, un contact perdu moins d'une demi-seconde se rattrape, la faute
+  reste montrée à sa place, et le thème Apex n'a pas son battement de cœur. Les trois derniers ont chacun le leur (`final_fights.dart`) : Cetus, des rochers
   à renvoyer dans sa gueule ; Hydrus, un casse-briques contre son corps ; Ouroboros, un duel de tir en quatre actes
   (salves, anneau à quitter, temps qui recule avec un double, moulinage).
   Pendant le combat, le boss n'a ni fil ni hameçon dans la gueule (sauf au prologue, où la ligne casse) : un seul

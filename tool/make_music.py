@@ -490,7 +490,7 @@ def boss():
     return master(s, 3.2, 2600, 0.7, -15.8)
 
 
-def apex():
+def apex(heart=True):
     """Boss en Apex : le temps presse. Horloge, cœur qui bat, notes qui grimpent, puis ça explose."""
     s = Song(150, 40, seed=122)
     for bar in range(40):
@@ -500,7 +500,7 @@ def apex():
         r = 38 + climb
         for i in range(8):
             s.add(b + i * 0.5, tick(i % 2 == 0), 0.20 if calm else 0.11, 0.5 * (-1) ** i, 0.25)
-        for p in (0, 2):
+        for p in (0, 2) if heart else ():
             s.add(b + p, taiko(60, 0.9), 0.40, 0, 0.3)
             s.add(b + p + 0.45, taiko(55, 0.8), 0.26, 0, 0.3)
         for i in range(16):
@@ -533,7 +533,12 @@ def apex():
     return master(s, 2.0, 3400, 0.55, -14.8, 1.5)
 
 
-SONGS = {f.__name__: f for f in (surface, mer, prehistoire, volcan, astral, abysses, boss, apex)}
+def apex_fil():
+    """Le thème Apex sans son battement de cœur, pour les combats où l'on tire un fil (Romain, 27/12)."""
+    return apex(heart=False)
+
+
+SONGS = {f.__name__: f for f in (surface, mer, prehistoire, volcan, astral, abysses, boss, apex, apex_fil)}
 
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/music'

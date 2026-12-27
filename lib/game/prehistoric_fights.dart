@@ -114,6 +114,10 @@ abstract class _HuntFight implements _Fight {
     Feel.play(Sfx.rebond);
   }
 
+  /// Ce doigt compte-t-il ? [kind] : « d » posé, « m » glissé, « u » levé ; [id] null : tous levés d'un coup
+  /// (pause). Les combats où l'on tire un fil n'écoutent qu'un doigt.
+  bool takes(String kind, Offset p, int? id) => true;
+
   /// Réinitialise les dangers en cours lorsqu'une Seconde chance sauve le joueur.
   void onSecondChance() {}
 
