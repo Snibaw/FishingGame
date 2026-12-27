@@ -246,6 +246,12 @@ class _ThermalForgeFight extends _HuntFight {
   }
 
   @override
+  String get _hint => tr('Maintiens, puis relâche dans l\'or', 'Hold, then release in the gold');
+
+  @override
+  void arm() => _armed = true;
+
+  @override
   void render(Canvas canvas, double w, double h) {
     final c = Offset(w / 2, h * 0.56);
     final r = min(w * 0.36, 134.0);
@@ -305,7 +311,7 @@ class _ThermalForgeFight extends _HuntFight {
       center: true,
       color: (fish.s.boss && !_armed) ? const Color(0xFFFFFFFF) : const Color(0xFFFFE082),
     );
-    _drawBar(canvas, w, tr('Maintiens et relâche dans l\'or - zone rétrécit', 'Hold and release in the gold - the zone shrinks'));
+    _drawBar(canvas, w);
   }
 }
 
@@ -474,6 +480,12 @@ class _VolcanicPulseRingFight extends _HuntFight {
   void move(Offset p) {}
 
   @override
+  String get _hint => tr('Tape quand l\'aiguille est dans l\'or', 'Tap when the needle is in the gold');
+
+  @override
+  void arm() => _armed = true;
+
+  @override
   void render(Canvas canvas, double w, double h) {
     final c = Offset(w / 2, h * 0.56);
     final r = min(w * 0.36, 134.0);
@@ -556,7 +568,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
       center: true,
       color: !_armed ? const Color(0xFFFFFFFF) : const Color(0xFFFFE082),
     );
-    _drawBar(canvas, w, tr('Rotation continue - accélère à chaque appui', 'Constant spin - each tap speeds it up'));
+    _drawBar(canvas, w);
   }
 }
 
@@ -720,6 +732,12 @@ class _VolcanicReverseRingFight extends _HuntFight {
   void move(Offset p) {}
 
   @override
+  String get _hint => _twin ? tr('Ignore l\'aiguille grise : tape dans l\'or', 'Ignore the grey needle: tap in gold') : tr('Tape dans l\'or : l\'aiguille change de sens', 'Tap in gold: the needle reverses');
+
+  @override
+  void arm() => _armed = true;
+
+  @override
   void render(Canvas canvas, double w, double h) {
     final c = Offset(w / 2, h * 0.56);
     final r = min(w * 0.36, 134.0);
@@ -780,6 +798,6 @@ class _VolcanicReverseRingFight extends _HuntFight {
           ? const Color(0xFFFFFFFF)
           : (_dir > 0 ? const Color(0xFF81D4FA) : const Color(0xFFFF80AB)),
     );
-    _drawBar(canvas, w, _twin ? tr('L\'aiguille grise ne compte pas encore', 'The grey needle doesn\'t count yet') : tr('Cible mobile - chaque clic inverse le sens', 'Moving target - each tap reverses direction'));
+    _drawBar(canvas, w);
   }
 }

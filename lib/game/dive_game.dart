@@ -33,6 +33,7 @@ import 'zone_decor.dart';
 import 'live_delta.dart';
 
 part 'apex_rage.dart';
+part 'boss_brief.dart';
 part 'boss_intro.dart';
 part 'rumble_intro.dart';
 part 'boss_landing.dart';
@@ -911,15 +912,7 @@ class DiveGame extends FlameGame {
   /// Vrai une fois le tuto du combat de boss montré.
   bool bossTutoSeen = false, harpoonTutoSeen = false, brakeTutoSeen = false, starTutoSeen = false, predatorTutoSeen = false;
   final Set<String> _bossTutosTaught = {};
-  String? _bossTutoKey;
-  double _bossTutoTime = 0;
-
-  void _showBossTuto(String key) {
-    if (stats.cards.bossTutosSeen.contains(key) || _bossTutosTaught.contains(key)) return;
-    _bossTutosTaught.add(key);
-    _bossTutoKey = key;
-    _bossTutoTime = 0;
-  }
+  _Brief? _brief;
 
   /// Frein volontaire : un 2e doigt bascule entre vitesse lente et normale.
   bool _slowMode = false;
@@ -1010,6 +1003,12 @@ class DiveGame extends FlameGame {
       if (stats.cards.known.contains(_foe!.id) || _bossShow >= rareSkipAfter) _skipIntro();
       return;
     }
+    if (_brief != null && _rageIn <= 0) {
+      // Ce doigt n'entre pas dans le combat.
+      _showFinger = id;
+      _tapBrief(p);
+      return;
+    }
     if (_landing) {
       _skipLanding();
       return;
@@ -1046,13 +1045,6 @@ class DiveGame extends FlameGame {
     if (_boss != null) {
       _primary ??= id;
       finger = true;
-      if (_bossTutoKey != null) {
-        if (_bossTutoTime > 0.45) {
-          _bossTutoKey = null;
-          Feel.light();
-        }
-        return;
-      }
       if (_takes('d', p, id)) _fightInput('', 'd', p);
       return;
     }
@@ -1110,7 +1102,7 @@ class DiveGame extends FlameGame {
   }
 
   void pointerMove(Offset p, [int id = 0]) {
-    if (_rumble >= 0 || _bossShow >= 0 || id == _showFinger) return;
+    if (_rumble >= 0 || _bossShow >= 0 || (_brief != null && _rageIn <= 0) || id == _showFinger) return;
     _touch = p;
     // Un doigt resté posé pendant une pause ou un tuto : il compte de nouveau comme posé.
     if (_pointers.add(id) && _primary == null && id != _powerPointer) {
@@ -1518,6 +1510,10 @@ class DiveGame extends FlameGame {
     }
     if (_bossShow >= 0) {
       _updateIntro(dt);
+      return;
+    }
+    if (_brief != null && _rageIn <= 0) {
+      _updateBrief(dt);
       return;
     }
     dt *= stats.gameSpeed;
@@ -2265,9 +2261,6 @@ class DiveGame extends FlameGame {
 
   @visibleForTesting
   BossResult? get debugResult => _bossResult;
-
-  @visibleForTesting
-  bool get debugExplaining => _bossTutoKey != null;
 
   /// Lance tout de suite le combat contre ce boss (essai depuis les réglages, tests).
   void startBossTrial(Species s) {
@@ -3419,6 +3412,8 @@ class DiveGame extends FlameGame {
     }
     _bossSeconds = 0;
     _inverted = false;
+    // Même règle que la présentation : à plusieurs, au prologue ou en direct, la consigne s'affiche sans rien arrêter.
+    if (bossIntros && prologueEnd == null && helpers.isEmpty && _share.start == null && !spectating) _openBrief(f.s);
     final tier = bossTier(f.s);
     // Prologue : le combat le plus simple, un cercle à la fois, quel que soit le monstre.
     if (prologueEnd != null) {
@@ -3427,41 +3422,34 @@ class DiveGame extends FlameGame {
     }
     if (f.s.id == skeletonId) {
       _boss = _SkeletonFight(this, f);
-      _showBossTuto('squelette');
       _showBanner(tr('Combat de boss !', 'Boss fight!'), 1.6, const Color(0xFFFF8A65));
       return;
     }
-    final (fight, tuto) = switch ((realm, tier)) {
-      (0, <= 2) => (
-          _BossFight(this, f, tier - 1, tutorial: stats.cards.bossTutorial && !bossTutoSeen, harpoonTutorial: stats.cards.harpoonTutorial && !harpoonTutoSeen),
-          null
-        ),
-      (0, 3) => (_BlindFight(this, f), 'mer_aveugle'),
-      (0, _) => (_StrokeFight(this, f), 'mer_trait'),
-      (1, 0) => (_RedZoneFight(this, f), 'preh_zone'),
-      (1, 1) => (_LaneFight(this, f), 'preh_lane'),
-      (1, 2) => (_TrackerFight(this, f), 'preh_traque'),
-      (1, 3) => (_EyesFight(this, f), 'preh_yeux'),
-      (1, _) => (_JawsFight(this, f), 'preh_gueule'),
-      (2, 0) => (_HammerFight(this, f), 'volc_marteau'),
-      (2, 1) => (_VolcanicPulseRingFight(this, f), 'volc_pulse'),
-      (2, 2) => (_VolcanicReverseRingFight(this, f), 'volc_reverse'),
-      (2, 3) => (_ChimneyFight(this, f), 'volc_cheminees'),
-      (2, _) => (_HeartFight(this, f), 'volc_coeur'),
-      (_, 0) => (_DriftFight(this, f), 'astral_derive'),
-      (_, 1) => (_AstralEclipseFight(this, f), 'astral_eclipse'),
+    _boss = switch ((realm, tier)) {
+      (0, <= 2) => _BossFight(this, f, tier - 1, tutorial: stats.cards.bossTutorial && !bossTutoSeen, harpoonTutorial: stats.cards.harpoonTutorial && !harpoonTutoSeen),
+      (0, 3) => _BlindFight(this, f),
+      (0, _) => _StrokeFight(this, f),
+      (1, 0) => _RedZoneFight(this, f),
+      (1, 1) => _LaneFight(this, f),
+      (1, 2) => _TrackerFight(this, f),
+      (1, 3) => _EyesFight(this, f),
+      (1, _) => _JawsFight(this, f),
+      (2, 0) => _HammerFight(this, f),
+      (2, 1) => _VolcanicPulseRingFight(this, f),
+      (2, 2) => _VolcanicReverseRingFight(this, f),
+      (2, 3) => _ChimneyFight(this, f),
+      (2, _) => _HeartFight(this, f),
+      (_, 0) => _DriftFight(this, f),
+      (_, 1) => _AstralEclipseFight(this, f),
       // Monde 4 : la fronde (_SlingFight) et le bras de fer (_WinchFight) restent dans star_fights.dart, sans boss.
-      // La baleine galactique a son demi-tour à expliquer.
-      (_, 2) => (_TraceFight(this, f), bossRank(f.s) >= 9 ? 'astral_fil_retour' : 'astral_fil'),
-      (_, 3) => (_MemoryFight(this, f), 'astral_memoire'),
+      (_, 2) => _TraceFight(this, f),
+      (_, 3) => _MemoryFight(this, f),
       _ => switch (bossRank(f.s)) {
-          13 => (_RockFight(this, f), 'astral_rochers'),
-          14 => (_BreakerFight(this, f), 'astral_casse'),
-          _ => (_DuelFight(this, f), 'astral_duel'),
+          13 => _RockFight(this, f),
+          14 => _BreakerFight(this, f),
+          _ => _DuelFight(this, f),
         },
     };
-    _boss = fight;
-    if (tuto != null) _showBossTuto(tuto);
     _showBanner(realm == 1 ? tr('Il te chasse !', 'It hunts you!') : tr('Combat de boss !', 'Boss fight!'), 1.6, const Color(0xFFFF8A65));
   }
 
@@ -3624,10 +3612,6 @@ class DiveGame extends FlameGame {
       return;
     }
     if (_boss != null) {
-      if (_bossTutoKey != null) {
-        _bossTutoTime += dt;
-        return;
-      }
       _bossSeconds += dt;
       if (prologueEnd case final end?) {
         final fight = _boss! as _BossFight;
@@ -3836,7 +3820,7 @@ class DiveGame extends FlameGame {
   /// et un cœur bat quand elle est presque vide. Vaut pour la barre comme pour les jauges des combats.
   void _reelSounds(double dt) {
     final gauge = _boss?.capture ?? reelProgress;
-    final waiting = eclair || _reelWaitTap || _reelTuto || _tensionTuto || _rageIn > 0 || _bossTutoKey != null;
+    final waiting = eclair || _reelWaitTap || _reelTuto || _tensionTuto || _rageIn > 0;
     final rising = !waiting && gauge > _gaugeLast + 1e-4;
     _gaugeLast = gauge;
     _gaugeTop = max(_gaugeTop, gauge);
@@ -4537,14 +4521,15 @@ class DiveGame extends FlameGame {
         final fade = 1 - _landPull;
         canvas.drawRect(screen, Paint()..color = const Color(0xFF04101C).withValues(alpha: 0.4 * fade));
         if (_apexBoss) _drawRageAura(canvas, w, h, fade);
-        if (_rageIn < 0.3) _boss!.render(canvas, w, h);
-        if (_bossTutoKey != null) _drawBossTutoOverlay(canvas, w, h);
+        // Rien du combat avant que l'écran de la consigne ne s'efface.
+        if (_rageIn < 0.3 && (_brief == null || _brief!.rise >= 0)) _boss!.render(canvas, w, h);
       } else {
         if (_apexBoss) _drawRageAura(canvas, w, h);
         if (_rageIn < 0.3) _drawReel(canvas, w, h);
       }
       if (_rageIn > 0) _drawRageIntro(canvas, w, h);
       if (_bossShow >= 0 && _boss != null) _drawIntro(canvas, w, h);
+      if (_brief != null && _boss != null && _bossShow < 0 && _rageIn <= 0) _drawBrief(canvas, w, h);
     }
     _drawBubble(canvas, w, h);
     if (_landing) _drawLanding(canvas, w, h);
@@ -4553,129 +4538,6 @@ class DiveGame extends FlameGame {
     if (_offer != null) _drawOffer(canvas, w, h);
     if (helpers.isNotEmpty) marks = _helperMarks;
     _drawMarks(canvas);
-  }
-
-  void _drawBossTutoOverlay(Canvas canvas, double w, double h) {
-    final (title, text) = switch (_bossTutoKey) {
-      'mer_aveugle' => (
-          tr('La chasse à l\'aveugle', 'Blind hunt'),
-          tr('Il fait noir. Un ping éclaire ses points\nune demi-seconde : retiens-les,\npuis touche-les dans le noir.', 'It\'s dark. A ping lights its points\nfor half a second: remember them,\nthen tap them in the dark.')
-        ),
-      'mer_trait' => (
-          tr('La mise à mort', 'The final strike'),
-          tr('Pose le doigt sur le 1 et trace un seul trait\nà travers tous les numéros, dans l\'ordre.\nNe touche pas un autre numéro en chemin !', 'Put your finger on 1 and draw a single stroke\nthrough every number, in order.\nDon\'t touch another number on the way!')
-        ),
-      'preh_traque' => (
-          tr('La traque', 'The hunt'),
-          tr('Il refait ton chemin : ne t\'arrête pas.\nSes écailles dorées l\'épuisent : attrape-les !\nS\'il te touche une fois, c\'est perdu.', 'It follows your path: don\'t stop.\nIts golden scales wear it out: grab them!\nOne touch and it\'s over.')
-        ),
-      'preh_yeux' => (
-          tr('Les yeux dans le noir', 'Eyes in the dark'),
-          tr('On ne voit que ses yeux au bord de l\'écran.\nQuand ils rougissent, il charge droit sur toi :\nécarte-toi ! Une morsure et c\'est perdu.', 'You only see its eyes at the edge of the screen.\nWhen they turn red, it charges straight at you:\nmove! One bite and it\'s over.')
-        ),
-      'preh_gueule' => (
-          tr('La gueule', 'The jaws'),
-          tr('Sa gueule se referme sur tout l\'écran.\nMets-toi là où il manque des dents.\nUne morsure et c\'est perdu.', 'Its jaws close over the whole screen.\nGet where teeth are missing.\nOne bite and it\'s over.')
-        ),
-      'preh_zone' => (
-          tr('Zones de morsure', 'Bite zones'),
-          tr('Le boss vise des cercles rouges.\nDéplace ton doigt pour en sortir avant qu\'il morde !\nUne seule morsure, et il s\'échappe.', 'The boss aims red circles.\nMove your finger out before it bites!\nOne bite and it gets away.')
-        ),
-      'preh_lane' => (
-          tr('Charges en ligne', 'Line charges'),
-          tr('Des couloirs rouges annoncent une charge.\nGlisse vite dans un couloir libre pour esquiver !\nTouché une fois, c\'est perdu.', 'Red lanes announce a charge.\nSlide quickly into a free lane to dodge!\nOne hit and it\'s over.')
-        ),
-      'volc_pulse' => (
-          tr('Anneau de braise', 'Ember ring'),
-          tr('L\'aiguille tourne sans arrêt.\nTape quand elle passe dans la zone dorée !\nChaque réussite accélère et chaque raté coûte du temps.', 'The needle never stops spinning.\nTap when it passes through the golden zone!\nEach hit speeds it up and each miss costs time.')
-        ),
-      'volc_reverse' => (
-          tr('Forge inversée', 'Reversed forge'),
-          tr('La zone dorée bouge sans arrêt.\nÀ chaque clic, l\'aiguille change de sens.\nReste précis : le chrono ne remonte jamais.', 'The golden zone never stops moving.\nOn each tap, the needle reverses!\nBe precise: the timer never goes back up.')
-        ),
-      'squelette' => (
-          tr('Le requin squelette', 'The skeleton shark'),
-          tr('Glisse le doigt pour trancher ses os,\npuis empêche-le de se recomposer.\nÀ la fin, fends son crâne en suivant la fêlure.', 'Swipe to slash its bones,\nthen stop it from rebuilding.\nAt the end, split its skull along the crack.')
-        ),
-      'astral_eclipse' => (
-          tr('Éclipse astrale', 'Astral eclipse'),
-          tr('Touche l\'écran pour démarrer.\nEsquive les rayons et les obstacles fixes tout en\nattrapant les étoiles dorées !', 'Tap the screen to start.\nDodge the rays and fixed obstacles while\ncatching the golden stars!')
-        ),
-      'volc_marteau' => (
-          tr('Le marteau', 'The hammer'),
-          tr('Un anneau se resserre sur le métal.\nFrappe quand il est dans l\'or :\ntrois coups pour forger une pièce.', 'A ring closes in on the metal.\nStrike when it is in the gold:\nthree blows forge a piece.')
-        ),
-      'volc_cheminees' => (
-          tr('Les cheminées', 'The chimneys'),
-          tr('Elles montent en pression.\nTouche chacune quand elle est dorée,\navant qu\'elle n\'explose !', 'The pressure keeps rising.\nTap each one when it turns golden,\nbefore it erupts!')
-        ),
-      'volc_coeur' => (
-          tr('Le cœur du volcan', 'The heart of the volcano'),
-          tr('Il bat et envoie des anneaux de lave.\nTouche quand l\'anneau croise le cercle doré.\nUn anneau qui s\'éteint est un piège.', 'It beats and sends rings of lava.\nTap when the ring crosses the golden circle.\nA ring that fades out is a trap.')
-        ),
-      'astral_derive' => (
-          tr('La constellation qui dérive', 'The drifting constellation'),
-          tr('Relie les étoiles dans l\'ordre :\nelles tournent autour du boss.\nÉvite les étoiles rouges.', 'Link the stars in order:\nthey drift around the boss.\nAvoid the red stars.')
-        ),
-      'astral_fronde' => (
-          tr('La fronde', 'The slingshot'),
-          tr('Tourne le doigt autour du trou noir\npour prendre de la vitesse, puis lâche\nquand la ligne passe sur le boss !\nÀ mi-combat, tourne à toute vitesse.', 'Circle the black hole with your finger\nto gain speed, then let go\nwhen the line crosses the boss!\nHalfway through, spin flat out.')
-        ),
-      'astral_rochers' => (
-          tr('Retour à l\'envoyeur', 'Return to sender'),
-          tr('Il crache des rochers. Attrape-les et lance-les\nd\'un coup de pouce dans sa gueule,\nquand elle est grande ouverte.', 'It spits rocks. Grab them and flick them\nwith your thumb into its mouth,\nwhen it is wide open.')
-        ),
-      'astral_casse' => (
-          tr('Le casse-écailles', 'Scale breaker'),
-          tr('Glisse le pouce pour bouger la raquette.\nRenvoie la perle pour briser son corps,\npuis sa tête. Ne la laisse pas tomber !', 'Slide your thumb to move the paddle.\nBounce the pearl to smash its body,\nthen its head. Don\'t let it fall!')
-        ),
-      'astral_duel' => (
-          tr('Le duel final', 'The final duel'),
-          tr('Glisse le pouce n\'importe où :\nton hameçon suit et tire tout seul.\nÉvite ses boules !', 'Slide your thumb anywhere:\nyour hook follows and fires by itself.\nDodge its orbs!')
-        ),
-      'astral_memoire' => (
-          tr('La constellation de mémoire', 'Constellation from memory'),
-          tr('Retiens l\'ordre des étoiles :\nelles s\'éteignent,\net tu les relies de mémoire.', 'Remember the order of the stars:\nthey go out,\nand you link them from memory.')
-        ),
-      'astral_treuil' => (
-          tr('Le bras de fer', 'The tug of war'),
-          tr('Il fuit dans le trou noir !\nFais des cercles avec le doigt, à fond,\npour le remonter. S\'il enrage, accélère !', 'It flees into the black hole!\nCircle your finger as fast as you can\nto haul it back. When it rages, speed up!')
-        ),
-      'astral_fil_retour' => (
-          tr('Le fil aller-retour', 'There and back'),
-          tr('Relie les étoiles du 1 au dernier numéro.\nAu bout, NE LÈVE PAS LE DOIGT :\nfais demi-tour et redescends jusqu\'au 1.\nUn météore sur ton doigt, et c\'est raté.', 'Link the stars from 1 to the last one.\nThere, DO NOT LIFT YOUR FINGER:\nturn back and count down to 1.\nA meteor on your finger and you miss.')
-        ),
-      _ => (
-          tr('Le fil d\'étoiles', 'The star thread'),
-          tr('Relie les étoiles d\'un seul trait,\nsans lever le doigt ni croiser ton fil.\nUn météore sur ton doigt, et c\'est raté\n(sur le fil, il ne fait rien).', 'Link the stars in one stroke,\nwithout lifting or crossing your line.\nA meteor on your finger and you miss\n(on the line it does nothing).')
-        ),
-    };
-    final box = Rect.fromLTWH(20, h * 0.25, w - 40, 134);
-    final rr = RRect.fromRectAndRadius(box, const Radius.circular(16));
-    canvas.drawRRect(rr, Paint()..color = const Color(0xFFFFFDF7));
-    canvas.drawRRect(
-      rr.deflate(1.5),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..color = const Color(0xFFFF7A59),
-    );
-    _text(canvas, title, Offset(box.center.dx, box.top + 14),
-        size: 17, bold: true, center: true, color: const Color(0xFFE0573A), shadow: false);
-    _text(canvas, text, Offset(box.center.dx, box.top + 42),
-        size: 13, center: true, color: const Color(0xFF123C4C), shadow: false);
-    if (_bossTutoTime > 0.45) {
-      final blink = (sin(_bossTutoTime * 5) + 1) / 2;
-      _text(
-        canvas,
-        tr('Touche l\'écran pour continuer', 'Tap the screen to continue'),
-        Offset(box.center.dx, box.bottom + 12),
-        size: 14,
-        outline: true,
-        center: true,
-        color: Color.fromRGBO(255, 209, 102, 0.5 + 0.5 * blink),
-      );
-    }
   }
 
   void _drawChest(Canvas canvas, Chest c) {

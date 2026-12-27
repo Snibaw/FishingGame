@@ -529,6 +529,11 @@ extension DiveWatch on DiveGame {
 /// Un combat de boss vu de loin : le boss, le fil, le doigt de l'ami et la barre de capture.
 /// Les attaques propres à chaque boss ne sont pas envoyées.
 class _WatchFight implements _Fight {
+  @override
+  String get brief => '';
+  @override
+  void arm() {}
+
   _WatchFight(this.g, this.fish);
   final DiveGame g;
   final SwimmingFish fish;

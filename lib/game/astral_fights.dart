@@ -69,6 +69,9 @@ class _ConstellationFight extends _HuntFight {
   void move(Offset p) => _checkTouch(p);
 
   @override
+  String get _hint => tr('Relie les étoiles : 1, 2, 3…', 'Link the stars: 1, 2, 3…');
+
+  @override
   void render(Canvas canvas, double w, double h) {
     // Silhouette du poisson en fond.
     g._drawBossFish(canvas, fish.s, Offset(w / 2, h * 0.56), length: _len * 0.55, dir: sin(t * 1.4) >= 0 ? 1 : -1, wobble: t * 6, showMouth: false);
@@ -111,7 +114,7 @@ class _ConstellationFight extends _HuntFight {
       );
       g._text(canvas, '${i + 1}', p - const Offset(0, 9), size: 15, outline: true, center: true);
     }
-    _drawBar(canvas, w, tr('Relie les étoiles dans l\'ordre (1 → 2 → 3…) !', 'Link the stars in order (1 → 2 → 3…)!'));
+    _drawBar(canvas, w);
   }
 }
 
@@ -360,6 +363,12 @@ class _AstralEclipseFight extends _HuntFight {
   }
 
   @override
+  String get _hint => tr('Glisse : prends les étoiles, évite les rayons', 'Slide: grab stars, avoid rays');
+
+  @override
+  void arm() => _armed = true;
+
+  @override
   void render(Canvas canvas, double w, double h) {
     final c = _center;
     final maxR = max(w, h) * 0.65;
@@ -414,8 +423,8 @@ class _AstralEclipseFight extends _HuntFight {
       canvas.drawCircle(hook, 20, Paint()..color = const Color(0x55FFFFFF));
     }
     g._drawBossFish(canvas, fish.s, c, length: _hidden ? min(w * 0.5, 200.0) : _body, dir: 1, wobble: t * 7, showMouth: false);
-    if (_coils) g._text(canvas, tr('C\'est son corps : il serre, puis relâche', 'That\'s its body: it squeezes, then lets go'), Offset(w / 2, 150), size: 13, outline: true, center: true, color: const Color(0xFFFFE7A8));
-    if (_hidden) g._text(canvas, tr('Le rayon en pointillés touche aussi !', 'The dotted ray hits too!'), Offset(w / 2, 150), size: 13, outline: true, center: true, color: const Color(0xFFE1BEE7));
+    if (_coils) g._text(canvas, tr('C\'est son corps : il serre, puis relâche', 'That\'s its body: it squeezes, then lets go'), Offset(w / 2, 198), size: 13, outline: true, center: true, color: const Color(0xFFFFE7A8));
+    if (_hidden) g._text(canvas, tr('Le rayon en pointillés touche aussi !', 'The dotted ray hits too!'), Offset(w / 2, 198), size: 13, outline: true, center: true, color: const Color(0xFFE1BEE7));
     if (_shade > 0) {
       canvas.drawRect(Rect.fromLTWH(-20, -20, w + 40, h + 40), Paint()..color = const Color(0xFF010108).withValues(alpha: 0.98 * _shade));
       canvas.drawCircle(hook, 46, Paint()..shader = Gradient.radial(hook, 46, const [Color(0x66FFF3C4), Color(0x00FFF3C4)]));
@@ -423,7 +432,7 @@ class _AstralEclipseFight extends _HuntFight {
     if (!_armed) {
       g._text(canvas, tr('APPUIE POUR COMMENCER', 'TAP TO START'), Offset(w / 2, _coils ? h * 0.52 + 92 : h * 0.84), size: 15, outline: true, center: true, color: const Color(0xFFFFFFFF));
     }
-    _drawBar(canvas, w, tr('Évite les rayons & failles, attrape les étoiles !', 'Avoid rays & rifts, catch the stars!'));
+    _drawBar(canvas, w);
   }
 
   /// Le corps étoilé du serpent, tête mordant sa queue, qui serre et relâche autour de l'arène. Son ventre clair

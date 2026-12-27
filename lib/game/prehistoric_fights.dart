@@ -20,6 +20,12 @@ abstract class _Fight {
 
   /// Où un bon joueur aurait le doigt en ce moment (null : levé). Ne sert qu'aux essais automatiques.
   Offset? ideal();
+
+  /// Ce qu'il faut faire, en une courte phrase : lue avant le combat, puis gardée sous la jauge.
+  String get brief;
+
+  /// La consigne a été touchée : les combats qui attendaient un premier appui démarrent.
+  void arm();
 }
 
 /// Base des combats de la mer préhistorique : « on est chassé ». Une barre de capture comme
@@ -33,6 +39,13 @@ abstract class _HuntFight implements _Fight {
   @override
   double capture = 0.35;
   double t = 0, shake = 0;
+
+  /// La consigne sous la jauge (elle peut changer en cours de combat), et celle d'avant le combat.
+  String get _hint;
+  @override
+  String get brief => _hint;
+  @override
+  void arm() {}
 
   @override
   bool get steered => false;
@@ -212,7 +225,7 @@ abstract class _HuntFight implements _Fight {
     Feel.medium();
   }
 
-  void _drawBar(Canvas canvas, double w, String hint) {
+  void _drawBar(Canvas canvas, double w) {
     const top = 96.0;
     final p = _currentPhase.clamp(1, max(1, _totalPhases)).toInt();
     if (p.toDouble() != _lastShownPhase && _totalPhases > 1) {
@@ -258,7 +271,8 @@ abstract class _HuntFight implements _Fight {
       );
     }
     g._text(canvas, _totalPhases > 1 ? 'Phase $p' : 'Capture', Offset(bar.center.dx, bar.top + 1), size: 12.5, outline: true, center: true);
-    g._text(canvas, hint, Offset(w / 2, bar.bottom + 10), size: 13, outline: true, center: true, maxWidth: w - 40);
+    // Pendant l'écran de la consigne, c'est elle qui monte jusqu'ici.
+    if (g._brief == null) g._text(canvas, _hint, Offset(w / 2, _BossFight.hintTop), size: _BossFight.hintSize, bold: true, outline: true, center: true, maxWidth: w - 40);
   }
 
   @override
@@ -461,6 +475,9 @@ class _RedZoneFight extends _ArenaFight {
   }
 
   @override
+  String get _hint => tr('Sors des cercles rouges avant la morsure', 'Leave the red circles before the bite');
+
+  @override
   void render(Canvas canvas, double w, double h) {
     // Il tourne dans l'ombre, toujours à sa place (saveLayer borné autour du boss).
     final bossLen = _len * 0.8;
@@ -494,7 +511,7 @@ class _RedZoneFight extends _ArenaFight {
       final k = a / 0.35;
       canvas.drawCircle(c, r * (1 + 0.15 * k), Paint()..color = Color.fromRGBO(255, 40, 30, 0.55 * (1 - k)));
     }
-    _drawBar(canvas, w, tr('Sors des zones rouges avant que le cercle blanc les touche !', 'Leave the red zones before the white circle reaches them!'));
+    _drawBar(canvas, w);
   }
 }
 
@@ -730,6 +747,9 @@ class _LaneFight extends _ArenaFight {
   }
 
   @override
+  String get _hint => tr('Couloir rouge ? Glisse ailleurs !', 'Red lane? Slide away!');
+
+  @override
   void render(Canvas canvas, double w, double h) {
     for (final (r, left) in _wakes) {
       final a = min(1.0, left / 0.5);
@@ -773,6 +793,6 @@ class _LaneFight extends _ArenaFight {
           length: _bodyLen, dir: l.vertical ? 1 : (l.dir > 0 ? 1 : -1), wobble: t * 10, variant: fish.variant, showMouth: false);
       canvas.restore();
     }
-    _drawBar(canvas, w, tr('Il charge en ligne droite : sors des lignes rouges !', 'It charges in a straight line: leave the red lines!'));
+    _drawBar(canvas, w);
   }
 }

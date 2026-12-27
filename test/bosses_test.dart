@@ -27,12 +27,6 @@ import 'dive_test.dart' show rod;
       if (t < 4) continue;
       break;
     }
-    // L'explication du combat se ferme en touchant l'écran.
-    if (g.debugExplaining) {
-      g.pointerDown(finger, 1);
-      g.pointerUp(1);
-      continue;
-    }
     last = t;
     seen.add(f.at);
     final late = (delay * 60).round();

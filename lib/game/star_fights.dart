@@ -317,6 +317,9 @@ class _DriftFight extends _StarFight with _LineFight {
   }
 
   @override
+  String get _hint => tr('Relie les étoiles dans l\'ordre, pas les rouges', 'Link stars in order, skip the red ones');
+
+  @override
   void render(Canvas canvas, double w, double h) {
     g._drawBossFish(canvas, fish.s, _c, length: _len * 0.62, wobble: t * 5, variant: fish.variant, showMouth: false);
     if (_nodes.isNotEmpty) {
@@ -342,7 +345,7 @@ class _DriftFight extends _StarFight with _LineFight {
       _timeLeft(canvas, w, h, _left / _full);
     }
     _drawMark(canvas);
-    _drawBar(canvas, w, tr('Relie les étoiles dans l\'ordre !', 'Link the stars in order!'));
+    _drawBar(canvas, w);
   }
 }
 
@@ -697,6 +700,14 @@ class _SlingFight extends _StarFight {
   }
 
   @override
+  String get _hint => switch (_stage) {
+        1 => tr('Prépare ton doigt…', 'Get your finger ready…'),
+        2 => tr('Tourne le plus vite possible !', 'Circle as fast as you can!'),
+        3 => tr('Prépare-toi à viser…', 'Get ready to aim…'),
+        _ => _ready ? tr('Lâche quand la ligne passe sur lui !', 'Let go when the line crosses it!') : tr('Tourne autour du trou noir !', 'Circle around the black hole!'),
+      };
+
+  @override
   void render(Canvas canvas, double w, double h) {
     final boss = _bossAt();
     final aimed = _shot == null && _ready && _aimed();
@@ -787,15 +798,7 @@ class _SlingFight extends _StarFight {
       g._text(canvas, tr('$turns tours : +$won$pct', '$turns turns: +$won$pct'), mid, size: 26, color: gold, outline: true, center: true);
       g._text(canvas, tr('Retour à la fronde :\nil est plus nerveux !', 'Back to the slingshot:\nit is twitchier now!'), mid + const Offset(0, 48), size: 19, outline: true, center: true, maxWidth: w - 40);
     }
-    _drawBar(
-        canvas,
-        w,
-        switch (_stage) {
-          1 => tr('Prépare ton doigt…', 'Get your finger ready…'),
-          2 => tr('Tourne le plus vite possible !', 'Circle as fast as you can!'),
-          3 => tr('Prépare-toi à viser…', 'Get ready to aim…'),
-          _ => _ready ? tr('Lâche quand la ligne passe sur lui !', 'Let go when the line crosses it!') : tr('Tourne autour du trou noir !', 'Circle around the black hole!'),
-        });
+    _drawBar(canvas, w);
   }
 
   /// Flèche courbe qui montre dans quel sens tourner.
@@ -967,6 +970,14 @@ class _MemoryFight extends _StarFight with _LineFight {
   Offset? ideal() => _playing && t % 0.36 < 0.2 ? _at(_next) : null;
 
   @override
+  String get _hint => _playing
+      ? (_two ? (_blue(_next) ? tr('La bleue, maintenant !', 'Now the blue one!') : tr('La dorée d\'abord !', 'The golden one first!')) : tr('Retrace-la !', 'Trace it again!'))
+      : (_turning ? tr('Retiens-la : elle va pivoter !', 'Remember it: it will rotate!') : tr('Retiens-la !', 'Remember it!'));
+
+  @override
+  String get brief => tr('Retiens l\'ordre des étoiles, puis relie-les', 'Remember the star order, then link them');
+
+  @override
   void render(Canvas canvas, double w, double h) {
     g._drawBossFish(canvas, fish.s, Offset(w / 2, h * 0.55), length: _len * 0.6, wobble: t * 5, variant: fish.variant, showMouth: false);
     if (_stars.isNotEmpty) {
@@ -989,12 +1000,7 @@ class _MemoryFight extends _StarFight with _LineFight {
         _timeLeft(canvas, w, h, _left / _full);
       }
     }
-    _drawBar(
-        canvas,
-        w,
-        _playing
-            ? (_two ? (_blue(_next) ? tr('La bleue, maintenant !', 'Now the blue one!') : tr('La dorée d\'abord !', 'The golden one first!')) : tr('Retrace-la !', 'Trace it again!'))
-            : (_turning ? tr('Retiens-la : elle va pivoter !', 'Remember it: it will rotate!') : tr('Retiens-la !', 'Remember it!')));
+    _drawBar(canvas, w);
   }
 }
 
@@ -1343,6 +1349,11 @@ class _TraceFight extends _StarFight with _LineFight {
   }
 
   @override
+  String get _hint => _kind == 2
+      ? (_back ? tr('Reviens jusqu\'au 1, doigt posé !', 'Back down to 1, finger down!') : tr('Va au bout, puis reviens sans lever', 'Go to the end, come back, don\'t lift'))
+      : tr('Un seul trait. Météores loin du doigt !', 'One stroke. Keep meteors off your finger!');
+
+  @override
   void render(Canvas canvas, double w, double h) {
     g._drawBossFish(canvas, fish.s, _c, length: _len * 0.6, wobble: t * 5, variant: fish.variant, showMouth: false);
     if (_stars.isNotEmpty) {
@@ -1385,12 +1396,7 @@ class _TraceFight extends _StarFight with _LineFight {
       _timeLeft(canvas, w, h, _left / _full);
     }
     _drawMark(canvas);
-    _drawBar(
-        canvas,
-        w,
-        _kind == 2
-            ? (_back ? tr('Redescends les numéros jusqu\'au 1, doigt posé !', 'Count back down to 1, finger down!') : tr('Jusqu\'au bout, puis demi-tour sans lever le doigt !', 'Reach the end, then turn back without lifting!'))
-            : tr('Un seul trait. Les météores ne craignent que ton doigt !', 'One stroke. Meteors only hurt your finger!'));
+    _drawBar(canvas, w);
   }
 }
 
@@ -1488,6 +1494,9 @@ class _WinchFight extends _StarFight {
   Offset? ideal() => _reel + Offset.fromDirection(t * 15, _reelR);
 
   @override
+  String get _hint => tr('Mouline à fond : des cercles avec le doigt !', 'Reel like mad: circle your finger!');
+
+  @override
   void render(Canvas canvas, double w, double h) {
     final hole = Offset(w / 2, h * 0.27);
     final k = capture.clamp(0.0, 1.0);
@@ -1557,6 +1566,6 @@ class _WinchFight extends _StarFight {
       canvas.drawRect(Offset.zero & Size(w, h), Paint()..style = PaintingStyle.stroke..strokeWidth = 22..color = const Color(0xFFFF1744).withValues(alpha: 0.25 + 0.3 * sin(t * 14).abs()));
       if (_raging) _timeLeft(canvas, w, h, _fury / _furyLen);
     }
-    _drawBar(canvas, w, tr('Mouline à fond : des cercles avec le doigt !', 'Reel like mad: circle your finger!'));
+    _drawBar(canvas, w);
   }
 }

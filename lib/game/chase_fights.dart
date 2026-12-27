@@ -215,12 +215,13 @@ class _TrackerFight extends _ArenaFight {
     }
     _drawHunter(canvas, _drawLen);
     _drawFront(canvas, w, h);
-    _drawBar(canvas, w, _hint);
+    _drawBar(canvas, w);
   }
 
   /// Ce qui passe devant lui (la gueule du dernier palier).
   void _drawFront(Canvas canvas, double w, double h) {}
-  String get _hint => tr('Attrape ses écailles dorées sans t\'arrêter !', 'Grab its golden scales and never stop!');
+  @override
+  String get _hint => tr('Ne t\'arrête pas : prends les écailles dorées', 'Keep moving: grab the golden scales');
 
   void _drawHunter(Canvas canvas, double len) {
     final hot = _rush > 0 || _warnT > 0;
@@ -415,6 +416,9 @@ class _EyesFight extends _ArenaFight {
   }
 
   @override
+  String get _hint => tr('Yeux rouges ? Écarte-toi vite !', 'Red eyes? Move away fast!');
+
+  @override
   void render(Canvas canvas, double w, double h) {
     final locked = state == 1 && stateT >= _lockAt;
     // Le noir, sauf un halo autour de l'hameçon.
@@ -444,7 +448,7 @@ class _EyesFight extends _ArenaFight {
         _drawEyes(canvas, _edge(e.around), close * min(1.0, stateT / 0.12 + (_claws ? 1 : 0)), locked && e.real);
       }
     }
-    _drawBar(canvas, w, tr('Ses yeux rougissent : écarte-toi !', 'Its eyes turn red: move away!'));
+    _drawBar(canvas, w);
   }
 
   void _drawEyes(Canvas canvas, Offset p, double open, bool red) {
@@ -598,7 +602,7 @@ class _JawsFight extends _TrackerFight {
   Offset? ideal() => _state == 0 ? (_chasing ? super.ideal() : hook) : Offset(_gapTo, g.size.y * 0.55);
 
   @override
-  String get _hint => _state == 0 && _chasing ? super._hint : tr('Glisse-toi là où il manque des dents !', 'Slip where teeth are missing!');
+  String get _hint => _state == 0 && _chasing ? super._hint : tr('Va là où il manque des dents !', 'Go where teeth are missing!');
 
   @override
   void _drawFront(Canvas canvas, double w, double h) {
@@ -617,7 +621,7 @@ class _JawsFight extends _TrackerFight {
     _jaw(canvas, w, top, -1);
     _jaw(canvas, w, bottom, 1);
     if (_kind == 2 && _state == 1) {
-      g._text(canvas, _left == 2 ? '1/2' : '2/2', Offset(w / 2, 176), size: 20, outline: true, center: true, color: const Color(0xFFFFD166));
+      g._text(canvas, _left == 2 ? '1/2' : '2/2', Offset(w / 2, 200), size: 20, outline: true, center: true, color: const Color(0xFFFFD166));
     }
   }
 

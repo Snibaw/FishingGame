@@ -196,6 +196,9 @@ class _RockFight extends _FinalFight {
   }
 
   @override
+  String get _hint => tr('Lance les rochers dans sa gueule ouverte', 'Flick rocks into its open mouth');
+
+  @override
   void render(Canvas canvas, double w, double h) {
     final boss = _bossAt(), mouth = _mouthAt();
     g._drawBossFish(canvas, fish.s, boss, length: _bossLen, wobble: t * 5, variant: fish.variant, showMouth: false);
@@ -253,7 +256,7 @@ class _RockFight extends _FinalFight {
       }
       canvas.restore();
     }
-    _drawBar(canvas, w, tr('Lance les rochers dans sa gueule ouverte !', 'Flick the rocks into its open mouth!'));
+    _drawBar(canvas, w);
   }
 }
 
@@ -282,7 +285,7 @@ abstract class _LivesFight extends _FinalFight {
 
   void _drawLives(Canvas canvas) {
     for (var i = 0; i < _lives; i++) {
-      final p = Offset(34 + i * 24.0, 172);
+      final p = Offset(34 + i * 24.0, 200);
       _disc(canvas, p, 9, const Color(0xFFFF6B81));
       _disc(canvas, p - const Offset(3, 3), 3, const Color(0xFFFFFFFF));
     }
@@ -447,6 +450,9 @@ class _BreakerFight extends _LivesFight {
   }
 
   @override
+  String get _hint => tr('Glisse la raquette : renvoie la perle', 'Slide the paddle: bounce the pearl');
+
+  @override
   void render(Canvas canvas, double w, double h) {
     for (var i = _seg.length - 1; i > 0; i--) {
       final q = _at(i);
@@ -465,7 +471,7 @@ class _BreakerFight extends _LivesFight {
     if (_pearls.isEmpty) _disc(canvas, Offset(_padX, _padY - 14), 10, const Color(0xFFFFFFFF));
     canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(_padX, _padY + 7), width: _half * 2, height: 14), const Radius.circular(7)), Paint()..color = const Color(0xFFFFD54F));
     _drawLives(canvas);
-    _drawBar(canvas, w, tr('Renvoie la perle pour briser son corps !', 'Bounce the pearl to smash its body!'));
+    _drawBar(canvas, w);
   }
 }
 
@@ -730,6 +736,14 @@ class _DuelFight extends _LivesFight {
   }
 
   @override
+  String get _hint => switch (_act) {
+        1 => tr('Glisse le pouce : évite les boules', 'Slide your thumb: dodge the orbs'),
+        2 => tr('Sors de l\'anneau par l\'ouverture', 'Leave the ring through the gap'),
+        3 => tr('Ton double tire avec toi', 'Your past self shoots with you'),
+        _ => tr('Fais des cercles, le plus vite possible !', 'Circle as fast as you can!'),
+      };
+
+  @override
   void render(Canvas canvas, double w, double h) {
     final boss = _boss, last = _act == 4;
     if (_act == 3) g._text(canvas, '⟲', Offset(w / 2, h * 0.42), size: 170, color: const Color(0x22FFFFFF), center: true, shadow: false);
@@ -776,14 +790,6 @@ class _DuelFight extends _LivesFight {
       _disc(canvas, _hook, 6, const Color(0xFFFFFFFF));
     }
     _drawLives(canvas);
-    _drawBar(
-        canvas,
-        w,
-        switch (_act) {
-          1 => tr('Glisse le pouce : évite les boules !', 'Slide your thumb: dodge the orbs!'),
-          2 => tr('Sors de l\'anneau par l\'ouverture !', 'Leave the ring through the gap!'),
-          3 => tr('Ton double du passé tire avec toi', 'Your past self shoots with you'),
-          _ => tr('Fais des cercles, le plus vite possible !', 'Circle as fast as you can!'),
-        });
+    _drawBar(canvas, w);
   }
 }

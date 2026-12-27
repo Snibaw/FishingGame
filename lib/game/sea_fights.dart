@@ -197,6 +197,13 @@ class _BlindFight extends _HuntFight {
       : spots.where((s) => !s.hit && !s.decoy).map((s) => s.at).firstOrNull;
 
   @override
+  String get _hint => switch (_kind) {
+        1 => tr('Retiens les points jaunes. Jamais les rouges !', 'Remember the yellow dots. Never the red!'),
+        2 => tr('Retiens les six points, puis touche-les', 'Remember all six dots, then tap them'),
+        _ => tr('Retiens les points, puis touche-les dans le noir', 'Remember the dots, then tap in the dark'),
+      };
+
+  @override
   void render(Canvas canvas, double w, double h) {
     canvas.drawRect(Rect.fromLTWH(-20, -20, w + 40, h + 40), Paint()..color = const Color(0xF0010911));
     final lit = _light(0, _kind == 0 ? _show : _flash);
@@ -247,14 +254,7 @@ class _BlindFight extends _HuntFight {
         canvas.drawCircle(at, 7, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = const Color(0xCCFFFFFF));
       }
     }
-    _drawBar(
-        canvas,
-        w,
-        switch (_kind) {
-          1 => tr('Sa lanterne montre les points un par un. Évite les rouges !', 'Its lantern shows the points one by one. Avoid the red ones!'),
-          2 => tr('Trois points sur lui, puis trois dans le noir : touche les six !', 'Three points on it, then three in the dark: tap all six!'),
-          _ => tr('Retiens ses points, puis touche-les dans le noir !', 'Remember its points, then tap them in the dark!'),
-        });
+    _drawBar(canvas, w);
   }
 
   void _drawSpot(Canvas canvas, Offset at, Color color, double a) {
@@ -520,6 +520,9 @@ class _StrokeFight extends _HuntFight with _LineFight {
   }
 
   @override
+  String get _hint => tr('Un seul trait : 1, 2, 3… sans lever', 'One stroke: 1, 2, 3… don\'t lift');
+
+  @override
   void render(Canvas canvas, double w, double h) {
     final c = _center + (shake > 0 ? Offset(sin(t * 71), cos(t * 63)) * shake * 10 : Offset.zero);
     if (_kind == 2) _drawWhirl(canvas, c, w);
@@ -572,7 +575,7 @@ class _StrokeFight extends _HuntFight with _LineFight {
     }
     if (_slash > 0) _drawStroke(canvas, _slashPath, _slash);
     _drawMark(canvas);
-    _drawBar(canvas, w, tr('Un seul trait, dans l\'ordre, sans toucher un autre numéro !', 'One stroke, in order, without touching another number!'));
+    _drawBar(canvas, w);
   }
 
   void _drawStroke(Canvas canvas, List<Offset> line, double a) {

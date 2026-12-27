@@ -282,6 +282,13 @@ class _SkeletonFight extends _HuntFight {
   }
 
   @override
+  String get _hint => switch (_stage) {
+        1 => _hard ? tr('Tranche ses os. Pas les oursins !', 'Slash its bones. Not the urchins!') : tr('Glisse sur ses os pour les trancher', 'Swipe across its bones to slash them'),
+        2 => tr('Brise les os avant qu\'ils reviennent', 'Break the bones before they return'),
+        _ => tr('Fends le crâne le long de la fêlure', 'Split the skull along the crack'),
+      };
+
+  @override
   void render(Canvas canvas, double w, double h) {
     canvas.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = const Color(0x66020A14));
     final jitter = shake > 0 && !Feel.calmEffects ? sin(t * 60) * 6 * shake : 0.0;
@@ -311,14 +318,7 @@ class _SkeletonFight extends _HuntFight {
               ..strokeWidth = 2 + 6 * i / trail.length);
       }
     }
-    _drawBar(
-        canvas,
-        w,
-        switch (_stage) {
-          1 => _hard ? tr('Tranche ses os. Pas les oursins !', 'Slash its bones. Not the urchins!') : tr('Tranche ses os d\'un trait !', 'Slash its bones!'),
-          2 => tr('Il se recompose : brise les os avant qu\'ils le rejoignent !', 'It\'s rebuilding: break the bones before they reach it!'),
-          _ => tr('Fends le crâne d\'un trait, le long de la fêlure !', 'Split the skull with one stroke, along the crack!'),
-        });
+    _drawBar(canvas, w);
   }
 
   /// La tête seule, qui fonce vers l'écran, et la fêlure à suivre.

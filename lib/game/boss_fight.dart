@@ -45,6 +45,25 @@ class _BossFight implements _Fight {
   bool get exclusive => false;
   @override
   bool get anywhere => false;
+
+  /// La consigne sous la jauge, à la même place dans tous les combats.
+  static const hintTop = 146.0, hintSize = 17.0;
+
+  @override
+  void arm() {}
+
+  @override
+  String get brief => switch (_twist) {
+        _Twist.claws => tr('Touche au doré, quand les pinces s\'ouvrent', 'Tap on gold, when the claws open'),
+        _Twist.slide => tr('Touche le point qui glisse quand il est doré', 'Tap the sliding dot when golden'),
+        _Twist.dash => tr('Touche au doré, avant qu\'il file', 'Tap on gold, before it dashes off'),
+        _Twist.temper => tr('Touche au doré : chaque raté l\'énerve', 'Tap on gold: each miss angers it'),
+        _Twist.sword => tr('Touche au doré, même derrière le rostre', 'Tap on gold, even behind the bill'),
+        _Twist.twins => tr('Touche le cercle entier, jamais le fêlé', 'Tap the full circle, never the cracked one'),
+        _Twist.ink => tr('Touche au doré, même sous l\'encre', 'Tap on gold, even through the ink'),
+        _Twist.headToTail || _Twist.tentacles => hasHarpoon ? tr('Touche au doré, puis les numéros dans l\'ordre', 'Tap on gold, then numbers in order') : tr('Touche le point quand son cercle est doré', 'Tap the dot when its circle turns gold'),
+        _Twist.none => tr('Touche le point quand son cercle est doré', 'Tap the dot when its circle turns gold'),
+      };
   _BossFight(this.g, this.fish, this.tier, {required this.tutorial, this.harpoonTutorial = false}) : startY = g.hookY {
     if (tutorial) {
       tuto = 1;
@@ -873,30 +892,8 @@ class _BossFight implements _Fight {
         _drawClaws(canvas, at);
         continue;
       }
-      canvas.save();
-      canvas.translate(at.dx, at.dy);
-      canvas.scale(max(0.01, tuto == 1 ? 1 : appear));
-      final pulse = 0.7 + 0.3 * sin(t * 12);
-      canvas.drawCircle(Offset.zero, r * 1.6, Paint()
-        ..color = const Color(0xFFFF7A59).withValues(alpha: 0.35 * pulse)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
-      canvas.drawCircle(Offset.zero, r, Paint()..color = const Color(0xFFFF7A59));
-      canvas.drawCircle(Offset.zero, r * 0.45, Paint()..color = const Color(0xFFFFF1C1));
-      final perfect = k >= perfectFrom;
-      canvas.drawCircle(Offset.zero, r + 6, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = const Color(0x88FFD166));
-      final ring = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = perfect ? 5 : 3
-        ..color = perfect ? const Color(0xFFFFD166) : const Color(0xEEFFFFFF);
-      final size = Rect.fromCircle(center: Offset.zero, radius: r + 6 + (1 - k) * r * 2.4);
-      if (p.fake) {
-        // Le leurre a la même couleur et le même mouvement : seul son cercle est fêlé, de moins en moins au fil du combat.
-        final gap = const [1.15, 0.95, 0.75][phase - 1];
-        canvas.drawArc(size, p.crack + gap / 2, 2 * pi - gap, false, ring);
-      } else {
-        canvas.drawOval(size, ring);
-      }
-      canvas.restore();
+      // Le leurre a la même couleur et le même mouvement : seuls ses cercles sont fêlés, de moins en moins au fil du combat.
+      drawPoint(canvas, at, k, fake: p.fake, crack: p.crack, gap: const [1.15, 0.95, 0.75][phase - 1], pulse: t, scale: tuto == 1 ? 1 : appear);
     }
 
     if (_twist == _Twist.sword && tuto == 0) _drawSword(canvas, w);
@@ -922,6 +919,39 @@ class _BossFight implements _Fight {
     if (inSalvo) _drawSalvo(canvas);
     if (chargeWarn > 0) _drawCharge(canvas, w, h);
     if (tuto > 0) _drawTuto(canvas, w, h);
+  }
+
+  /// Un point faible : un cœur lumineux, un anneau doré fixe (la cible) et un cercle qui se resserre ([k], de 0 à 1).
+  /// Chez un leurre ([fake]), les deux sont fêlés au même endroit : l'anneau fixe entier cachait la fêlure au moment
+  /// doré, là où il faut toucher.
+  static void drawPoint(Canvas canvas, Offset at, double k, {required bool fake, required double crack, required double gap, required double pulse, double scale = 1}) {
+    const r = 18.0;
+    canvas.save();
+    canvas.translate(at.dx, at.dy);
+    canvas.scale(max(0.01, scale));
+    canvas.drawCircle(Offset.zero, r * 1.6, Paint()
+      ..color = const Color(0xFFFF7A59).withValues(alpha: 0.35 * (0.7 + 0.3 * sin(pulse * 12)))
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
+    canvas.drawCircle(Offset.zero, r, Paint()..color = const Color(0xFFFF7A59));
+    canvas.drawCircle(Offset.zero, r * 0.45, Paint()..color = const Color(0xFFFFF1C1));
+    final perfect = k >= perfectFrom;
+    void ring(double radius, Paint paint) {
+      final box = Rect.fromCircle(center: Offset.zero, radius: radius);
+      if (fake) {
+        canvas.drawArc(box, crack + gap / 2, 2 * pi - gap, false, paint);
+      } else {
+        canvas.drawOval(box, paint);
+      }
+    }
+
+    ring(r + 6, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = const Color(0x88FFD166));
+    ring(
+        r + 6 + (1 - k) * r * 2.4,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = perfect ? 5 : 3
+          ..color = perfect ? const Color(0xFFFFD166) : const Color(0xEEFFFFFF));
+    canvas.restore();
   }
 
   /// Deux pinces fermées sur le point : il faut attendre qu'elles s'ouvrent.
@@ -979,7 +1009,7 @@ class _BossFight implements _Fight {
 
   void _drawHud(Canvas canvas, double w, double h) {
     // Nom et barre de capture : pleine, il est pris ; vide, il s'échappe.
-    final top = 96.0;
+    const top = 96.0;
     g._text(canvas, fish.s.name, Offset(w / 2, top), size: 16, outline: true, center: true, color: const Color(0xFFFF8A65));
     final bar = Rect.fromLTWH(24, top + 26, w - 48, 18);
     final k = capture.clamp(0.0, 1.0);
@@ -996,18 +1026,18 @@ class _BossFight implements _Fight {
     // La colère du requin, en crans, et la règle des orques.
     if (_twist == _Twist.temper) {
       for (var i = 0; i < _maxAnger; i++) {
-        final at = Offset(w / 2 + (i - (_maxAnger - 1) / 2) * 26, bar.bottom + 20);
+        final at = Offset(w / 2 + (i - (_maxAnger - 1) / 2) * 26, bar.bottom + 62);
         final on = i < _anger;
         canvas.drawCircle(at, 9, Paint()..color = on ? const Color(0xFFFF5252) : const Color(0xFF16323D));
         canvas.drawCircle(at, 9, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = on ? const Color(0xFFFFD166) : const Color(0x99FFFFFF));
       }
-      g._text(canvas, tr('Colère', 'Anger'), Offset(w / 2, bar.bottom + 32), size: 12.5, outline: true, center: true);
+      g._text(canvas, tr('Colère', 'Anger'), Offset(w / 2, bar.bottom + 74), size: 12.5, outline: true, center: true);
     }
-    if (_twist == _Twist.twins && tuto == 0) {
-      g._text(canvas, tr('Le cercle fêlé est un leurre !', 'The cracked circle is a decoy!'), Offset(w / 2, bar.bottom + 10), size: 13, outline: true, center: true);
+    if (g._brief == null && g.prologueEnd == null && tuto == 0) {
+      g._text(canvas, brief, Offset(w / 2, hintTop), size: hintSize, bold: true, outline: true, center: true, maxWidth: w - 40);
     }
     if (comboMult > 1) {
-      g._text(canvas, '×$comboMult', Offset(w - 24, bar.bottom + 6), size: 20, outline: true, alignRight: true, color: const Color(0xFFFFD166));
+      g._text(canvas, '×$comboMult', Offset(w - 24, bar.bottom + 52), size: 20, outline: true, alignRight: true, color: const Color(0xFFFFD166));
     }
   }
 
@@ -1075,17 +1105,16 @@ class _BossFight implements _Fight {
   }
 
   void _drawTuto(Canvas canvas, double w, double h) {
-    final (title, text) = switch (tuto) {
-      1 => (tr('Ses points faibles', 'Its weak points'), tr('Le cercle se resserre puis devient doré :\ntouche le point à ce moment-là. Parfait !\nTrop tôt, ça ne compte pas.', 'The circle shrinks, then turns golden:\ntap the point at that moment. Perfect!\nToo early doesn\'t count.')),
-      2 => (tr('La barre de capture', 'The capture bar'), tr('La barre de capture se vide toute seule.\nChaque Parfait la remplit : pleine, il est pris.\nVide, il s\'échappe. Trop tôt ne compte pas !', 'The capture bar drains on its own.\nEach Perfect fills it: once full, it\'s caught.\nEmpty, it gets away. Too early doesn\'t count!')),
-      _ => (tr('La rafale est chargée !', 'The burst is ready!'), tr('Plein de ronds numérotés vont apparaître.\nIls arrivent dans le désordre : touche-les\ndans l\'ordre, 1, 2, 3…\nVite, ils rétrécissent et disparaissent !', 'Lots of numbered circles will appear.\nThey come out of order: tap them\nin order, 1, 2, 3…\nQuick, they shrink and disappear!')),
+    final text = switch (tuto) {
+      1 => tr('Touche le point quand\nson cercle devient doré', 'Tap the dot when\nits circle turns gold'),
+      2 => tr('Remplis la barre :\npleine, il est pris !', 'Fill the bar:\nfull means caught!'),
+      _ => tr('Touche les numéros\ndans l\'ordre : 1, 2, 3 !', 'Tap the numbers\nin order: 1, 2, 3!'),
     };
-    final box = Rect.fromLTWH(20, h * 0.25, w - 40, 128);
+    final box = Rect.fromLTWH(20, h * 0.25, w - 40, 76);
     final rr = RRect.fromRectAndRadius(box, const Radius.circular(16));
     canvas.drawRRect(rr, Paint()..color = const Color(0xFFFFFDF7));
     canvas.drawRRect(rr.deflate(1.5), Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFFFF7A59));
-    g._text(canvas, title, Offset(box.center.dx, box.top + 12), size: 17, bold: true, center: true, color: const Color(0xFFE0573A), shadow: false);
-    g._text(canvas, text, Offset(box.center.dx, box.top + 38), size: 13, center: true, color: const Color(0xFF123C4C), shadow: false);
+    g._text(canvas, text, Offset(box.center.dx, box.top + 14), size: 19, bold: true, center: true, color: const Color(0xFF123C4C), shadow: false);
     if (tuto == 1) {
       // Le doigt qui montre où toucher.
       final at = pointPos(points.first);

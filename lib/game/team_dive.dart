@@ -201,7 +201,7 @@ extension DiveTeam on DiveGame {
   /// Chez l'hôte : le toucher d'un invité dans le combat numéro [serial] (« d » posé, « m » glissé, « u » levé).
   void helperTouch(String name, int serial, String kind, double x, double y) {
     if (serial != _share.serial || !helpers.containsKey(name) || phase != DivePhase.reeling || paused) return;
-    if (_rageIn > 0 || _bossTutoKey != null || !x.isFinite || !y.isFinite) return;
+    if (_rageIn > 0 || _brief != null || !x.isFinite || !y.isFinite) return;
     _fightInput(name, kind, Offset(x.clamp(0.0, size.x), y.clamp(0.0, size.y)));
   }
 
@@ -388,7 +388,8 @@ extension DiveTeam on DiveGame {
     // Ce qui met le jeu en attente chez l'hôte ne se voit pas dans son journal.
     _rageIn = 0;
     _slowMo = 0;
-    _bossTutoKey = null;
+    _brief = null;
+    if (head['armed'] == 1) _boss?.arm();
     final now = (head['now'] as List).map(_n).toList();
     hookX = now[0];
     hookY = now[1];
@@ -398,8 +399,6 @@ extension DiveTeam on DiveGame {
   /// Joue la suite du journal, au rythme de l'hôte ; avec du retard, on rattrape d'un coup.
   void _replay(double dt) {
     final s = _share;
-    // Les explications de boss s'affichent chez l'hôte : ici, elles ne retiennent rien.
-    _bossTutoKey = null;
     if (_boss case final _LandFight land) {
       land.update(dt);
       return;

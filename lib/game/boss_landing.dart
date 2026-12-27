@@ -32,6 +32,10 @@ class _LandFight implements _Fight {
   bool get anywhere => false;
   @override
   set capture(double v) {}
+  @override
+  String get brief => '';
+  @override
+  void arm() {}
   _LandFight(this.g, this.fish, _Fight from) : camY0 = g.camY, hookX0 = g.hookX {
     // La dernière image du combat, sans le boss : elle s'efface en fondu pendant qu'il bouge.
     final rec = PictureRecorder();

@@ -178,6 +178,9 @@ class _HammerFight extends _ForgeFight {
   Offset? ideal() => _wait <= 0 && (_off + _ForgeFight.lead).abs() < 0.03 ? _c : null;
 
   @override
+  String get _hint => tr('Touche quand l\'anneau est dans l\'or', 'Tap when the ring is in the gold');
+
+  @override
   void render(Canvas canvas, double w, double h) {
     final c = _c + _jolt;
     g._drawBossFish(canvas, fish.s, c - Offset(0, _r + 40), length: min(w * 0.58, 230), wobble: t * 5, variant: fish.variant, showMouth: false);
@@ -224,7 +227,7 @@ class _HammerFight extends _ForgeFight {
       canvas.drawCircle(p, 11, Paint()..color = i < _blow ? const Color(0xFFFFD54F) : const Color(0x55140C10));
       canvas.drawCircle(p, 11, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.5..color = const Color(0xCCFFE0B2));
     }
-    _drawBar(canvas, w, tr('Frappe quand le métal est doré !', 'Strike when the metal is golden!'));
+    _drawBar(canvas, w);
   }
 }
 
@@ -363,6 +366,9 @@ class _ChimneyFight extends _ForgeFight {
   }
 
   @override
+  String get _hint => tr('Touche chaque cheminée quand elle est dorée', 'Tap each chimney when it turns golden');
+
+  @override
   void render(Canvas canvas, double w, double h) {
     final j = _jolt;
     g._drawBossFish(canvas, fish.s, Offset(w / 2, h * 0.32) + j, length: min(w * 0.6, 240), wobble: t * 5, variant: fish.variant, showMouth: false);
@@ -407,7 +413,7 @@ class _ChimneyFight extends _ForgeFight {
         }
       }
     }
-    _drawBar(canvas, w, tr('Ferme chaque cheminée quand elle est dorée !', 'Close each chimney when it turns golden!'));
+    _drawBar(canvas, w);
   }
 }
 
@@ -506,6 +512,9 @@ class _HeartFight extends _ForgeFight {
   Offset? ideal() => pulses.any((p) => !p.ghost && (_off(p) + _ForgeFight.lead).abs() < 0.025) ? _c : null;
 
   @override
+  String get _hint => tr('Touche l\'anneau sur l\'or. S\'il s\'éteint, non !', 'Tap the ring on gold. Fading? Don\'t!');
+
+  @override
   void render(Canvas canvas, double w, double h) {
     final c = _c + _jolt;
     final lit = pulses.any((p) => !p.ghost && _off(p).abs() <= _half);
@@ -525,6 +534,6 @@ class _HeartFight extends _ForgeFight {
     _glow(canvas, c, s * 2.4, const Color(0xFFFF6D00), 0.9);
     drawFxAt(canvas, 'coeur', c, s * 2.1);
     if (_finale > 0) g._text(canvas, '$_finale', Offset(w / 2, c.dy + _r + 28), size: 30, outline: true, center: true, color: const Color(0xFFFFD54F));
-    _drawBar(canvas, w, tr('Touche quand l\'anneau croise l\'or !', 'Tap when the ring crosses the gold!'));
+    _drawBar(canvas, w);
   }
 }
