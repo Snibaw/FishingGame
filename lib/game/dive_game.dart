@@ -4168,9 +4168,12 @@ class DiveGame extends FlameGame {
         canvas.restore();
       }
     }
-    if (repChest != null && takenChests > 0) drawGroup(repChest, takenChests, _chestPop);
-    if (repBottle != null && takenBottles > 0) drawGroup(repBottle, takenBottles, _bottlePop);
-    if (repNest != null) drawGroup(repNest, takenNests, _bottlePop);
+    // Ils s'effacent avec l'hameçon quand la prise saute sur le bateau, au lieu de rester seuls en l'air.
+    if (!_landing || _landT < Landing._jump) {
+      if (repChest != null && takenChests > 0) drawGroup(repChest, takenChests, _chestPop);
+      if (repBottle != null && takenBottles > 0) drawGroup(repBottle, takenBottles, _bottlePop);
+      if (repNest != null) drawGroup(repNest, takenNests, _bottlePop);
+    }
 
     final inBossFight = _boss != null;
     bool onScreen(SwimmingFish f) => f.y >= camY - 100 && f.y <= camY + h + 100;
@@ -4406,7 +4409,8 @@ class DiveGame extends FlameGame {
         }
       }
       // Nos prises restent éclairées par la lanterne : on voit ce qu'on remonte.
-      if (caughtFish.isNotEmpty) _drawCaught(canvas);
+      // Sauf à l'arrivée sur le bateau, qui la dessine déjà : sans quoi elle resterait en double à l'hameçon.
+      if (!_landing && caughtFish.isNotEmpty) _drawCaught(canvas);
       canvas.restore();
     }
 
