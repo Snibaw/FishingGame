@@ -331,7 +331,7 @@ void main() {
     expect(p.trailUnlocked(TrailSkin.etoiles), isTrue);
     p.bossStars[bossLadderOf(0).first.id] = 3;
     expect(p.trailUnlocked(TrailSkin.etoiles), isFalse);
-    p.achClaimed.addAll(achievements.skip(1).map((a) => a.id));
+    p.achClaimed.addAll(achievements.skip(1).take(65).map((a) => a.id));
     expect(p.trailUnlocked(TrailSkin.confettis), isFalse);
     p.achClaimed.add(achievements.first.id);
     expect(p.trailUnlocked(TrailSkin.confettis), isTrue);

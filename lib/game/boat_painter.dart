@@ -106,6 +106,12 @@ const sailorBodies = <String, (Rect, Size)>{
   'squelette': (Rect.fromLTRB(3, 133, 152, 351), Size(419, 354)),
   'viking': (Rect.fromLTRB(3, 135, 179, 351), Size(417, 351)),
   'volcan': (Rect.fromLTRB(6, 140, 174, 378), Size(398, 381)),
+  'sirene': (Rect.fromLTRB(1, 130, 170, 352), Size(418, 353)),
+  'chasseuse': (Rect.fromLTRB(1, 132, 175, 352), Size(418, 353)),
+  'gardienne': (Rect.fromLTRB(1, 113, 193, 352), Size(418, 353)),
+  'visiteur': (Rect.fromLTRB(1, 129, 161, 352), Size(418, 353)),
+  'atlante': (Rect.fromLTRB(1, 122, 170, 352), Size(418, 353)),
+  'roi': (Rect.fromLTRB(1, 111, 209, 352), Size(418, 353)),
 };
 
 /// Le marin qu'on voit chez un joueur, d'après son bateau et son marin (noms de skins reçus du serveur).
@@ -162,6 +168,23 @@ void _drawFront(Canvas canvas, String boat) {
   canvas.restore();
 }
 
+/// Le Souverain scintille : trois éclats brefs, l'un après l'autre, sur ses ors (repère de l'image du bateau).
+void _drawGleams(Canvas canvas, String boat, double time) {
+  if (boat != 'souverain') return;
+  const spots = [Offset(452, 34), Offset(82, 236), Offset(452, 250)];
+  for (var i = 0; i < spots.length; i++) {
+    final t = (time * 0.4 + i / spots.length) % 1;
+    if (t > 0.25) continue;
+    final k = sin(t / 0.25 * pi), r = 30 * k;
+    final star = Path()..moveTo(0, -r);
+    for (var j = 1; j <= 4; j++) {
+      final a = j * pi / 2;
+      star.quadraticBezierTo(0, 0, sin(a) * r, -cos(a) * r);
+    }
+    canvas.drawPath(star.shift(spots[i]), Paint()..color = Color.fromRGBO(255, 246, 204, k));
+  }
+}
+
 /// Bateau et marin, dans le repère de l'image du bateau.
 void paintBoatArt(Canvas canvas, String boat, String char, {String? rod}) {
   final img = boatImage(boat);
@@ -205,6 +228,7 @@ Offset? paintBoatAfloat(Canvas canvas, String boat, String char, Offset c, doubl
   if (mast != null) drawFlag(canvas, mast, const Size(118, 78), crewFlag, wind: wind ?? 1);
   _drawSailor(canvas, shown, char, rod ?? rodSkinName);
   _drawFront(canvas, shown);
+  if (wind != null) _drawGleams(canvas, shown, wind);
   canvas.restore();
   return c + Offset(tip.dx * cos(tilt) - tip.dy * sin(tilt), tip.dx * sin(tilt) + tip.dy * cos(tilt));
 }
@@ -328,7 +352,19 @@ const _gunwales = <String, (double, double)>{'sousmarin': (345, 355), 'viking': 
 }
 
 /// Dessus de la caisse de l'équipier numéro [i] : un peu au-dessus du bord, pour que le bas de la caisse passe derrière.
-Offset _defaultMateSeat(String boat, int i) {
+Offset _defaultMateSeat(String boat, int i) => _mateSpots[boat]?[i] ?? _plainMateSeat(boat, i);
+
+/// Bateaux à la forme à part (mâchoire, koï…) : le dessus des trois caisses des équipiers, posées à la main.
+const _mateSpots = <String, List<Offset>>{
+  'compagnons': [Offset(190, 368), Offset(765, 366), Offset(80, 364)],
+  'machoire': [Offset(215, 372), Offset(340, 406), Offset(95, 322)],
+  'ivoire': [Offset(200, 346), Offset(400, 386), Offset(95, 300)],
+  'portFlottant': [Offset(200, 390), Offset(440, 402), Offset(80, 386)],
+  'koi': [Offset(268, 256), Offset(372, 273), Offset(178, 214)],
+  'souverain': [Offset(285, 420), Offset(400, 430), Offset(172, 374)],
+};
+
+Offset _plainMateSeat(String boat, int i) {
   final (stern, bow) = _gunwale(boat);
   // Le sous-marin n'a que son hélice tout à l'arrière : on s'y serre vers la tourelle.
   final x = boat == 'sousmarin' && i != 1 ? (i == 0 ? 268.0 : 150.0) : _seats[i].$1;
@@ -348,7 +384,9 @@ void _drawMates(Canvas canvas, String name, List<({String character, MateDoing d
     final m = mates[i], p = Sprites.persos[m.character], body = sailorBodies[m.character]?.$1;
     if (p == null || body == null) continue;
     // La ligne suit l'équipier qu'on déplace, sans changer de côté.
-    final seat = _mateSeat(name, i, places), tip = seat + (_seats[i].$2.translate(0, dy) - _defaultMateSeat(name, i));
+    // Aux places à part, tout le monde pêche par la poupe : la proue est prise.
+    final side = _mateSpots.containsKey(name) ? 0 : i;
+    final seat = _mateSeat(name, i, places), tip = seat + (_seats[side].$2.translate(0, dy) - _plainMateSeat(name, side));
     final left = tip.dx < seat.dx, fishing = m.doing == MateDoing.dive || m.doing == MateDoing.boss;
     final k = _bustHeight / body.height, w = body.width * k;
     // Le buste dans le repère des fesses, et un point de l'image du marin qu'on y reporte.
@@ -430,6 +468,7 @@ Offset drawBoat(Canvas canvas, Offset c, {double tilt = 0, double? time}) {
     if (time != null && boatMates.isNotEmpty) _drawMates(canvas, _wornName, boatMates, time);
     _drawSailor(canvas, _wornName, charSkinName, rodSkinName);
     _drawFront(canvas, _wornName);
+    if (time != null) _drawGleams(canvas, _wornName, time);
     canvas.restore();
     final t = boatRodTip;
     return c + Offset(t.dx * cos(tilt) - t.dy * sin(tilt), t.dx * sin(tilt) + t.dy * cos(tilt));
