@@ -569,8 +569,8 @@ class _VolcanicReverseRingFight extends _HuntFight {
   _VolcanicReverseRingFight(super.g, super.fish) {
     final apex = g.stats.apexMode;
     capture = 0.0;
-    _goalHits = (((bossRank(fish.s) >= 7 ? 22 : 18) + (apex ? 2 : 0)) * _stamina).round();
-    _maxTimer = (apex ? 37.0 : 40.0) * _stamina * (_slide ? 1.04 : 1.15);
+    _goalHits = (((bossRank(fish.s) >= 7 ? 22 : 18) + (apex ? 2 : 0)) * _long).round();
+    _maxTimer = (apex ? 37.0 : 40.0) * _long * (_slide && apex ? 1.04 : 1.15);
     _timer = _maxTimer;
     _baseSpeed = 0.9 * (0.42 + ((bossRank(fish.s) - 6) / 2).clamp(0.0, 1.0) * 0.10) * (apex ? 1.32 : 1.0);
     _speed = _baseSpeed;
@@ -598,6 +598,9 @@ class _VolcanicReverseRingFight extends _HuntFight {
   bool get _twin => fish.s.id == 'boss_ignis_leviathan';
   double _other = 0.5;
 
+  /// L'hydre en Apex demande plus de réussites : le chrono suit, et la vitesse comme la zone finissent pareil.
+  double get _long => _stamina * (g.stats.apexMode && fish.s.id == 'boss_hydre_soufre' ? 1.18 : 1);
+
   @override
   Offset? ideal() {
     if (!_armed) return Offset(g.size.x / 2, 500);
@@ -610,7 +613,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
 
   double get _zoneWidth {
     final startW = (g.stats.thermalZone * (_apex ? 0.54 : 0.72)).clamp(0.14, 0.23);
-    return (startW - _hits / _stamina * (_apex ? 0.0075 : 0.007)).clamp(_apex ? 0.052 : 0.062, 0.23) * (_twin ? 1.15 : 1.2);
+    return (startW - _hits / _long * (_apex ? 0.0075 : 0.007)).clamp(_apex ? 0.052 : 0.062, 0.23) * (_twin ? 1.15 : 1.2);
   }
 
   /// Téléporte instantanément la zone dorée à un tout autre endroit du cercle (loin de l'ancienne et de l'aiguille).
@@ -678,7 +681,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
     if (g.sharedFight && !good) return;
     // Inversion du sens à chaque appui, plus vite à mesure que la barre monte.
     _dir = -_dir;
-    _speed = min(1.22, _baseSpeed + _hits / _stamina * (_apex ? 0.018 : 0.022));
+    _speed = min(1.22, _baseSpeed + _hits / _long * (_apex ? 0.018 : 0.022));
     if (good) {
       _hits++;
       _flash = 1.0;
