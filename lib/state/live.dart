@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -29,6 +30,9 @@ class LiveLink {
   Timer? _clock, _retry;
   bool _gone = false;
 
+  /// Coupures de suite sans rien recevoir : chaque essai attend deux fois plus, jusqu'à une demi-minute.
+  int _cuts = 0;
+
   void _connect() {
     if (_gone) return;
     _heard?.cancel();
@@ -47,7 +51,7 @@ class LiveLink {
     if (_gone || ws != null && ws != _ws) return;
     _ws = null;
     _retry?.cancel();
-    _retry = Timer(const Duration(seconds: 2), _connect);
+    _retry = Timer(Duration(seconds: min(30, 2 << min(_cuts++, 4))), _connect);
     hear({'a': 'cut'});
   }
 
@@ -55,6 +59,7 @@ class LiveLink {
     if (_gone || raw is! String) return;
     try {
       final m = jsonDecode(raw) as Map<String, dynamic>;
+      _cuts = 0;
       // Refusé (plus dans l'équipage, compte déconnecté) : inutile d'insister.
       if (m['a'] == 'no') close();
       hear(m);

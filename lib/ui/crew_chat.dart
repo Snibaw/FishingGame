@@ -150,6 +150,9 @@ class _ChatState extends State<_Chat> {
   final _messages = <int, ChatLine>{};
   List<String> _blocked = const [];
   Timer? _timer;
+
+  /// Battements depuis le dernier message : une discussion calme est relue moins souvent (3, puis 6, puis 12 s).
+  int _quiet = 0;
   String? _error;
   bool _loaded = false, _loading = false, _sending = false;
 
@@ -168,7 +171,13 @@ class _ChatState extends State<_Chat> {
     _load();
     _timer = Timer.periodic(_pace, (_) {
       // Recouvert (une question par-dessus) : rien n'est lu à la place du joueur.
-      if (mounted && ModalRoute.of(context)?.isCurrent == true) _load();
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      _quiet++;
+      if (Online.instance.serverDown.value) {
+        if (_quiet % 20 == 0) _load();
+      } else if (_quiet <= 10 || _quiet % (_quiet <= 40 ? 2 : 4) == 0) {
+        _load();
+      }
     });
   }
 
@@ -196,6 +205,7 @@ class _ChatState extends State<_Chat> {
     final news = await crew.chat(after: _messages.keys.fold(0, max), text: text, to: widget.to);
     if (!mounted || round != _round) return;
     final opening = !_loaded && round == 0;
+    if (news.messages.isNotEmpty) _quiet = 0;
     setState(() {
       for (final m in news.messages) {
         _messages[m.id] = m;

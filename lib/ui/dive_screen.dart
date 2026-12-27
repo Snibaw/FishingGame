@@ -78,11 +78,9 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     CrashReport.event('debut de plongee');
     // Les équipiers voient où en est la plongée.
     _tell();
-    _report = Timer.periodic(const Duration(seconds: 3), (t) {
+    _report = Timer.periodic(const Duration(seconds: 3), (_) {
       _tell();
       CrashReport.now(game.crashState);
-      // Un équipier connecté peut vouloir regarder : un signe de vie plus fréquent le découvre vite.
-      if (t.tick.isEven && Crew.instance.aboard.isNotEmpty) Crew.instance.beat();
     });
     Feel.echo = _echo;
     Lang.twins = _twins;

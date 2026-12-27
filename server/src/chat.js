@@ -1,3 +1,4 @@
+import { forgetAll } from './cache.js';
 import { json, readBody, Refusal } from './http.js';
 import { notify } from './push.js';
 
@@ -21,9 +22,11 @@ export const lastPrivate = (env, me) => env.DB.prepare(
 ).bind(me.id);
 
 /// Les derniers messages de tous reçus des autres, pour compter les non lus (lus avec le signe de vie).
+/// Lus dans l'index seul (migration 0022) : une ligne par message, sans aller voir chaque auteur.
 export const lastMessages = (env, me) => env.DB.prepare(
-  `SELECT x.id, p.name FROM crew_messages x JOIN players p ON p.id = x.player_id
-   WHERE x.crew_id = (SELECT crew_id FROM crew_members WHERE player_id = ?1) AND x.to_id IS NULL AND x.player_id <> ?1 AND ${SHOWN}
+  `SELECT x.id, x.player_id AS player FROM crew_messages x
+   WHERE x.crew_id = (SELECT crew_id FROM crew_members WHERE player_id = ?1) AND x.to_id IS NULL AND x.player_id <> ?1
+   AND x.player_id NOT IN (SELECT id FROM players WHERE banned = 1 UNION ALL SELECT blocked_id FROM crew_blocks WHERE player_id = ?1)
    ORDER BY x.id DESC LIMIT ${KEPT}`,
 ).bind(me.id);
 
@@ -111,6 +114,7 @@ export async function fileReport(env, me, id, author, message) {
 /// Bloquer un joueur ([on] : false pour le débloquer) : ses messages et ses signes ne me parviennent plus.
 async function block(request, env, me) {
   const { name, on } = await readBody(request);
+  forgetAll();
   const p = typeof name === 'string' && await env.DB.prepare('SELECT id FROM players WHERE name = ?').bind(name).first();
   if (!p || p.id === me.id) throw new Refusal(404, 'Aucun joueur ne porte ce pseudo.');
   await env.DB.prepare(on === false

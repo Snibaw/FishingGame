@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/crew.dart';
@@ -150,7 +151,25 @@ class Crew extends ChangeNotifier {
   Timer? _timer;
   bool _awake = false;
 
+  /// Un battement toutes les [_pace] secondes au plus : le plan gratuit de Cloudflare compte chaque échange.
   static const _pace = Duration(seconds: 10);
+
+  /// Battements passés depuis le dernier signe de vie, et depuis le dernier toucher de l'écran.
+  int _waited = 0, _untouched = 0;
+  void _touched(PointerEvent e) => _untouched = 0;
+
+  /// Cinq minutes sans toucher l'écran : le jeu est posé quelque part.
+  static const _idleAfter = 30;
+
+  /// Combien de battements entre deux signes de vie. Avec quelqu'un à bord, chacun ; seul, un sur deux ;
+  /// sans équipage, une fois par minute. Toujours moins que le délai après lequel le serveur me croit parti.
+  int get _every {
+    if (_online.serverDown.value) return 12;
+    if (!joined) return 6;
+    final watching = _doing == MateDoing.watch || salon != null;
+    if (_untouched >= _idleAfter && !watching) return 4;
+    return watching || aboard.isNotEmpty || (coop?.players.isNotEmpty ?? false) ? 1 : 2;
+  }
 
   Future<void> start(Player p) async {
     _player = p;
@@ -168,6 +187,7 @@ class Crew extends ChangeNotifier {
     } catch (_) {}
     _online.removeListener(_accountChanged);
     _online.addListener(_accountChanged);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_touched);
     wake();
   }
 
@@ -199,7 +219,10 @@ class Crew extends ChangeNotifier {
     _signedIn = _online.signedIn;
     beat();
     // Aussi sans équipage : c'est ce battement qui apporte les messages.
-    _timer = Timer.periodic(_pace, (_) => beat());
+    _timer = Timer.periodic(_pace, (_) {
+      _untouched++;
+      if (++_waited >= _every) beat();
+    });
   }
 
   /// L'appli passe derrière : les autres me voient partir tout de suite.
@@ -240,6 +263,7 @@ class Crew extends ChangeNotifier {
     _soon = null;
     if (!_awake || _busy || _player == null || !_online.signedIn) return;
     _busy = true;
+    _waited = 0;
     try {
       final state = !joined ? null : {'k': _doing.name, if (_what != '') 'w': _what, if (salon != null) 'r': salon, if (_depth > 0) 'd': _depth};
       // « g » : ce jeu sait recevoir les coffres offerts.

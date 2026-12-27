@@ -21,7 +21,7 @@ export const ENGLISH = {
   'Ce port a reçu assez de coups de pouce pour aujourd\'hui.': 'This port has had enough helping hands for today.',
   'Ce lien d\'invitation ne marche plus.': 'This invite link no longer works.',
   'Appareil déconnecté : entre à nouveau ton code.': 'Device signed out: enter your code again.',
-  'Le serveur a un souci, réessaie plus tard.': 'The server is having trouble, try again later.',
+  'Le serveur a un problème, mais ça revient bientôt ! Tu peux continuer à jouer.': 'The server is having a problem, but it will be back soon! You can keep playing.',
   'Choisis un pseudo.': 'Choose a nickname.',
   'Le pseudo doit faire entre 3 et 16 caractères.': 'The nickname must be 3 to 16 characters long.',
   'Lettres, chiffres, espaces et tirets seulement.': 'Letters, numbers, spaces and hyphens only.',

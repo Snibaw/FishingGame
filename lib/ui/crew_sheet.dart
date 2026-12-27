@@ -54,9 +54,14 @@ Future<void> showCrew(BuildContext context, Player player, {int tab = 0}) {
         child: SafeArea(
           child: StatefulBuilder(
             builder: (_, set) => ListenableBuilder(
-              listenable: Listenable.merge([crew, player]),
+              listenable: Listenable.merge([crew, player, Online.instance.serverDown]),
               builder: (ctx, _) => Column(children: [
                 _Title(crew: crew),
+                if (Online.instance.serverDown.value)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    child: Text(serverDownText, textAlign: TextAlign.center, style: _strong),
+                  ),
                 // La barre d'XP et les onglets ne défilent pas.
                 if (crew.joined)
                   Padding(

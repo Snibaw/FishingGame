@@ -1,3 +1,4 @@
+import { forget, forgetAll, remember } from './cache.js';
 import { coopRoster } from './coop.js';
 import { chatRoute, chatWipe, fileReport, lastMessages, lastPrivate } from './chat.js';
 import { json, readBody, Refusal } from './http.js';
@@ -48,6 +49,13 @@ const SHOWN_FLAG = 'CASE WHEN a.banned = 1 THEN NULL ELSE c.flag END';
 /// GIFT : le petit coffre offert par la carte « Trésor partagé ». Les anciennes versions du jeu ne le connaissent pas :
 /// il attend que celui qui le reçoit ait mis son jeu à jour.
 const SIGNS = 6, COOP_INVITE = 4, GIFT = 5, INVITE_LIFE = 180_000;
+
+/// Durées gardées en mémoire (voir cache.js) : l'équipage et ses quêtes, et les places du salon de coop.
+const TEAM_KEPT = 60_000, ROSTER_KEPT = 4_000;
+/// Le signe de vie n'est réécrit que s'il a changé, ou passé ce temps (il doit rester sous [AWAY]).
+const PRESENCE_EVERY = 25_000;
+/// Joueur → { state, at } : le dernier signe de vie écrit par cette instance.
+const written = new Map();
 
 /// Les missions changent au même moment pour tout le monde : minuit, heure universelle. La semaine commence le lundi.
 const dayOf = (at) => Math.floor(at / DAY);
@@ -120,6 +128,7 @@ export async function coopWon(env, player, level) {
     env.DB.prepare('DELETE FROM coop_wins WHERE player_id = ? AND day < ?').bind(player, day),
   ]);
   await settle(env, m.crew, week);
+  forget(`equipage:${m.crew}`);
   return points;
 }
 
@@ -137,6 +146,7 @@ async function contribute(env, me, totals) {
   ).bind(m.crew, week, k, me.id, Math.min(totals[k], 100_000))));
   await env.DB.prepare('DELETE FROM crew_shared WHERE crew_id = ? AND week < ?').bind(m.crew, week - 1).run();
   await settle(env, m.crew, week);
+  forget(`equipage:${m.crew}`);
 }
 
 /// L'avancée des quêtes partagées, avec la part de chacun.
@@ -191,12 +201,42 @@ async function live(request, env, me) {
   const { s, g, w, fid } = await readBody(request);
   const state = s && typeof s === 'object' && !Array.isArray(s) ? JSON.stringify(s) : null;
   if (state && state.length > 300) throw new Refusal(400, 'Demande illisible.');
-  await (state
-    ? env.DB.prepare('INSERT INTO presence (player_id, at, state) VALUES (?, ?, ?) ON CONFLICT (player_id) DO UPDATE SET at = excluded.at, state = excluded.state')
-      .bind(me.id, Date.now(), state)
-    : env.DB.prepare('DELETE FROM presence WHERE player_id = ?').bind(me.id)).run();
+  const last = written.get(me.id), now = Date.now();
+  if (!state) {
+    written.delete(me.id);
+    await env.DB.prepare('DELETE FROM presence WHERE player_id = ?').bind(me.id).run();
+  } else if (last?.state !== state || now - last.at >= PRESENCE_EVERY) {
+    await env.DB.prepare('INSERT INTO presence (player_id, at, state) VALUES (?, ?, ?) ON CONFLICT (player_id) DO UPDATE SET at = excluded.at, state = excluded.state')
+      .bind(me.id, now, state).run();
+    if (written.size >= 2000) written.clear();
+    written.set(me.id, { state, at: now });
+  }
   await contribute(env, me, w);
   return view(env, me, Number(g) || 0, fid);
+}
+
+/// Ce qui change peu dans un équipage, gardé en mémoire et commun à tous ses membres.
+async function teamOf(env, crew, week) {
+  const members = await env.DB.prepare(
+    `SELECT ${SHOWN_FLAG} AS flag, p.id AS player, p.name, m.chief, m.points, f.look, s.value AS best
+     FROM crews c JOIN crew_members m ON m.crew_id = c.id
+     JOIN players p ON p.id = m.player_id LEFT JOIN profiles f ON f.player_id = p.id
+     LEFT JOIN scores s ON s.player_id = p.id AND s.board = 'rank_depth'
+     ${FLAG_AUTHOR}
+     WHERE c.id = ? ORDER BY m.points DESC, m.joined_at`,
+  ).bind(crew).all();
+  return { flag: members.results[0]?.flag ?? null, members: members.results, shared: await sharedOf(env, crew, week) };
+}
+
+/// Les derniers messages reçus des autres, pour le compte des non lus.
+async function unread(env, me) {
+  const [said, whispers] = await env.DB.batch([lastMessages(env, me), lastPrivate(env, me)]);
+  const [first] = said.results;
+  const author = first ? await env.DB.prepare('SELECT name FROM players WHERE id = ?').bind(first.player).first('name') : null;
+  return {
+    chat: first ? { id: first.id, name: author, ids: said.results.map((x) => x.id) } : null,
+    dm: whispers.results.map((x) => [x.id, x.name]),
+  };
 }
 
 /// Tout ce que l'écran d'équipage montre, en un seul aller-retour.
@@ -204,14 +244,13 @@ async function live(request, env, me) {
 async function view(env, me, knows = 0, fid = null) {
   const gifts = knows >= 1;
   const now = Date.now(), day = dayOf(now), week = weekOf(now);
-  const [members, invites, signs, done, mail, said, whispers] = await env.DB.batch([
+  // L'en-tête de mon équipage, toujours relu : quelques lignes, qui disent si ce qui est gardé vaut encore.
+  const [head, invites, signs, done, mail] = await env.DB.batch([
     env.DB.prepare(
-      `SELECT c.id, c.name AS crew, c.points AS total, c.open, ${SHOWN_FLAG} AS flag, p.id AS player, p.name, m.chief, m.points, f.look, r.at, r.state, s.value AS best
-       FROM crew_members mine JOIN crews c ON c.id = mine.crew_id JOIN crew_members m ON m.crew_id = c.id
-       JOIN players p ON p.id = m.player_id LEFT JOIN profiles f ON f.player_id = p.id LEFT JOIN presence r ON r.player_id = p.id
-       LEFT JOIN scores s ON s.player_id = p.id AND s.board = 'rank_depth'
-       ${FLAG_AUTHOR}
-       WHERE mine.player_id = ? ORDER BY m.points DESC, m.joined_at`,
+      `SELECT c.id, c.name AS crew, c.points AS total, c.open, c.flag AS raw,
+       (SELECT COUNT(*) FROM crew_members WHERE crew_id = c.id) AS n,
+       (SELECT id FROM crew_messages WHERE crew_id = c.id ORDER BY id DESC LIMIT 1) AS last
+       FROM crew_members mine JOIN crews c ON c.id = mine.crew_id WHERE mine.player_id = ?`,
     ).bind(me.id),
     env.DB.prepare(
       'SELECT c.id, c.name, c.points, i.by_name AS by FROM crew_invites i JOIN crews c ON c.id = i.crew_id WHERE i.player_id = ? ORDER BY i.at DESC LIMIT 10',
@@ -220,9 +259,8 @@ async function view(env, me, knows = 0, fid = null) {
     env.DB.prepare('SELECT period, slot FROM crew_missions WHERE player_id = ? AND period IN (?, ?)').bind(me.id, `d${day}`, `w${week}`),
     env.DB.prepare(`SELECT 1 FROM gifts WHERE player_id = ? AND claimed_at IS NULL AND (taken_by IS NULL OR taken_by = ?
       OR gold + scales + pearls + nacre = 0 OR taken_by NOT IN (SELECT token_hash FROM sessions)) LIMIT 1`).bind(me.id, me.tokenHash),
-    lastMessages(env, me),
-    lastPrivate(env, me),
   ]);
+  const [c] = head.results;
   const hi = signs.results;
   if (hi.length) await env.DB.prepare('DELETE FROM crew_signs WHERE to_id = ? AND id <= ? AND (kind <> ? OR ?)').bind(me.id, hi.at(-1).id, GIFT, gifts ? 1 : 0).run();
   // Les coups de pouce qui m'attendent, pris dans la même écriture : un seul appareil les reçoit.
@@ -230,17 +268,24 @@ async function view(env, me, knows = 0, fid = null) {
     ? (await env.DB.prepare('UPDATE boosts SET claimed = 1 WHERE to_id = ? AND claimed = 0 RETURNING from_name AS name, what').bind(me.id).all()).results
     : [];
   const boosted = !!(await env.DB.prepare('SELECT 1 FROM boosts WHERE from_id = ? AND day = ?').bind(me.id, day).first());
-  const [c] = members.results;
-  const shared = c ? await sharedOf(env, c.id, week) : [];
-  const giants = c ? await giantsWon(env, c.id, me.id, week) : [];
-  const coop = c ? await coopRoster(env, c.id) : null;
+  // Les messages non lus : relus seulement quand un nouveau message est arrivé dans l'équipage.
+  const chat = c?.last ? await remember(`chat:${me.id}`, 5 * TEAM_KEPT, `${c.id}:${c.last}`, () => unread(env, me), () => [me.id]) : null;
+  const team = c
+    ? await remember(`equipage:${c.id}`, TEAM_KEPT, `${week}|${c.total}|${c.n}|${c.open}|${c.raw}`, () => teamOf(env, c.id, week), (t) => t.members.map((m) => m.player))
+    : null;
+  // Qui est là : toujours à jour.
+  const there = c
+    ? (await env.DB.prepare('SELECT r.player_id AS player, r.at, r.state FROM crew_members m JOIN presence r ON r.player_id = m.player_id WHERE m.crew_id = ?').bind(c.id).all()).results
+    : [];
+  const giants = c ? await remember(`butin:${c.id}:${me.id}`, TEAM_KEPT, `${week}|${c.total}`, () => giantsWon(env, c.id, me.id, week), () => [me.id]) : [];
+  const coop = c ? await remember(`salon:${c.id}`, ROSTER_KEPT, '', () => coopRoster(env, c.id)) : null;
   // Le jeu a déjà ce fanion (il donne son numéro) : inutile de renvoyer le dessin à chaque signe de vie.
-  const flagId = c?.flag ? String(flagHash(c.flag)) : null;
+  const flagId = team?.flag ? String(flagHash(team.flag)) : null;
   return json({
     now,
     // Le dernier message du chat écrit par un autre, et les numéros de ceux qui l'ont précédé : le jeu compte ses non lus.
-    ...(said.results.length ? { chat: { ...said.results[0], ids: said.results.map((x) => x.id) } } : {}),
-    ...(whispers.results.length ? { dm: whispers.results.map((x) => [x.id, x.name]) } : {}),
+    ...(chat?.chat ? { chat: chat.chat } : {}),
+    ...(chat?.dm.length ? { dm: chat.dm } : {}),
     // Un message ou un cadeau attend : le jeu viendra le prendre (POST /api/gifts/claim).
     ...(mail.results.length ? { mail: true } : {}),
     day,
@@ -250,20 +295,23 @@ async function view(env, me, knows = 0, fid = null) {
       points: c.total,
       open: !!c.open,
       flagId,
-      ...(flagId && flagId === fid ? {} : { flag: flagOf(c.flag) }),
-      shared,
+      ...(flagId && flagId === fid ? {} : { flag: flagOf(team.flag) }),
+      shared: team.shared,
       giants,
       ...(coop ? { coop } : {}),
-      members: members.results.map((m) => ({
-        name: m.name,
-        me: m.player === me.id,
-        chief: !!m.chief,
-        points: m.points,
-        look: m.look ? JSON.parse(m.look) : null,
-        state: m.at && now - m.at < AWAY ? JSON.parse(m.state) : null,
-        // Son record de profondeur, pour les jeux qui ne l'envoient pas encore monde par monde (look.b).
-        best: m.best ?? 0,
-      })),
+      members: team.members.map((m) => {
+        const r = there.find((x) => x.player === m.player);
+        return {
+          name: m.name,
+          me: m.player === me.id,
+          chief: !!m.chief,
+          points: m.points,
+          look: m.look ? JSON.parse(m.look) : null,
+          state: r && now - r.at < AWAY ? JSON.parse(r.state) : null,
+          // Son record de profondeur, pour les jeux qui ne l'envoient pas encore monde par monde (look.b).
+          best: m.best ?? 0,
+        };
+      }),
     } : null,
     invites: invites.results.map((i) => ({ id: i.id, name: i.name, by: i.by, level: levelOf(i.points) })),
     signs: hi.filter((s) => s.kind !== COOP_INVITE || now - s.at < INVITE_LIFE).map((s) => ({ name: s.name, kind: s.kind })),
@@ -287,6 +335,7 @@ async function create(request, env, me) {
     if (/UNIQUE/.test(String(e))) throw new Refusal(409, 'Tu es déjà dans un équipage.');
     throw e;
   }
+  forgetAll();
   return view(env, me);
 }
 
@@ -335,6 +384,7 @@ async function join(request, env, me) {
     throw new Refusal(409, i ? 'L\'équipage est complet.' : 'Cette invitation n\'existe plus.');
   }
   await env.DB.prepare('DELETE FROM crew_invites WHERE player_id = ?').bind(me.id).run();
+  forgetAll();
   return view(env, me);
 }
 
@@ -400,6 +450,7 @@ async function enter(request, env, me) {
   ).bind(me.id, l.crew, Date.now()).run();
   if (!r.meta.changes) throw new Refusal(409, 'L\'équipage est complet.');
   await env.DB.prepare('DELETE FROM crew_invites WHERE player_id = ?').bind(me.id).run();
+  forgetAll();
   return view(env, me);
 }
 
@@ -433,6 +484,7 @@ async function walkIn(request, env, me) {
     throw new Refusal(409, full ? 'L\'équipage est complet.' : 'Cet équipage n\'est plus ouvert.');
   }
   await env.DB.prepare('DELETE FROM crew_invites WHERE player_id = ?').bind(me.id).run();
+  forgetAll();
   return view(env, me);
 }
 
@@ -443,6 +495,7 @@ async function setOpen(request, env, me) {
   const m = await mustBelong(env, me);
   mustLead(m);
   await env.DB.prepare('UPDATE crews SET open = ? WHERE id = ?').bind(open ? 1 : 0, m.crew).run();
+  forgetAll();
   return view(env, me);
 }
 
@@ -461,6 +514,7 @@ const exit = (env, id) => [
 
 async function leave(env, me) {
   await env.DB.batch(exit(env, me.id));
+  forgetAll();
   return view(env, me);
 }
 
@@ -480,6 +534,7 @@ async function kick(request, env, me) {
     ...exit(env, p.id),
     env.DB.prepare('DELETE FROM crew_links WHERE crew_id = ?').bind(m.crew),
   ]);
+  forgetAll();
   return view(env, me);
 }
 
@@ -492,6 +547,7 @@ async function flag(request, env, me) {
   mustLead(m);
   if (levelOf(m.points) < FLAG_LEVEL) throw new Refusal(403, 'Le fanion s\'ouvre au niveau 3.');
   await env.DB.prepare('UPDATE crews SET flag = ? WHERE id = ?').bind(JSON.stringify(logo ? f : { d: f, by: me.id }), m.crew).run();
+  forgetAll();
   return view(env, me);
 }
 
@@ -536,6 +592,7 @@ async function mission(request, env, me) {
     env.DB.prepare('INSERT OR IGNORE INTO crew_missions (player_id, period, slot, at) VALUES (?, ?, ?, ?)').bind(...key, now),
     env.DB.prepare('DELETE FROM crew_missions WHERE player_id = ? AND at < ?').bind(me.id, now - 21 * DAY),
   ]);
+  forgetAll();
   return view(env, me);
 }
 
@@ -577,23 +634,29 @@ async function boost(request, env, me) {
   return json({ ok: true });
 }
 
+/// Une action change quelque chose : ce qui était gardé est oublié avant de répondre.
+const changes = (run) => () => {
+  forgetAll();
+  return run();
+};
+
 export const crewRoute = (at, request, env, me) => ({
   'POST /api/crew/live': () => live(request, env, me),
-  'POST /api/crew/create': () => create(request, env, me),
+  'POST /api/crew/create': changes(() => create(request, env, me)),
   'POST /api/crew/invite': () => invite(request, env, me),
-  'POST /api/crew/join': () => join(request, env, me),
+  'POST /api/crew/join': changes(() => join(request, env, me)),
   'POST /api/crew/link': () => link(env, me),
   'POST /api/crew/unlink': () => unlink(env, me),
-  'POST /api/crew/enter': () => enter(request, env, me),
+  'POST /api/crew/enter': changes(() => enter(request, env, me)),
   'POST /api/crew/decline': () => decline(request, env, me),
-  'POST /api/crew/leave': () => leave(env, me),
-  'POST /api/crew/kick': () => kick(request, env, me),
+  'POST /api/crew/leave': changes(() => leave(env, me)),
+  'POST /api/crew/kick': changes(() => kick(request, env, me)),
   'POST /api/crew/find': () => find(env, me),
-  'POST /api/crew/walkin': () => walkIn(request, env, me),
-  'POST /api/crew/open': () => setOpen(request, env, me),
-  'POST /api/crew/flag': () => flag(request, env, me),
+  'POST /api/crew/walkin': changes(() => walkIn(request, env, me)),
+  'POST /api/crew/open': changes(() => setOpen(request, env, me)),
+  'POST /api/crew/flag': changes(() => flag(request, env, me)),
   'POST /api/crew/report-flag': () => reportFlag(request, env, me),
-  'POST /api/crew/mission': () => mission(request, env, me),
+  'POST /api/crew/mission': changes(() => mission(request, env, me)),
   'POST /api/crew/sign': () => sign(request, env, me),
   'POST /api/crew/boost': () => boost(request, env, me),
 })[at] ?? chatRoute(at, request, env, me);

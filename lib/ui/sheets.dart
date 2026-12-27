@@ -1528,6 +1528,8 @@ class _LeaderboardState extends State<_Leaderboard> {
     // Sans réseau ou sans compte : tes records seulement, et on le dit. Sinon : l'âge du classement affiché.
     final String? status = loading
         ? tr('Actualisation…', 'Updating…')
+        : Online.instance.serverDown.value
+            ? serverDownText
         : !_src.online
             ? (empty ? tr('Hors ligne : tes records seulement', 'Offline: your records only') : tr('Hors ligne : dernier classement connu', 'Offline: last known leaderboard'))
             : empty

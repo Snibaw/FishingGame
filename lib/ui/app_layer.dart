@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../game/feel.dart';
 import '../lang.dart';
 import '../state/crew.dart';
+import '../state/online.dart';
 import 'coop_lobby.dart';
 import 'crew_chat.dart';
 import 'theme.dart';
@@ -86,6 +87,23 @@ class _AppLayerState extends State<AppLayer> {
   static bool _left = false;
   static double _height = 0.66;
   Offset? _drag;
+
+  @override
+  void initState() {
+    super.initState();
+    Online.instance.serverDown.addListener(_serverNews);
+  }
+
+  @override
+  void dispose() {
+    Online.instance.serverDown.removeListener(_serverNews);
+    super.dispose();
+  }
+
+  /// Le serveur tombe : on le dit une fois, où que soit le joueur.
+  void _serverNews() {
+    if (Online.instance.serverDown.value) showAppNote(serverDownText, seconds: 6);
+  }
 
   /// La pastille de retour en coop, qu'on peut glisser aussi.
   static Offset? _coop;

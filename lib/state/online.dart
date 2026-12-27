@@ -36,7 +36,10 @@ class OnlineSave {
   final String? data;
 }
 
-/// Refus expliqué par le serveur.
+/// Ce que le joueur lit quand le serveur est en panne (ou la limite quotidienne de Cloudflare atteinte).
+String get serverDownText => tr('Le serveur a un problème, mais ça revient bientôt ! Tu peux continuer à jouer.',
+    'The server is having a problem, but it will be back soon! You can keep playing.');
+
 /// Un message du développeur, avec des ressources en cadeau ou non.
 class Gift {
   Gift(Map<String, dynamic> j)
@@ -165,11 +168,18 @@ class Online extends ChangeNotifier implements BoardSource {
     try {
       j = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
     } catch (_) {
-      throw OnlineError(res.statusCode, tr('Le serveur ne répond pas correctement.', 'The server isn\'t responding properly.'));
+      // Une page d'erreur de Cloudflare à la place de la réponse : limite atteinte ou panne.
+      serverDown.value = true;
+      throw OnlineError(res.statusCode, serverDownText);
     }
+    serverDown.value = res.statusCode >= 500;
+    if (serverDown.value) throw OnlineError(res.statusCode, serverDownText, j);
     if (res.statusCode >= 300) throw OnlineError(res.statusCode, j['error'] as String? ?? tr('Le serveur a refusé.', 'The server refused.'), j);
     return j;
   }
+
+  /// Le serveur répond par une erreur. Les échanges automatiques s'espacent jusqu'à ce qu'il revienne.
+  final ValueNotifier<bool> serverDown = ValueNotifier(false);
 
   /// Échange libre avec le serveur (équipage, profils). Lance [OnlineError].
   Future<Map<String, dynamic>> call(String method, String path, [Map<String, dynamic>? body]) => _call(method, path, body);
@@ -358,7 +368,8 @@ class Online extends ChangeNotifier implements BoardSource {
     _later();
   }
 
-  void _later([Duration wait = const Duration(seconds: 15)]) {
+  /// Une minute entre deux envois pendant qu'on joue ; quitter l'appli envoie tout de suite ([flush]).
+  void _later([Duration wait = const Duration(seconds: 60)]) {
     _timer ??= Timer(wait, () {
       _timer = null;
       sync();
@@ -471,7 +482,7 @@ class Online extends ChangeNotifier implements BoardSource {
         case 426:
           tooOld = true;
         default:
-          if (_dirty) _later(const Duration(seconds: 60));
+          if (_dirty) _later(Duration(minutes: serverDown.value ? 5 : 1));
       }
     }
   }

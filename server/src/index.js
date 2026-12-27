@@ -1,4 +1,5 @@
-import { joinCoop } from './coop.js';
+import { forgetAll, forgetPlayer } from './cache.js';
+import { joinCoop, refuse } from './coop.js';
 import { crewRoute, crewWipe, writeProfile, readProfile, readLink, readFlag } from './crews.js';
 import { googleUrl, googleUser } from './google.js';
 import { json, readBody, Refusal } from './http.js';
@@ -21,6 +22,7 @@ const BOARDS = {
   rank_worlds: 8,
 };
 
+const DOWN = 'Le serveur a un problème, mais ça revient bientôt ! Tu peux continuer à jouer.';
 const MAX_TOWN = 8000;
 const MAX_NEW_PLAYERS_PER_DAY = 500;
 const TOP = 25;
@@ -65,10 +67,15 @@ async function sessionOf(request, env) {
 }
 
 /// Présence pour le tableau de bord : une ligne par joueur et par tranche de 10 minutes. Ne gêne jamais le jeu.
+const noted = new Set();
 async function seen(env, me) {
+  const slot = Math.floor(Date.now() / 600_000), key = `${slot} ${me.id} ${me.device}`;
+  if (noted.has(key)) return;
   try {
     await env.DB.prepare('INSERT OR IGNORE INTO activity (slot, player_id, device) VALUES (?, ?, ?)')
-      .bind(Math.floor(Date.now() / 600_000), me.id, me.device).run();
+      .bind(slot, me.id, me.device).run();
+    if (noted.size >= 5000) noted.clear();
+    noted.add(key);
   } catch (e) {
     console.error(e);
   }
@@ -210,6 +217,7 @@ async function rename(request, env, me) {
   if (error) throw new Refusal(400, error);
   try {
     await env.DB.prepare('UPDATE players SET name = ?, name_key = ? WHERE id = ?').bind(name, key, me.id).run();
+    forgetAll();
   } catch (e) {
     if (/UNIQUE/.test(String(e))) throw new Refusal(409, 'Ce pseudo est déjà pris.');
     throw e;
@@ -232,6 +240,7 @@ async function deleteAccount(env, me) {
     ...['push_devices', 'activity', 'requests', 'gifts', 'flags_seen', 'profiles', 'towns', 'scores', 'old_saves', 'saves', 'sessions'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
     env.DB.prepare('DELETE FROM players WHERE id = ?').bind(me.id),
   ]);
+  forgetAll();
   return json({ ok: true });
 }
 
@@ -295,6 +304,8 @@ async function writeSave(request, env, me) {
   await writeScores(env, me.id, b.scores, now);
   await writeTown(env, me.id, b.town, now);
   await writeProfile(env, me.id, b.profile, now);
+  // Son allure a changé : ses équipiers la verront sans attendre.
+  if (b.profile) forgetPlayer(me.id);
   return json({ rev, at: now });
 }
 
@@ -318,7 +329,7 @@ async function writeTown(env, playerId, town, now) {
   const data = JSON.stringify(town);
   if (data.length > MAX_TOWN) return;
   await env.DB.prepare(
-    'INSERT INTO towns (player_id, at, data) VALUES (?, ?, ?) ON CONFLICT (player_id) DO UPDATE SET at = excluded.at, data = excluded.data',
+    'INSERT INTO towns (player_id, at, data) VALUES (?, ?, ?) ON CONFLICT (player_id) DO UPDATE SET at = excluded.at, data = excluded.data WHERE towns.data <> excluded.data',
   ).bind(playerId, now, data).run();
 }
 
@@ -394,7 +405,11 @@ async function route(request, env) {
   if (at === 'GET /api/google') return goToGoogle(url, env);
   if (at === 'GET /api/coop') {
     if (!env.ROOMS) throw new Refusal(503, 'Le mode coop n\'est pas encore ouvert.');
-    return joinCoop(request, env);
+    // Base en panne : le jeu reçoit l'explication au lieu d'une liaison qui échoue sans rien dire.
+    return joinCoop(request, env).catch((e) => {
+      console.error(e);
+      return refuse(request, DOWN);
+    });
   }
   if (at === 'GET /api/invite') return readLink(url, env);
   if (at === 'GET /api/flag') return readFlag(url, env);
@@ -439,6 +454,7 @@ export async function answer(request, env) {
   } catch (e) {
     if (e instanceof Refusal) return json({ error: localized(e.message, request), ...e.extra }, e.status);
     console.error(e);
-    return json({ error: localized('Le serveur a un souci, réessaie plus tard.', request) }, 500);
+    // Le plus souvent : la limite quotidienne de Cloudflare est atteinte, et la base refuse tout jusqu'à minuit UTC.
+    return json({ error: localized(DOWN, request) }, 503);
   }
 }

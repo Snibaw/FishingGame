@@ -33,7 +33,7 @@ class _CoopFrameState extends State<CoopFrame> {
   void initState() {
     super.initState();
     // Les places des autres se remplissent sous les yeux.
-    _clock = Timer.periodic(const Duration(seconds: 3), (_) {
+    _clock = Timer.periodic(const Duration(seconds: 6), (_) {
       if (lobby.room == null) crew.beat();
     });
   }
