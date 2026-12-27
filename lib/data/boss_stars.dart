@@ -167,7 +167,7 @@ const bossPar = <String, int>{
   'boss_raie_nebuleuse': 37,
   'boss_pieuvre_astrolabe': 40,
   'boss_requin_eclipse': 30,
-  'boss_hydre_constellation': 30,
+  'boss_hydre_constellation': 36,
   'boss_calmar_quasar': 38,
   'boss_dragon_cosmos': 25,
   'boss_baleine_galactique': 46,
