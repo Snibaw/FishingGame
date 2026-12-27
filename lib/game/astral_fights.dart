@@ -152,6 +152,19 @@ class _AstralEclipseFight extends _HuntFight {
   /// Rayon que laisse le corps du serpent.
   double get _room => min(g.size.x * 0.5, 210) - (_coils ? 52 * ((capture - 0.36) / 0.64).clamp(0.0, 1.0) : 0) - 14;
 
+  /// Longueur du boss au centre (la manta, plus grande, est dessinée à part).
+  double get _body => min(g.size.x * 0.28, 108.0);
+
+  /// Rayon autour du centre où les rayons ne touchent pas. À partir du deuxième boss, ils n'y sont pas non plus
+  /// dessinés : on voit qu'on peut passer sous lui. La manta, la première, ne le montre pas.
+  double get _safe => _hidden ? 36 : _body / 2;
+
+  /// L'étoile à attraper : le serpent qui se resserre la pousse devant lui, elle reste à portée.
+  Offset get _starAt {
+    final v = _star! - _center, reach = _room - 16;
+    return !_coils || v.distance <= reach ? _star! : _center + v / v.distance * reach;
+  }
+
   /// Noir total : une seconde toutes les six.
   double get _shade => !_dark || _night < 5 ? 0 : min(1.0, min((_night - 5) / 0.12, (6 - _night) / 0.12));
 
@@ -164,7 +177,7 @@ class _AstralEclipseFight extends _HuntFight {
       var d = 0.0;
       for (var i = 0; i < _beams; i++) {
         final diff = ((v.direction - _beam(i) - _spin * ahead + pi) % (2 * pi) - pi).abs() * v.distance;
-        if (diff < 48) d += (48 - diff) / 14;
+        if (diff < 48 && v.distance > _safe) d += (48 - diff) / 14;
       }
       for (final o in _obstacles) {
         if ((p - o).distance < 38) d += 3;
@@ -178,7 +191,7 @@ class _AstralEclipseFight extends _HuntFight {
       for (final r in const [0.0, 26.0, 60.0, 110.0, 170.0]) {
         final p = hook + Offset.fromDirection(i * pi / 16, r);
         if (p.dx < 20 || p.dx > g.size.x - 20 || p.dy < 190 || p.dy > g.size.y - 40) continue;
-        final score = danger(p, 0.12) + danger(Offset.lerp(hook, p, 0.5)!, 0.05) + danger(p, 0.3) * 0.5 + (p - (_star ?? p)).distance / 170;
+        final score = danger(p, 0.12) + danger(Offset.lerp(hook, p, 0.5)!, 0.05) + danger(p, 0.3) * 0.5 + (p - (_star == null ? p : _starAt)).distance / 170;
         if (score < bestScore) {
           bestScore = score;
           best = p;
@@ -270,7 +283,7 @@ class _AstralEclipseFight extends _HuntFight {
     if (_invuln <= 0 && _beamWarmup <= 0) {
       final dist = (hook - _center).distance;
       final ang = atan2(hook.dy - _center.dy, hook.dx - _center.dx);
-      if (dist > 36) {
+      if (dist > _safe) {
         for (var i = 0; i < _beams; i++) {
           final ba = _beam(i);
           var d = (ang - ba).abs() % (2 * pi);
@@ -292,9 +305,9 @@ class _AstralEclipseFight extends _HuntFight {
         }
       }
     }
-    if (_star != null && (hook - _star!).distance < 32) {
+    if (_star != null && (hook - _starAt).distance < 32) {
       final worth = 1 + _tight;
-      _gain((0.066 - 0.004 * _rank) * worth, worth > 1.6 ? tr('Étoile serrée ! ×2', 'Tight star! ×2') : tr('Étoile !', 'Star!'), _star!);
+      _gain((0.066 - 0.004 * _rank) * worth, worth > 1.6 ? tr('Étoile serrée ! ×2', 'Tight star! ×2') : tr('Étoile !', 'Star!'), _starAt);
       _spawnStar();
     }
     _checkEnd();
@@ -325,6 +338,7 @@ class _AstralEclipseFight extends _HuntFight {
     for (var i = 0; i < _beams; i++) {
       final ba = _beam(i);
       final veiled = _hidden && i == 0;
+      final from = c + Offset(cos(ba), sin(ba)) * (_hidden ? 0 : _safe);
       final end = c + Offset(cos(ba) * maxR, sin(ba) * maxR);
       if (veiled) {
         // Le rayon caché de la manta : en pointillés qui scintillent, pâle mais bien actif.
@@ -339,20 +353,22 @@ class _AstralEclipseFight extends _HuntFight {
         continue;
       }
       canvas.drawLine(
-        c,
+        from,
         end,
         Paint()
           ..strokeWidth = beamsActive ? 18 : 8
           ..color = beamsActive ? const Color(0x547C4DFF) : const Color(0x287C4DFF),
       );
       canvas.drawLine(
-        c,
+        from,
         end,
         Paint()
           ..strokeWidth = beamsActive ? 5 : 2
           ..color = beamsActive ? Color.lerp(const Color(0xFF80D8FF), const Color(0xFFFFD54F), _tight)!.withValues(alpha: 0.93) : const Color(0x6680D8FF),
       );
     }
+    // Le corps du serpent passe sous les mines et l'étoile : rien ne se cache dessous.
+    if (_coils) _drawCoil(canvas, c);
     // Obstacles fixes (mines astrales rouges/violettes).
     final pulse = 0.92 + 0.08 * sin(t * 7);
     for (final o in _obstacles) {
@@ -362,20 +378,13 @@ class _AstralEclipseFight extends _HuntFight {
     if (_star != null) {
       final sPulse = 1 + 0.15 * sin(t * 9);
       // Plus les faisceaux sont serrés, plus elle brille et plus elle vaut.
-      canvas.drawCircle(_star!, (24 + 14 * _tight) * sPulse, Paint()..color = const Color(0x55FFD54F));
-      drawFxStar(canvas, _star!, 14 * sPulse, const Color(0xFFFFD54F));
+      canvas.drawCircle(_starAt, (24 + 14 * _tight) * sPulse, Paint()..color = const Color(0x55FFD54F));
+      drawFxStar(canvas, _starAt, 14 * sPulse, const Color(0xFFFFD54F));
     }
     if (_invuln > 0) {
       canvas.drawCircle(hook, 20, Paint()..color = const Color(0x55FFFFFF));
     }
-    g._drawBossFish(canvas, fish.s, c, length: _hidden ? min(w * 0.5, 200.0) : min(w * 0.28, 108.0), dir: 1, wobble: t * 7, showMouth: false);
-    if (_coils) _drawCoil(canvas, c);
-    // Au centre, sur le boss, les rayons ne touchent pas : on peut le traverser pour changer de côté.
-    if (_turns) {
-      canvas.drawCircle(c, 36, Paint()..color = const Color(0x4069F0AE));
-      canvas.drawCircle(c, 36, Paint()..style = PaintingStyle.stroke..strokeWidth = 3.5..color = const Color(0xCC69F0AE));
-    }
-    if (_turns) g._text(canvas, tr('Passe par le centre vert pour changer de côté', 'Cross the green centre to switch sides'), Offset(w / 2, 150), size: 13, outline: true, center: true, color: const Color(0xFF69F0AE));
+    g._drawBossFish(canvas, fish.s, c, length: _hidden ? min(w * 0.5, 200.0) : _body, dir: 1, wobble: t * 7, showMouth: false);
     if (_hidden) g._text(canvas, tr('Le rayon en pointillés touche aussi !', 'The dotted ray hits too!'), Offset(w / 2, 150), size: 13, outline: true, center: true, color: const Color(0xFFE1BEE7));
     if (_shade > 0) {
       canvas.drawRect(Rect.fromLTWH(-20, -20, w + 40, h + 40), Paint()..color = const Color(0xFF010108).withValues(alpha: 0.98 * _shade));
