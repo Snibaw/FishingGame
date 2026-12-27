@@ -32,20 +32,18 @@ extension _Prize on DiveGame {
     Feel.medium();
   }
 
-  /// Le boss suivant qu'on peut atteindre, plus profond que [from].
+  /// Le boss qui suit [from] dans le monde, parmi ceux qu'on peut atteindre. L'ordre est celui de leurs places : la
+  /// profondeur où [from] a été combattu (courant, boost, descente) ne compte pas, et un boss déjà dépassé reste le suivant.
   Species? _nextBoss(Species from) {
     if (!stats.cards.bosses) return null;
     final beaten = stats.apexMode ? stats.apexBossesBeaten : stats.cards.bossesBeaten;
-    final open = [
-      for (final b in _realmBosses)
-        if (b.minDepth > max(from.minDepth, hookY / ppm) &&
+    return _realmBosses
+        .skip(_realmBosses.indexWhere((b) => b.id == from.id) + 1)
+        .where((b) =>
             !beaten.contains(b.id) &&
-            !_bossSpawned.contains(b.id) &&
             (b.minDepth < trenchDepth || stats.hull) &&
             (b.minDepth < abyssDepth || stats.abyssOpen))
-          b,
-    ]..sort((a, b) => a.minDepth.compareTo(b.minDepth));
-    return open.firstOrNull;
+        .firstOrNull;
   }
 
   /// Les deux boutons de la question, en bas de l'écran.
