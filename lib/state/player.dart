@@ -2606,6 +2606,9 @@ class Player extends ChangeNotifier {
   int get apexTotal => apexTotalIn(world);
   int get apexRemaining => apexRemainingIn(world);
 
+  /// Les boss déjà vaincus dans le mode où l'on pêche : ceux qui restent sont ceux que la plongée fait venir.
+  Set<String> get huntedBeaten => apexMode ? apexBossesBeaten : bossesBeaten;
+
   /// Progression sur les boss classiques (hors mondes engloutis) d'un monde.
   (int, int) apexClassicProgressIn(int w) {
     final classic = bossLadderOf(w).where((b) => b.minDepth < abyssDepth).toList();

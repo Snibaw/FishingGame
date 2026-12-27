@@ -632,11 +632,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final hull = player.levelOf(Upgrade.coque) > 0 || player.world == 1;
     for (final b in bossLadderOf(player.world)) {
       final d = b.minDepth.round();
-      if (player.bossesBeaten.contains(b.id) || d <= depth.round()) continue;
-      if (d >= trenchDepth && !hull) break;
+      if (player.huntedBeaten.contains(b.id) || d <= depth.round()) continue;
+      if ((d >= trenchDepth && !hull) || (d >= abyssDepth && !player.abyssUnlocked)) break;
       // Après le grondement, le crabe reste un mystère jusqu'à la victoire.
       final hidden = _crabHunt && b.id == Species.firstCrabId;
-      return tr('Encore ${d - depth.round()} m pour trouver ${hidden ? 'ce qui se cache en bas' : b.name}', '${d - depth.round()} m more to find ${hidden ? 'what hides below' : b.name}');
+      final apex = player.apexMode ? ' Apex' : '';
+      return tr('Encore ${d - depth.round()} m pour trouver ${hidden ? 'ce qui se cache en bas' : '${b.name}$apex'}', '${d - depth.round()} m more to find ${hidden ? 'what hides below' : '${b.name}$apex'}');
     }
     return _goal();
   }
@@ -1289,13 +1290,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final record = player.worldBest;
     final hull = player.levelOf(Upgrade.coque) > 0 || player.world == 1;
     for (final b in bossLadderOf(player.world)) {
-      if (player.bossesBeaten.contains(b.id)) continue;
+      if (player.huntedBeaten.contains(b.id)) continue;
       final d = b.minDepth.round();
+      // Sous 2000 m sans le bathyscaphe, le boss est hors d'atteinte : on passe à la suite.
+      if (d >= abyssDepth && !player.abyssUnlocked) break;
       if (d >= trenchDepth && !hull) {
         if (player.ascensions > 0) return tr('Achète la coque renforcée pour la fosse', 'Buy the reinforced hull for the trench');
         break;
       }
-      return record + 5 >= d ? tr('Bats le boss : ${b.name} ($d m)', 'Beat the boss: ${b.name} ($d m)') : tr('Descends à $d m pour trouver ${b.name}', 'Dive to $d m to find ${b.name}');
+      final apex = player.apexMode ? ' Apex' : '';
+      return record + 5 >= d ? tr('Bats le boss$apex : ${b.name} ($d m)', 'Beat the$apex boss: ${b.name} ($d m)') : tr('Descends à $d m pour trouver ${b.name}', 'Dive to $d m to find ${b.name}');
     }
     for (var w = 1; w < Player.playableWorlds; w++) {
       if (player.worldUnlocked(w) && player.bestDepthOf(w) == 0) return tr('Plonge dans ce nouveau monde : ${Player.worldNames[w]}', 'Dive into this new world: ${Player.worldNames[w]}');
@@ -1306,9 +1310,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       return tr('Bathyscaphe niveau ${player.bathyscapheStageRequired} requis pour ton ascension (Port)', 'Bathyscaphe level ${player.bathyscapheStageRequired} needed to ascend (Port)');
     }
     if (player.abyssUnlocked && record < 4000) return tr('Descends à 4000 m dans les grands fonds', 'Dive to 4000 m in the deep');
-    if (player.apexMode && player.apexRemaining > 0) {
-      return tr('Bats les boss Apex : encore ${player.apexRemaining}', 'Beat the Apex bosses: ${player.apexRemaining} left');
-    }
     for (var w = 1; w < Player.playableWorlds; w++) {
       if (player.ascensions >= Player.worldAscensions[w] && player.level < Player.worldMinLevels[w] && Player.worldMinLevels[w] < player.currentAscensionLevel) {
         return tr('Atteins le niveau ${Player.worldMinLevels[w]} pour ouvrir ${Player.worldNames[w].replaceFirst('La ', 'la ').replaceFirst('Les ', 'les ')}', 'Reach level ${Player.worldMinLevels[w]} to open ${Player.worldNames[w].replaceFirst('The ', 'the ')}');

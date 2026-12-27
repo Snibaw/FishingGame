@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/endgame.dart';
+import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../data/zones.dart';
 import '../lang.dart';
@@ -37,8 +38,10 @@ class DepthHelp {
   static DepthHelp of(Player p, double depth) => depth >= abyssDepth && !p.abyssUnlocked ? _abyss(p) : _hull(p);
 
   /// Le même mur, hors plongée (« Ma journée ») : le record du monde s'est arrêté dessus. Null sinon.
+  /// À 2000 m, tant qu'un boss reste à battre plus haut, c'est lui l'objectif.
   static DepthHelp? blocked(Player p) {
-    if (p.worldBest >= abyssDepth && !p.abyssUnlocked) return _abyss(p);
+    final bossAbove = bossLadderOf(p.world).any((b) => b.minDepth < abyssDepth && !p.huntedBeaten.contains(b.id));
+    if (p.worldBest >= abyssDepth && !p.abyssUnlocked && !bossAbove) return _abyss(p);
     if (p.worldBest >= trenchDepth && p.levelOf(Upgrade.coque) <= 0) return _hull(p);
     return null;
   }
