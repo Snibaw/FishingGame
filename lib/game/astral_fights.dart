@@ -149,21 +149,38 @@ class _AstralEclipseFight extends _HuntFight {
   double get _tight => 0.5 - 0.5 * cos(t * 0.75);
   double _beam(int i) => _angle + (i + (i.isEven ? 1 : -1) * 0.31 * _tight) * (2 * pi / _beams);
 
+  /// L'anneau du serpent serre et relâche : ouvert, il se ferme, reste serré, puis se rouvre.
+  static const _coilOpen = 2.4, _coilClose = 1.1, _coilHold = 2.0, _coilLoosen = 0.9;
+  static const _coilPeriod = _coilOpen + _coilClose + _coilHold + _coilLoosen;
+  double _coilTime = 0;
+  bool _edgeStar = false;
+
+  /// Rayon laissé par le corps grand ouvert, et ce qu'il reprend en serrant (un peu plus quand la barre monte).
+  double get _wide => min(g.size.x * 0.5, 210) - 30;
+  double get _deep => 62 + 16 * ((capture - 0.36) / 0.64).clamp(0.0, 1.0);
+
+  /// Serrage : 0 ouvert, 1 serré à fond.
+  double _squeeze(double ahead) {
+    double ease(double k) => k * k * (3 - 2 * k);
+    var p = (_coilTime + ahead) % _coilPeriod;
+    if (p < _coilOpen) return 0;
+    p -= _coilOpen;
+    if (p < _coilClose) return ease(p / _coilClose);
+    p -= _coilClose;
+    if (p < _coilHold) return 1;
+    return 1 - ease((p - _coilHold) / _coilLoosen);
+  }
+
   /// Rayon que laisse le corps du serpent.
-  double get _room => min(g.size.x * 0.5, 210) - (_coils ? 52 * ((capture - 0.36) / 0.64).clamp(0.0, 1.0) : 0) - 14;
+  double _roomAt(double ahead) => _wide - _deep * _squeeze(ahead);
+  double get _room => _roomAt(0);
 
   /// Longueur du boss au centre (la manta, plus grande, est dessinée à part).
   double get _body => min(g.size.x * 0.28, 108.0);
 
   /// Rayon autour du centre où les rayons ne touchent pas. À partir du deuxième boss, ils n'y sont pas non plus
   /// dessinés : on voit qu'on peut passer sous lui. La manta, la première, ne le montre pas.
-  double get _safe => _hidden ? 36 : _body / 2;
-
-  /// L'étoile à attraper : le serpent qui se resserre la pousse devant lui, elle reste à portée.
-  Offset get _starAt {
-    final v = _star! - _center, reach = _room - 16;
-    return !_coils || v.distance <= reach ? _star! : _center + v / v.distance * reach;
-  }
+  double get _safe => _hidden ? 36 : 47;
 
   /// Noir total : une seconde toutes les six.
   double get _shade => !_dark || _night < 5 ? 0 : min(1.0, min((_night - 5) / 0.12, (6 - _night) / 0.12));
@@ -182,7 +199,7 @@ class _AstralEclipseFight extends _HuntFight {
       for (final o in _obstacles) {
         if ((p - o).distance < 38) d += 3;
       }
-      if (_coils && v.distance > _room - 22) d += 4;
+      if (_coils && v.distance > _roomAt(ahead + 0.15) - 22) d += 4;
       if (v.distance < 40) d += 1;
       return d;
     }
@@ -191,7 +208,7 @@ class _AstralEclipseFight extends _HuntFight {
       for (final r in const [0.0, 26.0, 60.0, 110.0, 170.0]) {
         final p = hook + Offset.fromDirection(i * pi / 16, r);
         if (p.dx < 20 || p.dx > g.size.x - 20 || p.dy < 190 || p.dy > g.size.y - 40) continue;
-        final score = danger(p, 0.12) + danger(Offset.lerp(hook, p, 0.5)!, 0.05) + danger(p, 0.3) * 0.5 + (p - (_star == null ? p : _starAt)).distance / 170;
+        final score = danger(p, 0.12) + danger(Offset.lerp(hook, p, 0.5)!, 0.05) + danger(p, 0.3) * 0.5 + (p - (_star ?? p)).distance / 170;
         if (score < bestScore) {
           bestScore = score;
           best = p;
@@ -229,10 +246,17 @@ class _AstralEclipseFight extends _HuntFight {
     }
   }
 
+  /// Chez le serpent, une étoile sur deux est au bord : prenable seulement quand l'anneau s'écarte.
   void _spawnStar() {
+    var near = min(g.size.x * 0.34, 108.0), far = near + 38;
+    if (_coils) {
+      // Au bord : hors de portée anneau serré, toujours à portée anneau ouvert. Sinon : toujours à portée.
+      (near, far) = _edgeStar ? (_wide - 26, _wide - 4) : (_safe + 25, _wide - 62);
+      _edgeStar = !_edgeStar;
+    }
     for (var tries = 0; tries < 40; tries++) {
       final ang = g.fightRng.nextDouble() * 2 * pi;
-      final r = min(g.size.x * 0.34, 108.0) + g.fightRng.nextDouble() * 38;
+      final r = near + g.fightRng.nextDouble() * max(0.0, far - near);
       final p = Offset(
         (_center.dx + cos(ang) * r).clamp(36, g.size.x - 36),
         (_center.dy + sin(ang) * r).clamp(185, g.size.y - 50),
@@ -242,7 +266,7 @@ class _AstralEclipseFight extends _HuntFight {
         return;
       }
     }
-    _star = _center + const Offset(0, -110);
+    _star = _center + Offset(0, _coils ? -far : -110);
   }
 
   @override
@@ -262,6 +286,11 @@ class _AstralEclipseFight extends _HuntFight {
     g.hookY = camY0 + hook.dy;
 
     _night = (_night + dt) % 6;
+    if (_coils) {
+      final before = _squeeze(0);
+      _coilTime += dt;
+      if (before == 0 && _squeeze(0) > 0) Feel.medium();
+    }
     if (_turns) {
       _since += dt;
       _turnIn -= dt;
@@ -275,7 +304,7 @@ class _AstralEclipseFight extends _HuntFight {
     }
     // Ils ralentissent un instant avant de repartir dans l'autre sens : on le voit venir.
     _angle += dt * _spin * (_turns ? min(1, min(_turnIn, _since) / 0.7) : 1);
-    if (_coils && _invuln <= 0 && (hook - _center).distance > _room) {
+    if (_coils && _invuln <= 0 && _beamWarmup <= 0 && (hook - _center).distance > _room) {
       _invuln = 1.0;
       _bitten(tr('Écrasé !', 'Crushed!'));
       target = hook = _center + (hook - _center) / (hook - _center).distance * (_room - 34);
@@ -305,9 +334,9 @@ class _AstralEclipseFight extends _HuntFight {
         }
       }
     }
-    if (_star != null && (hook - _starAt).distance < 32) {
+    if (_star != null && (hook - _star!).distance < 32) {
       final worth = 1 + _tight;
-      _gain((0.066 - 0.004 * _rank) * worth, worth > 1.6 ? tr('Étoile serrée ! ×2', 'Tight star! ×2') : tr('Étoile !', 'Star!'), _starAt);
+      _gain((0.066 - 0.004 * _rank) * worth, worth > 1.6 ? tr('Étoile serrée ! ×2', 'Tight star! ×2') : tr('Étoile !', 'Star!'), _star!);
       _spawnStar();
     }
     _checkEnd();
@@ -378,35 +407,115 @@ class _AstralEclipseFight extends _HuntFight {
     if (_star != null) {
       final sPulse = 1 + 0.15 * sin(t * 9);
       // Plus les faisceaux sont serrés, plus elle brille et plus elle vaut.
-      canvas.drawCircle(_starAt, (24 + 14 * _tight) * sPulse, Paint()..color = const Color(0x55FFD54F));
-      drawFxStar(canvas, _starAt, 14 * sPulse, const Color(0xFFFFD54F));
+      canvas.drawCircle(_star!, (24 + 14 * _tight) * sPulse, Paint()..color = const Color(0x55FFD54F));
+      drawFxStar(canvas, _star!, 14 * sPulse, const Color(0xFFFFD54F));
     }
     if (_invuln > 0) {
       canvas.drawCircle(hook, 20, Paint()..color = const Color(0x55FFFFFF));
     }
     g._drawBossFish(canvas, fish.s, c, length: _hidden ? min(w * 0.5, 200.0) : _body, dir: 1, wobble: t * 7, showMouth: false);
+    if (_coils) g._text(canvas, tr('C\'est son corps : il serre, puis relâche', 'That\'s its body: it squeezes, then lets go'), Offset(w / 2, 150), size: 13, outline: true, center: true, color: const Color(0xFFFFE7A8));
     if (_hidden) g._text(canvas, tr('Le rayon en pointillés touche aussi !', 'The dotted ray hits too!'), Offset(w / 2, 150), size: 13, outline: true, center: true, color: const Color(0xFFE1BEE7));
     if (_shade > 0) {
       canvas.drawRect(Rect.fromLTWH(-20, -20, w + 40, h + 40), Paint()..color = const Color(0xFF010108).withValues(alpha: 0.98 * _shade));
       canvas.drawCircle(hook, 46, Paint()..shader = Gradient.radial(hook, 46, const [Color(0x66FFF3C4), Color(0x00FFF3C4)]));
     }
     if (!_armed) {
-      g._text(canvas, tr('APPUIE POUR COMMENCER', 'TAP TO START'), Offset(w / 2, h * 0.84), size: 15, outline: true, center: true, color: const Color(0xFFFFFFFF));
+      g._text(canvas, tr('APPUIE POUR COMMENCER', 'TAP TO START'), Offset(w / 2, _coils ? h * 0.52 + 92 : h * 0.84), size: 15, outline: true, center: true, color: const Color(0xFFFFFFFF));
     }
     _drawBar(canvas, w, tr('Évite les rayons & failles, attrape les étoiles !', 'Avoid rays & rifts, catch the stars!'));
   }
 
-  /// Le corps étoilé du serpent, qui se resserre autour de l'arène.
+  /// Le corps étoilé du serpent, tête mordant sa queue, qui serre et relâche autour de l'arène. Son ventre clair
+  /// marque la limite : au-delà, on est écrasé.
   void _drawCoil(Canvas canvas, Offset c) {
-    final r = _room + 34;
-    final rect = Rect.fromCircle(center: c, radius: r);
-    for (final (w, color) in const [(56.0, Color(0xFF0B0722)), (48.0, Color(0xFF312A7A)), (26.0, Color(0xFF4B45B0))]) {
-      canvas.drawOval(rect, Paint()..style = PaintingStyle.stroke..strokeWidth = w..color = g._furious(color));
+    final inner = _room + 6;
+    const thick = 46.0, taper = 1.9;
+    // La tête se balance en haut de l'anneau, là où elle reste à l'écran.
+    final head = -pi / 2 + 0.4 * sin(t * 0.5);
+    // Épaisseur du corps selon l'angle parcouru depuis le cou : la queue s'affine jusque dans la gueule.
+    double width(double k) => k < 2 * pi - taper ? thick : 12 + (thick - 12) * (2 * pi - k) / taper;
+    Offset polar(double a, double r) => c + Offset(cos(a), sin(a)) * r;
+    Path band(double from, double Function(double k) to) {
+      const n = 72;
+      final path = Path();
+      for (var i = 0; i <= n; i++) {
+        final k = i * 2 * pi / n, p = polar(head + k, inner + to(k));
+        i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+      }
+      for (var i = n; i >= 0; i--) {
+        final p = polar(head + i * 2 * pi / n, inner + from);
+        path.lineTo(p.dx, p.dy);
+      }
+      return path..close();
     }
-    for (var i = 0; i < 28; i++) {
-      final a = i * 2 * pi / 28 + t * 0.22;
-      final p = c + Offset(cos(a), sin(a)) * (r + (i.isEven ? 8 : -8));
-      canvas.drawCircle(p, 2.2 + i % 3, Paint()..color = const Color(0xFFFFF3C4).withValues(alpha: 0.55 + 0.4 * sin(t * 4 + i)));
+
+    Paint fill(Color color) => Paint()..color = g._furious(color);
+    final edge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeJoin = StrokeJoin.round
+      ..color = const Color(0xFF12102E);
+
+    // La crête du dos.
+    final slide = (t * 0.22) % (2 * pi / 26);
+    for (var i = 0; i < 26; i++) {
+      final k = i * 2 * pi / 26 + slide, a = head + k, r = inner + width(k) - 3;
+      final fin = Path()
+        ..addPolygon([polar(a - 0.07, r), polar(a + 0.09, r + width(k) * 0.42), polar(a + 0.08, r)], true);
+      canvas.drawPath(fin, fill(const Color(0xFF8FB4F0)));
+      canvas.drawPath(fin, edge);
     }
+    final body = band(0, width);
+    canvas.drawPath(body, fill(const Color(0xFF34488F)));
+    canvas.drawPath(band(0, (k) => width(k) * 0.34), fill(const Color(0xFFE9D9A8)));
+    canvas.drawPath(body, edge);
+    // Les plaques du ventre et les constellations du dos, qui glissent avec lui.
+    final scale = (t * 0.22) % (2 * pi / 48);
+    final line = Paint()
+      ..strokeWidth = 2
+      ..color = g._furious(const Color(0xFFA8894F));
+    for (var i = 0; i < 48; i++) {
+      final k = i * 2 * pi / 48 + scale;
+      canvas.drawLine(polar(head + k, inner + 1), polar(head + k + 0.02, inner + width(k) * 0.34), line);
+    }
+    Offset? last;
+    for (var i = 0; i < 22; i++) {
+      final k = i * 2 * pi / 22 + (t * 0.22) % (2 * pi / 22);
+      final p = polar(head + k, inner + width(k) * (i % 3 == 0 ? 0.8 : 0.58));
+      if (last != null && i % 4 != 0) canvas.drawLine(last, p, Paint()..strokeWidth = 1.2..color = const Color(0x99FFF3C4));
+      canvas.drawCircle(p, 2 + (i % 3) * 0.8, Paint()..color = const Color(0xFFFFF3C4));
+      last = p;
+    }
+    // Il va serrer : le ventre vire au rouge.
+    if (_squeeze(0.7) > _squeeze(0)) {
+      canvas.drawCircle(c, inner, Paint()..style = PaintingStyle.stroke..strokeWidth = 5..color = const Color(0xFFFF5252).withValues(alpha: 0.45 + 0.5 * sin(t * 16).abs()));
+    }
+
+    // La tête, de profil le long de l'anneau : x vers l'avant (dans la queue), y vers l'extérieur.
+    canvas.save();
+    final neck = polar(head, inner + thick / 2);
+    canvas.translate(neck.dx, neck.dy);
+    canvas.rotate(head - pi / 2);
+    canvas.scale(1, -1);
+    Path shape(List<Offset> points) => Path()..addPolygon(points, true);
+    void piece(Path path, Color color) {
+      canvas.drawPath(path, fill(color));
+      canvas.drawPath(path, edge);
+    }
+
+    // Vu dans le repère tourné, le dehors de l'anneau est du côté des y négatifs.
+    for (final dx in const [-6.0, 12.0]) {
+      piece(shape([Offset(dx, -22), Offset(dx - 40, -46), Offset(dx + 14, -26)]), const Color(0xFFF2CF6B));
+    }
+    piece(shape(const [Offset(-26, -22), Offset(10, -30), Offset(34, -18), Offset(62, -13), Offset(64, -4), Offset(30, -1), Offset(-24, 2)]), const Color(0xFF4A63B5));
+    piece(shape(const [Offset(-24, 6), Offset(28, 8), Offset(56, 14), Offset(50, 22), Offset(12, 26), Offset(-22, 23)]), const Color(0xFFE9D9A8));
+    for (final dx in const [36.0, 48.0]) {
+      piece(shape([Offset(dx, -2), Offset(dx + 4, 8), Offset(dx + 8, -3)]), const Color(0xFFFFFFFF));
+    }
+    canvas.drawCircle(const Offset(14, -16), 9, Paint()..color = const Color(0x66FFD54F));
+    canvas.drawCircle(const Offset(14, -16), 5.5, Paint()..color = const Color(0xFFFFE066));
+    canvas.drawOval(Rect.fromCenter(center: const Offset(15, -16), width: 3, height: 9), Paint()..color = const Color(0xFF12102E));
+    canvas.restore();
   }
 }
