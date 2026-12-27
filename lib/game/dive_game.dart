@@ -422,7 +422,21 @@ class SwimmingFish {
     final dy = (py - y) / (h * 0.5);
     return dx * dx + dy * dy < 1;
   }
+
+  /// Poulpes et calmars : la tête et le haut des tentacules accrochent, pas seulement la bouche (Romain, 27/12).
+  /// La zone déborde le corps de [r] : venu du dessus, l'hameçon les prend avant de pouvoir les cogner.
+  bool headContains(double px, double py, double r) {
+    if (!_cephalopods.contains(s.spriteId ?? s.id) || py - y > h * 0.15) return false;
+    final dx = (px - x) / (len * 0.48 + r);
+    final dy = (py - y) / (h * 0.5 + r);
+    return dx * dx + dy * dy < 1;
+  }
 }
+
+const _cephalopods = {
+  'pieuvre_ombre', 'pieuvre_basalte', 'pieuvre_verre', 'dumbo',
+  'calmar_prisme', 'calmar_antimatiere', 'calmar_magnapinna', 'calmar_luciole', 'tusoteuthis', 'megateuthis',
+};
 
 /// La scène de plongée. Toute la logique et le dessin sont ici ; le widget lui transmet le doigt.
 class DiveGame extends FlameGame {
@@ -1908,8 +1922,8 @@ class DiveGame extends FlameGame {
       final big = _powerOn('gros_hamecon');
       final sticky = slots.where((p) => p.id == 'hamecon_collant' && p.timer > 0).firstOrNull;
       // La bouche d'un boss est plus grande, à sa taille.
-      final mouthHit = (f.mouth - Offset(hookX, hookY)).distance <
-          stats.mouthRadius * (big ? 2.4 : 1) * (sticky?.value ?? 1) * (f.s.boss ? 1.8 : 1);
+      final reach = stats.mouthRadius * (big ? 2.4 : 1) * (sticky?.value ?? 1) * (f.s.boss ? 1.8 : 1);
+      final mouthHit = (f.mouth - Offset(hookX, hookY)).distance < reach || f.headContains(hookX, hookY, reach);
       // Un boss se combat dès qu'on le touche. Gros hameçon : n'importe quelle partie accroche.
       final anyPart = stats.cards.anyPartHooks || big || f.s.boss;
       if (prehistoric) {
