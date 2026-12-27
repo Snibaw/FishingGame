@@ -886,7 +886,6 @@ class _BossFight implements _Fight {
     for (final p in points) {
       final at = pointPos(p);
       final k = tuto == 1 ? 0.5 + 0.3 * sin(tutoTime * 4) : (p.age / p.life).clamp(0.0, 1.0);
-      const r = 18.0;
       final appear = Curves.easeOutBack.transform((p.age / 0.15).clamp(0.0, 1.0));
       if (_covered(p) && _twist == _Twist.claws) {
         _drawClaws(canvas, at);
