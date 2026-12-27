@@ -1148,13 +1148,14 @@ class Player extends ChangeNotifier {
 
   /// Découvrir une espèce paie au moins un quart de la meilleure plongée du cycle, et un peu du record d'écailles.
   static const discoveryGoldShare = 0.25, discoveryScaleShare = 0.002, zoneScaleShare = 0.02;
+  static const discoveryScaleMin = 25;
 
   /// Or et écailles d'une découverte.
   (int, int) _discovery(Species s) {
     final k = stats.cards.discoveryMult;
     return (
       _capped(max(discoveryReward(s).toDouble(), _bestGold * discoveryGoldShare) * k),
-      _capped(max(maxScalesHeld, scales) * discoveryScaleShare * k),
+      _capped(max(discoveryScaleMin.toDouble(), max(maxScalesHeld, scales) * discoveryScaleShare) * k),
     );
   }
 
