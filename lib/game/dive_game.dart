@@ -878,6 +878,18 @@ class DiveGame extends FlameGame {
     _bossResult = BossResult(f.s.id, won: won, errors: errors + (secondChanceUsed ? 1 : 0), seconds: _bossSeconds, apex: stats.apexMode, rescued: secondChanceUsed);
   }
 
+  /// Le combat de boss en cours, avec ses erreurs et son temps jusqu'ici (étoiles de la pause). Rien hors combat,
+  /// face au requin errant ou au prologue.
+  BossResult? get bossNow {
+    final f = hooked;
+    if (phase != DivePhase.reeling || _boss == null || prologueEnd != null) return null;
+    if (f == null || !f.s.boss || f.wanderer || f.s.id == skeletonId) return null;
+    final done = _bossResult;
+    if (done != null && done.won && done.id == f.s.id) return done;
+    final errors = switch (_boss) { _BossFight b => b.errors, _HuntFight h => h.errors, _ => 0 };
+    return BossResult(f.s.id, won: false, errors: errors + (secondChanceUsed ? 1 : 0), seconds: _bossSeconds, apex: stats.apexMode);
+  }
+
   /// Mode Apex : temps restant de la scène où le boss s'énerve, avant le combat.
   double _rageIn = 0;
   bool _roared = false;

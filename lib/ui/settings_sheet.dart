@@ -32,13 +32,15 @@ class SettingsButton extends StatelessWidget {
 }
 
 /// Réglages : le son tout de suite, le reste dans des sous-menus. Renvoie true si le joueur abandonne la plongée.
-Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Player? player, String? quitLabel}) async {
+Future<bool> showSettingsSheet(BuildContext context, {bool inDive = false, Player? player, String? quitLabel, Widget? header}) async {
   final quit = await showWoodSheet<bool>(
     context: context,
     wallet: false,
     isScrollControlled: true,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, set) => _page(inDive ? 'Pause' : tr('Réglages', 'Settings'), [
+        // En plein combat de boss : ses étoiles, au-dessus de la pause.
+        ?header,
         if (inDive) ...[
           const SizedBox(height: 10),
           Center(

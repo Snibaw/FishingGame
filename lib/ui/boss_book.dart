@@ -242,6 +242,74 @@ class BossStarsRow extends StatelessWidget {
   }
 }
 
+/// Dans la pause d'un combat : les trois étoiles du boss, prises ou manquantes, comment les prendre et où en est ce
+/// combat. [counts] est faux quand rien n'est gagné (entraînement, défi des boss, plongée de la semaine).
+class BossStarsGuide extends StatelessWidget {
+  const BossStarsGuide({super.key, required this.player, required this.fight, required this.counts});
+  final Player player;
+  final BossResult fight;
+  final bool counts;
+
+  @override
+  Widget build(BuildContext context) {
+    final boss = speciesById(fight.id);
+    final par = bossParOf(fight.id);
+    Widget row(BossStar s) {
+      final owned = player.hasBossStar(fight.id, s);
+      // Le boss vient d'être vaincu : l'étoile sera notée au retour à la surface.
+      final got = owned || (counts && fight.won && fight.stars & s.bit != 0);
+      final how = switch (s) {
+        BossStar.beaten => tr('Remplis la barre de capture.', 'Fill the catch bar.'),
+        BossStar.clean => tr('Aucun faux geste. Une Seconde chance compte comme une erreur.', 'No wrong move. A Second chance counts as a mistake.'),
+        BossStar.fast => tr('Gagne avec $par s de combat au plus.', 'Win in $par s of fighting at most.'),
+      };
+      final (String, Color)? now = got || fight.won
+          ? null
+          : switch (s) {
+              BossStar.beaten => null,
+              BossStar.clean => fight.errors == 0
+                  ? (tr('Encore possible', 'Still possible'), Sea.tealShadow)
+                  : (tr('Ratée pour ce combat', 'Missed this fight'), Sea.coralShadow),
+              BossStar.fast => fight.seconds <= par
+                  ? (tr('${fight.seconds.ceil()} s sur $par', '${fight.seconds.ceil()} s of $par'), Sea.tealShadow)
+                  : (tr('Trop tard pour ce combat', 'Too late this fight'), Sea.coralShadow),
+            };
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(10, 5, 10, 5),
+        child: Row(children: [
+          GameIcon(got ? 'coop_etoile' : 'coop_etoile_vide', size: 34),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_starGoal(s, boss), style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 14)),
+              Text(got ? tr('Obtenue', 'Earned') : how, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 12)),
+              if (now case final now?) Text(now.$1, style: TextStyle(color: now.$2, fontWeight: FontWeight.w900, fontSize: 12)),
+            ]),
+          ),
+        ]),
+      );
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 8, 4, 6),
+        child: Text(boss.name, textAlign: TextAlign.center, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 16)),
+      ),
+      Container(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        decoration: Sea.row(0),
+        child: Column(children: [for (final s in BossStar.values) row(s)]),
+      ),
+      if (!counts)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 5, 4, 0),
+          child: Text(tr('Entraînement : aucune étoile à gagner ici.', 'Practice: no stars to earn here.'),
+              textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 12)),
+        ),
+    ]);
+  }
+}
+
 /// La carte d'un boss, comme celle d'une région : ses couleurs, sa tranche de profondeur, ses étoiles et son
 /// entraînement. Les coches, à cheval sur le coin, valent jusqu'à la prochaine ascension : verte, battu ; rouge,
 /// battu en Apex. Jamais rencontré : une ombre et un cadenas.
@@ -389,7 +457,7 @@ Future<void> _train(BuildContext context, Player player, Species boss, {required
       ..bossTutorial = true
       ..harpoonTutorial = true;
   }
-  final out = await Navigator.of(context).push(MaterialPageRoute<DiveOutcome>(builder: (_) => DiveScreen(stats: stats, boss: boss)));
+  final out = await Navigator.of(context).push(MaterialPageRoute<DiveOutcome>(builder: (_) => DiveScreen(player: player, stats: stats, boss: boss)));
   Feel.ambience(Ambience.surface, world: player.world);
   await Sprites.focus(player.world);
   final r = out?.boss;

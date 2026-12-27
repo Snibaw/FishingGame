@@ -72,7 +72,7 @@ Future<void> _runGauntlet(BuildContext context, Player player, int world) async 
   while (context.mounted && wins < ladder.length) {
     Feel.ambience(Ambience.fond, world: world);
     final stats = player.gauntletDive(world, rescues: rescues, ease: ease, hurt: hurt, speed: speed);
-    final out = await Navigator.of(context).push(MaterialPageRoute<DiveOutcome>(builder: (_) => DiveScreen(stats: stats, boss: ladder[wins])));
+    final out = await Navigator.of(context).push(MaterialPageRoute<DiveOutcome>(builder: (_) => DiveScreen(player: player, stats: stats, boss: ladder[wins])));
     final r = out?.boss;
     if (r == null || !r.won) break;
     wins++;

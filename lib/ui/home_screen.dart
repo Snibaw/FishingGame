@@ -305,7 +305,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     DiveOutcome? outcome;
     try {
       outcome = await Navigator.of(context).push<DiveOutcome>(MaterialPageRoute(
-          builder: (_) => DiveScreen(stats: stats, seed: Player.weekStart(DateTime.now()).millisecondsSinceEpoch ~/ 1000)));
+          builder: (_) => DiveScreen(player: player, stats: stats, seed: Player.weekStart(DateTime.now()).millisecondsSinceEpoch ~/ 1000)));
     } finally {
       _diving = false;
       Updates.diving = false;
@@ -400,6 +400,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       outcome = await Navigator.of(context).push<DiveOutcome>(
         PageRouteBuilder(
           pageBuilder: (_, _, _) => DiveScreen(
+            player: player,
             stats: diveStats,
             rumble: rumble,
             intro: _SeaPainter.ambientAt(_clock.elapsedMilliseconds / 1000 * 2 * pi / 6, MediaQuery.sizeOf(context), world: player.world),

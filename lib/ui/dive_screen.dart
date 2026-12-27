@@ -14,15 +14,17 @@ import '../state/crash_report.dart';
 import '../state/crew.dart';
 import '../state/live.dart';
 import '../state/online.dart';
+import '../state/player.dart';
 import '../lang.dart';
 import 'sheets.dart' show SettingsButton, showSettingsSheet;
 import 'app_layer.dart';
+import 'boss_book.dart' show BossStarsGuide;
 import 'theme.dart';
 
 /// Écran de plongée : affiche le jeu Flame et lui transmet le doigt.
 /// Se ferme tout seul en renvoyant un [DiveOutcome].
 class DiveScreen extends StatefulWidget {
-  const DiveScreen({super.key, required this.stats, this.tutorial = false, this.reelTutorial = false, this.intro = const [], this.seed, this.boss, this.grows, this.rumble});
+  const DiveScreen({super.key, required this.player, required this.stats, this.tutorial = false, this.reelTutorial = false, this.intro = const [], this.seed, this.boss, this.grows, this.rumble});
 
   /// Commencer par le grondement du fond (première plongée au niveau 2) ; appelé quand la scène est finie.
   final VoidCallback? rumble;
@@ -37,6 +39,9 @@ class DiveScreen extends StatefulWidget {
   final int? seed;
 
   final DiveStats stats;
+
+  /// Pour les étoiles de boss déjà prises, montrées à la pause.
+  final Player player;
   final List<IntroFish> intro;
   final bool tutorial;
   final bool reelTutorial;
@@ -377,7 +382,12 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     _releaseKeys();
     game.pointerUp();
     game.pauseEngine();
-    final quit = await showSettingsSheet(context, inDive: true, quitLabel: Crew.instance.salon != null ? tr('Quitter cette pêche', 'Leave this fishing') : null);
+    final fight = game.bossNow;
+    final quit = await showSettingsSheet(context,
+        inDive: true,
+        quitLabel: Crew.instance.salon != null ? tr('Quitter cette pêche', 'Leave this fishing') : null,
+        // Ni l'entraînement contre un boss ni la plongée de la semaine ne donnent d'étoile.
+        header: fight == null ? null : BossStarsGuide(player: widget.player, fight: fight, counts: widget.boss == null && widget.seed == null));
     _paused = false;
     if (!mounted) return;
     if (quit) {
