@@ -130,6 +130,9 @@ abstract class _SeaStage extends CoopStage {
   void drawDanger(Canvas canvas, Offset p, double t) => drawUrchin(canvas, p, t);
 
   Iterable<_Swimmer> visible(double t) => fish.where((f) => f.seen(t));
+
+  @override
+  int fishTaken(int i) => fish.where((f) => run.takes[f.id]?.$1 == i && good(f.id, i)).length;
   bool wants(_Swimmer f) => true;
 
   @override

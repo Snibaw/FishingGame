@@ -180,6 +180,8 @@ class SliceStage extends _FingerStage {
   late final List<Species> _kinds = _shoal(run.level.world);
 
   int get goal => 30 * run.players;
+  @override
+  int fishTaken(int i) => _by(i);
   Iterable<MapEntry<String, (int, double)>> get _cuts => run.takes.entries.where((e) => e.key.startsWith('f'));
   int _by(int i) => _cuts.where((e) => e.value.$1 == i).length;
 

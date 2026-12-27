@@ -213,9 +213,16 @@ class _CoopScreenState extends State<CoopScreen> {
     final got = p.coop.win(l, seed, players: run?.players ?? room.here, stars: run?.judge?.call(run.wonAt ?? run.time()) ?? 0);
     _scores = run == null ? null : _tally(run);
     if (got == null) return;
+    if (run != null) p.countCoopFish(_fish(run));
     _gains = got;
     Feel.play(Sfx.legendaire);
     Feel.heavy();
+  }
+
+  static int _fish(CoopRun run) {
+    final judge = run.judge, stage = coopStage(run);
+    run.judge = judge;
+    return stage.fishTaken(run.me);
   }
 
   static List<(String, int)>? _tally(CoopRun run) {

@@ -1616,6 +1616,7 @@ class Player extends ChangeNotifier {
     }
     totalCatches += catches.length;
     countSkin(SkinGoal.groupe);
+    countCoopFish(catches.length);
     crew.noteDive(catches: catches, chests: 0, depth: depth, record: worldBest);
     final newBosses = [
       for (final c in catches)
@@ -2474,6 +2475,13 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
+  /// Poissons pêchés en coop (plongées à plusieurs et niveaux).
+  void countCoopFish(int n) {
+    if (n <= 0) return;
+    skinCounts['coopPoissons'] = (skinCounts['coopPoissons'] ?? 0) + n;
+    _changed();
+  }
+
   void _noteSkinDive(double depth, int fish, bool? perfect, bool together, int schools, DateTime now) {
     void best(SkinGoal kind, int v) => skinCounts[kind.name] = max(skinCounts[kind.name] ?? 0, v);
     final day = now.year * 10000 + now.month * 100 + now.day;
@@ -2488,7 +2496,10 @@ class Player extends ChangeNotifier {
     skinCounts['serie'] = streak;
     best(SkinGoal.parfaites, streak);
     if (depth > 2000) countSkin(SkinGoal.profondes);
-    if (together) countSkin(SkinGoal.groupe);
+    if (together) {
+      countSkin(SkinGoal.groupe);
+      countCoopFish(fish);
+    }
     if (schools > 0) countSkin(SkinGoal.bancs, schools);
   }
 
@@ -3065,7 +3076,7 @@ class Player extends ChangeNotifier {
         AchMetric.comboParfait => bestCombo,
         AchMetric.niveauGivre => bestLevelEver,
         AchMetric.sardines => bestiary['sardine']?.count ?? 0,
-        AchMetric.grandsCoffres => totalChests,
+        AchMetric.poissonsCoop => skinCounts['coopPoissons'] ?? 0,
         AchMetric.serieQuotidienne => max(streakDay, streakBest),
         AchMetric.bredouilles => skinCounts['bredouilles'] ?? 0,
         AchMetric.nuits => skinCounts['nuits'] ?? 0,

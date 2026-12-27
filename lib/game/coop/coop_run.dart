@@ -152,6 +152,9 @@ abstract class CoopStage {
   /// Les réussites d'un joueur, montrées dans les scores après la victoire. Null : ce défi n'en a pas par joueur.
   int? tally(int i) => share(i)?.$1;
 
+  /// Les poissons pêchés par [i] dans la manche ; 0 pour les défis sans pêche.
+  int fishTaken(int i) => 0;
+
   /// Combien de prises de ce nom [i] a faites.
   int took(int i, String prefix) => takes(prefix).where((e) => e.value.$1 == i).length;
   Iterable<MapEntry<String, (int, double)>> takes(String prefix) => run.takes.entries.where((e) => e.key.startsWith(prefix));
