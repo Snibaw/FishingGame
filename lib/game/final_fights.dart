@@ -557,8 +557,8 @@ class _DuelFight extends _LivesFight {
       }
       _shoot(step);
       _attack(step);
-    } else {
-      // Il reprend un peu de terrain, sans jamais revenir à l'acte d'avant.
+    } else if (capture < 1) {
+      // Il reprend un peu de terrain, sans jamais revenir à l'acte d'avant. Barre pleine : plus rien à reprendre.
       capture = max(0.75, capture - step * 0.012);
     }
     if (_act < 4 && capture >= _act * 0.25 - 0.0001) _nextAct();
