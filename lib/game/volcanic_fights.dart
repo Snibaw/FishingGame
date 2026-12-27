@@ -485,8 +485,8 @@ class _VolcanicPulseRingFight extends _HuntFight {
       : _double
           ? tr('Deux zones dorées : la 1, puis la 2', 'Two gold zones: 1, then 2')
           : _burst
-              ? tr('Tape dans l\'or. Attention, l\'aiguille accélère', 'Tap in gold. Watch out, the needle speeds up')
-              : tr('Tape quand l\'aiguille est dans l\'or', 'Tap when the needle is in the gold');
+              ? tr('Tape dans l\'or. Attention, le rond accélère', 'Tap in gold. Watch out, the dot speeds up')
+              : tr('Tape quand le rond est dans l\'or', 'Tap when the dot is in the gold');
 
   @override
   void arm() => _armed = true;
@@ -733,10 +733,10 @@ class _VolcanicReverseRingFight extends _HuntFight {
 
   @override
   String get _hint => _twin
-      ? tr('Seule l\'aiguille blanche compte : tape dans l\'or', 'Only the white needle counts: tap in gold')
+      ? tr('Seule le rond blanc compte : tape dans l\'or', 'Only the white dot counts: tap in gold')
       : _slide
-          ? tr('Tape dans l\'or : la zone glisse, l\'aiguille repart à l\'envers', 'Tap in gold: the zone slides, the needle reverses')
-          : tr('Tape dans l\'or : l\'aiguille change de sens', 'Tap in gold: the needle reverses');
+          ? tr('Tape dans l\'or : la zone glisse, le rond repart à l\'envers', 'Tap in gold: the zone slides, the dot reverses')
+          : tr('Tape dans l\'or : le rond change de sens', 'Tap in gold: the dot reverses');
 
   @override
   void arm() => _armed = true;
