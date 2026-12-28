@@ -362,7 +362,11 @@ List<Widget> _deck(BuildContext context, Player player, Crew crew) {
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
       decoration: Sea.row(0, rare: true),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(warName.text, textAlign: TextAlign.center, style: gameText(20, Sea.title)),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          const GameIcon('boarding', size: 34),
+          const SizedBox(width: 8),
+          Flexible(child: Text(warName.text, textAlign: TextAlign.center, style: gameText(20, Sea.title))),
+        ]),
         const SizedBox(height: 2),
         Text(
             tries > 0 ? tr('$tries essai${tries > 1 ? 's' : ''} à jouer aujourd\'hui', '$tries ${tries > 1 ? 'tries' : 'try'} left today') : tr('Essais du jour joués', 'Today\'s tries are done'),

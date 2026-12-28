@@ -30,10 +30,10 @@ bool _collection(Player p) =>
     });
 
 final List<FirstFeat> firstFeats = [
-  FirstFeat('bubble', 'p_bulle_air', const Tr('Première bulle abyssale', 'First abyssal bubble'), (p) => p.abyssBubbles > 0),
-  FirstFeat('apex', 'crane', const Tr('Tous les boss en Apex, une ascension', 'Every boss in Apex, one ascension'), (p) => p.achValue(AchMetric.apexAscension) >= _bosses),
-  const FirstFeat('war1', 'crew', Tr('L\'Abordage : 1re victoire', 'Boarding: 1st win')),
-  const FirstFeat('war10', 'crew', Tr('L\'Abordage : 10 victoires', 'Boarding: 10 wins')),
+  FirstFeat('bubble', 'abyss', const Tr('Première bulle abyssale', 'First abyssal bubble'), (p) => p.abyssBubbles > 0),
+  FirstFeat('apex', 'apex', const Tr('Tous les boss en Apex, une ascension', 'Every boss in Apex, one ascension'), (p) => p.achValue(AchMetric.apexAscension) >= _bosses),
+  const FirstFeat('war1', 'boarding', Tr('L\'Abordage : 1re victoire', 'Boarding: 1st win')),
+  const FirstFeat('war10', 'boarding', Tr('L\'Abordage : 10 victoires', 'Boarding: 10 wins')),
   FirstFeat('asc30', 'ascension', const Tr('30 ascensions', '30 ascensions'), (p) => p.ascensions >= 30),
   FirstFeat('asc50', 'ascension', const Tr('50 ascensions', '50 ascensions'), (p) => p.ascensions >= 50),
   FirstFeat('asc100', 'ascension', const Tr('100 ascensions', '100 ascensions'), (p) => p.ascensions >= 100),

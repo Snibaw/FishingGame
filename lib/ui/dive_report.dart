@@ -214,6 +214,7 @@ class _Report extends StatelessWidget {
               if (r.askHelp case final call?) ...[
                 RopeButton(
                     label: tr('Appeler à l\'aide', 'Call for help'),
+                    icon: 'flare',
                     width: 240,
                     height: 58,
                     fontSize: 21,

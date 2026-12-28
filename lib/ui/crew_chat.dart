@@ -338,6 +338,7 @@ class _ChatState extends State<_Chat> {
         SizedBox(height: 90, child: Center(child: FishIcon(species: boss, size: 180))),
         RopeButton(
             label: call.mine ? tr('Voir', 'View') : tr('Rejoindre', 'Join'),
+            icon: 'flare',
             width: 220,
             height: 46,
             fontSize: 18,

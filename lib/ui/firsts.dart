@@ -167,7 +167,7 @@ class _FirstLineState extends State<FirstLine> {
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: _FirstRow(
-        picture: const GameIcon('trophy', size: 40),
+        picture: const GameIcon('first', size: 40),
         title: s.boss ? tr('Premier en mutation zébrée', 'First striped mutation') : tr('Premier en couleur alternative', 'First alternate color'),
         first: _src.firsts[firstKeyOf(s)],
       ),
@@ -183,7 +183,7 @@ Future<void> showFirstsWon(BuildContext context, List<String> keys) {
       if (firstFeats.where((f) => f.key == k).firstOrNull case final f?)
         (f.icon, f.title)
       else if (allSpecies.where((s) => firstKeyOf(s) == k).firstOrNull case final s?)
-        ('trophy', '${s.name} : ${s.boss ? tr('mutation zébrée', 'striped mutation') : tr('couleur alternative', 'alternate color')}'),
+        ('first', '${s.name} : ${s.boss ? tr('mutation zébrée', 'striped mutation') : tr('couleur alternative', 'alternate color')}'),
   ];
   if (titles.isEmpty) return Future.value();
   return showDialog<void>(
@@ -192,7 +192,7 @@ Future<void> showFirstsWon(BuildContext context, List<String> keys) {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const GameIcon('trophy', size: 110),
+          const GameIcon('first', size: 110),
           const SizedBox(height: 8),
           Text(tr('PREMIER DU JEU !', 'FIRST IN THE GAME!'), textAlign: TextAlign.center, style: gameText(25, Sea.coralShadow)),
           Text(tr('Personne ne l\'avait fait avant toi. Ton nom est affiché !', 'Nobody had done it before you. Your name is on display!'),

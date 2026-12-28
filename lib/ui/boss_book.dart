@@ -398,7 +398,7 @@ class _BossCard extends StatelessWidget {
                   child: Row(children: [
                     Expanded(child: RopeButton(label: 'Normal', height: 34, fontSize: 14, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => _train(context, player, boss, world: w, test: true))),
                     const SizedBox(width: 10),
-                    Expanded(child: RopeButton(label: 'Apex', height: 34, fontSize: 14, onTap: () => _train(context, player, boss, world: w, apex: true, test: true))),
+                    Expanded(child: RopeButton(label: 'Apex', icon: 'apex', height: 34, fontSize: 14, onTap: () => _train(context, player, boss, world: w, apex: true, test: true))),
                   ]),
                 )
               else ...[

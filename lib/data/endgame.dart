@@ -870,8 +870,8 @@ enum Oath {
 /// L'ensemble des bêta-testeurs ('beta' dans chaque catégorie) : à qui avait une partie avant la sortie, pour toujours.
 const betaSkinsDrawn = true;
 
-/// Vaisseau d'abordage, numéro un et hameçon cœur : leurs conditions comptent, rien ne se gagne avant les dessins.
-const duelSkinsDrawn = false;
+/// Vaisseau d'abordage, numéro un et hameçon cœur : leurs rien ne s'y gagne si ce drapeau est coupé.
+const duelSkinsDrawn = true;
 
 /// Habillages du bateau principal, gagnés par les succès et les défis. Rien à acheter, rien à perdre.
 enum BoatSkin {
