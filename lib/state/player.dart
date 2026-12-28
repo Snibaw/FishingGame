@@ -2342,13 +2342,24 @@ class Player extends ChangeNotifier {
   final Map<Oath, int> oathLegacy = {};
 
   /// Bonus permanent d'un défi, tous rangs compris (en % ou en secondes d'air).
-  int oathBonus(Oath o) {
+  int oathBonus(Oath o) => oathBonusAt(o, oathRankOf(o));
+
+  /// Bonus qu'aurait le joueur avec le rang [rank]. Personne ne dépasse le total d'un nouveau joueur au rang V,
+  /// sauf à l'avoir déjà gagné avant.
+  int oathBonusAt(Oath o, int rank) {
     final old = oathOld[o] ?? 0;
+    final legacy = (oathLegacy[o] ?? 0) * (o == Oath.souffleCourt ? 3 : 10);
     // Ce que l'ancien rang donnait de plus que le palier où il tombe aujourd'hui.
     final kept = old == 0 ? 0 : max(0, o.oldBonus(old) - o.bonusAt(Oath.rankAt(Oath.oldRankLevel(old))));
-    return o.bonusAt(oathRankOf(o)) + kept + (oathLegacy[o] ?? 0) * (o == Oath.souffleCourt ? 3 : 10);
+    final earned = (old == 0 ? 0 : o.oldBonus(old)) + legacy;
+    return min(o.bonusAt(rank) + kept + legacy, max(o.bonusAt(Oath.maxRank), earned));
   }
 
+  /// Rang qui compte pour le succès « Parole tenue » : l'ancien rang V vaut toujours un rang V.
+  int oathMasteryOf(Oath o) => (oathOld[o] ?? 0) >= 5 ? Oath.maxRank : oathRankOf(o);
+
+  /// Plus rien à gagner sur ce défi : ni bonus, ni rang pour le succès.
+  bool oathMaxed(Oath o) => oathMasteryOf(o) >= Oath.maxRank && oathBonus(o) >= oathBonusAt(o, Oath.maxRank);
   static const oathMinAscension = 3;
 
   /// Les parties d'avant le format 9 n'ont qu'un défi, écrit seul (ou null) au lieu d'une liste.
@@ -3121,9 +3132,7 @@ class Player extends ChangeNotifier {
         AchMetric.mutations => completionSpecies().fold<int>(
             0, (n, s) => n + Mutation.values.skip(1).where((m) => bestiary[s.id]?.mutations.contains(m.name) ?? false).length),
         AchMetric.etoilesBoss => [for (var w = 0; w < 4; w++) bossStarsOf(w).$1].fold<int>(0, (a, b) => a + b),
-        AchMetric.defis => Oath.values.every((o) => (oathOld[o] ?? 0) >= Oath.maxRank)
-            ? Oath.values.length * Oath.maxRank
-            : Oath.values.fold<int>(0, (n, o) => n + oathRankOf(o)),
+        AchMetric.defis => Oath.values.fold<int>(0, (n, o) => n + oathMasteryOf(o)),
         AchMetric.aquarium => aquariumLevels.fold<int>(0, (n, l) => n + l),
         AchMetric.monuments => Monument.values.fold<int>(0, (n, m) => n + monumentLevel(m)),
         AchMetric.constellations => constellationStars,

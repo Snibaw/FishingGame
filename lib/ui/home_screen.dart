@@ -709,7 +709,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     // Le bathyscaphe construit depuis l'écran lève le blocage sous ses yeux : c'est vu.
     if (!done) player.markAscensionSeen();
     if (done && mounted) {
-      await showAscensionFx(context, player.ascensions, player.ascensionGoldMult, player.ascensionScaleMult, oaths: player.lastOathResults);
+      await showAscensionFx(context, player.ascensions, player.ascensionGoldMult, player.ascensionScaleMult, oaths: player.lastOathResults, bonusAt: player.oathBonusAt);
       // La voie se choisit une fois monté.
       if (mounted && player.voie == null) await chooseCyclePath(context, player, must: true);
     }

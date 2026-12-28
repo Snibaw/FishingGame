@@ -444,16 +444,22 @@ class _VoieTile extends StatelessWidget {
       );
 }
 
-/// Les cinq rangs d'un défi : le niveau à atteindre et ce qu'il ajoute. Un rang gagné est plein.
+/// Les cinq rangs d'un défi : le niveau à atteindre et ce qu'il ajoute. Un rang gagné est plein, et un rang qui
+/// n'ajoute plus rien porte un tiret.
 class _Ranks extends StatelessWidget {
-  const _Ranks({required this.oath, required this.rank, this.reached = 0});
+  const _Ranks({required this.player, required this.oath, this.reached = 0});
+  final Player player;
   final Oath oath;
 
-  /// Rang déjà gagné, et rang qu'on gagnerait en faisant l'ascension maintenant.
-  final int rank, reached;
+  /// Rang qu'on gagnerait en faisant l'ascension maintenant.
+  final int reached;
 
   @override
-  Widget build(BuildContext context) => Row(children: [
+  Widget build(BuildContext context) {
+    // Au maximum, tout est plein.
+    final rank = player.oathMaxed(oath) ? Oath.maxRank : player.oathRankOf(oath);
+    int gain(int i) => i < rank ? oath.rankGains[i] : player.oathBonusAt(oath, i + 1) - player.oathBonusAt(oath, i);
+    return Row(children: [
         for (var i = 0; i < Oath.maxRank; i++) ...[
           if (i > 0) const SizedBox(width: 4),
           Expanded(
@@ -470,13 +476,14 @@ class _Ranks extends StatelessWidget {
                   child: Text(tr('Niv. ${shortNumber(Oath.rankLevels[i])}', 'Lv. ${shortNumber(Oath.rankLevels[i])}'),
                       style: TextStyle(color: i < rank ? const Color(0xDDFFFFFF) : Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 12)),
                 ),
-                Text('+${oath.rankGains[i]}${oath.unit}',
+                Text(gain(i) > 0 ? '+${gain(i)}${oath.unit}' : '-',
                     style: TextStyle(color: i < rank ? Colors.white : Sea.ink, fontWeight: FontWeight.w900, fontSize: 14)),
               ]),
             ),
           ),
         ],
       ]);
+  }
 }
 
 /// Cocher un défi dont tous les rangs sont gagnés : la contrainte sans la récompense.
@@ -484,18 +491,18 @@ Future<bool> _confirmMaxed(BuildContext context, Player p, Oath oath) async {
   final sure = await showPanel<bool>(
     context,
     (d) => [
-      Text(tr('Récompenses déjà au maximum', 'Rewards already maxed'),
+      Text(tr('Aucune récompense en plus', 'No further reward'),
           textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 20)),
       const SizedBox(height: 10),
       Text(
-          tr('Tu as les cinq rangs de « ${oath.label} ». Le cocher ajoute sa contrainte, sans nouveau bonus.',
-              'You have all five ranks of “${oath.label}”. Turning it on adds its handicap with no new bonus.'),
+          tr('Tu as déjà le maximum sur « ${oath.label} » (+${p.oathBonus(oath)}${oath.unit} ${oath.gain}). Si tu le coches, tu auras la difficulté en plus, mais aucune récompense supplémentaire.',
+              'You already have the maximum for “${oath.label}” (+${p.oathBonus(oath)}${oath.unit} ${oath.gain}). If you turn it on, you get the handicap but no extra reward.'),
           textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w700, fontSize: 15)),
       if (p.allOathsLevel < Oath.skinLevel) ...[
         const SizedBox(height: 8),
         Text(
-            tr('Il compte toujours pour le bateau astral (les 4 défis, niveau ${Oath.skinLevel}).',
-                'It still counts for the Astral boat (all 4 challenges, level ${Oath.skinLevel}).'),
+            tr('Seule exception : il compte pour le bateau astral, avec les 4 défis à la fois au niveau ${Oath.skinLevel}.',
+                'One exception: it counts for the Astral boat, with all 4 challenges at once at level ${Oath.skinLevel}.'),
             textAlign: TextAlign.center, style: const TextStyle(color: _violet, fontWeight: FontWeight.w800, fontSize: 13.5)),
       ],
       const SizedBox(height: 14),
@@ -517,6 +524,7 @@ class _CurrentOath extends StatelessWidget {
   Widget build(BuildContext context) {
     final rank = player.oathRankOf(oath), reached = Oath.rankAt(player.level);
     final next = max(rank, reached);
+    final maxed = player.oathMaxed(oath);
     return Container(
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.all(12),
@@ -531,14 +539,14 @@ class _CurrentOath extends StatelessWidget {
             ),
           ]),
           Text(
-              reached > rank
+              !maxed && reached > rank
                   ? tr('Rang ${Oath.rankNames[reached - 1]} gagné si tu fais l\'ascension maintenant.', 'Rank ${Oath.rankNames[reached - 1]} earned if you ascend now.')
-                  : next < Oath.maxRank
+                  : !maxed && next < Oath.maxRank
                       ? tr('Rang ${Oath.rankNames[next]} au niveau ${Oath.rankLevels[next]}.', 'Rank ${Oath.rankNames[next]} at level ${Oath.rankLevels[next]}.')
                       : tr('Maximum atteint : +${player.oathBonus(oath)}${oath.unit} ${oath.gain}, acquis pour toujours. Il n\'y a plus rien à gagner, tu peux abandonner sans rien perdre.', 'Maxed out: +${player.oathBonus(oath)}${oath.unit} ${oath.gain}, yours forever. Nothing left to earn, you can give up without losing anything.'),
               style: const TextStyle(color: _gain, fontWeight: FontWeight.w800, fontSize: 13.5)),
           const SizedBox(height: 8),
-          _Ranks(oath: oath, rank: rank, reached: reached),
+          _Ranks(player: player, oath: oath, reached: reached),
         ]),
     );
   }
@@ -557,7 +565,7 @@ class _OathTile extends StatelessWidget {
       onTap: () async {
         Feel.select();
         // Plus rien à gagner : on le dit avant de cocher.
-        if (!on && player.oathRankOf(oath) == Oath.maxRank && !await _confirmMaxed(context, player, oath)) return;
+        if (!on && player.oathMaxed(oath) && !await _confirmMaxed(context, player, oath)) return;
         player.toggleNextOath(oath);
       },
       child: Container(
@@ -576,13 +584,21 @@ class _OathTile extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(oath.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15.5)),
                 Text(oath.penalty, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w700, fontSize: 13.5)),
-                Text(player.oathRankOf(oath) == Oath.maxRank ? tr('Maximum atteint : +$bonus${oath.unit} ${oath.gain}, toujours actif. Plus rien à gagner.', 'Maxed out: +$bonus${oath.unit} ${oath.gain}, always active. Nothing left to earn.') : bonus > 0 ? tr('Bonus gagné : +$bonus${oath.unit} ${oath.gain}', 'Bonus earned: +$bonus${oath.unit} ${oath.gain}') : tr('Chaque rang donne plus ${oath.gain}, pour toujours', 'Each rank gives more ${oath.gain.replaceFirst('of ', '')}, forever'),
+                if (player.oathMaxed(oath))
+                  Container(
+                    margin: const EdgeInsets.only(top: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(color: const Color(0xFFFFE7A6), borderRadius: BorderRadius.circular(10), border: Border.all(color: Sea.rare, width: 2)),
+                    child: Text(tr('MAXIMUM : aucune récompense en plus', 'MAXED: no further reward'),
+                        style: const TextStyle(color: Color(0xFF7A5200), fontWeight: FontWeight.w900, fontSize: 13)),
+                  ),
+                Text(player.oathMaxed(oath) ? tr('Ton bonus de +$bonus${oath.unit} ${oath.gain} reste toujours actif.', 'Your +$bonus${oath.unit} ${oath.gain} bonus stays active.') : bonus > 0 ? tr('Bonus gagné : +$bonus${oath.unit} ${oath.gain}', 'Bonus earned: +$bonus${oath.unit} ${oath.gain}') : tr('Chaque rang donne plus ${oath.gain}, pour toujours', 'Each rank gives more ${oath.gain.replaceFirst('of ', '')}, forever'),
                     style: const TextStyle(color: _gain, fontWeight: FontWeight.w800, fontSize: 13.5)),
               ]),
             ),
           ]),
           const SizedBox(height: 8),
-          _Ranks(oath: oath, rank: player.oathRankOf(oath)),
+          _Ranks(player: player, oath: oath),
         ]),
       ),
     );

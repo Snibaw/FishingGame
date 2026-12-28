@@ -1654,12 +1654,13 @@ class _LivelyCardState extends State<LivelyCard> with SingleTickerProviderStateM
 /// compteur et les bonus apparaissent.
 /// [oaths] : défis tenus pendant le cycle, avec leur rang avant et après.
 Future<void> showAscensionFx(BuildContext context, int ascensions, double mult, double scaleMult,
-        {List<(Oath, int, int)> oaths = const []}) =>
-    _overlay(context, _AscensionFx(ascensions, mult, scaleMult, oaths));
+        {List<(Oath, int, int)> oaths = const [], int Function(Oath, int)? bonusAt}) =>
+    _overlay(context, _AscensionFx(ascensions, mult, scaleMult, oaths, bonusAt ?? (o, rank) => o.bonusAt(rank)));
 
 class _AscensionFx extends StatefulWidget {
-  const _AscensionFx(this.count, this.mult, this.scaleMult, this.oaths);
+  const _AscensionFx(this.count, this.mult, this.scaleMult, this.oaths, this.bonusAt);
   final List<(Oath, int, int)> oaths;
+  final int Function(Oath, int) bonusAt;
   final int count;
   final double mult, scaleMult;
 
@@ -1770,8 +1771,8 @@ class _AscensionFxState extends State<_AscensionFx> with TickerProviderStateMixi
                             for (final (o, before, after) in widget.oaths) ...[
                               const SizedBox(height: 8),
                               Text(
-                                  after > before
-                                      ? tr('${o.label} : rang ${Oath.rankNames[after - 1]}, +${o.rankGains.sublist(before, after).fold(0, (a, b) => a + b)}${o.unit} ${o.gain}', '${o.label}: rank ${Oath.rankNames[after - 1]}, +${o.rankGains.sublist(before, after).fold(0, (a, b) => a + b)}${o.unit} ${o.gain}')
+                                  widget.bonusAt(o, after) > widget.bonusAt(o, before)
+                                      ? tr('${o.label} : rang ${Oath.rankNames[after - 1]}, +${widget.bonusAt(o, after) - widget.bonusAt(o, before)}${o.unit} ${o.gain}', '${o.label}: rank ${Oath.rankNames[after - 1]}, +${widget.bonusAt(o, after) - widget.bonusAt(o, before)}${o.unit} ${o.gain}')
                                       : after == Oath.maxRank
                                           ? tr('${o.label} : rang V déjà gagné. Ton bonus est bien actif.', '${o.label}: rank V already earned. Your bonus is active.')
                                           : tr('${o.label} tenu, sans nouveau rang', '${o.label} held, no new rank'),

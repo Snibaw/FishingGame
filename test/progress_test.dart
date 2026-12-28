@@ -215,6 +215,11 @@ void main() {
     expect(p.oathRankOf(Oath.mainsNues), 1);
     expect(p.oathBonus(Oath.mainsNues), Oath.mainsNues.oldBonus(3));
     expect(p.skinUnlocked(BoatSkin.volcan), isTrue);
+    // Le plafond est celui d'un nouveau joueur.
+    expect(p.oathMaxed(Oath.plein), isFalse);
+    p.oathRanks[Oath.plein] = 3;
+    expect(p.oathBonus(Oath.plein), Oath.plein.bonusAt(Oath.maxRank));
+    expect(p.oathMaxed(Oath.plein), isTrue);
   });
 
   test('plongée de la semaine : chaque médaille n\'est payée qu\'une fois', () {
