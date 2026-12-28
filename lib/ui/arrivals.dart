@@ -133,7 +133,7 @@ class ArrivalPainter extends CustomPainter {
         ..strokeWidth = 2.4
         ..strokeCap = StrokeCap.round;
       for (var i = 0; i < 5; i++) {
-        final x = 140 + (1 - q) * 300 + (t * 160 + i * 23) % 50, y = size.height - 30 + i * 5.0;
+        final x = size.width - 60 + (1 - q) * 300 + (t * 160 + i * 23) % 50, y = size.height - 30 + i * 5.0;
         final long = 30.0 + i * 9;
         line.shader = LinearGradient(colors: [const Color(0xFFEBFAFF).withValues(alpha: .9 * (1 - q)), const Color(0x00EBFAFF)])
             .createShader(Rect.fromLTWH(x, y - 3, long, 6));

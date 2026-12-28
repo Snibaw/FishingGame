@@ -378,7 +378,7 @@ class Town {
 
   /// Poissons par heure que les bateaux ramènent d'une région.
   double _catchRate(Zone z) => p.fleet.values
-      .where((b) => b.zone == z)
+      .where((b) => p.boatZone(b) == z)
       .fold(0.0, (a, b) => a + p.boatFishPerHour(b) * p.boatLoad(b) / p.boatHoldHours(b));
 
   /// Les commandes arrivent une par une, tant qu'il reste de la place.
@@ -397,7 +397,7 @@ class Town {
   }
 
   FishOrder _newOrder(Random rng) {
-    final boats = {for (final b in p.fleet.values) b.zone}.toList();
+    final boats = {for (final b in p.fleet.values) p.boatZone(b)}.toList();
     final own = [for (final z in Zone.of(p.world)) if (z == Zone.of(p.world).first || p.reachOf(p.world) >= z.top + 60) z];
     final pool = boats.isNotEmpty ? boats : own.take(3).toList();
     final z = pool[rng.nextInt(pool.length)];

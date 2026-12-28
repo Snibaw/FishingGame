@@ -3432,6 +3432,9 @@ class Player extends ChangeNotifier {
     return min(boatHoldHours(b), (t - b.since) / 3600000);
   }
 
+  /// Au moins un poisson dans la cale : il y a quelque chose à récolter.
+  bool boatReady(Boat b) => !b.away() && boatWork(b) * boatFishPerHour(b) >= 1;
+
   double boatFill(Boat b, [DateTime? now]) => b.away(now) ? 0 : boatHours(b, now) / boatHoldHours(b);
 
   int boatUpgradeCost(Boat b, BoatUpgrade u) => u.costAt(b.type, b.level(u));
@@ -3472,14 +3475,35 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
-  /// Change la région d'un bateau. Ce qu'il a déjà pêché est ramassé avant.
-  IdleHaul? sendBoat(Boat b, Zone z, [DateTime? now]) {
-    if (!boatZones(b.type).contains(z) || b.away(now)) return null;
-    final haul = collectBoat(b, now: now, save: false);
-    b.zone = z;
-    _changed();
-    return haul;
+  /// La région où pêche un bateau : celle qui paie le plus par poisson parmi celles qu'il atteint (le joueur ne la
+  /// choisit plus). Seules les espèces du bestiaire se pêchent : une région où l'on n'en connaît aucune est écartée.
+  Zone boatZone(Boat b) {
+    final zones = boatZones(b.type);
+    var best = zones.first;
+    var most = 0.0;
+    for (final z in zones) {
+      var gold = 0.0, weight = 0.0;
+      for (final s in speciesOfZone(z)) {
+        if (!bestiary.containsKey(s.id)) continue;
+        final w = _fleetWeight(b, s);
+        gold += w * ownGold(s) * goldCurve(s);
+        weight += w;
+      }
+      // À égalité, la plus lointaine.
+      if (weight > 0 && gold / weight >= most) {
+        most = gold / weight;
+        best = z;
+      }
+    }
+    return best;
   }
+
+  /// Chance relative qu'un bateau remonte cette espèce : le sonar et la vigie favorisent les rares.
+  double _fleetWeight(Boat b, Species s) =>
+      s.rarity.weight *
+      (s.rarity.index >= Rarity.rare.index
+          ? (1 + 0.5 * b.level(BoatUpgrade.sonar) + (b.type == BoatType.sousMarin ? 0.5 : 0)) * (1 + _crewV(b, 'marin_vigie') / 100)
+          : 1);
 
   /// Pêche d'un bateau depuis la dernière fois, tirée d'un coup. La cale est vidée.
   IdleHaul collectBoat(Boat b, {DateTime? now, Random? rng, bool save = true}) {
@@ -3489,6 +3513,7 @@ class Player extends ChangeNotifier {
     if (b.away(now)) return haul;
     final hours = boatHours(b, now);
     b.since = now.millisecondsSinceEpoch;
+    b.zone = boatZone(b);
     // Espèces de la région déjà dans le bestiaire (la flotte ne découvre rien).
     final pool = Player.speciesOfZone(b.zone).where((s) => bestiary.containsKey(s.id)).toList();
     if (pool.isEmpty || hours <= 0) {
@@ -3500,9 +3525,7 @@ class Player extends ChangeNotifier {
     if (b.sailor != null) town._work([b.sailor], hours);
     town.visits[Place.quai] = (town.visits[Place.quai] ?? 0) + 1;
     final work = hours / boatHoldHours(b) * boatLoad(b);
-    final sonar = (1 + 0.5 * b.level(BoatUpgrade.sonar) + (b.type == BoatType.sousMarin ? 0.5 : 0)) *
-        (1 + _crewV(b, 'marin_vigie') / 100);
-    double w(Species s) => s.rarity.weight * (s.rarity.index >= Rarity.rare.index ? sonar : 1);
+    double w(Species s) => _fleetWeight(b, s);
     final total = pool.fold<double>(0, (a, s) => a + w(s));
     final count = (work * boatFishPerHour(b)).floor();
     town.addCrates(b.zone, count);

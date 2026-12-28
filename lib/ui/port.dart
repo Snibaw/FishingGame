@@ -13,6 +13,7 @@ import '../state/player.dart';
 import 'fx.dart' show drawPendingCards, CardFace, LivelyCard;
 import 'sheets.dart' show showCardDetail;
 import 'theme.dart';
+import 'portrait.dart';
 import 'anims.dart';
 import 'buy_fx.dart';
 import 'arrivals.dart';
@@ -67,7 +68,7 @@ class _PortState extends State<_Port> {
           if (p.fleet.isNotEmpty) ...[
             const SizedBox(height: 10),
             Builder(builder: (_) {
-              final ready = p.fleet.values.any((b) => !b.away() && b.excursion == null && p.boatWork(b) * p.boatFishPerHour(b) >= 1);
+              final ready = p.fleet.values.any((b) => b.excursion == null && p.boatReady(b));
               return RopeButton(
                 label: tr('Tout récolter', 'Collect all'),
                 icon: 'port',
@@ -127,63 +128,99 @@ class _BoatCard extends StatelessWidget {
         border: Border.all(color: t > .9 ? Sea.gold : (owned != null && player.boatFill(owned) >= 1 ? Sea.coral : Sea.border), width: 3),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        // Le bateau sur l'eau ; pas encore à toi, il attend dans la brume.
-        ClipRRect(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(17)),
-          child: SizedBox(
-            height: 112,
-            child: CustomPaint(
-              painter: _QuayPainter(misty: owned == null || t >= 0 && t < .35),
-              foregroundPainter: _QuayPainter(misty: owned == null || t >= 0 && t < .35, front: true),
-              child: CustomPaint(foregroundPainter: ArrivalPainter(t), child: Row(children: [
-                const SizedBox(width: 12),
-                Opacity(opacity: unlocked ? 1 : 0.35, child: boatSlide(t, BoatPicture(type: type, width: 132))),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 12, bottom: 26),
-                    child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(type.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 19)),
-                      ),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                            owned != null ? owned.zone.label : tr('Jusqu\'${_au(type.maxZone.label)}', 'Down to ${_au(type.maxZone.label)}'),
-                            style: const TextStyle(color: Color(0xFF14687A), fontSize: 14, fontWeight: FontWeight.w800)),
-                      ),
-                    ]),
-                  ),
-                ),
-              ])),
-            ),
-          ),
-        ),
+        _scene(context, t),
         Padding(
           padding: const EdgeInsets.all(12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (!unlocked)
-          _Pill(text: type.unlockText, icon: Icons.lock_rounded, color: Sea.inkSoft)
-        else if (owned == null)
-          _BuyButton(
-            label: tr('Acheter', 'Buy'),
-            cost: type.price,
-            enabled: player.canBuyBoat(type),
-            onTap: () {
-              Feel.play(Sfx.pieces);
-              Feel.medium();
-              player.buyBoat(type);
-            },
-          )
-        else
-          _OwnedBoat(player: player, boat: owned),
-          ]),
+          child: owned != null
+              ? _OwnedBoat(player: player, boat: owned)
+              : !unlocked
+                  ? _Pill(text: type.unlockText, icon: Icons.lock_rounded, color: Sea.inkSoft)
+                  : _BuyButton(
+                      label: tr('Acheter', 'Buy'),
+                      cost: type.price,
+                      enabled: player.canBuyBoat(type),
+                      onTap: () {
+                        Feel.play(Sfx.pieces);
+                        Feel.medium();
+                        player.buyBoat(type);
+                      },
+                    ),
         ),
       ]),
     ));
+  }
+
+  /// Le bateau sur l'eau ; pas encore à toi, il attend dans la brume. À toi, le toucher vide sa cale.
+  Widget _scene(BuildContext context, double t) {
+    final owned = player.fleet[type];
+    final unlocked = player.boatUnlocked(type);
+    final misty = owned == null || t >= 0 && t < .35;
+    final full = owned != null && player.boatFill(owned) >= 1;
+    Widget line(String text, TextStyle style) => SizedBox(
+          width: 170,
+          child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(text, style: style)),
+        );
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(17)),
+      child: SizedBox(
+        height: 136,
+        child: Builder(
+          builder: (scene) => GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: owned == null || !player.boatReady(owned)
+                ? null
+                : () {
+                    final haul = player.collectBoat(owned);
+                    Feel.play(Sfx.pieces);
+                    Feel.medium();
+                    if (!haul.isEmpty) flyHaul(scene, haul, player);
+                  },
+            child: Stack(fit: StackFit.expand, children: [
+              CustomPaint(
+                painter: _QuayPainter(misty: misty),
+                foregroundPainter: _QuayPainter(misty: misty, front: true),
+                child: CustomPaint(
+                  foregroundPainter: ArrivalPainter(t),
+                  child: Stack(children: [
+                    Positioned(
+                      left: 14,
+                      top: 10,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        line(type.label, const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 19)),
+                        line(owned != null ? player.boatZone(owned).label : tr('Jusqu\'${_au(type.maxZone.label)}', 'Down to ${_au(type.maxZone.label)}'),
+                            const TextStyle(color: Color(0xFF14687A), fontSize: 13, fontWeight: FontWeight.w800)),
+                      ]),
+                    ),
+                    Positioned(
+                      right: 16,
+                      bottom: 14,
+                      child: Opacity(opacity: unlocked ? 1 : 0.35, child: boatSlide(t, BoatPicture(type: type, width: 170))),
+                    ),
+                  ]),
+                ),
+              ),
+              // Cale pleine : une pièce à toucher, par-dessus les vagues.
+              if (full && t < 0)
+                Positioned(
+                  right: 12,
+                  top: 8,
+                  child: Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: Sea.coral,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 3),
+                      boxShadow: const [BoxShadow(color: Color(0x55000000), offset: Offset(0, 4))],
+                    ),
+                    child: const Center(child: GameIcon('coin', size: 38)),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -225,70 +262,85 @@ class _QuayPainter extends CustomPainter {
   bool shouldRepaint(_QuayPainter old) => old.misty != misty || old.front != front;
 }
 
+/// La cale, puis le marin, « Améliorer » et « Excursion ». Les places sont fixes : tout reste aligné d'une carte à l'autre.
 class _OwnedBoat extends StatelessWidget {
   const _OwnedBoat({required this.player, required this.boat});
 
   final Player player;
   final Boat boat;
 
+  static const _sailor = 66.0;
+
   @override
   Widget build(BuildContext context) {
     final b = boat;
-    if (b.excursion != null) return _ExcursionState(player: player, boat: b);
+    final away = b.excursion != null && b.away();
+    final back = b.excursion != null && !away;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _HoldBar(player: player, boat: b),
       const SizedBox(height: 10),
-      Row(children: [
-        Expanded(
-          child: _BoatAction(
-            icon: Icons.upgrade_rounded,
-            label: tr('Améliorer', 'Upgrade'),
-            color: Sea.teal,
-            onTap: () => _boatSheet(context, player, b, tr('Améliorer', 'Upgrade'), (ctx) => [
-                  for (final u in BoatUpgrade.values)
-                    BuyFx(
-                      key: ValueKey((b.type, u)),
-                      level: b.level(u),
-                      stampAt: BoatUpgrade.maxLevel,
-                      stamp: 'MAX',
-                      soft: true,
-                      sound: false,
-                      child: _UpgradeBox(player: player, boat: b, upgrade: u),
-                    ),
-                ]),
+      SizedBox(
+        height: _sailor,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // Le marin du bateau : on le touche pour le changer (pas pendant une excursion).
+          SizedBox(
+            width: _sailor,
+            child: GestureDetector(
+              onTap: b.excursion != null ? null : () => _pickSailor(context, player, b),
+              child: OverflowBox(
+                alignment: Alignment.topCenter,
+                maxHeight: Portrait.heightFor(_sailor),
+                child: Portrait(face: b.sailor, size: _sailor, off: b.excursion != null),
+              ),
+            ),
           ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _BoatAction(
-            icon: Icons.tune_rounded,
-            label: tr('Gérer', 'Manage'),
-            color: Sea.title,
-            onTap: () => _boatSheet(context, player, b, tr('Gérer', 'Manage'), (ctx) => [
-                  Text(tr('Zone de pêche', 'Fishing area'), style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 6),
-                  _ZoneChips(player: player, boat: b),
-                  const SizedBox(height: 12),
-                  Text(tr('Marin', 'Sailor'), style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 6),
-                  _SailorRow(player: player, boat: b),
-                  const SizedBox(height: 12),
-                  _HoldBar(player: player, boat: b, withButton: true),
-                ]),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _BoatAction(
+              icon: Icons.upgrade_rounded,
+              label: tr('Améliorer', 'Upgrade'),
+              color: Sea.teal,
+              onTap: () => _boatSheet(context, player, b, tr('Améliorer', 'Upgrade'), (ctx) => [
+                    for (final u in BoatUpgrade.values)
+                      BuyFx(
+                        key: ValueKey((b.type, u)),
+                        level: b.level(u),
+                        stampAt: BoatUpgrade.maxLevel,
+                        stamp: 'MAX',
+                        soft: true,
+                        sound: false,
+                        child: _UpgradeBox(player: player, boat: b, upgrade: u),
+                      ),
+                  ]),
+            ),
           ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _BoatAction(
-            icon: Icons.explore_rounded,
-            label: tr('Excursion', 'Expedition'),
-            color: Sea.coral,
-            onTap: () => showExcursions(context, player, b),
+          const SizedBox(width: 8),
+          Expanded(
+            child: back
+                ? _BoatAction(
+                    icon: Icons.redeem_rounded,
+                    label: tr('Ouvrir', 'Open'),
+                    color: Sea.coral,
+                    onTap: () => _openExcursion(context, player, b),
+                  )
+                : _BoatAction(
+                    icon: Icons.explore_rounded,
+                    label: tr('Excursion', 'Expedition'),
+                    color: Sea.coral,
+                    onTap: away ? null : () => showExcursions(context, player, b),
+                  ),
           ),
-        ),
-      ]),
+        ]),
+      ),
     ]);
   }
+}
+
+Future<void> _openExcursion(BuildContext context, Player player, Boat boat) async {
+  final loot = player.claimExcursion(boat);
+  if (loot == null) return;
+  await showExcursionLoot(context, loot);
+  if (context.mounted && (!player.deferCardDraws || player.nextPickIsStarter)) await drawPendingCards(context, player, Random());
 }
 
 /// Choisir l'excursion d'un bateau.
@@ -309,7 +361,7 @@ Future<void> showExcursions(BuildContext context, Player player, Boat b) =>
             ),
         ], wallet: false);
 
-/// Grand menu d'un bateau (Améliorer, Gérer, Excursion), comme les autres menus, mis à jour en direct.
+/// Grand menu d'un bateau (Améliorer, Excursion), comme les autres menus, mis à jour en direct.
 Future<void> _boatSheet(BuildContext context, Player player, Boat boat, String title, List<Widget> Function(BuildContext) body, {bool wallet = true}) {
   Feel.play(Sfx.clic);
   return showWoodSheet(
@@ -344,7 +396,7 @@ class _BoatAction extends StatelessWidget {
   final IconData icon;
   final String label;
   final Color color;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => PopButton(
@@ -362,274 +414,174 @@ class _BoatAction extends StatelessWidget {
       );
 }
 
-/// Les régions où le bateau peut pêcher.
-class _ZoneChips extends StatelessWidget {
-  const _ZoneChips({required this.player, required this.boat});
-
-  final Player player;
-  final Boat boat;
-
-  @override
-  Widget build(BuildContext context) => Wrap(spacing: 6, runSpacing: 6, children: [
-        for (final z in player.boatZones(boat.type))
-          GestureDetector(
-            onTap: z == boat.zone
-                ? null
-                : () {
-                    Feel.play(Sfx.clic);
-                    final haul = player.sendBoat(boat, z);
-                    if (haul != null && !haul.isEmpty) flyHaul(context, haul, player);
-                  },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              decoration: BoxDecoration(
-                color: z == boat.zone ? Sea.teal : Sea.rowA,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: z == boat.zone ? Sea.tealShadow : Sea.border, width: 1.5),
-              ),
-              child: Text(z.label,
-                  style: TextStyle(color: z == boat.zone ? Colors.white : Sea.ink, fontWeight: FontWeight.w800, fontSize: 13)),
-            ),
-          ),
-      ]);
-}
-
-/// Remplissage de la cale ; avec [withButton], le bouton Récolter.
+/// Remplissage de la cale, ou l'excursion en cours, dans la même barre.
 class _HoldBar extends StatelessWidget {
-  const _HoldBar({required this.player, required this.boat, this.withButton = false});
+  const _HoldBar({required this.player, required this.boat});
 
   final Player player;
   final Boat boat;
-  final bool withButton;
+
+  static const _side = 64.0;
 
   @override
   Widget build(BuildContext context) {
     final b = boat;
-    final fill = player.boatFill(b);
-    final hours = player.boatHours(b);
-    final left = Duration(seconds: ((player.boatHoldHours(b) - hours) * 3600).round());
-    return Row(children: [
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          ProgressLine(value: fill, color: fill >= 1 ? Sea.coral : Sea.teal, height: 14),
-          const SizedBox(height: 3),
-          Text(
-            fill >= 1 ? tr('Cale pleine !', 'Hold full!') : tr('Cale ${(fill * 100).floor()} %, pleine dans ${durationText(left)}', 'Hold ${(fill * 100).floor()}%, full in ${durationText(left)}'),
-            style: TextStyle(color: fill >= 1 ? Sea.coral : Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w700),
-          ),
-        ]),
-      ),
-      if (withButton) ...[
-        const SizedBox(width: 10),
-        PopButton(
-          style: FilledButton.styleFrom(backgroundColor: Sea.coral),
-          onPressed: player.boatWork(b) * player.boatFishPerHour(b) < 1
-              ? null
-              : () {
-                  final haul = player.collectBoat(b);
-                  Feel.play(Sfx.pieces);
-                  Feel.medium();
-                  flyHaul(context, haul, player);
-                },
-          child: Text(tr('Récolter', 'Collect')),
-        ),
-      ],
-    ]);
-  }
-}
-
-/// Le marin embarqué sur ce bateau.
-class _SailorRow extends StatelessWidget {
-  const _SailorRow({required this.player, required this.boat});
-
-  final Player player;
-  final Boat boat;
-
-  @override
-  Widget build(BuildContext context) {
-    final card = boat.sailor == null ? null : cardById(boat.sailor!);
-    final free = player.freeSailors(boat);
-    if (player.ownedSailors.isEmpty) {
-      return Text(tr('Aucun marin pour l\'instant.', 'No sailor yet.'),
-          style: TextStyle(color: Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w700));
+    final e = b.excursion;
+    final double fill;
+    final String text, left;
+    final Color color;
+    if (e == null) {
+      fill = player.boatFill(b);
+      final full = fill >= 1;
+      color = full ? Sea.coral : Sea.teal;
+      text = full ? tr('Cale pleine !', 'Hold full!') : tr('Cale ${(fill * 100).floor()}$pct', 'Hold ${(fill * 100).floor()}$pct');
+      left = full ? '' : durationText(Duration(seconds: ((player.boatHoldHours(b) - player.boatHours(b)) * 3600).round()));
+    } else if (b.away()) {
+      final rest = b.excursionLeft();
+      fill = (1 - rest.inSeconds / (e.hours * 3600)).clamp(0.0, 1.0).toDouble();
+      color = Sea.title;
+      text = e.label;
+      left = durationText(rest);
+    } else {
+      fill = 1;
+      color = Sea.coral;
+      text = tr('De retour !', 'Back!');
+      left = '';
     }
-    return GestureDetector(
-      onTap: () => _pick(context, free),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(10, 7, 8, 7),
-        decoration: BoxDecoration(
-          color: card == null ? Sea.rowA : card.rarity.color.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: card == null
-                ? Sea.border
-                : (card.rarity == CardRarity.legendaire ? const Color(0xFFF5C518) : card.rarity.color),
-            width: 2.5,
-          ),
-        ),
-        child: Row(children: [
-          Icon(
-            Icons.sailing_rounded,
-            color: card == null
-                ? Sea.title
-                : (card.rarity == CardRarity.legendaire ? const Color(0xFFB8860B) : card.rarity.color),
-            size: 22,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              card == null ? tr('Aucun marin à bord', 'No sailor aboard') : tr('${card.name}, niveau ${player.cardLevel(card.id)}', '${card.name}, level ${player.cardLevel(card.id)}'),
-              style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 13),
+    // Le texte est blanc dès que la couleur passe dessous.
+    TextStyle style(double size, double from) =>
+        TextStyle(color: fill > from ? Colors.white : Sea.ink, fontWeight: FontWeight.w900, fontSize: size);
+    return Container(
+      height: 38,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: Sea.barBack, borderRadius: BorderRadius.circular(19)),
+      foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(19), border: Border.all(color: color, width: 2.5)),
+      child: Stack(children: [
+        FractionallySizedBox(widthFactor: fill.clamp(0.0, 1.0).toDouble(), heightFactor: 1, child: ColoredBox(color: color)),
+        Row(children: [
+          SizedBox(
+            width: _side,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(padding: const EdgeInsets.only(left: 6), child: GameIcon(e == null ? 'caisses' : 'chest', size: 30)),
             ),
           ),
-          Text(tr('Changer', 'Change'), style: TextStyle(color: Sea.coral, fontWeight: FontWeight.w900, fontSize: 13)),
+          Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: Text(text, style: style(16, .55)))),
+          SizedBox(
+            width: _side,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Text(left, style: style(14, .85))),
+            ),
+          ),
         ]),
-      ),
-    );
-  }
-
-  /// Choix du marin : les cartes comme dans l'écran Cartes. Le marin actuel en haut, pour voir son bonus ;
-  /// on touche une carte pour la voir en grand, puis « Embarquer ».
-  Future<void> _pick(BuildContext context, List<String> free) async {
-    Feel.play(Sfx.clic);
-    await showWoodSheet(
-      context: context,
-      wallet: false,
-      isScrollControlled: true,
-      builder: (ctx) => TallSheet(
-        builder: (ctx, scroll) => ListenableBuilder(
-          listenable: player,
-          builder: (ctx, _) {
-            final current = boat.sailor == null ? null : cardById(boat.sailor!);
-            final others = player.freeSailors(boat).where((id) => id != boat.sailor).toList()
-              ..sort((a, b) => cardById(b)!.rarity.index - cardById(a)!.rarity.index);
-            final width = MediaQuery.sizeOf(ctx).width;
-            Widget card(CardDef c, double w, int seed) => LivelyCard(
-                  rarity: c.rarity,
-                  seed: seed,
-                  child: CardFace(card: c, width: w, level: player.cardLevel(c.id), equipped: boat.sailor == c.id),
-                );
-            return CustomScrollView(controller: scroll, slivers: [
-              SliverPadding(
-                // À gauche, la place de la croix.
-                padding: const EdgeInsets.fromLTRB(36, 16, 16, 6),
-                sliver: SliverToBoxAdapter(
-                  child: Row(children: [
-                    Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(tr('Marin : ${boat.type.label.toLowerCase()}', 'Sailor: ${boat.type.label.toLowerCase()}'), style: Sea.titleStyle),
-                      ),
-                    ),
-                  ]),
-                ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
-                sliver: SliverToBoxAdapter(
-                  child: Column(children: [
-                    Text(tr('Marin actuel', 'Current sailor'), style: TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w900, fontSize: 18)),
-                    const SizedBox(height: 10),
-                    if (current != null) ...[
-                      GestureDetector(
-                        onTap: () => showCardDetail(ctx, player, current),
-                        child: card(current, min(width * 0.5, 210), 0),
-                      ),
-                      const SizedBox(height: 10),
-                      RopeButton(
-                        label: tr('Débarquer', 'Send ashore'),
-                        width: 220,
-                        height: 52,
-                        color: const Color(0xFF7D9BA3),
-                        shadow: const Color(0xFF5E7A82),
-                        onTap: () {
-                          Feel.select();
-                          player.setSailor(boat, null);
-                        },
-                      ),
-                    ] else
-                      Padding(
-                        padding: EdgeInsets.all(12),
-                        child: Text(tr('Aucun marin à bord.', 'No sailor aboard.'), style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 15)),
-                      ),
-                  ]),
-                ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(18, 22, 18, 0),
-                sliver: SliverToBoxAdapter(
-                  child: Text(others.isEmpty ? tr('Aucun autre marin libre', 'No other free sailor') : tr('Marins libres', 'Free sailors'),
-                      style: const TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w900, fontSize: 18)),
-                ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
-                sliver: SliverGrid(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2, mainAxisSpacing: 20, crossAxisSpacing: 18, childAspectRatio: 1 / 1.5),
-                  delegate: SliverChildBuilderDelegate(
-                    childCount: others.length,
-                    (ctx, i) {
-                      final c = cardById(others[i])!;
-                      return LayoutBuilder(
-                        builder: (ctx, box) => GestureDetector(
-                          onTap: () => showCardDetail(ctx, player, c, selectLabel: tr('Embarquer', 'Take aboard'), onSelect: () {
-                            player.setSailor(boat, c.id);
-                            Feel.medium();
-                          }),
-                          child: card(c, box.maxWidth, i + 1),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ]);
-          },
-        ),
-      ),
+      ]),
     );
   }
 }
 
-class _ExcursionState extends StatelessWidget {
-  const _ExcursionState({required this.player, required this.boat});
-
-  final Player player;
-  final Boat boat;
-
-  @override
-  Widget build(BuildContext context) {
-    final e = boat.excursion!;
-    if (boat.away()) {
-      return Row(children: [
-        const Icon(Icons.sailing_rounded, color: Sea.title, size: 28),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(tr('${e.label} en cours : retour dans ${durationText(boat.excursionLeft())}', '${e.label} in progress: back in ${durationText(boat.excursionLeft())}'),
-              style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800)),
-        ),
-      ]);
-    }
-    return Row(children: [
-      const GameIcon('chest', size: 34),
-      const SizedBox(width: 8),
-      Expanded(
-        child: Text(tr('Le bateau est rentré de son excursion !', 'The boat is back from its expedition!'), style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w800)),
-      ),
-      PopButton(
-        style: FilledButton.styleFrom(backgroundColor: Sea.coral),
-        onPressed: () async {
-          final loot = player.claimExcursion(boat);
-          if (loot == null) return;
-          await showExcursionLoot(context, loot);
-          if (context.mounted && (!player.deferCardDraws || player.nextPickIsStarter)) await drawPendingCards(context, player, Random());
+/// Choix du marin : les cartes comme dans l'écran Cartes. Le marin actuel en haut, pour voir son bonus ;
+/// on touche une carte pour la voir en grand, puis « Embarquer ».
+Future<void> _pickSailor(BuildContext context, Player player, Boat boat) async {
+  Feel.play(Sfx.clic);
+  await showWoodSheet(
+    context: context,
+    wallet: false,
+    isScrollControlled: true,
+    builder: (ctx) => TallSheet(
+      builder: (ctx, scroll) => ListenableBuilder(
+        listenable: player,
+        builder: (ctx, _) {
+          final current = boat.sailor == null ? null : cardById(boat.sailor!);
+          final others = player.freeSailors(boat).where((id) => id != boat.sailor).toList()
+            ..sort((a, b) => cardById(b)!.rarity.index - cardById(a)!.rarity.index);
+          final width = MediaQuery.sizeOf(ctx).width;
+          Widget card(CardDef c, double w, int seed) => LivelyCard(
+                rarity: c.rarity,
+                seed: seed,
+                child: CardFace(card: c, width: w, level: player.cardLevel(c.id), equipped: boat.sailor == c.id),
+              );
+          return CustomScrollView(controller: scroll, slivers: [
+            SliverPadding(
+              // À gauche, la place de la croix.
+              padding: const EdgeInsets.fromLTRB(36, 16, 16, 6),
+              sliver: SliverToBoxAdapter(
+                child: Row(children: [
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(tr('Marin : ${boat.type.label.toLowerCase()}', 'Sailor: ${boat.type.label.toLowerCase()}'), style: Sea.titleStyle),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+              sliver: SliverToBoxAdapter(
+                child: Column(children: [
+                  Text(tr('Marin actuel', 'Current sailor'), style: TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w900, fontSize: 18)),
+                  const SizedBox(height: 10),
+                  if (current != null) ...[
+                    GestureDetector(
+                      onTap: () => showCardDetail(ctx, player, current),
+                      child: card(current, min(width * 0.5, 210), 0),
+                    ),
+                    const SizedBox(height: 10),
+                    RopeButton(
+                      label: tr('Débarquer', 'Send ashore'),
+                      width: 220,
+                      height: 52,
+                      color: const Color(0xFF7D9BA3),
+                      shadow: const Color(0xFF5E7A82),
+                      onTap: () {
+                        Feel.select();
+                        player.setSailor(boat, null);
+                      },
+                    ),
+                  ] else
+                    Padding(
+                      padding: EdgeInsets.all(12),
+                      child: Text(tr('Aucun marin à bord.', 'No sailor aboard.'), style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 15)),
+                    ),
+                ]),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(18, 22, 18, 0),
+              sliver: SliverToBoxAdapter(
+                child: Text(others.isEmpty ? tr('Aucun autre marin libre', 'No other free sailor') : tr('Marins libres', 'Free sailors'),
+                    style: const TextStyle(color: Color(0xFFE0573A), fontWeight: FontWeight.w900, fontSize: 18)),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+              sliver: SliverGrid(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2, mainAxisSpacing: 20, crossAxisSpacing: 18, childAspectRatio: 1 / 1.5),
+                delegate: SliverChildBuilderDelegate(
+                  childCount: others.length,
+                  (ctx, i) {
+                    final c = cardById(others[i])!;
+                    return LayoutBuilder(
+                      builder: (ctx, box) => GestureDetector(
+                        onTap: () => showCardDetail(ctx, player, c, selectLabel: tr('Embarquer', 'Take aboard'), onSelect: () {
+                          player.setSailor(boat, c.id);
+                          Feel.medium();
+                        }),
+                        child: card(c, box.maxWidth, i + 1),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ]);
         },
-        child: Text(tr('Ouvrir', 'Open')),
       ),
-    ]);
-  }
+    ),
+  );
 }
 
 class _UpgradeBox extends StatelessWidget {
