@@ -10,6 +10,8 @@ import { flagHash, flagOf, flagSvg, isDrawing } from './flag.js';
 const MAX_MEMBERS = 20;
 const MAX_INVITES = 30;
 const MAX_PROFILE = 60_000;
+/// Équipages montrés au plus dans la liste de tous les équipages.
+const MAX_LISTED = 50;
 const DAY = 86_400_000;
 
 /// Durée d'un lien d'invitation.
@@ -454,7 +456,7 @@ async function enter(request, env, me) {
   return view(env, me);
 }
 
-/// Les équipages où entrer sans invitation : ceux qui ont du monde en ligne d'abord, puis les plus avancés.
+/// Pour les jeux pas à jour. Les équipages où entrer sans invitation : ceux qui ont du monde en ligne d'abord, puis les plus avancés.
 async function find(env, me) {
   const r = await env.DB.prepare(
     `SELECT c.id, c.name, c.points, COUNT(*) AS n, TOTAL(r.at > ?1) AS online FROM crews c
@@ -465,6 +467,57 @@ async function find(env, me) {
      GROUP BY c.id HAVING COUNT(*) < ${MAX_MEMBERS} ORDER BY online DESC, c.points DESC LIMIT 20`,
   ).bind(Date.now() - AWAY, me.id).all();
   return json({ crews: r.results.map((c) => ({ id: c.id, name: c.name, level: levelOf(c.points), members: c.n, max: MAX_MEMBERS, online: c.online })) });
+}
+
+/// Tous les équipages du jeu et leurs membres, pour les consulter : les plus avancés d'abord. La liste est commune à
+/// tous les joueurs et gardée une minute (voir cache.js).
+async function listOf(env) {
+  const r = await env.DB.prepare(
+    `SELECT c.id, c.name, c.points, c.open, ${SHOWN_FLAG} AS flag, p.id AS player, p.name AS member, p.banned, m.chief,
+     m.points AS given, f.look, s.value AS best, r.at
+     FROM (SELECT * FROM crews ORDER BY points DESC LIMIT ${MAX_LISTED}) c
+     JOIN crew_members m ON m.crew_id = c.id JOIN players p ON p.id = m.player_id
+     LEFT JOIN profiles f ON f.player_id = p.id LEFT JOIN scores s ON s.player_id = p.id AND s.board = 'rank_depth'
+     LEFT JOIN presence r ON r.player_id = p.id
+     ${FLAG_AUTHOR}
+     ORDER BY c.points DESC, c.id, m.points DESC, m.joined_at`,
+  ).all();
+  const crews = new Map();
+  for (const row of r.results) {
+    if (!crews.has(row.id)) crews.set(row.id, { id: row.id, name: row.name, points: row.points, open: !!row.open, flag: flagOf(row.flag), rows: [] });
+    crews.get(row.id).rows.push(row);
+  }
+  // Un chef banni : son équipage ne se montre plus.
+  return [...crews.values()].filter((c) => !c.rows.some((m) => m.chief && m.banned));
+}
+
+async function all(env, me) {
+  const [list, kicked] = await Promise.all([
+    remember('equipages', TEAM_KEPT, '', () => listOf(env)),
+    env.DB.prepare('SELECT crew_id AS id FROM crew_kicked WHERE player_id = ?').bind(me.id).all(),
+  ]);
+  const now = Date.now();
+  return json({
+    crews: list.map((c) => ({
+      id: c.id,
+      name: c.name,
+      level: levelOf(c.points),
+      max: MAX_MEMBERS,
+      // Ce joueur peut y entrer sans invitation (s'il n'a pas d'équipage).
+      join: c.open && c.rows.length < MAX_MEMBERS && !kicked.results.some((k) => k.id === c.id),
+      mine: c.rows.some((m) => m.player === me.id),
+      online: c.rows.filter((m) => now - m.at < AWAY).length,
+      flag: c.flag,
+      members: c.rows.filter((m) => !m.banned).map((m) => ({
+        name: m.member,
+        me: m.player === me.id,
+        chief: !!m.chief,
+        points: m.given,
+        look: m.look ? JSON.parse(m.look) : null,
+        best: m.best ?? 0,
+      })),
+    })),
+  });
 }
 
 /// Entrer dans un équipage ouvert. Seulement pour qui n'en a pas.
@@ -652,6 +705,7 @@ export const crewRoute = (at, request, env, me) => ({
   'POST /api/crew/leave': changes(() => leave(env, me)),
   'POST /api/crew/kick': changes(() => kick(request, env, me)),
   'POST /api/crew/find': () => find(env, me),
+  'POST /api/crew/all': () => all(env, me),
   'POST /api/crew/walkin': changes(() => walkIn(request, env, me)),
   'POST /api/crew/open': changes(() => setOpen(request, env, me)),
   'POST /api/crew/flag': changes(() => flag(request, env, me)),

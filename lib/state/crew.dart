@@ -71,8 +71,8 @@ String boostGains(Map<String, int> g) =>
 
 typedef CrewInvite = ({String id, String name, String by, int level});
 
-/// Un équipage où entrer sans invitation.
-typedef OpenCrew = ({String id, String name, int level, int members, int max, int online});
+/// Un équipage du jeu, tel que tout le monde peut le consulter. [join] : on peut y entrer sans invitation.
+typedef ListedCrew = ({String id, String name, int level, int max, int online, bool join, bool mine, CrewFlag? flag, List<Mate> members});
 
 /// Le groupe de coop de l'équipage, tel que le serveur le voit : les places prises, et s'il est en partie.
 typedef CoopRoster = ({bool open, bool playing, List<(String, String, bool)> players});
@@ -480,18 +480,21 @@ class Crew extends ChangeNotifier {
   Future<void> join(CrewInvite i, {bool swap = false}) async => _read(await _ask('join', {'id': i.id, if (swap) 'swap': true}));
   Future<void> decline(CrewInvite i) async => _read(await _ask('decline', {'id': i.id}));
   /// Les équipages ouverts qui ont de la place, pour un joueur sans équipage.
-  Future<List<OpenCrew>> openCrews() async => [
-        for (final c in ((await _ask('find', {}))['crews'] as List).cast<Map<String, dynamic>>())
+  Future<List<ListedCrew>> allCrews() async => [
+        for (final c in ((await _ask('all', {}))['crews'] as List).cast<Map<String, dynamic>>())
           (
             id: c['id'] as String,
             name: c['name'] as String,
             level: (c['level'] as num).toInt(),
-            members: (c['members'] as num).toInt(),
             max: (c['max'] as num).toInt(),
             online: (c['online'] as num).toInt(),
+            join: c['join'] == true,
+            mine: c['mine'] == true,
+            flag: c['flag'] == null ? null : cleanFlag(c['flag']),
+            members: [for (final m in (c['members'] as List).cast<Map<String, dynamic>>()) Mate(m)],
           ),
       ];
-  Future<void> walkIn(OpenCrew c) async => _read(await _ask('walkin', {'id': c.id}));
+  Future<void> walkIn(ListedCrew c) async => _read(await _ask('walkin', {'id': c.id}));
   Future<void> setOpen(bool open) async => _read(await _ask('open', {'open': open}));
 
   /// Le lien d'invitation de l'équipage, à envoyer à un ami, et sa date de fin.

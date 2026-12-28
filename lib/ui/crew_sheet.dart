@@ -18,6 +18,7 @@ import 'coop_frame.dart';
 import 'portrait.dart';
 import 'coop_lobby.dart';
 import 'crew_deck.dart' show mateDoing;
+import 'crew_list.dart';
 import 'crew_missions.dart';
 import 'flag_studio.dart';
 import 'giant_tab.dart';
@@ -40,7 +41,7 @@ String bossName(String id) => id == skeletonId ? skeletonBoss.name : allSpecies.
 const _menuIcons = {'card', 'port', 'shop', 'book', 'quest', 'rod', 'ascension', 'skins', 'globe', 'monument', 'crew', 'trophy', 'settings', 'chest'};
 String menuIcon(String what) => _menuIcons.contains(what) ? what : 'menu';
 
-/// L'écran d'équipage, en pleine page. Sans équipage : les invitations reçues, les équipages ouverts, ou en créer un.
+/// L'écran d'équipage, en pleine page. Sans équipage : les invitations reçues, les équipages du jeu, ou en créer un.
 Future<void> showCrew(BuildContext context, Player player, {int tab = 0}) {
   Feel.play(Sfx.clic);
   final crew = Crew.instance..beat();
@@ -191,67 +192,9 @@ List<Widget> _alone(BuildContext context, Player player, Crew crew) => [
             if (ok) Feel.play(Sfx.carteRare);
           },
         ),
-        _OpenCrews(crew: crew),
+        CrewList(crew: crew),
       ],
     ];
-
-/// Les équipages où entrer sans invitation. Rien tant qu'il n'y en a pas, ou hors ligne.
-class _OpenCrews extends StatefulWidget {
-  const _OpenCrews({required this.crew});
-  final Crew crew;
-
-  @override
-  State<_OpenCrews> createState() => _OpenCrewsState();
-}
-
-class _OpenCrewsState extends State<_OpenCrews> {
-  List<OpenCrew> _list = const [];
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final list = await widget.crew.openCrews();
-      if (mounted) setState(() => _list = list);
-    } on OnlineError catch (_) {}
-  }
-
-  Future<void> _join(OpenCrew c) async {
-    if (await tryOnline(context, () => widget.crew.walkIn(c))) {
-      Feel.play(Sfx.carteRare);
-    } else if (mounted) {
-      // Complet ou refermé entre-temps : la liste est à refaire.
-      await _load();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (_list.isNotEmpty)
-          Padding(padding: const EdgeInsets.fromLTRB(8, 20, 8, 10), child: Text(tr('Équipages ouverts', 'Open crews'), style: gameText(18, Sea.title))),
-        for (final (i, c) in _list.indexed)
-          Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-            decoration: Sea.row(i),
-            child: Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(c.name, style: _strong.copyWith(fontSize: 18)),
-                  Text(tr('Niveau ${c.level} · ${c.members}/${c.max} pêcheurs', 'Level ${c.level} · ${c.members}/${c.max} fishers'), style: _soft),
-                  if (c.online > 0) Text(tr('${c.online} en ligne', '${c.online} online'), style: _soft.copyWith(color: Sea.tealShadow)),
-                ]),
-              ),
-              const SizedBox(width: 8),
-              RopeButton(label: tr('Rejoindre', 'Join'), width: 120, height: 46, fontSize: 16, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => _join(c)),
-            ]),
-          ),
-      ]);
-}
 
 /// Pour le chef : ouvrir l'équipage à tous, ou le garder sur invitation.
 class _OpenSwitch extends StatelessWidget {
@@ -419,6 +362,8 @@ List<Widget> _deck(BuildContext context, Player player, Crew crew) {
       grid(offline, 5, 56, off: true),
     ],
     const SizedBox(height: 18),
+    RopeButton(label: tr('Les autres équipages', 'Other crews'), serif: true, height: 48, fontSize: 17, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => showCrewList(context, crew)),
+    const SizedBox(height: 10),
     if (crew.chief) ...[_OpenSwitch(crew: crew), const SizedBox(height: 10)],
     Center(
       child: TextButton(
