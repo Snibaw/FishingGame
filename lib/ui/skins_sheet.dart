@@ -470,7 +470,7 @@ class _StagePainter extends CustomPainter {
       canvas.save();
       canvas.scale(_zoom);
       final hook = hookAt(size, t);
-      canvas.drawLine(Offset(size.width / _zoom / 2, -10), hook + const Offset(0, -14), _line);
+      canvas.drawLine(Offset(size.width / _zoom / 2, -10), hook + hookEye, _line);
       // Les bulles de toujours sont dessinées par la plongée elle-même : la traînée de l'aperçu les imite.
       state._trail?.paint(canvas);
       drawHook(canvas, hook, skin: w.hook);
@@ -489,7 +489,7 @@ class _StagePainter extends CustomPainter {
         tilt: sin(t * 1.1) * 0.015, wind: t, rod: w.rod);
     if (tip == null) return;
     final hook = Offset(tip.dx, size.height - 22 + sin(t * 1.6) * 3);
-    canvas.drawLine(tip, hook + const Offset(0, -14), _line);
+    canvas.drawLine(tip, hook + hookEye, _line);
     drawHook(canvas, hook, skin: w.hook);
   }
 

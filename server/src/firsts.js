@@ -6,6 +6,7 @@ import { settleWars } from './war.js';
 
 const LIFE = 5 * 60_000;
 const MAX_KEYS = 400;
+const MAX_PER_PLAYER = 10;
 /// « bubble », « asc30 », « fish:sardine »… Les premiers d'équipage (war…) ne viennent que du serveur.
 const KEY = /^(?!war)[a-z0-9]{2,30}(:[a-z0-9_]{1,40})?$/;
 /// Une place est libre tant que personne de visible ne la tient.
@@ -20,8 +21,9 @@ export async function claimFirsts(env, me, sent, ascensions) {
   if (!may || !keys.length) return [];
   const now = Date.now();
   const written = await env.DB.batch(keys.map((k) => env.DB.prepare(
-    `INSERT OR IGNORE INTO firsts (key, player_id, at) SELECT ?1, ?2, ?3 WHERE ${FREE}`,
-  ).bind(k, me.id, now)));
+    `INSERT OR IGNORE INTO firsts (key, player_id, at)
+     SELECT ?1, ?2, ?3 WHERE ${FREE} AND (SELECT COUNT(*) FROM firsts WHERE player_id = ?2) < ?4`,
+  ).bind(k, me.id, now, MAX_PER_PLAYER)));
   const won = keys.filter((_, i) => written[i].meta.changes > 0);
   if (won.length) forget('premiers');
   return won;
@@ -45,8 +47,9 @@ async function claimWarFirsts(env) {
       `INSERT OR IGNORE INTO firsts (key, player_id, crew_id, crew_name, at)
        SELECT ?1, s.player_id, c.id, c.name, ?2 FROM (SELECT DISTINCT player_id FROM war_scores WHERE crew_id = ?3 AND week = ?4) s
        JOIN players p ON p.id = s.player_id JOIN crews c ON c.id = ?3
-       WHERE p.no_firsts = 0 AND p.banned = 0 AND p.hidden = 0 AND ${FREE}`,
-    ).bind(key, Date.now(), best.crew, best.week).run();
+       WHERE p.no_firsts = 0 AND p.banned = 0 AND p.hidden = 0 AND ${FREE}
+       AND (SELECT COUNT(*) FROM firsts WHERE player_id = s.player_id) < ?5`,
+    ).bind(key, Date.now(), best.crew, best.week, MAX_PER_PLAYER).run();
   }
 }
 
