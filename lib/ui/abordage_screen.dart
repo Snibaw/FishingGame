@@ -17,9 +17,11 @@ import '../state/online.dart';
 import '../state/player.dart';
 import '../state/updates.dart';
 import 'dive_screen.dart';
+import 'account_sheet.dart' show tell;
 import 'portrait.dart';
 import 'road.dart' show showChestOpening;
 import 'theme.dart';
+import 'war_goal.dart';
 
 const _soft = TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 14, height: 1.3);
 const _mine = Color(0xFF2F7BF0), _theirs = Sea.coral;
@@ -69,8 +71,13 @@ class _WarPageState extends State<_WarPage> {
   /// Un essai du défi : la même canne et la même mer pour tous. Rien n'est vendu, seul le score compte.
   Future<void> _dive(War war) async {
     final c = warChallenge(war.day);
-    if (_diving || !player.crew.warStart()) return;
+    if (_diving || player.crew.warTriesLeft == 0) return;
     _diving = true;
+    // Refermer la carte du but ne coûte pas d'essai.
+    if (!await showWarGoal(context, c) || !mounted || !player.crew.warStart()) {
+      _diving = false;
+      return;
+    }
     Updates.diving = true;
     final stats = player.warDive(c);
     DiveOutcome? o;
@@ -242,17 +249,14 @@ class _WarPageState extends State<_WarPage> {
         padding: const EdgeInsets.all(14),
         decoration: Sea.row(0),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(c.label, textAlign: TextAlign.center, style: gameText(24, Sea.title)),
+          Text(tr('Défi du jour', 'Today\'s challenge'), textAlign: TextAlign.center, style: _soft.copyWith(fontSize: 12)),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(c.label, style: gameText(25, Sea.title))),
           const SizedBox(height: 4),
-          Text(c.how, textAlign: TextAlign.center, style: _soft),
-          Text(tr('Même canne et même mer pour tout le monde.', 'Same rod and same sea for everyone.'), textAlign: TextAlign.center, style: _soft),
-          const SizedBox(height: 8),
-          if (best > 0) Text(tr('Ton meilleur essai : $best sur 100', 'Your best try: $best out of 100'), textAlign: TextAlign.center, style: gameText(15, Sea.rareShadow)),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             for (var i = 0; i < warTries; i++)
               Container(
-                width: 18,
-                height: 18,
+                width: 20,
+                height: 20,
                 margin: const EdgeInsets.all(5),
                 decoration: BoxDecoration(
                     shape: BoxShape.circle, color: i < tries ? Sea.gold : Sea.barBack, border: Border.all(color: i < tries ? Sea.rareShadow : Sea.border, width: 2)),
@@ -263,17 +267,51 @@ class _WarPageState extends State<_WarPage> {
       ),
       const SizedBox(height: 10),
       Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(16, 8, 12, 10),
         decoration: Sea.row(1, rare: true),
-        child: Column(children: [
-          Text(tr('Boss du jour : +${bosses * warBossPoints}', 'Bosses today: +${bosses * warBossPoints}'), style: gameText(17, Sea.title)),
-          Text(tr('Chaque boss battu aujourd\'hui ajoute $warBossPoints points, et $warBossPoints de plus en Apex.', 'Every boss beaten today adds $warBossPoints points, plus $warBossPoints in Apex.'),
-              textAlign: TextAlign.center, style: _soft),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr('Tes points', 'Your points'), style: gameText(17, Sea.title)),
+            Text(tr('Défi : $best', 'Challenge: $best'), style: _soft),
+            Text(tr('Boss : ${bosses * warBossPoints}', 'Bosses: ${bosses * warBossPoints}'), style: _soft),
+          ]),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 18, left: 8),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                for (final id in player.crew.warBossIds.take(2))
+                  Flexible(child: Image.asset('assets/sprites/fish/$id.webp', width: 66, height: 46, errorBuilder: (_, _, _) => const SizedBox.shrink())),
+              ]),
+            ),
+          ),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            _InfoDot(
+                color: Sea.rareShadow,
+                title: tr('Les boss', 'Bosses'),
+                text: tr('Chaque boss battu rapporte +$warBossPoints, une fois par jour. Pareil en Apex.', 'Every boss you beat is worth +$warBossPoints, once a day. Same in Apex.')),
+            Text('${best + bosses * warBossPoints}', style: gameText(36, Sea.rareShadow)),
+          ]),
         ]),
       ),
+      const SizedBox(height: 10),
+      Row(children: [
+        const GameIcon('chest', size: 56),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr('Ouverture lundi', 'Opens Monday'), style: gameText(17, Sea.ink)),
+            Text(_until((war.day + 3) ~/ 7), style: gameText(20, Sea.rareShadow)),
+          ]),
+        ),
+        _InfoDot(
+            color: Sea.title,
+            title: tr('Le coffre', 'The chest'),
+            text: tr('Pour tous ceux qui ont joué, plein à partir de $warFullDays jours. Les vainqueurs ont le double, une carte et un trophée.',
+                'For everyone who played, full from $warFullDays days on. Winners get double, a card and a trophy.')),
+      ]),
       for (final (list, name, color) in [(war.players, widget.crew.name ?? '', _mine), (war.rivals, war.rival ?? '', Sea.coralShadow)])
         if (list.isNotEmpty) ...[
-          Padding(padding: const EdgeInsets.fromLTRB(8, 14, 8, 6), child: Text('$name · ${tr('aujourd\'hui', 'today')}', style: gameText(16, color))),
+          Padding(padding: const EdgeInsets.fromLTRB(8, 14, 8, 6), child: Text(name, style: gameText(16, color))),
           for (final (i, m) in list.indexed)
             Container(
               margin: const EdgeInsets.only(bottom: 8),
@@ -285,24 +323,14 @@ class _WarPageState extends State<_WarPage> {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(m.me ? tr('Toi', 'You') : m.name, style: gameText(16, Sea.ink)),
-                    Text(tr('défi ${m.score} · boss +${m.bosses * warBossPoints}', 'challenge ${m.score} · bosses +${m.bosses * warBossPoints}'), style: _soft.copyWith(fontSize: 12)),
+                    Text(tr('Défi : ${m.score}', 'Challenge: ${m.score}'), style: _soft.copyWith(fontSize: 12)),
+                    Text(tr('Boss : ${m.bosses * warBossPoints}', 'Bosses: ${m.bosses * warBossPoints}'), style: _soft.copyWith(fontSize: 12)),
                   ]),
                 ),
                 Text('${m.score + m.bosses * warBossPoints}', style: gameText(22, Sea.ink)),
               ]),
             ),
         ],
-      const SizedBox(height: 10),
-      Row(children: [
-        const GameIcon('chest', size: 40),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-              tr('Dimanche soir : un gros coffre pour ceux qui ont joué, plein à partir de $warFullDays jours. Les vainqueurs ont le double, une carte et un trophée.',
-                  'Sunday night: a big chest for everyone who played, full from $warFullDays days on. Winners get double, a card and a trophy.'),
-              style: _soft),
-        ),
-      ]),
       if (war.trophies > 0) ...[
         const SizedBox(height: 10),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -313,4 +341,36 @@ class _WarPageState extends State<_WarPage> {
       ],
     ];
   }
+}
+
+/// Le coffre s'ouvre lundi à midi, heure universelle : le temps qu'il reste.
+String _until(int week) {
+  var left = DateTime.fromMillisecondsSinceEpoch((week * 7 + 4) * Duration.millisecondsPerDay + 12 * Duration.millisecondsPerHour, isUtc: true)
+      .difference(DateTime.now().toUtc());
+  if (left.isNegative) left = Duration.zero;
+  final d = left.inDays, h = left.inHours % 24, m = left.inMinutes % 60;
+  return d > 0 ? tr('dans $d j $h h', 'in ${d}d ${h}h') : tr('dans $h h $m min', 'in ${h}h ${m}m');
+}
+
+/// Le petit « i » : l'explication reste cachée tant qu'on ne la demande pas.
+class _InfoDot extends StatelessWidget {
+  const _InfoDot({required this.color, required this.title, required this.text});
+  final Color color;
+  final String title, text;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => tell(context, title, text),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Container(
+            width: 28,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: Sea.cream, shape: BoxShape.circle, border: Border.all(color: color, width: 2)),
+            child: Text('i', style: gameText(15, color)),
+          ),
+        ),
+      );
 }
