@@ -5,7 +5,7 @@ import 'species.dart';
 import 'variants.dart';
 
 /// L'Abordage : le duel d'une semaine entre deux équipages. On équilibre ici ; le serveur (server/src/war.js) fait les
-/// comptes : la journée d'un équipage est la moyenne de ceux qui ont joué, le dimanche compte double.
+/// comptes : la journée d'un équipage est la moyenne de ceux qui ont joué le défi, le dimanche compte double.
 
 /// Le nom du mode, au seul endroit à changer.
 const warName = Tr('L\'Abordage', 'Boarding');

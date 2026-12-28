@@ -1,6 +1,7 @@
 /// L'Abordage : deux équipages s'affrontent du lundi au dimanche. Chaque jour, chacun envoie son meilleur essai du défi
 /// (0 à 100, le même pour tout le monde, voir lib/data/abordage.dart) et le nombre de boss battus (5 points chacun).
-/// La journée d'un équipage est la moyenne de ceux qui ont joué ; le dimanche compte double.
+/// La journée d'un équipage est la moyenne de ceux qui ont joué le défi (les boss des autres s'ajoutent) ; le dimanche
+/// compte double.
 import { flagOf } from './flag.js';
 import { json, Refusal } from './http.js';
 
@@ -50,8 +51,10 @@ function daysOf(rows, crew, week, last, haunted) {
   const out = [];
   for (let day = firstDay(week); day <= Math.min(last, firstDay(week) + 6); day++) {
     const there = rows.filter((r) => r.day === day);
-    // Un joueur seul ne vaut que la moitié : il faut au moins être deux.
-    const n = haunted ? ghost(haunted, day) : Math.round(there.reduce((a, r) => a + pointsOf(r), 0) / Math.max(2, there.length));
+    // La moyenne de ceux qui ont joué le défi ; qui n'a fait que des boss ajoute ses points sans compter dans la
+    // moyenne, pour qu'un boss ne fasse jamais baisser l'équipage. Un joueur seul ne vaut que la moitié.
+    const played = there.filter((r) => r.score > 0).length;
+    const n = haunted ? ghost(haunted, day) : Math.round(there.reduce((a, r) => a + pointsOf(r), 0) / Math.max(2, played));
     out.push(day === firstDay(week) + 6 ? 2 * n : n);
   }
   return out;

@@ -306,7 +306,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   L'Abordage (`lib/data/abordage.dart`, `lib/ui/abordage_screen.dart`, `server/src/war.js`) : duel du lundi au dimanche
   contre un équipage actif de taille proche, sinon un équipage fantôme. Un défi par jour, 3 essais, la même canne et la
   même mer pour tous (sans pouvoirs, boosts ni rencontres), noté de 0 à 100 par rapport au maximum du défi ; chaque boss battu dans la journée ajoute 5 (5 de
-  plus en Apex), une fois chacun, sans plafond. Journée d'équipage : moyenne de ceux qui ont joué (deux au moins),
+  plus en Apex), une fois chacun, sans plafond. Journée d'équipage : moyenne de ceux qui ont joué le défi (deux au moins ; les boss des autres s'ajoutent),
   dimanche double. Coffre pour les participants, plein à 5 jours joués, double pour les vainqueurs avec une carte et un
   trophée.
   Chat (`lib/ui/crew_chat.dart`, `server/src/chat.js`) : texte libre entre membres (200 caractères, 100 derniers messages
