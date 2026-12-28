@@ -102,6 +102,15 @@ class OrcaStage extends _FingerStage {
   @override
   void tick(double t) {
     _now = t;
+    // Déjà posé sur son rond quand l'anneau l'atteint : ça compte aussi, mais pas pour l'étoile de précision.
+    final b = _live(t);
+    if (b != null) {
+      final id = 'q${b.k}.${run.me}', late = t - b.close[run.me];
+      if (!run.gone(id) && late >= 0 && late <= _window && (run.hook - b.spots[run.me]).distance < _tapR) {
+        run.fault(StarRule.perfect);
+        run.take(id);
+      }
+    }
     if (_done >= _orcaGoal) return run.won();
     if (t > run.level.seconds) run.blame(null, '');
   }
@@ -138,7 +147,7 @@ class OrcaStage extends _FingerStage {
   }
 
   @override
-  String? hint(double t) => tr('Touche ton cercle quand l\'anneau le rejoint', 'Tap your circle when the ring meets it');
+  String? hint(double t) => tr('Sois sur ton cercle quand l\'anneau le rejoint', 'Be on your circle when the ring meets it');
   @override
   double progress(double t) => _done / _orcaGoal;
   @override
