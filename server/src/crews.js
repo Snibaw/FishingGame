@@ -39,8 +39,13 @@ const SHARED = {
   coffres: { each: 80, points: 30 },
   coop: { each: 5, points: 40 },
   // La pêche au gros : « n » est la force arrachée au poisson géant (calcul dans lib/data/crew.dart).
-  gros: { each: 1500, points: 80 },
+  gros: { each: 1500, points: 160 },
 };
+
+/// La pêche au gros suit ce que l'équipage a vraiment tiré la semaine d'avant : [share] de ce total, soit une fin vers
+/// le week-end au même rythme. Plancher par joueur actif : [floor], ou [fresh] sans semaine d'avant. À partir de la
+/// semaine [from] (lundi 4 janvier 2027), pour ne rien reprendre à une semaine commencée avec l'ancien but.
+const GIANT = { share: 0.8, floor: 2000, fresh: 4000, from: 2975 };
 /// Ce que le jeu compte lui-même ; les niveaux de coop sont comptés ici.
 const SENT_BY_GAME = ['prises', 'boss', 'coffres', 'gros'];
 const FLAG_LEVEL = 3;
@@ -86,6 +91,18 @@ async function sizeOf(env, crew, week) {
   return r.size;
 }
 
+/// Le but d'une quête partagée cette semaine. Le total de la semaine d'avant ne bouge plus (on n'ajoute qu'à la semaine
+/// en cours) ; seuls les membres d'aujourd'hui y comptent, pour qu'un départ ne laisse pas un but trop lourd.
+async function goalOf(env, crew, week, kind, size) {
+  if (kind !== 'gros' || week < GIANT.from) return SHARED[kind].each * size;
+  const r = await env.DB.prepare(
+    `SELECT COALESCE(SUM(s.n), 0) AS n FROM crew_shared s JOIN crew_members m ON m.crew_id = s.crew_id AND m.player_id = s.player_id
+     WHERE s.crew_id = ? AND s.week = ? AND s.kind = 'gros'`,
+  ).bind(crew, week - 1).first();
+  if (!r.n) return GIANT.fresh * size;
+  return Math.max(GIANT.floor * size, Math.round((GIANT.share * r.n) / 100) * 100);
+}
+
 /// Paie les quêtes partagées qui viennent d'être réussies, une seule fois chacune.
 async function settle(env, crew, week) {
   const size = await sizeOf(env, crew, week);
@@ -95,7 +112,7 @@ async function settle(env, crew, week) {
   ).bind(crew, week).all();
   for (const { kind, n } of sums.results) {
     const q = SHARED[kind];
-    if (!q || n < q.each * size) continue;
+    if (!q || n < await goalOf(env, crew, week, kind, size)) continue;
     await env.DB.batch([
       env.DB.prepare('UPDATE crews SET points = points + ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM crew_shared_done WHERE crew_id = ? AND week = ? AND kind = ?)')
         .bind(q.points * size, crew, crew, week, kind),
@@ -160,9 +177,10 @@ async function sharedOf(env, crew, week) {
     env.DB.prepare('SELECT s.kind, s.n, p.name FROM crew_shared s JOIN players p ON p.id = s.player_id WHERE s.crew_id = ? AND s.week = ? ORDER BY s.n DESC').bind(crew, week),
     env.DB.prepare('SELECT kind FROM crew_shared_done WHERE crew_id = ? AND week = ?').bind(crew, week),
   ]);
+  const giant = await goalOf(env, crew, week, 'gros', size);
   return Object.entries(SHARED).map(([kind, q]) => {
     const by = parts.results.filter((x) => x.kind === kind).map((x) => ({ name: x.name, n: x.n }));
-    return { kind, goal: q.each * size, points: q.points * size, n: by.reduce((a, x) => a + x.n, 0), done: done.results.some((d) => d.kind === kind), by };
+    return { kind, goal: kind === 'gros' ? giant : q.each * size, points: q.points * size, n: by.reduce((a, x) => a + x.n, 0), done: done.results.some((d) => d.kind === kind), by };
   });
 }
 

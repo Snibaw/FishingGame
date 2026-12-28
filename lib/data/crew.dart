@@ -101,7 +101,7 @@ int giantHit({required int fish, required int bosses, required double depth, req
     fish == 0 ? 0 : (100 * (depth / (record < 30 ? 30 : record)).clamp(0.0, 1.0)).round() + 50 * bosses;
 
 /// Butin d'un géant sorti de l'eau, comme [crewChest] : une fois par semaine, pour ceux qui ont tiré.
-const giantLoot = (dives: 6.0, scales: 5.0, pearls: 150.0, nacre: 0.03);
+const giantLoot = (dives: 12.0, scales: 10.0, pearls: 300.0, nacre: 0.06);
 
 /// Une quête partagée de la semaine, telle que le serveur la donne, avec la part de chacun.
 typedef SharedQuest = ({String kind, int n, int goal, int points, bool done, List<(String, int)> by});

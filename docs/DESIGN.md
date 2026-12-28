@@ -293,7 +293,9 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   `flag_painter.dart` ; les anciens fanions à logo restent tant qu'on n'en hisse pas un autre ; un fanion dessiné se
   signale en le touchant), traînée 5, coffre de la semaine 7, bateau 10,
   hameçon 15, second bateau 20. Quitter l'équipage fait perdre le bonus, pas les skins.
-  Pêche au gros : un boss géant par semaine (quête partagée `gros`, 1 500 de force par joueur actif). Une plongée avec au
+  Pêche au gros : un boss géant par semaine (quête partagée `gros`). La force à lui prendre vaut 80 % de ce que les membres
+  actuels ont tiré la semaine d'avant (fin vers le week-end à rythme égal), avec au moins 2 000 par joueur actif, et 4 000
+  sans semaine d'avant (`GIANT` dans `server/src/crews.js`, à partir du 4 janvier 2027). Une plongée avec au
   moins un poisson lui en prend jusqu'à 100 (part du record personnel) plus 50 par boss ; une fois pris, chaque équipier qui
   a tiré ouvre un butin. Elle a son onglet dans Équipage (« Au gros », `lib/ui/giant_tab.dart`).
   Tous les équipages et leurs membres se consultent (`lib/ui/crew_list.dart`).
