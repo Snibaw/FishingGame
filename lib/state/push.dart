@@ -55,7 +55,7 @@ class Push {
     // Réglages pas encore lus : on n'envoie pas des « oui » que le joueur a peut-être retirés.
     if (kIsWeb || _busy || !_loaded || account == null) return;
     // « v » : ce jeu lit l'expéditeur sous « who » (server/src/push.js).
-    final wanted = {'team': team, 'dm': dm, 'invite': invite, 'lang': Lang.en ? 'en' : 'fr', 'v': 2};
+    final wanted = {'team': team, 'dm': dm, 'invite': invite, 'lang': Lang.en ? 'en' : 'fr', 'v': 3};
     final key = '$account $crewed ${jsonEncode(wanted)}';
     if (key == _sent) return;
     _busy = true;

@@ -1597,7 +1597,7 @@ class Player extends ChangeNotifier {
     rng ??= Random();
     if (fish.isEmpty) return (catches: const [], stars: const [], pearls: 0, newBosses: const []);
     // La récompense est multipliée par le nombre de joueurs.
-    final share = (helpShare * depth / max(30.0, worldBest)).clamp(helpLeast, helpMost) * team.clamp(1, coopMaxPlayers);
+    final share = (helpShare * depth / max(30.0, worldBest)).clamp(helpLeast, helpMost) * team.clamp(1, diveMaxPlayers);
     final w = world.clamp(0, 3), n = fish.length;
     final gold = max(cycleBestGold[w].toDouble(), town.diveGold) * share;
     final earned = max(coop.bestXp[w] * share, xpForLevel(level) * helpXpFloor) * crew.xpMult;
@@ -1615,7 +1615,7 @@ class Player extends ChangeNotifier {
           scales: max(1, (shells * prize / n).round()),
           variant: variant,
           mutation: mutation,
-        ), team.clamp(1, coopMaxPlayers)),
+        ), team.clamp(1, diveMaxPlayers)),
     ];
     for (final c in catches) {
       town.noteCatch(c.species.id);

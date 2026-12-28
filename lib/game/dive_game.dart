@@ -1466,6 +1466,12 @@ class DiveGame extends FlameGame {
     nextSpawnY = hookY + stats.descentSpeed * ppm * (stats.startDepth > 0 ? 0.6 : calmStart) + 30;
     if (stats.startDepth <= 0) nextSpawnY += startMargin * ppm;
     _seaStart = nextSpawnY;
+    // Appel à l'aide : la mer est vide et seul le boss attend, qu'on l'ait déjà battu ou non.
+    if (stats.helpBoss case final id?) {
+      _bossSpawned.addAll([for (final b in _realmBosses) b.id]);
+      _bossQueue.add(speciesById(id));
+      nextSpawnY = double.infinity;
+    }
     // Au départ, la surface est à 36 % de la hauteur de l'écran, comme sur l'accueil.
     final top = -size.y * 0.36;
     if (stats.startDepth <= 0) {
@@ -1747,7 +1753,7 @@ class DiveGame extends FlameGame {
         _prevDepth = _dropTo / ppm;
         maxDepthPx = max(maxDepthPx, hookY);
         zone = Zone.at(_prevDepth, realm);
-        nextSpawnY = hookY + stats.descentSpeed * ppm * 0.6 + 30;
+        if (stats.helpBoss == null) nextSpawnY = hookY + stats.descentSpeed * ppm * 0.6 + 30;
       }
       return;
     }

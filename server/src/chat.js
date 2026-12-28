@@ -63,7 +63,8 @@ async function chat(request, env, me) {
   });
 }
 
-async function post(env, me, crew, raw, to) {
+/// [quiet] : sans notification (celle de l'appel à l'aide part à sa place). Rend le numéro du message.
+export async function post(env, me, crew, raw, to, quiet = false) {
   // Une seule ligne, sans caractères de contrôle.
   const text = typeof raw === 'string' ? raw.replace(/[\s\p{Cc}]+/gu, ' ').trim() : '';
   if (!text) throw new Refusal(400, 'Demande illisible.');
@@ -77,13 +78,14 @@ async function post(env, me, crew, raw, to) {
   const readers = to
     ? [to]
     : (await env.DB.prepare('SELECT player_id AS id FROM crew_members WHERE crew_id = ? AND player_id <> ?').bind(crew, me.id).all()).results.map((m) => m.id);
-  await notify(env, me, readers, to ? 'dm' : 'team', text, now);
+  if (!quiet) await notify(env, me, readers, to ? 'dm' : 'team', text, now);
   // Chaque conversation garde ses derniers messages.
   const same = to ? '((player_id = ?2 AND to_id = ?3) OR (player_id = ?3 AND to_id = ?2))' : 'to_id IS NULL';
   await env.DB.prepare(
     `DELETE FROM crew_messages WHERE crew_id = ?1 AND ${same}
      AND id <= (SELECT id FROM crew_messages WHERE crew_id = ?1 AND ${same} ORDER BY id DESC LIMIT 1 OFFSET ${KEPT})`,
   ).bind(...(to ? [crew, me.id, to] : [crew])).run();
+  return r.meta.last_row_id;
 }
 
 async function report(request, env, me) {

@@ -5,7 +5,9 @@ import { json, readBody, Refusal } from './http.js';
 /// rien ne part et le reste du jeu marche comme avant.
 
 // Temps pendant lequel Firebase garde une notification pour un téléphone éteint ou sans réseau (28 jours au plus).
-const KINDS = { team: 2_419_200, dm: 2_419_200, invite: 1800, admin: 604_800 };
+const KINDS = { team: 2_419_200, dm: 2_419_200, invite: 1800, admin: 604_800, help: 3600, helper: 3600 };
+/// L'appel à l'aide suit le réglage des invitations en coop, et seuls les jeux qui savent l'afficher (v 3) le reçoivent.
+const SETTING = { help: 'invite', helper: 'invite' };
 /// Le rattrapage (POST /api/push/missed) ne remonte pas plus loin.
 const CATCH_UP = 7 * 86_400_000;
 const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
@@ -30,7 +32,7 @@ async function register(request, env, me) {
       `INSERT INTO push_devices (token, player_id, session, team, dm, invite, lang, at, v) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (token) DO UPDATE SET player_id = excluded.player_id, session = excluded.session, team = excluded.team,
        dm = excluded.dm, invite = excluded.invite, lang = excluded.lang, at = excluded.at, v = excluded.v`,
-    ).bind(b.token, me.id, me.tokenHash, on('team'), on('dm'), on('invite'), b.lang === 'en' ? 'en' : 'fr', Date.now(), b.v === 2 ? 2 : 1),
+    ).bind(b.token, me.id, me.tokenHash, on('team'), on('dm'), on('invite'), b.lang === 'en' ? 'en' : 'fr', Date.now(), b.v === 3 || b.v === 2 ? b.v : 1),
     env.DB.prepare(
       `DELETE FROM push_devices WHERE player_id = ?1 AND token NOT IN
        (SELECT token FROM push_devices WHERE player_id = ?1 ORDER BY at DESC LIMIT ${MAX_DEVICES})`,
@@ -97,13 +99,13 @@ export const pushRoute = (at, request, env, me) => ({
 /// Prévient les joueurs [to] que [me] leur a écrit ([kind] « team » ou « dm ») ou les invite (« invite »). Qui a bloqué
 /// [me] ne reçoit rien. Renvoie vrai si un téléphone va être prévenu. Pour un message, l'envoi ne fait attendre personne ;
 /// pour une invitation, on attend la réponse de Firebase pour dire à celui qui invite si elle est vraiment partie.
-export async function notify(env, me, to, kind, text = '', at = Date.now()) {
+export async function notify(env, me, to, kind, text = '', at = Date.now(), boss = '') {
   const account = accountOf(env);
   if (!account || !to.length) return false;
   try {
     const { results } = await env.DB.prepare(
       `SELECT d.token, d.lang FROM push_devices d JOIN sessions s ON s.token_hash = d.session
-       WHERE d.player_id IN (${to.map(() => '?')}) AND d.${kind} = 1 AND d.v >= 2
+       WHERE d.player_id IN (${to.map(() => '?')}) AND d.${SETTING[kind] ?? kind} = 1 AND d.v >= ${SETTING[kind] ? 3 : 2}
        AND NOT EXISTS (SELECT 1 FROM crew_blocks b WHERE b.player_id = d.player_id AND b.blocked_id = ?)`,
     ).bind(...to, me.id).all();
     if (!results.length) return false;
@@ -112,7 +114,7 @@ export async function notify(env, me, to, kind, text = '', at = Date.now()) {
       `SELECT f.look, c.name AS crew FROM players p LEFT JOIN profiles f ON f.player_id = p.id
        LEFT JOIN crew_members m ON m.player_id = p.id LEFT JOIN crews c ON c.id = m.crew_id WHERE p.id = ?`,
     ).bind(me.id).first();
-    const shown = { from: me.name, text, at, face: worn(who?.look ? JSON.parse(who.look) : {}), crew: who?.crew ?? '' };
+    const shown = { from: me.name, text, at, boss, face: worn(who?.look ? JSON.parse(who.look) : {}), crew: who?.crew ?? '' };
     const sending = send(env, account, results, kind, shown).catch((e) => (console.error('notification', e), false));
     if (kind === 'invite' || !env.later) return await sending;
     await env.later(sending);
@@ -128,6 +130,12 @@ function words(kind, lang, { from, text, crew }) {
   const en = lang === 'en';
   if (kind === 'admin') return [from, text || (en ? 'A present for you!' : 'Un cadeau pour toi !')];
   if (kind === 'invite') return [from, en ? 'Invites you to co-op' : "T'invite en coop"];
+  if (kind === 'help') {
+    return en
+      ? [`${from} needs help!`, `${text || 'A boss'} is too strong. Tap to join.`]
+      : [`${from} a besoin d'aide !`, `${text || 'Un boss'} lui résiste. Touche pour venir.`];
+  }
+  if (kind === 'helper') return en ? [`${from} is coming to help`, 'You can start the fight.'] : [`${from} vient t'aider`, 'Tu peux lancer le combat.'];
   if (kind === 'team') return [crew || (en ? 'Crew' : 'Équipage'), `${from}${en ? '' : ' '}: ${text}`];
   return [from, text];
 }
@@ -138,7 +146,7 @@ function words(kind, lang, { from, text, crew }) {
 /// [at] : l'heure du message, pour ne pas l'annoncer deux fois.
 function payload(kind, lang, shown) {
   const [title, body] = words(kind, lang, shown);
-  return { k: kind, who: shown.from, face: shown.face, text: kind === 'admin' ? body : shown.text, title, body, at: String(shown.at ?? Date.now()) };
+  return { k: kind, who: shown.from, face: shown.face, text: kind === 'admin' ? body : shown.text, title, body, ...(shown.boss ? { boss: shown.boss } : {}), at: String(shown.at ?? Date.now()) };
 }
 
 async function send(env, account, devices, kind, shown) {

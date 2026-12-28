@@ -7,10 +7,10 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/bubble.dart';
-import '../data/coop.dart';
 import '../data/crew.dart';
 import '../data/boss_stars.dart';
 import '../data/species.dart';
+import '../data/team_dive.dart';
 import '../data/variants.dart';
 import '../game/boat_painter.dart';
 import '../game/dive_game.dart';
@@ -40,8 +40,11 @@ Future<void> showWatch(BuildContext context, String name, {LiveOpen? open, bool 
 }
 
 class WatchScreen extends StatefulWidget {
-  const WatchScreen({super.key, required this.name, this.open, this.token, this.salon = false});
+  const WatchScreen({super.key, required this.name, this.open, this.token, this.salon = false, this.help = false});
   final bool salon;
+
+  /// Venu à l'appel à l'aide : pas de groupe de coop à quitter après le combat.
+  final bool help;
   final String name;
   final LiveOpen? open;
 
@@ -229,7 +232,7 @@ class _WatchScreenState extends State<WatchScreen> {
     ];
     final before = player.level;
     final depth = (m['d'] as num).toDouble();
-    final team = (m['n'] as num? ?? 2).toInt().clamp(2, coopMaxPlayers);
+    final team = (m['n'] as num? ?? 2).toInt().clamp(2, diveMaxPlayers);
     final bubble = m['z'] is num ? (m['z'] as num).toInt().clamp(0, bubbleTiers.length - 1) : -1;
     final got = player.shareDive(depth: depth, fish: fish, boss: boss, wanderer: m['w'] == 1, team: team, bubble: bubble);
     if (got.catches.isEmpty) return;
@@ -254,7 +257,7 @@ class _WatchScreenState extends State<WatchScreen> {
             if (got.newBosses.isNotEmpty) tr('Première victoire contre ${got.newBosses.join(', ')} : un tirage de carte offert', 'First win against ${got.newBosses.join(', ')}: a free card draw'),
           ],
           again: false,
-          quit: widget.salon ? () => CoopLobby.instance.quitAsked = true : null,
+          quit: widget.salon && !widget.help ? () => CoopLobby.instance.quitAsked = true : null,
         ));
   }
 

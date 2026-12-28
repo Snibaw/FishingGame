@@ -3,11 +3,14 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/species.dart';
 import '../game/feel.dart';
 import '../lang.dart';
 import '../state/crew.dart';
 import '../state/online.dart';
 import 'account_sheet.dart';
+import 'help_screen.dart';
+import 'sheets.dart' show FishIcon;
 import 'theme.dart';
 
 /// La discussion est-elle ouverte ? La bulle se cache pendant ce temps.
@@ -172,6 +175,8 @@ class _ChatState extends State<_Chat> {
   void initState() {
     super.initState();
     _since = crew.chatReadOf(widget.to);
+    // Les appels à l'aide changent avec le signe de vie, pas avec les messages.
+    crew.addListener(_news);
     _load();
     _timer = Timer.periodic(_pace, (_) {
       // Recouvert (une question par-dessus) : rien n'est lu à la place du joueur.
@@ -185,8 +190,13 @@ class _ChatState extends State<_Chat> {
     });
   }
 
+  void _news() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    crew.removeListener(_news);
     _timer?.cancel();
     _field.dispose();
     super.dispose();
@@ -314,6 +324,28 @@ class _ChatState extends State<_Chat> {
         ),
       );
 
+  /// Un appel à l'aide encore ouvert prend la place de son message.
+  Widget _helpCard(HelpCall call) {
+    final boss = speciesById(call.boss);
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: Sea.row(0, rare: true),
+      child: Column(children: [
+        Text(call.mine ? tr('Ton appel à l\'aide', 'Your call for help') : tr('${call.by} a besoin d\'aide !', '${call.by} needs help!'),
+            textAlign: TextAlign.center, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 18)),
+        Text(boss.name, textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 14)),
+        SizedBox(height: 90, child: Center(child: FishIcon(species: boss, size: 180))),
+        RopeButton(
+            label: call.mine ? tr('Voir', 'View') : tr('Rejoindre', 'Join'),
+            width: 220,
+            height: 46,
+            fontSize: 18,
+            onTap: () => showHelp(context, call.by)),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     const soft = TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13.5, height: 1.25);
@@ -340,7 +372,7 @@ class _ChatState extends State<_Chat> {
                         const Expanded(child: Divider(color: Sea.coral, thickness: 2)),
                       ]),
                     ),
-                  _bubble(m),
+                  if (widget.to == null ? crew.helps.where((h) => h.message == m.id).firstOrNull : null case final call?) _helpCard(call) else _bubble(m),
                 ],
               ]),
             ),

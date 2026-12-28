@@ -97,6 +97,37 @@ typedef War = ({
 /// Le groupe de coop de l'équipage, tel que le serveur le voit : les places prises, et s'il est en partie.
 typedef CoopRoster = ({bool open, bool playing, List<(String, String, bool)> players});
 
+/// Un appel à l'aide contre un boss (server/src/help.js).
+class HelpCall {
+  HelpCall(Map<String, dynamic> j)
+      : by = j['by'] as String,
+        mine = j['mine'] == true,
+        message = (j['message'] as num).toInt(),
+        boss = j['boss'] as String,
+        world = (j['world'] as num).toInt(),
+        apex = j['apex'] == true,
+        until = DateTime.now().add(Duration(milliseconds: (j['left'] as num).toInt())),
+        allies = [for (final a in (j['allies'] as List).cast<Map<String, dynamic>>()) (name: a['name'] as String, here: a['here'] == true)],
+        launched = (j['launched'] as List?)?.cast<String>();
+
+  /// Qui appelle ; [mine] : c'est moi.
+  final String by;
+  final bool mine;
+
+  /// Son message dans la discussion de l'équipage.
+  final int message;
+  final String boss;
+  final int world;
+  final bool apex;
+  final DateTime until;
+
+  /// Ceux qui ont rejoint ; [here] : sur l'écran d'attente en ce moment.
+  final List<({String name, bool here})> allies;
+
+  /// Ceux que le combat a emmenés ; null tant qu'il n'est pas lancé.
+  final List<String>? launched;
+}
+
 /// Un message du chat d'équipage.
 typedef ChatLine = ({int id, String name, String text, int at, bool me});
 
@@ -136,6 +167,9 @@ class Crew extends ChangeNotifier {
   /// La semaine dont le butin attend, s'il y en a une.
   int? get giantDue => giants.where((w) => w > (_player?.crew.giantPaid ?? w)).firstOrNull;
   List<CrewInvite> invites = const [];
+
+  /// Les appels à l'aide en cours dans l'équipage, le mien compris.
+  List<HelpCall> helps = const [];
 
   /// Petits signes reçus, montrés un par un sur l'accueil.
   final List<(String, int)> signs = [];
@@ -225,6 +259,7 @@ class Crew extends ChangeNotifier {
   void _forget() {
     _fillCrew(null);
     invites = const [];
+    helps = const [];
     mail = false;
     _chatIds = const [];
     _dms = const [];
@@ -324,6 +359,7 @@ class Crew extends ChangeNotifier {
     _fillCrew(j['crew'] as Map<String, dynamic>?);
     _chatIds = [for (final id in ((j['chat'] as Map<String, dynamic>?)?['ids'] as List? ?? const [])) (id as num).toInt()];
     _dms = [for (final d in (j['dm'] as List? ?? const []).cast<List<dynamic>>()) ((d[0] as num).toInt(), d[1] as String)];
+    helps = [for (final h in (j['help'] as List? ?? const []).cast<Map<String, dynamic>>()) HelpCall(h)];
     invites = [
       for (final i in (j['invites'] as List? ?? const []).cast<Map<String, dynamic>>())
         (id: i['id'] as String, name: i['name'] as String, by: i['by'] as String, level: (i['level'] as num).toInt()),
@@ -494,6 +530,21 @@ class Crew extends ChangeNotifier {
       ],
       blocked: (j['blocked'] as List).cast<String>(),
     );
+  }
+
+  /// L'appel à l'aide : [body] suit server/src/help.js. Rend l'appel tel qu'il est maintenant, ou null.
+  Future<HelpCall?> help(Map<String, dynamic> body) async {
+    final j = (await _ask('help', body))['help'] as Map<String, dynamic>?;
+    final call = j == null ? null : HelpCall(j);
+    // Sans attendre le signe de vie : la discussion montre tout de suite ce qui vient de changer.
+    final who = call?.by ?? body['by'] as String?;
+    helps = [
+      for (final h in helps)
+        if (who == null ? !h.mine : h.by != who) h,
+      if (call != null && call.launched == null) call,
+    ];
+    notifyListeners();
+    return call;
   }
 
   Future<void> report(int id) async => _ask('report', {'id': id});

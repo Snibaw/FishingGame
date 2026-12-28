@@ -19,7 +19,7 @@ const MAX_WATCHERS = 8, MAX_FRAME = 8_000;
 const CHEER_EVERY = 5_000;
 
 /// Plonger à plusieurs : invités au plus, et ce qu'il faut pour qu'une plongée compte pour l'équipage.
-const MAX_HELPERS = 3, MIN_SHARED_SECONDS = 30, ASK_EVERY = 5_000, SHARED_EVERY = 60_000;
+const MAX_HELPERS = 4, MIN_SHARED_SECONDS = 30, ASK_EVERY = 5_000, SHARED_EVERY = 60_000;
 
 /// Temps laissé pour revenir après une coupure.
 const COME_BACK = 10_000;

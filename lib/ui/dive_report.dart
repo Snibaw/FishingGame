@@ -34,6 +34,7 @@ class DiveReport {
     this.again = true,
     this.together = false,
     this.quit,
+    this.askHelp,
   });
 
   final double depth;
@@ -74,6 +75,8 @@ class DiveReport {
   /// Pêche à plusieurs, invité : quitter le groupe.
   final VoidCallback? quit;
 
+  /// Boss raté avec un équipage : l'appeler à l'aide.
+  final VoidCallback? askHelp;
 }
 
 /// Ouvre le bilan réduit. Renvoie true si le joueur veut replonger tout de suite.
@@ -208,6 +211,18 @@ class _Report extends StatelessWidget {
                     Flexible(child: Text(g, textAlign: TextAlign.center, style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w800, fontSize: 13.5))),
                   ]),
                 ),
+              if (r.askHelp case final call?) ...[
+                RopeButton(
+                    label: tr('Appeler à l\'aide', 'Call for help'),
+                    width: 240,
+                    height: 58,
+                    fontSize: 21,
+                    onTap: () {
+                      call();
+                      Navigator.pop(context, false);
+                    }),
+                const SizedBox(height: 10),
+              ],
               RopeButton(label: 'OK', width: 240, height: 58, fontSize: 22, onTap: () => Navigator.pop(context, false)),
               if (r.quit case final quit?)
                 TextButton(

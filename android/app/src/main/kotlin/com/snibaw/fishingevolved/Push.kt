@@ -15,6 +15,7 @@ import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
@@ -88,6 +89,25 @@ object Push {
         return scene
     }
 
+    // Le boss sur fond d'eau profonde, avec le dessin que le jeu embarque. Null s'il n'y est pas.
+    private fun bossScene(context: Context, boss: String): Bitmap? {
+        if (!boss.matches(Regex("\\w+"))) return null
+        val fish = runCatching {
+            context.assets.open("flutter_assets/assets/sprites/fish/$boss.webp").use { BitmapFactory.decodeStream(it) }
+        }.getOrNull() ?: return null
+        val out = Bitmap.createBitmap(644, 322, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val water = Paint().apply {
+            shader = LinearGradient(0f, 0f, 0f, 322f, 0xFF0D5C77.toInt(), 0xFF04243A.toInt(), Shader.TileMode.CLAMP)
+        }
+        canvas.drawRect(0f, 0f, 644f, 322f, water)
+        val k = minOf(580f / fish.width, 280f / fish.height)
+        val w = fish.width * k
+        val h = fish.height * k
+        canvas.drawBitmap(fish, null, RectF((644 - w) / 2, (322 - h) / 2, (644 + w) / 2, (322 + h) / 2), Paint(Paint.FILTER_BITMAP_FLAG))
+        return out
+    }
+
     // Appelé par Firebase et par le rattrapage (MailCheck.kt), parfois en même temps.
     @Synchronized
     fun show(context: Context, data: Map<String, String>) {
@@ -102,6 +122,7 @@ object Push {
             "team" -> "equipage" to if (french) "Messages d'équipage" else "Crew messages"
             "dm" -> "prives" to if (french) "Messages privés" else "Private messages"
             "invite" -> "coop" to if (french) "Invitations en coop" else "Co-op invites"
+            "help", "helper" -> "aide" to if (french) "Appels à l'aide" else "Calls for help"
             "admin" -> "snibaw" to if (french) "Messages de Snibaw" else "Messages from Snibaw"
             else -> return
         }
@@ -130,7 +151,15 @@ object Push {
             .setContentText(body)
             .setContentIntent(tap)
             .setAutoCancel(true)
-        if (kind == "invite") {
+        val boss = if (kind == "help") bossScene(context, data["boss"] ?: "") else null
+        if (boss != null) {
+            // Le boss qui résiste, dépliée.
+            builder
+                .setLargeIcon(face)
+                .setStyle(Notification.BigPictureStyle().bigPicture(boss).bigLargeIcon(null as Bitmap?))
+        } else if (kind == "help" || kind == "helper") {
+            builder.setLargeIcon(face).setStyle(Notification.BigTextStyle().bigText(body))
+        } else if (kind == "invite") {
             // Une image propre à l'invitation, dépliée. Android n'a pas les deux : elle n'est donc pas une conversation.
             builder
                 .setLargeIcon(face)

@@ -1,6 +1,7 @@
 import { forget, forgetAll, remember } from './cache.js';
 import { coopRoster } from './coop.js';
 import { chatRoute, chatWipe, fileReport, lastMessages, lastPrivate } from './chat.js';
+import { helpCalls, helpRoute, helpWipe } from './help.js';
 import { json, readBody, Refusal } from './http.js';
 import { checkName } from './names.js';
 import { notify } from './push.js';
@@ -286,6 +287,7 @@ async function view(env, me, knows = 0, fid = null) {
     : [];
   const giants = c ? await remember(`butin:${c.id}:${me.id}`, TEAM_KEPT, `${week}|${c.total}`, () => giantsWon(env, c.id, me.id, week), () => [me.id]) : [];
   const coop = c ? await remember(`salon:${c.id}`, ROSTER_KEPT, '', () => coopRoster(env, c.id)) : null;
+  const calls = c ? await helpCalls(env, c.id, me) : [];
   // Le jeu a déjà ce fanion (il donne son numéro) : inutile de renvoyer le dessin à chaque signe de vie.
   const flagId = team?.flag ? String(flagHash(team.flag)) : null;
   return json({
@@ -295,6 +297,7 @@ async function view(env, me, knows = 0, fid = null) {
     ...(chat?.dm.length ? { dm: chat.dm } : {}),
     // Un message ou un cadeau attend : le jeu viendra le prendre (POST /api/gifts/claim).
     ...(mail.results.length ? { mail: true } : {}),
+    ...(calls.length ? { help: calls } : {}),
     day,
     week,
     crew: c ? {
@@ -721,12 +724,13 @@ export const crewRoute = (at, request, env, me) => ({
   'POST /api/crew/mission': changes(() => mission(request, env, me)),
   'POST /api/crew/sign': () => sign(request, env, me),
   'POST /api/crew/boost': () => boost(request, env, me),
-})[at] ?? chatRoute(at, request, env, me);
+})[at] ?? helpRoute(at, request, env, me) ?? chatRoute(at, request, env, me);
 
 /// Suppression d'un compte : tout ce que les équipages savaient du joueur.
 export const crewWipe = (env, me) => [
   ...exit(env, me.id),
   ...chatWipe(env, me),
+  ...helpWipe(env, me),
   ...['coop_wins', 'crew_shared', 'war_scores'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
   env.DB.prepare('DELETE FROM crew_invites WHERE player_id = ? OR by_name = ?').bind(me.id, me.name),
   env.DB.prepare('DELETE FROM crew_signs WHERE to_id = ? OR from_name = ?').bind(me.id, me.name),

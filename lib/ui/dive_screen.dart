@@ -62,7 +62,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     seed: widget.seed,
     fixedSea: widget.duel,
     // Pas de rencontres pendant les premières plongées ni à l'entraînement contre un boss.
-    lively: !widget.tutorial && !widget.duel && widget.boss == null,
+    lively: !widget.tutorial && !widget.duel && widget.boss == null && widget.stats.helpBoss == null,
     onEnd: (outcome) {
       _payHelpers(outcome);
       if (!mounted) return;
@@ -94,7 +94,8 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
       WidgetsBinding.instance.addPostFrameCallback((_) => game.loaded.then((_) {
             if (mounted && _waiting.value) game.pauseEngine();
           }));
-      _waitTimer = Timer(const Duration(seconds: 10), _go);
+      // À l'appel à l'aide, les alliés n'apprennent le départ qu'à leur prochain coup d'œil au serveur.
+      _waitTimer = Timer(Duration(seconds: widget.stats.helpBoss == null ? 10 : 20), _go);
     }
     if (widget.boss case final b?) {
       // Le jeu connaît sa taille une fois affiché.

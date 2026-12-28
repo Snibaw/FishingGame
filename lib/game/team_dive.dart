@@ -66,7 +66,7 @@ class _FightShare {
 }
 
 /// Une couleur par joueur, dans l'ordre du groupe : l'hôte d'abord.
-const _teamColors = [Color(0xFFFFD23F), Color(0xFF80DEEA), Color(0xFFFF8A80), Color(0xFFB9F6CA)];
+const _teamColors = [Color(0xFFFFD23F), Color(0xFF80DEEA), Color(0xFFFF8A80), Color(0xFFB9F6CA), Color(0xFFCE93D8)];
 
 extension DiveTeam on DiveGame {
   /// Là où l'hameçon veut aller : à plusieurs, la moyenne des doigts posés, hôte compris, à parts égales.

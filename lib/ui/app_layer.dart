@@ -92,17 +92,36 @@ class _AppLayerState extends State<AppLayer> {
   void initState() {
     super.initState();
     Online.instance.serverDown.addListener(_serverNews);
+    Crew.instance.addListener(_helpNews);
   }
 
   @override
   void dispose() {
     Online.instance.serverDown.removeListener(_serverNews);
+    Crew.instance.removeListener(_helpNews);
     super.dispose();
   }
 
   /// Le serveur tombe : on le dit une fois, où que soit le joueur.
   void _serverNews() {
     if (Online.instance.serverDown.value) showAppNote(serverDownText, seconds: 6);
+  }
+
+  /// Appels à l'aide et alliés déjà annoncés.
+  final _told = <String>{};
+
+  /// Jeu à l'écran, pas de notification : un mot annonce l'appel d'un équipier, ou l'allié qui arrive.
+  void _helpNews() {
+    for (final h in Crew.instance.helps) {
+      if (!h.mine && _told.add('${h.message}')) {
+        showAppNote(tr('${h.by} a besoin d\'aide : va voir la discussion', '${h.by} needs help: check the chat'), seconds: 5);
+      }
+      if (h.mine) {
+        for (final a in h.allies) {
+          if (_told.add('${h.message} ${a.name}')) showAppNote(tr('${a.name} vient t\'aider', '${a.name} is coming to help'), seconds: 4);
+        }
+      }
+    }
   }
 
   /// La pastille de retour en coop, qu'on peut glisser aussi.

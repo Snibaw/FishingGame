@@ -386,6 +386,11 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Musique :** composée par `tool/make_music.py`, une ambiance par monde, une pour les abysses, une pour les boss (lente, façon monstre géant) et une pour les boss en Apex (compte à rebours).
 - **Images :** les dessins sont des sprites (`assets/sprites/`, `assets/ui/`), avec un repli dessiné en code.
 
+- **Appel à l'aide contre un boss (28/12, `lib/ui/help_screen.dart`, `server/src/help.js`) :** boss raté avec un
+  équipage, on appelle : un message dans la discussion et une notification (Android). 4 alliés au plus rejoignent et
+  attendent, le chef lance dès qu'il y en a un : la plongée file droit sur le boss, sans autre poisson. Le combat et les
+  gains sont ceux d'une plongée à plusieurs. Appel valable une heure, dans le même monde et le même mode (Apex ou non).
+
 ## Règles à tenir
 
 - Ne jamais réduire les gains : rendre plus dur et mieux récompenser. Seule exception voulue par Romain : la bulle de

@@ -236,6 +236,7 @@ class DiveStats {
     this.leadOvercharge = 0,
     this.abyssOpen = false,
     this.startDepth = 0,
+    this.helpBoss,
     this.gameSpeed = 1,
     this.curses = const {},
     this.apexMode = false,
@@ -274,6 +275,7 @@ class DiveStats {
     int? leadOvercharge,
     bool? abyssOpen,
     double? startDepth,
+    String? helpBoss,
     double? gameSpeed,
     Set<String>? curses,
     bool? apexMode,
@@ -311,6 +313,7 @@ class DiveStats {
         leadOvercharge: leadOvercharge ?? this.leadOvercharge,
         abyssOpen: abyssOpen ?? this.abyssOpen,
         startDepth: startDepth ?? this.startDepth,
+        helpBoss: helpBoss ?? this.helpBoss,
         gameSpeed: gameSpeed ?? this.gameSpeed,
         curses: curses ?? this.curses,
         apexMode: apexMode ?? this.apexMode,
@@ -363,6 +366,9 @@ class DiveStats {
 
   /// Départ en profondeur (0 m = désactivé).
   final double startDepth;
+
+  /// Appel à l'aide : la plongée file droit sur ce boss, sans autre poisson.
+  final String? helpBoss;
 
   /// Vitesse de toute la plongée, combats compris (défi « Pleine vitesse »).
   final double gameSpeed;

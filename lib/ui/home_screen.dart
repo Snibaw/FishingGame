@@ -55,6 +55,7 @@ import 'my_day.dart';
 import 'resource_sheet.dart';
 import 'skins_sheet.dart';
 import 'gift_dialog.dart';
+import 'help_screen.dart';
 import 'invite_link.dart';
 import 'theme.dart';
 import 'anims.dart';
@@ -136,6 +137,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     Crew.instance.addListener(_checkMail);
     Online.instance.addListener(_askSaveConflict);
     unawaited(Crew.instance.start(player));
+    startHelpDive = (boss, allies) => _dive(rescue: (boss: boss, allies: allies));
     // Temps de jeu, pour la demande de note (version Play Store seulement).
     Rating.resume();
     unawaited(_readGoogleSnooze());
@@ -176,6 +178,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     await crew.refresh();
     final top = appNavigator.currentState?.overlay?.context;
     if (!mounted || top == null || !top.mounted || !crew.joined) return;
+    if (kind == 'help' || kind == 'helper') {
+      unawaited(showHelp(top, kind == 'help' ? from : Online.instance.playerName ?? ''));
+      return;
+    }
     if (kind != 'invite') {
       unawaited(showCrewChat(top, to: kind == 'dm' ? from : null));
       return;
@@ -292,6 +298,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   void dispose() {
     Crew.instance.removeListener(_checkMail);
     Online.instance.removeListener(_askSaveConflict);
+    startHelpDive = null;
     Crew.instance.sleep();
     _life.dispose();
     _waves.dispose();
@@ -377,10 +384,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   /// Le groupe de coop attend la fin de la pêche (et de son bilan) pour ouvrir son écran.
-  Future<void> _dive() async {
+  Future<void> _dive({({Species boss, List<String> allies})? rescue}) async {
     CoopLobby.instance.hold(true);
     try {
-      await _goDive();
+      await _goDive(rescue: rescue);
     } finally {
       CoopLobby.instance.room?.busyWith('');
       CoopLobby.instance.hold(false);
@@ -390,16 +397,21 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   /// Armé au retour d'une plongée sans aucun autre tuto : le doigt montre alors le bestiaire, puis la carte des boss.
   bool _bossTour = false;
 
-  Future<void> _goDive() async {
+  /// [rescue] : appel à l'aide, droit sur le boss avec ces alliés (lib/ui/help_screen.dart).
+  Future<void> _goDive({({Species boss, List<String> allies})? rescue}) async {
     if (_diving) return;
     _diving = true;
     _bossTour = false;
     CoopLobby.instance.room?.busyWith('');
     Feel.ambience(Ambience.fond, world: player.world);
-    final baits = player.useBaits();
-    final diveStats = player.prepareDive(baits: baits, rng: _rng);
+    final baits = rescue == null ? player.useBaits() : const <Never>[];
+    final diveStats = rescue == null
+        ? player.prepareDive(baits: baits, rng: _rng)
+        : player.prepareDive().copyWith(helpBoss: rescue.boss.id, startDepth: max(0, rescue.boss.minDepth - 30).toDouble());
+    // Les alliés sont traités comme des équipiers du salon : la plongée les attend et les accepte.
+    if (rescue != null) Crew.instance.salonMates = rescue.allies;
     // Le grondement du fond, une seule fois, et jamais à plusieurs. Il compte comme vu une fois fini ou passé.
-    final rumble = player.needsRumble && Crew.instance.salonMates.isEmpty ? player.markRumble : null;
+    final rumble = rescue == null && player.needsRumble && Crew.instance.salonMates.isEmpty ? player.markRumble : null;
     Updates.diving = true;
     DiveOutcome? outcome;
     // La belle prise a grandi au milieu de l'écran en sortant de l'eau : son écran la reprend là.
@@ -412,8 +424,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             stats: diveStats,
             rumble: rumble,
             intro: _SeaPainter.ambientAt(_clock.elapsedMilliseconds / 1000 * 2 * pi / 6, MediaQuery.sizeOf(context), world: player.world),
-            tutorial: player.dives < 2,
-            reelTutorial: player.bestiary.isEmpty,
+            tutorial: rescue == null && player.dives < 2,
+            reelTutorial: rescue == null && player.bestiary.isEmpty,
             // Les mêmes prises que celles de la mise en scène (Catch.worthReveal), à ce qu'on en sait avant le bilan.
             grows: (f) {
               final big = !Feel.shortReport &&
@@ -429,6 +441,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       );
     } finally {
       _diving = false;
+      if (rescue != null) Crew.instance.salonMates = const [];
       // De retour à la surface : la nouvelle version qui attendait peut s'afficher.
       Updates.diving = false;
     }
@@ -533,6 +546,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       if (fight != null) ...player.recordBossFight(fight),
     ];
     final wandererPearls = outcome.wandererCaught ? player.beatWanderer() : 0;
+    // Le boss de mon appel est pris : plus besoin d'aide.
+    if (Crew.instance.helps.any((h) => h.mine && results.any((c) => c.species.id == h.boss))) {
+      unawaited(Crew.instance.help({'op': 'cancel'}).then((_) {}, onError: (Object _) {}));
+    }
+    // Boss raté avec un équipage : on peut l'appeler.
+    final lost = fight != null && !fight.won && Crew.instance.joined && Crew.instance.salon == null && results.every((c) => !c.species.boss);
+    var wantHelp = false;
     final apexCount = player.apexMode ? results.where((c) => c.species.boss && c.species.id != skeletonId).length : 0;
     final records = player.recordDiveResults(
         catches: results, maxDepth: outcome.maxDepth, chests: outcome.chests.length, dodges: outcome.perfectDodges, bestCombo: outcome.bestCombo,
@@ -581,6 +601,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       if (records.isNotEmpty && mounted) await showNewRecords(context, records);
       if (player.level > before && mounted) await showLevelUp(context, player, before, player.level);
       if (outcome.sharkAte && mounted) await _tooDeep(outcome.maxDepth);
+      if (lost && mounted) {
+        wantHelp = await askSure(context, tr('Il s\'est échappé…', 'It got away…'), tr('Ton équipage peut venir le combattre avec toi.', 'Your crew can come and fight it with you.'),
+            tr('Appeler à l\'aide', 'Call for help'));
+      }
     } else if (mounted) {
       final help = outcome.sharkAte ? DepthHelp.of(player, outcome.maxDepth) : null;
       var askedHelp = false;
@@ -590,6 +614,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           DiveReport(
             // À plusieurs : on relance depuis l'écran coop, quand le chef veut.
             together: Crew.instance.salon != null,
+            again: rescue == null,
+            askHelp: lost ? () => wantHelp = true : null,
             depth: outcome.maxDepth,
             catches: results,
             chests: rewards,
@@ -628,6 +654,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     // Plus rien à lire : les équipiers ne doivent plus voir « Bilan » ni « cartes ».
     _FeatureButton.last = '';
     if (mounted && ModalRoute.of(context)?.isCurrent == true) Crew.instance.doing(MateDoing.home);
+    if (wantHelp && fight != null && mounted) {
+      // Une fois l'écran d'attente ouvert, rien ne doit retenir la plongée suivante.
+      unawaited(callForHelp(context, fight));
+      return;
+    }
     if (!again && !taught && mounted) setState(() => _bossTour = player.bossMapTourDue && !Feature.values.any(player.isNew));
     if (again && mounted) {
       await _goDive();
