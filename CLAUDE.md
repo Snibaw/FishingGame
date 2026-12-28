@@ -39,6 +39,9 @@ en lire « État du jeu » et « Règles à tenir » avant de toucher au gamepla
 - Play Store : aucune clé, GitHub s'identifie par Workload Identity Federation (`tool/play_acces.sh`). Un échec ne
   touche ni l'APK ni le site. Renvoyer une version sans la reconstruire : `gh api -X POST
   repos/Snibaw/FishingGame/actions/workflows/play.yml/dispatches -f ref=main -f "inputs[build]=N"`.
+- **Pendant qu'une version se construit (10 à 15 minutes), ne rien pousser qui touche `.github/workflows/`** : GitHub
+  refuse alors de créer la Release (erreur 403, build-335). Relancer le seul APK après un échec : `gh api -X POST
+  repos/Snibaw/FishingGame/actions/workflows/android-apk.yml/dispatches -f ref=main`.
 - Quand la version est sortie, Romain reçoit un mail (Worker `snibaw-alertes`, `alertes/sortie.js` du dépôt
   `Snibaw/dashboard`) : ne rien surveiller. Après le push, s'arrêter là : ne regarder la CI que si Romain le demande.
 

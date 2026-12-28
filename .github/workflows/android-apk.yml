@@ -123,9 +123,14 @@ jobs:
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk Fishing-Evolved.apk
 
-      # Le message du commit sert de notes de version : il s'affiche dans Obtainium.
+      # Le message du commit qui a lancé la version (le dernier à toucher livraison.txt) sert de notes de version : il
+      # s'affiche dans Obtainium. Une relance à la main après un correctif garde ainsi les bonnes notes.
       - name: Notes de version
-        run: git log -1 --pretty=%B > release-notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh api "repos/$GITHUB_REPOSITORY/commits?path=livraison.txt&sha=$GITHUB_SHA&per_page=1"
+          --jq '.[0].commit.message' > release-notes.md
 
       # L'outil officiel de GitHub, plutôt qu'une action tierce qui aurait le droit d'écrire dans le dépôt.
       - name: Publier la Release
