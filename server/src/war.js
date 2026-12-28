@@ -1,7 +1,6 @@
 /// L'Abordage : deux équipages s'affrontent du lundi au dimanche. Chaque jour, chacun envoie son meilleur essai du défi
 /// (0 à 100, le même pour tout le monde, voir lib/data/abordage.dart) et le nombre de boss battus (5 points chacun).
-/// La journée d'un équipage est la moyenne de ceux qui ont joué le défi (les boss des autres s'ajoutent) ; le dimanche
-/// compte double.
+/// La journée d'un équipage est le total des points de ses membres ; le dimanche compte double.
 import { flagOf } from './flag.js';
 import { json, Refusal } from './http.js';
 
@@ -30,7 +29,7 @@ export async function warScore(env, player, crew, sent) {
   return true;
 }
 
-/// La journée du fantôme : entre 55 et 90 points, toujours la même pour un équipage et un jour donnés.
+/// La journée d'un pêcheur du fantôme : entre 55 et 90 points, toujours la même pour un équipage et un jour donnés.
 function ghost(crew, day) {
   let h = 0x811c9dc5;
   for (const c of `${crew}|${day}`) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
@@ -47,17 +46,22 @@ const rowsOf = async (env, crew, week) => crew
 const pointsOf = (r) => r.score + BOSS_POINTS * r.bosses;
 
 /// Les points d'un équipage pour chaque jour de la semaine jusqu'à [last]. Sans rival, le fantôme.
-function daysOf(rows, crew, week, last, haunted) {
+function daysOf(rows, week, last, haunted) {
   const out = [];
   for (let day = firstDay(week); day <= Math.min(last, firstDay(week) + 6); day++) {
-    const there = rows.filter((r) => r.day === day);
-    // La moyenne de ceux qui ont joué le défi ; qui n'a fait que des boss ajoute ses points sans compter dans la
-    // moyenne, pour qu'un boss ne fasse jamais baisser l'équipage. Un joueur seul ne vaut que la moitié.
-    const played = there.filter((r) => r.score > 0).length;
-    const n = haunted ? ghost(haunted, day) : Math.round(there.reduce((a, r) => a + pointsOf(r), 0) / Math.max(2, played));
+    const n = haunted
+      ? haunted.fishers * ghost(haunted.crew, day)
+      : rows.filter((r) => r.day === day).reduce((a, r) => a + pointsOf(r), 0);
     out.push(day === firstDay(week) + 6 ? 2 * n : n);
   }
   return out;
+}
+
+/// Sans rival, le fantôme pêche comme la moitié de l'équipage (deux pêcheurs au moins).
+async function ghostOf(env, crew, rival) {
+  if (rival) return null;
+  const members = await env.DB.prepare('SELECT COUNT(*) AS n FROM crew_members WHERE crew_id = ?').bind(crew).first('n');
+  return { crew, fishers: Math.max(2, Math.round(members / 2)) };
 }
 
 const total = (days) => days.reduce((a, n) => a + n, 0);
@@ -88,7 +92,7 @@ async function pair(env, crew, week) {
 async function settle(env, crew, week, rival) {
   const [mine, theirs] = await Promise.all([rowsOf(env, crew, week), rowsOf(env, rival, week)]);
   const last = firstDay(week) + 6;
-  const a = total(daysOf(mine, crew, week, last)), b = total(daysOf(theirs, rival, week, last, rival ? null : crew));
+  const a = total(daysOf(mine, week, last)), b = total(daysOf(theirs, week, last, await ghostOf(env, crew, rival)));
   const mark = (id, won, score) => env.DB.prepare('UPDATE wars SET won = ?, score = ? WHERE week = ? AND crew_id = ? AND won IS NULL').bind(won ? 1 : 0, score, week, id);
   await env.DB.batch([mark(crew, a > b, a), ...(rival ? [mark(rival, b > a, b)] : [])]);
 }
@@ -115,7 +119,7 @@ async function lastWeek(env, me, crew, week) {
   const played = mine.filter((r) => r.player === me.id).length;
   if (!played) return null;
   const last = firstDay(past) + 6;
-  const a = total(daysOf(mine, crew, past, last)), b = total(daysOf(theirs, row.rival, past, last, row.rival ? null : crew));
+  const a = total(daysOf(mine, past, last)), b = total(daysOf(theirs, past, last, await ghostOf(env, crew, row.rival)));
   return { week: past, won: a > b, mine: a, theirs: b, played, rival: other?.name ?? null };
 }
 
@@ -141,8 +145,8 @@ export async function warView(env, me) {
     crew: shown(mineShown),
     // Absent : l'équipage fantôme.
     rival: shown(theirShown),
-    mine: daysOf(mine, m.crew, week, today),
-    theirs: daysOf(theirs, rival, week, today, rival ? null : m.crew),
+    mine: daysOf(mine, week, today),
+    theirs: daysOf(theirs, week, today, await ghostOf(env, m.crew, rival)),
     players: players(mine),
     rivals: players(theirs),
     trophies,
