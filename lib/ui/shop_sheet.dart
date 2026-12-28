@@ -9,7 +9,7 @@ import '../data/features.dart';
 import '../game/feel.dart';
 import '../state/player.dart';
 import 'cards_sheet.dart';
-import 'fx.dart' show CardFace, drawPendingCards, showBoughtPacks, showCardUpgradePick;
+import 'fx.dart' show CardFace, drawBoughtPacks, drawPendingCards, showCardUpgradePick;
 import 'theme.dart';
 
 /// L'échoppe, payée en écailles : la carte du jour et les paquets, puis les appâts, puis le changeur.
@@ -125,7 +125,7 @@ class _PacksState extends State<_Packs> {
               if (n == 1) {
                 if (player.buyCardPack(p)) drawPendingCards(widget.host, player, Random(), one: true);
               } else {
-                showBoughtPacks(widget.host, player, player.buyCardPacks(p, n, Random()));
+                drawBoughtPacks(widget.host, player, p, n, Random());
               }
             },
           ),
