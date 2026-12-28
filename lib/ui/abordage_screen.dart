@@ -55,7 +55,10 @@ class _WarPageState extends State<_WarPage> {
     try {
       final war = await widget.crew.war();
       if (!mounted) return;
-      setState(() => (_war, _error) = (war, null));
+      setState(() {
+        _war = war;
+        _error = null;
+      });
       if (war.last case final last? when last.week > player.crew.warPaid) await _showEnd(last);
     } on OnlineError catch (e) {
       if (mounted) setState(() => _error = '$e');

@@ -66,7 +66,11 @@ class _CrewListState extends State<CrewList> {
   Future<void> _load() async {
     try {
       final list = await widget.crew.allCrews();
-      if (mounted) setState(() => (_list, _error) = (list, null));
+      if (!mounted) return;
+      setState(() {
+        _list = list;
+        _error = null;
+      });
     } on OnlineError catch (e) {
       if (mounted) setState(() => _error = '$e');
     }
