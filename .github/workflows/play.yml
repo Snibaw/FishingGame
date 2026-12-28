@@ -18,8 +18,8 @@ on:
 
 env:
   # Rien de secret ici : deux identifiants affichés par tool/play_acces.sh. Vides = envoi sauté.
-  GCP_PROJECT_NUMBER: ""
-  GCP_PROJECT_ID: ""
+  GCP_PROJECT_NUMBER: "438304111363"
+  GCP_PROJECT_ID: "fe-play-1798467623"
   # ERROR_IF_IN_REVIEW : ne touche pas à une version en cours d'examen (l'envoi échoue).
   # CANCEL_IN_REVIEW_AND_SUBMIT : la nouvelle remplace celle en examen.
   IN_REVIEW: ERROR_IF_IN_REVIEW
