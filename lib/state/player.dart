@@ -1717,7 +1717,12 @@ class Player extends ChangeNotifier {
 
   /// Espèce recherchée par monde (marquée dans le bestiaire), signalée en plongée.
   final Map<int, String> wantedByWorld = {};
-  String? get wanted => wantedByWorld[world];
+  // Un boss ne se recherche pas (il a son propre rendez-vous) : un ancien choix sur un boss est ignoré.
+  String? get wanted {
+    final id = wantedByWorld[world];
+    return allSpecies.any((s) => s.id == id && !s.boss) ? id : null;
+  }
+
   set wanted(String? id) {
     if (id == null) {
       wantedByWorld.remove(world);

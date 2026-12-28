@@ -736,6 +736,7 @@ class _SpeciesPage extends StatelessWidget {
                   ),
                 ),
               ),
+              if (!s.boss)
               Container(
                 width: double.infinity,
                 color: Sea.cream,
