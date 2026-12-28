@@ -2977,15 +2977,16 @@ class Player extends ChangeNotifier {
     return true;
   }
 
-  /// Achète jusqu'à [n] paquets et les ouvre aussitôt, une carte au hasard par paquet, comme « Tout ouvrir ».
+  /// « Tirer le reste au hasard » après un achat en lot : achète jusqu'à [n] paquets et les ouvre, une carte au
+  /// hasard par paquet. [pending] : le premier est déjà payé et attend son choix.
   /// S'arrête quand il n'y a plus de carte à gagner : rien n'est payé pour rien.
-  ({Map<String, int> got, Set<String> fresh, int scales, int pearls}) buyCardPacks(CardPack p, int n, Random rng) {
+  ({Map<String, int> got, Set<String> fresh, int scales, int pearls}) buyCardPacks(CardPack p, int n, Random rng, {bool pending = false}) {
     final got = <String, int>{};
     final owned = {...cards};
     var bonus = 0;
     final pearlsBefore = pearls;
     _batching = true;
-    for (var i = 0; i < n && !nextPickIsStarter && buyCardPack(p); i++) {
+    for (var i = 0; i < n && !nextPickIsStarter && ((pending && i == 0) || buyCardPack(p)); i++) {
       final choices = drawCardChoice(rng);
       final card = choices.isEmpty ? null : choices[rng.nextInt(choices.length)];
       final before = scales;

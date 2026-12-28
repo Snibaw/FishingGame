@@ -14,7 +14,7 @@ const _big = [
   ['3_arche', '3_volcan', '3_volcan2', '3_monts'],
   ['4_planete', '4_eclipse', '4_nebuleuse', '4_galaxie'],
 ];
-const _small = ['5_grotte', '5_nid', '5_perle', '5_grotte', '5_coffre'];
+const _small = ['5_grotte', '5_perle', '5_coffre', '5_grotte'];
 
 /// [area] : tout l'écran, dans les unités du terrain. Le choix et la place des décors changent à chaque niveau.
 void drawCoopAquarium(Canvas canvas, Rect area, int level, int world, double t) {

@@ -552,8 +552,9 @@ class _LevelUpState extends State<_LevelUp> with TickerProviderStateMixin {
 /// Plus elles sont rares, plus la révélation est spectaculaire. Renvoie la carte choisie.
 /// Pas de retour arrière : il faut choisir une carte.
 /// [onOpenAll] : le joueur a demandé « Tout ouvrir aléatoirement » (le résultat est alors null).
-Future<CardDef?> showCardDraw(BuildContext context, Player player, Random rng, {VoidCallback? onOpenAll}) =>
-    _overlay<CardDef?>(context, PopScope(canPop: false, child: _CardDraw(player, rng, onOpenAll: onOpenAll)));
+/// [pack] et [packs] : le numéro du paquet parmi ceux achetés en lot, pour les enchaîner plus vite.
+Future<CardDef?> showCardDraw(BuildContext context, Player player, Random rng, {VoidCallback? onOpenAll, int pack = 1, int packs = 1}) =>
+    _overlay<CardDef?>(context, PopScope(canPop: false, child: _CardDraw(player, rng, onOpenAll: onOpenAll, pack: pack, packs: packs)));
 
 /// Ouvre au hasard tout ce qui attend, puis montre ce qui a été gagné.
 Future<void> openAllCards(BuildContext context, Player player, Random rng) async {
@@ -563,12 +564,34 @@ Future<void> openAllCards(BuildContext context, Player player, Random rng) async
   await _overlay<void>(context, _AllOpened(player, won.got, won.fresh, scales: won.scales, pearls: won.pearls));
 }
 
-/// Le bilan d'un achat de paquets en lot.
-Future<void> showBoughtPacks(
-    BuildContext context, Player player, ({Map<String, int> got, Set<String> fresh, int scales, int pearls}) won) async {
-  Feel.heavy();
-  Feel.play(Sfx.legendaire);
-  await _overlay<void>(context, _AllOpened(player, won.got, won.fresh, scales: won.scales, pearls: won.pearls));
+/// Achat de [n] paquets : on choisit sa carte paquet après paquet. Chacun est payé juste avant d'être ouvert, donc
+/// fermer le jeu au milieu ne fait rien perdre. « Tirer le reste au hasard » termine d'un coup.
+Future<void> drawBoughtPacks(BuildContext context, Player player, CardPack pack, int n, Random rng) async {
+  player.markSeen(Feature.cartes);
+  for (var i = 0; i < n && context.mounted; i++) {
+    if (!player.buyCardPack(pack)) {
+      noCardNote(context, tr('Plus de carte à gagner : les paquets restants ne sont pas payés.', 'No card left to win: the remaining packs were not charged.'));
+      return;
+    }
+    var rest = false;
+    final card = await showCardDraw(context, player, rng, onOpenAll: () => rest = true, pack: i + 1, packs: n);
+    if (rest) {
+      final won = player.buyCardPacks(pack, n - i, rng, pending: true);
+      Feel.heavy();
+      Feel.play(Sfx.legendaire);
+      if (context.mounted) await _overlay<void>(context, _AllOpened(player, won.got, won.fresh, scales: won.scales, pearls: won.pearls));
+      return;
+    }
+    player.pickCard(card, rng);
+    if (player.lastPickBonusCopy && context.mounted) _bonusCopyNote(context, card);
+  }
+}
+
+void _bonusCopyNote(BuildContext context, CardDef? card) {
+  Feel.play(Sfx.carteRare);
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(tr('Doublon ! Un exemplaire de plus de ${card?.name ?? 'cette carte'}.', 'Duplicate! One more copy of ${card?.name ?? 'this card'}.'))));
 }
 
 /// Tire toutes les cartes en attente par-dessus l'écran courant (Échoppe, Port…), qui reste ouvert ensuite.
@@ -592,12 +615,7 @@ Future<void> drawPendingCards(BuildContext context, Player player, Random rng, {
       return;
     }
     player.pickCard(card, rng);
-    if (player.lastPickBonusCopy && context.mounted) {
-      Feel.play(Sfx.carteRare);
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(tr('Doublon ! Un exemplaire de plus de ${card?.name ?? 'cette carte'}.', 'Duplicate! One more copy of ${card?.name ?? 'this card'}.'))));
-    }
+    if (player.lastPickBonusCopy && context.mounted) _bonusCopyNote(context, card);
   }
   if (empty > 0 && context.mounted) {
     noCardNote(context, tr('Plus aucune carte à obtenir pour l\'instant : +${50 * empty} écailles à la place.', 'No more cards to get for now: +${50 * empty} scales instead.'));
@@ -640,7 +658,8 @@ Future<CardDef?> showCardUpgradePick(BuildContext context, Player player, List<C
 
 class _CardDraw extends StatefulWidget {
   const _CardDraw(this.player, this.rng,
-      {this.preset, this.title, this.subtitle, this.showCopies = false, this.canCancel = false, this.onOpenAll});
+      {this.preset, this.title, this.subtitle, this.showCopies = false, this.canCancel = false, this.onOpenAll, this.pack = 1, this.packs = 1});
+  final int pack, packs;
   final VoidCallback? onOpenAll;
   final Player player;
   final Random rng;
@@ -686,7 +705,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
     choices = widget.preset ?? widget.player.drawCardChoice(widget.rng);
     _pos = 0;
     _buzzed.clear();
-    _deal = AnimationController(vsync: this, duration: Duration(milliseconds: _fanEnd + 600))
+    _deal = AnimationController(vsync: this, duration: Duration(milliseconds: (_fanEnd + 600) ~/ (_bulk ? 2 : 1)))
       ..addListener(_haptics)
       ..forward();
   }
@@ -695,7 +714,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
   // Beaucoup de cartes (doublon au choix) : seules les 7 premières sont distribuées une à une.
   int get _fanEnd => 450 + 140 * min(choices.length, _fanMax);
   static const _fanMax = 7;
-  double get _ms => _deal.value * _deal.duration!.inMilliseconds;
+  double get _ms => _deal.value * (_fanEnd + 600);
   double _riseT(int i) => ((_ms - min(i, _fanMax - 1) * 140) / 480).clamp(0.0, 1.0);
 
   /// Angle d'une carte sur le carrousel. Au-delà de 12 cartes, l'écart reste fixe et on ne dessine
@@ -759,11 +778,13 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
   }
 
   /// Bouton discret : absent au premier choix, et quand il n'y a qu'une carte à ouvrir.
-  bool get _canOpenAll => widget.onOpenAll != null && !starter && widget.player.waitingCards > 1;
+  bool get _bulk => widget.packs > 1;
+  bool get _canOpenAll => widget.onOpenAll != null && !starter && (_bulk ? widget.pack < widget.packs : widget.player.waitingCards > 1);
+  String get _openAllLabel => _bulk ? tr('Tirer le reste au hasard', 'Draw the rest at random') : tr('Tout ouvrir aléatoirement', 'Open all at random');
 
   Future<void> _confirmOpenAll() async {
     Feel.select();
-    final count = widget.player.waitingCards;
+    final count = _bulk ? widget.packs - widget.pack + 1 : widget.player.waitingCards;
     final yes = await showDialog<bool>(
       context: context,
       builder: (d) => Dialog(
@@ -771,10 +792,13 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
         child: WoodPanel(
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(tr('Tout ouvrir aléatoirement ?', 'Open all at random?'),
+            Text(tr('$_openAllLabel ?', '$_openAllLabel?'),
                 textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900)),
             const SizedBox(height: 6),
-            Text(tr('Le hasard choisit à ta place pour les $count cartes en attente.', 'Chance picks for you for all $count waiting cards.'),
+            Text(
+                _bulk
+                    ? tr('Le hasard choisit à ta place pour les $count paquets restants.', 'Chance picks for you for the $count remaining packs.')
+                    : tr('Le hasard choisit à ta place pour les $count cartes en attente.', 'Chance picks for you for all $count waiting cards.'),
                 textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontSize: 14, fontWeight: FontWeight.w700)),
             const SizedBox(height: 14),
             RopeButton(label: tr('Tout ouvrir', 'Open all'), width: 240, height: 48, fontSize: 18, onTap: () => Navigator.pop(d, true)),
@@ -794,7 +818,7 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
     if (!_ready || picked != null || choices.isEmpty) return;
     setState(() => picked = _front);
     Feel.medium();
-    await Future<void>.delayed(const Duration(milliseconds: 650));
+    await Future<void>.delayed(Duration(milliseconds: _bulk ? 300 : 650));
     if (mounted) Navigator.pop(context, choices[picked!]);
   }
 
@@ -880,10 +904,10 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
                       Text(widget.title ?? (starter ? tr('Choisis ta première carte', 'Choose your first card') : tr('Nouvelle carte !', 'New card!')),
                           textAlign: TextAlign.center,
                           style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
-                      if (widget.subtitle != null)
+                      if (widget.subtitle != null || _bulk)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
-                          child: Text(widget.subtitle!,
+                          child: Text(widget.subtitle ?? tr('Paquet ${widget.pack} sur ${widget.packs}', 'Pack ${widget.pack} of ${widget.packs}'),
                               textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFFD166), fontSize: 16, fontWeight: FontWeight.w800)),
                         ),
                       const SizedBox(height: 4),
@@ -930,8 +954,9 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
                       if (_canOpenAll && picked == null && (_ready || n == 0))
                         TextButton(
                           onPressed: _confirmOpenAll,
-                          child: Text(tr('Tout ouvrir aléatoirement', 'Open all at random'),
-                              style: const TextStyle(color: Colors.white38, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                          child: Text(_openAllLabel,
+                              // En lot, le bouton se voit bien : sans lui, il faudrait faire cent choix.
+                              style: TextStyle(color: _bulk ? Sea.gold : Colors.white38, fontSize: _bulk ? 15 : 12.5, fontWeight: FontWeight.w700)),
                         )
                       else
                         const SizedBox(height: 24),
