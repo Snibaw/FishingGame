@@ -23,7 +23,9 @@ en lire « État du jeu » et « Règles à tenir » avant de toucher au gamepla
 - **Lancer la version**, une seule fois, quand le coordinateur dit que tout est fini : modifier `livraison.txt` sur `main`.
   Cela construit ensemble l'APK (Release `build-N`) et le site https://snibawfishing.pages.dev, et envoie la version en
   production sur Google Play (`play.yml`). Dans le même commit, réécrire `play/fr-FR.txt` et `play/en-US.txt` : les
-  nouveautés affichées sur le Play Store, 500 caractères au plus chacune, sans emoji. Le message de ce commit
+  nouveautés affichées sur le Play Store, 500 caractères au plus chacune, sans emoji. Elles couvrent tout depuis la
+  dernière version réellement en ligne chez Google, qui peut être bien plus ancienne que la dernière construite (envoi
+  raté ou examen en cours) : en cas de doute, demander à Romain quel numéro le Play Store propose. Le message de ce commit
   devient les notes de version, lues par les joueurs : l'écrire en français, sur tout ce qui change depuis la dernière
   version (`git log` depuis le dernier changement de `livraison.txt`). Depuis un `main` à jour :
 

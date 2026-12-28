@@ -43,7 +43,7 @@ jobs:
             echo "ok=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # Le code de main (script d'envoi et notes), pas celui de la version envoyée.
+      # Le script d'envoi et les nouveautés (play/) sont ceux de main, pas ceux de la version envoyée.
       - if: steps.acces.outputs.ok == 'true'
         uses: actions/checkout@v4
 
@@ -54,9 +54,6 @@ jobs:
           BUILD: ${{ inputs.build }}
         run: |
           gh release download "build-$BUILD" --pattern Fishing-Evolved-GooglePlay.aab --dir aab
-          # Les notes de cette version-là.
-          git fetch --depth 1 origin "refs/tags/build-$BUILD"
-          rm -rf play && git checkout FETCH_HEAD -- play || echo "::warning::Pas de notes pour cette version."
 
       - name: Connexion à Google
         if: steps.acces.outputs.ok == 'true'
