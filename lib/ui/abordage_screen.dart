@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../data/endgame.dart' show SkinGoal;
 import '../data/boss_stars.dart';
 import '../data/abordage.dart';
+import '../data/endgame.dart' show SkinGoal;
 import '../data/species.dart';
 import '../game/dive_game.dart';
 import '../game/feel.dart';
