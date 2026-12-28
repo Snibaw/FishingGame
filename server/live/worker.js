@@ -214,6 +214,8 @@ export class Room extends DurableObject {
         if (m?.a === 'ok' && this.asked.delete(m.to)) {
           if (m.yes === true && this.hereHelpers.length < MAX_HELPERS) this.helpers.add(m.to);
           this.toWatchers((p) => p.name === m.to, { a: 'joined', ok: this.helpers.has(m.to) });
+        } else if (m?.a === 'retry' && ['ask', 'yes', 'no'].includes(m.s)) {
+          this.toWatchers((p) => this.helpers.has(p.name), e.data);
         } else if (m?.a === 'end') {
           this.toWatchers((p) => this.helpers.has(p.name), e.data);
           this.rewardDive(who, m);

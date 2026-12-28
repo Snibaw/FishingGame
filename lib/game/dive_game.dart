@@ -1939,6 +1939,11 @@ class DiveGame extends FlameGame {
         continue;
       }
       final ex = (hookX - f.x) / (f.len * 0.48), ey = (hookY - f.y) / (f.h * 0.5);
+      // Rescousse : impossible d'esquiver le boss, le combat se lance dès qu'il arrive à notre hauteur.
+      if (stats.helpBoss != null && f.s.boss && f.y <= hookY + 24) {
+        _hookFish(f);
+        break;
+      }
       // En mode fantôme (turbo), on traverse tout : pas d'esquive qui compte.
       if (!_ghost && ex * ex + ey * ey < 3.2) f.grazed = true;
       final big = _powerOn('gros_hamecon');

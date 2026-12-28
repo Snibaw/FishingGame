@@ -54,25 +54,102 @@ class DiveScreen extends StatefulWidget {
 }
 
 class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
-  late final DiveGame game = DiveGame(
-    stats: widget.stats,
-    tutorial: widget.tutorial,
-    reelTutorial: widget.reelTutorial,
-    intro: widget.intro,
-    seed: widget.seed,
-    fixedSea: widget.duel,
-    // Pas de rencontres pendant les premières plongées ni à l'entraînement contre un boss.
-    lively: !widget.tutorial && !widget.duel && widget.boss == null && widget.stats.helpBoss == null,
-    onEnd: (outcome) {
-      _payHelpers(outcome);
+  late DiveGame game = _makeGame();
+  bool _askingRetry = false;
+
+  DiveGame _makeGame({Map<String, Helper>? keepHelpers}) {
+    final g = DiveGame(
+      stats: widget.stats,
+      tutorial: widget.tutorial,
+      reelTutorial: widget.reelTutorial,
+      intro: widget.intro,
+      seed: widget.seed,
+      fixedSea: widget.duel,
+      // Pas de rencontres pendant les premières plongées ni à l'entraînement contre un boss.
+      lively: !widget.tutorial && !widget.duel && widget.boss == null && widget.stats.helpBoss == null,
+      onEnd: _onDiveEnd,
+    )
+      ..bossIntros = true
+      ..rumble = widget.rumble
+      ..grows = widget.grows;
+    g.myName = Online.instance.playerName ?? '';
+    if (keepHelpers != null && keepHelpers.isNotEmpty) {
+      g.helpers.addAll(keepHelpers);
+      g.team = [g.myName, ...g.helpers.keys];
+    }
+    return g;
+  }
+
+  Future<void> _onDiveEnd(DiveOutcome outcome) async {
+    if (widget.stats.helpBoss != null && outcome.boss != null && !outcome.boss!.won && !_askingRetry && mounted) {
+      _askingRetry = true;
+      _cast.tell({'a': 'retry', 's': 'ask'});
+      final retry = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 28),
+            child: Material(
+              color: Colors.transparent,
+              child: Parchment(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(tr('Boss raté !', 'Boss lost!'), textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 20)),
+                  const SizedBox(height: 8),
+                  Text(
+                    tr('Veux-tu relancer le combat avec l\'équipe ?', 'Retry the boss fight with the team?'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w700, fontSize: 15),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(children: [
+                    Expanded(
+                      child: RopeButton(
+                        label: tr('Arrêter', 'Stop'),
+                        height: 46,
+                        fontSize: 16,
+                        color: Sea.coral,
+                        shadow: Sea.coralShadow,
+                        onTap: () => Navigator.of(ctx).pop(false),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: RopeButton(
+                        label: tr('Relancer', 'Retry'),
+                        height: 46,
+                        fontSize: 16,
+                        color: Sea.teal,
+                        shadow: Sea.tealShadow,
+                        onTap: () => Navigator.of(ctx).pop(true),
+                      ),
+                    ),
+                  ]),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
+      _askingRetry = false;
       if (!mounted) return;
-      _surfaced();
-      Navigator.of(context).pop(outcome);
-    },
-  )
-    ..bossIntros = true
-    ..rumble = widget.rumble
-    ..grows = widget.grows;
+      if (retry == true) {
+        final keep = Map<String, Helper>.from(game.helpers);
+        _cast.tell({'a': 'retry', 's': 'yes'});
+        setState(() {
+          _over = false;
+          game = _makeGame(keepHelpers: keep);
+        });
+        game.resendFight();
+        return;
+      }
+      _cast.tell({'a': 'retry', 's': 'no'});
+    }
+    _payHelpers(outcome);
+    if (!mounted) return;
+    _surfaced();
+    Navigator.of(context).pop(outcome);
+  }
 
   @override
   void initState() {
@@ -251,7 +328,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
               onPointerMove: (e) => game.pointerMove(e.localPosition, e.pointer),
               onPointerUp: (e) => game.pointerUp(e.pointer),
               onPointerCancel: (e) => game.pointerUp(e.pointer),
-              child: GameWidget(game: game),
+              child: GameWidget(key: ValueKey(game), game: game),
             ),
           ),
           // Qui me regarde en ce moment, et ses encouragements.

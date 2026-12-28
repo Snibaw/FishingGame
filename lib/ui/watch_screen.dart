@@ -69,6 +69,7 @@ class _WatchScreenState extends State<WatchScreen> {
   List<String> _catches = const [];
   List<String>? _last;
   String? _refused;
+  bool _retryPopup = false;
   late final Timer _clock;
 
   /// Encouragements : le jeu de l'ami sait-il les recevoir, ce que j'ai déjà envoyé pendant cette plongée,
@@ -382,6 +383,7 @@ class _WatchScreenState extends State<WatchScreen> {
           _fight = null;
           _down = false;
           _catches = const [];
+          _retryPopup = false;
         });
         _back();
       // Coupure : le groupe me rend ma place au retour (« joined »), et le combat en cours repart du début.
@@ -393,6 +395,7 @@ class _WatchScreenState extends State<WatchScreen> {
           _asked = false;
           _fight = null;
           _down = false;
+          _retryPopup = false;
         });
       case 'joined':
         // Hors coop on ne fait que regarder : le direct garde pourtant sa place à qui a plongé avec lui sans la rendre.
@@ -418,6 +421,7 @@ class _WatchScreenState extends State<WatchScreen> {
         setState(() {
           _paying = true;
           _paidDive = _dive;
+          _retryPopup = false;
         });
         final room = CoopLobby.instance.room?..busyWith('report');
         crew.doing(MateDoing.menu, what: 'report');
@@ -427,6 +431,18 @@ class _WatchScreenState extends State<WatchScreen> {
           _paying = false;
           _back();
         });
+      case 'retry':
+        switch (m['s']) {
+          case 'ask':
+            setState(() => _retryPopup = true);
+          case 'yes':
+            setState(() {
+              _retryPopup = false;
+              _fight = null;
+            });
+          case 'no':
+            setState(() => _retryPopup = false);
+        }
       case 'crew':
         if (m['points'] case final num points) _earn(tr('+$points XP d\'équipage', '+$points crew XP'));
       case 'no':
@@ -434,6 +450,7 @@ class _WatchScreenState extends State<WatchScreen> {
           _refused = m['text'] as String;
           _game = null;
           _fight = null;
+          _retryPopup = false;
         });
     }
   }
@@ -616,6 +633,32 @@ class _WatchScreenState extends State<WatchScreen> {
             ]),
           ]),
         ),
+        if (_retryPopup)
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {},
+              child: ColoredBox(
+                color: const Color(0x88000000),
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 28),
+                    child: Parchment(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text(tr('Boss raté !', 'Boss lost!'), textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 20)),
+                        const SizedBox(height: 8),
+                        Text(
+                          tr('En attente de ${widget.name} pour relancer…', 'Waiting for ${widget.name} to retry…'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 15),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
       ]),
     );
   }
