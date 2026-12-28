@@ -119,6 +119,80 @@ class CrewSave {
     _giant += giantHit(fish: catches.length, bosses: found[MissionKind.boss]!, depth: depth, record: record);
   }
 
+  // --- Sabordage ---
+
+  int _warDay = 0, _warTries = 0, _warBest = 0;
+
+  /// Les boss battus aujourd'hui, « + » après le nom pour l'Apex : chacun ne compte qu'une fois par jour.
+  final Set<String> _warBosses = {};
+
+  /// La dernière semaine dont le butin est pris.
+  int warPaid = 0;
+
+  void _warRoll([DateTime? now]) {
+    final d = missionDay(now);
+    if (d == _warDay) return;
+    _warDay = d;
+    _warTries = _warBest = 0;
+    _warBosses.clear();
+  }
+
+  int get warTriesLeft {
+    _warRoll();
+    return max(0, warTries - _warTries);
+  }
+
+  int get warBest {
+    _warRoll();
+    return _warBest;
+  }
+
+  int get warBossCount {
+    _warRoll();
+    return _warBosses.length;
+  }
+
+  /// Ce que le serveur doit savoir de ma dernière journée : null s'il n'y a rien.
+  Map<String, int>? get warDayDone => _warBest == 0 && _warBosses.isEmpty ? null : {'d': _warDay, 's': _warBest, 'b': _warBosses.length};
+
+  /// Un essai commence : il est dépensé, même si on abandonne la plongée.
+  bool warStart() {
+    if (warTriesLeft == 0) return false;
+    _warTries++;
+    p._changed();
+    return true;
+  }
+
+  /// Le score d'un essai, rangé sur le jour où il a commencé : minuit a pu passer pendant la plongée.
+  void warResult(int day, int score) {
+    if (day != _warDay || score <= _warBest) return;
+    _warBest = score;
+    p._changed();
+  }
+
+  void noteBossWin(String id, {required bool apex}) {
+    if (level == 0) return;
+    _warRoll();
+    if (_warBosses.add(apex ? '$id+' : id)) p._changed();
+  }
+
+  /// Le butin de la semaine finie, une seule fois.
+  Map<String, int> openWar(int week, {required bool won, required int days}) {
+    if (week <= warPaid) return const {};
+    warPaid = week;
+    final k = (won ? 2 : 1) * min(1.0, days / warFullDays);
+    final gains = {
+      'coin': p.roadGold(warLoot.dives * k),
+      'scale': p.roadScales(warLoot.scales * k),
+      'pearl': p.roadPearls(warLoot.pearls * k),
+      if (p.maxBlackNacreHeld > 0) 'black_nacre': max(3, (p.nacreRecord() * warLoot.nacre * k).round()),
+    };
+    p._gain(gains);
+    if (won && p.canDrawMoreCards) p.bonusCardPicks++;
+    p._changed();
+    return gains;
+  }
+
   // --- Coffre de la semaine ---
 
   int _chestWeek = 0;
@@ -148,6 +222,11 @@ class CrewSave {
         'w': {for (final e in _week.entries) e.key.name: e.value},
         's': toSend.toList(),
         'x': _chestWeek,
+        'sd': _warDay,
+        'st': _warTries,
+        'sb': _warBest,
+        'sx': _warBosses.toList(),
+        'sp': warPaid,
         'g': _giant,
         'gp': giantPaid,
         'gw': giantWins,
@@ -174,6 +253,13 @@ class CrewSave {
       ..clear()
       ..addAll([if (j['s'] case final List<dynamic> l) ...l.whereType<String>()]);
     _chestWeek = whole(j['x']);
+    _warDay = whole(j['sd']);
+    _warTries = whole(j['st']);
+    _warBest = whole(j['sb']);
+    _warBosses
+      ..clear()
+      ..addAll([if (j['sx'] case final List<dynamic> l) ...l.whereType<String>()]);
+    warPaid = whole(j['sp']);
     _giant = whole(j['g']);
     giantPaid = whole(j['gp']);
     giantWins = whole(j['gw']);
