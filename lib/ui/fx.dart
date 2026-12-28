@@ -6,8 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../lang.dart';
 import '../data/cards.dart';
 import '../data/daily.dart';
-import '../data/endgame.dart' show Oath, Voie;
-import 'voie_screen.dart' show voiePortrait;
+import '../data/endgame.dart' show Oath;
 import '../data/features.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
@@ -559,6 +558,14 @@ Future<CardDef?> showCardDraw(BuildContext context, Player player, Random rng, {
 /// Ouvre au hasard tout ce qui attend, puis montre ce qui a été gagné.
 Future<void> openAllCards(BuildContext context, Player player, Random rng) async {
   final won = player.openAllCards(rng);
+  Feel.heavy();
+  Feel.play(Sfx.legendaire);
+  await _overlay<void>(context, _AllOpened(player, won.got, won.fresh, scales: won.scales, pearls: won.pearls));
+}
+
+/// Le bilan d'un achat de paquets en lot.
+Future<void> showBoughtPacks(
+    BuildContext context, Player player, ({Map<String, int> got, Set<String> fresh, int scales, int pearls}) won) async {
   Feel.heavy();
   Feel.play(Sfx.legendaire);
   await _overlay<void>(context, _AllOpened(player, won.got, won.fresh, scales: won.scales, pearls: won.pearls));
@@ -1647,13 +1654,12 @@ class _LivelyCardState extends State<LivelyCard> with SingleTickerProviderStateM
 /// compteur et les bonus apparaissent.
 /// [oaths] : défis tenus pendant le cycle, avec leur rang avant et après.
 Future<void> showAscensionFx(BuildContext context, int ascensions, double mult, double scaleMult,
-        {List<(Oath, int, int)> oaths = const [], Voie? voie}) =>
-    _overlay(context, _AscensionFx(ascensions, mult, scaleMult, oaths, voie));
+        {List<(Oath, int, int)> oaths = const []}) =>
+    _overlay(context, _AscensionFx(ascensions, mult, scaleMult, oaths));
 
 class _AscensionFx extends StatefulWidget {
-  const _AscensionFx(this.count, this.mult, this.scaleMult, this.oaths, this.voie);
+  const _AscensionFx(this.count, this.mult, this.scaleMult, this.oaths);
   final List<(Oath, int, int)> oaths;
-  final Voie? voie;
   final int count;
   final double mult, scaleMult;
 
@@ -1761,22 +1767,13 @@ class _AscensionFxState extends State<_AscensionFx> with TickerProviderStateMixi
                               SizedBox(width: 6),
                               GameIcon('pearl', size: 26),
                             ]),
-                            if (widget.voie case final v?) ...[
-                              const SizedBox(height: 8),
-                              Row(mainAxisSize: MainAxisSize.min, children: [
-                                voiePortrait(v, 36),
-                                const SizedBox(width: 8),
-                                Text(tr('Voie : ${v.label}', 'Path: ${v.label}'),
-                                    style: const TextStyle(color: Color(0xFF0B6C82), fontSize: 17, fontWeight: FontWeight.w900)),
-                              ]),
-                            ],
                             for (final (o, before, after) in widget.oaths) ...[
                               const SizedBox(height: 8),
                               Text(
                                   after > before
                                       ? tr('${o.label} : rang ${Oath.rankNames[after - 1]}, +${o.rankGains.sublist(before, after).fold(0, (a, b) => a + b)}${o.unit} ${o.gain}', '${o.label}: rank ${Oath.rankNames[after - 1]}, +${o.rankGains.sublist(before, after).fold(0, (a, b) => a + b)}${o.unit} ${o.gain}')
                                       : after == Oath.maxRank
-                                          ? tr('${o.label} : rang V déjà gagné. Ton bonus de +${o.rankGains.fold(0, (a, b) => a + b)}${o.unit} ${o.gain} est bien actif.', '${o.label}: rank V already earned. Your +${o.rankGains.fold(0, (a, b) => a + b)}${o.unit} ${o.gain} bonus is active.')
+                                          ? tr('${o.label} : rang V déjà gagné. Ton bonus est bien actif.', '${o.label}: rank V already earned. Your bonus is active.')
                                           : tr('${o.label} tenu, sans nouveau rang', '${o.label} held, no new rank'),
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(color: Color(0xFF7A4DB8), fontSize: 15, fontWeight: FontWeight.w900)),

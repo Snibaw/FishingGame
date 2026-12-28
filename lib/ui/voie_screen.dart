@@ -9,20 +9,20 @@ import '../state/player.dart';
 import 'fx.dart';
 import 'theme.dart';
 
-/// Le choix de la voie, en plein écran. Avec [pearls], c'est le moment de l'ascension ; sans, le cycle a
-/// commencé sans voie. Renvoie null si le joueur referme : rien ne change.
-Future<Voie?> showVoieScreen(BuildContext context, Player player, {int? pearls}) => showGeneralDialog<Voie>(
+/// Le choix de la voie, en plein écran. Avec [must], c'est juste après l'ascension : il faut en prendre une
+/// (« Aucune voie » comprise) ; sans, le cycle a commencé sans voie et on peut remettre à plus tard.
+Future<Voie?> showVoieScreen(BuildContext context, Player player, {bool must = false}) => showGeneralDialog<Voie>(
       context: context,
       barrierDismissible: false,
       barrierColor: Colors.transparent,
       transitionDuration: const Duration(milliseconds: 250),
       transitionBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
-      pageBuilder: (_, _, _) => _VoieScreen(player: player, pearls: pearls),
+      pageBuilder: (_, _, _) => PopScope(canPop: !must, child: _VoieScreen(player: player, must: must)),
     );
 
 /// Un cycle commencé sans voie en prend une.
-Future<void> chooseCyclePath(BuildContext context, Player player) async {
-  final v = await showVoieScreen(context, player);
+Future<void> chooseCyclePath(BuildContext context, Player player, {bool must = false}) async {
+  final v = await showVoieScreen(context, player, must: must);
   if (v != null) player.chooseVoie(v);
 }
 
@@ -34,9 +34,9 @@ Widget voiePortrait(Voie v, double size) => v.image == null
     : Image.asset(v.image!, width: size, height: size, filterQuality: FilterQuality.medium);
 
 class _VoieScreen extends StatefulWidget {
-  const _VoieScreen({required this.player, this.pearls});
+  const _VoieScreen({required this.player, required this.must});
   final Player player;
-  final int? pearls;
+  final bool must;
 
   @override
   State<_VoieScreen> createState() => _VoieScreenState();
@@ -74,8 +74,7 @@ class _VoieScreenState extends State<_VoieScreen> with TickerProviderStateMixin 
 
   @override
   Widget build(BuildContext context) {
-    final ascending = widget.pearls != null;
-    final oaths = Oath.values.where(widget.player.nextOaths.contains).map((o) => o.label).join(', ');
+    final oaths = Oath.values.where(widget.player.oaths.contains).map((o) => o.label).join(', ');
     return Material(
       color: const Color(0xF5061A30),
       child: AnimatedBuilder(
@@ -86,9 +85,7 @@ class _VoieScreenState extends State<_VoieScreen> with TickerProviderStateMixin 
             Positioned.fill(child: CustomPaint(painter: SunburstPainter(_spin.value * 2 * pi * 4, const Color(0xFF3FA7C4), rays: 14))),
             Positioned.fill(
               child: SafeArea(
-                child: ClosablePanel(
-                  onDark: true,
-                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+                child: _frame(
                   child: Column(children: [
                     const SizedBox(height: 40),
                     Text(tr('Choisis ta voie', 'Choose your path'),
@@ -107,20 +104,13 @@ class _VoieScreenState extends State<_VoieScreen> with TickerProviderStateMixin 
                     Opacity(
                       opacity: 1 - out,
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        if (ascending) ...[
-                          Text(
-                              tr('Tu gagnes ${shortNumber(widget.pearls!)} perles. Niveau, or et canne repartent de zéro.',
-                                  'You earn ${shortNumber(widget.pearls!)} pearls. Level, gold and rod start from scratch.'),
+                        if (oaths.isNotEmpty)
+                          Text(tr('Défis du cycle : $oaths', 'Challenges this cycle: $oaths'),
                               textAlign: TextAlign.center,
-                              style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w700)),
-                          if (oaths.isNotEmpty)
-                            Text(tr('Défis du cycle : $oaths', 'Challenges this cycle: $oaths'),
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(color: Color(0xFFD9C2FF), fontSize: 13.5, fontWeight: FontWeight.w800)),
-                        ],
+                              style: const TextStyle(color: Color(0xFFD9C2FF), fontSize: 13.5, fontWeight: FontWeight.w800)),
                         const SizedBox(height: 8),
                         RopeButton(
-                          label: ascending ? tr('Ascension !', 'Ascend!') : tr('Suivre cette voie', 'Follow this path'),
+                          label: tr('Suivre cette voie', 'Follow this path'),
                           width: 280,
                           height: 56,
                           fontSize: 19,
@@ -128,7 +118,7 @@ class _VoieScreenState extends State<_VoieScreen> with TickerProviderStateMixin 
                           shadow: _picked == null ? const Color(0xFF8CA4A9) : Sea.coralShadow,
                           onTap: _picked == null ? null : _confirm,
                         ),
-                        if (!ascending)
+                        if (!widget.must)
                           TextButton(
                               onPressed: () => Navigator.pop(context),
                               child: Text(tr('Plus tard', 'Later'), style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w700))),
@@ -148,6 +138,12 @@ class _VoieScreenState extends State<_VoieScreen> with TickerProviderStateMixin 
         },
       ),
     );
+  }
+
+  /// Le panneau, avec sa croix sauf quand il faut choisir.
+  Widget _frame({required Widget child}) {
+    const padding = EdgeInsets.fromLTRB(14, 8, 14, 8);
+    return widget.must ? Padding(padding: padding, child: child) : ClosablePanel(onDark: true, padding: padding, child: child);
   }
 
   /// Une voie : elle arrive par le côté, l'une après l'autre. Décalage et durée tiennent dans l'animation

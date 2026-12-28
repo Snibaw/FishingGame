@@ -837,11 +837,24 @@ enum Oath {
   static const lightHandSlots = 10;
 
   /// Niveau à atteindre pour chaque rang, le même pour tous les défis et tous les joueurs.
-  static const rankLevels = [100, 250, 600, 1500, 4000];
+  static const rankLevels = [100, 1000, 5000, 25000, 100000];
   static const rankNames = ['I', 'II', 'III', 'IV', 'V'];
   static int get maxRank => rankLevels.length;
-  static const _percent = [10, 15, 25, 40, 75];
-  static const _seconds = [3, 5, 7, 10, 15];
+  static const _percent = [10, 15, 25, 40, 100];
+  static const _seconds = [3, 5, 7, 10, 20];
+
+  /// Les paliers d'avant le format 33 : ce qu'ils ont rapporté reste acquis (voir `Player.oathOld`).
+  static const _oldLevels = [100, 250, 600, 1500, 4000];
+  static const _oldPercent = [10, 15, 25, 40, 75];
+  static const _oldSeconds = [3, 5, 7, 10, 15];
+
+  /// Niveau qu'atteignait l'ancien rang [rank], et bonus total qu'il donnait.
+  static int oldRankLevel(int rank) => _oldLevels[rank.clamp(1, _oldLevels.length) - 1];
+  int oldBonus(int rank) => (this == souffleCourt ? _oldSeconds : _oldPercent).take(rank).fold(0, (a, b) => a + b);
+  int bonusAt(int rank) => rankGains.take(rank).fold(0, (a, b) => a + b);
+
+  /// Niveau des conditions de bateaux (volcan, astral).
+  static const skinLevel = 4000;
 
   /// Ce qu'ajoute chaque rang : des pour cent, ou des secondes pour l'air.
   List<int> get rankGains => this == souffleCourt ? _seconds : _percent;
@@ -862,7 +875,7 @@ enum BoatSkin {
   classique(Tr('Le chalutier', 'The Trawler'), Tr('Le bateau de toujours', 'The good old boat'), SkinGoal.aucun, 0),
   pirate(Tr('Le pirate', 'The Pirate'), Tr('Ramasse 30 succès', 'Collect 30 achievements'), SkinGoal.succes, 30),
   banquise(Tr('La banquise', 'The Ice Floe'), Tr('Fais une ascension avec au moins un défi', 'Ascend once with at least one challenge'), SkinGoal.defi, 1),
-  volcan(Tr('Le volcan', 'The Volcano'), Tr('Monte un défi d\'ascension au rang V', 'Bring one ascension challenge to rank V'), SkinGoal.rangMax, 5),
+  volcan(Tr('Le volcan', 'The Volcano'), Tr('Fais une ascension au niveau 4000 avec un défi', 'Ascend at level 4000 with a challenge on'), SkinGoal.rangMax, Oath.skinLevel),
   astral(Tr('L\'astral', 'The Astral'), Tr('Fais une ascension au niveau 4000 avec les 4 défis à la fois', 'Ascend at level 4000 with all 4 challenges at once'),
       SkinGoal.quatreDefis, 4000),
   equipage(Tr('Le navire d\'équipage', 'The Crew Ship'), Tr('Atteins le niveau 10 avec un équipage', 'Reach level 10 with a crew'), SkinGoal.equipage, crewBoatLevel),

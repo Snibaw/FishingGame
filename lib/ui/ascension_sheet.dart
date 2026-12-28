@@ -174,7 +174,7 @@ class _Ascension extends StatelessWidget {
                     label: tr('Choisir ma voie', 'Choose my path'), width: 240, height: 50, fontSize: 17, onTap: () => chooseCyclePath(context, p)),
               ),
             ],
-            _Title(tr('En partant, tu choisis ta voie', 'You choose your path as you leave'), _path, Icons.alt_route_rounded),
+            _Title(tr('Une fois monté, tu choisis ta voie', 'Once up, you choose your path'), _path, Icons.alt_route_rounded),
             Row(children: [
               for (final v in Voie.values)
                 Expanded(
@@ -217,19 +217,17 @@ class _Ascension extends StatelessWidget {
             color: ready ? Sea.coral : const Color(0xFFAFC3C7),
             shadow: ready ? Sea.coralShadow : const Color(0xFF8CA4A9),
             trailing: ready ? null : const Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.lock_rounded, color: Colors.white, size: 22)),
-            onTap: ready ? () => _leave(context, pearls) : null,
+            onTap: ready ? () => _leave(context) : null,
           ),
         ),
       ),
     ]);
   }
 
-  /// Le choix de la voie, puis une dernière question qui rappelle ce qu'on perd. Fermer l'un ou l'autre annule.
-  Future<void> _leave(BuildContext context, int pearls) async {
-    final voie = await showVoieScreen(context, player, pearls: pearls);
-    if (voie == null || !context.mounted) return;
+  /// Une dernière question qui rappelle ce qu'on perd. La voie se choisit une fois monté.
+  Future<void> _leave(BuildContext context) async {
     if (!await _confirmAscension(context, player) || !context.mounted) return;
-    player.ascend(path: voie);
+    player.ascend();
     Navigator.pop(context, true);
   }
 }
@@ -469,7 +467,7 @@ class _Ranks extends StatelessWidget {
               child: Column(children: [
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(tr('Niv. ${Oath.rankLevels[i]}', 'Lv. ${Oath.rankLevels[i]}'),
+                  child: Text(tr('Niv. ${shortNumber(Oath.rankLevels[i])}', 'Lv. ${shortNumber(Oath.rankLevels[i])}'),
                       style: TextStyle(color: i < rank ? const Color(0xDDFFFFFF) : Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 12)),
                 ),
                 Text('+${oath.rankGains[i]}${oath.unit}',
@@ -479,6 +477,34 @@ class _Ranks extends StatelessWidget {
           ),
         ],
       ]);
+}
+
+/// Cocher un défi dont tous les rangs sont gagnés : la contrainte sans la récompense.
+Future<bool> _confirmMaxed(BuildContext context, Player p, Oath oath) async {
+  final sure = await showPanel<bool>(
+    context,
+    (d) => [
+      Text(tr('Récompenses déjà au maximum', 'Rewards already maxed'),
+          textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 20)),
+      const SizedBox(height: 10),
+      Text(
+          tr('Tu as les cinq rangs de « ${oath.label} ». Le cocher ajoute sa contrainte, sans nouveau bonus.',
+              'You have all five ranks of “${oath.label}”. Turning it on adds its handicap with no new bonus.'),
+          textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w700, fontSize: 15)),
+      if (p.allOathsLevel < Oath.skinLevel) ...[
+        const SizedBox(height: 8),
+        Text(
+            tr('Il compte toujours pour le bateau astral (les 4 défis, niveau ${Oath.skinLevel}).',
+                'It still counts for the Astral boat (all 4 challenges, level ${Oath.skinLevel}).'),
+            textAlign: TextAlign.center, style: const TextStyle(color: _violet, fontWeight: FontWeight.w800, fontSize: 13.5)),
+      ],
+      const SizedBox(height: 14),
+      RopeButton(label: tr('Ne pas le cocher', 'Leave it off'), width: 230, height: 52, fontSize: 18, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => Navigator.pop(d, false)),
+      const SizedBox(height: 10),
+      RopeButton(label: tr('Le cocher quand même', 'Turn it on anyway'), width: 230, height: 48, fontSize: 16, color: Sea.coral, shadow: Sea.coralShadow, onTap: () => Navigator.pop(d, true)),
+    ],
+  );
+  return sure == true;
 }
 
 /// Un défi en cours : le rang visé, et le bouton pour abandonner.
@@ -528,8 +554,10 @@ class _OathTile extends StatelessWidget {
     final on = player.nextOaths.contains(oath);
     final bonus = player.oathBonus(oath);
     return GestureDetector(
-      onTap: () {
+      onTap: () async {
         Feel.select();
+        // Plus rien à gagner : on le dit avant de cocher.
+        if (!on && player.oathRankOf(oath) == Oath.maxRank && !await _confirmMaxed(context, player, oath)) return;
         player.toggleNextOath(oath);
       },
       child: Container(

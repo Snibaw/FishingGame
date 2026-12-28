@@ -208,7 +208,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 32;
+  static const saveFormat = 33;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -476,6 +476,11 @@ class Player extends ChangeNotifier {
   final List<int> maxGoldByWorld = List<int>.filled(4, 0);
   int maxScalesHeld = 0;
 
+  /// Le plus d'écailles détenues pendant l'ascension en cours : les prix des paquets et des appâts le suivent,
+  /// pour qu'un achat ne les fasse pas baisser.
+  int cycleMaxScales = 0;
+  int get _priceScales => cycleMaxScales = max(cycleMaxScales, scales);
+
   /// Or venu du changeur et encore en poche, par monde : il ne compte pas dans le record qui fixe le cours
   /// (sinon, vendre des écailles ferait monter le cours tout seul).
   final List<int> exchangedGold = List<int>.filled(4, 0);
@@ -501,6 +506,7 @@ class Player extends ChangeNotifier {
   }
 
   void _syncExchangerRecords() {
+    cycleMaxScales = max(cycleMaxScales, scales);
     var scalesUp = false;
     if (scales > maxScalesHeld) {
       maxScalesHeld = scales;
@@ -791,6 +797,7 @@ class Player extends ChangeNotifier {
     }
     // Défis tenus jusqu'au bout : le niveau atteint donne son rang à chacun.
     lastOathResults = [for (final o in oaths) (o, oathRankOf(o), max(oathRankOf(o), Oath.rankAt(level)))];
+    if (oaths.isNotEmpty) oathBestLevel = max(oathBestLevel, level);
     for (final (o, _, after) in lastOathResults) {
       oathRanks[o] = after;
     }
@@ -798,7 +805,7 @@ class Player extends ChangeNotifier {
     if (oaths.length == Oath.values.length) allOathsLevel = max(allOathsLevel, level);
     oaths = nextOaths;
     nextOaths = {};
-    voie = path ?? nextVoie;
+    voie = path;
     nextVoie = null;
     ascensions++;
     final leftover = max(0, pendingCardPicks);
@@ -851,12 +858,14 @@ class Player extends ChangeNotifier {
     // +2 emplacements de cartes : on les remplit tout de suite. Sauf « Main légère », qui n'en laisse que dix.
     oaths.contains(Oath.mainLegere) ? _startLightHand() : _endLightHand();
     _autoEquip();
+    // Le prix des paquets repart des écailles qu'on emporte.
+    cycleMaxScales = 0;
     _changed();
   }
 
   // --- Voie du cycle ---
 
-  /// La voie suivie pendant ce cycle (null : pas encore choisie). Elle se choisit en faisant l'ascension ;
+  /// La voie suivie pendant ce cycle (null : pas encore choisie). Elle se choisit juste après l'ascension ;
   /// [nextVoie] est celle qu'une ancienne version laissait cocher à l'avance.
   Voie? voie, nextVoie;
 
@@ -2323,12 +2332,23 @@ class Player extends ChangeNotifier {
   /// Plus haut niveau d'une ascension faite avec les quatre défis à la fois (bateau astral).
   int allOathsLevel = 0;
 
+  /// Plus haut niveau d'une ascension faite avec au moins un défi (bateau volcan).
+  int oathBestLevel = 0;
+
+  /// Rangs gagnés avec les anciens paliers (100 à 4000) : leur bonus reste acquis.
+  final Map<Oath, int> oathOld = {};
+
   /// Réussites d'avant les rangs (+10 % ou +3 s chacune) : elles restent acquises, en plus des rangs.
   final Map<Oath, int> oathLegacy = {};
 
   /// Bonus permanent d'un défi, tous rangs compris (en % ou en secondes d'air).
-  int oathBonus(Oath o) =>
-      o.rankGains.take(oathRankOf(o)).fold(0, (a, b) => a + b) + (oathLegacy[o] ?? 0) * (o == Oath.souffleCourt ? 3 : 10);
+  int oathBonus(Oath o) {
+    final old = oathOld[o] ?? 0;
+    // Ce que l'ancien rang donnait de plus que le palier où il tombe aujourd'hui.
+    final kept = old == 0 ? 0 : max(0, o.oldBonus(old) - o.bonusAt(Oath.rankAt(Oath.oldRankLevel(old))));
+    return o.bonusAt(oathRankOf(o)) + kept + (oathLegacy[o] ?? 0) * (o == Oath.souffleCourt ? 3 : 10);
+  }
+
   static const oathMinAscension = 3;
 
   /// Les parties d'avant le format 9 n'ont qu'un défi, écrit seul (ou null) au lieu d'une liste.
@@ -2425,7 +2445,7 @@ class Player extends ChangeNotifier {
         SkinGoal.aucun => 0,
         SkinGoal.succes => achClaimed.length,
         SkinGoal.defi => oathCycles,
-        SkinGoal.rangMax => oathRanks.values.fold(0, max),
+        SkinGoal.rangMax => oathBestLevel,
         SkinGoal.quatreDefis => allOathsLevel,
         SkinGoal.equipage => crew.best,
         SkinGoal.region => zoneCollections.length,
@@ -2892,7 +2912,8 @@ class Player extends ChangeNotifier {
 
   /// Prix de base jusqu'à 10 000 écailles, puis + un pourcentage du surplus arrondi au chiffre rond.
   int packPrice(CardPack p) {
-    final excess = scales > packScaleThreshold ? scales - packScaleThreshold : 0;
+    final held = _priceScales;
+    final excess = held > packScaleThreshold ? held - packScaleThreshold : 0;
     if (excess <= 0) return p.basePrice;
     final pct = switch (p) {
       CardPack.surprise => 0.02,
@@ -2906,7 +2927,8 @@ class Player extends ChangeNotifier {
 
   /// Prix d'un appât : base jusqu'à 10 000 écailles, puis +1 % du surplus arrondi au chiffre rond.
   int baitPrice(Bait b) {
-    final excess = scales > packScaleThreshold ? scales - packScaleThreshold : 0;
+    final held = _priceScales;
+    final excess = held > packScaleThreshold ? held - packScaleThreshold : 0;
     if (excess <= 0) return b.price;
     return roundNiceScalePrice(b.price + excess * 0.01);
   }
@@ -2931,6 +2953,27 @@ class Player extends ChangeNotifier {
     packMins.insert(0, min);
     _changed();
     return true;
+  }
+
+  /// Achète jusqu'à [n] paquets et les ouvre aussitôt, une carte au hasard par paquet, comme « Tout ouvrir ».
+  /// S'arrête quand il n'y a plus de carte à gagner : rien n'est payé pour rien.
+  ({Map<String, int> got, Set<String> fresh, int scales, int pearls}) buyCardPacks(CardPack p, int n, Random rng) {
+    final got = <String, int>{};
+    final owned = {...cards};
+    var bonus = 0;
+    final pearlsBefore = pearls;
+    _batching = true;
+    for (var i = 0; i < n && !nextPickIsStarter && buyCardPack(p); i++) {
+      final choices = drawCardChoice(rng);
+      final card = choices.isEmpty ? null : choices[rng.nextInt(choices.length)];
+      final before = scales;
+      pickCard(card, rng);
+      bonus += scales - before;
+      if (card != null) got[card.id] = (got[card.id] ?? 0) + (lastPickBonusCopy ? 2 : 1);
+    }
+    _batching = false;
+    _changed();
+    return (got: got, fresh: got.keys.toSet().difference(owned), scales: bonus, pearls: pearls - pearlsBefore);
   }
 
   /// Paquets achetés depuis la dernière légendaire (paquets de marins exclus).
@@ -3078,7 +3121,9 @@ class Player extends ChangeNotifier {
         AchMetric.mutations => completionSpecies().fold<int>(
             0, (n, s) => n + Mutation.values.skip(1).where((m) => bestiary[s.id]?.mutations.contains(m.name) ?? false).length),
         AchMetric.etoilesBoss => [for (var w = 0; w < 4; w++) bossStarsOf(w).$1].fold<int>(0, (a, b) => a + b),
-        AchMetric.defis => Oath.values.fold<int>(0, (n, o) => n + oathRankOf(o)),
+        AchMetric.defis => Oath.values.every((o) => (oathOld[o] ?? 0) >= Oath.maxRank)
+            ? Oath.values.length * Oath.maxRank
+            : Oath.values.fold<int>(0, (n, o) => n + oathRankOf(o)),
         AchMetric.aquarium => aquariumLevels.fold<int>(0, (n, l) => n + l),
         AchMetric.monuments => Monument.values.fold<int>(0, (n, m) => n + monumentLevel(m)),
         AchMetric.constellations => constellationStars,
@@ -3829,6 +3874,7 @@ class Player extends ChangeNotifier {
         'exBuys': exchangerBuys,
         'exMaxGold': maxGoldByWorld,
         'exMaxScales': maxScalesHeld,
+        'cyMaxS': cycleMaxScales,
         'exSold': exchangedGold,
         'exMaxNacre': maxBlackNacreHeld,
         'exMaxPearls': maxPearlsHeld,
@@ -3856,6 +3902,8 @@ class Player extends ChangeNotifier {
         'oathRanks': {for (final e in oathRanks.entries) e.key.name: e.value},
         'oathCycles': oathCycles,
         'oathAll': allOathsLevel,
+        'oathBest': oathBestLevel,
+        'oathOld': {for (final e in oathOld.entries) e.key.name: e.value},
         'oathWins': {for (final e in oathLegacy.entries) e.key.name: e.value},
         'week': {'k': _weeklyKey, 'b': _weeklyBest, 'm': _weeklyMedals, 'g': weeklyGolds},
         'skin': boatSkin.name,
@@ -4058,6 +4106,7 @@ class Player extends ChangeNotifier {
       maxGoldByWorld[i] = max(saved, wallet);
     }
     maxScalesHeld = max(j['exMaxScales'] as int? ?? 0, scales);
+    cycleMaxScales = max(j['cyMaxS'] as int? ?? 0, scales);
     _readInts(j['exSold'], exchangedGold);
     _readInts(j['cyBestG'], cycleBestGold);
     _readInts(j['cyBestS'], cycleBestScales);
@@ -4144,6 +4193,7 @@ class Player extends ChangeNotifier {
     if (startDepthForbidden) startDepth = 0;
     oathLegacy.clear();
     oathRanks.clear();
+    oathOld.clear();
     (j['oathRanks'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
       final o = Oath.byName(k);
       if (o != null) oathRanks[o] = v as int;
@@ -4154,8 +4204,25 @@ class Player extends ChangeNotifier {
     });
     oathCycles = j['oathCycles'] as int? ?? oathLegacy.values.fold<int>(0, (a, b) => a + b);
     // Avant le format 11, le bateau astral se gagnait avec les quatre défis au rang V : qui l'avait le garde.
+    // Avant le format 33, les rangs allaient de 100 à 4000 : ils sont replacés sur les nouveaux paliers.
+    final old = j['oathOld'] as Map<String, dynamic>?;
+    if (old == null) {
+      for (final o in oathRanks.keys.toList()) {
+        final rank = oathRanks[o]!;
+        if (rank <= 0) continue;
+        oathOld[o] = rank;
+        oathRanks[o] = Oath.rankAt(Oath.oldRankLevel(rank));
+      }
+    } else {
+      old.forEach((k, v) {
+        final o = Oath.byName(k);
+        if (o != null) oathOld[o] = v as int;
+      });
+    }
     allOathsLevel = j['oathAll'] as int? ??
-        (Oath.values.every((o) => oathRankOf(o) >= Oath.maxRank) ? Oath.rankLevels.last : 0);
+        (Oath.values.every((o) => (oathOld[o] ?? 0) >= 5) ? Oath.skinLevel : 0);
+    oathBestLevel = max(j['oathBest'] as int? ?? 0, allOathsLevel);
+    if (oathOld.values.any((r) => r >= 5)) oathBestLevel = max(oathBestLevel, Oath.skinLevel);
     final week = j['week'] as Map<String, dynamic>?;
     _weeklyKey = week?['k'] as String? ?? '';
     _weeklyBest = week?['b'] as int? ?? 0;

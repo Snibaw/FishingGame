@@ -9,7 +9,7 @@ import '../data/features.dart';
 import '../game/feel.dart';
 import '../state/player.dart';
 import 'cards_sheet.dart';
-import 'fx.dart' show CardFace, drawPendingCards, showCardUpgradePick;
+import 'fx.dart' show CardFace, drawPendingCards, showBoughtPacks, showCardUpgradePick;
 import 'theme.dart';
 
 /// L'échoppe, payée en écailles : la carte du jour et les paquets, puis les appâts, puis le changeur.
@@ -43,19 +43,7 @@ Future<void> showShopSheet(BuildContext context, Player player) {
                 if (player.canDrawMoreCards) ...[
                   _Section(tr('Paquets de cartes', 'Card packs')),
                   _PityBar(player: player),
-                  _pairs([
-                    for (final p in packs)
-                      _PackTile(
-                        pack: p,
-                        price: player.packPrice(p),
-                        enabled: player.scales >= player.packPrice(p),
-                        onBuy: () {
-                          Feel.play(Sfx.coffre);
-                          // Le tirage s'ouvre par-dessus l'échoppe, qui reste ouverte ensuite.
-                          if (player.buyCardPack(p)) drawPendingCards(ctx, player, Random(), one: true);
-                        },
-                      ),
-                  ]),
+                  _Packs(player: player, packs: packs, host: ctx),
                 ] else
                   Padding(
                     padding: EdgeInsets.all(12),
@@ -76,6 +64,74 @@ Future<void> showShopSheet(BuildContext context, Player player) {
       ),
     ),
   );
+}
+
+/// Les paquets, achetés par 1, 10 ou 100.
+class _Packs extends StatefulWidget {
+  const _Packs({required this.player, required this.packs, required this.host});
+  final Player player;
+
+  /// L'échoppe : elle reste là quand les paquets disparaissent (plus de carte à tirer).
+  final BuildContext host;
+  final List<CardPack> packs;
+
+  @override
+  State<_Packs> createState() => _PacksState();
+}
+
+class _PacksState extends State<_Packs> {
+  int _n = 1;
+
+  @override
+  Widget build(BuildContext context) {
+    final player = widget.player;
+    // Avant la toute première carte, on tire un paquet à la fois.
+    final n = player.nextPickIsStarter ? 1 : _n;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        for (final q in const [1, 10, 100]) ...[
+          if (q > 1) const SizedBox(width: 8),
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                Feel.select();
+                setState(() => _n = q);
+              },
+              child: Container(
+                height: 38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: n == q ? Sea.coral : Sea.cream,
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(color: n == q ? Sea.coralShadow : Sea.border, width: 2),
+                ),
+                child: Text('×$q', style: TextStyle(color: n == q ? Colors.white : Sea.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+              ),
+            ),
+          ),
+        ],
+      ]),
+      const SizedBox(height: 10),
+      _pairs([
+        for (final p in widget.packs)
+          _PackTile(
+            pack: p,
+            price: player.packPrice(p) * n,
+            enabled: player.scales >= player.packPrice(p) * n,
+            onBuy: () {
+              Feel.play(Sfx.coffre);
+              // Le tirage s'ouvre par-dessus l'échoppe, qui reste ouverte ensuite.
+              if (n == 1) {
+                if (player.buyCardPack(p)) drawPendingCards(widget.host, player, Random(), one: true);
+              } else {
+                showBoughtPacks(widget.host, player, player.buyCardPacks(p, n, Random()));
+              }
+            },
+          ),
+      ]),
+    ]);
+  }
 }
 
 /// Tuiles deux par deux, de même hauteur sur une ligne.

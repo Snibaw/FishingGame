@@ -124,7 +124,7 @@ void main() {
   });
 
   test('défis : le niveau atteint donne le rang, plusieurs d\'un coup, et un rang gagné ne se perd pas', () {
-    final p = playerAt(600)..oaths = {Oath.plein};
+    final p = playerAt(5000)..oaths = {Oath.plein};
     p.ascend();
     expect(p.lastOathResults, [(Oath.plein, 0, 3)]);
     expect(p.oathBonus(Oath.plein), 10 + 15 + 25);
@@ -181,8 +181,8 @@ void main() {
     expect(again.nextOaths, {Oath.plein, Oath.mainsNues});
 
     p.ascend();
-    expect(p.lastOathResults, [for (final o in p.oathRanks.keys) (o, 0, 2)]);
-    expect(p.oathRanks, {for (final o in Oath.values) o: 2});
+    expect(p.lastOathResults, [for (final o in p.oathRanks.keys) (o, 0, 1)]);
+    expect(p.oathRanks, {for (final o in Oath.values) o: 1});
     expect(p.oathCycles, 1);
     expect(p.oaths, {Oath.plein, Oath.mainsNues});
     expect(p.nextOaths, isEmpty);
@@ -205,6 +205,18 @@ void main() {
     expect(p.oathCycles, 3);
   });
 
+  test('défis : les rangs des anciens paliers gardent leur bonus', () async {
+    final j = jsonDecode(playerAt(20).exportSave()) as Map<String, dynamic>..remove('oathOld');
+    j['oathRanks'] = {'plein': 5, 'mainsNues': 3};
+    final p = Player();
+    expect(await p.importSave(jsonEncode(j)), isTrue);
+    expect(p.oathRankOf(Oath.plein), 2);
+    expect(p.oathBonus(Oath.plein), Oath.plein.oldBonus(5));
+    expect(p.oathRankOf(Oath.mainsNues), 1);
+    expect(p.oathBonus(Oath.mainsNues), Oath.mainsNues.oldBonus(3));
+    expect(p.skinUnlocked(BoatSkin.volcan), isTrue);
+  });
+
   test('plongée de la semaine : chaque médaille n\'est payée qu\'une fois', () {
     final p = playerAt(12)..ascensions = 1;
     expect(p.recordWeekly(weeklyMedalPoints[0]), [0]);
@@ -223,9 +235,9 @@ void main() {
       ..oathCycles = 1
       ..wearSkin(BoatSkin.banquise);
     expect(p.boatSkin, BoatSkin.banquise);
-    p.oathRanks[Oath.plein] = 4;
+    p.oathBestLevel = Oath.skinLevel - 1;
     expect(p.skinUnlocked(BoatSkin.volcan), isFalse);
-    p.oathRanks[Oath.plein] = 5;
+    p.oathBestLevel = Oath.skinLevel;
     expect(p.skinUnlocked(BoatSkin.volcan), isTrue);
     expect(p.skinUnlocked(BoatSkin.astral), isFalse);
   });
@@ -251,7 +263,9 @@ void main() {
     expect(again.skinUnlocked(BoatSkin.astral), isTrue);
 
     // Partie d'avant : quatre rangs V gagnés un par un. L'avoir au complet suffit, trois ne suffisent pas.
-    final j = jsonDecode(playerAt(20).exportSave()) as Map<String, dynamic>..remove('oathAll');
+    final j = jsonDecode(playerAt(20).exportSave()) as Map<String, dynamic>
+      ..remove('oathAll')
+      ..remove('oathOld');
     for (final (ranks, kept) in [(Oath.values, true), (Oath.values.take(3), false)]) {
       j['oathRanks'] = {for (final o in ranks) o.name: 5};
       expect(await again.importSave(jsonEncode(j)), isTrue);

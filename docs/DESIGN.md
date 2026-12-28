@@ -138,14 +138,14 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Voies (`Voie` de `lib/data/endgame.dart`) :** Marchand (or des poissons et nacre noire ×3 ; -30 % d'écailles et d'air,
   pas de départ différé), Explorateur (XP ×2, +25 % d'air, descente plus rapide ; -50 % d'or et d'écailles, -30 % de
   poissons), Chasseur (hameçons ×2, mini-jeux 10 % plus lents hors Apex, +50 % de variantes ; -50 % d'XP
-  et d'or) ou aucune. Bonus et malus ne portent que sur la plongée. Choisie en faisant l'ascension sur un écran plein et
-  animé (`lib/ui/voie_screen.dart`), qui sert de confirmation ; elle dure tout le cycle. Un cycle commencé sans voie en
+  et d'or) ou aucune. Bonus et malus ne portent que sur la plongée. Choisie juste après l'ascension sur un écran plein et
+  animé (`lib/ui/voie_screen.dart`) ; elle dure tout le cycle. Un cycle commencé sans voie en
   prend une plus tard (proposée au lancement, « Plus tard » possible). Les défis se cochent avant, sur l'écran d'ascension.
 - **Bathyscaphe obligatoire :** pour passer de 19 à 20, 24 à 25, 29 à 30 et 34 à 35 ascensions, il faut le
   bathyscaphe au niveau 1, 2, 3 puis 4 (achetable dès 15, 20, 25, 30), pour éviter d'enchaîner les ascensions. Les ascensions déjà faites restent acquises. Tout ce qu'il coûte
   doit donc pouvoir s'obtenir sans ascension.
 - **Défis d'ascension (dès la troisième) :** une à quatre contraintes au choix, cumulées pour tout un cycle (sans pouvoirs, 30 % d'air en moins
-  sans départ différé, jeu 1,3 fois plus vite, 10 cartes). Le niveau atteint donne son rang à chaque défi : 100, 250, 600, 1500, 4000.
+  sans départ différé, jeu 1,3 fois plus vite, 10 cartes). Le niveau atteint donne son rang à chaque défi : 100, 1 000, 5 000, 25 000, 100 000 (les bonus gagnés avec les anciens paliers restent acquis).
   Un cycle peut valider plusieurs rangs, et chaque rang ajoute un bonus permanent.
 - **Plongée de la semaine :** même mer et même canne pour tous, trois médailles.
 - **Premier but (26/12) :** à la première plongée au niveau 2, une courte scène montre l'ombre du crabe géant au fond. Ensuite,
@@ -169,7 +169,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Récompenses en part du record (27/12, Romain) :** jamais moins que les montants fixes. Succès « 100 % » : 2 à 10 % du record
   d'écailles et de perles (`share`). Découverte d'une espèce : au moins un quart de la meilleure plongée du cycle en or et
   0,2 % du record d'écailles (25 au moins) ; coffre d'une région : au moins 2 %. La fiche du bestiaire montre les 5 mutations, eues ou non.
-- **Apparences du bateau :** 30 succès, une ascension avec au moins un défi, un défi au rang V, les quatre à la fois au niveau 4000.
+- **Apparences du bateau :** 30 succès, une ascension avec au moins un défi, une au niveau 4000 avec un défi, puis avec les quatre à la fois.
   Jamais vendues.
 - **Profondeurs :** 4000 m. Boss normaux jusqu'à 2000 m, engloutis en dessous ; fosse à 1200 m, grands fonds à 2000 m
   (`trenchDepth`, `abyssDepth`). Un boss se classe par son rang (`bossRank`), jamais par sa profondeur.
