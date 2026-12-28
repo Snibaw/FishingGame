@@ -169,12 +169,7 @@ class _BoatCard extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             onTap: owned == null || !player.boatReady(owned)
                 ? null
-                : () {
-                    final haul = player.collectBoat(owned);
-                    Feel.play(Sfx.pieces);
-                    Feel.medium();
-                    if (!haul.isEmpty) flyHaul(scene, haul, player);
-                  },
+                : () => _collect(scene, player, owned),
             child: Stack(fit: StackFit.expand, children: [
               CustomPaint(
                 painter: _QuayPainter(misty: misty),
@@ -262,6 +257,14 @@ class _QuayPainter extends CustomPainter {
   bool shouldRepaint(_QuayPainter old) => old.misty != misty || old.front != front;
 }
 
+/// Vide la cale d'un bateau : l'or et les écailles s'envolent depuis [context].
+void _collect(BuildContext context, Player player, Boat boat) {
+  final haul = player.collectBoat(boat);
+  Feel.play(Sfx.pieces);
+  Feel.medium();
+  if (!haul.isEmpty) flyHaul(context, haul, player);
+}
+
 /// La cale, puis le marin, « Améliorer » et « Excursion ». Les places sont fixes : tout reste aligné d'une carte à l'autre.
 class _OwnedBoat extends StatelessWidget {
   const _OwnedBoat({required this.player, required this.boat});
@@ -277,7 +280,14 @@ class _OwnedBoat extends StatelessWidget {
     final away = b.excursion != null && b.away();
     final back = b.excursion != null && !away;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _HoldBar(player: player, boat: b),
+      // La toucher récolte aussi, comme le bateau.
+      Builder(
+        builder: (bar) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: player.boatReady(b) ? () => _collect(bar, player, b) : null,
+          child: _HoldBar(player: player, boat: b),
+        ),
+      ),
       const SizedBox(height: 10),
       SizedBox(
         height: _sailor,

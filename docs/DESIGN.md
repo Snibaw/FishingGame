@@ -260,7 +260,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   (au lieu de 5, 3), et les perles de tous les 5 niveaux sont divisées par trois.
 - **Fanions du port :** bronze, argent, or selon le total des niveaux d'un lieu (10, 60, 150 : table `TownFlag`).
 - **Au quai :** le joueur ne choisit pas la région d'un bateau, il va de lui-même là où le poisson paie le plus. Toucher le
-  bateau vide sa cale ; la tête du marin ouvre le choix du marin.
+  bateau ou sa cale la vide ; la tête du marin ouvre le choix du marin.
 - **Cales :** 2 h au départ, 12 h seulement pour le bateau le plus avancé au niveau maximum.
 - **Port (`lib/data/town.dart`, `lib/state/town.dart`, `lib/ui/town.dart`) :** une ville de dix lieux, ouverts par le
   niveau puis par les ascensions, plus le podium des boss. L'ancien Domaine y est : monuments, constellations et
