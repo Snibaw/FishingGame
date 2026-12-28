@@ -331,7 +331,7 @@ class _CrewsButton extends StatelessWidget {
             height: 48,
             alignment: Alignment.center,
             decoration: BoxDecoration(color: Sea.cream, shape: BoxShape.circle, border: Border.all(color: Sea.teal, width: 3), boxShadow: const [BoxShadow(color: Sea.tealShadow, offset: Offset(0, 3))]),
-            child: const GameIcon('globe', size: 32),
+            child: const GameIcon('crew', size: 34),
           ),
           const SizedBox(height: 4),
           Text(tr('Équipages', 'Crews'), style: gameText(11, Sea.title)),
