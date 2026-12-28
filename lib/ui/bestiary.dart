@@ -15,6 +15,7 @@ import 'mastery_sheet.dart';
 import 'road.dart' show showChestOpening;
 import 'boss_book.dart';
 import 'coach.dart';
+import 'firsts.dart';
 import 'sheets.dart' show FishIcon;
 import 'theme.dart';
 
@@ -843,6 +844,7 @@ class _SpeciesPage extends StatelessWidget {
           const SizedBox(width: 8),
           fact('coin', tr('Prix moyen', 'Average price'), shortNumber(max(1, (ownGold(s) * goldCurve(s)).round()))),
         ]),
+        if (s.id != skeletonId) FirstLine(species: s),
         const SizedBox(height: 10),
         Text(
           s.id == skeletonId

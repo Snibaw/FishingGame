@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'bubble_line.dart';
+import 'firsts.dart';
 import 'endgame_sheets.dart' show showBathyscapheSheet;
 import '../game/feel.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1422,13 +1423,17 @@ Future<void> showRecordsSheet(BuildContext context, Player player) {
 
 /// Une catégorie de classement : icône, nom, score du joueur (valeur pour trier, texte affiché).
 class _Board {
-  const _Board(this.icon, this.title, this.value, this.text, this.unit);
-  final String icon, title, text, unit;
+  const _Board(this.icon, this.title, this.value, this.text, this.unit, {String? art}) : art = art ?? icon;
+
+  /// [icon] nomme le classement chez le serveur ; [art] est son image.
+  final String icon, title, text, unit, art;
   final double value;
 }
 
 /// Écran Classements, version finale : catégories, Amis / Monde, podium, liste des rangs,
 /// et ta position collée en bas. Sans compte, toi seul.
+const _firstsTab = 'firsts';
+
 class _Leaderboard extends StatefulWidget {
   const _Leaderboard({required this.player});
   final Player player;
@@ -1492,6 +1497,9 @@ class _LeaderboardState extends State<_Leaderboard> {
       _Board('rank_boss', tr('Boss vaincus', 'Bosses beaten'), p.uniqueBossesScore.toDouble(), _short(p.uniqueBossesScore), tr('boss', 'bosses')),
       _Board('rank_gauntlet', tr('Défilé des boss', 'Boss gauntlet'), p.gauntletScore.toDouble(), _short(p.gauntletScore), tr('boss', 'bosses')),
       _Board('rank_worlds', tr('Mondes et abysses', 'Worlds and abysses'), p.unlockedWorldsScore.toDouble(), '${p.unlockedWorldsScore}', '/ 8'),
+      _Board('rank_bubble', tr('Bulles abyssales', 'Abyssal bubbles'), p.abyssBubbles.toDouble(), _short(p.abyssBubbles), tr('fois', '×'), art: 'bulle'),
+      // Pas un classement de scores : la liste des premiers.
+      _Board(_firstsTab, tr('Premiers du jeu', 'Game firsts'), 0, '', '', art: 'trophy'),
     ];
   }
 
@@ -1524,7 +1532,7 @@ class _LeaderboardState extends State<_Leaderboard> {
         ? 1
         : (meIndex >= 0 ? meIndex + 1 : (_src.boardRank[key] ?? 0));
     final loading = _src.online && _src.boardLoading(key);
-    final empty = online == null || online.isEmpty;
+    final empty = key == _firstsTab ? _src.boardsAt == null : online == null || online.isEmpty;
     // Sans réseau ou sans compte : tes records seulement, et on le dit. Sinon : l'âge du classement affiché.
     final String? status = loading
         ? tr('Actualisation…', 'Updating…')
@@ -1608,7 +1616,7 @@ class _LeaderboardState extends State<_Leaderboard> {
                           border: Border.all(color: sel ? Sea.coral : Sea.border, width: sel ? 3 : 2),
                         ),
                         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          GameIcon(_boards[i].icon, size: 34),
+                          GameIcon(_boards[i].art, size: 34),
                           const SizedBox(height: 2),
                           // Les noms longs passent à la ligne au lieu d'être coupés.
                           Text(_boards[i].title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: gameText(10.5, Sea.ink, height: 1.05)),
@@ -1640,6 +1648,9 @@ class _LeaderboardState extends State<_Leaderboard> {
                       ),
               ),
               // Le podium défile avec la liste : sur un petit téléphone, il ne l'écrase pas.
+              if (key == _firstsTab)
+                Expanded(child: FirstsList(player: widget.player))
+              else
               Expanded(
                 // Glisser vers le bas : actualisation tout de suite, même avant la minute.
                 child: RefreshIndicator(
@@ -1678,6 +1689,12 @@ class _LeaderboardState extends State<_Leaderboard> {
                                 onTap: at(i) == null ? null : () => open(at(i)!),
                                 child: _RankRow(rank: i + 1, entry: at(i), unit: b.unit),
                               ),
+                            if (key == 'rank_bubble')
+                              Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 4),
+                                child: Text(tr('Compté depuis la version qui a ajouté ce classement', 'Counted since the version that added this leaderboard'),
+                                    textAlign: TextAlign.center, style: gameText(12, Sea.inkSoft)),
+                              ),
                           ]),
                         ),
                       ),
@@ -1686,6 +1703,7 @@ class _LeaderboardState extends State<_Leaderboard> {
                 ),
               ),
               // Ta position, toujours visible.
+              if (key != _firstsTab)
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 6),
                 color: Sea.cream,

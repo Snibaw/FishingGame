@@ -86,8 +86,15 @@ async function settle(env, crew, week, rival) {
   const [mine, theirs] = await Promise.all([rowsOf(env, crew, week), rowsOf(env, rival, week)]);
   const last = firstDay(week) + 6;
   const a = total(daysOf(mine, crew, week, last)), b = total(daysOf(theirs, rival, week, last, rival ? null : crew));
-  const mark = (id, won) => env.DB.prepare('UPDATE wars SET won = ? WHERE week = ? AND crew_id = ? AND won IS NULL').bind(won ? 1 : 0, week, id);
-  await env.DB.batch([mark(crew, a > b), ...(rival ? [mark(rival, b > a)] : [])]);
+  const mark = (id, won, score) => env.DB.prepare('UPDATE wars SET won = ?, score = ? WHERE week = ? AND crew_id = ? AND won IS NULL').bind(won ? 1 : 0, score, week, id);
+  await env.DB.batch([mark(crew, a > b, a), ...(rival ? [mark(rival, b > a, b)] : [])]);
+}
+
+/// Juge toutes les semaines finies que personne n'a encore rouvertes (pour les « premiers », firsts.js).
+export async function settleWars(env) {
+  const { results } = await env.DB.prepare('SELECT crew_id AS crew, week, rival_id AS rival FROM wars WHERE won IS NULL AND week < ? ORDER BY week LIMIT 40')
+    .bind(weekOf(Date.now() - GRACE)).all();
+  for (const w of results) await settle(env, w.crew, w.week, w.rival);
 }
 
 const crewShown = (env, id) => id

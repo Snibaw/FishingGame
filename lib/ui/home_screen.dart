@@ -54,6 +54,7 @@ import 'sheets.dart';
 import 'my_day.dart';
 import 'resource_sheet.dart';
 import 'skins_sheet.dart';
+import 'firsts.dart';
 import 'gift_dialog.dart';
 import 'help_screen.dart';
 import 'invite_link.dart';
@@ -96,6 +97,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       Crew.instance.doing(MateDoing.home);
       // Un message arrivé pendant une plongée ou dans un menu s'affiche dès le retour.
       WidgetsBinding.instance.addPostFrameCallback((_) => _checkMail());
+      _announceFirsts();
     } else if (!_diving) {
       Crew.instance.doing(MateDoing.menu, what: _FeatureButton.last);
     }
@@ -136,6 +138,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     // Un cadeau ou un message peut arriver pendant qu'on joue : la liaison d'équipage le signale.
     Crew.instance.addListener(_checkMail);
     Online.instance.addListener(_askSaveConflict);
+    Online.instance.addListener(_announceFirsts);
     unawaited(Crew.instance.start(player));
     startHelpDive = (boss, allies) => _dive(rescue: (boss: boss, allies: allies));
     // Temps de jeu, pour la demande de note (version Play Store seulement).
@@ -254,6 +257,22 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     });
   }
 
+  bool _firstsOpen = false;
+
+  /// Un « premier du jeu » décroché : annoncé devant l'accueil, jamais par-dessus une plongée ou un menu.
+  void _announceFirsts() {
+    if (_firstsOpen || Online.instance.wonFirsts.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || _firstsOpen || _claiming || _diving || ModalRoute.of(context)?.isCurrent != true) return;
+      final keys = Online.instance.wonFirsts;
+      if (keys.isEmpty) return;
+      _firstsOpen = true;
+      await showFirstsWon(context, keys);
+      await Online.instance.firstsSeen();
+      _firstsOpen = false;
+    });
+  }
+
   bool _updateOpen = false;
   NewVersion? _updateWaiting;
 
@@ -298,6 +317,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   void dispose() {
     Crew.instance.removeListener(_checkMail);
     Online.instance.removeListener(_askSaveConflict);
+    Online.instance.removeListener(_announceFirsts);
     startHelpDive = null;
     Crew.instance.sleep();
     _life.dispose();

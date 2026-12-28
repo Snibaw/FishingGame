@@ -390,6 +390,12 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   équipage, on appelle : un message dans la discussion et une notification (Android). 4 alliés au plus rejoignent et
   attendent, le chef lance dès qu'il y en a un : la plongée file droit sur le boss, sans autre poisson. Le combat et les
   gains sont ceux d'une plongée à plusieurs. Appel valable une heure, dans le même monde et le même mode (Apex ou non).
+- **Premiers du jeu (28/12, `lib/state/firsts.dart`, `server/src/firsts.js`) :** le nom du premier à réussir un exploit,
+  dans les classements et sur les fiches, annoncé à l'accueil. Exploits : bulle abyssale, couleur alternative par poisson,
+  mutation zébrée par boss, tous les boss Apex en une ascension, L'Abordage (1re et 10e victoire d'équipage), 30, 50 et
+  100 ascensions, les 4 défis au niveau 100 000, bestiaire à 100 %, puis avec toutes les mutations et variantes, tous
+  les succès. Le compte de Romain n'en prend aucun ; un banni ou un joueur caché libère sa place. Les prises rares et les
+  bulles ne comptent que depuis le format 35 ; le classement « Bulles abyssales » aussi.
 
 ## Règles à tenir
 

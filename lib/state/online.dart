@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../game/boat_painter.dart' show wornSailor;
 import '../lang.dart';
 import 'boards.dart';
+import 'firsts.dart';
 import 'visit.dart';
 import 'player.dart';
 import 'profile.dart';
@@ -90,6 +91,8 @@ class Online extends ChangeNotifier implements BoardSource {
   static const _pushKey = 'online_dernier_envoi';
   static const _boardsKey = 'online_classements';
   static const _googleKey = 'online_google';
+  /// Les exploits déjà envoyés au serveur, ceux à annoncer, et ceux déjà annoncés.
+  static const _sentKey = 'online_premiers', _wonKey = 'online_premiers_a_annoncer', _toldKey = 'online_premiers_annonces';
 
   /// Réponse de Google, déposée par web/connexion.html (même nom là-bas).
   static const googleReturnKey = 'online_google_retour';
@@ -252,6 +255,7 @@ class Online extends ChangeNotifier implements BoardSource {
     conflict = null;
     lastError = null;
     await _prefs.remove(_pushKey);
+    await _prefs.remove(_sentKey);
     await _setBase(0);
     // Une partie toute neuve ne mérite pas de question : celle du compte prend sa place.
     _setDirty(_hasProgress);
@@ -355,10 +359,11 @@ class Online extends ChangeNotifier implements BoardSource {
     lastSync = null;
     boardRows.clear();
     boardRank.clear();
+    firsts.clear();
     boardsAt = null;
     _setDirty(false);
     await _setBase(0);
-    for (final k in [_accountKey, _pushKey, _boardsKey, _googleKey, googleReturnKey]) {
+    for (final k in [_accountKey, _pushKey, _boardsKey, _googleKey, googleReturnKey, _sentKey, _wonKey, _toldKey]) {
       await _prefs.remove(k);
     }
     notifyListeners();
@@ -544,7 +549,11 @@ class Online extends ChangeNotifier implements BoardSource {
     await _prefs.setString(_pushKey, push);
     // Le profil est plus gros que le reste : il ne part que s'il a changé.
     final profile = jsonEncode([Profile.look(p), Profile.data(p)]);
+    // Les exploits partent avec la partie, une seule fois chacun : aucun appel de plus.
+    final sent = _prefs.getStringList(_sentKey) ?? const [];
+    final claims = [for (final k in firstClaims(p)) if (!sent.contains(k)) k];
     final body = {
+      if (claims.isNotEmpty) 'firsts': claims,
       'base': _base,
       'fmt': Player.saveFormat,
       'level': p.level,
@@ -560,6 +569,15 @@ class Online extends ChangeNotifier implements BoardSource {
     final j = await _call('PUT', 'save', body);
     await _setBase((j['rev'] as num).toInt());
     _sentProfile = profile;
+    final won = j['firsts'];
+    if (won is List) {
+      if (claims.isNotEmpty) await _prefs.setStringList(_sentKey, [...sent, ...claims]);
+      if (won.isNotEmpty) {
+        await _announce(won.cast<String>());
+        // Le classement doit montrer mon nom.
+        boardsAt = null;
+      }
+    }
     // Effacé seulement une fois la réponse reçue : une appli fermée en plein envoi n'oublie rien.
     if (_edits == edits) {
       _setDirty(false);
@@ -567,6 +585,19 @@ class Online extends ChangeNotifier implements BoardSource {
       _later();
     }
   }
+
+  /// Les exploits que ce joueur vient de décrocher, à lui annoncer à l'accueil.
+  List<String> get wonFirsts => _player == null ? const [] : _prefs.getStringList(_wonKey) ?? const [];
+
+  Future<void> _announce(List<String> keys) async {
+    final told = _prefs.getStringList(_toldKey) ?? const [];
+    final fresh = [for (final k in keys) if (!told.contains(k)) k];
+    if (fresh.isEmpty) return;
+    await _prefs.setStringList(_toldKey, [...told, ...fresh]);
+    await _prefs.setStringList(_wonKey, [...wonFirsts, ...fresh]);
+  }
+
+  Future<void> firstsSeen() => _prefs.remove(_wonKey);
 
   /// Les records du joueur.
   static Map<String, int> scoresOf(Player p) => {
@@ -581,6 +612,7 @@ class Online extends ChangeNotifier implements BoardSource {
         'rank_boss': p.uniqueBossesScore,
         'rank_gauntlet': p.gauntletScore,
         'rank_worlds': p.unlockedWorldsScore,
+        'rank_bubble': p.abyssBubbles,
       };
 
   /// Réponse du joueur. La partie écartée reste récupérable dans les réglages.
@@ -655,8 +687,11 @@ class Online extends ChangeNotifier implements BoardSource {
     try {
       final j = await _call('GET', 'boards');
       _fillBoards(j['boards'] as Map<String, dynamic>);
+      _fillFirsts(j['firsts']);
       boardsAt = DateTime.now();
-      unawaited(_prefs.setString(_boardsKey, jsonEncode({'at': boardsAt!.millisecondsSinceEpoch, 'boards': j['boards']})));
+      unawaited(_prefs.setString(_boardsKey, jsonEncode({'at': boardsAt!.millisecondsSinceEpoch, 'boards': j['boards'], 'firsts': j['firsts']})));
+      // Un premier d'équipage n'est envoyé par aucun jeu : on l'apprend ici.
+      await _announce([for (final e in firsts.entries) if (e.key.startsWith('war') && e.value.me) e.key]);
     } on OnlineError catch (_) {
       // Hors ligne : on garde le dernier classement connu.
     }
@@ -673,12 +708,30 @@ class Online extends ChangeNotifier implements BoardSource {
     }
   }
 
+  @override
+  final Map<String, First> firsts = {};
+
+  void _fillFirsts(Object? raw) {
+    if (raw is! Map<String, dynamic>) return;
+    firsts.clear();
+    for (final MapEntry(:key, :value) in raw.entries) {
+      final f = value as Map<String, dynamic>;
+      firsts[key] = (
+        names: (f['names'] as List).cast<String>(),
+        crew: f['crew'] as String?,
+        at: DateTime.fromMillisecondsSinceEpoch((f['at'] as num).toInt()),
+        me: f['me'] == true,
+      );
+    }
+  }
+
   void _readBoards() {
     try {
       final raw = _prefs.getString(_boardsKey);
       if (raw == null) return;
       final j = jsonDecode(raw) as Map<String, dynamic>;
       _fillBoards(j['boards'] as Map<String, dynamic>);
+      _fillFirsts(j['firsts']);
       boardsAt = DateTime.fromMillisecondsSinceEpoch((j['at'] as num).toInt());
     } catch (_) {}
   }

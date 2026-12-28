@@ -10,6 +10,7 @@ import '../lang.dart';
 import '../data/achievements.dart';
 import '../data/boss_stars.dart';
 import '../data/bubble.dart';
+import 'firsts.dart';
 import '../data/cards.dart';
 import '../data/coop.dart';
 import '../data/crew.dart';
@@ -209,7 +210,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 34;
+  static const saveFormat = 35;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -1557,6 +1558,9 @@ class Player extends ChangeNotifier {
     final e = bestiary.putIfAbsent(c.species.id, BestiaryEntry.new);
     final isNewVariant = c.variant != Variant.normal && e.variants.add(c.variant.name);
     if (c.mutation != Mutation.aucune) e.mutations.add(c.mutation.name);
+    if (c.species.id != skeletonId && (c.species.boss ? c.mutation == rarestMutation : c.variant == rarestVariant)) {
+      rareCatches.add(firstKeyOf(c.species));
+    }
     final starsBefore = masteryStars(c.species, e.count);
     e.count++;
     if (c.sizeCm > e.bestSize) e.bestSize = c.sizeCm;
@@ -1628,6 +1632,7 @@ class Player extends ChangeNotifier {
       }
     }
     totalCatches += catches.length;
+    _countAbyss(bubble);
     countSkin(SkinGoal.groupe);
     countCoopFish(catches.length);
     crew.noteDive(catches: catches, chests: 0, depth: depth, record: worldBest);
@@ -3064,8 +3069,19 @@ class Player extends ChangeNotifier {
 
   void noteBubble(int tier) {
     bubblePity = tier >= bubbleEpic ? 0 : bubblePity + 1;
+    _countAbyss(tier);
     _changed();
   }
+
+  /// Bulles abyssales obtenues (classement), comptées depuis le format 35.
+  int abyssBubbles = 0;
+
+  void _countAbyss(int bubble) {
+    if (bubble == bubbleTiers.length - 1) abyssBubbles++;
+  }
+
+  /// Prises les plus rares faites depuis le format 35 (clés des « premiers », lib/state/firsts.dart).
+  final Set<String> rareCatches = {};
 
   /// Un boss ramené : la première victoire donne un tirage de carte. Renvoie true si c'est la première.
   /// [apex] : pour le combat d'un ami, son mode à lui et non le mien.
@@ -3859,6 +3875,8 @@ class Player extends ChangeNotifier {
 
   Map<String, dynamic> _toJson() => {
         'bubblePity': bubblePity,
+        'abyssBubbles': abyssBubbles,
+        'rareCatches': rareCatches.toList(),
         'seenAt': DateTime.now().millisecondsSinceEpoch,
         'seenDots': seenDots,
         'power2': equippedPower2,
@@ -4128,6 +4146,10 @@ class Player extends ChangeNotifier {
     _readInts(j['cyBestS'], cycleBestScales);
     cycleGoldEarned = j['cyGold'] as int? ?? 0;
     bubblePity = j['bubblePity'] as int? ?? 0;
+    abyssBubbles = j['abyssBubbles'] as int? ?? 0;
+    rareCatches
+      ..clear()
+      ..addAll((j['rareCatches'] as List<dynamic>? ?? []).whereType<String>());
     maxBlackNacreHeld = max(j['exMaxNacre'] as int? ?? 0, blackNacre);
     maxPearlsHeld = max(j['exMaxPearls'] as int? ?? 0, pearls);
     final rawExHist = j['exHist'] as List<dynamic>?;

@@ -1,5 +1,6 @@
 import { forgetAll, forgetPlayer } from './cache.js';
 import { joinCoop, refuse } from './coop.js';
+import { claimFirsts, readFirsts } from './firsts.js';
 import { crewRoute, crewWipe, writeProfile, readProfile, readLink, readFlag } from './crews.js';
 import { googleUrl, googleUser } from './google.js';
 import { json, readBody, Refusal } from './http.js';
@@ -20,6 +21,7 @@ const BOARDS = {
   rank_boss: 1000,
   rank_gauntlet: 1000,
   rank_worlds: 8,
+  rank_bubble: 1000000,
 };
 
 const DOWN = 'Le serveur a un problème, mais ça revient bientôt ! Tu peux continuer à jouer.';
@@ -237,7 +239,7 @@ async function logout(env, me) {
 async function deleteAccount(env, me) {
   await env.DB.batch([
     ...crewWipe(env, me),
-    ...['push_devices', 'activity', 'requests', 'gifts', 'flags_seen', 'profiles', 'towns', 'scores', 'old_saves', 'saves', 'sessions'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
+    ...['push_devices', 'activity', 'requests', 'gifts', 'flags_seen', 'profiles', 'towns', 'scores', 'firsts', 'old_saves', 'saves', 'sessions'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
     env.DB.prepare('DELETE FROM players WHERE id = ?').bind(me.id),
   ]);
   forgetAll();
@@ -306,7 +308,9 @@ async function writeSave(request, env, me) {
   await writeProfile(env, me.id, b.profile, now);
   // Son allure a changé : ses équipiers la verront sans attendre.
   if (b.profile) forgetPlayer(me.id);
-  return json({ rev, at: now });
+  // « firsts » absent de la réponse : le jeu les renverra.
+  const firsts = b.firsts === undefined ? undefined : await claimFirsts(env, me, b.firsts, b.ascensions).catch((e) => void console.error(e));
+  return json({ rev, at: now, firsts });
 }
 
 /// Un record ne descend jamais ; une valeur impossible est ignorée.
@@ -367,7 +371,7 @@ async function boards(env, me) {
       out[k].rank = ranks[i].results[0]?.rank ?? 0;
     });
   }
-  return json({ boards: out });
+  return json({ boards: out, firsts: await readFirsts(env, me) });
 }
 
 /// Qui peut déplacer les personnages sur les bateaux : le compte de l'administrateur, relié à Google.
