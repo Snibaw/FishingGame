@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/abordage.dart';
 import '../lang.dart';
+import 'portrait.dart' show gameText;
 import 'theme.dart';
 
 /// La carte d'avant la plongée : une image et une phrase disent le but du défi. Rend vrai pour plonger.
