@@ -236,6 +236,7 @@ class _WatchScreenState extends State<WatchScreen> {
     final bubble = m['z'] is num ? (m['z'] as num).toInt().clamp(0, bubbleTiers.length - 1) : -1;
     final got = player.shareDive(depth: depth, fish: fish, boss: boss, wanderer: m['w'] == 1, team: team, bubble: bubble);
     if (got.catches.isEmpty) return;
+    if (widget.help && (boss?.won ?? false)) player.countSkin(SkinGoal.aides);
     Online.instance.flush();
     await showDiveReport(
         context,

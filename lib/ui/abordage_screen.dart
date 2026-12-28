@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/endgame.dart' show SkinGoal;
 import '../data/boss_stars.dart';
 import '../data/abordage.dart';
 import '../data/species.dart';
@@ -153,6 +154,8 @@ class _WarPageState extends State<_WarPage> {
       ),
     );
     if (!mounted) return;
+    // Le vaisseau d'abordage va à qui a joué la semaine gagnée.
+    if (last.won && last.played > 0) player.countSkin(SkinGoal.abordage);
     final gains = player.crew.openWar(last.week, won: last.won, days: last.played);
     if (gains.isNotEmpty) await showChestOpening(context, tr('Coffre de l\'Abordage', 'Boarding chest'), gains, big: true);
   }

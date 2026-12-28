@@ -64,7 +64,7 @@ async function sessionOf(request, env) {
   const m = /^Bearer (\w{20,100})$/.exec(request.headers.get('authorization') ?? '');
   if (!m) return null;
   return env.DB.prepare(
-    `SELECT s.token_hash AS tokenHash, s.device, p.id, p.name, p.google_hash IS NOT NULL AS google, p.tester, p.banned FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.token_hash = ?`,
+    `SELECT s.token_hash AS tokenHash, s.device, p.id, p.name, p.google_hash IS NOT NULL AS google, p.tester, p.banned, p.no_firsts AS noFirsts FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.token_hash = ?`,
   ).bind(await sha256(m[1])).first();
 }
 
@@ -252,7 +252,7 @@ async function readSave(url, env, me) {
   // bubbles : le compte du classement, jamais moins que ce que le serveur connaît (une ligne de plus lue).
   const s = await env.DB.prepare(`SELECT rev, fmt, at, device, level, gold, ascensions, push,
     (SELECT value FROM scores WHERE board = 'rank_bubble' AND player_id = saves.player_id) AS bubbles FROM saves WHERE player_id = ?`).bind(me.id).first();
-  const who = { name: me.name, google: !!me.google, ...(me.tester ? { tester: true } : {}), ...(s?.bubbles ? { bubbles: s.bubbles } : {}) };
+  const who = { name: me.name, google: !!me.google, ...(me.tester ? { tester: true } : {}), ...(me.noFirsts ? { champion: true } : {}), ...(s?.bubbles ? { bubbles: s.bubbles } : {}) };
   if (!s) return json({ rev: 0, ...who });
   if (s.rev === since) return json({ rev: s.rev, ...who });
   // Lue ensemble : le contenu et ses informations viennent toujours du même envoi.

@@ -477,6 +477,8 @@ class Online extends ChangeNotifier implements BoardSource {
       // Pendant une plongée, la partie ne doit pas changer sous les pieds du joueur.
       if (remote.rev != _base && !await _receive(remote)) return;
       _player!.keepAbyss((j['bubbles'] as num? ?? 0).toInt());
+      // Le compte du développeur a « Le numéro un » d'office.
+      if (j['champion'] == true) _player!.keepFirstPlace();
       if (_dirty) await _send();
       lastSync = DateTime.now();
       lastError = null;
@@ -690,6 +692,7 @@ class Online extends ChangeNotifier implements BoardSource {
       _fillBoards(j['boards'] as Map<String, dynamic>);
       _fillFirsts(j['firsts']);
       boardsAt = DateTime.now();
+      if (boardRows.values.any((rows) => rows.isNotEmpty && rows.first.me)) _player?.keepFirstPlace();
       unawaited(_prefs.setString(_boardsKey, jsonEncode({'at': boardsAt!.millisecondsSinceEpoch, 'boards': j['boards'], 'firsts': j['firsts']})));
       // Un premier d'équipage n'est envoyé par aucun jeu : on l'apprend ici.
       await _announce([for (final e in firsts.entries) if (e.key.startsWith('war') && e.value.me) e.key]);

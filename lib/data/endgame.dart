@@ -870,6 +870,9 @@ enum Oath {
 /// L'ensemble des bêta-testeurs ('beta' dans chaque catégorie) : à qui avait une partie avant la sortie, pour toujours.
 const betaSkinsDrawn = true;
 
+/// Vaisseau d'abordage, numéro un et hameçon cœur : leurs conditions comptent, rien ne se gagne avant les dessins.
+const duelSkinsDrawn = false;
+
 /// Habillages du bateau principal, gagnés par les succès et les défis. Rien à acheter, rien à perdre.
 enum BoatSkin {
   classique(Tr('Le chalutier', 'The Trawler'), Tr('Le bateau de toujours', 'The good old boat'), SkinGoal.aucun, 0),
@@ -904,7 +907,8 @@ enum BoatSkin {
   ramen(Tr('Le bol de ramen', 'The Ramen Bowl'), Tr('Succès « Petit creux de minuit » : plonge 10 fois entre minuit et 5 h', '“Midnight Snack” achievement: dive 10 times between midnight and 5 a.m.'), SkinGoal.aucun, 0, 'skin_ramen'),
   souverain(Tr('Le Souverain des mers', 'The Sovereign of the Seas'), Tr('Succès « Souverain des mers » : bats les 64 boss en mode Apex dans la même ascension', '“Ruler of the Seas” achievement: beat all 64 bosses in Apex mode within one ascension'), SkinGoal.aucun, 0, 'skin_souverain'),
   maudit(Tr('Le vaisseau maudit', 'The Cursed Ship'), Tr('Succès « La malédiction » : ramasse tous les succès du jeu', '“The Curse” achievement: collect every achievement in the game'), SkinGoal.aucun, 0, 'skin_maudit'),
-  beta(Tr('Le prototype', 'The Prototype'), Tr('Réservé aux bêta-testeurs, qui ont joué avant la sortie du jeu', 'Reserved for beta testers, who played before the game came out'), SkinGoal.beta, 1);
+  beta(Tr('Le prototype', 'The Prototype'), Tr('Réservé aux bêta-testeurs, qui ont joué avant la sortie du jeu', 'Reserved for beta testers, who played before the game came out'), SkinGoal.beta, 1),
+  abordage(Tr('Le vaisseau d\'abordage', 'The Boarding Ship'), Tr('Gagne un Abordage avec ton équipage, en ayant joué', 'Win a Boarding with your crew, having played'), SkinGoal.abordage, 1);
 
   const BoatSkin(this._label, this._how, this.goalKind, this.goal, [this.cent]);
 
@@ -919,7 +923,7 @@ enum BoatSkin {
 
 /// `quatreDefis` : le plus haut niveau d'une ascension faite avec les quatre défis à la fois.
 /// `quatreDefis` : le plus haut niveau d'une ascension faite avec les quatre défis à la fois.
-enum SkinGoal { aucun, succes, defi, rangMax, quatreDefis, equipage, region, carnet, bassins, prises, coop, errants, medaillesOr, marins, cartesMax, flotte, constellations, bathyscaphe, sardine, fanionsOr, monuments, apexTous, plongees, geant, mutations, etoiles, defile, grosses, ascensions, livraisons, groupe, bancs, maitrises, quetes, recoltes, bravos, coffresEquipage, jours, filet, compagnons, boss3, profondes, parfaites, defileTotal, beta }
+enum SkinGoal { aucun, succes, defi, rangMax, quatreDefis, equipage, region, carnet, bassins, prises, coop, errants, medaillesOr, marins, cartesMax, flotte, constellations, bathyscaphe, sardine, fanionsOr, monuments, apexTous, plongees, geant, mutations, etoiles, defile, grosses, ascensions, livraisons, groupe, bancs, maitrises, quetes, recoltes, bravos, coffresEquipage, jours, filet, compagnons, boss3, profondes, parfaites, defileTotal, beta, abordage, classement, aides }
 
 /// Qui pêche sur le bateau. Chacun va sur n'importe lequel. [marin] (« celui du bateau ») n'est plus proposé : il reste
 /// pour lire les anciennes parties et les joueurs pas encore à jour.
@@ -961,7 +965,8 @@ enum CharSkin {
   samourai(Tr('Le samouraï des tempêtes', 'The Storm Samurai'), Tr('Offert avec la jonque des tempêtes', 'Comes with the Storm Junk'), boat: BoatSkin.samourai),
   glace(Tr('Le seigneur des glaces', 'The Ice Lord'), Tr('Offert avec le vaisseau de givre', 'Comes with the Frost Ship'), boat: BoatSkin.glace),
   maudit(Tr('Le capitaine maudit', 'The Cursed Captain'), Tr('Offert avec le vaisseau maudit', 'Comes with the Cursed Ship'), boat: BoatSkin.maudit),
-  beta(Tr('Le mannequin d\'essai', 'The Test Dummy'), Tr('Offert avec le prototype', 'Comes with the Prototype'), boat: BoatSkin.beta);
+  beta(Tr('Le mannequin d\'essai', 'The Test Dummy'), Tr('Offert avec le prototype', 'Comes with the Prototype'), boat: BoatSkin.beta),
+  numeroUn(Tr('Le numéro un', 'Number One'), Tr('Sois premier d\'un classement', 'Rank first on a leaderboard'), kind: SkinGoal.classement, goal: 1);
 
   const CharSkin(this._label, this._how, {this.kind = SkinGoal.aucun, this.goal = 0, this.boat, this.cent});
   final String? cent;
@@ -1012,7 +1017,8 @@ enum HookSkin {
   samourai(Tr('La lame', 'The Blade'), Tr('Offert avec la jonque des tempêtes', 'Comes with the Storm Junk'), boat: BoatSkin.samourai),
   glace(Tr('La stalactite', 'The Icicle'), Tr('Offerte avec le vaisseau de givre', 'Comes with the Frost Ship'), boat: BoatSkin.glace),
   maudit(Tr('Le crâne maudit', 'The Cursed Skull'), Tr('Offert avec le vaisseau maudit', 'Comes with the Cursed Ship'), boat: BoatSkin.maudit),
-  beta(Tr('Le trombone', 'The Paperclip'), Tr('Offert avec le prototype', 'Comes with the Prototype'), boat: BoatSkin.beta);
+  beta(Tr('Le trombone', 'The Paperclip'), Tr('Offert avec le prototype', 'Comes with the Prototype'), boat: BoatSkin.beta),
+  coeur(Tr('Le cœur', 'The Heart'), Tr('Gagne 5 combats en répondant à un appel à l\'aide', 'Win 5 fights by answering a call for help'), kind: SkinGoal.aides, goal: 5);
 
   const HookSkin(this._label, this._how, {this.metric, this.bossWorld, this.goal = 0, this.boat, this.kind, this.cent});
   final String? cent;
@@ -1121,15 +1127,15 @@ enum TrailSkin {
 /// sauvegarde retient les skins par leur nom.
 const boatSkinOrder = <BoatSkin>[
   .classique, .pirate, .banquise, .radeau, .chat, .ramen, .equipage, .capybara, .requin, .mediterraneen, .guerrier, .sousmarin, .epave, .loutre, .canot, .canard, .volcan, .amiral, .devoreur,
-  .viking, .astral, .arene, .samourai, .glace, .portFlottant, .ivoire, .machoire, .koi, .compagnons, .souverain, .maudit, .beta,
+  .viking, .abordage, .astral, .arene, .samourai, .glace, .portFlottant, .ivoire, .machoire, .koi, .compagnons, .souverain, .maudit, .beta,
 ];
 const charSkinOrder = <CharSkin>[
   .classique, .fillette, .pirate, .banquise, .grenouille, .ado, .loutre, .grandMere, .manchot, .cire, .forbanne, .surfeur,
   .cuisinier, .viking, .bucheronne, .scaphandrier, .chevalier, .robot, .apneiste, .squelette, .volcan, .ninja, .championne,
-  .astronaute, .chat, .astral, .atlante, .sirene, .chasseuse, .gardienne, .visiteur, .guerrier, .samourai, .glace, .roi, .maudit, .beta,
+  .astronaute, .chat, .numeroUn, .astral, .atlante, .sirene, .chasseuse, .gardienne, .visiteur, .guerrier, .samourai, .glace, .roi, .maudit, .beta,
 ];
 const hookSkinOrder = <HookSkin>[
-  .classique, .bambou, .champion, .corail, .prehistorique, .radeau, .mecanique, .pirate, .banquise, .mediterraneen, .abysses, .cristal,
+  .classique, .bambou, .champion, .coeur, .corail, .prehistorique, .radeau, .mecanique, .pirate, .banquise, .mediterraneen, .abysses, .cristal,
   .or, .epave, .arete, .quatreDefis, .ancre, .equipage, .bonbon, .arcEnCiel, .requin, .volcan, .amiral, .devoreur, .viking, .astral, .loupe, .tentacule, .planete, .hippocampe, .guerrier, .samourai, .glace, .souverain, .maudit, .beta,
 ];
 const trailSkinOrder = <TrailSkin>[

@@ -2505,6 +2505,8 @@ class Player extends ChangeNotifier {
         SkinGoal.coffresEquipage || SkinGoal.jours || SkinGoal.filet || SkinGoal.profondes || SkinGoal.parfaites =>
           skinCounts[kind.name] ?? 0,
         SkinGoal.beta => betaSkinsDrawn && betaTester ? 1 : 0,
+        SkinGoal.abordage || SkinGoal.aides => duelSkinsDrawn ? skinCounts[kind.name] ?? 0 : 0,
+        SkinGoal.classement => duelSkinsDrawn && keptSkins.contains('char_numeroUn') ? 1 : 0,
         SkinGoal.grosses => crew.giantWins,
         SkinGoal.etoiles => [for (var w = 0; w < 4; w++) bossStarsOf(w).$1].fold(0, (a, b) => a + b),
       });
@@ -2645,6 +2647,11 @@ class Player extends ChangeNotifier {
 
   /// Avait une partie avant la sortie du jeu : marqué une fois pour toutes dans [keptSkins].
   bool get betaTester => keptSkins.contains('beta');
+
+  /// Premier d'un classement, une fois suffit : « Le numéro un » reste, même dépassé.
+  void keepFirstPlace() {
+    if (keptSkins.add('char_numeroUn')) _changed();
+  }
 
   /// L'ensemble des bêta-testeurs ne se montre qu'à eux, une fois dessiné.
   bool skinHidden(String name) => name == 'beta' && !(betaSkinsDrawn && betaTester);
