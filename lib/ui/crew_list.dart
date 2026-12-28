@@ -125,7 +125,7 @@ class _CrewListState extends State<CrewList> {
   }
 }
 
-/// Les Sabordages gagnés par l'équipage.
+/// Les Abordages gagnés par l'équipage.
 class _Trophies extends StatelessWidget {
   const _Trophies(this.count);
   final int count;

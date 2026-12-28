@@ -1,5 +1,5 @@
-/// Sabordage : deux équipages s'affrontent du lundi au dimanche. Chaque jour, chacun envoie son meilleur essai du défi
-/// (0 à 100, le même pour tout le monde, voir lib/data/sabotage.dart) et le nombre de boss battus (5 points chacun).
+/// L'Abordage : deux équipages s'affrontent du lundi au dimanche. Chaque jour, chacun envoie son meilleur essai du défi
+/// (0 à 100, le même pour tout le monde, voir lib/data/abordage.dart) et le nombre de boss battus (5 points chacun).
 /// La journée d'un équipage est la moyenne de ceux qui ont joué ; le dimanche compte double.
 import { flagOf } from './flag.js';
 import { json, Refusal } from './http.js';
@@ -112,7 +112,7 @@ async function lastWeek(env, me, crew, week) {
 export const trophiesOf = (env, crew) =>
   env.DB.prepare('SELECT COUNT(*) AS n FROM wars WHERE crew_id = ? AND won = 1').bind(crew).first('n');
 
-/// Tout ce que l'écran du Sabordage montre.
+/// Tout ce que l'écran de l'Abordage montre.
 export async function warView(env, me) {
   const m = await env.DB.prepare('SELECT crew_id AS crew FROM crew_members WHERE player_id = ?').bind(me.id).first();
   if (!m) throw new Refusal(409, 'Tu n\'es plus dans cet équipage.');

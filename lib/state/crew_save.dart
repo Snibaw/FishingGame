@@ -119,7 +119,7 @@ class CrewSave {
     _giant += giantHit(fish: catches.length, bosses: found[MissionKind.boss]!, depth: depth, record: record);
   }
 
-  // --- Sabordage ---
+  // --- L'Abordage ---
 
   int _warDay = 0, _warTries = 0, _warBest = 0;
 

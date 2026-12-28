@@ -74,13 +74,13 @@ typedef CrewInvite = ({String id, String name, String by, int level});
 /// Un équipage du jeu, tel que tout le monde peut le consulter. [join] : on peut y entrer sans invitation.
 typedef ListedCrew = ({String id, String name, int level, int max, int online, bool join, bool mine, int trophies, CrewFlag? flag, List<Mate> members});
 
-/// Un pêcheur dans le Sabordage, aujourd'hui.
+/// Un pêcheur dans l'Abordage, aujourd'hui.
 typedef WarPlayer = ({String name, bool me, String character, int score, int bosses});
 
 /// La semaine passée, pour qui y a joué.
 typedef WarEnd = ({int week, bool won, int mine, int theirs, int played, String? rival});
 
-/// Le Sabordage de la semaine vu du serveur. [rival] nul : l'équipage fantôme. [mine] et [theirs] : les points de
+/// L'Abordage de la semaine vu du serveur. [rival] nul : l'équipage fantôme. [mine] et [theirs] : les points de
 /// chaque jour depuis lundi.
 typedef War = ({
   int day,
@@ -289,7 +289,7 @@ class Crew extends ChangeNotifier {
       // « g » : ce jeu sait recevoir les coffres offerts.
       final totals = joined ? _player!.crew.weekTotals() : null;
       final news = totals != null && jsonEncode(totals) != _sentTotals;
-      // La journée du Sabordage ne part que quand elle a changé.
+      // La journée de l'Abordage ne part que quand elle a changé.
       final war = joined ? _player!.crew.warDayDone : null;
       final fought = war != null && jsonEncode(war) != _sentWar;
       _read(await _ask('live', {'s': state, 'g': 2, if (news) 'w': totals, if (fought) 'war': war, if (_flagId != null) 'fid': _flagId}));
@@ -519,7 +519,7 @@ class Crew extends ChangeNotifier {
             members: [for (final m in (c['members'] as List).cast<Map<String, dynamic>>()) Mate(m)],
           ),
       ];
-  /// Le Sabordage de la semaine. Ma journée part d'abord, pour que le score montré soit à jour.
+  /// L'Abordage de la semaine. Ma journée part d'abord, pour que le score montré soit à jour.
   Future<War> war() async {
     await beat();
     final j = await _ask('war', {});

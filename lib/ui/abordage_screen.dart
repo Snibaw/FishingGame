@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/boss_stars.dart';
-import '../data/sabotage.dart';
+import '../data/abordage.dart';
 import '../data/species.dart';
 import '../game/dive_game.dart';
 import '../game/feel.dart';
@@ -23,7 +23,7 @@ import 'theme.dart';
 const _soft = TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 14, height: 1.3);
 const _mine = Color(0xFF2F7BF0), _theirs = Sea.coral;
 
-/// La page du Sabordage : le score de la semaine, le défi du jour et les pêcheurs des deux équipages.
+/// La page de l'Abordage : le score de la semaine, le défi du jour et les pêcheurs des deux équipages.
 Future<void> showWar(BuildContext context, Player player, Crew crew) {
   Feel.play(Sfx.clic);
   return Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _WarPage(player: player, crew: crew)));
@@ -150,7 +150,7 @@ class _WarPageState extends State<_WarPage> {
     );
     if (!mounted) return;
     final gains = player.crew.openWar(last.week, won: last.won, days: last.played);
-    if (gains.isNotEmpty) await showChestOpening(context, tr('Coffre du Sabordage', 'Scuttle chest'), gains, big: true);
+    if (gains.isNotEmpty) await showChestOpening(context, tr('Coffre de l\'Abordage', 'Boarding chest'), gains, big: true);
   }
 
   @override

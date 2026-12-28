@@ -1,4 +1,4 @@
--- Sabordage : le duel d'une semaine entre deux équipages. Une ligne par équipage et par semaine (rival_id vide :
+-- L'Abordage : le duel d'une semaine entre deux équipages. Une ligne par équipage et par semaine (rival_id vide :
 -- l'équipage fantôme), « won » rempli une fois la semaine finie ; et la journée de chaque joueur.
 CREATE TABLE wars (
   week INTEGER NOT NULL,

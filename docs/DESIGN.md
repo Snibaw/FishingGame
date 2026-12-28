@@ -297,7 +297,7 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   moins un poisson lui en prend jusqu'à 100 (part du record personnel) plus 50 par boss ; une fois pris, chaque équipier qui
   a tiré ouvre un butin. Elle a son onglet dans Équipage (« Au gros », `lib/ui/giant_tab.dart`).
   Tous les équipages et leurs membres se consultent (`lib/ui/crew_list.dart`).
-  Sabordage (`lib/data/sabotage.dart`, `lib/ui/sabotage_screen.dart`, `server/src/war.js`) : duel du lundi au dimanche
+  L'Abordage (`lib/data/abordage.dart`, `lib/ui/abordage_screen.dart`, `server/src/war.js`) : duel du lundi au dimanche
   contre un équipage actif de taille proche, sinon un équipage fantôme. Un défi par jour, 3 essais, la même canne et la
   même mer pour tous, noté de 0 à 100 par rapport au maximum du défi ; chaque boss battu dans la journée ajoute 5 (5 de
   plus en Apex), une fois chacun, sans plafond. Journée d'équipage : moyenne de ceux qui ont joué (deux au moins),

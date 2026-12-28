@@ -2,7 +2,7 @@ import 'dart:math';
 
 import '../data/daily.dart';
 import '../data/endgame.dart';
-import '../data/sabotage.dart';
+import '../data/abordage.dart';
 import '../data/species.dart';
 import '../data/town.dart';
 import '../data/upgrades.dart';
@@ -271,7 +271,7 @@ extension DiveSetup on Player {
     return s.copyWith(weekly: true);
   }
 
-  /// Le défi du jour du Sabordage : la même canne et la même mer pour tout le monde, rien qui vienne du joueur.
+  /// Le défi du jour de l'Abordage : la même canne et la même mer pour tout le monde, rien qui vienne du joueur.
   DiveStats warDive(WarChallenge c) {
     final levels = {
       for (final u in Upgrade.values)
