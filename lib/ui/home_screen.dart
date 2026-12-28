@@ -91,7 +91,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) homeFront.value = front;
     });
-    if (front) _askSaveConflict();
+    if (front) {
+      _askSaveConflict();
+      _warnSaveTooNew();
+    }
     // Ce que voient les équipiers : l'accueil, ou le menu ouvert (la plongée s'annonce elle-même).
     if (front) {
       Crew.instance.doing(MateDoing.home);
@@ -138,6 +141,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     // Un cadeau ou un message peut arriver pendant qu'on joue : la liaison d'équipage le signale.
     Crew.instance.addListener(_checkMail);
     Online.instance.addListener(_askSaveConflict);
+    Online.instance.addListener(_warnSaveTooNew);
     Online.instance.addListener(_announceFirsts);
     unawaited(Crew.instance.start(player));
     startHelpDive = (boss, allies) => _dive(rescue: (boss: boss, allies: allies));
@@ -257,6 +261,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     });
   }
 
+  bool _tooNewWarned = false;
+
+  /// La partie en ligne est plus récente que ce jeu : dit une fois par lancement, devant l'accueil.
+  void _warnSaveTooNew() {
+    if (!Online.instance.tooOld || _tooNewWarned) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || _tooNewWarned || _diving || ModalRoute.of(context)?.isCurrent != true) return;
+      _tooNewWarned = true;
+      await showSaveTooNew(context);
+    });
+  }
+
   bool _firstsOpen = false;
 
   /// Un « premier du jeu » décroché : annoncé devant l'accueil, jamais par-dessus une plongée ou un menu.
@@ -317,6 +333,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   void dispose() {
     Crew.instance.removeListener(_checkMail);
     Online.instance.removeListener(_askSaveConflict);
+    Online.instance.removeListener(_warnSaveTooNew);
     Online.instance.removeListener(_announceFirsts);
     startHelpDive = null;
     Crew.instance.sleep();

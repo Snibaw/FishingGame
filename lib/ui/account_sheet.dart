@@ -10,6 +10,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../lang.dart';
 import '../state/online.dart';
 import '../state/player.dart';
+import '../state/site_update.dart';
+import '../state/updates.dart';
 import 'theme.dart';
 
 const _title = TextStyle(color: Sea.ink, fontSize: 20, fontWeight: FontWeight.w900);
@@ -408,6 +410,34 @@ Future<void> showOnlineInvite(BuildContext context, Player player) async {
   } else if (choice == 'code') {
     await showLogin(context, player);
   }
+}
+
+/// La partie en ligne vient d'un jeu plus récent : sans ce message, le joueur croit l'avoir perdue.
+Future<void> showSaveTooNew(BuildContext context) async {
+  final update = await _panel<bool>(
+    context,
+    dismissible: false,
+    (d) => [
+      Text(tr('Mets le jeu à jour', 'Update the game'), textAlign: TextAlign.center, style: _title),
+      const SizedBox(height: 8),
+      Text(
+          tr('Ta partie n\'est pas perdue : elle est gardée en ligne, mais elle vient d\'une version plus récente du jeu. Mets le jeu à jour pour la retrouver.',
+              'Your game is not lost: it is saved online, but it comes from a newer version of the game. Update the game to get it back.'),
+          textAlign: TextAlign.center,
+          style: _text),
+      if (!kIsWeb) ...[
+        const SizedBox(height: 8),
+        Text(tr('Pas encore de mise à jour ? Ta partie t\'attend sur snibawfishing.pages.dev.', 'No update yet? Your game is waiting on snibawfishing.pages.dev.'),
+            textAlign: TextAlign.center, style: _text),
+      ],
+      const SizedBox(height: 16),
+      RopeButton(label: tr('Mettre à jour', 'Update'), width: 230, height: 52, fontSize: 18, onTap: () => Navigator.pop(d, true)),
+      TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Plus tard', 'Later'), style: _text)),
+    ],
+  );
+  if (update != true) return;
+  if (kIsWeb) return reloadSite();
+  await launchUrl(Uri.parse(Updates.fromStore ? storeUrl : 'https://github.com/Snibaw/FishingGame/releases/latest'), mode: LaunchMode.externalApplication);
 }
 
 /// La partie a avancé ici et ailleurs : le joueur choisit, l'autre est gardée de côté.
