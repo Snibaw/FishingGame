@@ -881,9 +881,6 @@ class Player extends ChangeNotifier {
 
   // --- Défilé des boss ---
 
-  /// Perles pour chaque boss passé au-delà de son record.
-  static const gauntletPearls = 20;
-
   /// Plus long défilé réussi dans chaque monde.
   final Map<int, int> gauntletBest = {};
   int get gauntletScore => gauntletBest.values.fold(0, (a, b) => a + b);
@@ -891,15 +888,37 @@ class Player extends ChangeNotifier {
   /// Les boss du défilé : ceux déjà rencontrés dans ce monde, dans l'ordre.
   List<Species> gauntletLadder(int w) => [for (final b in bossLadderOf(w)) if (bossStars.containsKey(b.id)) b];
 
-  /// Note [wins] boss enchaînés et renvoie les perles gagnées (0 sans nouveau record).
-  int recordGauntlet(int w, int wins) {
-    final had = gauntletBest[w] ?? 0;
-    if (wins <= had) return 0;
-    final gain = (wins - had) * gauntletPearls;
-    gauntletBest[w] = wins;
-    pearls += gain;
+  /// Ce que paie un boss battu au défilé, à chaque défilé. Or et écailles sont une part de la meilleure plongée du
+  /// cycle dans ce monde, d'autant plus grosse que le boss est loin dans la mer (le 1er : un quart, le 16e : 2,5 plongées).
+  /// [record] : ce boss allonge le record, il ajoute des perles et un peu de nacre noire, une seule fois.
+  Map<String, int> gauntletReward(int w, Species boss, {required bool record}) {
+    final rank = max(0, bossLadderOf(w).indexWhere((b) => b.id == boss.id));
+    final share = gauntletShare(rank);
+    final i = w.clamp(0, 3);
+    return {
+      'coin': _scaled((150 * share * (1 + level * 0.5)).round(), cycleBestGold[i], share),
+      'scale': _scaled((100 * share * ascensionScaleMult).round(), cycleBestScales[i], share),
+      'pearl': roadPearls(gauntletRankPearls(rank) + (record ? gauntletRecordPearls : 0)),
+      if (record && maxBlackNacreHeld > 0) 'black_nacre': max(1, nacreRecord() ~/ gauntletRecordNacrePart),
+    };
+  }
+
+  /// Paie le boss numéro [wins] d'un défilé (noté tout de suite) et renvoie ses gains. L'or va dans la bourse du monde [w].
+  Map<String, int> recordGauntlet(int w, int wins, Species boss) {
+    final record = wins > (gauntletBest[w] ?? 0);
+    final gains = gauntletReward(w, boss, record: record);
+    if (record) gauntletBest[w] = wins;
+    final here = world;
+    world = w;
+    _addGold(gains['coin'] ?? 0);
+    // Le changeur suit l'or de ce monde.
+    _syncExchangerRecords();
+    world = here;
+    scales = _safeSum(scales, gains['scale'] ?? 0);
+    pearls = _safeSum(pearls, gains['pearl'] ?? 0);
+    blackNacre = _safeSum(blackNacre, gains['black_nacre'] ?? 0);
     _changed();
-    return gain;
+    return gains;
   }
 
   /// Trois cartes possédées qui peuvent encore monter : l'une sera améliorée gratuitement.

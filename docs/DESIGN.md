@@ -224,7 +224,9 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
   l'ascension. Un seul écran des boss (carte du bestiaire, port,
   route), une grande carte par boss avec sa tranche de profondeur : coche verte s'il est battu depuis la dernière
   ascension, rouge s'il l'est en Apex, ses trois étoiles, l'entraînement sans récompense d'un boss déjà rencontré, et le
-  défilé en bas. Les deux compteurs du haut (sceaux vert et rouge) comptent les boss différents battus depuis
+  défilé en bas. Au défilé, chaque boss battu paie, à chaque fois : or et écailles en part de la meilleure plongée du
+  cycle (de ¼ pour le 1er boss du monde à 2,5 pour le 16e) et des perles ; un record ajoute, une seule fois, des perles
+  et un peu de nacre noire (`gauntletShare`, `lib/data/endgame.dart`). Les deux compteurs du haut (sceaux vert et rouge) comptent les boss différents battus depuis
   toujours, en normal et en Apex ; seules les coches des cartes repartent à l'ascension.
 - **Hameçons :** douze apparences, sans effet sur le jeu. Quatre viennent avec le bateau du même thème, six se gagnent en
   jouant (table `HookSkin` de `lib/data/endgame.dart`).

@@ -36,6 +36,13 @@ int aquariumUpgradeCost(int tankIdx, int level) {
 const nacreRecordFloor = 200;
 const nacreExcursionPart = 60, nacreTownPart = 15, nacrePart = 30;
 
+/// Défilé des boss : ce que paie chaque boss battu, à chaque défilé. [rank] : sa place dans son monde (0 à 15).
+/// Or et écailles en part de la meilleure plongée du cycle, des perles fixes (×ascension et flotte), et une seule fois
+/// par boss qui allonge le record, des perles et une petite part du record de nacre noire.
+double gauntletShare(int rank) => 0.25 + 0.15 * rank;
+double gauntletRankPearls(int rank) => 5.0 + 3 * rank;
+const gauntletRecordPearls = 100, gauntletRecordNacrePart = 40;
+
 /// Nacre noire demandée pour passer du niveau [level] au suivant dans un bassin (à partir du niv. 10).
 int aquariumNacreCost(int tankIdx, int level) {
   if (tankIdx >= 6 && level == 0) return 15 + (tankIdx - 6) * 15;
