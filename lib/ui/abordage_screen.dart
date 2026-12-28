@@ -75,7 +75,7 @@ class _WarPageState extends State<_WarPage> {
       if (!mounted) return;
       Feel.ambience(Ambience.fond, world: stats.world);
       o = await Navigator.of(context).push<DiveOutcome>(MaterialPageRoute(
-          builder: (_) => DiveScreen(player: player, stats: stats, seed: war.day * 7919, boss: c.boss == null ? null : speciesById(c.boss!))));
+          builder: (_) => DiveScreen(player: player, stats: stats, seed: war.day * 7919, duel: true, boss: c.boss == null ? null : speciesById(c.boss!))));
     } finally {
       _diving = false;
       Updates.diving = false;
@@ -87,6 +87,7 @@ class _WarPageState extends State<_WarPage> {
         : switch (c.goal) {
             WarGoal.depth => warScoreOf(o.maxDepth, stats.diveTime * stats.descentSpeed),
             WarGoal.catches => warScoreOf(o.catches.length, stats.cards.hooks),
+            WarGoal.rare => warScoreOf(o.catches.fold(0, (a, h) => a + rarePoints(h.species.rarity, h.variant, h.mutation)), o.seaBest),
             WarGoal.boss => warBossScore(o.boss?.won ?? false, o.boss?.seconds ?? 0, bossParOf(c.boss!)),
           };
     player.crew.warResult(war.day, score);

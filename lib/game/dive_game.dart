@@ -13,6 +13,7 @@ import '../state/crash_report.dart';
 import '../ui/anims.dart' show wob, seg;
 import 'feel.dart';
 
+import '../data/abordage.dart';
 import '../data/boss_stars.dart';
 import '../data/boss_voices.dart';
 import '../data/bubble.dart';
@@ -217,7 +218,11 @@ class DiveOutcome {
       this.firstBoss,
       this.chestBonus = 1,
       this.wandererCaught = false,
+      this.seaBest = 0,
       this.boss});
+
+  /// Mer fixe : ce que vaut la plus belle prise possible (voir [rarePoints]).
+  final int seaBest;
 
   /// Le combat de boss de la plongée, gagné ou perdu (jamais celui d'un boss errant).
   final BossResult? boss;
@@ -445,7 +450,7 @@ class SwimmingFish {
 /// La scène de plongée. Toute la logique et le dessin sont ici ; le widget lui transmet le doigt.
 class DiveGame extends FlameGame {
   DiveGame(
-      {required this.stats, required this.onEnd, this.tutorial = false, this.reelTutorial = false, this.intro = const [], this.lively = false, this.prologueEnd, int? seed})
+      {required this.stats, required this.onEnd, this.tutorial = false, this.reelTutorial = false, this.intro = const [], this.lively = false, this.prologueEnd, this.fixedSea = false, int? seed})
       : rng = Random(seed),
         _seaSeed = seed;
 
@@ -479,7 +484,13 @@ class DiveGame extends FlameGame {
   double _swipeMoved = 0;
   double _reelTutoTime = 0;
   final void Function(DiveOutcome) onEnd;
-  final Random rng;
+  Random rng;
+
+  /// L'Abordage : la même mer pour tous, quoi que fasse le joueur. Chaque apparition a son propre tirage, et rien
+  /// d'extérieur (boost, bulle d'air d'un ami) ne s'ajoute. Demande un [seed].
+  final bool fixedSea;
+  double _seaStart = 0;
+  int _slot = 0;
 
   /// Ordre des apparitions à l'arrière-plan, propre à chaque plongée. Tiré à part pour ne pas toucher à [rng].
   final int _sceneSeed = Random().nextInt(1 << 30);
@@ -1454,6 +1465,7 @@ class DiveGame extends FlameGame {
     // Aucun poisson dans les premières secondes : on laisse le temps de comprendre.
     nextSpawnY = hookY + stats.descentSpeed * ppm * (stats.startDepth > 0 ? 0.6 : calmStart) + 30;
     if (stats.startDepth <= 0) nextSpawnY += startMargin * ppm;
+    _seaStart = nextSpawnY;
     // Au départ, la surface est à 36 % de la hauteur de l'écran, comme sur l'accueil.
     final top = -size.y * 0.36;
     if (stats.startDepth <= 0) {
@@ -1559,6 +1571,7 @@ class DiveGame extends FlameGame {
               ],
             ],
             chestBonus: chestBonus,
+            seaBest: fixedSea ? _seaBest(stats.diveTime * stats.descentSpeed) : 0,
             wandererCaught: caughtFish.any((f) => f.wanderer),
             boss: _bossResult,
             firstBoss: _firstResult,
@@ -1981,10 +1994,43 @@ class DiveGame extends FlameGame {
 
   void _spawnAhead() {
     while (nextSpawnY < hookY + size.y * 1.1) {
+      if (fixedSea) {
+        nextSpawnY = _spawnSlot(nextSpawnY, _slot++, fishes.length < 32);
+        continue;
+      }
       // Au-delà de 32 poissons actifs, on laisse l'écran respirer.
       if (fishes.length < 32 && !encounters.covers(nextSpawnY)) _spawn(nextSpawnY);
       nextSpawnY += _spawnGap(nextSpawnY / ppm) / stats.cards.fishDensity * (boosts.crowded(nextSpawnY) ? 0.55 : 1);
     }
+  }
+
+  /// Une apparition de la mer fixe ; rend la profondeur (pixels) de la suivante. L'écart se tire avant le reste,
+  /// pour ne dépendre que du numéro de l'apparition.
+  double _spawnSlot(double y, int slot, bool room) {
+    final live = rng;
+    rng = Random(_seaSeed! * 1009 + slot);
+    final next = y + _spawnGap(y / ppm) / stats.cards.fishDensity;
+    if (room) _spawn(y);
+    rng = live;
+    return next;
+  }
+
+  /// La plus belle prise possible de la mer fixe : les meilleurs poissons jusqu'à [depth] mètres, un par crochet.
+  /// Rejoue les apparitions depuis la surface, puis remet la scène comme elle était.
+  int _seaBest(double depth) {
+    final fish = fishes.length, traps = hazards.length, loot = chests.length, help = _lastHelp;
+    final points = <int>[];
+    var y = _seaStart;
+    for (var slot = 0; y / ppm <= depth; slot++) {
+      y = _spawnSlot(y, slot, true);
+      points.addAll([for (final f in fishes.skip(fish)) rarePoints(f.s.rarity, f.variant, f.mutation)]);
+      fishes.length = fish;
+    }
+    hazards.length = traps;
+    chests.length = loot;
+    _lastHelp = help;
+    points.sort((a, b) => b - a);
+    return points.take(stats.cards.hooks).fold(0, (a, b) => a + b);
   }
 
   /// Densité de poissons selon la profondeur (0 = eau vide, 1 = zone riche). Fixe pour une profondeur donnée.
@@ -3363,7 +3409,7 @@ class DiveGame extends FlameGame {
   String? receiveCheer(String from, {required bool air}) {
     if (phase == DivePhase.done) return null;
     if (!air) return _cheeredBy.add(from) ? tr('$from : bravo !', '$from: well done!') : null;
-    if (friendBubbleUsed || phase == DivePhase.ascending) return null;
+    if (fixedSea || friendBubbleUsed || phase == DivePhase.ascending) return null;
     friendBubbleUsed = true;
     _friendAir = stats.diveTime * friendBubbleShare;
     return tr('$from t\'envoie une bulle d\'air', '$from sends you an air bubble');

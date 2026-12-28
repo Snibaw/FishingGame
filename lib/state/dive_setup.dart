@@ -282,6 +282,8 @@ extension DiveSetup on Player {
     s.cards
       ..hooks = 1 + c.hooks
       ..bosses = false
+      // Ni pouvoirs (aucune carte), ni boosts, ni Élan.
+      ..mechLevel = 0
       ..known = bestiary.keys.toSet()
       ..bossTutosSeen = bossTutosSeen.toSet();
     return s.copyWith(
@@ -289,7 +291,6 @@ extension DiveSetup on Player {
       diveTime: s.diveTime * c.air,
       descentSpeed: s.descentSpeed * c.sinker,
       lightRadius: s.lightRadius * c.light,
-      gameSpeed: c.speed,
     );
   }
 

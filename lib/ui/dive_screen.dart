@@ -24,7 +24,7 @@ import 'theme.dart';
 /// Écran de plongée : affiche le jeu Flame et lui transmet le doigt.
 /// Se ferme tout seul en renvoyant un [DiveOutcome].
 class DiveScreen extends StatefulWidget {
-  const DiveScreen({super.key, required this.player, required this.stats, this.tutorial = false, this.reelTutorial = false, this.intro = const [], this.seed, this.boss, this.grows, this.rumble});
+  const DiveScreen({super.key, required this.player, required this.stats, this.tutorial = false, this.reelTutorial = false, this.intro = const [], this.seed, this.duel = false, this.boss, this.grows, this.rumble});
 
   /// Commencer par le grondement du fond (première plongée au niveau 2) ; appelé quand la scène est finie.
   final VoidCallback? rumble;
@@ -37,6 +37,9 @@ class DiveScreen extends StatefulWidget {
 
   /// Même mer pour tout le monde (plongée de la semaine).
   final int? seed;
+
+  /// L'Abordage : mer fixe, sans rencontres.
+  final bool duel;
 
   final DiveStats stats;
 
@@ -57,8 +60,9 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     reelTutorial: widget.reelTutorial,
     intro: widget.intro,
     seed: widget.seed,
+    fixedSea: widget.duel,
     // Pas de rencontres pendant les premières plongées ni à l'entraînement contre un boss.
-    lively: !widget.tutorial && widget.boss == null,
+    lively: !widget.tutorial && !widget.duel && widget.boss == null,
     onEnd: (outcome) {
       _payHelpers(outcome);
       if (!mounted) return;
