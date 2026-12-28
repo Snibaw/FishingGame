@@ -119,30 +119,13 @@ jobs:
           done
           exit 1
 
-      # Google Play est en pause : ce fichier ne sert qu'à lui. Lancer le workflow à la main (« Run workflow ») pour l'obtenir.
-      - name: Build AAB (Google Play)
-        if: github.event_name == 'workflow_dispatch'
-        run: >
-          flutter build appbundle --release
-          --build-name=0.1.${{ github.run_number }}
-          --build-number=${{ github.run_number }}
-          --dart-define=BUILD=${{ github.run_number }}
-          --dart-define=STORE=play
-
       - name: Renommer
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk Fishing-Evolved.apk
-          if [ -f build/app/outputs/bundle/release/app-release.aab ]; then
-            cp build/app/outputs/bundle/release/app-release.aab Fishing-Evolved-GooglePlay.aab
-          fi
 
       # Le message du commit sert de notes de version : il s'affiche dans Obtainium.
       - name: Notes de version
         run: git log -1 --pretty=%B > release-notes.md
-
-      - name: Retirer la clé
-        if: always()
-        run: rm -f android/release.jks android/key.properties
 
       # L'outil officiel de GitHub, plutôt qu'une action tierce qui aurait le droit d'écrire dans le dépôt.
       - name: Publier la Release
@@ -155,10 +138,42 @@ jobs:
             --arg notes "$(sed '/^Co-Authored-By:/d;/^Claude-Session:/d' release-notes.md)" \
             '{build: $build, sha: $sha, notes: $notes}' > build.json
           files="Fishing-Evolved.apk empreintes.txt build.json"
-          [ -f Fishing-Evolved-GooglePlay.aab ] && files="$files Fishing-Evolved-GooglePlay.aab"
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" $files --clobber
           else
             gh release create "$TAG" $files --target "$GITHUB_SHA" --latest \
               --title "Build ${{ github.run_number }}" --notes-file release-notes.md
           fi
+
+      # Après la Release, pour que l'APK n'attende pas et ne dépende pas de Google Play. Un échec ici se voit dans
+      # le job « Play Store », qui ne trouve pas l'AAB.
+      - name: Build AAB (Google Play)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: build-${{ github.run_number }}
+        run: |
+          for essai in 1 2 3; do
+            flutter build appbundle --release \
+              --build-name=0.1.${{ github.run_number }} \
+              --build-number=${{ github.run_number }} \
+              --dart-define=BUILD=${{ github.run_number }} \
+              --dart-define=STORE=play && break
+            [ "$essai" = 3 ] && exit 1
+            sleep $((essai * 60))
+          done
+          cp build/app/outputs/bundle/release/app-release.aab Fishing-Evolved-GooglePlay.aab
+          gh release upload "$TAG" Fishing-Evolved-GooglePlay.aab --clobber
+
+      - name: Retirer la clé
+        if: always()
+        run: rm -f android/release.jks android/key.properties
+
+  play:
+    needs: build
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/play.yml
+    with:
+      build: ${{ github.run_number }}

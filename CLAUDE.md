@@ -21,17 +21,22 @@ en lire « État du jeu » et « Règles à tenir » avant de toucher au gamepla
 - On pousse sur `main`. **Un push ne construit plus rien** (demande de Romain, 23/12 : une seule version pour tout un
   groupe de demandes, donc un seul mail). Un fil de travail pousse et s'arrête là : il ne lance pas de version.
 - **Lancer la version**, une seule fois, quand le coordinateur dit que tout est fini : modifier `livraison.txt` sur `main`.
-  Cela construit ensemble l'APK (Release `build-N`) et le site https://snibawfishing.pages.dev. Le message de ce commit
+  Cela construit ensemble l'APK (Release `build-N`) et le site https://snibawfishing.pages.dev, et envoie la version en
+  production sur Google Play (`play.yml`). Dans le même commit, réécrire `play/fr-FR.txt` et `play/en-US.txt` : les
+  nouveautés affichées sur le Play Store, 500 caractères au plus chacune, sans emoji. Le message de ce commit
   devient les notes de version, lues par les joueurs : l'écrire en français, sur tout ce qui change depuis la dernière
   version (`git log` depuis le dernier changement de `livraison.txt`). Depuis un `main` à jour :
 
   ```sh
   date -u +"%F %H:%M" > livraison.txt
-  git add livraison.txt && git commit -F notes.txt && git push origin HEAD:main
+  git add livraison.txt play && git commit -F notes.txt && git push origin HEAD:main
   gh api "repos/Snibaw/FishingGame/actions/runs?head_sha=$(git rev-parse HEAD)" --jq '.workflow_runs[] | "\(.name) : \(.run_number)"'
   ```
 
   La dernière ligne donne les numéros à annoncer à Romain (Android N, site web-M), quelques secondes après le push.
+- Play Store : aucune clé, GitHub s'identifie par Workload Identity Federation (`tool/play_acces.sh`). Un échec ne
+  touche ni l'APK ni le site. Renvoyer une version sans la reconstruire : `gh api -X POST
+  repos/Snibaw/FishingGame/actions/workflows/play.yml/dispatches -f ref=main -f "inputs[build]=N"`.
 - Quand la version est sortie, Romain reçoit un mail (Worker `snibaw-alertes`, `alertes/sortie.js` du dépôt
   `Snibaw/dashboard`) : ne rien surveiller. Après le push, s'arrêter là : ne regarder la CI que si Romain le demande.
 

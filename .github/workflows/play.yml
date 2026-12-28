@@ -1,0 +1,77 @@
+name: Envoi au Play Store
+
+# Envoie en production l'AAB d'une Release build-N. Appelé par la construction Android à chaque version, et lançable
+# à la main (« Run workflow » sur main, avec le numéro) pour renvoyer une version sans la reconstruire.
+# Aucune clé : GitHub prouve à Google qu'il est bien ce dépôt (Workload Identity Federation, tool/play_acces.sh).
+on:
+  workflow_call:
+    inputs:
+      build:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Numéro de la version à envoyer (ex. 340)
+        type: string
+        required: true
+
+env:
+  # Rien de secret ici : deux identifiants affichés par tool/play_acces.sh. Vides = envoi sauté.
+  GCP_PROJECT_NUMBER: ""
+  GCP_PROJECT_ID: ""
+  # ERROR_IF_IN_REVIEW : ne touche pas à une version en cours d'examen (l'envoi échoue).
+  # CANCEL_IN_REVIEW_AND_SUBMIT : la nouvelle remplace celle en examen.
+  IN_REVIEW: ERROR_IF_IN_REVIEW
+
+jobs:
+  send:
+    name: Play Store build-${{ inputs.build }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: google-play
+    steps:
+      - name: Accès configuré ?
+        id: acces
+        run: |
+          if [ -z "$GCP_PROJECT_NUMBER" ] || [ -z "$GCP_PROJECT_ID" ]; then
+            echo "::warning::Accès à Google Play pas encore configuré (tool/play_acces.sh) : rien n'est envoyé."
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Le code de main (script d'envoi et notes), pas celui de la version envoyée.
+      - if: steps.acces.outputs.ok == 'true'
+        uses: actions/checkout@v4
+
+      - name: Récupérer l'AAB de la Release
+        if: steps.acces.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ inputs.build }}
+        run: |
+          gh release download "build-$BUILD" --pattern Fishing-Evolved-GooglePlay.aab --dir aab
+          # Les notes de cette version-là.
+          git fetch --depth 1 origin "refs/tags/build-$BUILD"
+          rm -rf play && git checkout FETCH_HEAD -- play || echo "::warning::Pas de notes pour cette version."
+
+      - name: Connexion à Google
+        if: steps.acces.outputs.ok == 'true'
+        id: google
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/${{ env.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github/providers/github
+          service_account: play-publisher@${{ env.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+
+      - name: Envoyer en production
+        if: steps.acces.outputs.ok == 'true'
+        env:
+          ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+          BUILD: ${{ inputs.build }}
+        run: python3 tool/play_publish.py aab/Fishing-Evolved-GooglePlay.aab
