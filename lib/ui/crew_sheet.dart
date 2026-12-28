@@ -309,9 +309,34 @@ class _Header extends StatelessWidget {
             Text('$left / $need', textAlign: TextAlign.right, style: _soft.copyWith(fontSize: 12)),
           ]),
         ),
+        const SizedBox(width: 10),
+        _CrewsButton(crew: crew),
       ]),
     );
   }
+}
+
+/// Le bouton rond vers tous les équipages du jeu.
+class _CrewsButton extends StatelessWidget {
+  const _CrewsButton({required this.crew});
+  final Crew crew;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => showCrewList(context, crew),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 48,
+            height: 48,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: Sea.cream, shape: BoxShape.circle, border: Border.all(color: Sea.teal, width: 3), boxShadow: const [BoxShadow(color: Sea.tealShadow, offset: Offset(0, 3))]),
+            child: const GameIcon('globe', size: 32),
+          ),
+          const SizedBox(height: 4),
+          Text(tr('Équipages', 'Crews'), style: gameText(11, Sea.title)),
+        ]),
+      );
 }
 
 class _ChestButton extends StatelessWidget {
@@ -384,8 +409,6 @@ List<Widget> _deck(BuildContext context, Player player, Crew crew) {
       grid(offline, 5, 56, off: true),
     ],
     const SizedBox(height: 18),
-    RopeButton(label: tr('Les autres équipages', 'Other crews'), serif: true, height: 48, fontSize: 17, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => showCrewList(context, crew)),
-    const SizedBox(height: 10),
     if (crew.chief) ...[_OpenSwitch(crew: crew), const SizedBox(height: 10)],
     Center(
       child: TextButton(

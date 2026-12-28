@@ -152,6 +152,12 @@ class CrewSave {
     return _warBosses.length;
   }
 
+  /// Les boss battus aujourd'hui, pour leurs images.
+  List<String> get warBossIds {
+    _warRoll();
+    return [for (final b in _warBosses) b.replaceAll('+', '')];
+  }
+
   /// Ce que le serveur doit savoir de ma dernière journée : null s'il n'y a rien.
   Map<String, int>? get warDayDone => _warBest == 0 && _warBosses.isEmpty ? null : {'d': _warDay, 's': _warBest, 'b': _warBosses.length};
 

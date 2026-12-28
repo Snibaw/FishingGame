@@ -32,13 +32,13 @@ class WarChallenge {
 
 /// Du lundi au dimanche.
 const warChallenges = [
-  WarChallenge(Tr('Le grand fond', 'The deep'), Tr('Descends le plus bas possible avant d\'accrocher un poisson.', 'Go as deep as you can before hooking a fish.'), WarGoal.depth),
-  WarChallenge(Tr('Pleine prise', 'Full catch'), Tr('Remplis tous tes crochets et remonte la prise.', 'Fill every hook and land the catch.'), WarGoal.catches, hooks: 7),
-  WarChallenge(Tr('Contre la montre', 'Against the clock'), Tr('Bats le crabe géant le plus vite possible.', 'Beat the Giant Crab as fast as you can.'), WarGoal.boss, boss: 'boss_crabe'),
-  WarChallenge(Tr('Nuit noire', 'Pitch black'), Tr('Le grand fond, presque sans lumière.', 'The deep, with hardly any light.'), WarGoal.depth, light: 0.45),
-  WarChallenge(Tr('Souffle court', 'Short breath'), Tr('Remplis tes crochets avec peu d\'air.', 'Fill your hooks with little air.'), WarGoal.catches, hooks: 5, air: 0.6),
-  WarChallenge(Tr('Les plus rares', 'Rarest catch'), Tr('Trois crochets : remonte les poissons les plus rares, variantes et mutations comprises.', 'Three hooks: land the rarest fish, variants and mutations included.'), WarGoal.rare, hooks: 2),
-  WarChallenge(Tr('La grande plongée', 'The great dive'), Tr('Plomb lourd et descente rapide. Points doublés.', 'Heavy sinker, fast descent. Double points.'), WarGoal.depth, sinker: 1.4),
+  WarChallenge(Tr('Le grand fond', 'The deep'), Tr('Descends le plus bas possible !', 'Go as deep as you can!'), WarGoal.depth),
+  WarChallenge(Tr('Pleine prise', 'Full catch'), Tr('Remplis tes 8 crochets !', 'Fill your 8 hooks!'), WarGoal.catches, hooks: 7),
+  WarChallenge(Tr('Contre la montre', 'Against the clock'), Tr('Bats le crabe au plus vite !', 'Beat the crab, fast!'), WarGoal.boss, boss: 'boss_crabe'),
+  WarChallenge(Tr('Nuit noire', 'Pitch black'), Tr('Descends le plus bas possible, dans le noir !', 'Go as deep as you can, in the dark!'), WarGoal.depth, light: 0.45),
+  WarChallenge(Tr('Souffle court', 'Short breath'), Tr('Remplis tes 6 crochets avec peu d\'air !', 'Fill your 6 hooks on little air!'), WarGoal.catches, hooks: 5, air: 0.6),
+  WarChallenge(Tr('Les plus rares', 'Rarest catch'), Tr('Remonte les 3 poissons les plus rares !', 'Land the 3 rarest fish!'), WarGoal.rare, hooks: 2),
+  WarChallenge(Tr('La grande plongée', 'The great dive'), Tr('Descends le plus bas possible : points ×2 !', 'Go as deep as you can: double points!'), WarGoal.depth, sinker: 1.4),
 ];
 
 /// Numéro du jour dans la semaine (0 : lundi), à l'heure universelle, comme au serveur.
