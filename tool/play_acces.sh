@@ -20,25 +20,42 @@ SA="play-publisher@$PROJECT.iam.gserviceaccount.com"
 gcloud iam service-accounts describe "$SA" --project "$PROJECT" >/dev/null 2>&1 ||
   gcloud iam service-accounts create play-publisher --display-name="Envoi au Play Store" --project "$PROJECT"
 
-gcloud iam workload-identity-pools describe github --location=global --project "$PROJECT" >/dev/null 2>&1 ||
-  gcloud iam workload-identity-pools create github --location=global --project "$PROJECT"
+# Juste après la création du projet ou du compte, Google refuse parfois (PERMISSION_DENIED, compte inconnu) le temps
+# que les droits se propagent : on réessaie pendant quelques minutes.
+reessayer() {
+  local essai
+  for essai in $(seq 1 12); do
+    "$@" && return 0
+    [ "$essai" = 12 ] || { echo "Google n'est pas encore prêt, nouvel essai dans 20 secondes..."; sleep 20; }
+  done
+  echo "Toujours refusé : envoie une capture de cet écran à Claude."
+  return 1
+}
+
+reserve() {
+  gcloud iam workload-identity-pools describe github --location=global --project "$PROJECT" >/dev/null 2>&1 ||
+    gcloud iam workload-identity-pools create github --location=global --project "$PROJECT"
+}
 
 # Seule la branche main de ce dépôt est acceptée.
-gcloud iam workload-identity-pools providers describe github --workload-identity-pool=github --location=global \
-  --project "$PROJECT" >/dev/null 2>&1 ||
-  gcloud iam workload-identity-pools providers create-oidc github --workload-identity-pool=github --location=global \
-    --project "$PROJECT" --issuer-uri="https://token.actions.githubusercontent.com" \
-    --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository" \
-    --attribute-condition="assertion.repository_owner_id == '$OWNER_ID' && assertion.repository == '$REPO' && assertion.ref == 'refs/heads/main'"
+fournisseur() {
+  gcloud iam workload-identity-pools providers describe github --workload-identity-pool=github --location=global \
+    --project "$PROJECT" >/dev/null 2>&1 ||
+    gcloud iam workload-identity-pools providers create-oidc github --workload-identity-pool=github --location=global \
+      --project "$PROJECT" --issuer-uri="https://token.actions.githubusercontent.com" \
+      --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository" \
+      --attribute-condition="assertion.repository_owner_id == '$OWNER_ID' && assertion.repository == '$REPO' && assertion.ref == 'refs/heads/main'"
+}
 
-# Un compte tout juste créé met parfois quelques secondes à être connu.
-for essai in 1 2 3 4 5 6; do
+droit() {
   gcloud iam service-accounts add-iam-policy-binding "$SA" --project "$PROJECT" --role=roles/iam.workloadIdentityUser \
     --member="principalSet://iam.googleapis.com/projects/$NUMBER/locations/global/workloadIdentityPools/github/attribute.repository/$REPO" \
-    >/dev/null && break
-  [ "$essai" = 6 ] && exit 1
-  sleep 10
-done
+    >/dev/null
+}
+
+reessayer reserve
+reessayer fournisseur
+reessayer droit
 
 printf '\n\n=== C%s ===\n\n1) Adresse à inviter dans la Play Console :\n%s\n\n2) Ligne à envoyer à Claude :\nACCES %s %s\n' \
   "'EST PRÊT" "$SA" "$NUMBER" "$PROJECT"
