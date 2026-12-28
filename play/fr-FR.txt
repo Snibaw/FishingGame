@@ -1,0 +1,6 @@
+- L'Abordage : un duel d'une semaine entre équipages.
+- Après un boss raté, appelle ton équipage à l'aide.
+- Premiers du jeu et classement des bulles abyssales.
+- Défis d'ascension jusqu'au niveau 100 000.
+- Au quai : des bateaux plus lisibles, on touche le bateau ou la cale pour récolter.
+- Si ta partie vient d'une version plus récente, le jeu te le dit.
