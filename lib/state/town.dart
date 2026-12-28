@@ -93,9 +93,9 @@ class Town {
 
   // --- Ce que vaut une plongée ---
 
-  void noteDive(int world, int gold, int scales) {
+  void noteDive(int world, num gold, int scales) {
     final l = recent[world] ??= [];
-    l.add((gold, scales));
+    l.add((gold >= Upgrade.maxSafeInt ? Upgrade.maxSafeInt : gold.round(), scales));
     if (l.length > recentSize) l.removeAt(0);
   }
 
@@ -117,7 +117,7 @@ class Town {
   bool has(Place x) => x.works ? places.containsKey(x) : open(x);
 
   int priceOf(Place x) => _cap(x.price.toDouble() * p.worldCostMult);
-  static int _cap(double v) => v >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : v.round();
+  static int _cap(double v) => v >= Upgrade.maxSafeInt ? Upgrade.maxSafeInt : v.round();
   bool canBuild(Place x) => x.works && open(x) && !has(x) && p.gold >= priceOf(x);
 
   void build(Place x, [DateTime? now]) {
@@ -546,11 +546,11 @@ class Town {
 
   Place? get goalReady => Place.values.where((x) => open(x) && !chestsTaken.contains(x) && goalsOf(x).every((e) => e.$2)).firstOrNull;
 
-  Map<String, int> takeChest(Place x) {
+  Map<String, num> takeChest(Place x) {
     if (!open(x) || chestsTaken.contains(x) || !goalsOf(x).every((e) => e.$2)) return const {};
     chestsTaken.add(x);
-    final gains = {'coin': p.roadGold(3), 'scale': p.roadScales(2), 'pearl': p.roadPearls(75)};
-    _give(gains);
+    final gains = <String, num>{'coin': p.roadGold(3), 'scale': p.roadScales(2), 'pearl': p.roadPearls(75)};
+    p._gain(gains);
     p._changed();
     return gains;
   }

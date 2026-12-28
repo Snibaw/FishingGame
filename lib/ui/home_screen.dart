@@ -632,7 +632,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     player.logDive(DiveLog(
       time: DateTime.now(),
       depth: outcome.maxDepth,
-      gold: results.fold<int>(0, (a, c) => a + c.value),
+      gold: results.fold<double>(0, (a, c) => a + c.value),
       fish: [for (final c in results) c.species.name],
       note: note.join('\n'),
     ));

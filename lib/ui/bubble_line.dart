@@ -7,12 +7,13 @@ import 'theme.dart';
 /// donne exactement l'or reçu ([gold], poissons seulement).
 class BubbleLine extends StatelessWidget {
   const BubbleLine(this.tier, this.gold, {super.key});
-  final int tier, gold;
+  final int tier;
+  final num gold;
 
   @override
   Widget build(BuildContext context) {
     final t = bubbleTiers[tier];
-    final base = (gold / t.shown).round();
+    final base = (gold / t.shown).roundToDouble();
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Row(mainAxisSize: MainAxisSize.min, children: [

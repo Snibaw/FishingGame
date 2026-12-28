@@ -46,13 +46,14 @@ String get serverDownText => tr('Le serveur a un problème, mais ça revient bie
 class Gift {
   Gift(Map<String, dynamic> j)
       : id = (j['id'] as num).toInt(),
-        gold = (j['gold'] as num).toInt(),
+        gold = (j['gold'] as num).toDouble(),
         scales = (j['scales'] as num).toInt(),
         pearls = (j['pearls'] as num).toInt(),
         nacre = (j['nacre'] as num).toInt(),
         message = j['message'] as String;
 
-  final int id, gold, scales, pearls, nacre;
+  final int id, scales, pearls, nacre;
+  final double gold;
   final String message;
   Map<String, dynamic> toJson() => {'id': id, 'gold': gold, 'scales': scales, 'pearls': pearls, 'nacre': nacre, 'message': message};
   bool get hasResources => gold > 0 || scales > 0 || pearls > 0 || nacre > 0;
@@ -603,7 +604,7 @@ class Online extends ChangeNotifier implements BoardSource {
   Future<void> firstsSeen() => _prefs.remove(_wonKey);
 
   /// Les records du joueur.
-  static Map<String, int> scoresOf(Player p) => {
+  static Map<String, num> scoresOf(Player p) => {
         'rank_gold': p.maxGoldHeld,
         'rank_depth': p.bestDepth.round(),
         'rank_dive': p.bestDiveGold,

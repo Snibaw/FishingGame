@@ -444,7 +444,7 @@ Future<void> showSaveTooNew(BuildContext context) async {
 Future<void> showSaveConflict(BuildContext context, Player player) async {
   final online = Online.instance.conflict;
   if (online == null) return;
-  String line(int level, int gold, int asc) =>
+  String line(int level, num gold, int asc) =>
       tr('Niveau $level, ${shortNumber(gold)} or gagnés${asc > 0 ? ', $asc ascension${asc > 1 ? 's' : ''}' : ''}', 'Level $level, ${shortNumber(gold)} gold earned${asc > 0 ? ', $asc ascension${asc > 1 ? 's' : ''}' : ''}');
   Widget card(String title, String text, String button, Color color, Color shadow, VoidCallback onTap) => Container(
         margin: const EdgeInsets.only(bottom: 10),

@@ -23,10 +23,10 @@ const List<int> aquariumUnlockCosts = [
   5000000000000,
 ];
 
-int aquariumUpgradeCost(int tankIdx, int level) {
+double aquariumUpgradeCost(int tankIdx, int level) {
   final raw = aquariumUnlockCosts[tankIdx.clamp(0, aquariumMaxTanks - 1)] * 0.5 * pow(2.2, level);
-  if (!raw.isFinite || raw >= 9e18) return 9000000000000000000;
-  return raw.round();
+  if (!raw.isFinite || raw >= 1e300) return 1e300;
+  return raw.roundToDouble();
 }
 
 /// Les gains « en part de record » (excursions, cale, coop, coffres, route, cadeau du jour) ne comptent qu'une petite
@@ -51,10 +51,10 @@ int aquariumNacreCost(int tankIdx, int level) {
 }
 
 /// Coût d'une décoration d'aquarium (×1,6 par déco, +1 % au bonus par déco).
-int aquariumDecorCost(int owned) {
+double aquariumDecorCost(int owned) {
   final raw = 10000000.0 * pow(1.6, owned);
-  if (!raw.isFinite || raw >= 9e18) return 9000000000000000000;
-  return raw.round();
+  if (!raw.isFinite || raw >= 1e300) return 1e300;
+  return raw.roundToDouble();
 }
 
 /// Bonus d'or (en %) offert par un poisson exposé dans un bassin.
@@ -89,10 +89,10 @@ enum Monument {
   static const int maxStars = 10;
 
   /// Prix pour passer de [star] à [star]+1 (×6 par étoile).
-  int costAt(int star) {
+  double costAt(int star) {
     final raw = cost * pow(6.0, star);
-    if (!raw.isFinite || raw >= 9e18) return 9000000000000000000;
-    return raw.round();
+    if (!raw.isFinite || raw >= 1e300) return 1e300;
+    return raw.roundToDouble();
   }
 
   /// Nacre noire requise à partir de ★6.
@@ -1178,10 +1178,10 @@ enum Mascot {
 
   static const int maxLevel = 25;
 
-  int costAt(int level) {
+  double costAt(int level) {
     final raw = baseCost * pow(2.15, level);
-    if (!raw.isFinite || raw >= 9e18) return 9000000000000000000;
-    return raw.round();
+    if (!raw.isFinite || raw >= 1e300) return 1e300;
+    return raw.roundToDouble();
   }
 
   /// Éveil tous les 5 niveaux : demande de la Nacre noire.

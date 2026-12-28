@@ -66,7 +66,7 @@ Future<void> _runGauntlet(BuildContext context, Player player, int world) async 
   if (await _intro(context, player, world, ladder) != true || !context.mounted) return;
 
   var wins = 0, rescues = 0;
-  final total = <String, int>{};
+  final total = <String, num>{};
   var ease = 1.0, hurt = 1.0, speed = 1.0;
   final rng = Random();
   await Sprites.focus(world);
@@ -111,7 +111,7 @@ Widget _panel(List<Widget> children) => Dialog(
 /// Des gains, chacun avec son dessin.
 class _Gains extends StatelessWidget {
   const _Gains(this.gains, {this.size = 26});
-  final Map<String, int> gains;
+  final Map<String, num> gains;
   final double size;
 
   @override
@@ -137,7 +137,7 @@ const _soft = TextStyle(color: Sea.inkSoft, fontSize: 15, fontWeight: FontWeight
 Future<bool?> _intro(BuildContext context, Player player, int world, List<Species> ladder) {
   final n = ladder.length, best = player.gauntletBest[world] ?? 0;
   // Tout ce que rapporte le défilé mené jusqu'au bout.
-  final all = <String, int>{};
+  final all = <String, num>{};
   for (final (i, boss) in ladder.indexed) {
     player.gauntletReward(world, boss, record: i + 1 > best).forEach((k, v) => all[k] = (all[k] ?? 0) + v);
   }
@@ -168,7 +168,7 @@ Future<bool?> _intro(BuildContext context, Player player, int world, List<Specie
   );
 }
 
-Future<_Boon?> _pickBoon(BuildContext context, List<_Boon> boons, int wins, Species next, Map<String, int> won, Map<String, int> prize) =>
+Future<_Boon?> _pickBoon(BuildContext context, List<_Boon> boons, int wins, Species next, Map<String, num> won, Map<String, num> prize) =>
     showDialog<_Boon>(
       context: context,
       barrierDismissible: false,
@@ -211,7 +211,7 @@ Future<_Boon?> _pickBoon(BuildContext context, List<_Boon> boons, int wins, Spec
       ),
     );
 
-Future<void> _end(BuildContext context, int wins, int all, Map<String, int> gains, {required bool otherSea}) => showDialog<void>(
+Future<void> _end(BuildContext context, int wins, int all, Map<String, num> gains, {required bool otherSea}) => showDialog<void>(
       context: context,
       builder: (d) => _panel([
         Text(wins == all ? tr('Défilé terminé !', 'Gauntlet cleared!') : tr('Fin du défilé', 'End of the gauntlet'), style: _title),

@@ -81,7 +81,7 @@ class DiveReport {
 
 /// Ouvre le bilan réduit. Renvoie true si le joueur veut replonger tout de suite.
 Future<bool> showDiveReport(BuildContext context, Player player, DiveReport r) async {
-  final gold = r.catches.fold<int>(0, (a, c) => a + c.value) + r.chests.fold<int>(0, (a, x) => a + x.gold);
+  final gold = r.catches.fold<double>(0, (a, c) => a + c.value) + r.chests.fold<double>(0, (a, x) => a + x.gold);
   final scales = r.catches.fold<int>(0, (a, c) => a + c.scales) + r.chests.fold<int>(0, (a, x) => a + x.scales);
   final nacre = r.catches.fold<int>(0, (a, c) => a + c.blackNacre);
   final xp = r.catches.fold<int>(0, (a, c) => a + c.xp);
@@ -109,7 +109,7 @@ class _Report extends StatelessWidget {
   const _Report(this.player, this.r, this.gains);
   final Player player;
   final DiveReport r;
-  final Map<String, int> gains;
+  final Map<String, num> gains;
 
   /// Les prises dans l'ordre d'affichage : les boss, puis les nouveautés, puis les plus précieuses.
   List<Catch> get _sorted {
@@ -274,7 +274,7 @@ class _Report extends StatelessWidget {
                 Text('+${shortNumber(v)}', style: const TextStyle(color: Sea.ink, fontSize: 19, fontWeight: FontWeight.w900)),
               ]),
         ]),
-        if (r.bubble >= 0) BubbleLine(r.bubble, r.catches.fold<int>(0, (a, c) => a + c.value)),
+        if (r.bubble >= 0) BubbleLine(r.bubble, r.catches.fold<double>(0, (a, c) => a + c.value)),
         if (r.mult > 1.001)
           Text(tr('Dont esquives ×${r.mult.toStringAsFixed(1).dec}', 'Including dodges ×${r.mult.toStringAsFixed(1)}'),
               style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w800, fontSize: 13)),

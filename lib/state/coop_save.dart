@@ -37,7 +37,7 @@ class CoopSave {
 
   /// Ce que ce niveau me donnerait maintenant : le même niveau paie chacun selon sa meilleure plongée.
   /// Le tout multiplié par le nombre de joueurs [players] : jouer à plusieurs paie vraiment.
-  Map<String, int> gains(CoopLevel l, [int players = 1]) {
+  Map<String, num> gains(CoopLevel l, [int players = 1]) {
     final first = !won.contains(l.number), share = first || fullWinsLeft > 0 ? 1.0 : coopLaterShare, d = l.dives * share;
     final team = players.clamp(1, coopMaxPlayers);
     return {
@@ -66,7 +66,7 @@ class CoopSave {
   final Map<int, int> _counted = {};
 
   /// Le coffre ouvert par la dernière victoire, et son doublon.
-  Map<String, int>? lastChest;
+  Map<String, num>? lastChest;
   String? lastChestCard;
 
   void _fillChest(int level, int stars, int seed) {
@@ -83,7 +83,7 @@ class CoopSave {
     if (chestStars < chestEvery) return;
     chestStars -= chestEvery;
     const dives = 8.0;
-    final got = {
+    final got = <String, num>{
       'coin': p.roadGold(dives),
       'xp': max(500, (bestXp[p.world.clamp(0, 3)] * dives).round()),
       'scale': p.roadScales(dives),
@@ -95,7 +95,7 @@ class CoopSave {
       final id = lastChestCard = pool[seed % pool.length];
       p.cardCopies[id] = p.copiesOf(id) + 1;
     }
-    p.xp += got['xp']!;
+    p.xp += (got['xp'] ?? 0).toInt();
     p._gain(got);
     lastChest = got;
   }
@@ -125,11 +125,11 @@ class CoopSave {
   }
 
   /// Un équipier m'envoie un petit coffre : les gains, ou null au-delà de la limite du jour.
-  Map<String, int>? openGift() {
+  Map<String, num>? openGift() {
     _newGiftDay();
     if (_received >= giftsReceivedPerDay) return null;
     _received++;
-    final got = {'coin': p.roadGold(0.25), 'scale': p.roadScales(0.25), 'pearl': max(1, p.roadPearls(8))};
+    final got = <String, num>{'coin': p.roadGold(0.25), 'scale': p.roadScales(0.25), 'pearl': max(1, p.roadPearls(8))};
     p._gain(got);
     return got;
   }
@@ -142,7 +142,7 @@ class CoopSave {
   }
 
   /// Victoire : les gains, ou null si cet essai est déjà payé.
-  Map<String, int>? win(CoopLevel l, int seed, {int players = 1, int stars = 0}) {
+  Map<String, num>? win(CoopLevel l, int seed, {int players = 1, int stars = 0}) {
     if (seed == _lastSeed) return null;
     _lastSeed = seed;
     final got = gains(l, players);
@@ -171,7 +171,7 @@ class CoopSave {
       }
     }
     _fillChest(l.number, 1 + (stars & 1) + (stars >> 1 & 1), seed);
-    p.xp += got['xp']!;
+    p.xp += (got['xp'] ?? 0).toInt();
     p._gain(got);
     return got;
   }

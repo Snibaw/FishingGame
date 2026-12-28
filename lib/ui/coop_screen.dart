@@ -49,7 +49,7 @@ class _CoopScreenState extends State<CoopScreen> {
 
   /// La hauteur montée sur la carte : le fond la suit.
   final _depth = ValueNotifier<double>(0);
-  Map<String, int>? _gains;
+  Map<String, num>? _gains;
 
   /// Ce que chacun a pris pendant la manche gagnée, du meilleur au moins bon. Null : ce niveau ne compte pas par joueur.
   List<(String, int)>? _scores;
@@ -932,7 +932,7 @@ class _Fit extends StatelessWidget {
 
 class _Gains extends StatelessWidget {
   const _Gains(this.gains);
-  final Map<String, int> gains;
+  final Map<String, num> gains;
 
   @override
   Widget build(BuildContext context) => Wrap(alignment: WrapAlignment.center, spacing: 12, runSpacing: 6, children: [

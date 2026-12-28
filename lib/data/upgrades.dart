@@ -70,8 +70,12 @@ enum Upgrade {
   const Upgrade(this._label, this._description, this.baseCost,
       {required this.maxLevel, required this.unlockLevel, this.growth = 1.32, this.worlds = _first});
 
-  /// Plafond sûr pour éviter les débordements d'entiers 64 bits.
-  static const int maxSafeGold = 9000000000000000000;
+  /// Plafond sûr pour les entiers 64 bits (XP, écailles, perles).
+  static const int maxSafeInt = 9000000000000000000;
+
+  /// Plafond sûr pour l'or en flottant double (bien sous double.maxFinite ~1,8e308).
+  static const double maxSafeGold = 1e300;
+  static double clampGold(double raw) => !raw.isFinite || raw <= 0 ? 0 : (raw >= maxSafeGold ? maxSafeGold : raw);
 
   /// Mondes où l'amélioration fait partie de la canne (chaque monde a sa canne).
   final Set<int> worlds;
@@ -113,13 +117,13 @@ enum Upgrade {
 
   /// Le tout premier plomb coûte 1 or : la première amélioration est toujours à portée.
   /// Au-delà de maxLevel, la surcharge coûte de plus en plus cher (×2,1 par niveau).
-  int costAt(int level) {
+  double costAt(int level) {
     if (this == Upgrade.plomb && level == 0) return 1;
     final raw = level < maxLevel
         ? baseCost * pow(growth, level)
         : baseCost * pow(growth, maxLevel) * pow(2.1, level - maxLevel);
     if (!raw.isFinite || raw >= maxSafeGold) return maxSafeGold;
-    return raw.round();
+    return raw.roundToDouble();
   }
 
   /// Ancienne formule de prix, pour rembourser l'hameçon retiré.

@@ -729,14 +729,14 @@ class TallSheet extends StatelessWidget {
 /// Les trois monnaies du joueur, branchées une fois par l'accueil (le thème ne connaît pas le joueur).
 class Wallet {
   static Listenable? listenable;
-  static (int gold, int scales, int pearls) Function()? read;
+  static (num gold, int scales, int pearls) Function()? read;
   static int Function()? readNacre;
 
   /// La place des monnaies sur l'accueil : les menus posent les leurs exactement là.
   static final slot = GlobalKey();
 
   /// Gains en vol, pas encore arrivés dans les compteurs (ils montent quand les pièces arrivent).
-  static final pending = ValueNotifier<Map<String, int>>(const {});
+  static final pending = ValueNotifier<Map<String, num>>(const {});
 
   /// Compteurs de l'accueil (or, écailles, perles, nacre noir) et barre d'XP : les cibles des pièces qui volent.
   static final Map<String, GlobalKey> targets = {
@@ -747,7 +747,7 @@ class Wallet {
     'xp': GlobalKey(),
   };
 
-  static void hold(Map<String, int> gains) {
+  static void hold(Map<String, num> gains) {
     final m = {...pending.value};
     gains.forEach((k, v) {
       if (v > 0) m[k] = (m[k] ?? 0) + v;
@@ -755,7 +755,7 @@ class Wallet {
     pending.value = m;
   }
 
-  static void _land(String k, int v) {
+  static void _land(String k, num v) {
     final m = {...pending.value};
     m[k] = max(0, (m[k] ?? 0) - v);
     pending.value = m;
@@ -764,9 +764,9 @@ class Wallet {
   /// Fait voler les gains de [from] (un point de l'écran) vers leurs compteurs, avec « +X ».
   /// Les montants doivent avoir été mis de côté avec [hold] (sinon les compteurs sont déjà à jour).
   /// Gains gardés en attente qui arrivent sans animation (écran déjà fermé).
-  static void release(Map<String, int> gains) => gains.forEach(_land);
+  static void release(Map<String, num> gains) => gains.forEach(_land);
 
-  static void fly(BuildContext context, Offset from, Map<String, int> gains) {
+  static void fly(BuildContext context, Offset from, Map<String, num> gains) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) {
       gains.forEach(_land);
@@ -796,7 +796,7 @@ class Wallet {
 class _GainFlight extends StatefulWidget {
   const _GainFlight({required this.from, required this.gains, required this.targets, required this.onDone});
   final Offset from;
-  final Map<String, int> gains;
+  final Map<String, num> gains;
   final Map<String, Offset> targets;
   final VoidCallback onDone;
 
@@ -998,7 +998,7 @@ class WalletRow extends StatelessWidget {
         final nacre = Wallet.readNacre?.call() ?? 0;
         final pend = Wallet.pending.value;
         final showNacre = nacre > 0;
-        Widget pill(String icon, int v) {
+        Widget pill(String icon, num v) {
           final Widget coin = CurrencyPill(
               key: targets ? Wallet.targets[icon] : null,
               icon: icon,

@@ -27,7 +27,7 @@ class ChestShow extends StatefulWidget {
   final String title;
 
   /// Monnaies gagnées (déjà dans la partie).
-  final Map<String, int> gains;
+  final Map<String, num> gains;
   final List<ChestItem> items;
   final bool big;
 
@@ -54,7 +54,7 @@ class _ChestShowState extends State<ChestShow> with SingleTickerProviderStateMix
   int _thuds = 0;
 
   /// Les monnaies qui voleront vers les compteurs, gardées de côté jusque-là.
-  late final Map<String, int> _flying = {
+  late final Map<String, num> _flying = {
     if (widget.fly)
       for (final g in widget.gains.entries)
         if (g.value > 0 && Wallet.targets.containsKey(g.key)) g.key: g.value
@@ -78,7 +78,7 @@ class _ChestShowState extends State<ChestShow> with SingleTickerProviderStateMix
   void dispose() {
     _c.dispose();
     if (_held && !_flown) {
-      final left = Map<String, int>.of(_flying);
+      final left = Map<String, num>.of(_flying);
       WidgetsBinding.instance.addPostFrameCallback((_) => Wallet.release(left));
     }
     super.dispose();

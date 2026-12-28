@@ -53,7 +53,7 @@ class Catch {
 
   final Species species;
   final double sizeCm;
-  final int value;
+  final double value;
   final int xp;
   final int scales;
   final int blackNacre;
@@ -110,7 +110,7 @@ class Catch {
     final rawValue = base * mult * abyssGoldBonus * goldCurve(s);
     final value = !rawValue.isFinite || rawValue >= Upgrade.maxSafeGold
         ? Upgrade.maxSafeGold
-        : max(1, rawValue.round());
+        : max(1.0, rawValue.roundToDouble());
     final scales = (variantScales(s, variant, scalesByRarity[s.rarity.index]) *
             scaleMult *
             abyssScaleBonus *
@@ -124,8 +124,8 @@ class Catch {
         worldXpFactor *
         (0.7 + 0.6 * factor) *
         (mutation == Mutation.aucune ? 1 : Mutation.xpMult);
-    final xp = !rawXp.isFinite || rawXp >= Upgrade.maxSafeGold
-        ? Upgrade.maxSafeGold
+    final xp = !rawXp.isFinite || rawXp >= Upgrade.maxSafeInt
+        ? Upgrade.maxSafeInt
         : max(1, rawXp.round());
     return Catch(
       species: s,
@@ -197,7 +197,7 @@ class BestiaryEntry {
 class ChestReward {
   const ChestReward(this.tier, this.gold, this.scales, [this.card = false]);
   final ChestTier tier;
-  final int gold;
+  final double gold;
   final int scales;
 
   /// Chasseur de trésors : ce coffre contenait une carte (un tirage offert).
@@ -214,9 +214,9 @@ class Player extends ChangeNotifier {
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
-  int gold0 = 0, gold2 = 0, gold3 = 0, gold4 = 0;
-  int get gold => switch (world) { 1 => gold2, 2 => gold3, 3 => gold4, _ => gold0 };
-  set gold(int v) {
+  double gold0 = 0, gold2 = 0, gold3 = 0, gold4 = 0;
+  double get gold => switch (world) { 1 => gold2, 2 => gold3, 3 => gold4, _ => gold0 };
+  set gold(double v) {
     switch (world) {
       case 1:
         gold2 = v;
@@ -268,9 +268,9 @@ class Player extends ChangeNotifier {
   static const _worldCostMult = [1, 25, 350, 5000];
   static int worldCostMultOf(int w) => _worldCostMult[w.clamp(0, 3)];
   int get worldCostMult => worldCostMultOf(world);
-  int upgradeCost(Upgrade u) {
+  double upgradeCost(Upgrade u) {
     final raw = u.costAt(levelOf(u)) * worldCostMult;
-    return raw < 0 || raw > Upgrade.maxSafeGold ? Upgrade.maxSafeGold : raw;
+    return Upgrade.clampGold(raw);
   }
 
   /// Nacre noire : monnaie des Abysses (gagnée sous 2000 m, conservée à l'ascension).
@@ -336,7 +336,7 @@ class Player extends ChangeNotifier {
     return true;
   }
 
-  int rodFullCost([int? w]) {
+  double rodFullCost([int? w]) {
     final target = w ?? world;
     final mult = worldCostMultOf(target);
     var sum = 0.0;
@@ -347,15 +347,15 @@ class Player extends ChangeNotifier {
         sum += u.costAt(lv) * mult;
       }
     }
-    return sum >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : max(1000000, sum.round());
+    return sum >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : max(1000000.0, sum.roundToDouble());
   }
 
-  int rodOverchargeCost([int? w]) {
+  double rodOverchargeCost([int? w]) {
     final target = w ?? world;
     final lv = rodOverchargeOf(target);
     final raw = rodFullCost(target) * pow(2.2, lv);
     if (!raw.isFinite || raw >= Upgrade.maxSafeGold) return Upgrade.maxSafeGold;
-    return raw.round();
+    return raw.roundToDouble();
   }
 
   bool buyRodOvercharge() {
@@ -456,26 +456,31 @@ class Player extends ChangeNotifier {
     return true;
   }
 
-  /// Ajoute de l'or en évitant tout débordement 64 bits.
+  /// Ajoute de l'or (flottant double jusqu'à 1e300).
   /// Par défaut, incrémente aussi [totalGoldEarned] (tout or confondu).
-  void _addGold(int amount, {bool countTotal = true}) {
+  void _addGold(num amount, {bool countTotal = true}) {
     if (amount <= 0) return;
-    final sum = gold.toDouble() + amount.toDouble();
-    gold = sum >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : sum.round();
+    final sum = gold + amount.toDouble();
+    gold = sum >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : sum.roundToDouble();
     if (gold > maxGoldHeld) maxGoldHeld = gold;
     if (countTotal) {
-      final tot = totalGoldEarned.toDouble() + amount.toDouble();
-      totalGoldEarned = tot >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : tot.round();
+      final tot = totalGoldEarned + amount.toDouble();
+      totalGoldEarned = tot >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : tot.roundToDouble();
     }
     _syncExchangerRecords();
   }
 
   static int _safeSum(int a, int b) =>
-      a.toDouble() + b.toDouble() >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : a + b;
+      a.toDouble() + b.toDouble() >= Upgrade.maxSafeInt ? Upgrade.maxSafeInt : a + b;
+
+  static double _safeGoldSum(double a, num b) {
+    final s = a + b.toDouble();
+    return !s.isFinite || s >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : s;
+  }
 
   /// Changeur du port : taux dynamique par monde basé sur les records personnels.
   /// Taux(monde) = maxGoldByWorld[monde] / maxScalesHeld.
-  final List<int> maxGoldByWorld = List<int>.filled(4, 0);
+  final List<double> maxGoldByWorld = List<double>.filled(4, 0);
   int maxScalesHeld = 0;
 
   /// Le plus d'écailles détenues pendant l'ascension en cours : les prix des paquets et des appâts le suivent,
@@ -485,7 +490,7 @@ class Player extends ChangeNotifier {
 
   /// Or venu du changeur et encore en poche, par monde : il ne compte pas dans le record qui fixe le cours
   /// (sinon, vendre des écailles ferait monter le cours tout seul).
-  final List<int> exchangedGold = List<int>.filled(4, 0);
+  final List<double> exchangedGold = List<double>.filled(4, 0);
   int maxBlackNacreHeld = 0;
   int maxPearlsHeld = 0;
 
@@ -562,25 +567,25 @@ class Player extends ChangeNotifier {
     _syncExchangerDay(now);
     _syncExchangerRecords();
     final base = max(1000, (maxScalesHeld * 0.05).round());
-    return min(Upgrade.maxSafeGold, base);
+    return min(Upgrade.maxSafeInt, base);
   }
 
-  int get exchangerGoldReward {
+  double get exchangerGoldReward {
     final cost = max(1, exchangerCost());
     final rate = max(1.0, currentExchangerRate);
     final raw = cost * rate;
     if (!raw.isFinite || raw >= Upgrade.maxSafeGold) return Upgrade.maxSafeGold;
-    return max(1, raw.round());
+    return max(1.0, raw.roundToDouble());
   }
 
   /// Le changeur rapporte bien plus que le cours brut, pour compenser son ouverture tardive (Romain, 23/12).
   static const double exchangerBonus = 2.5;
 
   /// Or reçu pour [scalesAmount] écailles, au cours du moment.
-  int exchangeGain(int scalesAmount) {
+  double exchangeGain(int scalesAmount) {
     if (scalesAmount <= 0) return 0;
     final raw = scalesAmount * max(1.0, currentExchangerRate) * exchangerBonus;
-    return (!raw.isFinite || raw >= Upgrade.maxSafeGold) ? Upgrade.maxSafeGold : max(1, raw.round());
+    return (!raw.isFinite || raw >= Upgrade.maxSafeGold) ? Upgrade.maxSafeGold : max(1.0, raw.roundToDouble());
   }
 
   /// Le changeur n'ouvre qu'une fois au maximum toutes les améliorations achetables de la canne du monde en cours
@@ -775,8 +780,8 @@ class Player extends ChangeNotifier {
 
   /// Or gagné pendant le cycle en cours, et meilleure plongée du cycle dans chaque monde.
   /// Les quêtes et les cadeaux suivent ces montants : ils restent intéressants à tout moment du jeu.
-  int cycleGoldEarned = 0;
-  final List<int> cycleBestGold = List<int>.filled(4, 0);
+  double cycleGoldEarned = 0;
+  final List<double> cycleBestGold = List<double>.filled(4, 0);
   final List<int> cycleBestScales = List<int>.filled(4, 0);
 
   /// Repart au niveau 1 : on perd l'or, l'XP et la canne ; on garde les cartes, le bestiaire, les monuments et l'aquarium.
@@ -787,7 +792,7 @@ class Player extends ChangeNotifier {
       collectBoat(b, save: false);
     }
     lastCycleDepth = cycleBestDepth.values.fold(0.0, max);
-    lastCycleGold = cycleGoldEarned;
+    lastCycleGold = cycleGoldEarned >= Upgrade.maxSafeInt ? Upgrade.maxSafeInt : cycleGoldEarned.round();
     lastCycleBosses = bossesBeaten.length;
     lastAscensionStars = starsIfAscendNow;
     constellationStars = min(maxConstellationStars, constellationStars + lastAscensionStars);
@@ -891,12 +896,12 @@ class Player extends ChangeNotifier {
   /// Ce que paie un boss battu au défilé, à chaque défilé. Or et écailles sont une part de la meilleure plongée du
   /// cycle dans ce monde, d'autant plus grosse que le boss est loin dans la mer (le 1er : un quart, le 16e : 2,5 plongées).
   /// [record] : ce boss allonge le record, il ajoute des perles et un peu de nacre noire, une seule fois.
-  Map<String, int> gauntletReward(int w, Species boss, {required bool record}) {
+  Map<String, num> gauntletReward(int w, Species boss, {required bool record}) {
     final rank = max(0, bossLadderOf(w).indexWhere((b) => b.id == boss.id));
     final share = gauntletShare(rank);
     final i = w.clamp(0, 3);
     return {
-      'coin': _scaled((150 * share * (1 + level * 0.5)).round(), cycleBestGold[i], share),
+      'coin': _scaledGold((150 * share * (1 + level * 0.5)).roundToDouble(), cycleBestGold[i], share),
       'scale': _scaled((100 * share * ascensionScaleMult).round(), cycleBestScales[i], share),
       'pearl': roadPearls(gauntletRankPearls(rank) + (record ? gauntletRecordPearls : 0)),
       if (record && maxBlackNacreHeld > 0) 'black_nacre': max(1, nacreRecord() ~/ gauntletRecordNacrePart),
@@ -904,7 +909,7 @@ class Player extends ChangeNotifier {
   }
 
   /// Paie le boss numéro [wins] d'un défilé (noté tout de suite) et renvoie ses gains. L'or va dans la bourse du monde [w].
-  Map<String, int> recordGauntlet(int w, int wins, Species boss) {
+  Map<String, num> recordGauntlet(int w, int wins, Species boss) {
     final record = wins > (gauntletBest[w] ?? 0);
     final gains = gauntletReward(w, boss, record: record);
     if (record) gauntletBest[w] = wins;
@@ -914,9 +919,9 @@ class Player extends ChangeNotifier {
     // Le changeur suit l'or de ce monde.
     _syncExchangerRecords();
     world = here;
-    scales = _safeSum(scales, gains['scale'] ?? 0);
-    pearls = _safeSum(pearls, gains['pearl'] ?? 0);
-    blackNacre = _safeSum(blackNacre, gains['black_nacre'] ?? 0);
+    scales = _safeSum(scales, (gains['scale'] ?? 0).toInt());
+    pearls = _safeSum(pearls, (gains['pearl'] ?? 0).toInt());
+    blackNacre = _safeSum(blackNacre, (gains['black_nacre'] ?? 0).toInt());
     _changed();
     return gains;
   }
@@ -1184,10 +1189,10 @@ class Player extends ChangeNotifier {
   static const discoveryScaleMin = 25;
 
   /// Or et écailles d'une découverte.
-  (int, int) _discovery(Species s) {
+  (double, int) _discovery(Species s) {
     final k = stats.cards.discoveryMult;
     return (
-      _capped(max(discoveryReward(s).toDouble(), _bestGold * discoveryGoldShare) * k),
+      _cappedGold(max(discoveryReward(s).toDouble(), _bestGold * discoveryGoldShare) * k),
       _capped(max(discoveryScaleMin.toDouble(), max(maxScalesHeld, scales) * discoveryScaleShare) * k),
     );
   }
@@ -1198,7 +1203,7 @@ class Player extends ChangeNotifier {
   int get unclaimedSpecies => bestiary.values.where((e) => !e.claimed).length;
 
   /// Ramasse la récompense d'une nouvelle espèce (or et écailles). Renvoie l'or gagné (0 si déjà ramassée).
-  int claimSpecies(String id) {
+  double claimSpecies(String id) {
     final e = bestiary[id];
     if (e == null || e.claimed) return 0;
     final (gold, shells) = _discovery(speciesById(id));
@@ -1210,14 +1215,15 @@ class Player extends ChangeNotifier {
   }
 
   /// Découvre d'un coup toutes les nouvelles espèces. Renvoie l'or gagné.
-  int claimAllSpecies() {
+  double claimAllSpecies() {
     // Tout est compté sur les records d'avant : ramasser d'un coup ne fait pas grimper la mise.
-    var gold = 0, shells = 0;
+    var gold = 0.0;
+    var shells = 0;
     for (final e in bestiary.entries) {
       if (e.value.claimed) continue;
       final (g, s) = _discovery(speciesById(e.key));
       e.value.claimed = true;
-      gold = _safeSum(gold, g);
+      gold = _safeGoldSum(gold, g);
       shells = _safeSum(shells, s);
     }
     _addGold(gold);
@@ -1227,7 +1233,7 @@ class Player extends ChangeNotifier {
   }
 
   /// Cadeau envoyé par le développeur : de quoi dépenser, qui ne compte pas dans l'or gagné ni les classements.
-  void receiveGift({int gold = 0, int scales = 0, int pearls = 0, int nacre = 0}) {
+  void receiveGift({num gold = 0, int scales = 0, int pearls = 0, int nacre = 0}) {
     _addGold(gold, countTotal: false);
     this.scales += scales;
     this.pearls += pearls;
@@ -1292,7 +1298,7 @@ class Player extends ChangeNotifier {
   bool get roadHasReward => roadWaiting(opens: false).isNotEmpty || roadWaiting(opens: true).isNotEmpty;
 
   /// Or, écailles et perles suivent la meilleure plongée du cycle : une récompense gardée pour plus tard ne perd rien.
-  int roadGold(double dives) => _scaled((150 * dives * (1 + level * 0.5)).round(), _bestGold, dives);
+  double roadGold(double dives) => _scaledGold((150 * dives * (1 + level * 0.5)).roundToDouble(), _bestGold, dives);
   int roadScales(double dives) => _scaled((100 * dives * ascensionScaleMult).round(), _bestScales, dives);
   int roadPearls(double n) => (n * ascensionScaleMult * pearlGainMult).round();
 
@@ -1300,13 +1306,13 @@ class Player extends ChangeNotifier {
   static const roadBait = Bait.shiny;
 
   /// Gains d'une récompense, tels qu'ils seraient donnés maintenant.
-  Map<String, int> roadGains(RoadReward r) => switch (r.gift) {
+  Map<String, num> roadGains(RoadReward r) => switch (r.gift) {
         RoadGift.gold => {'coin': roadGold(r.amount)},
         RoadGift.scales => {'scale': roadScales(r.amount)},
         RoadGift.pearls => {'pearl': roadPearls(r.amount)},
         RoadGift.nacre => {'black_nacre': max(r.nacre, (nacreRecord() * r.amount).round())},
         // La première barque est offerte. Déjà achetée : son équivalent en or.
-        RoadGift.boat => fleet.containsKey(BoatType.barque) ? {'coin': max(BoatType.barque.price, roadGold(2))} : const {},
+        RoadGift.boat => fleet.containsKey(BoatType.barque) ? {'coin': max(BoatType.barque.price.toDouble(), roadGold(2))} : const {},
         // Un autre appât est en place : son prix en écailles.
         RoadGift.bait => bait != null && bait != roadBait ? {'scale': (roadBait.price * r.amount).round()} : const {},
         RoadGift.chest => {
@@ -1321,8 +1327,8 @@ class Player extends ChangeNotifier {
 
   /// Prend les récompenses d'un niveau. [opens] : celles qui s'ouvrent (tirages, coffres, choix).
   /// Un tirage gagné passe devant ceux qui attendent : l'écran l'ouvre tout de suite.
-  Map<String, int> claimRoad(int lvl, {required bool opens}) {
-    final gains = <String, int>{};
+  Map<String, num> claimRoad(int lvl, {required bool opens}) {
+    final gains = <String, num>{};
     if (!roadReady(lvl, opens: opens)) return gains;
     for (final r in roadRewardsAt(lvl).where((r) => r.gift.opens == opens)) {
       final g = roadGains(r);
@@ -1339,7 +1345,7 @@ class Player extends ChangeNotifier {
         default:
           break;
       }
-      g.forEach((k, v) => gains[k] = _capped((gains[k] ?? 0) + v.toDouble()));
+      g.forEach((k, v) => gains[k] = k == 'coin' ? _cappedGold((gains[k] ?? 0).toDouble() + v.toDouble()) : _capped((gains[k] ?? 0).toDouble() + v.toDouble()));
     }
     roadClaimed.add(lvl * 2 + (opens ? 1 : 0));
     _gain(gains);
@@ -1347,15 +1353,15 @@ class Player extends ChangeNotifier {
   }
 
   /// Toute la route d'un coup. Les cartes gagnées sont mises de côté.
-  ({Map<String, int> gains, int cards, int duplicates, bool boat, int bait}) claimWholeRoad() {
-    final gains = <String, int>{};
+  ({Map<String, num> gains, int cards, int duplicates, bool boat, int bait}) claimWholeRoad() {
+    final gains = <String, num>{};
     final picks = max(0, pendingCardPicks), baits = baitDives;
     final hadBoat = fleet.containsKey(BoatType.barque);
     var duplicates = 0;
     for (final opens in [false, true]) {
       for (final l in roadWaiting(opens: opens)) {
         if (opens && doublonTargets.isNotEmpty && roadRewardsAt(l).any((r) => r.gift == RoadGift.duplicate)) duplicates++;
-        claimRoad(l, opens: opens).forEach((k, v) => gains[k] = _capped((gains[k] ?? 0) + v.toDouble()));
+        claimRoad(l, opens: opens).forEach((k, v) => gains[k] = k == 'coin' ? _cappedGold((gains[k] ?? 0).toDouble() + v.toDouble()) : _capped((gains[k] ?? 0).toDouble() + v.toDouble()));
       }
     }
     final won = max(0, pendingCardPicks) - picks;
@@ -1365,11 +1371,11 @@ class Player extends ChangeNotifier {
     return (gains: gains, cards: won, duplicates: duplicates, boat: !hadBoat && fleet.containsKey(BoatType.barque), bait: baitDives - baits);
   }
 
-  void _gain(Map<String, int> gains) {
+  void _gain(Map<String, num> gains) {
     _addGold(gains['coin'] ?? 0);
-    scales += gains['scale'] ?? 0;
-    pearls += gains['pearl'] ?? 0;
-    blackNacre += gains['black_nacre'] ?? 0;
+    scales += (gains['scale'] ?? 0).toInt();
+    pearls += (gains['pearl'] ?? 0).toInt();
+    blackNacre += (gains['black_nacre'] ?? 0).toInt();
     _changed();
   }
 
@@ -1627,7 +1633,7 @@ class Player extends ChangeNotifier {
     final shells = max(cycleBestScales[w].toDouble(), town.diveScales) * share;
     // La bulle de l'hôte vaut pour toute la pêche, chez lui comme chez moi.
     final prize = bubble < 0 ? 1.0 : bubbleTiers[bubble].real;
-    final part = gold * prize / n >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : max(1, (gold * prize / n).round());
+    final part = gold * prize / n >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : max(1.0, (gold * prize / n).roundToDouble());
     final catches = [
       for (final (s, variant, mutation) in fish)
         registerCatch(Catch(
@@ -1643,8 +1649,8 @@ class Player extends ChangeNotifier {
     for (final c in catches) {
       town.noteCatch(c.species.id);
       if (!c.species.boss) town.addCrates(Zone.at(c.species.minDepth, c.species.world), 4);
-      totalGoldEarned = _safeSum(totalGoldEarned, c.value);
-      cycleGoldEarned = _safeSum(cycleGoldEarned, c.value);
+      totalGoldEarned = _safeGoldSum(totalGoldEarned, c.value);
+      cycleGoldEarned = _safeGoldSum(cycleGoldEarned, c.value);
       if (c.sizeCm > biggestFishCm) {
         biggestFishCm = c.sizeCm;
         biggestFishId = c.species.id;
@@ -1673,7 +1679,7 @@ class Player extends ChangeNotifier {
       for (final (tier, depth) in found)
         ChestReward(
           tier,
-          (tier.gold * (1 + depth / 60) * fx.chestGoldMult * goldBonus * ascensionGoldMult).round() * team,
+          Upgrade.clampGold((tier.gold * (1 + depth / 60) * fx.chestGoldMult * goldBonus * ascensionGoldMult).roundToDouble() * team),
           (tier.scales * (1 + depth / 150) * fx.scaleMult * fx.chestScaleMult * ascensionScaleMult).round() * team,
           unlocked(Feature.cartes) && canDrawMoreCards && rng.nextDouble() < fx.chestCardChance * tier.weight,
         ),
@@ -1735,7 +1741,8 @@ class Player extends ChangeNotifier {
   double bestDepthOf(int w) => switch (w) { 1 => bestDepth2, 2 => bestDepth3, 3 => bestDepth4, _ => bestDepth };
 
   // --- Records (écran Classements) ---
-  int totalGoldEarned = 0, maxGoldHeld = 0, bestDiveGold = 0, bestCombo = 0;
+  double totalGoldEarned = 0, maxGoldHeld = 0, bestDiveGold = 0;
+  int bestCombo = 0;
   double biggestFishCm = 0;
   String? biggestFishId;
 
@@ -1801,17 +1808,19 @@ class Player extends ChangeNotifier {
   /// Récompenses d'une quête : écailles (doublées) et or qui suit le niveau.
   /// Tout suit aussi la meilleure plongée du cycle : une quête facile en vaut environ la moitié, une dure plus d'une.
   int _scaled(int base, int best, double share) => _capped(max(base.toDouble(), best * share));
-  static int _capped(double v) => !v.isFinite || v >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : v.round();
-  int get _bestGold => cycleBestGold[world.clamp(0, 3)];
+  static int _capped(double v) => !v.isFinite || v >= Upgrade.maxSafeInt ? Upgrade.maxSafeInt : v.round();
+  static double _cappedGold(double v) => !v.isFinite || v >= Upgrade.maxSafeGold ? Upgrade.maxSafeGold : v.roundToDouble();
+  double _scaledGold(double base, double best, double share) => _cappedGold(max(base, best * share));
+  double get _bestGold => cycleBestGold[world.clamp(0, 3)];
   int get _bestScales => cycleBestScales[world.clamp(0, 3)];
   int questScales(int i) => _scaled((challenges[i].reward * 2 * ascensionScaleMult).round(), _bestScales, challenges[i].reward / 40);
-  int questGold(int i) => _scaled((challenges[i].reward * 8 * (1 + level * 0.5)).round(), _bestGold, challenges[i].reward / 40);
+  double questGold(int i) => _scaledGold((challenges[i].reward * 8 * (1 + level * 0.5)).roundToDouble(), _bestGold, challenges[i].reward / 40);
   int questPearls(int i) => (challenges[i].pearls * ascensionScaleMult).round();
-  int get questBonusGold => _scaled((300 * (1 + level * 0.5)).round(), _bestGold, 1.5);
+  double get questBonusGold => _scaledGold((300 * (1 + level * 0.5)).roundToDouble(), _bestGold, 1.5);
   int get questBonusScales => _scaled((Challenge.allDoneBonus * ascensionScaleMult).round(), _bestScales, 1.5);
 
   /// Cadeau du jour : or et écailles réellement donnés.
-  int streakGold(StreakGift r) => r.gold == 0 ? 0 : _scaled((r.gold * level * ascensionGoldMult).round(), _bestGold, r.gold / 120);
+  double streakGold(StreakGift r) => r.gold == 0 ? 0 : _scaledGold((r.gold * level * ascensionGoldMult).roundToDouble(), _bestGold, r.gold / 120);
   int streakScales(StreakGift r) => r.scales == 0 ? 0 : _scaled((r.scales * ascensionScaleMult).round(), _bestScales, 1 + r.scales / 60);
 
   int claimChallenge(int i) {
@@ -1889,11 +1898,11 @@ class Player extends ChangeNotifier {
         if (bestDepth > 0 && maxDepth > bestDepth + 0.5) broken.add(('rank_depth', tr('Plongée la plus profonde', 'Deepest dive'), '${maxDepth.round()} m'));
         bestDepth = max(bestDepth, maxDepth);
     }
-    final diveGold = catches.fold<int>(0, (a, c) => _safeSum(a, c.value));
-    totalGoldEarned = _safeSum(totalGoldEarned, diveGold);
-    cycleGoldEarned = _safeSum(cycleGoldEarned, diveGold);
+    final diveGold = catches.fold<double>(0, (a, c) => _safeGoldSum(a, c.value));
+    totalGoldEarned = _safeGoldSum(totalGoldEarned, diveGold);
+    cycleGoldEarned = _safeGoldSum(cycleGoldEarned, diveGold);
     final wi = world.clamp(0, 3);
-    final refGold = diveGold ~/ team ~/ prize, refScales = catches.fold<int>(0, (a, c) => a + c.scales) ~/ team ~/ prize;
+    final refGold = diveGold / team / prize, refScales = catches.fold<int>(0, (a, c) => a + c.scales) ~/ team ~/ prize;
     town.noteDive(wi, refGold, refScales);
     for (final c in catches.where((c) => !c.species.boss)) {
       town.addCrates(Zone.at(c.species.minDepth, c.species.world), 4);
@@ -2130,17 +2139,17 @@ class Player extends ChangeNotifier {
   bool get aquariumIsFed => aquariumFeedUsesActive > 0;
   bool get aquariumCanFeed => aquariumFeedUsesActive < aquariumMaxUses && gold >= aquariumFeedCost;
   bool get aquariumCanDecor => aquariumDecorUsesActive < aquariumMaxUses && gold >= aquariumDecorGoldCost;
-  int get aquariumDecorGoldCost => aquariumDecorCost(aquariumDecor) * worldCostMult;
-  int get aquariumFeedCost => max(100000, (gold * 0.05).round());
+  double get aquariumDecorGoldCost => aquariumDecorCost(aquariumDecor) * worldCostMult;
+  double get aquariumFeedCost => max(100000.0, (gold * 0.05).roundToDouble());
 
-  int tankUnlockCost(int i) {
-    final raw = aquariumUnlockCosts[i.clamp(0, aquariumMaxTanks - 1)] * worldCostMult;
-    return raw < 0 || raw > Upgrade.maxSafeGold ? Upgrade.maxSafeGold : raw;
+  double tankUnlockCost(int i) {
+    final raw = aquariumUnlockCosts[i.clamp(0, aquariumMaxTanks - 1)] * worldCostMult.toDouble();
+    return Upgrade.clampGold(raw);
   }
 
-  int tankUpgradeCost(int i) {
+  double tankUpgradeCost(int i) {
     final raw = aquariumUpgradeCost(i, aquariumLevels[i]) * worldCostMult;
-    return raw < 0 || raw > Upgrade.maxSafeGold ? Upgrade.maxSafeGold : raw;
+    return Upgrade.clampGold(raw);
   }
 
   bool unlockTank(int i) {
@@ -2283,7 +2292,7 @@ class Player extends ChangeNotifier {
   final Map<Monument, int> monumentLevels = {};
   int monumentLevel(Monument m) => monumentLevels[m] ?? (monuments.contains(m) ? 1 : 0);
 
-  int monumentUpgradeCost(Monument m) => m.costAt(monumentLevel(m));
+  double monumentUpgradeCost(Monument m) => m.costAt(monumentLevel(m));
   int monumentUpgradeNacre(Monument m) => m.nacreAt(monumentLevel(m));
 
   bool buyMonument(Monument m) {
@@ -2807,9 +2816,9 @@ class Player extends ChangeNotifier {
   double get companionNacreMult => 1 + 0.04 * activeLevel(Mascot.cachalot) + 0.20 * activeLevel(Mascot.ouroboros);
   int get maxActiveMascots => ascensions >= 25 ? 3 : (ascensions >= 15 ? 2 : 1);
 
-  int mascotCost(Mascot m) {
+  double mascotCost(Mascot m) {
     final raw = m.costAt(mascotLevel(m)) * worldCostMult;
-    return raw < 0 || raw > Upgrade.maxSafeGold ? Upgrade.maxSafeGold : raw;
+    return Upgrade.clampGold(raw);
   }
 
   int mascotNacre(Mascot m) => m.nacreAt(mascotLevel(m));
@@ -2957,7 +2966,7 @@ class Player extends ChangeNotifier {
   /// Arrondit un prix en écailles vers le haut sur un chiffre rond (ex. 18 530 → 19 000, 35 842 921 → 36 000 000).
   static int roundNiceScalePrice(num raw) {
     if (!raw.isFinite || raw <= 0) return 0;
-    if (raw >= Upgrade.maxSafeGold) return Upgrade.maxSafeGold;
+    if (raw >= Upgrade.maxSafeInt) return Upgrade.maxSafeInt;
     final v = raw.ceil();
     if (v < 1000) return v;
     if (v < 1000000) return ((v + 999) ~/ 1000) * 1000;
@@ -3150,7 +3159,7 @@ class Player extends ChangeNotifier {
   List<ChestReward> gullReward() {
     final loot = stats.cards.seagullLoot;
     final r = openChests([(ChestTier.bouteille, 25 + level * 4.0)], null, loot).single;
-    final g = _capped(_bestGold * gullShare * loot), s = _capped(_bestScales * gullShare * loot);
+    final g = _cappedGold(_bestGold * gullShare * loot), s = _capped(_bestScales * gullShare * loot);
     _addGold(g);
     scales += s;
     _changed();
@@ -3313,7 +3322,7 @@ class Player extends ChangeNotifier {
   }
 
   /// Gains chiffrés d'un jour de la série, tels qu'ils seraient donnés maintenant.
-  Map<String, int> streakGains(int day) {
+  Map<String, num> streakGains(int day) {
     final g = streakGift(day);
     var scalesGain = streakScales(g);
     var pearlsGain = (g.pearls * ascensionScaleMult).round();
@@ -4143,6 +4152,13 @@ class Player extends ChangeNotifier {
     }
   }
 
+  static void _readDoubles(Object? raw, List<double> into) {
+    final l = raw is List ? raw : const [];
+    for (var i = 0; i < into.length; i++) {
+      into[i] = i < l.length ? Upgrade.clampGold(((l[i] as num?)?.toDouble() ?? 0)) : 0;
+    }
+  }
+
   /// Un entier au-delà de la limite se relit comme un nombre à virgule sur Android et dans le moteur rapide
   /// du navigateur : on le ramène à la limite plutôt que de juger la partie illisible.
   static Object? _bounded(Object? v) => switch (v) {
@@ -4225,16 +4241,16 @@ class Player extends ChangeNotifier {
     exchangerBuys = j['exBuys'] as int? ?? 0;
     final rawExGold = j['exMaxGold'] as List<dynamic>?;
     for (var i = 0; i < 4; i++) {
-      final saved = (rawExGold != null && i < rawExGold.length) ? ((rawExGold[i] as num?)?.toInt() ?? 0) : 0;
+      final saved = (rawExGold != null && i < rawExGold.length) ? Upgrade.clampGold((rawExGold[i] as num?)?.toDouble() ?? 0) : 0.0;
       final wallet = switch (i) { 1 => gold2, 2 => gold3, 3 => gold4, _ => gold0 };
       maxGoldByWorld[i] = max(saved, wallet);
     }
     maxScalesHeld = max(j['exMaxScales'] as int? ?? 0, scales);
     cycleMaxScales = max(j['cyMaxS'] as int? ?? 0, scales);
-    _readInts(j['exSold'], exchangedGold);
-    _readInts(j['cyBestG'], cycleBestGold);
+    _readDoubles(j['exSold'], exchangedGold);
+    _readDoubles(j['cyBestG'], cycleBestGold);
     _readInts(j['cyBestS'], cycleBestScales);
-    cycleGoldEarned = j['cyGold'] as int? ?? 0;
+    cycleGoldEarned = Upgrade.clampGold((j['cyGold'] as num?)?.toDouble() ?? 0);
     bubblePity = j['bubblePity'] as int? ?? 0;
     abyssBubbles = j['abyssBubbles'] as int? ?? 0;
     rareCatches
@@ -4371,10 +4387,10 @@ class Player extends ChangeNotifier {
     _dailyCardDay = j['dailyCardDay'] as String? ?? '';
     _doublonDay = j['doublonDay'] as String? ?? '';
     _lastDiveHour = j['lastDiveHour'] as String? ?? '';
-    gold0 = j['gold'] as int? ?? 0;
-    gold2 = j['gold2'] as int? ?? 0;
-    gold3 = j['gold3'] as int? ?? 0;
-    gold4 = j['gold4'] as int? ?? 0;
+    gold0 = Upgrade.clampGold((j['gold'] as num?)?.toDouble() ?? 0);
+    gold2 = Upgrade.clampGold((j['gold2'] as num?)?.toDouble() ?? 0);
+    gold3 = Upgrade.clampGold((j['gold3'] as num?)?.toDouble() ?? 0);
+    gold4 = Upgrade.clampGold((j['gold4'] as num?)?.toDouble() ?? 0);
     xp = j['xp'] as int? ?? 0;
     dives = j['dives'] as int? ?? 0;
     scales = j['scales'] as int? ?? 0;
@@ -4430,9 +4446,9 @@ class Player extends ChangeNotifier {
       }
     }
     final rec = j['rec'] as Map<String, dynamic>?;
-    totalGoldEarned = rec?['g'] as int? ?? 0;
-    maxGoldHeld = max(rec?['mg'] as int? ?? 0, max(max(gold0, gold2), max(gold3, gold4)));
-    bestDiveGold = rec?['d'] as int? ?? 0;
+    totalGoldEarned = Upgrade.clampGold((rec?['g'] as num?)?.toDouble() ?? 0);
+    maxGoldHeld = max(Upgrade.clampGold((rec?['mg'] as num?)?.toDouble() ?? 0), max(max(gold0, gold2), max(gold3, gold4)));
+    bestDiveGold = Upgrade.clampGold((rec?['d'] as num?)?.toDouble() ?? 0);
     bestCombo = rec?['c'] as int? ?? 0;
     biggestFishCm = (rec?['f'] as num?)?.toDouble() ?? 0;
     biggestFishId = rec?['fi'] as String?;
@@ -4771,7 +4787,7 @@ class DiveLog {
 
   final DateTime time;
   final double depth;
-  final int gold;
+  final double gold;
 
   /// Noms des poissons ramenés.
   final List<String> fish;
@@ -4784,7 +4800,7 @@ class DiveLog {
   factory DiveLog.fromJson(Map<String, dynamic> j) => DiveLog(
         time: DateTime.fromMillisecondsSinceEpoch(j['t'] as int? ?? 0),
         depth: (j['d'] as num? ?? 0).toDouble(),
-        gold: j['g'] as int? ?? 0,
+        gold: (j['g'] as num? ?? 0).toDouble(),
         fish: (j['f'] as List<dynamic>? ?? []).cast<String>(),
         note: j['n'] as String? ?? '',
       );

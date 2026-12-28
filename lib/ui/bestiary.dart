@@ -550,7 +550,7 @@ class _Tile extends StatefulWidget {
 
 class _TileState extends State<_Tile> with SingleTickerProviderStateMixin {
   late final AnimationController _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300));
-  int _gained = 0;
+  double _gained = 0;
 
   @override
   void dispose() {

@@ -78,7 +78,7 @@ class CrewSave {
   /// Pêches au gros réussies dont le butin est pris.
   int giantWins = 0;
 
-  Map<String, int> openGiant(int week) {
+  Map<String, num> openGiant(int week) {
     if (week <= giantPaid) return const {};
     giantPaid = week;
     giantWins++;
@@ -183,7 +183,7 @@ class CrewSave {
   }
 
   /// Le butin de la semaine finie, une seule fois.
-  Map<String, int> openWar(int week, {required bool won, required int days}) {
+  Map<String, num> openWar(int week, {required bool won, required int days}) {
     if (week <= warPaid) return const {};
     warPaid = week;
     final k = (won ? 2 : 1) * min(1.0, days / warFullDays);
@@ -204,7 +204,7 @@ class CrewSave {
   int _chestWeek = 0;
   bool get chestReady => level >= crewChestLevel && _chestWeek != missionWeek(missionDay());
 
-  Map<String, int> openChest() {
+  Map<String, num> openChest() {
     if (!chestReady) return const {};
     _chestWeek = missionWeek(missionDay());
     final c = crewChest(level);

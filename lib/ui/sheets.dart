@@ -655,7 +655,7 @@ Future<void> showDiveLoot(BuildContext context,
     String? title}) {
   final lootTitle = title ?? tr('Butin de plongée', 'Dive loot');
   if (chests.isNotEmpty) Feel.play(Sfx.coffre);
-  final gold = catches.fold<int>(0, (a, c) => a + c.value) + chests.fold<int>(0, (a, r) => a + r.gold);
+  final gold = catches.fold<double>(0, (a, c) => a + c.value) + chests.fold<double>(0, (a, r) => a + r.gold);
   final scales = catches.fold<int>(0, (a, c) => a + c.scales) + chests.fold<int>(0, (a, r) => a + r.scales);
   final nacre = catches.fold<int>(0, (a, c) => a + c.blackNacre);
   final xp = catches.fold<int>(0, (a, c) => a + c.xp);
@@ -716,7 +716,7 @@ Future<void> showDiveLoot(BuildContext context,
                   ],
                 ],
               ),
-            if (bubble >= 0) BubbleLine(bubble, catches.fold<int>(0, (a, c) => a + c.value)),
+            if (bubble >= 0) BubbleLine(bubble, catches.fold<double>(0, (a, c) => a + c.value)),
             if (mult > 1.001) ...[
               const SizedBox(height: 12),
               CustomPaint(
@@ -1367,7 +1367,7 @@ class _ChallengeTile extends StatelessWidget {
 }
 
 /// Une récompense prise : le tampon claque sur la ligne et les gains volent vers les compteurs.
-void _claimFx(BuildContext row, Map<String, int> gains) {
+void _claimFx(BuildContext row, Map<String, num> gains) {
   stampDone(row);
   Feel.play(Sfx.pieces);
   final rb = row.findRenderObject() as RenderBox?;

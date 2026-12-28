@@ -66,7 +66,7 @@ Future<void> showResourceSheet(BuildContext context, Player player, String first
   );
 }
 
-typedef _Resource = ({String icon, String name, int amount, String use, String from});
+typedef _Resource = ({String icon, String name, num amount, String use, String from});
 
 /// Les trois monnaies, puis ce que le joueur a déjà rencontré.
 List<_Resource> _resources(Player p) => [

@@ -198,7 +198,7 @@ class _RoadScreenState extends State<RoadScreen> with SingleTickerProviderStateM
   }
 
   void _collect(BuildContext from, List<int> levels) {
-    final gains = <String, int>{};
+    final gains = <String, num>{};
     for (final l in levels) {
       p.claimRoad(l, opens: false).forEach((k, v) => gains[k] = (gains[k] ?? 0) + v);
     }
@@ -902,7 +902,7 @@ class _Tile extends StatelessWidget {
 
 /// Un coffre reçu (cadeau, message, équipage, route, bestiaire…) : voir [ChestShow]. [fly] : les compteurs montent
 /// quand les pièces y arrivent (faux quand l'appelant les fait voler lui-même). [more] : ce qui n'est pas une monnaie.
-Future<void> showChestOpening(BuildContext context, String title, Map<String, int> gains,
+Future<void> showChestOpening(BuildContext context, String title, Map<String, num> gains,
     {bool big = false, bool card = false, bool sunken = false, List<String> notes = const [], bool fly = true, List<ChestItem> more = const []}) {
   return Navigator.of(context).push(PageRouteBuilder<void>(
     opaque: false,
@@ -928,7 +928,7 @@ Future<void> showChestOpening(BuildContext context, String title, Map<String, in
 }
 
 /// L'ouverture d'un vrai coffre pêché : il tremble, éclate de lumière et montre ce qu'il contient.
-Future<void> _showDiveChest(BuildContext context, String title, Map<String, int> gains, {bool big = false, bool card = false}) {
+Future<void> _showDiveChest(BuildContext context, String title, Map<String, num> gains, {bool big = false, bool card = false}) {
   Feel.play(Sfx.coffre);
   return Navigator.of(context).push(PageRouteBuilder<void>(
     opaque: false,
@@ -941,7 +941,7 @@ Future<void> _showDiveChest(BuildContext context, String title, Map<String, int>
 class _ChestOpening extends StatefulWidget {
   const _ChestOpening({required this.title, required this.gains, required this.big, required this.card});
   final String title;
-  final Map<String, int> gains;
+  final Map<String, num> gains;
   final bool big, card;
 
   @override

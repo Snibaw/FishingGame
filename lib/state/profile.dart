@@ -24,7 +24,7 @@ class Profile {
   final Map<Species, (int, int, int)> bestiary;
 
   /// Statistiques, par nom ([statNames]).
-  final Map<String, int> stats;
+  final Map<String, num> stats;
 
   static const statNames = ['plongees', 'prises', 'especes', 'variantes', 'boss', 'etoiles', 'or', 'plongee', 'combo', 'coffres', 'm0', 'm1', 'm2', 'm3', 'taille'];
 
@@ -64,6 +64,7 @@ class Profile {
   static Profile read(Map<String, dynamic> j) {
     final known = {for (final s in allSpecies) s.id: s, skeletonId: skeletonBoss};
     int whole(Object? v) => v is num && v.isFinite ? v.toInt().clamp(0, 9000000000000000000) : 0;
+    num big(Object? v) => v is num && v.isFinite ? v.toDouble().clamp(0, 1e300) : 0;
     T? named<T extends Enum>(List<T> all, Object? n) => all.where((e) => e.name == n).firstOrNull;
     Map<String, dynamic> map(Object? v) => v is Map<String, dynamic> ? v : const {};
     final f = j['f'] is List ? j['f'] as List : const [];
@@ -83,7 +84,7 @@ class Profile {
         for (final e in map(j['b']).entries)
           if (e.value case [final n, final cm, final v] when known[e.key] != null) known[e.key]!: (whole(n), whole(cm), whole(v)),
       },
-      {for (final n in statNames) n: whole(map(j['s'])[n])},
+      {for (final n in statNames) n: (n == 'or' || n == 'plongee') ? big(map(j['s'])[n]) : whole(map(j['s'])[n])},
     );
   }
 }
