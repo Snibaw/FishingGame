@@ -8,11 +8,16 @@ import { localized } from './messages.js';
 import { checkName } from './names.js';
 import { notifyGifts, pushRoute } from './push.js';
 
+/// Plafond sûr pour les grands nombres en flottant (D1 REAL : jusqu'à ~1,8e308).
+const MAX_BIG = 1e300;
+/// Classements pouvant dépasser int64 (9e18) : stockés en REAL dans D1 et accompagnés d'un score log10.
+const LOG_BOARDS = new Set(['rank_gold', 'rank_dive']);
+
 /// Classements et valeur la plus haute acceptée : au-delà, c'est forcément une triche ou une erreur.
 const BOARDS = {
-  rank_gold: 9e18,
+  rank_gold: MAX_BIG,
   rank_depth: 100000,
-  rank_dive: 9e18,
+  rank_dive: MAX_BIG,
   rank_species: 100000,
   rank_size: 10000000,
   rank_combo: 100000,
@@ -59,6 +64,9 @@ const cleanCode = (raw) => (typeof raw === 'string' ? raw.toUpperCase().replace(
 const deviceOf = (body) => (typeof body.device === 'string' && body.device.trim() ? body.device.trim().slice(0, 30) : 'Appareil');
 
 const isWhole = (v, max) => typeof v === 'number' && Number.isFinite(v) && Number.isInteger(v) && v >= 0 && v <= max;
+const isAmount = (v, max = MAX_BIG) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max;
+/// Score logarithmique entier (floor(log10(v) * 1000)) pour tout classement limité à int64 (ex. Google Play).
+export const logScore = (v) => (isAmount(v) && v > 0 ? Math.floor(Math.log10(Math.max(1, v)) * 1000) : 0);
 
 async function sessionOf(request, env) {
   const m = /^Bearer (\w{20,100})$/.exec(request.headers.get('authorization') ?? '');
@@ -262,7 +270,7 @@ async function readSave(url, env, me) {
 
 async function writeSave(request, env, me) {
   const b = await readBody(request);
-  if (!isWhole(b.base, 1e12) || !isWhole(b.fmt, 1e6) || !isWhole(b.level, 1e6) || !isWhole(b.gold, 9e18) || !isWhole(b.ascensions, 1e5)) {
+  if (!isWhole(b.base, 1e12) || !isWhole(b.fmt, 1e6) || !isWhole(b.level, 1e6) || !isAmount(b.gold, MAX_BIG) || !isWhole(b.ascensions, 1e5)) {
     throw new Refusal(400, 'Partie illisible.');
   }
   if (typeof b.data !== 'string' || !/^\w{8,40}$/.test(b.push ?? '')) throw new Refusal(400, 'Partie illisible.');
@@ -319,7 +327,7 @@ async function writeSave(request, env, me) {
 async function writeScores(env, playerId, scores, now) {
   if (scores === null || typeof scores !== 'object') return;
   const writes = Object.entries(BOARDS)
-    .filter(([board, max]) => isWhole(scores[board], max) && scores[board] > 0)
+    .filter(([board, max]) => (LOG_BOARDS.has(board) ? isAmount(scores[board], max) : isWhole(scores[board], max)) && scores[board] > 0)
     .map(([board]) =>
       env.DB.prepare(
         `INSERT INTO scores (board, player_id, value, at) VALUES (?, ?, ?, ?)
@@ -359,8 +367,18 @@ async function boards(env, me) {
     ).bind(k)));
   const out = {};
   keys.forEach((k, i) => {
+    const isLog = LOG_BOARDS.has(k);
     // look : le bateau et le marin qu'il montre, pour son portrait.
-    out[k] = { rows: lists[i].results.map((r) => ({ name: r.name, value: r.value, me: r.id === me?.id, ...(r.look && { look: JSON.parse(r.look) }) })), rank: 0 };
+    out[k] = {
+      rows: lists[i].results.map((r) => ({
+        name: r.name,
+        value: r.value,
+        ...(isLog && { logValue: logScore(r.value) }),
+        me: r.id === me?.id,
+        ...(r.look && { look: JSON.parse(r.look) }),
+      })),
+      rank: 0,
+    };
   });
   const far = me ? keys.filter((k) => out[k].rows.length === TOP && !out[k].rows.some((r) => r.me)) : [];
   if (far.length) {

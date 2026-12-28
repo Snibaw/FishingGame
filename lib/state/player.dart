@@ -1839,20 +1839,27 @@ class Player extends ChangeNotifier {
 
   /// Fait avancer les défis et le record de profondeur après une plongée.
   /// Enregistre la plongée. Renvoie les records battus (icône, intitulé, nouvelle valeur), hors premières plongées.
-  static String _shortAmt(int n) {
+  static String _shortAmt(num n) {
     String f(double v, String u) {
       final t = v >= 100 ? v.toStringAsFixed(0) : v.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '');
       return '${t.dec}$u';
     }
-    final abs = n.abs();
+    final abs = n.abs().toDouble();
     final sign = n < 0 ? '-' : '';
+    if (!abs.isFinite) return '${sign}∞';
+    if (abs >= 1e36) return '$sign${abs.toStringAsExponential(1).replaceAll('+', '').dec}';
+    if (abs >= 1e33) return '$sign${f(abs / 1e33, 'Dc')}';
+    if (abs >= 1e30) return '$sign${f(abs / 1e30, 'No')}';
+    if (abs >= 1e27) return '$sign${f(abs / 1e27, 'Oc')}';
+    if (abs >= 1e24) return '$sign${f(abs / 1e24, 'Sp')}';
+    if (abs >= 1e21) return '$sign${f(abs / 1e21, 'Sx')}';
     if (abs >= 1e18) return '$sign${f(abs / 1e18, 'Qi')}';
     if (abs >= 1e15) return '$sign${f(abs / 1e15, 'Qa')}';
     if (abs >= 1e12) return '$sign${f(abs / 1e12, 'T')}';
     if (abs >= 1e9) return tr('$sign${f(abs / 1e9, 'Md')}', '$sign${f(abs / 1e9, 'B')}');
     if (abs >= 1e6) return '$sign${f(abs / 1e6, 'M')}';
     if (abs >= 10000) return '$sign${f(abs / 1000, 'k')}';
-    return '$n';
+    return '${n.round()}';
   }
 
   List<(String, String, String)> recordDiveResults(

@@ -1378,7 +1378,7 @@ void _claimFx(BuildContext row, Map<String, int> gains) {
 }
 
 /// Nombre court : 1 250 → « 1,3 k », 2 400 000 → « 2,4 M », 5 000 000 000 → « 5 Md ».
-String _short(int n) => shortNumber(n);
+String _short(num n) => shortNumber(n);
 
 /// Récompense d'une quête : or et écailles, l'un sous l'autre.
 class _QuestReward extends StatelessWidget {
@@ -1503,7 +1503,7 @@ class _LeaderboardState extends State<_Leaderboard> {
     ];
   }
 
-  String _fmt(String board, int raw) => board == 'rank_depth' || board == 'rank_worlds' ? '$raw' : _short(raw);
+  String _fmt(String board, num raw) => board == 'rank_depth' || board == 'rank_worlds' ? '${raw.round()}' : _short(raw);
 
   @override
   Widget build(BuildContext context) {
@@ -1520,7 +1520,7 @@ class _LeaderboardState extends State<_Leaderboard> {
     final localRaw = Online.scoresOf(widget.player)[b.icon] ?? 0;
     final sorted = online == null
         ? null
-        : ([for (final e in online) (row: e, raw: e.me ? max(e.raw, localRaw) : e.raw)]..sort((a, c) => c.raw - a.raw));
+        : ([for (final e in online) (row: e, raw: e.me ? max(e.raw, localRaw) : e.raw)]..sort((a, c) => c.raw.compareTo(a.raw)));
     final entries = sorted == null || sorted.isEmpty
         ? [meEntry]
         : [

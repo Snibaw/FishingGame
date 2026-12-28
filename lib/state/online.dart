@@ -706,7 +706,7 @@ class Online extends ChangeNotifier implements BoardSource {
       final rows = ((b as Map<String, dynamic>)['rows'] as List).cast<Map<String, dynamic>>();
       boardRows[board] = [
         for (final (i, r) in rows.indexed)
-          (rank: i + 1, name: r['name'] as String, raw: (r['value'] as num).toInt(), me: r['me'] as bool, id: null, face: _faceOf(r['look'])),
+          (rank: i + 1, name: r['name'] as String, raw: (r['value'] as num), me: r['me'] as bool, id: null, face: _faceOf(r['look'])),
       ];
       boardRank[board] = (b['rank'] as num).toInt();
     }

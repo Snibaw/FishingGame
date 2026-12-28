@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'online.dart';
 
 /// Une ligne de classement.
-typedef BoardRow = ({int rank, String name, int raw, bool me, String? id, String? face});
+typedef BoardRow = ({int rank, String name, num raw, bool me, String? id, String? face});
 
 /// Qui a réussi un exploit le premier : un pseudo, ou les membres d'un équipage ([crew]).
 typedef First = ({List<String> names, String? crew, DateTime at, bool me});
