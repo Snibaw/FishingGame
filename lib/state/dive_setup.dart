@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../data/daily.dart';
 import '../data/endgame.dart';
+import '../data/sabotage.dart';
 import '../data/species.dart';
 import '../data/town.dart';
 import '../data/upgrades.dart';
@@ -268,6 +269,28 @@ extension DiveSetup on Player {
       ..bosses = false
       ..known = bestiary.keys.toSet();
     return s.copyWith(weekly: true);
+  }
+
+  /// Le défi du jour du Sabordage : la même canne et la même mer pour tout le monde, rien qui vienne du joueur.
+  DiveStats warDive(WarChallenge c) {
+    final levels = {
+      for (final u in Upgrade.values)
+        if (u.maxLevel > 0 && u.worlds.contains(0)) u: (u.maxLevel * 0.55).ceil(),
+      Upgrade.coque: 1,
+    };
+    final s = DiveStats.fromLevels(levels, const {}, const {}, const {}, const {}, 0);
+    s.cards
+      ..hooks = 1 + c.hooks
+      ..bosses = false
+      ..known = bestiary.keys.toSet()
+      ..bossTutosSeen = bossTutosSeen.toSet();
+    return s.copyWith(
+      weekly: true,
+      diveTime: s.diveTime * c.air,
+      descentSpeed: s.descentSpeed * c.sinker,
+      lightRadius: s.lightRadius * c.light,
+      gameSpeed: c.speed,
+    );
   }
 
   /// Score : la profondeur, plus les prises selon leur rareté (doublé par une variante ou une mutation).

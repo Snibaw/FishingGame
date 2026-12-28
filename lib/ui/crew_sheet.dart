@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/crew.dart';
+import '../data/sabotage.dart';
 import '../data/species.dart';
 import '../game/feel.dart';
 import '../game/flag_painter.dart';
@@ -20,6 +21,7 @@ import 'coop_lobby.dart';
 import 'crew_deck.dart' show mateDoing;
 import 'crew_list.dart';
 import 'crew_missions.dart';
+import 'sabotage_screen.dart';
 import 'flag_studio.dart';
 import 'giant_tab.dart';
 import 'profile_sheet.dart';
@@ -334,6 +336,7 @@ class _ChestButton extends StatelessWidget {
 
 /// À bord : le groupe de coop, puis les connectés en grand et les autres en petit et en gris.
 List<Widget> _deck(BuildContext context, Player player, Crew crew) {
+  final tries = player.crew.warTriesLeft;
   final online = [...crew.mates.where((m) => m.me), ...crew.aboard];
   final offline = [...crew.others.where((m) => !m.online)];
   Widget grid(List<Mate> list, int columns, double largest, {bool off = false}) => LayoutBuilder(
@@ -354,6 +357,21 @@ List<Widget> _deck(BuildContext context, Player player, Crew crew) {
       );
   Widget heading(String text) => Padding(padding: const EdgeInsets.fromLTRB(8, 14, 8, 12), child: Text(text, style: gameText(16, Sea.title)));
   return [
+    Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: Sea.row(0, rare: true),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(warName.text, textAlign: TextAlign.center, style: gameText(20, Sea.title)),
+        const SizedBox(height: 2),
+        Text(
+            tries > 0 ? tr('$tries essai${tries > 1 ? 's' : ''} à jouer aujourd\'hui', '$tries ${tries > 1 ? 'tries' : 'try'} left today') : tr('Essais du jour joués', 'Today\'s tries are done'),
+            textAlign: TextAlign.center,
+            style: _soft),
+        const SizedBox(height: 8),
+        RopeButton(label: tr('Affronter l\'autre équipage', 'Fight the other crew'), height: 48, fontSize: 17, onTap: () => showWar(context, player, crew)),
+      ]),
+    ),
     CoopFrame(player: player),
     heading(tr('En ligne · ${online.length}', 'Online · ${online.length}')),
     grid(online, 4, 70),

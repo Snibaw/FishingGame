@@ -13,6 +13,7 @@ import '../data/bubble.dart';
 import '../data/cards.dart';
 import '../data/coop.dart';
 import '../data/crew.dart';
+import '../data/sabotage.dart';
 import '../data/daily.dart';
 import '../data/endgame.dart';
 import '../data/features.dart';
@@ -208,7 +209,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 33;
+  static const saveFormat = 34;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -3047,6 +3048,7 @@ class Player extends ChangeNotifier {
     final had = bossStars[r.id] ?? 0;
     final won = [for (final s in BossStar.values) if (r.stars & s.bit & ~had != 0) s];
     bossStars[r.id] = had | r.stars;
+    if (r.won) crew.noteBossWin(r.id, apex: r.apex);
     pearls += won.fold(0, (n, s) => n + s.pearls);
     _changed();
     return won;
