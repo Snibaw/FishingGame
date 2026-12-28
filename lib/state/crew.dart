@@ -72,27 +72,7 @@ String boostGains(Map<String, int> g) =>
 typedef CrewInvite = ({String id, String name, String by, int level});
 
 /// Un équipage du jeu, tel que tout le monde peut le consulter. [join] : on peut y entrer sans invitation.
-typedef ListedCrew = ({String id, String name, int level, int max, int online, bool join, bool mine, int trophies, CrewFlag? flag, List<Mate> members});
-
-/// Un pêcheur dans le Sabordage, aujourd'hui.
-typedef WarPlayer = ({String name, bool me, String character, int score, int bosses});
-
-/// La semaine passée, pour qui y a joué.
-typedef WarEnd = ({int week, bool won, int mine, int theirs, int played, String? rival});
-
-/// Le Sabordage de la semaine vu du serveur. [rival] nul : l'équipage fantôme. [mine] et [theirs] : les points de
-/// chaque jour depuis lundi.
-typedef War = ({
-  int day,
-  String? rival,
-  CrewFlag? rivalFlag,
-  List<int> mine,
-  List<int> theirs,
-  List<WarPlayer> players,
-  List<WarPlayer> rivals,
-  int trophies,
-  WarEnd? last,
-});
+typedef ListedCrew = ({String id, String name, int level, int max, int online, bool join, bool mine, CrewFlag? flag, List<Mate> members});
 
 /// Le groupe de coop de l'équipage, tel que le serveur le voit : les places prises, et s'il est en partie.
 typedef CoopRoster = ({bool open, bool playing, List<(String, String, bool)> players});
@@ -289,12 +269,8 @@ class Crew extends ChangeNotifier {
       // « g » : ce jeu sait recevoir les coffres offerts.
       final totals = joined ? _player!.crew.weekTotals() : null;
       final news = totals != null && jsonEncode(totals) != _sentTotals;
-      // La journée du Sabordage ne part que quand elle a changé.
-      final war = joined ? _player!.crew.warDayDone : null;
-      final fought = war != null && jsonEncode(war) != _sentWar;
-      _read(await _ask('live', {'s': state, 'g': 2, if (news) 'w': totals, if (fought) 'war': war, if (_flagId != null) 'fid': _flagId}));
+      _read(await _ask('live', {'s': state, 'g': 2, if (news) 'w': totals, if (_flagId != null) 'fid': _flagId}));
       if (news) _sentTotals = jsonEncode(totals);
-      if (fought) _sentWar = jsonEncode(war);
       await _sendMissions();
       // Aussi sans équipage : les messages de Snibaw s'annoncent à tous.
       Push.crewed = joined;
@@ -311,7 +287,7 @@ class Crew extends ChangeNotifier {
     }
   }
 
-  String? _sentTotals, _sentWar;
+  String? _sentTotals;
   DateTime? _seen;
   Future<Map<String, dynamic>> _ask(String what, Map<String, dynamic> body) => _online.call('POST', 'crew/$what', body);
 
@@ -361,7 +337,7 @@ class Crew extends ChangeNotifier {
 
   void _fillCrew(Map<String, dynamic>? c, {bool cached = false}) {
     // Équipage quitté ou changé : mes totaux sont à redonner.
-    if (c?['name'] != name) _sentTotals = _sentWar = null;
+    if (c?['name'] != name) _sentTotals = null;
     name = c?['name'] as String?;
     points = (c?['points'] as num? ?? 0).toInt();
     open = c?['open'] == true;
@@ -514,49 +490,10 @@ class Crew extends ChangeNotifier {
             online: (c['online'] as num).toInt(),
             join: c['join'] == true,
             mine: c['mine'] == true,
-            trophies: (c['trophies'] as num? ?? 0).toInt(),
             flag: c['flag'] == null ? null : cleanFlag(c['flag']),
             members: [for (final m in (c['members'] as List).cast<Map<String, dynamic>>()) Mate(m)],
           ),
       ];
-  /// Le Sabordage de la semaine. Ma journée part d'abord, pour que le score montré soit à jour.
-  Future<War> war() async {
-    await beat();
-    final j = await _ask('war', {});
-    List<int> points(Object? v) => [for (final n in (v as List? ?? const [])) (n as num).toInt()];
-    List<WarPlayer> players(Object? v) => [
-          for (final m in (v as List? ?? const []).cast<Map<String, dynamic>>())
-            (
-              name: m['name'] as String,
-              me: m['me'] == true,
-              character: wornSailor((m['look'] as Map?)?['k'], (m['look'] as Map?)?['p']),
-              score: (m['score'] as num).toInt(),
-              bosses: (m['bosses'] as num).toInt(),
-            ),
-        ];
-    final rival = j['rival'] as Map<String, dynamic>?, last = j['last'] as Map<String, dynamic>?;
-    return (
-      day: (j['day'] as num).toInt(),
-      rival: rival?['name'] as String?,
-      rivalFlag: rival?['flag'] == null ? null : cleanFlag(rival!['flag']),
-      mine: points(j['mine']),
-      theirs: points(j['theirs']),
-      players: players(j['players']),
-      rivals: players(j['rivals']),
-      trophies: (j['trophies'] as num? ?? 0).toInt(),
-      last: last == null
-          ? null
-          : (
-              week: (last['week'] as num).toInt(),
-              won: last['won'] == true,
-              mine: (last['mine'] as num).toInt(),
-              theirs: (last['theirs'] as num).toInt(),
-              played: (last['played'] as num).toInt(),
-              rival: last['rival'] as String?,
-            ),
-    );
-  }
-
   Future<void> walkIn(ListedCrew c) async => _read(await _ask('walkin', {'id': c.id}));
   Future<void> setOpen(bool open) async => _read(await _ask('open', {'open': open}));
 

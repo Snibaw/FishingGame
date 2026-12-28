@@ -110,7 +110,6 @@ class _CrewListState extends State<CrewList> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(c.name, style: _strong),
                   Text(tr('Niveau ${c.level} · ${c.members.length}/${c.max} pêcheurs', 'Level ${c.level} · ${c.members.length}/${c.max} fishers'), style: _soft),
-                  if (c.trophies > 0) _Trophies(c.trophies),
                   if (c.online > 0) Text(tr('${c.online} en ligne', '${c.online} online'), style: _soft.copyWith(color: Sea.tealShadow)),
                 ]),
               ),
@@ -123,19 +122,6 @@ class _CrewListState extends State<CrewList> {
         ),
     ]);
   }
-}
-
-/// Les Sabordages gagnés par l'équipage.
-class _Trophies extends StatelessWidget {
-  const _Trophies(this.count);
-  final int count;
-
-  @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        const GameIcon('trophy', size: 18),
-        const SizedBox(width: 4),
-        Text(count > 1 ? tr('$count trophées', '$count trophies') : tr('1 trophée', '1 trophy'), style: _soft.copyWith(color: Sea.rareShadow)),
-      ]);
 }
 
 class _Pennant extends StatelessWidget {
@@ -167,7 +153,6 @@ Future<void> _showCrew(BuildContext context, ListedCrew c) {
         const SizedBox(height: 8),
         Text(c.name, style: Sea.titleStyle, textAlign: TextAlign.center),
         Text(tr('Niveau ${c.level} · ${c.members.length}/${c.max} pêcheurs', 'Level ${c.level} · ${c.members.length}/${c.max} fishers'), textAlign: TextAlign.center, style: _soft),
-        if (c.trophies > 0) Center(child: _Trophies(c.trophies)),
         const SizedBox(height: 16),
         LayoutBuilder(builder: (_, box) {
           final width = box.maxWidth / 4;

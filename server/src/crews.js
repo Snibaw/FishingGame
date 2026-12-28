@@ -5,7 +5,6 @@ import { json, readBody, Refusal } from './http.js';
 import { checkName } from './names.js';
 import { notify } from './push.js';
 import { flagHash, flagOf, flagSvg, isDrawing } from './flag.js';
-import { warScore, warView } from './war.js';
 
 /// Équipages : 20 joueurs au plus, des missions qui font monter le niveau commun, et qui est là en ce moment.
 const MAX_MEMBERS = 20;
@@ -201,7 +200,7 @@ async function playerNamed(env, raw) {
 
 /// Le signe de vie : ce que je fais part, ce que font les autres revient. [state] null : invisible, ou appli quittée.
 async function live(request, env, me) {
-  const { s, g, w, fid, war } = await readBody(request);
+  const { s, g, w, fid } = await readBody(request);
   const state = s && typeof s === 'object' && !Array.isArray(s) ? JSON.stringify(s) : null;
   if (state && state.length > 300) throw new Refusal(400, 'Demande illisible.');
   const last = written.get(me.id), now = Date.now();
@@ -215,10 +214,6 @@ async function live(request, env, me) {
     written.set(me.id, { state, at: now });
   }
   await contribute(env, me, w);
-  if (war) {
-    const m = await memberOf(env, me.id);
-    if (m) await warScore(env, me.id, m.crew, war);
-  }
   return view(env, me, Number(g) || 0, fid);
 }
 
@@ -479,8 +474,7 @@ async function find(env, me) {
 async function listOf(env) {
   const r = await env.DB.prepare(
     `SELECT c.id, c.name, c.points, c.open, ${SHOWN_FLAG} AS flag, p.id AS player, p.name AS member, p.banned, m.chief,
-     m.points AS given, f.look, s.value AS best, r.at,
-     (SELECT COUNT(*) FROM wars w WHERE w.crew_id = c.id AND w.won = 1) AS trophies
+     m.points AS given, f.look, s.value AS best, r.at
      FROM (SELECT * FROM crews ORDER BY points DESC LIMIT ${MAX_LISTED}) c
      JOIN crew_members m ON m.crew_id = c.id JOIN players p ON p.id = m.player_id
      LEFT JOIN profiles f ON f.player_id = p.id LEFT JOIN scores s ON s.player_id = p.id AND s.board = 'rank_depth'
@@ -490,7 +484,7 @@ async function listOf(env) {
   ).all();
   const crews = new Map();
   for (const row of r.results) {
-    if (!crews.has(row.id)) crews.set(row.id, { id: row.id, name: row.name, points: row.points, open: !!row.open, flag: flagOf(row.flag), trophies: row.trophies, rows: [] });
+    if (!crews.has(row.id)) crews.set(row.id, { id: row.id, name: row.name, points: row.points, open: !!row.open, flag: flagOf(row.flag), rows: [] });
     crews.get(row.id).rows.push(row);
   }
   // Un chef banni : son équipage ne se montre plus.
@@ -514,7 +508,6 @@ async function all(env, me) {
       mine: c.rows.some((m) => m.player === me.id),
       online: c.rows.filter((m) => now - m.at < AWAY).length,
       flag: c.flag,
-      trophies: c.trophies,
       members: c.rows.filter((m) => !m.banned).map((m) => ({
         name: m.member,
         me: m.player === me.id,
@@ -569,7 +562,7 @@ const exit = (env, id) => [
   env.DB.prepare('DELETE FROM crew_invites WHERE crew_id NOT IN (SELECT crew_id FROM crew_members)'),
   env.DB.prepare('DELETE FROM crews WHERE id NOT IN (SELECT crew_id FROM crew_members)'),
   env.DB.prepare('DELETE FROM crew_links WHERE by_id = ? OR crew_id NOT IN (SELECT id FROM crews)').bind(id),
-  ...['crew_shared', 'crew_shared_done', 'crew_messages', 'crew_kicked', 'wars', 'war_scores'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE crew_id NOT IN (SELECT id FROM crews)`)),
+  ...['crew_shared', 'crew_shared_done', 'crew_messages', 'crew_kicked'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE crew_id NOT IN (SELECT id FROM crews)`)),
 ];
 
 async function leave(env, me) {
@@ -713,7 +706,6 @@ export const crewRoute = (at, request, env, me) => ({
   'POST /api/crew/kick': changes(() => kick(request, env, me)),
   'POST /api/crew/find': () => find(env, me),
   'POST /api/crew/all': () => all(env, me),
-  'POST /api/crew/war': () => warView(env, me),
   'POST /api/crew/walkin': changes(() => walkIn(request, env, me)),
   'POST /api/crew/open': changes(() => setOpen(request, env, me)),
   'POST /api/crew/flag': changes(() => flag(request, env, me)),
@@ -727,7 +719,7 @@ export const crewRoute = (at, request, env, me) => ({
 export const crewWipe = (env, me) => [
   ...exit(env, me.id),
   ...chatWipe(env, me),
-  ...['coop_wins', 'crew_shared', 'war_scores'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
+  ...['coop_wins', 'crew_shared'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
   env.DB.prepare('DELETE FROM crew_invites WHERE player_id = ? OR by_name = ?').bind(me.id, me.name),
   env.DB.prepare('DELETE FROM crew_signs WHERE to_id = ? OR from_name = ?').bind(me.id, me.name),
   env.DB.prepare('DELETE FROM boosts WHERE to_id = ? OR from_id = ?').bind(me.id, me.id),
