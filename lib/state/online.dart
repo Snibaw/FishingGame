@@ -476,6 +476,7 @@ class Online extends ChangeNotifier implements BoardSource {
       final remote = OnlineSave(j);
       // Pendant une plongée, la partie ne doit pas changer sous les pieds du joueur.
       if (remote.rev != _base && !await _receive(remote)) return;
+      _player!.keepAbyss((j['bubbles'] as num? ?? 0).toInt());
       if (_dirty) await _send();
       lastSync = DateTime.now();
       lastError = null;

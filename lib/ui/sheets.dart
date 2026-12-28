@@ -1484,6 +1484,8 @@ class _LeaderboardState extends State<_Leaderboard> {
   List<_Board> get _boards {
     final p = widget.player;
     return [
+      // Pas un classement de scores : la liste des premiers.
+      _Board(_firstsTab, tr('Premiers du jeu', 'Game firsts'), 0, '', '', art: 'trophy'),
       _Board('rank_gold', tr('Or max', 'Max gold'), p.maxGoldHeld.toDouble(), _short(p.maxGoldHeld), tr('or', 'gold')),
       _Board('rank_depth', tr('Profondeur', 'Depth'), p.bestDepth, '${p.bestDepth.round()}', 'm'),
       _Board('rank_dive', tr('Meilleure plongée', 'Best dive'), p.bestDiveGold.toDouble(), _short(p.bestDiveGold), tr('or', 'gold')),
@@ -1497,9 +1499,7 @@ class _LeaderboardState extends State<_Leaderboard> {
       _Board('rank_boss', tr('Boss vaincus', 'Bosses beaten'), p.uniqueBossesScore.toDouble(), _short(p.uniqueBossesScore), tr('boss', 'bosses')),
       _Board('rank_gauntlet', tr('Défilé des boss', 'Boss gauntlet'), p.gauntletScore.toDouble(), _short(p.gauntletScore), tr('boss', 'bosses')),
       _Board('rank_worlds', tr('Mondes et abysses', 'Worlds and abysses'), p.unlockedWorldsScore.toDouble(), '${p.unlockedWorldsScore}', '/ 8'),
-      _Board('rank_bubble', tr('Bulles abyssales', 'Abyssal bubbles'), p.abyssBubbles.toDouble(), _short(p.abyssBubbles), tr('fois', '×'), art: 'bulle'),
-      // Pas un classement de scores : la liste des premiers.
-      _Board(_firstsTab, tr('Premiers du jeu', 'Game firsts'), 0, '', '', art: 'trophy'),
+      _Board('rank_bubble', tr('Bulles abyssales', 'Abyssal bubbles'), p.abyssBubbles.toDouble(), _short(p.abyssBubbles), tr('fois', '×'), art: 'p_bulle_air'),
     ];
   }
 

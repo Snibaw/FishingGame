@@ -3081,6 +3081,13 @@ class Player extends ChangeNotifier {
     if (bubble == bubbleTiers.length - 1) abyssBubbles++;
   }
 
+  /// Le serveur en connaît davantage (bulle d'avant le classement, ancienne partie reprise) : on garde son compte.
+  void keepAbyss(int known) {
+    if (known <= abyssBubbles) return;
+    abyssBubbles = known;
+    _changed();
+  }
+
   /// Prises les plus rares faites depuis le format 35 (clés des « premiers », lib/state/firsts.dart).
   final Set<String> rareCatches = {};
 

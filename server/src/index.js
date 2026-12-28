@@ -249,8 +249,10 @@ async function deleteAccount(env, me) {
 /// La partie en ligne, sans son contenu si l'appareil a déjà cette version.
 async function readSave(url, env, me) {
   const since = Number(url.searchParams.get('since') ?? -1);
-  const s = await env.DB.prepare('SELECT rev, fmt, at, device, level, gold, ascensions, push FROM saves WHERE player_id = ?').bind(me.id).first();
-  const who = { name: me.name, google: !!me.google, ...(me.tester ? { tester: true } : {}) };
+  // bubbles : le compte du classement, jamais moins que ce que le serveur connaît (une ligne de plus lue).
+  const s = await env.DB.prepare(`SELECT rev, fmt, at, device, level, gold, ascensions, push,
+    (SELECT value FROM scores WHERE board = 'rank_bubble' AND player_id = saves.player_id) AS bubbles FROM saves WHERE player_id = ?`).bind(me.id).first();
+  const who = { name: me.name, google: !!me.google, ...(me.tester ? { tester: true } : {}), ...(s?.bubbles ? { bubbles: s.bubbles } : {}) };
   if (!s) return json({ rev: 0, ...who });
   if (s.rev === since) return json({ rev: s.rev, ...who });
   // Lue ensemble : le contenu et ses informations viennent toujours du même envoi.

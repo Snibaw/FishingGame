@@ -30,7 +30,7 @@ bool _collection(Player p) =>
     });
 
 final List<FirstFeat> firstFeats = [
-  FirstFeat('bubble', 'bulle', const Tr('Première bulle abyssale', 'First abyssal bubble'), (p) => p.abyssBubbles > 0),
+  FirstFeat('bubble', 'p_bulle_air', const Tr('Première bulle abyssale', 'First abyssal bubble'), (p) => p.abyssBubbles > 0),
   FirstFeat('apex', 'crane', const Tr('Tous les boss en Apex, une ascension', 'Every boss in Apex, one ascension'), (p) => p.achValue(AchMetric.apexAscension) >= _bosses),
   const FirstFeat('war1', 'crew', Tr('L\'Abordage : 1re victoire', 'Boarding: 1st win')),
   const FirstFeat('war10', 'crew', Tr('L\'Abordage : 10 victoires', 'Boarding: 10 wins')),
