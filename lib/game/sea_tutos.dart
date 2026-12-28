@@ -31,9 +31,9 @@ extension SeaTutos on DiveGame {
     _seaTarget = null;
   }
 
-  void _closeSeaTuto() {
+  void _closeSeaTuto({bool now = false}) {
     // Un doigt qui guidait déjà ne doit pas le fermer avant qu'on l'ait vu.
-    if (_seaTutoTime < 0.8) return;
+    if (!now && _seaTutoTime < 0.8) return;
     _seaTuto = null;
     _seaTarget = null;
     _seaTutoClosed = clock;
@@ -76,7 +76,7 @@ extension SeaTutos on DiveGame {
       SeaTuto.trouNoir => tr('Fais des ronds avec ton doigt :\nle trou noir te lance vers le fond.', 'Circle with your finger:\nthe black hole flings you down.'),
       SeaTuto.geant => tr('Il t\'emmène vers le fond :\ngarde ton doigt sur lui.', 'It takes you down:\nkeep your finger on it.'),
       SeaTuto.lave => tr('Longe la paroi pour foncer.\nSi tu la touches, la lave s\'éteint.', 'Hug the wall to speed up.\nTouch it and the lava goes out.'),
-      SeaTuto.elan => tr('Élan plein !\nUn appui bref, et tu plonges.', 'Momentum full!\nA quick tap, and you plunge.'),
+      SeaTuto.elan => tr('Élan plein !\nAppuie sur le bouton pour plonger.', 'Momentum full!\nTap the button to plunge.'),
       SeaTuto.carapace => tr('Cogne sa carapace autant de fois qu\'indiqué,\npuis attrape-le par la bouche.', 'Hit its shell as many times as shown,\nthen catch it by the mouth.'),
       SeaTuto.predateur => tr('Il va foncer !\nGlisse sur le côté pour l\'esquiver.', 'It\'s about to charge!\nSlide sideways to dodge it.'),
     };

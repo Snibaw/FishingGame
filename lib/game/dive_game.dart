@@ -1043,6 +1043,13 @@ class DiveGame extends FlameGame {
     }
     if (_offer != null) return _tapOffer(p);
     if (_bubbleRunning && phase != DivePhase.descending && _boss == null) _skipBubble();
+    if (_seaTuto == SeaTuto.elan && boosts.onElan(p)) {
+      // Appuyer sur le bouton que le tuto montre : il se ferme et le plongeon part, sans second appui.
+      _powerPointer = id;
+      _closeSeaTuto(now: true);
+      boosts.askPlunge(0);
+      return;
+    }
     if (_seaTuto != null) {
       // Le toucher ferme le tuto sans déplacer l'hameçon.
       _primary ??= id;
@@ -1072,7 +1079,7 @@ class DiveGame extends FlameGame {
         }
       }
     }
-    if (phase == DivePhase.descending && boosts.elanReady && (p - boosts.elanButton).distance < powerRadius + 10) {
+    if (phase == DivePhase.descending && boosts.elanReady && boosts.onElan(p)) {
       _powerPointer = id;
       boosts.askPlunge(0);
       return;
@@ -1148,6 +1155,7 @@ class DiveGame extends FlameGame {
       if (Iterable.generate(slots.length).any((i) => (p - powerButtonOf(i)).distance < powerRadius + 30) ||
           (p - cutButton).distance < powerRadius + 30 ||
           (p - boosts.elanButton).distance < powerRadius + 30 ||
+          boosts.onElan(p) ||
           (_lockVisible && (p - lockButton).distance < powerRadius + 30)) {
         return;
       }

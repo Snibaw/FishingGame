@@ -52,7 +52,8 @@ extension DiveLive on DiveGame {
         _r2(stats.cards.hookLockDelay),
         hookLocked ? 1 : 0,
         max(0, _lockReadyAt - clock).ceil(),
-        _r2(boosts.elan),
+        // Plein mais bloqué : l'invité ne doit pas voir « Plonge ! ».
+        _r2(boosts.elanReady && !boosts.elanFree ? 0.99 : boosts.elan),
       ],
       'rc': [stats.cards.recordDepth.round(), [for (final (name, depth) in stats.cards.mateRecords) [name, depth]]],
       if (_rageIn > 0) 'rg': _r2(_rageIn),

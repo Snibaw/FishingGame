@@ -119,6 +119,15 @@ class DiveBoosts {
   bool get elanReady => elanOpen && elan >= 1;
   Offset get elanButton => Offset(44, g.size.y * 0.64 + DiveGame.powerRadius * 2 + 22);
 
+  /// Zone d'appui du bouton, plus large que son rond (le texte « Plonge ! » compris), sans mordre sur le coupe-fil.
+  bool onElan(Offset p) {
+    final d = p - elanButton;
+    return d.dx.abs() < 62 && d.dy > -DiveGame.powerRadius - 10 && d.dy < DiveGame.powerRadius + 36;
+  }
+
+  /// Faux pendant une accélération ou près d'un boss : le plongeon ne partirait pas, le bouton ne le propose pas.
+  bool get elanFree => !busy && !_bossNear;
+
   void addElan(double part) {
     if (!elanOpen || elan >= 1) return;
     elan = min(1.0, elan + part);
@@ -133,7 +142,7 @@ class DiveBoosts {
   /// Un appui bref : le plongeon part tout de suite, ou après [wait] s'il peut devenir un double tap (pouvoir).
   double _plungeAt = -1;
   void askPlunge(double wait) {
-    if (elanReady && !busy && !_bossNear) _plungeAt = g.clock + wait;
+    if (elanReady && elanFree) _plungeAt = g.clock + wait;
   }
 
   void cancelPlunge() => _plungeAt = -1;
@@ -1326,7 +1335,7 @@ class DiveBoosts {
   void drawElan(Canvas canvas) {
     if (!elanOpen || g._bossOn) return;
     final c = elanButton;
-    final ready = elan >= 1;
+    final ready = elan >= 1 && elanFree;
     final beat = (sin(g.clock * 6) + 1) / 2;
     const r = DiveGame.powerRadius;
     if (ready) canvas.drawCircle(c, r + 8 + 5 * beat, Paint()..color = Color.fromRGBO(128, 222, 234, 0.35 + 0.2 * beat));

@@ -503,7 +503,7 @@ extension DiveTeam on DiveGame {
     for (var i = 0; i < remotePowers.length; i++) {
       if (on(powerButtonOf(i))) return remotePowers[i].id;
     }
-    if (boosts.elanOpen && on(boosts.elanButton)) return '@elan';
+    if (boosts.elanOpen && boosts.onElan(p)) return '@elan';
     if (_lockVisible && on(lockButton)) return '@lock';
     return null;
   }
