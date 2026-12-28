@@ -454,17 +454,25 @@ class _Ranks extends StatelessWidget {
   /// Rang qu'on gagnerait en faisant l'ascension maintenant.
   final int reached;
 
+  static String _levelLabel(int lv) => lv >= 1000 && lv % 1000 == 0 ? '${lv ~/ 1000}k' : shortNumber(lv);
+
   @override
   Widget build(BuildContext context) {
     // Au maximum, tout est plein.
     final rank = player.oathMaxed(oath) ? Oath.maxRank : player.oathRankOf(oath);
     int gain(int i) => i < rank ? oath.rankGains[i] : player.oathBonusAt(oath, i + 1) - player.oathBonusAt(oath, i);
-    return Row(children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 4, left: 2),
+        child: Text(tr('Niveaux requis', 'Required levels'),
+            style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 11)),
+      ),
+      Row(children: [
         for (var i = 0; i < Oath.maxRank; i++) ...[
-          if (i > 0) const SizedBox(width: 4),
+          if (i > 0) const SizedBox(width: 5),
           Expanded(
             child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
               decoration: BoxDecoration(
                 color: i < rank ? _violet : (i < reached ? const Color(0xFFFFE7A6) : const Color(0xFFF1E8FB)),
                 borderRadius: BorderRadius.circular(10),
@@ -473,16 +481,21 @@ class _Ranks extends StatelessWidget {
               child: Column(children: [
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(tr('Niv. ${shortNumber(Oath.rankLevels[i])}', 'Lv. ${shortNumber(Oath.rankLevels[i])}'),
-                      style: TextStyle(color: i < rank ? const Color(0xDDFFFFFF) : Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 12)),
+                  child: Text(_levelLabel(Oath.rankLevels[i]),
+                      style: TextStyle(color: i < rank ? const Color(0xEEFFFFFF) : Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 12.5)),
                 ),
-                Text(gain(i) > 0 ? '+${gain(i)}${oath.unit}' : '-',
-                    style: TextStyle(color: i < rank ? Colors.white : Sea.ink, fontWeight: FontWeight.w900, fontSize: 14)),
+                const SizedBox(height: 1),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(gain(i) > 0 ? '+${gain(i)}${oath.unit}' : '-',
+                      style: TextStyle(color: i < rank ? Colors.white : Sea.ink, fontWeight: FontWeight.w900, fontSize: 13.5)),
+                ),
               ]),
             ),
           ),
         ],
-      ]);
+      ]),
+    ]);
   }
 }
 
