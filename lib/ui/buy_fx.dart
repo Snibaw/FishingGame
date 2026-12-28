@@ -45,10 +45,11 @@ class BuyFx extends StatefulWidget {
 class _BuyFxState extends State<BuyFx> with SingleTickerProviderStateMixin {
   late final Ticker _ticker;
   Duration _last = Duration.zero;
-  final _rng = Random();
+  /// Secondes depuis le dernier achat, le dernier rebond (avec ses éclats) et le tampon.
+  double _hit = 9, _bounce = 9, _stamped = 9, _heat = 0;
 
-  /// Secondes depuis le dernier achat et depuis le tampon.
-  double _hit = 9, _stamped = 9, _heat = 0;
+  /// En rafale (un achat toutes les 0,1 s), un rebond sur trois : relancé à chaque achat, il tremblait et ramait.
+  static const _every = .25;
 
   static const _stampIn = .12, _stampOut = 1.6;
 
@@ -60,6 +61,7 @@ class _BuyFxState extends State<BuyFx> with SingleTickerProviderStateMixin {
       _last = now;
       setState(() {
         _hit += dt;
+        _bounce += dt;
         _stamped += dt;
         // La case ne refroidit que lorsque les achats s'arrêtent.
         if (_hit > .2) _heat = max(0, _heat - dt * .7);
@@ -76,12 +78,15 @@ class _BuyFxState extends State<BuyFx> with SingleTickerProviderStateMixin {
     if (widget.level <= old.level) return;
     _hit = 0;
     _heat = min(1, _heat + .09);
-    if (widget.stampAt > 0 && old.level < widget.stampAt && widget.level >= widget.stampAt) _stamped = 0;
-    if (widget.sound) Feel.play(Sfx.clic, volume: .4, rate: 1 + _heat * .9);
+    final stamp = widget.stampAt > 0 && old.level < widget.stampAt && widget.level >= widget.stampAt;
+    if (stamp) _stamped = 0;
     if (!_ticker.isActive) {
       _last = Duration.zero;
       _ticker.start();
     }
+    if (_bounce < _every) return;
+    _bounce = 0;
+    if (widget.sound) Feel.play(Sfx.clic, volume: .4, rate: 1 + _heat * .9);
     final heat = _shown;
     WidgetsBinding.instance.addPostFrameCallback((_) => _burst((s, size) => s.burst(
           Offset(size.width / 2, size.height - (widget.soft ? min(36, size.height / 3) : 36)),
@@ -128,72 +133,69 @@ class _BuyFxState extends State<BuyFx> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final heat = _shown;
-    final w = wob(_hit, 26, 9) * (widget.soft ? .04 : .07);
-    final shake = heat > .75 && !Feel.calmEffects ? Offset(_rng.nextDouble() * 3 - 1.5, _rng.nextDouble() * 2 - 1) : Offset.zero;
+    final w = wob(_bounce, 26, 9) * (widget.soft ? .04 : .07);
     final drop = seg(_stamped, _stampIn, _stampIn + .16);
     final fade = 1 - seg(_stamped, _stampOut - .3, _stampOut);
-    return Transform.translate(
-      offset: shake,
-      child: Transform(
-        alignment: Alignment.center,
-        transform: Matrix4.diagonal3Values(1 + w, 1 / (1 + w), 1),
-        transformHitTests: false,
-        child: Stack(clipBehavior: Clip.none, fit: StackFit.passthrough, children: [
-          // La lueur derrière la case.
-          Positioned.fill(
-            left: widget.inset.left,
-            right: widget.inset.right,
-            bottom: widget.inset.bottom,
+    return Transform(
+      alignment: Alignment.center,
+      transform: Matrix4.diagonal3Values(1 + w, 1 / (1 + w), 1),
+      transformHitTests: false,
+      child: Stack(clipBehavior: Clip.none, fit: StackFit.passthrough, children: [
+        // La lueur derrière la case.
+        Positioned.fill(
+          left: widget.inset.left,
+          right: widget.inset.right,
+          bottom: widget.inset.bottom,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(widget.radius),
+              boxShadow: heat > 0 ? [BoxShadow(color: const Color(0xFFFF6E3C).withValues(alpha: heat), blurRadius: 30 * heat)] : null,
+            ),
+          ),
+        ),
+        // La case est peinte à part : le rebond la déforme sans la redessiner.
+        RepaintBoundary(child: widget.child),
+        Positioned.fill(
+          left: widget.inset.left,
+          right: widget.inset.right,
+          bottom: widget.inset.bottom,
+          child: IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(widget.radius),
-                boxShadow: heat > 0 ? [BoxShadow(color: const Color(0xFFFF6E3C).withValues(alpha: heat), blurRadius: 30 * heat)] : null,
+                color: const Color(0xFFFF7A2E).withValues(alpha: heat * .13),
+                border: heat > .5 ? Border.all(color: Sea.coral, width: 2.5 + heat * 1.5) : null,
               ),
             ),
           ),
-          widget.child,
+        ),
+        if (_stamped >= _stampIn && _stamped < _stampOut)
           Positioned.fill(
             left: widget.inset.left,
             right: widget.inset.right,
             bottom: widget.inset.bottom,
             child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(widget.radius),
-                  color: const Color(0xFFFF7A2E).withValues(alpha: heat * .13),
-                  border: heat > .5 ? Border.all(color: Sea.coral, width: 2.5 + heat * 1.5) : null,
-                ),
-              ),
-            ),
-          ),
-          if (_stamped >= _stampIn && _stamped < _stampOut)
-            Positioned.fill(
-              left: widget.inset.left,
-              right: widget.inset.right,
-              bottom: widget.inset.bottom,
-              child: IgnorePointer(
-                child: Center(
-                  child: Opacity(
-                    opacity: drop * fade,
-                    child: Transform.rotate(
-                      angle: -.2,
-                      child: Transform.scale(
-                        scale: 3.2 - 2.2 * Curves.easeInCubic.transform(drop),
-                        child: Container(
-                          padding: EdgeInsets.symmetric(horizontal: widget.soft ? 12 : 18, vertical: widget.soft ? 3 : 6),
-                          decoration: BoxDecoration(
-                              color: const Color(0xF0FFFDF7), borderRadius: BorderRadius.circular(10), border: Border.all(color: Sea.coralShadow, width: widget.soft ? 3.5 : 5)),
-                          child: Text(widget.stamp,
-                              style: TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: widget.soft ? 24 : 34, height: 1.1)),
-                        ),
+              child: Center(
+                child: Opacity(
+                  opacity: drop * fade,
+                  child: Transform.rotate(
+                    angle: -.2,
+                    child: Transform.scale(
+                      scale: 3.2 - 2.2 * Curves.easeInCubic.transform(drop),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(horizontal: widget.soft ? 12 : 18, vertical: widget.soft ? 3 : 6),
+                        decoration: BoxDecoration(
+                            color: const Color(0xF0FFFDF7), borderRadius: BorderRadius.circular(10), border: Border.all(color: Sea.coralShadow, width: widget.soft ? 3.5 : 5)),
+                        child: Text(widget.stamp,
+                            style: TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: widget.soft ? 24 : 34, height: 1.1)),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-        ]),
-      ),
+          ),
+      ]),
     );
   }
 }

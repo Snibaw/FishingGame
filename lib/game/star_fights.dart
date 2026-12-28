@@ -1037,6 +1037,10 @@ class _TraceFight extends _StarFight with _LineFight {
   /// Au demi-tour, chrono et météores attendent : le temps de comprendre.
   double _pause = 0;
 
+  /// La baleine : tant qu'aucun aller-retour n'a été réussi, on explique le demi-tour (Romain, 28/12).
+  static const _backKey = 'vu_demi_tour';
+  bool get _backKnown => g.stats.cards.bossTutosSeen.contains(_backKey) || g._bossTutosTaught.contains(_backKey);
+
   /// Cran de la manche, fixé quand ses étoiles apparaissent.
   int _level = 0;
 
@@ -1236,9 +1240,10 @@ class _TraceFight extends _StarFight with _LineFight {
       _full = _left = (2.6 + 0.9 * _stars.length) * _ease * max(0.75, 1 - 0.04 * _level);
       _pause = 1.2;
       Feel.heavy();
-      g._showBanner(tr('Demi-tour ! Sans lever le doigt', 'Turn back! Don\'t lift your finger'), 1.6, const Color(0xFFEA80FC));
+      if (!_backKnown) g._showBanner(tr('Demi-tour ! Sans lever le doigt', 'Turn back! Don\'t lift your finger'), 1.6, const Color(0xFFEA80FC));
       return;
     }
+    if (_kind == 2) g._bossTutosTaught.add(_backKey);
     g.flash = 0.25;
     _gain(0.14, tr('Constellation !', 'Constellation!'), p);
     Feel.play(Sfx.pieces);
@@ -1372,7 +1377,7 @@ class _TraceFight extends _StarFight with _LineFight {
         _thread(canvas, [..._trail, if (_lifted <= 0 && !_frozen) ?_finger], _back ? const Color(0xFFEA80FC) : const Color(0xFFFFD54F));
       }
       // Au retour, des flèches montrent vers quelle étoile repartir.
-      if (_back && !_frozen) {
+      if (_back && !_frozen && !_backKnown) {
         final from = _at((_target + 1).clamp(0, n - 1)), d = _at(_target) - from;
         final unit = d / max(1.0, d.distance), side = Offset(-unit.dy, unit.dx);
         final arrow = Paint()..style = PaintingStyle.stroke..strokeWidth = 4..strokeCap = StrokeCap.round..color = const Color(0xFFEA80FC);
@@ -1398,7 +1403,7 @@ class _TraceFight extends _StarFight with _LineFight {
         canvas.drawCircle(p + const Offset(-5, -4), 5, Paint()..color = const Color(0xFF2E1B16));
         canvas.drawCircle(p + const Offset(6, 6), 3.5, Paint()..color = const Color(0xFF2E1B16));
       }
-      if (_pause > 0 && !_frozen && _markT <= 0) {
+      if (_pause > 0 && !_frozen && _markT <= 0 && !_backKnown) {
         final p = _at(n - 1);
         g._text(canvas, tr('Demi-tour !\nGarde le doigt posé', 'Turn back!\nKeep your finger down'), Offset(p.dx.clamp(120.0, max(120.0, w - 120)), p.dy < 260 ? p.dy + 44 : p.dy - 90),
             size: 18, bold: true, outline: true, center: true, color: const Color(0xFFF3C4FF));

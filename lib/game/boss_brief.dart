@@ -144,6 +144,7 @@ extension BossBriefing on DiveGame {
     final q = b.rise < 0 ? 0.0 : Curves.easeInOutCubic.transform(min(1.0, b.rise / _Brief.riseTime));
     canvas.drawRect(Offset.zero & Size(w, h), Paint()..color = Color.fromRGBO(0, 4, 10, 1 - q));
     if (b.step > 0) return _drawLesson(canvas, b, w, h);
+    if (q < 1) _drawBriefBoss(canvas, b, w, h, 1 - q);
 
     // La consigne, grosse au milieu, puis à sa place sous la jauge.
     final name = _foe?.name ?? '';
@@ -160,6 +161,20 @@ extension BossBriefing on DiveGame {
       _text(canvas, tr('Touche pour commencer', 'Tap to start'), Offset(w / 2, h * 0.72), size: 17, center: true,
           color: Color.fromRGBO(255, 209, 102, 0.5 + 0.5 * blink));
     }
+  }
+
+  /// Le boss nage dans le noir, au-dessus de son nom (Romain, 28/12).
+  void _drawBriefBoss(Canvas canvas, _Brief b, double w, double h, double alpha) {
+    final s = _foe;
+    if (s == null) return;
+    final length = min(w * 0.6, h * 0.17 / max(.25, fishHeightRatio(s)));
+    if (alpha < 1) canvas.saveLayer(Rect.fromLTWH(0, 0, w, h * 0.4), Paint()..color = Color.fromRGBO(255, 255, 255, alpha));
+    canvas.save();
+    canvas.translate(w / 2 + sin(b.time * 1.1) * w * 0.06, h * 0.18 + sin(b.time * 2.2) * h * 0.012);
+    canvas.rotate(sin(b.time * 1.7) * 0.05);
+    drawFish(canvas, s, Offset.zero, length: length, wobble: b.time * 7);
+    canvas.restore();
+    if (alpha < 1) canvas.restore();
   }
 
   /// Déjà vu : le jeu tel quel, et juste de quoi savoir qu'il attend un toucher.

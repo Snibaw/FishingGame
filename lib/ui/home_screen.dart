@@ -1785,7 +1785,7 @@ class _SeaPainter extends CustomPainter {
           final speed = 0.03 + (i % 3) * 0.015;
           var p = (t / (2 * pi) * speed * 6 + i * 0.37) % 1.4 - 0.2;
           if (dir < 0) p = 1 - p;
-          final y = horizon + (h - horizon) * (0.12 + (i * 0.113) % 0.6);
+          final y = horizon + (h - horizon) * (0.2 + (i * 0.113) % 0.55);
           // Vitesse à l'écran (px/s) : t avance de 2π/6 par seconde.
           return IntroFish(s, p * w, y, dir, s.length * 0.4, speed * w);
         }(),

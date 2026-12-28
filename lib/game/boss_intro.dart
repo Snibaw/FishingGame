@@ -3,10 +3,11 @@ part of 'dive_game.dart';
 /// Un boss se présente : tout s'assombrit, son ombre monte du fond, il surgit et son nom s'écrase. Le combat est
 /// figé pendant ce temps (chronomètre compris) et un toucher passe la scène.
 extension BossIntro on DiveGame {
-  static const _surge = 1.45, _slam = 1.95, _end = 2.9;
+  static const _surge = 1.45, _slam = 1.95, _end = 2.9, _fadeTime = .45;
 
   void _startIntro() {
     _bossShow = 0;
+    _introOut = -1;
     Feel.scene(boss: true, apex: _apexBoss, deep: hookY / ppm >= abyssDepth);
   }
 
@@ -23,18 +24,37 @@ extension BossIntro on DiveGame {
       Feel.play(Sfx.rebond, rate: .5);
       Feel.medium();
     }
-    if (_bossShow >= _end) _bossShow = -1;
+    if (_bossShow >= _end) _endIntro();
+  }
+
+  /// La présentation s'efface en fondu : sans lui, le boss avait l'air de se téléporter à sa place de combat.
+  void _endIntro() {
+    _introLeft = _bossShow;
+    _introOut = 0;
+    _bossShow = -1;
+  }
+
+  void _updateIntroOut(double dt) {
+    if (_introOut >= 0 && (_introOut += dt) >= _fadeTime) _introOut = -1;
+  }
+
+  void _drawIntroOut(Canvas canvas, double w, double h) {
+    final alpha = 1 - Curves.easeInOut.transform((_introOut / _fadeTime).clamp(0.0, 1.0));
+    canvas.saveLayer(Rect.fromLTWH(0, 0, w, h), Paint()..color = Color.fromRGBO(255, 255, 255, alpha));
+    // Passée sur l'ombre qui monte, elle reste une ombre : pas d'éclair au milieu du fondu.
+    _drawIntro(canvas, w, h, _introLeft < _surge ? _introLeft : _introLeft + _introOut);
+    canvas.restore();
   }
 
   /// Le toucher passe la scène.
   void _skipIntro() {
     if (_bossShow < _surge) Feel.cry(bossCry(_foe!));
-    _bossShow = -1;
+    _endIntro();
     _frameDirty = true;
   }
 
-  void _drawIntro(Canvas canvas, double w, double h) {
-    final t = _bossShow, s = _foe!, k = w / 390, cy = h * .46;
+  void _drawIntro(Canvas canvas, double w, double h, double t) {
+    final s = _foe!, k = w / 390, cy = h * .46;
     final screen = Rect.fromLTWH(0, 0, w, h);
     // Opaque dès le contact : aucune image du combat avant la présentation (Romain, 26/12).
     canvas.drawRect(screen, Paint()..shader = Gradient.linear(Offset.zero, Offset(0, h), const [Color(0xFF0A4266), Color(0xFF021A33)]));

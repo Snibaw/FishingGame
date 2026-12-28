@@ -70,6 +70,9 @@ const double roamOutside = 0.45;
 /// Secondes de descente avant le premier poisson, le temps de comprendre les commandes.
 const double calmStart = 1.0;
 
+/// Mètres d'eau libre en plus quand on part de la surface.
+const double startMargin = 2.0;
+
 /// Rebond de l'hameçon quand il touche le corps d'un poisson : vitesse vers le haut (px/s)
 /// et secondes d'air perdues.
 const double bounceSpeed = 260;
@@ -1450,6 +1453,7 @@ class DiveGame extends FlameGame {
     timeLeft = stats.diveTime * (stats.curses.contains('pressionMortelle') ? 0.65 : 1.0);
     // Aucun poisson dans les premières secondes : on laisse le temps de comprendre.
     nextSpawnY = hookY + stats.descentSpeed * ppm * (stats.startDepth > 0 ? 0.6 : calmStart) + 30;
+    if (stats.startDepth <= 0) nextSpawnY += startMargin * ppm;
     // Au départ, la surface est à 36 % de la hauteur de l'écran, comme sur l'accueil.
     final top = -size.y * 0.36;
     if (stats.startDepth <= 0) {
@@ -1504,6 +1508,7 @@ class DiveGame extends FlameGame {
       _updateIntro(dt);
       return;
     }
+    _updateIntroOut(dt);
     if (_brief != null && _rageIn <= 0) {
       _updateBrief(dt);
       return;
@@ -1984,9 +1989,12 @@ class DiveGame extends FlameGame {
 
   /// Densité de poissons selon la profondeur (0 = eau vide, 1 = zone riche). Fixe pour une profondeur donnée.
   /// La plupart du temps l'eau est calme ; de temps en temps, une zone riche oblige à slalomer.
+  /// Sous la surface, une densité égale : un banc à 0 m puis plus rien à 20 m déplaisait (joueur, 28/12).
   static double densityAt(double depth) {
     final wave = max(0.0, sin(depth / 16 + 1.5 * cos(depth / 43)));
-    return (0.2 + 0.8 * pow(wave, 4)).clamp(0.2, 1.0);
+    final rich = (0.2 + 0.8 * pow(wave, 4)).clamp(0.2, 1.0);
+    final k = ((depth - 30) / 20).clamp(0.0, 1.0);
+    return 0.55 + (rich - 0.55) * k;
   }
 
   /// Espace entre deux apparitions : légèrement élargi pour garder la scène lisible.
@@ -3379,6 +3387,9 @@ class DiveGame extends FlameGame {
   bool bossIntros = false;
   double _bossShow = -1;
 
+  /// Fondu de sortie de la présentation : depuis quand (-1 : aucun), et à quel moment on l'a quittée.
+  double _introOut = -1, _introLeft = 0;
+
   /// Le temps de la scène du grondement (voir [RumbleIntro]), -1 quand elle ne joue pas. Demandée par [rumble].
   double _rumble = -1;
   void Function()? rumble;
@@ -3999,6 +4010,9 @@ class DiveGame extends FlameGame {
     return stops.last.$2;
   }
 
+  /// Les calmars du monde 1, sombres et fins, se perdaient dans le noir (retour d'un joueur, 28/12).
+  static const _dimSquids = {'calmar_luciole', 'vampire', 'calmar_magnapinna'};
+
   static double _darknessAt(double depth) => (depth / 520).clamp(0.0, 0.93);
 
   Picture? _cachedFrame;
@@ -4378,7 +4392,7 @@ class DiveGame extends FlameGame {
           if (caughtFish.contains(f)) continue;
           if (f.s.glows && Sprites.fish[f.s.id] != null) {
             // Dessin détaillé : la lueur épouse sa silhouette, au lieu de points placés à côté.
-            drawFishGlow(canvas, f.s, Offset(f.x, f.y), length: f.len, dir: f.dir, color: f.s.belly, alpha: 0.45);
+            drawFishGlow(canvas, f.s, Offset(f.x, f.y), length: f.len, dir: f.dir, color: f.s.belly, alpha: _dimSquids.contains(f.s.id) ? 0.68 : 0.45);
           } else if (f.s.glows) {
             final p = Paint()
               ..color = f.s.belly.withValues(alpha: 0.85)
@@ -4523,8 +4537,9 @@ class DiveGame extends FlameGame {
         if (_rageIn < 0.3) _drawReel(canvas, w, h);
       }
       if (_rageIn > 0) _drawRageIntro(canvas, w, h);
-      if (_bossShow >= 0 && _boss != null) _drawIntro(canvas, w, h);
+      if (_bossShow >= 0 && _boss != null) _drawIntro(canvas, w, h, _bossShow);
       if (_brief != null && _boss != null && _bossShow < 0 && _rageIn <= 0) _drawBrief(canvas, w, h);
+      if (_introOut >= 0 && _bossShow < 0 && _boss != null) _drawIntroOut(canvas, w, h);
     }
     _drawBubble(canvas, w, h);
     if (_landing) _drawLanding(canvas, w, h);
