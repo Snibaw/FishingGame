@@ -48,6 +48,13 @@
   <div id="jeu"></div>
   <div id="intro"><canvas></canvas><div id="message"></div></div>
   <noscript>Active JavaScript pour jouer. / Turn on JavaScript to play.</noscript>
+  <script>
+    // Navigateurs d'Apple (Safari, et tous ceux de l'iPhone) : sur un écran à 3 pixels par point, le jeu peinait à tout
+    // dessiner. Il en dessine 2, soit moitié moins de travail, à peine plus doux à l'œil. Avant intro.js et le moteur.
+    if (navigator.vendor.startsWith('Apple') && devicePixelRatio > 2) {
+      Object.defineProperty(window, 'devicePixelRatio', { get: () => 2 });
+    }
+  </script>
   <script src="intro.js"></script>
   <script>
     // Lien d'invitation dans un équipage : mis de côté pour le jeu (lu par lib/ui/invite_link.dart), puis retiré de l'adresse.

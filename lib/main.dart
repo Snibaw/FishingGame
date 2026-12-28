@@ -20,11 +20,14 @@ import 'ui/home_screen.dart';
 import 'ui/intro.dart';
 import 'ui/prologue.dart';
 import 'ui/theme.dart';
+import 'ui/web_back.dart';
 import 'ui/web_intro.dart';
 import 'ui/web_fonts.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Avant runApp : sur le site, le retour arrière est géré par le jeu et non par le moteur.
+  initWebBack(() async => await appNavigator.currentState?.maybePop() ?? false);
   // Le son de l'intro se prépare tout de suite, pour partir avec elle. Sur le site, c'est la page qui le joue.
   if (!kIsWeb) Feel.loadIntro().ignore();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
