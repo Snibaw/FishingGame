@@ -2009,7 +2009,7 @@ class DiveGame extends FlameGame {
   void _spawnAhead() {
     while (nextSpawnY < hookY + size.y * 1.1) {
       if (fixedSea) {
-        nextSpawnY = _spawnSlot(nextSpawnY, _slot++, fishes.length < 32);
+        nextSpawnY = _spawnSlot(nextSpawnY, _slot++, fishes.length < 48);
         continue;
       }
       // Au-delà de 32 poissons actifs, on laisse l'écran respirer.
@@ -2023,7 +2023,7 @@ class DiveGame extends FlameGame {
   double _spawnSlot(double y, int slot, bool room) {
     final live = rng;
     rng = Random(_seaSeed! * 1009 + slot);
-    final next = y + _spawnGap(y / ppm) / stats.cards.fishDensity;
+    final next = y + (_spawnGap(y / ppm) / 1.75) / stats.cards.fishDensity;
     if (room) _spawn(y);
     rng = live;
     return next;

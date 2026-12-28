@@ -3697,14 +3697,40 @@ class Player extends ChangeNotifier {
   }
 
   /// Butin prévu d'une excursion (pour l'écran Excursions).
+  /// Rapporte toujours au moins +50 % d'or et d'écailles de plus que de laisser le bateau au port.
   ExcursionLoot excursionPreview(Boat b, Excursion e) {
     final tier = b.type.index + 1;
     final cap = _captain(b);
+    final baseGold = (b.type.price * 0.02 * e.hours * ascensionGoldMult * (1 + _crewV(b, 'marin_epaves') / 100) * (1 + 0.25 * b.level(BoatUpgrade.treuil)) * cap).round();
+    final baseScales = ((30 + 10 * tier) * e.hours * ascensionScaleMult * (1 + 0.08 * b.level(BoatUpgrade.filet)) * (1 + 0.25 * b.level(BoatUpgrade.vivier)) * cap).round();
+
+    // Estimation de ce que ce bateau rapporterait en restant au port pendant la même durée.
+    final zone = boatZone(b);
+    final pool = Player.speciesOfZone(zone).where((s) => bestiary.containsKey(s.id)).toList();
+    var portGold = 0.0;
+    var portScales = 0.0;
+    if (pool.isNotEmpty) {
+      final work = e.hours / boatHoldHours(b) * boatLoad(b);
+      final count = work * boatFishPerHour(b);
+      final totalW = pool.fold<double>(0, (a, s) => a + _fleetWeight(b, s));
+      final avgFishGold = pool.fold<double>(0, (a, s) => a + ownGold(s) * goldCurve(s) * _fleetWeight(b, s)) / max(1e-9, totalW);
+      final avgScales = pool.fold<double>(0, (a, s) => a + Catch.scalesByRarity[s.rarity.index] * 0.5 * _fleetWeight(b, s)) / max(1e-9, totalW);
+      final sell = stats.sellMultiplier *
+          fleetValueShare *
+          ascensionGoldMult *
+          (1 + _crewV(b, 'marin_vieux_loup') / 100) *
+          (1 + 0.25 * b.level(BoatUpgrade.treuil)) *
+          (1 + constellationBonuses.fleetPct / 100) *
+          (1 + constellationBonuses.goldPct / 100) *
+          (monumentLevel(Monument.grandQuai) <= 0 ? 1.0 : 1.25 + 0.08 * (monumentLevel(Monument.grandQuai) - 1)) *
+          cap;
+      portGold = count * avgFishGold * sell;
+      portScales = count * avgScales;
+    }
+
     return ExcursionLoot(
-      gold: (b.type.price * 0.02 * e.hours * ascensionGoldMult * (1 + _crewV(b, 'marin_epaves') / 100) * (1 + 0.25 * b.level(BoatUpgrade.treuil)) * cap)
-          .round(),
-      scales: ((30 + 10 * tier) * e.hours * ascensionScaleMult * (1 + 0.08 * b.level(BoatUpgrade.filet)) * (1 + 0.25 * b.level(BoatUpgrade.vivier)) * cap)
-          .round(),
+      gold: max(baseGold, (portGold * 1.50).round()),
+      scales: max(baseScales, (portScales * 1.50).round()),
       pearls: ((e == Excursion.courte ? 3 : (e == Excursion.longue ? 12 : 30)) *
               tier *
               ascensionScaleMult *

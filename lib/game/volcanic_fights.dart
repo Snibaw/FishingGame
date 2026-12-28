@@ -145,8 +145,13 @@ class _ThermalForgeFight extends _HuntFight {
 
   void _miss(String msg) {
     _heat = 0;
-    // À plusieurs : la chauffe repart, sans temps perdu.
-    if (g.sharedFight) return;
+    // À plusieurs : pénalité réduite (1 s) pour empêcher le spam sans punir durement la latence.
+    if (g.sharedFight) {
+      _timer = max(0, _timer - 1.0);
+      shake = 0.25;
+      g._floaters.add(_Floater(msg, g.hookX, g.hookY - 30, const Color(0xFFFF8A65), big: true));
+      return;
+    }
     _clean = false;
     _timer = max(0, _timer - (fish.s.boss ? 3.0 : 2.6));
     // La barre de capture reflète strictement _hits / _goalHits (ne baisse pas sur une erreur).

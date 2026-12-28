@@ -4,7 +4,7 @@ import { notify } from './push.js';
 
 /// Appel à l'aide contre un boss : on a perdu, l'équipage vient combattre avec nous. Le serveur ne tient que l'appel et
 /// la liste de ceux qui attendent ; le combat lui-même passe par le direct, comme une plongée à plusieurs.
-const MAX_ALLIES = 4;
+const MAX_ALLIES = 3;
 const LIFE = 3_600_000;
 /// Un allié qui n'a pas regardé l'écran d'attente depuis ce temps n'est pas emmené. Il le signale toutes les 4 s.
 const HERE = 20_000;

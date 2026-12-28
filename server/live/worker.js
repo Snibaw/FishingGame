@@ -19,7 +19,7 @@ const MAX_WATCHERS = 8, MAX_FRAME = 8_000;
 const CHEER_EVERY = 5_000;
 
 /// Plonger à plusieurs : invités au plus, et ce qu'il faut pour qu'une plongée compte pour l'équipage.
-const MAX_HELPERS = 4, MIN_SHARED_SECONDS = 30, ASK_EVERY = 5_000, SHARED_EVERY = 60_000;
+const MAX_HELPERS = 3, MIN_SHARED_SECONDS = 5, ASK_EVERY = 5_000, SHARED_EVERY = 60_000;
 
 /// Temps laissé pour revenir après une coupure.
 const COME_BACK = 10_000;
@@ -245,7 +245,7 @@ export class Room extends DurableObject {
 
   /// L'XP d'équipage d'une plongée faite à plusieurs, pour le plongeur et chacun de ses invités.
   async rewardDive(diver, m) {
-    if (!this.helpers.size || !(m.t >= MIN_SHARED_SECONDS) || !Array.isArray(m.c) || !(m.c.length || m.b?.[1] === 1)) return;
+    if (!this.helpers.size || !Array.isArray(m.c) || !(m.b?.[1] === 1 || (m.t >= MIN_SHARED_SECONDS && m.c.length))) return;
     const players = [diver, ...[...this.names.values()].filter((p) => this.helpers.has(p.name))];
     for (const p of players) {
       const now = Date.now();

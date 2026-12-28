@@ -356,6 +356,21 @@ class _CardsBodyState extends State<_CardsBody> {
                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11.5, height: 1.15)),
                   ]),
                 ),
+                if (p.canUpgradeCard(c.id))
+                  Positioned(
+                    top: 2,
+                    left: 2,
+                    child: Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF22C55E),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                      child: const Icon(Icons.arrow_upward_rounded, color: Colors.white, size: 14),
+                    ),
+                  ),
                 // La zone touchée est plus large que la pastille.
                 Positioned(
                   top: 0,

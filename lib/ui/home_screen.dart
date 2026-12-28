@@ -394,6 +394,27 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         sea: (world, t, surge) => _SeaPainter(t, hour: hour, fleet: player.fleet.length, world: world, surge: surge));
   }
 
+  /// Affiche l'animation de découverte dès qu'un nouveau monde vient d'être débloqué.
+  Future<void> _checkNewWorldUnlock() async {
+    if (!mounted) return;
+    final prefs = await SharedPreferences.getInstance();
+    final seen = prefs.getStringList('mondes_debloques_vus') ?? [];
+    for (var w = 1; w < Player.worldNames.length; w++) {
+      if (player.worldUnlocked(w) && !seen.contains('$w')) {
+        final next = {...seen, '$w'}.toList();
+        await prefs.setStringList('mondes_debloques_vus', next);
+        if (!mounted) return;
+        final hour = DateTime.now().hour + DateTime.now().minute / 60;
+        await showWorldShow(context,
+            from: player.world,
+            to: w,
+            name: Player.worldNames[w],
+            sea: (world, t, surge) => _SeaPainter(t, hour: hour, fleet: player.fleet.length, world: world, surge: surge));
+        return;
+      }
+    }
+  }
+
   /// « Pêcher » touché sur l'accueil. En coop, on demande d'abord, car ce bouton se touche par réflexe.
   /// Chef d'un groupe prêt à partir : oui lance la pêche du groupe. Équipier : oui part pêcher seul.
   Future<void> _tapFish() async {
@@ -784,6 +805,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     await _pickAscensionCard();
     // Le tirage de palier (classique, rare, épique ou légendaire selon le niveau atteint).
     if (done && mounted) await _pickPendingCards();
+    if (done && mounted) await _checkNewWorldUnlock();
   }
 
   Future<void> _pickAscensionCard() async {

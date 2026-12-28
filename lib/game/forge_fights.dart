@@ -129,7 +129,10 @@ class _HammerFight extends _ForgeFight {
     if (_wait > 0) return;
     _swing = 1;
     final gold = _off >= -_half - g.netSlack / 3 && _off <= _half + g.netSlack;
-    if (!gold && g.sharedFight) return;
+    if (!gold && g.sharedFight) {
+      _bad(0.035, _off < 0 ? tr('Trop tôt', 'Too early') : tr('Trop tard', 'Too late'));
+      return _restart(0.35);
+    }
     if (!gold) {
       _bad(0.07, _off < 0 ? tr('Trop tôt', 'Too early') : tr('Trop tard', 'Too late'));
       return _restart(0.55);
@@ -323,7 +326,11 @@ class _ChimneyFight extends _ForgeFight {
       if (!_rect(i).inflate(7).contains(Offset(p.dx, _base - 10))) continue;
       if (v.rest > 0) return;
       if (v.v < _gold) {
-        if (g.sharedFight) return;
+        if (g.sharedFight) {
+          _bad(0.025, tr('Trop tôt', 'Too early'));
+          v.v = max(0, v.v - 0.08);
+          return;
+        }
         _bad(0.05, tr('Trop tôt', 'Too early'));
         v.v = max(0, v.v - 0.12);
         return;
@@ -506,7 +513,7 @@ class _HeartFight extends _ForgeFight {
   @override
   void down(Offset p) {
     final live = pulses.where((q) => !q.ghost && _off(q) >= -_half && _off(q) <= _half + g.netSlack).firstOrNull;
-    if (live == null && g.sharedFight) return;
+    if (live == null && g.sharedFight) return _bad(0.03, pulses.any((q) => q.ghost) ? tr('Piégé !', 'Tricked!') : tr('Raté !', 'Missed!'));
     if (live == null) return _bad(0.06, pulses.any((q) => q.ghost) ? tr('Piégé !', 'Tricked!') : tr('Raté !', 'Missed!'));
     pulses.remove(live);
     _good(0.034, tr('Parfait !', 'Perfect!'));
