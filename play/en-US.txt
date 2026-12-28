@@ -1,9 +1,10 @@
-- Boarding: a week-long duel between crews.
+- Boarding: a week-long duel between crews, on total points.
 - Lost a boss fight? Call your crew for help.
 - Game firsts and an abyssal bubbles leaderboard.
 - Ascension challenges up to level 100,000.
 - Card packs by 10 or 100.
-- The boss parade pays much more.
-- New skins, including the beta testers set.
+- The boss parade and excursions pay more.
+- New animation when a world opens.
+- New skins.
 - Simpler dock: tap the boat or the hold to collect.
-- If your save comes from a newer version, the game now tells you.
+- Co-op: level 7 fixed.

@@ -1,9 +1,10 @@
-- L'Abordage : duel d'une semaine entre équipages.
+- L'Abordage : duel d'une semaine entre équipages, au total des points.
 - Boss raté ? Appelle ton équipage à l'aide.
 - Premiers du jeu et classement des bulles abyssales.
 - Défis d'ascension jusqu'au niveau 100 000.
 - Paquets de cartes par 10 ou 100.
-- Le défilé des boss paie bien mieux.
-- Nouveaux skins, dont l'ensemble des bêta-testeurs.
+- Défilé des boss et excursions plus payants.
+- Animation à l'ouverture d'un monde.
+- Nouveaux skins.
 - Quai plus simple : touche le bateau ou la cale pour récolter.
-- Si ta partie vient d'une version plus récente, le jeu te le dit.
+- Coop : niveau 7 corrigé.
