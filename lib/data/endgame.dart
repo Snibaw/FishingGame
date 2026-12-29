@@ -1334,3 +1334,147 @@ Map<CardTag, int> countCardTags(Set<String> activeCards) {
   }
   return counts;
 }
+
+// =============================================================================
+// Phase 2 — La Forge des Reliques de canne (Ascension 20+, 100 % offensif & casino)
+// =============================================================================
+
+const int forgeMinAsc = 20;
+
+enum RodRelicSlot {
+  moulinet(Tr('Moulinet', 'Reel'), 'relique_moulinet'),
+  fil(Tr('Fil', 'Line'), 'relique_fil'),
+  leurre(Tr('Leurre', 'Lure'), 'relique_leurre');
+
+  const RodRelicSlot(this._label, this.icon);
+  final Tr _label;
+  final String icon;
+  String get label => _label.text;
+}
+
+enum RelicRarity {
+  commun(Tr('Commun', 'Common'), 0xFF90A4AE, 1.0, 42),
+  rare(Tr('Rare', 'Rare'), 0xFF29B6F6, 1.6, 30),
+  epique(Tr('Épique', 'Epic'), 0xFFAB47BC, 2.4, 17),
+  legendaire(Tr('Légendaire', 'Legendary'), 0xFFFFA726, 3.6, 8),
+  mythique(Tr('Mythique', 'Mythic'), 0xFFFF4081, 5.5, 3);
+
+  const RelicRarity(this._label, this.colorValue, this.mult, this.weight);
+  final Tr _label;
+  final int colorValue;
+  final double mult;
+  final int weight;
+  String get label => _label.text;
+}
+
+enum RelicEffect {
+  bulleSaut(
+    Tr('Bulle survoltée', 'Overcharged Bubble'),
+    Tr('+{v} % de chance qu\'une bulle de boss saute un rang', '+{v}% chance for a boss bubble to jump a tier'),
+    6,
+  ),
+  quitteQuadruple(
+    Tr('Quitte ou quadruple', 'Quadruple or Nothing'),
+    Tr('+{v} % de chance de ×3/×4 sur un quitte ou double gagné', '+{v}% chance of ×3/×4 on a won double-or-nothing'),
+    8,
+  ),
+  jackpotOr(
+    Tr('Jackpot de plongée', 'Dive Jackpot'),
+    Tr('+{v} % de chance de jackpot ×3 à ×10 sur l\'or', '+{v}% chance of ×3 to ×10 gold jackpot'),
+    5,
+  ),
+  echoBoss(
+    Tr('Double butin de boss', 'Double Boss Loot'),
+    Tr('+{v} % de chance de doubler tout le butin d\'un boss', '+{v}% chance to double all loot from a boss'),
+    6,
+  ),
+  fievreNacre(
+    Tr('Fièvre de nacre', 'Nacre Fever'),
+    Tr('+{v} % de nacre noire sur tous les boss', '+{v}% black nacre from all bosses'),
+    20,
+  ),
+  pluieVariantes(
+    Tr('Pluie de variantes', 'Variant Rain'),
+    Tr('+{v} % de chances de variantes et mutations', '+{v}% variant and mutation chance'),
+    18,
+  ),
+  frappeCritique(
+    Tr('Prise royale', 'Royal Catch'),
+    Tr('+{v} % d\'or et d\'XP sur toutes les prises', '+{v}% gold and XP on all catches'),
+    25,
+  );
+
+  const RelicEffect(this._label, this._desc, this.base);
+  final Tr _label, _desc;
+  final double base;
+  String get label => _label.text;
+  double valueAt(RelicRarity r) => (base * r.mult).roundToDouble();
+  String descAt(RelicRarity r) => _desc.text.replaceAll('{v}', '${valueAt(r).round()}');
+}
+
+class RodRelic {
+  const RodRelic({required this.slot, required this.effect, required this.rarity});
+  final RodRelicSlot slot;
+  final RelicEffect effect;
+  final RelicRarity rarity;
+
+  double get value => effect.valueAt(rarity);
+  String get desc => effect.descAt(rarity);
+
+  Map<String, dynamic> toJson() => {'s': slot.name, 'e': effect.name, 'r': rarity.name};
+
+  static RodRelic? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final slot = RodRelicSlot.values.where((x) => x.name == raw['s']).firstOrNull;
+    final effect = RelicEffect.values.where((x) => x.name == raw['e']).firstOrNull;
+    final rarity = RelicRarity.values.where((x) => x.name == raw['r']).firstOrNull;
+    if (slot == null || effect == null || rarity == null) return null;
+    return RodRelic(slot: slot, effect: effect, rarity: rarity);
+  }
+}
+
+// =============================================================================
+// Phase 2 — La Fosse Infinie (Mode Roguelite Ascension 25 → 50+)
+// =============================================================================
+
+const int pitMinAsc = 25;
+
+enum PitRelic {
+  pariBoss(
+    Tr('Pari du Boss', 'Boss Gamble'),
+    Tr('+150 % or & écailles sur le prochain palier, mais le boss est en Apex !', '+150% gold & scales on the next stage, but the boss is Apex!'),
+    'couronne_apex',
+  ),
+  aimantGeant(
+    Tr('Aimant Géant', 'Giant Magnet'),
+    Tr('+3 crochets gratuits et +60 % poissons rares pour toute la fosse.', '+3 free hooks and +60% rare fish for the whole pit run.'),
+    'aimant_abyssal',
+  ),
+  deDestin(
+    Tr('Dé du Destin', 'Die of Destiny'),
+    Tr('Multiplie immédiatement tout ton butin accumulé par ×1,5, ×2 ou ×3 au hasard !', 'Immediately multiplies all your banked loot by ×1.5, ×2 or ×3 at random!'),
+    'de_casino',
+  ),
+  bulleGarantie(
+    Tr('Bulle Survoltée', 'Overcharged Bubble'),
+    Tr('Le prochain boss déclenche une bulle garantie Épique ou mieux !', 'Next boss triggers a guaranteed Epic or better bubble!'),
+    'bulle_saut',
+  ),
+  souffleInfini(
+    Tr('Souffle Infini', 'Endless Breath'),
+    Tr('+12 s d\'air et +30 % vitesse de descente pour la suite de la fosse.', '+12s air and +30% descent speed for the rest of the pit.'),
+    'ailes_esquive',
+  ),
+  jackpotNacre(
+    Tr('Jackpot de Nacre', 'Nacre Jackpot'),
+    Tr('×2 nacre noire sur tous les boss de la fosse et +1 Jeton de Forge dès maintenant !', '×2 black nacre on all pit bosses and +1 Forge Token right now!'),
+    'jeton_forge',
+  );
+
+  const PitRelic(this._label, this._desc, this.icon);
+  final Tr _label, _desc;
+  final String icon;
+  String get label => _label.text;
+  String get desc => _desc.text;
+}
+

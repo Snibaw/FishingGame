@@ -319,6 +319,34 @@ class _CardsBodyState extends State<_CardsBody> {
           Text('${worn.length} / ${p.cardSlots}',
               style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900)),
         ]),
+        if (any) ...[
+          const SizedBox(height: 8),
+          Row(children: [
+            for (var i = 0; i < 3; i++) ...[
+              if (i > 0) const SizedBox(width: 6),
+              Expanded(
+                child: GestureDetector(
+                  onTap: () {
+                    Feel.select();
+                    p.switchDeck(i);
+                  },
+                  child: Container(
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: p.activeDeck == i ? const Color(0xFFFFD54F) : const Color(0x33FFFFFF),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      tr('Deck ${i + 1}', 'Deck ${i + 1}'),
+                      style: TextStyle(color: p.activeDeck == i ? Sea.ink : Colors.white, fontWeight: FontWeight.w900, fontSize: 12.5),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ]),
+        ],
         if (p.oaths.contains(Oath.mainLegere))
           Text(tr('Défi Main légère : ${Oath.lightHandSlots} cartes au maximum', 'Light Hand challenge: ${Oath.lightHandSlots} cards at most'),
               style: const TextStyle(color: Color(0xFFFFE08A), fontSize: 13, fontWeight: FontWeight.w800)),

@@ -149,7 +149,7 @@ class _DriftFight extends _StarFight with _LineFight {
 
   @override
   bool get _midRound => _nodes.isNotEmpty;
-  double get _spin => (0.18 + 0.028 * _ramp(10)) * _way;
+  double get _spin => (0.18 + 0.028 * _ramp(10)) * _way * (_isApex && capture >= 0.5 ? -1.35 : 1.0);
 
   Offset _at(Offset p, [double ahead = 0]) {
     final a = _turn + _spin * ahead, c = cos(a), s = sin(a);

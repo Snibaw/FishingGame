@@ -516,6 +516,74 @@ const List<CardDef> allCards = [
     Tr('Après un quitte ou double réussi, la bulle a les meilleures chances d\'être rare.', 'After winning a double or nothing, the bubble has the best odds of being rare.'),
   ]),
 
+  // --- Phase 2 : 8 cartes Or & XP par monde ---
+  CardDef('tresor_flots', Tr('Trésor des flots', 'Tide Treasure'), CardFamily.bonus, CardRarity.commune,
+      Tr('+{v} % d\'or en Mer.', '+{v}% gold in the Sea.'), v: [30, 55, 85, 115, 150], world: 0),
+  CardDef('savoir_marin', Tr('Savoir marin', 'Sea Lore'), CardFamily.bonus, CardRarity.commune,
+      Tr('+{v} % d\'XP en Mer.', '+{v}% XP in the Sea.'), v: [25, 45, 70, 95, 125], world: 0),
+  CardDef('or_fossile', Tr('Or fossile', 'Fossil Gold'), CardFamily.bonus, CardRarity.peuCommune,
+      Tr('+{v} % d\'or en Mer préhistorique.', '+{v}% gold in the Prehistoric Sea.'), v: [35, 65, 100, 135, 175], world: 1),
+  CardDef('memoire_ancestrale', Tr('Mémoire ancestrale', 'Ancestral Memory'), CardFamily.bonus, CardRarity.peuCommune,
+      Tr('+{v} % d\'XP en Mer préhistorique.', '+{v}% XP in the Prehistoric Sea.'), v: [30, 55, 85, 115, 150], world: 1),
+  CardDef('lingot_magma', Tr('Lingot de magma', 'Magma Ingot'), CardFamily.bonus, CardRarity.rare,
+      Tr('+{v} % d\'or dans les Mers volcaniques.', '+{v}% gold in the Volcanic Seas.'), v: [40, 75, 115, 155, 200], world: 2),
+  CardDef('flammes_savoir', Tr('Flammes du savoir', 'Flames of Lore'), CardFamily.bonus, CardRarity.rare,
+      Tr('+{v} % d\'XP dans les Mers volcaniques.', '+{v}% XP in the Volcanic Seas.'), v: [35, 65, 100, 135, 175], world: 2),
+  CardDef('poussiere_stellaire', Tr('Poussière stellaire', 'Stardust Gold'), CardFamily.bonus, CardRarity.epique,
+      Tr('+{v} % d\'or en Mer astrale.', '+{v}% gold in the Astral Sea.'), v: [50, 90, 140, 195, 250], world: 3),
+  CardDef('eveil_cosmique', Tr('Éveil cosmique', 'Cosmic Awakening'), CardFamily.bonus, CardRarity.epique,
+      Tr('+{v} % d\'XP en Mer astrale.', '+{v}% XP in the Astral Sea.'), v: [40, 75, 115, 155, 200], world: 3),
+
+  // --- Phase 2 : Cartes Casino, Bulle, Quitte ou double & Jackpot ---
+  CardDef('saut_bulle', Tr('Saut de bulle', 'Bubble Leap'), CardFamily.bonus, CardRarity.epique,
+      Tr('{v} % de chance qu\'une bulle de boss saute un rang de plus.', '{v}% chance for a boss bubble to jump an extra tier.'), v: [12, 18, 24, 30, 35]),
+  CardDef('bulle_tetue', Tr('Bulle têtue', 'Stubborn Bubble'), CardFamily.bonus, CardRarity.rare,
+      Tr('{v} % de chance de relancer une bulle Commune un rang au-dessus.', '{v}% chance to upgrade a Common boss bubble one tier higher.'), v: [25, 38, 50, 62, 75]),
+  CardDef('quitte_triple', Tr('Quitte ou triple', 'Triple or Nothing'), CardFamily.bonus, CardRarity.legendaire,
+      Tr('{v} % de chance qu\'un quitte ou double réussi passe en ×3.', '{v}% chance for a won double-or-nothing to pay ×3.'), v: [20, 35, 50]),
+  CardDef('chaine_infernale', Tr('Chaîne infernale', 'Infernal Chain'), CardFamily.gameplay, CardRarity.mythique,
+      Tr('Gains du quitte ou double ×{v} (risque maximal, récompense maximale).', 'Double-or-nothing gains ×{v} (high risk, huge payoff).'), v: [1.5, 1.75, 2.0], minAscension: 25),
+  CardDef('de_capitaine', Tr('Dé du capitaine', 'Captain\'s Die'), CardFamily.bonus, CardRarity.rare,
+      Tr('{v} % de chance en fin de plongée de tirer un bonus d\'or ×2, ×3 ou ×5.', '{v}% chance after a dive to roll a ×2, ×3 or ×5 gold bonus.'), v: [15, 22, 30, 38, 45]),
+  CardDef('pluie_coffres', Tr('Pluie de coffres', 'Chest Rain'), CardFamily.bonus, CardRarity.rare,
+      Tr('{v} % de chance sur un boss vaincu de ramener 2 à 4 coffres bonus.', '{v}% chance on a boss kill to bring back 2 to 4 bonus chests.'), v: [15, 22, 30, 38, 45]),
+  CardDef('fievre_doree', Tr('Fièvre dorée', 'Gold Fever'), CardFamily.gameplay, CardRarity.legendaire,
+      Tr('{v} % de chance après un poisson rare+ d\'augmenter fortement les variantes des 3 prises suivantes.', '{v}% chance after a rare+ catch to boost variants on the next 3 fish.'), v: [10, 20, 30]),
+  CardDef('main_chaude', Tr('Main chaude', 'Hot Hand'), CardFamily.bonus, CardRarity.epique,
+      Tr('+{v} % d\'or en plus sur toute prise parfaite.', '+{v}% extra gold on every perfect catch.'), v: [25, 32, 40, 50, 60]),
+
+  // --- Phase 2 : Esquive, Bestiaire, Élan, Maîtrise & Requin Squelette ---
+  CardDef('danseur_courants', Tr('Danseur des courants', 'Current Dancer'), CardFamily.gameplay, CardRarity.rare,
+      Tr('Chaque esquive compte ×{v} pour le combo et charge l\'Élan 2× plus vite.', 'Every graze counts ×{v} for combo and charges Surge 2× faster.'), v: [2, 2.5, 3, 3.5, 4]),
+  CardDef('halo_esquive', Tr('Halo d\'esquive', 'Graze Halo'), CardFamily.gameplay, CardRarity.peuCommune,
+      Tr('Zone de frôlement agrandie de +{v} % autour de l\'hameçon.', 'Graze zone enlarged by +{v}% around the hook.'), v: [35, 50, 65, 82, 100]),
+  CardDef('pisteur_especes', Tr('Pisteur d\'espèces', 'Species Tracker'), CardFamily.gameplay, CardRarity.epique,
+      Tr('Ton espèce « Recherchée » apparaît ×{v} plus souvent, avec +{w} % de chance de variante.', 'Your Wanted species shows up ×{v} more often, with +{w}% variant chance.'),
+      v: [3, 4, 5, 6.5, 8], w: [50, 75, 100, 125, 150]),
+  CardDef('turbo_elan', Tr('Turbo Élan', 'Turbo Surge'), CardFamily.gameplay, CardRarity.peuCommune,
+      Tr('L\'Élan se charge +{v} % plus vite et va +{w} % plus loin.', 'Surge charges +{v}% faster and travels +{w}% further.'),
+      v: [25, 38, 50, 62, 75], w: [20, 30, 40, 50, 60]),
+  CardDef('double_mutation', Tr('Double mutation', 'Double Mutation'), CardFamily.bonus, CardRarity.legendaire,
+      Tr('{v} % de chance qu\'un poisson muté voie ses gains de mutation doublés.', '{v}% chance for a mutated fish to double its mutation bonus.'), v: [15, 30, 45]),
+  CardDef('maitre_etoiles', Tr('Maître des étoiles', 'Star Master'), CardFamily.bonus, CardRarity.rare,
+      Tr('+{v} % d\'or et d\'XP sur les espèces et boss à maîtrise maximale.', '+{v}% gold and XP on max-mastery species and bosses.'), v: [20, 35, 50, 65, 80]),
+  CardDef('chasseur_squelettes', Tr('Chasseur de squelettes', 'Skeleton Hunter'), CardFamily.bonus, CardRarity.legendaire,
+      Tr('×{v} de chance de croiser le Requin Squelette, et +{w} % sur son butin.', '×{v} chance to meet the Skeleton Shark, and +{w}% on its loot.'),
+      v: [2, 3, 4], w: [20, 40, 60], minAscension: 15),
+
+  // --- Phase 2 : Effets fun & pêtés ---
+  CardDef('aimant_abyssal', Tr('Aimant abyssal', 'Abyssal Magnet'), CardFamily.gameplay, CardRarity.epique,
+      Tr('Après une prise, attire les poissons rares proches pendant {v} s.', 'After a catch, pulls nearby rare fish for {v} s.'), v: [1.5, 1.8, 2.2, 2.6, 3.0]),
+  CardDef('appetit_sans_fin', Tr('Appétit sans fin', 'Endless Appetite'), CardFamily.gameplay, CardRarity.legendaire,
+      Tr('{v} % de chance qu\'un poisson ferré ne consomme pas de crochet.', '{v}% chance a hooked fish uses no hook slot.'), v: [20, 35, 50]),
+  CardDef('echo_boss', Tr('Écho de boss', 'Boss Echo'), CardFamily.bonus, CardRarity.mythique,
+      Tr('{v} % de chance de doubler tout le butin d\'un boss vaincu (or, XP, écailles, nacre).', '{v}% chance to double all loot from a beaten boss (gold, XP, scales, nacre).'),
+      v: [15, 25, 35], minAscension: 30),
+  CardDef('courant_or', Tr('Courant d\'or', 'Golden Current'), CardFamily.bonus, CardRarity.rare,
+      Tr('+{v} % d\'or et d\'écailles bonus sur les plongées avec descente accélérée.', '+{v}% bonus gold and scales on dives with speed boosts.'), v: [20, 35, 50, 65, 80]),
+  CardDef('surcharge_appat', Tr('Surcharge d\'appât', 'Bait Overcharge'), CardFamily.meta, CardRarity.epique,
+      Tr('{v} % de chance qu\'un appât ne soit pas consommé en fin de plongée.', '{v}% chance a bait is not consumed at the end of a dive.'), v: [20, 30, 40, 50, 60]),
+
   // --- Retirées (gardées pour les anciennes sauvegardes) ---
   CardDef('crochet_sup', Tr('Crochet supplémentaire', 'Extra Hook'), CardFamily.bonus, CardRarity.epique, Tr('+1 crochet : un poisson de plus accroché à chaque plongée.', '+1 hook: one more fish hooked on every dive.'),
       v: [1]),
@@ -535,22 +603,25 @@ enum CardGoal {
     'double_crochet', 'funambule', 'nerfs_acier', 'combo_fou', 'expert_ferrage', 'pilleur_epaves', 'marche_du_jour', 'appat_du_jour',
     'commande_speciale', 'ligne_jumelle', 'ame_cosmos', 'sang_magma', 'maitre_trempe', 'comete_doree', 'chasseur_eclipse',
     'coup_filet', 'appat_dore', 'banc_or', 'jumeau', 'remontee', 'leurre', 'filet_titan',
+    'tresor_flots', 'or_fossile', 'lingot_magma', 'poussiere_stellaire', 'de_capitaine', 'main_chaude', 'maitre_etoiles', 'courant_or',
+    'quitte_triple', 'chaine_infernale', 'echo_boss', 'appetit_sans_fin',
   }),
   profondeur(Tr('Air et profondeur', 'Air and depth'), {
     'poumons_acier', 'plongeur_profond', 'peau_dure', 'second_souffle', 'lest', 'lampe_frontale', 'ricochet', 'coeur_froid', //
     'pare_geyser', 'stabilisateur', 'lien_celeste', 'bulle_air', 'souffle_profond', 'bouclier', 'turbo', 'coup_de_plomb',
-    'repulsif', 'ralenti', 'gel', 'onde_choc', 'pilote_auto',
+    'repulsif', 'ralenti', 'gel', 'onde_choc', 'pilote_auto', 'turbo_elan', 'danseur_courants', 'halo_esquive',
   }),
-  boss(Tr.same('Boss'), {'seconde_chance', 'trophee_boss', 'chasseur_boss', 'evolution_legendaire', 'ecaille_braise', 'jumeau'}),
+  boss(Tr.same('Boss'), {'seconde_chance', 'trophee_boss', 'chasseur_boss', 'evolution_legendaire', 'ecaille_braise', 'jumeau', 'saut_bulle', 'bulle_tetue', 'quitte_triple', 'chaine_infernale', 'pluie_coffres', 'chasseur_squelettes', 'echo_boss'}),
   variantes(Tr('Variantes', 'Variants'), {
     'oeil_shiny', 'chance_shiny', 'mutagene', 'cocon_mutant', 'cocon_taille', 'ame_cosmos', 'sonar', 'naturaliste', 'appat_dore', 'eclat_inedit',
+    'fievre_doree', 'pisteur_especes', 'double_mutation', 'aimant_abyssal',
   }),
   ecailles(Tr('Écailles et perles', 'Scales and pearls'), {
     'collectionneur', 'ecailleur', 'perlier', 'coffre_ecailles', 'coffre_chanceux', 'nez_tresor', 'aimant', 'chasseur_tresors', //
-    'ecaille_braise', 'mouette_apprivoisee',
+    'ecaille_braise', 'mouette_apprivoisee', 'pluie_coffres', 'courant_or', 'echo_boss', 'surcharge_appat',
   }),
-  xp(Tr.same('XP'), {'sagesse', 'sang_magma', 'esprit_equipe'}),
-  ferrage(Tr('Ferrage', 'Reeling'), {'main_sure', 'fil_tresse', 'expert_ferrage', 'forgeron_abysses', 'oeil_etoiles', 'seconde_chance'});
+  xp(Tr.same('XP'), {'sagesse', 'sang_magma', 'esprit_equipe', 'savoir_marin', 'memoire_ancestrale', 'flammes_savoir', 'eveil_cosmique', 'maitre_etoiles'}),
+  ferrage(Tr('Ferrage', 'Reeling'), {'main_sure', 'fil_tresse', 'expert_ferrage', 'forgeron_abysses', 'oeil_etoiles', 'seconde_chance', 'main_chaude'});
 
   const CardGoal(this._label, this.cards);
   final Tr _label;
@@ -754,7 +825,47 @@ class CardEffects {
     eclipseGold = pct('chasseur_eclipse');
     eclipseLight = pct('lien_celeste');
     cosmosGold = pct('ame_cosmos');
+    // Phase 2 : 8 cartes Or & XP par monde
+    worldGold = [1 + pct('tresor_flots'), 1 + pct('or_fossile'), 1 + pct('lingot_magma'), 1 + pct('poussiere_stellaire')];
+    worldXp = [1 + pct('savoir_marin'), 1 + pct('memoire_ancestrale'), 1 + pct('flammes_savoir'), 1 + pct('eveil_cosmique')];
+    // Phase 2 : Casino, bulle, quitte ou double, esquive, bestiaire, fun
+    bubbleSkipChance = pct('saut_bulle');
+    bubbleRerollCommon = pct('bulle_tetue');
+    twinTripleChance = pct('quitte_triple');
+    if (has('chaine_infernale')) twinChainMult = v('chaine_infernale');
+    casinoDieChance = pct('de_capitaine');
+    bossChestRainChance = pct('pluie_coffres');
+    goldFeverChance = pct('fievre_doree');
+    hotHandBonus = pct('main_chaude');
+    if (has('danseur_courants')) dodgeCountMult = v('danseur_courants');
+    grazeRangeMult = 1 + pct('halo_esquive');
+    if (has('pisteur_especes')) {
+      wantedTrackMult = v('pisteur_especes');
+      wantedVariantBonus = w('pisteur_especes') / 100;
+    }
+    elanChargeMult = 1 + pct('turbo_elan') + (has('danseur_courants') ? 1.0 : 0);
+    elanDistMult = 1 + w('turbo_elan') / 100;
+    doubleMutChance = pct('double_mutation');
+    masteryMaxBonus = pct('maitre_etoiles');
+    if (has('chasseur_squelettes')) {
+      wandererRate *= v('chasseur_squelettes');
+      skeletonLootBonus = w('chasseur_squelettes') / 100;
+    }
+    abyssMagnetSec = v('aimant_abyssal');
+    freeHookChance = pct('appetit_sans_fin');
+    bossEchoChance = pct('echo_boss');
+    boostLootBonus = pct('courant_or');
+    baitSaveChance = pct('surcharge_appat');
   }
+
+  /// Cartes Phase 2 : bonus Or/XP par monde, casino, bulles, esquives, bestiaire et effets fun.
+  List<double> worldGold = const [1, 1, 1, 1];
+  List<double> worldXp = const [1, 1, 1, 1];
+  double bubbleSkipChance = 0, bubbleRerollCommon = 0, twinTripleChance = 0, twinChainMult = 1;
+  double casinoDieChance = 0, bossChestRainChance = 0, goldFeverChance = 0, hotHandBonus = 0;
+  double dodgeCountMult = 1, grazeRangeMult = 1, wantedTrackMult = 1, wantedVariantBonus = 0;
+  double elanChargeMult = 1, elanDistMult = 1, doubleMutChance = 0, masteryMaxBonus = 0, skeletonLootBonus = 0;
+  double abyssMagnetSec = 0, freeHookChance = 0, bossEchoChance = 0, boostLootBonus = 0, baitSaveChance = 0;
 
   /// Cartes des mers volcaniques et de la mer astrale. Rien ici ne rend un boss plus facile.
   double lavaGuard = 0, temperGold = 0, ashGuard = 0, forgeZone = 0, emberScales = 0, magmaMult = 1;

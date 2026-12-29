@@ -33,23 +33,56 @@ class GauntletButton extends StatelessWidget {
           style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13));
     }
     final best = min(n, player.gauntletBoardBest[world] ?? 0);
-    return RopeButton(
-      label: tr('Défilé des boss ($best/$n)', 'Boss gauntlet ($best/$n)'),
-      icon: 'rank_gauntlet',
-      height: 52,
-      fontSize: 17,
-      onTap: () async {
-        await _runGauntlet(context, player, world);
-        onDone();
-      },
-    );
+    final apexOpen = player.apexWorlds.contains(world) || player.bathyscapheStage >= 1;
+    final bestApex = min(n, player.gauntletApexBest[world] ?? 0);
+    if (!apexOpen) {
+      return RopeButton(
+        label: tr('Défilé des boss ($best/$n)', 'Boss gauntlet ($best/$n)'),
+        icon: 'rank_gauntlet',
+        height: 52,
+        fontSize: 17,
+        onTap: () async {
+          await _runGauntlet(context, player, world, apex: false);
+          onDone();
+        },
+      );
+    }
+    return Row(children: [
+      Expanded(
+        child: RopeButton(
+          label: tr('Défilé ($best/$n)', 'Gauntlet ($best/$n)'),
+          icon: 'rank_gauntlet',
+          height: 52,
+          fontSize: 15,
+          onTap: () async {
+            await _runGauntlet(context, player, world, apex: false);
+            onDone();
+          },
+        ),
+      ),
+      const SizedBox(width: 8),
+      Expanded(
+        child: RopeButton(
+          label: tr('Apex ($bestApex/$n)', 'Apex ($bestApex/$n)'),
+          icon: 'couronne_apex',
+          height: 52,
+          fontSize: 15,
+          color: const Color(0xFFC62828),
+          shadow: const Color(0xFF7F1414),
+          onTap: () async {
+            await _runGauntlet(context, player, world, apex: true);
+            onDone();
+          },
+        ),
+      ),
+    ]);
   }
 }
 
-Future<void> _runGauntlet(BuildContext context, Player player, int world) async {
+Future<void> _runGauntlet(BuildContext context, Player player, int world, {bool apex = false}) async {
   final ladder = player.gauntletLadder(world);
   Feel.play(Sfx.clic);
-  if (await _intro(context, player, world, ladder) != true || !context.mounted) return;
+  if (await _intro(context, player, world, ladder, apex: apex) != true || !context.mounted) return;
 
   var wins = 0;
   final total = <String, num>{};
@@ -57,16 +90,17 @@ Future<void> _runGauntlet(BuildContext context, Player player, int world) async 
   await Sprites.focus(world);
   while (context.mounted && wins < ladder.length) {
     Feel.ambience(Ambience.fond, world: world);
-    final stats = player.gauntletDive(world);
+    final stats = player.gauntletDive(world, apex: apex);
     final out = await Navigator.of(context).push(MaterialPageRoute<DiveOutcome>(builder: (_) => DiveScreen(player: player, stats: stats, boss: ladder[wins])));
     final r = out?.boss;
     if (r == null || !r.won) break;
     wins++;
     // Noté tout de suite : un record ne se perd pas si le jeu se ferme.
-    final got = player.recordGauntlet(world, wins, ladder[wins - 1]);
+    final got = player.recordGauntlet(world, wins, ladder[wins - 1], apex: apex);
     got.forEach((k, v) => total[k] = (total[k] ?? 0) + v);
     if (wins == ladder.length || !context.mounted) break;
-    final next = player.gauntletReward(world, ladder[wins], record: wins + 1 > (player.gauntletBest[world] ?? 0));
+    final bestMap = apex ? player.gauntletApexBest : player.gauntletBest;
+    final next = player.gauntletReward(world, ladder[wins], record: wins + 1 > (bestMap[world] ?? 0), apex: apex);
     final keepGoing = await _nextBoss(context, world, wins, ladder.length, ladder[wins], got, total, next);
     if (keepGoing != true) break;
   }
@@ -111,13 +145,13 @@ class _Gains extends StatelessWidget {
 const _title = TextStyle(color: Sea.title, fontSize: 21, fontWeight: FontWeight.w900);
 const _soft = TextStyle(color: Sea.inkSoft, fontSize: 15, fontWeight: FontWeight.w700);
 
-Future<bool?> _intro(BuildContext context, Player player, int world, List<Species> ladder) {
-  final n = ladder.length, best = player.gauntletBest[world] ?? 0;
+Future<bool?> _intro(BuildContext context, Player player, int world, List<Species> ladder, {bool apex = false}) {
+  final n = ladder.length, best = (apex ? player.gauntletApexBest[world] : player.gauntletBest[world]) ?? 0;
   final sea = Player.worldNames[world.clamp(0, Player.worldNames.length - 1)];
   // Tout ce que rapporte le défilé mené jusqu'au bout.
   final all = <String, num>{};
   for (final (i, boss) in ladder.indexed) {
-    player.gauntletReward(world, boss, record: i + 1 > best).forEach((k, v) => all[k] = (all[k] ?? 0) + v);
+    player.gauntletReward(world, boss, record: i + 1 > best, apex: apex).forEach((k, v) => all[k] = (all[k] ?? 0) + v);
   }
   return showDialog<bool>(
     context: context,

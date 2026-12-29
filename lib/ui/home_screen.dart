@@ -560,49 +560,90 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final bubble = outcome.bubble;
     final prize = bubble < 0 ? 1.0 : bubbleTiers[bubble].real, prizeXp = bubble < 0 ? 1.0 : bubbleXp(bubble);
     if (bubble >= 0) player.noteBubble(bubble);
-    // Salamandre : un quitte ou double réussi paie le double. Pieuvre : un poisson (pas un boss) peut remonter en double.
-    final twice = outcome.doubled ? fx.doubleWin : 1.0;
+    // Salamandre + Quitte ou triple + Chaîne infernale : gains explosifs sur quitte ou double réussi.
+    final tripleHit = outcome.doubled && fx.twinTripleChance > 0 && _rng.nextDouble() < fx.twinTripleChance;
+    final twice = outcome.doubled ? fx.doubleWin * fx.twinChainMult * (tripleHit ? 1.5 : 1.0) : 1.0;
+    // Dé du capitaine + Relique Jackpot : jackpot casino en fin de plongée !
+    final casinoMult = (fx.casinoDieChance > 0 && _rng.nextDouble() < fx.casinoDieChance)
+        ? const [2.0, 3.0, 5.0][_rng.nextInt(3)]
+        : 1.0;
     final extra = [
       for (final h in outcome.catches)
         if (!h.species.boss && _rng.nextDouble() < fx.doubleCatch) h,
     ];
+    final team = outcome.team;
+    final wandererCaught = outcome.wandererCaught;
     final results = [
       for (final h in [...outcome.catches, ...extra])
-        player.registerCatch(Catch.roll(
-          h.species,
-          _rng,
-          stats.sellMultiplier *
-              outcome.team *
-              player.masteryOf(h.species.id) *
-              h.mult *
-              player.ascensionGoldMult *
-              diveGold *
-              prize *
-              twice *
-              (h.species.boss ? fx.bossLoot * (player.apexMode ? 2.5 : 1) : 1) *
-              (_rng.nextDouble() < fx.luckyChance ? 5 : 1) *
-              fx.valueFor(h.species, daily: player.dailyActive && h.species.id == daily.id),
-          variant: h.variant,
-          mutation: h.mutation,
-          isDaily: player.dailyActive && h.species.id == daily.id,
-          // Chaque ascension : +50 % d'or et d'XP, +25 % d'écailles. Boss Apex : +150 % XP.
-          xpMult: prizeXp * twice * outcome.team * fx.xpMult * h.xpMult * player.masteryXpOf(h.species.id) * player.ascensionGoldMult * soul * (h.species.boss && player.apexMode ? 2.5 : 1),
-          scaleMult: prize *
-              twice *
-              outcome.team *
-              fx.scaleMult *
-              player.ascensionScaleMult *
-              (h.species.world == 2 && (h.species.boss || h.variant != Variant.normal) ? 1 + fx.emberScales : 1) *
-              soul *
-              (h.species.boss ? fx.bossLoot * (outcome.wandererCaught ? wandererLoot : 1) : 1),
-          extraScales: fx.flatScales * outcome.team,
-        ), outcome.team),
+        (() {
+          final cnt = player.bestiary[h.species.id]?.count ?? 0;
+          final isMaxMastery = h.species.boss ? cnt >= 10 : player.masteryVariantOf(h.species.id) > 1;
+          final starMasterMult = isMaxMastery ? 1 + fx.masteryMaxBonus : 1.0;
+          final bossEcho = h.species.boss && fx.bossEchoChance > 0 && _rng.nextDouble() < fx.bossEchoChance ? 2.0 : 1.0;
+          final dblMut = h.mutation != Mutation.aucune && fx.doubleMutChance > 0 && _rng.nextDouble() < fx.doubleMutChance ? 2.0 : 1.0;
+          final skelBonus = h.species.id == skeletonId ? 1 + fx.skeletonLootBonus : 1.0;
+          return player.registerCatch(
+            Catch.roll(
+              h.species,
+              _rng,
+              stats.sellMultiplier *
+                  team *
+                  player.masteryOf(h.species.id) *
+                  h.mult *
+                  player.ascensionGoldMult *
+                  diveGold *
+                  prize *
+                  twice *
+                  casinoMult *
+                  starMasterMult *
+                  bossEcho *
+                  dblMut *
+                  skelBonus *
+                  (h.species.boss ? fx.bossLoot * (player.apexMode ? 2.5 : 1) : 1) *
+                  (_rng.nextDouble() < fx.luckyChance ? 5 : 1) *
+                  fx.valueFor(h.species, daily: player.dailyActive && h.species.id == daily.id),
+              variant: h.variant,
+              mutation: h.mutation,
+              isDaily: player.dailyActive && h.species.id == daily.id,
+              // Chaque ascension : +50 % d'or et d'XP, +25 % d'écailles. Boss Apex : +150 % XP.
+              xpMult: prizeXp *
+                  twice *
+                  team *
+                  fx.xpMult *
+                  h.xpMult *
+                  player.masteryXpOf(h.species.id) *
+                  player.ascensionGoldMult *
+                  soul *
+                  starMasterMult *
+                  bossEcho *
+                  dblMut *
+                  skelBonus *
+                  (h.species.boss && player.apexMode ? 2.5 : 1),
+              scaleMult: prize *
+                  twice *
+                  team *
+                  fx.scaleMult *
+                  player.ascensionScaleMult *
+                  bossEcho *
+                  skelBonus *
+                  (h.species.world == 2 && (h.species.boss || h.variant != Variant.normal) ? 1 + fx.emberScales : 1) *
+                  soul *
+                  (h.species.boss ? fx.bossLoot * (wandererCaught ? wandererLoot : 1) : 1),
+              extraScales: fx.flatScales * team,
+            ),
+            team,
+          );
+        })(),
     ];
     for (final c in results) {
       player.town.noteCatch(c.species.id);
     }
     player.addPearls([for (final _ in results) if (_rng.nextDouble() < fx.pearlChance) 1].length);
-    final rewards = player.openChests([for (final c in outcome.chests) (c.tier, c.depth)], _rng, outcome.chestBonus, outcome.team);
+    final extraChests = [
+      if (results.any((c) => c.species.boss) && fx.bossChestRainChance > 0 && _rng.nextDouble() < fx.bossChestRainChance)
+        for (var i = 0; i < 2 + _rng.nextInt(3); i++) (ChestTier.coffre, outcome.maxDepth),
+    ];
+    final rewards = player.openChests([...outcome.chests.map((c) => (c.tier, c.depth)), ...extraChests], _rng, outcome.chestBonus, outcome.team);
     final newBosses = [
       for (final c in results)
         if (c.species.boss && c.species.id != skeletonId && player.beatBoss(c.species.id)) c.species.name,

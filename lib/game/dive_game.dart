@@ -1978,7 +1978,8 @@ class DiveGame extends FlameGame {
       }
       final ex = (hookX - f.x) / (f.len * 0.48), ey = (hookY - f.y) / (f.h * 0.5);
       // En boost de vitesse (turbo, pilote auto, élan/courant/lave/grotte…), aucune esquive ne compte.
-      if (!_speedBoosted && ex * ex + ey * ey < 3.2) f.grazed = true;
+      final grazeLim = 3.2 * stats.cards.grazeRangeMult * stats.cards.grazeRangeMult;
+      if (!_speedBoosted && ex * ex + ey * ey < grazeLim) f.grazed = true;
       final big = _powerOn('gros_hamecon');
       final sticky = slots.where((p) => p.id == 'hamecon_collant' && p.timer > 0).firstOrNull;
       // La bouche d'un boss est plus grande, à sa taille.
@@ -3342,12 +3343,13 @@ class DiveGame extends FlameGame {
 
   void _addCombo(SwimmingFish f) {
     if (_speedBoosted) return;
-    perfectDodges++;
-    comboCount++;
+    final step = max(1, stats.cards.dodgeCountMult.round());
+    perfectDodges += step;
+    comboCount += step;
     bestCombo = max(bestCombo, comboCount);
     comboTimer = comboLife;
-    boosts.addElan(1 / DiveBoosts.grazesToFill);
-    lootMult = min(stats.dodgeCap, lootMult + stats.dodgeStep * stats.cards.comboSpeed);
+    boosts.addElan(stats.cards.elanChargeMult / DiveBoosts.grazesToFill);
+    lootMult = min(stats.dodgeCap, lootMult + stats.dodgeStep * stats.cards.comboSpeed * step);
     comboFlash = 0.35;
     comboShow = 1.4;
     if (stats.cards.grazeAir > 0 && phase == DivePhase.descending) timeLeft += stats.cards.grazeAir;

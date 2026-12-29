@@ -106,6 +106,13 @@ extension _Prize on DiveGame {
       if (_trial || prologueEnd != null || spectating || _bubbleBoss == null) return;
       _bubbleBoost = (_doubling != null ? stats.cards.twinBoost : 1) * stats.cards.epicBoost;
       _bubble = rollBubble(rng, pity: stats.cards.bubblePity, boost: _bubbleBoost, pityMax: stats.cards.pityMax);
+      // Phase 2 : Bulle têtue (relance Commun) et Saut de bulle / Relique (saute un rang !).
+      if (_bubble == 0 && stats.cards.bubbleRerollCommon > 0 && rng.nextDouble() < stats.cards.bubbleRerollCommon) {
+        _bubble = 1;
+      }
+      if (stats.cards.bubbleSkipChance > 0 && rng.nextDouble() < stats.cards.bubbleSkipChance) {
+        _bubble = min(bubbleTiers.length - 1, _bubble + 1);
+      }
       _bubbleAge = 0;
       _bubbleHeard = -1;
       Feel.duck(true);

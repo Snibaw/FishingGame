@@ -147,11 +147,28 @@ extension DiveSetup on Player {
     if (activeCurses.contains(Curse.pressionMortelle)) {
       fx.rareWeight *= 1.75;
     }
-    // Carte « Flair du jour » : le poisson du jour se montre plus souvent (si aucun appât ne vise déjà une espèce).
-    if (fx.dailyLure > 1 && fx.favoredSpecies == null && dailyActive) {
-      fx.favoredSpecies = Player.dailySpecies(DateTime.now()).id;
-      fx.favoredWeight = fx.dailyLure;
+    // Phase 2 : cartes Or & XP du monde actif.
+    final wi = world.clamp(0, 3);
+    sell *= fx.worldGold[wi];
+    fx.xpMult *= fx.worldXp[wi];
+    // Phase 2 : Pisteur d'espèces (cible l'espèce « Recherchée » au bestiaire).
+    if (fx.wantedTrackMult > 1 && wanted != null && fx.favoredSpecies == null) {
+      fx.favoredSpecies = wanted;
+      fx.favoredWeight = fx.wantedTrackMult;
+      fx.variantLuck *= 1 + fx.wantedVariantBonus;
     }
+    // Phase 2 : Reliques de la Forge (100 % offensif & casino).
+    final royal = relicTotal(RelicEffect.frappeCritique);
+    if (royal > 0) {
+      sell *= 1 + royal / 100;
+      fx.xpMult *= 1 + royal / 100;
+    }
+    final varRain = relicTotal(RelicEffect.pluieVariantes);
+    if (varRain > 0) fx.variantLuck *= 1 + varRain / 100;
+    fx.bubbleSkipChance += relicTotal(RelicEffect.bulleSaut) / 100;
+    fx.twinTripleChance += relicTotal(RelicEffect.quitteQuadruple) / 100;
+    fx.casinoDieChance += relicTotal(RelicEffect.jackpotOr) / 100;
+    fx.bossEchoChance += relicTotal(RelicEffect.echoBoss) / 100;
     // Défis d'ascension : la contrainte du cycle, et les bonus gagnés pour toujours.
     fx.xpMult *= (1 + oathBonus(Oath.mainsNues) / 100) * crew.xpMult;
     sell *= 1 + oathBonus(Oath.plein) / 100;
@@ -245,7 +262,7 @@ extension DiveSetup on Player {
 
   /// Un combat du défilé des boss : la canne d'essai, une seule vie (la carte Seconde chance ne compte pas),
   /// sans aucun bonus entre les boss.
-  DiveStats gauntletDive(int w) => trialDive(w, apex: false);
+  DiveStats gauntletDive(int w, {bool apex = false}) => trialDive(w, apex: apex);
 
   /// La plongée de la semaine : une canne prêtée, sans carte ni bonus, dans un monde déjà atteint.
   int weeklyWorld([DateTime? now]) {

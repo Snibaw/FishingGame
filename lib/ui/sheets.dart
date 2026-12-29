@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'abyss_pit.dart';
 import 'bubble_line.dart';
 import 'dive_share.dart';
 import 'firsts.dart';
+import 'forge_sheet.dart';
 import 'endgame_sheets.dart' show showBathyscapheSheet;
 import '../game/feel.dart';
 import 'package:material_ui/material_ui.dart';
@@ -136,6 +138,20 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
               3 => tr('Canne stellaire', 'Stellar rod'),
               _ => tr('Améliorations', 'Upgrades'),
             }),
+            if (player.forgeUnlocked) ...[
+              const SizedBox(height: 10),
+              RopeButton(
+                label: player.forgeTokens > 0
+                    ? tr('Forge des Reliques (${player.forgeTokens} jeton${player.forgeTokens > 1 ? 's' : ''})', 'Relic Forge (${player.forgeTokens} token${player.forgeTokens > 1 ? 's' : ''})')
+                    : tr('Forge des Reliques', 'Relic Forge'),
+                icon: 'jeton_forge',
+                height: 50,
+                fontSize: 16,
+                color: const Color(0xFF8E24AA),
+                shadow: const Color(0xFF5C1070),
+                onTap: () => showForgeSheet(ctx, player),
+              ),
+            ],
             if (Upgrade.values.any((u) => player.upgradeVisible(u) && player.levelOf(u) < u.maxLevel && player.canBuy(u))) ...[
               const SizedBox(height: 10),
               RopeButton(
@@ -1993,6 +2009,24 @@ class _WorldsPage extends StatelessWidget {
                       SheetTitle(tr('Mondes', 'Worlds')),
                       const SizedBox(height: 8),
                       for (var w = 0; w < Player.worldNames.length; w++) Expanded(child: _band(context, w)),
+                      if (player.pitUnlocked)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: RopeButton(
+                            label: player.pitBestStage > 0
+                                ? tr('La Fosse Infinie · Palier ${player.pitBestStage} (${player.pitBestDepth} m)', 'The Endless Pit · Stage ${player.pitBestStage} (${player.pitBestDepth} m)')
+                                : tr('La Fosse Infinie (sans limite !)', 'The Endless Pit (endless!)'),
+                            icon: 'fosse_infinie',
+                            height: 54,
+                            fontSize: 15,
+                            color: const Color(0xFF6A1B9A),
+                            shadow: const Color(0xFF38006B),
+                            onTap: () {
+                              Navigator.pop(context);
+                              showAbyssPit(context, player);
+                            },
+                          ),
+                        ),
                     ]),
                   ),
                 ),

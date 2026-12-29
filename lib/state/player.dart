@@ -210,7 +210,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 37;
+  static const saveFormat = 38;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -891,6 +891,10 @@ class Player extends ChangeNotifier {
   final Map<int, int> gauntletBest = {};
   int get gauntletScore => gauntletBest.values.fold(0, (a, b) => a + b);
 
+  /// Plus long défilé Apex réussi dans chaque monde.
+  final Map<int, int> gauntletApexBest = {};
+  int get gauntletApexScore => gauntletApexBest.values.fold(0, (a, b) => a + b);
+
   /// Plus long défilé réussi depuis la remise à zéro du classement (sans bonus entre les boss).
   final Map<int, int> gauntletBoardBest = {};
   int get gauntletBoardScore => gauntletBoardBest.values.fold(0, (a, b) => a + b);
@@ -898,27 +902,27 @@ class Player extends ChangeNotifier {
   /// Les boss du défilé : ceux déjà rencontrés dans ce monde, dans l'ordre.
   List<Species> gauntletLadder(int w) => [for (final b in bossLadderOf(w)) if (bossStars.containsKey(b.id)) b];
 
-  /// Ce que paie un boss battu au défilé, à chaque défilé. Or et écailles sont une part de la meilleure plongée du
-  /// cycle dans ce monde, d'autant plus grosse que le boss est loin dans la mer (le 1er : un quart, le 16e : 2,5 plongées).
-  /// [record] : ce boss allonge le record, il ajoute des perles et un peu de nacre noire, une seule fois.
-  Map<String, num> gauntletReward(int w, Species boss, {required bool record}) {
+  /// Ce que paie un boss battu au défilé, à chaque défilé. En Apex : gains doublés + nacre noire garantie.
+  Map<String, num> gauntletReward(int w, Species boss, {required bool record, bool apex = false}) {
     final rank = max(0, bossLadderOf(w).indexWhere((b) => b.id == boss.id));
-    final share = gauntletShare(rank);
+    final share = gauntletShare(rank) * (apex ? 2.0 : 1.0);
     final i = w.clamp(0, 3);
+    final nacrePart = max(1, nacreRecord() ~/ gauntletRecordNacrePart);
     return {
       'coin': _scaledGold((150 * share * (1 + level * 0.5)).roundToDouble(), cycleBestGold[i], share),
       'scale': _scaled((100 * share * ascensionScaleMult).round(), cycleBestScales[i], share),
-      'pearl': roadPearls(gauntletRankPearls(rank) + (record ? gauntletRecordPearls : 0)),
-      if (record && maxBlackNacreHeld > 0) 'black_nacre': max(1, nacreRecord() ~/ gauntletRecordNacrePart),
+      'pearl': roadPearls((gauntletRankPearls(rank) + (record ? gauntletRecordPearls : 0)) * (apex ? 2 : 1)),
+      if ((record || apex) && maxBlackNacreHeld > 0) 'black_nacre': apex ? nacrePart * (record ? 2 : 1) : nacrePart,
     };
   }
 
   /// Paie le boss numéro [wins] d'un défilé (noté tout de suite) et renvoie ses gains. L'or va dans la bourse du monde [w].
-  Map<String, num> recordGauntlet(int w, int wins, Species boss) {
-    final record = wins > (gauntletBest[w] ?? 0);
-    final gains = gauntletReward(w, boss, record: record);
-    if (record) gauntletBest[w] = wins;
-    if (wins > (gauntletBoardBest[w] ?? 0)) gauntletBoardBest[w] = wins;
+  Map<String, num> recordGauntlet(int w, int wins, Species boss, {bool apex = false}) {
+    final bestMap = apex ? gauntletApexBest : gauntletBest;
+    final record = wins > (bestMap[w] ?? 0);
+    final gains = gauntletReward(w, boss, record: record, apex: apex);
+    if (record) bestMap[w] = wins;
+    if (!apex && wins > (gauntletBoardBest[w] ?? 0)) gauntletBoardBest[w] = wins;
     // Compte pour la maîtrise des boss (Romain, 29/12).
     bestiary.putIfAbsent(boss.id, BestiaryEntry.new).count++;
     final here = world;
@@ -1037,25 +1041,33 @@ class Player extends ChangeNotifier {
     return true;
   }
 
-  /// Jamais plus d'emplacements que de cartes qui peuvent servir : celles de tous les mondes, celles d'un seul
-  /// monde (les autres n'y font rien), et les cartes de coop ou retirées que le joueur possède.
-  int get maxCardSlots {
-    final perWorld = <int, int>{};
-    var common = 0;
-    for (final c in allCards) {
-      if (!usesSlot(c)) continue;
-      if (c.coop != null || c.retired) {
-        if (cards.contains(c.id)) common++;
-      } else if (c.world case final w?) {
-        perWorld[w] = (perWorld[w] ?? 0) + 1;
-      } else {
-        common++;
-      }
+  /// Plafond de deck (30 cartes équipées au plus, choix de Romain).
+  static const int maxDeckCards = 30;
+  int get maxCardSlots => maxDeckCards;
+
+  /// Trois decks sauvegardables pour basculer vite (Or/Nacre, Boss/Profondeur, Variantes…).
+  final List<Set<String>> savedDecks = [{}, {}, {}];
+  int activeDeck = 0;
+
+  void switchDeck(int index) {
+    final i = index.clamp(0, 2);
+    if (i == activeDeck) return;
+    savedDecks[activeDeck]
+      ..clear()
+      ..addAll(equippedCards);
+    activeDeck = i;
+    if (savedDecks[i].isNotEmpty) {
+      equippedCards
+        ..clear()
+        ..addAll(savedDecks[i].where(cards.contains));
+      _trimSlots();
+    } else {
+      savedDecks[i].addAll(equippedCards);
     }
-    return common + perWorld.values.fold<int>(0, max);
+    _changed();
   }
 
-  /// 10 emplacements, +2 par ascension (+1 avec la Statue du Kraken, +1 toutes les 3 ★), jusqu'à [maxCardSlots].
+  /// 10 emplacements, +2 par ascension (+1 avec la Statue du Kraken, +1 toutes les 3 ★), jusqu'à [maxCardSlots] (30).
   int get cardSlots {
     final k = monumentLevel(Monument.statueKraken);
     final krakenBonus = k <= 0 ? 0 : 1 + (k - 1) ~/ 3;
@@ -1901,6 +1913,7 @@ class Player extends ChangeNotifier {
     final got = questBonusScales;
     scales += got;
     pearls += (30 * ascensionScaleMult * pearlGainMult).round();
+    if (forgeUnlocked) forgeTokens++;
     _addGold(questBonusGold);
     _changed();
     return got;
@@ -2401,7 +2414,95 @@ class Player extends ChangeNotifier {
       max(0, min(maxConstellationStars, level ~/ 10) - min(maxConstellationStars, bestAscensionLevel ~/ 10));
   /// Prochain niveau qui rapporterait une étoile supplémentaire à l'ascension.
   int get nextStarLevel => (max(level, bestAscensionLevel) ~/ 10 + 1) * 10;
-  int get ascStarsTotal => constellationStars;
+  /// Étoiles de constellations bonus gagnées par les exploits de fin de jeu (au-delà des 100 ★ d'ascension).
+  int get bonusConstellationStars {
+    var b = 0;
+    final totalBossStars = bossStars.values.fold<int>(0, (a, v) => a + v.length);
+    b += totalBossStars ~/ 10; // +1 ★ toutes les 10 étoiles de boss
+    b += bathyscapheStage * 5; // +5 ★ par palier de Bathyscaphe
+    for (final r in oathRanks.values) {
+      if (r >= 5) {
+        b += 15;
+      } else if (r >= 4) {
+        b += 5;
+      }
+    }
+    b += gauntletBest.values.where((v) => v >= 16).length * 3;
+    b += gauntletApexBest.values.where((v) => v >= 16).length * 3;
+    return b;
+  }
+
+  int get ascStarsTotal => constellationStars + bonusConstellationStars;
+
+  // --- Phase 2 : La Forge des Reliques de canne (Ascension 20+, 100 % offensif & casino) ---
+  final Map<RodRelicSlot, RodRelic> rodRelics = {};
+  int forgeTokens = 0;
+
+  bool get forgeUnlocked => ascensions >= forgeMinAsc;
+
+  double relicTotal(RelicEffect effect) {
+    var sum = 0.0;
+    for (final r in rodRelics.values) {
+      if (r.effect == effect) sum += r.value;
+    }
+    return sum;
+  }
+
+  /// Coût d'un reroll en % du stock (brûle l'excédent d'écailles, perles et nacre noire).
+  int get forgeCostScales => max(2000, (scales * 0.05).round());
+  int get forgeCostPearls => max(100, (pearls * 0.05).round());
+  int get forgeCostNacre => max(5, (blackNacre * 0.05).round());
+
+  bool get canForgeWithResources =>
+      forgeUnlocked && scales >= forgeCostScales && pearls >= forgeCostPearls && blackNacre >= forgeCostNacre;
+
+  bool get canForgeWithToken => forgeUnlocked && forgeTokens > 0;
+
+  RodRelic? rerollRelic(RodRelicSlot slot, {bool useToken = false, Random? rng}) {
+    if (!forgeUnlocked) return null;
+    if (useToken) {
+      if (forgeTokens <= 0) return null;
+      forgeTokens--;
+    } else {
+      if (!canForgeWithResources) return null;
+      scales -= forgeCostScales;
+      pearls -= forgeCostPearls;
+      blackNacre -= forgeCostNacre;
+    }
+    final r = rng ?? Random();
+    final pool = useToken ? RelicRarity.values.where((x) => x.index >= RelicRarity.epique.index).toList() : RelicRarity.values;
+    final totalW = pool.fold<int>(0, (a, x) => a + x.weight);
+    var pick = r.nextInt(totalW);
+    var rarity = pool.first;
+    for (final x in pool) {
+      pick -= x.weight;
+      if (pick < 0) {
+        rarity = x;
+        break;
+      }
+    }
+    final effect = RelicEffect.values[r.nextInt(RelicEffect.values.length)];
+    final relic = RodRelic(slot: slot, effect: effect, rarity: rarity);
+    rodRelics[slot] = relic;
+    _changed();
+    return relic;
+  }
+
+  // --- Phase 2 : La Fosse Infinie (Ascension 25 → 50+) ---
+  int pitBestStage = 0;
+  int pitBestDepth = 0;
+  bool get pitUnlocked => ascensions >= pitMinAsc || bathyscapheStage >= 1;
+
+  void recordPit(int stage, int depth, {double goldGain = 0, int scalesGain = 0, int pearlsGain = 0, int nacreGain = 0, int tokensGain = 0}) {
+    if (stage > pitBestStage) pitBestStage = stage;
+    if (depth > pitBestDepth) pitBestDepth = depth;
+    if (goldGain > 0) _addGold(goldGain);
+    if (scalesGain > 0) scales = _safeSum(scales, scalesGain);
+    if (pearlsGain > 0) pearls = _safeSum(pearls, pearlsGain);
+    if (nacreGain > 0) blackNacre = _safeSum(blackNacre, nacreGain);
+    if (tokensGain > 0) forgeTokens += tokensGain;
+    _changed();
+  }
   int get ascStarsSpent => constellationNodes.fold(0, (a, id) => a + (constellationNodeById(id)?.cost ?? 0));
   int get ascStarsFree => max(0, ascStarsTotal - ascStarsSpent);
 
@@ -2550,6 +2651,7 @@ class Player extends ChangeNotifier {
       weeklyGolds++;
       if (canDrawMoreCards) bonusCardPicks++;
       if (bathyscapheStage > 0) blackNacre += max(10, (nacreRecord(30) * 0.04).round());
+      if (forgeUnlocked) forgeTokens++;
     }
     _changed();
     return won;
@@ -4150,7 +4252,14 @@ class Player extends ChangeNotifier {
         'voie': voie?.name,
         'voieNext': nextVoie?.name,
         'gauntlet': {for (final e in gauntletBest.entries) '${e.key}': e.value},
+        'gauntletApex': {for (final e in gauntletApexBest.entries) '${e.key}': e.value},
         'gauntletV2': {for (final e in gauntletBoardBest.entries) '${e.key}': e.value},
+        'decks': [for (final d in savedDecks) d.toList()],
+        'activeDeck': activeDeck,
+        'relics': [for (final r in rodRelics.values) r.toJson()],
+        'forgeTokens': forgeTokens,
+        'pitStage': pitBestStage,
+        'pitDepth': pitBestDepth,
         'comboV2': comboBoardBest,
         'oathRanks': {for (final e in oathRanks.entries) e.key.name: e.value},
         'oathCycles': oathCycles,
@@ -4463,11 +4572,36 @@ class Player extends ChangeNotifier {
       final w = int.tryParse(k);
       if (w != null && v is num) gauntletBest[w] = v.toInt();
     });
+    gauntletApexBest.clear();
+    (j['gauntletApex'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
+      final w = int.tryParse(k);
+      if (w != null && v is num) gauntletApexBest[w] = v.toInt();
+    });
     gauntletBoardBest.clear();
     (j['gauntletV2'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
       final w = int.tryParse(k);
       if (w != null && v is num) gauntletBoardBest[w] = v.toInt();
     });
+    activeDeck = (j['activeDeck'] as num? ?? 0).toInt().clamp(0, 2);
+    final rawDecks = j['decks'] as List<dynamic>?;
+    for (var i = 0; i < 3; i++) {
+      savedDecks[i].clear();
+      if (rawDecks != null && i < rawDecks.length && rawDecks[i] is List) {
+        savedDecks[i].addAll((rawDecks[i] as List).whereType<String>().where(cards.contains));
+      }
+    }
+    if (savedDecks[activeDeck].isEmpty && equippedCards.isNotEmpty) {
+      savedDecks[activeDeck].addAll(equippedCards);
+    }
+    _trimSlots();
+    rodRelics.clear();
+    for (final raw in (j['relics'] as List<dynamic>? ?? const [])) {
+      final r = RodRelic.fromJson(raw);
+      if (r != null) rodRelics[r.slot] = r;
+    }
+    forgeTokens = (j['forgeTokens'] as num? ?? 0).toInt();
+    pitBestStage = (j['pitStage'] as num? ?? 0).toInt();
+    pitBestDepth = (j['pitDepth'] as num? ?? 0).toInt();
     comboBoardBest = (j['comboV2'] as num?)?.toInt() ?? 0;
     if (startDepthForbidden) startDepth = 0;
     oathLegacy.clear();
