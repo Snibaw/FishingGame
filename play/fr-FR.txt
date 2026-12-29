@@ -1,8 +1,9 @@
-- Cartes : échange direct, filtres XP/Monde, pastille passives.
-- Bestiaire : aperçu variantes/mutations au toucher et bouton Base.
-- Fin de plongée : carte de partage avec la bulle de boss.
-- Profil : dernière connexion et message privé vers un équipier.
-- Équipage : mutinerie si chef absent > 7 j, assignation au lundi.
-- Fumoir : la Bouillabaisse donne de l'XP.
-- Avis Google Play intégré au jeu et combo permanent.
-- Correctifs : compagnons, phase boss, prix bateaux, bannis, Abordage.
+- Or > 9,2 Qi : plafonds supprimés partout.
+- Éclipse (M4) : contraste, couronne, bannière et pastille ×2.
+- Défis en cours : ressource gagnée affichée.
+- Boss M4 : Cetus/Hydrus revus, Ouroboros plus dur (roue animée, écho -6 s), fini les téléportations.
+- Préhistoire : contrôle sans saut (solo/coop).
+- Stats : bulles par rareté et probabilités.
+- Défilé : bourse du monde et fin animée.
+- Semaine : bouton info. Web : 60 FPS.
+- Apex : listes normal et Apex séparées.

@@ -1,8 +1,9 @@
-- Cards: direct swap, XP/World filters, passive badge.
-- Bestiary: tap variants/mutations to preview, Base reset button.
-- Dive summary: shareable card showing the boss bubble.
-- Profile: last seen date and private message button for crewmates.
-- Crew: mutiny if chief AFK > 7 days, weekly lock on Mondays.
-- Smokehouse: fish stew now boosts XP.
-- In-app Google Play review and permanent combo counter.
-- Fixes: companions, boss phase, boat prices, banned accounts, Boarding.
+- Gold > 9.2 Qi: caps removed everywhere.
+- Eclipse (W4): contrast, corona, banner and ×2 badge.
+- Active challenges: reward resource displayed.
+- W4 bosses: Cetus/Hydrus reworked, harder Ouroboros (animated wheel, -6s echo), no teleports.
+- Prehistoric: jump-free control (solo/co-op).
+- Stats: boss bubbles by rarity and odds.
+- Gauntlet: world purse and animated ending.
+- Weekly: info button. Web: 60 FPS default.
+- Apex: normal and Apex lists split.
