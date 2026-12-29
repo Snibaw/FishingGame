@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'bubble_line.dart';
+import 'dive_share.dart';
 import 'firsts.dart';
 import 'endgame_sheets.dart' show showBathyscapheSheet;
 import '../game/feel.dart';
@@ -762,6 +763,18 @@ Future<void> showDiveLoot(BuildContext context,
                     Wallet.fly(ctx, from, gains);
                     Navigator.pop(ctx);
                   }),
+            ),
+            TextButton.icon(
+              onPressed: () => showDiveShareCard(
+                ctx,
+                depth: depth,
+                catches: catches,
+                gains: gains,
+                mult: mult,
+                bubble: bubble,
+              ),
+              icon: const Icon(Icons.share_rounded, size: 17, color: Sea.tealShadow),
+              label: Text(tr('Partager', 'Share'), style: const TextStyle(color: Sea.tealShadow, fontWeight: FontWeight.w800, fontSize: 14)),
             ),
           ],
         ),

@@ -330,7 +330,7 @@ class _CrewsButton extends StatelessWidget {
             width: 48,
             height: 48,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: Sea.cream, shape: BoxShape.circle, border: Border.all(color: Sea.teal, width: 3), boxShadow: const [BoxShadow(color: Sea.tealShadow, offset: Offset(0, 3))]),
+            decoration: BoxDecoration(color: Sea.cream, shape: BoxShape.circle, border: Border.all(color: Sea.teal, width: 3)),
             child: const GameIcon('crew', size: 34),
           ),
           const SizedBox(height: 4),
@@ -401,6 +401,18 @@ List<Widget> _deck(BuildContext context, Player player, Crew crew) {
         RopeButton(label: tr('Affronter l\'autre équipage', 'Fight the other crew'), height: 48, fontSize: 17, onTap: () => showWar(context, player, crew)),
       ]),
     ),
+    if (crew.weekLocked)
+      Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: Sea.row(1),
+        child: Text(
+          tr('Nouvel équipage : les récompenses d\'Abordage reprendront lundi.', 'New crew: Boarding rewards resume on Monday.'),
+          textAlign: TextAlign.center,
+          style: _soft.copyWith(fontSize: 13, color: Sea.ink),
+        ),
+      ),
+    if (crew.mutinyCan || crew.mutinyVotes > 0) _MutinyCard(crew: crew),
     CoopFrame(player: player),
     heading(tr('En ligne · ${online.length}', 'Online · ${online.length}')),
     grid(online, 4, 70),
@@ -420,6 +432,59 @@ List<Widget> _deck(BuildContext context, Player player, Crew crew) {
       ),
     ),
   ];
+}
+
+/// Mutinerie : quand le chef est inactif depuis plus de 7 jours, les membres votent pour le remplacer.
+class _MutinyCard extends StatelessWidget {
+  const _MutinyCard({required this.crew});
+  final Crew crew;
+
+  @override
+  Widget build(BuildContext context) {
+    final days = crew.mutinyLastSeen == null
+        ? null
+        : DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(crew.mutinyLastSeen!)).inDays;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: Sea.row(0, rare: true),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(tr('Mutinerie', 'Mutiny'), textAlign: TextAlign.center, style: _strong),
+        const SizedBox(height: 2),
+        Text(
+          days == null
+              ? tr('Chef inactif depuis plus de 7 jours.', 'Chief inactive for over 7 days.')
+              : tr('Chef inactif depuis $days jours.', 'Chief inactive for $days days.'),
+          textAlign: TextAlign.center,
+          style: _soft.copyWith(fontSize: 13),
+        ),
+        const SizedBox(height: 6),
+        ProgressLine(value: (crew.mutinyVotes / max(1, crew.mutinyNeeded)).clamp(0.0, 1.0), height: 11),
+        const SizedBox(height: 3),
+        Text(tr('${crew.mutinyVotes} / ${crew.mutinyNeeded} votes', '${crew.mutinyVotes} / ${crew.mutinyNeeded} votes'),
+            textAlign: TextAlign.center, style: _soft.copyWith(fontSize: 12)),
+        if (crew.mutinyCan && !crew.mutinyVoted) ...[
+          const SizedBox(height: 8),
+          RopeButton(
+            label: tr('Voter la mutinerie', 'Vote for mutiny'),
+            height: 44,
+            fontSize: 15,
+            onTap: () => tryOnline(context, () async {
+              final r = await crew.mutiny();
+              if (!context.mounted) return;
+              if (r['won'] == true) {
+                Feel.play(Sfx.carteRare);
+                await tell(context, tr('Mutinerie réussie !', 'Mutiny succeeded!'), tr('Tu es maintenant le chef de l\'équipage.', 'You are now the crew chief.'));
+              }
+            }),
+          ),
+        ] else if (crew.mutinyVoted) ...[
+          const SizedBox(height: 4),
+          Text(tr('Vote enregistré.', 'Vote recorded.'), textAlign: TextAlign.center, style: _soft.copyWith(fontSize: 12.5, color: Sea.tealShadow)),
+        ],
+      ]),
+    );
+  }
 }
 
 List<Widget> _levels(BuildContext context, Crew crew) => [

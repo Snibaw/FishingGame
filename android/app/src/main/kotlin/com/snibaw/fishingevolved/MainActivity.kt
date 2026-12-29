@@ -6,11 +6,14 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import androidx.core.content.FileProvider
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
 import com.google.android.play.core.install.model.UpdateAvailability
+import com.google.android.play.core.review.ReviewManagerFactory
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 import kotlin.concurrent.thread
 
 class MainActivity : FlutterActivity() {
@@ -41,7 +44,7 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
-        // Jeu venu du Play Store : le numéro de la version que le Play Store propose, 0 s'il n'y en a pas (lib/state/updates.dart).
+        // Jeu venu du Play Store : vérification de mise à jour et demande d'avis intégrée (lib/state/updates.dart).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fishing/play").setMethodCallHandler { call, result ->
             when (call.method) {
                 "update" -> AppUpdateManagerFactory.create(applicationContext).appUpdateInfo
@@ -50,6 +53,45 @@ class MainActivity : FlutterActivity() {
                         result.success(if (there) it.availableVersionCode() else 0)
                     }
                     .addOnFailureListener { result.error("play", it.message, null) }
+                "review" -> {
+                    val manager = ReviewManagerFactory.create(this)
+                    manager.requestReviewFlow().addOnCompleteListener { task ->
+                        if (task.isSuccessful) {
+                            manager.launchReviewFlow(this, task.result)
+                                .addOnCompleteListener { result.success(true) }
+                        } else {
+                            result.success(false)
+                        }
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+        // Partage d'une image PNG (carte de résumé de plongée).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fishing/share").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "image" -> {
+                    val bytes = call.argument<ByteArray>("bytes")
+                    val text = call.argument<String>("text") ?: ""
+                    if (bytes == null) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    runCatching {
+                        val dir = File(cacheDir, "share").apply { mkdirs() }
+                        val file = File(dir, "fishing_evolved_plongee.png")
+                        file.writeBytes(bytes)
+                        val uri = FileProvider.getUriForFile(this, "$packageName.share", file)
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "image/png"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            if (text.isNotEmpty()) putExtra(Intent.EXTRA_TEXT, text)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        startActivity(Intent.createChooser(intent, "Partager"))
+                        result.success(true)
+                    }.onFailure { result.success(false) }
+                }
                 else -> result.notImplemented()
             }
         }

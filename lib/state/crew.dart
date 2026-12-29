@@ -199,6 +199,10 @@ class Crew extends ChangeNotifier {
   bool get joined => name != null;
   int get level => joined ? crewLevelOf(points).$1 : 0;
   bool get chief => mates.any((m) => m.me && m.chief);
+  bool weekLocked = false;
+  bool mutinyCan = false, mutinyVoted = false;
+  int mutinyVotes = 0, mutinyNeeded = 1;
+  int? mutinyLastSeen;
   Iterable<Mate> get others => mates.where((m) => !m.me);
   List<Mate> get aboard => [for (final m in others) if (m.online) m];
 
@@ -401,6 +405,13 @@ class Crew extends ChangeNotifier {
     name = c?['name'] as String?;
     points = (c?['points'] as num? ?? 0).toInt();
     open = c?['open'] == true;
+    weekLocked = c?['weekLocked'] == true;
+    final mut = c?['mutiny'] as Map<String, dynamic>?;
+    mutinyCan = mut?['can'] == true;
+    mutinyVoted = mut?['voted'] == true;
+    mutinyVotes = (mut?['votes'] as num? ?? 0).toInt();
+    mutinyNeeded = (mut?['needed'] as num? ?? 1).toInt();
+    mutinyLastSeen = (mut?['lastSeen'] as num?)?.toInt();
     // Fanion inchangé : la réponse n'en porte que le numéro, on garde celui qu'on a (aussi pour le cache).
     if (c != null && !c.containsKey('flag') && c['flagId'] == _flagId) c['flag'] = flag?.wire;
     flag = c?['flag'] == null ? null : cleanFlag(c!['flag']);
@@ -641,6 +652,11 @@ class Crew extends ChangeNotifier {
 
   Future<void> leave() async => _read(await _ask('leave', {}));
   Future<void> kick(Mate m) async => _read(await _ask('kick', {'name': m.name}));
+  Future<Map<String, dynamic>> mutiny() async {
+    final res = await _ask('mutiny', {});
+    await beat();
+    return res;
+  }
   Future<void> design(CrewFlag flag) async => _read(await _ask('flag', {'flag': flag.wire}));
 
   /// Signale le fanion dessiné de mon équipage, ou de celui du joueur [name].

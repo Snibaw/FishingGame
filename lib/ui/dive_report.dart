@@ -12,6 +12,7 @@ import 'boss_book.dart';
 import 'fx.dart';
 import 'sheets.dart';
 import 'depth_help.dart';
+import 'dive_share.dart';
 import 'theme.dart';
 
 /// Le bilan réduit (réglage) : les prises défilent, le niveau et les gains restent visibles.
@@ -225,6 +226,18 @@ class _Report extends StatelessWidget {
                 const SizedBox(height: 10),
               ],
               RopeButton(label: 'OK', width: 240, height: 58, fontSize: 22, onTap: () => Navigator.pop(context, false)),
+              TextButton.icon(
+                onPressed: () => showDiveShareCard(
+                  context,
+                  depth: r.depth,
+                  catches: r.catches,
+                  gains: gains,
+                  mult: r.mult,
+                  bubble: r.bubble,
+                ),
+                icon: const Icon(Icons.share_rounded, size: 17, color: Sea.tealShadow),
+                label: Text(tr('Partager', 'Share'), style: const TextStyle(color: Sea.tealShadow, fontWeight: FontWeight.w800, fontSize: 14)),
+              ),
               if (r.quit case final quit?)
                 TextButton(
                   onPressed: () {

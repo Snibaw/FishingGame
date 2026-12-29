@@ -49,7 +49,9 @@ Future<bool> showCaptainRating(BuildContext context) async {
     ),
   );
   if (rate != true) return false;
-  await launchUrl(Uri.parse(storeUrl), mode: LaunchMode.externalApplication);
+  if (!await Updates.requestReview()) {
+    await launchUrl(Uri.parse(storeUrl), mode: LaunchMode.externalApplication);
+  }
   return true;
 }
 

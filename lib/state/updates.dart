@@ -100,6 +100,16 @@ class Updates {
     }
   }
 
+  /// Ouvre la fenêtre native de note Google Play (renvoie false si indisponible, pour ouvrir la fiche en secours).
+  static Future<bool> requestReview() async {
+    if (!fromStore) return false;
+    try {
+      return await _play.invokeMethod<bool>('review').timeout(const Duration(seconds: 6)) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// « Plus tard » : on ne redemande pas pour cette version, seulement pour une suivante.
   static Future<bool> skipped(int build) async {
     final prefs = await SharedPreferences.getInstance();

@@ -1,7 +1,8 @@
-- Cards: direct swap between equipped and available cards, XP and World filters, passive badge.
+- Cards: direct swap, XP/World filters, passive badge.
 - Bestiary: tap variants/mutations to preview, Base reset button.
+- Dive summary: shareable card showing the boss bubble.
 - Profile: last seen date and private message button for crewmates.
-- Crew: mutiny if chief AFK > 7 days, weekly assignment on Mondays.
+- Crew: mutiny if chief AFK > 7 days, weekly lock on Mondays.
 - Smokehouse: fish stew now boosts XP.
-- Permanent combo counter while descending.
+- In-app Google Play review and permanent combo counter.
 - Fixes: companions, boss phase, boat prices, banned accounts, Boarding.

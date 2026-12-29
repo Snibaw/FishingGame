@@ -306,6 +306,25 @@ async function view(env, me, knows = 0, fid = null) {
   const giants = c ? await remember(`butin:${c.id}:${me.id}`, TEAM_KEPT, `${week}|${c.total}`, () => giantsWon(env, c.id, me.id, week), () => [me.id]) : [];
   const coop = c ? await remember(`salon:${c.id}`, ROSTER_KEPT, '', () => coopRoster(env, c.id)) : null;
   const calls = c ? await helpCalls(env, c.id, me) : [];
+  let mutinyInfo = null, weekLocked = false;
+  if (c && team) {
+    const chiefMember = team.members.find((m) => m.chief);
+    const [chiefAct, vCount, myVote, lockRow] = await env.DB.batch([
+      env.DB.prepare('SELECT MAX(slot) * 600000 AS last_seen FROM activity WHERE player_id = ?').bind(chiefMember?.player ?? -1),
+      env.DB.prepare('SELECT COUNT(*) AS n FROM crew_mutiny_votes WHERE crew_id = ?').bind(c.id),
+      env.DB.prepare('SELECT 1 FROM crew_mutiny_votes WHERE crew_id = ? AND player_id = ?').bind(c.id, me.id),
+      env.DB.prepare('SELECT crew_id FROM crew_week_locks WHERE player_id = ? AND week = ?').bind(me.id, week),
+    ]);
+    const lastSeen = chiefAct.results[0]?.last_seen ?? null;
+    const total = Math.max(1, team.members.length - 1);
+    const needed = Math.max(1, Math.ceil(total / 2));
+    const votes = vCount.results[0]?.n ?? 0;
+    const can = chiefMember && chiefMember.player !== me.id && (!lastSeen || now - lastSeen >= 7 * 86400_000);
+    if (can || votes > 0) {
+      mutinyInfo = { lastSeen, votes, needed, voted: myVote.results.length > 0, can };
+    }
+    weekLocked = !!(lockRow.results[0] && lockRow.results[0].crew_id !== c.id);
+  }
   // Le jeu a déjà ce fanion (il donne son numéro) : inutile de renvoyer le dessin à chaque signe de vie.
   const flagId = team?.flag ? String(flagHash(team.flag)) : null;
   return json({
@@ -326,6 +345,8 @@ async function view(env, me, knows = 0, fid = null) {
       ...(flagId && flagId === fid ? {} : { flag: flagOf(team.flag) }),
       shared: team.shared,
       giants,
+      ...(weekLocked ? { weekLocked: true } : {}),
+      ...(mutinyInfo ? { mutiny: mutinyInfo } : {}),
       ...(coop ? { coop } : {}),
       members: team.members.map((m) => {
         const r = there.find((x) => x.player === m.player);
