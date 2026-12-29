@@ -4159,12 +4159,15 @@ class Player extends ChangeNotifier {
     }
   }
 
-  /// Un entier au-delà de la limite se relit comme un nombre à virgule sur Android et dans le moteur rapide
-  /// du navigateur : on le ramène à la limite plutôt que de juger la partie illisible.
-  static Object? _bounded(Object? v) => switch (v) {
-        double() when v.abs() >= Upgrade.maxSafeGold => v < 0 ? -Upgrade.maxSafeGold : Upgrade.maxSafeGold,
-        final Map<String, dynamic> m => {for (final e in m.entries) e.key: _bounded(e.value)},
-        final List<dynamic> l => [for (final x in l) _bounded(x)],
+  /// Les champs d'or autorisent les flottants double jusqu'à [Upgrade.maxSafeGold] ; les autres compteurs entiers
+  /// (xp, écailles, etc.) restent ramenés à [Upgrade.maxSafeInt] pour éviter qu'un nombre hors limite casse la lecture.
+  static const _goldJsonKeys = {'gold', 'gold2', 'gold3', 'gold4', 'exMaxGold', 'exSold', 'cyBestG', 'cyGold', 'g', 'mg', 'd'};
+
+  static Object? _bounded(Object? v, {bool isGold = false}) => switch (v) {
+        double() when isGold && v.abs() >= Upgrade.maxSafeGold => v < 0 ? -Upgrade.maxSafeGold : Upgrade.maxSafeGold,
+        double() when !isGold && v.abs() >= Upgrade.maxSafeInt => v < 0 ? -Upgrade.maxSafeInt : Upgrade.maxSafeInt,
+        final Map<String, dynamic> m => {for (final e in m.entries) e.key: _bounded(e.value, isGold: _goldJsonKeys.contains(e.key))},
+        final List<dynamic> l => [for (final x in l) _bounded(x, isGold: isGold)],
         _ => v,
       };
 
