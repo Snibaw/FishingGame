@@ -55,7 +55,8 @@ class _RockFight extends _FinalFight {
   /// Par joueur : le rocher tenu et les derniers points de son doigt, pour mesurer le coup de pouce.
   final Map<String, _Rock> _held = {};
   final Map<String, List<(Offset, double)>> _trail = {};
-  double _clock = 0, _mouthPhase = 0, _spawn = 0.45;
+  double _mouthPhase = 0, _spawn = 0.45;
+  double _swimX = 0, _swimY = 0;
   int _stage = 1;
 
   @override
@@ -69,12 +70,13 @@ class _RockFight extends _FinalFight {
   double get _mouthRate => (1.0 / 3.0) * (1.0 + 0.25 * _prog + (_isApex ? 0.22 : 0.0));
   double get _openLeft => _open ? (_openShare - _mouthPhase) / _mouthRate : 0;
   double get _bossLen => min(g.size.x * 0.62, 260);
+  double get _freqX => 0.62 + 0.24 * _stage + 0.25 * _prog;
+  double get _freqY => 1.7 + 0.35 * _prog;
 
   Offset _bossAt([double ahead = 0]) {
-    final c = _clock + ahead;
     return Offset(
-      g.size.x * 0.4 + sin(c * (0.62 + 0.24 * _stage + 0.25 * _prog)) * g.size.x * 0.19,
-      g.size.y * 0.27 + sin(c * (1.7 + 0.35 * _prog)) * 14,
+      g.size.x * 0.4 + sin(_swimX + ahead * _freqX) * g.size.x * 0.19,
+      g.size.y * 0.27 + sin(_swimY + ahead * _freqY) * 14,
     );
   }
 
@@ -91,7 +93,8 @@ class _RockFight extends _FinalFight {
   void update(double dt) {
     _tick(dt);
     final step = _isApex ? dt * (1.25 + 0.22 * _prog) : dt * (1.0 + 0.16 * _prog);
-    _clock += step;
+    _swimX += step * _freqX;
+    _swimY += step * _freqY;
     _mouthPhase = (_mouthPhase + step * _mouthRate) % 1.0;
     _spawn -= step;
     final looseRocks = _rocks.where((o) => !o.thrown && !o.mine).length;
@@ -727,14 +730,15 @@ class _DuelFight extends _LivesFight {
 
   /// L'anneau : centre, rayon (nul quand il n'y en a pas) et angle de son ouverture.
   Offset _center = Offset.zero;
-  double _radius = 0, _gap = 0;
+  double _radius = 0, _gap = 0, _ringAge = 0;
   int _ringCount = 0;
   bool _ringPulsed = false;
-  double get _gapHalf => _isApex ? 0.48 : 0.60;
+  double get _gapHalf => _isApex ? 0.50 : 0.66;
 
   /// Retour visuel et tactile de la roue en phase finale.
   double? _turnAt;
   double _spinAngle = 0, _spinSpeed = 0, _spinPulse = 0, _spinTick = 0;
+  double _bossPhase = 0, _bossY = 0.28;
   int _spinDir = 1;
 
   @override
@@ -743,7 +747,7 @@ class _DuelFight extends _LivesFight {
   int get _totalPhases => 4;
 
   Offset get _hook => _hookAt ?? Offset(g.size.x / 2, g.size.y - 120);
-  Offset get _boss => Offset(g.size.x / 2 + sin(_clock * (_act == 1 ? 1.0 : 0.85)) * g.size.x * 0.25, g.size.y * (_act == 4 ? 0.30 : 0.28));
+  Offset get _boss => Offset(g.size.x / 2 + sin(_bossPhase) * g.size.x * 0.25, g.size.y * _bossY);
   Offset get _wheel => Offset(g.size.x / 2, g.size.y * 0.68);
   Rect get _field => Rect.fromLTRB(14, g.size.y * 0.36, g.size.x - 14, g.size.y - 22);
   Offset? get _ghost => _act == 3 && _past.isNotEmpty ? _past.first.$2 : null;
@@ -783,6 +787,9 @@ class _DuelFight extends _LivesFight {
     _tick(dt);
     final step = min(dt, 1 / 30);
     _clock += step;
+    _bossPhase += step * (_act == 1 ? 1.0 : 0.85);
+    final wantY = _act == 4 ? 0.30 : 0.28;
+    _bossY += (wantY - _bossY) * min(1.0, step * 4.0);
     _safe -= step;
     _pat -= step;
     if (_act < 4) {
@@ -873,8 +880,9 @@ class _DuelFight extends _LivesFight {
       if (_radius <= 0 && _pat <= 0) {
         _ringCount++;
         _ringPulsed = false;
+        _ringAge = 0;
         _center = Offset(_hook.dx * 0.4 + g.size.x * 0.3, _hook.dy.clamp(g.size.y * 0.52, g.size.y - 200));
-        _radius = g.size.x * 0.55;
+        _radius = g.size.x * 0.58;
         _gap = r.nextDouble() * 2 * pi;
         if (_isApex) {
           final baseAngle = (_center - boss).direction;
@@ -884,22 +892,25 @@ class _DuelFight extends _LivesFight {
         }
       }
       if (_radius > 0) {
-        _radius -= 78 * fast * dt;
-        _gap += (_ringCount.isEven ? -1.18 : 1.18) * dt;
-        if (!_ringPulsed && _radius < g.size.x * 0.28) {
+        _ringAge += dt;
+        final solid = _ringAge >= 0.45;
+        if (solid) {
+          _radius -= (_isApex ? 82 : 72) * fast * dt;
+          _gap += (_ringCount.isEven ? -1.0 : 1.0) * (_isApex ? 1.18 : 0.95) * dt;
+        }
+        if (_isApex && !_ringPulsed && _radius < g.size.x * 0.28) {
           _ringPulsed = true;
           final aim = (_hook - boss).direction;
-          final n = _isApex ? 3 : 2;
-          for (var i = 0; i < n; i++) {
-            _orbs.add(_Orb(boss, Offset.fromDirection(aim + (i - (n - 1) / 2) * 0.44, 165 * fast)));
+          for (var i = 0; i < 3; i++) {
+            _orbs.add(_Orb(boss, Offset.fromDirection(aim + (i - 1) * 0.44, 165 * fast)));
           }
         }
         final d = _hook - _center;
         final off = (d.direction - _gap + pi) % (2 * pi) - pi;
-        if ((d.distance - _radius).abs() < 17 && off.abs() > _gapHalf && _safe <= 0) _hit(tr('L\'anneau !', 'The ring!'));
+        if (solid && (d.distance - _radius).abs() < 17 && off.abs() > _gapHalf && _safe <= 0) _hit(tr('L\'anneau !', 'The ring!'));
         if (_radius < 14) {
           _radius = 0;
-          _pat = _isApex ? 0.40 : 0.52;
+          _pat = _isApex ? 0.40 : 0.56;
         }
       }
     } else if (_act == 3 && _pat <= 0) {
@@ -992,10 +1003,10 @@ class _DuelFight extends _LivesFight {
     if (_act == 2 && _radius > 0 && (_hook - _center).distance <= _radius + 20) {
       final lead = _ringCount.isEven ? -0.15 : 0.15;
       final d = _hook - _center, off = ((d.direction - _gap - lead + pi) % (2 * pi) - pi).abs();
-      if (off < 0.32 && _radius < 150) {
+      if (_ringAge >= 0.45 && off < _gapHalf * 0.78 && _radius < 170) {
         target = _center + Offset.fromDirection(_gap + lead, _radius + 70);
       } else {
-        target = _center + Offset.fromDirection(_gap + lead, max(0, min(_radius - 55, 90)));
+        target = _center + Offset.fromDirection(_gap + lead, max(0, min(_radius - 52, 75)));
       }
     } else {
       var best = _hook, bestScore = double.infinity;
@@ -1051,6 +1062,7 @@ class _DuelFight extends _LivesFight {
     }
     if (_radius > 0) {
       final ring = Rect.fromCircle(center: _center, radius: _radius);
+      final alpha = _ringAge < 0.45 ? 0.3 + 0.5 * (_ringAge / 0.45) : 1.0;
       for (final (width, color) in const [(24.0, Color(0xFF6A1B9A)), (3.0, Color(0xFFFFD600))]) {
         canvas.drawArc(
             ring,
@@ -1061,12 +1073,12 @@ class _DuelFight extends _LivesFight {
               ..style = PaintingStyle.stroke
               ..strokeWidth = width
               ..strokeCap = StrokeCap.round
-              ..color = color);
+              ..color = color.withValues(alpha: alpha));
       }
       // Sa tête, au bout du corps.
       final head = _center + Offset.fromDirection(_gap - _gapHalf, _radius);
-      _disc(canvas, head, 17, const Color(0xFFFFD600));
-      _disc(canvas, head, 6, const Color(0xFF1A0030));
+      _disc(canvas, head, 17, const Color(0xFFFFD600).withValues(alpha: alpha));
+      _disc(canvas, head, 6, const Color(0xFF1A0030).withValues(alpha: alpha));
     }
     for (final o in _orbs) {
       _disc(canvas, o.p, 9, const Color(0xFFEA80FC));
