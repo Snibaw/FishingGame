@@ -109,27 +109,40 @@ Future<void> showPrepareSheet(BuildContext context, Player player, {required Voi
                         style: const TextStyle(color: Color(0xFF5B3593), fontWeight: FontWeight.w800, fontSize: 14.5)),
                 ]),
               ),
-            if (depths.length > 1) ...[
+            if (depths.length > 1 || _startDepthReason(player) != null) ...[
               _PrepTitle(tr('Départ', 'Start')),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final d in depths)
-                  GestureDetector(
-                    onTap: () {
-                      Feel.select();
-                      player.setStartDepth(d);
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
-                      decoration: BoxDecoration(
-                        color: player.startDepth == d ? Sea.title : Sea.rowA,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: player.startDepth == d ? Sea.title : Sea.border, width: 2),
+              if (depths.length > 1)
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final d in depths)
+                    GestureDetector(
+                      onTap: () {
+                        Feel.select();
+                        player.setStartDepth(d);
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+                        decoration: BoxDecoration(
+                          color: player.startDepth == d ? Sea.title : Sea.rowA,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: player.startDepth == d ? Sea.title : Sea.border, width: 2),
+                        ),
+                        child: Text(d == 0 ? 'Surface' : '${d.round()} m',
+                            style: TextStyle(color: player.startDepth == d ? Colors.white : Sea.ink, fontWeight: FontWeight.w900, fontSize: 16)),
                       ),
-                      child: Text(d == 0 ? 'Surface' : '${d.round()} m',
-                          style: TextStyle(color: player.startDepth == d ? Colors.white : Sea.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+                    ),
+                ]),
+              if (_startDepthReason(player) case final reason?)
+                Padding(
+                  padding: EdgeInsets.only(top: depths.length > 1 ? 8 : 0),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: Sea.row(0),
+                    child: Text(
+                      reason,
+                      style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 14),
                     ),
                   ),
-              ]),
+                ),
             ],
             _PrepTitle(tr('Appâts', 'Bait')),
             Container(
@@ -172,6 +185,31 @@ class _PrepTitle extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
         child: Text(text, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 17)),
       );
+}
+
+String? _startDepthReason(Player player) {
+  final unlocked = player.constellationBonuses.startDepths;
+  if (unlocked.isEmpty) return null;
+  if (player.oaths.contains(Oath.souffleCourt)) {
+    return tr('Impossible avec le défi ${Oath.souffleCourt.label}.', 'Unavailable with the ${Oath.souffleCourt.label} challenge.');
+  }
+  if (player.voie == Voie.marchand) {
+    return tr('Impossible avec la voie du Marchand.', 'Unavailable with the Merchant path.');
+  }
+  final available = player.availableStartDepths;
+  final reach = player.worldCycleReach;
+  final pending = unlocked.where((d) => d > 0 && !available.contains(d)).toList()..sort();
+  if (pending.isEmpty) return null;
+  final next = pending.first;
+  if (next >= 2000 && !player.abyssUnlocked) {
+    return tr('Débloque les abysses de ce monde pour partir à ${next.round()} m.', 'Unlock this world\'s abysses to start at ${next.round()} m.');
+  }
+  if (reach < next) {
+    return available.length > 1
+        ? tr('Prochain départ différé : atteins ${next.round()} m dans ce cycle.', 'Next deep start: reach ${next.round()} m in this cycle.')
+        : tr('Atteins ${next.round()} m dans ce cycle pour débloquer le départ différé.', 'Reach ${next.round()} m in this cycle to unlock deep start.');
+  }
+  return null;
 }
 
 Widget _topBar(BuildContext context, String title, {Widget? trailing}) {
