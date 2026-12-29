@@ -558,6 +558,7 @@ const List<int> cardMilestones = [3, 6, 10, 14, 19, 25, 32, 40, 50, 60, 72, 85, 
 List<CardDef> drawCards(Random rng, Set<String> owned, int count,
     {bool noCommons = false,
     bool noUncommons = false,
+    bool allowFallback = true,
     double rareBoost = 1,
     Map<String, int> levels = const {},
     CardRarity? atLeast,
@@ -577,11 +578,11 @@ List<CardDef> drawCards(Random rng, Set<String> owned, int count,
       (c.starter ? CardRarity.epique.weight : c.rarity.weight) *
       (owned.contains(c.id) ? 0.6 : 1) *
       (c.rarity.index >= CardRarity.rare.index ? rareBoost : 1);
-  if (noCommons && pool.any((c) => c.rarity != CardRarity.commune)) {
+  if (noCommons && (!allowFallback || pool.any((c) => c.rarity != CardRarity.commune))) {
     pool.removeWhere((c) => c.rarity == CardRarity.commune);
   }
-  if (noUncommons && pool.any((c) => c.rarity.index > CardRarity.peuCommune.index)) {
-    pool.removeWhere((c) => c.rarity == CardRarity.peuCommune);
+  if (noUncommons && (!allowFallback || pool.any((c) => c.rarity.index > CardRarity.peuCommune.index))) {
+    pool.removeWhere((c) => c.rarity.index <= CardRarity.peuCommune.index);
   }
   final result = <CardDef>[];
   // Paquet rare ou épique : la première carte est garantie d'au moins cette rareté.

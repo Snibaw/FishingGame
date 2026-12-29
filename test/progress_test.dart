@@ -8,6 +8,7 @@ import 'package:fishing_evolved/data/endgame.dart';
 import 'package:fishing_evolved/data/fleet.dart';
 import 'package:fishing_evolved/data/species.dart';
 import 'package:fishing_evolved/data/upgrades.dart';
+import 'package:fishing_evolved/data/zones.dart';
 import 'package:fishing_evolved/state/dive_setup.dart';
 import 'package:fishing_evolved/state/player.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -479,5 +480,74 @@ void main() {
     final old = jsonDecode(p.exportSave()) as Map<String, dynamic>..remove('bossStars');
     await again.importSave(jsonEncode(old));
     expect(again.bossStars, {'boss_dorade': BossStar.beaten.bit});
+  });
+
+  test('Main dorée : respectée sur tous les mondes ouverts et dans le repli des paquets de marins', () {
+    final p = playerAt(5000)
+      ..ascensions = 25
+      ..world = 0
+      ..cards.add('main_doree')
+      ..cardLevels['main_doree'] = 3
+      ..cardPicksDone = cardMilestones.length;
+    // Remplit toutes les cartes rares+ du monde 0 (et globales), en laissant des communes du monde 0
+    // et des rares+ du monde 1 disponibles.
+    for (final c in allCards) {
+      if (c.world == null || c.world == 0) {
+        if (c.rarity.index > CardRarity.peuCommune.index && c.id != 'main_doree') {
+          p.cards.add(c.id);
+          p.cardLevels[c.id] = c.maxLevel;
+        }
+      }
+      if (c.isSailor) {
+        p.cards.add(c.id);
+        p.cardLevels[c.id] = c.maxLevel;
+      }
+    }
+    p.cardLevels['main_doree'] = cardById('main_doree')!.maxLevel;
+    // Vérifie qu'on va chercher les cartes rares+ d'un autre monde ouvert (même en repli d'un paquet de marins).
+    p.packMins.add(-1);
+    final rng = Random(42);
+    final choices = p.drawCardChoice(rng);
+    expect(choices, isNotEmpty);
+    expect(choices.every((c) => c.rarity.index > CardRarity.peuCommune.index), isTrue);
+
+    // Une fois toutes les rares+ remplies partout, Main dorée niv. 3 propose des peu communes avant les communes.
+    for (final c in allCards) {
+      if (c.rarity.index > CardRarity.peuCommune.index) {
+        p.cards.add(c.id);
+        p.cardLevels[c.id] = c.maxLevel;
+      }
+    }
+    final fallbackChoices = p.drawCardChoice(rng);
+    expect(fallbackChoices, isNotEmpty);
+    expect(fallbackChoices.every((c) => c.rarity == CardRarity.peuCommune), isTrue);
+  });
+
+  test('Bathyscaphe : les étapes boss (normal et Apex) restent sauvegardées après ascension et chargement', () async {
+    final p = playerAt(5000)..ascensions = 11;
+    final classic = [
+      for (var m = 0; m < 4; m++) ...bossLadderOf(m).where((b) => b.minDepth < abyssDepth).map((b) => b.id),
+    ];
+    // Mélange de boss normaux et Apex dans la même ascension.
+    for (var i = 0; i < classic.length; i++) {
+      p.beatBoss(classic[i], apex: i.isEven);
+    }
+    expect(p.bathyBossStepsDone, contains(0));
+    expect(p.abyssBossProgress(0).$1, p.abyssBossProgress(0).$2);
+
+    // Reste validé après une ascension et une sauvegarde/recharge.
+    p.ascend();
+    final reloaded = Player();
+    expect(await reloaded.importSave(p.exportSave()), isTrue);
+    expect(reloaded.bathyBossStepsDone, contains(0));
+    expect(reloaded.abyssBossProgress(0).$1, reloaded.abyssBossProgress(0).$2);
+
+    // Une sauvegarde d'avant la persistance contenant déjà les 40 boss valide aussi l'étape au chargement.
+    final raw = jsonDecode(p.exportSave()) as Map<String, dynamic>
+      ..['bathyBossDone'] = <int>[]
+      ..['bosses'] = classic;
+    final migrated = Player();
+    expect(await migrated.importSave(jsonEncode(raw)), isTrue);
+    expect(migrated.bathyBossStepsDone, contains(0));
   });
 }

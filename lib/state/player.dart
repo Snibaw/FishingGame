@@ -387,7 +387,7 @@ class Player extends ChangeNotifier {
       _ => {...m3Abyss},
     };
     final needApex = idx >= 2;
-    final pool = needApex ? apexBossesBeaten : bossesBeaten;
+    final pool = needApex ? apexBossesBeaten : {...bossesBeaten, ...apexBossesBeaten};
     final done = needIds.where(pool.contains).length;
     return (done, needIds.length, needApex);
   }
@@ -1431,25 +1431,48 @@ class Player extends ChangeNotifier {
     final atLeast = first <= 0 ? null : CardRarity.values[first];
     final choiceCount = 3 + fx.extraChoices + constellationBonuses.extraChoices;
     final full = fullCards;
-    for (final w in _cardWorlds) {
-      var list = drawCards(rng, cards, choiceCount,
-          noCommons: fx.noCommons,
-          noUncommons: fx.noUncommons,
-          rareBoost: fx.rareBoost,
-          levels: cardLevels,
-          atLeast: onlySailors ? CardRarity.rare : atLeast,
-          sailors: sailorsUnlocked,
-          onlySailors: onlySailors,
-          world: w,
-          ascensions: ascensions,
-          full: full);
-      // Plus aucun marin à gagner : les autres cartes.
-      if (list.isEmpty && onlySailors) {
-        list = drawCards(rng, cards, choiceCount, levels: cardLevels, sailors: sailorsUnlocked, world: w, ascensions: ascensions, full: full);
+    List<CardDef> tryPass({required bool noCommons, required bool noUncommons, required bool allowFallback}) {
+      for (final w in _cardWorlds) {
+        var list = drawCards(rng, cards, choiceCount,
+            noCommons: noCommons,
+            noUncommons: noUncommons,
+            allowFallback: allowFallback,
+            rareBoost: fx.rareBoost,
+            levels: cardLevels,
+            atLeast: onlySailors ? CardRarity.rare : atLeast,
+            sailors: sailorsUnlocked,
+            onlySailors: onlySailors,
+            world: w,
+            ascensions: ascensions,
+            full: full);
+        // Plus aucun marin à gagner : les autres cartes, en respectant aussi Main dorée.
+        if (list.isEmpty && onlySailors) {
+          list = drawCards(rng, cards, choiceCount,
+              noCommons: noCommons,
+              noUncommons: noUncommons,
+              allowFallback: allowFallback,
+              rareBoost: fx.rareBoost,
+              levels: cardLevels,
+              sailors: sailorsUnlocked,
+              world: w,
+              ascensions: ascensions,
+              full: full);
+        }
+        if (list.isNotEmpty) return list;
       }
+      return const [];
+    }
+
+    // Tant qu'il reste une carte respectant Main dorée dans un monde ouvert, on la prend en priorité.
+    if (fx.noUncommons) {
+      final list = tryPass(noCommons: true, noUncommons: true, allowFallback: false);
       if (list.isNotEmpty) return list;
     }
-    return const [];
+    if (fx.noCommons) {
+      final list = tryPass(noCommons: true, noUncommons: false, allowFallback: false);
+      if (list.isNotEmpty) return list;
+    }
+    return tryPass(noCommons: fx.noCommons, noUncommons: fx.noUncommons, allowFallback: true);
   }
 
   /// Tirages et doublons au choix qui attendent.
@@ -4710,6 +4733,8 @@ class Player extends ChangeNotifier {
       ..clear()
       ..addAll((j['openSkins'] as List<dynamic>? ?? []).whereType<String>());
     if (j['openSkins'] == null) openedSkins.addAll(newSkins);
+    _checkBathyBossSteps();
+    _checkApexBossUnlocks();
   }
 }
 
