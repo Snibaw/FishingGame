@@ -1,9 +1,8 @@
-- Or > 9,2 Qi : plafonds supprimés partout.
+- Défilé des boss : bonus retirés, écran entre deux boss plus aéré.
+- Esquives : ne comptent plus pendant les boosts de vitesse.
+- Classements Combo et Défilé réinitialisés (nouveaux records uniquement).
+- Or > 9,2 Qi : plafonds supprimés.
 - Éclipse (M4) : contraste, couronne, bannière et pastille ×2.
 - Défis en cours : ressource gagnée affichée.
-- Boss M4 : Cetus/Hydrus revus, Ouroboros plus dur (roue animée, écho -6 s), fini les téléportations.
-- Préhistoire : contrôle sans saut (solo/coop).
-- Stats : bulles par rareté et probabilités.
-- Défilé : bourse du monde et fin animée.
-- Semaine : bouton info. Web : 60 FPS.
-- Apex : listes normal et Apex séparées.
+- Boss M4 : Cetus/Hydrus revus, Ouroboros plus dur, fini les téléportations.
+- Préhistoire sans saut, stats bulles, info semaine, 60 FPS web.

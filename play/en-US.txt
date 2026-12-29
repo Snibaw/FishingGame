@@ -1,9 +1,8 @@
-- Gold > 9.2 Qi: caps removed everywhere.
+- Boss gauntlet: bonuses removed, cleaner screen between bosses.
+- Dodges: no longer counted during speed boosts.
+- Combo and Gauntlet leaderboards reset (new records only).
+- Gold > 9.2 Qi: caps removed.
 - Eclipse (W4): contrast, corona, banner and ×2 badge.
 - Active challenges: reward resource displayed.
-- W4 bosses: Cetus/Hydrus reworked, harder Ouroboros (animated wheel, -6s echo), no teleports.
-- Prehistoric: jump-free control (solo/co-op).
-- Stats: boss bubbles by rarity and odds.
-- Gauntlet: world purse and animated ending.
-- Weekly: info button. Web: 60 FPS default.
-- Apex: normal and Apex lists split.
+- W4 bosses: Cetus/Hydrus reworked, harder Ouroboros, no teleports.
+- Prehistoric jump-free control, bubble stats, weekly info, 60 FPS web.
