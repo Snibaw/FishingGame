@@ -22,12 +22,12 @@ enum TownTitle {
 
   bool earned(Player p) => switch (this) {
         mousse => true,
-        explorateur => p.bestDepth >= 1000,
+        explorateur => p.bestDepthAll >= 1000,
         collectionneur => p.speciesAndVariants >= 200,
         chasseur => p.uniqueBossesScore >= 15,
         ascension => p.ascensions >= 5,
         batisseur => Place.values.where((x) => x.works).every(p.town.has),
-        abysses => p.bestDepth >= 4000,
+        abysses => p.bestDepthAll >= 4000,
         geant => p.biggestFishCm >= 2000,
         perfection => p.bossStars.values.fold(0, (n, v) => n + starCount(v)) >= 60,
         legende => p.ascensions >= 30,

@@ -606,7 +606,7 @@ class Online extends ChangeNotifier implements BoardSource {
   /// Les records du joueur.
   static Map<String, num> scoresOf(Player p) => {
         'rank_gold': p.maxGoldHeld,
-        'rank_depth': p.bestDepth.round(),
+        'rank_depth': p.bestDepthAll.round(),
         'rank_dive': p.bestDiveGold,
         'rank_species': p.speciesAndVariants,
         'rank_size': p.biggestFishCm.round(),

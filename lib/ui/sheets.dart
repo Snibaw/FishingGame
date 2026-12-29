@@ -1502,7 +1502,7 @@ class _LeaderboardState extends State<_Leaderboard> {
       // Pas un classement de scores : la liste des premiers.
       _Board(_firstsTab, tr('Premiers du jeu', 'Game firsts'), 0, '', '', art: 'first'),
       _Board('rank_gold', tr('Or max', 'Max gold'), p.maxGoldHeld.toDouble(), _short(p.maxGoldHeld), tr('or', 'gold')),
-      _Board('rank_depth', tr('Profondeur', 'Depth'), p.bestDepth, '${p.bestDepth.round()}', 'm'),
+      _Board('rank_depth', tr('Profondeur', 'Depth'), p.bestDepthAll, '${p.bestDepthAll.round()}', 'm'),
       _Board('rank_dive', tr('Meilleure plongée', 'Best dive'), p.bestDiveGold.toDouble(), _short(p.bestDiveGold), tr('or', 'gold')),
       // Espèces et variantes : chaque espèce découverte, plus chaque variante trouvée.
       _Board('rank_species', tr('Espèces et variantes', 'Species and variants'), p.speciesAndVariants.toDouble(), _short(p.speciesAndVariants), tr('trouvailles', 'finds')),

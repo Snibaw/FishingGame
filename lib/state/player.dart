@@ -1746,6 +1746,9 @@ class Player extends ChangeNotifier {
   double get worldCycleReach => max(worldCycleBest, _oldCycleReach[world] ?? 0);
   double bestDepthOf(int w) => switch (w) { 1 => bestDepth2, 2 => bestDepth3, 3 => bestDepth4, _ => bestDepth };
 
+  /// Meilleure profondeur atteinte tous mondes confondus (classement et titres).
+  double get bestDepthAll => max(max(bestDepth, bestDepth2), max(bestDepth3, bestDepth4));
+
   // --- Records (écran Classements) ---
   double totalGoldEarned = 0, maxGoldHeld = 0, bestDiveGold = 0;
   int bestCombo = 0;
