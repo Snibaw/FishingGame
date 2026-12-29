@@ -5,6 +5,8 @@ export const ENGLISH = {
   'Demande illisible.': 'Unreadable request.',
   'Réservé à l\'administrateur.': 'Administrator only.',
   'Le capitaine t\'a débarqué : ce compte ne peut plus communiquer avec le serveur.': 'The captain put you ashore: this account can no longer communicate with the server.',
+  'La mutinerie n\'est possible que si le chef est inactif depuis plus d\'une semaine.': 'Mutiny is only possible if the chief has been inactive for over a week.',
+  'Tu es déjà le chef de cet équipage.': 'You are already the chief of this crew.',
   'Trop de messages aujourd\'hui, réessaie demain.': 'Too many messages today, try again tomorrow.',
   'Trop de nouveaux comptes aujourd\'hui, réessaie demain.': 'Too many new accounts today, try again tomorrow.',
   'Ce compte Google a déjà une partie. Recommence la connexion.': 'This Google account already has a game. Sign in again.',

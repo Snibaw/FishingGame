@@ -646,7 +646,7 @@ class Online extends ChangeNotifier implements BoardSource {
     final j = await _call('GET', 'profile?name=${Uri.encodeQueryComponent(name)}');
     final c = j['crew'] as Map<String, dynamic>?;
     return PlayerPage(j['name'] as String, Profile.read(j['data'] as Map<String, dynamic>),
-        port: j['port'] == true, crew: c?['name'] as String?, crewLevel: (c?['level'] as num? ?? 0).toInt(), crewFlag: c?['flag']);
+        port: j['port'] == true, lastSeen: (j['lastSeen'] as num?)?.toInt(), crew: c?['name'] as String?, crewLevel: (c?['level'] as num? ?? 0).toInt(), crewFlag: c?['flag']);
   }
 
   // --- Classements ---

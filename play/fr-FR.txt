@@ -1,10 +1,7 @@
-- L'Abordage : duel d'une semaine entre équipages, au total des points.
-- Boss raté ? Appelle ton équipage à l'aide.
-- Premiers du jeu et classement des bulles abyssales.
-- Défis d'ascension jusqu'au niveau 100 000.
-- Paquets de cartes par 10 ou 100.
-- Défilé des boss et excursions plus payants.
-- Animation à l'ouverture d'un monde.
-- Nouveaux skins.
-- Quai plus simple : touche le bateau ou la cale pour récolter.
-- Coop : niveau 7 corrigé.
+- Cartes : échange direct entre une carte équipée et une autre, filtres XP et Monde, logo sur les passives.
+- Bestiaire : aperçu des variantes et mutations au toucher, bouton Base.
+- Profil : dernière connexion et message privé vers un équipier.
+- Équipage : mutinerie si le chef est absent plus de 7 jours, assignation hebdo au lundi.
+- Fumoir : la Bouillabaisse donne un bonus d'XP.
+- Combo affiché en permanence pendant la descente.
+- Correctifs : compagnons, phase boss, prix bateaux, bannis et Abordage.

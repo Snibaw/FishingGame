@@ -715,6 +715,41 @@ async function boost(request, env, me) {
   return json({ ok: true });
 }
 
+/// Mutinerie : si le chef est inactif depuis plus de 7 jours, les membres votent pour le remplacer.
+async function mutiny(env, me) {
+  if (!me) throw new Refusal(401, 'Connecte-toi d\'abord.');
+  const m = await env.DB.prepare('SELECT crew_id AS crew, chief FROM crew_members WHERE player_id = ?').bind(me.id).first();
+  if (!m) throw new Refusal(404, 'Tu n\'es dans aucun équipage.');
+  if (m.chief) throw new Refusal(400, 'Tu es déjà le chef de cet équipage.');
+  const chief = await env.DB.prepare(
+    `SELECT cm.player_id AS id, (SELECT MAX(slot) * 600000 FROM activity a WHERE a.player_id = cm.player_id) AS last_seen
+     FROM crew_members cm WHERE cm.crew_id = ? AND cm.chief = 1`,
+  ).bind(m.crew).first();
+  const weekMs = 7 * 86400_000;
+  if (!chief || (chief.last_seen && Date.now() - chief.last_seen < weekMs)) {
+    throw new Refusal(400, 'La mutinerie n\'est possible que si le chef est inactif depuis plus d\'une semaine.');
+  }
+  await env.DB.prepare(
+    'INSERT OR IGNORE INTO crew_mutiny_votes (crew_id, player_id, at) VALUES (?, ?, ?)',
+  ).bind(m.crew, me.id, Date.now()).run();
+  const [membersRow, votesRow] = await Promise.all([
+    env.DB.prepare('SELECT COUNT(*) AS n FROM crew_members WHERE crew_id = ?').bind(m.crew).first(),
+    env.DB.prepare('SELECT COUNT(*) AS n FROM crew_mutiny_votes WHERE crew_id = ?').bind(m.crew).first(),
+  ]);
+  const total = Math.max(1, (membersRow?.n ?? 1) - 1);
+  const needed = Math.max(1, Math.ceil(total / 2));
+  const votes = votesRow?.n ?? 0;
+  if (votes >= needed) {
+    await env.DB.batch([
+      env.DB.prepare('UPDATE crew_members SET chief = 0 WHERE crew_id = ? AND chief = 1').bind(m.crew),
+      env.DB.prepare('UPDATE crew_members SET chief = 1 WHERE crew_id = ? AND player_id = ?').bind(m.crew, me.id),
+      env.DB.prepare('DELETE FROM crew_mutiny_votes WHERE crew_id = ?').bind(m.crew),
+    ]);
+    return json({ ok: true, won: true, votes, needed });
+  }
+  return json({ ok: true, won: false, votes, needed });
+}
+
 /// Une action change quelque chose : ce qui était gardé est oublié avant de répondre.
 const changes = (run) => () => {
   forgetAll();
@@ -742,6 +777,7 @@ export const crewRoute = (at, request, env, me) => ({
   'POST /api/crew/mission': changes(() => mission(request, env, me)),
   'POST /api/crew/sign': () => sign(request, env, me),
   'POST /api/crew/boost': () => boost(request, env, me),
+  'POST /api/crew/mutiny': changes(() => mutiny(env, me)),
 })[at] ?? helpRoute(at, request, env, me) ?? chatRoute(at, request, env, me);
 
 /// Suppression d'un compte : tout ce que les équipages savaient du joueur.
@@ -749,7 +785,7 @@ export const crewWipe = (env, me) => [
   ...exit(env, me.id),
   ...chatWipe(env, me),
   ...helpWipe(env, me),
-  ...['coop_wins', 'crew_shared', 'war_scores'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
+  ...['coop_wins', 'crew_shared', 'war_scores', 'crew_week_locks', 'crew_mutiny_votes'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
   env.DB.prepare('DELETE FROM crew_invites WHERE player_id = ? OR by_name = ?').bind(me.id, me.name),
   env.DB.prepare('DELETE FROM crew_signs WHERE to_id = ? OR from_name = ?').bind(me.id, me.name),
   env.DB.prepare('DELETE FROM boosts WHERE to_id = ? OR from_id = ?').bind(me.id, me.id),
@@ -769,7 +805,8 @@ export async function writeProfile(env, playerId, profile, now) {
 export async function readProfile(url, env) {
   const { key } = checkName(url.searchParams.get('name'));
   const p = key && await env.DB.prepare(
-    `SELECT p.name, f.data, c.name AS crew, c.points, ${SHOWN_FLAG} AS flag, t.player_id IS NOT NULL AS port
+    `SELECT p.name, f.data, c.name AS crew, c.points, ${SHOWN_FLAG} AS flag, t.player_id IS NOT NULL AS port,
+            (SELECT MAX(slot) * 600000 FROM activity a WHERE a.player_id = p.id) AS last_seen
      FROM players p JOIN profiles f ON f.player_id = p.id LEFT JOIN crew_members m ON m.player_id = p.id
      LEFT JOIN crews c ON c.id = m.crew_id ${FLAG_AUTHOR} LEFT JOIN towns t ON t.player_id = p.id WHERE p.name_key = ? AND p.banned = 0`,
   ).bind(key).first();
@@ -777,6 +814,7 @@ export async function readProfile(url, env) {
   return json({
     name: p.name,
     port: !!p.port,
+    lastSeen: p.last_seen ?? null,
     crew: p.crew ? { name: p.crew, level: levelOf(p.points), flag: flagOf(p.flag) } : null,
     data: JSON.parse(p.data),
   });

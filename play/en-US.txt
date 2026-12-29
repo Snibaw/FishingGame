@@ -1,10 +1,7 @@
-- Boarding: a week-long duel between crews, on total points.
-- Lost a boss fight? Call your crew for help.
-- Game firsts and an abyssal bubbles leaderboard.
-- Ascension challenges up to level 100,000.
-- Card packs by 10 or 100.
-- The boss parade and excursions pay more.
-- New animation when a world opens.
-- New skins.
-- Simpler dock: tap the boat or the hold to collect.
-- Co-op: level 7 fixed.
+- Cards: direct swap between equipped and unequipped cards, XP and World filters, badge on passive cards.
+- Bestiary: tap unlocked variants and mutations to preview them, with a Base reset button.
+- Profile: last seen date and private message button for crewmates.
+- Crew: mutiny when the chief is inactive for over 7 days, weekly assignment locked on Mondays.
+- Smokehouse: fish stew now grants an XP bonus.
+- Permanent combo counter while descending.
+- Fixes: companions, boss phase alignment, boat prices, banned accounts, and Boarding speed.

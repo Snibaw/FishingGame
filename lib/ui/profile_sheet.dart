@@ -11,6 +11,7 @@ import '../state/crew.dart';
 import '../state/online.dart';
 import '../state/player.dart';
 import '../state/profile.dart';
+import 'crew_chat.dart' show showCrewChat;
 import 'sheets.dart' show FishIcon;
 import 'skins_sheet.dart';
 import 'theme.dart';
@@ -104,6 +105,19 @@ class _Page extends StatelessWidget {
               : tr('Niveau ${p.level}, ${p.ascensions} ascension${p.ascensions > 1 ? 's' : ''}', 'Level ${p.level}, ${p.ascensions} ascension${p.ascensions > 1 ? 's' : ''}'),
           textAlign: TextAlign.center,
           style: _soft),
+      if (page.lastSeen case final ts?) ...[
+        const SizedBox(height: 2),
+        Builder(builder: (_) {
+          final d = DateTime.fromMillisecondsSinceEpoch(ts).toLocal();
+          String two(int n) => n.toString().padLeft(2, '0');
+          return Text(
+            tr('Dernière connexion : ${two(d.day)}/${two(d.month)} à ${two(d.hour)}:${two(d.minute)}',
+                'Last seen: ${two(d.month)}/${two(d.day)} at ${two(d.hour)}:${two(d.minute)}'),
+            textAlign: TextAlign.center,
+            style: _soft.copyWith(fontSize: 12.5),
+          );
+        }),
+      ],
       if (page.crew case final crew?) ...[
         const SizedBox(height: 8),
         Center(
@@ -119,6 +133,17 @@ class _Page extends StatelessWidget {
             Flexible(child: Text(tr('$crew, niveau ${page.crewLevel}', '$crew, level ${page.crewLevel}'), style: _strong)),
           ]),
         ),
+        if (me == null && crew == Crew.instance.name) ...[
+          const SizedBox(height: 10),
+          RopeButton(
+            label: tr('Message privé', 'Private message'),
+            height: 44,
+            fontSize: 15,
+            color: Sea.teal,
+            shadow: Sea.tealShadow,
+            onTap: () => showCrewChat(context, to: page.name),
+          ),
+        ],
       ],
       if (me != null) ...[
         const SizedBox(height: 12),

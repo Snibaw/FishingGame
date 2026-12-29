@@ -705,11 +705,22 @@ class _SpeciesPagesState extends State<_SpeciesPages> {
 }
 
 /// La fiche : le poisson dans son eau, ses chiffres en dessous.
-class _SpeciesPage extends StatelessWidget {
+class _SpeciesPage extends StatefulWidget {
   const _SpeciesPage({super.key, required this.player, required this.species});
 
   final Player player;
   final Species species;
+
+  @override
+  State<_SpeciesPage> createState() => _SpeciesPageState();
+}
+
+class _SpeciesPageState extends State<_SpeciesPage> {
+  Variant _variant = Variant.normal;
+  Mutation _mutation = Mutation.aucune;
+
+  Player get player => widget.player;
+  Species get species => widget.species;
 
   @override
   Widget build(BuildContext context) {
@@ -790,10 +801,42 @@ class _SpeciesPage extends StatelessWidget {
       ),
       SizedBox(
         height: 190,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: FittedBox(fit: BoxFit.scaleDown, child: FishIcon(species: s, size: 330)),
-        ),
+        child: Stack(alignment: Alignment.center, children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: FishIcon(species: s, size: 330, variant: _variant, mutation: _mutation),
+            ),
+          ),
+          if (_variant != Variant.normal || _mutation != Mutation.aucune)
+            Positioned(
+              right: 12,
+              bottom: 6,
+              child: GestureDetector(
+                onTap: () {
+                  Feel.select();
+                  setState(() {
+                    _variant = Variant.normal;
+                    _mutation = Mutation.aucune;
+                  });
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Sea.cream,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Sea.border, width: 2),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.refresh_rounded, size: 15, color: Sea.ink),
+                    const SizedBox(width: 4),
+                    Text(tr('Base', 'Base'), style: const TextStyle(color: Sea.ink, fontSize: 12, fontWeight: FontWeight.w900)),
+                  ]),
+                ),
+              ),
+            ),
+        ]),
       ),
       // Les étoiles s'expliquent d'un toucher.
       GestureDetector(
@@ -870,23 +913,34 @@ class _SpeciesPage extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 3),
-                  child: Column(children: [
-                    Container(
-                      height: 40,
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: Sea.rowA,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: e.variants.contains(v.name) ? deepTint(v.color) : Sea.rowABorder, width: 2),
+                  child: GestureDetector(
+                    onTap: !e.variants.contains(v.name)
+                        ? null
+                        : () {
+                            Feel.select();
+                            setState(() => _variant = _variant == v ? Variant.normal : v);
+                          },
+                    child: Column(children: [
+                      Container(
+                        height: 40,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: _variant == v ? const Color(0xFFFFF3C9) : Sea.rowA,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: _variant == v ? Sea.coral : (e.variants.contains(v.name) ? deepTint(v.color) : Sea.rowABorder),
+                            width: _variant == v ? 3 : 2,
+                          ),
+                        ),
+                        // Variante manquante : ombre grise (le noir est réservé aux espèces jamais attrapées).
+                        child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: FishIcon(species: s, size: 56, variant: v, grey: !e.variants.contains(v.name))),
                       ),
-                      // Variante manquante : ombre grise (le noir est réservé aux espèces jamais attrapées).
-                      child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: FishIcon(species: s, size: 56, variant: v, grey: !e.variants.contains(v.name))),
-                    ),
-                    FitText(e.variants.contains(v.name) ? v.label : '???',
-                        align: TextAlign.center, style: const TextStyle(color: Sea.ink, fontSize: 11, fontWeight: FontWeight.w800)),
-                  ]),
+                      FitText(e.variants.contains(v.name) ? v.label : '???',
+                          align: TextAlign.center, style: const TextStyle(color: Sea.ink, fontSize: 11, fontWeight: FontWeight.w800)),
+                    ]),
+                  ),
                 ),
               ),
           ]),
@@ -899,24 +953,35 @@ class _SpeciesPage extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 3),
-                  child: Column(children: [
-                    Container(
-                      height: 40,
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: Sea.rowA,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: e.mutations.contains(m.name) ? Sea.teal : Sea.rowABorder, width: 2),
+                  child: GestureDetector(
+                    onTap: !e.mutations.contains(m.name)
+                        ? null
+                        : () {
+                            Feel.select();
+                            setState(() => _mutation = _mutation == m ? Mutation.aucune : m);
+                          },
+                    child: Column(children: [
+                      Container(
+                        height: 40,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: _mutation == m ? const Color(0xFFFFF3C9) : Sea.rowA,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: _mutation == m ? Sea.coral : (e.mutations.contains(m.name) ? Sea.teal : Sea.rowABorder),
+                            width: _mutation == m ? 3 : 2,
+                          ),
+                        ),
+                        child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: FishIcon(species: s, size: 56, mutation: m, grey: !e.mutations.contains(m.name))),
                       ),
-                      child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: FishIcon(species: s, size: 56, mutation: m, grey: !e.mutations.contains(m.name))),
-                    ),
-                    // Le nom reste lisible même manquante : on sait quoi chercher.
-                    FitText(m.label,
-                        align: TextAlign.center,
-                        style: TextStyle(color: e.mutations.contains(m.name) ? Sea.ink : Sea.inkSoft, fontSize: 11, fontWeight: FontWeight.w800)),
-                  ]),
+                      // Le nom reste lisible même manquante : on sait quoi chercher.
+                      FitText(m.label,
+                          align: TextAlign.center,
+                          style: TextStyle(color: e.mutations.contains(m.name) ? Sea.ink : Sea.inkSoft, fontSize: 11, fontWeight: FontWeight.w800)),
+                    ]),
+                  ),
                 ),
               ),
           ]),

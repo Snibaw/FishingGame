@@ -22,10 +22,17 @@ export async function warScore(env, player, crew, sent) {
   if (!(day === today || (day === today - 1 && now % DAY < GRACE))) return false;
   if (!Number.isInteger(score) || score < 0 || score > 100 || !Number.isInteger(bosses) || bosses < 0) return false;
   if (!score && !bosses) return false;
+  const week = weekOf(day * DAY);
+  // Assignation hebdomadaire (lundi) : pas de score/récompense dans un autre équipage avant la semaine suivante.
+  const locked = await env.DB.prepare('SELECT crew_id FROM crew_week_locks WHERE player_id = ? AND week = ?').bind(player, week).first();
+  if (locked && locked.crew_id !== crew) return false;
+  if (!locked) {
+    await env.DB.prepare('INSERT OR IGNORE INTO crew_week_locks (player_id, week, crew_id) VALUES (?, ?, ?)').bind(player, week, crew).run();
+  }
   await env.DB.prepare(
     `INSERT INTO war_scores (crew_id, week, day, player_id, score, bosses) VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT (crew_id, week, day, player_id) DO UPDATE SET score = MAX(score, excluded.score), bosses = MAX(bosses, excluded.bosses)`,
-  ).bind(crew, weekOf(day * DAY), day, player, score, Math.min(bosses, MAX_BOSSES)).run();
+  ).bind(crew, week, day, player, score, Math.min(bosses, MAX_BOSSES)).run();
   return true;
 }
 

@@ -11,7 +11,7 @@ import 'card_icons.dart';
 import 'fx.dart' show CardFace, CardUpgradeButton, LivelyCard, showCardUpgradeFx;
 import 'theme.dart';
 
-enum _Show { toutes, ameliorer, pouvoirs, passives, marins, manquantes }
+enum _Show { toutes, ameliorer, pouvoirs, passives, xp, monde, marins, manquantes }
 
 /// Les cartes : en haut, ce qui part en plongée et les combos ; dessous, la collection à filtrer.
 Future<void> showCardsSheet(BuildContext context, Player player) {
@@ -40,6 +40,9 @@ class _CardsBodyState extends State<_CardsBody> {
 
   /// Vrai : toutes les cartes portées sont montrées, chacune avec son nom et une croix pour la retirer.
   bool _wholeDeck = false;
+
+  /// Carte équipée sélectionnée pour être échangée directement avec une autre carte non équipée.
+  String? _swapId;
 
   Player get p => widget.player;
 
@@ -99,12 +102,15 @@ class _CardsBodyState extends State<_CardsBody> {
         _Show.ameliorer => p.canUpgradeCard(c.id),
         _Show.pouvoirs => own && c.isPower,
         _Show.passives => own && !c.isPower && !c.isSailor,
+        _Show.xp => own && CardGoal.xp.cards.contains(c.id),
+        _Show.monde => own && c.world != null,
         _Show.marins => own && c.isSailor,
         _Show.manquantes => !own,
       };
     }).toList();
     return list
       ..sort((a, b) {
+        if (_show == _Show.monde && a.world != b.world) return (a.world ?? 99) - (b.world ?? 99);
         // Les cartes de départ d'abord, avant même les mythiques (Romain).
         if (a.starter != b.starter) return a.starter ? -1 : 1;
         final q = b.rarity.index - a.rarity.index;
@@ -157,6 +163,8 @@ class _CardsBodyState extends State<_CardsBody> {
                       if (up > 0) _chip(tr('À améliorer', 'Upgradable'), _Show.ameliorer, count: up),
                       _chip(tr('Pouvoirs', 'Powers'), _Show.pouvoirs),
                       _chip('Passives', _Show.passives),
+                      _chip('XP', _Show.xp),
+                      _chip(tr('Monde', 'World'), _Show.monde),
                       _effectChip(),
                       if (p.sailorsUnlocked) _chip(tr('Marins', 'Sailors'), _Show.marins),
                       if (missing > 0) _chip(tr('Manquantes', 'Missing'), _Show.manquantes, count: missing, quiet: true),
@@ -190,33 +198,84 @@ class _CardsBodyState extends State<_CardsBody> {
       );
 
   Widget _tile(CardDef c, double w) {
-    final state = (w, p.cards.contains(c.id), p.cardLevel(c.id), _worn(c), p.isEquipped(c.id), p.copiesShown(c.id));
+    final swapTarget = _swapId != null && p.cards.contains(c.id) && Player.usesSlot(c) && !p.isEquipped(c.id);
+    final state = (w, p.cards.contains(c.id), p.cardLevel(c.id), _worn(c), p.isEquipped(c.id), p.copiesShown(c.id), swapTarget);
     final old = _tiles[c.id];
     if (old != null && old.$1 == state) return old.$2;
-    final tile = _makeTile(c, w);
+    final tile = _makeTile(c, w, swapTarget: swapTarget);
     _tiles[c.id] = (state, tile);
     return tile;
   }
 
   /// La case est gardée d'un tri à l'autre : son toucher doit passer par le contexte du menu (celui de l'écran),
   /// pas par celui de l'emplacement où elle a été faite, qui disparaît quand la carte change de place.
-  Widget _makeTile(CardDef c, double w) {
+  Widget _makeTile(CardDef c, double w, {bool swapTarget = false}) {
     if (!p.cards.contains(c.id)) return _UnknownCard(card: c, width: w);
+    final isPassiveAlwaysOn = !c.isPower && !c.isSailor && !Player.usesSlot(c);
     return GestureDetector(
-      onTap: () => showCardDetail(context, p, c, among: [for (final x in _shown) if (p.cards.contains(x.id)) x]),
+      onTap: () {
+        final from = _swapId;
+        if (from != null && Player.usesSlot(c) && !p.isEquipped(c.id)) {
+          Feel.select();
+          p.toggleEquip(from);
+          p.toggleEquip(c.id);
+          setState(() => _swapId = null);
+          return;
+        }
+        showCardDetail(context, p, c, among: [for (final x in _shown) if (p.cards.contains(x.id)) x]);
+      },
       // Pas équipée : un voile crème par-dessus (une vraie transparence coûte un calque par carte).
-      child: Container(
-        foregroundDecoration: Player.usesSlot(c) && !p.isEquipped(c.id)
-            ? BoxDecoration(color: Sea.cream.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(14 * (w / 150).clamp(0.7, 2.2)))
-            : null,
-        child: CardFace(
-          card: c,
-          width: w,
-          compact: true,
-          level: p.cardLevel(c.id),
-          equipped: Player.usesSlot(c) || c.isPower ? _worn(c) : false,
-          copies: c.maxLevel > 1 ? p.copiesShown(c.id) : null,
-        ),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            foregroundDecoration: Player.usesSlot(c) && !p.isEquipped(c.id)
+                ? BoxDecoration(
+                    color: Sea.cream.withValues(alpha: swapTarget ? 0.18 : 0.45),
+                    borderRadius: BorderRadius.circular(14 * (w / 150).clamp(0.7, 2.2)),
+                    border: swapTarget ? Border.all(color: Sea.teal, width: 3) : null,
+                  )
+                : null,
+            child: CardFace(
+              card: c,
+              width: w,
+              compact: true,
+              level: p.cardLevel(c.id),
+              equipped: Player.usesSlot(c) || c.isPower ? _worn(c) : false,
+              copies: c.maxLevel > 1 ? p.copiesShown(c.id) : null,
+            ),
+          ),
+          if (isPassiveAlwaysOn)
+            Positioned(
+              top: 3,
+              left: 3,
+              child: Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: Sea.title,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+                child: const Icon(Icons.all_inclusive_rounded, color: Colors.white, size: 13),
+              ),
+            ),
+          if (swapTarget)
+            Positioned(
+              top: 3,
+              right: 3,
+              child: Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: Sea.teal,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+                child: const Icon(Icons.swap_horiz_rounded, color: Colors.white, size: 13),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -303,6 +362,34 @@ class _CardsBodyState extends State<_CardsBody> {
           ),
         ]),
         const SizedBox(height: 10),
+        if (_swapId != null) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            margin: const EdgeInsets.only(bottom: 8),
+            decoration: BoxDecoration(
+              color: const Color(0x33FFFFFF),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Sea.gold, width: 1.5),
+            ),
+            child: Row(children: [
+              const Icon(Icons.swap_horiz_rounded, color: Sea.gold, size: 18),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  tr('Touche une carte non équipée pour échanger', 'Tap an unequipped card to swap'),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
+                ),
+              ),
+              GestureDetector(
+                onTap: () {
+                  Feel.select();
+                  setState(() => _swapId = null);
+                },
+                child: Text(tr('Annuler', 'Cancel'), style: const TextStyle(color: Sea.gold, fontWeight: FontWeight.w900, fontSize: 12)),
+              ),
+            ]),
+          ),
+        ],
         _wholeDeck && worn.isNotEmpty ? _openDeck(worn, free) : _shortDeck(worn, free),
       ]),
     );
@@ -318,7 +405,22 @@ class _CardsBodyState extends State<_CardsBody> {
         final count = over ? columns * 2 - 1 : worn.length;
         return Wrap(spacing: gap, runSpacing: gap, children: [
           for (final c in worn.take(count))
-            GestureDetector(onTap: () => showCardDetail(context, p, c, among: worn), child: CardToken(card: c, size: size)),
+            GestureDetector(
+              onTap: () {
+                if (_swapId == c.id) {
+                  showCardDetail(context, p, c, among: worn);
+                  return;
+                }
+                Feel.select();
+                setState(() => _swapId = c.id);
+              },
+              child: Container(
+                decoration: _swapId == c.id
+                    ? BoxDecoration(borderRadius: BorderRadius.circular(size * 0.28), border: Border.all(color: Sea.gold, width: 3))
+                    : null,
+                child: CardToken(card: c, size: size),
+              ),
+            ),
           if (over)
             GestureDetector(
               onTap: () {
@@ -332,7 +434,7 @@ class _CardsBodyState extends State<_CardsBody> {
         ]);
       });
 
-  /// Toutes les cartes portées, avec leur nom : toucher la carte la montre en grand, la croix la retire.
+  /// Toutes les cartes portées, avec leur nom : toucher la carte la choisit pour l'échanger (ou l'ouvre), la croix la retire.
   Widget _openDeck(List<CardDef> worn, int free) => LayoutBuilder(builder: (context, box) {
         const gap = 6.0;
         final width = (box.maxWidth - gap * 3) / 4;
@@ -344,10 +446,24 @@ class _CardsBodyState extends State<_CardsBody> {
               child: Stack(children: [
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => showCardDetail(context, p, c, among: worn),
+                  onTap: () {
+                    if (_swapId == c.id) {
+                      showCardDetail(context, p, c, among: worn);
+                      return;
+                    }
+                    Feel.select();
+                    setState(() => _swapId = c.id);
+                  },
                   child: Column(children: [
                     const SizedBox(height: 7),
-                    Center(child: CardToken(card: c, size: size)),
+                    Center(
+                      child: Container(
+                        decoration: _swapId == c.id
+                            ? BoxDecoration(borderRadius: BorderRadius.circular(size * 0.28), border: Border.all(color: Sea.gold, width: 3))
+                            : null,
+                        child: CardToken(card: c, size: size),
+                      ),
+                    ),
                     const SizedBox(height: 3),
                     Text(c.name,
                         textAlign: TextAlign.center,

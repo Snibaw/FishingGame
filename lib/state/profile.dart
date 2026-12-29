@@ -91,12 +91,13 @@ class Profile {
 
 /// Un profil et ce que le serveur sait du joueur.
 class PlayerPage {
-  const PlayerPage(this.name, this.profile, {this.port = false, this.crew, this.crewLevel = 0, this.crewFlag});
+  const PlayerPage(this.name, this.profile, {this.port = false, this.lastSeen, this.crew, this.crewLevel = 0, this.crewFlag});
   final String name;
   final Profile profile;
 
   /// Son port est ouvert aux visites.
   final bool port;
+  final int? lastSeen;
   final String? crew;
   final int crewLevel;
   final Object? crewFlag;
