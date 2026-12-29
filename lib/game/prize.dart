@@ -36,11 +36,11 @@ extension _Prize on DiveGame {
   /// profondeur où [from] a été combattu (courant, boost, descente) ne compte pas, et un boss déjà dépassé reste le suivant.
   Species? _nextBoss(Species from) {
     if (!stats.cards.bosses) return null;
+    final beaten = stats.apexMode ? stats.apexBossesBeaten : stats.cards.bossesBeaten;
     return _realmBosses
         .skip(_realmBosses.indexWhere((b) => b.id == from.id) + 1)
         .where((b) =>
-            !stats.cards.bossesBeaten.contains(b.id) &&
-            !stats.apexBossesBeaten.contains(b.id) &&
+            !beaten.contains(b.id) &&
             (b.minDepth < trenchDepth || stats.hull) &&
             (b.minDepth < abyssDepth || stats.abyssOpen))
         .firstOrNull;
