@@ -2492,7 +2492,7 @@ class DiveGame extends FlameGame {
     final fx = stats.cards;
     if (fx.bossEvolve > 0 && fx.bosses && rng.nextDouble() < fx.bossEvolve) {
       final bosses = bossLadderOf(realm)
-          .where((b) => (stats.apexMode ? !stats.apexBossesBeaten.contains(b.id) : !fx.bossesBeaten.contains(b.id)) && !_bossSpawned.contains(b.id))
+          .where((b) => !fx.bossesBeaten.contains(b.id) && !stats.apexBossesBeaten.contains(b.id) && !_bossSpawned.contains(b.id))
           .toList();
       if (bosses.isNotEmpty) {
         final b = bosses[rng.nextInt(bosses.length)];
@@ -2675,8 +2675,8 @@ class DiveGame extends FlameGame {
       // Il est lancé assez tôt pour arriver de sous l'écran et être rencontré à sa profondeur affichée.
       if ((b.minDepth >= abyssDepth && !stats.abyssOpen) || _bossSpawned.contains(b.id) || prev >= b.minDepth || depth < b.minDepth - _bossLead) continue;
       _bossSpawned.add(b.id);
-      // En mode normal : le boss ne revient plus après victoire. En mode Apex : il revient une 2e fois puis reste vaincu.
-      final alreadyBeaten = stats.apexMode ? stats.apexBossesBeaten.contains(b.id) : stats.cards.bossesBeaten.contains(b.id);
+      // Un boss battu (normal ou Apex) ne réapparaît plus avant la prochaine ascension, même si on coche/décoche Apex.
+      final alreadyBeaten = stats.cards.bossesBeaten.contains(b.id) || stats.apexBossesBeaten.contains(b.id);
       if (stats.cards.bosses && !alreadyBeaten) _bossQueue.add(b);
     }
     // Passé pendant une accélération, il n'arrive qu'après elle.

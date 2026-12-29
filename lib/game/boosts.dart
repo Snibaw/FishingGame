@@ -180,9 +180,8 @@ class DiveBoosts {
   double _clearOfBoss(double now) {
     var m = _limitFrom(now);
     if (g.stats.cards.bosses) {
-      final beaten = g.stats.apexMode ? g.stats.apexBossesBeaten : g.stats.cards.bossesBeaten;
       for (final b in g._realmBosses) {
-        if (b.minDepth > now && !beaten.contains(b.id) && !g._bossSpawned.contains(b.id)) {
+        if (b.minDepth > now && !g.stats.cards.bossesBeaten.contains(b.id) && !g.stats.apexBossesBeaten.contains(b.id) && !g._bossSpawned.contains(b.id)) {
           m = min(m, (b.minDepth - g._bossLead - 4) * ppm);
           break;
         }
