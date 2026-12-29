@@ -111,7 +111,26 @@ Future<void> showPrepareSheet(BuildContext context, Player player, {required Voi
               ),
             if (depths.length > 1 || _startDepthReason(player) != null) ...[
               _PrepTitle(tr('Départ', 'Start')),
-              if (depths.length > 1)
+              if (player.startDepthForbidden) ...[
+                if (_reachedLockedStartDepths(player) case final locked when locked.isNotEmpty)
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final d in locked)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEAE5E0),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFC5BCB3), width: 2),
+                        ),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.lock_rounded, size: 17, color: Sea.inkSoft),
+                          const SizedBox(width: 5),
+                          Text('${d.round()} m',
+                              style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w900, fontSize: 16)),
+                        ]),
+                      ),
+                  ]),
+              ] else if (depths.length > 1)
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final d in depths)
                     GestureDetector(
@@ -133,7 +152,7 @@ Future<void> showPrepareSheet(BuildContext context, Player player, {required Voi
                 ]),
               if (_startDepthReason(player) case final reason?)
                 Padding(
-                  padding: EdgeInsets.only(top: depths.length > 1 ? 8 : 0),
+                  padding: EdgeInsets.only(top: (depths.length > 1 || (player.startDepthForbidden && _reachedLockedStartDepths(player).isNotEmpty)) ? 8 : 0),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     decoration: Sea.row(0),
@@ -185,6 +204,15 @@ class _PrepTitle extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
         child: Text(text, style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 17)),
       );
+}
+
+List<double> _reachedLockedStartDepths(Player player) {
+  final unlocked = player.constellationBonuses.startDepths;
+  final reach = player.worldCycleReach;
+  return [
+    for (final d in unlocked)
+      if (d > 0 && reach >= d && (d < 2000 || player.abyssUnlocked)) d,
+  ]..sort();
 }
 
 String? _startDepthReason(Player player) {
