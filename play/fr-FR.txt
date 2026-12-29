@@ -1,8 +1,9 @@
-- Profondeur : classement et titres sur le max des 4 mondes.
-- Main dorée : respectée partout (tous les mondes et paquets de marins).
-- Bathyscaphe : boss normaux et Apex comptés et validés au chargement.
-- Défilé : bonus retirés, écran aéré, classement réinitialisé.
-- Esquives : bloquées en boost, classement réinitialisé.
-- Or > 9,2 Qi : plafonds supprimés.
-- Éclipse (M4) : contraste, couronne, pastille ×2.
-- Défis : ressource affichée. Boss M4 revus, sans téléportations.
+- Nacre noire bloquée à 0 min, boutons débloqués si coût nul.
+- Rescousse : rater le boss de 50 m attire le requin squelette.
+- Appâts : bouton de suppression avec confirmation.
+- Partage : lien fishing.snibaw.com sur l'image et le message.
+- Paquets : réductions ×10 (-40 %) et ×100 (-93 %).
+- Carte mythique (Asc. 30) : Éclat inédit.
+- Grands coffres espacés après le niv. 50.
+- 5 étoiles selon la rareté (légendaire : 10).
+- Bilan : esquives séparées du ×50 du boss errant.

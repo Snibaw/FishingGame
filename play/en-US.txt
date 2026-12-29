@@ -1,8 +1,9 @@
-- Depth: leaderboard and titles use the max across all 4 worlds.
-- Golden Hand: enforced across all worlds and sailor packs.
-- Bathyscaphe: normal and Apex bosses count and save on load.
-- Gauntlet: bonuses removed, cleaner screen, leaderboard reset.
-- Dodges: blocked during boosts, leaderboard reset.
-- Gold > 9.2 Qi: caps removed.
-- Eclipse (W4): contrast, corona, ×2 badge.
-- Challenges: reward shown. W4 bosses reworked, no teleports.
+- Black nacre clamped to 0 min, zero-cost upgrades unlocked.
+- Rescue: missing the boss by 50 m summons the Skeleton Shark.
+- Bait: button to remove equipped bait with confirmation.
+- Share: fishing.snibaw.com link on the card and invite message.
+- Packs: bulk discounts ×10 (-40%) and ×100 (-93%).
+- New mythic card (Asc. 30): Unseen Gleam.
+- Big chests spaced exponentially after lv. 50.
+- 5-star mastery scaled by rarity (legendary: 10).
+- Summary: dodges separated from roaming boss ×50.
