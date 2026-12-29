@@ -66,7 +66,7 @@ class Mate {
 const boostSign = -1;
 
 /// « +12k or et +300 écailles ».
-String boostGains(Map<String, int> g) =>
+String boostGains(Map<String, num> g) =>
     tr('+${shortNumber(g['coin'] ?? 0)} or et +${shortNumber(g['scale'] ?? 0)} écailles', '+${shortNumber(g['coin'] ?? 0)} gold and +${shortNumber(g['scale'] ?? 0)} scales');
 
 typedef CrewInvite = ({String id, String name, String by, int level});
@@ -642,7 +642,7 @@ class Crew extends ChangeNotifier {
   bool boosted = false;
 
   /// Coup de pouce chez un équipier ([what] : « caisse » ou le nom d'un lieu). Renvoie ce que j'y gagne.
-  Future<Map<String, int>> boost(String name, String what) async {
+  Future<Map<String, num>> boost(String name, String what) async {
     await _ask('boost', {'name': name, 'what': what});
     boosted = true;
     final thanks = _player!.town.thankBoost();

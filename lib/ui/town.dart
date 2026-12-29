@@ -175,7 +175,7 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
       });
 
   void _collect(TownPlace t) {
-    final gains = <String, int>{};
+    final gains = <String, num>{};
     var doubled = false;
     for (var i = 0; i < t.since.length; i++) {
       final r = town.collect(t, i: i);
@@ -388,7 +388,7 @@ class _TownScreenState extends State<TownScreen> with SingleTickerProviderStateM
 }
 
 /// Fait voler les gains d'un lieu. Les fragments n'ont pas de compteur en haut : un message les annonce.
-void flyGains(BuildContext context, Offset from, Map<String, int> gains, {bool doubled = false}) {
+void flyGains(BuildContext context, Offset from, Map<String, num> gains, {bool doubled = false}) {
   if (gains.isEmpty) return;
   Feel.play(doubled ? Sfx.carteRare : Sfx.pieces);
   Feel.medium();
@@ -758,7 +758,7 @@ class _PlaceSheetState extends State<_PlaceSheet> {
         Place.quai => tr('Tes bateaux y accostent.', 'Your boats dock here.'),
       };
 
-  static Widget _price(List<(String, int)> parts) => Row(mainAxisSize: MainAxisSize.min, children: [
+  static Widget _price(List<(String, num)> parts) => Row(mainAxisSize: MainAxisSize.min, children: [
         for (final (icon, n) in parts)
           if (n > 0) ...[
             const SizedBox(width: 10),

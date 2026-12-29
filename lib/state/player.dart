@@ -773,7 +773,7 @@ class Player extends ChangeNotifier {
 
   /// Bilan du dernier cycle avant ascension.
   double lastCycleDepth = 0;
-  int lastCycleGold = 0;
+  double lastCycleGold = 0;
   int lastCycleBosses = 0;
   /// Défis qui viennent d'être tenus, avec leur rang avant et après l'ascension (vide : pas de défi).
   List<(Oath, int, int)> lastOathResults = const [];
@@ -792,7 +792,7 @@ class Player extends ChangeNotifier {
       collectBoat(b, save: false);
     }
     lastCycleDepth = cycleBestDepth.values.fold(0.0, max);
-    lastCycleGold = cycleGoldEarned >= Upgrade.maxSafeInt ? Upgrade.maxSafeInt : cycleGoldEarned.round();
+    lastCycleGold = _cappedGold(cycleGoldEarned);
     lastCycleBosses = bossesBeaten.length;
     lastAscensionStars = starsIfAscendNow;
     constellationStars = min(maxConstellationStars, constellationStars + lastAscensionStars);
@@ -3628,7 +3628,7 @@ class Player extends ChangeNotifier {
       haul.scales *= 2;
       haul.pearls *= 2;
     }
-    _addGold(haul.gold.round());
+    _addGold(_cappedGold(haul.gold));
     scales += (haul.scales * ascensionScaleMult).round();
     xp += (haul.xp * ascensionGoldMult * crew.xpMult).round();
     pearls += haul.pearls;
@@ -3646,7 +3646,7 @@ class Player extends ChangeNotifier {
     final chef = _fleetV('marin_chef_quai') / 100;
     if (chef > 0 && !all.isEmpty) {
       final g = all.gold * chef, sc = all.scales * chef, x = all.xp * chef;
-      _addGold(g.round());
+      _addGold(_cappedGold(g));
       scales += (sc * ascensionScaleMult).round();
       xp += (x * ascensionGoldMult * crew.xpMult).round();
       all.gold += g;
@@ -4328,7 +4328,7 @@ class Player extends ChangeNotifier {
       if (m != null) mascotLevels[m] = v as int;
     });
     lastCycleDepth = (j['lcDepth'] as num?)?.toDouble() ?? 0;
-    lastCycleGold = j['lcGold'] as int? ?? 0;
+    lastCycleGold = Upgrade.clampGold((j['lcGold'] as num?)?.toDouble() ?? 0);
     lastCycleBosses = j['lcBoss'] as int? ?? 0;
     oaths = _readOaths(j['oath']);
     nextOaths = _readOaths(j['oathNext']);

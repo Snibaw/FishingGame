@@ -201,7 +201,7 @@ class _BoostButton extends StatelessWidget {
           TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Annuler', 'Cancel'), style: panelText)),
         ]);
     if (what == null || !context.mounted) return;
-    Map<String, int>? thanks;
+    Map<String, num>? thanks;
     if (!await tryOnline(context, () async => thanks = await crew.boost(name, what)) || !context.mounted) return;
     Feel.play(Sfx.carteRare);
     await tell(context, tr('Merci !', 'Thank you!'), tr('Tu gagnes ${boostGains(thanks!)}.', 'You get ${boostGains(thanks!)}.'));

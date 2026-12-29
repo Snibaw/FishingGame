@@ -35,7 +35,7 @@ Future<void> showStatsSheet(BuildContext context, Player player, {int tab = 0}) 
   );
 }
 
-String _x(double m) => '×${m >= 100 ? shortNumber(m.round()) : m.toStringAsFixed(2).dec}';
+String _x(double m) => '×${m >= 100 ? shortNumber(m) : m.toStringAsFixed(2).dec}';
 String _pct(double p) => '+${p.round()}$pct';
 String _sec(double s) => '${s.toStringAsFixed(s % 1 == 0 ? 0 : 1).dec} s';
 

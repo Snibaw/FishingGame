@@ -86,7 +86,7 @@ class Town {
   }
 
   /// Or et écailles des 20 dernières plongées du cycle, par monde.
-  final Map<int, List<(int, int)>> recent = {};
+  final Map<int, List<(double, int)>> recent = {};
   static const recentSize = 20;
 
   static int _ms([DateTime? now]) => (now ?? DateTime.now()).millisecondsSinceEpoch;
@@ -95,7 +95,7 @@ class Town {
 
   void noteDive(int world, num gold, int scales) {
     final l = recent[world] ??= [];
-    l.add((gold >= Upgrade.maxSafeInt ? Upgrade.maxSafeInt : gold.round(), scales));
+    l.add((Upgrade.clampGold(gold.toDouble().roundToDouble()), scales));
     if (l.length > recentSize) l.removeAt(0);
   }
 
@@ -116,8 +116,8 @@ class Town {
   bool open(Place x) => x.ascensions > 0 ? p.ascensions >= x.ascensions : p.level >= x.level || p.ascensions > 0;
   bool has(Place x) => x.works ? places.containsKey(x) : open(x);
 
-  int priceOf(Place x) => _cap(x.price.toDouble() * p.worldCostMult);
-  static int _cap(double v) => v >= Upgrade.maxSafeInt ? Upgrade.maxSafeInt : v.round();
+  double priceOf(Place x) => _cap(x.price.toDouble() * p.worldCostMult);
+  static double _cap(double v) => Upgrade.clampGold(v.roundToDouble());
   bool canBuild(Place x) => x.works && open(x) && !has(x) && p.gold >= priceOf(x);
 
   void build(Place x, [DateTime? now]) {
@@ -128,7 +128,7 @@ class Town {
   }
 
   int get cap => TownUpgrade.capAt(p.ascensions);
-  int costOf(TownPlace t, TownUpgrade u) => _cap(u.costAt(t.place, t.level(u)) * p.worldCostMult);
+  double costOf(TownPlace t, TownUpgrade u) => _cap(u.costAt(t.place, t.level(u)) * p.worldCostMult);
   bool canUpgrade(TownPlace t, TownUpgrade u) {
     final lv = t.level(u);
     return lv < cap && p.gold >= costOf(t, u) && p.pearls >= u.pearlsAt(lv) && p.blackNacre >= u.nacreAt(lv);
@@ -279,14 +279,14 @@ class Town {
     if (id == _merchantFish && !merchantReady) merchantGot++;
   }
 
-  Map<String, int> get merchantPay => {
+  Map<String, num> get merchantPay => {
         'coin': _cap(diveGold * 2),
         'scale': (diveScales * 1.5).round(),
         'pearl': p.roadPearls(30),
       };
 
   /// Le marchand paie et reprend la mer.
-  Map<String, int> claimMerchant([DateTime? now]) {
+  Map<String, num> claimMerchant([DateTime? now]) {
     if (!merchantReady) return const {};
     final gains = merchantPay;
     _give(gains);
@@ -305,7 +305,7 @@ class Town {
   // --- Récolte ---
 
   /// Ce que donne un lieu (ou un seul casier) rempli à [f], avant le tirage de qualité.
-  Map<String, int> yieldOf(TownPlace t, double f) {
+  Map<String, num> yieldOf(TownPlace t, double f) {
     final m = mult(t), long = hours(t) / t.place.hours;
     // La nacre de la cale a ses propres compagnons (voir [Player.nacreRecord]).
     if (t.place != Place.cale) f *= p.companionPortMult;
@@ -319,7 +319,7 @@ class Town {
   }
 
   /// Vide un lieu (ou le casier [i]). [doubled] : la qualité a doublé la récolte.
-  ({Map<String, int> gains, bool doubled}) collect(TownPlace t, {int i = 0, DateTime? now, Random? rng}) {
+  ({Map<String, num> gains, bool doubled}) collect(TownPlace t, {int i = 0, DateTime? now, Random? rng}) {
     final f = fill(t, i, now);
     final gains = yieldOf(t, f)..removeWhere((_, n) => n <= 0);
     if (gains.isEmpty) return (gains: gains, doubled: false);
@@ -334,17 +334,17 @@ class Town {
     return (gains: gains, doubled: doubled);
   }
 
-  void _give(Map<String, int> gains) {
+  void _give(Map<String, num> gains) {
     p._addGold(gains['coin'] ?? 0);
-    p.scales += gains['scale'] ?? 0;
-    p.pearls += gains['pearl'] ?? 0;
-    p.blackNacre += gains['black_nacre'] ?? 0;
-    shards += gains['shard'] ?? 0;
+    p.scales += (gains['scale'] ?? 0).toInt();
+    p.pearls += (gains['pearl'] ?? 0).toInt();
+    p.blackNacre += (gains['black_nacre'] ?? 0).toInt();
+    shards += (gains['shard'] ?? 0).toInt();
   }
 
   // --- Coups de pouce ---
 
-  Map<String, int> _divePart(double share) {
+  Map<String, num> _divePart(double share) {
     final gains = {'coin': _cap(diveGold * share), 'scale': (diveScales * share).round()};
     _give(gains);
     p._changed();
@@ -353,7 +353,7 @@ class Town {
 
   /// Ce qu'un visiteur m'a laissé : une caisse (les gains rendus), ou un lieu qui avance ([Place] rendu).
   /// Un lieu que je n'ai pas devient une caisse.
-  ({Place? place, Map<String, int> gains}) receiveBoost(String what, [DateTime? now]) {
+  ({Place? place, Map<String, num> gains}) receiveBoost(String what, [DateTime? now]) {
     final t = places.values.where((t) => t.place.name == what).firstOrNull;
     if (t == null) return (place: null, gains: _divePart(boostCrate));
     for (var i = 0; i < t.since.length; i++) {
@@ -365,7 +365,7 @@ class Town {
   }
 
   /// Le merci pour le coup de pouce donné chez un ami.
-  Map<String, int> thankBoost() => _divePart(boostThanks);
+  Map<String, num> thankBoost() => _divePart(boostThanks);
 
   // --- Criée ---
 
@@ -407,10 +407,10 @@ class Town {
 
   Duration nextOrderIn([DateTime? now]) => Duration(milliseconds: max(0, _orderSince + _orderMs - _ms(now)));
 
-  int orderGold(FishOrder o) => _cap(diveGold * o.share * mult(places[Place.criee]!));
+  double orderGold(FishOrder o) => _cap(diveGold * o.share * mult(places[Place.criee]!));
   bool canDeliver(FishOrder o) => (crates[o.zone] ?? 0) >= o.count;
 
-  ({Map<String, int> gains, bool doubled})? deliver(FishOrder o, {Random? rng, DateTime? now}) {
+  ({Map<String, num> gains, bool doubled})? deliver(FishOrder o, {Random? rng, DateTime? now}) {
     final t = places[Place.criee];
     if (t == null || !orders.contains(o) || !canDeliver(o)) return null;
     refreshOrders(now: now);
@@ -689,7 +689,7 @@ class Town {
       _merchantNext = next.toInt();
     }
     map('r').forEach((k, v) {
-      recent[int.parse(k)] = [for (final e in list(v).whereType<List<dynamic>>()) ((e[0] as num).toInt(), (e[1] as num).toInt())];
+      recent[int.parse(k)] = [for (final e in list(v).whereType<List<dynamic>>()) (Upgrade.clampGold((e[0] as num).toDouble()), (e[1] as num).toInt())];
     });
   }
 }

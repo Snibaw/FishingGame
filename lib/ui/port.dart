@@ -827,7 +827,7 @@ void flyHaul(BuildContext context, IdleHaul haul, Player player) {
   final box = context.findRenderObject() as RenderBox?;
   final from = box == null ? Offset.zero : box.localToGlobal(box.size.center(Offset.zero));
   final gains = {
-    'coin': haul.gold.round(),
+    'coin': haul.gold,
     'scale': (haul.scales * player.ascensionScaleMult).round(),
   };
   Wallet.hold(gains);
