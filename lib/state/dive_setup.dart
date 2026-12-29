@@ -198,10 +198,11 @@ extension DiveSetup on Player {
       case null:
         break;
     }
-    // La vitesse de descente est plafonnée : ce qui dépasse devient un peu d'or.
+    // La vitesse de descente est plafonnée (×3 dans La fosse infinie) : ce qui dépasse devient un peu d'or.
     final descMult = 1 + cb.descentPct / 100;
-    final wish = DiveStats.sinkerSpeed(levelOf(Upgrade.plomb)) * fx.descentMult * (1 + 0.03 * currentRodOvercharge) * descMult;
-    final cap = DiveStats.maxDescentSpeed + st.leadOvercharge * 0.4;
+    final pitSinkerMult = inPit ? 2.8 : 1.0;
+    final wish = DiveStats.sinkerSpeed(levelOf(Upgrade.plomb)) * pitSinkerMult * fx.descentMult * (1 + 0.03 * currentRodOvercharge) * descMult;
+    final cap = (inPit ? DiveStats.maxDescentSpeed * 3 : DiveStats.maxDescentSpeed) + st.leadOvercharge * 0.4;
     if (wish > cap) sell *= 1 + min(1.0, 0.25 * (wish / cap - 1));
     fx.masteredVariants = {
       for (final e in bestiary.entries)
@@ -223,7 +224,8 @@ extension DiveSetup on Player {
       diveTime: (st.diveTime + bonusAir) * airMult * (oaths.contains(Oath.souffleCourt) ? Oath.airMult : 1),
       gameSpeed: oaths.contains(Oath.plein) ? Oath.speed : 1,
       // L'Explorateur passe au-dessus du plafond : c'est sa règle.
-      descentSpeed: min(cap, st.descentSpeed * descMult) * (voie == Voie.explorateur ? Voie.explorerSpeed : 1),
+      descentSpeed: min(cap, inPit ? wish : st.descentSpeed * descMult) * (voie == Voie.explorateur ? Voie.explorerSpeed : 1),
+      pitMode: inPit,
       lightRadius: st.lightRadius * (activeCurses.contains(Curse.nuitNoire) ? 0.45 : 1),
       sellMultiplier: sell,
       cards: fx,

@@ -1962,6 +1962,11 @@ class DiveGame extends FlameGame {
         f.comboCounted = true;
         if (!_speedBoosted) _addCombo(f);
       }
+      // Impossible de louper un boss : si l'hameçon passe à sa hauteur sans l'avoir touché, le combat s'engage automatiquement.
+      if (stats.helpBoss == null && f.s.boss && !f.wanderer && _boss == null && _shark < 0 && !caughtFish.any((x) => x.s.boss) && f.y < hookY) {
+        _hookFish(f);
+        return;
+      }
       // Rescousse : si le joueur passe 50 m sous le boss sans l'attraper, le requin squelette avale l'hameçon.
       if (stats.helpBoss != null && f.s.boss && _boss == null && _shark < 0 && !caughtFish.any((x) => x.s.boss) && f.y < hookY) {
         Sprites.loadShark();
@@ -2109,11 +2114,22 @@ class DiveGame extends FlameGame {
     if (pool.isEmpty && inAbyss) {
       pool = allSpecies.where((s) => !s.boss && s.world == realm && s.minDepth >= abyssDepth).toList();
     }
+    if (stats.pitMode) {
+      for (final s in allSpecies) {
+        if (!s.boss && s.world == realm && s.rarity == Rarity.legendaire && !pool.contains(s)) {
+          pool.add(s);
+        }
+      }
+    }
     if (pool.isEmpty) return null;
     // Les appâts favorisent les raretés ou une espèce précise.
     final fx = stats.cards;
     double weight(Species s) =>
-        s.rarity.weight * (s.rarity.index >= Rarity.rare.index ? fx.rareWeight : 1) * (s.id == fx.favoredSpecies ? fx.favoredWeight : 1) * (s.id == fx.wanted ? 1.5 : 1);
+        s.rarity.weight *
+        (s.rarity.index >= Rarity.rare.index ? fx.rareWeight : 1) *
+        (stats.pitMode && s.rarity == Rarity.legendaire ? 3.5 : 1) *
+        (s.id == fx.favoredSpecies ? fx.favoredWeight : 1) *
+        (s.id == fx.wanted ? 1.5 : 1);
     final total = pool.fold<double>(0, (a, s) => a + weight(s));
     var r = rng.nextDouble() * total;
     for (final c in pool) {

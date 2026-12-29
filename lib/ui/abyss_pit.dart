@@ -47,8 +47,12 @@ Future<void> showAbyssPit(BuildContext context, Player player) async {
     final ladder = bossLadderOf(w);
     final boss = ladder[(stage - 1) % ladder.length];
     final anomaly = PitAnomaly.values[rng.nextInt(PitAnomaly.values.length)];
-    // Boss Apex dès le Palier 1, puis mode Cauchemar (+8 % vitesse/palier dès le Palier 4).
-    final nightmareMult = stage >= 4 ? (1.0 + (stage - 3) * 0.08).clamp(1.0, 1.8) : 1.0;
+    // Paliers 1–4 : Normal · Paliers 5–8 : Apex · Paliers 9+ : Extrême (+8 % vitesse par palier).
+    final isExtreme = stage >= 9 || (nextApexGamble && stage >= 5);
+    final isApex = isExtreme || stage >= 5 || nextApexGamble;
+    final extremeMult = isExtreme
+        ? (1.0 + max(1, stage - 8) * 0.08 + (nextApexGamble && stage < 9 ? 0.07 : 0.0)).clamp(1.08, 1.8)
+        : 1.0;
     final gambleMult = nextApexGamble ? 2.5 : 1.0;
     nextApexGamble = false;
 
@@ -58,7 +62,8 @@ Future<void> showAbyssPit(BuildContext context, Player player) async {
       depth: depth,
       worldName: Player.worldNames[w],
       anomaly: anomaly,
-      nightmareMult: nightmareMult,
+      isApex: isApex,
+      extremeMult: extremeMult,
       bossName: boss.name,
     );
     if (go != true || !context.mounted) {
@@ -88,11 +93,12 @@ Future<void> showAbyssPit(BuildContext context, Player player) async {
       ..bubblePity = nextGuaranteedEpic ? base.cards.pityMax : base.cards.bubblePity;
     nextGuaranteedEpic = false;
 
-    // 1) Traversée des 500 m avec l'anomalie active : toutes les prises alimentent le butin de la Fosse !
+    // 1) Traversée des 500 m avec anomalie + poissons légendaires : toutes les prises alimentent le butin !
     final startD = ((stage - 1) * 500 % 3500).toDouble();
     final traverseStats = base.copyWith(
       world: w,
-      apexMode: true,
+      apexMode: isApex,
+      pitMode: true,
       abyssOpen: true,
       startDepth: startD,
       diveTime: max(10.0, (base.diveTime + extraAir) * pressureAirMult * (anomaly == PitAnomaly.pressionAbyssale ? 0.8 : 1.0)),
@@ -126,11 +132,12 @@ Future<void> showAbyssPit(BuildContext context, Player player) async {
 
     if (!context.mounted) break;
 
-    // 2) Boss Gardien du palier : Apex dès le Palier 1, puis Cauchemar (+8 %/palier dès le Palier 4) !
+    // 2) Boss Gardien du palier : Normal (1–4) → Apex (5–8) → Extrême (9+) !
     final bossStats = base.copyWith(
       world: w,
-      apexMode: true,
-      bossSpeedMult: nightmareMult,
+      apexMode: isApex,
+      bossSpeedMult: extremeMult,
+      pitMode: true,
       abyssOpen: true,
       diveTime: max(12.0, (base.diveTime + extraAir) * pressureAirMult),
       descentSpeed: base.descentSpeed * extraDescent,
@@ -152,12 +159,12 @@ Future<void> showAbyssPit(BuildContext context, Player player) async {
     }
 
     // Récompense du palier (croissante sans plafond, alimente l'or de la Canne de la Fosse).
-    final mult = (1.0 + stage * 0.55) * gambleMult * nightmareMult * 1.5;
+    final mult = (1.0 + stage * 0.55) * gambleMult * extremeMult * (isApex ? 1.5 : 1.0);
     final baseGoldRef = max(500000.0, max(player.gold5 * 0.35, player.cycleBestGold[3] * 10.0));
     final stageGold = baseGoldRef * mult;
     final stageScales = (max(800, player.cycleBestScales[3]) * 0.5 * mult).round();
     final stagePearls = (100 * stage * player.ascensionScaleMult).round();
-    final stageNacre = (max(8, player.nacreRecord(30) ~/ 20) * (nacreDouble ? 2 : 1) * 2);
+    final stageNacre = (max(8, player.nacreRecord(30) ~/ 20) * (nacreDouble ? 2 : 1) * (isApex ? 2 : 1));
     bankGold += stageGold;
     bankScales += stageScales;
     bankPearls += stagePearls;
@@ -225,7 +232,8 @@ Future<bool?> _pitStageCard(
   required int depth,
   required String worldName,
   required PitAnomaly anomaly,
-  required double nightmareMult,
+  required bool isApex,
+  required double extremeMult,
   required String bossName,
 }) =>
     showDialog<bool>(
@@ -276,10 +284,12 @@ Future<bool?> _pitStageCard(
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    nightmareMult > 1.0
-                        ? tr('Boss Cauchemar (+${((nightmareMult - 1) * 100).round()} %) : $bossName',
-                            'Nightmare Boss (+${((nightmareMult - 1) * 100).round()}%): $bossName')
-                        : tr('Boss Apex : $bossName', 'Apex Boss: $bossName'),
+                    extremeMult > 1.0
+                        ? tr('Boss Extrême (+${((extremeMult - 1) * 100).round()} %) : $bossName',
+                            'Extreme Boss (+${((extremeMult - 1) * 100).round()}%): $bossName')
+                        : isApex
+                            ? tr('Boss Apex : $bossName', 'Apex Boss: $bossName')
+                            : tr('Boss : $bossName', 'Boss: $bossName'),
                     style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 13),
                   ),
                 ),

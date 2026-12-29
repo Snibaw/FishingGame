@@ -176,19 +176,20 @@ class DiveBoosts {
     return m * ppm;
   }
 
-  /// Jusqu'où poser une rencontre : jamais au-delà du prochain boss à battre.
+  /// Jusqu'où poser une rencontre : jamais dans les 50 m avant le prochain boss à battre.
   double _clearOfBoss(double now) {
     var m = _limitFrom(now);
     if (g.stats.cards.bosses) {
       final beaten = g.stats.apexMode ? g.stats.apexBossesBeaten : g.stats.cards.bossesBeaten;
       for (final b in g._realmBosses) {
+        if (b.minDepth >= abyssDepth && !g.stats.abyssOpen) continue;
         if (b.minDepth > now && !beaten.contains(b.id) && !g._bossSpawned.contains(b.id)) {
-          m = min(m, (b.minDepth - g._bossLead - 4) * ppm);
+          m = min(m, (b.minDepth - 50) * ppm);
           break;
         }
       }
     }
-    if (g.stats.wandererId != null && !g._wandererDone && g.stats.wandererDepth > now) m = min(m, (g.stats.wandererDepth - 2) * ppm);
+    if (g.stats.wandererId != null && !g._wandererDone && g.stats.wandererDepth > now) m = min(m, (g.stats.wandererDepth - 50) * ppm);
     return m;
   }
 
@@ -350,7 +351,22 @@ class DiveBoosts {
   /// Fondu des poissons vers l'arrière-plan.
   double calm = 0;
 
-  bool get _bossNear => g._alertT >= 0 || g.fishes.any((f) => f.s.boss && !g.caughtFish.contains(f));
+  bool get _bossWithin50m {
+    if (!g.stats.cards.bosses) return false;
+    final cur = g.hookY / ppm;
+    final beaten = g.stats.apexMode ? g.stats.apexBossesBeaten : g.stats.cards.bossesBeaten;
+    for (final b in g._realmBosses) {
+      if (b.minDepth >= abyssDepth && !g.stats.abyssOpen) continue;
+      if (beaten.contains(b.id)) continue;
+      if (b.minDepth >= cur - 5 && b.minDepth - cur <= 50) return true;
+    }
+    if (g.stats.wandererId != null && !g._wandererDone && g.stats.wandererDepth >= cur - 5 && g.stats.wandererDepth - cur <= 50) {
+      return true;
+    }
+    return false;
+  }
+
+  bool get _bossNear => g._alertT >= 0 || _bossWithin50m || g.fishes.any((f) => f.s.boss && !g.caughtFish.contains(f));
 
   /// Un doigt bouge : dans l'orbite d'un trou noir, on compte ses tours où qu'il soit sur l'écran. À plusieurs,
   /// celui qui a le plus tourné l'emporte : les tours ne s'additionnent pas.

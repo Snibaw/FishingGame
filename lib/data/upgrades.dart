@@ -245,6 +245,7 @@ class DiveStats {
     this.curses = const {},
     this.apexMode = false,
     this.bossSpeedMult = 1.0,
+    this.pitMode = false,
     this.apexBossesBeaten = const {},
     this.mascot,
     this.mascotLevel = 0,
@@ -285,6 +286,7 @@ class DiveStats {
     Set<String>? curses,
     bool? apexMode,
     double? bossSpeedMult,
+    bool? pitMode,
     Set<String>? apexBossesBeaten,
     String? mascot,
     int? mascotLevel,
@@ -324,6 +326,7 @@ class DiveStats {
         curses: curses ?? this.curses,
         apexMode: apexMode ?? this.apexMode,
         bossSpeedMult: bossSpeedMult ?? this.bossSpeedMult,
+        pitMode: pitMode ?? this.pitMode,
         apexBossesBeaten: apexBossesBeaten ?? this.apexBossesBeaten,
         mascot: mascot ?? this.mascot,
         mascotLevel: mascotLevel ?? this.mascotLevel,
@@ -383,8 +386,10 @@ class DiveStats {
   /// Malédictions actives, mode Boss Apex et mascotte.
   final Set<String> curses;
   final bool apexMode;
-  /// Accélération des boss au-delà d'Apex dans La fosse infinie (mode Cauchemar dès le palier 4).
+  /// Accélération des boss au-delà d'Apex dans La fosse infinie (mode Extrême dès le palier 9).
   final double bossSpeedMult;
+  /// Vrai pendant une traversée de La fosse infinie (légendaires actifs et Plomb ×3).
+  final bool pitMode;
   final Set<String> apexBossesBeaten;
   final String? mascot;
   final int mascotLevel;
