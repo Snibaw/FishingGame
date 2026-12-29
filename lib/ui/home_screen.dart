@@ -577,7 +577,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       for (final h in [...outcome.catches, ...extra])
         (() {
           final cnt = player.bestiary[h.species.id]?.count ?? 0;
-          final isMaxMastery = h.species.boss ? cnt >= 10 : player.masteryVariantOf(h.species.id) > 1;
+          final isMaxMastery = masteryStars(h.species, cnt) >= masteryStepsOf(h.species).length;
           final starMasterMult = isMaxMastery ? 1 + fx.masteryMaxBonus : 1.0;
           final bossEcho = h.species.boss && fx.bossEchoChance > 0 && _rng.nextDouble() < fx.bossEchoChance ? 2.0 : 1.0;
           final dblMut = h.mutation != Mutation.aucune && fx.doubleMutChance > 0 && _rng.nextDouble() < fx.doubleMutChance ? 2.0 : 1.0;

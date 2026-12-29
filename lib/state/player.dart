@@ -2417,7 +2417,7 @@ class Player extends ChangeNotifier {
   /// Étoiles de constellations bonus gagnées par les exploits de fin de jeu (au-delà des 100 ★ d'ascension).
   int get bonusConstellationStars {
     var b = 0;
-    final totalBossStars = bossStars.values.fold<int>(0, (a, v) => a + v.length);
+    final totalBossStars = bossStars.values.fold<int>(0, (a, v) => a + (v & 1) + ((v >> 1) & 1) + ((v >> 2) & 1));
     b += totalBossStars ~/ 10; // +1 ★ toutes les 10 étoiles de boss
     b += bathyscapheStage * 5; // +5 ★ par palier de Bathyscaphe
     for (final r in oathRanks.values) {
