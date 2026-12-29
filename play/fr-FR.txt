@@ -2,4 +2,4 @@
 - Forge des Reliques (Bathyscaphe niv. 5) : 3 pièces permanentes et Jetons de Forge.
 - 28 nouvelles cartes, 3 decks sauvegardables (30 cartes max).
 - Défilé des boss en mode Apex et étoiles bonus de Constellations.
-- Classement de la Plongée de la semaine, équipages sur candidature, bouton Tout acheter et boss immanquables.
+- Classement de la Plongée de la semaine, équipages sur candidature et bouton Tout acheter.

@@ -4895,6 +4895,18 @@ class Player extends ChangeNotifier {
     });
     world = j['world'] as int? ?? 0;
     if (world < 0 || (world >= playableWorlds && !(world == pitWorld && pitUnlocked))) world = 0;
+    // Éclat inédit passe à l'ascension 40 : retirée à tous ceux qui ne l'ont pas encore atteinte.
+    if (ascensions < 40 && cards.remove('eclat_inedit')) {
+      equippedCards.remove('eclat_inedit');
+      for (final d in savedDecks) {
+        d.remove('eclat_inedit');
+      }
+      cardLevels.remove('eclat_inedit');
+      cardCopies.remove('eclat_inedit');
+      disabledCards.remove('eclat_inedit');
+      if (equippedPower == 'eclat_inedit') equippedPower = null;
+      if (equippedPower2 == 'eclat_inedit') equippedPower2 = null;
+    }
     // L'hameçon a été retiré : on rembourse ce qu'il a coûté.
     final hook = upgrades.remove(Upgrade.hamecon) ?? 0;
     for (var i = 0; i < hook; i++) {

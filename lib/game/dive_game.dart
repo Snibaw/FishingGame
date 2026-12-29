@@ -1962,8 +1962,8 @@ class DiveGame extends FlameGame {
         f.comboCounted = true;
         if (!_speedBoosted) _addCombo(f);
       }
-      // Impossible de louper un boss : si l'hameçon passe à sa hauteur sans l'avoir touché, le combat s'engage automatiquement.
-      if (!hookLocked && stats.helpBoss == null && f.s.boss && !f.wanderer && _boss == null && _shark < 0 && !caughtFish.any((x) => x.s.boss) && f.y < hookY) {
+      // Fosse infinie uniquement : impossible de louper le boss du palier.
+      if (stats.pitMode && !hookLocked && stats.helpBoss == null && f.s.boss && !f.wanderer && _boss == null && _shark < 0 && !caughtFish.any((x) => x.s.boss) && f.y < hookY) {
         _hookFish(f);
         return;
       }

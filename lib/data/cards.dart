@@ -258,11 +258,11 @@ const List<CardDef> allCards = [
     Tr('Dans le filet, chaque poisson a 25 % de chance de recevoir une mutation et 25 % de chance de recevoir une variante, s\'il n\'en a pas déjà.', 'In the net, each fish has a 25% chance to gain a mutation and a 25% chance to gain a variant, if it has none yet.'),
   ], v: [0, 25, 25], w: [0, 0, 25], minAscension: 20),
 
-  // Carte mythique d'ascension 30 : pendant 10 s, toutes les variantes/mutations des poissons sont des nouveautés.
+  // Carte mythique d'ascension 40 : pendant 10 s, toutes les variantes/mutations des poissons sont des nouveautés.
   CardDef('eclat_inedit', Tr('Éclat inédit', 'Unseen Gleam'), CardFamily.pouvoir, CardRarity.mythique,
       Tr('Pendant {v} s, toutes les variantes et mutations sur les espèces sont nouvelles (non encore découvertes).',
           'For {v} s, every variant and mutation on species is a new one you have not discovered yet.'),
-      v: [10, 12, 15], uses: [1, 1, 2], delay: 75, minAscension: 30),
+      v: [10, 12, 15], uses: [1, 1, 2], delay: 75, minAscension: 40),
 
   // --- Marins : pêche de la flotte ---
   CardDef('marin_mousse', Tr('Le mousse', 'The Cabin Boy'), CardFamily.marin, CardRarity.commune,

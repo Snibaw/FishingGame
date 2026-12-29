@@ -176,7 +176,7 @@ class DiveBoosts {
     return m * ppm;
   }
 
-  /// Jusqu'où poser une rencontre : jamais dans les 50 m avant le prochain boss à battre.
+  /// Jusqu'où poser une rencontre : jamais au-delà du prochain boss à battre (50 m dans La fosse infinie).
   double _clearOfBoss(double now) {
     var m = _limitFrom(now);
     if (g.stats.cards.bosses) {
@@ -184,12 +184,14 @@ class DiveBoosts {
       for (final b in g._realmBosses) {
         if (b.minDepth >= abyssDepth && !g.stats.abyssOpen) continue;
         if (b.minDepth > now && !beaten.contains(b.id) && !g._bossSpawned.contains(b.id)) {
-          m = min(m, (b.minDepth - 50) * ppm);
+          m = min(m, (b.minDepth - (g.stats.pitMode ? 50 : g._bossLead + 4)) * ppm);
           break;
         }
       }
     }
-    if (g.stats.wandererId != null && !g._wandererDone && g.stats.wandererDepth > now) m = min(m, (g.stats.wandererDepth - 50) * ppm);
+    if (g.stats.wandererId != null && !g._wandererDone && g.stats.wandererDepth > now) {
+      m = min(m, (g.stats.wandererDepth - (g.stats.pitMode ? 50 : 2)) * ppm);
+    }
     return m;
   }
 
@@ -352,7 +354,7 @@ class DiveBoosts {
   double calm = 0;
 
   bool get _bossWithin50m {
-    if (!g.stats.cards.bosses) return false;
+    if (!g.stats.pitMode || !g.stats.cards.bosses) return false;
     final cur = g.hookY / ppm;
     final beaten = g.stats.apexMode ? g.stats.apexBossesBeaten : g.stats.cards.bossesBeaten;
     for (final b in g._realmBosses) {
