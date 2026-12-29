@@ -142,7 +142,7 @@ test('visites : le port public d\'un joueur, ouvert, fermé ou effacé', async (
 
 test('changer de pseudo, se déconnecter, tout supprimer', async () => {
   const p = await call('POST', 'register', { name: 'Avant' });
-  await put(p.token, 0, { scores: { rank_combo: 7 } });
+  await put(p.token, 0, { scores: { rank_combo_v2: 7 } });
   assert.equal((await call('POST', 'rename', { token: p.token, name: 'marin' })).status, 409);
   assert.equal((await call('POST', 'rename', { token: p.token, name: 'Après' })).name, 'Après');
   const q = await call('POST', 'login', { code: p.code });
@@ -151,7 +151,7 @@ test('changer de pseudo, se déconnecter, tout supprimer', async () => {
   assert.equal((await call('DELETE', 'account', { token: p.token })).ok, true);
   assert.equal((await call('GET', 'save', { token: p.token })).status, 401);
   assert.equal((await call('POST', 'login', { code: p.code })).status, 404);
-  assert.equal((await call('GET', 'boards')).boards.rank_combo.rows.length, 0);
+  assert.equal((await call('GET', 'boards')).boards.rank_combo_v2.rows.length, 0);
 });
 
 test('Google : créer, retrouver, relier, délier', async () => {
@@ -350,8 +350,8 @@ test('cadeaux : la liaison d\'équipage prévient tant qu\'un message attend', a
 
 test('banni : plus aucune interaction avec le serveur pour préserver le quota', async () => {
   const p = await call('POST', 'register', { name: 'Vaurien' });
-  await put(p.token, 0, { scores: { rank_combo: 99_999 }, town: { a: 1 } });
-  const listed = async () => (await call('GET', 'boards')).boards.rank_combo.rows.some((r) => r.name === 'Vaurien');
+  await put(p.token, 0, { scores: { rank_combo_v2: 99_999 }, town: { a: 1 } });
+  const listed = async () => (await call('GET', 'boards')).boards.rank_combo_v2.rows.some((r) => r.name === 'Vaurien');
   assert.ok(await listed());
   execFileSync(wrangler, ['d1', 'execute', 'DB', '--local', '--persist-to', state, '--command', "UPDATE players SET banned = 1 WHERE name_key = 'vaurien'"], { cwd });
   assert.equal((await call('POST', 'request', { token: p.token, message: 'encore moi' })).status, 403);

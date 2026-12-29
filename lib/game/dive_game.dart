@@ -732,6 +732,8 @@ class DiveGame extends FlameGame {
   double turboTail = 0, _turboPace = 0;
   static const turboTailTime = 0.9;
   bool get _ghost => _powerOn('turbo') || turboTail > 0;
+  /// Pendant un boost de vitesse (turbo, pilote auto, élan/courant/lave/grotte, descente rapide), les esquives ne comptent pas.
+  bool get _speedBoosted => _ghost || _powerOn('pilote_auto') || boosts.busy || boosts.speedMult > 1.01 || _fastDropT < _fastDropDur;
   Offset get powerButton => Offset(size.x - 44, size.y * 0.64);
   Offset powerButtonOf(int i) => Offset(size.x - 44, size.y * 0.64 - i * (powerRadius * 2 + 18));
   Offset get cutButton => Offset(44, size.y * 0.64);
@@ -1938,10 +1940,10 @@ class DiveGame extends FlameGame {
       if (f.swarm?.school ?? false) continue;
       // Descente accélérée : seuls un boss ou une rareté annoncée se touchent encore.
       if (boosts.busy && !f.s.boss && !f.isAnnounced) continue;
-      // Combo d'esquive : un poisson frôlé puis dépassé sans le toucher.
+      // Combo d'esquive : un poisson frôlé puis dépassé sans le toucher (jamais pendant un boost de vitesse).
       if (f.grazed && !f.touched && !f.comboCounted && f.y + f.h < hookY - 8) {
         f.comboCounted = true;
-        _addCombo(f);
+        if (!_speedBoosted) _addCombo(f);
       }
       if ((f.y - hookY).abs() > 120) {
         f.tapping = false;
@@ -1953,8 +1955,8 @@ class DiveGame extends FlameGame {
         _hookFish(f);
         break;
       }
-      // En mode fantôme (turbo), on traverse tout : pas d'esquive qui compte.
-      if (!_ghost && ex * ex + ey * ey < 3.2) f.grazed = true;
+      // En boost de vitesse (turbo, pilote auto, élan/courant/lave/grotte…), aucune esquive ne compte.
+      if (!_speedBoosted && ex * ex + ey * ey < 3.2) f.grazed = true;
       final big = _powerOn('gros_hamecon');
       final sticky = slots.where((p) => p.id == 'hamecon_collant' && p.timer > 0).firstOrNull;
       // La bouche d'un boss est plus grande, à sa taille.
@@ -3279,6 +3281,7 @@ class DiveGame extends FlameGame {
   }
 
   void _addCombo(SwimmingFish f) {
+    if (_speedBoosted) return;
     perfectDodges++;
     comboCount++;
     bestCombo = max(bestCombo, comboCount);

@@ -20,11 +20,11 @@ const BOARDS = {
   rank_dive: MAX_BIG,
   rank_species: 100000,
   rank_size: 10000000,
-  rank_combo: 100000,
+  rank_combo_v2: 100000,
   ascension: 100000,
   rank_level: 1000000,
   rank_boss: 1000,
-  rank_gauntlet: 1000,
+  rank_gauntlet_v2: 1000,
   rank_worlds: 8,
   rank_bubble: 1000000,
 };

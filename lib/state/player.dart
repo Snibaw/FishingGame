@@ -210,7 +210,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 36;
+  static const saveFormat = 37;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -887,9 +887,13 @@ class Player extends ChangeNotifier {
 
   // --- Défilé des boss ---
 
-  /// Plus long défilé réussi dans chaque monde.
+  /// Plus long défilé réussi dans chaque monde (historique, pour les skins et perles de record).
   final Map<int, int> gauntletBest = {};
   int get gauntletScore => gauntletBest.values.fold(0, (a, b) => a + b);
+
+  /// Plus long défilé réussi depuis la remise à zéro du classement (sans bonus entre les boss).
+  final Map<int, int> gauntletBoardBest = {};
+  int get gauntletBoardScore => gauntletBoardBest.values.fold(0, (a, b) => a + b);
 
   /// Les boss du défilé : ceux déjà rencontrés dans ce monde, dans l'ordre.
   List<Species> gauntletLadder(int w) => [for (final b in bossLadderOf(w)) if (bossStars.containsKey(b.id)) b];
@@ -914,6 +918,7 @@ class Player extends ChangeNotifier {
     final record = wins > (gauntletBest[w] ?? 0);
     final gains = gauntletReward(w, boss, record: record);
     if (record) gauntletBest[w] = wins;
+    if (wins > (gauntletBoardBest[w] ?? 0)) gauntletBoardBest[w] = wins;
     final here = world;
     world = w;
     _addGold(gains['coin'] ?? 0);
@@ -1744,6 +1749,8 @@ class Player extends ChangeNotifier {
   // --- Records (écran Classements) ---
   double totalGoldEarned = 0, maxGoldHeld = 0, bestDiveGold = 0;
   int bestCombo = 0;
+  /// Meilleur combo depuis la remise à zéro du classement (sans esquives pendant un boost de vitesse).
+  int comboBoardBest = 0;
   double biggestFishCm = 0;
   String? biggestFishId;
 
@@ -1914,7 +1921,8 @@ class Player extends ChangeNotifier {
     totalChests += chests;
     if (bestDiveGold > 0 && diveGold > bestDiveGold) broken.add(('rank_dive', tr('Meilleure plongée', 'Best dive'), tr('${_shortAmt(diveGold)} or', '${_shortAmt(diveGold)} gold')));
     bestDiveGold = max(bestDiveGold, diveGold);
-    if (this.bestCombo > 0 && bestCombo > this.bestCombo) broken.add(('rank_combo', tr('Meilleur combo', 'Best combo'), '×$bestCombo'));
+    if (comboBoardBest > 0 && bestCombo > comboBoardBest) broken.add(('rank_combo', tr('Meilleur combo', 'Best combo'), '×$bestCombo'));
+    comboBoardBest = max(comboBoardBest, bestCombo);
     this.bestCombo = max(this.bestCombo, bestCombo);
     final biggestBefore = biggestFishCm;
     for (final c in catches) {
@@ -4043,6 +4051,8 @@ class Player extends ChangeNotifier {
         'voie': voie?.name,
         'voieNext': nextVoie?.name,
         'gauntlet': {for (final e in gauntletBest.entries) '${e.key}': e.value},
+        'gauntletV2': {for (final e in gauntletBoardBest.entries) '${e.key}': e.value},
+        'comboV2': comboBoardBest,
         'oathRanks': {for (final e in oathRanks.entries) e.key.name: e.value},
         'oathCycles': oathCycles,
         'oathAll': allOathsLevel,
@@ -4354,6 +4364,12 @@ class Player extends ChangeNotifier {
       final w = int.tryParse(k);
       if (w != null && v is num) gauntletBest[w] = v.toInt();
     });
+    gauntletBoardBest.clear();
+    (j['gauntletV2'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
+      final w = int.tryParse(k);
+      if (w != null && v is num) gauntletBoardBest[w] = v.toInt();
+    });
+    comboBoardBest = (j['comboV2'] as num?)?.toInt() ?? 0;
     if (startDepthForbidden) startDepth = 0;
     oathLegacy.clear();
     oathRanks.clear();

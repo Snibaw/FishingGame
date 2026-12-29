@@ -1436,10 +1436,12 @@ Future<void> showRecordsSheet(BuildContext context, Player player) {
 
 /// Une catégorie de classement : icône, nom, score du joueur (valeur pour trier, texte affiché).
 class _Board {
-  const _Board(this.icon, this.title, this.value, this.text, this.unit, {String? art}) : art = art ?? icon;
+  const _Board(this.icon, this.title, this.value, this.text, this.unit, {String? art, String? board})
+      : art = art ?? icon,
+        board = board ?? icon;
 
-  /// [icon] nomme le classement chez le serveur ; [art] est son image.
-  final String icon, title, text, unit, art;
+  /// [board] nomme le classement chez le serveur ; [icon] et [art] sont ses images.
+  final String icon, board, title, text, unit, art;
   final double value;
 }
 
@@ -1472,7 +1474,7 @@ class _LeaderboardState extends State<_Leaderboard> {
     _src.addListener(_onGames);
     // Rien n'est envoyé à l'ouverture. On recharge seulement si le classement a plus d'une minute :
     // l'onglet regardé d'abord, puis les autres en fond.
-    _src.openBoards(_boards[_cat].icon);
+    _src.openBoards(_boards[_cat].board);
     _clock = Timer.periodic(const Duration(seconds: 20), (_) => _onGames());
   }
 
@@ -1505,12 +1507,12 @@ class _LeaderboardState extends State<_Leaderboard> {
       // Espèces et variantes : chaque espèce découverte, plus chaque variante trouvée.
       _Board('rank_species', tr('Espèces et variantes', 'Species and variants'), p.speciesAndVariants.toDouble(), _short(p.speciesAndVariants), tr('trouvailles', 'finds')),
       _Board('rank_size', tr('Plus gros poisson', 'Biggest fish'), p.biggestFishCm, _short(p.biggestFishCm.round()), 'cm'),
-      _Board('rank_combo', 'Combo', p.bestCombo.toDouble(), _short(p.bestCombo), tr('esquives', 'dodges')),
+      _Board('rank_combo', 'Combo', p.comboBoardBest.toDouble(), _short(p.comboBoardBest), tr('esquives', 'dodges'), board: 'rank_combo_v2'),
       _Board('ascension', 'Ascensions', p.ascensions.toDouble(), _short(p.ascensions), p.ascensions > 1 ? 'ascensions' : 'ascension'),
       _Board('rank_level', tr('Niveau maximum', 'Highest level'), (p.bestAscensionLevel > p.level ? p.bestAscensionLevel : p.level).toDouble(),
           _short(p.bestAscensionLevel > p.level ? p.bestAscensionLevel : p.level), tr('niv.', 'lv.')),
       _Board('rank_boss', tr('Boss vaincus', 'Bosses beaten'), p.uniqueBossesScore.toDouble(), _short(p.uniqueBossesScore), tr('boss', 'bosses')),
-      _Board('rank_gauntlet', tr('Défilé des boss', 'Boss gauntlet'), p.gauntletScore.toDouble(), _short(p.gauntletScore), tr('boss', 'bosses')),
+      _Board('rank_gauntlet', tr('Défilé des boss', 'Boss gauntlet'), p.gauntletBoardScore.toDouble(), _short(p.gauntletBoardScore), tr('boss', 'bosses'), board: 'rank_gauntlet_v2'),
       _Board('rank_worlds', tr('Mondes et abysses', 'Worlds and abysses'), p.unlockedWorldsScore.toDouble(), '${p.unlockedWorldsScore}', '/ 8'),
       _Board('rank_bubble', tr('Bulles abyssales', 'Abyssal bubbles'), p.abyssBubbles.toDouble(), _short(p.abyssBubbles), tr('fois', '×'), art: 'abyss'),
     ];
@@ -1521,7 +1523,7 @@ class _LeaderboardState extends State<_Leaderboard> {
   @override
   Widget build(BuildContext context) {
     final b = _boards[_cat];
-    final key = b.icon;
+    final key = b.board;
     final online = _src.boardRows[key];
     // Avec un compte : les vrais joueurs. Sinon (ou en attendant) : toi seul.
     final g = _src;
@@ -1530,7 +1532,7 @@ class _LeaderboardState extends State<_Leaderboard> {
     final look = Profile.look(widget.player);
     final _BoardEntry meEntry = (name: g.playerName ?? onlineMe?.name ?? tr('Toi', 'You'), score: b.text, me: true, icon: g.myPhoto, face: wornSailor(look['k'], look['p']));
     // Ton record local passe avant un score en ligne pas encore à jour : le haut et le bas concordent.
-    final localRaw = Online.scoresOf(widget.player)[b.icon] ?? 0;
+    final localRaw = Online.scoresOf(widget.player)[key] ?? 0;
     final sorted = online == null
         ? null
         : ([for (final e in online) (row: e, raw: e.me ? max(e.raw, localRaw) : e.raw)]..sort((a, c) => c.raw.compareTo(a.raw)));
@@ -1538,7 +1540,7 @@ class _LeaderboardState extends State<_Leaderboard> {
         ? [meEntry]
         : [
             for (final e in sorted)
-              (name: e.row.name, score: _fmt(b.icon, e.raw), me: e.row.me, icon: g.photoOf(e.row), face: e.row.me ? meEntry.face : e.row.face)
+              (name: e.row.name, score: _fmt(key, e.raw), me: e.row.me, icon: g.photoOf(e.row), face: e.row.me ? meEntry.face : e.row.face)
           ];
     final meIndex = sorted?.indexWhere((e) => e.row.me) ?? -1;
     final myRank = sorted == null || sorted.isEmpty
@@ -1618,7 +1620,7 @@ class _LeaderboardState extends State<_Leaderboard> {
                         Feel.select();
                         setState(() => _cat = i);
                         // Actualisation en cours : cet onglet passe devant les autres.
-                        _src.focus = _boards[i].icon;
+                        _src.focus = _boards[i].board;
                       },
                       child: Container(
                         width: 70,
@@ -1669,7 +1671,7 @@ class _LeaderboardState extends State<_Leaderboard> {
                 child: RefreshIndicator(
                   color: Sea.coral,
                   onRefresh: () {
-                    _src.focus = b.icon;
+                    _src.focus = b.board;
                     return _src.refreshBoards();
                   },
                   child: CustomScrollView(

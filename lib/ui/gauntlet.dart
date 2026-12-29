@@ -32,9 +32,9 @@ class GauntletButton extends StatelessWidget {
           textAlign: TextAlign.center,
           style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13));
     }
-    final best = min(n, player.gauntletBest[world] ?? 0);
+    final best = min(n, player.gauntletBoardBest[world] ?? 0);
     return RopeButton(
-      label: tr('Défilé des boss · $best/$n', 'Boss gauntlet · $best/$n'),
+      label: tr('Défilé des boss ($best/$n)', 'Boss gauntlet ($best/$n)'),
       icon: 'rank_gauntlet',
       height: 52,
       fontSize: 17,
@@ -46,34 +46,18 @@ class GauntletButton extends StatelessWidget {
   }
 }
 
-/// Les bonus proposés entre deux boss.
-enum _Boon {
-  rescue(Tr('Seconde chance', 'Second chance'), Tr('Une erreur fatale de plus est pardonnée', 'One more fatal mistake is forgiven'), 'seconde_chance'),
-  grip(Tr('Poigne', 'Grip'), Tr('Les boss suivants sont 15 % moins coriaces', 'The next bosses are 15% less tough'), 'moulinet'),
-  calm(Tr('Sang-froid', 'Cool head'), Tr('Les combats vont 10 % moins vite', 'Fights run 10% slower'), 'p_ralenti'),
-  hide(Tr('Cuir épais', 'Thick hide'), Tr('Tes erreurs coûtent 40 % de barre en moins', 'Your mistakes cost 40% less of the bar'), 'coque');
-
-  const _Boon(this._label, this._text, this.icon);
-  final Tr _label, _text;
-  final String icon;
-  String get label => _label.text;
-  String get text => _text.text;
-}
-
 Future<void> _runGauntlet(BuildContext context, Player player, int world) async {
   final ladder = player.gauntletLadder(world);
   Feel.play(Sfx.clic);
   if (await _intro(context, player, world, ladder) != true || !context.mounted) return;
 
-  var wins = 0, rescues = 0;
+  var wins = 0;
   final total = <String, num>{};
   final goldBefore = player.goldOf(world);
-  var ease = 1.0, hurt = 1.0, speed = 1.0;
-  final rng = Random();
   await Sprites.focus(world);
   while (context.mounted && wins < ladder.length) {
     Feel.ambience(Ambience.fond, world: world);
-    final stats = player.gauntletDive(world, rescues: rescues, ease: ease, hurt: hurt, speed: speed);
+    final stats = player.gauntletDive(world);
     final out = await Navigator.of(context).push(MaterialPageRoute<DiveOutcome>(builder: (_) => DiveScreen(player: player, stats: stats, boss: ladder[wins])));
     final r = out?.boss;
     if (r == null || !r.won) break;
@@ -81,21 +65,10 @@ Future<void> _runGauntlet(BuildContext context, Player player, int world) async 
     // Noté tout de suite : un record ne se perd pas si le jeu se ferme.
     final got = player.recordGauntlet(world, wins, ladder[wins - 1]);
     got.forEach((k, v) => total[k] = (total[k] ?? 0) + v);
-    if (r.rescued) rescues = max(0, rescues - 1);
     if (wins == ladder.length || !context.mounted) break;
     final next = player.gauntletReward(world, ladder[wins], record: wins + 1 > (player.gauntletBest[world] ?? 0));
-    final boon = await _pickBoon(context, world, ([..._Boon.values]..shuffle(rng)).take(3).toList(), wins, ladder[wins], got, total, next);
-    if (boon == null) break;
-    switch (boon) {
-      case _Boon.rescue:
-        rescues++;
-      case _Boon.grip:
-        ease = max(0.5, ease * 0.85);
-      case _Boon.calm:
-        speed = max(0.7, speed * 0.9);
-      case _Boon.hide:
-        hurt = max(0.3, hurt * 0.6);
-    }
+    final keepGoing = await _nextBoss(context, world, wins, ladder.length, ladder[wins], got, total, next);
+    if (keepGoing != true) break;
   }
   Feel.ambience(Ambience.surface, world: player.world);
   await Sprites.focus(player.world);
@@ -104,10 +77,10 @@ Future<void> _runGauntlet(BuildContext context, Player player, int world) async 
   }
 }
 
-Widget _panel(List<Widget> children) => Dialog(
+Widget _panel(List<Widget> children, {EdgeInsets padding = const EdgeInsets.fromLTRB(20, 22, 20, 16)}) => Dialog(
       backgroundColor: Colors.transparent,
       child: WoodPanel(
-        padding: const EdgeInsets.fromLTRB(18, 20, 18, 14),
+        padding: padding,
         child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: children)),
       ),
     );
@@ -121,14 +94,14 @@ class _Gains extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Wrap(
         alignment: WrapAlignment.center,
-        spacing: 14,
-        runSpacing: 4,
+        spacing: 16,
+        runSpacing: 6,
         children: [
           for (final g in gains.entries)
             if (g.value > 0)
               Row(mainAxisSize: MainAxisSize.min, children: [
                 GameIcon(g.key, size: size),
-                const SizedBox(width: 4),
+                const SizedBox(width: 5),
                 Text('+${shortNumber(g.value)}', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: size * 0.7)),
               ]),
         ],
@@ -150,89 +123,102 @@ Future<bool?> _intro(BuildContext context, Player player, int world, List<Specie
     context: context,
     builder: (d) => _panel([
       Text(tr('Défilé des boss', 'Boss gauntlet'), style: _title),
-      const SizedBox(height: 8),
+      const SizedBox(height: 10),
       Text(
-          tr('$n boss à la suite, avec une seule vie : la carte Seconde chance ne compte pas. Après chaque victoire, un bonus au choix.',
-              '$n bosses in a row, with a single life: the Second Chance card does not count. After each win, pick a bonus.'),
+          tr('$n boss à la suite, avec une seule vie et sans aucun bonus : la carte Seconde chance ne compte pas.',
+              '$n bosses in a row, with a single life and no bonuses: the Second Chance card does not count.'),
           textAlign: TextAlign.center,
           style: _soft),
-      const SizedBox(height: 8),
+      const SizedBox(height: 10),
       Text(
           tr('Chaque boss battu paie tout de suite, à chaque fois, dans la bourse de $sea. Plus il est loin, plus il paie.',
               'Every boss you beat pays right away, every time, into the purse of $sea. The further it is, the more it pays.'),
           textAlign: TextAlign.center,
           style: const TextStyle(color: Sea.ink, fontSize: 14, fontWeight: FontWeight.w900)),
-      const SizedBox(height: 10),
+      const SizedBox(height: 12),
       Text(tr('Total cumulé jusqu\'au bout :', 'Cumulative total all the way:'), style: _soft),
-      const SizedBox(height: 4),
+      const SizedBox(height: 6),
       _Gains(all),
-      const SizedBox(height: 14),
+      const SizedBox(height: 16),
       RopeButton(label: tr('Partir', 'Start'), width: 220, height: 52, fontSize: 18, onTap: () => Navigator.pop(d, true)),
+      const SizedBox(height: 4),
       TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Pas maintenant', 'Not now'), style: const TextStyle(color: Sea.inkSoft))),
     ]),
   );
 }
 
-Future<_Boon?> _pickBoon(
+Future<bool?> _nextBoss(
   BuildContext context,
   int world,
-  List<_Boon> boons,
   int wins,
+  int totalCount,
   Species next,
   Map<String, num> last,
   Map<String, num> won,
   Map<String, num> prize,
 ) {
   final sea = Player.worldNames[world.clamp(0, Player.worldNames.length - 1)];
-  return showDialog<_Boon>(
+  return showDialog<bool>(
     context: context,
     barrierDismissible: false,
     // La touche retour n'arrête pas le défilé par mégarde.
     builder: (d) => PopScope(
       canPop: false,
-      child: _panel([
-        Text(tr('$wins boss vaincu${wins > 1 ? 's' : ''} !', '$wins boss${wins > 1 ? 'es' : ''} down!'), style: _title),
-        const SizedBox(height: 6),
-        _Gains(last),
-        const SizedBox(height: 4),
-        Text(
-          wins > 1 ? tr('Déjà crédité ($sea) : total ci-dessous', 'Already credited ($sea): total below') : tr('Déjà crédité dans la bourse de $sea', 'Already credited to the purse of $sea'),
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Sea.inkSoft, fontSize: 12.5, fontWeight: FontWeight.w700),
-        ),
-        if (wins > 1) ...[
-          const SizedBox(height: 4),
-          _Gains(won, size: 20),
-        ],
-        const SizedBox(height: 10),
-        Text(tr('Au suivant : ${next.name}', 'Next: ${next.name}'), textAlign: TextAlign.center, style: _soft),
-        FishIcon(species: next, size: 100),
-        _Gains(prize, size: 22),
-        const SizedBox(height: 10),
-        for (final (i, b) in boons.indexed)
-          GestureDetector(
-            onTap: () {
-              Feel.select();
-              Navigator.pop(d, b);
-            },
-            child: Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(10),
-              decoration: Sea.row(i),
-              child: Row(children: [
-                GameIcon(b.icon, size: 40),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(b.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15.5)),
-                    Text(b.text, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13)),
-                  ]),
-                ),
-              ]),
+      child: _panel(
+        padding: const EdgeInsets.fromLTRB(22, 24, 22, 16),
+        [
+          Text(tr('$wins boss vaincu${wins > 1 ? 's' : ''} !', '$wins boss${wins > 1 ? 'es' : ''} defeated!'), style: _title),
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            decoration: BoxDecoration(color: const Color(0xFFE7F3F2), borderRadius: BorderRadius.circular(20)),
+            child: Text(
+              tr('Progression : $wins / $totalCount', 'Progress: $wins / $totalCount'),
+              style: const TextStyle(color: Sea.tealShadow, fontWeight: FontWeight.w900, fontSize: 13),
             ),
           ),
-        TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Arrêter là', 'Stop here'), style: const TextStyle(color: Sea.inkSoft))),
-      ]),
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            decoration: Sea.row(0),
+            child: Column(children: [
+              Text(tr('Gagné (crédité : $sea)', 'Earned (credited: $sea)'), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 12.5)),
+              const SizedBox(height: 8),
+              _Gains(last, size: 28),
+              if (wins > 1) ...[
+                const SizedBox(height: 12),
+                const Divider(height: 1, color: Color(0xFFDCE7E4)),
+                const SizedBox(height: 10),
+                Text(tr('Total du défilé', 'Gauntlet total'), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 12)),
+                const SizedBox(height: 6),
+                _Gains(won, size: 20),
+              ],
+            ]),
+          ),
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+            decoration: Sea.row(1),
+            child: Column(children: [
+              Text(tr('Boss suivant', 'Next boss'), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 12.5)),
+              const SizedBox(height: 6),
+              Text(next.name, textAlign: TextAlign.center, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 18)),
+              const SizedBox(height: 8),
+              FishIcon(species: next, size: 104),
+              const SizedBox(height: 10),
+              Text(tr('À gagner', 'Reward'), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 12)),
+              const SizedBox(height: 6),
+              _Gains(prize, size: 22),
+            ]),
+          ),
+          const SizedBox(height: 20),
+          RopeButton(label: tr('Combattre', 'Fight'), width: 220, height: 52, fontSize: 18, onTap: () => Navigator.pop(d, true)),
+          const SizedBox(height: 6),
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Arrêter là', 'Stop here'), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700))),
+        ],
+      ),
     ),
   );
 }

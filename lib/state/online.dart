@@ -610,11 +610,11 @@ class Online extends ChangeNotifier implements BoardSource {
         'rank_dive': p.bestDiveGold,
         'rank_species': p.speciesAndVariants,
         'rank_size': p.biggestFishCm.round(),
-        'rank_combo': p.bestCombo,
+        'rank_combo_v2': p.comboBoardBest,
         'ascension': p.ascensions,
         'rank_level': p.bestAscensionLevel > p.level ? p.bestAscensionLevel : p.level,
         'rank_boss': p.uniqueBossesScore,
-        'rank_gauntlet': p.gauntletScore,
+        'rank_gauntlet_v2': p.gauntletBoardScore,
         'rank_worlds': p.unlockedWorldsScore,
         'rank_bubble': p.abyssBubbles,
       };
