@@ -150,7 +150,13 @@ List<Widget> _journey(Player p) => [
         ('Ascensions', '${p.ascensions}'),
         (tr('Meilleur niveau d\'ascension', 'Highest ascension level'), p.bestAscensionLevel > 0 ? '${p.bestAscensionLevel}' : tr('Aucune', 'None')),
         (tr('Emplacements de cartes', 'Card slots'), '${p.cardSlots}'),
-        if (p.ascensions >= 3) (tr('Étoiles de constellation', 'Constellation stars'), tr('${p.constellationStars} sur ${Player.maxConstellationStars}', '${p.constellationStars} of ${Player.maxConstellationStars}')),
+        if (p.ascensions >= 3)
+          (
+            tr('Étoiles de constellation', 'Constellation stars'),
+            p.bonusConstellationStars > 0
+                ? tr('${p.ascStarsTotal} (${p.constellationStars} + ${p.bonusConstellationStars} bonus)', '${p.ascStarsTotal} (${p.constellationStars} + ${p.bonusConstellationStars} bonus)')
+                : tr('${p.constellationStars} sur ${Player.maxConstellationStars}', '${p.constellationStars} of ${Player.maxConstellationStars}'),
+          ),
         if (p.ascensions >= 10) ('Bathyscaphe', tr('${p.bathyscapheStage} sur 4', '${p.bathyscapheStage} of 4')),
       ]),
       if (p.oathCycles > 0 || p.oathLegacy.isNotEmpty)

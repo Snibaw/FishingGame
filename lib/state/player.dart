@@ -210,7 +210,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 38;
+  static const saveFormat = 39;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
@@ -1078,11 +1078,14 @@ class Player extends ChangeNotifier {
   /// Les cartes portées quand le défi « Main légère » a commencé : elles reviennent quand il s'arrête.
   final Set<String> _equippedKept = {};
 
-  /// Défi « Main légère » : au-delà de la limite, seules les cartes les plus rares restent équipées.
+  /// Limite le deck actif à [cardSlots] (30 max, ou Main légère) en gardant les cartes les plus rares.
   void _trimSlots() {
     if (usedSlots <= cardSlots) return;
     final worn = equippedCards.where(cards.contains).map(cardById).whereType<CardDef>().where(usesSlot).toList()..sort(_bestFirst);
     equippedCards.removeAll([for (final c in worn.skip(cardSlots)) c.id]);
+    savedDecks[activeDeck]
+      ..clear()
+      ..addAll(equippedCards);
   }
   int get usedSlots => equippedCards.where((id) {
         final c = cardById(id);
@@ -1495,10 +1498,11 @@ class Player extends ChangeNotifier {
   /// « Tout ouvrir aléatoirement » : chaque tirage en attente prend au hasard une des cartes qu'il aurait proposées
   /// puis les doublons au choix.
   /// Quand tout est gagné, les tirages restants sont vidés, avec la même compensation qu'un par un.
-  ({Map<String, int> got, Set<String> fresh, int scales, int pearls}) openAllCards(Random rng) {
+  ({Map<String, int> got, Set<String> fresh, int scales, int pearls, int forgeShards, int forgeTokens}) openAllCards(Random rng) {
     final got = <String, int>{};
     final owned = {...cards};
     final scalesBefore = scales, pearlsBefore = pearls;
+    final shardsBefore = forgeShards, tokensBefore = forgeTokens;
     void add(String id) => got[id] = (got[id] ?? 0) + 1;
     _batching = true;
     while (pendingCardPicks > 0) {
@@ -1518,7 +1522,16 @@ class Player extends ChangeNotifier {
     }
     _batching = false;
     _changed();
-    return (got: got, fresh: got.keys.toSet().difference(owned), scales: scales - scalesBefore, pearls: pearls - pearlsBefore);
+    final tokensGain = forgeTokens - tokensBefore;
+    final shardsGain = tokensGain * 10 + (forgeShards - shardsBefore);
+    return (
+      got: got,
+      fresh: got.keys.toSet().difference(owned),
+      scales: scales - scalesBefore,
+      pearls: pearls - pearlsBefore,
+      forgeShards: shardsGain,
+      forgeTokens: tokensGain,
+    );
   }
 
   /// Carte « Doublon » : parfois un doublon en plus de la carte choisie.
@@ -1556,6 +1569,13 @@ class Player extends ChangeNotifier {
       if (usesSlot(card) && usedSlots < cardSlots) equippedCards.add(card.id);
     } else {
       scales += 50; // Plus aucune carte à gagner.
+      if (forgeUnlocked) {
+        forgeShards++;
+        if (forgeShards >= 10) {
+          forgeShards -= 10;
+          forgeTokens++;
+        }
+      }
     }
     cardPicksDone++;
     cardsAside = max(0, min(cardsAside, pendingCardPicks));
@@ -1889,6 +1909,7 @@ class Player extends ChangeNotifier {
   int questPearls(int i) => (challenges[i].pearls * ascensionScaleMult).round();
   double get questBonusGold => _scaledGold((300 * (1 + level * 0.5)).roundToDouble(), _bestGold, 1.5);
   int get questBonusScales => _scaled((Challenge.allDoneBonus * ascensionScaleMult).round(), _bestScales, 1.5);
+  int get questBonusPearls => (30 * ascensionScaleMult * pearlGainMult).round();
 
   /// Cadeau du jour : or et écailles réellement donnés.
   double streakGold(StreakGift r) => r.gold == 0 ? 0 : _scaledGold((r.gold * level * ascensionGoldMult).roundToDouble(), _bestGold, r.gold / 120);
@@ -1912,7 +1933,7 @@ class Player extends ChangeNotifier {
     challengeBonusClaimed = true;
     final got = questBonusScales;
     scales += got;
-    pearls += (30 * ascensionScaleMult * pearlGainMult).round();
+    pearls += questBonusPearls;
     if (forgeUnlocked) forgeTokens++;
     _addGold(questBonusGold);
     _changed();
@@ -2437,6 +2458,8 @@ class Player extends ChangeNotifier {
   // --- Phase 2 : La Forge des Reliques de canne (Ascension 20+, 100 % offensif & casino) ---
   final Map<RodRelicSlot, RodRelic> rodRelics = {};
   int forgeTokens = 0;
+  /// Fragments de forge gagnés sur les cartes en trop (10 fragments = 1 Jeton de Forge).
+  int forgeShards = 0;
 
   bool get forgeUnlocked => ascensions >= forgeMinAsc;
 
@@ -2448,10 +2471,10 @@ class Player extends ChangeNotifier {
     return sum;
   }
 
-  /// Coût d'un reroll en % du stock (brûle l'excédent d'écailles, perles et nacre noire).
-  int get forgeCostScales => max(2000, (scales * 0.05).round());
-  int get forgeCostPearls => max(100, (pearls * 0.05).round());
-  int get forgeCostNacre => max(5, (blackNacre * 0.05).round());
+  /// Coût d'un reroll : 2 % du record détenu (ne baisse jamais en dépensant, monte avec les records).
+  int get forgeCostScales => max(2000, (max(scales, maxScalesHeld) * 0.02).round());
+  int get forgeCostPearls => max(100, (max(pearls, maxPearlsHeld) * 0.02).round());
+  int get forgeCostNacre => max(5, (max(blackNacre, maxBlackNacreHeld) * 0.02).round());
 
   bool get canForgeWithResources =>
       forgeUnlocked && scales >= forgeCostScales && pearls >= forgeCostPearls && blackNacre >= forgeCostNacre;
@@ -3212,11 +3235,12 @@ class Player extends ChangeNotifier {
   /// « Tirer le reste au hasard » après un achat en lot : achète jusqu'à [n] paquets et les ouvre, une carte au
   /// hasard par paquet. [pending] : le premier est déjà payé et attend son choix.
   /// Applique la réduction de lot et rembourse le prorata s'il n'y a plus de carte à gagner.
-  ({Map<String, int> got, Set<String> fresh, int scales, int pearls}) buyCardPacks(CardPack p, int n, Random rng, {bool pending = false, int? budgetOverride}) {
+  ({Map<String, int> got, Set<String> fresh, int scales, int pearls, int forgeShards, int forgeTokens}) buyCardPacks(CardPack p, int n, Random rng, {bool pending = false, int? budgetOverride}) {
     final got = <String, int>{};
     final owned = {...cards};
     var bonus = 0;
     final pearlsBefore = pearls;
+    final shardsBefore = forgeShards, tokensBefore = forgeTokens;
     final toBuy = pending ? max(0, n - 1) : n;
     final bundlePrice = budgetOverride ?? (toBuy > 0 ? packBundlePrice(p, toBuy) : 0);
     final useBundle = toBuy > 0 && unlocked(Feature.cartes) && canDrawMoreCards && (budgetOverride != null || toBuy > 1) && scales >= bundlePrice;
@@ -3245,7 +3269,16 @@ class Player extends ChangeNotifier {
     }
     _batching = false;
     _changed();
-    return (got: got, fresh: got.keys.toSet().difference(owned), scales: bonus, pearls: pearls - pearlsBefore);
+    final tokensGain = forgeTokens - tokensBefore;
+    final shardsGain = tokensGain * 10 + (forgeShards - shardsBefore);
+    return (
+      got: got,
+      fresh: got.keys.toSet().difference(owned),
+      scales: bonus,
+      pearls: pearls - pearlsBefore,
+      forgeShards: shardsGain,
+      forgeTokens: tokensGain,
+    );
   }
 
   /// Paquets achetés depuis la dernière légendaire (paquets de marins exclus).
@@ -4257,6 +4290,7 @@ class Player extends ChangeNotifier {
         'decks': [for (final d in savedDecks) d.toList()],
         'activeDeck': activeDeck,
         'relics': [for (final r in rodRelics.values) r.toJson()],
+        'forgeShards': forgeShards,
         'forgeTokens': forgeTokens,
         'pitStage': pitBestStage,
         'pitDepth': pitBestDepth,
@@ -4590,15 +4624,16 @@ class Player extends ChangeNotifier {
         savedDecks[i].addAll((rawDecks[i] as List).whereType<String>().where(cards.contains));
       }
     }
+    _trimSlots();
     if (savedDecks[activeDeck].isEmpty && equippedCards.isNotEmpty) {
       savedDecks[activeDeck].addAll(equippedCards);
     }
-    _trimSlots();
     rodRelics.clear();
     for (final raw in (j['relics'] as List<dynamic>? ?? const [])) {
       final r = RodRelic.fromJson(raw);
       if (r != null) rodRelics[r.slot] = r;
     }
+    forgeShards = (j['forgeShards'] as num? ?? 0).toInt().clamp(0, 9);
     forgeTokens = (j['forgeTokens'] as num? ?? 0).toInt();
     pitBestStage = (j['pitStage'] as num? ?? 0).toInt();
     pitBestDepth = (j['pitDepth'] as num? ?? 0).toInt();

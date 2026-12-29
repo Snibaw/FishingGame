@@ -17,8 +17,11 @@ import 'theme.dart';
 /// Utilise la vraie canne, le deck de 30 cartes, les compagnons, les constellations et les reliques de Forge !
 Future<void> showAbyssPit(BuildContext context, Player player) async {
   Feel.play(Sfx.clic);
-  final start = await _pitIntro(context, player);
-  if (start != true || !context.mounted) return;
+  if (!player.seenFeatures.contains('fosse_intro')) {
+    final start = await _pitIntro(context, player);
+    if (start != true || !context.mounted) return;
+    player.seenFeatures.add('fosse_intro');
+  }
 
   final rng = Random();
   var stage = 0;
@@ -148,7 +151,10 @@ Future<void> showAbyssPit(BuildContext context, Player player) async {
   }
 }
 
-Future<bool?> _pitIntro(BuildContext context, Player p) => showDialog<bool>(
+/// Explication de La fosse infinie (bouton (i) sur le bandeau).
+Future<void> showPitInfo(BuildContext context, Player p) => _pitIntro(context, p, infoOnly: true);
+
+Future<bool?> _pitIntro(BuildContext context, Player p, {bool infoOnly = false}) => showDialog<bool>(
       context: context,
       builder: (d) => Dialog(
         backgroundColor: Colors.transparent,
@@ -157,11 +163,11 @@ Future<bool?> _pitIntro(BuildContext context, Player p) => showDialog<bool>(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const GameIcon('fosse_infinie', size: 68),
             const SizedBox(height: 8),
-            Text(tr('La Fosse Infinie', 'The Endless Pit'), style: const TextStyle(color: Sea.title, fontSize: 22, fontWeight: FontWeight.w900)),
+            Text(tr('La fosse infinie', 'The Endless Pit'), style: const TextStyle(color: Sea.title, fontSize: 22, fontWeight: FontWeight.w900)),
             const SizedBox(height: 6),
             Text(
-              tr('Plonge sans limite de profondeur avec toute ta canne, ton deck et tes reliques. Chaque palier de 500 m te fait affronter un boss gardien puis choisir une relique casino. Encaisse quand tu veux, ou tente plus bas !',
-                  'Dive with no depth cap using your full rod, deck and relics. Every 500 m stage pits you against a guardian boss followed by a casino relic pick. Cash out anytime, or push deeper!'),
+              tr('Plonge sans limite de profondeur avec toute ta canne, ton deck et tes reliques. Chaque palier de 500 m te fait affronter un boss gardien puis choisir une relique casino. Encaisse quand tu veux, ou tente plus bas !\n\n+1 Jeton de Forge tous les 3 paliers.',
+                  'Dive with no depth cap using your full rod, deck and relics. Every 500 m stage pits you against a guardian boss followed by a casino relic pick. Cash out anytime, or push deeper!\n\n+1 Forge Token every 3 stages.'),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13.5, height: 1.3),
             ),
@@ -169,12 +175,16 @@ Future<bool?> _pitIntro(BuildContext context, Player p) => showDialog<bool>(
               const SizedBox(height: 10),
               Text(
                 tr('Record : Palier ${p.pitBestStage} (${p.pitBestDepth} m)', 'Best: Stage ${p.pitBestStage} (${p.pitBestDepth} m)'),
-                style: const TextStyle(color: Color(0xFF7B1FA2), fontWeight: FontWeight.w900, fontSize: 15),
+                style: const TextStyle(color: Sea.tealShadow, fontWeight: FontWeight.w900, fontSize: 15),
               ),
             ],
             const SizedBox(height: 16),
-            RopeButton(label: tr('Plonger !', 'Dive in!'), width: 220, height: 52, fontSize: 18, color: const Color(0xFF7B1FA2), shadow: const Color(0xFF4A148C), onTap: () => Navigator.pop(d, true)),
-            TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Plus tard', 'Later'), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800))),
+            if (infoOnly)
+              RopeButton(label: 'OK', width: 180, height: 48, fontSize: 17, onTap: () => Navigator.pop(d, false))
+            else ...[
+              RopeButton(label: tr('Plonger !', 'Dive in!'), width: 220, height: 52, fontSize: 18, color: Sea.coral, shadow: Sea.coralShadow, onTap: () => Navigator.pop(d, true)),
+              TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Plus tard', 'Later'), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800))),
+            ],
           ]),
         ),
       ),

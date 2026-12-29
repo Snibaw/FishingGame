@@ -1155,10 +1155,44 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
                     const SizedBox(width: 5),
                     Flexible(
                       child: Text(
-                        tr('${p.ascStarsFree} / ${Player.maxConstellationStars} étoiles', '${p.ascStarsFree} / ${Player.maxConstellationStars} stars'),
+                        tr('${p.ascStarsFree} / ${p.ascStarsTotal} étoiles', '${p.ascStarsFree} / ${p.ascStarsTotal} stars'),
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 13),
                       ),
+                    ),
+                    const SizedBox(width: 4),
+                    InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () {
+                        Feel.play(Sfx.clic);
+                        showDialog<void>(
+                          context: context,
+                          builder: (d) => Dialog(
+                            backgroundColor: Colors.transparent,
+                            child: WoodPanel(
+                              padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+                              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                Text(tr('Étoiles de constellation', 'Constellation stars'), textAlign: TextAlign.center, style: const TextStyle(color: Sea.title, fontSize: 18, fontWeight: FontWeight.w900)),
+                                const SizedBox(height: 10),
+                                Text(
+                                  tr('Tu as ${p.ascStarsTotal} étoiles au total (${p.constellationStars} d\'ascension + ${p.bonusConstellationStars} bonus).\n\nÉtoiles bonus :',
+                                      'You have ${p.ascStarsTotal} stars total (${p.constellationStars} ascension + ${p.bonusConstellationStars} bonus).\n\nBonus stars:'),
+                                  style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w700, fontSize: 13.5),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  tr('• +1 ★ toutes les 10 étoiles de boss\n• +5 ★ par palier du Bathyscaphe\n• +5 ★ au rang IV et +15 ★ au rang V de chaque Défi d\'ascension\n• +3 ★ par Défilé de 16 boss terminé (normal et Apex)',
+                                      '• +1 ★ every 10 boss stars\n• +5 ★ per Bathyscaphe stage\n• +5 ★ at Rank IV and +15 ★ at Rank V of each Ascension Challenge\n• +3 ★ per 16-boss Gauntlet cleared (normal and Apex)'),
+                                  style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13, height: 1.4),
+                                ),
+                                const SizedBox(height: 14),
+                                RopeButton(label: 'OK', height: 42, fontSize: 15, onTap: () => Navigator.pop(d)),
+                              ]),
+                            ),
+                          ),
+                        );
+                      },
+                      child: const Icon(Icons.info_outline_rounded, color: Sea.title, size: 17),
                     ),
                   ]),
                 ),

@@ -218,7 +218,7 @@ const _art = {
   'poussiere_stellaire': 'coin',
   'eveil_cosmique': 'xp',
   'saut_bulle': 'bulle_saut',
-  'bulle_tetue': 'bulle',
+  'bulle_tetue': 'bulle_saut+seconde_chance',
   'quitte_triple': 'triple_hamecon',
   'chaine_infernale': 'triple_hamecon+apex',
   'de_capitaine': 'de_casino',

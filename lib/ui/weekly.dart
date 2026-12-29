@@ -174,7 +174,7 @@ class WeeklyCard extends StatelessWidget {
                   if (i < medals)
                     const Icon(Icons.check_circle_rounded, color: Color(0xFFB8F5C9), size: 20)
                   else
-                    _Reward(p.weeklyReward(i), card: i == 2),
+                    _Reward(p.weeklyReward(i), card: i == 2, forgeToken: i == 2 && p.forgeUnlocked),
                 ]),
               ),
             ),
@@ -193,9 +193,9 @@ class WeeklyCard extends StatelessWidget {
 }
 
 class _Reward extends StatelessWidget {
-  const _Reward(this.r, {this.card = false});
+  const _Reward(this.r, {this.card = false, this.forgeToken = false});
   final (int, int) r;
-  final bool card;
+  final bool card, forgeToken;
 
   @override
   Widget build(BuildContext context) {
@@ -211,6 +211,7 @@ class _Reward extends StatelessWidget {
         const SizedBox(width: 5),
         bit(r.$2, 'pearl'),
         if (card) ...[const SizedBox(width: 5), const GameIcon('card', size: 18)],
+        if (forgeToken) ...[const SizedBox(width: 5), const GameIcon('jeton_forge', size: 18)],
       ]),
     );
   }
@@ -252,7 +253,8 @@ Future<void> showWeeklyResult(BuildContext context, Player player, {required int
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(
-                  tr('${_medalNames[i]} : +${shortNumber(player.weeklyReward(i).$1)} écailles, +${shortNumber(player.weeklyReward(i).$2)} perles${i == 2 ? ', une carte' : ''}', '${_medalNames[i]}: +${shortNumber(player.weeklyReward(i).$1)} scales, +${shortNumber(player.weeklyReward(i).$2)} pearls${i == 2 ? ', one card' : ''}'),
+                  tr('${_medalNames[i]} : +${shortNumber(player.weeklyReward(i).$1)} écailles, +${shortNumber(player.weeklyReward(i).$2)} perles${i == 2 ? (player.forgeUnlocked ? ', 1 carte, +1 Jeton de Forge' : ', une carte') : ''}',
+                      '${_medalNames[i]}: +${shortNumber(player.weeklyReward(i).$1)} scales, +${shortNumber(player.weeklyReward(i).$2)} pearls${i == 2 ? (player.forgeUnlocked ? ', 1 card, +1 Forge Token' : ', one card') : ''}'),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 14)),
             ),

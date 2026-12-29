@@ -810,31 +810,14 @@ class _PlaceSheetState extends State<_PlaceSheet> {
         }),
       if (x == Place.atelier) ...[
         const SizedBox(height: 4),
-        if (p.doublonTargets.isEmpty && p.forgeUnlocked)
-          RopeButton(
-            label: tr('1 Jeton de Forge', '1 Forge Token'),
-            icon: 'jeton_forge',
-            height: 54,
-            fontSize: 17,
-            color: town.canCraftToken ? const Color(0xFF8E24AA) : const Color(0xFFB9CDD0),
-            shadow: town.canCraftToken ? const Color(0xFF5C1070) : const Color(0xFF93ABAF),
-            trailing: Text('  ${town.shards}/$shardsPerCopy', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17)),
-            onTap: town.canCraftToken
-                ? () {
-                    town.craftToken();
-                    Feel.play(Sfx.carteRare);
-                  }
-                : null,
-          )
-        else
-          RopeButton(
-            label: tr('Doublon au choix', 'Duplicate of your choice'),
-            height: 54,
-            fontSize: 17,
-            trailing: Text('  ${town.shards}/$shardsPerCopy', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17)),
-            onTap: town.canCraft ? _craft : null,
-          ),
-        if (p.doublonTargets.isEmpty && !p.forgeUnlocked) ...[
+        RopeButton(
+          label: tr('Doublon au choix', 'Duplicate of your choice'),
+          height: 54,
+          fontSize: 17,
+          trailing: Text('  ${town.shards}/$shardsPerCopy', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17)),
+          onTap: town.canCraft ? _craft : null,
+        ),
+        if (p.doublonTargets.isEmpty) ...[
           const SizedBox(height: 4),
           Text(tr('Plus aucune carte à doubler.', 'No card left to duplicate.'),
               textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 12)),

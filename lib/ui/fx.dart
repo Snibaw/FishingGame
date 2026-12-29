@@ -561,7 +561,10 @@ Future<void> openAllCards(BuildContext context, Player player, Random rng) async
   final won = player.openAllCards(rng);
   Feel.heavy();
   Feel.play(Sfx.legendaire);
-  await _overlay<void>(context, _AllOpened(player, won.got, won.fresh, scales: won.scales, pearls: won.pearls));
+  await _overlay<void>(
+    context,
+    _AllOpened(player, won.got, won.fresh, scales: won.scales, pearls: won.pearls, forgeShards: won.forgeShards, forgeTokens: won.forgeTokens),
+  );
 }
 
 /// Achat de [n] paquets : on choisit sa carte paquet après paquet. Chacun est payé juste avant d'être ouvert, donc
@@ -585,7 +588,12 @@ Future<void> drawBoughtPacks(BuildContext context, Player player, CardPack pack,
       final won = player.buyCardPacks(pack, n - i, rng, pending: true, budgetOverride: n > 1 ? bundle - paid : null);
       Feel.heavy();
       Feel.play(Sfx.legendaire);
-      if (context.mounted) await _overlay<void>(context, _AllOpened(player, won.got, won.fresh, scales: won.scales, pearls: won.pearls));
+      if (context.mounted) {
+        await _overlay<void>(
+          context,
+          _AllOpened(player, won.got, won.fresh, scales: won.scales, pearls: won.pearls, forgeShards: won.forgeShards, forgeTokens: won.forgeTokens),
+        );
+      }
       return;
     }
     player.pickCard(card, rng);
@@ -607,8 +615,10 @@ Future<void> drawPendingCards(BuildContext context, Player player, Random rng, {
   // Sans [one], les tirages mis de côté restent au chaud.
   var left = one ? 1 : 1 << 30;
   var empty = 0;
+  final shardsBefore = player.forgeShards;
+  final tokensBefore = player.forgeTokens;
   while ((one ? player.pendingCardPicks : player.pendingCardPicks - player.cardsAside) > 0 && context.mounted && left-- > 0) {
-    // Plus aucune carte à proposer : pas d'écran de tirage, juste un mot en bas.
+    // Plus aucune carte à proposer : converti en écailles (+ 1/10 fragment de Forge dès l'Ascension 20).
     if (player.drawCardChoice(rng).isEmpty) {
       player.pickCard(null);
       empty++;
@@ -624,7 +634,21 @@ Future<void> drawPendingCards(BuildContext context, Player player, Random rng, {
     if (player.lastPickBonusCopy && context.mounted) _bonusCopyNote(context, card);
   }
   if (empty > 0 && context.mounted) {
-    noCardNote(context, tr('Plus aucune carte à obtenir pour l\'instant : +${50 * empty} écailles à la place.', 'No more cards to get for now: +${50 * empty} scales instead.'));
+    if (player.forgeUnlocked) {
+      final tokensGain = player.forgeTokens - tokensBefore;
+      final shardsGain = tokensGain * 10 + (player.forgeShards - shardsBefore);
+      await _overlay<void>(
+        context,
+        _ForgeShardPop(
+          shardsGain: shardsGain,
+          tokensGain: tokensGain,
+          currentShards: player.forgeShards,
+          scalesGain: 50 * empty,
+        ),
+      );
+    } else {
+      noCardNote(context, tr('Plus aucune carte à obtenir pour l\'instant : +${50 * empty} écailles à la place.', 'No more cards to get for now: +${50 * empty} scales instead.'));
+    }
   }
 }
 
@@ -1080,13 +1104,131 @@ class _CardDrawState extends State<_CardDraw> with TickerProviderStateMixin {
   }
 }
 
+/// Animation quand une carte en trop se transforme en fragment(s) ou Jeton(s) de Forge.
+class _ForgeShardPop extends StatefulWidget {
+  const _ForgeShardPop({required this.shardsGain, required this.tokensGain, required this.currentShards, required this.scalesGain});
+  final int shardsGain, tokensGain, currentShards, scalesGain;
+
+  @override
+  State<_ForgeShardPop> createState() => _ForgeShardPopState();
+}
+
+class _ForgeShardPopState extends State<_ForgeShardPop> with TickerProviderStateMixin {
+  late final _in = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..forward();
+  late final _spin = AnimationController(vsync: this, duration: const Duration(seconds: 8))..repeat();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.tokensGain > 0) {
+      Feel.heavy();
+      Feel.play(Sfx.legendaire);
+    } else {
+      Feel.medium();
+      Feel.play(Sfx.carteRare);
+    }
+  }
+
+  @override
+  void dispose() {
+    _in.dispose();
+    _spin.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final forged = widget.tokensGain > 0;
+    const gold = Color(0xFFFFD166);
+    const coral = Sea.coral;
+    return GestureDetector(
+      onTap: () => Navigator.pop(context),
+      child: Material(
+        color: const Color(0xDD03111F),
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_in, _spin]),
+          builder: (context, _) {
+            final t = _in.value;
+            final pop = Curves.elasticOut.transform((t / 0.6).clamp(0.0, 1.0));
+            return Stack(
+              children: [
+                Positioned.fill(child: CustomPaint(painter: SunburstPainter(_spin.value * 2 * pi * 4, forged ? gold : coral, rays: forged ? 18 : 12))),
+                if (forged)
+                  Positioned.fill(child: CustomPaint(painter: BurstPainter(t * 1.2, const [gold, coral, Colors.white], count: 65, seed: 11))),
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Transform.scale(
+                          scale: pop,
+                          child: const GameIcon('jeton_forge', size: 96),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          forged
+                              ? tr('+${widget.tokensGain} Jeton${widget.tokensGain > 1 ? 's' : ''} de Forge !', '+${widget.tokensGain} Forge Token${widget.tokensGain > 1 ? 's' : ''}!')
+                              : tr('+${widget.shardsGain} fragment${widget.shardsGain > 1 ? 's' : ''} de Forge', '+${widget.shardsGain} Forge fragment${widget.shardsGain > 1 ? 's' : ''}'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: forged ? gold : Colors.white, fontSize: 26, fontWeight: FontWeight.w900),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          tr('Toutes tes cartes sont au max !', 'All your cards are maxed out!'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          width: 220,
+                          child: Column(children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: LinearProgressIndicator(
+                                value: widget.currentShards / 10,
+                                minHeight: 14,
+                                backgroundColor: const Color(0x44FFFFFF),
+                                valueColor: const AlwaysStoppedAnimation(gold),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              tr('Prochain jeton : ${widget.currentShards} / 10', 'Next token: ${widget.currentShards} / 10'),
+                              style: const TextStyle(color: gold, fontSize: 15, fontWeight: FontWeight.w900),
+                            ),
+                          ]),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          tr('+${widget.scalesGain} écailles', '+${widget.scalesGain} scales'),
+                          style: const TextStyle(color: Colors.white70, fontSize: 13.5, fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 22),
+                        Opacity(
+                          opacity: (t - 0.5).clamp(0.0, 0.5) / 0.5,
+                          child: Text(tr('Touche pour continuer', 'Tap to continue'), style: const TextStyle(color: Colors.white54)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
 /// Ce que « Tout ouvrir aléatoirement » a donné : une pastille par carte, les nouvelles puis les plus rares d'abord.
 class _AllOpened extends StatelessWidget {
-  const _AllOpened(this.player, this.got, this.fresh, {required this.scales, required this.pearls});
+  const _AllOpened(this.player, this.got, this.fresh, {required this.scales, required this.pearls, this.forgeShards = 0, this.forgeTokens = 0});
   final Player player;
   final Map<String, int> got;
   final Set<String> fresh;
-  final int scales, pearls;
+  final int scales, pearls, forgeShards, forgeTokens;
 
   @override
   Widget build(BuildContext context) {
@@ -1107,13 +1249,15 @@ class _AllOpened extends StatelessWidget {
               tr('Cartes reçues : $total · Nouvelles : ${fresh.length}', 'Cards received: $total · New: ${fresh.length}'),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Color(0xFFFFD166), fontSize: 16, fontWeight: FontWeight.w800)),
-          if (scales > 0 || pearls > 0)
+          if (scales > 0 || pearls > 0 || forgeShards > 0 || forgeTokens > 0)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
               child: Text(
                   [
                     if (scales > 0) tr('+$scales écailles', '+$scales scales'),
                     if (pearls > 0) tr('+$pearls perles', '+$pearls pearls'),
+                    if (forgeTokens > 0) tr('+$forgeTokens Jeton${forgeTokens > 1 ? 's' : ''} de Forge', '+$forgeTokens Forge Token${forgeTokens > 1 ? 's' : ''}'),
+                    if (forgeShards > 0) tr('+$forgeShards fragment${forgeShards > 1 ? 's' : ''} (${player.forgeShards}/10)', '+$forgeShards fragment${forgeShards > 1 ? 's' : ''} (${player.forgeShards}/10)'),
                   ].join(' · '),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.w700)),

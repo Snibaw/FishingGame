@@ -473,15 +473,6 @@ class Town {
     p.giveDuplicate(id);
   }
 
-  /// Quand toutes les cartes sont pleines (Ascension 20+), les fragments deviennent des Jetons de Forge.
-  bool get canCraftToken => shards >= shardsPerCopy && p.doublonTargets.isEmpty && p.forgeUnlocked;
-  void craftToken() {
-    if (!canCraftToken) return;
-    shards -= shardsPerCopy;
-    p.forgeTokens++;
-    p._changed();
-  }
-
   // --- Le carnet du port : cinq objectifs par lieu, puis un coffre ---
 
   static const _u = BoatUpgrade.values;

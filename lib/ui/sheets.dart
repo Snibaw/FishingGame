@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'abyss_pit.dart';
+import 'app_layer.dart' show appNavigator;
 import 'bubble_line.dart';
 import 'dive_share.dart';
 import 'firsts.dart';
@@ -147,8 +148,8 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
                 icon: 'jeton_forge',
                 height: 50,
                 fontSize: 16,
-                color: const Color(0xFF8E24AA),
-                shadow: const Color(0xFF5C1070),
+                color: Sea.coral,
+                shadow: Sea.coralShadow,
                 onTap: () => showForgeSheet(ctx, player),
               ),
             ],
@@ -997,14 +998,28 @@ Future<void> showChallengesSheet(BuildContext context, Player player, {bool achi
                                     ),
                                 ]),
                                 const SizedBox(height: 7),
-                                Row(children: [
-                                  Text(_short(player.questBonusGold), style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
-                                  const SizedBox(width: 3),
-                                  const GameIcon('coin', size: 20),
-                                  const SizedBox(width: 12),
-                                  Text(_short(player.questBonusScales), style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
-                                  const SizedBox(width: 3),
-                                  const GameIcon('scale', size: 20),
+                                Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                                  Row(mainAxisSize: MainAxisSize.min, children: [
+                                    Text(_short(player.questBonusGold), style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+                                    const SizedBox(width: 3),
+                                    const GameIcon('coin', size: 20),
+                                  ]),
+                                  Row(mainAxisSize: MainAxisSize.min, children: [
+                                    Text(_short(player.questBonusScales), style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+                                    const SizedBox(width: 3),
+                                    const GameIcon('scale', size: 20),
+                                  ]),
+                                  Row(mainAxisSize: MainAxisSize.min, children: [
+                                    Text(_short(player.questBonusPearls), style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+                                    const SizedBox(width: 3),
+                                    const GameIcon('pearl', size: 20),
+                                  ]),
+                                  if (player.forgeUnlocked)
+                                    Row(mainAxisSize: MainAxisSize.min, children: [
+                                      const Text('+1', style: TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+                                      const SizedBox(width: 3),
+                                      const GameIcon('jeton_forge', size: 20),
+                                    ]),
                                 ]),
                               ]),
                             ),
@@ -1012,7 +1027,12 @@ Future<void> showChallengesSheet(BuildContext context, Player player, {bool achi
                             if (player.allChallengesClaimed && !player.challengeBonusClaimed)
                               PopButton(
                                 onPressed: () {
-                                  final gains = {'coin': player.questBonusGold, 'scale': player.questBonusScales};
+                                  final gains = <String, num>{
+                                    'coin': player.questBonusGold,
+                                    'scale': player.questBonusScales,
+                                    'pearl': player.questBonusPearls,
+                                    if (player.forgeUnlocked) 'jeton_forge': 1,
+                                  };
                                   player.claimChallengeBonus();
                                   showChestOpening(context, tr('Coffre du jour', 'Chest of the day'), gains);
                                 },
@@ -2009,24 +2029,7 @@ class _WorldsPage extends StatelessWidget {
                       SheetTitle(tr('Mondes', 'Worlds')),
                       const SizedBox(height: 8),
                       for (var w = 0; w < Player.worldNames.length; w++) Expanded(child: _band(context, w)),
-                      if (player.pitUnlocked)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: RopeButton(
-                            label: player.pitBestStage > 0
-                                ? tr('La Fosse Infinie · Palier ${player.pitBestStage} (${player.pitBestDepth} m)', 'The Endless Pit · Stage ${player.pitBestStage} (${player.pitBestDepth} m)')
-                                : tr('La Fosse Infinie (sans limite !)', 'The Endless Pit (endless!)'),
-                            icon: 'fosse_infinie',
-                            height: 54,
-                            fontSize: 15,
-                            color: const Color(0xFF6A1B9A),
-                            shadow: const Color(0xFF38006B),
-                            onTap: () {
-                              Navigator.pop(context);
-                              showAbyssPit(context, player);
-                            },
-                          ),
-                        ),
+                      if (player.pitUnlocked) Expanded(child: _pitBand(context)),
                     ]),
                   ),
                 ),
@@ -2035,6 +2038,81 @@ class _WorldsPage extends StatelessWidget {
           ),
         ),
       );
+
+  Widget _pitBand(BuildContext context) {
+    const shadows = [Shadow(color: Colors.black, blurRadius: 4, offset: Offset(0, 2)), Shadow(color: Colors.black, blurRadius: 8)];
+    final sub = player.pitBestStage > 0
+        ? tr('Record : Palier ${player.pitBestStage} (${player.pitBestDepth} m)', 'Best: Stage ${player.pitBestStage} (${player.pitBestDepth} m)')
+        : tr('Descente sans limite · Reliques casino', 'Endless dive · Casino relics');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: GestureDetector(
+        onTap: () {
+          final rootCtx = appNavigator.currentContext;
+          Navigator.pop(context);
+          if (rootCtx != null && rootCtx.mounted) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (rootCtx.mounted) showAbyssPit(rootCtx, player);
+            });
+          }
+        },
+        child: Container(
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: Colors.white, width: 3),
+          ),
+          clipBehavior: Clip.antiAlias,
+          decoration: const BoxDecoration(
+            borderRadius: BorderRadius.all(Radius.circular(22)),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF041421), Color(0xFF0C384B), Color(0xFF062130)],
+            ),
+          ),
+          child: Stack(fit: StackFit.expand, children: [
+            Opacity(
+              opacity: 0.24,
+              child: Image.asset('assets/sprites/ciel_astral.webp', fit: BoxFit.cover, filterQuality: FilterQuality.medium),
+            ),
+            const Positioned(
+              right: 14,
+              top: 0,
+              bottom: 0,
+              child: Center(child: GameIcon('fosse_infinie', size: 62)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 8, 84, 12),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.bottomLeft,
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(tr('La fosse infinie', 'The Endless Pit'), style: gameText(23, Colors.white).copyWith(shadows: shadows)),
+                  Text(sub, style: gameText(13, Colors.white).copyWith(shadows: shadows)),
+                ]),
+              ),
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: GestureDetector(
+                onTap: () {
+                  Feel.play(Sfx.clic);
+                  showPitInfo(context, player);
+                },
+                child: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: const BoxDecoration(color: Color(0x88041421), shape: BoxShape.circle),
+                  child: const Icon(Icons.info_outline_rounded, color: Colors.white, size: 18),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
 
   Widget _band(BuildContext context, int w) {
     final open = player.worldUnlocked(w);
