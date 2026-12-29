@@ -266,7 +266,7 @@ class _CatchRevealState extends State<_CatchReveal> with TickerProviderStateMixi
                                 mainAxisSize: MainAxisSize.min,
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  _Gain('coin', '+${shortNumber((c.value * count).round())}', const Color(0xFFFFD166)),
+                                  _Gain('coin', '+${shortNumber(c.value * count)}', const Color(0xFFFFD166)),
                                   _Gain('scale', '+${shortNumber((c.scales * count).round())}', const Color(0xFF9CE6C9)),
                                   if (c.blackNacre > 0)
                                     _Gain('black_nacre', '+${shortNumber((c.blackNacre * count).round())}', const Color(0xFFB39DDB)),

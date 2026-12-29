@@ -529,7 +529,7 @@ class _ExchangerState extends State<_Exchanger> {
             const SizedBox(width: 3),
             const GameIcon('scale', size: 22),
             const Text('  =  ', style: TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w900, fontSize: 17)),
-            Text(shortNumber((max(1.0, rate) * Player.exchangerBonus).round()), style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 17)),
+            Text(shortNumber(max(1.0, rate) * Player.exchangerBonus), style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 17)),
             const SizedBox(width: 3),
             const GameIcon('coin', size: 22),
             if (history.length >= 2) ...[
@@ -631,7 +631,7 @@ class _RateHistoryPainter extends CustomPainter {
       final val = maxV - span * (i / 3);
       final tp = TextPainter(
         text: TextSpan(
-          text: shortNumber(val.round()),
+          text: shortNumber(val),
           style: const TextStyle(color: Colors.black54, fontSize: 12, fontWeight: FontWeight.w700),
         ),
         textDirection: TextDirection.ltr,

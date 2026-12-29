@@ -2730,13 +2730,13 @@ class Player extends ChangeNotifier {
   int wanderersBeaten = 0;
 
   /// Or de la dernière victoire contre un boss errant, pour l'annoncer.
-  int wandererGold = 0;
+  double wandererGold = 0;
 
   /// Un boss errant ramené : en plus de son butin multiplié, 10 % du record d'or détenu dans le monde où on l'a
   /// croisé, et 1 % des perles détenues (jamais moins que 500). Renvoie les perles.
   int beatWanderer() {
     wanderersBeaten++;
-    wandererGold = maxGoldByWorld[world.clamp(0, 3)] ~/ 10;
+    wandererGold = _cappedGold(maxGoldByWorld[world.clamp(0, 3)] / 10);
     _addGold(wandererGold);
     final p = max((500 * ascensionScaleMult).round(), pearls ~/ 100);
     pearls += p;
