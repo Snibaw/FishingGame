@@ -126,7 +126,7 @@ class DiveBoosts {
   }
 
   /// Faux pendant une accélération ou près d'un boss : le plongeon ne partirait pas, le bouton ne le propose pas.
-  bool get elanFree => !busy && !_bossNear;
+  bool get elanFree => !busy && !_noBoost;
 
   void addElan(double part) {
     if (!elanOpen || elan >= 1) return;
@@ -204,7 +204,7 @@ class DiveBoosts {
   /// ou près d'une limite de profondeur, il n'aurait rien fait.
   bool works(HazardObj hz) {
     if (hz == hole || (hz.kind != Hazard.portails && hz.kind != Hazard.trouNoir)) return true;
-    if (_bossNear) return false;
+    if (_noBoost) return false;
     // La salle au trésor ne descend pas.
     if (hz.kind == Hazard.portails && hz.dir < 0) return true;
     // La place pour la moitié d'un boost depuis l'endroit où il nous prend (un trou noir nous prend en orbite).
@@ -214,14 +214,14 @@ class DiveBoosts {
 
   /// Le Coup de plomb : un plongeon immédiat de [meters]. Faux s'il ne mènerait nulle part.
   bool dive(double meters) {
-    if (gliding || riding || orbiting || inRoom || _bossNear) return false;
+    if (gliding || riding || orbiting || inRoom || _noBoost) return false;
     if (!_glide(meters * _far, 1.6)) return false;
     g._spawnFloater('+${((_to - _from) / ppm).round()} m', g.hookX, g.hookY - 40, const Color(0xFF80DEEA), big: true);
     return true;
   }
 
   /// Mètres que le Turbo peut encore ajouter sans dépasser une limite.
-  double get turboRoom => _bossNear ? 0 : max(0.0, _limit - g.hookY);
+  double get turboRoom => _noBoost ? 0 : max(0.0, _limit - g.hookY);
 
   bool _glide(double meters, double seconds) {
     final to = min(g.hookY + meters * ppm, _limit);
@@ -366,7 +366,8 @@ class DiveBoosts {
     return false;
   }
 
-  bool get _bossNear => g._alertT >= 0 || _bossWithin50m || g.fishes.any((f) => f.s.boss && !g.caughtFish.contains(f));
+  bool get _bossNear => g._alertT >= 0 || g.fishes.any((f) => f.s.boss && !g.caughtFish.contains(f));
+  bool get _noBoost => _bossNear || _bossWithin50m;
 
   /// Un doigt bouge : dans l'orbite d'un trou noir, on compte ses tours où qu'il soit sur l'écran. À plusieurs,
   /// celui qui a le plus tourné l'emporte : les tours ne s'additionnent pas.
@@ -449,7 +450,7 @@ class DiveBoosts {
   /// La première fois qu'on en croise un, un tuto arrête le jeu et montre le geste.
   void _explain() {
     final h = g.size.y;
-    if (elanReady && !busy && !_bossNear) g.seaTuto(SeaTuto.elan, () => elanButton);
+    if (elanReady && !busy && !_noBoost) g.seaTuto(SeaTuto.elan, () => elanButton);
     for (final hz in g.hazards) {
       if (hz.kind != Hazard.portails || hz.cooldown > 0 || hz.y < g.hookY || hz.y - g.camY > h * 0.75 || !works(hz)) continue;
       g.seaTuto(hz.dir < 0 ? SeaTuto.portailOr : SeaTuto.portailBleu, () => Offset(hz.x, hz.y - g.camY));
@@ -459,7 +460,7 @@ class DiveBoosts {
       g.seaTuto(SeaTuto.lave, () => Offset(p.xAt(p.top + 60), p.top + 60 - g.camY));
     }
     final f = giant;
-    if (f != null && !busy && !_bossNear && f.y > g.hookY && f.y - g.camY < h * 0.75) {
+    if (f != null && !busy && !_noBoost && f.y > g.hookY && f.y - g.camY < h * 0.75) {
       g.seaTuto(SeaTuto.geant, () => Offset(f.x, f.y - g.camY));
     }
   }
@@ -485,7 +486,7 @@ class DiveBoosts {
   void _schedule() {
     final horizon = g.hookY + g.size.y * 1.15;
     if (_nextY < 0) _nextY = max(20 * ppm, g.hookY + g.size.y * 0.9);
-    if (_bossNear || g._bossQueue.isNotEmpty || g._alertDue) return;
+    if (_noBoost || g._bossQueue.isNotEmpty || g._alertDue) return;
     _schedulePath(horizon);
     if (horizon < _nextY || horizon < freeY) return;
     final v = g.stats.descentSpeed * ppm;
@@ -670,7 +671,7 @@ class DiveBoosts {
   }
 
   void _updatePaths(double dt) {
-    paths.removeWhere((p) => p.bottom < g.camY - 200 || (_bossNear && p.kind == PathKind.couloir && !identical(p, path)));
+    paths.removeWhere((p) => p.bottom < g.camY - 200 || (_noBoost && p.kind == PathKind.couloir && !identical(p, path)));
     _keepAside();
     final y = g.hookY, x = g.hookX;
     for (final p in paths) {
@@ -683,7 +684,7 @@ class DiveBoosts {
     }
     final cur = path;
     if (cur == null) {
-      if (_bossNear) return;
+      if (_noBoost) return;
       for (final p in paths) {
         if (p.done || p.kind == PathKind.couloir || y < p.top || y > p.bottom - 3 * ppm) continue;
         // Un courant se prend n'importe où ; la grotte et la lave, seulement par leur entrée.
@@ -697,7 +698,7 @@ class DiveBoosts {
       }
       return;
     }
-    if (y >= cur.bottom || (_bossNear && cur.kind != PathKind.grotte)) {
+    if (y >= cur.bottom || (_noBoost && cur.kind != PathKind.grotte)) {
       _leave();
       return;
     }
@@ -789,7 +790,7 @@ class DiveBoosts {
     // Il faut toucher son dessin, avec une bonne marge : on peut encore passer à côté. L'ovale suit le dessin, dont le
     // corps est sous le centre et en arrière de la tête.
     final dx = (g.hookX - f.x + f.dir * f.len * 0.04) / (f.len * 0.52), dy = (g.hookY - f.y - f.h * 0.14) / (f.h * 0.14 + 28);
-    if (_bossNear || dx * dx + dy * dy > 1) return;
+    if (_noBoost || dx * dx + dy * dy > 1) return;
     final to = min(g.hookY + boostMeters * ppm, _limit);
     if (to < g.hookY + 20 * ppm) return;
     _used++;
@@ -868,7 +869,7 @@ class DiveBoosts {
 
   /// La queue d'un météore passe à portée : on s'y accroche.
   bool grabMeteor(HazardObj hz) {
-    if (busy || _bossNear || hz.cooldown > 0) return false;
+    if (busy || _noBoost || hz.cooldown > 0) return false;
     final tail = Offset(hz.x - hz.dir * 46, hz.y - 12);
     if ((tail - Offset(g.hookX, g.hookY)).distance > 26) return false;
     final to = min(g.hookY + boostMeters * ppm, _limit);
@@ -894,7 +895,7 @@ class DiveBoosts {
 
   /// L'hameçon entre en orbite.
   bool enterHole(HazardObj hz) {
-    if (busy || _bossNear || hz.cooldown > 0) return false;
+    if (busy || _noBoost || hz.cooldown > 0) return false;
     hole = hz;
     _orbitT = 0;
     _spin = 0;
