@@ -139,14 +139,14 @@ extension _Prize on DiveGame {
 
   /// Un toucher passe : d'abord à l'explosion, puis à la fin.
   void _skipBubble() {
-    // Le doigt du combat traîne encore : il ne doit rien passer.
-    if (_bubbleAge < 0.6) return;
+    // Courte garde pour ne pas avaler le dernier toucher du combat.
+    if (_bubbleAge < 0.15) return;
     final reveal = bubbleReveal(_bubble);
     if (_bubbleAge < reveal - 0.05) {
       Feel.stopBubble();
       _bubbleAge = reveal - 0.05;
       _bubbleHeard = _bubbleAge;
-    } else if (_bubbleAge > reveal + 0.8) {
+    } else if (_bubbleAge > reveal + 0.25) {
       _bubbleAge = max(_bubbleAge, bubbleTotal(_bubble) - 0.15);
     }
   }

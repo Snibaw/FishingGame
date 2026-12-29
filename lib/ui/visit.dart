@@ -344,6 +344,26 @@ Future<void> showTravel(BuildContext context, Player p) {
                 ),
               ]),
             const SizedBox(height: 14),
+            if (Crew.instance.joined && Crew.instance.others.isNotEmpty) ...[
+              Text(tr('Mon équipage (Coup de pouce)', 'My crew (Boost)'), style: _strong.copyWith(color: Sea.tealShadow)),
+              const SizedBox(height: 6),
+              for (final (i, m) in Crew.instance.others.indexed)
+                GestureDetector(
+                  onTap: () => showVisit(context, m.name),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+                    decoration: Sea.row(i, rare: true),
+                    child: Row(children: [
+                      Expanded(child: Text(m.name, style: _strong)),
+                      const Icon(Icons.chevron_right_rounded, color: Sea.title, size: 28),
+                    ]),
+                  ),
+                ),
+              const SizedBox(height: 10),
+              Text(tr('Autres ports', 'Other ports'), style: _strong.copyWith(color: Sea.inkSoft)),
+              const SizedBox(height: 6),
+            ],
             if (names.isEmpty)
               Text(o.boardLoading('ascension') ? tr('Recherche des ports…', 'Looking for ports…') : tr('Aucun port à visiter pour l\'instant.', 'No port to visit for now.'), textAlign: TextAlign.center, style: _soft),
             for (final (i, n) in names.indexed)

@@ -70,6 +70,25 @@ List<_Row> _rows(Player p) {
       done: p.dailyCardBought,
     ));
   }
+  if (p.unlocked(Feature.boutique) && p.unlocked(Feature.cartes) && p.doublonTargets.isNotEmpty) {
+    list.add((
+      task: DayTask.boutique,
+      icon: 'card',
+      title: tr('Doublon au choix', 'Duplicate of choice'),
+      state: p.doublonBought ? tr('Pris', 'Taken') : tr('À l\'échoppe', 'In the shop'),
+      done: p.doublonBought,
+    ));
+  }
+  if (p.ascensions >= 3 && p.ascStarsFree > 0) {
+    final s = p.ascStarsFree;
+    list.add((
+      task: DayTask.port,
+      icon: 'star',
+      title: tr('Constellations', 'Constellations'),
+      state: tr('$s étoile${s > 1 ? 's' : ''} à placer', '$s star${s > 1 ? 's' : ''} to spend'),
+      done: false,
+    ));
+  }
   if (p.unlocked(Feature.port)) {
     p.town.refreshMerchant();
     final ready = [for (final x in Place.values) if (p.town.ready(x)) x.label];

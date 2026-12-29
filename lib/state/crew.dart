@@ -31,12 +31,14 @@ class Mate {
         depth = _whole(_map(j['state'])['d']),
         what = _map(j['state'])['w'] is String ? _map(j['state'])['w'] as String : '',
         salon = _map(j['state'])['r'] is String ? _map(j['state'])['r'] as String : null,
+        seen = (j['seen'] as num?)?.toInt(),
         depths = _depths(_map(j['look'])['b'], j['best']);
 
   /// Son marin, son bateau et sa canne (noms de skins).
   final String name, character, boat, rod;
   final bool me, chief, online;
   final int points, level;
+  final int? seen;
   final MateDoing doing;
 
   /// Profondeur en mètres (plongée), ou niveau (coop).
@@ -71,8 +73,8 @@ String boostGains(Map<String, num> g) =>
 
 typedef CrewInvite = ({String id, String name, String by, int level});
 
-/// Un équipage du jeu, tel que tout le monde peut le consulter. [join] : on peut y entrer sans invitation.
-typedef ListedCrew = ({String id, String name, int level, int max, int online, bool join, bool mine, int trophies, CrewFlag? flag, List<Mate> members});
+/// Un équipage du jeu, tel que tout le monde peut le consulter. [join] : entrée libre ; [apply] : sur candidature.
+typedef ListedCrew = ({String id, String name, int level, int max, int online, bool join, bool apply, bool applied, bool mine, int trophies, CrewFlag? flag, List<Mate> members});
 
 /// Un pêcheur dans l'Abordage, aujourd'hui.
 typedef WarPlayer = ({String name, bool me, String character, int score, int bosses});
@@ -147,8 +149,10 @@ class Crew extends ChangeNotifier {
   int points = 0;
   CrewFlag? flag;
 
-  /// Mon équipage se rejoint sans invitation (choix du chef).
+  /// Accès à l'équipage : 0 = fermé, 1 = ouvert, 2 = sur candidature.
   bool open = false;
+  int access = 0;
+  List<String> requests = const [];
 
   /// Qui occupe les places du cadre « Coop ».
   CoopRoster? coop;
@@ -405,6 +409,8 @@ class Crew extends ChangeNotifier {
     name = c?['name'] as String?;
     points = (c?['points'] as num? ?? 0).toInt();
     open = c?['open'] == true;
+    access = (c?['access'] as num?)?.toInt() ?? (open ? 1 : 0);
+    requests = [for (final r in (c?['requests'] as List? ?? const []).cast<Map<String, dynamic>>()) r['name'] as String];
     weekLocked = c?['weekLocked'] == true;
     final mut = c?['mutiny'] as Map<String, dynamic>?;
     mutinyCan = mut?['can'] == true;
@@ -575,6 +581,8 @@ class Crew extends ChangeNotifier {
             max: (c['max'] as num).toInt(),
             online: (c['online'] as num).toInt(),
             join: c['join'] == true,
+            apply: c['apply'] == true,
+            applied: c['applied'] == true,
             mine: c['mine'] == true,
             trophies: (c['trophies'] as num? ?? 0).toInt(),
             flag: c['flag'] == null ? null : cleanFlag(c['flag']),
@@ -620,7 +628,10 @@ class Crew extends ChangeNotifier {
   }
 
   Future<void> walkIn(ListedCrew c) async => _read(await _ask('walkin', {'id': c.id}));
+  Future<void> applyToCrew(ListedCrew c) async => _ask('apply', {'id': c.id});
+  Future<void> handleRequest(String name, bool accept) async => _read(await _ask('request', {'name': name, 'accept': accept}));
   Future<void> setOpen(bool open) async => _read(await _ask('open', {'open': open}));
+  Future<void> setAccess(int mode) async => _read(await _ask('open', {'access': mode}));
 
   /// Le lien d'invitation de l'équipage, à envoyer à un ami, et sa date de fin.
   Future<({Uri url, DateTime until})> link() async {

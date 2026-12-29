@@ -3012,6 +3012,7 @@ class DiveGame extends FlameGame {
           stunTimer = 1;
           bumpFlash = 0.5;
           _floaters.add(_Floater(tr('Bzzz !', 'Bzzz!'), hookX, hookY - 24, const Color(0xFFFFF176)));
+          Feel.play(Sfx.rebond, rate: 1.85);
           Feel.heavy();
         case Hazard.aucun:
         case Hazard.pression:
@@ -3355,7 +3356,11 @@ class DiveGame extends FlameGame {
       if (comboCount == n) _floaters.add(_Floater(name, hookX, hookY - 40, col, big: true));
     }
     Feel.select();
-    Feel.play(comboCount % 10 == 0 ? Sfx.esquive : Sfx.combo);
+    if (comboCount % 10 == 0) {
+      Feel.play(Sfx.esquive);
+    } else {
+      Feel.play(Sfx.combo, rate: 0.9 + min(comboCount, 20) * 0.03);
+    }
   }
 
   /// Le combo n'a plus de limite de temps : seul un choc (poisson, danger) le fait retomber.

@@ -102,7 +102,7 @@ enum Upgrade {
         discretion => 20,
         cage => 15,
         refroidisseur => 16,
-        pinceThermique => 5,
+        pinceThermique => 11,
         ancreGravite => 14,
         scaphandre => 15,
         _ => null,

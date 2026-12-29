@@ -370,6 +370,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         outcome.maxDepth, outcome.catches.map((h) => (h.species.rarity, h.variant != Variant.normal, h.mutation != Mutation.aucune)));
     final before = player.weeklyBest;
     final won = player.recordWeekly(points);
+    if (points > 0) unawaited(Online.instance.submitWeekly(points));
     await showWeeklyResult(context, player, points: points, before: before, won: won);
     if (mounted) await _pickPendingCards();
     _FeatureButton.last = '';
@@ -1036,7 +1037,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             const Spacer(),
                             // En haut à droite : les skins et l'équipage.
                             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                                if (player.unlocked(Feature.defis))
+                                if (player.level >= 7 || player.ascensions > 0 || player.newSkins.isNotEmpty)
                                   _FeatureButton(
                                     icon: 'skins',
                                     label: 'Skins',
@@ -1044,7 +1045,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     pulse: _waves,
                                     onTap: () => showSkinsSheet(context, player),
                                   ),
-                                if (player.unlocked(Feature.defis) && Online.enabled) ...[
+                                if ((player.level >= 12 || player.ascensions > 0 || Crew.instance.joined) && Online.enabled) ...[
                                   const SizedBox(height: 10),
                                   ListenableBuilder(
                                     listenable: Crew.instance,
@@ -1320,7 +1321,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   /// Tutoriel au doigt pour l'élément qui vient d'apparaître.
   Widget _coach(Feature f) {
-    final isButton = f != Feature.poissonDuJour;
     return Positioned.fill(
       child: CoachMark(
         key: ValueKey(f),
@@ -1331,7 +1331,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ? tr('Tes prises y sont notées. Et ton crabe géant battu ? Viens voir qui t\'attend plus bas.',
                 'Your catches are recorded there. And your beaten giant crab? Come see who awaits you below.')
             : f.tip,
-        onDismiss: isButton ? null : () => player.markSeen(f),
       ),
     );
   }

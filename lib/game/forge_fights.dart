@@ -16,7 +16,7 @@ abstract class _ForgeFight extends _HuntFight {
   double get _r => min(g.size.x * 0.36, 134.0);
 
   /// La pince thermique élargit un peu les moments dorés.
-  double get _wide => (g.stats.thermalZone / 0.24).clamp(1.0, 1.5) * (_isApex ? 0.8 : 1);
+  double get _wide => _isApex ? 0.8 : (g.stats.thermalZone / 0.24).clamp(1.0, 1.5);
   double get _pace => _isApex ? 1.22 : 1;
 
   void _tick(double dt) {

@@ -685,6 +685,22 @@ class Online extends ChangeNotifier implements BoardSource {
   /// Le marin montré par un joueur du classement ; rien si le serveur ne le connaît pas.
   static String? _faceOf(Object? look) => look is Map ? wornSailor(look['k'], look['p']) : null;
 
+  Future<void> submitWeekly(int score) async {
+    if (!enabled || !signedIn || score <= 0) return;
+    try {
+      await _call('POST', 'weekly', {'score': score});
+    } catch (_) {}
+  }
+
+  Future<Map<String, dynamic>?> fetchWeeklyBoard() async {
+    if (!enabled) return null;
+    try {
+      return await _call('GET', 'weekly');
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _loadBoards() async {
     // Les records d'ici d'abord, pour se voir à la bonne place.
     if (_dirty) await sync();

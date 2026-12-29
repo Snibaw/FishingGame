@@ -229,7 +229,23 @@ class _Report extends StatelessWidget {
                     }),
                 const SizedBox(height: 10),
               ],
-              RopeButton(label: 'OK', width: 240, height: 58, fontSize: 22, onTap: () => Navigator.pop(context, false)),
+              if (r.again && !r.together)
+                Row(children: [
+                  Expanded(child: RopeButton(label: 'OK', height: 56, fontSize: 20, onTap: () => Navigator.pop(context, false))),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: RopeButton(
+                      label: tr('Replonger', 'Dive again'),
+                      height: 56,
+                      fontSize: 18,
+                      color: Sea.teal,
+                      shadow: Sea.tealShadow,
+                      onTap: () => Navigator.pop(context, true),
+                    ),
+                  ),
+                ])
+              else
+                RopeButton(label: 'OK', width: 240, height: 58, fontSize: 22, onTap: () => Navigator.pop(context, false)),
               TextButton.icon(
                 onPressed: () => showDiveShareCard(
                   context,
@@ -251,11 +267,6 @@ class _Report extends StatelessWidget {
                   },
                   child: Text(tr('Quitter la coop', 'Leave co-op'), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13.5)),
                 ),
-              if (r.again && !r.together)
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text(tr('Replonger', 'Dive again'), style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w900, fontSize: 15)),
-              ),
             ]),
           ),
         ),

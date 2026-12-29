@@ -97,17 +97,35 @@ export const pushRoute = (at, request, env, me) => ({
 })[at];
 
 /// Prévient les joueurs [to] que [me] leur a écrit ([kind] « team » ou « dm ») ou les invite (« invite »). Qui a bloqué
+const _teamThrottle = new Map();
+const TEAM_COOLDOWN = 5 * 60_000;
+
 /// [me] ne reçoit rien. Renvoie vrai si un téléphone va être prévenu. Pour un message, l'envoi ne fait attendre personne ;
 /// pour une invitation, on attend la réponse de Firebase pour dire à celui qui invite si elle est vraiment partie.
 export async function notify(env, me, to, kind, text = '', at = Date.now(), boss = '') {
   const account = accountOf(env);
   if (!account || !to.length) return false;
   try {
+    let targets = to;
+    if (kind === 'team') {
+      const crewRow = await env.DB.prepare('SELECT crew_id FROM crew_members WHERE player_id = ?').bind(me.id).first();
+      if (crewRow) {
+        const last = _teamThrottle.get(crewRow.crew_id) ?? 0;
+        if (at - last < TEAM_COOLDOWN) return false;
+        _teamThrottle.set(crewRow.crew_id, at);
+      }
+      const { results: online } = await env.DB.prepare(
+        `SELECT player_id FROM presence WHERE player_id IN (${to.map(() => '?')}) AND at > ?`,
+      ).bind(...to, at - 50_000).all();
+      const onlineIds = new Set(online.map((r) => r.player_id));
+      targets = to.filter((id) => !onlineIds.has(id));
+      if (!targets.length) return false;
+    }
     const { results } = await env.DB.prepare(
       `SELECT d.token, d.lang FROM push_devices d JOIN sessions s ON s.token_hash = d.session
-       WHERE d.player_id IN (${to.map(() => '?')}) AND d.${SETTING[kind] ?? kind} = 1 AND d.v >= ${SETTING[kind] ? 3 : 2}
+       WHERE d.player_id IN (${targets.map(() => '?')}) AND d.${SETTING[kind] ?? kind} = 1 AND d.v >= ${SETTING[kind] ? 3 : 2}
        AND NOT EXISTS (SELECT 1 FROM crew_blocks b WHERE b.player_id = d.player_id AND b.blocked_id = ?)`,
-    ).bind(...to, me.id).all();
+    ).bind(...targets, me.id).all();
     if (!results.length) return false;
     // Ce que la notification montre : le marin de l'expéditeur, et le nom de son équipage.
     const who = await env.DB.prepare(

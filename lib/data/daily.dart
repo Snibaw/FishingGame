@@ -41,7 +41,7 @@ class Challenge {
         ChallengeKind.esquives => tr('Frôle $goal poissons sans les toucher', 'Graze $goal fish without touching them'),
         ChallengeKind.coffres => tr('Ramène $goal coffre${goal > 1 ? 's' : ''} ou bouteille${goal > 1 ? 's' : ''}', 'Bring back $goal chest${goal > 1 ? 's' : ''} or bottle${goal > 1 ? 's' : ''}'),
         ChallengeKind.variante => tr('Attrape un poisson argenté ou mieux', 'Catch a silver or better fish'),
-        ChallengeKind.epiqueProfond => tr('Attrape $goal poisson${goal > 1 ? 's' : ''} épique${goal > 1 ? 's' : ''} en allant sous 250\u00A0m', 'Catch $goal epic fish while diving below 250\u00A0m'),
+        ChallengeKind.epiqueProfond => tr('Attrape $goal poisson${goal > 1 ? 's' : ''} épique${goal > 1 ? 's' : ''} en allant sous 500\u00A0m', 'Catch $goal epic fish while diving below 500\u00A0m'),
         ChallengeKind.boss => tr('Bats un boss', 'Beat a boss'),
         ChallengeKind.mute => tr('Attrape un poisson muté', 'Catch a mutated fish'),
         ChallengeKind.prisesProfondes => tr('Ramène $goal prises en allant sous 800\u00A0m', 'Bring back $goal catches while diving below 800\u00A0m'),
@@ -118,7 +118,7 @@ const uncommonMasterySteps = [2, 8, 18, 28, 40];
 const rareMasterySteps = [2, 6, 12, 20, 28];
 const epicMasterySteps = [1, 4, 8, 13, 18];
 const legendaryMasterySteps = [1, 3, 5, 7, 10];
-const bossMasterySteps = [3, 10, 30];
+const bossMasterySteps = [2, 5, 10];
 List<int> masteryStepsOf(Species s) {
   if (s.boss) return bossMasterySteps;
   return switch (s.rarity) {

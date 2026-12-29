@@ -247,7 +247,7 @@ async function logout(env, me) {
 async function deleteAccount(env, me) {
   await env.DB.batch([
     ...crewWipe(env, me),
-    ...['push_devices', 'activity', 'requests', 'gifts', 'flags_seen', 'profiles', 'towns', 'scores', 'firsts', 'old_saves', 'saves', 'sessions'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
+    ...['push_devices', 'activity', 'requests', 'gifts', 'flags_seen', 'profiles', 'towns', 'scores', 'weekly_scores', 'crew_requests', 'firsts', 'old_saves', 'saves', 'sessions'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(me.id)),
     env.DB.prepare('DELETE FROM players WHERE id = ?').bind(me.id),
   ]);
   forgetAll();
@@ -421,6 +421,51 @@ async function writePlaces(request, env, me) {
   return json({ ok: true });
 }
 
+const currentWeek = () => Math.floor((Date.now() + 3 * 86400_000) / (7 * 86400_000));
+
+async function submitWeekly(request, env, me) {
+  const { score } = await readBody(request);
+  const s = Math.floor(Number(score));
+  if (!Number.isFinite(s) || s < 0 || s > 500000) throw new Refusal(400, 'Score invalide.');
+  const week = currentWeek();
+  await env.DB.prepare(
+    `INSERT INTO weekly_scores (week, player_id, score, at) VALUES (?, ?, ?, ?)
+     ON CONFLICT (week, player_id) DO UPDATE SET score = MAX(score, excluded.score), at = CASE WHEN excluded.score > score THEN excluded.at ELSE at END`,
+  ).bind(week, me.id, s, Date.now()).run();
+  return json({ ok: true, week });
+}
+
+async function readWeekly(env, me) {
+  const week = currentWeek();
+  const topRes = await env.DB.prepare(
+    `SELECT p.id, p.name, w.score FROM weekly_scores w JOIN players p ON p.id = w.player_id
+     WHERE w.week = ? AND p.banned = 0 AND p.hidden = 0 ORDER BY w.score DESC, w.at ASC LIMIT 25`,
+  ).bind(week).all();
+  const top = topRes.results.map((r) => ({ name: r.name, score: r.score, me: me ? r.id === me.id : false }));
+  let mine = null;
+  let crew = [];
+  if (me) {
+    const myRow = await env.DB.prepare('SELECT score, at FROM weekly_scores WHERE week = ? AND player_id = ?').bind(week, me.id).first();
+    if (myRow) {
+      const ahead = await env.DB.prepare(
+        `SELECT COUNT(*) AS n FROM weekly_scores w JOIN players p ON p.id = w.player_id
+         WHERE w.week = ? AND p.banned = 0 AND p.hidden = 0 AND (w.score > ? OR (w.score = ? AND w.at < ?))`,
+      ).bind(week, myRow.score, myRow.score, myRow.at).first('n');
+      mine = { rank: (ahead ?? 0) + 1, score: myRow.score };
+    }
+    const cm = await env.DB.prepare('SELECT crew_id FROM crew_members WHERE player_id = ?').bind(me.id).first();
+    if (cm) {
+      const cRes = await env.DB.prepare(
+        `SELECT p.id, p.name, w.score FROM crew_members m JOIN players p ON p.id = m.player_id
+         JOIN weekly_scores w ON w.player_id = p.id AND w.week = ?
+         WHERE m.crew_id = ? AND p.banned = 0 ORDER BY w.score DESC, w.at ASC`,
+      ).bind(week, cm.crew_id).all();
+      crew = cRes.results.map((r) => ({ name: r.name, score: r.score, me: r.id === me.id }));
+    }
+  }
+  return json({ week, top, crew, me: mine });
+}
+
 async function route(request, env) {
   const url = new URL(request.url);
   const at = `${request.method} ${url.pathname}`;
@@ -452,11 +497,13 @@ async function route(request, env) {
   if (at === 'POST /api/request') return sendRequest(request, env, me);
   if (at === 'POST /api/google') return google(request, env, me);
   if (at === 'GET /api/boards') return boards(env, me);
+  if (at === 'GET /api/weekly') return readWeekly(env, me);
   if (at === 'GET /api/places') return readPlaces(env, me);
   if (at === 'PUT /api/places') return writePlaces(request, env, me);
   if (at === 'GET /api/town') return readTown(url, env);
   if (at === 'GET /api/profile') return readProfile(url, env);
   const mine = {
+    'POST /api/weekly': () => submitWeekly(request, env, me),
     'POST /api/gifts/claim': () => claimGifts(request, env, me),
     'POST /api/gifts/seen': () => seenGifts(request, env, me),
     'POST /api/rename': () => rename(request, env, me),

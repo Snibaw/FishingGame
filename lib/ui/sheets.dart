@@ -136,6 +136,23 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
               3 => tr('Canne stellaire', 'Stellar rod'),
               _ => tr('Améliorations', 'Upgrades'),
             }),
+            if (Upgrade.values.any((u) => player.upgradeVisible(u) && player.levelOf(u) < u.maxLevel && player.canBuy(u))) ...[
+              const SizedBox(height: 10),
+              RopeButton(
+                label: tr('Tout acheter', 'Buy all'),
+                height: 48,
+                fontSize: 17,
+                color: Sea.teal,
+                shadow: Sea.tealShadow,
+                onTap: () {
+                  final bought = player.buyAllUpgrades();
+                  if (bought > 0) {
+                    Feel.play(Sfx.pieces);
+                    Feel.medium();
+                  }
+                },
+              ),
+            ],
             const SizedBox(height: 12),
             if (player.ascensions >= bathyscapheMinAsc.first &&
                 (player.bathyscapheStage > player.world ? player.ascensions >= bathyscapheMinAsc[player.world] : player.rodAllMaxed()))

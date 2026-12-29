@@ -12,18 +12,27 @@ const KEY = /^(?!war)[a-z0-9]{2,30}(:[a-z0-9_]{1,40})?$/;
 /// Une place est libre tant que personne de visible ne la tient.
 const FREE = 'NOT EXISTS (SELECT 1 FROM firsts f JOIN players p ON p.id = f.player_id WHERE f.key = ?1 AND p.banned = 0 AND p.hidden = 0)';
 
+const SNIBAW_ONLY = new Set(['bestiary', 'collection', 'success']);
+
 /// Note les exploits envoyés. Renvoie ceux que ce joueur vient de décrocher, pour le lui annoncer.
 export async function claimFirsts(env, me, sent, ascensions) {
   if (!Array.isArray(sent) || !sent.length || me.banned) return [];
-  const keys = [...new Set(sent)].filter((k) => typeof k === 'string' && KEY.test(k)
-    && !(Number(/^asc(\d+)$/.exec(k)?.[1] ?? 0) > ascensions)).slice(0, MAX_KEYS);
-  const may = await env.DB.prepare('SELECT 1 FROM players WHERE id = ? AND no_firsts = 0 AND hidden = 0 AND banned = 0').bind(me.id).first();
-  if (!may || !keys.length) return [];
+  const may = await env.DB.prepare('SELECT name_key FROM players WHERE id = ? AND no_firsts = 0 AND hidden = 0 AND banned = 0').bind(me.id).first();
+  if (!may) return [];
+  const isSnibaw = may.name_key === 'snibaw';
+  const keys = [...new Set(sent)]
+    .filter((k) => typeof k === 'string' && KEY.test(k) && !(Number(/^asc(\d+)$/.exec(k)?.[1] ?? 0) > ascensions) && (!isSnibaw || SNIBAW_ONLY.has(k)))
+    .slice(0, MAX_KEYS);
+  if (!keys.length) return [];
   const now = Date.now();
-  const written = await env.DB.batch(keys.map((k) => env.DB.prepare(
-    `INSERT OR IGNORE INTO firsts (key, player_id, at)
-     SELECT ?1, ?2, ?3 WHERE ${FREE} AND (SELECT COUNT(*) FROM firsts WHERE player_id = ?2) < ?4`,
-  ).bind(k, me.id, now, MAX_PER_PLAYER)));
+  const written = await env.DB.batch(keys.map((k) => {
+    const isSpecies = k.includes(':');
+    const scope = isSpecies ? "key LIKE '%:%'" : "key NOT LIKE '%:%'";
+    return env.DB.prepare(
+      `INSERT OR IGNORE INTO firsts (key, player_id, at)
+       SELECT ?1, ?2, ?3 WHERE ${FREE} AND (SELECT COUNT(*) FROM firsts WHERE player_id = ?2 AND ${scope}) < ?4`,
+    ).bind(k, me.id, now, MAX_PER_PLAYER);
+  }));
   const won = keys.filter((_, i) => written[i].meta.changes > 0);
   if (won.length) forget('premiers');
   return won;

@@ -60,14 +60,22 @@ class _PortState extends State<_Port> {
     final p = widget.player;
     return ListenableBuilder(
       listenable: p,
-      builder: (ctx, _) => ListView(
-        controller: widget.scroll,
-        padding: const EdgeInsets.fromLTRB(14, 16, 14, 24),
-        children: [
-          Text(tr('Le quai', 'The quay'), style: Sea.titleStyle, textAlign: TextAlign.center),
-          if (p.fleet.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Builder(builder: (_) {
+      builder: (ctx, _) => Column(children: [
+        Expanded(
+          child: ListView(
+            controller: widget.scroll,
+            padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
+            children: [
+              Text(tr('Le quai', 'The quay'), style: Sea.titleStyle, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              for (final t in BoatType.values) _BoatCard(key: ValueKey(t), player: p, type: t),
+            ],
+          ),
+        ),
+        if (p.fleet.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+            child: Builder(builder: (_) {
               final ready = p.fleet.values.any((b) => b.excursion == null && p.boatReady(b));
               return RopeButton(
                 label: tr('Tout récolter', 'Collect all'),
@@ -85,11 +93,8 @@ class _PortState extends State<_Port> {
                     : null,
               );
             }),
-          ],
-          const SizedBox(height: 12),
-          for (final t in BoatType.values) _BoatCard(key: ValueKey(t), player: p, type: t),
-        ],
-      ),
+          ),
+      ]),
     );
   }
 }
@@ -137,7 +142,7 @@ class _BoatCard extends StatelessWidget {
                   ? _Pill(text: type.unlockText, icon: Icons.lock_rounded, color: Sea.inkSoft)
                   : _BuyButton(
                       label: tr('Acheter', 'Buy'),
-                      cost: type.price,
+                      cost: player.boatCost(type),
                       enabled: player.canBuyBoat(type),
                       onTap: () {
                         Feel.play(Sfx.pieces);
@@ -787,7 +792,7 @@ class _BuyButton extends StatelessWidget {
   const _BuyButton({required this.label, required this.cost, required this.enabled, required this.onTap});
 
   final String label;
-  final int cost;
+  final num cost;
   final bool enabled;
   final VoidCallback onTap;
 

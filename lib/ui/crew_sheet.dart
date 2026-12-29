@@ -198,29 +198,92 @@ List<Widget> _alone(BuildContext context, Player player, Crew crew) => [
       ],
     ];
 
-/// Pour le chef : ouvrir l'équipage à tous, ou le garder sur invitation.
+/// Pour le chef : choisir l'accès (Fermé, Sur candidature, Ouvert) et gérer les candidatures reçues.
 class _OpenSwitch extends StatelessWidget {
   const _OpenSwitch({required this.crew});
   final Crew crew;
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+  Widget build(BuildContext context) {
+    final desc = switch (crew.access) {
+      1 => tr('N\'importe quel joueur peut vous rejoindre.', 'Any player can join you.'),
+      2 => tr('Les joueurs postulent, tu acceptes ou refuses.', 'Players apply, you accept or decline.'),
+      _ => tr('On n\'entre que sur invitation.', 'Invitation only.'),
+    };
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         decoration: Sea.row(0),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr('Équipage ouvert', 'Open crew'), style: _strong),
-              Text(
-                  crew.open
-                      ? tr('N\'importe quel joueur peut vous rejoindre.', 'Any player can join you.')
-                      : tr('On n\'entre que sur invitation.', 'Invitation only.'),
-                  style: _soft.copyWith(fontSize: 13)),
-            ]),
-          ),
-          Material(type: MaterialType.transparency, child: Switch(value: crew.open, onChanged: (v) => tryOnline(context, () => crew.setOpen(v)))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(tr('Accès à l\'équipage', 'Crew access'), style: _strong),
+          Text(desc, style: _soft.copyWith(fontSize: 13)),
+          const SizedBox(height: 8),
+          Row(children: [
+            for (final (mode, label) in [(0, tr('Fermé', 'Closed')), (2, tr('Candidature', 'Apply')), (1, tr('Ouvert', 'Open'))]) ...[
+              if (mode != 0) const SizedBox(width: 6),
+              Expanded(
+                child: GestureDetector(
+                  onTap: crew.access == mode
+                      ? null
+                      : () {
+                          Feel.select();
+                          tryOnline(context, () => crew.setAccess(mode));
+                        },
+                  child: Container(
+                    height: 36,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: crew.access == mode ? Sea.teal : Sea.cream,
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(color: crew.access == mode ? Sea.tealShadow : Sea.border, width: 2),
+                    ),
+                    child: Text(label, style: TextStyle(color: crew.access == mode ? Colors.white : Sea.ink, fontWeight: FontWeight.w900, fontSize: 13)),
+                  ),
+                ),
+              ),
+            ],
+          ]),
         ]),
-      );
+      ),
+      if (crew.requests.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+          decoration: Sea.row(1, rare: true),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(tr('Candidatures (${crew.requests.length})', 'Applications (${crew.requests.length})'), style: _strong),
+            const SizedBox(height: 6),
+            for (final who in crew.requests)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(children: [
+                  Expanded(child: Text(who, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 15))),
+                  RopeButton(
+                    label: tr('Accepter', 'Accept'),
+                    width: 96,
+                    height: 36,
+                    fontSize: 13,
+                    color: Sea.teal,
+                    shadow: Sea.tealShadow,
+                    onTap: () => tryOnline(context, () => crew.handleRequest(who, true)),
+                  ),
+                  const SizedBox(width: 6),
+                  RopeButton(
+                    label: tr('Refuser', 'Decline'),
+                    width: 84,
+                    height: 36,
+                    fontSize: 13,
+                    color: Sea.coral,
+                    shadow: Sea.coralShadow,
+                    onTap: () => tryOnline(context, () => crew.handleRequest(who, false)),
+                  ),
+                ]),
+              ),
+          ]),
+        ),
+      ],
+    ]);
+  }
 }
 
 /// Une invitation reçue. Avec un équipage, l'accepter veut dire le quitter.
@@ -359,6 +422,15 @@ class _ChestButton extends StatelessWidget {
       );
 }
 
+String _seenAge(int ms) {
+  final mins = max(0, (DateTime.now().millisecondsSinceEpoch - ms) ~/ 60000);
+  if (mins < 60) return tr('${max(1, mins)} min', '${max(1, mins)}m');
+  final hours = mins ~/ 60;
+  if (hours < 24) return tr('$hours h', '${hours}h');
+  final days = hours ~/ 24;
+  return tr('$days j', '${days}d');
+}
+
 /// À bord : le groupe de coop, puis les connectés en grand et les autres en petit et en gris.
 List<Widget> _deck(BuildContext context, Player player, Crew crew) {
   final tries = player.crew.warTriesLeft;
@@ -374,7 +446,15 @@ List<Widget> _deck(BuildContext context, Player player, Crew crew) {
                 onTap: () => showMate(context, player, m),
                 child: SizedBox(
                   width: width,
-                  child: Center(child: Portrait(face: m.character, size: size, label: m.me ? tr('Toi', 'You') : m.name, chief: m.chief, online: !off, off: off)),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Center(child: Portrait(face: m.character, size: size, label: m.me ? tr('Toi', 'You') : m.name, chief: m.chief, online: !off, off: off)),
+                    if (off && m.seen != null)
+                      Text(
+                        _seenAge(m.seen!),
+                        style: _soft.copyWith(fontSize: 11),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                  ]),
                 ),
               ),
           ]);

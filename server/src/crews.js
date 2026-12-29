@@ -244,7 +244,8 @@ async function live(request, env, me) {
 /// Ce qui change peu dans un équipage, gardé en mémoire et commun à tous ses membres.
 async function teamOf(env, crew, week) {
   const members = await env.DB.prepare(
-    `SELECT ${SHOWN_FLAG} AS flag, p.id AS player, p.name, m.chief, m.points, f.look, s.value AS best
+    `SELECT ${SHOWN_FLAG} AS flag, p.id AS player, p.name, m.chief, m.points, f.look, s.value AS best,
+     (SELECT MAX(slot) * 600000 FROM activity a WHERE a.player_id = p.id) AS seen
      FROM crews c JOIN crew_members m ON m.crew_id = c.id
      JOIN players p ON p.id = m.player_id LEFT JOIN profiles f ON f.player_id = p.id
      LEFT JOIN scores s ON s.player_id = p.id AND s.board = 'rank_depth'
@@ -325,6 +326,10 @@ async function view(env, me, knows = 0, fid = null) {
     }
     weekLocked = !!(lockRow.results[0] && lockRow.results[0].crew_id !== c.id);
   }
+  const isChief = !!(c && team && team.members.some((m) => m.player === me.id && m.chief));
+  const reqRows = isChief
+    ? (await env.DB.prepare('SELECT p.name, r.at FROM crew_requests r JOIN players p ON p.id = r.player_id WHERE r.crew_id = ? AND p.banned = 0 ORDER BY r.at DESC LIMIT 20').bind(c.id).all()).results
+    : [];
   // Le jeu a déjà ce fanion (il donne son numéro) : inutile de renvoyer le dessin à chaque signe de vie.
   const flagId = team?.flag ? String(flagHash(team.flag)) : null;
   return json({
@@ -340,7 +345,9 @@ async function view(env, me, knows = 0, fid = null) {
     crew: c ? {
       name: c.crew,
       points: c.total,
-      open: !!c.open,
+      open: c.open === 1,
+      access: c.open,
+      ...(reqRows.length ? { requests: reqRows.map((r) => ({ name: r.name, at: r.at })) } : {}),
       flagId,
       ...(flagId && flagId === fid ? {} : { flag: flagOf(team.flag) }),
       shared: team.shared,
@@ -357,6 +364,7 @@ async function view(env, me, knows = 0, fid = null) {
           points: m.points,
           look: m.look ? JSON.parse(m.look) : null,
           state: r && now - r.at < AWAY ? JSON.parse(r.state) : null,
+          seen: m.seen ?? null,
           // Son record de profondeur, pour les jeux qui ne l'envoient pas encore monde par monde (look.b).
           best: m.best ?? 0,
         };
@@ -532,7 +540,7 @@ async function listOf(env) {
   ).all();
   const crews = new Map();
   for (const row of r.results) {
-    if (!crews.has(row.id)) crews.set(row.id, { id: row.id, name: row.name, points: row.points, open: !!row.open, flag: flagOf(row.flag), trophies: row.trophies, rows: [] });
+    if (!crews.has(row.id)) crews.set(row.id, { id: row.id, name: row.name, points: row.points, open: row.open, flag: flagOf(row.flag), trophies: row.trophies, rows: [] });
     crews.get(row.id).rows.push(row);
   }
   // Un chef banni : son équipage ne se montre plus.
@@ -540,32 +548,39 @@ async function listOf(env) {
 }
 
 async function all(env, me) {
-  const [list, kicked] = await Promise.all([
+  const [list, kicked, reqs] = await Promise.all([
     remember('equipages', TEAM_KEPT, '', () => listOf(env)),
     env.DB.prepare('SELECT crew_id AS id FROM crew_kicked WHERE player_id = ?').bind(me.id).all(),
+    env.DB.prepare('SELECT crew_id AS id FROM crew_requests WHERE player_id = ?').bind(me.id).all(),
   ]);
   const now = Date.now();
   return json({
-    crews: list.map((c) => ({
-      id: c.id,
-      name: c.name,
-      level: levelOf(c.points),
-      max: MAX_MEMBERS,
-      // Ce joueur peut y entrer sans invitation (s'il n'a pas d'équipage).
-      join: c.open && c.rows.length < MAX_MEMBERS && !kicked.results.some((k) => k.id === c.id),
-      mine: c.rows.some((m) => m.player === me.id),
-      online: c.rows.filter((m) => now - m.at < AWAY).length,
-      flag: c.flag,
-      trophies: c.trophies,
-      members: c.rows.filter((m) => !m.banned).map((m) => ({
-        name: m.member,
-        me: m.player === me.id,
-        chief: !!m.chief,
-        points: m.given,
-        look: m.look ? JSON.parse(m.look) : null,
-        best: m.best ?? 0,
-      })),
-    })),
+    crews: list.map((c) => {
+      const blocked = kicked.results.some((k) => k.id === c.id);
+      const room = c.rows.length < MAX_MEMBERS && !blocked;
+      return {
+        id: c.id,
+        name: c.name,
+        level: levelOf(c.points),
+        max: MAX_MEMBERS,
+        // Ce joueur peut y entrer sans invitation (s'il n'a pas d'équipage).
+        join: c.open === 1 && room,
+        apply: c.open === 2 && room,
+        applied: reqs.results.some((r) => r.id === c.id),
+        mine: c.rows.some((m) => m.player === me.id),
+        online: c.rows.filter((m) => now - m.at < AWAY).length,
+        flag: c.flag,
+        trophies: c.trophies,
+        members: c.rows.filter((m) => !m.banned).map((m) => ({
+          name: m.member,
+          me: m.player === me.id,
+          chief: !!m.chief,
+          points: m.given,
+          look: m.look ? JSON.parse(m.look) : null,
+          best: m.best ?? 0,
+        })),
+      };
+    }),
   });
 }
 
@@ -590,13 +605,65 @@ async function walkIn(request, env, me) {
   return view(env, me);
 }
 
-/// Le chef ouvre son équipage à tous, ou le referme.
+/// Le chef choisit l'accès : 0 = fermé, 1 = ouvert, 2 = sur candidature (compatible avec l'ancien booléen open).
 async function setOpen(request, env, me) {
-  const { open } = await readBody(request);
-  if (typeof open !== 'boolean') throw new Refusal(400, 'Demande illisible.');
+  const { open, access } = await readBody(request);
+  const mode = Number.isInteger(access) && access >= 0 && access <= 2
+    ? access
+    : typeof open === 'boolean'
+      ? (open ? 1 : 0)
+      : -1;
+  if (mode < 0) throw new Refusal(400, 'Demande illisible.');
   const m = await mustBelong(env, me);
   mustLead(m);
-  await env.DB.prepare('UPDATE crews SET open = ? WHERE id = ?').bind(open ? 1 : 0, m.crew).run();
+  await env.DB.prepare('UPDATE crews SET open = ? WHERE id = ?').bind(mode, m.crew).run();
+  if (mode !== 2) await env.DB.prepare('DELETE FROM crew_requests WHERE crew_id = ?').bind(m.crew).run();
+  forgetAll();
+  return view(env, me);
+}
+
+/// Postuler à un équipage « sur candidature » (open = 2).
+async function apply(request, env, me) {
+  const { id } = await readBody(request);
+  if (typeof id !== 'string') throw new Refusal(400, 'Demande illisible.');
+  if (await memberOf(env, me.id)) throw new Refusal(409, 'Tu es déjà dans un équipage.');
+  const c = await env.DB.prepare(
+    `SELECT id, open, (SELECT COUNT(*) FROM crew_members WHERE crew_id = id) AS n,
+     EXISTS (SELECT 1 FROM crew_kicked WHERE crew_id = id AND player_id = ?2) AS kicked
+     FROM crews WHERE id = ?1`,
+  ).bind(id, me.id).first();
+  if (!c || c.open !== 2 || c.kicked) throw new Refusal(409, 'Cet équipage n\'accepte pas les candidatures.');
+  if (c.n >= MAX_MEMBERS) throw new Refusal(409, 'L\'équipage est complet.');
+  await env.DB.prepare('INSERT OR REPLACE INTO crew_requests (crew_id, player_id, at) VALUES (?, ?, ?)').bind(id, me.id, Date.now()).run();
+  return json({ ok: true });
+}
+
+/// Le chef accepte ou refuse une candidature.
+async function handleRequest(request, env, me) {
+  const { name, accept } = await readBody(request);
+  if (typeof name !== 'string' || typeof accept !== 'boolean') throw new Refusal(400, 'Demande illisible.');
+  const m = await mustBelong(env, me);
+  mustLead(m);
+  const p = await playerNamed(env, name);
+  const req = await env.DB.prepare('SELECT 1 FROM crew_requests WHERE crew_id = ? AND player_id = ?').bind(m.crew, p.id).first();
+  if (!req) return view(env, me);
+  if (!accept) {
+    await env.DB.prepare('DELETE FROM crew_requests WHERE crew_id = ? AND player_id = ?').bind(m.crew, p.id).run();
+    return view(env, me);
+  }
+  if (await memberOf(env, p.id)) {
+    await env.DB.prepare('DELETE FROM crew_requests WHERE player_id = ?').bind(p.id).run();
+    throw new Refusal(409, 'Ce joueur est déjà dans un équipage.');
+  }
+  const r = await env.DB.prepare(
+    `INSERT OR IGNORE INTO crew_members (player_id, crew_id, joined_at) SELECT ?1, ?2, ?3
+     WHERE (SELECT COUNT(*) FROM crew_members WHERE crew_id = ?2) < ${MAX_MEMBERS}`,
+  ).bind(p.id, m.crew, Date.now()).run();
+  if (!r.meta.changes) throw new Refusal(409, 'L\'équipage est complet.');
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM crew_requests WHERE player_id = ?').bind(p.id),
+    env.DB.prepare('DELETE FROM crew_invites WHERE player_id = ?').bind(p.id),
+  ]);
   forgetAll();
   return view(env, me);
 }
@@ -611,7 +678,7 @@ const exit = (env, id) => [
   env.DB.prepare('DELETE FROM crew_invites WHERE crew_id NOT IN (SELECT crew_id FROM crew_members)'),
   env.DB.prepare('DELETE FROM crews WHERE id NOT IN (SELECT crew_id FROM crew_members)'),
   env.DB.prepare('DELETE FROM crew_links WHERE by_id = ? OR crew_id NOT IN (SELECT id FROM crews)').bind(id),
-  ...['crew_shared', 'crew_shared_done', 'crew_messages', 'crew_kicked', 'wars', 'war_scores'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE crew_id NOT IN (SELECT id FROM crews)`)),
+  ...['crew_shared', 'crew_shared_done', 'crew_messages', 'crew_kicked', 'crew_requests', 'wars', 'war_scores'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE crew_id NOT IN (SELECT id FROM crews)`)),
 ];
 
 async function leave(env, me) {
@@ -792,6 +859,8 @@ export const crewRoute = (at, request, env, me) => ({
   'POST /api/crew/all': () => all(env, me),
   'POST /api/crew/war': () => warView(env, me),
   'POST /api/crew/walkin': changes(() => walkIn(request, env, me)),
+  'POST /api/crew/apply': () => apply(request, env, me),
+  'POST /api/crew/request': changes(() => handleRequest(request, env, me)),
   'POST /api/crew/open': changes(() => setOpen(request, env, me)),
   'POST /api/crew/flag': changes(() => flag(request, env, me)),
   'POST /api/crew/report-flag': () => reportFlag(request, env, me),

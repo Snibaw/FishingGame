@@ -688,7 +688,7 @@ class _LiveTankPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
     // Poissons exposés qui nagent librement !
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0; i < aquariumMaxTanks; i++) {
       final id = player.aquariumFish[i];
       if (id == null || player.aquariumLevels[i] <= 0) continue;
       final sp = speciesById(id);
@@ -2359,7 +2359,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                       border: Border.all(color: const Color(0xFF43A047), width: 2),
                     ),
                     child: Text(
-                      tr('Bathyscaphe complet ! Les Abysses (2000–4000 m) sont ouverts pour les 4 mondes (avec Surcharge de canne 10).', 'Bathyscaphe complete! The Abyss (2000–4000 m) is open in all 4 worlds (with Rod Overcharge 10).'),
+                      tr('Bathyscaphe complet ! Les Abysses (2000–4000 m) sont ouverts pour les 4 mondes.', 'Bathyscaphe complete! The Abyss (2000–4000 m) is open in all 4 worlds.'),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Color(0xFF1B5E20), fontWeight: FontWeight.w900, fontSize: 13),
                     ),

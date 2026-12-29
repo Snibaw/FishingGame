@@ -899,7 +899,7 @@ class _MemoryFight extends _StarFight with _LineFight {
         if (tries % 15 == 14) minD *= 0.92;
       }
     }
-    _showFull = _show = _two ? 1.5 - 0.7 * _pressure : 1 - 0.8 * _pressure;
+    _showFull = _show = _two ? 1.6 - 0.7 * _pressure : 1.1 - 0.8 * _pressure;
     _full = _left = 1.6 + 0.75 * _count;
     Feel.medium();
   }

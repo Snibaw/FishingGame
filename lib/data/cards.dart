@@ -97,7 +97,12 @@ class CardDef {
   bool get isSailor => family == CardFamily.marin;
 
   /// Plus proposée dans les tirages, mais gardée par ceux qui l'ont.
-  bool get retired => id == 'crochet_sup' || id == 'hamecon_total' || id == 'quatrieme_choix';
+  bool get retired =>
+      id == 'crochet_sup' ||
+      id == 'hamecon_total' ||
+      id == 'quatrieme_choix' ||
+      id == 'marche_du_jour' ||
+      id == 'appat_du_jour';
 
   static T _at<T>(List<T> l, int level) => l[(level.clamp(1, l.length)) - 1];
 

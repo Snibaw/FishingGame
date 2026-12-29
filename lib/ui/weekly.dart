@@ -4,6 +4,7 @@ import '../lang.dart';
 import '../data/endgame.dart';
 import '../game/feel.dart';
 import '../state/dive_setup.dart';
+import '../state/online.dart';
 import '../state/player.dart';
 import 'theme.dart';
 
@@ -116,6 +117,23 @@ class WeeklyCard extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(left <= 0 ? tr('Dernier jour', 'Last day') : tr('Encore $left j', '$left days left'), style: const TextStyle(color: Color(0xDDFFFFFF), fontWeight: FontWeight.w800, fontSize: 13)),
+          const SizedBox(width: 6),
+          Tooltip(
+            message: tr('Classement de la semaine', 'Weekly leaderboard'),
+            child: Material(
+              color: const Color(0x33FFFFFF),
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => _showWeeklyBoard(context),
+                child: const SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: Icon(Icons.emoji_events_rounded, color: Color(0xFFFFE082), size: 18),
+                ),
+              ),
+            ),
+          ),
           const SizedBox(width: 6),
           Tooltip(
             message: tr('Règles et points', 'Rules and scoring'),
@@ -247,3 +265,101 @@ Future<void> showWeeklyResult(BuildContext context, Player player, {required int
     ),
   );
 }
+
+Future<void> _showWeeklyBoard(BuildContext context) {
+  Feel.play(Sfx.clic);
+  var tab = 0;
+  final future = Online.instance.fetchWeeklyBoard();
+  return showWoodSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    wallet: false,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) => ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.78),
+        child: FutureBuilder<Map<String, dynamic>?>(
+          future: future,
+          builder: (ctx, snap) {
+            final data = snap.data;
+            final top = (data?['top'] as List? ?? const []).cast<Map<String, dynamic>>();
+            final crew = (data?['crew'] as List? ?? const []).cast<Map<String, dynamic>>();
+            final me = data?['me'] as Map<String, dynamic>?;
+            final rows = tab == 0 ? top : crew;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                Text(tr('Classement de la semaine', 'Weekly leaderboard'), style: Sea.titleStyle, textAlign: TextAlign.center),
+                const SizedBox(height: 10),
+                Row(children: [
+                  for (final (i, label) in [(0, tr('Mondial', 'Global')), (1, tr('Équipage', 'Crew'))]) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () {
+                          Feel.select();
+                          setState(() => tab = i);
+                        },
+                        child: Container(
+                          height: 40,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: tab == i ? Sea.coral : Sea.cream,
+                            borderRadius: BorderRadius.circular(13),
+                            border: Border.all(color: tab == i ? Sea.coralShadow : Sea.border, width: 2),
+                          ),
+                          child: Text(label, style: TextStyle(color: tab == i ? Colors.white : Sea.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ]),
+                const SizedBox(height: 12),
+                if (snap.connectionState == ConnectionState.waiting)
+                  const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(color: Sea.teal)))
+                else if (data == null)
+                  Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Text(tr('Impossible de charger le classement.', 'Could not load leaderboard.'), textAlign: TextAlign.center, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700)),
+                  )
+                else if (rows.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Text(
+                      tab == 0 ? tr('Aucun score cette semaine pour l\'instant.', 'No scores this week yet.') : tr('Aucun score dans ton équipage cette semaine.', 'No crew scores this week yet.'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700),
+                    ),
+                  )
+                else ...[
+                  for (final (i, r) in rows.indexed)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: Sea.row(i, rare: r['me'] == true),
+                      child: Row(children: [
+                        SizedBox(width: 28, child: Text('${i + 1}', style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w900, fontSize: 16))),
+                        Expanded(child: Text('${r['name'] ?? ''}', style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 15))),
+                        Text('${r['score'] ?? 0} pts', style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 15)),
+                      ]),
+                    ),
+                  if (tab == 0 && me != null && (me['rank'] as num) > top.length)
+                    Container(
+                      margin: const EdgeInsets.only(top: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: Sea.row(0, rare: true),
+                      child: Row(children: [
+                        SizedBox(width: 36, child: Text('#${me['rank']}', style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w900, fontSize: 15))),
+                        Expanded(child: Text(tr('Toi', 'You'), style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15))),
+                        Text('${me['score']} pts', style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 15)),
+                      ]),
+                    ),
+                ],
+              ]),
+            );
+          },
+        ),
+      ),
+    ),
+  );
+}
+

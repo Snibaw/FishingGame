@@ -56,6 +56,7 @@ class CrewList extends StatefulWidget {
 class _CrewListState extends State<CrewList> {
   List<ListedCrew>? _list;
   String? _error;
+  bool _onlyJoinable = false;
 
   @override
   void initState() {
@@ -85,6 +86,13 @@ class _CrewListState extends State<CrewList> {
     }
   }
 
+  Future<void> _apply(BuildContext context, ListedCrew c) async {
+    if (await tryOnline(context, () => widget.crew.applyToCrew(c))) {
+      Feel.play(Sfx.clic);
+      if (mounted) await _load();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final list = _list;
@@ -96,8 +104,41 @@ class _CrewListState extends State<CrewList> {
             : const Center(child: CircularProgressIndicator(color: Sea.teal)),
       );
     }
+    final shown = _onlyJoinable ? list.where((c) => c.join || c.apply).toList() : list;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final (i, c) in list.indexed)
+      if (!widget.crew.joined)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Row(children: [
+            for (final (v, label) in [(false, tr('Tous', 'All')), (true, tr('Ouverts / Candidatures', 'Open / Apply'))]) ...[
+              if (v) const SizedBox(width: 8),
+              Expanded(
+                child: GestureDetector(
+                  onTap: () {
+                    Feel.select();
+                    setState(() => _onlyJoinable = v);
+                  },
+                  child: Container(
+                    height: 36,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: _onlyJoinable == v ? Sea.teal : Sea.cream,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: _onlyJoinable == v ? Sea.tealShadow : Sea.border, width: 2),
+                    ),
+                    child: Text(label, style: TextStyle(color: _onlyJoinable == v ? Colors.white : Sea.ink, fontWeight: FontWeight.w900, fontSize: 13.5)),
+                  ),
+                ),
+              ),
+            ],
+          ]),
+        ),
+      if (shown.isEmpty)
+        Padding(
+          padding: const EdgeInsets.all(20),
+          child: Text(tr('Aucun équipage ouvert avec des places pour le moment.', 'No open crews with free spots right now.'), textAlign: TextAlign.center, style: _soft),
+        ),
+      for (final (i, c) in shown.indexed)
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => _showCrew(context, c),
@@ -121,6 +162,17 @@ class _CrewListState extends State<CrewList> {
               if (c.join && !widget.crew.joined) ...[
                 const SizedBox(width: 8),
                 RopeButton(label: tr('Rejoindre', 'Join'), width: 112, height: 46, fontSize: 15, color: Sea.teal, shadow: Sea.tealShadow, onTap: () => _join(context, c)),
+              ] else if (c.apply && !widget.crew.joined) ...[
+                const SizedBox(width: 8),
+                RopeButton(
+                  label: c.applied ? tr('Envoyée', 'Sent') : tr('Postuler', 'Apply'),
+                  width: 112,
+                  height: 46,
+                  fontSize: 15,
+                  color: c.applied ? const Color(0xFFB9CDD0) : Sea.coral,
+                  shadow: c.applied ? const Color(0xFF93ABAF) : Sea.coralShadow,
+                  onTap: c.applied ? null : () => _apply(context, c),
+                ),
               ],
             ]),
           ),

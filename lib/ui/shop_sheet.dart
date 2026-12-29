@@ -89,7 +89,7 @@ class _PacksState extends State<_Packs> {
     final n = player.nextPickIsStarter ? 1 : _n;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        for (final q in const [1, 10, 100]) ...[
+        for (final q in const [1, 10]) ...[
           if (q > 1) const SizedBox(width: 8),
           Expanded(
             child: GestureDetector(

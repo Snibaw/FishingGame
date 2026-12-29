@@ -919,6 +919,8 @@ class Player extends ChangeNotifier {
     final gains = gauntletReward(w, boss, record: record);
     if (record) gauntletBest[w] = wins;
     if (wins > (gauntletBoardBest[w] ?? 0)) gauntletBoardBest[w] = wins;
+    // Compte pour la maîtrise des boss (Romain, 29/12).
+    bestiary.putIfAbsent(boss.id, BestiaryEntry.new).count++;
     final here = world;
     world = w;
     _addGold(gains['coin'] ?? 0);
@@ -1178,7 +1180,7 @@ class Player extends ChangeNotifier {
     return true;
   }
 
-  bool get dailyActive => seenFeatures.contains(Feature.poissonDuJour.name);
+  bool get dailyActive => false;
 
   /// Le prologue ne se montre qu'à une partie qui n'a encore rien fait.
   bool get needsPrologue => dives == 0 && xp == 0 && ascensions == 0 && bestiary.isEmpty && !seenFeatures.contains('prologue');
@@ -1604,6 +1606,29 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
+  /// Achète toutes les améliorations abordables de la canne du monde en cours (jusqu'à leur niveau max, par prix croissant).
+  int buyAllUpgrades() {
+    var count = 0;
+    while (true) {
+      Upgrade? best;
+      var bestCost = double.infinity;
+      for (final u in Upgrade.values) {
+        if (levelOf(u) >= u.maxLevel || !canBuy(u)) continue;
+        final c = upgradeCost(u);
+        if (c < bestCost) {
+          bestCost = c;
+          best = u;
+        }
+      }
+      if (best == null) break;
+      gold -= bestCost;
+      canne[best] = levelOf(best) + 1;
+      count++;
+    }
+    if (count > 0) _changed();
+    return count;
+  }
+
   /// Enregistre une prise (vente automatique) et renvoie la prise annotée (nouvelle espèce, record).
   Catch registerCatch(Catch c, [int team = 1]) {
     final entry = bestiary[c.species.id];
@@ -1875,6 +1900,7 @@ class Player extends ChangeNotifier {
     challengeBonusClaimed = true;
     final got = questBonusScales;
     scales += got;
+    pearls += (30 * ascensionScaleMult * pearlGainMult).round();
     _addGold(questBonusGold);
     _changed();
     return got;
@@ -2190,7 +2216,7 @@ class Player extends ChangeNotifier {
   bool get aquariumIsFed => aquariumFeedUsesActive > 0;
   bool get aquariumCanFeed => aquariumFeedUsesActive < aquariumMaxUses && gold >= aquariumFeedCost;
   bool get aquariumCanDecor => aquariumDecorUsesActive < aquariumMaxUses && gold >= aquariumDecorGoldCost;
-  double get aquariumDecorGoldCost => aquariumDecorCost(aquariumDecor) * worldCostMult;
+  double get aquariumDecorGoldCost => aquariumDecorCost(0) * worldCostMult;
   double get aquariumFeedCost => max(100000.0, (gold * 0.05).roundToDouble());
 
   double tankUnlockCost(int i) {
@@ -2344,7 +2370,7 @@ class Player extends ChangeNotifier {
   final Map<Monument, int> monumentLevels = {};
   int monumentLevel(Monument m) => monumentLevels[m] ?? (monuments.contains(m) ? 1 : 0);
 
-  double monumentUpgradeCost(Monument m) => m.costAt(monumentLevel(m));
+  double monumentUpgradeCost(Monument m) => Upgrade.clampGold(m.costAt(monumentLevel(m)) * worldCostMult);
   int monumentUpgradeNacre(Monument m) => m.nacreAt(monumentLevel(m));
 
   bool buyMonument(Monument m) {
@@ -2505,8 +2531,8 @@ class Player extends ChangeNotifier {
   }
 
   (int scales, int pearls) weeklyReward(int medal) => (
-        _scaled((const [150, 300, 600][medal] * ascensionScaleMult).round(), _bestScales, medal + 1.0),
-        (const [40, 80, 160][medal] * ascensionScaleMult).round(),
+        _scaled((const [450, 900, 1800][medal] * ascensionScaleMult).round(), _bestScales, const [2.0, 3.5, 6.0][medal]),
+        (const [100, 250, 500][medal] * ascensionScaleMult * pearlGainMult).round(),
       );
 
   /// Enregistre un score. Renvoie les médailles gagnées pour la première fois (déjà payées).
@@ -2523,6 +2549,7 @@ class Player extends ChangeNotifier {
     if (won.contains(2)) {
       weeklyGolds++;
       if (canDrawMoreCards) bonusCardPicks++;
+      if (bathyscapheStage > 0) blackNacre += max(10, (nacreRecord(30) * 0.04).round());
     }
     _changed();
     return won;
@@ -2917,7 +2944,7 @@ class Player extends ChangeNotifier {
 
   /// Une carte précise en vente chaque jour (la même toute la journée).
   CardDef? get dailyShopCard {
-    final pool = allCards.where((c) => !c.retired && !c.starter && (c.coop == null || cards.contains(c.id)) && (sailorsUnlocked || !c.isSailor) && c.world == null && ascensions >= c.minAscension && !cardFull(c.id)).toList()
+    final pool = allCards.where((c) => !c.retired && !c.starter && (c.coop == null || cards.contains(c.id)) && (sailorsUnlocked || !c.isSailor) && (c.world == null || worldUnlocked(c.world!)) && ascensions >= c.minAscension && !cardFull(c.id)).toList()
       ..sort((a, b) => a.id.compareTo(b.id));
     if (pool.isEmpty) return null;
     final now = DateTime.now();
@@ -3041,14 +3068,12 @@ class Player extends ChangeNotifier {
     return roundNiceScalePrice(p.basePrice + excess * pct);
   }
 
-  /// Réduction progressive sur les achats groupés de paquets : ×10 (-40 %), ×100 (-93 %).
-  /// Ainsi, même les paquets légendaires restent achetables en ×100 malgré l'arrondi au milliard supérieur,
-  /// tout en restant plus chers que le lot ×10 (7× vs 6×).
-  static double packBulkDiscount(int n) => n >= 100 ? 0.07 : (n >= 10 ? 0.60 : 1.0);
+  /// Réduction sur l'achat groupé de paquets : ×10 (-10 %).
+  static double packBulkDiscount(int n) => n >= 10 ? 0.90 : 1.0;
 
   int packBundlePrice(CardPack p, int n) {
     if (n <= 1) return packPrice(p);
-    final pct = n >= 100 ? 7 : (n >= 10 ? 60 : 100);
+    final pct = n >= 10 ? 90 : 100;
     return roundNiceScalePrice(packPrice(p) * (n * pct / 100));
   }
 
@@ -3487,11 +3512,13 @@ class Player extends ChangeNotifier {
     return out;
   }
 
-  bool canBuyBoat(BoatType b) => boatUnlocked(b) && !fleet.containsKey(b) && gold >= b.price;
+  double boatCost(BoatType b) => Upgrade.clampGold(b.price * worldCostMult.toDouble());
+
+  bool canBuyBoat(BoatType b) => boatUnlocked(b) && !fleet.containsKey(b) && gold >= boatCost(b);
 
   void buyBoat(BoatType b, [DateTime? now]) {
     if (!canBuyBoat(b)) return;
-    gold -= b.price;
+    gold -= boatCost(b);
     fleet[b] = Boat(b, boatZones(b).last, (now ?? DateTime.now()).millisecondsSinceEpoch);
     _changed();
   }
@@ -3561,7 +3588,7 @@ class Player extends ChangeNotifier {
 
   double boatFill(Boat b, [DateTime? now]) => b.away(now) ? 0 : boatHours(b, now) / boatHoldHours(b);
 
-  int boatUpgradeCost(Boat b, BoatUpgrade u) => u.costAt(b.type, b.level(u));
+  double boatUpgradeCost(Boat b, BoatUpgrade u) => Upgrade.clampGold(u.costAt(b.type, b.level(u)) * worldCostMult.toDouble());
   int boatUpgradePearls(Boat b, BoatUpgrade u) => u.pearlsFor(b.level(u));
 
   /// Coffre de nacre + Phare d'or : multiplicateur des perles gagnées.

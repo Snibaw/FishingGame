@@ -365,41 +365,33 @@ class _CopyButtonState extends State<CopyButton> {
 
 const _inviteKey = 'online_invitation_google';
 
-/// Une seule fois : au tout début, retrouver sa partie ; plus tard, relier la sienne à Google.
+/// Une seule fois, après quelques plongées : relier sa partie à Google.
 Future<void> showOnlineInvite(BuildContext context, Player player) async {
   if (!Online.enabled || Online.instance.google) return;
+  if (player.dives < 3) return;
   final linked = Online.instance.signedIn;
-  final fresh = player.dives == 0;
-  if (!fresh && player.level < 4) return;
-  final key = fresh ? '${_inviteKey}_debut' : _inviteKey;
   final prefs = await SharedPreferences.getInstance();
-  if (prefs.getBool(key) == true || !context.mounted) return;
-  await prefs.setBool(key, true);
+  if (prefs.getBool(_inviteKey) == true || !context.mounted) return;
+  await prefs.setBool(_inviteKey, true);
   if (!context.mounted) return;
   final choice = await _panel<String>(
     context,
-    dismissible: !fresh,
+    dismissible: true,
     (d) => [
-      Text(fresh ? tr('Bienvenue à bord !', 'Welcome aboard!') : tr('Ta partie partout', 'Your game everywhere'), textAlign: TextAlign.center, style: _title),
+      Text(tr('Ta partie partout', 'Your game everywhere'), textAlign: TextAlign.center, style: _title),
       const SizedBox(height: 8),
       Text(
-          fresh
-              ? tr('Tu as déjà une partie ? Retrouve-la ici.', 'Already have a game? Get it back here.')
-              : tr('Relie ta partie à Google : tu la retrouves si tu changes de téléphone, et tu peux la continuer sur navigateur.', 'Link your game to Google: you keep it if you change phones, and you can continue it in a browser.'),
+          tr('Relie ta partie à Google : tu la retrouves si tu changes de téléphone, et tu peux la continuer sur navigateur.', 'Link your game to Google: you keep it if you change phones, and you can continue it in a browser.'),
           textAlign: TextAlign.center,
           style: _text),
       const SizedBox(height: 16),
-      if (fresh) ...[
-        RopeButton(label: tr('Commencer à pêcher', 'Start fishing'), width: 240, height: 54, fontSize: 18, onTap: () => Navigator.pop(d)),
-        const SizedBox(height: 10),
-      ],
       GoogleButton(onTap: () => Navigator.pop(d, 'google')),
       const SizedBox(height: 4),
       if (!linked)
         TextButton(
-            onPressed: () => Navigator.pop(d, fresh ? 'code' : 'creer'),
-            child: Text(fresh ? tr('J\'ai un code secret', 'I have a secret code') : tr('Créer un compte sans Google', 'Create an account without Google'), style: _text)),
-      if (!fresh) TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Plus tard', 'Later'), style: _text)),
+            onPressed: () => Navigator.pop(d, 'creer'),
+            child: Text(tr('Créer un compte sans Google', 'Create an account without Google'), style: _text)),
+      TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Plus tard', 'Later'), style: _text)),
     ],
   );
   if (!context.mounted) return;

@@ -288,7 +288,7 @@ class _WarPageState extends State<_WarPage> {
             _InfoDot(
                 color: Sea.rareShadow,
                 title: tr('Les boss', 'Bosses'),
-                text: tr('Chaque boss battu rapporte +$warBossPoints, une fois par jour. Pareil en Apex.', 'Every boss you beat is worth +$warBossPoints, once a day. Same in Apex.')),
+                text: tr('Chaque boss battu rapporte +$warBossPoints, une fois par jour, plus +$warBossPoints en Apex (cumulables : +${warBossPoints * 2}).', 'Every boss you beat is worth +$warBossPoints once a day, plus +$warBossPoints in Apex (stacks to +${warBossPoints * 2}).')),
             Text('${best + bosses * warBossPoints}', style: gameText(36, Sea.rareShadow)),
           ]),
         ]),

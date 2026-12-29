@@ -64,11 +64,11 @@ function daysOf(rows, week, last, haunted) {
   return out;
 }
 
-/// Sans rival, le fantôme pêche comme la moitié de l'équipage (deux pêcheurs au moins).
+/// Sans rival, le fantôme pêche comme la moitié de l'équipage (un pêcheur au moins).
 async function ghostOf(env, crew, rival) {
   if (rival) return null;
   const members = await env.DB.prepare('SELECT COUNT(*) AS n FROM crew_members WHERE crew_id = ?').bind(crew).first('n');
-  return { crew, fishers: Math.max(2, Math.round(members / 2)) };
+  return { crew, fishers: Math.max(1, Math.round(members / 2)) };
 }
 
 const total = (days) => days.reduce((a, n) => a + n, 0);
