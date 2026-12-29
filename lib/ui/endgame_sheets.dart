@@ -2497,7 +2497,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                             ok: p.blackNacre >= nextNacre,
                             icon: 'black_nacre',
                             label: tr('Nacre noire', 'Black nacre'),
-                            value: '${p.blackNacre} / $nextNacre',
+                            value: '${_fmt(p.blackNacre)} / ${_fmt(nextNacre)}',
                           ),
                         const SizedBox(height: 8),
                         SizedBox(
