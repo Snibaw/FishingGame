@@ -717,8 +717,8 @@ class _DuelFight extends _LivesFight {
   bool get exclusive => true;
 
   Offset? _hookAt, _last;
-  double _clock = 0, _fire = 0, _pat = 2.0, _safe = 0;
-  int _act = 1;
+  double _clock = 0, _fire = 0, _pat = 1.6, _safe = 0;
+  int _act = 1, _wave = 0;
   final List<_Orb> _orbs = [];
   final List<Offset> _shots = [], _ghostShots = [];
 
@@ -730,7 +730,10 @@ class _DuelFight extends _LivesFight {
   double _radius = 0, _gap = 0;
   static const _gapHalf = 0.6;
 
+  /// Retour visuel et tactile de la roue en phase finale.
   double? _turnAt;
+  double _spinAngle = 0, _spinSpeed = 0, _spinPulse = 0, _spinTick = 0;
+  int _spinDir = 1;
 
   @override
   int get _currentPhase => _act;
@@ -738,11 +741,11 @@ class _DuelFight extends _LivesFight {
   int get _totalPhases => 4;
 
   Offset get _hook => _hookAt ?? Offset(g.size.x / 2, g.size.y - 120);
-  Offset get _boss => Offset(g.size.x / 2 + sin(_clock * 0.8) * g.size.x * 0.25, g.size.y * 0.26);
+  Offset get _boss => Offset(g.size.x / 2 + sin(_clock * (_act == 1 ? 0.95 : 0.8)) * g.size.x * 0.25, g.size.y * (_act == 4 ? 0.30 : 0.28));
   Offset get _wheel => Offset(g.size.x / 2, g.size.y * 0.68);
-  Rect get _field => Rect.fromLTRB(14, g.size.y * 0.34, g.size.x - 14, g.size.y - 22);
+  Rect get _field => Rect.fromLTRB(14, g.size.y * 0.36, g.size.x - 14, g.size.y - 22);
   Offset? get _ghost => _act == 3 && _past.isNotEmpty ? _past.first.$2 : null;
-  double get _scale => g.size.y / 860 * (_isApex ? 1.15 : 1);
+  double get _scale => g.size.y / 860 * (_isApex ? 1.18 : 1);
 
   @override
   void onSecondChance() {
@@ -757,6 +760,7 @@ class _DuelFight extends _LivesFight {
     _radius = 0;
     _pat = pause;
     _safe = pause;
+    _wave = 0;
   }
 
   /// Des dégâts : la barre ne saute jamais un acte.
@@ -785,9 +789,15 @@ class _DuelFight extends _LivesFight {
       }
       _shoot(step);
       _attack(step);
-    } else if (capture < 1) {
-      // Il reprend un peu de terrain, sans jamais revenir à l'acte d'avant. Barre pleine : plus rien à reprendre.
-      capture = max(0.75, capture - step * 0.012);
+    } else {
+      // Décroissance douce du retour visuel dès qu'on ralentit.
+      _spinSpeed = max(0, _spinSpeed - step * 16);
+      if (_spinPulse > 0) _spinPulse = max(0, _spinPulse - step * 3.5);
+      _spinAngle += _spinDir * max(0.35, _spinSpeed * 0.55) * step;
+      if (capture < 1) {
+        // Il reprend du terrain si on arrête de tourner, sans jamais revenir à l'acte d'avant.
+        capture = max(0.75, capture - step * (_isApex ? 0.022 : 0.017));
+      }
     }
     if (_act < 4 && capture >= _act * 0.25 - 0.0001) _nextAct();
     _checkEnd();
@@ -797,15 +807,18 @@ class _DuelFight extends _LivesFight {
     _act++;
     _clear(1.8);
     _turnAt = null;
+    _spinSpeed = 0;
+    _spinPulse = 0;
+    _spinTick = 0;
     Feel.heavy();
     Feel.play(Sfx.ferre);
     g._showBanner(
         switch (_act) {
           2 => tr('Il se mord la queue :\nsors par l\'ouverture !', 'It bites its tail:\nleave through the gap!'),
-          3 => tr('Le temps recule !\nTon double tire avec toi', 'Time runs backwards!\nYour double shoots with you'),
+          3 => tr('Le temps recule !\nUn écho rejoue tes gestes\nd\'il y a 6 s et tire avec toi', 'Time rewinds!\nAn echo replays your moves\nfrom 6 s ago and fires with you'),
           _ => tr('Il t\'aspire :\nTOURNE à fond !', 'It pulls you in:\nSPIN flat out!'),
         },
-        2.4,
+        2.8,
         _HuntFight.phaseAccent(_act));
   }
 
@@ -818,11 +831,12 @@ class _DuelFight extends _LivesFight {
       if (ghost != null) _ghostShots.add(ghost - const Offset(0, 14));
     }
     final boss = _boss;
+    final dmg = _isApex ? 0.0028 : 0.0033;
     for (final list in [_shots, _ghostShots]) {
       for (var i = list.length - 1; i >= 0; i--) {
         list[i] -= Offset(0, g.size.y * 1.05 * dt);
         if ((list[i] - boss).distance < 58) {
-          _damage(0.0052);
+          _damage(dmg);
           list.removeAt(i);
         } else if (list[i].dy < 0) {
           list.removeAt(i);
@@ -834,31 +848,46 @@ class _DuelFight extends _LivesFight {
   void _attack(double dt) {
     final boss = _boss, r = g.fightRng, fast = _scale;
     if (_act == 1 && _pat <= 0) {
-      _pat = _isApex ? 1.05 : 1.3;
-      final from = r.nextDouble() * 2 * pi;
-      for (var i = 0; i < 14; i++) {
-        _orbs.add(_Orb(boss, Offset.fromDirection(from + i * pi / 7, 160 * fast)));
+      final k1 = (capture / 0.25).clamp(0.0, 1.0);
+      _wave++;
+      _pat = (_isApex ? 0.80 : 0.98) - 0.16 * k1;
+      // Couronne tournante plus dense, puis salve visée une vague sur deux.
+      final count = (_isApex ? 18 : 16) + (k1 > 0.55 ? 2 : 0);
+      final from = _wave * 0.27 + r.nextDouble() * 0.25;
+      final orbSpeed = (182 + 28 * k1) * fast;
+      for (var i = 0; i < count; i++) {
+        _orbs.add(_Orb(boss, Offset.fromDirection(from + i * 2 * pi / count, orbSpeed)));
+      }
+      if (_wave.isEven) {
+        final aim = (_hook - boss).direction;
+        for (final spread in const [-0.26, 0.0, 0.26]) {
+          _orbs.add(_Orb(boss, Offset.fromDirection(aim + spread, orbSpeed * 1.16)));
+        }
       }
     } else if (_act == 2) {
       if (_radius <= 0 && _pat <= 0) {
         _center = Offset(_hook.dx * 0.4 + g.size.x * 0.3, _hook.dy.clamp(g.size.y * 0.52, g.size.y - 200));
         _radius = g.size.x * 0.55;
         _gap = r.nextDouble() * 2 * pi;
+        // Quelques boules partent aussi vers l'extérieur pour empêcher de rester figé.
+        for (var i = 0; i < (_isApex ? 6 : 4); i++) {
+          _orbs.add(_Orb(_center, Offset.fromDirection(_gap + pi + (i - 1.5) * 0.55, 145 * fast)));
+        }
       }
       if (_radius > 0) {
-        _radius -= 68 * fast * dt;
-        _gap += 0.9 * dt;
+        _radius -= 76 * fast * dt;
+        _gap += 1.12 * dt;
         final d = _hook - _center;
         final off = (d.direction - _gap + pi) % (2 * pi) - pi;
         if ((d.distance - _radius).abs() < 17 && off.abs() > _gapHalf && _safe <= 0) _hit(tr('L\'anneau !', 'The ring!'));
         if (_radius < 14) {
           _radius = 0;
-          _pat = 0.6;
+          _pat = 0.5;
         }
       }
     } else if (_act == 3 && _pat <= 0) {
       // Le temps recule : ses boules reviennent des bords vers lui.
-      _pat = _isApex ? 0.3 : 0.38;
+      _pat = _isApex ? 0.23 : 0.30;
       final w = g.size.x, h = g.size.y;
       final from = switch (r.nextInt(3)) {
         0 => Offset(0, h * (0.35 + 0.65 * r.nextDouble())),
@@ -866,7 +895,7 @@ class _DuelFight extends _LivesFight {
         _ => Offset(w * r.nextDouble(), h),
       };
       final to = boss - from;
-      _orbs.add(_Orb(from, to / to.distance * (190 * fast), back: true));
+      _orbs.add(_Orb(from, to / to.distance * (215 * fast), back: true));
     }
     for (final o in _orbs) {
       o.p += o.v * dt;
@@ -901,8 +930,17 @@ class _DuelFight extends _LivesFight {
     if (before == null || _safe > 1) return;
     final d = (a - before + pi) % (2 * pi) - pi;
     // Un saut à travers le centre ne compte pas.
-    if (d.abs() > 2) return;
-    _damage(d.abs() / (2 * pi) * 0.017 * (_isApex ? 0.82 : 1));
+    if (d.abs() > 2 || d.abs() < 0.005) return;
+    _spinDir = d >= 0 ? 1 : -1;
+    _spinAngle += d;
+    _spinSpeed = min(22.0, _spinSpeed + d.abs() * 14);
+    _spinPulse = 1.0;
+    _spinTick += d.abs();
+    if (_spinTick >= pi) {
+      _spinTick -= pi;
+      Feel.light();
+    }
+    _damage(d.abs() / (2 * pi) * 0.013 * (_isApex ? 0.80 : 1));
   }
 
   @override
@@ -959,18 +997,38 @@ class _DuelFight extends _LivesFight {
 
   @override
   String get _hint => switch (_act) {
-        1 => tr('Tu tires tout seul : évite les boules', 'You shoot on your own: dodge the orbs'),
+        1 => tr('Tu tires tout seul : évite les salves', 'You shoot on your own: dodge the volleys'),
         2 => tr('Sors de l\'anneau par l\'ouverture', 'Leave the ring through the gap'),
-        3 => tr('Évite les boules, ton double t\'aide', 'Dodge the orbs, your past self helps'),
-        _ => tr('Fais des cercles, le plus vite possible !', 'Circle as fast as you can!'),
+        3 => tr('Ton écho (-6 s) rejoue tes gestes et tire avec toi !', 'Your echo (-6 s) replays your moves and fires with you!'),
+        _ => tr('Fais des cercles sur la roue !', 'Spin circles on the wheel!'),
       };
 
   @override
   void render(Canvas canvas, double w, double h) {
     final boss = _boss, last = _act == 4;
-    if (_act == 3) g._text(canvas, '⟲', Offset(w / 2, h * 0.42), size: 170, color: const Color(0x22FFFFFF), center: true, shadow: false);
-    final jolt = last ? Offset(sin(t * 33) * 6, cos(t * 29) * 4) : Offset.zero;
-    g._drawBossFish(canvas, fish.s, boss + jolt, length: min(w * (last ? 0.68 : 0.52), 280), wobble: t * (last ? 14 : 5), variant: fish.variant, showMouth: false);
+    final spinRatio = (_spinSpeed / 12.0).clamp(0.0, 1.0);
+    final jolt = last ? Offset(sin(t * (26 + 18 * spinRatio)) * (5 + 6 * spinRatio), cos(t * (22 + 16 * spinRatio)) * (3 + 5 * spinRatio)) : Offset.zero;
+    if (last && spinRatio > 0.15) {
+      // Faisceau d'énergie de la roue vers Ouroboros tant qu'on tourne vite.
+      for (var k = -1; k <= 1; k++) {
+        final from = _wheel + Offset(k * 20.0, -78);
+        final mid = Offset((from.dx + boss.dx) / 2 + sin(t * 28 + k * 2) * 18, (from.dy + boss.dy) / 2);
+        canvas.drawPath(
+          Path()
+            ..moveTo(from.dx, from.dy)
+            ..quadraticBezierTo(mid.dx, mid.dy, boss.dx + jolt.dx, boss.dy + jolt.dy),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.5 + 2.5 * spinRatio
+            ..color = Color.lerp(const Color(0xFFFFD54F), const Color(0xFFFF6B6B), spinRatio)!.withValues(alpha: 0.35 + 0.45 * spinRatio),
+        );
+      }
+    }
+    // Le boss est dessiné AVANT tous les textes et repères de phase pour ne jamais masquer les consignes.
+    g._drawBossFish(canvas, fish.s, boss + jolt, length: min(w * (last ? 0.66 : 0.50), 270), wobble: t * (last ? 12 + 10 * spinRatio : 5), variant: fish.variant, showMouth: false);
+    if (_act == 3) {
+      g._text(canvas, '⟲ -6 s', Offset(w / 2, h * 0.41), size: 22, bold: true, outline: true, color: const Color(0x8880D8FF), center: true);
+    }
     if (_radius > 0) {
       final ring = Rect.fromCircle(center: _center, radius: _radius);
       for (final (width, color) in const [(24.0, Color(0xFF6A1B9A)), (3.0, Color(0xFFFFD600))]) {
@@ -1001,12 +1059,89 @@ class _DuelFight extends _LivesFight {
       _disc(canvas, s, 3.5, const Color(0xFF80D8FF));
     }
     if (_ghost case final ghost?) {
-      _disc(canvas, ghost, 13, const Color(0x8880D8FF));
-      g._text(canvas, tr('passé', 'past'), ghost + const Offset(0, 16), size: 11, color: const Color(0xFF80D8FF), outline: true, center: true);
+      // Trace pointillée du passé récent pour montrer visuellement que l'écho rejoue le joueur.
+      final trailStep = max(1, _past.length ~/ 8);
+      for (var i = 0; i < _past.length; i += trailStep) {
+        final a = 0.08 + 0.22 * (1 - i / max(1, _past.length));
+        _disc(canvas, _past[i].$2, 3, const Color(0xFF80D8FF).withValues(alpha: a));
+      }
+      _ring(canvas, ghost, 19 + 2 * sin(t * 6), const Color(0x9980D8FF), 2);
+      _disc(canvas, ghost, 12, const Color(0xAA80D8FF));
+      _disc(canvas, ghost, 5, const Color(0xFFFFFFFF));
+      g._text(canvas, tr('Toi (-6 s)', 'You (-6 s)'), ghost + const Offset(0, 20), size: 11.5, bold: true, color: const Color(0xFFB3E5FC), outline: true, center: true);
     }
     if (last) {
-      _ring(canvas, _wheel, 80, const Color(0x33FFFFFF), 16);
-      g._text(canvas, '↻', _wheel - const Offset(0, 44), size: 70, color: const Color(0xFFFFD54F), center: true);
+      final wheelPct = ((capture - 0.75) / 0.25).clamp(0.0, 1.0);
+      final radius = 82.0;
+      final activeColor = Color.lerp(const Color(0xFFFFD54F), const Color(0xFFFF5252), spinRatio)!;
+      // Halo réactif à la vitesse de rotation.
+      if (spinRatio > 0.05) {
+        canvas.drawCircle(
+          _wheel,
+          radius + 26 + 10 * spinRatio,
+          Paint()..shader = Gradient.radial(_wheel, radius + 26 + 10 * spinRatio, [activeColor.withValues(alpha: 0.35 * spinRatio), activeColor.withValues(alpha: 0)]),
+        );
+      }
+      // Fond de la roue.
+      _ring(canvas, _wheel, radius, const Color(0x3DFFFFFF), 18);
+      // Arc de progression de la phase finale.
+      if (wheelPct > 0.004) {
+        canvas.drawArc(
+          Rect.fromCircle(center: _wheel, radius: radius),
+          -pi / 2,
+          wheelPct * 2 * pi,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 18
+            ..strokeCap = StrokeCap.round
+            ..color = activeColor,
+        );
+      }
+      // Chevrons tournants pour montrer que la roue répond immédiatement.
+      for (var i = 0; i < 4; i++) {
+        final a = _spinAngle + i * pi / 2;
+        final c = _wheel + Offset.fromDirection(a, radius);
+        final tangent = Offset(-sin(a), cos(a)) * _spinDir.toDouble();
+        final normal = Offset.fromDirection(a);
+        final arrow = Path()
+          ..moveTo((c - tangent * 6 + normal * 5).dx, (c - tangent * 6 + normal * 5).dy)
+          ..lineTo((c + tangent * 7).dx, (c + tangent * 7).dy)
+          ..lineTo((c - tangent * 6 - normal * 5).dx, (c - tangent * 6 - normal * 5).dy);
+        canvas.drawPath(
+          arrow,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.8
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round
+            ..color = const Color(0xFFFFFFFF).withValues(alpha: 0.45 + 0.55 * spinRatio),
+        );
+      }
+      // Point lumineux qui suit directement l'angle du doigt sur la roue.
+      if (_turnAt case final ang?) {
+        final dot = _wheel + Offset.fromDirection(ang, radius);
+        _disc(canvas, dot, 13 + 3 * _spinPulse, activeColor.withValues(alpha: 0.45));
+        _disc(canvas, dot, 8, const Color(0xFFFFFFFF));
+      }
+      // Flèche centrale tournante + pourcentage et encouragement.
+      canvas.save();
+      canvas.translate(_wheel.dx, _wheel.dy);
+      canvas.rotate(_spinAngle);
+      canvas.scale(1.0 + 0.14 * spinRatio);
+      g._text(canvas, _spinDir >= 0 ? '↻' : '↺', const Offset(0, -40), size: 64, color: activeColor, center: true);
+      canvas.restore();
+      g._text(canvas, '${(wheelPct * 100).round()} %', _wheel + const Offset(0, 26), size: 18, bold: true, outline: true, color: const Color(0xFFFFFFFF), center: true);
+      g._text(
+        canvas,
+        spinRatio > 0.55 ? tr('À FOND !', 'FLAT OUT!') : (spinRatio > 0.18 ? tr('Continue !', 'Keep going!') : tr('Tourne ici !', 'Spin here!')),
+        _wheel + Offset(0, radius + 24),
+        size: 16,
+        bold: true,
+        outline: true,
+        color: activeColor,
+        center: true,
+      );
     } else if (_safe <= 0 || (t * 12).floor().isEven) {
       _disc(canvas, _hook, 13, const Color(0xFF4FC3F7));
       _disc(canvas, _hook, 6, const Color(0xFFFFFFFF));

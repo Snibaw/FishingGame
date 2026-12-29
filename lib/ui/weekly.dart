@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../lang.dart';
 import '../data/endgame.dart';
+import '../game/feel.dart';
 import '../state/dive_setup.dart';
 import '../state/player.dart';
 import 'theme.dart';
@@ -21,6 +22,69 @@ class Medal extends StatelessWidget {
         child: Image.asset('assets/ui/icons/medaille_${const ['bronze', 'argent', 'or'][rank]}.webp',
             width: size, height: size * 1.2, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
       );
+}
+
+/// Règles et barème exact de la plongée de la semaine (aligné sur DiveSetup.weeklyScore).
+Future<void> _showWeeklyInfo(BuildContext context, Player p) {
+  Feel.play(Sfx.clic);
+  final world = Player.worldNames[p.weeklyWorld()];
+  Widget row(String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(children: [
+          Expanded(child: Text(label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w700, fontSize: 14))),
+          const SizedBox(width: 10),
+          Text(value, style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w900, fontSize: 14)),
+        ]),
+      );
+  return showDialog<void>(
+    context: context,
+    builder: (d) => Dialog(
+      backgroundColor: Colors.transparent,
+      child: WoodPanel(
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(tr('Règles de la semaine', 'Weekly rules'), textAlign: TextAlign.center, style: const TextStyle(color: Sea.title, fontSize: 20, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 10),
+            Text(
+              tr('Mer imposée : $world.\nCanne prêtée identique pour tous, sans tes cartes (double crochet inclus) et sans boss.\nRien n\'est vendu : seul ton meilleur score compte, avec essais illimités.',
+                  'Sea of the week: $world.\nBorrowed rod identical for everyone, without your cards (double hook included) and no bosses.\nNothing is sold: only your best score counts, with unlimited tries.'),
+              style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13.5, height: 1.3),
+            ),
+            const SizedBox(height: 12),
+            Text(tr('Points gagnés', 'Points earned'), style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 15)),
+            const SizedBox(height: 4),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: Sea.row(0),
+              child: Column(children: [
+                row(tr('Profondeur', 'Depth'), tr('+1 pt / 10 m', '+1 pt / 10 m')),
+                row(tr('Poisson commun', 'Common fish'), '+10 pts'),
+                row(tr('Poisson peu commun', 'Uncommon fish'), '+20 pts'),
+                row(tr('Poisson rare', 'Rare fish'), '+45 pts'),
+                row(tr('Poisson épique', 'Epic fish'), '+90 pts'),
+                row(tr('Poisson légendaire', 'Legendary fish'), '+200 pts'),
+                row(tr('Variante', 'Variant'), '×2'),
+                row(tr('Mutation (cumulable : ×4)', 'Mutation (stacks: ×4)'), '×2'),
+              ]),
+            ),
+            const SizedBox(height: 10),
+            Text(tr('Médailles', 'Medals'), style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 15)),
+            const SizedBox(height: 4),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: Sea.row(0),
+              child: Column(children: [
+                for (var i = 0; i < 3; i++) row(_medalNames[i], '${weeklyMedalPoints[i]} pts'),
+              ]),
+            ),
+            const SizedBox(height: 14),
+            Center(child: RopeButton(label: tr('Compris', 'Got it'), width: 180, height: 48, fontSize: 17, onTap: () => Navigator.pop(d))),
+          ]),
+        ),
+      ),
+    ),
+  );
 }
 
 /// La plongée de la semaine, en tête des quêtes : canne prêtée, trois médailles à prendre.
@@ -52,6 +116,23 @@ class WeeklyCard extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(left <= 0 ? tr('Dernier jour', 'Last day') : tr('Encore $left j', '$left days left'), style: const TextStyle(color: Color(0xDDFFFFFF), fontWeight: FontWeight.w800, fontSize: 13)),
+          const SizedBox(width: 6),
+          Tooltip(
+            message: tr('Règles et points', 'Rules and scoring'),
+            child: Material(
+              color: const Color(0x33FFFFFF),
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => _showWeeklyInfo(context, p),
+                child: const SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: Icon(Icons.info_outline_rounded, color: Colors.white, size: 18),
+                ),
+              ),
+            ),
+          ),
         ]),
         const SizedBox(height: 2),
         Text(tr('${Player.worldNames[p.weeklyWorld()]}, avec une canne prêtée et sans tes cartes', '${Player.worldNames[p.weeklyWorld()]}, with a borrowed rod and without your cards'),
