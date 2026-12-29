@@ -619,8 +619,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (Crew.instance.helps.any((h) => h.mine && results.any((c) => c.species.id == h.boss))) {
       unawaited(Crew.instance.help({'op': 'cancel'}).then((_) {}, onError: (Object _) {}));
     }
-    // Boss raté avec un équipage : on peut l'appeler.
-    final lost = fight != null && !fight.won && Crew.instance.joined && Crew.instance.salon == null && results.every((c) => !c.species.boss);
+    // Boss raté avec un équipage : on peut l'appeler (une fois par heure, sinon on ne propose pas la pop-up).
+    final helpPrefs = await SharedPreferences.getInstance();
+    final savedAskMs = helpPrefs.getInt('dernier_appel_aide');
+    if (savedAskMs != null && HelpLobby.lastAsked == null) {
+      HelpLobby.lastAsked = DateTime.fromMillisecondsSinceEpoch(savedAskMs);
+    }
+    final lost = fight != null &&
+        !fight.won &&
+        Crew.instance.joined &&
+        Crew.instance.salon == null &&
+        results.every((c) => !c.species.boss) &&
+        HelpLobby.canAsk;
     var wantHelp = false;
     final apexCount = player.apexMode ? results.where((c) => c.species.boss && c.species.id != skeletonId).length : 0;
     final records = player.recordDiveResults(
@@ -725,7 +735,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (mounted && ModalRoute.of(context)?.isCurrent == true) Crew.instance.doing(MateDoing.home);
     if (wantHelp && fight != null && mounted) {
       // Une fois l'écran d'attente ouvert, rien ne doit retenir la plongée suivante.
-      unawaited(callForHelp(context, fight));
+      unawaited(callForHelp(context, fight).then((_) {
+        if (HelpLobby.lastAsked case final at?) {
+          unawaited(helpPrefs.setInt('dernier_appel_aide', at.millisecondsSinceEpoch));
+        }
+      }));
       return;
     }
     if (!again && !taught && mounted) setState(() => _bossTour = player.bossMapTourDue && !Feature.values.any(player.isNew));

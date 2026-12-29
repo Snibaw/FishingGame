@@ -38,6 +38,10 @@ class HelpLobby extends ChangeNotifier {
 
   bool get isHelper => joinedBy != null;
 
+  static const helpCooldown = Duration(hours: 1);
+  static DateTime? lastAsked;
+  static bool get canAsk => lastAsked == null || DateTime.now().difference(lastAsked!) >= helpCooldown;
+
   void _startPolling() {
     _clock?.cancel();
     _clock = Timer.periodic(const Duration(seconds: 4), (_) => unawaited(poll()));
@@ -152,7 +156,10 @@ Future<void> callForHelp(BuildContext context, BossResult fight) async {
             'name': name,
             'text': tr('Besoin d\'aide contre $name !', 'I need help against $name!'),
           }));
-  if (ok && context.mounted) await showHelp(context, Online.instance.playerName ?? '');
+  if (ok) {
+    HelpLobby.lastAsked = DateTime.now();
+    if (context.mounted) await showHelp(context, Online.instance.playerName ?? '');
+  }
 }
 
 /// L'écran d'attente de l'appel de [by] : le mien si c'est moi.
