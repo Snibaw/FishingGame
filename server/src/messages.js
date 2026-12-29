@@ -65,6 +65,9 @@ export const ENGLISH = {
   'Trop de signalements aujourd\'hui, réessaie demain.': 'Too many reports today, try again tomorrow.',
   'Tu ne peux plus envoyer de messages.': 'You can\'t send messages anymore.',
   'Le jeu en ligne est fermé pour ce compte.': 'Online play is closed for this account.',
+  'Score invalide.': 'Invalid score.',
+  'Cet équipage n\'accepte pas les candidatures.': 'This crew is not accepting applications.',
+  'Ce joueur est déjà dans un équipage.': 'This player is already in a crew.',
 };
 
 /// Le message dans la langue du joueur. Sans langue indiquée (anciennes versions du jeu) : français.
