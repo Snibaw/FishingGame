@@ -1,8 +1,8 @@
-- Défilé des boss : bonus retirés, écran entre deux boss plus aéré.
-- Esquives : ne comptent plus pendant les boosts de vitesse.
-- Classements Combo et Défilé réinitialisés (nouveaux records uniquement).
+- Profondeur : classement et titres sur le max des 4 mondes.
+- Main dorée : respectée partout (tous les mondes et paquets de marins).
+- Bathyscaphe : boss normaux et Apex comptés et validés au chargement.
+- Défilé : bonus retirés, écran aéré, classement réinitialisé.
+- Esquives : bloquées en boost, classement réinitialisé.
 - Or > 9,2 Qi : plafonds supprimés.
-- Éclipse (M4) : contraste, couronne, bannière et pastille ×2.
-- Défis en cours : ressource gagnée affichée.
-- Boss M4 : Cetus/Hydrus revus, Ouroboros plus dur, fini les téléportations.
-- Préhistoire sans saut, stats bulles, info semaine, 60 FPS web.
+- Éclipse (M4) : contraste, couronne, pastille ×2.
+- Défis : ressource affichée. Boss M4 revus, sans téléportations.

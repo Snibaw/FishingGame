@@ -1,8 +1,8 @@
-- Boss gauntlet: bonuses removed, cleaner screen between bosses.
-- Dodges: no longer counted during speed boosts.
-- Combo and Gauntlet leaderboards reset (new records only).
+- Depth: leaderboard and titles use the max across all 4 worlds.
+- Golden Hand: enforced across all worlds and sailor packs.
+- Bathyscaphe: normal and Apex bosses count and save on load.
+- Gauntlet: bonuses removed, cleaner screen, leaderboard reset.
+- Dodges: blocked during boosts, leaderboard reset.
 - Gold > 9.2 Qi: caps removed.
-- Eclipse (W4): contrast, corona, banner and ×2 badge.
-- Active challenges: reward resource displayed.
-- W4 bosses: Cetus/Hydrus reworked, harder Ouroboros, no teleports.
-- Prehistoric jump-free control, bubble stats, weekly info, 60 FPS web.
+- Eclipse (W4): contrast, corona, ×2 badge.
+- Challenges: reward shown. W4 bosses reworked, no teleports.
