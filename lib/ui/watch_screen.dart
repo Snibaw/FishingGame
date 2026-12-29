@@ -548,11 +548,18 @@ class _WatchScreenState extends State<WatchScreen> {
                     _steer(e.localPosition, true);
                   },
                   onPointerUp: (e) {
-                    if (e.pointer == _onButton) return;
+                    if (e.pointer == _onButton) {
+                      _onButton = null;
+                      return;
+                    }
                     _touch('u', e.localPosition);
                     _steer(e.localPosition, false);
                   },
                   onPointerCancel: (e) {
+                    if (e.pointer == _onButton) {
+                      _onButton = null;
+                      return;
+                    }
                     _touch('u', e.localPosition);
                     _steer(e.localPosition, false);
                   },

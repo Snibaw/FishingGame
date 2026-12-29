@@ -293,25 +293,60 @@ abstract class _ArenaFight extends _HuntFight {
 
   late Offset hook, target;
   late double camY0;
+  static const _dragGain = 1.25;
+
+  /// Ancrage du doigt de chaque joueur ('' pour l'hôte) : un simple appui ne téléporte jamais l'hameçon.
+  final Map<String, Offset> _last = {};
+  int? _owner;
 
   Rect get _area => Rect.fromLTRB(20, 170, g.size.x - 20, g.size.y - 40);
   Offset _inside(Offset p) => Offset(p.dx.clamp(_area.left, _area.right), p.dy.clamp(_area.top, _area.bottom));
 
   void _follow(double dt) {
     g.camY = camY0;
-    hook = _inside(hook + (target - hook) * min(1.0, dt * 14));
+    hook = _inside(hook + (target - hook) * min(1.0, dt * 20));
     g.hookX = hook.dx;
     g.hookY = camY0 + hook.dy;
   }
 
   @override
-  void down(Offset p) => target = p;
+  bool takes(String kind, Offset p, int? id) {
+    if (id == null) {
+      _owner = null;
+      return true;
+    }
+    if (kind == 'd') {
+      if (_owner != null && _owner != id) return false;
+      _owner = id;
+      return true;
+    }
+    if (_owner != null && _owner != id) return false;
+    if (kind == 'u') _owner = null;
+    return true;
+  }
 
   @override
-  void move(Offset p) => target = p;
+  void down(Offset p) => _last[g.fightWho] = p;
+
+  @override
+  void move(Offset p) {
+    final prev = _last[g.fightWho];
+    _last[g.fightWho] = p;
+    if (prev == null) return;
+    target = _inside(target + (p - prev) * _dragGain);
+  }
+
+  @override
+  void up() => _last.remove(g.fightWho);
 
   /// Danger d'un endroit dans l'instant qui vient, de 0 (sûr) à 1 (mordu).
   double risk(Offset p);
+
+  /// Convertit une position d'hameçon souhaitée en position du doigt pour le déplacement relatif.
+  Offset _aimFinger(Offset desired) {
+    final from = _last[g.fightWho];
+    return from == null ? desired : from + (desired - target) / _dragGain;
+  }
 
   @override
   Offset? ideal() {
@@ -327,7 +362,7 @@ abstract class _ArenaFight extends _HuntFight {
         }
       }
     }
-    return best;
+    return _aimFinger(best);
   }
 }
 
@@ -767,7 +802,7 @@ class _LaneFight extends _ArenaFight {
       }
     }
     for (final l in lanes) {
-      final k = state == 1 ? ((stateT - l.born) / (_warn - l.born)).clamp(0.0, 1.0) : 1.0;
+      final k = state == 1 ? ((stateT - l.born) / max(0.01, _warn - l.born)).clamp(0.0, 1.0) : 1.0;
       final band = _bandOf(l);
       canvas.drawRect(band, Paint()..color = Color.fromRGBO(255, 50, 40, state == 2 ? 0.18 : 0.14 + 0.22 * k));
       final edge = Paint()

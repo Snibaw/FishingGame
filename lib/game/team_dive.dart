@@ -291,8 +291,8 @@ extension DiveTeam on DiveGame {
       s.fingers[who] = p;
     }
     if (helpers.isNotEmpty) s.log.add(['p', up ? -1.0 : p.dx, up ? -1.0 : p.dy, who]);
-    if (fight.steered) {
-      // La moyenne des doigts posés.
+    if (fight.steered && fight is! _ArenaFight) {
+      // La moyenne des doigts posés (combats à position directe, ex. raquette d'Hydrus).
       if (k == 'u') {
         s.held.remove(who);
         if (s.held.isNotEmpty) k = 'm';

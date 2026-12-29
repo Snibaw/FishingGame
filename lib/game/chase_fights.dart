@@ -186,7 +186,7 @@ class _TrackerFight extends _ArenaFight {
         }
       }
     }
-    return best;
+    return _aimFinger(best);
   }
 
   @override
@@ -607,7 +607,7 @@ class _JawsFight extends _TrackerFight {
   }
 
   @override
-  Offset? ideal() => _state == 0 ? (_chasing ? super.ideal() : hook) : Offset(_gapTo, g.size.y * 0.55);
+  Offset? ideal() => _state == 0 ? (_chasing ? super.ideal() : _aimFinger(hook)) : _aimFinger(Offset(_gapTo, g.size.y * 0.55));
 
   @override
   String get _hint => switch (_kind) {

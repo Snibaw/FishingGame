@@ -55,23 +55,27 @@ class _RockFight extends _FinalFight {
   /// Par joueur : le rocher tenu et les derniers points de son doigt, pour mesurer le coup de pouce.
   final Map<String, _Rock> _held = {};
   final Map<String, List<(Offset, double)>> _trail = {};
-  double _clock = 0, _spawn = 0.6;
+  double _clock = 0, _mouthPhase = 0, _spawn = 0.45;
   int _stage = 1;
-
-  static const _cycle = 3.2, _openFor = 1.9;
 
   @override
   int get _currentPhase => _stage;
   @override
   int get _totalPhases => 3;
 
-  bool get _open => _clock % _cycle < _openFor;
-  double get _openLeft => _open ? _openFor - _clock % _cycle : 0;
+  double get _prog => ((capture - 0.2) / 0.8).clamp(0.0, 1.0);
+  double get _openShare => (_stage == 1 ? 0.62 : (_stage == 2 ? 0.56 : 0.50)) - (_isApex ? 0.04 : 0.0);
+  bool get _open => _mouthPhase < _openShare;
+  double get _mouthRate => (1.0 / 3.0) * (1.0 + 0.25 * _prog + (_isApex ? 0.22 : 0.0));
+  double get _openLeft => _open ? (_openShare - _mouthPhase) / _mouthRate : 0;
   double get _bossLen => min(g.size.x * 0.62, 260);
 
   Offset _bossAt([double ahead = 0]) {
     final c = _clock + ahead;
-    return Offset(g.size.x * 0.4 + sin(c * (0.55 + 0.18 * _stage)) * g.size.x * 0.17, g.size.y * 0.27 + sin(c * 1.7) * 12);
+    return Offset(
+      g.size.x * 0.4 + sin(c * (0.62 + 0.24 * _stage + 0.25 * _prog)) * g.size.x * 0.19,
+      g.size.y * 0.27 + sin(c * (1.7 + 0.35 * _prog)) * 14,
+    );
   }
 
   Offset _mouthAt([double ahead = 0]) => _bossAt(ahead) + fishMouthOffset(fish.s, _bossLen);
@@ -80,41 +84,48 @@ class _RockFight extends _FinalFight {
   void onSecondChance() {
     _rocks.clear();
     _held.clear();
-    _spawn = 0.8;
+    _spawn = 0.65;
   }
 
   @override
   void update(double dt) {
     _tick(dt);
-    final step = _isApex ? dt * 1.2 : dt;
+    final step = _isApex ? dt * (1.25 + 0.22 * _prog) : dt * (1.0 + 0.16 * _prog);
     _clock += step;
+    _mouthPhase = (_mouthPhase + step * _mouthRate) % 1.0;
     _spawn -= step;
+    final looseRocks = _rocks.where((o) => !o.thrown && !o.mine).length;
     final loose = _rocks.where((o) => !o.thrown).length;
-    if (_spawn <= 0 && loose < 2 + (_stage > 2 ? 1 : 0) && capture < 1) {
+    final maxLoose = 2 + _stage + (_isApex ? 1 : 0);
+    if (_spawn <= 0 && loose < maxLoose && capture < 1) {
       final r = g.fightRng;
-      // Jamais deux mines seules à l'écran : il reste toujours un rocher à prendre.
-      final mine = _stage > 1 && loose > 0 && r.nextDouble() < 0.3;
-      _rocks.add(_Rock(_mouthAt(), Offset((r.nextDouble() - 0.5) * 140, g.size.y * (0.07 + 0.015 * _stage)), mine ? 20 : 23 + r.nextDouble() * 6, mine));
-      _spawn = 1.35 - 0.15 * _stage;
+      // Jamais uniquement des mines à l'écran : il reste toujours un rocher à prendre.
+      final mineChance = _stage == 2 ? 0.32 : (_stage >= 3 ? 0.38 : 0.0);
+      final mine = _stage > 1 && looseRocks > 0 && r.nextDouble() < mineChance;
+      final vx = (r.nextDouble() - 0.5) * (165 + 32 * _stage);
+      final vy = g.size.y * (0.09 + 0.018 * _stage + 0.03 * _prog) * (_isApex ? 1.12 : 1.0);
+      _rocks.add(_Rock(_mouthAt(), Offset(vx, vy), mine ? 21 : 22 + r.nextDouble() * 6, mine));
+      _spawn = (1.22 - 0.15 * _stage - 0.12 * _prog).clamp(0.55, 1.10);
     }
     final mouth = _mouthAt();
+    final mouthHit = _isApex ? 38.0 : 42.0;
     for (final o in _rocks) {
       if (_held.containsValue(o)) continue;
       o.p += o.v * step;
-      o.spin += step * 2;
+      o.spin += step * (o.thrown ? 6.5 : 2.3);
       if (!o.thrown) {
         if (o.p.dx < 30 && o.v.dx < 0 || o.p.dx > g.size.x - 30 && o.v.dx > 0) o.v = Offset(-o.v.dx, o.v.dy);
         if (o.p.dy > g.size.y - 30) {
           o.done = true;
           if (!o.mine && !g.sharedFight) {
             _oops(tr('Sur toi !', 'On you!'));
-            _hurt(_isApex ? 0.12 : 0.09);
+            _hurt(_isApex ? 0.11 : 0.08);
           }
         }
-      } else if (_open && (o.p - mouth).distance < 42) {
+      } else if (_open && (o.p - mouth).distance < mouthHit) {
         o.done = true;
         g.flash = max(g.flash, 0.25);
-        _gain(0.12, tr('En pleine gueule !', 'Right in the mouth!'), mouth);
+        _gain(0.115, tr('En pleine gueule !', 'Right in the mouth!'), mouth);
         Feel.play(Sfx.ferre);
         shake = 0.25;
       } else if ((o.p - _bossAt()).distance < _bossLen * 0.16) {
@@ -136,13 +147,13 @@ class _RockFight extends _FinalFight {
 
   @override
   void down(Offset p) {
-    final rock = _rocks.where((o) => !o.thrown && !_held.containsValue(o) && (o.p - p).distance < o.r + 20).firstOrNull;
+    final rock = _rocks.where((o) => !o.thrown && !_held.containsValue(o) && (o.p - p).distance < o.r + 22).firstOrNull;
     if (rock == null) return;
     if (rock.mine) {
       rock.done = true;
       if (g.sharedFight) return;
       _oops(tr('La mine !', 'The mine!'));
-      _hurt(0.12);
+      _hurt(_isApex ? 0.15 : 0.12);
       return;
     }
     _held[g.fightWho] = rock;
@@ -169,12 +180,12 @@ class _RockFight extends _FinalFight {
     final d = trail.last.$1 - trail.first.$1, v = d / max(0.02, t - trail.first.$2);
     // Posé ou glissé mollement : il reprend sa chute.
     if (v.distance < 260 || v.dy > -110) return;
-    final speed = v.distance.clamp(750.0, 1400.0);
+    final speed = v.distance.clamp(780.0, 1450.0);
     var dir = v / v.distance;
     // Un coup de pouce presque juste part dans la gueule.
     final to = _mouthAt((_mouthAt() - rock.p).distance / speed) - rock.p;
     final aim = to / to.distance;
-    if (dir.dx * aim.dx + dir.dy * aim.dy > cos(_isApex ? 0.12 : 0.2)) dir = aim;
+    if (dir.dx * aim.dx + dir.dy * aim.dy > cos(_isApex ? 0.10 : 0.18)) dir = aim;
     rock.v = dir * speed;
     rock.thrown = true;
     Feel.heavy();
@@ -186,11 +197,13 @@ class _RockFight extends _FinalFight {
     final held = _held[g.fightWho], trail = _trail[g.fightWho];
     if (held != null && trail != null) {
       // Un grand coup vers la gueule, puis on lâche.
-      final from = held.p, to = _mouthAt(0.45) - from;
+      final from = held.p, to = _mouthAt(0.42) - from;
       if ((trail.last.$1 - trail.first.$1).distance > 110) return null;
       return trail.last.$1 + to / to.distance * 320;
     }
-    if (_openLeft < 0.9) return null;
+    final urgent = _rocks.where((o) => !o.thrown && !o.mine && o.p.dy > g.size.y * 0.62).toList()..sort((a, b) => b.p.dy.compareTo(a.p.dy));
+    if (urgent.isNotEmpty) return urgent.first.p;
+    if (_openLeft < 0.55) return null;
     final ready = _rocks.where((o) => !o.thrown && !o.mine && o.p.dy > g.size.y * 0.42).toList()..sort((a, b) => b.p.dy.compareTo(a.p.dy));
     return ready.firstOrNull?.p;
   }
@@ -198,63 +211,257 @@ class _RockFight extends _FinalFight {
   @override
   String get _hint => tr('Lance les rochers dans sa gueule ouverte', 'Flick rocks into its open mouth');
 
+  void _drawMouth(Canvas canvas, Offset mouth) {
+    final closing = _open && _openLeft < 0.45;
+    final pulse = closing ? 0.5 + 0.5 * sin(t * 26) : 0.5 + 0.5 * sin(t * 7);
+    canvas.save();
+    canvas.translate(mouth.dx, mouth.dy);
+    if (_open) {
+      // Halo bioluminescent cyan qui avertit avant la fermeture.
+      final glowColor = closing ? const Color(0xFFFFB74D) : const Color(0xFF00E5FF);
+      canvas.drawCircle(
+        Offset.zero,
+        48 + 4 * pulse,
+        Paint()..shader = Gradient.radial(Offset.zero, 48 + 4 * pulse, [glowColor.withValues(alpha: 0.45), glowColor.withValues(alpha: 0)]),
+      );
+      // Mâchoire charnue en ovale asymétrique (gueule de monstre marin).
+      final outer = Path()
+        ..moveTo(-36, -4)
+        ..cubicTo(-30, -34, 30, -34, 36, -4)
+        ..cubicTo(32, 34, -32, 34, -36, -4)
+        ..close();
+      canvas.drawPath(
+        outer,
+        Paint()
+          ..shader = Gradient.radial(
+            const Offset(-6, -10),
+            44,
+            const [Color(0xFF283593), Color(0xFF1A237E), Color(0xFF0A0E2A)],
+            const [0.0, 0.65, 1.0],
+          ),
+      );
+      canvas.drawPath(
+        outer,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.2
+          ..color = glowColor.withValues(alpha: 0.72 + 0.25 * pulse),
+      );
+      // Intérieur sombre de la gorge avec reflet abyssal.
+      final inner = Path()
+        ..moveTo(-29, -3)
+        ..cubicTo(-24, -27, 24, -27, 29, -3)
+        ..cubicTo(26, 26, -26, 26, -29, -3)
+        ..close();
+      canvas.save();
+      canvas.clipPath(inner);
+      canvas.drawPath(
+        inner,
+        Paint()
+          ..shader = Gradient.radial(
+            const Offset(0, 6),
+            32,
+            const [Color(0xFF06000D), Color(0xFF240B36), Color(0xFF4A1846)],
+            const [0.0, 0.62, 1.0],
+          ),
+      );
+      // Lueur au fond de la gorge et langue sombre.
+      canvas.drawOval(
+        Rect.fromCenter(center: const Offset(0, 17), width: 32, height: 15),
+        Paint()..color = const Color(0xFF5C1D3E),
+      );
+      canvas.drawOval(
+        Rect.fromCenter(center: const Offset(-4, 15), width: 16, height: 5),
+        Paint()..color = const Color(0x55FF80AB),
+      );
+      // Crocs incurvés le long des arcs supérieur et inférieur.
+      void fang(double x, double baseY, double tipY, double halfW) {
+        final f = Path()
+          ..moveTo(x - halfW, baseY)
+          ..quadraticBezierTo(x - halfW * 0.2, (baseY + tipY) / 2, x, tipY)
+          ..quadraticBezierTo(x + halfW * 0.35, (baseY + tipY) / 2, x + halfW, baseY)
+          ..close();
+        canvas.drawPath(
+          f,
+          Paint()
+            ..shader = Gradient.linear(
+              Offset(x, baseY),
+              Offset(x, tipY),
+              const [Color(0xFFCFD8DC), Color(0xFFFFFFFF)],
+            ),
+        );
+      }
+      for (var i = -2; i <= 2; i++) {
+        final x = i * 10.5;
+        final curve = (i.abs() * i.abs()) * 2.1;
+        fang(x, -26 + curve, -10 + curve * 0.6, i.abs() == 1 ? 4.8 : 3.8);
+        fang(x, 25 - curve, 11 - curve * 0.5, i.abs() == 1 ? 4.3 : 3.4);
+      }
+      canvas.restore();
+      // Liseré interne net pour bien voir la zone où lancer le rocher.
+      canvas.drawPath(
+        inner,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..color = const Color(0x6680DEEA),
+      );
+    } else {
+      // Gueule fermée : mâchoire serrée courbe et dents imbriquées sobres.
+      final lip = Path()
+        ..moveTo(-32, 0)
+        ..quadraticBezierTo(0, 12, 32, 0)
+        ..quadraticBezierTo(0, -10, -32, 0)
+        ..close();
+      canvas.drawPath(lip, Paint()..color = const Color(0xFF101944));
+      canvas.drawPath(
+        lip,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.6
+          ..color = const Color(0x994FC3F7),
+      );
+      final seam = Path()
+        ..moveTo(-29, 0)
+        ..quadraticBezierTo(0, 5, 29, 0);
+      canvas.drawPath(
+        seam,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.8
+          ..strokeCap = StrokeCap.round
+          ..color = const Color(0xFF060A1D),
+      );
+      for (var i = -2; i <= 2; i++) {
+        final x = i * 10.0;
+        final y = (1 - (i.abs() / 3.0)) * 3.0;
+        final tooth = Path()
+          ..moveTo(x - 3.4, y - 0.5)
+          ..lineTo(x, y + 6.5)
+          ..lineTo(x + 3.4, y - 0.5)
+          ..close();
+        canvas.drawPath(tooth, Paint()..color = const Color(0xFFE0F7FA));
+      }
+    }
+    canvas.restore();
+  }
+
+  void _drawRock(Canvas canvas, _Rock o) {
+    if (o.thrown && o.v.distance > 1) {
+      // Traînée de vitesse cyan derrière un rocher lancé.
+      final dir = o.v / o.v.distance;
+      for (var k = 1; k <= 3; k++) {
+        canvas.drawCircle(
+          o.p - dir * (k * 14.0),
+          o.r * (0.72 - k * 0.16),
+          Paint()..color = const Color(0xFF80DEEA).withValues(alpha: 0.28 - k * 0.07),
+        );
+      }
+    }
+    canvas.save();
+    canvas.translate(o.p.dx, o.p.dy);
+    canvas.rotate(o.spin);
+    if (o.mine) {
+      // Mine abyssale : halo rouge, pointes coniques métalliques, coque rivée et œil lumineux.
+      final glow = 0.55 + 0.45 * sin(t * 9 + o.p.dx * 0.05);
+      canvas.drawCircle(
+        Offset.zero,
+        o.r + 12,
+        Paint()..shader = Gradient.radial(Offset.zero, o.r + 12, [const Color(0x88FF5252), const Color(0x00FF5252)]),
+      );
+      for (var i = 0; i < 8; i++) {
+        final a = i * pi / 4;
+        final d = Offset.fromDirection(a);
+        final side = Offset(-d.dy, d.dx);
+        final spike = Path()
+          ..moveTo((d * (o.r - 5) + side * 4.5).dx, (d * (o.r - 5) + side * 4.5).dy)
+          ..lineTo((d * (o.r + 10)).dx, (d * (o.r + 10)).dy)
+          ..lineTo((d * (o.r - 5) - side * 4.5).dx, (d * (o.r - 5) - side * 4.5).dy)
+          ..close();
+        canvas.drawPath(spike, Paint()..color = i.isEven ? const Color(0xFF78909C) : const Color(0xFF455A64));
+        canvas.drawPath(
+          spike,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.2
+            ..color = const Color(0xFF10181C),
+        );
+      }
+      canvas.drawCircle(
+        Offset.zero,
+        o.r - 1,
+        Paint()
+          ..shader = Gradient.radial(
+            Offset(-o.r * 0.3, -o.r * 0.3),
+            o.r * 1.35,
+            const [Color(0xFF607D8B), Color(0xFF263238), Color(0xFF0D1418)],
+            const [0.0, 0.58, 1.0],
+          ),
+      );
+      _ring(canvas, Offset.zero, o.r - 1, const Color(0xFF10181C), 2.2);
+      // Rivets autour de la coque.
+      for (var i = 0; i < 6; i++) {
+        _disc(canvas, Offset.fromDirection(i * pi / 3 + 0.3, o.r * 0.62), 1.8, const Color(0xFF90A4AE));
+      }
+      // Œil rouge pulsant.
+      _disc(canvas, Offset.zero, 6.2, const Color(0xFF3E1014));
+      _disc(canvas, Offset.zero, 4.4, Color.lerp(const Color(0xFFD50000), const Color(0xFFFF8A80), glow)!);
+      _disc(canvas, const Offset(-1.5, -1.5), 1.6, const Color(0xFFFFCDD2));
+    } else {
+      // Rocher marin sculpté à facettes avec ombre, reflet et fissures.
+      const radii = [1.05, 0.86, 1.08, 0.9, 1.02, 0.82, 1.06, 0.88, 0.96];
+      final shape = Path()
+        ..addPolygon([for (var i = 0; i < radii.length; i++) Offset.fromDirection(i * 2 * pi / radii.length, o.r * radii[i])], true);
+      canvas.drawPath(
+        shape,
+        Paint()
+          ..shader = Gradient.radial(
+            Offset(-o.r * 0.32, -o.r * 0.32),
+            o.r * 1.55,
+            const [Color(0xFFB0BEC5), Color(0xFF6D5852), Color(0xFF342622)],
+            const [0.0, 0.52, 1.0],
+          ),
+      );
+      // Facettes internes / cratères pour donner du volume.
+      canvas.drawOval(Rect.fromCenter(center: Offset(-o.r * 0.28, -o.r * 0.22), width: o.r * 0.56, height: o.r * 0.36), Paint()..color = const Color(0x44FFFFFF));
+      canvas.drawOval(Rect.fromCenter(center: Offset(o.r * 0.24, o.r * 0.22), width: o.r * 0.48, height: o.r * 0.34), Paint()..color = const Color(0x441B100C));
+      canvas.drawOval(Rect.fromCenter(center: Offset(-o.r * 0.16, o.r * 0.34), width: o.r * 0.3, height: o.r * 0.22), Paint()..color = const Color(0x381B100C));
+      // Liseré subtil + reflet turquoise quand le rocher est prêt à être lancé.
+      canvas.drawPath(
+        shape,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.4
+          ..color = const Color(0xFF211613),
+      );
+      if (o.thrown) {
+        canvas.drawPath(
+          shape,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.6
+            ..color = const Color(0xCC80DEEA),
+        );
+      } else {
+        canvas.drawPath(
+          shape,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.1
+            ..color = const Color(0x55D7CCC8),
+        );
+      }
+    }
+    canvas.restore();
+  }
+
   @override
   void render(Canvas canvas, double w, double h) {
     final boss = _bossAt(), mouth = _mouthAt();
     g._drawBossFish(canvas, fish.s, boss, length: _bossLen, wobble: t * 5, variant: fish.variant, showMouth: false);
-    // Sa gueule : un grand trou plein de dents quand elle est ouverte, serrée sinon.
-    if (_open) {
-      _disc(canvas, mouth, 30, const Color(0xF012000A));
-      _ring(canvas, mouth, 30, const Color(0xFFFFFFFF), 2);
-      for (var i = -2; i <= 2; i++) {
-        for (final s in const [-1.0, 1.0]) {
-          canvas.drawPath(
-              Path()
-                ..moveTo(mouth.dx + i * 10 - 5, mouth.dy + s * 27)
-                ..lineTo(mouth.dx + i * 10 + 5, mouth.dy + s * 27)
-                ..lineTo(mouth.dx + i * 10, mouth.dy + s * 14)
-                ..close(),
-              Paint()..color = const Color(0xFFFFFFFF));
-        }
-      }
-    } else {
-      final zig = Path()..moveTo(mouth.dx - 26, mouth.dy);
-      for (var i = 0; i < 8; i++) {
-        zig.lineTo(mouth.dx - 19 + i * 6.5, mouth.dy + (i.isOdd ? -5 : 5));
-      }
-      canvas.drawPath(
-          zig,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 4
-            ..color = const Color(0xCCFFFFFF));
-    }
+    _drawMouth(canvas, mouth);
     for (final o in _rocks) {
-      canvas.save();
-      canvas.translate(o.p.dx, o.p.dy);
-      canvas.rotate(o.spin);
-      if (o.mine) {
-        final spike = Paint()
-          ..strokeWidth = 4
-          ..strokeCap = StrokeCap.round
-          ..color = const Color(0xFFCFD8DC);
-        for (var i = 0; i < 8; i++) {
-          final d = Offset.fromDirection(i * pi / 4);
-          canvas.drawLine(d * (o.r - 4), d * (o.r + 9), spike);
-        }
-        _disc(canvas, Offset.zero, o.r - 2, const Color(0xFF37474F));
-        g._text(canvas, '×', const Offset(0, -12), size: 20, bold: true, outline: true, center: true);
-      } else {
-        final shape = Path()..addPolygon([for (var i = 0; i < 7; i++) Offset.fromDirection(i * 2 * pi / 7, o.r * (i.isOdd ? 0.82 : 1.06))], true);
-        canvas.drawPath(shape, Paint()..color = const Color(0xFF8D6E63));
-        canvas.drawPath(
-            shape,
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 3
-              ..color = const Color(0xFFFFCCBC));
-      }
-      canvas.restore();
+      _drawRock(canvas, o);
     }
     _drawBar(canvas, w);
   }
@@ -300,54 +507,56 @@ class _Pearl {
 }
 
 /// Hydrus : un casse-briques. Le pouce tient la raquette, la perle brise le serpent morceau par morceau et la tête en
-/// dernier. Il ondule, descend peu à peu et va plus vite à mesure qu'il raccourcit. À mi-corps, une deuxième perle.
+/// dernier. Il ondule, descend peu à peu et accélère vite à mesure qu'il raccourcit. Deux perles dès 42 %, et une
+/// troisième en Apex vers la fin.
 class _BreakerFight extends _LivesFight {
   @override
   bool get steered => true;
   _BreakerFight(DiveGame g, SwimmingFish fish) : super(g, fish, 3) {
     // La tête, puis le corps.
     final body = max(8, (13 * _stamina).round());
-    _seg = [4, for (var i = 0; i < body; i++) i % 4 == 0 ? 2 : 1];
+    _seg = [4, for (var i = 0; i < body; i++) i % 3 == 0 ? 2 : 1];
     _total = _seg.fold(0, (a, b) => a + b);
   }
 
   late final List<int> _seg;
   late final int _total;
   final List<_Pearl> _pearls = [];
-  double _sway = 0, _drop = 0, _wait = 1.2;
+  double _sway = 0, _drop = 0, _wait = 1.0;
   double? _px;
-  bool _doubled = false;
+  bool _doubled = false, _tripled = false;
   Offset? _headSeen;
 
-  static const _half = 56.0;
+  double get _half => _isApex ? 48.0 : 52.0;
+  double get _broken => 1 - _seg.fold(0, (a, b) => a + b) / _total;
 
   double get _padX => (_px ?? g.size.x / 2).clamp(_half, g.size.x - _half);
   double get _padY => g.size.y - 92;
-  double get _speed => g.size.y * 0.6 * (_isApex ? 1.18 : 1);
+  double get _speed => g.size.y * (_isApex ? 0.84 : 0.72);
 
   Offset _at(int i) {
     final u = _sway - i * 0.36;
-    return Offset(g.size.x / 2 + sin(u) * g.size.x * 0.37, g.size.y * 0.29 + sin(u * 2.1) * 34 + _drop + i * 6);
+    return Offset(g.size.x / 2 + sin(u) * g.size.x * 0.38, g.size.y * 0.28 + sin(u * 2.1) * 36 + _drop + i * 6);
   }
 
   @override
   void onSecondChance() {
     super.onSecondChance();
     _pearls.clear();
-    _wait = 1;
+    _wait = 0.9;
   }
 
   @override
   void update(double dt) {
     _tick(dt);
     final step = min(dt, 1 / 30);
-    final broken = 1 - _seg.fold(0, (a, b) => a + b) / _total;
-    _sway += step * (0.5 + broken * 0.8);
-    _drop = min(g.size.y * 0.15, _drop + step * 2.5);
+    final broken = _broken;
+    _sway += step * ((_isApex ? 0.9 : 0.68) + broken * (_isApex ? 1.45 : 1.15));
+    _drop = min(g.size.y * 0.22, _drop + step * ((_isApex ? 8.5 : 5.5) + broken * 6.0));
     if (_pearls.isEmpty) {
       _wait -= step;
       if (_wait <= 0 && _seg.isNotEmpty) {
-        _pearls.add(_Pearl(Offset(_padX, _padY - 14), Offset((g.fightRng.nextDouble() - 0.5) * 0.7, -1) * _speed));
+        _pearls.add(_Pearl(Offset(_padX, _padY - 14), Offset((g.fightRng.nextDouble() - 0.5) * 0.8, -1) * _speed));
       }
     }
     for (final b in _pearls) {
@@ -358,17 +567,22 @@ class _BreakerFight extends _LivesFight {
     final before = _pearls.length;
     _pearls.removeWhere((b) => b.lost);
     if (before > 0 && _pearls.isEmpty && _seg.isNotEmpty) {
-      _wait = 1;
+      _wait = 0.9;
       if (!g.sharedFight) {
         _oops(tr('Perle perdue !', 'Pearl lost!'));
         _loseLife();
       }
     }
-    if (!_doubled && _pearls.isNotEmpty && _seg.length <= 7) {
+    if (!_doubled && _pearls.isNotEmpty && broken >= 0.42) {
       _doubled = true;
       final b = _pearls.first;
-      _pearls.add(_Pearl(b.p, Offset(b.v.dx.abs() < 80 ? 180 : -b.v.dx, -b.v.dy.abs())));
+      _pearls.add(_Pearl(b.p, Offset(b.v.dx.abs() < 100 ? 220 : -b.v.dx, -b.v.dy.abs())));
       g._showBanner(tr('Deux perles !', 'Two pearls!'), 1.4, const Color(0xFFFFD166));
+    } else if (_isApex && !_tripled && _pearls.isNotEmpty && broken >= 0.74) {
+      _tripled = true;
+      final b = _pearls.first;
+      _pearls.add(_Pearl(b.p, Offset(b.v.dx * 0.7 + (b.v.dx >= 0 ? -180 : 180), -max(260.0, b.v.dy.abs()))));
+      g._showBanner(tr('Trois perles !', 'Three pearls!'), 1.4, const Color(0xFFFF5252));
     }
     _checkEnd();
   }
@@ -380,10 +594,10 @@ class _BreakerFight extends _LivesFight {
     final w = g.size.x, top = 180.0;
     if (b.p.dx < 10 && b.v.dx < 0 || b.p.dx > w - 10 && b.v.dx > 0) b.v = Offset(-b.v.dx, b.v.dy);
     if (b.p.dy < top && b.v.dy < 0) b.v = Offset(b.v.dx, -b.v.dy);
-    // La raquette : l'endroit touché donne la direction du renvoi.
+    // La raquette : l'endroit touché donne la direction du renvoi, et la vitesse monte franchement.
     if (b.v.dy > 0 && b.p.dy >= _padY - 10 && b.p.dy <= _padY + 14 && (b.p.dx - _padX).abs() < _half + 9) {
-      final a = ((b.p.dx - _padX) / _half).clamp(-1.0, 1.0) * 1.05;
-      final speed = min(_speed * 1.4, b.v.distance * 1.025);
+      final a = ((b.p.dx - _padX) / _half).clamp(-1.0, 1.0) * 1.08;
+      final speed = min(_speed * (1.75 + 0.2 * _broken), b.v.distance * (1.045 + 0.02 * _broken));
       b.v = Offset(sin(a), -cos(a)) * speed;
       Feel.light();
     }
@@ -399,8 +613,10 @@ class _BreakerFight extends _LivesFight {
       if (dot >= 0) continue;
       b.v -= u * (2 * dot);
       // Jamais à plat : elle mettrait une éternité à redescendre.
-      final flat = b.v.distance * 0.35;
+      final flat = b.v.distance * 0.36;
       if (b.v.dy.abs() < flat) b.v = Offset(b.v.dx, b.v.dy < 0 ? -flat : flat);
+      final boosted = min(_speed * (1.75 + 0.2 * _broken), b.v.distance * 1.02);
+      b.v = b.v / b.v.distance * boosted;
       b.cool = 0.08;
       if (i == 0 && _seg.length > 5) {
         g._floaters.add(_Floater(tr('Casse d\'abord le corps', 'Break the body first'), w / 2, g.camY + g.size.y * 0.5, const Color(0xFFB3E5FC)));
@@ -413,7 +629,7 @@ class _BreakerFight extends _LivesFight {
         if (i == 0) _headSeen = _at(0);
         _seg.removeAt(i);
       }
-      capture = _seg.isEmpty ? 1 : max(0.02, 1 - _seg.fold(0, (a, b) => a + b) / _total);
+      capture = _seg.isEmpty ? 1 : max(0.02, _broken);
       return;
     }
   }
@@ -465,6 +681,12 @@ class _BreakerFight extends _LivesFight {
     g._drawBossFish(canvas, fish.s, head, length: 112, dir: cos(_sway) < 0 ? -1 : 1, wobble: t * 6, variant: fish.variant, showMouth: false);
     if (_seg.isNotEmpty) g._text(canvas, '${_seg.first}', head - const Offset(0, 42), size: 15, bold: true, outline: true, center: true);
     for (final b in _pearls) {
+      if (b.v.distance > 1) {
+        final dir = b.v / b.v.distance;
+        for (var k = 1; k <= 2; k++) {
+          _disc(canvas, b.p - dir * (k * 10.0), 8.0 - k * 2.2, const Color(0xFF80D8FF).withValues(alpha: 0.32 - k * 0.1));
+        }
+      }
       _disc(canvas, b.p, 10, const Color(0xFFFFFFFF));
       _disc(canvas, b.p - const Offset(3, 3), 3, const Color(0xFF80D8FF));
     }
