@@ -53,7 +53,7 @@ extension DiveSetup on Player {
         case Dish.grillade:
           sell *= 1 + b;
         case Dish.bouillabaisse:
-          fx.scaleMult *= 1 + b;
+          fx.xpMult *= 1 + b;
         case Dish.cafe:
           bonusAir += b;
       }

@@ -63,10 +63,22 @@ enum BoatUpgrade {
 
   static const maxLevel = 20;
 
-  /// Prix du niveau suivant, selon le prix du bateau.
-  int costAt(BoatType b, int level) => this == BoatUpgrade.nacre
+  /// Prix du niveau suivant, selon le prix du bateau, arrondi exactement comme l'affichage court.
+  int costAt(BoatType b, int level) => _roundShown(this == BoatUpgrade.nacre
       ? ((b.price * 0.55 < 1000000 ? 1000000 : b.price * 0.55) * _pow(1.75, level)).round()
-      : ((b.price * 0.2 * _base) * _pow(1.55, level) / 10).round() * 10;
+      : ((b.price * 0.2 * _base) * _pow(1.55, level) / 10).round() * 10);
+
+  static int _roundShown(int n) {
+    if (n < 1000) return n;
+    final step = n >= 1000000000000
+        ? 10000000000
+        : n >= 1000000000
+            ? 10000000
+            : n >= 1000000
+                ? 10000
+                : 10;
+    return (n / step).round() * step;
+  }
 
   double get _base => switch (this) {
         BoatUpgrade.filet => 1.0,

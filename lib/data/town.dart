@@ -177,7 +177,7 @@ const abyssNacre = 0.015;
 /// Les plats du fumoir : un seul à la fois, pour les prochaines plongées.
 enum Dish {
   grillade(Tr('Grillade', 'Grill'), 'coin'),
-  bouillabaisse(Tr('Bouillabaisse', 'Fish stew'), 'scale'),
+  bouillabaisse(Tr('Bouillabaisse', 'Fish stew'), 'xp'),
   cafe(Tr('Café corsé', 'Strong coffee'), 'air');
 
   const Dish(this._label, this.icon);
@@ -189,7 +189,7 @@ enum Dish {
   double bonus(double force) => this == cafe ? 6 + 4 * force : 0.25 + 0.25 * force;
   String effect(double force) => switch (this) {
         grillade => tr('+${(bonus(force) * 100).round()} % d\'or', '+${(bonus(force) * 100).round()}% gold'),
-        bouillabaisse => tr('+${(bonus(force) * 100).round()} % d\'écailles', '+${(bonus(force) * 100).round()}% scales'),
+        bouillabaisse => tr('+${(bonus(force) * 100).round()} % d\'XP', '+${(bonus(force) * 100).round()}% XP'),
         cafe => tr('+${bonus(force).round()} s d\'air', '+${bonus(force).round()} s of air'),
       };
 

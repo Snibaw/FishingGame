@@ -1592,7 +1592,7 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with TickerProvide
               builder: (context, _) {
                 final lv = p.mascotLevel(_view);
                 final unlocked = p.ascensions >= _view.ascensions;
-                final active = p.activeMascot == _view;
+                final active = p.activeMascots.contains(_view);
                 return Column(children: [
               Expanded(
                 child: Column(
@@ -1724,7 +1724,7 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with TickerProvide
                               ),
                               onPressed: () {
                                 Feel.play(Sfx.clic);
-                                p.selectMascot(active ? null : _view);
+                                p.selectMascot(_view);
                               },
                               icon: Icon(active ? Icons.check_circle_rounded : Icons.sailing_rounded, size: 18),
                               label: FittedBox(fit: BoxFit.scaleDown, child: Text(active ? tr('Embarqué', 'Aboard') : tr('Embarquer', 'Take aboard'), style: const TextStyle(fontWeight: FontWeight.w900))),

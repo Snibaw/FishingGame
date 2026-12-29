@@ -445,9 +445,9 @@ async function route(request, env) {
   const me = await sessionOf(request, env);
   // Le rattrapage des notifications part tout seul, jeu fermé : il ne compte pas comme une présence.
   if (me && at !== 'POST /api/push/missed') await seen(env, me);
-  // Banni : il garde sa partie en ligne, mais plus rien qui le mette devant les autres ou devant le développeur.
-  if (me?.banned && (at === 'POST /api/request' || at === 'GET /api/town' || at === 'GET /api/profile' || at.includes(' /api/crew/'))) {
-    throw new Refusal(403, at === 'POST /api/request' ? 'Tu ne peux plus envoyer de messages.' : 'Le jeu en ligne est fermé pour ce compte.');
+  // Banni : aucune interaction avec le serveur (hors déconnexion / suppression) pour préserver le quota.
+  if (me?.banned && at !== 'POST /api/logout' && at !== 'DELETE /api/account') {
+    throw new Refusal(403, 'Le capitaine t\'a débarqué : ce compte ne peut plus communiquer avec le serveur.');
   }
   if (at === 'POST /api/request') return sendRequest(request, env, me);
   if (at === 'POST /api/google') return google(request, env, me);

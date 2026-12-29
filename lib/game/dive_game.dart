@@ -2173,7 +2173,7 @@ class DiveGame extends FlameGame {
     // La plupart apparaissent dans le champ, quelques-uns arrivent de l'extérieur.
     final x0 = rng.nextDouble() < 0.75 ? size.x * (0.05 + 0.9 * rng.nextDouble()) : -size.x * roamOutside + rng.nextDouble() * span;
     final dir = rng.nextBool() ? 1.0 : -1.0;
-    final speed = s.speed * (0.8 + rng.nextDouble() * 0.4);
+    final speed = s.speed * (0.8 + rng.nextDouble() * 0.4) * (fixedSea ? 1.85 : 1.0);
 
     // Dans les zones riches, les poissons communs nagent souvent en banc.
     final school = s.rarity.index <= Rarity.peuCommun.index && densityAt(depth) > 0.6 && rng.nextDouble() < 0.3;
@@ -5018,6 +5018,10 @@ class DiveGame extends FlameGame {
       _text(canvas, tr('Filet ${caughtFish.length}', 'Net ${caughtFish.length}'), Offset(18, 72), size: 13, outline: true);
     } else if (stats.cards.hooks > 1) {
       _text(canvas, tr('Crochets ${caughtFish.length}/${stats.cards.hooks}', 'Hooks ${caughtFish.length}/${stats.cards.hooks}'), Offset(18, 72), size: 13, outline: true);
+    }
+    if (phase == DivePhase.descending && comboCount > 0) {
+      final cy = _netBag || stats.cards.hooks > 1 ? 92.0 : 72.0;
+      _text(canvas, 'Combo ×$comboCount', Offset(18, cy), size: 13, outline: true, color: comboColor);
     }
     _drawCombo(canvas);
     // Une rareté annoncée arrive d'en dessous : un chevron pulsant au bas de l'écran indique où.

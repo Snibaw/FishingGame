@@ -245,10 +245,10 @@ abstract class _HuntFight implements _Fight {
       canvas.save();
       canvas.translate(w - 60, top + 9);
       canvas.scale(scale);
-      final badge = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 72, height: 20), const Radius.circular(10));
+      final badge = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 76, height: 22), const Radius.circular(11));
       canvas.drawRRect(badge, Paint()..color = accent.withValues(alpha: 0.28 + _phaseFlash * 0.45));
       canvas.drawRRect(badge, Paint()..color = accent..style = PaintingStyle.stroke..strokeWidth = 1.5);
-      g._text(canvas, 'Phase $p/$_totalPhases', const Offset(0, -1), size: 11, outline: true, center: true, color: const Color(0xFFFFFFFF));
+      g._text(canvas, 'Phase $p/$_totalPhases', const Offset(0, -7.5), size: 11, outline: true, center: true, color: const Color(0xFFFFFFFF));
       canvas.restore();
     }
 
