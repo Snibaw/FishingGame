@@ -1,9 +1,5 @@
-- Black nacre clamped to 0 min, zero-cost upgrades unlocked.
-- Rescue: missing the boss by 50 m summons the Skeleton Shark.
-- Bait: button to remove equipped bait with confirmation.
-- Share: fishing.snibaw.com link on the card and invite message.
-- Packs: bulk discounts ×10 (-40%) and ×100 (-93%).
-- New mythic card (Asc. 30): Unseen Gleam.
-- Big chests spaced exponentially after lv. 50.
-- 5-star mastery scaled by rarity (legendary: 10).
-- Summary: dodges separated from roaming boss ×50.
+- New 5th world: The Endless Pit (Bathyscaphe lv. 6) with Pit Rod, 500 m anomalies, casino relics, and Normal, Apex then Extreme bosses.
+- Relic Forge (Bathyscaphe lv. 5): 3 permanent rod parts and Forge Tokens.
+- 28 new cards, 3 saved decks (30-card cap).
+- Apex Boss Gauntlet and bonus Constellation stars.
+- Weekly Dive leaderboards, crew applications, Buy All upgrades, and unmissable bosses.

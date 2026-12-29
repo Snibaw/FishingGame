@@ -1,9 +1,5 @@
-- Nacre noire bloquée à 0 min, boutons débloqués si coût nul.
-- Rescousse : rater le boss de 50 m attire le requin squelette.
-- Appâts : bouton de suppression avec confirmation.
-- Partage : lien fishing.snibaw.com sur l'image et le message.
-- Paquets : réductions ×10 (-40 %) et ×100 (-93 %).
-- Carte mythique (Asc. 30) : Éclat inédit.
-- Grands coffres espacés après le niv. 50.
-- 5 étoiles selon la rareté (légendaire : 10).
-- Bilan : esquives séparées du ×50 du boss errant.
+- Nouveau 5e monde : La fosse infinie (Bathyscaphe niv. 6) avec Canne de la Fosse, anomalies 500 m, reliques casino et boss Normal, Apex puis Extrême.
+- Forge des Reliques (Bathyscaphe niv. 5) : 3 pièces permanentes et Jetons de Forge.
+- 28 nouvelles cartes, 3 decks sauvegardables (30 cartes max).
+- Défilé des boss en mode Apex et étoiles bonus de Constellations.
+- Classement de la Plongée de la semaine, équipages sur candidature, bouton Tout acheter et boss immanquables.
