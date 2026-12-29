@@ -3041,13 +3041,15 @@ class Player extends ChangeNotifier {
     return roundNiceScalePrice(p.basePrice + excess * pct);
   }
 
-  /// Réduction progressive sur les achats groupés de paquets : ×10 (-40 %), ×100 (-92 %).
-  /// Ainsi, même les paquets légendaires restent achetables en ×100 malgré l'indexation sur les écailles.
-  static double packBulkDiscount(int n) => n >= 100 ? 0.08 : (n >= 10 ? 0.60 : 1.0);
+  /// Réduction progressive sur les achats groupés de paquets : ×10 (-40 %), ×100 (-93 %).
+  /// Ainsi, même les paquets légendaires restent achetables en ×100 malgré l'arrondi au milliard supérieur,
+  /// tout en restant plus chers que le lot ×10 (7× vs 6×).
+  static double packBulkDiscount(int n) => n >= 100 ? 0.07 : (n >= 10 ? 0.60 : 1.0);
 
   int packBundlePrice(CardPack p, int n) {
     if (n <= 1) return packPrice(p);
-    return roundNiceScalePrice(packPrice(p) * n * packBulkDiscount(n));
+    final pct = n >= 100 ? 7 : (n >= 10 ? 60 : 100);
+    return roundNiceScalePrice(packPrice(p) * (n * pct / 100));
   }
 
   /// Prix d'un appât : base jusqu'à 10 000 écailles, puis +1 % du surplus arrondi au chiffre rond.
