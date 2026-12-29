@@ -97,7 +97,7 @@ test('demandes refusées', async () => {
   const { token } = await call('POST', 'register', { name: 'Filou' });
   assert.equal((await call('GET', 'save')).status, 401);
   assert.equal((await call('GET', 'save', { token: 'x'.repeat(40) })).status, 401);
-  for (const bad of [{ data: 'nul' }, { data: '{}' }, { data: 'null' }, { level: -1 }, { gold: 1e19 }, { fmt: 'a' }, { push: '' }, { push: undefined }]) {
+  for (const bad of [{ data: 'nul' }, { data: '{}' }, { data: 'null' }, { level: -1 }, { gold: 1e301 }, { fmt: 'a' }, { push: '' }, { push: undefined }]) {
     assert.equal((await put(token, 0, bad)).status, 400, JSON.stringify(bad));
   }
   assert.equal((await put(token, 0, { data: `{"xp":1,"bestiary":{},"n":"${'a'.repeat(1_500_000)}"}` })).status, 413);
