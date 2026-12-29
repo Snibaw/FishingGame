@@ -39,6 +39,7 @@ export const ENGLISH = {
   'L\'équipage est complet.': 'The crew is full.',
   'Il y a déjà assez d\'alliés.': 'There are already enough allies.',
   'Aucun allié n\'attend en ce moment.': 'No ally is waiting right now.',
+  'Tu ne peux demander de l\'aide qu\'une fois par heure.': 'You can only ask for help once per hour.',
   'Cet équipage n\'est plus ouvert.': 'This crew is no longer open.',
   'Trop d\'invitations en attente.': 'Too many invitations waiting.',
   'Cette invitation n\'existe plus.': 'This invitation no longer exists.',

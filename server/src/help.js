@@ -44,7 +44,7 @@ const find = (env, me, crew, by) => env.DB.prepare(
   `SELECT h.player_id AS player, h.message_id AS message, h.boss, h.world, h.apex, h.at, h.allies, h.launched, p.name, p.id = ?3 AS mine
    FROM crew_help h JOIN players p ON p.id = h.player_id
    JOIN crew_members m ON m.player_id = h.player_id AND m.crew_id = h.crew_id
-   WHERE h.crew_id = ?1 AND p.name = ?2 AND h.at > ?4`,
+   WHERE h.crew_id = ?1 AND p.name = ?2 AND h.at > ?4 AND (h.launched IS NULL OR h.launched <> '[]')`,
 ).bind(crew, by, me.id, Date.now() - LIFE).first();
 
 /// L'appel tel que le jeu l'attend. [help] null : il n'existe plus.
@@ -60,18 +60,24 @@ async function help(request, env, me) {
     if (typeof b.boss !== 'string' || !/^\w{1,40}$/.test(b.boss) || !Number.isInteger(b.world) || b.world < 0 || b.world > 7) {
       throw new Refusal(400, 'Demande illisible.');
     }
+    const now = Date.now();
+    const last = await env.DB.prepare('SELECT at FROM crew_help WHERE player_id = ?').bind(me.id).first();
+    if (last && now - last.at < LIFE) {
+      throw new Refusal(429, 'Tu ne peux demander de l\'aide qu\'une fois par heure.');
+    }
     const message = await post(env, me, crew, b.text, null, true);
     await env.DB.prepare(
       `INSERT OR REPLACE INTO crew_help (player_id, crew_id, message_id, boss, world, apex, at, allies, launched)
        VALUES (?, ?, ?, ?, ?, ?, ?, '{}', NULL)`,
-    ).bind(me.id, crew, message, b.boss, b.world, b.apex === true ? 1 : 0, Date.now()).run();
+    ).bind(me.id, crew, message, b.boss, b.world, b.apex === true ? 1 : 0, now).run();
     const { results } = await env.DB.prepare('SELECT player_id AS id FROM crew_members WHERE crew_id = ? AND player_id <> ?').bind(crew, me.id).all();
-    await notify(env, me, results.map((m) => m.id), 'help', typeof b.name === 'string' ? b.name.slice(0, 60) : '', Date.now(), b.boss);
+    await notify(env, me, results.map((m) => m.id), 'help', typeof b.name === 'string' ? b.name.slice(0, 60) : '', now, b.boss);
     return answer(await find(env, me, crew, me.name));
   }
 
   if (b.op === 'cancel') {
-    await env.DB.prepare('DELETE FROM crew_help WHERE player_id = ?').bind(me.id).run();
+    // Garde l'heure du dernier appel pour que « annuler » ne contourne pas la limite d'une fois par heure.
+    await env.DB.prepare("UPDATE crew_help SET launched = '[]' WHERE player_id = ?").bind(me.id).run();
     return answer(null);
   }
 
