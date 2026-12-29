@@ -1,7 +1,7 @@
-- Cards: direct swap between equipped and unequipped cards, XP and World filters, badge on passive cards.
-- Bestiary: tap unlocked variants and mutations to preview them, with a Base reset button.
+- Cards: direct swap between equipped and available cards, XP and World filters, passive badge.
+- Bestiary: tap variants/mutations to preview, Base reset button.
 - Profile: last seen date and private message button for crewmates.
-- Crew: mutiny when the chief is inactive for over 7 days, weekly assignment locked on Mondays.
-- Smokehouse: fish stew now grants an XP bonus.
+- Crew: mutiny if chief AFK > 7 days, weekly assignment on Mondays.
+- Smokehouse: fish stew now boosts XP.
 - Permanent combo counter while descending.
-- Fixes: companions, boss phase alignment, boat prices, banned accounts, and Boarding speed.
+- Fixes: companions, boss phase, boat prices, banned accounts, Boarding.

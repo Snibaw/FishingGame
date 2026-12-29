@@ -1,7 +1,7 @@
-- Cartes : échange direct entre une carte équipée et une autre, filtres XP et Monde, logo sur les passives.
-- Bestiaire : aperçu des variantes et mutations au toucher, bouton Base.
+- Cartes : échange direct entre équipée et disponible, filtres XP et Monde, logo sur les passives.
+- Bestiaire : aperçu variantes/mutations au toucher et bouton Base.
 - Profil : dernière connexion et message privé vers un équipier.
-- Équipage : mutinerie si le chef est absent plus de 7 jours, assignation hebdo au lundi.
-- Fumoir : la Bouillabaisse donne un bonus d'XP.
-- Combo affiché en permanence pendant la descente.
-- Correctifs : compagnons, phase boss, prix bateaux, bannis et Abordage.
+- Équipage : mutinerie si chef absent > 7 j, assignation au lundi.
+- Fumoir : la Bouillabaisse donne de l'XP.
+- Combo affiché pendant la descente.
+- Correctifs : compagnons, phase boss, prix bateaux, bannis, Abordage.
