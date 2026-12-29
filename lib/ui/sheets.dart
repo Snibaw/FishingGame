@@ -2062,27 +2062,11 @@ class _WorldsPage extends StatelessWidget {
             border: Border.all(color: Colors.white, width: 3),
           ),
           clipBehavior: Clip.antiAlias,
-          decoration: const BoxDecoration(
-            borderRadius: BorderRadius.all(Radius.circular(22)),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF041421), Color(0xFF0C384B), Color(0xFF062130)],
-            ),
-          ),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), color: const Color(0xFF062130)),
           child: Stack(fit: StackFit.expand, children: [
-            Opacity(
-              opacity: 0.24,
-              child: Image.asset('assets/sprites/ciel_astral.webp', fit: BoxFit.cover, filterQuality: FilterQuality.medium),
-            ),
-            const Positioned(
-              right: 14,
-              top: 0,
-              bottom: 0,
-              child: Center(child: GameIcon('fosse_infinie', size: 62)),
-            ),
+            Image.asset('assets/sprites/ciel_fosse.webp', fit: BoxFit.cover, filterQuality: FilterQuality.medium),
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 8, 84, 12),
+              padding: const EdgeInsets.fromLTRB(18, 8, 52, 12),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.bottomLeft,
