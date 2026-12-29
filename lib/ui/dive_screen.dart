@@ -331,22 +331,63 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
               child: GameWidget(key: ValueKey(game), game: game),
             ),
           ),
-          // Qui me regarde en ce moment, et ses encouragements.
+          // Qui me regarde en ce moment.
           Positioned(
             left: 12,
             bottom: MediaQuery.paddingOf(context).bottom + 10,
             child: IgnorePointer(
               child: ListenableBuilder(
-                listenable: Listenable.merge([_cast.viewers, _cheer]),
+                listenable: _cast.viewers,
                 builder: (_, _) {
                   final names = _cast.viewers.value;
-                  return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    if (_cheer.value case final text?) _tag(Icons.favorite_rounded, Sea.coral, text),
-                    if (names.isNotEmpty)
-                      _tag(Icons.visibility_rounded, Sea.tealShadow,
-                          names.length == 1 ? tr('${names.first} te regarde', '${names.first} is watching') : tr('${names.length} te regardent', '${names.length} watching')),
-                  ]);
+                  if (names.isEmpty) return const SizedBox.shrink();
+                  return _tag(Icons.visibility_rounded, Sea.tealShadow,
+                      names.length == 1 ? tr('${names.first} te regarde', '${names.first} is watching') : tr('${names.length} te regardent', '${names.length} watching'));
                 },
+              ),
+            ),
+          ),
+          // Encouragement « Bravo ! » affiché en grand au centre-haut de l'écran.
+          Positioned(
+            left: 20,
+            right: 20,
+            top: MediaQuery.paddingOf(context).top + 74,
+            child: IgnorePointer(
+              child: ValueListenableBuilder<String?>(
+                valueListenable: _cheer,
+                builder: (_, text, _) => AnimatedOpacity(
+                  opacity: text == null ? 0 : 1,
+                  duration: const Duration(milliseconds: 220),
+                  child: AnimatedScale(
+                    scale: text == null ? 0.85 : 1,
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutBack,
+                    child: text == null
+                        ? const SizedBox.shrink()
+                        : Center(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                              decoration: BoxDecoration(
+                                color: const Color(0xE6FFFDF7),
+                                borderRadius: BorderRadius.circular(26),
+                                border: Border.all(color: Sea.coral, width: 3),
+                                boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 14, offset: Offset(0, 6))],
+                              ),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                const Icon(Icons.favorite_rounded, color: Sea.coral, size: 32),
+                                const SizedBox(width: 10),
+                                Flexible(
+                                  child: Text(
+                                    text,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 24, height: 1.15),
+                                  ),
+                                ),
+                              ]),
+                            ),
+                          ),
+                  ),
+                ),
               ),
             ),
           ),

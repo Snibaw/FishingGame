@@ -8,6 +8,7 @@ import '../state/crew.dart';
 import '../state/online.dart';
 import 'coop_lobby.dart';
 import 'crew_chat.dart';
+import 'help_screen.dart';
 import 'theme.dart';
 
 /// Ce qui vit au-dessus de tous les menus : la bulle de discussion, l'invitation en coop et les courts messages.
@@ -124,22 +125,25 @@ class _AppLayerState extends State<AppLayer> {
     }
   }
 
-  /// La pastille de retour en coop, qu'on peut glisser aussi.
+  /// La pastille de retour en coop / aide, qu'on peut glisser aussi.
   static Offset? _coop;
+  static Offset? _help;
 
   @override
   Widget build(BuildContext context) => Material(
         type: MaterialType.transparency,
         child: LayoutBuilder(
           builder: (context, box) => ListenableBuilder(
-            listenable: Listenable.merge([Crew.instance, CoopLobby.instance, quietScreens, chatOpen, appNote, homeFront]),
+            listenable: Listenable.merge([Crew.instance, CoopLobby.instance, HelpLobby.instance, quietScreens, chatOpen, appNote, homeFront]),
             builder: (context, _) {
               final crew = Crew.instance;
               final pad = MediaQuery.paddingOf(context);
               final rest = Offset(_left ? 4 : box.maxWidth - _size - 4, (box.maxHeight * _height).clamp(pad.top, box.maxHeight - _size - pad.bottom));
               final at = _drag ?? rest;
               final lobby = CoopLobby.instance;
+              final help = HelpLobby.instance;
               final coopAt = _coop ?? Offset(8, box.maxHeight * 0.24);
+              final helpAt = _help ?? Offset(8, box.maxHeight * 0.32);
               return Stack(children: [
                 if (lobby.room != null && lobby.minimized && !lobby.holding && quietScreens.value == 0 && !chatOpen.value)
                   Positioned(
@@ -149,6 +153,16 @@ class _AppLayerState extends State<AppLayer> {
                       onPanUpdate: (d) => setState(() => _coop = (_coop ?? coopAt) + d.delta),
                       onTap: lobby.comeBack,
                       child: const _CoopPill(),
+                    ),
+                  ),
+                if (help.isHelper && help.minimized && quietScreens.value == 0 && !chatOpen.value)
+                  Positioned(
+                    left: helpAt.dx.clamp(0.0, box.maxWidth - 90),
+                    top: helpAt.dy.clamp(pad.top, box.maxHeight - pad.bottom - 44),
+                    child: GestureDetector(
+                      onPanUpdate: (d) => setState(() => _help = (_help ?? helpAt) + d.delta),
+                      onTap: help.comeBack,
+                      child: const _HelpPill(),
                     ),
                   ),
                 if (crew.joined && quietScreens.value == 0 && !chatOpen.value && !homeFront.value)
@@ -293,6 +307,30 @@ class _CoopPill extends StatelessWidget {
             GameIcon('crew', size: 28),
             SizedBox(width: 6),
             Text('Coop', style: TextStyle(fontFamily: 'serif', color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
+          ]),
+        ),
+      );
+}
+
+/// Toujours dans le lobby d'aide d'un allié : de quoi y retourner depuis n'importe quel menu.
+class _HelpPill extends StatelessWidget {
+  const _HelpPill();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: tr('Revenir à l\'aide', 'Back to help'),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(9, 6, 12, 6),
+          decoration: BoxDecoration(
+              color: Sea.coral,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: Colors.white, width: 2.5),
+              boxShadow: const [BoxShadow(color: Sea.coralShadow, offset: Offset(0, 3))]),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.support_rounded, color: Colors.white, size: 22),
+            const SizedBox(width: 6),
+            Text(tr('Aide', 'Help'), style: const TextStyle(fontFamily: 'serif', color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
           ]),
         ),
       );

@@ -11,6 +11,7 @@ import '../state/online.dart';
 import '../state/player.dart';
 import 'app_layer.dart';
 import 'coop_screen.dart';
+import 'help_screen.dart';
 
 /// Mon groupe de coop, où que je sois dans le jeu. On s'y inscrit depuis l'équipage et on continue à se balader ;
 /// quand le chef valide, l'écran coop s'ouvre chez tous. En partie de pêche, il attend le retour.
@@ -49,6 +50,10 @@ class CoopLobby extends ChangeNotifier {
   void join(Player player) {
     final online = Online.instance, me = online.playerName, token = online.token;
     if (room != null || me == null || token == null) return;
+    if (HelpLobby.instance.isHelper) {
+      showAppNote(tr('Quitte d\'abord la demande d\'aide', 'Leave the help request first'));
+      return;
+    }
     if (!_listening) {
       _listening = true;
       // Veille ou autre application : les autres voient un « Zzz ».

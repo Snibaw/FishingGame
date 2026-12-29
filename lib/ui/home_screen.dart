@@ -418,6 +418,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   /// « Pêcher » touché sur l'accueil. En coop, on demande d'abord, car ce bouton se touche par réflexe.
   /// Chef d'un groupe prêt à partir : oui lance la pêche du groupe. Équipier : oui part pêcher seul.
   Future<void> _tapFish() async {
+    if (HelpLobby.instance.isHelper) {
+      final host = HelpLobby.instance.joinedBy ?? '';
+      final quit = await askSure(
+        context,
+        tr('Demande d\'aide en cours', 'Help request active'),
+        tr('Quitte d\'abord le lobby d\'aide de $host pour pouvoir pêcher.', 'Leave $host\'s help lobby first before fishing.'),
+        tr('Quitter l\'aide', 'Leave help'),
+      );
+      if (quit && mounted) await HelpLobby.instance.leave();
+      return;
+    }
     if (CoopLobby.instance.wouldLeaveGroup) {
       final solo = await askSure(context, tr('Tu es en coop', 'You\'re in co-op'),
           tr('Tu pars pour une pêche solo. Tu ne pourras rejoindre la coop qu\'à la fin de ta pêche.', 'You\'re going fishing on your own. You can only rejoin co-op once your dive is over.'),
