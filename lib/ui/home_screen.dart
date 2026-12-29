@@ -674,7 +674,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             chests: rewards,
             pearls: wandererPearls,
             bubble: bubble,
-            mult: outcome.catches.fold<double>(1, (a, h) => max(a, h.mult)));
+            mult: outcome.lootMult,
+            wanderer: outcome.wandererCaught);
       }
       if (stars.isNotEmpty && mounted) await showBossResult(context, player, fight!, won: stars);
       if (records.isNotEmpty && mounted) await showNewRecords(context, records);
@@ -698,7 +699,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             depth: outcome.maxDepth,
             catches: results,
             chests: rewards,
-            mult: outcome.catches.fold<double>(1, (a, h) => max(a, h.mult)),
+            mult: outcome.lootMult,
+            wanderer: outcome.wandererCaught,
             bubble: bubble,
             levelBefore: before,
             pearls: wandererPearls,

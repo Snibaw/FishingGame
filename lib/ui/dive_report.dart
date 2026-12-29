@@ -22,6 +22,7 @@ class DiveReport {
     required this.catches,
     required this.chests,
     required this.mult,
+    this.wanderer = false,
     this.bubble = -1,
     required this.levelBefore,
     this.pearls = 0,
@@ -42,8 +43,11 @@ class DiveReport {
   final List<Catch> catches;
   final List<ChestReward> chests;
 
-  /// Meilleur multiplicateur d'esquives.
+  /// Multiplicateur d'esquives de la plongée.
   final double mult;
+
+  /// Un boss errant (Requin squelette) a été battu : bonus ×50 affiché à part.
+  final bool wanderer;
 
   /// Rang de la bulle de boss (-1 : pas de bulle).
   final int bubble;
@@ -233,6 +237,7 @@ class _Report extends StatelessWidget {
                   catches: r.catches,
                   gains: gains,
                   mult: r.mult,
+                  wanderer: r.wanderer,
                   bubble: r.bubble,
                 ),
                 icon: const Icon(Icons.share_rounded, size: 17, color: Sea.tealShadow),
@@ -291,6 +296,9 @@ class _Report extends StatelessWidget {
         if (r.mult > 1.001)
           Text(tr('Dont esquives ×${r.mult.toStringAsFixed(1).dec}', 'Including dodges ×${r.mult.toStringAsFixed(1)}'),
               style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w800, fontSize: 13)),
+        if (r.wanderer)
+          Text(tr('Boss errant ×50', 'Roaming boss ×50'),
+              style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 13)),
       ]));
 
   static Widget _chest(ChestReward c, String label) => _iconLine(

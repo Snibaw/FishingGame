@@ -23,6 +23,7 @@ Future<void> showDiveShareCard(
   required List<Catch> catches,
   required Map<String, num> gains,
   required double mult,
+  bool wanderer = false,
   int bubble = -1,
 }) {
   Feel.play(Sfx.clic);
@@ -122,6 +123,11 @@ Future<void> showDiveShareCard(
                         const SizedBox(height: 4),
                         Text(tr('Esquives ×${mult.toStringAsFixed(1).dec}', 'Dodges ×${mult.toStringAsFixed(1)}'),
                             style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w900, fontSize: 12.5)),
+                      ],
+                      if (wanderer) ...[
+                        const SizedBox(height: 2),
+                        Text(tr('Boss errant ×50', 'Roaming boss ×50'),
+                            style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 12.5)),
                       ],
                     ]),
                   ),

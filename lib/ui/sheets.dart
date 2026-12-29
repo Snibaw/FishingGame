@@ -651,6 +651,7 @@ Future<void> showDiveLoot(BuildContext context,
     required List<Catch> catches,
     required List<ChestReward> chests,
     required double mult,
+    bool wanderer = false,
     int bubble = -1,
     int pearls = 0,
     String? title}) {
@@ -718,17 +719,27 @@ Future<void> showDiveLoot(BuildContext context,
                 ],
               ),
             if (bubble >= 0) BubbleLine(bubble, catches.fold<double>(0, (a, c) => a + c.value)),
-            if (mult > 1.001) ...[
+            if (mult > 1.001 || wanderer) ...[
               const SizedBox(height: 12),
               CustomPaint(
                 painter: _DashedBorder(),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  child: Row(children: [
-                    Expanded(
-                        child: Text(tr('Esquives', 'Dodges'), style: TextStyle(color: Sea.title, fontWeight: FontWeight.w800, fontSize: 17))),
-                    Text('×${mult.toStringAsFixed(1).dec}',
-                        style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w900, fontSize: 26)),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    if (mult > 1.001)
+                      Row(children: [
+                        Expanded(
+                            child: Text(tr('Esquives', 'Dodges'), style: TextStyle(color: Sea.title, fontWeight: FontWeight.w800, fontSize: 17))),
+                        Text('×${mult.toStringAsFixed(1).dec}',
+                            style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w900, fontSize: 26)),
+                      ]),
+                    if (wanderer)
+                      Row(children: [
+                        Expanded(
+                            child: Text(tr('Boss errant', 'Roaming boss'), style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800, fontSize: 17))),
+                        const Text('×50',
+                            style: TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 26)),
+                      ]),
                   ]),
                 ),
               ),
@@ -771,6 +782,7 @@ Future<void> showDiveLoot(BuildContext context,
                 catches: catches,
                 gains: gains,
                 mult: mult,
+                wanderer: wanderer,
                 bubble: bubble,
               ),
               icon: const Icon(Icons.share_rounded, size: 17, color: Sea.tealShadow),
