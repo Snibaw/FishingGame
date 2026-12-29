@@ -118,12 +118,12 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  test('la route : un grand coffre tous les 50 puis 100 niveaux, sans fin', () {
+  test('la route : grands coffres espacés de manière exponentielle, sans fin', () {
     bool chest(int l) => roadRewardsAt(l).any((r) => r.gift == RoadGift.chest);
-    expect([for (var l = 1; l <= 600; l++) if (chest(l)) l], [25, 50, 100, 150, 200, 250, 300, 400, 500, 600]);
+    expect([for (var l = 1; l <= 600; l++) if (chest(l)) l], [25, 50, 100, 200, 350, 600]);
     expect(nextBigChest(1000), 1075, reason: 'coffre du premier monde englouti');
-    expect(nextBigChest(1075), 1100);
-    expect(nextBigChest(8123), 8200);
+    expect(nextBigChest(1075), 1450);
+    expect(nextBigChest(8123), 11550);
     // Dépasser le minimum d'une ascension de 10, 20 ou 30 niveaux donne une carte garantie.
     expect(roadRewardsAt(35).where((r) => r.gift == RoadGift.draw).single.min, CardRarity.rare);
     expect(roadRewardsAt(55).where((r) => r.gift == RoadGift.draw).single.min, CardRarity.legendaire);
