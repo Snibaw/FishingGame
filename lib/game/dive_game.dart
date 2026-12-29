@@ -1554,6 +1554,7 @@ class DiveGame extends FlameGame {
     dt *= stats.gameSpeed;
     // Voie du Chasseur : les combats et le ferrage vont moins vite, sauf contre les boss Apex.
     if (!stats.apexMode && (phase == DivePhase.reeling || _boss != null)) dt *= stats.cards.miniGameSpeed;
+    if (_boss != null && stats.bossSpeedMult != 1.0) dt *= stats.bossSpeedMult;
     // Ralenti des grosses prises : le temps du jeu passe au quart, puis revient en douceur.
     if (_slowMo > 0) {
       _slowMo = max(0.0, _slowMo - dt);

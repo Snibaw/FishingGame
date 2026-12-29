@@ -13,8 +13,8 @@ import '../state/player.dart';
 import 'dive_screen.dart';
 import 'theme.dart';
 
-/// La Fosse Infinie : mode roguelite sans limite de profondeur (Ascension 25 → 50+).
-/// Utilise la vraie canne, le deck de 30 cartes, les compagnons, les constellations et les reliques de Forge !
+/// La Fosse Infinie (Monde 5) : descente sans limite de profondeur avec la Canne de la Fosse,
+/// une anomalie aléatoire sur chaque traversée de 500 m, un boss Apex/Cauchemar, et des reliques casino !
 Future<void> showAbyssPit(BuildContext context, Player player) async {
   Feel.play(Sfx.clic);
   if (!player.seenFeatures.contains('fosse_intro')) {
@@ -46,32 +46,99 @@ Future<void> showAbyssPit(BuildContext context, Player player) async {
     final w = (stage - 1) % 4;
     final ladder = bossLadderOf(w);
     final boss = ladder[(stage - 1) % ladder.length];
-    final apex = nextApexGamble || stage >= 8;
+    final anomaly = PitAnomaly.values[rng.nextInt(PitAnomaly.values.length)];
+    // Boss Apex dès le Palier 1, puis mode Cauchemar (+8 % vitesse/palier dès le Palier 4).
+    final nightmareMult = stage >= 4 ? (1.0 + (stage - 3) * 0.08).clamp(1.0, 1.8) : 1.0;
     final gambleMult = nextApexGamble ? 2.5 : 1.0;
     nextApexGamble = false;
+
+    final go = await _pitStageCard(
+      context,
+      stage: stage,
+      depth: depth,
+      worldName: Player.worldNames[w],
+      anomaly: anomaly,
+      nightmareMult: nightmareMult,
+      bossName: boss.name,
+    );
+    if (go != true || !context.mounted) {
+      stage--;
+      break;
+    }
 
     await Sprites.focus(w);
     Feel.ambience(Ambience.fond, world: w);
 
     final base = player.prepareDive(rng: rng);
+    final pressureAirMult = (1.0 - (stage - 1) * 0.03).clamp(0.65, 1.0);
+    final anomalyGoldMult = switch (anomaly) {
+      PitAnomaly.courantDore => 3.0,
+      PitAnomaly.pressionAbyssale => 2.5,
+      _ => 1.0,
+    };
+    final anomalyScaleMult = anomaly == PitAnomaly.pluieCoffres ? 2.0 : 1.0;
+
     final fx = base.cards
       ..hooks += extraHooks
-      ..rareWeight *= extraRare
+      ..rareWeight *= extraRare * (anomaly == PitAnomaly.bancsFrenetiques || anomaly == PitAnomaly.fievreMutante ? 2.0 : 1.0)
+      ..variantLuck *= (anomaly == PitAnomaly.bancsFrenetiques ? 2.0 : 1.0)
+      ..mutationLuck *= (anomaly == PitAnomaly.fievreMutante ? 2.5 : 1.0)
+      ..chestChance *= (anomaly == PitAnomaly.pluieCoffres ? 3.0 : 1.0)
+      ..hitCost *= (anomaly == PitAnomaly.bancsFrenetiques ? 1.5 : 1.0)
       ..bubblePity = nextGuaranteedEpic ? base.cards.pityMax : base.cards.bubblePity;
     nextGuaranteedEpic = false;
 
-    final stats = base.copyWith(
+    // 1) Traversée des 500 m avec l'anomalie active : toutes les prises alimentent le butin de la Fosse !
+    final startD = ((stage - 1) * 500 % 3500).toDouble();
+    final traverseStats = base.copyWith(
       world: w,
-      apexMode: apex,
+      apexMode: true,
       abyssOpen: true,
-      diveTime: base.diveTime + extraAir,
-      descentSpeed: base.descentSpeed * extraDescent,
+      startDepth: startD,
+      diveTime: max(10.0, (base.diveTime + extraAir) * pressureAirMult * (anomaly == PitAnomaly.pressionAbyssale ? 0.8 : 1.0)),
+      descentSpeed: base.descentSpeed * extraDescent * (anomaly == PitAnomaly.courantDore ? 1.3 : 1.0),
+      lightRadius: base.lightRadius * (anomaly == PitAnomaly.pluieCoffres ? 0.7 : 1.0),
       cards: fx,
     );
 
     if (!context.mounted) break;
+    final runOut = await Navigator.of(context).push(
+      MaterialPageRoute<DiveOutcome>(builder: (_) => DiveScreen(player: player, stats: traverseStats)),
+    );
+    if (runOut != null) {
+      for (final h in runOut.catches) {
+        final rolled = Catch.roll(
+          h.species,
+          rng,
+          base.sellMultiplier * anomalyGoldMult * gambleMult * (1.0 + stage * 0.25),
+          variant: h.variant,
+          mutation: h.mutation,
+          scaleMult: base.cards.scaleMult * anomalyScaleMult,
+        );
+        bankGold += rolled.value * 50; // Échelle d'or du Monde 5 (Canne de la Fosse)
+        bankScales += rolled.scales;
+      }
+      if (runOut.chests.isNotEmpty) {
+        bankGold += runOut.chests.length * max(50000.0, player.gold5 * 0.04) * anomalyGoldMult;
+        bankScales += runOut.chests.length * (150 * stage * anomalyScaleMult).round();
+      }
+    }
+
+    if (!context.mounted) break;
+
+    // 2) Boss Gardien du palier : Apex dès le Palier 1, puis Cauchemar (+8 %/palier dès le Palier 4) !
+    final bossStats = base.copyWith(
+      world: w,
+      apexMode: true,
+      bossSpeedMult: nightmareMult,
+      abyssOpen: true,
+      diveTime: max(12.0, (base.diveTime + extraAir) * pressureAirMult),
+      descentSpeed: base.descentSpeed * extraDescent,
+      cards: fx,
+    );
+
     final out = await Navigator.of(context).push(
-      MaterialPageRoute<DiveOutcome>(builder: (_) => DiveScreen(player: player, stats: stats, boss: boss)),
+      MaterialPageRoute<DiveOutcome>(builder: (_) => DiveScreen(player: player, stats: bossStats, boss: boss)),
     );
     final r = out?.boss;
     if (r == null || !r.won) {
@@ -84,12 +151,13 @@ Future<void> showAbyssPit(BuildContext context, Player player) async {
       break;
     }
 
-    // Récompense du palier (croissante sans plafond).
-    final mult = (1.0 + stage * 0.45) * gambleMult * (apex ? 1.5 : 1.0);
-    final stageGold = max(10000.0, player.cycleBestGold[player.world.clamp(0, 3)] * 0.6) * mult;
-    final stageScales = (max(500, player.cycleBestScales[player.world.clamp(0, 3)]) * 0.5 * mult).round();
-    final stagePearls = (80 * stage * player.ascensionScaleMult).round();
-    final stageNacre = (max(5, player.nacreRecord(30) ~/ 25) * (nacreDouble ? 2 : 1) * (apex ? 2 : 1));
+    // Récompense du palier (croissante sans plafond, alimente l'or de la Canne de la Fosse).
+    final mult = (1.0 + stage * 0.55) * gambleMult * nightmareMult * 1.5;
+    final baseGoldRef = max(500000.0, max(player.gold5 * 0.35, player.cycleBestGold[3] * 10.0));
+    final stageGold = baseGoldRef * mult;
+    final stageScales = (max(800, player.cycleBestScales[3]) * 0.5 * mult).round();
+    final stagePearls = (100 * stage * player.ascensionScaleMult).round();
+    final stageNacre = (max(8, player.nacreRecord(30) ~/ 20) * (nacreDouble ? 2 : 1) * 2);
     bankGold += stageGold;
     bankScales += stageScales;
     bankPearls += stagePearls;
@@ -151,6 +219,91 @@ Future<void> showAbyssPit(BuildContext context, Player player) async {
   }
 }
 
+Future<bool?> _pitStageCard(
+  BuildContext context, {
+  required int stage,
+  required int depth,
+  required String worldName,
+  required PitAnomaly anomaly,
+  required double nightmareMult,
+  required String bossName,
+}) =>
+    showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (d) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: WoodPanel(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(
+              tr('Palier $stage · $depth m', 'Stage $stage · $depth m'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Sea.title, fontSize: 21, fontWeight: FontWeight.w900),
+            ),
+            Text(
+              worldName,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Sea.inkSoft, fontSize: 13.5, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: Sea.row(0, rare: true),
+              child: Row(children: [
+                GameIcon(anomaly.icon, size: 38),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(
+                      tr('Anomalie : ${anomaly.label}', 'Anomaly: ${anomaly.label}'),
+                      style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 14),
+                    ),
+                    Text(
+                      anomaly.desc,
+                      style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 12.5),
+                    ),
+                  ]),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: Sea.row(1),
+              child: Row(children: [
+                const GameIcon('couronne_apex', size: 28),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    nightmareMult > 1.0
+                        ? tr('Boss Cauchemar (+${((nightmareMult - 1) * 100).round()} %) : $bossName',
+                            'Nightmare Boss (+${((nightmareMult - 1) * 100).round()}%): $bossName')
+                        : tr('Boss Apex : $bossName', 'Apex Boss: $bossName'),
+                    style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w900, fontSize: 13),
+                  ),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 14),
+            RopeButton(
+              label: tr('Plonger !', 'Dive!'),
+              height: 48,
+              fontSize: 17,
+              color: Sea.coral,
+              shadow: Sea.coralShadow,
+              onTap: () => Navigator.pop(d, true),
+            ),
+            if (stage == 1)
+              TextButton(
+                onPressed: () => Navigator.pop(d, false),
+                child: Text(tr('Annuler', 'Cancel'), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800)),
+              ),
+          ]),
+        ),
+      ),
+    );
+
 /// Explication de La fosse infinie (bouton (i) sur le bandeau).
 Future<void> showPitInfo(BuildContext context, Player p) => _pitIntro(context, p, infoOnly: true);
 
@@ -166,8 +319,8 @@ Future<bool?> _pitIntro(BuildContext context, Player p, {bool infoOnly = false})
             Text(tr('La fosse infinie', 'The Endless Pit'), style: const TextStyle(color: Sea.title, fontSize: 22, fontWeight: FontWeight.w900)),
             const SizedBox(height: 6),
             Text(
-              tr('Plonge sans limite de profondeur avec toute ta canne, ton deck et tes reliques. Chaque palier de 500 m te fait affronter un boss gardien puis choisir une relique casino. Encaisse quand tu veux, ou tente plus bas !\n\n+1 Jeton de Forge tous les 3 paliers.',
-                  'Dive with no depth cap using your full rod, deck and relics. Every 500 m stage pits you against a guardian boss followed by a casino relic pick. Cash out anytime, or push deeper!\n\n+1 Forge Token every 3 stages.'),
+              tr('Monde extrême sans limite de profondeur ! Utilise ta Canne de la Fosse (sans aides à la capture) : chaque palier de 500 m combine une anomalie aléatoire et un boss Apex (puis Cauchemar dès le palier 4), suivi d\'une relique casino.\n\n+1 Jeton de Forge tous les 3 paliers.',
+                  'Extreme world with no depth cap! Use your Pit Rod (no catch-assist upgrades): every 500 m stage pairs a random anomaly with an Apex boss (Nightmare from stage 4), followed by a casino relic.\n\n+1 Forge Token every 3 stages.'),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13.5, height: 1.3),
             ),

@@ -210,12 +210,12 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 39;
+  static const saveFormat = 40;
   static const _backupKey = 'save_v1_secours';
 
-  /// Or par monde : chaque monde a sa propre bourse.
-  double gold0 = 0, gold2 = 0, gold3 = 0, gold4 = 0;
-  double goldOf(int w) => switch (w) { 1 => gold2, 2 => gold3, 3 => gold4, _ => gold0 };
+  /// Or par monde : chaque monde a sa propre bourse (gold5 = La fosse infinie).
+  double gold0 = 0, gold2 = 0, gold3 = 0, gold4 = 0, gold5 = 0;
+  double goldOf(int w) => switch (w) { 1 => gold2, 2 => gold3, 3 => gold4, 4 => gold5, _ => gold0 };
   double get gold => goldOf(world);
   set gold(double v) {
     switch (world) {
@@ -225,6 +225,8 @@ class Player extends ChangeNotifier {
         gold3 = v;
       case 3:
         gold4 = v;
+      case 4:
+        gold5 = v;
       default:
         gold0 = v;
     }
@@ -234,26 +236,29 @@ class Player extends ChangeNotifier {
   int scales = 0;
   final Map<Upgrade, int> upgrades = {};
 
-  /// Cannes propres aux mondes 2, 3 et 4.
+  /// Cannes propres aux mondes 2, 3, 4 et La fosse infinie (5).
   final Map<Upgrade, int> upgrades2 = {};
   final Map<Upgrade, int> upgrades3 = {};
   final Map<Upgrade, int> upgrades4 = {};
+  final Map<Upgrade, int> upgrades5 = {};
 
   // --- Mondes ---
 
-  /// Monde où l'on pêche : 0 mer, 1 préhistoire, 2 volcanique, 3 astrale.
+  /// Monde où l'on pêche : 0 mer, 1 préhistoire, 2 volcanique, 3 astrale, 4 La fosse infinie.
   int world = 0;
+  static const pitWorld = 4;
+  bool get inPit => world == pitWorld;
 
   /// Ascension et niveau qui ouvrent chaque monde.
   static const worldAscensions = [0, 2, 5, 10];
   static const worldMinLevels = [1, 50, 100, 250];
   static List<String> get worldNames => [tr('La mer', 'The Sea'), tr('La mer préhistorique', 'The Prehistoric Sea'), tr('Les mers volcaniques', 'The Volcanic Seas'), tr('La mer astrale', 'The Astral Sea')];
 
-  /// Mondes jouables.
+  /// Mondes jouables (hors Fosse infinie, gérée à part).
   static const playableWorlds = 4;
 
   bool worldUnlocked(int w) =>
-      w < playableWorlds && ascensions >= worldAscensions[w] && level >= worldMinLevels[w];
+      w == pitWorld ? pitUnlocked : (w < playableWorlds && ascensions >= worldAscensions[w] && level >= worldMinLevels[w]);
 
   void setWorld(int w) {
     if (!worldUnlocked(w) || w == world) return;
@@ -263,11 +268,11 @@ class Player extends ChangeNotifier {
   }
 
   /// La canne du monde en cours.
-  Map<Upgrade, int> get canne => switch (world) { 1 => upgrades2, 2 => upgrades3, 3 => upgrades4, _ => upgrades };
+  Map<Upgrade, int> get canne => switch (world) { 1 => upgrades2, 2 => upgrades3, 3 => upgrades4, 4 => upgrades5, _ => upgrades };
 
   /// Multiplicateur du coût des améliorations selon le monde.
-  static const _worldCostMult = [1, 25, 350, 5000];
-  static int worldCostMultOf(int w) => _worldCostMult[w.clamp(0, 3)];
+  static const _worldCostMult = [1, 25, 350, 5000, 50000];
+  static int worldCostMultOf(int w) => _worldCostMult[w.clamp(0, 4)];
   int get worldCostMult => worldCostMultOf(world);
   double upgradeCost(Upgrade u) {
     final raw = u.costAt(levelOf(u)) * worldCostMult;
@@ -328,7 +333,7 @@ class Player extends ChangeNotifier {
 
   bool rodAllMaxed([int? w]) {
     final target = w ?? world;
-    final map = switch (target) { 1 => upgrades2, 2 => upgrades3, 3 => upgrades4, _ => upgrades };
+    final map = switch (target) { 1 => upgrades2, 2 => upgrades3, 3 => upgrades4, 4 => upgrades5, _ => upgrades };
     for (final u in Upgrade.values) {
       if (u.maxLevel <= 0 || !u.worlds.contains(target)) continue;
       if (u == Upgrade.scaphandre) continue;
@@ -832,10 +837,12 @@ class Player extends ChangeNotifier {
     gold2 = 0;
     gold3 = 0;
     gold4 = 0;
+    gold5 = 0;
     upgrades.clear();
     upgrades2.clear();
     upgrades3.clear();
     upgrades4.clear();
+    upgrades5.clear();
     for (var i = 0; i < 4; i++) {
       rodOvercharge[i] = 0;
     }
@@ -2529,7 +2536,11 @@ class Player extends ChangeNotifier {
   void recordPit(int stage, int depth, {double goldGain = 0, int scalesGain = 0, int pearlsGain = 0, int nacreGain = 0, int tokensGain = 0}) {
     if (stage > pitBestStage) pitBestStage = stage;
     if (depth > pitBestDepth) pitBestDepth = depth;
-    if (goldGain > 0) _addGold(goldGain);
+    if (goldGain > 0) {
+      gold5 = Upgrade.clampGold(gold5 + goldGain);
+      if (gold5 > maxGoldHeld) maxGoldHeld = gold5;
+      totalGoldEarned = Upgrade.clampGold(totalGoldEarned + goldGain);
+    }
     if (scalesGain > 0) scales = _safeSum(scales, scalesGain);
     if (pearlsGain > 0) pearls = _safeSum(pearls, pearlsGain);
     if (nacreGain > 0) blackNacre = _safeSum(blackNacre, nacreGain);
@@ -4332,6 +4343,7 @@ class Player extends ChangeNotifier {
         'gold2': gold2,
         'gold3': gold3,
         'gold4': gold4,
+        'gold5': gold5,
         'xp': xp,
         'dives': dives,
         'scales': scales,
@@ -4414,6 +4426,7 @@ class Player extends ChangeNotifier {
         'upgrades2': {for (final e in upgrades2.entries) e.key.name: e.value},
         'upgrades3': {for (final e in upgrades3.entries) e.key.name: e.value},
         'upgrades4': {for (final e in upgrades4.entries) e.key.name: e.value},
+        'upgrades5': {for (final e in upgrades5.entries) e.key.name: e.value},
         'world': world,
         'bestiary': {for (final e in bestiary.entries) e.key: e.value.toJson()},
       };
@@ -4434,7 +4447,7 @@ class Player extends ChangeNotifier {
 
   /// Les champs d'or autorisent les flottants double jusqu'à [Upgrade.maxSafeGold] ; les autres compteurs entiers
   /// (xp, écailles, etc.) restent ramenés à [Upgrade.maxSafeInt] pour éviter qu'un nombre hors limite casse la lecture.
-  static const _goldJsonKeys = {'gold', 'gold2', 'gold3', 'gold4', 'exMaxGold', 'exSold', 'cyBestG', 'cyGold', 'g', 'mg', 'd'};
+  static const _goldJsonKeys = {'gold', 'gold2', 'gold3', 'gold4', 'gold5', 'exMaxGold', 'exSold', 'cyBestG', 'cyGold', 'g', 'mg', 'd'};
 
   static Object? _bounded(Object? v, {bool isGold = false}) => switch (v) {
         double() when isGold && v.abs() >= Upgrade.maxSafeGold => v < 0 ? -Upgrade.maxSafeGold : Upgrade.maxSafeGold,
@@ -4705,6 +4718,7 @@ class Player extends ChangeNotifier {
     gold2 = Upgrade.clampGold((j['gold2'] as num?)?.toDouble() ?? 0);
     gold3 = Upgrade.clampGold((j['gold3'] as num?)?.toDouble() ?? 0);
     gold4 = Upgrade.clampGold((j['gold4'] as num?)?.toDouble() ?? 0);
+    gold5 = Upgrade.clampGold((j['gold5'] as num?)?.toDouble() ?? 0);
     xp = j['xp'] as int? ?? 0;
     dives = j['dives'] as int? ?? 0;
     scales = j['scales'] as int? ?? 0;
@@ -4874,8 +4888,13 @@ class Player extends ChangeNotifier {
       final u = Upgrade.values.where((u) => u.name == k);
       if (u.isNotEmpty) upgrades4[u.first] = v as int;
     });
+    upgrades5.clear();
+    (j['upgrades5'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
+      final u = Upgrade.values.where((u) => u.name == k);
+      if (u.isNotEmpty) upgrades5[u.first] = v as int;
+    });
     world = j['world'] as int? ?? 0;
-    if (world < 0 || world >= playableWorlds) world = 0;
+    if (world < 0 || (world >= playableWorlds && !(world == pitWorld && pitUnlocked))) world = 0;
     // L'hameçon a été retiré : on rembourse ce qu'il a coûté.
     final hook = upgrades.remove(Upgrade.hamecon) ?? 0;
     for (var i = 0; i < hook; i++) {

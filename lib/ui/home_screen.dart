@@ -12,6 +12,7 @@ import '../data/crew.dart';
 import '../data/daily.dart';
 import '../data/endgame.dart';
 import '../data/features.dart';
+import 'abyss_pit.dart';
 import 'account_sheet.dart';
 import 'app_layer.dart' show ChatBubble, appNavigator, homeFront, showAppNote;
 import 'boss_book.dart';
@@ -392,7 +393,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     await showWorldShow(context,
         from: from,
         to: to,
-        name: Player.worldNames[to],
+        name: to == Player.pitWorld ? tr('La fosse infinie', 'The Endless Pit') : Player.worldNames[to],
         sea: (world, t, surge) => _SeaPainter(t, hour: hour, fleet: player.fleet.length, world: world, surge: surge));
   }
 
@@ -471,6 +472,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   /// [rescue] : appel à l'aide, droit sur le boss avec ces alliés (lib/ui/help_screen.dart).
   Future<void> _goDive({({Species boss, List<String> allies})? rescue}) async {
     if (_diving) return;
+    if (rescue == null && player.inPit) {
+      _diving = true;
+      try {
+        await showAbyssPit(context, player);
+      } finally {
+        _diving = false;
+      }
+      return;
+    }
     _diving = true;
     _bossTour = false;
     CoopLobby.instance.room?.busyWith('');

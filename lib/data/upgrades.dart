@@ -5,41 +5,41 @@ import 'cards.dart';
 import 'fleet.dart';
 import 'zones.dart';
 
-const Set<int> _first = {0}, _second = {1}, _third = {2}, _fourth = {3}, _all = {0, 1, 2, 3};
+const Set<int> _first = {0}, _second = {1}, _third = {2}, _fourth = {3}, _all = {0, 1, 2, 3}, _allWithPit = {0, 1, 2, 3, 4};
 
 /// Améliorations de la canne, achetées en or. Équilibrage centralisé ici.
 enum Upgrade {
   // Ordre de déblocage voulu par Romain : plomb, puis poumons (pour atteindre vite le premier boss), puis le reste.
   // Plomb et poumons, les plus utiles, coûtent le plus cher et grimpent le plus vite.
-  poumons(Tr('Poumons', 'Lungs'), Tr('Retiens ton souffle plus longtemps pour plonger plus loin', 'Hold your breath longer to dive deeper'), 90, maxLevel: 25, unlockLevel: 3, growth: 1.44, worlds: _all),
-  plomb(Tr('Plomb', 'Sinker'), Tr('L\'hameçon descend plus vite (plafonné pour garder du contrôle)', 'The hook goes down faster (capped so you stay in control)'), 70, maxLevel: 25, unlockLevel: 2, growth: 1.44, worlds: _all),
+  poumons(Tr('Poumons', 'Lungs'), Tr('Retiens ton souffle plus longtemps pour plonger plus loin', 'Hold your breath longer to dive deeper'), 90, maxLevel: 25, unlockLevel: 3, growth: 1.44, worlds: _allWithPit),
+  plomb(Tr('Plomb', 'Sinker'), Tr('L\'hameçon descend plus vite (plafonné pour garder du contrôle)', 'The hook goes down faster (capped so you stay in control)'), 70, maxLevel: 25, unlockLevel: 2, growth: 1.44, worlds: _allWithPit),
 
   /// Retirée (Romain : un gros hameçon accroche tout et empêche de descendre). Gardée pour les sauvegardes.
   hamecon(Tr('Hameçon', 'Hook'), Tr('Retirée', 'Removed'), 35, maxLevel: 0, unlockLevel: 9999),
-  criee(Tr('Criée', 'Fish market'), Tr('Les poissons se vendent plus cher', 'Your fish sell for more'), 110, maxLevel: 30, unlockLevel: 9, growth: 1.40, worlds: _all),
+  criee(Tr('Criée', 'Fish market'), Tr('Les poissons se vendent plus cher', 'Your fish sell for more'), 110, maxLevel: 30, unlockLevel: 9, growth: 1.40, worlds: _allWithPit),
   ferrage(Tr('Ferrage', 'Reeling'), Tr('Agrandit la zone verte du mini-jeu de ferrage', 'Widens the green zone of the reeling mini-game'), 40, maxLevel: 15, unlockLevel: 3, growth: 1.36),
-  lanterne(Tr('Lanterne', 'Lantern'), Tr('Plus de lumière autour de l\'hameçon dans le noir', 'More light around the hook in the dark'), 60, maxLevel: 15, unlockLevel: 7, growth: 1.36, worlds: _all),
-  moulinet(Tr('Moulinet', 'Reel'), Tr('L\'hameçon suit ton doigt plus vite', 'The hook follows your finger faster'), 35, maxLevel: 15, unlockLevel: 5, growth: 1.36, worlds: _all),
+  lanterne(Tr('Lanterne', 'Lantern'), Tr('Plus de lumière autour de l\'hameçon dans le noir', 'More light around the hook in the dark'), 60, maxLevel: 15, unlockLevel: 7, growth: 1.36, worlds: _allWithPit),
+  moulinet(Tr('Moulinet', 'Reel'), Tr('L\'hameçon suit ton doigt plus vite', 'The hook follows your finger faster'), 35, maxLevel: 15, unlockLevel: 5, growth: 1.36, worlds: _allWithPit),
 
   /// Amélioration rare : 5 niveaux de base + surcharge possible.
-  esquive(Tr('Esquive', 'Dodge'), Tr('Augmente le bonus et le plafond par poisson frôlé sans le toucher', 'Raises the bonus and the cap for each fish grazed without touching it'), 600, maxLevel: 5, unlockLevel: 14, growth: 3.2, worlds: _all),
+  esquive(Tr('Esquive', 'Dodge'), Tr('Augmente le bonus et le plafond par poisson frôlé sans le toucher', 'Raises the bonus and the cap for each fish grazed without touching it'), 600, maxLevel: 5, unlockLevel: 14, growth: 3.2, worlds: _allWithPit),
 
   /// Ouvre la fosse (sous 1200 m). Proposée seulement après la première ascension, dans tous les mondes.
-  coque(Tr('Coque renforcée', 'Reinforced hull'), Tr('Résiste à la pression : ouvre la fosse, sous 1200 m', 'Withstands pressure: opens the trench, below 1200 m'), 25000, maxLevel: 1, unlockLevel: 11, worlds: _all),
+  coque(Tr('Coque renforcée', 'Reinforced hull'), Tr('Résiste à la pression : ouvre la fosse, sous 1200 m', 'Withstands pressure: opens the trench, below 1200 m'), 25000, maxLevel: 1, unlockLevel: 11, worlds: _allWithPit),
 
   // Améliorations transversales, disponibles dans tous les mondes.
   epuisette(Tr('Épuisette', 'Landing net'), Tr('Chance de garder un poisson quand le combat final rate', 'Chance to keep a fish when you lose the final fight'), 500, maxLevel: 10, unlockLevel: 12, growth: 1.5, worlds: _all),
-  flotteur(Tr('Flotteur', 'Float'), Tr('Plus d\'XP à chaque plongée', 'More XP on every dive'), 300, maxLevel: 20, unlockLevel: 13, growth: 1.35, worlds: _all),
-  grattoir(Tr('Grattoir', 'Scraper'), Tr('Plus d\'écailles par poisson', 'More scales per fish'), 400, maxLevel: 20, unlockLevel: 16, growth: 1.35, worlds: _all),
+  flotteur(Tr('Flotteur', 'Float'), Tr('Plus d\'XP à chaque plongée', 'More XP on every dive'), 300, maxLevel: 20, unlockLevel: 13, growth: 1.35, worlds: _allWithPit),
+  grattoir(Tr('Grattoir', 'Scraper'), Tr('Plus d\'écailles par poisson', 'More scales per fish'), 400, maxLevel: 20, unlockLevel: 16, growth: 1.35, worlds: _allWithPit),
   combinaison(Tr('Combinaison', 'Wetsuit'), Tr('Les chocs coûtent moins d\'air', 'Hits cost less air'), 700, maxLevel: 10, unlockLevel: 18, growth: 1.45, worlds: _all),
-  cuillere(Tr('Cuillère scintillante', 'Shimmering lure'), Tr('Les variantes (argentées, dorées…) sortent plus souvent', 'Variants (silver, golden…) show up more often'), 1500, maxLevel: 10, unlockLevel: 20, growth: 1.6, worlds: _all),
-  boiteAppats(Tr('Boîte à appâts', 'Tackle box'), Tr('Un appât acheté dure une plongée de plus par niveau', 'Each bait you buy lasts one more dive per level'), 2000, maxLevel: 10, unlockLevel: 10, growth: 2.6, worlds: _all),
+  cuillere(Tr('Cuillère scintillante', 'Shimmering lure'), Tr('Les variantes (argentées, dorées…) sortent plus souvent', 'Variants (silver, golden…) show up more often'), 1500, maxLevel: 10, unlockLevel: 20, growth: 1.6, worlds: _allWithPit),
+  boiteAppats(Tr('Boîte à appâts', 'Tackle box'), Tr('Un appât acheté dure une plongée de plus par niveau', 'Each bait you buy lasts one more dive per level'), 2000, maxLevel: 10, unlockLevel: 10, growth: 2.6, worlds: _allWithPit),
 
   // --- Canne en os de la mer préhistorique (Monde 2) ---
   discretion(Tr('Discrétion', 'Stealth'), Tr('Rétrécit la zone verte du ferrage : le poisson qui te chasse a plus de mal à y entrer', 'Shrinks the green zone when reeling: a fish that hunts you has a harder time getting in'), 8000,
       maxLevel: 20, unlockLevel: 3, growth: 1.50, worlds: _second),
   harponOs(Tr('Harpon d\'os', 'Bone harpoon'), Tr('Perce la coquille des carapacés plus vite et augmente leur or et XP', 'Breaks armored fish shells faster and raises their gold and XP'), 25000,
-      maxLevel: 5, unlockLevel: 4, growth: 4.5, worlds: _second),
+      maxLevel: 5, unlockLevel: 4, growth: 4.5, worlds: {1, 4}),
   cage(Tr('Cage à prises', 'Catch cage'), Tr('Chance de ne perdre ni air ni Élan quand un prédateur mord', 'Chance to lose no air or Momentum when a predator bites'), 15000,
       maxLevel: 15, unlockLevel: 8, growth: 1.60, worlds: _second),
 
@@ -47,7 +47,7 @@ enum Upgrade {
   refroidisseur(Tr('Pare-lave', 'Lava Guard'), Tr('Tu perds moins d\'air quand la lave te touche', 'You lose less air when lava touches you'), 40000,
       maxLevel: 15, unlockLevel: 3, growth: 1.50, worlds: _third),
   trempeDoree(Tr('Trempe dorée', 'Golden quenching'), Tr('Un poisson pris sans rater une seule trempe vaut plus d\'or', 'A fish caught without a single missed quench is worth more gold'), 60000,
-      maxLevel: 15, unlockLevel: 6, growth: 1.55, worlds: _third),
+      maxLevel: 15, unlockLevel: 6, growth: 1.55, worlds: {2, 4}),
   pinceThermique(Tr('Pince thermique', 'Thermal tongs'), Tr('À la forge, la zone dorée est plus large', 'At the forge, the golden zone is wider'), 50000,
       maxLevel: 15, unlockLevel: 9, growth: 1.50, worlds: _third),
 
@@ -55,17 +55,17 @@ enum Upgrade {
   ancreGravite(Tr('Ancre gravitationnelle', 'Gravity anchor'), Tr('Stabilise l\'hameçon dans les puits de gravité et trous noirs', 'Steadies the hook in gravity wells and black holes'), 120000,
       maxLevel: 15, unlockLevel: 3, growth: 1.55, worlds: _fourth),
   prismeAstral(Tr('Prisme astral', 'Astral prism'), Tr('Les éclipses durent plus longtemps : un poisson accroché dans le noir vaut le double', 'Eclipses last longer: a fish hooked in the dark is worth double'), 150000,
-      maxLevel: 15, unlockLevel: 6, growth: 1.55, worlds: _fourth),
+      maxLevel: 15, unlockLevel: 6, growth: 1.55, worlds: {3, 4}),
   filConstellation(Tr('Fil de constellation', 'Constellation thread'), Tr('Donne plus de temps pour relier les étoiles au ferrage', 'Gives you more time to link the stars when reeling'), 130000,
       maxLevel: 15, unlockLevel: 9, growth: 1.55, worlds: _fourth),
 
-  // --- Abysse (2000–4000 m), disponible dans les 4 mondes ---
+  // --- Abysse (2000–4000 m), disponible dans tous les mondes ---
   scaphandre(Tr('Scaphandre abyssal', 'Abyssal diving suit'), Tr('Réduit la perte d\'air due à la pression sous 2000 m', 'Reduces air loss from pressure below 2000 m'), 500000,
-      maxLevel: 15, unlockLevel: 15, growth: 1.55, worlds: _all),
+      maxLevel: 15, unlockLevel: 15, growth: 1.55, worlds: _allWithPit),
 
   /// La vitesse normale ne bouge pas : seules les accélérations emmènent plus loin.
   hydrodynamisme(Tr('Hydrodynamisme', 'Hydrodynamics'), Tr('Le plongeon et les accélérations t\'emmènent plus loin', 'Plunges and speed boosts take you further'), 900,
-      maxLevel: 15, unlockLevel: 8, growth: 1.48, worlds: _all);
+      maxLevel: 15, unlockLevel: 8, growth: 1.48, worlds: _allWithPit);
 
   const Upgrade(this._label, this._description, this.baseCost,
       {required this.maxLevel, required this.unlockLevel, this.growth = 1.32, this.worlds = _first});
@@ -244,6 +244,7 @@ class DiveStats {
     this.gameSpeed = 1,
     this.curses = const {},
     this.apexMode = false,
+    this.bossSpeedMult = 1.0,
     this.apexBossesBeaten = const {},
     this.mascot,
     this.mascotLevel = 0,
@@ -283,6 +284,7 @@ class DiveStats {
     double? gameSpeed,
     Set<String>? curses,
     bool? apexMode,
+    double? bossSpeedMult,
     Set<String>? apexBossesBeaten,
     String? mascot,
     int? mascotLevel,
@@ -321,6 +323,7 @@ class DiveStats {
         gameSpeed: gameSpeed ?? this.gameSpeed,
         curses: curses ?? this.curses,
         apexMode: apexMode ?? this.apexMode,
+        bossSpeedMult: bossSpeedMult ?? this.bossSpeedMult,
         apexBossesBeaten: apexBossesBeaten ?? this.apexBossesBeaten,
         mascot: mascot ?? this.mascot,
         mascotLevel: mascotLevel ?? this.mascotLevel,
@@ -380,6 +383,8 @@ class DiveStats {
   /// Malédictions actives, mode Boss Apex et mascotte.
   final Set<String> curses;
   final bool apexMode;
+  /// Accélération des boss au-delà d'Apex dans La fosse infinie (mode Cauchemar dès le palier 4).
+  final double bossSpeedMult;
   final Set<String> apexBossesBeaten;
   final String? mascot;
   final int mascotLevel;

@@ -4,7 +4,6 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'abyss_pit.dart';
-import 'app_layer.dart' show appNavigator;
 import 'bubble_line.dart';
 import 'dive_share.dart';
 import 'firsts.dart';
@@ -137,6 +136,7 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
               1 => tr('Canne en os', 'Bone rod'),
               2 => tr('Canne d\'obsidienne', 'Obsidian rod'),
               3 => tr('Canne stellaire', 'Stellar rod'),
+              4 => tr('Canne de la Fosse', 'Pit rod'),
               _ => tr('Améliorations', 'Upgrades'),
             }),
             if (player.forgeUnlocked) ...[
@@ -182,7 +182,8 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
               ),
             ],
             const SizedBox(height: 12),
-            if (player.ascensions >= bathyscapheMinAsc.first &&
+            if (!player.inPit &&
+                player.ascensions >= bathyscapheMinAsc.first &&
                 (player.bathyscapheStage > player.world ? player.ascensions >= bathyscapheMinAsc[player.world] : player.rodAllMaxed()))
               _OverchargeTile(key: ValueKey('surcharge ${player.world}'), player: player),
             for (final u in [...Upgrade.values]..sort((a, b) => a.unlockLevel - b.unlockLevel))
@@ -2052,6 +2053,7 @@ class _WorldsPage extends StatelessWidget {
 
   Widget _pitBand(BuildContext context) {
     final open = player.pitUnlocked;
+    final chosen = player.inPit;
     const shadows = [Shadow(color: Colors.black, blurRadius: 4, offset: Offset(0, 2)), Shadow(color: Colors.black, blurRadius: 8)];
     final sub = !open
         ? tr('Bathyscaphe niv. 6 requis (Asc. 40 · Défilés Apex)', 'Bathyscaphe lv. 6 required (Asc. 40 · Apex Gauntlets)')
@@ -2065,19 +2067,15 @@ class _WorldsPage extends StatelessWidget {
       child: GestureDetector(
         onTap: open
             ? () {
-                final rootCtx = appNavigator.currentContext;
+                Feel.play(Sfx.clic);
+                player.setWorld(Player.pitWorld);
                 Navigator.pop(context);
-                if (rootCtx != null && rootCtx.mounted) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (rootCtx.mounted) showAbyssPit(rootCtx, player);
-                  });
-                }
               }
             : (player.ascensions >= 10 ? () => showBathyscapheSheet(context, player) : null),
         child: Container(
           foregroundDecoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: open ? Colors.white : const Color(0xFF8A9598), width: 3),
+            border: Border.all(color: chosen ? Sea.gold : (open ? Colors.white : const Color(0xFF8A9598)), width: chosen ? 4 : 3),
           ),
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), color: const Color(0xFF062130)),

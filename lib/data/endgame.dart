@@ -1478,3 +1478,38 @@ enum PitRelic {
   String get desc => _desc.text;
 }
 
+/// Anomalie aléatoire active pendant les 500 m qui précèdent chaque boss de La fosse infinie.
+enum PitAnomaly {
+  courantDore(
+    Tr('Courant doré', 'Golden Current'),
+    Tr('Poissons ×3 d\'or, mais descente +30 % plus rapide !', 'Fish worth ×3 gold, but +30% faster descent!'),
+    'sablier_or',
+  ),
+  bancsFrenetiques(
+    Tr('Bancs frénétiques', 'Frenzied Schools'),
+    Tr('Variantes ×2 et poissons rares ×2, mais chocs plus lourds !', 'Variants ×2 and rare fish ×2, but heavier hits!'),
+    'aimant_abyssal',
+  ),
+  pluieCoffres(
+    Tr('Pluie de coffres', 'Chest Storm'),
+    Tr('Coffres ×3 et écailles ×2 sur le trajet, lumière réduite !', 'Chests ×3 and scales ×2 on the way, dimmed light!'),
+    'pluie_coffres',
+  ),
+  pressionAbyssale(
+    Tr('Pression extrême', 'Extreme Pressure'),
+    Tr('Air réduit de 20 %, mais chaque poisson rapporte ×2,5 d\'or !', 'Air reduced by 20%, but every fish pays ×2.5 gold!'),
+    'fosse_infinie',
+  ),
+  fievreMutante(
+    Tr('Fièvre mutante', 'Mutant Fever'),
+    Tr('Mutations ×2,5 et poissons rares ×2 pendant la traversée !', 'Mutations ×2.5 and rare fish ×2 during the run!'),
+    'etoile_cosmique',
+  );
+
+  const PitAnomaly(this._label, this._desc, this.icon);
+  final Tr _label, _desc;
+  final String icon;
+  String get label => _label.text;
+  String get desc => _desc.text;
+}
+

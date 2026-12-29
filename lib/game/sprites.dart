@@ -222,7 +222,7 @@ class Sprites {
         }),
       _image('assets/sprites/bg_surface.webp').then((i) => bgSurface = i),
       _image('assets/sprites/seabed.webp').then((i) => seabed = i),
-      for (final (world, n) in const [(1, 'prehistoire'), (2, 'volcan'), (3, 'astral')])
+      for (final (world, n) in const [(1, 'prehistoire'), (2, 'volcan'), (3, 'astral'), (4, 'fosse')])
         _image('assets/sprites/ciel_$n.webp').then((i) {
           if (i != null) skies[world] = i;
         }),
