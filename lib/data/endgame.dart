@@ -123,12 +123,12 @@ enum Monument {
   }
 }
 
-/// Étapes du Bathyscaphe (0 → 4), payées respectivement avec l'or des mondes 1, 2, 3 et 4.
-const List<int> bathyscapheGoldCosts = [5000000000, 500000000000, 20000000000000000, 500000000000000000];
-const List<int> bathyscapheScaleCosts = [25000, 2000000, 200000000, 1500000000];
-const List<int> bathyscaphePearlCosts = [250, 20000, 150000, 400000];
-const List<int> bathyscapheNacreCosts = [0, 200, 2000, 5000];
-const List<int> bathyscapheMinAsc = [15, 20, 25, 30];
+/// Étapes du Bathyscaphe (0 → 6) : 1–4 ouvrent les abysses des 4 mondes, 5 ouvre la Forge, 6 ouvre La fosse infinie.
+const List<double> bathyscapheGoldCosts = [5e9, 5e11, 2e16, 5e17, 2e18, 1e19];
+const List<int> bathyscapheScaleCosts = [25000, 2000000, 200000000, 1500000000, 5000000000, 15000000000];
+const List<int> bathyscaphePearlCosts = [250, 20000, 150000, 400000, 800000, 1500000];
+const List<int> bathyscapheNacreCosts = [0, 200, 2000, 5000, 15000, 40000];
+const List<int> bathyscapheMinAsc = [15, 20, 25, 30, 35, 40];
 
 /// --- Arbre d'Ascension : Constellations Marines (style radial, 103 nœuds) ---
 enum ConstellationSector {
@@ -1339,7 +1339,7 @@ Map<CardTag, int> countCardTags(Set<String> activeCards) {
 // Phase 2 — La Forge des Reliques de canne (Ascension 20+, 100 % offensif & casino)
 // =============================================================================
 
-const int forgeMinAsc = 20;
+const int forgeMinAsc = 35;
 
 enum RodRelicSlot {
   moulinet(Tr('Moulinet', 'Reel'), 'relique_moulinet'),
@@ -1437,7 +1437,7 @@ class RodRelic {
 // Phase 2 — La Fosse Infinie (Mode Roguelite Ascension 25 → 50+)
 // =============================================================================
 
-const int pitMinAsc = 25;
+const int pitMinAsc = 40;
 
 enum PitRelic {
   pariBoss(

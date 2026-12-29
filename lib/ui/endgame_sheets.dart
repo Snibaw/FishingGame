@@ -2098,11 +2098,16 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
   void _triggerUnlockAnim(int newStage) {
     final box = _subKey.currentContext?.findRenderObject() as RenderBox?;
     final size = MediaQuery.sizeOf(context);
+    final label = switch (newStage) {
+      5 => tr('Forge des Reliques', 'Relic Forge'),
+      6 => tr('La fosse infinie', 'The Endless Pit'),
+      _ => Player.worldNames[(newStage - 1).clamp(0, Player.worldNames.length - 1)],
+    };
     showBathyShow(
       context,
       level: newStage,
       from: box?.localToGlobal(box.size.center(Offset.zero)) ?? Offset(size.width / 2, size.height * .35),
-      world: Player.worldNames[(newStage - 1).clamp(0, Player.worldNames.length - 1)],
+      world: label,
     );
   }
 
@@ -2159,19 +2164,22 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
       builder: (context, _) {
         final p = widget.player;
         final stage = p.bathyscapheStage;
-        final maxed = stage >= 4;
+        const maxStage = 6;
+        final maxed = stage >= maxStage;
         final nextAsc = maxed ? 0 : bathyscapheMinAsc[stage];
-        final nextGold = maxed ? 0 : bathyscapheGoldCosts[stage];
+        final nextGold = maxed ? 0.0 : bathyscapheGoldCosts[stage];
         final nextScales = maxed ? 0 : bathyscapheScaleCosts[stage];
         final nextPearls = maxed ? 0 : bathyscaphePearlCosts[stage];
         final nextNacre = maxed ? 0 : bathyscapheNacreCosts[stage];
         final wallet = maxed
-            ? 0
-            : switch (stage) { 1 => p.gold2, 2 => p.gold3, 3 => p.gold4, _ => p.gold0 };
+            ? 0.0
+            : switch (stage) { 0 => p.gold0, 1 => p.gold2, 2 => p.gold3, _ => p.gold4 };
+        final goldWorldNum = switch (stage) { 0 => 1, 1 => 2, 2 => 3, _ => 4 };
         final (bDone, bNeed, needApex) = maxed ? (0, 0, false) : p.abyssBossProgress(stage);
         final canBuy = p.canBuyBathyscaphe();
-        final worldLabel = maxed ? '' : Player.worldNames[stage];
-        final depthMeters = stage * 1000;
+        final worldLabel = stage < 4 ? Player.worldNames[stage] : '';
+        final depthMeters = min(stage, 4) * 1000;
+        final stageShort = ['M1', 'M2', 'M3', 'M4', tr('Forge', 'Forge'), tr('Fosse', 'Pit')];
 
         return Column(children: [
           Padding(
@@ -2187,7 +2195,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                     style: TextStyle(color: Sea.ink, fontSize: 19, fontWeight: FontWeight.w900),
                   ),
                   Text(
-                    tr('Il ouvre chaque monde de 2000 à 4000 m.', 'It opens each world from 2000 to 4000 m.'),
+                    tr('Ouvre les abysses, la Forge et La fosse infinie.', 'Opens the Abyss, the Forge and The Endless Pit.'),
                     style: TextStyle(color: Sea.inkSoft, fontSize: 12, fontWeight: FontWeight.w700),
                   ),
                 ]),
@@ -2199,7 +2207,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Text(
-                  tr('Niv. $stage/4', 'Lv. $stage/4'),
+                  tr('Niv. $stage/$maxStage', 'Lv. $stage/$maxStage'),
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12),
                 ),
               ),
@@ -2209,7 +2217,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
             child: ListView(
               padding: const EdgeInsets.fromLTRB(10, 4, 10, 16),
               children: [
-                // Cuve animée : le bathyscaphe flotte doucement et descend selon son niveau (0 → 4000 m).
+                // Cuve animée : le bathyscaphe flotte doucement et descend selon son niveau (0 → 4000 m+).
                 ClipRRect(
                   borderRadius: BorderRadius.circular(20),
                   child: SizedBox(
@@ -2220,7 +2228,7 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                         final t = _anim.value;
                         final bob = sin(t * 2 * pi) * 7.0;
                         final tilt = cos(t * 2 * pi) * 0.04;
-                        final targetFrac = 0.14 + (stage / 4.0) * 0.56;
+                        final targetFrac = 0.14 + (min(stage, 4) / 4.0) * 0.56;
                         return Stack(fit: StackFit.expand, children: [
                           const DecoratedBox(
                             decoration: BoxDecoration(
@@ -2323,7 +2331,11 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                                 border: Border.all(color: Colors.white30),
                               ),
                               child: Text(
-                                maxed ? tr('Profondeur max : 4000 m', 'Max depth: 4000 m') : tr('Profondeur : $depthMeters m', 'Depth: $depthMeters m'),
+                                stage >= 6
+                                    ? tr('Profondeur : ∞', 'Depth: ∞')
+                                    : stage >= 4
+                                        ? tr('Profondeur max : 4000 m', 'Max depth: 4000 m')
+                                        : tr('Profondeur : $depthMeters m', 'Depth: $depthMeters m'),
                                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12),
                               ),
                             ),
@@ -2334,14 +2346,14 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                   ),
                 ),
                 const SizedBox(height: 12),
-                // Aperçu des 4 niveaux.
+                // Aperçu des 6 niveaux.
                 Row(
                   children: [
-                    for (var i = 0; i < 4; i++) ...[
-                      if (i > 0) const SizedBox(width: 6),
+                    for (var i = 0; i < maxStage; i++) ...[
+                      if (i > 0) const SizedBox(width: 4),
                       Expanded(
                         child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          padding: const EdgeInsets.symmetric(vertical: 7),
                           decoration: BoxDecoration(
                             color: i < stage
                                 ? const Color(0xFFE8F5E9)
@@ -2357,14 +2369,14 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                           child: Column(children: [
                             Icon(
                               i < stage ? Icons.check_circle_rounded : Icons.lock_rounded,
-                              size: 16,
+                              size: 15,
                               color: i < stage
                                   ? const Color(0xFF2E7D32)
                                   : (i == stage ? const Color(0xFF4527A0) : const Color(0xFF94A3B8)),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              tr('Niv. ${i + 1}', 'Lv. ${i + 1}'),
+                              '${i + 1}',
                               style: TextStyle(
                                 color: i < stage
                                     ? const Color(0xFF2E7D32)
@@ -2373,9 +2385,12 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                                 fontSize: 12,
                               ),
                             ),
-                            Text(
-                              'M${i + 1}',
-                              style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 12),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                stageShort[i],
+                                style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 11),
+                              ),
                             ),
                           ]),
                         ),
@@ -2393,9 +2408,10 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                       border: Border.all(color: const Color(0xFF43A047), width: 2),
                     ),
                     child: Text(
-                      tr('Bathyscaphe complet ! Les Abysses (2000–4000 m) sont ouverts pour les 4 mondes.', 'Bathyscaphe complete! The Abyss (2000–4000 m) is open in all 4 worlds.'),
+                      tr('Bathyscaphe complet ! Les Abysses, la Forge des Reliques et La fosse infinie sont ouverts.',
+                          'Bathyscaphe complete! The Abyss, Relic Forge and The Endless Pit are open.'),
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Color(0xFF1B5E20), fontWeight: FontWeight.w900, fontSize: 13),
+                      style: const TextStyle(color: Color(0xFF1B5E20), fontWeight: FontWeight.w900, fontSize: 13),
                     ),
                   )
                 else ...[
@@ -2415,11 +2431,15 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          tr('Ouvre $worldLabel de 2000 à 4000 m', 'Opens ${worldLabel.replaceFirst('The ', 'the ')} from 2000 to 4000 m'),
+                          switch (stage) {
+                            4 => tr('Débloque la Forge des Reliques (3 pièces permanentes)', 'Unlocks the Relic Forge (3 permanent parts)'),
+                            5 => tr('Débloque La fosse infinie (sans limite de profondeur)', 'Unlocks The Endless Pit (endless depth)'),
+                            _ => tr('Ouvre $worldLabel de 2000 à 4000 m', 'Opens ${worldLabel.replaceFirst('The ', 'the ')} from 2000 to 4000 m'),
+                          },
                           style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 12),
                         ),
                         Text(
-                          tr('Obligatoire pour passer à l\'ascension ${nextAsc + 5}', 'Required to reach ascension ${nextAsc + 5}'),
+                          tr('Obligatoire pour passer à l\'ascension ${nextAsc + 1}', 'Required to reach ascension ${nextAsc + 1}'),
                           style: const TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800, fontSize: 12),
                         ),
                         const SizedBox(height: 10),
@@ -2434,6 +2454,8 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                             1 => tr('Boss vaincus, monde 1 profond', 'Bosses beaten, deep world 1'),
                             2 => tr('Boss Apex vaincus, tous les mondes', 'Apex bosses beaten, all worlds'),
                             3 => tr('Boss Apex vaincus, monde 3 profond', 'Apex bosses beaten, deep world 3'),
+                            4 => tr('Défilé normal 16/16 (4 mondes)', 'Normal gauntlet 16/16 (4 worlds)'),
+                            5 => tr('Défilé Apex 16/16 (4 mondes)', 'Apex gauntlet 16/16 (4 worlds)'),
                             _ => tr('Boss vaincus, tous les mondes', 'Bosses beaten, all worlds'),
                           },
                           value: '$bDone / $bNeed',
@@ -2442,16 +2464,20 @@ class _BathyscapheScreenState extends State<_BathyscapheScreen> with SingleTicke
                           Padding(
                             padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
                             child: Text(
-                              needApex
-                                  ? tr('Tous dans la même ascension, en mode Apex (« Préparer la plongée »).', 'All in the same ascension, in Apex mode ("Prepare the dive").')
-                                  : tr('Tous dans la même ascension.', 'All in the same ascension.'),
+                              switch (stage) {
+                                4 => tr('Réussis le Défilé normal (16/16) dans chacun des 4 mondes.', 'Clear the normal Gauntlet (16/16) in all 4 worlds.'),
+                                5 => tr('Réussis le Défilé Apex (16/16) dans chacun des 4 mondes.', 'Clear the Apex Gauntlet (16/16) in all 4 worlds.'),
+                                _ => needApex
+                                    ? tr('Tous dans la même ascension, en mode Apex (« Préparer la plongée »).', 'All in the same ascension, in Apex mode ("Prepare the dive").')
+                                    : tr('Tous dans la même ascension.', 'All in the same ascension.'),
+                              },
                               style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 12),
                             ),
                           ),
                         _reqRow(
                           ok: wallet >= nextGold,
                           icon: 'coin',
-                          label: tr('Or du monde ${stage + 1}', 'World ${stage + 1} gold'),
+                          label: tr('Or du monde $goldWorldNum', 'World $goldWorldNum gold'),
                           value: '${_fmt(wallet)} / ${_fmt(nextGold)}',
                         ),
                         _reqRow(

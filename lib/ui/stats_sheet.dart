@@ -157,7 +157,7 @@ List<Widget> _journey(Player p) => [
                 ? tr('${p.ascStarsTotal} (${p.constellationStars} + ${p.bonusConstellationStars} bonus)', '${p.ascStarsTotal} (${p.constellationStars} + ${p.bonusConstellationStars} bonus)')
                 : tr('${p.constellationStars} sur ${Player.maxConstellationStars}', '${p.constellationStars} of ${Player.maxConstellationStars}'),
           ),
-        if (p.ascensions >= 10) ('Bathyscaphe', tr('${p.bathyscapheStage} sur 4', '${p.bathyscapheStage} of 4')),
+        if (p.ascensions >= 10) ('Bathyscaphe', tr('${p.bathyscapheStage} sur 6', '${p.bathyscapheStage} of 6')),
       ]),
       if (p.oathCycles > 0 || p.oathLegacy.isNotEmpty)
         _Block(tr('Défis d\'ascension', 'Ascension challenges'), [

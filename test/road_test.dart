@@ -69,7 +69,7 @@ void main() {
   test('les mondes engloutis sont au niveau de l\'ascension qui les ouvre', () {
     final sunken = RoadRegion.values.where((r) => r.sunken).toList();
     expect([for (final r in sunken) r.world], [0, 1, 2, 3]);
-    expect([for (final r in sunken) r.from], [for (final a in bathyscapheMinAsc) ascensionLevelAt(a - 1)]);
+    expect([for (final r in sunken) r.from], [for (final a in bathyscapheMinAsc.take(4)) ascensionLevelAt(a - 1)]);
     final p = Player();
     expect(p.bossStarsOf(0, sunken: true).$2 + p.bossStarsOf(0, sunken: false).$2, p.bossStarsOf(0).$2);
   });

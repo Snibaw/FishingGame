@@ -152,6 +152,17 @@ Future<void> showUpgradesSheet(BuildContext context, Player player) {
                 shadow: Sea.coralShadow,
                 onTap: () => showForgeSheet(ctx, player),
               ),
+            ] else if (player.ascensions >= 10) ...[
+              const SizedBox(height: 10),
+              RopeButton(
+                label: tr('Forge des Reliques · Bathyscaphe niv. 5', 'Relic Forge · Bathyscaphe lv. 5'),
+                icon: 'lock',
+                height: 46,
+                fontSize: 13.5,
+                color: const Color(0xFF9EB3B8),
+                shadow: const Color(0xFF7B9399),
+                onTap: () => showBathyscapheSheet(ctx, player),
+              ),
             ],
             if (Upgrade.values.any((u) => player.upgradeVisible(u) && player.levelOf(u) < u.maxLevel && player.canBuy(u))) ...[
               const SizedBox(height: 10),
@@ -2029,7 +2040,7 @@ class _WorldsPage extends StatelessWidget {
                       SheetTitle(tr('Mondes', 'Worlds')),
                       const SizedBox(height: 8),
                       for (var w = 0; w < Player.worldNames.length; w++) Expanded(child: _band(context, w)),
-                      if (player.pitUnlocked) Expanded(child: _pitBand(context)),
+                      Expanded(child: _pitBand(context)),
                     ]),
                   ),
                 ),
@@ -2040,31 +2051,39 @@ class _WorldsPage extends StatelessWidget {
       );
 
   Widget _pitBand(BuildContext context) {
+    final open = player.pitUnlocked;
     const shadows = [Shadow(color: Colors.black, blurRadius: 4, offset: Offset(0, 2)), Shadow(color: Colors.black, blurRadius: 8)];
-    final sub = player.pitBestStage > 0
-        ? tr('Record : Palier ${player.pitBestStage} (${player.pitBestDepth} m)', 'Best: Stage ${player.pitBestStage} (${player.pitBestDepth} m)')
-        : tr('Descente sans limite · Reliques casino', 'Endless dive · Casino relics');
+    final sub = !open
+        ? tr('Bathyscaphe niv. 6 requis (Asc. 40 · Défilés Apex)', 'Bathyscaphe lv. 6 required (Asc. 40 · Apex Gauntlets)')
+        : (player.pitBestStage > 0
+            ? tr('Record : Palier ${player.pitBestStage} (${player.pitBestDepth} m)', 'Best: Stage ${player.pitBestStage} (${player.pitBestDepth} m)')
+            : tr('Descente sans limite · Reliques casino', 'Endless dive · Casino relics'));
+    Widget sky = Image.asset('assets/sprites/ciel_fosse.webp', fit: BoxFit.cover, filterQuality: FilterQuality.medium);
+    if (!open) sky = ColorFiltered(colorFilter: _grey, child: sky);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: GestureDetector(
-        onTap: () {
-          final rootCtx = appNavigator.currentContext;
-          Navigator.pop(context);
-          if (rootCtx != null && rootCtx.mounted) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (rootCtx.mounted) showAbyssPit(rootCtx, player);
-            });
-          }
-        },
+        onTap: open
+            ? () {
+                final rootCtx = appNavigator.currentContext;
+                Navigator.pop(context);
+                if (rootCtx != null && rootCtx.mounted) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (rootCtx.mounted) showAbyssPit(rootCtx, player);
+                  });
+                }
+              }
+            : (player.ascensions >= 10 ? () => showBathyscapheSheet(context, player) : null),
         child: Container(
           foregroundDecoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: Colors.white, width: 3),
+            border: Border.all(color: open ? Colors.white : const Color(0xFF8A9598), width: 3),
           ),
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), color: const Color(0xFF062130)),
           child: Stack(fit: StackFit.expand, children: [
-            Image.asset('assets/sprites/ciel_fosse.webp', fit: BoxFit.cover, filterQuality: FilterQuality.medium),
+            sky,
+            if (!open) const Align(alignment: Alignment(0.75, 0), child: GameIcon('lock', size: 54)),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 8, 52, 12),
               child: FittedBox(
@@ -2076,22 +2095,23 @@ class _WorldsPage extends StatelessWidget {
                 ]),
               ),
             ),
-            Positioned(
-              top: 8,
-              right: 8,
-              child: GestureDetector(
-                onTap: () {
-                  Feel.play(Sfx.clic);
-                  showPitInfo(context, player);
-                },
-                child: Container(
-                  width: 28,
-                  height: 28,
-                  decoration: const BoxDecoration(color: Color(0x88041421), shape: BoxShape.circle),
-                  child: const Icon(Icons.info_outline_rounded, color: Colors.white, size: 18),
+            if (open)
+              Positioned(
+                top: 8,
+                right: 8,
+                child: GestureDetector(
+                  onTap: () {
+                    Feel.play(Sfx.clic);
+                    showPitInfo(context, player);
+                  },
+                  child: Container(
+                    width: 28,
+                    height: 28,
+                    decoration: const BoxDecoration(color: Color(0x88041421), shape: BoxShape.circle),
+                    child: const Icon(Icons.info_outline_rounded, color: Colors.white, size: 18),
+                  ),
                 ),
               ),
-            ),
           ]),
         ),
       ),

@@ -402,11 +402,21 @@ class Player extends ChangeNotifier {
     }
   }
 
-  /// Boss requis dans LA MÊME ascension pour ouvrir les Abysses (2000–4000 m) du monde [w].
-  /// Une fois validée, l'étape reste acquise même après une ascension.
+  /// Boss ou défilés requis pour débloquer l'étape [w] (0..5) du Bathyscaphe.
+  /// 0..3 : boss en une seule ascension ; 4 : Défilé normal 16/16 dans les 4 mondes ; 5 : Défilé Apex 16/16 dans les 4 mondes.
   /// Renvoie `(faits, requis, apexRequis)`.
   (int, int, bool) abyssBossProgress(int w) {
-    final idx = w.clamp(0, 3);
+    final idx = w.clamp(0, bathyscapheMinAsc.length - 1);
+    if (idx == 4) {
+      if (bathyscapheStage > 4) return (4, 4, false);
+      final done = [for (var m = 0; m < 4; m++) if ((gauntletBest[m] ?? 0) >= 16) m].length;
+      return (done, 4, false);
+    }
+    if (idx == 5) {
+      if (bathyscapheStage > 5) return (4, 4, true);
+      final done = [for (var m = 0; m < 4; m++) if ((gauntletApexBest[m] ?? 0) >= 16) m].length;
+      return (done, 4, true);
+    }
     final (done, need, needApex) = _abyssBossProgressRaw(idx);
     if (bathyscapheStage > idx || bathyBossStepsDone.contains(idx)) {
       return (need, need, needApex);
@@ -423,12 +433,12 @@ class Player extends ChangeNotifier {
   bool get abyssUnlocked => abyssUnlockedOf(world);
 
   bool canBuyBathyscaphe() {
-    if (bathyscapheStage >= 4) return false;
+    if (bathyscapheStage >= bathyscapheMinAsc.length) return false;
     final next = bathyscapheStage;
     if (ascensions < bathyscapheMinAsc[next]) return false;
     final (bDone, bNeed, _) = abyssBossProgress(next);
     if (bDone < bNeed) return false;
-    final wallet = switch (next) { 1 => gold2, 2 => gold3, 3 => gold4, _ => gold0 };
+    final wallet = switch (next) { 0 => gold0, 1 => gold2, 2 => gold3, _ => gold4 };
     return wallet >= bathyscapheGoldCosts[next] &&
         scales >= bathyscapheScaleCosts[next] &&
         pearls >= bathyscaphePearlCosts[next] &&
@@ -440,14 +450,14 @@ class Player extends ChangeNotifier {
     final next = bathyscapheStage;
     final cost = bathyscapheGoldCosts[next];
     switch (next) {
+      case 0:
+        gold0 -= cost;
       case 1:
         gold2 -= cost;
       case 2:
         gold3 -= cost;
-      case 3:
-        gold4 -= cost;
       default:
-        gold0 -= cost;
+        gold4 -= cost;
     }
     scales -= bathyscapheScaleCosts[next];
     pearls -= bathyscaphePearlCosts[next];
@@ -733,9 +743,9 @@ class Player extends ChangeNotifier {
   /// Niveau requis pour la prochaine ascension : 25 + somme(10 * n) pour n = 1..asc.
   int get currentAscensionLevel => ascensionLevelFor(ascensions);
 
-  /// Étape de Bathyscaphe exigée pour la prochaine ascension : elle bloque la dernière avant que l'étape
-  /// suivante devienne achetable (19 → 20, 24 → 25, 29 → 30, 34 → 35). Les ascensions déjà faites restent acquises.
-  int get bathyscapheStageRequired => bathyscapheMinAsc.where((a) => ascensions >= a + 4).length;
+  /// Étape de Bathyscaphe exigée pour la prochaine ascension : Bathy 1 bloque l'Ascension 16,
+  /// Bathy 2 bloque la 21, Bathy 3 la 26, Bathy 4 la 31, Bathy 5 la 36, Bathy 6 la 41.
+  int get bathyscapheStageRequired => bathyscapheMinAsc.where((a) => ascensions >= a).length;
 
   bool get ascensionNeedsBathyscaphe => bathyscapheStage < bathyscapheStageRequired;
 
@@ -743,7 +753,7 @@ class Player extends ChangeNotifier {
   /// le numéro de l'ascension et le niveau qu'elle demandera. Rien quand on est déjà bloqué.
   (int, int)? get nextBathyscapheGate => ascensions < bathyscapheMinAsc.first - 5 || bathyscapheStage >= bathyscapheMinAsc.length || ascensionNeedsBathyscaphe
       ? null
-      : (bathyscapheMinAsc[bathyscapheStage] + 5, bathyscapheStage + 1);
+      : (bathyscapheMinAsc[bathyscapheStage] + 1, bathyscapheStage + 1);
 
   /// Niveau atteint et Bathyscaphe à jour.
   bool get canAscend => level >= currentAscensionLevel && !ascensionNeedsBathyscaphe;
@@ -2461,7 +2471,7 @@ class Player extends ChangeNotifier {
   /// Fragments de forge gagnés sur les cartes en trop (10 fragments = 1 Jeton de Forge).
   int forgeShards = 0;
 
-  bool get forgeUnlocked => ascensions >= forgeMinAsc;
+  bool get forgeUnlocked => bathyscapheStage >= 5;
 
   double relicTotal(RelicEffect effect) {
     var sum = 0.0;
@@ -2514,7 +2524,7 @@ class Player extends ChangeNotifier {
   // --- Phase 2 : La Fosse Infinie (Ascension 25 → 50+) ---
   int pitBestStage = 0;
   int pitBestDepth = 0;
-  bool get pitUnlocked => ascensions >= pitMinAsc || bathyscapheStage >= 1;
+  bool get pitUnlocked => bathyscapheStage >= 6;
 
   void recordPit(int stage, int depth, {double goldGain = 0, int scalesGain = 0, int pearlsGain = 0, int nacreGain = 0, int tokensGain = 0}) {
     if (stage > pitBestStage) pitBestStage = stage;
