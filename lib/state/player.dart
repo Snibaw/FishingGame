@@ -3133,14 +3133,16 @@ class Player extends ChangeNotifier {
   /// Prises les plus rares faites depuis le format 35 (clés des « premiers », lib/state/firsts.dart).
   final Set<String> rareCatches = {};
 
-  /// Un boss ramené : la première victoire donne un tirage de carte. Renvoie true si c'est la première.
+  /// Un boss ramené : chaque mode (normal / Apex) a sa propre liste par ascension.
+  /// La première victoire du mode donne un tirage de carte. Renvoie true si c'est la première.
   /// [apex] : pour le combat d'un ami, son mode à lui et non le mien.
   bool beatBoss(String id, {bool? apex}) {
     if (id == 'boss_leviathan') _leviathanDay = _dayKey(DateTime.now());
-    final first = bossesBeaten.add(id);
+    final isApex = apex ?? apexMode;
+    final first = isApex ? apexBossesBeaten.add(id) : bossesBeaten.add(id);
     bossWins++;
     if (first) bonusCardPicks++;
-    final firstApex = (apex ?? apexMode) && apexBossesBeaten.add(id);
+    final firstApex = isApex && first;
     if (firstApex) {
       trophyApexBosses.add(id);
       // Retenu à part : l'ascension vide la liste, le Souverain reste gagné.

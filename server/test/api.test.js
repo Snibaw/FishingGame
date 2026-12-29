@@ -348,7 +348,7 @@ test('cadeaux : la liaison d\'équipage prévient tant qu\'un message attend', a
   assert.equal((await beat()).mail, undefined);
 });
 
-test('banni : plus de message, de classement ni de jeu en ligne, mais sa partie reste', async () => {
+test('banni : plus aucune interaction avec le serveur pour préserver le quota', async () => {
   const p = await call('POST', 'register', { name: 'Vaurien' });
   await put(p.token, 0, { scores: { rank_combo: 99_999 }, town: { a: 1 } });
   const listed = async () => (await call('GET', 'boards')).boards.rank_combo.rows.some((r) => r.name === 'Vaurien');
@@ -358,7 +358,7 @@ test('banni : plus de message, de classement ni de jeu en ligne, mais sa partie 
   assert.equal((await call('POST', 'crew/create', { token: p.token, name: 'Les bannis' })).status, 403);
   assert.equal((await call('GET', 'town?name=Vaurien')).status, 404);
   assert.ok(!(await listed()));
-  assert.equal((await put(p.token, 1)).rev, 2);
+  assert.equal((await put(p.token, 1)).status, 403);
 });
 
 test('inviter par un lien : sans compte on voit qui invite, on change d\'équipage en le disant, et le lien s\'annule', async () => {
