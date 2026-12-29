@@ -210,12 +210,13 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 35;
+  static const saveFormat = 36;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse.
   double gold0 = 0, gold2 = 0, gold3 = 0, gold4 = 0;
-  double get gold => switch (world) { 1 => gold2, 2 => gold3, 3 => gold4, _ => gold0 };
+  double goldOf(int w) => switch (w) { 1 => gold2, 2 => gold3, 3 => gold4, _ => gold0 };
+  double get gold => goldOf(world);
   set gold(double v) {
     switch (world) {
       case 1:
@@ -3110,8 +3111,13 @@ class Player extends ChangeNotifier {
   /// Bulles de boss d'affilée sous Épique : au bout de [bubblePityMax], la suivante est au moins Épique.
   int bubblePity = 0;
 
+  /// Nombre de bulles obtenues par rareté (indexé sur [bubbleTiers]).
+  final List<int> bubbleCounts = List.filled(bubbleTiers.length, 0);
+  int get totalBubbles => bubbleCounts.fold(0, (a, b) => a + b);
+
   void noteBubble(int tier) {
     bubblePity = tier >= bubbleEpic ? 0 : bubblePity + 1;
+    if (tier >= 0 && tier < bubbleCounts.length) bubbleCounts[tier]++;
     _countAbyss(tier);
     _changed();
   }
@@ -3127,6 +3133,8 @@ class Player extends ChangeNotifier {
   void keepAbyss(int known) {
     if (known <= abyssBubbles) return;
     abyssBubbles = known;
+    final i = bubbleTiers.length - 1;
+    if (bubbleCounts[i] < known) bubbleCounts[i] = known;
     _changed();
   }
 
@@ -3976,6 +3984,7 @@ class Player extends ChangeNotifier {
 
   Map<String, dynamic> _toJson() => {
         'bubblePity': bubblePity,
+        'bubbleCounts': bubbleCounts,
         'abyssBubbles': abyssBubbles,
         'rareCatches': rareCatches.toList(),
         'seenAt': DateTime.now().millisecondsSinceEpoch,
@@ -4258,6 +4267,12 @@ class Player extends ChangeNotifier {
     cycleGoldEarned = Upgrade.clampGold((j['cyGold'] as num?)?.toDouble() ?? 0);
     bubblePity = j['bubblePity'] as int? ?? 0;
     abyssBubbles = j['abyssBubbles'] as int? ?? 0;
+    final rawBubbles = j['bubbleCounts'] as List<dynamic>?;
+    for (var i = 0; i < bubbleCounts.length; i++) {
+      bubbleCounts[i] = (rawBubbles != null && i < rawBubbles.length && rawBubbles[i] is num) ? (rawBubbles[i] as num).toInt() : 0;
+    }
+    final abyssIdx = bubbleTiers.length - 1;
+    if (bubbleCounts[abyssIdx] < abyssBubbles) bubbleCounts[abyssIdx] = abyssBubbles;
     rareCatches
       ..clear()
       ..addAll((j['rareCatches'] as List<dynamic>? ?? []).whereType<String>());

@@ -67,6 +67,7 @@ Future<void> _runGauntlet(BuildContext context, Player player, int world) async 
 
   var wins = 0, rescues = 0;
   final total = <String, num>{};
+  final goldBefore = player.goldOf(world);
   var ease = 1.0, hurt = 1.0, speed = 1.0;
   final rng = Random();
   await Sprites.focus(world);
@@ -78,11 +79,12 @@ Future<void> _runGauntlet(BuildContext context, Player player, int world) async 
     if (r == null || !r.won) break;
     wins++;
     // Noté tout de suite : un record ne se perd pas si le jeu se ferme.
-    player.recordGauntlet(world, wins, ladder[wins - 1]).forEach((k, v) => total[k] = (total[k] ?? 0) + v);
+    final got = player.recordGauntlet(world, wins, ladder[wins - 1]);
+    got.forEach((k, v) => total[k] = (total[k] ?? 0) + v);
     if (r.rescued) rescues = max(0, rescues - 1);
     if (wins == ladder.length || !context.mounted) break;
     final next = player.gauntletReward(world, ladder[wins], record: wins + 1 > (player.gauntletBest[world] ?? 0));
-    final boon = await _pickBoon(context, ([..._Boon.values]..shuffle(rng)).take(3).toList(), wins, ladder[wins], total, next);
+    final boon = await _pickBoon(context, world, ([..._Boon.values]..shuffle(rng)).take(3).toList(), wins, ladder[wins], got, total, next);
     if (boon == null) break;
     switch (boon) {
       case _Boon.rescue:
@@ -97,7 +99,9 @@ Future<void> _runGauntlet(BuildContext context, Player player, int world) async 
   }
   Feel.ambience(Ambience.surface, world: player.world);
   await Sprites.focus(player.world);
-  if (context.mounted) await _end(context, wins, ladder.length, total, otherSea: world != player.world);
+  if (context.mounted) {
+    await _end(context, world, wins, ladder.length, total, goldBefore: goldBefore, goldAfter: player.goldOf(world), otherSea: world != player.world);
+  }
 }
 
 Widget _panel(List<Widget> children) => Dialog(
@@ -136,6 +140,7 @@ const _soft = TextStyle(color: Sea.inkSoft, fontSize: 15, fontWeight: FontWeight
 
 Future<bool?> _intro(BuildContext context, Player player, int world, List<Species> ladder) {
   final n = ladder.length, best = player.gauntletBest[world] ?? 0;
+  final sea = Player.worldNames[world.clamp(0, Player.worldNames.length - 1)];
   // Tout ce que rapporte le défilé mené jusqu'au bout.
   final all = <String, num>{};
   for (final (i, boss) in ladder.indexed) {
@@ -153,12 +158,12 @@ Future<bool?> _intro(BuildContext context, Player player, int world, List<Specie
           style: _soft),
       const SizedBox(height: 8),
       Text(
-          tr('Chaque boss battu paie, à chaque fois. Plus il est loin, plus il paie.',
-              'Every boss you beat pays, every time. The further it is, the more it pays.'),
+          tr('Chaque boss battu paie tout de suite, à chaque fois, dans la bourse de $sea. Plus il est loin, plus il paie.',
+              'Every boss you beat pays right away, every time, into the purse of $sea. The further it is, the more it pays.'),
           textAlign: TextAlign.center,
           style: const TextStyle(color: Sea.ink, fontSize: 14, fontWeight: FontWeight.w900)),
       const SizedBox(height: 10),
-      Text(tr('Jusqu\'au bout :', 'All the way:'), style: _soft),
+      Text(tr('Total cumulé jusqu\'au bout :', 'Cumulative total all the way:'), style: _soft),
       const SizedBox(height: 4),
       _Gains(all),
       const SizedBox(height: 14),
@@ -168,65 +173,117 @@ Future<bool?> _intro(BuildContext context, Player player, int world, List<Specie
   );
 }
 
-Future<_Boon?> _pickBoon(BuildContext context, List<_Boon> boons, int wins, Species next, Map<String, num> won, Map<String, num> prize) =>
-    showDialog<_Boon>(
-      context: context,
-      barrierDismissible: false,
-      // La touche retour n'arrête pas le défilé par mégarde.
-      builder: (d) => PopScope(
-        canPop: false,
-        child: _panel([
-          Text(tr('$wins boss vaincu${wins > 1 ? 's' : ''} !', '$wins boss${wins > 1 ? 'es' : ''} down!'), style: _title),
-          const SizedBox(height: 6),
-          _Gains(won),
-          const SizedBox(height: 10),
-          Text(tr('Au suivant : ${next.name}', 'Next: ${next.name}'), textAlign: TextAlign.center, style: _soft),
-          FishIcon(species: next, size: 100),
-          _Gains(prize, size: 22),
-          const SizedBox(height: 10),
-          for (final (i, b) in boons.indexed)
-            GestureDetector(
-              onTap: () {
-                Feel.select();
-                Navigator.pop(d, b);
-              },
-              child: Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(10),
-                decoration: Sea.row(i),
-                child: Row(children: [
-                  GameIcon(b.icon, size: 40),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(b.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15.5)),
-                      Text(b.text, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13)),
-                    ]),
-                  ),
-                ]),
+Future<_Boon?> _pickBoon(
+  BuildContext context,
+  int world,
+  List<_Boon> boons,
+  int wins,
+  Species next,
+  Map<String, num> last,
+  Map<String, num> won,
+  Map<String, num> prize,
+) {
+  final sea = Player.worldNames[world.clamp(0, Player.worldNames.length - 1)];
+  return showDialog<_Boon>(
+    context: context,
+    barrierDismissible: false,
+    // La touche retour n'arrête pas le défilé par mégarde.
+    builder: (d) => PopScope(
+      canPop: false,
+      child: _panel([
+        Text(tr('$wins boss vaincu${wins > 1 ? 's' : ''} !', '$wins boss${wins > 1 ? 'es' : ''} down!'), style: _title),
+        const SizedBox(height: 6),
+        _Gains(last),
+        const SizedBox(height: 4),
+        Text(
+          wins > 1 ? tr('Déjà crédité ($sea) : total ci-dessous', 'Already credited ($sea): total below') : tr('Déjà crédité dans la bourse de $sea', 'Already credited to the purse of $sea'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Sea.inkSoft, fontSize: 12.5, fontWeight: FontWeight.w700),
+        ),
+        if (wins > 1) ...[
+          const SizedBox(height: 4),
+          _Gains(won, size: 20),
+        ],
+        const SizedBox(height: 10),
+        Text(tr('Au suivant : ${next.name}', 'Next: ${next.name}'), textAlign: TextAlign.center, style: _soft),
+        FishIcon(species: next, size: 100),
+        _Gains(prize, size: 22),
+        const SizedBox(height: 10),
+        for (final (i, b) in boons.indexed)
+          GestureDetector(
+            onTap: () {
+              Feel.select();
+              Navigator.pop(d, b);
+            },
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: Sea.row(i),
+              child: Row(children: [
+                GameIcon(b.icon, size: 40),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(b.label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w900, fontSize: 15.5)),
+                    Text(b.text, style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13)),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+        TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Arrêter là', 'Stop here'), style: const TextStyle(color: Sea.inkSoft))),
+      ]),
+    ),
+  );
+}
+
+Future<void> _end(
+  BuildContext context,
+  int world,
+  int wins,
+  int all,
+  Map<String, num> gains, {
+  required double goldBefore,
+  required double goldAfter,
+  required bool otherSea,
+}) {
+  final sea = Player.worldNames[world.clamp(0, Player.worldNames.length - 1)];
+  return showDialog<void>(
+    context: context,
+    builder: (d) => _panel([
+      Text(wins == all ? tr('Défilé terminé !', 'Gauntlet cleared!') : tr('Fin du défilé', 'End of the gauntlet'), style: _title),
+      const SizedBox(height: 8),
+      Text('$wins/$all', style: const TextStyle(color: Sea.ink, fontSize: 40, fontWeight: FontWeight.w900)),
+      if (gains.isNotEmpty) ...[
+        Text(tr('Ton butin (déjà crédité)', 'Your loot (already credited)'), style: _soft),
+        const SizedBox(height: 8),
+        TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0.65, end: 1.0),
+          duration: const Duration(milliseconds: 520),
+          curve: Curves.elasticOut,
+          builder: (_, s, child) => Transform.scale(scale: s, child: child),
+          child: _Gains(gains, size: 32),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: Sea.row(0, rare: otherSea),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const GameIcon('coin', size: 22),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                tr('Bourse de $sea : ${shortNumber(goldBefore)} → ${shortNumber(goldAfter)}',
+                    '$sea purse: ${shortNumber(goldBefore)} → ${shortNumber(goldAfter)}'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: otherSea ? Sea.coralShadow : Sea.ink, fontWeight: FontWeight.w800, fontSize: 13.5),
               ),
             ),
-          TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Arrêter là', 'Stop here'), style: const TextStyle(color: Sea.inkSoft))),
-        ]),
-      ),
-    );
-
-Future<void> _end(BuildContext context, int wins, int all, Map<String, num> gains, {required bool otherSea}) => showDialog<void>(
-      context: context,
-      builder: (d) => _panel([
-        Text(wins == all ? tr('Défilé terminé !', 'Gauntlet cleared!') : tr('Fin du défilé', 'End of the gauntlet'), style: _title),
-        const SizedBox(height: 8),
-        Text('$wins/$all', style: const TextStyle(color: Sea.ink, fontSize: 40, fontWeight: FontWeight.w900)),
-        if (gains.isNotEmpty) ...[
-          Text(tr('Ton butin', 'Your loot'), style: _soft),
-          const SizedBox(height: 8),
-          _Gains(gains, size: 32),
-          if (otherSea) ...[
-            const SizedBox(height: 6),
-            Text(tr('L\'or est dans la bourse de cette mer.', 'The gold is in that sea\'s purse.'), textAlign: TextAlign.center, style: _soft),
-          ],
-        ],
-        const SizedBox(height: 14),
-        RopeButton(label: tr('Continuer', 'Continue'), width: 200, height: 52, fontSize: 18, onTap: () => Navigator.pop(d)),
-      ]),
-    );
+          ]),
+        ),
+      ],
+      const SizedBox(height: 14),
+      RopeButton(label: tr('Continuer', 'Continue'), width: 200, height: 52, fontSize: 18, onTap: () => Navigator.pop(d)),
+    ]),
+  );
+}

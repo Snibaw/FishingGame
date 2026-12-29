@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../lang.dart';
+import '../data/bubble.dart';
 import '../data/fleet.dart';
 import '../data/endgame.dart';
 import '../game/feel.dart';
@@ -38,6 +39,10 @@ Future<void> showStatsSheet(BuildContext context, Player player, {int tab = 0}) 
 String _x(double m) => '×${m >= 100 ? shortNumber(m) : m.toStringAsFixed(2).dec}';
 String _pct(double p) => '+${p.round()}$pct';
 String _sec(double s) => '${s.toStringAsFixed(s % 1 == 0 ? 0 : 1).dec} s';
+String _prob(double p) {
+  final v = p * 100;
+  return '${v.toStringAsFixed(v >= 10 ? 1 : 2).dec}$pct';
+}
 
 List<Widget> _bonuses(Player p) {
   final st = p.prepareDive();
@@ -89,6 +94,35 @@ List<Widget> _bonuses(Player p) {
       if (cb.bossPearls > 0) (tr('Perles par boss', 'Pearls per boss'), '+${cb.bossPearls}'),
       (tr('Choix par tirage', 'Choices per draw'), '${3 + fx.extraChoices + cb.extraChoices}'),
     ]),
+    _BubbleBlock(
+      tr('Probabilités des bulles', 'Bubble odds'),
+      [
+        for (final (i, tier) in bubbleTiers.indexed)
+          (
+            tier.color,
+            tier.name.text,
+            '${_prob(bubbleProb(i, boost: fx.epicBoost, pityMax: fx.pityMax))} (1/${bubbleOdds(i, boost: fx.epicBoost, pityMax: fx.pityMax)})',
+          ),
+        if (fx.epicBoost > 1) (null, Mascot.ophthalmosaure.label, tr('Épique+ ${_x(fx.epicBoost)}', 'Epic+ ${_x(fx.epicBoost)}')),
+        (
+          null,
+          tr('Épique+ garanti après', 'Guaranteed Epic+ after'),
+          tr('${fx.pityMax} bulles (${p.bubblePity}/${fx.pityMax})', '${fx.pityMax} bubbles (${p.bubblePity}/${fx.pityMax})'),
+        ),
+      ],
+    ),
+    if (fx.twinBoost > 0)
+      _BubbleBlock(
+        tr('Avec Ligne jumelle (quitte ou double)', 'With Twin Line (double or nothing)'),
+        [
+          for (final (i, tier) in bubbleTiers.indexed)
+            (
+              tier.color,
+              tier.name.text,
+              '${_prob(bubbleProb(i, boost: fx.epicBoost * fx.twinBoost, pityMax: fx.pityMax))} (1/${bubbleOdds(i, boost: fx.epicBoost * fx.twinBoost, pityMax: fx.pityMax)})',
+            ),
+        ],
+      ),
   ];
 }
 
@@ -104,6 +138,14 @@ List<Widget> _journey(Player p) => [
         (tr('Victoires', 'Wins'), shortNumber(p.bossWins)),
         if (p.wanderersBeaten > 0) (tr('Boss errants', 'Roaming bosses'), '${p.wanderersBeaten}'),
       ]),
+      _BubbleBlock(
+        tr('Bulles de boss obtenues', 'Boss bubbles obtained'),
+        [
+          for (final (i, tier) in bubbleTiers.indexed)
+            (tier.color, tier.name.text, shortNumber(p.bubbleCounts[i])),
+          (null, tr('Total', 'Total'), shortNumber(p.totalBubbles)),
+        ],
+      ),
       _Block(tr('Progression', 'Progress'), [
         ('Ascensions', '${p.ascensions}'),
         (tr('Meilleur niveau d\'ascension', 'Highest ascension level'), p.bestAscensionLevel > 0 ? '${p.bestAscensionLevel}' : tr('Aucune', 'None')),
@@ -199,6 +241,15 @@ class _Block extends StatelessWidget {
   final List<(String, String)> rows;
 
   @override
+  Widget build(BuildContext context) => _BubbleBlock(title, [for (final (l, v) in rows) (null, l, v)]);
+}
+
+class _BubbleBlock extends StatelessWidget {
+  const _BubbleBlock(this.title, this.rows);
+  final String title;
+  final List<(Color?, String, String)> rows;
+
+  @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -210,16 +261,28 @@ class _Block extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             decoration: Sea.row(0),
             child: Column(children: [
-              for (final (i, (label, v)) in rows.indexed)
+              for (final (i, (dot, label, v)) in rows.indexed)
                 Container(
                   padding: const EdgeInsets.symmetric(vertical: 7),
                   decoration: BoxDecoration(
                       border: i == rows.length - 1 ? null : const Border(bottom: BorderSide(color: Sea.rowABorder, width: 1.5))),
                   child: Row(children: [
+                    if (dot != null) ...[
+                      Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: dot,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Sea.ink.withValues(alpha: 0.3), width: 1.2),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
                     Expanded(child: Text(label, style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w700, fontSize: 14))),
                     const SizedBox(width: 10),
                     ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 170),
+                      constraints: const BoxConstraints(maxWidth: 185),
                       child: Text(v, textAlign: TextAlign.right, style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w900, fontSize: 14.5)),
                     ),
                   ]),

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:fishing_evolved/data/bubble.dart';
 import 'package:fishing_evolved/data/cards.dart';
 import 'package:fishing_evolved/data/daily.dart';
 import 'package:fishing_evolved/data/endgame.dart';
@@ -584,5 +585,41 @@ void main() {
     expect(p.buyAquariumDecor(), isFalse);
     expect(p.aquariumDecorUsesActive, 1);
     expect(p.aquariumDecorRemaining > Duration.zero, isTrue);
+  });
+
+  test('bulles : probabilités normalisées, boost compagnon et compteurs sauvegardés', () async {
+    SharedPreferences.setMockInitialValues({});
+    final baseSum = List.generate(bubbleTiers.length, (i) => bubbleProb(i)).reduce((a, b) => a + b);
+    expect(baseSum, closeTo(1.0, 1e-9));
+
+    final boostSum = List.generate(bubbleTiers.length, (i) => bubbleProb(i, boost: 1.8, pityMax: 6)).reduce((a, b) => a + b);
+    expect(boostSum, closeTo(1.0, 1e-9));
+
+    // Le compagnon (boost > 1, pityMax plus court) augmente la probabilité d'Épique et mieux.
+    expect(bubbleProb(bubbleTiers.length - 1, boost: 1.8, pityMax: 6), greaterThan(bubbleProb(bubbleTiers.length - 1)));
+    expect(bubbleOdds(0), greaterThan(0));
+
+    final p = Player();
+    p.noteBubble(0);
+    p.noteBubble(3);
+    p.noteBubble(bubbleTiers.length - 1);
+    expect(p.bubbleCounts[0], 1);
+    expect(p.bubbleCounts[3], 1);
+    expect(p.bubbleCounts[bubbleTiers.length - 1], 1);
+    expect(p.totalBubbles, 3);
+    expect(p.abyssBubbles, 1);
+
+    final saved = p.exportSave();
+    final r = Player();
+    expect(await r.importSave(saved), isTrue);
+    expect(r.bubbleCounts, p.bubbleCounts);
+    expect(r.totalBubbles, 3);
+
+    // Ancienne sauvegarde sans bubbleCounts : récupère au moins abyssBubbles.
+    final legacy = Player()..abyssBubbles = 4;
+    final legacyJson = legacy.exportSave().replaceAll(RegExp(r',"bubbleCounts":\[[^\]]*\]'), '');
+    final r2 = Player();
+    expect(await r2.importSave(legacyJson), isTrue);
+    expect(r2.bubbleCounts[bubbleTiers.length - 1], 4);
   });
 }

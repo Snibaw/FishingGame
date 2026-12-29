@@ -48,9 +48,9 @@ int rollBubble(Random rng, {int pity = 0, double boost = 1, int pityMax = bubble
   return first;
 }
 
-/// Le N de « 1 chance sur N » : la part des bulles qui tombent pile sur [tier], sur la durée, garantie comprise.
-/// [boost] : celui du tirage (quitte ou double). Arrondi à deux chiffres au-delà de 100.
-int bubbleOdds(int tier, {double boost = 1, int pityMax = bubblePityMax}) {
+/// Probabilité réelle (0 à 1) de tomber pile sur [tier], sur la durée, garantie comprise.
+/// [boost] : multiplicateur appliqué aux rangs Épique et mieux (compagnon Ophthalmosaure, quitte ou double).
+double bubbleProb(int tier, {double boost = 1, int pityMax = bubblePityMax}) {
   double weight(int i) => bubbleTiers[i].chance * (i >= bubbleEpic ? boost : 1);
   var total = 0.0, big = 0.0;
   for (var i = 0; i < bubbleTiers.length; i++) {
@@ -64,8 +64,13 @@ int bubbleOdds(int tier, {double boost = 1, int pityMax = bubblePityMax}) {
     runs += run;
   }
   final forced = run / runs;
-  final p = (1 - forced) * weight(tier) / total + (tier >= bubbleEpic ? forced * weight(tier) / big : 0);
-  final n = 1 / p;
+  return (1 - forced) * weight(tier) / total + (tier >= bubbleEpic ? forced * weight(tier) / big : 0);
+}
+
+/// Le N de « 1 chance sur N » : la part des bulles qui tombent pile sur [tier], sur la durée, garantie comprise.
+/// [boost] : celui du tirage (quitte ou double). Arrondi à deux chiffres au-delà de 100.
+int bubbleOdds(int tier, {double boost = 1, int pityMax = bubblePityMax}) {
+  final n = 1 / bubbleProb(tier, boost: boost, pityMax: pityMax);
   return n < 100 ? n.round() : (n / 10).round() * 10;
 }
 
