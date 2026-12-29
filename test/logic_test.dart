@@ -263,7 +263,7 @@ void main() {
     expect(p.canBuyBoat(boatType), isTrue);
     p.buyBoat(boatType, twoHoursAgo);
     expect(p.gold0, 100);
-    expect(p.gold2, 500000 - boatType.price);
+    expect(p.gold2, 500000 - p.boatCost(boatType));
 
     final goldBefore = p.gold2;
     final haul = p.collectBoat(p.fleet[boatType]!);
