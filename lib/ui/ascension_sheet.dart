@@ -464,7 +464,11 @@ class _Ranks extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
         padding: const EdgeInsets.only(bottom: 4, left: 2),
-        child: Text(tr('Niveaux requis', 'Required levels'),
+        child: Text(
+            tr(
+              'Niveaux requis (${oath.gain.replaceFirst("d'", '').replaceFirst('of ', '')})',
+              'Required levels (${oath.gain.replaceFirst("d'", '').replaceFirst('of ', '')})',
+            ),
             style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 11)),
       ),
       Row(children: [
@@ -538,6 +542,9 @@ class _CurrentOath extends StatelessWidget {
     final rank = player.oathRankOf(oath), reached = Oath.rankAt(player.level);
     final next = max(rank, reached);
     final maxed = player.oathMaxed(oath);
+    final currentBonus = player.oathBonus(oath);
+    final reachedBonus = reached > rank ? player.oathBonusAt(oath, reached) : currentBonus;
+    final nextGain = next < Oath.maxRank ? player.oathBonusAt(oath, next + 1) - player.oathBonusAt(oath, next) : 0;
     return Container(
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.all(12),
@@ -551,12 +558,26 @@ class _CurrentOath extends StatelessWidget {
               child: Text(tr('Abandonner', 'Give up'), style: TextStyle(color: Sea.coralShadow, fontWeight: FontWeight.w800)),
             ),
           ]),
+          if (currentBonus > 0 && !maxed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Text(
+                tr('Bonus acquis : +$currentBonus${oath.unit} ${oath.gain}', 'Earned bonus: +$currentBonus${oath.unit} ${oath.gain}'),
+                style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 12.5),
+              ),
+            ),
           Text(
               !maxed && reached > rank
-                  ? tr('Rang ${Oath.rankNames[reached - 1]} gagné si tu fais l\'ascension maintenant.', 'Rank ${Oath.rankNames[reached - 1]} earned if you ascend now.')
+                  ? tr(
+                      'Rang ${Oath.rankNames[reached - 1]} gagné si tu fais l\'ascension maintenant : +$reachedBonus${oath.unit} ${oath.gain} au total.',
+                      'Rank ${Oath.rankNames[reached - 1]} earned if you ascend now: +$reachedBonus${oath.unit} ${oath.gain} total.',
+                    )
                   : !maxed && next < Oath.maxRank
-                      ? tr('Rang ${Oath.rankNames[next]} au niveau ${Oath.rankLevels[next]}.', 'Rank ${Oath.rankNames[next]} at level ${Oath.rankLevels[next]}.')
-                      : tr('Maximum atteint : +${player.oathBonus(oath)}${oath.unit} ${oath.gain}, acquis pour toujours. Il n\'y a plus rien à gagner, tu peux abandonner sans rien perdre.', 'Maxed out: +${player.oathBonus(oath)}${oath.unit} ${oath.gain}, yours forever. Nothing left to earn, you can give up without losing anything.'),
+                      ? tr(
+                          'Rang ${Oath.rankNames[next]} au niveau ${Oath.rankLevels[next]} : +$nextGain${oath.unit} ${oath.gain}.',
+                          'Rank ${Oath.rankNames[next]} at level ${Oath.rankLevels[next]}: +$nextGain${oath.unit} ${oath.gain}.',
+                        )
+                      : tr('Maximum atteint : +$currentBonus${oath.unit} ${oath.gain}, acquis pour toujours. Il n\'y a plus rien à gagner, tu peux abandonner sans rien perdre.', 'Maxed out: +$currentBonus${oath.unit} ${oath.gain}, yours forever. Nothing left to earn, you can give up without losing anything.'),
               style: const TextStyle(color: _gain, fontWeight: FontWeight.w800, fontSize: 13.5)),
           const SizedBox(height: 8),
           _Ranks(player: player, oath: oath, reached: reached),

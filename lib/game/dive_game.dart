@@ -1552,6 +1552,15 @@ class DiveGame extends FlameGame {
     // Pendant l'arrivée de la prise, elle ne s'efface pas : elle reste lisible jusqu'au bout.
     if (_mastery != null && (_masteryTime = min(_masteryTime + dt, _landing ? _masteryShow - 0.3 : double.infinity)) > _masteryShow) _mastery = null;
     if (zoneFade >= 0) zoneFade = zoneFade > 4 ? -1 : zoneFade + dt;
+    final nowEclipse = phase == DivePhase.descending && _boss == null && _fastDropT >= _fastDropDur && _inEclipse;
+    if (nowEclipse && !_wasInEclipse) {
+      _showBanner(tr('Éclipse ! Valeur ×2', 'Eclipse! Value ×2'), 1.8, const Color(0xFFB388FF));
+      Feel.light();
+    }
+    _wasInEclipse = nowEclipse;
+    final eclipseTarget = (phase == DivePhase.descending && _inEclipse) ? 1.0 : 0.0;
+    _eclipseFade += (eclipseTarget - _eclipseFade) * min(1.0, dt * 3.0);
+    if (eclipseTarget == 0 && _eclipseFade < 0.005) _eclipseFade = 0;
 
     switch (phase) {
       case DivePhase.descending:
@@ -2539,11 +2548,22 @@ class DiveGame extends FlameGame {
   /// Mer d'éclipse : 5 s de lumière, puis le noir, plus long avec le Prisme astral.
   /// Un poisson accroché dans le noir vaut le double.
   late final double _eclipseShift = rng.nextDouble() * 5;
+  bool _wasInEclipse = false;
+  double _eclipseFade = 0;
+
+  double get _eclipseLen => 5 * stats.astralWindow;
+  double get _eclipseCycle => 5 + _eclipseLen;
 
   bool get _inEclipse {
     if (realm != 3 || zone.hazard != Hazard.eclipse) return false;
     // La première éclipse n'arrive pas toujours au même moment.
-    return (clock + _eclipseShift) % (5 + 5 * stats.astralWindow) >= 5;
+    return (clock + _eclipseShift) % _eclipseCycle >= 5;
+  }
+
+  /// Secondes restantes dans l'éclipse en cours (0 hors éclipse).
+  double get _eclipseLeft {
+    if (!_inEclipse) return 0;
+    return max(0.0, _eclipseCycle - ((clock + _eclipseShift) % _eclipseCycle));
   }
 
   /// Un météore vient d'être frôlé (carte Comète dorée) : le prochain poisson accroché vaut plus.
@@ -4405,13 +4425,20 @@ class DiveGame extends FlameGame {
     canvas.restore();
 
     // Obscurité : dégradé radial direct percé autour de l'hameçon (sans saveLayer plein écran).
+    final inEclipseZone = realm == 3 && zone.hazard == Hazard.eclipse;
     var baseDark = _darknessAt(hookY / ppm);
+    if (inEclipseZone && !stats.curses.contains('nuitNoire')) {
+      // Hors éclipse, la zone reste lisible pour que la plongée dans le noir se voie nettement.
+      final calmDark = min(baseDark, 0.56);
+      baseDark = calmDark + (0.94 - calmDark) * _eclipseFade;
+    }
     if (stats.curses.contains('nuitNoire')) baseDark = max(0.88, baseDark);
-    if (_inEclipse) baseDark = max(0.72, baseDark);
     final dark = baseDark * (_powerOn('sonar_flash') ? 0.15 : 1);
     if (dark > 0.02) {
       final hookScreen = Offset(hookX, hookY - camY);
-      final r = hookY / ppm >= abyssDepth ? stats.lightRadius * 0.6 : stats.lightRadius * (_inEclipse ? 1 + stats.cards.eclipseLight : 1);
+      final r = hookY / ppm >= abyssDepth
+          ? stats.lightRadius * 0.6
+          : stats.lightRadius * (1 + stats.cards.eclipseLight * _eclipseFade);
       canvas.drawRect(
         screen,
         Paint()
@@ -4428,6 +4455,24 @@ class DiveGame extends FlameGame {
           ),
       );
       _drawLanternLight(canvas, hookScreen, r * 1.6, dark);
+      if (_eclipseFade > 0.02 && inEclipseZone) {
+        final pulse = 0.88 + 0.12 * sin(clock * 4);
+        canvas.drawRect(
+          screen,
+          Paint()
+            ..shader = Gradient.radial(
+              Offset(w / 2, h * 0.45),
+              max(w, h) * 0.72,
+              [
+                const Color(0x00000000),
+                Color.fromRGBO(94, 42, 178, 0.16 * _eclipseFade * pulse),
+                Color.fromRGBO(255, 209, 102, 0.20 * _eclipseFade * pulse),
+                Color.fromRGBO(38, 12, 72, 0.34 * _eclipseFade),
+              ],
+              const [0.42, 0.74, 0.88, 1.0],
+            ),
+        );
+      }
       // Plancton lumineux qui flotte dans le noir.
       final cell = 46.0;
       final first = (camY / cell).floor();
@@ -5069,8 +5114,63 @@ class DiveGame extends FlameGame {
           Paint()..color = Color.fromRGBO(220, 245, 250, 0.6 * a)..strokeWidth = 1.5);
     }
     if (bannerTime > 0 && _rageIn <= 0 && banner != null && _bubble < 0) _drawBanner(canvas, w, phase == DivePhase.reeling ? 250 : h * 0.2);
+    if (phase == DivePhase.descending && _boss == null && _eclipseFade > 0.04 && realm == 3 && zone.hazard == Hazard.eclipse) {
+      _drawEclipseBadge(canvas, w);
+    }
     if (_seaTuto != null && phase == DivePhase.descending) _drawSeaTuto(canvas, w, h);
     if (_alertT >= 0 && phase == DivePhase.descending) _drawAlert(canvas, w, h);
+  }
+
+  /// Pastille compacte d'éclipse : lune éclipsée avec couronne dorée, « ×2 » et barre du temps restant.
+  void _drawEclipseBadge(Canvas canvas, double w) {
+    final a = _eclipseFade.clamp(0.0, 1.0);
+    final pill = Rect.fromLTWH(w - 134, 110, 120, 29);
+    final rr = RRect.fromRectAndRadius(pill, const Radius.circular(14.5));
+    canvas.drawRRect(rr.shift(const Offset(0, 2)), Paint()..color = Color.fromRGBO(0, 0, 0, 0.32 * a));
+    canvas.drawRRect(rr, Paint()..color = Color.fromRGBO(24, 13, 52, 0.88 * a));
+    canvas.drawRRect(
+      rr.deflate(1),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8
+        ..color = Color.lerp(const Color(0xFFB388FF), const Color(0xFFFFD166), 0.5 + 0.5 * sin(clock * 5))!.withValues(alpha: 0.9 * a),
+    );
+    // Petite lune éclipsée entourée d'une couronne dorée.
+    final mc = Offset(pill.left + 16, pill.top + 12.5);
+    canvas.drawCircle(
+      mc,
+      9,
+      Paint()
+        ..color = Color.fromRGBO(255, 209, 102, 0.42 * a)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+    );
+    canvas.drawCircle(mc, 6.2, Paint()..color = Color.fromRGBO(255, 214, 112, 0.95 * a));
+    canvas.drawCircle(mc.translate(-2.0, -0.6), 5.6, Paint()..color = Color.fromRGBO(20, 11, 44, a));
+    // Libellé compact.
+    _text(
+      canvas,
+      tr('Éclipse ×2', 'Eclipse ×2'),
+      Offset(pill.left + 29, pill.top + 4.5),
+      size: 11.5,
+      bold: true,
+      color: Color.fromRGBO(255, 224, 130, a),
+    );
+    // Barre de compte à rebours intégrée en bas de la pastille.
+    final ratio = _eclipseLen > 0 ? (_eclipseLeft / _eclipseLen).clamp(0.0, 1.0) : 0.0;
+    final bar = Rect.fromLTWH(pill.left + 29, pill.bottom - 7.5, pill.width - 39, 3.8);
+    canvas.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(2)), Paint()..color = Color.fromRGBO(255, 255, 255, 0.16 * a));
+    if (ratio > 0) {
+      final fill = Rect.fromLTWH(bar.left, bar.top, bar.width * ratio, bar.height);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(fill, const Radius.circular(2)),
+        Paint()
+          ..shader = Gradient.linear(
+            bar.centerLeft,
+            bar.centerRight,
+            [Color.fromRGBO(179, 136, 255, a), Color.fromRGBO(255, 209, 102, a)],
+          ),
+      );
+    }
   }
 
   /// Le requin squelette géant : l'écran s'assombrit, le monstre traverse de la tête à la queue et avale l'hameçon.
