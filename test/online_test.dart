@@ -61,7 +61,7 @@ class FakeServer {
   /// Un autre appareil a joué.
   void elsewhere(int gold) {
     final p = Player()
-      ..gold0 = gold
+      ..gold0 = gold.toDouble()
       ..dives = 50;
     save = {...?save, 'rev': (save?['rev'] as int? ?? 0) + 1, 'fmt': Player.saveFormat, 'push': 'autre', 'data': p.exportSave(), 'level': 1, 'gold': gold, 'ascensions': 0, 'at': 1, 'device': 'Autre'};
   }
@@ -88,7 +88,7 @@ void main() {
 
   void play(int gold) {
     player
-      ..gold0 = gold
+      ..gold0 = gold.toDouble()
       ..dives += 1
       ..registerDive();
   }
@@ -223,7 +223,7 @@ void main() {
   Player rich() {
     final p = Player()
       ..xp = 5000000
-      ..gold0 = 8999999999999999999
+      ..gold0 = 9e18
       ..scales = 100000
       ..pearls = 5000
       ..ascensions = 3
