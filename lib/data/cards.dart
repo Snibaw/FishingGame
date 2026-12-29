@@ -253,6 +253,12 @@ const List<CardDef> allCards = [
     Tr('Dans le filet, chaque poisson a 25 % de chance de recevoir une mutation et 25 % de chance de recevoir une variante, s\'il n\'en a pas déjà.', 'In the net, each fish has a 25% chance to gain a mutation and a 25% chance to gain a variant, if it has none yet.'),
   ], v: [0, 25, 25], w: [0, 0, 25], minAscension: 20),
 
+  // Carte mythique d'ascension 30 : pendant 10 s, toutes les variantes/mutations des poissons sont des nouveautés.
+  CardDef('eclat_inedit', Tr('Éclat inédit', 'Unseen Gleam'), CardFamily.pouvoir, CardRarity.mythique,
+      Tr('Pendant {v} s, toutes les variantes et mutations sur les espèces sont nouvelles (non encore découvertes).',
+          'For {v} s, every variant and mutation on species is a new one you have not discovered yet.'),
+      v: [10, 12, 15], uses: [1, 1, 2], delay: 75, minAscension: 30),
+
   // --- Marins : pêche de la flotte ---
   CardDef('marin_mousse', Tr('Le mousse', 'The Cabin Boy'), CardFamily.marin, CardRarity.commune,
       Tr('Embarqué sur un bateau : +{v} % de poissons par heure.', 'Aboard a boat: +{v}% fish per hour.'), v: [50, 70, 90, 100, 110]),
@@ -532,7 +538,7 @@ enum CardGoal {
   }),
   boss(Tr.same('Boss'), {'seconde_chance', 'trophee_boss', 'chasseur_boss', 'evolution_legendaire', 'ecaille_braise', 'jumeau'}),
   variantes(Tr('Variantes', 'Variants'), {
-    'oeil_shiny', 'chance_shiny', 'mutagene', 'cocon_mutant', 'cocon_taille', 'ame_cosmos', 'sonar', 'naturaliste', 'appat_dore',
+    'oeil_shiny', 'chance_shiny', 'mutagene', 'cocon_mutant', 'cocon_taille', 'ame_cosmos', 'sonar', 'naturaliste', 'appat_dore', 'eclat_inedit',
   }),
   ecailles(Tr('Écailles et perles', 'Scales and pearls'), {
     'collectionneur', 'ecailleur', 'perlier', 'coffre_ecailles', 'coffre_chanceux', 'nez_tresor', 'aimant', 'chasseur_tresors', //
@@ -847,6 +853,7 @@ class CardEffects {
 
   /// Variantes déjà attrapées, sous la forme « espèce:variante ».
   Set<String> knownVariants = const {};
+  Set<String> knownMutations = const {};
 
   /// Prises déjà faites par espèce, pour la maîtrise (null : canne prêtée, pas de maîtrise en plongée).
   Map<String, int>? catchCounts;

@@ -127,6 +127,26 @@ final _cache = <int, List<RoadReward>>{};
 /// Les tirages de [cardMilestones], eux, reviennent à chaque ascension : ils ne sont pas ici.
 List<RoadReward> roadRewardsAt(int level) => _cache[level] ??= _rewards(level);
 
+/// Niveaux des grands coffres : espacés de manière exponentielle après le début.
+int _roundChestStep(double raw) {
+  if (raw < 100) return ((raw / 50).round() * 50).clamp(50, 100);
+  if (raw < 500) return (raw / 50).round() * 50;
+  if (raw < 2000) return (raw / 100).round() * 100;
+  return (raw / 500).round() * 500;
+}
+
+bool _isBigChestLevel(int level) {
+  if (level <= 50) return false;
+  var cur = 100;
+  var step = 100.0;
+  while (cur < level) {
+    final inc = _roundChestStep(step);
+    cur += inc;
+    step *= 1.5;
+  }
+  return cur == level;
+}
+
 List<RoadReward> _rewards(int level) {
   if (level < 1) return const [];
   final out = <RoadReward>[...?_early[level]];
@@ -134,8 +154,7 @@ List<RoadReward> _rewards(int level) {
   // et les perles de la route y sont plus petits.
   final late = level > 1000;
   if (level > 50) {
-    final big = level <= 250 ? 50 : 100;
-    if (level % big == 0) {
+    if (_isBigChestLevel(level)) {
       final int pearls = 150 + 50 * min(17, level ~/ 50);
       out.add(RoadReward(RoadGift.chest,
           amount: late ? 2 : 5, scales: late ? 1 : 3, pearls: late ? pearls ~/ 3 : pearls, min: level % 500 == 0 ? CardRarity.legendaire : CardRarity.epique));
@@ -171,9 +190,17 @@ bool onRoad(int level) => roadRewardsAt(level).isNotEmpty || cardMilestones.cont
 
 /// Prochain grand coffre au-dessus de ce niveau.
 int nextBigChest(int level) {
-  var l = level + 1;
-  while (!roadRewardsAt(l).any((r) => r.gift == RoadGift.chest)) {
-    l++;
+  if (level < 25) return 25;
+  if (level < 50) return 50;
+  var cur = 100;
+  var step = 100.0;
+  while (cur <= level) {
+    cur += _roundChestStep(step);
+    step *= 1.5;
   }
-  return l;
+  // Prend en compte les coffres spéciaux d'entrée des mondes engloutis s'ils tombent avant.
+  for (final r in RoadRegion.values) {
+    if (r.sunken && r.from > level && r.from < cur) return r.from;
+  }
+  return cur;
 }

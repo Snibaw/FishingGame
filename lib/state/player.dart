@@ -432,7 +432,7 @@ class Player extends ChangeNotifier {
     return wallet >= bathyscapheGoldCosts[next] &&
         scales >= bathyscapheScaleCosts[next] &&
         pearls >= bathyscaphePearlCosts[next] &&
-        blackNacre >= bathyscapheNacreCosts[next];
+        (bathyscapheNacreCosts[next] <= 0 || blackNacre >= bathyscapheNacreCosts[next]);
   }
 
   bool buyBathyscaphe() {
@@ -451,7 +451,7 @@ class Player extends ChangeNotifier {
     }
     scales -= bathyscapheScaleCosts[next];
     pearls -= bathyscaphePearlCosts[next];
-    blackNacre -= bathyscapheNacreCosts[next];
+    blackNacre = max(0, blackNacre - bathyscapheNacreCosts[next]);
     bathyscapheStage++;
     _changed();
     return true;
@@ -1626,12 +1626,12 @@ class Player extends ChangeNotifier {
       final nMult = 1.0 + constellationBonuses.nacrePct / 100;
       if (c.species.boss) {
         final n = ((c.species.minDepth >= hadalDepth ? 15 : 8) * (apexMode ? 2.5 : 1.0) * nMult * companionNacreMult).round();
-        nacreEarned = max(1, n) * (voie == Voie.marchand ? Voie.merchantNacre : 1) * team;
+        nacreEarned = max(0, max(1, n) * (voie == Voie.marchand ? Voie.merchantNacre : 1) * team);
         blackNacre += nacreEarned;
       } else {
         final chance = (c.species.rarity == Rarity.legendaire ? 0.12 : 0.025) * nMult;
         if (Random().nextDouble() < chance) {
-          nacreEarned = (companionNacreMult * (voie == Voie.marchand ? Voie.merchantNacre : 1) * team).round();
+          nacreEarned = max(0, (companionNacreMult * (voie == Voie.marchand ? Voie.merchantNacre : 1) * team).round());
           blackNacre += nacreEarned;
         }
       }
@@ -2051,6 +2051,22 @@ class Player extends ChangeNotifier {
     return true;
   }
 
+  /// Retire un appât préparé (et décale le 2e emplacement vers le 1er si besoin).
+  void removeBait({bool slot2 = false}) {
+    if (slot2) {
+      if (bait2 == null) return;
+      bait2 = null;
+      bait2Dives = 0;
+    } else {
+      if (bait == null) return;
+      bait = bait2;
+      baitDives = bait2Dives;
+      bait2 = null;
+      bait2Dives = 0;
+    }
+    _changed();
+  }
+
   /// Les appâts actifs sont utilisés : renvoie la liste des appâts de cette plongée.
   List<Bait> useBaits() {
     final used = <Bait>[];
@@ -2191,9 +2207,9 @@ class Player extends ChangeNotifier {
     if (i < 0 || i >= aquariumMaxTanks || aquariumLevels[i] > 0) return false;
     final cost = tankUnlockCost(i);
     final nacre = aquariumNacreCost(i, 0);
-    if (gold < cost || blackNacre < nacre) return false;
+    if (gold < cost || (nacre > 0 && blackNacre < nacre)) return false;
     gold -= cost;
-    blackNacre -= nacre;
+    blackNacre = max(0, blackNacre - nacre);
     aquariumLevels[i] = 1;
     _changed();
     return true;
@@ -2203,9 +2219,9 @@ class Player extends ChangeNotifier {
     if (i < 0 || i >= aquariumMaxTanks || aquariumLevels[i] <= 0 || aquariumLevels[i] >= aquariumMaxLevel) return false;
     final cost = tankUpgradeCost(i);
     final nacre = aquariumNacreCost(i, aquariumLevels[i]);
-    if (gold < cost || blackNacre < nacre) return false;
+    if (gold < cost || (nacre > 0 && blackNacre < nacre)) return false;
     gold -= cost;
-    blackNacre -= nacre;
+    blackNacre = max(0, blackNacre - nacre);
     aquariumLevels[i]++;
     _changed();
     return true;
@@ -2214,7 +2230,8 @@ class Player extends ChangeNotifier {
   /// Un bassin peut être ouvert ou amélioré : la pastille rouge de l'aquarium au port.
   bool get aquariumCanImprove => [for (var i = 0; i < aquariumMaxTanks; i++) i].any((i) {
         final lv = aquariumLevels[i];
-        if (lv >= aquariumMaxLevel || blackNacre < aquariumNacreCost(i, lv)) return false;
+        final nacre = aquariumNacreCost(i, lv);
+        if (lv >= aquariumMaxLevel || (nacre > 0 && blackNacre < nacre)) return false;
         return gold >= (lv == 0 ? tankUnlockCost(i) : tankUpgradeCost(i));
       });
 
@@ -2335,9 +2352,9 @@ class Player extends ChangeNotifier {
     if (lv >= Monument.maxStars) return false;
     final cost = monumentUpgradeCost(m);
     final nacre = monumentUpgradeNacre(m);
-    if (gold < cost || blackNacre < nacre) return false;
+    if (gold < cost || (nacre > 0 && blackNacre < nacre)) return false;
     gold -= cost;
-    blackNacre -= nacre;
+    blackNacre = max(0, blackNacre - nacre);
     monuments.add(m);
     monumentLevels[m] = lv + 1;
     _autoEquip();
@@ -2864,9 +2881,9 @@ class Player extends ChangeNotifier {
     if (lv >= Mascot.maxLevel) return false;
     final cost = mascotCost(m);
     final nacre = mascotNacre(m);
-    if (gold < cost || blackNacre < nacre) return false;
+    if (gold < cost || (nacre > 0 && blackNacre < nacre)) return false;
     gold -= cost;
-    blackNacre -= nacre;
+    blackNacre = max(0, blackNacre - nacre);
     mascotLevels[m] = lv + 1;
     if (!activeMascots.contains(m) && activeMascots.length < maxActiveMascots) {
       activeMascots.add(m);
@@ -3024,6 +3041,15 @@ class Player extends ChangeNotifier {
     return roundNiceScalePrice(p.basePrice + excess * pct);
   }
 
+  /// Réduction progressive sur les achats groupés de paquets : ×10 (-40 %), ×100 (-92 %).
+  /// Ainsi, même les paquets légendaires restent achetables en ×100 malgré l'indexation sur les écailles.
+  static double packBulkDiscount(int n) => n >= 100 ? 0.08 : (n >= 10 ? 0.60 : 1.0);
+
+  int packBundlePrice(CardPack p, int n) {
+    if (n <= 1) return packPrice(p);
+    return roundNiceScalePrice(packPrice(p) * n * packBulkDiscount(n));
+  }
+
   /// Prix d'un appât : base jusqu'à 10 000 écailles, puis +1 % du surplus arrondi au chiffre rond.
   int baitPrice(Bait b) {
     final held = _priceScales;
@@ -3032,10 +3058,10 @@ class Player extends ChangeNotifier {
     return roundNiceScalePrice(b.price + excess * 0.01);
   }
 
-  bool buyCardPack([CardPack p = CardPack.surprise]) {
-    final price = packPrice(p);
-    if (scales < price || !unlocked(Feature.cartes) || !canDrawMoreCards) return false;
-    scales -= price;
+  bool buyCardPack([CardPack p = CardPack.surprise, bool charge = true, int? priceOverride]) {
+    final price = priceOverride ?? packPrice(p);
+    if ((charge && scales < price) || !unlocked(Feature.cartes) || !canDrawMoreCards) return false;
+    if (charge) scales -= price;
     packsBought[p] = (packsBought[p] ?? 0) + 1;
     cardPacksBought++;
     bonusCardPicks++;
@@ -3056,20 +3082,37 @@ class Player extends ChangeNotifier {
 
   /// « Tirer le reste au hasard » après un achat en lot : achète jusqu'à [n] paquets et les ouvre, une carte au
   /// hasard par paquet. [pending] : le premier est déjà payé et attend son choix.
-  /// S'arrête quand il n'y a plus de carte à gagner : rien n'est payé pour rien.
-  ({Map<String, int> got, Set<String> fresh, int scales, int pearls}) buyCardPacks(CardPack p, int n, Random rng, {bool pending = false}) {
+  /// Applique la réduction de lot et rembourse le prorata s'il n'y a plus de carte à gagner.
+  ({Map<String, int> got, Set<String> fresh, int scales, int pearls}) buyCardPacks(CardPack p, int n, Random rng, {bool pending = false, int? budgetOverride}) {
     final got = <String, int>{};
     final owned = {...cards};
     var bonus = 0;
     final pearlsBefore = pearls;
+    final toBuy = pending ? max(0, n - 1) : n;
+    final bundlePrice = budgetOverride ?? (toBuy > 0 ? packBundlePrice(p, toBuy) : 0);
+    final useBundle = toBuy > 0 && unlocked(Feature.cartes) && canDrawMoreCards && (budgetOverride != null || toBuy > 1) && scales >= bundlePrice;
+    var openedNew = 0;
+    if (useBundle) scales -= bundlePrice;
     _batching = true;
-    for (var i = 0; i < n && !nextPickIsStarter && ((pending && i == 0) || buyCardPack(p)); i++) {
+    for (var i = 0; i < n && !nextPickIsStarter; i++) {
+      if (pending && i == 0) {
+        // Le premier paquet est déjà payé et prêt.
+      } else if (useBundle) {
+        if (!buyCardPack(p, false)) break;
+        openedNew++;
+      } else {
+        if (!buyCardPack(p)) break;
+        openedNew++;
+      }
       final choices = drawCardChoice(rng);
       final card = choices.isEmpty ? null : choices[rng.nextInt(choices.length)];
       final before = scales;
       pickCard(card, rng);
       bonus += scales - before;
       if (card != null) got[card.id] = (got[card.id] ?? 0) + (lastPickBonusCopy ? 2 : 1);
+    }
+    if (useBundle && openedNew < toBuy) {
+      scales += (bundlePrice * (toBuy - openedNew) / toBuy).round();
     }
     _batching = false;
     _changed();
@@ -3868,6 +3911,7 @@ class Player extends ChangeNotifier {
   Future<void> _saveQueue = Future.value();
 
   void _changed() {
+    if (blackNacre < 0) blackNacre = 0;
     _syncExchangerRecords();
     _cachedStats = null;
     // Une longue série de changements (tout ouvrir) n'est signalée et enregistrée qu'à la fin.

@@ -106,7 +106,10 @@ class _PacksState extends State<_Packs> {
                   borderRadius: BorderRadius.circular(13),
                   border: Border.all(color: n == q ? Sea.coralShadow : Sea.border, width: 2),
                 ),
-                child: Text('×$q', style: TextStyle(color: n == q ? Colors.white : Sea.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+                child: Text(
+                  q > 1 ? '×$q (-${((1 - Player.packBulkDiscount(q)) * 100).round()}%)' : '×$q',
+                  style: TextStyle(color: n == q ? Colors.white : Sea.ink, fontWeight: FontWeight.w900, fontSize: q > 1 ? 13.5 : 16),
+                ),
               ),
             ),
           ),
@@ -117,8 +120,8 @@ class _PacksState extends State<_Packs> {
         for (final p in widget.packs)
           _PackTile(
             pack: p,
-            price: player.packPrice(p) * n,
-            enabled: player.scales >= player.packPrice(p) * n,
+            price: player.packBundlePrice(p, n),
+            enabled: player.scales >= player.packBundlePrice(p, n),
             onBuy: () {
               Feel.play(Sfx.coffre);
               // Le tirage s'ouvre par-dessus l'échoppe, qui reste ouverte ensuite.

@@ -134,6 +134,11 @@ Future<void> showDiveShareCard(
                     if (name != null && name.isNotEmpty)
                       Text(name, style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w900, fontSize: 12)),
                   ]),
+                  const SizedBox(height: 3),
+                  const Text(
+                    'fishing.snibaw.com',
+                    style: TextStyle(color: Sea.subtitle, fontWeight: FontWeight.w800, fontSize: 10.5),
+                  ),
                 ]),
               ),
             ),
@@ -155,9 +160,11 @@ Future<void> showDiveShareCard(
                           final img = await boundary.toImage(pixelRatio: 2.5);
                           final data = await img.toByteData(format: ui.ImageByteFormat.png);
                           if (data != null) {
-                            final msg = bt != null
-                                ? 'Fishing Evolved · ${depth.round()} m · ${bt.name.text}'
-                                : 'Fishing Evolved · ${depth.round()} m';
+                            final extra = bt != null ? ' (${depth.round()} m, ${bt.name.text})' : ' (${depth.round()} m)';
+                            final msg = tr(
+                              'J\'ai pêché un poisson génial sur fishing.snibaw.com$extra, rejoins-moi !',
+                              'I caught an awesome fish on fishing.snibaw.com$extra, join me!',
+                            );
                             await sharePngBytes(data.buffer.asUint8List(), msg);
                           }
                         }

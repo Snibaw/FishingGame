@@ -114,8 +114,21 @@ enum Bait {
 /// Poisson : ★1 +20 % d'or, ★2 +30 % de chances de mutation, ★3 prise éclair, ★4 prise éclair parfaite,
 /// ★5 chance de variante ×2. Boss (3 étoiles) : ★1 +20 % d'or, ★2 mutation, ★3 +100 % d'XP.
 const fishMasterySteps = [3, 10, 25, 35, 50];
+const uncommonMasterySteps = [2, 8, 18, 28, 40];
+const rareMasterySteps = [2, 6, 12, 20, 28];
+const epicMasterySteps = [1, 4, 8, 13, 18];
+const legendaryMasterySteps = [1, 3, 5, 7, 10];
 const bossMasterySteps = [3, 10, 30];
-List<int> masteryStepsOf(Species s) => s.boss ? bossMasterySteps : fishMasterySteps;
+List<int> masteryStepsOf(Species s) {
+  if (s.boss) return bossMasterySteps;
+  return switch (s.rarity) {
+    Rarity.commun => fishMasterySteps,
+    Rarity.peuCommun => uncommonMasterySteps,
+    Rarity.rare => rareMasterySteps,
+    Rarity.epique => epicMasterySteps,
+    Rarity.legendaire => legendaryMasterySteps,
+  };
+}
 int masteryStars(Species s, int count) => masteryStepsOf(s).where((n) => count >= n).length;
 
 const masteryGoldBonus = 0.2, masteryMutationBonus = 0.3, bossMaxXpBonus = 1.0;

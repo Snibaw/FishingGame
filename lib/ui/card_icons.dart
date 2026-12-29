@@ -205,6 +205,7 @@ const _art = {
   'hamecon_total': 'p_gros_hamecon',
   'quatrieme_choix': 'card',
   'main_doree': 'main_doree',
+  'eclat_inedit': 'variante',
   'deux_mains': 'deux_mains',
   'ligne_jumelle': 'ligne_jumelle',
 };

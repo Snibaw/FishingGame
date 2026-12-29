@@ -131,7 +131,8 @@ class Town {
   double costOf(TownPlace t, TownUpgrade u) => _cap(u.costAt(t.place, t.level(u)) * p.worldCostMult);
   bool canUpgrade(TownPlace t, TownUpgrade u) {
     final lv = t.level(u);
-    return lv < cap && p.gold >= costOf(t, u) && p.pearls >= u.pearlsAt(lv) && p.blackNacre >= u.nacreAt(lv);
+    final nacre = u.nacreAt(lv);
+    return lv < cap && p.gold >= costOf(t, u) && p.pearls >= u.pearlsAt(lv) && (nacre <= 0 || p.blackNacre >= nacre);
   }
 
   void upgrade(TownPlace t, TownUpgrade u, [DateTime? now]) {
@@ -139,7 +140,7 @@ class Town {
     final lv = t.level(u);
     p.gold -= costOf(t, u);
     p.pearls -= u.pearlsAt(lv);
-    p.blackNacre -= u.nacreAt(lv);
+    p.blackNacre = max(0, p.blackNacre - u.nacreAt(lv));
     _keepStored(() => t.levels[u] = lv + 1, now);
     p._changed();
   }

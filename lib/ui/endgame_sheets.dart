@@ -169,11 +169,63 @@ Future<void> showPrepareSheet(BuildContext context, Player player, {required Voi
               decoration: Sea.row(0),
               child: Row(children: [
                 Expanded(
-                  child: Text(
-                      baits.isEmpty
-                          ? tr('Aucun appât prêt', 'No bait ready')
-                          : [for (final (b, n) in baits) n > 1 ? tr('${b.label} ($n plongées)', '${b.label} ($n dives)') : b.label].join('\n'),
-                      style: TextStyle(color: baits.isEmpty ? Sea.inkSoft : Sea.ink, fontWeight: FontWeight.w800, fontSize: 14.5)),
+                  child: baits.isEmpty
+                      ? Text(tr('Aucun appât prêt', 'No bait ready'),
+                          style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800, fontSize: 14.5))
+                      : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          for (var i = 0; i < baits.length; i++)
+                            Row(children: [
+                              Expanded(
+                                child: Text(
+                                  baits[i].$2 > 1
+                                      ? tr('${baits[i].$1.label} (${baits[i].$2} plongées)', '${baits[i].$1.label} (${baits[i].$2} dives)')
+                                      : baits[i].$1.label,
+                                  style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 14.5),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: tr('Supprimer l\'appât', 'Remove bait'),
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                icon: const Icon(Icons.delete_outline_rounded, size: 20, color: Sea.coralShadow),
+                                onPressed: () async {
+                                  Feel.select();
+                                  final label = baits[i].$1.label;
+                                  final slot2 = i == 1;
+                                  final ok = await showDialog<bool>(
+                                    context: ctx,
+                                    builder: (d) => AlertDialog(
+                                      backgroundColor: Sea.cream,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(22),
+                                        side: const BorderSide(color: Sea.border, width: 3),
+                                      ),
+                                      title: Text(tr('Supprimer cet appât ?', 'Remove this bait?'),
+                                          style: const TextStyle(color: Sea.title, fontWeight: FontWeight.w900)),
+                                      content: Text(
+                                        tr('$label sera retiré sans remboursement.',
+                                            '$label will be removed without refund.'),
+                                        style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 14),
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () => Navigator.of(d).pop(false),
+                                          child: Text(tr('Annuler', 'Cancel'), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800)),
+                                        ),
+                                        PopButton(
+                                          style: FilledButton.styleFrom(backgroundColor: Sea.coral, foregroundColor: Colors.white),
+                                          onPressed: () => Navigator.of(d).pop(true),
+                                          child: Text(tr('Supprimer', 'Remove'), style: const TextStyle(fontWeight: FontWeight.w900)),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                  if (ok == true) player.removeBait(slot2: slot2);
+                                },
+                              ),
+                            ]),
+                        ]),
                 ),
                 TextButton(
                   onPressed: () {
@@ -554,7 +606,7 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                               width: double.infinity,
                               child: PopButton(
                                 style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6)),
-                                onPressed: p.gold >= unlockGold && p.blackNacre >= unlockNacre
+                                onPressed: p.gold >= unlockGold && (unlockNacre <= 0 || p.blackNacre >= unlockNacre)
                                     ? () {
                                         Feel.play(Sfx.pieces);
                                         p.unlockTank(i);
@@ -581,7 +633,10 @@ class _AquariumScreenState extends State<_AquariumScreen> with SingleTickerProvi
                               height: 36,
                               width: double.infinity,
                               child: HoldToRepeat(
-                                can: () => p.aquariumLevels[i] < aquariumMaxLevel && p.gold >= p.tankUpgradeCost(i) && p.blackNacre >= aquariumNacreCost(i, p.aquariumLevels[i]),
+                                can: () {
+                                  final n = aquariumNacreCost(i, p.aquariumLevels[i]);
+                                  return p.aquariumLevels[i] < aquariumMaxLevel && p.gold >= p.tankUpgradeCost(i) && (n <= 0 || p.blackNacre >= n);
+                                },
                                 act: () {
                                   Feel.play(Sfx.pieces);
                                   p.upgradeTank(i);
@@ -1730,7 +1785,7 @@ class _CompanionsScreenState extends State<_CompanionsScreen> with TickerProvide
                               label: FittedBox(fit: BoxFit.scaleDown, child: Text(active ? tr('Embarqué', 'Aboard') : tr('Embarquer', 'Take aboard'), style: const TextStyle(fontWeight: FontWeight.w900))),
                             ))),
                           Expanded(key: ValueKey(_view), child: !unlocked ? const SizedBox() : lv >= Mascot.maxLevel ? const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: MaxButton(height: 40)) : Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: HoldToRepeat(
-                              can: () => p.mascotLevel(_view) < Mascot.maxLevel && p.gold >= p.mascotCost(_view) && p.blackNacre >= p.mascotNacre(_view),
+                              can: () => p.mascotLevel(_view) < Mascot.maxLevel && p.gold >= p.mascotCost(_view) && (p.mascotNacre(_view) <= 0 || p.blackNacre >= p.mascotNacre(_view)),
                               act: () {
                                 Feel.play(Sfx.pieces);
                                 final first = p.mascotLevel(_view) == 0;
@@ -2441,7 +2496,7 @@ class _MonumentCard extends StatelessWidget {
     final maxed = lv >= Monument.maxStars;
     final cost = player.monumentUpgradeCost(monument);
     final nacre = player.monumentUpgradeNacre(monument);
-    final canBuy = !maxed && player.gold >= cost && player.blackNacre >= nacre;
+    final canBuy = !maxed && player.gold >= cost && (nacre <= 0 || player.blackNacre >= nacre);
     final tint = switch (monument) {
       Monument.phareOr => const Color(0xFF1E88E5),
       Monument.statueKraken => const Color(0xFF7B1FA2),

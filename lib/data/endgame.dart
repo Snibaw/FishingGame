@@ -1299,6 +1299,7 @@ const Map<String, CardTag> cardTags = {
   'sonar': CardTag.chance,
   'relance': CardTag.chance,
   'main_doree': CardTag.chance,
+  'eclat_inedit': CardTag.chance,
   'funambule': CardTag.furtif,
   'nerfs_acier': CardTag.furtif,
   'second_souffle': CardTag.furtif,

@@ -568,15 +568,21 @@ Future<void> openAllCards(BuildContext context, Player player, Random rng) async
 /// fermer le jeu au milieu ne fait rien perdre. « Tirer le reste au hasard » termine d'un coup.
 Future<void> drawBoughtPacks(BuildContext context, Player player, CardPack pack, int n, Random rng) async {
   player.markSeen(Feature.cartes);
+  final bundle = n > 1 ? player.packBundlePrice(pack, n) : 0;
+  var paid = 0;
   for (var i = 0; i < n && context.mounted; i++) {
-    if (!player.buyCardPack(pack)) {
-      noCardNote(context, tr('Plus de carte à gagner : les paquets restants ne sont pas payés.', 'No card left to win: the remaining packs were not charged.'));
+    final step = n > 1 ? (bundle * (i + 1) / n).round() - paid : null;
+    if (!player.buyCardPack(pack, true, step)) {
+      if (context.mounted) {
+        noCardNote(context, tr('Plus de carte à gagner : les paquets restants ne sont pas payés.', 'No card left to win: the remaining packs were not charged.'));
+      }
       return;
     }
+    paid += step ?? 0;
     var rest = false;
     final card = await showCardDraw(context, player, rng, onOpenAll: () => rest = true, pack: i + 1, packs: n);
     if (rest) {
-      final won = player.buyCardPacks(pack, n - i, rng, pending: true);
+      final won = player.buyCardPacks(pack, n - i, rng, pending: true, budgetOverride: n > 1 ? bundle - paid : null);
       Feel.heavy();
       Feel.play(Sfx.legendaire);
       if (context.mounted) await _overlay<void>(context, _AllOpened(player, won.got, won.fresh, scales: won.scales, pearls: won.pearls));

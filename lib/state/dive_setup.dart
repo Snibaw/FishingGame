@@ -33,6 +33,10 @@ extension DiveSetup on Player {
       for (final e in bestiary.entries)
         for (final v in e.value.variants) '${e.key}:$v',
     };
+    fx.knownMutations = {
+      for (final e in bestiary.entries)
+        for (final m in e.value.mutations) '${e.key}:$m',
+    };
     fx.bossesBeaten = bossesBeaten.toSet();
     fx.bubblePity = bubblePity;
     fx.tensionTutorial = world == 1 && !invertTutoSeen;

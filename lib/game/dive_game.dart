@@ -114,7 +114,7 @@ const Map<String, String> powerArt = {
   'sonar_flash': 'p_sonar_flash', 'bouclier': 'p_bouclier', 'souffle_profond': 'p_souffle_profond', 'repulsif': 'p_repulsif',
   'grappin': 'p_grappin', 'onde_choc': 'p_onde_choc', 'remontee': 'p_remontee', 'turbo': 'p_turbo', 'ralenti': 'p_ralenti',
   'leurre': 'p_leurre', 'gel': 'p_gel', 'appat_dore': 'p_appat_dore', 'pilote_auto': 'pilote_auto', 'jumeau': 'jumeau',
-  'banc_or': 'banc_or', 'coup_de_plomb': 'coup_de_plomb', titanNetId: 'p_filet_titan',
+  'banc_or': 'banc_or', 'coup_de_plomb': 'coup_de_plomb', titanNetId: 'p_filet_titan', 'eclat_inedit': 'variante',
 };
 
 const Map<String, IconData> powerIcons = {
@@ -136,6 +136,7 @@ const Map<String, IconData> powerIcons = {
   'remontee': Icons.north_rounded,
   'gel': Icons.ac_unit_rounded,
   'appat_dore': Icons.star_rounded,
+  'eclat_inedit': Icons.auto_awesome_rounded,
   'jumeau': Icons.content_copy_rounded,
   'banc_or': Icons.auto_awesome_rounded,
   titanNetId: Icons.grid_4x4_rounded,
@@ -936,6 +937,9 @@ class DiveGame extends FlameGame {
   /// Requin géant de la fosse (-1 : pas là), et l'hameçon avalé.
   double _shark = -1;
   bool _hookEaten = false;
+  bool _helpMissed = false;
+  final Set<String> _diveNewVariants = {};
+  final Set<String> _diveNewMutations = {};
 
   /// Ralenti des grosses prises (temps réel restant).
   double _slowMo = 0;
@@ -1241,6 +1245,12 @@ class DiveGame extends FlameGame {
     switch (id) {
       case 'gros_hamecon' || 'turbo' || 'ralenti' || 'pilote_auto' || 'repulsif' || 'sonar_flash' || 'souffle_profond' || 'gel':
         dur = v;
+      case 'eclat_inedit':
+        dur = v;
+        for (final f in fishes) {
+          if (!f.s.boss && !caughtFish.contains(f)) _forceNewTraits(f);
+        }
+        _showBanner(tr('Éclat inédit : nouvelles variantes et mutations !', 'Unseen Gleam: new variants and mutations!'), 2.0, const Color(0xFFFFD54F));
       case 'hamecon_collant':
         dur = 5;
       case 'leurre':
@@ -1721,6 +1731,7 @@ class DiveGame extends FlameGame {
       final f = fishes[i];
       if (!identical(f, hooked) &&
           !caughtFish.contains(f) &&
+          !(stats.helpBoss != null && f.s.boss) &&
           (f.y < camY - 300 || (!f.s.boss && (f.y > camY + size.y * 3 || f.x < -size.x || f.x > size.x * 2)))) {
         fishes.removeAt(i);
         if (f.s.id == platformSpecies) {
@@ -1806,7 +1817,12 @@ class DiveGame extends FlameGame {
         flash = 0.65;
         Feel.heavy();
         Feel.play(Sfx.echappe);
-        _showBanner(caught ? tr('Trop profond ! Tu gardes tes prises.', 'Too deep! You keep your catches.') : tr('Trop profond pour ta coque !', 'Too deep for your hull!'), 2.4, const Color(0xFFFF8A65));
+        _showBanner(
+            _helpMissed
+                ? tr('Boss raté : le requin squelette a avalé l\'hameçon !', 'Boss missed: the Skeleton Shark swallowed the hook!')
+                : (caught ? tr('Trop profond ! Tu gardes tes prises.', 'Too deep! You keep your catches.') : tr('Trop profond pour ta coque !', 'Too deep for your hull!')),
+            2.4,
+            const Color(0xFFFF8A65));
         phase = DivePhase.ascending;
       }
       return;
@@ -1945,16 +1961,22 @@ class DiveGame extends FlameGame {
         f.comboCounted = true;
         if (!_speedBoosted) _addCombo(f);
       }
+      // Rescousse : si le joueur passe 50 m sous le boss sans l'attraper, le requin squelette avale l'hameçon.
+      if (stats.helpBoss != null && f.s.boss && _boss == null && _shark < 0 && !caughtFish.any((x) => x.s.boss) && f.y < hookY) {
+        Sprites.loadShark();
+        if (hookY - f.y >= 50 * ppm) {
+          _helpMissed = true;
+          _shark = 0;
+          _showBanner(tr('Trop tard : le requin squelette arrive !', 'Too late: the Skeleton Shark is coming!'), 2, const Color(0xFFFF8A65));
+          Feel.medium();
+          return;
+        }
+      }
       if ((f.y - hookY).abs() > 120) {
         f.tapping = false;
         continue;
       }
       final ex = (hookX - f.x) / (f.len * 0.48), ey = (hookY - f.y) / (f.h * 0.5);
-      // Rescousse : impossible d'esquiver le boss, le combat se lance dès qu'il arrive à notre hauteur.
-      if (stats.helpBoss != null && f.s.boss && f.y <= hookY + 24) {
-        _hookFish(f);
-        break;
-      }
       // En boost de vitesse (turbo, pilote auto, élan/courant/lave/grotte…), aucune esquive ne compte.
       if (!_speedBoosted && ex * ex + ey * ey < 3.2) f.grazed = true;
       final big = _powerOn('gros_hamecon');
@@ -2133,8 +2155,40 @@ class DiveGame extends FlameGame {
       f = SwimmingFish(s, x, y, dir, speed, len, variant: variant, mutation: mutation)..wobble = rng.nextDouble() * 6;
     }
     if (prehistoric && !s.boss) _setupPrehistoric(f);
+    if (_powerOn('eclat_inedit') && !s.boss) _forceNewTraits(f);
     fishes.add(f);
     return f;
+  }
+
+  /// Éclat inédit : donne une variante et une mutation encore jamais découvertes pour cette espèce.
+  void _forceNewTraits(SwimmingFish f) {
+    if (f.s.boss) return;
+    final missV = [
+      for (final v in Variant.values)
+        if (v != Variant.normal &&
+            !stats.cards.knownVariants.contains('${f.s.id}:${v.name}') &&
+            !_diveNewVariants.contains('${f.s.id}:${v.name}'))
+          v,
+    ];
+    if (missV.isNotEmpty) {
+      final cur = '${f.s.id}:${f.variant.name}';
+      if (f.variant == Variant.normal || stats.cards.knownVariants.contains(cur) || _diveNewVariants.contains(cur)) {
+        f.variant = missV[rng.nextInt(missV.length)];
+      }
+    }
+    final missM = [
+      for (final m in Mutation.values)
+        if (m != Mutation.aucune &&
+            !stats.cards.knownMutations.contains('${f.s.id}:${m.name}') &&
+            !_diveNewMutations.contains('${f.s.id}:${m.name}'))
+          m,
+    ];
+    if (missM.isNotEmpty) {
+      final cur = '${f.s.id}:${f.mutation.name}';
+      if (f.mutation == Mutation.aucune || stats.cards.knownMutations.contains(cur) || _diveNewMutations.contains(cur)) {
+        f.mutation = missM[rng.nextInt(missM.length)];
+      }
+    }
   }
 
   /// Mécaniques de la mer préhistorique, réglées à l'apparition.
@@ -2576,6 +2630,11 @@ class DiveGame extends FlameGame {
   /// Met un poisson sur la ligne, avec sa valeur. [quiet] : sans les textes qui s'envolent (le filet en prend trop).
   void _take(SwimmingFish f, {bool quiet = false}) {
     caughtFish.add(f);
+    if (_powerOn('eclat_inedit') && !f.s.boss) _forceNewTraits(f);
+    if (!f.s.boss) {
+      if (f.variant != Variant.normal) _diveNewVariants.add('${f.s.id}:${f.variant.name}');
+      if (f.mutation != Mutation.aucune) _diveNewMutations.add('${f.s.id}:${f.mutation.name}');
+    }
     if (_goldenNext > 0) {
       if (!f.s.boss && f.variant.index < Variant.dore.index && rng.nextDouble() < _goldenNext) {
         f.variant = Variant.dore;
