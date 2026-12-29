@@ -1,5 +1,6 @@
 import 'dart:async' show FutureExtensions, Timer;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -127,7 +128,10 @@ class Feel {
     calmEffects = prefs.getBool('reglage_effets_calmes') ?? false;
     shortReport = prefs.getBool('reglage_bilan_reduit') ?? false;
     hapticsOn = prefs.getBool('reglage_vibration') ?? true;
-    final fps = prefs.getInt('reglage_fps') ?? 60;
+    // Sur navigateur, l'ancien défaut était 30 FPS : une nouvelle clé repasse tout le monde à 60 FPS une fois,
+    // tout en gardant le choix manuel si le joueur redescend à 30 ensuite.
+    final fpsKey = kIsWeb ? 'reglage_fps_web_v2' : 'reglage_fps';
+    final fps = prefs.getInt(fpsKey) ?? 60;
     targetFps = fps >= 60 ? 60 : 30;
     final ann = prefs.getStringList('reglage_annonces');
     if (ann != null) announces = ann.toSet();
@@ -446,7 +450,8 @@ class Feel {
 
   static void setTargetFps(int fps) {
     targetFps = fps >= 60 ? 60 : 30;
-    SharedPreferences.getInstance().then((p) => p.setInt('reglage_fps', targetFps));
+    final fpsKey = kIsWeb ? 'reglage_fps_web_v2' : 'reglage_fps';
+    SharedPreferences.getInstance().then((p) => p.setInt(fpsKey, targetFps));
   }
 
   static void _refreshAmbient() {

@@ -728,7 +728,9 @@ class _DuelFight extends _LivesFight {
   /// L'anneau : centre, rayon (nul quand il n'y en a pas) et angle de son ouverture.
   Offset _center = Offset.zero;
   double _radius = 0, _gap = 0;
-  static const _gapHalf = 0.6;
+  int _ringCount = 0;
+  bool _ringPulsed = false;
+  double get _gapHalf => _isApex ? 0.48 : 0.60;
 
   /// Retour visuel et tactile de la roue en phase finale.
   double? _turnAt;
@@ -741,7 +743,7 @@ class _DuelFight extends _LivesFight {
   int get _totalPhases => 4;
 
   Offset get _hook => _hookAt ?? Offset(g.size.x / 2, g.size.y - 120);
-  Offset get _boss => Offset(g.size.x / 2 + sin(_clock * (_act == 1 ? 0.95 : 0.8)) * g.size.x * 0.25, g.size.y * (_act == 4 ? 0.30 : 0.28));
+  Offset get _boss => Offset(g.size.x / 2 + sin(_clock * (_act == 1 ? 1.0 : 0.85)) * g.size.x * 0.25, g.size.y * (_act == 4 ? 0.30 : 0.28));
   Offset get _wheel => Offset(g.size.x / 2, g.size.y * 0.68);
   Rect get _field => Rect.fromLTRB(14, g.size.y * 0.36, g.size.x - 14, g.size.y - 22);
   Offset? get _ghost => _act == 3 && _past.isNotEmpty ? _past.first.$2 : null;
@@ -761,6 +763,7 @@ class _DuelFight extends _LivesFight {
     _pat = pause;
     _safe = pause;
     _wave = 0;
+    _ringPulsed = false;
   }
 
   /// Des dégâts : la barre ne saute jamais un acte.
@@ -796,7 +799,7 @@ class _DuelFight extends _LivesFight {
       _spinAngle += _spinDir * max(0.35, _spinSpeed * 0.55) * step;
       if (capture < 1) {
         // Il reprend du terrain si on arrête de tourner, sans jamais revenir à l'acte d'avant.
-        capture = max(0.75, capture - step * (_isApex ? 0.022 : 0.017));
+        capture = max(0.75, capture - step * (_isApex ? 0.020 : 0.016));
       }
     }
     if (_act < 4 && capture >= _act * 0.25 - 0.0001) _nextAct();
@@ -831,7 +834,9 @@ class _DuelFight extends _LivesFight {
       if (ghost != null) _ghostShots.add(ghost - const Offset(0, 14));
     }
     final boss = _boss;
-    final dmg = _isApex ? 0.0028 : 0.0033;
+    // Combat de fin nettement plus long (~55-65 s) ; en acte 3 l'écho double le tir donc chaque balle vaut moins.
+    final baseDmg = _isApex ? 0.0031 : 0.0038;
+    final dmg = _act == 3 ? baseDmg * 0.65 : baseDmg;
     for (final list in [_shots, _ghostShots]) {
       for (var i = list.length - 1; i >= 0; i--) {
         list[i] -= Offset(0, g.size.y * 1.05 * dt);
@@ -850,52 +855,68 @@ class _DuelFight extends _LivesFight {
     if (_act == 1 && _pat <= 0) {
       final k1 = (capture / 0.25).clamp(0.0, 1.0);
       _wave++;
-      _pat = (_isApex ? 0.80 : 0.98) - 0.16 * k1;
-      // Couronne tournante plus dense, puis salve visée une vague sur deux.
-      final count = (_isApex ? 18 : 16) + (k1 > 0.55 ? 2 : 0);
-      final from = _wave * 0.27 + r.nextDouble() * 0.25;
-      final orbSpeed = (182 + 28 * k1) * fast;
+      _pat = (_isApex ? 0.82 : 1.08) - 0.16 * k1;
+      // Couronne tournante plus rapide et plus serrée + salve visée de 3 boules.
+      final count = _isApex ? (16 + (k1 > 0.5 ? 2 : 0)) : 14;
+      final from = _wave * 0.29 + r.nextDouble() * 0.25;
+      final orbSpeed = (_isApex ? 200 + 25 * k1 : 182 + 18 * k1) * fast;
       for (var i = 0; i < count; i++) {
         _orbs.add(_Orb(boss, Offset.fromDirection(from + i * 2 * pi / count, orbSpeed)));
       }
-      if (_wave.isEven) {
+      if (_isApex ? _wave.isEven : _wave % 3 == 0) {
         final aim = (_hook - boss).direction;
-        for (final spread in const [-0.26, 0.0, 0.26]) {
-          _orbs.add(_Orb(boss, Offset.fromDirection(aim + spread, orbSpeed * 1.16)));
+        for (final spread in const [-0.30, 0.0, 0.30]) {
+          _orbs.add(_Orb(boss, Offset.fromDirection(aim + spread, orbSpeed * 1.12)));
         }
       }
     } else if (_act == 2) {
       if (_radius <= 0 && _pat <= 0) {
+        _ringCount++;
+        _ringPulsed = false;
         _center = Offset(_hook.dx * 0.4 + g.size.x * 0.3, _hook.dy.clamp(g.size.y * 0.52, g.size.y - 200));
         _radius = g.size.x * 0.55;
         _gap = r.nextDouble() * 2 * pi;
-        // Quelques boules partent aussi vers l'extérieur pour empêcher de rester figé.
-        for (var i = 0; i < (_isApex ? 6 : 4); i++) {
-          _orbs.add(_Orb(_center, Offset.fromDirection(_gap + pi + (i - 1.5) * 0.55, 145 * fast)));
+        if (_isApex) {
+          final baseAngle = (_center - boss).direction;
+          for (var i = 0; i < 4; i++) {
+            _orbs.add(_Orb(boss, Offset.fromDirection(baseAngle + (i - 1.5) * 0.48, 155 * fast)));
+          }
         }
       }
       if (_radius > 0) {
-        _radius -= 76 * fast * dt;
-        _gap += 1.12 * dt;
+        _radius -= 78 * fast * dt;
+        _gap += (_ringCount.isEven ? -1.18 : 1.18) * dt;
+        if (!_ringPulsed && _radius < g.size.x * 0.28) {
+          _ringPulsed = true;
+          final aim = (_hook - boss).direction;
+          final n = _isApex ? 3 : 2;
+          for (var i = 0; i < n; i++) {
+            _orbs.add(_Orb(boss, Offset.fromDirection(aim + (i - (n - 1) / 2) * 0.44, 165 * fast)));
+          }
+        }
         final d = _hook - _center;
         final off = (d.direction - _gap + pi) % (2 * pi) - pi;
         if ((d.distance - _radius).abs() < 17 && off.abs() > _gapHalf && _safe <= 0) _hit(tr('L\'anneau !', 'The ring!'));
         if (_radius < 14) {
           _radius = 0;
-          _pat = 0.5;
+          _pat = _isApex ? 0.40 : 0.52;
         }
       }
     } else if (_act == 3 && _pat <= 0) {
-      // Le temps recule : ses boules reviennent des bords vers lui.
-      _pat = _isApex ? 0.23 : 0.30;
+      // Le temps recule : ses boules reviennent des bords vers lui, plus vite (avec doublés réguliers).
+      _wave++;
+      _pat = _isApex ? 0.21 : 0.31;
       final w = g.size.x, h = g.size.y;
-      final from = switch (r.nextInt(3)) {
-        0 => Offset(0, h * (0.35 + 0.65 * r.nextDouble())),
-        1 => Offset(w, h * (0.35 + 0.65 * r.nextDouble())),
-        _ => Offset(w * r.nextDouble(), h),
-      };
-      final to = boss - from;
-      _orbs.add(_Orb(from, to / to.distance * (215 * fast), back: true));
+      final shots = (_isApex ? _wave % 4 == 0 : _wave % 5 == 0) ? 2 : 1;
+      for (var n = 0; n < shots; n++) {
+        final from = switch (r.nextInt(3)) {
+          0 => Offset(0, h * (0.35 + 0.65 * r.nextDouble())),
+          1 => Offset(w, h * (0.35 + 0.65 * r.nextDouble())),
+          _ => Offset(w * r.nextDouble(), h),
+        };
+        final to = boss - from;
+        _orbs.add(_Orb(from, to / to.distance * ((_isApex ? 230 : 208) * fast), back: true));
+      }
     }
     for (final o in _orbs) {
       o.p += o.v * dt;
@@ -940,7 +961,7 @@ class _DuelFight extends _LivesFight {
       _spinTick -= pi;
       Feel.light();
     }
-    _damage(d.abs() / (2 * pi) * 0.013 * (_isApex ? 0.80 : 1));
+    _damage(d.abs() / (2 * pi) * (_isApex ? 0.0125 : 0.0155));
   }
 
   @override
@@ -968,14 +989,13 @@ class _DuelFight extends _LivesFight {
     if (from == null) return _hook;
     final f = _field;
     Offset target;
-    if (_act == 2 && _radius > 0) {
-      final d = _hook - _center, off = ((d.direction - _gap - 0.15 + pi) % (2 * pi) - pi).abs();
-      if (d.distance > _radius + 20) {
-        target = _hook;
-      } else if (off < 0.3 && _radius < 150) {
-        target = _center + Offset.fromDirection(_gap + 0.15, _radius + 70);
+    if (_act == 2 && _radius > 0 && (_hook - _center).distance <= _radius + 20) {
+      final lead = _ringCount.isEven ? -0.15 : 0.15;
+      final d = _hook - _center, off = ((d.direction - _gap - lead + pi) % (2 * pi) - pi).abs();
+      if (off < 0.32 && _radius < 150) {
+        target = _center + Offset.fromDirection(_gap + lead, _radius + 70);
       } else {
-        target = _center + Offset.fromDirection(_gap + 0.15, max(0, min(_radius - 55, 90)));
+        target = _center + Offset.fromDirection(_gap + lead, max(0, min(_radius - 55, 90)));
       }
     } else {
       var best = _hook, bestScore = double.infinity;
