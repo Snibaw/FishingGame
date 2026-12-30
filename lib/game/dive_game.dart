@@ -40,6 +40,7 @@ part 'rumble_intro.dart';
 part 'boss_landing.dart';
 part 'landing.dart';
 part 'prize.dart';
+part 'dive_resume.dart';
 part 'bubble_scene.dart';
 part 'titan_net.dart';
 part 'boosts.dart';
@@ -776,6 +777,9 @@ class DiveGame extends FlameGame {
   Species? _offer, _doubling;
   double _offerT = 0;
   BossResult? _firstResult;
+
+  /// Appelé après chaque image, pour garder la pêche à l'abri d'un rechargement de page (voir [DiveResume]).
+  void Function(DiveGame)? keeper;
 
   /// Un essai de boss : rien à gagner, donc pas de bulle.
   bool _trial = false;
@@ -1516,6 +1520,7 @@ class DiveGame extends FlameGame {
       if (kDebugMode) rethrow;
       CrashReport.error(e, stack, crashState);
     }
+    keeper?.call(this);
   }
 
   void _step(double dt) {
@@ -5196,8 +5201,11 @@ class DiveGame extends FlameGame {
     if (_swipeTuto && phase == DivePhase.descending) _drawSwipeTuto(canvas);
     if (_brakeTuto == 1) _drawBrakeTuto(canvas, w, h);
     for (final f in _floaters) {
-      final a = (1 - f.age / 1.1).clamp(0.0, 1.0);
-      final pop = f.age < 0.15 ? 0.7 + 2 * f.age : 1.0;
+      // Trois tailles et huit transparences seulement : chaque nouvelle valeur remet le texte en page et dessine
+      // de nouvelles lettres, ce qui figeait l'image juste après un appui.
+      final a = (((1 - f.age / 1.1) * 1.6).clamp(0.0, 1.0) * 8).ceil() / 8;
+      final pop = f.age < 0.05 ? 0.8 : (f.age < 0.1 ? 0.9 : 1.0);
+      if (a <= 0) continue;
       _text(canvas, f.text, Offset(f.x, f.y - camY), size: (f.big ? 20 : 15) * pop, center: true, outline: true,
           color: f.color.withValues(alpha: a));
     }

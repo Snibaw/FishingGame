@@ -244,7 +244,7 @@ extension DiveSetup on Player {
   /// est donc par plongée qui descend jusque-là. Le boss renvoyé ne sert qu'à fixer son or et son XP.
   (Species, double)? _rollWanderer(Random rng) {
     // Chasseur de boss : il rôde plus souvent.
-    if (bathyscapheStage < 1 || rng.nextDouble() >= 0.01 * stats.cards.wandererRate) return null;
+    if (bathyscapheStage < 1 || rng.nextDouble() >= 0.003 * stats.cards.wandererRate) return null;
     final ladder = bossLadderOf(world).where((b) => b.minDepth < trenchDepth).toList();
     final met = ladder.where((b) => bestiary.containsKey(b.id)).toList();
     final pool = met.isEmpty ? [ladder.first] : met;

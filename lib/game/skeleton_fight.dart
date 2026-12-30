@@ -248,6 +248,21 @@ class _SkeletonFight extends _HuntFight {
     }
   }
 
+  /// Le doigt qui tranche : tant qu'il est posé, les autres ne comptent pas. Sinon deux doigts écartés
+  /// traçaient un trait entre eux, qui coupait tout sans bouger.
+  int? _owner;
+
+  @override
+  bool takes(String kind, Offset p, int? id) {
+    if (id == null) {
+      _owner = null;
+      return true;
+    }
+    if (_owner != null && _owner != id) return false;
+    _owner = kind == 'u' ? null : id;
+    return true;
+  }
+
   @override
   void down(Offset p) {
     _mine

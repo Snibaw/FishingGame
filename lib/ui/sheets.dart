@@ -698,12 +698,13 @@ Future<void> showDiveLoot(BuildContext context,
     required List<ChestReward> chests,
     required double mult,
     bool wanderer = false,
+    double wandererGold = 0,
     int bubble = -1,
     int pearls = 0,
     String? title}) {
   final lootTitle = title ?? tr('Butin de plongée', 'Dive loot');
   if (chests.isNotEmpty) Feel.play(Sfx.coffre);
-  final gold = catches.fold<double>(0, (a, c) => a + c.value) + chests.fold<double>(0, (a, r) => a + r.gold);
+  final gold = wandererGold + catches.fold<double>(0, (a, c) => a + c.value) + chests.fold<double>(0, (a, r) => a + r.gold);
   final scales = catches.fold<int>(0, (a, c) => a + c.scales) + chests.fold<int>(0, (a, r) => a + r.scales);
   final nacre = catches.fold<int>(0, (a, c) => a + c.blackNacre);
   final xp = catches.fold<int>(0, (a, c) => a + c.xp);

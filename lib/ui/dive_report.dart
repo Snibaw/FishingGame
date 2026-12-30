@@ -23,6 +23,7 @@ class DiveReport {
     required this.chests,
     required this.mult,
     this.wanderer = false,
+    this.wandererGold = 0,
     this.bubble = -1,
     required this.levelBefore,
     this.pearls = 0,
@@ -48,6 +49,9 @@ class DiveReport {
 
   /// Un boss errant (Requin squelette) a été battu : bonus ×50 affiché à part.
   final bool wanderer;
+
+  /// Or en plus du boss errant, déjà versé : il compte dans le total affiché.
+  final double wandererGold;
 
   /// Rang de la bulle de boss (-1 : pas de bulle).
   final int bubble;
@@ -86,7 +90,7 @@ class DiveReport {
 
 /// Ouvre le bilan réduit. Renvoie true si le joueur veut replonger tout de suite.
 Future<bool> showDiveReport(BuildContext context, Player player, DiveReport r) async {
-  final gold = r.catches.fold<double>(0, (a, c) => a + c.value) + r.chests.fold<double>(0, (a, x) => a + x.gold);
+  final gold = r.wandererGold + r.catches.fold<double>(0, (a, c) => a + c.value) + r.chests.fold<double>(0, (a, x) => a + x.gold);
   final scales = r.catches.fold<int>(0, (a, c) => a + c.scales) + r.chests.fold<int>(0, (a, x) => a + x.scales);
   final nacre = r.catches.fold<int>(0, (a, c) => a + c.blackNacre);
   final xp = r.catches.fold<int>(0, (a, c) => a + c.xp);

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flame/game.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
@@ -12,6 +13,7 @@ import '../game/dive_game.dart';
 import '../game/feel.dart';
 import '../state/crash_report.dart';
 import '../state/crew.dart';
+import '../state/dive_slip.dart';
 import '../state/live.dart';
 import '../state/online.dart';
 import '../state/player.dart';
@@ -24,13 +26,19 @@ import 'theme.dart';
 /// Écran de plongée : affiche le jeu Flame et lui transmet le doigt.
 /// Se ferme tout seul en renvoyant un [DiveOutcome].
 class DiveScreen extends StatefulWidget {
-  const DiveScreen({super.key, required this.player, required this.stats, this.tutorial = false, this.reelTutorial = false, this.intro = const [], this.seed, this.duel = false, this.boss, this.grows, this.rumble});
+  const DiveScreen({super.key, required this.player, required this.stats, this.tutorial = false, this.reelTutorial = false, this.intro = const [], this.seed, this.duel = false, this.boss, this.grows, this.rumble, this.slip, this.resume});
 
   /// Commencer par le grondement du fond (première plongée au niveau 2) ; appelé quand la scène est finie.
   final VoidCallback? rumble;
 
   /// Essai d'un boss : le combat commence tout de suite.
   final Species? boss;
+
+  /// De quoi reprendre cette pêche si la page se recharge (site) ; null : elle ne se reprend pas.
+  final Map<String, dynamic>? slip;
+
+  /// La pêche interrompue à remettre en place.
+  final Map<String, dynamic>? resume;
 
   /// La prise qui grandit jusqu'à son écran en arrivant à la surface.
   final bool Function(SwimmingFish)? grows;
@@ -66,7 +74,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
       seed: widget.seed,
       fixedSea: widget.duel,
       // Pas de rencontres pendant les premières plongées ni à l'entraînement contre un boss.
-      lively: !widget.tutorial && !widget.duel && widget.boss == null && widget.stats.helpBoss == null,
+      lively: !widget.tutorial && !widget.duel && widget.boss == null && widget.stats.helpBoss == null && widget.resume == null,
       onEnd: _onDiveEnd,
     )
       ..bossIntros = true
@@ -78,6 +86,24 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
       g.team = [g.myName, ...g.helpers.keys];
     }
     return g;
+  }
+
+  /// Cette pêche, pour le bulletin : voir [DiveSlip].
+  final String _owner = '${DateTime.now().microsecondsSinceEpoch}';
+  String? _kept;
+
+  /// Faux si le navigateur refuse d'écrire : rien n'est alors vérifié.
+  bool _claimed = false;
+
+  /// La pêche a été reprise dans un autre onglet : elle ne rapporte plus rien ici.
+  bool get _takenOver => _claimed && !DiveSlip.owns(_owner);
+
+  void _keep(DiveGame g) {
+    final state = g.snapshot();
+    final text = jsonEncode(state);
+    if (text == _kept || _takenOver) return;
+    _kept = text;
+    DiveSlip.write(_owner, widget.slip!, state);
   }
 
   Future<void> _onDiveEnd(DiveOutcome outcome) async {
@@ -147,13 +173,37 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     }
     _payHelpers(outcome);
     if (!mounted) return;
+    final lost = _takenOver;
     _surfaced();
-    Navigator.of(context).pop(outcome);
+    Navigator.of(context).pop(lost ? null : outcome);
+  }
+
+  /// La pêche est finie : plus rien à reprendre.
+  void _dropSlip() {
+    game.keeper = null;
+    if (_claimed && DiveSlip.owns(_owner)) DiveSlip.clear();
+    _claimed = false;
   }
 
   @override
   void initState() {
     super.initState();
+    if (widget.slip != null) {
+      DiveSlip.claim(_owner, resumed: widget.resume != null);
+      _claimed = DiveSlip.owns(_owner);
+      if (widget.resume case final state?) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => game.loaded.then((_) {
+              if (!mounted) return;
+              game.restore(state);
+              game.keeper = _keep;
+              _keep(game);
+              // La page vient de revenir toute seule : la pêche attend que le joueur soit prêt.
+              _pause();
+            }));
+      } else {
+        game.keeper = _keep;
+      }
+    }
     game.myName = Online.instance.playerName ?? '';
     WidgetsBinding.instance.addObserver(this);
     CrashReport.event('debut de plongee');
@@ -180,7 +230,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     }
   }
 
-  late final List<String> _expected = widget.stats.weekly || widget.boss != null ? const [] : Crew.instance.salonMates;
+  late final List<String> _expected = widget.stats.weekly || widget.boss != null || widget.resume != null ? const [] : Crew.instance.salonMates;
   late final ValueNotifier<bool> _waiting = ValueNotifier(_expected.isNotEmpty);
   Timer? _waitTimer;
 
@@ -278,6 +328,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
   /// La pêche est finie : les équipiers ne doivent pas rester sur la dernière profondeur.
   void _surfaced() {
     _report.cancel();
+    _dropSlip();
     Crew.instance.doing(MateDoing.menu, what: widget.boss == null ? 'report' : 'book');
   }
 
@@ -294,6 +345,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     CrashReport.event('retour de plongee');
     CrashReport.now('Hors plongee');
     _report.cancel();
+    _dropSlip();
     _cast.dispose();
     _waitTimer?.cancel();
     _waiting.dispose();

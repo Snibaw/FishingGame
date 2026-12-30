@@ -72,8 +72,9 @@ class _HammerFight extends _ForgeFight {
   /// [_level] : cran de la pièce en cours, fixé à son premier coup.
   int _blow = 0, _level = 0;
 
-  /// Pièces forgées depuis le début : chacune fend un peu plus l'enclume.
-  int _pieces = 0;
+  /// Fissures de l'enclume qui s'allument à la dernière frappe réussie, et leur éclat (1 puis s'éteint).
+  List<int> _lit = const [];
+  double _shine = 0;
   double _k = 0, _wait = 0.7, _swing = 0;
 
   static const _goldAt = 0.8;
@@ -104,6 +105,7 @@ class _HammerFight extends _ForgeFight {
   void update(double dt) {
     _tick(dt);
     _swing = max(0, _swing - dt * 5);
+    _shine = max(0, _shine - dt * 1.8);
     if (_wait > 0) {
       _wait -= dt;
     } else {
@@ -138,63 +140,51 @@ class _HammerFight extends _ForgeFight {
       return _restart(0.55);
     }
     _k = 0;
+    _light(_blow == 2 ? 6 : 3);
     if (++_blow < 3) return _good(0.022, tr('Bien frappé !', 'Good hit!'));
     g.flash = max(g.flash, 0.2);
-    _pieces++;
     _good(0.05, tr('Pièce forgée !', 'Piece forged!'));
     _restart(0.4);
   }
 
-  /// Fissures de l'enclume, en parts de son image, dans l'ordre où elles s'ouvrent.
+  /// Points des fissures dessinées sur l'enclume, en parts de son image.
   static const _cracks = [
-    [(0.36, 1.0), (0.40, 0.86), (0.35, 0.74), (0.41, 0.62)],
-    [(0.04, 0.16), (0.13, 0.25), (0.11, 0.36), (0.21, 0.44)],
-    [(0.74, 0.90), (0.64, 0.83), (0.62, 0.70), (0.53, 0.64)],
-    [(0.90, 0.10), (0.80, 0.22), (0.72, 0.18), (0.66, 0.33)],
-    [(0.10, 0.88), (0.21, 0.84), (0.25, 0.72), (0.34, 0.74)],
-    [(0.44, 0.02), (0.48, 0.20), (0.42, 0.33), (0.49, 0.50), (0.44, 0.62)],
-    [(0.62, 0.04), (0.57, 0.19), (0.64, 0.30), (0.55, 0.46), (0.53, 0.64)],
+    (0.22, 0.14), (0.33, 0.34), (0.42, 0.52), (0.52, 0.68), (0.27, 0.62), (0.16, 0.73),
+    (0.45, 0.85), (0.60, 0.70), (0.66, 0.31), (0.68, 0.13), (0.37, 0.07),
   ];
 
-  /// L'enclume et ses fissures : une de plus par pièce, rougeoyantes et de plus en plus larges.
+  /// Ne garde du dessin que ses fissures orange (rouge bien plus fort que le bleu), en jaune vif.
+  static const _onlyCracks = ColorFilter.matrix([
+    0, 0, 0, 0, 255, //
+    0, 0, 0, 0, 228,
+    0, 0, 0, 0, 150,
+    1.6, 0, -1.6, 0, -90,
+  ]);
+
+  void _light(int n) {
+    _lit = (List.generate(_cracks.length, (i) => i)..shuffle()).take(n).toList();
+    _shine = 1;
+  }
+
+  /// L'enclume, et quelques-unes de ses fissures au hasard qui brillent après une frappe.
   void _drawAnvil(Canvas canvas, Rect to) {
-    canvas.saveLayer(to, Paint());
     _drawForge(canvas, Sprites.anvil, to);
-    final f1 = Sprites.fx['fissure_lave_1'];
-    final f2 = Sprites.fx['fissure_lave_2'];
-    if (f1 != null && f2 != null && _pieces > 0) {
-      for (var i = 0; i < min(_pieces, 3); i++) {
-        final wide = i == 2 || _pieces >= 4;
-        final img = wide ? f2 : f1;
-        final fresh = i == _pieces - 1 ? _hot : 0.0;
-        final cx = to.left + (i == 0 ? 0.44 : (i == 1 ? 0.62 : 0.50)) * to.width;
-        final cy = to.top + 0.34 * to.height;
-        final w = (wide ? 54.0 : 30.0) + 10.0 * fresh;
-        final h = (wide ? 62.0 : 66.0) + 8.0 * fresh;
-        canvas.drawImageRect(
-          img,
-          Offset.zero & Size(img.width.toDouble(), img.height.toDouble()),
-          Rect.fromCenter(center: Offset(cx, cy), width: w, height: h),
-          Paint()
-            ..blendMode = BlendMode.srcATop
-            ..filterQuality = FilterQuality.medium,
-        );
-      }
-    } else {
-      for (var i = 0; i < min(_pieces, _cracks.length); i++) {
-        final line = Path()..addPolygon([for (final (x, y) in _cracks[i]) Offset(to.left + x * to.width, to.top + y * to.height)], false);
-        final fresh = i == _pieces - 1 ? _hot : 0.0;
-        final wide = 3.0 + 0.35 * _pieces;
-        Paint stroke(double w, Color color) => Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = w
-          ..strokeJoin = StrokeJoin.round
-          ..blendMode = BlendMode.srcATop
-          ..color = color;
-        canvas.drawPath(line, stroke(wide + 9 * fresh, const Color(0xFF1A0A06)));
-        canvas.drawPath(line, stroke(wide * 0.45 + 6 * fresh, Color.lerp(const Color(0xFFFF7A1A), const Color(0xFFFFF3C4), fresh)!));
-      }
+    final img = Sprites.anvil;
+    if (img == null || _shine <= 0) return;
+    canvas.saveLayer(to, Paint());
+    for (final i in _lit) {
+      final (x, y) = _cracks[i];
+      _glow(canvas, Offset(to.left + x * to.width, to.top + y * to.height), to.width * 0.2, const Color(0xFFFFFFFF), min(1.0, _shine * 1.6));
     }
+    canvas.drawImageRect(
+      img,
+      Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+      to,
+      Paint()
+        ..blendMode = BlendMode.srcIn
+        ..colorFilter = _onlyCracks
+        ..filterQuality = FilterQuality.medium,
+    );
     canvas.restore();
   }
 
@@ -215,22 +205,26 @@ class _HammerFight extends _ForgeFight {
     // Le métal : rouge, puis doré au bon moment. Il s'affine à chaque coup.
     final gold = _wait <= 0 && _gold;
     final warm = _wait > 0 ? 0.2 : min(1.0, _k);
-    final bar = Rect.fromCenter(center: c + Offset(0, 18 - 2.0 * _blow), width: 92 + 22.0 * _blow, height: 34 - 6.0 * _blow);
-    _glow(canvas, bar.center, 100, gold ? const Color(0xFFFFD54F) : const Color(0xFFFF5722), gold ? 0.95 : 0.4);
+    // Il s'amincit par le dessus : son bas reste posé sur l'enclume.
+    final thick = 34 - 6.0 * _blow;
+    final bar = Rect.fromCenter(center: c + Offset(0, 35 - thick / 2), width: 92 + 22.0 * _blow, height: thick);
+    // Le cercle et l'éclat ne bougent pas d'un coup à l'autre.
+    final mark = c + const Offset(0, 21);
+    _glow(canvas, mark, 100, gold ? const Color(0xFFFFD54F) : const Color(0xFFFF5722), gold ? 0.95 : 0.4);
     // Le métal : rouge sombre, de plus en plus vif, puis doré au bon moment.
     drawFx(canvas, gold ? 'barre_doree' : 'barre_rouge', bar, tint: gold ? null : Color.lerp(const Color(0xFF999999), const Color(0xFFFFFFFF), warm));
     if (_hot > 0) {
       for (var i = 0; i < 12; i++) {
         final a = -pi * (0.08 + 0.84 * i / 11), d = 40 + 110 * (1 - _hot);
-        canvas.drawCircle(bar.center + Offset(cos(a) * d, sin(a) * d * 0.8), 4 * _hot, Paint()..color = const Color(0xFFFFE082));
+        canvas.drawCircle(mark + Offset(cos(a) * d, sin(a) * d * 0.8), 4 * _hot, Paint()..color = const Color(0xFFFFE082));
       }
     }
     // L'anneau qui se resserre sur le cercle doré.
     const inner = 62.0;
     if (_wait <= 0) {
-      canvas.drawCircle(bar.center, inner, Paint()..style = PaintingStyle.stroke..strokeWidth = 18..color = const Color(0xFFFFD54F).withValues(alpha: gold ? 0.9 : 0.32));
+      canvas.drawCircle(mark, inner, Paint()..style = PaintingStyle.stroke..strokeWidth = 18..color = const Color(0xFFFFD54F).withValues(alpha: gold ? 0.9 : 0.32));
       final r = inner + (_goldAt - _k) * 105;
-      canvas.drawCircle(bar.center, max(20, r), Paint()..style = PaintingStyle.stroke..strokeWidth = 6..color = gold ? const Color(0xFFFFFFFF) : const Color(0xFFFF7043));
+      canvas.drawCircle(mark, max(20, r), Paint()..style = PaintingStyle.stroke..strokeWidth = 6..color = gold ? const Color(0xFFFFFFFF) : const Color(0xFFFF7043));
     }
     // Le marteau.
     final lift = 1 - Curves.easeIn.transform(_swing);
@@ -243,7 +237,7 @@ class _HammerFight extends _ForgeFight {
     if (_kind == 2 && _blow == 2 && _wait <= 0) {
       final a = ((_k - 0.18) / 0.14).clamp(0.0, 1.0);
       for (var i = 0; i < 12; i++) {
-        final p = bar.center + Offset(cos(i * 2.1 + t * 0.4) * 62, sin(i * 1.7 + t * 0.3) * 48);
+        final p = mark + Offset(cos(i * 2.1 + t * 0.4) * 62, sin(i * 1.7 + t * 0.3) * 48);
         _glow(canvas, p, 74, const Color(0xFF4A4A50), 0.95 * a);
       }
     }

@@ -49,7 +49,7 @@ class Sprites {
     'scie', 'oeil_jaune', 'oeil_rouge', 'moulinet', 'manivelle', 'mine', 'os', 'encre', 'tourbillon', 'mur', 'vanne', 'acide', 'etoile',
     'roc_lave_1', 'roc_lave_2', 'roc_lave_3', 'roc_froid', 'roc_grotte_1', 'roc_grotte_2', 'roc_cristal', 'roc_clair_1', 'roc_clair_2', //
     'eau_1', 'eau_2', 'bulle', 'algue_1', 'algue_2', 'boule_lave', 'cendre', 'filet_titan_ouvert', 'filet_titan_ferme', //
-    'cetus_ouvert', 'cetus_rocher', 'cetus_mine', 'vortex_or', 'anneau_trounoir', 'fissure_lave_1', 'fissure_lave_2', 'etoile_variante', 'lanterne_plongee',
+    'cetus_ouvert', 'cetus_rocher', 'cetus_mine', 'vortex_or', 'anneau_trounoir', 'etoile_variante', 'lanterne_plongee',
   ];
   static final Map<String, ui.Image> fish = {};
 

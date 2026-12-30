@@ -313,7 +313,8 @@ class _StrokeFight extends _HuntFight with _LineFight {
     _lifted = 0;
   }
 
-  int get _kind => (bossRank(fish.s) - 13).clamp(0, 2);
+  /// 0 l'isopode, 1 le serpent, 2 le tourbillon : chaque boss garde son combat, quelle que soit sa profondeur.
+  int get _kind => switch (fish.s.id) { 'boss_jormungandr' => 1, 'boss_charybde' => 2, _ => 0 };
   bool get _open => _wait <= 0;
   /// Cran de la manche, fixé quand ses numéros apparaissent.
   int _level = 0;
