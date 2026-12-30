@@ -7,6 +7,7 @@ import '../game/boat_painter.dart';
 import '../game/feel.dart';
 import '../game/sprites.dart';
 import '../lang.dart';
+import '../state/boat_places.dart';
 import '../state/crew.dart';
 import '../state/player.dart';
 import 'crew_sheet.dart';
@@ -101,19 +102,17 @@ class _CrewDeckState extends State<CrewDeck> {
         for (final (i, m) in aboard.take(3).indexed)
           () {
             final face = boat + mateFace(i);
-            // À la proue, la bulle est au-dessus de la tête. À la poupe, le haut de l'écran est déjà pris (coffre, poisson
-            // recherché) : les deux noms se posent sur la coque, l'un sous l'autre.
-            final bow = i == 1;
+            // Chaque bulle suit la tête du personnage, même lorsqu'il est déplacé sur le bateau.
             return Positioned(
-              left: (bow ? face.dx - 48 : 6.0).clamp(2.0, box.maxWidth - 98),
-              top: bow ? face.dy - 64 : boat.dy - (i == 0 ? 46 : 3),
+              left: (face.dx - 48).clamp(2.0, box.maxWidth - 98),
+              top: (face.dy - 64).clamp(2.0, box.maxHeight - 48),
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () => showMate(context, widget.player, m),
                 child: SizedBox(
                   width: 96,
-                  height: bow ? 100 : 44,
-                  child: Align(alignment: bow ? Alignment.topCenter : Alignment.topLeft, child: _Bubble(m)),
+                  height: 44,
+                  child: Align(alignment: Alignment.topCenter, child: _Bubble(m)),
                 ),
               ),
             );
