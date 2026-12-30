@@ -208,12 +208,19 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
   }
 
-  /// Sur navigateur, une page reste ouverte des jours : au retour, on passe à la nouvelle version du site.
+  bool _siteUpdateReady = false;
+
+  /// Sur navigateur, une page reste ouverte des jours : au retour, on propose la nouvelle version sans recharger par surprise.
   Future<void> _reloadSite() async {
-    if (!await newSiteReady() || !mounted || _diving || ModalRoute.of(context)?.isCurrent != true) return;
+    if (!await newSiteReady() || !mounted) return;
+    if (!_siteUpdateReady) setState(() => _siteUpdateReady = true);
+  }
+
+  Future<void> _applySiteUpdate() async {
+    Feel.play(Sfx.clic);
     await player.flushSave();
     await Online.instance.sync().timeout(const Duration(seconds: 4), onTimeout: () {});
-    if (mounted && !_diving && ModalRoute.of(context)?.isCurrent == true) reloadSite();
+    reloadSite();
   }
 
   /// Le serveur signale un message que cet appareil ne peut pas prendre (parties à départager, jeu à mettre à jour) :
@@ -1036,6 +1043,35 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         ),
                       if (player.loadProblem ?? (player.saveFailing ? tr('Le téléphone refuse d\'enregistrer ta partie. Libère un peu de place.', 'Your phone won\'t save your game. Free up some space.') : null) case final msg?)
                         _SaveWarning(text: msg, onClose: player.loadProblem == null ? null : () => setState(() => player.loadProblem = null)),
+                      if (_siteUpdateReady)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Material(
+                            color: Sea.teal,
+                            borderRadius: BorderRadius.circular(18),
+                            elevation: 2,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(18),
+                              onTap: _applySiteUpdate,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                  const Icon(Icons.refresh_rounded, color: Colors.white, size: 18),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    tr('Nouvelle version prête · Recharger', 'New version ready · Reload'),
+                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  GestureDetector(
+                                    onTap: () => setState(() => _siteUpdateReady = false),
+                                    child: const Icon(Icons.close_rounded, color: Colors.white70, size: 18),
+                                  ),
+                                ]),
+                              ),
+                            ),
+                          ),
+                        ),
                       if (started || player.wanted != null || player.ascensions >= 3) ...[
                         const SizedBox(height: 10),
                         Row(
