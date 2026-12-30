@@ -21,7 +21,7 @@ import 'arrivals.dart';
 String _fmt(num n) => shortNumber(n);
 
 /// Le dessin du bathyscaphe à ce niveau (pas encore acheté : celui du niveau 1).
-String bathyArt(int stage) => 'assets/ui/bathy_${stage.clamp(1, 4)}.webp';
+String bathyArt(int stage) => 'assets/ui/bathy_${stage.clamp(1, 6)}.webp';
 
 /// Ouvre les Constellations dans un grand panneau lagon clair (monnaies visibles en haut).
 Future<void> showConstellationsSheet(BuildContext context, Player player) {

@@ -154,7 +154,7 @@ class _BathyShowState extends State<_BathyShow> with SingleTickerProviderStateMi
                 child: Transform.scale(
                   scaleX: (spin.abs() < .12 ? .12 : spin) * (1 - squash),
                   scaleY: 1 + squash,
-                  child: Image.asset('assets/ui/bathy_${level.clamp(1, 4)}.webp', fit: BoxFit.contain, gaplessPlayback: true),
+                  child: Image.asset('assets/ui/bathy_${level.clamp(1, 6)}.webp', fit: BoxFit.contain, gaplessPlayback: true),
                 ),
               ),
             ),
