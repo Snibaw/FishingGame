@@ -1,5 +1,7 @@
-- Nouveau 5e monde : La fosse infinie (Bathyscaphe niv. 6) avec Canne de la Fosse, anomalies 500 m, reliques casino et boss Normal, Apex puis Extrême.
-- Forge des Reliques (Bathyscaphe niv. 5) : 3 pièces permanentes et Jetons de Forge.
-- 28 nouvelles cartes, 3 decks sauvegardables (30 cartes max).
-- Défilé des boss en mode Apex et étoiles bonus de Constellations.
-- Classement de la Plongée de la semaine, équipages sur candidature et bouton Tout acheter.
+- Cartes : appui long pour l'effet, decks renommables (2 et 3 vides de base).
+- Sprites : Cetus bouche ouverte, rocher/mine, vortex, trou noir, fissures de lave et étoile.
+- Abordage : clique sur un jour pour voir les scores de chacun.
+- Statistiques : suivi du temps de jeu.
+- Équipage : le nom suit les personnages déplacés sur chaque bateau.
+- Rescousse : désactivée sur les boss Apex.
+- Web : bandeau Nouvelle version prête au lieu du rechargement auto.

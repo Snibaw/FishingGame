@@ -1,5 +1,7 @@
-- New 5th world: The Endless Pit (Bathyscaphe lv. 6) with Pit Rod, 500 m anomalies, casino relics, and Normal, Apex then Extreme bosses.
-- Relic Forge (Bathyscaphe lv. 5): 3 permanent rod parts and Forge Tokens.
-- 28 new cards, 3 saved decks (30-card cap).
-- Apex Boss Gauntlet and bonus Constellation stars.
-- Weekly Dive leaderboards, crew applications, and Buy All upgrades.
+- Cards: long-press to preview effect, renameable decks (decks 2 & 3 start empty).
+- Sprites: open-mouth Cetus, rock/mine, golden vortex, black hole ring, lava cracks and variant star.
+- Boarding: tap a day to see everyone's scores.
+- Stats: new play time tracker.
+- Crew: name bubbles follow moved characters on each boat.
+- Rescue: disabled on Apex bosses.
+- Web: "New version ready" banner instead of auto-reload.
