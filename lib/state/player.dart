@@ -210,7 +210,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 41;
+  static const saveFormat = 42;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse (gold5 = La fosse infinie).
@@ -233,6 +233,13 @@ class Player extends ChangeNotifier {
   }
   int xp = 0;
   int dives = 0;
+  int playSeconds = 0;
+
+  void addPlayTime(int seconds) {
+    if (seconds <= 0) return;
+    playSeconds += seconds;
+    _changed();
+  }
   int scales = 0;
   final Map<Upgrade, int> upgrades = {};
 
@@ -4650,6 +4657,7 @@ class Player extends ChangeNotifier {
       final w = int.tryParse(k);
       if (w != null && v is num) gauntletBoardBest[w] = v.toInt();
     });
+    playSeconds = max(0, j['playSec'] as int? ?? 0);
     activeDeck = (j['activeDeck'] as num? ?? 0).toInt().clamp(0, 2);
     final rawDeckNames = j['deckNames'] as List<dynamic>?;
     for (var i = 0; i < 3; i++) {

@@ -1277,6 +1277,18 @@ class DiveBoosts {
     final main = gold ? const Color(0xFFFFC93C) : const Color(0xFF448AFF);
     final p = Offset(hz.x, hz.y);
     canvas.drawCircle(p, 62, Paint()..shader = Gradient.radial(p, 62, [main.withValues(alpha: 0.6), main.withValues(alpha: 0)]));
+    if (gold) {
+      final vortex = Sprites.fx['vortex_or'];
+      if (vortex != null) {
+        canvas.save();
+        canvas.translate(p.dx, p.dy);
+        canvas.rotate(g.clock * 1.4);
+        final sz = 112 * (1 + 0.04 * sin(g.clock * 4));
+        final src = Offset.zero & Size(vortex.width.toDouble(), vortex.height.toDouble());
+        canvas.drawImageRect(vortex, src, Rect.fromCenter(center: Offset.zero, width: sz, height: sz), Paint()..filterQuality = FilterQuality.medium);
+        canvas.restore();
+      }
+    }
     g._drawObject(canvas, gold ? 'portail_or' : 'portail', p, gold ? 88 : 72, stretch: 1 + 0.04 * sin(g.clock * 4));
   }
 
@@ -1286,6 +1298,16 @@ class DiveBoosts {
     final p = Offset(hz.x, hz.y);
     final pulse = 1 + 0.05 * sin(g.clock * 3);
     canvas.drawCircle(p, 120 * pulse, Paint()..shader = Gradient.radial(p, 120 * pulse, const [Color(0x88D500F9), Color(0x337C4DFF), Color(0x007C4DFF)], const [0.2, 0.6, 1]));
+    final ring = Sprites.fx['anneau_trounoir'];
+    if (ring != null) {
+      canvas.save();
+      canvas.translate(p.dx, p.dy);
+      canvas.rotate(-g.clock * 0.8);
+      final sz = 210 * pulse;
+      final src = Offset.zero & Size(ring.width.toDouble(), ring.height.toDouble());
+      canvas.drawImageRect(ring, src, Rect.fromCenter(center: Offset.zero, width: sz, height: sz), Paint()..filterQuality = FilterQuality.medium);
+      canvas.restore();
+    }
     g._drawObject(canvas, 'trounoir', p, 168 * pulse);
   }
 

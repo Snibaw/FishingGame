@@ -80,7 +80,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
   final _rng = Random();
   final _clock = Stopwatch()..start();
+  final _playClock = Stopwatch()..start();
+  Timer? _playTimer;
   final _seaShot = SnapshotController();
+
+  void _flushPlayTime() {
+    final s = _playClock.elapsed.inSeconds;
+    if (s <= 0) return;
+    _playClock.reset();
+    player.addPlayTime(s);
+  }
 
   Player get player => widget.player;
 
@@ -147,8 +156,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     Online.instance.addListener(_announceFirsts);
     unawaited(Crew.instance.start(player));
     startHelpDive = (boss, allies) => _dive(rescue: (boss: boss, allies: allies));
-    // Temps de jeu, pour la demande de note (version Play Store seulement).
+    // Temps de jeu, pour la demande de note (version Play Store seulement) et la statistique du joueur.
     Rating.resume();
+    _playTimer = Timer.periodic(const Duration(seconds: 30), (_) => _flushPlayTime());
     unawaited(_readGoogleSnooze());
     // Nouvelle version sur GitHub ? On propose, le joueur choisit.
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpdate());
@@ -156,12 +166,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     _life = AppLifecycleListener(
         onHide: () {
           Rating.pause();
+          _flushPlayTime();
+          _playClock.stop();
           player.flushSave();
           Crew.instance.sleep();
           Notifier.scheduleFleet(player);
         },
         onResume: () {
       Rating.resume();
+      _playClock.start();
       Crew.instance.wake();
       // Retour dans l'appli : on regarde à nouveau s'il y a une nouvelle version.
       Updates.start();
@@ -340,6 +353,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   @override
   void dispose() {
+    _playTimer?.cancel();
+    _flushPlayTime();
     Crew.instance.removeListener(_checkMail);
     Online.instance.removeListener(_askSaveConflict);
     Online.instance.removeListener(_warnSaveTooNew);

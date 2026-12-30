@@ -361,6 +361,26 @@ class _RockFight extends _FinalFight {
         );
       }
     }
+    final sprite = Sprites.fx[o.mine ? 'cetus_mine' : 'cetus_rocher'];
+    if (sprite != null) {
+      if (o.mine) {
+        final glow = 0.5 + 0.5 * sin(t * 9 + o.p.dx * 0.05);
+        canvas.drawCircle(
+          o.p,
+          o.r + 12,
+          Paint()..shader = Gradient.radial(o.p, o.r + 12, [Color.fromRGBO(255, 82, 82, 0.35 + 0.25 * glow), const Color(0x00FF5252)]),
+        );
+      }
+      final sz = o.r * (o.mine ? 2.85 : 2.55);
+      canvas.save();
+      canvas.translate(o.p.dx, o.p.dy);
+      canvas.rotate(o.spin);
+      final src = Offset.zero & Size(sprite.width.toDouble(), sprite.height.toDouble());
+      final h = sz * (sprite.height / sprite.width);
+      canvas.drawImageRect(sprite, src, Rect.fromCenter(center: Offset.zero, width: sz, height: h), Paint()..filterQuality = FilterQuality.medium);
+      canvas.restore();
+      return;
+    }
     canvas.save();
     canvas.translate(o.p.dx, o.p.dy);
     canvas.rotate(o.spin);
@@ -461,8 +481,33 @@ class _RockFight extends _FinalFight {
   @override
   void render(Canvas canvas, double w, double h) {
     final boss = _bossAt(), mouth = _mouthAt();
-    g._drawBossFish(canvas, fish.s, boss, length: _bossLen, wobble: t * 5, variant: fish.variant, showMouth: false);
-    _drawMouth(canvas, mouth);
+    final openImg = Sprites.fx['cetus_ouvert'];
+    if (_open && openImg != null) {
+      // Halo discret autour de la gueule ouverte pour indiquer où viser (orange juste avant fermeture).
+      final closing = _openLeft < 0.45;
+      final pulse = closing ? 0.5 + 0.5 * sin(t * 26) : 0.5 + 0.5 * sin(t * 7);
+      final glowColor = closing ? const Color(0xFFFFB74D) : const Color(0xFF00E5FF);
+      canvas.drawCircle(
+        mouth,
+        44 + 4 * pulse,
+        Paint()..shader = Gradient.radial(mouth, 44 + 4 * pulse, [glowColor.withValues(alpha: 0.42), glowColor.withValues(alpha: 0)]),
+      );
+      final len = _bossLen;
+      final bh = len * (openImg.height / openImg.width);
+      canvas.save();
+      canvas.translate(boss.dx, boss.dy);
+      canvas.rotate(sin(t * 5) * 0.025);
+      canvas.drawImageRect(
+        openImg,
+        Offset.zero & Size(openImg.width.toDouble(), openImg.height.toDouble()),
+        Rect.fromCenter(center: Offset.zero, width: len, height: bh),
+        Paint()..filterQuality = FilterQuality.medium,
+      );
+      canvas.restore();
+    } else {
+      g._drawBossFish(canvas, fish.s, boss, length: _bossLen, wobble: t * 5, variant: fish.variant, showMouth: false);
+      if (openImg == null) _drawMouth(canvas, mouth);
+    }
     for (final o in _rocks) {
       _drawRock(canvas, o);
     }

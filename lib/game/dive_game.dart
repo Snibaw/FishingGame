@@ -3470,6 +3470,17 @@ class DiveGame extends FlameGame {
 
   /// Étoile dorée bordée, qui scintille.
   void _drawNewStar(Canvas canvas, Offset c) {
+    final s = Sprites.fx['etoile_variante'];
+    if (s != null) {
+      final sz = 18 + 2.5 * sin(clock * 6);
+      canvas.drawImageRect(
+        s,
+        Offset.zero & Size(s.width.toDouble(), s.height.toDouble()),
+        Rect.fromCenter(center: c, width: sz, height: sz),
+        Paint()..filterQuality = FilterQuality.medium,
+      );
+      return;
+    }
     final r = 7 + 1.2 * sin(clock * 6);
     final path = Path();
     for (var i = 0; i < 10; i++) {

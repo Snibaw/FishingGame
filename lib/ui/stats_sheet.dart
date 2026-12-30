@@ -126,8 +126,17 @@ List<Widget> _bonuses(Player p) {
   ];
 }
 
+String _playDuration(int seconds) {
+  if (seconds < 60) return tr('< 1 min', '< 1 min');
+  final h = seconds ~/ 3600;
+  final m = (seconds % 3600) ~/ 60;
+  if (h > 0) return tr('$h h ${m.toString().padLeft(2, '0')} min', '${h}h ${m.toString().padLeft(2, '0')}m');
+  return '$m min';
+}
+
 List<Widget> _journey(Player p) => [
       _Block(tr('Pêche', 'Fishing'), [
+        (tr('Temps de jeu', 'Play time'), _playDuration(p.playSeconds)),
         (tr('Plongées', 'Dives'), shortNumber(p.dives)),
         (tr('Poissons pêchés', 'Fish caught'), shortNumber(p.totalCatches)),
         (tr('Espèces découvertes', 'Species discovered'), '${p.bestiary.length}'),

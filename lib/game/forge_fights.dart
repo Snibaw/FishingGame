@@ -160,19 +160,40 @@ class _HammerFight extends _ForgeFight {
   void _drawAnvil(Canvas canvas, Rect to) {
     canvas.saveLayer(to, Paint());
     _drawForge(canvas, Sprites.anvil, to);
-    for (var i = 0; i < min(_pieces, _cracks.length); i++) {
-      final line = Path()..addPolygon([for (final (x, y) in _cracks[i]) Offset(to.left + x * to.width, to.top + y * to.height)], false);
-      final fresh = i == _pieces - 1 ? _hot : 0.0;
-      final wide = 3.0 + 0.35 * _pieces;
-      // Posées sur l'enclume seulement (srcATop) : elles ne débordent pas de son dessin.
-      Paint stroke(double w, Color color) => Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = w
-        ..strokeJoin = StrokeJoin.round
-        ..blendMode = BlendMode.srcATop
-        ..color = color;
-      canvas.drawPath(line, stroke(wide + 9 * fresh, const Color(0xFF1A0A06)));
-      canvas.drawPath(line, stroke(wide * 0.45 + 6 * fresh, Color.lerp(const Color(0xFFFF7A1A), const Color(0xFFFFF3C4), fresh)!));
+    final f1 = Sprites.fx['fissure_lave_1'];
+    final f2 = Sprites.fx['fissure_lave_2'];
+    if (f1 != null && f2 != null && _pieces > 0) {
+      for (var i = 0; i < min(_pieces, 3); i++) {
+        final wide = i == 2 || _pieces >= 4;
+        final img = wide ? f2 : f1;
+        final fresh = i == _pieces - 1 ? _hot : 0.0;
+        final cx = to.left + (i == 0 ? 0.44 : (i == 1 ? 0.62 : 0.50)) * to.width;
+        final cy = to.top + 0.34 * to.height;
+        final w = (wide ? 54.0 : 30.0) + 10.0 * fresh;
+        final h = (wide ? 62.0 : 66.0) + 8.0 * fresh;
+        canvas.drawImageRect(
+          img,
+          Offset.zero & Size(img.width.toDouble(), img.height.toDouble()),
+          Rect.fromCenter(center: Offset(cx, cy), width: w, height: h),
+          Paint()
+            ..blendMode = BlendMode.srcATop
+            ..filterQuality = FilterQuality.medium,
+        );
+      }
+    } else {
+      for (var i = 0; i < min(_pieces, _cracks.length); i++) {
+        final line = Path()..addPolygon([for (final (x, y) in _cracks[i]) Offset(to.left + x * to.width, to.top + y * to.height)], false);
+        final fresh = i == _pieces - 1 ? _hot : 0.0;
+        final wide = 3.0 + 0.35 * _pieces;
+        Paint stroke(double w, Color color) => Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w
+          ..strokeJoin = StrokeJoin.round
+          ..blendMode = BlendMode.srcATop
+          ..color = color;
+        canvas.drawPath(line, stroke(wide + 9 * fresh, const Color(0xFF1A0A06)));
+        canvas.drawPath(line, stroke(wide * 0.45 + 6 * fresh, Color.lerp(const Color(0xFFFF7A1A), const Color(0xFFFFF3C4), fresh)!));
+      }
     }
     canvas.restore();
   }
