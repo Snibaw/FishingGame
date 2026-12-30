@@ -821,19 +821,20 @@ Future<void> showDiveLoot(BuildContext context,
                     Navigator.pop(ctx);
                   }),
             ),
-            TextButton.icon(
-              onPressed: () => showDiveShareCard(
-                ctx,
-                depth: depth,
-                catches: catches,
-                gains: gains,
-                mult: mult,
-                wanderer: wanderer,
-                bubble: bubble,
+            if (depth > 0 || catches.isNotEmpty)
+              TextButton.icon(
+                onPressed: () => showDiveShareCard(
+                  ctx,
+                  depth: depth,
+                  catches: catches,
+                  gains: gains,
+                  mult: mult,
+                  wanderer: wanderer,
+                  bubble: bubble,
+                ),
+                icon: const Icon(Icons.share_rounded, size: 17, color: Sea.tealShadow),
+                label: Text(tr('Partager', 'Share'), style: const TextStyle(color: Sea.tealShadow, fontWeight: FontWeight.w800, fontSize: 14)),
               ),
-              icon: const Icon(Icons.share_rounded, size: 17, color: Sea.tealShadow),
-              label: Text(tr('Partager', 'Share'), style: const TextStyle(color: Sea.tealShadow, fontWeight: FontWeight.w800, fontSize: 14)),
-            ),
           ],
         ),
       ),
