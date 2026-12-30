@@ -78,10 +78,11 @@ class DiveBoosts {
   bool _roomFor(double y) => _limit - y >= boostMeters / 2 * ppm;
 
   /// Profondeur (mètres) du premier boost d'une sorte : entre [low] et [high] du record, jamais avant [least].
+  /// La tranche est large pour qu'il ne revienne pas au même endroit à chaque plongée (Romain, 30/12).
   double _firstDepth(double least, double low, double high) {
     final d = max(least, _record * (low + (high - low) * _rng.nextDouble()));
     final from = g.stats.startDepth + 100;
-    return g.stats.startDepth > 0 && d < from ? from + 300 * _rng.nextDouble() : d;
+    return g.stats.startDepth > 0 && d < from ? from + 600 * _rng.nextDouble() : d;
   }
 
   /// Boosts de chaque sorte par plongée : un par tranche de 1 000 m du record, arrondi au-dessus (Romain, 26/12).
@@ -266,7 +267,7 @@ class DiveBoosts {
 
   void _schedulePath(double horizon) {
     if (_pathCount >= _quota || !(g.realm == 2 || g.realm == 0 && _level >= 2)) return;
-    if (_pathDepth < 0) _pathDepth = _firstDepth(300, 0.25, 0.33);
+    if (_pathDepth < 0) _pathDepth = _firstDepth(300, 0.25, 0.55);
     if (horizon < _pathDepth * ppm || horizon < freeY) return;
     // Jamais par-dessus les deux chemins : on attend qu'ils soient passés.
     if (paths.any((p) => p.bottom + 40 * ppm > horizon)) return;
@@ -288,7 +289,7 @@ class DiveBoosts {
   int _mounts = 0;
 
   bool _mountDue(double y) {
-    if (_mountDepth < 0) _mountDepth = _firstDepth(60, 0.15, 0.4);
+    if (_mountDepth < 0) _mountDepth = _firstDepth(60, 0.15, 0.55);
     if (_mounts >= _quota || y < _mountDepth * ppm || !_roomFor(y)) return false;
     _mounts++;
     _mountDepth = _nextBoost(y / ppm, y / ppm + boostMeters);
@@ -487,14 +488,14 @@ class DiveBoosts {
   /// Prépare le prochain passage un peu sous l'écran.
   void _schedule() {
     final horizon = g.hookY + g.size.y * 1.15;
-    if (_nextY < 0) _nextY = max(20 * ppm, g.hookY + g.size.y * 0.9);
+    if (_nextY < 0) _nextY = max(20 * ppm, g.hookY + g.size.y * 0.9) + 120 * ppm * _rng.nextDouble();
     if (_noBoost || g._bossQueue.isNotEmpty || g._alertDue) return;
     _schedulePath(horizon);
     if (horizon < _nextY || horizon < freeY) return;
     final v = g.stats.descentSpeed * ppm;
     final y = max(_nextY, horizon);
     // De temps en temps, la mer se sépare en deux chemins.
-    if (_forkAt < 0) _forkAt = y / ppm + 40 + 60 * _rng.nextDouble();
+    if (_forkAt < 0) _forkAt = y / ppm + 40 + 360 * _rng.nextDouble();
     if (_level >= 6 && y / ppm >= _forkAt && _addFork(y, v)) {
       _forkAt = paths.last.bottom / ppm + 200 + 150 * _rng.nextDouble();
       _nextY = paths.last.bottom + v * 6;
