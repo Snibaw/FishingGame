@@ -702,6 +702,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
     final lost = fight != null &&
         !fight.won &&
+        !fight.apex &&
         Crew.instance.joined &&
         Crew.instance.salon == null &&
         results.every((c) => !c.species.boss) &&

@@ -60,6 +60,9 @@ async function help(request, env, me) {
     if (typeof b.boss !== 'string' || !/^\w{1,40}$/.test(b.boss) || !Number.isInteger(b.world) || b.world < 0 || b.world > 7) {
       throw new Refusal(400, 'Demande illisible.');
     }
+    if (b.apex === true) {
+      throw new Refusal(400, 'Pas d\'appel à l\'aide sur un boss Apex.');
+    }
     const now = Date.now();
     const last = await env.DB.prepare('SELECT at FROM crew_help WHERE player_id = ?').bind(me.id).first();
     if (last && now - last.at < LIFE) {
