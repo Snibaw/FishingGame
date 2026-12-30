@@ -250,6 +250,7 @@ class _WatchScreenState extends State<WatchScreen> {
           bubble: bubble,
           levelBefore: before,
           pearls: got.pearls,
+          wandererGold: m['w'] == 1 && got.pearls > 0 ? player.wandererGold : 0,
           fight: boss,
           stars: got.stars,
           notes: [

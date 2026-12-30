@@ -36,7 +36,7 @@ enum Zone {
   abysses(Tr('Les abysses', 'The Abyss'), 700, 1200, Hazard.anguilles, 'boss_baleine', Color(0xFF010A16)),
   fosse(Tr('La fosse', 'The Trench'), 1200, 2000, Hazard.pression, 'boss_kraken', Color(0xFF00040A)),
   plaineAbyssale(Tr('La plaine abyssale', 'The Abyssal Plain'), 2000, 3000, Hazard.pression, 'boss_cachalot_ab', Color(0xFF01060E)),
-  fosseHadale(Tr('La fosse hadale', 'The Hadal Trench'), 3000, 100000, Hazard.pression, 'boss_charybde', Color(0xFF000205)),
+  fosseHadale(Tr('La fosse hadale', 'The Hadal Trench'), 3000, 100000, Hazard.pression, 'boss_jormungandr', Color(0xFF000205)),
 
   // --- Monde 2 : la mer préhistorique ---
   primitives(Tr('Les eaux primitives', 'The Primitive Waters'), 0, 65, Hazard.aucun, 'boss_anomalocaris', Color(0xFF2E9E86), world: 1),

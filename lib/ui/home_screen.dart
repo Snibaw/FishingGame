@@ -729,7 +729,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     player.logDive(DiveLog(
       time: DateTime.now(),
       depth: outcome.maxDepth,
-      gold: results.fold<double>(0, (a, c) => a + c.value),
+      gold: results.fold<double>(wandererCaught ? player.wandererGold : 0, (a, c) => a + c.value),
       fish: [for (final c in results) c.species.name],
       note: note.join('\n'),
     ));
@@ -751,7 +751,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             pearls: wandererPearls,
             bubble: bubble,
             mult: outcome.lootMult,
-            wanderer: outcome.wandererCaught);
+            wanderer: outcome.wandererCaught,
+            wandererGold: wandererCaught ? player.wandererGold : 0);
       }
       if (stars.isNotEmpty && mounted) await showBossResult(context, player, fight!, won: stars);
       if (records.isNotEmpty && mounted) await showNewRecords(context, records);
@@ -777,6 +778,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             chests: rewards,
             mult: outcome.lootMult,
             wanderer: outcome.wandererCaught,
+            wandererGold: wandererCaught ? player.wandererGold : 0,
             bubble: bubble,
             levelBefore: before,
             pearls: wandererPearls,
