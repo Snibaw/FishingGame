@@ -4325,6 +4325,7 @@ class Player extends ChangeNotifier {
         'gauntlet': {for (final e in gauntletBest.entries) '${e.key}': e.value},
         'gauntletApex': {for (final e in gauntletApexBest.entries) '${e.key}': e.value},
         'gauntletV2': {for (final e in gauntletBoardBest.entries) '${e.key}': e.value},
+        'playSec': playSeconds,
         'deckNames': deckNames,
         'decks': [for (final d in savedDecks) d.toList()],
         'activeDeck': activeDeck,

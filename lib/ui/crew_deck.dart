@@ -47,12 +47,14 @@ class _CrewDeckState extends State<CrewDeck> {
   void initState() {
     super.initState();
     crew.addListener(_news);
+    BoatPlaces.instance.addListener(_news);
     _news();
   }
 
   @override
   void dispose() {
     crew.removeListener(_news);
+    BoatPlaces.instance.removeListener(_news);
     _signTimer?.cancel();
     super.dispose();
   }
