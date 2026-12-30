@@ -8,7 +8,7 @@ import '../data/endgame.dart';
 import '../game/feel.dart';
 import '../state/player.dart';
 import 'card_icons.dart';
-import 'fx.dart' show CardFace, CardUpgradeButton, LivelyCard, showCardUpgradeFx;
+import 'fx.dart' show CardFace, CardUpgradeButton, LivelyCard, cardDeep, showCardUpgradeFx;
 import 'theme.dart';
 
 enum _Show { toutes, ameliorer, pouvoirs, passives, xp, monde, marins, manquantes }
@@ -217,6 +217,7 @@ class _CardsBodyState extends State<_CardsBody> {
     if (!p.cards.contains(c.id)) return _UnknownCard(card: c, width: w);
     final isPassiveAlwaysOn = !c.isPower && !c.isSailor && !Player.usesSlot(c);
     return GestureDetector(
+      onLongPress: () => _showCardPreview(c),
       onTap: () {
         final from = _swapId;
         if (from != null && Player.usesSlot(c) && !p.isEquipped(c.id)) {
@@ -330,21 +331,47 @@ class _CardsBodyState extends State<_CardsBody> {
                     Feel.select();
                     p.switchDeck(i);
                   },
+                  onLongPress: () {
+                    Feel.light();
+                    _renameDeck(i);
+                  },
                   child: Container(
                     height: 30,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: p.activeDeck == i ? const Color(0xFFFFD54F) : const Color(0x33FFFFFF),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Text(
-                      tr('Deck ${i + 1}', 'Deck ${i + 1}'),
-                      style: TextStyle(color: p.activeDeck == i ? Sea.ink : Colors.white, fontWeight: FontWeight.w900, fontSize: 12.5),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        p.deckLabel(i),
+                        maxLines: 1,
+                        style: TextStyle(color: p.activeDeck == i ? Sea.ink : Colors.white, fontWeight: FontWeight.w900, fontSize: 12.5),
+                      ),
                     ),
                   ),
                 ),
               ),
             ],
+            const SizedBox(width: 6),
+            GestureDetector(
+              onTap: () {
+                Feel.select();
+                _renameDeck(p.activeDeck);
+              },
+              child: Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0x33FFFFFF),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.edit_rounded, color: Colors.white, size: 16),
+              ),
+            ),
           ]),
         ],
         if (p.oaths.contains(Oath.mainLegere))
@@ -438,6 +465,7 @@ class _CardsBodyState extends State<_CardsBody> {
         return Wrap(spacing: gap, runSpacing: gap, children: [
           for (final c in worn.take(count))
             GestureDetector(
+              onLongPress: () => _showCardPreview(c),
               onTap: () {
                 if (_swapId == c.id) {
                   showCardDetail(context, p, c, among: worn);
@@ -478,6 +506,7 @@ class _CardsBodyState extends State<_CardsBody> {
               child: Stack(children: [
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
+                  onLongPress: () => _showCardPreview(c),
                   onTap: () {
                     if (_swapId == c.id) {
                       showCardDetail(context, p, c, among: worn);
@@ -578,6 +607,7 @@ class _CardsBodyState extends State<_CardsBody> {
   Widget _power(String? id) {
     final c = id == null || !p.cards.contains(id) ? null : cardById(id);
     return GestureDetector(
+      onLongPress: c == null ? null : () => _showCardPreview(c),
       onTap: () {
         if (c != null) {
           showCardDetail(context, p, c);
@@ -600,6 +630,185 @@ class _CardsBodyState extends State<_CardsBody> {
         child: c == null
             ? const Icon(Icons.add_rounded, color: Colors.white, size: 30, shadows: [Shadow(color: Color(0x880B2B3B), offset: Offset(0, 2))])
             : CardArt(c, size: 30),
+      ),
+    );
+  }
+
+  /// Fenêtre pour renommer un des 3 decks (ex. Boss, Or, XP…).
+  Future<void> _renameDeck(int i) async {
+    final ctrl = TextEditingController(text: p.deckNames[i]);
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => Dialog(
+          backgroundColor: Colors.transparent,
+          child: WoodPanel(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(
+                tr('Renommer le deck ${i + 1}', 'Rename deck ${i + 1}'),
+                style: const TextStyle(color: Sea.title, fontSize: 19, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: ctrl,
+                maxLength: 16,
+                autofocus: true,
+                textCapitalization: TextCapitalization.sentences,
+                style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800),
+                onSubmitted: (val) {
+                  Feel.select();
+                  p.renameDeck(i, val);
+                  Navigator.pop(ctx);
+                },
+                decoration: InputDecoration(
+                  counterText: '',
+                  hintText: tr('Ex. Boss, Or, XP…', 'E.g. Boss, Gold, XP…'),
+                  hintStyle: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w600),
+                  filled: true,
+                  fillColor: Sea.rowA,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Sea.border, width: 2),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Sea.border, width: 2),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Sea.teal, width: 2.5),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              RopeButton(
+                label: tr('Enregistrer', 'Save'),
+                width: 220,
+                height: 46,
+                fontSize: 16,
+                color: Sea.teal,
+                shadow: Sea.tealShadow,
+                onTap: () {
+                  Feel.select();
+                  p.renameDeck(i, ctrl.text);
+                  Navigator.pop(ctx);
+                },
+              ),
+              if (p.deckNames[i].trim().isNotEmpty)
+                TextButton(
+                  onPressed: () {
+                    Feel.select();
+                    p.renameDeck(i, '');
+                    Navigator.pop(ctx);
+                  },
+                  child: Text(
+                    tr('Nom par défaut', 'Default name'),
+                    style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800),
+                  ),
+                )
+              else
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: Text(
+                    tr('Annuler', 'Cancel'),
+                    style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      );
+    } finally {
+      ctrl.dispose();
+    }
+  }
+
+  /// Aperçu rapide du pouvoir / effet d'une carte en maintenant le doigt dessus.
+  Future<void> _showCardPreview(CardDef c) {
+    Feel.light();
+    final lv = max(1, p.cardLevel(c.id));
+    final alwaysOn = !c.isPower && !c.isSailor && !Player.usesSlot(c);
+    final typeLabel = c.isPower
+        ? tr('Pouvoir actif', 'Active power')
+        : c.isSailor
+            ? tr('Marin', 'Sailor')
+            : alwaysOn
+                ? tr('Passive permanente', 'Always active')
+                : tr('Carte passive', 'Passive card');
+    final typeColor = c.isPower ? Sea.coral : (alwaysOn ? Sea.title : Sea.teal);
+    final tag = cardTags[c.id];
+    return showDialog<void>(
+      context: context,
+      barrierColor: const Color(0x9903111F),
+      builder: (ctx) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => Navigator.pop(ctx),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 28),
+            child: WoodPanel(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Row(children: [
+                  CardToken(card: c, size: 44),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(
+                        c.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Sea.ink, fontSize: 17, fontWeight: FontWeight.w900, height: 1.1),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${c.rarity.label} · ${tr('Niv. $lv', 'Lv. $lv')}',
+                        style: TextStyle(color: cardDeep(c.rarity), fontSize: 12.5, fontWeight: FontWeight.w800),
+                      ),
+                    ]),
+                  ),
+                ]),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  decoration: BoxDecoration(color: typeColor, borderRadius: BorderRadius.circular(12)),
+                  child: Text(
+                    typeLabel,
+                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: Sea.row(0),
+                  child: Text(
+                    c.describe(lv, stats: false),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Sea.ink, fontSize: 14, fontWeight: FontWeight.w700, height: 1.3),
+                  ),
+                ),
+                if (c.isPower) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    tr('${c.usesAt(lv)} utilisation${c.usesAt(lv) > 1 ? 's' : ''} · Recharge ${CardDef.fmt(c.delay)} s',
+                        '${c.usesAt(lv)} use${c.usesAt(lv) > 1 ? 's' : ''} · Cooldown ${CardDef.fmt(c.delay)} s'),
+                    style: const TextStyle(color: Sea.inkSoft, fontSize: 12.5, fontWeight: FontWeight.w800),
+                  ),
+                ],
+                if (tag != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    '${tag.label} : ${tag.bonus}',
+                    style: const TextStyle(color: Color(0xFF9A6400), fontSize: 12, fontWeight: FontWeight.w900),
+                  ),
+                ],
+              ]),
+            ),
+          ),
+        ),
       ),
     );
   }

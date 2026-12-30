@@ -210,7 +210,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 40;
+  static const saveFormat = 41;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse (gold5 = La fosse infinie).
@@ -1064,7 +1064,21 @@ class Player extends ChangeNotifier {
 
   /// Trois decks sauvegardables pour basculer vite (Or/Nacre, Boss/Profondeur, Variantes…).
   final List<Set<String>> savedDecks = [{}, {}, {}];
+  final List<String> deckNames = ['', '', ''];
   int activeDeck = 0;
+
+  String deckLabel(int index) {
+    final i = index.clamp(0, 2);
+    final custom = deckNames[i].trim();
+    return custom.isNotEmpty ? custom : tr('Deck ${i + 1}', 'Deck ${i + 1}');
+  }
+
+  void renameDeck(int index, String name) {
+    final i = index.clamp(0, 2);
+    final trimmed = name.trim();
+    deckNames[i] = trimmed.length > 16 ? trimmed.substring(0, 16) : trimmed;
+    _changed();
+  }
 
   void switchDeck(int index) {
     final i = index.clamp(0, 2);
@@ -4308,6 +4322,7 @@ class Player extends ChangeNotifier {
         'gauntlet': {for (final e in gauntletBest.entries) '${e.key}': e.value},
         'gauntletApex': {for (final e in gauntletApexBest.entries) '${e.key}': e.value},
         'gauntletV2': {for (final e in gauntletBoardBest.entries) '${e.key}': e.value},
+        'deckNames': deckNames,
         'decks': [for (final d in savedDecks) d.toList()],
         'activeDeck': activeDeck,
         'relics': [for (final r in rodRelics.values) r.toJson()],
@@ -4640,6 +4655,11 @@ class Player extends ChangeNotifier {
       if (w != null && v is num) gauntletBoardBest[w] = v.toInt();
     });
     activeDeck = (j['activeDeck'] as num? ?? 0).toInt().clamp(0, 2);
+    final rawDeckNames = j['deckNames'] as List<dynamic>?;
+    for (var i = 0; i < 3; i++) {
+      final raw = (rawDeckNames != null && i < rawDeckNames.length && rawDeckNames[i] is String) ? (rawDeckNames[i] as String).trim() : '';
+      deckNames[i] = raw.length > 16 ? raw.substring(0, 16) : raw;
+    }
     final rawDecks = j['decks'] as List<dynamic>?;
     for (var i = 0; i < 3; i++) {
       savedDecks[i].clear();
