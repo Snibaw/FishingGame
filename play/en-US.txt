@@ -1,7 +1,7 @@
-- Cards: long-press to preview effect, renameable decks (decks 2 & 3 start empty).
-- Sprites: open-mouth Cetus, rock/mine, golden vortex, black hole ring, lava cracks and variant star.
-- Boarding: tap a day to see everyone's scores.
-- Stats: new play time tracker.
-- Crew: name bubbles follow moved characters on each boat.
-- Rescue: disabled on Apex bosses.
-- Web: "New version ready" banner instead of auto-reload.
+- Jörmungandr, the World Serpent, is now the final boss.
+- Skeleton shark is rarer, fought with one finger, and shows its gold properly.
+- Constellations: new Combat branch (your stars are refunded).
+- Bosses: no more stutters, longer hunts, tougher Thalassa.
+- Endless trench: Extreme allows no cards or powers.
+- Website: fishing resumes after a page reload.
+- Speed boosts move on every dive.

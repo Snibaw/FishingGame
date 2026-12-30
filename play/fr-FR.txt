@@ -1,7 +1,7 @@
-- Cartes : appui long pour l'effet, decks renommables (2 et 3 vides de base).
-- Sprites : Cetus bouche ouverte, rocher/mine, vortex, trou noir, fissures de lave et étoile.
-- Abordage : clique sur un jour pour voir les scores de chacun.
-- Statistiques : suivi du temps de jeu.
-- Équipage : le nom suit les personnages déplacés sur chaque bateau.
-- Rescousse : désactivée sur les boss Apex.
-- Web : bandeau Nouvelle version prête au lieu du rechargement auto.
+- Jörmungandr, le Serpent-Monde, devient le dernier boss.
+- Requin squelette plus rare, combat à un seul doigt, or bien affiché.
+- Constellations : nouvelle branche Combat (vos étoiles sont rendues).
+- Boss : plus d'à-coups, traques plus longues, Thalassa plus dur.
+- Fosse infinie : en Extrême, ni cartes ni pouvoirs.
+- Site web : la pêche reprend après un rechargement.
+- Les boosts de vitesse changent de place à chaque plongée.
