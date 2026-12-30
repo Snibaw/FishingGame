@@ -271,7 +271,7 @@ extension DiveSetup on Player {
   /// Un combat du défilé des boss : la canne d'essai, une seule vie (la carte Seconde chance ne compte pas),
   /// sans aucun bonus entre les boss.
   DiveStats gauntletDive(int w, {bool apex = false}) {
-    final s = trialDive(w, apex: apex);
+    final s = trialDive(w, apex: apex).copyWith(gauntlet: true);
     s.cards
       ..secondChances = 0
       ..secondChance = false;

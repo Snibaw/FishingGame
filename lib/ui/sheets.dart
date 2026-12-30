@@ -295,6 +295,7 @@ class _UpgradeTile extends StatelessWidget {
             : '${upgrade.effectValue(lvl)}  »  ${upgrade.effectValue(lvl + 1)}${upgrade.effectUnit}';
     return BuyFx(
       level: lvl,
+      soft: true,
       // Avec une surcharge, le dernier niveau normal n'est pas la fin : « MAX » seulement s'il n'y a plus rien à acheter.
       stampAt: upgrade.maxLevel,
       stamp: upgrade.canOvercharge ? tr('SURCHARGE !', 'OVERCHARGE!') : 'MAX',

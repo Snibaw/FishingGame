@@ -767,8 +767,10 @@ class Player extends ChangeNotifier {
       ? null
       : (bathyscapheMinAsc[bathyscapheStage] + 1, bathyscapheStage + 1);
 
-  /// Niveau atteint et Bathyscaphe à jour.
-  bool get canAscend => level >= currentAscensionLevel && !ascensionNeedsBathyscaphe;
+  static const maxAscensions = 50;
+
+  /// Niveau atteint, Bathyscaphe à jour et sous le plafond d'ascensions.
+  bool get canAscend => ascensions < maxAscensions && level >= currentAscensionLevel && !ascensionNeedsBathyscaphe;
 
   /// Perles gagnées en faisant l'ascension maintenant.
   int get pearlsForAscension => (pearlsAt(level) * pearlGainMult).round();
@@ -2216,7 +2218,7 @@ class Player extends ChangeNotifier {
   List<double> get availableStartDepths {
     if (startDepthForbidden) return const [0];
     final unlocked = constellationBonuses.startDepths;
-    final depth = worldCycleReach;
+    final depth = min(worldCycleReach, 4000.0);
     return [
       0,
       if (depth >= 300 && unlocked.contains(300)) 300,

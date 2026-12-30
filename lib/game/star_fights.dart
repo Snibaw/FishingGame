@@ -1238,7 +1238,7 @@ class _TraceFight extends _StarFight with _LineFight {
         ..clear()
         ..add(p);
       _full = _left = (2.6 + 0.9 * _stars.length) * _ease * max(0.75, 1 - 0.04 * _level);
-      _pause = 1.2;
+      _pause = _backKnown ? 0.0 : 1.2;
       Feel.heavy();
       if (!_backKnown) g._showBanner(tr('Demi-tour ! Sans lever le doigt', 'Turn back! Don\'t lift your finger'), 1.6, const Color(0xFFEA80FC));
       return;

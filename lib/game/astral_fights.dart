@@ -379,21 +379,8 @@ class _AstralEclipseFight extends _HuntFight {
     final beamsActive = _armed && _beamWarmup <= 0;
     for (var i = 0; i < _beams; i++) {
       final ba = _beam(i);
-      final veiled = _hidden && i == 0;
       final from = c + Offset(cos(ba), sin(ba)) * (_hidden ? 0 : _safe);
       final end = c + Offset(cos(ba) * maxR, sin(ba) * maxR);
-      if (veiled) {
-        // Le rayon caché de la manta : en pointillés qui scintillent, pâle mais bien actif.
-        final dash = Paint()
-          ..strokeWidth = beamsActive ? 5 : 2
-          ..strokeCap = StrokeCap.round
-          ..color = const Color(0xFFB388FF).withValues(alpha: 0.3 + 0.25 * sin(t * 6).abs());
-        final dir = Offset(cos(ba), sin(ba));
-        for (var d = (t * 40) % 34; d < maxR; d += 34) {
-          canvas.drawLine(c + dir * d, c + dir * (d + 14), dash);
-        }
-        continue;
-      }
       canvas.drawLine(
         from,
         end,
@@ -428,7 +415,6 @@ class _AstralEclipseFight extends _HuntFight {
     }
     g._drawBossFish(canvas, fish.s, c, length: _hidden ? min(w * 0.5, 200.0) : _body, dir: 1, wobble: t * 7, showMouth: false);
     if (_coils) g._text(canvas, tr('C\'est son corps : il serre, puis relâche', 'That\'s its body: it squeezes, then lets go'), Offset(w / 2, 198), size: 13, outline: true, center: true, color: const Color(0xFFFFE7A8));
-    if (_hidden) g._text(canvas, tr('Le rayon en pointillés touche aussi !', 'The dotted ray hits too!'), Offset(w / 2, 198), size: 13, outline: true, center: true, color: const Color(0xFFE1BEE7));
     if (_shade > 0) {
       canvas.drawRect(Rect.fromLTWH(-20, -20, w + 40, h + 40), Paint()..color = const Color(0xFF010108).withValues(alpha: 0.98 * _shade));
       canvas.drawCircle(hook, 46, Paint()..shader = Gradient.radial(hook, 46, const [Color(0x66FFF3C4), Color(0x00FFF3C4)]));

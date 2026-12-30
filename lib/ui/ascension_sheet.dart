@@ -40,6 +40,7 @@ class _Ascension extends StatelessWidget {
     final p = player;
     final need = p.currentAscensionLevel;
     final leveled = p.level >= need, locked = p.ascensionNeedsBathyscaphe;
+    final capped = p.ascensions >= Player.maxAscensions;
     final ready = p.canAscend;
     final boost = p.hasCardToBoost;
     final stage = p.bathyscapheStageRequired;
@@ -73,7 +74,23 @@ class _Ascension extends StatelessWidget {
               ]),
             ],
             const SizedBox(height: 14),
-            if (locked) ...[
+            if (capped) ...[
+              Container(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                decoration: Sea.row(0, rare: true),
+                child: Row(children: [
+                  const GameIcon('ascension', size: 40),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                        tr('Ascension maximale atteinte (${Player.maxAscensions}) pour le moment !',
+                            'Maximum ascension reached (${Player.maxAscensions}) for now!'),
+                        style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 14.5)),
+                  ),
+                ]),
+              ),
+              const SizedBox(height: 10),
+            ] else if (locked) ...[
               Container(
                 padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
                 decoration: Sea.row(0, rare: true),
@@ -208,9 +225,11 @@ class _Ascension extends StatelessWidget {
           child: RopeButton(
             label: ready
                 ? tr('Faire l\'ascension', 'Ascend')
-                : leveled
-                    ? tr('Bathyscaphe $stage requis', 'Bathyscaphe $stage required')
-                    : tr('Niveau $need requis', 'Level $need required'),
+                : capped
+                    ? tr('Ascension max (${Player.maxAscensions})', 'Max ascension (${Player.maxAscensions})')
+                    : leveled
+                        ? tr('Bathyscaphe $stage requis', 'Bathyscaphe $stage required')
+                        : tr('Niveau $need requis', 'Level $need required'),
             width: 280,
             height: 58,
             fontSize: 20,

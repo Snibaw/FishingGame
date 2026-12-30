@@ -141,18 +141,20 @@ class _BuyFxState extends State<BuyFx> with SingleTickerProviderStateMixin {
       transform: Matrix4.diagonal3Values(1 + w, 1 / (1 + w), 1),
       transformHitTests: false,
       child: Stack(clipBehavior: Clip.none, fit: StackFit.passthrough, children: [
-        // La lueur derrière la case.
-        Positioned.fill(
-          left: widget.inset.left,
-          right: widget.inset.right,
-          bottom: widget.inset.bottom,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(widget.radius),
-              boxShadow: heat > 0 ? [BoxShadow(color: const Color(0xFFFF6E3C).withValues(alpha: heat), blurRadius: 30 * heat)] : null,
+        // La lueur légère derrière la case (sans flou coûteux).
+        if (heat > 0)
+          Positioned.fill(
+            left: widget.inset.left - 2,
+            right: widget.inset.right - 2,
+            top: -2,
+            bottom: widget.inset.bottom - 2,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(widget.radius + 2),
+                border: Border.all(color: const Color(0xFFFF6E3C).withValues(alpha: heat * 0.55), width: 2.5),
+              ),
             ),
           ),
-        ),
         // La case est peinte à part : le rebond la déforme sans la redessiner.
         RepaintBoundary(child: widget.child),
         Positioned.fill(

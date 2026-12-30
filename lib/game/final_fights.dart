@@ -125,13 +125,13 @@ class _RockFight extends _FinalFight {
             _hurt(_isApex ? 0.11 : 0.08);
           }
         }
-      } else if (_open && (o.p - mouth).distance < mouthHit) {
+      } else if (_open && (o.p - mouth).distance < mouthHit + o.r * 0.6) {
         o.done = true;
         g.flash = max(g.flash, 0.25);
         _gain(0.115, tr('En pleine gueule !', 'Right in the mouth!'), mouth);
         Feel.play(Sfx.ferre);
         shake = 0.25;
-      } else if ((o.p - _bossAt()).distance < _bossLen * 0.16) {
+      } else if (!(_open && (o.p - mouth).distance < mouthHit + o.r + 18) && (o.p - _bossAt()).distance < _bossLen * 0.16) {
         // Sur la carapace : presque rien.
         o.done = true;
         _gain(0.012, tr('Trop dure…', 'Too hard…'), o.p);

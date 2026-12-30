@@ -2839,7 +2839,7 @@ class DiveGame extends FlameGame {
         }
       case Hazard.portails:
         // Au hasard, seulement des portails or : les boosts ont leur tour (voir [DiveBoosts]).
-        if (y > boosts.freeY && rng.nextDouble() < 0.003) boosts._addPortal(y, gold: true);
+        if (!stats.gauntlet && y > boosts.freeY && rng.nextDouble() < 0.003) boosts._addPortal(y, gold: true);
       case Hazard.eclipse:
       case Hazard.trouNoir:
         break;
@@ -4117,19 +4117,19 @@ class DiveGame extends FlameGame {
       return;
     }
     _updateBubble(dt);
-    _ascentEase = min(1.0, _ascentEase + dt / 0.7);
-    var speed = max(hookY / 1.3, ppm * 30);
+    _ascentEase = min(1.0, _ascentEase + dt / (stats.gauntlet ? 0.25 : 0.7));
+    var speed = max(hookY / (stats.gauntlet ? 0.4 : 1.3), ppm * (stats.gauntlet ? 90 : 30));
     // Avec une bulle, la remontée dure aussi longtemps qu'elle : plus le rang est haut, plus c'est long.
-    if (_bubbleRunning) speed = min(speed, hookY / max(0.05, bubbleTotal(_bubble) - _bubbleAge));
+    if (_bubbleRunning && !stats.gauntlet) speed = min(speed, hookY / max(0.05, bubbleTotal(_bubble) - _bubbleAge));
     speed *= _ascentEase;
     hookY = max(0, hookY - speed * dt);
-    hookX += (rodTip.dx - hookX) * min(1.0, dt * 2.5 * _ascentEase);
+    hookX += (rodTip.dx - hookX) * min(1.0, dt * (stats.gauntlet ? 5.0 : 2.5) * _ascentEase);
     if (hookY <= 0) {
       phase = DivePhase.done;
-      endDelay = 0.35;
+      endDelay = stats.gauntlet ? 0.15 : 0.35;
       if (caught) {
         // Gerbe d'eau quand la prise sort de l'eau.
-        endDelay = _bubble < 0 ? 0.9 : 0.6;
+        endDelay = stats.gauntlet ? 0.25 : (_bubble < 0 ? 0.9 : 0.6);
         Feel.heavy();
         Feel.play(Sfx.plouf);
         for (var i = 0; i < 26; i++) {

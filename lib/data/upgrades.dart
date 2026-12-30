@@ -246,6 +246,7 @@ class DiveStats {
     this.apexMode = false,
     this.bossSpeedMult = 1.0,
     this.pitMode = false,
+    this.gauntlet = false,
     this.apexBossesBeaten = const {},
     this.mascot,
     this.mascotLevel = 0,
@@ -308,6 +309,7 @@ class DiveStats {
     bool? apexMode,
     double? bossSpeedMult,
     bool? pitMode,
+    bool? gauntlet,
     Set<String>? apexBossesBeaten,
     String? mascot,
     int? mascotLevel,
@@ -348,6 +350,7 @@ class DiveStats {
         apexMode: apexMode ?? this.apexMode,
         bossSpeedMult: bossSpeedMult ?? this.bossSpeedMult,
         pitMode: pitMode ?? this.pitMode,
+        gauntlet: gauntlet ?? this.gauntlet,
         apexBossesBeaten: apexBossesBeaten ?? this.apexBossesBeaten,
         mascot: mascot ?? this.mascot,
         mascotLevel: mascotLevel ?? this.mascotLevel,
@@ -411,6 +414,8 @@ class DiveStats {
   final double bossSpeedMult;
   /// Vrai pendant une traversée de La fosse infinie (légendaires actifs et Plomb ×3).
   final bool pitMode;
+  /// Vrai pendant un Défilé des boss (pas de portail or, remontée rapide).
+  final bool gauntlet;
   final Set<String> apexBossesBeaten;
   final String? mascot;
   final int mascotLevel;

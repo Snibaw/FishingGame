@@ -274,6 +274,10 @@ class _ChimneyFight extends _ForgeFight {
   int get _kind => (bossRank(fish.s) - 10).clamp(0, 2);
   int get _count => _kind == 2 ? 4 : 3;
   static const _top = 0.95;
+  @override
+  double get _wide => _isApex && _kind == 2 ? 0.95 : super._wide;
+  @override
+  double get _pace => _isApex && _kind == 2 ? 1.08 : super._pace;
   double get _gold => _top - 0.23 * min(1.2, _wide);
 
   void _launch(_Chimney v, int i) {
@@ -316,7 +320,7 @@ class _ChimneyFight extends _ForgeFight {
         if (v.reopen > 0 && (v.reopen -= dt) <= 0) {
           v
             ..rest = 0
-            ..v = 0.42
+            ..v = _isApex ? 0.36 : 0.42
             ..burst = 0.5;
           Feel.medium();
         }
@@ -329,7 +333,7 @@ class _ChimneyFight extends _ForgeFight {
         ..rest = 0.8
         ..burst = 1;
       _launch(v, i);
-      _bad(0.12, tr('Elle explose !', 'It erupts!'));
+      _bad(_isApex && _kind == 2 ? 0.10 : 0.12, tr('Elle explose !', 'It erupts!'));
     }
     _checkEnd();
   }
@@ -354,7 +358,7 @@ class _ChimneyFight extends _ForgeFight {
         ..v = 0
         ..puff = 1
         ..rest = _kind == 0 ? 0.9 : 0.35 + 0.5 * g.fightRng.nextDouble();
-      if (_kind == 2 && g.fightRng.nextDouble() < 0.4) {
+      if (_kind == 2 && g.fightRng.nextDouble() < (_isApex ? 0.30 : 0.4)) {
         v
           ..rest = 1.4
           ..reopen = 0.7 + 0.4 * g.fightRng.nextDouble();
@@ -469,7 +473,7 @@ class _HeartFight extends _ForgeFight {
   int _finale = -1;
 
   static const _goldAt = 0.75;
-  double get _rush => (1 + min(0.85, 0.022 * _ramp(28) / _stamina)) * _pace;
+  double get _rush => (1 + min(0.85, 0.022 * _ramp(28) / _stamina)) * _pace * (_kind == 0 ? 0.9 : 1.0);
 
   /// Les anneaux déjà partis arrivent jusqu'au bout.
   @override
@@ -477,10 +481,10 @@ class _HeartFight extends _ForgeFight {
   double get _travel => (_finale > 0 ? 0.85 : 1.35) / _rush;
   double get _gap => (_finale > 0 ? 0.6 : (_pairs ? 1.55 : 1.15)) / _rush;
   bool get _pairs => _finale <= 0 && (_kind == 0 || (_kind == 2 && _beats % 3 == 0));
-  /// Typhon et Surtr : un moment doré plus large.
-  double get _half => (_kind == 0 ? 0.09 : 0.125) * _wide;
-  /// Épaisseur de l'anneau doré : la marge réelle, pour les deux derniers.
-  double get _goldWidth => _kind == 0 ? 20 : (2 * _half * (_r - 26) / (_goldAt * _travel)).clamp(30.0, 46.0);
+  /// Le wyrm a un moment doré large et lisible, aligné sur le cercle réel.
+  double get _half => (_kind == 0 ? 0.135 : 0.125) * _wide;
+  /// Épaisseur de l'anneau doré : la marge réelle de détection pour tous les boss cœur.
+  double get _goldWidth => (2 * _half * (_r - 26) / (_goldAt * _travel)).clamp(32.0, 48.0);
   double _off(_Pulse p) => (p.k - _goldAt) * p.time;
 
   @override
@@ -508,7 +512,7 @@ class _HeartFight extends _ForgeFight {
       Feel.light();
       final trap = _kind != 0 && _finale <= 0 && _beats > 3 && g.fightRng.nextDouble() < 0.28;
       pulses.add(_Pulse(_travel, ghost: trap));
-      if (!trap && _pairs) pulses.add(_Pulse(_travel)..k = -max(0.25, 0.3 / _rush) / _travel);
+      if (!trap && _pairs) pulses.add(_Pulse(_travel)..k = -max(0.28, 0.38 / _rush) / _travel);
       _next = _gap;
       if (_finale > 0) _finale--;
     }
