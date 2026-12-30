@@ -1597,7 +1597,15 @@ class DiveGame extends FlameGame {
           final taken = chests.where((c) => c.taken && !c.dropped).map((c) => ChestFound(c.tier, c.y / ppm)).toList();
           final keep = caught || stats.cards.keepChestsWithoutFish;
           onEnd(DiveOutcome(
-            catches: _hooked(caughtFish),
+            catches: [
+              for (final f in caughtFish) ...[
+                if (f.twin > 0 && f.s.boss)
+                  HookedFish(f.s, f.variant, f.mutation, f.mult * twinBossGold(f.twin), f.mult * twinBossXp(f.twin))
+                else
+                  HookedFish(f.s, f.variant, f.mutation, f.mult),
+                if (f.twin > 0 && !f.s.boss) HookedFish(f.s, f.variant, f.mutation, f.mult),
+              ],
+            ],
             chestBonus: chestBonus,
             seaBest: fixedSea ? _seaBest(stats.diveTime * stats.descentSpeed) : 0,
             wandererCaught: caughtFish.any((f) => f.wanderer),
@@ -2402,40 +2410,11 @@ class DiveGame extends FlameGame {
   @visibleForTesting
   BossResult? get debugResult => _bossResult;
 
-  List<HookedFish> _hooked(Iterable<SwimmingFish> fish) => [
-        for (final f in fish) ...[
-          if (f.twin > 0 && f.s.boss)
-            HookedFish(f.s, f.variant, f.mutation, f.mult * twinBossGold(f.twin), f.mult * twinBossXp(f.twin))
-          else
-            HookedFish(f.s, f.variant, f.mutation, f.mult),
-          if (f.twin > 0 && !f.s.boss) HookedFish(f.s, f.variant, f.mutation, f.mult),
-        ],
-      ];
-
-  /// Où en est la plongée, si la page devait se fermer maintenant (voir DiveSlip) : ce qui est déjà pris, et le boss
-  /// en train d'être combattu, qui n'en fait pas encore partie.
-  ({DiveOutcome outcome, Species? boss}) get slip {
-    final fighting = phase == DivePhase.reeling && caughtFish.any((f) => f.s.boss);
-    final boss = fighting ? caughtFish.where((f) => f.s.boss && !f.wanderer && f.s.id != skeletonId).firstOrNull?.s : null;
-    return (
-      outcome: DiveOutcome(
-        catches: _hooked(caughtFish.where((f) => !fighting || !f.s.boss)),
-        chests: [for (final c in chests) if (c.taken && !c.dropped) ChestFound(c.tier, c.y / ppm)],
-        chestBonus: chestBonus,
-        maxDepth: maxDepthPx / ppm,
-        team: 1 + helpers.length,
-      ),
-      boss: boss,
-    );
-  }
-
   /// Lance tout de suite le combat contre ce boss (essai depuis les réglages, tests).
-  /// [real] : la reprise d'un combat interrompu, qui compte comme une vraie pêche.
-  void startBossTrial(Species s, {bool real = false}) {
+  void startBossTrial(Species s) {
     if (!_ready) _init();
-    _trial = !real;
+    _trial = true;
     hookY = s.minDepth * ppm;
-    if (real) maxDepthPx = hookY;
     camY = hookY - size.y * 0.36;
     final f = SwimmingFish(s, hookX, hookY + 30, 1, s.speed * 0.5, min(s.length * 0.75, size.x * 0.62));
     fishes.add(f);

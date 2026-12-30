@@ -6,14 +6,12 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/crew.dart';
-import '../data/daily.dart';
 import '../data/species.dart';
 import '../data/upgrades.dart';
 import '../game/dive_game.dart';
 import '../game/feel.dart';
 import '../state/crash_report.dart';
 import '../state/crew.dart';
-import '../state/dive_slip.dart';
 import '../state/live.dart';
 import '../state/online.dart';
 import '../state/player.dart';
@@ -26,20 +24,13 @@ import 'theme.dart';
 /// Écran de plongée : affiche le jeu Flame et lui transmet le doigt.
 /// Se ferme tout seul en renvoyant un [DiveOutcome].
 class DiveScreen extends StatefulWidget {
-  const DiveScreen({super.key, required this.player, required this.stats, this.tutorial = false, this.reelTutorial = false, this.intro = const [], this.seed, this.duel = false, this.boss, this.resume = false, this.baits, this.grows, this.rumble});
+  const DiveScreen({super.key, required this.player, required this.stats, this.tutorial = false, this.reelTutorial = false, this.intro = const [], this.seed, this.duel = false, this.boss, this.grows, this.rumble});
 
   /// Commencer par le grondement du fond (première plongée au niveau 2) ; appelé quand la scène est finie.
   final VoidCallback? rumble;
 
   /// Essai d'un boss : le combat commence tout de suite.
   final Species? boss;
-
-  /// Ce combat reprend une pêche interrompue : il compte pour de bon.
-  final bool resume;
-
-  /// Les appâts de la plongée, pour le bulletin qui la sauve d'un rechargement de page ; null : pas de bulletin
-  /// (plongée de la semaine, essais, aide, abordage).
-  final List<Bait>? baits;
 
   /// La prise qui grandit jusqu'à son écran en arrivant à la surface.
   final bool Function(SwimmingFish)? grows;
@@ -156,7 +147,6 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     }
     _payHelpers(outcome);
     if (!mounted) return;
-    DiveSlip.clear().ignore();
     _surfaced();
     Navigator.of(context).pop(outcome);
   }
@@ -172,7 +162,6 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     _report = Timer.periodic(const Duration(seconds: 3), (_) {
       _tell();
       CrashReport.now(game.crashState);
-      if (widget.baits case final baits? when !_over) DiveSlip.write(widget.player.world, baits, game).ignore();
     });
     Feel.echo = _echo;
     Lang.twins = _twins;
@@ -187,7 +176,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     }
     if (widget.boss case final b?) {
       // Le jeu connaît sa taille une fois affiché.
-      WidgetsBinding.instance.addPostFrameCallback((_) => game.loaded.then((_) => game.startBossTrial(b, real: widget.resume)));
+      WidgetsBinding.instance.addPostFrameCallback((_) => game.loaded.then((_) => game.startBossTrial(b)));
     }
   }
 
@@ -289,7 +278,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
   /// La pêche est finie : les équipiers ne doivent pas rester sur la dernière profondeur.
   void _surfaced() {
     _report.cancel();
-    Crew.instance.doing(MateDoing.menu, what: widget.boss == null || widget.resume ? 'report' : 'book');
+    Crew.instance.doing(MateDoing.menu, what: widget.boss == null ? 'report' : 'book');
   }
 
   void _tell() {
@@ -305,7 +294,6 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
     CrashReport.event('retour de plongee');
     CrashReport.now('Hors plongee');
     _report.cancel();
-    DiveSlip.clear().ignore();
     _cast.dispose();
     _waitTimer?.cancel();
     _waiting.dispose();
@@ -520,7 +508,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
         inDive: true,
         quitLabel: Crew.instance.salon != null ? tr('Quitter cette pêche', 'Leave this fishing') : null,
         // Ni l'entraînement contre un boss ni la plongée de la semaine ne donnent d'étoile.
-        header: fight == null ? null : BossStarsGuide(player: widget.player, fight: fight, counts: (widget.boss == null || widget.resume) && widget.seed == null));
+        header: fight == null ? null : BossStarsGuide(player: widget.player, fight: fight, counts: widget.boss == null && widget.seed == null));
     _paused = false;
     if (!mounted) return;
     if (quit) {
