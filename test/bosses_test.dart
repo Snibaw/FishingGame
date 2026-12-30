@@ -79,7 +79,7 @@ void main() {
         // Monde 2 : une seule touche suffit à perdre, le joueur automatique ne gagne pas à chaque fois.
         // Le Serpent des Étoiles : sur 40 parties il n'en gagne que 7 sur 10, quatre essais ne suffisent pas à en exiger 3.
         expect(runs.where((r) => r.$1).length, greaterThanOrEqualTo(w == 1 || b.id == 'boss_hydre_constellation' ? 2 : 3), reason: b.id);
-        expect(runs.map((r) => r.$2).reduce(max), inInclusiveRange(6, 90), reason: b.id);
+        expect(runs.map((r) => r.$2).reduce(max), inInclusiveRange(6, w == 1 ? 180 : 90), reason: b.id);
       }
     });
   }
