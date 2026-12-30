@@ -35,6 +35,7 @@ import '../game/sprites.dart';
 import '../game/trail_painter.dart';
 import '../game/dive_game.dart';
 import '../game/feel.dart';
+import '../state/crash_report.dart';
 import '../state/crew.dart';
 import '../state/push.dart';
 import '../state/online.dart';
@@ -42,6 +43,7 @@ import '../state/rating.dart';
 import '../state/site_update.dart';
 import '../state/updates.dart';
 import '../state/dive_setup.dart';
+import '../state/dive_slip.dart';
 import '../state/player.dart';
 import '../game/notifier.dart';
 import 'dive_screen.dart';
@@ -138,6 +140,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // Retour de Google (navigateur) : le joueur attend sa partie, avant tout le reste.
       await finishGoogleReturn(context);
+      // La page s'est rechargée au milieu d'une pêche : elle reprend, avant tout le reste.
+      if (mounted) await _resumeDive();
       // Ouvert par une notification : ce qu'elle annonce passe avant le reste.
       if (mounted) await _openPush();
       if (mounted) await _dailyGift();
@@ -491,10 +495,26 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   /// Armé au retour d'une plongée sans aucun autre tuto : le doigt montre alors le bestiaire, puis la carte des boss.
   bool _bossTour = false;
 
+  /// Reprend la pêche coupée par un rechargement de la page. Sans choix : abandonner ou rater ne doit pas pouvoir
+  /// se rattraper en rechargeant.
+  Future<void> _resumeDive() async {
+    final slip = DiveSlip.read();
+    if (slip == null) return;
+    if (slip['etat'] == null || slip['monde'] != player.world || player.inPit) return DiveSlip.clear();
+    try {
+      await _goDive(resumed: slip);
+    } catch (e, stack) {
+      // Bulletin illisible (version d'avant) : tant pis.
+      DiveSlip.clear();
+      CrashReport.error(e, stack, 'reprise de peche');
+    }
+  }
+
   /// [rescue] : appel à l'aide, droit sur le boss avec ces alliés (lib/ui/help_screen.dart).
-  Future<void> _goDive({({Species boss, List<String> allies})? rescue}) async {
+  /// [resumed] : le bulletin d'une pêche interrompue (lib/state/dive_slip.dart).
+  Future<void> _goDive({({Species boss, List<String> allies})? rescue, Map<String, dynamic>? resumed}) async {
     if (_diving) return;
-    if (rescue == null && player.inPit) {
+    if (rescue == null && resumed == null && player.inPit) {
       _diving = true;
       try {
         await showAbyssPit(context, player);
@@ -507,14 +527,20 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     _bossTour = false;
     CoopLobby.instance.room?.busyWith('');
     Feel.ambience(Ambience.fond, world: player.world);
-    final baits = rescue == null ? player.useBaits() : const <Never>[];
+    // Une pêche reprise a déjà ses appâts et son boss errant : rien n'est retiré ni retiré au sort.
+    final baits = resumed != null
+        ? [for (final n in resumed['appats'] as List? ?? const []) ?Bait.values.asNameMap()[n]]
+        : (rescue == null ? player.useBaits() : const <Bait>[]);
     final diveStats = rescue == null
-        ? player.prepareDive(baits: baits, rng: _rng)
+        ? (resumed == null
+            ? player.prepareDive(baits: baits, rng: _rng)
+            : player.prepareDive(baits: baits).copyWith(
+                startDepth: 0, wandererId: resumed['errant'] as String?, wandererDepth: (resumed['errant_m'] as num?)?.toDouble()))
         : player.prepareDive().copyWith(helpBoss: rescue.boss.id, startDepth: max(0, rescue.boss.minDepth - 30).toDouble());
     // Les alliés sont traités comme des équipiers du salon : la plongée les attend et les accepte.
     if (rescue != null) Crew.instance.salonMates = rescue.allies;
     // Le grondement du fond, une seule fois, et jamais à plusieurs. Il compte comme vu une fois fini ou passé.
-    final rumble = rescue == null && player.needsRumble && Crew.instance.salonMates.isEmpty ? player.markRumble : null;
+    final rumble = rescue == null && resumed == null && player.needsRumble && Crew.instance.salonMates.isEmpty ? player.markRumble : null;
     Updates.diving = true;
     DiveOutcome? outcome;
     // La belle prise a grandi au milieu de l'écran en sortant de l'eau : son écran la reprend là.
@@ -526,8 +552,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             player: player,
             stats: diveStats,
             rumble: rumble,
-            intro: _SeaPainter.ambientAt(_clock.elapsedMilliseconds / 1000 * 2 * pi / 6, MediaQuery.sizeOf(context), world: player.world),
-            tutorial: rescue == null && player.dives < 2,
+            slip: rescue != null
+                ? null
+                : {
+                    'monde': player.world,
+                    'appats': [for (final b in baits) b.name],
+                    'errant': diveStats.wandererId,
+                    'errant_m': diveStats.wandererDepth,
+                  },
+            resume: resumed?['etat'] as Map<String, dynamic>?,
+            intro: resumed != null ? const [] : _SeaPainter.ambientAt(_clock.elapsedMilliseconds / 1000 * 2 * pi / 6, MediaQuery.sizeOf(context), world: player.world),
+            tutorial: rescue == null && resumed == null && player.dives < 2,
             reelTutorial: rescue == null && player.bestiary.isEmpty,
             // Les mêmes prises que celles de la mise en scène (Catch.worthReveal), à ce qu'on en sait avant le bilan.
             grows: (f) {

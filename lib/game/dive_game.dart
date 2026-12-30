@@ -40,6 +40,7 @@ part 'rumble_intro.dart';
 part 'boss_landing.dart';
 part 'landing.dart';
 part 'prize.dart';
+part 'dive_resume.dart';
 part 'bubble_scene.dart';
 part 'titan_net.dart';
 part 'boosts.dart';
@@ -776,6 +777,9 @@ class DiveGame extends FlameGame {
   Species? _offer, _doubling;
   double _offerT = 0;
   BossResult? _firstResult;
+
+  /// Appelé après chaque image, pour garder la pêche à l'abri d'un rechargement de page (voir [DiveResume]).
+  void Function(DiveGame)? keeper;
 
   /// Un essai de boss : rien à gagner, donc pas de bulle.
   bool _trial = false;
@@ -1516,6 +1520,7 @@ class DiveGame extends FlameGame {
       if (kDebugMode) rethrow;
       CrashReport.error(e, stack, crashState);
     }
+    keeper?.call(this);
   }
 
   void _step(double dt) {
