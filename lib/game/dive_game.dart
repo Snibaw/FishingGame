@@ -5195,8 +5195,11 @@ class DiveGame extends FlameGame {
     if (_swipeTuto && phase == DivePhase.descending) _drawSwipeTuto(canvas);
     if (_brakeTuto == 1) _drawBrakeTuto(canvas, w, h);
     for (final f in _floaters) {
-      final a = (1 - f.age / 1.1).clamp(0.0, 1.0);
-      final pop = f.age < 0.15 ? 0.7 + 2 * f.age : 1.0;
+      // Trois tailles et huit transparences seulement : chaque nouvelle valeur remet le texte en page et dessine
+      // de nouvelles lettres, ce qui figeait l'image juste après un appui.
+      final a = (((1 - f.age / 1.1) * 1.6).clamp(0.0, 1.0) * 8).ceil() / 8;
+      final pop = f.age < 0.05 ? 0.8 : (f.age < 0.1 ? 0.9 : 1.0);
+      if (a <= 0) continue;
       _text(canvas, f.text, Offset(f.x, f.y - camY), size: (f.big ? 20 : 15) * pop, center: true, outline: true,
           color: f.color.withValues(alpha: a));
     }

@@ -105,7 +105,6 @@ class _ThermalForgeFight extends _HuntFight {
   bool _holding = false;
   double _zoneStart = 0.55;
   double _flash = 0;
-  double _pause = 0;
   double _armDelay = 0.28;
   int _hits = 0;
   int _lastPhase = 1;
@@ -177,11 +176,6 @@ class _ThermalForgeFight extends _HuntFight {
     if (_flash > 0) _flash = max(0, _flash - dt * 3);
     if (_armDelay > 0) _armDelay = max(0, _armDelay - dt);
     if (fish.s.boss && !_armed) return;
-    if (_pause > 0) {
-      _pause -= dt;
-      if (capture >= 1 || _timer <= 0) _checkEnd();
-      return;
-    }
     _timer -= dt;
     if (_timer <= 0) {
       _timer = 0;
@@ -209,7 +203,6 @@ class _ThermalForgeFight extends _HuntFight {
       Feel.light();
       return;
     }
-    if (_pause > 0) return;
     _holding = true;
     Feel.light();
   }
@@ -227,7 +220,6 @@ class _ThermalForgeFight extends _HuntFight {
     if (inZone) {
       _hits++;
       _flash = 1.0;
-      _pause = 0.06;
       _heat = 0;
       capture = min(1.0, _hits * g.coopGain / _goalHits);
       Feel.play(Sfx.pieces);
@@ -346,7 +338,9 @@ class _VolcanicPulseRingFight extends _HuntFight {
   double _pos = 0;
   double _zoneStart = 0.45;
   double _flash = 0;
-  double _pause = 0;
+  /// Après une réussite, un double appui ne compte pas. L'aiguille, elle, ne s'arrête jamais : un arrêt se
+  /// voyait comme un à-coup et faisait rater le coup suivant (Romain, 30/12).
+  double _lock = 0;
   int _hits = 0;
   int _lastPhase = 1;
   double _armDelay = 0.28;
@@ -375,7 +369,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
       at += _paceAt(at) * _ForgeFight.lead / 6;
     }
     final goal = _half ? _second : _zoneStart;
-    return _pause <= 0 && _inArc(at, goal + _zoneWidth * 0.3, _zoneWidth * 0.45) ? Offset(g.size.x / 2, 500) : null;
+    return _lock <= 0 && _inArc(at, goal + _zoneWidth * 0.3, _zoneWidth * 0.45) ? Offset(g.size.x / 2, 500) : null;
   }
 
   bool get _apex => g.stats.apexMode;
@@ -422,11 +416,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
     if (_flash > 0) _flash = max(0, _flash - dt * 3);
     if (_armDelay > 0) _armDelay = max(0, _armDelay - dt);
     if (!_armed) return;
-    if (_pause > 0) {
-      _pause -= dt;
-      if (capture >= 1 || _timer <= 0) _checkEnd();
-      return;
-    }
+    if (_lock > 0) _lock -= dt;
     _timer -= dt;
     if (_timer <= 0) {
       _timer = 0;
@@ -446,7 +436,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
       Feel.light();
       return;
     }
-    if (_pause > 0) return;
+    if (_lock > 0) return;
     // Accélération avec la barre.
     _speed = min(_eased ? 1.05 : 1.28, _baseSpeed + _hits / _stamina * 0.025);
     // À plusieurs, l'aiguille qui vient de sortir de la zone compte encore.
@@ -458,7 +448,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
     } else if (_inArc(_pos, _double ? _second : _zoneStart, _zoneWidth + late) && (!_double || _half)) {
       _hits++;
       _flash = 1.0;
-      _pause = 0.08;
+      _lock = 0.08;
       capture = min(1.0, _hits * g.coopGain / _goalHits);
       Feel.play(Sfx.pieces);
       if (_phase > _lastPhase) {
@@ -603,7 +593,9 @@ class _VolcanicReverseRingFight extends _HuntFight {
   double _dir = 1; // +1 horaire, -1 antihoraire (s'inverse à chaque clic).
   double _zoneStart = 0.48;
   double _flash = 0;
-  double _pause = 0;
+  /// Après une réussite, un double appui ne compte pas. L'aiguille, elle, ne s'arrête jamais : un arrêt se
+  /// voyait comme un à-coup et faisait rater le coup suivant (Romain, 30/12).
+  double _lock = 0;
   double _armDelay = 0.28;
   int _hits = 0;
   int _lastPhase = 1;
@@ -622,7 +614,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
   Offset? ideal() {
     if (!_armed) return Offset(g.size.x / 2, 500);
     final at = _pos + _dir * _speed * _ForgeFight.lead;
-    return _pause <= 0 && _inArc(at, _zoneStart + _zoneWidth * 0.28, _zoneWidth * 0.45) ? Offset(g.size.x / 2, 500) : null;
+    return _lock <= 0 && _inArc(at, _zoneStart + _zoneWidth * 0.28, _zoneWidth * 0.45) ? Offset(g.size.x / 2, 500) : null;
   }
 
   bool get _apex => g.stats.apexMode;
@@ -665,11 +657,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
     if (_flash > 0) _flash = max(0, _flash - dt * 3);
     if (_armDelay > 0) _armDelay = max(0, _armDelay - dt);
     if (!_armed) return;
-    if (_pause > 0) {
-      _pause -= dt;
-      if (capture >= 1 || _timer <= 0) _checkEnd();
-      return;
-    }
+    if (_lock > 0) _lock -= dt;
     _timer -= dt;
     if (_timer <= 0) {
       _timer = 0;
@@ -691,7 +679,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
       Feel.light();
       return;
     }
-    if (_pause > 0) return;
+    if (_lock > 0) return;
     // À plusieurs, seul un appui réussi agit : un raté n'inverse rien et ne coûte rien.
     final late = _speed * g.netSlack;
     final good = _inArc(_pos, _zoneStart - (_dir < 0 ? late : 0), _zoneWidth + late);
@@ -702,7 +690,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
     if (good) {
       _hits++;
       _flash = 1.0;
-      _pause = 0.08;
+      _lock = 0.08;
       capture = min(1.0, _hits * g.coopGain / _goalHits);
       Feel.play(Sfx.pieces);
       if (_phase > _lastPhase) {
