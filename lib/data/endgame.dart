@@ -132,11 +132,11 @@ const List<int> bathyscapheMinAsc = [15, 20, 25, 30, 35, 40];
 
 /// --- Arbre d'Ascension : Constellations Marines (style radial, 103 nœuds) ---
 enum ConstellationSector {
-  fortune(Tr('Or & Vente', 'Gold & Sales'), -90, 0xFFFFD54F),
+  fortune(Tr('Or, Écailles & XP', 'Gold, Scales & XP'), -90, 0xFFFFD54F),
   plongee(Tr('Plongée & Air', 'Diving & Air'), -30, 0xFF4FC3F7),
   chasse(Tr('Chasse & Boss', 'Hunting & Bosses'), 30, 0xFFFF7043),
   flotte(Tr('Flotte & Port', 'Fleet & Port'), 90, 0xFF66BB6A),
-  tresors(Tr('Écailles & Trésors', 'Scales & Treasure'), 150, 0xFFFFCA28),
+  combat(Tr('Combat', 'Combat'), 150, 0xFFEF5350),
   collection(Tr('Variantes & Cartes', 'Variants & Cards'), 210, 0xFFBA68C8);
 
   const ConstellationSector(this._label, this.angleDeg, this.colorValue);
@@ -180,6 +180,11 @@ class ConstellationNode {
     this.allBoatsNacre = false,
     this.startDepthUnlock = 0,
     this.startDepthUnlocks = const [],
+    this.combatGain = 0,
+    this.combatGuard = 0,
+    this.combatDrain = 0,
+    this.combatSlow = 0,
+    this.combatChances = 0,
   });
 
   final String id;
@@ -216,6 +221,11 @@ class ConstellationNode {
   final double startDepthUnlock;
   final List<double> startDepthUnlocks;
 
+  /// Branche Combat (boss hors Apex) : en %, jauge gagnée en plus, jauge perdue en moins sur une erreur, fuite de la
+  /// jauge ralentie, temps ralenti ; et secondes chances en plus.
+  final double combatGain, combatGuard, combatDrain, combatSlow;
+  final int combatChances;
+
   bool get isCore => tier == ConstellationTier.core;
   bool get isNotable => tier == ConstellationTier.notable;
   bool get isKeystone => tier == ConstellationTier.keystone;
@@ -243,6 +253,14 @@ class ConstellationNode {
     if (doubleBait) out.add(tr('Débloque un 2e emplacement d\'appât actif', 'Unlocks a 2nd active bait slot'));
     if (interWorldFleet) out.add(tr('La flotte peut pêcher dans les mondes débloqués', 'The fleet can fish in every unlocked world'));
     if (allBoatsNacre) out.add(tr('Les excursions donnent du nacre noir pour tous les bateaux', 'Expeditions give black nacre for all boats'));
+    if (combatGain > 0) out.add(tr('+${n(combatGain)} % de jauge gagnée contre les boss', '+${n(combatGain)}% gauge gained against bosses'));
+    if (combatGuard > 0) out.add(tr('-${n(combatGuard)} % de jauge perdue sur une erreur', '-${n(combatGuard)}% gauge lost on a mistake'));
+    if (combatDrain > 0) out.add(tr('La jauge fuit ${n(combatDrain)} % moins vite', 'The gauge drains ${n(combatDrain)}% slower'));
+    if (combatSlow > 0) out.add(tr('Le temps ralentit de ${n(combatSlow)} % pendant les boss', 'Time slows by ${n(combatSlow)}% during bosses'));
+    if (combatChances > 0) out.add(tr('+$combatChances seconde chance contre les boss', '+$combatChances second chance against bosses'));
+    if (combatGain > 0 || combatGuard > 0 || combatDrain > 0 || combatSlow > 0 || combatChances > 0) {
+      out.add(tr('Sans effet contre les boss Apex', 'No effect against Apex bosses'));
+    }
     final depths = <double>[
       if (startDepthUnlock > 0) startDepthUnlock,
       ...startDepthUnlocks,
@@ -276,6 +294,11 @@ class ConstellationBonuses {
     this.interWorldFleet = false,
     this.allBoatsNacre = false,
     this.startDepths = const {},
+    this.combatGain = 0,
+    this.combatGuard = 0,
+    this.combatDrain = 0,
+    this.combatSlow = 0,
+    this.combatChances = 0,
   });
 
   final double goldPct;
@@ -298,8 +321,13 @@ class ConstellationBonuses {
   final bool interWorldFleet;
   final bool allBoatsNacre;
   final Set<double> startDepths;
+  final double combatGain, combatGuard, combatDrain, combatSlow;
+  final int combatChances;
+
+  bool get hasCombat => combatGain > 0 || combatGuard > 0 || combatDrain > 0 || combatSlow > 0 || combatChances > 0;
 
   bool get isEmpty =>
+      !hasCombat &&
       goldPct == 0 &&
       xpPct == 0 &&
       scalePct == 0 &&
@@ -329,6 +357,8 @@ ConstellationBonuses computeConstellationBonuses(Set<String> unlocked) {
   var freeHits = 0, bossPearls = 0, extraPower = 0, slots = 0, choices = 0;
   var doubleBait = false, interWorld = false, allBoatsNacre = false;
   final startDepths = <double>{};
+  var gain = 0.0, guard = 0.0, drain = 0.0, slow = 0.0;
+  var chances = 0;
   for (final id in unlocked) {
     final n = _constellationById[id];
     if (n == null) continue;
@@ -353,6 +383,11 @@ ConstellationBonuses computeConstellationBonuses(Set<String> unlocked) {
     if (n.allBoatsNacre) allBoatsNacre = true;
     if (n.startDepthUnlock > 0) startDepths.add(n.startDepthUnlock);
     if (n.startDepthUnlocks.isNotEmpty) startDepths.addAll(n.startDepthUnlocks);
+    gain += n.combatGain;
+    guard += n.combatGuard;
+    drain += n.combatDrain;
+    slow += n.combatSlow;
+    chances += n.combatChances;
   }
   return ConstellationBonuses(
     goldPct: gold,
@@ -375,6 +410,11 @@ ConstellationBonuses computeConstellationBonuses(Set<String> unlocked) {
     interWorldFleet: interWorld,
     allBoatsNacre: allBoatsNacre,
     startDepths: startDepths,
+    combatGain: gain,
+    combatGuard: min(60.0, guard),
+    combatDrain: min(60.0, drain),
+    combatSlow: slow,
+    combatChances: chances,
   );
 }
 
@@ -395,10 +435,14 @@ class _MinorSpec {
     this.fleet = 0,
     this.variant = 0,
     this.mutation = 0,
+    this.gain = 0,
+    this.guard = 0,
+    this.drain = 0,
   });
   final Tr _label, _desc;
   String get label => _label.text;
   String get desc => _desc.text;
+  final double gain, guard, drain;
   final double gold, xp, scale, pearl, air, descent, bossLoot, fleet, variant, mutation;
 }
 
@@ -426,7 +470,14 @@ class _MajorSpec {
     this.interWorld = false,
     this.allBoatsNacre = false,
     this.startDepthUnlocks = const [],
+    this.gain = 0,
+    this.guard = 0,
+    this.drain = 0,
+    this.slow = 0,
+    this.chances = 0,
   });
+  final double gain, guard, drain, slow;
+  final int chances;
   final Tr _label, _desc;
   String get label => _label.text;
   String get desc => _desc.text;
@@ -512,21 +563,21 @@ List<ConstellationNode> _buildConstellationTree() {
   // Petits bonus passifs par secteur (15 modèles de base, étendus à 28 emplacements).
   const minorPools = <ConstellationSector, List<_MinorSpec>>{
     ConstellationSector.fortune: [
-      _MinorSpec(Tr('Pièce brillante', 'Shiny Coin'), Tr('+3 % d\'or de vente', '+3% sale gold'), gold: 3),
-      _MinorSpec(Tr('Sillage doré', 'Golden Wake'), Tr('+2 % d\'XP de pêche', '+2% fishing XP'), xp: 2),
-      _MinorSpec(Tr('Reflet d\'or', 'Glint of Gold'), Tr('+3 % d\'or de vente', '+3% sale gold'), gold: 3),
-      _MinorSpec(Tr('Écu du port', 'Port Crown'), Tr('+4 % d\'or de vente', '+4% sale gold'), gold: 4),
-      _MinorSpec(Tr('Brise prospère', 'Prosperous Breeze'), Tr('+2 % d\'XP et +2 % d\'or', '+2% XP and +2% gold'), gold: 2, xp: 2),
-      _MinorSpec(Tr('Trésor marin', 'Sea Treasure'), Tr('+4 % d\'or de vente', '+4% sale gold'), gold: 4),
-      _MinorSpec(Tr('Courant d\'ambre', 'Amber Current'), Tr('+3 % d\'or de vente', '+3% sale gold'), gold: 3),
-      _MinorSpec(Tr('Balance juste', 'Fair Scales'), Tr('+3 % d\'XP de pêche', '+3% fishing XP'), xp: 3),
-      _MinorSpec(Tr('Filon abyssal', 'Abyssal Vein'), Tr('+4 % d\'or de vente', '+4% sale gold'), gold: 4),
-      _MinorSpec(Tr('Éclat marchand', 'Merchant\'s Gleam'), Tr('+3 % d\'or et +1 % perles', '+3% gold and +1% pearls'), gold: 3, pearl: 1),
-      _MinorSpec(Tr('Lingot englouti', 'Sunken Ingot'), Tr('+5 % d\'or de vente', '+5% sale gold'), gold: 5),
-      _MinorSpec(Tr('Vague de fortune', 'Wave of Fortune'), Tr('+4 % d\'or de vente', '+4% sale gold'), gold: 4),
-      _MinorSpec(Tr('Prime du large', 'Open Sea Bounty'), Tr('+2 % d\'XP et +3 % d\'or', '+2% XP and +3% gold'), gold: 3, xp: 2),
-      _MinorSpec(Tr('Couronne marine', 'Sea Crown'), Tr('+5 % d\'or de vente', '+5% sale gold'), gold: 5),
-      _MinorSpec(Tr('Zénith d\'or', 'Golden Zenith'), Tr('+5 % d\'or de vente', '+5% sale gold'), gold: 5),
+      _MinorSpec(Tr('Pièce brillante', 'Shiny Coin'), Tr('+4 % d\'or', '+4% gold'), gold: 4),
+      _MinorSpec(Tr('Sillage doré', 'Golden Wake'), Tr('+3 % d\'XP et +3 % d\'écailles', '+3% XP and +3% scales'), xp: 3, scale: 3),
+      _MinorSpec(Tr('Reflet d\'or', 'Glint of Gold'), Tr('+4 % d\'or et +3 % d\'écailles', '+4% gold and +3% scales'), gold: 4, scale: 3),
+      _MinorSpec(Tr('Écu du port', 'Port Crown'), Tr('+5 % d\'or, +4 % d\'écailles et +1 % de perles', '+5% gold, +4% scales and +1% pearls'), gold: 5, scale: 4, pearl: 1),
+      _MinorSpec(Tr('Brise prospère', 'Prosperous Breeze'), Tr('+3 % d\'or, +3 % d\'XP et +2 % de perles', '+3% gold, +3% XP and +2% pearls'), gold: 3, xp: 3, pearl: 2),
+      _MinorSpec(Tr('Trésor marin', 'Sea Treasure'), Tr('+5 % d\'or et +4 % d\'écailles', '+5% gold and +4% scales'), gold: 5, scale: 4),
+      _MinorSpec(Tr('Courant d\'ambre', 'Amber Current'), Tr('+4 % d\'or, +3 % d\'écailles et +1 % de perles', '+4% gold, +3% scales and +1% pearls'), gold: 4, scale: 3, pearl: 1),
+      _MinorSpec(Tr('Balance juste', 'Fair Scales'), Tr('+4 % d\'XP et +2 % de perles', '+4% XP and +2% pearls'), xp: 4, pearl: 2),
+      _MinorSpec(Tr('Filon abyssal', 'Abyssal Vein'), Tr('+5 % d\'or et +5 % d\'écailles', '+5% gold and +5% scales'), gold: 5, scale: 5),
+      _MinorSpec(Tr('Éclat marchand', 'Merchant\'s Gleam'), Tr('+4 % d\'or, +2 % d\'écailles et +2 % de perles', '+4% gold, +2% scales and +2% pearls'), gold: 4, scale: 2, pearl: 2),
+      _MinorSpec(Tr('Lingot englouti', 'Sunken Ingot'), Tr('+6 % d\'or et +5 % d\'écailles', '+6% gold and +5% scales'), gold: 6, scale: 5),
+      _MinorSpec(Tr('Vague de fortune', 'Wave of Fortune'), Tr('+5 % d\'or et +2 % de perles', '+5% gold and +2% pearls'), gold: 5, pearl: 2),
+      _MinorSpec(Tr('Prime du large', 'Open Sea Bounty'), Tr('+4 % d\'or, +3 % d\'XP et +5 % d\'écailles', '+4% gold, +3% XP and +5% scales'), gold: 4, xp: 3, scale: 5),
+      _MinorSpec(Tr('Couronne marine', 'Sea Crown'), Tr('+6 % d\'or et +3 % de perles', '+6% gold and +3% pearls'), gold: 6, pearl: 3),
+      _MinorSpec(Tr('Zénith d\'or', 'Golden Zenith'), Tr('+6 % d\'or et +6 % d\'écailles', '+6% gold and +6% scales'), gold: 6, scale: 6),
     ],
     ConstellationSector.plongee: [
       _MinorSpec(Tr('Bouffée marine', 'Sea Breath'), Tr('+1,5 s d\'air', '+1.5 s of air'), air: 1.5),
@@ -579,22 +630,22 @@ List<ConstellationNode> _buildConstellationTree() {
       _MinorSpec(Tr('Armada dorée', 'Golden Armada'), Tr('+8 % d\'or de la flotte', '+8% fleet gold'), fleet: 8),
       _MinorSpec(Tr('Horizon libre', 'Free Horizon'), Tr('+8 % d\'or de la flotte', '+8% fleet gold'), fleet: 8),
     ],
-    ConstellationSector.tresors: [
-      _MinorSpec(Tr('Écaille vive', 'Bright Scale'), Tr('+3 % d\'écailles gagnées', '+3% scales earned'), scale: 3),
-      _MinorSpec(Tr('Nacre douce', 'Soft Nacre'), Tr('+1 % de perles gagnées', '+1% pearls earned'), pearl: 1),
-      _MinorSpec(Tr('Miroir d\'onde', 'Mirror Wave'), Tr('+3 % d\'écailles gagnées', '+3% scales earned'), scale: 3),
-      _MinorSpec(Tr('Coffre enfoui', 'Buried Chest'), Tr('+4 % d\'écailles gagnées', '+4% scales earned'), scale: 4),
-      _MinorSpec(Tr('Poussière de perle', 'Pearl Dust'), Tr('+2 % perles', '+2% pearls'), pearl: 2),
-      _MinorSpec(Tr('Reflet d\'opale', 'Opal Glint'), Tr('+4 % d\'écailles gagnées', '+4% scales earned'), scale: 4),
-      _MinorSpec(Tr('Brillant du fond', 'Deep Shine'), Tr('+3 % écailles et +1 % perles', '+3% scales and +1% pearls'), scale: 3, pearl: 1),
-      _MinorSpec(Tr('Joyau corallien', 'Coral Jewel'), Tr('+2 % de perles gagnées', '+2% pearls earned'), pearl: 2),
-      _MinorSpec(Tr('Trésor englouti', 'Sunken Treasure'), Tr('+5 % d\'écailles gagnées', '+5% scales earned'), scale: 5),
-      _MinorSpec(Tr('Source nacrée', 'Pearly Spring'), Tr('+2 % perles et +2 % écailles', '+2% pearls and +2% scales'), pearl: 2, scale: 2),
-      _MinorSpec(Tr('Coffre royal', 'Royal Chest'), Tr('+5 % d\'écailles gagnées', '+5% scales earned'), scale: 5),
-      _MinorSpec(Tr('Filon de nacre', 'Nacre Vein'), Tr('+2 % de perles gagnées', '+2% pearls earned'), pearl: 2),
-      _MinorSpec(Tr('Vague de gemmes', 'Wave of Gems'), Tr('+5 % d\'écailles gagnées', '+5% scales earned'), scale: 5),
-      _MinorSpec(Tr('Lueur d\'abysse', 'Abyssal Glow'), Tr('+3 % de perles gagnées', '+3% pearls earned'), pearl: 3),
-      _MinorSpec(Tr('Éclat divin', 'Divine Gleam'), Tr('+6 % d\'écailles gagnées', '+6% scales earned'), scale: 6),
+    ConstellationSector.combat: [
+      _MinorSpec(Tr('Poigne ferme', 'Firm Grip'), Tr('+2 % de jauge gagnée', '+2% gauge gained'), gain: 2),
+      _MinorSpec(Tr('Ligne solide', 'Sturdy Line'), Tr('-2 % de perte sur erreur', '-2% loss on mistakes'), guard: 2),
+      _MinorSpec(Tr('Mer d\'huile', 'Dead Calm'), Tr('Jauge qui fuit 2 % moins vite', 'Gauge drains 2% slower'), drain: 2),
+      _MinorSpec(Tr('Coup de moulinet', 'Reel Jerk'), Tr('+2 % de jauge gagnée', '+2% gauge gained'), gain: 2),
+      _MinorSpec(Tr('Nœud marin', 'Sailor\'s Knot'), Tr('-3 % de perte sur erreur', '-3% loss on mistakes'), guard: 3),
+      _MinorSpec(Tr('Patience', 'Patience'), Tr('Jauge qui fuit 2 % moins vite', 'Gauge drains 2% slower'), drain: 2),
+      _MinorSpec(Tr('Prise sûre', 'Sure Catch'), Tr('+3 % de jauge gagnée', '+3% gauge gained'), gain: 3),
+      _MinorSpec(Tr('Cuir épais', 'Thick Leather'), Tr('-2 % de perte sur erreur', '-2% loss on mistakes'), guard: 2),
+      _MinorSpec(Tr('Ligne lestée', 'Weighted Line'), Tr('Jauge qui fuit 3 % moins vite', 'Gauge drains 3% slower'), drain: 3),
+      _MinorSpec(Tr('Main de harponneur', 'Harpooner\'s Hand'), Tr('+2 % de jauge gagnée', '+2% gauge gained'), gain: 2),
+      _MinorSpec(Tr('Rempart', 'Bulwark'), Tr('-3 % de perte sur erreur', '-3% loss on mistakes'), guard: 3),
+      _MinorSpec(Tr('Souffle du duel', 'Duelist\'s Breath'), Tr('+2 % de jauge gagnée et jauge qui fuit 1 % moins vite', '+2% gauge gained and gauge drains 1% slower'), gain: 2, drain: 1),
+      _MinorSpec(Tr('Sang-froid', 'Cool Head'), Tr('-3 % de perte sur erreur', '-3% loss on mistakes'), guard: 3),
+      _MinorSpec(Tr('Force des marées', 'Tidal Force'), Tr('+3 % de jauge gagnée', '+3% gauge gained'), gain: 3),
+      _MinorSpec(Tr('Ténacité', 'Tenacity'), Tr('Jauge qui fuit 3 % moins vite', 'Gauge drains 3% slower'), drain: 3),
     ],
     ConstellationSector.collection: [
       _MinorSpec(Tr('Éclat rare', 'Rare Gleam'), Tr('+2 % chance de variante', '+2% variant chance'), variant: 2),
@@ -616,40 +667,40 @@ List<ConstellationNode> _buildConstellationTree() {
   };
 
   const notables = <ConstellationSector, _MajorSpec>{
-    ConstellationSector.fortune: _MajorSpec(Tr('Bourse scintillante', 'Shimmering Purse'), Tr('+15 % d\'or de vente et +10 % d\'XP', '+15% sale gold and +10% XP'), gold: 15, xp: 10),
+    ConstellationSector.fortune: _MajorSpec(Tr('Bourse scintillante', 'Shimmering Purse'), Tr('+20 % d\'or, +15 % d\'XP et un 2e emplacement d\'appât', '+20% gold, +15% XP and a 2nd bait slot'), gold: 20, xp: 15, doubleBait: true),
     ConstellationSector.plongee: _MajorSpec(Tr('Peau de corail', 'Coral Skin'), Tr('1 choc ignoré de plus, +6 s d\'air et +6 % descente', '1 more ignored hit, +6 s of air and +6% descent'), freeHits: 1, air: 6, descent: 6),
     ConstellationSector.chasse: _MajorSpec(Tr('Perles des géants', 'Pearls of the Giants'), Tr('+3 perles par boss vaincu et +15 % or/écailles boss', '+3 pearls per boss beaten and +15% boss gold and scales'), bossPearls: 3, bossLoot: 15),
     ConstellationSector.flotte: _MajorSpec(Tr('Navigation inter-mondes', 'Cross-World Sailing'), Tr('La flotte peut pêcher dans les mondes débloqués', 'The fleet can fish in every unlocked world'), interWorld: true),
-    ConstellationSector.tresors: _MajorSpec(Tr('Double appât', 'Double Bait'), Tr('Débloque un 2e emplacement d\'appât actif', 'Unlocks a 2nd active bait slot'), doubleBait: true),
+    ConstellationSector.combat: _MajorSpec(Tr('Instinct du duel', 'Dueling Instinct'), Tr('+6 % de jauge gagnée et -8 % de perte sur erreur', '+6% gauge gained and -8% loss on mistakes'), gain: 6, guard: 8),
     ConstellationSector.collection: _MajorSpec(Tr('Œil avisé', 'Wise Eye'), Tr('+1 choix de carte et +10 % variantes', '+1 card choice and +10% variants'), extraChoices: 1, variant: 10),
   };
 
   const notables2 = <ConstellationSector, _MajorSpec>{
-    ConstellationSector.fortune: _MajorSpec(Tr('Veine royale', 'Royal Vein'), Tr('+20 % d\'or de vente et +8 % écailles', '+20% sale gold and +8% scales'), gold: 20, scale: 8),
+    ConstellationSector.fortune: _MajorSpec(Tr('Veine royale', 'Royal Vein'), Tr('+25 % d\'or, +10 % d\'XP, +30 % d\'écailles et +10 % de perles', '+25% gold, +10% XP, +30% scales and +10% pearls'), gold: 25, xp: 10, scale: 30, pearl: 10),
     ConstellationSector.plongee: _MajorSpec(Tr('Départs rapides', 'Quick Starts'), Tr('Débloque les départs différés à 300, 800 et 1200\u00A0m', 'Unlocks deep starts at 300, 800 and 1200\u00A0m'), startDepthUnlocks: [300, 800, 1200]),
     ConstellationSector.chasse: _MajorSpec(Tr('Marque du Léviathan', 'Mark of the Leviathan'), Tr('+2 perles boss et +20 % or/écailles boss', '+2 boss pearls and +20% boss gold and scales'), bossPearls: 2, bossLoot: 20),
     ConstellationSector.flotte: _MajorSpec(Tr('Route marchande', 'Trade Route'), Tr('+25 % d\'or de la flotte et +6 % perles', '+25% fleet gold and +6% pearls'), fleet: 25, pearl: 6),
-    ConstellationSector.tresors: _MajorSpec(Tr('Mine de nacre', 'Nacre Mine'), Tr('+20 % écailles et +10 % perles', '+20% scales and +10% pearls'), scale: 20, pearl: 10),
+    ConstellationSector.combat: _MajorSpec(Tr('Ligne d\'acier', 'Steel Line'), Tr('-10 % de perte sur erreur et jauge qui fuit 10 % moins vite', '-10% loss on mistakes and the gauge drains 10% slower'), guard: 10, drain: 10),
     ConstellationSector.collection: _MajorSpec(Tr('Chroma astral', 'Astral Chroma'), Tr('+15 % variantes et +15 % mutations', '+15% variants and +15% mutations'), variant: 15, mutation: 15),
   };
 
   const notables3 = <ConstellationSector, _MajorSpec>{
-    ConstellationSector.fortune: _MajorSpec(Tr('Trésor du zénith', 'Treasure of the Zenith'), Tr('+25 % d\'or et +15 % d\'XP', '+25% gold and +15% XP'), gold: 25, xp: 15),
+    ConstellationSector.fortune: _MajorSpec(Tr('Trésor du zénith', 'Treasure of the Zenith'), Tr('+30 % d\'or, +20 % d\'XP, +25 % d\'écailles et +12 % de perles', '+30% gold, +20% XP, +25% scales and +12% pearls'), gold: 30, xp: 20, scale: 25, pearl: 12),
     ConstellationSector.plongee: _MajorSpec(Tr('Sonde abyssale', 'Abyssal Probe'), Tr('+20 % d\'or, +15 % écailles et +8 % perles', '+20% gold, +15% scales and +8% pearls'), gold: 20, scale: 15, pearl: 8),
     ConstellationSector.chasse: _MajorSpec(Tr('Chasse céleste', 'Celestial Hunt'), Tr('+3 perles boss et +25 % or/écailles boss', '+3 boss pearls and +25% boss gold and scales'), bossPearls: 3, bossLoot: 25),
     ConstellationSector.flotte: _MajorSpec(Tr('Escadre stellaire', 'Stellar Squadron'), Tr('+30 % d\'or de la flotte et +10 % or', '+30% fleet gold and +10% gold'), fleet: 30, gold: 10),
-    ConstellationSector.tresors: _MajorSpec(Tr('Gisement divin', 'Divine Deposit'), Tr('+25 % écailles et +12 % perles', '+25% scales and +12% pearls'), scale: 25, pearl: 12),
+    ConstellationSector.combat: _MajorSpec(Tr('Dernier filin', 'Last Line'), Tr('1 seconde chance contre les boss et +6 % de jauge gagnée', '1 second chance against bosses and +6% gauge gained'), chances: 1, gain: 6),
     ConstellationSector.collection: _MajorSpec(Tr('Constellation rare', 'Rare Constellation'), Tr('+20 % variantes et +20 % mutations', '+20% variants and +20% mutations'), variant: 20, mutation: 20),
   };
 
   const keystones = <ConstellationSector, _MajorSpec>{
-    ConstellationSector.fortune: _MajorSpec(Tr('Cœur d\'or', 'Heart of Gold'), Tr('+35 % d\'or, +15 % perles et +15 % écailles', '+35% gold, +15% pearls and +15% scales'), gold: 35, pearl: 15, scale: 15),
+    ConstellationSector.fortune: _MajorSpec(Tr('Cœur d\'or', 'Heart of Gold'), Tr('+45 % d\'or, +25 % d\'XP, +45 % d\'écailles, +30 % de perles et +10 % de nacre noir', '+45% gold, +25% XP, +45% scales, +30% pearls and +10% black nacre'),
+        gold: 45, xp: 25, scale: 45, pearl: 30, nacre: 10),
     ConstellationSector.plongee: _MajorSpec(Tr('Maître des abysses', 'Master of the Abyss'), Tr('Débloque les départs différés à 2000 et 3000\u00A0m', 'Unlocks deep starts at 2000 and 3000\u00A0m'), startDepthUnlocks: [2000, 3000]),
     ConstellationSector.chasse: _MajorSpec(Tr('Instinct de chasseur', 'Hunter\'s Instinct'), Tr('+5 perles par boss, +30 % or/écailles boss et +1 pouvoir', '+5 pearls per boss, +30% boss gold and scales and +1 power'), bossPearls: 5, bossLoot: 30, extraPower: 1),
     ConstellationSector.flotte: _MajorSpec(Tr('Cales sans fond', 'Bottomless Holds'), Tr('+40 % d\'or de la flotte, +1 place, +10 % nacre noir et tous les bateaux en ramènent en excursion', '+40% fleet gold, +1 slot, +10% black nacre and every boat brings some back from expeditions'),
         fleet: 40, cardSlots: 1, nacre: 10, allBoatsNacre: true),
-    ConstellationSector.tresors: _MajorSpec(Tr('Écho de chance', 'Echo of Luck'), Tr('+30 % écailles, +15 % perles, +10 % d\'or et +10 % nacre noir', '+30% scales, +15% pearls, +10% gold and +10% black nacre'),
-        scale: 30, pearl: 15, gold: 10, nacre: 10),
+    ConstellationSector.combat: _MajorSpec(Tr('Temps suspendu', 'Suspended Time'), Tr('Le temps ralentit de 10 % pendant les boss, et +6 % de jauge gagnée', 'Time slows by 10% during bosses, and +6% gauge gained'), slow: 10, gain: 6),
     ConstellationSector.collection: _MajorSpec(Tr('Étoile éternelle', 'Eternal Star'), Tr('+1 choix de carte, +25 % var., +25 % mut. et +1 place', '+1 card choice, +25% var., +25% mut. and +1 slot'), extraChoices: 1, variant: 25, mutation: 25, cardSlots: 1),
   };
 
@@ -684,6 +735,11 @@ List<ConstellationNode> _buildConstellationTree() {
         interWorldFleet: m.interWorld,
         allBoatsNacre: m.allBoatsNacre,
         startDepthUnlocks: m.startDepthUnlocks,
+        combatGain: m.gain,
+        combatGuard: m.guard,
+        combatDrain: m.drain,
+        combatSlow: m.slow,
+        combatChances: m.chances,
       );
 
   final nodes = <ConstellationNode>[
@@ -743,6 +799,9 @@ List<ConstellationNode> _buildConstellationTree() {
           fleetPct: outer ? spec.fleet * 1.5 : spec.fleet,
           variantPct: outer ? spec.variant * 1.5 : spec.variant,
           mutationPct: outer ? spec.mutation * 1.5 : spec.mutation,
+          combatGain: outer ? spec.gain * 1.5 : spec.gain,
+          combatGuard: outer ? spec.guard * 1.5 : spec.guard,
+          combatDrain: outer ? spec.drain * 1.5 : spec.drain,
         ));
       }
     }
@@ -756,10 +815,10 @@ List<ConstellationNode> _buildConstellationTree() {
         air: 8, descent: 8, bossLoot: 25),
     const _MajorSpec(Tr('Chasseurs du large', 'Open Sea Hunters'), Tr('+25 % d\'or et d\'écailles des boss\n+30 % d\'or de la flotte\n+10 % de perles', '+25% boss gold and scales\n+30% fleet gold\n+10% pearls'),
         bossLoot: 25, fleet: 30, pearl: 10),
-    const _MajorSpec(Tr('Convoi de nacre', 'Nacre Convoy'), Tr('+30 % d\'or de la flotte\n+25 % d\'écailles\n+8 % de perles', '+30% fleet gold\n+25% scales\n+8% pearls'),
-        fleet: 30, scale: 25, pearl: 8),
-    const _MajorSpec(Tr('Trésor prismatique', 'Prismatic Treasure'), Tr('+25 % d\'écailles\n+8 % de perles\n+15 % de chance de variante\n+15 % de chance de mutation', '+25% scales\n+8% pearls\n+15% variant chance\n+15% mutation chance'),
-        scale: 25, pearl: 8, variant: 15, mutation: 15),
+    const _MajorSpec(Tr('Convoi cuirassé', 'Armoured Convoy'), Tr('+30 % d\'or de la flotte\n+25 % d\'écailles\n+8 % de perles\n-8 % de perte sur erreur contre les boss', '+30% fleet gold\n+25% scales\n+8% pearls\n-8% loss on mistakes against bosses'),
+        fleet: 30, scale: 25, pearl: 8, guard: 8),
+    const _MajorSpec(Tr('Trophée prismatique', 'Prismatic Trophy'), Tr('+25 % d\'écailles\n+8 % de perles\n+15 % de chance de variante\n+15 % de chance de mutation\n+6 % de jauge gagnée contre les boss', '+25% scales\n+8% pearls\n+15% variant chance\n+15% mutation chance\n+6% gauge gained against bosses'),
+        scale: 25, pearl: 8, variant: 15, mutation: 15, gain: 6),
     const _MajorSpec(Tr('Collection royale', 'Royal Collection'), Tr('+25 % d\'or de vente\n+15 % de chance de variante\n+15 % de chance de mutation', '+25% sale gold\n+15% variant chance\n+15% mutation chance'),
         gold: 25, variant: 15, mutation: 15),
   ];
@@ -790,6 +849,7 @@ List<ConstellationNode> _buildConstellationTree() {
         extraPowerUses: na.extraPowerUses, cardSlots: na.cardSlots, extraChoices: na.extraChoices,
         doubleBait: na.doubleBait, interWorldFleet: na.interWorldFleet, allBoatsNacre: na.allBoatsNacre,
         startDepthUnlock: na.startDepthUnlock, startDepthUnlocks: na.startDepthUnlocks,
+        combatGain: na.combatGain, combatGuard: na.combatGuard, combatDrain: na.combatDrain, combatSlow: na.combatSlow, combatChances: na.combatChances,
       );
     }
     if (bIdx >= 0) {
@@ -803,6 +863,7 @@ List<ConstellationNode> _buildConstellationTree() {
         extraPowerUses: nb.extraPowerUses, cardSlots: nb.cardSlots, extraChoices: nb.extraChoices,
         doubleBait: nb.doubleBait, interWorldFleet: nb.interWorldFleet, allBoatsNacre: nb.allBoatsNacre,
         startDepthUnlock: nb.startDepthUnlock, startDepthUnlocks: nb.startDepthUnlocks,
+        combatGain: nb.combatGain, combatGuard: nb.combatGuard, combatDrain: nb.combatDrain, combatSlow: nb.combatSlow, combatChances: nb.combatChances,
       );
     }
   }

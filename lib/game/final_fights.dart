@@ -851,7 +851,7 @@ class _DuelFight extends _LivesFight {
       _spinAngle += _spinDir * max(0.35, _spinSpeed * 0.55) * step;
       if (capture < 1) {
         // Il reprend du terrain si on arrête de tourner, sans jamais revenir à l'acte d'avant.
-        capture = max(0.75, capture - step * (_isApex ? 0.020 : 0.016));
+        capture = max(0.75, capture - step * g.drainMult * (_isApex ? 0.020 : 0.016));
       }
     }
     if (_act < 4 && capture >= _act * 0.25 - 0.0001) _nextAct();

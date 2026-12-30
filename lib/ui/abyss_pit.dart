@@ -133,7 +133,7 @@ Future<void> showAbyssPit(BuildContext context, Player player) async {
     if (!context.mounted) break;
 
     // 2) Boss Gardien du palier : Normal (1–4) → Apex (5–8) → Extrême (9+) !
-    final bossStats = base.copyWith(
+    var bossStats = base.copyWith(
       world: w,
       apexMode: isApex,
       bossSpeedMult: extremeMult,
@@ -143,6 +143,8 @@ Future<void> showAbyssPit(BuildContext context, Player player) async {
       descentSpeed: base.descentSpeed * extraDescent,
       cards: fx,
     );
+    // Extrême : aucune carte ne compte, ni rien qui facilite le combat.
+    if (isExtreme) bossStats = bossStats.bare();
 
     final out = await Navigator.of(context).push(
       MaterialPageRoute<DiveOutcome>(builder: (_) => DiveScreen(player: player, stats: bossStats, boss: boss)),
@@ -285,8 +287,8 @@ Future<bool?> _pitStageCard(
                 Expanded(
                   child: Text(
                     extremeMult > 1.0
-                        ? tr('Boss Extrême (+${((extremeMult - 1) * 100).round()} %) : $bossName',
-                            'Extreme Boss (+${((extremeMult - 1) * 100).round()}%): $bossName')
+                        ? tr('Boss Extrême (+${((extremeMult - 1) * 100).round()} %) : $bossName\nAucune carte ne compte',
+                            'Extreme Boss (+${((extremeMult - 1) * 100).round()}%): $bossName\nNo card counts')
                         : isApex
                             ? tr('Boss Apex : $bossName', 'Apex Boss: $bossName')
                             : tr('Boss : $bossName', 'Boss: $bossName'),
@@ -329,8 +331,8 @@ Future<bool?> _pitIntro(BuildContext context, Player p, {bool infoOnly = false})
             Text(tr('La fosse infinie', 'The Endless Pit'), style: const TextStyle(color: Sea.title, fontSize: 22, fontWeight: FontWeight.w900)),
             const SizedBox(height: 6),
             Text(
-              tr('Monde extrême sans limite de profondeur ! Utilise ta Canne de la Fosse (sans aides à la capture) : chaque palier de 500 m combine une anomalie aléatoire et un boss Apex (puis Cauchemar dès le palier 4), suivi d\'une relique casino.\n\n+1 Jeton de Forge tous les 3 paliers.',
-                  'Extreme world with no depth cap! Use your Pit Rod (no catch-assist upgrades): every 500 m stage pairs a random anomaly with an Apex boss (Nightmare from stage 4), followed by a casino relic.\n\n+1 Forge Token every 3 stages.'),
+              tr('Monde extrême sans limite de profondeur ! Utilise ta Canne de la Fosse (sans aides à la capture) : chaque palier de 500 m combine une anomalie aléatoire et un boss, suivi d\'une relique casino. Boss Apex dès le palier 5, Extrême dès le palier 9 : aucune carte ne compte contre eux.\n\n+1 Jeton de Forge tous les 3 paliers.',
+                  'Extreme world with no depth cap! Use your Pit Rod (no catch-assist upgrades): every 500 m stage pairs a random anomaly with a boss, followed by a casino relic. Apex bosses from stage 5, Extreme from stage 9: no card counts against those.\n\n+1 Forge Token every 3 stages.'),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w700, fontSize: 13.5, height: 1.3),
             ),

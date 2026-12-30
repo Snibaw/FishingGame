@@ -210,7 +210,7 @@ class Player extends ChangeNotifier {
 
   /// À augmenter dès qu'une information est ajoutée à la partie (_toJson) : un appareil pas encore à jour
   /// refuse alors la partie en ligne au lieu de perdre ce qu'il ne connaît pas. Vérifié par test/online_test.dart.
-  static const saveFormat = 42;
+  static const saveFormat = 43;
   static const _backupKey = 'save_v1_secours';
 
   /// Or par monde : chaque monde a sa propre bourse (gold5 = La fosse infinie).
@@ -2580,6 +2580,21 @@ class Player extends ChangeNotifier {
     return true;
   }
 
+  /// La branche « Écailles & Trésors » est devenue la branche Combat : ses étoiles sont rendues, avec celles qui n'y
+  /// tenaient plus que par elle. Au joueur de les replacer.
+  void _refundOldBranch() {
+    final kept = <String>{'core'};
+    final queue = <String>['core'];
+    while (queue.isNotEmpty) {
+      for (final id in constellationNodeById(queue.removeLast())!.neighbors) {
+        if (!id.startsWith('s4_') && constellationNodes.contains(id) && kept.add(id)) queue.add(id);
+      }
+    }
+    constellationNodes
+      ..clear()
+      ..addAll(kept);
+  }
+
   static const constellationResetCost = 100;
 
   bool get canResetConstellations => constellationNodes.length > 1 && pearls >= constellationResetCost;
@@ -4305,6 +4320,7 @@ class Player extends ChangeNotifier {
         'exHist': exchangerHistory,
         'cNodes': constellationNodes.toList(),
         'cStars': constellationStars,
+        'cTree': 2,
         'ascBestLv': bestAscensionLevel,
         'road': roadClaimed.toList(),
         'ascLastStars': lastAscensionStars,
@@ -4592,6 +4608,7 @@ class Player extends ChangeNotifier {
         constellationNodes.add(id);
       }
     }
+    if ((j['cTree'] as int? ?? 1) < 2) _refundOldBranch();
     lastAscensionStars = j['ascLastStars'] as int? ?? 0;
     roadClaimed
       ..clear()

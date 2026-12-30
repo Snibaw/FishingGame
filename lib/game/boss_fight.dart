@@ -176,7 +176,7 @@ class _BossFight implements _Fight {
   late final double _stamina = g.prologueEnd != null ? 1.3 : bossStaminaOf(fish.s) * g.stats.cards.bossEase;
 
   /// Ce qu'une erreur retire de la barre.
-  void _hurt(double x) => capture = max(0.0, capture - x * g.stats.cards.bossHurt / sqrt(bossStaminaOf(fish.s)));
+  void _hurt(double x) => capture = max(0.0, capture - x * g.hurtMult / sqrt(bossStaminaOf(fish.s)));
 
   /// Plus la barre est remplie, plus les cercles sont brefs et arrivent vite.
   double get _rush => (1 + (_easy ? 0.15 : 0.35) * _pressure) * (_twist == _Twist.temper ? 1 + 0.13 * _anger : 1);
@@ -326,7 +326,7 @@ class _BossFight implements _Fight {
     }
     g.maxDepthPx = max(g.maxDepthPx, g.hookY);
     // Pendant le combat, l'air est figé : seule la barre de capture compte. Elle se vide toute seule.
-    if (!full) capture -= _drain * dt;
+    if (!full) capture -= _drain * g.drainMult * dt;
 
     // Points faibles.
     spawnTimer -= dt;

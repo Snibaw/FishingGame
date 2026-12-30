@@ -92,14 +92,14 @@ abstract class _HuntFight implements _Fight {
   /// Erreurs du combat : sans aucune, il rapporte une étoile.
   int errors = 0;
 
-  void _hurt(double x) => capture -= x * g.stats.cards.bossHurt / sqrt(bossStaminaOf(fish.s));
+  void _hurt(double x) => capture -= x * g.hurtMult / sqrt(bossStaminaOf(fish.s));
 
   /// Aucune faute : un poisson ordinaire est alors une prise parfaite.
   bool get spotless => errors == 0;
 
   /// La barre fuit toute seule de cette part. Une fois pleine, elle tient jusqu'à la fin du mini-jeu.
   void _leak(double x) {
-    if (capture < 1) capture -= x / _stamina;
+    if (capture < 1) capture -= x * g.drainMult / _stamina;
   }
 
   /// Mer préhistorique : une seule touche d'un boss et c'est perdu (une carte Seconde chance sauve encore).

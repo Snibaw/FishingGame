@@ -893,6 +893,11 @@ class CardEffects {
   /// Bonus d'un défilé des boss : endurance des boss et barre perdue par erreur (aucune carte n'y touche).
   double bossEase = 1, bossHurt = 1;
 
+  /// Branche Combat des constellations (en parts) : jauge gagnée en plus, perte en moins sur une erreur, fuite ralentie,
+  /// temps ralenti pendant les boss ; et secondes chances en plus. Sans effet en Apex.
+  double combatGain = 0, combatGuard = 0, combatDrain = 0, combatSlow = 0;
+  int combatChances = 0;
+
   /// Cartes de la mer préhistorique.
   double truceChance = 0, catalyst = 1, echoRange = 0, sizeCocoon = 0, mutantCocoon = 0, bossEvolve = 0;
 

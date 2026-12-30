@@ -995,6 +995,11 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
       if (b.bossLootPct > 0) (tr('Or et écailles des boss', 'Boss gold and scales'), '+${b.bossLootPct.round()}$pct', const Color(0xFFFF7043)),
       if (b.bossPearls > 0) (tr('Perles par boss', 'Pearls per boss'), '+${b.bossPearls}', const Color(0xFFFFAB91)),
       if (b.extraPowerUses > 0) (tr('Utilisations pouvoir', 'Power uses'), '+${b.extraPowerUses}', const Color(0xFFFF8A65)),
+      if (b.combatGain > 0) (tr('Jauge gagnée (boss)', 'Gauge gained (bosses)'), '+${b.combatGain.round()}$pct', const Color(0xFFEF5350)),
+      if (b.combatGuard > 0) (tr('Perte sur erreur (boss)', 'Loss on mistakes (bosses)'), '-${b.combatGuard.round()}$pct', const Color(0xFFEF5350)),
+      if (b.combatDrain > 0) (tr('Fuite de la jauge (boss)', 'Gauge drain (bosses)'), '-${b.combatDrain.round()}$pct', const Color(0xFFE57373)),
+      if (b.combatSlow > 0) (tr('Temps ralenti (boss)', 'Slowed time (bosses)'), '${b.combatSlow.round()}$pct', const Color(0xFFE57373)),
+      if (b.combatChances > 0) (tr('Seconde chance (boss)', 'Second chance (bosses)'), '+${b.combatChances}', const Color(0xFFE57373)),
       if (b.fleetPct > 0) (tr('Or de la flotte', 'Fleet gold'), '+${b.fleetPct.round()}$pct', const Color(0xFF66BB6A)),
       if (b.interWorldFleet) (tr('Flotte inter-mondes', 'Cross-world fleet'), tr('Actif', 'Active'), const Color(0xFF81C784)),
       if (b.scalePct > 0) (tr('Écailles gagnées', 'Scales earned'), '+${b.scalePct.round()}$pct', const Color(0xFFFFCA28)),
@@ -1067,7 +1072,7 @@ class _ConstellationTreeScreenState extends State<_ConstellationTreeScreen> with
         ConstellationSector.plongee => Icons.scuba_diving_rounded,
         ConstellationSector.chasse => Icons.whatshot_rounded,
         ConstellationSector.flotte => Icons.sailing_rounded,
-        ConstellationSector.tresors => Icons.diamond_rounded,
+        ConstellationSector.combat => Icons.shield_rounded,
         ConstellationSector.collection => Icons.auto_awesome_rounded,
       };
 

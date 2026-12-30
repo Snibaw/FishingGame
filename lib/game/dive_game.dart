@@ -697,7 +697,7 @@ class DiveGame extends FlameGame {
   double shieldAir = 0;
 
   /// Cartes à utilisations limitées par plongée.
-  late int secondChancesLeft = stats.cards.secondChances;
+  late int secondChancesLeft = stats.cards.secondChances + (_combatAid ? stats.cards.combatChances : 0);
   late int cutsLeft = stats.cards.lineCuts;
 
   /// Hameçon verrouillé (carte de départ) : il n'accroche plus rien et rebondit sur les poissons.
@@ -1554,6 +1554,7 @@ class DiveGame extends FlameGame {
     dt *= stats.gameSpeed;
     // Voie du Chasseur : les combats et le ferrage vont moins vite, sauf contre les boss Apex.
     if (!stats.apexMode && (phase == DivePhase.reeling || _boss != null)) dt *= stats.cards.miniGameSpeed;
+    if (_boss != null && _combatAid) dt *= 1 - stats.cards.combatSlow;
     if (_boss != null && stats.bossSpeedMult != 1.0) dt *= stats.bossSpeedMult;
     // Ralenti des grosses prises : le temps du jeu passe au quart, puis revient en douceur.
     if (_slowMo > 0) {

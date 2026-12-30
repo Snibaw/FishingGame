@@ -168,7 +168,14 @@ extension DiveTeam on DiveGame {
   }
 
   /// À plusieurs, chaque réussite remplit la barre un quart de plus qu'en solo, pour tout le monde.
-  double get coopGain => sharedFight ? 1.25 : 1;
+  double get coopGain => (sharedFight ? 1.25 : 1) * (_combatAid ? 1 + stats.cards.combatGain : 1);
+
+  /// La branche Combat des constellations ne joue que hors Apex.
+  bool get _combatAid => !stats.apexMode;
+
+  /// Part de la jauge qu'une erreur retire, et part de la fuite qui reste.
+  double get hurtMult => stats.cards.bossHurt * (_combatAid ? 1 - stats.cards.combatGuard : 1);
+  double get drainMult => _combatAid ? 1 - stats.cards.combatDrain : 1;
 
   /// Chez l'hôte, à qui la faute : celui nommé par le combat ([by]), celui qui tient le geste, ou celui dont le doigt
   /// posé est le plus près de l'hameçon (il l'a emmené là). Null si personne.
@@ -246,6 +253,10 @@ extension DiveTeam on DiveGame {
         stats.temperBonus,
         stats.thermalZone,
         stats.gameSpeed,
+        stats.cards.combatGain,
+        stats.cards.combatGuard,
+        stats.cards.combatDrain,
+        stats.cards.combatSlow,
       ],
     };
   }
@@ -528,7 +539,11 @@ DiveGame helperFight(Map<String, dynamic> first, {required String me, required S
     ..forgeZone = g[4]
     ..gravityGuard = g[5]
     ..starTime = g[6]
-    ..miniGameSpeed = g[7];
+    ..miniGameSpeed = g[7]
+    ..combatGain = g.length > 13 ? g[13] : 0
+    ..combatGuard = g.length > 14 ? g[14] : 0
+    ..combatDrain = g.length > 15 ? g[15] : 0
+    ..combatSlow = g.length > 16 ? g[16] : 0;
   final game = DiveGame(
     stats: DiveStats(
       diveTime: 60,

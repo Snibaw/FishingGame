@@ -255,6 +255,27 @@ class DiveStats {
     this.weekly = false,
     this.hydro = 0,
   });
+  /// Boss « Extrême » de La fosse infinie : à poil. Aucune carte, et aucune amélioration qui facilite le combat.
+  /// Modifie [cards] : à n'appeler que sur une canne préparée pour cette plongée.
+  DiveStats bare() {
+    cards
+      ..powers = const []
+      ..secondChances = 0
+      ..secondChance = false
+      ..forgeZone = 0
+      ..gravityGuard = 0
+      ..starTime = 0
+      ..bossEase = 1
+      ..bossHurt = 1
+      ..miniGameSpeed = 1
+      ..combatGain = 0
+      ..combatGuard = 0
+      ..combatDrain = 0
+      ..combatSlow = 0
+      ..combatChances = 0;
+    return copyWith(thermalZone: 0.24, gravityControl: 0, astralWindow: 1.0, constellationTime: 4.5);
+  }
+
   /// Mêmes caractéristiques, avec quelques valeurs changées. Seul endroit où tout est recopié.
   DiveStats copyWith({
     double? diveTime,

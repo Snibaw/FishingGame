@@ -55,7 +55,7 @@ class _ConstellationFight extends _HuntFight {
     if (_timer <= 0 && g.sharedFight) {
       _spawnSet();
     } else if (_timer <= 0) {
-      capture -= 0.16;
+      capture -= 0.16 * g.hurtMult;
       _bitten(tr('Éteinte !', 'Gone out!'));
       _spawnSet();
     }

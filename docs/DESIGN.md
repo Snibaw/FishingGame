@@ -162,6 +162,12 @@ Ce qui précède est la vision de départ. Là où elle diffère de cette partie
 - **Animations qu'on passe :** les rares (grondement, prologue, boss jamais pris, nouveau monde, bâtiment, bathyscaphe,
   ascension) ignorent l'appui pendant au moins une seconde (`rareSkipAfter`) ; les quotidiennes se passent de suite.
 - **Boss errant :** le requin squelette, dans les quatre mondes. Alerte plein écran « boss errant en approche » un peu avant sa profondeur. Très rare : il faut le bathyscaphe, et c'est 1 % des plongées qui passent 1000 m (1,5 à 2,5 % avec Chasseur de boss), entre 1030 et 1150 m, puis il vient mordre l'hameçon. Combat au trait en trois phases : os à trancher (pas les oursins), os à briser avant qu'ils le recomposent, crâne à fendre le long des fêlures. Butin ×50 (or, XP et écailles), plus 10 % du record d'or détenu dans ce monde et 1 % des perles détenues (au moins 500 perles, multipliées selon les ascensions). Aucun essai possible. Le perdre ne fait pas perdre les prises déjà accrochées. La phase des os est en deux moitiés : la seconde va plus vite et mêle des oursins. Une fois battu, il a sa fiche au bestiaire et peut aller à l'aquarium. Au bestiaire, il est à part, sous la dernière région de chaque monde, hors du compte des espèces.
+- **Branche Combat des constellations (30/12, Romain)** : elle remplace « Écailles & Trésors » (les écailles, les perles
+  et le 2e appât sont passés dans la voie de l'or ; les étoiles dépensées sont rendues). Hors Apex seulement : plus de
+  jauge sur une réussite, moins de perte sur erreur, fuite ralentie, une seconde chance, et sa clé de voûte ralentit le
+  temps de 10 % pendant les boss.
+- **Boss Extrême de La fosse infinie (30/12, Romain)** : « à poil », aucune carte ni amélioration qui facilite le combat
+  (`DiveStats.bare`).
 - **Succès « 100 % » (27/12, `completionAchievements`) :** rubrique à part, un succès par sujet (espèces non englouties,
   engloutis, variantes monde par monde puis toutes, port, bathyscaphe 4, compagnons, boss, Apex, maîtrise, mutations,
   étoiles des boss, défis au rang V, aquarium, monuments, constellations). « Monde N » ne compte pas les engloutis. Le

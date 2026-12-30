@@ -79,6 +79,12 @@ extension DiveSetup on Player {
     fx.freeHits += cb.freeHits;
     fx.bossLoot *= 1 + cb.bossLootPct / 100;
     fx.extraPowerUses += cb.extraPowerUses;
+    fx
+      ..combatGain = cb.combatGain / 100
+      ..combatGuard = cb.combatGuard / 100
+      ..combatDrain = cb.combatDrain / 100
+      ..combatSlow = cb.combatSlow / 100
+      ..combatChances = cb.combatChances;
     for (final m in activeMascots) {
       final mlv = mascotLevel(m);
       if (mlv <= 0) continue;
