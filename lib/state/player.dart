@@ -1087,14 +1087,10 @@ class Player extends ChangeNotifier {
       ..clear()
       ..addAll(equippedCards);
     activeDeck = i;
-    if (savedDecks[i].isNotEmpty) {
-      equippedCards
-        ..clear()
-        ..addAll(savedDecks[i].where(cards.contains));
-      _trimSlots();
-    } else {
-      savedDecks[i].addAll(equippedCards);
-    }
+    equippedCards
+      ..clear()
+      ..addAll(savedDecks[i].where(cards.contains));
+    _trimSlots();
     _changed();
   }
 

@@ -92,6 +92,7 @@ typedef War = ({
   List<int> theirs,
   List<WarPlayer> players,
   List<WarPlayer> rivals,
+  List<({List<WarPlayer> players, List<WarPlayer> rivals})> days,
   int trophies,
   WarEnd? last,
 });
@@ -392,7 +393,7 @@ class Crew extends ChangeNotifier {
       final who = b['name'] as String;
       signs.add((
         place == null
-            ? tr('$who t\'a laissé une caisse : ${boostGains(gains)}', '$who left you a crate: ${boostGains(gains)}')
+            ? tr('$who a lâché une caisse : ${boostGains(gains)}', '$who dropped a crate: ${boostGains(gains)}')
             : tr('$who a donné un coup de pouce : ${place.label} avance', '$who lent a hand: ${place.label} is ahead'),
         boostSign,
       ));
@@ -613,6 +614,10 @@ class Crew extends ChangeNotifier {
       theirs: points(j['theirs']),
       players: players(j['players']),
       rivals: players(j['rivals']),
+      days: [
+        for (final d in (j['days'] as List? ?? const []).cast<Map<String, dynamic>>())
+          (players: players(d['players']), rivals: players(d['rivals'])),
+      ],
       trophies: (j['trophies'] as num? ?? 0).toInt(),
       last: last == null
           ? null

@@ -144,8 +144,13 @@ export async function warView(env, me) {
     rowsOf(env, m.crew, week), rowsOf(env, rival, week), crewShown(env, m.crew), crewShown(env, rival), trophiesOf(env, m.crew),
   ]);
   const shown = (c) => c && { name: c.name, flag: c.banned ? null : flagOf(c.flag) };
-  const players = (rows) => rows.filter((r) => r.day === today).sort((a, b) => pointsOf(b) - pointsOf(a))
+  const players = (rows, day = today) => rows.filter((r) => r.day === day).sort((a, b) => pointsOf(b) - pointsOf(a))
     .map((r) => ({ name: r.name, me: r.player === me.id, score: r.score, bosses: r.bosses, look: r.look ? JSON.parse(r.look) : null }));
+  const start = firstDay(week);
+  const days = [];
+  for (let d = start; d <= Math.min(today, start + 6); d++) {
+    days.push({ players: players(mine, d), rivals: players(theirs, d) });
+  }
   return json({
     day: today,
     week,
@@ -156,6 +161,7 @@ export async function warView(env, me) {
     theirs: daysOf(theirs, week, today, await ghostOf(env, m.crew, rival)),
     players: players(mine),
     rivals: players(theirs),
+    days,
     trophies,
     last,
   });

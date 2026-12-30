@@ -45,6 +45,7 @@ class _WarPageState extends State<_WarPage> {
   War? _war;
   String? _error;
   bool _diving = false;
+  int? _pickedDay;
 
   Player get player => widget.player;
 
@@ -200,6 +201,18 @@ class _WarPageState extends State<_WarPage> {
     final a = war.mine.fold(0, (x, y) => x + y), b = war.theirs.fold(0, (x, y) => x + y);
     final tries = player.crew.warTriesLeft, best = player.crew.warBest, bosses = player.crew.warBossCount;
     final today = warWeekday(war.day);
+    final selected = (_pickedDay ?? today).clamp(0, today);
+    final dayNames = [
+      tr('Lundi', 'Monday'),
+      tr('Mardi', 'Tuesday'),
+      tr('Mercredi', 'Wednesday'),
+      tr('Jeudi', 'Thursday'),
+      tr('Vendredi', 'Friday'),
+      tr('Samedi', 'Saturday'),
+      tr('Dimanche', 'Sunday'),
+    ];
+    final shownPlayers = selected < war.days.length ? war.days[selected].players : (selected == today ? war.players : const <WarPlayer>[]);
+    final shownRivals = selected < war.days.length ? war.days[selected].rivals : (selected == today ? war.rivals : const <WarPlayer>[]);
     Widget side(String name, CrewFlag? flag) => Expanded(
           child: Column(children: [
             SizedBox(height: 62, child: Center(child: flag == null ? const GameIcon('crew', size: 56) : FlagPicture(flag, width: 84))),
@@ -226,21 +239,33 @@ class _WarPageState extends State<_WarPage> {
       ),
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('$a', style: gameText(19, _mine)), Text('$b', style: gameText(19, Sea.coralShadow))]),
       const SizedBox(height: 8),
-      // La semaine : les jours passés à la couleur de celui qui les a gagnés.
+      // La semaine : toucher un jour passé ou aujourd'hui affiche les scores de chacun ce jour-là.
       Row(children: [
         for (var i = 0; i < 7; i++)
           Expanded(
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 2),
-              height: 46,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: i < today ? (war.mine[i] > war.theirs[i] ? _mine : _theirs) : (i == today ? const Color(0xFFFFF3C9) : Sea.rowA),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: i == today ? Sea.rare : Sea.rowABorder, width: i == today ? 3 : 2),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: i <= today
+                  ? () {
+                      Feel.select();
+                      setState(() => _pickedDay = i);
+                    }
+                  : null,
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 2),
+                height: 46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: i < today ? (war.mine[i] > war.theirs[i] ? _mine : _theirs) : (i == today ? const Color(0xFFFFF3C9) : Sea.rowA),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: i == selected ? Sea.title : (i == today ? Sea.rare : Sea.rowABorder),
+                    width: i == selected ? 3.5 : (i == today ? 3 : 2),
+                  ),
+                ),
+                child: Text('${tr('LMMJVSD', 'MTWTFSS')[i]}${i == 6 ? '\n×2' : ''}',
+                    textAlign: TextAlign.center, style: gameText(13, i < today ? Colors.white : Sea.inkSoft, height: 1.1)),
               ),
-              child: Text('${tr('LMMJVSD', 'MTWTFSS')[i]}${i == 6 ? '\n×2' : ''}',
-                  textAlign: TextAlign.center, style: gameText(13, i < today ? Colors.white : Sea.inkSoft, height: 1.1)),
             ),
           ),
       ]),
@@ -309,9 +334,32 @@ class _WarPageState extends State<_WarPage> {
             text: tr('Pour tous ceux qui ont joué, plein à partir de $warFullDays jours. Les vainqueurs ont le double, une carte et un trophée.',
                 'For everyone who played, full from $warFullDays days on. Winners get double, a card and a trophy.')),
       ]),
-      for (final (list, name, color) in [(war.players, widget.crew.name ?? '', _mine), (war.rivals, war.rival ?? '', Sea.coralShadow)])
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 14, 4, 2),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Text(
+            selected == today ? tr('${dayNames[selected]} (aujourd\'hui)', '${dayNames[selected]} (today)') : dayNames[selected],
+            style: gameText(16, Sea.title),
+          ),
+          if (selected < war.mine.length && selected < war.theirs.length)
+            Text(
+              '${war.mine[selected]} - ${war.theirs[selected]}',
+              style: gameText(15, Sea.inkSoft),
+            ),
+        ]),
+      ),
+      if (shownPlayers.isEmpty && shownRivals.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Text(
+            tr('Aucun score enregistré ce jour-là.', 'No scores recorded on that day.'),
+            textAlign: TextAlign.center,
+            style: _soft,
+          ),
+        ),
+      for (final (list, name, color) in [(shownPlayers, widget.crew.name ?? '', _mine), (shownRivals, war.rival ?? '', Sea.coralShadow)])
         if (list.isNotEmpty) ...[
-          Padding(padding: const EdgeInsets.fromLTRB(8, 14, 8, 6), child: Text(name, style: gameText(16, color))),
+          Padding(padding: const EdgeInsets.fromLTRB(8, 10, 8, 6), child: Text(name, style: gameText(16, color))),
           for (final (i, m) in list.indexed)
             Container(
               margin: const EdgeInsets.only(bottom: 8),
