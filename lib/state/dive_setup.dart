@@ -264,7 +264,13 @@ extension DiveSetup on Player {
 
   /// Un combat du défilé des boss : la canne d'essai, une seule vie (la carte Seconde chance ne compte pas),
   /// sans aucun bonus entre les boss.
-  DiveStats gauntletDive(int w, {bool apex = false}) => trialDive(w, apex: apex);
+  DiveStats gauntletDive(int w, {bool apex = false}) {
+    final s = trialDive(w, apex: apex);
+    s.cards
+      ..secondChances = 0
+      ..secondChance = false;
+    return s;
+  }
 
   /// La plongée de la semaine : une canne prêtée, sans carte ni bonus, dans un monde déjà atteint.
   int weeklyWorld([DateTime? now]) {

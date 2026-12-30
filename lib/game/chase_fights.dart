@@ -35,8 +35,11 @@ class _TrackerFight extends _ArenaFight {
   /// Il traque en ce moment (la gueule du dernier palier met la traque en pause).
   bool get _chasing => true;
 
-  /// Ce qu'une écaille rend à la barre : environ 30 s sans erreur pour les trois du troisième palier.
-  double get _scaleGain => _drops ? 0.17 : (_speeds ? 0.13 : 0.115);
+  /// Durée du combat : à 2, la barre se remplit deux fois moins vite (Romain, 30/12 : bien trop court).
+  double get _long => 2;
+
+  /// Ce qu'une écaille rend à la barre.
+  double get _scaleGain => (_drops ? 0.17 : (_speeds ? 0.13 : 0.115)) / _long;
 
   double get _lag => max(0.52, 1.02 - 0.42 * capture - (_isApex ? 0.08 : 0));
   double get _drawLen => min(g.size.x * 0.6, 240);
@@ -84,7 +87,7 @@ class _TrackerFight extends _ArenaFight {
   }
 
   void _chase(double dt) {
-    _fill(dt * 0.006);
+    _fill(dt * 0.006 / _long);
     // Il revient peu à peu sur nos talons.
     final wanted = _rush > 0 && _speeds ? 0.42 : _lag;
     _lagNow += (wanted - _lagNow).clamp(-0.45 * dt, 0.9 * dt);
@@ -257,14 +260,16 @@ class _Eyes {
 }
 
 /// Monde 2, quatrième palier : les yeux dans le noir. On ne voit que ses yeux, et c'est de là que part la charge.
-/// Le jaekelopterus frappe ensuite des pinces du côté opposé, les yeux du tylosaurus font le tour avant de frapper,
+/// Les yeux du jaekelopterus font le tour avant de frapper, le tylosaurus frappe ensuite une deuxième fois à l'opposé,
 /// la reine montre plusieurs paires d'yeux dont une seule est la bonne.
 class _EyesFight extends _ArenaFight {
   _EyesFight(super.g, super.fish) {
     capture = 0.28;
   }
 
-  int get _kind => (bossRank(fish.s) - 10).clamp(0, 2);
+  /// 0 il frappe deux fois, 1 les yeux font le tour, 2 plusieurs paires. Les yeux qui bougent sont les plus faciles :
+  /// ils viennent en premier (Romain, 30/12).
+  int get _kind => const [1, 0, 2][(bossRank(fish.s) - 10).clamp(0, 2)];
 
   /// 0 noir complet, 1 les yeux, 2 la charge.
   int state = 0;
@@ -421,7 +426,7 @@ class _EyesFight extends _ArenaFight {
 
   @override
   String get _hint => switch (_kind) {
-        0 => tr('Yeux rouges ? Écarte-toi ! Ses pinces reviennent', 'Red eyes? Move! Its claws come back'),
+        0 => tr('Yeux rouges ? Écarte-toi ! Il frappe deux fois', 'Red eyes? Move! It strikes twice'),
         2 => tr('Seuls les yeux rouges comptent : écarte-toi !', 'Only red eyes matter: move away!'),
         _ => tr('Yeux rouges ? Écarte-toi vite !', 'Red eyes? Move away fast!'),
       };
@@ -487,9 +492,13 @@ class _EyesFight extends _ArenaFight {
 class _JawsFight extends _TrackerFight {
   _JawsFight(super.g, super.fish);
 
+  /// Les boss à dents durent une fois et demie plus qu'avant (Romain, 30/12), Thalassa compris.
+  @override
+  double get _long => 1.5;
+
   /// La gueule a ses morsures en plus : ses écailles rendent moins.
   @override
-  double get _scaleGain => 0.045;
+  double get _scaleGain => 0.045 / _long;
 
   int get _kind => (bossRank(fish.s) - 13).clamp(0, 2);
 
@@ -500,7 +509,10 @@ class _JawsFight extends _TrackerFight {
   double _gap = 0, _gapTo = 0;
   bool _moved = false;
 
-  double get _gapW => (_kind == 0 ? 112.0 : 92.0) - min(24.0, 3.0 * _level);
+  double get _gapW => (_kind == 0 ? 112.0 : 92.0) - min(24.0, 3.0 * _level) - _fury;
+
+  /// Thalassa serre le trou et mord plus vite à mesure que la barre se remplit.
+  double get _fury => _kind == 2 ? 1.0 * _level : 0;
 
   /// Cran de la morsure, fixé quand la gueule s'ouvre.
   int _level = 0;
@@ -509,7 +521,7 @@ class _JawsFight extends _TrackerFight {
   @override
   bool get _midRound => _state != 0;
   double get _chaseTime => _kind == 2 ? 0.7 : max(2.2, 3.6 - 0.15 * _ramp(7));
-  double get _warn => max(0.95, 1.55 - 0.06 * _level - (_isApex ? 0.12 : 0)) + (_kind >= 1 ? 0.25 : 0);
+  double get _warn => max(0.95, 1.55 - 0.06 * _level - (_isApex ? 0.12 : 0)) + (_kind >= 1 ? 0.25 : 0) - 0.03 * _fury;
   static const _shut = 0.16, _hold = 0.5;
 
   @override
@@ -557,7 +569,7 @@ class _JawsFight extends _TrackerFight {
             _bitten(tr('Croqué !', 'Bitten!'));
             _hurt(0.12);
           } else {
-            _gain(_kind == 2 ? 0.075 : 0.11, tr('Passé !', 'Through!'), hook - const Offset(0, 50));
+            _gain((_kind == 2 ? 0.075 : 0.11) / _long, tr('Passé !', 'Through!'), hook - const Offset(0, 50));
           }
         }
         if (_stateT < _shut + _hold) return;
@@ -612,8 +624,8 @@ class _JawsFight extends _TrackerFight {
   @override
   String get _hint => switch (_kind) {
         0 => tr('Prends l\'or, puis va au trou entre les dents', 'Grab the gold, then reach the gap in the teeth'),
-        1 => tr('Prends l\'or. Aux dents, suis le trou : il bouge !', 'Grab the gold. Follow the gap: it moves!'),
-        _ => tr('Va où il manque des dents. Deux fois, et ça bouge !', 'Go where teeth are missing. Twice, and it moves!'),
+        1 => tr('Prends l\'or, suis le trou dans les dents !', 'Grab the gold, follow the gap in the teeth!'),
+        _ => tr('Va dans le trou entre les dents !', 'Get into the gap in the teeth!'),
       };
 
   @override

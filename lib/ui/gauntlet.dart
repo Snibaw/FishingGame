@@ -9,6 +9,7 @@ import '../game/sprites.dart';
 import '../lang.dart';
 import '../state/dive_setup.dart';
 import '../state/player.dart';
+import 'boss_book.dart' show showBossResult;
 import 'dive_screen.dart';
 import 'sheets.dart' show FishIcon;
 import 'theme.dart';
@@ -94,10 +95,13 @@ Future<void> _runGauntlet(BuildContext context, Player player, int world, {bool 
     final out = await Navigator.of(context).push(MaterialPageRoute<DiveOutcome>(builder: (_) => DiveScreen(player: player, stats: stats, boss: ladder[wins])));
     final r = out?.boss;
     if (r == null || !r.won) break;
+    // Les étoiles des boss se gagnent aussi ici (Romain, 30/12).
+    final stars = player.recordBossFight(r);
     wins++;
     // Noté tout de suite : un record ne se perd pas si le jeu se ferme.
     final got = player.recordGauntlet(world, wins, ladder[wins - 1], apex: apex);
     got.forEach((k, v) => total[k] = (total[k] ?? 0) + v);
+    if (stars.isNotEmpty && context.mounted) await showBossResult(context, player, r, won: stars);
     if (wins == ladder.length || !context.mounted) break;
     final bestMap = apex ? player.gauntletApexBest : player.gauntletBest;
     final next = player.gauntletReward(world, ladder[wins], record: wins + 1 > (bestMap[world] ?? 0), apex: apex);
@@ -159,8 +163,8 @@ Future<bool?> _intro(BuildContext context, Player player, int world, List<Specie
       Text(tr('Défilé des boss', 'Boss gauntlet'), style: _title),
       const SizedBox(height: 10),
       Text(
-          tr('$n boss à la suite, avec une seule vie et sans aucun bonus : la carte Seconde chance ne compte pas.',
-              '$n bosses in a row, with a single life and no bonuses: the Second Chance card does not count.'),
+          tr('$n boss à la suite, avec une seule vie et sans aucun bonus : la carte Seconde chance ne compte pas. Les étoiles des boss se gagnent aussi.',
+              '$n bosses in a row, with a single life and no bonuses: the Second Chance card does not count. Boss stars can be earned too.'),
           textAlign: TextAlign.center,
           style: _soft),
       const SizedBox(height: 10),
