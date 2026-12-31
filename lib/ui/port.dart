@@ -284,6 +284,7 @@ class _OwnedBoat extends StatelessWidget {
     final b = boat;
     final away = b.excursion != null && b.away();
     final back = b.excursion != null && !away;
+    final maxed = BoatUpgrade.values.every((u) => b.level(u) >= BoatUpgrade.maxLevel);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       // La toucher récolte aussi, comme le bateau.
       Builder(
@@ -315,7 +316,9 @@ class _OwnedBoat extends StatelessWidget {
               icon: Icons.upgrade_rounded,
               label: tr('Améliorer', 'Upgrade'),
               color: Sea.teal,
-              onTap: () => _boatSheet(context, player, b, tr('Améliorer', 'Upgrade'), (ctx) => [
+              onTap: maxed
+                  ? null
+                  : () => _boatSheet(context, player, b, tr('Améliorer', 'Upgrade'), (ctx) => [
                     for (final u in BoatUpgrade.values)
                       BuyFx(
                         key: ValueKey((b.type, u)),

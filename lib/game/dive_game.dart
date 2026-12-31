@@ -2005,10 +2005,10 @@ class DiveGame extends FlameGame {
         final touching = mouthHit || f.bodyContains(hookX, hookY);
         // Tout contact avec la carapace est un coup, d'où qu'il vienne, coquille refermée ou non : jamais un choc.
         if (touching && !_ghost && f.shell > 0) {
-          if (hookCooldown <= 0 && !f.tapping) {
+          if (!f.tapping) {
             f.tapping = true;
-            hookCooldown = 0.45;
-            bounceVy = -bounceSpeed * 0.8;
+            hookCooldown = max(hookCooldown, 0.25);
+            bounceVy = -max(bounceSpeed * 0.85, speed * 1.25);
             bounceVx = (hookX < f.x ? -1 : 1) * 120;
             f.touched = true;
             f.shell--;

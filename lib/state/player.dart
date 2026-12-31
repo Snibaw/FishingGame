@@ -3680,6 +3680,21 @@ class Player extends ChangeNotifier {
   late final CrewSave crew = CrewSave(this);
   late final CoopSave coop = CoopSave(this);
 
+  /// Repères de lecture des discussions (synchronisés avec la sauvegarde cloud entre appareils).
+  int chatRead = 0;
+  final Map<String, int> dmRead = {};
+
+  void setChatRead(int id, {String? from}) {
+    if (from == null) {
+      if (id <= chatRead) return;
+      chatRead = id;
+    } else {
+      if (id <= (dmRead[from] ?? 0)) return;
+      dmRead[from] = id;
+    }
+    _changed();
+  }
+
   // --- La flotte (idle) ---
 
   final Map<BoatType, Boat> fleet = {};
@@ -4435,6 +4450,8 @@ class Player extends ChangeNotifier {
         'town': town.toJson(),
         'crew': crew.toJson(),
         'coop': coop.toJson(),
+        'chatRead': chatRead,
+        if (dmRead.isNotEmpty) 'dmRead': dmRead,
         'fleet': {for (final b in fleet.values) b.type.name: b.toJson()},
         'hist': [for (final h in history) h.toJson()],
         'goalSeen': goalSeen,
@@ -4965,6 +4982,14 @@ class Player extends ChangeNotifier {
     town.fromJson(j['town'] as Map<String, dynamic>?);
     crew.fromJson(j['crew']);
     coop.fromJson(j['coop']);
+    final savedChatRead = (j['chatRead'] as num?)?.toInt() ?? 0;
+    if (savedChatRead > chatRead) chatRead = savedChatRead;
+    if (j['dmRead'] case final Map<String, dynamic> dmMap) {
+      dmMap.forEach((k, v) {
+        final id = (v as num?)?.toInt() ?? 0;
+        if (id > (dmRead[k] ?? 0)) dmRead[k] = id;
+      });
+    }
     fleet.clear();
     (j['fleet'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
       final t = BoatType.values.where((b) => b.name == k).firstOrNull;

@@ -235,6 +235,7 @@ class Crew extends ChangeNotifier {
   }
 
   Future<void> start(Player p) async {
+    _player?.removeListener(_syncReadFromPlayer);
     _player = p;
     final prefs = _prefs = await SharedPreferences.getInstance();
     _chatRead = prefs.getInt(_chatKey) ?? 0;
@@ -244,6 +245,12 @@ class Crew extends ChangeNotifier {
         ..clear()
         ..addAll({for (final e in read.entries) e.key: (e.value as num).toInt()});
     } catch (_) {}
+    _syncReadFromPlayer();
+    if (_chatRead > p.chatRead) p.setChatRead(_chatRead);
+    for (final e in _dmRead.entries) {
+      if (e.value > (p.dmRead[e.key] ?? 0)) p.setChatRead(e.value, from: e.key);
+    }
+    p.addListener(_syncReadFromPlayer);
     try {
       // Le dernier équipage connu, sans personne à bord : l'écran n'est pas vide hors ligne.
       if (prefs.getString(_cacheKey) case final raw?) _fillCrew(jsonDecode(raw) as Map<String, dynamic>?, cached: true);
@@ -252,6 +259,30 @@ class Crew extends ChangeNotifier {
     _online.addListener(_accountChanged);
     GestureBinding.instance.pointerRouter.addGlobalRoute(_touched);
     wake();
+  }
+
+  /// Aligne les repères de lecture locaux avec ceux de la sauvegarde cloud (toujours le plus avancé).
+  void _syncReadFromPlayer() {
+    final p = _player;
+    if (p == null) return;
+    var changed = false;
+    if (p.chatRead > _chatRead) {
+      _chatRead = p.chatRead;
+      _prefs?.setInt(_chatKey, _chatRead);
+      changed = true;
+    }
+    var dmChanged = false;
+    for (final e in p.dmRead.entries) {
+      if (e.value > (_dmRead[e.key] ?? 0)) {
+        _dmRead[e.key] = e.value;
+        dmChanged = true;
+      }
+    }
+    if (dmChanged) {
+      _prefs?.setString(_dmKey, jsonEncode(_dmRead));
+      changed = true;
+    }
+    if (changed) notifyListeners();
   }
 
   bool _signedIn = false;
@@ -488,7 +519,7 @@ class Crew extends ChangeNotifier {
       : from == null
           ? _chatIds.where((id) => id > _chatRead).length
           : _dms.where((d) => d.$2 == from && d.$1 > (_dmRead[from] ?? 0)).length;
-  int get chatUnread => !joined ? 0 : unreadIn(null) + _dms.where((d) => d.$1 > (_dmRead[d.$2] ?? 0)).length;
+  int get chatUnread => !joined ? 0 : unreadIn(null) + _dms.where((d) => d.$1 > (_dmRead[d.$2] ?? 0) && others.any((m) => m.name == d.$2)).length;
 
   /// Mes repères de lecture des messages privés, à cet instant.
   Map<String, int> get dmReadMarks => Map.of(_dmRead);
@@ -535,6 +566,7 @@ class Crew extends ChangeNotifier {
       _dmRead[from] = id;
       _prefs?.setString(_dmKey, jsonEncode(_dmRead));
     }
+    _player?.setChatRead(id, from: from);
     notifyListeners();
   }
 
