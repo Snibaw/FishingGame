@@ -43,6 +43,11 @@ double gauntletShare(int rank) => 0.25 + 0.15 * rank;
 double gauntletRankPearls(int rank) => 5.0 + 3 * rank;
 const gauntletRecordPearls = 100, gauntletRecordNacrePart = 40;
 
+/// Défilé Apex : nacre noire de chaque boss battu, à chaque défilé (doublée s'il allonge le record), pour chaque niveau
+/// de bathyscaphe. Un montant fixe, qui ne dépend pas du stock : à bathyscaphe 5, un monde entier (16 boss) en paie
+/// 4 600, sur les 40 000 du niveau suivant.
+int gauntletApexNacre(int rank, int bathyscaphe) => (20 + 5 * rank) * max(1, bathyscaphe);
+
 /// Nacre noire demandée pour passer du niveau [level] au suivant dans un bassin (à partir du niv. 10).
 int aquariumNacreCost(int tankIdx, int level) {
   if (tankIdx >= 6 && level == 0) return 15 + (tankIdx - 6) * 15;

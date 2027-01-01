@@ -928,17 +928,19 @@ class Player extends ChangeNotifier {
   /// Les boss du défilé : ceux déjà rencontrés dans ce monde, dans l'ordre.
   List<Species> gauntletLadder(int w) => [for (final b in bossLadderOf(w)) if (bossStars.containsKey(b.id)) b];
 
-  /// Ce que paie un boss battu au défilé, à chaque défilé. En Apex : gains doublés + nacre noire garantie.
+  /// Ce que paie un boss battu au défilé, à chaque défilé. En Apex : gains doublés + nacre noire (voir [gauntletApexNacre]).
   Map<String, num> gauntletReward(int w, Species boss, {required bool record, bool apex = false}) {
     final rank = max(0, bossLadderOf(w).indexWhere((b) => b.id == boss.id));
     final share = gauntletShare(rank) * (apex ? 2.0 : 1.0);
     final i = w.clamp(0, 3);
-    final nacrePart = max(1, nacreRecord() ~/ gauntletRecordNacrePart);
+    final nacre = apex
+        ? (gauntletApexNacre(rank, bathyscapheStage) * companionNacreMult).round() * (record ? 2 : 1)
+        : max(1, nacreRecord() ~/ gauntletRecordNacrePart);
     return {
       'coin': _scaledGold((150 * share * (1 + level * 0.5)).roundToDouble(), cycleBestGold[i], share),
       'scale': _scaled((100 * share * ascensionScaleMult).round(), cycleBestScales[i], share),
       'pearl': roadPearls((gauntletRankPearls(rank) + (record ? gauntletRecordPearls : 0)) * (apex ? 2 : 1)),
-      if ((record || apex) && maxBlackNacreHeld > 0) 'black_nacre': apex ? nacrePart * (record ? 2 : 1) : nacrePart,
+      if ((record || apex) && maxBlackNacreHeld > 0) 'black_nacre': nacre,
     };
   }
 
