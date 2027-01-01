@@ -4557,10 +4557,10 @@ class Player extends ChangeNotifier {
         monumentLevels[m] = 1;
       }
     }
-    bathyscapheStage = (j['bathy'] as int? ?? 0).clamp(0, 4);
+    bathyscapheStage = (j['bathy'] as int? ?? 0).clamp(0, bathyscapheMinAsc.length);
     bathyBossStepsDone
       ..clear()
-      ..addAll((j['bathyBossDone'] as List<dynamic>? ?? []).whereType<num>().map((e) => e.toInt()).where((e) => e >= 0 && e < 4));
+      ..addAll((j['bathyBossDone'] as List<dynamic>? ?? []).whereType<num>().map((e) => e.toInt()).where((e) => e >= 0 && e < bathyscapheMinAsc.length));
     apexBossUnlockWorlds
       ..clear()
       ..addAll((j['apexBossOk'] as List<dynamic>? ?? []).whereType<num>().map((e) => e.toInt()).where((e) => e >= 0 && e < 4));

@@ -70,7 +70,7 @@ class DepthHelp {
 
   static DepthHelp _abyss(Player p) {
     // Les niveaux du bathyscaphe s'achètent un par un : on montre le prochain.
-    final stage = p.bathyscapheStage.clamp(0, 3), level = stage + 1, minAsc = bathyscapheMinAsc[stage];
+    final stage = p.bathyscapheStage.clamp(0, bathyscapheMinAsc.length - 1), level = stage + 1, minAsc = bathyscapheMinAsc[stage];
     final steps = [
       _ascension(
           title: tr('Arriver à l\'ascension $minAsc', 'Reach ascension $minAsc'),
