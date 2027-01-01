@@ -322,7 +322,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
     final apex = g.stats.apexMode;
     capture = 0.0;
     // Le gardien demande deux touches par coup.
-    _goalHits = ((const [18, 18, 12, 21][(bossRank(fish.s) - 3).clamp(0, 3)] + (apex ? (_double || _eased ? 2 : 4) : 0)) * _stamina).round();
+    _goalHits = ((const [18, 18, 12, 21][(bossRank(fish.s) - 3).clamp(0, 3)] + (apex ? (_double || _eased ? 2 : 4) : 0)) * _stamina).round() + _added;
     _maxTimer = (apex ? 37.0 : 40.0) * _stamina;
     _timer = _maxTimer;
     _baseSpeed = (0.46 + ((bossRank(fish.s) - 3) / 3).clamp(0.0, 1.0) * 0.14) * (apex ? (_eased ? 1.15 : 1.32) : 1.0);
@@ -356,6 +356,9 @@ class _VolcanicPulseRingFight extends _HuntFight {
   /// Adoucis par Romain (raie le 24/12, requin le 25/12) : zone qui rétrécit moins, aiguille moins rapide.
   bool get _eased => _ash || _burst;
 
+  /// Réglage de Romain en Apex seulement (1/1) : réussites en plus ou en moins.
+  int get _added => !g.stats.apexMode ? 0 : (_turtle ? -3 : (_ash ? 3 : (_double ? 2 : (_burst ? 1 : 0))));
+
   /// Gardien : deuxième zone, et si la première est déjà touchée.
   double _second = 0;
   bool _half = false;
@@ -380,7 +383,12 @@ class _VolcanicPulseRingFight extends _HuntFight {
     // La raie cache l'approche et le requin accélère : leur zone rétrécit moins vite (presque impossibles en Apex).
     final shrink = _eased ? 0.006 : (_apex ? 0.009 : 0.008);
     final least = _apex ? (_eased ? 0.072 : 0.048) : 0.064;
-    return (startW - _hits / _stamina * shrink).clamp(least, 0.24) * (_turtle ? 1.7 : 1);
+    // Les boss qui ont des réussites en plus (raie, gardien, requin) : leur zone rétrécit sur toute la longueur,
+    // et finit 10 % plus petite qu'avant cet ajout.
+    final more = max(0, _added);
+    final done = _hits / (_goalHits - 1);
+    final hits = done * (_goalHits - 1 - more);
+    return (startW - hits / _stamina * shrink).clamp(least, 0.24) * (_turtle ? 1.7 : (more > 0 ? 1 - 0.1 * done : 1));
   }
 
   void _pickZone() {
@@ -576,7 +584,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
   _VolcanicReverseRingFight(super.g, super.fish) {
     final apex = g.stats.apexMode;
     capture = 0.0;
-    _goalHits = (((bossRank(fish.s) >= 7 ? 22 : 18) + (apex ? 2 : 0)) * _long).round();
+    _goalHits = (((bossRank(fish.s) >= 7 ? 22 : 18) + (apex ? 2 : 0)) * _long).round() + _added;
     _maxTimer = (apex ? 37.0 : 40.0) * _long * (_slide && apex ? 1.04 : 1.15);
     _timer = _maxTimer;
     _baseSpeed = 0.9 * (0.42 + ((bossRank(fish.s) - 6) / 2).clamp(0.0, 1.0) * 0.10) * (apex ? 1.32 : 1.0);
@@ -610,6 +618,13 @@ class _VolcanicReverseRingFight extends _HuntFight {
   /// L'hydre en Apex demande plus de réussites : le chrono suit, et la vitesse comme la zone finissent pareil.
   double get _long => _stamina * (g.stats.apexMode && fish.s.id == 'boss_hydre_soufre' ? 1.18 : 1);
 
+  /// En Apex, l'hydre et le kraken demandent 2 réussites de plus (Romain, 1/1).
+  int get _added => g.stats.apexMode && !_twin ? 2 : 0;
+
+  /// Réussites qui comptent pour la vitesse et la zone : les ajoutées s'étalent sur tout le combat, la dernière
+  /// étape garde la même difficulté, 2 réussites plus loin.
+  double get _progress => _hits * (_goalHits - 1 - _added) / (_goalHits - 1);
+
   @override
   Offset? ideal() {
     if (!_armed) return Offset(g.size.x / 2, 500);
@@ -622,7 +637,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
 
   double get _zoneWidth {
     final startW = (g.stats.thermalZone * (_apex ? 0.54 : 0.72)).clamp(0.14, 0.23);
-    return (startW - _hits / _long * (_apex ? 0.0075 : 0.007)).clamp(_apex ? 0.052 : 0.062, 0.23) * (_twin ? 1.15 : 1.2);
+    return (startW - _progress / _long * (_apex ? 0.0075 : 0.007)).clamp(_apex ? 0.052 : 0.062, 0.23) * (_twin ? 1.15 : 1.2);
   }
 
   /// Téléporte instantanément la zone dorée à un tout autre endroit du cercle (loin de l'ancienne et de l'aiguille).
@@ -686,7 +701,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
     if (g.sharedFight && !good) return;
     // Inversion du sens à chaque appui, plus vite à mesure que la barre monte.
     _dir = -_dir;
-    _speed = min(1.22, _baseSpeed + _hits / _long * (_apex ? 0.018 : 0.022));
+    _speed = min(1.22, _baseSpeed + _progress / _long * (_apex ? 0.018 : 0.022));
     if (good) {
       _hits++;
       _flash = 1.0;
