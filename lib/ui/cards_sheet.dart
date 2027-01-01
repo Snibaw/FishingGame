@@ -1071,6 +1071,62 @@ class _UnknownCard extends StatelessWidget {
       );
 }
 
+/// Deck plein : on choisit la carte à sortir, [incoming] prend sa place.
+Future<void> _swapInto(BuildContext context, Player player, CardDef incoming) async {
+  final worn = player.equippedCards.where(player.cards.contains).map(cardById).whereType<CardDef>().where(Player.usesSlot).toList()
+    ..sort((a, b) => a.starter != b.starter ? (a.starter ? -1 : 1) : b.rarity.index - a.rarity.index);
+  final out = await showDialog<String>(
+    context: context,
+    builder: (ctx) => Dialog(
+      backgroundColor: Colors.transparent,
+      child: WoodPanel(
+        padding: const EdgeInsets.fromLTRB(14, 16, 14, 8),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(tr('Quelle carte remplacer ?', 'Which card to replace?'),
+              textAlign: TextAlign.center, style: const TextStyle(color: Sea.title, fontSize: 19, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 12),
+          Flexible(
+            child: SingleChildScrollView(
+              child: LayoutBuilder(builder: (_, box) {
+                const gap = 6.0;
+                // Un pouce de marge contre les arrondis, pour garder quatre cartes par rangée.
+                final width = (box.maxWidth - gap * 3) / 4 - 0.1;
+                return Wrap(spacing: gap, runSpacing: 10, children: [
+                  for (final w in worn)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => Navigator.pop(ctx, w.id),
+                      child: SizedBox(
+                        width: width,
+                        child: Column(children: [
+                          CardToken(card: w, size: min(54.0, width - 6)),
+                          const SizedBox(height: 3),
+                          Text(w.name,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Sea.ink, fontWeight: FontWeight.w800, fontSize: 11, height: 1.15)),
+                        ]),
+                      ),
+                    ),
+                ]);
+              }),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(tr('Annuler', 'Cancel'), style: const TextStyle(color: Sea.inkSoft, fontWeight: FontWeight.w800)),
+          ),
+        ]),
+      ),
+    ),
+  );
+  if (out == null) return;
+  Feel.select();
+  player.toggleEquip(out);
+  player.toggleEquip(incoming.id);
+}
+
 /// Détail d'une carte : la carte en très grand sur fond sombre, « Améliorer » et son coût dessous,
 /// une croix en haut à droite ; toucher à côté de la carte referme.
 /// Carte en grand. Avec [selectLabel] et [onSelect] : un bouton de choix en plus (ex. embarquer un marin).
@@ -1231,18 +1287,20 @@ Future<void> showCardDetail(BuildContext context, Player player, CardDef c,
                           label: player.isEquipped(c.id)
                               ? tr('Retirer', 'Remove')
                               : player.usedSlots >= player.cardSlots
-                                  ? tr('Emplacements pleins', 'Slots full')
+                                  ? tr('Échanger', 'Swap')
                                   : tr('Équiper', 'Equip'),
                           width: 260,
                           height: 58,
-                          color: player.isEquipped(c.id) || player.usedSlots >= player.cardSlots ? const Color(0xFF7D9BA3) : Sea.teal,
-                          shadow: player.isEquipped(c.id) || player.usedSlots >= player.cardSlots ? const Color(0xFF5E7A82) : Sea.tealShadow,
-                          onTap: player.isEquipped(c.id) || player.usedSlots < player.cardSlots
-                              ? () {
-                                  Feel.select();
-                                  player.toggleEquip(c.id);
-                                }
-                              : null,
+                          color: player.isEquipped(c.id) ? const Color(0xFF7D9BA3) : Sea.teal,
+                          shadow: player.isEquipped(c.id) ? const Color(0xFF5E7A82) : Sea.tealShadow,
+                          onTap: () {
+                            Feel.select();
+                            if (player.isEquipped(c.id) || player.usedSlots < player.cardSlots) {
+                              player.toggleEquip(c.id);
+                            } else {
+                              _swapInto(ctx, player, c);
+                            }
+                          },
                         ),
                         const SizedBox(height: 6),
                         Text(tr('Emplacements ${player.usedSlots}/${player.cardSlots}', 'Slots ${player.usedSlots}/${player.cardSlots}'),

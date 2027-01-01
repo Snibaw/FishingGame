@@ -1498,6 +1498,9 @@ class _ConstellationEdgesPainter extends CustomPainter {
   final double pulse;
   final double center;
 
+  /// Les traits du décor, sombres : en couleur, on les prenait pour les liens entre les étoiles.
+  static const _guide = Color(0x73050A1F);
+
   static final List<(double, double, double, double)> _stars = _genStars();
   static List<(double, double, double, double)> _genStars() {
     final rng = Random(77);
@@ -1522,7 +1525,7 @@ class _ConstellationEdgesPainter extends CustomPainter {
     final ringP = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2
-      ..color = const Color(0x1FFFFFFF);
+      ..color = _guide;
     for (final r in const [95.0, 175.0, 260.0, 345.0, 430.0, 520.0, 620.0, 705.0, 780.0, 865.0]) {
       canvas.drawCircle(c, r, ringP);
     }
@@ -1535,7 +1538,7 @@ class _ConstellationEdgesPainter extends CustomPainter {
         c,
         c + Offset(cos(rad) * 900, sin(rad) * 900),
         Paint()
-          ..color = sCol.withValues(alpha: 0.22)
+          ..color = _guide
           ..strokeWidth = 2,
       );
       canvas.drawCircle(

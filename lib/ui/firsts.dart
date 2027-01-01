@@ -101,9 +101,20 @@ class _FirstsListState extends State<FirstsList> {
               itemCount: (_part == 0 ? firstFeats.length : species.length) + (note == null ? 0 : 1),
               itemBuilder: (_, i) {
                 if (note != null && i == 0) {
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Text(note, textAlign: TextAlign.center, style: gameText(12, Sea.inkSoft)),
+                  // La règle du classement, en bandeau : en petit texte gris, personne ne la voyait (Romain).
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: Sea.coral,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: Sea.gold, width: 3),
+                    ),
+                    child: Row(children: [
+                      const Icon(Icons.emoji_events_rounded, color: Sea.gold, size: 30),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(note, textAlign: TextAlign.center, style: gameText(17, Colors.white))),
+                    ]),
                   );
                 }
                 final j = note == null ? i : i - 1;

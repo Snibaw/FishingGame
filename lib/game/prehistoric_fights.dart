@@ -293,10 +293,7 @@ abstract class _ArenaFight extends _HuntFight {
 
   late Offset hook, target;
   late double camY0;
-  static const _dragGain = 1.25;
 
-  /// Ancrage du doigt de chaque joueur ('' pour l'hôte) : un simple appui ne téléporte jamais l'hameçon.
-  final Map<String, Offset> _last = {};
   int? _owner;
 
   Rect get _area => Rect.fromLTRB(20, 170, g.size.x - 20, g.size.y - 40);
@@ -325,28 +322,18 @@ abstract class _ArenaFight extends _HuntFight {
     return true;
   }
 
+  /// L'hameçon va sous le doigt (demande de Romain) : un déplacement relatif laissait toujours un écart entre les deux.
   @override
-  void down(Offset p) => _last[g.fightWho] = p;
+  void down(Offset p) => target = _inside(p);
 
   @override
-  void move(Offset p) {
-    final prev = _last[g.fightWho];
-    _last[g.fightWho] = p;
-    if (prev == null) return;
-    target = _inside(target + (p - prev) * _dragGain);
-  }
+  void move(Offset p) => target = _inside(p);
 
   @override
-  void up() => _last.remove(g.fightWho);
+  void up() {}
 
   /// Danger d'un endroit dans l'instant qui vient, de 0 (sûr) à 1 (mordu).
   double risk(Offset p);
-
-  /// Convertit une position d'hameçon souhaitée en position du doigt pour le déplacement relatif.
-  Offset _aimFinger(Offset desired) {
-    final from = _last[g.fightWho];
-    return from == null ? desired : from + (desired - target) / _dragGain;
-  }
 
   @override
   Offset? ideal() {
@@ -362,7 +349,7 @@ abstract class _ArenaFight extends _HuntFight {
         }
       }
     }
-    return _aimFinger(best);
+    return best;
   }
 }
 

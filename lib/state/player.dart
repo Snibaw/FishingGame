@@ -4703,17 +4703,6 @@ class Player extends ChangeNotifier {
       final raw = (rawDeckNames != null && i < rawDeckNames.length && rawDeckNames[i] is String) ? (rawDeckNames[i] as String).trim() : '';
       deckNames[i] = raw.length > 16 ? raw.substring(0, 16) : raw;
     }
-    final rawDecks = j['decks'] as List<dynamic>?;
-    for (var i = 0; i < 3; i++) {
-      savedDecks[i].clear();
-      if (rawDecks != null && i < rawDecks.length && rawDecks[i] is List) {
-        savedDecks[i].addAll((rawDecks[i] as List).whereType<String>().where(cards.contains));
-      }
-    }
-    _trimSlots();
-    if (savedDecks[activeDeck].isEmpty && equippedCards.isNotEmpty) {
-      savedDecks[activeDeck].addAll(equippedCards);
-    }
     rodRelics.clear();
     for (final raw in (j['relics'] as List<dynamic>? ?? const [])) {
       final r = RodRelic.fromJson(raw);
@@ -4912,6 +4901,18 @@ class Player extends ChangeNotifier {
     _equippedKept
       ..clear()
       ..addAll((j['equippedKept'] as List<dynamic>? ?? []).cast<String>());
+    // Les decks se lisent après les cartes possédées et équipées : lus avant, ils revenaient vides à chaque lancement.
+    final rawDecks = j['decks'] as List<dynamic>?;
+    for (var i = 0; i < 3; i++) {
+      savedDecks[i].clear();
+      if (rawDecks != null && i < rawDecks.length && rawDecks[i] is List) {
+        savedDecks[i].addAll((rawDecks[i] as List).whereType<String>().where(cards.contains));
+      }
+    }
+    _trimSlots();
+    if (savedDecks[activeDeck].isEmpty && equippedCards.isNotEmpty) {
+      savedDecks[activeDeck].addAll(equippedCards);
+    }
     // Défi « Main légère » commencé avant que la limite ne bloque les emplacements.
     if (oaths.contains(Oath.mainLegere) && usedSlots > cardSlots) _startLightHand();
     final d = j['defis'] as Map<String, dynamic>?;
