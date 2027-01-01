@@ -1,7 +1,8 @@
 - Jörmungandr, le Serpent-Monde, devient le dernier boss.
-- Requin squelette plus rare, combat à un seul doigt, or bien affiché.
 - Constellations : nouvelle branche Combat (vos étoiles sont rendues).
-- Boss : plus d'à-coups, traques plus longues, Thalassa plus dur.
-- Fosse infinie : en Extrême, ni cartes ni pouvoirs.
-- Site web : la pêche reprend après un rechargement.
+- Défilé des boss en Apex : beaucoup plus de nacre noire.
+- Boss : plus d'à-coups, traques plus longues, plusieurs combats ajustés.
+- Nouveaux dessins : Jaekelopterus et bathyscaphes 5 et 6.
+- Bathyscaphe 5 et 6 bien sauvegardés.
+- Canne plus fluide sur mobile, discussions et coquilles corrigées.
 - Les boosts de vitesse changent de place à chaque plongée.

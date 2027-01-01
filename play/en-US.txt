@@ -1,7 +1,8 @@
 - Jörmungandr, the World Serpent, is now the final boss.
-- Skeleton shark is rarer, fought with one finger, and shows its gold properly.
 - Constellations: new Combat branch (your stars are refunded).
-- Bosses: no more stutters, longer hunts, tougher Thalassa.
-- Endless trench: Extreme allows no cards or powers.
-- Website: fishing resumes after a page reload.
+- Apex boss gauntlet: much more black nacre.
+- Bosses: no more stutters, longer hunts, several fights adjusted.
+- New art: Jaekelopterus and bathyscaphes 5 and 6.
+- Bathyscaphe 5 and 6 are now properly saved.
+- Smoother rod upgrades on mobile, chat and shell fixes.
 - Speed boosts move on every dive.
