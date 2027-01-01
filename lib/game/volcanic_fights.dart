@@ -238,6 +238,10 @@ class _ThermalForgeFight extends _HuntFight {
       }
       if (!done) _pickZone();
     } else if (_heat > 0.10) {
+      if (g.hitched) {
+        _heat = 0;
+        return;
+      }
       _miss(fish.s.boss ? tr('Raté ! -3s', 'Missed! -3s') : tr('Raté ! -2,6s', 'Missed! -2.6s'));
     }
   }
@@ -466,7 +470,7 @@ class _VolcanicPulseRingFight extends _HuntFight {
       final done = _hits * g.coopGain >= _goalHits;
       _gain(0, done ? tr('Brisé !', 'Broken!') : tr('Touché !', 'Hit!'), Offset(g.size.x / 2, g.size.y * 0.36));
       if (!done) _pickZone();
-    } else if (!g.sharedFight) {
+    } else if (!g.sharedFight && !g.hitched) {
       errors++;
       _half = false;
       _timer = max(0, _timer - 2.5);
@@ -698,7 +702,7 @@ class _VolcanicReverseRingFight extends _HuntFight {
     // À plusieurs, seul un appui réussi agit : un raté n'inverse rien et ne coûte rien.
     final late = _speed * g.netSlack;
     final good = _inArc(_pos, _zoneStart - (_dir < 0 ? late : 0), _zoneWidth + late);
-    if (g.sharedFight && !good) return;
+    if ((g.sharedFight || g.hitched) && !good) return;
     // Inversion du sens à chaque appui, plus vite à mesure que la barre monte.
     _dir = -_dir;
     _speed = min(1.22, _baseSpeed + _progress / _long * (_apex ? 0.018 : 0.022));

@@ -33,6 +33,7 @@ abstract class _ForgeFight extends _HuntFight {
   }
 
   void _bad(double x, String text) {
+    if (g.hitched) return;
     _cold = 1;
     errors++;
     _hurt(_isApex ? x * 1.3 : x);

@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'dive_slip_app.dart' if (dart.library.js_interop) 'dive_slip_web.dart';
 
+export 'dive_slip_app.dart' if (dart.library.js_interop) 'dive_slip_web.dart' show keepsSlip;
+
 /// La pêche en cours, gardée sur le site seulement : Safari peut fermer la page et la recharger au milieu d'une
 /// plongée (mémoire). L'accueil la reprend au retour (home_screen.dart), là où elle en était (lib/game/dive_resume.dart).
 ///

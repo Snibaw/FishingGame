@@ -91,6 +91,7 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
   /// Cette pêche, pour le bulletin : voir [DiveSlip].
   final String _owner = '${DateTime.now().microsecondsSinceEpoch}';
   String? _kept;
+  final Stopwatch _sinceKept = Stopwatch()..start();
 
   /// Faux si le navigateur refuse d'écrire : rien n'est alors vérifié.
   bool _claimed = false;
@@ -99,6 +100,9 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
   bool get _takenOver => _claimed && !DiveSlip.owns(_owner);
 
   void _keep(DiveGame g) {
+    // Quatre fois par seconde suffisent : photographier la pêche à chaque image alourdissait les combats.
+    if (_kept != null && _sinceKept.elapsedMilliseconds < 250) return;
+    _sinceKept.reset();
     final state = g.snapshot();
     final text = jsonEncode(state);
     if (text == _kept || _takenOver) return;
@@ -188,7 +192,8 @@ class _DiveScreenState extends State<DiveScreen> with WidgetsBindingObserver, Si
   @override
   void initState() {
     super.initState();
-    if (widget.slip != null) {
+    // Site seulement : sur Android la page ne se recharge pas, rien à photographier.
+    if (keepsSlip && widget.slip != null) {
       DiveSlip.claim(_owner, resumed: widget.resume != null);
       _claimed = DiveSlip.owns(_owner);
       if (widget.resume case final state?) {

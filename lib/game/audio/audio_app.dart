@@ -12,6 +12,10 @@ class SoundBank {
   /// Au-delà, un son est forcément fini : son lecteur est libre.
   static const _longest = Duration(milliseconds: 1500);
 
+  /// Les sons qui se superposent en plein combat : leurs lecteurs sont tous prêts d'avance, aucun n'est créé au
+  /// milieu d'un coup.
+  static const _busy = ['pieces', 'rebond', 'ferre', 'coeur'];
+
   final Map<String, List<_Voice>> _voices = {};
 
   Future<void> load(Iterable<String> names) async {
@@ -21,6 +25,16 @@ class SoundBank {
         _voices[n] = [await _Voice.create(n)];
       } catch (_) {
         // Ce son-là manquera, les autres restent.
+      }
+    }
+    for (final n in _busy) {
+      final voices = names.contains(n) ? _voices[n] : null;
+      while (voices != null && voices.length < _maxVoices) {
+        try {
+          voices.add(await _Voice.create(n));
+        } catch (_) {
+          break;
+        }
       }
     }
   }

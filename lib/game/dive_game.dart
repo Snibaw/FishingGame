@@ -1509,6 +1509,20 @@ class DiveGame extends FlameGame {
     _ready = true;
   }
 
+  /// Un à-coup en combat (image en retard de plus de 50 ms) : le jeu n'avance alors que d'une image normale, pour
+  /// que l'aiguille ou l'anneau repartent d'où le joueur les voit, et un appui manqué juste à ce moment ne coûte rien.
+  static const _lateFrame = 0.05, _forgive = 0.15;
+  double _sinceHitch = 1e9;
+
+  /// L'image d'avant était déjà en retard : un appareil lent en permanence n'est pas un à-coup, et n'a ni ralenti ni
+  /// pardon (personne ne doit gagner à faire ramer son jeu).
+  bool _wasLate = false;
+  final Stopwatch _sinceUpdate = Stopwatch()..start();
+
+  /// L'image est figée, ou vient de l'être. Seul à bord : à plusieurs, la mer ne s'arrête pour personne. L'horloge
+  /// réelle (appui reçu avant que le jeu ait repris) n'est pas lue dans les essais, qui vont à leur propre rythme.
+  bool get hitched => !sharedFight && (_sinceHitch < _forgive || (!kDebugMode && !_wasLate && _sinceUpdate.elapsedMilliseconds > _lateFrame * 1000));
+
   @override
   void update(double dt) {
     // Une erreur qui sort d'ici arrête la boucle du jeu pour de bon : l'écran se fige jusqu'à ce qu'on tue
@@ -1516,6 +1530,7 @@ class DiveGame extends FlameGame {
     try {
       super.update(dt);
       _step(dt);
+      _sinceUpdate.reset();
     } catch (e, stack) {
       if (kDebugMode) rethrow;
       CrashReport.error(e, stack, crashState);
@@ -1539,7 +1554,15 @@ class DiveGame extends FlameGame {
       // en sautait, car deux images arrivent parfois un rien trop tôt.
       _frameAccum += dt;
       if (dt <= 0 || (Feel.targetFps < 60 && _frameAccum < 1 / 30 - 0.004)) return;
-      dt = min(_frameAccum, 1 / 15);
+      final late = _frameAccum > _lateFrame;
+      if (late && !_wasLate && phase == DivePhase.reeling && !sharedFight) {
+        _sinceHitch = 0;
+        dt = 1 / 60;
+      } else {
+        _sinceHitch += _frameAccum;
+        dt = min(_frameAccum, 1 / 15);
+      }
+      _wasLate = late;
       _frameAccum = 0;
       _frameDirty = true;
     }
@@ -5645,8 +5668,10 @@ class DiveGame extends FlameGame {
 
   /// Texte déjà mis en page : [make] n'est appelé que s'il ne l'a pas encore été, car la mise en page coûte cher.
   (TextPainter, TextPainter?) _laidOut(String key, (TextPainter, TextPainter?) Function() make) {
-    final known = _tpCache[key];
-    if (known != null) return known;
+    // Ce qui vient de servir repasse en fin de file : le chrono, qui change dix fois par seconde, chassait sinon les
+    // textes fixes, remis en page en boucle.
+    final known = _tpCache.remove(key);
+    if (known != null) return _tpCache[key] = known;
     if (_tpCache.length >= _maxTpCache) {
       final oldest = _tpCache.remove(_tpCache.keys.first);
       oldest?.$1.dispose();

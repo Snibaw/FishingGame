@@ -536,7 +536,7 @@ class _BossFight implements _Fight {
     if (best == null || bestD > 56) return;
     if (best.n != salvoNext) {
       // Déjà pris par un autre, ou trop en avance : rien.
-      if (g.sharedFight) return;
+      if (g.sharedFight || g.hitched) return;
       _salvoFail(tr('Pas dans l\'ordre !', 'Not in order!'));
       return;
     }
@@ -613,7 +613,8 @@ class _BossFight implements _Fight {
         return;
       }
       // À plusieurs, un leurre ou un toucher trop tôt ne fait rien : le cercle reste là.
-      if (g.sharedFight && (best.fake || best.age / best.life < perfectFrom - 0.12)) return;
+      // Pendant un à-coup aussi.
+      if ((g.sharedFight || g.hitched) && (best.fake || best.age / best.life < perfectFrom - 0.12)) return;
       points.remove(best);
       if (best.fake) {
         points.clear();
@@ -654,7 +655,7 @@ class _BossFight implements _Fight {
       g._floaters.add(_Floater(word, p.dx, p.dy + g.camY - 30,
           perfect ? const Color(0xFFFFD166) : const Color(0xFFFFFFFF),
           big: perfect));
-    } else if (best != null && bestD > 110 && harpoon < 1 && t - lastMissTap > 0.8 && !g.sharedFight) {
+    } else if (best != null && bestD > 110 && harpoon < 1 && t - lastMissTap > 0.8 && !g.sharedFight && !g.hitched) {
       // Taper loin des points faibles le fait tirer plus fort (une fois par rafale, pas à chaque doigt).
       lastMissTap = t;
       _miss(tr('À côté !', 'Missed!'));
