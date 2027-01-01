@@ -1,8 +1,8 @@
-- Jörmungandr, le Serpent-Monde, devient le dernier boss.
-- Constellations : nouvelle branche Combat (vos étoiles sont rendues).
-- Défilé des boss en Apex : beaucoup plus de nacre noire.
-- Boss : plus d'à-coups, traques plus longues, plusieurs combats ajustés.
-- Nouveaux dessins : Jaekelopterus et bathyscaphes 5 et 6.
-- Bathyscaphe 5 et 6 bien sauvegardés.
-- Canne plus fluide sur mobile, discussions et coquilles corrigées.
-- Les boosts de vitesse changent de place à chaque plongée.
+- Volcan en Apex : tortue plus facile, les autres boss un peu plus longs.
+- Decks gardés au rechargement, échange de carte quand le deck est plein.
+- Combats plus fluides et à-coups moins punissants.
+- Monde 2 : l'hameçon suit mieux le doigt.
+- Bandeau des premiers et constellations plus lisibles.
+- Jörmungandr devient le boss final, nouvelle branche Combat.
+- Défilé Apex : bien plus de nacre noire.
+- Nouveaux dessins, bathyscaphes 5 et 6 bien sauvegardés.

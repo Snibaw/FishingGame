@@ -1,8 +1,8 @@
-- Jörmungandr, the World Serpent, is now the final boss.
-- Constellations: new Combat branch (your stars are refunded).
-- Apex boss gauntlet: much more black nacre.
-- Bosses: no more stutters, longer hunts, several fights adjusted.
-- New art: Jaekelopterus and bathyscaphes 5 and 6.
-- Bathyscaphe 5 and 6 are now properly saved.
-- Smoother rod upgrades on mobile, chat and shell fixes.
-- Speed boosts move on every dive.
+- Apex volcano: easier turtle, the other bosses are a bit longer.
+- Decks are kept after a reload, and you can swap a card when the deck is full.
+- Smoother fights, and stutters are less punishing.
+- World 2: the hook follows your finger better.
+- Easier to read "first" banner and constellations.
+- Jörmungandr is now the final boss, new Combat branch.
+- Apex gauntlet: much more black nacre.
+- New art, bathyscaphes 5 and 6 are properly saved.
